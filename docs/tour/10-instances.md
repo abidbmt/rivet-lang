@@ -163,6 +163,8 @@ on workspace.ChildAdded |child| {
 
 `child as? Chest` checks the class and every child not marked `?`, down the tree, once. After it, `chest.Lid.Hinge` is there, with its type, and a misspelt child is a compile error. A child marked `?` reads `nil` when it is missing, so it is set inside an `if let`.
 
+Where a model without its children is a mistake rather than one to skip, `(child as? Chest)!` stops at its line and names what it missed, down the tree: ``main.rivet:12: `child as? Chest` is nil: `Chest.Lid.Hinge` is a Motor6D, not a HingeConstraint (Workspace.Chest.Lid.Hinge)``, or ``... `Chest.Open` is missing from Workspace.Chest``.
+
 ```rivet,fails
 type Chest = Model {
     Lid: BasePart

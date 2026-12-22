@@ -62,7 +62,7 @@ A stop in any of those threads fails the test, naming the thread. A wait that no
 
 A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's save, runs on a Roblox server instead, each on a fresh one, with the whole program run there first as the game does.
 
-`rivet test` runs those on Rivet's stand-in server: a Roblox server written in Luau, off Roblox. Its clock jumps as a test's does, its events are deferred as Roblox's are, and its random numbers start the same each run. It gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a property read before the game sets it, is listed as `skip`, with the line, and runs only on real Roblox. A test's world holds what the game keeps of its place in `place/`, as the place it builds does, so a test can read the map built in Studio.
+`rivet test` runs those on Rivet's stand-in server: a Roblox server written in Luau, off Roblox. Its clock jumps as a test's does, its events are deferred as Roblox's are, and its random numbers start the same each run. It gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a property read before the game sets it, is listed as `skip`, with the line, and runs only on real Roblox. A test's world holds what the game keeps of its place in `place/`, as the place it builds does, so a test can read the map built in Studio. Its tags and attributes come too, so a `tag struct` hears what was tagged in Studio. A value the stand-in has no way to make, such as a `PhysicalProperties`, is kept as read: a test that reads it is `skip`, and runs on Roblox.
 
 A test that needs physics is listed as `skip` both ways, as [below](#tests-that-need-physics).
 
@@ -147,6 +147,20 @@ ok    a claim pays, is limited, and is kept after leaving
 ```
 
 The third claim in the same second is dropped by `@limit(per_second: 2)`, as it would be from a real client.
+
+## A full server
+
+`rivet test --verbose` shows what each test printed, and after a test with players that lasted a second or more, the bytes the server sent each player, a second, by the model of Roblox's sends that [bench/wire](../../bench/wire/README.md) uses: 9 bytes a call, each value by its kind. The five remotes that sent most follow. A value it has no size for, such as an Instance, is counted apart:
+
+```text
+$ rivet test examples/salient --verbose
+ok    a newcomer joins the smaller side
+ok    a shield lasts its time
+ok    a claim pays, is limited, and is kept after leaving
+3 tests: 3 passed, 0 failed
+```
+
+A test of a full server joins as many players as one holds and plays the game for a while. On the stand-in its clock is the test's, so the seconds are game seconds; with `--roblox` they are a real server's.
 
 ## What no test ran
 

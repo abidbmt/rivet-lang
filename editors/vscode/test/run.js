@@ -25,9 +25,10 @@ async function main() {
   const studio = path.join(game, ".studio.sh");
   fs.writeFileSync(studio, `#!/bin/sh\necho "$@" > "${path.join(game, ".studio-opened")}"\n`, { mode: 0o755 });
   fs.mkdirSync(path.join(game, ".vscode"));
+  // VS Code's own AI puts a "Fix" first in the light bulb, since 1.151.
   fs.writeFileSync(
     path.join(game, ".vscode/settings.json"),
-    JSON.stringify({ "rivet.path": bin, "editor.formatOnSave": false }, null, 2),
+    JSON.stringify({ "rivet.path": bin, "editor.formatOnSave": false, "chat.disableAIFeatures": true }, null, 2),
   );
   try {
     await runTests({

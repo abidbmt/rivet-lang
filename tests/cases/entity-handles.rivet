@@ -1,0 +1,95 @@
+entity struct Unit {
+    id: int
+    x: int
+    hp: int
+}
+
+let units = [
+    Unit.add(id: 1, x: 0, hp: 3),
+    Unit.add(id: 2, x: 4, hp: 1),
+    Unit.add(id: 3, x: 9, hp: 2),
+]
+
+-- Nothing in the loop removes a unit: each one's fields are read at its slot.
+fn spread(list: [Unit]) -> int {
+    var moved = 0
+
+    for unit in list {
+        for other in list {
+            if other.id == unit.id {
+                continue
+            }
+
+            if math.abs(unit.x - other.x) < 5 {
+                unit.x += if unit.id < other.id { -1 } else { 1 }
+                moved += 1
+            }
+        }
+    }
+
+    moved
+}
+
+print(spread(units))
+
+for unit in units {
+    print("{unit.id} at {unit.x}, {unit.hp} hp")
+}
+
+-- A unit found by its number, read at its slot.
+fn find(id: int) -> Unit? {
+    for unit in units {
+        if unit.id == id {
+            return unit
+        }
+    }
+
+    nil
+}
+
+fn heal(id: int) {
+    let unit = find(id) ?? return
+    unit.hp += 1
+    print("{unit.id}: {unit.hp} hp")
+}
+
+heal(2)
+
+-- One just added is there: its slot needs no check.
+fn recruit(id: int) -> Unit {
+    let unit = Unit.add(id: id, x: 0, hp: 1)
+    unit.x = id * 2
+    unit.hp += id
+    unit
+}
+
+let fourth = recruit(4)
+print("{fourth.id} at {fourth.x}, {fourth.hp} hp")
+
+-- A call that may remove one, two functions down: what follows reads through the handle.
+fn hurt(target: Unit) {
+    target.hp -= 1
+
+    if target.hp <= 0 {
+        Unit.remove(target)
+    }
+}
+
+fn strike(unit: Unit, target: Unit) {
+    if unit.hp > 0 {
+        hurt(target)
+    }
+}
+
+fn fight(list: [Unit]) {
+    for unit in list {
+        print("turn")
+        let target = list[unit.id % list.len() + 1]
+        strike(unit, target)
+        strike(unit, target)
+        print("{unit.id}: {unit.hp} hp, target there: {Unit.has(target)}")
+    }
+}
+
+print(Unit.len())
+fight(units)

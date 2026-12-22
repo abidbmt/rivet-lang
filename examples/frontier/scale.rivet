@@ -1,0 +1,146 @@
+-- Eight armies of 200, meeting in the middle of the map: the step a full server takes, and what
+-- each player is sent while they fight.
+
+use numbers.{FINE, SIZE}
+use rules.{Kind}
+use state.{Match, new_match}
+use map.{start_of}
+use paths.{forget_fields}
+use orders.{Log, give}
+use halls.{add_unit}
+use step.{step}
+use wire.{UnitNews, unit_news}
+
+fn war(seed: int) -> (Match, Log) {
+    let names: [string] = []
+
+    for i in 1..8 {
+        names.push("Army {i}")
+    }
+
+    let m = new_match(seed, names, names.map(|_| 0), names.map(|_| true))
+    forget_fields()
+    let log = Log()
+    let kinds: [Kind] = [.Spearman, .Swordsman, .Archer, .Knight]
+    let middle = SIZE // 2 * FINE
+
+    for side in m.sides {
+        let (sx, sz) = start_of(side.number, 8)
+        let ax = (sx + SIZE // 2) // 2
+        let az = (sz + SIZE // 2) // 2
+        let ids: [int] = []
+
+        for row in -10..10 {
+            for col in -10..10 {
+                if ids.len() < 200 and m.ground.open(ax + col, az + row) {
+                    let kind = kinds[1 + ids.len() % 4]
+                    let unit = add_unit(m, side.number, kind, (ax + col) * FINE + FINE // 2, (az + row) * FINE + FINE // 2)
+                    ids.push(unit.id)
+                }
+            }
+        }
+
+        side.pop = ids.len()
+        give(log, m, side.number, .Send(units: ids, order: .Charge(x: middle, z: middle)))
+    }
+
+    (m, log)
+}
+
+-- The bytes a remote call of one buffer takes, by the model bench/wire weighs with: 9 a call, then
+-- the buffer's length as a count, then the buffer.
+fn call_bytes(payload: int) -> int {
+    9 + 1 + count_bytes(payload) + payload
+}
+
+fn count_bytes(n: int) -> int {
+    var left = n
+    var size = 1
+
+    while left >= 128 {
+        left //= 128
+        size += 1
+    }
+
+    size
+}
+
+-- An int as Rivet packs one whose bounds it doesn't know: zigzag, then as a count.
+fn int_bytes(n: int) -> int {
+    count_bytes(if n >= 0 { n * 2 } else { -n * 2 - 1 })
+}
+
+-- `see_units` as Rivet packs it (the compiled `rivet_pack.see_units`): each list's length; the
+-- ids gone; then each unit's id as an int, and x, z, facing, health and act as one number of 5
+-- bytes; kind and side share a byte, before the id, when it is first seen.
+fn rivet_bytes(news: UnitNews) -> int {
+    var bytes = count_bytes(news.gone.len()) + count_bytes(news.fresh.len()) + count_bytes(news.moved.len())
+
+    for id in news.gone {
+        bytes += int_bytes(id)
+    }
+
+    for view in news.fresh {
+        bytes += 1 + int_bytes(view.move.id) + 5
+    }
+
+    for move in news.moved {
+        bytes += int_bytes(move.id) + 5
+    }
+
+    bytes
+}
+
+-- The same news as careful hand-written Luau packs it: three u16 counts; an id, x and z as u16;
+-- facing and act in one byte; health in one; kind and side a byte each when a unit is first seen.
+fn hand_bytes(news: UnitNews) -> int {
+    6 + news.gone.len() * 2 + news.fresh.len() * 10 + news.moved.len() * 8
+}
+
+bench("a step of 1,600 units at war") {
+    let (m, log) = war(5)
+
+    for _ in 1..120 {
+        step(m, log)
+    }
+
+    measure {
+        step(m, log)
+    }
+}
+
+test("each player is sent what they see of 1,600 units at war, by Rivet and by hand") {
+    let (m, log) = war(5)
+    let sent: [[int: int]] = []
+
+    for _ in m.sides {
+        sent.push([:])
+    }
+
+    var rivet = 0
+    var hand = 0
+    var peak = 0
+    let steps = 300
+
+    for _ in 1..steps {
+        step(m, log)
+
+        for side in m.sides {
+            let news = unit_news(m, side.number, sent[side.number])
+
+            if news.fresh.len() > 0 or news.moved.len() > 0 or news.gone.len() > 0 {
+                let bytes = call_bytes(rivet_bytes(news))
+                rivet += bytes
+                hand += call_bytes(hand_bytes(news))
+                peak = math.max(peak, bytes)
+            }
+        }
+    }
+
+    let seconds = steps // 10
+    let players = m.sides.len()
+    print("{m.units.len()} units left after {seconds} seconds")
+    print("each player a second: {rivet // seconds // players} bytes by Rivet, {hand // seconds // players} by hand; the most in a step {peak}")
+    expect(m.units.len() < 1600)
+    expect(rivet > 0)
+}

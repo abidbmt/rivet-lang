@@ -1,0 +1,86 @@
+-- The camera: above the map, moved with the arrow keys, a stick or the screen's edge, and zoomed.
+
+use numbers.{SIZE, CELL_STUDS}
+use map.{start_of}
+use wire.{Commander}
+use play.{battle}
+
+let EDGE = 12          -- pixels from the screen's edge that move the camera
+let PAN_SPEED = 80     -- studs a second, at the middle zoom
+let LOWEST = 30        -- studs above the ground
+let HIGHEST = 160
+
+client input struct Look {
+    @keys((.Up, .Left, .Down, .Right), .Thumbstick1, touch: nil)
+    pan: Vector2
+
+    @keys((.Minus, .Equals), (.ButtonL2, .ButtonR2), touch: nil)
+    zoom: number
+}
+
+pub client var focus_x = 256.0
+pub client var focus_z = 256.0
+pub client var height = 70.0
+
+-- Puts the camera over the side's start.
+pub client fn home() {
+    let mine = Commander.mine.side
+
+    if mine >= 1 {
+        let (cx, cz) = start_of(mine, math.max(battle.seats.len(), 1))
+        focus_x = cx * CELL_STUDS
+        focus_z = cz * CELL_STUDS
+    }
+}
+
+-- Where the mouse, or a point on the screen, meets the ground.
+pub client fn ground_at(x: number, y: number) -> Vector3? {
+    let camera = workspace.CurrentCamera ?? return nil
+    let ray = camera.ViewportPointToRay(x, y)
+
+    if ray.Direction.Y >= 0 {
+        return nil
+    }
+
+    let t = -ray.Origin.Y / ray.Direction.Y
+    ray.Origin + ray.Direction * t
+}
+
+pub client fn mouse_on_ground() -> Vector3? {
+    let at = UserInputService.GetMouseLocation()
+    ground_at(at.X, at.Y)
+}
+
+client {
+    let camera = workspace.CurrentCamera!
+    camera.CameraType = .Scriptable
+
+    on RunService.RenderStepped |dt| {
+        let size = camera.ViewportSize
+        var pan = Look.pan.GetState()
+
+        if UserInputService.PreferredInput == .KeyboardAndMouse {
+            let mouse = UserInputService.GetMouseLocation()
+
+            if mouse.X <= EDGE {
+                pan += Vector2(-1, 0)
+            } else if mouse.X >= size.X - EDGE {
+                pan += Vector2(1, 0)
+            }
+
+            if mouse.Y <= EDGE {
+                pan += Vector2(0, 1)
+            } else if mouse.Y >= size.Y - EDGE {
+                pan += Vector2(0, -1)
+            }
+        }
+
+        let speed = PAN_SPEED * height / 70 * dt
+        let across = SIZE * CELL_STUDS
+        focus_x = math.clamp(focus_x + pan.X * speed, 0, across)
+        focus_z = math.clamp(focus_z - pan.Y * speed, 0, across)
+        height = math.clamp(height - Look.zoom.GetState() * 90 * dt, LOWEST, HIGHEST)
+        let focus = Vector3(focus_x, 0, focus_z)
+        camera.CFrame = CFrame.lookAt(focus + Vector3(0, height, height * 0.65), focus)
+    }
+}

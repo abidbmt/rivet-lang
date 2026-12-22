@@ -1,0 +1,162 @@
+use ore.{Ore}
+use world.{Island, Item, Tycoon}
+
+-- A teleporter's sender: its player's own client sends ore from its lava to
+-- the `receiver` on the base, while there is one, and the lava shows
+-- `lava`, its light `light`. With no receiver it is black and burns the ore
+-- it is given.
+struct Sender {
+    receiver: string
+    lava: Color3
+    light: Color3
+    glows: bool = false
+}
+
+-- Every teleporter's sender, by its name in `Items`.
+let senders: [string: Sender] = [
+    "Green Teleporter (Sender)": Sender(
+        receiver: "Green Teleporter (Receiver)",
+        lava: BrickColor.new("Lime green").Color,
+        light: BrickColor.new("Lime green").Color,
+    ),
+    "Orange Teleporter (Sender)": Sender(
+        receiver: "Orange Teleporter (Receiver)",
+        lava: BrickColor.new("Deep orange").Color,
+        light: BrickColor.new("Deep orange").Color,
+    ),
+    "Ore Teleporter (Sender)": Sender(
+        receiver: "Ore Teleporter (Receiver)",
+        lava: BrickColor.new("Cyan").Color,
+        light: BrickColor.new("Deep blue").Color,
+    ),
+    "Pink Teleporter (Sender)": Sender(
+        receiver: "Pink Teleporter (Receiver)",
+        lava: BrickColor.new("Hot pink").Color,
+        light: BrickColor.new("Hot pink").Color,
+    ),
+    "Shortcake Teleporter (Sender)": Sender(
+        receiver: "Shortcake Teleporter (Reciever)",
+        lava: Color3.fromRGB(255, 152, 220),
+        light: Color3.fromRGB(255, 102, 204),
+        glows: true,
+    ),
+]
+
+-- The senders whose receiver is on their base.
+let linked: Set[Item] = Set([])
+
+-- Starts the mover `item` is, if it is one; false if it isn't.
+pub fn start_mover(item: Item) -> bool {
+    if item.Name == "Ore Replicator" {
+        replicate(item)
+        return true
+    }
+
+    let sender = senders[item.Name] ?? return false
+    let base = item.Parent as? Tycoon ?? return true
+    let lava = item.Model.FindFirstChild("Lava") as? BasePart ?? return true
+
+    on lava.Touched until item |hit| {
+        touch(item, hit)
+    }
+
+    link(item, sender, base)
+
+    on base.ChildAdded until item {
+        link(item, sender, base)
+    }
+
+    on base.ChildRemoved until item {
+        link(item, sender, base)
+    }
+
+    every(5) until item {
+        link(item, sender, base)
+    }
+
+    true
+}
+
+-- The sender lights up while its receiver is on its base, and goes black
+-- when it isn't.
+fn link(item: Item, sender: Sender, base: Tycoon) {
+    let lava = item.Model.FindFirstChild("Lava") as? BasePart ?? return
+    let light = item.Model.FindFirstChild("MiniLava") as? BasePart ?? return
+    let found = base.FindFirstChild(sender.receiver) != nil
+
+    if found {
+        linked.add(item)
+        lava.Color = sender.lava
+        light.Color = sender.light
+        lava.CanCollide = false
+        light.CanCollide = false
+    } else {
+        linked.remove(item)
+        lava.BrickColor = BrickColor.new("Black")
+        light.BrickColor = BrickColor.new("Black")
+    }
+
+    if let glow = light.FindFirstChild("PointLight") as? PointLight {
+        glow.Enabled = found
+    }
+
+    if not sender.glows {
+        return
+    }
+
+    let lamp = item.Model.FindFirstChild("Light") ?? return
+
+    if let glow = lamp.FindFirstChild("PointLight") as? PointLight {
+        glow.Enabled = found
+    }
+
+    if let sparks = lamp.FindFirstChild("ParticleEmitter") as? ParticleEmitter {
+        sparks.Enabled = found
+    }
+}
+
+-- The Ore Replicator copies each of its base's ores that passes it, once,
+-- at its drop, while the base is producing.
+fn replicate(item: Item) {
+    let copier = item.Model.FindFirstChild("Copy") as? BasePart ?? return
+
+    on copier.Touched until item |hit| {
+        touch(item, hit)
+    }
+}
+
+-- What a mover does when `hit` touches it: a sender with no receiver burns
+-- ore, and the Ore Replicator copies its base's ore at its drop.
+pub fn touch(item: Item, hit: BasePart) {
+    if item.Name != "Ore Replicator" {
+        if not linked.has(item) and hit is Ore and hit.FindFirstChild("TPTag") == nil {
+            hit.Destroy()
+        }
+
+        return
+    }
+
+    let drop = item.Model.FindFirstChild("Drop") as? BasePart ?? return
+    let base = item.Parent as? Tycoon ?? return
+    let island = workspace as? Island ?? return
+    let folder = island.DroppedParts.FindFirstChild(base.Name)
+
+    if hit.Parent != folder or hit.FindFirstChild("Cloned") != nil {
+        return
+    }
+
+    if not (base.Producing?.Value ?? false) {
+        return
+    }
+
+    BoolValue(Name: "Cloned", Parent: hit)
+    let copy = hit.Clone() ?? return
+    copy.CFrame = drop.CFrame
+    copy.Parent = folder
+
+    if let player = hit.GetNetworkOwner() as? Player {
+        copy.SetNetworkOwner(player)
+    } else {
+        copy.SetNetworkOwner()
+    }
+}

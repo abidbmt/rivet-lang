@@ -1,0 +1,119 @@
+use hero.{Vitals, refresh, alive}
+
+let STEP = 0.1          -- seconds between two looks at each hero's stamina
+let TIRED_TIME = 2      -- seconds a hero out of stamina can neither run nor jump
+let JUMP_COST = 0.5     -- stamina
+let CATCH_BREATH = 1    -- seconds after a jump before stamina comes back
+let MOVING = 0.2        -- studs a second: slower than this, a runner stands still
+
+pub input struct Move {
+    @keys(.LeftShift, .ButtonL3, touch: "Run")
+    run: bool
+}
+
+-- Running doubles a hero's pace, and one more stud a second.
+on Move.run.StateChanged |player, held| {
+    let vitals = Vitals.of(player) ?? return
+    vitals.running = held and not vitals.tired and alive(player)
+    refresh(player)
+}
+
+fn tire(player: Player) {
+    let vitals = Vitals.of(player) ?? return
+    vitals.tired = true
+    vitals.running = false
+    refresh(player)
+
+    after(TIRED_TIME) {
+        vitals.tired = false
+        vitals.stamina = 0
+        refresh(player)
+    }
+}
+
+-- A runner on the move spends a point of stamina a second; a hero who isn't running and hasn't
+-- just jumped gets all of it back in 3 seconds.
+pub fn breathe(player: Player, seconds: number, moving: bool) {
+    let vitals = Vitals.of(player) ?? return
+    let most = vitals.stats.stamina
+
+    if vitals.running and moving {
+        vitals.stamina = math.max(vitals.stamina - seconds, 0)
+    } else if not vitals.tired and Moment.now() - vitals.jumped > CATCH_BREATH {
+        vitals.stamina = math.min(vitals.stamina + most * seconds / 3, most)
+    }
+
+    if vitals.stamina <= 0 and not vitals.tired and alive(player) {
+        tire(player)
+    }
+}
+
+-- A hero's client says when they jump, since only it sees their character's states.
+@limit(per_second: 4)
+pub server remote fn jumped(player: Player) {
+    let vitals = Vitals.of(player) ?? return
+    vitals.jumped = Moment.now()
+    vitals.stamina = math.max(vitals.stamina - JUMP_COST, 0)
+}
+
+client {
+    let me = Players.LocalPlayer ?? return
+
+    on Players.spawned |player, character, life| {
+        if player != me {
+            return
+        }
+
+        on character.Humanoid.StateChanged until life |_, now| {
+            if now == .Jumping {
+                jumped()
+            }
+        }
+    }
+}
+
+every(STEP) {
+    for player in Players.playing {
+        let root = player.Character?.HumanoidRootPart ?? continue
+        breathe(player, STEP, root.AssemblyLinearVelocity.Magnitude > MOVING)
+    }
+}
+
+test("a runner tires, rests, then gets their breath back") {
+    let ana = await join("Ana")
+    let vitals = Vitals.of(ana)!
+    let humanoid = ana.Character!.Humanoid
+    hold(ana, .LeftShift)
+    expect(vitals.running)
+    expect(humanoid.WalkSpeed == 37)
+
+    for _ in 1..30 {
+        breathe(ana, 0.1, true)
+    }
+
+    expect(vitals.tired)
+    expect(not vitals.running)
+    expect(humanoid.WalkSpeed == 18)
+    expect(humanoid.JumpPower == 0)
+    await task.wait(2.1)
+    expect(not vitals.tired)
+    expect(humanoid.JumpPower == 75)
+
+    for _ in 1..30 {
+        breathe(ana, 0.1, false)
+    }
+
+    expect(math.abs(vitals.stamina - 3) < 0.001)
+}
+
+test("a jump costs half a point, and stamina waits a second after it") {
+    let ana = await join("Ana")
+    let vitals = Vitals.of(ana)!
+    jumped(ana)
+    expect(vitals.stamina == 2.5)
+    breathe(ana, 0.5, false)
+    expect(vitals.stamina == 2.5)
+    await task.wait(1.1)
+    breathe(ana, 0.5, false)
+    expect(vitals.stamina == 3)
+}

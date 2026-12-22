@@ -347,6 +347,15 @@ pub struct ActionDef {
     /// `@limit(per_second: n)`: how many presses a second each player's
     /// client may send of it; one past that is dropped, with its release.
     pub limit: Option<f64>,
+    /// `vr: .ButtonR1`: the button bound in place of its gamepad ones while
+    /// the player wears a headset, whose controllers report as a gamepad;
+    /// `vr: nil`, `Some(None)`, binds none there.
+    pub vr: Option<Option<Keys>>,
+    /// A `Pose`'s `@track(.RightHand)`: the `UserCFrame` it follows, and
+    /// its `@reach(n)`, the studs from what the server measures it from (a
+    /// hand from the head, the head from the character's root) past which
+    /// the server pulls it back.
+    pub track: Option<(String, f64)>,
 }
 
 impl ActionDef {
@@ -419,6 +428,10 @@ pub enum ActionKind {
     /// player aims (`Aim`): the mouse, the middle of the screen on a
     /// gamepad, or the tap that pressed it on touch.
     Aim,
+    /// A `CFrame` with `@track(.RightHand)`: where the player's head or a
+    /// hand is in the world, from the headset, or without one from the
+    /// camera and where the player aims. Rivet's own, not an `InputAction`.
+    Pose,
 }
 
 impl ActionKind {
@@ -430,6 +443,7 @@ impl ActionKind {
             ActionKind::Direction1D => "Direction1D",
             ActionKind::Direction2D => "Direction2D",
             ActionKind::Aim => "Aim",
+            ActionKind::Pose => "Pose",
         }
     }
 
@@ -954,6 +968,10 @@ pub enum TExprKind {
     /// of the class and holds each child not marked `?`, of its type, else
     /// nil.
     AsKids(TExprId, StructId),
+    /// `(value as? Chest)!`: the Instance as `AsKids` gives it, or a stop
+    /// that names the first child missing or of another class, and its
+    /// class there. With the `as?` as written and the type's name.
+    AsKidsSure(TExprId, StructId, String, String),
     /// `chest.Glow`: the child of that name, of the child's type. One not
     /// marked `?` stops, naming the line, when it is gone; one marked `?` is
     /// nil when it is missing or of another type.
@@ -1015,6 +1033,15 @@ pub enum TExprKind {
     /// out now and again after each change to what it reads, which the
     /// program's `shows` name by index. Made by `crate::follow`.
     Follow(Vec<u32>, TExprId),
+    /// A value given to a parameter a screen follows (`Program::lazy`): the
+    /// function value worked out now and again after each change to what it
+    /// reads, which the program's `shows` name by index. The call gives the
+    /// value, the function and its sets. Made by `crate::follow`.
+    Given(Vec<u32>, TExprId),
+    /// A `let`'s value that a screen reads, worked out again where it is
+    /// read (`Program::again`): the function value that works it out.
+    /// Made by `crate::follow`.
+    Again(TExprId),
     /// A property of an Instance made in a kept row (`Remake`'s `fields`)
     /// whose value reads the row's item only through these fields: the value
     /// is a function of the item, worked out now and again when one item's
@@ -1116,6 +1143,8 @@ pub enum InputVerb {
     Hold,
     Release,
     Tilt,
+    /// `pose(ana, .RightHand, at)`: where the player has a head or hand.
+    Pose,
 }
 
 /// Checks proven never to fire, by the expression that holds each.
@@ -1158,6 +1187,9 @@ pub enum ShowKey {
     /// The clock, read by `Moment.now()`: what follows it is worked out
     /// again every frame.
     Clock,
+    /// What a function's parameter was given to follow: the sets its call
+    /// gives beside its value, none when the value follows nothing.
+    Given(LocalId),
 }
 
 #[derive(Debug, Clone)]
@@ -1197,6 +1229,21 @@ pub struct Program {
     /// For each saved struct a client reads with `.mine`, the shows its
     /// update from the server runs.
     pub mine_shows: Vec<(StructId, Vec<u32>)>,
+    /// Each function's parameters a screen in it follows, in order: a call
+    /// whose value follows something gives it again, with what it follows,
+    /// beside it (`TExprKind::Given`). Made by `crate::follow`.
+    pub lazy: HashMap<FnId, Vec<LocalId>>,
+    /// The `let`s a screen reads whose values follow something: each is
+    /// worked out again where the screen reads it (`TExprKind::Again`).
+    /// Made by `crate::follow`.
+    pub again: HashSet<LocalId>,
+    /// For each function value that runs again (a following property's, a
+    /// block made again, a value given again), the parameters and `let`s it
+    /// reads that it works out again first, each from `lazy` or `again`.
+    pub rebinds: HashMap<TExprId, Vec<LocalId>>,
+    /// The warnings of what a screen reads that it can't follow, for the
+    /// lints (`crate::follow`).
+    pub follow_warnings: Vec<crate::diag::Diagnostic>,
     /// For each player struct a client reads with `.mine`, the fields its
     /// code there reads, in the struct's order: only these are sent.
     pub mine_fields: Vec<(StructId, Vec<String>)>,
@@ -1544,6 +1591,7 @@ impl Program {
             TExprKind::Tuple(items) => items.clone(),
             TExprKind::AsTag(a, _)
             | TExprKind::AsKids(a, _)
+            | TExprKind::AsKidsSure(a, _, _, _)
             | TExprKind::Child(a, _, _)
             | TExprKind::AsKidsWait(a, _)
             | TExprKind::ChildWait(a, _, _)
@@ -1567,7 +1615,10 @@ impl Program {
                 props.iter().map(|(_, v)| *v).collect()
             }
             TExprKind::If { cond, .. } => vec![*cond],
-            TExprKind::Follow(_, v) | TExprKind::RowField(_, v) => vec![*v],
+            TExprKind::Follow(_, v)
+            | TExprKind::RowField(_, v)
+            | TExprKind::Given(_, v)
+            | TExprKind::Again(v) => vec![*v],
             TExprKind::ShowItem(_, l, i, _) => vec![*l, *i],
             TExprKind::Remake { owner, body, .. } => vec![*owner, *body],
             TExprKind::Dirty(_, r) => r.iter().copied().collect(),
@@ -1592,6 +1643,7 @@ impl Program {
             | TExprKind::AsClass(..)
             | TExprKind::AsTag(..)
             | TExprKind::AsKids(..)
+            | TExprKind::AsKidsSure(..)
             | TExprKind::Child(..)
             | TExprKind::AsKidsWait(..)
             | TExprKind::ChildWait(..)
@@ -1623,6 +1675,8 @@ impl Program {
             | TExprKind::Match { .. }
             | TExprKind::Follow(..)
             | TExprKind::RowField(..)
+            | TExprKind::Given(..)
+            | TExprKind::Again(_)
             | TExprKind::Show(_)
             | TExprKind::ShowItem(..)
             | TExprKind::Remake { .. }

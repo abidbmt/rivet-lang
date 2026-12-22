@@ -25,6 +25,8 @@ GITHUB_COMMIT = re.compile(r"https://github\.com/([^/]+)/([^/]+)/commit/([0-9a-f
 UNPKG = re.compile(r"https://unpkg\.com/browse/(@?[^@/]+(?:/[^@/]+)?)@([^/]+)/([^#\s)]+)(?:#L(\d+)(?:-L(\d+))?)?")
 REF_DEF = re.compile(r"^\[([^\]]+)\]:\s+(\S+)\s*$", re.M)
 REF_USE = re.compile(r"\]\[([^\]]+)\]")
+# Code in a fence uses no links: `m[from][to]` is an index, not a reference.
+FENCE = re.compile(r"^ *```.*?^ *```", re.M | re.S)
 RELATIVE = re.compile(r"\]\((?!https?://|#)([^)\s#]+)(?:#[^)]*)?\)")
 
 # npm packages the notes link to, and where each is unpacked under --src: fetch.sh's folder,
@@ -80,7 +82,7 @@ def main():
             if m.group(1) in defs:
                 problems.append(f"{note}: [{m.group(1)}] defined twice")
             defs[m.group(1)] = m.group(2)
-        used = set(REF_USE.findall(text))
+        used = set(REF_USE.findall(FENCE.sub("", text)))
         for key in sorted(used - set(defs)):
             problems.append(f"{note}: [{key}] used but not defined")
         for key in sorted(set(defs) - used):

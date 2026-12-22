@@ -554,9 +554,13 @@ fn direct_expr(p: &Program, e: TExprId, d: &mut Effects) {
     if let Some(body) = p.in_place_fn(e) {
         d.add(&direct_block(p, body));
     }
-    // A following property's value, and a remade block, run now too.
-    if let TExprKind::Follow(_, f) | TExprKind::RowField(_, f) | TExprKind::Remake { body: f, .. } =
-        &p.expr(e).kind
+    // A following property's value, a remade block, and a value given or
+    // kept to be worked out again, run now too.
+    if let TExprKind::Follow(_, f)
+    | TExprKind::RowField(_, f)
+    | TExprKind::Remake { body: f, .. }
+    | TExprKind::Given(_, f)
+    | TExprKind::Again(f) = &p.expr(e).kind
         && let TExprKind::Closure { body, .. } = &p.expr(*f).kind
     {
         d.add(&direct_block(p, body));
@@ -639,6 +643,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         | TExprKind::Tagged(_)
         | TExprKind::AsTag(..)
         | TExprKind::AsKids(..)
+        | TExprKind::AsKidsSure(..)
         | TExprKind::Child(..) => {}
         // Waits for an Instance, so any handler may run meanwhile.
         TExprKind::AttrWait(..) | TExprKind::AsKidsWait(..) | TExprKind::ChildWait(..) => {

@@ -1,0 +1,340 @@
+-- A match as the server holds it: sides, buildings, units and the map. Nothing here touches Roblox,
+-- so a whole match runs the same in a test as on a server.
+
+use numbers.{FINE, SIZE, Dice, cell_of, mid_x, mid_z, root, apart}
+use rules.{Kind, Build, Tech, Res, Stock, Learned}
+use map.{Ground}
+
+-- A bucket of the unit grid is 4 cells a side.
+pub let BUCKET = 2 * FINE
+pub let BUCKETS = 64
+
+-- What a side scored, shown at the end.
+pub struct Score {
+    made: int = 0
+    lost: int = 0
+    kills: int = 0
+    razed: int = 0
+    gathered: int = 0
+    built: int = 0
+}
+
+pub struct Side {
+    number: int
+    name: string
+    team: int = 0
+    computer: bool = false
+    stock: Stock = Stock()
+    learned: Learned = Learned()
+
+    -- Units alive, and those a building is training now.
+    pop: int = 0
+    room: int = 0
+    out: bool = false
+    score: Score = Score()
+
+    -- How many of its eyes see each cell, and whether it ever saw it: a byte a cell.
+    seen: buffer
+    explored: buffer
+
+    fn sees(self, cell: int) -> bool {
+        buffer.readu8(self.seen, cell) > 0
+    }
+}
+
+-- What a unit or building aims at.
+pub enum Mark {
+    Troop(id: int)
+    Hall(number: int)
+}
+
+pub enum Task {
+    Idle
+    Move(x: int, z: int)
+
+    -- Walking somewhere, fighting what it meets on the way.
+    Charge(x: int, z: int)
+    Strike(at: Mark)
+    Gather(cell: int)
+
+    -- Taking what it carries to the nearest building that takes it, then back to `cell`.
+    Carry(cell: int)
+    Build(number: int)
+    Farm(number: int)
+
+    -- Bringing in what a farm gave, then back to it.
+    Haul(number: int)
+}
+
+-- What a client draws a unit doing.
+pub let STILL = 0
+pub let WALK = 1
+pub let STRIKE = 2
+pub let WORK = 3
+pub let LOADED = 4
+
+pub entity struct Unit {
+    id: int
+    kind: Kind
+    side: int
+    x: int
+    z: int
+    hp: int
+    task: Task = .Idle
+
+    -- Where it was told to charge, to go on after a fight on the way.
+    charge_x: int = -1
+    charge_z: int = 0
+
+    -- The flow field it follows, by its goal, or -1.
+    field: int = -1
+    face: int = 0
+    reload: int = 0
+    carry: int = 0
+    carry_res: Res = .Food
+    work: int = 0
+
+    -- The cell its sight is stamped on, or -1.
+    eye: int = -1
+    act: int = 0
+
+    -- Whether it chose its target itself, and how far it chased.
+    own_target: bool = false
+    chased: int = 0
+}
+
+pub enum Job {
+    Train(kind: Kind)
+    Learn(tech: Tech)
+}
+
+pub struct Building {
+    number: int
+    kind: Build
+    side: int
+    cx: int
+    cz: int
+    hp: int = 1
+    built: int = 0
+    done: bool = false
+    queue: [Job] = []
+    work: int = 0
+    rally_x: int = -1
+    rally_z: int = -1
+    reload: int = 0
+    food: int = 0
+    gone: bool = false
+
+    fn size(self) -> int {
+        self.kind.size()
+    }
+
+    fn mid_x(self) -> int {
+        self.cx * FINE + self.size() * FINE // 2
+    }
+
+    fn mid_z(self) -> int {
+        self.cz * FINE + self.size() * FINE // 2
+    }
+
+    fn cell(self) -> int {
+        cell_of(self.mid_x(), self.mid_z())
+    }
+
+    -- How far a point is from its nearest edge, in steps, 0 inside.
+    fn edge_from(self, x: int, z: int) -> int {
+        let low_x = self.cx * FINE
+        let low_z = self.cz * FINE
+        let high_x = low_x + self.size() * FINE
+        let high_z = low_z + self.size() * FINE
+        let dx = math.max(math.max(low_x - x, 0), x - high_x)
+        let dz = math.max(math.max(low_z - z, 0), z - high_z)
+
+        if dx == 0 or dz == 0 {
+            math.max(dx, dz)
+        } else {
+            root(dx * dx + dz * dz)
+        }
+    }
+}
+
+pub struct Match {
+    seed: int
+    ground: Ground
+    dice: Dice
+    sides: [Side]
+    buildings: [Building] = []
+
+    -- Every unit, in the order made: a match goes over them so, never in the entity store's own order.
+    units: [Unit] = []
+    arrows: [Arrow] = []
+    by_number: [int: Building] = [:]
+    by_id: [int: Unit] = [:]
+    tick: int = 0
+    next_id: int = 1
+    next_number: int = 1
+
+    -- Steps the walls and buildings changed: a flow field made before is made again.
+    shape: int = 0
+
+    -- Each bucket's units this step, and the buckets that have any.
+    buckets: [[Unit]]
+    filled: [int] = []
+
+    -- Each bucket's buildings.
+    halls: [[Building]]
+
+    -- Arrows let fly this step, for the clients to draw.
+    shots: [Shot] = []
+
+    -- Cells a resource ran out of this step.
+    cleared: [int] = []
+    over: bool = false
+    winners: [int] = []
+
+    fn side(self, number: int) -> Side {
+        self.sides[number]
+    }
+
+    fn unit(self, id: int) -> Unit? {
+        let unit = self.by_id[id] ?? return nil
+
+        if Unit.has(unit) and unit.hp > 0 { unit } else { nil }
+    }
+
+    fn building(self, number: int) -> Building? {
+        let building = self.by_number[number] ?? return nil
+
+        if building.gone { nil } else { building }
+    }
+
+    fn allied(self, a: int, b: int) -> bool {
+        a == b or (self.sides[a].team != 0 and self.sides[a].team == self.sides[b].team)
+    }
+
+    -- Whether a side, with its team, sees a cell.
+    fn sees(self, side: int, cell: int) -> bool {
+        for other in self.sides {
+            if self.allied(side, other.number) and other.sees(cell) {
+                return true
+            }
+        }
+
+        false
+    }
+}
+
+-- An arrow on its way: it lands on what it was shot at, wherever that went.
+pub struct Arrow {
+    side: int
+    at: Mark
+    damage: int
+    building_damage: int
+    left: int
+}
+
+pub struct Shot {
+    from_x: int
+    from_z: int
+    to_x: int
+    to_z: int
+    steps: int
+}
+
+pub fn bucket_of(x: int, z: int) -> int {
+    math.clamp(z // BUCKET, 0, BUCKETS - 1) * BUCKETS + math.clamp(x // BUCKET, 0, BUCKETS - 1) + 1
+}
+
+-- Puts every living unit in its bucket, for this step.
+pub fn fill_buckets(m: Match) {
+    for b in m.filled {
+        m.buckets[b].clear()
+    }
+
+    m.filled.clear()
+
+    for unit in m.units {
+        let b = bucket_of(unit.x, unit.z)
+
+        if m.buckets[b].len() == 0 {
+            m.filled.push(b)
+        }
+
+        m.buckets[b].push(unit)
+    }
+}
+
+pub fn new_match(seed: int, names: [string], teams: [int], computers: [bool]) -> Match {
+    for unit in Unit {
+        Unit.remove(unit)
+    }
+
+    let sides: [Side] = []
+
+    for (i, name) in names.enumerate() {
+        sides.push(Side(
+            number: i,
+            name: name,
+            team: teams[i],
+            computer: computers[i],
+            seen: buffer.create(SIZE * SIZE),
+            explored: buffer.create(SIZE * SIZE),
+        ))
+    }
+
+    let buckets: [[Unit]] = []
+    let halls: [[Building]] = []
+
+    for _ in 1..BUCKETS * BUCKETS {
+        buckets.push([])
+        halls.push([])
+    }
+
+    Match(
+        seed: seed,
+        ground: Ground.make(seed, names.len()),
+        dice: Dice.seeded(seed + 1),
+        sides: sides,
+        buckets: buckets,
+        halls: halls,
+    )
+}
+
+-- Where a building lets out what it trained: the first open cell round it, from the side nearest `x, z`.
+pub fn exit_of(m: Match, building: Building) -> (int, int) {
+    let size = building.size()
+
+    for ring in 0..6 {
+        var best = -1
+        var best_far = 0
+
+        for z in building.cz - 1 - ring..building.cz + size + ring {
+            for x in building.cx - 1 - ring..building.cx + size + ring {
+                let on_edge = x == building.cx - 1 - ring or x == building.cx + size + ring or z == building.cz - 1 - ring or z == building.cz + size + ring
+
+                if not on_edge or not m.ground.open(x, z) {
+                    continue
+                }
+
+                let cell = z * SIZE + x
+
+                let far = if building.rally_x >= 0 {
+                    apart(mid_x(cell), mid_z(cell), building.rally_x, building.rally_z)
+                } else {
+                    cell
+                }
+
+                if best < 0 or far < best_far {
+                    best = cell
+                    best_far = far
+                }
+            }
+        }
+
+        if best >= 0 {
+            return (mid_x(best), mid_z(best))
+        }
+    }
+
+    (building.mid_x(), building.mid_z())
+}

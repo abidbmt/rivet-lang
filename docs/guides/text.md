@@ -49,6 +49,21 @@ pub fn say(player: Player, text: string) {
 
 `tell` from `rivet.note` takes a `Rich`, so `tell(player, "You bought <b>{item}</b>")` shows the item's name in bold and as written.
 
+## Rich text in chat
+
+Roblox's chat shows rich text, so what it shows is a `Rich`: a system message, `DisplaySystemMessage`, and a bubble, `DisplayBubble`, take one, and a chat message's `Text` and `PrefixText` are one. A player's `<` comes in a message's `Text` as `&lt;`, so the message goes into another `Rich` as it is. `SendAsync` takes a `string`: it sends a player's words, and Roblox escapes them.
+
+```rivet
+-- chat.rivet
+let GOLD = Color3.fromRGB(255, 219, 12)
+
+pub client remote fn leveled(name: string, level: int) {
+    let channels = TextChatService.FindFirstChild("TextChannels") ?? return
+    let general = channels.FindFirstChild("RBXGeneral") as? TextChannel ?? return
+    general.DisplaySystemMessage("<font color={GOLD}><b>{name}</b> has reached Lvl.{level}!</font>")
+}
+```
+
 ## Numbers and counts
 
 `rivet.text` writes numbers as a counter or a shop shows them:

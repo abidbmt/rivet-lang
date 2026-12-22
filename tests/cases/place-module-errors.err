@@ -6,10 +6,10 @@ place-module-errors.rivet:9:18: error[files]: `math` is already a library of Lua
   9 | use "@game/X" as math {
     |                  ^^^^
    help: name this module another way, after `as`
-place-module-errors.rivet:13:1: error[planned]: a Luau module read with its own types is planned: say what the game uses of `shop`
+place-module-errors.rivet:13:1: error[files]: `@game/Y` is not in the game's place/ folder, which this game has none of
   13 | use "@game/Y" as shop
      | ^^^^^^^^^^^^^^^^^^^^^
-    help: in a block after it: `use "@game/Y" as shop { fn init() }`; or, to run it as the game starts and call nothing of it, `use "@game/Y"`
+    help: its Luau goes in place/Y.luau; or say what the game uses of it in a block: `use "@game/Y" as shop { fn init() }`
 place-module-errors.rivet:15:1: error[files]: a Luau module of the place is named by its path from `@game/`
   15 | use "Rounds"
      | ^^^^^^^^^^^^

@@ -1,0 +1,123 @@
+use ore.{Ore, new_ore}
+use world.{Item}
+
+-- What a mine's ore is worth.
+pub enum Worth {
+    Fixed(number)
+    Between(low: int, high: int, times: number)
+
+    fn roll(self) -> number {
+        match self {
+            Fixed(worth) => worth
+            Between(low, high, times) => math.random(low, high) * times
+        }
+    }
+}
+
+test("a mine's worth is its own or a roll in its range") {
+    expect(Worth.Fixed(2500).roll() == 2500)
+
+    for _ in 1..200 {
+        let worth = Worth.Between(50_000, 3_000_000, times: 200).roll()
+        expect(worth >= 10_000_000 and worth <= 600_000_000)
+        expect(worth % 200 == 0)
+    }
+}
+
+-- When a mine drops: on its own, every so many seconds; when its button is
+-- clicked; when its owner calls every remote mine on their base at once; or
+-- when fuel ore falls into its lava, which it burns.
+pub enum When {
+    Every(seconds: number)
+    Clicked
+    Called
+    Fueled
+}
+
+-- A mine and the ore it drops. `count` ore drop each time, `apart` seconds
+-- from each other; `then` changes each ore after the rest. An `owned` mine
+-- starts only on a base whose owner is in the game. `runs` runs as it is
+-- placed.
+pub struct Mine {
+    worth: Worth
+    when: When = .Every(2)
+    start: number = 2
+    count: int = 1
+    apart: number = 0
+    material: Enum.Material = .Plastic
+    color: Color3? = nil
+    reflectance: number = 0
+    transparency: number = 0
+    size: number = 1
+    below: number = 0
+    marks: [string] = []
+    tag: string? = nil
+    lasts: number? = nil
+    quiet: bool = false
+    owned: bool = false
+    then: (fn(Ore, Item) -> ())? = nil
+    runs: (fn(Item) -> ())? = nil
+}
+
+-- A mine as its model holds it.
+pub type Dropper = Model {
+    Drop: BasePart {
+        Thump: Sound?
+    }
+}
+
+-- A color by its BrickColor name.
+pub fn brick(name: string) -> Color3 {
+    BrickColor.new(name).Color
+}
+
+-- One ore from `mine`, at `at`: its looks, then what `then` does.
+pub fn drop_at(mine: Mine, item: Item, at: CFrame) -> Ore? {
+    let ore = new_ore(item, item.Name) ?? return nil
+    ore.Cash.Value = mine.worth.roll()
+    ore.Material = mine.material
+
+    if let color = mine.color {
+        ore.Color = color
+    }
+
+    ore.Reflectance = mine.reflectance
+    ore.Transparency = mine.transparency
+    ore.Size = Vector3(mine.size, mine.size, mine.size)
+    ore.CFrame = at - Vector3(0, mine.below, 0)
+
+    for mark in mine.marks {
+        BoolValue(Name: mark, Value: true, Parent: ore)
+    }
+
+    if let tag = mine.tag {
+        ore.AddTag(tag)
+    }
+
+    if let lasts = mine.lasts {
+        after(lasts) {
+            ore.Destroy()
+        }
+    }
+
+    if let then = mine.then {
+        then(ore, item)
+    }
+
+    ore
+}
+
+-- One drop of `mine`: `count` ore at its drop, each with a thump.
+pub fn drop(mine: Mine, item: Item, parts: Dropper) {
+    for i in 1..mine.count {
+        if i > 1 {
+            await task.wait(mine.apart)
+        }
+
+        drop_at(mine, item, parts.Drop.CFrame) ?? continue
+
+        if not mine.quiet {
+            parts.Drop.Thump?.Play()
+        }
+    }
+}

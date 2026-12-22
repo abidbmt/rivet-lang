@@ -3,6 +3,8 @@
 //! package is (`roblox::with`), with the functions and values its block
 //! declares, typed as written there; the game's Luau requires it by its path.
 //! The checker turns away a block it can't type (`check.rs` `luau_module`).
+//! With no block, `use "@game/..." as x` reads the module's own Luau types
+//! from the game's `place/` folder (`packages::luau::read_place`).
 
 use std::sync::Arc;
 
@@ -24,6 +26,8 @@ pub fn api_of(file: &SourceFile) -> Option<Arc<Packages>> {
     };
     let mut reads: Vec<Read> = Vec::new();
     let mut key = String::new();
+    // `use "@game/..." as x` with no block: read with the module's own types.
+    let mut typed: Vec<(String, Vec<String>)> = Vec::new();
     for &s in &tree.top {
         let StmtKind::Decl {
             decl: DeclKind::UseLuau { path, name, items },
@@ -33,6 +37,19 @@ pub fn api_of(file: &SourceFile) -> Option<Arc<Packages>> {
             continue;
         };
         if roblox::base().library_index.contains_key(&name.text) {
+            continue;
+        }
+        if items.is_empty() {
+            if let Some(rest) = path.strip_prefix("@game/")
+                && !typed.iter().any(|(n, _)| *n == name.text)
+            {
+                let steps = rest
+                    .split('/')
+                    .filter(|s| !s.is_empty())
+                    .map(String::from)
+                    .collect();
+                typed.push((name.text.clone(), steps));
+            }
             continue;
         }
         let at = match reads.iter().position(|r| r.library.name == name.text) {
@@ -71,16 +88,81 @@ pub fn api_of(file: &SourceFile) -> Option<Arc<Packages>> {
             }
         }
     }
+    for r in &reads {
+        key.push_str(&format!("place:{:?}\n", r.library));
+    }
+    if !typed.is_empty() {
+        read_typed(file, &typed, &mut reads, &mut key);
+    }
     if reads.is_empty() {
         return base;
     }
     let mut packages = base.as_deref().cloned().unwrap_or_default();
-    for r in &reads {
-        key.push_str(&format!("place:{:?}\n", r.library));
-    }
     packages.key.push_str(&key);
     packages.luau.extend(reads);
     Some(Arc::new(packages))
+}
+
+/// The Luau modules of the game's place that its files use by name alone,
+/// read with their own types (`packages::luau::read_place`). One that isn't
+/// there is a library that says why, for the checker to report.
+fn read_typed(
+    file: &SourceFile,
+    typed: &[(String, Vec<String>)],
+    reads: &mut Vec<Read>,
+    key: &mut String,
+) {
+    use std::hash::{Hash, Hasher};
+    let root = file
+        .dir
+        .as_deref()
+        .and_then(crate::packages::tree::place_scripts);
+    let results = match &root {
+        Some(root) => crate::packages::luau::read_place(root, typed),
+        None => typed
+            .iter()
+            .map(|(_, steps)| {
+                Err(format!(
+                    "`@game/{}` is not in the game's place/ folder, which this game has none of",
+                    steps.join("/")
+                ))
+            })
+            .collect(),
+    };
+    // The same scripts read the same: the key is what was read from.
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    fn sources(item: &crate::packages::tree::Item, h: &mut impl Hasher) {
+        item.name.hash(h);
+        item.source.hash(h);
+        for c in &item.children {
+            sources(c, h);
+        }
+    }
+    if let Some(root) = &root {
+        sources(root, &mut h);
+    }
+    for ((name, steps), r) in typed.iter().zip(results) {
+        let path = format!("@game/{}", steps.join("/"));
+        key.push_str(&format!("typed:{name}={path}\n"));
+        match r {
+            Ok(read) => reads.push(read),
+            Err(why) => {
+                let mut library = Library {
+                    name: name.clone(),
+                    package: true,
+                    place: Some(path),
+                    ..Library::default()
+                };
+                library.left_out.insert(String::new(), why);
+                reads.push(Read {
+                    library,
+                    types: Vec::new(),
+                    left_out: Vec::new(),
+                });
+            }
+        }
+    }
+    key.push_str(&format!("scripts:{:x}\n", h.finish()));
 }
 
 /// A declared function's signature, as the API keeps one: `None` when a

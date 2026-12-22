@@ -134,7 +134,7 @@ fn transform64(x: i64) -> u64 {
 /// one of +X, +Y, +Z, -X, -Y, -Z (0 to 5). The id is `6 * a + b + 1`, where
 /// `a` and `b` name the first two columns; the third is their cross product.
 /// The same rule as rbx-dom's `Matrix3::to_basic_rotation_id`.
-fn special_rotation(id: u8) -> Option<[f32; 9]> {
+pub(crate) fn special_rotation(id: u8) -> Option<[f32; 9]> {
     let n = id.checked_sub(1)? as usize;
     let (a, b) = (n / 6, n % 6);
     if a >= 6 || a % 3 == b % 3 {

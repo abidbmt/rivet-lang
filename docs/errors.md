@@ -1108,6 +1108,24 @@ main.rivet:3:5: error[input]: `lean` sends each change of its state, and a chang
 
 A button's or an `Aim`'s press can be dropped, and its release then changes nothing. A stick's or trigger's change carries its state, so a change dropped would leave the server's state wrong until the next one, and a client sends them at most 20 times a second already. Limit the buttons the game hears.
 
+### a hand with no reach
+
+```rivet,fails
+input struct Body {
+    @track(.RightHand)
+    right: CFrame
+}
+```
+
+```text
+main.rivet:3:5: error[input]: `right` doesn't say how far it reaches, so the server can't tell a hand from one a client made up
+  3 |     right: CFrame
+    |     ^^^^^
+   help: `@reach(4)`: the studs the hand may be from the head
+```
+
+A client sends where its player's head and hands are, and a client can be changed to send anything. With `@reach(4)`, the server pulls a hand more than 4 studs from the head back to 4, and the head to its reach of the character's root, so no player grabs across the map ([heads and hands](guides/input.md#heads-and-hands-for-vr)).
+
 ## `asset`: asset structs: animations and sounds
 
 ```rivet,fails
@@ -1344,6 +1362,7 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | `for i in 10..1` | a range counts up, so this never runs | count down with a `while` |
 | a value nothing keeps | a call that only gives back a value | keep it, or drop the call |
 | `Color3.new(255, 0, 0)` | `Color3.new` takes 0 to 1 | `Color3.fromRGB(255, 0, 0)` |
+| `TextLabel(Text: title)`, where `let title = announce("Round {round}")` changes something | a screen reads a value worked out once, so it won't follow what that value read; so does `label(announce(...))`, and a value given to a parameter that takes many | work the value out without changing anything, or set the property where it can follow what it reads |
 | `Moment.now() < (gift ?? Moment.now())` | `Moment.now()` read on both sides: on Roblox the two reads may differ or not | `let now = Moment.now()`, then `now < (gift ?? now)` |
 | a sort's function that is one `>=` or `<=` | it puts a tie both ways, so the sort turns tied items around | `>` or `<`, which `rivet fix` writes |
 | `"<b>{name}</b> won"` | a rich text tag in a string shows as written: a string's tags are plain text | a `Rich`: `let line: Rich = "..."`, `fn line() -> Rich`, or a label's `Text` with `RichText: true` |

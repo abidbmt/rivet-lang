@@ -5,6 +5,38 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
+require("@game/ServerScriptService/Labs/LabsRequiresPrivateServer")
+require("@game/ReplicatedStorage/Shared/DevTools/HostPermissions")
+require("@game/ServerScriptService/Player/SetupPlayer")
+require("@game/ServerScriptService/RoundHandler")
+require("@game/ServerScriptService/Player/InitialReplication")
+require("@game/ServerScriptService/Player/InteractInteractable")
+require("@game/ReplicatedStorage/Shared/Actions/StandardDoor")
+require("@game/ServerScriptService/Character/Drown")
+require("@game/ServerScriptService/Character/Burn")
+require("@game/ReplicatedStorage/Compat/InitialiseCompat")
+require("@game/ServerScriptService/ServerCommandExecute")
+require("@game/ReplicatedStorage/Shared/SetDefaultSoundGroup")
+require("@game/ServerScriptService/Combat/CombatEvents")
+require("@game/ReplicatedStorage/Shared/Logging")
+require("@game/ServerScriptService/Chat/FilterDead")
+require("@game/ServerScriptService/Chat/QuickChatServer")
+require("@game/ServerScriptService/Chat/RelayPadlocks")
+require("@game/ServerScriptService/Player/ChatTags")
+require("@game/ServerScriptService/Chat/LastWords")
+require("@game/ServerScriptService/Actions/TransferCredits")
+require("@game/ServerScriptService/Actions/PossessProp")
+require("@game/ServerScriptService/Combat/ItemFire")
+require("@game/ServerScriptService/SpawnBoss")
+require("@game/ServerScriptService/DNA/AddItemTrace")
+require("@game/ServerScriptService/DNA/AddKillTrace")
+require("@game/ServerScriptService/Actions/Konami")
+require("@game/ServerScriptService/VoiceChat/TeamVoice")
+require("@game/ServerScriptService/VoiceChat/SetupVoice")
+require("@game/ServerScriptService/Actions/SoundPlayerServer")
+require("@game/ServerScriptService/ServerBrowser/ServerHeartbeat")
+require("@game/ServerScriptService/ServerBrowser/ServerList")
+require("@game/ServerScriptService/UpdateServer")
 
 local function rivet_luau_module(module: any, path: string, ...: string): any
 	for i = 1, select("#", ...) do
@@ -19,6 +51,9 @@ local function rivet_luau_module(module: any, path: string, ...: string): any
 end
 
 local message = rivet_luau_module(require("@game/ReplicatedStorage/API/Interface/Message"), "@game/ReplicatedStorage/API/Interface/Message", "Chat")
+local map_object_of = rivet_luau_module(require("@game/ReplicatedStorage/API/GetMapObject"), "@game/ReplicatedStorage/API/GetMapObject")
+local rounds = rivet_luau_module(require("@game/ServerScriptService/RoundHandler"), "@game/ServerScriptService/RoundHandler", "BlockNewRounds", "GetRound", "SetForcedGamemode", "SetForcedMap", "UpdateLoadedGamemodes")
+local fall_damage_of = rivet_luau_module(require("@game/ReplicatedStorage/Shared/Character/CalculateFallDamage"), "@game/ReplicatedStorage/Shared/Character/CalculateFallDamage")
 local profiles = rivet_luau_module(require("@game/ServerScriptService/PlayerData/ProfileManager"), "@game/ServerScriptService/PlayerData/ProfileManager", "UpdateProfile")
 require("@game/ServerScriptService/Labs/LabsRequiresPrivateServer")
 require("@game/ReplicatedStorage/Shared/DevTools/HostPermissions")
@@ -29,7 +64,6 @@ require("@game/ServerScriptService/Player/InteractInteractable")
 require("@game/ReplicatedStorage/Shared/Actions/StandardDoor")
 require("@game/ServerScriptService/Character/Drown")
 require("@game/ServerScriptService/Character/Burn")
-require("@game/ServerScriptService/Character/FallDamage")
 require("@game/ReplicatedStorage/Compat/InitialiseCompat")
 require("@game/ServerScriptService/ServerCommandExecute")
 require("@game/ReplicatedStorage/Shared/SetDefaultSoundGroup")
@@ -56,7 +90,7 @@ require("@game/ServerScriptService/UpdateServer")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 409 13 413 0 414 7 429 8 446 11 450 17 451 18 457 20 458 21 461 24 462 26 470 28 471 29 474 32 484 34 485 35 488 38 491 42 492 43 499 44 505 46 508 52 509 53 511 55 512 56 513 58 516 61 517 62 518 64 521 70 522 72 531 73 538 83 539 84 547 86 548 87 549 88 552 91 555 0", {"remotes.rivet", 0, "camera.rivet", 8, "character.rivet", 39, "chat.rivet", 47, "maps.rivet", 65, "settings.rivet", 74, "main.rivet", 92}, debug.info(1, "l") - 59
+	local map, files, shift = "1 0 495 13 499 0 500 7 510 8 527 11 531 17 532 18 538 20 539 21 542 24 543 26 551 28 552 29 555 32 565 34 566 35 569 38 572 42 573 43 580 44 586 46 589 52 590 53 592 55 593 56 594 58 597 61 598 62 599 64 602 83 603 84 604 85 605 86 607 90 608 91 609 92 610 93 611 94 617 95 623 96 624 98 627 99 628 100 631 103 634 104 635 105 638 108 639 105 641 111 642 112 649 113 657 115 658 116 661 119 667 120 673 121 679 122 681 124 682 125 685 128 687 130 688 131 692 138 693 140 702 141 709 151 710 152 718 154 719 155 720 156 723 159 726 0", {"remotes.rivet", 0, "camera.rivet", 8, "character.rivet", 39, "chat.rivet", 47, "fall_damage.rivet", 65, "maps.rivet", 133, "settings.rivet", 142, "main.rivet", 160}, debug.info(1, "l") - 93
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -307,6 +341,55 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	return x
 end
 
+local function rivet_kids_why(x: Instance, kind: any, path: string): string?
+	local function a(class: string): string
+		local an = string.find(class, "^[AEIO]") ~= nil or string.find(class, "^Un[^i]") ~= nil
+		return if an then `an {class}` else `a {class}`
+	end
+
+	local class = if type(kind) == "string" then kind else kind[1]
+
+	if not x:IsA(class) then
+		return `\`{path}\` is {a(x.ClassName)}, not {a(class)} ({x:GetFullName()})`
+	end
+
+	if type(kind) == "string" then
+		return nil
+	end
+
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+
+		if c == nil then
+			return `\`{path}.{kind[i]}\` is missing from {x:GetFullName()}`
+		end
+
+		local why = rivet_kids_why(c, kind[i + 1], `{path}.{kind[i]}`)
+
+		if why ~= nil then
+			return why
+		end
+	end
+
+	return nil
+end
+
+local function rivet_as_kids_sure(x: Instance?, kids: { any }, what: string, name: string, class: boolean?, ...): Instance
+	local found = rivet_as_kids(x, kids, class)
+
+	if found ~= nil then
+		return found
+	end
+
+	local why = if x == nil then nil else rivet_kids_why(x, kids, name)
+
+	if why == nil then
+		error(`\`{what}\` is nil`, 2)
+	end
+
+	error(`\`{what}\` is nil: {why}`, 2)
+end
+
 local function rivet_child_sure(x: Instance, name: string, ...): Instance
 	local c = x:FindFirstChild(name)
 
@@ -319,6 +402,9 @@ end
 
 local rivet_kids_ClientServer = {"Folder", "Crouch", "RemoteEvent", "RotateHead", "UnreliableRemoteEvent", "SaveSettings", "RemoteEvent"}
 local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
+local rivet_kids_Remotes__ClientServer = {"Folder", "Fell", "RemoteEvent"}
+local rivet_kids_Remotes = {"Folder", "ClientServer", rivet_kids_Remotes__ClientServer}
+local rivet_kids_MapStructure = {"Instance", "Dynamic", "Instance"}
 local rivet_kids_Assets = {"Folder", "ReplicatedMapList", "Folder"}
 local rivet_joined = {}
 local rivet_per_players = {}
@@ -420,12 +506,7 @@ else
 	_1 = nil
 end
 
-local from_clients = rivet_as_kids(_1, rivet_kids_ClientServer)
-
-if from_clients == nil then
-	from_clients = error("`ReplicatedStorage.FindFirstChild(\"Remotes\")?.FindFirstChild(\"ClientServer\") as? ClientServer` is nil")
-end
-
+local from_clients = rivet_as_kids_sure(_1, rivet_kids_ClientServer, "ReplicatedStorage.FindFirstChild(\"Remotes\")?.FindFirstChild(\"ClientServer\") as? ClientServer", "ClientServer")
 local to_clients
 local it_ = ReplicatedStorage:FindFirstChild("Remotes")
 
@@ -518,31 +599,121 @@ Players.PlayerRemoving:Connect(rivet_thread("`on` at chat.rivet:14", function(pl
 	message.Chat(line, "All")
 end, true))
 
-local list = rivet_child_sure(rivet_as_kids(ReplicatedStorage:FindFirstChild("Assets"), rivet_kids_Assets) or error("`ReplicatedStorage.FindFirstChild(\"Assets\") as? Assets` is nil"), "ReplicatedMapList")
-local _5 = ServerStorage:FindFirstChild("Maps")
-if _5 ~= nil and not _5:IsA("Folder") then _5 = nil end
-local _4 = _5
+local remotes = rivet_as_kids_sure(ReplicatedStorage:FindFirstChild("Remotes"), rivet_kids_Remotes, "ReplicatedStorage.FindFirstChild(\"Remotes\") as? Remotes", "Remotes")
+local characters = workspace:FindFirstChild("Characters") or error("`workspace.FindFirstChild(\"Characters\")` is nil")
+local below: RaycastParams = RaycastParams.new()
+below.RespectCanCollide = false
 
-if _4 == nil then
-	_4 = error("`ServerStorage.FindFirstChild(\"Maps\") as? Folder` is nil")
+local function absorbed(body, position: vector, round: {any}, damage: number, attacker: {any})
+	local map = rivet_as_kids_sure(round:GetMap().Structure, rivet_kids_MapStructure, "round.GetMap().Structure as? MapStructure", "MapStructure", false)
+	below.IncludeInstances = {characters, rivet_child_sure(map, "Dynamic")}
+	below.ExcludeInstances = {body}
+	local hit: RaycastResult = workspace:Raycast(position, -Vector3.yAxis * 10, below)
+
+	if hit == nil then
+		return damage
+	end
+
+	local object = map_object_of(hit.Instance, {"Prop", "Character"})
+
+	if object == nil then
+		return damage
+	end
+
+	local stomp: {any} = {["Amount"] = damage, ["Source"] = "Stomp", ["Attacker"] = attacker}
+	local prop: {any}? = round:GetProp(object)
+
+	if prop ~= nil then
+		local health: number = prop:GetHealth() or 0
+		return if prop:TryTakeDamage(stomp) then damage - health else damage
+	end
+
+	local other: {any}? = round:GetParticipant(object.Name)
+
+	if other ~= nil then
+		local health: number = other:GetHealth()
+		return if other:TryTakeDamage(stomp) then damage - health else damage
+	end
+
+	return damage
 end
 
-for _, map in _4:GetChildren() do
+rivet_child_sure(rivet_child_sure(remotes, "ClientServer"), "Fell").OnServerEvent:Connect(rivet_thread("`on` at fall_damage.rivet:46", function(player, velocity, position)
+	local _4 = if type(velocity) == "number" then velocity else nil
+
+	if _4 == nil then
+		return
+	end
+
+	local velocity: number = _4
+	local _5 = if typeof(position) == "Vector3" then position else nil
+
+	if _5 == nil then
+		return
+	end
+
+	local position: vector = _5
+
+	if not math.isfinite(velocity) then
+		return
+	end
+
+	local participant: {any} = rounds.GetRound():GetParticipant(player.Name)
+
+	if participant == nil then
+		return
+	end
+
+	local body = participant:GetCharacter()
+
+	if body == nil then
+		return
+	end
+
+	local _root = body.PrimaryPart
+
+	if _root == nil then
+		return
+	end
+
+	local damage: number = fall_damage_of(velocity)
+
+	if damage == 0 then
+		return
+	end
+
+	local left: number = absorbed(body, position, participant.Round, damage, participant)
+
+	if left > 0 then
+		participant:TryTakeDamage({["Amount"] = left, ["Source"] = "Fall"})
+	end
+end, true))
+
+local list = rivet_child_sure(rivet_as_kids_sure(ReplicatedStorage:FindFirstChild("Assets"), rivet_kids_Assets, "ReplicatedStorage.FindFirstChild(\"Assets\") as? Assets", "Assets"), "ReplicatedMapList")
+local _7 = ServerStorage:FindFirstChild("Maps")
+if _7 ~= nil and not _7:IsA("Folder") then _7 = nil end
+local _6 = _7
+
+if _6 == nil then
+	_6 = error("`ServerStorage.FindFirstChild(\"Maps\") as? Folder` is nil")
+end
+
+for _, map in _6:GetChildren() do
 	do
-		local _6 = Instance.new("Configuration")
-		_6.Name = map.Name
-		_6.Parent = list
+		local _8 = Instance.new("Configuration")
+		_8.Name = map.Name
+		_8.Parent = list
 	end
 end
 
 rivet_child_sure(from_clients, "SaveSettings").OnServerEvent:Connect(rivet_thread("`on` at settings.rivet:9", function(player, settings)
-	local _7 = if type(settings) == "string" then settings else nil
+	local _9 = if type(settings) == "string" then settings else nil
 
-	if _7 == nil then
+	if _9 == nil then
 		return
 	end
 
-	local settings: string = _7
+	local settings: string = _9
 
 	if string.len(settings) > 10000 then
 		rivet_logs:Warn("Settings length exceeds max {LONGEST} characters!", { LONGEST = 10000 })

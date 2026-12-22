@@ -525,7 +525,7 @@ def stack(batch, catch, dry=False):
     git("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main")
     base = rev("origin/main")
     git("checkout", "-q", "--detach", base)
-    stacked, later = [], []
+    stacked, later, renaming = [], [], False
     for n, pr in batch:
         if len(stacked) == BATCH:
             break
@@ -535,6 +535,27 @@ def stack(batch, catch, dry=False):
             say(f"#{n}: its branch moved; the next batch takes it")
             later.append(n)
             continue
+        # Across the rename to Anvil (tools/catch-up.py): a branch that
+        # began before it goes back to its thread to be brought through; the
+        # rename's own branch lands alone, merged with main renamed.
+        if catch.renamed("HEAD") and not catch.renamed(head):
+            if renaming:
+                say(f"#{n}: began before the rename landing in this batch; the next batch takes it")
+                later.append(n)
+            else:
+                send_back(n, "main took the name Anvil since this branch began. Bring the branch through "
+                             "with main's catch-up, which renames it too, then push and land it again:\n\n"
+                             "```sh\ngit fetch origin main && git show origin/main:tools/catch-up.py > "
+                             "/tmp/catch-up.py && python3 /tmp/catch-up.py\n```", dry=dry)
+            continue
+        if catch.renamed(head) and not catch.renamed("HEAD"):
+            if stacked:
+                say(f"#{n} is the rename to Anvil and lands alone; the next batch takes it")
+                later.append(n)
+                continue
+            say(f"#{n} is the rename to Anvil: main, renamed by its tools/rename-anvil.py, merged in first")
+            git("checkout", "-q", "--detach", catch.renamed_main("HEAD", head))
+            renaming = True
         git("merge", "--no-ff", "--no-commit", head, check=False)
         if git("rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode != 0:
             if git("merge-base", "--is-ancestor", head, "HEAD", check=False).returncode == 0:
@@ -569,7 +590,7 @@ def written_again(catch, log):
     for name in catch.move_late_decisions():
         say(f"Moved into its own file: {name}")
     if not run_logged(["cargo", "test", "-q", "--manifest-path", "compiler/Cargo.toml",
-                       *[a for t in catch.WRITERS for a in ("--test", t)]], log, {"RIVET_ACCEPT": "1"}):
+                       *[a for t in catch.WRITERS for a in ("--test", t)]], log, catch.ACCEPT):
         return False
     git("add", "-A", "--", *[p for p in catch.MADE_DIRS if os.path.exists(os.path.join(ROOT, p))])
     if git("diff", "--cached", "--quiet", check=False).returncode != 0:

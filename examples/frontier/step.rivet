@@ -1,0 +1,215 @@
+-- One step of a match, a tenth of a second, and the number that checks it came out the same.
+
+use state.{Match, Unit, fill_buckets, new_match}
+use halls.{settle}
+use paths.{forget_fields}
+use computer.{Mind, think}
+use units.{act, spread, fly}
+use halls.{work_buildings}
+use sight.{look, stamp}
+use orders.{Log, carry_out, give}
+
+pub fn step(m: Match, log: Log) {
+    if m.over {
+        return
+    }
+
+    m.shots.clear()
+    m.cleared.clear()
+    carry_out(log, m)
+    fill_buckets(m)
+    work_buildings(m)
+
+    for unit in m.units {
+        act(m, unit)
+    }
+
+    fill_buckets(m)
+    spread(m)
+    fly(m)
+    bury(m)
+    look(m)
+    settle_outcome(m)
+    m.tick += 1
+}
+
+-- Units that fell this step go.
+fn bury(m: Match) {
+    let fallen = m.units.filter(|unit| unit.hp <= 0)
+
+    if fallen.len() == 0 {
+        return
+    }
+
+    m.units.retain(|unit| unit.hp > 0)
+
+    for unit in fallen {
+        let side = m.sides[unit.side]
+
+        if unit.eye >= 0 {
+            stamp(side, unit.eye, unit.kind.sight(), -1)
+        }
+
+        side.pop -= 1
+        m.by_id.remove(unit.id)
+        Unit.remove(unit)
+    }
+}
+
+-- A side with nothing left is out; when every side left is on one team, the match is over.
+fn settle_outcome(m: Match) {
+    let alive: [int] = []
+
+    for _ in m.sides {
+        alive.push(0)
+    }
+
+    for unit in m.units {
+        alive[unit.side] += 1
+    }
+
+    for building in m.buildings {
+        alive[building.side] += 1
+    }
+
+    let standing: [int] = []
+
+    for side in m.sides {
+        if alive[side.number] == 0 {
+            side.out = true
+        }
+
+        if not side.out {
+            standing.push(side.number)
+        }
+    }
+
+    if standing.len() == 0 {
+        m.over = true
+        return
+    }
+
+    for number in standing {
+        if not m.allied(number, standing[1]) {
+            return
+        }
+    }
+
+    m.over = true
+    m.winners = standing
+}
+
+-- A number made of everything the match holds: the same number means the same match.
+pub fn check_number(m: Match) -> int {
+    var sum = m.tick
+
+    fn mix(value: int) {
+        sum = (sum * 31 + value % 1000003 + 1000003) % 2147483647
+    }
+
+    for unit in m.units {
+        mix(unit.id)
+        mix(unit.x)
+        mix(unit.z)
+        mix(unit.hp)
+        mix(unit.carry)
+    }
+
+    for building in m.buildings {
+        mix(building.number)
+        mix(building.hp)
+        mix(building.built)
+        mix(building.queue.len())
+    }
+
+    for side in m.sides {
+        mix(side.stock.food)
+        mix(side.stock.wood)
+        mix(side.stock.gold)
+        mix(side.stock.stone)
+        mix(side.pop)
+        mix(side.score.kills)
+    }
+
+    sum
+}
+
+-- Plays a match of computers from a seed, step by step, up to `most` steps.
+pub fn play_computers(seed: int, sides: int, most: int) -> (Match, Log) {
+    let names: [string] = []
+    let teams: [int] = []
+    let computers: [bool] = []
+
+    for i in 1..sides {
+        names.push("Computer {i}")
+        teams.push(0)
+        computers.push(true)
+    }
+
+    let m = new_match(seed, names, teams, computers)
+    forget_fields()
+
+    for side in m.sides {
+        settle(m, side)
+    }
+
+    let log = Log()
+    let minds = m.sides.map(|side| Mind(side: side.number))
+
+    while not m.over and m.tick < most {
+        for mind in minds {
+            think(m, log, mind)
+        }
+
+        step(m, log)
+    }
+
+    (m, log)
+}
+
+test("two computers play: they gather, build, train and fight") {
+    let (m, _) = play_computers(11, 2, 6000)
+    print("step {m.tick}, check {check_number(m)}")
+
+    for side in m.sides {
+        print("{side.name}: pop {side.pop}/{side.room}, {side.stock.food} food, {side.stock.wood} wood, {side.stock.gold} gold, {side.stock.stone} stone, {side.score}")
+    }
+
+    expect(m.sides[1].score.gathered > 1000)
+    expect(m.sides[1].score.made > 10)
+    expect(m.sides[1].score.built > 4)
+}
+
+-- Plays a match again from its seed and the commands its log kept, each at the step it was done.
+pub fn replay(seed: int, names: [string], kept: Log, steps: int) -> Match {
+    let m = new_match(seed, names, names.map(|_| 0), names.map(|_| true))
+    forget_fields()
+
+    for side in m.sides {
+        settle(m, side)
+    }
+
+    let log = Log()
+    var next = 1
+
+    while m.tick < steps and not m.over {
+        while next <= kept.done.len() and kept.done[next].tick == m.tick {
+            let logged = kept.done[next]
+            give(log, m, logged.side, logged.command)
+            next += 1
+        }
+
+        step(m, log)
+    }
+
+    m
+}
+
+test("a match played again from its seed and commands comes out the same") {
+    let (m, log) = play_computers(23, 3, 3000)
+    let first = check_number(m)
+    let again = replay(23, ["Computer 1", "Computer 2", "Computer 3"], log, m.tick)
+    expect(again.tick == m.tick)
+    expect(check_number(again) == first)
+    expect(first == 297359551)
+}

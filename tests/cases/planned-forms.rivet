@@ -1,5 +1,3 @@
-use "@game/ReplicatedStorage/Packages/Trove" as Trove
-
 value struct Tile {
     x: int
     y: int

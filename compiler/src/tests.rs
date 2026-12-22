@@ -346,6 +346,7 @@ impl Walk<'_> {
             }
             TExprKind::AsClass(_, class) => return self.stop(format!("`as? {class}`"), span),
             TExprKind::AsKids(_, st)
+            | TExprKind::AsKidsSure(_, st, _, _)
             | TExprKind::Child(_, st, _)
             | TExprKind::AsKidsWait(_, st)
             | TExprKind::ChildWait(_, st, _) => {
@@ -598,8 +599,12 @@ fn run_each(
             _ => (false, result.clone()),
         };
         let mut detail = why;
-        if !passed && !printed.is_empty() {
-            detail.push_str("\nit printed:\n");
+        if (!passed || WEIGH.load(std::sync::atomic::Ordering::Relaxed)) && !printed.is_empty() {
+            detail.push_str(if passed {
+                "it printed:\n"
+            } else {
+                "\nit printed:\n"
+            });
             detail.push_str(printed.trim_end());
         }
         outcomes.push(Outcome {
@@ -1110,6 +1115,10 @@ pub fn run_picked(
 /// On Roblox, the game's packages come as the task's input, on the first
 /// line too; on the stand-in server, they are the tests' copy beside the
 /// task, which is handed its stand-ins for Roblox's globals.
+/// Set by `rivet test --verbose`: each test that reaches Roblox weighs what
+/// the server sent each player, and every test's printed lines are shown.
+pub static WEIGH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> String {
     let body = module
         .text
@@ -1141,15 +1150,25 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
         crate::runtime::PLAY
             .replace("RIVET_PICK", &(i + 1).to_string())
             .replace("RIVET_LIMIT", &ROBLOX_LIMIT.to_string())
+            .replace(
+                "RIVET_WEIGH",
+                if WEIGH.load(std::sync::atomic::Ordering::Relaxed) {
+                    "true"
+                } else {
+                    "false"
+                },
+            )
     )
 }
 
 /// Puts each instance a game keeps of its place (`project::input_model`) in
 /// the task's world before the game runs, as a place built by Rivet holds it
 /// (`project::put_kept`): in its service, under Folders made where a name on
-/// the way isn't there, in place of anything of its name. One line, so the
-/// game's lines keep their numbers.
-const PUT_KEPT: &str = "for _, k in KEPT:GetChildren() do local path = string.split(k.Name, \"/\") local at = game:GetService(path[1]) for j = 2, #path - 1 do local c = at:FindFirstChild(path[j]) if c == nil then c = Instance.new(\"Folder\") c.Name = path[j] c.Parent = at end at = c end while at:FindFirstChild(path[#path]) do at:FindFirstChild(path[#path]):Destroy() end k:GetChildren()[1].Parent = at end; ";
+/// the way isn't there, in place of anything of its name. What Roblox won't
+/// let go, such as `StarterPlayer.StarterCharacterScripts`, gets the kept
+/// instance's children instead. One line, so the game's lines keep their
+/// numbers.
+const PUT_KEPT: &str = "for _, k in KEPT:GetChildren() do local path = string.split(k.Name, \"/\") local at = game:GetService(path[1]) for j = 2, #path - 1 do local c = at:FindFirstChild(path[j]) if c == nil then c = Instance.new(\"Folder\") c.Name = path[j] c.Parent = at end at = c end local new, old = k:GetChildren()[1], at:FindFirstChild(path[#path]) while old and pcall(old.Destroy, old) do old = at:FindFirstChild(path[#path]) end if old then for _, c in new:GetChildren() do c.Parent = old end else new.Parent = at end end; ";
 
 /// `require(script.Parent.Packages.name)` as the stand-in server finds it:
 /// `rivet_require("./Packages/name")`, the tests' copy beside the task.
@@ -1246,8 +1265,12 @@ fn run_task(
     let mut detail = why;
     // What the game and the test printed, without the errors already named.
     let before: Vec<&str> = before.lines().filter(|l| !l.trim().is_empty()).collect();
-    if !passed && !before.is_empty() {
-        detail.push_str("\nit printed:\n");
+    if (!passed || WEIGH.load(std::sync::atomic::Ordering::Relaxed)) && !before.is_empty() {
+        detail.push_str(if passed {
+            "it printed:\n"
+        } else {
+            "\nit printed:\n"
+        });
         detail.push_str(&before.join("\n"));
     }
     Ok((

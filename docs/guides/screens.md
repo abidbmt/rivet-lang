@@ -167,6 +167,56 @@ client fn pages(count: int) -> Frame {
 
 A `var` inside such a function, `page` here, belongs to the Instances that call made: each card has its own, and it ends with them.
 
+What such a function is given follows too, as it would written in place. `label("{coins} coins")` sets the label's text again when `coins` changes, through every function that passes it on, and a `let` in such a function follows what it read, so the `if` below is made again when the bow is bought:
+
+```rivet
+client var coins = 0
+client var owned: [string] = []
+
+client remote fn got(total: int, items: [string]) {
+    coins = total
+    owned = items
+}
+
+client fn label(text: string) -> TextLabel {
+    TextLabel(Text: text, Size: UDim2(1, 0, 0, 30))
+}
+
+client fn item_row(item: string) -> Frame {
+    let have = owned.contains(item)
+
+    Frame(Size: UDim2(1, 0, 0, 30)) {
+        if have {
+            label("{item}: yours")
+        } else {
+            label("{item}: 50 coins")
+        }
+    }
+}
+
+client fn wallet() -> Frame {
+    Frame(Size: UDim2(0, 200, 0, 60)) {
+        UIListLayout()
+        label("{coins} coins")
+        item_row("Bow")
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "Wallet", ResetOnSpawn: false, Parent: gui) {
+        wallet()
+    }
+}
+
+on Players.entered |player| {
+    got(player, 50, ["Bow"])
+}
+```
+
+A `let` anywhere else keeps the value it was given, and so does a `Moment`: `let opened = Moment.now()` stays when the screen opened. A value that changes something as it is worked out is worked out once, and the property that reads it [warns](../errors.md#warnings), naming what it won't follow.
+
 ## Seeing a screen without playing
 
 A `story` shows one screen on its own, with the values it reads made up: `rivet story` prints it, an Instance a line, and `rivet test` shows each once, so a screen that stops fails.
