@@ -38,3 +38,4 @@
            (`restarted`) and version 7's (`shut_down`) are no crashes, version 7's two errors as
            before, and the 403 is the one line. No server of ours has crashed, so a crash is
            shown only by `compiler/tests/cloud.rs`, from fields as Roblox wrote them.
+  undo:    easy: `crashes` and `crash_dumps` in compiler/src/publish.rs, and their call in `errors`
