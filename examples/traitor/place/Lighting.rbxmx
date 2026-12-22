@@ -1,0 +1,13 @@
+<roblox version="4">
+  <Item class="Lighting" referent="RBX0">
+    <Properties>
+      <string name="Name">Lighting</string>
+      <Color3 name="Ambient"><R>0.5</R><G>0.5</G><B>0.5</B></Color3>
+      <float name="Brightness">1.981</float>
+      <float name="EnvironmentDiffuseScale">1</float>
+      <float name="EnvironmentSpecularScale">1</float>
+      <bool name="GlobalShadows">true</bool>
+      <token name="Technology">3</token>
+    </Properties>
+  </Item>
+</roblox>

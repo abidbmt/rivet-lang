@@ -6,28 +6,35 @@ place-module-errors.rivet:9:18: error[files]: `math` is already a library of Lua
   9 | use "@game/X" as math {
     |                  ^^^^
    help: name this module another way, after `as`
-place-module-errors.rivet:13:1: error[planned]: a Luau module read with its own types is planned: say what the game uses of `shop`
+place-module-errors.rivet:13:1: error[files]: `@game/Y` is not in the game's place/ folder, which this game has none of
   13 | use "@game/Y" as shop
      | ^^^^^^^^^^^^^^^^^^^^^
-    help: in a block after it: `use "@game/Y" as shop { fn init() }`
-place-module-errors.rivet:16:15: error[files]: a Luau module takes and gives Luau's own values, and State is Rivet's
-  16 |     fn bad(s: State) -> Set[int]
+    help: its Luau goes in place/Y.luau; or say what the game uses of it in a block: `use "@game/Y" as shop { fn init() }`
+place-module-errors.rivet:15:1: error[files]: a Luau module of the place is named by its path from `@game/`
+  15 | use "Rounds"
+     | ^^^^^^^^^^^^
+    help: as in `use "@game/ServerScriptService/RoundHandler"`
+place-module-errors.rivet:18:1: error[twice]: `@game/Rounds` is already run above
+  18 | use "@game/Rounds"
+     | ^^^^^^^^^^^^^^^^^^
+place-module-errors.rivet:21:15: error[files]: a Luau module takes and gives Luau's own values, and State is Rivet's
+  21 |     fn bad(s: State) -> Set[int]
      |               ^^^^^
     help: use numbers, strings, bools, buffers, Instances, Roblox's types and enums, lists, maps, tuples, functions of these, and `any`
-place-module-errors.rivet:16:25: error[files]: a Luau module takes and gives Luau's own values, and Set[int] is Rivet's
-  16 |     fn bad(s: State) -> Set[int]
+place-module-errors.rivet:21:25: error[files]: a Luau module takes and gives Luau's own values, and Set[int] is Rivet's
+  21 |     fn bad(s: State) -> Set[int]
      |                         ^^^^^^^^
     help: use numbers, strings, bools, buffers, Instances, Roblox's types and enums, lists, maps, tuples, functions of these, and `any`
-place-module-errors.rivet:18:15: error[files]: a function of a Luau module has no body here: its body is the module's
-  18 |     fn body() {
+place-module-errors.rivet:23:15: error[files]: a function of a Luau module has no body here: its body is the module's
+  23 |     fn body() {
      |               ^
     help: write what it takes and gives: `fn body(...) -> ...`
-place-module-errors.rivet:22:16: error[needs-type]: `x` needs its type
-  22 |     fn untyped(x)
+place-module-errors.rivet:27:16: error[needs-type]: `x` needs its type
+  27 |     fn untyped(x)
      |                ^
-place-module-errors.rivet:25:3: error[no-member]: `z` has no `nothing`
-  25 | z.nothing()
+place-module-errors.rivet:30:3: error[no-member]: `z` has no `nothing`
+  30 | z.nothing()
      |   ^^^^^^^
-place-module-errors.rivet:26:6: error[no-member]: `shop` has no `f`
-  26 | shop.f()
+place-module-errors.rivet:31:6: error[no-member]: `shop` has no `f`
+  31 | shop.f()
      |      ^

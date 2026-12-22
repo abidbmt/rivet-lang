@@ -435,6 +435,26 @@ local function inverse(c)
 	local z = -dot3(r[7], c[1], r[8], c[2], r[9], c[3])
 	return from_mat(x, y, z, r)
 end
+-- A CFrame's inverse whatever its rotation, by the 3x3 matrix's cofactors:
+-- exact where `inverse`, the transpose, is exact only for a pure rotation.
+local function exact_inverse(c)
+	local a, b, d = c[4], c[5], c[6]
+	local e, f, g = c[7], c[8], c[9]
+	local h, k, l = c[10], c[11], c[12]
+	local det = a * (f * l - g * k) - b * (e * l - g * h) + d * (e * k - f * h)
+	if det == 0 then
+		return inverse(c)
+	end
+	local r = {
+		(f * l - g * k) / det, (d * k - b * l) / det, (b * g - d * f) / det,
+		(g * h - e * l) / det, (a * l - d * h) / det, (d * e - a * g) / det,
+		(e * k - f * h) / det, (b * h - a * k) / det, (a * f - b * e) / det,
+	}
+	local x = -(r[1] * c[1] + r[2] * c[2] + r[3] * c[3])
+	local y = -(r[4] * c[1] + r[5] * c[2] + r[6] * c[3])
+	local z = -(r[7] * c[1] + r[8] * c[2] + r[9] * c[3])
+	return from_mat(x, y, z, r)
+end
 local function look_at(at: vector, target: vector, up: vector?)
 	local look = vector.normalize(target - at)
 	local right = vector.normalize(vector.cross(look, up or vector.create(0, 1, 0)))
@@ -1202,6 +1222,12 @@ local physics_events = {
 ---------------------------------------------------------------------------
 
 local NIL = {} -- a property set to nil
+-- A value kept from Studio that this server has no way to make, such as a
+-- `PhysicalProperties` or a BrickColor it doesn't know: reading it is a gap.
+local KEPT_AS_READ = {}
+local function kept_as_read(v): boolean
+	return type(v) == "table" and getmetatable(v) == KEPT_AS_READ
+end
 local rec = setmetatable({}, { __mode = "k" }) -- each Instance's record
 local game -- the DataModel
 local instance_meta = {}
@@ -1283,6 +1309,9 @@ end
 
 local function set_parent(i, parent)
 	local r = rec[i]
+	if r.fixed then
+		fail(`Cannot change Parent of type {r.class.name}`)
+	end
 	if r.locked then
 		fail(
 			`The Parent property of {r.props.Name} is locked, current parent: NULL, new parent {if parent then rec[parent].props.Name else "NULL"}`
@@ -1413,6 +1442,9 @@ local function get(i, r, key: string)
 	if v == NIL then
 		return nil
 	elseif v ~= nil then
+		if kept_as_read(v) then
+			gap(`can't read \`{c.name}.{key}\` as kept from Studio: it has no {v.what}`)
+		end
 		return v
 	end
 	for _, n in c.chain do
@@ -1661,6 +1693,9 @@ function methods.GetFullName(i)
 end
 function methods.Destroy(i)
 	local r = rec[i]
+	if r.fixed then
+		fail(`The Parent property of {full_name(i)} is locked`)
+	end
 	if r.locked then
 		return
 	end
@@ -1743,9 +1778,16 @@ function methods.WaitForChild(i, name: string, timeout: number?)
 	end
 end
 function methods.GetAttribute(i, name: string)
-	return rec[i].attrs[name]
+	local v = rec[i].attrs[name]
+	if kept_as_read(v) then
+		gap(`can't read the attribute \`{name}\` as kept from Studio: it has no {v.what}`)
+	end
+	return v
 end
 function methods.GetAttributes(i)
+	for name in rec[i].attrs do
+		methods.GetAttribute(i, name)
+	end
 	return table.clone(rec[i].attrs)
 end
 -- An attribute that holds an Instance holds its InstanceHandle, one for each
@@ -1835,8 +1877,11 @@ function methods.PivotTo(i, to)
 		set(i, r, "CFrame", to)
 		return
 	end
+	-- Each part keeps its place relative to the pivot, as on Roblox: the
+	-- pivot's own inverse, not its transpose, so the float rounding of one
+	-- move doesn't grow with every move after it.
 	local from = methods.GetPivot(i)
-	local move = to * inverse(from)
+	local move = to * exact_inverse(from)
 	each_below(i, function(d)
 		local dr = rec[d]
 		if is_a(dr.class, "BasePart") then
@@ -2399,8 +2444,10 @@ for _, name in {
 } do
 	methods.GetService(game, name)
 end
+-- StarterPlayer's two folders stay where they are, as on Roblox (asked of a
+-- Luau execution task on 0.751, 2026-12-15).
 for _, name in { "StarterPlayerScripts", "StarterCharacterScripts" } do
-	make(name, services.StarterPlayer, true)
+	rec[make(name, services.StarterPlayer, true)].fixed = true
 end
 rec[game].props.PlaceId = 1
 rec[game].props.GameId = 1
@@ -2567,4 +2614,192 @@ for _, name in {
 } do
 	S[name] = gap_value(`\`{name}\``)
 end
+-- What a game keeps of its place, from the bytes Rivet writes
+-- (`standin::kept_luau`): a Folder holding, for each kept instance, a Folder
+-- named by its path with the instance in it, made as the place file has it.
+-- Nothing listens yet, so each is made and parented without its events.
+S.kept = function(bytes: string)
+	local unpack = string.unpack
+	local at = 1
+	local count
+	count, at = unpack("<I4", bytes, at)
+	local strings = table.create(count)
+	for k = 1, count do
+		strings[k], at = unpack("<s4", bytes, at)
+	end
+	local function made(class_name: string, parent)
+		local i = make(class_name, nil, true)
+		if parent ~= nil then
+			local r = rec[i]
+			r.parent = parent
+			table.insert(rec[parent].kids, i)
+		end
+		return i
+	end
+	local function as_read(what: string)
+		return setmetatable({ what = what }, KEPT_AS_READ)
+	end
+	-- One value of a kept property or attribute, after its kind's byte.
+	local function value()
+		local kind, n, a, b, c
+		kind, at = unpack("B", bytes, at)
+		if kind == 4 then
+			n, at = unpack("<d", bytes, at)
+			return n
+		elseif kind == 1 then
+			n, at = unpack("<I4", bytes, at)
+			return strings[n]
+		elseif kind == 2 then
+			return true
+		elseif kind == 3 then
+			return false
+		elseif kind == 10 then
+			a, b, c, at = unpack("<fff", bytes, at)
+			return vector.create(a, b, c)
+		elseif kind == 11 then
+			local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22
+			x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22, at = unpack("<ffffffffffff", bytes, at)
+			return CFrame.new(x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22)
+		elseif kind == 18 then
+			a, b, c, at = unpack("BBB", bytes, at)
+			return Color3.fromRGB(a, b, c)
+		elseif kind == 8 then
+			a, b, c, at = unpack("<fff", bytes, at)
+			return Color3.new(a, b, c)
+		elseif kind == 13 then
+			n, a, at = unpack("<I4I4", bytes, at)
+			local items = data.enums[strings[n]]
+			if items == nil then
+				return as_read(`\`Enum.{strings[n]}\``)
+			end
+			local item = Enum[strings[n]]:FromValue(a)
+			return item or as_read(`item {a} of \`Enum.{strings[n]}\``)
+		elseif kind == 7 then
+			n, at = unpack("<I4", bytes, at)
+			return bricks[n] or as_read(`BrickColor \`{n}\``)
+		elseif kind == 9 then
+			a, b, at = unpack("<ff", bytes, at)
+			return Vector2.new(a, b)
+		elseif kind == 5 then
+			a, b, at = unpack("<fd", bytes, at)
+			return UDim.new(a, b)
+		elseif kind == 6 then
+			local xs, xo, ys, yo
+			xs, xo, ys, yo, at = unpack("<fdfd", bytes, at)
+			return UDim2.new(xs, xo, ys, yo)
+		elseif kind == 12 then
+			a, b, at = unpack("<ff", bytes, at)
+			return NumberRange.new(a, b)
+		elseif kind == 15 then
+			local x0, y0, x1, y1
+			x0, y0, x1, y1, at = unpack("<ffff", bytes, at)
+			return Rect.new(x0, y0, x1, y1)
+		elseif kind == 16 then
+			n, at = unpack("<I4", bytes, at)
+			local keys = table.create(n)
+			for k = 1, n do
+				a, b, c, at = unpack("<fff", bytes, at)
+				keys[k] = NumberSequenceKeypoint.new(a, b, c)
+			end
+			return NumberSequence.new(keys)
+		elseif kind == 17 then
+			n, at = unpack("<I4", bytes, at)
+			local keys = table.create(n)
+			for k = 1, n do
+				local t, r, g, bl
+				t, r, g, bl, _, at = unpack("<fffff", bytes, at)
+				keys[k] = ColorSequenceKeypoint.new(t, Color3.new(r, g, bl))
+			end
+			return ColorSequence.new(keys)
+		end
+		n, at = unpack("<I4", bytes, at)
+		return as_read(strings[n])
+	end
+	-- Each property or attribute with its value, made once.
+	local pairs_count
+	pairs_count, at = unpack("<I4", bytes, at)
+	local pair_names, pair_values = table.create(pairs_count), table.create(pairs_count)
+	for k = 1, pairs_count do
+		local p
+		p, at = unpack("<I4", bytes, at)
+		pair_names[k] = strings[p]
+		pair_values[k] = value()
+	end
+	local kept = make("Folder", nil, true)
+	rec[kept].props.Name = "Kept"
+	local files
+	files, at = unpack("<I4", bytes, at)
+	for _ = 1, files do
+		local key, total
+		key, total, at = unpack("<I4I4", bytes, at)
+		local holder = made("Folder", kept)
+		rec[holder].props.Name = strings[key]
+		local n = table.create(total)
+		local refs = {}
+		for k = 1, total do
+			local class_name, parent, name, props
+			class_name, parent, name, props, at = unpack("<I4I4I4I2", bytes, at)
+			class_name = strings[class_name]
+			local up = if parent == 0 then holder else n[parent]
+			local c = class(class_name)
+			local i
+			if c ~= nil and up ~= nil then
+				i = made(class_name, up)
+				n[k] = i
+			end
+			local r = i and rec[i]
+			if r then
+				r.props.Name = strings[name]
+			end
+			for _ = 1, props do
+				local p
+				p, at = unpack("<I4", bytes, at)
+				if r then
+					local prop, v = pair_names[p], pair_values[p]
+					if type(v) == "number" and c.ty[prop] == "n" and not doubles[class_name .. "." .. prop] then
+						v = f32(v)
+					elseif prop == "BrickColor" and is_a(c, "BasePart") then
+						prop, v = "Color", if kept_as_read(v) then v else v.Color
+					end
+					r.props[prop] = v
+				end
+			end
+			local ref_count
+			ref_count, at = unpack("<I2", bytes, at)
+			for _ = 1, ref_count do
+				local p, to
+				p, to, at = unpack("<I4I4", bytes, at)
+				if r then
+					table.insert(refs, { r, strings[p], to })
+				end
+			end
+			local tag_count
+			tag_count, at = unpack("<I2", bytes, at)
+			for _ = 1, tag_count do
+				local t
+				t, at = unpack("<I4", bytes, at)
+				if r then
+					local tag = strings[t]
+					r.tags[tag] = true
+					tags[tag] = tags[tag] or {}
+					tags[tag][i] = true
+				end
+			end
+			local attr_count
+			attr_count, at = unpack("<I2", bytes, at)
+			for _ = 1, attr_count do
+				local a
+				a, at = unpack("<I4", bytes, at)
+				if r then
+					r.attrs[pair_names[a]] = pair_values[a]
+				end
+			end
+		end
+		for _, ref in refs do
+			ref[1].props[ref[2]] = n[ref[3]]
+		end
+	end
+	return kept
+end
+
 return S

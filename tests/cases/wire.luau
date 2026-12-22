@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local rivet_thread, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 1168 7 1169 8 1170 9 1173 12 1174 13 1175 14 1177 16 1178 17 1179 18 1180 19 1185 40 1371 41 1374 40 1377 44 1408 45 1411 44 1414 48 1415 50 1418 49 1430 68 1431 69 1432 68 1434 72 1483 73 1486 72 1489 82 1490 83 1493 0", {"rivet/prelude.rivet", 0, "wire.rivet", 22}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1375 7 1376 8 1377 9 1380 12 1381 13 1382 14 1384 16 1385 17 1386 18 1387 19 1392 40 1578 41 1581 40 1584 44 1615 45 1618 44 1621 48 1622 50 1625 49 1637 68 1638 69 1639 68 1641 72 1690 73 1693 72 1696 99 1697 100 1698 99 1700 118 1838 119 1839 120 1843 118 1846 130 1847 131 1848 132 1851 0", {"rivet/prelude.rivet", 0, "wire.rivet", 22}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -542,6 +542,12 @@ remote_cells.Parent = rivet_remotes
 local remote_shown_cells = Instance.new("RemoteEvent")
 remote_shown_cells.Name = "shown_cells"
 remote_shown_cells.Parent = rivet_remotes
+local remote_steps = Instance.new("RemoteEvent")
+remote_steps.Name = "steps"
+remote_steps.Parent = rivet_remotes
+local remote_shown_steps = Instance.new("RemoteEvent")
+remote_shown_steps.Name = "shown_steps"
+remote_shown_steps.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
 local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
@@ -1163,6 +1169,207 @@ do
 
 		return taken(at)
 	end
+
+	@native function rivet_unpack.steps(b, x)
+		if type(b) ~= "buffer" then
+			return false
+		end
+
+		local len, at = buffer.len(b), 0
+		local n1
+		n1, at = readuint(b, at, len)
+
+		if n1 == nil or n1 > 200 or n1 > len - at then
+			return false
+		end
+
+		local a1 = table.create(n1)
+
+		for i2 = 1, n1 do
+			local v3
+
+			do
+				if at + 3 > len then
+					return false
+				end
+
+				local w6 = buffer.readu16(b, at) + buffer.readu8(b, at + 2) * 65536
+
+				if w6 >= 4194304 then
+					return false
+				end
+
+				local v4 = w6 % 2048
+				local v5 = w6 // 2048
+
+				if at + 15 > len then
+					return false
+				end
+
+				local v7 = vector.create(buffer.readf32(b, at + 3), buffer.readf32(b, at + 7), buffer.readf32(b, at + 11))
+
+				if (v7.X + v7.Y + v7.Z) * 0 ~= 0 then
+					return false
+				end
+
+				if at + 17 > len then
+					return false
+				end
+
+				local w13 = buffer.readu16(b, at + 15)
+
+				if w13 >= 51712 then
+					return false
+				end
+
+				local v8 = w13 % 16
+				local v9 = w13 // 16 % 2 == 1
+				local v10 = w13 // 32 % 2
+				local v11 = w13 // 64 % 101 - 50
+				local v12 = w13 // 6464
+				at += 17
+				local n15
+				n15, at = readuint(b, at, len)
+
+				if n15 == nil or n15 > 800 or at + n15 > len then
+					return false
+				end
+
+				local v14 = buffer.readstring(b, at, n15)
+				at += n15
+
+				if (utf8.len(v14) or 201) > 200 then
+					return false
+				end
+
+				if at + 6 > len then
+					return false
+				end
+
+				local w19 = buffer.readu32(b, at) + buffer.readu16(b, at + 4) * 4294967296
+
+				if w19 >= 280000000000000 then
+					return false
+				end
+
+				local v16 = w19 % 1000000
+				local v17 = w19 // 1000000 % 1000000
+				local v18 = w19 // 1000000000000
+
+				if at + 7 > len then
+					return false
+				end
+
+				local v20
+				local t21 = buffer.readu8(b, at + 6)
+				at += 7
+
+				if t21 == 1 then
+					local n23
+					n23, at = readuint(b, at, len)
+
+					if n23 == nil or n23 > 800 or at + n23 > len then
+						return false
+					end
+
+					local v22 = buffer.readstring(b, at, n23)
+					at += n23
+
+					if (utf8.len(v22) or 201) > 200 then
+						return false
+					end
+
+					v20 = v22
+				elseif t21 ~= 0 then
+					return false
+				end
+
+				if at + 1 > len then
+					return false
+				end
+
+				local v24 = buffer.readu8(b, at)
+
+				if v24 < 1 or v24 > 20 then
+					return false
+				end
+
+				v3 = {x = v4, z = v5, at = v7, face = v8, ready = v9, kind = v10, hp = v11, act = v12, name = v14, far = v16, near = v17, shade = v18, note = v20, level = v24}
+			end
+
+			a1[i2] = v3
+			at += 1
+		end
+
+		if at ~= len then
+			return false
+		end
+
+		return true, a1
+	end
+
+	@native function rivet_pack.shown_steps(a1, a2)
+		local at = 0
+		at = int(at, a1)
+		local l1 = a2
+		local n4 = #l1
+
+		if at + 8 > room then
+			grow(at + 8)
+		end
+
+		at = uint(out, at, n4)
+
+		for i2 = 1, n4 do
+			local v3 = l1[i2]
+
+			if at + 17 > room then
+				grow(at + 17)
+			end
+
+			local p5 = v3.x + v3.z * 2048
+			buffer.writeu16(out, at, p5 % 65536)
+			buffer.writeu8(out, at + 2, p5 // 65536)
+			local p6 = v3.at
+			buffer.writef32(out, at + 3, p6.X)
+			buffer.writef32(out, at + 7, p6.Y)
+			buffer.writef32(out, at + 11, p6.Z)
+			buffer.writeu16(out, at + 15, v3.face + (if v3.ready then 16 else 0) + v3.kind * 32 + (v3.hp + 50) * 64 + v3.act * 6464)
+			at += 17
+			at = str(at, v3.name)
+
+			if at + 6 > room then
+				grow(at + 6)
+			end
+
+			local p7 = v3.far + v3.near * 1000000 + v3.shade * 1000000000000
+			buffer.writeu32(out, at, p7 % 4294967296)
+			buffer.writeu16(out, at + 4, p7 // 4294967296)
+			at += 6
+
+			if at + 1 > room then
+				grow(at + 1)
+			end
+
+			if v3.note == nil then
+				buffer.writeu8(out, at, 0)
+				at += 1
+			else
+				buffer.writeu8(out, at, 1)
+				at += 1
+				at = str(at, v3.note)
+			end
+
+			if at + 1 > room then
+				grow(at + 1)
+			end
+
+			buffer.writeu8(out, at, v3.level)
+			at += 1
+		end
+
+		return taken(at)
+	end
 end
 
 local function every(seconds: number, turn, life)
@@ -1486,8 +1693,159 @@ end
 remote_cells.OnServerEvent:Connect(rivet_thread("remote `cells`", cells, true, nil, 4))
 rivet_said[4] = {"cells", rivet_unpack.cells, "v"}
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at wire.rivet:60", function(player)
+local function step(k: number)
+	return {x = k % 2048, z = k * 7 % 2048, at = Vector3.new(k, 0, 1), face = k % 16, ready = k % 2 == 0, kind = if k % 3 == 0 then 1 else 0, hp = math.clamp(k, -50, 50), act = k % 8, name = `s{k}`, far = k % 1000000, near = k * 3 % 1000000, shade = k % 280, note = nil, level = math.clamp(k, 1, 20)}
+end
+
+@native local function steps(player, rivet_b)
+	if type(rivet_b) ~= "buffer" then
+		return
+	end
+
+	local rivet_len, rivet_at = buffer.len(rivet_b), 0
+	local rivet_n1
+	rivet_n1, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
+
+	if rivet_n1 == nil or rivet_n1 > 200 or rivet_n1 > rivet_len - rivet_at then
+		return
+	end
+
+	local list = table.create(rivet_n1)
+
+	for rivet_i2 = 1, rivet_n1 do
+		local rivet_v3
+
+		do
+			if rivet_at + 3 > rivet_len then
+				return
+			end
+
+			local rivet_w6 = buffer.readu16(rivet_b, rivet_at) + buffer.readu8(rivet_b, rivet_at + 2) * 65536
+
+			if rivet_w6 >= 4194304 then
+				return
+			end
+
+			local rivet_v4 = rivet_w6 % 2048
+			local rivet_v5 = rivet_w6 // 2048
+
+			if rivet_at + 15 > rivet_len then
+				return
+			end
+
+			local rivet_v7 = vector.create(buffer.readf32(rivet_b, rivet_at + 3), buffer.readf32(rivet_b, rivet_at + 7), buffer.readf32(rivet_b, rivet_at + 11))
+
+			if (rivet_v7.X + rivet_v7.Y + rivet_v7.Z) * 0 ~= 0 then
+				return
+			end
+
+			if rivet_at + 17 > rivet_len then
+				return
+			end
+
+			local rivet_w13 = buffer.readu16(rivet_b, rivet_at + 15)
+
+			if rivet_w13 >= 51712 then
+				return
+			end
+
+			local rivet_v8 = rivet_w13 % 16
+			local rivet_v9 = rivet_w13 // 16 % 2 == 1
+			local rivet_v10 = rivet_w13 // 32 % 2
+			local rivet_v11 = rivet_w13 // 64 % 101 - 50
+			local rivet_v12 = rivet_w13 // 6464
+			rivet_at += 17
+			local rivet_n15
+			rivet_n15, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
+
+			if rivet_n15 == nil or rivet_n15 > 800 or rivet_at + rivet_n15 > rivet_len then
+				return
+			end
+
+			local rivet_v14 = buffer.readstring(rivet_b, rivet_at, rivet_n15)
+			rivet_at += rivet_n15
+
+			if (utf8.len(rivet_v14) or 201) > 200 then
+				return
+			end
+
+			if rivet_at + 6 > rivet_len then
+				return
+			end
+
+			local rivet_w19 = buffer.readu32(rivet_b, rivet_at) + buffer.readu16(rivet_b, rivet_at + 4) * 4294967296
+
+			if rivet_w19 >= 280000000000000 then
+				return
+			end
+
+			local rivet_v16 = rivet_w19 % 1000000
+			local rivet_v17 = rivet_w19 // 1000000 % 1000000
+			local rivet_v18 = rivet_w19 // 1000000000000
+
+			if rivet_at + 7 > rivet_len then
+				return
+			end
+
+			local rivet_v20
+			local rivet_t21 = buffer.readu8(rivet_b, rivet_at + 6)
+			rivet_at += 7
+
+			if rivet_t21 == 1 then
+				local rivet_n23
+				rivet_n23, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
+
+				if rivet_n23 == nil or rivet_n23 > 800 or rivet_at + rivet_n23 > rivet_len then
+					return
+				end
+
+				local rivet_v22 = buffer.readstring(rivet_b, rivet_at, rivet_n23)
+				rivet_at += rivet_n23
+
+				if (utf8.len(rivet_v22) or 201) > 200 then
+					return
+				end
+
+				rivet_v20 = rivet_v22
+			elseif rivet_t21 ~= 0 then
+				return false
+			end
+
+			if rivet_at + 1 > rivet_len then
+				return
+			end
+
+			local rivet_v24 = buffer.readu8(rivet_b, rivet_at)
+
+			if rivet_v24 < 1 or rivet_v24 > 20 then
+				return
+			end
+
+			rivet_v3 = {x = rivet_v4, z = rivet_v5, at = rivet_v7, face = rivet_v8, ready = rivet_v9, kind = rivet_v10, hp = rivet_v11, act = rivet_v12, name = rivet_v14, far = rivet_v16, near = rivet_v17, shade = rivet_v18, note = rivet_v20, level = rivet_v24}
+		end
+
+		list[rivet_i2] = rivet_v3
+		rivet_at += 1
+	end
+
+	if rivet_at ~= rivet_len then
+		return
+	end
+
+	local rivet_r = rivet_ring
+	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 5, rivet_b
+
+	for _, s: {any} in list do
+		rivet_logs:Output("steps {s.name} {s.z} {s.at.X} {s.face} {s.near} {s.note ?? \"-\"}", { ["s.name"] = s.name, ["s.z"] = s.z, ["s.at.X"] = s.at.X, ["s.face"] = s.face, ["s.near"] = s.near, ["s.note ?? \"-\""] = s.note or "-" })
+	end
+end
+
+remote_steps.OnServerEvent:Connect(rivet_thread("remote `steps`", steps, true, nil, 5))
+rivet_said[5] = {"steps", rivet_unpack.steps, "v"}
+
+Players.PlayerAdded:Connect(rivet_thread("`on` at wire.rivet:108", function(player)
 	remote_shown_cells:FireClient(player, rivet_pack.shown_cells(1, {cell(7), cell(-9)}))
+	remote_shown_steps:FireClient(player, rivet_pack.shown_steps(1, {step(7), step(-9), step(123456789)}))
 end, true))
 
 return nil

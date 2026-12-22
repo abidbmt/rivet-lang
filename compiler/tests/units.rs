@@ -123,6 +123,37 @@ fn language_md_code_compiles() {
         .position(|(n, _)| n == PLUGIN)
         .expect("language.md shows a plugin");
     let plugin = files.remove(at).1;
+    // A block that starts `-- vr/main.rivet` is a game of its own, with the
+    // blocks named `-- vr/...` after it: one program holding every sample
+    // would pass the 200 locals a Luau function keeps.
+    let games: Vec<String> = files
+        .iter()
+        .filter_map(|(name, _)| name.strip_suffix("/main.rivet").map(str::to_string))
+        .collect();
+    let mut apart: Vec<(String, Vec<(String, String)>)> = Vec::new();
+    files.retain(|(name, text)| {
+        let Some((game, _)) = name
+            .split_once('/')
+            .filter(|(g, _)| games.iter().any(|x| x == g))
+        else {
+            return true;
+        };
+        match apart.iter_mut().find(|(g, _)| g == game) {
+            Some((_, own)) => own.push((name.clone(), text.clone())),
+            None => apart.push((game.to_string(), vec![(name.clone(), text.clone())])),
+        }
+        false
+    });
+    for (game, mut own) in apart {
+        own.sort_by_key(|(name, _)| name != &format!("{game}/main.rivet"));
+        for (i, (name, text)) in rivet::framework::FILES.iter().enumerate() {
+            own.insert(i, (name.to_string(), text.to_string()));
+        }
+        let file = SourceFile::join(own);
+        if let Err(d) = rivet::compile(&file, Level::O1) {
+            panic!("{}", rivet::diag::render_all(&d, &file));
+        }
+    }
     let mut file = SourceFile::new("main.rivet", plugin);
     file.packages = Some(std::sync::Arc::new(rivet::roblox::Packages {
         plugin: true,
@@ -149,6 +180,8 @@ fn language_md_code_compiles() {
     both.luau.extend(kits.luau.iter().cloned());
     both.key.push_str(&kits.key);
     file.packages = Some(std::sync::Arc::new(both));
+    // `use "@game/ReplicatedStorage/Pets"` reads the Luau of tests/cases/luau-types.
+    file.dir = Some(root.join("tests/cases/luau-types"));
     if let Err(d) = rivet::compile(&file, Level::O1) {
         panic!("{}", rivet::diag::render_all(&d, &file));
     }

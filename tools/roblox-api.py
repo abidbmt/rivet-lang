@@ -15,7 +15,8 @@ The dump is of the build the docs name in STUDIO_VERSION, unless <version>
 names another: the server's, from the Roblox-Client-Tracker, when Roblox's own
 sources do not name it yet. The docs may then be a build behind.
 
-It also writes compiler/roblox/rollouts.txt: Roblox's switches for a change it
+It also writes compiler/roblox/saved.txt, each property a place file holds with
+the type it is saved as, and compiler/roblox/rollouts.txt: Roblox's switches for a change it
 rolls out (properties of type Enum.RolloutState on a service, which a place
 file holds), which `rivet test --roblox --next` turns on.
 
@@ -36,6 +37,7 @@ import yaml
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "compiler", "roblox", "api.txt")
 ROLLOUTS = os.path.join(os.path.dirname(OUT), "rollouts.txt")
+SAVED = os.path.join(os.path.dirname(OUT), "saved.txt")
 
 PRIMITIVES = {
     "bool": "bool",
@@ -310,6 +312,34 @@ OVERRIDES = {
     ("WorldRoot", "Shapecast"): [
         "Shapecast(part: BasePart, direction: Vector3, params: RaycastParams = default, cframeOverride: any = default, sizeOverride: any = default) -> RaycastResult?",
     ],
+    # Text the chat shows as rich text is a `Rich`. A system message: the
+    # chat window reads its tags, and Roblox doesn't escape it, unlike
+    # SendAsync's (DevForum "TextChannel:DisplaySystemMessage() does not
+    # escape RichText characters", 2024-03-13, a Roblox engineer replying;
+    # escaping it on 2025-01-29 was "a change" Roblox reverted the same day,
+    # "Rich text is currently non-functional in TextChatService"). A bubble:
+    # it shows a message's `Text`, which is rich text (RICH_PROPS), and the
+    # docs give it one (chat/chat-window.md, "NPC/object").
+    ("TextChannel", "DisplaySystemMessage"): [
+        "DisplaySystemMessage(systemMessage: Rich, metadata: string = default) -> TextChatMessage?",
+    ],
+    ("TextChatService", "DisplayBubble"): [
+        "DisplayBubble(partOrCharacter: Instance, message: Rich) -> ()",
+    ],
+}
+
+# Properties whose text Roblox shows as rich text, typed `Rich`, from the
+# docs: `TextChatMessage.PrefixText` "supports Rich Text"; the chat window
+# gives a message's `Text` a font tag (TextChatService.yaml, RBXSystem), and
+# a player's `<` comes in it as `&lt;` (DevForum "TextChatService.
+# MessageReceived and TextChatService.SendingMessage replacing '<' and '>'",
+# 2024); TextChatMessageProperties are "useful for customizing the
+# appearance of a message with rich text tags".
+RICH_PROPS = {
+    ("TextChatMessage", "Text"),
+    ("TextChatMessage", "PrefixText"),
+    ("TextChatMessageProperties", "Text"),
+    ("TextChatMessageProperties", "PrefixText"),
 }
 
 # The `Methods` that never give nil, though their type is a class. Everything
@@ -495,6 +525,8 @@ def main():
                         t = dt
                 if m["ValueType"]["Category"] == "Class" and not t.endswith("?"):
                     t += "?"
+                if (c["Name"], name) in RICH_PROPS:
+                    t = "Rich"
                 sec = m.get("Security") or {}
                 fixed = "ReadOnly" in (m.get("Tags") or [])
                 readonly = fixed or sec.get("Write") not in ("None", "PluginSecurity")
@@ -644,6 +676,30 @@ def main():
         f.write("-- that a place file holds, as `Service Property`. Written by tools/roblox-api.py; do not edit.\n")
         f.write("\n".join(sorted(switches)) + "\n")
     print(f"wrote {os.path.normpath(ROLLOUTS)}: {len(switches)} switches")
+
+    # Each property a place file holds, with the type it is saved as: what
+    # `rivet convert` needs to write a Rojo model's JSON values as Roblox
+    # saves them (`compiler/src/place/rojo.rs`), since a script's `number` is
+    # a file's float or double and its `int` an int or int64.
+    saved = []
+    for c in dump["Classes"]:
+        for m in c["Members"]:
+            # Studio's own settings have names with spaces, which no game sets.
+            if (
+                m["MemberType"] == "Property"
+                and (m.get("Serialization") or {}).get("CanLoad")
+                and " " not in m["Name"]
+            ):
+                t = m["ValueType"]
+                kind = f"Enum.{t['Name']}" if t["Category"] == "Enum" else t["Name"]
+                if t["Category"] == "Class":
+                    kind = "Instance"
+                saved.append(f"{c['Name']} {m['Name']} {kind}")
+    with open(SAVED, "w", encoding="utf-8") as f:
+        f.write(f"-- Roblox {version}: each property a place file holds, as `Class Property type`, the type\n")
+        f.write("-- it is saved as. Written by tools/roblox-api.py; do not edit.\n")
+        f.write("\n".join(sorted(saved)) + "\n")
+    print(f"wrote {os.path.normpath(SAVED)}: {len(saved)} properties")
 
 
 if __name__ == "__main__":

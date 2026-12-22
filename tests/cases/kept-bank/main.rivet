@@ -1,0 +1,50 @@
+type Storage = ServerStorage {
+    Bank: Folder {
+        Clovers: IntValue
+
+        Vault: Model {
+            Door: Part
+            Safe: Part
+        }
+
+        Trim: BrickColorValue
+    }
+}
+
+tag struct Vault: Part {
+    gold: int = 0
+    owner: string = ""
+}
+
+let storage = (ServerStorage as? Storage)!
+let bank = storage.Bank
+
+var gold = 0
+
+on Vault.added |vault| {
+    gold += vault.gold
+}
+
+test("the bank is as Studio built it") {
+    expect(bank.Clovers.Value == 12)
+    expect(bank.Vault.PrimaryPart == bank.Vault.Door)
+    expect(bank.Vault.Door.Size == Vector3(6, 10, 1))
+    expect(bank.Vault.Safe.Position == Vector3(0, 1, -4))
+}
+
+test("what was tagged in Studio is a Vault, with its attributes") {
+    let door = (bank.Vault.Door as? Vault)!
+    expect(door.gold == 250)
+    expect(door.owner == "Ana")
+    expect(door.GetAttribute("glow") == Color3(1, 0.5, 0))
+    expect(bank.Vault.Safe.HasTag("Heavy"))
+}
+
+test("each Vault tagged in Studio is added as the game starts") {
+    expect(bank.Vault.Safe.HasTag("Vault"))
+    expect(gold == 290)
+}
+
+test("a value only Roblox can make is read there") {
+    expect(bank.Trim.Value.Name == "Medium brown")
+}

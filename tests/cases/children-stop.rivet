@@ -1,0 +1,57 @@
+-- `(x as? T)!` of a type with children stops naming the child it missed.
+type Signals = Folder {
+    Scored: BindableEvent
+    Ended: BindableEvent
+}
+
+type Chest = Model {
+    Lid: Model {
+        Hinge: HingeConstraint
+    }
+
+    Glow: BasePart?
+}
+
+fn signals_in(folder: Instance) -> Signals {
+    (folder as? Signals)!
+}
+
+fn chest_in(found: Instance?) -> Chest {
+    (found as? Chest)!
+}
+
+test("a child of another class is named with both classes") {
+    let folder = Folder(Name: "Signals", Parent: workspace)
+    BindableFunction(Name: "Scored", Parent: folder)
+    BindableEvent(Name: "Ended", Parent: folder)
+    expect(signals_in(folder).Name == "Signals")
+}
+
+test("a missing child is named") {
+    let folder = Folder(Name: "Signals", Parent: workspace)
+    BindableEvent(Name: "Scored", Parent: folder)
+    expect(signals_in(folder).Name == "Signals")
+}
+
+test("the Instance's own class is named") {
+    let hat = Accessory(Name: "Signals", Parent: workspace)
+    expect(signals_in(hat).Name == "Signals")
+}
+
+test("a child's own child is named by its place in the type") {
+    let chest = Model(Name: "Chest", Parent: workspace)
+    let lid = Model(Name: "Lid", Parent: chest)
+    Part(Name: "Hinge", Anchored: true, Parent: lid)
+    expect(chest_in(chest).Name == "Chest")
+}
+
+test("nil stops as before") {
+    expect(chest_in(nil).Name == "Chest")
+}
+
+test("a whole one passes") {
+    let folder = Folder(Name: "Signals", Parent: workspace)
+    BindableEvent(Name: "Scored", Parent: folder)
+    BindableEvent(Name: "Ended", Parent: folder)
+    expect(signals_in(folder).Ended.Name == "Ended")
+}

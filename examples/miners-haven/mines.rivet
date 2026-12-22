@@ -1,0 +1,727 @@
+use mine.{Dropper, Mine, brick, drop, drop_at}
+
+use odd_mines.{
+    Streak,
+        autumn_breeze,
+        at_each_drop,
+        boomite,
+        by_clovers,
+        by_crystals,
+        by_twitch,
+        dragonglass,
+        firecrystal,
+        for_the_poor,
+        from_orbit,
+        grow_later,
+        hades_fang,
+        heavy,
+        octagnium,
+        onyx,
+        present,
+        radiant,
+        rainbow_cycle,
+        rainbow_ore,
+        red_or_green,
+        scorpium,
+        shot_burning,
+        spinner,
+        spook_demon,
+        spook_lord,
+        superunobtainium,
+        symmetrium,
+        symmetryte,
+        thrown,
+        twin_at_drop2,
+        wub,
+        wub_ore,
+}
+
+use world.{Item, Miner, Tycoon, owner_of, remotes}
+
+let mines: [string: Mine] = [
+    "'Ol Faithful": Mine(
+        worth: .Fixed(25_000_000),
+        material: .CorrodedMetal,
+        below: 1,
+        then: grow_later,
+    ),
+    "Clovium Mine": Mine(
+        worth: .Fixed(2500),
+        when: .Every(1),
+        material: .Cobblestone,
+        color: brick("Bright green"),
+        below: 1,
+        then: by_clovers,
+    ),
+    "Copper Mine": Mine(
+        worth: .Fixed(20),
+        when: .Every(7),
+        count: 3,
+        apart: 0.1,
+        material: .Slate,
+        color: brick("Nougat"),
+        below: 1,
+    ),
+    "Crucible Iron Mine": Mine(
+        worth: .Fixed(2),
+        when: .Every(3),
+        then: twin_at_drop2,
+    ),
+    "Diamond Mine": Mine(
+        worth: .Fixed(500),
+        material: .Foil,
+        color: brick("Teal"),
+        size: 0.7,
+        below: 1,
+    ),
+    "Emerald Mine": Mine(
+        worth: .Fixed(4000),
+        when: .Every(2.5),
+        material: .Foil,
+        color: Color3.new(0, 1, 140 / 255),
+        size: 1.4,
+        below: 1,
+    ),
+    "Gargantium Mine": Mine(
+        worth: .Fixed(1e22),
+        when: .Every(0.3),
+        start: 0.6,
+        material: .Neon,
+        color: Color3.fromRGB(190, 104, 98),
+        reflectance: -0.2,
+        transparency: 0.3,
+        size: 1.8,
+        tag: "Gargantium",
+        then: heavy,
+    ),
+    "Giftium Mine": Mine(
+        worth: .Fixed(5000),
+        when: .Every(1),
+        material: .Granite,
+        below: 1,
+        then: red_or_green,
+    ),
+    "Gold Excavator": Mine(
+        worth: .Fixed(250),
+        when: .Clicked,
+        material: .Foil,
+        color: brick("New Yeller"),
+        size: 2,
+        below: 1,
+    ),
+    "Incendium Mine": Mine(
+        worth: .Between(9_000_000, 90_000_000, times: 50000),
+        when: .Every(0.13),
+        material: .Neon,
+        color: brick("Dark blue"),
+        reflectance: 1,
+        transparency: 0.5,
+        quiet: true,
+        then: shot_burning,
+    ),
+    "Industrial Diamond Mine": Mine(
+        worth: .Fixed(8000),
+        when: .Fueled,
+        material: .Foil,
+        color: brick("Toothpaste"),
+    ),
+    "Industrial Firecrystal Mine": Mine(
+        worth: .Between(50000, 5_000_000, times: 300),
+        when: .Fueled,
+        color: brick("Really red"),
+        below: 1,
+        then: firecrystal,
+    ),
+    "Industrial Osmium Mine": Mine(
+        worth: .Fixed(27000),
+        when: .Fueled,
+        material: .Pebble,
+        color: brick("White"),
+    ),
+    "Industrial Rainbow Mine": Mine(
+        worth: .Fixed(1),
+        when: .Fueled,
+        then: rainbow_ore,
+        runs: rainbow_cycle,
+    ),
+    "Industrial Ruby Mine": Mine(
+        worth: .Fixed(650),
+        when: .Fueled,
+        material: .Marble,
+        color: brick("Really red"),
+    ),
+    "Iron Excavator": Mine(
+        worth: .Fixed(20),
+        when: .Clicked,
+        size: 2,
+        below: 1,
+    ),
+    "Newtonium Excavator": Mine(
+        worth: .Fixed(45_000_000 * 1_000_000),
+        when: .Clicked,
+        material: .Foil,
+        color: brick("Lime green"),
+        reflectance: 0.4,
+        transparency: 0.2,
+        size: 2,
+    ),
+    "Noobite Mine": Mine(
+        worth: .Fixed(10000),
+        color: brick("Bright yellow"),
+        below: 1,
+        then: for_the_poor,
+    ),
+    "Orbital Antimatter Uplink": Mine(
+        worth: .Fixed(100_000),
+        color: brick("Royal purple"),
+        transparency: 0.7,
+        then: from_orbit,
+    ),
+    "Osmium Excavator": Mine(
+        worth: .Fixed(40000),
+        when: .Clicked,
+        material: .Pebble,
+        color: brick("White"),
+        size: 2,
+        below: 1,
+    ),
+    "Plutonium Excavator": Mine(
+        worth: .Fixed(20000),
+        when: .Clicked,
+        material: .Granite,
+        color: brick("Royal purple"),
+        size: 2,
+        below: 1,
+    ),
+    "Precursor Mine": Mine(
+        worth: .Between(1_000_000, 5_000_000, times: 1000),
+        material: .Neon,
+        color: Color3.fromRGB(226, 155, 64),
+        transparency: 0.2,
+        tag: "Precursor",
+    ),
+    "Radium Mine": Mine(
+        worth: .Fixed(0),
+        when: .Every(4),
+        count: 5,
+        material: .Foil,
+        color: brick("New Yeller"),
+        transparency: 0.2,
+        below: 1,
+        then: radiant,
+        owned: true,
+    ),
+    "Remote Ambrosia Mine": Mine(
+        worth: .Fixed(800_000_000),
+        when: .Called,
+        material: .Granite,
+        color: brick("Bright yellow"),
+        size: 1.4,
+        below: 1,
+    ),
+    "Remote Diamond Mine": Mine(
+        worth: .Fixed(1000),
+        when: .Called,
+        material: .Foil,
+        color: brick("Teal"),
+        size: 1.2,
+        below: 2,
+    ),
+    "Remote Iron Mine": Mine(
+        worth: .Fixed(10),
+        when: .Called,
+        size: 1.4,
+        below: 2,
+    ),
+    "Remote Opal Mine": Mine(
+        worth: .Fixed(16000),
+        when: .Called,
+        material: .CorrodedMetal,
+        color: brick("Alder"),
+        size: 0.8,
+        below: 2,
+    ),
+    "Remote Osmium Mine": Mine(
+        worth: .Fixed(25000),
+        when: .Called,
+        material: .Pebble,
+        color: brick("Light stone grey"),
+        size: 1.4,
+        below: 1,
+    ),
+    "Santa's Workshop": Mine(
+        worth: .Fixed(550_000_000),
+        when: .Every(0.6),
+        material: .Fabric,
+        reflectance: 0.1,
+        below: 1,
+        quiet: true,
+        then: present,
+    ),
+    "Spinnerite Mine": Mine(
+        worth: .Fixed(500),
+        below: 1,
+        then: spinner,
+    ),
+    "Spookmaster-5000": Mine(
+        worth: .Fixed(950_000_000),
+        when: .Every(0.3),
+        color: Color3.new(0, 0, 0),
+        reflectance: 0.1,
+        transparency: 0.99,
+        below: 1,
+        quiet: true,
+    ),
+    "Twitchite Mine": Mine(
+        worth: .Between(50000, 3_000_000, times: 200),
+        when: .Every(0.7),
+        material: .Sand,
+        color: brick("Magenta"),
+        below: 1,
+        then: by_twitch,
+        owned: true,
+    ),
+    "Unobtanium Mine": Mine(
+        worth: .Fixed(1),
+        material: .Foil,
+        color: brick("Hot pink"),
+        reflectance: 0.7,
+        below: 1,
+        then: by_crystals,
+        owned: true,
+    ),
+    "Wubium Mine": Mine(
+        worth: .Between(300_000, 800_000, times: 1000),
+        when: .Every(0.1),
+        count: 3,
+        color: brick("Bright purple"),
+        then: wub_ore,
+        owned: true,
+        runs: wub,
+    ),
+    "Yunium Mine": Mine(
+        worth: .Between(50000, 5_000_000, times: 500),
+        when: .Every(1),
+        material: .Neon,
+        transparency: 0.3,
+        color: brick("New Yeller"),
+        then: thrown,
+    ),
+    "Ambrosia Mine": Mine(
+        worth: .Fixed(495_000_000),
+        when: .Every(1),
+        material: .Granite,
+        color: brick("Bright yellow"),
+        size: 0.7,
+        below: 1,
+    ),
+    "Atomium Mine": Mine(
+        worth: .Between(700_000, 5_000_000, times: 5000),
+        when: .Every(0.3),
+        material: .Neon,
+        color: brick("Electric blue"),
+        reflectance: 0.12,
+        transparency: 0.3,
+    ),
+    "Basic Iron Mine": Mine(
+        worth: .Fixed(2),
+        below: 1,
+    ),
+    "Berezium Mine": Mine(
+        worth: .Between(3000, 5000, times: 1),
+        when: .Every(1),
+        material: .Pebble,
+        color: brick("Bright orange"),
+        below: 1,
+    ),
+    "Bismuth Mine": Mine(
+        worth: .Fixed(45_000),
+        when: .Every(4),
+        material: .CorrodedMetal,
+        color: brick("Toothpaste"),
+        size: 0.8,
+        below: 1,
+    ),
+    "Breech Loader": Mine(
+        worth: .Between(9_000_000, 90_000_000, times: 10_000),
+        when: .Every(0.2),
+        material: .Neon,
+        color: brick("Bright blue"),
+        reflectance: 0.11,
+        transparency: 0.2,
+    ),
+    "Coal Mine": Mine(
+        worth: .Fixed(0),
+        when: .Every(3),
+        material: .Slate,
+        color: brick("Black"),
+        below: 1,
+        marks: ["Fuel"],
+        lasts: 20,
+    ),
+    "Crystal Mine": Mine(
+        worth: .Fixed(35),
+        when: .Every(3),
+        color: brick("Hot pink"),
+        transparency: 0.5,
+        below: 1,
+    ),
+    "Cupcakium Mine": Mine(
+        worth: .Fixed(20_000),
+        when: .Every(1),
+        material: .Sand,
+        color: Color3.fromRGB(255, 152, 220),
+        below: 1,
+    ),
+    "Darkmatter Mine": Mine(
+        worth: .Fixed(14_000_000),
+        material: .Foil,
+        color: brick("Royal purple"),
+        transparency: 0.5,
+        size: 0.5,
+        below: 1,
+    ),
+    "Diamond Breech Loader": Mine(
+        worth: .Fixed(1_000_000_000 * 1_000_000),
+        when: .Every(0.2),
+        material: .Foil,
+        color: brick("Toothpaste"),
+        reflectance: 0.9,
+        transparency: 0,
+        size: 1.5,
+    ),
+    "Fire Mine": Mine(
+        worth: .Fixed(700),
+        when: .Every(4),
+        material: .Granite,
+        color: Color3.fromRGB(255, 0, 0),
+        reflectance: 0.12,
+        below: 1,
+    ),
+    "Firecrystal Mine": Mine(
+        worth: .Fixed(473_000),
+        when: .Every(3),
+        color: brick("Really red"),
+        transparency: 0.5,
+        below: 1,
+    ),
+    "Fool's Gold Mine": Mine(
+        worth: .Fixed(100_000),
+        material: .Foil,
+        color: brick("New Yeller"),
+        below: 1,
+    ),
+    "Frostarium Mine": Mine(
+        worth: .Between(1000, 5000, times: 1),
+        when: .Every(4),
+        material: .Granite,
+        color: brick("Institutional white"),
+        below: 1,
+    ),
+    "Gold Mine": Mine(
+        worth: .Fixed(75),
+        material: .Foil,
+        color: brick("New Yeller"),
+        below: 1,
+    ),
+    "Hyper MIne": Mine(
+        worth: .Fixed(500),
+        material: .Neon,
+        below: 1,
+        marks: ["Hyper"],
+    ),
+    "Ice Mine": Mine(
+        worth: .Fixed(500),
+        when: .Every(3),
+        material: .Marble,
+        color: Color3.fromRGB(0, 255, 255),
+        reflectance: 0.07,
+        transparency: 0.3,
+        below: 1,
+    ),
+    "Iron Mine-Chan": Mine(
+        worth: .Fixed(50_000),
+        when: .Every(3),
+        below: 1,
+    ),
+    "Lightning Mine": Mine(
+        worth: .Fixed(300),
+        when: .Every(1),
+        material: .Slate,
+        color: Color3.fromRGB(255, 255, 0),
+        reflectance: 0.06,
+        below: 1,
+    ),
+    "Massive Diamond Drill": Mine(
+        worth: .Fixed(9_500_000),
+        when: .Every(0.7),
+        start: 2.0,
+        material: .Foil,
+        color: brick("Toothpaste"),
+        reflectance: -0.1,
+        size: 4,
+        below: 1,
+    ),
+    "Massive Diamond Mine": Mine(
+        worth: .Fixed(750_000),
+        when: .Every(10),
+        start: 6.0,
+        material: .Foil,
+        color: brick("Toothpaste"),
+        reflectance: -0.07,
+        size: 3,
+        below: 1,
+    ),
+    "Massive Gold Mine": Mine(
+        worth: .Fixed(20_700),
+        when: .Every(12),
+        start: 6.0,
+        material: .Foil,
+        color: brick("New Yeller"),
+        size: 3,
+        below: 1,
+    ),
+    "Massive Iron Mine": Mine(
+        worth: .Fixed(10_000),
+        when: .Every(9),
+        start: 6.0,
+        size: 4,
+        below: 1,
+    ),
+    "Mithril Mine": Mine(
+        worth: .Fixed(75_000),
+        material: .Marble,
+        color: brick("Deep blue"),
+        size: 0.8,
+        below: 1,
+    ),
+    "Newtonium Mine": Mine(
+        worth: .Between(100_000, 5_000_000, times: 1000),
+        when: .Every(0.5),
+        material: .Foil,
+        color: brick("Lime green"),
+        reflectance: 0.12,
+        transparency: 0.2,
+    ),
+    "Ninja Diamond Mine": Mine(
+        worth: .Fixed(1000),
+        material: .Foil,
+        color: brick("Teal"),
+        size: 0.7,
+        below: 1,
+    ),
+    "Opal Mine": Mine(
+        worth: .Fixed(8000),
+        material: .CorrodedMetal,
+        color: brick("Alder"),
+        below: 1,
+    ),
+    "Osmium Mine": Mine(
+        worth: .Fixed(15_000),
+        when: .Every(3),
+        material: .Pebble,
+        color: brick("Light stone grey"),
+        below: 1,
+    ),
+    "Painite Mine": Mine(
+        worth: .Fixed(56_000),
+        when: .Every(0.8),
+        material: .Granite,
+        color: brick("Really red"),
+        below: 1,
+    ),
+    "Platinum Mine": Mine(
+        worth: .Fixed(200),
+        material: .Granite,
+        color: brick("Institutional white"),
+        size: 1.2,
+        below: 1,
+    ),
+    "Plutonium Mine": Mine(
+        worth: .Fixed(5500),
+        material: .Granite,
+        color: brick("Royal purple"),
+        below: 1,
+    ),
+    "Silver Mine": Mine(
+        worth: .Fixed(5),
+        when: .Every(0.7),
+        color: brick("White"),
+        below: 1,
+    ),
+    "Tiny Iron Mine": Mine(
+        worth: .Fixed(100_000),
+        when: .Every(1),
+        start: 6.0,
+        size: 12,
+        below: 1,
+    ),
+    "Uranium Mine": Mine(
+        worth: .Fixed(3000),
+        when: .Every(3),
+        material: .Granite,
+        color: brick("Lime green"),
+        size: 1.3,
+        below: 1,
+    ),
+    "Yuge Iron Mine": Mine(worth: .Fixed(1000), below: 0.2, size: 0.2),]
+
+-- The mines that drop by a way of their own.
+fn start_odd(item: Item) -> bool {
+    let coal = Mine(
+        worth: .Fixed(0),
+        material: .Slate,
+        color: BrickColor.new("Black").Color,
+        marks: ["Fuel"],
+        below: 1,
+        lasts: 20,
+    )
+
+    match item.Name {
+        "Autumn Breeze" => autumn_breeze(item)
+        "Boomite Mine" => boomite(item)
+        "Hades' Fang" => hades_fang(item)
+        "Onyx Mine" => onyx(item)
+        "Scorpium Mine" => scorpium(item)
+        "SpookDemon-66,666" => spook_demon(item)
+        "SpookLord-95,000" => spook_lord(item)
+        "Superunobtainium Mine" => superunobtainium(item)
+        "Symcorpium Mine" => symmetrium(item, 1.0134, true)
+        "Symmetrium Mine" => symmetrium(item, 1.013, false)
+        "Symmetryte Mine" => symmetryte(item)
+        "Spitfire Iron Mine" => at_each_drop(item, Mine(worth: .Fixed(2)), 2, false)
+        "Spooky Coal Mine" => at_each_drop(item, coal, 4, true)
+        "Triple Coal Mine" => at_each_drop(item, coal, 3.5, false)
+        _ => return false
+    }
+
+    true
+}
+
+-- Starts the mine `item` is, if it is one; false if it isn't.
+pub fn start_mine(item: Item) -> bool {
+    if start_odd(item) {
+        return true
+    }
+
+    let mine = mines[item.Name] ?? return false
+    let parts = item.Model as? Dropper ?? return false
+
+    if let runs = mine.runs {
+        runs(item)
+    }
+
+    match mine.when {
+        Every(seconds) => {
+            after(math.random() * mine.start) until item {
+                let owner = owner_of(item.Parent as? Tycoon ?? return)
+
+                if mine.owned and owner == nil {
+                    return
+                }
+
+                every(seconds) until item {
+                    await drop(mine, item, parts)
+                }
+            }
+        }
+        Fueled => fueled(mine, item)
+        Clicked | Called => {}
+    }
+
+    true
+}
+
+-- An industrial mine drops an ore each time fuel ore falls into its lava,
+-- while its base is producing, and burns the fuel.
+fn fueled(mine: Mine, item: Item) {
+    let lava = item.Model.FindFirstChild("Lava") as? BasePart ?? return
+
+    after(math.random() * mine.start) until item {
+        on lava.Touched until item |hit| {
+            burn_fuel(item, hit)
+        }
+    }
+}
+
+-- What an industrial mine does when `hit` falls into its lava.
+pub fn burn_fuel(item: Item, hit: BasePart) {
+    let mine = mines[item.Name] ?? return
+    let parts = item.Model as? Dropper ?? return
+
+    if hit.FindFirstChild("Fuel") == nil {
+        return
+    }
+
+    if drop_at(mine, item, parts.Drop.CFrame) != nil {
+        hit.Destroy()
+    }
+}
+
+-- An excavator's button: green while it can drop, red for half a second
+-- after. Anyone may click it, as in the original.
+on remotes.Click.OnServerEvent |_, target| {
+    let button = target as? BasePart ?? return
+    let item = button.Parent?.Parent as? Item ?? return
+    let parts = item.Model as? Dropper ?? return
+    let mine = mines[item.Name] ?? return
+
+    if mine.when != .Clicked or button.Parent != item.Model or not (item.Parent is Tycoon) {
+        return
+    }
+
+    if button.BrickColor != BrickColor.new("Lime green") {
+        return
+    }
+
+    button.BrickColor = BrickColor.new("Really red")
+    await drop(mine, item, parts)
+    await task.wait(0.5)
+    button.BrickColor = BrickColor.new("Lime green")
+}
+
+-- Each remote mine on the base the caller is at drops, unless it dropped in
+-- the last 0.3 seconds.
+let busy: Set[Item] = Set([])
+let streaks: [Item: Streak] = [:]
+
+on remotes.RemoteDrop.OnServerEvent |who| {
+    let player = who as? Miner ?? return
+    let base = player.ActiveTycoon?.Value as? Tycoon ?? return
+
+    if not (base.Producing?.Value ?? false) {
+        return
+    }
+
+    for child in base.GetChildren() {
+        let item = child as? Item ?? continue
+        let parts = item.Model as? Dropper ?? continue
+        let called = mines[item.Name]?.when == .Called
+        let odd = item.Name == "Dragonglass Mine" or item.Name == "Remote Octagnium Mine"
+
+        if not (called or odd) or busy.has(item) {
+            continue
+        }
+
+        busy.add(item)
+
+        spawn until item {
+            defer {
+                busy.remove(item)
+            }
+
+            (item.Model.FindFirstChild("Light")?.FindFirstChild("Sound") as? Sound)?.Play()
+
+            if item.Name == "Dragonglass Mine" {
+                let streak = streaks[item] ?? Streak()
+                streaks[item] = streak
+                await dragonglass(item, parts, streak)
+            } else if item.Name == "Remote Octagnium Mine" {
+                await octagnium(item)
+            } else {
+                await drop(mines[item.Name]!, item, parts)
+                await task.wait(0.3)
+            }
+        }
+    }
+}

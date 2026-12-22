@@ -1,0 +1,15 @@
+-- A Roblox function with several forms takes the one a struct's field fits.
+struct Lamp {
+    color: string = "Really red"
+    level: number = 3
+}
+
+fn light(part: BasePart, lamp: Lamp) {
+    part.BrickColor = BrickColor.new(lamp.color)
+    part.Transparency = lamp.level / 10
+}
+
+on workspace.ChildAdded |child| {
+    let part = child as? BasePart ?? return
+    light(part, Lamp())
+}

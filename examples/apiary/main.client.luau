@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 1056 91 1057 92 1058 93 1059 94 1060 235 1071 259 1082 401 1083 402 1085 404 1086 405 1088 406 1089 407 1091 409 1092 410 1093 411 1099 404 1101 544 1102 545 1103 546 1114 545 1116 550 1117 551 1118 550 1120 554 1121 555 1122 556 1123 557 1124 558 1125 559 1126 560 1127 561 1128 555 1129 554 1131 565 1133 566 1134 567 1140 569 1145 570 1146 571 1147 572 1148 573 1149 574 1150 575 1152 576 1153 577 1159 579 1162 580 1167 581 1168 582 1169 583 1170 584 1171 585 1172 586 1173 579 1176 589 1177 590 1178 591 1179 592 1181 593 1182 594 1188 596 1190 597 1195 598 1197 599 1198 600 1205 596 1208 589 1211 570 1212 605 1213 606 1214 607 1215 608 1216 609 1217 610 1219 611 1220 612 1226 613 1234 614 1240 615 1288 616 1304 617 1320 619 1331 620 1333 621 1334 622 1335 623 1336 620 1339 626 1341 627 1342 628 1343 629 1344 630 1345 631 1346 632 1347 633 1348 626 1352 619 1355 605 1356 638 1357 639 1358 640 1359 641 1360 642 1361 643 1363 644 1364 645 1370 646 1378 647 1384 648 1386 650 1388 651 1401 638 1402 655 1406 656 1412 657 1417 658 1418 659 1419 660 1420 661 1421 662 1422 663 1423 664 1425 665 1426 666 1433 655 1436 569 1442 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 248, "bees.rivet", 317, "meadow.rivet", 375, "rivet/note.rivet", 400, "purse.rivet", 414, "quests.rivet", 440, "screen.rivet", 536, "main.rivet", 669}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 1091 91 1092 92 1093 93 1094 94 1095 235 1106 259 1117 401 1118 402 1120 404 1121 405 1123 406 1124 407 1126 409 1127 410 1128 411 1134 404 1136 544 1137 545 1138 546 1149 545 1151 550 1152 551 1153 550 1155 554 1156 555 1158 556 1164 557 1165 558 1166 559 1167 560 1168 561 1169 555 1170 554 1172 565 1174 566 1175 567 1181 569 1186 570 1187 571 1188 572 1189 573 1190 574 1191 575 1193 576 1194 577 1200 579 1203 580 1208 581 1209 582 1210 583 1211 584 1212 585 1213 586 1214 579 1217 589 1218 590 1219 591 1220 592 1222 593 1223 594 1229 596 1231 597 1236 598 1238 599 1239 600 1246 596 1249 589 1252 570 1253 605 1254 606 1255 607 1256 608 1257 609 1258 610 1260 611 1261 612 1267 613 1275 614 1281 615 1334 616 1355 617 1375 619 1386 620 1388 621 1389 622 1390 623 1391 620 1394 626 1396 627 1397 628 1398 629 1399 630 1400 631 1401 632 1402 633 1403 626 1407 619 1410 605 1411 638 1412 639 1413 640 1414 641 1415 642 1416 643 1418 644 1419 645 1425 646 1433 647 1439 648 1441 650 1443 651 1460 638 1461 655 1465 656 1471 657 1476 658 1477 659 1478 660 1479 661 1480 662 1481 663 1482 664 1484 665 1485 666 1492 655 1495 569 1501 0", {"rules.rivet", 0, "look.rivet", 85, "world.rivet", 94, "events.rivet", 205, "board.rivet", 222, "hive.rivet", 248, "bees.rivet", 317, "meadow.rivet", 375, "rivet/note.rivet", 400, "purse.rivet", 414, "quests.rivet", 440, "screen.rivet", 536, "main.rivet", 669}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -404,6 +404,36 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	rivet_until({ Disconnect = stop }, owner)
 end
 
+-- The sets a value given to a function follows: those of where it is read,
+-- then each list its parameters were given, none when a call gave none.
+local function rivet_given(own: { RivetSet }, ...: { RivetSet }?): { RivetSet }
+	local out = own
+
+	for i = 1, select("#", ...) do
+		local sets = select(i, ...)
+
+		if sets ~= nil then
+			if out == own then
+				out = table.clone(own)
+			end
+
+			table.move(sets, 1, #sets, #out + 1, out)
+		end
+	end
+
+	return out
+end
+
+-- A property that reads what a function was given: it follows the sets its
+-- call gave, and is set once when the value given follows nothing.
+local function rivet_follow_given(instance: Instance, show: () -> (), sets: { RivetSet }?)
+	if sets == nil or #sets == 0 then
+		show()
+	else
+		rivet_follow(instance, show, table.unpack(sets))
+	end
+end
+
 local function rivet_copy(v: any, depth: number): any
 	if type(v) ~= "table" then
 		return v
@@ -607,12 +637,17 @@ local rivet_shows = {
 	rivet_set(), -- board
 	rivet_set(), -- hive
 	rivet_set(), -- note
+	rivet_set(), -- Row.coins
+	rivet_set(), -- Row.done
+	rivet_set(), -- Row.goal
+	rivet_set(), -- Row.pouch
+	rivet_set(), -- Row.quest
 	rivet_set(), -- Hive.jars
 	rivet_set(), -- Hive.nectar
 	rivet_set(), -- UserInputService.PreferredInput
 }
 
-game:GetService("UserInputService"):GetPropertyChangedSignal("PreferredInput"):Connect(function() rivet_show(rivet_shows[6]) end)
+game:GetService("UserInputService"):GetPropertyChangedSignal("PreferredInput"):Connect(function() rivet_show(rivet_shows[11]) end)
 
 local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
@@ -1117,9 +1152,15 @@ local function by_touch()
 	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
 end
 
-local function label(text: string, colour: Color3, high: number)
+local function label(text: string, colour: Color3, high: number, text_get, text_sets)
 	local _3 = Instance.new("TextLabel")
-	_3.Text = text
+
+	local function _4()
+		local text: string = if text_get then text_get() else text
+		_3.Text = text
+	end
+
+	rivet_follow_given(_3, _4, text_sets)
 	_3.Size = UDim2.new(1, 0, 0, high)
 	_3.BackgroundTransparency = 1
 	_3.TextColor3 = colour
@@ -1129,7 +1170,7 @@ local function label(text: string, colour: Color3, high: number)
 end
 
 do
-	local function _4()
+	local function _5()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
 		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "screen.rivet:31")
 
@@ -1151,26 +1192,26 @@ do
 
 			do
 				do
-					local _5 = Instance.new("UICorner")
-					_5.CornerRadius = UDim.new(0, 10)
-					_5.Parent = frame
+					local _6 = Instance.new("UICorner")
+					_6.CornerRadius = UDim.new(0, 10)
+					_6.Parent = frame
 				end
 
 				do
-					local _6 = Instance.new("TextLabel")
+					local _7 = Instance.new("TextLabel")
 
-					local function _7()
-						_6.Text = `The hive: {hive.nectar} of {30} nectar, {hive.jars} jars made`
+					local function _8()
+						_7.Text = `The hive: {hive.nectar} of {30} nectar, {hive.jars} jars made`
 					end
 
-					rivet_follow(_6, _7, rivet_shows[2], rivet_shows[4], rivet_shows[5])
-					_6.Position = UDim2.new(0, 12, 0, 6)
-					_6.Size = UDim2.new(1, -24, 0, 28)
-					_6.BackgroundTransparency = 1
-					_6.TextColor3 = LIGHT
-					_6.TextScaled = true
-					_6.Font = Enum.Font.BuilderSansBold
-					_6.Parent = frame
+					rivet_follow(_7, _8, rivet_shows[2], rivet_shows[9], rivet_shows[10])
+					_7.Position = UDim2.new(0, 12, 0, 6)
+					_7.Size = UDim2.new(1, -24, 0, 28)
+					_7.BackgroundTransparency = 1
+					_7.TextColor3 = LIGHT
+					_7.TextScaled = true
+					_7.Font = Enum.Font.BuilderSansBold
+					_7.Parent = frame
 				end
 
 				local frame_ = Instance.new("Frame")
@@ -1180,25 +1221,25 @@ do
 
 				do
 					do
-						local _8 = Instance.new("UICorner")
-						_8.CornerRadius = UDim.new(0, 6)
-						_8.Parent = frame_
+						local _9 = Instance.new("UICorner")
+						_9.CornerRadius = UDim.new(0, 6)
+						_9.Parent = frame_
 					end
 
 					local frame__ = Instance.new("Frame")
 
-					local function _9()
+					local function _10()
 						frame__.Size = UDim2.new(hive.nectar / 30, 0, 1, 0)
 					end
 
-					rivet_follow(frame__, _9, rivet_shows[2], rivet_shows[5])
+					rivet_follow(frame__, _10, rivet_shows[2], rivet_shows[10])
 					frame__.BackgroundColor3 = HONEY
 
 					do
 						do
-							local _10 = Instance.new("UICorner")
-							_10.CornerRadius = UDim.new(0, 6)
-							_10.Parent = frame__
+							local _11 = Instance.new("UICorner")
+							_11.CornerRadius = UDim.new(0, 6)
+							_11.Parent = frame__
 						end
 					end
 
@@ -1218,134 +1259,148 @@ do
 
 			do
 				do
-					local _11 = Instance.new("UICorner")
-					_11.CornerRadius = UDim.new(0, 10)
-					_11.Parent = frame___
-				end
-
-				do
-					local _12 = Instance.new("UIPadding")
-					_12.PaddingTop = UDim.new(0, 8)
-					_12.PaddingLeft = UDim.new(0, 12)
-					_12.PaddingRight = UDim.new(0, 12)
+					local _12 = Instance.new("UICorner")
+					_12.CornerRadius = UDim.new(0, 10)
 					_12.Parent = frame___
 				end
 
 				do
-					local _13 = Instance.new("UIListLayout")
-					_13.Padding = UDim.new(0, 4)
+					local _13 = Instance.new("UIPadding")
+					_13.PaddingTop = UDim.new(0, 8)
+					_13.PaddingLeft = UDim.new(0, 12)
+					_13.PaddingRight = UDim.new(0, 12)
 					_13.Parent = frame___
 				end
 
-				local _15
-				local it__: {any}? = mine()
-
-				if it__ ~= nil then
-					_15 = it__.quest
-				else
-					_15 = nil
+				do
+					local _14 = Instance.new("UIListLayout")
+					_14.Padding = UDim.new(0, 4)
+					_14.Parent = frame___
 				end
 
-				local _14 = _15
+				local function _15()
+					local _17
+					local it__: {any}? = mine()
 
-				if _14 == nil then
-					_14 = ""
+					if it__ ~= nil then
+						_17 = it__.quest
+					else
+						_17 = nil
+					end
+
+					local _16 = _17
+
+					if _16 == nil then
+						_16 = ""
+					end
+
+					local _18 = _16
+					local _20
+					local it___: {any}? = mine()
+
+					if it___ ~= nil then
+						_20 = it___.done
+					else
+						_20 = nil
+					end
+
+					local _19 = _20
+
+					if _19 == nil then
+						_19 = 0
+					end
+
+					local _21 = _19
+					local _23
+					local it____: {any}? = mine()
+
+					if it____ ~= nil then
+						_23 = it____.goal
+					else
+						_23 = nil
+					end
+
+					local _22 = _23
+
+					if _22 == nil then
+						_22 = 0
+					end
+
+					return `{_18}: {_21} of {_22}`
 				end
 
-				local _16 = _14
-				local _18
-				local it___: {any}? = mine()
+				label(_15(), LIGHT, 24, _15, { rivet_shows[1], rivet_shows[5], rivet_shows[6], rivet_shows[8] }).Parent = frame___
 
-				if it___ ~= nil then
-					_18 = it___.done
-				else
-					_18 = nil
+				local function _24()
+					local _26
+					local it_____: {any}? = mine()
+
+					if it_____ ~= nil then
+						_26 = it_____.pouch
+					else
+						_26 = nil
+					end
+
+					local _25 = _26
+
+					if _25 == nil then
+						_25 = 0
+					end
+
+					return `Pouch: {_25} of {6} nectar`
 				end
 
-				local _17 = _18
+				label(_24(), HONEY, 22, _24, { rivet_shows[1], rivet_shows[7] }).Parent = frame___
 
-				if _17 == nil then
-					_17 = 0
+				local function _27()
+					local _29
+					local it______: {any}? = mine()
+
+					if it______ ~= nil then
+						_29 = it______.coins
+					else
+						_29 = nil
+					end
+
+					local _28 = _29
+
+					if _28 == nil then
+						_28 = 0
+					end
+
+					return `{_28} coins`
 				end
 
-				local _19 = _17
-				local _21
-				local it____: {any}? = mine()
-
-				if it____ ~= nil then
-					_21 = it____.goal
-				else
-					_21 = nil
-				end
-
-				local _20 = _21
-
-				if _20 == nil then
-					_20 = 0
-				end
-
-				label(`{_16}: {_19} of {_20}`, LIGHT, 24).Parent = frame___
-				local _23
-				local it_____: {any}? = mine()
-
-				if it_____ ~= nil then
-					_23 = it_____.pouch
-				else
-					_23 = nil
-				end
-
-				local _22 = _23
-
-				if _22 == nil then
-					_22 = 0
-				end
-
-				label(`Pouch: {_22} of {6} nectar`, HONEY, 22).Parent = frame___
-				local _25
-				local it______: {any}? = mine()
-
-				if it______ ~= nil then
-					_25 = it______.coins
-				else
-					_25 = nil
-				end
-
-				local _24 = _25
-
-				if _24 == nil then
-					_24 = 0
-				end
-
-				label(`{_24} coins`, HONEY, 22).Parent = frame___
+				label(_27(), HONEY, 22, _27, { rivet_shows[1], rivet_shows[4] }).Parent = frame___
 				local frame____ = Instance.new("Frame")
 
-				local function _26()
+				local function _30()
 					frame____.Visible = not by_touch()
 				end
 
-				rivet_follow(frame____, _26, rivet_shows[6])
+				rivet_follow(frame____, _30, rivet_shows[11])
 				frame____.Size = UDim2.new(1, 0, 0, 24)
 				frame____.BackgroundTransparency = 1
 
 				do
 					do
-						local _27 = Instance.new("InputActionLabel")
-						_27.InputAction = input_Bee_actions.gather
-						_27.Size = UDim2.new(0, 24, 0, 24)
-						_27.TextColor3 = LIGHT
-						_27.Parent = frame____
+						local _31 = Instance.new("InputActionLabel")
+						_31.InputAction = input_Bee_actions.gather
+						_31.Size = UDim2.new(0, 24, 0, 24)
+						_31.TextColor3 = LIGHT
+						_31.Parent = frame____
 					end
 
 					do
-						local _28 = Instance.new("TextLabel")
-						_28.Text = "Gather from a flower, or empty the pouch at the hive"
-						_28.Position = UDim2.new(0, 30, 0, 0)
-						_28.Size = UDim2.new(1, -30, 1, 0)
-						_28.BackgroundTransparency = 1
-						_28.TextColor3 = DIM
-						_28.TextScaled = true
-						_28.TextXAlignment = Enum.TextXAlignment.Left
-						_28.Parent = frame____
+						local _32 = Instance.new("TextLabel")
+						_32.Text = "Gather from a flower, or empty the pouch at the hive"
+						_32.Position = UDim2.new(0, 30, 0, 0)
+						_32.Size = UDim2.new(1, -30, 1, 0)
+						_32.BackgroundTransparency = 1
+						_32.TextColor3 = DIM
+						_32.TextScaled = true
+						_32.TextXAlignment = Enum.TextXAlignment.Left
+						_32.Parent = frame____
 					end
 				end
 
@@ -1362,40 +1417,44 @@ do
 
 			do
 				do
-					local _29 = Instance.new("UICorner")
-					_29.CornerRadius = UDim.new(0, 10)
-					_29.Parent = frame_____
+					local _33 = Instance.new("UICorner")
+					_33.CornerRadius = UDim.new(0, 10)
+					_33.Parent = frame_____
 				end
 
 				do
-					local _30 = Instance.new("UIPadding")
-					_30.PaddingTop = UDim.new(0, 8)
-					_30.PaddingLeft = UDim.new(0, 12)
-					_30.PaddingRight = UDim.new(0, 12)
-					_30.Parent = frame_____
+					local _34 = Instance.new("UIPadding")
+					_34.PaddingTop = UDim.new(0, 8)
+					_34.PaddingLeft = UDim.new(0, 12)
+					_34.PaddingRight = UDim.new(0, 12)
+					_34.Parent = frame_____
 				end
 
 				do
-					local _31 = Instance.new("UIListLayout")
-					_31.Padding = UDim.new(0, 4)
-					_31.Parent = frame_____
+					local _35 = Instance.new("UIListLayout")
+					_35.Padding = UDim.new(0, 4)
+					_35.Parent = frame_____
 				end
 
 				label("Coins", DIM, 24).Parent = frame_____
 
-				@native local function _32()
-					local function _33(row: {any}, _34)
-						local _35 = label(`{row.name}: {row.coins}`, LIGHT, 22)
-						_35.Parent = frame_____
-						rivet_made(_34, _35)
+				@native local function _36()
+					local function _37(row: {any}, _38)
+						local function _39()
+							return `{row.name}: {row.coins}`
+						end
+
+						local _40 = label(_39(), LIGHT, 22, _39, { rivet_shows[4] })
+						_40.Parent = frame_____
+						rivet_made(_38, _40)
 					end
 
 					for _, row: {any} in board do
-						rivet_row(row, _33)
+						rivet_row(row, _37)
 					end
 				end
 
-				rivet_rows(frame_____, _32, true, "flat", { pouch = true, quest = true, done = true, goal = true }, rivet_shows[1])
+				rivet_rows(frame_____, _36, true, "flat", { pouch = true, quest = true, done = true, goal = true }, rivet_shows[1])
 			end
 
 			frame_____.Parent = screengui
@@ -1403,17 +1462,17 @@ do
 			textlabel.AutoLocalize = false
 			textlabel.RichText = true
 
-			local function _36()
+			local function _41()
 				textlabel.Text = note
 			end
 
-			rivet_follow(textlabel, _36, rivet_shows[3])
+			rivet_follow(textlabel, _41, rivet_shows[3])
 
-			local function _37()
+			local function _42()
 				textlabel.Visible = note ~= ""
 			end
 
-			rivet_follow(textlabel, _37, rivet_shows[3])
+			rivet_follow(textlabel, _42, rivet_shows[3])
 			textlabel.AnchorPoint = Vector2.new(0.5, 0)
 			textlabel.Position = UDim2.new(0.5, 0, 0, 90)
 			textlabel.Size = UDim2.new(0, 300, 0, 30)
@@ -1424,9 +1483,9 @@ do
 
 			do
 				do
-					local _38 = Instance.new("UICorner")
-					_38.CornerRadius = UDim.new(0, 8)
-					_38.Parent = textlabel
+					local _43 = Instance.new("UICorner")
+					_43.CornerRadius = UDim.new(0, 8)
+					_43.Parent = textlabel
 				end
 			end
 
@@ -1436,7 +1495,7 @@ do
 		screengui.Parent = gui
 	end
 
-	_4()
+	_5()
 end
 
 return {

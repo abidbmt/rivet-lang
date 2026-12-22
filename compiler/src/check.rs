@@ -820,6 +820,14 @@ impl Checker<'_> {
         }
         match scope.get(written) {
             Some(crate::packages::Named::Luau(n)) => Some(n.clone()),
+            // A Luau module of the place is named in the file that uses it.
+            None if api()
+                .library_index
+                .get(written)
+                .is_some_and(|&l| api().libraries[l].place.is_some()) =>
+            {
+                Some(written.to_string())
+            }
             _ => None,
         }
     }
@@ -880,7 +888,7 @@ fn decl_name(d: &DeclKind) -> &'static str {
         DeclKind::Impl { .. } => "`impl`",
         DeclKind::TypeAlias { .. } => "`type`",
         DeclKind::Text { .. } => "`text`",
-        DeclKind::Use { .. } | DeclKind::UseLuau { .. } => "`use`",
+        DeclKind::Use { .. } | DeclKind::UseLuau { .. } | DeclKind::RunLuau { .. } => "`use`",
     }
 }
 
@@ -1316,21 +1324,29 @@ impl<'a> Checker<'a> {
             None => {}
         }
         if items.is_empty() {
-            self.diags.push(
-                Diagnostic::new(
-                    span,
+            // Read with its own types (`crate::modules`): it must be there.
+            let lib = api
+                .library_index
+                .get(&name.text)
+                .map(|&l| &api.libraries[l]);
+            let why = match lib {
+                Some(lib) => lib.left_out.get("").cloned(),
+                None => Some(format!("`{path}` is not in the game's place/ folder")),
+            };
+            if let Some(why) = why {
+                let file = path.trim_start_matches("@game/");
+                let help = if why.ends_with("only a ModuleScript is used") {
                     format!(
-                        "a Luau module read with its own types is planned: say what the game uses of `{}`",
-                        name.text
-                    ),
-                )
-                .help(
+                        "a Script runs by itself as the place starts; what the game calls of it goes in a ModuleScript, place/{file}.luau"
+                    )
+                } else {
                     format!(
-                        "in a block after it: `use \"{path}\" as {} {{ fn init() }}`",
+                        "its Luau goes in place/{file}.luau; or say what the game uses of it in a block: `use \"{path}\" as {} {{ fn init() }}`",
                         name.text
-                    ),
-                ),
-            );
+                    )
+                };
+                self.diags.push(Diagnostic::new(span, why).help(help));
+            }
             return;
         }
         let lib = api
@@ -1459,6 +1475,27 @@ impl<'a> Checker<'a> {
         let span = self.tree.stmt(id).span;
         let (path, kind) = match decl {
             DeclKind::Use { path, kind } => (path, kind),
+            DeclKind::RunLuau { path } => {
+                if stage == Stage::Values {
+                    if !mods.is_empty() {
+                        self.error(mods[0].span, "`use` takes no words before it");
+                    }
+                    if !path.starts_with("@game/") {
+                        self.diags.push(
+                            Diagnostic::new(
+                                span,
+                                "a Luau module of the place is named by its path from `@game/`",
+                            )
+                            .help("as in `use \"@game/ServerScriptService/RoundHandler\"`"),
+                        );
+                    } else if self.p.runs.contains(path) {
+                        self.error(span, format!("`{path}` is already run above"));
+                    } else {
+                        self.p.runs.push(path.clone());
+                    }
+                }
+                return;
+            }
             DeclKind::UseLuau { path, name, items } => {
                 self.pkg_uses[self.cur].insert(name.text.clone());
                 if stage == Stage::Values {
@@ -1643,8 +1680,10 @@ impl<'a> Checker<'a> {
     /// Brings in each file's `use`d names of one stage.
     fn imports(&mut self, stage: Stage) {
         for &id in &self.tree.top {
+            // A Luau module of the place too, whose types a function's
+            // signature may name.
             if let StmtKind::Decl {
-                decl: DeclKind::Use { .. },
+                decl: DeclKind::Use { .. } | DeclKind::UseLuau { .. },
                 ..
             } = &self.tree.stmt(id).kind
             {
@@ -1996,6 +2035,11 @@ impl<'a> Checker<'a> {
                     "a CFrame's place is its `Position`: `{text}.Position`"
                 ))
             }
+            // A chat message's `Text` is rich text: a player's `<` is `&lt;`
+            // in it.
+            (Ty::Rich, Ty::String) => Some(
+                "a `Rich` holds tags and escapes (`&lt;` for `<`), so it goes where rich text is shown: a `Rich`, a label's `Text`, `DisplaySystemMessage`".to_string(),
+            ),
             (Ty::OwnEnum(e, _), Ty::String) if self.p.texts.contains(e) => Some(format!(
                 "a game's line is shown where a `Rich` goes, in its reader's language: take a `Rich` here, or write `{text}.text(language)`"
             )),
@@ -2884,6 +2928,21 @@ impl<'a> Checker<'a> {
                 let d = api.datatype_index[&format!("{pkg}.{name}")];
                 self.p.types.add(Ty::Data(d as u32, Vec::new()))
             }
+            // A Luau module's type that is no table of its own: `types.Mood`,
+            // `export type Mood = "Happy" | "Hungry"`, is a string.
+            [written, name]
+                if self.pkg_lib(written).is_some_and(|pkg| {
+                    self.pkg_uses[self.cur].contains(&pkg)
+                        && api
+                            .library_index
+                            .get(&pkg)
+                            .is_some_and(|&l| api.libraries[l].aliases.contains_key(*name))
+                }) =>
+            {
+                let pkg = self.pkg_lib(written).unwrap();
+                let lib = &api.libraries[api.library_index[&pkg]];
+                self.p.types.from_api(&lib.aliases[*name])
+            }
             [pkg, name]
                 if self
                     .pkg_lib(pkg)
@@ -2896,8 +2955,21 @@ impl<'a> Checker<'a> {
                         .iter()
                         .filter_map(|d| d.name.strip_prefix(&prefix)),
                 );
-                let mut d =
-                    Diagnostic::new(span, format!("the package `{pkg}` has no type `{name}`"));
+                let lib = self.pkg_lib(pkg).unwrap();
+                let module = api
+                    .library_index
+                    .get(&lib)
+                    .is_some_and(|&l| api.libraries[l].place.is_some());
+                let near = near.or_else(|| {
+                    let l = *api.library_index.get(&lib)?;
+                    Self::nearest(name, api.libraries[l].aliases.keys().map(String::as_str))
+                });
+                let message = if module {
+                    format!("the module `{pkg}` has no type `{name}`")
+                } else {
+                    format!("the package `{pkg}` has no type `{name}`")
+                };
+                let mut d = Diagnostic::new(span, message);
                 if let Some(near) = near {
                     d = d.did_you_mean(&near);
                 }
@@ -4535,18 +4607,24 @@ impl<'a> Checker<'a> {
                 Some(ActionKind::Direction2D)
             }
             Ty::Struct(s, _) if Some(*s) == self.aim => Some(ActionKind::Aim),
+            Ty::Data(d, _) if api().datatypes[*d as usize].name == "CFrame" => {
+                Some(ActionKind::Pose)
+            }
             _ => None,
         };
         let Some(kind) = kind else {
             self.diags.push(
                 Diagnostic::new(
                     name.span,
-                    format!("an action is a `bool`, a `number`, a `Vector2` or an `Aim`, which is what its keys give: `{n}` is a `{}`", self.p.types.name(ty)),
+                    format!("an action is a `bool`, a `number`, a `Vector2`, an `Aim` or a `CFrame`, which is what its keys give: `{n}` is a `{}`", self.p.types.name(ty)),
                 )
-                .help("a button is a `bool`, or an `Aim` when it says where the player aims; two keys or a trigger a `number`, from -1 to 1; four keys or a stick a `Vector2`"),
+                .help("a button is a `bool`, or an `Aim` when it says where the player aims; two keys or a trigger a `number`, from -1 to 1; four keys or a stick a `Vector2`; a head or hand a `CFrame` with `@track(.RightHand)`"),
             );
             return ty;
         };
+        if kind == ActionKind::Pose {
+            return self.pose(sid, attrs, name, ty, default);
+        }
         let state = if kind == ActionKind::Aim { BOOL } else { ty };
         if let Some(d) = default {
             self.diags.push(
@@ -4575,6 +4653,7 @@ impl<'a> Checker<'a> {
         let mut found = false;
         let mut limit = None;
         let mut limited = false;
+        let mut vr: Option<Option<Keys>> = None;
         for a in attrs {
             if a.name.text == "limit" {
                 if limited {
@@ -4586,10 +4665,17 @@ impl<'a> Checker<'a> {
                 continue;
             }
             if a.name.text != "keys" {
+                let help = if matches!(a.name.text.as_str(), "track" | "reach") {
+                    format!(
+                        "`@{}` goes before a `CFrame`, a head or hand the player moves; `{n}` is pressed or moved by keys",
+                        a.name.text
+                    )
+                } else {
+                    "an action says its keys, `@keys(.Space, .ButtonA, touch: \"Jump\")`, and may take `@limit(per_second: 4)`".to_string()
+                };
                 self.diags.push(
-                    Diagnostic::new(a.span, format!("an action has no `@{}`", a.name.text)).help(
-                        "an action says its keys, `@keys(.Space, .ButtonA, touch: \"Jump\")`, and may take `@limit(per_second: 4)`",
-                    ),
+                    Diagnostic::new(a.span, format!("an action has no `@{}`", a.name.text))
+                        .help(help),
                 );
                 continue;
             }
@@ -4630,15 +4716,39 @@ impl<'a> Checker<'a> {
                             );
                         }
                     }
+                    Some(t) if t.text == "vr" => {
+                        if vr.is_some() {
+                            self.error(t.span, "an action takes one `vr:` button".to_string());
+                            continue;
+                        }
+                        if matches!(self.tree.expr(arg.value).kind, ExprKind::Nil) {
+                            vr = Some(None);
+                            continue;
+                        }
+                        let Some(k) = self.keys(arg.value, kind, n) else {
+                            continue;
+                        };
+                        if k.parts()
+                            .iter()
+                            .any(|(key, _)| device(key) != Device::Gamepad)
+                        {
+                            self.diags.push(
+                                Diagnostic::new(at, "`vr:` is a button of a headset's controllers, which report as a gamepad's".to_string())
+                                    .help("`vr: .ButtonR1` for a grip, `.ButtonR2` for a trigger, `.ButtonA`, `.Thumbstick2`, or `vr: nil` for none in a headset"),
+                            );
+                            continue;
+                        }
+                        vr = Some(Some(k));
+                    }
                     Some(other) => self.diags.push(
                         Diagnostic::new(
                             other.span,
                             format!(
-                                "`@keys` takes keys, then `touch:`; it has no `{}:`",
+                                "`@keys` takes keys, then `vr:` and `touch:`; it has no `{}:`",
                                 other.text
                             ),
                         )
-                        .help("`@keys(.Space, .ButtonA, touch: \"Jump\")`"),
+                        .help("`@keys(.Space, .ButtonA, vr: .ButtonB, touch: \"Jump\")`"),
                     ),
                     None => {
                         if let Some(k) = self.keys(arg.value, kind, n) {
@@ -4703,6 +4813,8 @@ impl<'a> Checker<'a> {
             touch,
             hears: Hears::Nothing,
             limit,
+            vr,
+            track: None,
         };
         match def {
             Some(d) => d.actions.push(action),
@@ -4715,6 +4827,160 @@ impl<'a> Checker<'a> {
             self.aim_buttons.push((sid, n.clone(), at));
         }
         state
+    }
+
+    /// Whether an input struct's action is a head or hand, a `Pose`.
+    fn is_pose(&self, sid: StructId, i: u32) -> bool {
+        self.p
+            .inputs
+            .iter()
+            .find(|d| d.sid == sid)
+            .and_then(|d| d.actions.get(i as usize))
+            .is_some_and(|a| a.kind == ActionKind::Pose)
+    }
+
+    /// A `CFrame` action: a head or hand the player moves, `@track(.Head)`,
+    /// `.LeftHand` or `.RightHand`, with `@reach(n)`, the studs past which
+    /// the server pulls it back. It has no keys: a headset moves it, and
+    /// without one the camera and where the player aims.
+    fn pose(
+        &mut self,
+        sid: StructId,
+        attrs: &[tree::Attr],
+        name: &tree::Name,
+        ty: TypeId,
+        default: Option<ExprId>,
+    ) -> TypeId {
+        let n = &name.text;
+        if let Some(d) = default {
+            self.diags.push(
+                Diagnostic::new(
+                    self.tree.expr(d).span,
+                    "a head or hand is where the player has it: it starts nowhere of the game's"
+                        .to_string(),
+                )
+                .help("take the `= ...` away"),
+            );
+        }
+        let mut track: Option<String> = None;
+        let mut reach: Option<f64> = None;
+        let mut seen_track = false;
+        let mut seen_reach = false;
+        for a in attrs {
+            let args = a.args.as_deref().unwrap_or(&[]);
+            match a.name.text.as_str() {
+                "track" => {
+                    if seen_track {
+                        self.error(a.span, "a pose takes one `@track`".to_string());
+                        continue;
+                    }
+                    seen_track = true;
+                    let item = match args {
+                        [arg] if arg.name.is_none() => match &self.tree.expr(arg.value).kind {
+                            ExprKind::Case(k) => Some(k.clone()),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    match item {
+                        Some(k) if matches!(k.text.as_str(), "Head" | "LeftHand" | "RightHand") => {
+                            self.track_member(k.span);
+                            track = Some(k.text.clone())
+                        }
+                        Some(k) if k.text == "Floor" => self.diags.push(
+                            Diagnostic::new(k.span, "`.Floor` is where the play area is, not something the player moves".to_string())
+                                .help("`@track(.Head)`, `@track(.LeftHand)` or `@track(.RightHand)`"),
+                        ),
+                        _ => self.diags.push(
+                            Diagnostic::new(a.span, "`@track` names what the player moves: `.Head`, `.LeftHand` or `.RightHand`".to_string())
+                                .help("`@track(.RightHand)`"),
+                        ),
+                    }
+                }
+                "reach" => {
+                    if seen_reach {
+                        self.error(a.span, "a pose takes one `@reach`".to_string());
+                        continue;
+                    }
+                    seen_reach = true;
+                    let value = match args {
+                        [arg] if arg.name.is_none() => match self.tree.expr(arg.value).kind {
+                            ExprKind::Number(x, _) if x > 0.0 && x.is_finite() => Some(x),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    match value {
+                        Some(x) => reach = Some(x),
+                        None => self.diags.push(
+                            Diagnostic::new(a.span, "`@reach` is how many studs a hand may be from the head, or the head from the character's root, a number above 0 written out".to_string())
+                                .help("`@reach(4)`"),
+                        ),
+                    }
+                }
+                "keys" => self.diags.push(
+                    Diagnostic::new(a.span, format!("`{n}` is a `CFrame`, a head or hand the player moves: no key moves it"))
+                        .help("`@track(.RightHand)` names the hand; without a headset Rivet puts it where the player aims"),
+                ),
+                "limit" => self.diags.push(
+                    Diagnostic::new(a.span, format!("`{n}` is sent at most 20 times a second already, and with each press"))
+                        .help("take `@limit` away"),
+                ),
+                other => self.diags.push(
+                    Diagnostic::new(a.span, format!("a pose has no `@{other}`"))
+                        .help("`@track(.RightHand)` and `@reach(4)`"),
+                ),
+            }
+        }
+        if !seen_track {
+            self.diags.push(
+                Diagnostic::new(name.span, format!("`{n}` is a `CFrame`, so it is a head or hand the player moves, and says which"))
+                    .help("`@track(.RightHand)` before it, with `@reach(4)`"),
+            );
+            return ty;
+        }
+        if !seen_reach {
+            self.diags.push(
+                Diagnostic::new(name.span, format!("`{n}` doesn't say how far it reaches, so the server can't tell a hand from one a client made up"))
+                    .help(if track.as_deref() == Some("Head") {
+                        "`@reach(3)`: the studs the head may be from the character's root"
+                    } else {
+                        "`@reach(4)`: the studs the hand may be from the head"
+                    }),
+            );
+            return ty;
+        }
+        let (Some(track), Some(reach)) = (track, reach) else {
+            return ty;
+        };
+        let twice = self.p.inputs.iter().find(|d| d.sid == sid).and_then(|d| {
+            d.actions
+                .iter()
+                .find(|a| a.track.as_ref().is_some_and(|t| t.0 == track))
+                .map(|a| a.name.clone())
+        });
+        if let Some(other) = twice {
+            self.error(name.span, format!("`{other}` tracks `.{track}` already"));
+            return ty;
+        }
+        let action = ActionDef {
+            name: n.clone(),
+            kind: ActionKind::Pose,
+            keys: Vec::new(),
+            touch: None,
+            hears: Hears::Nothing,
+            limit: None,
+            vr: None,
+            track: Some((track, reach)),
+        };
+        match self.p.inputs.iter_mut().find(|d| d.sid == sid) {
+            Some(d) => d.actions.push(action),
+            None => self.p.inputs.push(InputDef {
+                sid,
+                actions: vec![action],
+            }),
+        }
+        ty
     }
 
     /// `@limit(per_second: n)` before an action the server hears: how many
@@ -4838,6 +5104,13 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// For the editor: `.RightHand` in `@track` or `pose` is a `UserCFrame`.
+    fn track_member(&mut self, span: Span) {
+        if let Some(&e) = api().enum_index.get("UserCFrame") {
+            self.member(span, Recv::RobloxEnum(e));
+        }
+    }
+
     /// For the editor: `Pressed` or `GetState` names an InputAction's member.
     fn action_member(&mut self, span: Span) {
         let ty = self
@@ -4931,6 +5204,7 @@ impl<'a> Checker<'a> {
             {
                 Some(Keys::Four(u.clone(), l.clone(), d.clone(), r.clone()))
             }
+            (ActionKind::Pose, _) => None,
             (ActionKind::Direction2D, _) => wrong(
                 self,
                 format!("`{action}` is a `Vector2`"),
@@ -6588,7 +6862,10 @@ impl<'a> Checker<'a> {
             return;
         }
         if let StmtKind::Decl { mods, decl, .. } = &stmt.kind {
-            if matches!(decl, DeclKind::Use { .. } | DeclKind::UseLuau { .. }) {
+            if matches!(
+                decl,
+                DeclKind::Use { .. } | DeclKind::UseLuau { .. } | DeclKind::RunLuau { .. }
+            ) {
                 if !self.at_top() || self.owner.is_some() {
                     self.error(span, "`use` goes at the top of a file");
                 } else {
@@ -10586,6 +10863,13 @@ impl<'a> Checker<'a> {
                 }
                 let inner = self.p.types.strip_optional(ty);
                 let what = crate::syntax::print::print_expr(self.tree, *a);
+                // `(found as? Chest)!` stops naming the child it missed.
+                if let TExprKind::AsKids(x, sid) = self.p.expr(v).kind {
+                    let name = self.name_of(inner);
+                    return self
+                        .p
+                        .add(TExprKind::AsKidsSure(x, sid, what, name), inner, span);
+                }
                 let msg = self
                     .p
                     .add(TExprKind::String(format!("`{what}` is nil")), STRING, span);
@@ -11676,6 +11960,13 @@ impl<'a> Checker<'a> {
                     let Some(i) = self.action_index(sid, field) else {
                         return self.err_expr(span);
                     };
+                    if self.is_pose(sid, i) {
+                        self.diags.push(
+                            Diagnostic::new(span, format!("`{n}.{}` is a head or hand, Rivet's own and not an `InputAction`", field.text))
+                                .help(format!("read where it is with `{n}.{}.GetState()` on a client, `{n}.of(player).{}` on the server", field.text, field.text)),
+                        );
+                        return self.err_expr(span);
+                    }
                     let ty = self
                         .p
                         .types
@@ -11807,11 +12098,21 @@ impl<'a> Checker<'a> {
                             .map(|(n, _)| n.as_str())
                             .chain(lib.consts.keys().map(String::as_str)),
                     );
-                    let mut d = Diagnostic::new(
-                        field.span,
-                        format!("`{}` has no `{}`", lib.name, field.text),
-                    );
-                    if let Some(near) = near {
+                    let mut d = match lib.left_out.get(&field.text) {
+                        // A Luau module's name Rivet can't read the type of.
+                        Some(why) => Diagnostic::new(
+                            field.span,
+                            format!("`{}.{}` is not read: {why}", lib.name, field.text),
+                        )
+                        .help("give it its type in the Luau: `function M.f(x: number): string`, or `M.x = value :: Part`"),
+                        None => Diagnostic::new(
+                            field.span,
+                            format!("`{}` has no `{}`", lib.name, field.text),
+                        ),
+                    };
+                    if let Some(near) = near
+                        && !lib.left_out.contains_key(&field.text)
+                    {
                         d = d.did_you_mean(&near);
                     }
                     self.diags.push(d);
@@ -11989,11 +12290,20 @@ impl<'a> Checker<'a> {
                 }
                 None => {
                     let dt = &api.datatypes[d as usize];
+                    if dt.methods.contains_key(&field.text) {
+                        self.error(
+                            field.span,
+                            format!("`{}` of {} is a method: call it", field.text, dt.name),
+                        );
+                        return self.err_expr(span);
+                    }
                     let near = Self::nearest(&field.text, dt.fields.keys().map(String::as_str));
                     let mut diag =
                         Diagnostic::new(field.span, format!("{} has no `{}`", dt.name, field.text));
                     if let Some(near) = near {
                         diag = diag.did_you_mean(&near);
+                    } else if let Some(luau) = &dt.luau {
+                        diag = diag.help(format!("{} is {luau}", dt.name));
                     }
                     self.diags.push(diag);
                     self.err_expr(span)
@@ -13529,6 +13839,11 @@ impl<'a> Checker<'a> {
                 return self.play_input(verb, args, span);
             }
             ExprKind::Name(name)
+                if self.lookup(name).is_none() && self.in_test && name == "pose" =>
+            {
+                return self.play_pose(args, span);
+            }
+            ExprKind::Name(name)
                 if self.lookup(name).is_none() && (name == "join" || name == "leave") =>
             {
                 for a in args {
@@ -13562,6 +13877,16 @@ impl<'a> Checker<'a> {
                     let path = format!("{name}.new");
                     let (args, ret) = self.sig_args(&path, &forms, args, span);
                     return self.p.add(TExprKind::Static(path, args), ret, span);
+                }
+                // A Luau module of the place that gives back a function.
+                if let Some(lib) = self.pkg_lib(name)
+                    && self.pkg_uses[self.cur].contains(&lib)
+                    && let Some(&l) = api.library_index.get(lib.as_str())
+                    && let Some(sig) = &api.libraries[l].call
+                {
+                    let (targs, ret) =
+                        self.sig_args_in(&lib, &[sig], args, &HashMap::new(), hint, span);
+                    return self.p.add(TExprKind::Static(lib, targs), ret, span);
                 }
                 if let Some(made) = self.global_call(name, c.span, args, span) {
                     return made;
@@ -15167,6 +15492,67 @@ impl<'a> Checker<'a> {
     /// Vector2(0, 1))` in a test: what that player's client sends for each
     /// action of an `input struct` the key, or the touch button of that
     /// text, is bound to.
+    /// `pose(ana, .RightHand, at)` in a test: Ana's client has that hand
+    /// at `at`, a `CFrame` in the world, and sends where her heads and hands
+    /// are, as a client does, to each `Pose` the server hears tracking it.
+    fn play_pose(&mut self, args: &[Arg], span: Span) -> TExprId {
+        let usage = "`pose` takes the player, `.Head`, `.LeftHand` or `.RightHand`, and where it is: `pose(ana, .RightHand, CFrame(2, 4, -1))`";
+        if args.len() != 3 || args.iter().any(|a| a.name.is_some()) {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            self.error(span, usage.to_string());
+            return self.err_expr(span);
+        }
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        let cframe = self
+            .p
+            .types
+            .add(Ty::Data(api().datatype_index["CFrame"] as u32, Vec::new()));
+        let who = self.expr_to(args[0].value, player);
+        let key = self.tree.expr(args[1].value).clone();
+        let at = self.expr_to(args[2].value, cframe);
+        let what = match &key.kind {
+            ExprKind::Case(k) if matches!(k.text.as_str(), "Head" | "LeftHand" | "RightHand") => {
+                self.track_member(k.span);
+                k.text.clone()
+            }
+            _ => {
+                self.error(key.span, usage.to_string());
+                return self.err_expr(span);
+            }
+        };
+        let mut moves: Vec<(StructId, u32, &'static str)> = Vec::new();
+        for def in &self.p.inputs {
+            if self.p.structs[def.sid as usize].input != Some(Side::Server) {
+                continue;
+            }
+            for (i, a) in def.actions.iter().enumerate() {
+                if a.track.as_ref().is_some_and(|t| t.0 == what) {
+                    moves.push((def.sid, i as u32, ""));
+                }
+            }
+        }
+        if moves.is_empty() {
+            self.diags.push(
+                Diagnostic::new(key.span, format!("no input struct the server hears tracks `.{what}`"))
+                    .help(format!("a test poses what an `input struct` tracks: `@track(.{what})` before a `CFrame` field")),
+            );
+            return self.err_expr(span);
+        }
+        let k = self.p.input_plays.len() as u32;
+        self.p.input_plays.push(moves);
+        self.plays.push((k, key.span, what, false));
+        self.p.add(
+            TExprKind::Play(Play::Input(InputVerb::Pose, k), vec![who, at]),
+            UNIT,
+            span,
+        )
+    }
+
     fn play_input(&mut self, verb: InputVerb, args: &[Arg], span: Span) -> TExprId {
         let player = self
             .p
@@ -15182,7 +15568,7 @@ impl<'a> Checker<'a> {
             InputVerb::Hold => {
                 "`hold` takes the player and a key, or a touch button's text: `hold(ana, .LeftShift)`"
             }
-            InputVerb::Release => {
+            InputVerb::Release | InputVerb::Pose => {
                 "`release` takes the player and a key, or a touch button's text: `release(ana, .LeftShift)`"
             }
         };
@@ -15879,9 +16265,9 @@ impl<'a> Checker<'a> {
             ExprKind::Bool(_) => matches!(ty, A::Bool),
             ExprKind::List(_) => matches!(ty, A::List(_)),
             ExprKind::Map(_) => matches!(ty, A::Map(..)),
-            ExprKind::Name(n) => match self.lookup(n) {
-                Some(Binding::Local(l)) => {
-                    let have = self.p.types.strip_optional(self.p.locals[l as usize].ty);
+            ExprKind::Name(_) | ExprKind::Field(..) => match self.known_ty(value) {
+                Some(have) => {
+                    let have = self.p.types.strip_optional(have);
                     match ty {
                         A::String => have == STRING,
                         A::Number | A::Int => have == NUMBER || have == INT,
@@ -15905,11 +16291,54 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// The type a value has before it is checked, where it is a local or a
+    /// field of one holding a struct: `up.back` in `BrickColor.new(up.back)`.
+    fn known_ty(&self, value: ExprId) -> Option<TypeId> {
+        match &self.tree.expr(value).kind {
+            ExprKind::Name(n) => match self.lookup(n) {
+                Some(Binding::Local(l)) => Some(self.p.locals[l as usize].ty),
+                _ => None,
+            },
+            ExprKind::Field(obj, name) => {
+                let have = self.p.types.strip_optional(self.known_ty(*obj)?);
+                let Ty::Struct(st, args) = self.p.types.get(have) else {
+                    return None;
+                };
+                if !args.is_empty() {
+                    return None;
+                }
+                self.p.structs[*st as usize]
+                    .fields
+                    .iter()
+                    .find(|(f, _, _)| *f == name.text)
+                    .map(|(_, t, _)| *t)
+            }
+            _ => None,
+        }
+    }
+
     /// A package's function that takes one table of fields, called with the
     /// fields named: `astar.Grid(width: 16, height: 16)` is
     /// `astar.Grid({width = 16, height = 16})`. A field the table's type marks
     /// optional can be left out.
     fn fields_call(
+        &mut self,
+        path: &str,
+        forms: &[&Sig],
+        args: &[Arg],
+        span: Span,
+    ) -> Option<TExprId> {
+        let table = self.fields_arg(path, forms, args, span)?;
+        let ret = self.p.types.from_api(&forms[0].ret);
+        Some(
+            self.p
+                .add(TExprKind::Static(path.to_string(), vec![table]), ret, span),
+        )
+    }
+
+    /// The one table of fields a package's function or method takes, made
+    /// from the fields named, when that is how it is called.
+    fn fields_arg(
         &mut self,
         path: &str,
         forms: &[&Sig],
@@ -15933,12 +16362,7 @@ impl<'a> Checker<'a> {
         {
             return None;
         }
-        let table = self.fields_table(path, d, args, span);
-        let ret = self.p.types.from_api(&sig.ret);
-        Some(
-            self.p
-                .add(TExprKind::Static(path.to_string(), vec![table]), ret, span),
-        )
+        Some(self.fields_table(path, d, args, span))
     }
 
     /// A table of a package's type that holds fields alone, made with its
@@ -15965,6 +16389,30 @@ impl<'a> Checker<'a> {
                 continue;
             }
             match dt.fields.get(&n.text) {
+                // A Luau module's table: a wrong value names the field and
+                // the Luau type it is read from.
+                Some(t) if dt.luau.is_some() => {
+                    let want = self.p.types.from_api(t);
+                    let v = self.expr(a.value, Some(want));
+                    let ty = self.p.expr(v).ty;
+                    if !self.p.types.fits(ty, want) && ty != ERROR {
+                        let at = self.p.expr(v).span;
+                        let msg = format!(
+                            "`{}` of {} is {}, and this is {}",
+                            n.text,
+                            dt.name,
+                            self.name_of(want),
+                            self.name_of(ty)
+                        );
+                        let luau = dt.luau.clone().unwrap_or_default();
+                        self.diags
+                            .push(Diagnostic::new(at, msg).help(format!("{} is {luau}", dt.name)));
+                    }
+                    let key = self
+                        .p
+                        .add(TExprKind::String(n.text.clone()), STRING, n.span);
+                    given.push((key, v));
+                }
                 Some(t) => {
                     let want = self.p.types.from_api(t);
                     let v = self.expr_to(a.value, want);
@@ -16094,16 +16542,44 @@ impl<'a> Checker<'a> {
                     let path = format!("{}.{}", api.datatypes[d as usize].name, name.text);
                     let env = data_env(d, &targs);
                     let forms: Vec<&Sig> = forms.iter().collect();
+                    // `participant.TryTakeDamage(Amount: 10, Source: "Fall")`:
+                    // a package's method that takes one table of fields.
+                    if let Some(table) = self.fields_arg(&path, &forms, args, span) {
+                        let ret = self.p.types.from_api(&forms[0].ret);
+                        return self.p.add(
+                            TExprKind::Method(o, name.text.clone(), vec![table]),
+                            ret,
+                            span,
+                        );
+                    }
                     let (args, ret) = self.sig_args_in(&path, &forms, args, &env, hint, span);
                     self.p
                         .add(TExprKind::Method(o, name.text.clone(), args), ret, span)
                 }
                 None => {
                     let dt = &api.datatypes[d as usize];
-                    self.error(
-                        name.span,
-                        format!("{} has no method `{}`", dt.name, name.text),
-                    );
+                    let mut diag = if dt.fields.contains_key(&name.text) {
+                        Diagnostic::new(
+                            name.span,
+                            format!("`{}` of {} is a field, not a method", name.text, dt.name),
+                        )
+                    } else {
+                        let near = Self::nearest(&name.text, dt.methods.keys().map(String::as_str));
+                        let mut diag = Diagnostic::new(
+                            name.span,
+                            format!("{} has no method `{}`", dt.name, name.text),
+                        );
+                        if let Some(near) = near {
+                            diag = diag.did_you_mean(&near);
+                        }
+                        diag
+                    };
+                    if diag.help.is_none()
+                        && let Some(luau) = &dt.luau
+                    {
+                        diag = diag.help(format!("{} is {luau}", dt.name));
+                    }
+                    self.diags.push(diag);
                     self.err_expr(span)
                 }
             },

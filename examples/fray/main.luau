@@ -13,7 +13,7 @@ end
 local rivet_thread, rivet_trace, rivet_ring, rivet_stamp, rivet_said
 
 do
-	local map, files, shift = "1 0 2648 2387 2658 0 2744 2373 2757 0 2857 3075 2869 15 2870 32 2871 15 2873 45 2874 59 2875 72 2876 86 2878 100 2879 107 2880 108 2881 107 2882 109 2883 107 2884 110 2885 107 2886 111 2887 107 2888 100 2891 116 2892 117 2893 116 2894 118 2895 116 2896 119 2897 116 2898 120 2899 116 2900 100 2902 175 2903 176 2904 177 2905 176 2906 178 2909 175 2911 188 2912 189 2913 188 2915 193 2916 194 2917 195 2918 194 2920 200 2921 201 2922 200 2924 205 2925 206 2926 205 2928 217 2929 218 2930 219 2933 220 2934 221 2935 222 2936 223 2937 224 2938 223 2940 230 2941 231 2944 232 2947 235 2948 237 2951 239 2952 240 2953 241 2956 244 2957 245 2960 248 2961 249 2962 250 2965 253 2966 250 2967 235 2969 259 2970 260 2971 259 2973 271 2974 272 2975 273 2978 276 2981 278 2982 276 2984 287 2985 288 2986 287 2988 296 2989 297 2990 296 2992 301 2993 302 2994 301 2996 306 2997 307 2998 308 2999 307 3001 320 3002 321 3003 322 3004 323 3006 325 3007 326 3008 328 3009 326 3011 338 3012 339 3015 341 3018 343 3019 344 3020 343 3021 346 3022 343 3023 347 3024 343 3025 339 3027 352 3028 353 3029 354 3032 357 3033 358 3034 357 3035 359 3038 354 3040 375 3041 376 3045 377 3046 376 3047 378 3048 376 3049 375 3051 411 3052 412 3053 414 3056 415 3057 416 3058 417 3059 418 3064 423 3065 418 3067 519 3068 520 3069 521 3070 522 3071 523 3072 524 3073 525 3074 526 3075 527 3076 528 3077 529 3078 530 3079 531 3080 532 3081 533 3082 534 3084 536 3085 537 3086 538 3087 537 3088 539 3089 537 3090 536 3092 543 3093 544 3094 545 3095 544 3096 546 3097 544 3098 543 3100 552 3101 557 3102 558 3103 557 3104 559 3105 557 3106 552 3109 565 3110 566 3111 565 3112 567 3113 565 3114 552 3116 580 3117 584 3119 593 3120 594 3122 596 3123 597 3124 598 3127 601 3128 602 3129 603 3130 604 3131 605 3134 608 3135 609 3136 610 3137 611 3140 614 3141 611 3143 617 3145 620 3146 621 3147 622 3149 624 3150 625 3151 626 3155 630 3156 626 3158 634 3159 635 3160 636 3161 637 3165 641 3166 637 3168 646 3169 647 3174 648 3175 649 3176 650 3177 651 3179 653 3185 658 3186 659 3187 660 3190 663 3193 666 3194 667 3195 668 3196 669 3198 671 3199 672 3203 676 3204 672 3206 680 3207 681 3208 682 3210 684 3211 685 3213 686 3214 687 3217 688 3220 690 3221 691 3224 695 3225 696 3227 698 3231 702 3232 698 3234 706 3235 707 3236 708 3237 709 3238 710 3239 709 3241 714 3242 715 3243 714 3245 718 3246 719 3250 720 3252 721 3253 722 3254 723 3255 724 3256 725 3257 726 3258 720 3261 729 3263 730 3267 731 3268 732 3269 733 3270 734 3271 735 3272 736 3273 737 3274 730 3279 741 3281 742 3285 743 3286 744 3287 745 3288 746 3289 747 3290 748 3291 742 3294 751 3298 752 3299 753 3300 754 3301 755 3302 756 3303 757 3304 751 3309 761 3311 762 3313 763 3314 764 3315 765 3316 766 3317 767 3318 768 3319 769 3320 770 3321 762 3324 773 3326 774 3332 778 3334 779 3335 780 3336 781 3337 782 3338 783 3339 784 3340 785 3341 778 3344 788 3346 789 3347 790 3348 791 3349 792 3350 793 3351 794 3352 788 3356 719 3360 799 3361 800 3365 801 3367 802 3368 803 3369 804 3370 805 3371 806 3372 807 3373 801 3376 810 3378 811 3379 812 3380 813 3381 814 3382 815 3383 816 3384 817 3385 810 3389 800 3390 810 3392 918 3393 919 3394 918 3396 932 3397 933 3400 934 3401 933 3402 935 3403 933 3404 936 3405 933 3406 937 3407 933 3408 938 3409 933 3410 939 3411 933 3412 932 3414 973 3415 974 3428 973 3430 983 3431 984 3432 983 3434 987 3435 988 3436 987 3438 992 3439 993 3441 995 3442 996 3445 997 3448 1000 3449 1001 3450 1000 3452 1004 3453 1005 3456 1011 3457 1012 3459 1014 3460 1015 3462 1017 3463 1018 3465 1020 3470 1023 3477 1024 3478 1025 3480 1027 3491 1033 3492 1034 3493 1035 3496 1038 3497 1039 3498 1040 3500 1042 3501 1043 3503 1045 3504 1046 3505 1047 3509 1051 3510 1047 3512 1055 3521 1056 3522 1057 3523 1056 3524 1059 3526 1056 3527 1055 3529 1066 3530 1067 3532 1069 3533 1070 3536 1069 3538 1073 3539 1074 3540 1075 3543 1078 3553 1079 3554 1080 3557 1083 3558 1085 3561 1086 3563 1088 3564 1089 3565 1090 3572 1096 3573 1097 3574 1098 3578 1099 3581 1100 3585 1101 3588 1102 3589 1104 3592 1105 3593 1106 3599 1108 3600 1109 3601 1111 3605 1112 3612 1127 3614 1134 3623 1135 3661 1137 3666 1138 3667 1137 3669 1139 3670 1137 3672 1140 3673 1137 3675 1141 3676 1137 3677 1142 3678 1137 3681 1145 3682 1146 3685 1150 3686 1151 3689 1152 3690 1151 3691 1153 3692 1151 3693 1154 3694 1151 3695 1155 3696 1151 3697 1156 3698 1151 3699 1157 3700 1151 3701 1150 3703 1161 3712 1162 3713 1163 3716 1167 3725 1168 3730 1169 3731 1168 3732 1170 3733 1168 3734 1167 3736 1174 3745 1175 3746 1176 3747 1177 3748 1178 3749 1179 3750 1180 3751 1181 3752 1182 3753 1183 3756 1186 3765 1187 3766 1188 3769 1191 3770 1192 3771 1193 3772 1194 3773 1195 3774 1196 3775 1195 3777 1200 3786 1201 3787 1203 3790 1205 3791 1207 3795 1209 3796 1210 3799 1213 3800 1214 3801 1213 3802 1217 3803 1218 3806 1222 3807 1223 3808 1224 3809 1223 3810 1226 3811 1223 3812 1205 3813 1230 3817 1232 3818 1233 3819 1232 3820 1237 3821 1238 3824 1241 3825 1242 3826 1243 3827 1242 3828 1245 3829 1242 3830 1205 3831 1249 3835 1251 3836 1252 3837 1251 3838 1254 3839 1251 3840 1205 3842 1258 3846 1259 3847 1258 3848 1260 3849 1258 3850 1261 3851 1258 3852 1205 3853 1201 3855 1268 3864 1269 3865 1270 3868 1273 3869 1274 3871 1276 3872 1277 3876 1281 3885 1282 3886 1284 3892 1286 3893 1287 3898 1293 3899 1294 3900 1295 3904 1299 3913 1300 3914 1301 3915 1302 3916 1303 3919 1306 3936 1307 3937 1308 3938 1309 3940 1311 3941 1312 3942 1313 3945 1316 3947 1318 3948 1319 3949 1320 3950 1321 3952 1323 3953 1324 3956 1327 3960 1332 3977 1333 3983 1335 3984 1336 3985 1337 3990 1341 3991 1342 3998 1344 3999 1345 4000 1346 4003 1349 4004 1350 4006 1353 4007 1354 4008 1355 4013 1359 4018 1365 4021 1368 4023 1372 4032 1373 4041 1374 4042 1375 4044 1377 4045 1378 4046 1379 4049 1382 4050 1383 4051 1384 4053 1386 4054 1387 4059 1392 4060 1393 4062 1395 4063 1396 4064 1397 4069 1404 4078 1405 4083 1407 4084 1408 4086 1410 4087 1411 4088 1412 4089 1413 4092 1416 4093 1417 4094 1418 4099 1422 4100 1423 4103 1426 4104 1427 4109 1431 4110 1432 4115 1438 4118 1439 4119 1440 4121 1442 4125 1446 4126 1447 4129 1450 4130 1451 4131 1452 4135 1475 4137 1477 4138 1478 4144 1480 4145 1481 4148 1484 4149 1481 4151 1488 4160 1489 4164 1490 4165 1489 4167 1491 4168 1489 4170 1492 4171 1489 4173 1493 4174 1489 4175 1488 4177 1498 4178 1499 4185 1500 4190 1503 4197 1504 4198 1505 4201 1508 4206 1510 4209 1511 4218 1520 4227 1521 4228 1522 4229 1523 4231 1525 4232 1526 4233 1527 4236 1530 4238 1532 4239 1533 4240 1534 4244 1538 4245 1539 4248 1542 4255 1543 4256 1544 4259 1547 4261 1549 4262 1550 4263 1551 4269 1555 4270 1551 4272 1560 4281 1561 4283 1563 4284 1564 4285 1565 4288 1568 4293 1570 4294 1571 4295 1572 4297 1574 4298 1575 4304 1582 4305 1575 4307 1587 4324 1588 4325 1589 4326 1590 4327 1592 4330 1594 4331 1595 4333 1597 4336 1600 4339 1604 4340 1605 4341 1606 4344 1609 4347 1612 4348 1613 4351 1616 4352 1617 4355 1620 4357 1622 4358 1623 4361 1626 4366 1627 4367 1626 4368 1628 4369 1626 4370 1629 4371 1626 4372 1630 4373 1626 4375 1633 4376 1634 4379 1637 4380 1638 4381 1639 4382 1640 4386 1645 4395 1646 4396 1647 4398 1649 4399 1650 4402 1653 4405 1654 4407 1656 4411 1660 4428 1661 4430 1662 4431 1663 4432 1665 4435 1673 4436 1674 4440 1678 4449 1679 4454 1680 4455 1679 4456 1681 4457 1679 4458 1678 4460 1686 4469 1687 4471 1688 4477 1690 4481 1691 4482 1690 4483 1692 4484 1690 4486 1695 4487 1696 4488 1697 4489 1698 4490 1699 4491 1698 4493 1701 4494 1698 4495 1688 4497 1705 4498 1706 4499 1707 4500 1706 4502 1711 4511 1712 4512 1713 4513 1714 4514 1715 4515 1716 4516 1719 4519 1720 4520 1721 4524 1725 4526 1727 4527 1728 4528 1729 4531 1732 4532 1733 4533 1734 4535 1736 4536 1737 4540 1741 4542 1743 4543 1744 4546 1747 4547 1748 4548 1751 4550 1757 4551 1758 4552 1759 4556 1764 4557 1765 4559 1767 4566 1768 4567 1769 4570 1772 4571 1773 4574 1776 4575 1777 4582 1787 4583 1788 4584 1789 4587 1792 4588 1793 4589 1794 4591 1796 4592 1797 4593 1798 4594 1799 4599 2367 4601 2368 4603 2369 4606 2387 4616 2388 4628 2391 4641 2399 4642 2400 4645 2401 4650 2406 4703 2408 4716 2410 4717 2411 4721 2407 4724 2415 4746 2417 4752 2418 4754 2420 4757 2421 4761 2416 4764 2425 4765 2426 4766 2425 4768 2429 4769 2430 4770 2431 4773 2433 4778 2437 4787 2438 4790 2439 4791 2438 4792 2441 4793 2438 4794 2437 4796 2445 4805 2446 4806 2445 4808 2449 4810 2451 4811 2452 4812 2453 4813 2454 4814 2456 4834 2465 4835 2466 4836 2465 4838 2469 4839 2470 4845 2471 4851 2472 4857 2474 4858 2475 4861 2478 4862 2479 4863 2480 4864 2481 4865 2483 4866 2492 4867 2493 4869 2494 4871 2495 4874 2499 4875 2500 4882 2501 4888 2503 4889 2504 4890 2505 4891 2506 4892 2507 4895 2510 4897 2512 4898 2513 4899 2514 4902 2517 4905 2520 4906 2521 4907 2522 4913 2526 4914 2527 4920 2528 4926 2529 4929 2532 4930 2533 4933 2534 4937 2538 4938 2539 4941 2540 4944 2541 4945 2542 4947 2543 4949 2544 4952 2547 4955 2548 4958 2551 4961 2552 4965 2556 4971 2558 4974 2559 4977 2560 4980 2563 4983 2564 4988 2568 4989 2569 4992 2571 4993 2572 4999 2578 5000 2579 5002 2581 5003 2582 5009 2583 5015 2585 5019 2594 5025 2595 5026 2594 5028 2599 5029 2600 5030 2601 5032 2603 5033 2604 5046 2606 5047 2607 5049 2609 5053 2613 5054 2609 5056 2616 5057 2617 5063 2618 5065 2619 5066 2622 5068 2624 5075 2625 5076 2626 5078 2628 5079 2629 5085 2633 5086 2634 5089 2637 5090 2638 5096 2640 5097 2641 5102 2648 5103 2649 5105 2651 5106 2652 5107 2653 5108 2654 5109 2655 5110 2656 5112 2658 5119 2659 5124 2662 5125 2663 5127 2665 5134 2666 5135 2667 5136 2668 5137 2669 5140 2672 5141 2673 5143 2675 5146 2678 5149 2679 5152 2680 5154 2681 5158 2682 5166 2687 5168 2688 5171 2690 5172 2691 5173 2692 5176 2695 5178 2697 5179 2698 5180 2699 5181 2701 5190 2702 5191 2703 5197 2707 5201 2712 5202 2713 5203 2714 5204 2715 5206 2717 5207 2718 5232 2719 5236 2723 5237 2724 5238 2725 5241 2728 5246 2733 5247 2734 5256 2735 5257 2736 5258 2737 5263 2740 5264 2741 5267 2742 5268 2743 5272 2746 5273 2747 5274 2748 5280 2755 5281 2756 5282 2755 5284 2765 5285 2766 5286 2767 5287 2768 5288 2767 5290 2771 5291 2772 5293 2773 5295 2774 5298 2776 5299 2777 5302 2778 5304 2779 5324 2783 5326 2784 5327 2786 5329 2793 5331 2795 5332 2796 5335 2799 5336 2800 5337 2801 5343 2804 5344 2805 5345 2806 5351 2810 5352 2811 5355 2814 5356 2815 5357 2816 5359 2818 5360 2819 5366 2820 5372 2821 5374 2823 5375 2824 5380 2828 5382 2829 5384 2830 5386 2831 5388 2832 5389 2833 5390 2834 5393 2857 5394 2858 5407 2859 5408 2860 5409 2861 5410 2862 5411 2863 5412 2864 5413 2865 5414 2866 5415 2867 5416 2866 5418 2925 5419 2926 5420 2925 5422 2935 5423 2936 5424 2937 5425 2938 5428 2939 5431 2942 5434 2939 5436 2947 5437 2948 5438 2949 5441 2948 5443 2953 5444 2954 5445 2953 5447 3390 5448 3391 5450 3393 5451 3394 5454 3397 5455 3398 5456 3399 5460 0", {"moves.rivet", 0, "look.rivet", 516, "field.rivet", 548, "fighters.rivet", 850, "combat.rivet", 1117, "bots.rivet", 1454, "rivet/prelude.rivet", 1780, "draw.rivet", 1802, "rivet/note.rivet", 2303, "battle.rivet", 2317, "rivet/time.rivet", 2923, "screen.rivet", 2955, "main.rivet", 3386}, debug.info(1, "l") - 16
+	local map, files, shift = "1 0 2649 2387 2659 0 2745 2373 2758 0 2858 3075 2870 15 2871 32 2872 15 2874 45 2875 59 2876 72 2877 86 2879 100 2880 107 2881 108 2882 107 2883 109 2884 107 2885 110 2886 107 2887 111 2888 107 2889 100 2892 116 2893 117 2894 116 2895 118 2896 116 2897 119 2898 116 2899 120 2900 116 2901 100 2903 175 2904 176 2905 177 2906 176 2907 178 2910 175 2912 188 2913 189 2914 188 2916 193 2917 194 2918 195 2919 194 2921 200 2922 201 2923 200 2925 205 2926 206 2927 205 2929 217 2930 218 2931 219 2934 220 2935 221 2936 222 2937 223 2938 224 2939 223 2941 230 2942 231 2945 232 2948 235 2949 237 2952 239 2953 240 2954 241 2957 244 2958 245 2961 248 2962 249 2963 250 2966 253 2967 250 2968 235 2970 259 2971 260 2972 259 2974 271 2975 272 2976 273 2979 276 2982 278 2983 276 2985 287 2986 288 2987 287 2989 296 2990 297 2991 296 2993 301 2994 302 2995 301 2997 306 2998 307 2999 308 3000 307 3002 320 3003 321 3004 322 3005 323 3007 325 3008 326 3009 328 3010 326 3012 338 3013 339 3016 341 3019 343 3020 344 3021 343 3022 346 3023 343 3024 347 3025 343 3026 339 3028 352 3029 353 3030 354 3033 357 3034 358 3035 357 3036 359 3039 354 3041 375 3042 376 3046 377 3047 376 3048 378 3049 376 3050 375 3052 411 3053 412 3054 414 3057 415 3058 416 3059 417 3060 418 3065 423 3066 418 3068 519 3069 520 3070 521 3071 522 3072 523 3073 524 3074 525 3075 526 3076 527 3077 528 3078 529 3079 530 3080 531 3081 532 3082 533 3083 534 3085 536 3086 537 3087 538 3088 537 3089 539 3090 537 3091 536 3093 543 3094 544 3095 545 3096 544 3097 546 3098 544 3099 543 3101 552 3102 557 3103 558 3104 557 3105 559 3106 557 3107 552 3110 565 3111 566 3112 565 3113 567 3114 565 3115 552 3117 580 3118 584 3120 593 3121 594 3123 596 3124 597 3125 598 3128 601 3129 602 3130 603 3131 604 3132 605 3135 608 3136 609 3137 610 3138 611 3141 614 3142 611 3144 617 3146 620 3147 621 3148 622 3150 624 3151 625 3152 626 3156 630 3157 626 3159 634 3160 635 3161 636 3162 637 3166 641 3167 637 3169 646 3170 647 3175 648 3176 649 3177 650 3178 651 3180 653 3186 658 3187 659 3188 660 3191 663 3194 666 3195 667 3196 668 3197 669 3199 671 3200 672 3204 676 3205 672 3207 680 3208 681 3209 682 3211 684 3212 685 3214 686 3215 687 3218 688 3221 690 3222 691 3225 695 3226 696 3228 698 3232 702 3233 698 3235 706 3236 707 3237 708 3238 709 3239 710 3240 709 3242 714 3243 715 3244 714 3246 718 3247 719 3251 720 3253 721 3254 722 3255 723 3256 724 3257 725 3258 726 3259 720 3262 729 3264 730 3268 731 3269 732 3270 733 3271 734 3272 735 3273 736 3274 737 3275 730 3280 741 3282 742 3286 743 3287 744 3288 745 3289 746 3290 747 3291 748 3292 742 3295 751 3299 752 3300 753 3301 754 3302 755 3303 756 3304 757 3305 751 3310 761 3312 762 3314 763 3315 764 3316 765 3317 766 3318 767 3319 768 3320 769 3321 770 3322 762 3325 773 3327 774 3333 778 3335 779 3336 780 3337 781 3338 782 3339 783 3340 784 3341 785 3342 778 3345 788 3347 789 3348 790 3349 791 3350 792 3351 793 3352 794 3353 788 3357 719 3361 799 3362 800 3366 801 3368 802 3369 803 3370 804 3371 805 3372 806 3373 807 3374 801 3377 810 3379 811 3380 812 3381 813 3382 814 3383 815 3384 816 3385 817 3386 810 3390 800 3391 810 3393 918 3394 919 3395 918 3397 932 3398 933 3401 934 3402 933 3403 935 3404 933 3405 936 3406 933 3407 937 3408 933 3409 938 3410 933 3411 939 3412 933 3413 932 3415 973 3416 974 3429 973 3431 983 3432 984 3433 983 3435 987 3436 988 3437 987 3439 992 3440 993 3442 995 3443 996 3446 997 3449 1000 3450 1001 3451 1000 3453 1004 3454 1005 3457 1011 3458 1012 3460 1014 3461 1015 3463 1017 3464 1018 3466 1020 3471 1023 3478 1024 3479 1025 3481 1027 3492 1033 3493 1034 3494 1035 3497 1038 3498 1039 3499 1040 3501 1042 3502 1043 3504 1045 3505 1046 3506 1047 3510 1051 3511 1047 3513 1055 3522 1056 3523 1057 3524 1056 3525 1059 3527 1056 3528 1055 3530 1066 3531 1067 3533 1069 3534 1070 3537 1069 3539 1073 3540 1074 3541 1075 3544 1078 3554 1079 3555 1080 3558 1083 3559 1085 3562 1086 3564 1088 3565 1089 3566 1090 3573 1096 3574 1097 3575 1098 3579 1099 3582 1100 3586 1101 3589 1102 3590 1104 3593 1105 3594 1106 3600 1108 3601 1109 3602 1111 3606 1112 3613 1127 3615 1134 3624 1135 3662 1137 3667 1138 3668 1137 3670 1139 3671 1137 3673 1140 3674 1137 3676 1141 3677 1137 3678 1142 3679 1137 3682 1145 3683 1146 3686 1150 3687 1151 3690 1152 3691 1151 3692 1153 3693 1151 3694 1154 3695 1151 3696 1155 3697 1151 3698 1156 3699 1151 3700 1157 3701 1151 3702 1150 3704 1161 3713 1162 3714 1163 3717 1167 3726 1168 3731 1169 3732 1168 3733 1170 3734 1168 3735 1167 3737 1174 3746 1175 3747 1176 3748 1177 3749 1178 3750 1179 3751 1180 3752 1181 3753 1182 3754 1183 3757 1186 3766 1187 3767 1188 3770 1191 3771 1192 3772 1193 3773 1194 3774 1195 3775 1196 3776 1195 3778 1200 3787 1201 3788 1203 3791 1205 3792 1207 3796 1209 3797 1210 3800 1213 3801 1214 3802 1213 3803 1217 3804 1218 3807 1222 3808 1223 3809 1224 3810 1223 3811 1226 3812 1223 3813 1205 3814 1230 3818 1232 3819 1233 3820 1232 3821 1237 3822 1238 3825 1241 3826 1242 3827 1243 3828 1242 3829 1245 3830 1242 3831 1205 3832 1249 3836 1251 3837 1252 3838 1251 3839 1254 3840 1251 3841 1205 3843 1258 3847 1259 3848 1258 3849 1260 3850 1258 3851 1261 3852 1258 3853 1205 3854 1201 3856 1268 3865 1269 3866 1270 3869 1273 3870 1274 3872 1276 3873 1277 3877 1281 3886 1282 3887 1284 3893 1286 3894 1287 3899 1293 3900 1294 3901 1295 3905 1299 3914 1300 3915 1301 3916 1302 3917 1303 3920 1306 3937 1307 3938 1308 3939 1309 3941 1311 3942 1312 3943 1313 3946 1316 3948 1318 3949 1319 3950 1320 3951 1321 3953 1323 3954 1324 3957 1327 3961 1332 3978 1333 3984 1335 3985 1336 3986 1337 3991 1341 3992 1342 3999 1344 4000 1345 4001 1346 4004 1349 4005 1350 4007 1353 4008 1354 4009 1355 4014 1359 4019 1365 4022 1368 4024 1372 4033 1373 4042 1374 4043 1375 4045 1377 4052 1378 4053 1379 4056 1382 4057 1383 4058 1384 4060 1386 4061 1387 4066 1392 4067 1393 4069 1395 4070 1396 4071 1397 4076 1404 4085 1405 4090 1407 4091 1408 4093 1410 4094 1411 4095 1412 4096 1413 4099 1416 4100 1417 4101 1418 4106 1422 4107 1423 4110 1426 4111 1427 4116 1431 4117 1432 4122 1438 4125 1439 4126 1440 4128 1442 4132 1446 4133 1447 4136 1450 4137 1451 4138 1452 4142 1475 4144 1477 4145 1478 4151 1480 4152 1481 4155 1484 4156 1481 4158 1488 4167 1489 4171 1490 4172 1489 4174 1491 4175 1489 4177 1492 4178 1489 4180 1493 4181 1489 4182 1488 4184 1498 4185 1499 4192 1500 4197 1503 4204 1504 4205 1505 4208 1508 4213 1510 4216 1511 4225 1520 4234 1521 4235 1522 4236 1523 4238 1525 4245 1526 4246 1527 4249 1530 4251 1532 4252 1533 4253 1534 4257 1538 4258 1539 4261 1542 4268 1543 4269 1544 4272 1547 4274 1549 4275 1550 4276 1551 4282 1555 4283 1551 4285 1560 4294 1561 4296 1563 4303 1564 4304 1565 4307 1568 4312 1570 4313 1571 4314 1572 4316 1574 4317 1575 4323 1582 4324 1575 4326 1587 4343 1588 4344 1589 4345 1590 4346 1592 4349 1594 4350 1595 4352 1597 4355 1600 4358 1604 4359 1605 4360 1606 4363 1609 4366 1612 4367 1613 4370 1616 4371 1617 4374 1620 4376 1622 4377 1623 4380 1626 4385 1627 4386 1626 4387 1628 4388 1626 4389 1629 4390 1626 4391 1630 4392 1626 4394 1633 4395 1634 4398 1637 4399 1638 4400 1639 4401 1640 4405 1645 4414 1646 4415 1647 4417 1649 4418 1650 4421 1653 4424 1654 4426 1656 4430 1660 4447 1661 4449 1662 4450 1663 4451 1665 4454 1673 4455 1674 4459 1678 4468 1679 4473 1680 4474 1679 4475 1681 4476 1679 4477 1678 4479 1686 4488 1687 4490 1688 4502 1690 4506 1691 4507 1690 4508 1692 4509 1690 4511 1695 4512 1696 4513 1697 4514 1698 4515 1699 4516 1698 4518 1701 4519 1698 4520 1688 4522 1705 4523 1706 4524 1707 4525 1706 4527 1711 4536 1712 4537 1713 4538 1714 4539 1715 4540 1716 4541 1719 4544 1720 4545 1721 4549 1725 4551 1727 4552 1728 4553 1729 4556 1732 4557 1733 4558 1734 4560 1736 4561 1737 4565 1741 4567 1743 4568 1744 4571 1747 4572 1748 4573 1751 4575 1757 4576 1758 4577 1759 4581 1764 4582 1765 4584 1767 4591 1768 4592 1769 4595 1772 4596 1773 4599 1776 4600 1777 4607 1787 4608 1788 4609 1789 4612 1792 4613 1793 4614 1794 4616 1796 4617 1797 4618 1798 4619 1799 4624 2367 4626 2368 4628 2369 4631 2387 4641 2388 4653 2391 4666 2399 4667 2400 4670 2401 4675 2406 4728 2408 4741 2410 4742 2411 4746 2407 4749 2415 4771 2417 4777 2418 4779 2420 4782 2421 4786 2416 4789 2425 4790 2426 4791 2425 4793 2429 4794 2430 4795 2431 4798 2433 4803 2437 4812 2438 4815 2439 4816 2438 4817 2441 4818 2438 4819 2437 4821 2445 4830 2446 4831 2445 4833 2449 4835 2451 4836 2452 4837 2453 4838 2454 4839 2456 4859 2465 4860 2466 4861 2465 4863 2469 4864 2470 4870 2471 4876 2472 4882 2474 4883 2475 4886 2478 4887 2479 4888 2480 4889 2481 4890 2483 4891 2492 4892 2493 4894 2494 4896 2495 4899 2499 4900 2500 4907 2501 4913 2503 4914 2504 4915 2505 4916 2506 4917 2507 4920 2510 4922 2512 4923 2513 4924 2514 4927 2517 4930 2520 4931 2521 4932 2522 4938 2526 4939 2527 4945 2528 4951 2529 4954 2532 4955 2533 4958 2534 4962 2538 4963 2539 4966 2540 4969 2541 4970 2542 4972 2543 4974 2544 4977 2547 4980 2548 4983 2551 4986 2552 4990 2556 4996 2558 4999 2559 5002 2560 5005 2563 5008 2564 5013 2568 5014 2569 5017 2571 5018 2572 5024 2578 5025 2579 5027 2581 5028 2582 5034 2583 5040 2585 5044 2594 5050 2595 5051 2594 5053 2599 5054 2600 5055 2601 5057 2603 5058 2604 5071 2606 5072 2607 5074 2609 5078 2613 5079 2609 5081 2616 5082 2617 5088 2618 5090 2619 5091 2622 5093 2624 5100 2625 5101 2626 5103 2628 5104 2629 5110 2633 5111 2634 5114 2637 5115 2638 5121 2640 5122 2641 5127 2648 5128 2649 5130 2651 5131 2652 5132 2653 5133 2654 5134 2655 5135 2656 5137 2658 5144 2659 5149 2662 5150 2663 5152 2665 5159 2666 5160 2667 5161 2668 5162 2669 5165 2672 5166 2673 5168 2675 5171 2678 5174 2679 5177 2680 5179 2681 5183 2682 5191 2687 5193 2688 5196 2690 5197 2691 5198 2692 5201 2695 5203 2697 5204 2698 5205 2699 5206 2701 5215 2702 5216 2703 5222 2707 5226 2712 5227 2713 5228 2714 5229 2715 5231 2717 5232 2718 5257 2719 5261 2723 5262 2724 5263 2725 5266 2728 5271 2733 5272 2734 5281 2735 5282 2736 5283 2737 5288 2740 5289 2741 5292 2742 5293 2743 5297 2746 5298 2747 5299 2748 5305 2755 5306 2756 5307 2755 5309 2765 5310 2766 5311 2767 5312 2768 5313 2767 5315 2771 5316 2772 5318 2773 5320 2774 5323 2776 5324 2777 5327 2778 5329 2779 5349 2783 5351 2784 5352 2786 5354 2793 5356 2795 5357 2796 5360 2799 5361 2800 5362 2801 5368 2804 5369 2805 5370 2806 5376 2810 5377 2811 5380 2814 5381 2815 5382 2816 5384 2818 5385 2819 5391 2820 5397 2821 5399 2823 5400 2824 5405 2828 5407 2829 5409 2830 5411 2831 5413 2832 5414 2833 5415 2834 5418 2857 5419 2858 5432 2859 5433 2860 5434 2861 5441 2862 5442 2863 5443 2864 5444 2865 5445 2866 5446 2867 5447 2866 5449 2925 5450 2926 5451 2925 5453 2935 5454 2936 5455 2937 5456 2938 5459 2939 5462 2942 5465 2939 5467 2947 5468 2948 5469 2949 5472 2948 5474 2953 5475 2954 5476 2953 5478 3390 5479 3391 5481 3393 5482 3394 5485 3397 5486 3398 5487 3399 5491 0", {"moves.rivet", 0, "look.rivet", 516, "field.rivet", 548, "fighters.rivet", 850, "combat.rivet", 1117, "bots.rivet", 1454, "rivet/prelude.rivet", 1780, "draw.rivet", 1802, "rivet/note.rivet", 2303, "battle.rivet", 2317, "rivet/time.rivet", 2923, "screen.rivet", 2955, "main.rivet", 3386}, debug.info(1, "l") - 16
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -1172,6 +1172,8 @@ local rivet_shows = {
 	false,
 	false,
 	false,
+	false,
+	false,
 	rivet_set(), -- Record.takedowns
 	rivet_set(), -- Record.wins
 }
@@ -1775,13 +1777,12 @@ do
 			local v3 = l1[i2]
 			at = str(at, v3.name)
 
-			if at + 34 > room then
-				grow(at + 34)
+			if at + 33 > room then
+				grow(at + 33)
 			end
 
-			buffer.writeu8(out, at, v3.side)
-			buffer.writeu8(out, at + 1, v3.weapon)
-			at += 2
+			buffer.writeu8(out, at, v3.side + v3.weapon * 2)
+			at += 1
 			at = int(at, v3.takedowns)
 			at = int(at, v3.falls)
 		end
@@ -3611,17 +3612,17 @@ end
 
 local news: {any} = {}
 
-local function set_stance(f, stance: {any}, f_slot_)
-	if not f_slot_ then
-		f_slot_ = f % 16777216
+local function set_stance(f, stance: {any}, f_slot)
+	if not f_slot then
+		f_slot = f % 16777216
 
-		if Fighter[5][f_slot_] ~= f then
-			f_slot_ = nil
+		if Fighter[5][f_slot] ~= f then
+			f_slot = nil
 		end
 	end
 
 	local _37
-	local _38 = Fighter_stance[f_slot_ or rivet_slot(Fighter, f)]
+	local _38 = Fighter_stance[f_slot or rivet_slot(Fighter, f)]
 	local _39 = _38[1]
 
 	if _39 == "Ready" then
@@ -3657,7 +3658,7 @@ local function set_stance(f, stance: {any}, f_slot_)
 	end
 
 	rivet_go(rivet_goes_Stance, _40, _41, "f.stance")
-	Fighter_stance[f_slot_ or rivet_slot(Fighter, f)] = stance
+	Fighter_stance[f_slot or rivet_slot(Fighter, f)] = stance
 	local _43
 	local _44 = stance[1]
 
@@ -3700,172 +3701,172 @@ function rivet_top.pace(stance: {any})
 	end
 end
 
-function rivet_top.spend(f, stamina: number, now: number, f_slot__)
-	if not f_slot__ then
-		f_slot__ = f % 16777216
+function rivet_top.spend(f, stamina: number, now: number, f_slot)
+	if not f_slot then
+		f_slot = f % 16777216
 
-		if Fighter[5][f_slot__] ~= f then
-			f_slot__ = nil
+		if Fighter[5][f_slot] ~= f then
+			f_slot = nil
 		end
 	end
 
-	Fighter_stamina[f_slot__] = math.max(0, Fighter_stamina[f_slot__ or rivet_slot(Fighter, f)] - stamina)
-	Fighter_rested[f_slot__] = now + 0.8
+	Fighter_stamina[f_slot] = math.max(0, Fighter_stamina[f_slot or rivet_slot(Fighter, f)] - stamina)
+	Fighter_rested[f_slot] = now + 0.8
 end
 
-function rivet_top.swing_phase(f, now: number, f_slot___)
-	if not f_slot___ then
-		f_slot___ = f % 16777216
+function rivet_top.swing_phase(f, now: number, f_slot)
+	if not f_slot then
+		f_slot = f % 16777216
 
-		if Fighter[5][f_slot___] ~= f then
-			f_slot___ = nil
+		if Fighter[5][f_slot] ~= f then
+			f_slot = nil
 		end
 	end
 
-	local _46 = Fighter_stance[f_slot___ or rivet_slot(Fighter, f)]
+	local _46 = Fighter_stance[f_slot or rivet_slot(Fighter, f)]
 	local _47 = _46[1]
 
 	if _47 == "Attacking" then
 		local move, heavy, since, wind = _46[2], _46[3], _46[4], _46[5]
-		return phase_of(rivet_top.move_of(Weapon_set(Fighter_weapon[f_slot___]), move, heavy), now - since, wind)
+		return phase_of(rivet_top.move_of(Weapon_set(Fighter_weapon[f_slot]), move, heavy), now - since, wind)
 	else
 		return nil
 	end
 end
 
-function rivet_top.start_attack(f, heavy: boolean, now: number, f_slot____)
-	if not f_slot____ then
-		f_slot____ = f % 16777216
+function rivet_top.start_attack(f, heavy: boolean, now: number, f_slot)
+	if not f_slot then
+		f_slot = f % 16777216
 
-		if Fighter[5][f_slot____] ~= f then
-			f_slot____ = nil
+		if Fighter[5][f_slot] ~= f then
+			f_slot = nil
 		end
 	end
 
-	local set: {any} = Weapon_set(Fighter_weapon[f_slot____ or rivet_slot(Fighter, f)])
-	local move: number = if heavy then 0 else next_light(set, Fighter_combo[f_slot____], now - Fighter_combo_ended[f_slot____])
+	local set: {any} = Weapon_set(Fighter_weapon[f_slot or rivet_slot(Fighter, f)])
+	local move: number = if heavy then 0 else next_light(set, Fighter_combo[f_slot], now - Fighter_combo_ended[f_slot])
 	local m: {any} = rivet_top.move_of(set, move, heavy)
-	Fighter_combo[f_slot____] = move
-	table.clear(Fighter_struck[f_slot____])
-	Fighter_swept[f_slot____] = 0
-	set_stance(f, {"Attacking", move, heavy, now, rivet_top.wind_of(m, now < Fighter_riposte[f_slot____])}, f_slot____)
+	Fighter_combo[f_slot] = move
+	table.clear(Fighter_struck[f_slot])
+	Fighter_swept[f_slot] = 0
+	set_stance(f, {"Attacking", move, heavy, now, rivet_top.wind_of(m, now < Fighter_riposte[f_slot])}, f_slot)
 	Fighter_riposte[rivet_slot(Fighter, f)] = now
 	rivet_top.spend(f, m.stamina, now)
 end
 
-function rivet_top.start_dodge(f, way: vector, now: number, f_slot_____)
-	if not f_slot_____ then
-		f_slot_____ = f % 16777216
+function rivet_top.start_dodge(f, way: vector, now: number, f_slot)
+	if not f_slot then
+		f_slot = f % 16777216
 
-		if Fighter[5][f_slot_____] ~= f then
-			f_slot_____ = nil
+		if Fighter[5][f_slot] ~= f then
+			f_slot = nil
 		end
 	end
 
-	if now < Fighter_dodge_ready[f_slot_____ or rivet_slot(Fighter, f)] or Fighter_stamina[f_slot_____] < 18 then
+	if now < Fighter_dodge_ready[f_slot or rivet_slot(Fighter, f)] or Fighter_stamina[f_slot] < 18 then
 		return false
 	end
 
 	local flat: vector = Vector3.new(way.X, 0, way.Z)
-	local unit: vector = if vector.magnitude(flat) > 0.01 then vector.normalize(flat) else -toward(Fighter_face[f_slot_____], 0)
-	set_stance(f, {"Dodging", now, unit}, f_slot_____)
+	local unit: vector = if vector.magnitude(flat) > 0.01 then vector.normalize(flat) else -toward(Fighter_face[f_slot], 0)
+	set_stance(f, {"Dodging", now, unit}, f_slot)
 	Fighter_dodge_ready[rivet_slot(Fighter, f)] = now + 0.9
 	rivet_top.spend(f, 18, now)
 	return true
 end
 
-function rivet_top.try_act(f, act_: {any}, now: number, f_slot______)
-	if not f_slot______ then
-		f_slot______ = f % 16777216
+function rivet_top.try_act(f, act_: {any}, now: number, f_slot)
+	if not f_slot then
+		f_slot = f % 16777216
 
-		if Fighter[5][f_slot______] ~= f then
-			f_slot______ = nil
+		if Fighter[5][f_slot] ~= f then
+			f_slot = nil
 		end
 	end
 
-	local phase: {any}? = rivet_top.swing_phase(f, now, f_slot______)
+	local phase: {any}? = rivet_top.swing_phase(f, now, f_slot)
 	local _48 = act_[1]
 
 	if _48 == "Light" or _48 == "Heavy" then
 		local heavy: boolean = act_ == Act_Heavy
-		local _49 = Fighter_stance[f_slot______ or rivet_slot(Fighter, f)]
+		local _49 = Fighter_stance[f_slot or rivet_slot(Fighter, f)]
 		local _50 = _49[1]
 
 		if _50 == "Ready" or _50 == "Blocking" then
-			if Fighter_stamina[f_slot______] < 1 then
+			if Fighter_stamina[f_slot] < 1 then
 				return false
 			end
 
-			rivet_top.start_attack(f, heavy, now, f_slot______)
+			rivet_top.start_attack(f, heavy, now, f_slot)
 			return true
 		elseif _50 == "Attacking" then
-			if phase ~= Phase_Recovering or Fighter_stamina[f_slot______] < 1 then
+			if phase ~= Phase_Recovering or Fighter_stamina[f_slot] < 1 then
 				return false
 			end
 
-			Fighter_combo_ended[f_slot______] = now
-			rivet_top.start_attack(f, heavy, now, f_slot______)
+			Fighter_combo_ended[f_slot] = now
+			rivet_top.start_attack(f, heavy, now, f_slot)
 			return true
 		else
 			return false
 		end
 	elseif _48 == "Block" then
-		local _51 = Fighter_stance[f_slot______ or rivet_slot(Fighter, f)]
+		local _51 = Fighter_stance[f_slot or rivet_slot(Fighter, f)]
 		local _52 = _51[1]
 
 		if _52 == "Ready" then
-			set_stance(f, {"Blocking", now}, f_slot______)
+			set_stance(f, {"Blocking", now}, f_slot)
 			return true
 		elseif _52 == "Attacking" then
-			if phase ~= Phase_Winding or Fighter_stamina[f_slot______] < 12 then
+			if phase ~= Phase_Winding or Fighter_stamina[f_slot] < 12 then
 				return false
 			end
 
-			rivet_top.spend(f, 12, now, f_slot______)
-			set_stance(f, {"Blocking", now}, f_slot______)
+			rivet_top.spend(f, 12, now, f_slot)
+			set_stance(f, {"Blocking", now}, f_slot)
 			return true
 		else
 			return false
 		end
 	elseif _48 == "Lower" then
-		local _53 = Fighter_stance[f_slot______ or rivet_slot(Fighter, f)]
+		local _53 = Fighter_stance[f_slot or rivet_slot(Fighter, f)]
 		local _54 = _53[1]
 
 		if _54 == "Blocking" then
-			set_stance(f, Stance_Ready, f_slot______)
+			set_stance(f, Stance_Ready, f_slot)
 			return true
 		else
 			return true
 		end
 	else
 		local way = act_[2]
-		local _55 = Fighter_stance[f_slot______ or rivet_slot(Fighter, f)]
+		local _55 = Fighter_stance[f_slot or rivet_slot(Fighter, f)]
 		local _56 = _55[1]
 
 		if _56 == "Ready" or _56 == "Blocking" then
-			return rivet_top.start_dodge(f, way, now, f_slot______)
+			return rivet_top.start_dodge(f, way, now, f_slot)
 		elseif _56 == "Attacking" then
-			return phase == Phase_Recovering and rivet_top.start_dodge(f, way, now, f_slot______)
+			return phase == Phase_Recovering and rivet_top.start_dodge(f, way, now, f_slot)
 		else
 			return false
 		end
 	end
 end
 
-local function act(f, act_: {any}, now: number, f_slot_______)
-	if not f_slot_______ then
-		f_slot_______ = f % 16777216
+local function act(f, act_: {any}, now: number, f_slot)
+	if not f_slot then
+		f_slot = f % 16777216
 
-		if Fighter[5][f_slot_______] ~= f then
-			f_slot_______ = nil
+		if Fighter[5][f_slot] ~= f then
+			f_slot = nil
 		end
 	end
 
-	if Fighter_stance[f_slot_______ or rivet_slot(Fighter, f)] == Stance_Down then
+	if Fighter_stance[f_slot or rivet_slot(Fighter, f)] == Stance_Down then
 		return
 	end
 
-	if rivet_top.try_act(f, act_, now, f_slot_______) then
+	if rivet_top.try_act(f, act_, now, f_slot) then
 		Fighter_queued[rivet_slot(Fighter, f)] = nil
 	elseif act_ ~= Act_Block and act_ ~= Act_Lower then
 		Fighter_queued[rivet_slot(Fighter, f)] = act_
@@ -3873,17 +3874,17 @@ local function act(f, act_: {any}, now: number, f_slot_______)
 	end
 end
 
-function rivet_top.stagger(f, seconds: number, now: number, f_slot________)
-	if not f_slot________ then
-		f_slot________ = f % 16777216
+function rivet_top.stagger(f, seconds: number, now: number, f_slot)
+	if not f_slot then
+		f_slot = f % 16777216
 
-		if Fighter[5][f_slot________] ~= f then
-			f_slot________ = nil
+		if Fighter[5][f_slot] ~= f then
+			f_slot = nil
 		end
 	end
 
 	local ends: number = now + seconds
-	local _57 = Fighter_stance[f_slot________ or rivet_slot(Fighter, f)]
+	local _57 = Fighter_stance[f_slot or rivet_slot(Fighter, f)]
 	local _58 = _57[1]
 
 	if _58 == "Staggered" then
@@ -3895,23 +3896,23 @@ function rivet_top.stagger(f, seconds: number, now: number, f_slot________)
 	else
 	end
 
-	if Fighter_stance[f_slot________] ~= Stance_Down then
-		set_stance(f, {"Staggered", ends}, f_slot________)
+	if Fighter_stance[f_slot] ~= Stance_Down then
+		set_stance(f, {"Staggered", ends}, f_slot)
 		Fighter_queued[rivet_slot(Fighter, f)] = nil
 	end
 end
 
-@native function rivet_top.fall(f, by, f_slot_________)
-	if not f_slot_________ then
-		f_slot_________ = f % 16777216
+@native function rivet_top.fall(f, by, f_slot)
+	if not f_slot then
+		f_slot = f % 16777216
 
-		if Fighter[5][f_slot_________] ~= f then
-			f_slot_________ = nil
+		if Fighter[5][f_slot] ~= f then
+			f_slot = nil
 		end
 	end
 
-	Fighter_hp[f_slot_________ or rivet_slot(Fighter, f)] = 0
-	set_stance(f, Stance_Down, f_slot_________)
+	Fighter_hp[f_slot or rivet_slot(Fighter, f)] = 0
+	set_stance(f, Stance_Down, f_slot)
 	table.insert(news, {"Fell", Fighter_wire[rivet_slot(Fighter, f)], (if by ~= nil then Fighter_wire[rivet_slot(Fighter, by)] else nil) or 0})
 	rivet_fire(fell, f, by)
 end
@@ -3957,57 +3958,57 @@ function rivet_top.hurt(target, by, amount: number, stagger_for: number, knock: 
 	end
 end
 
-@native function rivet_top.land(by, target, m: {any}, now: number, by_slot_, target_slot_)
-	if not by_slot_ then
-		by_slot_ = by % 16777216
+@native function rivet_top.land(by, target, m: {any}, now: number, by_slot, target_slot)
+	if not by_slot then
+		by_slot = by % 16777216
 
-		if Fighter[5][by_slot_] ~= by then
-			by_slot_ = nil
+		if Fighter[5][by_slot] ~= by then
+			by_slot = nil
 		end
 	end
 
-	if not target_slot_ then
-		target_slot_ = target % 16777216
+	if not target_slot then
+		target_slot = target % 16777216
 
-		if Fighter[5][target_slot_] ~= target then
-			target_slot_ = nil
+		if Fighter[5][target_slot] ~= target then
+			target_slot = nil
 		end
 	end
 
-	local _59 = Fighter_stance[target_slot_ or rivet_slot(Fighter, target)]
+	local _59 = Fighter_stance[target_slot or rivet_slot(Fighter, target)]
 	local _60 = _59[1]
 
 	if _60 == "Dodging" then
 		local since = _59[2]
 
 		if now - since < 0.25 then
-			table.insert(news, {"Struck", Fighter_wire[target_slot_], Fighter_wire[by_slot_ or rivet_slot(Fighter, by)], 5, 0})
+			table.insert(news, {"Struck", Fighter_wire[target_slot], Fighter_wire[by_slot or rivet_slot(Fighter, by)], 5, 0})
 			return
 		end
 	elseif _60 == "Blocking" then
 		local since = _59[2]
 
-		if rivet_top.guarded(seen_from(Fighter_at[target_slot_], Fighter_face[target_slot_], Fighter_at[by_slot_ or rivet_slot(Fighter, by)]).turn) then
+		if rivet_top.guarded(seen_from(Fighter_at[target_slot], Fighter_face[target_slot], Fighter_at[by_slot or rivet_slot(Fighter, by)]).turn) then
 			local _61 = now - since
-			local _62 = math.floor(Fighter_stamina[target_slot_])
+			local _62 = math.floor(Fighter_stamina[target_slot])
 			if _62 * 0 ~= 0 then rivet_whole("math.floor") end
-			local _63 = rivet_top.blocked(m, _61, _62, Weapon_set(Fighter_weapon[target_slot_]).guard)
+			local _63 = rivet_top.blocked(m, _61, _62, Weapon_set(Fighter_weapon[target_slot]).guard)
 			local _64 = _63[1]
 
 			if _64 == "Parried" then
-				table.insert(news, {"Struck", Fighter_wire[target_slot_], Fighter_wire[by_slot_], 2, 0})
-				rivet_top.stagger(by, 0.9, now, by_slot_)
+				table.insert(news, {"Struck", Fighter_wire[target_slot], Fighter_wire[by_slot], 2, 0})
+				rivet_top.stagger(by, 0.9, now, by_slot)
 				Fighter_riposte[rivet_slot(Fighter, target)] = now + 1.2
 			elseif _64 == "Stopped" then
 				local cost = _63[2]
-				table.insert(news, {"Struck", Fighter_wire[target_slot_], Fighter_wire[by_slot_], 1, 0})
-				rivet_top.spend(target, cost, now, target_slot_)
+				table.insert(news, {"Struck", Fighter_wire[target_slot], Fighter_wire[by_slot], 1, 0})
+				rivet_top.spend(target, cost, now, target_slot)
 			else
-				table.insert(news, {"Struck", Fighter_wire[target_slot_], Fighter_wire[by_slot_], 3, 0})
-				Fighter_stamina[target_slot_] = 0
+				table.insert(news, {"Struck", Fighter_wire[target_slot], Fighter_wire[by_slot], 3, 0})
+				Fighter_stamina[target_slot] = 0
 				local _65 = math.round(m.damage * 0.35)
 				if _65 * 0 ~= 0 then rivet_whole("math.round") end
-				rivet_top.hurt(target, by, _65, 0.9, 0, now, target_slot_, by_slot_)
+				rivet_top.hurt(target, by, _65, 0.9, 0, now, target_slot, by_slot)
 			end
 
 			return
@@ -4015,22 +4016,22 @@ end
 	else
 	end
 
-	rivet_top.hurt(target, by, m.damage, m.stagger, m.knock, now, target_slot_, by_slot_)
+	rivet_top.hurt(target, by, m.damage, m.stagger, m.knock, now, target_slot, by_slot)
 end
 
 rivet_top.found = {}
 
-@native function rivet_top.sweep(f, m: {any}, before: number, into: number, now: number, f_slot__________)
-	if not f_slot__________ then
-		f_slot__________ = f % 16777216
+@native function rivet_top.sweep(f, m: {any}, before: number, into: number, now: number, f_slot)
+	if not f_slot then
+		f_slot = f % 16777216
 
-		if Fighter[5][f_slot__________] ~= f then
-			f_slot__________ = nil
+		if Fighter[5][f_slot] ~= f then
+			f_slot = nil
 		end
 	end
 
 	local lag: number
-	local player = Fighter_player[f_slot__________ or rivet_slot(Fighter, f)]
+	local player = Fighter_player[f_slot or rivet_slot(Fighter, f)]
 
 	if player ~= nil then
 		lag = math.min(player:GetNetworkPing() + 0.1, 0.25)
@@ -4042,13 +4043,19 @@ rivet_top.found = {}
 	rivet_top.near(Fighter_at[rivet_slot(Fighter, f)], m.reach + 1.5 + 4, rivet_top.found)
 
 	for _, target in rivet_top.found do
-		if Fighter_side[rivet_slot(Fighter, target)] == Fighter_side[rivet_slot(Fighter, f)] or Fighter_stance[rivet_slot(Fighter, target)] == Stance_Down or table.find(Fighter_struck[rivet_slot(Fighter, f)], target) ~= nil then
+		local target_slot = target % 16777216
+
+		if Fighter[5][target_slot] ~= target then
+			target_slot = nil
+		end
+
+		if Fighter_side[target_slot or rivet_slot(Fighter, target)] == Fighter_side[rivet_slot(Fighter, f)] or Fighter_stance[target_slot] == Stance_Down or table.find(Fighter_struck[rivet_slot(Fighter, f)], target) ~= nil then
 			continue
 		end
 
-		if rivet_top.passes(m, before, into, seen_from(Fighter_at[rivet_slot(Fighter, f)], Fighter_face[rivet_slot(Fighter, f)], rivet_top.stood(target, step_))) then
+		if rivet_top.passes(m, before, into, seen_from(Fighter_at[rivet_slot(Fighter, f)], Fighter_face[rivet_slot(Fighter, f)], rivet_top.stood(target, step_, target_slot))) then
 			table.insert(Fighter_struck[rivet_slot(Fighter, f)], target)
-			rivet_top.land(f, target, m, now)
+			rivet_top.land(f, target, m, now, nil, target_slot)
 
 			if shown(Fighter_stance[rivet_slot(Fighter, f)]) ~= 1 then
 				return
@@ -4066,27 +4073,27 @@ rivet_top.found = {}
 	end
 end
 
-@native function rivet_top.step_fighter(f, dt: number, now: number, f_slot___________)
-	if not f_slot___________ then
-		f_slot___________ = f % 16777216
+@native function rivet_top.step_fighter(f, dt: number, now: number, f_slot)
+	if not f_slot then
+		f_slot = f % 16777216
 
-		if Fighter[5][f_slot___________] ~= f then
-			f_slot___________ = nil
+		if Fighter[5][f_slot] ~= f then
+			f_slot = nil
 		end
 	end
 
-	local _66 = Fighter_stance[f_slot___________ or rivet_slot(Fighter, f)]
+	local _66 = Fighter_stance[f_slot or rivet_slot(Fighter, f)]
 	local _67 = _66[1]
 
 	if _67 == "Attacking" then
 		local move, heavy, since, wind = _66[2], _66[3], _66[4], _66[5]
-		local m: {any} = rivet_top.move_of(Weapon_set(Fighter_weapon[f_slot___________]), move, heavy)
+		local m: {any} = rivet_top.move_of(Weapon_set(Fighter_weapon[f_slot]), move, heavy)
 		local t: number = now - since
 
-		if t >= wind and Fighter_swept[f_slot___________] < m.swing then
-			local before: number = Fighter_swept[f_slot___________]
-			Fighter_swept[f_slot___________] = math.min(t - wind, m.swing)
-			rivet_top.sweep(f, m, before, Fighter_swept[f_slot___________], now, f_slot___________)
+		if t >= wind and Fighter_swept[f_slot] < m.swing then
+			local before: number = Fighter_swept[f_slot]
+			Fighter_swept[f_slot] = math.min(t - wind, m.swing)
+			rivet_top.sweep(f, m, before, Fighter_swept[f_slot], now, f_slot)
 		end
 
 		if rivet_top.swing_phase(f, now) == Phase_Done then
@@ -4096,18 +4103,18 @@ end
 	elseif _67 == "Dodging" then
 		local since, way = _66[2], _66[3]
 
-		if Fighter_player[f_slot___________] == nil then
-			Fighter_at[f_slot___________] = rivet_top.clear_of_walls(Fighter_at[f_slot___________] + way * 38 * dt, 1.5)
+		if Fighter_player[f_slot] == nil then
+			Fighter_at[f_slot] = rivet_top.clear_of_walls(Fighter_at[f_slot] + way * 38 * dt, 1.5)
 		end
 
 		if now - since >= 0.35 then
-			set_stance(f, Stance_Ready, f_slot___________)
+			set_stance(f, Stance_Ready, f_slot)
 		end
 	elseif _67 == "Staggered" then
 		local ends = _66[2]
 
 		if now >= ends then
-			set_stance(f, Stance_Ready, f_slot___________)
+			set_stance(f, Stance_Ready, f_slot)
 		end
 	else
 	end
@@ -4215,25 +4222,31 @@ end
 	end
 end
 
-@native function rivet_top.choose_foe(bot, bot_slot_)
-	if not bot_slot_ then
-		bot_slot_ = bot % 16777216
+@native function rivet_top.choose_foe(bot, bot_slot)
+	if not bot_slot then
+		bot_slot = bot % 16777216
 
-		if Fighter[5][bot_slot_] ~= bot then
-			bot_slot_ = nil
+		if Fighter[5][bot_slot] ~= bot then
+			bot_slot = nil
 		end
 	end
 
-	rivet_top.near(Fighter_at[bot_slot_ or rivet_slot(Fighter, bot)], 40, rivet_top.nearby)
+	rivet_top.near(Fighter_at[bot_slot or rivet_slot(Fighter, bot)], 40, rivet_top.nearby)
 	local best = nil
 	local best_score: number = math.huge
 
 	for _, other in rivet_top.nearby do
-		if Fighter_side[rivet_slot(Fighter, other)] == Fighter_side[bot_slot_] or Fighter_stance[rivet_slot(Fighter, other)] == Stance_Down then
+		local other_slot = other % 16777216
+
+		if Fighter[5][other_slot] ~= other then
+			other_slot = nil
+		end
+
+		if Fighter_side[other_slot or rivet_slot(Fighter, other)] == Fighter_side[bot_slot] or Fighter_stance[other_slot] == Stance_Down then
 			continue
 		end
 
-		local score: number = vector.magnitude(Fighter_at[rivet_slot(Fighter, other)] - Fighter_at[bot_slot_]) + Fighter_attackers[rivet_slot(Fighter, other)] * 8
+		local score: number = vector.magnitude(Fighter_at[other_slot] - Fighter_at[bot_slot]) + Fighter_attackers[other_slot] * 8
 
 		if score < best_score then
 			best = other
@@ -4252,11 +4265,11 @@ end
 			local other = _76[_77]
 
 			if other then
-				if Fighter_side_[_77] == Fighter_side[bot_slot_] or Fighter_stance_[_77] == Stance_Down then
+				if Fighter_side_[_77] == Fighter_side[bot_slot] or Fighter_stance_[_77] == Stance_Down then
 					continue
 				end
 
-				local d: number = vector.magnitude(Fighter_at_[_77] - Fighter_at[bot_slot_])
+				local d: number = vector.magnitude(Fighter_at_[_77] - Fighter_at[bot_slot])
 
 				if d < best_score then
 					best = other
@@ -4269,30 +4282,36 @@ end
 	return best
 end
 
-@native function rivet_top.threat_to(bot, now: number, bot_slot__)
-	if not bot_slot__ then
-		bot_slot__ = bot % 16777216
+@native function rivet_top.threat_to(bot, now: number, bot_slot)
+	if not bot_slot then
+		bot_slot = bot % 16777216
 
-		if Fighter[5][bot_slot__] ~= bot then
-			bot_slot__ = nil
+		if Fighter[5][bot_slot] ~= bot then
+			bot_slot = nil
 		end
 	end
 
-	rivet_top.near(Fighter_at[bot_slot__ or rivet_slot(Fighter, bot)], 13, rivet_top.nearby)
+	rivet_top.near(Fighter_at[bot_slot or rivet_slot(Fighter, bot)], 13, rivet_top.nearby)
 
 	for _, other in rivet_top.nearby do
-		if Fighter_side[rivet_slot(Fighter, other)] == Fighter_side[bot_slot__] then
+		local other_slot = other % 16777216
+
+		if Fighter[5][other_slot] ~= other then
+			other_slot = nil
+		end
+
+		if Fighter_side[other_slot or rivet_slot(Fighter, other)] == Fighter_side[bot_slot] then
 			continue
 		end
 
-		local _78 = Fighter_stance[rivet_slot(Fighter, other)]
+		local _78 = Fighter_stance[other_slot]
 		local _79 = _78[1]
 
 		if _79 == "Attacking" then
 			local move, heavy, since, wind = _78[2], _78[3], _78[4], _78[5]
-			local reach: number = rivet_top.move_of(Weapon_set(Fighter_weapon[rivet_slot(Fighter, other)]), move, heavy).reach
+			local reach: number = rivet_top.move_of(Weapon_set(Fighter_weapon[other_slot]), move, heavy).reach
 			local coming: number = wind - (now - since)
-			local seen: {any} = seen_from(Fighter_at[rivet_slot(Fighter, other)], Fighter_face[rivet_slot(Fighter, other)], Fighter_at[bot_slot__])
+			local seen: {any} = seen_from(Fighter_at[other_slot], Fighter_face[other_slot], Fighter_at[bot_slot])
 
 			if coming > 0 and seen.far < reach + 1.5 + 1 and math.abs(seen.turn) < 80 then
 				return other
@@ -4304,12 +4323,12 @@ end
 	return nil
 end
 
-function rivet_top.fight(bot, foe, now: number, bot_slot___, foe_slot)
-	if not bot_slot___ then
-		bot_slot___ = bot % 16777216
+function rivet_top.fight(bot, foe, now: number, bot_slot, foe_slot)
+	if not bot_slot then
+		bot_slot = bot % 16777216
 
-		if Fighter[5][bot_slot___] ~= bot then
-			bot_slot___ = nil
+		if Fighter[5][bot_slot] ~= bot then
+			bot_slot = nil
 		end
 	end
 
@@ -4321,24 +4340,24 @@ function rivet_top.fight(bot, foe, now: number, bot_slot___, foe_slot)
 		end
 	end
 
-	local set: {any} = Weapon_set(Fighter_weapon[bot_slot___ or rivet_slot(Fighter, bot)])
-	local far: number = vector.magnitude(Fighter_at[foe_slot or rivet_slot(Fighter, foe)] - Fighter_at[bot_slot___])
+	local set: {any} = Weapon_set(Fighter_weapon[bot_slot or rivet_slot(Fighter, bot)])
+	local far: number = vector.magnitude(Fighter_at[foe_slot or rivet_slot(Fighter, foe)] - Fighter_at[bot_slot])
 	local reach: number = (set.lights[1] or rivet_past_end(set.lights, 1)).reach
-	local threat = rivet_top.threat_to(bot, now, bot_slot___)
+	local threat = rivet_top.threat_to(bot, now, bot_slot)
 
 	if threat ~= nil then
-		if math.random() < 0.45 + Fighter_skill[bot_slot___] * 0.5 then
-			act(bot, Act_Block, now, bot_slot___)
-		elseif math.random() < Fighter_skill[bot_slot___] * 0.3 then
-			act(bot, {"Dodge", toward(face_of(Fighter_at[bot_slot___] - Fighter_at[rivet_slot(Fighter, threat)]), if math.random() < 0.5 then 90 else -90)}, now, bot_slot___)
+		if math.random() < 0.45 + Fighter_skill[bot_slot] * 0.5 then
+			act(bot, Act_Block, now, bot_slot)
+		elseif math.random() < Fighter_skill[bot_slot] * 0.3 then
+			act(bot, {"Dodge", toward(face_of(Fighter_at[bot_slot] - Fighter_at[rivet_slot(Fighter, threat)]), if math.random() < 0.5 then 90 else -90)}, now, bot_slot)
 		end
 
 		return
 	end
 
-	if shown(Fighter_stance[bot_slot___]) == 2 then
+	if shown(Fighter_stance[bot_slot]) == 2 then
 		if math.random() < 0.6 then
-			act(bot, Act_Lower, now, bot_slot___)
+			act(bot, Act_Lower, now, bot_slot)
 		end
 
 		return
@@ -4348,11 +4367,11 @@ function rivet_top.fight(bot, foe, now: number, bot_slot___, foe_slot)
 		return
 	end
 
-	if Fighter_stamina[bot_slot___] < 20 and math.random() < 0.6 then
+	if Fighter_stamina[bot_slot] < 20 and math.random() < 0.6 then
 		return
 	end
 
-	local ahead: boolean = math.abs(seen_from(Fighter_at[bot_slot___], Fighter_face[bot_slot___], Fighter_at[foe_slot]).turn) < 35
+	local ahead: boolean = math.abs(seen_from(Fighter_at[bot_slot], Fighter_face[bot_slot], Fighter_at[foe_slot]).turn) < 35
 
 	if not ahead then
 		return
@@ -4369,51 +4388,51 @@ function rivet_top.fight(bot, foe, now: number, bot_slot___, foe_slot)
 	elseif _81 == "Blocking" then
 		opening = 0.15
 	else
-		opening = 0.15 + Fighter_skill[bot_slot___] * 0.15
+		opening = 0.15 + Fighter_skill[bot_slot] * 0.15
 	end
 
-	if now < Fighter_calm_until[bot_slot___] then
+	if now < Fighter_calm_until[bot_slot] then
 		return
 	end
 
 	if math.random() < opening then
-		Fighter_calm_until[bot_slot___] = now + 7 * (0.6 + math.random() * 0.8)
+		Fighter_calm_until[bot_slot] = now + 7 * (0.6 + math.random() * 0.8)
 		local heavy: boolean = shown(Fighter_stance[foe_slot]) == 2 and math.random() < 0.6 or math.random() < 0.12
-		act(bot, if heavy then Act_Heavy else Act_Light, now, bot_slot___)
+		act(bot, if heavy then Act_Heavy else Act_Light, now, bot_slot)
 	end
 end
 
-@native function rivet_top.think(bot, now: number, bot_slot____)
-	if not bot_slot____ then
-		bot_slot____ = bot % 16777216
+@native function rivet_top.think(bot, now: number, bot_slot)
+	if not bot_slot then
+		bot_slot = bot % 16777216
 
-		if Fighter[5][bot_slot____] ~= bot then
-			bot_slot____ = nil
+		if Fighter[5][bot_slot] ~= bot then
+			bot_slot = nil
 		end
 	end
 
-	Fighter_think_at[bot_slot____ or rivet_slot(Fighter, bot)] = now + 0.15 * (0.8 + math.random() * 0.4)
-	local foe = rivet_top.foe_of(bot, bot_slot____)
+	Fighter_think_at[bot_slot or rivet_slot(Fighter, bot)] = now + 0.15 * (0.8 + math.random() * 0.4)
+	local foe = rivet_top.foe_of(bot, bot_slot)
 
 	if foe == nil or math.random() < 0.1 then
-		foe = rivet_top.choose_foe(bot, bot_slot____) or foe
+		foe = rivet_top.choose_foe(bot, bot_slot) or foe
 	end
 
 	local one = foe
 
 	if one ~= nil then
-		rivet_top.go_for(bot, one, now, bot_slot____)
+		rivet_top.go_for(bot, one, now, bot_slot)
 	else
-		Fighter_goal[bot_slot____] = Goal_Muster
+		Fighter_goal[bot_slot] = Goal_Muster
 	end
 end
 
-function rivet_top.go_for(bot, one, now: number, bot_slot_____, one_slot)
-	if not bot_slot_____ then
-		bot_slot_____ = bot % 16777216
+function rivet_top.go_for(bot, one, now: number, bot_slot_, one_slot)
+	if not bot_slot_ then
+		bot_slot_ = bot % 16777216
 
-		if Fighter[5][bot_slot_____] ~= bot then
-			bot_slot_____ = nil
+		if Fighter[5][bot_slot_] ~= bot then
+			bot_slot_ = nil
 		end
 	end
 
@@ -4425,28 +4444,28 @@ function rivet_top.go_for(bot, one, now: number, bot_slot_____, one_slot)
 		end
 	end
 
-	local _82 = Weapon_set(Fighter_weapon[bot_slot_____ or rivet_slot(Fighter, bot)]).lights
+	local _82 = Weapon_set(Fighter_weapon[bot_slot_ or rivet_slot(Fighter, bot)]).lights
 	local reach: number = (_82[1] or rivet_past_end(_82, 1)).reach
-	local far: number = vector.magnitude(Fighter_at[one_slot or rivet_slot(Fighter, one)] - Fighter_at[bot_slot_____])
+	local far: number = vector.magnitude(Fighter_at[one_slot or rivet_slot(Fighter, one)] - Fighter_at[bot_slot_])
 	local round: number = math.random() * 2 * math.pi
-	local rivet_held_: {any} = if far > reach + 5 + 4 then {"Close", one} else if Fighter_attackers[one_slot] >= 2 and not rivet_top.fighting(bot, one, bot_slot_____) then {"Wait", one, round} else {"Fight", one, if math.random() < 0.5 then 1 else -1}
-	Fighter_goal[bot_slot_____] = rivet_held_
+	local rivet_held_: {any} = if far > reach + 5 + 4 then {"Close", one} else if Fighter_attackers[one_slot] >= 2 and not rivet_top.fighting(bot, one, bot_slot_) then {"Wait", one, round} else {"Fight", one, if math.random() < 0.5 then 1 else -1}
+	Fighter_goal[bot_slot_] = rivet_held_
 
-	if rivet_top.fighting(bot, one, bot_slot_____) then
-		rivet_top.fight(bot, one, now, bot_slot_____, one_slot)
+	if rivet_top.fighting(bot, one, bot_slot_) then
+		rivet_top.fight(bot, one, now, bot_slot_, one_slot)
 	end
 end
 
-function rivet_top.fighting(bot, foe, bot_slot______)
-	if not bot_slot______ then
-		bot_slot______ = bot % 16777216
+function rivet_top.fighting(bot, foe, bot_slot)
+	if not bot_slot then
+		bot_slot = bot % 16777216
 
-		if Fighter[5][bot_slot______] ~= bot then
-			bot_slot______ = nil
+		if Fighter[5][bot_slot] ~= bot then
+			bot_slot = nil
 		end
 	end
 
-	local _83 = Fighter_goal[bot_slot______ or rivet_slot(Fighter, bot)]
+	local _83 = Fighter_goal[bot_slot or rivet_slot(Fighter, bot)]
 	local _84 = _83[1]
 
 	if _84 == "Fight" then
@@ -4457,40 +4476,46 @@ function rivet_top.fighting(bot, foe, bot_slot______)
 	end
 end
 
-function rivet_top.aim_of(bot, foe, bot_slot_______)
-	if not bot_slot_______ then
-		bot_slot_______ = bot % 16777216
+function rivet_top.aim_of(bot, foe, bot_slot)
+	if not bot_slot then
+		bot_slot = bot % 16777216
 
-		if Fighter[5][bot_slot_______] ~= bot then
-			bot_slot_______ = nil
+		if Fighter[5][bot_slot] ~= bot then
+			bot_slot = nil
 		end
 	end
 
-	local _85 = Weapon_set(Fighter_weapon[bot_slot_______ or rivet_slot(Fighter, bot)]).lights
+	local _85 = Weapon_set(Fighter_weapon[bot_slot or rivet_slot(Fighter, bot)]).lights
 	local reach: number = (_85[1] or rivet_past_end(_85, 1)).reach
 	local one = foe
 
 	if one == nil then
-		return Vector3.new(Fighter_at[bot_slot_______].X, 0, -rivet_top.Side_end(Fighter_side[bot_slot_______]) * 100)
+		return Vector3.new(Fighter_at[bot_slot].X, 0, -rivet_top.Side_end(Fighter_side[bot_slot]) * 100)
 	end
 
-	local _86 = Fighter_goal[bot_slot_______]
+	local one_slot = one % 16777216
+
+	if Fighter[5][one_slot] ~= one then
+		one_slot = nil
+	end
+
+	local _86 = Fighter_goal[bot_slot]
 	local _87 = _86[1]
 
 	if _87 == "Muster" then
-		return Vector3.new(Fighter_at[bot_slot_______].X, 0, -rivet_top.Side_end(Fighter_side[bot_slot_______]) * 100)
+		return Vector3.new(Fighter_at[bot_slot].X, 0, -rivet_top.Side_end(Fighter_side[bot_slot]) * 100)
 	elseif _87 == "Close" then
-		return Fighter_at[rivet_slot(Fighter, one)]
+		return Fighter_at[one_slot or rivet_slot(Fighter, one)]
 	elseif _87 == "Fight" then
 		local round = _86[3]
-		local away: vector = Fighter_at[bot_slot_______] - Fighter_at[rivet_slot(Fighter, one)]
+		local away: vector = Fighter_at[bot_slot] - Fighter_at[one_slot or rivet_slot(Fighter, one)]
 		local flat: vector = Vector3.new(away.X, 0, away.Z)
-		local out: vector = if vector.magnitude(flat) > 0.01 then vector.normalize(flat) else toward(Fighter_face[rivet_slot(Fighter, one)], 0)
+		local out: vector = if vector.magnitude(flat) > 0.01 then vector.normalize(flat) else toward(Fighter_face[one_slot], 0)
 		local side: vector = Vector3.new(-out.Z, 0, out.X) * round
-		return Fighter_at[rivet_slot(Fighter, one)] + out * (reach * 0.8) + side * 1.5
+		return Fighter_at[one_slot] + out * (reach * 0.8) + side * 1.5
 	else
 		local round = _86[3]
-		return Fighter_at[rivet_slot(Fighter, one)] + Vector3.new(math.sin(round), 0, math.cos(round)) * (reach + 5)
+		return Fighter_at[one_slot or rivet_slot(Fighter, one)] + Vector3.new(math.sin(round), 0, math.cos(round)) * (reach + 5)
 	end
 end
 
@@ -4499,36 +4524,36 @@ function rivet_top.turn_toward(from: number, to: number, most: number)
 	return from + math.clamp(d, -most, most)
 end
 
-@native function rivet_top.steer(bot, dt: number, bot_slot________)
-	if not bot_slot________ then
-		bot_slot________ = bot % 16777216
+@native function rivet_top.steer(bot, dt: number, bot_slot)
+	if not bot_slot then
+		bot_slot = bot % 16777216
 
-		if Fighter[5][bot_slot________] ~= bot then
-			bot_slot________ = nil
+		if Fighter[5][bot_slot] ~= bot then
+			bot_slot = nil
 		end
 	end
 
-	local foe = rivet_top.foe_of(bot, bot_slot________)
-	local aim: vector = rivet_top.aim_of(bot, foe, bot_slot________)
-	local way: vector = Vector3.new(aim.X - Fighter_at[bot_slot________ or rivet_slot(Fighter, bot)].X, 0, aim.Z - Fighter_at[bot_slot________].Z)
+	local foe = rivet_top.foe_of(bot, bot_slot)
+	local aim: vector = rivet_top.aim_of(bot, foe, bot_slot)
+	local way: vector = Vector3.new(aim.X - Fighter_at[bot_slot or rivet_slot(Fighter, bot)].X, 0, aim.Z - Fighter_at[bot_slot].Z)
 	local gap: number = vector.magnitude(way)
 	way = if gap > 0.5 then vector.normalize(way) * math.min(1, gap / 2) else Vector3.new(0, 0, 0)
 	local one = foe
 
 	if one ~= nil then
-		if gap > 2 and rivet_top.walled(Fighter_at[bot_slot________] + Vector3.new(0, 2.5, 0), Fighter_at[rivet_slot(Fighter, one)] + Vector3.new(0, 2.5, 0)) then
+		if gap > 2 and rivet_top.walled(Fighter_at[bot_slot] + Vector3.new(0, 2.5, 0), Fighter_at[rivet_slot(Fighter, one)] + Vector3.new(0, 2.5, 0)) then
 			way = vector.normalize(way + Vector3.new(-way.Z, 0, way.X) * 1.2)
 		end
 	end
 
-	rivet_top.near(Fighter_at[bot_slot________], 3.2, rivet_top.nearby)
+	rivet_top.near(Fighter_at[bot_slot], 3.2, rivet_top.nearby)
 
 	for _, other in rivet_top.nearby do
 		if other == bot then
 			continue
 		end
 
-		local d: vector = Fighter_at[bot_slot________] - Fighter_at[rivet_slot(Fighter, other)]
+		local d: vector = Fighter_at[bot_slot] - Fighter_at[rivet_slot(Fighter, other)]
 		local flat: vector = Vector3.new(d.X, 0, d.Z)
 		local apart: number = vector.magnitude(flat)
 
@@ -4537,19 +4562,19 @@ end
 		end
 	end
 
-	local speed: number = if shown(Fighter_stance[bot_slot________]) == 3 then 0 else Weapon_set(Fighter_weapon[bot_slot________]).walk * rivet_top.pace(Fighter_stance[bot_slot________])
+	local speed: number = if shown(Fighter_stance[bot_slot]) == 3 then 0 else Weapon_set(Fighter_weapon[bot_slot]).walk * rivet_top.pace(Fighter_stance[bot_slot])
 
 	if vector.magnitude(way) > 1 then
 		way = vector.normalize(way)
 	end
 
-	Fighter_walking[bot_slot________] = way * speed
-	Fighter_at[bot_slot________] = rivet_top.clear_of_walls(Fighter_at[bot_slot________] + Fighter_walking[bot_slot________] * dt, 1.5)
-	local looking: vector = if foe ~= nil then if vector.magnitude(Fighter_at[rivet_slot(Fighter, foe)] - Fighter_at[bot_slot________]) < 14 then Fighter_at[rivet_slot(Fighter, foe)] - Fighter_at[bot_slot________] else way else way
+	Fighter_walking[bot_slot] = way * speed
+	Fighter_at[bot_slot] = rivet_top.clear_of_walls(Fighter_at[bot_slot] + Fighter_walking[bot_slot] * dt, 1.5)
+	local looking: vector = if foe ~= nil then if vector.magnitude(Fighter_at[rivet_slot(Fighter, foe)] - Fighter_at[bot_slot]) < 14 then Fighter_at[rivet_slot(Fighter, foe)] - Fighter_at[bot_slot] else way else way
 
 	if vector.magnitude(looking) > 0.01 then
-		local most: number = if shown(Fighter_stance[bot_slot________]) == 1 then 1.2 else 7
-		Fighter_face[bot_slot________] = rivet_top.turn_toward(Fighter_face[bot_slot________], face_of(looking), most * dt)
+		local most: number = if shown(Fighter_stance[bot_slot]) == 1 then 1.2 else 7
+		Fighter_face[bot_slot] = rivet_top.turn_toward(Fighter_face[bot_slot], face_of(looking), most * dt)
 	end
 end
 
@@ -4621,7 +4646,7 @@ Record.loaded:Connect(rivet_thread("`on` at battle.rivet:70", function(rivet_pla
 			_91.Value = rivet_it.takedowns
 		end
 
-		rivet_follow(_91, _92, rivet_shows[18])
+		rivet_follow(_91, _92, rivet_shows[20])
 		_91.Parent = rivet_board
 	end
 
@@ -4633,7 +4658,7 @@ Record.loaded:Connect(rivet_thread("`on` at battle.rivet:70", function(rivet_pla
 			_93.Value = rivet_it.wins
 		end
 
-		rivet_follow(_93, _94, rivet_shows[19])
+		rivet_follow(_93, _94, rivet_shows[21])
 		_93.Parent = rivet_board
 	end
 end, true))
@@ -4775,34 +4800,34 @@ function rivet_top.take_one(side: number)
 	end
 end
 
-function rivet_top.name_of(f, f_slot____________)
-	if not f_slot____________ then
-		f_slot____________ = f % 16777216
+function rivet_top.name_of(f, f_slot)
+	if not f_slot then
+		f_slot = f % 16777216
 
-		if Fighter[5][f_slot____________] ~= f then
-			f_slot____________ = nil
+		if Fighter[5][f_slot] ~= f then
+			f_slot = nil
 		end
 	end
 
-	local player = Fighter_player[f_slot____________ or rivet_slot(Fighter, f)]
+	local player = Fighter_player[f_slot or rivet_slot(Fighter, f)]
 
 	if player ~= nil then
 		return player.DisplayName
 	else
-		return "a " .. rivet_top.side_name(Fighter_side[f_slot____________]) .. " soldier"
+		return "a " .. rivet_top.side_name(Fighter_side[f_slot]) .. " soldier"
 	end
 end
 
-function rivet_top.came(f, f_slot_____________)
-	if not f_slot_____________ then
-		f_slot_____________ = f % 16777216
+function rivet_top.came(f, f_slot)
+	if not f_slot then
+		f_slot = f % 16777216
 
-		if Fighter[5][f_slot_____________] ~= f then
-			f_slot_____________ = nil
+		if Fighter[5][f_slot] ~= f then
+			f_slot = nil
 		end
 	end
 
-	return {"Came", Fighter_wire[f_slot_____________ or rivet_slot(Fighter, f)], Fighter_side[f_slot_____________], Fighter_weapon[f_slot_____________], Fighter_player[f_slot_____________], Fighter_at[f_slot_____________]}
+	return {"Came", Fighter_wire[f_slot or rivet_slot(Fighter, f)], Fighter_side[f_slot], Fighter_weapon[f_slot], Fighter_player[f_slot], Fighter_at[f_slot]}
 end
 
 rivet_top.bots_made = 0
@@ -4981,7 +5006,7 @@ rivet_event_on(fell, "`on` at battle.rivet:221", function(f, by)
 
 		if record ~= nil then
 			record.takedowns += 1
-			rivet_show(rivet_shows[18])
+			rivet_show(rivet_shows[20])
 		end
 	end
 
@@ -5125,7 +5150,7 @@ rivet_top.spots = {}
 	local boars: number = 0
 
 	do
-		local _121, Fighter_side_, Fighter_player_, Fighter_wire_, Fighter_hp_, Fighter_stamina_, Fighter_stance_, Fighter_combo_ = Fighter[5], Fighter.side, Fighter.player, Fighter.wire, Fighter.hp, Fighter.stamina, Fighter.stance, Fighter.combo
+		local _121, Fighter_side_, Fighter_player_, Fighter_wire_, Fighter_hp_, Fighter_stance_ = Fighter[5], Fighter.side, Fighter.player, Fighter.wire, Fighter.hp, Fighter.stance
 
 		for _122 = 1, Fighter[1] do
 			local f = _121[_122]
@@ -5151,11 +5176,11 @@ rivet_top.spots = {}
 					if warrior ~= nil then
 						warrior.hp = Fighter_hp_[_122]
 						rivet_dirty(Warrior, warrior)
-						local _123 = math.floor(Fighter_stamina_[_122])
+						local _123 = math.floor(Fighter_stamina[rivet_slot(Fighter, f)])
 						if _123 * 0 ~= 0 then rivet_whole("math.floor") end
 						warrior.stamina = _123
 						rivet_dirty(Warrior, warrior)
-						warrior.combo = Fighter_combo_[_122]
+						warrior.combo = Fighter_combo[rivet_slot(Fighter, f)]
 						rivet_dirty(Warrior, warrior)
 					end
 				end
@@ -5373,7 +5398,7 @@ end
 
 		if won ~= nil and warrior.side == won then
 			record.wins += 1
-			rivet_show(rivet_shows[19])
+			rivet_show(rivet_shows[21])
 		end
 	end
 
@@ -5407,9 +5432,15 @@ function rivet_top.foe_before(player, at: vector)
 	local body = rivet_as_kids(player.Character, rivet_kids_Character, false) or error(player.Name .. " has no character")
 	body:PivotTo(rivet_top.facing_at(at + Vector3.new(0, 3, 0), 0))
 	local foe = rivet_top.spawn_bot(rivet_top.Side_other(Fighter_side[rivet_slot(Fighter, mine_)]))
-	Fighter_weapon[rivet_slot(Fighter, foe)] = 0
-	Fighter_at[rivet_slot(Fighter, foe)] = at + Vector3.new(0, 0, 4)
-	Fighter_face[rivet_slot(Fighter, foe)] = math.pi
+	local foe_slot = foe % 16777216
+
+	if Fighter[5][foe_slot] ~= foe then
+		foe_slot = nil
+	end
+
+	Fighter_weapon[foe_slot or rivet_slot(Fighter, foe)] = 0
+	Fighter_at[foe_slot] = at + Vector3.new(0, 0, 4)
+	Fighter_face[foe_slot] = math.pi
 	Fighter_think_at[rivet_slot(Fighter, foe)] = workspace:GetServerTimeNow() + 100
 	Fighter_goal[rivet_slot(Fighter, foe)] = {"Fight", mine_, 0}
 	return foe

@@ -1,0 +1,33 @@
+-- What a soldier does, for every device. The server hears `Act`; the rest stays on the client,
+-- which sends a shot or a steer itself, since only it knows where its camera looks.
+
+pub input struct Act {
+    @keys(.F, .ButtonY, touch: "Work")
+    work: bool
+
+    @keys(.B, .ButtonB, touch: "Bandage")
+    bandage: bool
+
+    @keys(.E, .ButtonL1, touch: "Vehicle")
+    @limit(per_second: 2)
+    ride: bool
+}
+
+pub client input struct Hands {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Fire")
+    fire: bool
+
+    @keys(.R, .ButtonX, touch: "Reload")
+    reload: bool
+
+    @keys(.M, .DPadUp, touch: "Map")
+    map: bool
+
+    @keys(.Tab, .DPadDown, touch: "Squads")
+    squads: bool
+}
+
+pub client input struct Wheel {
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    drive: Vector2
+}

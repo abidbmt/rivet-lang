@@ -5307,7 +5307,7 @@ class TextChannel Instance creatable
   callback ShouldDeliverCallback(message: TextChatMessage, textSource: TextSource) -> any
   event MessageReceived(incomingMessage: TextChatMessage)
   fn AddUserAsync(userId: User) -> any yields
-  fn DisplaySystemMessage(systemMessage: string, metadata: string = default) -> TextChatMessage?
+  fn DisplaySystemMessage(systemMessage: Rich, metadata: string = default) -> TextChatMessage?
   fn SendAsync(message: string, metadata: string = default) -> TextChatMessage? yields
   fn SetDirectChatRequester(requester: Player) -> ()
   prop AddPlayersOnJoin: bool
@@ -5331,16 +5331,16 @@ class TextChatMessage Instance
   prop ChatWindowMessageProperties: ChatWindowMessageProperties?
   prop MessageId: string
   prop Metadata: string
-  prop PrefixText: string
+  prop PrefixText: Rich
   prop Status: Enum.TextChatMessageStatus
-  prop Text: string
+  prop Text: Rich
   prop TextChannel: TextChannel?
   prop TextSource: TextSource?
   prop Timestamp: DateTime
   prop Translation: string
 class TextChatMessageProperties Instance creatable
-  prop PrefixText: string
-  prop Text: string
+  prop PrefixText: Rich
+  prop Text: Rich
   prop Translation: string
 class TextChatService Instance service
   callback OnBubbleAdded(message: TextChatMessage, adornee: Instance) -> any
@@ -5352,7 +5352,7 @@ class TextChatService Instance service
   fn CanUserChatAsync(userId: User) -> bool yields
   fn CanUsersChatAsync(userIdFrom: User, userIdTo: User) -> bool yields
   fn CanUsersDirectChatAsync(requesterUserId: User, userIds: any) -> any yields
-  fn DisplayBubble(partOrCharacter: Instance, message: string) -> ()
+  fn DisplayBubble(partOrCharacter: Instance, message: Rich) -> ()
   fn GetChatGroupsAsync(players: [Instance]) -> any yields
   prop ChatTranslationEnabled: bool
   prop ChatVersion: Enum.ChatVersion readonly

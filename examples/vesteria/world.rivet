@@ -1,5 +1,6 @@
 use foes.{Spawns, Kind}
 use hero.{TOWN_SPAWN}
+use shop.{Keeper}
 
 let DAY_SECONDS = 1200      -- a whole day and night, as the original's
 let GROUND = Color3.fromRGB(96, 150, 72)
@@ -64,6 +65,50 @@ fn mushroom(at: Vector3, tall: number) -> Model {
     }
 }
 
+-- A market stall, with its shopkeeper behind the counter.
+fn stall(at: Vector3) -> Model {
+    Model(Name: "Stall") {
+        Part(
+            Name: "Counter",
+            Size: Vector3(10, 3.5, 3),
+            CFrame: CFrame(at + Vector3(0, 1.75, 0)),
+            Color: WOOD,
+            Material: .WoodPlanks,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Awning",
+            Size: Vector3(12, 0.6, 8),
+            CFrame: CFrame(at + Vector3(0, 8, 2)),
+            Color: CAP,
+            Material: .Fabric,
+            Anchored: true,
+        )
+
+        let keeper = Part(
+            Name: "Shopkeeper",
+            Size: Vector3(2, 5, 1.5),
+            CFrame: CFrame(at + Vector3(0, 2.5, 3)),
+            Color: Color3.fromRGB(70, 110, 160),
+            Material: .SmoothPlastic,
+            Anchored: true,
+        ) {
+            Part(
+                Name: "Head",
+                Shape: .Ball,
+                Size: Vector3(1.6, 1.6, 1.6),
+                CFrame: CFrame(at + Vector3(0, 5.8, 3)),
+                Color: Color3.fromRGB(240, 200, 160),
+                Material: .SmoothPlastic,
+                Anchored: true,
+            )
+        }
+
+        Keeper.add(keeper, name: "Shopkeeper")
+    }
+}
+
 fn region(name: string, at: Vector3, size: Vector3, kind: Kind, count: int) -> Spawns {
     Spawns.add(
         Part(
@@ -120,6 +165,7 @@ pub fn build_world() {
             house(Vector3(-30, 0, 40), 90)
             house(Vector3(30, 0, 40), -90)
             house(Vector3(0, 0, 60), 180)
+            stall(Vector3(-14, 0, 24))
         }
 
         Model(Name: "Forest") {

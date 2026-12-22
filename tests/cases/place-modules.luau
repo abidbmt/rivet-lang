@@ -3,6 +3,8 @@
 --!optimize 2
 -- Written by Rivet from place-modules.rivet at -O1. Edit the Rivet file, not this one.
 local Players = game:GetService("Players")
+require("@game/ServerScriptService/Rounds")
+require("@game/ReplicatedStorage/Logging")
 
 local function rivet_luau_module(module: any, path: string, ...: string): any
 	for i = 1, select("#", ...) do
@@ -17,10 +19,12 @@ local function rivet_luau_module(module: any, path: string, ...: string): any
 end
 
 local shop = rivet_luau_module(require("@game/ServerScriptService/Modules/ShopManager"), "@game/ServerScriptService/Modules/ShopManager", "init", "applyUpgrades", "price")
+require("@game/ServerScriptService/Rounds")
+require("@game/ReplicatedStorage/Logging")
 local rivet_thread
 
 do
-	local map, files, shift = "1 0 189 8 190 9 191 10 193 12 194 13 195 14 199 0", {"place-modules.rivet", 0}, debug.info(1, "l") - 23
+	local map, files, shift = "1 0 193 11 194 12 195 13 197 15 198 16 199 17 203 0", {"place-modules.rivet", 0}, debug.info(1, "l") - 27
 	local source = debug.info(1, "s")
 	local starts, lines
 
@@ -190,8 +194,8 @@ shop.init()
 print(shop.VERSION)
 local cost: number = shop.price("speed") or 0
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at place-modules.rivet:12", function(player)
-	player.CharacterAdded:Connect(rivet_thread("`on` at place-modules.rivet:13", function(character)
+Players.PlayerAdded:Connect(rivet_thread("`on` at place-modules.rivet:15", function(player)
+	player.CharacterAdded:Connect(rivet_thread("`on` at place-modules.rivet:16", function(character)
 		shop.applyUpgrades(player, character)
 	end, true))
 end, true))

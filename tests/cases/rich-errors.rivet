@@ -26,6 +26,10 @@ fn named_colour() -> Rich {
     "<font color='gold'>x</font>"
 }
 
+fn hashed_colour(colour: Color3) -> Rich {
+    "<font color='#{colour}'>x</font>"
+}
+
 fn too_clear() -> Rich {
     "<font transparency='2'>x</font>"
 }
@@ -51,3 +55,9 @@ server remote fn shout(player: Player, text: Rich) {
 }
 
 let off = TextLabel(RichText: false, Text: unclosed())
+
+client fn chat_text(channel: TextChannel, message: TextChatMessage) {
+    let words: string = message.Text
+    await channel.SendAsync(message.Text)
+    channel.DisplaySystemMessage("<b>{words}")
+}

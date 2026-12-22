@@ -1,0 +1,212 @@
+use money.{money}
+use ore.{Ore}
+use upgrader.{Rounding}
+use world.{Island, Item, Miner, Tycoon, owner_of, purse_of, storage}
+
+-- A furnace: ore that touches its `Lava` burns through `burn`, `material`
+-- first unless it is `nil`, and sells for `plus` more, `times` as much, `round`ed, `bonus`
+-- more; ore worth `least` or less sells for nothing. `worth`, when given,
+-- says what the ore sells for, before rounding, instead, or `nil` for
+-- nothing; `sells` says the whole sale. Every `every` ores, counted
+-- `counts` each, it gives its owner `points` research points, or from
+-- `points` to `most`, shown unless `quiet`; with no `points` it gives none.
+-- The sale shows in `shown`, `size` large, as the worth unless
+-- `shows_given`, with `sound`. It takes only its own base's ore, unless
+-- `takes_any`, and only what `takes` says yes to, and leaves the ore it
+-- `keeps` where it is. `reached`, when given, runs as research is reached
+-- and says the points, and `start` runs when it is placed.
+pub struct Furnace {
+    times: number = 1
+    plus: number = 0
+    round: Rounding = .Down
+    bonus: number = 0
+    least: number = -10000
+    points: int = 1
+    most: int? = nil
+    every: int = 100
+    quiet: bool = false
+    points_color: Color3 = Color3(0.4, 0.7, 1)
+    points_size: number = 2
+    material: Enum.Material? = .Slate
+    burn: [string] = ["Dark stone grey", "Black", "Really black"]
+    shown: Color3 = Color3(0.4, 1, 0.6)
+    shows_given: bool = false
+    size: number = 1
+    sound: int = 298181829
+    takes_any: bool = false
+    keeps: Keeps = .None
+    takes: (fn(Ore, Item) -> bool)? = nil
+    reached: (fn(Item) -> int)? = nil
+    start: (fn(Item) -> ())? = nil
+    worth: (fn(Ore, Item) -> number?)? = nil
+    sells: (fn(Ore, Item) -> Sale?)? = nil
+    counts: (fn(Ore, Item) -> int)? = nil
+}
+
+-- The ore a furnace leaves where it is, burnt, instead of destroying it.
+pub enum Keeps {
+    None
+    Unsold
+    All
+}
+
+-- What a furnace gives for an ore, and the text it shows, `size` large,
+-- with `sound` if not the furnace's own.
+pub struct Sale {
+    given: number
+    text: string
+    color: Color3
+    size: number = 1
+    sound: int? = nil
+}
+
+-- What `furnace` gives for `ore`, or `nil` for nothing.
+pub fn sale(furnace: Furnace, ore: Ore, item: Item) -> Sale? {
+    if let sells = furnace.sells {
+        return sells(ore, item)
+    }
+
+    let worth = if let worth = furnace.worth {
+        worth(ore, item) ?? return nil
+    } else {
+        if ore.Cash.Value <= furnace.least {
+            return nil
+        }
+
+        (ore.Cash.Value + furnace.plus) * furnace.times
+    }
+
+    let rounded = match furnace.round {
+        Down => math.floor(worth)
+        Up => math.ceil(worth)
+        Off => worth
+    }
+
+    let given = rounded + furnace.bonus
+    let shown = if furnace.shows_given { given } else { worth }
+
+    Sale(
+        given: given,
+        text: "+{money(shown)}",
+        color: furnace.shown,
+        size: furnace.size,
+    )
+}
+
+-- How far each furnace is to its next research points.
+let research: [Item: int] = [:]
+
+-- `ore` counts toward `furnace`'s research.
+pub fn count(furnace: Furnace, ore: Ore, item: Item, base: Tycoon) {
+    if furnace.points == 0 {
+        return
+    }
+
+    let step = if let counts = furnace.counts { counts(ore, item) } else { 1 }
+    let reached = (research[item] ?? 0) + step
+
+    if reached < furnace.every {
+        research[item] = reached
+        return
+    }
+
+    research[item] = 0
+
+    let points = if let reached = furnace.reached {
+        reached(item)
+    } else if let most = furnace.most {
+        math.random(furnace.points, most)
+    } else {
+        furnace.points
+    }
+
+    let owner = give_points(base, points) ?? return
+
+    if not furnace.quiet {
+        tell(owner, item, "+{points}RP", furnace.points_color, furnace.points_size, 245520987)
+    }
+}
+
+-- `base`'s owner gets `points` research points; it gives the owner, or
+-- `nil` with nobody there.
+pub fn give_points(base: Tycoon, points: int) -> Miner? {
+    let owner = owner_of(base) as? Miner ?? return nil
+
+    if let balance = owner.Points {
+        balance.Value += points
+    }
+
+    owner
+}
+
+-- `owner` sees `text` rise from `item`'s lava, in `color`, `size` large,
+-- with `sound`.
+pub fn tell(owner: Player?, item: Item, text: string, color: Color3, size: number, sound: int? = nil) {
+    let lava = item.Model.FindFirstChild("Lava")
+    storage.Currency.Fire(owner, lava, text, color, size, sound)
+}
+
+-- The base `ore` is on, if `furnace` takes it there.
+pub fn takes(furnace: Furnace, ore: Ore, item: Item) -> Tycoon? {
+    if ore.FindFirstChild("Tag") != nil {
+        return nil
+    }
+
+    let base = item.Parent as? Tycoon ?? return nil
+
+    if not furnace.takes_any {
+        let island = workspace as? Island ?? return nil
+
+        if ore.Parent == nil or ore.Parent != island.DroppedParts.FindFirstChild(base.Name) {
+            return nil
+        }
+    }
+
+    if let takes = furnace.takes {
+        if not takes(ore, item) {
+            return nil
+        }
+    }
+
+    base
+}
+
+-- `ore` is tagged as sold and burns through `furnace`'s colours.
+pub fn burn(furnace: Furnace, ore: Ore) {
+    BoolValue(Name: "Tag", Parent: ore)
+
+    if let material = furnace.material {
+        ore.Material = material
+    }
+
+    for color in furnace.burn {
+        ore.BrickColor = BrickColor.new(color)
+        await task.wait(0.08)
+    }
+}
+
+-- `furnace` burns `ore`, and sells it to the base's owner.
+pub fn melt(furnace: Furnace, ore: Ore, item: Item) {
+    let base = takes(furnace, ore, item) ?? return
+    count(furnace, ore, item, base)
+    await burn(furnace, ore)
+
+    let sold = ore.Parent != nil and pay(furnace, ore, item, base)
+
+    match furnace.keeps {
+        None => ore.Destroy()
+        Unsold => if sold { ore.Destroy() }
+        All => {}
+    }
+}
+
+-- The base's owner gets what `ore` sells for.
+-- It gives whether `ore` sold.
+fn pay(furnace: Furnace, ore: Ore, item: Item, base: Tycoon) -> bool {
+    let owner = owner_of(base) ?? return false
+    let purse = purse_of(owner) ?? return false
+    let sold = sale(furnace, ore, item) ?? return false
+    purse.Value += sold.given
+    tell(owner, item, sold.text, sold.color, sold.size, sold.sound ?? furnace.sound)
+    true
+}

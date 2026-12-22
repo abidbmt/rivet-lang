@@ -1,0 +1,297 @@
+Luau 0.750, TypeScript 5.5.3, 2026-12-15
+== before it runs: what each checker says of the slips
+rivet | secret-joined | main.rivet:32:5: error[wrong-type]: `+` joins two strings or adds two numbers, and these are string and Secret
+rivet | secret-shown | says nothing
+rivet | secret-in-body | says nothing
+rivet | header-number | says nothing
+rivet | get-with-body | says nothing
+rivet | answer-read | main.rivet:32:10: error[no-member]: any has no field `coinz`
+rivet | answer-cast | main.rivet:35:16: error[planned]: `as` between types that aren't a type of their own is planned, not built yet
+      help: language.md lists what is built and what is planned
+rivet | key-written | says nothing
+rivet | from-a-client | says nothing
+typescript | answer-cast.ts | 0 errors
+typescript | answer-read.ts | 1 errors
+  (4,22): error TS2571: Object is of type 'unknown'.
+typescript | get-with-body.ts | 0 errors
+typescript | header-number.ts | 1 errors
+  (3,96): error TS2322: Type 'number' is not assignable to type 'string | Secret'.
+typescript | key-written.ts | 0 errors
+typescript | secret-in-body.ts | 1 errors
+  (4,101): error TS2322: Type 'Secret' is not assignable to type 'string'.
+typescript | secret-joined.ts | 0 errors
+typescript | secret-shown.ts | 0 errors
+luau-lsp 1.71.0, Roblox's types from luau-lsp af698a2 2026-12-13
+luau-lsp | answer-cast.luau | 0 errors
+luau-lsp | answer-read.luau | 0 errors
+luau-lsp | get-with-body.luau | 0 errors
+luau-lsp | header-number.luau | 0 errors
+luau-lsp | key-written.luau | 0 errors
+luau-lsp | secret-in-body.luau | 1 errors
+  (4,95): TypeError: Expected this to be 'string?', but got 'Secret'
+luau-lsp | secret-joined.luau | 1 errors
+  (4,8): TypeError: Operator '..' could not be applied to operands of types string and Secret; there is no corresponding overload for __concat
+luau-lsp | secret-shown.luau | 0 errors
+== interpreted, -O2
+time | decode alone | one answer decoded, nothing checked | 3.083 us
+probe | by hand | a 200 with the coins | gives 12, 1 request, 0 s
+probe | by hand | a 404 | stops: HTTP 404, 1 request, 0 s
+probe | by hand | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | stops: HTTP 429, 1 request, 0 s
+probe | by hand | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | stops: HTTP 429, 1 request, 0 s
+probe | by hand | a 503, then a 200 | stops: HTTP 503, 1 request, 0 s
+probe | by hand | a 200 of HTML | stops: Can't parse JSON, 1 request, 0 s
+probe | by hand | a 200 whose coins are the text "12" | gives "12", 1 request, 0 s
+probe | by hand | a 201 with an empty body | stops: Can't parse JSON, 1 request, 0 s
+probe | by hand | Roblox's 500 a minute spent (the request stops), then a 200 | stops: Number of requests exceeded limit, 1 request, 0 s
+probe | by hand | Roblox's Open Cloud budget spent (the request stops), then a 200 | stops: Number of Open Cloud requests exceeded limit, 1 request, 0 s
+probe | by hand | a timeout (the request stops), then a 200 | stops: HttpError: Timedout, 1 request, 0 s
+probe | by hand | sent | GET https://svc.test/ok | x-api-key: the Secret
+time | by hand | one answer read and checked | 4.087 us
+time | by hand | one request to an answer that comes at once | 6.001 us
+probe | by hand, Roblox's advice | a 200 with the coins | gives 12, 1 request, 0 s
+probe | by hand, Roblox's advice | a 404 | stops: HTTP 404, 1 request, 0 s
+probe | by hand, Roblox's advice | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | gives 12, 2 requests, 2 s
+probe | by hand, Roblox's advice | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | gives 12, 2 requests, 2 s
+probe | by hand, Roblox's advice | a 503, then a 200 | gives 12, 2 requests, 2 s
+probe | by hand, Roblox's advice | a 200 of HTML | stops: no coins in the answer, 1 request, 0 s
+probe | by hand, Roblox's advice | a 200 whose coins are the text "12" | stops: no coins in the answer, 1 request, 0 s
+probe | by hand, Roblox's advice | a 201 with an empty body | stops: no coins in the answer, 1 request, 0 s
+probe | by hand, Roblox's advice | Roblox's 500 a minute spent (the request stops), then a 200 | gives 12, 2 requests, 2 s
+probe | by hand, Roblox's advice | Roblox's Open Cloud budget spent (the request stops), then a 200 | gives 12, 2 requests, 2 s
+probe | by hand, Roblox's advice | a timeout (the request stops), then a 200 | gives 12, 2 requests, 2 s
+probe | by hand, Roblox's advice | sent | GET https://svc.test/ok | x-api-key: the Secret
+time | by hand, Roblox's advice | one answer read and checked | 4.462 us
+time | by hand, Roblox's advice | one request to an answer that comes at once | 7.108 us
+probe | Rivet | a 200 with the coins | gives 12, 1 request, 0 s
+probe | Rivet | a 404 | stops: HTTP 404, 1 request, 0 s
+probe | Rivet | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | stops: HTTP 429, 1 request, 0 s
+probe | Rivet | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | stops: HTTP 429, 1 request, 0 s
+probe | Rivet | a 503, then a 200 | stops: HTTP 503, 1 request, 0 s
+probe | Rivet | a 200 of HTML | stops: no coins in the answer, 1 request, 0 s
+probe | Rivet | a 200 whose coins are the text "12" | stops: no coins in the answer, 1 request, 0 s
+probe | Rivet | a 201 with an empty body | stops: no coins in the answer, 1 request, 0 s
+probe | Rivet | Roblox's 500 a minute spent (the request stops), then a 200 | stops: Number of requests exceeded limit, 1 request, 0 s
+probe | Rivet | Roblox's Open Cloud budget spent (the request stops), then a 200 | stops: Number of Open Cloud requests exceeded limit, 1 request, 0 s
+probe | Rivet | a timeout (the request stops), then a 200 | stops: HttpError: Timedout, 1 request, 0 s
+probe | Rivet | sent | GET https://svc.test/ok | x-api-key: the Secret
+time | Rivet | one answer read and checked | 4.571 us
+time | Rivet | one request to an answer that comes at once | 6.950 us
+probe | HttpPromise | a 200 with the coins | gives 12, 1 request, 0 s
+probe | HttpPromise | a 404 | stops: table: 0x..., 1 request, 0 s
+probe | HttpPromise | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | stops: table: 0x..., 1 request, 0 s
+probe | HttpPromise | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | stops: table: 0x..., 1 request, 0 s
+probe | HttpPromise | a 503, then a 200 | stops: table: 0x..., 1 request, 0 s
+probe | HttpPromise | a 200 of HTML | stops: Can't parse JSON, 1 request, 0 s
+probe | HttpPromise | a 200 whose coins are the text "12" | gives "12", 1 request, 0 s
+probe | HttpPromise | a 201 with an empty body | stops: Can't parse JSON, 1 request, 0 s
+probe | HttpPromise | Roblox's 500 a minute spent (the request stops), then a 200 | stops: Number of requests exceeded limit, 1 request, 0 s
+probe | HttpPromise | Roblox's Open Cloud budget spent (the request stops), then a 200 | stops: Number of Open Cloud requests exceeded limit, 1 request, 0 s
+probe | HttpPromise | a timeout (the request stops), then a 200 | stops: HttpError: Timedout, 1 request, 0 s
+probe | HttpPromise | sent | GET https://svc.test/ok | x-api-key: the Secret
+time | HttpPromise | one request to an answer that comes at once | 11.723 us
+probe | Fetch | a 200 with the coins | gives 12, 1 request, 0 s
+probe | Fetch | a 404 | stops: HTTP 404, 1 request, 0 s
+probe | Fetch | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | stops: HTTP 429, 1 request, 0 s
+probe | Fetch | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | stops: HTTP 429, 1 request, 0 s
+probe | Fetch | a 503, then a 200 | stops: HTTP 503, 1 request, 0 s
+probe | Fetch | a 200 of HTML | stops: Can't parse JSON, 1 request, 0 s
+probe | Fetch | a 200 whose coins are the text "12" | gives "12", 1 request, 0 s
+probe | Fetch | a 201 with an empty body | stops: Can't parse JSON, 1 request, 0 s
+probe | Fetch | Roblox's 500 a minute spent (the request stops), then a 200 | stops: Number of requests exceeded limit, 1 request, 0 s
+probe | Fetch | Roblox's Open Cloud budget spent (the request stops), then a 200 | stops: Number of Open Cloud requests exceeded limit, 1 request, 0 s
+probe | Fetch | a timeout (the request stops), then a 200 | stops: HttpError: Timedout, 1 request, 0 s
+probe | Fetch | sent | GET https://svc.test/ok | x-api-key: the Secret
+time | Fetch | one request to an answer that comes at once | 11.031 us
+probe | http | a 200 with the coins | still waiting after 300 s, 1 request
+probe | http | a 404 | still waiting after 300 s, 1 request
+probe | http | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | still waiting after 300 s, 1 request
+probe | http | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | still waiting after 300 s, 1 request
+probe | http | a 503, then a 200 | still waiting after 300 s, 1 request
+probe | http | a 200 of HTML | still waiting after 300 s, 1 request
+probe | http | a 200 whose coins are the text "12" | still waiting after 300 s, 1 request
+probe | http | a 201 with an empty body | still waiting after 300 s, 1 request
+probe | http | Roblox's 500 a minute spent (the request stops), then a 200 | still waiting after 300 s, 1 request
+probe | http | Roblox's Open Cloud budget spent (the request stops), then a 200 | still waiting after 300 s, 1 request
+probe | http | a timeout (the request stops), then a 200 | still waiting after 300 s, 1 request
+probe | http | sent | GET http://svc.test/ok | x-api-key: the Secret
+time | http | one request to an answer that comes at once | waits for the next frame or later
+probe | requestly | a 200 with the coins | gives 12, 1 request, 0 s
+probe | requestly | a 404 | stops: HTTP 404, success false, 1 request, 0 s
+probe | requestly | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | stops: HTTP 429, success false, 1 request, 0 s
+probe | requestly | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | stops: HTTP 429, success false, 1 request, 0 s
+probe | requestly | a 503, then a 200 | stops: HTTP 503, success false, 1 request, 0 s
+probe | requestly | a 200 of HTML | stops: HTTP 200, success false, 1 request, 0 s
+probe | requestly | a 200 whose coins are the text "12" | stops: HTTP 200, success false, 1 request, 0 s
+probe | requestly | a 201 with an empty body | stops: HTTP 201, success false, 1 request, 0 s
+probe | requestly | Roblox's 500 a minute spent (the request stops), then a 200 | stops: Number of requests exceeded limit, 1 request, 0 s
+probe | requestly | Roblox's Open Cloud budget spent (the request stops), then a 200 | stops: Number of Open Cloud requests exceeded limit, 1 request, 0 s
+probe | requestly | a timeout (the request stops), then a 200 | stops: HttpError: Timedout, 1 request, 0 s
+probe | requestly | sent | GET https://svc.test/ok | x-api-key: the Secret
+time | requestly | one answer read and checked | 7.444 us
+time | requestly | one request to an answer that comes at once | 13.669 us
+probe | http-queue | a 200 with the coins | stops: Bad tuple index #5: / 	(optional) bad value for key x-api-key: / 	string expected, got Secret, 0 requests, 0 s
+probe | http-queue | a 404 | stops: Bad tuple index #5: / 	(optional) bad value for key x-api-key: / 	string expected, got Secret, 0 requests, 0 s
+probe | http-queue | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | stops: Bad tuple index #5: / 	(optional) bad value for key x-api-key: / 	string expected, got Secret, 0 requests, 0 s
+probe | http-queue | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | stops: Bad tuple index #5: / 	(optional) bad value for key x-api-key: / 	string expected, got Secret, 0 requests, 0 s
+probe | http-queue | a 503, then a 200 | stops: Bad tuple index #5: / 	(optional) bad value for key x-api-key: / 	string expected, got Secret, 0 requests, 0 s
+probe | http-queue | a 200 of HTML | stops: Bad tuple index #5: / 	(optional) bad value for key x-api-key: / 	string expected, got Secret, 0 requests, 0 s
+probe | http-queue | a 200 whose coins are the text "12" | stops: Bad tuple index #5: / 	(optional) bad value for key x-api-key: / 	string expected, got Secret, 0 requests, 0 s
+probe | http-queue | a 201 with an empty body | stops: Bad tuple index #5: / 	(optional) bad value for key x-api-key: / 	string expected, got Secret, 0 requests, 0 s
+probe | http-queue | Roblox's 500 a minute spent (the request stops), then a 200 | stops: Bad tuple index #5: / 	(optional) bad value for key x-api-key: / 	string expected, got Secret, 0 requests, 0 s
+probe | http-queue | Roblox's Open Cloud budget spent (the request stops), then a 200 | stops: Bad tuple index #5: / 	(optional) bad value for key x-api-key: / 	string expected, got Secret, 0 requests, 0 s
+probe | http-queue | a timeout (the request stops), then a 200 | stops: Bad tuple index #5: / 	(optional) bad value for key x-api-key: / 	string expected, got Secret, 0 requests, 0 s
+probe | http-queue | sent | nothing
+time | http-queue | one request to an answer that comes at once | stops: Bad tuple index #5: / 	(optional) bad value for key x-api-key: / 	string expected, got Secret
+probe | @rbxts/fetch | a 200 with the coins | stops: URL must be http, 0 requests, 0 s
+probe | @rbxts/fetch | a 404 | stops: URL must be http, 0 requests, 0 s
+probe | @rbxts/fetch | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | stops: URL must be http, 0 requests, 0 s
+probe | @rbxts/fetch | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | stops: URL must be http, 0 requests, 0 s
+probe | @rbxts/fetch | a 503, then a 200 | stops: URL must be http, 0 requests, 0 s
+probe | @rbxts/fetch | a 200 of HTML | stops: URL must be http, 0 requests, 0 s
+probe | @rbxts/fetch | a 200 whose coins are the text "12" | stops: URL must be http, 0 requests, 0 s
+probe | @rbxts/fetch | a 201 with an empty body | stops: URL must be http, 0 requests, 0 s
+probe | @rbxts/fetch | Roblox's 500 a minute spent (the request stops), then a 200 | stops: URL must be http, 0 requests, 0 s
+probe | @rbxts/fetch | Roblox's Open Cloud budget spent (the request stops), then a 200 | stops: URL must be http, 0 requests, 0 s
+probe | @rbxts/fetch | a timeout (the request stops), then a 200 | stops: URL must be http, 0 requests, 0 s
+probe | @rbxts/fetch | sent | nothing
+time | @rbxts/fetch | one request to an answer that comes at once | stops: URL must be http
+probe | @rbxts/fetch-patched | a 200 with the coins | gives 12, 1 request, 0 s
+probe | @rbxts/fetch-patched | a 404 | stops: HTTP 404, 1 request, 0 s
+probe | @rbxts/fetch-patched | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | stops: HTTP 429, 1 request, 0 s
+probe | @rbxts/fetch-patched | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | stops: HTTP 429, 1 request, 0 s
+probe | @rbxts/fetch-patched | a 503, then a 200 | stops: HTTP 503, 1 request, 0 s
+probe | @rbxts/fetch-patched | a 200 of HTML | stops: Can't parse JSON, 1 request, 0 s
+probe | @rbxts/fetch-patched | a 200 whose coins are the text "12" | gives "12", 1 request, 0 s
+probe | @rbxts/fetch-patched | a 201 with an empty body | stops: Can't parse JSON, 1 request, 0 s
+probe | @rbxts/fetch-patched | Roblox's 500 a minute spent (the request stops), then a 200 | stops: Number of requests exceeded limit, 1 request, 0 s
+probe | @rbxts/fetch-patched | Roblox's Open Cloud budget spent (the request stops), then a 200 | stops: Number of Open Cloud requests exceeded limit, 1 request, 0 s
+probe | @rbxts/fetch-patched | a timeout (the request stops), then a 200 | stops: HttpError: Timedout, 1 request, 0 s
+probe | @rbxts/fetch-patched | sent | GET https://svc.test/ok | x-api-key: the Secret
+time | @rbxts/fetch-patched | one request to an answer that comes at once | 62.684 us
+probe | tool_pack | a 200 with the coins | gives 12, 1 request, 0 s
+probe | tool_pack | a 404 | stops: FetchJSONFromLink gave false, 1 request, 0 s
+probe | tool_pack | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | stops: FetchJSONFromLink gave false, 1 request, 0 s
+probe | tool_pack | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | stops: FetchJSONFromLink gave false, 1 request, 0 s
+probe | tool_pack | a 503, then a 200 | stops: FetchJSONFromLink gave false, 1 request, 0 s
+probe | tool_pack | a 200 of HTML | stops: FetchJSONFromLink gave false, 1 request, 0 s
+probe | tool_pack | a 200 whose coins are the text "12" | gives "12", 1 request, 0 s
+probe | tool_pack | a 201 with an empty body | stops: FetchJSONFromLink gave false, 1 request, 0 s
+probe | tool_pack | Roblox's 500 a minute spent (the request stops), then a 200 | stops: FetchJSONFromLink gave false, 1 request, 0 s
+probe | tool_pack | Roblox's Open Cloud budget spent (the request stops), then a 200 | stops: FetchJSONFromLink gave false, 1 request, 0 s
+probe | tool_pack | a timeout (the request stops), then a 200 | stops: FetchJSONFromLink gave false, 1 request, 0 s
+probe | tool_pack | sent | GET https://svc.test/ok | no key
+time | tool_pack | one request to an answer that comes at once | 8.816 us
+probe | Alloy's Net | a 200 with the coins | gives 12, 1 request, 0 s
+probe | Alloy's Net | a 404 | stops: Net Status: 404 Not Found (GET https://svc.test/missing), 1 request, 0 s
+probe | Alloy's Net | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | gives 12, 2 requests, 2 s
+probe | Alloy's Net | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | gives 12, 2 requests, 2 s
+probe | Alloy's Net | a 503, then a 200 | gives 12, 2 requests, 0.5 s
+probe | Alloy's Net | a 200 of HTML | stops: Net Decode: the body is no JSON: Can't parse JSON (GET https://svc.test/not-json), 1 request, 0 s
+probe | Alloy's Net | a 200 whose coins are the text "12" | gives "12", 1 request, 0 s
+probe | Alloy's Net | a 201 with an empty body | stops: Net Decode: the body is no JSON: Can't parse JSON (GET https://svc.test/created), 1 request, 0 s
+probe | Alloy's Net | Roblox's 500 a minute spent (the request stops), then a 200 | gives 12, 2 requests, 0.5 s
+probe | Alloy's Net | Roblox's Open Cloud budget spent (the request stops), then a 200 | gives 12, 2 requests, 0.5 s
+probe | Alloy's Net | a timeout (the request stops), then a 200 | gives 12, 2 requests, 0.5 s
+probe | Alloy's Net | sent | GET https://svc.test/ok | x-api-key: the Secret
+time | Alloy's Net | one answer read and checked | 6.062 us
+time | Alloy's Net | one request to an answer that comes at once | 30.872 us
+probe | PlayFab | a 200 with the coins | gives 12, 1 request, 0 s
+probe | PlayFab | a 404 | stops: table: 0x..., 1 request, 0 s
+probe | PlayFab | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | stops: table: 0x..., 1 request, 0 s
+probe | PlayFab | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | stops: table: 0x..., 1 request, 0 s
+probe | PlayFab | a 503, then a 200 | stops: table: 0x..., 1 request, 0 s
+probe | PlayFab | a 200 of HTML | stops: Can't parse JSON, 1 request, 0 s
+probe | PlayFab | a 200 whose coins are the text "12" | gives "12", 1 request, 0 s
+probe | PlayFab | a 201 with an empty body | stops: table: 0x..., 1 request, 0 s
+probe | PlayFab | Roblox's 500 a minute spent (the request stops), then a 200 | stops: Number of requests exceeded limit, 1 request, 0 s
+probe | PlayFab | Roblox's Open Cloud budget spent (the request stops), then a 200 | stops: Number of Open Cloud requests exceeded limit, 1 request, 0 s
+probe | PlayFab | a timeout (the request stops), then a 200 | stops: HttpError: Timedout, 1 request, 0 s
+probe | PlayFab | sent | POST https://BENCH.svc.test/ok?sdk=RobloxSdk_undefined | X-SecretKey: the Secret
+time | PlayFab | one request to an answer that comes at once | 23.231 us
+probe | Supabase | a 200 with the coins | gives 12, 1 request, 0 s
+probe | Supabase | a 404 | stops: HTTP 404, 1 request, 0 s
+probe | Supabase | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | stops: HTTP 429, 1 request, 0 s
+probe | Supabase | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | stops: HTTP 429, 1 request, 0 s
+probe | Supabase | a 503, then a 200 | stops: Can't parse JSON, 1 request, 0 s
+probe | Supabase | a 200 of HTML | stops: Can't parse JSON, 1 request, 0 s
+probe | Supabase | a 200 whose coins are the text "12" | gives "12", 1 request, 0 s
+probe | Supabase | a 201 with an empty body | stops: /tmp/rivet-bench/web/all.luau:27241: invalid argument #1 to 'split' (string expected, got nil), 1 request, 0 s
+probe | Supabase | Roblox's 500 a minute spent (the request stops), then a 200 | stops: Number of requests exceeded limit, 1 request, 0 s
+probe | Supabase | Roblox's Open Cloud budget spent (the request stops), then a 200 | stops: Number of Open Cloud requests exceeded limit, 1 request, 0 s
+probe | Supabase | a timeout (the request stops), then a 200 | stops: HttpError: Timedout, 1 request, 0 s
+probe | Supabase | sent | GET https://svc.test/ok | apikey: the Secret
+time | Supabase | one request to an answer that comes at once | 26.602 us
+probe | Trello | a 200 with the coins | gives 12, 1 request, 0 s
+probe | Trello | a 404 | gives nil, 1 request, 0 s
+probe | Trello | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | gives 12, 2 requests, 0.5 s
+probe | Trello | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | stops: attempt to index nil with 'sub', 1 request, 0 s
+probe | Trello | a 503, then a 200 | gives 12, 2 requests, 0.5 s
+probe | Trello | a 200 of HTML | gives "<html>busy</html>", 1 request, 0 s
+probe | Trello | a 200 whose coins are the text "12" | gives "12", 1 request, 0 s
+probe | Trello | a 201 with an empty body | stops: Can't parse JSON, 1 request, 0 s
+probe | Trello | Roblox's 500 a minute spent (the request stops), then a 200 | gives 12, 2 requests, 0.5 s
+probe | Trello | Roblox's Open Cloud budget spent (the request stops), then a 200 | gives 12, 2 requests, 0.5 s
+probe | Trello | a timeout (the request stops), then a 200 | gives 12, 2 requests, 0.5 s
+probe | Trello | sent | GET https://svc.test/ok | no key
+time | Trello | one request to an answer that comes at once | 11.374 us
+== native, --codegen -O2
+time | decode alone | one answer decoded, nothing checked | 3.095 us
+time | by hand | one answer read and checked | 3.193 us
+time | by hand | one request to an answer that comes at once | 5.114 us
+time | by hand, Roblox's advice | one answer read and checked | 3.981 us
+time | by hand, Roblox's advice | one request to an answer that comes at once | 7.861 us
+time | Rivet | one answer read and checked | 5.461 us
+time | Rivet | one request to an answer that comes at once | 8.442 us
+time | HttpPromise | one request to an answer that comes at once | 11.056 us
+time | Fetch | one request to an answer that comes at once | 9.056 us
+time | http | one request to an answer that comes at once | waits for the next frame or later
+time | requestly | one answer read and checked | 7.544 us
+time | requestly | one request to an answer that comes at once | 10.040 us
+time | http-queue | one request to an answer that comes at once | stops: Bad tuple index #5: / 	(optional) bad value for key x-api-key: / 	string expected, got Secret
+time | @rbxts/fetch | one request to an answer that comes at once | stops: URL must be http
+time | @rbxts/fetch-patched | one request to an answer that comes at once | 58.570 us
+time | tool_pack | one request to an answer that comes at once | 10.541 us
+time | Alloy's Net | one answer read and checked | 6.442 us
+time | Alloy's Net | one request to an answer that comes at once | 32.015 us
+time | PlayFab | one request to an answer that comes at once | 19.873 us
+time | Supabase | one request to an answer that comes at once | 20.133 us
+time | Trello | one request to an answer that comes at once | 6.506 us
+== on Roblox, two Luau execution tasks: the costs
+time | decode alone | one answer decoded, nothing checked | 1.398 us
+time | by hand | one answer read and checked | 1.412 us
+time | by hand | one request to an answer that comes at once | 3.784 us
+time | by hand, Roblox's advice | one answer read and checked | 1.883 us
+time | by hand, Roblox's advice | one request to an answer that comes at once | 3.618 us
+time | Rivet | one answer read and checked | 1.525 us
+time | Rivet | one request to an answer that comes at once | 4.054 us
+time | HttpPromise | one request to an answer that comes at once | 12.278 us
+time | Fetch | one request to an answer that comes at once | 7.645 us
+time | http | one request to an answer that comes at once | waits for the next frame or later
+time | requestly | one answer read and checked | 3.038 us
+time | requestly | one request to an answer that comes at once | 7.968 us
+time | http-queue | one request to an answer that comes at once | stops: Bad tuple index #5: / 	(optional) bad value for key x-api-key: / 	string expected, got table
+time | @rbxts/fetch | one request to an answer that comes at once | stops: URL must be http
+time | @rbxts/fetch-patched | one request to an answer that comes at once | 64.204 us
+time | tool_pack | one request to an answer that comes at once | 6.260 us
+time | Alloy's Net | one answer read and checked | 2.113 us
+time | Alloy's Net | one request to an answer that comes at once | 29.762 us
+time | PlayFab | one request to an answer that comes at once | 6.675 us
+time | Supabase | one request to an answer that comes at once | 20.531 us
+time | Trello | one request to an answer that comes at once | 10.852 us
+== Roblox itself: requests it refuses before sending, and JSON
+roblox | RequestAsync to Open Cloud, no key | stops | Header "x-api-key" must be provided for Roblox resources!
+roblox | GetAsync to Open Cloud, no key | stops | Header "x-api-key" must be provided for Roblox resources!
+roblox | RequestAsync to Open Cloud, the key as text | stops | Header "x-api-key" must have its value be a secret for Roblox resources!
+roblox | RequestAsync, a GET with a body | stops | Invalid request options, Body should be empty for 'GET' or 'HEAD' method
+roblox | RequestAsync, http:// to Roblox | stops | HttpService is not allowed to access that Roblox resource
+roblox | RequestAsync, the whole address UrlEncoded | stops | URL must be http
+roblox | RequestAsync to www.roblox.com | stops | HttpService is not allowed to access that Roblox resource
+roblox | RequestAsync, a header holding a number | stops | Header x-api-key must have its value be a string or secret!
+roblox | JSONDecode of null | gives | nil
+roblox | JSONDecode of 12 | gives | 12
+roblox | JSONDecode of an empty body | stops | Can't parse JSON
+roblox | JSONDecode of HTML | stops | Can't parse JSON
+roblox | JSONDecode of {"coins":"12"}, the coins | gives | string
+roblox | UrlEncode | gives | a%20b%26c%2F%C3%A9
+roblox | GetSecret of a name the place has none of | stops | Can't find secret with given key
+roblox | HttpEnabled | gives | true

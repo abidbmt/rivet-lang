@@ -1,0 +1,46 @@
+<roblox version="4">
+  <Item class="Folder" referent="RBX1">
+    <Properties>
+      <string name="Name">Bank</string>
+    </Properties>
+    <Item class="IntValue" referent="RBX2">
+      <Properties>
+        <string name="Name">Clovers</string>
+        <int64 name="Value">12</int64>
+      </Properties>
+    </Item>
+    <Item class="Model" referent="RBX3">
+      <Properties>
+        <string name="Name">Vault</string>
+        <Ref name="PrimaryPart">RBX4</Ref>
+      </Properties>
+      <Item class="Part" referent="RBX4">
+        <Properties>
+          <string name="Name">Door</string>
+          <CoordinateFrame name="CFrame"><X>0</X><Y>5</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+          <Vector3 name="size"><X>6</X><Y>10</Y><Z>1</Z></Vector3>
+          <bool name="Anchored">true</bool>
+          <BinaryString name="Tags">VmF1bHQ=</BinaryString>
+          <BinaryString name="AttributesSerialize">BAAAAAQAAABnb2xkBgAAAAAAQG9ABQAAAG93bmVyAgMAAABBbmEEAAAAZ2xvdw8AAIA/AAAAPwAAAAAEAAAAZm9udCGQAQAsAAAAcmJ4YXNzZXQ6Ly9mb250cy9mYW1pbGllcy9Tb3VyY2VTYW5zUHJvLmpzb24AAAAA</BinaryString>
+          <PhysicalProperties name="CustomPhysicalProperties"><CustomPhysics>true</CustomPhysics><Density>2</Density><Friction>0.3</Friction><Elasticity>0.5</Elasticity><FrictionWeight>1</FrictionWeight><ElasticityWeight>1</ElasticityWeight></PhysicalProperties>
+        </Properties>
+      </Item>
+      <Item class="Part" referent="RBX5">
+        <Properties>
+          <string name="Name">Safe</string>
+          <CoordinateFrame name="CFrame"><X>0</X><Y>1</Y><Z>-4</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+          <Vector3 name="size"><X>2</X><Y>2</Y><Z>2</Z></Vector3>
+          <bool name="Anchored">true</bool>
+          <BinaryString name="Tags">VmF1bHQASGVhdnk=</BinaryString>
+          <BinaryString name="AttributesSerialize">AQAAAAQAAABnb2xkBgAAAAAAAERA</BinaryString>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="BrickColorValue" referent="RBX6">
+      <Properties>
+        <string name="Name">Trim</string>
+        <BrickColor name="Value">361</BrickColor>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

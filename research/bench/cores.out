@@ -1,0 +1,64 @@
+== on Roblox, interpreted
+probe | RunService:IsRunning() | false
+probe | task.desynchronize() | stops: task.desynchronize() may only be called from a script that is a descendant of an Actor
+probe | Actor:BindToMessageParallel | stops: Calling BindToMessageParallel on an Actor is only allowed in scripts that are a descendent of that Actor
+probe | Actor:SendMessage | works
+probe | RunService.Heartbeat:ConnectParallel | stops: Function Event.ConnectParallel can only be used inside scripts
+probe | SharedTable | works
+time | SendMessage, the topic alone | 0.189 us
+time | SendMessage, a range: 5 numbers | 0.394 us
+time | SendMessage, a table of 100 numbers | 1.982 us
+time | SendMessage, a table of 1000 numbers | 17.241 us
+time | SendMessage, a table of 10000 numbers | 134.441 us
+time | SendMessage, a SharedTable of 10000 numbers | 0.332 us
+time | SendMessage, a buffer of 10000 numbers (80000 bytes) | 11.605 us
+time | BindableEvent:Fire, a number | 0.440 us
+time | BindableEvent:Fire, a table of 100 numbers | 1.949 us
+time | BindableEvent:Fire, a table of 1000 numbers | 16.881 us
+time | BindableEvent:Fire, a table of 10000 numbers | 130.139 us
+time | a BindableEvent made, parented and destroyed | 5.204 us
+time | Actor:SetAttribute | 0.933 us
+time | write a number, a table | 0.023 us
+time | write a number, a SharedTable | 0.187 us
+time | read a number, a table | 0.028 us
+time | read a number, a SharedTable | 0.077 us
+time | count up, a table | 0.031 us
+time | count up, a SharedTable | 0.141 us
+time | a SharedTable of 10000 numbers copied into a table | 538.669 us
+time | SharedTable.new from a table of 10000 numbers | 2265.019 us
+time | SharedTable.clone of 10000 numbers | 0.099 us
+time | 10000 numbers written into a buffer | 173.602 us
+time | 10000 numbers read from a buffer | 185.148 us
+time | the job: 10000 numbers squared, serial | 183.192 us
+== on Roblox, native
+probe | RunService:IsRunning() | false
+probe | task.desynchronize() | stops: task.desynchronize() may only be called from a script that is a descendant of an Actor
+probe | Actor:BindToMessageParallel | stops: Calling BindToMessageParallel on an Actor is only allowed in scripts that are a descendent of that Actor
+probe | Actor:SendMessage | works
+probe | RunService.Heartbeat:ConnectParallel | stops: Function Event.ConnectParallel can only be used inside scripts
+probe | SharedTable | works
+time | SendMessage, the topic alone | 0.224 us
+time | SendMessage, a range: 5 numbers | 0.473 us
+time | SendMessage, a table of 100 numbers | 2.218 us
+time | SendMessage, a table of 1000 numbers | 18.165 us
+time | SendMessage, a table of 10000 numbers | 148.831 us
+time | SendMessage, a SharedTable of 10000 numbers | 0.411 us
+time | SendMessage, a buffer of 10000 numbers (80000 bytes) | 11.180 us
+time | BindableEvent:Fire, a number | 0.535 us
+time | BindableEvent:Fire, a table of 100 numbers | 2.469 us
+time | BindableEvent:Fire, a table of 1000 numbers | 19.051 us
+time | BindableEvent:Fire, a table of 10000 numbers | 150.690 us
+time | a BindableEvent made, parented and destroyed | 6.225 us
+time | Actor:SetAttribute | 1.083 us
+time | write a number, a table | 0.028 us
+time | write a number, a SharedTable | 0.228 us
+time | read a number, a table | 0.032 us
+time | read a number, a SharedTable | 0.111 us
+time | count up, a table | 0.033 us
+time | count up, a SharedTable | 0.183 us
+time | a SharedTable of 10000 numbers copied into a table | 571.443 us
+time | SharedTable.new from a table of 10000 numbers | 2793.852 us
+time | SharedTable.clone of 10000 numbers | 0.186 us
+time | 10000 numbers written into a buffer | 197.080 us
+time | 10000 numbers read from a buffer | 193.769 us
+time | the job: 10000 numbers squared, serial | 204.061 us

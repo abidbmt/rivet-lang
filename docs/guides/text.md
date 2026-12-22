@@ -14,7 +14,7 @@ fn hatched(player: Player, bird: string) -> Rich {
 }
 ```
 
-A `{value}` in it is shown as itself. A string's `<`, `>`, `&` and quotes are escaped as the game runs, so a name like `<b>Bo</b>` shows as written and can't open a tag of its own. A `Rich` goes in as it is, and a number as it is. An attribute takes a value too: `color={GOLD}` writes a `Color3` as `#ffce54`.
+A `{value}` in it is shown as itself. A string's `<`, `>`, `&` and quotes are escaped as the game runs, so a name like `<b>Bo</b>` shows as written and can't open a tag of its own. A `Rich` goes in as it is, and a number as it is. An attribute takes a value too: `color={GOLD}` writes a `Color3` as `#ffce54`, and so does `color='{GOLD}'` in quotes.
 
 The tags are Roblox's: `<b>`, `<i>`, `<u>`, `<s>`, `<br/>`, `<font color size face family weight transparency>`, `<stroke color thickness transparency joins sizing>`, `<mark color transparency>`, `<uppercase>` (`<uc>`) and `<smallcaps>` (`<sc>`). Each is written in lower case and closed in the order it was opened. An attribute's value is in quotes, `size='24'`, or a `{value}`. An `&` starts an escape: `&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;`, or a character's number, `&#65;`.
 
@@ -48,6 +48,21 @@ pub fn say(player: Player, text: string) {
 ```
 
 `tell` from `rivet.note` takes a `Rich`, so `tell(player, "You bought <b>{item}</b>")` shows the item's name in bold and as written.
+
+## Rich text in chat
+
+Roblox's chat shows rich text, so what it shows is a `Rich`: a system message, `DisplaySystemMessage`, and a bubble, `DisplayBubble`, take one, and a chat message's `Text` and `PrefixText` are one. A player's `<` comes in a message's `Text` as `&lt;`, so the message goes into another `Rich` as it is. `SendAsync` takes a `string`: it sends a player's words, and Roblox escapes them.
+
+```rivet
+-- chat.rivet
+let GOLD = Color3.fromRGB(255, 219, 12)
+
+pub client remote fn leveled(name: string, level: int) {
+    let channels = TextChatService.FindFirstChild("TextChannels") ?? return
+    let general = channels.FindFirstChild("RBXGeneral") as? TextChannel ?? return
+    general.DisplaySystemMessage("<font color={GOLD}><b>{name}</b> has reached Lvl.{level}!</font>")
+}
+```
 
 ## Numbers and counts
 

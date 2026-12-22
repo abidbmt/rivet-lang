@@ -30,15 +30,27 @@ stronger, and now and then a giant.
 | [loot.rivet](loot.rivet) | Piles on the ground, each owner's share, and picking up |
 | [fight.rivet](fight.rivet) | The swing and the bow, heard on the server |
 | [looks.rivet](looks.rivet) | Each client draws each monster around its body, with its level and health |
-| [screen.rivet](screen.rivet) | Health, mana and experience, the bag, the stats, the fallen screen |
-| [world.rivet](world.rivet) | Mushtown, the forest, the spawn regions, and the day |
+| [moves.rivet](moves.rivet) | Running, jumping and stamina |
+| [skills.rivet](skills.rivet) | Regeneration and Ground Slam: mana, cooldowns, windup, and the ring each client sees |
+| [shop.rivet](shop.rivet) | Mushtown's shelf, buying and selling by the shopkeeper |
+| [screen.rivet](screen.rivet) | Health, mana and experience, stamina, the skill bar, the bag, the stats, the shop, the fallen screen |
+| [world.rivet](world.rivet) | Mushtown and its stall, the forest, the spawn regions, and the day |
 
 ```sh
 cd compiler
-cargo run -- test ../examples/vesteria            # 16 tests, off Roblox
+cargo run -- test ../examples/vesteria            # 23 tests, off Roblox
 cargo run -- test ../examples/vesteria --roblox   # and on real servers
 cargo run -- place ../examples/vesteria           # build/place.rbxl: open it in Studio and press Play
 ```
+
+## Slice 2: running, skills and the shop
+
+Hold Shift (L3 on a gamepad) to run at twice the pace and a stud more: a point of stamina a second,
+from 3. Each jump costs half a point. Out of stamina, a hero can neither run nor jump for 2 seconds;
+then it all comes back in 3. Press 1 for Regeneration (5 mana, every 10 seconds: heals everyone
+within 10 studs by 6) and 2 for Ground Slam (10 mana, every 15 seconds: the hero's own blow on every
+monster within 18 studs); each holds the hero still while they wind up. The shopkeeper at Mushtown's
+stall sells potions, food, arrows and oak gear, and buys anything from the bag at its price.
 
 ## Pains it removes
 
@@ -54,6 +66,8 @@ cargo run -- place ../examples/vesteria           # build/place.rbxl: open it in
   sends "I was hit" or doesn't. Here the server decides.
 - **41, 47, 49:** one `input struct` for every device; `ray` with `except:`; item icons in an
   `asset struct`, each id checked on Roblox.
+- **11, 46:** a skill's mana, cooldown and damage are checked on the server. The original's client
+  says which monsters a Ground Slam hit, and the server takes its word.
 - **1, 4:** the original's Chicken uses old field names, so its `maxHealth` is `nil` and it never
   spawns; `KindInfo` has no field a kind can leave out. Items' effects are an enum, `Effect`.
 
@@ -69,18 +83,25 @@ Bugs of the original, fixed here:
 - Night monsters far from everyone go at dawn; the original checks `nightBoosted` but sets
   `nightboosted`, so they never did.
 - A monster killed while every hitter is dead gives no experience; the original divides by 0.
+- Regeneration heals: the original's server half of it is empty, so it only drew its ring.
+- A skill's rank makes it stronger: the original works the stronger number out and writes it where
+  nothing reads it. Each hero has both skills at rank 1, as in the original, which has no way yet
+  to raise them, so Regeneration heals 6 and Ground Slam reaches 18 studs.
+- The shop checks the hero stands by the shopkeeper; the original's has a `todo` for it.
 
 Choices, since the original's assets and settings were never released:
 
-- Characters are Roblox's own, with the original's walk speed (18) and jump (75). The original's
-  stamina, sprint and roll come with abilities, in a later slice.
+- Characters are Roblox's own, with the original's walk speed (18) and jump (75), running and
+  stamina. The original moves its characters itself and keeps stamina on each client; here the
+  server keeps it, and a client only says when its hero jumps.
+- Ground Slam's blow is the hero's own damage, as the original's is: its listed 25 is never read.
+- Mushtown's shelf: the original keeps each shop's stock in its place files, never released.
 - Swing time, reach and arc are set here (`fight.rivet`), since they came from animations; the
   damage of each hit is the original's.
 - Anyone may take a pile after 60 seconds; the original reads that time from a configuration
   asset never released.
 - One place, so a fallen hero and a Mushtown rune go to Mushtown's spawn rather than teleport.
-- Level-up and the pufferfish's line go to chat without their colour: Rivet types
-  `DisplaySystemMessage` as a plain string, though Roblox reads rich text there.
 
-Not yet ported: abilities and classes, quests and talk, parties, guilds, trading, shops, crafting,
-professions, scrolls and name tags, pets, the other places and teleports.
+Not yet ported: classes and their skills (none of their skills was released), quests and talk (the
+release holds only a test quest and a test talk), parties, guilds, trading, crafting, professions,
+scrolls and name tags, pets, the other places and teleports.

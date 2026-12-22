@@ -1,0 +1,130 @@
+use rules.{Kind, GRAVITY, coins_text}
+use look.{item_model, SOOT, IRON, RUST, EMBER, WOOD, BRASS, LIGHT, PANEL}
+use items.{RackSpot, make_item}
+
+pub let SPAWN = Vector3(0, 3, 24)
+pub let GALLERY = Vector3(0, 27, 62)      -- the balcony a player who is down watches from
+pub let RACK_AT = Vector3(0, 0, -58)      -- the middle of the rack, on the floor
+
+-- Where automatons come in: a door in each corner of the hall.
+pub let DOORS = [
+    Vector3(-60, 0, -40),
+    Vector3(60, 0, -40),
+    Vector3(-60, 0, 40),
+    Vector3(60, 0, 40),
+]
+
+fn block(name: string, size: Vector3, at: CFrame, color: Color3, material: Enum.Material, parent: Instance) -> Part {
+    Part(
+        Name: name,
+        Size: size,
+        CFrame: at,
+        Color: color,
+        Material: material,
+        Anchored: true,
+        Parent: parent,
+    )
+}
+
+-- A furnace: a pillar of brick with a glowing mouth, which stops hands, shots and bolts.
+fn furnace(at: Vector3, parent: Instance) {
+    block("Furnace", Vector3(9, 30, 9), CFrame(at + Vector3(0, 15, 0)), RUST, .Brick, parent)
+
+    let mouth = block("Mouth", Vector3(5, 4, 0.4), CFrame(at + Vector3(0, 3, -4.6)), EMBER, .Neon, parent)
+
+    PointLight(Color: EMBER, Brightness: 3, Range: 28, Parent: mouth)
+}
+
+-- The rack: a weapon of each kind on the wall, with its price, and a spot before it that a hand
+-- grips to take one.
+fn rack(parent: Instance) {
+    block("Rack", Vector3(36, 9, 1), CFrame(RACK_AT + Vector3(0, 4.5, -1.2)), WOOD, .Wood, parent)
+
+    for (i, kind) in Kind.weapons().enumerate() {
+        let x = (i - 3) * 7
+        let at = RACK_AT + Vector3(x, 4.2, 0)
+        let shown = item_model(kind)
+        shown.PivotTo(CFrame(at) * CFrame.Angles(math.rad(90), 0, 0))
+        shown.Parent = parent
+
+        RackSpot.add(Part(
+            Name: "{kind.name()} spot",
+            Size: Vector3(2, 2, 2),
+            CFrame: CFrame(at),
+            Transparency: 1,
+            Anchored: true,
+            CanCollide: false,
+            CanQuery: false,
+            CanTouch: false,
+            Parent: parent,
+        ), kind: kind)
+
+        let price = if kind.price() == 0 { "free" } else { coins_text(kind.price()) }
+
+        block("{kind.name()} sign", Vector3(5, 1.4, 0.2), CFrame(RACK_AT + Vector3(x, 1.4, -0.6)), PANEL, .SmoothPlastic, parent) {
+            SurfaceGui(Face: .Front) {
+                TextLabel(
+                    Text: "{kind.name()}\n{price}",
+                    Size: UDim2(1, 0, 1, 0),
+                    BackgroundTransparency: 1,
+                    TextColor3: BRASS,
+                    TextScaled: true,
+                    Font: .BuilderSansBold,
+                )
+            }
+        }
+    }
+}
+
+-- The foundry: a dark hall of iron and brick, four furnaces, the rack, the doors the automatons
+-- come through, the balcony, and scrap lying about.
+pub fn build_hall() {
+    workspace.FindFirstChild("Baseplate")?.Destroy()
+    workspace.Gravity = GRAVITY
+    Lighting.ClockTime = 0
+    Lighting.Ambient = Color3.fromRGB(60, 52, 48)
+    Lighting.OutdoorAmbient = Color3.fromRGB(40, 36, 34)
+
+    let hall = Model(Name: "Foundry", Parent: workspace)
+
+    block("Floor", Vector3(140, 2, 140), CFrame(0, -1, 0), SOOT, .Concrete, hall)
+    block("North wall", Vector3(140, 40, 2), CFrame(0, 20, -71), IRON, .CorrodedMetal, hall)
+    block("South wall", Vector3(140, 40, 2), CFrame(0, 20, 71), IRON, .CorrodedMetal, hall)
+    block("West wall", Vector3(2, 40, 140), CFrame(-71, 20, 0), IRON, .CorrodedMetal, hall)
+    block("East wall", Vector3(2, 40, 140), CFrame(71, 20, 0), IRON, .CorrodedMetal, hall)
+    block("Roof", Vector3(140, 2, 140), CFrame(0, 41, 0), SOOT, .Metal, hall)
+
+    for x in [-25, 25] {
+        for z in [-25, 25] {
+            furnace(Vector3(x, 0, z), hall)
+        }
+    }
+
+    for (i, door) in DOORS.enumerate() {
+        let side = if door.X < 0 { -1 } else { 1 }
+        block("Door {i}", Vector3(1, 12, 10), CFrame(door + Vector3(side * 9.6, 6, 0)), EMBER, .Neon, hall)
+    }
+
+    block("Balcony", Vector3(40, 1, 12), CFrame(GALLERY + Vector3(0, -3.5, 2)), IRON, .DiamondPlate, hall)
+    block("Railing", Vector3(40, 3, 0.4), CFrame(GALLERY + Vector3(0, -1.5, -4)), BRASS, .Metal, hall)
+
+    SpawnLocation(
+        Name: "Start",
+        Size: Vector3(10, 1, 10),
+        CFrame: CFrame(SPAWN + Vector3(0, -3.4, 0)),
+        Color: IRON,
+        Material: .DiamondPlate,
+        Anchored: true,
+        Neutral: true,
+        Parent: hall,
+    )
+
+    block("Bench", Vector3(10, 3.2, 3), CFrame(Vector3(0, 1.6, 12)), WOOD, .Wood, hall)
+    rack(hall)
+
+    for at in [Vector3(-3, 3.6, 12), Vector3(3, 3.6, 12), Vector3(-30, 0.4, 0), Vector3(30, 0.4, 6), Vector3(10, 0.4, -30), Vector3(-14, 0.4, -20)] {
+        make_item(.Scrap, CFrame(at))
+    }
+
+    PointLight(Color: LIGHT, Brightness: 1, Range: 40, Parent: block("Lamp", Vector3(2, 1, 2), CFrame(0, 38, 0), LIGHT, .Neon, hall))
+}

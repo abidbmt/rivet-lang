@@ -38,8 +38,13 @@ pub struct Converted {
     /// Rivet's warnings on the Rivet written, each naming a form of
     /// Rivet's the code could be rewritten in, by hand: `file:line: why`.
     pub warnings: Vec<String>,
-    /// For a game read from a place file, the rest of the place, as the
-    /// files the game keeps: `place/Workspace/Map.rbxmx` and its bytes.
+    /// The rest of the place, as the files the game keeps:
+    /// `place/Workspace/Map.rbxmx` and its bytes. From a place file, every
+    /// child of a service; from a Rojo game, each model as the game has it
+    /// (`.rbxm`), or as Roblox's text format (`.rbxmx`) for one written as
+    /// JSON, a service's settings as `place/Workspace.rbxmx`, a script with
+    /// properties of its own (`Disabled`) as a model holding it, and each
+    /// empty folder.
     pub world: Vec<(String, Vec<u8>)>,
 }
 
@@ -54,6 +59,10 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
     let mut found: Vec<(Vec<String>, UnitKind, String, String)> = Vec::new();
     let mut world = Vec::new();
     let mut left: Vec<String>;
+    // A script with properties of its own goes as a model, Luau and all
+    // (`keep_models`): it is kept, and not written again as a `.luau`.
+    let mut as_model: Vec<bool> = Vec::new();
+    let mut rojo = None;
     if place::is_place(dir) {
         let read = place::read(dir)?;
         left = read.left;
@@ -69,6 +78,12 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
         }
     } else {
         let package = tree::game(dir, "game")?;
+        // Given a project file, its files are named from its folder.
+        let dir = if dir.is_file() {
+            dir.parent().unwrap_or(Path::new("."))
+        } else {
+            dir
+        };
         left = package
             .left
             .iter()
@@ -77,7 +92,9 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
             .collect();
         let mut items = Vec::new();
         collect(&package.top, &mut Vec::new(), &mut items, &mut left);
+        keep_models(&package.top, &mut Vec::new(), &mut world, &mut left)?;
         for (path, item) in items {
+            as_model.push(!item.props.is_empty());
             let kind = match item.kind {
                 Kind::Script => UnitKind::Server,
                 Kind::Local => UnitKind::Client,
@@ -91,7 +108,9 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
             });
             found.push((path, kind, item.source.clone(), file));
         }
+        rojo = Some(package);
     }
+    as_model.resize(found.len(), false);
     let mut units = Vec::new();
     let mut sources = Vec::new();
     let mut next = 0;
@@ -120,6 +139,21 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
         if keep.iter().any(|k| k.trim_matches('/') == u.path.join("/")) {
             kept.insert(i);
             why[i] = Some("kept as asked".into());
+        }
+        if as_model[i] {
+            kept.insert(i);
+            why[i] = Some("a script with properties of its own, kept as a model".into());
+        }
+        // A module no file requires by its path is found some other way,
+        // as a folder's children each required in a loop: it stays Luau,
+        // where that finds it, since a Rivet file is no module there.
+        if u.kind == UnitKind::Module
+            && !kept.contains(&i)
+            && !types.requires.values().any(|&r| r == i)
+        {
+            kept.insert(i);
+            why[i] =
+                Some("no file requires it by its path, so it stays where Luau finds it".into());
         }
     }
     // Each module a unit requires: one kept as Luau still requires it by
@@ -246,7 +280,7 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
             kept.extend(blamed);
             continue;
         }
-        let mut kept_units: Vec<usize> = kept.iter().copied().collect();
+        let mut kept_units: Vec<usize> = kept.iter().copied().filter(|&i| !as_model[i]).collect();
         kept_units.sort();
         // A script that holds others kept as Luau, or a world file, is its
         // folder's `init`, as Rojo writes it.
@@ -262,7 +296,7 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
                     inside(&p)
                 })
         };
-        let kept_files = kept_units
+        let kept_files: Vec<(String, String, String)> = kept_units
             .iter()
             .map(|&i| {
                 let u = &units[i];
@@ -290,6 +324,14 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
                 }
             })
             .collect();
+        if let Some(package) = &rojo {
+            let taken: Vec<String> = kept_files
+                .iter()
+                .map(|(p, _, _)| p.clone())
+                .chain(world.iter().map(|(p, _)| p.clone()))
+                .collect();
+            bare_folders(&package.top, &mut Vec::new(), &taken, &mut world);
+        }
         return Ok(Converted {
             files: files.into_iter().map(|(_, n, t)| (n, t)).collect(),
             kept: kept_files,
@@ -331,6 +373,125 @@ pub fn report(c: &Converted) -> String {
         out += &format!("by hand {w}\n");
     }
     out
+}
+
+/// Every instance under `item` the game keeps that isn't a plain script or
+/// folder, as a file under `place/`, by its path in the place. An instance
+/// every place has one of already, with nothing set (Rojo's `Terrain` and
+/// `StarterCharacterScripts`), is left out and named.
+fn keep_models(
+    item: &Item,
+    path: &mut Vec<String>,
+    out: &mut Vec<(String, Vec<u8>)>,
+    left: &mut Vec<String>,
+) -> Result<(), String> {
+    use crate::place::{Dom, Instance, Value};
+    let top = path.is_empty() && item.name == "game";
+    if !top {
+        path.push(item.name.clone());
+    }
+    let file = format!("place/{}", path.join("/"));
+    let api = crate::roblox::base_for(true);
+    let made_by_roblox = |class: &str| {
+        api.class(class)
+            .is_some_and(|c| !api.classes[c].creatable || api.classes[c].service)
+    };
+    match item.kind {
+        Kind::Model => {
+            let dom = &item.model.as_ref().expect("a model item holds its model").0;
+            let root = &dom.instances[dom.roots[0]];
+            let bare = root.props.iter().all(|(n, _)| n == "Name") && root.children.is_empty();
+            let from = item.file.as_ref();
+            if bare && made_by_roblox(&root.class) {
+                left.push(format!("{file}: a {} every place has", root.class));
+            } else if let Some(f) = from.filter(|f| f.extension().is_some_and(|x| x == "rbxm")) {
+                let bytes = std::fs::read(f).map_err(|e| format!("{}: {e}", f.display()))?;
+                out.push((format!("{file}.rbxm"), bytes));
+            } else {
+                out.push((
+                    format!("{file}.rbxmx"),
+                    crate::place::xml::write(dom).into_bytes(),
+                ));
+            }
+        }
+        Kind::Module | Kind::Script | Kind::Local if !item.props.is_empty() => {
+            let mut dom = Dom::default();
+            let class = item.class.as_deref().unwrap_or(item.kind.class());
+            let mut i = Instance::new(class, &item.name);
+            i.set("Source", Value::String(item.source.clone().into_bytes()));
+            for (n, v) in &item.props {
+                i.set(n, v.clone());
+            }
+            dom.add(i, None);
+            out.push((
+                format!("{file}.rbxmx"),
+                crate::place::xml::write(&dom).into_bytes(),
+            ));
+        }
+        Kind::Folder if !top && (item.class.is_some() || !item.props.is_empty()) => {
+            let class = item.class.as_deref().unwrap_or("Folder");
+            if item.props.is_empty() && made_by_roblox(class) {
+                // A service or StarterPlayerScripts with nothing set.
+            } else {
+                let mut dom = Dom::default();
+                let mut i = Instance::new(class, &item.name);
+                for (n, v) in &item.props {
+                    i.set(n, v.clone());
+                }
+                dom.add(i, None);
+                out.push((
+                    format!("{file}.rbxmx"),
+                    crate::place::xml::write(&dom).into_bytes(),
+                ));
+            }
+        }
+        _ => {}
+    }
+    for c in &item.children {
+        keep_models(c, path, out, left)?;
+    }
+    if !top {
+        path.pop();
+    }
+    Ok(())
+}
+
+/// Each folder of the game that nothing kept under `place/` makes, as an
+/// empty `Folder`: Luau finds it by its path, or puts things in it, as
+/// Traitor's `ReplicatedStorage.Assets.ReplicatedMapList`.
+fn bare_folders(
+    item: &Item,
+    path: &mut Vec<String>,
+    taken: &[String],
+    out: &mut Vec<(String, Vec<u8>)>,
+) {
+    use crate::place::{Dom, Instance};
+    let top = path.is_empty() && item.name == "game";
+    if !top {
+        path.push(item.name.clone());
+    }
+    let file = format!("place/{}", path.join("/"));
+    let made = |taken: &[String]| {
+        taken.iter().any(|t| {
+            t.strip_prefix(&file)
+                .is_some_and(|rest| rest.starts_with('/') || rest.starts_with('.'))
+        })
+    };
+    if !top && path.len() > 1 && item.kind == Kind::Folder && item.class.is_none() && !made(taken) {
+        let mut dom = Dom::default();
+        dom.add(Instance::new("Folder", &item.name), None);
+        out.push((
+            format!("{file}.rbxmx"),
+            crate::place::xml::write(&dom).into_bytes(),
+        ));
+    } else {
+        for c in &item.children {
+            bare_folders(c, path, taken, out);
+        }
+    }
+    if !top {
+        path.pop();
+    }
 }
 
 /// Every script and module under `item`, by its path in the place, leaving
