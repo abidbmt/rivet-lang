@@ -586,7 +586,8 @@ def written_again(catch, log):
     for name in catch.move_late_decisions():
         say(f"Moved into its own file: {name}")
     if not run_logged(["cargo", "test", "-q", "--manifest-path", "compiler/Cargo.toml",
-                       *[a for t in catch.WRITERS for a in ("--test", t)]], log, catch.ACCEPT):
+                       *[a for t in catch.WRITERS for a in ("--test", t)]], log,
+                      {**catch.ACCEPT, **catch.luau_env()}):
         return False
     git("add", "-A", "--", *[p for p in catch.MADE_DIRS if os.path.exists(os.path.join(ROOT, p))])
     if git("diff", "--cached", "--quiet", check=False).returncode != 0:

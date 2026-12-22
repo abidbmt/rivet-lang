@@ -19,3 +19,9 @@
            forward by the thread whose merge broke it, which land.py tells.
   undo:    easy: `land.py <number>` calls enqueue() again, and land.yml's batches
            run sh tools/check.sh before merging
+  also:    (2026-12-22) catch-up.py skips writing the compiler's files again when
+           one side of the merge changed nothing they come from (a study, a
+           decision, a tool): the other side's stand as merged, so such a merge
+           takes 2 seconds, not 4 minutes. It also writes them on the Luau the
+           merged tree names, built if it isn't yet: the daily watch's move to
+           Luau 0.751 failed in the lander, which had built 0.750 before merging.
