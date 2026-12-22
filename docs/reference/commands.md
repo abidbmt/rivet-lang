@@ -199,7 +199,7 @@ Makes each `@product` the game declares in the place's game through Open Cloud, 
 
 ### `rivet errors <project> [<versions>]`
 
-Lists the live errors of the last versions published from here, 3 unless given, from server and client logs, each Luau line named by the Rivet line it was built from.
+Lists the live errors of the last versions published from here, 3 unless given, from server and client logs, each Luau line named by the Rivet line it was built from. Before them, each server of the version that crashed or ran out of memory, with its crash dump when the key has `universe.crash-dump:read`. See [live errors](../guides/shipping.md#live-errors-by-rivet-line).
 
 ### `rivet logs <project> [<versions>]`
 
