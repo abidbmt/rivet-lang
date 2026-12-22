@@ -1,0 +1,205 @@
+let CELL = 4
+
+let PATH = [
+    Vector3(-48, 1, -40),
+    Vector3(-48, 1, 24),
+    Vector3(0, 1, 24),
+    Vector3(0, 1, -24),
+    Vector3(48, 1, -24),
+    Vector3(48, 1, 40),
+]
+
+let SPEED = 6
+let SWING = 1
+let HIT = 10
+let RANGE = 20
+let SHOT = 5
+let RELOAD = 0.6
+let STUN = 0.3
+let COUNT = 50000
+let STEPS = 60
+let RUNS = 7
+
+enum Kind {
+    Turret
+    Wall
+}
+
+struct Building {
+    kind: Kind
+    key: int
+    center: Vector3
+    health: number = 40
+    next_shot: number = 0
+}
+
+enum Goal {
+    Walking
+    Hitting(building: Building, next_swing: number)
+    Stunned(ends: number)
+}
+
+struct Enemy {
+    position: Vector3
+    next: int = 1
+    health: number = 20
+    goal: Goal = .Walking
+}
+
+let enemies: [Enemy] = []
+let buildings: [Building] = []
+let grid: [int: Building] = [:]
+var base_health = 10
+
+fn key_of(at: Vector3) -> int {
+    math.floor(at.X / CELL + 0.5) * 1000 + math.floor(at.Z / CELL + 0.5)
+}
+
+fn build(kind: Kind, at: Vector3) -> Building {
+    let key = key_of(at)
+    let spot = Vector3(math.floor(at.X / CELL + 0.5) * CELL, 0, math.floor(at.Z / CELL + 0.5) * CELL)
+    let building = Building(kind: kind, key: key, center: spot)
+    buildings.push(building)
+    grid[key] = building
+    building
+}
+
+fn step(now: number, dt: number) {
+    let reach = SPEED * dt
+
+    for enemy in enemies {
+        match enemy.goal {
+            Walking => {
+                if enemy.next > PATH.len() {
+                    base_health -= 1
+                    enemy.health = 0
+                    continue
+                }
+
+                if let building = grid[key_of(enemy.position)] {
+                    enemy.goal = .Hitting(building, next_swing: now + SWING)
+                    continue
+                }
+
+                let offset = PATH[enemy.next] - enemy.position
+
+                if offset.Magnitude <= reach {
+                    enemy.position = PATH[enemy.next]
+                    enemy.next += 1
+                } else {
+                    enemy.position += offset.Unit * reach
+                }
+            }
+            Hitting(building, next_swing) => {
+                if building.health <= 0 {
+                    enemy.goal = .Walking
+                } else if now >= next_swing {
+                    building.health -= HIT
+                    enemy.goal = .Hitting(building, next_swing: now + SWING)
+                }
+            }
+            Stunned(ends) => {
+                if now >= ends {
+                    enemy.goal = .Walking
+                }
+            }
+        }
+    }
+}
+
+fn fire(now: number) {
+    for turret in buildings {
+        if turret.kind != .Turret or now < turret.next_shot {
+            continue
+        }
+
+        for enemy in enemies {
+            if enemy.health <= 0 or (enemy.position - turret.center).Magnitude > RANGE {
+                continue
+            }
+
+            turret.next_shot = now + RELOAD
+            enemy.health -= SHOT
+            enemy.goal = .Stunned(ends: now + STUN)
+            break
+        }
+    }
+}
+
+fn world() {
+    for building in buildings {
+        grid.remove(building.key)
+    }
+
+    buildings.clear()
+    enemies.clear()
+    base_health = 10
+
+    for i in 1..20 {
+        let leg = 1 + i % 5
+        let side = if i % 2 == 0 { Vector3(12, 0, 12) } else { Vector3(-12, 0, -12) }
+        build(.Turret, (PATH[leg] + PATH[leg + 1]) / 2 + side)
+    }
+
+    var wall = build(.Wall, PATH[2])
+
+    for i in 1..6 {
+        wall = build(.Wall, PATH[2] + (PATH[3] - PATH[2]).Unit * (i * CELL))
+        wall.health = 1000000000000
+    }
+
+    for i in 1..COUNT {
+        let leg = 1 + i % 5
+        let a = PATH[leg]
+        let b = PATH[leg + 1]
+        let enemy = Enemy(position: a + (b - a) * ((i * 37 % 1000) / 1000), next: leg + 1)
+        let k = i % 8
+
+        match k {
+            5 => enemy.goal = .Hitting(wall, next_swing: 0)
+            6 => enemy.goal = .Stunned(ends: 1000000000)
+            7 => enemy.health = 0
+            _ => {}
+        }
+
+        enemies.push(enemy)
+    }
+}
+
+fn middle(times: [number]) -> number {
+    times.sort(|a, b| a < b)
+
+    times[(times.len() + 1) // 2]
+}
+
+let times: [number] = []
+
+for _ in 1..RUNS {
+    world()
+    var now = 0.0
+    let started = os.clock()
+
+    for _ in 1..STEPS {
+        now += 1 / 60
+        step(now, 1 / 60)
+        fire(now)
+    }
+
+    times.push((os.clock() - started) / STEPS)
+}
+
+var health = 0.0
+var walked = 0.0
+
+for enemy in enemies {
+    health += enemy.health
+    walked += enemy.next + enemy.position.X + enemy.position.Z
+}
+
+var shot = 0.0
+
+for building in buildings {
+    shot += building.next_shot
+}
+
+print("{math.floor(middle(times) * 1000000 + 0.5) / 1000} ms a step, anvil: health {health}, walked {walked}, shot {shot}, base {base_health}")

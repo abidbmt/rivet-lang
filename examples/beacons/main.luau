@@ -1,19 +1,19 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_top = {}
+-- Written by Anvil from main.av at -O1. Edit the Anvil file, not this one.
+local anvil_top = {}
 local Teams = game:GetService("Teams")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local rivet_thread, rivet_ring, rivet_stamp, rivet_said
+local anvil_thread, anvil_ring, anvil_stamp, anvil_said
 
 do
-	local map, files, shift = "1 0 2506 798 2522 0 2731 439 2743 0 2745 558 2753 821 2765 858 2777 3 2778 8 2779 9 2780 8 2781 10 2782 8 2783 3 2785 15 2786 22 2787 23 2788 22 2789 24 2790 22 2791 25 2792 22 2793 26 2794 22 2795 15 2798 31 2799 32 2800 31 2801 33 2802 31 2803 34 2804 31 2805 35 2806 31 2807 15 2810 40 2811 41 2812 40 2813 42 2814 40 2815 43 2816 40 2817 44 2818 40 2819 15 2821 49 2822 56 2823 57 2824 56 2825 58 2826 56 2827 59 2828 56 2829 60 2830 56 2831 49 2834 66 2835 67 2836 66 2837 68 2838 66 2839 69 2840 66 2841 70 2842 66 2843 49 2846 75 2847 76 2848 75 2849 77 2850 75 2851 78 2852 75 2853 79 2854 75 2855 49 2857 439 2862 118 2863 119 2864 120 2865 121 2868 123 2869 124 2874 127 2875 128 2878 127 2880 132 2881 133 2882 134 2885 137 2888 134 2890 141 2891 142 2892 141 2894 146 2895 147 2896 148 2897 149 2898 150 2903 154 2904 155 2905 154 2907 158 2908 159 2909 158 2911 163 2912 164 2913 165 2915 166 2916 167 2917 168 2918 169 2919 168 2921 179 2922 180 2923 179 2925 193 2926 194 2931 198 2932 199 2948 198 2950 203 2951 204 2952 205 2955 208 2956 209 2959 212 2960 209 2962 216 2963 217 2966 216 2968 220 2969 221 2970 220 2972 225 2973 226 2974 227 2977 230 2978 231 2981 234 2982 231 2984 237 2985 238 2986 237 2988 248 2989 249 2990 248 2992 371 2993 372 2994 373 2995 374 2996 375 2997 376 2998 377 2999 378 3000 379 3001 380 3003 382 3004 383 3005 384 3006 383 3007 385 3008 383 3009 382 3011 389 3012 390 3013 389 3015 394 3016 395 3017 396 3018 395 3019 397 3020 395 3021 398 3022 395 3023 399 3024 395 3025 394 3027 403 3028 404 3029 405 3030 404 3031 406 3032 404 3033 407 3034 404 3035 408 3036 404 3037 403 3039 416 3040 452 3041 453 3042 454 3043 455 3044 456 3045 459 3046 460 3047 461 3048 462 3049 463 3051 466 3052 467 3053 468 3054 467 3055 469 3056 467 3057 466 3059 473 3060 474 3061 473 3063 477 3064 478 3065 477 3067 481 3068 482 3070 484 3071 485 3081 486 3085 490 3086 486 3088 493 3089 494 3090 495 3091 496 3095 500 3096 496 3098 503 3099 504 3115 503 3117 507 3118 508 3120 510 3121 511 3122 512 3126 516 3127 512 3129 520 3130 521 3132 523 3134 524 3135 525 3136 526 3137 527 3138 528 3139 529 3141 530 3150 531 3151 532 3152 533 3153 534 3154 523 3156 537 3158 538 3159 539 3161 540 3170 541 3171 537 3174 545 3175 546 3178 547 3183 548 3185 549 3194 550 3195 546 3197 553 3200 556 3201 557 3202 558 3203 559 3204 560 3205 561 3206 562 3207 563 3208 564 3209 565 3210 566 3211 569 3214 572 3215 573 3216 574 3217 575 3218 576 3219 577 3220 578 3221 579 3222 580 3223 583 3226 586 3227 587 3229 588 3230 589 3231 590 3232 591 3233 592 3234 593 3235 594 3236 595 3237 587 3239 598 3241 599 3242 600 3243 601 3244 602 3245 603 3246 604 3247 605 3248 606 3249 607 3250 598 3252 610 3253 611 3254 612 3257 616 3258 617 3260 619 3262 620 3263 621 3264 622 3265 623 3266 624 3267 625 3268 626 3269 619 3271 629 3272 630 3274 631 3275 632 3276 633 3277 634 3278 635 3279 636 3280 637 3281 630 3284 641 3285 642 3286 644 3287 645 3288 646 3289 647 3290 648 3291 649 3292 650 3294 652 3295 653 3299 654 3301 655 3302 656 3303 657 3304 658 3305 659 3306 660 3307 661 3308 662 3309 654 3313 653 3316 644 3318 667 3320 668 3321 669 3322 670 3323 671 3324 672 3325 673 3326 674 3327 667 3330 679 3331 680 3332 681 3335 684 3336 685 3337 686 3338 687 3342 692 3343 693 3349 694 3352 698 3353 699 3356 701 3357 702 3358 703 3362 742 3364 746 3365 747 3366 748 3372 750 3376 759 3377 760 3379 762 3383 763 3390 764 3393 765 3397 769 3399 762 3403 772 3404 762 3406 777 3407 778 3408 779 3410 781 3411 782 3417 783 3419 785 3420 786 3421 787 3425 791 3430 792 3431 791 3433 798 3443 799 3455 802 3468 818 3490 820 3496 821 3497 823 3500 824 3501 825 3502 826 3505 829 3506 831 3509 832 3510 833 3513 836 3515 837 3517 838 3518 839 3521 842 3522 844 3525 845 3526 846 3529 849 3531 850 3533 851 3535 852 3538 819 3541 855 3563 857 3569 858 3571 860 3572 861 3574 862 3575 863 3578 866 3579 868 3582 869 3583 870 3586 873 3588 874 3590 875 3592 876 3595 856 3598 880 3620 882 3626 884 3627 885 3628 886 3631 889 3635 881 3638 893 3639 895 3641 896 3643 897 3646 905 3648 906 3651 909 3652 910 3659 909 3661 942 3662 943 3668 944 3669 943 3671 948 3672 949 3674 951 3675 952 3681 954 3682 955 3686 959 3687 955 3689 963 3690 964 3703 965 3709 966 3710 967 3711 969 3714 970 3717 973 3718 974 3721 977 3722 979 3725 980 3729 983 3730 984 3733 985 3737 988 3743 990 3746 991 3749 994 3750 995 3756 996 3759 997 3761 998 3764 1001 3765 1002 3768 1003 3771 1006 3772 1007 3773 1009 3776 1010 3780 1014 3781 1015 3784 1016 3787 1019 3788 1020 3789 1022 3792 1023 3795 1026 3796 1027 3797 1028 3801 1033 3802 1034 3804 1035 3808 1037 3809 1038 3810 1039 3812 1041 3813 1042 3814 1043 3815 1044 3818 1047 3821 1051 3822 1052 3823 1053 3827 1095 3828 1096 3829 1097 3830 1098 3831 1099 3833 1101 3834 1102 3835 1103 3836 1104 3841 1109 3842 1110 3843 1112 3844 1123 3847 1126 3848 1127 3849 1126 3851 1130 3852 1131 3853 1130 3855 1135 3856 1136 3857 1137 3858 1138 3862 1140 3863 1141 3864 1142 3865 1143 3867 1145 3868 1146 3873 1151 3874 1152 3875 1153 3877 1155 3878 1156 3883 1161 3884 1162 3885 1163 3887 1165 3888 1166 3893 1171 3894 1172 3904 1173 3907 1176 3927 1177 3929 1179 3930 1180 3935 1185 3936 1186 3937 1187 3939 1189 3940 1190 3943 1193 3946 1202 3947 1203 3948 1204 3949 1205 3953 1207 3954 1208 3955 1209 3956 1210 3959 1213 3960 1214 3964 1218 3965 1219 3966 1220 3967 1221 3970 1224 3971 1225 3975 1229 3976 1230 3977 1231 3978 1232 3981 1235 3982 1236 3986 1240 3987 1241 3997 1242 4000 1245 4001 1246 4002 1247 4005 1250 4007 1252 4008 1253 4009 1254 4012 1257 4016 1262 4017 1263 4018 1264 4019 1265 4022 1266 4023 1267 4025 1269 4026 1270 4028 1272 4032 1276 4049 1278 4050 1279 4051 1280 4054 1283 4055 1284 4056 1285 4060 1289 4061 1290 4062 1291 4065 1294 4067 1296 4068 1297 4069 1298 4073 1387 4075 1410 4076 1412 4077 1413 4080 1416 4086 1417 4092 1418 4098 1419 4111 1420 4112 1421 4118 1422 4119 1423 4121 1425 4122 1426 4125 1429 4127 1431 4128 1432 4131 1435 4133 1436 4135 1438 4136 1439 4137 1440 4140 1443 4145 1444 4149 1411 4165 1457 4166 1459 4167 1460 4170 1463 4176 1464 4182 1465 4188 1466 4201 1467 4203 1469 4204 1470 4207 1473 4209 1475 4210 1476 4213 1479 4216 1481 4217 1482 4219 1483 4221 1484 4223 1485 4227 1458 4239 1489 4240 1490 4241 1491 4242 1492 4245 1496 4246 1497 4247 1499 4248 1500 4249 1501 4250 1502 4251 1503 4252 1504 4253 1505 4254 1506 4255 1507 4256 1508 4257 1509 4258 1510 4260 1513 4267 1515 4268 1516 4272 1521 4273 1522 4274 1523 4284 1524 4287 1527 4300 1528 4303 1531 4306 1535 4307 1536 4308 1537 4309 1539 4310 1540 4311 1541 4312 1542 4313 1543 4314 1544 4315 1545 4317 1547 4318 1548 4320 1549 4321 1550 4322 1551 4323 1552 4324 1553 4325 1554 4326 1555 4327 1556 4328 1548 4332 1539 4333 1560 4335 1562 4336 1563 4338 1565 4339 1566 4340 1567 4341 1568 4347 1569 4348 1570 4351 1573 4355 1578 4356 1579 4387 1580 4401 1579 4403 1583 4404 1584 4405 1585 4409 1594 4410 1595 4411 1596 4414 1599 4415 1600 4416 1601 4418 1603 4419 1604 4420 1605 4421 1606 4426 1657 4428 1658 4430 1659 4433 1661 4455 1663 4461 1665 4462 1666 4467 1662 4470 1670 4471 1672 4477 1674 4478 1675 4483 1671 4495 1679 4496 1681 4502 1683 4503 1684 4508 1680 4523 1688 4525 1690 4526 1691 4528 1693 4529 1694 4539 1695 4543 1699 4544 1695 4546 1702 4547 1703 4549 1705 4550 1706 4560 1707 4564 1711 4565 1707 4567 1714 4568 1715 4570 1717 4571 1718 4577 1719 4583 1721 4588 1731 4589 1721 4591 1734 4592 1735 4593 1736 4595 1738 4596 1739 4598 1741 4599 1742 4600 1743 4604 1747 4605 1743 4607 1751 4608 1752 4609 1753 4615 1754 4616 1755 4618 1756 4619 1757 4623 1761 4624 1762 4626 1763 4627 1764 4628 1765 4629 1766 4632 1768 4633 1769 4646 1770 4652 1771 4653 1772 4656 1774 4657 1775 4661 1777 4665 1780 4666 1788 4670 1792 4671 1793 4672 1794 4673 1795 4674 1796 4675 1797 4677 1798 4678 1799 4680 1800 4684 1802 4685 1803 4688 1806 4689 1807 4692 1810 4693 1811 4694 1812 4695 1813 4696 1814 4697 1815 4700 1818 4701 1819 4702 1820 4704 1821 4705 1822 4707 1823 4710 1825 4711 1826 4712 1827 4714 1829 4715 1830 4718 1833 4720 1835 4721 1836 4726 1840 4727 1841 4732 1848 4733 1849 4735 1850 4737 1851 4739 1852 4741 1853 4747 2064 4748 2065 4749 2064 4751 2074 4752 2075 4753 2076 4754 2077 4757 2078 4760 2081 4763 2078 4765 2086 4766 2087 4767 2088 4770 2087 4772 2092 4773 2093 4774 2092 4776 2685 4778 2687 4779 2688 4782 0", {"rules.rivet", 0, "look.rivet", 368, "arena.rivet", 410, "rivet/note.rivet", 718, "rivet/hits.rivet", 732, "fighter.rivet", 793, "combat.rivet", 898, "rivet/round.rivet", 1036, "shots.rivet", 1055, "weapons.rivet", 1378, "rivet/prelude.rivet", 1587, "round.rivet", 1609, "shop.rivet", 1854, "rivet/time.rivet", 2062, "screen.rivet", 2094, "main.rivet", 2681}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 2506 798 2522 0 2731 439 2743 0 2745 558 2753 821 2765 858 2777 3 2778 8 2779 9 2780 8 2781 10 2782 8 2783 3 2785 15 2786 22 2787 23 2788 22 2789 24 2790 22 2791 25 2792 22 2793 26 2794 22 2795 15 2798 31 2799 32 2800 31 2801 33 2802 31 2803 34 2804 31 2805 35 2806 31 2807 15 2810 40 2811 41 2812 40 2813 42 2814 40 2815 43 2816 40 2817 44 2818 40 2819 15 2821 49 2822 56 2823 57 2824 56 2825 58 2826 56 2827 59 2828 56 2829 60 2830 56 2831 49 2834 66 2835 67 2836 66 2837 68 2838 66 2839 69 2840 66 2841 70 2842 66 2843 49 2846 75 2847 76 2848 75 2849 77 2850 75 2851 78 2852 75 2853 79 2854 75 2855 49 2857 439 2862 118 2863 119 2864 120 2865 121 2868 123 2869 124 2874 127 2875 128 2878 127 2880 132 2881 133 2882 134 2885 137 2888 134 2890 141 2891 142 2892 141 2894 146 2895 147 2896 148 2897 149 2898 150 2903 154 2904 155 2905 154 2907 158 2908 159 2909 158 2911 163 2912 164 2913 165 2915 166 2916 167 2917 168 2918 169 2919 168 2921 179 2922 180 2923 179 2925 193 2926 194 2931 198 2932 199 2948 198 2950 203 2951 204 2952 205 2955 208 2956 209 2959 212 2960 209 2962 216 2963 217 2966 216 2968 220 2969 221 2970 220 2972 225 2973 226 2974 227 2977 230 2978 231 2981 234 2982 231 2984 237 2985 238 2986 237 2988 248 2989 249 2990 248 2992 371 2993 372 2994 373 2995 374 2996 375 2997 376 2998 377 2999 378 3000 379 3001 380 3003 382 3004 383 3005 384 3006 383 3007 385 3008 383 3009 382 3011 389 3012 390 3013 389 3015 394 3016 395 3017 396 3018 395 3019 397 3020 395 3021 398 3022 395 3023 399 3024 395 3025 394 3027 403 3028 404 3029 405 3030 404 3031 406 3032 404 3033 407 3034 404 3035 408 3036 404 3037 403 3039 416 3040 452 3041 453 3042 454 3043 455 3044 456 3045 459 3046 460 3047 461 3048 462 3049 463 3051 466 3052 467 3053 468 3054 467 3055 469 3056 467 3057 466 3059 473 3060 474 3061 473 3063 477 3064 478 3065 477 3067 481 3068 482 3070 484 3071 485 3081 486 3085 490 3086 486 3088 493 3089 494 3090 495 3091 496 3095 500 3096 496 3098 503 3099 504 3115 503 3117 507 3118 508 3120 510 3121 511 3122 512 3126 516 3127 512 3129 520 3130 521 3132 523 3134 524 3135 525 3136 526 3137 527 3138 528 3139 529 3141 530 3150 531 3151 532 3152 533 3153 534 3154 523 3156 537 3158 538 3159 539 3161 540 3170 541 3171 537 3174 545 3175 546 3178 547 3183 548 3185 549 3194 550 3195 546 3197 553 3200 556 3201 557 3202 558 3203 559 3204 560 3205 561 3206 562 3207 563 3208 564 3209 565 3210 566 3211 569 3214 572 3215 573 3216 574 3217 575 3218 576 3219 577 3220 578 3221 579 3222 580 3223 583 3226 586 3227 587 3229 588 3230 589 3231 590 3232 591 3233 592 3234 593 3235 594 3236 595 3237 587 3239 598 3241 599 3242 600 3243 601 3244 602 3245 603 3246 604 3247 605 3248 606 3249 607 3250 598 3252 610 3253 611 3254 612 3257 616 3258 617 3260 619 3262 620 3263 621 3264 622 3265 623 3266 624 3267 625 3268 626 3269 619 3271 629 3272 630 3274 631 3275 632 3276 633 3277 634 3278 635 3279 636 3280 637 3281 630 3284 641 3285 642 3286 644 3287 645 3288 646 3289 647 3290 648 3291 649 3292 650 3294 652 3295 653 3299 654 3301 655 3302 656 3303 657 3304 658 3305 659 3306 660 3307 661 3308 662 3309 654 3313 653 3316 644 3318 667 3320 668 3321 669 3322 670 3323 671 3324 672 3325 673 3326 674 3327 667 3330 679 3331 680 3332 681 3335 684 3336 685 3337 686 3338 687 3342 692 3343 693 3349 694 3352 698 3353 699 3356 701 3357 702 3358 703 3362 742 3364 746 3365 747 3366 748 3372 750 3376 759 3377 760 3379 762 3383 763 3390 764 3393 765 3397 769 3399 762 3403 772 3404 762 3406 777 3407 778 3408 779 3410 781 3411 782 3417 783 3419 785 3420 786 3421 787 3425 791 3430 792 3431 791 3433 798 3443 799 3455 802 3468 818 3490 820 3496 821 3497 823 3500 824 3501 825 3502 826 3505 829 3506 831 3509 832 3510 833 3513 836 3515 837 3517 838 3518 839 3521 842 3522 844 3525 845 3526 846 3529 849 3531 850 3533 851 3535 852 3538 819 3541 855 3563 857 3569 858 3571 860 3572 861 3574 862 3575 863 3578 866 3579 868 3582 869 3583 870 3586 873 3588 874 3590 875 3592 876 3595 856 3598 880 3620 882 3626 884 3627 885 3628 886 3631 889 3635 881 3638 893 3639 895 3641 896 3643 897 3646 905 3648 906 3651 909 3652 910 3659 909 3661 942 3662 943 3668 944 3669 943 3671 948 3672 949 3674 951 3675 952 3681 954 3682 955 3686 959 3687 955 3689 963 3690 964 3703 965 3709 966 3710 967 3711 969 3714 970 3717 973 3718 974 3721 977 3722 979 3725 980 3729 983 3730 984 3733 985 3737 988 3743 990 3746 991 3749 994 3750 995 3756 996 3759 997 3761 998 3764 1001 3765 1002 3768 1003 3771 1006 3772 1007 3773 1009 3776 1010 3780 1014 3781 1015 3784 1016 3787 1019 3788 1020 3789 1022 3792 1023 3795 1026 3796 1027 3797 1028 3801 1033 3802 1034 3804 1035 3808 1037 3809 1038 3810 1039 3812 1041 3813 1042 3814 1043 3815 1044 3818 1047 3821 1051 3822 1052 3823 1053 3827 1095 3828 1096 3829 1097 3830 1098 3831 1099 3833 1101 3834 1102 3835 1103 3836 1104 3841 1109 3842 1110 3843 1112 3844 1123 3847 1126 3848 1127 3849 1126 3851 1130 3852 1131 3853 1130 3855 1135 3856 1136 3857 1137 3858 1138 3862 1140 3863 1141 3864 1142 3865 1143 3867 1145 3868 1146 3873 1151 3874 1152 3875 1153 3877 1155 3878 1156 3883 1161 3884 1162 3885 1163 3887 1165 3888 1166 3893 1171 3894 1172 3904 1173 3907 1176 3927 1177 3929 1179 3930 1180 3935 1185 3936 1186 3937 1187 3939 1189 3940 1190 3943 1193 3946 1202 3947 1203 3948 1204 3949 1205 3953 1207 3954 1208 3955 1209 3956 1210 3959 1213 3960 1214 3964 1218 3965 1219 3966 1220 3967 1221 3970 1224 3971 1225 3975 1229 3976 1230 3977 1231 3978 1232 3981 1235 3982 1236 3986 1240 3987 1241 3997 1242 4000 1245 4001 1246 4002 1247 4005 1250 4007 1252 4008 1253 4009 1254 4012 1257 4016 1262 4017 1263 4018 1264 4019 1265 4022 1266 4023 1267 4025 1269 4026 1270 4028 1272 4032 1276 4049 1278 4050 1279 4051 1280 4054 1283 4055 1284 4056 1285 4060 1289 4061 1290 4062 1291 4065 1294 4067 1296 4068 1297 4069 1298 4073 1387 4075 1410 4076 1412 4077 1413 4080 1416 4086 1417 4092 1418 4098 1419 4111 1420 4112 1421 4118 1422 4119 1423 4121 1425 4122 1426 4125 1429 4127 1431 4128 1432 4131 1435 4133 1436 4135 1438 4136 1439 4137 1440 4140 1443 4145 1444 4149 1411 4165 1457 4166 1459 4167 1460 4170 1463 4176 1464 4182 1465 4188 1466 4201 1467 4203 1469 4204 1470 4207 1473 4209 1475 4210 1476 4213 1479 4216 1481 4217 1482 4219 1483 4221 1484 4223 1485 4227 1458 4239 1489 4240 1490 4241 1491 4242 1492 4245 1496 4246 1497 4247 1499 4248 1500 4249 1501 4250 1502 4251 1503 4252 1504 4253 1505 4254 1506 4255 1507 4256 1508 4257 1509 4258 1510 4260 1513 4267 1515 4268 1516 4272 1521 4273 1522 4274 1523 4284 1524 4287 1527 4300 1528 4303 1531 4306 1535 4307 1536 4308 1537 4309 1539 4310 1540 4311 1541 4312 1542 4313 1543 4314 1544 4315 1545 4317 1547 4318 1548 4320 1549 4321 1550 4322 1551 4323 1552 4324 1553 4325 1554 4326 1555 4327 1556 4328 1548 4332 1539 4333 1560 4335 1562 4336 1563 4338 1565 4339 1566 4340 1567 4341 1568 4347 1569 4348 1570 4351 1573 4355 1578 4356 1579 4387 1580 4401 1579 4403 1583 4404 1584 4405 1585 4409 1594 4410 1595 4411 1596 4414 1599 4415 1600 4416 1601 4418 1603 4419 1604 4420 1605 4421 1606 4426 1657 4428 1658 4430 1659 4433 1661 4455 1663 4461 1665 4462 1666 4467 1662 4470 1670 4471 1672 4477 1674 4478 1675 4483 1671 4495 1679 4496 1681 4502 1683 4503 1684 4508 1680 4523 1688 4525 1690 4526 1691 4528 1693 4529 1694 4539 1695 4543 1699 4544 1695 4546 1702 4547 1703 4549 1705 4550 1706 4560 1707 4564 1711 4565 1707 4567 1714 4568 1715 4570 1717 4571 1718 4577 1719 4583 1721 4588 1731 4589 1721 4591 1734 4592 1735 4593 1736 4595 1738 4596 1739 4598 1741 4599 1742 4600 1743 4604 1747 4605 1743 4607 1751 4608 1752 4609 1753 4615 1754 4616 1755 4618 1756 4619 1757 4623 1761 4624 1762 4626 1763 4627 1764 4628 1765 4629 1766 4632 1768 4633 1769 4646 1770 4652 1771 4653 1772 4656 1774 4657 1775 4661 1777 4665 1780 4666 1788 4670 1792 4671 1793 4672 1794 4673 1795 4674 1796 4675 1797 4677 1798 4678 1799 4680 1800 4684 1802 4685 1803 4688 1806 4689 1807 4692 1810 4693 1811 4694 1812 4695 1813 4696 1814 4697 1815 4700 1818 4701 1819 4702 1820 4704 1821 4705 1822 4707 1823 4710 1825 4711 1826 4712 1827 4714 1829 4715 1830 4718 1833 4720 1835 4721 1836 4726 1840 4727 1841 4732 1848 4733 1849 4735 1850 4737 1851 4739 1852 4741 1853 4747 2064 4748 2065 4749 2064 4751 2074 4752 2075 4753 2076 4754 2077 4757 2078 4760 2081 4763 2078 4765 2086 4766 2087 4767 2088 4770 2087 4772 2092 4773 2093 4774 2092 4776 2685 4778 2687 4779 2688 4782 0", {"rules.av", 0, "look.av", 368, "arena.av", 410, "anvil/note.av", 718, "anvil/hits.av", 732, "fighter.av", 793, "combat.av", 898, "anvil/round.av", 1036, "shots.av", 1055, "weapons.av", 1378, "anvil/prelude.av", 1587, "round.av", 1609, "shop.av", 1854, "anvil/time.av", 2062, "screen.av", 2094, "main.av", 2681}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -53,7 +53,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -92,15 +92,15 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- The last calls the server heard, for a stop to name. `anvil_stamp` is
 	-- the frame's clock in ms times 4096, and a row holds it plus the
-	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- remote's number. `anvil_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
 	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
 	-- point and part (`a`). An input struct's press, release or change
 	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
-	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+	anvil_said, anvil_stamp = {}, os.clock() * 1000 // 1 * 4096
 
 	do
 		local first = table.create(4, false)
@@ -112,11 +112,11 @@ do
 		end
 
 		row[1] = first
-		rivet_ring = first
+		anvil_ring = first
 	end
 
 	game:GetService("RunService").Heartbeat:Connect(function()
-		rivet_stamp = os.clock() * 1000 // 1 * 4096
+		anvil_stamp = os.clock() * 1000 // 1 * 4096
 	end)
 
 	local function said(v: any, how: any): string
@@ -142,7 +142,7 @@ do
 	-- A call of remote `n` as a stop writes it, from what came with it: the
 	-- player, the call's number when `numbered`, then the values.
 	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
-		local remote = rivet_said[n]
+		local remote = anvil_said[n]
 		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
 		local first = 1
 
@@ -163,7 +163,7 @@ do
 		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -182,7 +182,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -239,7 +239,7 @@ do
 					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
 
-				local rows, row, now = {}, rivet_ring, os.clock()
+				local rows, row, now = {}, anvil_ring, os.clock()
 
 				for _ = 1, 12 do
 					if row[2] then
@@ -267,7 +267,7 @@ do
 	end
 end
 
-local function rivet_run(f: (...any) -> (), ...)
+local function anvil_run(f: (...any) -> (), ...)
 	local ok, message = pcall(f, ...)
 
 	if not ok then
@@ -275,11 +275,11 @@ local function rivet_run(f: (...any) -> (), ...)
 	end
 end
 
-local function rivet_whole(f: string, ...): never
+local function anvil_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
 
-local function rivet_sort(list: { any }, before: (any, any) -> boolean)
+local function anvil_sort(list: { any }, before: (any, any) -> boolean)
 	local n = #list
 
 	for lo = 1, n, 16 do
@@ -331,27 +331,27 @@ local function rivet_sort(list: { any }, before: (any, any) -> boolean)
 	end
 end
 
-local rivet_rich
+local anvil_rich
 
 do
 	local escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
 
-	function rivet_rich(text: string): string
+	function anvil_rich(text: string): string
 		return (string.gsub(text, "[&<>\"']", escapes))
 	end
 end
 
-local rivet_owned = setmetatable({}, { __mode = "k" })
+local anvil_owned = setmetatable({}, { __mode = "k" })
 
-local function rivet_until<T>(item: T, owner: Instance): T
-	local bag = rivet_owned[owner]
+local function anvil_until<T>(item: T, owner: Instance): T
+	local bag = anvil_owned[owner]
 
 	if bag == nil then
 		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
-		rivet_owned[owner] = bag
+		anvil_owned[owner] = bag
 
 		owner.Destroying:Connect(function()
-			rivet_owned[owner] = nil
+			anvil_owned[owner] = nil
 
 			for _, connection in bag.connections do
 				connection:Disconnect()
@@ -374,12 +374,12 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	return item
 end
 
-local rivet_tied = 0
-local rivet_lives = {}
-rivet_lives.__index = rivet_lives
-local rivet_weak = { __mode = "k" }
+local anvil_tied = 0
+local anvil_lives = {}
+anvil_lives.__index = anvil_lives
+local anvil_weak = { __mode = "k" }
 
-local function rivet_untie(item: any)
+local function anvil_untie(item: any)
 	if type(item) == "thread" then
 		if not pcall(task.cancel, item) then
 			task.defer(task.cancel, item)
@@ -391,11 +391,11 @@ local function rivet_untie(item: any)
 	end
 end
 
-local function rivet_tie<T>(item: T, life: any): T
+local function anvil_tie<T>(item: T, life: any): T
 	local items = life.items
 
 	if items == true then
-		rivet_untie(item)
+		anvil_untie(item)
 
 		if type(item) == "thread" then
 			return coroutine.create(function() end) :: any
@@ -434,37 +434,37 @@ local function rivet_tie<T>(item: T, life: any): T
 		local a, b = life.a, life.b
 
 		if a then
-			rivet_tied += 1
-			items[a] = rivet_tied
+			anvil_tied += 1
+			items[a] = anvil_tied
 			life.a = false
 		end
 
 		if b then
-			rivet_tied += 1
-			items[b] = rivet_tied
+			anvil_tied += 1
+			items[b] = anvil_tied
 			life.b = false
 		end
 	end
 
-	rivet_tied += 1
+	anvil_tied += 1
 
 	if type(item) == "thread" then
 		local threads = life.threads
 
 		if not threads then
-			threads = setmetatable({}, rivet_weak)
+			threads = setmetatable({}, anvil_weak)
 			life.threads = threads
 		end
 
-		threads[item] = rivet_tied
+		threads[item] = anvil_tied
 	else
-		items[item] = rivet_tied
+		items[item] = anvil_tied
 	end
 
 	return item
 end
 
-local function rivet_loose(life: any, item: any)
+local function anvil_loose(life: any, item: any)
 	local items = life.items
 
 	if items then
@@ -478,11 +478,11 @@ local function rivet_loose(life: any, item: any)
 	end
 end
 
-local function rivet_last_first(x: any, y: any): boolean
+local function anvil_last_first(x: any, y: any): boolean
 	return x[1] > y[1]
 end
 
-local function rivet_life_end(life: any)
+local function anvil_life_end(life: any)
 	local items = life.items
 
 	if items == true then
@@ -493,8 +493,8 @@ local function rivet_life_end(life: any)
 	local up = life.up
 
 	if up then
-		if getmetatable(up) == rivet_lives then
-			rivet_loose(up, life)
+		if getmetatable(up) == anvil_lives then
+			anvil_loose(up, life)
 		else
 			up:Disconnect()
 		end
@@ -507,7 +507,7 @@ local function rivet_life_end(life: any)
 			if type(b) == "table" then
 				b:Disconnect()
 			else
-				rivet_untie(b)
+				anvil_untie(b)
 			end
 		end
 
@@ -515,7 +515,7 @@ local function rivet_life_end(life: any)
 			if type(a) == "table" then
 				a:Disconnect()
 			else
-				rivet_untie(a)
+				anvil_untie(a)
 			end
 		end
 
@@ -536,65 +536,65 @@ local function rivet_life_end(life: any)
 		end
 	end
 
-	table.sort(ending, rivet_last_first)
+	table.sort(ending, anvil_last_first)
 
 	for _, e in ending do
-		rivet_untie(e[2])
+		anvil_untie(e[2])
 	end
 end
 
-rivet_lives.Disconnect = rivet_life_end
+anvil_lives.Disconnect = anvil_life_end
 
-function rivet_lives.Connect(life: any, f: () -> ()): any
-	rivet_tie(f, life)
+function anvil_lives.Connect(life: any, f: () -> ()): any
+	anvil_tie(f, life)
 
 	return {
 		Disconnect = function()
-			rivet_loose(life, f)
+			anvil_loose(life, f)
 		end,
 	}
 end
 
-local function rivet_life(within: any?): any
-	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+local function anvil_life(within: any?): any
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, anvil_lives)
 
 	if within == nil then
 		return life
 	end
 
-	if getmetatable(within) == rivet_lives then
+	if getmetatable(within) == anvil_lives then
 		life.up = within
-		rivet_tie(life, within)
+		anvil_tie(life, within)
 	else
 		life.up = within.Destroying:Connect(function()
-			rivet_life_end(life)
+			anvil_life_end(life)
 		end)
 	end
 
 	return life
 end
 
-local rivet_in_players = game:GetService("Players")
-local rivet_in_list = {}
-local rivet_in_waits = {}
+local anvil_in_players = game:GetService("Players")
+local anvil_in_list = {}
+local anvil_in_waits = {}
 
-local function rivet_in_come(player: Player)
-	rivet_in_waits[player] = nil
+local function anvil_in_come(player: Player)
+	anvil_in_waits[player] = nil
 
-	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+	if player.Parent == nil or table.find(anvil_in_list, player) ~= nil then
 		return
 	end
 
-	table.insert(rivet_in_list, player)
+	table.insert(anvil_in_list, player)
 end
 
-local function rivet_in_join(player: Player)
-	if rivet_in_waits[player] ~= nil then
+local function anvil_in_join(player: Player)
+	if anvil_in_waits[player] ~= nil then
 		return
 	end
 
 	if player.Presence == Enum.PlayerPresence.Connected then
-		rivet_in_come(player)
+		anvil_in_come(player)
 		return
 	end
 
@@ -603,39 +603,39 @@ local function rivet_in_join(player: Player)
 	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
 		if player.Presence == Enum.PlayerPresence.Connected then
 			watch:Disconnect()
-			rivet_in_come(player)
+			anvil_in_come(player)
 		end
 	end)
 
-	rivet_in_waits[player] = watch
+	anvil_in_waits[player] = watch
 end
 
-rivet_in_players.PlayerAdded:Connect(rivet_in_join)
+anvil_in_players.PlayerAdded:Connect(anvil_in_join)
 
-rivet_in_players.PlayerRemoving:Connect(function(player: Player)
-	local watch = rivet_in_waits[player]
+anvil_in_players.PlayerRemoving:Connect(function(player: Player)
+	local watch = anvil_in_waits[player]
 
 	if watch ~= nil then
-		rivet_in_waits[player] = nil
+		anvil_in_waits[player] = nil
 		watch:Disconnect()
 	end
 
-	local i = table.find(rivet_in_list, player)
+	local i = table.find(anvil_in_list, player)
 
 	if i ~= nil then
-		table.remove(rivet_in_list, i)
+		table.remove(anvil_in_list, i)
 	end
 end)
 
-for _, player in rivet_in_players:GetPlayers() do
-	rivet_in_join(player)
+for _, player in anvil_in_players:GetPlayers() do
+	anvil_in_join(player)
 end
 
-local function rivet_playing(): { Player }
-	return table.clone(rivet_in_list)
+local function anvil_playing(): { Player }
+	return table.clone(anvil_in_list)
 end
 
-local function rivet_same(a: any, b: any): boolean
+local function anvil_same(a: any, b: any): boolean
 	if a == b then
 		return true
 	elseif type(a) ~= "table" or type(b) ~= "table" then
@@ -643,7 +643,7 @@ local function rivet_same(a: any, b: any): boolean
 	end
 
 	for k, v in a do
-		if not rivet_same(v, b[k]) then
+		if not anvil_same(v, b[k]) then
 			return false
 		end
 	end
@@ -657,11 +657,11 @@ local function rivet_same(a: any, b: any): boolean
 	return true
 end
 
-local rivet_syncs = {}
-local rivet_sync_due = {}
-local rivet_sync_going = false
+local anvil_syncs = {}
+local anvil_sync_due = {}
+local anvil_sync_going = false
 
-local function rivet_sync_copy(v: any): any
+local function anvil_sync_copy(v: any): any
 	if type(v) ~= "table" then
 		return v
 	end
@@ -669,48 +669,48 @@ local function rivet_sync_copy(v: any): any
 	local out = {}
 
 	for k, x in v do
-		out[k] = rivet_sync_copy(x)
+		out[k] = anvil_sync_copy(x)
 	end
 
 	return out
 end
 
-local function rivet_sync_send()
-	rivet_sync_going = false
+local function anvil_sync_send()
+	anvil_sync_going = false
 
-	for s in rivet_sync_due do
+	for s in anvil_sync_due do
 		local v = s.get()
 
-		if not rivet_same(v, s.sent) then
-			s.sent = rivet_sync_copy(v)
+		if not anvil_same(v, s.sent) then
+			s.sent = anvil_sync_copy(v)
 			s.all(v)
 		end
 	end
 
-	table.clear(rivet_sync_due)
+	table.clear(anvil_sync_due)
 end
 
-local function rivet_synced(i: number)
-	local s = rivet_syncs[i]
+local function anvil_synced(i: number)
+	local s = anvil_syncs[i]
 
 	if s == nil then
 		return
 	end
 
-	rivet_sync_due[s] = true
+	anvil_sync_due[s] = true
 
-	if not rivet_sync_going then
-		rivet_sync_going = true
-		task.defer(rivet_sync_send)
+	if not anvil_sync_going then
+		anvil_sync_going = true
+		task.defer(anvil_sync_send)
 	end
 end
 
-local function rivet_sync(get: () -> any, all: (any) -> (), one: (Player, any) -> ())
-	local s = { get = get, all = all, sent = rivet_sync_copy(get()) }
-	local first = rivet_sync_copy(s.sent)
+local function anvil_sync(get: () -> any, all: (any) -> (), one: (Player, any) -> ())
+	local s = { get = get, all = all, sent = anvil_sync_copy(get()) }
+	local first = anvil_sync_copy(s.sent)
 
 	game:GetService("Players").PlayerAdded:Connect(function(player)
-		if not rivet_same(s.sent, first) then
+		if not anvil_same(s.sent, first) then
 			one(player, s.sent)
 		end
 	end)
@@ -718,20 +718,20 @@ local function rivet_sync(get: () -> any, all: (any) -> (), one: (Player, any) -
 	return s
 end
 
-local rivet_scope: { any }? = nil
+local anvil_scope: { any }? = nil
 
-type RivetSet = {
+type AnvilSet = {
 	list: { (any?, string?) -> () },
 	live: { [(any?, string?) -> ()]: boolean },
 	dead: number,
 	one: ((any?, string?) -> ())?,
 }
 
-local function rivet_set(): RivetSet
+local function anvil_set(): AnvilSet
 	return { list = {}, live = {}, dead = 0, one = nil }
 end
 
-local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+local function anvil_show_each(set: AnvilSet, item: any?, field: string?)
 	local list, live = set.list, set.live
 
 	for j = 1, #list do
@@ -744,18 +744,18 @@ local function rivet_show_each(set: RivetSet, item: any?, field: string?)
 end
 
 -- Small enough that Luau writes it in place at -O2.
-local function rivet_show(set: RivetSet, item: any?, field: string?)
+local function anvil_show(set: AnvilSet, item: any?, field: string?)
 	local one = set.one
 
 	if one ~= nil then
 		one(item, field)
 	else
-		rivet_show_each(set, item, field)
+		anvil_show_each(set, item, field)
 	end
 end
 
 -- What follows several of the changes runs once.
-local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
+local function anvil_show_sets(item: any?, field: string?, ...: AnvilSet)
 	local ran = {}
 
 	for i = 1, select("#", ...) do
@@ -774,7 +774,7 @@ local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
 end
 
 -- A set with one function runs it alone, with no walk.
-local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
+local function anvil_join(sets: { AnvilSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		table.insert(set.list, show)
 		set.live[show] = true
@@ -782,7 +782,7 @@ local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
 	end
 end
 
-local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
+local function anvil_leave(sets: { AnvilSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		if set.live[show] then
 			set.live[show] = nil
@@ -814,25 +814,25 @@ local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 	end
 end
 
-local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+local function anvil_follow(instance: Instance, show: () -> (), ...: AnvilSet)
 	show()
 	local sets = { ... }
-	rivet_join(sets, show)
+	anvil_join(sets, show)
 
 	local function stop()
-		rivet_leave(sets, show)
+		anvil_leave(sets, show)
 	end
 
 	-- A block that takes its Instance away stops it at once: Destroying may
 	-- come later, after a change it can no longer read.
-	if rivet_scope ~= nil then
-		table.insert(rivet_scope, stop)
+	if anvil_scope ~= nil then
+		table.insert(anvil_scope, stop)
 	end
 
-	rivet_until({ Disconnect = stop }, instance)
+	anvil_until({ Disconnect = stop }, instance)
 end
 
-local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
+local function anvil_remake(owner: Instance, body: () -> (), ...: AnvilSet)
 	local sets = { ... }
 	local made, inner = {}, {}
 
@@ -843,10 +843,10 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 			before[child] = true
 		end
 
-		local outer = rivet_scope
-		rivet_scope = inner
+		local outer = anvil_scope
+		anvil_scope = inner
 		local ok, err = pcall(body)
-		rivet_scope = outer
+		anvil_scope = outer
 
 		if not ok then
 			error(err, 0)
@@ -880,21 +880,21 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	end
 
 	local function stop()
-		rivet_leave(sets, show)
+		anvil_leave(sets, show)
 		clear()
 	end
 
-	rivet_join(sets, show)
+	anvil_join(sets, show)
 	run()
 
-	if rivet_scope ~= nil then
-		table.insert(rivet_scope, stop)
+	if anvil_scope ~= nil then
+		table.insert(anvil_scope, stop)
 	end
 
-	rivet_until({ Disconnect = stop }, owner)
+	anvil_until({ Disconnect = stop }, owner)
 end
 
-local rivet_shows = {
+local anvil_shows = {
 	false,
 	false,
 	false,
@@ -914,27 +914,27 @@ local rivet_shows = {
 	false,
 	false,
 	false,
-	rivet_set(), -- Fighter.kills
+	anvil_set(), -- Fighter.kills
 	false,
 	false,
-	rivet_set(), -- Fighter.wins
-	false,
-	false,
-	false,
+	anvil_set(), -- Fighter.wins
 	false,
 	false,
 	false,
 	false,
 	false,
 	false,
-	rivet_set(), -- Beacon.hp
-	rivet_set(), -- Relay.side
-	rivet_set(), -- Relay.hp
+	false,
+	false,
+	false,
+	anvil_set(), -- Beacon.hp
+	anvil_set(), -- Relay.side
+	anvil_set(), -- Relay.hp
 }
 
-local rivet_tags = game:GetService("CollectionService")
+local anvil_tags = game:GetService("CollectionService")
 
-local function rivet_tag(i: Instance, tag: string, ...: any): any
+local function anvil_tag(i: Instance, tag: string, ...: any): any
 	for k = 1, select("#", ...), 2 do
 		local name, value = select(k, ...)
 		i:SetAttribute(name, value)
@@ -944,7 +944,7 @@ local function rivet_tag(i: Instance, tag: string, ...: any): any
 	return i
 end
 
-local function rivet_as_tag(i: Instance?, tag: string, class: string): any
+local function anvil_as_tag(i: Instance?, tag: string, class: string): any
 	if i ~= nil and i:HasTag(tag) and i:IsA(class) then
 		return i
 	end
@@ -952,10 +952,10 @@ local function rivet_as_tag(i: Instance?, tag: string, class: string): any
 	return nil
 end
 
-local function rivet_tagged(tag: string, class: string): { any }
+local function anvil_tagged(tag: string, class: string): { any }
 	local out = {}
 
-	for _, i in rivet_tags:GetTagged(tag) do
+	for _, i in anvil_tags:GetTagged(tag) do
 		if i:IsA(class) then
 			table.insert(out, i)
 		end
@@ -964,11 +964,11 @@ local function rivet_tagged(tag: string, class: string): { any }
 	return out
 end
 
-local function rivet_tag_signal(tag: string, class: string, added: boolean)
+local function anvil_tag_signal(tag: string, class: string, added: boolean)
 	return {
 		Connect = function(_, f)
 			if not added then
-				return rivet_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
+				return anvil_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
 					if i:IsA(class) then
 						f(i)
 					end
@@ -984,13 +984,13 @@ local function rivet_tag_signal(tag: string, class: string, added: boolean)
 				end
 			end
 
-			local gone = rivet_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
+			local gone = anvil_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
 				seen[i] = nil
 			end)
 
-			local came = rivet_tags:GetInstanceAddedSignal(tag):Connect(run)
+			local came = anvil_tags:GetInstanceAddedSignal(tag):Connect(run)
 
-			for _, i in rivet_tags:GetTagged(tag) do
+			for _, i in anvil_tags:GetTagged(tag) do
 				task.spawn(run, i)
 			end
 
@@ -1004,7 +1004,7 @@ local function rivet_tag_signal(tag: string, class: string, added: boolean)
 	}
 end
 
-local function rivet_watch_tag(tag: string, class: string, attribute: string?, set: any)
+local function anvil_watch_tag(tag: string, class: string, attribute: string?, set: any)
 	local seen = setmetatable({}, { __mode = "k" })
 
 	local function watch(i: Instance)
@@ -1013,35 +1013,35 @@ local function rivet_watch_tag(tag: string, class: string, attribute: string?, s
 		end
 
 		if attribute == nil then
-			rivet_show(set)
+			anvil_show(set)
 		elseif not seen[i] then
 			seen[i] = true
 
 			i:GetAttributeChangedSignal(attribute):Connect(function()
-				rivet_show(set)
+				anvil_show(set)
 			end)
 		end
 	end
 
-	rivet_tags:GetInstanceAddedSignal(tag):Connect(watch)
+	anvil_tags:GetInstanceAddedSignal(tag):Connect(watch)
 
 	if attribute == nil then
-		rivet_tags:GetInstanceRemovedSignal(tag):Connect(watch)
+		anvil_tags:GetInstanceRemovedSignal(tag):Connect(watch)
 	else
-		for _, i in rivet_tags:GetTagged(tag) do
+		for _, i in anvil_tags:GetTagged(tag) do
 			watch(i)
 		end
 	end
 end
 
-rivet_watch_tag("Beacon", "BasePart", "hp", rivet_shows[33])
-rivet_watch_tag("Relay", "BasePart", "side", rivet_shows[34])
-rivet_watch_tag("Relay", "BasePart", "hp", rivet_shows[35])
-local rivet_names_Side = {"Red", "Blue"}
+anvil_watch_tag("Beacon", "BasePart", "hp", anvil_shows[33])
+anvil_watch_tag("Relay", "BasePart", "side", anvil_shows[34])
+anvil_watch_tag("Relay", "BasePart", "hp", anvil_shows[35])
+local anvil_names_Side = {"Red", "Blue"}
 
-local function rivet_Beacon_side(i: Instance): any
+local function anvil_Beacon_side(i: Instance): any
 	local v = i:GetAttribute("side")
-	local c = if type(v) == "string" then table.find(rivet_names_Side, v) else nil
+	local c = if type(v) == "string" then table.find(anvil_names_Side, v) else nil
 
 	if c ~= nil then
 		return c - 1
@@ -1050,7 +1050,7 @@ local function rivet_Beacon_side(i: Instance): any
 	return 0
 end
 
-local function rivet_Beacon_hp(i: Instance): any
+local function anvil_Beacon_hp(i: Instance): any
 	local v = i:GetAttribute("hp")
 
 	if type(v) == "number" and v // 1 == v and v * 0 == 0 then
@@ -1060,9 +1060,9 @@ local function rivet_Beacon_hp(i: Instance): any
 	return 1000
 end
 
-local function rivet_Relay_side(i: Instance): any
+local function anvil_Relay_side(i: Instance): any
 	local v = i:GetAttribute("side")
-	local c = if type(v) == "string" then table.find(rivet_names_Side, v) else nil
+	local c = if type(v) == "string" then table.find(anvil_names_Side, v) else nil
 
 	if c ~= nil then
 		return c - 1
@@ -1071,7 +1071,7 @@ local function rivet_Relay_side(i: Instance): any
 	return 0
 end
 
-local function rivet_Relay_hp(i: Instance): any
+local function anvil_Relay_hp(i: Instance): any
 	local v = i:GetAttribute("hp")
 
 	if type(v) == "number" and v // 1 == v and v * 0 == 0 then
@@ -1081,9 +1081,9 @@ local function rivet_Relay_hp(i: Instance): any
 	return 300
 end
 
-local function rivet_Turret_side(i: Instance): any
+local function anvil_Turret_side(i: Instance): any
 	local v = i:GetAttribute("side")
-	local c = if type(v) == "string" then table.find(rivet_names_Side, v) else nil
+	local c = if type(v) == "string" then table.find(anvil_names_Side, v) else nil
 
 	if c ~= nil then
 		return c - 1
@@ -1092,7 +1092,7 @@ local function rivet_Turret_side(i: Instance): any
 	return 0
 end
 
-local function rivet_Turret_hp(i: Instance): any
+local function anvil_Turret_hp(i: Instance): any
 	local v = i:GetAttribute("hp")
 
 	if type(v) == "number" and v // 1 == v and v * 0 == 0 then
@@ -1102,7 +1102,7 @@ local function rivet_Turret_hp(i: Instance): any
 	return 80
 end
 
-local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+local function anvil_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
@@ -1115,7 +1115,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 			if c == nil or not c:IsA(kind) then
 				return nil
 			end
-		elseif rivet_as_kids(c, kind) == nil then
+		elseif anvil_as_kids(c, kind) == nil then
 			return nil
 		end
 	end
@@ -1123,7 +1123,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	return x
 end
 
-local function rivet_child_sure(x: Instance, name: string, ...): Instance
+local function anvil_child_sure(x: Instance, name: string, ...): Instance
 	local c = x:FindFirstChild(name)
 
 	if c == nil then
@@ -1133,9 +1133,9 @@ local function rivet_child_sure(x: Instance, name: string, ...): Instance
 	return c
 end
 
-local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
+local anvil_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 
-local function rivet_is_Character(x: Instance?, class: boolean?)
+local function anvil_is_Character(x: Instance?, class: boolean?)
 	if x == nil or class ~= false and not x:IsA("Model") then
 		return nil, nil, nil
 	end
@@ -1155,65 +1155,65 @@ local function rivet_is_Character(x: Instance?, class: boolean?)
 	return x, c1, c2
 end
 
-local rivet_remotes = Instance.new("Folder")
-rivet_remotes.Name = "RivetRemotes"
+local anvil_remotes = Instance.new("Folder")
+anvil_remotes.Name = "AnvilRemotes"
 local remote_tell = Instance.new("RemoteEvent")
 remote_tell.Name = "tell"
-remote_tell.Parent = rivet_remotes
+remote_tell.Parent = anvil_remotes
 local remote_buy_weapon = Instance.new("RemoteEvent")
 remote_buy_weapon.Name = "buy_weapon"
-remote_buy_weapon.Parent = rivet_remotes
+remote_buy_weapon.Parent = anvil_remotes
 local remote_buy_ability = Instance.new("RemoteEvent")
 remote_buy_ability.Name = "buy_ability"
-remote_buy_ability.Parent = rivet_remotes
+remote_buy_ability.Parent = anvil_remotes
 local remote_hold = Instance.new("RemoteEvent")
 remote_hold.Name = "hold"
-remote_hold.Parent = rivet_remotes
+remote_hold.Parent = anvil_remotes
 local remote_fell = Instance.new("RemoteEvent")
 remote_fell.Name = "fell"
-remote_fell.Parent = rivet_remotes
+remote_fell.Parent = anvil_remotes
 local remote_shots_flew = Instance.new("RemoteEvent")
 remote_shots_flew.Name = "shots_flew"
-remote_shots_flew.Parent = rivet_remotes
+remote_shots_flew.Parent = anvil_remotes
 local remote_shots_landed = Instance.new("RemoteEvent")
 remote_shots_landed.Name = "shots_landed"
-remote_shots_landed.Parent = rivet_remotes
+remote_shots_landed.Parent = anvil_remotes
 local remote_ring = Instance.new("RemoteEvent")
 remote_ring.Name = "ring"
-remote_ring.Parent = rivet_remotes
+remote_ring.Parent = anvil_remotes
 local remote_fire = Instance.new("RemoteEvent")
 remote_fire.Name = "fire"
-remote_fire.Parent = rivet_remotes
+remote_fire.Parent = anvil_remotes
 local remote_use_ability = Instance.new("RemoteEvent")
 remote_use_ability.Name = "use_ability"
-remote_use_ability.Parent = rivet_remotes
+remote_use_ability.Parent = anvil_remotes
 local remote_pick = Instance.new("RemoteEvent")
 remote_pick.Name = "pick"
-remote_pick.Parent = rivet_remotes
+remote_pick.Parent = anvil_remotes
 local remote_pick_any = Instance.new("RemoteEvent")
 remote_pick_any.Name = "pick_any"
-remote_pick_any.Parent = rivet_remotes
+remote_pick_any.Parent = anvil_remotes
 local remote_set_ready = Instance.new("RemoteEvent")
 remote_set_ready.Name = "set_ready"
-remote_set_ready.Parent = rivet_remotes
+remote_set_ready.Parent = anvil_remotes
 local remote_synced_red_kills = Instance.new("RemoteEvent")
 remote_synced_red_kills.Name = "synced_red_kills"
-remote_synced_red_kills.Parent = rivet_remotes
+remote_synced_red_kills.Parent = anvil_remotes
 local remote_synced_blue_kills = Instance.new("RemoteEvent")
 remote_synced_blue_kills.Name = "synced_blue_kills"
-remote_synced_blue_kills.Parent = rivet_remotes
+remote_synced_blue_kills.Parent = anvil_remotes
 local remote_synced_round = Instance.new("RemoteEvent")
 remote_synced_round.Name = "synced_round"
-remote_synced_round.Parent = rivet_remotes
+remote_synced_round.Parent = anvil_remotes
 local remote_synced_board = Instance.new("RemoteEvent")
 remote_synced_board.Name = "synced_board"
-remote_synced_board.Parent = rivet_remotes
+remote_synced_board.Parent = anvil_remotes
 local remote_synced_results = Instance.new("RemoteEvent")
 remote_synced_results.Name = "synced_results"
-remote_synced_results.Parent = rivet_remotes
-rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+remote_synced_results.Parent = anvil_remotes
+anvil_remotes.Parent = game:GetService("ReplicatedStorage")
 
-local function rivet_limit(per_second: number): (Player) -> boolean
+local function anvil_limit(per_second: number): (Player) -> boolean
 	local most = math.max(per_second, 1)
 	local buckets = {}
 
@@ -1243,16 +1243,16 @@ local function rivet_limit(per_second: number): (Player) -> boolean
 	end
 end
 
-local remote_buy_weapon_limit = rivet_limit(4)
-local remote_buy_ability_limit = rivet_limit(4)
-local remote_hold_limit = rivet_limit(6)
-local remote_fire_limit = rivet_limit(12)
-local remote_use_ability_limit = rivet_limit(4)
-local remote_pick_limit = rivet_limit(4)
-local remote_pick_any_limit = rivet_limit(4)
-local remote_set_ready_limit = rivet_limit(4)
-local rivet_readuint, rivet_readint
-local rivet_pack, rivet_unpack = {}, {}
+local remote_buy_weapon_limit = anvil_limit(4)
+local remote_buy_ability_limit = anvil_limit(4)
+local remote_hold_limit = anvil_limit(6)
+local remote_fire_limit = anvil_limit(12)
+local remote_use_ability_limit = anvil_limit(4)
+local remote_pick_limit = anvil_limit(4)
+local remote_pick_any_limit = anvil_limit(4)
+local remote_set_ready_limit = anvil_limit(4)
+local anvil_readuint, anvil_readint
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -1377,9 +1377,9 @@ do
 		return nil, at
 	end
 
-	rivet_readuint, rivet_readint = readuint, readint
+	anvil_readuint, anvil_readint = readuint, readint
 
-	function rivet_unpack.buy_weapon(b, x)
+	function anvil_unpack.buy_weapon(b, x)
 		if type(b) ~= "buffer" then
 			return false
 		end
@@ -1398,7 +1398,7 @@ do
 		return true, a1
 	end
 
-	function rivet_unpack.buy_ability(b, x)
+	function anvil_unpack.buy_ability(b, x)
 		if type(b) ~= "buffer" then
 			return false
 		end
@@ -1417,7 +1417,7 @@ do
 		return true, a1
 	end
 
-	function rivet_unpack.hold(b, x)
+	function anvil_unpack.hold(b, x)
 		if type(b) ~= "buffer" then
 			return false
 		end
@@ -1436,7 +1436,7 @@ do
 		return true, a1
 	end
 
-	function rivet_pack.fell(a1)
+	function anvil_pack.fell(a1)
 		local at = 0
 		at = str(at, a1.by)
 		at = str(at, a1.who)
@@ -1451,7 +1451,7 @@ do
 		return taken(at)
 	end
 
-	@native function rivet_pack.shots_flew(a1)
+	@native function anvil_pack.shots_flew(a1)
 		local at = 0
 		local l1 = a1
 		local n4 = #l1
@@ -1480,7 +1480,7 @@ do
 		return taken(at)
 	end
 
-	@native function rivet_pack.shots_landed(a1)
+	@native function anvil_pack.shots_landed(a1)
 		local at = 0
 		local l1 = a1
 		local n4 = #l1
@@ -1506,7 +1506,7 @@ do
 		return taken(at)
 	end
 
-	function rivet_unpack.pick(b, x)
+	function anvil_unpack.pick(b, x)
 		if type(b) ~= "buffer" then
 			return false
 		end
@@ -1525,19 +1525,19 @@ do
 		return true, a1
 	end
 
-	function rivet_pack.synced_red_kills(a1)
+	function anvil_pack.synced_red_kills(a1)
 		local at = 0
 		at = int(at, a1)
 		return taken(at)
 	end
 
-	function rivet_pack.synced_blue_kills(a1)
+	function anvil_pack.synced_blue_kills(a1)
 		local at = 0
 		at = int(at, a1)
 		return taken(at)
 	end
 
-	function rivet_pack.synced_round(a1)
+	function anvil_pack.synced_round(a1)
 		local at = 0
 		buffer.writeu8(out, at, a1.stage)
 		buffer.writef64(out, at + 1, a1.ends)
@@ -1549,7 +1549,7 @@ do
 		return taken(at)
 	end
 
-	@native function rivet_pack.synced_board(a1)
+	@native function anvil_pack.synced_board(a1)
 		local at = 0
 		local l1 = a1
 		local n4 = #l1
@@ -1574,7 +1574,7 @@ do
 		return taken(at)
 	end
 
-	@native function rivet_pack.synced_results(a1)
+	@native function anvil_pack.synced_results(a1)
 		local at = 0
 
 		if a1.winner == nil then
@@ -1619,7 +1619,7 @@ end
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
-local function rivet_decode(shape: any, raw: any): (boolean, any)
+local function anvil_decode(shape: any, raw: any): (boolean, any)
 	if type(shape) == "string" then
 		if shape == "int" then
 			return type(raw) == "number" and raw // 1 == raw and raw * 0 == 0, raw
@@ -1663,7 +1663,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 			return true, nil
 		end
 
-		return rivet_decode(shape.maybe, raw)
+		return anvil_decode(shape.maybe, raw)
 	elseif type(raw) ~= "table" then
 		return false, nil
 	elseif shape.list then
@@ -1671,7 +1671,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		local out = {}
 
 		for _, item in ipairs(raw) do
-			local fits, value = rivet_decode(shape.list, item)
+			local fits, value = anvil_decode(shape.list, item)
 
 			if fits and value ~= nil then
 				table.insert(out, value)
@@ -1683,8 +1683,8 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		local out = {}
 
 		for k, item in raw do
-			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
-			local fits, value = rivet_decode(shape.map, item)
+			local key_fits, key = anvil_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
+			local fits, value = anvil_decode(shape.map, item)
 
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -1701,9 +1701,9 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 			local fits, value
 
 			if item == true then
-				fits, value = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
+				fits, value = anvil_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			elseif item ~= false then
-				fits, value = rivet_decode(shape.key, item)
+				fits, value = anvil_decode(shape.key, item)
 			end
 
 			if fits and value ~= nil then
@@ -1725,7 +1725,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 			v = raw[field[4]]
 		end
 
-		local fits, value = rivet_decode(field[2], v)
+		local fits, value = anvil_decode(field[2], v)
 
 		if fits then
 			out[field[1]] = value
@@ -1741,7 +1741,7 @@ end
 
 -- The JSON a data store keeps for a value. A number that is NaN or infinite,
 -- or a string that is not UTF-8, gives false: the save leaves it out.
-local function rivet_encode(shape: any, v: any): (boolean, any)
+local function anvil_encode(shape: any, v: any): (boolean, any)
 	if type(shape) == "string" then
 		if shape == "int" or shape == "number" then
 			return v * 0 == 0, v
@@ -1771,12 +1771,12 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			return true, nil
 		end
 
-		return rivet_encode(shape.maybe, v)
+		return anvil_encode(shape.maybe, v)
 	elseif shape.list then
 		local out = {}
 
 		for _, item in v do
-			local fits, value = rivet_encode(shape.list, item)
+			local fits, value = anvil_encode(shape.list, item)
 
 			if not fits then
 				return false, nil
@@ -1790,7 +1790,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		local out = {}
 
 		for k, item in v do
-			local fits, value = rivet_encode(shape.map, item)
+			local fits, value = anvil_encode(shape.map, item)
 
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
@@ -1817,7 +1817,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	local out = {}
 
 	for _, field in shape.fields do
-		local fits, value = rivet_encode(field[2], v[field[1]])
+		local fits, value = anvil_encode(field[2], v[field[1]])
 
 		if not fits then
 			return false, nil
@@ -1829,16 +1829,16 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	return true, out
 end
 
-local rivet_sending = false
-local rivet_changed = {}
+local anvil_sending = false
+local anvil_changed = {}
 
 -- Each marked record goes to its player: only the fields that differ from
 -- what that player was sent last, and the names of optional fields now nil
 -- under "-nil", a key no field can have. Nothing goes when nothing differs.
-local function rivet_send()
-	rivet_sending = false
+local function anvil_send()
+	anvil_sending = false
 
-	for saved in rivet_changed do
+	for saved in anvil_changed do
 		local all = saved.changed_all
 		saved.changed_all = false
 
@@ -1866,9 +1866,9 @@ local function rivet_send()
 							any = true
 						end
 					else
-						local fits, value = rivet_encode(field[2], v)
+						local fits, value = anvil_encode(field[2], v)
 
-						if fits and (first or not rivet_same(last[name], value)) then
+						if fits and (first or not anvil_same(last[name], value)) then
 							out[name] = value
 							last[name] = value
 							any = true
@@ -1885,10 +1885,10 @@ local function rivet_send()
 		table.clear(saved.changed)
 	end
 
-	table.clear(rivet_changed)
+	table.clear(anvil_changed)
 end
 
-local function rivet_dirty(saved: any, record: any?)
+local function anvil_dirty(saved: any, record: any?)
 	if saved.remote == nil then
 		return
 	end
@@ -1899,45 +1899,45 @@ local function rivet_dirty(saved: any, record: any?)
 		saved.changed[record] = true
 	end
 
-	rivet_changed[saved] = true
+	anvil_changed[saved] = true
 
-	if not rivet_sending then
-		rivet_sending = true
-		task.defer(rivet_send)
+	if not anvil_sending then
+		anvil_sending = true
+		task.defer(anvil_send)
 	end
 end
 
 -- Each struct a client reads as `.mine` has a RemoteEvent, by its name, in
 -- one Folder.
-local rivet_mirrors = nil
+local anvil_mirrors = nil
 
-local function rivet_mirror_remote(name: string): RemoteEvent
-	if rivet_mirrors == nil then
-		rivet_mirrors = Instance.new("Folder")
-		rivet_mirrors.Name = "RivetSaved"
-		rivet_mirrors.Parent = game:GetService("ReplicatedStorage")
+local function anvil_mirror_remote(name: string): RemoteEvent
+	if anvil_mirrors == nil then
+		anvil_mirrors = Instance.new("Folder")
+		anvil_mirrors.Name = "AnvilSaved"
+		anvil_mirrors.Parent = game:GetService("ReplicatedStorage")
 	end
 
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = name
-	remote.Parent = rivet_mirrors
+	remote.Parent = anvil_mirrors
 	return remote
 end
 
-local function rivet_mirror_kind(kind: any, name: string, fields: { any })
+local function anvil_mirror_kind(kind: any, name: string, fields: { any })
 	kind.fields = fields
 	kind.saves = kind.of
 	kind.changed = {}
 	kind.sent = setmetatable({}, { __mode = "k" })
 	kind.changed_all = false
-	kind.remote = rivet_mirror_remote(name)
+	kind.remote = anvil_mirror_remote(name)
 
 	kind.added:Connect(function(_, record)
-		rivet_dirty(kind, record)
+		anvil_dirty(kind, record)
 	end)
 end
 
-local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirror: any, touched: (() -> ())?)
+local function anvil_saved(name: string, fresh: () -> any, fields: { any }, mirror: any, touched: (() -> ())?)
 	local handlers = {}
 
 	return {
@@ -1972,7 +1972,7 @@ local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirr
 	}
 end
 
-local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }?, play: any?)
+local function anvil_saved_start(kinds: { any }, products: { [number]: { any } }?, play: any?)
 	local Players = game:GetService("Players")
 	local DataStoreService = game:GetService("DataStoreService")
 	local HttpService = game:GetService("HttpService")
@@ -2071,7 +2071,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 
 	local function trade_store()
 		if trades == nil then
-			trades = open("RivetTrades")
+			trades = open("AnvilTrades")
 		end
 
 		return trades
@@ -2116,7 +2116,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			store(saved):UpdateAsync("player_" .. player.UserId, function(data, info)
 				local meta = if info then info:GetMetadata() else {}
 
-				if meta.rivet_lock ~= session.lock then
+				if meta.anvil_lock ~= session.lock then
 					lost = true
 					return nil
 				end
@@ -2124,7 +2124,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				lost, left_out = false, 0
 				local out = if type(data) == "table" then data else {}
 
-				-- A trade not yet marked in RivetTrades is written as if it
+				-- A trade not yet marked in AnvilTrades is written as if it
 				-- hadn't happened; once marked, with what it changed as it
 				-- was before, which a load reads unless the trade is done.
 				local trade = session.trade
@@ -2138,7 +2138,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 					elseif v == nil then
 						out[field[1]] = nil
 					else
-						local fits, value = rivet_encode(field[2], v)
+						local fits, value = anvil_encode(field[2], v)
 
 						if fits then
 							out[field[1]] = value
@@ -2153,14 +2153,14 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				end
 
 				-- The purchases given, newest last, so none is given twice.
-				out.rivet_receipts = if #session.bought > 0 then table.clone(session.bought) else nil
+				out.anvil_receipts = if #session.bought > 0 then table.clone(session.bought) else nil
 
-				out.rivet_trade = if trade ~= nil and trade.marked
+				out.anvil_trade = if trade ~= nil and trade.marked
 					then { id = trade.id, before = trade.before, cleared = trade.cleared }
 					else nil
 
 				if last then
-					meta.rivet_lock = nil
+					meta.anvil_lock = nil
 				end
 
 				return out, { player.UserId }, meta
@@ -2252,7 +2252,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			ok, err = attempt(function()
 				store(saved):UpdateAsync(key, function(data, info)
 					local meta = if info then info:GetMetadata() else {}
-					local held = meta.rivet_lock
+					local held = meta.anvil_lock
 					blocked, taken = false, false
 
 					if held ~= nil and held ~= lock then
@@ -2268,7 +2268,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 					end
 
 					raw = data
-					meta.rivet_lock = lock
+					meta.anvil_lock = lock
 					return (if data == nil then {} else data), { player.UserId }, meta
 				end)
 			end, at)
@@ -2288,7 +2288,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 
 		-- A save that holds a trade: done, or still pending and undone now,
 		-- so the server that started it can't finish it after this one read.
-		local held = if ok and type(raw) == "table" then raw.rivet_trade else nil
+		local held = if ok and type(raw) == "table" then raw.anvil_trade else nil
 
 		if type(held) == "table" and type(held.id) == "string" then
 			local status, changed = nil, false
@@ -2339,8 +2339,8 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		crash.sessions[session] = true
 
 		if ok then
-			if type(raw) == "table" and type(raw.rivet_receipts) == "table" then
-				for _, id in raw.rivet_receipts do
+			if type(raw) == "table" and type(raw.anvil_receipts) == "table" then
+				for _, id in raw.anvil_receipts do
 					if type(id) == "string" and not session.receipts[id] then
 						session.receipts[id] = true
 						table.insert(session.bought, id)
@@ -2357,7 +2357,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 					end
 
 					if v ~= nil then
-						local fits, value = rivet_decode(field[2], v)
+						local fits, value = anvil_decode(field[2], v)
 
 						if fits then
 							record[field[1]] = value
@@ -2503,7 +2503,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	end)
 end
 
-local Fighter = rivet_saved("Fighter", function()
+local Fighter = anvil_saved("Fighter", function()
 	return {wins = 0, kills = 0, coins = 0, losses = 0, deaths = 0, guns = {[0] = 1}, powers = {[0] = true}, weapon = 0, ability = 0, packs = 0}
 end, {
 	{"wins", "int", nil},
@@ -2516,13 +2516,13 @@ end, {
 	{"weapon", {cases = {"Blaster", "Scatter", "Lance", "Mortar"}}, nil},
 	{"ability", {cases = {"Dash", "Shield", "Mend", "Turret"}}, nil},
 	{"packs", "int", nil},
-}, rivet_dirty)
+}, anvil_dirty)
 
-Fighter.remote = rivet_mirror_remote("Fighter")
-local rivet_joined = {}
-local rivet_per_players = {}
+Fighter.remote = anvil_mirror_remote("Fighter")
+local anvil_joined = {}
+local anvil_per_players = {}
 
-local function rivet_per_player(fresh: () -> any, keys: { string }, life: { string }?)
+local function anvil_per_player(fresh: () -> any, keys: { string }, life: { string }?)
 	local handlers = {}
 	local kind = { of = {}, fresh = fresh, keys = keys }
 
@@ -2550,7 +2550,7 @@ local function rivet_per_player(fresh: () -> any, keys: { string }, life: { stri
 		Connect = function(_, f)
 			table.insert(handlers, f)
 
-			for _, p in rivet_joined do
+			for _, p in anvil_joined do
 				local x = kind.of[p]
 
 				if x ~= nil then
@@ -2571,18 +2571,18 @@ local function rivet_per_player(fresh: () -> any, keys: { string }, life: { stri
 	}
 
 	kind.handlers = handlers
-	table.insert(rivet_per_players, kind)
+	table.insert(anvil_per_players, kind)
 	return kind
 end
 
-local function rivet_join(p: Player)
-	if table.find(rivet_joined, p) ~= nil then
+local function anvil_join(p: Player)
+	if table.find(anvil_joined, p) ~= nil then
 		return
 	end
 
-	table.insert(rivet_joined, p)
+	table.insert(anvil_joined, p)
 
-	for _, kind in rivet_per_players do
+	for _, kind in anvil_per_players do
 		local x = kind.fresh()
 		kind.of[p] = x
 
@@ -2592,12 +2592,12 @@ local function rivet_join(p: Player)
 	end
 end
 
-local function rivet_per_player_start()
+local function anvil_per_player_start()
 	local Players = game:GetService("Players")
 
 	local function life_ended(p: Player)
 		task.defer(function()
-			for _, kind in rivet_per_players do
+			for _, kind in anvil_per_players do
 				local x = kind.of[p]
 
 				if x ~= nil and kind.life ~= nil then
@@ -2697,28 +2697,28 @@ local function rivet_per_player_start()
 		watch(p)
 	end
 
-	Players.PlayerAdded:Connect(rivet_join)
+	Players.PlayerAdded:Connect(anvil_join)
 
 	Players.PlayerRemoving:Connect(function(p)
 		task.defer(function()
-			local i = table.find(rivet_joined, p)
+			local i = table.find(anvil_joined, p)
 
 			if i ~= nil then
-				table.remove(rivet_joined, i)
+				table.remove(anvil_joined, i)
 			end
 
-			for _, kind in rivet_per_players do
+			for _, kind in anvil_per_players do
 				kind.of[p] = nil
 			end
 		end)
 	end)
 
 	for _, p in Players:GetPlayers() do
-		rivet_join(p)
+		anvil_join(p)
 	end
 end
 
-local function rivet_reset(kind: any)
+local function anvil_reset(kind: any)
 	for _, x in kind.of do
 		local fresh = kind.fresh()
 
@@ -2728,11 +2728,11 @@ local function rivet_reset(kind: any)
 	end
 end
 
-local Soldier = rivet_per_player(function()
+local Soldier = anvil_per_player(function()
 	return {pick = nil, ready = false, side = nil, kills = 0, deaths = 0, hurt = 0, broke = 0, shield = 0, fire_ready = workspace:GetServerTimeNow(), ability_ready = workspace:GetServerTimeNow()}
 end, { "pick", "ready", "side", "kills", "deaths", "hurt", "broke", "shield", "fire_ready", "ability_ready" }, { "shield", "fire_ready", "ability_ready" })
 
-rivet_mirror_kind(Soldier, "Soldier", {
+anvil_mirror_kind(Soldier, "Soldier", {
 	{"pick", {maybe = {cases = {"Red", "Blue"}}}, nil},
 	{"ready", "bool", nil},
 	{"side", {maybe = {cases = {"Red", "Blue"}}}, nil},
@@ -2740,9 +2740,9 @@ rivet_mirror_kind(Soldier, "Soldier", {
 	{"ability_ready", "number", nil},
 })
 
-rivet_per_player_start()
+anvil_per_player_start()
 
-@native local function rivet_show_Side(value: number)
+@native local function anvil_show_Side(value: number)
 	if value == 0 then
 		return "Red"
 	else
@@ -2750,7 +2750,7 @@ rivet_per_player_start()
 	end
 end
 
-@native local function rivet_show_Weapon(value: number)
+@native local function anvil_show_Weapon(value: number)
 	if value == 0 then
 		return "Blaster"
 	elseif value == 1 then
@@ -2762,7 +2762,7 @@ end
 	end
 end
 
-@native local function rivet_show_Ability(value: number)
+@native local function anvil_show_Ability(value: number)
 	if value == 0 then
 		return "Dash"
 	elseif value == 1 then
@@ -2794,7 +2794,7 @@ end
 	end
 end
 
-function rivet_top.Weapon_says(self: number)
+function anvil_top.Weapon_says(self: number)
 	if self == 0 then
 		return "Steady orbs. Good at any range."
 	elseif self == 1 then
@@ -2818,7 +2818,7 @@ local function Weapon_price(self: number)
 	end
 end
 
-function rivet_top.Ability_says(self: number)
+function anvil_top.Ability_says(self: number)
 	if self == 0 then
 		return "A quick jump the way you face."
 	elseif self == 1 then
@@ -2830,7 +2830,7 @@ function rivet_top.Ability_says(self: number)
 	end
 end
 
-function rivet_top.Ability_cooldown(self: number)
+function anvil_top.Ability_cooldown(self: number)
 	if self == 0 then
 		return 4
 	elseif self == 1 then
@@ -2854,9 +2854,9 @@ local function Ability_price(self: number)
 	end
 end
 
-Soldier.life:Connect(rivet_thread("`on` at arena.rivet:29", function(player, soldier_: {any})
+Soldier.life:Connect(anvil_thread("`on` at arena.av:29", function(player, soldier_: {any})
 	Soldier.life_reset(soldier_)
-	rivet_dirty(Soldier, soldier_)
+	anvil_dirty(Soldier, soldier_)
 end, true))
 
 local function damage(weapon: number, level: number, flown: number)
@@ -2867,13 +2867,13 @@ local function damage(weapon: number, level: number, flown: number)
 
 	if g.drops or flown <= near then
 		local _1 = math.round(full)
-		if _1 * 0 ~= 0 then rivet_whole("math.round") end
+		if _1 * 0 ~= 0 then anvil_whole("math.round") end
 		return _1
 	end
 
 	local past: number = math.min(1, (flown - near) / (g_reach - near))
 	local _2 = math.round(full * (1 - past / 2))
-	if _2 * 0 ~= 0 then rivet_whole("math.round") end
+	if _2 * 0 ~= 0 then anvil_whole("math.round") end
 	return _2
 end
 
@@ -2883,7 +2883,7 @@ end
 	end
 
 	local _3 = math.round(full * (1 - d / radius / 2))
-	if _3 * 0 ~= 0 then rivet_whole("math.round") end
+	if _3 * 0 ~= 0 then anvil_whole("math.round") end
 	return _3
 end
 
@@ -2922,7 +2922,7 @@ local function covers()
 	return {{at = Vector3.new(-24, 3, -40), size = Vector3.new(4, 6, 16)}, {at = Vector3.new(24, 3, -40), size = Vector3.new(4, 6, 16)}, {at = Vector3.new(-24, 3, 40), size = Vector3.new(4, 6, 16)}, {at = Vector3.new(24, 3, 40), size = Vector3.new(4, 6, 16)}, {at = Vector3.new(0, 4, 0), size = Vector3.new(6, 8, 24)}, {at = Vector3.new(-60, 3, 0), size = Vector3.new(14, 6, 4)}, {at = Vector3.new(60, 3, 0), size = Vector3.new(14, 6, 4)}, {at = Vector3.new(-80, 5, -55), size = Vector3.new(12, 10, 12)}, {at = Vector3.new(80, 5, 55), size = Vector3.new(12, 10, 12)}}
 end
 
-function rivet_top.inside(at: vector, box: {any})
+function anvil_top.inside(at: vector, box: {any})
 	local box_at: vector = box.at
 	local box_size: vector = box.size
 	return math.abs(at.X - box_at.X) <= box_size.X / 2 and math.abs(at.Y - box_at.Y) <= box_size.Y / 2 and math.abs(at.Z - box_at.Z) <= box_size.Z / 2
@@ -2935,7 +2935,7 @@ end
 		local _5 = nil
 
 		for _, box: {any} in boxes do
-			if rivet_top.inside(at, box) then
+			if anvil_top.inside(at, box) then
 				_5 = box
 				break
 			end
@@ -2961,7 +2961,7 @@ end
 
 local function upgrade_price(level: number)
 	local _6 = math.round(30 * 2 ^ (level - 2))
-	if _6 * 0 ~= 0 then rivet_whole("math.round") end
+	if _6 * 0 ~= 0 then anvil_whole("math.round") end
 	return _6
 end
 
@@ -2998,7 +2998,7 @@ local GREY: Color3 = Color3.fromRGB(92, 94, 104)
 local GREEN: Color3 = Color3.fromRGB(70, 170, 100)
 local LIGHT: Color3 = Color3.fromRGB(238, 238, 232)
 local SLATE: Color3 = Color3.fromRGB(70, 74, 86)
-rivet_top.ROBUX = Color3.fromRGB(0, 176, 111)
+anvil_top.ROBUX = Color3.fromRGB(0, 176, 111)
 
 @native local function side_color(side: number)
 	if side == 0 then
@@ -3012,7 +3012,7 @@ end
 	return if side ~= nil then side_color(side) else GREY
 end
 
-@native function rivet_top.shot_size(weapon: number)
+@native function anvil_top.shot_size(weapon: number)
 	if weapon == 0 then
 		return 1.6
 	elseif weapon == 1 then
@@ -3037,22 +3037,22 @@ end
 end
 
 local LOBBY: vector = Vector3.new(0, 160, 0)
-rivet_top.red_team = Instance.new("Team")
-rivet_top.red_team.Name = "Red"
-rivet_top.red_team.TeamColor = BrickColor.Red()
-rivet_top.red_team.AutoAssignable = false
-rivet_top.red_team.Parent = Teams
-rivet_top.blue_team = Instance.new("Team")
-rivet_top.blue_team.Name = "Blue"
-rivet_top.blue_team.TeamColor = BrickColor.Blue()
-rivet_top.blue_team.AutoAssignable = false
-rivet_top.blue_team.Parent = Teams
+anvil_top.red_team = Instance.new("Team")
+anvil_top.red_team.Name = "Red"
+anvil_top.red_team.TeamColor = BrickColor.Red()
+anvil_top.red_team.AutoAssignable = false
+anvil_top.red_team.Parent = Teams
+anvil_top.blue_team = Instance.new("Team")
+anvil_top.blue_team.Name = "Blue"
+anvil_top.blue_team.TeamColor = BrickColor.Blue()
+anvil_top.blue_team.AutoAssignable = false
+anvil_top.blue_team.Parent = Teams
 
-@native function rivet_top.team_of(side: number)
+@native function anvil_top.team_of(side: number)
 	if side == 0 then
-		return rivet_top.red_team
+		return anvil_top.red_team
 	else
-		return rivet_top.blue_team
+		return anvil_top.blue_team
 	end
 end
 
@@ -3060,14 +3060,14 @@ local function base_x(side: number)
 	return if side == 0 then -130 else 130
 end
 
-@native function rivet_top.spawn_at(side: number)
+@native function anvil_top.spawn_at(side: number)
 	return Vector3.new(base_x(side) * 0.88, 4, 0)
 end
 
 @native local function count(side: number)
 	local n: number = 0
 
-	for _, player in rivet_playing() do
+	for _, player in anvil_playing() do
 		local _7
 		local it: {any}? = Soldier.of[player]
 
@@ -3085,9 +3085,9 @@ end
 	return n
 end
 
-@native function rivet_top.beacon_of(side: number)
-	for _, beacon_ in rivet_tagged("Beacon", "BasePart") do
-		if rivet_Beacon_side(beacon_) == side then
+@native function anvil_top.beacon_of(side: number)
+	for _, beacon_ in anvil_tagged("Beacon", "BasePart") do
+		if anvil_Beacon_side(beacon_) == side then
 			return beacon_
 		end
 	end
@@ -3097,10 +3097,10 @@ end
 
 local function beacon_hp(side: number)
 	local _9
-	local it_ = rivet_top.beacon_of(side)
+	local it_ = anvil_top.beacon_of(side)
 
 	if it_ ~= nil then
-		_9 = rivet_Beacon_hp(it_)
+		_9 = anvil_Beacon_hp(it_)
 	else
 		_9 = nil
 	end
@@ -3114,11 +3114,11 @@ local function beacon_hp(side: number)
 	return _8
 end
 
-@native function rivet_top.relays_up(side: number)
+@native function anvil_top.relays_up(side: number)
 	local n: number = 0
 
-	for _, relay_ in rivet_tagged("Relay", "BasePart") do
-		if rivet_Relay_side(relay_) == side and rivet_Relay_hp(relay_) > 0 then
+	for _, relay_ in anvil_tagged("Relay", "BasePart") do
+		if anvil_Relay_side(relay_) == side and anvil_Relay_hp(relay_) > 0 then
 			n += 1
 		end
 	end
@@ -3126,8 +3126,8 @@ end
 	return n
 end
 
-rivet_tag_signal("Beacon", "BasePart", true):Connect(rivet_thread("`on` at arena.rivet:110", function(beacon_)
-	local color: Color3 = side_color(rivet_Beacon_side(beacon_))
+anvil_tag_signal("Beacon", "BasePart", true):Connect(anvil_thread("`on` at arena.av:110", function(beacon_)
+	local color: Color3 = side_color(anvil_Beacon_side(beacon_))
 
 	do
 		local _10 = Instance.new("Part")
@@ -3139,14 +3139,14 @@ rivet_tag_signal("Beacon", "BasePart", true):Connect(rivet_thread("`on` at arena
 		_10.Material = Enum.Material.Neon
 
 		local function _11()
-			if rivet_Beacon_hp(beacon_) > 0 then
+			if anvil_Beacon_hp(beacon_) > 0 then
 				_10.Transparency = 0
 			else
 				_10.Transparency = 1
 			end
 		end
 
-		rivet_follow(_10, _11, rivet_shows[33])
+		anvil_follow(_10, _11, anvil_shows[33])
 		_10.Anchored = true
 		_10.CanCollide = false
 		_10.CanQuery = false
@@ -3159,47 +3159,47 @@ rivet_tag_signal("Beacon", "BasePart", true):Connect(rivet_thread("`on` at arena
 		_12.Range = 32
 
 		local function _13()
-			if rivet_Beacon_hp(beacon_) > 0 then
+			if anvil_Beacon_hp(beacon_) > 0 then
 				_12.Brightness = 3
 			else
 				_12.Brightness = 0
 			end
 		end
 
-		rivet_follow(_12, _13, rivet_shows[33])
+		anvil_follow(_12, _13, anvil_shows[33])
 		_12.Parent = beacon_
 	end
 end, true))
 
-rivet_tag_signal("Relay", "BasePart", true):Connect(rivet_thread("`on` at arena.rivet:135", function(relay_)
+anvil_tag_signal("Relay", "BasePart", true):Connect(anvil_thread("`on` at arena.av:135", function(relay_)
 	do
 		local _14 = Instance.new("PointLight")
 
 		local function _15()
-			_14.Color = side_color(rivet_Relay_side(relay_))
+			_14.Color = side_color(anvil_Relay_side(relay_))
 		end
 
-		rivet_follow(_14, _15, rivet_shows[34])
+		anvil_follow(_14, _15, anvil_shows[34])
 		_14.Range = 16
 
 		local function _16()
-			if rivet_Relay_hp(relay_) > 0 then
+			if anvil_Relay_hp(relay_) > 0 then
 				_14.Brightness = 2
 			else
 				_14.Brightness = 0
 			end
 		end
 
-		rivet_follow(_14, _16, rivet_shows[35])
+		anvil_follow(_14, _16, anvil_shows[35])
 		_14.Parent = relay_
 	end
 
 	relay_.Transparency = 0.1
 end, true))
 
-function rivet_top.beacon(side: number)
+function anvil_top.beacon(side: number)
 	local part = Instance.new("Part")
-	part.Name = rivet_show_Side(side) .. "Beacon"
+	part.Name = anvil_show_Side(side) .. "Beacon"
 	part.Shape = Enum.PartType.Ball
 	part.Size = Vector3.new(11, 11, 11)
 	part.CFrame = CFrame.new(Vector3.new(base_x(side) * 1.07, 8, 0))
@@ -3208,22 +3208,22 @@ function rivet_top.beacon(side: number)
 	part.Transparency = 0.5
 	part.Anchored = true
 	part.Parent = workspace
-	rivet_tag(part, "Beacon", "side", rivet_names_Side[side + 1], "hp", 1000)
+	anvil_tag(part, "Beacon", "side", anvil_names_Side[side + 1], "hp", 1000)
 end
 
-function rivet_top.relay(side: number, z: number)
+function anvil_top.relay(side: number, z: number)
 	local part = Instance.new("Part")
-	part.Name = rivet_show_Side(side) .. "Relay"
+	part.Name = anvil_show_Side(side) .. "Relay"
 	part.Size = Vector3.new(3, 9, 3)
 	part.CFrame = CFrame.new(Vector3.new(base_x(side) * 0.8, 4.5, z))
 	part.Color = side_color(side)
 	part.Material = Enum.Material.Neon
 	part.Anchored = true
 	part.Parent = workspace
-	rivet_tag(part, "Relay", "side", rivet_names_Side[side + 1], "hp", 300)
+	anvil_tag(part, "Relay", "side", anvil_names_Side[side + 1], "hp", 300)
 end
 
-function rivet_top.base(side: number)
+function anvil_top.base(side: number)
 	do
 		local _17 = Instance.new("Part")
 		_17.Name = "Base"
@@ -3238,10 +3238,10 @@ function rivet_top.base(side: number)
 
 	do
 		local _18 = Instance.new("SpawnLocation")
-		_18.Name = rivet_show_Side(side) .. "Spawn"
+		_18.Name = anvil_show_Side(side) .. "Spawn"
 		_18.Size = Vector3.new(10, 1, 10)
-		_18.CFrame = CFrame.new(rivet_top.spawn_at(side) - Vector3.new(0, 3, 0))
-		_18.TeamColor = rivet_top.team_of(side).TeamColor
+		_18.CFrame = CFrame.new(anvil_top.spawn_at(side) - Vector3.new(0, 3, 0))
+		_18.TeamColor = anvil_top.team_of(side).TeamColor
 		_18.Neutral = false
 		_18.AllowTeamChangeOnTouch = false
 		_18.Duration = 3
@@ -3249,12 +3249,12 @@ function rivet_top.base(side: number)
 		_18.Parent = workspace
 	end
 
-	rivet_top.beacon(side)
-	rivet_top.relay(side, -36)
-	rivet_top.relay(side, 36)
+	anvil_top.beacon(side)
+	anvil_top.relay(side, -36)
+	anvil_top.relay(side, 36)
 end
 
-@native function rivet_top.build_arena()
+@native function anvil_top.build_arena()
 	Players.RespawnTime = 5
 
 	do
@@ -3281,8 +3281,8 @@ end
 		end
 	end
 
-	rivet_top.base(0)
-	rivet_top.base(1)
+	anvil_top.base(0)
+	anvil_top.base(1)
 	local part_ = Instance.new("Part")
 	part_.Name = "Lobby"
 	part_.Size = Vector3.new(60, 2, 60)
@@ -3327,20 +3327,20 @@ end
 	end
 end
 
-@native function rivet_top.mend_field()
-	for _, beacon_ in rivet_tagged("Beacon", "BasePart") do
+@native function anvil_top.mend_field()
+	for _, beacon_ in anvil_tagged("Beacon", "BasePart") do
 		beacon_:SetAttribute("hp", 1000)
 	end
 
-	for _, relay_ in rivet_tagged("Relay", "BasePart") do
+	for _, relay_ in anvil_tagged("Relay", "BasePart") do
 		relay_:SetAttribute("hp", 300)
 		relay_.Transparency = 0.1
 		relay_.CanCollide = true
 	end
 end
 
-@native function rivet_top.send_to(player, at: vector)
-	local character = rivet_as_kids(player.Character, rivet_kids_Character, false)
+@native function anvil_top.send_to(player, at: vector)
+	local character = anvil_as_kids(player.Character, anvil_kids_Character, false)
 
 	if character == nil then
 		return
@@ -3349,31 +3349,31 @@ end
 	character:PivotTo(CFrame.new(at))
 end
 
-@native function rivet_top.back_to_lobby()
-	rivet_reset(Soldier)
-	rivet_dirty(Soldier)
+@native function anvil_top.back_to_lobby()
+	anvil_reset(Soldier)
+	anvil_dirty(Soldier)
 
-	for _, player in rivet_playing() do
+	for _, player in anvil_playing() do
 		player.Team = nil
-		rivet_top.send_to(player, LOBBY + Vector3.new(math.random(-12, 12), 4, math.random(-12, 12)))
+		anvil_top.send_to(player, LOBBY + Vector3.new(math.random(-12, 12), 4, math.random(-12, 12)))
 	end
 end
 
-rivet_top.params = RaycastParams.new()
+anvil_top.params = RaycastParams.new()
 
-function rivet_top.ray(from: vector, to: vector, except: {any})
-	rivet_top.params.ExcludeInstances = except
-	local found: RaycastResult = workspace:Raycast(from, to - from, rivet_top.params)
+function anvil_top.ray(from: vector, to: vector, except: {any})
+	anvil_top.params.ExcludeInstances = except
+	local found: RaycastResult = workspace:Raycast(from, to - from, anvil_top.params)
 
 	if found == nil then
 		return nil
 	end
 
 	local found_Instance = found.Instance
-	return {part = found_Instance, at = found.Position, normal = found.Normal, player = rivet_top.player_of(found_Instance)}
+	return {part = found_Instance, at = found.Position, normal = found.Normal, player = anvil_top.player_of(found_Instance)}
 end
 
-@native function rivet_top.player_of(part)
+@native function anvil_top.player_of(part)
 	local at = part.Parent
 
 	while true do
@@ -3407,8 +3407,8 @@ end
 	local near: {any} = {}
 	local away: {any} = {}
 
-	for _, player in rivet_playing() do
-		local body, _23, _24 = rivet_is_Character(player.Character, false)
+	for _, player in anvil_playing() do
+		local body, _23, _24 = anvil_is_Character(player.Character, false)
 
 		if body == nil then
 			continue
@@ -3426,18 +3426,18 @@ end
 		return (away[a] or error("`away[a]` is nil")) < (away[b] or error("`away[b]` is nil"))
 	end
 
-	rivet_sort(near, _25)
+	anvil_sort(near, _25)
 	return near
 end
 
-Fighter.loaded:Connect(rivet_thread("`on` at fighter.rivet:5", function(rivet_player, rivet_it: {any})
-	local rivet_board = rivet_player:FindFirstChild("leaderstats")
+Fighter.loaded:Connect(anvil_thread("`on` at fighter.av:5", function(anvil_player, anvil_it: {any})
+	local anvil_board = anvil_player:FindFirstChild("leaderstats")
 
-	if rivet_board == nil then
+	if anvil_board == nil then
 		local _26 = Instance.new("Folder")
 		_26.Name = "leaderstats"
-		_26.Parent = rivet_player
-		rivet_board = _26
+		_26.Parent = anvil_player
+		anvil_board = _26
 	end
 
 	do
@@ -3445,11 +3445,11 @@ Fighter.loaded:Connect(rivet_thread("`on` at fighter.rivet:5", function(rivet_pl
 		_27.Name = "Wins"
 
 		local function _28()
-			_27.Value = rivet_it.wins
+			_27.Value = anvil_it.wins
 		end
 
-		rivet_follow(_27, _28, rivet_shows[23])
-		_27.Parent = rivet_board
+		anvil_follow(_27, _28, anvil_shows[23])
+		_27.Parent = anvil_board
 	end
 
 	do
@@ -3457,48 +3457,48 @@ Fighter.loaded:Connect(rivet_thread("`on` at fighter.rivet:5", function(rivet_pl
 		_29.Name = "Kills"
 
 		local function _30()
-			_29.Value = rivet_it.kills
+			_29.Value = anvil_it.kills
 		end
 
-		rivet_follow(_29, _30, rivet_shows[20])
-		_29.Parent = rivet_board
+		anvil_follow(_29, _30, anvil_shows[20])
+		_29.Parent = anvil_board
 	end
 end, true))
 
-local function buy_weapon(player, rivet_b)
+local function buy_weapon(player, anvil_b)
 	if not remote_buy_weapon_limit(player) then
 		return
 	end
 
-	if type(rivet_b) ~= "buffer" then
+	if type(anvil_b) ~= "buffer" then
 		return
 	end
 
-	if buffer.len(rivet_b) ~= 1 then
+	if buffer.len(anvil_b) ~= 1 then
 		return
 	end
 
-	local rivet_at = 0
-	local weapon = buffer.readu8(rivet_b, rivet_at)
+	local anvil_at = 0
+	local weapon = buffer.readu8(anvil_b, anvil_at)
 
 	if weapon > 3 then
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 1, anvil_b
 	local fighter: {any} = Fighter.saves[player]
 
 	if fighter == nil then
 		return
 	end
 
-	local name: string = rivet_show_Weapon(weapon)
+	local name: string = anvil_show_Weapon(weapon)
 	local level: number? = fighter.guns[weapon]
 
 	if level ~= nil then
 		if level >= 5 then
-			remote_tell:FireClient(player, `Your {rivet_rich(name)} is at its best`)
+			remote_tell:FireClient(player, `Your {anvil_rich(name)} is at its best`)
 			return
 		end
 
@@ -3506,15 +3506,15 @@ local function buy_weapon(player, rivet_b)
 		local fighter_coins: number = fighter.coins
 
 		if fighter_coins < cost then
-			remote_tell:FireClient(player, `{rivet_rich(name)} {level + 1}: {cost} coins, and you have {fighter_coins}`)
+			remote_tell:FireClient(player, `{anvil_rich(name)} {level + 1}: {cost} coins, and you have {fighter_coins}`)
 			return
 		end
 
 		fighter.coins -= cost
-		rivet_dirty(Fighter, fighter)
+		anvil_dirty(Fighter, fighter)
 		fighter.guns[weapon] = level + 1
-		rivet_dirty(Fighter, fighter)
-		remote_tell:FireClient(player, `{rivet_rich(name)} {level + 1}: every shot hits harder`)
+		anvil_dirty(Fighter, fighter)
+		remote_tell:FireClient(player, `{anvil_rich(name)} {level + 1}: every shot hits harder`)
 		return
 	end
 
@@ -3522,56 +3522,56 @@ local function buy_weapon(player, rivet_b)
 	local fighter_coins_: number = fighter.coins
 
 	if fighter_coins_ < cost then
-		remote_tell:FireClient(player, `The {rivet_rich(name)}: {cost} coins, and you have {fighter_coins_}`)
+		remote_tell:FireClient(player, `The {anvil_rich(name)}: {cost} coins, and you have {fighter_coins_}`)
 		return
 	end
 
 	fighter.coins -= cost
-	rivet_dirty(Fighter, fighter)
+	anvil_dirty(Fighter, fighter)
 	fighter.guns[weapon] = 1
-	rivet_dirty(Fighter, fighter)
+	anvil_dirty(Fighter, fighter)
 	fighter.weapon = weapon
-	rivet_dirty(Fighter, fighter)
-	remote_tell:FireClient(player, `The {rivet_rich(name)} is yours, and in your hands`)
+	anvil_dirty(Fighter, fighter)
+	remote_tell:FireClient(player, `The {anvil_rich(name)} is yours, and in your hands`)
 end
 
-remote_buy_weapon.OnServerEvent:Connect(rivet_thread("remote `buy_weapon`", buy_weapon, true, nil, 1))
-rivet_said[1] = {"buy_weapon", rivet_unpack.buy_weapon, {"Blaster", "Scatter", "Lance", "Mortar"}}
+remote_buy_weapon.OnServerEvent:Connect(anvil_thread("remote `buy_weapon`", buy_weapon, true, nil, 1))
+anvil_said[1] = {"buy_weapon", anvil_unpack.buy_weapon, {"Blaster", "Scatter", "Lance", "Mortar"}}
 
-local function buy_ability(player, rivet_b)
+local function buy_ability(player, anvil_b)
 	if not remote_buy_ability_limit(player) then
 		return
 	end
 
-	if type(rivet_b) ~= "buffer" then
+	if type(anvil_b) ~= "buffer" then
 		return
 	end
 
-	if buffer.len(rivet_b) ~= 1 then
+	if buffer.len(anvil_b) ~= 1 then
 		return
 	end
 
-	local rivet_at = 0
-	local ability = buffer.readu8(rivet_b, rivet_at)
+	local anvil_at = 0
+	local ability = buffer.readu8(anvil_b, anvil_at)
 
 	if ability > 3 then
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 2, rivet_b
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 2, anvil_b
 	local fighter: {any} = Fighter.saves[player]
 
 	if fighter == nil then
 		return
 	end
 
-	local name: string = rivet_show_Ability(ability)
+	local name: string = anvil_show_Ability(ability)
 
 	if fighter.powers[ability] ~= nil then
 		fighter.ability = ability
-		rivet_dirty(Fighter, fighter)
-		remote_tell:FireClient(player, `{rivet_rich(name)} is ready on Q`)
+		anvil_dirty(Fighter, fighter)
+		remote_tell:FireClient(player, `{anvil_rich(name)} is ready on Q`)
 		return
 	end
 
@@ -3579,44 +3579,44 @@ local function buy_ability(player, rivet_b)
 	local fighter_coins__: number = fighter.coins
 
 	if fighter_coins__ < cost then
-		remote_tell:FireClient(player, `{rivet_rich(name)}: {cost} coins, and you have {fighter_coins__}`)
+		remote_tell:FireClient(player, `{anvil_rich(name)}: {cost} coins, and you have {fighter_coins__}`)
 		return
 	end
 
 	fighter.coins -= cost
-	rivet_dirty(Fighter, fighter)
+	anvil_dirty(Fighter, fighter)
 	fighter.powers[ability] = true
-	rivet_dirty(Fighter, fighter)
+	anvil_dirty(Fighter, fighter)
 	fighter.ability = ability
-	rivet_dirty(Fighter, fighter)
-	remote_tell:FireClient(player, `{rivet_rich(name)} is yours, ready on Q`)
+	anvil_dirty(Fighter, fighter)
+	remote_tell:FireClient(player, `{anvil_rich(name)} is yours, ready on Q`)
 end
 
-remote_buy_ability.OnServerEvent:Connect(rivet_thread("remote `buy_ability`", buy_ability, true, nil, 2))
-rivet_said[2] = {"buy_ability", rivet_unpack.buy_ability, {"Dash", "Shield", "Mend", "Turret"}}
+remote_buy_ability.OnServerEvent:Connect(anvil_thread("remote `buy_ability`", buy_ability, true, nil, 2))
+anvil_said[2] = {"buy_ability", anvil_unpack.buy_ability, {"Dash", "Shield", "Mend", "Turret"}}
 
-local function hold(player, rivet_b)
+local function hold(player, anvil_b)
 	if not remote_hold_limit(player) then
 		return
 	end
 
-	if type(rivet_b) ~= "buffer" then
+	if type(anvil_b) ~= "buffer" then
 		return
 	end
 
-	if buffer.len(rivet_b) ~= 1 then
+	if buffer.len(anvil_b) ~= 1 then
 		return
 	end
 
-	local rivet_at = 0
-	local weapon = buffer.readu8(rivet_b, rivet_at)
+	local anvil_at = 0
+	local weapon = buffer.readu8(anvil_b, anvil_at)
 
 	if weapon > 3 then
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 3, rivet_b
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 3, anvil_b
 	local fighter: {any} = Fighter.saves[player]
 
 	if fighter == nil then
@@ -3624,29 +3624,29 @@ local function hold(player, rivet_b)
 	end
 
 	if fighter.guns[weapon] == nil then
-		remote_tell:FireClient(player, `Buy the {rivet_rich(rivet_show_Weapon(weapon))} in the shop (B) first`)
+		remote_tell:FireClient(player, `Buy the {anvil_rich(anvil_show_Weapon(weapon))} in the shop (B) first`)
 		return
 	end
 
 	fighter.weapon = weapon
-	rivet_dirty(Fighter, fighter)
+	anvil_dirty(Fighter, fighter)
 end
 
-remote_hold.OnServerEvent:Connect(rivet_thread("remote `hold`", hold, true, nil, 3))
-rivet_said[3] = {"hold", rivet_unpack.hold, {"Blaster", "Scatter", "Lance", "Mortar"}}
+remote_hold.OnServerEvent:Connect(anvil_thread("remote `hold`", hold, true, nil, 3))
+anvil_said[3] = {"hold", anvil_unpack.hold, {"Blaster", "Scatter", "Lance", "Mortar"}}
 
 local function coin_pack(player, fighter: {any})
 	fighter.coins += 250
-	rivet_dirty(Fighter, fighter)
+	anvil_dirty(Fighter, fighter)
 	fighter.packs += 1
-	rivet_dirty(Fighter, fighter)
+	anvil_dirty(Fighter, fighter)
 	remote_tell:FireClient(player, `Thank you! +{250} coins`)
 end
 
 local red_kills: number = 0
-rivet_syncs[1] = rivet_sync(function() return red_kills end, function(v) remote_synced_red_kills:FireAllClients(rivet_pack.synced_red_kills(v)) end, function(p, v) remote_synced_red_kills:FireClient(p, rivet_pack.synced_red_kills(v)) end)
+anvil_syncs[1] = anvil_sync(function() return red_kills end, function(v) remote_synced_red_kills:FireAllClients(anvil_pack.synced_red_kills(v)) end, function(p, v) remote_synced_red_kills:FireClient(p, anvil_pack.synced_red_kills(v)) end)
 local blue_kills: number = 0
-rivet_syncs[2] = rivet_sync(function() return blue_kills end, function(v) remote_synced_blue_kills:FireAllClients(rivet_pack.synced_blue_kills(v)) end, function(p, v) remote_synced_blue_kills:FireClient(p, rivet_pack.synced_blue_kills(v)) end)
+anvil_syncs[2] = anvil_sync(function() return blue_kills end, function(v) remote_synced_blue_kills:FireAllClients(anvil_pack.synced_blue_kills(v)) end, function(p, v) remote_synced_blue_kills:FireClient(p, anvil_pack.synced_blue_kills(v)) end)
 
 local function soldier(player)
 	local _31 = player
@@ -3659,7 +3659,7 @@ local function soldier(player)
 end
 
 @native local function body_of(player)
-	local body, _32 = rivet_is_Character(player.Character, false)
+	local body, _32 = anvil_is_Character(player.Character, false)
 
 	if body == nil then
 		return nil
@@ -3668,7 +3668,7 @@ end
 	return if _32.Health > 0 then body else nil
 end
 
-@native function rivet_top.shielded(at: vector, side: number)
+@native function anvil_top.shielded(at: vector, side: number)
 	local now: number = os.clock()
 
 	for _, player in players_near(at, 8, {}) do
@@ -3686,12 +3686,12 @@ end
 	return false
 end
 
-@native function rivet_top.hurt(player, damage_: number, by, with_: string, side: number)
+@native function anvil_top.hurt(player, damage_: number, by, with_: string, side: number)
 	local humanoid
 	local it__ = body_of(player)
 
 	if it__ ~= nil then
-		humanoid = rivet_child_sure(it__, "Humanoid")
+		humanoid = anvil_child_sure(it__, "Humanoid")
 	else
 		humanoid = nil
 	end
@@ -3723,15 +3723,15 @@ end
 
 	if lost ~= nil then
 		lost.deaths += 1
-		rivet_dirty(Fighter, lost)
+		anvil_dirty(Fighter, lost)
 	end
 
 	if side == 0 then
 		red_kills += 1
-		rivet_synced(1)
+		anvil_synced(1)
 	else
 		blue_kills += 1
-		rivet_synced(2)
+		anvil_synced(2)
 	end
 
 	local taker = by
@@ -3746,7 +3746,7 @@ end
 		s.kills += 1
 	end
 
-	remote_fell:FireAllClients(rivet_pack.fell({by = taker.DisplayName, who = player.DisplayName, with = with_, side = side}))
+	remote_fell:FireAllClients(anvil_pack.fell({by = taker.DisplayName, who = player.DisplayName, with = with_, side = side}))
 	local fighter: {any} = Fighter.saves[taker]
 
 	if fighter == nil then
@@ -3754,21 +3754,21 @@ end
 	end
 
 	fighter.kills += 1
-	rivet_show(rivet_shows[20])
-	rivet_dirty(Fighter, fighter)
+	anvil_show(anvil_shows[20])
+	anvil_dirty(Fighter, fighter)
 	fighter.coins += 5
-	rivet_dirty(Fighter, fighter)
-	remote_tell:FireClient(taker, `You took down {rivet_rich(player.DisplayName)}: +{5} coins`)
+	anvil_dirty(Fighter, fighter)
+	remote_tell:FireClient(taker, `You took down {anvil_rich(player.DisplayName)}: +{5} coins`)
 end
 
-@native function rivet_top.hit_beacon(beacon_, damage_: number, by)
-	local beacon_hp__: number = rivet_Beacon_hp(beacon_)
+@native function anvil_top.hit_beacon(beacon_, damage_: number, by)
+	local beacon_hp__: number = anvil_Beacon_hp(beacon_)
 
 	if beacon_hp__ <= 0 then
 		return
 	end
 
-	local taken: number = math.min(beacon_hp__, beacon_damage(damage_, rivet_top.relays_up(rivet_Beacon_side(beacon_))))
+	local taken: number = math.min(beacon_hp__, beacon_damage(damage_, anvil_top.relays_up(anvil_Beacon_side(beacon_))))
 	beacon_:SetAttribute("hp", beacon_hp__ - taken)
 	local s: {any}? = soldier(by)
 
@@ -3777,8 +3777,8 @@ end
 	end
 end
 
-@native function rivet_top.hit_relay(relay_, damage_: number, by)
-	local relay_hp_: number = rivet_Relay_hp(relay_)
+@native function anvil_top.hit_relay(relay_, damage_: number, by)
+	local relay_hp_: number = anvil_Relay_hp(relay_)
 
 	if relay_hp_ <= 0 then
 		return
@@ -3792,20 +3792,20 @@ end
 		s.broke += taken
 	end
 
-	if rivet_Relay_hp(relay_) <= 0 then
+	if anvil_Relay_hp(relay_) <= 0 then
 		relay_.Transparency = 0.85
 		relay_.CanCollide = false
 	end
 end
 
-function rivet_top.fresh_tallies()
+function anvil_top.fresh_tallies()
 	red_kills = 0
-	rivet_synced(1)
+	anvil_synced(1)
 	blue_kills = 0
-	rivet_synced(2)
+	anvil_synced(2)
 end
 
-@native function rivet_top.count_down(seconds: number, shown)
+@native function anvil_top.count_down(seconds: number, shown)
 	local ends: number = os.clock() + seconds
 	local left: number = seconds
 
@@ -3818,19 +3818,19 @@ end
 	shown(0)
 end
 
-@native function rivet_top.wait_for_players(count_: number)
-	while #rivet_playing() < count_ do
+@native function anvil_top.wait_for_players(count_: number)
+	while #anvil_playing() < count_ do
 		task.wait(1)
 	end
 end
 
 local shots: {any} = {}
-rivet_top.COVER = covers()
+anvil_top.COVER = covers()
 local next_id: number = 0
 local flew: {any} = {}
 local landed: {any} = {}
 
-Players.PlayerRemoving:Connect(rivet_thread("`on` at shots.rivet:46", @native function(player)
+Players.PlayerRemoving:Connect(anvil_thread("`on` at shots.av:46", @native function(player)
 	for _, shot: {any} in shots do
 		if shot.by == player then
 			shot.by = nil
@@ -3848,44 +3848,44 @@ end
 	return if shot.turret then 9 else damage(shot.weapon, shot.level, shot.flown)
 end
 
-@native function rivet_top.with(shot: {any})
-	return if shot.turret then "Turret" else rivet_show_Weapon(shot.weapon)
+@native function anvil_top.with(shot: {any})
+	return if shot.turret then "Turret" else anvil_show_Weapon(shot.weapon)
 end
 
-@native function rivet_top.burst(shot: {any}, radius: number)
+@native function anvil_top.burst(shot: {any}, radius: number)
 	local enemy: number = Side_other(shot.side)
 	local full: number = power(shot)
 	local _33 = math.round(full * Weapon_gun(shot.weapon).walls)
-	if _33 * 0 ~= 0 then rivet_whole("math.round") end
+	if _33 * 0 ~= 0 then anvil_whole("math.round") end
 	local walls: number = _33
 
-	for _, beacon_ in rivet_tagged("Beacon", "BasePart") do
-		if rivet_Beacon_side(beacon_) == enemy then
+	for _, beacon_ in anvil_tagged("Beacon", "BasePart") do
+		if anvil_Beacon_side(beacon_) == enemy then
 			local d: number = math.max(0, vector.magnitude(beacon_.Position - shot.at) - beacon_.Size.X / 2)
 			local hit: number = blast(walls, d, radius)
 
 			if hit > 0 then
-				rivet_top.hit_beacon(beacon_, hit, shot.by)
+				anvil_top.hit_beacon(beacon_, hit, shot.by)
 			end
 		end
 	end
 
-	for _, relay_ in rivet_tagged("Relay", "BasePart") do
-		if rivet_Relay_side(relay_) == enemy then
+	for _, relay_ in anvil_tagged("Relay", "BasePart") do
+		if anvil_Relay_side(relay_) == enemy then
 			local hit: number = blast(walls, vector.magnitude(relay_.Position - shot.at), radius)
 
 			if hit > 0 then
-				rivet_top.hit_relay(relay_, hit, shot.by)
+				anvil_top.hit_relay(relay_, hit, shot.by)
 			end
 		end
 	end
 
-	for _, turret in rivet_tagged("Turret", "BasePart") do
-		if rivet_Turret_side(turret) == enemy then
+	for _, turret in anvil_tagged("Turret", "BasePart") do
+		if anvil_Turret_side(turret) == enemy then
 			local hit: number = blast(walls, vector.magnitude(turret.Position - shot.at), radius)
 
 			if hit > 0 then
-				turret:SetAttribute("hp", rivet_Turret_hp(turret) - hit)
+				turret:SetAttribute("hp", anvil_Turret_hp(turret) - hit)
 			end
 		end
 	end
@@ -3909,7 +3909,7 @@ end
 		local it____ = body_of(player)
 
 		if it____ ~= nil then
-			it_____ = rivet_child_sure(it____, "HumanoidRootPart")
+			it_____ = anvil_child_sure(it____, "HumanoidRootPart")
 		else
 			it_____ = nil
 		end
@@ -3927,7 +3927,7 @@ end
 		local hit: number = blast(full, vector.magnitude(at - shot.at), radius)
 
 		if hit > 0 then
-			rivet_top.hurt(player, hit, shot.by, rivet_top.with(shot), shot.side)
+			anvil_top.hurt(player, hit, shot.by, anvil_top.with(shot), shot.side)
 		end
 	end
 end
@@ -3937,23 +3937,23 @@ end
 	local radius: number = Weapon_gun(shot.weapon).splash
 
 	if radius > 0 and not shot.turret then
-		rivet_top.burst(shot, radius)
+		anvil_top.burst(shot, radius)
 	end
 
 	table.insert(landed, {id = shot.id, at = shot.at, blast = if shot.turret then 0 else radius, side = shot.side})
 end
 
-@native function rivet_top.strike(shot: {any})
+@native function anvil_top.strike(shot: {any})
 	local g: {any} = Weapon_gun(shot.weapon)
 	local enemy: number = Side_other(shot.side)
 	local _35 = math.round(power(shot) * g.walls)
-	if _35 * 0 ~= 0 then rivet_whole("math.round") end
+	if _35 * 0 ~= 0 then anvil_whole("math.round") end
 	local walls: number = _35
 
-	for _, beacon_ in rivet_tagged("Beacon", "BasePart") do
-		if rivet_Beacon_side(beacon_) == enemy and vector.magnitude(beacon_.Position - shot.at) < beacon_.Size.X / 2 + 1 then
+	for _, beacon_ in anvil_tagged("Beacon", "BasePart") do
+		if anvil_Beacon_side(beacon_) == enemy and vector.magnitude(beacon_.Position - shot.at) < beacon_.Size.X / 2 + 1 then
 			if g.splash == 0 then
-				rivet_top.hit_beacon(beacon_, walls, shot.by)
+				anvil_top.hit_beacon(beacon_, walls, shot.by)
 			end
 
 			land(shot)
@@ -3961,10 +3961,10 @@ end
 		end
 	end
 
-	for _, relay_ in rivet_tagged("Relay", "BasePart") do
-		if rivet_Relay_side(relay_) == enemy and rivet_Relay_hp(relay_) > 0 and vector.magnitude(relay_.Position - shot.at) < 4 then
+	for _, relay_ in anvil_tagged("Relay", "BasePart") do
+		if anvil_Relay_side(relay_) == enemy and anvil_Relay_hp(relay_) > 0 and vector.magnitude(relay_.Position - shot.at) < 4 then
 			if g.splash == 0 then
-				rivet_top.hit_relay(relay_, walls, shot.by)
+				anvil_top.hit_relay(relay_, walls, shot.by)
 			end
 
 			land(shot)
@@ -3972,10 +3972,10 @@ end
 		end
 	end
 
-	for _, turret in rivet_tagged("Turret", "BasePart") do
-		if rivet_Turret_side(turret) == enemy and vector.magnitude(turret.Position - shot.at) < 3 then
+	for _, turret in anvil_tagged("Turret", "BasePart") do
+		if anvil_Turret_side(turret) == enemy and vector.magnitude(turret.Position - shot.at) < 3 then
 			if g.splash == 0 then
-				turret:SetAttribute("hp", rivet_Turret_hp(turret) - walls)
+				turret:SetAttribute("hp", anvil_Turret_hp(turret) - walls)
 			end
 
 			land(shot)
@@ -4002,7 +4002,7 @@ end
 			return
 		end
 
-		rivet_top.hurt(player, power(shot), shot.by, rivet_top.with(shot), shot.side)
+		anvil_top.hurt(player, power(shot), shot.by, anvil_top.with(shot), shot.side)
 
 		if not g.pierces then
 			land(shot)
@@ -4013,7 +4013,7 @@ end
 	end
 end
 
-@native function rivet_top.step_shots(dt: number)
+@native function anvil_top.step_shots(dt: number)
 	for _, shot: {any} in shots do
 		local g: {any} = Weapon_gun(shot.weapon)
 		local shot_speed: vector = shot.speed
@@ -4022,10 +4022,10 @@ end
 		shot.flown += vector.magnitude(shot_speed) * dt
 		shot.speed = fall(shot_speed, dt, g.drops)
 
-		if rivet_top.shielded(shot_at, shot.side) or blocked(shot.at, rivet_top.COVER) or shot.flown > g.reach then
+		if anvil_top.shielded(shot_at, shot.side) or blocked(shot.at, anvil_top.COVER) or shot.flown > g.reach then
 			land(shot)
 		else
-			rivet_top.strike(shot)
+			anvil_top.strike(shot)
 		end
 	end
 
@@ -4047,17 +4047,17 @@ end
 	end
 
 	if #flew > 0 then
-		remote_shots_flew:FireAllClients(rivet_pack.shots_flew(flew))
+		remote_shots_flew:FireAllClients(anvil_pack.shots_flew(flew))
 		flew = {}
 	end
 
 	if #landed > 0 then
-		remote_shots_landed:FireAllClients(rivet_pack.shots_landed(landed))
+		remote_shots_landed:FireAllClients(anvil_pack.shots_landed(landed))
 		landed = {}
 	end
 end
 
-@native function rivet_top.clear_shots()
+@native function anvil_top.clear_shots()
 	for _, shot: {any} in shots do
 		table.insert(landed, {id = shot.id, at = shot.at, blast = 0, side = shot.side})
 	end
@@ -4065,7 +4065,7 @@ end
 	table.clear(shots)
 
 	if #landed > 0 then
-		remote_shots_landed:FireAllClients(rivet_pack.shots_landed(landed))
+		remote_shots_landed:FireAllClients(anvil_pack.shots_landed(landed))
 		landed = {}
 	end
 end
@@ -4099,7 +4099,7 @@ local fighting: boolean = false
 	local it_______ = body_of(player)
 
 	if it_______ ~= nil then
-		root = rivet_child_sure(it_______, "HumanoidRootPart")
+		root = anvil_child_sure(it_______, "HumanoidRootPart")
 	else
 		root = nil
 	end
@@ -4129,7 +4129,7 @@ local fighting: boolean = false
 	end
 
 	soldier_.fire_ready = now + g.wait
-	rivet_dirty(Soldier, soldier_)
+	anvil_dirty(Soldier, soldier_)
 	local aim: vector = vector.normalize(at - hand)
 
 	if g.drops then
@@ -4146,7 +4146,7 @@ local fighting: boolean = false
 	end
 end
 
-remote_fire.OnServerEvent:Connect(rivet_thread("remote `fire`", function(player, at)
+remote_fire.OnServerEvent:Connect(anvil_thread("remote `fire`", function(player, at)
 	if not remote_fire_limit(player) then
 		return
 	end
@@ -4155,12 +4155,12 @@ remote_fire.OnServerEvent:Connect(rivet_thread("remote `fire`", function(player,
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 4, at
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 4, at
 	fire(player, at)
 end, true, nil, 4))
 
-rivet_said[4] = {"fire", false, "v"}
+anvil_said[4] = {"fire", false, "v"}
 
 local function use_ability(player)
 	if not fighting then
@@ -4189,7 +4189,7 @@ local function use_ability(player)
 	local it________ = body_of(player)
 
 	if it________ ~= nil then
-		root = rivet_child_sure(it________, "HumanoidRootPart")
+		root = anvil_child_sure(it________, "HumanoidRootPart")
 	else
 		root = nil
 	end
@@ -4210,39 +4210,39 @@ local function use_ability(player)
 		return
 	end
 
-	soldier_.ability_ready = now + rivet_top.Ability_cooldown(ability)
-	rivet_dirty(Soldier, soldier_)
+	soldier_.ability_ready = now + anvil_top.Ability_cooldown(ability)
+	anvil_dirty(Soldier, soldier_)
 
 	if ability == 0 then
-		rivet_top.dash(root)
+		anvil_top.dash(root)
 	elseif ability == 1 then
-		rivet_top.shield(soldier_, root)
+		anvil_top.shield(soldier_, root)
 	elseif ability == 2 then
-		rivet_top.mend(root, side)
+		anvil_top.mend(root, side)
 	else
-		rivet_top.set_turret(player, root, side)
+		anvil_top.set_turret(player, root, side)
 	end
 end
 
-remote_use_ability.OnServerEvent:Connect(rivet_thread("remote `use_ability`", function(player)
+remote_use_ability.OnServerEvent:Connect(anvil_thread("remote `use_ability`", function(player)
 	if not remote_use_ability_limit(player) then
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 5
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3] = anvil_r[1], player, anvil_stamp + 5
 	use_ability(player)
 end, true, nil, 5))
 
-rivet_said[5] = {"use_ability", false}
+anvil_said[5] = {"use_ability", false}
 
-function rivet_top.dash(root)
+function anvil_top.dash(root)
 	local look: vector = root.CFrame.LookVector
 	local way: vector = vector.normalize(Vector3.new(look.X, 0, look.Z))
 	root.CFrame += way * 22
 end
 
-function rivet_top.shield(soldier_: {any}, root)
+function anvil_top.shield(soldier_: {any}, root)
 	soldier_.shield = os.clock() + 4
 	local bubble = Instance.new("Part")
 	bubble.Name = "Shield"
@@ -4264,12 +4264,12 @@ function rivet_top.shield(soldier_: {any}, root)
 		_39.Parent = bubble
 	end
 
-	task.delay(4, rivet_thread("`after` at weapons.rivet:137", function()
+	task.delay(4, anvil_thread("`after` at weapons.av:137", function()
 		bubble:Destroy()
 	end, true))
 end
 
-@native function rivet_top.mend(root, side: number)
+@native function anvil_top.mend(root, side: number)
 	for _, player in players_near(root.Position, 18, {}) do
 		local _40
 		local it_________: {any}? = Soldier.of[player]
@@ -4288,7 +4288,7 @@ end
 		local it__________ = body_of(player)
 
 		if it__________ ~= nil then
-			humanoid = rivet_child_sure(it__________, "Humanoid")
+			humanoid = anvil_child_sure(it__________, "Humanoid")
 		else
 			humanoid = nil
 		end
@@ -4303,7 +4303,7 @@ end
 	remote_ring:FireAllClients(root.Position, ability_color(2), 36)
 end
 
-function rivet_top.set_turret(player, root, side: number)
+function anvil_top.set_turret(player, root, side: number)
 	local look: vector = root.CFrame.LookVector
 	local at: vector = root.Position + vector.normalize(Vector3.new(look.X, 0, look.Z)) * 5
 	local part = Instance.new("Part")
@@ -4330,15 +4330,15 @@ function rivet_top.set_turret(player, root, side: number)
 	end
 
 	part.Parent = workspace
-	local turret = rivet_tag(part, "Turret", "side", rivet_names_Side[side + 1], "hp", 80)
+	local turret = anvil_tag(part, "Turret", "side", anvil_names_Side[side + 1], "hp", 80)
 
-	task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at weapons.rivet:184", @native function()
+	task.spawn(anvil_until(coroutine.create(anvil_thread("`spawn` at weapons.av:184", @native function()
 		local ends: number = os.clock() + 12
 
-		while os.clock() < ends and rivet_Turret_hp(turret) > 0 and fighting do
+		while os.clock() < ends and anvil_Turret_hp(turret) > 0 and fighting do
 			task.wait(0.6)
 			local eye: vector = turret.Position + Vector3.new(0, 2.4, 0)
-			local target: vector = rivet_top.nearest(eye, Side_other(side))
+			local target: vector = anvil_top.nearest(eye, Side_other(side))
 
 			if target == nil then
 				continue
@@ -4352,7 +4352,7 @@ function rivet_top.set_turret(player, root, side: number)
 	end)), part))
 end
 
-function rivet_top.nearest(from: vector, enemy: number)
+function anvil_top.nearest(from: vector, enemy: number)
 	local _42 = players_near(from, 70, {})
 
 	local function _43(p)
@@ -4388,7 +4388,7 @@ function rivet_top.nearest(from: vector, enemy: number)
 	local it____________ = body_of(player)
 
 	if it____________ ~= nil then
-		it_____________ = rivet_child_sure(it____________, "HumanoidRootPart")
+		it_____________ = anvil_child_sure(it____________, "HumanoidRootPart")
 	else
 		it_____________ = nil
 	end
@@ -4400,58 +4400,58 @@ function rivet_top.nearest(from: vector, enemy: number)
 	end
 end
 
-@native function rivet_top.clear_turrets()
-	for _, turret in rivet_tagged("Turret", "BasePart") do
+@native function anvil_top.clear_turrets()
+	for _, turret in anvil_tagged("Turret", "BasePart") do
 		turret:Destroy()
 	end
 end
 
-function rivet_top.every(seconds: number, turn, life)
+function anvil_top.every(seconds: number, turn, life)
 	if not (seconds > 0) then
 		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`)
 	end
 
-	task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at rivet/prelude.rivet:12", @native function()
+	task.spawn(anvil_tie(coroutine.create(anvil_thread("`spawn` at anvil/prelude.av:12", @native function()
 		local start: number = os.clock()
 		local n: number = 1
 
 		while true do
 			task.wait(start + n * seconds - os.clock())
-			rivet_run(turn)
+			anvil_run(turn)
 			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
 		end
 	end)), life))
 end
 
 local round: {any} = {stage = 0, ends = workspace:GetServerTimeNow(), red_players = 0, blue_players = 0, ready = 0, waiting = 0}
-rivet_syncs[3] = rivet_sync(function() return round end, function(v) remote_synced_round:FireAllClients(rivet_pack.synced_round(v)) end, function(p, v) remote_synced_round:FireClient(p, rivet_pack.synced_round(v)) end)
-rivet_top.board = {}
-rivet_syncs[4] = rivet_sync(function() return rivet_top.board end, function(v) remote_synced_board:FireAllClients(rivet_pack.synced_board(v)) end, function(p, v) remote_synced_board:FireClient(p, rivet_pack.synced_board(v)) end)
+anvil_syncs[3] = anvil_sync(function() return round end, function(v) remote_synced_round:FireAllClients(anvil_pack.synced_round(v)) end, function(p, v) remote_synced_round:FireClient(p, anvil_pack.synced_round(v)) end)
+anvil_top.board = {}
+anvil_syncs[4] = anvil_sync(function() return anvil_top.board end, function(v) remote_synced_board:FireAllClients(anvil_pack.synced_board(v)) end, function(p, v) remote_synced_board:FireClient(p, anvil_pack.synced_board(v)) end)
 local results: {any} = {winner = nil, best = "", rows = {}}
-rivet_syncs[5] = rivet_sync(function() return results end, function(v) remote_synced_results:FireAllClients(rivet_pack.synced_results(v)) end, function(p, v) remote_synced_results:FireClient(p, rivet_pack.synced_results(v)) end)
+anvil_syncs[5] = anvil_sync(function() return results end, function(v) remote_synced_results:FireAllClients(anvil_pack.synced_results(v)) end, function(p, v) remote_synced_results:FireClient(p, anvil_pack.synced_results(v)) end)
 
-local function pick(player, rivet_b)
+local function pick(player, anvil_b)
 	if not remote_pick_limit(player) then
 		return
 	end
 
-	if type(rivet_b) ~= "buffer" then
+	if type(anvil_b) ~= "buffer" then
 		return
 	end
 
-	if buffer.len(rivet_b) ~= 1 then
+	if buffer.len(anvil_b) ~= 1 then
 		return
 	end
 
-	local rivet_at = 0
-	local side = buffer.readu8(rivet_b, rivet_at)
+	local anvil_at = 0
+	local side = buffer.readu8(anvil_b, anvil_at)
 
 	if side > 1 then
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 6, rivet_b
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 6, anvil_b
 	local soldier_: {any} = Soldier.of[player]
 
 	if soldier_ == nil then
@@ -4460,12 +4460,12 @@ local function pick(player, rivet_b)
 
 	if not fighting then
 		soldier_.pick = side
-		rivet_dirty(Soldier, soldier_)
+		anvil_dirty(Soldier, soldier_)
 	end
 end
 
-remote_pick.OnServerEvent:Connect(rivet_thread("remote `pick`", pick, true, nil, 6))
-rivet_said[6] = {"pick", rivet_unpack.pick, {"Red", "Blue"}}
+remote_pick.OnServerEvent:Connect(anvil_thread("remote `pick`", pick, true, nil, 6))
+anvil_said[6] = {"pick", anvil_unpack.pick, {"Red", "Blue"}}
 
 local function pick_any(player)
 	local soldier_: {any} = Soldier.of[player]
@@ -4476,21 +4476,21 @@ local function pick_any(player)
 
 	if not fighting then
 		soldier_.pick = nil
-		rivet_dirty(Soldier, soldier_)
+		anvil_dirty(Soldier, soldier_)
 	end
 end
 
-remote_pick_any.OnServerEvent:Connect(rivet_thread("remote `pick_any`", function(player)
+remote_pick_any.OnServerEvent:Connect(anvil_thread("remote `pick_any`", function(player)
 	if not remote_pick_any_limit(player) then
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 7
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3] = anvil_r[1], player, anvil_stamp + 7
 	pick_any(player)
 end, true, nil, 7))
 
-rivet_said[7] = {"pick_any", false}
+anvil_said[7] = {"pick_any", false}
 
 local function set_ready(player, ok: boolean)
 	local soldier_: {any} = Soldier.of[player]
@@ -4501,11 +4501,11 @@ local function set_ready(player, ok: boolean)
 
 	if not fighting then
 		soldier_.ready = ok
-		rivet_dirty(Soldier, soldier_)
+		anvil_dirty(Soldier, soldier_)
 	end
 end
 
-remote_set_ready.OnServerEvent:Connect(rivet_thread("remote `set_ready`", function(player, ok)
+remote_set_ready.OnServerEvent:Connect(anvil_thread("remote `set_ready`", function(player, ok)
 	if not remote_set_ready_limit(player) then
 		return
 	end
@@ -4514,18 +4514,18 @@ remote_set_ready.OnServerEvent:Connect(rivet_thread("remote `set_ready`", functi
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 8, ok
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 8, ok
 	set_ready(player, ok)
 end, true, nil, 8))
 
-rivet_said[8] = {"set_ready", false, "v"}
+anvil_said[8] = {"set_ready", false, "v"}
 local won: number? = nil
 
-@native function rivet_top.picked_count(side: number)
+@native function anvil_top.picked_count(side: number)
 	local n: number = 0
 
-	for _, player in rivet_playing() do
+	for _, player in anvil_playing() do
 		local _48
 		local it______________: {any}? = Soldier.of[player]
 
@@ -4543,10 +4543,10 @@ local won: number? = nil
 	return n
 end
 
-@native function rivet_top.ready_count()
+@native function anvil_top.ready_count()
 	local n: number = 0
 
-	for _, player in rivet_playing() do
+	for _, player in anvil_playing() do
 		local _49
 		local it_______________: {any}? = Soldier.of[player]
 
@@ -4564,10 +4564,10 @@ end
 	return n
 end
 
-@native function rivet_top.rows()
+@native function anvil_top.rows()
 	local out: {any} = {}
 
-	for _, player in rivet_playing() do
+	for _, player in anvil_playing() do
 		local s: {any} = Soldier.of[player]
 
 		if s == nil then
@@ -4581,14 +4581,14 @@ end
 		end
 
 		table.insert(out, {name = player.DisplayName, side = side, kills = s.kills, deaths = s.deaths, hurt = s.hurt, broke = s.broke})
-		rivet_synced(4)
-		rivet_synced(5)
+		anvil_synced(4)
+		anvil_synced(5)
 	end
 
 	return out
 end
 
-@native function rivet_top.best_of(list: {any})
+@native function anvil_top.best_of(list: {any})
 	local best: string = ""
 	local high: number = -1000000
 
@@ -4604,8 +4604,8 @@ end
 	return best
 end
 
-@native function rivet_top.split_sides()
-	for _, player in rivet_playing() do
+@native function anvil_top.split_sides()
+	for _, player in anvil_playing() do
 		local soldier_: {any} = Soldier.of[player]
 
 		if soldier_ == nil then
@@ -4614,22 +4614,22 @@ end
 
 		local side: number = pick_side(soldier_.pick, count(0), count(1))
 		soldier_.side = side
-		rivet_dirty(Soldier, soldier_)
-		player.Team = rivet_top.team_of(side)
-		rivet_top.send_to(player, rivet_top.spawn_at(side) + Vector3.new(math.random(-6, 6), 0, math.random(-10, 10)))
+		anvil_dirty(Soldier, soldier_)
+		player.Team = anvil_top.team_of(side)
+		anvil_top.send_to(player, anvil_top.spawn_at(side) + Vector3.new(math.random(-6, 6), 0, math.random(-10, 10)))
 	end
 end
 
-@native function rivet_top.finish()
+@native function anvil_top.finish()
 	round.stage = 3
-	rivet_synced(3)
+	anvil_synced(3)
 	fighting = false
 	won = winner(beacon_hp(0), beacon_hp(1), red_kills, blue_kills)
-	local list: {any} = rivet_top.rows()
-	results = {winner = won, best = rivet_top.best_of(list), rows = list}
-	rivet_synced(5)
+	local list: {any} = anvil_top.rows()
+	results = {winner = won, best = anvil_top.best_of(list), rows = list}
+	anvil_synced(5)
 
-	for _, player in rivet_playing() do
+	for _, player in anvil_playing() do
 		local side: number
 		local it________________: {any}? = Soldier.of[player]
 
@@ -4651,65 +4651,65 @@ end
 
 		local coins: number = reward(won == side, won == nil)
 		fighter.coins += coins
-		rivet_dirty(Fighter, fighter)
+		anvil_dirty(Fighter, fighter)
 
 		if won == side then
 			fighter.wins += 1
-			rivet_show(rivet_shows[23])
-			rivet_dirty(Fighter, fighter)
+			anvil_show(anvil_shows[23])
+			anvil_dirty(Fighter, fighter)
 		elseif won ~= nil then
 			fighter.losses += 1
-			rivet_dirty(Fighter, fighter)
+			anvil_dirty(Fighter, fighter)
 		end
 
-		local result: string = if won == nil then "A draw" else if won == side then "Your beacon held. You win!" else rivet_show_Side(side) .. " lost this one"
-		remote_tell:FireClient(player, `{rivet_rich(result)} +{coins} coins`)
+		local result: string = if won == nil then "A draw" else if won == side then "Your beacon held. You win!" else anvil_show_Side(side) .. " lost this one"
+		remote_tell:FireClient(player, `{anvil_rich(result)} +{coins} coins`)
 	end
 end
 
-@native function rivet_top.play_match()
+@native function anvil_top.play_match()
 	won = nil
-	rivet_top.mend_field()
-	rivet_top.fresh_tallies()
-	rivet_top.split_sides()
+	anvil_top.mend_field()
+	anvil_top.fresh_tallies()
+	anvil_top.split_sides()
 	round.stage = 2
-	rivet_synced(3)
+	anvil_synced(3)
 	fighting = true
 	round.ends = workspace:GetServerTimeNow() + 240
-	rivet_synced(3)
+	anvil_synced(3)
 	local fight = Instance.new("Folder")
 	fight.Name = "Fight"
 	fight.Parent = workspace
 
-	rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at round.rivet:193", @native function(dt: number)
-		rivet_top.step_shots(dt)
+	anvil_until(RunService.Heartbeat:Connect(anvil_thread("`on` at round.av:193", @native function(dt: number)
+		anvil_top.step_shots(dt)
 	end, true)), fight)
 
 	while not over(beacon_hp(0), beacon_hp(1), round.ends - workspace:GetServerTimeNow()) do
 		task.wait(0.1)
 	end
 
-	rivet_top.finish()
+	anvil_top.finish()
 	fight:Destroy()
-	rivet_top.clear_shots()
-	rivet_top.clear_turrets()
+	anvil_top.clear_shots()
+	anvil_top.clear_turrets()
 	task.wait(10)
-	rivet_top.back_to_lobby()
+	anvil_top.back_to_lobby()
 end
 
-@native function rivet_top.run_matches()
+@native function anvil_top.run_matches()
 	while true do
 		round.stage = 0
-		rivet_synced(3)
-		rivet_top.wait_for_players(1)
+		anvil_synced(3)
+		anvil_top.wait_for_players(1)
 		round.stage = 1
-		rivet_synced(3)
+		anvil_synced(3)
 		round.ends = workspace:GetServerTimeNow() + 20
-		rivet_synced(3)
+		anvil_synced(3)
 
 		while workspace:GetServerTimeNow() < round.ends do
 			task.wait(1)
-			local all: number = #rivet_playing()
+			local all: number = #anvil_playing()
 
 			if all == 0 then
 				break
@@ -4717,69 +4717,69 @@ end
 
 			local soon: number = workspace:GetServerTimeNow() + 3
 
-			if rivet_top.ready_count() == all and soon < round.ends then
+			if anvil_top.ready_count() == all and soon < round.ends then
 				round.ends = soon
-				rivet_synced(3)
+				anvil_synced(3)
 			end
 		end
 
-		if #rivet_playing() > 0 then
-			rivet_top.play_match()
+		if #anvil_playing() > 0 then
+			anvil_top.play_match()
 		end
 	end
 end
 
-local _50 = rivet_thread("`every` at round.rivet:239", function()
-	round.red_players = if fighting then count(0) else rivet_top.picked_count(0)
-	rivet_synced(3)
-	round.blue_players = if fighting then count(1) else rivet_top.picked_count(1)
-	rivet_synced(3)
-	round.ready = rivet_top.ready_count()
-	rivet_synced(3)
-	round.waiting = #rivet_playing()
-	rivet_synced(3)
-	rivet_top.board = rivet_top.rows()
-	rivet_synced(4)
+local _50 = anvil_thread("`every` at round.av:239", function()
+	round.red_players = if fighting then count(0) else anvil_top.picked_count(0)
+	anvil_synced(3)
+	round.blue_players = if fighting then count(1) else anvil_top.picked_count(1)
+	anvil_synced(3)
+	round.ready = anvil_top.ready_count()
+	anvil_synced(3)
+	round.waiting = #anvil_playing()
+	anvil_synced(3)
+	anvil_top.board = anvil_top.rows()
+	anvil_synced(4)
 end, true)
 
-rivet_top.every(0.25, _50, setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives))
+anvil_top.every(0.25, _50, setmetatable({ a = false, b = false, items = false, up = false }, anvil_lives))
 
-@native function rivet_top.whole_clock(whole: number)
+@native function anvil_top.whole_clock(whole: number)
 	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
 end
 
-@native function rivet_top.clock(seconds: number, places: number)
+@native function anvil_top.clock(seconds: number, places: number)
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _51 = math.floor(math.max(seconds, 0) * scale + 1e-6)
-		if _51 * 0 ~= 0 then rivet_whole("math.floor") end
+		if _51 * 0 ~= 0 then anvil_whole("math.floor") end
 		local ticks: number = _51
-		return string.format(`%s.%0{places}d`, rivet_top.whole_clock(ticks // scale), ticks % scale)
+		return string.format(`%s.%0{places}d`, anvil_top.whole_clock(ticks // scale), ticks % scale)
 	end
 
 	local _52 = math.floor(math.max(seconds, 0) + 1e-6)
-	if _52 * 0 ~= 0 then rivet_whole("math.floor") end
-	return rivet_top.whole_clock(_52)
+	if _52 * 0 ~= 0 then anvil_whole("math.floor") end
+	return anvil_top.whole_clock(_52)
 end
 
 @native local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
 	local _53 = math.ceil((ends - workspace:GetServerTimeNow()) * scale - 1e-6)
-	if _53 * 0 ~= 0 then rivet_whole("math.ceil") end
-	return rivet_top.clock(_53 / scale, places)
+	if _53 * 0 ~= 0 then anvil_whole("math.ceil") end
+	return anvil_top.clock(_53 / scale, places)
 end
 
-function rivet_top.clock_since(start: number, places: number)
-	return rivet_top.clock(workspace:GetServerTimeNow() - start, places)
+function anvil_top.clock_since(start: number, places: number)
+	return anvil_top.clock(workspace:GetServerTimeNow() - start, places)
 end
 
-rivet_top.build_arena()
+anvil_top.build_arena()
 
-task.spawn(rivet_thread("`spawn` at main.rivet:6", function()
-	rivet_top.run_matches()
+task.spawn(anvil_thread("`spawn` at main.av:6", function()
+	anvil_top.run_matches()
 end))
 
-rivet_saved_start({Fighter}, { [3746135600] = { Fighter, "coin_pack", rivet_thread("product `coin_pack`", coin_pack, true) } })
+anvil_saved_start({Fighter}, { [3746135600] = { Fighter, "coin_pack", anvil_thread("product `coin_pack`", coin_pack, true) } })
 
 return {
 	["rules"] = {
@@ -4791,7 +4791,7 @@ return {
 		fall = fall,
 		lob = lob,
 		covers = covers,
-		inside = rivet_top.inside,
+		inside = anvil_top.inside,
 		blocked = blocked,
 		pick_side = pick_side,
 		upgrade_price = upgrade_price,
@@ -4810,7 +4810,7 @@ return {
 			Lance = 2,
 			Mortar = 3,
 			gun = Weapon_gun,
-			says = rivet_top.Weapon_says,
+			says = anvil_top.Weapon_says,
 			price = Weapon_price,
 		},
 		Ability = {
@@ -4818,48 +4818,48 @@ return {
 			Shield = 1,
 			Mend = 2,
 			Turret = 3,
-			says = rivet_top.Ability_says,
-			cooldown = rivet_top.Ability_cooldown,
+			says = anvil_top.Ability_says,
+			cooldown = anvil_top.Ability_cooldown,
 			price = Ability_price,
 		},
 	},
 	["look"] = {
 		side_color = side_color,
 		maybe_color = maybe_color,
-		shot_size = rivet_top.shot_size,
+		shot_size = anvil_top.shot_size,
 		ability_color = ability_color,
 	},
 	["arena"] = {
-		team_of = rivet_top.team_of,
+		team_of = anvil_top.team_of,
 		base_x = base_x,
-		spawn_at = rivet_top.spawn_at,
+		spawn_at = anvil_top.spawn_at,
 		count = count,
-		beacon_of = rivet_top.beacon_of,
+		beacon_of = anvil_top.beacon_of,
 		beacon_hp = beacon_hp,
-		relays_up = rivet_top.relays_up,
-		build_arena = rivet_top.build_arena,
-		mend_field = rivet_top.mend_field,
-		send_to = rivet_top.send_to,
-		back_to_lobby = rivet_top.back_to_lobby,
+		relays_up = anvil_top.relays_up,
+		build_arena = anvil_top.build_arena,
+		mend_field = anvil_top.mend_field,
+		send_to = anvil_top.send_to,
+		back_to_lobby = anvil_top.back_to_lobby,
 	},
 	["combat"] = {
 		body_of = body_of,
-		shielded = rivet_top.shielded,
-		hurt = rivet_top.hurt,
-		hit_beacon = rivet_top.hit_beacon,
-		hit_relay = rivet_top.hit_relay,
-		fresh_tallies = rivet_top.fresh_tallies,
+		shielded = anvil_top.shielded,
+		hurt = anvil_top.hurt,
+		hit_beacon = anvil_top.hit_beacon,
+		hit_relay = anvil_top.hit_relay,
+		fresh_tallies = anvil_top.fresh_tallies,
 	},
 	["shots"] = {
 		launch = launch,
-		step_shots = rivet_top.step_shots,
-		clear_shots = rivet_top.clear_shots,
+		step_shots = anvil_top.step_shots,
+		clear_shots = anvil_top.clear_shots,
 	},
 	["weapons"] = {
-		clear_turrets = rivet_top.clear_turrets,
+		clear_turrets = anvil_top.clear_turrets,
 	},
 	["round"] = {
-		run_matches = rivet_top.run_matches,
+		run_matches = anvil_top.run_matches,
 		Stage = {
 			Waiting = 0,
 			Starting = 1,

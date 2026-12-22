@@ -1,8 +1,8 @@
 -- Remotes that give back a value, on real Roblox: a client's call waits for
--- the server's answer, which comes on `rivet reply` with the call's number.
+-- the server's answer, which comes on `anvil reply` with the call's number.
 -- A call the server stops in, or drops, stops the client's call; a call
 -- without a number is dropped unanswered, and a player who left hears
--- nothing. tests/roblox/run.py builds tests/cases/answers.rivet and runs it.
+-- nothing. tests/roblox/run.py builds tests/cases/answers.av and runs it.
 local real = game
 local printed = {}
 local listening = real:GetService("LogService").MessageOut:Connect(function(message, kind)
@@ -23,7 +23,7 @@ local ava = A.player(9931, "Ava")
 A.join(ava)
 local reply
 for _, r in A.remotes() do
-	if r.Name == "rivet reply" then
+	if r.Name == "anvil reply" then
 		reply = r
 	end
 end
@@ -122,7 +122,7 @@ A.fire_raw("offers", ava, 92)
 task.wait(0.1)
 check("a player who left hears no answer", #reply.sent == before)
 listening:Disconnect()
-local remotes = real:GetService("ReplicatedStorage"):FindFirstChild("RivetRemotes")
+local remotes = real:GetService("ReplicatedStorage"):FindFirstChild("AnvilRemotes")
 if remotes then
 	remotes:Destroy()
 end

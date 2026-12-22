@@ -1,4 +1,4 @@
-aliases.rivet:1:6: warning: `PlayerId` is another name for int, so any int passes for it
+aliases.av:1:6: warning: `PlayerId` is another name for int, so any int passes for it
   1 | type PlayerId = int
     |      ^^^^^^^^
    help: a type of its own keeps them apart: `type PlayerId: int`

@@ -3,8 +3,8 @@ by hand, a list | a fire with a string for the nectar | caught: TypeError: Expec
 by hand, a list | a handler that names a fourth value | caught: TypeError: Expected this to be '(Model, Part, number) -> ()' but got '(Model, Part, number, unknown) -> ()'; Expected the parameter types to be a supertype of `Model, Part, number`, but got `Model, Pa
 by hand, a BindableEvent | a fire with a string for the nectar | not caught
 by hand, a BindableEvent | a handler that names a fourth value | not caught
-Rivet event fn | a fire with a string for the nectar | caught: expected int, and this is string
-Rivet event fn | a handler that names a fourth value | caught: this event gives 3 values
+Anvil event fn | a fire with a string for the nectar | caught: expected int, and this is string
+Anvil event fn | a handler that names a fourth value | caught: this event gives 3 values
 GoodSignal | as written | /tmp/p59/checks/luau/src/goodsignal.luau [game/ReplicatedStorage/Game/goodsignal](11,2): TypeError: Operator '+' could not be applied to operands of types number and unknown; there is no corresponding
 GoodSignal | a fire with a string for the nectar | not caught
 GoodSignal | a handler that names a fourth value | caught: TypeError: Expected this to be exactly 't1 where t1 = { read _handlerListHead: boolean } & { _handlerListHead: setmetatable<{ _connected: boolean, _fn: (unknown, unknown, unknown, unknown) -> (), _nex

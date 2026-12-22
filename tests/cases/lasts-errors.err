@@ -1,49 +1,49 @@
-lasts-errors.rivet:2:10: error[values]: `turn` is a block, given after the call, so it is the last value
+lasts-errors.av:2:10: error[values]: `turn` is a block, given after the call, so it is the last value
   2 | fn twice(turn: block, n: int) {
     |          ^^^^
    help: move it to the end: `fn every(seconds: number, turn: block)`
-lasts-errors.rivet:8:5: error[lifetime]: `life` is what the call's `until` gave: it is the caller's, and ends when theirs does
+lasts-errors.av:8:5: error[lifetime]: `life` is what the call's `until` gave: it is the caller's, and ends when theirs does
   8 |     life.end()
     |     ^^^^^^^^^^
    help: to end something sooner, make a lifetime of its own within it: `let mine = Lifetime(within: life)`
-lasts-errors.rivet:19:46: error[twice]: `n` is already a value of `given_twice`
+lasts-errors.av:19:46: error[twice]: `n` is already a value of `given_twice`
   19 | fn given_twice(n: number, turn: block) until n {
      |                                              ^
-lasts-errors.rivet:23:44: error[remote]: a remote or a product runs where it is sent, so nothing in it lasts `until` its caller says
+lasts-errors.av:23:44: error[remote]: a remote or a product runs where it is sent, so nothing in it lasts `until` its caller says
   23 | server remote fn ask(player: Player) until life {
      |                                            ^^^^
     help: tie what it starts to something of the server's own: `spawn until arena { }`
-lasts-errors.rivet:28:5: error[lifetime]: `every` lasts until its `until`, and these lines can run more than once: each run starts one more, and none is ever ended
+lasts-errors.av:28:5: error[lifetime]: `every` lasts until its `until`, and these lines can run more than once: each run starts one more, and none is ever ended
   28 |     every(5) {
      |     ^^^^^^^^
     help: say when it ends, as in `every(5) until arena { }`, or move it to the top level
-lasts-errors.rivet:33:10: error[lifetime]: `plain` starts nothing that lasts, so it takes no `until`
+lasts-errors.av:33:10: error[lifetime]: `plain` starts nothing that lasts, so it takes no `until`
   33 | plain(1) until workspace
      |          ^^^^^
     help: a function that does says so after its values: `fn every(seconds: number, turn: block) until life`
-lasts-errors.rivet:35:10: error[values]: `plain` takes no block after its call
+lasts-errors.av:35:10: error[values]: `plain` takes no block after its call
   35 | plain(2) {
      |          ^
     help: a function given lines after its call names them last: `fn every(seconds: number, turn: block)`
-lasts-errors.rivet:39:16: error[lifetime]: `until` after a value goes with an Instance made there, which it destroys when the owner ends, a call of a function that lasts `until` one, or an asset struct's `animate`
+lasts-errors.av:39:16: error[lifetime]: `until` after a value goes with an Instance made there, which it destroys when the owner ends, a call of a function that lasts `until` one, or an asset struct's `animate`
   39 | math.max(1, 2) until workspace
      |                ^^^^^
     help: `let glow = Highlight(Parent: body) until round`; a handler, timer or `spawn` block takes `until` before its block: `after(5) until arena { ... }`
-lasts-errors.rivet:42:23: error[values]: the block of `given` is given 1 value
+lasts-errors.av:42:23: error[values]: the block of `given` is given 1 value
   42 |     await given() |a, b| {
      |                       ^
-lasts-errors.rivet:46:23: error[wrong-type]: `a` is given number, not string
+lasts-errors.av:46:23: error[wrong-type]: `a` is given number, not string
   46 |     await given() |a: string| {
      |                       ^^^^^^
-lasts-errors.rivet:51:7: error[values]: `every` waits more than 0 seconds from one turn to the next, and this is 0
+lasts-errors.av:51:7: error[values]: `every` waits more than 0 seconds from one turn to the next, and this is 0
   51 | every(0) {
      |       ^
     help: `every` checks this before it starts, and stops
-lasts-errors.rivet:55:7: error[values]: `every` waits more than 0 seconds from one turn to the next, and this is -0.5
+lasts-errors.av:55:7: error[values]: `every` waits more than 0 seconds from one turn to the next, and this is -0.5
   55 | every(-0.5) {
      |       ^^^^
     help: `every` checks this before it starts, and stops
-lasts-errors.rivet:59:8: error[generic]: `thing(...)` is no type: types it takes go in `[ ]`
+lasts-errors.av:59:8: error[generic]: `thing(...)` is no type: types it takes go in `[ ]`
   59 | let x: thing(int) = 1
      |        ^^^^^^^^^^
     help: `thing[...]`; or `block(Player)`, lines a call is given after it

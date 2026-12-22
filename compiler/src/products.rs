@@ -1,4 +1,4 @@
-//! Developer products through Open Cloud: `rivet products` and `rivet
+//! Developer products through Open Cloud: `anvil products` and `anvil
 //! publish` make each product a game declares, `@product("250 coins",
 //! robux: 25)`, in a Roblox game, and keep its id in the game's
 //! `products.lock`, where the build reads it, as `assets.lock` keeps the ids
@@ -29,7 +29,7 @@ use crate::json::Json;
 use crate::packages::toml;
 use crate::typed::Product;
 
-/// The file beside `rivet.toml` that keeps the ids.
+/// The file beside `anvil.toml` that keeps the ids.
 pub const LOCK: &str = "products.lock";
 
 /// The products made in one Roblox game, by the name players see.
@@ -100,7 +100,7 @@ fn write(dir: &Path, locked: Option<&Locked>) -> Result<(), String> {
         };
     };
     let mut out = String::from(
-        "# Written by rivet: each developer product, by the name players see, and its id in the game. Keep it beside rivet.toml.\n\n",
+        "# Written by anvil: each developer product, by the name players see, and its id in the game. Keep it beside anvil.toml.\n\n",
     );
     out.push_str(&format!("game = {}\n\n[products]\n", locked.game));
     for (name, id) in &locked.ids {
@@ -151,7 +151,7 @@ fn list(universe: u64) -> Result<Vec<OnRoblox>, String> {
         for p in page.at("developerProducts").arr() {
             out.push(OnRoblox::read(p).ok_or_else(|| {
                 format!(
-                    "List gave a developer product Rivet can't read: {}",
+                    "List gave a developer product Anvil can't read: {}",
                     p.write()
                 )
             })?);

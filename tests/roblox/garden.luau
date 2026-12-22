@@ -32,7 +32,7 @@ local function unlocked()
 	local options = Instance.new("DataStoreGetOptions")
 	options.UseCache = false
 	local _, info = store:GetAsync("player_9101", options)
-	return info == nil or info:GetMetadata().rivet_lock == nil
+	return info == nil or info:GetMetadata().anvil_lock == nil
 end
 
 store:RemoveAsync("player_9101")

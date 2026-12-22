@@ -1,7 +1,7 @@
 # Large game: Tailwind
 
 The vehicle simulation of plan.md's step 22, flight first. Its study and feature list, written before
-any Rivet, are [research/large-games/vehicle-simulation.md](../../research/large-games/vehicle-simulation.md).
+any Anvil, are [research/large-games/vehicle-simulation.md](../../research/large-games/vehicle-simulation.md).
 
 Three islands in a warm sea, each with an airport: Gull Bay (GUL, 2,400 m of runway), Pine Ridge
 (PNR, 1,900 m, up a hill) and Coral Key (CRK, 1,400 m). Open the menu (M), pick an aircraft and
@@ -12,27 +12,27 @@ bounces. Fly the ring course round Gull Bay against the clock. The wind turns an
 minutes, and the runway in use turns with it. Crash, and the repairs come out of your money.
 Money, hours, landings, the best grade, jobs, the aircraft you own and your best lap are saved.
 
-About 3,400 lines of Rivet, in seventeen files:
+About 3,400 lines of Anvil, in seventeen files:
 
 | File | What it holds |
 |---|---|
-| [units.rivet](units.rivet) | Knots, feet and feet a minute as types of their own, studs and metres, the air's density by height |
-| [airframes.rivet](airframes.rivet) | The three aircraft: mass, wing, lift and drag, engines, control power, gear, limits |
-| [flight.rivet](flight.rivet) | The flight model: lift, drag, ground effect, thrust and fuel, moments, wheels on springs, at 240 steps a second |
-| [envelope.rivet](envelope.rivet) | Each aircraft flown off Roblox against its numbers (take-off run, climb, stall, top speed, roll rate, landing, wrecks), fifteen tests and a bench |
-| [airports.rivet](airports.rivet) | The airports, their runways and spots, the runway in use |
-| [weather.rivet](weather.rivet) | The wind and its gusts, synced to every client, and the time of day |
-| [look.rivet](look.rivet) | Colours |
-| [map.rivet](map.rivet) | The sea, the islands, the runways with their marks and lights, aprons, towers, hangars |
-| [craft.rivet](craft.rivet) | The `Craft` tag and the aircraft's parts, and the wreck |
-| [watch.rivet](watch.rivet) | What the server checks on every aircraft, the phases of a flight, landings judged and graded |
-| [jobs.rivet](jobs.rivet) | Jobs offered at each airport, and what they pay |
-| [pilot.rivet](pilot.rivet) | The saved `Logbook`, and the `Pilot` each player is while here |
-| [flights.rivet](flights.rivet) | The remotes (fly, park, crashed, jobs, buy), the server's watch, and five tests on Roblox |
-| [rings.rivet](rings.rivet) | The ring course and its lap times |
-| [cockpit.rivet](cockpit.rivet) | The controls, the flight model on the pilot's client, the cameras |
-| [screen.rivet](screen.rivet) | The instruments, the menu, the job and landing panels |
-| [main.rivet](main.rivet) | The start |
+| [units.av](units.av) | Knots, feet and feet a minute as types of their own, studs and metres, the air's density by height |
+| [airframes.av](airframes.av) | The three aircraft: mass, wing, lift and drag, engines, control power, gear, limits |
+| [flight.av](flight.av) | The flight model: lift, drag, ground effect, thrust and fuel, moments, wheels on springs, at 240 steps a second |
+| [envelope.av](envelope.av) | Each aircraft flown off Roblox against its numbers (take-off run, climb, stall, top speed, roll rate, landing, wrecks), fifteen tests and a bench |
+| [airports.av](airports.av) | The airports, their runways and spots, the runway in use |
+| [weather.av](weather.av) | The wind and its gusts, synced to every client, and the time of day |
+| [look.av](look.av) | Colours |
+| [map.av](map.av) | The sea, the islands, the runways with their marks and lights, aprons, towers, hangars |
+| [craft.av](craft.av) | The `Craft` tag and the aircraft's parts, and the wreck |
+| [watch.av](watch.av) | What the server checks on every aircraft, the phases of a flight, landings judged and graded |
+| [jobs.av](jobs.av) | Jobs offered at each airport, and what they pay |
+| [pilot.av](pilot.av) | The saved `Logbook`, and the `Pilot` each player is while here |
+| [flights.av](flights.av) | The remotes (fly, park, crashed, jobs, buy), the server's watch, and five tests on Roblox |
+| [rings.av](rings.av) | The ring course and its lap times |
+| [cockpit.av](cockpit.av) | The controls, the flight model on the pilot's client, the cameras |
+| [screen.av](screen.av) | The instruments, the menu, the job and landing panels |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -62,15 +62,15 @@ On this container, 2026-12-15, with the release compiler, for 3,418 lines:
 
 | What | Time |
 |---|---|
-| `rivet check` | 0.06 s |
-| `rivet build` | 0.25 s |
-| `rivet place` | 0.24 s |
+| `anvil check` | 0.06 s |
+| `anvil build` | 0.25 s |
+| `anvil place` | 0.24 s |
 | Editor: open to errors | 47 ms |
 | Editor: errors after an edit | 35 ms (worst 58 ms) |
 | Editor: completion | 25 ms (worst 38 ms) |
 | Editor: hover, go to definition | under 1 ms |
 
-The editor's times are `rivet lsp` on flights.rivet, ten edits each, median. A full server's step
+The editor's times are `anvil lsp` on flights.av, ten edits each, median. A full server's step
 and the bytes each player gets are stage 2's, with the replication the study plans.
 
 ## The pains it removes (plan.md)
@@ -79,7 +79,7 @@ and the bytes each player gets are stage 2's, with the replication the study pla
     checks each one against its own airframe's limits, and the check is a plain function, tested off
     Roblox:
 
-```rivet
+```anvil
 if observe(sortie.watch, frame, sample, wind) {
     put_back(player, pilot)
     continue
@@ -89,7 +89,7 @@ if observe(sortie.watch, frame, sample, wind) {
 60. **State machines are written by hand.** A flight's phases say which phase each may move to, and
     inside a `match` arm a move the enum doesn't list is an error before the game runs:
 
-```rivet
+```anvil
 pub enum Phase {
     Parked -> Parked | Taxiing | Wrecked
     Taxiing(from: Vector3) -> Taxiing | Parked | Flying | Wrecked
@@ -99,7 +99,7 @@ pub enum Phase {
 }
 ```
 
-```rivet
+```anvil
 Flying(since, took_off, sink) => {
     if aloft {
         watch.phase = .Flying(since, took_off, sink: sinking)
@@ -117,7 +117,7 @@ watch.phase = { kind = "Parked" }
 66. **Units are bare numbers.** The model works in metres a second; a pilot reads knots, feet and feet
     a minute, and one can't pass for another:
 
-```rivet
+```anvil
 pub type Knots: number
 pub type Feet: number
 pub type FeetPerMinute: number
@@ -130,7 +130,7 @@ pub fn knots(mps: number) -> Knots {
 41. **Input fitted to each device by hand.** One struct binds keys and a gamepad's sticks and
     triggers, as numbers:
 
-```rivet
+```anvil
 pub client input struct Stick {
     @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
     stick: Vector2
@@ -145,7 +145,7 @@ pub client input struct Stick {
 45. **What belongs to one life is reset by hand.** A `Sortie` is one aircraft's life, held by the
     `Pilot` each player is while here, and gone with the player:
 
-```rivet
+```anvil
 player struct Pilot {
     sortie: Sortie?
     job: Job?
@@ -155,7 +155,7 @@ player struct Pilot {
 
 16. **Rate limits written again in every game.** Each remote says how often it may be called:
 
-```rivet
+```anvil
 @limit(per_second: 1)
 pub server remote fn park(player: Player) {
 ```
@@ -165,7 +165,7 @@ pub server remote fn park(player: Player) {
 
 4. **No enums with data.** A step of a flight says what happened, and `match` handles each:
 
-```rivet
+```anvil
 match follow(sortie.watch, sample) {
     Nothing => {}
     TookOff(from) => {
@@ -181,7 +181,7 @@ match follow(sortie.watch, sample) {
 
 - **71. A fixed-rate step is counted by hand.** The model keeps its own clock and divides it:
 
-```rivet
+```anvil
 flight.clock = math.min(flight.clock + dt, STEP * 24)
 
 while flight.clock >= STEP {
@@ -192,7 +192,7 @@ while flight.clock >= STEP {
 
 - **72. Keys are all or nothing**, so each control is ramped by hand:
 
-```rivet
+```anvil
 controls.pitch = toward(controls.pitch, -stick.Y, dt * 3)
 controls.roll = toward(controls.roll, stick.X, dt * 4)
 ```
@@ -207,7 +207,7 @@ controls.roll = toward(controls.roll, stick.X, dt * 4)
   set its text once: a property follows what it reads itself, not a value passed in. The owner
   saw every instrument stuck at 0. Each changing text now reads `readout` where it is shown:
 
-```rivet
+```anvil
 TextLabel(
     Text: status_text(),
     Position: UDim2(0, 0, 0, 0),

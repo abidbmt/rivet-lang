@@ -1,17 +1,17 @@
 # Asset ids in strings: every project in the collection for pain 49
 
-Read on 2026-12-15, beside Rivet's `asset struct` (game 20, Timber) and `rivet assets`. Pain 49: "Images, sounds, animations and meshes are numbers in strings." Its DevForum topics ask for the id Roblox sanitizes ([2556354](https://devforum.roblox.com/t/2556354), [2652038](https://devforum.roblox.com/t/2652038)) and for an image's id from a decal's ([847125](https://devforum.roblox.com/t/847125)) ([pains/new-pains.md](pains/new-pains.md)). The sort of the projects no pain covered puts 4 projects under it; five more that the census lists under pains 30 and 40 answer it too and are read again (asphalt, tungsten, assetman, rebar, roact-spritesheet), with every other project a search of the collection found, and Tarmac, Roblox's tool that four of them use.
+Read on 2026-12-15, beside Anvil's `asset struct` (game 20, Timber) and `anvil assets`. Pain 49: "Images, sounds, animations and meshes are numbers in strings." Its DevForum topics ask for the id Roblox sanitizes ([2556354](https://devforum.roblox.com/t/2556354), [2652038](https://devforum.roblox.com/t/2652038)) and for an image's id from a decal's ([847125](https://devforum.roblox.com/t/847125)) ([pains/new-pains.md](pains/new-pains.md)). The sort of the projects no pain covered puts 4 projects under it; five more that the census lists under pains 30 and 40 answer it too and are read again (asphalt, tungsten, assetman, rebar, roact-spritesheet), with every other project a search of the collection found, and Tarmac, Roblox's tool that four of them use.
 
 The answer first:
 
 - **Code in the collection types 3,123 asset ids by hand, in 129 projects.** They are 2,238 distinct ids. 156 of them are typed again in another file (32 projects), and 74 files hold 5 or more, a game's list of its assets (40 projects). By the words before them, 1,091 are images, 246 sounds, 133 animations, 110 meshes and 1,543 can't be told.
-- **Almost every id is the kind its line wants, so a wrong kind is not what hurts.** Roblox was asked the type of 2,289 ids on a real server. Of 1,260 typed by hand whose line says what it wants, 1,253 are that kind. The 7 others: two images Roblox no longer has, in Vesteria's game code; `rbxassetid://1234` in Jexplorer's plugin; and four ids in docs and a test, three made up and one a place's. All 1,013 ids the tools wrote are images, and all 15 of Rivet's games' ids are what their fields say. What hurts is a number with no name, typed again wherever it is used.
-- **Two tools upload images as decals, so their ids don't show from a script.** Roblox says a decal upload makes a separate image, and "scripts don't" convert a decal's id to it ([usage-assets.md#L377](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/cloud/guides/usage-assets.md#L377)). tungsten uploads every image as `Decal` unless told `type = "image"`, and vitre, its one user, tells it ([asset.rs#L66-L72](https://github.com/pwnwrkz/tungsten/blob/f60861da1f3f53767bfa45eaeff2673d53210a9d/src/core/assets/asset.rs#L66-L72)). rbxcloud always does ([assets.rs#L196-L202](https://github.com/Sleitnick/rbxcloud/blob/251d8c40f6267f49217af3034eb91718a90c3c4c/src/rbx/v1/assets.rs#L196-L202)). tungsten also sends an animation as `Model`, though Roblox lists `Animation` as a type of its own. Every other uploader, and Rivet, sends `Image`.
+- **Almost every id is the kind its line wants, so a wrong kind is not what hurts.** Roblox was asked the type of 2,289 ids on a real server. Of 1,260 typed by hand whose line says what it wants, 1,253 are that kind. The 7 others: two images Roblox no longer has, in Vesteria's game code; `rbxassetid://1234` in Jexplorer's plugin; and four ids in docs and a test, three made up and one a place's. All 1,013 ids the tools wrote are images, and all 15 of Anvil's games' ids are what their fields say. What hurts is a number with no name, typed again wherever it is used.
+- **Two tools upload images as decals, so their ids don't show from a script.** Roblox says a decal upload makes a separate image, and "scripts don't" convert a decal's id to it ([usage-assets.md#L377](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/cloud/guides/usage-assets.md#L377)). tungsten uploads every image as `Decal` unless told `type = "image"`, and vitre, its one user, tells it ([asset.rs#L66-L72](https://github.com/pwnwrkz/tungsten/blob/f60861da1f3f53767bfa45eaeff2673d53210a9d/src/core/assets/asset.rs#L66-L72)). rbxcloud always does ([assets.rs#L196-L202](https://github.com/Sleitnick/rbxcloud/blob/251d8c40f6267f49217af3034eb91718a90c3c4c/src/rbx/v1/assets.rs#L196-L202)). tungsten also sends an animation as `Model`, though Roblox lists `Animation` as a type of its own. Every other uploader, and Anvil, sends `Image`.
 - **Five tools upload a game's files and write a table of names.** Tarmac (Roblox's, images only), asphalt, tungsten, rebar and assetman. Code reads `Assets.images.coin` instead of a number. A misspelled name is `nil` at run time; Luau's checker catches it only in a `--!strict` file. 10 projects keep an `asphalt.toml` and 3 a `tarmac.toml`; Lydie and two copies of Roblox's Foundation packages ship Tarmac's tables; rebar and assetman have no user yet.
 - **Four of the five show a file in Studio before it is uploaded, and the path leaks.** asphalt, tungsten, rebar and assetman copy the file into Studio's content folder and point code at `rbxasset://...` there. That path works on that one computer. 119 such paths are committed in 5 projects, all asphalt's: images and sounds in Welcome To Hell's game (two copies of it) and its tower kit, images in rocket's plugin and in ink's examples. Each plays or shows nothing anywhere else.
-- **Icon libraries name thousands of icons, and look them up at run time.** lucide-roblox finds an icon by its name and size, `Lucide.GetAsset("server", 48)`: 0.79 µs on Roblox, 40 times a written string. rbx-iconify reads the names a game writes as strings, `"lucide:x"`, packs those icons into sheets when the game is built, and looks them up by name: 0.21 µs. A table of names costs 0.004 to 0.014 µs more than the string itself, which Rivet writes for `Bell.coin`.
+- **Icon libraries name thousands of icons, and look them up at run time.** lucide-roblox finds an icon by its name and size, `Lucide.GetAsset("server", 48)`: 0.79 µs on Roblox, 40 times a written string. rbx-iconify reads the names a game writes as strings, `"lucide:x"`, packs those icons into sheets when the game is built, and looks them up by name: 0.21 µs. A table of names costs 0.004 to 0.014 µs more than the string itself, which Anvil writes for `Bell.coin`.
 - **Asking Roblox about an id is cheap.** `GetProductInfo` answers in 33 to 50 ms in the middle, 2 s at worst, 8 at a time: 327 ids in a task of 6 to 9 s. It tells a gone id and a wrong type. A server can't tell whether a sound will play: every sound preloads with `Success` there, and none reports `IsLoaded`.
-- **Rivet takes three asks, and a fourth waits.** An image id written where it shows warns, as a written `SoundId` and `AnimationId` already do. `rivet test --roblox` asks Roblox about every id an asset struct names. `rivet dev` shows a `@file` in Studio before it is uploaded, and no place built to publish ever holds such a path. Animations from a file wait until a game brings one.
+- **Anvil takes three asks, and a fourth waits.** An image id written where it shows warns, as a written `SoundId` and `AnimationId` already do. `anvil test --roblox` asks Roblox about every id an asset struct names. `anvil dev` shows a `@file` in Studio before it is uploaded, and no place built to publish ever holds such a path. Animations from a file wait until a game brings one.
 
 How it was measured. The counts come from [scripts/assets.py](scripts/assets.py), run over the collection's clones (output in `research/out/assets.tsv`; `--each` writes every id with what its line wants to `research/out/assets-each.tsv`). It reads code that is not a test, a fixture, a type file or a package folder, and skips lines that are comments. It counts ids in `rbxassetid://`, `roblox.com/asset/?id=` and `rbxthumb://type=Asset` strings, and numbers of 6 digits or more given to a field named for an asset; files an asset tool wrote are counted apart, by their header. [scripts/assets_probe.py](scripts/assets_probe.py) writes the Luau that asks `MarketplaceService:GetProductInfo` each id's type, run in 7 tasks on a server of the test place ([bench/assets-probe.out](bench/assets-probe.out)). The timings are [bench/assets.luau](bench/assets.luau), run by `ROBLOX=1 sh research/bench/run.sh assets` off Roblox and in three tasks on it ([bench/assets.out](bench/assets.out)); [bench/assets-preload.luau](bench/assets-preload.luau) asks `ContentProvider:PreloadAsync` about 13 ids ([bench/assets-preload.out](bench/assets-preload.out)). The tools that upload were read, not run: each uploads to the account its key belongs to.
 
@@ -27,7 +27,7 @@ How it was measured. The counts come from [scripts/assets.py](scripts/assets.py)
 | Written by asphalt (photobooth, react-studio-properties, rodeo) | 64 | 64 images | |
 | Written by tungsten (vitre) | 3 | 3 images | tungsten's own test module holds `rbxassetid://0` |
 | lucide-roblox's sheets | 175 | 175 images | |
-| Rivet: `@id`s in the games, ids in `assets.lock` | 15 | 15 | |
+| Anvil: `@id`s in the games, ids in `assets.lock` | 15 | 15 | |
 
 The 7 typed by hand that are not:
 
@@ -39,7 +39,7 @@ Ids typed by hand fail where nothing checks them, and almost never by kind. The 
 
 ## What a game writes
 
-Each row is how the same image reaches the same label. The first is by hand; Rivet's is last.
+Each row is how the same image reaches the same label. The first is by hand; Anvil's is last.
 
 ```lua
 -- by hand: 156 ids are typed again in another file
@@ -62,7 +62,7 @@ coin.ImageRectOffset = icon.offset
 coin.ImageRectSize = icon.size
 ```
 
-```rivet
+```anvil
 asset struct Bell {
     @file("images/coin.png")
     coin: Image
@@ -71,11 +71,11 @@ asset struct Bell {
 let sign = Decal(Texture: Bell.coin, Parent: workspace)
 ```
 
-Rivet writes `sign.Texture = "rbxassetid://86471768414552"`, the id `rivet assets` kept in `assets.lock`.
+Anvil writes `sign.Texture = "rbxassetid://86471768414552"`, the id `anvil assets` kept in `assets.lock`.
 
 ## The tools that upload and name
 
-| | Tarmac | asphalt | tungsten | rebar | assetman | Rivet |
+| | Tarmac | asphalt | tungsten | rebar | assetman | Anvil |
 |---|---|---|---|---|---|---|
 | Uploads | images | images, sounds, videos, animations, models | images, sounds, animations, models | images, sounds, videos, animations, models; passes and products | images, sounds, meshes (FBX and glTF made into meshes) | images, sounds |
 | Images go up as | `Image` | `Image` | `Decal`, unless `type = "image"` | `Image` | `Image` | `Image` |
@@ -84,8 +84,8 @@ Rivet writes `sign.Texture = "rbxassetid://86471768414552"`, the id `rivet asset
 | In Studio before upload | no | `sync studio` | a Studio target | a Studio target | always first | warns, shows nothing |
 | A file taken out | stays on Roblox | stays | stays | archived on Roblox | its lock entry marked deleted | leaves `assets.lock`, stays on Roblox |
 | After the upload | retries under another name if the name is moderated | | | reads the moderation result | warns of rejected assets on later syncs; gives the game permission | |
-| Without changing Roblox | `--target none` checks all are synced | `sync --dry-run` fails when any is out of date | `--dry-run` shows what it would upload | `rebar plan` | `sync --dry-run` fails when any is out of date | `rivet check` warns until uploaded |
-| Users in the collection | 3 `tarmac.toml`; Lydie; Roblox's Foundation in 2 copies | 10 `asphalt.toml`, and towerkit | vitre | none | none | Rivet's games |
+| Without changing Roblox | `--target none` checks all are synced | `sync --dry-run` fails when any is out of date | `--dry-run` shows what it would upload | `rebar plan` | `sync --dry-run` fails when any is out of date | `anvil check` warns until uploaded |
+| Users in the collection | 3 `tarmac.toml`; Lydie; Roblox's Foundation in 2 copies | 10 `asphalt.toml`, and towerkit | vitre | none | none | Anvil's games |
 
 Each in a line:
 
@@ -130,7 +130,7 @@ Each version in its middle of 9 rounds; on Roblox, the middle of three tasks ([b
 
 | By name | Off Roblox, interpreted | On Roblox |
 |---|---|---|
-| By hand, and Rivet's `Image` field | 0.023 µs | 0.020 µs |
+| By hand, and Anvil's `Image` field | 0.023 µs | 0.020 µs |
 | Tarmac, flat (Lydie's icons) | 0.031 µs | 0.024 µs |
 | tungsten, flat (vitre) | 0.028 µs | 0.024 µs |
 | asphalt, nested (photobooth) | 0.044 µs | 0.033 µs |
@@ -153,11 +153,11 @@ Each version in its middle of 9 rounds; on Roblox, the middle of three tasks ([b
 
 A table of names costs a game nothing it would notice: 0.01 µs a read. Looking an icon up by name at run time costs 0.2 to 0.8 µs, and 1.5 µs with its sprite on a label. A `Content` made once goes on a label a third faster than a string.
 
-## What Rivet takes
+## What Anvil takes
 
-**1. An image's id written where it shows warns, as sounds and animations do.** Images are 1,091 of the 1,580 ids whose kind the collection's lines tell; Rivet warns only for the 379 sounds and animations. The same warning, for the image properties an `Image` field fills (`Image`, `Texture`, `TextureID`, `TextureId` and the other images that take an id):
+**1. An image's id written where it shows warns, as sounds and animations do.** Images are 1,091 of the 1,580 ids whose kind the collection's lines tell; Anvil warns only for the 379 sounds and animations. The same warning, for the image properties an `Image` field fills (`Image`, `Texture`, `TextureID`, `TextureId` and the other images that take an id):
 
-```rivet
+```anvil
 let coin = ImageLabel(Image: "rbxassetid://86471768414552", Parent: hud)
 ```
 
@@ -166,7 +166,7 @@ warning: an image's id written where it shows
 help: name it once in an `asset struct`, `@id(...) name: Image`, and show it by name
 ```
 
-```rivet
+```anvil
 asset struct Look {
     @id(86471768414552)
     coin: Image
@@ -175,31 +175,31 @@ asset struct Look {
 let coin = ImageLabel(Image: Look.coin, Parent: hud)
 ```
 
-**2. `rivet test --roblox` asks Roblox about every id an asset struct names.** It already runs a task there. Each `@id` and each id in `assets.lock` goes to `GetProductInfo`, 8 at a time: a game's 15 ids take two rounds of about 50 ms, 2 s at worst. A gone id, or one whose type is not its field's kind, fails the run:
+**2. `anvil test --roblox` asks Roblox about every id an asset struct names.** It already runs a task there. Each `@id` and each id in `assets.lock` goes to `GetProductInfo`, 8 at a time: a game's 15 ids take two rounds of about 50 ms, 2 s at worst. A gone id, or one whose type is not its field's kind, fails the run:
 
 ```text
 error: `Look.coin` is asset 29202694692, which Roblox doesn't have
 error: `Axe.swish` is asset 522635514, an Animation, but `swish` is a Sound
 ```
 
-Wrong kinds are rare in the collection, and gone ids are the ones found. The check costs one task Rivet runs anyway.
+Wrong kinds are rare in the collection, and gone ids are the ones found. The check costs one task Anvil runs anyway.
 
-**3. `rivet dev` shows a `@file` in Studio before it is uploaded, and only there.** asphalt, tungsten, rebar and assetman show a file in Studio by copying it into Studio's content folder. Rivet shows nothing until `rivet assets` runs:
+**3. `anvil dev` shows a `@file` in Studio before it is uploaded, and only there.** asphalt, tungsten, rebar and assetman show a file in Studio by copying it into Studio's content folder. Anvil shows nothing until `anvil assets` runs:
 
 ```text
 warning: `images/coin.png` isn't on Roblox yet, so `coin` shows nothing
 ```
 
-After, `rivet dev` and `rivet play` copy each file not in `assets.lock` to Studio's content folder, and their build writes `rbxasset://rivet/<game>/images/coin.png` for it. The warning stays. `rivet place`, `rivet publish` and `--roblox` never write such a path, so the 119 paths the collection committed can't happen: the names live in the game's code, the ids in `assets.lock`, and a build, which git ignores (`build/`), is the only place a path is written.
+After, `anvil dev` and `anvil play` copy each file not in `assets.lock` to Studio's content folder, and their build writes `rbxasset://anvil/<game>/images/coin.png` for it. The warning stays. `anvil place`, `anvil publish` and `--roblox` never write such a path, so the 119 paths the collection committed can't happen: the names live in the game's code, the ids in `assets.lock`, and a build, which git ignores (`build/`), is the only place a path is written.
 
-**4. Waits: animations from a file.** asphalt and rebar upload an `.rbxm` KeyframeSequence as an `Animation`. Rivet's `@file` takes sounds and images. `@file("anims/chop.rbxm")` on an `Animation` field waits until a game brings its own animation; Rivet's games use Roblox's and the catalog's.
+**4. Waits: animations from a file.** asphalt and rebar upload an `.rbxm` KeyframeSequence as an `Animation`. Anvil's `@file` takes sounds and images. `@file("anims/chop.rbxm")` on an `Animation` field waits until a game brings its own animation; Anvil's games use Roblox's and the catalog's.
 
 ## What stays
 
 - **No mesh field.** 110 mesh ids are typed by hand. A script can't set `MeshPart.MeshId` (its write security is `NotAccessibleSecurity` in the 0.751 API); it can set `SpecialMesh.MeshId` or call `AssetService:CreateMeshPartAsync`. Open Cloud takes a mesh only as it came from Roblox's asset delivery ([usage-assets.md#L123](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/cloud/guides/usage-assets.md#L123)), so `@file` can't carry one. Stays until a game sets a mesh by id.
-- **No sprite sheets.** Tarmac, tungsten, rbx-iconify and lucide-roblox pack many icons into one image and give each its rect. Rivet's `Image` is one id. Stays until a game shows many icons.
+- **No sprite sheets.** Tarmac, tungsten, rbx-iconify and lucide-roblox pack many icons into one image and give each its rect. Anvil's `Image` is one id. Stays until a game shows many icons.
 - **`Image` stays a string.** A `Content` made once is 0.11 µs faster a set; 10,000 sets save 1 ms. Not worth a change of form.
-- **No permission step.** assetman gives the game permission after each upload. Roblox makes images, decals and meshes Open Use unless the creator turns Asset Privacy on ([privacy.md#L44](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/projects/assets/privacy.md#L44)), and a restricted asset used in a script needs the game's permission ([privacy.md#L153](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/projects/assets/privacy.md#L153)). Rivet uploads under the place's own creator; the image it uploaded preloads on a server of the test place. Revisit if a game's upload doesn't show.
+- **No permission step.** assetman gives the game permission after each upload. Roblox makes images, decals and meshes Open Use unless the creator turns Asset Privacy on ([privacy.md#L44](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/projects/assets/privacy.md#L44)), and a restricted asset used in a script needs the game's permission ([privacy.md#L153](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/projects/assets/privacy.md#L153)). Anvil uploads under the place's own creator; the image it uploaded preloads on a server of the test place. Revisit if a game's upload doesn't show.
 - **A removed file's asset stays on Roblox**, as in asphalt and tungsten; rebar archives it. Harmless.
 
 ## Read, not counted as answers
@@ -235,6 +235,6 @@ tungsten has the most tests and upkeep; asphalt the most users and authors; reba
 ## So
 
 - **The pain is names, not kinds.** Ids typed by hand are the right kind 1,253 times in 1,260. They go wrong by being gone or made up, and by having no name, so the same number is typed in two files 156 times.
-- **The tools that name ids split on Studio.** Four of five show a file before uploading by writing a path that works on one computer into the module the game ships, and 5 projects committed it. Rivet keeps names in the game's code and ids in `assets.lock`, so it can show the file in Studio and still never ship the path.
-- **Two uploaders make decal ids where images are wanted,** the DevForum's complaint; Rivet uploads images as `Image` already.
-- **Rivet's asset struct is the cheapest name:** a compile error for a wrong name, the bare string at run time. Its gaps are the warning for written image ids, a check that each id still exists, Studio before upload, and later animation files, meshes and sprites.
+- **The tools that name ids split on Studio.** Four of five show a file before uploading by writing a path that works on one computer into the module the game ships, and 5 projects committed it. Anvil keeps names in the game's code and ids in `assets.lock`, so it can show the file in Studio and still never ship the path.
+- **Two uploaders make decal ids where images are wanted,** the DevForum's complaint; Anvil uploads images as `Image` already.
+- **Anvil's asset struct is the cheapest name:** a compile error for a wrong name, the bare string at run time. Its gaps are the warning for written image ids, a check that each id still exists, Studio before upload, and later animation files, meshes and sprites.

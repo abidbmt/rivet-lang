@@ -1,21 +1,21 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from older-forms.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from older-forms.av at -O1. Edit the Anvil file, not this one.
 local Players = game:GetService("Players")
 
-local function rivet_past_end(list: { any }, i: number, ...): never
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 371 156 386 3 387 4 388 5 389 6 390 7 391 8 392 9 394 10 395 11 396 12 397 13 400 14 401 15 404 16 405 17 407 19 408 20 411 23 412 24 415 33 416 34 417 33 419 45 420 46 421 45 423 61 424 62 426 64 427 65 428 66 431 69 448 70 452 74 453 75 456 78 459 79 462 82 463 79 465 85 467 87 468 88 469 89 470 88 472 92 478 93 484 95 485 96 486 97 489 100 490 101 494 102 502 101 505 106 506 107 507 109 512 111 513 112 523 113 529 114 532 117 533 118 536 121 537 122 538 123 539 125 542 126 543 128 545 129 548 130 549 131 550 149 551 150 552 151 553 152 569 153 570 154 571 155 572 156 573 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 371 156 386 3 387 4 388 5 389 6 390 7 391 8 392 9 394 10 395 11 396 12 397 13 400 14 401 15 404 16 405 17 407 19 408 20 411 23 412 24 415 33 416 34 417 33 419 45 420 46 421 45 423 61 424 62 426 64 427 65 428 66 431 69 448 70 452 74 453 75 456 78 459 79 462 82 463 79 465 85 467 87 468 88 469 89 470 88 472 92 478 93 484 95 485 96 486 97 489 100 490 101 494 102 502 101 505 106 506 107 507 109 512 111 513 112 523 113 529 114 532 117 533 118 536 121 537 122 538 123 539 125 542 126 543 128 545 129 548 130 549 131 550 149 551 150 552 151 553 152 569 153 570 154 571 155 572 156 573 0", {"older-forms.av", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -55,7 +55,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -94,7 +94,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -113,7 +113,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -177,17 +177,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -217,7 +217,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -227,11 +227,11 @@ if rivet_logs == nil then
 	}
 end
 
-local function rivet_whole(f: string, ...): never
+local function anvil_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
 
-local function rivet_sort(list: { any }, before: (any, any) -> boolean)
+local function anvil_sort(list: { any }, before: (any, any) -> boolean)
 	local n = #list
 
 	for lo = 1, n, 16 do
@@ -283,7 +283,7 @@ local function rivet_sort(list: { any }, before: (any, any) -> boolean)
 	end
 end
 
-local function rivet_map_len(map: { [any]: any }): number
+local function anvil_map_len(map: { [any]: any }): number
 	local n = 0
 
 	for _ in map do
@@ -293,12 +293,12 @@ local function rivet_map_len(map: { [any]: any }): number
 	return n
 end
 
-local rivet_quote
+local anvil_quote
 
 do
 	local escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
 
-	function rivet_quote(text: string): string
+	function anvil_quote(text: string): string
 		local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
 			return escapes[c] or string.format("\\%03d", string.byte(c))
 		end)
@@ -307,27 +307,27 @@ do
 	end
 end
 
-local rivet_in_players = game:GetService("Players")
-local rivet_in_list = {}
-local rivet_in_waits = {}
+local anvil_in_players = game:GetService("Players")
+local anvil_in_list = {}
+local anvil_in_waits = {}
 
-local function rivet_in_come(player: Player)
-	rivet_in_waits[player] = nil
+local function anvil_in_come(player: Player)
+	anvil_in_waits[player] = nil
 
-	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+	if player.Parent == nil or table.find(anvil_in_list, player) ~= nil then
 		return
 	end
 
-	table.insert(rivet_in_list, player)
+	table.insert(anvil_in_list, player)
 end
 
-local function rivet_in_join(player: Player)
-	if rivet_in_waits[player] ~= nil then
+local function anvil_in_join(player: Player)
+	if anvil_in_waits[player] ~= nil then
 		return
 	end
 
 	if player.Presence == Enum.PlayerPresence.Connected then
-		rivet_in_come(player)
+		anvil_in_come(player)
 		return
 	end
 
@@ -336,51 +336,51 @@ local function rivet_in_join(player: Player)
 	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
 		if player.Presence == Enum.PlayerPresence.Connected then
 			watch:Disconnect()
-			rivet_in_come(player)
+			anvil_in_come(player)
 		end
 	end)
 
-	rivet_in_waits[player] = watch
+	anvil_in_waits[player] = watch
 end
 
-rivet_in_players.PlayerAdded:Connect(rivet_in_join)
+anvil_in_players.PlayerAdded:Connect(anvil_in_join)
 
-rivet_in_players.PlayerRemoving:Connect(function(player: Player)
-	local watch = rivet_in_waits[player]
+anvil_in_players.PlayerRemoving:Connect(function(player: Player)
+	local watch = anvil_in_waits[player]
 
 	if watch ~= nil then
-		rivet_in_waits[player] = nil
+		anvil_in_waits[player] = nil
 		watch:Disconnect()
 	end
 
-	local i = table.find(rivet_in_list, player)
+	local i = table.find(anvil_in_list, player)
 
 	if i ~= nil then
-		table.remove(rivet_in_list, i)
+		table.remove(anvil_in_list, i)
 	end
 end)
 
-for _, player in rivet_in_players:GetPlayers() do
-	rivet_in_join(player)
+for _, player in anvil_in_players:GetPlayers() do
+	anvil_in_join(player)
 end
 
-local function rivet_playing(): { Player }
-	return table.clone(rivet_in_list)
+local function anvil_playing(): { Player }
+	return table.clone(anvil_in_list)
 end
 
-@native local function rivet_show_list_string_int(value: {any})
+@native local function anvil_show_list_string_int(value: {any})
 	local parts: {any} = {}
 
 	for item: string, held: number in value do
-		table.insert(parts, `{rivet_quote(item)}: {held}`)
+		table.insert(parts, `{anvil_quote(item)}: {held}`)
 	end
 
 	local function _1(a: string, b: string)
 		return a < b
 	end
 
-	rivet_sort(parts, _1)
-	return if rivet_map_len(value) == 0 then "[:]" else "[" .. table.concat(parts, ", ") .. "]"
+	anvil_sort(parts, _1)
+	return if anvil_map_len(value) == 0 then "[:]" else "[" .. table.concat(parts, ", ") .. "]"
 end
 
 local coins: number = 125
@@ -395,11 +395,11 @@ local greeting: string = "hi " .. name
 local joined: string = name .. name
 local kind_text: string = `{name} has {coins} coins`
 local _3 = coins // 40
-if _3 * 0 ~= 0 then rivet_whole("math.floor") end
+if _3 * 0 ~= 0 then anvil_whole("math.floor") end
 local crates: number = _3
 local shares: number = coins // 40
 local _4 = coins // 2.5
-if _4 * 0 ~= 0 then rivet_whole("math.floor") end
+if _4 * 0 ~= 0 then anvil_whole("math.floor") end
 local scale: number = _4
 local flag: boolean = coins > 3
 local maybe: boolean? = nil
@@ -466,7 +466,7 @@ local scores: {any} = {}
 
 local function local_scores()
 	local mine: {any} = {}
-	return rivet_map_len(mine)
+	return anvil_map_len(mine)
 end
 
 local function _8()
@@ -481,12 +481,12 @@ end
 
 task.delay(1, _9)
 
-task.spawn(rivet_thread("`spawn` at older-forms.rivet:95", function()
+task.spawn(anvil_thread("`spawn` at older-forms.av:95", function()
 	local lamp = workspace:WaitForChild("Lamp", 5)
 	print((if lamp ~= nil then lamp.Name else nil) or "none")
 end))
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at older-forms.rivet:100", function(player)
+Players.PlayerAdded:Connect(anvil_thread("`on` at older-forms.av:100", function(player)
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
 
@@ -503,13 +503,13 @@ Players.PlayerAdded:Connect(rivet_thread("`on` at older-forms.rivet:100", functi
 end, true))
 
 print(#Players:GetPlayers())
-print(#rivet_playing())
+print(#anvil_playing())
 local pad = Instance.new("Part")
 pad.Name = "Pad"
 pad.Anchored = true
 pad.Parent = workspace
 
-pad.Touched:Connect(rivet_thread("`on` at older-forms.rivet:111", function(hit)
+pad.Touched:Connect(anvil_thread("`on` at older-forms.av:111", function(hit)
 	local body = hit.Parent
 
 	if body ~= nil and not body:IsA("Model") then
@@ -529,8 +529,8 @@ pad.Touched:Connect(rivet_thread("`on` at older-forms.rivet:111", function(hit)
 	print(toucher.Name)
 end, true))
 
-pad.Touched:Connect(rivet_thread("`on` at older-forms.rivet:117", function(hit)
-	rivet_logs:Output("{hit.Name} bumped the pad", { ["hit.Name"] = hit.Name })
+pad.Touched:Connect(anvil_thread("`on` at older-forms.av:117", function(hit)
+	anvil_logs:Output("{hit.Name} bumped the pad", { ["hit.Name"] = hit.Name })
 end, true))
 
 print(workspace:GetServerTimeNow() > 0)
@@ -549,7 +549,7 @@ coin.Image = "rbxasset://textures/ui/GuiImagePlaceholder.png"
 coin.Image = "rbxthumb://type=AvatarHeadShot&id=1&w=150&h=150"
 print(crates + shares + scale + list[1])
 print(greeting .. joined .. kind_text .. pick_text(0) .. first_word(1))
-print(rivet_map_len(scores) + local_scores())
+print(anvil_map_len(scores) + local_scores())
 local _12
 local it__: {any}? = top_row({{score = 3}})
 
@@ -569,5 +569,5 @@ print(_11)
 local caught: {any} = {}
 caught["cod"] = (caught["cod"] or 0) + 1
 caught["cod"] = (caught["cod"] or 0) + 1
-print(rivet_show_list_string_int(caught))
+print(anvil_show_list_string_int(caught))
 return nil

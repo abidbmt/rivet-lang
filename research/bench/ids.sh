@@ -1,33 +1,33 @@
 #!/bin/sh
 # Pain 66, ids, units and amounts: every library in the collection that keeps a duration, a length,
-# an angle or an id apart from a bare number, by hand and Rivet (ids.rivet, at -O1), each a file in
+# an angle or an id apart from a bare number, by hand and Anvil (ids.av, at -O1), each a file in
 # ids/ (ids/ts/src/ for the roblox-ts ones, compiled by roblox-ts 3.0.0), run by ids.luau off
 # Roblox, interpreted (-O2) and native (--codegen -O2), and with ROBLOX=1 on Roblox, one Luau
-# execution task for all. First, what each checker says of the same slips before they run: Rivet's
+# execution task for all. First, what each checker says of the same slips before they run: Anvil's
 # compiler, TypeScript on ids/ts/wrong/, luau-analyze, both solvers, on ids/wrong/, and Alloy
 # (alloy flux, which hands its Luau to luau-lsp) on ids/alloy/, when fetch-tools.sh built them.
 #   ROBLOX=1 sh research/bench/ids.sh > research/bench/ids.out
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
-L=${RIVET_LUAU:-luau}
-A=${RIVET_LUAU_ANALYZE:-$(dirname "$(command -v "$L")")/luau-analyze}
+L=${ANVIL_LUAU:-luau}
+A=${ANVIL_LUAU_ANALYZE:-$(dirname "$(command -v "$L")")/luau-analyze}
 REPOS=${REPOS:-/tmp/rc/repos}
 TOOLS=${TOOLS:-/tmp/rc/tools}
 BUILD=${BUILD:-/tmp/rc/build}
-T=${TMPDIR:-/tmp}/rivet-bench/ids
+T=${TMPDIR:-/tmp}/anvil-bench/ids
 mkdir -p "$T"
 rm -rf "$T/game" && mkdir -p "$T/game"
 cp "$here"/ids/*.luau "$T/game/"
 
-# Rivet's program, built as a game is, its functions handed to the bench.
-rivet="$root/compiler/target/release/rivet"
+# Anvil's program, built as a game is, its functions handed to the bench.
+anvil="$root/compiler/target/release/anvil"
 (cd "$root/compiler" && cargo build --release -q)
-rm -rf "$T/rivet-game" && mkdir -p "$T/rivet-game" && cp "$here/ids.rivet" "$T/rivet-game/main.rivet"
-"$rivet" build "$T/rivet-game" -O1 > /dev/null 2>&1 || { "$rivet" build "$T/rivet-game" -O1; exit 1; }
-fns=$(grep -o '^pub fn [a-z_]*' "$here/ids.rivet" | sed 's/^pub fn //' | awk '{ printf "%s%s = %s", (NR > 1 ? ", " : ""), $1, $1 }')
-awk -v r="return { $fns }" '/^return nil$/ { print r; exit } { print }' "$T/rivet-game/build/luau/main.luau" > "$T/game/rivet-program.luau"
-grep -q '^return { make_time' "$T/game/rivet-program.luau" || { echo "ids.sh: Rivet's program did not end in return nil"; exit 1; }
+rm -rf "$T/anvil-game" && mkdir -p "$T/anvil-game" && cp "$here/ids.av" "$T/anvil-game/main.av"
+"$anvil" build "$T/anvil-game" -O1 > /dev/null 2>&1 || { "$anvil" build "$T/anvil-game" -O1; exit 1; }
+fns=$(grep -o '^pub fn [a-z_]*' "$here/ids.av" | sed 's/^pub fn //' | awk '{ printf "%s%s = %s", (NR > 1 ? ", " : ""), $1, $1 }')
+awk -v r="return { $fns }" '/^return nil$/ { print r; exit } { print }' "$T/anvil-game/build/luau/main.luau" > "$T/game/anvil-program.luau"
+grep -q '^return { make_time' "$T/game/anvil-program.luau" || { echo "ids.sh: Anvil's program did not end in return nil"; exit 1; }
 
 # The roblox-ts versions, and TypeScript on the slips.
 rm -rf "$T/ts" && cp -r "$here/ids/ts" "$T/ts"
@@ -37,7 +37,7 @@ for f in "$T"/ts/out/*.luau; do cp "$f" "$T/game/"; done
 
 echo "Luau $(head -1 "$root/tools/luau-version"), TypeScript $("$T/ts/node_modules/.bin/tsc" --version | cut -d' ' -f2), $(date -u +%F)"
 echo "== before it runs: what each checker says of the slips"
-# Rivet: the program with each slip added, as a copy compiled.
+# Anvil: the program with each slip added, as a copy compiled.
 for m in ms-for-seconds place-for-user place-for-roblox-user coins-and-gems coins-and-coins degrees-for-radians ms-kind-to-wait place-for-badge; do
   case "$m" in
     ms-for-seconds) slip='pub fn late(start: Seconds) -> Seconds {
@@ -79,9 +79,9 @@ pub fn pause(delay: Ms) {
 }' ;;
   esac
   rm -rf "$T/m" && mkdir -p "$T/m"
-  { cat "$here/ids.rivet"; echo; printf '%s\n' "$slip"; } > "$T/m/main.rivet"
-  said=$( (cd "$T/m" && "$rivet" check . 2>&1) | grep -v 'is never called\|^ *help: remove it\|^ *[0-9]* | pub fn\|^ *| *\^*$\|warnings\?$' | grep -v '^ *$' || true)
-  echo "rivet | $m | ${said:-says nothing}" | head -1
+  { cat "$here/ids.av"; echo; printf '%s\n' "$slip"; } > "$T/m/main.av"
+  said=$( (cd "$T/m" && "$anvil" check . 2>&1) | grep -v 'is never called\|^ *help: remove it\|^ *[0-9]* | pub fn\|^ *| *\^*$\|warnings\?$' | grep -v '^ *$' || true)
+  echo "anvil | $m | ${said:-says nothing}" | head -1
   printf '%s\n' "$said" | sed -n '2,$p' | grep -v '^ *[0-9]* |' | sed 's/^/  /' || true
 done
 # TypeScript: each file in ids/ts/wrong/ beside the versions, with the same settings.

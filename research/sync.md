@@ -1,11 +1,11 @@
 # Syncing with Studio: every way in, for pain 33
 
-Read on 2026-12-15. Pain 33: "No official sync tool that fits. Studio Script Sync only covers scripts and folders, not the rest of a place, so most projects use Rojo." Since PR 40, `rivet dev` wrote each build into `build/studio/` for Studio's Script Sync. On 2026-12-15 the owner said Script Sync is "too limited and a hassle to setup and connect to". This note weighs every way a build can reach the place open in Studio, and every sync tool in the collection, on design, speed and reliability. The tools are those of [tooling.md](tooling.md), each at the commit read there, with Rojo 7.7.1 and Roblox's own MCP server for Studio beside them. Rivet's answer is in [decisions.md](../decisions.md), 2026-12-15.
+Read on 2026-12-15. Pain 33: "No official sync tool that fits. Studio Script Sync only covers scripts and folders, not the rest of a place, so most projects use Rojo." Since PR 40, `anvil dev` wrote each build into `build/studio/` for Studio's Script Sync. On 2026-12-15 the owner said Script Sync is "too limited and a hassle to setup and connect to". This note weighs every way a build can reach the place open in Studio, and every sync tool in the collection, on design, speed and reliability. The tools are those of [tooling.md](tooling.md), each at the commit read there, with Rojo 7.7.1 and Roblox's own MCP server for Studio beside them. Anvil's answer is in [decisions.md](../decisions.md), 2026-12-15.
 
 ## What Script Sync asked
 
-- **Setup in every place.** The owner right-clicks each of Rivet's two folders in Studio and syncs it with its `build/studio/` folder. A new place, or a place made again by `rivet place`, asks again.
-- **Four classes.** `Script`, `LocalScript`, `ModuleScript` and `Folder` ([platform/roblox.md](../platform/roblox.md), "Studio Script Sync"). A package's `.txt` file (a `StringValue`) and its `.rbxm` and `.rbxmx` models never reached Studio: the build skipped them (`Item::sync_files` in `compiler/src/packages/tree.rs` at `d39aef0`), and they came only with a new `rivet place`.
+- **Setup in every place.** The owner right-clicks each of Anvil's two folders in Studio and syncs it with its `build/studio/` folder. A new place, or a place made again by `anvil place`, asks again.
+- **Four classes.** `Script`, `LocalScript`, `ModuleScript` and `Folder` ([platform/roblox.md](../platform/roblox.md), "Studio Script Sync"). A package's `.txt` file (a `StringValue`) and its `.rbxm` and `.rbxmx` models never reached Studio: the build skipped them (`Item::sync_files` in `compiler/src/packages/tree.rs` at `d39aef0`), and they came only with a new `anvil place`.
 - **Two-way.** A change in Studio is written back to `build/studio/`, which the next build overwrites.
 
 ## The ways into Studio
@@ -16,10 +16,10 @@ Read on 2026-12-15. Pain 33: "No official sync tool that fits. Studio Script Syn
 | Studio's MCP server ([docs](https://create.roblox.com/docs/studio/mcp)) | in Studio's Assistant, … ▸ Manage MCP Servers ▸ "Enable Studio as MCP server", once a computer; a client starts `%LOCALAPPDATA%\Roblox\mcp.bat` and speaks over stdio | anything `execute_luau` or `multi_edit` can do | not this: see below |
 | Open Cloud's Engine Instances API ([guide](https://create.roblox.com/docs/cloud/guides/instance), beta) | collaborative editing on in the game; a key with the scope | scripts only | not this: see below |
 | A Studio plugin on a WebSocket | the plugin, once; "Allow HTTP Requests" in each place, by two tools' account | whatever the plugin makes | not this: the setting is per place |
-| A Studio plugin on HTTP | the plugin, once, and maybe one prompt to reach `127.0.0.1` | whatever the plugin makes | **Rivet's** |
-| `rivet place`, then open the place again | none | everything | what each change would cost: a reopen |
+| A Studio plugin on HTTP | the plugin, once, and maybe one prompt to reach `127.0.0.1` | whatever the plugin makes | **Anvil's** |
+| `anvil place`, then open the place again | none | everything | what each change would cost: a reopen |
 
-**Studio's MCP server** is built for AI assistants. Every call names a Studio instance by a `studio_id` that "can get a new ID when its place closes", and "MCP clients can read and modify content in any place you can open in Studio, not only the place you have open" (docs above, read 2026-12-15). Rivet would have to speak MCP, start Studio's `mcp.bat`, find the right Studio and send its builds as Luau to run: three moving parts for what a plugin does alone, and a door to every place the owner can open.
+**Studio's MCP server** is built for AI assistants. Every call names a Studio instance by a `studio_id` that "can get a new ID when its place closes", and "MCP clients can read and modify content in any place you can open in Studio, not only the place you have open" (docs above, read 2026-12-15). Anvil would have to speak MCP, start Studio's `mcp.bat`, find the right Studio and send its builds as Luau to run: three moving parts for what a plugin does alone, and a door to every place the owner can open.
 
 **The Instances API** writes the saved place in the cloud, not the one open in Studio: "You can't update scripts that are currently open in Roblox Studio", it needs "a collaborative session enabled for the game", and request bodies "are limited to 200 KB" (guide above). Beacons' build is 110 KB already. On the test place, the key the environment holds was refused: `403 Scope not authorized.`, in 129 to 764 ms a request (2026-12-15).
 
@@ -54,7 +54,7 @@ What they agree on: a plugin in Studio's plugins folder, a server on 127.0.0.1, 
 
 Each tool's Studio half needs Studio, which does not run on Linux, so no rival was timed, and neither was Script Sync. Between a server and a plugin on the same computer, the transport is not what a person waits on: the build and the work in the place are.
 
-Rivet's way was timed end to end, but for Studio's editor calls: `python3 tests/roblox/sync.py` (2026-12-15, Roblox 0.751) runs `rivet dev`, saves a file and times how long the build takes to reach a waiting plugin request, then runs the plugin's own code (`compiler/src/sync/plugin.luau`) on a server of the test place with what `rivet dev` sent.
+Anvil's way was timed end to end, but for Studio's editor calls: `python3 tests/roblox/sync.py` (2026-12-15, Roblox 0.751) runs `anvil dev`, saves a file and times how long the build takes to reach a waiting plugin request, then runs the plugin's own code (`compiler/src/sync/plugin.luau`) on a server of the test place with what `anvil dev` sent.
 
 | | Kits (packages, models, text) | Beacons |
 |---|---|---|
@@ -65,7 +65,7 @@ Rivet's way was timed end to end, but for Studio's editor calls: `python3 tests/
 | Put in the place, one script changed | 0 ms | — |
 | Put in the place, nothing changed | — | 0 ms |
 
-`rivet dev` looks at the files ten times a second and waits 60 ms for an editor to finish writing, then builds and sends the build before running its tests; where in that tenth of a second the save lands decides most of the wait. The check saves 2 seconds after the last build, as a person would. Timed by hand the same way, Hello's build reached the plugin in 93 to 96 ms, Kits' in 141 to 166 ms and Beacons' in 172 to 223 ms. A plugin in Studio adds what Studio's script editor (`UpdateSourceAsync` for a script that is open) and its undo history cost, which a server doesn't have.
+`anvil dev` looks at the files ten times a second and waits 60 ms for an editor to finish writing, then builds and sends the build before running its tests; where in that tenth of a second the save lands decides most of the wait. The check saves 2 seconds after the last build, as a person would. Timed by hand the same way, Hello's build reached the plugin in 93 to 96 ms, Kits' in 141 to 166 ms and Beacons' in 172 to 223 ms. A plugin in Studio adds what Studio's script editor (`UpdateSourceAsync` for a script that is open) and its undo history cost, which a server doesn't have.
 
 ## Reliability
 
@@ -98,10 +98,10 @@ Rojo has by far the most authors, 64, and the longest record of fixes. Of the pl
 
 ## So
 
-- **Rivet has its own plugin, and it speaks HTTP.** One plugin, put in Studio's plugins folder by `rivet setup` and `rivet dev`, as `rojo plugin install` puts Rojo's. HTTP needs nothing in a place; a WebSocket needs a setting in each, by Yeet's and Tripwire's account, and gives nothing one build at a time needs. The plugin holds each request up to 15 seconds, as Roblox's own does.
-- **It connects by itself, to the right game.** `rivet place` and `rivet dev` mark the place's Rivet folder with the game's name (the `RivetGame` attribute), and the plugin syncs a place only with the `rivet dev` of the game it holds. The mark is in the place file, so a place never published, as `build/place.rbxl` is, needs no binding, as rojohub's PlaceId does. `rivet dev` listens on the first free port of 34890 to 34894, clear of Rojo's 34872, Yeet's 34872 to 34881, verde's 34873 and rogit's 34875 to 34879. A place holding another game, or none, gets one line in the output and a Sync button.
-- **The build is the truth, as with Rojo.** A script changed in Studio is put back and named in the output, telling the owner to change the `.rivet` file; Rivet has no Luau to write back to.
-- **Everything Rivet's place holds comes across:** scripts, folders, packages' text as `StringValue`s, and models, read by Roblox's own reader from the same model `rivet place` writes. A script keeps its instance, so an open script stays open; a model is put in again only when it changed.
+- **Anvil has its own plugin, and it speaks HTTP.** One plugin, put in Studio's plugins folder by `anvil setup` and `anvil dev`, as `rojo plugin install` puts Rojo's. HTTP needs nothing in a place; a WebSocket needs a setting in each, by Yeet's and Tripwire's account, and gives nothing one build at a time needs. The plugin holds each request up to 15 seconds, as Roblox's own does.
+- **It connects by itself, to the right game.** `anvil place` and `anvil dev` mark the place's Anvil folder with the game's name (the `AnvilGame` attribute), and the plugin syncs a place only with the `anvil dev` of the game it holds. The mark is in the place file, so a place never published, as `build/place.rbxl` is, needs no binding, as rojohub's PlaceId does. `anvil dev` listens on the first free port of 34890 to 34894, clear of Rojo's 34872, Yeet's 34872 to 34881, verde's 34873 and rogit's 34875 to 34879. A place holding another game, or none, gets one line in the output and a Sync button.
+- **The build is the truth, as with Rojo.** A script changed in Studio is put back and named in the output, telling the owner to change the `.av` file; Anvil has no Luau to write back to.
+- **Everything Anvil's place holds comes across:** scripts, folders, packages' text as `StringValue`s, and models, read by Roblox's own reader from the same model `anvil place` writes. A script keeps its instance, so an open script stays open; a model is put in again only when it changed.
 - **Not Studio's MCP server or the Instances API:** one is a door for AI assistants into every place the owner can open, the other changes the saved place, not the open one, scripts only, under 200 KB.
 - **Studio's changes come back for what the game keeps** (plan step 19, decisions.md 2026-12-15): a file each in `place/`, Roblox's XML one property a line, written from Roblox's own serializer, never all of a place.
-- **Left:** Rivet code checked against what a kept file holds, terrain, and Studio settings that are not scriptable, such as Server Authority's (the plugin says when a place lacks what `rivet.toml` asks for, and `rivet place` makes one that has it).
+- **Left:** Anvil code checked against what a kept file holds, terrain, and Studio settings that are not scriptable, such as Server Authority's (the plugin says when a place lacks what `anvil.toml` asks for, and `anvil place` makes one that has it).

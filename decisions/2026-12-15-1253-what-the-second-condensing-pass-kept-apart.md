@@ -23,7 +23,7 @@
            alike. `Garden.added` runs as a save loads, which may be before the player can play, so it is not `entered`.
            `Players.playing` and `pad.players` are both who is in now, but `Players` is already the service's
            name, so its list reads `playing`; `Players.players` and `pad.playing` read worse in every game.
-           A lower-case member is Rivet's and a capitalised one Roblox's (`entered`, `playing`, `ended`,
+           A lower-case member is Anvil's and a capitalised one Roblox's (`entered`, `playing`, `ended`,
            `added`, `mine` beside `Touched`, `PlayerAdded`, `Ended`), so a reader knows where to look it up.
            `until` is "lasts while this lasts" for an Instance, a `Lifetime`, a state's place and a call's
            moves; each ends what is tied to it when it ends, and a place's case ends when the place is set.
@@ -57,7 +57,7 @@
            after it, as one on the tree's line would be; an `if`'s block may not run, so its names end with it.
            `@latest` is a value the server changes every frame where only the newest matters, sent unreliably;
            a time every side counts to is a synced `Moment`, sent once. language.md's sample of `@latest` was a
-           clock, which is now a gust of wind, and its other samples now show the form Rivet's own warnings
+           clock, which is now a gust of wind, and its other samples now show the form Anvil's own warnings
            name: a button, not `InputBegan`; `"{x}!"`, not `x + "!"`; a map keyed by `string`, not `Player`.
            Question 3: `pad.players`, `Players.playing` and `Moment.now()` are reads, `m[k] += 1` makes a
            missing count 0, and a set of a state's place ends what is tied `until` it, which the `until`
@@ -72,8 +72,8 @@
            Question 6: no new name changes what code does. One old one does: a saved struct's name is its
            data store's, so renaming `saved struct Garden` starts every player fresh; that is work of its own,
            under "Start now" in the state file.
-           Question 7: `rivet.time`, `rivet.hits` and `rivet.random` are the framework's. `entered`, `players`
-           and `Players.entered` are events and members on Roblox's own classes, which Rivet code can't add
+           Question 7: `anvil.time`, `anvil.hits` and `anvil.random` are the framework's. `entered`, `players`
+           and `Players.entered` are events and members on Roblox's own classes, which Anvil code can't add
            (`impl` for a Roblox class is planned); `every`, `event fn`, `Moment`, `trade`, `->` and
            `enumerate()` are the compiler's because it checks them (`until`, types both ways, a moment's
            arithmetic, a trade's function can't wait, moves) or makes them faster (a handler gets a thread

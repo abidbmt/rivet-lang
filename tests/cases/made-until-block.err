@@ -1,4 +1,4 @@
-made-until-block.rivet:6:7: error[lifetime]: `until` goes before the block, not after it
+made-until-block.av:6:7: error[lifetime]: `until` goes before the block, not after it
   6 |     } until round
     |       ^^^^^
    help: write `Frame(...) until round { ... }`, as `after(5) until arena { ... }` is written

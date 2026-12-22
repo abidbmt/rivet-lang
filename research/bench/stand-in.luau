@@ -427,7 +427,7 @@ if __standin then
 		return Vector2.new(width, size)
 	end })
 	services.GuiService = service("GuiService", { GetGuiInset = function() return Vector2.new(0, 0), Vector2.new(0, 0) end })
-	-- ServerRestartScheduled (in Roblox's API, compiler/roblox/api.txt) never fires here: Rivet's saves listen to it.
+	-- ServerRestartScheduled (in Roblox's API, compiler/roblox/api.txt) never fires here: Anvil's saves listen to it.
 	game = service("DataModel", {
 		JobId = "00000000-0000-0000-0000-000000000000",
 		PlaceId = 1,

@@ -1,81 +1,81 @@
-list-errors.rivet:1:13: error[needs-type]: an empty list needs its type: `let empty: [string] = []`
+list-errors.av:1:13: error[needs-type]: an empty list needs its type: `let empty: [string] = []`
   1 | let empty = []
     |             ^^
-list-errors.rivet:2:12: error[maybe-nil]: a list cannot hold nil, and this holds Part?
+list-errors.av:2:12: error[maybe-nil]: a list cannot hold nil, and this holds Part?
   2 | let holes: [Part?] = []
     |            ^^^^^^^
    help: a map, `[int: Part]`, can leave places empty
-list-errors.rivet:3:17: error[needs-type]: a list holds one type, and this is string among int
+list-errors.av:3:17: error[needs-type]: a list holds one type, and this is string among int
   3 | let mixed = [1, "two"]
     |                 ^^^^^
-list-errors.rivet:5:13: error[wrong-type]: expected int, and this is string
+list-errors.av:5:13: error[wrong-type]: expected int, and this is string
   5 | primes.push("seven")
     |             ^^^^^^^
-list-errors.rivet:6:8: error[no-member]: a list has no method `add`
+list-errors.av:6:8: error[no-member]: a list has no method `add`
   6 | primes.add(7)
     |        ^^^
-list-errors.rivet:7:1: error[numbers]: `primes[1]` is an int, and this change makes it a number
+list-errors.av:7:1: error[numbers]: `primes[1]` is an int, and this change makes it a number
   7 | primes[1] += 0.5
     | ^^^^^^^^^^^^^^^^
    help: make the change whole: `primes[1] += math.round(0.5)`
-list-errors.rivet:8:21: error[wrong-type]: expected string, and this is int
+list-errors.av:8:21: error[wrong-type]: expected string, and this is int
   8 | let first: string = primes[1]
     |                     ^^^^^^^^^
-list-errors.rivet:9:14: error[no-member]: `len` is a method of a list: call it, `len(...)`
+list-errors.av:9:14: error[no-member]: `len` is a method of a list: call it, `len(...)`
   9 | print(primes.len)
     |              ^^^
-list-errors.rivet:10:13: error[maybe-nil]: a list cannot hold nil, and this holds nil
+list-errors.av:10:13: error[maybe-nil]: a list cannot hold nil, and this holds nil
   10 | let maybe = [nil, nil]
      |             ^^^^^^^^^^
     help: a map, `[int: Part]`, can leave places empty
-list-errors.rivet:12:7: error[wrong-type]: `join` makes one string of a list of strings, and this is a list of int
+list-errors.av:12:7: error[wrong-type]: `join` makes one string of a list of strings, and this is a list of int
   12 | print(counts.join(", "))
      |       ^^^^^^
     help: make each a string first, as in `"{n}"` for an int
-list-errors.rivet:13:15: error[wrong-type]: expected int, and this is string
+list-errors.av:13:15: error[wrong-type]: expected int, and this is string
   13 | counts.remove("first")
      |               ^^^^^^^
-list-errors.rivet:14:14: error[no-member]: `remove` is a method of a list: call it, `remove(...)`
+list-errors.av:14:14: error[no-member]: `remove` is a method of a list: call it, `remove(...)`
   14 | print(counts.remove)
      |              ^^^^^^
-list-errors.rivet:15:13: error[wrong-type]: this place wants a function of 2 values, and this takes 1
+list-errors.av:15:13: error[wrong-type]: this place wants a function of 2 values, and this takes 1
   15 | counts.sort(|a| a > 1)
      |             ^^^^^^^^^
-list-errors.rivet:15:13: error[wrong-type]: expected fn(int, int) -> bool, and this is fn(int) -> bool
+list-errors.av:15:13: error[wrong-type]: expected fn(int, int) -> bool, and this is fn(int) -> bool
   15 | counts.sort(|a| a > 1)
      |             ^^^^^^^^^
-list-errors.rivet:16:20: error[wrong-type]: expected bool, and this is int
+list-errors.av:16:20: error[wrong-type]: expected bool, and this is int
   16 | counts.sort(|a, b| a - b)
      |                    ^^^^^
-list-errors.rivet:17:1: error[no-member]: `sort` is written `list.sort(|a, b| a.score > b.score)`
+list-errors.av:17:1: error[no-member]: `sort` is written `list.sort(|a, b| a.score > b.score)`
   17 | counts.sort()
      | ^^^^^^^^^^^^^
-list-errors.rivet:18:1: error[flow]: this value is not used
+list-errors.av:18:1: error[flow]: this value is not used
   18 | counts.find(|n| n)
      | ^^^^^^^^^^^^^^^^^^
-list-errors.rivet:18:17: error[wrong-type]: expected bool, and this is int
+list-errors.av:18:17: error[wrong-type]: expected bool, and this is int
   18 | counts.find(|n| n)
      |                 ^
-list-errors.rivet:19:22: error[maybe-nil]: a list cannot hold nil, and this holds int?
+list-errors.av:19:22: error[maybe-nil]: a list cannot hold nil, and this holds int?
   19 | let bad = counts.map(|n| if n > 1 { n } else { nil })
      |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: a map, `[int: Part]`, can leave places empty
-list-errors.rivet:20:23: error[flow]: a list holds values, and this gives none
+list-errors.av:20:23: error[flow]: a list holds values, and this gives none
   20 | let none = counts.map(|n| print(n))
      |                       ^^^^^^^^^^^^
-list-errors.rivet:21:1: error[flow]: this value is not used
+list-errors.av:21:1: error[flow]: this value is not used
   21 | counts.filter(|n| n > 1)
      | ^^^^^^^^^^^^^^^^^^^^^^^^
     help: `list.retain(|item| keep)` keeps them in the list itself
-list-errors.rivet:22:1: error[flow]: this value is not used
+list-errors.av:22:1: error[flow]: this value is not used
   22 | counts.contains("one")
      | ^^^^^^^^^^^^^^^^^^^^^^
-list-errors.rivet:22:17: error[wrong-type]: expected int, and this is string
+list-errors.av:22:17: error[wrong-type]: expected int, and this is string
   22 | counts.contains("one")
      |                 ^^^^^
-list-errors.rivet:23:11: error[no-member]: `pop` is written `list.pop()`
+list-errors.av:23:11: error[no-member]: `pop` is written `list.pop()`
   23 | let top = counts.pop(1)
      |           ^^^^^^^^^^^^^
-list-errors.rivet:24:24: error[wrong-type]: `map` takes a function of one int, and this is int
+list-errors.av:24:24: error[wrong-type]: `map` takes a function of one int, and this is int
   24 | let wrong = counts.map(5)
      |                        ^

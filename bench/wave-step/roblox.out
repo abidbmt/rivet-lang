@@ -1,33 +1,33 @@
 Roblox 0.750, 2026-12-14, through tools/roblox-run.py: each file sent as a Luau execution task in the test place, in turn, three rounds.
-rivet-* is main.rivet's Luau as the compiler writes it; *-native adds --!native at the top.
-rivet-o2       5.484 ms a step
-rivet-native   5.161 ms a step
+anvil-* is main.av's Luau as the compiler writes it; *-native adds --!native at the top.
+anvil-o2       5.484 ms a step
+anvil-native   5.161 ms a step
 tables-o2      6.77 ms a step
 tables-native  7.051 ms a step
 bar-o2         5.139 ms a step
 bar-native     5.261 ms a step
-rivet-o2       5.05 ms a step
-rivet-native   5.147 ms a step
+anvil-o2       5.05 ms a step
+anvil-native   5.147 ms a step
 tables-o2      6.812 ms a step
 tables-native  7.29 ms a step
 bar-o2         failed
 bar-native     failed
-rivet-o2       5.455 ms a step
-rivet-native   5.441 ms a step
+anvil-o2       5.455 ms a step
+anvil-native   5.441 ms a step
 tables-o2      6.999 ms a step
 tables-native  6.518 ms a step
 bar-o2         5.33 ms a step
 bar-native     failed
-Three more rounds of Rivet and the bar alone; "failed" is Open Cloud answering 429 (too many tasks) five times.
-rivet-o2       3.086 ms a step
+Three more rounds of Anvil and the bar alone; "failed" is Open Cloud answering 429 (too many tasks) five times.
+anvil-o2       3.086 ms a step
 bar-o2         5.464 ms a step
-rivet-native   5.329 ms a step
+anvil-native   5.329 ms a step
 bar-native     5.236 ms a step
-rivet-o2       failed
+anvil-o2       failed
 bar-o2         failed
-rivet-native   4.784 ms a step
+anvil-native   4.784 ms a step
 bar-native     5.257 ms a step
-rivet-o2       5.172 ms a step
+anvil-o2       5.172 ms a step
 bar-o2         5.239 ms a step
-rivet-native   5.365 ms a step
+anvil-native   5.365 ms a step
 bar-native     failed

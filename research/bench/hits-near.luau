@@ -1,6 +1,6 @@
 --!stand-in frames.luau
 -- Pain 47, who is near: every library in the collection that finds what is around a point,
--- beside the same by hand two ways and Rivet, on game 23's shove (the players within 3.5 studs of
+-- beside the same by hand two ways and Anvil, on game 23's shove (the players within 3.5 studs of
 -- a point 3 studs in front of the one who shoves) and game 8's blast. Each version is a file in
 -- hits/near/; it hands this file
 --   step()                     once a frame, after the bodies move (an index moves its entries)
@@ -25,7 +25,7 @@ local Y = world.Y
 local names = {
 	"by hand: a loop over the players",
 	"by hand: GetPartBoundsInRadius",
-	"Rivet",
+	"Anvil",
 	"OctoTree",
 	"Nevermore Octree",
 	"octree",
@@ -36,7 +36,7 @@ local names = {
 local files = {
 	["by hand: a loop over the players"] = "by-hand-loop",
 	["by hand: GetPartBoundsInRadius"] = "by-hand-query",
-	["Rivet"] = "rivet",
+	["Anvil"] = "anvil",
 	["OctoTree"] = "octotree",
 	["Nevermore Octree"] = "nevermore-octree",
 	["octree"] = "rbxts-octree",
@@ -61,12 +61,12 @@ local function trace(done: string)
 	print(string.format("trace | all | %s | %.1f s", done, os.clock() - began))
 end
 
--- Rivet's program reads the players as it loads; these are the bench's.
+-- Anvil's program reads the players as it loads; these are the bench's.
 __bench_players = world.players
 local versions = {}
-local rivet_ok, rivet_err = pcall(require, Packages.Rivet)
-if not rivet_ok then
-	world.probe("Rivet", "the program loads", `no: {rivet_err}`)
+local anvil_ok, anvil_err = pcall(require, Packages.Anvil)
+if not anvil_ok then
+	world.probe("Anvil", "the program loads", `no: {anvil_err}`)
 end
 for _, name in running do
 	local ok, version = xpcall(function()

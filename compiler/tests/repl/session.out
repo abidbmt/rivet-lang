@@ -81,5 +81,5 @@ repl:1:1: error[no-name]: no name `speed` here
 :list   what is kept, numbered as errors number it
 :drop   forget the last entry
 :clear  forget them all
-:save <file>  write what is kept as a Rivet file
+:save <file>  write what is kept as an Anvil file
 :quit   leave (or end the input)

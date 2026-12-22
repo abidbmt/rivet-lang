@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from enum-cases.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_sort(list: { any }, before: (any, any) -> boolean)
+-- Written by Anvil from enum-cases.av at -O1. Edit the Anvil file, not this one.
+local function anvil_sort(list: { any }, before: (any, any) -> boolean)
 	local n = #list
 
 	for lo = 1, n, 16 do
@@ -54,12 +54,12 @@ local function rivet_sort(list: { any }, before: (any, any) -> boolean)
 	end
 end
 
-local rivet_quote
+local anvil_quote
 
 do
 	local escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
 
-	function rivet_quote(text: string): string
+	function anvil_quote(text: string): string
 		local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
 			return escapes[c] or string.format("\\%03d", string.byte(c))
 		end)
@@ -68,19 +68,19 @@ do
 	end
 end
 
-local rivet_show_Ore
+local anvil_show_Ore
 
-@native local function rivet_show_list_Ore(value: {any})
+@native local function anvil_show_list_Ore(value: {any})
 	local parts: {any} = {}
 
 	for _, item: number in value do
-		table.insert(parts, rivet_show_Ore(item))
+		table.insert(parts, anvil_show_Ore(item))
 	end
 
 	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
-@native function rivet_show_Ore(value: number)
+@native function anvil_show_Ore(value: number)
 	if value == 0 then
 		return "Stone"
 	elseif value == 1 then
@@ -92,7 +92,7 @@ end
 	end
 end
 
-@native local function rivet_show_Side(value: number)
+@native local function anvil_show_Side(value: number)
 	if value == 0 then
 		return "Red"
 	else
@@ -100,25 +100,25 @@ end
 	end
 end
 
-local function rivet_show_Ore_(value: number?)
-	return if value ~= nil then rivet_show_Ore(value) else "nil"
+local function anvil_show_Ore_(value: number?)
+	return if value ~= nil then anvil_show_Ore(value) else "nil"
 end
 
-@native local function rivet_show_list_Side(value: {any})
+@native local function anvil_show_list_Side(value: {any})
 	local parts: {any} = {}
 
 	for _, item: number in value do
-		table.insert(parts, rivet_show_Side(item))
+		table.insert(parts, anvil_show_Side(item))
 	end
 
 	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
-@native local function rivet_show_list_string(value: {any})
+@native local function anvil_show_list_string(value: {any})
 	local parts: {any} = {}
 
 	for _, item: string in value do
-		table.insert(parts, rivet_quote(item))
+		table.insert(parts, anvil_quote(item))
 	end
 
 	return "[" .. table.concat(parts, ", ") .. "]"
@@ -150,18 +150,18 @@ end
 	return sum
 end
 
-print(rivet_show_list_Ore({0, 1, 2, 3}))
+print(anvil_show_list_Ore({0, 1, 2, 3}))
 print(4)
 print(total({0, 1, 2, 3}))
-print(rivet_show_list_Ore(Ore_rare()))
+print(anvil_show_list_Ore(Ore_rare()))
 
 for ore: number = 0, 3 do
-	print(`{rivet_show_Ore(ore)} is worth {Ore_worth(ore)}`)
+	print(`{anvil_show_Ore(ore)} is worth {Ore_worth(ore)}`)
 end
 
 for i: number = 1, 2 do
 	local side: number = i - 1
-	print(`{i}: {rivet_show_Side(side)}`)
+	print(`{i}: {anvil_show_Side(side)}`)
 end
 
 for i = 1, 4 do
@@ -178,10 +178,10 @@ local function _1(a: number, b: number)
 	return Ore_worth(a) > Ore_worth(b)
 end
 
-rivet_sort(richest, _1)
+anvil_sort(richest, _1)
 table.insert(richest, 0)
-print(rivet_show_list_Ore(richest))
-print(rivet_show_list_Ore({0, 1, 2, 3}))
+print(anvil_show_list_Ore(richest))
+print(anvil_show_list_Ore({0, 1, 2, 3}))
 local _2 = {0, 1, 2, 3}
 local _3 = nil
 
@@ -192,12 +192,12 @@ for _, o: number in _2 do
 	end
 end
 
-print(rivet_show_Ore_(_3))
+print(anvil_show_Ore_(_3))
 local both: {any} = {0, 1}
-print(rivet_show_list_Side(both))
+print(anvil_show_list_Side(both))
 
 local function shown(side: number)
-	return rivet_show_Side(side)
+	return anvil_show_Side(side)
 end
 
 local _4 = {0, 1}
@@ -207,5 +207,5 @@ for _6, _7 in _4 do
 	_5[_6] = shown(_7)
 end
 
-print(rivet_show_list_string(_5))
+print(anvil_show_list_string(_5))
 return nil

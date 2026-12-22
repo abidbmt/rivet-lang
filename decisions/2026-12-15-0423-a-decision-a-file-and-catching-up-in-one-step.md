@@ -1,7 +1,7 @@
 2026-12-15  A decision a file, and catching up to main in one step
   before:  decisions.md, every entry appended at its end
            -- a thread whose main moved: git merge origin/main, fix decisions.md
-           -- by hand, RIVET_ACCEPT=1 cargo test, cargo test (3.5 min), push, CI (5.5 min)
+           -- by hand, ANVIL_ACCEPT=1 cargo test, cargo test (3.5 min), push, CI (5.5 min)
   after:   decisions/2026-12-15-0423-a-decision-a-file-and-catching-up-in-one-step.md
            -- merge as soon as the checks pass and GitHub says it merges cleanly;
            -- on a conflict: sh tools/check.sh (catch-up.py first), push once

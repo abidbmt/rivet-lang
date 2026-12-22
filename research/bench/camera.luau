@@ -13,10 +13,10 @@ local Game = Packages.Game
 for _, name in { "rbxts_include", "node_modules" } do
 	local folder = Packages:FindFirstChild(name)
 	if folder then
-		rivet_bench.adopt(name, folder)
+		anvil_bench.adopt(name, folder)
 	end
 end
-rivet_bench.adopt("Packages", Packages)
+anvil_bench.adopt("Packages", Packages)
 
 -- Each version by its file in camera/. The first job is the shoulder camera; first person and a
 -- shake are jobs of their own, each beside Roblox's camera doing the same.
@@ -81,7 +81,7 @@ local function spot(n: number): Vector3
 	return Vector3.new(math.cos(angle) * RADIUS, 3, math.sin(angle) * RADIUS)
 end
 
-local player, rig = rivet_bench.camera_player("Ada", 1, CFrame.lookAt(spot(0), spot(1)))
+local player, rig = anvil_bench.camera_player("Ada", 1, CFrame.lookAt(spot(0), spot(1)))
 local humanoid = rig:FindFirstChildOfClass("Humanoid")
 local root = rig:FindFirstChild("HumanoidRootPart")
 local camera = workspace.CurrentCamera
@@ -118,17 +118,17 @@ local ctx = {
 	humanoid = humanoid,
 	camera = camera,
 	start_player_module = start_player_module,
-	key = rivet_bench.key,
-	frame = rivet_bench.frame,
-	setting = rivet_bench.setting,
+	key = anvil_bench.key,
+	frame = anvil_bench.frame,
+	setting = anvil_bench.setting,
 }
 
 local frame_n = 0
 local function frame()
 	frame_n += 1
 	root.CFrame = root.CFrame.Rotation + spot(frame_n)
-	rivet_bench.mouse_move(4, 0)
-	rivet_bench.frame(1 / 60)
+	anvil_bench.mouse_move(4, 0)
+	anvil_bench.frame(1 / 60)
 end
 
 -- Roblox's own events are deferred: a camera's CameraType or workspace's CurrentCamera, changed,
@@ -160,7 +160,7 @@ local function seen()
 		(camera.CFrame.Position - head.Position).Magnitude,
 		math.abs(across.X),
 		if across.X < 0 then "left" else "right",
-		rivet_bench_uis.MouseBehavior.Name
+		anvil_bench_uis.MouseBehavior.Name
 	)
 end
 probe("the camera", seen())

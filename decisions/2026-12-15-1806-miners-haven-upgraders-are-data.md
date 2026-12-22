@@ -18,7 +18,7 @@
            script.Parent.Upgrade2.Touched:connect(function(hit)
                -- the same again, with Clockwork, x5.5, rounded down
            end)
-  after:   -- upgraders.rivet
+  after:   -- upgraders.av
            "Quantum Clockwork": Upgrader(
                takes: .Once("OverClocked"),
                times: 4.5,
@@ -57,7 +57,7 @@
   why:     plan step 22 and the sheet's code size, as the mines: 150 scripts of 3,995 lines, most a
            copy of one handler with a tag, a multiplier, a rounding, a shine and a colour changed.
            61 are now a table entry and nothing else; `takes`, `tiers` and `round` cover the shapes
-           that recur, and the rest name a hook in odd_upgraders.rivet (`does`, `then`) and, for
+           that recur, and the rest name a hook in odd_upgraders.av (`does`, `then`) and, for
            those that run while placed (a scanner's sweep, a rainbow, a clicker's charge), a
            `start`. Shared shapes became one function each: the blasters' explosion, the stars,
            the seven Schrodingers (a `Gamble` each), the tiers, the clickers. 3,966 lines in three
@@ -66,13 +66,13 @@
            Fixed slips: Caramel Birthday Cake turned back to Color3.new(170, 85, 0), past white,
            where it meant caramel; Great Pumpkin, Scorching Heat (`hit.Relfectance`) and the
            Transylvanian Refiner (`PhysicalProperties.new(0, 1)`) stopped with an error halfway,
-           and Rivet does what they did up to it, or, where the error only lost a shine, what they
+           and Anvil does what they did up to it, or, where the error only lost a shine, what they
            meant; the Ore Tixicator's tix held a copied `Cash` beside their own and were worth the
            first ore taken, not a sixth of the ten.
            Checked on a real server (Roblox 0.751, 2026-12-15): each original, wrapped as a module,
-           and Rivet's took the same seven ores five times a frame apart, on each part it has; the
+           and Anvil's took the same seven ores five times a frame apart, on each part it has; the
            ore's worth, shine, look, marks and life, and the part's colour, matched, but for the
            draws of chance (the blasters, the Schrodingers, the stars' and bolts' losses) and the
            Rainbow Upgrader's colour of the moment.
-  undo:    easy: upgrader.rivet, upgraders.rivet, odd_upgraders.rivet; the scripts are in the
+  undo:    easy: upgrader.av, upgraders.av, odd_upgraders.av; the scripts are in the
            original's repository at d5c8b41

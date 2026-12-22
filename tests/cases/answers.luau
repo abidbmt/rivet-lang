@@ -1,19 +1,19 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from answers.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from answers.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread, rivet_ring, rivet_stamp, rivet_said
+local anvil_thread, anvil_ring, anvil_stamp, anvil_said
 
 do
-	local map, files, shift = "1 0 509 12 511 14 512 15 513 16 516 19 517 20 518 21 521 24 523 26 524 27 527 30 528 27 530 14 547 33 548 34 549 35 550 34 552 33 564 38 565 40 566 38 568 39 592 43 593 44 594 45 597 48 598 45 600 43 617 51 618 52 619 53 620 52 622 51 638 0", {"answers.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 509 12 511 14 512 15 513 16 516 19 517 20 518 21 521 24 523 26 524 27 527 30 528 27 530 14 547 33 548 34 549 35 550 34 552 33 564 38 565 40 566 38 568 39 592 43 593 44 594 45 597 48 598 45 600 43 617 51 618 52 619 53 620 52 622 51 638 0", {"answers.av", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -53,7 +53,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -92,15 +92,15 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- The last calls the server heard, for a stop to name. `anvil_stamp` is
 	-- the frame's clock in ms times 4096, and a row holds it plus the
-	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- remote's number. `anvil_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
 	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
 	-- point and part (`a`). An input struct's press, release or change
 	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
-	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+	anvil_said, anvil_stamp = {}, os.clock() * 1000 // 1 * 4096
 
 	do
 		local first = table.create(4, false)
@@ -112,11 +112,11 @@ do
 		end
 
 		row[1] = first
-		rivet_ring = first
+		anvil_ring = first
 	end
 
 	game:GetService("RunService").Heartbeat:Connect(function()
-		rivet_stamp = os.clock() * 1000 // 1 * 4096
+		anvil_stamp = os.clock() * 1000 // 1 * 4096
 	end)
 
 	local function said(v: any, how: any): string
@@ -142,7 +142,7 @@ do
 	-- A call of remote `n` as a stop writes it, from what came with it: the
 	-- player, the call's number when `numbered`, then the values.
 	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
-		local remote = rivet_said[n]
+		local remote = anvil_said[n]
 		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
 		local first = 1
 
@@ -163,7 +163,7 @@ do
 		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -182,7 +182,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -239,7 +239,7 @@ do
 					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
 
-				local rows, row, now = {}, rivet_ring, os.clock()
+				local rows, row, now = {}, anvil_ring, os.clock()
 
 				for _ = 1, 12 do
 					if row[2] then
@@ -268,44 +268,44 @@ do
 end
 
 local Opening_Rewarded = table.freeze({"Rewarded"})
-local rivet_remotes = Instance.new("Folder")
-rivet_remotes.Name = "RivetRemotes"
+local anvil_remotes = Instance.new("Folder")
+anvil_remotes.Name = "AnvilRemotes"
 local remote_open_chest = Instance.new("RemoteEvent")
 remote_open_chest.Name = "open_chest"
-remote_open_chest.Parent = rivet_remotes
+remote_open_chest.Parent = anvil_remotes
 local remote_offers = Instance.new("RemoteEvent")
 remote_offers.Name = "offers"
-remote_offers.Parent = rivet_remotes
+remote_offers.Parent = anvil_remotes
 local remote_ping = Instance.new("RemoteEvent")
 remote_ping.Name = "ping"
-remote_ping.Parent = rivet_remotes
+remote_ping.Parent = anvil_remotes
 local remote_buy = Instance.new("RemoteEvent")
 remote_buy.Name = "buy"
-remote_buy.Parent = rivet_remotes
+remote_buy.Parent = anvil_remotes
 local remote_later = Instance.new("RemoteEvent")
 remote_later.Name = "later"
-remote_later.Parent = rivet_remotes
+remote_later.Parent = anvil_remotes
 local remote_heard = Instance.new("RemoteEvent")
 remote_heard.Name = "heard"
-remote_heard.Parent = rivet_remotes
-local rivet_reply = Instance.new("RemoteEvent")
-rivet_reply.Name = "rivet reply"
-rivet_reply.Parent = rivet_remotes
-rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+remote_heard.Parent = anvil_remotes
+local anvil_reply = Instance.new("RemoteEvent")
+anvil_reply.Name = "anvil reply"
+anvil_reply.Parent = anvil_remotes
+anvil_remotes.Parent = game:GetService("ReplicatedStorage")
 
-local function rivet_answer(player: Player, n: number, ok: boolean?, value: any?)
+local function anvil_answer(player: Player, n: number, ok: boolean?, value: any?)
 	if player.Parent ~= nil then
-		rivet_reply:FireClient(player, n, ok, value)
+		anvil_reply:FireClient(player, n, ok, value)
 	end
 end
 
-local function rivet_unanswered(player: Player, n: any)
+local function anvil_unanswered(player: Player, n: any)
 	if type(n) == "number" then
-		rivet_answer(player, n, false)
+		anvil_answer(player, n, false)
 	end
 end
 
-local function rivet_limit(per_second: number): (Player) -> boolean
+local function anvil_limit(per_second: number): (Player) -> boolean
 	local most = math.max(per_second, 1)
 	local buckets = {}
 
@@ -335,8 +335,8 @@ local function rivet_limit(per_second: number): (Player) -> boolean
 	end
 end
 
-local remote_ping_limit = rivet_limit(1)
-local rivet_pack, rivet_unpack = {}, {}
+local remote_ping_limit = anvil_limit(1)
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -461,7 +461,7 @@ do
 		return nil, at
 	end
 
-	function rivet_unpack.ping(b, x)
+	function anvil_unpack.ping(b, x)
 		if type(b) ~= "buffer" then
 			return false
 		end
@@ -481,7 +481,7 @@ do
 		return true, a1
 	end
 
-	function rivet_pack.heard(a1, a2)
+	function anvil_pack.heard(a1, a2)
 		local at = 0
 		local c1 = a1[1]
 		buffer.writeu8(out, at, if c1 == "Rewarded" then 0 elseif c1 == "Wait" then 1 else 2)
@@ -515,7 +515,7 @@ local function open_chest(player, name: string)
 
 	if name == "broken" then
 		local parts: {any} = {}
-		print(parts[3] or rivet_past_end(parts, 3))
+		print(parts[3] or anvil_past_end(parts, 3))
 	end
 
 	opened += 1
@@ -527,67 +527,67 @@ local function open_chest(player, name: string)
 	return Opening_Rewarded
 end
 
-remote_open_chest.OnServerEvent:Connect(rivet_thread("remote `open_chest`", function(player, rivet_n, name)
-	if type(rivet_n) ~= "number" then
+remote_open_chest.OnServerEvent:Connect(anvil_thread("remote `open_chest`", function(player, anvil_n, name)
+	if type(anvil_n) ~= "number" then
 		return
 	end
 
 	if not (type(name) == "string" and #name <= 800 and (utf8.len(name) or 201) <= 200) then
-		rivet_answer(player, rivet_n)
+		anvil_answer(player, anvil_n)
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, name
-	rivet_answer(player, rivet_n, true, open_chest(player, name))
-end, true, rivet_unanswered, 1))
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 1, name
+	anvil_answer(player, anvil_n, true, open_chest(player, name))
+end, true, anvil_unanswered, 1))
 
-rivet_said[1] = {"open_chest", false, "s"}
+anvil_said[1] = {"open_chest", false, "s"}
 
 local function offers(player)
-	remote_heard:FireClient(player, rivet_pack.heard({"Wait", 3}, 2))
+	remote_heard:FireClient(player, anvil_pack.heard({"Wait", 3}, 2))
 	return {{item = "Sword", price = 10}, {item = "Shield", price = 7}}
 end
 
-remote_offers.OnServerEvent:Connect(rivet_thread("remote `offers`", function(player, rivet_n)
-	if type(rivet_n) ~= "number" then
+remote_offers.OnServerEvent:Connect(anvil_thread("remote `offers`", function(player, anvil_n)
+	if type(anvil_n) ~= "number" then
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 2
-	rivet_answer(player, rivet_n, true, offers(player))
-end, true, rivet_unanswered, 2))
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3] = anvil_r[1], player, anvil_stamp + 2
+	anvil_answer(player, anvil_n, true, offers(player))
+end, true, anvil_unanswered, 2))
 
-rivet_said[2] = {"offers", false}
+anvil_said[2] = {"offers", false}
 
 local function ping(player, count: number)
 	return count + 1
 end
 
-remote_ping.OnServerEvent:Connect(rivet_thread("remote `ping`", function(player, rivet_n, rivet_b)
-	if type(rivet_n) ~= "number" then
+remote_ping.OnServerEvent:Connect(anvil_thread("remote `ping`", function(player, anvil_n, anvil_b)
+	if type(anvil_n) ~= "number" then
 		return
 	end
 
 	if not remote_ping_limit(player) then
-		rivet_answer(player, rivet_n)
+		anvil_answer(player, anvil_n)
 		return
 	end
 
-	local rivet_ok, count = rivet_unpack.ping(rivet_b)
+	local anvil_ok, count = anvil_unpack.ping(anvil_b)
 
-	if not rivet_ok then
-		rivet_answer(player, rivet_n)
+	if not anvil_ok then
+		anvil_answer(player, anvil_n)
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 3, rivet_b
-	rivet_answer(player, rivet_n, true, ping(player, count))
-end, true, rivet_unanswered, 3))
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 3, anvil_b
+	anvil_answer(player, anvil_n, true, ping(player, count))
+end, true, anvil_unanswered, 3))
 
-rivet_said[3] = {"ping", rivet_unpack.ping, "v"}
+anvil_said[3] = {"ping", anvil_unpack.ping, "v"}
 
 local function buy(player, item: string)
 	if item == "Speed" then
@@ -597,42 +597,42 @@ local function buy(player, item: string)
 	return false, "Need 20 coins!"
 end
 
-remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", function(player, rivet_n, item)
-	if type(rivet_n) ~= "number" then
+remote_buy.OnServerEvent:Connect(anvil_thread("remote `buy`", function(player, anvil_n, item)
+	if type(anvil_n) ~= "number" then
 		return
 	end
 
 	if not (type(item) == "string" and #item <= 800 and (utf8.len(item) or 201) <= 200) then
-		rivet_answer(player, rivet_n)
+		anvil_answer(player, anvil_n)
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 4, item
-	rivet_answer(player, rivet_n, true, {buy(player, item)})
-end, true, rivet_unanswered, 4))
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 4, item
+	anvil_answer(player, anvil_n, true, {buy(player, item)})
+end, true, anvil_unanswered, 4))
 
-rivet_said[4] = {"buy", false, "s"}
+anvil_said[4] = {"buy", false, "s"}
 
 local function later(player, seconds: number)
 	task.wait(seconds)
 	return if seconds > 1 then nil else "waited"
 end
 
-remote_later.OnServerEvent:Connect(rivet_thread("remote `later`", function(player, rivet_n, seconds)
-	if type(rivet_n) ~= "number" then
+remote_later.OnServerEvent:Connect(anvil_thread("remote `later`", function(player, anvil_n, seconds)
+	if type(anvil_n) ~= "number" then
 		return
 	end
 
 	if not (type(seconds) == "number" and seconds * 0 == 0) then
-		rivet_answer(player, rivet_n)
+		anvil_answer(player, anvil_n)
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 5, seconds
-	rivet_answer(player, rivet_n, true, later(player, seconds))
-end, nil, rivet_unanswered, 5))
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 5, seconds
+	anvil_answer(player, anvil_n, true, later(player, seconds))
+end, nil, anvil_unanswered, 5))
 
-rivet_said[5] = {"later", false, "v"}
+anvil_said[5] = {"later", false, "v"}
 return nil

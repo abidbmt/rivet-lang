@@ -1,6 +1,6 @@
 -- luau-struct (AsynchronousAI/luau-struct, no license: run from the clone, nothing copied): Lua's
 -- struct.pack formats over buffers. A snapshot is one format, "HfffBB" for each entity, with every
--- value in a row; a cast is "Bfff". It checks nothing a client sends, so the checks Rivet makes are
+-- value in a row; a cast is "Bfff". It checks nothing a client sends, so the checks Anvil makes are
 -- added here by hand. Its unpack starts at byte 1 unless told otherwise, though pack writes from
 -- byte 0, so every unpack here passes 0. It cannot pack NaN or infinity, and it reads those bit
 -- patterns back as finite numbers, so those two cheats are left out, as for satset. It reads every

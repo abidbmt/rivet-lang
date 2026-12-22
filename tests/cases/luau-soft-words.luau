@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from luau-soft-words.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from luau-soft-words.av at -O1. Edit the Anvil file, not this one.
 local function import(const: number, goto: number)
 	return const * 10 + goto
 end

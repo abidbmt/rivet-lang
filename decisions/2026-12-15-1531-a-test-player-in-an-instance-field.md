@@ -6,9 +6,9 @@
            }
            -- stand-in: "table is not a supported attribute type"
   after:   -- passes, off Roblox and on it:
-           --   Luau: rivet_tag(m, "Ship", "owner", rivet_play.real(p))
-           --         ...v = v:Get(); v = rivet_play.player_of(v)
-  why:     found by Tailwind, whose `Craft` keeps its pilot. No change to how Rivet looks. In tests
+           --   Luau: anvil_tag(m, "Ship", "owner", anvil_play.real(p))
+           --         ...v = v:Get(); v = anvil_play.player_of(v)
+  why:     found by Tailwind, whose `Craft` keeps its pilot. No change to how Anvil looks. In tests
            that reach Roblox a test player is a table standing in for a Player, with a Folder that
            Roblox gets in its place (`to_roblox`). A tag field and its `add` now give that Folder too,
            and the field's reader turns it back into the player. The stand-in had no
@@ -17,4 +17,4 @@
            platform/roblox.md says the server does. tests/standin/probe.luau asks five new questions,
            and probe.roblox holds Roblox's answers (0.751, 2026-12-15): `typeof` is "InstanceHandle",
            the same handle each read, `Get()` after `Destroy()` still the Instance.
-  undo:    easy: luau.rs `attr_value` and `attr_reader`, runtime.rs `rivet_play.player_of`, standin/server.luau `handle_of`
+  undo:    easy: luau.rs `attr_value` and `attr_reader`, runtime.rs `anvil_play.player_of`, standin/server.luau `handle_of`

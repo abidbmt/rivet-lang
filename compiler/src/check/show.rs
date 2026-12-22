@@ -1,11 +1,11 @@
-//! Any value as text, as Rivet writes it: `print(x)` and `"{x}"` for a list,
+//! Any value as text, as Anvil writes it: `print(x)` and `"{x}"` for a list,
 //! a map, a set, a tuple, a struct, an enum or a Result. Each type shown gets
-//! one function, `rivet_show_<type>`, made here from the typed program's own
-//! parts, so the optimizer and the Luau writer see plain Rivet and read each
+//! one function, `anvil_show_<type>`, made here from the typed program's own
+//! parts, so the optimizer and the Luau writer see plain Anvil and read each
 //! value as they read it anywhere: a case kept in a struct's fields, an enum
 //! that is its case's number.
 //!
-//! A string inside another value is written in quotes, with Rivet's escapes;
+//! A string inside another value is written in quotes, with Anvil's escapes;
 //! a map's entries and a set's values are in order, by number where they are
 //! numbers and by their text otherwise, so the same value always prints the
 //! same. Numbers, bools and Roblox's values are Luau's own `tostring`.
@@ -13,7 +13,7 @@
 use super::*;
 
 impl Checker<'_> {
-    /// Whether Luau's `tostring` writes a value of this type as Rivet does,
+    /// Whether Luau's `tostring` writes a value of this type as Anvil does,
     /// so `print` and `{}` take it as it is.
     pub(super) fn plain_shown(&self, ty: TypeId) -> bool {
         matches!(
@@ -102,7 +102,7 @@ impl Checker<'_> {
             return f;
         }
         let fid = self.p.fns.len() as FnId;
-        let name = format!("rivet_show_{}", slug(&self.name_of(ty)));
+        let name = format!("anvil_show_{}", slug(&self.name_of(ty)));
         let param = self.made_local("value", ty, false, span);
         self.p.fns.push(Function {
             name,
@@ -130,7 +130,7 @@ impl Checker<'_> {
         fid
     }
 
-    /// A local the checker makes, which no Rivet name reaches.
+    /// A local the checker makes, which no Anvil name reaches.
     fn made_local(&mut self, name: &str, ty: TypeId, mutable: bool, span: Span) -> LocalId {
         let id = self.p.locals.len() as LocalId;
         self.p.locals.push(Local {

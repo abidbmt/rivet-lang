@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from assert.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from assert.av at -O1. Edit the Anvil file, not this one.
 local function heal(hp: number, by: number)
 	if not (by >= 0) then
 		error(`healing by {by}`)

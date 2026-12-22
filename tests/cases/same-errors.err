@@ -1,64 +1,64 @@
-same-errors.rivet:19:12: error[same]: this is always false: `[:]` makes a new map, and `==` asks whether two are the same map
+same-errors.av:19:12: error[same]: this is always false: `[:]` makes a new map, and `==` asks whether two are the same map
   19 |     expect(carried == [:])
      |            ^^^^^^^^^^^^^^
     help: to ask whether it is empty: `carried.len() == 0`
-same-errors.rivet:22:7: error[same]: this is always true: `[]` makes a new list, and `!=` asks whether two are not the same list
+same-errors.av:22:7: error[same]: this is always true: `[]` makes a new list, and `!=` asks whether two are not the same list
   22 | print(route != [])
      |       ^^^^^^^^^^^
     help: to ask whether it holds anything: `route.len() > 0`
-same-errors.rivet:23:7: error[same]: this is always false: `Set([])` makes a new set, and `==` asks whether two are the same set
+same-errors.av:23:7: error[same]: this is always false: `Set([])` makes a new set, and `==` asks whether two are the same set
   23 | print(seen == Set([]))
      |       ^^^^^^^^^^^^^^^
     help: to ask whether it is empty: `seen.len() == 0`
-same-errors.rivet:24:7: error[same]: this is always false: `[]` makes a new list, and `==` asks whether two are the same list
+same-errors.av:24:7: error[same]: this is always false: `[]` makes a new list, and `==` asks whether two are the same list
   24 | print(lost == [])
      |       ^^^^^^^^^^
     help: to ask whether it is empty: `lost?.len() == 0`
-same-errors.rivet:25:7: error[same]: this is always false: `["spawn", "cave"]` makes a new list, and `==` asks whether two are the same list
+same-errors.av:25:7: error[same]: this is always false: `["spawn", "cave"]` makes a new list, and `==` asks whether two are the same list
   25 | print(route == ["spawn", "cave"])
      |       ^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: to compare the items: `route.len() == 2 and route[1] == "spawn" and route[2] == "cave"`
-same-errors.rivet:26:7: error[same]: this is always true: `["Bo": "Ruby"]` makes a new map, and `!=` asks whether two are not the same map
+same-errors.av:26:7: error[same]: this is always true: `["Bo": "Ruby"]` makes a new map, and `!=` asks whether two are not the same map
   26 | print(carried != ["Bo": "Ruby"])
      |       ^^^^^^^^^^^^^^^^^^^^^^^^^
     help: to compare the entries: `not (carried.len() == 1 and carried["Bo"] == "Ruby")`
-same-errors.rivet:27:7: error[same]: this is always false: the set written here is a new one, and `==` asks whether two are the same set
+same-errors.av:27:7: error[same]: this is always false: the set written here is a new one, and `==` asks whether two are the same set
   27 | print(seen == Set(["spawn", "cave", "spawn"]))
      |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: to compare the values: `seen.len() == 2 and seen.has("spawn") and seen.has("cave")`
-same-errors.rivet:28:7: error[same]: this is always false: `Spot(...)` makes a new Spot, and `==` asks whether two are the same Spot
+same-errors.av:28:7: error[same]: this is always false: `Spot(...)` makes a new Spot, and `==` asks whether two are the same Spot
   28 | print(start == Spot(x: 1, y: 2))
      |       ^^^^^^^^^^^^^^^^^^^^^^^^^
     help: to compare the fields: `start.x == 1 and start.y == 2`
-same-errors.rivet:29:7: error[same]: this is always true: `Bag(...)` makes a new Bag, and `!=` asks whether two are not the same Bag
+same-errors.av:29:7: error[same]: this is always true: `Bag(...)` makes a new Bag, and `!=` asks whether two are not the same Bag
   29 | print(Bag(items: ["a"]) != Bag(items: ["a"]))
      |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: compare the fields you mean
-same-errors.rivet:30:7: error[same]: this is always false: `copy()` makes a new list, and `==` asks whether two are the same list
+same-errors.av:30:7: error[same]: this is always false: `copy()` makes a new list, and `==` asks whether two are the same list
   30 | print(route == route.copy())
      |       ^^^^^^^^^^^^^^^^^^^^^
     help: compare its `len()` and each item you mean
-same-errors.rivet:31:7: error[same]: this is always false: `filter` makes a new list, and `==` asks whether two are the same list
+same-errors.av:31:7: error[same]: this is always false: `filter` makes a new list, and `==` asks whether two are the same list
   31 | print(route.filter(|r| r != "cave") == route)
      |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: compare its `len()` and each item you mean
-same-errors.rivet:32:7: error[same]: this is always false: `list[a..b]` makes a new list, and `==` asks whether two are the same list
+same-errors.av:32:7: error[same]: this is always false: `list[a..b]` makes a new list, and `==` asks whether two are the same list
   32 | print(route[1..1] == route)
      |       ^^^^^^^^^^^^^^^^^^^^
     help: compare its `len()` and each item you mean
-same-errors.rivet:33:7: error[same]: this is always false: the list written here is a new one, and `==` asks whether two are the same list
+same-errors.av:33:7: error[same]: this is always false: the list written here is a new one, and `==` asks whether two are the same list
   33 | print(route == ["spawn", "cave", "hill", "lake", "tower", "gate", "keep"])
      |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: compare its `len()` and each item you mean
-same-errors.rivet:34:7: error[same]: this is always false: `Spot(...)` makes a new Spot, and `contains` asks for an item that is the same Spot
+same-errors.av:34:7: error[same]: this is always false: `Spot(...)` makes a new Spot, and `contains` asks for an item that is the same Spot
   34 | print(spots.contains(Spot(x: 1, y: 2)))
      |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: find it by what it holds with `find(|item| ...)`, or make `Spot` a `value struct`, whose `==` compares values
-same-errors.rivet:35:7: error[same]: this is always false: `Bag(...)` makes a new Bag, and `has` asks for a value that is the same Bag
+same-errors.av:35:7: error[same]: this is always false: `Bag(...)` makes a new Bag, and `has` asks for a value that is the same Bag
   35 | print(bags.has(Bag(items: [])))
      |       ^^^^^^^^^^^^^^^^^^^^^^^^
     help: a set holds a Bag as the one it is, never by what it holds
-same-errors.rivet:36:7: error[same]: this is always false: `["spawn"]` makes a new list, and `contains` asks for an item that is the same list
+same-errors.av:36:7: error[same]: this is always false: `["spawn"]` makes a new list, and `contains` asks for an item that is the same list
   36 | print([route].contains(["spawn"]))
      |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: find it by what it holds with `find(|item| ...)`

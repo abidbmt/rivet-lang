@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from match-within-lints.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from match-within-lints.av at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 398 7 399 8 400 9 403 12 404 13 405 14 407 16 408 17 409 18 410 19 415 28 416 29 417 30 420 33 421 30 423 36 424 37 427 38 428 37 429 39 430 37 431 40 432 37 433 41 434 37 435 36 437 45 438 46 441 47 442 46 443 48 444 46 445 49 446 46 447 50 448 46 449 45 451 54 452 55 455 56 456 55 457 57 458 55 459 58 460 55 461 54 463 62 464 63 467 64 468 63 469 65 470 63 471 66 472 63 473 67 474 63 475 62 477 71 478 72 481 73 482 72 483 74 484 72 485 75 486 72 487 76 488 72 489 71 491 80 492 81 493 82 494 83 495 84 496 0", {"rivet/prelude.rivet", 0, "match-within-lints.rivet", 22}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 398 7 399 8 400 9 403 12 404 13 405 14 407 16 408 17 409 18 410 19 415 28 416 29 417 30 420 33 421 30 423 36 424 37 427 38 428 37 429 39 430 37 431 40 432 37 433 41 434 37 435 36 437 45 438 46 441 47 442 46 443 48 444 46 445 49 446 46 447 50 448 46 449 45 451 54 452 55 455 56 456 55 457 57 458 55 459 58 460 55 461 54 463 62 464 63 467 64 468 63 469 65 470 63 471 66 472 63 473 67 474 63 475 62 477 71 478 72 481 73 482 72 483 74 484 72 485 75 486 72 487 76 488 72 489 71 491 80 492 81 493 82 494 83 495 84 496 0", {"anvil/prelude.av", 0, "match-within-lints.av", 22}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -171,7 +171,7 @@ do
 	end
 end
 
-local function rivet_run(f: (...any) -> (), ...)
+local function anvil_run(f: (...any) -> (), ...)
 	local ok, message = pcall(f, ...)
 
 	if not ok then
@@ -179,12 +179,12 @@ local function rivet_run(f: (...any) -> (), ...)
 	end
 end
 
-local rivet_err = table.freeze({})
+local anvil_err = table.freeze({})
 
-local function rivet_result_eq(a: any, b: any): boolean
-	local err = type(a) == "table" and a[1] == rivet_err
+local function anvil_result_eq(a: any, b: any): boolean
+	local err = type(a) == "table" and a[1] == anvil_err
 
-	if err ~= (type(b) == "table" and b[1] == rivet_err) then
+	if err ~= (type(b) == "table" and b[1] == anvil_err) then
 		return false
 	end
 
@@ -195,12 +195,12 @@ local function rivet_result_eq(a: any, b: any): boolean
 	return a == b
 end
 
-local rivet_tied = 0
-local rivet_lives = {}
-rivet_lives.__index = rivet_lives
-local rivet_weak = { __mode = "k" }
+local anvil_tied = 0
+local anvil_lives = {}
+anvil_lives.__index = anvil_lives
+local anvil_weak = { __mode = "k" }
 
-local function rivet_untie(item: any)
+local function anvil_untie(item: any)
 	if type(item) == "thread" then
 		if not pcall(task.cancel, item) then
 			task.defer(task.cancel, item)
@@ -212,11 +212,11 @@ local function rivet_untie(item: any)
 	end
 end
 
-local function rivet_tie<T>(item: T, life: any): T
+local function anvil_tie<T>(item: T, life: any): T
 	local items = life.items
 
 	if items == true then
-		rivet_untie(item)
+		anvil_untie(item)
 
 		if type(item) == "thread" then
 			return coroutine.create(function() end) :: any
@@ -255,37 +255,37 @@ local function rivet_tie<T>(item: T, life: any): T
 		local a, b = life.a, life.b
 
 		if a then
-			rivet_tied += 1
-			items[a] = rivet_tied
+			anvil_tied += 1
+			items[a] = anvil_tied
 			life.a = false
 		end
 
 		if b then
-			rivet_tied += 1
-			items[b] = rivet_tied
+			anvil_tied += 1
+			items[b] = anvil_tied
 			life.b = false
 		end
 	end
 
-	rivet_tied += 1
+	anvil_tied += 1
 
 	if type(item) == "thread" then
 		local threads = life.threads
 
 		if not threads then
-			threads = setmetatable({}, rivet_weak)
+			threads = setmetatable({}, anvil_weak)
 			life.threads = threads
 		end
 
-		threads[item] = rivet_tied
+		threads[item] = anvil_tied
 	else
-		items[item] = rivet_tied
+		items[item] = anvil_tied
 	end
 
 	return item
 end
 
-local function rivet_loose(life: any, item: any)
+local function anvil_loose(life: any, item: any)
 	local items = life.items
 
 	if items then
@@ -299,11 +299,11 @@ local function rivet_loose(life: any, item: any)
 	end
 end
 
-local function rivet_last_first(x: any, y: any): boolean
+local function anvil_last_first(x: any, y: any): boolean
 	return x[1] > y[1]
 end
 
-local function rivet_life_end(life: any)
+local function anvil_life_end(life: any)
 	local items = life.items
 
 	if items == true then
@@ -314,8 +314,8 @@ local function rivet_life_end(life: any)
 	local up = life.up
 
 	if up then
-		if getmetatable(up) == rivet_lives then
-			rivet_loose(up, life)
+		if getmetatable(up) == anvil_lives then
+			anvil_loose(up, life)
 		else
 			up:Disconnect()
 		end
@@ -328,7 +328,7 @@ local function rivet_life_end(life: any)
 			if type(b) == "table" then
 				b:Disconnect()
 			else
-				rivet_untie(b)
+				anvil_untie(b)
 			end
 		end
 
@@ -336,7 +336,7 @@ local function rivet_life_end(life: any)
 			if type(a) == "table" then
 				a:Disconnect()
 			else
-				rivet_untie(a)
+				anvil_untie(a)
 			end
 		end
 
@@ -357,38 +357,38 @@ local function rivet_life_end(life: any)
 		end
 	end
 
-	table.sort(ending, rivet_last_first)
+	table.sort(ending, anvil_last_first)
 
 	for _, e in ending do
-		rivet_untie(e[2])
+		anvil_untie(e[2])
 	end
 end
 
-rivet_lives.Disconnect = rivet_life_end
+anvil_lives.Disconnect = anvil_life_end
 
-function rivet_lives.Connect(life: any, f: () -> ()): any
-	rivet_tie(f, life)
+function anvil_lives.Connect(life: any, f: () -> ()): any
+	anvil_tie(f, life)
 
 	return {
 		Disconnect = function()
-			rivet_loose(life, f)
+			anvil_loose(life, f)
 		end,
 	}
 end
 
-local function rivet_life(within: any?): any
-	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+local function anvil_life(within: any?): any
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, anvil_lives)
 
 	if within == nil then
 		return life
 	end
 
-	if getmetatable(within) == rivet_lives then
+	if getmetatable(within) == anvil_lives then
 		life.up = within
-		rivet_tie(life, within)
+		anvil_tie(life, within)
 	else
 		life.up = within.Destroying:Connect(function()
-			rivet_life_end(life)
+			anvil_life_end(life)
 		end)
 	end
 
@@ -400,13 +400,13 @@ local function every(seconds: number, turn, life)
 		error(`\`every\` waits more than 0 seconds from one turn to the next, and this is {seconds}`)
 	end
 
-	task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at rivet/prelude.rivet:12", @native function()
+	task.spawn(anvil_tie(coroutine.create(anvil_thread("`spawn` at anvil/prelude.av:12", @native function()
 		local start: number = os.clock()
 		local n: number = 1
 
 		while true do
 			task.wait(start + n * seconds - os.clock())
-			rivet_run(turn)
+			anvil_run(turn)
 			n = math.max(n + 1, (os.clock() - start) // seconds + 1)
 		end
 	end)), life))
@@ -414,7 +414,7 @@ end
 
 local function buy(coins: number)
 	if coins > 20 then
-		return {rivet_err, 1}
+		return {anvil_err, 1}
 	end
 
 	return coins

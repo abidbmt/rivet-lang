@@ -1,7 +1,7 @@
 //! Lints: code that checks, and is likely a mistake. They run on what the
 //! checker gives, before the optimizer, so every level gives the same
 //! warnings (hard limit 1). A warning never stops a build: the game is built
-//! and played as written. `rivet check` lists them and fails on any, for CI;
+//! and played as written. `anvil check` lists them and fails on any, for CI;
 //! the editor shows them as you type.
 //!
 //! Each lint has one fix that changes the code, so nothing turns one off: a
@@ -66,7 +66,7 @@ pub enum Lint {
     /// A sort's function that is one `>=` or `<=`: it puts a tie both
     /// ways, so the sort turns tied items around.
     SortTie,
-    // Code a form of Rivet says better: each names the form, as
+    // Code a form of Anvil says better: each names the form, as
     // docs/style.md does.
     /// `x = x + v`, which `x += v` says.
     Compound,
@@ -107,7 +107,7 @@ pub enum Lint {
     /// `Players.GetPlayerFromCharacter(hit.Parent as? Model ?? return)`: a
     /// player found from a part's parent, which misses an accessory's
     /// handle. A player coming into a part is `on part.entered`, and the
-    /// player a part belongs to is `rivet.hits`' `player_of(part)`.
+    /// player a part belongs to is `anvil.hits`' `player_of(part)`.
     PlayerFromParent,
     /// `workspace.GetServerTimeNow()`, the clock every side shares as a
     /// bare number, which `Moment.now()` is with a moment's checks.
@@ -244,7 +244,7 @@ pub fn lint(tree: &Tree, p: &Program, names: &Names, file: &SourceFile) -> Vec<D
     out
 }
 
-/// Whether a span is code of the game's own files, not a package's or Rivet's
+/// Whether a span is code of the game's own files, not a package's or Anvil's
 /// framework's, and written in the source rather than made by the checker.
 fn l_in_game(file: &SourceFile, span: Span) -> bool {
     if span.end <= span.start {
@@ -306,7 +306,7 @@ impl<'a> Linter<'a> {
         self.out.push(d);
     }
 
-    /// A warning whose fix is sure, which `rivet fix` makes too.
+    /// A warning whose fix is sure, which `anvil fix` makes too.
     fn warn_sure(&mut self, lint: Lint, span: Span, message: String, help: &str, fix: Fix) {
         let d = Diagnostic::warning(lint, span, message)
             .sure(fix)
@@ -375,7 +375,7 @@ impl<'a> Linter<'a> {
                     Lint::NotUploaded,
                     item.at,
                     format!("`{file}` isn't on Roblox yet, so `{}` {does} nothing", item.name),
-                    "`rivet assets <game> <place id>` uploads it and writes its id in assets.lock; `rivet publish` does too",
+                    "`anvil assets <game> <place id>` uploads it and writes its id in assets.lock; `anvil publish` does too",
                 );
             }
         }
@@ -467,7 +467,7 @@ impl<'a> Linter<'a> {
         b.stmts.last().is_some_and(|&s| self.leaves(s))
     }
 
-    /// `error` as Rivet's own, not a function of the game's named so.
+    /// `error` as Anvil's own, not a function of the game's named so.
     fn is_error_call(&self, callee: ExprId) -> bool {
         let c = self.tree.expr(callee);
         matches!(&c.kind, ExprKind::Name(n) if n == "error")
@@ -1717,7 +1717,7 @@ impl<'a> Linter<'a> {
     }
 
     /// `list.sort(|a, b| a.score >= b.score)`: a function that says yes
-    /// both ways for a tie, so Rivet's merge sort, which keeps in order
+    /// both ways for a tie, so Anvil's merge sort, which keeps in order
     /// what its function puts neither way, turns tied items around. Luau's
     /// `table.sort` stops on such a function. Only a function that is one
     /// `>=` or `<=`, written in place or named; `>` or `<` is what it means.

@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from goes.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from goes.av at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 478 16 479 17 495 20 496 21 500 22 501 21 503 23 504 21 506 24 507 21 509 27 512 30 513 31 514 32 515 37 518 39 520 40 523 42 524 43 526 44 529 47 530 48 535 54 536 57 538 59 539 60 542 63 543 64 558 65 559 66 573 67 574 68 575 0", {"goes.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 478 16 479 17 495 20 496 21 500 22 501 21 503 23 504 21 506 24 507 21 509 27 512 30 513 31 514 32 515 37 518 39 520 40 523 42 524 43 526 44 529 47 530 48 535 54 536 57 538 59 539 60 542 63 543 64 558 65 559 66 573 67 574 68 575 0", {"goes.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -171,17 +171,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -211,7 +211,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -221,13 +221,13 @@ if rivet_logs == nil then
 	}
 end
 
-local function rivet_go(m: any, from: number, to: number, place: string, ...)
+local function anvil_go(m: any, from: number, to: number, place: string, ...)
 	if not m[from][to] then
 		error(`{place} can't go from {m.names[from]} to {m.names[to]}: {m.ways[from]}`, 2)
 	end
 end
 
-local rivet_goes_Door = {
+local anvil_goes_Door = {
 	names = { "Shut", "Open", "Locked" },
 	ways = {
 		"Shut goes to Open or Locked",
@@ -239,12 +239,12 @@ local rivet_goes_Door = {
 	{ [1] = true },
 }
 
-local rivet_tied = 0
-local rivet_lives = {}
-rivet_lives.__index = rivet_lives
-local rivet_weak = { __mode = "k" }
+local anvil_tied = 0
+local anvil_lives = {}
+anvil_lives.__index = anvil_lives
+local anvil_weak = { __mode = "k" }
 
-local function rivet_untie(item: any)
+local function anvil_untie(item: any)
 	if type(item) == "thread" then
 		if not pcall(task.cancel, item) then
 			task.defer(task.cancel, item)
@@ -256,11 +256,11 @@ local function rivet_untie(item: any)
 	end
 end
 
-local function rivet_tie<T>(item: T, life: any): T
+local function anvil_tie<T>(item: T, life: any): T
 	local items = life.items
 
 	if items == true then
-		rivet_untie(item)
+		anvil_untie(item)
 
 		if type(item) == "thread" then
 			return coroutine.create(function() end) :: any
@@ -299,37 +299,37 @@ local function rivet_tie<T>(item: T, life: any): T
 		local a, b = life.a, life.b
 
 		if a then
-			rivet_tied += 1
-			items[a] = rivet_tied
+			anvil_tied += 1
+			items[a] = anvil_tied
 			life.a = false
 		end
 
 		if b then
-			rivet_tied += 1
-			items[b] = rivet_tied
+			anvil_tied += 1
+			items[b] = anvil_tied
 			life.b = false
 		end
 	end
 
-	rivet_tied += 1
+	anvil_tied += 1
 
 	if type(item) == "thread" then
 		local threads = life.threads
 
 		if not threads then
-			threads = setmetatable({}, rivet_weak)
+			threads = setmetatable({}, anvil_weak)
 			life.threads = threads
 		end
 
-		threads[item] = rivet_tied
+		threads[item] = anvil_tied
 	else
-		items[item] = rivet_tied
+		items[item] = anvil_tied
 	end
 
 	return item
 end
 
-local function rivet_loose(life: any, item: any)
+local function anvil_loose(life: any, item: any)
 	local items = life.items
 
 	if items then
@@ -343,11 +343,11 @@ local function rivet_loose(life: any, item: any)
 	end
 end
 
-local function rivet_last_first(x: any, y: any): boolean
+local function anvil_last_first(x: any, y: any): boolean
 	return x[1] > y[1]
 end
 
-local function rivet_life_end(life: any)
+local function anvil_life_end(life: any)
 	local items = life.items
 
 	if items == true then
@@ -358,8 +358,8 @@ local function rivet_life_end(life: any)
 	local up = life.up
 
 	if up then
-		if getmetatable(up) == rivet_lives then
-			rivet_loose(up, life)
+		if getmetatable(up) == anvil_lives then
+			anvil_loose(up, life)
 		else
 			up:Disconnect()
 		end
@@ -372,7 +372,7 @@ local function rivet_life_end(life: any)
 			if type(b) == "table" then
 				b:Disconnect()
 			else
-				rivet_untie(b)
+				anvil_untie(b)
 			end
 		end
 
@@ -380,7 +380,7 @@ local function rivet_life_end(life: any)
 			if type(a) == "table" then
 				a:Disconnect()
 			else
-				rivet_untie(a)
+				anvil_untie(a)
 			end
 		end
 
@@ -401,74 +401,74 @@ local function rivet_life_end(life: any)
 		end
 	end
 
-	table.sort(ending, rivet_last_first)
+	table.sort(ending, anvil_last_first)
 
 	for _, e in ending do
-		rivet_untie(e[2])
+		anvil_untie(e[2])
 	end
 end
 
-rivet_lives.Disconnect = rivet_life_end
+anvil_lives.Disconnect = anvil_life_end
 
-function rivet_lives.Connect(life: any, f: () -> ()): any
-	rivet_tie(f, life)
+function anvil_lives.Connect(life: any, f: () -> ()): any
+	anvil_tie(f, life)
 
 	return {
 		Disconnect = function()
-			rivet_loose(life, f)
+			anvil_loose(life, f)
 		end,
 	}
 end
 
-local function rivet_life(within: any?): any
-	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+local function anvil_life(within: any?): any
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, anvil_lives)
 
 	if within == nil then
 		return life
 	end
 
-	if getmetatable(within) == rivet_lives then
+	if getmetatable(within) == anvil_lives then
 		life.up = within
-		rivet_tie(life, within)
+		anvil_tie(life, within)
 	else
 		life.up = within.Destroying:Connect(function()
-			rivet_life_end(life)
+			anvil_life_end(life)
 		end)
 	end
 
 	return life
 end
 
-local rivet_states = setmetatable({}, { __mode = "k" })
-local rivet_var_states = {}
+local anvil_states = setmetatable({}, { __mode = "k" })
+local anvil_var_states = {}
 
-local function rivet_state_life(holder: any, key: any): any
-	local lives = if holder == nil then rivet_var_states else rivet_states[holder]
+local function anvil_state_life(holder: any, key: any): any
+	local lives = if holder == nil then anvil_var_states else anvil_states[holder]
 
 	if lives == nil then
 		lives = {}
-		rivet_states[holder] = lives
+		anvil_states[holder] = lives
 	end
 
 	local life = lives[key]
 
 	if life == nil then
-		life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+		life = setmetatable({ a = false, b = false, items = false, up = false }, anvil_lives)
 		lives[key] = life
 	end
 
 	return life
 end
 
-local function rivet_went(holder: any, key: any)
-	local lives = if holder == nil then rivet_var_states else rivet_states[holder]
+local function anvil_went(holder: any, key: any)
+	local lives = if holder == nil then anvil_var_states else anvil_states[holder]
 
 	if lives ~= nil then
 		local life = lives[key]
 
 		if life ~= nil then
 			lives[key] = nil
-			rivet_life_end(life)
+			anvil_life_end(life)
 		end
 	end
 end
@@ -487,9 +487,9 @@ local function knock(house: {any}, by: string)
 		_1 = 3
 	end
 
-	rivet_go(rivet_goes_Door, _1, 2, "house.door")
+	anvil_go(anvil_goes_Door, _1, 2, "house.door")
 	house.door, house.door_1 = "Open", by
-	rivet_went(house, "door")
+	anvil_went(house, "door")
 end
 
 local function show(house: {any})
@@ -506,7 +506,7 @@ local function show(house: {any})
 		text = `locked with key {key}`
 	end
 
-	rivet_logs:Output("{house.name}: {text}", { ["house.name"] = house.name, text = text })
+	anvil_logs:Output("{house.name}: {text}", { ["house.name"] = house.name, text = text })
 end
 
 local hall: {any} = {name = "Hall", door = "Shut", door_1 = false}
@@ -516,28 +516,28 @@ local _4 = hall.door
 
 if _4 == "Open" then
 	hall.door, hall.door_1 = "Shut", false
-	rivet_went(hall, "door")
+	anvil_went(hall, "door")
 	hall.door, hall.door_1 = "Locked", 7
-	rivet_went(hall, "door")
+	anvil_went(hall, "door")
 
-	rivet_tie(task.delay(1, rivet_thread("`after` at goes.rivet:42", function()
+	anvil_tie(task.delay(1, anvil_thread("`after` at goes.av:42", function()
 		hall.door, hall.door_1 = "Shut", false
-		rivet_went(hall, "door")
+		anvil_went(hall, "door")
 		show(hall)
-	end, true)), rivet_state_life(hall, "door"))
+	end, true)), anvil_state_life(hall, "door"))
 
-	rivet_tie(task.delay(2, rivet_thread("`after` at goes.rivet:47", function()
+	anvil_tie(task.delay(2, anvil_thread("`after` at goes.av:47", function()
 		print("never: the door moved at 1")
-	end, true)), rivet_state_life(hall, "door"))
+	end, true)), anvil_state_life(hall, "door"))
 else
 end
 
 show(hall)
 local door: {any} = Door_Shut
 
-rivet_tie(task.delay(0.5, rivet_thread("`after` at goes.rivet:59", function()
+anvil_tie(task.delay(0.5, anvil_thread("`after` at goes.av:59", function()
 	print("the porch door is still shut")
-end, true)), rivet_state_life(nil, 7))
+end, true)), anvil_state_life(nil, 7))
 
 task.wait(3)
 local _5
@@ -552,9 +552,9 @@ else
 	_5 = 3
 end
 
-rivet_go(rivet_goes_Door, _5, 3, "door")
+anvil_go(anvil_goes_Door, _5, 3, "door")
 door = {"Locked", 1}
-rivet_went(nil, 7)
+anvil_went(nil, 7)
 print("knocking at a locked door")
 local _8
 local _9 = hall.door
@@ -567,9 +567,9 @@ else
 	_8 = 3
 end
 
-rivet_go(rivet_goes_Door, _8, 3, "hall.door")
+anvil_go(anvil_goes_Door, _8, 3, "hall.door")
 hall.door, hall.door_1 = "Locked", 2
-rivet_went(hall, "door")
+anvil_went(hall, "door")
 knock(hall, "Bo")
 print("never")
 return nil

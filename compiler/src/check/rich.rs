@@ -1,4 +1,4 @@
-//! `Rich`: text with Roblox's rich text tags, read as Rivet compiles it.
+//! `Rich`: text with Roblox's rich text tags, read as Anvil compiles it.
 //!
 //! A string written where a `Rich` is wanted is read as rich text: each tag
 //! is one Roblox knows, with the attributes it takes, each closed in turn,
@@ -723,7 +723,7 @@ impl Checker<'_> {
         } else if ty == MOMENT {
             self.diags.push(
                 Diagnostic::new(at, "a `{value}` in a string is never a moment's own number")
-                    .help("a moment is shown as the time to it or since it: `{clock_to(ends)}`, from `use rivet.time.{clock_to}`"),
+                    .help("a moment is shown as the time to it or since it: `{clock_to(ends)}`, from `use anvil.time.{clock_to}`"),
             );
         } else if ty == RICH && !rich {
             self.diags.push(

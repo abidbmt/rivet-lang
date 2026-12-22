@@ -1,25 +1,25 @@
-play-errors.rivet:23:13: error[test]: `join` plays a test player, in a `test`
+play-errors.av:23:13: error[test]: `join` plays a test player, in a `test`
   23 |     let p = join("Ana")
      |             ^^^^^^^^^^^
-    help: a test that plays players runs on real Roblox, with `rivet test --roblox`
-play-errors.rivet:27:15: error[await]: `join` can wait, and other code runs meanwhile: write `await` before the call
+    help: a test that plays players runs on real Roblox, with `anvil test --roblox`
+play-errors.av:27:15: error[await]: `join` can wait, and other code runs meanwhile: write `await` before the call
   27 |     let ana = join("Ana")
      |               ^^^^^^^^^^^
-play-errors.rivet:33:13: error[test]: `tell.last` reads a client remote that sends one value, and `tell` sends 2
+play-errors.av:33:13: error[test]: `tell.last` reads a client remote that sends one value, and `tell` sends 2
   33 |     let t = tell.last(ana)
      |             ^^^^^^^^^^^^^^
-play-errors.rivet:34:19: error[maybe-nil]: expected int?, and this is string?
+play-errors.av:34:19: error[maybe-nil]: expected int?, and this is string?
   34 |     let n: int? = note.last(ana)
      |                   ^^^^^^^^^^^^^^
-play-errors.rivet:39:5: error[product]: a test can't buy a developer product yet: call the function it runs instead
+play-errors.av:39:5: error[product]: a test can't buy a developer product yet: call the function it runs instead
   39 |     coins(ana)
      |     ^^^^^^^^^^
-play-errors.rivet:43:17: error[wrong-type]: expected Player, and this is string
+play-errors.av:43:17: error[wrong-type]: expected Player, and this is string
   43 |     await leave("Ana")
      |                 ^^^^^
-play-errors.rivet:44:20: error[test]: `join` takes the player's name, where their body stands if they have one, how many seconds they are still loading, as behind a pre-roll ad, and the locale their account is set to: `join("Ana")`, `join("Ana", at: Vector3(0, 3, 0))`, `join("Ana", loading: 8)`, `join("Ana", locale: "es-es")`
+play-errors.av:44:20: error[test]: `join` takes the player's name, where their body stands if they have one, how many seconds they are still loading, as behind a pre-roll ad, and the locale their account is set to: `join("Ana")`, `join("Ana", at: Vector3(0, 3, 0))`, `join("Ana", loading: 8)`, `join("Ana", locale: "es-es")`
   44 |     let bo = await join("Bo", near: Vector3(0, 0, 0))
      |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-play-errors.rivet:45:5: error[values]: this takes 1 value, and is given 0
+play-errors.av:45:5: error[values]: this takes 1 value, and is given 0
   45 |     ping()
      |     ^^^^^^

@@ -1089,11 +1089,11 @@ define("yaruil (@rbxts)", function()
 	}
 end)
 
--- Rivet: screens.rivet, written by Rivet's compiler at -O1 (screens.sh). A property that reads a
+-- Anvil: screens.av, written by Anvil's compiler at -O1 (screens.sh). A property that reads a
 -- `var` is set again when the var changes; a `for` over a var keeps each row whose item is the same
 -- and makes a changed row again. The shop and price jobs are the same function, as in Fusion.
-define("Rivet", function()
-	local R = require(Packages.Rivet)
+define("Anvil", function()
+	local R = require(Packages.Anvil)
 	return {
 		shop = function(holder)
 			local root = R.shop(holder)

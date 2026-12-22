@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from sort-tie.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_sort(list: { any }, before: (any, any) -> boolean)
+-- Written by Anvil from sort-tie.av at -O1. Edit the Anvil file, not this one.
+local function anvil_sort(list: { any }, before: (any, any) -> boolean)
 	local n = #list
 
 	for lo = 1, n, 16 do
@@ -75,7 +75,7 @@ local function _3(a: {any}, b: {any})
 	return a.score > b.score
 end
 
-rivet_sort(kept, _3)
+anvil_sort(kept, _3)
 print(names(kept))
 local turned: {any} = table.clone(board)
 
@@ -83,10 +83,10 @@ local function _4(a: {any}, b: {any})
 	return a.score >= b.score
 end
 
-rivet_sort(turned, _4)
+anvil_sort(turned, _4)
 print(names(turned))
 local low: {any} = table.clone(board)
-rivet_sort(low, lowest_first)
+anvil_sort(low, lowest_first)
 print(names(low))
 local low_kept: {any} = table.clone(board)
 
@@ -94,7 +94,7 @@ local function _5(a: {any}, b: {any})
 	return a.score < b.score
 end
 
-rivet_sort(low_kept, _5)
+anvil_sort(low_kept, _5)
 print(names(low_kept))
 local by_name: {any} = table.clone(board)
 
@@ -104,6 +104,6 @@ local function _6(a: {any}, b: {any})
 	return a_score > b_score or a_score == b_score and a.name < b.name
 end
 
-rivet_sort(by_name, _6)
+anvil_sort(by_name, _6)
 print(names(by_name))
 return nil

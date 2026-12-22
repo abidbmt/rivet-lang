@@ -1,6 +1,6 @@
 -- Pain 49: an image's id by its name, in every way the collection names one, and on a label.
 --   "by name": the id of one named image, asked for 100,000 times. By hand it is the string
---     itself, and Rivet writes the same string where a game reads an `Image` field (`Bell.coin`
+--     itself, and Anvil writes the same string where a game reads an `Image` field (`Bell.coin`
 --     becomes "rbxassetid://86471768414552" in tests/roblox/assets' build). The rest read the
 --     module a tool wrote, as the tool wrote it in a project of the collection: Tarmac's nested
 --     table (slither) and flat table (Lydie's icons), asphalt's nested table (photobooth),
@@ -28,7 +28,7 @@ local ICONIFY = { [true] = "lucide:x", [false] = "lucide:chevron-down" }
 local IDS = { [true] = "rbxassetid://14884183308", [false] = "rbxassetid://14884183395" }
 local versions = {
 	{
-		"by hand, and Rivet's `Image` field",
+		"by hand, and Anvil's `Image` field",
 		function()
 			return "rbxassetid://14884183308"
 		end,

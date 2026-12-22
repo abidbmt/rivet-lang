@@ -1,0 +1,37 @@
+-- Pain 65 in Anvil: a saved struct, and a trade of a sword for coins between two saves with
+-- `Hoard.trade`. The bench calls these functions.
+saved struct Hoard {
+    sword: bool = false
+    coins: int = 0
+}
+
+pub fn loaded(player: Player) -> bool {
+    Hoard.of(player) != nil
+}
+
+pub fn sword(player: Player) -> bool {
+    Hoard.of(player)?.sword ?? false
+}
+
+pub fn coins(player: Player) -> int {
+    Hoard.of(player)?.coins ?? 0
+}
+
+pub fn stock(player: Player, sword: bool, coins: int) {
+    let hoard = Hoard.of(player) ?? return
+    hoard.sword = sword
+    hoard.coins = coins
+}
+
+pub fn trade(seller: Player, buyer: Player, price: int) -> bool {
+    await Hoard.trade(seller, buyer, |from, to| {
+        if not from.sword or to.coins < price {
+            return
+        }
+
+        from.sword = false
+        to.sword = true
+        from.coins += price
+        to.coins -= price
+    })
+}

@@ -65,7 +65,7 @@ row("guard", "a local that holds it, per read", string.format("%.3f µs", (os.cl
 local DataStoreService = game:GetService("DataStoreService")
 local key = `never-{HttpService:GenerateGUID(false)}`
 try("saving", "GetDataStore(...):GetAsync of a key never written", function()
-	return DataStoreService:GetDataStore("rivet-probe-56"):GetAsync(key)
+	return DataStoreService:GetDataStore("anvil-probe-56"):GetAsync(key)
 end)
 for _, kind in { "GetAsync", "SetIncrementAsync", "UpdateAsync", "SetIncrementSortedAsync" } do
 	try("saving", `GetRequestBudgetForRequestType({kind})`, function()
@@ -76,10 +76,10 @@ end
 -- Between servers.
 local MemoryStoreService = game:GetService("MemoryStoreService")
 try("cross-server", "MemoryStoreService:GetSortedMap(...):GetAsync of a key never written", function()
-	return MemoryStoreService:GetSortedMap("rivet-probe-56"):GetAsync(key)
+	return MemoryStoreService:GetSortedMap("anvil-probe-56"):GetAsync(key)
 end)
 try("cross-server", "MemoryStoreService:GetHashMap(...):GetAsync of a key never written", function()
-	return MemoryStoreService:GetHashMap("rivet-probe-56"):GetAsync(key)
+	return MemoryStoreService:GetHashMap("anvil-probe-56"):GetAsync(key)
 end)
 local MessagingService = game:GetService("MessagingService")
 local topic = `probe-{string.sub(HttpService:GenerateGUID(false), 1, 8)}`
@@ -133,7 +133,7 @@ end)
 -- Web requests and secrets.
 row("http", "HttpService.HttpEnabled", tostring(HttpService.HttpEnabled))
 try("http", "HttpService:GetSecret of a name never set", function()
-	return HttpService:GetSecret("rivet-probe-56-never-set")
+	return HttpService:GetSecret("anvil-probe-56-never-set")
 end)
 
 -- Whose place it is.

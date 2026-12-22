@@ -66,7 +66,7 @@ stitch on Roblox: 701b735-02d8-4e49-83c9-ac156650f9ba
 error SCRIPT_ERROR: TaskScript:3999: Script timeout: exhausted allowed execution time
 
 == on Roblox 0.750, Luau execution tasks
-rivet                         9.949 ms a step   (3 runs: 9.949, 9.629, 10.03)
+anvil                         9.949 ms a step   (3 runs: 9.949, 9.629, 10.03)
 anatta                   failed
 by-hand-in-order              2.374 ms a step   (3 runs: 2.255, 2.374, 2.382)
 ecr                           1.735 ms a step   (3 runs: 1.698, 1.747, 1.735)
@@ -75,5 +75,5 @@ jecs                          1.563 ms a step   (3 runs: 1.563, 1.566, 1.531)
 pepecs                        1.635 ms a step   (3 runs: 1.65, 1.584, 1.635)
 stitch                   failed
 target                        1.214 ms a step   (3 runs: 1.214, 1.252, 1.178)
-rivet --!native               9.904 ms a step   (3 runs: 10.368, 9.904, 9.424)
+anvil --!native               9.904 ms a step   (3 runs: 10.368, 9.904, 9.424)
 target --!native              1.264 ms a step   (3 runs: 1.203, 1.281, 1.264)

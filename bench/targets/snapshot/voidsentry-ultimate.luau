@@ -1,6 +1,6 @@
 -- VoidSentryUltimate 1.2.0 (Elentium/VoidSentryUltimate, Apache 2.0): a struct in a 16-bit counted
 -- array, through its Serialize and Deserialize. It checks nothing a client sends, so the checks
--- Rivet makes are added here by hand.
+-- Anvil makes are added here by hand.
 --!mount VSU=Elentium_VoidSentryUltimate/packages/voidsentryultimateluau/src
 local VSU = require(Packages.VSU)
 local T = VSU.Types

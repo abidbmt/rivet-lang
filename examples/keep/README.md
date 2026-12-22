@@ -5,17 +5,17 @@ monster to strike it with a bolt; press Q for a nova that hits everything around
 you finish gives coins, which you spend in the shop (B) on a stronger bolt, a wider nova, or haste.
 A round is ten waves: more grunts each wave, runners from wave 3, brutes from wave 5, a boss every
 fifth. Hold the heart through all ten to win; the board then shows who finished the most. Coins,
-powers, wins and your best wave are saved. About 910 lines of Rivet, in seven files:
+powers, wins and your best wave are saved. About 910 lines of Anvil, in seven files:
 
 | File | What it holds |
 |---|---|
-| [look.rivet](look.rivet) | Colors, `short`, and `flash` |
-| [hero.rivet](hero.rivet) | The powers, their prices, the saved `Hero`, and the shop's `buy` |
-| [monsters.rivet](monsters.rivet) | The monsters, the heart's health, and each step's walk and bite |
-| [powers.rivet](powers.rivet) | `bolt` and `nova`, checked on the server |
-| [round.rivet](round.rivet) | The round: countdown and wait from Rivet's framework, waves, rest, the end and its board |
-| [screen.rivet](screen.rivet) | Each player's screen |
-| [main.rivet](main.rivet) | The yard, the heart, the gates, and the start |
+| [look.av](look.av) | Colors, `short`, and `flash` |
+| [hero.av](hero.av) | The powers, their prices, the saved `Hero`, and the shop's `buy` |
+| [monsters.av](monsters.av) | The monsters, the heart's health, and each step's walk and bite |
+| [powers.av](powers.av) | `bolt` and `nova`, checked on the server |
+| [round.av](round.av) | The round: countdown and wait from Anvil's framework, waves, rest, the end and its board |
+| [screen.av](screen.av) | Each player's screen |
+| [main.av](main.av) | The yard, the heart, the gates, and the start |
 
 ```sh
 cd compiler
@@ -29,10 +29,10 @@ game says so in the output and plays without saving.
 The pains it removes (plan.md):
 
 24, 25. **`require` paths and load order by hand; circular requires.** Each file says what it uses,
-    `use monsters.{Monster, monsters, hurt}`, and the compiler runs the files in that order, `main.rivet`
-    last. `hero.rivet` and `monsters.rivet` need no start order written anywhere. A line that would
+    `use monsters.{Monster, monsters, hurt}`, and the compiler runs the files in that order, `main.av`
+    last. `hero.av` and `monsters.av` need no start order written anywhere. A line that would
     run before the file it needs is a compile error.
-15. **Shared code split awkwardly.** `price`, `level` and `power_says` in hero.rivet run on both
+15. **Shared code split awkwardly.** `price`, `level` and `power_says` in hero.av run on both
     sides; the screen reads `Hero.mine` through them.
 9. **About 200 locals a function.** The server's module has 158 names at its top; past 180 the
     least-used go into one table, so the game can keep growing.

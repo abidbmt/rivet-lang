@@ -28,8 +28,8 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.environ.get("TOOLS", "/tmp/rc/tools")
 BUILD = os.environ.get("BUILD", "/tmp/rc/build")
-WORK = os.environ.get("WORK", "/tmp/rivet-bench/runtimes")
-LUAU = os.environ.get("RIVET_LUAU", "")
+WORK = os.environ.get("WORK", "/tmp/anvil-bench/runtimes")
+LUAU = os.environ.get("ANVIL_LUAU", "")
 LUAU_SRC = os.path.dirname(os.path.dirname(LUAU)) if LUAU else ""
 
 PROGRAMS = [
@@ -100,7 +100,7 @@ def standalone(src, harness):
 
 def main():
     if not LUAU:
-        raise SystemExit('RIVET_LUAU is not set: run eval "$(sh tools/build-luau.sh)" first')
+        raise SystemExit('ANVIL_LUAU is not set: run eval "$(sh tools/build-luau.sh)" first')
     shutil.rmtree(WORK, ignore_errors=True)
     os.makedirs(WORK)
     found = runtimes()

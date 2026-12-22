@@ -11,7 +11,7 @@ use std::sync::OnceLock;
 
 const API_TEXT: &str = include_str!("../roblox/api.txt");
 
-/// A type as the API file writes it, in Rivet's type syntax.
+/// A type as the API file writes it, in Anvil's type syntax.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ApiType {
     Int,
@@ -19,7 +19,7 @@ pub enum ApiType {
     String,
     Bool,
     Unit,
-    /// A type Rivet cannot say yet, such as a union.
+    /// A type Anvil cannot say yet, such as a union.
     Any,
     /// Luau's `buffer`.
     Buffer,
@@ -32,7 +32,7 @@ pub enum ApiType {
     Tuple(Vec<ApiType>),
     /// `[K: V]`: a package's `{[K]: V}`.
     Map(Box<ApiType>, Box<ApiType>),
-    /// `fn(A) -> R`: a package's function type, which a Rivet function
+    /// `fn(A) -> R`: a package's function type, which an Anvil function
     /// value fits.
     Fn(Vec<ApiType>, Box<ApiType>),
     /// `event(Vector3)`: an event a method gives, with the values it fires.
@@ -143,7 +143,7 @@ pub struct Library {
     /// A Luau module's types that are not tables of their own, by name:
     /// `export type Phase = "Waiting" | "Playing"` is `string`.
     pub aliases: HashMap<String, ApiType>,
-    /// What of a Luau module's Rivet can't read, by name, and why, so an
+    /// What of a Luau module's Anvil can't read, by name, and why, so an
     /// error can say it.
     pub left_out: HashMap<String, String>,
 }
@@ -215,7 +215,7 @@ pub struct Packages {
     pub key: String,
     /// Where the packages go in the place, and beside the tests.
     pub layout: crate::packages::Layout,
-    /// The program is a Studio plugin (`[plugin]` in its rivet.toml), so it
+    /// The program is a Studio plugin (`[plugin]` in its anvil.toml), so it
     /// is checked against `plugin_base`.
     pub plugin: bool,
 }

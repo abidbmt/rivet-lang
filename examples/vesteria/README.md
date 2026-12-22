@@ -6,7 +6,7 @@ makers struggled with is [research/large-games/vesteria.md](../../research/large
 
 The release holds the code alone: no maps, models, animations or screens. So the port builds its own
 world (Mushtown and the Mushroom Forest), draws each monster from parts, and writes every screen in
-Rivet; every rule (levels, stats, damage, the monsters' minds, rewards, loot, death) is the
+Anvil; every rule (levels, stats, damage, the monsters' minds, rewards, loot, death) is the
 original's, held to its numbers by the tests.
 
 ## Slice 1: the first fields
@@ -22,19 +22,19 @@ stronger, and now and then a giant.
 
 | File | What it holds |
 |---|---|
-| [items.rivet](items.rivet) | All 51 released items: name, rarity, icon, slot, damage, bonuses, what using one does, prices |
-| [levels.rivet](levels.rivet) | Experience per level, and what a quest or a monster is worth, with tests against the original's numbers |
-| [stats.rivet](stats.rivet) | A hero's numbers from level, points, gear and food, and one blow's damage, each the original's formula |
-| [hero.rivet](hero.rivet) | The saved `Hero`, the player struct `Vitals`, levelling, the bag, wearing, using and dropping, regen, falling |
-| [foes.rivet](foes.rivet) | The five monsters, their state machine `Mood`, sight, roaming, chasing and striking, spawn regions, night, giants, rewards |
-| [loot.rivet](loot.rivet) | Piles on the ground, each owner's share, and picking up |
-| [fight.rivet](fight.rivet) | The swing and the bow, heard on the server |
-| [looks.rivet](looks.rivet) | Each client draws each monster around its body, with its level and health |
-| [moves.rivet](moves.rivet) | Running, jumping and stamina |
-| [skills.rivet](skills.rivet) | Regeneration and Ground Slam: mana, cooldowns, windup, and the ring each client sees |
-| [shop.rivet](shop.rivet) | Mushtown's shelf, buying and selling by the shopkeeper |
-| [screen.rivet](screen.rivet) | Health, mana and experience, stamina, the skill bar, the bag, the stats, the shop, the fallen screen |
-| [world.rivet](world.rivet) | Mushtown and its stall, the forest, the spawn regions, and the day |
+| [items.av](items.av) | All 51 released items: name, rarity, icon, slot, damage, bonuses, what using one does, prices |
+| [levels.av](levels.av) | Experience per level, and what a quest or a monster is worth, with tests against the original's numbers |
+| [stats.av](stats.av) | A hero's numbers from level, points, gear and food, and one blow's damage, each the original's formula |
+| [hero.av](hero.av) | The saved `Hero`, the player struct `Vitals`, levelling, the bag, wearing, using and dropping, regen, falling |
+| [foes.av](foes.av) | The five monsters, their state machine `Mood`, sight, roaming, chasing and striking, spawn regions, night, giants, rewards |
+| [loot.av](loot.av) | Piles on the ground, each owner's share, and picking up |
+| [fight.av](fight.av) | The swing and the bow, heard on the server |
+| [looks.av](looks.av) | Each client draws each monster around its body, with its level and health |
+| [moves.av](moves.av) | Running, jumping and stamina |
+| [skills.av](skills.av) | Regeneration and Ground Slam: mana, cooldowns, windup, and the ring each client sees |
+| [shop.av](shop.av) | Mushtown's shelf, buying and selling by the shopkeeper |
+| [screen.av](screen.av) | Health, mana and experience, stamina, the skill bar, the bag, the stats, the shop, the fallen screen |
+| [world.av](world.av) | Mushtown and its stall, the forest, the spawn regions, and the day |
 
 ```sh
 cd compiler
@@ -96,7 +96,7 @@ Choices, since the original's assets and settings were never released:
   server keeps it, and a client only says when its hero jumps.
 - Ground Slam's blow is the hero's own damage, as the original's is: its listed 25 is never read.
 - Mushtown's shelf: the original keeps each shop's stock in its place files, never released.
-- Swing time, reach and arc are set here (`fight.rivet`), since they came from animations; the
+- Swing time, reach and arc are set here (`fight.av`), since they came from animations; the
   damage of each hit is the original's.
 - Anyone may take a pile after 60 seconds; the original reads that time from a configuration
   asset never released.

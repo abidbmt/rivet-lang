@@ -12,17 +12,17 @@ wins it, and the woods grow back for the next.
 | Chop | Left click | Right trigger | The Chop button |
 | Lift or put down a log | E | X | The Lift button |
 
-About 800 lines of Rivet, in seven files:
+About 800 lines of Anvil, in seven files:
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | Reach, swings, points, the round, and three tests off Roblox |
-| [look.rivet](look.rivet) | Colours |
-| [assets.rivet](assets.rivet) | Every animation and sound, `asset struct`s |
-| [forest.rivet](forest.rivet) | The clearing, the mill, the trees and logs as `tag struct`s, and how a tree falls |
-| [round.rivet](round.rivet) | The controls, chopping, lifting, the mill, the round and the board; four tests with players |
-| [screen.rivet](screen.rivet) | Each player's screen, the swings left on a tree, and the forest's birds |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | Reach, swings, points, the round, and three tests off Roblox |
+| [look.av](look.av) | Colours |
+| [assets.av](assets.av) | Every animation and sound, `asset struct`s |
+| [forest.av](forest.av) | The clearing, the mill, the trees and logs as `tag struct`s, and how a tree falls |
+| [round.av](round.av) | The controls, chopping, lifting, the mill, the round and the board; four tests with players |
+| [screen.av](screen.av) | Each player's screen, the swings left on a tree, and the forest's birds |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -38,7 +38,7 @@ The pains it removes (plan.md):
     options, and played by name. `Axe.of(body).chop` loads the chop on that body's Animator once and
     gives the same track after; a sound goes inside what it plays from, once, and goes with it.
 
-```rivet
+```anvil
 pub asset struct Axe {
     @id(522635514, priority: .Action)
     chop: Animation
@@ -56,7 +56,7 @@ Axe.of(body).swish.Play()
     character's own Animate script and puts its own back when `carrying` ends. Roblox's Animate is
     not forked, and it switches at the next step.
 
-```rivet
+```anvil
 pub asset struct Heavy: Moves {
     @id(616168032)
     walk: Animation
@@ -76,7 +76,7 @@ Heavy.animate(body) until carrying
     still strings.
 
 ```text
-assets.rivet:33:9: error: an asset id is written as its number
+assets.av:33:9: error: an asset id is written as its number
   33 |     @id("rbxassetid://9120811299", volume: 0.9, range: 90)
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^
     help: `@id(9120811299)`

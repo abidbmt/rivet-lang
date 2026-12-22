@@ -23,21 +23,21 @@ players and to beacons. The end of a match shows the winner, the best player and
 250 coins can be bought with Robux, and each purchase is given exactly once. Coins, weapons and
 their levels, abilities, wins, losses, takedowns and falls are saved.
 
-About 2,630 lines of Rivet, in eleven files:
+About 2,630 lines of Anvil, in eleven files:
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | Sides, weapons, abilities, damage, blasts, pellets, shells, cover, prices, picking sides, winning, and the 17 tests |
-| [look.rivet](look.rivet) | Colors and sizes |
-| [fighter.rivet](fighter.rivet) | The saved `Fighter`, whose wins and kills are on the leaderboard, the shop's remotes, and the coin pack bought with Robux |
-| [arena.rivet](arena.rivet) | Each player's part in a match, the player struct `Soldier`; the field, the tag structs `Beacon`, `Relay` and `Turret`, the bases, Roblox's teams, and the lobby |
-| [combat.rivet](combat.rivet) | Hurting players, takedowns, each side's count of them, the kill feed and shields |
-| [shots.rivet](shots.rivet) | Every shot in flight on the server, what it hits, and each client's copy of them |
-| [weapons.rivet](weapons.rivet) | Firing, the four abilities, and the turret |
-| [round.rivet](round.rivet) | The lobby's picks and ready, the match, the board and the results, the last three `synced var`s |
-| [screen.rivet](screen.rivet) | Each player's screen: the clock and beacons, health, what you hold, the feed, the lobby, the board, the results |
-| [shop.rivet](shop.rivet) | The shop |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | Sides, weapons, abilities, damage, blasts, pellets, shells, cover, prices, picking sides, winning, and the 17 tests |
+| [look.av](look.av) | Colors and sizes |
+| [fighter.av](fighter.av) | The saved `Fighter`, whose wins and kills are on the leaderboard, the shop's remotes, and the coin pack bought with Robux |
+| [arena.av](arena.av) | Each player's part in a match, the player struct `Soldier`; the field, the tag structs `Beacon`, `Relay` and `Turret`, the bases, Roblox's teams, and the lobby |
+| [combat.av](combat.av) | Hurting players, takedowns, each side's count of them, the kill feed and shields |
+| [shots.av](shots.av) | Every shot in flight on the server, what it hits, and each client's copy of them |
+| [weapons.av](weapons.av) | Firing, the four abilities, and the turret |
+| [round.av](round.av) | The lobby's picks and ready, the match, the board and the results, the last three `synced var`s |
+| [screen.av](screen.av) | Each player's screen: the clock and beacons, health, what you hold, the feed, the lobby, the board, the results |
+| [shop.av](shop.av) | The shop |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -47,13 +47,13 @@ python3 ../tests/roblox/run.py beacons     # a whole match and a purchase on rea
 ```
 
 Saving needs a published place with Studio access to API services on. The coin pack is a
-developer product of the test game, product 3746135600, made by `rivet products` from its
-`@product` in fighter.rivet; products.lock keeps its id. For another game, run
-`cargo run -- products ../examples/beacons <place id>` (or `rivet publish`, which does it first).
+developer product of the test game, product 3746135600, made by `anvil products` from its
+`@product` in fighter.av; products.lock keeps its id. For another game, run
+`cargo run -- products ../examples/beacons <place id>` (or `anvil publish`, which does it first).
 
 ## The purchase
 
-```rivet
+```anvil
 @product("250 coins", robux: 25)
 pub server remote fn coin_pack(player: Player, fighter: Fighter) {
     fighter.coins += PACK_COINS
@@ -67,7 +67,7 @@ coin_pack.buy()
 By hand, the same takes a `ProcessReceipt` callback that finds the player, waits for their save to
 load, checks the purchase isn't already recorded, gives it, records it, writes the save, and tells
 Roblox `PurchaseGranted` only once the write went through ([Roblox's guide](https://create.roblox.com/docs/cloud-services/data-stores/player-data-purchasing), read 2026-12-14).
-Rivet writes all of it, on its session-locked save, from the one function.
+Anvil writes all of it, on its session-locked save, from the one function.
 
 ## Many projectiles
 
@@ -80,7 +80,7 @@ byte for byte, so its speed is unchanged.
 
 ## Checked on real Roblox
 
-2026-12-15, through `tests/roblox/run.py beacons`, in three parts, all passed, after the game moved onto Rivet's framework (plan step 13), and again once each player's pick, ready, side and charges reached their client as `Soldier.mine` instead of five remotes:
+2026-12-15, through `tests/roblox/run.py beacons`, in three parts, all passed, after the game moved onto Anvil's framework (plan step 13), and again once each player's pick, ready, side and charges reached their client as `Soldier.mine` instead of five remotes:
 
 - **A whole match** (81 checks). Two test players load. The shop refuses the Scatter at 0 coins,
   sells it, the Mortar and two levels, a Turret and a Shield. A weapon not owned can't be held, and

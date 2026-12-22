@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from wire.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from wire.av, the client's part, at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 835 53 836 54 839 53 843 68 844 69 845 68 847 76 854 77 865 78 869 76 871 99 872 100 873 99 875 124 882 125 912 126 916 124 918 135 920 136 930 137 936 138 937 139 938 140 945 141 946 142 952 0", {"rivet/prelude.rivet", 0, "wire.rivet", 22}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 835 53 836 54 839 53 843 68 844 69 845 68 847 76 854 77 865 78 869 76 871 99 872 100 873 99 875 124 882 125 912 126 916 124 918 135 920 136 930 137 936 138 937 139 938 140 945 141 946 142 952 0", {"anvil/prelude.av", 0, "wire.av", 22}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -171,17 +171,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -211,7 +211,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -221,9 +221,9 @@ if rivet_logs == nil then
 	}
 end
 
-local rivet_tags = game:GetService("CollectionService")
+local anvil_tags = game:GetService("CollectionService")
 
-local function rivet_tag(i: Instance, tag: string, ...: any): any
+local function anvil_tag(i: Instance, tag: string, ...: any): any
 	for k = 1, select("#", ...), 2 do
 		local name, value = select(k, ...)
 		i:SetAttribute(name, value)
@@ -233,7 +233,7 @@ local function rivet_tag(i: Instance, tag: string, ...: any): any
 	return i
 end
 
-local function rivet_as_tag(i: Instance?, tag: string, class: string): any
+local function anvil_as_tag(i: Instance?, tag: string, class: string): any
 	if i ~= nil and i:HasTag(tag) and i:IsA(class) then
 		return i
 	end
@@ -241,10 +241,10 @@ local function rivet_as_tag(i: Instance?, tag: string, class: string): any
 	return nil
 end
 
-local function rivet_tagged(tag: string, class: string): { any }
+local function anvil_tagged(tag: string, class: string): { any }
 	local out = {}
 
-	for _, i in rivet_tags:GetTagged(tag) do
+	for _, i in anvil_tags:GetTagged(tag) do
 		if i:IsA(class) then
 			table.insert(out, i)
 		end
@@ -253,11 +253,11 @@ local function rivet_tagged(tag: string, class: string): { any }
 	return out
 end
 
-local function rivet_tag_signal(tag: string, class: string, added: boolean)
+local function anvil_tag_signal(tag: string, class: string, added: boolean)
 	return {
 		Connect = function(_, f)
 			if not added then
-				return rivet_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
+				return anvil_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
 					if i:IsA(class) then
 						f(i)
 					end
@@ -273,13 +273,13 @@ local function rivet_tag_signal(tag: string, class: string, added: boolean)
 				end
 			end
 
-			local gone = rivet_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
+			local gone = anvil_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
 				seen[i] = nil
 			end)
 
-			local came = rivet_tags:GetInstanceAddedSignal(tag):Connect(run)
+			local came = anvil_tags:GetInstanceAddedSignal(tag):Connect(run)
 
-			for _, i in rivet_tags:GetTagged(tag) do
+			for _, i in anvil_tags:GetTagged(tag) do
 				task.spawn(run, i)
 			end
 
@@ -293,17 +293,17 @@ local function rivet_tag_signal(tag: string, class: string, added: boolean)
 	}
 end
 
-local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
-local remote_every = rivet_remotes:WaitForChild("every")
-local remote_aim = rivet_remotes:WaitForChild("aim")
-local remote_long = rivet_remotes:WaitForChild("long")
-local remote_show = rivet_remotes:WaitForChild("show")
-local remote_cells = rivet_remotes:WaitForChild("cells")
-local remote_shown_cells = rivet_remotes:WaitForChild("shown_cells")
-local remote_steps = rivet_remotes:WaitForChild("steps")
-local remote_shown_steps = rivet_remotes:WaitForChild("shown_steps")
-local rivet_readuint, rivet_readint
-local rivet_pack, rivet_unpack = {}, {}
+local anvil_remotes = game:GetService("ReplicatedStorage"):WaitForChild("AnvilRemotes")
+local remote_every = anvil_remotes:WaitForChild("every")
+local remote_aim = anvil_remotes:WaitForChild("aim")
+local remote_long = anvil_remotes:WaitForChild("long")
+local remote_show = anvil_remotes:WaitForChild("show")
+local remote_cells = anvil_remotes:WaitForChild("cells")
+local remote_shown_cells = anvil_remotes:WaitForChild("shown_cells")
+local remote_steps = anvil_remotes:WaitForChild("steps")
+local remote_shown_steps = anvil_remotes:WaitForChild("shown_steps")
+local anvil_readuint, anvil_readint
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -428,9 +428,9 @@ do
 		return nil, at
 	end
 
-	rivet_readuint, rivet_readint = readuint, readint
+	anvil_readuint, anvil_readint = readuint, readint
 
-	function rivet_pack.every(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15)
+	function anvil_pack.every(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15)
 		local at = 0
 		local x, xn = {}, 0
 		at = int(at, a1)
@@ -500,7 +500,7 @@ do
 		return taken(at), x
 	end
 
-	function rivet_pack.aim(a1, a2, a3)
+	function anvil_pack.aim(a1, a2, a3)
 		local out, at = buffer.create(14), 0
 		buffer.writeu8(out, at, a1)
 		buffer.writef32(out, at + 1, a2.X)
@@ -510,7 +510,7 @@ do
 		return out
 	end
 
-	@native function rivet_unpack.show(b, x)
+	@native function anvil_unpack.show(b, x)
 		local len, at = buffer.len(b), 0
 		local xn = 0
 		local n1
@@ -666,7 +666,7 @@ do
 		return a1, a2, a3, a4, a5, a6, a7
 	end
 
-	@native function rivet_pack.cells(a1)
+	@native function anvil_pack.cells(a1)
 		local n1 = #a1
 		local out, at = buffer.create(n1 * 27), 0
 		local l2 = a1
@@ -690,7 +690,7 @@ do
 		return out
 	end
 
-	@native function rivet_unpack.shown_cells(b, x)
+	@native function anvil_unpack.shown_cells(b, x)
 		local len, at = buffer.len(b), 0
 		local a1
 		a1, at = readint(b, at, len)
@@ -720,7 +720,7 @@ do
 		return a1, a2
 	end
 
-	@native function rivet_pack.steps(a1)
+	@native function anvil_pack.steps(a1)
 		local at = 0
 		local l1 = a1
 		local n4 = #l1
@@ -777,7 +777,7 @@ do
 		return taken(at)
 	end
 
-	@native function rivet_unpack.shown_steps(b, x)
+	@native function anvil_unpack.shown_steps(b, x)
 		local len, at = buffer.len(b), 0
 		local a1
 		a1, at = readint(b, at, len)
@@ -833,87 +833,87 @@ do
 end
 
 local function show(rows: {any}, counts: {any}, by_kind: {any}, first: {any}, last: {any}?, grid: {any}, parts: {any})
-	rivet_logs:Output("show {rows.len()}", { ["rows.len()"] = #rows })
+	anvil_logs:Output("show {rows.len()}", { ["rows.len()"] = #rows })
 end
 
-remote_show.OnClientEvent:Connect(rivet_thread("remote `show`", function(...)
-	show(rivet_unpack.show(...))
+remote_show.OnClientEvent:Connect(anvil_thread("remote `show`", function(...)
+	show(anvil_unpack.show(...))
 end, true))
 
 local function cell(k: number)
 	return {a = k % 256, b = k % 256 - 128, c = k % 65536, d = k % 65536 - 32768, e = k % 4294967296, f = k % 4294967296 - 2147483648, at = Vector3.new(k, 1, 2), kind = 1}
 end
 
-@native local function shown_cells(rivet_b: buffer, rivet_x)
-	local rivet_len, rivet_at = buffer.len(rivet_b), 0
+@native local function shown_cells(anvil_b: buffer, anvil_x)
+	local anvil_len, anvil_at = buffer.len(anvil_b), 0
 	local round
-	round, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
-	local rivet_n
-	rivet_n, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
+	round, anvil_at = anvil_readint(anvil_b, anvil_at, anvil_len)
+	local anvil_n
+	anvil_n, anvil_at = anvil_readuint(anvil_b, anvil_at, anvil_len)
 
-	for rivet_at = rivet_at, rivet_at + (rivet_n - 1) * 27, 27 do
-		local c_a = buffer.readu8(rivet_b, rivet_at)
-		local c_b = buffer.readi8(rivet_b, rivet_at + 1)
-		local c_c = buffer.readu16(rivet_b, rivet_at + 2)
-		local c_d = buffer.readi16(rivet_b, rivet_at + 4)
-		local c_e = buffer.readu32(rivet_b, rivet_at + 6)
-		local c_f = buffer.readi32(rivet_b, rivet_at + 10)
-		local c_at_X = buffer.readf32(rivet_b, rivet_at + 14)
-		local c_at_Y = buffer.readf32(rivet_b, rivet_at + 18)
-		local c_at_Z = buffer.readf32(rivet_b, rivet_at + 22)
-		local c_kind = buffer.readu8(rivet_b, rivet_at + 26)
-		rivet_logs:Output("cell {round} {c.a} {c.b} {c.c} {c.d} {c.e} {c.f} {c.at.X} {c.at.Z} {c.kind == .Big}", { round = round, ["c.a"] = c_a, ["c.b"] = c_b, ["c.c"] = c_c, ["c.d"] = c_d, ["c.e"] = c_e, ["c.f"] = c_f, ["c.at.X"] = c_at_X, ["c.at.Z"] = c_at_Z, ["c.kind == .Big"] = tostring(c_kind == 1) })
+	for anvil_at = anvil_at, anvil_at + (anvil_n - 1) * 27, 27 do
+		local c_a = buffer.readu8(anvil_b, anvil_at)
+		local c_b = buffer.readi8(anvil_b, anvil_at + 1)
+		local c_c = buffer.readu16(anvil_b, anvil_at + 2)
+		local c_d = buffer.readi16(anvil_b, anvil_at + 4)
+		local c_e = buffer.readu32(anvil_b, anvil_at + 6)
+		local c_f = buffer.readi32(anvil_b, anvil_at + 10)
+		local c_at_X = buffer.readf32(anvil_b, anvil_at + 14)
+		local c_at_Y = buffer.readf32(anvil_b, anvil_at + 18)
+		local c_at_Z = buffer.readf32(anvil_b, anvil_at + 22)
+		local c_kind = buffer.readu8(anvil_b, anvil_at + 26)
+		anvil_logs:Output("cell {round} {c.a} {c.b} {c.c} {c.d} {c.e} {c.f} {c.at.X} {c.at.Z} {c.kind == .Big}", { round = round, ["c.a"] = c_a, ["c.b"] = c_b, ["c.c"] = c_c, ["c.d"] = c_d, ["c.e"] = c_e, ["c.f"] = c_f, ["c.at.X"] = c_at_X, ["c.at.Z"] = c_at_Z, ["c.kind == .Big"] = tostring(c_kind == 1) })
 	end
 end
 
-remote_shown_cells.OnClientEvent:Connect(rivet_thread("remote `shown_cells`", shown_cells, true))
+remote_shown_cells.OnClientEvent:Connect(anvil_thread("remote `shown_cells`", shown_cells, true))
 
 local function step(k: number)
 	return {x = k % 2048, z = k * 7 % 2048, at = Vector3.new(k, 0, 1), face = k % 16, ready = k % 2 == 0, kind = if k % 3 == 0 then 1 else 0, hp = math.clamp(k, -50, 50), act = k % 8, name = `s{k}`, far = k % 1000000, near = k * 3 % 1000000, shade = k % 280, note = nil, level = math.clamp(k, 1, 20)}
 end
 
-@native local function shown_steps(rivet_b: buffer, rivet_x)
-	local rivet_len, rivet_at = buffer.len(rivet_b), 0
+@native local function shown_steps(anvil_b: buffer, anvil_x)
+	local anvil_len, anvil_at = buffer.len(anvil_b), 0
 	local round
-	round, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
-	local rivet_n
-	rivet_n, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
+	round, anvil_at = anvil_readint(anvil_b, anvil_at, anvil_len)
+	local anvil_n
+	anvil_n, anvil_at = anvil_readuint(anvil_b, anvil_at, anvil_len)
 
-	for _ = 1, rivet_n do
-		local rivet_w1 = buffer.readu16(rivet_b, rivet_at) + buffer.readu8(rivet_b, rivet_at + 2) * 65536
-		local s_x = rivet_w1 % 2048
-		local rivet_w2 = buffer.readu16(rivet_b, rivet_at + 15)
-		local s_ready = rivet_w2 // 16 % 2 == 1
-		local s_kind = rivet_w2 // 32 % 2
-		local s_hp = rivet_w2 // 64 % 101 - 50
-		local s_act = rivet_w2 // 6464
-		rivet_at += 17
-		local rivet_n4
-		rivet_n4, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
-		local rivet_v3 = buffer.readstring(rivet_b, rivet_at, rivet_n4)
-		rivet_at += rivet_n4
-		local rivet_w5 = buffer.readu32(rivet_b, rivet_at) + buffer.readu16(rivet_b, rivet_at + 4) * 4294967296
-		local s_far = rivet_w5 % 1000000
-		local s_shade = rivet_w5 // 1000000000000
-		local rivet_v6
-		local rivet_t7 = buffer.readu8(rivet_b, rivet_at + 6)
-		rivet_at += 7
+	for _ = 1, anvil_n do
+		local anvil_w1 = buffer.readu16(anvil_b, anvil_at) + buffer.readu8(anvil_b, anvil_at + 2) * 65536
+		local s_x = anvil_w1 % 2048
+		local anvil_w2 = buffer.readu16(anvil_b, anvil_at + 15)
+		local s_ready = anvil_w2 // 16 % 2 == 1
+		local s_kind = anvil_w2 // 32 % 2
+		local s_hp = anvil_w2 // 64 % 101 - 50
+		local s_act = anvil_w2 // 6464
+		anvil_at += 17
+		local anvil_n4
+		anvil_n4, anvil_at = anvil_readuint(anvil_b, anvil_at, anvil_len)
+		local anvil_v3 = buffer.readstring(anvil_b, anvil_at, anvil_n4)
+		anvil_at += anvil_n4
+		local anvil_w5 = buffer.readu32(anvil_b, anvil_at) + buffer.readu16(anvil_b, anvil_at + 4) * 4294967296
+		local s_far = anvil_w5 % 1000000
+		local s_shade = anvil_w5 // 1000000000000
+		local anvil_v6
+		local anvil_t7 = buffer.readu8(anvil_b, anvil_at + 6)
+		anvil_at += 7
 
-		if rivet_t7 == 1 then
-			local rivet_n9
-			rivet_n9, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
-			local rivet_v8 = buffer.readstring(rivet_b, rivet_at, rivet_n9)
-			rivet_at += rivet_n9
-			rivet_v6 = rivet_v8
+		if anvil_t7 == 1 then
+			local anvil_n9
+			anvil_n9, anvil_at = anvil_readuint(anvil_b, anvil_at, anvil_len)
+			local anvil_v8 = buffer.readstring(anvil_b, anvil_at, anvil_n9)
+			anvil_at += anvil_n9
+			anvil_v6 = anvil_v8
 		end
 
-		local s_level = buffer.readu8(rivet_b, rivet_at)
-		rivet_at += 1
-		rivet_logs:Output("step {round} {s.x} {s.ready} {s.kind == .Big} {s.hp} {s.act} {s.far} {s.shade} {s.level}", { round = round, ["s.x"] = s_x, ["s.ready"] = tostring(s_ready), ["s.kind == .Big"] = tostring(s_kind == 1), ["s.hp"] = s_hp, ["s.act"] = s_act, ["s.far"] = s_far, ["s.shade"] = s_shade, ["s.level"] = s_level })
+		local s_level = buffer.readu8(anvil_b, anvil_at)
+		anvil_at += 1
+		anvil_logs:Output("step {round} {s.x} {s.ready} {s.kind == .Big} {s.hp} {s.act} {s.far} {s.shade} {s.level}", { round = round, ["s.x"] = s_x, ["s.ready"] = tostring(s_ready), ["s.kind == .Big"] = tostring(s_kind == 1), ["s.hp"] = s_hp, ["s.act"] = s_act, ["s.far"] = s_far, ["s.shade"] = s_shade, ["s.level"] = s_level })
 	end
 end
 
-remote_shown_steps.OnClientEvent:Connect(rivet_thread("remote `shown_steps`", shown_steps, true))
+remote_shown_steps.OnClientEvent:Connect(anvil_thread("remote `shown_steps`", shown_steps, true))
 
 do
 	local function _1()
@@ -927,13 +927,13 @@ do
 			return
 		end
 
-		local spot = rivet_as_tag(part, "Spot", "Part")
+		local spot = anvil_as_tag(part, "Spot", "Part")
 
 		if spot == nil then
 			return
 		end
 
-		remote_every:FireServer(rivet_pack.every(1, 0.5, "a", true, 1, Vector3.new(1, 2, 3), Vector2.new(1, 2), Color3.new(1, 0, 0), CFrame.new(1, 2, 3), Enum.Material.Neon, part, spot, UDim2.new(0, 1, 0, 2), nil, 0))
+		remote_every:FireServer(anvil_pack.every(1, 0.5, "a", true, 1, Vector3.new(1, 2, 3), Vector2.new(1, 2), Color3.new(1, 0, 0), CFrame.new(1, 2, 3), Enum.Material.Neon, part, spot, UDim2.new(0, 1, 0, 2), nil, 0))
 		remote_long:FireServer("hello")
 		local _2 = buffer.create(14)
 		buffer.writeu8(_2, 0, 0)
@@ -942,8 +942,8 @@ do
 		buffer.writef32(_2, 9, 3)
 		buffer.writeu8(_2, 13, if true then 1 else 0)
 		remote_aim:FireServer(_2)
-		remote_cells:FireServer(rivet_pack.cells({cell(300)}))
-		remote_steps:FireServer(rivet_pack.steps({step(300)}))
+		remote_cells:FireServer(anvil_pack.cells({cell(300)}))
+		remote_steps:FireServer(anvil_pack.steps({step(300)}))
 	end
 
 	_1()

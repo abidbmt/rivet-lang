@@ -1,12 +1,12 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from entity-handles.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from entity-handles.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local function rivet_nonzero(n: number, op: string, ...): number
+local function anvil_nonzero(n: number, op: string, ...): number
 	if n == 0 then
 		error(`an int {op} by 0`, 2)
 	end
@@ -14,7 +14,7 @@ local function rivet_nonzero(n: number, op: string, ...): number
 	return n
 end
 
-local function rivet_entity(name: string, keys: { string }): any
+local function anvil_entity(name: string, keys: { string }): any
 	local e: any = { 0, 0, {}, {}, {}, name, keys }
 
 	for _, k in keys do
@@ -24,7 +24,7 @@ local function rivet_entity(name: string, keys: { string }): any
 	return e
 end
 
-local function rivet_remove(e: any, h: number)
+local function anvil_remove(e: any, h: number)
 	local s = h % 16777216
 	local ids = e[5]
 
@@ -42,11 +42,11 @@ local function rivet_remove(e: any, h: number)
 	end
 end
 
-local function rivet_has(e: any, h: number): boolean
+local function anvil_has(e: any, h: number): boolean
 	return e[5][h % 16777216] == h
 end
 
-local function rivet_slot(e: any, h: number, ...): number
+local function anvil_slot(e: any, h: number, ...): number
 	local s = h % 16777216
 
 	if e[5][s] == h then
@@ -56,10 +56,10 @@ local function rivet_slot(e: any, h: number, ...): number
 	error(`this {e[6]} was removed`, 2)
 end
 
-local Unit = rivet_entity("Unit", {"id", "x", "hp"})
+local Unit = anvil_entity("Unit", {"id", "x", "hp"})
 local Unit_id, Unit_x, Unit_hp = Unit.id, Unit.x, Unit.hp
 
-local function rivet_add_Unit(v1, v2, v3)
+local function anvil_add_Unit(v1, v2, v3)
 	local free = Unit[3]
 	local s = #free
 
@@ -83,7 +83,7 @@ local function rivet_add_Unit(v1, v2, v3)
 	return h
 end
 
-local units: {any} = {rivet_add_Unit(1, 0, 3), rivet_add_Unit(2, 4, 1), rivet_add_Unit(3, 9, 2)}
+local units: {any} = {anvil_add_Unit(1, 0, 3), anvil_add_Unit(2, 4, 1), anvil_add_Unit(3, 9, 2)}
 
 @native local function spread(list: {any})
 	local moved: number = 0
@@ -102,7 +102,7 @@ local units: {any} = {rivet_add_Unit(1, 0, 3), rivet_add_Unit(2, 4, 1), rivet_ad
 				other_slot = nil
 			end
 
-			if Unit_id[other_slot or rivet_slot(Unit, other)] == Unit_id[unit_slot or rivet_slot(Unit, unit)] then
+			if Unit_id[other_slot or anvil_slot(Unit, other)] == Unit_id[unit_slot or anvil_slot(Unit, unit)] then
 				continue
 			end
 
@@ -127,12 +127,12 @@ for _, unit in units do
 		unit_slot = nil
 	end
 
-	print(`{Unit_id[unit_slot or rivet_slot(Unit, unit)]} at {Unit_x[unit_slot]}, {Unit_hp[unit_slot]} hp`)
+	print(`{Unit_id[unit_slot or anvil_slot(Unit, unit)]} at {Unit_x[unit_slot]}, {Unit_hp[unit_slot]} hp`)
 end
 
 @native local function find(id: number)
 	for _, unit in units do
-		if Unit_id[rivet_slot(Unit, unit)] == id then
+		if Unit_id[anvil_slot(Unit, unit)] == id then
 			return unit
 		end
 	end
@@ -153,14 +153,14 @@ local function heal(id: number)
 		unit_slot = nil
 	end
 
-	Unit_hp[unit_slot or rivet_slot(Unit, unit)] += 1
+	Unit_hp[unit_slot or anvil_slot(Unit, unit)] += 1
 	print(`{Unit_id[unit_slot]}: {Unit_hp[unit_slot]} hp`)
 end
 
 heal(2)
 
 local function recruit(id: number)
-	local unit = rivet_add_Unit(id, 0, 1)
+	local unit = anvil_add_Unit(id, 0, 1)
 	local unit_slot = unit % 16777216
 	Unit_x[unit_slot] = id * 2
 	Unit_hp[unit_slot] += id
@@ -168,7 +168,7 @@ local function recruit(id: number)
 end
 
 local fourth = recruit(4)
-print(`{Unit_id[rivet_slot(Unit, fourth)]} at {Unit_x[rivet_slot(Unit, fourth)]}, {Unit_hp[rivet_slot(Unit, fourth)]} hp`)
+print(`{Unit_id[anvil_slot(Unit, fourth)]} at {Unit_x[anvil_slot(Unit, fourth)]}, {Unit_hp[anvil_slot(Unit, fourth)]} hp`)
 
 local function hurt(target, target_slot)
 	if not target_slot then
@@ -179,10 +179,10 @@ local function hurt(target, target_slot)
 		end
 	end
 
-	Unit_hp[target_slot or rivet_slot(Unit, target)] -= 1
+	Unit_hp[target_slot or anvil_slot(Unit, target)] -= 1
 
 	if Unit_hp[target_slot] <= 0 then
-		rivet_remove(Unit, target)
+		anvil_remove(Unit, target)
 	end
 end
 
@@ -203,7 +203,7 @@ end
 		end
 	end
 
-	if Unit_hp[unit_slot or rivet_slot(Unit, unit)] > 0 then
+	if Unit_hp[unit_slot or anvil_slot(Unit, unit)] > 0 then
 		hurt(target, target_slot)
 	end
 end
@@ -219,11 +219,11 @@ end
 		end
 
 		print("turn")
-		local _2 = Unit_id[unit_slot or rivet_slot(Unit, unit)] % (if list_len == 0 then rivet_nonzero(0, "%") else list_len) + 1
-		local target = list[_2] or rivet_past_end(list, _2)
+		local _2 = Unit_id[unit_slot or anvil_slot(Unit, unit)] % (if list_len == 0 then anvil_nonzero(0, "%") else list_len) + 1
+		local target = list[_2] or anvil_past_end(list, _2)
 		strike(unit, target, unit_slot)
 		strike(unit, target)
-		print(`{Unit_id[rivet_slot(Unit, unit)]}: {Unit_hp[rivet_slot(Unit, unit)]} hp, target there: {rivet_has(Unit, target)}`)
+		print(`{Unit_id[anvil_slot(Unit, unit)]}: {Unit_hp[anvil_slot(Unit, unit)]} hp, target there: {anvil_has(Unit, target)}`)
 	end
 end
 

@@ -1,5 +1,5 @@
 -- Pain 53: every library in the collection that makes a web request for a game, beside the same
--- by hand and in Rivet. Each version is a file in web/ (web/ts/src/ for the roblox-ts ones),
+-- by hand and in Anvil. Each version is a file in web/ (web/ts/src/ for the roblox-ts ones),
 -- written as its README or its own code writes it, and hands this file
 --   get(url, key)   one GET of url with the key, a Secret, in a header: the answer's coins
 --   check(body)     the coins read from an answer's body, checked as the version checks them
@@ -23,7 +23,7 @@ local OK_BODY = '{"name":"Ana","coins":12}'
 local names = {
 	"by hand",
 	"by hand, Roblox's advice",
-	"Rivet",
+	"Anvil",
 	"HttpPromise",
 	"Fetch",
 	"http",
@@ -40,7 +40,7 @@ local names = {
 local files = {
 	["by hand"] = "by-hand",
 	["by hand, Roblox's advice"] = "by-hand-advice",
-	["Rivet"] = "rivet",
+	["Anvil"] = "anvil",
 	["HttpPromise"] = "httppromise",
 	["Fetch"] = "fetch",
 	["http"] = "ratplier-http",

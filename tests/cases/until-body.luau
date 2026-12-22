@@ -1,17 +1,17 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from until-body.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from until-body.av at -O1. Edit the Anvil file, not this one.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 739 3 740 4 741 5 747 6 748 7 750 9 751 10 755 13 756 14 759 17 760 18 765 23 766 24 769 26 770 27 774 30 775 31 778 34 779 35 783 0", {"until-body.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 739 3 740 4 741 5 747 6 748 7 750 9 751 10 755 13 756 14 759 17 760 18 765 23 766 24 769 26 770 27 774 30 775 31 778 34 779 35 783 0", {"until-body.av", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -51,7 +51,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -90,7 +90,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -109,7 +109,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -173,17 +173,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -213,7 +213,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -223,17 +223,17 @@ if rivet_logs == nil then
 	}
 end
 
-local rivet_owned = setmetatable({}, { __mode = "k" })
+local anvil_owned = setmetatable({}, { __mode = "k" })
 
-local function rivet_until<T>(item: T, owner: Instance): T
-	local bag = rivet_owned[owner]
+local function anvil_until<T>(item: T, owner: Instance): T
+	local bag = anvil_owned[owner]
 
 	if bag == nil then
 		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
-		rivet_owned[owner] = bag
+		anvil_owned[owner] = bag
 
 		owner.Destroying:Connect(function()
-			rivet_owned[owner] = nil
+			anvil_owned[owner] = nil
 
 			for _, connection in bag.connections do
 				connection:Disconnect()
@@ -256,12 +256,12 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	return item
 end
 
-local rivet_tied = 0
-local rivet_lives = {}
-rivet_lives.__index = rivet_lives
-local rivet_weak = { __mode = "k" }
+local anvil_tied = 0
+local anvil_lives = {}
+anvil_lives.__index = anvil_lives
+local anvil_weak = { __mode = "k" }
 
-local function rivet_untie(item: any)
+local function anvil_untie(item: any)
 	if type(item) == "thread" then
 		if not pcall(task.cancel, item) then
 			task.defer(task.cancel, item)
@@ -273,11 +273,11 @@ local function rivet_untie(item: any)
 	end
 end
 
-local function rivet_tie<T>(item: T, life: any): T
+local function anvil_tie<T>(item: T, life: any): T
 	local items = life.items
 
 	if items == true then
-		rivet_untie(item)
+		anvil_untie(item)
 
 		if type(item) == "thread" then
 			return coroutine.create(function() end) :: any
@@ -316,37 +316,37 @@ local function rivet_tie<T>(item: T, life: any): T
 		local a, b = life.a, life.b
 
 		if a then
-			rivet_tied += 1
-			items[a] = rivet_tied
+			anvil_tied += 1
+			items[a] = anvil_tied
 			life.a = false
 		end
 
 		if b then
-			rivet_tied += 1
-			items[b] = rivet_tied
+			anvil_tied += 1
+			items[b] = anvil_tied
 			life.b = false
 		end
 	end
 
-	rivet_tied += 1
+	anvil_tied += 1
 
 	if type(item) == "thread" then
 		local threads = life.threads
 
 		if not threads then
-			threads = setmetatable({}, rivet_weak)
+			threads = setmetatable({}, anvil_weak)
 			life.threads = threads
 		end
 
-		threads[item] = rivet_tied
+		threads[item] = anvil_tied
 	else
-		items[item] = rivet_tied
+		items[item] = anvil_tied
 	end
 
 	return item
 end
 
-local function rivet_loose(life: any, item: any)
+local function anvil_loose(life: any, item: any)
 	local items = life.items
 
 	if items then
@@ -360,11 +360,11 @@ local function rivet_loose(life: any, item: any)
 	end
 end
 
-local function rivet_last_first(x: any, y: any): boolean
+local function anvil_last_first(x: any, y: any): boolean
 	return x[1] > y[1]
 end
 
-local function rivet_life_end(life: any)
+local function anvil_life_end(life: any)
 	local items = life.items
 
 	if items == true then
@@ -375,8 +375,8 @@ local function rivet_life_end(life: any)
 	local up = life.up
 
 	if up then
-		if getmetatable(up) == rivet_lives then
-			rivet_loose(up, life)
+		if getmetatable(up) == anvil_lives then
+			anvil_loose(up, life)
 		else
 			up:Disconnect()
 		end
@@ -389,7 +389,7 @@ local function rivet_life_end(life: any)
 			if type(b) == "table" then
 				b:Disconnect()
 			else
-				rivet_untie(b)
+				anvil_untie(b)
 			end
 		end
 
@@ -397,7 +397,7 @@ local function rivet_life_end(life: any)
 			if type(a) == "table" then
 				a:Disconnect()
 			else
-				rivet_untie(a)
+				anvil_untie(a)
 			end
 		end
 
@@ -418,61 +418,61 @@ local function rivet_life_end(life: any)
 		end
 	end
 
-	table.sort(ending, rivet_last_first)
+	table.sort(ending, anvil_last_first)
 
 	for _, e in ending do
-		rivet_untie(e[2])
+		anvil_untie(e[2])
 	end
 end
 
-rivet_lives.Disconnect = rivet_life_end
+anvil_lives.Disconnect = anvil_life_end
 
-function rivet_lives.Connect(life: any, f: () -> ()): any
-	rivet_tie(f, life)
+function anvil_lives.Connect(life: any, f: () -> ()): any
+	anvil_tie(f, life)
 
 	return {
 		Disconnect = function()
-			rivet_loose(life, f)
+			anvil_loose(life, f)
 		end,
 	}
 end
 
-local function rivet_life(within: any?): any
-	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+local function anvil_life(within: any?): any
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, anvil_lives)
 
 	if within == nil then
 		return life
 	end
 
-	if getmetatable(within) == rivet_lives then
+	if getmetatable(within) == anvil_lives then
 		life.up = within
-		rivet_tie(life, within)
+		anvil_tie(life, within)
 	else
 		life.up = within.Destroying:Connect(function()
-			rivet_life_end(life)
+			anvil_life_end(life)
 		end)
 	end
 
 	return life
 end
 
-local rivet_in_players = game:GetService("Players")
-local rivet_in_list = {}
-local rivet_in_waits = {}
-local rivet_live = { players = {}, heard = {} }
+local anvil_in_players = game:GetService("Players")
+local anvil_in_list = {}
+local anvil_in_waits = {}
+local anvil_live = { players = {}, heard = {} }
 
-function rivet_live.run(h: any, player: Player)
-	local l = rivet_live.players[player]
+function anvil_live.run(h: any, player: Player)
+	local l = anvil_live.players[player]
 
 	if h.live and l ~= nil and l.life ~= nil and h.lives[player] == nil then
-		local life = rivet_life()
+		local life = anvil_life()
 		h.lives[player] = life
 		task.spawn(h.f, player, l.body, life)
 	end
 end
 
-function rivet_live.stop(player: Player)
-	local l = rivet_live.players[player]
+function anvil_live.stop(player: Player)
+	local l = anvil_live.players[player]
 
 	if l == nil then
 		return
@@ -491,19 +491,19 @@ function rivet_live.stop(player: Player)
 		return
 	end
 
-	for _, h in table.clone(rivet_live.heard) do
+	for _, h in table.clone(anvil_live.heard) do
 		local own = h.lives[player]
 
 		if own ~= nil then
 			h.lives[player] = nil
-			rivet_life_end(own)
+			anvil_life_end(own)
 		end
 	end
 
-	rivet_life_end(life)
+	anvil_life_end(life)
 end
 
-function rivet_live.begin(player: Player, l: any, body: Instance): boolean
+function anvil_live.begin(player: Player, l: any, body: Instance): boolean
 	local humanoid = body:FindFirstChild("Humanoid")
 	local root = body:FindFirstChild("HumanoidRootPart")
 
@@ -521,13 +521,13 @@ function rivet_live.begin(player: Player, l: any, body: Instance): boolean
 		return true
 	end
 
-	local life = rivet_life()
+	local life = anvil_life()
 	l.body = body
 	l.life = life
 
 	local function gone()
 		if l.life == life then
-			rivet_live.stop(player)
+			anvil_live.stop(player)
 		end
 	end
 
@@ -540,64 +540,64 @@ function rivet_live.begin(player: Player, l: any, body: Instance): boolean
 	table.insert(l.hears, humanoid.Died:Connect(gone))
 	table.insert(l.hears, body.Destroying:Connect(gone))
 
-	for _, h in table.clone(rivet_live.heard) do
-		rivet_live.run(h, player)
+	for _, h in table.clone(anvil_live.heard) do
+		anvil_live.run(h, player)
 	end
 
 	return true
 end
 
-function rivet_live.start(player: Player, body: Instance?)
-	rivet_live.stop(player)
-	local l = rivet_live.players[player]
+function anvil_live.start(player: Player, body: Instance?)
+	anvil_live.stop(player)
+	local l = anvil_live.players[player]
 
-	if l == nil or body == nil or rivet_live.begin(player, l, body) then
+	if l == nil or body == nil or anvil_live.begin(player, l, body) then
 		return
 	end
 
 	table.insert(l.hears, body.ChildAdded:Connect(function()
 		if l.life == nil and player.Character == body then
-			rivet_live.begin(player, l, body)
+			anvil_live.begin(player, l, body)
 		end
 	end))
 end
 
-function rivet_live.of(player: Player): any
-	local l = rivet_live.players[player]
+function anvil_live.of(player: Player): any
+	local l = anvil_live.players[player]
 	return if l == nil then nil else l.life
 end
 
-local function rivet_in_come(player: Player)
-	rivet_in_waits[player] = nil
+local function anvil_in_come(player: Player)
+	anvil_in_waits[player] = nil
 
-	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+	if player.Parent == nil or table.find(anvil_in_list, player) ~= nil then
 		return
 	end
 
-	table.insert(rivet_in_list, player)
+	table.insert(anvil_in_list, player)
 	local l = { body = nil, life = nil, hears = {}, own = {} }
-	rivet_live.players[player] = l
+	anvil_live.players[player] = l
 
 	table.insert(l.own, player.CharacterAdded:Connect(function(body)
-		rivet_live.start(player, body)
+		anvil_live.start(player, body)
 	end))
 
 	table.insert(l.own, player.CharacterRemoving:Connect(function(body)
 		if l.body == nil or l.body == body then
-			rivet_live.stop(player)
+			anvil_live.stop(player)
 		end
 	end))
 
-	rivet_live.start(player, player.Character)
+	anvil_live.start(player, player.Character)
 end
 
-local function rivet_in_join(player: Player)
-	if rivet_in_waits[player] ~= nil then
+local function anvil_in_join(player: Player)
+	if anvil_in_waits[player] ~= nil then
 		return
 	end
 
 	if player.Presence == Enum.PlayerPresence.Connected then
-		rivet_in_come(player)
+		anvil_in_come(player)
 		return
 	end
 
@@ -606,58 +606,58 @@ local function rivet_in_join(player: Player)
 	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
 		if player.Presence == Enum.PlayerPresence.Connected then
 			watch:Disconnect()
-			rivet_in_come(player)
+			anvil_in_come(player)
 		end
 	end)
 
-	rivet_in_waits[player] = watch
+	anvil_in_waits[player] = watch
 end
 
-rivet_in_players.PlayerAdded:Connect(rivet_in_join)
+anvil_in_players.PlayerAdded:Connect(anvil_in_join)
 
-rivet_in_players.PlayerRemoving:Connect(function(player: Player)
-	local watch = rivet_in_waits[player]
+anvil_in_players.PlayerRemoving:Connect(function(player: Player)
+	local watch = anvil_in_waits[player]
 
 	if watch ~= nil then
-		rivet_in_waits[player] = nil
+		anvil_in_waits[player] = nil
 		watch:Disconnect()
 	end
 
-	local i = table.find(rivet_in_list, player)
+	local i = table.find(anvil_in_list, player)
 
 	if i ~= nil then
-		table.remove(rivet_in_list, i)
+		table.remove(anvil_in_list, i)
 	end
 
-	local l = rivet_live.players[player]
+	local l = anvil_live.players[player]
 
 	if l ~= nil then
-		rivet_live.stop(player)
+		anvil_live.stop(player)
 
 		for _, c in l.own do
 			c:Disconnect()
 		end
 
-		rivet_live.players[player] = nil
+		anvil_live.players[player] = nil
 	end
 end)
 
-for _, player in rivet_in_players:GetPlayers() do
-	rivet_in_join(player)
+for _, player in anvil_in_players:GetPlayers() do
+	anvil_in_join(player)
 end
 
-local function rivet_playing(): { Player }
-	return table.clone(rivet_in_list)
+local function anvil_playing(): { Player }
+	return table.clone(anvil_in_list)
 end
 
-function rivet_live.spawned(): any
+function anvil_live.spawned(): any
 	return {
 		Connect = function(_, f)
 			local h = { f = f, lives = {}, live = true }
-			table.insert(rivet_live.heard, h)
+			table.insert(anvil_live.heard, h)
 
-			for _, player in table.clone(rivet_in_list) do
-				rivet_live.run(h, player)
+			for _, player in table.clone(anvil_in_list) do
+				anvil_live.run(h, player)
 			end
 
 			return {
@@ -667,15 +667,15 @@ function rivet_live.spawned(): any
 					end
 
 					h.live = false
-					local i = table.find(rivet_live.heard, h)
+					local i = table.find(anvil_live.heard, h)
 
 					if i ~= nil then
-						table.remove(rivet_live.heard, i)
+						table.remove(anvil_live.heard, i)
 					end
 
 					for player, life in h.lives do
 						h.lives[player] = nil
-						rivet_life_end(life)
+						anvil_life_end(life)
 					end
 				end,
 			}
@@ -683,7 +683,7 @@ function rivet_live.spawned(): any
 	}
 end
 
-local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+local function anvil_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
@@ -696,7 +696,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 			if c == nil or not c:IsA(kind) then
 				return nil
 			end
-		elseif rivet_as_kids(c, kind) == nil then
+		elseif anvil_as_kids(c, kind) == nil then
 			return nil
 		end
 	end
@@ -704,7 +704,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	return x
 end
 
-local function rivet_child_sure(x: Instance, name: string, ...): Instance
+local function anvil_child_sure(x: Instance, name: string, ...): Instance
 	local c = x:FindFirstChild(name)
 
 	if c == nil then
@@ -714,9 +714,9 @@ local function rivet_child_sure(x: Instance, name: string, ...): Instance
 	return c
 end
 
-local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
+local anvil_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 
-local function rivet_is_Character(x: Instance?, class: boolean?)
+local function anvil_is_Character(x: Instance?, class: boolean?)
 	if x == nil or class ~= false and not x:IsA("Model") then
 		return nil, nil, nil
 	end
@@ -736,46 +736,46 @@ local function rivet_is_Character(x: Instance?, class: boolean?)
 	return x, c1, c2
 end
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at until-body.rivet:3", function(player)
-	rivet_until(player.CharacterAdded:Connect(rivet_thread("`on` at until-body.rivet:4", function(body)
-		local character, _1, _2 = rivet_is_Character(body, false)
+Players.PlayerAdded:Connect(anvil_thread("`on` at until-body.av:3", function(player)
+	anvil_until(player.CharacterAdded:Connect(anvil_thread("`on` at until-body.av:4", function(body)
+		local character, _1, _2 = anvil_is_Character(body, false)
 
 		if character == nil then
 			return
 		end
 
 		local root = _2
-		local carrying = rivet_life(body)
+		local carrying = anvil_life(body)
 
-		rivet_until(RunService.Heartbeat:Connect(rivet_thread("`on` at until-body.rivet:9", @native function()
-			local character_Humanoid = rivet_child_sure(character, "Humanoid")
+		anvil_until(RunService.Heartbeat:Connect(anvil_thread("`on` at until-body.av:9", @native function()
+			local character_Humanoid = anvil_child_sure(character, "Humanoid")
 			character_Humanoid.Health += 1
 		end, true)), character)
 
-		rivet_until(task.delay(3, rivet_thread("`after` at until-body.rivet:13", function()
-			rivet_logs:Output("{player.Name} still standing", { ["player.Name"] = player.Name })
+		anvil_until(task.delay(3, anvil_thread("`after` at until-body.av:13", function()
+			anvil_logs:Output("{player.Name} still standing", { ["player.Name"] = player.Name })
 		end, true)), root)
 
-		carrying:Connect(rivet_thread("`on` at until-body.rivet:17", function()
-			rivet_logs:Output("{player.Name} put it down", { ["player.Name"] = player.Name })
+		carrying:Connect(anvil_thread("`on` at until-body.av:17", function()
+			anvil_logs:Output("{player.Name} put it down", { ["player.Name"] = player.Name })
 		end, true))
 	end, true)), player)
 end, true))
 
-rivet_live.spawned():Connect(rivet_thread("`on` at until-body.rivet:23", function(player, character, life)
+anvil_live.spawned():Connect(anvil_thread("`on` at until-body.av:23", function(player, character, life)
 	local glow = Instance.new("Highlight")
 	glow.Parent = character
 
-	rivet_tie(RunService.Heartbeat:Connect(rivet_thread("`on` at until-body.rivet:26", @native function()
-		local character_Humanoid_ = rivet_child_sure(character, "Humanoid")
+	anvil_tie(RunService.Heartbeat:Connect(anvil_thread("`on` at until-body.av:26", @native function()
+		local character_Humanoid_ = anvil_child_sure(character, "Humanoid")
 		character_Humanoid_.Health += 1
 	end, true)), life)
 
-	rivet_tie(task.delay(3, rivet_thread("`after` at until-body.rivet:30", function()
-		rivet_logs:Output("{player.Name} still standing", { ["player.Name"] = player.Name })
+	anvil_tie(task.delay(3, anvil_thread("`after` at until-body.av:30", function()
+		anvil_logs:Output("{player.Name} still standing", { ["player.Name"] = player.Name })
 	end, true)), life)
 
-	life:Connect(rivet_thread("`on` at until-body.rivet:34", function()
+	life:Connect(anvil_thread("`on` at until-body.av:34", function()
 		glow.FillColor = Color3.new(0.4, 0.4, 0.4)
 	end, true))
 end, true))

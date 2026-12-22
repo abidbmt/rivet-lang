@@ -1,5 +1,5 @@
 {
-	"name": "rivet-research-states",
+	"name": "anvil-research-states",
 	"private": true,
 	"devDependencies": {
 		"@rbxts/compiler-types": "3.0.0-types.0",

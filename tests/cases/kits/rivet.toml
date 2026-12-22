@@ -1,6 +1,0 @@
-# The packages this game uses, by the name its code gives each: `use signal`.
-# `rivet add` writes here; rivet.lock holds the exact versions.
-[packages]
-signal = "sleitnick/signal@2.0.3"
-numbers = "pesde:dancodesrbx/math@0.1.1"
-tally = "../../packages/tally"

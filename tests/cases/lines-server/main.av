@@ -1,0 +1,16 @@
+use anvil.note.{tell}
+
+pub text Say in English {
+    Ready => "<b>Ready</b>"
+}
+
+fn shown() -> Rich {
+    Say.Ready
+}
+
+on Players.entered |player, _| {
+    let line: Rich = Say.Ready
+    print(line)
+    print(shown())
+    tell(player, Say.Ready)
+}

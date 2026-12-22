@@ -3,7 +3,7 @@
 start | luau | 6 files | 0 errors before
 start | alloy | 6 files | 0 errors before
 start | ts | 6 files | 0 errors before
-start | rivet | 7 files | 0 errors before
+start | anvil | 7 files | 0 errors before
 rename | luau-lsp 1.71.0 | field | 7 ms | uses renamed: 6 of 8 | missed: 2 | others renamed: 0 | lines added: 0 | 2 errors after, first: src/shared/Enemy.luau(11,9): TypeError: Table type '{ health: number, model: Model, speed: number }' not compatible with type 'Enemy' because the former is missing field 'hp'
 rename-line | luau-lsp 1.71.0 | field | missed: src/server/Waves.luau: local boss: Enemy.Enemy = { health = 1000, speed = 8, model = model }
 rename-line | luau-lsp 1.71.0 | field | missed: src/shared/Enemy.luau: return { health = 100, speed = 16, model = model }
@@ -53,12 +53,12 @@ rename-line | TypeScript 5.5.3 (tsserver, as roblox-ts code is edited) | move | 
 rename-line | TypeScript 5.5.3 (tsserver, as roblox-ts code is edited) | move | src/server/hud.ts: import { Enemy } from "shared/units/enemy";
 rename-line | TypeScript 5.5.3 (tsserver, as roblox-ts code is edited) | move | src/server/waves.ts: import { Enemy, damage } from "shared/units/enemy";
 rename-line | TypeScript 5.5.3 (tsserver, as roblox-ts code is edited) | move | src/shared/tower.ts: import { Enemy, damage } from "./units/enemy";
-rename | Rivet (rivet lsp) | field | 2 ms | uses renamed: 8 of 8 | missed: 0 | others renamed: 0 | lines added: 0 | 0 errors after
-rename | Rivet (rivet lsp) | field@use | 2 ms | uses renamed: 8 of 8 | missed: 0 | others renamed: 0 | lines added: 0 | 0 errors after
-rename | Rivet (rivet lsp) | function | 2 ms | uses renamed: 7 of 7 | missed: 0 | others renamed: 0 | lines added: 0 | 0 errors after
-rename | Rivet (rivet lsp) | saved | 2 ms | uses renamed: 2 of 2 | missed: 0 | others renamed: 0 | lines added: 1 | 0 errors after
-rename-line | Rivet (rivet lsp) | saved | added: profile.rivet: @was(coins)
-rename | Rivet (rivet lsp) | move | no file moves: the server offers neither `workspace/willRenameFiles` nor `workspace/didRenameFiles` | moved with no edits: 1 errors, first: debug.rivet:1:5: error: no file `shared/enemy.rivet` in this project
+rename | Anvil (anvil lsp) | field | 2 ms | uses renamed: 8 of 8 | missed: 0 | others renamed: 0 | lines added: 0 | 0 errors after
+rename | Anvil (anvil lsp) | field@use | 2 ms | uses renamed: 8 of 8 | missed: 0 | others renamed: 0 | lines added: 0 | 0 errors after
+rename | Anvil (anvil lsp) | function | 2 ms | uses renamed: 7 of 7 | missed: 0 | others renamed: 0 | lines added: 0 | 0 errors after
+rename | Anvil (anvil lsp) | saved | 2 ms | uses renamed: 2 of 2 | missed: 0 | others renamed: 0 | lines added: 1 | 0 errors after
+rename-line | Anvil (anvil lsp) | saved | added: profile.av: @was(coins)
+rename | Anvil (anvil lsp) | move | no file moves: the server offers neither `workspace/willRenameFiles` nor `workspace/didRenameFiles` | moved with no edits: 1 errors, first: debug.av:1:5: error: no file `shared/enemy.av` in this project
 rename | RePath 0.0.8 (VS Code) | move | – | lines changed: 3 | 3 errors after, first: src/shared/Tower.luau(2,15): TypeError: Unknown require: game/ReplicatedStorage/Shared/Enemy | says ['RePath: Applied changes to 3 files']
 rename-line | RePath 0.0.8 (VS Code) | move | src/server/Debug.luau: local Enemy = require(Shared.units.Enemy)
 rename-line | RePath 0.0.8 (VS Code) | move | src/server/Hud.luau: local Enemy = require(game:GetService("ReplicatedStorage").Shared.units.Enemy)

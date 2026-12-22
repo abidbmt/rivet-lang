@@ -12,17 +12,17 @@ screen. The board shows who has won the most tickets, and your purse is kept bet
 |---|---|---|---|
 | Swing at the striker, buy tickets at the window, choose a prize at the booth | E | X | The Use button |
 
-About 760 lines of Rivet with its tests, in six files. Coins, tickets, degrees and studs are four
-types of their own: try to pay a prize in coins, or turn the wheel by studs, and Rivet says no.
+About 760 lines of Anvil with its tests, in six files. Coins, tickets, degrees and studs are four
+types of their own: try to pay a prize in coins, or turn the wheel by studs, and Anvil says no.
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | Coins, tickets, degrees and studs; the prizes, the striker's dial, the window's rate; five tests |
-| [look.rivet](look.rivet) | Colours |
-| [purse.rivet](purse.rivet) | What a player keeps, the fair's clock, the board |
-| [fair.rivet](fair.rivet) | The grounds, litter, the striker, the window and the booth; five tests with players |
-| [screen.rivet](screen.rivet) | The wheel and the dial's needle, your purse, prizes and the board |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | Coins, tickets, degrees and studs; the prizes, the striker's dial, the window's rate; five tests |
+| [look.av](look.av) | Colours |
+| [purse.av](purse.av) | What a player keeps, the fair's clock, the board |
+| [fair.av](fair.av) | The grounds, litter, the striker, the window and the booth; five tests with players |
+| [screen.av](screen.av) | The wheel and the dial's needle, your purse, prizes and the board |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -43,7 +43,7 @@ The pains it removes (plan.md):
     times; ids that Roblox's own API hands out (place and universe ids, angles in radians) are not
     typed yet.
 
-```rivet
+```anvil
 pub type Coins: int
 pub type Tickets: int
 

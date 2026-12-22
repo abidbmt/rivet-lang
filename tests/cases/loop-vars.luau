@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from loop-vars.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from loop-vars.av at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 228 1 229 2 230 3 232 5 233 6 238 7 239 8 243 10 244 11 253 16 254 17 257 20 258 21 259 22 260 23 263 0", {"loop-vars.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 228 1 229 2 230 3 232 5 233 6 238 7 239 8 243 10 244 11 253 16 254 17 257 20 258 21 259 22 260 23 263 0", {"loop-vars.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -171,17 +171,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -211,7 +211,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -221,7 +221,7 @@ if rivet_logs == nil then
 	}
 end
 
-local function rivet_whole(f: string, ...): never
+local function anvil_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
 
@@ -237,7 +237,7 @@ local biggest: number = 0
 	for _, x: number in list do
 		count_ += 1
 		local _1 = total_ + math.floor(x)
-		if _1 * 0 ~= 0 then total = total_; count = count_; biggest = biggest_; rivet_whole("math.floor") end
+		if _1 * 0 ~= 0 then total = total_; count = count_; biggest = biggest_; anvil_whole("math.floor") end
 		total_ = _1
 
 		if x > biggest_ then
@@ -250,14 +250,14 @@ local biggest: number = 0
 	biggest = biggest_
 end
 
-task.spawn(rivet_thread("`spawn` at loop-vars.rivet:16", function()
+task.spawn(anvil_thread("`spawn` at loop-vars.av:16", function()
 	add_up({1.5, 2.5, 1 / 0, 4.5})
 end, true))
 
-task.spawn(rivet_thread("`spawn` at loop-vars.rivet:20", function()
-	rivet_logs:Output("after a stop part way: total {total}, count {count}, biggest {biggest}", { total = total, count = count, biggest = biggest })
+task.spawn(anvil_thread("`spawn` at loop-vars.av:20", function()
+	anvil_logs:Output("after a stop part way: total {total}, count {count}, biggest {biggest}", { total = total, count = count, biggest = biggest })
 	add_up({10.25})
-	rivet_logs:Output("then: total {total}, count {count}, biggest {biggest}", { total = total, count = count, biggest = biggest })
+	anvil_logs:Output("then: total {total}, count {count}, biggest {biggest}", { total = total, count = count, biggest = biggest })
 end, true))
 
 return nil

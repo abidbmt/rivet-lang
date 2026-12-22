@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from entity-groups.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_whole(f: string, ...): never
+-- Written by Anvil from entity-groups.av at -O1. Edit the Anvil file, not this one.
+local function anvil_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
 
@@ -261,19 +261,19 @@ local dead: number = 0
 
 					if bug_health_ <= 0 then
 						dead += 1
-						local rivet_last = _42.n
-						Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-						Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-						_42.n = rivet_last - 1
+						local anvil_last = _42.n
+						Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+						Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+						_42.n = anvil_last - 1
 					elseif now >= ends then
-						local rivet_to = Bug.rest
-						local rivet_at = rivet_to.n + 1
-						rivet_to.n = rivet_at
-						rivet_to.at[rivet_at], rivet_to.speed[rivet_at], rivet_to.health[rivet_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
-						local rivet_last = _42.n
-						Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-						Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-						_42.n = rivet_last - 1
+						local anvil_to = Bug.rest
+						local anvil_at = anvil_to.n + 1
+						anvil_to.n = anvil_at
+						anvil_to.at[anvil_at], anvil_to.speed[anvil_at], anvil_to.health[anvil_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
+						local anvil_last = _42.n
+						Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+						Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+						_42.n = anvil_last - 1
 					end
 				end
 			end
@@ -290,19 +290,19 @@ local dead: number = 0
 
 					if bug_health_ <= 0 then
 						dead += 1
-						local rivet_last = _44.n
-						Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-						Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-						_44.n = rivet_last - 1
+						local anvil_last = _44.n
+						Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+						Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+						_44.n = anvil_last - 1
 					elseif now >= ends then
-						local rivet_to = Bug.frozen
-						local rivet_at = rivet_to.n + 1
-						rivet_to.n = rivet_at
-						rivet_to.at[rivet_at], rivet_to.speed[rivet_at], rivet_to.health[rivet_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
-						local rivet_last = _44.n
-						Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-						Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-						_44.n = rivet_last - 1
+						local anvil_to = Bug.frozen
+						local anvil_at = anvil_to.n + 1
+						anvil_to.n = anvil_at
+						anvil_to.at[anvil_at], anvil_to.speed[anvil_at], anvil_to.health[anvil_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
+						local anvil_last = _44.n
+						Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+						Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+						_44.n = anvil_last - 1
 					end
 				end
 			end
@@ -333,19 +333,19 @@ local dead: number = 0
 
 					if bug_health_ <= 0 then
 						dead += 1
-						local rivet_last = _46.n
-						Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-						Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-						_46.n = rivet_last - 1
+						local anvil_last = _46.n
+						Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+						Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+						_46.n = anvil_last - 1
 					elseif now >= ends then
-						local rivet_to = Bug.asleep
-						local rivet_at = rivet_to.n + 1
-						rivet_to.n = rivet_at
-						rivet_to.at[rivet_at], rivet_to.speed[rivet_at], rivet_to.health[rivet_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
-						local rivet_last = _46.n
-						Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-						Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-						_46.n = rivet_last - 1
+						local anvil_to = Bug.asleep
+						local anvil_at = anvil_to.n + 1
+						anvil_to.n = anvil_at
+						anvil_to.at[anvil_at], anvil_to.speed[anvil_at], anvil_to.health[anvil_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
+						local anvil_last = _46.n
+						Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+						Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+						_46.n = anvil_last - 1
 					end
 				end
 			end
@@ -362,19 +362,19 @@ local dead: number = 0
 
 					if bug_health_ <= 0 then
 						dead += 1
-						local rivet_last = _48.n
-						Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-						Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-						_48.n = rivet_last - 1
+						local anvil_last = _48.n
+						Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+						Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+						_48.n = anvil_last - 1
 					elseif now >= ends then
-						local rivet_to = Bug.frozen_asleep
-						local rivet_at = rivet_to.n + 1
-						rivet_to.n = rivet_at
-						rivet_to.at[rivet_at], rivet_to.speed[rivet_at], rivet_to.health[rivet_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
-						local rivet_last = _48.n
-						Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-						Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-						_48.n = rivet_last - 1
+						local anvil_to = Bug.frozen_asleep
+						local anvil_at = anvil_to.n + 1
+						anvil_to.n = anvil_at
+						anvil_to.at[anvil_at], anvil_to.speed[anvil_at], anvil_to.health[anvil_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
+						local anvil_last = _48.n
+						Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+						Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+						_48.n = anvil_last - 1
 					end
 				end
 			end
@@ -406,20 +406,20 @@ do
 
 			if bug_at > 30 then
 				local _75 = bug_at // 10
-				if _75 * 0 ~= 0 then rivet_whole("math.floor") end
+				if _75 * 0 ~= 0 then anvil_whole("math.floor") end
 				_73 = _75
 			end
 
 			if _73 ~= nil or _74 then
-				local rivet_to = if _73 ~= nil then if _74 then Bug.burning_frozen else Bug.burning else if _74 then Bug.frozen else Bug.rest
-				local rivet_at = rivet_to.n + 1
-				rivet_to.n = rivet_at
-				rivet_to.at[rivet_at], rivet_to.speed[rivet_at], rivet_to.health[rivet_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
-				if _73 ~= nil then rivet_to.burning[rivet_at] = _73 end
-				local rivet_last = _57.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-				_57.n = rivet_last - 1
+				local anvil_to = if _73 ~= nil then if _74 then Bug.burning_frozen else Bug.burning else if _74 then Bug.frozen else Bug.rest
+				local anvil_at = anvil_to.n + 1
+				anvil_to.n = anvil_at
+				anvil_to.at[anvil_at], anvil_to.speed[anvil_at], anvil_to.health[anvil_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
+				if _73 ~= nil then anvil_to.burning[anvil_at] = _73 end
+				local anvil_last = _57.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last] = nil, nil, nil
+				_57.n = anvil_last - 1
 			end
 		end
 	end
@@ -435,20 +435,20 @@ do
 
 			if bug_at > 30 then
 				local _78 = bug_at // 10
-				if _78 * 0 ~= 0 then rivet_whole("math.floor") end
+				if _78 * 0 ~= 0 then anvil_whole("math.floor") end
 				_76 = _78
 			end
 
 			if _76 == nil or _77 then
-				local rivet_to = if _76 ~= nil then if _77 then Bug.burning_frozen else Bug.burning else if _77 then Bug.frozen else Bug.rest
-				local rivet_at = rivet_to.n + 1
-				rivet_to.n = rivet_at
-				rivet_to.at[rivet_at], rivet_to.speed[rivet_at], rivet_to.health[rivet_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
-				if _76 ~= nil then rivet_to.burning[rivet_at] = _76 end
-				local rivet_last = _58.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-				_58.n = rivet_last - 1
+				local anvil_to = if _76 ~= nil then if _77 then Bug.burning_frozen else Bug.burning else if _77 then Bug.frozen else Bug.rest
+				local anvil_at = anvil_to.n + 1
+				anvil_to.n = anvil_at
+				anvil_to.at[anvil_at], anvil_to.speed[anvil_at], anvil_to.health[anvil_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
+				if _76 ~= nil then anvil_to.burning[anvil_at] = _76 end
+				local anvil_last = _58.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+				_58.n = anvil_last - 1
 			else
 				Bug_burning[bug] = _76
 			end
@@ -466,20 +466,20 @@ do
 
 			if bug_at > 30 then
 				local _81 = bug_at // 10
-				if _81 * 0 ~= 0 then rivet_whole("math.floor") end
+				if _81 * 0 ~= 0 then anvil_whole("math.floor") end
 				_79 = _81
 			end
 
 			if _79 ~= nil or not _80 then
-				local rivet_to = if _79 ~= nil then if _80 then Bug.burning_frozen else Bug.burning else if _80 then Bug.frozen else Bug.rest
-				local rivet_at = rivet_to.n + 1
-				rivet_to.n = rivet_at
-				rivet_to.at[rivet_at], rivet_to.speed[rivet_at], rivet_to.health[rivet_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
-				if _79 ~= nil then rivet_to.burning[rivet_at] = _79 end
-				local rivet_last = _59.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-				_59.n = rivet_last - 1
+				local anvil_to = if _79 ~= nil then if _80 then Bug.burning_frozen else Bug.burning else if _80 then Bug.frozen else Bug.rest
+				local anvil_at = anvil_to.n + 1
+				anvil_to.n = anvil_at
+				anvil_to.at[anvil_at], anvil_to.speed[anvil_at], anvil_to.health[anvil_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
+				if _79 ~= nil then anvil_to.burning[anvil_at] = _79 end
+				local anvil_last = _59.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last] = nil, nil, nil
+				_59.n = anvil_last - 1
 			end
 		end
 	end
@@ -495,20 +495,20 @@ do
 
 			if bug_at > 30 then
 				local _84 = bug_at // 10
-				if _84 * 0 ~= 0 then rivet_whole("math.floor") end
+				if _84 * 0 ~= 0 then anvil_whole("math.floor") end
 				_82 = _84
 			end
 
 			if _82 == nil or not _83 then
-				local rivet_to = if _82 ~= nil then if _83 then Bug.burning_frozen else Bug.burning else if _83 then Bug.frozen else Bug.rest
-				local rivet_at = rivet_to.n + 1
-				rivet_to.n = rivet_at
-				rivet_to.at[rivet_at], rivet_to.speed[rivet_at], rivet_to.health[rivet_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
-				if _82 ~= nil then rivet_to.burning[rivet_at] = _82 end
-				local rivet_last = _60.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-				_60.n = rivet_last - 1
+				local anvil_to = if _82 ~= nil then if _83 then Bug.burning_frozen else Bug.burning else if _83 then Bug.frozen else Bug.rest
+				local anvil_at = anvil_to.n + 1
+				anvil_to.n = anvil_at
+				anvil_to.at[anvil_at], anvil_to.speed[anvil_at], anvil_to.health[anvil_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
+				if _82 ~= nil then anvil_to.burning[anvil_at] = _82 end
+				local anvil_last = _60.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+				_60.n = anvil_last - 1
 			else
 				Bug_burning[bug] = _82
 			end
@@ -526,20 +526,20 @@ do
 
 			if bug_at > 30 then
 				local _87 = bug_at // 10
-				if _87 * 0 ~= 0 then rivet_whole("math.floor") end
+				if _87 * 0 ~= 0 then anvil_whole("math.floor") end
 				_85 = _87
 			end
 
 			if _85 ~= nil or _86 then
-				local rivet_to = if _85 ~= nil then if _86 then Bug.burning_frozen_asleep else Bug.burning_asleep else if _86 then Bug.frozen_asleep else Bug.asleep
-				local rivet_at = rivet_to.n + 1
-				rivet_to.n = rivet_at
-				rivet_to.at[rivet_at], rivet_to.speed[rivet_at], rivet_to.health[rivet_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
-				if _85 ~= nil then rivet_to.burning[rivet_at] = _85 end
-				local rivet_last = _61.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-				_61.n = rivet_last - 1
+				local anvil_to = if _85 ~= nil then if _86 then Bug.burning_frozen_asleep else Bug.burning_asleep else if _86 then Bug.frozen_asleep else Bug.asleep
+				local anvil_at = anvil_to.n + 1
+				anvil_to.n = anvil_at
+				anvil_to.at[anvil_at], anvil_to.speed[anvil_at], anvil_to.health[anvil_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
+				if _85 ~= nil then anvil_to.burning[anvil_at] = _85 end
+				local anvil_last = _61.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last] = nil, nil, nil
+				_61.n = anvil_last - 1
 			end
 		end
 	end
@@ -555,20 +555,20 @@ do
 
 			if bug_at > 30 then
 				local _90 = bug_at // 10
-				if _90 * 0 ~= 0 then rivet_whole("math.floor") end
+				if _90 * 0 ~= 0 then anvil_whole("math.floor") end
 				_88 = _90
 			end
 
 			if _88 == nil or _89 then
-				local rivet_to = if _88 ~= nil then if _89 then Bug.burning_frozen_asleep else Bug.burning_asleep else if _89 then Bug.frozen_asleep else Bug.asleep
-				local rivet_at = rivet_to.n + 1
-				rivet_to.n = rivet_at
-				rivet_to.at[rivet_at], rivet_to.speed[rivet_at], rivet_to.health[rivet_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
-				if _88 ~= nil then rivet_to.burning[rivet_at] = _88 end
-				local rivet_last = _62.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-				_62.n = rivet_last - 1
+				local anvil_to = if _88 ~= nil then if _89 then Bug.burning_frozen_asleep else Bug.burning_asleep else if _89 then Bug.frozen_asleep else Bug.asleep
+				local anvil_at = anvil_to.n + 1
+				anvil_to.n = anvil_at
+				anvil_to.at[anvil_at], anvil_to.speed[anvil_at], anvil_to.health[anvil_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
+				if _88 ~= nil then anvil_to.burning[anvil_at] = _88 end
+				local anvil_last = _62.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+				_62.n = anvil_last - 1
 			else
 				Bug_burning[bug] = _88
 			end
@@ -586,20 +586,20 @@ do
 
 			if bug_at > 30 then
 				local _93 = bug_at // 10
-				if _93 * 0 ~= 0 then rivet_whole("math.floor") end
+				if _93 * 0 ~= 0 then anvil_whole("math.floor") end
 				_91 = _93
 			end
 
 			if _91 ~= nil or not _92 then
-				local rivet_to = if _91 ~= nil then if _92 then Bug.burning_frozen_asleep else Bug.burning_asleep else if _92 then Bug.frozen_asleep else Bug.asleep
-				local rivet_at = rivet_to.n + 1
-				rivet_to.n = rivet_at
-				rivet_to.at[rivet_at], rivet_to.speed[rivet_at], rivet_to.health[rivet_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
-				if _91 ~= nil then rivet_to.burning[rivet_at] = _91 end
-				local rivet_last = _63.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-				_63.n = rivet_last - 1
+				local anvil_to = if _91 ~= nil then if _92 then Bug.burning_frozen_asleep else Bug.burning_asleep else if _92 then Bug.frozen_asleep else Bug.asleep
+				local anvil_at = anvil_to.n + 1
+				anvil_to.n = anvil_at
+				anvil_to.at[anvil_at], anvil_to.speed[anvil_at], anvil_to.health[anvil_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
+				if _91 ~= nil then anvil_to.burning[anvil_at] = _91 end
+				local anvil_last = _63.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last] = nil, nil, nil
+				_63.n = anvil_last - 1
 			end
 		end
 	end
@@ -615,20 +615,20 @@ do
 
 			if bug_at > 30 then
 				local _96 = bug_at // 10
-				if _96 * 0 ~= 0 then rivet_whole("math.floor") end
+				if _96 * 0 ~= 0 then anvil_whole("math.floor") end
 				_94 = _96
 			end
 
 			if _94 == nil or not _95 then
-				local rivet_to = if _94 ~= nil then if _95 then Bug.burning_frozen_asleep else Bug.burning_asleep else if _95 then Bug.frozen_asleep else Bug.asleep
-				local rivet_at = rivet_to.n + 1
-				rivet_to.n = rivet_at
-				rivet_to.at[rivet_at], rivet_to.speed[rivet_at], rivet_to.health[rivet_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
-				if _94 ~= nil then rivet_to.burning[rivet_at] = _94 end
-				local rivet_last = _64.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-				_64.n = rivet_last - 1
+				local anvil_to = if _94 ~= nil then if _95 then Bug.burning_frozen_asleep else Bug.burning_asleep else if _95 then Bug.frozen_asleep else Bug.asleep
+				local anvil_at = anvil_to.n + 1
+				anvil_to.n = anvil_at
+				anvil_to.at[anvil_at], anvil_to.speed[anvil_at], anvil_to.health[anvil_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
+				if _94 ~= nil then anvil_to.burning[anvil_at] = _94 end
+				local anvil_last = _64.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+				_64.n = anvil_last - 1
 			else
 				Bug_burning[bug] = _94
 			end
@@ -649,10 +649,10 @@ do
 
 		for bug = _105, 1, -1 do
 			if Bug_health[bug] == 1 then
-				local rivet_last = _97.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-				_97.n = rivet_last - 1
+				local anvil_last = _97.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last] = nil, nil, nil
+				_97.n = anvil_last - 1
 				continue
 			end
 
@@ -665,10 +665,10 @@ do
 
 		for bug = _106, 1, -1 do
 			if Bug_health[bug] == 1 then
-				local rivet_last = _98.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-				_98.n = rivet_last - 1
+				local anvil_last = _98.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+				_98.n = anvil_last - 1
 				continue
 			end
 
@@ -681,10 +681,10 @@ do
 
 		for bug = _107, 1, -1 do
 			if Bug_health[bug] == 1 then
-				local rivet_last = _99.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-				_99.n = rivet_last - 1
+				local anvil_last = _99.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last] = nil, nil, nil
+				_99.n = anvil_last - 1
 				continue
 			end
 
@@ -697,10 +697,10 @@ do
 
 		for bug = _108, 1, -1 do
 			if Bug_health[bug] == 1 then
-				local rivet_last = _100.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-				_100.n = rivet_last - 1
+				local anvil_last = _100.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+				_100.n = anvil_last - 1
 				continue
 			end
 
@@ -713,10 +713,10 @@ do
 
 		for bug = _109, 1, -1 do
 			if Bug_health[bug] == 1 then
-				local rivet_last = _101.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-				_101.n = rivet_last - 1
+				local anvil_last = _101.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last] = nil, nil, nil
+				_101.n = anvil_last - 1
 				continue
 			end
 
@@ -729,10 +729,10 @@ do
 
 		for bug = _110, 1, -1 do
 			if Bug_health[bug] == 1 then
-				local rivet_last = _102.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-				_102.n = rivet_last - 1
+				local anvil_last = _102.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+				_102.n = anvil_last - 1
 				continue
 			end
 
@@ -745,10 +745,10 @@ do
 
 		for bug = _111, 1, -1 do
 			if Bug_health[bug] == 1 then
-				local rivet_last = _103.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-				_103.n = rivet_last - 1
+				local anvil_last = _103.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last] = nil, nil, nil
+				_103.n = anvil_last - 1
 				continue
 			end
 
@@ -761,10 +761,10 @@ do
 
 		for bug = _112, 1, -1 do
 			if Bug_health[bug] == 1 then
-				local rivet_last = _104.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-				_104.n = rivet_last - 1
+				local anvil_last = _104.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+				_104.n = anvil_last - 1
 				continue
 			end
 
@@ -1167,14 +1167,14 @@ do
 		for bug = _200, 1, -1 do
 			do
 				thawed += 1
-				local rivet_to = Bug.rest
-				local rivet_at = rivet_to.n + 1
-				rivet_to.n = rivet_at
-				rivet_to.at[rivet_at], rivet_to.speed[rivet_at], rivet_to.health[rivet_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
-				local rivet_last = _192.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-				_192.n = rivet_last - 1
+				local anvil_to = Bug.rest
+				local anvil_at = anvil_to.n + 1
+				anvil_to.n = anvil_at
+				anvil_to.at[anvil_at], anvil_to.speed[anvil_at], anvil_to.health[anvil_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
+				local anvil_last = _192.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last] = nil, nil, nil
+				_192.n = anvil_last - 1
 			end
 		end
 	end
@@ -1185,15 +1185,15 @@ do
 		for bug = _201, 1, -1 do
 			do
 				thawed += 1
-				local rivet_to = Bug.burning
-				local rivet_at = rivet_to.n + 1
-				rivet_to.n = rivet_at
-				rivet_to.at[rivet_at], rivet_to.speed[rivet_at], rivet_to.health[rivet_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
-				rivet_to.burning[rivet_at] = Bug_burning[bug]
-				local rivet_last = _193.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-				_193.n = rivet_last - 1
+				local anvil_to = Bug.burning
+				local anvil_at = anvil_to.n + 1
+				anvil_to.n = anvil_at
+				anvil_to.at[anvil_at], anvil_to.speed[anvil_at], anvil_to.health[anvil_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
+				anvil_to.burning[anvil_at] = Bug_burning[bug]
+				local anvil_last = _193.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+				_193.n = anvil_last - 1
 			end
 		end
 	end
@@ -1204,14 +1204,14 @@ do
 		for bug = _204, 1, -1 do
 			do
 				thawed += 1
-				local rivet_to = Bug.asleep
-				local rivet_at = rivet_to.n + 1
-				rivet_to.n = rivet_at
-				rivet_to.at[rivet_at], rivet_to.speed[rivet_at], rivet_to.health[rivet_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
-				local rivet_last = _196.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-				_196.n = rivet_last - 1
+				local anvil_to = Bug.asleep
+				local anvil_at = anvil_to.n + 1
+				anvil_to.n = anvil_at
+				anvil_to.at[anvil_at], anvil_to.speed[anvil_at], anvil_to.health[anvil_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
+				local anvil_last = _196.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last] = nil, nil, nil
+				_196.n = anvil_last - 1
 			end
 		end
 	end
@@ -1222,15 +1222,15 @@ do
 		for bug = _205, 1, -1 do
 			do
 				thawed += 1
-				local rivet_to = Bug.burning_asleep
-				local rivet_at = rivet_to.n + 1
-				rivet_to.n = rivet_at
-				rivet_to.at[rivet_at], rivet_to.speed[rivet_at], rivet_to.health[rivet_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
-				rivet_to.burning[rivet_at] = Bug_burning[bug]
-				local rivet_last = _197.n
-				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-				Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-				_197.n = rivet_last - 1
+				local anvil_to = Bug.burning_asleep
+				local anvil_at = anvil_to.n + 1
+				anvil_to.n = anvil_at
+				anvil_to.at[anvil_at], anvil_to.speed[anvil_at], anvil_to.health[anvil_at] = Bug_at[bug], Bug_speed[bug], Bug_health[bug]
+				anvil_to.burning[anvil_at] = Bug_burning[bug]
+				local anvil_last = _197.n
+				Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+				Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+				_197.n = anvil_last - 1
 			end
 		end
 	end
@@ -1247,10 +1247,10 @@ do
 		local Bug_at: {number}, Bug_speed: {number}, Bug_health: {number} = _206.at, _206.speed, _206.health
 
 		for bug = _214, 1, -1 do
-			local rivet_last = _206.n
-			Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-			Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-			_206.n = rivet_last - 1
+			local anvil_last = _206.n
+			Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last]
+			Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last] = nil, nil, nil
+			_206.n = anvil_last - 1
 		end
 	end
 
@@ -1258,10 +1258,10 @@ do
 		local Bug_at: {number}, Bug_speed: {number}, Bug_health: {number}, Bug_burning: {number} = _207.at, _207.speed, _207.health, _207.burning
 
 		for bug = _215, 1, -1 do
-			local rivet_last = _207.n
-			Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-			Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-			_207.n = rivet_last - 1
+			local anvil_last = _207.n
+			Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+			Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+			_207.n = anvil_last - 1
 		end
 	end
 
@@ -1269,10 +1269,10 @@ do
 		local Bug_at: {number}, Bug_speed: {number}, Bug_health: {number} = _208.at, _208.speed, _208.health
 
 		for bug = _216, 1, -1 do
-			local rivet_last = _208.n
-			Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-			Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-			_208.n = rivet_last - 1
+			local anvil_last = _208.n
+			Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last]
+			Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last] = nil, nil, nil
+			_208.n = anvil_last - 1
 		end
 	end
 
@@ -1280,10 +1280,10 @@ do
 		local Bug_at: {number}, Bug_speed: {number}, Bug_health: {number}, Bug_burning: {number} = _209.at, _209.speed, _209.health, _209.burning
 
 		for bug = _217, 1, -1 do
-			local rivet_last = _209.n
-			Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-			Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-			_209.n = rivet_last - 1
+			local anvil_last = _209.n
+			Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+			Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+			_209.n = anvil_last - 1
 		end
 	end
 
@@ -1291,10 +1291,10 @@ do
 		local Bug_at: {number}, Bug_speed: {number}, Bug_health: {number} = _210.at, _210.speed, _210.health
 
 		for bug = _218, 1, -1 do
-			local rivet_last = _210.n
-			Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-			Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-			_210.n = rivet_last - 1
+			local anvil_last = _210.n
+			Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last]
+			Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last] = nil, nil, nil
+			_210.n = anvil_last - 1
 		end
 	end
 
@@ -1302,10 +1302,10 @@ do
 		local Bug_at: {number}, Bug_speed: {number}, Bug_health: {number}, Bug_burning: {number} = _211.at, _211.speed, _211.health, _211.burning
 
 		for bug = _219, 1, -1 do
-			local rivet_last = _211.n
-			Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-			Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-			_211.n = rivet_last - 1
+			local anvil_last = _211.n
+			Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+			Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+			_211.n = anvil_last - 1
 		end
 	end
 
@@ -1313,10 +1313,10 @@ do
 		local Bug_at: {number}, Bug_speed: {number}, Bug_health: {number} = _212.at, _212.speed, _212.health
 
 		for bug = _220, 1, -1 do
-			local rivet_last = _212.n
-			Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last]
-			Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last] = nil, nil, nil
-			_212.n = rivet_last - 1
+			local anvil_last = _212.n
+			Bug_at[bug], Bug_speed[bug], Bug_health[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last]
+			Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last] = nil, nil, nil
+			_212.n = anvil_last - 1
 		end
 	end
 
@@ -1324,10 +1324,10 @@ do
 		local Bug_at: {number}, Bug_speed: {number}, Bug_health: {number}, Bug_burning: {number} = _213.at, _213.speed, _213.health, _213.burning
 
 		for bug = _221, 1, -1 do
-			local rivet_last = _213.n
-			Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last]
-			Bug_at[rivet_last], Bug_speed[rivet_last], Bug_health[rivet_last], Bug_burning[rivet_last] = nil, nil, nil, nil
-			_213.n = rivet_last - 1
+			local anvil_last = _213.n
+			Bug_at[bug], Bug_speed[bug], Bug_health[bug], Bug_burning[bug] = Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last]
+			Bug_at[anvil_last], Bug_speed[anvil_last], Bug_health[anvil_last], Bug_burning[anvil_last] = nil, nil, nil, nil
+			_213.n = anvil_last - 1
 		end
 	end
 end

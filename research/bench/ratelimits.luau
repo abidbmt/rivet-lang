@@ -11,7 +11,7 @@
 --           and how many of them the limiter keeps alive
 -- Then, off Roblox and on Roblox, the time of one check with the real clock: 100 players calling
 -- in turn as fast as the loop goes, so most calls are dropped, as under spam.
--- Rivet is the limiter `@limit(per_second: 4)` writes (ratelimits.rivet at -O1).
+-- Anvil is the limiter `@limit(per_second: 4)` writes (ratelimits.av at -O1).
 -- Built and run by research/bench/ratelimits.sh.
 
 local TS = require(Packages.rbxts_include.RuntimeLib)
@@ -27,8 +27,8 @@ local function define(name, lines, make)
 	table.insert(limiters, { name = name, lines = lines, make = make })
 end
 
-define("Rivet @limit", 1, function()
-	return require(Packages.RivetLimit)(4)
+define("Anvil @limit", 1, function()
+	return require(Packages.AnvilLimit)(4)
 end)
 
 define("Replica RateLimit", 2, function()

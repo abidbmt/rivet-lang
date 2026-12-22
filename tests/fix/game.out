@@ -1,10 +1,10 @@
-game/main.rivet:7:11: Write `on Garden.added`
-game/main.rivet:30:22: Write `coin_pack.buy()`
-game/main.rivet:53:13: Write `Step.cases`
-game/moves.rivet:1:23: Say `asset struct Heavy: Moves`
-game/moves.rivet:9:21: Say `struct Countdown: Iterator`
-game/moves.rivet:26:1: Take out `all`, which `Step.cases` says
-game/main.rivet:44:22: Write `>`
-game/main.rivet:48:5: Write `math.lerp(low, high, 0.5)`
-game/main.rivet:57:21: Write `Step.cases`
+game/main.av:7:11: Write `on Garden.added`
+game/main.av:30:22: Write `coin_pack.buy()`
+game/main.av:53:13: Write `Step.cases`
+game/moves.av:1:23: Say `asset struct Heavy: Moves`
+game/moves.av:9:21: Say `struct Countdown: Iterator`
+game/moves.av:26:1: Take out `all`, which `Step.cases` says
+game/main.av:44:22: Write `>`
+game/main.av:48:5: Write `math.lerp(low, high, 0.5)`
+game/main.av:57:21: Write `Step.cases`
 rewrote 6 old forms and 3 warnings in 2 files

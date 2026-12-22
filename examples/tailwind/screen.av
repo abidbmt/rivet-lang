@@ -1,0 +1,495 @@
+use anvil.note.{note}
+use anvil.text.{grouped}
+use anvil.time.{clock_to, clock_since}
+use airframes.{Plane}
+use airports.{airports}
+use cockpit.{Readout, flying, readout}
+use flights.{fly, park, buy, jobs_here, take_job, repair_cost}
+use jobs.{Job}
+use pilot.{Logbook, Pilot}
+use rings.{gates, start_rings}
+use weather.{weather, wind_from}
+use units.{knots}
+use look.{PANEL, INK, DIM, GOOD, WARN, ALARM, SKY, EARTH, GATE}
+
+client input struct Menu {
+    @keys(.M, .ButtonStart, touch: "Menu")
+    open: bool
+}
+
+client var menu_open = true
+client var board: [Job] = []
+
+client fn label(text: string, at: UDim2, size: UDim2, color: Color3) -> TextLabel {
+    TextLabel(
+        Text: text,
+        Position: at,
+        Size: size,
+        BackgroundTransparency: 1,
+        TextColor3: color,
+        TextScaled: true,
+        Font: .RobotoMono,
+    )
+}
+
+client fn panel(at: UDim2, size: UDim2) -> Frame {
+    Frame(Position: at, Size: size, BackgroundColor3: PANEL, BackgroundTransparency: 0.25) {
+        UICorner(CornerRadius: UDim(0, 8))
+        UIPadding(PaddingLeft: UDim(0, 8), PaddingRight: UDim(0, 8), PaddingTop: UDim(0, 6), PaddingBottom: UDim(0, 6))
+    }
+}
+
+client fn signed(n: number) -> string {
+    let whole = math.round(n)
+    if whole > 0 { "+{whole}" } else { "{whole}" }
+}
+
+client fn gear_text(gear: number) -> string {
+    if gear >= 0.99 { "DOWN" } else if gear <= 0.01 { "UP" } else { "MOVING" }
+}
+
+client fn power_text(r: Readout) -> string {
+    let percent = math.round(r.power * 100)
+    if r.afterburner { "{percent}% AB" } else { "{percent}%" }
+}
+
+client fn path_text(r: Readout) -> string {
+    let a = r.approach
+    let km = math.round(a.distance / 100) / 10
+    let to = "{a.code} RWY {a.runway}  {a.bearing}°  {km} km"
+
+    if not a.lined_up {
+        return to
+    }
+
+    let off = math.round(a.above_path / 10) * 10
+
+    if math.abs(off) < 60 {
+        "{to}  ON PATH"
+    } else if off > 0 {
+        "{to}  {off} ft HIGH"
+    } else {
+        "{to}  {-off} ft LOW"
+    }
+}
+
+-- The artificial horizon: sky over earth, turned by the bank, moved by the pitch.
+client fn horizon() -> Frame {
+    Frame(
+        AnchorPoint: Vector2(0.5, 0.5),
+        Position: UDim2(0.5, 0, 0.5, 0),
+        Size: UDim2(0, 220, 0, 220),
+        BackgroundTransparency: 1,
+        ClipsDescendants: true,
+    ) {
+        UICorner(CornerRadius: UDim(0.5, 0))
+
+        Frame(
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2(0.5, 0, 0.5, math.clamp(readout.pitch, -40, 40) * 4),
+            Size: UDim2(0, 700, 0, 700),
+            Rotation: -readout.bank,
+            BackgroundColor3: SKY,
+            BackgroundTransparency: 0.55,
+        ) {
+            Frame(
+                Position: UDim2(0, 0, 0.5, 0),
+                Size: UDim2(1, 0, 0.5, 0),
+                BackgroundColor3: EARTH,
+                BackgroundTransparency: 0.1,
+                BorderSizePixel: 0,
+            )
+
+            Frame(Position: UDim2(0, 0, 0.5, -1), Size: UDim2(1, 0, 0, 2), BackgroundColor3: INK, BorderSizePixel: 0)
+        }
+
+        Frame(AnchorPoint: Vector2(0.5, 0.5), Position: UDim2(0.5, 0, 0.5, 0), Size: UDim2(0, 90, 0, 4), BackgroundColor3: WARN, BorderSizePixel: 0)
+        Frame(AnchorPoint: Vector2(0.5, 0.5), Position: UDim2(0.5, 0, 0.5, 0), Size: UDim2(0, 8, 0, 8), BackgroundColor3: WARN, BorderSizePixel: 0)
+    }
+}
+
+client fn warning(text: string) -> TextLabel {
+    TextLabel(
+        Text: text,
+        Size: UDim2(1, 0, 0, 30),
+        BackgroundColor3: ALARM,
+        TextColor3: INK,
+        TextScaled: true,
+        Font: .GothamBlack,
+    )
+}
+
+-- The warnings showing now, in the order they stack.
+client fn warnings() -> [string] {
+    var out: [string] = []
+
+    if readout.stalling {
+        out.push("STALL")
+    }
+
+    if readout.overspeed {
+        out.push("OVERSPEED")
+    }
+
+    if readout.sinking_fast {
+        out.push("PULL UP")
+    }
+
+    if readout.gear_warning {
+        out.push("GEAR")
+    }
+
+    if readout.fuel < 0.15 {
+        out.push("FUEL")
+    }
+
+    out
+}
+
+client fn status_text() -> string {
+    let r = readout
+    let brake = if r.parking { "  PARK" } else if r.braking { "  BRAKE" } else { "" }
+    "{r.plane}  PWR {power_text(r)}  FLAPS {math.round(r.flaps * 100)}%  GEAR {gear_text(r.gear)}  FUEL {math.round(r.fuel * 100)}%  TRIM {signed(r.trim * 100)}{brake}"
+}
+
+client fn instruments() -> Frame {
+    Frame(Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, Visible: flying) {
+        horizon()
+
+        panel(UDim2(0.5, -360, 0.5, -70), UDim2(0, 130, 0, 140)) {
+            label("SPD kt", UDim2(0, 0, 0, 0), UDim2(1, 0, 0.2, 0), DIM)
+
+            TextLabel(
+                Text: "{math.round(readout.airspeed)}",
+                Position: UDim2(0, 0, 0.2, 0),
+                Size: UDim2(1, 0, 0.45, 0),
+                BackgroundTransparency: 1,
+                TextColor3: if readout.overspeed or readout.stalling { ALARM } else { INK },
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
+
+            TextLabel(
+                Text: "AOA {math.round(readout.alpha)}°  {math.round(readout.load * 10) / 10} g",
+                Position: UDim2(0, 0, 0.7, 0),
+                Size: UDim2(1, 0, 0.25, 0),
+                BackgroundTransparency: 1,
+                TextColor3: DIM,
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
+        }
+
+        panel(UDim2(0.5, 230, 0.5, -70), UDim2(0, 150, 0, 140)) {
+            label("ALT ft", UDim2(0, 0, 0, 0), UDim2(1, 0, 0.2, 0), DIM)
+
+            TextLabel(
+                Text: grouped(math.round(readout.altitude)),
+                Position: UDim2(0, 0, 0.2, 0),
+                Size: UDim2(1, 0, 0.45, 0),
+                BackgroundTransparency: 1,
+                TextColor3: INK,
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
+
+            TextLabel(
+                Text: "VS {signed(readout.climb)}",
+                Position: UDim2(0, 0, 0.7, 0),
+                Size: UDim2(1, 0, 0.25, 0),
+                BackgroundTransparency: 1,
+                TextColor3: if readout.sinking_fast { ALARM } else { DIM },
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
+        }
+
+        panel(UDim2(0.5, -70, 0, 12), UDim2(0, 140, 0, 46)) {
+            TextLabel(
+                Text: "HDG {readout.heading}°",
+                Position: UDim2(0, 0, 0, 0),
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: INK,
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
+        }
+
+        panel(UDim2(0.5, -380, 1, -96), UDim2(0, 760, 0, 40)) {
+            TextLabel(
+                Text: status_text(),
+                Position: UDim2(0, 0, 0, 0),
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: INK,
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
+        }
+
+        panel(UDim2(0.5, -300, 1, -146), UDim2(0, 600, 0, 40)) {
+            TextLabel(
+                Text: path_text(readout),
+                Position: UDim2(0, 0, 0, 0),
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: if readout.approach.lined_up { GOOD } else { INK },
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
+        }
+
+        Frame(
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 90),
+            Size: UDim2(0, 220, 0, 200),
+            BackgroundTransparency: 1,
+        ) {
+            UIListLayout(Padding: UDim(0, 4))
+
+            for text in warnings() {
+                warning(text)
+            }
+        }
+    }
+}
+
+client fn job_text() -> string {
+    let job = Pilot.mine.job ?? return ""
+    let to = airports()[job.to]
+    "{job.load} aboard to {to.name} ({to.code}) for {job.pay}, {clock_to(job.due)} left"
+}
+
+client fn ring_text() -> string {
+    let next = Pilot.mine.ring_next
+
+    if next == 0 {
+        ""
+    } else if next == 1 {
+        "Ring course: fly through gate 1 east of Gull Bay"
+    } else {
+        "Ring course: gate {next} of {gates().len()}, {clock_since(Pilot.mine.ring_started, places: 1)}"
+    }
+}
+
+client fn landing_text() -> string {
+    let l = Pilot.mine.landing ?? return ""
+    let where = if l.on_runway { "runway {l.runway} at {l.airport}" } else { "off the runway at {l.airport}" }
+    "Last landing, {where}: {l.grade}. {math.round(l.sink)} ft/min, {math.round(math.abs(l.off_centre))} m off centre, {math.round(l.down)} m in"
+}
+
+client fn hint_text() -> string {
+    if UserInputService.PreferredInput == .Gamepad {
+        "Left stick fly  LB/RB rudder  LT/RT power  X flaps  Y gear  B brakes  D-pad trim/park  R3 camera  Start menu"
+    } else {
+        "W/S pitch  A/D roll  Q/E rudder  R/F power  V flaps  G gear  B brakes  P parking brake  ,/. trim  C camera  M menu"
+    }
+}
+
+client fn book_text() -> string {
+    let book = Logbook.mine
+    "Money {grouped(book.money)}   Hours {book.hours()}   Landings {book.landings}   Best {book.best_grade}   Jobs {book.jobs}"
+}
+
+client fn plane_text(plane: Plane) -> string {
+    if Logbook.mine.owned.has(plane) { plane.title() } else { "{plane.title()}: {grouped(plane.price())}" }
+}
+
+client fn plane_row(plane: Plane) -> Frame {
+    let all = airports()
+
+    Frame(Size: UDim2(1, 0, 0, 40), BackgroundTransparency: 1) {
+        UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6))
+
+        TextLabel(
+            Text: plane_text(plane),
+            Position: UDim2(0, 0, 0, 0),
+            Size: UDim2(0, 150, 1, 0),
+            BackgroundTransparency: 1,
+            TextColor3: if Logbook.mine.owned.has(plane) { INK } else { DIM },
+            TextScaled: true,
+            Font: .RobotoMono,
+        )
+
+        if Logbook.mine.owned.has(plane) {
+            for (i, airport) in all.enumerate() {
+                let go = TextButton(Text: "Fly from {airport.code}", Size: UDim2(0, 130, 1, 0), BackgroundColor3: GOOD, TextScaled: true) {
+                    UICorner(CornerRadius: UDim(0, 6))
+                }
+
+                on go.Activated {
+                    fly(i, plane)
+                    menu_open = false
+                }
+            }
+        } else {
+            let get = TextButton(Text: "Buy", Size: UDim2(0, 130, 1, 0), BackgroundColor3: WARN, TextScaled: true) {
+                UICorner(CornerRadius: UDim(0, 6))
+            }
+
+            on get.Activated {
+                buy(plane)
+            }
+        }
+    }
+}
+
+client fn job_row(job: Job) -> TextButton {
+    let to = airports()[job.to]
+
+    let take = TextButton(
+        Text: "{job.load} aboard to {to.name}: {grouped(job.pay)}",
+        Size: UDim2(1, 0, 0, 34),
+        BackgroundColor3: SKY,
+        TextColor3: INK,
+        TextScaled: true,
+    ) {
+        UICorner(CornerRadius: UDim(0, 6))
+    }
+
+    on take.Activated {
+        spawn {
+            if await take_job(job.to) {
+                menu_open = false
+            }
+        }
+    }
+
+    take
+}
+
+client fn menu() -> Frame {
+    panel(UDim2(0.5, -330, 0.5, -230), UDim2(0, 660, 0, 460)) {
+        UIListLayout(Padding: UDim(0, 6))
+
+        label("Tailwind", UDim2(0, 0, 0, 0), UDim2(1, 0, 0, 40), INK)
+
+        TextLabel(
+            Text: book_text(),
+            Position: UDim2(0, 0, 0, 0),
+            Size: UDim2(1, 0, 0, 26),
+            BackgroundTransparency: 1,
+            TextColor3: DIM,
+            TextScaled: true,
+            Font: .RobotoMono,
+        )
+
+        TextLabel(
+            Text: "Wind from {wind_from(weather)}° at {math.round(knots(weather.wind.Magnitude))} kt. A crash costs its repairs: {repair_cost(.Trainer)} for the trainer.",
+            Position: UDim2(0, 0, 0, 0),
+            Size: UDim2(1, 0, 0, 22),
+            BackgroundTransparency: 1,
+            TextColor3: DIM,
+            TextScaled: true,
+            Font: .RobotoMono,
+        )
+
+        for plane in Plane.cases {
+            plane_row(plane)
+        }
+
+        if flying {
+            Frame(Size: UDim2(1, 0, 0, 40), BackgroundTransparency: 1) {
+                UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6))
+
+                let jobs = TextButton(Text: "Jobs here", Size: UDim2(0, 150, 1, 0), BackgroundColor3: SKY, TextScaled: true)
+                let rings = TextButton(Text: "Ring course", Size: UDim2(0, 150, 1, 0), BackgroundColor3: GATE, TextScaled: true)
+                let out = TextButton(Text: "Climb out", Size: UDim2(0, 150, 1, 0), BackgroundColor3: DIM, TextScaled: true)
+
+                on jobs.Activated {
+                    spawn {
+                        board = await jobs_here()
+                    }
+                }
+
+                on rings.Activated {
+                    start_rings()
+                    menu_open = false
+                }
+
+                on out.Activated {
+                    park()
+                }
+            }
+
+            for job in board {
+                job_row(job)
+            }
+        }
+    }
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    on Menu.open.Pressed {
+        menu_open = not menu_open
+        board = []
+    }
+
+    ScreenGui(Name: "Cockpit", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
+        instruments()
+
+        panel(UDim2(0, 12, 0, 12), UDim2(0, 520, 0, 92)) {
+            UIListLayout(Padding: UDim(0, 2))
+
+            TextLabel(
+                Text: job_text(),
+                Position: UDim2(0, 0, 0, 0),
+                Size: UDim2(1, 0, 0, 26),
+                BackgroundTransparency: 1,
+                TextColor3: GOOD,
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
+
+            TextLabel(
+                Text: ring_text(),
+                Position: UDim2(0, 0, 0, 0),
+                Size: UDim2(1, 0, 0, 26),
+                BackgroundTransparency: 1,
+                TextColor3: GATE,
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
+
+            TextLabel(
+                Text: landing_text(),
+                Position: UDim2(0, 0, 0, 0),
+                Size: UDim2(1, 0, 0, 26),
+                BackgroundTransparency: 1,
+                TextColor3: INK,
+                TextScaled: true,
+                Font: .RobotoMono,
+            )
+        }
+
+        TextLabel(
+            Text: note,
+            Visible: note != "",
+            Position: UDim2(0.5, -300, 0, 64),
+            Size: UDim2(0, 600, 0, 26),
+            BackgroundTransparency: 1,
+            TextColor3: WARN,
+            TextStrokeTransparency: 0.5,
+            TextScaled: true,
+            Font: .GothamBold,
+        )
+
+        TextLabel(
+            Text: hint_text(),
+            Position: UDim2(0, 12, 1, -34),
+            Size: UDim2(1, -24, 0, 22),
+            BackgroundTransparency: 1,
+            TextColor3: DIM,
+            TextScaled: true,
+            Font: .RobotoMono,
+        )
+
+        Frame(Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, Visible: menu_open or not flying) {
+            menu()
+        }
+    }
+}

@@ -1,4 +1,4 @@
-defer-threads.rivet:7:10: warning: `arena` is never read
+defer-threads.av:7:10: warning: `arena` is never read
   7 | fn guard(arena: Folder, name: string) {
     |          ^^^^^
    help: take it out of `guard` and its calls, or call it `_arena` if `guard` must take it

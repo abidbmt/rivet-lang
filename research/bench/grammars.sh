@@ -7,9 +7,9 @@
 set -e
 TOOLS=${TOOLS:-/tmp/rc/tools}
 REPOS=${REPOS:-/tmp/rc/repos}
-WORK=${WORK:-/tmp/rivet-bench/grammars}
-CORPUS=${CORPUS:-/tmp/rivet-bench/tools/f}
-LC="$(dirname "$RIVET_LUAU")/luau-compile"
+WORK=${WORK:-/tmp/anvil-bench/grammars}
+CORPUS=${CORPUS:-/tmp/anvil-bench/tools/f}
+LC="$(dirname "$ANVIL_LUAU")/luau-compile"
 [ -x "$LC" ] || { echo 'run eval "$(sh tools/build-luau.sh)" first' >&2; exit 1; }
 [ -d "$CORPUS" ] || python3 "$(dirname "$0")/tools.py" format > /dev/null
 rm -rf "$WORK" && mkdir -p "$WORK"

@@ -1,4 +1,4 @@
--- The target: main.rivet's swarm written by hand for speed, with the same output. Mobs are kept in
+-- The target: main.av's swarm written by hand for speed, with the same output. Mobs are kept in
 -- four groups by what they are (frozen or not, burning or not), one list per field in each, as
 -- jecs keeps an archetype: moving walks only the groups that aren't frozen, burning only the groups
 -- that burn, with no test per mob. A mob that stops burning moves to its group without the fire; one

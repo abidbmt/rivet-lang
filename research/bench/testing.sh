@@ -8,9 +8,9 @@
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
-L=${RIVET_LUAU:-luau}
+L=${ANVIL_LUAU:-luau}
 REPOS=${REPOS:-/tmp/rc/repos}
-T=${TMPDIR:-/tmp}/rivet-bench/testing
+T=${TMPDIR:-/tmp}/anvil-bench/testing
 mkdir -p "$T"
 specs=$(awk '$1 == "testing" { for (i = 2; i <= NF; i++) print $i }' "$here/mounts.txt" | sed "s|=|=$REPOS/|")
 echo "Luau $(head -1 "$root/tools/luau-version"), $(date -u +%F), $(nproc) cores, a shared cloud machine"

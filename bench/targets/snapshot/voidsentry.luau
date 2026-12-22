@@ -1,6 +1,6 @@
 -- VoidSentry 0.0.7 (Elentium/VoidSentry, Apache 2.0): its static serializer, a struct in an array,
 -- with no compression. It reads Roblox's Color3 as it loads, so it runs on Roblox only. It checks
--- nothing a client sends, so the checks Rivet makes are added here by hand.
+-- nothing a client sends, so the checks Anvil makes are added here by hand.
 --!roblox-only
 --!mount VoidSentry=Elentium_VoidSentry/src
 local VoidSentry = require(Packages.VoidSentry)

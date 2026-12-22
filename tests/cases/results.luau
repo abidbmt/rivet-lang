@@ -1,13 +1,13 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from results.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_err = table.freeze({})
+-- Written by Anvil from results.av at -O1. Edit the Anvil file, not this one.
+local anvil_err = table.freeze({})
 
-local function rivet_result_eq(a: any, b: any): boolean
-	local err = type(a) == "table" and a[1] == rivet_err
+local function anvil_result_eq(a: any, b: any): boolean
+	local err = type(a) == "table" and a[1] == anvil_err
 
-	if err ~= (type(b) == "table" and b[1] == rivet_err) then
+	if err ~= (type(b) == "table" and b[1] == anvil_err) then
 		return false
 	end
 
@@ -20,15 +20,15 @@ end
 
 local function check_wish(text: string, sparks: number)
 	if text == "" then
-		return {rivet_err, 0}
+		return {anvil_err, 0}
 	end
 
 	if string.len(text) > 12 then
-		return {rivet_err, 1}
+		return {anvil_err, 1}
 	end
 
 	if sparks < 10 then
-		return {rivet_err, 2}
+		return {anvil_err, 2}
 	end
 
 	return text
@@ -52,7 +52,7 @@ end
 
 local function release(text: string)
 	local lantern: {any} = launch(text, 50)
-	if type(lantern) == "table" and lantern[1] == rivet_err then return lantern end
+	if type(lantern) == "table" and lantern[1] == anvil_err then return lantern end
 	lantern.height += 1
 	return nil
 end
@@ -60,7 +60,7 @@ end
 for _, text: string in {"", "a very long wish indeed", "rain", "sun"} do
 	local _1 = launch(text, if text == "sun" then 5 else 20)
 
-	if not (type(_1) == "table" and _1[1] == rivet_err) then
+	if not (type(_1) == "table" and _1[1] == anvil_err) then
 		local l = _1
 		print("up goes " .. l.wish)
 	else
@@ -76,9 +76,9 @@ if type(fallback) == "table" then
 end
 
 print(fallback)
-print(rivet_result_eq(check_wish("hi", 50), "hi"))
-print(rivet_result_eq(check_wish("", 50), {rivet_err, 0}))
-print(not rivet_result_eq(check_wish("", 50), {rivet_err, 2}))
+print(anvil_result_eq(check_wish("hi", 50), "hi"))
+print(anvil_result_eq(check_wish("", 50), {anvil_err, 0}))
+print(not anvil_result_eq(check_wish("", 50), {anvil_err, 2}))
 
 local function first_ok()
 	local w: string = check_wish("stars", 50)

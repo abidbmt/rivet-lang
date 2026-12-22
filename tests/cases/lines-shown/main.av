@@ -1,0 +1,32 @@
+use anvil.note.{tell}
+use anvil.text.{count}
+
+pub text Say in English {
+    Eggs(n: int) => "Your basket holds <b>{count(n, "egg")}</b>"
+    Rare(who: string) => "<b>{who}</b> hatched a Phoenix"
+}
+
+text Say in Spanish {
+    Eggs(n) => "Tu cesta lleva <b>{count(n, "huevo", "huevos")}</b>"
+    Rare(who) => "<b>{who}</b> incubó un Fénix"
+}
+
+synced var feed: [Say] = []
+
+on Players.entered |player, _| {
+    tell(player, Say.Eggs(n: 3))
+    feed.push(.Rare(who: player.DisplayName))
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Parent: gui) {
+        for line in feed {
+            TextLabel(Text: line)
+        }
+    }
+
+    let last = TextLabel(Parent: gui)
+    last.Text = Say.Eggs(n: 1)
+}

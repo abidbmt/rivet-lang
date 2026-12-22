@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from aim.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from aim.av, the client's part, at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 540 50 541 51 542 52 545 55 546 56 550 0", {"aim.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 540 50 541 51 542 52 545 55 546 56 550 0", {"aim.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -171,15 +171,15 @@ do
 	end
 end
 
-local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
-local remote_build = rivet_remotes:WaitForChild("build")
-local remote_input_Throwing_throw = rivet_remotes:WaitForChild("input Throwing.throw")
-local remote_input_Holding_beam = rivet_remotes:WaitForChild("input Holding.beam")
+local anvil_remotes = game:GetService("ReplicatedStorage"):WaitForChild("AnvilRemotes")
+local remote_build = anvil_remotes:WaitForChild("build")
+local remote_input_Throwing_throw = anvil_remotes:WaitForChild("input Throwing.throw")
+local remote_input_Holding_beam = anvil_remotes:WaitForChild("input Holding.beam")
 
-local rivet_touch_column: Frame? = nil
+local anvil_touch_column: Frame? = nil
 
-local function rivet_touch_button(text: string, binding: InputBinding)
-	local column = rivet_touch_column
+local function anvil_touch_button(text: string, binding: InputBinding)
+	local column = anvil_touch_column
 
 	if column == nil then
 		local input = game:GetService("UserInputService")
@@ -192,7 +192,7 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 		end
 
 		local screen = Instance.new("ScreenGui")
-		screen.Name = "Rivet touch"
+		screen.Name = "Anvil touch"
 		screen.ResetOnSpawn = false
 
 		screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
@@ -218,7 +218,7 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 		list.Parent = column
 		column.Parent = screen
 		screen.Parent = gui
-		rivet_touch_column = column
+		anvil_touch_column = column
 	end
 
 	local button = Instance.new("TextButton")
@@ -244,7 +244,7 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	binding.UIButton = button
 end
 
-local function rivet_input(name: string, actions: { any })
+local function anvil_input(name: string, actions: { any })
 	local context = Instance.new("InputContext")
 	context.Name = name
 
@@ -270,7 +270,7 @@ local function rivet_input(name: string, actions: { any })
 			local binding = Instance.new("InputBinding")
 			binding.Name = "Touch"
 			binding.Parent = action
-			task.spawn(rivet_touch_button, a[4], binding)
+			task.spawn(anvil_touch_button, a[4], binding)
 		end
 
 		action.Parent = context
@@ -322,12 +322,12 @@ local function rivet_input(name: string, actions: { any })
 	return context, out
 end
 
-local rivet_aim_input = game:GetService("UserInputService")
-local rivet_aim_taps = {}
+local anvil_aim_input = game:GetService("UserInputService")
+local anvil_aim_taps = {}
 
-local rivet_aim_dotted = false
+local anvil_aim_dotted = false
 
-local function rivet_aim_through(ray: Ray)
+local function anvil_aim_through(ray: Ray)
 	local params = RaycastParams.new()
 	local player = game:GetService("Players").LocalPlayer
 
@@ -346,24 +346,24 @@ local function rivet_aim_through(ray: Ray)
 	return { at = ray.Origin + ray.Direction * 1000, part = nil }
 end
 
-local function rivet_aim_now()
+local function anvil_aim_now()
 	local camera = workspace.CurrentCamera
 
-	if rivet_aim_input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
-		local mouse = rivet_aim_input:GetMouseLocation()
-		return rivet_aim_through(camera:ViewportPointToRay(mouse.X, mouse.Y))
+	if anvil_aim_input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		local mouse = anvil_aim_input:GetMouseLocation()
+		return anvil_aim_through(camera:ViewportPointToRay(mouse.X, mouse.Y))
 	end
 
 	local size = camera.ViewportSize
-	return rivet_aim_through(camera:ViewportPointToRay(size.X / 2, size.Y / 2))
+	return anvil_aim_through(camera:ViewportPointToRay(size.X / 2, size.Y / 2))
 end
 
-local function rivet_aim_dot()
-	if rivet_aim_dotted then
+local function anvil_aim_dot()
+	if anvil_aim_dotted then
 		return
 	end
 
-	rivet_aim_dotted = true
+	anvil_aim_dotted = true
 	local player = game:GetService("Players").LocalPlayer
 
 	local gui = player and player:WaitForChild("PlayerGui", math.huge)
@@ -373,14 +373,14 @@ local function rivet_aim_dot()
 	end
 
 	local screen = Instance.new("ScreenGui")
-	screen.Name = "Rivet aim"
+	screen.Name = "Anvil aim"
 	screen.ResetOnSpawn = false
 	screen.IgnoreGuiInset = true
 
-	screen.Enabled = rivet_aim_input.PreferredInput == Enum.PreferredInput.Gamepad
+	screen.Enabled = anvil_aim_input.PreferredInput == Enum.PreferredInput.Gamepad
 
-	rivet_aim_input:GetPropertyChangedSignal("PreferredInput"):Connect(function()
-		screen.Enabled = rivet_aim_input.PreferredInput == Enum.PreferredInput.Gamepad
+	anvil_aim_input:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		screen.Enabled = anvil_aim_input.PreferredInput == Enum.PreferredInput.Gamepad
 	end)
 
 	local dot = Instance.new("Frame")
@@ -400,7 +400,7 @@ local function rivet_aim_dot()
 	screen.Parent = gui
 end
 
-local function rivet_aims(context: InputContext, actions: { [string]: InputAction }, defs: { any })
+local function anvil_aims(context: InputContext, actions: { [string]: InputAction }, defs: { any })
 	local out = {}
 	local aims = {}
 
@@ -442,10 +442,10 @@ local function rivet_aims(context: InputContext, actions: { [string]: InputActio
 		table.insert(aims, aim)
 
 		action.Pressed:Connect(function()
-			local t = rivet_aim_taps[action]
-			rivet_aim_taps[action] = nil
+			local t = anvil_aim_taps[action]
+			anvil_aim_taps[action] = nil
 
-			local where = if t ~= nil and os.clock() - t[2] < 0.5 then t[1] else rivet_aim_now()
+			local where = if t ~= nil and os.clock() - t[2] < 0.5 then t[1] else anvil_aim_now()
 
 			for _, h in table.clone(list) do
 				if h[1].Connected then
@@ -477,7 +477,7 @@ local function rivet_aims(context: InputContext, actions: { [string]: InputActio
 		if text ~= nil then
 			task.spawn(function()
 				local holder = {}
-				rivet_touch_button(text, holder)
+				anvil_touch_button(text, holder)
 
 				aim.button = holder.UIButton
 
@@ -493,7 +493,7 @@ local function rivet_aims(context: InputContext, actions: { [string]: InputActio
 		end
 	end
 
-	rivet_aim_input.TouchTapInWorld:Connect(function(position: Vector2, processed: boolean)
+	anvil_aim_input.TouchTapInWorld:Connect(function(position: Vector2, processed: boolean)
 		local aim = picked or aims[1]
 
 		if processed or aim == nil or not context.Enabled or not aim.action.Enabled then
@@ -501,48 +501,48 @@ local function rivet_aims(context: InputContext, actions: { [string]: InputActio
 		end
 
 		local camera = workspace.CurrentCamera
-		rivet_aim_taps[aim.action] = { rivet_aim_through(camera:ScreenPointToRay(position.X, position.Y)), os.clock() }
+		anvil_aim_taps[aim.action] = { anvil_aim_through(camera:ScreenPointToRay(position.X, position.Y)), os.clock() }
 		aim.tap:Fire(true)
 		aim.tap:Fire(false)
 	end)
 
-	task.spawn(rivet_aim_dot)
+	task.spawn(anvil_aim_dot)
 	return out
 end
 
-local input_Throwing, input_Throwing_actions = rivet_input("Throwing", {
+local input_Throwing, input_Throwing_actions = anvil_input("Throwing", {
 	{ "throw", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, nil },
 	{ "duck", "Bool", { { KeyCode = Enum.KeyCode.E }, { KeyCode = Enum.KeyCode.ButtonX } }, "Duck" },
 })
 
-local input_Throwing_aims = rivet_aims(input_Throwing, input_Throwing_actions, {
+local input_Throwing_aims = anvil_aims(input_Throwing, input_Throwing_actions, {
 	{ "throw", nil, "presses", remote_input_Throwing_throw },
 })
 
-local input_Building, input_Building_actions = rivet_input("Building", {
+local input_Building, input_Building_actions = anvil_input("Building", {
 	{ "tower", "Bool", { { KeyCode = Enum.KeyCode.MouseLeftButton }, { KeyCode = Enum.KeyCode.ButtonR2 } }, nil },
 	{ "wall", "Bool", { { KeyCode = Enum.KeyCode.R }, { KeyCode = Enum.KeyCode.ButtonL2 } }, nil },
 })
 
-local input_Building_aims = rivet_aims(input_Building, input_Building_actions, {
+local input_Building_aims = anvil_aims(input_Building, input_Building_actions, {
 	{ "tower", "Tower" },
 	{ "wall", "Wall" },
 })
 
-local input_Holding, input_Holding_actions = rivet_input("Holding", {
+local input_Holding, input_Holding_actions = anvil_input("Holding", {
 	{ "beam", "Bool", { { KeyCode = Enum.KeyCode.F }, { KeyCode = Enum.KeyCode.ButtonL1 } }, nil },
 })
 
-local input_Holding_aims = rivet_aims(input_Holding, input_Holding_actions, {
+local input_Holding_aims = anvil_aims(input_Holding, input_Holding_actions, {
 	{ "beam", nil, "changes", remote_input_Holding_beam },
 })
 
 do
-	input_Building_aims.tower:Connect(rivet_thread("`on` at aim.rivet:51", function(aim: {any})
+	input_Building_aims.tower:Connect(anvil_thread("`on` at aim.av:51", function(aim: {any})
 		remote_build:FireServer(aim.at, true)
 	end, true))
 
-	input_Building_aims.wall:Connect(rivet_thread("`on` at aim.rivet:55", function(aim: {any})
+	input_Building_aims.wall:Connect(anvil_thread("`on` at aim.av:55", function(aim: {any})
 		remote_build:FireServer(aim.at, false)
 	end, true))
 end

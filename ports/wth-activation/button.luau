@@ -1,6 +1,6 @@
 -- The game's side, not the original's: a button pressed as the kit's Button script presses one
 -- (kit/scripts/Core/Gameplay/Button/init.luau, pressButton, with its sound, tween and glow left out), for every
--- part tagged "Button". The port writes the same at the end of activation.rivet.
+-- part tagged "Button". The port writes the same at the end of activation.av.
 
 local CollectionService = game:GetService("CollectionService")
 local Trove = trove.Trove

@@ -14,7 +14,7 @@
 //! ```
 //!
 //! A property is kept under the name the file gives it, which is the name
-//! the binary format uses too. A property of a type Rivet doesn't read is
+//! the binary format uses too. A property of a type Anvil doesn't read is
 //! left out and named.
 
 use std::collections::HashMap;
@@ -154,7 +154,7 @@ enum Prop {
     Ref(String),
 }
 
-/// A property's value, or none for a type Rivet doesn't read.
+/// A property's value, or none for a type Anvil doesn't read.
 fn value(p: &El, shared: &HashMap<String, usize>) -> Result<Option<Prop>, String> {
     let t = p.text.as_str();
     let v3 = |e: &El| -> Result<[f32; 3], String> { Ok([e.num("X")?, e.num("Y")?, e.num("Z")?]) };

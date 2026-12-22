@@ -1,6 +1,6 @@
 --!stand-in frames.luau
 -- Pain 47, rays: every library in the collection that casts a ray for a game (a gun that hits at
--- once, game 23's pebble, a line of sight), beside the same by hand and Rivet. Each version is a
+-- once, game 23's pebble, a line of sight), beside the same by hand and Anvil. Each version is a
 -- file in hits/rays/; it hands this file
 --   ray(from, to, shooter)   the first part met from `from` to `to`, and where, the shooter's body
 --                            left out; nothing when nothing is met
@@ -22,7 +22,7 @@ local Y = world.Y
 
 local names = {
 	"by hand: Raycast",
-	"Rivet",
+	"Anvil",
 	"tracer",
 	"Nevermore Raycaster",
 	"zycore",
@@ -30,7 +30,7 @@ local names = {
 }
 local files = {
 	["by hand: Raycast"] = "by-hand",
-	["Rivet"] = "rivet",
+	["Anvil"] = "anvil",
 	["tracer"] = "tracer",
 	["Nevermore Raycaster"] = "nevermore",
 	["zycore"] = "zycore",
@@ -54,9 +54,9 @@ for _, folder in { "rbxts_include", "node_modules" } do
 end
 
 local versions = {}
-local rivet_ok, rivet_err = pcall(require, Packages.Rivet)
-if not rivet_ok then
-	world.probe("Rivet", "the program loads", `no: {rivet_err}`)
+local anvil_ok, anvil_err = pcall(require, Packages.Anvil)
+if not anvil_ok then
+	world.probe("Anvil", "the program loads", `no: {anvil_err}`)
 end
 for _, name in running do
 	local ok, version = xpcall(function()

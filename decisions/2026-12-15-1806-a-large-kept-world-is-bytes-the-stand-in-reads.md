@@ -5,7 +5,7 @@
                expect(ServerStorage.FindFirstChild("ItemTable") != nil)
            }
 
-           -- rivet test: 20.7 s for three such tests, each skipped:
+           -- anvil test: 20.7 s for three such tests, each skipped:
            -- "the stand-in server has no BrickColor `361`, at ./kept.luau:110539"
   after:   -- the same test
 
@@ -13,7 +13,7 @@
                expect(ServerStorage.FindFirstChild("ItemTable") != nil)
            }
 
-           -- rivet test: 2.7 s for the three, each passing; with --roblox, 3 of 3 on Roblox 0.751
+           -- anvil test: 2.7 s for the three, each passing; with --roblox, 3 of 3 on Roblox 0.751
   why:     PR 241 made each instance of the kept world with a line of Luau per property:
            45 MB of Luau for Miner's Haven, 4.9 s a test to compile and 2 more to run. The world is
            now written once a run as bytes (standin::kept_luau): each different property and value

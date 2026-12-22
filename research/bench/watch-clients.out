@@ -6,7 +6,7 @@ WindowsStudio64 2026-12-15T10:55Z {"version":"0.750.0.7502041","clientVersionUpl
 WindowsPlayer 2026-12-15T10:55Z {"version":"0.750.0.7502041","clientVersionUpload":"version-70bb79661b974de9","bootstrapperVersion":""}
 MacPlayer 2026-12-15T11:00Z {"version":"0.750.0.7502041","clientVersionUpload":"version-9dfb6a41b3924b16","bootstrapperVersion":""}
 MacStudio 2026-12-15T11:00Z {"version":"0.750.0.7502041","clientVersionUpload":"version-ed98e7d3e6014219","bootstrapperVersion":""}
-# rivet test examples/orchard --roblox, 2026-12-15, timed with date: 55.5 s
+# anvil test examples/orchard --roblox, 2026-12-15, timed with date: 55.5 s
 ok    a pie takes three apples, two pears and a plum
 ok    a basket sells its pies first, then the fruit left over
 ok    a basket holds 24

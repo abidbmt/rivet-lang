@@ -1,12 +1,12 @@
-limit.rivet:7:39: warning: `ability` is never read
+limit.av:7:39: warning: `ability` is never read
   7 | server remote fn cast(player: Player, ability: Ability, at: Vector3) {
     |                                       ^^^^^^^
    help: take it out of `cast` and its calls, or call it `_ability` if `cast` must take it
-limit.rivet:21:55: warning: `motto` is never read
+limit.av:21:55: warning: `motto` is never read
   21 | server remote fn rename(player: Player, name: string, motto: string?, title: string?) {
      |                                                       ^^^^^
     help: take it out of `rename` and its calls, or call it `_motto` if `rename` must take it
-limit.rivet:21:71: warning: `title` is never read
+limit.av:21:71: warning: `title` is never read
   21 | server remote fn rename(player: Player, name: string, motto: string?, title: string?) {
      |                                                                       ^^^^^
     help: take it out of `rename` and its calls, or call it `_title` if `rename` must take it

@@ -2,8 +2,8 @@
 
 Enemies walk a path toward the base, in five waves. Players spend coins on turrets, which shoot the
 first enemy in range and stun it, and on walls, which enemies stop to hit. A kill pays 2 coins and a
-wave held pays 10. Coins and the best wave are saved between visits. About 390 lines of Rivet, in
-[main.rivet](main.rivet).
+wave held pays 10. Coins and the best wave are saved between visits. About 390 lines of Anvil, in
+[main.av](main.av).
 
 ```sh
 cd compiler
@@ -25,8 +25,8 @@ The pains it removes (plan.md):
 11. **A client can send a remote anything.** The server hears each press of `Placing.turret` and
    `Placing.wall` itself, with where the player aimed, and drops a press whose point is not a finite
    `Vector3` before a handler runs.
-12. **Remote names are strings.** Rivet makes the RemoteEvent each press comes through, and
-   `tell(player, text)`, from Rivet's framework, is a client remote called as a function. A typo is
+12. **Remote names are strings.** Anvil makes the RemoteEvent each press comes through, and
+   `tell(player, text)`, from Anvil's framework, is a client remote called as a function. A typo is
    a compile error.
 14. **Calling the wrong side fails at run time.** `HINT` lives on the client; using it in the
    server's code is a compile error.

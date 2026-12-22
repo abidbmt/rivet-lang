@@ -17,23 +17,23 @@ What its kind's makers struggled with came first:
 
 ## Where the port is
 
-`rivet convert game/build.project.json examples/traitor` wrote it, in 17 seconds:
+`anvil convert game/build.project.json examples/traitor` wrote it, in 17 seconds:
 
-- [main.rivet](main.rivet) starts the server: each module Traitor's own server script required,
+- [main.av](main.av) starts the server: each module Traitor's own server script required,
   `use "@game/..."`, in its order.
 - `place/` holds the rest as the original has it: 459 Luau files, the maps as `.rbxm`, the models,
   sounds and screens as `.rbxmx`, and each service's settings (`place/Workspace.rbxmx`: gravity 50,
   and streaming off, since Traitor's code reads the whole map at once).
 
-- [fall_damage.rivet](fall_damage.rivet) is the first part in Rivet: Traitor!'s
+- [fall_damage.av](fall_damage.av) is the first part in Anvil: Traitor!'s
   `ServerScriptService/Character/FallDamage.luau`, over the kept `RoundHandler`, whose rounds and
-  participants Rivet reads with the types `ReplicatedStorage/API/Types.luau` gives them.
+  participants Anvil reads with the types `ReplicatedStorage/API/Types.luau` gives them.
 
-On a real server of the check place, `require(ServerScriptService.Rivet.main)` starts all of it:
+On a real server of the check place, `require(ServerScriptService.Anvil.main)` starts all of it:
 the map loads and the round waits in Preparing for players. A Luau execution task makes no
 `TextChatService.TextChannels`, which a live server makes, so a check makes them first.
 
-Next: each part rewritten in Rivet, by the pains it hits, starting with the round and its states,
+Next: each part rewritten in Anvil, by the pains it hits, starting with the round and its states,
 hits (pain 68) and what runs every frame (pain 69); then played by the owner against the original.
 
 Its sounds are uploaded by Traitor's maker: a place in another game can't play them until they are

@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from tree-names.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from tree-names.av, the client's part, at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 309 62 312 63 316 66 317 67 318 68 321 66 325 0", {"tree-names.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 309 62 312 63 316 66 317 67 318 68 321 66 325 0", {"tree-names.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -171,9 +171,9 @@ do
 	end
 end
 
-local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
-local remote_show_coins = rivet_remotes:WaitForChild("show_coins")
-local rivet_pack, rivet_unpack = {}, {}
+local anvil_remotes = game:GetService("ReplicatedStorage"):WaitForChild("AnvilRemotes")
+local remote_show_coins = anvil_remotes:WaitForChild("show_coins")
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -298,7 +298,7 @@ do
 		return nil, at
 	end
 
-	function rivet_unpack.show_coins(b, x)
+	function anvil_unpack.show_coins(b, x)
 		local len, at = buffer.len(b), 0
 		local a1
 		a1, at = readint(b, at, len)
@@ -318,8 +318,8 @@ local function show_coins(n: number)
 	hud.Enabled = n > 0
 end
 
-remote_show_coins.OnClientEvent:Connect(rivet_thread("remote `show_coins`", function(...)
-	show_coins(rivet_unpack.show_coins(...))
+remote_show_coins.OnClientEvent:Connect(anvil_thread("remote `show_coins`", function(...)
+	show_coins(anvil_unpack.show_coins(...))
 end, true))
 
 return nil

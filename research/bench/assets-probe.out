@@ -1,8 +1,8 @@
 # python3 research/scripts/assets_probe.py research/out/assets-each.tsv /tmp/rc/repos . K 7, for K in 1..7, each run by tools/roblox-run.py on 2026-12-15
 Roblox 0.751.0.7511587
-asset | rivet | clocktower, timber | 10128760939 | wants audio | Audio
-asset | rivet | tests/roblox/assets | 86471768414552 | wants image | Image
-asset | rivet | timber | 9125407239 | wants audio | Audio
+asset | anvil | clocktower, timber | 10128760939 | wants audio | Audio
+asset | anvil | tests/roblox/assets | 86471768414552 | wants image | Image
+asset | anvil | timber | 9125407239 | wants audio | Audio
 asset | tool | Asphalt: EgoMoose_photobooth-plugin | 101503849351065 | wants any | Image
 asset | tool | Asphalt: EgoMoose_rbx-react-studio-properties | 103002431457407 | wants any | Image
 asset | tool | Tarmac: TenebrisNoctua_FusionFoundation | 104435217212956 | wants any | Image
@@ -329,8 +329,8 @@ asset | collection | evilbocchi_ejt | 97856941704383 | wants image | Image
 asset | collection | evilbocchi_ejt | 98931466798671 | wants image | Image
 part 1: asked 327 times; middle 50 ms, slowest 2017 ms
 Roblox 0.751.0.7511587
-asset | rivet | timber | 507768375 | wants animation | Animation
-asset | rivet | timber | 9114769979 | wants audio | Audio
+asset | anvil | timber | 507768375 | wants animation | Animation
+asset | anvil | timber | 9114769979 | wants audio | Audio
 asset | tool | Tungsten: pwnwrkz_tungsten | 0 | wants any | error: MarketplaceService:GetProductInfo() 0 is not a valid assetId
 asset | tool | Tarmac: kaan650_vide-foundation | 101632673592640 | wants any | Image
 asset | tool | Tarmac: TenebrisNoctua_FusionFoundation | 103093448687588 | wants any | Image
@@ -658,8 +658,8 @@ asset | collection | Skekdog_Traitor | 9788624116 | wants mesh | Mesh
 asset | collection | MaximumADHD_Super-Nostalgia-Zone | 989514407 | wants image | Image
 part 2: asked 327 times; middle 50 ms, slowest 2000 ms
 Roblox 0.751.0.7511587
-asset | rivet | timber | 522635514 | wants animation | Animation
-asset | rivet | timber | 9116971178 | wants audio | Audio
+asset | anvil | timber | 522635514 | wants animation | Animation
+asset | anvil | timber | 9116971178 | wants audio | Audio
 asset | tool | Asphalt: EgoMoose_photobooth-plugin | 100461662806914 | wants any | Image
 asset | tool | Tarmac: kaan650_vide-foundation | 101673569963004 | wants any | Image
 asset | tool | Tarmac: TenebrisNoctua_FusionFoundation | 103226872211704 | wants any | Image
@@ -987,8 +987,8 @@ asset | collection | evilbocchi_ejt | 98105836657327 | wants image | Image
 asset | collection | omarcoaraujo_backstage | 99132688182977 | wants image | Image
 part 3: asked 327 times; middle 33 ms, slowest 2017 ms
 Roblox 0.751.0.7511587
-asset | rivet | timber | 616158929 | wants animation | Animation
-asset | rivet | timber | 9120262423 | wants audio | Audio
+asset | anvil | timber | 616158929 | wants animation | Animation
+asset | anvil | timber | 9120262423 | wants audio | Audio
 asset | tool | Tarmac: TenebrisNoctua_FusionFoundation | 100521638291530 | wants any | Image
 asset | tool | Tarmac: TenebrisNoctua_FusionFoundation | 101899765907507 | wants any | Image
 asset | tool | Tarmac: kaan650_vide-foundation | 103509674674135 | wants any | Image
@@ -1316,8 +1316,8 @@ asset | collection | PepeElToro41_ui-labs | 98515959792894 | wants image | Image
 asset | collection | devmarissa_rbxsync | 99625725727957 | wants image | Image
 part 4: asked 327 times; middle 34 ms, slowest 2017 ms
 Roblox 0.751.0.7511587
-asset | rivet | timber | 616163682 | wants animation | Animation
-asset | rivet | timber | 9120811299 | wants audio | Audio
+asset | anvil | timber | 616163682 | wants animation | Animation
+asset | anvil | timber | 9120811299 | wants audio | Audio
 asset | tool | Tarmac: TenebrisNoctua_FusionFoundation | 100832621895709 | wants any | Image
 asset | tool | Asphalt: EgoMoose_photobooth-plugin | 102210530202083 | wants any | Image
 asset | tool | Asphalt: EgoMoose_photobooth-plugin | 103913869274107 | wants any | Image
@@ -1645,8 +1645,8 @@ asset | collection | evilbocchi_ejt | 98624028213167 | wants image | Image
 asset | collection | evilbocchi_ejt | 99692070590464 | wants image | Image
 part 5: asked 327 times; middle 34 ms, slowest 2000 ms
 Roblox 0.751.0.7511587
-asset | rivet | timber | 616168032 | wants animation | Animation
-asset | rivet | timber | 9120871244 | wants audio | Audio
+asset | anvil | timber | 616168032 | wants animation | Animation
+asset | anvil | timber | 9120871244 | wants audio | Audio
 asset | tool | Asphalt: EgoMoose_photobooth-plugin | 100945801022994 | wants any | Image
 asset | tool | Tarmac: kaan650_vide-foundation | 102325984122809 | wants any | Image
 asset | tool | Tarmac: kaan650_vide-foundation | 104275552148887 | wants any | Image
@@ -1974,8 +1974,8 @@ asset | collection | Skekdog_Traitor | 98905989782853 | wants audio | Audio
 asset | collection | berezaa_vesteria | 997701190 | wants audio | Audio
 part 6: asked 327 times; middle 33 ms, slowest 2017 ms
 Roblox 0.751.0.7511587
-asset | rivet | tests/roblox/assets | 75946704103621 | wants audio | Audio
-asset | rivet | timber | 9120972444 | wants audio | Audio
+asset | anvil | tests/roblox/assets | 75946704103621 | wants audio | Audio
+asset | anvil | timber | 9120972444 | wants audio | Audio
 asset | tool | Tarmac: kaan650_vide-foundation | 101231333755276 | wants any | Image
 asset | tool | Tarmac: kaan650_vide-foundation | 102565023477148 | wants any | Image
 asset | tool | Tarmac: kaan650_vide-foundation | 104410691981796 | wants any | Image

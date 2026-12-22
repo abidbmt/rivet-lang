@@ -1,4 +1,4 @@
-//! `rivet dev` run as the owner runs it, with this test as Rivet's Studio
+//! `anvil dev` run as the owner runs it, with this test as Anvil's Studio
 //! plugin: it asks on HTTP as the plugin asks, and checks each build it gets.
 //! `tests/roblox/sync.py` puts the same builds into a place on real Roblox
 //! with the plugin's own code.
@@ -10,8 +10,8 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
-use rivet::json::Json;
-use rivet::place::{Dom, Value};
+use anvil::json::Json;
+use anvil::place::{Dom, Value};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -32,7 +32,7 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
-/// Stops `rivet dev` however the test ends.
+/// Stops `anvil dev` however the test ends.
 struct Running(std::process::Child);
 
 impl Drop for Running {
@@ -42,7 +42,7 @@ impl Drop for Running {
     }
 }
 
-/// What `rivet dev` printed, a line at a time.
+/// What `anvil dev` printed, a line at a time.
 struct Output {
     lines: Receiver<String>,
     seen: String,
@@ -63,7 +63,7 @@ impl Output {
                     }
                 }
                 Err(_) => panic!(
-                    "no line with `{what}` from rivet dev; it printed:\n{}",
+                    "no line with `{what}` from anvil dev; it printed:\n{}",
                     self.seen
                 ),
             }
@@ -88,7 +88,7 @@ fn ask(port: u16, method: &str, path: &str, body: &str) -> (u16, String) {
 }
 
 fn json(text: &str) -> Json {
-    rivet::json::parse(text).unwrap_or_else(|e| panic!("{e}: {text}"))
+    anvil::json::parse(text).unwrap_or_else(|e| panic!("{e}: {text}"))
 }
 
 fn unbase64(text: &str) -> Vec<u8> {
@@ -130,37 +130,37 @@ fn source(model: &Dom, path: &[&str]) -> String {
 fn base64_reads_back() {
     for text in ["", "a", "ab", "abc", "abcd", "any carnal pleasure."] {
         assert_eq!(
-            unbase64(&rivet::sync::base64(text.as_bytes())),
+            unbase64(&anvil::sync::base64(text.as_bytes())),
             text.as_bytes()
         );
     }
-    assert_eq!(rivet::sync::base64(b"Man"), "TWFu");
-    assert_eq!(rivet::sync::base64(b"Ma"), "TWE=");
-    assert_eq!(rivet::sync::base64(b"M"), "TQ==");
+    assert_eq!(anvil::sync::base64(b"Man"), "TWFu");
+    assert_eq!(anvil::sync::base64(b"Ma"), "TWE=");
+    assert_eq!(anvil::sync::base64(b"M"), "TQ==");
 }
 
 /// The plugin's file is one Script holding the plugin, which compiles.
 #[test]
 fn the_plugin_is_one_script_that_compiles() {
-    let model = Dom::read(&rivet::sync::plugin_model().unwrap()).unwrap();
+    let model = Dom::read(&anvil::sync::plugin_model().unwrap()).unwrap();
     assert_eq!(model.roots.len(), 1);
     let script = &model.instances[model.roots[0]];
     assert_eq!(
         (script.class.as_str(), script.name().as_str()),
-        ("Script", "Rivet")
+        ("Script", "Anvil")
     );
     assert!(
-        rivet::sync::PLUGIN_SOURCE.contains(&format!("local PROTOCOL = {}", rivet::sync::PROTOCOL))
+        anvil::sync::PLUGIN_SOURCE.contains(&format!("local PROTOCOL = {}", anvil::sync::PROTOCOL))
     );
-    let ports = rivet::sync::PORTS;
-    assert!(rivet::sync::PLUGIN_SOURCE.contains(&format!("local FIRST_PORT = {}", ports.start())));
-    assert!(rivet::sync::PLUGIN_SOURCE.contains(&format!("local LAST_PORT = {}", ports.end())));
-    let Some(luau) = std::env::var_os("RIVET_LUAU") else {
+    let ports = anvil::sync::PORTS;
+    assert!(anvil::sync::PLUGIN_SOURCE.contains(&format!("local FIRST_PORT = {}", ports.start())));
+    assert!(anvil::sync::PLUGIN_SOURCE.contains(&format!("local LAST_PORT = {}", ports.end())));
+    let Some(luau) = std::env::var_os("ANVIL_LUAU") else {
         return;
     };
     let compile = Path::new(&luau).with_file_name("luau-compile");
-    let file = std::env::temp_dir().join(format!("rivet-plugin-{}.luau", std::process::id()));
-    std::fs::write(&file, rivet::sync::PLUGIN_SOURCE).unwrap();
+    let file = std::env::temp_dir().join(format!("anvil-plugin-{}.luau", std::process::id()));
+    std::fs::write(&file, anvil::sync::PLUGIN_SOURCE).unwrap();
     let out = Command::new(compile)
         .arg("--text")
         .arg(&file)
@@ -174,22 +174,22 @@ fn the_plugin_is_one_script_that_compiles() {
     let _ = std::fs::remove_file(&file);
 }
 
-/// `rivet dev` on a copy of Beacons: it puts the plugin in, makes the place,
+/// `anvil dev` on a copy of Beacons: it puts the plugin in, makes the place,
 /// and serves each build; a save reaches the plugin as a new build, a mistake
 /// as its errors with the last good build kept, and the fix as a build again.
-/// What the plugin says back, `rivet dev` prints.
+/// What the plugin says back, `anvil dev` prints.
 #[test]
 fn dev_sends_each_build_to_studio() {
-    let top = std::env::temp_dir().join(format!("rivet-dev-{}", std::process::id()));
+    let top = std::env::temp_dir().join(format!("anvil-dev-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&top);
     let tmp = top.join("beacons");
     copy(&root().join("examples/beacons"), &tmp);
     let plugins = top.join("Plugins");
     let mut child = Running(
-        Command::new(env!("CARGO_BIN_EXE_rivet"))
+        Command::new(env!("CARGO_BIN_EXE_anvil"))
             .arg("dev")
             .arg(&tmp)
-            .env("RIVET_PLUGINS_DIR", &plugins)
+            .env("ANVIL_PLUGINS_DIR", &plugins)
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
@@ -208,8 +208,8 @@ fn dev_sends_each_build_to_studio() {
         lines,
         seen: String::new(),
     };
-    out.wait_for("put Rivet's Studio plugin in");
-    assert!(plugins.join(rivet::sync::PLUGIN_FILE).is_file());
+    out.wait_for("put Anvil's Studio plugin in");
+    assert!(plugins.join(anvil::sync::PLUGIN_FILE).is_file());
     out.wait_for("built beacons");
     out.wait_for("made ");
     assert!(tmp.join("build/place.rbxl").is_file());
@@ -223,16 +223,16 @@ fn dev_sends_each_build_to_studio() {
         .unwrap()
         .parse()
         .unwrap();
-    assert!(rivet::sync::PORTS.contains(&port));
+    assert!(anvil::sync::PORTS.contains(&port));
     out.wait_for("watching");
 
-    let (status, info) = ask(port, "GET", "/rivet", "");
+    let (status, info) = ask(port, "GET", "/anvil", "");
     let info = json(&info);
     assert_eq!(status, 200);
     assert_eq!(info.get_str("game"), Some("beacons"));
     assert_eq!(
         info.at("protocol").num(),
-        Some(rivet::sync::PROTOCOL as f64)
+        Some(anvil::sync::PROTOCOL as f64)
     );
 
     // The first ask: build 1, whole.
@@ -245,21 +245,21 @@ fn dev_sends_each_build_to_studio() {
     assert_eq!(first.get_str("authority"), Some("automatic"));
     assert!(first.get("error").is_none());
     let model = Dom::read(&unbase64(first.get_str("model").unwrap())).unwrap();
-    let main = source(&model, &["1", "Rivet", "main"]);
+    let main = source(&model, &["1", "Anvil", "main"]);
     assert_eq!(
         main,
         std::fs::read_to_string(tmp.join("build/luau/main.luau")).unwrap()
     );
     // The start scripts sent are those that let the plugin restart a playtest.
     assert_eq!(
-        source(&model, &["1", "Rivet", "start"]),
-        rivet::sync::LIVE_START
+        source(&model, &["1", "Anvil", "start"]),
+        anvil::sync::LIVE_START
     );
     assert_eq!(
-        source(&model, &["2", "Rivet", "start"]),
-        rivet::sync::LIVE_CLIENT_START
+        source(&model, &["2", "Anvil", "start"]),
+        anvil::sync::LIVE_CLIENT_START
     );
-    let client = source(&model, &["2", "Rivet", "client"]);
+    let client = source(&model, &["2", "Anvil", "client"]);
     assert_eq!(
         client,
         std::fs::read_to_string(tmp.join("build/luau/client.luau")).unwrap()
@@ -270,11 +270,11 @@ fn dev_sends_each_build_to_studio() {
         .iter()
         .map(|p| p.arr().iter().map(|n| n.str().unwrap()).collect())
         .collect();
-    assert_eq!(owns[0], ["ServerScriptService", "Rivet"]);
-    assert_eq!(owns[1], ["StarterPlayer", "StarterPlayerScripts", "Rivet"]);
+    assert_eq!(owns[0], ["ServerScriptService", "Anvil"]);
+    assert_eq!(owns[1], ["StarterPlayer", "StarterPlayerScripts", "Anvil"]);
 
     // A line changes: build 2, with the new line in the server's script.
-    let arena = tmp.join("arena.rivet");
+    let arena = tmp.join("arena.av");
     let text = std::fs::read_to_string(&arena).unwrap();
     assert!(text.contains("let BASE_X = 130"));
     std::fs::write(
@@ -288,9 +288,9 @@ fn dev_sends_each_build_to_studio() {
     let second = json(&second);
     assert_eq!(second.at("good").num(), Some(2.0));
     let model = Dom::read(&unbase64(second.get_str("model").unwrap())).unwrap();
-    let changed = source(&model, &["1", "Rivet", "main"]);
+    let changed = source(&model, &["1", "Anvil", "main"]);
     assert!(changed.contains("9371") && !main.contains("9371"));
-    assert_eq!(source(&model, &["2", "Rivet", "client"]), client);
+    assert_eq!(source(&model, &["2", "Anvil", "client"]), client);
 
     // A mistake: its errors, and no model, since the plugin has build 2.
     std::fs::write(&arena, format!("{text}\nlet = 3\n")).unwrap();
@@ -300,7 +300,7 @@ fn dev_sends_each_build_to_studio() {
     assert_eq!(third.at("version").num(), Some(3.0));
     assert_eq!(third.at("good").num(), Some(2.0));
     assert!(third.get("model").is_none());
-    assert!(third.get_str("error").unwrap().contains("arena.rivet"));
+    assert!(third.get_str("error").unwrap().contains("arena.av"));
     // A place that asks afresh still gets the last good build, beside the errors.
     let (_, fresh) = ask(port, "GET", "/sync?after=0&good=0&place=Other", "");
     let fresh = json(&fresh);
@@ -315,17 +315,17 @@ fn dev_sends_each_build_to_studio() {
     assert_eq!(fourth.at("good").num(), Some(4.0));
     assert!(fourth.get("error").is_none());
     let model = Dom::read(&unbase64(fourth.get_str("model").unwrap())).unwrap();
-    assert_eq!(source(&model, &["1", "Rivet", "main"]), main);
+    assert_eq!(source(&model, &["1", "Anvil", "main"]), main);
 
-    // What the plugin did, `rivet dev` says.
-    let said = r#"{"version":4,"place":"My Place","said":"1 script changed","ms":3,"edited":["ServerScriptService.Rivet.main"]}"#;
+    // What the plugin did, `anvil dev` says.
+    let said = r#"{"version":4,"place":"My Place","said":"1 script changed","ms":3,"edited":["ServerScriptService.Anvil.main"]}"#;
     assert_eq!(ask(port, "POST", "/synced", said).0, 200);
     let line = out.wait_for("Studio has build 4");
     assert_eq!(
         line,
         "Studio has build 4 in My Place: 1 script changed (3 ms)"
     );
-    out.wait_for("ServerScriptService.Rivet.main was changed in Studio");
+    out.wait_for("ServerScriptService.Anvil.main was changed in Studio");
     assert_eq!(ask(port, "GET", "/nothing", "").0, 404);
     drop(child);
     let _ = std::fs::remove_dir_all(&top);
@@ -334,8 +334,8 @@ fn dev_sends_each_build_to_studio() {
 /// A model as Studio serializes one: a Model holding a Part at `x`.
 fn map_model(x: f32) -> String {
     let mut dom = Dom::default();
-    let map = dom.add(rivet::place::Instance::new("Model", "Map"), None);
-    let mut part = rivet::place::Instance::new("Part", "Floor");
+    let map = dom.add(anvil::place::Instance::new("Model", "Map"), None);
+    let mut part = anvil::place::Instance::new("Part", "Floor");
     part.set("Anchored", Value::Bool(true));
     part.set(
         "CFrame",
@@ -347,25 +347,25 @@ fn map_model(x: f32) -> String {
     );
     part.set("size", Value::Vector3([64., 1., 64.]));
     dom.add(part, Some(map));
-    rivet::sync::base64(&dom.write().unwrap())
+    anvil::sync::base64(&dom.write().unwrap())
 }
 
 /// What Studio builds, both ways: Keep in Studio writes `place/Workspace/
 /// Map.rbxmx`; the next build sends it whole, with the hash the plugin was
 /// told, so Studio's copy stays; a part moved in Studio changes one line of
 /// the file; the file changed on disk is a new hash, which Studio takes; and
-/// `rivet place` puts it in the place.
+/// `anvil place` puts it in the place.
 #[test]
 fn dev_keeps_what_studio_builds() {
-    let top = std::env::temp_dir().join(format!("rivet-keep-{}", std::process::id()));
+    let top = std::env::temp_dir().join(format!("anvil-keep-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&top);
     let tmp = top.join("hello");
     copy(&root().join("examples/hello"), &tmp);
     let mut child = Running(
-        Command::new(env!("CARGO_BIN_EXE_rivet"))
+        Command::new(env!("CARGO_BIN_EXE_anvil"))
             .arg("dev")
             .arg(&tmp)
-            .env("RIVET_PLUGINS_DIR", top.join("Plugins"))
+            .env("ANVIL_PLUGINS_DIR", top.join("Plugins"))
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
@@ -501,7 +501,7 @@ fn dev_keeps_what_studio_builds() {
     );
     drop(child);
 
-    let place = rivet::project::place(&tmp, rivet::optimize::Level::O1, None, false).unwrap();
+    let place = anvil::project::place(&tmp, anvil::optimize::Level::O1, None, false).unwrap();
     let place = Dom::read(&std::fs::read(place.place).unwrap()).unwrap();
     let workspace = place.child_of_class(None, "Workspace").unwrap();
     let map = place.child(Some(workspace), "Map").unwrap();
@@ -513,9 +513,9 @@ fn dev_keeps_what_studio_builds() {
     let _ = std::fs::remove_dir_all(&top);
 }
 
-/// `rivet` started with its output read a line at a time.
+/// `anvil` started with its output read a line at a time.
 fn start(args: &[&str], dir: &Path, envs: &[(&str, &Path)]) -> (Running, Output) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rivet"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_anvil"));
     cmd.args(args)
         .arg(dir)
         .stdout(Stdio::piped())
@@ -542,15 +542,15 @@ fn start(args: &[&str], dir: &Path, envs: &[(&str, &Path)]) -> (Running, Output)
     )
 }
 
-/// `rivet play` with no Studio that has the place: it opens Studio on the
+/// `anvil play` with no Studio that has the place: it opens Studio on the
 /// place, here a stand-in program that writes down how it was started, and
 /// the first place to ask gets the playtest. Studio's output comes back with
-/// Rivet's lines; a second `rivet play` asks the first for another
+/// Anvil's lines; a second `anvil play` asks the first for another
 /// playtest, and prints the output too.
 #[cfg(unix)]
 #[test]
-fn play_opens_studio_and_names_rivet_lines_in_its_output() {
-    let top = std::env::temp_dir().join(format!("rivet-play-{}", std::process::id()));
+fn play_opens_studio_and_names_anvil_lines_in_its_output() {
+    let top = std::env::temp_dir().join(format!("anvil-play-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&top);
     let tmp = top.join("lanterns");
     copy(&root().join("examples/lanterns"), &tmp);
@@ -565,8 +565,8 @@ fn play_opens_studio_and_names_rivet_lines_in_its_output() {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(&studio, std::fs::Permissions::from_mode(0o755)).unwrap();
     let envs = [
-        ("RIVET_PLUGINS_DIR", plugins.as_path()),
-        ("RIVET_STUDIO", studio.as_path()),
+        ("ANVIL_PLUGINS_DIR", plugins.as_path()),
+        ("ANVIL_STUDIO", studio.as_path()),
     ];
     let (_first, mut out) = start(&["play"], &tmp, &envs);
     let line = out.wait_for("syncing with Studio on 127.0.0.1:");
@@ -601,26 +601,26 @@ fn play_opens_studio_and_names_rivet_lines_in_its_output() {
     assert!(json(&other).get("play").is_none());
 
     // The playtest's server stops on a line of the game's Luau.
-    let map = rivet::linemap::LineMap::from_json(
+    let map = anvil::linemap::LineMap::from_json(
         &std::fs::read_to_string(tmp.join("build/luau/main.luau.map")).unwrap(),
     )
     .unwrap();
     let luau = map.lines.iter().position(|&l| l > 0).unwrap() as u32 + 1;
-    let rivet_line = map.place(map.rivet_line(luau).unwrap());
-    assert!(rivet_line.contains(".rivet:"), "{rivet_line}");
+    let anvil_line = map.place(map.anvil_line(luau).unwrap());
+    assert!(anvil_line.contains(".av:"), "{anvil_line}");
     let sent = format!(
-        r#"{{"side":"server","lines":[{{"text":"hello","kind":"MessageOutput"}},{{"text":"ServerScriptService.Rivet.main:{luau}: attempt to index nil","kind":"MessageError"}}]}}"#
+        r#"{{"side":"server","lines":[{{"text":"hello","kind":"MessageOutput"}},{{"text":"ServerScriptService.Anvil.main:{luau}: attempt to index nil","kind":"MessageError"}}]}}"#
     );
     assert_eq!(ask(port, "POST", "/output", &sent).0, 200);
     assert_eq!(out.wait_for("[server] hello"), "[server] hello");
     assert_eq!(
         out.wait_for("attempt to index nil"),
-        format!("[server] error: {rivet_line}: attempt to index nil")
+        format!("[server] error: {anvil_line}: attempt to index nil")
     );
 
-    // A second `rivet play` asks the first, and follows the output.
+    // A second `anvil play` asks the first, and follows the output.
     let (_second, mut out2) = start(&["play"], &tmp, &envs);
-    out2.wait_for("asked the rivet dev on 127.0.0.1");
+    out2.wait_for("asked the anvil dev on 127.0.0.1");
     let (_, again) = ask(port, "GET", "/sync?after=1&good=1&place=lanterns", "");
     assert_eq!(json(&again).at("play").num(), Some(2.0));
     let sent = r#"{"side":"client","lines":[{"text":"a lantern lit","kind":"MessageWarning"}]}"#;
@@ -633,14 +633,14 @@ fn play_opens_studio_and_names_rivet_lines_in_its_output() {
     let _ = std::fs::remove_dir_all(&top);
 }
 
-/// `rivet dev` on a game whose sound and image are files not uploaded yet:
+/// `anvil dev` on a game whose sound and image are files not uploaded yet:
 /// it copies each into Studio's content folder, here a folder of the test's,
 /// and the build it sends to Studio shows each from there, while the build
-/// `rivet place` and `rivet publish` make has no such path. The warning that
+/// `anvil place` and `anvil publish` make has no such path. The warning that
 /// each isn't on Roblox yet stays.
 #[test]
 fn dev_shows_files_not_uploaded_from_studios_content_folder() {
-    let top = std::env::temp_dir().join(format!("rivet-dev-files-{}", std::process::id()));
+    let top = std::env::temp_dir().join(format!("anvil-dev-files-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&top);
     let tmp = top.join("Bell Tower");
     copy(&root().join("tests/roblox/assets"), &tmp);
@@ -650,13 +650,13 @@ fn dev_shows_files_not_uploaded_from_studios_content_folder() {
         &["dev"],
         &tmp,
         &[
-            ("RIVET_PLUGINS_DIR", &top.join("Plugins")),
-            ("RIVET_STUDIO_CONTENT", &content),
+            ("ANVIL_PLUGINS_DIR", &top.join("Plugins")),
+            ("ANVIL_STUDIO_CONTENT", &content),
         ],
     );
     out.wait_for("`sounds/chime.wav` isn't on Roblox yet");
-    out.wait_for("in Studio before it is uploaded: rbxasset://rivet/bell-tower/sounds/chime.wav");
-    out.wait_for("in Studio before it is uploaded: rbxasset://rivet/bell-tower/images/coin.png");
+    out.wait_for("in Studio before it is uploaded: rbxasset://anvil/bell-tower/sounds/chime.wav");
+    out.wait_for("in Studio before it is uploaded: rbxasset://anvil/bell-tower/images/coin.png");
     out.wait_for("built Bell Tower");
     let line = out.wait_for("syncing with Studio on 127.0.0.1:");
     let port: u16 = line
@@ -670,25 +670,25 @@ fn dev_shows_files_not_uploaded_from_studios_content_folder() {
         .unwrap();
     for file in ["sounds/chime.wav", "images/coin.png"] {
         assert_eq!(
-            std::fs::read(content.join("rivet/bell-tower").join(file)).unwrap(),
+            std::fs::read(content.join("anvil/bell-tower").join(file)).unwrap(),
             std::fs::read(tmp.join(file)).unwrap()
         );
     }
     let (_, first) = ask(port, "GET", "/sync?after=0&good=0&place=Bell", "");
     let first = json(&first);
     let model = Dom::read(&unbase64(first.get_str("model").unwrap())).unwrap();
-    let main = source(&model, &["1", "Rivet", "main"]);
+    let main = source(&model, &["1", "Anvil", "main"]);
     assert!(
-        main.contains("\"rbxasset://rivet/bell-tower/images/coin.png\""),
+        main.contains("\"rbxasset://anvil/bell-tower/images/coin.png\""),
         "{main}"
     );
-    assert!(main.contains("\"rbxasset://rivet/bell-tower/sounds/chime.wav\""));
+    assert!(main.contains("\"rbxasset://anvil/bell-tower/sounds/chime.wav\""));
     drop(child);
 
     // The build for a place to publish shows nothing from Studio's folder.
-    let built = rivet::project::build(&tmp, rivet::optimize::Level::O1).unwrap();
+    let built = anvil::project::build(&tmp, anvil::optimize::Level::O1).unwrap();
     let luau = std::fs::read_to_string(built.build.join("luau/main.luau")).unwrap();
-    assert!(!luau.contains("rbxasset://rivet/"), "{luau}");
+    assert!(!luau.contains("rbxasset://anvil/"), "{luau}");
     assert!(built.in_studio.is_empty());
     let _ = std::fs::remove_dir_all(&top);
 }

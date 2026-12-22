@@ -3,7 +3,7 @@
 A tower with a stair winding round it and a bell at the top. The glowing steps stand only on their beat and the iron pistons rise and fall, on every screen at once. Ring the bell fastest before the three-minute climb ends. Every time in the game is a `Moment`, on the clock the server and every client share, sent once and counted from on each screen.
 
 ## beside: A climb ends at a moment, sent once
-rivet: round.rivet "pub fn begin_round"
+anvil: round.av "pub fn begin_round"
 
 The server sets when the climb ends and when each climber started, once. By hand, the server counts the seconds down and sends each one, or sends a time that each client reads against its own clock:
 
@@ -37,7 +37,7 @@ end
 ```
 
 ## beside: The screen counts down by itself
-rivet: screen.rivet "client fn round_text"
+anvil: screen.av "client fn round_text"
 
 `clock_to(ends)` reads the shared clock, so the label is worked out every frame and set only when the text changes, once a second. By hand, a handler on every frame formats the time and sets the text:
 
@@ -85,7 +85,7 @@ end)
 ```
 
 ## beside: Steps that stand on their beat, on every screen at once
-rivet: clockwork.rivet "Beat(odd) => {"
+anvil: clockwork.av "Beat(odd) => {"
 
 Each client works out from the shared clock whether a step stands, so every player sees it vanish at the same moment and the server sends nothing. By hand, a loop on every frame sets each step:
 
@@ -129,7 +129,7 @@ end)
 ```
 
 ## beside: A gift kept in a save, due at the same time on any server
-rivet: keeper.rivet "pub server remote fn open_gift"
+anvil: keeper.av "pub server remote fn open_gift"
 
 The save keeps a moment, so the next server reads the same time. By hand, `os.time()` is whole seconds and a different clock from the one clients read, and the remote's rate is limited by hand:
 
@@ -162,16 +162,16 @@ end)
 ```
 
 ## slip: A climb timed on one side's own clock
-climbers.rivet: `let took = Moment.now() - started` → `let took = os.clock() - started`
+climbers.av: `let took = Moment.now() - started` → `let took = os.clock() - started`
 
 In Luau, `os.clock() - started` is a number like -1797300000, and the board shows a climb of minus fifty-seven years.
 
 ## slip: A moment shown as its number
-screen.rivet: `Climbing(ends) => "Ring the bell at the top: {clock_to(ends)} left"` → `Climbing(ends) => "Ring the bell at the top: {ends} left"`
+screen.av: `Climbing(ends) => "Ring the bell at the top: {clock_to(ends)} left"` → `Climbing(ends) => "Ring the bell at the top: {ends} left"`
 
 In Luau, the label reads "Ring the bell at the top: 1797302940.2 left".
 
 ## slip: Seconds where a moment goes
-round.rivet: `next: Moment.now() + REST` → `next: REST`
+round.av: `next: Moment.now() + REST` → `next: REST`
 
 In Luau, the next climb is due in 1970, so the countdown reads 0:00 for the whole rest.

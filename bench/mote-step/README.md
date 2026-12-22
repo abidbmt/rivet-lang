@@ -1,6 +1,6 @@
 # The 50,000-mote step
 
-Game 12's speed check, for entity structs (pains 36 and 38). [main.rivet](main.rivet) is
+Game 12's speed check, for entity structs (pains 36 and 38). [main.av](main.av) is
 [examples/starfall](../../examples/starfall/README.md)'s mote: an `entity struct` of 50,000 motes that
 fall, bounce and settle, through a function given each one, as Starfall's `drift` is. Each mote goes
 out after five seconds and a new one is thrown, so about 170 come and go each step. It times 300
@@ -11,7 +11,7 @@ world holds after.
   taken out by moving the last one into its place, and the function given the index. It checks
   nothing: an index kept past a removal reads another mote.
 - [bar-tables.luau](bar-tables.luau) is the same with one table per mote, as a careful hand writes it
-  without thinking of the collector, and as Rivet kept a list of structs whose items are passed to a
+  without thinking of the collector, and as Anvil kept a list of structs whose items are passed to a
   function.
 - [stand-in.luau](stand-in.luau) makes `Vector3.new` Luau's `vector.create` off Roblox, and
   `task.wait()` give back at once.
@@ -29,16 +29,16 @@ Off Roblox ([bench.out](bench.out), Luau 0.750, middle of nine runs, taking turn
 
 | | step, interpreted | slowest, interpreted | step, native | slowest, native |
 |---|---|---|---|---|
-| Rivet | 4.50 ms | 11.5 ms | 2.70 ms | 8.4 ms |
+| Anvil | 4.50 ms | 11.5 ms | 2.70 ms | 8.4 ms |
 | the bar | 4.00 ms | 10.5 ms | 2.68 ms | 8.2 ms |
 | a table per mote | 4.60 ms | 17.9 ms | 3.67 ms | 14.8 ms |
 
 On Roblox ([roblox.out](roblox.out), two rounds, each a Luau execution task in the test place):
-Rivet 4.34 and 4.37 ms a step, slowest 8.7 and 9.3; the bar 3.91 and 3.90, slowest 6.7 and 8.7; a
+Anvil 4.34 and 4.37 ms a step, slowest 8.7 and 9.3; the bar 3.91 and 3.90, slowest 6.7 and 8.7; a
 table per mote 7.95 and 7.91, slowest 13.6 and 13.1. `--!native` changed nothing there (4.71 for
-Rivet); the other native runs failed to start, as Open Cloud turned tasks away.
+Anvil); the other native runs failed to start, as Open Cloud turned tasks away.
 
-Rivet is level with the bar native, and 11 to 12% behind it interpreted: the gap is the handle
+Anvil is level with the bar native, and 11 to 12% behind it interpreted: the gap is the handle
 check, `if not mote_slot` and the `if mote then` of a slot that may be free, which the bar doesn't
 make. It is faster than a table per mote everywhere, by 45% on Roblox, and its slowest steps are
 about the bar's, where a table per mote's are half again longer: the collector's pauses of pain 38.

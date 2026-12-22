@@ -1,6 +1,6 @@
 -- Pact 0.1.4-rc.1 (encodedlux/pact, MIT): its types, each written at the size it reports into a
 -- buffer of that size and read back, as its events do. It checks nothing a client sends beyond a
--- buffer's length, so the checks Rivet makes are added here by hand.
+-- buffer's length, so the checks Anvil makes are added here by hand.
 --!mount pact=encodedlux_pact/src
 local t = require(Packages.pact).t
 local snapshot = t.array(t.struct({ id = t.u16, position = t.vec3, health = t.u8, state = t.u8 }))

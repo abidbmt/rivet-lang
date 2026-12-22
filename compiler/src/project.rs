@@ -1,10 +1,10 @@
-//! A Rivet project, and the build folder the compiler writes from it.
+//! An Anvil project, and the build folder the compiler writes from it.
 //!
-//! A project is a folder of `.rivet` files, `main.rivet` among them. Each
+//! A project is a folder of `.av` files, `main.av` among them. Each
 //! file is a module; `load` puts them in the order they run, each after the
-//! files it uses and `main.rivet` last, and the compiler reads them as one
+//! files it uses and `main.av` last, and the compiler reads them as one
 //! program. Top levels run on the server, `client` parts on each player's
-//! client. Its name is the folder's name. `rivet build` writes:
+//! client. Its name is the folder's name. `anvil build` writes:
 //!
 //! ```text
 //! build/
@@ -12,24 +12,24 @@
 //!   luau/main.luau.map           its line map
 //!   luau/client.luau             the client's Luau, when there is a client part
 //!   luau/client.luau.map         its line map
-//!   place.rbxl                   a whole place, from `rivet place`, or from
-//!                                `rivet dev` when there is none
+//!   place.rbxl                   a whole place, from `anvil place`, or from
+//!                                `anvil dev` when there is none
 //!   place.rbx                    the place as a Roblox Archive, in place of
 //!                                place.rbxl, with `--archive` or a template
 //!                                that is an archive
-//!   rivet.rbxm                   the folder `Rivet` alone, from `rivet place`
-//!   published/<place>-<version>/ the line maps of each version `rivet publish`
+//!   anvil.rbxm                   the folder `Anvil` alone, from `anvil place`
+//!   published/<place>-<version>/ the line maps of each version `anvil publish`
 //!                                uploaded, which builds leave alone
 //! ```
 //!
-//! In a place, the server's scripts live in `ServerScriptService.Rivet`, and
-//! the client's in `StarterPlayer.StarterPlayerScripts.Rivet`. The program is
+//! In a place, the server's scripts live in `ServerScriptService.Anvil`, and
+//! the client's in `StarterPlayer.StarterPlayerScripts.Anvil`. The program is
 //! a ModuleScript so that anything can start it by requiring it: the Script
 //! when the place runs in Studio or a live server, and the Open Cloud task, in
 //! which scripts do not start on their own. A run on real Roblox puts
-//! `rivet.rbxm` into the test place as it is, so Rivet owns only its folder
-//! there. The server's folder carries the game's name in its `RivetGame`
-//! attribute, which Rivet's Studio plugin reads to know the place is the
+//! `anvil.rbxm` into the test place as it is, so Anvil owns only its folder
+//! there. The server's folder carries the game's name in its `AnvilGame`
+//! attribute, which Anvil's Studio plugin reads to know the place is the
 //! game's (`sync.rs`).
 
 use std::path::{Path, PathBuf};
@@ -40,14 +40,14 @@ use crate::optimize::Level;
 use crate::place::{Dom, Instance, Value};
 use crate::source::SourceFile;
 
-/// What goes into the place: Rivet's two folders.
+/// What goes into the place: Anvil's two folders.
 pub struct Layout {
     pub name: String,
     pub scripts: Vec<Script>,
-    /// Scripts in `StarterPlayer.StarterPlayerScripts.Rivet`, which Roblox
+    /// Scripts in `StarterPlayer.StarterPlayerScripts.Anvil`, which Roblox
     /// copies to each player's client; empty when no code runs there.
     pub client_scripts: Vec<Script>,
-    /// The game's Luau packages, in each Rivet folder as `Packages`.
+    /// The game's Luau packages, in each Anvil folder as `Packages`.
     pub packages: Option<crate::packages::tree::Item>,
     pub client_packages: Option<crate::packages::tree::Item>,
     /// The game's own Luau scripts, from its `place/` folder, each put in
@@ -73,7 +73,7 @@ pub struct Kept {
 }
 
 impl Kept {
-    /// Its path as one text, as Rivet's plugin names it: `Workspace/Map`.
+    /// Its path as one text, as Anvil's plugin names it: `Workspace/Map`.
     pub fn key(&self) -> String {
         self.path.join("/")
     }
@@ -296,7 +296,7 @@ fn settle(dom: &mut Dom, at: usize, kept: &Kept, root: usize) {
     }
 }
 
-/// One script in a Rivet folder.
+/// One script in an Anvil folder.
 pub struct Script {
     /// Its name in the place.
     pub name: String,
@@ -323,41 +323,41 @@ impl ScriptKind {
 }
 
 pub const START_SCRIPT: &str =
-    "-- Written by Rivet: runs the program when the place runs.\nrequire(script.Parent.main)\n";
+    "-- Written by Anvil: runs the program when the place runs.\nrequire(script.Parent.main)\n";
 
-pub const CLIENT_START_SCRIPT: &str = "-- Written by Rivet: runs the client's part on each player's client.\nrequire(script.Parent.client)\n";
+pub const CLIENT_START_SCRIPT: &str = "-- Written by Anvil: runs the client's part on each player's client.\nrequire(script.Parent.client)\n";
 
 pub struct Built {
     pub build: PathBuf,
     pub layout: Layout,
     /// The build folder's files that changed, by their path in it.
     pub changed: Vec<String>,
-    /// The program's warnings, as the `rivet` command prints them. They
+    /// The program's warnings, as the `anvil` command prints them. They
     /// never stop a build.
     pub warnings: String,
-    /// In `rivet dev`'s build, each `@file` not uploaded yet, and where under
-    /// Studio's content folder the build shows it from: `rivet/<game>/<path>`.
+    /// In `anvil dev`'s build, each `@file` not uploaded yet, and where under
+    /// Studio's content folder the build shows it from: `anvil/<game>/<path>`.
     pub in_studio: Vec<(PathBuf, String)>,
 }
 
 /// A project's files as one source, in the order they run: each file after
-/// the files it `use`s, files no other file orders by name, and `main.rivet`
-/// last. Every `.rivet` file in the folder is part of the game. A file is a
-/// module named by its path: `shared/look.rivet` is `use shared.look.{...}`.
+/// the files it `use`s, files no other file orders by name, and `main.av`
+/// last. Every `.av` file in the folder is part of the game. A file is a
+/// module named by its path: `shared/look.av` is `use shared.look.{...}`.
 pub fn load(dir: &Path) -> Result<SourceFile, String> {
     load_with(dir, &std::collections::HashMap::new()).map_err(|e| e.render())
 }
 
-/// Where a game's files are. A game is a folder with `main.rivet`, or a
-/// game of several places: a folder whose `rivet.toml` names them,
+/// Where a game's files are. A game is a folder with `main.av`, or a
+/// game of several places: a folder whose `anvil.toml` names them,
 ///
 /// ```toml
 /// places = ["lobby", "match"]
 /// ```
 ///
-/// each a folder in it with its own `main.rivet`. The game's other `.rivet`
+/// each a folder in it with its own `main.av`. The game's other `.av`
 /// files are shared: every place reads them as if they were in its own
-/// folder. Packages, `rivet.toml` and `rivet.lock` are the game's, and each
+/// folder. Packages, `anvil.toml` and `anvil.lock` are the game's, and each
 /// place builds into its own `build/`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Game {
@@ -383,7 +383,7 @@ impl Game {
         (!self.places.iter().any(|p| p == first)).then(|| path.to_string())
     }
 
-    /// The game's name, which its places carry for Rivet's Studio plugin:
+    /// The game's name, which its places carry for Anvil's Studio plugin:
     /// the folder's, and the place's after a `/`.
     pub fn name(&self) -> String {
         let folder = self
@@ -391,7 +391,7 @@ impl Game {
             .canonicalize()
             .ok()
             .and_then(|d| d.file_name().map(|n| n.to_string_lossy().into_owned()))
-            .unwrap_or_else(|| "rivet".to_string());
+            .unwrap_or_else(|| "anvil".to_string());
         match &self.place {
             Some(p) => format!("{folder}/{p}"),
             None => folder,
@@ -399,8 +399,8 @@ impl Game {
     }
 }
 
-/// The places a folder's `rivet.toml` names, each checked to be a folder of
-/// it with `main.rivet`; none when it names none.
+/// The places a folder's `anvil.toml` names, each checked to be a folder of
+/// it with `main.av`; none when it names none.
 pub fn places(dir: &Path) -> Result<Option<Vec<String>>, String> {
     use crate::packages::toml;
     let path = dir.join(crate::packages::MANIFEST);
@@ -420,9 +420,9 @@ pub fn places(dir: &Path) -> Result<Option<Vec<String>>, String> {
     if list.is_empty() {
         return Err(at(format!("line {line}: `places` lists no place")));
     }
-    if dir.join("main.rivet").is_file() {
+    if dir.join("main.av").is_file() {
         return Err(at(format!(
-            "line {line}: a game of several places has no main.rivet of its own: each place's is in its folder"
+            "line {line}: a game of several places has no main.av of its own: each place's is in its folder"
         )));
     }
     let mut seen: Vec<String> = Vec::new();
@@ -442,15 +442,15 @@ pub fn places(dir: &Path) -> Result<Option<Vec<String>>, String> {
             || name == crate::framework::NAME
         {
             return Err(at(format!(
-                "line {line}: `{name}` is a folder Rivet keeps for itself"
+                "line {line}: `{name}` is a folder Anvil keeps for itself"
             )));
         }
         if seen.contains(name) {
             return Err(at(format!("line {line}: `{name}` is there twice")));
         }
-        if !dir.join(name).join("main.rivet").is_file() {
+        if !dir.join(name).join("main.av").is_file() {
             return Err(at(format!(
-                "line {line}: the place `{name}` is {}, which has no main.rivet",
+                "line {line}: the place `{name}` is {}, which has no main.av",
                 dir.join(name).display()
             )));
         }
@@ -460,7 +460,7 @@ pub fn places(dir: &Path) -> Result<Option<Vec<String>>, String> {
 }
 
 /// The game a folder holds: a game of one place, or a place of a game of
-/// several, whose `rivet.toml` is in the folder above. The folder of a game
+/// several, whose `anvil.toml` is in the folder above. The folder of a game
 /// of several places is not one place, so it is an error here: build each of
 /// `targets`.
 pub fn game_of(dir: &Path) -> Result<Game, String> {
@@ -490,7 +490,7 @@ pub fn game_of(dir: &Path) -> Result<Game, String> {
                 for t in &tables {
                     if t.name != "place" && !(t.name.is_empty() && t.entries.is_empty()) {
                         return Err(format!(
-                            "{}: a place's own rivet.toml holds only `[place]`; packages go in the game's, {}",
+                            "{}: a place's own anvil.toml holds only `[place]`; packages go in the game's, {}",
                             own.display(),
                             parent.join(crate::packages::MANIFEST).display()
                         ));
@@ -520,13 +520,13 @@ pub fn targets(dir: &Path) -> Result<Vec<PathBuf>, String> {
     })
 }
 
-/// Whether a folder holds a game: `main.rivet`, or places.
+/// Whether a folder holds a game: `main.av`, or places.
 pub fn is_game(dir: &Path) -> bool {
-    dir.join("main.rivet").is_file() || places(dir).is_ok_and(|p| p.is_some())
+    dir.join("main.av").is_file() || places(dir).is_ok_and(|p| p.is_some())
 }
 
 /// The folder of the game a folder is, or is a place of: where its
-/// `rivet.toml` and packages are.
+/// `anvil.toml` and packages are.
 pub fn root_of(dir: &Path) -> Result<PathBuf, String> {
     if places(dir)?.is_some() {
         return Ok(dir.to_path_buf());
@@ -604,13 +604,13 @@ pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
         {
             let used: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
             out.push(Use {
-                file: format!("{}.rivet", used.join("/")),
+                file: format!("{}.av", used.join("/")),
                 path: used.iter().map(|s| s.to_string()).collect(),
                 span: path[0].span.to(path[path.len() - 1].span),
                 first: path[0].span,
             });
         }
-        // A game's lines show through `rivet.text`'s `Language`.
+        // A game's lines show through `anvil.text`'s `Language`.
         // (The prelude, below, comes with a name it gives.)
         if let crate::syntax::tree::StmtKind::Decl {
             decl: crate::syntax::tree::DeclKind::Text { name, .. },
@@ -618,7 +618,7 @@ pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
         } = &tree.stmt(id).kind
         {
             out.push(Use {
-                file: crate::framework::file(&["rivet".to_string(), "text".to_string()]),
+                file: crate::framework::file(&["anvil".to_string(), "text".to_string()]),
                 path: vec![crate::framework::NAME.to_string(), "text".to_string()],
                 span: name.span,
                 first: name.span,
@@ -633,7 +633,7 @@ pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
     if names {
         let file = crate::framework::PRELUDE.to_string();
         let path: Vec<String> = file
-            .trim_end_matches(".rivet")
+            .trim_end_matches(".av")
             .split('/')
             .map(String::from)
             .collect();
@@ -667,16 +667,16 @@ pub fn load_using(
     match &game.place {
         None => {
             let mut own = Vec::new();
-            rivet_files(root, root, &[], &mut own).map_err(LoadError::Io)?;
+            anvil_files(root, root, &[], &mut own).map_err(LoadError::Io)?;
             files.add(own, "");
         }
         Some(place) => {
             let mut own = Vec::new();
-            rivet_files(dir, dir, &[], &mut own).map_err(LoadError::Io)?;
+            anvil_files(dir, dir, &[], &mut own).map_err(LoadError::Io)?;
             files.add(own, &format!("{place}/"));
             let mut shared = Vec::new();
             let skip: Vec<PathBuf> = game.places.iter().map(|p| root.join(p)).collect();
-            rivet_files(root, root, &skip, &mut shared).map_err(LoadError::Io)?;
+            anvil_files(root, root, &skip, &mut shared).map_err(LoadError::Io)?;
             for name in &shared {
                 if files.real.contains_key(name) {
                     return Err(LoadError::Io(format!(
@@ -687,10 +687,10 @@ pub fn load_using(
             files.add(shared, "");
         }
     }
-    for folder in installed.rivet_folders() {
+    for folder in installed.anvil_folders() {
         let at = root.join(crate::packages::FOLDER).join(folder);
         let mut own = Vec::new();
-        rivet_files(root, &at, &[], &mut own).map_err(LoadError::Io)?;
+        anvil_files(root, &at, &[], &mut own).map_err(LoadError::Io)?;
         files.add(own, "");
     }
     for path in given.keys() {
@@ -702,8 +702,8 @@ pub fn load_using(
     }
     let mut all: Vec<String> = files.real.keys().cloned().collect();
     all.sort();
-    if !all.iter().any(|n| n == "main.rivet") {
-        return Err(LoadError::Io(format!("{}: no main.rivet", dir.display())));
+    if !all.iter().any(|n| n == "main.av") {
+        return Err(LoadError::Io(format!("{}: no main.av", dir.display())));
     }
     let mut texts: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     for name in &all {
@@ -762,7 +762,7 @@ pub fn load_using(
         }
     }
     file.scopes = scopes;
-    // The ids of the game's developer products, where `rivet products` made them.
+    // The ids of the game's developer products, where `anvil products` made them.
     if let Some(made) = crate::products::read(dir).map_err(LoadError::Io)? {
         file.products = made.ids.into_iter().collect();
     }
@@ -778,8 +778,8 @@ pub fn load_using(
 pub fn load_files(files: Vec<(String, String)>) -> Result<SourceFile, LoadError> {
     let mut all: Vec<String> = files.iter().map(|(n, _)| n.clone()).collect();
     all.sort();
-    if !all.iter().any(|n| n == "main.rivet") {
-        return Err(LoadError::Io("no main.rivet".into()));
+    if !all.iter().any(|n| n == "main.av") {
+        return Err(LoadError::Io("no main.av".into()));
     }
     let none = std::collections::HashMap::new();
     let no_lines = std::collections::HashMap::new();
@@ -792,7 +792,7 @@ pub fn load_files(files: Vec<(String, String)>) -> Result<SourceFile, LoadError>
     in_order(&all, texts, &mut |t| uses_of(t), &names)
 }
 
-/// Depth first, main.rivet last: a file goes in once every file it uses is
+/// Depth first, main.av last: a file goes in once every file it uses is
 /// in, or is already being read (a circle of `use`s, which `check` then
 /// orders by what runs at the start).
 fn in_order(
@@ -808,10 +808,10 @@ fn in_order(
         scopes: names.scopes,
         lines: &lines,
     };
-    for name in all.iter().filter(|n| *n != "main.rivet") {
+    for name in all.iter().filter(|n| *n != "main.av") {
         visit(name, &texts, &mut order, &mut open, uses, names)?;
     }
-    visit("main.rivet", &texts, &mut order, &mut open, uses, names)?;
+    visit("main.av", &texts, &mut order, &mut open, uses, names)?;
     Ok(SourceFile::join(
         order
             .into_iter()
@@ -824,7 +824,7 @@ fn in_order(
 }
 
 /// What the names of packages stand for, in the game's files and in each
-/// Rivet package's: a `use` may start with one.
+/// Anvil package's: a `use` may start with one.
 struct Aliases<'a> {
     scopes: &'a std::collections::HashMap<
         String,
@@ -866,7 +866,7 @@ fn lines_files(
 
 impl Aliases<'_> {
     /// The file a `use` in file `from` reads, by its path in the game; none
-    /// for a Luau package, which has no Rivet file.
+    /// for a Luau package, which has no Anvil file.
     fn file(&self, from: &str, used: &Use) -> Option<String> {
         use crate::packages::Named;
         let path = &used.path;
@@ -880,19 +880,19 @@ impl Aliases<'_> {
             .and_then(|s| s.get(&path[0]))
         {
             Some(Named::Luau(_)) => return None,
-            Some(Named::Rivet(folder)) => {
+            Some(Named::Anvil(folder)) => {
                 let rest = if path.len() == 1 {
                     "lib".to_string()
                 } else {
                     path[1..].join("/")
                 };
-                return Some(format!("{}/{folder}/{rest}.rivet", crate::packages::FOLDER));
+                return Some(format!("{}/{folder}/{rest}.av", crate::packages::FOLDER));
             }
             None => {}
         }
         if let Some(p) = owner {
             return Some(format!(
-                "{}/{p}/{}.rivet",
+                "{}/{p}/{}.av",
                 crate::packages::FOLDER,
                 path.join("/")
             ));
@@ -945,7 +945,7 @@ pub fn luau_packages(
     })))
 }
 
-/// Whether a folder is a Studio plugin rather than a game: its `rivet.toml`
+/// Whether a folder is a Studio plugin rather than a game: its `anvil.toml`
 /// has a `[plugin]` table.
 ///
 /// ```toml
@@ -973,9 +973,9 @@ pub fn is_plugin(dir: &Path) -> Result<bool, String> {
     Ok(plugin)
 }
 
-/// Every `.rivet` file under `at`, by its path from `root` with `/`, leaving
+/// Every `.av` file under `at`, by its path from `root` with `/`, leaving
 /// out the build folder and the folders in `skip`.
-fn rivet_files(
+fn anvil_files(
     root: &Path,
     at: &Path,
     skip: &[PathBuf],
@@ -984,15 +984,15 @@ fn rivet_files(
     for entry in std::fs::read_dir(at).map_err(|e| format!("{}: {e}", at.display()))? {
         let path = entry.map_err(|e| e.to_string())?.path();
         if path.is_dir() {
-            // The build folder is Rivet's; `packages` holds what `rivet add`
+            // The build folder is Anvil's; `packages` holds what `anvil add`
             // put in, which `load` reads package by package.
             if path.file_name().is_some_and(|n| n != "build")
                 && path != root.join(crate::packages::FOLDER)
                 && !skip.contains(&path)
             {
-                rivet_files(root, &path, skip, out)?;
+                anvil_files(root, &path, skip, out)?;
             }
-        } else if path.extension().is_some_and(|x| x == "rivet") {
+        } else if path.extension().is_some_and(|x| x == "av") {
             let rel = path.strip_prefix(root).unwrap();
             let parts: Vec<String> = rel
                 .components()
@@ -1045,7 +1045,7 @@ fn visit(
                     others.sort();
                     match others.first() {
                         Some(o) => format!(
-                            "`{}` is a package of `{o}`, not of {}; `rivet add` it to use it here",
+                            "`{}` is a package of `{o}`, not of {}; `anvil add` it to use it here",
                             used.path[0],
                             if owner.is_empty() {
                                 "this game".to_string()
@@ -1060,14 +1060,12 @@ fn visit(
             return Err(at(crate::diag::Diagnostic::new(used.span, msg)));
         }
         let used = Use { file, ..used };
-        if used.file == "main.rivet" {
+        if used.file == "main.av" {
             return Err(at(crate::diag::Diagnostic::new(
                 used.first,
-                "main.rivet runs last, after every file, so no file can use it",
+                "main.av runs last, after every file, so no file can use it",
             )
-            .help(
-                "move what this file needs from main.rivet into a file of its own",
-            )));
+            .help("move what this file needs from main.av into a file of its own")));
         }
         visit(&used.file, texts, order, open, uses, names)?;
         // A file that uses a game's lines runs after each language's block.
@@ -1085,14 +1083,14 @@ fn visit(
 }
 
 /// Compiles a project into its build folder. On a mistake, the errors as the
-/// `rivet` command prints them, and the build folder as it was.
+/// `anvil` command prints them, and the build folder as it was.
 pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
     build_for(dir, level, false)
 }
 
-/// `build`, and with `studio`, the build `rivet dev` sends to Studio alone:
+/// `build`, and with `studio`, the build `anvil dev` sends to Studio alone:
 /// each `@file` not in `assets.lock` is its copy in Studio's content folder,
-/// which `Built::in_studio` lists for `rivet dev` to make.
+/// which `Built::in_studio` lists for `anvil dev` to make.
 pub fn build_for(dir: &Path, level: Level, studio: bool) -> Result<Built, String> {
     let dir = dir
         .canonicalize()
@@ -1143,7 +1141,7 @@ pub fn build_for(dir: &Path, level: Level, studio: bool) -> Result<Built, String
     // Beside `main`, a typed module for each file Luau code can require.
     let mut scripts = scripts;
     for (path, text) in &luau.modules {
-        if RIVET_SCRIPTS.contains(&path.as_str()) {
+        if ANVIL_SCRIPTS.contains(&path.as_str()) {
             continue;
         }
         files.push((format!("luau/{path}.luau"), text.clone()));
@@ -1170,7 +1168,7 @@ pub fn build_for(dir: &Path, level: Level, studio: bool) -> Result<Built, String
             },
         ];
         for (path, text) in &client.modules {
-            if !RIVET_SCRIPTS.contains(&path.as_str()) {
+            if !ANVIL_SCRIPTS.contains(&path.as_str()) {
                 client_scripts.push(Script {
                     name: path.clone(),
                     kind: ScriptKind::Module,
@@ -1210,7 +1208,7 @@ pub fn build_for(dir: &Path, level: Level, studio: bool) -> Result<Built, String
 }
 
 /// The folder under Studio's content folder that holds a game's files
-/// before they are uploaded: `rivet/<game>`, its name in lower case with
+/// before they are uploaded: `anvil/<game>`, its name in lower case with
 /// anything but letters, digits, `-`, `_` and `/` as `-`.
 pub fn studio_folder(game: &str) -> String {
     let name: String = game
@@ -1224,19 +1222,19 @@ pub fn studio_folder(game: &str) -> String {
             }
         })
         .collect();
-    format!("rivet/{name}")
+    format!("anvil/{name}")
 }
 
-/// The folder in `build/` where `rivet publish` keeps each uploaded
+/// The folder in `build/` where `anvil publish` keeps each uploaded
 /// version's line maps; a build leaves it alone.
 pub const PUBLISHED: &str = "published";
 
-/// What `rivet place` makes at the top of the build folder, which a build
+/// What `anvil place` makes at the top of the build folder, which a build
 /// leaves where it is: the owner may have it open in Studio.
 pub const PLACE_FILES: [&str; 4] = [
     "place.rbxl",
     "place.rbx",
-    "rivet.rbxm",
+    "anvil.rbxm",
     crate::plugin::MODEL,
 ];
 
@@ -1266,7 +1264,7 @@ fn write_folder(folder: &Path, files: &[(String, String)]) -> Result<Vec<String>
         for entry in std::fs::read_dir(at)? {
             let path = entry?.path();
             if path.is_dir() && path == root.join(PUBLISHED) {
-                // What `rivet publish` keeps of each version it uploaded.
+                // What `anvil publish` keeps of each version it uploaded.
                 empty = false;
             } else if path.is_dir() {
                 if sweep(root, &path, keep, changed)? {
@@ -1294,7 +1292,7 @@ fn write_folder(folder: &Path, files: &[(String, String)]) -> Result<Vec<String>
     Ok(changed)
 }
 
-/// The files `rivet place` makes from one build folder.
+/// The files `anvil place` makes from one build folder.
 pub struct Outputs {
     pub place: PathBuf,
     pub model: PathBuf,
@@ -1302,12 +1300,12 @@ pub struct Outputs {
     pub warnings: String,
 }
 
-/// The scripts Rivet's own folders hold, whose names a file's typed module
+/// The scripts Anvil's own folders hold, whose names a file's typed module
 /// can't take: `main` and `start` on the server, `client` and `start` on a
 /// client, and `Packages`. A file of one of these names has none.
-pub const RIVET_SCRIPTS: [&str; 4] = ["main", "start", "client", "Packages"];
+pub const ANVIL_SCRIPTS: [&str; 4] = ["main", "start", "client", "Packages"];
 
-/// A Rivet folder of scripts, and its `Packages`, as instances. A script
+/// An Anvil folder of scripts, and its `Packages`, as instances. A script
 /// named by a path, `shared/money`, goes in a Folder for each folder.
 pub fn folder(
     dom: &mut Dom,
@@ -1315,7 +1313,7 @@ pub fn folder(
     packages: Option<&crate::packages::tree::Item>,
     parent: Option<usize>,
 ) -> usize {
-    let f = dom.add(Instance::new("Folder", "Rivet"), parent);
+    let f = dom.add(Instance::new("Folder", "Anvil"), parent);
     for s in scripts {
         let mut at = f;
         let mut parts: Vec<&str> = s.name.split('/').collect();
@@ -1341,11 +1339,11 @@ pub fn folder(
 }
 
 /// The attribute that names the game whose folder this is, on the server's
-/// `Rivet` folder in every place and model Rivet writes. Rivet's Studio plugin
-/// syncs a place by itself only when it names the game `rivet dev` runs.
-pub const GAME_ATTRIBUTE: &str = "RivetGame";
+/// `Anvil` folder in every place and model Anvil writes. Anvil's Studio plugin
+/// syncs a place by itself only when it names the game `anvil dev` runs.
+pub const GAME_ATTRIBUTE: &str = "AnvilGame";
 
-/// Marks a Rivet folder as the game's: its `RivetGame` attribute.
+/// Marks an Anvil folder as the game's: its `AnvilGame` attribute.
 pub fn mark(dom: &mut Dom, folder: usize, game: &str) {
     dom.instances[folder].set(
         "AttributesSerialize",
@@ -1384,7 +1382,7 @@ pub fn input_model(
     kept: &[Kept],
 ) -> Result<Vec<u8>, String> {
     let mut dom = Dom::default();
-    let f = dom.add(Instance::new("Folder", "Rivet"), None);
+    let f = dom.add(Instance::new("Folder", "Anvil"), None);
     if let Some(packages) = packages {
         item(&mut dom, packages, f);
     }
@@ -1452,7 +1450,7 @@ pub fn baseplate() -> Dom {
     dom
 }
 
-/// A game asks for Roblox's Server Authority in its `rivet.toml`:
+/// A game asks for Roblox's Server Authority in its `anvil.toml`:
 ///
 /// ```toml
 /// [place]
@@ -1467,7 +1465,7 @@ pub fn baseplate() -> Dom {
 /// setting as it is.
 pub fn place_settings(dir: &Path) -> Result<bool, String> {
     use crate::packages::toml;
-    // A place of several takes its own rivet.toml's, or else the game's.
+    // A place of several takes its own anvil.toml's, or else the game's.
     let mut path = dir.join(crate::packages::MANIFEST);
     if !path.is_file()
         && let Ok(game) = game_of(dir)
@@ -1520,13 +1518,13 @@ pub fn server_authority(dom: &mut Dom) {
     w.set("UseFixedSimulation", Value::Enum(ENABLED));
 }
 
-/// Puts Rivet's folders into a place: any `Rivet` folder already in
+/// Puts Anvil's folders into a place: any `Anvil` folder already in
 /// `ServerScriptService` or `StarterPlayer.StarterPlayerScripts` goes first,
 /// so a place saved from an earlier build works too; everything else in the
 /// place stays as it is.
 pub fn put_folders(dom: &mut Dom, layout: &Layout) {
     let sss = dom.service("ServerScriptService");
-    while let Some(old) = dom.child(Some(sss), "Rivet") {
+    while let Some(old) = dom.child(Some(sss), "Anvil") {
         dom.remove(old);
     }
     // StarterPlayerScripts is made only when the client has scripts to go in.
@@ -1537,7 +1535,7 @@ pub fn put_folders(dom: &mut Dom, layout: &Layout) {
     };
     let mut scripts = player.and_then(|p| dom.child_of_class(Some(p), "StarterPlayerScripts"));
     if let Some(s) = scripts {
-        while let Some(old) = dom.child(Some(s), "Rivet") {
+        while let Some(old) = dom.child(Some(s), "Anvil") {
             dom.remove(old);
         }
     }
@@ -1612,7 +1610,7 @@ fn place_item(dom: &mut Dom, it: &crate::packages::tree::Item, at: usize) {
 
 /// Puts each script source an archive keeps outside its place file back
 /// into the place, from the archive's object it names. Roblox writes a
-/// property's values as one column of one type, so Rivet's own scripts, whose
+/// property's values as one column of one type, so Anvil's own scripts, whose
 /// sources are text, and the template's must agree; text is what a place
 /// saved as `.rbxl` holds. A kept-outside value is a 1, the object's 16-byte
 /// digest, then its length as a u64 (the owner's test place, saved from
@@ -1633,7 +1631,7 @@ pub fn inline_sources(
             if let Value::Stored(bytes) = v {
                 if bytes.len() != 25 || bytes[0] != 1 {
                     return Err(format!(
-                        "{name}.{prop} is kept outside the place in a way Rivet does not know"
+                        "{name}.{prop} is kept outside the place in a way Anvil does not know"
                     ));
                 }
                 let digest = archive::hex(&bytes[1..17]);
@@ -1667,7 +1665,7 @@ pub fn read_place(bytes: &[u8]) -> Result<Dom, String> {
 }
 
 /// The source of the script at a path of names from the place's top, such as
-/// `["ServerScriptService", "Rivet", "main"]`.
+/// `["ServerScriptService", "Anvil", "main"]`.
 pub fn script_source(dom: &Dom, path: &[&str]) -> Option<String> {
     let mut at = None;
     for name in path {
@@ -1680,9 +1678,9 @@ pub fn script_source(dom: &Dom, path: &[&str]) -> Option<String> {
 }
 
 /// Builds a project, then its place file and the model of its scripts. With a
-/// template, the place is the template with Rivet's folders put in, so every
+/// template, the place is the template with Anvil's folders put in, so every
 /// setting saved in it stays, but Server Authority when the game's
-/// `rivet.toml` asks for it (`place_settings`); without one, a plain
+/// `anvil.toml` asks for it (`place_settings`); without one, a plain
 /// baseplate. The template may
 /// be a place file or a Roblox Archive; with an archive, or with `archive`
 /// asked for, the place is written as `build/place.rbx`, an archive holding
@@ -1698,7 +1696,7 @@ pub fn place(
     if is_plugin(dir)? {
         if template.is_some() || archive {
             return Err(
-                "a Studio plugin builds into a model, not a place: `rivet place` takes no template"
+                "a Studio plugin builds into a model, not a place: `anvil place` takes no template"
                     .into(),
             );
         }

@@ -1,9 +1,9 @@
 # The platform watch
 
-Roblox and Luau ship every week, the community's tools every few weeks, and Rust every six weeks; announcements and docs change any day. Claude cannot tell how much time has passed since its training, so it cannot know what is current. Three things keep Rivet current without relying on memory:
+Roblox and Luau ship every week, the community's tools every few weeks, and Rust every six weeks; announcements and docs change any day. Claude cannot tell how much time has passed since its training, so it cannot know what is current. Three things keep Anvil current without relying on memory:
 
 1. **The log**, [log.md](log.md): what was last read from each source, with bookmarks in its top lines.
-2. **The daily watch**: a scheduled task that reads every source from its bookmark, writes an entry in the log, sorts each item by what it changes for Rivet, and turns what breaks, opens or speeds up something into work (plan.md, "Keeping up").
+2. **The daily watch**: a scheduled task that reads every source from its bookmark, writes an entry in the log, sorts each item by what it changes for Anvil, and turns what breaks, opens or speeds up something into work (plan.md, "Keeping up").
 3. **The start-of-session line**: `tools/platform-age.py` prints today's date and the log's age when a session starts, and says so loudly when the log is more than two days old, when the tests run on an older Luau than the log knows, or when the compiler is built with an older Rust.
 
 A Luau or Roblox fact used in a decision comes from the log, these notes or the live source, with its version and date (CLAUDE.md, rule 10).
@@ -19,23 +19,23 @@ A Luau or Roblox fact used in a decision comes from the log, these notes or the 
 | Roblox's Luau posts | `https://devforum.roblox.com/c/updates/luau/438.json` | Luau betas and releases on Roblox, posted here and not in the announcements. Read with them, same bookmark. |
 | API changes by version | `https://setup-rbxcdn.github.io/ref/updates/index.html` | A community site: each client version with the API members it adds, removes and changes, often before a release note. |
 | Client files by version | `https://github.com/MaximumADHD/Roblox-Client-Tracker`, branch `roblox`, through git | A community mirror: `API-Dump.json`, `LuauTypes.d.luau`, `FVariables.txt` (flag names without values). A new `FFlagLuau...` name hints at Luau work before any post. Flag values come from `clientsettingscdn.roblox.com/v2/settings/application/<app>`. |
-| Open Cloud and Creator Hub | `https://create.roblox.com/docs/cloud/reference/features/<feature>.md`, and other docs pages with `.md` added | Each page starts with a `last_updated` line, which moves on every page at once when the site is rebuilt; the entry keeps a hash of each page's text without that line, so a run can tell a rebuild from a change. Read again every page Rivet relies on: `luau-execution` and `places` now, and any added later. Their source is `Roblox/creator-docs` through git, which can lag the live site by days. Bookmark `docs_through`. |
+| Open Cloud and Creator Hub | `https://create.roblox.com/docs/cloud/reference/features/<feature>.md`, and other docs pages with `.md` added | Each page starts with a `last_updated` line, which moves on every page at once when the site is rebuilt; the entry keeps a hash of each page's text without that line, so a run can tell a rebuild from a change. Read again every page Anvil relies on: `luau-execution` and `places` now, and any added later. Their source is `Roblox/creator-docs` through git, which can lag the live site by days. Bookmark `docs_through`. |
 
 **Luau**
 
 | What | Where | Notes |
 |---|---|---|
 | Releases | `https://github.com/luau-lang/luau`, through git | `git ls-remote --tags --refs`, then fetch the tag shallowly and read the commit "Sync to upstream/release/<number>": its message is the release notes. Bookmark `luau`. |
-| RFCs | `https://github.com/luau-lang/rfcs`, through git | Merged RFCs are files; open ones are pull requests, seen through `refs/pull/*/merge` and `refs/pull/*/head`. A feature Luau is about to gain can collide with a Rivet form. Bookmark `rfcs`. |
+| RFCs | `https://github.com/luau-lang/rfcs`, through git | Merged RFCs are files; open ones are pull requests, seen through `refs/pull/*/merge` and `refs/pull/*/head`. A feature Luau is about to gain can collide with an Anvil form. Bookmark `rfcs`. |
 | Lute | `https://github.com/luau-lang/lute`, through git | Luau's runtime outside Roblox (pain 31): tags and commits since the bookmark `lute`. |
 
-**The community.** New versions of the tools Rivet stands in for or competes with, read through `git ls-remote --tags` of each repository, or its registry. Bookmark `community`; each tool's version is written in the entry.
+**The community.** New versions of the tools Anvil stands in for or competes with, read through `git ls-remote --tags` of each repository, or its registry. Bookmark `community`; each tool's version is written in the entry.
 
 | Tool | Why | Where |
 |---|---|---|
-| Rojo | Rivet's stand-in for building places (`compiler/src/standin/rojo.rs`) | `rojo-rbx/rojo`, or the crates.io index `index.crates.io/ro/jo/rojo` |
-| Wally, pesde | Package managers Rivet competes with (pain 34) | `UpliftGames/wally`, `pesde-pkg/pesde` |
-| luau-lsp | The editor support Rivet competes with (pain 32) | `JohnnyMorganz/luau-lsp` |
+| Rojo | Anvil's stand-in for building places (`compiler/src/standin/rojo.rs`) | `rojo-rbx/rojo`, or the crates.io index `index.crates.io/ro/jo/rojo` |
+| Wally, pesde | Package managers Anvil competes with (pain 34) | `UpliftGames/wally`, `pesde-pkg/pesde` |
+| luau-lsp | The editor support Anvil competes with (pain 32) | `JohnnyMorganz/luau-lsp` |
 | Alloy | A rival language | its repository, as `carried/research/alloy.md` names it |
 | roblox-ts, Flamework | A rival language and its main framework (pain 24) | npm: `roblox-ts`, `@flamework/core` |
 
@@ -50,20 +50,20 @@ GitHub's API can be closed to a session for repositories not attached to it, whi
 1. **Read each source from its bookmark** in the log's top lines, not from a fixed number of days back.
 2. **Earlier posts updated in place.** Roblox sometimes announces a release by editing an earlier post (on 2026-12-02 the `if local` beta post became "[Full Release]"). In the announcements and the Luau posts, also read every topic whose `bumped_at` or `last_posted_at` is after the bookmark, and for each the first post's `updated_at` (`https://devforum.roblox.com/t/<id>.json`). A title change such as "[Beta]" to "[Full Release]" is the usual sign.
 3. **A source that cannot be read is written as unreadable**, by name. It is never reported as a quiet week, and `checked` does not move unless every source was read.
-4. **One line per new item, read from its own page**, never a row of several and never from its title alone: its date, title and link, what changed, its kind, and the reason. Each line answers one question: what can Rivet do with this? The kinds:
-   - **Breaks**: something deprecated or changed that Rivet, its tools or a game relies on. It names its deadline.
-   - **Opens**: something Rivet or its tools could not do before, such as an Open Cloud API the `rivet` command could use (plan.md's "Now possible").
+4. **One line per new item, read from its own page**, never a row of several and never from its title alone: its date, title and link, what changed, its kind, and the reason. Each line answers one question: what can Anvil do with this? The kinds:
+   - **Breaks**: something deprecated or changed that Anvil, its tools or a game relies on. It names its deadline.
+   - **Opens**: something Anvil or its tools could not do before, such as an Open Cloud API the `anvil` command could use (plan.md's "Now possible").
    - **Faster**: a Luau or native-code change that lets the compiler write faster Luau, or moves the speed bar.
    - **Eases or adds a pain**: an entry on the pain list (plan.md), by number, that Roblox eases, or a new pain.
-   - **A rival moved**: a new version of a tool or library Rivet compares against, read again before it is next used.
-   - **Nothing for Rivet**: none of the above, with the reason.
+   - **A rival moved**: a new version of a tool or library Anvil compares against, read again before it is next used.
+   - **Nothing for Anvil**: none of the above, with the reason.
 
    The reason names a form in language.md, an entry in decisions.md, a compiler stage, a tool, a game, a pain, or why nothing. Items from before the bookmarks are the one-time sweep's (plan.md, "Keeping up"), not the watch's.
 5. **Write the entry at the top of the log** and move the bookmarks.
 6. **Correct the reference.** An item that makes a line in `luau.md`, `luau-coming.md`, `roblox.md` or `roblox-coming.md` wrong gets that line corrected in the same commit, citing the entry's date. The reference describes the platform and decides nothing.
 7. **Start now.** Every Breaks, Opens or Faster item becomes work: a three-line brief under "Start now" in `/mnt/project-files/rivet/state.md` (what is wrong or missing, what done looks like, how to prove it), with its link and date; a Breaks item names its deadline. The coordinator starts a thread for each. First check that no running thread already has it (the state file's "What is running", and the project's threads); if one does, the log line names that thread instead. Read the state file again just before writing it. The watch never changes a decision itself, and never messages the owner.
 8. **Run the games on today's server**, as "Today's server" below says: `api.txt` moved to the server's build when it is newer, then every game's checks on Roblox and the stand-in's probe, their lines in the entry.
-9. **When the Luau bookmark moved, move the tests; when the Rust bookmark moved, move the compiler**, as the two sections below say. **When Rojo moved, try the stand-in on it**: change `VERSION` and `INSTALL` in `compiler/src/standin/rojo.rs` and the release in `.github/workflows/tests.yml`, then `rivet place` every example, and keep it when every place builds.
+9. **When the Luau bookmark moved, move the tests; when the Rust bookmark moved, move the compiler**, as the two sections below say. **When Rojo moved, try the stand-in on it**: change `VERSION` and `INSTALL` in `compiler/src/standin/rojo.rs` and the release in `.github/workflows/tests.yml`, then `anvil place` every example, and keep it when every place builds.
 10. **Open a pull request and merge it when the tests pass**, then update the state file.
 
 ## Today's server
@@ -75,11 +75,11 @@ python3 tools/roblox-watch.py --api
 ```
 
 1. **The server's build**: `version()` on a server of the test place, written in the entry as "Today's server: Roblox 0.751.0.7511587".
-2. **`api.txt` follows it** (`--api`): when the server's build is newer than `compiler/roblox/api.txt`'s, it is written again from that build's dump in the Roblox-Client-Tracker and creator-docs at its newest commit ([compiler/roblox/README.md](../compiler/roblox/README.md)), and `rivet check` runs on every example. The new `api.txt` goes in this run's pull request; an example that no longer compiles is a Breaks item.
-3. **Every game's checks on Roblox**: `rivet test <game> --roblox` for each example with tests, and `tests/cases/kits`; each test that reaches Roblox runs on a fresh server of today's build. Their results and the build each last passed on are kept in [roblox-checks.tsv](roblox-checks.tsv), committed with the entry.
+2. **`api.txt` follows it** (`--api`): when the server's build is newer than `compiler/roblox/api.txt`'s, it is written again from that build's dump in the Roblox-Client-Tracker and creator-docs at its newest commit ([compiler/roblox/README.md](../compiler/roblox/README.md)), and `anvil check` runs on every example. The new `api.txt` goes in this run's pull request; an example that no longer compiles is a Breaks item.
+3. **Every game's checks on Roblox**: `anvil test <game> --roblox` for each example with tests, and `tests/cases/kits`; each test that reaches Roblox runs on a fresh server of today's build. Their results and the build each last passed on are kept in [roblox-checks.tsv](roblox-checks.tsv), committed with the entry.
 4. **The stand-in's probe**: `tests/standin/check.py`, Roblox's answers against the stand-in server's; an answer that moved is a Breaks item for the stand-in.
 
-A game whose checks passed on the last build and fail on this one is a Breaks item under "Start now", naming both builds and the failing tests, as the script prints it; its deadline is now, since players' servers already run the build. A check that fails on two builds in a row is already work, and is not written twice. `rivet test <game> --roblox --next` is for a thread to name a switch, not for the daily run: it saves versions of a place.
+A game whose checks passed on the last build and fail on this one is a Breaks item under "Start now", naming both builds and the failing tests, as the script prints it; its deadline is now, since players' servers already run the build. A check that fails on two builds in a row is already work, and is not written twice. `anvil test <game> --roblox --next` is for a thread to name a switch, not for the daily run: it saves versions of a place.
 
 ## Keeping the tests on the newest Luau
 
@@ -87,7 +87,7 @@ The tests run on the newest Luau release, named in one place, `tools/luau-versio
 
 1. `eval "$(sh tools/build-luau.sh <new>)"` builds the new release; then `cd compiler && cargo test`.
 2. **Every case passes**: write the new release in `tools/luau-version`, and the test line in the entry.
-3. **A case differs, or the release does not build**: leave `tools/luau-version`, write in the entry which cases differ and how, and put it under "Start now" as a brief. Moving is then a small thread of its own, which reads each difference against the release notes and changes expected files only where Luau, not the compiler, is right. The watch never runs `RIVET_ACCEPT`.
+3. **A case differs, or the release does not build**: leave `tools/luau-version`, write in the entry which cases differ and how, and put it under "Start now" as a brief. Moving is then a small thread of its own, which reads each difference against the release notes and changes expected files only where Luau, not the compiler, is right. The watch never runs `ANVIL_ACCEPT`.
 4. The watch does not measure speed. A release whose notes touch the compiler, native code or the inliner is written in the entry as one that "may move measured numbers".
 
 A new release never blocks other work: a thread that finds the tests behind goes on with its own work and says so.
@@ -103,7 +103,7 @@ The compiler is built with the newest stable Rust, named in one place, `rust-too
 
 ## The scheduled task
 
-"Rivet daily platform watch", created on 2026-12-14 in this project, in place of the weekly "Rivet platform watch" of 2026-12-13. It runs every day at 06:41 Berlin time, and each run starts a fresh session. Its prompt asks for this file and plan.md's "Keeping up", where plan.md wins, so a change to the steps here reaches the next run without changing the task. In short: read everything new since the bookmarks, one line per item from its own page, each Breaks, Opens or Faster item a brief under "Start now", the log entry and bookmarks, the games run on today's server with `api.txt` following it, the tests and compiler moved when Luau or Rust moved, and the pull request merged when the tests pass. A source that cannot be read is reported as unreadable. It does not message the owner.
+"Anvil daily platform watch", created on 2026-12-14 in this project, in place of the weekly "Anvil platform watch" of 2026-12-13. It runs every day at 06:41 Berlin time, and each run starts a fresh session. Its prompt asks for this file and plan.md's "Keeping up", where plan.md wins, so a change to the steps here reaches the next run without changing the task. In short: read everything new since the bookmarks, one line per item from its own page, each Breaks, Opens or Faster item a brief under "Start now", the log entry and bookmarks, the games run on today's server with `api.txt` following it, the tests and compiler moved when Luau or Rust moved, and the pull request merged when the tests pass. A source that cannot be read is reported as unreadable. It does not message the owner.
 
 ## Outside the watch
 

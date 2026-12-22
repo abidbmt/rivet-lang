@@ -1,15 +1,15 @@
 Luau 0.750, TypeScript 5.5.3, 2026-12-15
 == before it runs: what each checker says of the slips
-rivet | secret-joined | main.rivet:32:5: error[wrong-type]: `+` joins two strings or adds two numbers, and these are string and Secret
-rivet | secret-shown | says nothing
-rivet | secret-in-body | says nothing
-rivet | header-number | says nothing
-rivet | get-with-body | says nothing
-rivet | answer-read | main.rivet:32:10: error[no-member]: any has no field `coinz`
-rivet | answer-cast | main.rivet:35:16: error[planned]: `as` between types that aren't a type of their own is planned, not built yet
+anvil | secret-joined | main.av:32:5: error[wrong-type]: `+` joins two strings or adds two numbers, and these are string and Secret
+anvil | secret-shown | says nothing
+anvil | secret-in-body | says nothing
+anvil | header-number | says nothing
+anvil | get-with-body | says nothing
+anvil | answer-read | main.av:32:10: error[no-member]: any has no field `coinz`
+anvil | answer-cast | main.av:35:16: error[planned]: `as` between types that aren't a type of their own is planned, not built yet
       help: language.md lists what is built and what is planned
-rivet | key-written | says nothing
-rivet | from-a-client | says nothing
+anvil | key-written | says nothing
+anvil | from-a-client | says nothing
 typescript | answer-cast.ts | 0 errors
 typescript | answer-read.ts | 1 errors
   (4,22): error TS2571: Object is of type 'unknown'.
@@ -62,20 +62,20 @@ probe | by hand, Roblox's advice | a timeout (the request stops), then a 200 | g
 probe | by hand, Roblox's advice | sent | GET https://svc.test/ok | x-api-key: the Secret
 time | by hand, Roblox's advice | one answer read and checked | 4.462 us
 time | by hand, Roblox's advice | one request to an answer that comes at once | 7.108 us
-probe | Rivet | a 200 with the coins | gives 12, 1 request, 0 s
-probe | Rivet | a 404 | stops: HTTP 404, 1 request, 0 s
-probe | Rivet | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | stops: HTTP 429, 1 request, 0 s
-probe | Rivet | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | stops: HTTP 429, 1 request, 0 s
-probe | Rivet | a 503, then a 200 | stops: HTTP 503, 1 request, 0 s
-probe | Rivet | a 200 of HTML | stops: no coins in the answer, 1 request, 0 s
-probe | Rivet | a 200 whose coins are the text "12" | stops: no coins in the answer, 1 request, 0 s
-probe | Rivet | a 201 with an empty body | stops: no coins in the answer, 1 request, 0 s
-probe | Rivet | Roblox's 500 a minute spent (the request stops), then a 200 | stops: Number of requests exceeded limit, 1 request, 0 s
-probe | Rivet | Roblox's Open Cloud budget spent (the request stops), then a 200 | stops: Number of Open Cloud requests exceeded limit, 1 request, 0 s
-probe | Rivet | a timeout (the request stops), then a 200 | stops: HttpError: Timedout, 1 request, 0 s
-probe | Rivet | sent | GET https://svc.test/ok | x-api-key: the Secret
-time | Rivet | one answer read and checked | 4.571 us
-time | Rivet | one request to an answer that comes at once | 6.950 us
+probe | Anvil | a 200 with the coins | gives 12, 1 request, 0 s
+probe | Anvil | a 404 | stops: HTTP 404, 1 request, 0 s
+probe | Anvil | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | stops: HTTP 429, 1 request, 0 s
+probe | Anvil | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 200 | stops: HTTP 429, 1 request, 0 s
+probe | Anvil | a 503, then a 200 | stops: HTTP 503, 1 request, 0 s
+probe | Anvil | a 200 of HTML | stops: no coins in the answer, 1 request, 0 s
+probe | Anvil | a 200 whose coins are the text "12" | stops: no coins in the answer, 1 request, 0 s
+probe | Anvil | a 201 with an empty body | stops: no coins in the answer, 1 request, 0 s
+probe | Anvil | Roblox's 500 a minute spent (the request stops), then a 200 | stops: Number of requests exceeded limit, 1 request, 0 s
+probe | Anvil | Roblox's Open Cloud budget spent (the request stops), then a 200 | stops: Number of Open Cloud requests exceeded limit, 1 request, 0 s
+probe | Anvil | a timeout (the request stops), then a 200 | stops: HttpError: Timedout, 1 request, 0 s
+probe | Anvil | sent | GET https://svc.test/ok | x-api-key: the Secret
+time | Anvil | one answer read and checked | 4.571 us
+time | Anvil | one request to an answer that comes at once | 6.950 us
 probe | HttpPromise | a 200 with the coins | gives 12, 1 request, 0 s
 probe | HttpPromise | a 404 | stops: table: 0x..., 1 request, 0 s
 probe | HttpPromise | a 429 saying retry-after: 2, in HTTP/2's lower case, then a 200 | stops: table: 0x..., 1 request, 0 s
@@ -215,7 +215,7 @@ probe | Supabase | a 429 saying Retry-After: 2, in HTTP/1.1's capitals, then a 2
 probe | Supabase | a 503, then a 200 | stops: Can't parse JSON, 1 request, 0 s
 probe | Supabase | a 200 of HTML | stops: Can't parse JSON, 1 request, 0 s
 probe | Supabase | a 200 whose coins are the text "12" | gives "12", 1 request, 0 s
-probe | Supabase | a 201 with an empty body | stops: /tmp/rivet-bench/web/all.luau:27241: invalid argument #1 to 'split' (string expected, got nil), 1 request, 0 s
+probe | Supabase | a 201 with an empty body | stops: /tmp/anvil-bench/web/all.luau:27241: invalid argument #1 to 'split' (string expected, got nil), 1 request, 0 s
 probe | Supabase | Roblox's 500 a minute spent (the request stops), then a 200 | stops: Number of requests exceeded limit, 1 request, 0 s
 probe | Supabase | Roblox's Open Cloud budget spent (the request stops), then a 200 | stops: Number of Open Cloud requests exceeded limit, 1 request, 0 s
 probe | Supabase | a timeout (the request stops), then a 200 | stops: HttpError: Timedout, 1 request, 0 s
@@ -240,8 +240,8 @@ time | by hand | one answer read and checked | 3.193 us
 time | by hand | one request to an answer that comes at once | 5.114 us
 time | by hand, Roblox's advice | one answer read and checked | 3.981 us
 time | by hand, Roblox's advice | one request to an answer that comes at once | 7.861 us
-time | Rivet | one answer read and checked | 5.461 us
-time | Rivet | one request to an answer that comes at once | 8.442 us
+time | Anvil | one answer read and checked | 5.461 us
+time | Anvil | one request to an answer that comes at once | 8.442 us
 time | HttpPromise | one request to an answer that comes at once | 11.056 us
 time | Fetch | one request to an answer that comes at once | 9.056 us
 time | http | one request to an answer that comes at once | waits for the next frame or later
@@ -262,8 +262,8 @@ time | by hand | one answer read and checked | 1.412 us
 time | by hand | one request to an answer that comes at once | 3.784 us
 time | by hand, Roblox's advice | one answer read and checked | 1.883 us
 time | by hand, Roblox's advice | one request to an answer that comes at once | 3.618 us
-time | Rivet | one answer read and checked | 1.525 us
-time | Rivet | one request to an answer that comes at once | 4.054 us
+time | Anvil | one answer read and checked | 1.525 us
+time | Anvil | one request to an answer that comes at once | 4.054 us
 time | HttpPromise | one request to an answer that comes at once | 12.278 us
 time | Fetch | one request to an answer that comes at once | 7.645 us
 time | http | one request to an answer that comes at once | waits for the next frame or later

@@ -5,7 +5,7 @@
 --                      The real one (914 lines, with terrain and a broadphase) is outside the piece.
 --   CharacterData      what the step writes for the animation and replication code: kept, not sent.
 --   Enums, DeltaTable  the two tables the piece reads.
--- world.rivet is the same for the port.
+-- world.av is the same for the port.
 local boxes = {}            -- each { lo = vector, hi = vector }, the hull already added
 
 local CollisionModule = {}

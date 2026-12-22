@@ -17,4 +17,4 @@
            half second and judges a shot against it as the shooter saw it, up to 0.3 s back.
            Server Authority waits for a later stage, since a run with it on saves a version of the
            owner's test place, which they allowed once.
-  undo:    medium: trucks.rivet, guns.rivet and near.rivet are Salient's alone
+  undo:    medium: trucks.av, guns.av and near.av are Salient's alone

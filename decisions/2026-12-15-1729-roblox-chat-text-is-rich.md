@@ -9,7 +9,7 @@
            }
 
            say_in_chat("<font color={LEVEL_UP}><b>{who.Name} has reached Lvl.{level}!</b></font>")
-  why:     The chat shows rich text, so where Roblox reads it is a `Rich`, checked as Rivet compiles,
+  why:     The chat shows rich text, so where Roblox reads it is a `Rich`, checked as Anvil compiles,
            and a string given there is escaped, as for any `Rich`. Sources (2026-12-15):
            DisplaySystemMessage shows tags and Roblox doesn't escape them (DevForum, 2024-03-13, a
            Roblox engineer answering; escaping them on 2025-01-29 was reverted the same day);
@@ -20,5 +20,5 @@
            string: it is a player's words, and Roblox escapes them. Made in tools/roblox-api.py
            (`OVERRIDES`, `RICH_PROPS`), so the daily watch keeps it. A `Rich` where a string is
            wanted now says why in its help. Vesteria's level-up and pufferfish lines are in the
-           original's colours and bold. `rivet convert` reads these as strings, as Luau has them.
+           original's colours and bold. `anvil convert` reads these as strings, as Luau has them.
   undo:    easy: four lines of tools/roblox-api.py and api.txt written again

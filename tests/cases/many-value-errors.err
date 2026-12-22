@@ -1,49 +1,49 @@
-many-value-errors.rivet:9:8: error[values]: `xs` takes any number of values, so it goes last
+many-value-errors.av:9:8: error[values]: `xs` takes any number of values, so it goes last
   9 | fn bad(xs: int..., y: int) -> int {
     |        ^^
-many-value-errors.rivet:13:10: error[maybe-nil]: a list cannot hold nil, and this holds int?
+many-value-errors.av:13:10: error[maybe-nil]: a list cannot hold nil, and this holds int?
   13 | fn holes(xs: int?...) -> int {
      |          ^^
     help: a map, `[int: Part]`, can leave places empty
-many-value-errors.rivet:18:20: error[planned]: a trait's method that takes any number of values is planned, not built yet
+many-value-errors.av:18:20: error[planned]: a trait's method that takes any number of values is planned, not built yet
   18 |     fn count(self, xs: int...) -> int
      |                    ^^
     help: language.md lists what is built and what is planned
-many-value-errors.rivet:21:17: error[planned]: an event that takes any number of values is planned, not built yet
+many-value-errors.av:21:17: error[planned]: an event that takes any number of values is planned, not built yet
   21 | event fn scored(points: int...)
      |                 ^^^^^^
     help: language.md lists what is built and what is planned
-many-value-errors.rivet:25:13: error[values]: `prices` takes any number of values, given in order, without its name
+many-value-errors.av:25:13: error[values]: `prices` takes any number of values, given in order, without its name
   25 | print(total(prices: [1]))
      |             ^^^^^^
     help: `total(1, 2, 3)`, or a list's values: `total(list...)`
-many-value-errors.rivet:26:16: error[values]: `...` gives a list's values as all of `prices`, so it is the only value given for it
+many-value-errors.av:26:16: error[values]: `...` gives a list's values as all of `prices`, so it is the only value given for it
   26 | print(total(1, list...))
      |                ^^^^
     help: make one list of them first, and give that: `all...`
-many-value-errors.rivet:27:13: error[values]: `...` gives a list's values as all of `prices`, so it is the only value given for it
+many-value-errors.av:27:13: error[values]: `...` gives a list's values as all of `prices`, so it is the only value given for it
   27 | print(total(list..., 3))
      |             ^^^^
     help: make one list of them first, and give that: `all...`
-many-value-errors.rivet:28:13: error[values]: `...` gives a list's values to a function that takes any number of them
+many-value-errors.av:28:13: error[values]: `...` gives a list's values to a function that takes any number of them
   28 | print(plain(list...))
      |             ^^^^
     help: as `fn total(prices: int...)`, called `total(list...)`
-many-value-errors.rivet:29:13: error[wrong-type]: expected [int], and this is [string]
+many-value-errors.av:29:13: error[wrong-type]: expected [int], and this is [string]
   29 | print(total(names...))
      |             ^^^^^
-many-value-errors.rivet:30:16: error[wrong-type]: expected int, and this is string
+many-value-errors.av:30:16: error[wrong-type]: expected int, and this is string
   30 | print(total(1, "a"))
      |                ^^^
-many-value-errors.rivet:31:9: error[values]: `total` takes any number of values, so it is called, not held
+many-value-errors.av:31:9: error[values]: `total` takes any number of values, so it is called, not held
   31 | let f = total
      |         ^^^^^
     help: `|xs| total(xs...)` holds a call of it, given a list
-many-value-errors.rivet:33:7: error[values]: `...` gives a list's values to a function that takes any number of them
+many-value-errors.av:33:7: error[values]: `...` gives a list's values to a function that takes any number of them
   33 | print(list...)
      |       ^^^^
     help: as `fn total(prices: int...)`, called `total(list...)`
-many-value-errors.rivet:35:38: error[planned]: a remote that takes any number of values is planned, not built yet
+many-value-errors.av:35:38: error[planned]: a remote that takes any number of values is planned, not built yet
   35 | server remote fn buy(player: Player, items: string...) {
      |                                      ^^^^^
     help: language.md lists what is built and what is planned

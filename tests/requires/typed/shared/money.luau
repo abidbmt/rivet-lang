@@ -1,5 +1,5 @@
 --!strict
--- Written by Rivet from shared/money.rivet: what Luau code can use of it, typed. Edit the Rivet file, not this one.
+-- Written by Anvil from shared/money.av: what Luau code can use of it, typed. Edit the Anvil file, not this one.
 
 local money: {
 	short: (n: number) -> string,

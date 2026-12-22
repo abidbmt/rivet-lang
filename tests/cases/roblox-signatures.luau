@@ -1,19 +1,19 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from roblox-signatures.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from roblox-signatures.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 261 2 262 3 263 4 268 6 269 7 275 8 277 9 279 11 280 12 283 15 284 12 286 18 287 19 288 20 289 21 290 20 292 24 295 25 298 0", {"roblox-signatures.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 261 2 262 3 263 4 268 6 269 7 275 8 277 9 279 11 280 12 283 15 284 12 286 18 287 19 288 20 289 21 290 20 292 24 295 25 298 0", {"roblox-signatures.av", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -53,7 +53,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -92,7 +92,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -111,7 +111,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -175,17 +175,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -215,7 +215,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -225,17 +225,17 @@ if rivet_logs == nil then
 	}
 end
 
-local rivet_owned = setmetatable({}, { __mode = "k" })
+local anvil_owned = setmetatable({}, { __mode = "k" })
 
-local function rivet_until<T>(item: T, owner: Instance): T
-	local bag = rivet_owned[owner]
+local function anvil_until<T>(item: T, owner: Instance): T
+	local bag = anvil_owned[owner]
 
 	if bag == nil then
 		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
-		rivet_owned[owner] = bag
+		anvil_owned[owner] = bag
 
 		owner.Destroying:Connect(function()
-			rivet_owned[owner] = nil
+			anvil_owned[owner] = nil
 
 			for _, connection in bag.connections do
 				connection:Disconnect()
@@ -273,11 +273,11 @@ local function place_crate()
 	end
 
 	local _1 = random:NextInteger(1, #spots)
-	crate.Position = spots[_1] or rivet_past_end(spots, _1)
+	crate.Position = spots[_1] or anvil_past_end(spots, _1)
 	crate.Parent = workspace
 
-	rivet_until(crate:GetPropertyChangedSignal("Position"):Connect(rivet_thread("`on` at roblox-signatures.rivet:11", function()
-		rivet_logs:Output("{crate.Name} moved to {crate.Position.Y}", { ["crate.Name"] = crate.Name, ["crate.Position.Y"] = crate.Position.Y })
+	anvil_until(crate:GetPropertyChangedSignal("Position"):Connect(anvil_thread("`on` at roblox-signatures.av:11", function()
+		anvil_logs:Output("{crate.Name} moved to {crate.Position.Y}", { ["crate.Name"] = crate.Name, ["crate.Position.Y"] = crate.Position.Y })
 	end, true)), crate)
 
 	return crate

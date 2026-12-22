@@ -3,12 +3,12 @@
 version = 4
 
 [[package]]
-name = "rivet"
+name = "anvil"
 version = "0.0.0"
 
 [[package]]
-name = "rivet-playground"
+name = "anvil-playground"
 version = "0.0.0"
 dependencies = [
- "rivet",
+ "anvil",
 ]

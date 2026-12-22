@@ -1,12 +1,12 @@
-shop.rivet runs after money.rivet: START is 40
+shop.av runs after money.av: START is 40
 bought for 15, 102 steps
 bought for 20, 102 steps
 3K is too much
 5 coins, 2 items, 12.3K
 sold 2
 4 coins and 6 gems in the purse
-shop.rivet:41: no place 3 in a list of 2
+shop.av:41: no place 3 in a list of 2
 stacktrace:
 [C] function error
-Rivet's own Luau function rivet_past_end
-shop.rivet:41
+Anvil's own Luau function anvil_past_end
+shop.av:41

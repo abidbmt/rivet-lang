@@ -13,24 +13,24 @@ every twenty hours, on any server, a gift of coins waits for you.
 | Ring the bell, at the top | E | X | The Ring button |
 | Wind up | Q | Y | The Wind button |
 
-About 860 lines of Rivet with its tests, in eleven files. Every time in it is a `Moment`, on the clock the
+About 860 lines of Anvil with its tests, in eleven files. Every time in it is a `Moment`, on the clock the
 server and every client share: the round's end, each climber's start, a wind's end, a gift's
 next. The server sends each once; every screen counts from it each frame, and the steps and
 pistons move on every client at the same moment with nothing sent.
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | The numbers, the stair, when a beat step stands and where a piston is; three tests |
-| [look.rivet](look.rivet) | Colours |
-| [assets.rivet](assets.rivet) | The bell |
-| [tower.rivet](tower.rivet) | The tower, its stone steps and its bell; `wound_at`, the moment its clock was wound |
-| [clockwork.rivet](clockwork.rivet) | Each client's beat steps, pistons, and the face and hand, moved by the shared clock |
-| [board.rivet](board.rivet) | Each climber's row: when their climb began and their fastest; a test |
-| [round.rivet](round.rivet) | A climb until a moment, then the fastest; two tests with players |
-| [climbers.rivet](climbers.rivet) | Ringing the bell and winding up; three tests with players |
-| [keeper.rivet](keeper.rivet) | Coins, the fastest climb ever, and the gift's next moment, saved; two tests |
-| [screen.rivet](screen.rivet) | The round, your climb, your wind, your gift and every climber's clock |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | The numbers, the stair, when a beat step stands and where a piston is; three tests |
+| [look.av](look.av) | Colours |
+| [assets.av](assets.av) | The bell |
+| [tower.av](tower.av) | The tower, its stone steps and its bell; `wound_at`, the moment its clock was wound |
+| [clockwork.av](clockwork.av) | Each client's beat steps, pistons, and the face and hand, moved by the shared clock |
+| [board.av](board.av) | Each climber's row: when their climb began and their fastest; a test |
+| [round.av](round.av) | A climb until a moment, then the fastest; two tests with players |
+| [climbers.av](climbers.av) | Ringing the bell and winding up; three tests with players |
+| [keeper.av](keeper.av) | Coins, the fastest climb ever, and the gift's next moment, saved; two tests |
+| [screen.av](screen.av) | The round, your climb, your wind, your gift and every climber's clock |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -46,10 +46,10 @@ The pains it removes (plan.md):
     server sets means the same on every client and in a save read by another server. A moment and
     seconds make a moment, two moments the seconds between them, and a moment never mixes with
     `os.clock()`. A screen that reads the clock is set again every frame, and only when what it
-    shows changed. `rivet.time`'s `clock`, `clock_to` and `clock_since` show seconds as `2:41`,
+    shows changed. `anvil.time`'s `clock`, `clock_to` and `clock_since` show seconds as `2:41`,
     `1:02:03` or `0:42.17`.
 
-```rivet
+```anvil
 round = .Climbing(ends: Moment.now() + ROUND)
 
 TextLabel(Text: "{clock_to(ends)} left")

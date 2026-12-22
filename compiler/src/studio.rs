@@ -1,26 +1,26 @@
-//! `rivet play`: Studio opened on the game's place, and a playtest started in
-//! it, with Studio's output in the terminal, named by Rivet's lines.
+//! `anvil play`: Studio opened on the game's place, and a playtest started in
+//! it, with Studio's output in the terminal, named by Anvil's lines.
 //!
 //! Studio opens a local place from its command line, `--task EditFile
 //! --localPlaceFile <path>` (create.roblox.com/docs/studio/command-line-interface,
-//! read 2026-12-15). The playtest is started by Rivet's own plugin, which
+//! read 2026-12-15). The playtest is started by Anvil's own plugin, which
 //! calls `StudioTestService:ExecutePlayModeAsync` (plugin security, Studio
 //! 0.750.0.7502041's API dump) once the place has the newest build; the
 //! plugin in the playtest's server and client sends their output to
-//! `rivet dev` (`sync.rs`, `POST /output`).
+//! `anvil dev` (`sync.rs`, `POST /output`).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-/// How long `rivet play` waits for a Studio that has the place open already
+/// How long `anvil play` waits for a Studio that has the place open already
 /// to find it (the plugin looks every 2 s), before opening Studio itself.
 pub const WAIT_FOR_OPEN: Duration = Duration::from_millis(4500);
 
-/// Studio's program: `$RIVET_STUDIO`; on Windows, the newest of Roblox's
+/// Studio's program: `$ANVIL_STUDIO`; on Windows, the newest of Roblox's
 /// versions folders; on macOS, the app.
 pub fn studio() -> Option<PathBuf> {
-    if let Some(s) = std::env::var_os("RIVET_STUDIO").filter(|s| !s.is_empty()) {
+    if let Some(s) = std::env::var_os("ANVIL_STUDIO").filter(|s| !s.is_empty()) {
         return Some(PathBuf::from(s));
     }
     if cfg!(windows) {
@@ -62,12 +62,12 @@ pub fn studio() -> Option<PathBuf> {
 }
 
 /// Studio's content folder, where `rbxasset://` paths start:
-/// `$RIVET_STUDIO_CONTENT`; else beside Studio's program on Windows,
+/// `$ANVIL_STUDIO_CONTENT`; else beside Studio's program on Windows,
 /// `content`, and in the app on macOS, `Contents/Resources/content`, as
 /// roblox_install 1.2.0 finds it (`src/lib.rs`, read 2026-12-15), which
 /// asphalt uses to show a file in Studio before it is uploaded.
 pub fn content() -> Option<PathBuf> {
-    if let Some(s) = std::env::var_os("RIVET_STUDIO_CONTENT").filter(|s| !s.is_empty()) {
+    if let Some(s) = std::env::var_os("ANVIL_STUDIO_CONTENT").filter(|s| !s.is_empty()) {
         return Some(PathBuf::from(s));
     }
     let program = studio()?;
@@ -83,7 +83,7 @@ pub fn content() -> Option<PathBuf> {
     content.is_dir().then_some(content)
 }
 
-/// Copies each file a `rivet dev` build shows from Studio's content folder
+/// Copies each file an `anvil dev` build shows from Studio's content folder
 /// there (`Built::in_studio`), when its bytes changed. Gives a line for each
 /// copied, or one saying why none could be.
 pub fn copy_in(files: &[(PathBuf, String)]) -> String {
@@ -101,7 +101,7 @@ pub fn copy_in(files: &[(PathBuf, String)]) -> String {
             ("show", "them")
         };
         return format!(
-            "no Studio found, so {} {show} nothing until `rivet assets` uploads {them}\n",
+            "no Studio found, so {} {show} nothing until `anvil assets` uploads {them}\n",
             names.join(", ")
         );
     };
@@ -150,11 +150,11 @@ pub fn open(place: &Path) -> Result<String, String> {
     Ok(format!("opened Studio on {shown}"))
 }
 
-/// A `rivet dev` of this game already running on this computer: its port.
+/// An `anvil dev` of this game already running on this computer: its port.
 pub fn running_dev(game: &str, dir: &Path) -> Option<u16> {
     let dir = dir.canonicalize().ok()?;
     for port in crate::sync::PORTS {
-        let Ok(body) = get(port, "/rivet", Duration::from_millis(400)) else {
+        let Ok(body) = get(port, "/anvil", Duration::from_millis(400)) else {
             continue;
         };
         let Ok(info) = crate::json::parse(&body) else {
@@ -171,7 +171,7 @@ pub fn running_dev(game: &str, dir: &Path) -> Option<u16> {
     None
 }
 
-/// One plain HTTP request to `rivet dev` on 127.0.0.1: the body of a 200.
+/// One plain HTTP request to `anvil dev` on 127.0.0.1: the body of a 200.
 pub fn request(port: u16, method: &str, path: &str, wait: Duration) -> Result<String, String> {
     use std::io::{Read, Write};
     let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
@@ -197,7 +197,7 @@ fn get(port: u16, path: &str, wait: Duration) -> Result<String, String> {
     request(port, "GET", path, wait)
 }
 
-/// `rivet play` with a `rivet dev` of the game running: asks it for a
+/// `anvil play` with an `anvil dev` of the game running: asks it for a
 /// playtest, then prints Studio's output from it until stopped.
 pub fn play_through(port: u16) -> ! {
     let mut next = match get(port, "/output?after=999999999", Duration::from_millis(100)) {
@@ -209,10 +209,10 @@ pub fn play_through(port: u16) -> ! {
     };
     match request(port, "POST", "/play", Duration::from_secs(1)) {
         Ok(_) => println!(
-            "asked the rivet dev on 127.0.0.1:{port} for a playtest; Studio's output follows (Ctrl+C stops)"
+            "asked the anvil dev on 127.0.0.1:{port} for a playtest; Studio's output follows (Ctrl+C stops)"
         ),
         Err(e) => {
-            eprintln!("rivet dev on 127.0.0.1:{port} didn't answer: {e}");
+            eprintln!("anvil dev on 127.0.0.1:{port} didn't answer: {e}");
             std::process::exit(1);
         }
     }
@@ -232,7 +232,7 @@ pub fn play_through(port: u16) -> ! {
                 quiet_since = Instant::now();
             }
             Err(_) if quiet_since.elapsed() > Duration::from_secs(3) => {
-                println!("rivet dev stopped");
+                println!("anvil dev stopped");
                 std::process::exit(0);
             }
             Err(_) => std::thread::sleep(Duration::from_millis(500)),

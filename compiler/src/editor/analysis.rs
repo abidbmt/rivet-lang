@@ -1,7 +1,7 @@
 //! What the editor asks of a program: its errors, the colour of each token,
 //! where a name is declared, every place it is used, what can be typed at a
 //! point, and what a name is. Everything here comes from the compiler's own
-//! lexer and checker, so the editor reads Rivet exactly as the compiler does.
+//! lexer and checker, so the editor reads Anvil exactly as the compiler does.
 
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
@@ -37,7 +37,7 @@ struct Index {
     members: HashMap<u32, (Span, Recv)>,
 }
 
-/// Checks a program as `rivet build` would, keeping what it found even when
+/// Checks a program as `anvil build` would, keeping what it found even when
 /// it finds mistakes. With `at`, notes the names in scope at that byte.
 pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
     let tree = match crate::syntax::parse(&file.text) {
@@ -50,7 +50,7 @@ pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
     };
     let (program, mut diags, names) = crate::check::check_names(&tree, &file.parts, at);
     diags.extend(crate::saves::lost(&program, &names, &file));
-    // With no errors, the editor shows the warnings `rivet check` gives.
+    // With no errors, the editor shows the warnings `anvil check` gives.
     let diags = if diags.is_empty() && at.is_none() {
         crate::lints::lint(&tree, &program, &names, &file)
     } else {
@@ -165,7 +165,7 @@ fn lines_head(tokens: &[crate::syntax::lexer::Token], i: usize) -> bool {
     name(at + 1).is_some() && matches!(tokens.get(at + 2).map(|t| &t.tok), Some(Tok::In))
 }
 
-/// Names Rivet itself gives a meaning, besides Roblox's.
+/// Names Anvil itself gives a meaning, besides Roblox's.
 const BUILTINS: &[&str] = &[
     "print", "warn", "error", "expect", "assert", "join", "leave", "press", "hold", "release",
     "tilt", "pose", "crash", "spawn", "after", "defer", "test", "bench", "measure", "story",
@@ -636,7 +636,7 @@ impl Analysis {
     }
 
     /// The colour of a name nothing in the program declares: Roblox's,
-    /// Luau's, or Rivet's own.
+    /// Luau's, or Anvil's own.
     fn global_kind(name: &str) -> Option<(Kind, u32)> {
         let api = api();
         if BUILTINS.contains(&name) {
@@ -935,7 +935,7 @@ impl Analysis {
         out
     }
 
-    /// A short description of what a name means, in Rivet, for hovering.
+    /// A short description of what a name means, in Anvil, for hovering.
     pub fn describe(&self, meaning: &Meaning) -> String {
         let p = &self.program;
         let ty = |t: TypeId| p.types.name(t);
@@ -1119,7 +1119,7 @@ impl Analysis {
                         .into_iter()
                         .map(String::from)
                         .collect();
-                    // Rivet's own: a part's `entered` and `players`,
+                    // Anvil's own: a part's `entered` and `players`,
                     // `Players.entered`, `Players.spawned` and
                     // `Players.playing`, and `player.life`.
                     for own in ["entered", "players", "spawned", "playing", "life"] {
@@ -1259,7 +1259,7 @@ impl Analysis {
     }
 
     /// The names that can be typed where the checker noted a scope, with
-    /// Rivet's and Roblox's own after the program's.
+    /// Anvil's and Roblox's own after the program's.
     pub fn scope_names(&self) -> Vec<(String, Kind, String)> {
         let api = api();
         let mut out = Vec::new();
@@ -1283,7 +1283,7 @@ impl Analysis {
                 for n in [
                     "int", "number", "string", "bool", "buffer", "any", "Result", "Set", "block",
                 ] {
-                    add(n, Kind::Type, format!("{n}, Rivet's own"), &mut out);
+                    add(n, Kind::Type, format!("{n}, Anvil's own"), &mut out);
                 }
                 add(
                     "Character",
@@ -1316,7 +1316,7 @@ impl Analysis {
             }
             Want::Value => {
                 for &b in BUILTINS {
-                    add(b, Kind::Function, format!("{b}, Rivet's own"), &mut out);
+                    add(b, Kind::Function, format!("{b}, Anvil's own"), &mut out);
                 }
                 for n in ["workspace", "game", "Enum"] {
                     add(n, Kind::Variable, format!("{n}, Roblox's"), &mut out);
@@ -1420,7 +1420,7 @@ pub fn set_method(name: &str) -> Option<&'static str> {
     })
 }
 
-/// A Roblox type as Rivet writes it.
+/// A Roblox type as Anvil writes it.
 pub fn api_ty(t: &ApiType) -> String {
     match t {
         ApiType::Int => "int".into(),
@@ -1488,7 +1488,7 @@ pub fn sig_text(s: &Sig) -> String {
     )
 }
 
-/// A member of a Roblox class, or of the classes it inherits, as Rivet
+/// A member of a Roblox class, or of the classes it inherits, as Anvil
 /// types it: its colour and a line saying what it is.
 pub fn class_member(c: usize, name: &str) -> Option<(Kind, String)> {
     if crate::check::life_member(c as u32, name) {

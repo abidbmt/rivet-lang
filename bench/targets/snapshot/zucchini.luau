@@ -1,5 +1,5 @@
 -- zucchini 0.1.1 (Mark-Marks/zucchini, MIT), built on Squash 4: a record in an array, written into
--- a cursor and cut to a buffer. zucchini checks nothing a client sends, so the checks Rivet makes
+-- a cursor and cut to a buffer. zucchini checks nothing a client sends, so the checks Anvil makes
 -- are added here by hand.
 --!mount zucchini=Mark-Marks_zucchini/lib
 local zucchini = require(Packages.zucchini)

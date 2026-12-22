@@ -15,7 +15,7 @@
                    hit:Destroy()
                end
            end)
-  after:   -- furnaces.rivet
+  after:   -- furnaces.av
            "Basic Research Center": Furnace(
                points: 4,
                every: 50,
@@ -34,7 +34,7 @@
                worth: pot_of_gold,
            ),
 
-           -- odd_furnaces.rivet
+           -- odd_furnaces.av
            pub fn pot_of_gold(ore: Ore, _: Item) -> number? {
                if ore.Cash.Value <= -10000 {
                    return nil
@@ -59,14 +59,14 @@
   why:     plan step 22 and the sheet's code size, as the mines and upgraders: 92 scripts, most a
            copy of one handler with a multiplier, a floor, research points, a burn of colours and
            a popup changed. A plain furnace is now a table entry; the rest name hooks in
-           odd_furnaces.rivet for what differs: `takes` (what it accepts), `worth` (the cash an
+           odd_furnaces.av for what differs: `takes` (what it accepts), `worth` (the cash an
            ore gives), `sells` (cash, text and colour together), `counts` (how many ores it is),
            `reached` (research points when the count comes round) and `start` (what runs while
            placed: Sakura's blooms, Aurora's charges, the Dreamcatcher's beams). `keeps` says
            what it leaves alone (Equinox keeps every ore, the Flying Dutchman those it doesn't
            sell). Blood Magic, Santa's Chimney and the two Eternals melt their own way. The 11
            other scripts went too: the 5 industrial mines are `Mine` entries (`When.Fueled`),
-           the teleporters and the Ore Replicator are movers.rivet. 5,705 lines of Luau became
+           the teleporters and the Ore Replicator are movers.av. 5,705 lines of Luau became
            3,312 in four files, laid out one idea a line.
            Fixed slips: Haunted Carnival showed another amount than it gave; Sweet Tooth's and
            the Justices' RP text; Thingamajig, Fracture, Pirate's Treasure and Eternal Fracture
@@ -82,10 +82,10 @@
            points went to PointsService, which Roblox 0.751 no longer has: they go to the
            player's `Points`.
            Checked on a real server (Roblox 0.751, 2026-12-15): each original, wrapped as a
-           module, and Rivet's took the same ores, in eight batches; the cash given, the text and
+           module, and Anvil's took the same ores, in eight batches; the cash given, the text and
            colour shown, the ore's look and life, and the furnace's parts matched, but for the
            draws of chance, ores sold before the original had connected, and an owner, which a
            server with no players cannot give. The industrial mines made the same ores; the
            teleporters' colours and the Replicator's copies matched.
-  undo:    easy: furnace.rivet, furnaces.rivet, odd_furnaces.rivet, movers.rivet; the scripts are
+  undo:    easy: furnace.av, furnaces.av, odd_furnaces.av, movers.av; the scripts are
            in the original's repository at d5c8b41

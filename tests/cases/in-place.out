@@ -11,8 +11,8 @@ Miner(name: "Ana", weights: ["iron": 2.5])
 [[1, 20], [8, 4]]
 12
 1
-in-place.rivet:107: no place 3 in a list of 2
+in-place.av:107: no place 3 in a list of 2
 stacktrace:
 [C] function error
-Rivet's own Luau function rivet_past_end
-in-place.rivet:107
+Anvil's own Luau function anvil_past_end
+in-place.av:107

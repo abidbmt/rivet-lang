@@ -1,10 +1,10 @@
 # Errors explained
 
-Every error says where it is, what is wrong in words, marks the place, and often how to fix it in a `help` line. It starts with its code: `error[no-name]`. This page has a part for each code, and `rivet explain no-name` prints that part in the terminal. The editor shows the code beside the error. Each part shows code that fails, what Rivet says, why, and the fix. Every sample is checked by `cargo test`, so each error is word for word what Rivet says today.
+Every error says where it is, what is wrong in words, marks the place, and often how to fix it in a `help` line. It starts with its code: `error[no-name]`. This page has a part for each code, and `anvil explain no-name` prints that part in the terminal. The editor shows the code beside the error. Each part shows code that fails, what Anvil says, why, and the fix. Every sample is checked by `cargo test`, so each error is word for word what Anvil says today.
 
 | Code | What went wrong |
 |---|---|
-| [`syntax`](#syntax-the-text-cant-be-read-as-rivet) | the text can't be read as Rivet |
+| [`syntax`](#syntax-the-text-cant-be-read-as-anvil) | the text can't be read as Anvil |
 | [`no-name`](#no-name-a-name-that-isnt-there) | a name that isn't there |
 | [`no-member`](#no-member-a-field-method-case-or-child-that-isnt-there) | a field, method, case or child that isn't there |
 | [`order`](#order-a-name-used-before-the-line-that-makes-it) | a name used before the line that makes it |
@@ -12,7 +12,7 @@ Every error says where it is, what is wrong in words, marks the place, and often
 | [`numbers`](#numbers-an-int-that-would-get-a-fraction) | an int that would get a fraction |
 | [`same`](#same--with-a-list-map-set-or-struct-just-made-which-is-never-the-same-one) | `==` with a list, map, set or struct just made, which is never the same one |
 | [`read-only`](#read-only-a-let-or-a-property-roblox-only-lets-you-read-set) | a `let`, or a property Roblox only lets you read, set |
-| [`needs-type`](#needs-type-a-value-whose-type-rivet-cant-tell) | a value whose type Rivet can't tell |
+| [`needs-type`](#needs-type-a-value-whose-type-anvil-cant-tell) | a value whose type Anvil can't tell |
 | [`maybe-nil`](#maybe-nil-a-value-that-may-be-nil-used-as-if-it-cant-be) | a value that may be nil, used as if it can't be |
 | [`match`](#match-a-match-that-misses-a-case) | a `match` that misses a case |
 | [`goes`](#goes-a-state-set-to-a-case-its-case-doesnt-go-to) | a state set to a case its case doesn't go to |
@@ -48,61 +48,61 @@ Every error says where it is, what is wrong in words, marks the place, and often
 
 Then the [warnings](#warnings), which have no code and never stop a build, and the [stops](#stops) a game can still make while it runs.
 
-## `syntax`: the text can't be read as Rivet
+## `syntax`: the text can't be read as Anvil
 
-```rivet,fails
+```anvil,fails
 fn heal(amount: int {
     print(amount)
 }
 ```
 
 ```text
-main.rivet:1:8: error[syntax]: this `(` is never closed
+main.av:1:8: error[syntax]: this `(` is never closed
   1 | fn heal(amount: int {
     |        ^
 ```
 
-A bracket left open, a word Rivet doesn't have, a string with no closing quote. The mark points at where reading stopped making sense, which may be a little before the real slip. `rivet fmt` and the editor's colours show where the text stops reading as you meant.
+A bracket left open, a word Anvil doesn't have, a string with no closing quote. The mark points at where reading stopped making sense, which may be a little before the real slip. `anvil fmt` and the editor's colours show where the text stops reading as you meant.
 
 ## `no-name`: a name that isn't there
 
-```rivet,fails
+```anvil,fails
 let coins = 10
 print(coin)
 ```
 
 ```text
-main.rivet:2:7: error[no-name]: no name `coin` here
+main.av:2:7: error[no-name]: no name `coin` here
   2 | print(coin)
     |       ^^^^
    help: did you mean `coins`?
 ```
 
-A name is used that was never made, or is spelt differently. Rivet has no globals, so a typo never quietly reads `nil` or makes a new global, as it does in Luau. The `help` names the nearest name there is.
+A name is used that was never made, or is spelt differently. Anvil has no globals, so a typo never quietly reads `nil` or makes a new global, as it does in Luau. The `help` names the nearest name there is.
 
 A name made inside a block is gone after it, and a name made on the server is not on a client ([`side`](#side-the-server-and-the-client)).
 
-### a Luau global Rivet writes another way
+### a Luau global Anvil writes another way
 
-```rivet,fails
+```anvil,fails
 let coins = 40
 let shown = tostring(coins)
 ```
 
 ```text
-main.rivet:2:13: error[no-name]: `tostring(x)` is `"{x}"` in Rivet
+main.av:2:13: error[no-name]: `tostring(x)` is `"{x}"` in Anvil
   2 | let shown = tostring(coins)
     |             ^^^^^^^^
    help: a string's `{ }` shows any value as `print` does: a list, a map or a struct too
 ```
 
-Luau's globals that Rivet has a form for are not there, and the error names the form: `tostring` is `"{x}"`, `tonumber` is `int.parse` or `number.parse`, `typeof` is `is`, `pairs`, `ipairs` and `next` are `for`, `select` and `unpack` are a parameter that takes any number of values and `list...`, `pcall` is `catch`, `wait` is `await task.wait`, `delay` is `after`, and Rivet has no metatables. Luau's `table` and `string` libraries are there, typed as Luau types them.
+Luau's globals that Anvil has a form for are not there, and the error names the form: `tostring` is `"{x}"`, `tonumber` is `int.parse` or `number.parse`, `typeof` is `is`, `pairs`, `ipairs` and `next` are `for`, `select` and `unpack` are a parameter that takes any number of values and `list...`, `pcall` is `catch`, `wait` is `await task.wait`, `delay` is `after`, and Anvil has no metatables. Luau's `table` and `string` libraries are there, typed as Luau types them.
 
 ## `no-member`: a field, method, case or child that isn't there
 
 ### `T` has no field `f`
 
-```rivet,fails
+```anvil,fails
 struct Kind {
     value: int
 }
@@ -112,7 +112,7 @@ print(gold.valeu)
 ```
 
 ```text
-main.rivet:6:12: error[no-member]: `Kind` has no field `valeu`
+main.av:6:12: error[no-member]: `Kind` has no field `valeu`
   6 | print(gold.valeu)
     |            ^^^^^
    help: did you mean `value`?
@@ -122,12 +122,12 @@ The same for a struct, a tag struct, a saved struct and a Roblox class. In Luau,
 
 ### an enum item that isn't there
 
-```rivet,fails
+```anvil,fails
 let coin = Part(Material: .Neom, Parent: workspace)
 ```
 
 ```text
-main.rivet:1:28: error[no-member]: `Enum.Material` has no `Neom`
+main.av:1:28: error[no-member]: `Enum.Material` has no `Neom`
   1 | let coin = Part(Material: .Neom, Parent: workspace)
     |                            ^^^^
    help: did you mean `Neon`?
@@ -137,7 +137,7 @@ Every property, method, event and enum item is checked against Roblox's API, so 
 
 ### a child that isn't there
 
-```rivet,fails
+```anvil,fails
 type Chest = Model {
     Lid: BasePart
 }
@@ -149,7 +149,7 @@ on workspace.ChildAdded |child| {
 ```
 
 ```text
-main.rivet:7:11: error[no-member]: `Chest` has no child `Lit`, and Model has no `Lit`
+main.av:7:11: error[no-member]: `Chest` has no child `Lit`, and Model has no `Lit`
   7 |     chest.Lit.Transparency = 1
     |           ^^^
    help: did you mean `Lid`?
@@ -159,7 +159,7 @@ A `type` names a model's children, so a child it doesn't name is an error, with 
 
 ### a line that starts with `.`
 
-```rivet,fails
+```anvil,fails
 enum Opening {
     Rewarded
     Wait(seconds: int)
@@ -174,16 +174,16 @@ fn open(now: number) -> Opening {
 ```
 
 ```text
-main.rivet:10:10: error[no-member]: () has no field `Rewarded`
+main.av:10:10: error[no-member]: () has no field `Rewarded`
   10 |         .Rewarded
      |          ^^^^^^^^
 ```
 
-A line that starts with `.` goes on from the line before, so `.Rewarded` here reads as `print(ready).Rewarded`. `rivet fmt`, which the editor runs on every save, shows it by indenting the line as a continuation. Write the case in full, `Opening.Rewarded`, at the start of a line.
+A line that starts with `.` goes on from the line before, so `.Rewarded` here reads as `print(ready).Rewarded`. `anvil fmt`, which the editor runs on every save, shows it by indenting the line as a continuation. Write the case in full, `Opening.Rewarded`, at the start of a line.
 
 ### a Model has no `entered`
 
-```rivet,fails
+```anvil,fails
 let hut = Model(Parent: workspace)
 
 on hut.entered |player| {
@@ -192,7 +192,7 @@ on hut.entered |player| {
 ```
 
 ```text
-main.rivet:3:8: error[no-member]: Model has no `entered`
+main.av:3:8: error[no-member]: Model has no `entered`
   3 | on hut.entered |player| {
     |        ^^^^^^^
    help: a part holds players: `entered` and `players` are a `BasePart`'s
@@ -202,7 +202,7 @@ A player is in a part's box, so only a part has `entered` and `players`. For a m
 
 ## `order`: a name used before the line that makes it
 
-```rivet,fails
+```anvil,fails
 fn price() -> int {
     BASE * 2
 }
@@ -213,7 +213,7 @@ let BASE = 10
 ```
 
 ```text
-main.rivet:2:5: error[order]: `BASE` is made further down, and a function reads only the top-level names made above it
+main.av:2:5: error[order]: `BASE` is made further down, and a function reads only the top-level names made above it
   2 |     BASE * 2
     |     ^^^^
    help: move `let BASE` above `fn price`
@@ -221,11 +221,11 @@ main.rivet:2:5: error[order]: `BASE` is made further down, and a function reads 
 
 Top-level lines run in order when the game starts, and a function may be called by any of them, so it reads only the top-level names made above it. Move the `let` above the function. Functions themselves can call each other in any order.
 
-In a game of several files, main.rivet runs last, and each other file in the order its `use` lines say ([files](tour/13-files.md)).
+In a game of several files, main.av runs last, and each other file in the order its `use` lines say ([files](tour/13-files.md)).
 
 ## `wrong-type`: a value of one type where another is wanted
 
-```rivet,fails
+```anvil,fails
 fn heal(amount: int) {
     print(amount)
 }
@@ -234,7 +234,7 @@ heal("lots")
 ```
 
 ```text
-main.rivet:5:6: error[wrong-type]: expected int, and this is string
+main.av:5:6: error[wrong-type]: expected int, and this is string
   5 | heal("lots")
     |      ^^^^^^
 ```
@@ -245,13 +245,13 @@ A value of one type is given where another is wanted: to a function, a field, a 
 
 ### `/` gives a number
 
-```rivet,fails
+```anvil,fails
 var gold = 40
 gold = gold / 3
 ```
 
 ```text
-main.rivet:2:8: error[numbers]: expected int, and this is number
+main.av:2:8: error[numbers]: expected int, and this is number
   2 | gold = gold / 3
     |        ^^^^^^^^
    help: `/` always gives a number; `//` divides ints into an int: `gold // 3`
@@ -261,13 +261,13 @@ An `int` is always whole, and `/` always gives a `number`. Divide with `//`, whi
 
 ### a change that makes an int a number
 
-```rivet,fails
+```anvil,fails
 var score = 0
 score += 1.5
 ```
 
 ```text
-main.rivet:2:1: error[numbers]: `score` is an int, and this change makes it a number
+main.av:2:1: error[numbers]: `score` is an int, and this change makes it a number
   2 | score += 1.5
     | ^^^^^^^^^^^^
    help: `score` holds ints, since it starts as `0`, written whole: `var score: number = 0` holds any number
@@ -277,19 +277,19 @@ A name holds the type of the value it starts with, and `0` is an `int`. Start it
 
 ## `same`: `==` with a list, map, set or struct just made, which is never the same one
 
-```rivet,fails
+```anvil,fails
 let carried: [string: string] = [:]
 print(carried == [:])
 ```
 
 ```text
-main.rivet:2:7: error[same]: this is always false: `[:]` makes a new map, and `==` asks whether two are the same map
+main.av:2:7: error[same]: this is always false: `[:]` makes a new map, and `==` asks whether two are the same map
   2 | print(carried == [:])
     |       ^^^^^^^^^^^^^^
    help: to ask whether it is empty: `carried.len() == 0`
 ```
 
-```rivet,fails
+```anvil,fails
 struct Spot {
     x: int
     y: int
@@ -300,7 +300,7 @@ print(start == Spot(x: 1, y: 2))
 ```
 
 ```text
-main.rivet:7:7: error[same]: this is always false: `Spot(...)` makes a new Spot, and `==` asks whether two are the same Spot
+main.av:7:7: error[same]: this is always false: `Spot(...)` makes a new Spot, and `==` asks whether two are the same Spot
   7 | print(start == Spot(x: 1, y: 2))
     |       ^^^^^^^^^^^^^^^^^^^^^^^^^
    help: to compare the fields: `start.x == 1 and start.y == 2`
@@ -310,13 +310,13 @@ main.rivet:7:7: error[same]: this is always false: `Spot(...)` makes a new Spot,
 
 ## `read-only`: a `let`, or a property Roblox only lets you read, set
 
-```rivet,fails
+```anvil,fails
 let lives = 3
 lives -= 1
 ```
 
 ```text
-main.rivet:2:1: error[read-only]: `lives` is a `let`, which never changes
+main.av:2:1: error[read-only]: `lives` is a `let`, which never changes
   2 | lives -= 1
     | ^^^^^
    help: declare it with `var lives` to change it
@@ -326,14 +326,14 @@ Make it with `var` where it is declared. A struct, list or map named with `let` 
 
 The same for a property Roblox lets you read but not set, such as `Part.Mass`.
 
-## `needs-type`: a value whose type Rivet can't tell
+## `needs-type`: a value whose type Anvil can't tell
 
-```rivet,fails
+```anvil,fails
 let names = []
 ```
 
 ```text
-main.rivet:1:13: error[needs-type]: an empty list needs its type: `let names: [string] = []`
+main.av:1:13: error[needs-type]: an empty list needs its type: `let names: [string] = []`
   1 | let names = []
     |             ^^
 ```
@@ -344,7 +344,7 @@ There is nothing in the list to tell its type, so write it: `let names: [string]
 
 ### expected T, and this is T?
 
-```rivet,fails
+```anvil,fails
 let ages: [string: int] = ["Ana": 9]
 
 fn double(n: int) -> int {
@@ -358,7 +358,7 @@ fn doubled_age(name: string) -> int {
 ```
 
 ```text
-main.rivet:9:12: error[maybe-nil]: expected int, and this is int?
+main.av:9:12: error[maybe-nil]: expected int, and this is int?
   9 |     double(age)
     |            ^^^
    help: handle the nil where `age` is made: `let age = ages[name] ?? return 0`
@@ -368,13 +368,13 @@ The value may be `nil`: a map's key may be missing, a child may not be there. Sa
 
 ### `x` may be nil, so it has no `f`
 
-```rivet,fails
+```anvil,fails
 let found = workspace.FindFirstChild("Door") as? BasePart
 found.Transparency = 1
 ```
 
 ```text
-main.rivet:2:1: error[maybe-nil]: `found` may be nil (BasePart?), so it has no `Transparency` to set
+main.av:2:1: error[maybe-nil]: `found` may be nil (BasePart?), so it has no `Transparency` to set
   2 | found.Transparency = 1
     | ^^^^^
    help: handle the nil where `found` is made: `if let found = workspace.FindFirstChild("Door") as? BasePart { ... }`
@@ -384,13 +384,13 @@ Handle the `nil` first, or read through it with `?.`, which gives `nil` instead 
 
 ### a field read through `?.` can't be set
 
-```rivet,fails
+```anvil,fails
 let found = workspace.FindFirstChild("Door") as? BasePart
 found?.Transparency = 1
 ```
 
 ```text
-main.rivet:2:1: error[maybe-nil]: a field read through `?.` can't be set: there may be nothing to set it on
+main.av:2:1: error[maybe-nil]: a field read through `?.` can't be set: there may be nothing to set it on
   2 | found?.Transparency = 1
     | ^^^^^^^^^^^^^^^^^^^
    help: set it where it is there: `if let found = found { found.Transparency = ... }`
@@ -398,7 +398,7 @@ main.rivet:2:1: error[maybe-nil]: a field read through `?.` can't be set: there 
 
 There may be nothing to set the field on. Set it inside an `if let`:
 
-```rivet,new
+```anvil,new
 let found = workspace.FindFirstChild("Door") as? BasePart
 
 if let door = found {
@@ -408,13 +408,13 @@ if let door = found {
 
 ### a map's entry may be missing
 
-```rivet,fails
+```anvil,fails
 let bonus: [string: int] = [:]
 bonus["Ana"] *= 2
 ```
 
 ```text
-main.rivet:2:1: error[maybe-nil]: a map's entry may be missing, so only `+=` and `-=` change it, from 0
+main.av:2:1: error[maybe-nil]: a map's entry may be missing, so only `+=` and `-=` change it, from 0
   2 | bonus["Ana"] *= 2
     | ^^^^^^^^^^^^^^^^^
    help: say what a missing one is: `bonus["Ana"] = (bonus["Ana"] ?? 1) * 2`
@@ -424,7 +424,7 @@ main.rivet:2:1: error[maybe-nil]: a map's entry may be missing, so only `+=` and
 
 ## `match`: a `match` that misses a case
 
-```rivet,fails
+```anvil,fails
 enum Tool {
     Sword
     Bow
@@ -440,7 +440,7 @@ fn reach(tool: Tool) -> int {
 ```
 
 ```text
-main.rivet:8:5: error[match]: this `match` misses `Staff`
+main.av:8:5: error[match]: this `match` misses `Staff`
   8 |     match tool {
     |     ^^^^^^^^^^^^
    help: add `Staff => ...`, or `_ => ...` for the rest
@@ -450,7 +450,7 @@ A `match` must handle every case, so a case added later can't be forgotten anywh
 
 ## `goes`: a state set to a case its case doesn't go to
 
-```rivet,fails
+```anvil,fails
 enum Watch {
     Patrol -> Listen | Chase
     Listen -> Chase | Patrol
@@ -471,15 +471,15 @@ fn step(guard: Guard) {
 ```
 
 ```text
-main.rivet:15:18: error[goes]: `guard.watch` can't go from Chase to Listen: Chase goes to Patrol
+main.av:15:18: error[goes]: `guard.watch` can't go from Chase to Listen: Chase goes to Patrol
   15 |         Chase => guard.watch = .Listen
      |                  ^^^^^^^^^^^^^^^^^^^^^
     help: if it may, name it after `Chase ->` in `enum Watch`
 ```
 
-An enum whose cases say where they go, with `->`, is a state machine, and every place that holds one goes only where its case says. Where Rivet knows the case, in a `match` arm, after a set, in an `if` that compared it, or in a block tied `until` the place, a wrong move is this error, and a right one costs nothing when the game runs. Elsewhere the move is checked as it happens, and a wrong one [stops](#stops). If the guard may stop chasing to listen, say so: `Chase -> Patrol | Listen`.
+An enum whose cases say where they go, with `->`, is a state machine, and every place that holds one goes only where its case says. Where Anvil knows the case, in a `match` arm, after a set, in an `if` that compared it, or in a block tied `until` the place, a wrong move is this error, and a right one costs nothing when the game runs. Elsewhere the move is checked as it happens, and a wrong one [stops](#stops). If the guard may stop chasing to listen, say so: `Chase -> Patrol | Listen`.
 
-```rivet,fails
+```anvil,fails
 enum Round {
     Waiting -> Playing
     Playing -> Over
@@ -495,7 +495,7 @@ fn close() {
 ```
 
 ```text
-main.rivet:11:5: error[goes]: `round` can't go to Closed: no case of `Round` goes there
+main.av:11:5: error[goes]: `round` can't go to Closed: no case of `Round` goes there
   11 |     round = .Closed
      |     ^^^^^^^^^^^^^^^
     help: a place may start in any case, but goes only where a case's `->` says: name it after each case that may go there
@@ -507,7 +507,7 @@ A case with no `->` is an end: it goes nowhere. One that no case names after `->
 
 ### a Result nobody looks at
 
-```rivet,fails
+```anvil,fails
 fn buy(coins: int, price: int) -> Result[int, string] {
     if price > coins { Err("too poor") } else { Ok(coins - price) }
 }
@@ -516,7 +516,7 @@ buy(5, 10)
 ```
 
 ```text
-main.rivet:5:1: error[result]: this gives back a Result, and nothing looks at it: what went wrong would be lost
+main.av:5:1: error[result]: this gives back a Result, and nothing looks at it: what went wrong would be lost
   5 | buy(5, 10)
     | ^^^^^^^^^^
    help: `try` it, `match` it, or `?? fallback`; `let _ = ...` drops it on purpose
@@ -526,7 +526,7 @@ What went wrong would be lost. `match` it, pass it on with `try`, give a value f
 
 ### the error types of `try` don't fit
 
-```rivet,fails
+```anvil,fails
 enum Why {
     TooPoor
 }
@@ -542,7 +542,7 @@ fn buy_two(coins: int) -> Result[int, string] {
 ```
 
 ```text
-main.rivet:10:16: error[result]: this fails with Why, and this function's errors are string
+main.av:10:16: error[result]: this fails with Why, and this function's errors are string
   10 |     let left = try buy(coins)
      |                ^^^^^^^^^^^^^^
 ```
@@ -551,7 +551,7 @@ main.rivet:10:16: error[result]: this fails with Why, and this function's errors
 
 ## `values`: a call given the wrong values
 
-```rivet,fails
+```anvil,fails
 fn heal(amount: int) {
     print(amount)
 }
@@ -560,7 +560,7 @@ heal(5, 10)
 ```
 
 ```text
-main.rivet:5:1: error[values]: `heal` takes 1 value, and is given 2
+main.av:5:1: error[values]: `heal` takes 1 value, and is given 2
   5 | heal(5, 10)
     | ^^^^^^^^^^^
 ```
@@ -569,7 +569,7 @@ The same for a struct made with a field missing or named twice, an enum case wit
 
 A pattern takes a case's values in order, so a name one of them has stands at its place:
 
-```rivet,fails
+```anvil,fails
 enum Step {
     Move(from: Vector3, to: Vector3)
     Rest
@@ -584,7 +584,7 @@ fn length(step: Step) -> number {
 ```
 
 ```text
-main.rivet:8:14: error[values]: `to` stands where `Move` holds `from`: values without names are taken in order, so `to` would be its `from`
+main.av:8:14: error[values]: `to` stands where `Move` holds `from`: values without names are taken in order, so `to` would be its `from`
   8 |         Move(to, from) => (to - from).Magnitude
     |              ^^
    help: write them in order, `Move(from, to)`, or take one by its name, `to: to`
@@ -594,14 +594,14 @@ A struct's pattern, `let Shot(to, from) = shot`, takes each field by its name, s
 
 A function's first lines that stop on its values are worked out where a call writes those values out, so a call they would surely stop is an error, with the function's own message:
 
-```rivet,fails
+```anvil,fails
 every(0) {
     print("a turn")
 }
 ```
 
 ```text
-main.rivet:1:7: error[values]: `every` waits more than 0 seconds from one turn to the next, and this is 0
+main.av:1:7: error[values]: `every` waits more than 0 seconds from one turn to the next, and this is 0
   1 | every(0) {
     |       ^
    help: `every` checks this before it starts, and stops
@@ -609,7 +609,7 @@ main.rivet:1:7: error[values]: `every` waits more than 0 seconds from one turn t
 
 Lines given after a call go to a function whose last value is a `block`:
 
-```rivet,fails
+```anvil,fails
 fn heal(amount: int) {
     print(amount)
 }
@@ -620,7 +620,7 @@ heal(5) {
 ```
 
 ```text
-main.rivet:5:9: error[values]: `heal` takes no block after its call
+main.av:5:9: error[values]: `heal` takes no block after its call
   5 | heal(5) {
     |         ^
    help: a function given lines after its call names them last: `fn every(seconds: number, turn: block)`
@@ -628,7 +628,7 @@ main.rivet:5:9: error[values]: `heal` takes no block after its call
 
 ## `generic`: type parameters and traits
 
-```rivet,fails
+```anvil,fails
 fn first[T](items: [T]) -> T? {
     items[1]
 }
@@ -637,7 +637,7 @@ let pick = first
 ```
 
 ```text
-main.rivet:5:12: error[generic]: `first` is generic, so it is called, not held
+main.av:5:12: error[generic]: `first` is generic, so it is called, not held
   5 | let pick = first
     |            ^^^^^
    help: `|x| first(x)` holds a call of it
@@ -647,7 +647,7 @@ A generic function is made for each type it is called with, so it can't be held 
 
 ## `await`: a call that waits, without `await`
 
-```rivet,fails
+```anvil,fails
 fn rest() {
     await task.wait(2)
 }
@@ -658,7 +658,7 @@ fn round() {
 ```
 
 ```text
-main.rivet:6:5: error[await]: `rest` can wait, and other code runs meanwhile: write `await` before the call
+main.av:6:5: error[await]: `rest` can wait, and other code runs meanwhile: write `await` before the call
   6 |     rest()
     |     ^^^^^^
 ```
@@ -667,14 +667,14 @@ While a call waits, other code runs, and the world may have changed when it retu
 
 ## `flow`: `if`, loops, `break` and `return`
 
-```rivet,fails
+```anvil,fails
 fn pay(coins: int) {
     break
 }
 ```
 
 ```text
-main.rivet:2:5: error[flow]: `break` needs a loop around it
+main.av:2:5: error[flow]: `break` needs a loop around it
   2 |     break
     |     ^^^^^
 ```
@@ -683,7 +683,7 @@ main.rivet:2:5: error[flow]: `break` needs a loop around it
 
 ## `event`: events and handlers
 
-```rivet,fails
+```anvil,fails
 fn start_match() {
     on RunService.Heartbeat |dt| {
         print(dt)
@@ -692,7 +692,7 @@ fn start_match() {
 ```
 
 ```text
-main.rivet:2:8: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
+main.av:2:8: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
   2 |     on RunService.Heartbeat |dt| {
     |        ^^^^^^^^^^^^^^^^^^^^
    help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
@@ -702,7 +702,7 @@ Each call of `start_match` would add another handler, and none would ever be rem
 
 ## `lifetime`: `until`, `defer` and `Lifetime`
 
-```rivet,fails
+```anvil,fails
 for i in 1..3 {
     defer {
         break
@@ -711,7 +711,7 @@ for i in 1..3 {
 ```
 
 ```text
-main.rivet:3:9: error[lifetime]: `break` can't leave a `defer`: it runs every line, so all of it cleans up
+main.av:3:9: error[lifetime]: `break` can't leave a `defer`: it runs every line, so all of it cleans up
   3 |         break
     |         ^^^^^
    help: put the lines to skip inside an `if`
@@ -719,7 +719,7 @@ main.rivet:3:9: error[lifetime]: `break` can't leave a `defer`: it runs every li
 
 A `defer` block runs when its block ends, however it ends, to clean up. So it runs to its last line. See [lifetimes and cleanup](guides/lifetimes.md).
 
-```rivet,fails
+```anvil,fails
 fn start_round() {
     every(5) {
         print("five seconds more")
@@ -728,7 +728,7 @@ fn start_round() {
 ```
 
 ```text
-main.rivet:2:5: error[lifetime]: `every` lasts until its `until`, and these lines can run more than once: each run starts one more, and none is ever ended
+main.av:2:5: error[lifetime]: `every` lasts until its `until`, and these lines can run more than once: each run starts one more, and none is ever ended
   2 |     every(5) {
     |     ^^^^^^^^
    help: say when it ends, as in `every(5) until arena { }`, or move it to the top level
@@ -740,7 +740,7 @@ An `every` runs until its `until` ends, and each call of `start_round` would sta
 
 ### `x` lives on the server, and this runs on the client
 
-```rivet,fails
+```anvil,fails
 var round = 1
 
 client {
@@ -749,7 +749,7 @@ client {
 ```
 
 ```text
-main.rivet:4:11: error[side]: `round` lives on the server, and this runs on the client
+main.av:4:11: error[side]: `round` lives on the server, and this runs on the client
   4 |     print(round)
     |           ^^^^^
    help: give the client its own with `client let`, or send it in a client remote
@@ -759,7 +759,7 @@ A name on one side doesn't exist on the other. Send it: a [`synced var`](guides/
 
 ### name the player first
 
-```rivet,fails
+```anvil,fails
 client remote fn cooled(seconds: number) {
     print(seconds)
 }
@@ -770,7 +770,7 @@ on Players.PlayerAdded |player| {
 ```
 
 ```text
-main.rivet:6:5: error[side]: `cooled` runs on one player's client: name the player first
+main.av:6:5: error[side]: `cooled` runs on one player's client: name the player first
   6 |     cooled(3)
     |     ^^^^^^^^^
    help: `cooled(player, 3)`, or `cooled.all(3)` for every player
@@ -780,14 +780,14 @@ The server calls a client remote on one player's client, so it names the player 
 
 ## `remote`: what a remote sends and takes
 
-```rivet,fails
+```anvil,fails
 server remote fn buy(item: string) {
     print(item)
 }
 ```
 
 ```text
-main.rivet:1:18: error[remote]: a server remote's first value is the player who called it
+main.av:1:18: error[remote]: a server remote's first value is the player who called it
   1 | server remote fn buy(item: string) {
     |                  ^^^
    help: `server remote fn buy(player: Player, ...)`
@@ -797,7 +797,7 @@ Roblox says which player called, so the server always knows, and a client can't 
 
 ## `synced`: a synced var changed where it can't be
 
-```rivet,fails
+```anvil,fails
 synced var round_left = 60
 
 client {
@@ -806,7 +806,7 @@ client {
 ```
 
 ```text
-main.rivet:4:5: error[synced]: `round_left` is synced from the server to every client: a change here would be lost at its next send
+main.av:4:5: error[synced]: `round_left` is synced from the server to every client: a change here would be lost at its next send
   4 |     round_left = 0
     |     ^^^^^^^^^^^^^^
    help: change it on the server, from a server remote
@@ -818,7 +818,7 @@ The server's next send would undo it. Ask the server to change it, through a `se
 
 ### a data store can't keep it
 
-```rivet,fails
+```anvil,fails
 saved struct Garden {
     coins: int = 0
     shed: Part? = nil
@@ -826,7 +826,7 @@ saved struct Garden {
 ```
 
 ```text
-main.rivet:3:5: error[save]: a data store can't keep `shed`: it holds Part
+main.av:3:5: error[save]: a data store can't keep `shed`: it holds Part
   3 |     shed: Part? = nil
     |     ^^^^
    help: an Instance can't be saved: save what makes it, such as its position
@@ -836,14 +836,14 @@ A saved field holds what a data store can keep: numbers, strings, bools, enums, 
 
 ### a saved field needs a default
 
-```rivet,fails
+```anvil,fails
 saved struct Garden {
     coins: int
 }
 ```
 
 ```text
-main.rivet:2:5: error[save]: `coins` needs a default: a new player starts with it
+main.av:2:5: error[save]: `coins` needs a default: a new player starts with it
   2 |     coins: int
     |     ^^^^^
    help: `coins: int = 0`
@@ -853,7 +853,7 @@ A new player starts with each field's default, so every field has one.
 
 ### a saved struct renamed
 
-```rivet,fails
+```anvil,fails
 saved struct Garden {
     coins: int = 0
 }
@@ -865,7 +865,7 @@ saved struct Yard {
 ```
 
 ```text
-main.rivet:5:1: error[save]: `Garden` is the data store of `Garden`, so `Yard` and `Garden` would share each player's save
+main.av:5:1: error[save]: `Garden` is the data store of `Garden`, so `Yard` and `Garden` would share each player's save
   5 | @was(Garden)
     | ^^^^^^^^^^^^
    help: a saved struct's old name is one no other saved struct keeps its saves under
@@ -879,24 +879,24 @@ The game's saves.lock names each data store an earlier build kept saves in, and 
 
 ### a player's field needs a default
 
-```rivet,fails
+```anvil,fails
 player struct Bag {
     coins: int
 }
 ```
 
 ```text
-main.rivet:2:5: error[player]: `coins` needs a default: each player's starts with it as they join
+main.av:2:5: error[player]: `coins` needs a default: each player's starts with it as they join
   2 |     coins: int
     |     ^^^^^
    help: `coins: int = 0`
 ```
 
-Rivet makes each player's `Bag` as they join, with no values given, so each field starts from its default ([players](guides/players.md)).
+Anvil makes each player's `Bag` as they join, with no values given, so each field starts from its default ([players](guides/players.md)).
 
 ### `.mine` can't hold it
 
-```rivet,fails
+```anvil,fails
 player struct Cutter {
     swings: int = 0
     log: Part? = nil
@@ -908,7 +908,7 @@ client {
 ```
 
 ```text
-main.rivet:7:11: error[player]: `Cutter.mine` can't hold `log`, a `Part?`: a client's copy holds what a save can
+main.av:7:11: error[player]: `Cutter.mine` can't hold `log`, a `Part?`: a client's copy holds what a save can
   7 |     print(Cutter.mine.log == nil)
     |           ^^^^^^^^^^^^^^^
    help: ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, and lists, sets, maps and structs of these; send the rest with a client remote
@@ -918,14 +918,14 @@ The server sends a client the fields of its player struct that the client reads,
 
 ### `until life` goes in a player struct
 
-```rivet,fails
+```anvil,fails
 saved struct Guise {
     disguised: bool = false until life
 }
 ```
 
 ```text
-main.rivet:2:29: error[player]: a saved field is kept between visits, so `disguised` can't go back each life
+main.av:2:29: error[player]: a saved field is kept between visits, so `disguised` can't go back each life
   2 |     disguised: bool = false until life
     |                             ^^^^^^^^^^
    help: what lasts one life goes in a `player struct`, as `disguised: bool = false until life`
@@ -935,7 +935,7 @@ A field that lasts `until life` goes back to its default each time a player's ch
 
 ## `leaderboard`: a field on the leaderboard
 
-```rivet,fails
+```anvil,fails
 saved struct Stats {
     @leaderboard
     seen: [string] = []
@@ -943,7 +943,7 @@ saved struct Stats {
 ```
 
 ```text
-main.rivet:3:5: error[leaderboard]: the leaderboard shows ints, numbers, strings and bools, and `seen` is [string]
+main.av:3:5: error[leaderboard]: the leaderboard shows ints, numbers, strings and bools, and `seen` is [string]
   3 |     seen: [string] = []
     |     ^^^^
    help: show a number worked out from it, with a method: `@leaderboard fn worth(self) -> int`
@@ -951,7 +951,7 @@ main.rivet:3:5: error[leaderboard]: the leaderboard shows ints, numbers, strings
 
 Roblox's player list shows one plain value for each player. Show a number worked out from the field instead, such as how many it holds:
 
-```rivet,new
+```anvil,new
 saved struct Stats {
     seen: [string] = []
 
@@ -964,7 +964,7 @@ saved struct Stats {
 
 ## `product`: a Robux purchase, `@product`
 
-```rivet,fails
+```anvil,fails
 saved struct Garden {
     seeds: int = 0
 }
@@ -977,7 +977,7 @@ server remote fn seed_pack(player: Player, garden: Garden) {
 ```
 
 ```text
-main.rivet:5:10: error[product]: a product is named here, not numbered: `rivet products` makes it on Roblox and keeps its id in products.lock
+main.av:5:10: error[product]: a product is named here, not numbered: `anvil products` makes it on Roblox and keeps its id in products.lock
   5 | @product(3485522871)
     |          ^^^^^^^^^^
    help: `@product("250 coins", robux: 25)`: the name players see, and its price
@@ -987,14 +987,14 @@ A product's function runs once for each purchase Roblox confirms, never because 
 
 ## `instance`: an Instance's block and its children
 
-```rivet,fails
+```anvil,fails
 let door = Model(Name: "Door", Parent: workspace) {
     Part(Name: "Frame", Parent: workspace)
 }
 ```
 
 ```text
-main.rivet:2:33: error[instance]: this goes in the Instance whose block it is in, so it takes no `Parent`
+main.av:2:33: error[instance]: this goes in the Instance whose block it is in, so it takes no `Parent`
   2 |     Part(Name: "Frame", Parent: workspace)
     |                                 ^^^^^^^^^
    help: leave out `Parent`, or make it outside the block
@@ -1004,14 +1004,14 @@ What an Instance's block makes are its children, so their `Parent` is already sa
 
 ## `tag`: tag structs and attributes
 
-```rivet,fails
+```anvil,fails
 tag struct Lava: BasePart {
     damage: int
 }
 ```
 
 ```text
-main.rivet:2:5: error[tag]: `damage` needs a default: an Instance tagged in Studio may not have it
+main.av:2:5: error[tag]: `damage` needs a default: an Instance tagged in Studio may not have it
   2 |     damage: int
     |     ^^^^^^
    help: `damage: int = 0`, or `damage: int?`
@@ -1021,7 +1021,7 @@ A tag struct's fields are the tagged Instance's attributes, and a part tagged by
 
 ## `entity`: entity structs
 
-```rivet,fails
+```anvil,fails
 entity struct Mote {
     speed: number
 }
@@ -1030,7 +1030,7 @@ let mote = Mote(speed: 4)
 ```
 
 ```text
-main.rivet:5:12: error[entity]: a `Mote` is an entity: make one with `Mote.add(field: value)`
+main.av:5:12: error[entity]: a `Mote` is an entity: make one with `Mote.add(field: value)`
   5 | let mote = Mote(speed: 4)
     |            ^^^^^^^^^^^^^^
 ```
@@ -1039,7 +1039,7 @@ An entity struct keeps every one of its things together, for speed, so a thing i
 
 ## `input`: input structs and their keys
 
-```rivet,fails
+```anvil,fails
 input struct Controls {
     @keys(.MouseLeftButton, touch: "Swing")
     swing: bool
@@ -1047,7 +1047,7 @@ input struct Controls {
 ```
 
 ```text
-main.rivet:3:5: error[input]: `swing` has no gamepad button, so a player with a gamepad or on a console can't use it
+main.av:3:5: error[input]: `swing` has no gamepad button, so a player with a gamepad or on a console can't use it
   3 |     swing: bool
     |     ^^^^^
    help: give it one too, such as `.ButtonX`
@@ -1057,7 +1057,7 @@ Every action of an `input struct` names a keyboard or mouse key, a gamepad butto
 
 ### a test that reads what no client sends
 
-```rivet,fails
+```anvil,fails
 input struct Controls {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
     swing: bool
@@ -1077,7 +1077,7 @@ test("a held trigger swings once") {
 ```
 
 ```text
-main.rivet:15:12: error[input]: the game never reads `Controls.of(player).swing`, so no client sends its state
+main.av:15:12: error[input]: the game never reads `Controls.of(player).swing`, so no client sends its state
   15 |     expect(Controls.of(ana).swing)
      |            ^^^^^^^^^^^^^^^^^^^^^^
     help: the game hears `Controls.swing` pressed, and no more: test what a press does
@@ -1087,7 +1087,7 @@ Each client sends the server what the game hears of an action, and no more: here
 
 ### a limit on a stick
 
-```rivet,fails
+```anvil,fails
 input struct Controls {
     @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
     @limit(per_second: 4)
@@ -1100,7 +1100,7 @@ on Controls.lean.StateChanged |player, lean| {
 ```
 
 ```text
-main.rivet:3:5: error[input]: `lean` sends each change of its state, and a change dropped would leave the server's state wrong until the next
+main.av:3:5: error[input]: `lean` sends each change of its state, and a change dropped would leave the server's state wrong until the next
   3 |     @limit(per_second: 4)
     |     ^^^^^^^^^^^^^^^^^^^^^
    help: a client sends a stick or trigger at most 20 times a second already: `@limit` a button or an `Aim`
@@ -1110,7 +1110,7 @@ A button's or an `Aim`'s press can be dropped, and its release then changes noth
 
 ### a hand with no reach
 
-```rivet,fails
+```anvil,fails
 input struct Body {
     @track(.RightHand)
     right: CFrame
@@ -1118,7 +1118,7 @@ input struct Body {
 ```
 
 ```text
-main.rivet:3:5: error[input]: `right` doesn't say how far it reaches, so the server can't tell a hand from one a client made up
+main.av:3:5: error[input]: `right` doesn't say how far it reaches, so the server can't tell a hand from one a client made up
   3 |     right: CFrame
     |     ^^^^^
    help: `@reach(4)`: the studs the hand may be from the head
@@ -1128,14 +1128,14 @@ A client sends where its player's head and hands are, and a client can be change
 
 ## `asset`: asset structs: animations and sounds
 
-```rivet,fails
+```anvil,fails
 asset struct Sounds {
     Chop: Sound
 }
 ```
 
 ```text
-main.rivet:2:5: error[asset]: `Chop` doesn't say which sound it is
+main.av:2:5: error[asset]: `Chop` doesn't say which sound it is
   2 |     Chop: Sound
     |     ^^^^
    help: `@id(...)` before it, with the id Creator Hub shows for a sound
@@ -1143,7 +1143,7 @@ main.rivet:2:5: error[asset]: `Chop` doesn't say which sound it is
 
 Each animation and sound is named once, by its id, so it is played by name everywhere else:
 
-```rivet,new
+```anvil,new
 asset struct Sounds {
     @id(9118823106)
     Chop: Sound
@@ -1152,7 +1152,7 @@ asset struct Sounds {
 
 ## `screen`: a screen that follows values
 
-```rivet,fails
+```anvil,fails
 var names: [string] = []
 
 fn panel() {
@@ -1171,7 +1171,7 @@ on Players.PlayerAdded |player| {
 ```
 
 ```text
-main.rivet:7:17: error[screen]: this block is made again each time `names` changes, so nothing in it can leave the lines around it
+main.av:7:17: error[screen]: this block is made again each time `names` changes, so nothing in it can leave the lines around it
   7 |                 return
     |                 ^^^^^^
    help: leave with `return`, `break` or `continue` outside the Instance's block
@@ -1181,7 +1181,7 @@ A screen's block follows the values it reads and is made again when they change,
 
 ## `rich`: rich text's tags, and a `Rich` where a string goes
 
-```rivet,fails
+```anvil,fails
 fn won(name: string) -> Rich {
     "<b>{name}</b> won <font color='gold'>the crown</font>"
 }
@@ -1190,17 +1190,17 @@ print(won("Ana"))
 ```
 
 ```text
-main.rivet:2:5: error[rich]: a colour in rich text is `#` and six hex digits, `'#ffd700'`, `rgb(255, 215, 0)`, or a `Color3` as a value, `color={GOLD}`
+main.av:2:5: error[rich]: a colour in rich text is `#` and six hex digits, `'#ffd700'`, `rgb(255, 215, 0)`, or a `Color3` as a value, `color={GOLD}`
   2 |     "<b>{name}</b> won <font color='gold'>the crown</font>"
     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 ```
 
-A `Rich` is read as Rivet compiles, because Roblox says nothing of a slip in rich text: it shows every tag of a text that leaves one open, or closes them out of order, as written, and leaves out a tag or a colour it doesn't know. Each tag is one Roblox has, in lower case, closed in the order it was opened; each attribute is in quotes or a `{value}`; each `&` is an escape, `&amp;` for `&` and `&lt;` for `<`. A `Rich` put in a plain string is an error too, since its tags would show, and so is one a client sends, since the server can't trust a client's tags: the client sends a string, and the server puts it in a `Rich`, where it is escaped ([text for players](guides/text.md)).
+A `Rich` is read as Anvil compiles, because Roblox says nothing of a slip in rich text: it shows every tag of a text that leaves one open, or closes them out of order, as written, and leaves out a tag or a colour it doesn't know. Each tag is one Roblox has, in lower case, closed in the order it was opened; each attribute is in quotes or a `{value}`; each `&` is an escape, `&amp;` for `&` and `&lt;` for `<`. A `Rich` put in a plain string is an error too, since its tags would show, and so is one a client sends, since the server can't trust a client's tags: the client sends a string, and the server puts it in a `Rich`, where it is escaped ([text for players](guides/text.md)).
 
 ## `text`: a game's lines in each language
 
-```rivet,fails
-use rivet.text.{count}
+```anvil,fails
+use anvil.text.{count}
 
 pub text Say in English {
     Eggs(n: int) => "Your basket holds {count(n, "egg")}"
@@ -1213,17 +1213,17 @@ text Say in Spanish {
 ```
 
 ```text
-main.rivet:8:13: error[text]: the Spanish lines `Say` have no line for `Empty`
+main.av:8:13: error[text]: the Spanish lines `Say` have no line for `Empty`
   8 | text Say in Spanish {
     |             ^^^^^^^
    help: every language writes every line its declaration has
 ```
 
-A game's lines are written once in each language, and Rivet checks every language as it compiles: each has every line its first block declares, and each line shows every value, by name, in any order. `count` takes both words in a language whose plural isn't the word with `s` added, and in one with more forms, such as Polish's `One`, `Few` and `Many`, a line writes each with `match plural(n)`. A line is shown in its reader's language, so the server can't show one by itself: it sends it to a player, `tell(player, line)`, keeps it in a synced var a client shows, or names the language, `line.text(.Spanish)` ([text for players](guides/text.md#translations)).
+A game's lines are written once in each language, and Anvil checks every language as it compiles: each has every line its first block declares, and each line shows every value, by name, in any order. `count` takes both words in a language whose plural isn't the word with `s` added, and in one with more forms, such as Polish's `One`, `Few` and `Many`, a line writes each with `match plural(n)`. A line is shown in its reader's language, so the server can't show one by itself: it sends it to a player, `tell(player, line)`, keeps it in a synced var a client shows, or names the language, `line.text(.Spanish)` ([text for players](guides/text.md#translations)).
 
 ## `kinds`: a type of its own, `type Coins: int`, mixed with another kind
 
-```rivet,fails
+```anvil,fails
 type Coins: int
 type Tickets: int
 
@@ -1235,115 +1235,115 @@ print(swing(10, 4))
 ```
 
 ```text
-main.rivet:5:5: error[kinds]: `+` on Coins and Tickets: one would pass for the other
+main.av:5:5: error[kinds]: `+` on Coins and Tickets: one would pass for the other
   5 |     coins - 3 + won
     |     ^^^^^^^^^^^^^^^
    help: Coins and Tickets are two kinds; say how one becomes the other: `(x * RATE) as Coins`
 ```
 
-`Coins` and `Tickets` are both ints in Luau, and that is how a game ends up adding tickets to coins, a user's id where a place's goes, or degrees where Roblox wants radians: nothing in a bare number says what it counts. A type of its own says it, and Rivet keeps each kind apart: two of a kind add, take away and compare, one is scaled by a plain number, `coins * 2`, and two of a kind divide into a plain number, `coins / price`. A number written out takes the kind it meets, `coins - 3`; a number in a name doesn't, so `coins + count` with `count` an int is an error too, and so is `coins * coins`. Where one kind really becomes another, `as` says so, with the rule written beside it: `(tickets * 2) as Coins`. An int becomes one the same way, `count as Coins`, and a number is rounded first, `math.round(x) as Coins` ([language.md](../language.md), Types).
+`Coins` and `Tickets` are both ints in Luau, and that is how a game ends up adding tickets to coins, a user's id where a place's goes, or degrees where Roblox wants radians: nothing in a bare number says what it counts. A type of its own says it, and Anvil keeps each kind apart: two of a kind add, take away and compare, one is scaled by a plain number, `coins * 2`, and two of a kind divide into a plain number, `coins / price`. A number written out takes the kind it meets, `coins - 3`; a number in a name doesn't, so `coins + count` with `count` an int is an error too, and so is `coins * coins`. Where one kind really becomes another, `as` says so, with the rule written beside it: `(tickets * 2) as Coins`. An int becomes one the same way, `count as Coins`, and a number is rounded first, `math.round(x) as Coins` ([language.md](../language.md), Types).
 
 ## `test`: tests and benches
 
-```rivet,fails
+```anvil,fails
 expect(1 + 1 == 2)
 ```
 
 ```text
-main.rivet:1:1: error[test]: `expect` goes in a `test`
+main.av:1:1: error[test]: `expect` goes in a `test`
   1 | expect(1 + 1 == 2)
     | ^^^^^^^^^^^^^^^^^^
    help: to stop the game when something is wrong, use `error("...")`
 ```
 
-`expect` says what a test wants to be true, and `rivet test` reports each one that isn't ([testing](guides/testing.md)). The same code covers `bench` blocks, which are written like tests.
+`expect` says what a test wants to be true, and `anvil test` reports each one that isn't ([testing](guides/testing.md)). The same code covers `bench` blocks, which are written like tests.
 
 ## `plugin`: a Studio plugin's names used in a game, or a game's in a plugin
 
-```rivet,fails
+```anvil,fails
 print(plugin.Name)
 ```
 
 ```text
-main.rivet:1:7: error[plugin]: `plugin` is there only in a Studio plugin
+main.av:1:7: error[plugin]: `plugin` is there only in a Studio plugin
   1 | print(plugin.Name)
     |       ^^^^^^
-   help: a Studio plugin is a folder whose rivet.toml has `[plugin]`
+   help: a Studio plugin is a folder whose anvil.toml has `[plugin]`
 ```
 
-A Studio plugin is a folder whose rivet.toml has `[plugin]`. Only a plugin has `plugin`, `Selection` and Studio's other tools, and a plugin has no players, client or saves, so `client`, `saved struct` and remotes have nothing to do in one.
+A Studio plugin is a folder whose anvil.toml has `[plugin]`. Only a plugin has `plugin`, `Selection` and Studio's other tools, and a plugin has no players, client or saves, so `client`, `saved struct` and remotes have nothing to do in one.
 
 ## `files`: files, `use`, `pub` and packages
 
-```rivet,fails
-use rivet.note.{shout}
+```anvil,fails
+use anvil.note.{shout}
 
 shout("hi")
 ```
 
 ```text
-main.rivet:1:17: error[files]: rivet/note.rivet has no `shout`
-  1 | use rivet.note.{shout}
+main.av:1:17: error[files]: anvil/note.av has no `shout`
+  1 | use anvil.note.{shout}
     |                 ^^^^^
-main.rivet:3:1: error[no-name]: no name `shout` here
+main.av:3:1: error[no-name]: no name `shout` here
   3 | shout("hi")
     | ^^^^^
 ```
 
-A `use` names what it brings in, and each name must be there and `pub`. Rivet's own framework has `tell` and `note` in `rivet.note`; `rivet doc rivet.note` lists them. One slip often gives a second error further down, as here: fix the first and run again.
+A `use` names what it brings in, and each name must be there and `pub`. Anvil's own framework has `tell` and `note` in `anvil.note`; `anvil doc anvil.note` lists them. One slip often gives a second error further down, as here: fix the first and run again.
 
 ## `twice`: a name or key given twice
 
-```rivet,fails
+```anvil,fails
 let prices = ["sword": 10, "sword": 12]
 ```
 
 ```text
-main.rivet:1:28: error[twice]: `"sword"` is a key twice in this map
+main.av:1:28: error[twice]: `"sword"` is a key twice in this map
   1 | let prices = ["sword": 10, "sword": 12]
     |                            ^^^^^^^
    help: a map keeps one value for each key: take one of them out
 ```
 
-The same for a field, a method, a case or a value named twice, and for a function that writes every case of an enum again, `fn all() -> [Ore] { [.Stone, .Gold] }`: `Ore.cases` is that list, and `rivet fix` writes it.
+The same for a field, a method, a case or a value named twice, and for a function that writes every case of an enum again, `fn all() -> [Ore] { [.Stone, .Gold] }`: `Ore.cases` is that list, and `anvil fix` writes it.
 
 ## `roblox`: Roblox's API used as Roblox says not to
 
-```rivet,fails
+```anvil,fails
 print(tick())
 ```
 
 ```text
-main.rivet:1:7: error[roblox]: `tick()` can be off by up to a second and differs between time zones, Roblox's docs say
+main.av:1:7: error[roblox]: `tick()` can be off by up to a second and differs between time zones, Roblox's docs say
   1 | print(tick())
     |       ^^^^
    help: `time()` is the game's clock; `os.clock()` times a stretch of code, and `DateTime.now()` gives the date
 ```
 
-Where Roblox's docs say a function is deprecated or wrong, Rivet turns it away and names the one to use.
+Where Roblox's docs say a function is deprecated or wrong, Anvil turns it away and names the one to use.
 
 ## `limits`: past what a Luau function can hold
 
-Luau gives a function at most 200 local names alive at once and 255 registers. Rivet's code stays far under these, so this error comes only from very long generated code, such as a function with hundreds of lines of `let`. Split it into smaller functions.
+Luau gives a function at most 200 local names alive at once and 255 registers. Anvil's code stays far under these, so this error comes only from very long generated code, such as a function with hundreds of lines of `let`. Split it into smaller functions.
 
 ## `planned`: a form that is planned, not built yet
 
-```rivet,fails
+```anvil,fails
 let whole = 3.0 as int
 ```
 
 ```text
-main.rivet:1:13: error[planned]: `as` between types that aren't a type of their own is planned, not built yet
+main.av:1:13: error[planned]: `as` between types that aren't a type of their own is planned, not built yet
   1 | let whole = 3.0 as int
     |             ^^^^^^^^^^
    help: language.md lists what is built and what is planned
 ```
 
-Rivet reads every form it is planned to have, so a planned form doesn't clash with a built one later; the checker turns away the ones not built yet. [language.md](../language.md) lists both.
+Anvil reads every form it is planned to have, so a planned form doesn't clash with a built one later; the checker turns away the ones not built yet. [language.md](../language.md) lists both.
 
 ## Warnings
 
-A warning marks code that checks but is likely a slip. It never stops a build, a test or the editor; `rivet check` fails on one, for CI. Nothing turns one off: write what you mean instead.
+A warning marks code that checks but is likely a slip. It never stops a build, a test or the editor; `anvil check` fails on one, for CI. Nothing turns one off: write what you mean instead.
 
 | Warning | What it means | What to do |
 |---|---|---|
@@ -1364,11 +1364,11 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | `Color3.new(255, 0, 0)` | `Color3.new` takes 0 to 1 | `Color3.fromRGB(255, 0, 0)` |
 | `TextLabel(Text: title)`, where `let title = announce("Round {round}")` changes something | a screen reads a value worked out once, so it won't follow what that value read; so does `label(announce(...))`, and a value given to a parameter that takes many | work the value out without changing anything, or set the property where it can follow what it reads |
 | `Moment.now() < (gift ?? Moment.now())` | `Moment.now()` read on both sides: on Roblox the two reads may differ or not | `let now = Moment.now()`, then `now < (gift ?? now)` |
-| a sort's function that is one `>=` or `<=` | it puts a tie both ways, so the sort turns tied items around | `>` or `<`, which `rivet fix` writes |
+| a sort's function that is one `>=` or `<=` | it puts a tie both ways, so the sort turns tied items around | `>` or `<`, which `anvil fix` writes |
 | `"<b>{name}</b> won"` | a rich text tag in a string shows as written: a string's tags are plain text | a `Rich`: `let line: Rich = "..."`, `fn line() -> Rich`, or a label's `Text` with `RichText: true` |
 | `type PlayerId = int` | another name for an int, which any int passes for | a type of its own: `type PlayerId: int` |
 
-```rivet,warns
+```anvil,warns
 fn struck(target: Model, power: int) {
     print(target.Name)
 }
@@ -1379,15 +1379,15 @@ for i in 10..1 {
 ```
 
 ```text
-main.rivet:1:4: warning: `struck` is never called
+main.av:1:4: warning: `struck` is never called
   1 | fn struck(target: Model, power: int) {
     |    ^^^^^^
    help: remove it
-main.rivet:1:26: warning: `power` is never read
+main.av:1:26: warning: `power` is never read
   1 | fn struck(target: Model, power: int) {
     |                          ^^^^^
    help: take it out of `struck` and its calls, or call it `_power` if `struck` must take it
-main.rivet:5:10: warning: this loop never runs: `10..1` counts up, and starts past its end
+main.av:5:10: warning: this loop never runs: `10..1` counts up, and starts past its end
   5 | for i in 10..1 {
     |          ^^^^^
    help: a range counts up from its first end: write the smaller one first
@@ -1397,7 +1397,7 @@ Read each one: `struck` is never called, `power` is never read (call it `_power`
 
 A sort's function says whether `a` goes before `b`. Items it puts neither way keep the order they had, so a tie must be a no both ways:
 
-```rivet,warns
+```anvil,warns
 struct Player {
     name: string
     score: int
@@ -1409,17 +1409,17 @@ print(board[1].name)
 ```
 
 ```text
-main.rivet:7:27: warning: a sort's `>=` puts a tie both ways, so the sort turns tied items around
+main.av:7:27: warning: a sort's `>=` puts a tie both ways, so the sort turns tied items around
   7 | board.sort(|a, b| a.score >= b.score)
     |                           ^^
    help: write `>`: items it puts neither way keep the order they had
 ```
 
-`>=` says yes for Ana before Bo and for Bo before Ana, so Bo comes first. Luau's `table.sort` stops on such a function, "invalid order function for sorting"; Rivet's sort goes on, so the warning says it. `a.score > b.score` keeps Ana first, and `rivet fix` writes it.
+`>=` says yes for Ana before Bo and for Bo before Ana, so Bo comes first. Luau's `table.sort` stops on such a function, "invalid order function for sorting"; Anvil's sort goes on, so the warning says it. `a.score > b.score` keeps Ana first, and `anvil fix` writes it.
 
 ## Stops
 
-Some mistakes can only show while the game runs. Rivet stops at the line, naming it, rather than going on with a wrong value:
+Some mistakes can only show while the game runs. Anvil stops at the line, naming it, rather than going on with a wrong value:
 
 | The stop | When |
 |---|---|
@@ -1428,23 +1428,23 @@ Some mistakes can only show while the game runs. Rivet stops at the line, naming
 | an int `//` by 0 | an int `//` or `%` by 0, which has no answer |
 | a field of an entity removed | reading or setting a field of an `entity struct` thing after `remove` |
 | a child that is gone | a `type`'s child, not marked `?`, read after it was removed |
-| `` `guard.watch` can't go from Chase to Listen `` | a state machine's place set to a case its case doesn't go to, where Rivet couldn't tell the case before the game ran ([`goes`](#goes-a-state-set-to-a-case-its-case-doesnt-go-to)) |
+| `` `guard.watch` can't go from Chase to Listen `` | a state machine's place set to a case its case doesn't go to, where Anvil couldn't tell the case before the game ran ([`goes`](#goes-a-state-set-to-a-case-its-case-doesnt-go-to)) |
 | `error("...")` | your own |
 
-Off Roblox, `rivet run` shows the stop with its Rivet line:
+Off Roblox, `anvil run` shows the stop with its Anvil line:
 
-```rivet,new
+```anvil,new
 let scores = [3, 5]
 print(scores[3])
 ```
 
 ```text
-$ rivet run my-game/main.rivet
-main.rivet:2: no place 3 in a list of 2
+$ anvil run my-game/main.av
+main.av:2: no place 3 in a list of 2
 stacktrace:
 [C] function error
-Rivet's own Luau function rivet_past_end
-main.rivet:2
+Anvil's own Luau function anvil_past_end
+main.av:2
 ```
 
-On Roblox, a stop shows every Rivet line it passed through, where its thread started, and, on the server, the last remote calls the server heard ([shipping](guides/shipping.md#live-errors-by-rivet-line)).
+On Roblox, a stop shows every Anvil line it passed through, where its thread started, and, on the server, the last remote calls the server heard ([shipping](guides/shipping.md#live-errors-by-anvil-line)).

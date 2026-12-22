@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from proofs.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from proofs.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
@@ -87,7 +87,7 @@ local function wrap(i: number, xs: {any})
 	end
 
 	local _1 = i % xs_len_ + 1
-	return xs[_1] or rivet_past_end(xs, _1)
+	return xs[_1] or anvil_past_end(xs, _1)
 end
 
 local function pies(apples: number, pears: number)
@@ -109,7 +109,7 @@ local short: {any} = {1, 2, 3}
 local seen: number = 0
 
 for i = 1, #short do
-	seen = seen + (short[i] or rivet_past_end(short, i))
+	seen = seen + (short[i] or anvil_past_end(short, i))
 
 	do
 		local _2 = 0

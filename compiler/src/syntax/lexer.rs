@@ -149,13 +149,13 @@ const KEYWORDS: &[(&str, Tok)] = &[
     ("catch", Tok::Catch),
 ];
 
-/// Rivet's reserved words, which no name may be.
+/// Anvil's reserved words, which no name may be.
 pub fn keywords() -> impl Iterator<Item = &'static str> {
     KEYWORDS.iter().map(|(w, _)| *w)
 }
 
 impl Tok {
-    /// The token's name in compiler/grammar/rivet.y.
+    /// The token's name in compiler/grammar/anvil.y.
     pub fn grammar_name(&self) -> &'static str {
         match self {
             Tok::Name(_) => "NAME",
@@ -547,7 +547,7 @@ impl Lexer<'_> {
                 let ch = self.text[start..].chars().next().unwrap();
                 return Err(Diagnostic::new(
                     Span::new(start, start + ch.len_utf8()),
-                    format!("`{ch}` is not part of Rivet"),
+                    format!("`{ch}` is not part of Anvil"),
                 ));
             }
         };

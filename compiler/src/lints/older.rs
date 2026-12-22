@@ -1,5 +1,5 @@
-//! Lints that point to the form Rivet has for a job: code that checks and
-//! does what it says, written the way Luau would, where a form of Rivet says
+//! Lints that point to the form Anvil has for a job: code that checks and
+//! does what it says, written the way Luau would, where a form of Anvil says
 //! it shorter, checks more, or works on every device. Each names the form,
 //! as docs/style.md does, and goes when the code is written in it.
 
@@ -804,7 +804,7 @@ impl<'a> Linter<'a> {
                     self.warn(
                         Lint::TableCall,
                         x.span,
-                        format!("{whose} own method does `{path}` in Rivet"),
+                        format!("{whose} own method does `{path}` in Anvil"),
                         &format!("write `{method}`"),
                     );
                 }
@@ -813,7 +813,7 @@ impl<'a> Linter<'a> {
                         Lint::TaskCall,
                         x.span,
                         format!(
-                            "`{path}` runs a function value, which can't wait, and a stop in it names no Rivet line"
+                            "`{path}` runs a function value, which can't wait, and a stop in it names no Anvil line"
                         ),
                         &format!("write {instead}: its block can wait, ends with `until`, and its stops name their lines"),
                     );
@@ -845,7 +845,7 @@ impl<'a> Linter<'a> {
                     Lint::PlayerFromParent,
                     x.span,
                     "a player found from a part's parent: an accessory's handle, or a part deeper in a character, has another parent, so this finds nobody".into(),
-                    "a player coming into a part is `on part.entered |player, stay|`; the player whose character holds a part, however deep, is `player_of(part)` from `rivet.hits`",
+                    "a player coming into a part is `on part.entered |player, stay|`; the player whose character holds a part, however deep, is `player_of(part)` from `anvil.hits`",
                 );
             }
             TExprKind::Method(o, name, args)
@@ -1452,7 +1452,7 @@ fn ends_with_body(p: &Program, b: &Block, bodies: &mut Vec<LocalId>, found: &mut
         }
         p.each_expr_in_stmt(s, &mut |e| {
             if let TExprKind::Static(path, args) = &p.expr(e).kind
-                && path == "rivet_life"
+                && path == "anvil_life"
                 && let [w] = args.as_slice()
                 && is_body(bodies, *w)
                 && !found.contains(w)

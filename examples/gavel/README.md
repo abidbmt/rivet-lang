@@ -8,17 +8,17 @@ bid). A bid in the last seconds puts the clock back to 5. Old Marrow bids too, u
 curio is worth to him, which nobody sees. When the clock runs out the gavel comes down: the leader
 pays and takes it. Your collection's worth puts you on the board, and names your title. Everyone
 in the hall gets 10 coins every 10 seconds. Coins and the collection are saved. About 830 lines of
-Rivet, in seven files:
+Anvil, in seven files:
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | The curios, their worth and rarity, how often each comes up, the next bid, when Old Marrow bids, titles, and four tests |
-| [look.rivet](look.rivet) | Colours, and each curio's part |
-| [collector.rivet](collector.rivet) | The saved `Collector` with its leaderboard columns, `pay`, and the allowance |
-| [auction.rivet](auction.rivet) | The lot, the sales and the board, all `synced var`; `bid`, the clock, the hammer, and six tests |
-| [hall.rivet](hall.rivet) | The hall, the chairs, the plinth and the gavel |
-| [screen.rivet](screen.rivet) | Each player's screen |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | The curios, their worth and rarity, how often each comes up, the next bid, when Old Marrow bids, titles, and four tests |
+| [look.av](look.av) | Colours, and each curio's part |
+| [collector.av](collector.av) | The saved `Collector` with its leaderboard columns, `pay`, and the allowance |
+| [auction.av](auction.av) | The lot, the sales and the board, all `synced var`; `bid`, the clock, the hammer, and six tests |
+| [hall.av](hall.av) | The hall, the chairs, the plinth and the gavel |
+| [screen.av](screen.av) | Each player's screen |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -38,7 +38,7 @@ The pains it removes (plan.md):
     joins. Here the lot, the sales and the board are `synced var`s: the server changes them as any
     `var`, and every screen follows.
 
-```rivet
+```anvil
 pub synced var lot = Lot()
 pub synced var sales: [Sale] = []
 pub synced var board: [Row] = []
@@ -52,7 +52,7 @@ fn place(name: string, price: int) {
 }
 ```
 
-```rivet
+```anvil
 TextLabel(Text: headline(), ...)      -- "Lot 3: Telescope", then "Sold to Ava for 240!"
 for i in 1..sales.len() {
     TextLabel(Text: sale_text(i), ...)

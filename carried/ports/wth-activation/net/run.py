@@ -1,5 +1,5 @@
-"""Runs the networking read: net.luau (Blink's, unchanged) with blink-game.luau, and net.rivet, each on roblox.luau
-with play.luau, at every level of Luau's, and checks blink.out and rivet.out. `--bench N` times N full runs of
+"""Runs the networking read: net.luau (Blink's, unchanged) with blink-game.luau, and net.av, each on roblox.luau
+with play.luau, at every level of Luau's, and checks blink.out and anvil.out. `--bench N` times N full runs of
 bench.luau on each side, interpreted and native.
 
     python3 tests/ports/wth-activation/net/run.py [--bench N]
@@ -14,7 +14,7 @@ import tempfile
 
 here = pathlib.Path(__file__).parent
 root = here.parents[3]
-luau = os.environ.get("RIVET_LUAU", "luau")
+luau = os.environ.get("ANVIL_LUAU", "luau")
 LEVELS = [["-O0"], ["-O1"], ["-O2"], ["-O2", "--codegen"]]
 
 
@@ -24,7 +24,7 @@ def program(side, play, quiet=False):
         net = (here.parent / "original/net/net.luau").read_text()
         game = f"local function blinkNet()\n{net}\nend\n" + (here / "blink-game.luau").read_text()
     else:
-        game = subprocess.run([str(root / "compiler/target/release/rivet"), "build", str(here / "net.rivet")],
+        game = subprocess.run([str(root / "compiler/target/release/anvil"), "build", str(here / "net.av")],
                               capture_output=True, text=True, check=True).stdout
     text = head + game + "\n" + (here / play).read_text()
     if quiet:  # the real print, for the time alone
@@ -49,19 +49,19 @@ def share(bar, form, draws=10000):
 
 if "--bench" in sys.argv:
     runs = int(sys.argv[sys.argv.index("--bench") + 1])
-    texts = {side: program(side, "bench.luau", quiet=True) for side in ("blink", "rivet")}
+    texts = {side: program(side, "bench.luau", quiet=True) for side in ("blink", "anvil")}
     for flags in (["-O2"], ["-O2", "--codegen"]):
         times = {side: [] for side in texts}
         for _ in range(runs):
             for side, text in texts.items():
                 times[side].append(float(run(text, flags).split()[-1]))
-        s, lo, hi = share(times["blink"], times["rivet"])
+        s, lo, hi = share(times["blink"], times["anvil"])
         print(f"{' '.join(flags):16} blink {statistics.median(times['blink']) * 1000:7.1f} ms   "
-              f"rivet {statistics.median(times['rivet']) * 1000:7.1f} ms   share {s:.1%} [{lo:.1%}, {hi:.1%}]")
+              f"anvil {statistics.median(times['anvil']) * 1000:7.1f} ms   share {s:.1%} [{lo:.1%}, {hi:.1%}]")
     sys.exit(0)
 
 bad = 0
-for side in ("blink", "rivet"):
+for side in ("blink", "anvil"):
     want = (here / f"{side}.out").read_text() if (here / f"{side}.out").exists() else None
     for flags in LEVELS:
         got = run(program(side, "play.luau"), flags)

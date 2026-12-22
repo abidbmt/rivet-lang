@@ -1,6 +1,6 @@
 -- Scrivener (unityjaeger/Scrivener, MIT): a struct in an array, written into its reserved buffer
 -- and cut to length, as its README shows.
--- Scrivener checks nothing a client sends, so the checks Rivet makes are added here by hand.
+-- Scrivener checks nothing a client sends, so the checks Anvil makes are added here by hand.
 --!mount Scrivener=unityjaeger_Scrivener/main.luau
 local S = require(Packages.Scrivener)
 local snapshot = S.array(S.struct({ id = S.u16, position = S.vector3(S.f32), health = S.u8, state = S.u8 }))

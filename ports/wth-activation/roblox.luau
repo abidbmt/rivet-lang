@@ -1,5 +1,5 @@
 -- A stand-in for the Roblox names Welcome To Hell's activation uses, so that the original (original/, put
--- together by drive.luau) and the port (the .rivet files, run by stand-in.luau) run on Luau's command-line
+-- together by drive.luau) and the port (the .av files, run by stand-in.luau) run on Luau's command-line
 -- tool against the same world and print what they do. Every result read from it is the stand-in's, not
 -- Roblox's. Instances and enum items are userdata, as Roblox's are. Signals run their handlers at once, each
 -- in a thread of its own (Roblox's immediate mode). `task.delay` and `task.wait` wait on the stand-in's clock,
@@ -7,7 +7,7 @@
 -- or destroyed, a prompt switched on or off, an attribute set. `Destroy` drops every connection to the
 -- destroyed instances' events, as Roblox does. `world.live()` counts the connections still held to the
 -- world's events, so a leak shows in both programs alike; it leaves out `Destroying`, which each program
--- uses its own way to tie what it holds to an instance's life (a Trove's connection, Rivet's `until`).
+-- uses its own way to tie what it holds to an instance's life (a Trove's connection, Anvil's `until`).
 
 local QUIET = QUIET or false
 local function say(...)

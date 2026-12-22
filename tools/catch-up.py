@@ -14,7 +14,7 @@
    add` them, and run it again, which goes on with the same merge.
 3. Moves any entry decisions.md has dated after it closed into decisions/.
 4. Writes every expected file again from the merged code
-   (RIVET_ACCEPT=1 cargo test for the tests that write them), and lists
+   (ANVIL_ACCEPT=1 cargo test for the tests that write them), and lists
    those that now differ from both sides: only those need reading.
 5. Commits the merge, and runs `cargo test`.
 
@@ -43,9 +43,9 @@ ROOT = subprocess.run(
 ).stdout.strip()
 CLOSED = "2026-12-15"  # as compiler/tests/decisions.rs
 MADE_ENDINGS = (".client.luau", ".luau", ".out", ".err", ".warn", ".tests", ".coverage", ".bench")
-MADE_FILES = {"site/pages.json", "editors/vscode/syntaxes/rivet.tmLanguage.json",
+MADE_FILES = {"site/pages.json", "editors/vscode/syntaxes/anvil.tmLanguage.json",
               "editors/vscode/syntaxes/anvil.tmLanguage.json"}  # rename: keep
-# The tests that write expected files under RIVET_ACCEPT=1.
+# The tests that write expected files under ANVIL_ACCEPT=1.
 WRITERS = ["cases", "site", "lsp", "docs", "ports", "convert", "requires", "fix"]
 # Where they write, for `git add`.
 MADE_DIRS = ["tests/cases", "tests/convert", "tests/fix", "tests/requires", "examples", "ports", "docs", "site/pages.json",
@@ -299,7 +299,7 @@ def main():
 
     print("\nWriting every expected file again from the merged code")
     if cargo(["test", "-q", *[a for t in WRITERS for a in ("--test", t)]], ACCEPT) != 0:
-        print("\nThe merged code does not build or its tests fail with RIVET_ACCEPT=1; "
+        print("\nThe merged code does not build or its tests fail with ANVIL_ACCEPT=1; "
               "fix it, `git add` the fix, and run this again.")
         return 1
     git("add", "-A", "--", *[p for p in MADE_DIRS if os.path.exists(os.path.join(ROOT, p))])

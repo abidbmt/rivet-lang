@@ -11,23 +11,23 @@ seconds later.
 |---|---|---|---|
 | Sip from a flower, or empty the pouch at the hive | E | X | The Gather button |
 
-About 660 lines of Rivet, in eleven files. The meadow, the hive, the quests and the purse never
-call each other: each hears the events in `events.rivet`.
+About 660 lines of Anvil, in eleven files. The meadow, the hive, the quests and the purse never
+call each other: each hears the events in `events.av`.
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | The numbers, the quests, a jar's shares, and three tests off Roblox |
-| [look.rivet](look.rivet) | Colours |
-| [events.rivet](events.rivet) | The game's five events, `event fn`s |
-| [world.rivet](world.rivet) | The meadow, the hive, and flowers as a `tag struct` |
-| [board.rivet](board.rivet) | Each bee's row: coins, pouch and quest, a `synced var` |
-| [bees.rivet](bees.rivet) | The control, sipping and bringing; a test with a player |
-| [meadow.rivet](meadow.rivet) | Flowers wilt and bloom again, hearing `gathered` and `honey_made` |
-| [hive.rivet](hive.rivet) | The hive fills and makes honey, hearing `brought`; a test with two players |
-| [purse.rivet](purse.rivet) | Coins for honey and quests, told to the bee with `rivet.note` |
-| [quests.rivet](quests.rivet) | One quest at a time, each hearing what it counts only while it lasts; two tests |
-| [screen.rivet](screen.rivet) | Each bee's screen: the hive, the quest, the pouch, the coins and the board |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | The numbers, the quests, a jar's shares, and three tests off Roblox |
+| [look.av](look.av) | Colours |
+| [events.av](events.av) | The game's five events, `event fn`s |
+| [world.av](world.av) | The meadow, the hive, and flowers as a `tag struct` |
+| [board.av](board.av) | Each bee's row: coins, pouch and quest, a `synced var` |
+| [bees.av](bees.av) | The control, sipping and bringing; a test with a player |
+| [meadow.av](meadow.av) | Flowers wilt and bloom again, hearing `gathered` and `honey_made` |
+| [hive.av](hive.av) | The hive fills and makes honey, hearing `brought`; a test with two players |
+| [purse.av](purse.av) | Coins for honey and quests, told to the bee with `anvil.note` |
+| [quests.av](quests.av) | One quest at a time, each hearing what it counts only while it lasts; two tests |
+| [screen.av](screen.av) | Each bee's screen: the hive, the quest, the pouch, the coins and the board |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -41,9 +41,9 @@ The pains it removes (plan.md):
 59. **Events between parts of a game need a signal library.** An event is declared once, with its
     values' types, and fired by calling it. `on` hears it, oldest first, inside the call; `until`
     says how long; `await` waits for the next one. A stop in one handler ends that handler alone,
-    with its Rivet lines.
+    with its Anvil lines.
 
-```rivet
+```anvil
 pub event fn brought(player: Player, nectar: int)
 
 on brought |player, nectar| {

@@ -3,14 +3,14 @@
 //! A value read once can be used again only if nothing between the two reads
 //! can change it, and a list can be kept one list per field only if nothing
 //! changes its length while a loop goes over it. Both questions need to know
-//! what code changes: directly, through the Rivet functions it calls, and
-//! through Rivet code Roblox may run before a call returns.
+//! what code changes: directly, through the Anvil functions it calls, and
+//! through Anvil code Roblox may run before a call returns.
 //!
 //! Changes are told apart by type, not by value: a write to one Enemy's
 //! `health` counts as a write to every Enemy's `health`. That is never wrong,
 //! only careful.
 //!
-//! Roblox runs Rivet code inside a call in two ways. Under Immediate signals,
+//! Roblox runs Anvil code inside a call in two ways. Under Immediate signals,
 //! Roblox's default, an event a script's own change causes, such as a
 //! property's `Changed` or a child added, runs its handlers before the call
 //! returns. And a call that yields, such as `WaitForChild` or any `...Async`
@@ -20,7 +20,7 @@
 //!
 //! The Instances themselves, their children, names, attributes and tags, are
 //! the engine's, and any script in the place may change them: a handler of
-//! another script runs inside a change that fires a signal, as a Rivet one
+//! another script runs inside a change that fires a signal, as an Anvil one
 //! does. So anything that changes the engine or fires one of its signals (a
 //! property set, a Roblox method, a new Instance, an attribute set, a print)
 //! may change them, and is marked `engine`. Reading a child, an attribute or
@@ -45,7 +45,7 @@ pub struct Effects {
     pub maps: HashSet<TypeId>,
     /// Names set: `x = 1`.
     pub locals: HashSet<LocalId>,
-    /// Rivet functions called.
+    /// Anvil functions called.
     pub calls: HashSet<FnId>,
     /// A call into Roblox, which may run the handlers of events it causes.
     pub roblox: bool,
@@ -430,11 +430,11 @@ fn between_steps(p: &Program, signal: TExprId) -> bool {
         // counts it (`Analysis::new`), and after a wait as any handler does.
         TExprKind::Fn(f) if p.fns[*f as usize].event => true,
         // A part's `entered` runs on the frame's step.
-        TExprKind::Static(path, _) if path == "rivet_entered" => true,
+        TExprKind::Static(path, _) if path == "anvil_entered" => true,
         // A player comes into the game, and an input struct's action arrives
         // through a remote, or from the engine's input, between steps.
         TExprKind::Static(path, _)
-            if path == "rivet_game_entered" || path == "rivet_live.spawned" =>
+            if path == "anvil_game_entered" || path == "anvil_live.spawned" =>
         {
             true
         }

@@ -1,9 +1,9 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from limits-upvalues.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from limits-upvalues.av at -O1. Edit the Anvil file, not this one.
 local function make(n: number)
-	local rivet_make = {}
+	local anvil_make = {}
 	local u0: number = n + 0
 	local u1: number = n + 1
 	local u2: number = n + 2
@@ -173,47 +173,47 @@ local function make(n: number)
 	local u166: number = n + 166
 	local u167: number = n + 167
 	local u168: number = n + 168
-	rivet_make.u169 = n + 169
-	rivet_make.u170 = n + 170
-	rivet_make.u171 = n + 171
-	rivet_make.u172 = n + 172
-	rivet_make.u173 = n + 173
-	rivet_make.u174 = n + 174
-	rivet_make.u175 = n + 175
-	rivet_make.u176 = n + 176
-	rivet_make.u177 = n + 177
-	rivet_make.u178 = n + 178
-	rivet_make.u179 = n + 179
-	rivet_make.u180 = n + 180
-	rivet_make.u181 = n + 181
-	rivet_make.u182 = n + 182
-	rivet_make.u183 = n + 183
-	rivet_make.u184 = n + 184
-	rivet_make.u185 = n + 185
-	rivet_make.u186 = n + 186
-	rivet_make.u187 = n + 187
-	rivet_make.u188 = n + 188
-	rivet_make.u189 = n + 189
-	rivet_make.u190 = n + 190
-	rivet_make.u191 = n + 191
-	rivet_make.u192 = n + 192
-	rivet_make.u193 = n + 193
-	rivet_make.u194 = n + 194
-	rivet_make.u195 = n + 195
-	rivet_make.u196 = n + 196
-	rivet_make.u197 = n + 197
-	rivet_make.u198 = n + 198
-	rivet_make.u199 = n + 199
-	rivet_make.u200 = n + 200
-	rivet_make.u201 = n + 201
-	rivet_make.u202 = n + 202
-	rivet_make.u203 = n + 203
-	rivet_make.u204 = n + 204
-	rivet_make.u205 = n + 205
-	rivet_make.u206 = n + 206
-	rivet_make.u207 = n + 207
-	rivet_make.u208 = n + 208
-	rivet_make.u209 = n + 209
+	anvil_make.u169 = n + 169
+	anvil_make.u170 = n + 170
+	anvil_make.u171 = n + 171
+	anvil_make.u172 = n + 172
+	anvil_make.u173 = n + 173
+	anvil_make.u174 = n + 174
+	anvil_make.u175 = n + 175
+	anvil_make.u176 = n + 176
+	anvil_make.u177 = n + 177
+	anvil_make.u178 = n + 178
+	anvil_make.u179 = n + 179
+	anvil_make.u180 = n + 180
+	anvil_make.u181 = n + 181
+	anvil_make.u182 = n + 182
+	anvil_make.u183 = n + 183
+	anvil_make.u184 = n + 184
+	anvil_make.u185 = n + 185
+	anvil_make.u186 = n + 186
+	anvil_make.u187 = n + 187
+	anvil_make.u188 = n + 188
+	anvil_make.u189 = n + 189
+	anvil_make.u190 = n + 190
+	anvil_make.u191 = n + 191
+	anvil_make.u192 = n + 192
+	anvil_make.u193 = n + 193
+	anvil_make.u194 = n + 194
+	anvil_make.u195 = n + 195
+	anvil_make.u196 = n + 196
+	anvil_make.u197 = n + 197
+	anvil_make.u198 = n + 198
+	anvil_make.u199 = n + 199
+	anvil_make.u200 = n + 200
+	anvil_make.u201 = n + 201
+	anvil_make.u202 = n + 202
+	anvil_make.u203 = n + 203
+	anvil_make.u204 = n + 204
+	anvil_make.u205 = n + 205
+	anvil_make.u206 = n + 206
+	anvil_make.u207 = n + 207
+	anvil_make.u208 = n + 208
+	anvil_make.u209 = n + 209
 
 	local function _1()
 		local _2 = u0 + u1 + u2 + u3 + u4 + u5 + u6 + u7 + u8 + u9 + u10 + u11 + u12 + u13 + u14 + u15 + u16 + u17 + u18 + u19 + u20 + u21 + u22 + u23 + u24 + u25 + u26 + u27 + u28 + u29 + u30 + u31
@@ -221,8 +221,8 @@ local function make(n: number)
 		_2 = _2 + u64 + u65 + u66 + u67 + u68 + u69 + u70 + u71 + u72 + u73 + u74 + u75 + u76 + u77 + u78 + u79 + u80 + u81 + u82 + u83 + u84 + u85 + u86 + u87 + u88 + u89 + u90 + u91 + u92 + u93 + u94 + u95
 		_2 = _2 + u96 + u97 + u98 + u99 + u100 + u101 + u102 + u103 + u104 + u105 + u106 + u107 + u108 + u109 + u110 + u111 + u112 + u113 + u114 + u115 + u116 + u117 + u118 + u119 + u120 + u121 + u122 + u123 + u124 + u125 + u126 + u127
 		_2 = _2 + u128 + u129 + u130 + u131 + u132 + u133 + u134 + u135 + u136 + u137 + u138 + u139 + u140 + u141 + u142 + u143 + u144 + u145 + u146 + u147 + u148 + u149 + u150 + u151 + u152 + u153 + u154 + u155 + u156 + u157 + u158 + u159
-		_2 = _2 + u160 + u161 + u162 + u163 + u164 + u165 + u166 + u167 + u168 + rivet_make.u169 + rivet_make.u170 + rivet_make.u171 + rivet_make.u172 + rivet_make.u173 + rivet_make.u174 + rivet_make.u175 + rivet_make.u176 + rivet_make.u177 + rivet_make.u178 + rivet_make.u179 + rivet_make.u180 + rivet_make.u181 + rivet_make.u182 + rivet_make.u183 + rivet_make.u184 + rivet_make.u185 + rivet_make.u186 + rivet_make.u187 + rivet_make.u188 + rivet_make.u189 + rivet_make.u190 + rivet_make.u191
-		return _2 + rivet_make.u192 + rivet_make.u193 + rivet_make.u194 + rivet_make.u195 + rivet_make.u196 + rivet_make.u197 + rivet_make.u198 + rivet_make.u199 + rivet_make.u200 + rivet_make.u201 + rivet_make.u202 + rivet_make.u203 + rivet_make.u204 + rivet_make.u205 + rivet_make.u206 + rivet_make.u207 + rivet_make.u208 + rivet_make.u209
+		_2 = _2 + u160 + u161 + u162 + u163 + u164 + u165 + u166 + u167 + u168 + anvil_make.u169 + anvil_make.u170 + anvil_make.u171 + anvil_make.u172 + anvil_make.u173 + anvil_make.u174 + anvil_make.u175 + anvil_make.u176 + anvil_make.u177 + anvil_make.u178 + anvil_make.u179 + anvil_make.u180 + anvil_make.u181 + anvil_make.u182 + anvil_make.u183 + anvil_make.u184 + anvil_make.u185 + anvil_make.u186 + anvil_make.u187 + anvil_make.u188 + anvil_make.u189 + anvil_make.u190 + anvil_make.u191
+		return _2 + anvil_make.u192 + anvil_make.u193 + anvil_make.u194 + anvil_make.u195 + anvil_make.u196 + anvil_make.u197 + anvil_make.u198 + anvil_make.u199 + anvil_make.u200 + anvil_make.u201 + anvil_make.u202 + anvil_make.u203 + anvil_make.u204 + anvil_make.u205 + anvil_make.u206 + anvil_make.u207 + anvil_make.u208 + anvil_make.u209
 	end
 
 	return _1

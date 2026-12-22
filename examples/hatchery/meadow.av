@@ -1,0 +1,346 @@
+use rules.{Bird, EGGS_AT_ONCE, LAY_EVERY, START, hatch_of, odds, basket_holds, basket_price, warmth_price}
+use look.{GRASS, STRAW, WOOD, SHELL, EMBER, bird_colour}
+use flock.{Flock, tell_all, feed, board}
+use say.{Say, Sign}
+use anvil.note.{tell}
+
+-- An egg on the meadow: a player who walks into it picks it up, if their basket has room.
+pub tag struct Egg: Part {}
+
+-- The incubator, where a basket's eggs hatch.
+pub tag struct Incubator: Part {}
+
+-- The stall, where a bigger basket is bought.
+pub tag struct Stall: Part {}
+
+-- The hearth, which warms the incubator: rare birds hatch more often.
+pub tag struct Hearth: Part {}
+
+-- A board over an area, which each player's screen writes its sign on, in their language.
+pub tag struct Board: Part {
+    says: Sign = .Incubator
+}
+
+-- What a player does, on a computer, a gamepad or a phone.
+pub input struct Hands {
+    @keys(.E, .ButtonX, touch: "Use")
+    work: bool
+}
+
+pub let INCUBATOR_AT = Vector3(0, 3, -30)
+pub let STALL_AT = Vector3(-34, 3, 0)
+pub let HEARTH_AT = Vector3(34, 3, 0)
+
+-- An area a player stands in to use it: seen, not in the way.
+fn area(name: string, at: Vector3, parent: Instance) -> Part {
+    Part(
+        Name: name,
+        Size: Vector3(12, 6, 10),
+        CFrame: CFrame(at),
+        Transparency: 1,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        Parent: parent,
+    )
+}
+
+-- A board over an area, for its sign.
+fn board_over(says: Sign, at: Vector3, parent: Instance) {
+    Board.add(
+        Part(
+            Name: "Sign",
+            Size: Vector3(10, 3, 0.4),
+            CFrame: CFrame(at + Vector3(0, 7, -5)),
+            Color: WOOD,
+            Material: .Wood,
+            Anchored: true,
+            Parent: parent,
+        ),
+        says: says,
+    )
+}
+
+-- The meadow, the incubator, the stall and the hearth.
+pub fn build_meadow() {
+    workspace.FindFirstChild("Baseplate")?.Destroy()
+    Lighting.ClockTime = 15
+
+    let meadow = Model(Name: "Hatchery", Parent: workspace) {
+        Part(
+            Name: "Meadow",
+            Size: Vector3(160, 2, 160),
+            CFrame: CFrame(0, -1, 0),
+            Color: GRASS,
+            Material: .Grass,
+            Anchored: true,
+        )
+
+        SpawnLocation(
+            Name: "Start",
+            Size: Vector3(10, 1, 10),
+            CFrame: CFrame(START + Vector3(0, -2.5, 0)),
+            Color: STRAW,
+            Material: .Fabric,
+            Anchored: true,
+            Neutral: true,
+        )
+
+        Part(
+            Name: "Nest box",
+            Size: Vector3(8, 3, 4),
+            CFrame: CFrame(INCUBATOR_AT + Vector3(0, -1.5, -4)),
+            Color: STRAW,
+            Material: .Fabric,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Counter",
+            Size: Vector3(8, 3, 2),
+            CFrame: CFrame(STALL_AT + Vector3(0, -1.5, -5)),
+            Color: WOOD,
+            Material: .Wood,
+            Anchored: true,
+        )
+
+        Part(
+            Name: "Fire",
+            Size: Vector3(4, 2, 4),
+            CFrame: CFrame(HEARTH_AT + Vector3(0, -2, -4)),
+            Color: EMBER,
+            Material: .Neon,
+            Anchored: true,
+        )
+    }
+
+    board_over(.Incubator, INCUBATOR_AT, meadow)
+    board_over(.Baskets, STALL_AT, meadow)
+    board_over(.Hearth, HEARTH_AT, meadow)
+    Incubator.add(area("Incubator", INCUBATOR_AT, meadow))
+    Stall.add(area("Stall", STALL_AT, meadow))
+    Hearth.add(area("Hearth", HEARTH_AT, meadow))
+}
+
+var laid = 0
+
+fn lay(at: Vector3) -> Egg {
+    laid += 1
+
+    Egg.add(Part(
+        Name: "Egg",
+        Shape: .Ball,
+        Size: Vector3(1.6, 2, 1.6),
+        CFrame: CFrame(at),
+        Color: SHELL,
+        Material: .SmoothPlastic,
+        Anchored: true,
+        CanCollide: false,
+        Parent: workspace,
+    ))
+}
+
+-- An egg somewhere in the north field or the south one, away from the start and the stalls.
+fn lay_somewhere() {
+    let z = if math.random() < 0.5 { math.random(-70, -45) } else { math.random(54, 70) }
+    lay(Vector3(math.random(-60, 60), 1, z))
+}
+
+every(LAY_EVERY) {
+    if laid < EGGS_AT_ONCE {
+        lay_somewhere()
+    }
+}
+
+on Egg.added |egg| {
+    on egg.entered |player| {
+        let flock = Flock.of(player) ?? return
+        let holds = basket_holds(flock.basket)
+
+        if flock.eggs >= holds {
+            tell(player, Say.Full(holds: holds))
+            return
+        }
+
+        flock.eggs += 1
+        laid -= 1
+        egg.Destroy()
+    }
+}
+
+-- Each egg in the basket hatches a bird; a rare one is told to everyone.
+pub fn hatch(player: Player, flock: Flock, roll: fn() -> number) {
+    if flock.eggs == 0 {
+        tell(player, Say.Empty)
+        return
+    }
+
+    var got: [Bird: int] = [:]
+
+    for _ in 1..flock.eggs {
+        let bird = hatch_of(roll(), flock.warmth)
+        got[bird] += 1
+        flock.birds[bird] += 1
+
+        if bird.rare() {
+            tell_all(.RareHatch(who: player.DisplayName, bird: bird, odds: odds(bird, flock.warmth)))
+        }
+    }
+
+    flock.eggs = 0
+    tell(player, Say.Hatched(got: got))
+}
+
+fn buy_basket(player: Player, flock: Flock) {
+    let price = basket_price(flock.basket)
+
+    if flock.coins < price {
+        tell(player, Say.BasketCosts(price: price))
+        return
+    }
+
+    flock.coins -= price
+    flock.basket += 1
+    tell(player, Say.BiggerBasket(holds: basket_holds(flock.basket)))
+}
+
+fn buy_warmth(player: Player, flock: Flock) {
+    let price = warmth_price(flock.warmth)
+
+    if flock.coins < price {
+        tell(player, Say.WarmthCosts(price: price))
+        return
+    }
+
+    flock.coins -= price
+    flock.warmth += 1
+    tell(player, Say.Warmer(warmth: flock.warmth))
+}
+
+fn stands_in(player: Player, area: Part) -> bool {
+    area.players.contains(player)
+}
+
+-- At the incubator a player hatches their eggs; at the stall and the hearth, buys.
+on Hands.work.Pressed |player| {
+    let flock = Flock.of(player) ?? return
+
+    for incubator in Incubator {
+        if stands_in(player, incubator) {
+            hatch(player, flock, || math.random())
+            return
+        }
+    }
+
+    for stall in Stall {
+        if stands_in(player, stall) {
+            buy_basket(player, flock)
+            return
+        }
+    }
+
+    for hearth in Hearth {
+        if stands_in(player, hearth) {
+            buy_warmth(player, flock)
+            return
+        }
+    }
+}
+
+pub fn put(player: Player, at: Vector3) {
+    let body = player.Character ?? return
+    body.PivotTo(CFrame(at))
+}
+
+test("walking into eggs fills the basket, and a full basket leaves the rest") {
+    let ana = await join("Ana", at: START)
+
+    for _ in 1..4 {
+        lay(Vector3(0, 1, 0))
+    }
+
+    put(ana, Vector3(0, 3, 0))
+    await task.wait(0.5)
+    expect(Flock.of(ana)!.eggs == 3)
+    expect(tell.last(ana) == "Your basket holds 3 eggs: hatch them at the incubator")
+}
+
+test("a hatch tells its player what came out, and everyone a rare one, the name as written") {
+    let bo = await join("<Bo> & 'Co'", at: START)
+    let flock = Flock.of(bo)!
+    flock.eggs = 3
+    let rolls = [0.1, 0.2, 0.95]
+    var next = 0
+
+    hatch(bo, flock, || {
+        next += 1
+        rolls[next]
+    })
+
+    expect(tell.last(bo) == "You hatched 2 Sparrows and 1 Owl")
+    expect(flock.eggs == 0)
+    expect(flock.birds[.Owl] == 1)
+    expect(feed[feed.len()].text(.English) == "<b>&lt;Bo&gt; &amp; &apos;Co&apos;</b> hatched <font color={bird_colour(.Owl)}>an Owl</font>, 1 in 17")
+    hatch(bo, flock, || 0.5)
+    expect(tell.last(bo) == "Your basket is empty: pick up eggs on the meadow")
+}
+
+test("a label shows a hatch's line with its tags read and the name as written, in each language") {
+    let bo = await join("<Bo> & 'Co'", at: START)
+    let line = Say.RareHatch(who: bo.DisplayName, bird: .Phoenix, odds: odds(.Phoenix, 2))
+    let english = TextLabel(Text: line.text(.English))
+    let spanish = TextLabel(Text: line.text(.Spanish))
+    expect(english.RichText)
+    expect(not english.AutoLocalize)
+    expect(english.ContentText == "<Bo> & 'Co' hatched a Phoenix, 1 in 444")
+    expect(spanish.RichText)
+    expect(spanish.ContentText == "<Bo> & 'Co' incubó un Fénix, 1 de cada 444")
+}
+
+test("a player whose Roblox is in Spanish hears Spanish, and one in Japanese, English") {
+    let ana = await join("Ana", at: START, locale: "es-es")
+    let kei = await join("Kei", at: START, locale: "ja-jp")
+
+    for _ in 1..4 {
+        lay(Vector3(0, 1, 0))
+    }
+
+    put(ana, Vector3(0, 3, 0))
+    await task.wait(0.5)
+    expect(tell.last(ana) == "Tu cesta lleva 3 huevos: incúbalos en la incubadora")
+    hatch(kei, Flock.of(kei)!, || 0.5)
+    expect(tell.last(kei) == "Your basket is empty: pick up eggs on the meadow")
+}
+
+test("the stall sells a bigger basket and the hearth warmth, each dearer than the last") {
+    let ana = await join("Ana", at: START)
+    let flock = Flock.of(ana)!
+    flock.coins = 300
+    put(ana, STALL_AT)
+    await task.wait(0.1)
+    press(ana, .E)
+    expect(flock.basket == 1)
+    expect(tell.last(ana) == "Your basket holds <b>5 eggs</b> now")
+    press(ana, "Use")
+    expect(tell.last(ana) == "A bigger basket costs <b>300</b> coins")
+    put(ana, HEARTH_AT)
+    await task.wait(0.1)
+    press(ana, .ButtonX)
+    expect(flock.warmth == 1)
+    expect(flock.coins == 50)
+    expect(tell.last(ana) == "The incubator is warmer: warmth <b>1</b>")
+}
+
+test("birds lay coins each second, and the board puts the richest first") {
+    let ana = await join("Ana", at: START)
+    Flock.of(ana)!.birds = [.Sparrow: 1, .Goose: 2]
+    await task.wait(3.5)
+    expect(Flock.of(ana)!.coins == 51)
+    let cy = await join("Cy", at: START)
+    Flock.of(cy)!.coins = 2_000
+    await task.wait(1)
+    expect(board.len() == 2)
+    expect(board[1].name == "Cy")
+    expect(board[2].name == "Ana")
+}

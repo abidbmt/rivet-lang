@@ -1,7 +1,7 @@
-//! `rivet dev`: the one command to leave running while you work. It builds
+//! `anvil dev`: the one command to leave running while you work. It builds
 //! the game, runs its tests off Roblox, and does both again each time a
-//! `.rivet` file, `rivet.toml` or a file in `place/` is saved. Each build goes to Studio through
-//! Rivet's own plugin (`sync.rs`), which finds `rivet dev` by itself and keeps
+//! `.av` file, `anvil.toml` or a file in `place/` is saved. Each build goes to Studio through
+//! Anvil's own plugin (`sync.rs`), which finds `anvil dev` by itself and keeps
 //! the open place in step: a save shows in Studio with nothing else to do.
 //!
 //! Files are watched by reading their times and sizes ten times a second:
@@ -15,7 +15,7 @@ use crate::optimize::Level;
 use crate::project;
 use crate::sync;
 
-/// Each `.rivet` file of a project, and each file it keeps of its place
+/// Each `.av` file of a project, and each file it keeps of its place
 /// (`place/*.rbxmx`), with when it last changed and its size.
 type Snapshot = Vec<(PathBuf, SystemTime, u64)>;
 
@@ -30,9 +30,7 @@ fn snapshot(dir: &Path) -> Snapshot {
                 if path.file_name().is_some_and(|n| n != "build") {
                     walk(&path, out);
                 }
-            } else if (path
-                .extension()
-                .is_some_and(|x| x == "rivet" || x == "rbxmx")
+            } else if (path.extension().is_some_and(|x| x == "av" || x == "rbxmx")
                 || path
                     .file_name()
                     .is_some_and(|n| n == crate::packages::MANIFEST || n == crate::products::LOCK))
@@ -49,7 +47,7 @@ fn snapshot(dir: &Path) -> Snapshot {
     out
 }
 
-/// One build: the lines `rivet dev` prints for it, and the build, or its
+/// One build: the lines `anvil dev` prints for it, and the build, or its
 /// errors. Its tests run after it has gone to Studio.
 fn step(dir: &Path, level: Level) -> (String, Result<project::Built, String>) {
     let started = Instant::now();
@@ -104,7 +102,7 @@ fn tests(dir: &Path, level: Level, luau: &Path) -> String {
     };
     let on_roblox = plan.reach.roblox.len();
     let also = if on_roblox > 0 {
-        format!(", and {on_roblox} on Roblox with `rivet test --roblox`")
+        format!(", and {on_roblox} on Roblox with `anvil test --roblox`")
     } else {
         String::new()
     };
@@ -141,7 +139,7 @@ fn shown(path: &Path) -> String {
         .to_string()
 }
 
-/// One place `rivet dev` keeps built: a game's only one, or each of a game
+/// One place `anvil dev` keeps built: a game's only one, or each of a game
 /// of several, with its own server for the plugin, since each is a place of
 /// its own in Studio.
 struct Watched {
@@ -189,7 +187,7 @@ fn install(outcome: &Result<project::Built, String>) -> String {
     }
 }
 
-/// `rivet dev` on a Studio plugin: builds and tests it on every save, and
+/// `anvil dev` on a Studio plugin: builds and tests it on every save, and
 /// puts each good build in Studio's plugins folder, which Studio loads again
 /// when its "Reload plugins on file changed" setting is on.
 fn plugin(dir: &Path, level: Level, luau: &Path) -> ! {
@@ -225,7 +223,7 @@ fn plugin(dir: &Path, level: Level, luau: &Path) -> ! {
 /// Builds and tests, then again after every save, until stopped. Each build
 /// goes to Studio. The plugin is put in Studio's plugins folder if it isn't
 /// there, and the game's place is made if there is none, so the first
-/// `rivet dev` needs nothing else. A game of several places builds each, on
+/// `anvil dev` needs nothing else. A game of several places builds each, on
 /// any save, since a shared file is in every one.
 pub fn run(dir: &Path, level: Level, luau: &Path) -> ! {
     run_with(dir, level, luau, false)
@@ -235,12 +233,12 @@ pub fn run(dir: &Path, level: Level, luau: &Path) -> ! {
 pub fn game_name(dir: &Path) -> String {
     project::game_of(dir)
         .map(|g| g.name())
-        .unwrap_or_else(|_| "rivet".to_string())
+        .unwrap_or_else(|_| "anvil".to_string())
 }
 
-/// `rivet dev`, and with `play`, `rivet play`: once the first build is in
+/// `anvil dev`, and with `play`, `anvil play`: once the first build is in
 /// the place, a playtest, in the Studio that has the place open, or in one
-/// opened on it when none finds `rivet dev` within a few seconds. A game of
+/// opened on it when none finds `anvil dev` within a few seconds. A game of
 /// several places plays its first.
 pub fn run_with(dir: &Path, level: Level, luau: &Path, play: bool) -> ! {
     let mut stdout = std::io::stdout();
@@ -249,11 +247,11 @@ pub fn run_with(dir: &Path, level: Level, luau: &Path, play: bool) -> ! {
     }
     match sync::install_plugin() {
         Ok(sync::Installed::Written(file)) => println!(
-            "put Rivet's Studio plugin in {}: if Studio is open, restart it, and if Studio asks to let Rivet reach 127.0.0.1, allow it",
+            "put Anvil's Studio plugin in {}: if Studio is open, restart it, and if Studio asks to let Anvil reach 127.0.0.1, allow it",
             shown(&file)
         ),
         Ok(_) => {}
-        Err(e) => println!("Rivet's Studio plugin could not be put in: {e}"),
+        Err(e) => println!("Anvil's Studio plugin could not be put in: {e}"),
     }
     let (root, targets) = match project::root_of(dir).and_then(|r| Ok((r, project::targets(dir)?)))
     {
@@ -313,7 +311,7 @@ pub fn run_with(dir: &Path, level: Level, luau: &Path, play: bool) -> ! {
                 .map(|p| format!("open {} in Studio", shown(p)))
                 .unwrap_or_else(|| "open the game's place in Studio".to_string());
             println!(
-                "syncing with Studio on 127.0.0.1:{}: {open}, and Rivet's plugin syncs it by itself",
+                "syncing with Studio on 127.0.0.1:{}: {open}, and Anvil's plugin syncs it by itself",
                 server.port
             );
         }
@@ -335,7 +333,7 @@ pub fn run_with(dir: &Path, level: Level, luau: &Path, play: bool) -> ! {
                     match crate::studio::open(place) {
                         Ok(said) => {
                             println!(
-                                "{said}; the playtest starts once Rivet's plugin has the build"
+                                "{said}; the playtest starts once Anvil's plugin has the build"
                             )
                         }
                         Err(e) => println!("{e}"),

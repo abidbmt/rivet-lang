@@ -1,9 +1,9 @@
 skip  a loose part falls onto the floor and touches it
-      needs physics, at needs-physics.rivet:17: neither the stand-in nor a Luau execution task can fire `Part.Touched`; a playtest or a live server can
+      needs physics, at needs-physics.av:17: neither the stand-in nor a Luau execution task can fire `Part.Touched`; a playtest or a live server can
 skip  a loose part says where it is
-      needs physics, at needs-physics.rivet:33: neither the stand-in nor a Luau execution task can move a loose part (`Part.Position`); a playtest or a live server can
+      needs physics, at needs-physics.av:33: neither the stand-in nor a Luau execution task can move a loose part (`Part.Position`); a playtest or a live server can
 skip  a dummy dies at no health
-      needs physics, at needs-physics.rivet:41: neither the stand-in nor a Luau execution task can fire `Humanoid.Died`; a playtest or a live server can
+      needs physics, at needs-physics.av:41: neither the stand-in nor a Luau execution task can fire `Humanoid.Died`; a playtest or a live server can
 ok    a dummy hears its health change
 ok    an anchored part stays where it is put
 5 tests: 2 passed, 0 failed, 3 need physics

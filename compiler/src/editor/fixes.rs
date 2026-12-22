@@ -230,7 +230,7 @@ fn remove_line(text: &str, at: u32) -> Option<Vec<(Span, String)>> {
 /// The lines from `span`'s first to its last taken out, with the comment
 /// lines just above them, and the blank line before them when a blank line
 /// or the block's `}` follows, else the blank line after: what is left is
-/// laid out as `rivet fmt` lays it out.
+/// laid out as `anvil fmt` lays it out.
 fn remove_lines(text: &str, span: Span) -> Option<Vec<(Span, String)>> {
     let (mut start, _) = line_of(text, span.start as usize);
     let (_, mut end) = line_of(text, span.end.saturating_sub(1) as usize);

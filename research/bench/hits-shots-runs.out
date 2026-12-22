@@ -44,26 +44,26 @@ probe | projectile-cast | a body walking across, on the line as the shot comes: 
 trace | all | projectile-cast | 10.5 s
 trace | all | loading | 0.0 s
 server | all | a fixed loop | 9443.11 us
-probe | Rivet | slow, 100 studs a second at a body 40 out: met | Target, frame 22, 39.50 studs out
-probe | Rivet | slow: times it said it landed | 1
-probe | Rivet | fast, 1,000 studs a second at a body 60 out: met | Target, frame 3, 59.50 studs out
-probe | Rivet | drop, 100 studs a second over a floor 5 down: landed (should: 22.58 studs out) | Floor, frame 13, 22.56 studs out
-probe | Rivet | wall 20 out, a body behind it: met | Wall, frame 11, 19.50 studs out
-probe | Rivet | an area bodies walk into, 15 out, a body behind it: met | Trigger, frame 7, 13.00 studs out
-probe | Rivet | nothing ahead: ended | nothing, ended, frame 180, ? studs out
-probe | Rivet | a body walking across, on the line as the shot comes: met | Walker, frame 17, 29.00 studs out
-trace | all | Rivet | 10.5 s
+probe | Anvil | slow, 100 studs a second at a body 40 out: met | Target, frame 22, 39.50 studs out
+probe | Anvil | slow: times it said it landed | 1
+probe | Anvil | fast, 1,000 studs a second at a body 60 out: met | Target, frame 3, 59.50 studs out
+probe | Anvil | drop, 100 studs a second over a floor 5 down: landed (should: 22.58 studs out) | Floor, frame 13, 22.56 studs out
+probe | Anvil | wall 20 out, a body behind it: met | Wall, frame 11, 19.50 studs out
+probe | Anvil | an area bodies walk into, 15 out, a body behind it: met | Trigger, frame 7, 13.00 studs out
+probe | Anvil | nothing ahead: ended | nothing, ended, frame 180, ? studs out
+probe | Anvil | a body walking across, on the line as the shot comes: met | Walker, frame 17, 29.00 studs out
+trace | all | Anvil | 10.5 s
 trace | all | loading | 0.0 s
 server | all | a fixed loop | 9031.90 us
-probe | Rivet | slow, 100 studs a second at a body 40 out: met | Target, frame 23, 39.50 studs out
-probe | Rivet | slow: times it said it landed | 1
-probe | Rivet | fast, 1,000 studs a second at a body 60 out: met | Target, frame 3, 59.50 studs out
-probe | Rivet | drop, 100 studs a second over a floor 5 down: landed (should: 22.58 studs out) | Floor, frame 13, 22.56 studs out
-probe | Rivet | wall 20 out, a body behind it: met | Wall, frame 11, 19.50 studs out
-probe | Rivet | an area bodies walk into, 15 out, a body behind it: met | Trigger, frame 7, 13.00 studs out
-probe | Rivet | nothing ahead: ended | nothing, ended, frame 180, ? studs out
-probe | Rivet | a body walking across, on the line as the shot comes: met | Walker, frame 17, 29.00 studs out
-trace | all | Rivet | 10.5 s
+probe | Anvil | slow, 100 studs a second at a body 40 out: met | Target, frame 23, 39.50 studs out
+probe | Anvil | slow: times it said it landed | 1
+probe | Anvil | fast, 1,000 studs a second at a body 60 out: met | Target, frame 3, 59.50 studs out
+probe | Anvil | drop, 100 studs a second over a floor 5 down: landed (should: 22.58 studs out) | Floor, frame 13, 22.56 studs out
+probe | Anvil | wall 20 out, a body behind it: met | Wall, frame 11, 19.50 studs out
+probe | Anvil | an area bodies walk into, 15 out, a body behind it: met | Trigger, frame 7, 13.00 studs out
+probe | Anvil | nothing ahead: ended | nothing, ended, frame 180, ? studs out
+probe | Anvil | a body walking across, on the line as the shot comes: met | Walker, frame 17, 29.00 studs out
+trace | all | Anvil | 10.5 s
 trace | all | loading | 0.0 s
 server | all | a fixed loop | 9200.94 us
 probe | FastCast | slow, 100 studs a second at a body 40 out: met | Target, frame 21, 39.50 studs out
@@ -225,11 +225,11 @@ time | by hand: a ray each frame | a frame with about 600 shots flying: mean | 5
 time | by hand: a ray each frame | a fire | 0.6598 us
 probe | by hand: a ray each frame | cost: fired, said landed | 1200, 1200
 trace | all | by hand: a ray each frame | 5.5 s
-time | Rivet | a frame with about 600 shots flying: middle | 685.3271 us
-time | Rivet | a frame with about 600 shots flying: mean | 731.5352 us
-time | Rivet | a fire | 0.5302 us
-probe | Rivet | cost: fired, said landed | 1200, 1200
-trace | all | Rivet | 11.1 s
+time | Anvil | a frame with about 600 shots flying: middle | 685.3271 us
+time | Anvil | a frame with about 600 shots flying: mean | 731.5352 us
+time | Anvil | a fire | 0.5302 us
+probe | Anvil | cost: fired, said landed | 1200, 1200
+trace | all | Anvil | 11.1 s
 time | FastCast | a frame with about 600 shots flying: middle | 2128.6459 us
 time | FastCast | a frame with about 600 shots flying: mean | 2160.2939 us
 time | FastCast | a fire | 3.7795 us
@@ -281,11 +281,11 @@ time | by hand: a ray each frame | a frame with about 600 shots flying: mean | 3
 time | by hand: a ray each frame | a fire | 0.5000 us
 probe | by hand: a ray each frame | cost: fired, said landed | 1200, 1200
 trace | all | by hand: a ray each frame | 5.5 s
-time | Rivet | a frame with about 600 shots flying: middle | 594.5490 us
-time | Rivet | a frame with about 600 shots flying: mean | 600.5907 us
-time | Rivet | a fire | 0.4400 us
-probe | Rivet | cost: fired, said landed | 1200, 1200
-trace | all | Rivet | 11.1 s
+time | Anvil | a frame with about 600 shots flying: middle | 594.5490 us
+time | Anvil | a frame with about 600 shots flying: mean | 600.5907 us
+time | Anvil | a fire | 0.4400 us
+probe | Anvil | cost: fired, said landed | 1200, 1200
+trace | all | Anvil | 11.1 s
 time | FastCast | a frame with about 600 shots flying: middle | 1455.1485 us
 time | FastCast | a frame with about 600 shots flying: mean | 1502.9170 us
 time | FastCast | a fire | 3.0700 us
@@ -337,11 +337,11 @@ time | by hand: a ray each frame | a frame with about 600 shots flying: mean | 5
 time | by hand: a ray each frame | a fire | 0.7101 us
 probe | by hand: a ray each frame | cost: fired, said landed | 1200, 1200
 trace | all | by hand: a ray each frame | 5.5 s
-time | Rivet | a frame with about 600 shots flying: middle | 669.4661 us
-time | Rivet | a frame with about 600 shots flying: mean | 711.2774 us
-time | Rivet | a fire | 0.5299 us
-probe | Rivet | cost: fired, said landed | 1200, 1200
-trace | all | Rivet | 11.1 s
+time | Anvil | a frame with about 600 shots flying: middle | 669.4661 us
+time | Anvil | a frame with about 600 shots flying: mean | 711.2774 us
+time | Anvil | a fire | 0.5299 us
+probe | Anvil | cost: fired, said landed | 1200, 1200
+trace | all | Anvil | 11.1 s
 time | FastCast | a frame with about 600 shots flying: middle | 2189.8639 us
 time | FastCast | a frame with about 600 shots flying: mean | 2255.8706 us
 time | FastCast | a fire | 3.6100 us
@@ -393,11 +393,11 @@ time | by hand: a ray each frame | a frame with about 600 shots flying: mean | 4
 time | by hand: a ray each frame | a fire | 0.6701 us
 probe | by hand: a ray each frame | cost: fired, said landed | 1200, 1200
 trace | all | by hand: a ray each frame | 5.5 s
-time | Rivet | a frame with about 600 shots flying: middle | 643.0390 us
-time | Rivet | a frame with about 600 shots flying: mean | 673.0554 us
-time | Rivet | a fire | 0.5199 us
-probe | Rivet | cost: fired, said landed | 1200, 1200
-trace | all | Rivet | 11.1 s
+time | Anvil | a frame with about 600 shots flying: middle | 643.0390 us
+time | Anvil | a frame with about 600 shots flying: mean | 673.0554 us
+time | Anvil | a fire | 0.5199 us
+probe | Anvil | cost: fired, said landed | 1200, 1200
+trace | all | Anvil | 11.1 s
 time | FastCast | a frame with about 600 shots flying: middle | 2096.5806 us
 time | FastCast | a frame with about 600 shots flying: mean | 2183.0409 us
 time | FastCast | a fire | 3.6601 us
@@ -449,11 +449,11 @@ time | by hand: a ray each frame | a frame with about 600 shots flying: mean | 4
 time | by hand: a ray each frame | a fire | 0.6501 us
 probe | by hand: a ray each frame | cost: fired, said landed | 1200, 1200
 trace | all | by hand: a ray each frame | 5.5 s
-time | Rivet | a frame with about 600 shots flying: middle | 640.7285 us
-time | Rivet | a frame with about 600 shots flying: mean | 671.3367 us
-time | Rivet | a fire | 0.5299 us
-probe | Rivet | cost: fired, said landed | 1200, 1200
-trace | all | Rivet | 11.1 s
+time | Anvil | a frame with about 600 shots flying: middle | 640.7285 us
+time | Anvil | a frame with about 600 shots flying: mean | 671.3367 us
+time | Anvil | a fire | 0.5299 us
+probe | Anvil | cost: fired, said landed | 1200, 1200
+trace | all | Anvil | 11.1 s
 time | FastCast | a frame with about 600 shots flying: middle | 2134.4154 us
 time | FastCast | a frame with about 600 shots flying: mean | 2246.5500 us
 time | FastCast | a fire | 3.6049 us

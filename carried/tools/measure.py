@@ -41,14 +41,14 @@ here = root / "tools" / "measure"
 
 # A stage: its folder in sketch/stages, its game, its stand-in, its round and what the round prints.
 STAGES = [
-    ("1-wave-step", "sketch/stages/1-wave-step/step.rivet", "tests/stage1/roblox.luau", "tests/stage1/play.luau",
+    ("1-wave-step", "sketch/stages/1-wave-step/step.av", "tests/stage1/roblox.luau", "tests/stage1/play.luau",
      "tests/stage1/expected.out"),
-    ("2-wave-round", "sketch/stages/2-wave-round/round.rivet", "tests/stage2/roblox.luau", "tests/stage2/play.luau",
+    ("2-wave-round", "sketch/stages/2-wave-round/round.av", "tests/stage2/roblox.luau", "tests/stage2/play.luau",
      "tests/stage2/expected.out"),
     # A stage whose game has a client's half too names it last: its round runs the server and each player's
     # client as its test plays them, and its crowd the server alone, its Luau at the file's top.
-    ("3-arena-round", "sketch/stages/3-arena-round/arena.rivet", "tests/stage3/roblox.luau", "tests/stage3/play.luau",
-     "tests/stage3/expected.out", "sketch/stages/3-arena-round/client.rivet"),
+    ("3-arena-round", "sketch/stages/3-arena-round/arena.av", "tests/stage3/roblox.luau", "tests/stage3/play.luau",
+     "tests/stage3/expected.out", "sketch/stages/3-arena-round/client.av"),
 ]
 LEVELS = [("interpreted -O2", []), ("native", ["--native"])]
 
@@ -102,10 +102,10 @@ def run(cmd, **kw):
 
 print("Building the compiler and the measuring host…", file=sys.stderr)
 run(["cargo", "build", "--release", "-q"], cwd=root / "compiler")
-rivet = root / "compiler" / "target" / "release" / ("rivet.exe" if os.name == "nt" else "rivet")
+anvil = root / "compiler" / "target" / "release" / ("anvil.exe" if os.name == "nt" else "anvil")
 host = run(["sh", str(here / "build.sh")])[0].strip()
 version = (root / "tools" / "luau-version").read_text().split()[0]
-tmp = Path(os.environ.get("TMPDIR", "/tmp")) / "rivet-measure"
+tmp = Path(os.environ.get("TMPDIR", "/tmp")) / "anvil-measure"
 tmp.mkdir(exist_ok=True)
 
 
@@ -134,8 +134,8 @@ for name, source, stand_in, play, expected, *client in STAGES:
         continue
     print(f"Measuring {name}…", file=sys.stderr)
     stage = {"source": source}
-    # The compiler: `rivet build` on the game, five times; watched only.
-    builds = [run([str(rivet), "build", str(root / source)]) for _ in range(5)]
+    # The compiler: `anvil build` on the game, five times; watched only.
+    builds = [run([str(anvil), "build", str(root / source)]) for _ in range(5)]
     luau = builds[0][0]
     stage["compiler"] = {
         "build_ms": median(b[1] for b in builds) * 1000,
@@ -152,7 +152,7 @@ for name, source, stand_in, play, expected, *client in STAGES:
     round_game = crowd_game = luau
     if client:
         # As tools/test.py plays stage 3: the server's Luau as `server_main` and the client's as `client_main`.
-        client_luau = run([str(rivet), "build", str(root / client[0])])[0]
+        client_luau = run([str(anvil), "build", str(root / client[0])])[0]
         round_game = (f"local function server_main(game)\n{luau}end\n"
                       f"local function client_main(game)\n{client_luau}end\n")
         crowd_game = f"local game = serverGame\n{luau}"
@@ -202,7 +202,7 @@ if frames < 10_000:
 for name, stage in report["stages"].items():
     print(f"\n== {name} ({stage['source']})")
     c = stage["compiler"]
-    print(f"  Compiler (watched only)      rivet build {ms(c['build_ms'])} (5 runs, {ms(c['build_ms_spread'][0])} "
+    print(f"  Compiler (watched only)      anvil build {ms(c['build_ms'])} (5 runs, {ms(c['build_ms_spread'][0])} "
           f"to {ms(c['build_ms_spread'][1])}), peak memory {kb(c['peak_bytes'])}")
     s = stage["size"]
     i, n = s["interpreted -O2"], s["native"]

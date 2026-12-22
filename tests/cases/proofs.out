@@ -9,8 +9,8 @@ nobody; Ana; Ana, Bo and Cy
 3
 1
 4
-proofs.rivet:104: no place 3 in a list of 2
+proofs.av:104: no place 3 in a list of 2
 stacktrace:
 [C] function error
-Rivet's own Luau function rivet_past_end
-proofs.rivet:104
+Anvil's own Luau function anvil_past_end
+proofs.av:104

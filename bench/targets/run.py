@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Times every form of one job: Rivet's, the target, and each library in the collection.
+"""Times every form of one job: Anvil's, the target, and each library in the collection.
 
     eval "$(sh tools/build-luau.sh)"                 # Luau 0.750
     sh research/pains/clone.sh /tmp/rc/repos         # the collection (once)
@@ -7,10 +7,10 @@
     python3 bench/targets/run.py swarm --roblox 3    # and three Luau execution tasks on Roblox
     python3 bench/targets/run.py swarm jecs target   # only these forms
 
-A job is a folder here. `main.rivet` is Rivet's version, compiled at -O1 as `rivet`; when it has a
+A job is a folder here. `main.av` is Anvil's version, compiled at -O1 as `anvil`; when it has a
 client's part, the server's and the client's run in one Luau, the server's first. Every other
 `x.luau` is a form named x: `target.luau` is the target, the rest are libraries or other ways by
-hand. `prelude.luau`, when there, goes before each Luau form (never before Rivet's); `stand-in.luau`
+hand. `prelude.luau`, when there, goes before each Luau form (never before Anvil's); `stand-in.luau`
 (the job's, or this folder's) goes before everything off Roblox only, so on Roblox every name is
 Roblox's own. A form's lines `--!mount Name=repo/path` mount that library from the clones, at the
 commit research/pains/out/code.json names, through research/bench/bundle.py (required as
@@ -20,7 +20,7 @@ of the job's own, such as code a library wrote for it. `--!alias name=repo/path`
 code a `require("@name/...")` alias that its build tool, not a .luaurc, holds. A form marked `--!roblox-only` needs Roblox's own types as its library loads, and runs
 only there. A job's `remote-stand-in.luau` goes before every form, off Roblox and on it, since a
 Luau execution task has no players to send to. A job's `harness.luau`, when there, times every
-form alike: each form is a module handing it functions (Rivet's, the names its `--!form` line
+form alike: each form is a module handing it functions (Anvil's, the names its `--!form` line
 lists), and it goes after the form. A stand-in that is the one line `--!use path` is that file.
 
 Each run prints a line for each thing timed, `<time> <unit>, <form>: <what the world holds after>`,
@@ -29,7 +29,7 @@ name for each unit, or the run says which differ. Off Roblox each form runs in a
 process of its own, interpreted (-O2) and native (--codegen -O2), taking turns so a busy spell on
 the machine slows all alike; on Roblox each task runs every form seven times, in turns, so all run
 on the same machine (Roblox has machines of two speeds), and a task's run of a form is the middle
-of its seven, with `--!optimize 2` at the top, and Rivet and the target again with `--!native`.
+of its seven, with `--!optimize 2` at the top, and Anvil and the target again with `--!native`.
 Beside each form's middle time, the report gives its time over the target's run by run (the same
 task on Roblox, the same turn off it): the middle of those and how many runs it was faster in.
 """
@@ -44,8 +44,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 REPOS = os.environ.get("REPOS", "/tmp/rc/repos")
 NPM = os.environ.get("NPM", "/tmp/rc/npm")
-OUT = os.path.join(os.environ.get("TMPDIR", "/tmp"), "rivet-targets")
-LUAU = os.environ.get("RIVET_LUAU", "luau")
+OUT = os.path.join(os.environ.get("TMPDIR", "/tmp"), "anvil-targets")
+LUAU = os.environ.get("ANVIL_LUAU", "luau")
 sys.path.insert(0, os.path.join(ROOT, "research", "bench"))
 import bundle  # noqa: E402  research/bench/bundle.py, read only
 
@@ -82,9 +82,9 @@ def build(job, form, roblox):
     remotes = os.path.join(folder, "remote-stand-in.luau")
     if os.path.exists(remotes):
         stands += open(remotes, encoding="utf-8").read() + "\n"
-    if form == "rivet":
+    if form == "anvil":
         body = subprocess.run(
-            [os.path.join(ROOT, "compiler", "target", "release", "rivet"), "luau", os.path.join(folder, "main.rivet"), "-O1"],
+            [os.path.join(ROOT, "compiler", "target", "release", "anvil"), "luau", os.path.join(folder, "main.av"), "-O1"],
             check=True, capture_output=True, text=True,
         ).stdout
         body = body.replace("--!optimize 2\n", "")
@@ -92,7 +92,7 @@ def build(job, form, roblox):
         if marker in body:
             server, client = body.split(marker)
             part = lambda text: "do\n" + text[: last_return(text)] + "end\n"
-            body = part(server) + part(client) + "rivet_bench_join()\n"
+            body = part(server) + part(client) + "anvil_bench_join()\n"
     else:
         source = os.path.join(folder, form + ".luau")
         text = open(source, encoding="utf-8").read()
@@ -141,21 +141,21 @@ def stand_in_text(path):
 
 
 def last_return(text):
-    """Where a side of Rivet's module gives back what it gives: `return nil`, or the table of its
+    """Where a side of Anvil's module gives back what it gives: `return nil`, or the table of its
     files' exports (`return {...}`), its last line that starts `return`."""
     return text.rindex("\nreturn ") + 1
 
 
 def with_harness(body, form, harness):
     """A form as a module whose functions the job's harness times: the form's Luau runs inside a
-    function, and the harness after it gets what it gives back as `rivet_form`. Rivet's program
+    function, and the harness after it gets what it gives back as `anvil_form`. Anvil's program
     gives back nothing (`return nil`), or its files' typed modules' tables, so it gives the names the
     harness's `--!form` line lists in place of either."""
     names = [n.strip() for n in re.search(r"(?m)^--!form (.+)$", harness).group(1).split(",")]
-    if form == "rivet":
+    if form == "anvil":
         end = last_return(body)
         body = body[:end] + "return { " + ", ".join(f"{n} = {n}" for n in names) + " }\n"
-    return f"local rivet_form = (function()\n{body}\nend)()\nlocal rivet_form_name = \"{form}\"\n{harness}"
+    return f"local anvil_form = (function()\n{body}\nend)()\nlocal anvil_form_name = \"{form}\"\n{harness}"
 
 
 def native(text):
@@ -182,7 +182,7 @@ def bundle_without_stand_in(bench, mounts, aliases):
 def forms_of(job, only):
     folder = os.path.join(HERE, job)
     names = sorted(f[:-5] for f in os.listdir(folder) if f.endswith(".luau") and f not in ("prelude.luau", "stand-in.luau", "remote-stand-in.luau", "harness.luau"))
-    names = (["rivet"] if os.path.exists(os.path.join(folder, "main.rivet")) else []) + names
+    names = (["anvil"] if os.path.exists(os.path.join(folder, "main.av")) else []) + names
     return [n for n in names if not only or n in only]
 
 
@@ -285,9 +285,9 @@ def run_off(job, forms, rounds):
 def run_roblox(job, forms, rounds):
     """Each task runs every form seven times, in turns (A B B A A B ...), so all of them run on one
     machine (Roblox lands tasks on machines of two speeds), and a task's run of a form is the middle
-    of its seven: a slow machine's busy spells move one turn by a tenth. Rivet and the target run
+    of its seven: a slow machine's busy spells move one turn by a tenth. Anvil and the target run
     again, together, with `--!native`."""
-    for kind, names in (("o2", forms), ("native", [f for f in forms if f in ("rivet", "target")])):
+    for kind, names in (("o2", forms), ("native", [f for f in forms if f in ("anvil", "target")])):
         if not names:
             continue
         files = {f: build(job, f, kind) for f in names}

@@ -1,4 +1,4 @@
--- A sound and an image that `rivet assets` uploaded from the game's files,
+-- A sound and an image that `anvil assets` uploaded from the game's files,
 -- on a real Roblox server: the game's own Luau plays the sound by name, and
 -- Roblox loads both from the ids in tests/roblox/assets/assets.lock.
 -- tests/roblox/run.py builds and runs it.
@@ -26,7 +26,7 @@ local sign = workspace:FindFirstChildOfClass("Decal")
 check("the Decal is made", sign ~= nil)
 local chime = sign and sign:FindFirstChild("chime")
 check("its sound is put in it, by name", chime ~= nil and chime:IsA("Sound"))
-check("with the id rivet uploaded", chime ~= nil and string.match(chime.SoundId, "^rbxassetid://%d+$") ~= nil and chime.SoundId ~= "rbxassetid://0")
+check("with the id anvil uploaded", chime ~= nil and string.match(chime.SoundId, "^rbxassetid://%d+$") ~= nil and chime.SoundId ~= "rbxassetid://0")
 check("and its volume", chime ~= nil and math.abs(chime.Volume - 0.8) < 1e-6)
 check("the Decal's texture is the uploaded image", string.match(sign.Texture, "^rbxassetid://%d+$") ~= nil)
 

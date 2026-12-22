@@ -1,6 +1,6 @@
 # Guides
 
-Each guide takes one job a Roblox game does, and shows the Rivet for it, start to finish. They assume [the tour](../tour/README.md), or at least its first twelve chapters.
+Each guide takes one job a Roblox game does, and shows the Anvil for it, start to finish. They assume [the tour](../tour/README.md), or at least its first twelve chapters.
 
 | Guide | The job | Luau's way, which it replaces |
 |---|---|---|

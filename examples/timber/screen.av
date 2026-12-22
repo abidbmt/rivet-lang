@@ -1,0 +1,157 @@
+use rules.{hits_for}
+use look.{PANEL, LIGHT, DIM, GOLD}
+use forest.{Tree}
+use round.{Net, Row, round, board, note}
+use assets.{Forest}
+use anvil.time.{clock_to}
+
+client fn mine() -> Row? {
+    let me = Players.LocalPlayer!.Name
+    board.find(|row| row.name == me)
+}
+
+client fn headline() -> string {
+    match round.stage {
+        Chopping => "{clock_to(round.ends)} left"
+        Resting(winner) => "{winner ?? "Nobody"} sawed the most!"
+    }
+}
+
+-- A phone shows Anvil's touch buttons, so it needs no hints.
+client fn by_touch() -> bool {
+    UserInputService.PreferredInput == .Touch
+}
+
+-- A key's or button's picture, as Roblox draws it for the device in hand, and what it does.
+client fn hint(action: InputAction, text: string) -> Frame {
+    Frame(Size: UDim2(1, 0, 0, 30), BackgroundTransparency: 1) {
+        InputActionLabel(
+            InputAction: action,
+            Size: UDim2(0, 30, 0, 30),
+            TextColor3: LIGHT,
+        )
+
+        TextLabel(
+            Text: text,
+            Position: UDim2(0, 38, 0, 0),
+            Size: UDim2(1, -38, 1, 0),
+            BackgroundTransparency: 1,
+            TextColor3: LIGHT,
+            TextStrokeTransparency: 0.5,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
+    }
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+    Forest.of(SoundService).birds.Play()
+
+    on Tree.added |tree| {
+        BillboardGui(
+            Size: UDim2(0, 90, 0, 26),
+            StudsOffset: Vector3(tree.Size.X / 2 + 1, 0, 0),
+            Enabled: tree.hits > 0,
+            Parent: tree,
+        ) {
+            TextLabel(
+                Text: "{hits_for(tree.size) - tree.hits} to go",
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextColor3: LIGHT,
+                TextStrokeTransparency: 0.3,
+                TextScaled: true,
+            )
+        }
+    }
+
+    ScreenGui(Name: "Timber", ResetOnSpawn: false, Parent: gui) {
+        Frame(
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 10),
+            Size: UDim2(0, 360, 0, 76),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.25,
+        ) {
+            UICorner(CornerRadius: UDim(0, 10))
+
+            TextLabel(
+                Text: headline(),
+                Position: UDim2(0, 12, 0, 6),
+                Size: UDim2(1, -24, 0, 36),
+                BackgroundTransparency: 1,
+                TextColor3: LIGHT,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
+
+            TextLabel(
+                Text: "{mine()?.score ?? 0} points, {mine()?.logs ?? 0} logs sawn",
+                Position: UDim2(0, 12, 0, 44),
+                Size: UDim2(1, -24, 0, 24),
+                BackgroundTransparency: 1,
+                TextColor3: GOLD,
+                TextScaled: true,
+            )
+        }
+
+        Frame(
+            Visible: not by_touch(),
+            AnchorPoint: Vector2(0, 1),
+            Position: UDim2(0, 16, 1, -16),
+            Size: UDim2(0, 220, 0, 66),
+            BackgroundTransparency: 1,
+        ) {
+            UIListLayout(Padding: UDim(0, 6))
+            hint(Net.chop, "Chop")
+            hint(Net.lift, "Lift or put down a log")
+        }
+
+        Frame(
+            AnchorPoint: Vector2(1, 0),
+            Position: UDim2(1, -16, 0, 10),
+            Size: UDim2(0, 200, 0, 220),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.35,
+        ) {
+            UICorner(CornerRadius: UDim(0, 10))
+            UIPadding(PaddingTop: UDim(0, 8), PaddingLeft: UDim(0, 12), PaddingRight: UDim(0, 12))
+            UIListLayout(Padding: UDim(0, 4))
+
+            TextLabel(
+                Text: "Sawn this round",
+                Size: UDim2(1, 0, 0, 24),
+                BackgroundTransparency: 1,
+                TextColor3: DIM,
+                TextScaled: true,
+            )
+
+            for row in board {
+                TextLabel(
+                    Text: "{row.name}: {row.score}",
+                    Size: UDim2(1, 0, 0, 22),
+                    BackgroundTransparency: 1,
+                    TextColor3: LIGHT,
+                    TextScaled: true,
+                    TextXAlignment: .Left,
+                )
+            }
+        }
+
+        TextLabel(
+            Text: note,
+            Visible: note != "",
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 96),
+            Size: UDim2(0, 260, 0, 30),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.3,
+            TextColor3: GOLD,
+            TextScaled: true,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+    }
+}

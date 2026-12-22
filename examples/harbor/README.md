@@ -7,18 +7,18 @@ bucket at the market stall on the beach: the board shows each fish's price and t
 wants, and it moves every 30 seconds. A tenth of every sale goes to the harbor chest, shared out every
 90 seconds among everyone who cast. Coins buy better rods (60, 150, 375, 937), which find rarer fish
 and hold a bigger bucket. Your coins, rod, bucket, journal and best catch are saved, and the fish you
-land name your title, from Deckhand to Harbor master. About 800 lines of Rivet, in seven files:
+land name your title, from Deckhand to Harbor master. About 800 lines of Anvil, in seven files:
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | The fish, prices, the tax and the share, rods, titles, the generic `best`, `total` and `count`, and the ten tests |
-| [look.rivet](look.rivet) | Colors |
-| [angler.rivet](angler.rivet) | The saved `Angler`, buying a rod, and the leaderboard |
-| [harbor.rivet](harbor.rivet) | Dusk, the sea, the beach, the pier and its lamps, the stall's board and the chest |
-| [market.rivet](market.rivet) | The market's wants, selling, and the chest's share, on two threads |
-| [fishing.rivet](fishing.rivet) | Casting, the float, the bite, and reeling in |
-| [screen.rivet](screen.rivet) | Each player's screen: coins, bucket, journal, the Sell and rod buttons |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | The fish, prices, the tax and the share, rods, titles, the generic `best`, `total` and `count`, and the ten tests |
+| [look.av](look.av) | Colors |
+| [angler.av](angler.av) | The saved `Angler`, buying a rod, and the leaderboard |
+| [harbor.av](harbor.av) | Dusk, the sea, the beach, the pier and its lamps, the stall's board and the chest |
+| [market.av](market.av) | The market's wants, selling, and the chest's share, on two threads |
+| [fishing.av](fishing.av) | Casting, the float, the bite, and reeling in |
+| [screen.av](screen.av) | Each player's screen: coins, bucket, journal, the Sell and rod buttons |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -36,30 +36,30 @@ The pains it removes (plan.md):
    `7 // 0` is a compile error. `math.round`, and `math.max`, `min`, `abs`, `clamp` and `sign` on ints,
    give an int, so no `math.floor` is written only to get the type back.
 
-```rivet
+```anvil
 pub fn worth(c: Catch, want: int) -> int {
     math.max(1, math.round(c.weight * per_kg(c.fish) * want / 100))
 }
-Share(each: chest // people, left: chest % people)   -- people 0: "rules.rivet:131: an int // by 0"
+Share(each: chest // people, left: chest % people)   -- people 0: "rules.av:131: an int // by 0"
 ```
 
 10. **Generic code is awkward.** One `best` for any list, its types learned at each call, so
     `|c| c.weight` needs no type written.
 
-```rivet
+```anvil
 pub fn best[T](items: [T], score: fn(T) -> number) -> T? { ... }
 let top = best(Angler.mine.bucket, |c| c.weight) ?? return "nothing yet"
 let fish = pick(fishes(), |f| chance(f, angler.rod), math.random()) ?? .Sardine
 ```
 
 20. **An error in a spawned thread is lost.** A stop in a handler, a timer, a `spawn` or a remote names
-    its Rivet lines and where the thread started, in Studio's output and the game's error report:
+    its Anvil lines and where the thread started, in Studio's output and the game's error report:
 
 ```
-rules.rivet:118: an int // by 0
-  at rules.rivet:118, in share
-  at market.rivet:33, in share_chest
-  in the `every` at market.rivet:79
+rules.av:118: an int // by 0
+  at rules.av:118, in share
+  at market.av:33, in share_chest
+  in the `every` at market.av:79
 ```
 
 It also uses: 21 (the angler is saved), 40 (the screen and the stall's board follow), 11 and 16
@@ -72,7 +72,7 @@ or too far are turned away, a cast puts a float on the sea, clicking too soon lo
 float dips within seconds and a click then lands a fish that is counted in the bucket, the journal,
 the record and the leaderboard, a fish not reeled in gets away, selling away from the stall is turned
 away, at the stall the bucket sells with a tenth to the chest, a rod costs 60 and is bought with 100
-coins, a full bucket casts no more, a stop in the cast's handler names its Rivet lines, Ava and her
+coins, a full bucket casts no more, a stop in the cast's handler names its Anvil lines, Ava and her
 press with where she aimed (2026-12-15, since the cast is an `Aim` the server hears), the client's
 screen follows the angler, the market moves, and leaving saves: 35 checks, all passed.
 `tests/roblox/run.py threads` checks the stops of a `spawn`, an `after` and a remote on real Roblox.

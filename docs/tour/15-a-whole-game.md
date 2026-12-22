@@ -1,14 +1,14 @@
 # 15. A whole game
 
-This chapter builds Coin rush, a whole game, in steps. Rounds of a minute; coins fall on the floor; whoever picks up the most wins the round. Coins are saved between visits and buy speed. Each step adds to the one before, and the program compiles after each, so you can build it alongside in `my-game/main.rivet` and play each step in Studio with `rivet dev`.
+This chapter builds Coin rush, a whole game, in steps. Rounds of a minute; coins fall on the floor; whoever picks up the most wins the round. Coins are saved between visits and buy speed. Each step adds to the one before, and the program compiles after each, so you can build it alongside in `my-game/main.av` and play each step in Studio with `anvil dev`.
 
-It uses most of the tour: Instances and events, enums and `match`, optional values, Results, server and client, saving, the leaderboard, a screen, controls for every device, Rivet's framework, and tests.
+It uses most of the tour: Instances and events, enums and `match`, optional values, Results, server and client, saving, the leaderboard, a screen, controls for every device, Anvil's framework, and tests.
 
 ## Step 1: the world
 
 The tuning numbers first, as `UPPER_CASE` `let`s, so they are easy to find. Then the floor and where players appear.
 
-```rivet
+```anvil
 let FLOOR_SIZE = 80          -- studs
 let ROUND_SECONDS = 60
 let COINS_PER_ROUND = 25
@@ -36,7 +36,7 @@ SpawnLocation(
 
 A `saved struct` is kept for each player between visits. It loads when they join and saves when they leave, every minute, and when the server shuts down, with the retries and session lock a data store needs. `Purse.of(player)` gives it once loaded. `@leaderboard` puts a field on Roblox's leaderboard, in a column that follows it.
 
-```rivet
+```anvil
 saved struct Purse {
     @leaderboard
     coins: int = 0
@@ -48,7 +48,7 @@ saved struct Purse {
 
 A `player struct` is what a player has only while here: the coins picked this round. `Runner.reset()` puts everyone's back to its defaults when a round starts.
 
-```rivet
+```anvil
 player struct Runner {
     picked: int = 0
 }
@@ -56,7 +56,7 @@ player struct Runner {
 
 The round's stage is an enum, since a round is in one of three states, and only the playing one has time left. It is a `synced var`, so every client's screen can read it.
 
-```rivet
+```anvil
 enum Stage {
     Waiting
     Playing(left: int)
@@ -70,7 +70,7 @@ synced var stage = Stage.Waiting
 
 A coin pays once. Two touches can arrive in the same moment, so it notes that it was taken before it pays. Each coin ends with the round it belongs to: `round` is a `Lifetime`, which the round ends, and the coin is made `until round`, so it is cleared away if nobody took it.
 
-```rivet
+```anvil
 fn random_spot() -> Vector3 {
     let half = FLOOR_SIZE // 2 - 4
     Vector3(math.random(-half, half), 2, math.random(-half, half))
@@ -105,7 +105,7 @@ fn drop_coin(round: Lifetime) {
 
 The winner is whoever picked the most. Nobody, if nobody picked any:
 
-```rivet
+```anvil
 fn winner() -> Player? {
     var top: Player? = nil
     var most = 0
@@ -123,10 +123,10 @@ fn winner() -> Player? {
 }
 ```
 
-A round drops its coins, counts down, ends its `Lifetime` so every coin left goes, and keeps each player's best. `count_down` and `wait_for_players` come with Rivet, in its framework:
+A round drops its coins, counts down, ends its `Lifetime` so every coin left goes, and keeps each player's best. `count_down` and `wait_for_players` come with Anvil, in its framework:
 
-```rivet
-use rivet.round.{count_down, wait_for_players}
+```anvil
+use anvil.round.{count_down, wait_for_players}
 
 fn play_round() {
     let round = Lifetime()
@@ -163,10 +163,10 @@ spawn {
 
 ## Step 5: the screen
 
-A message for one player is a moment, not state: Rivet's framework has `tell(player, text)`, which shows a player a line for 4 seconds, and `note`, the client's line now. The screen reads `stage`, the player's own `Purse.mine` and `note`, and follows each: when one changes, the text is set again.
+A message for one player is a moment, not state: Anvil's framework has `tell(player, text)`, which shows a player a line for 4 seconds, and `note`, the client's line now. The screen reads `stage`, the player's own `Purse.mine` and `note`, and follows each: when one changes, the text is set again.
 
-```rivet
-use rivet.note.{tell, note}
+```anvil
+use anvil.note.{tell, note}
 
 client fn stage_text() -> string {
     match stage {
@@ -208,9 +208,9 @@ client {
 
 ## Step 6: buying speed, on every device
 
-What a player does is an `input struct`, written once for a keyboard, a gamepad and touch. `speed` is a button: B on a keyboard, Y on a gamepad, and a touch button labelled "Speed" on a phone. Rivet makes Roblox's input actions from it, sends each press to the server and checks it there.
+What a player does is an `input struct`, written once for a keyboard, a gamepad and touch. `speed` is a button: B on a keyboard, Y on a gamepad, and a touch button labelled "Speed" on a phone. Anvil makes Roblox's input actions from it, sends each press to the server and checks it there.
 
-```rivet
+```anvil
 input struct Shop {
     @keys(.B, .ButtonY, touch: "Speed")
     speed: bool
@@ -219,7 +219,7 @@ input struct Shop {
 
 Paying is a rule the game's tests should check, so it is a function on its own, with no Roblox in it. It gives the coins left, or how many are missing:
 
-```rivet
+```anvil
 fn pay(coins: int, price: int) -> Result[int, int] {
     if coins < price {
         return Err(price - coins)
@@ -249,7 +249,7 @@ The server runs the handler: a client can't give itself speed or coins, since it
 
 The rule first, off Roblox:
 
-```rivet
+```anvil
 test("paying takes the price, or says how much is missing") {
     expect((pay(25, SPEED_PRICE) ?? -1) == 15)
 
@@ -262,7 +262,7 @@ test("paying takes the price, or says how much is missing") {
 
 Then the whole path, with a player on the stand-in server: Ana joins standing on the floor, has 12 coins, presses B, and is faster and poorer.
 
-```rivet
+```anvil
 test("a player buys speed with B") {
     let ana = await join("Ana", at: Vector3(0, 3, 0))
     let purse = Purse.of(ana)!
@@ -276,7 +276,7 @@ test("a player buys speed with B") {
 ```
 
 ```text
-$ rivet test my-game
+$ anvil test my-game
 ok    paying takes the price, or says how much is missing
 ok    a player buys speed with B
 2 tests: 2 passed, 0 failed
@@ -285,21 +285,21 @@ ok    a player buys speed with B
 ## Play it
 
 ```text
-$ rivet place my-game
-$ rivet dev my-game
+$ anvil place my-game
+$ anvil dev my-game
 ```
 
-Open `my-game/build/place.rbxl` in Studio, sync the two Rivet folders once as `rivet dev` says, and press Play. To try it with two players, use Studio's Test tab, Clients and Servers, with 2 players.
+Open `my-game/build/place.rbxl` in Studio, sync the two Anvil folders once as `anvil dev` says, and press Play. To try it with two players, use Studio's Test tab, Clients and Servers, with 2 players.
 
 ## Where to go from here
 
 The game is about 200 lines. Some ways to grow it, each with its guide:
 
-- Split it into files: `rules.rivet` for `pay` and the numbers, `round.rivet`, `screen.rivet` ([chapter 13](13-files.md)).
+- Split it into files: `rules.av` for `pay` and the numbers, `round.av`, `screen.av` ([chapter 13](13-files.md)).
 - A coin pack for Robux, granted exactly once with `@product` ([saving](../guides/saving.md)).
 - A sound and an animation when a coin is picked up ([animations and sounds](../guides/assets.md)).
 - Coins placed in Studio and tagged, rather than made in code ([tags and attributes](../guides/tags.md)).
 - A thousand coins, as an `entity struct` ([many things at once](../guides/entities.md)).
-- Publish it and read its live errors by Rivet line ([shipping](../guides/shipping.md)).
+- Publish it and read its live errors by Anvil line ([shipping](../guides/shipping.md)).
 
 The [guides](../guides/README.md) take each job further, and [the reference](../reference/README.md) has every form.

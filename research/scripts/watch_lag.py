@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """How long each tool in the collection takes to follow a new Roblox version (pain 67).
 
-    python3 research/scripts/watch_lag.py DeployHistory.txt HIST [RIVET]
+    python3 research/scripts/watch_lag.py DeployHistory.txt HIST [ANVIL]
 
 DeployHistory.txt is Roblox's list of uploaded builds (https://setup.rbxcdn.com/DeployHistory.txt).
 Its times carry no zone; they are read as US Pacific time, which puts the community tracker's commit
@@ -11,11 +11,11 @@ HIST holds bare clones, made with `git clone --bare --filter=blob:none`:
     MaximumADHD_Roblox-Client-Tracker.git  (branch roblox; --filter=tree:0 is enough)
     Roblox_creator-docs.git                (--shallow-since=2026-09-01 is enough)
     JohnnyMorganz_luau-lsp.git, roblox-ts_types.git, 0hirume_tree-sitter-luau.git
-RIVET is this repository, for compiler/roblox/api.txt.
+ANVIL is this repository, for compiler/roblox/api.txt.
 
 For each weekly version (0.742 to 0.751), the start is its first upload, Studio or player. A tool
 that names the version it holds (the tracker's commit subjects, creator-docs' STUDIO_VERSION,
-Rivet's api.txt header) is timed to the first commit holding that version. A tool that copies from
+Anvil's api.txt header) is timed to the first commit holding that version. A tool that copies from
 another (luau-lsp and roblox-ts/types from the tracker, tree-sitter-luau from creator-docs) is
 timed to its first update commit after its source held the version, since it cannot hold it
 before. Prints a row per version and a summary per tool, in hours.
@@ -84,7 +84,7 @@ def creator_docs(repo):
     return first
 
 
-def rivet(repo):
+def anvil(repo):
     """The first commit whose api.txt header names each version, and when api.txt was first written."""
     first = {}
     for line in git(repo, "log", "--format=%H %cI", "--", "compiler/roblox/api.txt").splitlines():
@@ -119,7 +119,7 @@ def hours(a, b):
 
 def main():
     deploy, hist = sys.argv[1], sys.argv[2]
-    rivet_repo = sys.argv[3] if len(sys.argv) > 3 else None
+    anvil_repo = sys.argv[3] if len(sys.argv) > 3 else None
     up = uploads(deploy)
     trk = tracker(os.path.join(hist, "MaximumADHD_Roblox-Client-Tracker.git"))
     docs = creator_docs(os.path.join(hist, "Roblox_creator-docs.git"))
@@ -131,9 +131,9 @@ def main():
         ("tree-sitter-luau", after(updates(os.path.join(hist, "0hirume_tree-sitter-luau.git"), r"update Roblox types"), docs)),
     ]
     born = {}
-    if rivet_repo:
-        got, born["Rivet's api.txt"] = rivet(rivet_repo)
-        tools.append(("Rivet's api.txt", got))
+    if anvil_repo:
+        got, born["Anvil's api.txt"] = anvil(anvil_repo)
+        tools.append(("Anvil's api.txt", got))
     now = datetime.datetime.now(UTC)
     print("version\tfirst upload (UTC)\t" + "\t".join(name for name, _ in tools))
     for v in VERSIONS:

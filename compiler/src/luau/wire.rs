@@ -1,9 +1,9 @@
 //! A remote's values packed into one buffer by their shape, and read back.
 //!
-//! Each side writes `rivet_pack.<remote>`, which packs the values it sends,
-//! and `rivet_unpack.<remote>`, which reads what the other side sent. A
+//! Each side writes `anvil_pack.<remote>`, which packs the values it sends,
+//! and `anvil_unpack.<remote>`, which reads what the other side sent. A
 //! server reads what a client sent as a cheat may have written it: every read
-//! is bounded, every value checked as Rivet checks it, and any misfit drops
+//! is bounded, every value checked as Anvil checks it, and any misfit drops
 //! the call. A client takes what the server sent as it is.
 //!
 //! The format, in order of the values and of each struct's fields:
@@ -41,8 +41,8 @@ use crate::types::{Ty, TypeId};
 /// A client remote whose own function reads its buffer. Its last value is a
 /// list of structs, which the function goes over in one `for` at its top
 /// level and reads nowhere else, and whose items have only their fields
-/// read. The function takes the buffer, `rivet_b`, and the table beside it,
-/// `rivet_x`; the `for` reads each item's fields into locals, so no table is
+/// read. The function takes the buffer, `anvil_b`, and the table beside it,
+/// `anvil_x`; the `for` reads each item's fields into locals, so no table is
 /// made for any item, nor for the list.
 #[derive(Clone)]
 pub(super) struct Fuse {
@@ -296,7 +296,7 @@ struct Gen<'w, 'a> {
     pend: u32,
     /// Reading the items of a list whose room was checked for all at once.
     checked: bool,
-    /// What the names it reads with begin with: `rivet_` when a client
+    /// What the names it reads with begin with: `anvil_` when a client
     /// remote's own function reads its buffer (`Fuse`), among its names.
     pre: &'static str,
     /// Each list value's count, by the value, when packing into a buffer of
@@ -1528,21 +1528,21 @@ impl Writer<'_> {
         g.guarded = true;
         g.drops = true;
         g.lone = self.lone_list(f).is_some();
-        g.fail("type(rivet_b) ~= \"buffer\"");
+        g.fail("type(anvil_b) ~= \"buffer\"");
         if beside {
-            g.fail("type(rivet_x) ~= \"table\"");
+            g.fail("type(anvil_x) ~= \"table\"");
         }
         let fixed: Option<u32> = shapes.iter().map(|s| g.exact(s)).sum();
         g.fixed = fixed.is_some();
         match fixed {
             Some(n) => {
-                g.fail(&format!("buffer.len(rivet_b) ~= {n}"));
-                g.line("local rivet_at = 0");
+                g.fail(&format!("buffer.len(anvil_b) ~= {n}"));
+                g.line("local anvil_at = 0");
             }
-            None => g.line("local rivet_len, rivet_at = buffer.len(rivet_b), 0"),
+            None => g.line("local anvil_len, anvil_at = buffer.len(anvil_b), 0"),
         }
         if beside {
-            g.line("local rivet_xn = 0");
+            g.line("local anvil_xn = 0");
         }
         for (&l, s) in values.iter().zip(&shapes) {
             match hear.parts.get(&l) {
@@ -1550,7 +1550,7 @@ impl Writer<'_> {
                     g.bound(12);
                     let mut reads = Vec::new();
                     for (k, (_, local)) in parts.iter().enumerate() {
-                        reads.push(format!("buffer.readf32(rivet_b, {})", g.here(k as u32 * 4)));
+                        reads.push(format!("buffer.readf32(anvil_b, {})", g.here(k as u32 * 4)));
                         let _ = local;
                     }
                     let names: Vec<&str> = parts.iter().map(|(_, n)| n.as_str()).collect();
@@ -1567,22 +1567,22 @@ impl Writer<'_> {
         }
         if !g.fixed {
             let at = g.here(0);
-            g.fail(&format!("{at} ~= rivet_len"));
+            g.fail(&format!("{at} ~= anvil_len"));
         }
         g.lines
     }
 
     /// A reader for a client remote's own function (`Fuse`): reads the values
     /// before the list into the function's names for them, then the list's
-    /// count into `rivet_n`.
+    /// count into `anvil_n`.
     pub(super) fn fuse_head(&self, f: FnId) -> Vec<String> {
         let values = self.wire_values(f);
         let shapes = self.remote_shapes(f);
         let mut g = self.reader();
         if shapes.iter().any(|s| self.beside(s)) {
-            g.line("local rivet_xn = 0");
+            g.line("local anvil_xn = 0");
         }
-        g.line("local rivet_len, rivet_at = buffer.len(rivet_b), 0");
+        g.line("local anvil_len, anvil_at = buffer.len(anvil_b), 0");
         let last = values.len() - 1;
         for (&l, s) in values[..last].iter().zip(&shapes) {
             g.unpack(&self.names[l as usize], s);
@@ -1590,10 +1590,10 @@ impl Writer<'_> {
         g.flush();
         match self.lone_list(f) {
             // The count is the buffer's length over the items'.
-            Some(n) => g.line(&format!("local rivet_n = rivet_len // {n}")),
+            Some(n) => g.line(&format!("local anvil_n = anvil_len // {n}")),
             None => {
-                g.line("local rivet_n");
-                g.line("rivet_n, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)");
+                g.line("local anvil_n");
+                g.line("anvil_n, anvil_at = anvil_readuint(anvil_b, anvil_at, anvil_len)");
             }
         }
         g.lines
@@ -1601,7 +1601,7 @@ impl Writer<'_> {
 
     /// The first lines of each turn of a `Fuse`'s `for`: the item's fields
     /// that the loop reads, into their locals, past the rest. Items of the
-    /// same bytes each start where the `for` says, and `rivet_at` stays.
+    /// same bytes each start where the `for` says, and `anvil_at` stays.
     pub(super) fn fuse_item(&self, z: &Fuse) -> Vec<String> {
         let mut g = self.reader();
         for (name, shape) in self.field_shapes(z.s) {
@@ -1621,7 +1621,7 @@ impl Writer<'_> {
             if let Some(parts) = z.parts.get(&name) {
                 for (_, local) in parts {
                     let at = g.here(0);
-                    g.line(&format!("local {local} = buffer.readf32(rivet_b, {at})"));
+                    g.line(&format!("local {local} = buffer.readf32(anvil_b, {at})"));
                     g.pend += 4;
                 }
                 continue;
@@ -1656,7 +1656,7 @@ impl Writer<'_> {
             start: 0,
             pend: 0,
             checked: false,
-            pre: "rivet_",
+            pre: "anvil_",
             counts: Vec::new(),
             drops: false,
             lone: false,
@@ -1852,8 +1852,8 @@ impl Writer<'_> {
     }
 
     /// The packing and reading of every remote that this side sends or hears
-    /// and that packing makes smaller, in one block: `rivet_pack` and
-    /// `rivet_unpack`.
+    /// and that packing makes smaller, in one block: `anvil_pack` and
+    /// `anvil_unpack`.
     pub(super) fn wire(&mut self, remotes: &[FnId]) {
         let used: Vec<FnId> = remotes.iter().copied().filter(|&f| self.packs(f)).collect();
         if used.is_empty() {
@@ -1872,10 +1872,10 @@ impl Writer<'_> {
             shared.extend(["readuint".to_string(), "readint".to_string()]);
         }
         if !shared.is_empty() {
-            let names: Vec<String> = shared.iter().map(|n| format!("rivet_{n}")).collect();
+            let names: Vec<String> = shared.iter().map(|n| format!("anvil_{n}")).collect();
             self.line(&format!("local {}", names.join(", ")));
         }
-        self.line("local rivet_pack, rivet_unpack = {}, {}");
+        self.line("local anvil_pack, anvil_unpack = {}, {}");
         self.line("do");
         self.indent += 1;
         self.lines(crate::runtime::WIRE);
@@ -1899,7 +1899,7 @@ impl Writer<'_> {
             self.line(&format!("local cases_{} = {{{to_index}}}", def.name));
         }
         if !shared.is_empty() {
-            let to: Vec<String> = shared.iter().map(|n| format!("rivet_{n}")).collect();
+            let to: Vec<String> = shared.iter().map(|n| format!("anvil_{n}")).collect();
             self.line(&format!("{} = {}", to.join(", "), shared.join(", ")));
         }
         for &f in &used {
@@ -1910,7 +1910,7 @@ impl Writer<'_> {
             let name = func.name.clone();
             let has_beside = shapes.iter().any(|s| self.beside(s));
             // A remote that carries a list or a map runs as native code where
-            // Roblox has it, as Rivet's own loops do (`native_fns`).
+            // Roblox has it, as Anvil's own loops do (`native_fns`).
             let native = if shapes.iter().any(|s| self.loops(s)) {
                 "@native "
             } else {
@@ -1948,7 +1948,7 @@ impl Writer<'_> {
                 if sends {
                     let vs: Vec<String> = (1..=shapes.len()).map(|i| format!("a{i}")).collect();
                     g.line(&format!(
-                        "{native}function rivet_pack.{name}({})",
+                        "{native}function anvil_pack.{name}({})",
                         vs.join(", ")
                     ));
                     g.depth += 1;
@@ -2009,7 +2009,7 @@ impl Writer<'_> {
                     g.depth -= 1;
                     g.line("end");
                 } else {
-                    g.line(&format!("{native}function rivet_unpack.{name}(b, x)"));
+                    g.line(&format!("{native}function anvil_unpack.{name}(b, x)"));
                     g.depth += 1;
                     if g.guarded {
                         g.fail("type(b) ~= \"buffer\"");

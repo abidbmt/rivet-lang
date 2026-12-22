@@ -4,7 +4,7 @@ How a tag struct finds its Instances on Roblox, timed two ways on 10,000 parts. 
 is one Luau execution task: `python3 tools/roblox-run.py bench/tags/tags.luau`, which writes
 [tags.roblox.out](tags.roblox.out).
 
-- **Tag signals** is what Rivet writes (`compiler/src/runtime.rs` `TAGS`, copied in): `for x in Rock` is
+- **Tag signals** is what Anvil writes (`compiler/src/runtime.rs` `TAGS`, copied in): `for x in Rock` is
   `GetTagged` with an `IsA` test on each, and `on Rock.added` and `Rock.removed` are
   `GetInstanceAddedSignal` and `GetInstanceRemovedSignal`, with those tagged already run first.
 - **Collections** is the same on `CollectionService:CreateCollection("BasePart.Rock", game)`: one
@@ -22,7 +22,7 @@ the wait for the next frame does not.
 | remove | `on Rock.removed` connected, then the tag taken off 10,000, until it has run for each |
 | add after a loop | 10,000 parts tagged with no handler, after a `for rock in Rock` ran once |
 | loop | `for rock in Rock { n += 1 }` |
-| loop + field | `for rock in Rock { sum += rock.hits }`, the field read as Rivet writes it |
+| loop + field | `for rock in Rock { sum += rock.hits }`, the field read as Anvil writes it |
 
 ## Results, 2026-12-14, Roblox 0.750.0.7502040
 

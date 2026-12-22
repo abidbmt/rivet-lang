@@ -6,7 +6,7 @@
 //! call that never waits is a mistake too: the mark always means something.
 //!
 //! A call can wait when it is a Roblox method or library function that
-//! yields (`yields` in api.txt), or a Rivet function whose own lines wait.
+//! yields (`yields` in api.txt), or an Anvil function whose own lines wait.
 //! So can a tag struct's Instance field, read with `await`: it waits until
 //! the Instance is on this side.
 //! A handler, a timer or a `spawn` block runs on its own thread, so a wait in

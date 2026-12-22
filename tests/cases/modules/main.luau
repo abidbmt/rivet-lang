@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from main.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
@@ -53,10 +53,10 @@ local function buy(bag: {any}, item: {any})
 end
 
 local sold: number = 0
-print(`shop.rivet runs after money.rivet: START is {40}`)
+print(`shop.av runs after money.av: START is {40}`)
 
 local function third(bag: {any})
-	return bag.items[3] or rivet_past_end(bag.items, 3)
+	return bag.items[3] or anvil_past_end(bag.items, 3)
 end
 
 local bag: {any} = {coins = 40, items = {}}

@@ -1,16 +1,16 @@
 Luau 0.750, TypeScript 5.5.3, 2026-12-15
 == before it runs: what each checker says of the slips
-rivet | ms-for-seconds | main.rivet:61:5: error[kinds]: `+` on Seconds and int: one would pass for the other
+anvil | ms-for-seconds | main.av:61:5: error[kinds]: `+` on Seconds and int: one would pass for the other
       help: if this int is Seconds, say so where it is made, `x as Seconds`, or give it the type `Seconds`
-rivet | place-for-user | main.rivet:64:9: error[wrong-type]: expected UserId, and this is int
+anvil | place-for-user | main.av:64:9: error[wrong-type]: expected UserId, and this is int
       help: UserId is a kind of its own: if this is one, say so, `game.PlaceId as UserId`
-rivet | place-for-roblox-user | main.rivet:60:31: error[wrong-type]: expected User, and this is int
-rivet | coins-and-gems | main.rivet:63:5: error[kinds]: `+` on Coins and Gems: one would pass for the other
+anvil | place-for-roblox-user | main.av:60:31: error[wrong-type]: expected User, and this is int
+anvil | coins-and-gems | main.av:63:5: error[kinds]: `+` on Coins and Gems: one would pass for the other
       help: Coins and Gems are two kinds; say how one becomes the other: `(x * RATE) as Coins`
-rivet | coins-and-coins | says nothing
-rivet | degrees-for-radians | says nothing
-rivet | ms-kind-to-wait | says nothing
-rivet | place-for-badge | says nothing
+anvil | coins-and-coins | says nothing
+anvil | degrees-for-radians | says nothing
+anvil | ms-kind-to-wait | says nothing
+anvil | place-for-badge | says nothing
 typescript | atlas.ts | 0 errors
 typescript | brand.ts | 4 errors
   (20,5): error TS2345: Argument of type 'PlaceId' is not assignable to parameter of type 'UserId'.
@@ -83,27 +83,27 @@ time | by hand | length, add | 0.043 us
 time | by hand | angle, degrees in radians | 0.045 us
 time | by hand | id, make | 0.035 us
 time | by hand | id, same | 0.042 us
-probe | Rivet | a minute and a half, in ms | 90000
-probe | Rivet | a quarter second, in ms | 250
-probe | Rivet | sixty frames of 1/60 s, in seconds | 1
-probe | Rivet | a second is less than two | (boolean) true
-probe | Rivet | a slip: a second plus a bare 250, meant as ms | 251
-probe | Rivet | 100 studs, in metres | 28
-probe | Rivet | 10 studs a second, in miles an hour | 6.263421618
-probe | Rivet | a slip: 10 studs plus 5 seconds | 15
-probe | Rivet | 90 degrees, in radians | 1.570796327
-probe | Rivet | user 1 is user 1 | (boolean) true
-probe | Rivet | a map keyed by user 1, read with user 1 made again | (boolean) true
-probe | Rivet | a slip: a place id made a user id | "number"
-time | Rivet | time, make | 0.031 us
-time | Rivet | time, add | 0.038 us
-time | Rivet | time, less | 0.042 us
-time | Rivet | time, in ms | 0.041 us
-time | Rivet | length, studs in metres | 0.056 us
-time | Rivet | length, add | 0.047 us
-time | Rivet | angle, degrees in radians | 0.045 us
-time | Rivet | id, make | 0.036 us
-time | Rivet | id, same | 0.044 us
+probe | Anvil | a minute and a half, in ms | 90000
+probe | Anvil | a quarter second, in ms | 250
+probe | Anvil | sixty frames of 1/60 s, in seconds | 1
+probe | Anvil | a second is less than two | (boolean) true
+probe | Anvil | a slip: a second plus a bare 250, meant as ms | 251
+probe | Anvil | 100 studs, in metres | 28
+probe | Anvil | 10 studs a second, in miles an hour | 6.263421618
+probe | Anvil | a slip: 10 studs plus 5 seconds | 15
+probe | Anvil | 90 degrees, in radians | 1.570796327
+probe | Anvil | user 1 is user 1 | (boolean) true
+probe | Anvil | a map keyed by user 1, read with user 1 made again | (boolean) true
+probe | Anvil | a slip: a place id made a user id | "number"
+time | Anvil | time, make | 0.031 us
+time | Anvil | time, add | 0.038 us
+time | Anvil | time, less | 0.042 us
+time | Anvil | time, in ms | 0.041 us
+time | Anvil | length, studs in metres | 0.056 us
+time | Anvil | length, add | 0.047 us
+time | Anvil | angle, degrees in radians | 0.045 us
+time | Anvil | id, make | 0.036 us
+time | Anvil | id, same | 0.044 us
 probe | timespan | a minute and a half, in ms | 90000
 probe | timespan | a quarter second, in ms | 250
 probe | timespan | sixty frames of 1/60 s, in seconds | 1.02
@@ -213,15 +213,15 @@ time | by hand | length, add | 0.039 us
 time | by hand | angle, degrees in radians | 0.038 us
 time | by hand | id, make | 0.032 us
 time | by hand | id, same | 0.042 us
-time | Rivet | time, make | 0.033 us
-time | Rivet | time, add | 0.040 us
-time | Rivet | time, less | 0.045 us
-time | Rivet | time, in ms | 0.039 us
-time | Rivet | length, studs in metres | 0.053 us
-time | Rivet | length, add | 0.038 us
-time | Rivet | angle, degrees in radians | 0.039 us
-time | Rivet | id, make | 0.033 us
-time | Rivet | id, same | 0.042 us
+time | Anvil | time, make | 0.033 us
+time | Anvil | time, add | 0.040 us
+time | Anvil | time, less | 0.045 us
+time | Anvil | time, in ms | 0.039 us
+time | Anvil | length, studs in metres | 0.053 us
+time | Anvil | length, add | 0.038 us
+time | Anvil | angle, degrees in radians | 0.039 us
+time | Anvil | id, make | 0.033 us
+time | Anvil | id, same | 0.042 us
 time | timespan | time, make | 0.413 us
 time | timespan | time, add | 0.385 us
 time | timespan | time, less | 0.122 us
@@ -281,28 +281,28 @@ time | by hand | length, add | 0.047 us
 time | by hand | angle, degrees in radians | 0.052 us
 time | by hand | id, make | 0.035 us
 time | by hand | id, same | 0.043 us
-probe | Rivet | a minute and a half, in ms | 90000
-probe | Rivet | a quarter second, in ms | 250
-probe | Rivet | sixty frames of 1/60 s, in seconds | 1
-probe | Rivet | a second is less than two | (boolean) true
-probe | Rivet | a slip: a second plus a bare 250, meant as ms | 251
-probe | Rivet | a slip: the duration itself handed to task.delay | "waits"
-probe | Rivet | 100 studs, in metres | 28
-probe | Rivet | 10 studs a second, in miles an hour | 6.263421618
-probe | Rivet | a slip: 10 studs plus 5 seconds | 15
-probe | Rivet | 90 degrees, in radians | 1.570796327
-probe | Rivet | user 1 is user 1 | (boolean) true
-probe | Rivet | a map keyed by user 1, read with user 1 made again | (boolean) true
-probe | Rivet | a slip: a place id made a user id | "number"
-time | Rivet | time, make | 0.035 us
-time | Rivet | time, add | 0.038 us
-time | Rivet | time, less | 0.042 us
-time | Rivet | time, in ms | 0.042 us
-time | Rivet | length, studs in metres | 0.067 us
-time | Rivet | length, add | 0.047 us
-time | Rivet | angle, degrees in radians | 0.043 us
-time | Rivet | id, make | 0.034 us
-time | Rivet | id, same | 0.042 us
+probe | Anvil | a minute and a half, in ms | 90000
+probe | Anvil | a quarter second, in ms | 250
+probe | Anvil | sixty frames of 1/60 s, in seconds | 1
+probe | Anvil | a second is less than two | (boolean) true
+probe | Anvil | a slip: a second plus a bare 250, meant as ms | 251
+probe | Anvil | a slip: the duration itself handed to task.delay | "waits"
+probe | Anvil | 100 studs, in metres | 28
+probe | Anvil | 10 studs a second, in miles an hour | 6.263421618
+probe | Anvil | a slip: 10 studs plus 5 seconds | 15
+probe | Anvil | 90 degrees, in radians | 1.570796327
+probe | Anvil | user 1 is user 1 | (boolean) true
+probe | Anvil | a map keyed by user 1, read with user 1 made again | (boolean) true
+probe | Anvil | a slip: a place id made a user id | "number"
+time | Anvil | time, make | 0.035 us
+time | Anvil | time, add | 0.038 us
+time | Anvil | time, less | 0.042 us
+time | Anvil | time, in ms | 0.042 us
+time | Anvil | length, studs in metres | 0.067 us
+time | Anvil | length, add | 0.047 us
+time | Anvil | angle, degrees in radians | 0.043 us
+time | Anvil | id, make | 0.034 us
+time | Anvil | id, same | 0.042 us
 probe | timespan | a minute and a half, in ms | 90000
 probe | timespan | a quarter second, in ms | 250
 probe | timespan | sixty frames of 1/60 s, in seconds | 1.02

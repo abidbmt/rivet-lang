@@ -1,4 +1,4 @@
--- The same questions for Rivet's stand-in server and a real one: each line is
+-- The same questions for Anvil's stand-in server and a real one: each line is
 -- a question and its answer. `python3 tests/standin/check.py` runs it on both
 -- and lists every answer that differs.
 local out = {}
@@ -214,7 +214,7 @@ say("pivot other", comps(other.CFrame))
 say("GetPivot", comps(m:GetPivot()))
 
 -- Data stores
-local store = game:GetService("DataStoreService"):GetDataStore("rivet-standin-probe")
+local store = game:GetService("DataStoreService"):GetDataStore("anvil-standin-probe")
 store:RemoveAsync("k")
 local got, info = store:GetAsync("k")
 say("missing key", tostring(got) .. " " .. tostring(info))

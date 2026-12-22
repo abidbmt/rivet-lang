@@ -2,7 +2,7 @@
 
 Alloy is a language for Roblox that compiles to Luau, with a compiler written in Rust. This file says which of [plan.md](../plan.md)'s 40 pains Alloy 0.2.1 answers, and how. It decides nothing. [flamework.md](flamework.md) does the same for Flamework, and ends with the two side by side.
 
-**Read:** Alloy 0.2.1, tag `v0.2.1` (commit `4e1de3e`, 2026-12-10), on 2026-12-13. Read only: nothing was built or run. Every link below goes to the line at that tag. The older notes, sorted by Rivet area at 0.1.9, stay in [carried/research/alloy.md](../carried/research/alloy.md). Alloy moves fast: 0.3.0-rc.2 came out a day after 0.2.1 ([After 0.2.1](#after-021)).
+**Read:** Alloy 0.2.1, tag `v0.2.1` (commit `4e1de3e`, 2026-12-10), on 2026-12-13. Read only: nothing was built or run. Every link below goes to the line at that tag. The older notes, sorted by Anvil area at 0.1.9, stay in [carried/research/alloy.md](../carried/research/alloy.md). Alloy moves fast: 0.3.0-rc.2 came out a day after 0.2.1 ([After 0.2.1](#after-021)).
 
 | Source | What it is | How it was read |
 |---|---|---|
@@ -387,7 +387,7 @@ From the commits between 0.1.9 and 0.2.1, and comments in the code:
 
 - **Nothing was built or run.** Every behaviour here comes from the book, the source or a commit message. No emit was checked against a run.
 - **No speed claim was measured,** such as `BitSet`'s "about 2x".
-- **The issue tracker was not read.** This session can clone public repositories but its GitHub API access is limited to Rivet's own repository, so issues, stars and discussions were out of reach.
+- **The issue tracker was not read.** This session can clone public repositories but its GitHub API access is limited to Anvil's own repository, so issues, stars and discussions were out of reach.
 - **The website** was not compared with the book entry by entry this time. Its last commit (`fbead08`, 2026-12-11) is the 0.3.0-rc.2 docs.
 - Whether `@immediate` changes anything: the attribute is accepted on a remote ([attributes.rs][attrs-remote]) and nothing in the runtime reads it.
 

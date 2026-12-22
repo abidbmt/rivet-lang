@@ -1,0 +1,156 @@
+use anvil.text.{count}
+
+-- What the fair counts, each a kind of its own, so one never passes for another: coins buy
+-- swings and tickets, tickets buy prizes, and the striker's dial reads degrees.
+pub type Coins: int
+pub type Tickets: int
+pub type Degrees: number
+pub type Studs: number
+
+-- The prizes at the booth, cheapest first.
+pub enum Prize {
+    Balloon
+    Pennant
+    Plush
+    Crown
+
+    fn name(self) -> string {
+        match self {
+            Balloon => "a balloon"
+            Pennant => "a pennant"
+            Plush => "a plush bear"
+            Crown => "the paper crown"
+        }
+    }
+
+    fn price(self) -> Tickets {
+        match self {
+            Balloon => 10
+            Pennant => 25
+            Plush => 60
+            Crown => 150
+        }
+    }
+}
+
+pub let SWING: Coins = 3                -- a swing of the hammer
+pub let LITTER_PAYS: Coins = 2          -- a box of litter swept up
+pub let LITTER_AT_ONCE = 12             -- boxes on the ground, at most
+pub let LITTER_EVERY = 1.5              -- seconds between boxes
+pub let FARE: Coins = 5                 -- what the window takes for each lot of tickets
+pub let LOT: Tickets = 2                -- what it gives for one
+pub let TOWER: Studs = 24               -- how high the striker's puck can fly
+pub let BELL: Studs = 22                -- how high it must fly to ring the bell
+pub let BELL_PAYS: Tickets = 12
+pub let UP: Degrees = 90                -- the dial's needle straight up: the best swing
+pub let ROUND: Degrees = 360
+pub let NEEDLE_TURN: Degrees = 150      -- how far the needle sweeps in a second
+pub let WHEEL_TURN: Degrees = 9         -- how far the wheel turns in a second
+pub let GONDOLAS = 8
+pub let BOARD_ROWS = 5
+
+-- Where the dial's needle points, seconds after the fair opened: it sweeps from 0 to 180 and back.
+pub fn needle(seconds: number) -> Degrees {
+    let swept = NEEDLE_TURN * seconds % ROUND
+
+    if swept <= ROUND / 2 { swept } else { ROUND - swept }
+}
+
+-- How high the puck flies for a swing at a needle: the whole tower straight up, nothing flat.
+pub fn height(at: Degrees) -> Studs {
+    let off = math.abs(at - UP) / UP
+    TOWER * (1 - off)
+}
+
+-- The tickets a swing wins: the bell's prize, or one for each three studs.
+pub fn tickets_won(flew: Studs) -> Tickets {
+    if flew >= BELL {
+        return BELL_PAYS
+    }
+
+    math.round(flew / 3) as Tickets
+}
+
+-- What the window gives for coins, and what it takes: whole lots only.
+pub fn exchange(coins: Coins) -> (Tickets, Coins) {
+    let lots = coins // FARE
+    (LOT * lots, FARE * lots)
+}
+
+-- The dearest prize a player can buy and has not got.
+pub fn best_prize(tickets: Tickets, has: Set[Prize]) -> Prize? {
+    var best: Prize? = nil
+
+    for prize in Prize.cases {
+        if not has.has(prize) and prize.price() <= tickets {
+            best = prize
+        }
+    }
+
+    best
+}
+
+-- The cheapest prize a player has not got.
+pub fn next_prize(has: Set[Prize]) -> Prize? {
+    Prize.cases.find(|p| not has.has(p))
+}
+
+-- Degrees as Roblox's CFrame.Angles takes them.
+pub fn radians(turn: Degrees) -> number {
+    math.rad(turn)
+}
+
+-- How far round a gondola is, seconds after the fair opened.
+pub fn gondola_turn(n: int, seconds: number) -> Degrees {
+    WHEEL_TURN * seconds + ROUND / GONDOLAS * (n - 1)
+}
+
+pub fn coins_text(coins: Coins) -> string {
+    count(coins, "coin")
+}
+
+pub fn tickets_text(tickets: Tickets) -> string {
+    count(tickets, "ticket")
+}
+
+test("the needle sweeps from flat to flat, and straight up flies highest") {
+    expect(needle(0) == 0)
+    expect(needle(0.6) == UP)
+    expect(needle(1.2) == 180)
+    expect(needle(1.8) == UP)
+    expect(height(UP) == TOWER)
+    expect(height(0) == 0)
+    expect(height(45) == 12)
+    expect(height(135) == 12)
+}
+
+test("a swing wins a ticket for each three studs, or the bell's twelve") {
+    expect(tickets_won(TOWER) == BELL_PAYS)
+    expect(tickets_won(BELL) == BELL_PAYS)
+    expect(tickets_won(12) == 4)
+    expect(tickets_won(0) == 0)
+}
+
+test("the window takes whole lots of five coins, two tickets each") {
+    let (tickets, taken) = exchange(17)
+    expect(tickets == 6)
+    expect(taken == 15)
+    let (none, kept) = exchange(4)
+    expect(none == 0 and kept == 0)
+}
+
+test("the booth gives the dearest prize a player can buy and has not got") {
+    expect(best_prize(70, Set([])) == .Plush)
+    expect(best_prize(70, Set([.Plush])) == .Pennant)
+    expect(best_prize(9, Set([])) == nil)
+    expect(next_prize(Set([.Balloon, .Pennant])) == .Plush)
+    expect(coins_text(1) == "1 coin")
+    expect(tickets_text(12) == "12 tickets")
+}
+
+test("the gondolas stand apart and turn together") {
+    expect(gondola_turn(1, 0) == 0)
+    expect(gondola_turn(3, 0) == 90)
+    expect(gondola_turn(1, 10) == 90)
+    expect(radians(180) == math.pi)
+}

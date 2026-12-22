@@ -1,16 +1,16 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from main.av at -O1. Edit the Anvil file, not this one.
 local ServerStorage = game:GetService("ServerStorage")
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 340 19 341 20 342 22 344 24 345 25 348 0", {"main.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 340 19 341 20 342 22 344 24 345 25 348 0", {"main.av", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -50,7 +50,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -89,7 +89,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -108,7 +108,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -172,9 +172,9 @@ do
 	end
 end
 
-local rivet_tags = game:GetService("CollectionService")
+local anvil_tags = game:GetService("CollectionService")
 
-local function rivet_tag(i: Instance, tag: string, ...: any): any
+local function anvil_tag(i: Instance, tag: string, ...: any): any
 	for k = 1, select("#", ...), 2 do
 		local name, value = select(k, ...)
 		i:SetAttribute(name, value)
@@ -184,7 +184,7 @@ local function rivet_tag(i: Instance, tag: string, ...: any): any
 	return i
 end
 
-local function rivet_as_tag(i: Instance?, tag: string, class: string): any
+local function anvil_as_tag(i: Instance?, tag: string, class: string): any
 	if i ~= nil and i:HasTag(tag) and i:IsA(class) then
 		return i
 	end
@@ -192,10 +192,10 @@ local function rivet_as_tag(i: Instance?, tag: string, class: string): any
 	return nil
 end
 
-local function rivet_tagged(tag: string, class: string): { any }
+local function anvil_tagged(tag: string, class: string): { any }
 	local out = {}
 
-	for _, i in rivet_tags:GetTagged(tag) do
+	for _, i in anvil_tags:GetTagged(tag) do
 		if i:IsA(class) then
 			table.insert(out, i)
 		end
@@ -204,11 +204,11 @@ local function rivet_tagged(tag: string, class: string): { any }
 	return out
 end
 
-local function rivet_tag_signal(tag: string, class: string, added: boolean)
+local function anvil_tag_signal(tag: string, class: string, added: boolean)
 	return {
 		Connect = function(_, f)
 			if not added then
-				return rivet_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
+				return anvil_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
 					if i:IsA(class) then
 						f(i)
 					end
@@ -224,13 +224,13 @@ local function rivet_tag_signal(tag: string, class: string, added: boolean)
 				end
 			end
 
-			local gone = rivet_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
+			local gone = anvil_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
 				seen[i] = nil
 			end)
 
-			local came = rivet_tags:GetInstanceAddedSignal(tag):Connect(run)
+			local came = anvil_tags:GetInstanceAddedSignal(tag):Connect(run)
 
-			for _, i in rivet_tags:GetTagged(tag) do
+			for _, i in anvil_tags:GetTagged(tag) do
 				task.spawn(run, i)
 			end
 
@@ -244,7 +244,7 @@ local function rivet_tag_signal(tag: string, class: string, added: boolean)
 	}
 end
 
-local function rivet_Vault_gold(i: Instance): any
+local function anvil_Vault_gold(i: Instance): any
 	local v = i:GetAttribute("gold")
 
 	if type(v) == "number" and v // 1 == v and v * 0 == 0 then
@@ -254,7 +254,7 @@ local function rivet_Vault_gold(i: Instance): any
 	return 0
 end
 
-local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+local function anvil_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
@@ -267,7 +267,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 			if c == nil or not c:IsA(kind) then
 				return nil
 			end
-		elseif rivet_as_kids(c, kind) == nil then
+		elseif anvil_as_kids(c, kind) == nil then
 			return nil
 		end
 	end
@@ -275,7 +275,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	return x
 end
 
-local function rivet_kids_why(x: Instance, kind: any, path: string): string?
+local function anvil_kids_why(x: Instance, kind: any, path: string): string?
 	local function a(class: string): string
 		local an = string.find(class, "^[AEIO]") ~= nil or string.find(class, "^Un[^i]") ~= nil
 		return if an then `an {class}` else `a {class}`
@@ -298,7 +298,7 @@ local function rivet_kids_why(x: Instance, kind: any, path: string): string?
 			return `\`{path}.{kind[i]}\` is missing from {x:GetFullName()}`
 		end
 
-		local why = rivet_kids_why(c, kind[i + 1], `{path}.{kind[i]}`)
+		local why = anvil_kids_why(c, kind[i + 1], `{path}.{kind[i]}`)
 
 		if why ~= nil then
 			return why
@@ -308,14 +308,14 @@ local function rivet_kids_why(x: Instance, kind: any, path: string): string?
 	return nil
 end
 
-local function rivet_as_kids_sure(x: Instance?, kids: { any }, what: string, name: string, class: boolean?, ...): Instance
-	local found = rivet_as_kids(x, kids, class)
+local function anvil_as_kids_sure(x: Instance?, kids: { any }, what: string, name: string, class: boolean?, ...): Instance
+	local found = anvil_as_kids(x, kids, class)
 
 	if found ~= nil then
 		return found
 	end
 
-	local why = if x == nil then nil else rivet_kids_why(x, kids, name)
+	local why = if x == nil then nil else anvil_kids_why(x, kids, name)
 
 	if why == nil then
 		error(`\`{what}\` is nil`, 2)
@@ -324,7 +324,7 @@ local function rivet_as_kids_sure(x: Instance?, kids: { any }, what: string, nam
 	error(`\`{what}\` is nil: {why}`, 2)
 end
 
-local function rivet_child_sure(x: Instance, name: string, ...): Instance
+local function anvil_child_sure(x: Instance, name: string, ...): Instance
 	local c = x:FindFirstChild(name)
 
 	if c == nil then
@@ -334,15 +334,15 @@ local function rivet_child_sure(x: Instance, name: string, ...): Instance
 	return c
 end
 
-local rivet_kids_Storage__Bank__Vault = {"Model", "Door", "Part", "Safe", "Part"}
-local rivet_kids_Storage__Bank = {"Folder", "Clovers", "IntValue", "Vault", rivet_kids_Storage__Bank__Vault, "Trim", "BrickColorValue"}
-local rivet_kids_Storage = {"ServerStorage", "Bank", rivet_kids_Storage__Bank}
-local storage = rivet_as_kids_sure(ServerStorage, rivet_kids_Storage, "ServerStorage as? Storage", "Storage", false)
-local bank = rivet_child_sure(storage, "Bank")
+local anvil_kids_Storage__Bank__Vault = {"Model", "Door", "Part", "Safe", "Part"}
+local anvil_kids_Storage__Bank = {"Folder", "Clovers", "IntValue", "Vault", anvil_kids_Storage__Bank__Vault, "Trim", "BrickColorValue"}
+local anvil_kids_Storage = {"ServerStorage", "Bank", anvil_kids_Storage__Bank}
+local storage = anvil_as_kids_sure(ServerStorage, anvil_kids_Storage, "ServerStorage as? Storage", "Storage", false)
+local bank = anvil_child_sure(storage, "Bank")
 local gold: number = 0
 
-rivet_tag_signal("Vault", "Part", true):Connect(rivet_thread("`on` at main.rivet:24", function(vault)
-	gold = gold + rivet_Vault_gold(vault)
+anvil_tag_signal("Vault", "Part", true):Connect(anvil_thread("`on` at main.av:24", function(vault)
+	gold = gold + anvil_Vault_gold(vault)
 end, true))
 
 return nil

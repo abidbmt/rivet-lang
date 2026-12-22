@@ -1,4 +1,4 @@
-restart.rivet:8:45: warning: `attributes` is never read
+restart.av:8:45: warning: `attributes` is never read
   8 | on game.ServerRestartScheduled |at, source, attributes| {
     |                                             ^^^^^^^^^^
    help: write `_` in its place

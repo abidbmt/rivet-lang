@@ -1,4 +1,4 @@
--- Screens on real Roblox, from tests/cases/screens.rivet's server part: a
+-- Screens on real Roblox, from tests/cases/screens.av's server part: a
 -- property that follows a var, a block remade when a list changes and when
 -- a block around it goes, rows kept while one item's field changes, and a
 -- saved struct sent to its player's client as `.mine`. tests/roblox/run.py
@@ -142,7 +142,7 @@ wait_for(function()
 	local options = Instance.new("DataStoreGetOptions")
 	options.UseCache = false
 	local _, info = store:GetAsync("player_9201", options)
-	return info == nil or info:GetMetadata().rivet_lock == nil
+	return info == nil or info:GetMetadata().anvil_lock == nil
 end, 20)
 sign:Destroy()
 print(if failed == 0 then "all passed" else `{failed} failed`)

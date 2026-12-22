@@ -2,8 +2,8 @@
 204
 6
 0
-whole-calls.rivet:2: math.floor of an infinity or NaN, which no int can hold
+whole-calls.av:2: math.floor of an infinity or NaN, which no int can hold
 stacktrace:
 [C] function error
-Rivet's own Luau function rivet_whole
-whole-calls.rivet:2
+Anvil's own Luau function anvil_whole
+whole-calls.av:2

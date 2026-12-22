@@ -1,4 +1,4 @@
-asset.rivet:43:17: warning: an Animation's id written where it plays
+asset.av:43:17: warning: an Animation's id written where it plays
   43 |                 Animation(Name: "WalkAnim", AnimationId: "rbxassetid://913402848")
      |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: name it once in an `asset struct`, `@id(...) name: Animation`, and play it by name

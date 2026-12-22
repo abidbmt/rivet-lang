@@ -4,10 +4,10 @@
 --   "a failure passed up": the second buy fails; what the top gets, as text.
 --   "unwrap a failure": the top takes the value out without looking; how it stops, and whose line
 --     the stop names.
--- A failure nobody looks at is a check before the run: Rivet's compiler, luau-analyze and
+-- A failure nobody looks at is a check before the run: Anvil's compiler, luau-analyze and
 -- TypeScript, in results.sh. "by hand" is plain Luau, in its two usual ways: a second return for
--- the error, and error() caught by pcall. Rivet's is what results.rivet compiles to at -O1, mounted
--- as RivetResults. Built and run by research/bench/results.sh.
+-- the error, and error() caught by pcall. Anvil's is what results.av compiles to at -O1, mounted
+-- as AnvilResults. Built and run by research/bench/results.sh.
 
 -- Lines before this one belong to the libraries: a stop says whose line it names.
 local FIRST_LINE = debug.info(1, "l")
@@ -76,10 +76,10 @@ add("by hand, error and pcall", function()
 	end
 end)
 
-add("Rivet", function()
-	local rivet = require(Packages.RivetResults)
-	return rivet.spend, function()
-		return rivet.why(9)
+add("Anvil", function()
+	local anvil = require(Packages.AnvilResults)
+	return anvil.spend, function()
+		return anvil.why(9)
 	end, nil
 end)
 

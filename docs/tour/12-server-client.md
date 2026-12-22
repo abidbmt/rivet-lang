@@ -1,12 +1,12 @@
 # 12. Server and client
 
-A Roblox game runs on the server and on each player's client. In Luau they are separate scripts that talk through RemoteEvents named by strings. In Rivet they are one program, and the compiler splits it.
+A Roblox game runs on the server and on each player's client. In Luau they are separate scripts that talk through RemoteEvents named by strings. In Anvil they are one program, and the compiler splits it.
 
 ## Which side
 
 The top level runs on the server. `client { }` runs on each player's client:
 
-```rivet
+```anvil
 print("the server starts")
 
 client {
@@ -17,7 +17,7 @@ client {
 
 `client let`, `client var` and `client fn` live on the client; `server fn` stays on the server. A `let` of a plain value, such as a number, a string or an enum case, is on both sides, and so is a list or struct written out of them, such as a weapon's moves, while no code changes it. A function with neither mark runs on whichever side calls it.
 
-```rivet
+```anvil
 let MAX_SPEED = 24
 
 client var boosted = false
@@ -32,7 +32,7 @@ client fn boost() {
 
 Using a name on the wrong side is a compile error, where Luau would give `nil` at run time:
 
-```rivet,fails
+```anvil,fails
 var round = 1
 
 client {
@@ -41,7 +41,7 @@ client {
 ```
 
 ```text
-main.rivet:4:11: error[side]: `round` lives on the server, and this runs on the client
+main.av:4:11: error[side]: `round` lives on the server, and this runs on the client
   4 |     print(round)
     |           ^^^^^
    help: give the client its own with `client let`, or send it in a client remote
@@ -49,11 +49,11 @@ main.rivet:4:11: error[side]: `round` lives on the server, and this runs on the 
 
 ## Remotes
 
-A remote is a function one side calls and the other runs. Rivet makes the RemoteEvent, and both ends are names the compiler checks, not strings.
+A remote is a function one side calls and the other runs. Anvil makes the RemoteEvent, and both ends are names the compiler checks, not strings.
 
 A `client remote fn` runs on a client. The server calls it with the player first, or with `.all` for every player. Here it sets a `client var` that a label on the player's screen shows:
 
-```rivet
+```anvil
 client var news = ""
 
 client remote fn say(text: string) {
@@ -67,7 +67,7 @@ on Players.entered |player| {
 
 A `server remote fn` runs on the server; a client calls it without its first value, the player who called:
 
-```rivet
+```anvil
 @limit(per_second: 4)
 server remote fn place_wall(player: Player, at: Vector3) {
     Part(
@@ -86,7 +86,7 @@ Before a line of the function runs, the server checks every value a client sent 
 
 And the client calls the server's remote as a function, its values checked by the compiler too:
 
-```rivet
+```anvil
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
@@ -107,7 +107,7 @@ Renaming a remote renames every call, since they are names, not strings. Calling
 
 A server remote can give back a value. The client waits for it with `await`:
 
-```rivet
+```anvil
 let PRICES = ["wall": 5, "tower": 20]
 
 server remote fn price_of(player: Player, item: string) -> int? {
@@ -124,9 +124,9 @@ A `client remote fn` gives back nothing: the server never waits on a client.
 
 ## State every client sees
 
-A `synced var` is the server's, and every client reads it as the server last sent it. The server changes it like any `var`, and Rivet sends each change once the code running now is done, only if it differs:
+A `synced var` is the server's, and every client reads it as the server last sent it. The server changes it like any `var`, and Anvil sends each change once the code running now is done, only if it differs:
 
-```rivet
+```anvil
 synced var round_left = 60
 
 client {

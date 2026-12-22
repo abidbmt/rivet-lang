@@ -1,6 +1,6 @@
 # Counts the forms real Luau is written in, across the collected projects: which statements, calls, tables,
 # closures, loops and operators people write, and how often, per 1,000 lines. Plan.md, research way 3: the forms
-# written most often should be the clearest and shortest in Rivet.
+# written most often should be the clearest and shortest in Anvil.
 #
 # Each file is read by Luau's own parser (luau-ast, from Luau 0.750, the release the tests run on), so a form is
 # counted from the syntax tree, not guessed from text. The files are the ones research/pains counted: the same
@@ -10,7 +10,7 @@
 # line: icon lists, translations, generated style rules).
 #
 # Run as: python3 forms.py /tmp/rc/heads out/forms.json        (about 5 minutes on 4 cores)
-# Needs luau-ast:  cmake --build ~/.cache/rivet-luau/0.750/build --target Luau.Ast.CLI   (after tools/build-luau.sh)
+# Needs luau-ast:  cmake --build ~/.cache/anvil-luau/0.750/build --target Luau.Ast.CLI   (after tools/build-luau.sh)
 import hashlib, json, os, subprocess, sys
 from collections import Counter, defaultdict
 from multiprocessing import Pool
@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(here, '..', 'pains'))
 from pains import SKIP_DIRS, TEST_PATH            # noqa: E402
 from code import strip_luau, license_of          # noqa: E402
 
-LUAU_AST = os.environ.get('LUAU_AST', os.path.expanduser('~/.cache/rivet-luau/0.750/build/luau-ast'))
+LUAU_AST = os.environ.get('LUAU_AST', os.path.expanduser('~/.cache/anvil-luau/0.750/build/luau-ast'))
 
 LUAU_LIBS = {'math', 'string', 'table', 'task', 'coroutine', 'buffer', 'bit32', 'utf8', 'os', 'debug', 'vector'}
 DATATYPES = {'Vector3', 'Vector2', 'CFrame', 'Color3', 'UDim', 'UDim2', 'Instance', 'TweenInfo', 'Ray', 'Region3',

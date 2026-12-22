@@ -1,6 +1,6 @@
-//! How Rivet text is read, checked three ways (plan.md, step 3):
+//! How Anvil text is read, checked three ways (plan.md, step 3):
 //!
-//! - The grammar, compiler/grammar/rivet.y, builds in bison with no conflict,
+//! - The grammar, compiler/grammar/anvil.y, builds in bison with no conflict,
 //!   so it has no ambiguity.
 //! - Bison's recognizer and the compiler's parser accept exactly the same
 //!   programs: every file we have, every language.md sample, every generated
@@ -15,11 +15,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use rivet::source::Span;
-use rivet::syntax::lexer::{Tok, Token, lex};
-use rivet::syntax::parser::parse_tokens;
-use rivet::syntax::print::print;
-use rivet::syntax::{parse, tree::Tree};
+use anvil::source::Span;
+use anvil::syntax::lexer::{Tok, Token, lex};
+use anvil::syntax::parser::parse_tokens;
+use anvil::syntax::print::print;
+use anvil::syntax::{parse, tree::Tree};
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -39,7 +39,7 @@ fn files(dir: &str, must_parse: bool) -> Vec<Program> {
     let mut paths: Vec<PathBuf> = std::fs::read_dir(repo().join(dir))
         .unwrap()
         .map(|e| e.unwrap().path())
-        .filter(|p| p.extension().is_some_and(|e| e == "rivet"))
+        .filter(|p| p.extension().is_some_and(|e| e == "av"))
         .collect();
     paths.sort();
     paths
@@ -52,14 +52,14 @@ fn files(dir: &str, must_parse: bool) -> Vec<Program> {
         .collect()
 }
 
-/// Every ```rivet block in language.md, built and planned.
+/// Every ```anvil block in language.md, built and planned.
 fn language_md() -> Vec<Program> {
     let sheet = std::fs::read_to_string(repo().join("language.md")).unwrap();
     let mut out = Vec::new();
     let mut block: Option<(usize, String)> = None;
     for (i, line) in sheet.lines().enumerate() {
         match &mut block {
-            None if line == "```rivet" => block = Some((i + 2, String::new())),
+            None if line == "```anvil" => block = Some((i + 2, String::new())),
             Some((start, text)) if line == "```" => {
                 out.push(Program {
                     label: format!("language.md:{start}"),
@@ -439,21 +439,21 @@ fn every_file_and_sample_prints_and_reads_back() {
 
 // ---- The grammar ----
 
-/// Builds the recognizer from rivet.y, failing on any conflict or warning.
+/// Builds the recognizer from anvil.y, failing on any conflict or warning.
 fn recognizer() -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("grammar");
     std::fs::create_dir_all(&dir).unwrap();
-    let c = dir.join("rivet.tab.c");
-    let bin = dir.join("rivet-recognize");
+    let c = dir.join("anvil.tab.c");
+    let bin = dir.join("anvil-recognize");
     let out = Command::new("bison")
         .args(["-Wall", "-Werror", "-o"])
         .arg(&c)
-        .arg(repo().join("compiler/grammar/rivet.y"))
+        .arg(repo().join("compiler/grammar/anvil.y"))
         .output()
         .expect("the grammar test needs bison 3.8 on the path (apt-get install bison)");
     assert!(
         out.status.success() && out.stderr.is_empty(),
-        "bison finds a problem in rivet.y:\n{}",
+        "bison finds a problem in anvil.y:\n{}",
         String::from_utf8_lossy(&out.stderr)
     );
     let out = Command::new("cc")
@@ -560,14 +560,14 @@ fn grammar_has_no_conflict_and_agrees_with_the_parser() {
     // Every core takes the next program, longest first, and reads it with a
     // recognizer of its own: on one core this took three minutes.
     programs.sort_by_key(|p| std::cmp::Reverse(p.text.len()));
-    // CI shares the programs out among jobs too: RIVET_GRAMMAR_SHARD=2/3
+    // CI shares the programs out among jobs too: ANVIL_GRAMMAR_SHARD=2/3
     // reads the second of every three. Unset, every program is read.
-    if let Ok(shard) = std::env::var("RIVET_GRAMMAR_SHARD") {
+    if let Ok(shard) = std::env::var("ANVIL_GRAMMAR_SHARD") {
         let (k, n) = shard
             .split_once('/')
             .and_then(|(k, n)| Some((k.parse::<usize>().ok()?, n.parse::<usize>().ok()?)))
             .filter(|&(k, n)| k >= 1 && k <= n)
-            .expect("RIVET_GRAMMAR_SHARD is k/n, such as 2/3");
+            .expect("ANVIL_GRAMMAR_SHARD is k/n, such as 2/3");
         programs = programs
             .into_iter()
             .enumerate()

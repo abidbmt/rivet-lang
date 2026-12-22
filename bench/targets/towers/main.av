@@ -1,0 +1,121 @@
+let COUNT = 50000
+let TOWERS = 200
+let RANGE = 30
+let STEPS = 20
+let RUNS = 5
+let EDGE = 500
+
+struct Mob {
+    position: Vector3
+    velocity: Vector3
+}
+
+let mobs: [Mob] = []
+let SIDE = 2 * EDGE // RANGE + 3
+
+let towers: [Vector3] = []
+let reach: [[int]] = []
+let best: [int] = []
+let nearest: [number] = []
+var hits = 0
+var chosen = 0
+
+fn cell(x: number) -> int {
+    math.floor((x + EDGE) / RANGE) + 1
+}
+
+for _ in 1..SIDE * SIDE {
+    let list: [int] = []
+    reach.push(list)
+}
+
+for t in 1..TOWERS {
+    let at = Vector3(t * 53 % 1000 - 500, 0, t * 79 % 1000 - 500)
+    towers.push(at)
+    best.push(0)
+    nearest.push(0)
+
+    for x in cell(at.X - RANGE)..cell(at.X + RANGE) {
+        for z in cell(at.Z - RANGE)..cell(at.Z + RANGE) {
+            reach[x * SIDE + z + 1].push(t)
+        }
+    }
+}
+
+fn step(dt: number) {
+    for t in 1..TOWERS {
+        best[t] = 0
+        nearest[t] = RANGE * RANGE
+    }
+
+    var k = 0
+
+    for mob in mobs {
+        k += 1
+        mob.position += mob.velocity * dt
+        let p = mob.position
+
+        if math.abs(p.X) > EDGE {
+            mob.velocity = Vector3(-mob.velocity.X, 0, mob.velocity.Z)
+        }
+
+        if math.abs(p.Z) > EDGE {
+            mob.velocity = Vector3(mob.velocity.X, 0, -mob.velocity.Z)
+        }
+
+        for t in reach[cell(p.X) * SIDE + cell(p.Z) + 1] {
+            let dx = p.X - towers[t].X
+            let dz = p.Z - towers[t].Z
+            let d = dx * dx + dz * dz
+
+            if d < nearest[t] or d == nearest[t] and best[t] == 0 {
+                nearest[t] = d
+                best[t] = k
+            }
+        }
+    }
+
+    for t in 1..TOWERS {
+        if best[t] > 0 {
+            hits += 1
+            chosen += best[t]
+        }
+    }
+}
+
+fn middle(times: [number]) -> number {
+    times.sort(|a, b| a < b)
+
+    times[(times.len() + 1) // 2]
+}
+
+let times: [number] = []
+
+for _ in 1..RUNS {
+    mobs.clear()
+
+    for k in 1..COUNT {
+        mobs.push(Mob(
+            position: Vector3(k * 37 % 1000 - 500, 0, k * 91 % 1000 - 500),
+            velocity: Vector3((k % 7 - 3) * 4, 0, (k % 5 - 2) * 4),
+        ))
+    }
+
+    hits = 0
+    chosen = 0
+    let started = os.clock()
+
+    for _ in 1..STEPS {
+        step(1 / 60)
+    }
+
+    times.push((os.clock() - started) / STEPS)
+}
+
+var spot = 0
+
+for mob in mobs {
+    spot += math.floor(mob.position.X * 16) + math.floor(mob.position.Z * 16)
+}
+
+print("{math.floor(middle(times) * 1000000 + 0.5) / 1000} ms a step, anvil: hits {hits}, chosen {chosen}, spot {spot}")

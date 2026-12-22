@@ -11,17 +11,17 @@ probe | by hand: Raycast | an area bodies walk into (CanQuery true), 15 out: met
 probe | by hand: Raycast | the same area, CanQuery false: met | Target's UpperTorso, 49.50 studs out
 probe | by hand: Raycast | nothing ahead: met | nothing
 server | all | a fixed loop | 9040.15 us
-probe | Rivet | a body 50 out: met | Target's UpperTorso, 49.50 studs out
-probe | Rivet | a wall 20 out, the body behind it: met | Wall, 19.50 studs out
-probe | Rivet | an area bodies walk into (CanQuery true), 15 out: met | Area, 13.00 studs out
-probe | Rivet | the same area, CanQuery false: met | Target's UpperTorso, 49.50 studs out
-probe | Rivet | nothing ahead: met | nothing
+probe | Anvil | a body 50 out: met | Target's UpperTorso, 49.50 studs out
+probe | Anvil | a wall 20 out, the body behind it: met | Wall, 19.50 studs out
+probe | Anvil | an area bodies walk into (CanQuery true), 15 out: met | Area, 13.00 studs out
+probe | Anvil | the same area, CanQuery false: met | Target's UpperTorso, 49.50 studs out
+probe | Anvil | nothing ahead: met | nothing
 server | all | a fixed loop | 9286.77 us
-probe | Rivet | a body 50 out: met | Target's UpperTorso, 49.50 studs out
-probe | Rivet | a wall 20 out, the body behind it: met | Wall, 19.50 studs out
-probe | Rivet | an area bodies walk into (CanQuery true), 15 out: met | Area, 13.00 studs out
-probe | Rivet | the same area, CanQuery false: met | Target's UpperTorso, 49.50 studs out
-probe | Rivet | nothing ahead: met | nothing
+probe | Anvil | a body 50 out: met | Target's UpperTorso, 49.50 studs out
+probe | Anvil | a wall 20 out, the body behind it: met | Wall, 19.50 studs out
+probe | Anvil | an area bodies walk into (CanQuery true), 15 out: met | Area, 13.00 studs out
+probe | Anvil | the same area, CanQuery false: met | Target's UpperTorso, 49.50 studs out
+probe | Anvil | nothing ahead: met | nothing
 server | all | a fixed loop | 8838.99 us
 probe | tracer | a body 50 out: met | Target's UpperTorso, 49.50 studs out
 probe | tracer | a wall 20 out, the body behind it: met | Wall, 19.50 studs out
@@ -73,8 +73,8 @@ probe | zycore: rapidFire | nothing ahead: met | nothing
 server | all | a fixed loop | 8956.16 us
 time | by hand: Raycast | a ray that meets a body 50 out | 0.9399 us
 time | by hand: Raycast | a ray that meets nothing | 0.5900 us
-time | Rivet | a ray that meets a body 50 out | 1.9900 us
-time | Rivet | a ray that meets nothing | 0.8000 us
+time | Anvil | a ray that meets a body 50 out | 1.9900 us
+time | Anvil | a ray that meets nothing | 0.8000 us
 time | tracer | a ray that meets a body 50 out | 2.2501 us
 time | tracer | a ray that meets nothing | 1.7500 us
 time | Nevermore Raycaster | a ray that meets a body 50 out | 1.6000 us
@@ -87,8 +87,8 @@ time | zycore: rapidFire | a ray that meets nothing | 1.2399 us
 server | all | a fixed loop | 8690.80 us
 time | by hand: Raycast | a ray that meets a body 50 out | 0.9800 us
 time | by hand: Raycast | a ray that meets nothing | 0.9800 us
-time | Rivet | a ray that meets a body 50 out | 2.2000 us
-time | Rivet | a ray that meets nothing | 0.7900 us
+time | Anvil | a ray that meets a body 50 out | 2.2000 us
+time | Anvil | a ray that meets nothing | 0.7900 us
 time | tracer | a ray that meets a body 50 out | 2.3000 us
 time | tracer | a ray that meets nothing | 1.8100 us
 time | Nevermore Raycaster | a ray that meets a body 50 out | 1.6200 us
@@ -101,8 +101,8 @@ time | zycore: rapidFire | a ray that meets nothing | 1.2300 us
 server | all | a fixed loop | 8659.96 us
 time | by hand: Raycast | a ray that meets a body 50 out | 0.9700 us
 time | by hand: Raycast | a ray that meets nothing | 0.6000 us
-time | Rivet | a ray that meets a body 50 out | 2.0000 us
-time | Rivet | a ray that meets nothing | 0.7700 us
+time | Anvil | a ray that meets a body 50 out | 2.0000 us
+time | Anvil | a ray that meets nothing | 0.7700 us
 time | tracer | a ray that meets a body 50 out | 2.2200 us
 time | tracer | a ray that meets nothing | 1.7400 us
 time | Nevermore Raycaster | a ray that meets a body 50 out | 1.5900 us
@@ -115,8 +115,8 @@ time | zycore: rapidFire | a ray that meets nothing | 1.2400 us
 server | all | a fixed loop | 8824.37 us
 time | by hand: Raycast | a ray that meets a body 50 out | 0.9998 us
 time | by hand: Raycast | a ray that meets nothing | 0.6300 us
-time | Rivet | a ray that meets a body 50 out | 2.0146 us
-time | Rivet | a ray that meets nothing | 0.7900 us
+time | Anvil | a ray that meets a body 50 out | 2.0146 us
+time | Anvil | a ray that meets nothing | 0.7900 us
 time | tracer | a ray that meets a body 50 out | 2.2200 us
 time | tracer | a ray that meets nothing | 1.7299 us
 time | Nevermore Raycaster | a ray that meets a body 50 out | 1.6000 us
@@ -129,8 +129,8 @@ time | zycore: rapidFire | a ray that meets nothing | 1.2200 us
 server | all | a fixed loop | 9337.38 us
 time | by hand: Raycast | a ray that meets a body 50 out | 0.9299 us
 time | by hand: Raycast | a ray that meets nothing | 0.6100 us
-time | Rivet | a ray that meets a body 50 out | 2.1199 us
-time | Rivet | a ray that meets nothing | 0.8100 us
+time | Anvil | a ray that meets a body 50 out | 2.1199 us
+time | Anvil | a ray that meets nothing | 0.8100 us
 time | tracer | a ray that meets a body 50 out | 2.3299 us
 time | tracer | a ray that meets nothing | 1.9500 us
 time | Nevermore Raycaster | a ray that meets a body 50 out | 1.6501 us

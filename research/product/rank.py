@@ -1,4 +1,4 @@
-"""Ranks what Rivet is missing, as research/pains/rank.py ranks the pains: each measure gives a
+"""Ranks what Anvil is missing, as research/pains/rank.py ranks the pains: each measure gives a
 place, as a fraction (1 is first, 0 is last; ties share the mean of their places), and an item's
 score is the mean of its places. Writes ranking.md and out/ranking.json.
 
@@ -26,9 +26,9 @@ import own  # noqa: E402
 
 # What the owner had to ask for, though every toolchain ships it.
 OWNER = {
-    'P1': 'asked for `rivet setup` (2026-12-15)',
+    'P1': 'asked for `anvil setup` (2026-12-15)',
     'P2': '"It would be nice if i could just run an update command" (2026-12-15)',
-    'P6': 'asked for `rivet new` (2026-12-15)',
+    'P6': 'asked for `anvil new` (2026-12-15)',
 }
 
 
@@ -55,11 +55,11 @@ def places(values):
 
 
 def rank(rows, measures):
-    """Ranks the rows Rivet has not built; built ones, and those with a written reason why not, are
+    """Ranks the rows Anvil has not built; built ones, and those with a written reason why not, are
     listed after, unranked."""
     done = ('built', 'not')
-    built = [r for r in rows if r['rivet'].startswith(done)]
-    rows = [r for r in rows if not r['rivet'].startswith(done)]
+    built = [r for r in rows if r['anvil'].startswith(done)]
+    rows = [r for r in rows if not r['anvil'].startswith(done)]
     p = {m: places({r['id']: r[m] for r in rows}) for m in measures}
     for r in rows:
         got = [p[m][r['id']] for m in measures if r['id'] in p[m]]
@@ -70,7 +70,7 @@ def rank(rows, measures):
     for i, r in enumerate(rows):
         r['rank'] = i + 1
     for r in built:
-        r['rank'], r['score'] = status(r['rivet']), None
+        r['rank'], r['score'] = status(r['anvil']), None
     return rows + built
 
 
@@ -88,7 +88,7 @@ def products():
         topics = DEVFORUM[it['id']]
         missing = [t for t in topics if t not in likes]
         assert not missing, (it['id'], missing)
-        rows.append(dict(id=it['id'], area=it['area'], name=it['name'], rivet=it['rivet'],
+        rows.append(dict(id=it['id'], area=it['area'], name=it['name'], anvil=it['anvil'],
                          standard=share(it['std']), built=None if keep is None else len(keep),
                          asked=sum(likes[t][0] for t in topics), topics=len(topics),
                          std=it['std'], owner=OWNER.get(it['id'])))
@@ -110,7 +110,7 @@ def language():
                 uses = sum(p['names'].get(n, 0) for p in forms.values() for n in f['luau'])
                 rate = uses / lines * 1000
                 projects = sum(1 for p in forms.values() if any(n in p['names'] for n in f['luau'])) / len(forms)
-        rows.append(dict(id=f['id'], name=f['name'], rivet=f['rivet'],
+        rows.append(dict(id=f['id'], name=f['name'], anvil=f['anvil'],
                          standard=None if f['std'] is None else share(f['std']),
                          roblox=rate, roblox_projects=projects, ours=f['own'], std=f['std'],
                          before=f.get('before'), where=f.get('where')))
@@ -135,37 +135,37 @@ def main():
     prod = products()
     lang, n_forms, n_lines = language()
     json.dump(dict(products=prod, language=lang), open(os.path.join(here, 'out/ranking.json'), 'w'), indent=1)
-    L = ['# What Rivet is missing, ranked', '',
+    L = ['# What Anvil is missing, ranked', '',
          'Written by `rank.py`. How each number is made is in [README.md](README.md). '
          'Each measure gives a place from 1 (first) to 0 (last); the score is the mean of the places. '
-         'Items Rivet has built, and those with a written reason why not ("not"), are listed but are not gaps.', '',
-         '## The product: getting, learning, writing, running and shipping Rivet', '',
+         'Items Anvil has built, and those with a written reason why not ("not"), are listed but are not gaps.', '',
+         '## The product: getting, learning, writing, running and shipping Anvil', '',
          '"Standard" is the share of the ten reference toolchains that ship the item (✓ ships it, ½ part, · not, — not Roblox\'s). '
          '"Built" counts the collected Roblox projects made to do it, out of 1,046. '
          '"Asked" is the likes on the DevForum top topics that ask for it, out of 3,395 topics.', '',
-         '| Rank | Item | Rivet today | Standard | Built | Asked (topics) | Score | ' + ' | '.join(TOOLCHAINS) + ' |',
+         '| Rank | Item | Anvil today | Standard | Built | Asked (topics) | Score | ' + ' | '.join(TOOLCHAINS) + ' |',
          '|---|---|---|---|---|---|---|' + '---|' * len(TOOLCHAINS)]
     for r in prod:
         owner = ' **The owner asked.**' if r['owner'] else ''
-        L.append(f"| {r['rank']} | {r['id']}. {r['name']}{owner} | {status(r['rivet'])} | {f(r['standard'])} | "
+        L.append(f"| {r['rank']} | {r['id']}. {r['name']}{owner} | {status(r['anvil'])} | {f(r['standard'])} | "
                  f"{f(r['built'])} | {r['asked']} ({r['topics']}) | {f(r['score'])} | {cells(r['std'], TOOLCHAINS)} |")
     L += ['', '## The language', '',
           f'"Standard" is the share of eight languages that have the feature. "Roblox" is the Luau that does its job in the '
           f'collected code, per 1,000 lines, over {n_forms} projects and {n_lines:,} lines, with the share of projects that use it. '
           f'"Ours" counts the places our games and ports do it by hand ({own.n_lines:,} lines). — is a measure that does not apply. '
-          'A feature Rivet has built is listed last, unranked.', '',
-          '| Rank | Feature | Rivet today | Standard | Roblox per 1,000 lines (projects) | Ours | Score | ' + ' | '.join(LANGS) + ' |',
+          'A feature Anvil has built is listed last, unranked.', '',
+          '| Rank | Feature | Anvil today | Standard | Roblox per 1,000 lines (projects) | Ours | Score | ' + ' | '.join(LANGS) + ' |',
           '|---|---|---|---|---|---|---|' + '---|' * len(LANGS)]
     for r in lang:
         rb = '—' if r['roblox'] is None else f"{r['roblox']:.2f} ({100 * r['roblox_projects']:.0f}%)"
-        L.append(f"| {r['rank']} | {r['id']}. {r['name']} | {status(r['rivet'])} | {f(r['standard'])} | {rb} | "
+        L.append(f"| {r['rank']} | {r['id']}. {r['name']} | {status(r['anvil'])} | {f(r['standard'])} | {rb} | "
                  f"{f(r['ours'])} | {f(r['score'])} | {cells(r['std'], LANGS)} |")
-    L += ['', '## What Rivet has of each', '']
+    L += ['', '## What Anvil has of each', '']
     for r in prod:
-        L.append(f"- **{r['id']}. {r['name']}**: {r['rivet']}")
+        L.append(f"- **{r['id']}. {r['name']}**: {r['anvil']}")
     L.append('')
     for r in lang:
-        L.append(f"- **{r['id']}. {r['name']}**: {r['rivet']}")
+        L.append(f"- **{r['id']}. {r['name']}**: {r['anvil']}")
     L += ['', '## Precision', '',
           'What each pattern matched and what was kept after reading it (verdicts.py). The projects for P7 are every '
           'project kinds.py marks as a Studio plugin, so nothing was matched by a pattern; P23 is not counted (README.md, "Limits").', '',
@@ -183,7 +183,7 @@ def main():
           'Where our games do by hand what a missing feature does.', '']
     for r in sorted(lang, key=lambda r: int(r['id'][1:])):
         if r['before']:
-            L += [f"{r['id']}. {r['name']}: `{r['where']}`", '', '```rivet', r['before'], '```', '']
+            L += [f"{r['id']}. {r['name']}: `{r['where']}`", '', '```anvil', r['before'], '```', '']
     open(os.path.join(here, 'ranking.md'), 'w').write('\n'.join(L).rstrip() + '\n')
 
 

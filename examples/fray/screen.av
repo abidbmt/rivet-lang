@@ -1,0 +1,431 @@
+use moves.{Weapon, DODGE_COST, DODGE_SPEED, face_of, toward}
+use fighters.{HEALTH, STAMINA, Act}
+use field.{Side}
+use look.{PANEL, LIGHT, DIM, GOLD, HURT, STAMINA_GREEN, side_color, side_name}
+use battle.{Stage, Row, Warrior, battle, board, feed, ask, choose}
+use draw.{guess, unguess}
+use anvil.note.{note}
+use anvil.time.{clock_to}
+
+client input struct Controls {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Strike")
+    light: bool
+
+    @keys(.E, .ButtonR1, touch: "Heavy")
+    heavy: bool
+
+    @keys(.MouseRightButton, .ButtonL2, touch: "Block")
+    block: bool
+
+    @keys(.Q, .ButtonB, touch: "Dodge")
+    dodge: bool
+
+    @keys(.Tab, .ButtonSelect, touch: "Board")
+    board: bool
+
+    @keys(.One, .DPadUp, touch: nil)
+    sword: bool
+
+    @keys(.Two, .DPadRight, touch: nil)
+    greataxe: bool
+
+    @keys(.Three, .DPadDown, touch: nil)
+    spear: bool
+
+    @keys(.Four, .DPadLeft, touch: nil)
+    daggers: bool
+}
+
+client var board_open = false
+
+client fn fighting() -> bool {
+    Warrior.mine.wire != 0
+}
+
+client fn left_of(side: Side) -> int {
+    if side == .Stags { battle.stags_left + battle.stags_up } else { battle.boars_left + battle.boars_up }
+}
+
+client fn top_text() -> string {
+    match battle.stage {
+        Mustering => "The battle starts in {clock_to(battle.ends)}"
+        Fighting => clock_to(battle.ends)
+        Over => if let side = battle.winner { "The {side_name(side)} hold the field" } else { "Neither side holds the field" }
+    }
+}
+
+client fn waiting_text() -> string {
+    if battle.stage == .Mustering {
+        "Pick your weapon: 1 to 4"
+    } else if battle.stage == .Fighting {
+        "You go in with the next wave. Pick your weapon: 1 to 4"
+    } else if battle.best != "" {
+        "Best fighter: {battle.best}"
+    } else {
+        ""
+    }
+}
+
+-- A side's count, with a bar of what it has left.
+client fn side_count(side: Side, x: number) -> Frame {
+    Frame(
+        Position: UDim2(x, 0, 0, 0),
+        Size: UDim2(0.5, -8, 1, 0),
+        BackgroundTransparency: 1,
+    ) {
+        TextLabel(
+            Text: "{side_name(side)}  {left_of(side)}",
+            Size: UDim2(1, 0, 1, 0),
+            BackgroundTransparency: 1,
+            TextColor3: side_color(side),
+            TextStrokeTransparency: 0.4,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+            TextXAlignment: if side == .Stags { Enum.TextXAlignment.Right } else { Enum.TextXAlignment.Left },
+        )
+    }
+}
+
+client fn bar(value: number, most: number, color: Color3, y: number, label: string) -> Frame {
+    Frame(
+        AnchorPoint: Vector2(0.5, 1),
+        Position: UDim2(0.5, 0, 1, y),
+        Size: UDim2(0, 320, 0, 16),
+        BackgroundColor3: PANEL,
+        BackgroundTransparency: 0.3,
+    ) {
+        UICorner(CornerRadius: UDim(0, 6))
+
+        Frame(
+            Size: UDim2(math.clamp(value / most, 0, 1), 0, 1, 0),
+            BackgroundColor3: color,
+        ) {
+            UICorner(CornerRadius: UDim(0, 6))
+        }
+
+        TextLabel(
+            Text: label,
+            Size: UDim2(1, 0, 1, 0),
+            BackgroundTransparency: 1,
+            TextColor3: LIGHT,
+            TextStrokeTransparency: 0.5,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+        )
+    }
+}
+
+client fn weapon_button(weapon: Weapon, n: int) -> TextButton {
+    let button = TextButton(
+        Text: "{n}  {weapon}",
+        Size: UDim2(0, 150, 0, 44),
+        BackgroundColor3: if Warrior.mine.pick == weapon { GOLD } else { PANEL },
+        TextColor3: if Warrior.mine.pick == weapon { PANEL } else { LIGHT },
+        TextScaled: true,
+        Font: .BuilderSansBold,
+    ) {
+        UICorner(CornerRadius: UDim(0, 8))
+    }
+
+    on button.Activated {
+        choose(weapon)
+    }
+
+    button
+}
+
+client fn board_row(row: Row) -> Frame {
+    Frame(Size: UDim2(1, 0, 0, 28), BackgroundTransparency: 1) {
+        TextLabel(
+            Text: "{row.name}",
+            Size: UDim2(0.45, 0, 1, 0),
+            BackgroundTransparency: 1,
+            TextColor3: side_color(row.side),
+            TextScaled: true,
+            Font: .BuilderSansBold,
+            TextXAlignment: .Left,
+        )
+
+        TextLabel(
+            Text: "{row.weapon}",
+            Position: UDim2(0.45, 0, 0, 0),
+            Size: UDim2(0.25, 0, 1, 0),
+            BackgroundTransparency: 1,
+            TextColor3: DIM,
+            TextScaled: true,
+            Font: .BuilderSans,
+        )
+
+        TextLabel(
+            Text: "{row.takedowns} / {row.falls}",
+            Position: UDim2(0.7, 0, 0, 0),
+            Size: UDim2(0.3, 0, 1, 0),
+            BackgroundTransparency: 1,
+            TextColor3: LIGHT,
+            TextScaled: true,
+            Font: .BuilderSans,
+        )
+    }
+}
+
+client fn press(what: Act) {
+    if fighting() {
+        ask(what)
+    }
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Fray", ResetOnSpawn: false, IgnoreGuiInset: false, Parent: gui) {
+        TextLabel(
+            Text: top_text(),
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 8),
+            Size: UDim2(0, 420, 0, 34),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.35,
+            TextColor3: LIGHT,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+
+        Frame(
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 46),
+            Size: UDim2(0, 420, 0, 28),
+            BackgroundTransparency: 1,
+            Visible: battle.stage != .Mustering,
+        ) {
+            side_count(.Stags, 0)
+            side_count(.Boars, 0.5)
+        }
+
+        TextLabel(
+            Text: if let side = Warrior.mine.side { "You fight for the {side_name(side)}" } else { "" },
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 78),
+            Size: UDim2(0, 300, 0, 22),
+            BackgroundTransparency: 1,
+            TextColor3: if let side = Warrior.mine.side { side_color(side) } else { LIGHT },
+            TextStrokeTransparency: 0.5,
+            TextScaled: true,
+            Font: .BuilderSans,
+        )
+
+        -- The feed of falls, top right.
+        Frame(
+            AnchorPoint: Vector2(1, 0),
+            Position: UDim2(1, -10, 0, 10),
+            Size: UDim2(0, 320, 0, 150),
+            BackgroundTransparency: 1,
+        ) {
+            UIListLayout(Padding: UDim(0, 2))
+
+            for line in feed {
+                TextLabel(
+                    Text: line,
+                    Size: UDim2(1, 0, 0, 24),
+                    BackgroundColor3: PANEL,
+                    BackgroundTransparency: 0.45,
+                    TextColor3: LIGHT,
+                    TextScaled: true,
+                    Font: .BuilderSans,
+                    TextXAlignment: .Right,
+                )
+            }
+        }
+
+        -- What I have: health, stamina, my weapon and where I am in my combo.
+        Frame(
+            Size: UDim2(1, 0, 1, 0),
+            BackgroundTransparency: 1,
+            Visible: fighting(),
+        ) {
+            bar(Warrior.mine.hp, HEALTH, HURT, -64, "{Warrior.mine.hp}")
+            bar(Warrior.mine.stamina, STAMINA, STAMINA_GREEN, -42, "stamina")
+
+            TextLabel(
+                Text: "{Warrior.mine.pick}  ·  combo {Warrior.mine.combo} of {Warrior.mine.pick.set().lights.len()}",
+                AnchorPoint: Vector2(0.5, 1),
+                Position: UDim2(0.5, 0, 1, -86),
+                Size: UDim2(0, 320, 0, 22),
+                BackgroundTransparency: 1,
+                TextColor3: LIGHT,
+                TextStrokeTransparency: 0.4,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
+
+            TextLabel(
+                Text: "Click: strike   E: heavy   Right click: block   Q: dodge",
+                AnchorPoint: Vector2(0.5, 1),
+                Position: UDim2(0.5, 0, 1, -16),
+                Size: UDim2(0, 420, 0, 18),
+                BackgroundTransparency: 1,
+                TextColor3: DIM,
+                TextScaled: true,
+                Font: .BuilderSans,
+                Visible: UserInputService.PreferredInput == .KeyboardAndMouse,
+            )
+
+            Frame(
+                AnchorPoint: Vector2(0.5, 0.5),
+                Position: UDim2(0.5, 0, 0.5, 0),
+                Size: UDim2(0, 6, 0, 6),
+                BackgroundColor3: LIGHT,
+            ) {
+                UICorner(CornerRadius: UDim(1, 0))
+            }
+        }
+
+        -- Waiting: the weapon pick.
+        Frame(
+            AnchorPoint: Vector2(0.5, 1),
+            Position: UDim2(0.5, 0, 1, -24),
+            Size: UDim2(0, 640, 0, 120),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.25,
+            Visible: not fighting(),
+        ) {
+            UICorner(CornerRadius: UDim(0, 10))
+
+            TextLabel(
+                Text: waiting_text(),
+                Position: UDim2(0, 12, 0, 8),
+                Size: UDim2(1, -24, 0, 26),
+                BackgroundTransparency: 1,
+                TextColor3: LIGHT,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
+
+            Frame(
+                Position: UDim2(0, 12, 0, 40),
+                Size: UDim2(1, -24, 0, 44),
+                BackgroundTransparency: 1,
+            ) {
+                UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6))
+                weapon_button(.Sword, 1)
+                weapon_button(.Greataxe, 2)
+                weapon_button(.Spear, 3)
+                weapon_button(.Daggers, 4)
+            }
+
+            TextLabel(
+                Text: Warrior.mine.pick.told(),
+                Position: UDim2(0, 12, 0, 90),
+                Size: UDim2(1, -24, 0, 22),
+                BackgroundTransparency: 1,
+                TextColor3: DIM,
+                TextScaled: true,
+                Font: .BuilderSans,
+            )
+        }
+
+        -- The board, on Tab.
+        Frame(
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2(0.5, 0, 0.5, 0),
+            Size: UDim2(0, 460, 0, 360),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.15,
+            Visible: board_open or battle.stage == .Over,
+        ) {
+            UICorner(CornerRadius: UDim(0, 10))
+            UIPadding(PaddingTop: UDim(0, 10), PaddingLeft: UDim(0, 14), PaddingRight: UDim(0, 14))
+
+            Frame(Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1) {
+                UIListLayout(Padding: UDim(0, 2))
+
+                TextLabel(
+                    Text: "Takedowns / falls",
+                    Size: UDim2(1, 0, 0, 26),
+                    BackgroundTransparency: 1,
+                    TextColor3: GOLD,
+                    TextScaled: true,
+                    Font: .BuilderSansBold,
+                )
+
+                for row in board {
+                    board_row(row)
+                }
+            }
+        }
+
+        TextLabel(
+            Text: note,
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2(0.5, 0, 0.3, 0),
+            Size: UDim2(0, 520, 0, 40),
+            BackgroundTransparency: 1,
+            TextColor3: GOLD,
+            TextStrokeTransparency: 0.3,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+            Visible: note != "",
+        )
+    }
+
+    on Controls.light.Pressed {
+        if fighting() {
+            guess(false)
+        }
+
+        press(.Light)
+    }
+
+    on Controls.heavy.Pressed {
+        if fighting() {
+            guess(true)
+        }
+
+        press(.Heavy)
+    }
+
+    on Controls.block.Pressed {
+        unguess()
+        press(.Block)
+    }
+
+    on Controls.block.Released {
+        press(.Lower)
+    }
+
+    on Controls.dodge.Pressed {
+        let body = me.Character ?? return
+
+        if not fighting() or Warrior.mine.stamina < DODGE_COST {
+            return
+        }
+
+        let root = body.HumanoidRootPart
+        let moving = body.Humanoid.MoveDirection
+        let way = if moving.Magnitude > 0.1 { moving.Unit } else { -toward(face_of(root.CFrame.LookVector), 0) }
+        root.AssemblyLinearVelocity = way * DODGE_SPEED + Vector3(0, 6, 0)
+        press(.Dodge(way: way))
+    }
+
+    on Controls.board.Pressed {
+        board_open = not board_open
+    }
+
+    on Controls.sword.Pressed {
+        choose(.Sword)
+    }
+
+    on Controls.greataxe.Pressed {
+        choose(.Greataxe)
+    }
+
+    on Controls.spear.Pressed {
+        choose(.Spear)
+    }
+
+    on Controls.daggers.Pressed {
+        choose(.Daggers)
+    }
+}

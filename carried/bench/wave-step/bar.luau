@@ -2,13 +2,13 @@
 -- Sharing, branch F, one owner with a key into a pool: main's bar with what F's meaning changes, written by
 -- sketch/stages/1-wave-step/sharing/f/runs/bar_f.py, which says what each change is. A building is moved into the
 -- pool and marked with it; a key is the building; `buildings[key]` stops once it is removed, `get` gives absent.
--- The bar of limit 3 for stage 1, the wave round's step (../step.rivet): the Luau a careful writer
+-- The bar of limit 3 for stage 1, the wave round's step (../step.av): the Luau a careful writer
 -- would write for the same game by hand, with the same meaning as limit 1 asks: the checks the
 -- compiler writes, each written as carefully optimized Luau would write it, stopping with the same
 -- message and the same state. Checks the compiler writes on a value that can never fail them are
 -- left out: a constant written in the file (`RANGE`), and the bounds of a place that is only read.
 -- Outside the timed step every check the compiler writes is kept, but its second test of `wave + 1`
--- (step.rivet:196), which tests the value step.rivet:195 has just passed.
+-- (step.av:196), which tests the value step.av:195 has just passed.
 --   * A kind is kept as the control flow frame's hand-written Luau keeps it
 --     (sketch/04-flow/frame/slice/luau/b.luau): an enemy's `goal` names its case, and `target`,
 --     `since` and `ends` hold its data; the round is three file locals.
@@ -24,34 +24,34 @@
 -- Since 2026-12-10 (queue row 70), the step's meaning as it stands on main, which tests/hands/ checks on 19 worlds
 -- at every level: a list read past its end stops at its line (the errors pair, R: `PATH[enemy.next]`), read
 -- before the cell the enemy stands on, as the step reads it; the cell's stops say `math.round(at.X / CELL)`; and
--- each stop names the line of step.rivet the compiler names today (tools/hands-lines.py). The bar before is this
--- file at 3d915b6, whose stops named the list of structs' step (lists/step.rivet) and which had no stop past the
+-- each stop names the line of step.av the compiler names today (tools/hands-lines.py). The bar before is this
+-- file at 3d915b6, whose stops named the list of structs' step (lists/step.av) and which had no stop past the
 -- path's end.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 -- D27 B and D31 B: a comparison with a NaN side stops, naming the side.
-local function _rivet_cmp_nan(a: number, left: string, right: string, at: string, ...)
+local function _anvil_cmp_nan(a: number, left: string, right: string, at: string, ...)
     error(`compared with NaN: {if a ~= a then left else right} is NaN ({at})`, 0)
 end
 -- D7 A with D8 B: an int step past ±2^52 stops.
-local function _rivet_int_stop(r: number, what: string, at: string, ...)
+local function _anvil_int_stop(r: number, what: string, at: string, ...)
     error(`past the int's range: {what} gives {r} ({at})`, 0)
 end
 -- D4 A: a fraction made whole that has no whole value within the int's range stops.
-local function _rivet_whole_stop(r: number, what: string, at: string, ...)
+local function _anvil_whole_stop(r: number, what: string, at: string, ...)
     error(`made whole: {what} is {r}, not a whole number within the int's range ({at})`, 0)
 end
 -- D29 B: a step whose result is NaN stops.
-local function _rivet_nan_stop(what: string, at: string, ...)
+local function _anvil_nan_stop(what: string, at: string, ...)
     error(`made a NaN: {what} ({at})`, 0)
 end
 -- Sharing, F: `pool[key]` stops once the key's record is removed.
-local function _rivet_pool_gone(what: string, at: string, ...)
+local function _anvil_pool_gone(what: string, at: string, ...)
     error(`removed: {what} reads a record its pool no longer holds ({at})`, 0)
 end
 -- Errors, R: a list read stops past the end.
-local function _rivet_past_end(list: any, i: any, what: string, at: string, ...)
+local function _anvil_past_end(list: any, i: any, what: string, at: string, ...)
     error(`past the end: {what} reads place {i} of {#list} ({at})`, 0)
 end
 
@@ -83,17 +83,17 @@ local E_position, E_next, E_health, E_target, E_since, E_ends = {}, {}, {}, {}, 
 
 local function cell(x: number, z: number): number
 	local c = x * GRID
-	if c > MAX or c < -MAX then _rivet_int_stop(c, "x * GRID", "step.rivet:92") end
+	if c > MAX or c < -MAX then _anvil_int_stop(c, "x * GRID", "step.av:92") end
 	c += z
-	if c > MAX or c < -MAX then _rivet_int_stop(c, "x * GRID + z", "step.rivet:92") end
+	if c > MAX or c < -MAX then _anvil_int_stop(c, "x * GRID + z", "step.av:92") end
 	return c
 end
 
 local function building_at(at: vector)
 	local x = math.round(at.X)
-	if not (x >= -MAX and x <= MAX) then _rivet_whole_stop(x, "math.round(at.X / CELL)", "step.rivet:95") end
+	if not (x >= -MAX and x <= MAX) then _anvil_whole_stop(x, "math.round(at.X / CELL)", "step.av:95") end
 	local z = math.round(at.Z)
-	if not (z >= -MAX and z <= MAX) then _rivet_whole_stop(z, "math.round(at.Z / CELL)", "step.rivet:95") end
+	if not (z >= -MAX and z <= MAX) then _anvil_whole_stop(z, "math.round(at.Z / CELL)", "step.av:95") end
 	return grid[cell(x, z)]
 end
 
@@ -104,10 +104,10 @@ local function place(what, x0, z0)
 	-- Outside the timed step: the int checks are kept as the compiler writes them. Branch B of where a
 	-- list counts from writes the cells `x0..<x0 + WIDTH[what]`, whose last value `xe - 1` needs no check.
 	local xe = x0 + WIDTH[what]
-	if xe > MAX or xe < -MAX then _rivet_int_stop(xe, "x0 + WIDTH[what]", "step.rivet:101") end
+	if xe > MAX or xe < -MAX then _anvil_int_stop(xe, "x0 + WIDTH[what]", "step.av:101") end
 	for x = x0, xe - 1 do
 		local ze = z0 + DEPTH[what]
-		if ze > MAX or ze < -MAX then _rivet_int_stop(ze, "z0 + DEPTH[what]", "step.rivet:102") end
+		if ze > MAX or ze < -MAX then _anvil_int_stop(ze, "z0 + DEPTH[what]", "step.av:102") end
 		for z = z0, ze - 1 do
 			grid[cell(x, z)] = b
 		end
@@ -117,29 +117,29 @@ end
 local function fire(turret, now: number)
 	if turret.what ~= "turret" or turret.health <= 0 then return end
 	local since = now - turret.fired
-	if since ~= since then _rivet_nan_stop("now - turret.fired", "step.rivet:109") end
+	if since ~= since then _anvil_nan_stop("now - turret.fired", "step.av:109") end
 	if since < SWING then return end
 	local x, z = turret.x + 1, turret.z + 1
-	if x > MAX or x < -MAX then _rivet_int_stop(x, "turret.x + 1", "step.rivet:110") end
-	if z > MAX or z < -MAX then _rivet_int_stop(z, "turret.z + 1", "step.rivet:110") end
+	if x > MAX or x < -MAX then _anvil_int_stop(x, "turret.x + 1", "step.av:110") end
+	if z > MAX or z < -MAX then _anvil_int_stop(z, "turret.z + 1", "step.av:110") end
 	local center: vector = Vector3.new(x, 0, z)
 	local G, P, H, EN = enemies, E_position, E_health, E_ends
 	for i = 1, #G do
 		if H[i] <= 0 then continue end
 		local p: vector = P[i]
 		local d = vector.magnitude(p - center)
-		if d ~= d then _rivet_cmp_nan(d, "enemy.position.distance(center)", "RANGE", "step.rivet:112") end
+		if d ~= d then _anvil_cmp_nan(d, "enemy.position.distance(center)", "RANGE", "step.av:112") end
 		if d > RANGE then continue end
 		turret.fired = now
 		H[i] -= DAMAGE
 		if H[i] <= 0 then
 			G[i] = "Dead"
 			local k = turret.kills + 1
-			if k > MAX or k < -MAX then _rivet_int_stop(k, "turret.kills + 1", "step.rivet:117") end
+			if k > MAX or k < -MAX then _anvil_int_stop(k, "turret.kills + 1", "step.av:117") end
 			turret.kills = k
 		else
 			local ends = now + STUN
-			if ends ~= ends then _rivet_nan_stop("now + STUN", "step.rivet:119") end
+			if ends ~= ends then _anvil_nan_stop("now + STUN", "step.av:119") end
 			G[i] = "Stunned"
 			EN[i] = ends
 		end
@@ -155,18 +155,18 @@ local function step(now: number, dt: number)
 		local goal = G[i]
 		if goal == "Walking" then
 			local to: vector = PATH[NX[i]]
-			if to == nil then _rivet_past_end(PATH, NX[i], "PATH[enemy.next]", "step.rivet:130") end
+			if to == nil then _anvil_past_end(PATH, NX[i], "PATH[enemy.next]", "step.av:130") end
 			local position: vector = P[i]
 			local x = math.round(position.X)
-			if not (x >= -MAX and x <= MAX) then _rivet_whole_stop(x, "math.round(at.X / CELL)", "step.rivet:95") end
+			if not (x >= -MAX and x <= MAX) then _anvil_whole_stop(x, "math.round(at.X / CELL)", "step.av:95") end
 			local z = math.round(position.Z)
-			if not (z >= -MAX and z <= MAX) then _rivet_whole_stop(z, "math.round(at.Z / CELL)", "step.rivet:95") end
+			if not (z >= -MAX and z <= MAX) then _anvil_whole_stop(z, "math.round(at.Z / CELL)", "step.av:95") end
 			local c = x * GRID
-			if c > MAX or c < -MAX then _rivet_int_stop(c, "x * GRID", "step.rivet:92") end
+			if c > MAX or c < -MAX then _anvil_int_stop(c, "x * GRID", "step.av:92") end
 			c += z
-			if c > MAX or c < -MAX then _rivet_int_stop(c, "x * GRID + z", "step.rivet:92") end
+			if c > MAX or c < -MAX then _anvil_int_stop(c, "x * GRID + z", "step.av:92") end
 			local b = grid[c]
-			if b ~= nil and b._pool ~= buildings then _rivet_pool_gone("buildings[key]", "step.rivet:131") end
+			if b ~= nil and b._pool ~= buildings then _anvil_pool_gone("buildings[key]", "step.av:131") end
 			if b ~= nil and b.health > 0 then
 				G[i] = "Breaking"
 				TG[i] = b
@@ -175,21 +175,21 @@ local function step(now: number, dt: number)
 			end
 			local d = to - position
 			local m = vector.magnitude(d)
-			if m ~= m then _rivet_cmp_nan(m, "enemy.position.distance(to)", "0.1", "step.rivet:133") end
+			if m ~= m then _anvil_cmp_nan(m, "enemy.position.distance(to)", "0.1", "step.av:133") end
 			if m > 0.1 then
-				if reach ~= reach then _rivet_nan_stop("SPEED * dt", "step.rivet:134") end
+				if reach ~= reach then _anvil_nan_stop("SPEED * dt", "step.av:134") end
 				local by = math.min(m, reach)
-				if by ~= by then _rivet_nan_stop("math.min(d.magnitude, SPEED * dt)", "step.rivet:134") end
+				if by ~= by then _anvil_nan_stop("math.min(d.magnitude, SPEED * dt)", "step.av:134") end
 				P[i] = position + vector.normalize(d) * by
 			elseif NX[i] == #PATH then
 				local h = base_health - 1
-				if h > MAX or h < -MAX then _rivet_int_stop(h, "baseHealth - 1", "step.rivet:136") end
+				if h > MAX or h < -MAX then _anvil_int_stop(h, "baseHealth - 1", "step.av:136") end
 				base_health = h
 				H[i] = 0
 				G[i] = "Dead"
 			else
 				local n = NX[i] + 1
-				if n > MAX or n < -MAX then _rivet_int_stop(n, "enemy.next + 1", "step.rivet:140") end
+				if n > MAX or n < -MAX then _anvil_int_stop(n, "enemy.next + 1", "step.av:140") end
 				NX[i] = n
 			end
 		elseif goal == "Dead" then
@@ -200,7 +200,7 @@ local function step(now: number, dt: number)
 				G[i] = "Walking"
 			else
 				local t = now - SN[i]
-				if t ~= t then _rivet_nan_stop("now - since", "step.rivet:144") end
+				if t ~= t then _anvil_nan_stop("now - since", "step.av:144") end
 				if t >= SWING then
 					target.health -= 10
 					SN[i] = now
@@ -208,7 +208,7 @@ local function step(now: number, dt: number)
 			end
 		else -- Stunned, the one case left
 			local ends = EN[i]
-			if now_nan or ends ~= ends then _rivet_cmp_nan(now, "now", "ends", "step.rivet:152") end
+			if now_nan or ends ~= ends then _anvil_cmp_nan(now, "now", "ends", "step.av:152") end
 			if now >= ends then
 				G[i] = "Walking"
 			end
@@ -246,7 +246,7 @@ end
 
 local function step_round(now)
 	if round == "Lobby" then
-		if now ~= now or round_ends ~= round_ends then _rivet_cmp_nan(now, "now", "ends", "step.rivet:189") end
+		if now ~= now or round_ends ~= round_ends then _anvil_cmp_nan(now, "now", "ends", "step.av:189") end
 		if now >= round_ends then
 			round, round_wave, round_since = "Playing", 1, now
 			spawn_wave(WAVES[1])
@@ -257,13 +257,13 @@ local function step_round(now)
 			end_round(false)
 		elseif #enemies == 0 then
 			local t = now - round_since
-			if t ~= t then _rivet_nan_stop("now - since", "step.rivet:196") end
+			if t ~= t then _anvil_nan_stop("now - since", "step.av:196") end
 			if t < REST then return end
 			if wave == #WAVES then
 				end_round(true)
 			else
 				local w = wave + 1
-				if w > MAX or w < -MAX then _rivet_int_stop(w, "wave + 1", "step.rivet:201") end
+				if w > MAX or w < -MAX then _anvil_int_stop(w, "wave + 1", "step.av:201") end
 				round, round_wave, round_since = "Playing", w, now
 				spawn_wave(WAVES[w])
 			end
@@ -273,10 +273,10 @@ end
 
 local function unblock(b)
 	local xe = b.x + WIDTH[b.what]
-	if xe > MAX or xe < -MAX then _rivet_int_stop(xe, "b.x + WIDTH[b.what]", "step.rivet:210") end
+	if xe > MAX or xe < -MAX then _anvil_int_stop(xe, "b.x + WIDTH[b.what]", "step.av:210") end
 	for x = b.x, xe - 1 do
 		local ze = b.z + DEPTH[b.what]
-		if ze > MAX or ze < -MAX then _rivet_int_stop(ze, "b.z + DEPTH[b.what]", "step.rivet:211") end
+		if ze > MAX or ze < -MAX then _anvil_int_stop(ze, "b.z + DEPTH[b.what]", "step.av:211") end
 		for z = b.z, ze - 1 do
 			grid[cell(x, z)] = nil
 		end

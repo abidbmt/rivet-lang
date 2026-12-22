@@ -1,34 +1,34 @@
-default-errors.rivet:7:19: error[no-name]: no name `size` here
+default-errors.av:7:19: error[no-name]: no name `size` here
   7 | fn grow(by: int = size) -> int {
     |                   ^^^^
    help: a default reads a `let` of this file whose value is written out, as `let LIMIT = 256`: write the value itself
-default-errors.rivet:11:23: error[wrong-type]: expected int, and this is string
+default-errors.av:11:23: error[wrong-type]: expected int, and this is string
   11 | fn wrong(times: int = "twice") -> int {
      |                       ^^^^^^^
-default-errors.rivet:15:25: error[values]: a value after a named one is named too
+default-errors.av:15:25: error[values]: a value after a named one is named too
   15 | print(spread(radius: 2, 8))
      |                         ^
     help: values without names come first, in order
-default-errors.rivet:16:17: error[values]: `spread` has no value named `radus`
+default-errors.av:16:17: error[values]: `spread` has no value named `radus`
   16 | print(spread(8, radus: 2))
      |                 ^^^^^
     help: did you mean `radius`?
-default-errors.rivet:17:20: error[twice]: `radius` is given twice
+default-errors.av:17:20: error[twice]: `radius` is given twice
   17 | print(spread(8, 2, radius: 3))
      |                    ^^^^^^
-default-errors.rivet:18:29: error[values]: `radius` goes before `label`: named values come in the order `spread` names them
+default-errors.av:18:29: error[values]: `radius` goes before `label`: named values come in the order `spread` names them
   18 | print(spread(8, label: "x", radius: 2))
      |                             ^^^^^^
-default-errors.rivet:19:7: error[values]: `spread` takes 3 values, and is given 4
+default-errors.av:19:7: error[values]: `spread` takes 3 values, and is given 4
   19 | print(spread(8, 1, "a", "b"))
      |       ^^^^^^^^^^^^^^^^^^^^^^
-default-errors.rivet:20:7: error[values]: `spread` needs `count`
+default-errors.av:20:7: error[values]: `spread` needs `count`
   20 | print(spread(radius: 2))
      |       ^^^^^^^^^^^^^^^^^
-default-errors.rivet:23:17: error[values]: a function value's values have no names: give them in order
+default-errors.av:23:17: error[values]: a function value's values have no names: give them in order
   23 |     return step(by: 2)
      |                 ^^
-default-errors.rivet:26:38: error[planned]: a default value for a remote's parameter is planned, not built yet
+default-errors.av:26:38: error[planned]: a default value for a remote's parameter is planned, not built yet
   26 | server remote fn buy(player: Player, count: int = 1) {
      |                                      ^^^^^
     help: language.md lists what is built and what is planned

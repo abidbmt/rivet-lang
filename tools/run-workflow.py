@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Runs the workflow `rivet new` writes, step by step, as GitHub runs it.
+"""Runs the workflow `anvil new` writes, step by step, as GitHub runs it.
 
-    python3 tools/run-workflow.py <game folder> [--rivet <folder>]
+    python3 tools/run-workflow.py <game folder> [--anvil <folder>]
 
-A game made by `rivet new` has `.github/workflows/rivet.yml`, which runs on
+A game made by `anvil new` has `.github/workflows/anvil.yml`, which runs on
 GitHub's Linux runner. `tools/check.sh` makes each starting point with
-`rivet new` and runs its workflow here, in the thread's own Linux container,
+`anvil new` and runs its workflow here, in the thread's own Linux container,
 as GitHub would: every `run` step in order, in the game's folder, with the
 shell GitHub gives it on Linux (`bash -eo pipefail`), its `env` with `${{ secrets.X }}`
 read from this process's environment, and `$GITHUB_PATH` honoured between
 steps. `actions/checkout` is skipped: the game is already in its folder.
 
-With `--rivet <folder>`, the step "Install Rivet" is skipped and the folder,
-holding a rivet built from this commit, is put on the PATH instead: a pull
-request's own rivet, before the release "latest" has it. Without it, the
+With `--anvil <folder>`, the step "Install Anvil" is skipped and the folder,
+holding an anvil built from this commit, is put on the PATH instead: a pull
+request's own anvil, before the release "latest" has it. Without it, the
 step downloads the release as a game's repository does.
 
-The file is read as `rivet new` writes it (one job, steps of `uses`, `name`,
+The file is read as `anvil new` writes it (one job, steps of `uses`, `name`,
 `env` and `run`); anything else is an error, so a change to the workflow that
 this can't run shows here first.
 """
@@ -110,15 +110,15 @@ def expand(value):
 
 def main():
     args = sys.argv[1:]
-    rivet = None
-    if "--rivet" in args:
-        at = args.index("--rivet")
-        rivet = os.path.abspath(args[at + 1])
+    anvil = None
+    if "--anvil" in args:
+        at = args.index("--anvil")
+        anvil = os.path.abspath(args[at + 1])
         del args[at : at + 2]
     if len(args) != 1:
         fail(__doc__.strip().splitlines()[2].strip())
     game = os.path.abspath(args[0])
-    workflow = os.path.join(game, ".github", "workflows", "rivet.yml")
+    workflow = os.path.join(game, ".github", "workflows", "anvil.yml")
     with open(workflow, encoding="utf-8") as f:
         text = f.read()
     steps = steps_of(text)
@@ -130,8 +130,8 @@ def main():
     env["GITHUB_PATH"] = path_file
     # A job of its own: GitHub gives each job an empty RUNNER_TEMP.
     env["RUNNER_TEMP"] = tempfile.mkdtemp()
-    if rivet:
-        env["PATH"] = rivet + os.pathsep + env["PATH"]
+    if anvil:
+        env["PATH"] = anvil + os.pathsep + env["PATH"]
     for n, step in enumerate(steps, 1):
         name = step.get("name") or step.get("uses") or step.get("run", "").strip()
         if "uses" in step:
@@ -139,8 +139,8 @@ def main():
                 fail(f"step {n} uses {step['uses']}, which this doesn't run")
             print(f"== {name}: skipped, the game is already here", flush=True)
             continue
-        if rivet and step.get("name") == "Install Rivet":
-            print(f"== {name}: skipped, rivet from {rivet}", flush=True)
+        if anvil and step.get("name") == "Install Anvil":
+            print(f"== {name}: skipped, anvil from {anvil}", flush=True)
             continue
         print(f"== {name}", flush=True)
         step_env = dict(env)

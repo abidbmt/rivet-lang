@@ -1,5 +1,5 @@
 --!optimize 2
--- The bar: main.rivet's step and shots written by hand, as a careful writer would write them for speed,
+-- The bar: main.av's step and shots written by hand, as a careful writer would write them for speed,
 -- with the same meaning and the same output. An enemy's fields are kept one list per field (enemy i is
 -- G[i], its goal, with P[i] its position and so on), as carried/bench/wave-step found fastest; a goal is
 -- a small int, and its data sits in two more lists. Every list stays a list: a field with no value is

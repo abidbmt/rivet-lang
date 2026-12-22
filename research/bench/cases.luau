@@ -3,10 +3,10 @@
 -- with sizes from i % 7. Then two mistakes, at run time:
 --   "a missing case": a fourth case, Tri, is added after the match was written, and a Tri reaches it.
 --   "a typo": the match names "Circel" where it means "Circle", and a circle reaches it.
--- What each does is printed. What a checker says before the run (Rivet's compiler, luau-analyze,
+-- What each does is printed. What a checker says before the run (Anvil's compiler, luau-analyze,
 -- TypeScript) is printed by cases.sh. "by hand" is careful Luau: a tag in a field, an if chain,
--- and an error when no case matches; "by hand, Rivet's layout" puts the case first in an array, as
--- Rivet does. Rivet's is what cases.rivet compiles to at -O1, mounted as RivetShapes. Built and
+-- and an error when no case matches; "by hand, Anvil's layout" puts the case first in an array, as
+-- Anvil does. Anvil's is what cases.av compiles to at -O1, mounted as AnvilShapes. Built and
 -- run by research/bench/cases.sh.
 
 -- Lines before this one belong to the libraries: a stop says whose line it names.
@@ -63,8 +63,8 @@ add("by hand", function()
 	end
 end)
 
--- The layout Rivet writes (cases.rivet compiled), written by hand: the case first in an array.
-add("by hand, Rivet's layout", function()
+-- The layout Anvil writes (cases.av compiled), written by hand: the case first in an array.
+add("by hand, Anvil's layout", function()
 	local EMPTY = table.freeze({ "Empty" })
 	local function area(s)
 		local case = s[1]
@@ -90,8 +90,8 @@ add("by hand, Rivet's layout", function()
 	end, nil, nil
 end)
 
-add("Rivet", function()
-	return require(Packages.RivetShapes), nil, nil
+add("Anvil", function()
+	return require(Packages.AnvilShapes), nil, nil
 end)
 
 -- roblox-ts writes `match(s, { Circle: ({ r }) => ... })` as below: the handlers are made at the call.

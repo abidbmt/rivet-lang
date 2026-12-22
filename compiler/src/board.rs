@@ -3,9 +3,9 @@
 //! has one gains a handler right after it, as if the game had written it:
 //!
 //! ```text
-//! on Hero.added |rivet_player, rivet_it| {
-//!     let rivet_board = rivet_player.FindFirstChild("leaderstats") ?? Folder(Name: "leaderstats", Parent: rivet_player)
-//!     IntValue(Name: "Kills", Value: rivet_it.kills, Parent: rivet_board)
+//! on Hero.added |anvil_player, anvil_it| {
+//!     let anvil_board = anvil_player.FindFirstChild("leaderstats") ?? Folder(Name: "leaderstats", Parent: anvil_player)
+//!     IntValue(Name: "Kills", Value: anvil_it.kills, Parent: anvil_board)
 //! }
 //! ```
 //!
@@ -180,12 +180,12 @@ fn call(t: &mut Tree, callee: &str, args: Vec<(&str, ExprId)>, span: Span) -> Ex
     t.add(ExprKind::Call(f, args), span)
 }
 
-/// `on Hero.added |rivet_player, rivet_it| { ... }`, as the module's doc
+/// `on Hero.added |anvil_player, anvil_it| { ... }`, as the module's doc
 /// shows it.
 fn handler(t: &mut Tree, of: &str, signal: &str, shown: &[Shown], span: Span) -> u32 {
-    let player = |t: &mut Tree| t.add(ExprKind::Name("rivet_player".into()), span);
+    let player = |t: &mut Tree| t.add(ExprKind::Name("anvil_player".into()), span);
 
-    // let rivet_board = rivet_player.FindFirstChild("leaderstats") ?? Folder(...)
+    // let anvil_board = anvil_player.FindFirstChild("leaderstats") ?? Folder(...)
     let p = player(t);
     let find = t.add(ExprKind::Field(p, name("FindFirstChild", span)), span);
     let stats = t.add(ExprKind::String("leaderstats".into()), span);
@@ -204,7 +204,7 @@ fn handler(t: &mut Tree, of: &str, signal: &str, shown: &[Shown], span: Span) ->
     let p = player(t);
     let made = call(t, "Folder", vec![("Name", stats), ("Parent", p)], span);
     let board = t.add(ExprKind::Binary(BinOp::Coalesce, found, made), span);
-    let pat = t.add_pat(PatKind::Name("rivet_board".into()), span);
+    let pat = t.add_pat(PatKind::Name("anvil_board".into()), span);
     let mut stmts = vec![t.add_stmt(
         StmtKind::Decl {
             attrs: Vec::new(),
@@ -221,16 +221,16 @@ fn handler(t: &mut Tree, of: &str, signal: &str, shown: &[Shown], span: Span) ->
         span,
     )];
 
-    // IntValue(Name: "Kills", Value: rivet_it.kills, Parent: rivet_board)
+    // IntValue(Name: "Kills", Value: anvil_it.kills, Parent: anvil_board)
     for s in shown {
         let at = s.at;
         let column = t.add(ExprKind::String(s.column.clone()), at);
-        let it = t.add(ExprKind::Name("rivet_it".into()), at);
+        let it = t.add(ExprKind::Name("anvil_it".into()), at);
         let mut value = t.add(ExprKind::Field(it, name(&s.name, at)), at);
         if s.method {
             value = t.add(ExprKind::Call(value, Vec::new()), at);
         }
-        let parent = t.add(ExprKind::Name("rivet_board".into()), at);
+        let parent = t.add(ExprKind::Name("anvil_board".into()), at);
         let made = call(
             t,
             s.class,
@@ -253,7 +253,7 @@ fn handler(t: &mut Tree, of: &str, signal: &str, shown: &[Shown], span: Span) ->
         StmtKind::On {
             signal,
             until: None,
-            params: Some(vec![param("rivet_player"), param("rivet_it")]),
+            params: Some(vec![param("anvil_player"), param("anvil_it")]),
             block: Block { stmts, span },
         },
         span,

@@ -12,8 +12,8 @@ place, for the asset's type, or the error:
                   animation, mesh), from `assets.py --each`
     tool          each id in a module an asset tool wrote, by its header (Tarmac, Asphalt,
                   Tungsten), and in lucide-roblox's icon table; it wants whatever its file was
-    rivet         each `@id(<number>)` of a Rivet game in `examples/`, with its field's type, and
-                  each id `rivet assets` keeps in an `assets.lock` under `examples/` or `tests/`
+    anvil         each `@id(<number>)` of an Anvil game in `examples/`, with its field's type, and
+                  each id `anvil assets` keeps in an `assets.lock` under `examples/` or `tests/`
 
 Part K of N is every Nth id from the Kth, so each part fits one task's two minutes. A row an id:
 where it came from, what it wants, what Roblox says it is.
@@ -22,7 +22,7 @@ import os
 import re
 import sys
 
-each, repos, rivet, part, parts = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
+each, repos, anvil, part, parts = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
 
 seen = {}
 for line in open(each, encoding="utf-8").read().splitlines()[1:]:
@@ -63,24 +63,24 @@ EXT = {".png": "image", ".jpg": "image", ".jpeg": "image", ".bmp": "image", ".tg
        ".wav": "audio", ".ogg": "audio", ".mp3": "audio", ".flac": "audio"}
 
 
-def rivet_row(key, game):
-    games = seen[key][1].split(", ") if key in seen and seen[key][0] == "rivet" else []
-    seen[key] = ("rivet", ", ".join(sorted(set(games + [game]))))
+def anvil_row(key, game):
+    games = seen[key][1].split(", ") if key in seen and seen[key][0] == "anvil" else []
+    seen[key] = ("anvil", ", ".join(sorted(set(games + [game]))))
 
 
 for top in ("examples", "tests"):
-    for base, _dirs, names in sorted(os.walk(os.path.join(rivet, top))):
+    for base, _dirs, names in sorted(os.walk(os.path.join(anvil, top))):
         for name in sorted(names):
             path = os.path.join(base, name)
-            game = os.path.relpath(base, rivet)
-            if name.endswith(".rivet") and top == "examples":
+            game = os.path.relpath(base, anvil)
+            if name.endswith(".av") and top == "examples":
                 for m in FIELD.finditer(open(path, encoding="utf-8").read()):
-                    rivet_row((m.group(1), KIND[m.group(2)]), game.split(os.sep)[1])
+                    anvil_row((m.group(1), KIND[m.group(2)]), game.split(os.sep)[1])
             elif name == "assets.lock":
                 for file, asset in LOCKED.findall(open(path, encoding="utf-8").read()):
-                    rivet_row((asset, EXT[os.path.splitext(file)[1].lower()]), game)
+                    anvil_row((asset, EXT[os.path.splitext(file)[1].lower()]), game)
 
-rows = sorted(seen.items(), key=lambda kv: ({"rivet": 0, "tool": 1}.get(kv[1][0], 2), kv[0]))
+rows = sorted(seen.items(), key=lambda kv: ({"anvil": 0, "tool": 1}.get(kv[1][0], 2), kv[0]))
 mine = rows[part - 1::parts]
 
 print(f"-- Pain 49, part {part} of {parts}: what Roblox says each asset id is. Written by research/scripts/assets_probe.py.")

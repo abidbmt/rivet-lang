@@ -1,20 +1,20 @@
 # Fast code, pools and profilers: every library in the collection for pains 36, 38 and 39
 
-Read on 2026-12-14. Pain 36: "Fast code means awkward rewrites: locals cached by hand, one list per field, no closures in hot loops." Pain 38: "Many small tables mean collector pauses." Pain 39: "Slow code is invisible until you profile it." The census ([census.md](census.md)) puts 49 projects under pain 36, 9 under pain 38 and 17 under pain 39: 75 in all. 35 ran, each on the same job as its rivals, on Roblox and off it, beside the same job by hand and in Rivet. The other 40 were read; [the rest](#the-rest-read-and-not-run) says why each was not run.
+Read on 2026-12-14. Pain 36: "Fast code means awkward rewrites: locals cached by hand, one list per field, no closures in hot loops." Pain 38: "Many small tables mean collector pauses." Pain 39: "Slow code is invisible until you profile it." The census ([census.md](census.md)) puts 49 projects under pain 36, 9 under pain 38 and 17 under pain 39: 75 in all. 35 ran, each on the same job as its rivals, on Roblox and off it, beside the same job by hand and in Anvil. The other 40 were read; [the rest](#the-rest-read-and-not-run) says why each was not run.
 
 The answer first:
 
-- **Fast code: Rivet's swarm ties for the shortest of the 16 forms and, since step 12, runs faster than the code by hand that beats every library.** 50,000 mobs move, burn, die and respawn ([bench/targets](../bench/targets/README.md#entities-swarm)). Rivet's `entity struct` form is 46 lines of game code; djecs is 46 too, jecs 60, the target by hand 68, rblx-ecs 77. On Roblox Rivet runs a step in 1.524 ms against the target's 1.751 in the same hour. On the day the libraries ran, the target took 1.21 ms and the fastest library, jecs, 1.56; pepecs 1.64, ecr-ts 1.70, ecr 1.74. Off Roblox b226 to matter took 8 to 88 times the target, and anatta and stitch ran past the 120 seconds a task may take.
-- **Schedulers: 20 systems a frame cost 1.4 µs in one loop by hand, 6.9 µs as Rivet `on`s, and 34 to 68 µs in the 7 schedulers, on Roblox.** Rivet's 0.22 µs a handler over a plain connection buys what no scheduler gives: a stop names the Rivet line and the `on`, a slow run is reported, and the MicroProfiler shows the handler's name. rubine's own tasks stop on every frame (`attempt to index nil with number`): it sets a component to `nil` and reads it back ([rubine.luau#L194](https://github.com/Mark-Marks/rubine/blob/a55033178b645c399f60d1908063b90f9ec06f9f/lib/rubine.luau#L194)).
+- **Fast code: Anvil's swarm ties for the shortest of the 16 forms and, since step 12, runs faster than the code by hand that beats every library.** 50,000 mobs move, burn, die and respawn ([bench/targets](../bench/targets/README.md#entities-swarm)). Anvil's `entity struct` form is 46 lines of game code; djecs is 46 too, jecs 60, the target by hand 68, rblx-ecs 77. On Roblox Anvil runs a step in 1.524 ms against the target's 1.751 in the same hour. On the day the libraries ran, the target took 1.21 ms and the fastest library, jecs, 1.56; pepecs 1.64, ecr-ts 1.70, ecr 1.74. Off Roblox b226 to matter took 8 to 88 times the target, and anatta and stitch ran past the 120 seconds a task may take.
+- **Schedulers: 20 systems a frame cost 1.4 µs in one loop by hand, 6.9 µs as Anvil `on`s, and 34 to 68 µs in the 7 schedulers, on Roblox.** Anvil's 0.22 µs a handler over a plain connection buys what no scheduler gives: a stop names the Anvil line and the `on`, a slow run is reported, and the MicroProfiler shows the handler's name. rubine's own tasks stop on every frame (`attempt to index nil with number`): it sets a component to `nil` and reads it back ([rubine.luau#L194](https://github.com/Mark-Marks/rubine/blob/a55033178b645c399f60d1908063b90f9ec06f9f/lib/rubine.luau#L194)).
 - **A system that stops: every scheduler skips that one system and goes on; matter, topo-runtime and planck then hide the same error for 10 seconds.** Only one loop by hand, and rubine, lose the 15 systems after the stop for that frame.
 - **Hooks, which keep a system's state for it so it needs no closure, cost 4.5 to 6.7 µs a system on Roblox; the same state by hand costs 0.09 to 0.12.** topo-hooks does not load at all: it requires topo-runtime's `src`, and topo-runtime 0.8.0 ships only `lib`.
-- **Small tables: Rivet's `entity struct` beats every pool, and its plain `struct` costs what a new table costs.** 10,000 bullets, 500 replaced a frame, on Roblox: an entity struct 484 µs a frame, 1 frame in 100 slower than 765; the old table reused by hand 587 and 974; the best pool, create-pool, 684 and 1,008; a new table by hand 1,005 and 1,608; Rivet's struct in a list 1,063 and 3,029. Two pools are slower than no pool, 2,562 and 3,305 µs: they search a list on every return.
-- **Parts: a pool that moves parts out of sight is 3 to 6 times cheaper than `Instance.new` and `Destroy`, and Rivet has none.** 100 fired and 100 gone a frame: moved with `BulkMoveTo` by hand 343 µs, @rbxts/objectcache 395, create-pool 636; `Instance.new` and `Destroy` 2,007, Rivet's `Part(...)` and `Destroy` 1,841. @rbxts/instance-cache takes back no part at all: its `Return` refuses every Instance.
-- **Profilers: Rivet already times every handler, at the cost of `os.clock` and `debug.profilebegin` by hand.** Measuring one system on Roblox costs 0.09 µs with `debug.profilebegin`, 0.13 with `os.clock` by hand, 0.10 with tracy-luau (outside Studio it is `debug.profilebegin`), 0.84 with Lori, 1.8 to 1.9 with jabby and ebba, and 2.7 with gorp. In a Studio playtest tracy-luau records 400 bytes a frame for 20 zones and sends them to its viewer through a bridge on the developer's machine; no library names a Rivet line.
+- **Small tables: Anvil's `entity struct` beats every pool, and its plain `struct` costs what a new table costs.** 10,000 bullets, 500 replaced a frame, on Roblox: an entity struct 484 µs a frame, 1 frame in 100 slower than 765; the old table reused by hand 587 and 974; the best pool, create-pool, 684 and 1,008; a new table by hand 1,005 and 1,608; Anvil's struct in a list 1,063 and 3,029. Two pools are slower than no pool, 2,562 and 3,305 µs: they search a list on every return.
+- **Parts: a pool that moves parts out of sight is 3 to 6 times cheaper than `Instance.new` and `Destroy`, and Anvil has none.** 100 fired and 100 gone a frame: moved with `BulkMoveTo` by hand 343 µs, @rbxts/objectcache 395, create-pool 636; `Instance.new` and `Destroy` 2,007, Anvil's `Part(...)` and `Destroy` 1,841. @rbxts/instance-cache takes back no part at all: its `Return` refuses every Instance.
+- **Profilers: Anvil already times every handler, at the cost of `os.clock` and `debug.profilebegin` by hand.** Measuring one system on Roblox costs 0.09 µs with `debug.profilebegin`, 0.13 with `os.clock` by hand, 0.10 with tracy-luau (outside Studio it is `debug.profilebegin`), 0.84 with Lori, 1.8 to 1.9 with jabby and ebba, and 2.7 with gorp. In a Studio playtest tracy-luau records 400 bytes a frame for 20 zones and sends them to its viewer through a bridge on the developer's machine; no library names an Anvil line.
 - **Parallel code: 8 libraries put work on Actors, and none could run here.** A Luau execution task runs no Script, so no Actor; each was read.
 - **Reliability is thin outside jecs.** jecs has 55 authors, 75 commits in the last year and CI that runs 5,269 lines of tests. Of the 6 pools that ran and have a repository, only GoodPool has tests, and no CI runs them. Of the profilers that ran, tracy-luau alone has tests that CI runs; jabby is the most used, with 5,362 npm downloads a month.
 
-How it was measured. Each library runs from its own code at the commit or npm version read, bundled with the job into one Luau file ([bench/README.md](bench/README.md)), off Roblox with Luau 0.750 (interpreted and native) and as a Luau execution task on the test place, built with `bundle.py --roblox`. Nothing is saved there. Rivet's rows are the Luau that `rivet luau` writes at -O1 from a Rivet program beside the bench, at main `a748858`. Times on Roblox are from one task for schedulers, hooks and profilers, and the middle of three tasks for pools, whose frames vary more from server to server (one of the three ran every form 1.2 to 2.9 times slower). The swarm's numbers are bench/targets', not run again.
+How it was measured. Each library runs from its own code at the commit or npm version read, bundled with the job into one Luau file ([bench/README.md](bench/README.md)), off Roblox with Luau 0.750 (interpreted and native) and as a Luau execution task on the test place, built with `bundle.py --roblox`. Nothing is saved there. Anvil's rows are the Luau that `anvil luau` writes at -O1 from an Anvil program beside the bench, at main `a748858`. Times on Roblox are from one task for schedulers, hooks and profilers, and the middle of three tasks for pools, whose frames vary more from server to server (one of the three ran every form 1.2 to 2.9 times slower). The swarm's numbers are bench/targets', not run again.
 
 ## Fast code (pain 36)
 
@@ -24,7 +24,7 @@ The job, from step 11 ([bench/targets/swarm](../bench/targets/swarm/)): 50,000 m
 
 | Form | Lines | ms a step on Roblox | interpreted | native |
 |---|---|---|---|---|
-| **Rivet**, `entity struct Mob`, step 12 ([main.rivet](../bench/targets/swarm/main.rivet)) | 46 | 1.524, target 1.751 the same hour | 1.107, target 1.216 | 0.258, target 0.290 |
+| **Anvil**, `entity struct Mob`, step 12 ([main.av](../bench/targets/swarm/main.av)) | 46 | 1.524, target 1.751 the same hour | 1.107, target 1.216 | 0.258, target 0.290 |
 | target, by hand: four groups, one list per field | 68 | 1.21 | 1.63 | 0.354 |
 | jecs, cached queries walked by archetype | 60 | 1.56 | 2.08 | 0.609 |
 | pepecs | 60 | 1.64 | 2.14 | 0.688 |
@@ -41,7 +41,7 @@ The job, from step 11 ([bench/targets/swarm](../bench/targets/swarm/)): 50,000 m
 | anatta | 52 | past 285 ms a step | needs Roblox | |
 | stitch | 49 | past 285 ms a step | needs Roblox | |
 
-The rows below the target are bench/targets' step 11 ([off.out](../bench/targets/swarm/off.out), [roblox.out](../bench/targets/swarm/roblox.out)); Rivet's row is step 12 ([step12.out](../bench/targets/swarm/step12.out)), where the target ran slower than on the day before. The same burning system, in jecs and in Rivet:
+The rows below the target are bench/targets' step 11 ([off.out](../bench/targets/swarm/off.out), [roblox.out](../bench/targets/swarm/roblox.out)); Anvil's row is step 12 ([step12.out](../bench/targets/swarm/step12.out)), where the target ran slower than on the day before. The same burning system, in jecs and in Anvil:
 
 ```lua
 for _, archetype in burning:archetypes() do
@@ -62,7 +62,7 @@ for _, e in ended do
 end
 ```
 
-```rivet
+```anvil
 if let ends = mob.burning {
     mob.health -= 1
     if mob.health <= 0 {
@@ -74,17 +74,17 @@ if let ends = mob.burning {
 }
 ```
 
-jecs asks for the columns by hand and for changes to wait until the query is done; Rivet's compiler keeps mobs in groups by `burning` and `frozen`, as the target does by hand, and walks each group with those known (decisions.md, 2026-12-14).
+jecs asks for the columns by hand and for changes to wait until the query is done; Anvil's compiler keeps mobs in groups by `burning` and `frozen`, as the target does by hand, and walks each group with those known (decisions.md, 2026-12-14).
 
 ### Schedulers
 
-The job ([bench/systems.luau](bench/systems.luau), [bench/systems.rivet](bench/systems.rivet), run by [bench/systems.sh](bench/systems.sh), output in [bench/systems.out](bench/systems.out)): 20 named systems on one frame event, each adding 1 to a count, 500 frames, the middle of 9 runs. Each scheduler is set up as its README sets it up. The frame event is a stand-in with `Connect`, the same for every form, so only the scheduler's own cost differs; on Roblox, Roblox's own `BindableEvent` costs 5.26 µs to fire to 20 connections and 0.53 µs to one connection that calls the 20.
+The job ([bench/systems.luau](bench/systems.luau), [bench/systems.av](bench/systems.av), run by [bench/systems.sh](bench/systems.sh), output in [bench/systems.out](bench/systems.out)): 20 named systems on one frame event, each adding 1 to a count, 500 frames, the middle of 9 runs. Each scheduler is set up as its README sets it up. The frame event is a stand-in with `Connect`, the same for every form, so only the scheduler's own cost differs; on Roblox, Roblox's own `BindableEvent` costs 5.26 µs to fire to 20 connections and 0.53 µs to one connection that calls the 20.
 
 | Form | µs a frame of 20, on Roblox | a system | interpreted | native |
 |---|---|---|---|---|
 | By hand, one loop over 20 functions | 1.38 | 0.069 | 1.00 | 0.95 |
 | By hand, a connection each | 2.50 | 0.125 | 1.52 | 1.49 |
-| **Rivet**, `on RunService.Heartbeat \|dt\| { ... }` 20 times | 6.90 | 0.345 | 6.43 | 5.32 |
+| **Anvil**, `on RunService.Heartbeat \|dt\| { ... }` 20 times | 6.90 | 0.345 | 6.43 | 5.32 |
 | [rubine](https://github.com/Mark-Marks/rubine/tree/a55033178b645c399f60d1908063b90f9ec06f9f), each system an entity of one, queried | 33.63 | 1.682 | 20.87 | 19.94 |
 | rubine's own tasks in a phase | stops every frame | | stops | |
 | topo-runtime 0.8.0 (@rbxts), a `schedule` step each | 45.30 | 2.265 | 23.50 | 25.05 |
@@ -94,15 +94,15 @@ The job ([bench/systems.luau](bench/systems.luau), [bench/systems.rivet](bench/s
 | @rbxts/matter 0.8.5, `Loop` | 60.20 | 3.010 | 49.04 | 34.18 |
 | [matter](https://github.com/ukendio/matter/tree/d37078ce9b4eb6171f46acbe0c0fca55472a640c) 0.8.4 (ukendio), `Loop` | 68.29 | 3.414 | 41.33 | 36.09 |
 
-Rivet's `on` is a connection that runs its body in `xpcall`, reads `os.clock` before and after for the slow warning, and wraps it in `debug.profilebegin`; the profilers below price those parts at 0.13 and 0.09 µs, which is its 0.22 µs over a plain connection. A scheduler runs each system in `xpcall` or `pcall` too, and keeps more: matter a `debug.profilebegin` per system, timings for its debugger, and the hook state of every system.
+Anvil's `on` is a connection that runs its body in `xpcall`, reads `os.clock` before and after for the slow warning, and wraps it in `debug.profilebegin`; the profilers below price those parts at 0.13 and 0.09 µs, which is its 0.22 µs over a plain connection. A scheduler runs each system in `xpcall` or `pcall` too, and keeps more: matter a `debug.profilebegin` per system, timings for its debugger, and the hook state of every system.
 
-**A stop.** System 5 of 20 errors on frame 3 of 6 ([bench/systems-stop.rivet](bench/systems-stop.rivet) for Rivet). On Roblox, what each told the game:
+**A stop.** System 5 of 20 errors on frame 3 of 6 ([bench/systems-stop.av](bench/systems-stop.av) for Anvil). On Roblox, what each told the game:
 
 | Form | Systems run, frames 1 to 6 | What the game is told |
 |---|---|---|
 | By hand, one loop | 20, 20, 4, 20, 20, 20 | the error and the line, once |
 | By hand, a connection each | 20, 20, 19, 20, 20, 20 | the error and the line, once |
-| **Rivet** | 20, 20, 19, 20, 20, 20 | `systems-stop.rivet:19: out of ammo`, `at systems-stop.rivet:19`, ``in the `on` at systems-stop.rivet:17`` |
+| **Anvil** | 20, 20, 19, 20, 20, 20 | `systems-stop.av:19: out of ammo`, `at systems-stop.av:19`, ``in the `on` at systems-stop.av:17`` |
 | matter (both), @rbxts/matter, jecs-topo-runtime, topo-runtime | 20, 20, 19, 20, 20, 20 | the error with the system's name, then a warning: "The above error will be suppressed for the next 10 seconds" |
 | planck | 20, 20, 19, 20, 20, 20 | the error, then "Error occurred in system 'system5', this error will be ignored for 10 seconds" |
 | rubine, systems of one entity | 20, 20, 4, 20, 20, 20 | the error, once |
@@ -128,21 +128,21 @@ Every hook fired as often as by hand: 20 times in 500 frames for the throttle, 1
 
 ### Tables
 
-The job ([bench/pools.luau](bench/pools.luau), [bench/pools.rivet](bench/pools.rivet), [bench/pools.sh](bench/pools.sh), [bench/pools.out](bench/pools.out)): 10,000 bullets live, each `{ x, z, vx, vz, life }`; every frame each moves and ages, and the 500 whose life ends are replaced by a new one or one from the pool. 600 frames are timed after 60 untimed. Before each form the collector finishes what the form before left: a full collection off Roblox, and on Roblox, where a script cannot ask for one, two seconds of frames. "1 in 100" is the frame that 6 of the 600 are slower than: the collector's pauses.
+The job ([bench/pools.luau](bench/pools.luau), [bench/pools.av](bench/pools.av), [bench/pools.sh](bench/pools.sh), [bench/pools.out](bench/pools.out)): 10,000 bullets live, each `{ x, z, vx, vz, life }`; every frame each moves and ages, and the 500 whose life ends are replaced by a new one or one from the pool. 600 frames are timed after 60 untimed. Before each form the collector finishes what the form before left: a full collection off Roblox, and on Roblox, where a script cannot ask for one, two seconds of frames. "1 in 100" is the frame that 6 of the 600 are slower than: the collector's pauses.
 
 | Form | Median frame on Roblox, µs | 1 in 100 slower than | interpreted | native |
 |---|---|---|---|---|
-| **Rivet: an `entity struct Bullet`** | 484 | 765 | 488 | 120 |
+| **Anvil: an `entity struct Bullet`** | 484 | 765 | 488 | 120 |
 | By hand: the old table reused | 587 | 974 | 666 | 678 |
 | [create-pool](https://github.com/sap0bombado/create-utils/tree/b64657a7a77d862ab617c75dd1329abb45aa9bb5/lib/create-pool) (create-utils) | 684 | 1,008 | 797 | 782 |
 | [@rbxts/allocator](https://github.com/Velover/allocator-package-rbxts/tree/77124b5ece87a784a465c4c9dec2f615f2a36663) 1.1.2, `ManualObjectPool` | 779 | 1,141 | 869 | 840 |
 | [GoodPool](https://github.com/thecogumeta/goodpool/tree/87d5f1db7796355f30610b73f0c88f1ecdad1c80) | 792 | 1,240 | 782 | 783 |
 | By hand: a new table | 1,005 | 1,608 | 971 | 944 |
-| **Rivet: a `struct Shot` in a list** | 1,063 | 3,029 | 847 | 517 |
+| **Anvil: a `struct Shot` in a list** | 1,063 | 3,029 | 847 | 517 |
 | [@rbxts/object-pool](https://github.com/KrissStyle/rbxts-object-pool/tree/02621a28613a39f77d3fb4c88c32db5ac258ab50) 1.1.0, `ObjectPool` | 2,562 | 4,561 | 2,479 | 2,434 |
 | @rbxts/allocator 1.1.2, `ObjectPool` | 3,305 | 5,696 | 3,062 | 3,169 |
 
-Every form ends with the same sum, -1.300. Rivet's entity struct keeps each field as a column and reuses a removed bullet's slot, so it makes no table in a frame. A Rivet `struct` is a table like one made by hand, and a game that makes them by the hundred each frame pays what a new table costs; 1 frame in 100 took 2.8 times its median, the widest spread here. object-pool's `ObjectPool` and allocator's `ObjectPool` search a list on every return: `table.find(self.active, object)` ([ObjectPool.lua line 87](https://www.npmjs.com/package/@rbxts/object-pool/v/1.1.0), in `out/`) and `table.find(_used_instances_list_, _instance)` (allocator `out/init.luau` line 89), so a return costs more the more bullets are out. Allocator's `ObjectPool` also hands each call a thread it reuses.
+Every form ends with the same sum, -1.300. Anvil's entity struct keeps each field as a column and reuses a removed bullet's slot, so it makes no table in a frame. An Anvil `struct` is a table like one made by hand, and a game that makes them by the hundred each frame pays what a new table costs; 1 frame in 100 took 2.8 times its median, the widest spread here. object-pool's `ObjectPool` and allocator's `ObjectPool` search a list on every return: `table.find(self.active, object)` ([ObjectPool.lua line 87](https://www.npmjs.com/package/@rbxts/object-pool/v/1.1.0), in `out/`) and `table.find(_used_instances_list_, _instance)` (allocator `out/init.luau` line 89), so a return costs more the more bullets are out. Allocator's `ObjectPool` also hands each call a thread it reuses.
 
 ### Parts
 
@@ -160,7 +160,7 @@ The job, on Roblox only, since Parts are Roblox's own: each frame 100 bullets ar
 | [PartCache](https://github.com/synergence/part-cache/tree/a40205094a0f03f63fc6aa1c25ad2d00389c0894) (synergence) | 922 |
 | GoodPool, `forInstance` | 1,332, and 100 more parts left in sight |
 | @rbxts/allocator, `ObjectPool` | 1,485 |
-| **Rivet: `Part(Anchored: true, ...)` and `part.Destroy()`** | 1,841 |
+| **Anvil: `Part(Anchored: true, ...)` and `part.Destroy()`** | 1,841 |
 | By hand: `Instance.new` and `Destroy` | 2,007 |
 | By hand: `Clone` and `Destroy` | 2,428 |
 | @rbxts/instance-cache 0.1.0-ts.0 | 2,636, and no part ever taken back |
@@ -183,7 +183,7 @@ The job ([bench/profilers.luau](bench/profilers.luau), [bench/profilers.sh](benc
 
 The work alone costs 5.79 µs a frame of 20 on Roblox. tracy-luau checks `RunService:IsStudio()` as it loads; outside Studio its `ZoneBegin` is `debug.profilebegin` ([init.luau#L332-L335](https://github.com/JustChooseAndrew/tracy-luau/blob/98fb5e908c4ccd061903e9959954d61077a21162/src/Tracy/init.luau#L332-L335)). In Studio it writes each zone into a buffer and, on Heartbeat, posts the buffer over `HttpService` to `tracy-roblox-bridge` at 127.0.0.1, which feeds the Tracy viewer; the stand-in answered those requests here, and sending 3,516 KB took 2.0 to 4.3 ms of the game's time off Roblox. jabby keeps each system's last 50 frames by `table.insert(frames, 1, frame)` and `table.remove(frames, 51)`, a new table and a shift of 50 on every run (`out/jabby/server/scheduler.luau` lines 138-139). gorp starts a thread on every repeat of a system's name, `task.spawn(assert, ...)`, to warn of a name used twice in a frame ([scheduler.luau#L66-L70](https://github.com/ReturnedTrue/gorp-ts/blob/b336a8fb62a13368619f3f5f87620a4fd96d010e/src/bundled/gorp/server/scheduler.luau#L66-L70)). jabby, ebba and gorp also show worlds and systems in a window on the client; Lori is a client overlay with graphs and live rows.
 
-Rivet's answer is built in (language.md): every handler, timer, `spawn` and remote that can't wait is timed, a run past 4 ms says `slow: the remote crunch ran 17.6 ms in one go (a frame has 16.7 ms)` once in 30 seconds, the MicroProfiler shows it by the same name, and `rivet profile` reads a Studio Script Profiler export in Rivet's names and lines. Its cost is the `os.clock` and `debug.profilebegin` rows above, paid inside every `on`.
+Anvil's answer is built in (language.md): every handler, timer, `spawn` and remote that can't wait is timed, a run past 4 ms says `slow: the remote crunch ran 17.6 ms in one go (a frame has 16.7 ms)` once in 30 seconds, the MicroProfiler shows it by the same name, and `anvil profile` reads a Studio Script Profiler export in Anvil's names and lines. Its cost is the `os.clock` and `debug.profilebegin` rows above, paid inside every `on`.
 
 ## The rest: read and not run
 
@@ -302,9 +302,9 @@ Read from each repository's history on 2026-12-14 by [scripts/reliability.py](sc
 
 ## So
 
-- **Pain 36 is answered where the work is a swarm, and Rivet needs nothing from the ECS libraries.** `entity struct` writes what the fastest code by hand writes, in fewer lines than any library. The schedulers add 1.7 to 3.4 µs a system on Roblox for ordering, hooks and a debugger; Rivet's `on` costs a fifth to a tenth of that and says more when a system stops.
-- **A scheduler's one good idea is state kept per system without a closure, and by hand it costs 40 to 70 times less.** A `var` at the top of a Rivet file, or a field of an entity struct, is that state today. A throttle in a handler is `if now - last < 0.5 { return }`.
-- **Rivet's plain structs are tables made one at a time, and they pause the collector as tables do.** For things made by the hundred each frame, `entity struct` is already the answer: 2 times faster than a new table on Roblox and with pauses half as long. The gap is a game that makes plain structs in a hot loop; the compiler could say so when one is made inside an `on` that runs every frame.
-- **Parts are the gap: Rivet has no pool.** Parts that go out of sight with one `BulkMoveTo` a frame cost less than a fifth of `Part(...)` and `Destroy`. A pool of parts, moved far away together at the end of the frame as ObjectCache does, is the shape to copy, under 140 lines of MIT code; it is language or library work for when a game fires parts by the hundred.
-- **Pain 39 needs no library: Rivet's timing costs what `os.clock` and `debug.profilebegin` by hand cost, 0.22 µs a handler, and names the Rivet line.** What the libraries have and Rivet does not is a live window of frames: tracy-luau's viewer, jabby's and gorp's system lists, Lori's graphs. `rivet profile` covers a recorded profile; a live view is tooling for later, and tracy-luau's bridge (MIT) is the one to read first, since it already sends zones from Studio to a real profiler.
-- **Parallel code stays open.** Every library here is Actors and `SendMessage`, and none can be timed through Open Cloud; a parallel form in Rivet would need a real server with players, as `tests/roblox/` uses for game checks.
+- **Pain 36 is answered where the work is a swarm, and Anvil needs nothing from the ECS libraries.** `entity struct` writes what the fastest code by hand writes, in fewer lines than any library. The schedulers add 1.7 to 3.4 µs a system on Roblox for ordering, hooks and a debugger; Anvil's `on` costs a fifth to a tenth of that and says more when a system stops.
+- **A scheduler's one good idea is state kept per system without a closure, and by hand it costs 40 to 70 times less.** A `var` at the top of an Anvil file, or a field of an entity struct, is that state today. A throttle in a handler is `if now - last < 0.5 { return }`.
+- **Anvil's plain structs are tables made one at a time, and they pause the collector as tables do.** For things made by the hundred each frame, `entity struct` is already the answer: 2 times faster than a new table on Roblox and with pauses half as long. The gap is a game that makes plain structs in a hot loop; the compiler could say so when one is made inside an `on` that runs every frame.
+- **Parts are the gap: Anvil has no pool.** Parts that go out of sight with one `BulkMoveTo` a frame cost less than a fifth of `Part(...)` and `Destroy`. A pool of parts, moved far away together at the end of the frame as ObjectCache does, is the shape to copy, under 140 lines of MIT code; it is language or library work for when a game fires parts by the hundred.
+- **Pain 39 needs no library: Anvil's timing costs what `os.clock` and `debug.profilebegin` by hand cost, 0.22 µs a handler, and names the Anvil line.** What the libraries have and Anvil does not is a live window of frames: tracy-luau's viewer, jabby's and gorp's system lists, Lori's graphs. `anvil profile` covers a recorded profile; a live view is tooling for later, and tracy-luau's bridge (MIT) is the one to read first, since it already sends zones from Studio to a real profiler.
+- **Parallel code stays open.** Every library here is Actors and `SendMessage`, and none can be timed through Open Cloud; a parallel form in Anvil would need a real server with players, as `tests/roblox/` uses for game checks.

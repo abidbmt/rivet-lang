@@ -1,4 +1,4 @@
-//! Rojo's JSON files, as `rivet convert` reads a Rojo game: a `.model.json`,
+//! Rojo's JSON files, as `anvil convert` reads a Rojo game: a `.model.json`,
 //! an instance and its children written as JSON, and a `.meta.json`, the
 //! class and properties of the instance a folder or script makes. Rojo
 //! 7.7.1's rules (`src/snapshot_middleware/json_model.rs` and `meta_file.rs`
@@ -190,7 +190,7 @@ fn plain(ty: &str, j: &Json) -> Result<Value, String> {
                 cached: Vec::new(),
             }
         }
-        other => return Err(format!("a {other}, which Rivet doesn't read from JSON yet")),
+        other => return Err(format!("a {other}, which Anvil doesn't read from JSON yet")),
     })
 }
 
@@ -208,7 +208,7 @@ fn explicit(kind: &str, j: &Json) -> Result<Value, String> {
         "Color3" | "Vector3" | "Vector2" | "UDim" | "UDim2" | "NumberRange" | "Font" => {
             plain(kind, j)?
         }
-        other => return Err(format!("a {other}, which Rivet doesn't read from JSON yet")),
+        other => return Err(format!("a {other}, which Anvil doesn't read from JSON yet")),
     })
 }
 
@@ -226,7 +226,7 @@ fn enum_item(e: &str, item: &str) -> Result<u32, String> {
 }
 
 /// A `.meta.json`: the class it names, if any, and its properties, each as
-/// a place file holds it. What Rivet can't read is named in `left`.
+/// a place file holds it. What Anvil can't read is named in `left`.
 pub struct Meta {
     pub class: Option<String>,
     pub props: Vec<(String, Value)>,
@@ -272,7 +272,7 @@ fn attributes(v: &Json, left: &mut Vec<String>) {
         for (name, _) in fields {
             if !name.starts_with("__Rojo") {
                 left.push(format!(
-                    "attribute `{name}`, which Rivet doesn't read from JSON yet"
+                    "attribute `{name}`, which Anvil doesn't read from JSON yet"
                 ));
             }
         }

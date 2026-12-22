@@ -1,12 +1,12 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from sort.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from sort.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local function rivet_sort(list: { any }, before: (any, any) -> boolean)
+local function anvil_sort(list: { any }, before: (any, any) -> boolean)
 	local n = #list
 
 	for lo = 1, n, 16 do
@@ -64,7 +64,7 @@ local function _1(a: {any}, b: {any})
 	return a.kills > b.kills
 end
 
-rivet_sort(rows, _1)
+anvil_sort(rows, _1)
 
 for _, row: {any} in rows do
 	print(`{row.name} {row.kills}`)
@@ -80,7 +80,7 @@ local function _2(a: number, b: number)
 	return a % 10 < b % 10
 end
 
-rivet_sort(many, _2)
+anvil_sort(many, _2)
 local steady: boolean = true
 
 for i = 2, #many do
@@ -92,11 +92,11 @@ for i = 2, #many do
 	end
 end
 
-print(`by last digit: {steady}, last {many[100] or rivet_past_end(many, 100)}`)
+print(`by last digit: {steady}, last {many[100] or anvil_past_end(many, 100)}`)
 local first: {any} = {}
 
 for i = 1, 12 do
-	table.insert(first, `{many[i] or rivet_past_end(many, i)}`)
+	table.insert(first, `{many[i] or anvil_past_end(many, i)}`)
 end
 
 print(table.concat(first, " "))
@@ -105,7 +105,7 @@ local function by_name(a: {any}, b: {any})
 	return a.name < b.name
 end
 
-rivet_sort(rows, by_name)
+anvil_sort(rows, by_name)
 local names: {any} = {}
 
 for _, row: {any} in rows do
@@ -119,6 +119,6 @@ local function _3(a: number, b: number)
 	return a < b
 end
 
-rivet_sort(none, _3)
+anvil_sort(none, _3)
 print(`{#none}`)
 return nil

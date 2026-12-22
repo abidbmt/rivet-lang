@@ -10,8 +10,8 @@
 changed
 5
 3
-sub-lists.rivet:43: no place 6 in a list of 5
+sub-lists.av:43: no place 6 in a list of 5
 stacktrace:
 [C] function error
-Rivet's own Luau function rivet_sub_list
-sub-lists.rivet:43
+Anvil's own Luau function anvil_sub_list
+sub-lists.av:43

@@ -3,9 +3,9 @@
 Players walk around and touch coins, and a leaderboard counts them. A taken coin comes back somewhere else after a few seconds.
 
 ## beside: A coin that pays once, then comes back
-rivet: main.rivet "on coin.entered"
+anvil: main.av "on coin.entered"
 
-`on coin.entered` runs when a player's body comes into the coin, so no part is walked up to a model and a player. The collector can be missing, gone once the player leaves; Rivet will not let the code read it before it handles the `nil`, and `?? return` does. A coin pays once: it destroys itself, and its handler goes with it, so no flag is tested on every touch.
+`on coin.entered` runs when a player's body comes into the coin, so no part is walked up to a model and a player. The collector can be missing, gone once the player leaves; Anvil will not let the code read it before it handles the `nil`, and `?? return` does. A coin pays once: it destroys itself, and its handler goes with it, so no flag is tested on every touch.
 
 ```luau
 local taken = false
@@ -42,16 +42,16 @@ end)
 ```
 
 ## slip: A typo in an enum item
-main.rivet: `Material: .Neon,` → `Material: .Neom,`
+main.av: `Material: .Neon,` → `Material: .Neom,`
 
 In Luau, `Enum.Material.Neom` stops the script when the first coin is made, in the middle of a play test.
 
 ## slip: A collector who might not be there
-main.rivet: `let collector = Collector.of(player) ?? return` → `let collector = Collector.of(player)`
+main.av: `let collector = Collector.of(player) ?? return` → `let collector = Collector.of(player)`
 
 In Luau, a player who left as they touched a coin has no counter, and `counter.Value` stops the script.
 
 ## slip: A typo in a field
-main.rivet: `collector.coins += kind.value` → `collector.coins += kind.valeu`
+main.av: `collector.coins += kind.value` → `collector.coins += kind.valeu`
 
 In Luau, `kind.valeu` is `nil`, and the script stops the first time a player touches a coin.

@@ -1,15 +1,15 @@
-remote-player.rivet:8:5: error[side]: `tell` runs on one player's client: name the player first
+remote-player.av:8:5: error[side]: `tell` runs on one player's client: name the player first
   8 |     tell(speed, 3)
     |     ^^^^^^^^^^^^^^
    help: `tell(player, speed, 3)`, or `tell.all(speed, 3)` for every player
-remote-player.rivet:8:10: error[wrong-type]: expected string, and this is int
+remote-player.av:8:10: error[wrong-type]: expected string, and this is int
   8 |     tell(speed, 3)
     |          ^^^^^
-remote-player.rivet:9:5: error[side]: `tell` runs on one player's client: name the player first
+remote-player.av:9:5: error[side]: `tell` runs on one player's client: name the player first
   9 |     tell("Off you go", 3)
     |     ^^^^^^^^^^^^^^^^^^^^^
    help: `tell(player, "Off you go", 3)`, or `tell.all("Off you go", 3)` for every player
-remote-player.rivet:13:12: error[remote]: a client calls `launch` without the player: Roblox tells the server who called
+remote-player.av:13:12: error[remote]: a client calls `launch` without the player: Roblox tells the server who called
   13 |     launch(Players.LocalPlayer, 5)
      |            ^^^^^^^^^^^^^^^^^^^
     help: `launch(5)`

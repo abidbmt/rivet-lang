@@ -1,8 +1,8 @@
--- Rivet's Studio plugin. While `rivet dev` runs, it keeps the place open in
--- Studio in step with the game's build: Rivet's two folders and everything in
+-- Anvil's Studio plugin. While `anvil dev` runs, it keeps the place open in
+-- Studio in step with the game's build: Anvil's two folders and everything in
 -- them, scripts, packages, their data and models, and what the game keeps in
--- its place/ folder, whose changes in Studio it sends back to be written there. `rivet setup` and `rivet dev`
--- put it in Studio's plugins folder; compiler/README.md, "`rivet dev`", says
+-- its place/ folder, whose changes in Studio it sends back to be written there. `anvil setup` and `anvil dev`
+-- put it in Studio's plugins folder; compiler/README.md, "`anvil dev`", says
 -- how the two talk.
 
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
@@ -23,14 +23,14 @@ do
 	end
 end
 
--- What `rivet dev` speaks. Kept in step with compiler/src/sync.rs.
+-- What `anvil dev` speaks. Kept in step with compiler/src/sync.rs.
 local PROTOCOL = 1
 local FIRST_PORT = 34890
 local LAST_PORT = 34894
 
 local Sync = {}
 
--- A build as `rivet dev` sends it: JSON, with its model in base64 when the
+-- A build as `anvil dev` sends it: JSON, with its model in base64 when the
 -- plugin doesn't have that build yet.
 function Sync.decode(body: string)
 	local build = HttpService:JSONDecode(body)
@@ -86,7 +86,7 @@ local function at(path: { string }, upto: number): Instance
 	return instance
 end
 
--- An instance as Studio writes it to a file, as a string, which `rivet dev`
+-- An instance as Studio writes it to a file, as a string, which `anvil dev`
 -- reads back.
 function Sync.serialize(instance: Instance): string
 	return buffer.tostring(SerializationService:SerializeInstancesAsync({ instance }))
@@ -109,7 +109,7 @@ end
 -- Makes `old`, in the place, hold what `new`, from the build, holds. A script
 -- or a value keeps its instance and takes the new text, so an open script
 -- stays open; a child is matched by name and class; a model or anything else
--- Rivet doesn't write itself is put in whole when the build's copy changed.
+-- Anvil doesn't write itself is put in whole when the build's copy changed.
 local function same(old: Instance, new: Instance, key: string, build, state, counts)
 	if old:IsA("LuaSourceContainer") then
 		local text = (new :: any).Source
@@ -170,7 +170,7 @@ local function same(old: Instance, new: Instance, key: string, build, state, cou
 	end
 end
 
--- Puts a build into the place: each instance Rivet owns made to hold what the
+-- Puts a build into the place: each instance Anvil owns made to hold what the
 -- build holds, or taken out when the build has none. One undo step in Studio.
 -- `state` is what this place got from earlier builds,
 -- `{ sent = {}, seen = {}, kept = {} }` at first.
@@ -179,7 +179,7 @@ function Sync.apply(build, state)
 	local counts = { scripts = 0, values = 0, added = 0, removed = 0, replaced = 0, edited = {} }
 	local recording = nil
 	do
-		local ok, id = pcall(ChangeHistoryService.TryBeginRecording, ChangeHistoryService, `Rivet build {build.good}`)
+		local ok, id = pcall(ChangeHistoryService.TryBeginRecording, ChangeHistoryService, `Anvil build {build.good}`)
 		if ok then
 			recording = id
 		end
@@ -238,7 +238,7 @@ function Sync.apply(build, state)
 end
 
 -- The path a kept instance is named by: its service's class, then the names
--- down to it, `Workspace/Map`; nil for a service, Rivet's own folders, or a
+-- down to it, `Workspace/Map`; nil for a service, Anvil's own folders, or a
 -- name no file can hold.
 function Sync.keyOf(instance: Instance): string?
 	local names = {}
@@ -255,7 +255,7 @@ function Sync.keyOf(instance: Instance): string?
 	end
 	table.insert(names, 1, at.ClassName)
 	local key = table.concat(names, "/")
-	if string.sub(key, 1, 25) == "ServerScriptService/Rivet" or string.find(key, "^StarterPlayer/StarterPlayerScripts/Rivet") then
+	if string.sub(key, 1, 25) == "ServerScriptService/Anvil" or string.find(key, "^StarterPlayer/StarterPlayerScripts/Anvil") then
 		return nil
 	end
 	return key
@@ -309,7 +309,7 @@ function Sync.watch(build, state, changed)
 end
 
 -- What Studio holds of a kept instance, when it differs from what the
--- plugin last had of it, as `rivet dev` takes it: base64.
+-- plugin last had of it, as `anvil dev` takes it: base64.
 function Sync.changes(state, key: string, instance: Instance): (string?, string?)
 	local bytes = Sync.serialize(instance)
 	if state.kept[key] == bytes then
@@ -318,7 +318,7 @@ function Sync.changes(state, key: string, instance: Instance): (string?, string?
 	return bytes, buffer.tostring(EncodingService:Base64Encode(buffer.fromstring(bytes)))
 end
 
--- Puts a build into a running playtest: Rivet's folders are made again from
+-- Puts a build into a running playtest: Anvil's folders are made again from
 -- the build, the client's first, and the old ones taken out, which stops the
 -- run their scripts started. The new server script then takes out what the
 -- last run made and starts the game again with the players in it; each client
@@ -329,7 +329,7 @@ function Sync.restart(build): number
 	for _, root in build.roots do
 		wrappers[root.Name] = root
 	end
-	-- Only Rivet's two folders, the first two `owns`: what the game keeps
+	-- Only Anvil's two folders, the first two `owns`: what the game keeps
 	-- in the place, its map, stays as the playtest has it.
 	for i = math.min(#build.owns, 2), 1, -1 do
 		local path = build.owns[i]
@@ -372,11 +372,11 @@ function Sync.said(counts): string
 	return table.concat(parts, ", ")
 end
 
--- The game whose folder this place holds, as `rivet place` and this plugin
+-- The game whose folder this place holds, as `anvil place` and this plugin
 -- mark it.
 local function placeGame(): string?
-	local folder = ServerScriptService:FindFirstChild("Rivet")
-	return folder and folder:GetAttribute("RivetGame")
+	local folder = ServerScriptService:FindFirstChild("Anvil")
+	return folder and folder:GetAttribute("AnvilGame")
 end
 
 -- Studio may ask the owner, once, to let this plugin reach 127.0.0.1. Said
@@ -395,13 +395,13 @@ local function request(port: number, method: string, path: string, body: string?
 	end
 	if not refused and string.find(string.lower(tostring(response)), "permission") then
 		refused = true
-		warn("[Rivet] Studio doesn't let Rivet's plugin reach rivet dev on 127.0.0.1: allow it in Plugins, Manage Plugins, Rivet")
+		warn("[Anvil] Studio doesn't let Anvil's plugin reach anvil dev on 127.0.0.1: allow it in Plugins, Manage Plugins, Anvil")
 	end
 	return nil
 end
 
--- Starts a playtest, as `rivet play` or the editor asked, telling the
--- playtest's own copies of this plugin where `rivet dev` is, so they send it
+-- Starts a playtest, as `anvil play` or the editor asked, telling the
+-- playtest's own copies of this plugin where `anvil dev` is, so they send it
 -- the output.
 local function play(info)
 	local ok, test = pcall(game.GetService, game, "StudioTestService")
@@ -413,26 +413,26 @@ local function play(info)
 		active = test.EditModeActive
 	end)
 	if not active then
-		print("[Rivet] a playtest is already running: stop it, then play again")
+		print("[Anvil] a playtest is already running: stop it, then play again")
 		return
 	end
-	print(`[Rivet] playtest asked for by rivet dev`)
+	print(`[Anvil] playtest asked for by anvil dev`)
 	task.spawn(function()
-		local done, err = pcall(test.ExecutePlayModeAsync, test, { rivetPort = info.port, rivetGame = info.game })
+		local done, err = pcall(test.ExecutePlayModeAsync, test, { anvilPort = info.port, anvilGame = info.game })
 		if not done then
-			warn(`[Rivet] Studio didn't start the playtest: {err}`)
+			warn(`[Anvil] Studio didn't start the playtest: {err}`)
 		end
 	end)
 end
 
--- Every `rivet dev` running on this computer, by asking each of its ports.
+-- Every `anvil dev` running on this computer, by asking each of its ports.
 local function find(all: boolean)
 	local found = {}
 	for port = FIRST_PORT, if all then LAST_PORT else FIRST_PORT do
-		local response = request(port, "GET", "/rivet")
+		local response = request(port, "GET", "/anvil")
 		if response and response.StatusCode == 200 then
 			local ok, info = pcall(HttpService.JSONDecode, HttpService, response.Body)
-			if ok and type(info) == "table" and info.rivet then
+			if ok and type(info) == "table" and info.av then
 				info.port = port
 				table.insert(found, info)
 			end
@@ -442,24 +442,24 @@ local function find(all: boolean)
 end
 
 local function start(plugin: Plugin)
-	local toolbar = plugin:CreateToolbar("Rivet")
+	local toolbar = plugin:CreateToolbar("Anvil")
 	local button = toolbar:CreateButton(
-		"RivetSync",
-		"Sync this place with `rivet dev`. A place `rivet dev` made syncs by itself.",
+		"AnvilSync",
+		"Sync this place with `anvil dev`. A place `anvil dev` made syncs by itself.",
 		"",
 		"Sync"
 	)
 	button.ClickableWhenViewportHidden = true
 
 	local keepButton = toolbar:CreateButton(
-		"RivetKeep",
+		"AnvilKeep",
 		"Keep the selected instances in the game's files, in place/, so Studio's changes to them are saved there",
 		"",
 		"Keep"
 	)
 	keepButton.ClickableWhenViewportHidden = true
 
-	local connected = nil -- the `rivet dev` this place syncs with
+	local connected = nil -- the `anvil dev` this place syncs with
 	local current = nil -- what this place got from it
 	local paused = false
 	local adopt = nil -- a game the owner asked to sync here
@@ -469,17 +469,17 @@ local function start(plugin: Plugin)
 	button.Click:Connect(function()
 		if connected then
 			paused = true
-			print(`[Rivet] stopped syncing {connected.game}; press Sync to start again`)
+			print(`[Anvil] stopped syncing {connected.game}; press Sync to start again`)
 		elseif #found > 0 then
 			paused = false
 			adopt = found[1].game
 		else
 			paused = false
-			print("[Rivet] no `rivet dev` is running: start it in your game's folder")
+			print("[Anvil] no `anvil dev` is running: start it in your game's folder")
 		end
 	end)
 
-	-- Sends Studio's copy of a kept instance to `rivet dev`, which writes its
+	-- Sends Studio's copy of a kept instance to `anvil dev`, which writes its
 	-- file; `keep` asks it to keep one it doesn't yet.
 	local function send(info, state, key: string, instance: Instance, keep: boolean)
 		local bytes, text = Sync.changes(state, key, instance)
@@ -496,27 +496,27 @@ local function start(plugin: Plugin)
 		if response and response.StatusCode == 200 and ok then
 			state.kept[key] = bytes
 			state.seen[key] = said.hash
-			print(`[Rivet] saved {string.gsub(key, "/", ".")} to the game's files`)
+			print(`[Anvil] saved {string.gsub(key, "/", ".")} to the game's files`)
 		else
-			warn(`[Rivet] {string.gsub(key, "/", ".")} not saved: {if ok and said.error then said.error else "rivet dev didn't answer"}`)
+			warn(`[Anvil] {string.gsub(key, "/", ".")} not saved: {if ok and said.error then said.error else "anvil dev didn't answer"}`)
 		end
 	end
 
 	keepButton.Click:Connect(function()
 		if not connected or not current then
-			print("[Rivet] Keep saves to the game's files while this place syncs with rivet dev")
+			print("[Anvil] Keep saves to the game's files while this place syncs with anvil dev")
 			return
 		end
 		local picked = game:GetService("Selection"):Get()
 		if #picked == 0 then
-			print("[Rivet] select what to keep in the game's files first")
+			print("[Anvil] select what to keep in the game's files first")
 		end
 		for _, instance in picked do
 			local key = Sync.keyOf(instance)
 			if key then
 				send(connected, current, key, instance, true)
 			else
-				warn(`[Rivet] {instance:GetFullName()} can't be kept: keep what is inside a service, outside Rivet's folders`)
+				warn(`[Anvil] {instance:GetFullName()} can't be kept: keep what is inside a service, outside Anvil's folders`)
 			end
 		end
 	end)
@@ -526,9 +526,9 @@ local function start(plugin: Plugin)
 		button:SetActive(true)
 		local state = { sent = {}, seen = {}, kept = {}, version = 0, good = 0, played = 0 }
 		current = state
-		print(`[Rivet] syncing {info.game} with rivet dev in {info.dir}`)
+		print(`[Anvil] syncing {info.game} with anvil dev in {info.dir}`)
 		if info.protocol ~= PROTOCOL then
-			warn("[Rivet] this plugin and rivet dev differ: restart Studio, which loads the plugin rivet dev put in")
+			warn("[Anvil] this plugin and anvil dev differ: restart Studio, which loads the plugin anvil dev put in")
 		end
 		local warned = false
 		while not paused do
@@ -538,8 +538,8 @@ local function start(plugin: Plugin)
 				`/sync?after={state.version}&good={state.good}&place={HttpService:UrlEncode(game.Name)}`
 			)
 			if not response then
-				-- A wait that timed out, or rivet dev gone: only the second ends the sync.
-				if request(info.port, "GET", "/rivet") then
+				-- A wait that timed out, or anvil dev gone: only the second ends the sync.
+				if request(info.port, "GET", "/anvil") then
 					continue
 				end
 				break
@@ -549,9 +549,9 @@ local function start(plugin: Plugin)
 				if build.roots and not paused then
 					local counts = Sync.apply(build, state)
 					state.good = build.good
-					print(`[Rivet] build {build.good}: {Sync.said(counts)} ({counts.ms} ms)`)
+					print(`[Anvil] build {build.good}: {Sync.said(counts)} ({counts.ms} ms)`)
 					for _, name in counts.edited do
-						warn(`[Rivet] {name} was changed in Studio; the build put Rivet's back. Change the .rivet file instead`)
+						warn(`[Anvil] {name} was changed in Studio; the build put Anvil's back. Change the .av file instead`)
 					end
 					Sync.watch(build, state, function(key, instance)
 						if connected == info and current == state then
@@ -567,7 +567,7 @@ local function start(plugin: Plugin)
 					}))
 				end
 				if build.error then
-					warn(`[Rivet] not built, so the place keeps build {state.good}:\n{build.error}`)
+					warn(`[Anvil] not built, so the place keeps build {state.good}:\n{build.error}`)
 				end
 				if build.play and build.play > state.played and not paused then
 					state.played = build.play
@@ -577,7 +577,7 @@ local function start(plugin: Plugin)
 					and workspace.AuthorityMode ~= Enum.AuthorityMode.Server
 				then
 					warned = true
-					warn("[Rivet] rivet.toml asks for Server Authority and this place doesn't have it: run `rivet place` and open build/place.rbxl")
+					warn("[Anvil] anvil.toml asks for Server Authority and this place doesn't have it: run `anvil place` and open build/place.rbxl")
 				end
 				state.version = build.version
 			elseif response.StatusCode ~= 204 then
@@ -591,7 +591,7 @@ local function start(plugin: Plugin)
 			connected = nil
 			return
 		end
-		print(`[Rivet] rivet dev stopped; the place keeps build {state.good}`)
+		print(`[Anvil] anvil dev stopped; the place keeps build {state.good}`)
 		connected = nil
 	end
 
@@ -613,8 +613,8 @@ local function start(plugin: Plugin)
 				for _, info in found do
 					if not told[info.game] then
 						told[info.game] = true
-						local holds = if mine then `holds {mine}` else "holds no Rivet game"
-						print(`[Rivet] rivet dev is running {info.game}. This place {holds}: press Sync in the Plugins tab to sync {info.game} into it`)
+						local holds = if mine then `holds {mine}` else "holds no Anvil game"
+						print(`[Anvil] anvil dev is running {info.game}. This place {holds}: press Sync in the Plugins tab to sync {info.game} into it`)
 					end
 				end
 			end
@@ -624,7 +624,7 @@ local function start(plugin: Plugin)
 	end
 end
 
--- In a playtest's server: each build `rivet dev` makes restarts the game.
+-- In a playtest's server: each build `anvil dev` makes restarts the game.
 local function live()
 	local mine = placeGame()
 	if not mine then
@@ -642,13 +642,13 @@ local function live()
 		if info then
 			if not told then
 				told = true
-				print(`[Rivet] this playtest restarts {mine} with each build rivet dev makes`)
+				print(`[Anvil] this playtest restarts {mine} with each build anvil dev makes`)
 			end
 			local version = info.version
 			while true do
 				local response = request(info.port, "GET", `/sync?after={version}&good=0&playtest=1&place={HttpService:UrlEncode(place)}`)
 				if not response then
-					if request(info.port, "GET", "/rivet") then
+					if request(info.port, "GET", "/anvil") then
 						continue
 					end
 					break
@@ -657,7 +657,7 @@ local function live()
 					local build = Sync.decode(response.Body)
 					version = build.version
 					if build.error then
-						warn(`[Rivet] not built, so the playtest keeps running build {build.good}:\n{build.error}`)
+						warn(`[Anvil] not built, so the playtest keeps running build {build.good}:\n{build.error}`)
 						if build.roots then
 							for _, root in build.roots do
 								root:Destroy()
@@ -666,7 +666,7 @@ local function live()
 					elseif build.roots then
 						local ms = Sync.restart(build)
 						local said = "the game restarted, players kept"
-						print(`[Rivet] build {build.good}: {said} ({ms} ms)`)
+						print(`[Anvil] build {build.good}: {said} ({ms} ms)`)
 						request(info.port, "POST", "/synced", HttpService:JSONEncode({
 							version = build.good,
 							place = place,
@@ -688,9 +688,9 @@ end
 -- part starts again too, from the client's folder the build put in.
 function Sync.follow(player: Player)
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
-	local seen = ReplicatedStorage:GetAttribute("RivetRun") or 0
-	ReplicatedStorage:GetAttributeChangedSignal("RivetRun"):Connect(function()
-		local run = ReplicatedStorage:GetAttribute("RivetRun") or 0
+	local seen = ReplicatedStorage:GetAttribute("AnvilRun") or 0
+	ReplicatedStorage:GetAttributeChangedSignal("AnvilRun"):Connect(function()
+		local run = ReplicatedStorage:GetAttribute("AnvilRun") or 0
 		if run <= math.max(seen, 1) then
 			seen = math.max(seen, run)
 			return
@@ -698,11 +698,11 @@ function Sync.follow(player: Player)
 		seen = run
 		local scripts = player:FindFirstChildOfClass("PlayerScripts")
 		local starter = game:GetService("StarterPlayer"):FindFirstChildOfClass("StarterPlayerScripts")
-		local new = starter and starter:FindFirstChild("Rivet")
+		local new = starter and starter:FindFirstChild("Anvil")
 		if not scripts or not new then
 			return
 		end
-		local old = scripts:FindFirstChild("Rivet")
+		local old = scripts:FindFirstChild("Anvil")
 		if old then
 			old:Destroy()
 		end
@@ -711,8 +711,8 @@ function Sync.follow(player: Player)
 end
 
 -- In a playtest, Studio runs this plugin again in the playtest's server and
--- client. There it sends their output to `rivet dev`, which prints it named
--- by Rivet's lines: to the `rivet dev` that started the playtest, or, for one
+-- client. There it sends their output to `anvil dev`, which prints it named
+-- by Anvil's lines: to the `anvil dev` that started the playtest, or, for one
 -- started by Studio's Play button, the one of this place's game.
 local function forward()
 	local port = nil
@@ -720,8 +720,8 @@ local function forward()
 		local ok, test = pcall(game.GetService, game, "StudioTestService")
 		if ok then
 			local got, args = pcall(test.GetTestArgs, test)
-			if got and type(args) == "table" and type(args.rivetPort) == "number" then
-				port = args.rivetPort
+			if got and type(args) == "table" and type(args.anvilPort) == "number" then
+				port = args.anvilPort
 			end
 		end
 	end

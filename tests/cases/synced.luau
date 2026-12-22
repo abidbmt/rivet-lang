@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from synced.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread, rivet_ring, rivet_stamp, rivet_said
+-- Written by Anvil from synced.av at -O1. Edit the Anvil file, not this one.
+local anvil_thread, anvil_ring, anvil_stamp, anvil_said
 
 do
-	local map, files, shift = "1 0 549 18 551 19 553 20 556 22 557 23 561 26 562 27 563 28 565 29 567 30 569 31 573 26 581 34 582 35 583 36 584 37 589 34 597 42 598 43 600 44 604 42 612 47 613 48 615 49 619 47 626 0", {"synced.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 549 18 551 19 553 20 556 22 557 23 561 26 562 27 563 28 565 29 567 30 569 31 573 26 581 34 582 35 583 36 584 37 589 34 597 42 598 43 600 44 604 42 612 47 613 48 615 49 619 47 626 0", {"synced.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,15 +88,15 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- The last calls the server heard, for a stop to name. `anvil_stamp` is
 	-- the frame's clock in ms times 4096, and a row holds it plus the
-	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- remote's number. `anvil_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
 	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
 	-- point and part (`a`). An input struct's press, release or change
 	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
-	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+	anvil_said, anvil_stamp = {}, os.clock() * 1000 // 1 * 4096
 
 	do
 		local first = table.create(3, false)
@@ -108,11 +108,11 @@ do
 		end
 
 		row[1] = first
-		rivet_ring = first
+		anvil_ring = first
 	end
 
 	game:GetService("RunService").Heartbeat:Connect(function()
-		rivet_stamp = os.clock() * 1000 // 1 * 4096
+		anvil_stamp = os.clock() * 1000 // 1 * 4096
 	end)
 
 	local function said(v: any, how: any): string
@@ -138,7 +138,7 @@ do
 	-- A call of remote `n` as a stop writes it, from what came with it: the
 	-- player, the call's number when `numbered`, then the values.
 	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
-		local remote = rivet_said[n]
+		local remote = anvil_said[n]
 		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
 		local first = 1
 
@@ -159,7 +159,7 @@ do
 		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -178,7 +178,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -235,7 +235,7 @@ do
 					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
 
-				local rows, row, now = {}, rivet_ring, os.clock()
+				local rows, row, now = {}, anvil_ring, os.clock()
 
 				for _ = 1, 12 do
 					if row[2] then
@@ -263,7 +263,7 @@ do
 	end
 end
 
-local function rivet_same(a: any, b: any): boolean
+local function anvil_same(a: any, b: any): boolean
 	if a == b then
 		return true
 	elseif type(a) ~= "table" or type(b) ~= "table" then
@@ -271,7 +271,7 @@ local function rivet_same(a: any, b: any): boolean
 	end
 
 	for k, v in a do
-		if not rivet_same(v, b[k]) then
+		if not anvil_same(v, b[k]) then
 			return false
 		end
 	end
@@ -285,11 +285,11 @@ local function rivet_same(a: any, b: any): boolean
 	return true
 end
 
-local rivet_syncs = {}
-local rivet_sync_due = {}
-local rivet_sync_going = false
+local anvil_syncs = {}
+local anvil_sync_due = {}
+local anvil_sync_going = false
 
-local function rivet_sync_copy(v: any): any
+local function anvil_sync_copy(v: any): any
 	if type(v) ~= "table" then
 		return v
 	end
@@ -297,48 +297,48 @@ local function rivet_sync_copy(v: any): any
 	local out = {}
 
 	for k, x in v do
-		out[k] = rivet_sync_copy(x)
+		out[k] = anvil_sync_copy(x)
 	end
 
 	return out
 end
 
-local function rivet_sync_send()
-	rivet_sync_going = false
+local function anvil_sync_send()
+	anvil_sync_going = false
 
-	for s in rivet_sync_due do
+	for s in anvil_sync_due do
 		local v = s.get()
 
-		if not rivet_same(v, s.sent) then
-			s.sent = rivet_sync_copy(v)
+		if not anvil_same(v, s.sent) then
+			s.sent = anvil_sync_copy(v)
 			s.all(v)
 		end
 	end
 
-	table.clear(rivet_sync_due)
+	table.clear(anvil_sync_due)
 end
 
-local function rivet_synced(i: number)
-	local s = rivet_syncs[i]
+local function anvil_synced(i: number)
+	local s = anvil_syncs[i]
 
 	if s == nil then
 		return
 	end
 
-	rivet_sync_due[s] = true
+	anvil_sync_due[s] = true
 
-	if not rivet_sync_going then
-		rivet_sync_going = true
-		task.defer(rivet_sync_send)
+	if not anvil_sync_going then
+		anvil_sync_going = true
+		task.defer(anvil_sync_send)
 	end
 end
 
-local function rivet_sync(get: () -> any, all: (any) -> (), one: (Player, any) -> ())
-	local s = { get = get, all = all, sent = rivet_sync_copy(get()) }
-	local first = rivet_sync_copy(s.sent)
+local function anvil_sync(get: () -> any, all: (any) -> (), one: (Player, any) -> ())
+	local s = { get = get, all = all, sent = anvil_sync_copy(get()) }
+	local first = anvil_sync_copy(s.sent)
 
 	game:GetService("Players").PlayerAdded:Connect(function(player)
-		if not rivet_same(s.sent, first) then
+		if not anvil_same(s.sent, first) then
 			one(player, s.sent)
 		end
 	end)
@@ -348,31 +348,31 @@ end
 
 local Stage_Waiting = table.freeze({"Waiting"})
 local Stage_Done = table.freeze({"Done"})
-local rivet_remotes = Instance.new("Folder")
-rivet_remotes.Name = "RivetRemotes"
+local anvil_remotes = Instance.new("Folder")
+anvil_remotes.Name = "AnvilRemotes"
 local remote_start = Instance.new("RemoteEvent")
 remote_start.Name = "start"
-remote_start.Parent = rivet_remotes
+remote_start.Parent = anvil_remotes
 local remote_go = Instance.new("RemoteEvent")
 remote_go.Name = "go"
-remote_go.Parent = rivet_remotes
+remote_go.Parent = anvil_remotes
 local remote_again = Instance.new("RemoteEvent")
 remote_again.Name = "again"
-remote_again.Parent = rivet_remotes
+remote_again.Parent = anvil_remotes
 local remote_finish = Instance.new("RemoteEvent")
 remote_finish.Name = "finish"
-remote_finish.Parent = rivet_remotes
+remote_finish.Parent = anvil_remotes
 local remote_synced_race = Instance.new("RemoteEvent")
 remote_synced_race.Name = "synced_race"
-remote_synced_race.Parent = rivet_remotes
+remote_synced_race.Parent = anvil_remotes
 local remote_synced_rows = Instance.new("RemoteEvent")
 remote_synced_rows.Name = "synced_rows"
-remote_synced_rows.Parent = rivet_remotes
+remote_synced_rows.Parent = anvil_remotes
 local remote_synced_wind = Instance.new("RemoteEvent")
 remote_synced_wind.Name = "synced_wind"
-remote_synced_wind.Parent = rivet_remotes
-rivet_remotes.Parent = game:GetService("ReplicatedStorage")
-local rivet_pack, rivet_unpack = {}, {}
+remote_synced_wind.Parent = anvil_remotes
+anvil_remotes.Parent = game:GetService("ReplicatedStorage")
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -497,7 +497,7 @@ do
 		return nil, at
 	end
 
-	function rivet_pack.synced_race(a1)
+	function anvil_pack.synced_race(a1)
 		local at = 0
 		local c1 = a1.stage[1]
 		buffer.writeu8(out, at, if c1 == "Waiting" then 0 elseif c1 == "Racing" then 1 else 2)
@@ -525,7 +525,7 @@ do
 		return taken(at)
 	end
 
-	@native function rivet_pack.synced_rows(a1)
+	@native function anvil_pack.synced_rows(a1)
 		local at = 0
 		local l1 = a1
 		local n4 = #l1
@@ -547,36 +547,36 @@ do
 end
 
 local race: {any} = {stage = Stage_Waiting, left = 30, leader = nil}
-rivet_syncs[1] = rivet_sync(function() return race end, function(v) remote_synced_race:FireAllClients(rivet_pack.synced_race(v)) end, function(p, v) remote_synced_race:FireClient(p, rivet_pack.synced_race(v)) end)
+anvil_syncs[1] = anvil_sync(function() return race end, function(v) remote_synced_race:FireAllClients(anvil_pack.synced_race(v)) end, function(p, v) remote_synced_race:FireClient(p, anvil_pack.synced_race(v)) end)
 local rows: {any} = {}
-rivet_syncs[2] = rivet_sync(function() return rows end, function(v) remote_synced_rows:FireAllClients(rivet_pack.synced_rows(v)) end, function(p, v) remote_synced_rows:FireClient(p, rivet_pack.synced_rows(v)) end)
+anvil_syncs[2] = anvil_sync(function() return rows end, function(v) remote_synced_rows:FireAllClients(anvil_pack.synced_rows(v)) end, function(p, v) remote_synced_rows:FireClient(p, anvil_pack.synced_rows(v)) end)
 local wind: number = 4.5
-rivet_syncs[3] = rivet_sync(function() return wind end, function(v) remote_synced_wind:FireAllClients(v) end, function(p, v) remote_synced_wind:FireClient(p, v) end)
+anvil_syncs[3] = anvil_sync(function() return wind end, function(v) remote_synced_wind:FireAllClients(v) end, function(p, v) remote_synced_wind:FireClient(p, v) end)
 
 @native local function lap(row: {any})
 	row.laps += 1
-	rivet_synced(2)
+	anvil_synced(2)
 end
 
 local function start(player)
 	race.stage = {"Racing", 1}
 	race.left = 29
-	rivet_synced(1)
+	anvil_synced(1)
 	race.leader = player.Name
-	rivet_synced(1)
+	anvil_synced(1)
 	table.insert(rows, {name = player.Name, laps = 0})
-	rivet_synced(2)
+	anvil_synced(2)
 	wind = 6.5
-	rivet_synced(3)
+	anvil_synced(3)
 end
 
-remote_start.OnServerEvent:Connect(rivet_thread("remote `start`", function(player)
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 1
+remote_start.OnServerEvent:Connect(anvil_thread("remote `start`", function(player)
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3] = anvil_r[1], player, anvil_stamp + 1
 	start(player)
 end, true, nil, 1))
 
-rivet_said[1] = {"start", false}
+anvil_said[1] = {"start", false}
 
 @native local function go(player)
 	for _, row: {any} in rows do
@@ -586,41 +586,41 @@ rivet_said[1] = {"start", false}
 	end
 end
 
-remote_go.OnServerEvent:Connect(rivet_thread("remote `go`", function(player)
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 2
+remote_go.OnServerEvent:Connect(anvil_thread("remote `go`", function(player)
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3] = anvil_r[1], player, anvil_stamp + 2
 	go(player)
 end, true, nil, 2))
 
-rivet_said[2] = {"go", false}
+anvil_said[2] = {"go", false}
 
 local function again(player)
 	race.left = race.left
-	rivet_synced(1)
+	anvil_synced(1)
 	wind = 6.5
-	rivet_synced(3)
+	anvil_synced(3)
 end
 
-remote_again.OnServerEvent:Connect(rivet_thread("remote `again`", function(player)
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 3
+remote_again.OnServerEvent:Connect(anvil_thread("remote `again`", function(player)
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3] = anvil_r[1], player, anvil_stamp + 3
 	again(player)
 end, true, nil, 3))
 
-rivet_said[3] = {"again", false}
+anvil_said[3] = {"again", false}
 
 local function finish(player)
 	race = {stage = Stage_Done, left = 0, leader = race.leader}
-	rivet_synced(1)
+	anvil_synced(1)
 	table.clear(rows)
-	rivet_synced(2)
+	anvil_synced(2)
 end
 
-remote_finish.OnServerEvent:Connect(rivet_thread("remote `finish`", function(player)
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 4
+remote_finish.OnServerEvent:Connect(anvil_thread("remote `finish`", function(player)
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3] = anvil_r[1], player, anvil_stamp + 4
 	finish(player)
 end, true, nil, 4))
 
-rivet_said[4] = {"finish", false}
+anvil_said[4] = {"finish", false}
 return nil

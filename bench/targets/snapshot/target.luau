@@ -1,7 +1,7 @@
 -- By hand, with buffers. A snapshot is 16 bytes an entity: the id as a u16, the position as three
 -- f32s (a Vector3's own), health and state a byte each; the client reads it as it adds up. A cast is
 -- 13 bytes: the spell and three f32s. The server takes a cast only as a buffer of 13 bytes, with a
--- spell it knows and a position that is finite, as Rivet's checks do.
+-- spell it knows and a position that is finite, as Anvil's checks do.
 local show = Instance.new("RemoteEvent")
 show.Name = "show"
 local cast = Instance.new("RemoteEvent")

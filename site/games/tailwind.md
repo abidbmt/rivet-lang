@@ -3,7 +3,7 @@
 A flight simulator over three islands: fly a trainer, an airliner or a jet between airports for pay, graded by how you land. The pilot's client flies the aircraft at 240 steps a second, and the server follows every flight through its phases, from what it sees, with an enum that lists each phase's moves.
 
 ## beside: A flight's phases, followed by the server
-rivet: watch.rivet "pub fn follow"
+anvil: watch.av "pub fn follow"
 
 Each arm of the `match` knows which phase it is in, so a move its phase doesn't list is an error before the game runs. By hand, the phases are tables with a `kind` string, and a table of moves is checked as the game runs, only on the flights that make the wrong move.
 
@@ -72,11 +72,11 @@ end
 ```
 
 ## slip: A touchdown that skips the landing
-watch.rivet: `                watch.phase = .Landing(down: sample, sink: math.max(sink, sinking), bounces: 0)` → `                watch.phase = .Parked`
+watch.av: `                watch.phase = .Landing(down: sample, sink: math.max(sink, sinking), bounces: 0)` → `                watch.phase = .Parked`
 
 In Luau, `move` stops the server's watch with "a flight can't go from Flying to Parked", on the first flight that touches down, and that aircraft's landing is never judged.
 
 ## slip: Feet shown as knots
-cockpit.rivet: `        airspeed: knots(flight.airspeed),` → `        airspeed: feet(flight.airspeed),`
+cockpit.av: `        airspeed: knots(flight.airspeed),` → `        airspeed: feet(flight.airspeed),`
 
 In Luau both are numbers, and the airspeed tape reads 3.28 times the metres a second, not 1.94: about 70% fast, so pilots fly their approach slow and stall.

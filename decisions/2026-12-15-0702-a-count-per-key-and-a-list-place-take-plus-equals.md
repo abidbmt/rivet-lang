@@ -6,9 +6,9 @@
 
            laps[2] += 1
 
-           -- Luau Rivet writes
+           -- Luau Anvil writes
            miner.bag[rock.ore] = (miner.bag[rock.ore] or 0) + 1
-           if laps[2] == nil then rivet_past_end(laps, 2) end
+           if laps[2] == nil then anvil_past_end(laps, 2) end
            laps[2] += 1
   why:     the games kept seven counts per key by hand, each naming the map and key twice (quarry, gavel,
            garden twice, harbor, cove, and Vesteria's port). Weighed on that code: Swift's
@@ -21,7 +21,7 @@
            start from, so they are an error whose help writes `m[k] = (m[k] ?? 1) * 2`; where a missing entry
            is a mistake, `m[k] = m[k]! + 1` still stops (research/real-code.md's `in_degree`). A list's
            place had no `+=` only because it wasn't built: it works out the list and index once, tests the
-           place once and is Luau's own `list[i] += x`, which Luau reads before `x` as Rivet does
+           place once and is Luau's own `list[i] += x`, which Luau reads before `x` as Anvil does
            (Compiler.cpp compileStatCompoundAssign, Luau 0.750); when `x` calls something, the list and
            index are held first and the place tested again before it is set. The `compound` warning names
            both, with a quick fix: `list[i] = list[i] + 1` and `m[k] = (m[k] ?? 0) + 1`.

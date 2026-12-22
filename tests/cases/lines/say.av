@@ -1,0 +1,9 @@
+use anvil.text.{count, grouped, ordinal, listed}
+
+pub text Say in English {
+    Eggs(n: int) => "{count(n, "egg")}"
+    Place(place: int, name: string) => "{ordinal(place)}: <b>{name}</b>"
+    Coins(n: int) => "{grouped(n)} coins"
+    Winners(names: [string]) => "{listed(names)} win"
+    Hatched(who: string) => "<b>{who}</b> hatched {Say.Eggs(n: 1)}"
+}

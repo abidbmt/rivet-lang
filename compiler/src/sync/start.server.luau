@@ -1,5 +1,5 @@
--- Written by Rivet: runs the program when the place runs. Synced by `rivet dev`,
--- it also lets Rivet's plugin restart the game in a playtest, when a build
+-- Written by Anvil: runs the program when the place runs. Synced by `anvil dev`,
+-- it also lets Anvil's plugin restart the game in a playtest, when a build
 -- comes: what the last run made is taken out first, and players stay.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,10 +14,10 @@ if game:GetService("RunService"):IsStudio() then
 		game:GetService("SoundService"),
 		game:GetService("StarterGui"),
 	}
-	local live = _G.rivet_live
+	local live = _G.anvil_live
 	if live == nil then
 		live = { kept = {}, run = 0 }
-		_G.rivet_live = live
+		_G.anvil_live = live
 		for _, service in where do
 			for _, child in service:GetChildren() do
 				live.kept[child] = true
@@ -44,7 +44,7 @@ if game:GetService("RunService"):IsStudio() then
 		end
 	end
 	live.run += 1
-	ReplicatedStorage:SetAttribute("RivetRun", live.run)
+	ReplicatedStorage:SetAttribute("AnvilRun", live.run)
 end
 
 require(script.Parent.main)

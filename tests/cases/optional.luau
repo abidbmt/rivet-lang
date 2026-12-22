@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from optional.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from optional.av at -O1. Edit the Anvil file, not this one.
 local ages: {any} = {}
 ages["Ana"] = 9
 ages["Bo"] = 12

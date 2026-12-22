@@ -1,0 +1,96 @@
+use rules.{MAX_HEALTH, BREAK_SECONDS, LOST_SECONDS, wave_of}
+use body.{Fighter, Smith}
+use items.{shop_open}
+use foes.{spawn_foe, clear_foes, standing}
+use hall.{SPAWN, DOORS}
+use anvil.round.{wait_for_players}
+use anvil.note.{tell}
+
+-- Where the fight is: a break before a wave, a wave, or a wave lost.
+pub enum Stage {
+    Break(wave: int, ends: Moment) -> Break | Fight
+    Fight(wave: int) -> Break | Lost
+    Lost(wave: int, ends: Moment) -> Break
+}
+
+pub synced var stage = Stage.Break(wave: 1, ends: Moment.now())
+
+-- Every player down comes back, with full health, at the start.
+fn revive_all() {
+    for player in Players.playing {
+        let fighter = Fighter.of(player) ?? continue
+
+        if fighter.down {
+            fighter.down = false
+            player.Character?.PivotTo(CFrame(SPAWN + Vector3(math.random(-4, 4), 0, math.random(-3, 3))))
+        }
+
+        fighter.health = MAX_HEALTH
+    }
+}
+
+fn fighting() -> int {
+    Players.playing.filter(|p| Fighter.of(p)?.down == false).len()
+}
+
+-- The automatons of a wave come in through the doors, one a second.
+fn send_wave(wave: int) {
+    let foes = wave_of(wave, Players.playing.len())
+
+    for (i, foe) in foes.enumerate() {
+        let door = DOORS[(i - 1) % DOORS.len() + 1]
+        spawn_foe(foe, door + Vector3(0, 0, math.random(-3, 3)))
+        await task.wait(1)
+
+        match stage {
+            Fight(now) if now == wave => {}
+            _ => return
+        }
+    }
+}
+
+-- A wave was held: everyone who fought it may have a new best.
+fn held(wave: int) {
+    for player in Players.playing {
+        let smith = Smith.of(player) ?? continue
+        smith.best_wave = math.max(smith.best_wave, wave)
+    }
+
+    tell.all("Wave {wave} held")
+}
+
+-- Break, wave, break, and so on, from the first wave again once every player is down.
+pub fn run_waves() {
+    var wave = 1
+
+    loop {
+        await wait_for_players(1)
+        revive_all()
+        shop_open = true
+        stage = .Break(wave, ends: Moment.now() + BREAK_SECONDS)
+        await task.wait(BREAK_SECONDS)
+        shop_open = false
+        stage = .Fight(wave)
+        tell.all("Wave {wave}")
+
+        spawn {
+            await send_wave(wave)
+        }
+
+        await task.wait(1)
+
+        while standing > 0 and fighting() > 0 {
+            await task.wait(0.5)
+        }
+
+        if fighting() == 0 {
+            stage = .Lost(wave, ends: Moment.now() + LOST_SECONDS)
+            await task.wait(LOST_SECONDS)
+            clear_foes()
+            wave = 1
+        } else {
+            held(wave)
+            wave += 1
+        }
+    }
+}

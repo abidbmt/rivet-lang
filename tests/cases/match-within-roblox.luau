@@ -1,13 +1,13 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from match-within-roblox.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_err = table.freeze({})
+-- Written by Anvil from match-within-roblox.av at -O1. Edit the Anvil file, not this one.
+local anvil_err = table.freeze({})
 
-local function rivet_result_eq(a: any, b: any): boolean
-	local err = type(a) == "table" and a[1] == rivet_err
+local function anvil_result_eq(a: any, b: any): boolean
+	local err = type(a) == "table" and a[1] == anvil_err
 
-	if err ~= (type(b) == "table" and b[1] == rivet_err) then
+	if err ~= (type(b) == "table" and b[1] == anvil_err) then
 		return false
 	end
 
@@ -20,7 +20,7 @@ end
 
 local function material(m)
 	if m == Enum.Material.Grass then
-		return {rivet_err, "grass"}
+		return {anvil_err, "grass"}
 	end
 
 	return m

@@ -1,5 +1,5 @@
 --!optimize 2
--- bar.luau with one table per enemy, as main.rivet keeps them, and the goal in the enemy's own fields:
+-- bar.luau with one table per enemy, as main.av keeps them, and the goal in the enemy's own fields:
 -- it shows how much of the gap is where the enemies' fields live, and how much is the code.
 local CELL = 4
 local PATH = {

@@ -1,21 +1,21 @@
 # The speed targets
 
 plan.md, step 11: for each kind of work, the fastest code in the collected projects, timed by us,
-becomes the target, written in hand-written Luau that does exactly what the Rivet version does.
-Step 12 is Rivet ahead of every target.
+becomes the target, written in hand-written Luau that does exactly what the Anvil version does.
+Step 12 is Anvil ahead of every target.
 
-Each kind is a job, a folder here: Rivet's version (`main.rivet`), the target (`target.luau`) and
+Each kind is a job, a folder here: Anvil's version (`main.av`), the target (`target.luau`) and
 every library in the collection that does the job, each as the library's own documentation writes
 it. Every form prints what the world holds after, and the run says when two differ, so they all do
 the same work. The target is code by hand; in every job it is faster than every library.
 
-| Kind | Job | Target, by hand | Fastest library | Rivet |
+| Kind | Job | Target, by hand | Fastest library | Anvil |
 |---|---|---|---|---|
 | Entities | [swarm](swarm/): 50,000 mobs move, burn, die and respawn, 60 steps | 1.63 ms a step (0.354 native) | jecs 2.08 (ecr 0.563 native) | 14.2 (11.8 native) |
 | Networking | [snapshot](snapshot/): 100 entities to a client 200 times; 2,000 casts back, checked | 20.8 µs a snapshot (4.60 native), 1,612 bytes | Satset 45.2 (24.7 native), 1,620 bytes | 7.99 (2.90 native), 7,011 bytes |
 | Screens | [screens](screens/): a shop of 50 rows built and taken down, one label, one price ([research/screens.md](../../research/screens.md)) | 683 µs a shop, 0.318 a label, 0.357 a price (628, 0.267, 0.291 native) | builders level on the shop; Vide 3.3 µs a label, katalyst 5.5 a price, on Roblox | 718, 0.338, 0.485 (669, 0.300, 0.454 native) |
 | Number crunching | [towers](towers/): 200 towers find the nearest of 50,000 moving mobs | 8.45 ms a step (3.98 native) | HashGrid 20.1 (10.7 native) | 9.15 (5.80 native) |
-| Events | [events](events/): a game's own event fired to three handlers 100,000 times; a fourth connected, fired once and ended 10,000 times ([off.out](events/off.out), game 21) | 0.165 µs a fire, 0.421 a churn (0.104, 0.327 native) | LuauSignal 0.347, 0.578 (0.319, 0.562 native) | 0.189, 0.638 (0.135, 0.443 native: Rivet writes no `@native` here). A `Lifetime` is one table, its first two ties in its own fields, and a handler joins its event's list in place ([decision](../../decisions/2026-12-15-0740-a-lifetime-holds-its-first-two-ties-in-its-own-fields.md)); was 0.879 a churn. On Roblox (research/bench/events.sh, 10 tasks): a watch 0.75 µs, LuauSignal 0.69, by hand 0.43 (was 2.89) |
+| Events | [events](events/): a game's own event fired to three handlers 100,000 times; a fourth connected, fired once and ended 10,000 times ([off.out](events/off.out), game 21) | 0.165 µs a fire, 0.421 a churn (0.104, 0.327 native) | LuauSignal 0.347, 0.578 (0.319, 0.562 native) | 0.189, 0.638 (0.135, 0.443 native: Anvil writes no `@native` here). A `Lifetime` is one table, its first two ties in its own fields, and a handler joins its event's list in place ([decision](../../decisions/2026-12-15-0740-a-lifetime-holds-its-first-two-ties-in-its-own-fields.md)); was 0.879 a churn. On Roblox (research/bench/events.sh, 10 tasks): a watch 0.75 µs, LuauSignal 0.69, by hand 0.43 (was 2.89) |
 | Clocks | [clocks](clocks/): a countdown and 20 climbers' stopwatches on a screen, to tenths, 3,000 frames ([off.out](clocks/off.out), game 22) | 14.0 µs a frame (13.1 native) | none: research/census.tsv files no project in the collection under pain 61 | 13.9 (13.2 native), 0.986x and 0.993x the target run by run: each line's clock properties are one loop a frame ([decision](../../decisions/2026-12-15-0540-clock-properties-are-rows-worked-out-in-one-loop.md)), a row's fields that never change are columns of their own, and `clock` floors once ([decision](../../decisions/2026-12-15-0741-a-clock-row-keeps-the-fields-it-reads-as-columns.md)) |
 
 Off Roblox, Luau 0.750, the middle of nine runs taken in turns, interpreted (`-O2`) and native
@@ -26,35 +26,35 @@ Roblox.
 
 On Roblox, the middle of three Luau execution tasks each:
 
-| Kind | Target, by hand | Fastest library | Rivet |
+| Kind | Target, by hand | Fastest library | Anvil |
 |---|---|---|---|
 | Entities | 1.21 ms a step | jecs 1.56 | 9.95 |
 | Networking | 21.4 µs a snapshot, 1.54 a cast | Satset 43.5, 2.53 | 83.6, 2.07; packed 72.6, 2.98 |
 | Screens | 1,573 µs, 2.44, 2.63 (PR 33; 3,190, 6.24, 10.5 on 2026-12-15's slower machines) | see research/screens.md | 1,724, 2.56, 74.3 (3,468, 6.37, 11.0 on 2026-12-15) |
 | Number crunching | 7.30 ms a step | HashGrid 17.0 | 7.56 |
 
-Rivet is behind the target in every kind on Roblox, which is step 12's work (in the state file). The
+Anvil is behind the target in every kind on Roblox, which is step 12's work (in the state file). The
 swarm is 8 times slower; in its Luau, `retain` rewrites every column of every mob each step, and the
 optional `burning` leaves holes in its column. A price in a list row on a screen is 28 times slower.
-The towers are a little slower, and more so native. Rivet's snapshot looks cheap off Roblox only
+The towers are a little slower, and more so native. Anvil's snapshot looks cheap off Roblox only
 because it sends tables and lets Roblox pack them, which no form is timed with off Roblox: it sends
 4.3 times the bytes, and on Roblox, where Roblox copies the tables, it costs 4 times the target
 (83.6 µs against 21.4). Its casts cost more than by hand too (0.84 µs against 0.36 off Roblox): the
-server keeps the last calls it heard, for a stop to name, since game 11. Since remotes are packed into buffers (decisions.md, 2026-12-14), Rivet's snapshot is 1,737 bytes (1,207 once Roblox packs them) and 72.6 µs on Roblox against 93.9 before in the same hour, and a cast 2.98 µs against 2.26 ([packed.out](snapshot/packed.out)). Packing the 100 entities takes 24 µs on Roblox and reading them 32, 7 of it making the structs the handler is given.
+server keeps the last calls it heard, for a stop to name, since game 11. Since remotes are packed into buffers (decisions.md, 2026-12-14), Anvil's snapshot is 1,737 bytes (1,207 once Roblox packs them) and 72.6 µs on Roblox against 93.9 before in the same hour, and a cast 2.98 µs against 2.26 ([packed.out](snapshot/packed.out)). Packing the 100 entities takes 24 µs on Roblox and reading them 32, 7 of it making the structs the handler is given.
 
 ## Step 12
 
-Rivet ahead of the target, the same machine and the same Luau for both, taken in turns:
+Anvil ahead of the target, the same machine and the same Luau for both, taken in turns:
 
 | Job | Off Roblox, interpreted | Off Roblox, native | On Roblox |
 |---|---|---|---|
-| swarm | Rivet 1.107, target 1.216 | Rivet 0.258, target 0.290 | Rivet 1.524, target 1.751 |
-| towers | Rivet 5.945, target 6.406 | Rivet 1.949, target 2.868 | Rivet 9.124, target 9.941 |
-| snapshot, µs a snapshot | Rivet 13.63, target 14.65 | Rivet 2.86, target 3.19 | Rivet 14.67, target 15.59 |
-| snapshot, µs a cast | Rivet 0.251, target 0.258 | Rivet 0.121, target 0.135 | Rivet 1.365, target 1.337 (even) |
-| screens, µs a shop | Rivet 718, target 683 | Rivet 669, target 628 | Rivet 3,468, target 3,190 |
-| screens, µs a label | Rivet 0.338, target 0.318 | Rivet 0.300, target 0.267 | Rivet 6.37, target 6.24 (even) |
-| screens, µs a price | Rivet 0.485, target 0.357 | Rivet 0.454, target 0.291 | Rivet 11.0, target 10.5 |
+| swarm | Anvil 1.107, target 1.216 | Anvil 0.258, target 0.290 | Anvil 1.524, target 1.751 |
+| towers | Anvil 5.945, target 6.406 | Anvil 1.949, target 2.868 | Anvil 9.124, target 9.941 |
+| snapshot, µs a snapshot | Anvil 13.63, target 14.65 | Anvil 2.86, target 3.19 | Anvil 14.67, target 15.59 |
+| snapshot, µs a cast | Anvil 0.251, target 0.258 | Anvil 0.121, target 0.135 | Anvil 1.365, target 1.337 (even) |
+| screens, µs a shop | Anvil 718, target 683 | Anvil 669, target 628 | Anvil 3,468, target 3,190 |
+| screens, µs a label | Anvil 0.338, target 0.318 | Anvil 0.300, target 0.267 | Anvil 6.37, target 6.24 (even) |
+| screens, µs a price | Anvil 0.485, target 0.357 | Anvil 0.454, target 0.291 | Anvil 11.0, target 10.5 |
 
 ms a step, the middle of nine runs off Roblox (a shared cloud machine, 4 cores, 2026-12-14) and of
 three Luau execution tasks on Roblox 0.750 ([swarm/step12.out](swarm/step12.out),
@@ -68,15 +68,15 @@ only ever grow together. Screens are below them; networking is below too.
 
 Networking ([snapshot/step12.out](snapshot/step12.out), nine runs each, off Roblox and on it) is
 ahead off Roblox on both, ahead on Roblox on the snapshot, and even on Roblox on casts. On Roblox each
-task runs Rivet and the target seven times each, in turns, so both get the same machine (Roblox has
-two speeds), and the report gives Rivet over the target task by task. A snapshot: 13.6 µs against
+task runs Anvil and the target seven times each, in turns, so both get the same machine (Roblox has
+two speeds), and the report gives Anvil over the target task by task. A snapshot: 13.6 µs against
 14.6 interpreted (faster in 8 of 9 runs), 2.86 against 3.19 native (8 of 9), and on Roblox 14.7
 against 15.6 (8 of 9 tasks, middle 0.95; with `--!native` 14.4 against 15.3, 5 of 9, middle 0.96).
-Rivet is about 5% faster on every fast machine and about even on the slow ones. A cast: 0.251 against
+Anvil is about 5% faster on every fast machine and about even on the slow ones. A cast: 0.251 against
 0.258 interpreted (9 of 9), 0.121 against 0.135 native (9 of 9), and on Roblox 1.365 against 1.337
 (4 of 9 tasks, middle 1.003; with `--!native` 1.351 against 1.327, 6 of 9, middle 0.985). On Roblox a
 cast is mostly Roblox copying the buffer from one script to the other, the same for both: a probe of
-the cast's own Luau there gives 157 ns for Rivet's and 156 for the target's, of 1,290.
+the cast's own Luau there gives 157 ns for Anvil's and 156 for the target's, of 1,290.
 
 What changed in the Luau, each in decisions.md 2026-12-14: an enum without values is its case's
 number, so the wire carries it as it is; the server keeps the calls it heard in a ring of twelve rows
@@ -88,11 +88,11 @@ a snapshot was 18.9 µs interpreted against 17.1, and a cast 0.814 against 0.312
 
 Screens ([screens/](screens/), 2026-12-15, nine runs each, [step12.out](screens/step12.out)) are
 behind, and can be no more than even: in each of the three jobs the target makes only the Roblox
-calls the job needs, and Rivet must make the same ones. A label: `coins_text.Text = ...`, against
-Rivet's call of the one function that follows `coins`, which sets the same `Text`. A price:
+calls the job needs, and Anvil must make the same ones. A label: `coins_text.Text = ...`, against
+Anvil's call of the one function that follows `coins`, which sets the same `Text`. A price:
 `labels[i].Text = ...`, against the row's own setter found through the list's rows. A shop: the
 same Instances and properties, against those and the rows' records (each row's item copied, and
-what it made and sets kept). Rivet over the target, the middle of the runs paired run by run:
+what it made and sets kept). Anvil over the target, the middle of the runs paired run by run:
 
 | Job | interpreted | native | on Roblox | on Roblox, `--!native` |
 |---|---|---|---|---|
@@ -101,11 +101,11 @@ what it made and sets kept). Rivet over the target, the middle of the runs paire
 | price | 1.366 (was 1.737) | 1.533 (was 1.923) | 1.123 (was 1.184) | 1.101 |
 
 "Was" is main before the change, run the same day ([before.out](screens/before.out)). An earlier
-run of the change on Roblox, before `rivet_show` was written in place, gave 1.027, 1.040 and 1.118
-(1.024, 1.016 and 1.093 with `--!native`): the shop moves by a tenth from run to run. Off Roblox the stand-in's property set is cheap, so Rivet's
+run of the change on Roblox, before `anvil_show` was written in place, gave 1.027, 1.040 and 1.118
+(1.024, 1.016 and 1.093 with `--!native`): the shop moves by a tenth from run to run. Off Roblox the stand-in's property set is cheap, so Anvil's
 own calls weigh more than they do on Roblox, where setting a `Text` to a new value is most of a
 change. What changed in the Luau, in decisions.md 2026-12-15: a following property's function sets
-the property itself, and a set with one function calls it at once, in a `rivet_show` small enough
+the property itself, and a set with one function calls it at once, in an `anvil_show` small enough
 that Luau writes it in place at -O2; a kept row is made by one function written once, its item
 copied with one `table.clone` when it holds no tables, what it puts in the shop named by its own
 lines instead of read from the shop's children, and a changed field set by the row's own setter.
@@ -116,9 +116,9 @@ lines instead of read from the shop's children, and a changed field set by the r
 eval "$(sh tools/build-luau.sh)"                 # Luau 0.750
 sh research/pains/clone.sh /tmp/rc/repos         # the collection (once)
 sh bench/targets/fetch-npm.sh                    # the npm packages forms mount, checked by sha256
-(cd compiler && cargo build --release)           # Rivet's form is compiled at -O1
+(cd compiler && cargo build --release)           # Anvil's form is compiled at -O1
 python3 bench/targets/run.py swarm               # off Roblox, nine runs each, in turns
-python3 bench/targets/run.py swarm --roblox 3 rivet target jecs   # and on Roblox: three tasks, each form seven times in each
+python3 bench/targets/run.py swarm --roblox 3 anvil target jecs   # and on Roblox: three tasks, each form seven times in each
 ```
 
 [run.py](run.py)'s docstring says how a form is built: the library mounted from its clone at the
@@ -145,7 +145,7 @@ hand, one list per field kept in order.
 | ecr | 2.27 | 0.563 |
 | by-hand-in-order | 3.17 | 1.61 |
 | b226 | 12.4 | 7.19 |
-| rivet | 14.2 | 11.8 |
+| anvil | 14.2 | 11.8 |
 | djecs | 17.0 | 10.4 |
 | ecs-lite | 42.3 | 25.2 |
 | rblx-ecs | 51.8 | 31.4 |
@@ -167,7 +167,7 @@ CullThrottle, weave, paralib, PLua.
 
 The server sends a client 100 entities (an id, a position, health and a state) after each of 200
 steps, seven times; the client adds up what it got. The client casts 2,000 spells (a spell and a
-position) back; the server checks each as Rivet's checks do (a spell it knows, a finite position)
+position) back; the server checks each as Anvil's checks do (a spell it knows, a finite position)
 and adds up what it took. Before timing, each form is sent eight cheating casts (no value, a number,
 an empty buffer, a buffer one byte long, a spell past the last, NaN, infinity) and must take none.
 
@@ -179,7 +179,7 @@ weighed as Roblox sends them, by RemotePacketSizeCounter's model (ported, MIT).
 
 | Form | µs a snapshot | native | µs a cast | bytes a snapshot |
 |---|---|---|---|---|
-| rivet (tables) | 7.99 | 2.90 | 0.841 | 7,011 |
+| anvil (tables) | 7.99 | 2.90 | 0.841 | 7,011 |
 | target | 20.8 | 4.60 | 0.364 | 1,612 |
 | satset | 45.2 | 24.7 | 1.02 | 1,620 |
 | blink | 52.4 | 43.9 | 0.887 | 1,617 |
@@ -208,8 +208,8 @@ weighed as Roblox sends them, by RemotePacketSizeCounter's model (ported, MIT).
 | yetanothernet | 847 | 724 | 4.26 | 7,412 |
 
 From [off.out](snapshot/off.out). Every form holds the same after, but luau-struct, which reads
-every byte as signed and so gets ids wrong. Checks: netweave makes Rivet's checks itself; the others
-check nothing a client sends, or only a buffer's length, so each form adds Rivet's checks by hand
+every byte as signed and so gets ids wrong. Checks: netweave makes Anvil's checks itself; the others
+check nothing a client sends, or only a buffer's length, so each form adds Anvil's checks by hand
 after reading. Bitbuffer, satset and luau-struct read NaN and infinity back as finite numbers, so
 those cheats are left out of their lists. VoidSentry, VoidSentry2 and BufferUtil need Roblox as they
 load, and run only there.
@@ -226,13 +226,13 @@ buffer, with no lists), rbx-bitbuffer, rbxts-bitbuffer, rbxts-squash, @rbxts/ser
 charm-payload-converter (TypeScript types or converters for libraries timed here), and serio,
 flamework-binary-serializer, tether and ByteBuf (TypeScript, built by a roblox-ts transformer).
 Libraries that send tables as Roblox does (pain 12: rbx-net, Red, BridgeNet2, Knit's and the rest)
-add their own wrapping to the form Rivet's version already has; what they cost is Roblox's send.
+add their own wrapping to the form Anvil's version already has; what they cost is Roblox's send.
 
 ## Number crunching: towers
 
 200 towers stand still and 50,000 mobs move, five runs of 20 steps. Each step every tower finds the
 nearest mob within 30 studs, the lowest id among equals; the run adds up how many found one and
-whose ids they found. The target and Rivet's version keep, once, for each cell of a grid as wide as
+whose ids they found. The target and Anvil's version keep, once, for each cell of a grid as wide as
 the range, the towers whose range reaches it, the grid one list of cells; each step is one pass over
 the mobs that moves each and tries it against its cell's towers. The grid as a table keyed by cell
 cost the target 6.8 ms native against 4.0 as a list, in a check of three runs, so both use the list.
@@ -241,7 +241,7 @@ The libraries keep the mobs in their index instead, moved each step, and ask fro
 | Form | interpreted | native |
 |---|---|---|
 | target | 8.45 | 3.98 |
-| rivet | 9.15 | 5.80 |
+| anvil | 9.15 | 5.80 |
 | hashgrid | 20.1 | 10.7 |
 | nevermore-octree | 44.9 | 27.3 |
 
@@ -255,21 +255,21 @@ Roblox's own queries), Zone+ (physics), CullThrottle (what the camera sees).
 
 ## On Roblox
 
-Roblox 0.750, Luau execution tasks on the test place, three each, `--!optimize 2`; Rivet and the
+Roblox 0.750, Luau execution tasks on the test place, three each, `--!optimize 2`; Anvil and the
 target again with `--!native`, which makes no difference in a task (bench/wave-step says so too).
 Only the fastest libraries off Roblox, and those that run only there, are run on Roblox: it is the
 same Luau, and a library many times slower off Roblox is not faster on it.
 
 **Entities** ([roblox.out](swarm/roblox.out)), ms a step: target 1.21 (1.26 with `--!native`), jecs
-1.56, pepecs 1.64, ecr-ts 1.70, ecr 1.74, by hand in order 2.37, Rivet 9.95 (9.90). Anatta and
+1.56, pepecs 1.64, ecr-ts 1.70, ecr 1.74, by hand in order 2.37, Anvil 9.95 (9.90). Anatta and
 Stitch ran past the 120 seconds a task may take.
 
 **Networking** ([roblox.out](snapshot/roblox.out)), µs a snapshot and a cast: target 21.4 and 1.54,
 Satset 43.5 and 2.53, Blink 43.9 and 2.45, NetRay 48.0 and 2.39, VoidSentryUltimate 51.1 and 2.18,
 Pact 53.2 and 2.23, VoidSentry 112 and 3.43, VoidSentry2 114 and 2.91, BufferUtil 138 and 3.31
-([roblox-only.out](snapshot/roblox-only.out), beside the target again: 21.5 and 1.68), Rivet 83.6 and
-2.07. Rivet's tables cost the most here,
+([roblox-only.out](snapshot/roblox-only.out), beside the target again: 21.5 and 1.68), Anvil 83.6 and
+2.07. Anvil's tables cost the most here,
 where Roblox copies them; buffers of 1,612 bytes go out as 1,037 to 1,059 once Roblox packs them.
 
 **Number crunching** ([roblox.out](towers/roblox.out)), ms a step: target 7.30 (7.43 with
-`--!native`), Rivet 7.56 (7.94), HashGrid 17.0, Nevermore's Octree 60.6, QuickZone 68.7.
+`--!native`), Anvil 7.56 (7.94), HashGrid 17.0, Nevermore's Octree 60.6, QuickZone 68.7.

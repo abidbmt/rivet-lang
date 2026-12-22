@@ -5,7 +5,7 @@
 #   sh research/bench/checks-ts.sh shapes
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
-T=${TMPDIR:-/tmp}/rivet-bench/checks-ts
+T=${TMPDIR:-/tmp}/anvil-bench/checks-ts
 mkdir -p "$T"
 cp "$here/checks-ts/package.json" "$here/checks-ts/tsconfig.json" "$T/"
 (cd "$T" && npm install --ignore-scripts --no-audit --no-fund --loglevel=error > /dev/null)

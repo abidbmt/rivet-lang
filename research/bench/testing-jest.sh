@@ -7,7 +7,7 @@ set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 REPOS=${REPOS:-/tmp/rc/repos}
 LUTE=${LUTE:-/tmp/rc/tools/lute/lute}
-T=${TMPDIR:-/tmp}/rivet-bench/jest
+T=${TMPDIR:-/tmp}/anvil-bench/jest
 mkdir -p "$T"
 cp "$here"/testing-jest/*.spec.luau "$T/"
 jp=$(python3 -c "import os, sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))" "$REPOS/PRMS-magnet_jest-portable" "$T")

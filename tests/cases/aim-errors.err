@@ -1,43 +1,43 @@
-aim-errors.rivet:2:47: error[input]: `cast` is the only `Aim` in `Fishing`: on touch a tap on the world presses it, so a button would pick nothing
+aim-errors.av:2:47: error[input]: `cast` is the only `Aim` in `Fishing`: on touch a tap on the world presses it, so a button would pick nothing
   2 |     @keys(.MouseLeftButton, .ButtonR2, touch: "Cast")
     |                                               ^^^^^^
    help: take `touch:` away
-aim-errors.rivet:6:14: error[input]: `Looking` has 2 `Aim`s, and on touch a tap on the world presses the one picked with its button: `look` and `glance` have none
+aim-errors.av:6:14: error[input]: `Looking` has 2 `Aim`s, and on touch a tap on the world presses the one picked with its button: `look` and `glance` have none
   6 | input struct Looking {
     |              ^^^^^^^
    help: give each a button that picks it: `touch: "Look"`
-aim-errors.rivet:7:11: error[input]: `.Thumbstick1` is a stick, and `look` an `Aim`
+aim-errors.av:7:11: error[input]: `.Thumbstick1` is a stick, and `look` an `Aim`
   7 |     @keys(.Thumbstick1, .F)
     |           ^^^^^^^^^^^^
    help: a stick gives a `Vector2`
-aim-errors.rivet:8:5: error[input]: `look` has no gamepad button, so a player with a gamepad or on a console can't use it
+aim-errors.av:8:5: error[input]: `look` has no gamepad button, so a player with a gamepad or on a console can't use it
   8 |     look: Aim
     |     ^^^^
    help: give it one too, such as `.ButtonX`
-aim-errors.rivet:11:19: error[input]: an action starts at rest: `false`, `0` or `Vector2.zero`
+aim-errors.av:11:19: error[input]: an action starts at rest: `false`, `0` or `Vector2.zero`
   11 |     glance: Aim = nil
      |                   ^^^
     help: take the `= ...` away
-aim-errors.rivet:14:21: error[input]: `Placing` has 3 `Aim`s, and on touch a tap on the world presses the one picked with its button: `wall` and `gate` have none
+aim-errors.av:14:21: error[input]: `Placing` has 3 `Aim`s, and on touch a tap on the world presses the one picked with its button: `wall` and `gate` have none
   14 | client input struct Placing {
      |                     ^^^^^^^
     help: give each a button that picks it: `touch: "Wall"`
-aim-errors.rivet:34:35: error[event]: this event gives 1 value
+aim-errors.av:34:35: error[event]: this event gives 1 value
   34 | on Fishing.cast.Released |player, aim| {
      |                                   ^^^
-aim-errors.rivet:44:5: error[input]: `cast` is an `Aim`, so its press says where the player aims
+aim-errors.av:44:5: error[input]: `cast` is an `Aim`, so its press says where the player aims
   44 |     press(ana, .MouseLeftButton)
      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: `press(ana, .MouseLeftButton, at: Vector3(0, 0, 20))`, or `at:` a part
-aim-errors.rivet:45:24: error[input]: `at:` says where an `Aim` is pressed, and `.E` presses no `Aim`
+aim-errors.av:45:24: error[input]: `at:` says where an `Aim` is pressed, and `.E` presses no `Aim`
   45 |     press(ana, .E, at: Vector3(0, 0, 0))
      |                        ^^^^^^^^^^^^^^^^
     help: take `at:` away
-aim-errors.rivet:46:31: error[input]: `at:` is a point, a `Vector3`, or a part aimed at, and this is string
+aim-errors.av:46:31: error[input]: `at:` is a point, a `Vector3`, or a part aimed at, and this is string
   46 |     press(ana, .ButtonR2, at: "the sea")
      |                               ^^^^^^^^^
     help: `at: Vector3(0, 0, 20)` aims at that point and no part; `at: rock` at the part, from its position
-aim-errors.rivet:47:40: error[input]: `at:` goes with a press, which says where an `Aim` aims, and `release` lets go
+aim-errors.av:47:40: error[input]: `at:` goes with a press, which says where an `Aim` aims, and `release` lets go
   47 |     release(ana, .MouseLeftButton, at: Vector3(0, 0, 0))
      |                                        ^^^^^^^^^^^^^^^^
     help: `press(ana, .MouseLeftButton, at: Vector3(0, 0, 20))`, or `hold`

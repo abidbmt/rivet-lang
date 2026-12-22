@@ -1,6 +1,6 @@
 # Tidy, a Studio plugin
 
-Not a game: a tool for Studio, written in Rivet. Select some parts in Studio and press a button in
+Not a game: a tool for Studio, written in Anvil. Select some parts in Studio and press a button in
 the Tidy toolbar:
 
 | Button | What it does |
@@ -12,9 +12,9 @@ Each press is one step in Studio's undo history.
 
 | File | What it holds |
 |---|---|
-| [rivet.toml](rivet.toml) | `[plugin]`, which makes the folder a plugin, not a game |
-| [main.rivet](main.rivet) | The toolbar and its buttons, which read the selection and record one undo step |
-| [tidy.rivet](tidy.rivet) | Where each part goes, and three tests off Roblox |
+| [anvil.toml](anvil.toml) | `[plugin]`, which makes the folder a plugin, not a game |
+| [main.av](main.av) | The toolbar and its buttons, which read the selection and record one undo step |
+| [tidy.av](tidy.av) | Where each part goes, and three tests off Roblox |
 
-`rivet dev examples/tidy` builds it, runs its tests and puts `tidy.rbxm` in Studio's plugins folder
+`anvil dev examples/tidy` builds it, runs its tests and puts `tidy.rbxm` in Studio's plugins folder
 on every save. `python3 tests/roblox/run.py tidy` runs its buttons on a real server, with real parts.

@@ -1,5 +1,5 @@
 --!nocheck
--- A Roblox server off Roblox, for the tests that reach Roblox: `rivet test`
+-- A Roblox server off Roblox, for the tests that reach Roblox: `anvil test`
 -- runs each on it, unless `--roblox` sends them to a real server. A test's
 -- task runs here as it runs in a Luau execution task on Roblox, with this
 -- module's `game`, `Instance`, `task` and data types in place of Roblox's.
@@ -54,7 +54,7 @@ local function gap(what: string): never
 	if gap_first == nil then
 		gap_first = { what, where() }
 	end
-	error(setmetatable({ rivet_gap = what }, {
+	error(setmetatable({ anvil_gap = what }, {
 		__tostring = function()
 			return `the stand-in server {what}`
 		end,
@@ -62,7 +62,7 @@ local function gap(what: string): never
 end
 
 -- A gap a Luau execution task has too: it runs no physics (`RunState` is
--- `Stopped`), so `rivet test --roblox` doesn't run the test there either.
+-- `Stopped`), so `anvil test --roblox` doesn't run the test there either.
 -- `doing` is what physics would do, as "fire `Part.Touched`".
 local function needs_physics(doing: string): never
 	gap(`needs physics to {doing}`)
@@ -108,7 +108,7 @@ local deferred = {} -- { thread, values, keep }
 local errored = nil -- the ScriptContext.Error signal, once made
 
 local function report(message: any)
-	if type(message) == "table" and message.rivet_gap then
+	if type(message) == "table" and message.anvil_gap then
 		return
 	end
 	if errored then
@@ -961,7 +961,7 @@ EI.__tostring = function(i)
 	return `Enum.{tostring(i.EnumType)}.{i.Name}`
 end
 EN.__tostring = function(e)
-	return rawget(e, "rivet_name")
+	return rawget(e, "anvil_name")
 end
 local Enum = setmetatable({}, {
 	__index = function(t, name)
@@ -969,7 +969,7 @@ local Enum = setmetatable({}, {
 		if items == nil then
 			gap(`has no \`Enum.{name}\``)
 		end
-		local e = setmetatable({ rivet_name = name }, EN)
+		local e = setmetatable({ anvil_name = name }, EN)
 		local list = {}
 		for item, value in items do
 			local i = setmetatable({ Name = item, Value = value, EnumType = e }, EI)
@@ -1003,7 +1003,7 @@ EN.__index = function(e, k)
 			return nil
 		end
 	end
-	error(`{k} is not a valid member of "Enum.{rawget(e, "rivet_name")}"`, 2)
+	error(`{k} is not a valid member of "Enum.{rawget(e, "anvil_name")}"`, 2)
 end
 
 ---------------------------------------------------------------------------
@@ -2451,7 +2451,7 @@ for _, name in { "StarterPlayerScripts", "StarterCharacterScripts" } do
 end
 rec[game].props.PlaceId = 1
 rec[game].props.GameId = 1
-rec[game].props.JobId = "rivet-stand-in"
+rec[game].props.JobId = "anvil-stand-in"
 rec[game].props.PlaceVersion = 1
 rec[game].props.CreatorId = 0
 errored = event(services.ScriptContext, "Error")
@@ -2513,7 +2513,7 @@ local pre = event(services.RunService, "PreSimulation")
 local post = event(services.RunService, "PostSimulation")
 
 -- Runs a task's body until it ends, frame by frame, then says whether it
--- reached a gap, after a line `--rivet-gap--`.
+-- reached a gap, after a line `--anvil-gap--`.
 function S.run(main: () -> ())
 	math.randomseed(1)
 	local thread = coroutine.create(main)
@@ -2542,13 +2542,13 @@ function S.run(main: () -> ())
 		run_deferred()
 	end
 	if gap_first ~= nil then
-		print(`--rivet-gap--\n{gap_first[1]}\n{gap_first[2]}`)
+		print(`--anvil-gap--\n{gap_first[1]}\n{gap_first[2]}`)
 	end
 	return nil
 end
 
 S.game = game
--- The player whose client a story shows (`rivet story`): Players.LocalPlayer,
+-- The player whose client a story shows (`anvil story`): Players.LocalPlayer,
 -- named You, with a PlayerGui.
 S.story_player = function()
 	local player = make("Player", nil, true)
@@ -2614,7 +2614,7 @@ for _, name in {
 } do
 	S[name] = gap_value(`\`{name}\``)
 end
--- What a game keeps of its place, from the bytes Rivet writes
+-- What a game keeps of its place, from the bytes Anvil writes
 -- (`standin::kept_luau`): a Folder holding, for each kept instance, a Folder
 -- named by its path with the instance in it, made as the place file has it.
 -- Nothing listens yet, so each is made and parented without its events.

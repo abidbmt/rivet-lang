@@ -2,7 +2,7 @@
 -- real server: the text it always was, and beside it, in MessageOut's
 -- context, each value under its text as written. Each handler's memory goes
 -- under the name the MicroProfiler shows, set as it starts and reset as it
--- ends. tests/roblox/run.py builds tests/cases/logs.rivet and runs it.
+-- ends. tests/roblox/run.py builds tests/cases/logs.av and runs it.
 local real = game
 local seen = {}
 local listening = real:GetService("LogService").MessageOut:Connect(function(message, kind, context)
@@ -19,7 +19,7 @@ local debug = setmetatable({
 		return real_debug.setmemorycategory(name)
 	end,
 	resetmemorycategory = function()
-		table.insert(categories, "reset from " .. tostring(real_debug.setmemorycategory("rivet-check")))
+		table.insert(categories, "reset from " .. tostring(real_debug.setmemorycategory("anvil-check")))
 		real_debug.resetmemorycategory()
 	end,
 }, { __index = real_debug })
@@ -83,7 +83,7 @@ check("a brace of the string's own is written as it is", braces ~= nil and shown
 local listed = line('2 things on sale: ["shield": 4, "sword": 9], open true')
 print(listed and shown(listed.context))
 check(
-	"a value that isn't a string or a number goes in as Rivet shows it",
+	"a value that isn't a string or a number goes in as Anvil shows it",
 	listed ~= nil
 		and listed.context["prices.len()"] == 2
 		and listed.context.prices == '["shield": 4, "sword": 9]'
@@ -99,6 +99,6 @@ local function has(c)
 	return table.find(categories, c) ~= nil
 end
 check("a remote's run goes under its name", has("set remote `buy`") and has("reset from remote `buy`"))
-check("and an `on` block's under its place", has("set `on` at logs.rivet:14") and has("reset from `on` at logs.rivet:14"))
+check("and an `on` block's under its place", has("set `on` at logs.av:14") and has("reset from `on` at logs.av:14"))
 check("each run is set and reset", #categories == 6)
 print(if failed == 0 then "all passed" else `{failed} failed`)

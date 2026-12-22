@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from if-let-tuples.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_tuple(n: number, ...): { any }?
+-- Written by Anvil from if-let-tuples.av at -O1. Edit the Anvil file, not this one.
+local function anvil_tuple(n: number, ...): { any }?
 	if select("#", ...) < n then
 		return nil
 	end

@@ -1,5 +1,5 @@
 -- A stand-in for the Roblox names Simple Roblox Game's server uses, so that the original (original/) and the
--- port (server.rivet) run on Luau's command-line tool against the same world and print what they do. Every
+-- port (server.av) run on Luau's command-line tool against the same world and print what they do. Every
 -- result read from it is the stand-in's, not Roblox's. Signals run their handlers at once, each in a thread of
 -- its own (Roblox's immediate mode, not the deferred mode stage 2's stand-in takes; both programs meet the
 -- same one). `task.wait` waits on the stand-in's clock, which play.luau moves and `os.clock` reads. A data store's calls wait until

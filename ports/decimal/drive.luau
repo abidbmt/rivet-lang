@@ -1,5 +1,5 @@
 -- The original decimal driven with the cases its own tests check (original/tests.luau), each printed
--- rather than asserted, so that the Rivet port (main.rivet) can be compared line by line.
+-- rather than asserted, so that the Anvil port (main.av) can be compared line by line.
 
 local decimal = require("./original/decimal")
 

@@ -1,5 +1,5 @@
 {
-	"name": "rivet-research-clocks",
+	"name": "anvil-research-clocks",
 	"private": true,
 	"devDependencies": {
 		"@rbxts/compiler-types": "3.0.0-types.0",

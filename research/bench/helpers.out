@@ -1,7 +1,7 @@
 Luau 0.750, 2026-12-15, 4 cores, a shared cloud machine
 == interpreted, -O2
 copy | by hand: table.clone, then each table in it | deep | two | stops: stack overflow | can change | kept | 950 µs
-copy | Rivet: the save's copy written out with copy() and map | deep | — | — | can change | — | 209 µs
+copy | Anvil: the save's copy written out with copy() and map | deep | — | — | can change | — | 209 µs
 copy | sift 0.0.11: Dictionary.copyDeep | deep | two | stops: stack overflow | can change | kept | 860 µs
 copy | llama 1.1.1: Dictionary.copyDeep | deep | two | stops: stack overflow | can change | lost | 1659 µs
 copy | TableUtil (RbxUtil): Copy(t, true) | deep | two | stops: stack overflow | can change | kept | 924 µs
@@ -15,7 +15,7 @@ copy | phantom 0.7.0: Shared.deepClone | deep | two | stops: stack overflow | ca
 copy | jsnatives 1.1.5: Object.dup(t, true) | deep | one | stops: stack overflow | can change | kept | 2589 µs
 copy | tool_pack 2.1.10: DeepCopyData | deep | two | stops: stack overflow | can change | kept | 1323 µs
 compare | by hand: each key both ways | equal: right | a count differs: right | the second has a key more: right | the first has a key more: right | the second has an item more: right | a tag more on one: right | each holds itself: stops: stack overflow | 1173 µs | 1017 µs | 1 wrong
-compare | Rivet: each field of the save written out | equal: right | a count differs: right | the second has a key more: — | the first has a key more: — | the second has an item more: right | a tag more on one: right | each holds itself: — | 123 µs | 117 µs | 0 wrong
+compare | Anvil: each field of the save written out | equal: right | a count differs: right | the second has a key more: — | the first has a key more: — | the second has an item more: right | a tag more on one: right | each holds itself: — | 123 µs | 117 µs | 0 wrong
 compare | sift 0.0.11: Dictionary.equalsDeep | equal: right | a count differs: right | the second has a key more: right | the first has a key more: right | the second has an item more: right | a tag more on one: right | each holds itself: stops: stack overflow | 9109 µs | 2163 µs | 1 wrong
 compare | llama 1.1.1: Dictionary.equalsDeep | equal: right | a count differs: right | the second has a key more: right | the first has a key more: right | the second has an item more: right | a tag more on one: right | each holds itself: stops: stack overflow | 8827 µs | 2176 µs | 1 wrong
 compare | deep-equal 0.8.1: deepEqual(a, b) == nil | equal: right | a count differs: right | the second has a key more: right | the first has a key more: right | the second has an item more: right | a tag more on one: right | each holds itself: right | 52862 µs | 52674 µs | 0 wrong
@@ -28,14 +28,14 @@ lerp | math 1.1.0 (RobloxianDemo): Lerp | does not start: Packages is not a vali
 lerp | by hand: a + (b - a) * t | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): **0.89999999999999991** | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): **0.30000000000000004** | 28.4 µs a 1,000
 lerp | by hand: a * (1 - t) + b * t | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): 0.9 | lerp(0.1, 0.1, 0.2): **0.10000000000000002** | lerp(-0.1, 0.3, 1): 0.3 | 29.5 µs a 1,000
 lerp | Luau's math.lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): 0.9 | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): 0.3 | 28.2 µs a 1,000
-lerp | Rivet: math.lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): 0.9 | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): 0.3 | 27.6 µs a 1,000
+lerp | Anvil: math.lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): 0.9 | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): 0.3 | 27.6 µs a 1,000
 lerp | Nevermore Math: lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): **0.89999999999999991** | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): **0.30000000000000004** | 29.5 µs a 1,000
 lerp | tool_pack 2.1.10: Lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): **0.89999999999999991** | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): **0.30000000000000004** | 29.1 µs a 1,000
 lerp | math 1.1.0 (RobloxianDemo): Lerp, from the Wally package it holds | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): **0.89999999999999991** | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): **0.30000000000000004** | 28.3 µs a 1,000
 lerp | mathcat 0.0.12-rc: lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): 0.9 | lerp(0.1, 0.1, 0.2): **0.10000000000000002** | lerp(-0.1, 0.3, 1): 0.3 | 29.9 µs a 1,000
 round | by hand: math.floor(x * 10 ^ n + 0.5) / 10 ^ n | -2.5 to 0: **-2** | 2.5 to 0: 3 | -1.25 to 1: **-1.2** | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: 0.3 | 7.15 to 1: 7.2 | 54.2 µs a 1,000 | 3 of 7 not as written
 round | by hand: math.round(x * 10 ^ n) / 10 ^ n | -2.5 to 0: -3 | 2.5 to 0: 3 | -1.25 to 1: -1.3 | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: 0.3 | 7.15 to 1: 7.2 | 50.9 µs a 1,000 | 1 of 7 not as written
-round | Rivet: math.round(x * 10 ^ n) / 10 ^ n | -2.5 to 0: -3 | 2.5 to 0: 3 | -1.25 to 1: -1.3 | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: 0.3 | 7.15 to 1: 7.2 | 58.3 µs a 1,000 | 1 of 7 not as written
+round | Anvil: math.round(x * 10 ^ n) / 10 ^ n | -2.5 to 0: -3 | 2.5 to 0: 3 | -1.25 to 1: -1.3 | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: 0.3 | 7.15 to 1: 7.2 | 58.3 µs a 1,000 | 1 of 7 not as written
 round | Nevermore Math: round(x, 10 ^ -n) | -2.5 to 0: **-2** | 2.5 to 0: 3 | -1.25 to 1: **-1.2000000000000002** | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: **0.30000000000000004** | 7.15 to 1: 7.2 | 73.2 µs a 1,000 | 4 of 7 not as written
 round | math 1.1.0 (RobloxianDemo): Round(x, 10 ^ -n) | -2.5 to 0: -3 | 2.5 to 0: 3 | -1.25 to 1: -1.3 | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: **0.30000000000000004** | 7.15 to 1: 7.2 | 76.3 µs a 1,000 | 2 of 7 not as written
 round | luau-polyfill 1.1.3: Math.round(x * 10 ^ n) / 10 ^ n | -2.5 to 0: **-2** | 2.5 to 0: 3 | -1.25 to 1: **-1.2** | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: 0.3 | 7.15 to 1: 7.2 | 206 µs a 1,000 | 3 of 7 not as written
@@ -48,7 +48,7 @@ strings | Luau's own: string.split, match, sub | split("a,,b", ","): ["a", "", "
 "): "x y" | starts("[x]", "["): true | starts("abc", ""): true | starts("ab", "abc"): false | ends("abc", ""): **false** | ends("a.lua", ".lua"): true | ends("50%", "%"): true | pad("7", 3, "0"): "007" | pad("1234", 3, "0"): "1234" | 1 of 13 wrong | 852 µs split and trim 1,000 lines | 49.5 µs 1,000 starts-with
 strings | by hand: gmatch("[^,]+"), find(s, p) == 1 | split("a,,b", ","): **["a", "b"]** | split("a.b.c", "."): ["a", "b", "c"] | split("", ","): **[]** | split("Ana, 12", ", "): ["Ana", "12"] | trim(" 	 x y \
 "): "x y" | starts("[x]", "["): **stops: malformed pattern (missing ']')** | starts("abc", ""): true | starts("ab", "abc"): false | ends("abc", ""): true | ends("a.lua", ".lua"): true | ends("50%", "%"): **false** | pad: none | pad: none | 4 of 11 wrong | 1700 µs split and trim 1,000 lines | 78.5 µs 1,000 starts-with
-strings | Rivet: string.split, match, sub | split("a,,b", ","): ["a", "", "b"] | split("a.b.c", "."): ["a", "b", "c"] | split("", ","): [""] | split("Ana, 12", ", "): ["Ana", "12"] | trim(" 	 x y \
+strings | Anvil: string.split, match, sub | split("a,,b", ","): ["a", "", "b"] | split("a.b.c", "."): ["a", "b", "c"] | split("", ","): [""] | split("Ana, 12", ", "): ["Ana", "12"] | trim(" 	 x y \
 "): "x y" | starts("[x]", "["): true | starts("abc", ""): true | starts("ab", "abc"): false | ends("abc", ""): true | ends("a.lua", ".lua"): true | ends("50%", "%"): true | pad("7", 3, "0"): "007" | pad("1234", 3, "0"): "1234" | 0 of 13 wrong | 825 µs split and trim 1,000 lines | 52.9 µs 1,000 starts-with
 strings | luau-polyfill 1.1.3: String | split("a,,b", ","): ["a", "", "b"] | split("a.b.c", "."): ["a", "b", "c"] | split("", ","): [""] | split("Ana, 12", ", "): ["Ana", "12"] | trim(" 	 x y \
 "): "x y" | starts("[x]", "["): true | starts("abc", ""): true | starts("ab", "abc"): false | ends("abc", ""): true | ends("a.lua", ".lua"): true | ends("50%", "%"): true | pad: none | pad: none | 0 of 11 wrong | 4609 µs split and trim 1,000 lines | 108 µs 1,000 starts-with
@@ -63,7 +63,7 @@ strings | Nevermore String | split: none | split: none | split: none | split: no
 strings | Alloy 0.3.0-rc.2: a string's methods | split("a,,b", ","): ["a", "", "b"] | split("a.b.c", "."): ["a", "b", "c"] | split("", ","): [""] | split("Ana, 12", ", "): ["Ana", "12"] | trim(" 	 x y \
 "): "x y" | starts("[x]", "["): true | starts("abc", ""): true | starts("ab", "abc"): false | ends("abc", ""): true | ends("a.lua", ".lua"): true | ends("50%", "%"): true | pad("7", 3, "0"): "007" | pad("1234", 3, "0"): "1234" | 0 of 13 wrong | 1427 µs split and trim 1,000 lines | 175 µs 1,000 starts-with
 sort | by hand: table.sort on a copy | ties: 446 of 999 pairs swapped | the list given is left | with >=: stops: invalid order function for sorting | with >=, two scores: stops: invalid order function for sorting | 472 µs
-sort | Rivet: list.sort on a copy | ties in join order | the list given is left | with >=: ties: 900 of 999 pairs swapped | with >=, two scores: ties: 998 of 999 pairs swapped | 585 µs
+sort | Anvil: list.sort on a copy | ties in join order | the list given is left | with >=: ties: 900 of 999 pairs swapped | with >=, two scores: ties: 998 of 999 pairs swapped | 585 µs
 sort | sift 0.0.11: Array.sort | ties: 446 of 999 pairs swapped | the list given is left | with >=: stops: invalid order function for sorting | with >=, two scores: stops: invalid order function for sorting | 444 µs
 sort | llama 1.1.1: List.sort | ties: 446 of 999 pairs swapped | the list given is left | with >=: stops: invalid order function for sorting | with >=, two scores: stops: invalid order function for sorting | 475 µs
 sort | Freeze: List.sort | ties: 446 of 999 pairs swapped | the list given is left | with >=: stops: invalid order function for sorting | with >=, two scores: stops: invalid order function for sorting | 444 µs
@@ -78,8 +78,8 @@ show | by hand: each key, tables inside it the same way | 320 characters | not q
 shown | by hand: each key, tables inside it the same way | { items = { 1 = { id = 1, count = 1, name = item1, tags = { 1 = rare, 2 = set1, }, }, }, name = Ana, settings = { volume = 0.8, music = true, }, level = 12, quests = { q1 = { step = 1, done = false, }, }, coins = 1250, }
 show | tostring | 25 characters | no name | a table's address | order shows | 0.19 µs
 shown | tostring | table: 0x0000562770f024e0
-show | Rivet: "{save}" | 203 characters | quoted | all of it | same in any order | 2026 µs
-shown | Rivet: "{save}" | Save(coins: 1250, level: 12, name: "Ana", settings: Settings(music: true, volume: 0.8), items: [Item(id: 1, name: "item1", count: 1, tags: ["rare", "set1"])], quests: ["q1": Quest(step: 1, done: false)])
+show | Anvil: "{save}" | 203 characters | quoted | all of it | same in any order | 2026 µs
+shown | Anvil: "{save}" | Save(coins: 1250, level: 12, name: "Ana", settings: Settings(music: true, volume: 0.8), items: [Item(id: 1, name: "item1", count: 1, tags: ["rare", "set1"])], quests: ["q1": Quest(step: 1, done: false)])
 show | repr 1.0.3 | 195 characters | quoted | all of it | same in any order | 51073 µs
 shown | repr 1.0.3 | {coins = 1250, items = {{count = 1, id = 1, name = "item1", tags = {"rare", "set1"}}}, level = 12, name = "Ana", quests = {q1 = {done = false, step = 1}}, settings = {music = true, volume = 0.8}}
 show | luau-polyfill 1.1.3: inspect | 124 characters | quoted | cut | same in any order | 343 µs
@@ -94,7 +94,7 @@ show | Alloy 0.3.0-rc.2: show | 209 characters | quoted | all of it | same in an
 shown | Alloy 0.3.0-rc.2: show | { coins = 1250, items = [ { count = 1, id = 1, name = "item1", tags = [ "rare", "set1" ] } ], level = 12, name = "Ana", quests = { q1 = { done = false, step = 1 } }, settings = { music = true, volume = 0.8 } }
 shuffle | Roblox's Random:Shuffle | does not start: on Roblox only
 shuffle | by hand: Fisher-Yates with Random | a new list | 123 16.7%, 132 16.6%, 213 16.8%, 231 16.6%, 312 17.0%, 321 16.2% | 82.4 µs
-shuffle | Rivet: Fisher-Yates with Random | a new list | 123 16.6%, 132 16.4%, 213 17.0%, 231 16.7%, 312 16.7%, 321 16.6% | 113 µs
+shuffle | Anvil: Fisher-Yates with Random | a new list | 123 16.6%, 132 16.4%, 213 17.0%, 231 16.7%, 312 16.7%, 321 16.6% | 113 µs
 shuffle | sift 0.0.11: Array.shuffle | a new list | 123 16.6%, 132 16.7%, 213 16.6%, 231 16.8%, 312 16.8%, 321 16.4% | 118 µs
 shuffle | TableUtil (RbxUtil): Shuffle | a new list | 123 16.5%, 132 16.6%, 213 16.9%, 231 17.0%, 312 16.6%, 321 16.5% | 114 µs
 shuffle | tableutil (OverHash) 2.0.0: Shuffle | a new list | 123 16.7%, 132 16.9%, 213 16.7%, 231 16.6%, 312 16.6%, 321 16.5% | 81.7 µs
@@ -106,7 +106,7 @@ shuffle | Nevermore RandomUtils: shuffledCopy | a new list | 123 16.7%, 132 16.4
 shuffle | citrate: Rng:shuffle | shuffles the list given | 123 17.0%, 132 16.6%, 213 16.6%, 231 16.5%, 312 16.6%, 321 16.7% | 221 µs
 shuffle | Alloy 0.3.0-rc.2: table.shuffle | shuffles the list given | 123 16.6%, 132 16.8%, 213 17.0%, 231 16.5%, 312 16.5%, 321 16.6% | 38.4 µs
 pick | by hand: a roll times the sum, less each weight | common 70.0%, rare 20.0%, epic 10.0%, none 0.0% | 0.28 µs a pick of 10
-pick | Rivet: the same, as harbor writes it | common 69.7%, rare 20.1%, epic 10.2%, none 0.0% | 0.33 µs a pick of 10
+pick | Anvil: the same, as harbor writes it | common 69.7%, rare 20.1%, epic 10.2%, none 0.0% | 0.33 µs a pick of 10
 pick | zycore 2.8.1: Arrays.pickWeightedRandom | common 70.2%, rare 19.9%, epic 9.9%, none 0.0% | 1.55 µs a pick of 10
 pick | tool_pack 2.1.10: WeightedPick | common 69.7%, rare 20.3%, epic 9.9%, none 0.0% | 1.44 µs a pick of 10
 pick | Nevermore RandomUtils: weightedChoice | common 70.0%, rare 20.1%, epic 9.8%, none 0.0% | 1.02 µs a pick of 10
@@ -114,7 +114,7 @@ pick | luau-rng: weighted(items, weights)() | common 70.0%, rare 19.9%, epic 10.
 pick | citrate: weighted(weights):sample(rng) | common 69.6%, rare 20.3%, epic 10.2%, none 0.0% | 4.64 µs a pick of 10
 == native, --codegen -O2
 copy | by hand: table.clone, then each table in it | deep | two | stops: stack overflow | can change | kept | 989 µs
-copy | Rivet: the save's copy written out with copy() and map | deep | — | — | can change | — | 230 µs
+copy | Anvil: the save's copy written out with copy() and map | deep | — | — | can change | — | 230 µs
 copy | sift 0.0.11: Dictionary.copyDeep | deep | two | stops: stack overflow | can change | kept | 934 µs
 copy | llama 1.1.1: Dictionary.copyDeep | deep | two | stops: stack overflow | can change | lost | 1564 µs
 copy | TableUtil (RbxUtil): Copy(t, true) | deep | two | stops: stack overflow | can change | kept | 925 µs
@@ -128,7 +128,7 @@ copy | phantom 0.7.0: Shared.deepClone | deep | two | stops: stack overflow | ca
 copy | jsnatives 1.1.5: Object.dup(t, true) | deep | one | stops: stack overflow | can change | kept | 2939 µs
 copy | tool_pack 2.1.10: DeepCopyData | deep | two | stops: stack overflow | can change | kept | 1175 µs
 compare | by hand: each key both ways | equal: right | a count differs: right | the second has a key more: right | the first has a key more: right | the second has an item more: right | a tag more on one: right | each holds itself: stops: stack overflow | 1178 µs | 1114 µs | 1 wrong
-compare | Rivet: each field of the save written out | equal: right | a count differs: right | the second has a key more: — | the first has a key more: — | the second has an item more: right | a tag more on one: right | each holds itself: — | 77.2 µs | 74.7 µs | 0 wrong
+compare | Anvil: each field of the save written out | equal: right | a count differs: right | the second has a key more: — | the first has a key more: — | the second has an item more: right | a tag more on one: right | each holds itself: — | 77.2 µs | 74.7 µs | 0 wrong
 compare | sift 0.0.11: Dictionary.equalsDeep | equal: right | a count differs: right | the second has a key more: right | the first has a key more: right | the second has an item more: right | a tag more on one: right | each holds itself: stops: stack overflow | 9588 µs | 2369 µs | 1 wrong
 compare | llama 1.1.1: Dictionary.equalsDeep | equal: right | a count differs: right | the second has a key more: right | the first has a key more: right | the second has an item more: right | a tag more on one: right | each holds itself: stops: stack overflow | 9262 µs | 2428 µs | 1 wrong
 compare | deep-equal 0.8.1: deepEqual(a, b) == nil | equal: right | a count differs: right | the second has a key more: right | the first has a key more: right | the second has an item more: right | a tag more on one: right | each holds itself: right | 53255 µs | 53097 µs | 0 wrong
@@ -141,14 +141,14 @@ lerp | math 1.1.0 (RobloxianDemo): Lerp | does not start: Packages is not a vali
 lerp | by hand: a + (b - a) * t | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): **0.89999999999999991** | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): **0.30000000000000004** | 45.6 µs a 1,000
 lerp | by hand: a * (1 - t) + b * t | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): 0.9 | lerp(0.1, 0.1, 0.2): **0.10000000000000002** | lerp(-0.1, 0.3, 1): 0.3 | 49.0 µs a 1,000
 lerp | Luau's math.lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): 0.9 | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): 0.3 | 51.3 µs a 1,000
-lerp | Rivet: math.lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): 0.9 | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): 0.3 | 45.7 µs a 1,000
+lerp | Anvil: math.lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): 0.9 | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): 0.3 | 45.7 µs a 1,000
 lerp | Nevermore Math: lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): **0.89999999999999991** | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): **0.30000000000000004** | 47.8 µs a 1,000
 lerp | tool_pack 2.1.10: Lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): **0.89999999999999991** | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): **0.30000000000000004** | 45.0 µs a 1,000
 lerp | math 1.1.0 (RobloxianDemo): Lerp, from the Wally package it holds | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): **0.89999999999999991** | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): **0.30000000000000004** | 32.8 µs a 1,000
 lerp | mathcat 0.0.12-rc: lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): 0.9 | lerp(0.1, 0.1, 0.2): **0.10000000000000002** | lerp(-0.1, 0.3, 1): 0.3 | 32.9 µs a 1,000
 round | by hand: math.floor(x * 10 ^ n + 0.5) / 10 ^ n | -2.5 to 0: **-2** | 2.5 to 0: 3 | -1.25 to 1: **-1.2** | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: 0.3 | 7.15 to 1: 7.2 | 56.2 µs a 1,000 | 3 of 7 not as written
 round | by hand: math.round(x * 10 ^ n) / 10 ^ n | -2.5 to 0: -3 | 2.5 to 0: 3 | -1.25 to 1: -1.3 | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: 0.3 | 7.15 to 1: 7.2 | 56.3 µs a 1,000 | 1 of 7 not as written
-round | Rivet: math.round(x * 10 ^ n) / 10 ^ n | -2.5 to 0: -3 | 2.5 to 0: 3 | -1.25 to 1: -1.3 | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: 0.3 | 7.15 to 1: 7.2 | 89.0 µs a 1,000 | 1 of 7 not as written
+round | Anvil: math.round(x * 10 ^ n) / 10 ^ n | -2.5 to 0: -3 | 2.5 to 0: 3 | -1.25 to 1: -1.3 | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: 0.3 | 7.15 to 1: 7.2 | 89.0 µs a 1,000 | 1 of 7 not as written
 round | Nevermore Math: round(x, 10 ^ -n) | -2.5 to 0: **-2** | 2.5 to 0: 3 | -1.25 to 1: **-1.2000000000000002** | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: **0.30000000000000004** | 7.15 to 1: 7.2 | 87.7 µs a 1,000 | 4 of 7 not as written
 round | math 1.1.0 (RobloxianDemo): Round(x, 10 ^ -n) | -2.5 to 0: -3 | 2.5 to 0: 3 | -1.25 to 1: -1.3 | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: **0.30000000000000004** | 7.15 to 1: 7.2 | 113 µs a 1,000 | 2 of 7 not as written
 round | luau-polyfill 1.1.3: Math.round(x * 10 ^ n) / 10 ^ n | -2.5 to 0: **-2** | 2.5 to 0: 3 | -1.25 to 1: **-1.2** | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: 0.3 | 7.15 to 1: 7.2 | 282 µs a 1,000 | 3 of 7 not as written
@@ -161,7 +161,7 @@ strings | Luau's own: string.split, match, sub | split("a,,b", ","): ["a", "", "
 "): "x y" | starts("[x]", "["): true | starts("abc", ""): true | starts("ab", "abc"): false | ends("abc", ""): **false** | ends("a.lua", ".lua"): true | ends("50%", "%"): true | pad("7", 3, "0"): "007" | pad("1234", 3, "0"): "1234" | 1 of 13 wrong | 1044 µs split and trim 1,000 lines | 53.4 µs 1,000 starts-with
 strings | by hand: gmatch("[^,]+"), find(s, p) == 1 | split("a,,b", ","): **["a", "b"]** | split("a.b.c", "."): ["a", "b", "c"] | split("", ","): **[]** | split("Ana, 12", ", "): ["Ana", "12"] | trim(" 	 x y \
 "): "x y" | starts("[x]", "["): **stops: malformed pattern (missing ']')** | starts("abc", ""): true | starts("ab", "abc"): false | ends("abc", ""): true | ends("a.lua", ".lua"): true | ends("50%", "%"): **false** | pad: none | pad: none | 4 of 11 wrong | 1640 µs split and trim 1,000 lines | 76.0 µs 1,000 starts-with
-strings | Rivet: string.split, match, sub | split("a,,b", ","): ["a", "", "b"] | split("a.b.c", "."): ["a", "b", "c"] | split("", ","): [""] | split("Ana, 12", ", "): ["Ana", "12"] | trim(" 	 x y \
+strings | Anvil: string.split, match, sub | split("a,,b", ","): ["a", "", "b"] | split("a.b.c", "."): ["a", "b", "c"] | split("", ","): [""] | split("Ana, 12", ", "): ["Ana", "12"] | trim(" 	 x y \
 "): "x y" | starts("[x]", "["): true | starts("abc", ""): true | starts("ab", "abc"): false | ends("abc", ""): true | ends("a.lua", ".lua"): true | ends("50%", "%"): true | pad("7", 3, "0"): "007" | pad("1234", 3, "0"): "1234" | 0 of 13 wrong | 810 µs split and trim 1,000 lines | 50.6 µs 1,000 starts-with
 strings | luau-polyfill 1.1.3: String | split("a,,b", ","): ["a", "", "b"] | split("a.b.c", "."): ["a", "b", "c"] | split("", ","): [""] | split("Ana, 12", ", "): ["Ana", "12"] | trim(" 	 x y \
 "): "x y" | starts("[x]", "["): true | starts("abc", ""): true | starts("ab", "abc"): false | ends("abc", ""): true | ends("a.lua", ".lua"): true | ends("50%", "%"): true | pad: none | pad: none | 0 of 11 wrong | 4757 µs split and trim 1,000 lines | 95.6 µs 1,000 starts-with
@@ -176,7 +176,7 @@ strings | Nevermore String | split: none | split: none | split: none | split: no
 strings | Alloy 0.3.0-rc.2: a string's methods | split("a,,b", ","): ["a", "", "b"] | split("a.b.c", "."): ["a", "b", "c"] | split("", ","): [""] | split("Ana, 12", ", "): ["Ana", "12"] | trim(" 	 x y \
 "): "x y" | starts("[x]", "["): true | starts("abc", ""): true | starts("ab", "abc"): false | ends("abc", ""): true | ends("a.lua", ".lua"): true | ends("50%", "%"): true | pad("7", 3, "0"): "007" | pad("1234", 3, "0"): "1234" | 0 of 13 wrong | 1321 µs split and trim 1,000 lines | 167 µs 1,000 starts-with
 sort | by hand: table.sort on a copy | ties: 446 of 999 pairs swapped | the list given is left | with >=: stops: invalid order function for sorting | with >=, two scores: stops: invalid order function for sorting | 496 µs
-sort | Rivet: list.sort on a copy | ties in join order | the list given is left | with >=: ties: 900 of 999 pairs swapped | with >=, two scores: ties: 998 of 999 pairs swapped | 559 µs
+sort | Anvil: list.sort on a copy | ties in join order | the list given is left | with >=: ties: 900 of 999 pairs swapped | with >=, two scores: ties: 998 of 999 pairs swapped | 559 µs
 sort | sift 0.0.11: Array.sort | ties: 446 of 999 pairs swapped | the list given is left | with >=: stops: invalid order function for sorting | with >=, two scores: stops: invalid order function for sorting | 471 µs
 sort | llama 1.1.1: List.sort | ties: 446 of 999 pairs swapped | the list given is left | with >=: stops: invalid order function for sorting | with >=, two scores: stops: invalid order function for sorting | 480 µs
 sort | Freeze: List.sort | ties: 446 of 999 pairs swapped | the list given is left | with >=: stops: invalid order function for sorting | with >=, two scores: stops: invalid order function for sorting | 457 µs
@@ -189,7 +189,7 @@ sort | Alloy 0.3.0-rc.2: Array.sort_by | ties: 446 of 999 pairs swapped | the li
 show | HttpService:JSONEncode | does not start: on Roblox only
 show | by hand: each key, tables inside it the same way | 320 characters | not quoted | all of it | order shows | 3452 µs
 show | tostring | 25 characters | no name | a table's address | order shows | 0.19 µs
-show | Rivet: "{save}" | 203 characters | quoted | all of it | same in any order | 1889 µs
+show | Anvil: "{save}" | 203 characters | quoted | all of it | same in any order | 1889 µs
 show | repr 1.0.3 | 195 characters | quoted | all of it | same in any order | 49668 µs
 show | luau-polyfill 1.1.3: inspect | 124 characters | quoted | cut | same in any order | 420 µs
 show | jsnatives 1.1.5: inspect | 124 characters | quoted | cut | same in any order | 327 µs
@@ -198,7 +198,7 @@ show | TableKit: ToString | 176 characters | quoted | a table's address | order 
 show | Alloy 0.3.0-rc.2: show | 209 characters | quoted | all of it | same in any order | 8056 µs
 shuffle | Roblox's Random:Shuffle | does not start: on Roblox only
 shuffle | by hand: Fisher-Yates with Random | a new list | 123 16.9%, 132 16.6%, 213 16.6%, 231 16.6%, 312 16.8%, 321 16.5% | 91.2 µs
-shuffle | Rivet: Fisher-Yates with Random | a new list | 123 16.6%, 132 16.6%, 213 16.7%, 231 16.6%, 312 16.7%, 321 16.7% | 99.5 µs
+shuffle | Anvil: Fisher-Yates with Random | a new list | 123 16.6%, 132 16.6%, 213 16.7%, 231 16.6%, 312 16.7%, 321 16.7% | 99.5 µs
 shuffle | sift 0.0.11: Array.shuffle | a new list | 123 16.5%, 132 16.8%, 213 16.8%, 231 16.8%, 312 16.7%, 321 16.4% | 101 µs
 shuffle | TableUtil (RbxUtil): Shuffle | a new list | 123 16.6%, 132 16.5%, 213 16.6%, 231 16.7%, 312 16.8%, 321 16.8% | 87.1 µs
 shuffle | tableutil (OverHash) 2.0.0: Shuffle | a new list | 123 16.5%, 132 16.8%, 213 16.9%, 231 16.5%, 312 16.6%, 321 16.7% | 86.4 µs
@@ -210,7 +210,7 @@ shuffle | Nevermore RandomUtils: shuffledCopy | a new list | 123 16.7%, 132 16.5
 shuffle | citrate: Rng:shuffle | shuffles the list given | 123 17.0%, 132 16.6%, 213 16.6%, 231 16.5%, 312 16.6%, 321 16.7% | 230 µs
 shuffle | Alloy 0.3.0-rc.2: table.shuffle | shuffles the list given | 123 16.7%, 132 16.5%, 213 16.8%, 231 16.4%, 312 16.8%, 321 16.9% | 38.5 µs
 pick | by hand: a roll times the sum, less each weight | common 70.0%, rare 20.0%, epic 10.0%, none 0.0% | 0.28 µs a pick of 10
-pick | Rivet: the same, as harbor writes it | common 69.9%, rare 20.1%, epic 10.0%, none 0.0% | 0.19 µs a pick of 10
+pick | Anvil: the same, as harbor writes it | common 69.9%, rare 20.1%, epic 10.0%, none 0.0% | 0.19 µs a pick of 10
 pick | zycore 2.8.1: Arrays.pickWeightedRandom | common 70.1%, rare 20.0%, epic 9.9%, none 0.0% | 1.62 µs a pick of 10
 pick | tool_pack 2.1.10: WeightedPick | common 69.9%, rare 20.1%, epic 10.0%, none 0.0% | 1.04 µs a pick of 10
 pick | Nevermore RandomUtils: weightedChoice | common 70.0%, rare 20.0%, epic 10.1%, none 0.0% | 1.03 µs a pick of 10
@@ -227,7 +227,7 @@ show | TableKit: ToString | a cycle: 212 characters
 show | Alloy 0.3.0-rc.2: show | a cycle: 241 characters
 == on Roblox, a Luau execution task
 copy | by hand: table.clone, then each table in it | deep | two | stops: stack overflow | can change | kept | 263 µs
-copy | Rivet: the save's copy written out with copy() and map | deep | — | — | can change | — | 201 µs
+copy | Anvil: the save's copy written out with copy() and map | deep | — | — | can change | — | 201 µs
 copy | sift 0.0.11: Dictionary.copyDeep | deep | two | stops: stack overflow | can change | kept | 290 µs
 copy | llama 1.1.1: Dictionary.copyDeep | deep | two | stops: stack overflow | can change | lost | 579 µs
 copy | TableUtil (RbxUtil): Copy(t, true) | deep | two | stops: stack overflow | can change | kept | 310 µs
@@ -241,7 +241,7 @@ copy | phantom 0.7.0: Shared.deepClone | deep | two | stops: stack overflow | ca
 copy | jsnatives 1.1.5: Object.dup(t, true) | deep | one | stops: stack overflow | can change | kept | 2048 µs
 copy | tool_pack 2.1.10: DeepCopyData | deep | two | stops: stack overflow | can change | kept | 912 µs
 compare | by hand: each key both ways | equal: right | a count differs: right | the second has a key more: right | the first has a key more: right | the second has an item more: right | a tag more on one: right | each holds itself: stops: stack overflow | 335 µs | 308 µs | 1 wrong
-compare | Rivet: each field of the save written out | equal: right | a count differs: right | the second has a key more: — | the first has a key more: — | the second has an item more: right | a tag more on one: right | each holds itself: — | 136 µs | 131 µs | 0 wrong
+compare | Anvil: each field of the save written out | equal: right | a count differs: right | the second has a key more: — | the first has a key more: — | the second has an item more: right | a tag more on one: right | each holds itself: — | 136 µs | 131 µs | 0 wrong
 compare | sift 0.0.11: Dictionary.equalsDeep | equal: right | a count differs: right | the second has a key more: right | the first has a key more: right | the second has an item more: right | a tag more on one: right | each holds itself: stops: stack overflow | 2762 µs | 671 µs | 1 wrong
 compare | llama 1.1.1: Dictionary.equalsDeep | equal: right | a count differs: right | the second has a key more: right | the first has a key more: right | the second has an item more: right | a tag more on one: right | each holds itself: stops: stack overflow | 2741 µs | 667 µs | 1 wrong
 compare | deep-equal 0.8.1: deepEqual(a, b) == nil | equal: right | a count differs: right | the second has a key more: right | the first has a key more: right | the second has an item more: right | a tag more on one: right | each holds itself: right | 29540 µs | 29001 µs | 0 wrong
@@ -254,14 +254,14 @@ lerp | math 1.1.0 (RobloxianDemo): Lerp | does not start: Packages is not a vali
 lerp | by hand: a + (b - a) * t | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): **0.89999999999999991** | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): **0.30000000000000004** | 22.6 µs a 1,000
 lerp | by hand: a * (1 - t) + b * t | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): 0.9 | lerp(0.1, 0.1, 0.2): **0.10000000000000002** | lerp(-0.1, 0.3, 1): 0.3 | 24.5 µs a 1,000
 lerp | Luau's math.lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): 0.9 | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): 0.3 | 24.1 µs a 1,000
-lerp | Rivet: math.lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): 0.9 | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): 0.3 | 22.9 µs a 1,000
+lerp | Anvil: math.lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): 0.9 | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): 0.3 | 22.9 µs a 1,000
 lerp | Nevermore Math: lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): **0.89999999999999991** | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): **0.30000000000000004** | 22.8 µs a 1,000
 lerp | tool_pack 2.1.10: Lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): **0.89999999999999991** | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): **0.30000000000000004** | 22.8 µs a 1,000
 lerp | math 1.1.0 (RobloxianDemo): Lerp, from the Wally package it holds | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): **0.89999999999999991** | lerp(0.1, 0.1, 0.2): 0.1 | lerp(-0.1, 0.3, 1): **0.30000000000000004** | 22.7 µs a 1,000
 lerp | mathcat 0.0.12-rc: lerp | lerp(0, 10, 0.5): 5 | lerp(0.2, 0.9, 1): 0.9 | lerp(0.1, 0.1, 0.2): **0.10000000000000002** | lerp(-0.1, 0.3, 1): 0.3 | 24.2 µs a 1,000
 round | by hand: math.floor(x * 10 ^ n + 0.5) / 10 ^ n | -2.5 to 0: **-2** | 2.5 to 0: 3 | -1.25 to 1: **-1.2** | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: 0.3 | 7.15 to 1: 7.2 | 46.2 µs a 1,000 | 3 of 7 not as written
 round | by hand: math.round(x * 10 ^ n) / 10 ^ n | -2.5 to 0: -3 | 2.5 to 0: 3 | -1.25 to 1: -1.3 | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: 0.3 | 7.15 to 1: 7.2 | 42.6 µs a 1,000 | 1 of 7 not as written
-round | Rivet: math.round(x * 10 ^ n) / 10 ^ n | -2.5 to 0: -3 | 2.5 to 0: 3 | -1.25 to 1: -1.3 | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: 0.3 | 7.15 to 1: 7.2 | 49.9 µs a 1,000 | 1 of 7 not as written
+round | Anvil: math.round(x * 10 ^ n) / 10 ^ n | -2.5 to 0: -3 | 2.5 to 0: 3 | -1.25 to 1: -1.3 | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: 0.3 | 7.15 to 1: 7.2 | 49.9 µs a 1,000 | 1 of 7 not as written
 round | Nevermore Math: round(x, 10 ^ -n) | -2.5 to 0: **-2** | 2.5 to 0: 3 | -1.25 to 1: **-1.2000000000000002** | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: **0.30000000000000004** | 7.15 to 1: 7.2 | 59.9 µs a 1,000 | 4 of 7 not as written
 round | math 1.1.0 (RobloxianDemo): Round(x, 10 ^ -n) | -2.5 to 0: -3 | 2.5 to 0: 3 | -1.25 to 1: -1.3 | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: **0.30000000000000004** | 7.15 to 1: 7.2 | 65.2 µs a 1,000 | 2 of 7 not as written
 round | luau-polyfill 1.1.3: Math.round(x * 10 ^ n) / 10 ^ n | -2.5 to 0: **-2** | 2.5 to 0: 3 | -1.25 to 1: **-1.2** | 2.675 to 2: 2.68 | 1.005 to 2: **1** | 0.1 * 3 to 1: 0.3 | 7.15 to 1: 7.2 | 108 µs a 1,000 | 3 of 7 not as written
@@ -274,7 +274,7 @@ strings | Luau's own: string.split, match, sub | split("a,,b", ","): ["a", "", "
 "): "x y" | starts("[x]", "["): true | starts("abc", ""): true | starts("ab", "abc"): false | ends("abc", ""): **false** | ends("a.lua", ".lua"): true | ends("50%", "%"): true | pad("7", 3, "0"): "007" | pad("1234", 3, "0"): "1234" | 1 of 13 wrong | 771 µs split and trim 1,000 lines | 39.0 µs 1,000 starts-with
 strings | by hand: gmatch("[^,]+"), find(s, p) == 1 | split("a,,b", ","): **["a", "b"]** | split("a.b.c", "."): ["a", "b", "c"] | split("", ","): **[]** | split("Ana, 12", ", "): ["Ana", "12"] | trim(" 	 x y \
 "): "x y" | starts("[x]", "["): **stops: malformed pattern (missing ']')** | starts("abc", ""): true | starts("ab", "abc"): false | ends("abc", ""): true | ends("a.lua", ".lua"): true | ends("50%", "%"): **false** | pad: none | pad: none | 4 of 11 wrong | 1355 µs split and trim 1,000 lines | 56.6 µs 1,000 starts-with
-strings | Rivet: string.split, match, sub | split("a,,b", ","): ["a", "", "b"] | split("a.b.c", "."): ["a", "b", "c"] | split("", ","): [""] | split("Ana, 12", ", "): ["Ana", "12"] | trim(" 	 x y \
+strings | Anvil: string.split, match, sub | split("a,,b", ","): ["a", "", "b"] | split("a.b.c", "."): ["a", "b", "c"] | split("", ","): [""] | split("Ana, 12", ", "): ["Ana", "12"] | trim(" 	 x y \
 "): "x y" | starts("[x]", "["): true | starts("abc", ""): true | starts("ab", "abc"): false | ends("abc", ""): true | ends("a.lua", ".lua"): true | ends("50%", "%"): true | pad("7", 3, "0"): "007" | pad("1234", 3, "0"): "1234" | 0 of 13 wrong | 733 µs split and trim 1,000 lines | 42.8 µs 1,000 starts-with
 strings | luau-polyfill 1.1.3: String | split("a,,b", ","): ["a", "", "b"] | split("a.b.c", "."): ["a", "b", "c"] | split("", ","): [""] | split("Ana, 12", ", "): ["Ana", "12"] | trim(" 	 x y \
 "): "x y" | starts("[x]", "["): true | starts("abc", ""): true | starts("ab", "abc"): false | ends("abc", ""): true | ends("a.lua", ".lua"): true | ends("50%", "%"): true | pad: none | pad: none | 0 of 11 wrong | 3351 µs split and trim 1,000 lines | 66.6 µs 1,000 starts-with
@@ -289,7 +289,7 @@ strings | Nevermore String | split: none | split: none | split: none | split: no
 strings | Alloy 0.3.0-rc.2: a string's methods | split("a,,b", ","): ["a", "", "b"] | split("a.b.c", "."): ["a", "b", "c"] | split("", ","): [""] | split("Ana, 12", ", "): ["Ana", "12"] | trim(" 	 x y \
 "): "x y" | starts("[x]", "["): true | starts("abc", ""): true | starts("ab", "abc"): false | ends("abc", ""): true | ends("a.lua", ".lua"): true | ends("50%", "%"): true | pad("7", 3, "0"): "007" | pad("1234", 3, "0"): "1234" | 0 of 13 wrong | 936 µs split and trim 1,000 lines | 95.5 µs 1,000 starts-with
 sort | by hand: table.sort on a copy | ties: 446 of 999 pairs swapped | the list given is left | with >=: stops: invalid order function for sorting | with >=, two scores: stops: invalid order function for sorting | 393 µs
-sort | Rivet: list.sort on a copy | ties in join order | the list given is left | with >=: ties: 900 of 999 pairs swapped | with >=, two scores: ties: 998 of 999 pairs swapped | 449 µs
+sort | Anvil: list.sort on a copy | ties in join order | the list given is left | with >=: ties: 900 of 999 pairs swapped | with >=, two scores: ties: 998 of 999 pairs swapped | 449 µs
 sort | sift 0.0.11: Array.sort | ties: 446 of 999 pairs swapped | the list given is left | with >=: stops: invalid order function for sorting | with >=, two scores: stops: invalid order function for sorting | 397 µs
 sort | llama 1.1.1: List.sort | ties: 446 of 999 pairs swapped | the list given is left | with >=: stops: invalid order function for sorting | with >=, two scores: stops: invalid order function for sorting | 388 µs
 sort | Freeze: List.sort | ties: 446 of 999 pairs swapped | the list given is left | with >=: stops: invalid order function for sorting | with >=, two scores: stops: invalid order function for sorting | 370 µs
@@ -305,8 +305,8 @@ show | tostring | 25 characters | no name | a table's address | order shows | 0.
 shown | tostring | table: 0xc68f602df6b7a171
 show | HttpService:JSONEncode | 184 characters | quoted | all of it | order shows | 382 µs
 shown | HttpService:JSONEncode | {"items":[{"id":1,"count":1,"name":"item1","tags":["rare","set1"]}],"name":"Ana","settings":{"volume":0.8,"music":true},"level":12,"quests":{"q1":{"step":1,"done":false}},"coins":1250}
-show | Rivet: "{save}" | 203 characters | quoted | all of it | same in any order | 1589 µs
-shown | Rivet: "{save}" | Save(coins: 1250, level: 12, name: "Ana", settings: Settings(music: true, volume: 0.8), items: [Item(id: 1, name: "item1", count: 1, tags: ["rare", "set1"])], quests: ["q1": Quest(step: 1, done: false)])
+show | Anvil: "{save}" | 203 characters | quoted | all of it | same in any order | 1589 µs
+shown | Anvil: "{save}" | Save(coins: 1250, level: 12, name: "Ana", settings: Settings(music: true, volume: 0.8), items: [Item(id: 1, name: "item1", count: 1, tags: ["rare", "set1"])], quests: ["q1": Quest(step: 1, done: false)])
 show | repr 1.0.3 | 195 characters | quoted | all of it | same in any order | 33504 µs
 shown | repr 1.0.3 | {coins = 1250, items = {{count = 1, id = 1, name = "item1", tags = {"rare", "set1"}}}, level = 12, name = "Ana", quests = {q1 = {done = false, step = 1}}, settings = {music = true, volume = 0.8}}
 show | luau-polyfill 1.1.3: inspect | 124 characters | quoted | cut | same in any order | 146 µs
@@ -321,7 +321,7 @@ show | Alloy 0.3.0-rc.2: show | 209 characters | quoted | all of it | same in an
 shown | Alloy 0.3.0-rc.2: show | { coins = 1250, items = [ { count = 1, id = 1, name = "item1", tags = [ "rare", "set1" ] } ], level = 12, name = "Ana", quests = { q1 = { done = false, step = 1 } }, settings = { music = true, volume = 0.8 } }
 shuffle | by hand: Fisher-Yates with Random | a new list | 123 16.8%, 132 16.6%, 213 16.8%, 231 16.4%, 312 16.6%, 321 16.8% | 52.6 µs
 shuffle | Roblox's Random:Shuffle | shuffles the list given | 123 16.6%, 132 16.5%, 213 16.9%, 231 16.7%, 312 16.7%, 321 16.6% | 15.6 µs
-shuffle | Rivet: Fisher-Yates with Random | a new list | 123 16.9%, 132 16.5%, 213 16.6%, 231 16.9%, 312 16.7%, 321 16.5% | 54.7 µs
+shuffle | Anvil: Fisher-Yates with Random | a new list | 123 16.9%, 132 16.5%, 213 16.6%, 231 16.9%, 312 16.7%, 321 16.5% | 54.7 µs
 shuffle | sift 0.0.11: Array.shuffle | a new list | 123 0.0%, 132 0.0%, 213 100.0%, 231 0.0%, 312 0.0%, 321 0.0% | 52.4 µs
 shuffle | TableUtil (RbxUtil): Shuffle | a new list | 123 16.7%, 132 16.7%, 213 16.4%, 231 16.6%, 312 16.7%, 321 16.9% | 51.5 µs
 shuffle | tableutil (OverHash) 2.0.0: Shuffle | a new list | 123 16.8%, 132 16.8%, 213 16.7%, 231 16.7%, 312 16.5%, 321 16.5% | 43.2 µs
@@ -333,7 +333,7 @@ shuffle | Nevermore RandomUtils: shuffledCopy | a new list | 123 16.8%, 132 16.8
 shuffle | citrate: Rng:shuffle | shuffles the list given | 123 17.0%, 132 16.6%, 213 16.6%, 231 16.5%, 312 16.6%, 321 16.7% | 161 µs
 shuffle | Alloy 0.3.0-rc.2: table.shuffle | shuffles the list given | 123 17.0%, 132 16.6%, 213 16.4%, 231 16.7%, 312 16.5%, 321 16.8% | 33.0 µs
 pick | by hand: a roll times the sum, less each weight | common 70.0%, rare 20.0%, epic 9.9%, none 0.0% | 0.21 µs a pick of 10
-pick | Rivet: the same, as harbor writes it | common 70.0%, rare 20.0%, epic 10.0%, none 0.0% | 0.23 µs a pick of 10
+pick | Anvil: the same, as harbor writes it | common 70.0%, rare 20.0%, epic 10.0%, none 0.0% | 0.23 µs a pick of 10
 pick | zycore 2.8.1: Arrays.pickWeightedRandom | common 70.0%, rare 20.0%, epic 10.0%, none 0.0% | 2.28 µs a pick of 10
 pick | tool_pack 2.1.10: WeightedPick | common 70.0%, rare 19.9%, epic 10.1%, none 0.0% | 1.74 µs a pick of 10
 pick | Nevermore RandomUtils: weightedChoice | common 70.0%, rare 19.9%, epic 10.1%, none 0.0% | 0.38 µs a pick of 10

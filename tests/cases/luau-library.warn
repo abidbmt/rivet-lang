@@ -1,32 +1,32 @@
-luau-library.rivet:10:1: warning: a list's own method does `table.insert` in Rivet
+luau-library.av:10:1: warning: a list's own method does `table.insert` in Anvil
   10 | table.insert(wares, "lamp")
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: write `wares.push("lamp")`
-luau-library.rivet:12:7: warning: a list's own method does `table.concat` in Rivet
+luau-library.av:12:7: warning: a list's own method does `table.concat` in Anvil
   12 | print(table.concat(wares, ", "))
      |       ^^^^^^^^^^^^^^^^^^^^^^^^^
     help: write `wares.join(", ")`
-luau-library.rivet:14:12: warning: a list's own method does `table.remove` in Rivet
+luau-library.av:14:12: warning: a list's own method does `table.remove` in Anvil
   14 | let last = table.remove(wares) ?? "none"
      |            ^^^^^^^^^^^^^^^^^^^
     help: write `wares.pop()`
-luau-library.rivet:15:13: warning: a list's own method does `table.remove` in Rivet
+luau-library.av:15:13: warning: a list's own method does `table.remove` in Anvil
   15 | let first = table.remove(wares, 1) ?? "none"
      |             ^^^^^^^^^^^^^^^^^^^^^^
     help: write `wares.remove(1)`
-luau-library.rivet:19:1: warning: a list's own method does `table.sort` in Rivet
+luau-library.av:19:1: warning: a list's own method does `table.sort` in Anvil
   19 | table.sort(wares)
      | ^^^^^^^^^^^^^^^^^
     help: write `wares.sort(|a, b| a < b)`
-luau-library.rivet:21:1: warning: a list's own method does `table.sort` in Rivet
+luau-library.av:21:1: warning: a list's own method does `table.sort` in Anvil
   21 | table.sort(wares, |a, b| string.len(a) > string.len(b))
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: write `wares.sort(|a, b| string.len(a) > string.len(b))`
-luau-library.rivet:34:1: warning: a list's own method does `table.sort` in Rivet
+luau-library.av:34:1: warning: a list's own method does `table.sort` in Anvil
   34 | table.sort(prices)
      | ^^^^^^^^^^^^^^^^^^
     help: write `prices.sort(|a, b| a < b)`
-luau-library.rivet:35:16: warning: a list's own method does `table.remove` in Rivet
+luau-library.av:35:16: warning: a list's own method does `table.remove` in Anvil
   35 | let cheapest = table.remove(prices, 1) ?? 0
      |                ^^^^^^^^^^^^^^^^^^^^^^^
     help: write `prices.remove(1)`

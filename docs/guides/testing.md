@@ -1,12 +1,12 @@
 # Testing
 
-Rivet's tests run without Studio. Tests of game logic run on Luau in a moment; tests that reach Roblox run on a stand-in for a Roblox server, also in a moment, and on real Roblox servers when you ask. They can wait without waiting, play several players, press their buttons, and check what they saved.
+Anvil's tests run without Studio. Tests of game logic run on Luau in a moment; tests that reach Roblox run on a stand-in for a Roblox server, also in a moment, and on real Roblox servers when you ask. They can wait without waiting, play several players, press their buttons, and check what they saved.
 
 ## A test
 
 `test("what it checks") { ... }` at the top level of any file of the game. `expect(ok)` fails the test when `ok` is false; for a comparison, a failure shows both sides.
 
-```rivet
+```anvil
 enum Side {
     Red
     Blue
@@ -23,7 +23,7 @@ test("a newcomer joins the smaller side") {
 ```
 
 ```text
-$ rivet test my-game
+$ anvil test my-game
 ok    a newcomer joins the smaller side
 1 test: 1 passed, 0 failed
 ```
@@ -36,7 +36,7 @@ Keep the rules a game's tests check in functions with no Roblox in them, such as
 
 A test runs on a clock of its own. `await task.wait(30)` moves it 30 seconds on at once, running each `spawn` block, `after` timer, `every` turn and `task` thread due before then, in order. `os.clock()` and `os.time()` read it.
 
-```rivet
+```anvil
 var shield_up = false
 
 fn raise_shield(seconds: number) {
@@ -62,11 +62,11 @@ A stop in any of those threads fails the test, naming the thread. A wait that no
 
 A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's save, runs on a Roblox server instead, each on a fresh one, with the whole program run there first as the game does.
 
-`rivet test` runs those on Rivet's stand-in server: a Roblox server written in Luau, off Roblox. Its clock jumps as a test's does, its events are deferred as Roblox's are, and its random numbers start the same each run. It gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a property read before the game sets it, is listed as `skip`, with the line, and runs only on real Roblox. A test's world holds what the game keeps of its place in `place/`, as the place it builds does, so a test can read the map built in Studio. Its tags and attributes come too, so a `tag struct` hears what was tagged in Studio. A value the stand-in has no way to make, such as a `PhysicalProperties`, is kept as read: a test that reads it is `skip`, and runs on Roblox.
+`anvil test` runs those on Anvil's stand-in server: a Roblox server written in Luau, off Roblox. Its clock jumps as a test's does, its events are deferred as Roblox's are, and its random numbers start the same each run. It gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a property read before the game sets it, is listed as `skip`, with the line, and runs only on real Roblox. A test's world holds what the game keeps of its place in `place/`, as the place it builds does, so a test can read the map built in Studio. Its tags and attributes come too, so a `tag struct` hears what was tagged in Studio. A value the stand-in has no way to make, such as a `PhysicalProperties`, is kept as read: a test that reads it is `skip`, and runs on Roblox.
 
 A test that needs physics is listed as `skip` both ways, as [below](#tests-that-need-physics).
 
-`rivet test --roblox` runs them on real servers of the test place too, through Open Cloud, and fails a test where the two disagree. It needs an Open Cloud key with Luau execution, in `$ROBLOX_API_KEY`, and the test place: `tools/roblox-test-place.json`, or `$RIVET_UNIVERSE_ID` and `$RIVET_PLACE_ID`. Its last line names the Roblox the servers ran, which is often a build ahead of Studio:
+`anvil test --roblox` runs them on real servers of the test place too, through Open Cloud, and fails a test where the two disagree. It needs an Open Cloud key with Luau execution, in `$ROBLOX_API_KEY`, and the test place: `tools/roblox-test-place.json`, or `$ANVIL_UNIVERSE_ID` and `$ANVIL_PLACE_ID`. Its last line names the Roblox the servers ran, which is often a build ahead of Studio:
 
 ```text
 12 tests: 12 passed, 0 failed, 7 on Roblox 0.751.0.7511587
@@ -80,12 +80,12 @@ With `--verbose`, the place's switches follow, one a line: how the place sets ea
 
 Roblox rolls out a change of behaviour in three phases, through a switch on a service, such as `Workspace.UseFixedSimulation`: first a place may turn it on early (`Enabled`), then it is on unless a place turns it off, then always on. A place that leaves it at `Default` gets the change when Roblox moves the phase.
 
-`rivet test --roblox --next` runs the tests with every switch the test place leaves at `Default` turned on. The place goes to Roblox as a saved version, never published, so no live server runs it: of the place named `scratch` in `tools/roblox-test-place.json` (or `$RIVET_SCRATCH_PLACE_ID`), and without one of the test place itself, which is then saved back as it was. A test that fails there runs again with each switch on alone:
+`anvil test --roblox --next` runs the tests with every switch the test place leaves at `Default` turned on. The place goes to Roblox as a saved version, never published, so no live server runs it: of the place named `scratch` in `tools/roblox-test-place.json` (or `$ANVIL_SCRATCH_PLACE_ID`), and without one of the test place itself, which is then saved back as it was. A test that fails there runs again with each switch on alone:
 
 ```text
 FAIL  sounds are made the old way, on Roblox
       it fails with SoundService.AudioApiByDefault turned on alone
-      main.rivet:16: expect(not new_audio_by_default())
+      main.av:16: expect(not new_audio_by_default())
 2 tests: 1 passed, 1 failed, 2 on Roblox 0.751.0.7511587 with 5 switches turned on early
 ```
 
@@ -110,7 +110,7 @@ Only in a test:
 
 The same name joins again as the same player, so a save loads back. A test's saves are removed after it.
 
-```rivet
+```anvil
 saved struct Wallet {
     coins: int = 0
 }
@@ -139,7 +139,7 @@ test("a claim pays, is limited, and is kept after leaving") {
 ```
 
 ```text
-$ rivet test my-game
+$ anvil test my-game
 ok    a newcomer joins the smaller side
 ok    a shield lasts its time
 ok    a claim pays, is limited, and is kept after leaving
@@ -150,10 +150,10 @@ The third claim in the same second is dropped by `@limit(per_second: 2)`, as it 
 
 ## A full server
 
-`rivet test --verbose` shows what each test printed, and after a test with players that lasted a second or more, the bytes the server sent each player, a second, by the model of Roblox's sends that [bench/wire](../../bench/wire/README.md) uses: 9 bytes a call, each value by its kind. The five remotes that sent most follow. A value it has no size for, such as an Instance, is counted apart:
+`anvil test --verbose` shows what each test printed, and after a test with players that lasted a second or more, the bytes the server sent each player, a second, by the model of Roblox's sends that [bench/wire](../../bench/wire/README.md) uses: 9 bytes a call, each value by its kind. The five remotes that sent most follow. A value it has no size for, such as an Instance, is counted apart:
 
 ```text
-$ rivet test examples/salient --verbose
+$ anvil test examples/salient --verbose
 ok    a newcomer joins the smaller side
 ok    a shield lasts its time
 ok    a claim pays, is limited, and is kept after leaving
@@ -167,18 +167,18 @@ A test of a full server joins as many players as one holds and plays the game fo
 `--coverage` lists the lines no test ran, among every function a test could call:
 
 ```text
-$ rivet test examples/beacons --coverage
+$ anvil test examples/beacons --coverage
 ...
 coverage: 103 of 163 lines ran
-  rules.rivet:57-59     match side {
-  rules.rivet:64-68     match weapon {
+  rules.av:57-59     match side {
+  rules.av:64-68     match weapon {
 ```
 
 ## Tests that need physics
 
-A test that needs physics is listed as `skip` both ways, with `rivet test` and with `--roblox`, since neither the stand-in nor the server a `--roblox` test runs on, a Luau execution task, runs physics. Only a playtest in Studio or a live server does. Physics is a touch (`Touched`, `TouchEnded`), where a loose part is, a Humanoid's deaths and states (`Died`, `StateChanged`, `Running`, `MoveToFinished` and the rest), an Explosion's `Hit`, an animation track's `Ended`, `DidLoop` and `KeyframeReached`, and RunService's `Stepped`, `PreSimulation` and `PostSimulation`:
+A test that needs physics is listed as `skip` both ways, with `anvil test` and with `--roblox`, since neither the stand-in nor the server a `--roblox` test runs on, a Luau execution task, runs physics. Only a playtest in Studio or a live server does. Physics is a touch (`Touched`, `TouchEnded`), where a loose part is, a Humanoid's deaths and states (`Died`, `StateChanged`, `Running`, `MoveToFinished` and the rest), an Explosion's `Hit`, an animation track's `Ended`, `DidLoop` and `KeyframeReached`, and RunService's `Stepped`, `PreSimulation` and `PostSimulation`:
 
-```rivet,new
+```anvil,new
 test("a ball falls onto the floor") {
     let floor = Part(
         Anchored: true,
@@ -203,17 +203,17 @@ test("a ball falls onto the floor") {
 ```
 
 ```text
-$ rivet test my-game
+$ anvil test my-game
 skip  a ball falls onto the floor
-      needs physics, at main.rivet:10: neither the stand-in nor a Luau execution task can fire `Part.Touched`; a playtest or a live server can
+      needs physics, at main.av:10: neither the stand-in nor a Luau execution task can fire `Part.Touched`; a playtest or a live server can
 1 test: 0 passed, 0 failed, 1 needs physics
 ```
 
-To test who stands where, use `Part.entered` and `Part.players` ([areas](areas.md)), which Rivet works out without physics, so those tests run both ways.
+To test who stands where, use `Part.entered` and `Part.players` ([areas](areas.md)), which Anvil works out without physics, so those tests run both ways.
 
 ## Every save, and in CI
 
-`rivet dev` runs the tests each time a file is saved. In CI, run `rivet check`, which fails on any error or warning, then `rivet test`, which fails on any failed test.
+`anvil dev` runs the tests each time a file is saved. In CI, run `anvil check`, which fails on any error or warning, then `anvil test`, which fails on any failed test.
 
 Some checks need two servers, or real clients, which a test can't have. The repository's own are in `tests/roblox/`, run with `python3 tests/roblox/run.py <name>`.
 

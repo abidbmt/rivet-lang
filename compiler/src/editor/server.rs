@@ -1,9 +1,9 @@
-//! `rivet lsp`: Rivet's language server, spoken over stdin and stdout as the
+//! `anvil lsp`: Anvil's language server, spoken over stdin and stdout as the
 //! Language Server Protocol 3.17 says
 //! (microsoft.github.io/language-server-protocol/specifications/lsp/3.17).
 //!
 //! Every open file belongs to a unit: the project whose folder holds
-//! `main.rivet` above it, or the file alone. A change checks the whole unit
+//! `main.av` above it, or the file alone. A change checks the whole unit
 //! again with the editor's unsaved text, so an error shows in every file it
 //! touches. Messages that arrive together are read first and the unit
 //! checked once, so typing fast does not queue checks.
@@ -73,7 +73,7 @@ pub(crate) fn read_message(input: &mut impl BufRead) -> Option<Json> {
         input.read_exact(&mut body).ok()?;
         match json::parse(&String::from_utf8_lossy(&body)) {
             Ok(j) => return Some(j),
-            Err(e) => eprintln!("rivet lsp: {e}"),
+            Err(e) => eprintln!("anvil lsp: {e}"),
         }
     }
 }
@@ -88,7 +88,7 @@ fn send(m: Json) {
 /// What the editor sees as one program.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 enum UnitKey {
-    /// A project: the folder holding `main.rivet`.
+    /// A project: the folder holding `main.av`.
     Project(PathBuf),
     /// A file alone, by its URI.
     File(String),
@@ -230,7 +230,7 @@ impl Server {
                     "error",
                     obj![
                         ("code", Json::from(-32601)),
-                        ("message", format!("rivet lsp has no `{method}`"))
+                        ("message", format!("anvil lsp has no `{method}`"))
                     ]
                 ),
             ]);
@@ -251,14 +251,14 @@ impl Server {
     }
 
     /// The unit a file belongs to: the nearest folder above it holding
-    /// `main.rivet`, on disk or open in the editor.
+    /// `main.av`, on disk or open in the editor.
     fn unit_of(&self, uri: &str) -> UnitKey {
         let Some(path) = uri_to_path(uri) else {
             return UnitKey::File(uri.to_string());
         };
         let mut dir = path.parent();
         while let Some(d) = dir {
-            let main = d.join("main.rivet");
+            let main = d.join("main.av");
             if main.is_file() || self.docs.contains_key(&path_to_uri(&main)) {
                 return UnitKey::Project(d.to_path_buf());
             }
@@ -292,7 +292,7 @@ impl Server {
                     Some((u, t)) if u == uri => t.to_string(),
                     _ => self.docs.get(uri).cloned().unwrap_or_default(),
                 };
-                let name = uri.rsplit('/').next().unwrap_or("main.rivet").to_string();
+                let name = uri.rsplit('/').next().unwrap_or("main.av").to_string();
                 let file = SourceFile::alone(name, text);
                 // The framework's prelude, when the file names it, as if beside it.
                 let dir = uri.rsplit_once('/').map_or("", |(d, _)| d);
@@ -352,7 +352,7 @@ impl Server {
                         Err((self.uri_for(&root.join(&file)), text, diag))
                     }
                     Err(crate::project::LoadError::Io(e)) => {
-                        let main = self.uri_for(&dir.join("main.rivet"));
+                        let main = self.uri_for(&dir.join("main.av"));
                         Err((
                             main,
                             String::new(),
@@ -549,7 +549,7 @@ impl Server {
                 obj![
                     ("kind", "markdown"),
                     ("value", {
-                        let code = format!("```rivet\n{}\n```", a.describe(&meaning));
+                        let code = format!("```anvil\n{}\n```", a.describe(&meaning));
                         match &meaning {
                             Meaning::Own(sym) => match a.doc(*sym) {
                                 Some(doc) => format!("{code}\n\n{doc}"),
@@ -809,7 +809,7 @@ impl Server {
             )));
         }
         if crate::syntax::lexer::keywords().any(|k| k == new) {
-            return Err(Failed(format!("`{new}` is one of Rivet's words")));
+            return Err(Failed(format!("`{new}` is one of Anvil's words")));
         }
         let (_, sym) = Self::renamable(a, at)?;
         let mut edits: Vec<(usize, Span, String)> = a
@@ -985,7 +985,7 @@ impl Server {
         let mut edited = text.clone();
         let mut at = cursor;
         if start == cursor {
-            edited.insert_str(cursor, "rivet_completing");
+            edited.insert_str(cursor, "anvil_completing");
             at = cursor;
         }
         let key = self.unit_of(uri);
@@ -1026,7 +1026,7 @@ impl Server {
         Ok(Json::Arr(
             items
                 .into_iter()
-                .filter(|(n, _, _)| n != "rivet_completing")
+                .filter(|(n, _, _)| n != "anvil_completing")
                 .map(|(label, kind, detail)| {
                     obj![
                         ("label", label),
@@ -1102,7 +1102,7 @@ fn guess_receiver(a: &Analysis, name: &str) -> Option<Recv> {
 }
 
 /// The program's functions, structs, enums and top-level names, with
-/// Rivet's words: what completes when the text does not read.
+/// Anvil's words: what completes when the text does not read.
 fn top_names(a: &Analysis) -> Vec<(String, Kind, String)> {
     let p = &a.program;
     let mut out: Vec<(String, Kind, String)> = Vec::new();
@@ -1214,7 +1214,7 @@ fn capabilities() -> Json {
         ),
         (
             "serverInfo",
-            obj![("name", "rivet"), ("version", env!("CARGO_PKG_VERSION"))]
+            obj![("name", "anvil"), ("version", env!("CARGO_PKG_VERSION"))]
         ),
     ]
 }
@@ -1234,11 +1234,11 @@ fn diagnostic(text: &str, span: Span, d: &Diagnostic) -> Json {
         message.push_str(h);
     }
     let Some(lint) = d.lint else {
-        // An error, with its code (`rivet explain <code>`) where it has one.
+        // An error, with its code (`anvil explain <code>`) where it has one.
         let mut e = obj![
             ("range", span_range(text, span)),
             ("severity", 1u32),
-            ("source", "rivet"),
+            ("source", "anvil"),
             ("message", message),
         ];
         if let (Some(code), Json::Obj(fields)) = (d.code(), &mut e) {
@@ -1251,7 +1251,7 @@ fn diagnostic(text: &str, span: Span, d: &Diagnostic) -> Json {
     let mut d = obj![
         ("range", span_range(text, span)),
         ("severity", 2u32),
-        ("source", "rivet"),
+        ("source", "anvil"),
         ("code", lint.name()),
         ("message", message),
     ];
@@ -1393,10 +1393,10 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
         .map(|c| c.as_os_str().to_string_lossy().into_owned())
         .collect();
     let name = parts.join("/");
-    (name.ends_with(".rivet") && !parts.iter().any(|p| p == "build")).then_some(name)
+    (name.ends_with(".av") && !parts.iter().any(|p| p == "build")).then_some(name)
 }
 
-/// A `file:` URI as a path: `file:///c%3A/x/main.rivet` is `c:/x/main.rivet`.
+/// A `file:` URI as a path: `file:///c%3A/x/main.av` is `c:/x/main.av`.
 pub fn uri_to_path(uri: &str) -> Option<PathBuf> {
     let rest = uri.strip_prefix("file://")?;
     let bytes = rest.as_bytes();

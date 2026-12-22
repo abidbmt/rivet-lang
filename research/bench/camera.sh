@@ -11,7 +11,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
 REPOS=${REPOS:-/tmp/rc/repos}
 TRACKER=${TRACKER:-/tmp/rc/extra/client-tracker}
-T=${TMPDIR:-/tmp}/rivet-bench/camera
+T=${TMPDIR:-/tmp}/anvil-bench/camera
 RUNS=${RUNS:-10}
 mkdir -p "$T"
 rm -rf "$T/game" "$T/runs" && mkdir -p "$T/game" "$T/runs"

@@ -1,17 +1,17 @@
 # The owner's pages
 
-Plan.md's "Seeing Rivet and saying what you think", as two things the owner opens:
+Plan.md's "Seeing Anvil and saying what you think", as two things the owner opens:
 
 | What | Where | Made from |
 |---|---|---|
-| The docs, the playground and a page per game: Rivet beside Luau, and its slips with what Rivet says | the artifact "Rivet playground", https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5 (slug `5fdba332-5adb-448b-98bf-c0498aac7c36`) | `page/index.html`, `playground/` (the compiler as WebAssembly), `pages.json`, the examples, `docs/` and language.md |
-| language.md, to comment on | the doc "Rivet's forms", https://claude.ai/artifact/CXCDFCKsL4fKLHNR8fPXNq (doc `5d4bbf59-432c-4fc0-8c41-ce735c29eeda`) | `mirror.py` over language.md |
+| The docs, the playground and a page per game: Anvil beside Luau, and its slips with what Anvil says | the artifact "Anvil playground", https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5 (slug `5fdba332-5adb-448b-98bf-c0498aac7c36`) | `page/index.html`, `playground/` (the compiler as WebAssembly), `pages.json`, the examples, `docs/` and language.md |
+| language.md, to comment on | the doc "Anvil's forms", https://claude.ai/artifact/CXCDFCKsL4fKLHNR8fPXNq (doc `5d4bbf59-432c-4fc0-8c41-ce735c29eeda`) | `mirror.py` over language.md |
 
 The page's addresses: `#playground` (the start), `#docs`, `#docs-tour-01-first-script` (a page of the docs, its path without `.md`, `/` as `-`; a folder's README is the folder), `#docs-guides-players--the-leaderboard` (a heading on it), `#docs-forms` (language.md); plain names, which the artifact's address keeps, `#games`, `#keep` (a game), `#keep-beside`, `#keep-mistakes`.
 
 ## The docs
 
-`build.sh` puts every page of `docs/` and language.md into `docs.json`, in the order the sidebar shows them: the overview and getting started, then the tour, the guides and the reference, each in the order its README links its pages, then the rest. The page reads the markdown itself. Each `rivet` sample has "Open in the playground", which opens the program the page has built up to that sample, by the rules `compiler/tests/docs.rs` builds it with (`new` starts again, `fails` and `warns` stand alone, `-- name.rivet` is that file), with the cursor on the sample. A language.md sample has it only when it compiles alone. A heading's id is GitHub's, so `players.md#the-leaderboard` lands on the same heading on both, and `cargo test --test docs` checks each one is there.
+`build.sh` puts every page of `docs/` and language.md into `docs.json`, in the order the sidebar shows them: the overview and getting started, then the tour, the guides and the reference, each in the order its README links its pages, then the rest. The page reads the markdown itself. Each `anvil` sample has "Open in the playground", which opens the program the page has built up to that sample, by the rules `compiler/tests/docs.rs` builds it with (`new` starts again, `fails` and `warns` stand alone, `-- name.av` is that file), with the cursor on the sample. A language.md sample has it only when it compiles alone. A heading's id is GitHub's, so `players.md#the-leaderboard` lands on the same heading on both, and `cargo test --test docs` checks each one is there.
 
 ```sh
 node site/check.js    # after build.sh: every link between pages lands, every sample opens and compiles
@@ -19,7 +19,7 @@ node site/check.js    # after build.sh: every link between pages lands, every sa
 
 ## A game's page
 
-Each finished game has `games/<game>.md`. `cargo test --test site` compiles every game, cuts the lines each `beside` names out of its Rivet and the Luau Rivet writes for them (through the line map), applies each `slip` and checks it fails to compile, and writes it all to `pages.json`, which must match: `RIVET_ACCEPT=1 cargo test --test site` writes it again. So a change to the compiler that changes what a page shows changes `pages.json` in the same pull request.
+Each finished game has `games/<game>.md`. `cargo test --test site` compiles every game, cuts the lines each `beside` names out of its Anvil and the Luau Anvil writes for them (through the line map), applies each `slip` and checks it fails to compile, and writes it all to `pages.json`, which must match: `ANVIL_ACCEPT=1 cargo test --test site` writes it again. So a change to the compiler that changes what a page shows changes `pages.json` in the same pull request.
 
 ~~~md
 # Game 7: The keep
@@ -27,29 +27,29 @@ Each finished game has `games/<game>.md`. `cargo test --test site` compiles ever
 What the game is, in a sentence or two.
 
 ## beside: A round's timer
-rivet: main.rivet "fn start_round" to "round_left = 0"
+anvil: main.av "fn start_round" to "round_left = 0"
 
-What the hand-written Luau has to do that Rivet does for it.
+What the hand-written Luau has to do that Anvil does for it.
 
 ```luau
 -- the same thing, written by hand, as a careful Roblox programmer would
 ```
 
 ## slip: A misspelt field
-main.rivet: `keep.health` → `keep.helth`
+main.av: `keep.health` → `keep.helth`
 
 What the same slip does in Luau.
 ~~~
 
-The line after a `beside` or `slip` heading names its lines or its change. `rivet:` starts at the one line holding the first text and ends at the line holding the second (or the first line), taken on until its brackets close. A slip's old text occurs once in the file; the new may be empty.
+The line after a `beside` or `slip` heading names its lines or its change. `anvil:` starts at the one line holding the first text and ends at the line holding the second (or the first line), taken on until its brackets close. A slip's old text occurs once in the file; the new may be empty.
 
 ## Publishing the page
 
 ```sh
-sh site/build.sh      # site/build/: index.html, rivet.wasm, pages.json, examples.json, docs.json
+sh site/build.sh      # site/build/: index.html, anvil.wasm, pages.json, examples.json, docs.json
 ```
 
-Then publish `site/build/` (`index.html`, `rivet.wasm`, `pages.json`, `examples.json`, `docs.json`) to the artifact with `publish_files`, `slug` above and `base_version` from `get_artifact`. Do it after a game is added, a page of the docs changes, or the compiler changes what it writes.
+Then publish `site/build/` (`index.html`, `anvil.wasm`, `pages.json`, `examples.json`, `docs.json`) to the artifact with `publish_files`, `slug` above and `base_version` from `get_artifact`. Do it after a game is added, a page of the docs changes, or the compiler changes what it writes.
 
 ## Mirroring language.md
 

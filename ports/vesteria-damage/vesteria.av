@@ -1,0 +1,406 @@
+-- STAND-IN: Vesteria's other modules, which the damage manager calls, with the numbers and steps
+-- modules.luau gives the original. An Anvil file can't use a Luau module of the place yet.
+
+use damage.{DamageData, Hitbox, Network}
+
+pub let network = ReplicatedStorage.FindFirstChild("network") as? Network ?? error("ReplicatedStorage has no network folder")
+
+-- The players' data, as Vesteria's player data module keeps it.
+pub struct Stats {
+    str: number
+    int: number
+    dex: number
+    vit: number
+    damage: number
+    physicalDamage: number
+    defense: number
+    criticalStrikeChance: number
+    blockChance: number = 0
+    rangedDamage: number = 0
+    attackSpeed: number = 0
+    attackRangeIncrease: number = 0
+    activePerks: [string: bool] = [:]
+    damageTakenMulti: number? = nil
+    damageGivenMulti: number? = nil
+}
+
+pub struct Slot {
+    position: int
+    id: int
+}
+
+pub struct Stack {
+    id: int
+    stacks: int
+}
+
+pub struct AbilitySlot {
+    id: int
+    variant: string? = nil
+}
+
+pub struct PlayerData {
+    player: Player
+    level: int
+    class: string
+    gold: int = 50
+    abilities: [AbilitySlot]
+    inventory: [Stack]
+    equipment: [Slot]
+    stats: Stats
+
+    fn incrementPlayerData(self, what: string, by: number) {
+        network.log.Fire("incrementPlayerData", self.player, what, by)
+    }
+
+    fn setNonSerializeDataValue(self, what: string, value: number) {
+        network.log.Fire("setNonSerializeDataValue", self.player, what, value)
+    }
+}
+
+let playerData: [Player: PlayerData] = [:]
+
+fn newData(name: string, level: int, class: string, weapon: int, abilities: [AbilitySlot], inventory: [Stack], stats: Stats) {
+    let player = Players.FindFirstChild(name) as? Player ?? return
+    let equipment = [Slot(position: 1, id: weapon)]
+
+    if inventory.len() > 0 {
+        equipment.push(Slot(position: 2, id: 87))
+    }
+
+    playerData[player] = PlayerData(player: player, level: level, class: class, abilities: abilities, inventory: inventory, equipment: equipment, stats: stats)
+}
+
+newData("Ann", 12, "Berserker", 1, [AbilitySlot(id: 3, variant: "tripleSlash")], [], Stats(str: 20, int: 5, dex: 10, vit: 40, damage: 30, physicalDamage: 30, defense: 5, criticalStrikeChance: 0.25))
+newData("Bo", 10, "Hunter", 2, [], [Stack(id: 87, stacks: 6)], Stats(str: 25, int: 35, dex: 60, vit: 80, damage: 25, physicalDamage: 25, defense: 8, criticalStrikeChance: 0, blockChance: 0.3, rangedDamage: 4, attackSpeed: 0.5, activePerks: ["thorns": true], damageTakenMulti: 0.9))
+newData("Cy", 15, "Mage", 3, [AbilitySlot(id: 8)], [], Stats(str: 5, int: 50, dex: 15, vit: 20, damage: 40, physicalDamage: 40, defense: 3, criticalStrikeChance: 0.1, activePerks: ["berserk": true, "idle": false], damageGivenMulti: 1.1))
+
+pub fn getPlayerData(player: Player) -> PlayerData? {
+    playerData[player]
+}
+
+-- The monsters' data, by name.
+pub struct MonsterData {
+    dex: number
+    vit: number
+    str: number
+    int: number
+    defense: number
+    damage: number
+    giant: bool = false
+    superGiant: bool = false
+    gigaGiant: bool = false
+    boss: bool = false
+    resilient: bool = false
+    specialName: string? = nil
+}
+
+let monsterData = [
+    "Goblin": MonsterData(dex: 5, vit: 5, str: 5, int: 0, defense: 6, damage: 18),
+    "Spider": MonsterData(dex: 20, vit: 4, str: 8, int: 2, defense: 2, damage: 12, giant: true),
+    "Ogre": MonsterData(dex: 1, vit: 30, str: 40, int: 0, defense: 12, damage: 35, boss: true, specialName: "Grukk"),
+]
+
+pub fn getMonsterData(manifest: BasePart) -> MonsterData? {
+    monsterData[manifest.Name]
+}
+
+-- An entity's id, as Vesteria's utilities give it.
+let manifestsByGuid: [string: BasePart] = [:]
+
+for m in workspace.FindFirstChild("entityManifestCollection")?.GetChildren() ?? [] {
+    let manifest = if let model = m as? Model { model.PrimaryPart } else { m as? BasePart }
+
+    if let found = manifest {
+        manifestsByGuid["guid-{m.Name}"] = found
+    }
+}
+
+pub fn getEntityGUIDByEntityManifest(manifest: BasePart) -> string {
+    let holder = manifest.Parent as? Model ?? manifest
+    "guid-{holder.Name}"
+}
+
+pub fn getEntityManifestByEntityGUID(guid: string) -> BasePart? {
+    manifestsByGuid[guid]
+}
+
+-- Ability casts the server has seen, by their id: what validateAbilityGUID gives back.
+struct Cast {
+    player: string
+    ability: int
+    ago: number
+    hits: int
+}
+
+let casts = [
+    "ann-whirl-1": Cast(player: "Ann", ability: 5, ago: 0.5, hits: 1),
+    "ann-whirl-2": Cast(player: "Ann", ability: 5, ago: 0.5, hits: 3),
+    "cy-fire-1": Cast(player: "Cy", ability: 9, ago: 0.4, hits: 0),
+    "cy-fire-2": Cast(player: "Cy", ability: 9, ago: 0.01, hits: 0),
+]
+
+pub struct HitData {
+    sourceTag: string
+    hitPosition: Vector3? = nil
+}
+
+pub struct EntityHits {
+    entityManifest: BasePart? = nil
+    hitData: [HitData]
+}
+
+pub struct AbilityCast {
+    timestamp: number
+    previousEntityHits: [EntityHits]
+}
+
+pub fn validateAbilityGUID(player: Player, id: int, guid: string?) -> AbilityCast? {
+    let cast = casts[guid ?? ""] ?? return nil
+
+    if cast.player != player.Name or cast.ability != id {
+        return nil
+    }
+
+    let hitData: [HitData] = []
+
+    for _ in 1..cast.hits {
+        hitData.push(HitData(sourceTag: "spin"))
+    }
+
+    AbilityCast(timestamp: time() - cast.ago, previousEntityHits: [EntityHits(hitData: hitData)])
+}
+
+pub fn getPlayerEquipmentDataByEquipmentPosition(player: Player, position: int) -> Slot? {
+    playerData[player]?.equipment.find(|e| e.position == position)
+}
+
+pub fn getIsPlayerOfClass(player: Player, class: string) -> bool {
+    string.lower(playerData[player]?.class ?? "") == class
+}
+
+pub struct StatusEffect {
+    statusEffectType: string
+    damageBonus: number? = nil
+}
+
+pub fn getStatusEffectsOnEntityManifestByEntityGUID(guid: string) -> [StatusEffect] {
+    if guid == "guid-Bo" {
+        return [StatusEffect(statusEffectType: "haste"), StatusEffect(statusEffectType: "ranger stance", damageBonus: 1.25)]
+    }
+
+    []
+}
+
+pub fn tradeItemsBetweenPlayerAndNPC(player: Player, items: [Stack]) -> bool {
+    let data = playerData[player] ?? return false
+
+    for item in items {
+        for slot in data.inventory {
+            if slot.id == item.id {
+                if slot.stacks < item.stacks {
+                    network.log.Fire("trade refused", player, item.id, item.stacks)
+                    return false
+                }
+
+                slot.stacks -= item.stacks
+                network.log.Fire("trade", player, item.id, item.stacks)
+                return true
+            }
+        }
+    }
+
+    network.log.Fire("trade refused", player, items[1].id, items[1].stacks)
+    false
+}
+
+-- The monster manager: a player's hit on a monster, and the killing blow it reports.
+pub fn monsterDamageRequest(_player: Player, manifest: Hitbox, damageData: DamageData) -> bool {
+    if manifest.health.Value <= 0 {
+        return false
+    }
+
+    manifest.health.Value -= damageData.damage
+    network.log.Fire("monster hit", manifest, manifest.health.Value)
+
+    if manifest.health.Value <= 0 {
+        network.entityKillingBlow.Fire(manifest, manifestsByGuid[damageData.sourceEntityGUID], damageData)
+    }
+
+    true
+}
+
+-- Vesteria's utilities.
+pub fn safeJSONDecode(text: string) -> int? {
+    let digits = string.match(text, "\"id\":(%d+)") ?? return nil
+    int.parse(digits)
+}
+
+pub fn calculateNumArrowsFromDex(dex: number) -> int {
+    var numArrows = 1
+    var dexAccumulator = 0
+    var currentDexStep = 20
+
+    loop {
+        dexAccumulator += currentDexStep
+        currentDexStep += 10
+
+        if dexAccumulator <= dex {
+            numArrows += 1
+        }
+
+        if dexAccumulator >= dex { break }
+    }
+
+    numArrows
+}
+
+pub fn calculatePierceFromStr(str: number) -> int {
+    var pierce = 0
+    var accumulator = 0
+    var currentStep = 20
+
+    loop {
+        accumulator += currentStep
+        currentStep += 10
+
+        if accumulator <= str {
+            pierce += 1
+        }
+
+        if accumulator >= str { break }
+    }
+
+    pierce
+}
+
+pub let WEAPON_POSITION = 1
+pub let ARROW_POSITION = 2
+
+pub fn getEXPToNextLevel(level: int) -> int {
+    math.floor(10 * (level + 1) ^ 1.5)
+}
+
+pub fn canPlayerDamageTarget(_player: Player, hitbox: BasePart) -> bool {
+    let cy = Players.FindFirstChild("Cy") as? Player
+    hitbox.Parent != cy?.Character as? Model
+}
+
+pub fn projection_Box(cf: CFrame, size: Vector3, target: Vector3) -> Vector3 {
+    let at = cf.Position
+
+    Vector3(
+        math.clamp(target.X, at.X - size.X / 2, at.X + size.X / 2),
+        math.clamp(target.Y, at.Y - size.Y / 2, at.Y + size.Y / 2),
+        math.clamp(target.Z, at.Z - size.Z / 2, at.Z + size.Z / 2),
+    )
+}
+
+-- The game's configuration.
+pub let doNotApplyLevelMultiToPVP = true
+pub let doUseAbilitySecurityData = true
+pub let abilityPVPDampening = 0.5
+pub let maxBowChargeTime = 1
+pub let minBowChargeTime = 0.2
+pub let bowPullBackTime = 1.5
+pub let bowMaxChargeDamageMultiplier = 1.4
+
+-- A bow's shot, as the client sends it.
+pub struct Shot {
+    castOrigin: Vector3
+    mouseWorldPosition: Vector3
+    bowChargeTime: number
+    canceled: bool
+}
+
+pub fn getUnitVelocityToImpact_predictive(origin: Vector3, _speed: number, shot: Shot) -> (Vector3, Vector3) {
+    let target = shot.mouseWorldPosition
+    ((target - origin).Unit, target)
+}
+
+-- The lookups other modules hold, with the functions in them.
+pub struct Item {
+    name: string
+    module: string
+    equipmentType: string? = nil
+    category: string
+    projectileSpeed: number? = nil
+}
+
+pub let itemLookup = [
+    1: Item(name: "Iron Sword", module: "ironSword", equipmentType: "sword", category: "equipment"),
+    2: Item(name: "Hunter Bow", module: "hunterBow", equipmentType: "bow", category: "equipment"),
+    3: Item(name: "Oak Staff", module: "oakStaff", equipmentType: "staff", category: "equipment"),
+    87: Item(name: "Arrow", module: "arrow", category: "arrow"),
+]
+
+pub struct Perk {
+    onDamageGiven: (fn(BasePart, string, any, BasePart, DamageData) -> ())? = nil
+    onCritGiven: (fn(BasePart, string, any, BasePart, DamageData) -> ())? = nil
+    onDamageTaken: (fn(BasePart, string, any, BasePart, DamageData) -> ())? = nil
+}
+
+pub let perkLookup = [
+    "thorns": Perk(onDamageTaken: |source, sourceType, sourceId, target, damageData| {
+        damageData.damage *= 0.8
+        network.log.Fire("thorns", source, target)
+    }),
+    "berserk": Perk(
+        onDamageGiven: |source, sourceType, sourceId, target, damageData| {
+            damageData.damage *= 1.2
+        },
+        onCritGiven: |source, sourceType, sourceId, target, damageData| {
+            damageData.damage += 5
+        },
+    ),
+    "idle": Perk(),
+]
+
+pub struct SecurityData {
+    maxHitLockout: int? = nil
+    playerHitMaxPerTag: int? = nil
+    projectileOrigin: string? = nil
+    isDamageContained: bool = false
+}
+
+pub struct Ability {
+    name: string
+    projectileSpeed: number? = nil
+    securityData: SecurityData? = nil
+    serverProcessDamageRequest: (fn(string?, number, BasePart, int, Player) -> (number, string, string)?)? = nil
+}
+
+pub let abilityLookup = [
+    5: Ability(
+        name: "Whirlwind",
+        securityData: SecurityData(maxHitLockout: 3, playerHitMaxPerTag: 2),
+        serverProcessDamageRequest: |sourceTag, damage, hitbox, hits, player| {
+            if sourceTag == "spin" { (damage * 1.2, "physical", "direct") } else { nil }
+        },
+    ),
+    9: Ability(
+        name: "Fireball",
+        projectileSpeed: 50,
+        securityData: SecurityData(projectileOrigin: "character"),
+        serverProcessDamageRequest: |sourceTag, damage, hitbox, hits, player| {
+            if sourceTag == "fireball" { (damage * 2, "magical", "projectile") } else { nil }
+        },
+    ),
+]
+
+pub struct Monster {
+    entity: Model?
+    processDamageRequest: (fn(string?, number) -> (number, string, string)?)? = nil
+}
+
+fn entity(name: string) -> Model? {
+    ReplicatedStorage.FindFirstChild("monsterModels")?.FindFirstChild(name) as? Model
+}
+
+pub let monsterLookup = [
+    "Goblin": Monster(entity: entity("Goblin")),
+    "Spider": Monster(entity: entity("Spider"), processDamageRequest: |sourceId, damage| {
+        if sourceId == "spit" { (damage * 1.5, "magical", "projectile") } else { nil }
+    }),
+    "Ogre": Monster(entity: entity("Ogre")),
+]

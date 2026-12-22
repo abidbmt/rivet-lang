@@ -2,12 +2,12 @@
 """What each checker says of two mistakes in each version of game 19's controls (research/bench/input/):
 a misspelt action where its handler is connected, and an action left without its gamepad key.
 
-    NEVERMORE="<packages>" python3 research/bench/input-checks.py <work folder> <rivet binary> [version ...]
+    NEVERMORE="<packages>" python3 research/bench/input-checks.py <work folder> <anvil binary> [version ...]
 
 Luau versions go to luau-lsp 1.71.0 with Roblox's types and a Rojo sourcemap that mounts every library
 as research/bench/mounts.txt does, and Nevermore's packages as input.sh does, so a library's own types count; each is checked as written
 (nonstrict, no mode line) and with `--!strict` on top. The roblox-ts versions go to roblox-ts 3.0.0,
-compiled in a copy of <work folder>/ts (input.sh installs it there). Rivet's goes to the compiler. A mistake is
+compiled in a copy of <work folder>/ts (input.sh installs it there). Anvil's goes to the compiler. A mistake is
 caught when the checker says something it did not say of the version without it; the first new
 message is printed. A version whose handler is given together with the action's keys has no name to
 misspell there, and says so.
@@ -96,7 +96,7 @@ VERSIONS = {
         SPELL: ("actions.Swing.Pressed", "actions.Swnig.Pressed"),
         PAD: ("KeyboardAndMouse: Enum.KeyCode.MouseLeftButton, Gamepad: Enum.KeyCode.ButtonR2 }", "KeyboardAndMouse: Enum.KeyCode.MouseLeftButton }"),
     }),
-    "Rivet input struct": ("rivet", "input.rivet", {
+    "Anvil input struct": ("anvil", "input.av", {
         SPELL: ("on Net.swing.Pressed", "on Net.swnig.Pressed"),
         PAD: ('@keys(.MouseLeftButton, .ButtonR2, touch: "Swing")', '@keys(.MouseLeftButton, touch: "Swing")'),
     }),
@@ -179,8 +179,8 @@ def ts_says(root):
     return [line for line in out.splitlines() if "error" in line]
 
 
-def rivet_says(rivet, path):
-    out = run([rivet, "luau", path], os.path.dirname(path))
+def anvil_says(anvil, path):
+    out = run([anvil, "luau", path], os.path.dirname(path))
     return [line for line in out.splitlines() if "error" in line]
 
 
@@ -199,23 +199,23 @@ def verdict(before, after):
 
 
 def main():
-    work, rivet, only = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3:]
+    work, anvil, only = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3:]
     lsp = subprocess.run([LUAU_LSP, "--version"], capture_output=True, text=True).stdout.strip()
-    print(f"luau-lsp {lsp}, roblox-ts 3.0.0, the rivet compiler of this commit")
+    print(f"luau-lsp {lsp}, roblox-ts 3.0.0, the anvil compiler of this commit")
     root = luau_project(work)
     # The roblox-ts versions are checked in a copy, so what input.sh compiled stays as it is.
     ts = os.path.join(work, "check-ts")
     shutil.rmtree(ts, ignore_errors=True)
     shutil.copytree(os.path.join(work, "ts"), ts, ignore=shutil.ignore_patterns("node_modules", "out"), symlinks=True)
     os.symlink(os.path.join(work, "ts", "node_modules"), os.path.join(ts, "node_modules"))
-    rivet_dir = os.path.join(work, "check-rivet")
-    os.makedirs(rivet_dir, exist_ok=True)
-    rivet_file = os.path.join(rivet_dir, "input.rivet")
-    shutil.copy(os.path.join(HERE, "input.rivet"), rivet_file)
+    anvil_dir = os.path.join(work, "check-anvil")
+    os.makedirs(anvil_dir, exist_ok=True)
+    anvil_file = os.path.join(anvil_dir, "input.av")
+    shutil.copy(os.path.join(HERE, "input.av"), anvil_file)
     ts_base = ts_says(ts)
     if ts_base:
         print(f"check | roblox-ts | the versions as written | {len(ts_base)} errors: {ts_base[0][:200]}")
-    rivet_base = rivet_says(rivet, rivet_file)
+    anvil_base = anvil_says(anvil, anvil_file)
     for name, (kind, file, mistakes) in VERSIONS.items():
         if only and name not in only:
             continue
@@ -242,10 +242,10 @@ def main():
                 open(path, "w", encoding="utf-8").write(text)
                 print(f"check | {name} | {mistake} | {verdict(ts_base, after)}")
             else:
-                text = mutate(rivet_file, change)
-                after = rivet_says(rivet, rivet_file)
-                open(rivet_file, "w", encoding="utf-8").write(text)
-                print(f"check | {name} | {mistake} | {verdict(rivet_base, after)}")
+                text = mutate(anvil_file, change)
+                after = anvil_says(anvil, anvil_file)
+                open(anvil_file, "w", encoding="utf-8").write(text)
+                print(f"check | {name} | {mistake} | {verdict(anvil_base, after)}")
 
 
 main()

@@ -4,8 +4,8 @@ none | bytecode only | marks: none | setup 0.034 ms | step 1.012 ms a frame | pr
 none | native where marked | marks: none | setup 0.039 ms | step 1.012 ms a frame | price 1.068 ms | native: 0 of 0 functions, 0 bytes, 0.00 ms to build | check 8990602
 whole script | native where marked | marks: `--!native` | setup 0.058 ms | step 0.381 ms a frame | price 0.997 ms | native: 303 of 303 functions, 151180 bytes, 4.95 ms to build | check 8990602
 step only | native where marked | marks: `@native` on step | setup 0.036 ms | step 0.340 ms a frame | price 1.153 ms | native: 1 of 1 functions, 4010 bytes, 0.32 ms to build | check 8990602
-Rivet | bytecode only | marks: `@native` on rivet_top.step | setup 0.112 ms | step 1.083 ms a frame | price 1.245 ms | native: 0 of 0 functions, 0 bytes, 0.00 ms to build | check 8990602
-Rivet | native where marked | marks: `@native` on rivet_top.step | setup 0.104 ms | step 0.379 ms a frame | price 1.356 ms | native: 1 of 1 functions, 4759 bytes, 0.34 ms to build | check 8990602
+Anvil | bytecode only | marks: `@native` on anvil_top.step | setup 0.112 ms | step 1.083 ms a frame | price 1.245 ms | native: 0 of 0 functions, 0 bytes, 0.00 ms to build | check 8990602
+Anvil | native where marked | marks: `@native` on anvil_top.step | setup 0.104 ms | step 0.379 ms a frame | price 1.356 ms | native: 1 of 1 functions, 4759 bytes, 0.34 ms to build | check 8990602
 promoted | luau --codegen-lazy, no mark | promoted: <anonymous>:1 promoting to native | 1 function(s) total, 1 compiled, 1 bound in 2.067ms | step 0.976 ms a frame, one run
 tool | roblox-ts 3.0.0 | `//!native` at the top of a file | first lines written: --!native / -- Compiled with roblox-ts v3.0.0
 tool | Alloy 0.3.0-rc.2 at 3e4db56 | `@native` on a function | written: @native local function step(xs: { number })

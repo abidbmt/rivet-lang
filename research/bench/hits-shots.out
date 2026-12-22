@@ -16,15 +16,15 @@ probe | projectile-cast | an area bodies walk into, 15 out, a body behind it: me
 probe | projectile-cast | nothing ahead: ended | nothing, ended, frame 181, ? studs out
 probe | projectile-cast | a body walking across, on the line as the shot comes: met | Walker, frame 17, 29.00 studs out
 probe | projectile-cast | slow, 100 studs a second at a body 40 out: met | Target, frame 23, 39.50 studs out
-probe | Rivet | slow, 100 studs a second at a body 40 out: met | Target, frame 22, 39.50 studs out
-probe | Rivet | slow: times it said it landed | 1
-probe | Rivet | fast, 1,000 studs a second at a body 60 out: met | Target, frame 3, 59.50 studs out
-probe | Rivet | drop, 100 studs a second over a floor 5 down: landed (should: 22.58 studs out) | Floor, frame 13, 22.56 studs out
-probe | Rivet | wall 20 out, a body behind it: met | Wall, frame 11, 19.50 studs out
-probe | Rivet | an area bodies walk into, 15 out, a body behind it: met | Trigger, frame 7, 13.00 studs out
-probe | Rivet | nothing ahead: ended | nothing, ended, frame 180, ? studs out
-probe | Rivet | a body walking across, on the line as the shot comes: met | Walker, frame 17, 29.00 studs out
-probe | Rivet | slow, 100 studs a second at a body 40 out: met | Target, frame 23, 39.50 studs out
+probe | Anvil | slow, 100 studs a second at a body 40 out: met | Target, frame 22, 39.50 studs out
+probe | Anvil | slow: times it said it landed | 1
+probe | Anvil | fast, 1,000 studs a second at a body 60 out: met | Target, frame 3, 59.50 studs out
+probe | Anvil | drop, 100 studs a second over a floor 5 down: landed (should: 22.58 studs out) | Floor, frame 13, 22.56 studs out
+probe | Anvil | wall 20 out, a body behind it: met | Wall, frame 11, 19.50 studs out
+probe | Anvil | an area bodies walk into, 15 out, a body behind it: met | Trigger, frame 7, 13.00 studs out
+probe | Anvil | nothing ahead: ended | nothing, ended, frame 180, ? studs out
+probe | Anvil | a body walking across, on the line as the shot comes: met | Walker, frame 17, 29.00 studs out
+probe | Anvil | slow, 100 studs a second at a body 40 out: met | Target, frame 23, 39.50 studs out
 probe | FastCast | slow, 100 studs a second at a body 40 out: met | Target, frame 21, 39.50 studs out
 probe | FastCast | slow: times it said it landed | 1
 probe | FastCast | fast, 1,000 studs a second at a body 60 out: met | Target, frame 4, 59.50 studs out
@@ -92,11 +92,11 @@ time | projectile-cast | a frame with about 600 shots flying: mean | 897.19 us
 time | projectile-cast | a fire | 5.45 us
 probe | projectile-cast | cost: fired, said landed | 1200, 1200
 server | projectile-cast | runs on the faster servers | 5 of 5
-time | Rivet | a frame with about 600 shots flying: middle | 643.04 us
-time | Rivet | a frame with about 600 shots flying: mean | 673.06 us
-time | Rivet | a fire | 0.53 us
-probe | Rivet | cost: fired, said landed | 1200, 1200
-server | Rivet | runs on the faster servers | 5 of 5
+time | Anvil | a frame with about 600 shots flying: middle | 643.04 us
+time | Anvil | a frame with about 600 shots flying: mean | 673.06 us
+time | Anvil | a fire | 0.53 us
+probe | Anvil | cost: fired, said landed | 1200, 1200
+server | Anvil | runs on the faster servers | 5 of 5
 time | FastCast | a frame with about 600 shots flying: middle | 2128.65 us
 time | FastCast | a frame with about 600 shots flying: mean | 2183.04 us
 time | FastCast | a fire | 3.61 us

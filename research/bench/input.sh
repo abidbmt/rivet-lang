@@ -1,13 +1,13 @@
 #!/bin/sh
 # Pain 41, input on every device: each input library's version of game 19's controls
-# (research/bench/input/), and Rivet's (input.rivet), run by research/bench/input.luau off Roblox,
+# (research/bench/input/), and Anvil's (input.av), run by research/bench/input.luau off Roblox,
 # interpreted (-O2), one library a run, beside "nothing", the bench's floor. Then what each checker
 # says of two mistakes in each version (input-checks.py): a misspelt action where its handler is
 # connected, and an action left without its gamepad key. With ROBLOX=1 also: input-enums.luau on
 # Roblox against the stand-in's copy of Roblox's enums and new input actions, each library on
 # Roblox, one Luau execution task a library, and input-ias.luau, what Roblox's own input actions do
 # and cost there. The roblox-ts versions (input/ts/) are compiled by roblox-ts 3.0.0 and run as it
-# writes them; Rivet's is input.rivet as the compiler writes it at -O1, its server part and its
+# writes them; Anvil's is input.av as the compiler writes it at -O1, its server part and its
 # client part each handing the bench what it reads. Each library runs RUNS times off Roblox (5),
 # and ROBLOX_RUNS times on it (10), the libraries in turn; a time is the median of its runs, and a probe that differs
 # between runs prints each answer (input-merge.py). Roblox's servers come in two speeds, about two
@@ -20,24 +20,24 @@
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
-L=${RIVET_LUAU:-luau}
+L=${ANVIL_LUAU:-luau}
 REPOS=${REPOS:-/tmp/rc/repos}
-T=${TMPDIR:-/tmp}/rivet-bench/input
+T=${TMPDIR:-/tmp}/anvil-bench/input
 mkdir -p "$T"
 rm -rf "$T/game" && mkdir -p "$T/game"
 specs=$(awk '$1 == "input" { for (i = 2; i <= NF; i++) print $i }' "$here/mounts.txt" | sed "s|=|=$REPOS/|")
 NEVERMORE="baseobject brio cancellabledelay canceltoken ducktype enumutils inputkeymaputils inputmode instanceutils maid observablecollection promise rx servicebag signal statestack string symbol table throttle valuebaseutils valueobject"
 RUNS=${RUNS:-5}
 ROBLOX_RUNS=${ROBLOX_RUNS:-10}
-rivet="$root/compiler/target/release/rivet"
+anvil="$root/compiler/target/release/anvil"
 (cd "$root/compiler" && cargo build --release -q)
 
-# Rivet's version: the server part, then the client part, each ending in what the bench reads.
-"$rivet" luau "$here/input.rivet" > "$T/rivet.luau"
-awk '/^return nil$/ { print "return { swung = swung, jarred = jarred }"; exit } { print }' "$T/rivet.luau" > "$T/game/rivet-server.luau"
-awk '/^-- ---- each player.s client ----$/ { on = 1; next } on && /^return nil$/ { print "return { shown = shown }"; exit } on { print }' "$T/rivet.luau" > "$T/game/rivet-client.luau"
-grep -q '^return { swung' "$T/game/rivet-server.luau" && grep -q '^return { shown' "$T/game/rivet-client.luau" ||
-  { echo "input.sh: Rivet's parts did not end in return nil"; exit 1; }
+# Anvil's version: the server part, then the client part, each ending in what the bench reads.
+"$anvil" luau "$here/input.av" > "$T/anvil.luau"
+awk '/^return nil$/ { print "return { swung = swung, jarred = jarred }"; exit } { print }' "$T/anvil.luau" > "$T/game/anvil-server.luau"
+awk '/^-- ---- each player.s client ----$/ { on = 1; next } on && /^return nil$/ { print "return { shown = shown }"; exit } on { print }' "$T/anvil.luau" > "$T/game/anvil-client.luau"
+grep -q '^return { swung' "$T/game/anvil-server.luau" && grep -q '^return { shown' "$T/game/anvil-client.luau" ||
+  { echo "input.sh: Anvil's parts did not end in return nil"; exit 1; }
 cp "$here"/input/*.luau "$T/game/"
 
 # The roblox-ts versions, compiled.
@@ -48,7 +48,7 @@ for f in "$T"/ts/out/*.luau; do cp "$f" "$T/game/"; done
 
 printf '%s\n' nothing "by hand, UserInputService" "by hand, ContextActionService" "by hand, input actions" Inputter spark \
   OmrezKeyBind axis "RbxUtil Input" "Praxis Input" InputContextHandler combo "Nevermore input key maps" mechanism GameJoy clack input-actions \
-  "Rivet input struct" > "$T/libs"
+  "Anvil input struct" > "$T/libs"
 # combo's actions are its own file, which a game edits: the game's copy is mounted over it.
 specs="$specs Game=$T/game Combo/Actions=$T/game/combo-actions.luau"
 # Nevermore's input key maps with what they require, each package's src as it is; its packages
@@ -83,7 +83,7 @@ python3 "$here/bundle.py" "$T/today.luau" "$here/input.luau" $(echo "$specs" | s
 out=$($L -O2 "$T/today.luau" -a mechanism 2>&1 | grep -m1 -E 'error|attempt' | sed 's|^.*all\.luau:[0-9]*: ||; s|^.*today\.luau:[0-9]*: ||') || true
 echo "probe | mechanism | with @rbxts/destroyable $(awk '$1 == "@rbxts/destroyable" { print $2 }' "$here/npm.lock"), as npm installs it today | ${out:-runs}"
 echo "== the checkers, on two mistakes in each version"
-NEVERMORE="$NEVERMORE" python3 "$here/input-checks.py" "$T" "$rivet"
+NEVERMORE="$NEVERMORE" python3 "$here/input-checks.py" "$T" "$anvil"
 echo "== the stand-in's enums and new input actions, off Roblox"
 python3 "$here/bundle.py" "$T/enums.luau" "$here/input-enums.luau"
 $L -O2 "$T/enums.luau" > "$T/enums.off"

@@ -2,7 +2,7 @@
 
 An enum is a type with a fixed set of cases.
 
-```rivet
+```anvil
 enum Tool {
     Sword
     Bow
@@ -19,7 +19,7 @@ held = .Bow
 
 A case can hold values of its own, which only that case has:
 
-```rivet
+```anvil
 struct Wall {
     health: number = 40
 }
@@ -41,7 +41,7 @@ An enemy that is hitting has a wall and a time to swing again. One that is walki
 
 `match` takes a value apart by its case. It must cover every case:
 
-```rivet
+```anvil
 fn describe(goal: Goal) -> string {
     match goal {
         Walking => "walking"
@@ -55,7 +55,7 @@ print(describe(goal))
 
 Add a case to `Goal` later, and every `match` that doesn't handle it stops compiling, each one named. This is the main reason to use enums:
 
-```rivet,fails
+```anvil,fails
 enum Tool {
     Sword
     Bow
@@ -71,7 +71,7 @@ fn reach(tool: Tool) -> int {
 ```
 
 ```text
-main.rivet:8:5: error[match]: this `match` misses `Staff`
+main.av:8:5: error[match]: this `match` misses `Staff`
   8 |     match tool {
     |     ^^^^^^^^^^^^
    help: add `Staff => ...`, or `_ => ...` for the rest
@@ -79,7 +79,7 @@ main.rivet:8:5: error[match]: this `match` misses `Staff`
 
 An arm can test more with `if`, join cases with `|`, and skip a value with `_`. Arms are tried in order:
 
-```rivet
+```anvil
 fn urgent(goal: Goal) -> bool {
     match goal {
         Hitting(_, next_swing) if next_swing < 1 => true
@@ -97,7 +97,7 @@ print(urgent(goal))
 
 What each case is worth or says goes inside the enum, after its cases, as a struct's methods do ([chapter 5](05-structs.md)). `self` is the case:
 
-```rivet
+```anvil
 enum Gem {
     Ruby
     Pearl
@@ -127,7 +127,7 @@ A function without `self`, such as `dearest`, is called on the enum's name. In L
 
 `Gem.cases` is every case of an enum whose cases hold nothing, in the order they are written:
 
-```rivet
+```anvil
 for gem in Gem.cases {
     print("{gem} is worth {gem.worth()}")
 }
@@ -135,13 +135,13 @@ for gem in Gem.cases {
 print(Gem.cases.len())
 ```
 
-A case added to the enum later is in it too. In Luau, a list of every name sits beside the enum, and a name left out of it is skipped with no word. Rivet warns at a list of every case written out, and `rivet fix` writes `Gem.cases` for it.
+A case added to the enum later is in it too. In Luau, a list of every name sits beside the enum, and a name left out of it is skipped with no word. Anvil warns at a list of every case written out, and `anvil fix` writes `Gem.cases` for it.
 
 ## Comparing cases
 
 `==` compares with a case that holds nothing:
 
-```rivet
+```anvil
 if held == .Bow {
     print("aim")
 }
@@ -151,9 +151,9 @@ A case that holds values is taken apart with `match`, or with `if let` ([chapter
 
 ## States that go somewhere
 
-A case can say which cases may follow it, after `->`. The enum is then a state machine, and Rivet checks every move:
+A case can say which cases may follow it, after `->`. The enum is then a state machine, and Anvil checks every move:
 
-```rivet
+```anvil
 enum Door {
     Shut -> Open | Locked
     Open -> Shut
@@ -167,9 +167,9 @@ door = .Locked
 print(door)
 ```
 
-A move its case doesn't name is an error where Rivet can see the case, as here, and stops the game at its line where it can't:
+A move its case doesn't name is an error where Anvil can see the case, as here, and stops the game at its line where it can't:
 
-```rivet,fails
+```anvil,fails
 enum Door {
     Shut -> Open | Locked
     Open -> Shut
@@ -181,7 +181,7 @@ door = .Open
 ```
 
 ```text
-main.rivet:8:1: error[goes]: `door` can't go from Locked to Open: Locked goes to Shut
+main.av:8:1: error[goes]: `door` can't go from Locked to Open: Locked goes to Shut
   8 | door = .Open
     | ^^^^^^^^^^^^
    help: if it may, name it after `Locked ->` in `enum Door`
@@ -191,9 +191,9 @@ In Luau, a door's state is a string set anywhere, and a locked door that opens i
 
 ## Generic enums
 
-An enum can take type parameters. Rivet's own `Result` is one ([chapter 9](09-results.md)).
+An enum can take type parameters. Anvil's own `Result` is one ([chapter 9](09-results.md)).
 
-```rivet
+```anvil
 enum Loaded[T] {
     Ready(value: T)
     Waiting
@@ -212,7 +212,7 @@ print(shown)
 ```
 
 ```text
-$ rivet run tour/main.rivet
+$ anvil run tour/main.av
 hitting a wall at 40, again at 3
 false
 20

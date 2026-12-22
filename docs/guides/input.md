@@ -1,8 +1,8 @@
 # Input
 
-A player swings with a mouse click, a gamepad's right trigger, or a button on a phone's screen. In Luau that is three pieces of code, and the server learns of each through a remote you write. In Rivet it is one `input struct`.
+A player swings with a mouse click, a gamepad's right trigger, or a button on a phone's screen. In Luau that is three pieces of code, and the server learns of each through a remote you write. In Anvil it is one `input struct`.
 
-```rivet
+```anvil
 input struct Controls {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
     swing: bool
@@ -26,7 +26,7 @@ Each field is an action, and its type says what kind:
 
 Every action names a keyboard or mouse key, a gamepad button, and what its touch button says, `touch: "Swing"`, or `touch: nil` for none. Leaving one out is a compile error, so no game ships without gamepad controls by accident:
 
-```rivet,fails
+```anvil,fails
 input struct Controls {
     @keys(.MouseLeftButton, touch: "Swing")
     swing: bool
@@ -34,7 +34,7 @@ input struct Controls {
 ```
 
 ```text
-main.rivet:3:5: error[input]: `swing` has no gamepad button, so a player with a gamepad or on a console can't use it
+main.av:3:5: error[input]: `swing` has no gamepad button, so a player with a gamepad or on a console can't use it
   3 |     swing: bool
     |     ^^^^^
    help: give it one too, such as `.ButtonX`
@@ -46,7 +46,7 @@ A `Vector2` has no touch button: Roblox's own thumbstick moves on a phone.
 
 Each client sends the server what the game hears of each action, and no more. An action the server hears only pressed sends each press alone, one call with nothing in it; one it hears only released sends each release. One whose state it reads, whose `StateChanged` it hears, or both `Pressed` and `Released`, sends each change with its state. One the server never names sends nothing. The server checks what arrives: a `bool` that isn't one, a number outside -1 to 1, and more than 60 calls a second are dropped.
 
-```rivet
+```anvil
 on Controls.swing.Pressed |player| {
     print("{player.Name} swings, leaning {Controls.of(player).lean.X}")
 }
@@ -66,7 +66,7 @@ on Controls.turn.StateChanged |player, value| {
 
 `@limit(per_second: 4)` before a button lets each player press it 4 times a second, as it does a [remote](remotes.md). A press past that is dropped before any handler runs, and so its release changes nothing:
 
-```rivet,new
+```anvil,new
 input struct Controls {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
     @limit(per_second: 4)
@@ -89,12 +89,12 @@ A button or an `Aim` takes a limit. A `number` or `Vector2` doesn't: each change
 
 ### When a handler stops
 
-A stop in a handler names the player and the press, and the press is among the last calls the server heard, as a remote's call is ([shipping](shipping.md#live-errors-by-rivet-line)):
+A stop in a handler names the player and the press, and the press is among the last calls the server heard, as a remote's call is ([shipping](shipping.md#live-errors-by-anvil-line)):
 
 ```text
-fishing.rivet:87: the body is gone
-  at fishing.rivet:87
-  in the `on` at fishing.rivet:77, sent by Ava (9911): Fishing.cast.Pressed(at: Vector3(12, 0.5, -90), part: Workspace.Harbor.Sea)
+fishing.av:87: the body is gone
+  at fishing.av:87
+  in the `on` at fishing.av:77, sent by Ava (9911): Fishing.cast.Pressed(at: Vector3(12, 0.5, -90), part: Workspace.Harbor.Sea)
   the last calls the server heard, oldest first:
     Ava (9911): sell(), 2.2 s before
     Ava (9911): buy_rod(), 0.3 s before
@@ -105,15 +105,15 @@ Each press and release goes among them, an `Aim`'s with its point and part. A `n
 
 ## What the player sees
 
-Rivet makes Roblox's own input actions from the struct on each client: `Controls` is the `InputContext`, and `Controls.swing` its `InputAction`. So `InputActionLabel(InputAction: Controls.swing)` draws the key, button or finger for the device in hand, and `Controls.Enabled = false` turns them all off.
+Anvil makes Roblox's own input actions from the struct on each client: `Controls` is the `InputContext`, and `Controls.swing` its `InputAction`. So `InputActionLabel(InputAction: Controls.swing)` draws the key, button or finger for the device in hand, and `Controls.Enabled = false` turns them all off.
 
-The touch buttons are Rivet's: a column at the right of the screen, shown only while the player plays by touch.
+The touch buttons are Anvil's: a column at the right of the screen, shown only while the player plays by touch.
 
 ## Input for the screen alone
 
 A `client input struct` stays on the client: its screens hear it, and the server can't. Use it for menus:
 
-```rivet
+```anvil
 client input struct Menu {
     @keys(.Tab, .ButtonSelect, touch: "Scores")
     scores: bool
@@ -142,7 +142,7 @@ On a client, `Controls.turn.GetState()` is its own player's state, and a screen 
 
 In a test, `press(ana, .ButtonR2)` is Ana pressing and letting go of a key or button, and `press(ana, "Swing")` her touch button by its text. `hold` presses without letting go, `release` lets go, and `tilt(ana, .Thumbstick1, Vector2(0, 1))` or `tilt(ana, .ButtonR2, 0.5)` moves a stick or trigger. Each goes through the same checks as a client's send:
 
-```rivet
+```anvil
 var swings = 0
 
 on Controls.swing.Pressed {
@@ -159,14 +159,14 @@ test("a swing counts on a gamepad and on a phone") {
 ```
 
 ```text
-$ rivet test my-game
+$ anvil test my-game
 ok    a swing counts on a gamepad and on a phone
 1 test: 1 passed, 0 failed
 ```
 
 A test reads what the game reads. A game that hears `swing` pressed and nothing more keeps no state for it, since no client sends one, so its tests can't read `Controls.of(ana).swing` either:
 
-```rivet,fails
+```anvil,fails
 input struct Controls {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
     swing: bool
@@ -186,7 +186,7 @@ test("a held trigger swings once") {
 ```
 
 ```text
-main.rivet:15:12: error[input]: the game never reads `Controls.of(player).swing`, so no client sends its state
+main.av:15:12: error[input]: the game never reads `Controls.of(player).swing`, so no client sends its state
   15 |     expect(Controls.of(ana).swing)
      |            ^^^^^^^^^^^^^^^^^^^^^^
     help: the game hears `Controls.swing` pressed, and no more: test what a press does
@@ -198,7 +198,7 @@ Test what a press does instead, as above: count the swings.
 
 A throw, a shot or a tower goes where the player aims. That is an `Aim`: a button whose press says where.
 
-```rivet,new
+```anvil,new
 input struct Throwing {
     @keys(.MouseLeftButton, .ButtonR2)
     throw: Aim
@@ -220,12 +220,12 @@ on Throwing.throw.Pressed |player, aim| {
 | Device | The ray goes through |
 |---|---|
 | Keyboard and mouse | the mouse |
-| Gamepad | the middle of the screen, where Rivet shows a dot |
+| Gamepad | the middle of the screen, where Anvil shows a dot |
 | Touch | the tap: a tap on the world presses the `Aim` |
 
 So an `Aim` needs no `touch:`. A struct with several gives each a touch button, which picks the one a tap presses, the first until another is picked:
 
-```rivet
+```anvil
 input struct Placing {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Turret")
     turret: Aim
@@ -239,7 +239,7 @@ The server drops a press whose point isn't a finite `Vector3` or whose part isn'
 
 In a test, a press of an `Aim` says where, at a point or at a part:
 
-```rivet
+```anvil
 test("a throw lands where Ana aims") {
     let ana = await join("Ana")
     press(ana, .MouseLeftButton, at: Vector3(0, 0, 20))
@@ -258,7 +258,7 @@ test("a throw lands where Ana aims") {
 ```
 
 ```text
-$ rivet test my-game
+$ anvil test my-game
 ok    a throw lands where Ana aims
 1 test: 1 passed, 0 failed
 ```
@@ -269,7 +269,7 @@ Don't read `UserInputService.InputBegan` or a mouse's `Button1Down` for a game's
 
 In a headset the player's head and hands are input too. A `CFrame` in an `input struct` is one of them: `@track` names which, and `@reach` how far it may be from the body, so the server can tell a hand from one a client made up.
 
-```rivet,new
+```anvil,new
 input struct Body {
     @track(.Head)
     @reach(3)
@@ -297,7 +297,7 @@ on Body.grab.Pressed |player| {
 
 A headset's controllers report as a gamepad, so `vr: .ButtonR1` binds the grip in place of the action's gamepad buttons while a headset is worn, and `vr: nil` binds none: a player in a headset reloads with their hands.
 
-Without a headset Rivet stands in for the poses, so the same game plays at a computer, on a gamepad or on a phone:
+Without a headset Anvil stands in for the poses, so the same game plays at a computer, on a gamepad or on a phone:
 
 | | In a headset | Without one |
 |---|---|---|
@@ -309,7 +309,7 @@ On a client, `Body.right.GetState()` is where the hand is now, in the world.
 
 In a test, `pose(ana, .RightHand, CFrame(1, 4, -2))` moves Ana's hand there, as her headset would, through the same checks:
 
-```rivet
+```anvil
 test("a grab finds the hand where it was") {
     let ana = await join("Ana", at: Vector3(0, 3, 0))
     pose(ana, .RightHand, CFrame(1, 4, -2))
@@ -320,7 +320,7 @@ test("a grab finds the hand where it was") {
 ```
 
 ```text
-$ rivet test my-game
+$ anvil test my-game
 ok    a grab finds the hand where it was
 1 test: 1 passed, 0 failed
 ```

@@ -1,6 +1,6 @@
 # What each large game's makers struggled with
 
-One file for each large game of plan.md's step 22, written before its Rivet: what the makers of its kind of game struggled with, from post-mortems, talks, developer blogs, patch notes and, for Roblox games, their DevForum posts and their own commits. Each difficulty says whether it holds on Roblox and what Rivet could do. [large-games.md](../large-games.md) sorts the owner's games into these kinds.
+One file for each large game of plan.md's step 22, written before its Anvil: what the makers of its kind of game struggled with, from post-mortems, talks, developer blogs, patch notes and, for Roblox games, their DevForum posts and their own commits. Each difficulty says whether it holds on Roblox and what Anvil could do. [large-games.md](../large-games.md) sorts the owner's games into these kinds.
 
 | File | Kind | Read at |
 |---|---|---|

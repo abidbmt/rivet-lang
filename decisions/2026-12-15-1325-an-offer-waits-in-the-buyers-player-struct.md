@@ -46,4 +46,4 @@
            who leaves goes with them. The offer keeps its seller, a Player, which no client can read, so
            what the buyer sees is a second field set beside it; keeping the list and adding only the
            text field was the other way, two places for one offer.
-  undo:    easy: the two games' trading.rivet and screen.rivet
+  undo:    easy: the two games' trading.av and screen.av

@@ -35,13 +35,13 @@ mistake | Alloy 0.3.0-rc.2 at 3e4db56 | A, the client calls the server's add-coi
 mistake | Alloy 0.3.0-rc.2 at 3e4db56 | B, shared code reads the server's sale factor | not found before the game runs
 mistake | Alloy 0.3.0-rc.2 at 3e4db56 | C, the client opens a data store | not found before the game runs
 mistake | Alloy 0.3.0-rc.2 at 3e4db56 | D, the server reads Players.LocalPlayer | not found before the game runs
-clean | Rivet | 4 files, 39 lines, 0 lines of config | check 9 ms | 0 errors
-mistake | Rivet | A, the client calls the server's add-coins | found: 1 errors, first: main.rivet:13:9: error: `add_coins` runs on the server, and this runs on the client
-mistake | Rivet | B, shared code reads the server's sale factor | found: 1 errors, first: shop.rivet:16:28: error: `factor` lives on the server, and this runs on the client
-mistake | Rivet | C, the client opens a data store | not found before the game runs
-mistake | Rivet | D, the server reads Players.LocalPlayer | not found before the game runs
-rule | rogen's require_boundaries as published, on Lute 1.0.1-nightly.20261214 | mistake A | the rule stops: Error applying lint rule 'require_boundaries': /tmp/rivet-bench/sides/run/rogen/lints/require_boundaries.luau:130: table index is nil
+clean | Anvil | 4 files, 39 lines, 0 lines of config | check 9 ms | 0 errors
+mistake | Anvil | A, the client calls the server's add-coins | found: 1 errors, first: main.av:13:9: error: `add_coins` runs on the server, and this runs on the client
+mistake | Anvil | B, shared code reads the server's sale factor | found: 1 errors, first: shop.av:16:28: error: `factor` lives on the server, and this runs on the client
+mistake | Anvil | C, the client opens a data store | not found before the game runs
+mistake | Anvil | D, the server reads Players.LocalPlayer | not found before the game runs
+rule | rogen's require_boundaries as published, on Lute 1.0.1-nightly.20261214 | mistake A | the rule stops: Error applying lint rule 'require_boundaries': /tmp/anvil-bench/sides/run/rogen/lints/require_boundaries.luau:130: table index is nil
 probe | Alloy | `@cfg(server) grant` in shared code, called on the client | 0 errors | built into the shared module: if not (__alloy.cfg.server()) then return end granted[player] = (granted[player] or 0) + amount
-lands | Rivet | `add_coins` | server script: yes | client script: no
-lands | Rivet | `can_afford` | server script: yes | client script: yes
-lands | Rivet | `factor` | server script: yes | client script: no
+lands | Anvil | `add_coins` | server script: yes | client script: no
+lands | Anvil | `can_afford` | server script: yes | client script: yes
+lands | Anvil | `factor` | server script: yes | client script: no

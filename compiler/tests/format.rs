@@ -1,11 +1,11 @@
-//! `rivet fmt`: the repository's Rivet is in its layout, the layout is
+//! `anvil fmt`: the repository's Anvil is in its layout, the layout is
 //! reached in one pass, and a file in a mess comes out as the layout says.
 
 use std::path::{Path, PathBuf};
 
-use rivet::syntax::format::format;
+use anvil::syntax::format::format;
 
-fn rivet_files(dir: &Path, out: &mut Vec<PathBuf>) {
+fn anvil_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
         .unwrap()
         .map(|e| e.unwrap().path())
@@ -13,8 +13,8 @@ fn rivet_files(dir: &Path, out: &mut Vec<PathBuf>) {
     entries.sort();
     for e in entries {
         if e.is_dir() && !e.ends_with("build") {
-            rivet_files(&e, out);
-        } else if e.extension().is_some_and(|x| x == "rivet") {
+            anvil_files(&e, out);
+        } else if e.extension().is_some_and(|x| x == "av") {
             out.push(e);
         }
     }
@@ -25,7 +25,7 @@ fn root() -> PathBuf {
 }
 
 /// Every game, every case that reads, the checks on Roblox, the editor's game, the framework, the starting points, and the syntax map's family B and real code are in
-/// `rivet fmt`'s layout already, so CI fails on a file left out of it.
+/// `anvil fmt`'s layout already, so CI fails on a file left out of it.
 #[test]
 fn the_repository_is_in_the_layout() {
     let mut files = Vec::new();
@@ -44,12 +44,12 @@ fn the_repository_is_in_the_layout() {
         "framework",
         "starters",
     ] {
-        rivet_files(&root().join(dir), &mut files);
+        anvil_files(&root().join(dir), &mut files);
     }
     let mut wrong = Vec::new();
     for f in &files {
         let text = std::fs::read_to_string(f).unwrap();
-        if rivet::syntax::parse(&text).is_err() {
+        if anvil::syntax::parse(&text).is_err() {
             continue;
         }
         let out = format(&text).unwrap_or_else(|d| panic!("{}: {}", f.display(), d.message));
@@ -59,7 +59,7 @@ fn the_repository_is_in_the_layout() {
     }
     assert!(
         wrong.is_empty(),
-        "not in rivet fmt's layout (run `cargo run -- fmt <file>`):\n{}",
+        "not in anvil fmt's layout (run `cargo run -- fmt <file>`):\n{}",
         wrong.join("\n")
     );
 }
@@ -72,14 +72,14 @@ fn language_md_is_in_the_layout() {
     let mut block = String::new();
     let mut inside = false;
     for line in sheet.lines() {
-        if line == "```rivet" {
+        if line == "```anvil" {
             inside = true;
             block.clear();
         } else if inside && line == "```" {
             inside = false;
-            if rivet::syntax::parse(&block).is_ok() {
+            if anvil::syntax::parse(&block).is_ok() {
                 let once = format(&block).unwrap();
-                assert_eq!(once, block, "not in rivet fmt's layout");
+                assert_eq!(once, block, "not in anvil fmt's layout");
             }
         } else if inside {
             block.push_str(line);

@@ -1,4 +1,4 @@
-operators.rivet:2:7: warning: a string joined with `+`: one string with `{ }` says it
+operators.av:2:7: warning: a string joined with `+`: one string with `{ }` says it
   2 | print("hello " + name + "!")
     |       ^^^^^^^^^^^^^^^^^^^^^
    help: write the values inside the string, as `"{name} has {coins} coins"`

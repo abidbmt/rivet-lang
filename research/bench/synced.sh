@@ -3,7 +3,7 @@
 # also on Roblox, one Luau execution task a library and run, with only the modules a run off Roblox
 # saw it load, ROBLOX_RUNS times (10), the libraries in turn; each time is the median of a library's
 # runs on one server speed (input-merge.py), and synced-runs.out keeps every run. Then
-# synced-holes.luau, a table with holes as Roblox copies it. Rivet is synced.rivet as
+# synced-holes.luau, a table with holes as Roblox copies it. Anvil is synced.av as
 # the compiler writes it at -O1, its server part only, its last line changed to hand the bench its
 # functions.
 #   sh research/bench/fetch-npm.sh                    # once: the npm and Forest packages it mounts
@@ -11,17 +11,17 @@
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
-L=${RIVET_LUAU:-luau}
+L=${ANVIL_LUAU:-luau}
 REPOS=${REPOS:-/tmp/rc/repos}
-T=${TMPDIR:-/tmp}/rivet-bench/synced
+T=${TMPDIR:-/tmp}/anvil-bench/synced
 ROBLOX_RUNS=${ROBLOX_RUNS:-10}
 mkdir -p "$T"
 specs=$(awk '$1 == "synced" { for (i = 2; i <= NF; i++) print $i }' "$here/mounts.txt" | sed "s|=|=$REPOS/|")
-(cd "$root/compiler" && cargo run --release -q -- luau "$here/synced.rivet") |
-  awk '/^return nil$/ { print "return { seat = seat, open = open, tick = tick, bid = bid, hammer = hammer }"; exit } { print }' > "$T/rivet.luau"
-grep -q '^return { seat' "$T/rivet.luau" || { echo "synced.sh: the Rivet module did not end in return nil"; exit 1; }
-specs="$specs Rivet=$T/rivet.luau"
-LIBS="nothing,Replica,Replion,DataStream,charm-sync,Reflex,Mirror,Rivet synced var"
+(cd "$root/compiler" && cargo run --release -q -- luau "$here/synced.av") |
+  awk '/^return nil$/ { print "return { seat = seat, open = open, tick = tick, bid = bid, hammer = hammer }"; exit } { print }' > "$T/anvil.luau"
+grep -q '^return { seat' "$T/anvil.luau" || { echo "synced.sh: the Anvil module did not end in return nil"; exit 1; }
+specs="$specs Anvil=$T/anvil.luau"
+LIBS="nothing,Replica,Replion,DataStream,charm-sync,Reflex,Mirror,Anvil synced var"
 python3 "$here/bundle.py" "$T/all.luau" "$here/synced.luau" $specs
 python3 "$here/bundle.py" --record "$T/record.luau" "$here/synced.luau" $specs
 echo "Luau $(head -1 "$root/tools/luau-version"), $(date -u +%F), $(nproc) cores, a shared cloud machine"

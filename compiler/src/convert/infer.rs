@@ -1,5 +1,5 @@
 //! What each Luau value holds, worked out over the whole game at once, so the
-//! Rivet written from it can say each type.
+//! Anvil written from it can say each type.
 //!
 //! Each binding, expression, table field and function value is a node; a
 //! value that flows from one place to another is an edge between their
@@ -7,9 +7,9 @@
 //! (`join`): an int and a number meet at `number`, a value and `nil` at an
 //! optional, two Instances at the nearest class both are. Tables and
 //! functions are shared by reference in Luau, so two that meet are merged
-//! into one, as one struct or list in Rivet. A Luau value Rivet can't type,
+//! into one, as one struct or list in Anvil. A Luau value Anvil can't type,
 //! such as what `GetAttribute` gives back, is `Dyn`: it takes the type the
-//! code reads it as, and the Rivet asks for that type with `as?` where the
+//! code reads it as, and the Anvil asks for that type with `as?` where the
 //! value comes from (`wants`, which flow back along the edges).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -295,7 +295,7 @@ pub struct Types {
     pub problems: Vec<(usize, u32, String)>,
     /// The tables Roblox's calls give, by the call and its value.
     api_tables: HashMap<(u32, usize), usize>,
-    /// RemoteFunctions the game answers by hand, Rivet's `server remote
+    /// RemoteFunctions the game answers by hand, Anvil's `server remote
     /// fn`s (`remotes.rs`).
     pub remotes: Vec<super::remotes::HandRemote>,
     /// Each client's `InvokeServer` on one of them, by the call's id.
@@ -304,7 +304,7 @@ pub struct Types {
     pub remote_vars: HashMap<usize, usize>,
     /// Each `OnServerInvoke` set, by its target's id, which goes.
     pub remote_sets: HashMap<u32, usize>,
-    /// Lists of connections, Rivet's `Lifetime`s (`connections.rs`): their
+    /// Lists of connections, Anvil's `Lifetime`s (`connections.rs`): their
     /// bindings' ids, then their variables.
     lifetime_bindings: HashSet<u32>,
     pub lifetime_vars: HashSet<usize>,
@@ -2311,7 +2311,7 @@ impl Walker<'_> {
                 let n = self.expr(x);
                 let t = self.annotation(ty, "");
                 let r = self.t.node();
-                // A cast to a class says it is one: Rivet checks it once,
+                // A cast to a class says it is one: Anvil checks it once,
                 // `as? C ?? return`, and it is one after.
                 match t.strip() {
                     Ty::Class(k) => {
@@ -2350,7 +2350,7 @@ impl Walker<'_> {
                         self.t.edge(v, r, Filter::Plain);
                     }
                 } else if require_name(&args[0]).is_some_and(|n| n.eq_ignore_ascii_case("trove")) {
-                    // Trove (sleitnick/trove), whose troves are Rivet's
+                    // Trove (sleitnick/trove), whose troves are Anvil's
                     // lifetimes.
                     self.t.add(r, Ty::Space(Space::Lib("Trove".into())));
                 } else {
@@ -2507,7 +2507,7 @@ impl Walker<'_> {
         r
     }
 
-    /// A call of one of Luau's libraries, with what Rivet knows beyond its
+    /// A call of one of Luau's libraries, with what Anvil knows beyond its
     /// written types.
     fn lib_call(
         &mut self,

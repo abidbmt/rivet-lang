@@ -1,21 +1,21 @@
 #!/bin/sh
 # Pain 20, a stop in a thread: runs research/bench/threads.luau off Roblox, interpreted (-O2) and
 # native (--codegen -O2), the timing only; with ROBLOX=1 on Roblox too, where what the game is told
-# of each stop is printed. Rivet's spawn is what threads.rivet compiles to at -O1.
+# of each stop is printed. Anvil's spawn is what threads.av compiles to at -O1.
 #   ROBLOX=1 sh research/bench/threads.sh > research/bench/threads.out
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
-L=${RIVET_LUAU:-luau}
+L=${ANVIL_LUAU:-luau}
 REPOS=${REPOS:-/tmp/rc/repos}
-T=${TMPDIR:-/tmp}/rivet-bench/threads
+T=${TMPDIR:-/tmp}/anvil-bench/threads
 mkdir -p "$T"
 specs=$(awk '$1 == "threads" { for (i = 2; i <= NF; i++) print $i }' "$here/mounts.txt" | sed "s|=|=$REPOS/|")
-(cd "$root/compiler" && cargo run --release -q -- luau "$here/threads.rivet") |
+(cd "$root/compiler" && cargo run --release -q -- luau "$here/threads.av") |
   grep -v '^start_many(3)$\|^print(done)$' |
-  sed 's/^return nil$/return { start_failing = start_failing, start_many = start_many }/' > "$T/rivet-threads.luau"
-grep -q '^return { start_failing' "$T/rivet-threads.luau" || { echo "threads.sh: no start_failing in the compiled program"; exit 1; }
-specs="$specs RivetThreads=$T/rivet-threads.luau"
+  sed 's/^return nil$/return { start_failing = start_failing, start_many = start_many }/' > "$T/anvil-threads.luau"
+grep -q '^return { start_failing' "$T/anvil-threads.luau" || { echo "threads.sh: no start_failing in the compiled program"; exit 1; }
+specs="$specs AnvilThreads=$T/anvil-threads.luau"
 python3 "$here/bundle.py" "$T/all.luau" "$here/threads.luau" $specs
 echo "Luau $(head -1 "$root/tools/luau-version"), $(date -u +%F), $(nproc) cores, a shared cloud machine"
 echo "== interpreted, -O2"

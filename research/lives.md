@@ -1,18 +1,18 @@
 # What belongs to one life or one round: every library in the collection for pain 45
 
-Read on 2026-12-15, beside what Rivet has: `until body`, `Lifetime(within: body)`, `on Players.entered |player, stay|`, `on pad.entered |player, stay|` (whose `stay` ends when the character dies) and `Ready.reset()`. Pain 45: "What belongs to one life or one round is reset by hand when it ends" ([plan.md](../plan.md), rank 30 in [pains/ranking.md](pains/ranking.md)). The census sorted one project under it, @rbxts/player-hooks; every project the census sorted under pains 17 to 19 that ties work to an Instance or a character was read again for it.
+Read on 2026-12-15, beside what Anvil has: `until body`, `Lifetime(within: body)`, `on Players.entered |player, stay|`, `on pad.entered |player, stay|` (whose `stay` ends when the character dies) and `Ready.reset()`. Pain 45: "What belongs to one life or one round is reset by hand when it ends" ([plan.md](../plan.md), rank 30 in [pains/ranking.md](pains/ranking.md)). The census sorted one project under it, @rbxts/player-hooks; every project the census sorted under pains 17 to 19 that ties work to an Instance or a character was read again for it.
 
 The answer first:
 
-- **Most libraries end a life's work when the character goes, not when it dies.** The five bags tied to an Instance (Janitor, Trove, better-maid, trash, Seam's Bucket), zycore's watcher and both observer libraries kept a dead character's work running until it respawned: 182 runs of a regen, a touch and a timer in the 3 seconds a character lies dead on the test place (Roblox's default is 5). Rivet's own games do the same: timber's carried log stays on a dead woodcutter until the body is destroyed (`Lifetime(within: body)`), and clocktower's wound timer runs on in a dead climber (`after(WOUND) until body`).
+- **Most libraries end a life's work when the character goes, not when it dies.** The five bags tied to an Instance (Janitor, Trove, better-maid, trash, Seam's Bucket), zycore's watcher and both observer libraries kept a dead character's work running until it respawned: 182 runs of a regen, a touch and a timer in the 3 seconds a character lies dead on the test place (Roblox's default is 5). Anvil's own games do the same: timber's carried log stays on a dead woodcutter until the body is destroyed (`Lifetime(within: body)`), and clocktower's wound timer runs on in a dead climber (`after(WOUND) until body`).
 - **Three end it at death, removal and leaving with nothing by hand:** Nevermore's `observeLastAliveHumanoidBrio`, its `HumanoidTracker`, and players-tracker. By hand it takes two ends, `Died` and `CharacterRemoving`. WCS's docs show one, `Died`, which never ends a life that is loaded again or leaves: 200 frame handlers after 200 lives.
 - **RbxObservers' character observer leaks when the character is destroyed before its handler runs.** Its handler checks that its own connection is still connected, and `Destroy` has disconnected it: on a real server, 601 runs after the lives ended and 200 frame handlers after 200 lives. Destroyed a frame later, it ends. Since 2026-11-11 Roblox destroys a removed character "right after CharacterRemoving handlers run"; whether that is before RbxObservers' handler was not measured, since a Luau execution task has no players.
 - **The one project the census sorted here never runs its callback.** player-hooks' `CharacterAdded(callback)` defers the callback and cancels the deferral in the same line, and its npm main module doesn't load.
 - **Cost is not the question.** On a real server a life (a character cloned, its work set up, ended by the next spawn) costs 102 to 125 µs with no work. By hand adds 27 to 32 µs, a library 30 to 57, players-tracker 90, and Nevermore's brio chain, the dearest, 133. Lives come seconds apart.
 - **The collection:** 241 character starts heard in 73 projects, 73 deaths in 27, 42 removals in 22; 657 per-player entries cleared by hand in 147 projects. Rounds are only in games (4 of 25), and no library runs one. 26 of the 51 sampled bug fixes are a life's or a round's work left behind; 18 of them are one game's, Traitor's.
-- **Rivet takes three asks:** `on Players.spawned |player, character, life|`, whose `life` ends at death, removal or leaving; `@life` fields of a `player struct`, back to their defaults when each life ends; and an Instance made `until life`, destroyed when it ends.
+- **Anvil takes three asks:** `on Players.spawned |player, character, life|`, whose `life` ends at death, removal or leaving; `@life` fields of a `player struct`, back to their defaults when each life ends; and an Instance made `until life`, destroyed when it ends.
 
-How it was measured. The counts come from [scripts/lives.py](scripts/lives.py), run over the collection's clones (output in `research/out/lives.tsv`); it reads code that is not a test, a fixture, a type file or a package folder, with comments taken out. The bug fixes are the 51 that [pains/fixes.py](pains/fixes.py) sampled for pain 45 ([pains/out/fix-samples.json](pains/out/fix-samples.json)), each read. The libraries ran in [bench/lives.luau](bench/lives.luau), built by [bench/lives.sh](bench/lives.sh) ([bench/lives.out](bench/lives.out)), on a stand-in of Roblox's players and their characters ([bench/stand-in-lives.luau](bench/stand-in-lives.luau)): off Roblox with Luau 0.750, where a character can die, and on a real server, a Luau execution task for each version, where the characters are real Models and no Humanoid dies. Rivet's version is [bench/lives.rivet](bench/lives.rivet), built at -O1 as a game is.
+How it was measured. The counts come from [scripts/lives.py](scripts/lives.py), run over the collection's clones (output in `research/out/lives.tsv`); it reads code that is not a test, a fixture, a type file or a package folder, with comments taken out. The bug fixes are the 51 that [pains/fixes.py](pains/fixes.py) sampled for pain 45 ([pains/out/fix-samples.json](pains/out/fix-samples.json)), each read. The libraries ran in [bench/lives.luau](bench/lives.luau), built by [bench/lives.sh](bench/lives.sh) ([bench/lives.out](bench/lives.out)), on a stand-in of Roblox's players and their characters ([bench/stand-in-lives.luau](bench/stand-in-lives.luau)): off Roblox with Luau 0.750, where a character can die, and on a real server, a Luau execution task for each version, where the characters are real Models and no Humanoid dies. Anvil's version is [bench/lives.av](bench/lives.av), built at -O1 as a game is.
 
 ## What the collection does
 
@@ -129,7 +129,7 @@ Off Roblox, where characters die:
 | Nevermore: `observeLastAliveHumanoidBrio`, `HumanoidTracker` | 3 | 0 | 0 | 0 | 1 |
 | players-tracker | 3 | 0 | 0 | 0 | 1 |
 | player-hooks | 0 | — | — | — | 0 |
-| Rivet: `Lifetime(within: body)` ended on `Died` | 3 | 0 | 0 | 0 | 1 |
+| Anvil: `Lifetime(within: body)` ended on `Died` | 3 | 0 | 0 | 0 | 1 |
 
 182 runs while dead is 180 frames of regen in 3 seconds, the touch, and the timer. The one handler left after 200 lives is the life still alive.
 
@@ -167,7 +167,7 @@ A life: a character cloned and put in the Workspace, the library's start for it,
 | Nevermore: `HumanoidTracker` | 168.5 | 111.6 | 56.9 |
 | players-tracker: `OnSpawned` and `OnDied` | 201.9 | 112.5 | 89.5 |
 | player-hooks (its callback never runs) | 121.7 | 121.7 | 0.0 |
-| Rivet: `Lifetime(within: body)` ended on `Died` | 165.1 | 119.8 | 45.2 |
+| Anvil: `Lifetime(within: body)` ended on `Died` | 165.1 | 119.8 | 45.2 |
 
 "Nothing" moved from 102 to 125 µs between tasks, so differences under about 10 µs say nothing. Off Roblox, interpreted, Nevermore's brio is the dearest too: 139 µs a life against 16 with no work ([bench/lives.out](bench/lives.out)).
 
@@ -177,9 +177,9 @@ What a life costs is spent once each spawn, seconds apart. A game with 50 player
 
 No library in the collection runs a round. Four games do, each its own way: price-point's `StartRound` and `EndRound`, Traitor's round state with `OnReset` on each client, bonk-blocks' intermission loop, Imperium's one reset. What belongs to a round ends where the game lists it: Traitor's `ResetRound` above, and 9 of its 18 fixes here.
 
-Rivet's own games end a round's handlers with a `Lifetime` (Cinder's `pausing`, a new one each stage) and reset each player's state with `Ready.reset()` (Keep's `Score.reset()`). What they set back by hand is the round's own state: Cinder clears its holder by hand in two places, the same three lines each time ([examples/cinder/round.rivet](../examples/cinder/round.rivet), lines 168 to 170 and 201 to 206):
+Anvil's own games end a round's handlers with a `Lifetime` (Cinder's `pausing`, a new one each stage) and reset each player's state with `Ready.reset()` (Keep's `Score.reset()`). What they set back by hand is the round's own state: Cinder clears its holder by hand in two places, the same three lines each time ([examples/cinder/round.av](../examples/cinder/round.av), lines 168 to 170 and 201 to 206):
 
-```rivet
+```anvil
 round.holder = nil
 round.flaring = false
 holder = nil
@@ -187,13 +187,13 @@ holder = nil
 
 That is the game's to group, and needs no new form: a round's state in one struct, replaced whole at a round's start, as `round = Round()` already does for the synced half.
 
-## What Rivet takes
+## What Anvil takes
 
-**1. A character's life, from Rivet.** `on Players.spawned` runs for each character as it spawns, and for those already there when the `on` starts, as `Players.entered` does. `life` is a `Lifetime` that ends when the Humanoid dies, when the character is removed (a respawn, a `LoadCharacter`), or when the player leaves, whichever comes first, and before the character is destroyed. It is Nevermore's living-humanoid brio, the one design that ended every life in the bench with nothing by hand, in Rivet's `until`. Rivet already ends `on pad.entered`'s `stay` when a character dies or goes; this gives the same end without a part. On the server first; a client's own character waits for a game that needs it.
+**1. A character's life, from Anvil.** `on Players.spawned` runs for each character as it spawns, and for those already there when the `on` starts, as `Players.entered` does. `life` is a `Lifetime` that ends when the Humanoid dies, when the character is removed (a respawn, a `LoadCharacter`), or when the player leaves, whichever comes first, and before the character is destroyed. It is Nevermore's living-humanoid brio, the one design that ended every life in the bench with nothing by hand, in Anvil's `until`. Anvil already ends `on pad.entered`'s `stay` when a character dies or goes; this gives the same end without a part. On the server first; a client's own character waits for a game that needs it.
 
 Before, as timber and clocktower write it, which runs on in a dead body until it respawns:
 
-```rivet
+```anvil
 on player.CharacterAdded until player |body| {
     let character = body as? Character ?? return
     let carrying = Lifetime(within: body)
@@ -204,9 +204,9 @@ on player.CharacterAdded until player |body| {
 }
 ```
 
-Before, ending at a death too, as the bench's Rivet version does:
+Before, ending at a death too, as the bench's Anvil version does:
 
-```rivet
+```anvil
 on player.CharacterAdded until player |body| {
     let character = body as? Character ?? return
     let life = Lifetime(within: body)
@@ -223,7 +223,7 @@ on player.CharacterAdded until player |body| {
 
 After:
 
-```rivet
+```anvil
 on Players.spawned |player, character, life| {
     on RunService.Heartbeat until life {
         regen(character)
@@ -231,13 +231,13 @@ on Players.spawned |player, character, life| {
 }
 ```
 
-`Lifetime(within: body)` still works where something should last as long as the body, a corpse's glow; `until body` too. Rivet's warning for a handler `until body` inside `CharacterAdded` can name `Players.spawned`, as `player_from_parent` names `on part.entered`.
+`Lifetime(within: body)` still works where something should last as long as the body, a corpse's glow; `until body` too. Anvil's warning for a handler `until body` inside `CharacterAdded` can name `Players.spawned`, as `player_from_parent` names `on part.entered`.
 
 **2. What a player holds for one life.** A `player struct` field marked `@life` goes back to its default when each life ends. It is the disguise, the ammo bar, the inventory and the combo of the fixes above, and Traitor's `CharacterDestroyingConnection` with its two lines.
 
 Before:
 
-```rivet
+```anvil
 player struct Guise {
     disguised: bool = false
     combo: int = 0
@@ -254,7 +254,7 @@ on Players.spawned |player, character, life| {
 
 After:
 
-```rivet
+```anvil
 player struct Guise {
     @life disguised: bool = false
     @life combo: int = 0
@@ -265,7 +265,7 @@ player struct Guise {
 
 Before:
 
-```rivet
+```anvil
 let glow = Highlight(Parent: body, FillColor: RED)
 
 on round.ended {
@@ -275,15 +275,15 @@ on round.ended {
 
 After:
 
-```rivet
+```anvil
 let glow = Highlight(Parent: body, FillColor: RED) until round
 ```
 
 ## What waits, and what stays out
 
 - **A client's own character.** On a client, the character's parts stream in after `CharacterAdded`; `Players.spawned` there needs `await` of its parts, which `await body as? Character` does today. It waits for a game that runs per-life work on a client.
-- **Rounds as a form.** No library has one, and the four games' rounds differ in their stages; `Lifetime`, `Ready.reset()` and the `round` starter (`rivet new <folder> round`) stay how a round is written.
-- **Observers of other things.** RbxObservers and roblox-observers also observe tags, attributes and properties; Rivet's tag structs (`on Spinner.added`) and `until` cover those ([cleanup-and-waits.md](cleanup-and-waits.md)).
+- **Rounds as a form.** No library has one, and the four games' rounds differ in their stages; `Lifetime`, `Ready.reset()` and the `round` starter (`anvil new <folder> round`) stay how a round is written.
+- **Observers of other things.** RbxObservers and roblox-observers also observe tags, attributes and properties; Anvil's tag structs (`on Spinner.added`) and `until` cover those ([cleanup-and-waits.md](cleanup-and-waits.md)).
 
 ## Reliability
 
@@ -309,4 +309,4 @@ player-hooks' repository holds one line, `return require(script.Packages[script.
 
 ## So
 
-A life ends three ways on Roblox, and the libraries mostly hear one: the destroy. The dead body keeps its work for seconds, and Rivet's own games carry the same gap. The design that ends every life is Nevermore's, a value per living humanoid; Rivet can give it as `on Players.spawned |player, character, life|` with no library and no table, and the two smaller asks finish what the fixes in the collection were patching by hand.
+A life ends three ways on Roblox, and the libraries mostly hear one: the destroy. The dead body keeps its work for seconds, and Anvil's own games carry the same gap. The design that ends every life is Nevermore's, a value per living humanoid; Anvil can give it as `on Players.spawned |player, character, life|` with no library and no table, and the two smaller asks finish what the fixes in the collection were patching by hand.

@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_luau_module(module: any, path: string, ...: string): any
+-- Written by Anvil from main.av at -O1. Edit the Anvil file, not this one.
+local function anvil_luau_module(module: any, path: string, ...: string): any
 	for i = 1, select("#", ...) do
 		local name = select(i, ...)
 
@@ -14,20 +14,20 @@ local function rivet_luau_module(module: any, path: string, ...: string): any
 	return module
 end
 
-local kennel = rivet_luau_module(require("@game/ServerScriptService/Kennel"), "@game/ServerScriptService/Kennel", "adopt", "count", "find")
-local pets = rivet_luau_module(require("@game/ReplicatedStorage/Pets"), "@game/ReplicatedStorage/Pets", "new")
-local tame = rivet_luau_module(require("@game/ReplicatedStorage/Tame"), "@game/ReplicatedStorage/Tame")
-local rivet_logs = nil
+local kennel = anvil_luau_module(require("@game/ServerScriptService/Kennel"), "@game/ServerScriptService/Kennel", "adopt", "count", "find")
+local pets = anvil_luau_module(require("@game/ReplicatedStorage/Pets"), "@game/ReplicatedStorage/Pets", "new")
+local tame = anvil_luau_module(require("@game/ReplicatedStorage/Tame"), "@game/ReplicatedStorage/Tame")
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -57,7 +57,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -80,12 +80,12 @@ rex:Feed({["Name"] = "biscuit", ["Bites"] = 1, ["Treat"] = true})
 print(describe(rex))
 print(tame(rex))
 rex:Befriend(fido)
-rivet_logs:Output("{tame(rex)}, {rex.Friends.len()} friend", { ["tame(rex)"] = tostring(tame(rex)), ["rex.Friends.len()"] = #rex.Friends })
+anvil_logs:Output("{tame(rex)}, {rex.Friends.len()} friend", { ["tame(rex)"] = tostring(tame(rex)), ["rex.Friends.len()"] = #rex.Friends })
 local _1 = workspace:FindFirstChild("Kennel")
 if _1 ~= nil and not _1:IsA("Model") then _1 = nil end
 rex.Home = _1
 local kept: number, called: string = kennel.count()
-rivet_logs:Output("{called} keeps {kept}", { called = called, kept = kept })
+anvil_logs:Output("{called} keeps {kept}", { called = called, kept = kept })
 print(kennel.find("Fido") == nil)
 print(kennel.Name)
 return nil

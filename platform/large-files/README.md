@@ -1,6 +1,6 @@
-# Studio's large-file rule and the Luau Rivet writes
+# Studio's large-file rule and the Luau Anvil writes
 
-Read on 2026-11-24, after the deep platform watch found Roblox release 738 (Live): "Disables type checking for extremely large scripts to reduce the memory impact on Roblox Studio", with no size given ([log.md](../log.md), the 738 row). The question here: how large is "extremely large", does the Luau that `rivet build` writes reach it, and what would that mean for Rivet. Nothing here is a Rivet decision.
+Read on 2026-11-24, after the deep platform watch found Roblox release 738 (Live): "Disables type checking for extremely large scripts to reduce the memory impact on Roblox Studio", with no size given ([log.md](../log.md), the 738 row). The question here: how large is "extremely large", does the Luau that `anvil build` writes reach it, and what would that mean for Anvil. Nothing here is an Anvil decision.
 
 ## What Studio does
 
@@ -25,25 +25,25 @@ The names and descriptions are from the `Studio` class in Roblox's [creator-docs
 - The release 582 note speaks of "very long lines", and the 2024 screenshot shows a tooltip on one of the two rows: "To preserve system performance, certain language features will be disabled for a script when a line in that script exceeds this many characters." Which row it belongs to cannot be told from the picture.
 - The staff author of the 2023 announcement ([t/2651827](https://devforum.roblox.com/t/2651827), post 6, 2023-10-18): "It starts at 1,000,000 lines or 5,000 characters on a line."
 
-So there are two readings, and Rivet's Luau is measured under both:
+So there are two readings, and Anvil's Luau is measured under both:
 
 - **The reference's reading**: a file of more than 5,000 lines, or more than 1,000,000 bytes. The names, the descriptions and the two screenshots agree with it.
 - **The staff reply's reading**: a file with one line of more than 5,000 characters (and the 1,000,000 for the file as a whole). A 2025 report of the banner on a 122-line script ([t/3963304](https://devforum.roblox.com/t/3963304)) and a 2023 one on a small script with "a long array" ([t/2491959](https://devforum.roblox.com/t/2491959), post 7) fit it better, though a very large string or table on few lines fits either.
 
 **How to settle it**, in about two minutes in Studio with the default settings: paste a script of 10 lines, one of them a string of 6,000 characters. If the banner shows and highlighting stops, the staff reply's reading holds.
 
-## What Rivet's Luau measures
+## What Anvil's Luau measures
 
-[measure.py](measure.py) builds every Rivet file in `tests/`, `sketch/` and `docs/` with the compiler of this commit and measures what it writes. Its output, [measure.out](measure.out):
+[measure.py](measure.py) builds every Anvil file in `tests/`, `sketch/` and `docs/` with the compiler of this commit and measures what it writes. Its output, [measure.out](measure.out):
 
 - 150 different Luau files. The most lines in one is 376, the most bytes 112,775. **None crosses 5,000 lines or 1,000,000 bytes.**
-- **20 of the 150 have a line longer than 5,000 characters**, the longest 63,533. Every such line holds the checked forms of D29 B's runs, `_rivet_checked[n] = function … end`, which the compiler writes on one line at the end of a line that is already there, so that no line of the Luau moves and the text a game catches names the statement's line ([compiler/README.md](../../compiler/README.md), "D29 B's checks in one test" and "Answer 1-D, the statement's line"; limit 1). They are the size test's programs: `world-*`, `moved-*`, `crowded-edge`.
-- The Luau keeps the Rivet file's lines: it has from 76 fewer to 47 more lines than its Rivet file. So **the 5,000-line threshold falls where the Rivet file passes about 5,000 lines**, as it would for a Luau file written by hand.
-- Bytes grow with the checks. The size test's programs, dense arithmetic of the kind limit 3 sizes, write about **9.6 times** their Rivet bytes; the two game-like programs, `blaster` and `hill-built`, about 2 times. At 9.6 times, a Rivet file of that kind passes 1,000,000 bytes at about 104 KB of Rivet, near 2,600 lines at those files' 40 bytes a line, before it reaches 5,000 lines. Hand-written Luau of the same program was not measured for size.
+- **20 of the 150 have a line longer than 5,000 characters**, the longest 63,533. Every such line holds the checked forms of D29 B's runs, `_anvil_checked[n] = function … end`, which the compiler writes on one line at the end of a line that is already there, so that no line of the Luau moves and the text a game catches names the statement's line ([compiler/README.md](../../compiler/README.md), "D29 B's checks in one test" and "Answer 1-D, the statement's line"; limit 1). They are the size test's programs: `world-*`, `moved-*`, `crowded-edge`.
+- The Luau keeps the Anvil file's lines: it has from 76 fewer to 47 more lines than its Anvil file. So **the 5,000-line threshold falls where the Anvil file passes about 5,000 lines**, as it would for a Luau file written by hand.
+- Bytes grow with the checks. The size test's programs, dense arithmetic of the kind limit 3 sizes, write about **9.6 times** their Anvil bytes; the two game-like programs, `blaster` and `hill-built`, about 2 times. At 9.6 times, an Anvil file of that kind passes 1,000,000 bytes at about 104 KB of Anvil, near 2,600 lines at those files' 40 bytes a line, before it reaches 5,000 lines. Hand-written Luau of the same program was not measured for size.
 
-## What it means for Rivet
+## What it means for Anvil
 
-Under the reference's reading, nothing Rivet writes today is touched; a very large Rivet file, above all one dense with checked arithmetic, would lose Studio's editor features about where a hand-written file of twice its length would. Under the staff reply's reading, every file that holds one of D29 B's runs with a long checked form loses them today.
+Under the reference's reading, nothing Anvil writes today is touched; a very large Anvil file, above all one dense with checked arithmetic, would lose Studio's editor features about where a hand-written file of twice its length would. Under the staff reply's reading, every file that holds one of D29 B's runs with a long checked form loses them today.
 
 What a file over the threshold loses, from the staff post: syntax highlighting, type checking and autocomplete in Studio "for anything related to that script". Whether a script written by hand that `require`s such a file still sees its types is not said there, and was not tested.
 
@@ -51,8 +51,8 @@ What it does not touch:
 
 - **The game as it runs.** Both texts are about Studio's script editor and its analysis. Nothing in either says the script runs differently.
 - **Native code's types.** Luau's compiler reads type annotations from the syntax tree itself (`buildTypeMap` in `Compiler/src/Types.cpp`) and its library links only `Luau.Ast` and `Luau.Bytecode`, not the type checker (`CMakeLists.txt`), at the tag 0.748 the tests run on. So a file Studio does not type-check still gets the same native code. Read in Luau's source, not in Roblox's build of it.
-- **Rivet's own checks.** Rivet refuses a program before it writes Luau, and the Luau it writes carries no `--!strict` (every one of the 150 opens with `--!optimize 2` only), so it does not lean on Studio's type checker for anything.
+- **Anvil's own checks.** Anvil refuses a program before it writes Luau, and the Luau it writes carries no `--!strict` (every one of the 150 opens with `--!optimize 2` only), so it does not lean on Studio's type checker for anything.
 
-Who it reaches, then: someone reading compiled Luau in Studio, and Luau written by hand that uses a Rivet module through Studio's autocomplete and types. Both belong to areas not yet reached, 18 "Using existing Luau code" and 24 "Tooling" ([sketch/areas.md](../../sketch/areas.md)). It is carried there as evidence, not as a question now: no case or answer leans on it, and no limit is met. Skipping the type check of a large generated file also saves Studio memory, which is the reason Roblox gave.
+Who it reaches, then: someone reading compiled Luau in Studio, and Luau written by hand that uses an Anvil module through Studio's autocomplete and types. Both belong to areas not yet reached, 18 "Using existing Luau code" and 24 "Tooling" ([sketch/areas.md](../../sketch/areas.md)). It is carried there as evidence, not as a question now: no case or answer leans on it, and no limit is met. Skipping the type check of a large generated file also saves Studio memory, which is the reason Roblox gave.
 
-If the staff reply's reading is the one Studio uses, one way to keep every line under 5,000 characters without moving a line would be to write the checked forms below the file's last line, where adding lines moves nothing. That is an idea, not built or tried: the forms must be assigned before the first run that may need them, which a program's top-level statements can reach first, and `_rivet_checked.at` counts lines from the form's own line.
+If the staff reply's reading is the one Studio uses, one way to keep every line under 5,000 characters without moving a line would be to write the checked forms below the file's last line, where adding lines moves nothing. That is an idea, not built or tried: the forms must be assigned before the first run that may need them, which a program's top-level statements can reach first, and `_anvil_checked.at` counts lines from the form's own line.

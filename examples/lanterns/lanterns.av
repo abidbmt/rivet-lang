@@ -1,0 +1,185 @@
+use rules.{Hue, LANTERN_COST, LIGHT_GIFT, check_wish, may_light, drift}
+use look.{LIGHT, hue_color}
+use keeper.{Keeper}
+use anvil.note.{tell}
+use meadow.{DOCK}
+
+let LIFE = 70        -- seconds a lantern flies
+let MOST = 40        -- lanterns in the sky at once, the oldest going first
+
+struct Lantern {
+    part: Part
+    glow: PointLight
+    owner: Player
+    from: Vector3
+    born: number
+    seed: int
+    lit_by: Set[int] = Set([])
+}
+
+var sky: [Lantern] = []
+
+-- Each player while they are here: where they are from, and when they last let a lantern go.
+player struct Wisher {
+    region: string = ""
+    last_release: number = -100
+}
+
+-- The wish as everyone may see it, or what went wrong on Roblox's side.
+fn shown_wish(player: Player, wish: string) -> Result[string, string] {
+    let filtered = try await TextService.FilterStringAsync(wish, player.UserId) ?? return Err("no filter result")
+    Ok(try await filtered.GetNonChatStringForBroadcastAsync())
+}
+
+fn region_of(player: Player) -> Result[string, string] {
+    Ok(try await LocalizationService.GetCountryRegionForPlayerAsync(player))
+}
+
+on Wisher.added |player, wisher| {
+    match await region_of(player) {
+        Ok(region) => wisher.region = region
+        Err(problem) => print("No region for {player.Name}: {problem}")
+    }
+}
+
+@limit(per_second: 2)
+pub server remote fn release(player: Player, text: string) {
+    let keeper = Keeper.of(player) ?? return
+    let wisher = Wisher.of(player) ?? return
+    let since = os.clock() - wisher.last_release
+
+    let wish = match check_wish(text, keeper.sparks, since) {
+        Ok(wish) => wish
+        Err(e) => {
+            tell(player, e.why())
+            return
+        }
+    }
+
+    wisher.last_release = os.clock()
+    keeper.sparks -= LANTERN_COST
+
+    match await shown_wish(player, wish) {
+        Ok(shown) => {
+            if player.Parent == nil {
+                return
+            }
+
+            let head = player.Character?.Head
+            launch(player, shown, keeper.hue, head?.Position ?? DOCK)
+            keeper.released += 1
+            tell(player, "Your lantern is up. Others can click it to light it")
+        }
+        Err(problem) => {
+            print("TextService could not read a wish: {problem}")
+            wisher.last_release = -100
+            keeper.sparks += LANTERN_COST
+            tell(player, "The wind took that wish before it could be read. Your sparks are back")
+        }
+    }
+}
+
+fn launch(owner: Player, wish: string, hue: Hue, from: Vector3) {
+    let region = Wisher.of(owner)?.region ?? ""
+    let signed = if region == "" { owner.DisplayName } else { "{owner.DisplayName}, {region}" }
+
+    let part = Part(
+        Name: "Lantern",
+        Size: Vector3(2, 2.6, 2),
+        CFrame: CFrame(from + Vector3(0, 4, 0)),
+        Color: hue_color(hue),
+        Material: .Neon,
+        Transparency: 0.15,
+        Anchored: true,
+        CanCollide: false,
+        Parent: workspace,
+    ) {
+        BillboardGui(Size: UDim2(0, 220, 0, 60), StudsOffset: Vector3(0, 3, 0), MaxDistance: 140) {
+            TextLabel(
+                Text: wish,
+                Size: UDim2(1, 0, 0.65, 0),
+                BackgroundTransparency: 1,
+                TextColor3: LIGHT,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
+
+            TextLabel(
+                Text: signed,
+                Position: UDim2(0, 0, 0.65, 0),
+                Size: UDim2(1, 0, 0.35, 0),
+                BackgroundTransparency: 1,
+                TextColor3: hue_color(hue),
+                TextScaled: true,
+            )
+        }
+    }
+
+    let glow = PointLight(Color: hue_color(hue), Range: 14, Brightness: 1, Parent: part)
+
+    let lantern = Lantern(
+        part: part,
+        glow: glow,
+        owner: owner,
+        from: from,
+        born: os.clock(),
+        seed: sky.len(),
+    )
+
+    let detector = ClickDetector(MaxActivationDistance: 300, Parent: part)
+
+    on detector.MouseClick |by| {
+        light(lantern, by)
+    }
+
+    sky.push(lantern)
+
+    if sky.len() > MOST {
+        sky[1].part.Destroy()
+        sky.retain(|l| l.part.Parent != nil)
+    }
+}
+
+-- Someone else clicks a lantern: it glows brighter, its owner's light grows,
+-- and the one who lit it gets sparks.
+fn light(lantern: Lantern, by: Player) {
+    match may_light(lantern.owner.UserId, by.UserId, lantern.lit_by.has(by.UserId)) {
+        Ok => {
+            lantern.lit_by.add(by.UserId)
+            lantern.glow.Brightness += 0.6
+            lantern.glow.Range += 2
+
+            if let giver = Keeper.of(by) {
+                giver.sparks += LIGHT_GIFT
+            }
+
+            tell(by, "You lit {lantern.owner.DisplayName}'s lantern: +{LIGHT_GIFT} sparks")
+
+            if let owner = Keeper.of(lantern.owner) {
+                owner.lit += 1
+                tell(lantern.owner, "{by.DisplayName} lit your lantern")
+            }
+        }
+        Err(e) => tell(by, e.why())
+    }
+}
+
+-- Every lantern drifts up a little each step, fades near the end, and goes.
+on RunService.Heartbeat {
+    let now = os.clock()
+
+    for lantern in sky {
+        let age = now - lantern.born
+        lantern.part.CFrame = CFrame(drift(lantern.from, age, lantern.seed))
+
+        if age > LIFE - 10 {
+            lantern.part.Transparency = 0.15 + (age - LIFE + 10) / 12
+        }
+
+        if age > LIFE {
+            lantern.part.Destroy()
+        }
+    }
+
+    sky.retain(|l| now - l.born <= LIFE)
+}

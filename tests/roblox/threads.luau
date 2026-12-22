@@ -1,8 +1,8 @@
--- A stop in each kind of thread Rivet starts, a `spawn` block, an `after`
--- timer, a remote and a handler of a press, is reported with the Rivet lines
+-- A stop in each kind of thread Anvil starts, a `spawn` block, an `after`
+-- timer, a remote and a handler of a press, is reported with the Anvil lines
 -- it passed through and where the thread started, by the program itself;
 -- what a thread deferred runs however it ends, a stop or `until` included.
--- tests/roblox/run.py builds tests/cases/threads.rivet and runs it.
+-- tests/roblox/run.py builds tests/cases/threads.av and runs it.
 local real = game
 local seen, errors = {}, {}
 local listening = real:GetService("LogService").MessageOut:Connect(function(message, kind)
@@ -68,10 +68,10 @@ local ok, message = pcall(A.fire_raw, "wave", ava, packed(0))
 task.wait()
 -- The error is the stop's first line, which the Error Report counts by; all
 -- of it is the warning just before.
-local whole = seen[found("threads.rivet:54: an int // by 0\n") or 0] or ""
+local whole = seen[found("threads.av:54: an int // by 0\n") or 0] or ""
 print(whole)
-check("a stop in a remote is its first line alone", not ok and message == "threads.rivet:54: an int // by 0")
-check("and all of it, before, names its line and the remote", string.find(whole, "^threads%.rivet:54: an int // by 0\n") ~= nil and string.find(whole, "in the remote `wave`, sent by Ava (9921): wave(0)\n", 1, true) ~= nil)
+check("a stop in a remote is its first line alone", not ok and message == "threads.av:54: an int // by 0")
+check("and all of it, before, names its line and the remote", string.find(whole, "^threads%.av:54: an int // by 0\n") ~= nil and string.find(whole, "in the remote `wave`, sent by Ava (9921): wave(0)\n", 1, true) ~= nil)
 check("and the calls the server heard before it", string.find(whole, "the last calls the server heard, oldest first:\n    Ava (9921): wave(0), 0.0 s before", 1, true) ~= nil)
 -- A stop in a handler of a press names the player and the press, which is
 -- among the last calls; one in a `StateChanged` handler names the change,
@@ -79,13 +79,13 @@ check("and the calls the server heard before it", string.find(whole, "the last c
 A.fire_raw("input Hands.clap", ava)
 A.fire_raw("input Hands.tilt", ava, 0.75)
 task.wait()
-local clapped = seen[found("threads.rivet:4: no place 4 in a list of 2\n") or 0] or ""
+local clapped = seen[found("threads.av:4: no place 4 in a list of 2\n") or 0] or ""
 print(clapped)
-check("a stop in a press's handler names the player and the press", string.find(clapped, "\n  in the `on` at threads.rivet:75, sent by Ava (9921): Hands.clap.Pressed()\n", 1, true) ~= nil)
+check("a stop in a press's handler names the player and the press", string.find(clapped, "\n  in the `on` at threads.av:75, sent by Ava (9921): Hands.clap.Pressed()\n", 1, true) ~= nil)
 check("and the press is among the last calls the server heard", string.find(clapped, "\n    Ava (9921): Hands.clap.Pressed(), 0.0 s before", 1, true) ~= nil)
-local tipped = seen[found("threads.rivet:81: Ava tipped over\n") or 0] or ""
+local tipped = seen[found("threads.av:81: Ava tipped over\n") or 0] or ""
 print(tipped)
-check("a stop in a change's handler names the change", string.find(tipped, "\n  in the `on` at threads.rivet:79, sent by Ava (9921): Hands.tilt.StateChanged(0.75)\n", 1, true) ~= nil)
+check("a stop in a change's handler names the change", string.find(tipped, "\n  in the `on` at threads.av:79, sent by Ava (9921): Hands.tilt.StateChanged(0.75)\n", 1, true) ~= nil)
 check("which isn't among the last calls", string.find(tipped, "Hands.clap.Pressed(), 0.0 s before", 1, true) ~= nil and string.find(tipped, "StateChanged(0.75), ", 1, true) == nil)
 A.fire_raw("crunch", ava, packed(10))
 A.fire_raw("crunch", ava, packed(3000000))
@@ -95,10 +95,10 @@ for _, m in seen do
 	print(m)
 end
 check("a remote that stops runs its `defer` first", found("Ava put a hand down") ~= nil)
-check("a stop in a `spawn` block names its lines and where it started", found("threads.rivet:4: no place 3 in a list of 2", "in the `spawn` at threads.rivet:7") ~= nil)
+check("a stop in a `spawn` block names its lines and where it started", found("threads.av:4: no place 3 in a list of 2", "in the `spawn` at threads.av:7") ~= nil)
 check("and the part it made is gone, by its `defer`", workspace:FindFirstChild("Flag") == nil)
 local starts, gone = found("the cleanup starts"), found("the bubble is gone")
-local stopped = found("threads.rivet:4: no place 5 in a list of 2", "in a `defer`, run as `until` ended its thread")
+local stopped = found("threads.av:4: no place 5 in a list of 2", "in a `defer`, run as `until` ended its thread")
 check("`until` ends a thread mid-wait, and its `defer`s run, last first", starts ~= nil and gone ~= nil and starts < gone)
 check("so the part it made outside its owner is gone", workspace:FindFirstChild("Bubble") == nil)
 check("a `defer` that stops is shown on its own, after the rest ran", stopped ~= nil and gone ~= nil and gone < stopped)
@@ -113,17 +113,17 @@ check("a quick one is not, and a slow one is reported once", (function()
 	end
 	return n == 1
 end)())
-check("a stop in an `after` timer names its line and where it started", found("threads.rivet:42: the timer stopped", "in the `after` at threads.rivet:41") ~= nil)
+check("a stop in an `after` timer names its line and where it started", found("threads.av:42: the timer stopped", "in the `after` at threads.av:41") ~= nil)
 check("and its error, which the Error Report counts by, is its first line alone", (function()
 	-- Roblox writes the error's stack after it in the Output, not in it.
 	for _, e in errors do
-		if (string.match(e, "^(.-)\n    Stack Begin") or e) == "threads.rivet:42: the timer stopped" then
+		if (string.match(e, "^(.-)\n    Stack Begin") or e) == "threads.av:42: the timer stopped" then
 			return true
 		end
 	end
 	return false
 end)())
-local remotes = real:GetService("ReplicatedStorage"):FindFirstChild("RivetRemotes")
+local remotes = real:GetService("ReplicatedStorage"):FindFirstChild("AnvilRemotes")
 if remotes then
 	remotes:Destroy()
 end

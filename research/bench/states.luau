@@ -1,5 +1,5 @@
 -- Pain 60: every state machine and behaviour tree library in the collection, on one guard, beside
--- two ways by hand and Rivet. The guard patrols, listens when it hears something, chases what it
+-- two ways by hand and Anvil. The guard patrols, listens when it hears something, chases what it
 -- sees, searches when it loses it, and gives up back to its patrol:
 --   Patrol -> Listen | Chase      hear, see
 --   Listen -> Search | Chase      lose, see
@@ -40,7 +40,7 @@ local WANT = "Listen Chase Search Chase Search Patrol"
 local names = {
 	"by hand",
 	"checked by hand",
-	"Rivet",
+	"Anvil",
 	"RobloxStateMachine",
 	"roblox-state-machine",
 	"finite-state-machine",
@@ -60,7 +60,7 @@ local names = {
 local files = {
 	["by hand"] = "by-hand",
 	["checked by hand"] = "by-hand-checked",
-	["Rivet"] = "rivet",
+	["Anvil"] = "anvil",
 	["RobloxStateMachine"] = "robloxstatemachine",
 	["roblox-state-machine"] = "denispionicul",
 	["finite-state-machine"] = "bytebit",

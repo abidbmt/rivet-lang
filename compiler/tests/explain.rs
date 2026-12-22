@@ -1,9 +1,9 @@
-//! Every error has a code, and every code a page: `rivet explain <code>`
+//! Every error has a code, and every code a page: `anvil explain <code>`
 //! prints docs/errors.md's part for it, which shows code that gives it.
 
 use std::path::Path;
 
-use rivet::codes;
+use anvil::codes;
 
 #[test]
 fn every_code_has_a_page_that_shows_it() {
@@ -84,7 +84,7 @@ fn every_message_in_the_compiler_has_a_code() {
         let text = std::fs::read_to_string(path).unwrap();
         for message in messages(&text) {
             seen += 1;
-            if rivet::codes::of(&message).is_none() {
+            if anvil::codes::of(&message).is_none() {
                 wrong.push(format!("{}: {message}", path.display()));
             }
         }
@@ -153,7 +153,7 @@ fn messages(text: &str) -> Vec<String> {
 
 #[test]
 fn explain_prints_the_page() {
-    let out = std::process::Command::new(env!("CARGO_BIN_EXE_rivet"))
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_anvil"))
         .args(["explain", "error[no-name]"])
         .output()
         .unwrap();
@@ -161,10 +161,10 @@ fn explain_prints_the_page() {
     assert!(out.status.success());
     assert!(text.starts_with("## `no-name`: "), "{text}");
     assert!(
-        text.contains("    main.rivet:2:7: error[no-name]: no name `coin` here"),
+        text.contains("    main.av:2:7: error[no-name]: no name `coin` here"),
         "{text}"
     );
-    let out = std::process::Command::new(env!("CARGO_BIN_EXE_rivet"))
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_anvil"))
         .args(["explain", "no-such"])
         .output()
         .unwrap();
@@ -187,24 +187,24 @@ fn repo() -> &'static Path {
 }
 
 /// docs/reference/builtins.md is what the compiler knows: every built-in
-/// name, written by `rivet::doc::reference`. `RIVET_ACCEPT=1` writes it again.
+/// name, written by `anvil::doc::reference`. `ANVIL_ACCEPT=1` writes it again.
 #[test]
 fn the_builtins_page_is_the_compilers() {
-    let made = rivet::deep(|| {
-        let a = rivet::editor::analysis::analyze(
-            rivet::source::SourceFile::new("main.rivet", String::new()),
+    let made = anvil::deep(|| {
+        let a = anvil::editor::analysis::analyze(
+            anvil::source::SourceFile::new("main.av", String::new()),
             None,
         );
-        rivet::doc::reference(&a)
+        anvil::doc::reference(&a)
     });
     let path = repo().join("docs/reference/builtins.md");
     let page = std::fs::read_to_string(&path).unwrap_or_default();
-    if page != made && std::env::var_os("RIVET_ACCEPT").is_some() {
+    if page != made && std::env::var_os("ANVIL_ACCEPT").is_some() {
         std::fs::write(&path, &made).unwrap();
         return;
     }
     assert!(
         page == made,
-        "docs/reference/builtins.md is not what the compiler knows: RIVET_ACCEPT=1 cargo test --test explain, and read the diff"
+        "docs/reference/builtins.md is not what the compiler knows: ANVIL_ACCEPT=1 cargo test --test explain, and read the diff"
     );
 }

@@ -1,5 +1,5 @@
 3
-runtime-error.rivet:3: out of coins
+runtime-error.av:3: out of coins
 stacktrace:
 [C] function error
-runtime-error.rivet:3
+runtime-error.av:3

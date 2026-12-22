@@ -141,7 +141,7 @@ check("jar: Q, Y and a touch button", keys(jar) == "ButtonY Q touch")
 check("scores: B, X and a touch button", keys(scores) == "B ButtonX touch")
 
 -- The touch buttons, shown only when the player plays by touch.
-local touch = gui:FindFirstChild("Rivet touch")
+local touch = gui:FindFirstChild("Anvil touch")
 local buttons = touch and touch:FindFirstChild("Buttons")
 check("a touch button for each, with its text", buttons ~= nil and buttons:FindFirstChild("Swing") ~= nil and buttons:FindFirstChild("Jar") ~= nil and buttons:FindFirstChild("Scores") ~= nil)
 check("each one is its binding's UIButton", buttons ~= nil and swing.Touch.UIButton == buttons.Swing and jar.Touch.UIButton == buttons.Jar)

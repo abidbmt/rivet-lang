@@ -1,18 +1,18 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_logs = nil
+-- Written by Anvil from main.av at -O1. Edit the Anvil file, not this one.
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -42,7 +42,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -52,11 +52,11 @@ if rivet_logs == nil then
 	}
 end
 
-local function rivet_whole(f: string, ...): never
+local function anvil_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
 
-local function rivet_sub_list(list: { any }, a: number, b: number): { any }
+local function anvil_sub_list(list: { any }, a: number, b: number): { any }
 	if b < a then
 		return {}
 	end
@@ -68,17 +68,17 @@ local function rivet_sub_list(list: { any }, a: number, b: number): { any }
 	return table.move(list, a, b, 1, table.create(b - a + 1))
 end
 
-local rivet_rich
+local anvil_rich
 
 do
 	local escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
 
-	function rivet_rich(text: string): string
+	function anvil_rich(text: string): string
 		return (string.gsub(text, "[&<>\"']", escapes))
 	end
 end
 
-local function rivet_tuple(n: number, ...): { any }?
+local function anvil_tuple(n: number, ...): { any }?
 	if select("#", ...) < n then
 		return nil
 	end
@@ -88,7 +88,7 @@ end
 
 local Say_text_in_English, Say_text_in_Spanish, Say_text_in_Polish, Say_text_in_Japanese
 
-local function rivet_show_Language(value: number)
+local function anvil_show_Language(value: number)
 	if value == 0 then
 		return "Albanian"
 	elseif value == 1 then
@@ -739,7 +739,7 @@ local function grouped(n: number, places: number, language: number)
 	end
 
 	local text: string = string.format(`%.{places}f`, math.abs(n))
-	local _1 = rivet_tuple(2, string.match(text, "^(%d+)(.*)$")) or {text, ""}
+	local _1 = anvil_tuple(2, string.match(text, "^(%d+)(.*)$")) or {text, ""}
 	local whole: string, part: string = _1[1], _1[2]
 	local sign: string = if n < 0 and string.match(text, "[1-9]") ~= nil then "-" else ""
 	local fraction: string = if part == "" then "" else decimal_sign(language) .. string.sub(part, 2)
@@ -752,7 +752,7 @@ end
 	end
 
 	local _2 = math.floor(math.abs(n))
-	if _2 * 0 ~= 0 then rivet_whole("math.floor") end
+	if _2 * 0 ~= 0 then anvil_whole("math.floor") end
 	local digits: string = string.format("%.0f", _2)
 	local sign: string = if n <= -1 then "-" else ""
 	local size: number = string.len(digits)
@@ -788,7 +788,7 @@ end
 
 local function ordinal(n: number, language: number)
 	local number: string = grouped(n, 0, language)
-	local _3 = rivet_tuple(2, ordinal_parts(ordinal_plural_of(n, language), language)) or {"", ""}
+	local _3 = anvil_tuple(2, ordinal_parts(ordinal_plural_of(n, language), language)) or {"", ""}
 	local before: string, after: string = _3[1], _3[2]
 	return before .. number .. after
 end
@@ -808,7 +808,7 @@ local function listed(names: {any}, language: number)
 		return names[1] .. list_two(language) .. names[2]
 	end
 
-	return table.concat(rivet_sub_list(names, 1, names_len - 1), list_more(language)) .. list_last(language) .. names[names_len]
+	return table.concat(anvil_sub_list(names, 1, names_len - 1), list_more(language)) .. list_last(language) .. names[names_len]
 end
 
 local function language_of(player)
@@ -832,19 +832,19 @@ function Say_text_in_English(self: {any})
 
 	if _4 == "Eggs" then
 		local n = self[2]
-		return `{rivet_rich(count(n, "egg", nil, 13))}`
+		return `{anvil_rich(count(n, "egg", nil, 13))}`
 	elseif _4 == "Place" then
 		local place, name = self[2], self[3]
-		return `{rivet_rich(ordinal(place, 13))}: <b>{rivet_rich(name)}</b>`
+		return `{anvil_rich(ordinal(place, 13))}: <b>{anvil_rich(name)}</b>`
 	elseif _4 == "Coins" then
 		local n = self[2]
-		return `{rivet_rich(grouped(n, 0, 13))} coins`
+		return `{anvil_rich(grouped(n, 0, 13))} coins`
 	elseif _4 == "Winners" then
 		local names = self[2]
-		return `{rivet_rich(listed(names, 13))} win`
+		return `{anvil_rich(listed(names, 13))} win`
 	else
 		local who = self[2]
-		return `<b>{rivet_rich(who)}</b> hatched {Say_text({"Eggs", 1}, 13)}`
+		return `<b>{anvil_rich(who)}</b> hatched {Say_text({"Eggs", 1}, 13)}`
 	end
 end
 
@@ -853,19 +853,19 @@ function Say_text_in_Spanish(self: {any})
 
 	if _5 == "Eggs" then
 		local n = self[2]
-		return `{rivet_rich(count(n, "huevo", "huevos", 40))}`
+		return `{anvil_rich(count(n, "huevo", "huevos", 40))}`
 	elseif _5 == "Place" then
 		local place, name = self[2], self[3]
-		return `{rivet_rich(ordinal(place, 40))}: <b>{rivet_rich(name)}</b>`
+		return `{anvil_rich(ordinal(place, 40))}: <b>{anvil_rich(name)}</b>`
 	elseif _5 == "Coins" then
 		local n = self[2]
-		return `{rivet_rich(grouped(n, 0, 40))} monedas`
+		return `{anvil_rich(grouped(n, 0, 40))} monedas`
 	elseif _5 == "Winners" then
 		local names = self[2]
-		return `ganan {rivet_rich(listed(names, 40))}`
+		return `ganan {anvil_rich(listed(names, 40))}`
 	else
 		local who = self[2]
-		return `<b>{rivet_rich(who)}</b> incubó {Say_text({"Eggs", 1}, 40)}`
+		return `<b>{anvil_rich(who)}</b> incubó {Say_text({"Eggs", 1}, 40)}`
 	end
 end
 
@@ -885,16 +885,16 @@ function Say_text_in_Polish(self: {any})
 		end
 	elseif _6 == "Place" then
 		local place, name = self[2], self[3]
-		return `{place}. <b>{rivet_rich(name)}</b>`
+		return `{place}. <b>{anvil_rich(name)}</b>`
 	elseif _6 == "Coins" then
 		local n = self[2]
-		return `{rivet_rich(grouped(n, 0, 32))} monet`
+		return `{anvil_rich(grouped(n, 0, 32))} monet`
 	elseif _6 == "Winners" then
 		local names = self[2]
-		return `wygrywają {rivet_rich(listed(names, 32))}`
+		return `wygrywają {anvil_rich(listed(names, 32))}`
 	else
 		local who = self[2]
-		return `<b>{rivet_rich(who)}</b> wykluł {Say_text({"Eggs", 1}, 32)}`
+		return `<b>{anvil_rich(who)}</b> wykluł {Say_text({"Eggs", 1}, 32)}`
 	end
 end
 
@@ -906,23 +906,23 @@ function Say_text_in_Japanese(self: {any})
 		return `卵{n}個`
 	elseif _8 == "Place" then
 		local place, name = self[2], self[3]
-		return `{rivet_rich(ordinal(place, 25))}：<b>{rivet_rich(name)}</b>`
+		return `{anvil_rich(ordinal(place, 25))}：<b>{anvil_rich(name)}</b>`
 	elseif _8 == "Coins" then
 		local n = self[2]
-		return `{rivet_rich(grouped(n, 0, 25))}コイン`
+		return `{anvil_rich(grouped(n, 0, 25))}コイン`
 	elseif _8 == "Winners" then
 		local names = self[2]
-		return `{rivet_rich(listed(names, 25))}の勝ち`
+		return `{anvil_rich(listed(names, 25))}の勝ち`
 	else
 		local who = self[2]
-		return `<b>{rivet_rich(who)}</b>が{Say_text({"Eggs", 1}, 25)}をかえした`
+		return `<b>{anvil_rich(who)}</b>が{Say_text({"Eggs", 1}, 25)}をかえした`
 	end
 end
 
 local lines: {any} = {{"Eggs", 1}, {"Eggs", 3}, {"Eggs", 22}, {"Eggs", 25}, {"Eggs", 1000000}, {"Place", 2, "<Bo>"}, {"Coins", 12345}, {"Winners", {"Ana", "Bo", "Cy"}}, {"Hatched", "Ana & Bo"}}
 
 for _, language: number in {13, 40, 32, 25, 17} do
-	rivet_logs:Output("{language}", { language = rivet_show_Language(language) })
+	anvil_logs:Output("{language}", { language = anvil_show_Language(language) })
 
 	for _, line: {any} in lines do
 		print(Say_text(line, language))
@@ -930,7 +930,7 @@ for _, language: number in {13, 40, 32, 25, 17} do
 end
 
 for _, locale: string in {"en-us", "es-mx", "ES", "pt-br", "zh-tw", "zh-hans-cn", "no", "tl", "xx"} do
-	rivet_logs:Output("{locale} reads {language_of_locale(locale) ?? .English}", { locale = locale, ["language_of_locale(locale) ?? .English"] = rivet_show_Language(language_of_locale(locale) or 13) })
+	anvil_logs:Output("{locale} reads {language_of_locale(locale) ?? .English}", { locale = locale, ["language_of_locale(locale) ?? .English"] = anvil_show_Language(language_of_locale(locale) or 13) })
 end
 
 return {

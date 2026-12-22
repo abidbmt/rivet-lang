@@ -1,0 +1,64 @@
+use rules.{Bird}
+use look.{DIM, bird_colour}
+use anvil.text.{grouped, short, count, ordinal, listed}
+
+-- Each line a player reads, in English, which a player in a language the game has no lines for
+-- reads too.
+pub text Say in English {
+    Full(holds: int) => "Your basket holds {count(holds, "egg")}: hatch them at the incubator"
+    Empty => "Your basket is empty: pick up eggs on the meadow"
+    Hatched(got: [Bird: int]) => "You hatched {listed(hatched(got))}"
+    RareHatch(who: string, bird: Bird, odds: int) => "<b>{who}</b> hatched <font color={bird_colour(bird)}>{one(bird)}</font>, 1 in {grouped(odds)}"
+    BasketCosts(price: int) => "A bigger basket costs <b>{short(price)}</b> coins"
+    BiggerBasket(holds: int) => "Your basket holds <b>{count(holds, "egg")}</b> now"
+    WarmthCosts(price: int) => "More warmth costs <b>{short(price)}</b> coins"
+    Warmer(warmth: int) => "The incubator is warmer: warmth <b>{warmth}</b>"
+    Coins(coins: int, income: int) => "<b>{short(coins)}</b> coins <font color={DIM}>+{grouped(income)} a second</font>"
+    Basket(eggs: int, holds: int) => "Basket: {count(eggs, "egg")} of {holds}"
+    Odds(bird: Bird, held: int, odds: int) => "<font color={bird_colour(bird)}><b>{counted(bird, held)}</b></font> <font color={DIM}>1 in {grouped(odds)}</font>"
+    Prices(basket: int, warmth: int) => "Basket <b>{short(basket)}</b>, warmth <b>{short(warmth)}</b>"
+    YourFlock => "Your flock"
+    HowTo => "Hatch, or buy, where you stand"
+    RareHatches => "Rare hatches"
+    Richest => "Richest flocks"
+    Place(place: int, name: string, coins: int) => "{ordinal(place)} <b>{name}</b> {short(coins)}"
+}
+
+-- The words over the incubator, the stall and the hearth.
+pub text Sign in English {
+    Incubator => "<b>Incubator</b>"
+    Baskets => "<b>Baskets</b><br/>each holds two more"
+    Hearth => "<b>Hearth</b><br/>rare birds hatch more"
+}
+
+-- `3 Sparrows`, `1 Goose`, `2 Geese`.
+fn counted(bird: Bird, n: int) -> string {
+    match bird {
+        Sparrow => count(n, "Sparrow")
+        Goose => count(n, "Goose", "Geese")
+        Owl => count(n, "Owl")
+        Peacock => count(n, "Peacock")
+        Phoenix => count(n, "Phoenix", "Phoenixes")
+    }
+}
+
+-- `a Peacock`, `an Owl`.
+fn one(bird: Bird) -> string {
+    match bird {
+        Sparrow => "a Sparrow"
+        Goose => "a Goose"
+        Owl => "an Owl"
+        Peacock => "a Peacock"
+        Phoenix => "a Phoenix"
+    }
+}
+
+fn hatched(got: [Bird: int]) -> [string] {
+    Bird.cases.filter(|b| (got[b] ?? 0) > 0).map(|b| counted(b, got[b] ?? 0))
+}
+
+test("a hatch's line lists the birds that came out") {
+    expect(Say.Hatched(got: [.Sparrow: 3, .Goose: 1]).text(.English) == "You hatched 3 Sparrows and 1 Goose")
+    expect(Say.Hatched(got: [.Owl: 1]).text(.English) == "You hatched 1 Owl")
+    expect(Say.Odds(bird: .Goose, held: 2, odds: 4).text(.English) == "<font color=\"#ececec\"><b>2 Geese</b></font> <font color=\"#a0a496\">1 in 4</font>")
+}

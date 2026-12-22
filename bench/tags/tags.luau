@@ -1,6 +1,6 @@
 --!optimize 2
 -- Tag structs two ways on real Roblox: on CollectionService's tag signals and
--- GetTagged (as Rivet writes them through PR 41), and on Collections
+-- GetTagged (as Anvil writes them through PR 41), and on Collections
 -- (CreateCollection). Each job runs nine times per way, the ways taking turns,
 -- and prints the middle run. A Luau execution task: python3 tools/roblox-run.py
 -- bench/tags/tags.luau. See README.md.
@@ -104,7 +104,7 @@ local WAYS = {
 	{ name = "Collections", tagged = tagged_collections, signal = signal_collections, done = done_collections },
 }
 
--- A field read as Rivet writes it: the attribute, checked, or the default.
+-- A field read as Anvil writes it: the attribute, checked, or the default.
 local function hits(i: Instance): any
 	local v = i:GetAttribute("hits")
 	if type(v) == "number" and v // 1 == v and v * 0 == 0 then

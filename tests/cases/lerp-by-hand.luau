@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from lerp-by-hand.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from lerp-by-hand.av at -O1. Edit the Anvil file, not this one.
 local function next_goal()
 	return 0.9
 end

@@ -59,18 +59,18 @@ probe | by hand: GetPartBoundsInBox | turned: inside, came | yes
 probe | by hand: GetPartBoundsInBox | lift: on it, came; left while still on it | yes; no
 probe | by hand: GetPartBoundsInBox | gone: in it, came; destroyed, left | yes; 0 frames
 probe | by hand: GetPartBoundsInBox | dead: in it, came; Health 0, left | yes; never
-probe | Rivet | pad: standing on it, came | 0 frames
-probe | Rivet | pad: 30 studs away, left | 0 frames
-probe | Rivet | pad: comings, goings | 1, 1
-probe | Rivet | walk: came at x, left at x (the area is -6 to 6) | -6.50, 6.75
-probe | Rivet | walk: comings, goings | 1, 1
-probe | Rivet | walk, through an area rays pass (CanQuery off): came | yes
-probe | Rivet | dash: through 2 studs in one frame, came | no
-probe | Rivet | turned: outside the area, inside its box, came | no
-probe | Rivet | turned: inside, came | yes
-probe | Rivet | lift: on it, came; left while still on it | yes; no
-probe | Rivet | gone: in it, came; destroyed, left | yes; 0 frames
-probe | Rivet | dead: in it, came; Health 0, left | yes; 0 frames
+probe | Anvil | pad: standing on it, came | 0 frames
+probe | Anvil | pad: 30 studs away, left | 0 frames
+probe | Anvil | pad: comings, goings | 1, 1
+probe | Anvil | walk: came at x, left at x (the area is -6 to 6) | -6.50, 6.75
+probe | Anvil | walk: comings, goings | 1, 1
+probe | Anvil | walk, through an area rays pass (CanQuery off): came | yes
+probe | Anvil | dash: through 2 studs in one frame, came | no
+probe | Anvil | turned: outside the area, inside its box, came | no
+probe | Anvil | turned: inside, came | yes
+probe | Anvil | lift: on it, came; left while still on it | yes; no
+probe | Anvil | gone: in it, came; destroyed, left | yes; 0 frames
+probe | Anvil | dead: in it, came; Health 0, left | yes; 0 frames
 probe | ZonePlus | pad: standing on it, came | never
 probe | ZonePlus | pad: 30 studs away, left | never
 probe | ZonePlus | pad: comings, goings | 0, 0
@@ -191,15 +191,15 @@ time | by hand: GetPartBoundsInBox | a frame, 100 pads and 24 bodies: mean | 483
 time | by hand: GetPartBoundsInBox | a frame after the 100 are stopped: mean | 0.88 us
 probe | by hand: GetPartBoundsInBox | 100 pads: comings | 267
 server | by hand: GetPartBoundsInBox | runs on the faster servers | 5 of 5
-time | Rivet | a frame, one area and 24 bodies: middle | 52.42 us
-time | Rivet | a frame, one area and 24 bodies: mean | 54.49 us
-probe | Rivet | one area: comings | 4
-time | Rivet | 100 pads watched: setting up | 366.96 us
-time | Rivet | a frame, 100 pads and 24 bodies: middle | 606.92 us
-time | Rivet | a frame, 100 pads and 24 bodies: mean | 632.57 us
-time | Rivet | a frame after the 100 are stopped: mean | 0.71 us
-probe | Rivet | 100 pads: comings | 287
-server | Rivet | runs on the faster servers | 5 of 5
+time | Anvil | a frame, one area and 24 bodies: middle | 52.42 us
+time | Anvil | a frame, one area and 24 bodies: mean | 54.49 us
+probe | Anvil | one area: comings | 4
+time | Anvil | 100 pads watched: setting up | 366.96 us
+time | Anvil | a frame, 100 pads and 24 bodies: middle | 606.92 us
+time | Anvil | a frame, 100 pads and 24 bodies: mean | 632.57 us
+time | Anvil | a frame after the 100 are stopped: mean | 0.71 us
+probe | Anvil | 100 pads: comings | 287
+server | Anvil | runs on the faster servers | 5 of 5
 time | ZonePlus | a frame, one area and 24 bodies: middle | 1.67 us
 time | ZonePlus | a frame, one area and 24 bodies: mean | 34.02 us
 probe | ZonePlus | one area: comings | 3

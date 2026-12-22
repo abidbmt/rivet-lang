@@ -4,7 +4,7 @@
 --   "must be there": the same map, asked for a name that is there, through a check that stops the
 --     game when it is not. Then the same check meets a misspelled name, "swrod", and what it says is
 --     printed: pain 2's typo.
--- "by hand" is plain Luau, `counts[name] or 0`, and is also what Rivet writes for `counts[name] ?? 0`
+-- "by hand" is plain Luau, `counts[name] or 0`, and is also what Anvil writes for `counts[name] ?? 0`
 -- and `counts[name]!` (research/types-and-checks.md). Built and run by research/bench/run.sh nils.
 
 -- Lines before this one belong to the libraries: a stop says whose line it names.

@@ -1,5 +1,5 @@
 -- Pain 61: every clock and timer library in the collection, on game 22's clocks (Clocktower), beside
--- the same by hand three ways and Rivet. Each version is a file in clocks/ (clocks/ts/ for the
+-- the same by hand three ways and Anvil. Each version is a file in clocks/ (clocks/ts/ for the
 -- roblox-ts ones), written as its README writes it; it hands this file what it has of:
 --   after(seconds, f)     f runs once, that many seconds on; gives what cancel takes
 --   every(seconds, f)     f runs every that many seconds; gives what cancel takes
@@ -33,7 +33,7 @@ local names = {
 	"by hand: task",
 	"by hand: Heartbeat",
 	"by hand: the usual way",
-	"Rivet",
+	"Anvil",
 	"sleitnick Timer",
 	"sleitnick Timer (no drift)",
 	"set-timeout",
@@ -58,7 +58,7 @@ local files = {
 	["by hand: task"] = "by-hand-task",
 	["by hand: Heartbeat"] = "by-hand-frame",
 	["by hand: the usual way"] = "by-hand-loop",
-	["Rivet"] = "rivet",
+	["Anvil"] = "anvil",
 	["sleitnick Timer"] = "sleitnick",
 	["sleitnick Timer (no drift)"] = "sleitnick-nodrift",
 	["set-timeout"] = "set-timeout",

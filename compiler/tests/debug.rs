@@ -1,14 +1,14 @@
-//! `rivet debug` as an editor sees it: the real binary, spoken to with the
+//! `anvil debug` as an editor sees it: the real binary, spoken to with the
 //! Debug Adapter Protocol over stdin and stdout, on a copy of the editor
-//! tests' game (`tests/editor/game`). Breakpoints go on Rivet lines, a stop
-//! shows the Rivet frames and what each name holds, and a step goes to the
-//! next Rivet line.
+//! tests' game (`tests/editor/game`). Breakpoints go on Anvil lines, a stop
+//! shows the Anvil frames and what each name holds, and a step goes to the
+//! next Anvil line.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
-use rivet::json::{self, Json};
+use anvil::json::{self, Json};
 
 struct Editor {
     child: Child,
@@ -23,16 +23,16 @@ struct Editor {
 impl Editor {
     fn on(tag: &str) -> Editor {
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/editor/game");
-        let dir = std::env::temp_dir().join(format!("rivet-debug-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("anvil-debug-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         for e in std::fs::read_dir(&src).unwrap() {
             let p = e.unwrap().path();
-            if p.extension().is_some_and(|x| x == "rivet") {
+            if p.extension().is_some_and(|x| x == "av") {
                 std::fs::copy(&p, dir.join(p.file_name().unwrap())).unwrap();
             }
         }
-        let mut child = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_anvil"))
             .arg("debug")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -56,7 +56,7 @@ impl Editor {
             let mut line = String::new();
             assert!(
                 self.output.read_line(&mut line).unwrap() > 0,
-                "rivet debug ended"
+                "anvil debug ended"
             );
             let line = line.trim_end();
             if line.is_empty() {
@@ -170,9 +170,9 @@ impl Drop for Editor {
 }
 
 #[test]
-fn a_test_stops_at_a_rivet_line_and_shows_its_names() {
+fn a_test_stops_at_a_anvil_line_and_shows_its_names() {
     let mut e = Editor::on("stops");
-    e.ask("initialize", r#"{"adapterID":"rivet"}"#);
+    e.ask("initialize", r#"{"adapterID":"anvil"}"#);
     let dir = e.path("");
     e.ask("launch", &format!(r#"{{"program":"{dir}"}}"#));
     e.wait(&["initialized"]);
@@ -181,7 +181,7 @@ fn a_test_stops_at_a_rivet_line_and_shows_its_names() {
         "setBreakpoints",
         &format!(
             r#"{{"source":{{"path":"{}"}},"breakpoints":[{{"line":46}},{{"line":35}},{{"line":2}}]}}"#,
-            e.path("rules.rivet")
+            e.path("rules.av")
         ),
     );
     let placed: Vec<String> = placed
@@ -199,8 +199,8 @@ fn a_test_stops_at_a_rivet_line_and_shows_its_names() {
     assert_eq!(
         e.frames(),
         [
-            "orb_damage rules.rivet:47",
-            "test(\"an orb hits for less past its full reach\") rules.rivet:72"
+            "orb_damage rules.av:47",
+            "test(\"an orb hits for less past its full reach\") rules.av:72"
         ]
     );
     assert_eq!(
@@ -211,13 +211,13 @@ fn a_test_stops_at_a_rivet_line_and_shows_its_names() {
     // A step goes to the next line, where `past` holds its value.
     e.ask("next", r#"{"threadId":1}"#);
     e.wait(&["stopped"]);
-    assert_eq!(e.frames()[0], "orb_damage rules.rivet:48");
+    assert_eq!(e.frames()[0], "orb_damage rules.av:48");
     assert!(e.names(1).contains(&"past = 1: number".to_string()));
 
     // A match arm's names, and an enum with values in the frame outside.
     e.ask("continue", r#"{"threadId":1}"#);
     e.wait(&["stopped"]);
-    assert_eq!(e.frames()[0], "goal_says rules.rivet:35");
+    assert_eq!(e.frames()[0], "goal_says rules.av:35");
     assert_eq!(
         e.names(1),
         [
@@ -227,7 +227,7 @@ fn a_test_stops_at_a_rivet_line_and_shows_its_names() {
         ]
     );
 
-    // The rest runs to the end, and the report is `rivet test`'s.
+    // The rest runs to the end, and the report is `anvil test`'s.
     e.ask("continue", r#"{"threadId":1}"#);
     let (_, printed) = e.wait(&["terminated"]);
     assert!(printed.contains("2 tests: 2 passed, 0 failed"), "{printed}");
@@ -236,7 +236,7 @@ fn a_test_stops_at_a_rivet_line_and_shows_its_names() {
 #[test]
 fn a_step_out_goes_back_to_the_test() {
     let mut e = Editor::on("out");
-    e.ask("initialize", r#"{"adapterID":"rivet"}"#);
+    e.ask("initialize", r#"{"adapterID":"anvil"}"#);
     let dir = e.path("");
     e.ask(
         "launch",
@@ -247,18 +247,18 @@ fn a_step_out_goes_back_to_the_test() {
         "setBreakpoints",
         &format!(
             r#"{{"source":{{"path":"{}"}},"breakpoints":[{{"line":41}}]}}"#,
-            e.path("rules.rivet")
+            e.path("rules.av")
         ),
     );
     e.ask("configurationDone", "{}");
     e.wait(&["stopped"]);
-    assert_eq!(e.frames()[0], "orb_damage rules.rivet:41");
+    assert_eq!(e.frames()[0], "orb_damage rules.av:41");
     assert_eq!(e.names(1), ["level = 1: int", "flown = 10: number"]);
     e.ask("stepOut", r#"{"threadId":1}"#);
     e.wait(&["stopped"]);
     assert_eq!(
         e.frames(),
-        ["test(\"an orb hits for less past its full reach\") rules.rivet:72"]
+        ["test(\"an orb hits for less past its full reach\") rules.av:72"]
     );
     e.ask("disconnect", "{}");
 }

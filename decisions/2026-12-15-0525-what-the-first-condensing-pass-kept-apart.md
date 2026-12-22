@@ -36,7 +36,7 @@
            A `synced var` is state screens follow, sent reliably when it changes; an `@latest` remote runs code on
            arrival, sent unreliably, for a value that changes every frame. No game uses `@latest` now; it stays for one.
            `Net.swing` is Roblox's own InputAction, so its state is Roblox's `GetState()`, as `Pressed` is its event;
-           `.mine` is Rivet's copy of a server's struct.
+           `.mine` is Anvil's copy of a server's struct.
            A saved struct isn't there until its save loads; a player struct is there as the player joins. One struct
            with saved fields could be read before its save loaded.
            Each kind of struct keeps its fields somewhere else (a save, a map per player, an Instance's attributes, a

@@ -3,9 +3,9 @@
 A real-time strategy game for up to eight sides: gather food, wood, gold and stone, build a town, train an army, and break every other side's buildings, against players or the computer. The server runs the match in whole numbers ten times a second, 1,600 units at most, and tells each player only what their side sees.
 
 ## beside: What each player is told of the units
-rivet: wire.rivet "pub fn unit_news"
+anvil: wire.av "pub fn unit_news"
 
-Each player hears of the units their side sees: whole the first time, then only what changed, then that one is gone. Rivet packs the three lists for the remote, each field in the bytes its bounds need. By hand, the packing is written out field by field, and the reading on the client must match it byte for byte:
+Each player hears of the units their side sees: whole the first time, then only what changed, then that one is gone. Anvil packs the three lists for the remote, each field in the bytes its bounds need. By hand, the packing is written out field by field, and the reading on the client must match it byte for byte:
 
 ```luau
 local function unitNews(match, number, sent)
@@ -85,9 +85,9 @@ end
 ```
 
 ## beside: The number that says two matches are the same
-rivet: step.rivet "pub fn check_number"
+anvil: step.av "pub fn check_number"
 
-The match is in ints, and Rivet's ints are exact at every optimization level, so a match played again from its seed and its commands gives the same number off Roblox, on a real server, interpreted and native. A test holds it to that. In Luau the same function is easy to write; what is hard is knowing that nothing in the simulation used a float, `math.random` or a map's order of keys.
+The match is in ints, and Anvil's ints are exact at every optimization level, so a match played again from its seed and its commands gives the same number off Roblox, on a real server, interpreted and native. A test holds it to that. In Luau the same function is easy to write; what is hard is knowing that nothing in the simulation used a float, `math.random` or a map's order of keys.
 
 ```luau
 local function checkNumber(match)
@@ -126,11 +126,11 @@ end
 ```
 
 ## slip: A task no unit carries out
-units.rivet: `        Haul(number) => haul(m, unit, number)` → ``
+units.av: `        Haul(number) => haul(m, unit, number)` → ``
 
-In Luau, a worker told to haul food from a mill does nothing, and stands there until someone sees it. Rivet says the `match` misses `Haul`.
+In Luau, a worker told to haul food from a mill does nothing, and stands there until someone sees it. Anvil says the `match` misses `Haul`.
 
 ## slip: The unit kept instead of what was sent
-wire.rivet: `        sent[unit.id] = key` → `        sent[unit.id] = unit`
+wire.av: `        sent[unit.id] = key` → `        sent[unit.id] = unit`
 
-In Luau this runs, and every unit compares unequal to the number it was sent as, so each player is sent every unit they see, every step: the bytes grow tenfold and nothing breaks to say so. Rivet says the map holds ints.
+In Luau this runs, and every unit compares unequal to the number it was sent as, so each player is sent every unit they see, every step: the bytes grow tenfold and nothing breaks to say so. Anvil says the map holds ints.

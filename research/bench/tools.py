@@ -37,8 +37,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 TOOLS = os.environ.get("TOOLS", "/tmp/rc/tools")
 REPOS = os.environ.get("REPOS", "/tmp/rc/repos")
-WORK = os.environ.get("WORK", os.path.join(tempfile.gettempdir(), "rivet-bench", "tools"))
-LUAU_COMPILE = os.environ.get("LUAU_COMPILE") or os.path.join(os.path.dirname(os.environ.get("RIVET_LUAU", "")), "luau-compile")
+WORK = os.environ.get("WORK", os.path.join(tempfile.gettempdir(), "anvil-bench", "tools"))
+LUAU_COMPILE = os.environ.get("LUAU_COMPILE") or os.path.join(os.path.dirname(os.environ.get("ANVIL_LUAU", "")), "luau-compile")
 LUNE = os.path.join(TOOLS, "lune", "lune")
 RUNS = 9
 

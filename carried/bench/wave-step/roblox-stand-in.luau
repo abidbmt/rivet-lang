@@ -1,4 +1,4 @@
--- A stand-in for the Roblox names stage 1's game uses (sketch/stages/1-wave-step/step.rivet), so that
+-- A stand-in for the Roblox names stage 1's game uses (sketch/stages/1-wave-step/step.av), so that
 -- its Luau runs on Luau's command-line tool. It is the control flow frame's stand-in
 -- (sketch/04-flow/frame/slice/luau/roblox.luau), cut to what this game calls, with the game's
 -- services reached through `game:GetService` and Roblox's `Random` in place of the frame's `rand`.

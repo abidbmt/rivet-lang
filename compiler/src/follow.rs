@@ -1042,7 +1042,7 @@ fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> 
         // Roblox changes these, and says so through a signal.
         TExprKind::InputState(s, i) => return Some(ShowKey::Input(*s, *i)),
         // The clock moves every frame.
-        TExprKind::Static(path, _) if path == "rivet_now" => return Some(ShowKey::Clock),
+        TExprKind::Static(path, _) if path == "anvil_now" => return Some(ShowKey::Clock),
         _ => return None,
     };
     mk.contains(&k).then_some(k)

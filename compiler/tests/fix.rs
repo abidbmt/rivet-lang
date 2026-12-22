@@ -1,9 +1,9 @@
-//! `rivet fix` rewrites each form Rivet changed as Rivet writes it now, and
+//! `anvil fix` rewrites each form Anvil changed as Anvil writes it now, and
 //! once the game checks, each warning whose fix is sure: tests/fix/game
 //! holds every old form that has a fix and every such warning, across two
-//! files, and tests/fix/fixed what `rivet fix` makes of it, which checks
+//! files, and tests/fix/fixed what `anvil fix` makes of it, which checks
 //! with no error and no warning; game.out is what it prints.
-//! `RIVET_ACCEPT=1` writes fixed/ and game.out again.
+//! `ANVIL_ACCEPT=1` writes fixed/ and game.out again.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -14,18 +14,18 @@ fn here() -> PathBuf {
 
 /// A fresh copy of the game in a folder of its own, named `game` there.
 fn copy(tag: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!("rivet-fix-{tag}-{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("anvil-fix-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(base.join("game")).unwrap();
-    for name in ["main.rivet", "moves.rivet"] {
+    for name in ["main.av", "moves.av"] {
         std::fs::copy(here().join("game").join(name), base.join("game").join(name)).unwrap();
     }
     base
 }
 
-/// `rivet <args>` run in `base`: whether it passed, and what it printed.
-fn rivet(base: &Path, args: &[&str]) -> (bool, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+/// `anvil <args>` run in `base`: whether it passed, and what it printed.
+fn anvil(base: &Path, args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_anvil"))
         .args(args)
         .current_dir(base)
         .output()
@@ -42,16 +42,16 @@ fn read(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap_or_default()
 }
 
-/// What a file should hold: written there under `RIVET_ACCEPT`.
+/// What a file should hold: written there under `ANVIL_ACCEPT`.
 fn expect(path: &Path, have: &str) {
-    if std::env::var("RIVET_ACCEPT").is_ok() {
+    if std::env::var("ANVIL_ACCEPT").is_ok() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, have).unwrap();
     }
     assert_eq!(
         read(path),
         have,
-        "{}: RIVET_ACCEPT=1 cargo test --test fix",
+        "{}: ANVIL_ACCEPT=1 cargo test --test fix",
         path.display()
     );
 }
@@ -59,25 +59,25 @@ fn expect(path: &Path, have: &str) {
 #[test]
 fn every_old_form_is_rewritten() {
     let base = copy("game");
-    let (ok, out) = rivet(&base, &["check", "game"]);
+    let (ok, out) = anvil(&base, &["check", "game"]);
     assert!(!ok, "the old forms are errors:\n{out}");
 
-    let (ok, out) = rivet(&base, &["fix", "game"]);
+    let (ok, out) = anvil(&base, &["fix", "game"]);
     assert!(ok, "{out}");
     expect(&here().join("game.out"), &out);
-    for name in ["main.rivet", "moves.rivet"] {
+    for name in ["main.av", "moves.av"] {
         expect(
             &here().join("fixed").join(name),
             &read(&base.join("game").join(name)),
         );
     }
 
-    // What it wrote checks, in Rivet's layout, and has no old form left.
-    let (ok, out) = rivet(&base, &["check", "game"]);
+    // What it wrote checks, in Anvil's layout, and has no old form left.
+    let (ok, out) = anvil(&base, &["check", "game"]);
     assert!(ok, "{out}");
-    let (ok, out) = rivet(&base, &["fmt", "--check", "game"]);
+    let (ok, out) = anvil(&base, &["fmt", "--check", "game"]);
     assert!(ok, "{out}");
-    let (ok, out) = rivet(&base, &["fix", "game"]);
+    let (ok, out) = anvil(&base, &["fix", "game"]);
     assert!(ok, "{out}");
     assert_eq!(out, "nothing to rewrite\n");
     let _ = std::fs::remove_dir_all(&base);
@@ -89,13 +89,13 @@ fn every_old_form_is_rewritten() {
 #[test]
 fn one_file_of_a_game() {
     let base = copy("one");
-    let (ok, out) = rivet(&base, &["fix", "game/main.rivet"]);
+    let (ok, out) = anvil(&base, &["fix", "game/main.av"]);
     assert!(!ok, "{out}");
     assert!(
         out.starts_with(
-            "game/main.rivet:7:11: Write `on Garden.added`\n\
-             game/main.rivet:30:22: Write `coin_pack.buy()`\n\
-             game/main.rivet:53:13: Write `Step.cases`\n"
+            "game/main.av:7:11: Write `on Garden.added`\n\
+             game/main.av:30:22: Write `coin_pack.buy()`\n\
+             game/main.av:53:13: Write `Step.cases`\n"
         ),
         "{out}"
     );
@@ -107,15 +107,15 @@ fn one_file_of_a_game() {
     );
     assert!(out.ends_with("rewrote 3 old forms in 1 file\n"), "{out}");
     assert_eq!(
-        read(&base.join("game/main.rivet")),
-        read(&here().join("fixed/main.rivet"))
+        read(&base.join("game/main.av")),
+        read(&here().join("fixed/main.av"))
             .replace("a > b", "a >= b")
             .replace("math.lerp(low, high, 0.5)", "low + (high - low) * 0.5")
             .replace("[Step] = Step.cases", "[Step] = [.Walk, .Run, .Leap]")
     );
     assert_eq!(
-        read(&base.join("game/moves.rivet")),
-        read(&here().join("game/moves.rivet"))
+        read(&base.join("game/moves.av")),
+        read(&here().join("game/moves.av"))
     );
     let _ = std::fs::remove_dir_all(&base);
 }
@@ -123,23 +123,23 @@ fn one_file_of_a_game() {
 /// A file that is no game's, alone, and a folder of such files.
 #[test]
 fn a_file_alone() {
-    let base = std::env::temp_dir().join(format!("rivet-fix-alone-{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("anvil-fix-alone-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(base.join("walks")).unwrap();
     let old = "struct Countdown {\n    left: int\n\n    fn next(self) -> int? {\n        if self.left == 0 {\n            return nil\n        }\n\n        self.left -= 1\n        self.left + 1\n    }\n}\n\nfor n in Countdown(left: 3) {\n    print(n)\n}\n";
-    std::fs::write(base.join("walks/countdown.rivet"), old).unwrap();
-    let (ok, out) = rivet(&base, &["fix", "walks"]);
+    std::fs::write(base.join("walks/countdown.av"), old).unwrap();
+    let (ok, out) = anvil(&base, &["fix", "walks"]);
     assert!(ok, "{out}");
     assert_eq!(
         out,
-        "walks/countdown.rivet:1:17: Say `struct Countdown: Iterator`\n\
+        "walks/countdown.av:1:17: Say `struct Countdown: Iterator`\n\
          rewrote 1 old form in 1 file\n"
     );
     assert_eq!(
-        read(&base.join("walks/countdown.rivet")),
+        read(&base.join("walks/countdown.av")),
         old.replacen("Countdown {", "Countdown: Iterator {", 1)
     );
-    let (ok, out) = rivet(&base, &["check", "walks/countdown.rivet"]);
+    let (ok, out) = anvil(&base, &["check", "walks/countdown.av"]);
     assert!(ok, "{out}");
     let _ = std::fs::remove_dir_all(&base);
 }

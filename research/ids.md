@@ -1,17 +1,17 @@
 # Ids, units and amounts: every library in the collection for pain 66
 
-Read on 2026-12-15. Pain 66: "Ids, units and amounts are bare numbers and strings, so one passes for another: a user id for a place id, seconds for milliseconds" ([plan.md](../plan.md), rank 52 in [pains/ranking.md](pains/ranking.md)). Rivet has an answer for amounts: `type Coins: int`, a kind of its own ([decisions/2026-12-15-1407-a-type-of-its-own.md](../decisions/2026-12-15-1407-a-type-of-its-own.md)), which read Luau's RFCs 123 and 173, @rbxts/brand and @rbxts/timespan. And Rivet types a user id in Roblox's API as Roblox's `User`. This note reads every library in the collection that keeps a duration, a length, an angle or an id apart from a bare number, runs each on the same slips, and asks what is still missing.
+Read on 2026-12-15. Pain 66: "Ids, units and amounts are bare numbers and strings, so one passes for another: a user id for a place id, seconds for milliseconds" ([plan.md](../plan.md), rank 52 in [pains/ranking.md](pains/ranking.md)). Anvil has an answer for amounts: `type Coins: int`, a kind of its own ([decisions/2026-12-15-1407-a-type-of-its-own.md](../decisions/2026-12-15-1407-a-type-of-its-own.md)), which read Luau's RFCs 123 and 173, @rbxts/brand and @rbxts/timespan. And Anvil types a user id in Roblox's API as Roblox's `User`. This note reads every library in the collection that keeps a duration, a length, an angle or an id apart from a bare number, runs each on the same slips, and asks what is still missing.
 
 The answer first:
 
 - **Games convert by hand, and no game uses a library for it.** 15 of the 25 games write `math.rad` or `math.deg` (263 lines), 12 turn ids into strings by hand (77 lines), 9 read a number out of an Instance's name (53 lines). No project requires a brand or unit library but the library itself; no game brands a type.
 - **Two ways exist, and each fails a different slip.** A *brand* (@rbxts/brand, valibot's and rotype's `brand`, Luau's `number & { ... }`, jecs's and Alloy's table types) is a number only the checker tells apart: it costs nothing as it runs and stops a bare number where an id goes, and all but Luau's `number & { ... }` stop a place id where a user id goes; but every one tried also stops coins added to coins. A *value* (timespan, Lute's Duration, cldr's TimeSpan, Nevermore's MetricUnit) is a table that knows its unit: it stops milliseconds added to a duration as it runs, and costs 1.4 to 26 times a number on Roblox. Neither stops the slip in the pain's own words: a number of milliseconds handed to `TimeSpan.fromSeconds` or `time.duration.seconds` is taken as seconds, by every checker.
-- **Rivet's kinds already stop more than any of them, at the cost of a number.** Of seven slips, Rivet stops four: milliseconds added to seconds, a place id where a `UserId` goes, a place id where Roblox's `User` goes, coins added to gems. Coins added to coins compile, as they should. Rivet's Luau runs within the timer's noise of the same by hand, off and on Roblox.
-- **What Rivet misses is Roblox's own API.** A place id passed as a badge id compiles, since Roblox's ids other than the user's are plain `int`. A kind `Ms` handed to `task.wait` compiles, since a kind goes wherever its base does. `CFrame.Angles(0, 90, 0)` compiles: 90 radians, a turn of 116.6°. Two of Rivet's games declare their own `Degrees` and one writes its own `radians`.
-- **Roblox's `User` is half there, and Rivet leans on it.** On Roblox today, two `User` values of one id are equal but are two keys of a map; `User.fromId` takes an account's global id, a fraction, a negative number or a string without a word; and the `User` Roblox gives for global user 1 (`UserService:GetUserFromGlobalUserIdAsync(1)`) is not `User.fromId(1)`, and `GetNameFromUserIdAsync` doesn't know it ("Unknown user"), while it answers `User.fromId(1)` with "Roblox". Roblox's page says `fromId` takes a domain user id "above the global user ID range". Rivet's ports write `User.fromId(source.UserId)`, which works today by that accident.
-- **Rivet takes three asks:** Roblox's ids as kinds in Rivet's API (`PlaceId`, `BadgeId`, `AssetId` and the rest); Roblox's units as kinds that a plain number still fits (`Seconds` for `task.wait`, `Radians` for `CFrame.Angles`), so `Ms` and `Degrees` don't; and `User` checked where Roblox's own is loose: no `User` as a map key, `player.User` for `User.fromId(player.UserId)`.
+- **Anvil's kinds already stop more than any of them, at the cost of a number.** Of seven slips, Anvil stops four: milliseconds added to seconds, a place id where a `UserId` goes, a place id where Roblox's `User` goes, coins added to gems. Coins added to coins compile, as they should. Anvil's Luau runs within the timer's noise of the same by hand, off and on Roblox.
+- **What Anvil misses is Roblox's own API.** A place id passed as a badge id compiles, since Roblox's ids other than the user's are plain `int`. A kind `Ms` handed to `task.wait` compiles, since a kind goes wherever its base does. `CFrame.Angles(0, 90, 0)` compiles: 90 radians, a turn of 116.6°. Two of Anvil's games declare their own `Degrees` and one writes its own `radians`.
+- **Roblox's `User` is half there, and Anvil leans on it.** On Roblox today, two `User` values of one id are equal but are two keys of a map; `User.fromId` takes an account's global id, a fraction, a negative number or a string without a word; and the `User` Roblox gives for global user 1 (`UserService:GetUserFromGlobalUserIdAsync(1)`) is not `User.fromId(1)`, and `GetNameFromUserIdAsync` doesn't know it ("Unknown user"), while it answers `User.fromId(1)` with "Roblox". Roblox's page says `fromId` takes a domain user id "above the global user ID range". Anvil's ports write `User.fromId(source.UserId)`, which works today by that accident.
+- **Anvil takes three asks:** Roblox's ids as kinds in Anvil's API (`PlaceId`, `BadgeId`, `AssetId` and the rest); Roblox's units as kinds that a plain number still fits (`Seconds` for `task.wait`, `Radians` for `CFrame.Angles`), so `Ms` and `Degrees` don't; and `User` checked where Roblox's own is loose: no `User` as a map key, `player.User` for `User.fromId(player.UserId)`.
 
-How it was measured. The counts come from [scripts/ids.py](scripts/ids.py), run over the collection's clones (output in `research/out/ids.tsv`): code that is not a test, a fixture, a type file or an installed package, with comments taken out. The bug fixes are the 44 that [pains/fixes.py](pains/fixes.py) matched to pain 66, each read. The slips and costs are [bench/ids.sh](bench/ids.sh): what Rivet's compiler, TypeScript 5.5.3, luau-analyze 0.750 (both solvers) and Alloy say of the same slips, then [bench/ids.luau](bench/ids.luau) with each version in [bench/ids/](bench/ids/), off Roblox and as one Luau execution task on the test place ([bench/ids.out](bench/ids.out)); one call of each, 10,000 at a time, the middle of 5 rounds. Roblox's words are from creator-docs f1ece7c (2026-12-12): `reference/engine/datatypes/User.yaml` and `physics/units.md`.
+How it was measured. The counts come from [scripts/ids.py](scripts/ids.py), run over the collection's clones (output in `research/out/ids.tsv`): code that is not a test, a fixture, a type file or an installed package, with comments taken out. The bug fixes are the 44 that [pains/fixes.py](pains/fixes.py) matched to pain 66, each read. The slips and costs are [bench/ids.sh](bench/ids.sh): what Anvil's compiler, TypeScript 5.5.3, luau-analyze 0.750 (both solvers) and Alloy say of the same slips, then [bench/ids.luau](bench/ids.luau) with each version in [bench/ids/](bench/ids/), off Roblox and as one Luau execution task on the test place ([bench/ids.out](bench/ids.out)); one call of each, 10,000 at a time, the middle of 5 rounds. Roblox's words are from creator-docs f1ece7c (2026-12-12): `reference/engine/datatypes/User.yaml` and `physics/units.md`.
 
 ## What Roblox says
 
@@ -78,7 +78,7 @@ What each gave for the same questions (`ids.out`, the same off and on Roblox):
 
 | | 100 studs in metres | 10 studs/s in mph | 60 frames of 1/60 s | a second plus a bare 250 | user 1 as a map key twice |
 |---|---|---|---|---|---|
-| by hand, Rivet | 28 | 6.26 | 1 | 251 | one key |
+| by hand, Anvil | 28 | 6.26 | 1 | 251 | one key |
 | timespan | | | 1.02 | stops | |
 | Lute's Duration, rodeo | | | 0.99999996 | stops | |
 | Lute's Duration, Phoenix | | | 1 | stops | |
@@ -97,7 +97,7 @@ Two make a slip of their own. cldr's `TimeSpan.new(5)` is 5 ms and `TimeSpan.new
 
 The same slips, before they run (`ids.out`, "before it runs"):
 
-| Slip | By hand, Luau | Luau brand `number & {}` | jecs's or Alloy's table type | Lute's Duration | TypeScript brand | timespan | Rivet |
+| Slip | By hand, Luau | Luau brand `number & {}` | jecs's or Alloy's table type | Lute's Duration | TypeScript brand | timespan | Anvil |
 |---|---|---|---|---|---|---|---|
 | a place id where a user id goes | nothing | nothing | **error** (new solver) | | **error** | | **error** |
 | a bare number where a user id goes | nothing | **error** | **error** | | **error** | | **error** |
@@ -112,7 +112,7 @@ The same slips, before they run (`ids.out`, "before it runs"):
 
 The old solver catches less: Luau's brand idiom stops a bare number but neither a place id for a user id nor coins added to gems, the table type needs `read`, which it doesn't take, and it says nothing of Lute's Duration. The new solver too lets a place id pass for a user id through `number & { ... }`. rotype's `Brand` stops a bare number, but the place id passes, since its `Pipe` gives `any`; its `Flavor` lets a bare number in, as it means to. valibot's brand stops both. Alloy (`alloy flux`, through luau-lsp) stops the place id, the bare number and coins added to gems.
 
-"Coins added to coins" is the line between Rivet and every brand. A brand is a number and a table at once, or a table alone, so `+` has no meaning for it: TypeScript gives back a plain `number`, which no longer fits `Coins`, and Luau's checker has no `__add` for the table. Every sum is written `Coins(Coins.raw(a) + Coins.raw(b))`, or the brand is dropped. Rivet adds two of a kind into that kind, from timespan's arithmetic ([the decision](../decisions/2026-12-15-1407-a-type-of-its-own.md)).
+"Coins added to coins" is the line between Anvil and every brand. A brand is a number and a table at once, or a table alone, so `+` has no meaning for it: TypeScript gives back a plain `number`, which no longer fits `Coins`, and Luau's checker has no `__add` for the table. Every sum is written `Coins(Coins.raw(a) + Coins.raw(b))`, or the brand is dropped. Anvil adds two of a kind into that kind, from timespan's arithmetic ([the decision](../decisions/2026-12-15-1407-a-type-of-its-own.md)).
 
 jecs shows what the brand idiom costs to keep. Twelve commits between 2024-08-17 and 2025-08-29 changed its `Entity`: `number & { __T: T }`, `number & { __jecs_value: T }`, `number & { read __T: T }`, `number & { __DO_NOT_USE_OR_YOU_WILL_BE_FIRED: T }` and back, one of them "Improve types for SolverV2" (ec91a5d, 2024-11-10), until `{ __T: T }` alone (af09371, 2025-08-29).
 
@@ -123,7 +123,7 @@ On Roblox, one Luau execution task, µs a call and its multiple of the same by h
 | | make | add | compare | to ms | studs to metres | id, make | id, compare |
 |---|---|---|---|---|---|---|---|
 | by hand | 0.034 | 0.038 | 0.048 | 0.049 | 0.070 | 0.035 | 0.043 |
-| Rivet | 0.035 (1.0×) | 0.038 (1.0×) | 0.042 (0.9×) | 0.042 (0.9×) | 0.067 (1.0×) | 0.034 (1.0×) | 0.042 (1.0×) |
+| Anvil | 0.035 (1.0×) | 0.038 (1.0×) | 0.042 (0.9×) | 0.042 (0.9×) | 0.067 (1.0×) | 0.034 (1.0×) | 0.042 (1.0×) |
 | Nevermore's time | 0.037 (1.1×) | 0.127 (3.3×) | 0.041 (0.9×) | 0.091 (1.9×) | | | |
 | Lute's Duration, Phoenix | 0.152 (4.5×) | 0.190 (5.0×) | 0.119 (2.5×) | 0.071 (1.4×) | | | |
 | Lute's Duration, rodeo | 0.342 (10.1×) | 0.314 (8.3×) | 0.106 (2.2×) | 0.079 (1.6×) | | | |
@@ -136,13 +136,13 @@ On Roblox, one Luau execution task, µs a call and its multiple of the same by h
 | valibot | | | | | | 0.807 (23.1×) | 0.044 (1.0×) |
 | rotype | | | | | | 2.844 (81.3×) | 0.052 (1.2×) |
 
-A call through a function costs about 0.03 µs here, so Rivet's row is by hand's within the timer: Rivet writes a kind as the number it is. Off Roblox, interpreted and native, the order is the same and MetricUnit's add is 54 and 47 times by hand. A brand made with `make<UserId>()` is a call that returns its argument (1.6×); with a check, valibot's and rotype's, it is a parse. A duration made a value costs a table each make and each add: 0.3 to 0.45 µs for timespan and rodeo, under a thirty-thousandth of a frame, so speed decides little here; what decides is what each catches.
+A call through a function costs about 0.03 µs here, so Anvil's row is by hand's within the timer: Anvil writes a kind as the number it is. Off Roblox, interpreted and native, the order is the same and MetricUnit's add is 54 and 47 times by hand. A brand made with `make<UserId>()` is a call that returns its argument (1.6×); with a check, valibot's and rotype's, it is a parse. A duration made a value costs a table each make and each add: 0.3 to 0.45 µs for timespan and rodeo, under a thirty-thousandth of a frame, so speed decides little here; what decides is what each catches.
 
-## Rivet
+## Anvil
 
-What Rivet's compiler says of each slip added to [bench/ids.rivet](bench/ids.rivet) (`ids.out`):
+What Anvil's compiler says of each slip added to [bench/ids.av](bench/ids.av) (`ids.out`):
 
-```rivet
+```anvil
 type Seconds: number
 type UserId: int
 
@@ -159,7 +159,7 @@ error[kinds]: `+` on Seconds and int: one would pass for the other
 
 A place id where a `UserId` goes is `expected UserId, and this is int`, with `game.PlaceId as UserId` as the help; `Players.GetPlayerByUserId(game.PlaceId)` is `expected User, and this is int`; `coins + gems` is `` `+` on Coins and Gems: one would pass for the other ``. These say nothing:
 
-```rivet
+```anvil
 type Ms: number
 
 pub fn pause(delay: Ms) {
@@ -176,11 +176,11 @@ pub fn has_badge(player: Player) -> bool {
 }
 ```
 
-Rivet's own code shows the same gaps. Two of its games declare `type Degrees: number` ([fairground](../examples/fairground/rules.rivet), [fray](../examples/fray/moves.rivet)), and fairground writes `radians(turn: Degrees) -> number` itself; 13 of its example folders write `math.rad` by hand, 44 lines. Two ports and a conversion write `User.fromId(source.UserId)` and `User.fromId(user_id)` ([ports/vesteria-damage/damage.rivet](../ports/vesteria-damage/damage.rivet), [ports/simple-game/board.rivet](../ports/simple-game/board.rivet)): a global id where Roblox's page asks for a domain id. It works today because `GetNameFromUserIdAsync(User.fromId(1))` answers "Roblox", while the `User` Roblox itself gives for that account answers "Unknown user".
+Anvil's own code shows the same gaps. Two of its games declare `type Degrees: number` ([fairground](../examples/fairground/rules.av), [fray](../examples/fray/moves.av)), and fairground writes `radians(turn: Degrees) -> number` itself; 13 of its example folders write `math.rad` by hand, 44 lines. Two ports and a conversion write `User.fromId(source.UserId)` and `User.fromId(user_id)` ([ports/vesteria-damage/damage.av](../ports/vesteria-damage/damage.av), [ports/simple-game/board.av](../ports/simple-game/board.av)): a global id where Roblox's page asks for a domain id. It works today because `GetNameFromUserIdAsync(User.fromId(1))` answers "Roblox", while the `User` Roblox itself gives for that account answers "Unknown user".
 
-## What Rivet takes
+## What Anvil takes
 
-**Missing:** Roblox's ids and units in Rivet's API. Today `game.PlaceId`, a badge id, an asset id and a product id are all `int`; `task.wait` takes any `number`, a kind of milliseconds too; `CFrame.Angles` takes any `number`, 90 too. A map keyed by `User` compiles and misses on Roblox.
+**Missing:** Roblox's ids and units in Anvil's API. Today `game.PlaceId`, a badge id, an asset id and a product id are all `int`; `task.wait` takes any `number`, a kind of milliseconds too; `CFrame.Angles` takes any `number`, 90 too. A map keyed by `User` compiles and misses on Roblox.
 
 **Done:**
 
@@ -188,7 +188,7 @@ Rivet's own code shows the same gaps. Two of its games declare `type Degrees: nu
 - Roblox's units as kinds that a plain number fits but another kind doesn't: `Seconds` for `task.wait`, `task.delay`, `Debris:AddItem`, `TweenInfo`'s time and every other time in seconds; `Radians` for `CFrame.Angles`, `fromEulerAngles*`, `fromOrientation` and `math.sin`; `Ms` for `DateTime`'s milliseconds. So `task.wait(delay)` with `delay: Ms` is an error, fixed as any two kinds are, `(delay / 1000) as Seconds`, and `CFrame.Angles(0, turn, 0)` with `turn: Degrees` an error whose fix is `math.rad(turn)`. A number past 2π written out for radians warns, with `math.rad(90)` as the fix.
 - `User` where Roblox is loose: a map or set keyed by `User` is an error, keyed by its `Id` or `ToString()` instead; `User.fromId(x.UserId)` with `x` a `Player` is an error whose fix is `x.User`; a `UserId` (global) where Roblox takes a `User` compiles to the number Roblox takes today, so code written now keeps working when Roblox starts telling the two apart.
 
-**Proof:** the slips in [bench/ids.sh](bench/ids.sh) that say nothing today, `place-for-badge`, `ms-kind-to-wait` and `degrees-for-radians`, are errors, and a map keyed by `User` is one; `rivet fix` writes the fixes; Rivet's row in "What it costs" stays by hand's, since every kind is still its number in Luau. The ports keep printing what their originals print.
+**Proof:** the slips in [bench/ids.sh](bench/ids.sh) that say nothing today, `place-for-badge`, `ms-kind-to-wait` and `degrees-for-radians`, are errors, and a map keyed by `User` is one; `anvil fix` writes the fixes; Anvil's row in "What it costs" stays by hand's, since every kind is still its number in Luau. The ports keep printing what their originals print.
 
 ## Reliability
 
@@ -214,4 +214,4 @@ From [scripts/reliability.py](scripts/reliability.py) on the clones (2026-12-15)
 
 ## So
 
-A brand stops ids passing for each other and costs nothing, but it stops sums too. A value stops units mixing as it runs and costs a table, but it stops nothing before. Rivet's kinds already sit where neither does: checked before it runs, a number as it runs, and a sum of coins is coins. The pain left in Rivet is at its edge with Roblox: Roblox's ids other than a user's, its seconds and its radians are plain numbers in Rivet's API, and its `User` is new and looser than its page.
+A brand stops ids passing for each other and costs nothing, but it stops sums too. A value stops units mixing as it runs and costs a table, but it stops nothing before. Anvil's kinds already sit where neither does: checked before it runs, a number as it runs, and a sum of coins is coins. The pain left in Anvil is at its edge with Roblox: Roblox's ids other than a user's, its seconds and its radians are plain numbers in Anvil's API, and its `User` is new and looser than its page.

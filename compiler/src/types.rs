@@ -1,4 +1,4 @@
-//! Rivet's types. Each is stored once and named by a `TypeId`, so comparing
+//! Anvil's types. Each is stored once and named by a `TypeId`, so comparing
 //! two types is comparing two numbers.
 
 use std::collections::HashMap;
@@ -26,7 +26,7 @@ pub enum Ty {
     String,
     /// The type of `nil` before it meets an optional type.
     Nil,
-    /// A Roblox value Rivet cannot type yet.
+    /// A Roblox value Anvil cannot type yet.
     Any,
     /// Luau's `buffer`: bytes read and written at offsets, made by
     /// `buffer.create` and `buffer.fromstring`.
@@ -38,7 +38,7 @@ pub enum Ty {
     /// every client (Roblox's server time), in seconds since 1970. In Luau a
     /// number; `Moment.now()` reads `workspace:GetServerTimeNow()`.
     Moment,
-    /// `Rich`: text with Roblox's rich text tags, checked as Rivet compiles.
+    /// `Rich`: text with Roblox's rich text tags, checked as Anvil compiles.
     /// In Luau a string; a label given one shows its tags (`RichText`).
     Rich,
     Optional(TypeId),
@@ -51,13 +51,13 @@ pub enum Ty {
     /// `block(Player, Lifetime)`: lines a call is given after it, `f() |a, b|
     /// { ... }`, which run as an `on` block does: they can wait, a stop in
     /// them ends that run alone, and they give back nothing. In Luau a
-    /// function through `rivet_thread`.
+    /// function through `anvil_thread`.
     Block(Vec<TypeId>),
     /// A struct, with the types in its type parameters' places: none for a
     /// struct that takes none, `[int]` for `Signal[int]`, and its own
     /// parameters inside it, `Signal[T]`.
     Struct(StructId, Vec<TypeId>),
-    /// A Rivet enum: one of its cases, each with its own values; with type
+    /// An Anvil enum: one of its cases, each with its own values; with type
     /// arguments as a struct has.
     OwnEnum(EnumId, Vec<TypeId>),
     /// A Roblox class, by its index in the API.
@@ -80,7 +80,7 @@ pub enum Ty {
     /// any count of `any` values follows them (`BindableEvent.Event`).
     Signal(Vec<TypeId>, bool),
     /// `Result[T, E]`: a value, or what went wrong. In Luau an `Ok` is its
-    /// value itself and an `Err` a table `{rivet_err, e}`.
+    /// value itself and an `Err` a table `{anvil_err, e}`.
     Result(TypeId, TypeId),
     /// A generic function's type parameter, `T` in `fn first[T](...)`, by
     /// its index in `Types::param_names`. Inside the function it is a type
@@ -99,7 +99,7 @@ pub struct Types {
     ids: HashMap<Ty, TypeId>,
     /// Struct names, for messages.
     pub struct_names: Vec<String>,
-    /// Rivet enum names, for messages.
+    /// Anvil enum names, for messages.
     pub enum_names: Vec<String>,
     /// Type parameters' names, for messages.
     pub param_names: Vec<String>,
@@ -285,7 +285,7 @@ impl Types {
         }
     }
 
-    /// The type as Rivet writes it, for messages.
+    /// The type as Anvil writes it, for messages.
     pub fn name(&self, id: TypeId) -> String {
         let api = api();
         match self.get(id) {

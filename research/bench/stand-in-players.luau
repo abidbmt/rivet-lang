@@ -11,7 +11,7 @@
 -- (c) 2023 PysephRBX), as bench/targets/snapshot/remote-stand-in.luau ports it: 9 bytes a call (14
 -- from a client), and each value by its kind; on Roblox a buffer of 100 bytes or more is weighed as
 -- zstd packs it.
-local rivet_bench = {
+local anvil_bench = {
 	weighing = false, -- when on, every send is weighed and kept; when off, only counted
 	calls = 0, -- sends to clients, counted always
 	tally = {}, -- [player] = { calls, bytes }, while weighing
@@ -19,9 +19,9 @@ local rivet_bench = {
 	cast = { calls = 0, bytes = 0 }, -- what clients sent, while weighing
 	remotes = {}, -- [name] = the stand-in remote
 }
-local rivet_bench_typeof = typeof
-local rivet_bench_roblox_instance = Instance
-local rivet_bench_game = game
+local anvil_bench_typeof = typeof
+local anvil_bench_roblox_instance = Instance
+local anvil_bench_game = game
 
 do
 	local function vlq(start: number, length: number): number
@@ -30,7 +30,7 @@ do
 	-- A userdata here is Blink's own stand-in for nil (`newproxy()`), weighed as nil.
 	local fixed = { ["nil"] = 0, userdata = 0, boolean = 1, number = 8, Vector3 = 12, vector = 12, EnumItem = 4 }
 	local function size(value: any, seen: { [any]: boolean }): number
-		local kind = rivet_bench_typeof(value)
+		local kind = anvil_bench_typeof(value)
 		if fixed[kind] then
 			return fixed[kind]
 		elseif kind == "string" then
@@ -40,7 +40,7 @@ do
 			if buffer.len(value) < 100 or __standin then
 				return raw
 			end
-			local packed = rivet_bench_game:GetService("EncodingService"):CompressBuffer(value, Enum.CompressionAlgorithm.Zstd, 0)
+			local packed = anvil_bench_game:GetService("EncodingService"):CompressBuffer(value, Enum.CompressionAlgorithm.Zstd, 0)
 			return vlq(1, buffer.len(packed)) + buffer.len(packed)
 		elseif kind == "table" then
 			if seen[value] then
@@ -61,7 +61,7 @@ do
 		error(`the stand-in cannot weigh a {kind}`)
 	end
 	-- The bytes of one remote call carrying these values.
-	function rivet_bench.weigh(from_client: boolean, ...): number
+	function anvil_bench.weigh(from_client: boolean, ...): number
 		local total, seen = 9 + (if from_client then 5 else 0), {}
 		for i = 1, select("#", ...) do
 			total += size((select(i, ...)), seen) + 1
@@ -70,7 +70,7 @@ do
 	end
 end
 
-local function rivet_bench_signal()
+local function anvil_bench_signal()
 	local handlers = {}
 	local signal = { handlers = handlers }
 	function signal.Connect(_, f)
@@ -104,26 +104,26 @@ local function rivet_bench_signal()
 end
 
 -- Children by parent, for the stand-in's own objects and anything they are parented to.
-local rivet_bench_children = setmetatable({}, { __mode = "k" })
-local function rivet_bench_child_of(parent: any, name: string)
-	local children = rivet_bench_children[parent]
+local anvil_bench_children = setmetatable({}, { __mode = "k" })
+local function anvil_bench_child_of(parent: any, name: string)
+	local children = anvil_bench_children[parent]
 	return children and children[name]
 end
 
-local rivet_bench_storage = { Name = "ReplicatedStorage", ClassName = "ReplicatedStorage" }
-local rivet_bench_players_list = {}
-local rivet_bench_players = {
+local anvil_bench_storage = { Name = "ReplicatedStorage", ClassName = "ReplicatedStorage" }
+local anvil_bench_players_list = {}
+local anvil_bench_players = {
 	Name = "Players",
 	ClassName = "Players",
-	PlayerAdded = rivet_bench_signal(),
-	PlayerRemoving = rivet_bench_signal(),
+	PlayerAdded = anvil_bench_signal(),
+	PlayerRemoving = anvil_bench_signal(),
 	LocalPlayer = nil,
 }
-function rivet_bench_players.GetPlayers()
-	return table.clone(rivet_bench_players_list)
+function anvil_bench_players.GetPlayers()
+	return table.clone(anvil_bench_players_list)
 end
-function rivet_bench_players.GetPlayerFromCharacter(_, character)
-	for _, player in rivet_bench_players_list do
+function anvil_bench_players.GetPlayerFromCharacter(_, character)
+	for _, player in anvil_bench_players_list do
 		if player.Character == character then
 			return player
 		end
@@ -131,98 +131,98 @@ function rivet_bench_players.GetPlayerFromCharacter(_, character)
 	return nil
 end
 
-local rivet_bench_player_meta = { __type = "Instance" }
-local rivet_bench_remote_meta
-local rivet_bench_player_methods = {}
-rivet_bench_player_meta.__index = rivet_bench_player_methods
-rivet_bench_player_meta.__tostring = function(p)
+local anvil_bench_player_meta = { __type = "Instance" }
+local anvil_bench_remote_meta
+local anvil_bench_player_methods = {}
+anvil_bench_player_meta.__index = anvil_bench_player_methods
+anvil_bench_player_meta.__tostring = function(p)
 	return p.Name
 end
-function rivet_bench_player_methods.IsA(_, class: string)
+function anvil_bench_player_methods.IsA(_, class: string)
 	return class == "Player" or class == "Instance"
 end
-function rivet_bench_player_methods.IsDescendantOf(p, other)
-	return other == rivet_bench_players and table.find(rivet_bench_players_list, p) ~= nil
+function anvil_bench_player_methods.IsDescendantOf(p, other)
+	return other == anvil_bench_players and table.find(anvil_bench_players_list, p) ~= nil
 end
-function rivet_bench_player_methods.GetFullName(p)
+function anvil_bench_player_methods.GetFullName(p)
 	return "Players." .. p.Name
 end
 
 local function typeof(value: any): string
-	local meta = rivet_bench_typeof(value) == "table" and getmetatable(value)
-	if meta == rivet_bench_player_meta or meta == rivet_bench_remote_meta then
+	local meta = anvil_bench_typeof(value) == "table" and getmetatable(value)
+	if meta == anvil_bench_player_meta or meta == anvil_bench_remote_meta then
 		return "Instance"
 	end
-	return rivet_bench_typeof(value)
+	return anvil_bench_typeof(value)
 end
 
 -- What the server fires: counted, and weighed per player while weighing.
-local function rivet_bench_send(remote, player, ...)
-	rivet_bench.calls += 1
-	if not rivet_bench.weighing then
+local function anvil_bench_send(remote, player, ...)
+	anvil_bench.calls += 1
+	if not anvil_bench.weighing then
 		return
 	end
-	local tally = rivet_bench.tally[player]
+	local tally = anvil_bench.tally[player]
 	if not tally then
 		tally = { calls = 0, bytes = 0 }
-		rivet_bench.tally[player] = tally
+		anvil_bench.tally[player] = tally
 	end
 	tally.calls += 1
-	tally.bytes += rivet_bench.weigh(false, ...)
-	local kept = rivet_bench.kept[player]
+	tally.bytes += anvil_bench.weigh(false, ...)
+	local kept = anvil_bench.kept[player]
 	if not kept then
 		kept = {}
-		rivet_bench.kept[player] = kept
+		anvil_bench.kept[player] = kept
 	end
 	table.insert(kept, { remote.Name, table.pack(...) })
 end
 
 -- The stand-in's own objects: remotes and folders. Setting Parent files the object under its parent,
 -- and a remote by its name, for the bench to find.
-local rivet_bench_object_meta = {
+local anvil_bench_object_meta = {
 	__type = "Instance",
 	__index = function(self, key)
 		if key == "Parent" then
 			return nil
 		end
-		return rivet_bench_child_of(self, key) or error(`{key} is not a valid member of {rawget(self, "Name")}`, 2)
+		return anvil_bench_child_of(self, key) or error(`{key} is not a valid member of {rawget(self, "Name")}`, 2)
 	end,
 	__newindex = function(self, key, value)
 		if key == "Parent" and value ~= nil then
-			local children = rivet_bench_children[value]
+			local children = anvil_bench_children[value]
 			if not children then
 				children = {}
-				rivet_bench_children[value] = children
+				anvil_bench_children[value] = children
 			end
 			children[rawget(self, "Name")] = self
 			if rawget(self, "ClassName") ~= "Folder" then
-				rivet_bench.remotes[rawget(self, "Name")] = self
+				anvil_bench.remotes[rawget(self, "Name")] = self
 			end
 		end
 		rawset(self, key, value)
 	end,
 }
-rivet_bench_remote_meta = rivet_bench_object_meta
+anvil_bench_remote_meta = anvil_bench_object_meta
 
 -- A Folder is the stand-in's, to hold remotes, unless the bench asks for Roblox's own
--- (rivet_bench.real_folders), for a library that parents real Instances to its folder.
-local function rivet_bench_new(class: string)
-	if class == "Folder" and rivet_bench.real_folders then
-		return rivet_bench_roblox_instance.new(class)
+-- (anvil_bench.real_folders), for a library that parents real Instances to its folder.
+local function anvil_bench_new(class: string)
+	if class == "Folder" and anvil_bench.real_folders then
+		return anvil_bench_roblox_instance.new(class)
 	end
 	if class ~= "RemoteEvent" and class ~= "UnreliableRemoteEvent" and class ~= "RemoteFunction" and class ~= "Folder" then
-		return rivet_bench_roblox_instance.new(class)
+		return anvil_bench_roblox_instance.new(class)
 	end
 	local object = { Name = class, ClassName = class, attributes = {} }
 	if class == "RemoteEvent" or class == "UnreliableRemoteEvent" then
-		object.OnServerEvent = rivet_bench_signal()
-		object.OnClientEvent = rivet_bench_signal()
+		object.OnServerEvent = anvil_bench_signal()
+		object.OnClientEvent = anvil_bench_signal()
 		function object.FireClient(self, player, ...)
-			rivet_bench_send(self, player, ...)
+			anvil_bench_send(self, player, ...)
 		end
 		function object.FireAllClients(self, ...)
-			for _, player in rivet_bench_players_list do
-				rivet_bench_send(self, player, ...)
+			for _, player in anvil_bench_players_list do
+				anvil_bench_send(self, player, ...)
 			end
 		end
 	end
@@ -236,52 +236,52 @@ local function rivet_bench_new(class: string)
 		return self.attributes[name]
 	end
 	function object.FindFirstChild(self, name: string)
-		return rivet_bench_child_of(self, name)
+		return anvil_bench_child_of(self, name)
 	end
 	function object.WaitForChild(self, name: string)
-		return rivet_bench_child_of(self, name) or error(`the stand-in has no {name} in {self.Name}`)
+		return anvil_bench_child_of(self, name) or error(`the stand-in has no {name} in {self.Name}`)
 	end
 	function object.GetChildren(self)
 		local list = {}
-		for _, child in rivet_bench_children[self] or {} do
+		for _, child in anvil_bench_children[self] or {} do
 			table.insert(list, child)
 		end
 		return list
 	end
-	object.ChildAdded = rivet_bench_signal()
+	object.ChildAdded = anvil_bench_signal()
 	function object.Destroy() end
-	return setmetatable(object, rivet_bench_object_meta)
+	return setmetatable(object, anvil_bench_object_meta)
 end
-local Instance = { new = rivet_bench_new }
+local Instance = { new = anvil_bench_new }
 
-function rivet_bench_storage.FindFirstChild(self, name: string)
-	return rivet_bench_child_of(self, name)
+function anvil_bench_storage.FindFirstChild(self, name: string)
+	return anvil_bench_child_of(self, name)
 end
-function rivet_bench_storage.WaitForChild(self, name: string)
-	return rivet_bench_child_of(self, name) or error(`the stand-in has no {name} in ReplicatedStorage`)
+function anvil_bench_storage.WaitForChild(self, name: string)
+	return anvil_bench_child_of(self, name) or error(`the stand-in has no {name} in ReplicatedStorage`)
 end
-function rivet_bench_storage.GetChildren(self)
+function anvil_bench_storage.GetChildren(self)
 	local list = {}
-	for _, child in rivet_bench_children[self] or {} do
+	for _, child in anvil_bench_children[self] or {} do
 		table.insert(list, child)
 	end
 	return list
 end
-setmetatable(rivet_bench_storage, {
+setmetatable(anvil_bench_storage, {
 	__index = function(self, key)
-		return rivet_bench_child_of(self, key) or error(`{key} is not a valid member of ReplicatedStorage`, 2)
+		return anvil_bench_child_of(self, key) or error(`{key} is not a valid member of ReplicatedStorage`, 2)
 	end,
 })
 -- Puts something under ReplicatedStorage, as Rojo would have it, for a library that looks there.
-function rivet_bench.adopt(name: string, object: any)
-	local children = rivet_bench_children[rivet_bench_storage] or {}
-	rivet_bench_children[rivet_bench_storage] = children
+function anvil_bench.adopt(name: string, object: any)
+	local children = anvil_bench_children[anvil_bench_storage] or {}
+	anvil_bench_children[anvil_bench_storage] = children
 	children[name] = object
 end
 
 -- A server, and running; frames pass when the bench fires Heartbeat.
-local rivet_bench_run_service = setmetatable({
-	Heartbeat = rivet_bench_signal(),
+local anvil_bench_run_service = setmetatable({
+	Heartbeat = anvil_bench_signal(),
 	IsServer = function()
 		return true
 	end,
@@ -294,18 +294,18 @@ local rivet_bench_run_service = setmetatable({
 	IsStudio = function()
 		return false
 	end,
-}, { __index = rivet_bench_game:GetService("RunService") })
+}, { __index = anvil_bench_game:GetService("RunService") })
 
 -- Off Roblox, tags as a server keeps them, for a library that watches a tag.
-local rivet_bench_collection = nil
+local anvil_bench_collection = nil
 if __standin then
 	local tagged = {}
 	local added, removed = {}, {}
 	local function on(list, tag)
-		list[tag] = list[tag] or rivet_bench_signal()
+		list[tag] = list[tag] or anvil_bench_signal()
 		return list[tag]
 	end
-	rivet_bench_collection = {
+	anvil_bench_collection = {
 		AddTag = function(_, instance, tag)
 			tagged[tag] = tagged[tag] or {}
 			if not tagged[tag][instance] then
@@ -340,28 +340,28 @@ end
 
 local game = setmetatable({
 	GetService = function(_, name: string)
-		if name == "CollectionService" and rivet_bench_collection then
-			return rivet_bench_collection
+		if name == "CollectionService" and anvil_bench_collection then
+			return anvil_bench_collection
 		elseif name == "ReplicatedStorage" then
-			return rivet_bench_storage
+			return anvil_bench_storage
 		elseif name == "Players" then
-			return rivet_bench_players
+			return anvil_bench_players
 		elseif name == "RunService" then
-			return rivet_bench_run_service
+			return anvil_bench_run_service
 		end
-		return rivet_bench_game:GetService(name)
+		return anvil_bench_game:GetService(name)
 	end,
 }, {
 	__index = function(_, key: string)
 		if key == "ReplicatedStorage" then
-			return rivet_bench_storage
+			return anvil_bench_storage
 		elseif key == "Players" then
-			return rivet_bench_players
+			return anvil_bench_players
 		end
-		local value = rivet_bench_game[key]
+		local value = anvil_bench_game[key]
 		if type(value) == "function" then
 			return function(_, ...)
-				return value(rivet_bench_game, ...)
+				return value(anvil_bench_game, ...)
 			end
 		end
 		return value
@@ -370,71 +370,71 @@ local game = setmetatable({
 
 -- task.defer is the bench's: what a library defers waits until the bench runs it at the end of the
 -- moment, with no frame passing, on Roblox as off it. The rest of `task` is the engine's.
-local rivet_bench_task = task
-local rivet_bench_deferred = {}
+local anvil_bench_task = task
+local anvil_bench_deferred = {}
 local task = setmetatable({
 	defer = function(f, ...)
 		local thread = if type(f) == "thread" then f else coroutine.create(f)
-		table.insert(rivet_bench_deferred, { thread, table.pack(...) })
+		table.insert(anvil_bench_deferred, { thread, table.pack(...) })
 		return thread
 	end,
-}, { __index = rivet_bench_task })
+}, { __index = anvil_bench_task })
 -- Runs what was deferred, and what that defers, 80 deep at most, as Roblox allows.
-function rivet_bench.drain()
+function anvil_bench.drain()
 	local depth = 0
-	while #rivet_bench_deferred > 0 do
+	while #anvil_bench_deferred > 0 do
 		depth += 1
 		if depth > 80 then
 			error("deferred work nested more than 80 deep")
 		end
-		local batch = rivet_bench_deferred
-		rivet_bench_deferred = {}
+		local batch = anvil_bench_deferred
+		anvil_bench_deferred = {}
 		for _, d in batch do
-			rivet_bench_task.spawn(d[1], table.unpack(d[2], 1, d[2].n))
+			anvil_bench_task.spawn(d[1], table.unpack(d[2], 1, d[2].n))
 		end
 	end
 end
 
 -- A player joins: they are in Players, then PlayerAdded fires.
-function rivet_bench.join(name: string, id: number)
-	local player = setmetatable({ Name = name, DisplayName = name, UserId = id }, rivet_bench_player_meta)
-	table.insert(rivet_bench_players_list, player)
-	rivet_bench_players.PlayerAdded:Fire(player)
+function anvil_bench.join(name: string, id: number)
+	local player = setmetatable({ Name = name, DisplayName = name, UserId = id }, anvil_bench_player_meta)
+	table.insert(anvil_bench_players_list, player)
+	anvil_bench_players.PlayerAdded:Fire(player)
 	return player
 end
 
 -- A player's client sends on a remote, by its name: weighed while weighing, then the server's
 -- handlers run with the player first.
-function rivet_bench.fire_server(name: string, player: any, ...)
-	local remote = rivet_bench.remotes[name] or error(`the stand-in has no remote {name}`)
-	if rivet_bench.weighing then
-		rivet_bench.cast.calls += 1
-		rivet_bench.cast.bytes += rivet_bench.weigh(true, ...)
+function anvil_bench.fire_server(name: string, player: any, ...)
+	local remote = anvil_bench.remotes[name] or error(`the stand-in has no remote {name}`)
+	if anvil_bench.weighing then
+		anvil_bench.cast.calls += 1
+		anvil_bench.cast.bytes += anvil_bench.weigh(true, ...)
 	end
 	remote.OnServerEvent:Fire(player, ...)
 end
 
 -- A player's client invokes a RemoteFunction; the answer is a send to that player.
-function rivet_bench.invoke_server(name: string, player: any, ...)
-	local remote = rivet_bench.remotes[name] or error(`the stand-in has no remote {name}`)
-	if rivet_bench.weighing then
-		rivet_bench.cast.calls += 1
-		rivet_bench.cast.bytes += rivet_bench.weigh(true, ...)
+function anvil_bench.invoke_server(name: string, player: any, ...)
+	local remote = anvil_bench.remotes[name] or error(`the stand-in has no remote {name}`)
+	if anvil_bench.weighing then
+		anvil_bench.cast.calls += 1
+		anvil_bench.cast.bytes += anvil_bench.weigh(true, ...)
 	end
 	local answer = table.pack(remote.OnServerInvoke(player, ...))
-	rivet_bench_send(remote, player, table.unpack(answer, 1, answer.n))
+	anvil_bench_send(remote, player, table.unpack(answer, 1, answer.n))
 	return table.unpack(answer, 1, answer.n)
 end
 
 -- A frame: RunService.Heartbeat fires, with a sixtieth of a second unless told otherwise.
-function rivet_bench.heartbeat(dt: number?)
-	rivet_bench_run_service.Heartbeat:Fire(dt or 1 / 60)
+function anvil_bench.heartbeat(dt: number?)
+	anvil_bench_run_service.Heartbeat:Fire(dt or 1 / 60)
 end
 
 -- Starts weighing afresh, or stops.
-function rivet_bench.weigh_from_now(on: boolean)
-	rivet_bench.weighing = on
-	rivet_bench.tally = {}
-	rivet_bench.kept = {}
-	rivet_bench.cast = { calls = 0, bytes = 0 }
+function anvil_bench.weigh_from_now(on: boolean)
+	anvil_bench.weighing = on
+	anvil_bench.tally = {}
+	anvil_bench.kept = {}
+	anvil_bench.cast = { calls = 0, bytes = 0 }
 end

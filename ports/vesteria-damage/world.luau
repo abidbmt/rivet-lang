@@ -2,7 +2,7 @@
 -- remotes and bindables Vesteria's network module made, the weapons' asset folders and the animations the
 -- damage manager measures when it starts. Read after roblox.luau. The players' and monsters' numbers that
 -- live in Vesteria's other modules (stats, equipment, abilities) are in modules.luau for the original and in
--- vesteria.rivet for the port, the same numbers in each.
+-- vesteria.av for the port, the same numbers in each.
 
 game.PlaceId = 2103419922   -- the arena place, where a kill levels the killer up (manager_damage.lua line 263)
 

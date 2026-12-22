@@ -1,28 +1,28 @@
 #!/bin/sh
 # Pain 4, cases with data: runs research/bench/cases.luau off Roblox, interpreted (-O2) and native
 # (--codegen -O2), and with ROBLOX=1 on Roblox too. Before it, what each checker says of the two
-# mistakes: Rivet's compiler on cases.rivet with them made; luau-analyze, both solvers, on the
+# mistakes: Anvil's compiler on cases.av with them made; luau-analyze, both solvers, on the
 # files in checks-luau/cases/; TypeScript on checks-ts/shapes (checks-ts.sh).
 #   ROBLOX=1 sh research/bench/cases.sh > research/bench/cases.out
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
-L=${RIVET_LUAU:-luau}
-A=${RIVET_LUAU_ANALYZE:-$(dirname "$L")/luau-analyze}
+L=${ANVIL_LUAU:-luau}
+A=${ANVIL_LUAU_ANALYZE:-$(dirname "$L")/luau-analyze}
 REPOS=${REPOS:-/tmp/rc/repos}
-T=${TMPDIR:-/tmp}/rivet-bench/cases
+T=${TMPDIR:-/tmp}/anvil-bench/cases
 mkdir -p "$T"
 specs=$(awk '$1 == "cases" { for (i = 2; i <= NF; i++) print $i }' "$here/mounts.txt" | sed "s|=|=$REPOS/|")
-rivet="$root/compiler/target/release/rivet"
+anvil="$root/compiler/target/release/anvil"
 (cd "$root/compiler" && cargo build --release -q)
 echo "Luau $(head -1 "$root/tools/luau-version"), $(date -u +%F), $(nproc) cores, a shared cloud machine"
 
-echo "== Rivet's compiler, on cases.rivet with each mistake made"
-sed 's/^    Empty$/    Empty\n    Tri(b: number, h: number)/' "$here/cases.rivet" > "$T/missing.rivet"
-sed 's/^        Circle(r) =>/        Circel(r) =>/' "$here/cases.rivet" > "$T/typo.rivet"
+echo "== Anvil's compiler, on cases.av with each mistake made"
+sed 's/^    Empty$/    Empty\n    Tri(b: number, h: number)/' "$here/cases.av" > "$T/missing.av"
+sed 's/^        Circle(r) =>/        Circel(r) =>/' "$here/cases.av" > "$T/typo.av"
 for m in missing typo; do
-  echo "rivet | $m |"
-  (cd "$T" && "$rivet" luau "$m.rivet" 2>&1 >/dev/null) | sed 's/^/  /' || true
+  echo "anvil | $m |"
+  (cd "$T" && "$anvil" luau "$m.av" 2>&1 >/dev/null) | sed 's/^/  /' || true
 done
 
 echo "== luau-analyze, on checks-luau/cases/"
@@ -42,10 +42,10 @@ echo "== TypeScript, on checks-ts/shapes"
 sh "$here/checks-ts.sh" shapes
 
 echo "== interpreted, -O2"
-(cd "$root/compiler" && cargo run --release -q -- luau "$here/cases.rivet") |
-  grep -v '^print(shapes' | sed 's/^return nil$/return shapes/' > "$T/rivet-shapes.luau"
-grep -q '^return shapes$' "$T/rivet-shapes.luau" || { echo "cases.sh: no shapes in the compiled program"; exit 1; }
-specs="$specs RivetShapes=$T/rivet-shapes.luau"
+(cd "$root/compiler" && cargo run --release -q -- luau "$here/cases.av") |
+  grep -v '^print(shapes' | sed 's/^return nil$/return shapes/' > "$T/anvil-shapes.luau"
+grep -q '^return shapes$' "$T/anvil-shapes.luau" || { echo "cases.sh: no shapes in the compiled program"; exit 1; }
+specs="$specs AnvilShapes=$T/anvil-shapes.luau"
 python3 "$here/bundle.py" "$T/all.luau" "$here/cases.luau" $specs
 $L -O2 "$T/all.luau"
 echo "== native, --codegen -O2"

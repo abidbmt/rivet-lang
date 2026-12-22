@@ -3,7 +3,7 @@
 
     python3 research/bench/aim-probe.py > research/bench/aim-probe.out
 
-Writes /tmp/aim-probe.luau: Rivet's INPUT_AIM, as compiler/src/runtime.rs holds
+Writes /tmp/aim-probe.luau: Anvil's INPUT_AIM, as compiler/src/runtime.rs holds
 it, with a probe after it, and runs it as a Luau execution task in the test
 place (tools/roblox-run.py). A server has no player and no screen, so the probe
 asks what a server can answer: the names and enums the code uses, a tap's press
@@ -27,7 +27,7 @@ local function say(...)
 	end
 	table.insert(said, table.concat(parts, " "))
 end
-local function rivet_touch_button() end
+local function anvil_touch_button() end
 '''
 
 PROBE = r'''
@@ -58,8 +58,8 @@ key.KeyCode = Enum.KeyCode.MouseLeftButton
 key.Parent = action
 context.Parent = game:GetService("ReplicatedStorage")
 
-local ok, out = pcall(rivet_aims, context, { throw = action }, { { "throw", nil } })
-say("rivet_aims", ok, ok and "" or out)
+local ok, out = pcall(anvil_aims, context, { throw = action }, { { "throw", nil } })
+say("anvil_aims", ok, ok and "" or out)
 local got = {}
 if ok then
 	out.throw:Connect(function(where)
@@ -73,7 +73,7 @@ say("tap binding", action:FindFirstChild("Tap"), action:FindFirstChild("Tap") an
 local size = camera.ViewportSize
 local ray = camera:ScreenPointToRay(size.X / 2, size.Y / 2)
 say("ray", ray.Origin, ray.Direction)
-rivet_aim_taps[action] = { rivet_aim_through(ray), os.clock() }
+anvil_aim_taps[action] = { anvil_aim_through(ray), os.clock() }
 local fired = { pcall(function()
 	action.Tap:Fire(true)
 	action.Tap:Fire(false)
@@ -86,16 +86,16 @@ for _, w in got do
 end
 
 -- Through the middle of the screen, as a gamepad aims.
-local now = rivet_aim_now()
+local now = anvil_aim_now()
 say("now", now.at, now.part and now.part.Name)
 
 -- At the sky: the ray's end, 1,000 studs out, and no part.
 camera.CFrame = CFrame.lookAt(Vector3.new(0, 20, 40), Vector3.new(0, 1000, 40))
-local sky = rivet_aim_through(camera:ViewportPointToRay(size.X / 2, size.Y / 2))
+local sky = anvil_aim_through(camera:ViewportPointToRay(size.X / 2, size.Y / 2))
 say("sky", sky.at, sky.part, (sky.at - camera.CFrame.Position).Magnitude)
 
 task.wait(0.2)
-say("dot", rivet_aim_dotted)
+say("dot", anvil_aim_dotted)
 wall:Destroy()
 context:Destroy()
 print(table.concat(said, "\n"))

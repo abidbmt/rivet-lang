@@ -1,8 +1,8 @@
-made-until-by-hand.rivet:10:9: warning: `glow` is destroyed by hand when `lit` ends
+made-until-by-hand.av:10:9: warning: `glow` is destroyed by hand when `lit` ends
   10 |         glow.Destroy()
      |         ^^^^^^^^^^^^^^
     help: write `until lit` after the Instance made, `let glow = PointLight(...) until lit`, and take this line out
-made-until-by-hand.rivet:19:9: warning: `spark` is destroyed by hand when `round` ends
+made-until-by-hand.av:19:9: warning: `spark` is destroyed by hand when `round` ends
   19 |         spark.Destroy()
      |         ^^^^^^^^^^^^^^^
     help: write `until round` after the Instance made, `let spark = Sparkles(...) until round`, and take this line out

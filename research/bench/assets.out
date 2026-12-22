@@ -1,6 +1,6 @@
 Luau 0.750, 2026-12-15, 4 cores, a shared cloud machine
 == interpreted, -O2
-by name | by hand, and Rivet's `Image` field | 0.0232 us | rbxassetid://14884183308
+by name | by hand, and Anvil's `Image` field | 0.0232 us | rbxassetid://14884183308
 by name | Tarmac, nested (slither) | 0.0426 us | rbxassetid://14884183308
 by name | Tarmac, flat (Lydie's icons) | 0.0308 us | rbxassetid://7733655755
 by name | asphalt, nested (photobooth) | 0.0436 us | rbxassetid://138059274513308
@@ -8,7 +8,7 @@ by name | tungsten, flat (vitre) | 0.0283 us | rbxassetid://77781449692651
 by name | lucide-roblox, `GetAsset` | 1.6164 us | rbxassetid://16898613777
 by name | rbx-iconify, its module | 0.4428 us | rbxassetid://14884183308
 == native, --codegen -O2
-by name | by hand, and Rivet's `Image` field | 0.0229 us | rbxassetid://14884183308
+by name | by hand, and Anvil's `Image` field | 0.0229 us | rbxassetid://14884183308
 by name | Tarmac, nested (slither) | 0.0409 us | rbxassetid://14884183308
 by name | Tarmac, flat (Lydie's icons) | 0.0330 us | rbxassetid://7733655755
 by name | asphalt, nested (photobooth) | 0.0396 us | rbxassetid://138059274513308
@@ -16,7 +16,7 @@ by name | tungsten, flat (vitre) | 0.0282 us | rbxassetid://77781449692651
 by name | lucide-roblox, `GetAsset` | 1.7387 us | rbxassetid://16898613777
 by name | rbx-iconify, its module | 0.4435 us | rbxassetid://14884183308
 == on Roblox, a Luau execution task
-by name | by hand, and Rivet's `Image` field | 0.0196 us | rbxassetid://14884183308
+by name | by hand, and Anvil's `Image` field | 0.0196 us | rbxassetid://14884183308
 by name | Tarmac, nested (slither) | 0.0334 us | rbxassetid://14884183308
 by name | Tarmac, flat (Lydie's icons) | 0.0242 us | rbxassetid://7733655755
 by name | asphalt, nested (photobooth) | 0.0333 us | rbxassetid://138059274513308
@@ -30,7 +30,7 @@ on a label | lucide-roblox, `GetAsset`, with its sprite | 1.461 us | rbxassetid:
 on a label | rbx-iconify, its module, with its sprite | 0.659 us | rbxassetid://14884183308
 
 == on Roblox, two more Luau execution tasks of the same file
-run 2: by name | by hand, and Rivet's `Image` field | 0.0200 us | rbxassetid://14884183308
+run 2: by name | by hand, and Anvil's `Image` field | 0.0200 us | rbxassetid://14884183308
 run 2: by name | Tarmac, nested (slither) | 0.0353 us | rbxassetid://14884183308
 run 2: by name | Tarmac, flat (Lydie's icons) | 0.0255 us | rbxassetid://7733655755
 run 2: by name | asphalt, nested (photobooth) | 0.0347 us | rbxassetid://138059274513308
@@ -42,7 +42,7 @@ run 2: on a label | `ImageContent`, a Content made each time | 0.390 us | rbxass
 run 2: on a label | `ImageContent`, a Content made once | 0.234 us | rbxassetid://14884183395
 run 2: on a label | lucide-roblox, `GetAsset`, with its sprite | 1.484 us | rbxassetid://16898613699
 run 2: on a label | rbx-iconify, its module, with its sprite | 0.690 us | rbxassetid://14884183308
-run 3: by name | by hand, and Rivet's `Image` field | 0.0193 us | rbxassetid://14884183308
+run 3: by name | by hand, and Anvil's `Image` field | 0.0193 us | rbxassetid://14884183308
 run 3: by name | Tarmac, nested (slither) | 0.0331 us | rbxassetid://14884183308
 run 3: by name | Tarmac, flat (Lydie's icons) | 0.0241 us | rbxassetid://7733655755
 run 3: by name | asphalt, nested (photobooth) | 0.0330 us | rbxassetid://138059274513308

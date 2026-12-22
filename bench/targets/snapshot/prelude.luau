@@ -3,7 +3,7 @@ local ROUNDS, SNAPSHOTS, CASTS, COUNT = 7, 200, 2000, 100
 local ATTACKING, HEAL = 2, 2
 local NAN, INF = 0 / 0, math.huge
 
--- The world the server keeps, a table for each entity, as Rivet keeps it.
+-- The world the server keeps, a table for each entity, as Anvil keeps it.
 local world = {}
 for k = 1, COUNT do
 	world[k] = {
@@ -26,7 +26,7 @@ end
 local seen, spot, attacking = 0, 0, 0
 local casts, aim, heals = 0, 0, 0
 
-local player = rivet_bench_player
+local player = anvil_bench_player
 local function middle(times: { number }): number
 	table.sort(times)
 	return math.floor(times[(#times + 1) // 2] * 1e9 + 0.5) / 1000
@@ -37,12 +37,12 @@ end
 -- and every payload in `bad` is fired at the server as a cheating client would, and refused, by a
 -- check or by a stop in the server's handler, which Roblox would print and go on.
 local function run(form: string, cast: any, bad: { { any } }, send: (any) -> (), send_casts: () -> ())
-	rivet_bench_weighed.cast = true
+	anvil_bench_weighed.cast = true
 	for _, payload in bad do
 		pcall(cast.FireServer, cast, table.unpack(payload))
 	end
 	assert(casts == 0, `{form} took a cast a cheating client sent`)
-	rivet_bench_weighed.cast = nil
+	anvil_bench_weighed.cast = nil
 	local snapshot_times, cast_times = {}, {}
 	local s = 0
 	for _ = 1, ROUNDS do

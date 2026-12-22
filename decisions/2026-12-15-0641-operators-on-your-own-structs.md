@@ -31,7 +31,7 @@
            metatable, no lookup, the speed of `add_loads(a, b)`. `==` stays a value struct's own (by
            value) and a plain struct's (the same one): a method that makes `==` mean anything else would
            make two equal values that a map tells apart. `<` and the other comparisons are planned: one
-           `fn <` has to give `>` too, which is `<` with its sides swapped, and Rivet runs a line's values in
+           `fn <` has to give `>` too, which is `<` with its sides swapped, and Anvil runs a line's values in
            the order they are written; a method, `a.before(b)`, does it until then. A trait's operator,
            `trait Summed { fn +(self, other: Self) -> Self }`, is planned too.
   undo:    easy: the operator names in `fn_decl` (syntax/parser.rs, grammar `fn_name`), `op_method`,

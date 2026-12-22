@@ -1,4 +1,4 @@
-//! Doc comments, and `rivet doc`.
+//! Doc comments, and `anvil doc`.
 //!
 //! A declaration's doc comment is the `--` lines right above it, with no
 //! blank line between, as Go has it: no mark of its own, so a comment
@@ -105,14 +105,14 @@ pub fn summary(doc: &str) -> &str {
     }
 }
 
-/// `rivet doc`: with no name, the game's own declarations, file by file,
+/// `anvil doc`: with no name, the game's own declarations, file by file,
 /// each with the first sentence of its doc; with a name, that one whole, from
-/// the game, Roblox's API as Rivet types it, or Rivet's lists, maps and sets.
+/// the game, Roblox's API as Anvil types it, or Anvil's lists, maps and sets.
 pub fn doc(a: &Analysis, name: Option<&str>) -> Result<String, String> {
     match name {
         None => Ok(list(a)),
         Some(name) => one(a, name).ok_or_else(|| {
-            format!("no `{name}` in the game, among Rivet's own names or in Roblox's API")
+            format!("no `{name}` in the game, among Anvil's own names or in Roblox's API")
         }),
     }
 }
@@ -144,8 +144,8 @@ fn list(a: &Analysis) -> String {
     let mut last = usize::MAX;
     for (part, _, sym) in by_file {
         let file = &a.file.parts[part].name;
-        // Rivet's framework is documented on its own pages.
-        if file.starts_with("rivet/") || file.starts_with("packages/") {
+        // Anvil's framework is documented on its own pages.
+        if file.starts_with("anvil/") || file.starts_with("packages/") {
             continue;
         }
         if part != last {
@@ -168,30 +168,30 @@ fn list(a: &Analysis) -> String {
     out
 }
 
-/// One name, whole: the game's, then Roblox's, then Rivet's own.
+/// One name, whole: the game's, then Roblox's, then Anvil's own.
 fn one(a: &Analysis, name: &str) -> Option<String> {
     own(a, name)
-        .or_else(|| rivets(name))
+        .or_else(|| anvils(name))
         .or_else(|| roblox(a, name))
         .or_else(|| builtin(name))
 }
 
-/// Rivet's own functions, which every file has: name, form, what it does.
+/// Anvil's own functions, which every file has: name, form, what it does.
 const FUNCTIONS: &[(&str, &str, &str)] = &[
     (
         "print",
         "print(value)",
-        "Writes any value to the output, as Rivet writes it: `[1, 2]`, `Row(name: \"Ana\", points: 3)`. On Roblox a string with values keeps them apart, so `rivet logs` groups its lines and shows the values.",
+        "Writes any value to the output, as Anvil writes it: `[1, 2]`, `Row(name: \"Ana\", points: 3)`. On Roblox a string with values keeps them apart, so `anvil logs` groups its lines and shows the values.",
     ),
     (
         "warn",
         "warn(value)",
-        "Writes any value to the output as a warning, in yellow in Studio. On Roblox a string with values keeps them apart, so the Error Report counts it once and `rivet logs` shows the values.",
+        "Writes any value to the output as a warning, in yellow in Studio. On Roblox a string with values keeps them apart, so the Error Report counts it once and `anvil logs` shows the values.",
     ),
     (
         "error",
         "error(message: string)",
-        "Stops here, with the message and the Rivet line, as a game stops on a mistake.",
+        "Stops here, with the message and the Anvil line, as a game stops on a mistake.",
     ),
     (
         "expect",
@@ -220,9 +220,9 @@ const FUNCTIONS: &[(&str, &str, &str)] = &[
     ),
 ];
 
-/// One of Rivet's own functions, or a name every file has: `game`,
+/// One of Anvil's own functions, or a name every file has: `game`,
 /// `workspace` and `script`.
-fn rivets(name: &str) -> Option<String> {
+fn anvils(name: &str) -> Option<String> {
     if let Some((_, form, what)) = FUNCTIONS.iter().find(|(n, _, _)| *n == name) {
         return Some(format!("{form}\n\n    {what}\n"));
     }
@@ -241,35 +241,35 @@ pub fn reference(a: &Analysis) -> String {
     let block = |text: String| format!("```text\n{}```\n\n", text);
     let mut out = String::from(
         "# Built-in names\n\n\
-         Every name a game has without making it, as Rivet checks it: Rivet's own functions, \
+         Every name a game has without making it, as Anvil checks it: Anvil's own functions, \
          lists, maps and sets, the Luau libraries and Roblox's data types. \
-         The compiler writes this page, so it is what Rivet knows today. \
-         `rivet doc <name>` shows any one of them, and the editor shows the same when you hover a name.\n\n\
-         Roblox's classes and enums are too many for a page: `rivet doc Part`, `rivet doc Part.Touched` \
-         or `rivet doc Enum.Material` shows one, with what Rivet makes of its types.\n\n",
+         The compiler writes this page, so it is what Anvil knows today. \
+         `anvil doc <name>` shows any one of them, and the editor shows the same when you hover a name.\n\n\
+         Roblox's classes and enums are too many for a page: `anvil doc Part`, `anvil doc Part.Touched` \
+         or `anvil doc Enum.Material` shows one, with what Anvil makes of its types.\n\n",
     );
     out.push_str(&format!(
-        "Rivet knows {} classes, {} enums, {} data types and {} libraries, from {}.\n\n",
+        "Anvil knows {} classes, {} enums, {} data types and {} libraries, from {}.\n\n",
         api.classes.len(),
         api.enums.len(),
         api.datatypes.len(),
         api.libraries.len(),
         api.source.split(':').next().unwrap_or("")
     ));
-    out.push_str("## Rivet's functions\n\n");
+    out.push_str("## Anvil's functions\n\n");
     for (name, _, _) in FUNCTIONS {
         out.push_str(&format!("### `{name}`\n\n"));
-        out.push_str(&block(rivets(name).unwrap()));
+        out.push_str(&block(anvils(name).unwrap()));
     }
     out.push_str("## Names every file has\n\n");
     let mut globals: Vec<&String> = api
         .globals
         .iter()
-        .filter(|(n, g)| matches!(g, crate::roblox::Global::Value(_)) && rivets(n).is_some())
+        .filter(|(n, g)| matches!(g, crate::roblox::Global::Value(_)) && anvils(n).is_some())
         .map(|(n, _)| n)
         .collect();
     globals.sort();
-    out.push_str(&block(globals.iter().map(|n| rivets(n).unwrap()).collect()));
+    out.push_str(&block(globals.iter().map(|n| anvils(n).unwrap()).collect()));
     out.push_str("## Lists, maps and sets\n\n");
     for kind in ["list", "map", "set"] {
         out.push_str(&format!("### `{kind}`\n\n"));
@@ -443,7 +443,7 @@ fn roblox(a: &Analysis, name: &str) -> Option<String> {
                         })
                         .collect();
                     out.push_str(&format!(
-                        "and what it has as {}: `rivet doc {}`\n",
+                        "and what it has as {}: `anvil doc {}`\n",
                         named.join(", "),
                         more[0]
                     ));
@@ -468,7 +468,7 @@ fn roblox(a: &Analysis, name: &str) -> Option<String> {
     } else {
         return None;
     };
-    // Why a field of a Luau module's type is `any`: what Rivet can't hold.
+    // Why a field of a Luau module's type is `any`: what Anvil can't hold.
     let why_any = |dt: &crate::roblox::DataType, field: &str| -> String {
         let (lib, ty) = dt.name.split_once('.').unwrap_or(("", &dt.name));
         api.library_index
@@ -564,7 +564,7 @@ fn roblox(a: &Analysis, name: &str) -> Option<String> {
     }
 }
 
-/// Rivet's lists, maps and sets, whose methods Rivet gives.
+/// Anvil's lists, maps and sets, whose methods Anvil gives.
 fn builtin(name: &str) -> Option<String> {
     use crate::editor::analysis::{list_method, map_method, set_method};
     let (kind, method): (&str, Option<&str>) = match name.split_once('.') {

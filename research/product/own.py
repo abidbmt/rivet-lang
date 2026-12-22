@@ -16,7 +16,7 @@ def files():
     for d in ('examples', 'ports'):
         for root, _, names in os.walk(os.path.join(top, d)):
             for n in sorted(names):
-                if n.endswith('.rivet'):
+                if n.endswith('.av'):
                     p = os.path.join(root, n)
                     yield os.path.relpath(p, top), open(p).read().split('\n')
 

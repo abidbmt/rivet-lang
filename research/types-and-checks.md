@@ -7,10 +7,10 @@ The census ([census.md](census.md)) puts 10 projects under pain 1, 1 under pain 
 The answer first:
 
 - **Of 15 runtime type checkers, none refuses all nine wrong payloads.** Each met the same remote payload, `{ id: number, name: string, items: { { kind: string, count: number } }, pos: Vector3 }`, and nine wrong copies of it, in 17 forms (t and tf have two each). Six forms refuse 8 of 9, as many as the check written by hand: t, t's `strictInterface`, t's fork in KashTheKing's library, typed, z and valibot. Of the 17, 9 let a list with a hole through, 8 a `NaN` id, 16 an infinite id, and 2 a left-out field: tf's `Matches` and roblox-schema. Typer checks no fields at all.
-- **Only typed refuses an infinite number.** Rivet's own remote check already does: an `int` is checked with `id // 1 == id and id * 0 == 0`, which refuses `NaN` and both infinities.
+- **Only typed refuses an infinite number.** Anvil's own remote check already does: an `int` is checked with `id // 1 == id and id * 0 == 0`, which refuses `NaN` and both infinities.
 - **On Roblox, a check written out costs 0.39 µs on this payload; the libraries cost 0.94 to 42 µs.** z 0.94, boba 1.2, t 1.5, valibot 6.0, typed 11.5, roblox-schema 14, rotype 29, class-validator 42. Guard, whose pieces the game puts together by hand, 0.83. roblox-schema and tf's `Matches` walk the value's keys instead of the type's fields, so a field the value lacks is never looked at.
-- **A helper for a missing value costs 3 to 10 times `x or 0` on Roblox.** `counts[name] or 0` takes 0.034 µs; StrictMap 0.10, fp-source's Option 0.13, the Option types of RbxUtil, util.luau, rust-classes and oxalate 0.29 to 0.34. They make a new table for each value they wrap. Rivet's `counts[name] ?? 0` is written as `counts[name] or 0`.
-- **A stop for a missing value names the line that asked in 2 of 8.** The check by hand and util.luau's `expect` name the caller's line; RbxUtil, rust-classes, oxalate, fp-source, StrictMap and Must name a line inside the library. Rivet's `counts[name]!` names the Rivet line that asked.
+- **A helper for a missing value costs 3 to 10 times `x or 0` on Roblox.** `counts[name] or 0` takes 0.034 µs; StrictMap 0.10, fp-source's Option 0.13, the Option types of RbxUtil, util.luau, rust-classes and oxalate 0.29 to 0.34. They make a new table for each value they wrap. Anvil's `counts[name] ?? 0` is written as `counts[name] or 0`.
+- **A stop for a missing value names the line that asked in 2 of 8.** The check by hand and util.luau's `expect` name the caller's line; RbxUtil, rust-classes, oxalate, fp-source, StrictMap and Must name a line inside the library. Anvil's `counts[name]!` names the Anvil line that asked.
 - **Luau's two solvers disagree on 218 of 713 strict files.** luau-lsp 1.71.0 with Roblox's types checked 2,240 real files with the old solver and with the new one. In 131 strict files only the old one reports an error on some line; in 136 only the new one does. The new one took 1.8 times as long.
 - **Type functions work in the new solver only, and a big one gives up.** The old solver reads none of typeforge's type functions (`Unknown type 'typeforge.Partial'`). With the new one, `make("Part")` typed through ClassNameTypePairs' 1,800 classes says `Code is too complex to typecheck!` beside the right answer. `none<<string>>()` works in both.
 
@@ -82,7 +82,7 @@ Speed runs at 2,000 calls a run. A wrong payload costs more where the library bu
 | class-validator | decorators on a class: `@IsNumber() id`, `@IsArray() @Nested(() => new Item()) items`; `parseInto(new Payload(), plain)` | roblox-ts with Flamework's Reflect |
 | Typer | `Typer.TupleAssertion("table", "number")` on a function's values | Luau |
 
-Each is a second description of a type the game already has. In Luau the type and the check are written twice; in roblox-ts too, except class-validator, where the class is both. Rivet's `server remote fn` writes the check from the remote's own types.
+Each is a second description of a type the game already has. In Luau the type and the check are written twice; in roblox-ts too, except class-validator, where the class is both. Anvil's `server remote fn` writes the check from the remote's own types.
 
 ### Not run, and why
 
@@ -145,9 +145,9 @@ Two jobs on the same map of 101 counts ([bench/nils.luau](bench/nils.luau), [ben
 | Option (oxalate): `wrap(x):unwrap_or(0)` | 0.337 | 0.401 | stops, our message | the library's |
 | must (roblox-Must): `must(x, message)` | none | 0.127 | stops, our message | the library's |
 
-What Rivet writes for the same two lines today (`rivet luau`, -O1):
+What Anvil writes for the same two lines today (`anvil luau`, -O1):
 
-```rivet
+```anvil
 fn count_of(name: string) -> int {
     counts[name] ?? 0
 }
@@ -165,14 +165,14 @@ local function must_count(name)
 end
 ```
 
-So Rivet costs what the hand-written line costs, and its stop names the Rivet line through the line map.
+So Anvil costs what the hand-written line costs, and its stop names the Anvil line through the line map.
 
 What each does besides:
 
 - **The four Option types** (RbxUtil, util.luau, rust-classes, oxalate) wrap each value in a new table with a metatable: RbxUtil's `Option._new` makes `{ ClassName, _v, _s }` ([modules/option/init.luau#L129-L135](https://github.com/Sleitnick/RbxUtil/blob/5437776752daaeb2f6e43b23c03be2ee5af71a56/modules/option/init.luau#L129-L135)). That is the cost in the table. fp-source's Option is a plain table `{ type = "some", value }` read by free functions, half the cost. LibOpen's Maybe is the data shape alone, `{ some = true, value }`, with no way to take the value out or stop.
 - **util.luau's `expect` stops with `error(message, 2)`** ([packages/option/lib.luau#L134-L136](https://github.com/lukadev-0/util.luau/blob/534e2fc7add2e7d7f7663857ff5ce4989bf47591/packages/option/lib.luau#L134-L136)), so the stop names the line that asked. RbxUtil's `Expect` uses `assert` inside the library ([#L257-L260](https://github.com/Sleitnick/RbxUtil/blob/5437776752daaeb2f6e43b23c03be2ee5af71a56/modules/option/init.luau#L257-L260)), and so do the rest.
 - **DefaultMap keeps every default it gives:** `get` of a missing key stores the default ([src/classes/default-map.ts#L23-L32](https://github.com/noahwillcrow/roblox-ts_default-map/blob/a0c74f88f1437ee229eb8e0fd807105b14f6b128/src/classes/default-map.ts#L23-L32)), so a map read with 100 missing names grows by 100. Its `has` always answers `true` ([#L34-L36](https://github.com/noahwillcrow/roblox-ts_default-map/blob/a0c74f88f1437ee229eb8e0fd807105b14f6b128/src/classes/default-map.ts#L34-L36)), and its own test expects that.
-- **StrictMap is the only answer to pain 2 in the collection,** and only for map keys: `mustGet` stops on a key that isn't there. A misspelled field or variable has no library answer. In Luau, the new solver in strict mode reports an unknown field of a sealed table, and a misspelled global everywhere. Rivet stops both when it compiles: `no name \`coin\` here` with `did you mean \`coins\`?`, and `\`Kind\` has no field \`sise\`` (tests/cases/unknown-name.err, type-errors.err).
+- **StrictMap is the only answer to pain 2 in the collection,** and only for map keys: `mustGet` stops on a key that isn't there. A misspelled field or variable has no library answer. In Luau, the new solver in strict mode reports an unknown field of a sealed table, and a misspelled global everywhere. Anvil stops both when it compiles: `no name \`coin\` here` with `did you mean \`coins\`?`, and `\`Kind\` has no field \`sise\`` (tests/cases/unknown-name.err, type-errors.err).
 - **Praxis's `Optional`** is not about values: `Optional.Get(path)` requires a module and gives `nil` if that fails.
 
 Reliability, read as above:
@@ -268,9 +268,9 @@ local n: number? = first({ "a" }) -- wrong
 - `none<<string>>()` parses and checks in both solvers.
 - typeforge's own 2,606-line file gives 83 errors under the old solver (`This syntax is not supported`) and 56 under the new one in Luau 0.750, which it was not written for: its rokit.toml pins luau-lsp 1.68.1.
 
-The same mistakes in Rivet, which stops them when it compiles:
+The same mistakes in Anvil, which stops them when it compiles:
 
-```rivet
+```anvil
 let part = Part(Anchored: true)
 part.Speed = 3                    // error: Part has no `Speed`
 let n: number? = first(["a"])     // error: expected number?, and this is string?
@@ -286,8 +286,8 @@ Not run: **@rbxts/brand** 0.0.3 is TypeScript types, `Brand<number, "user">`, a 
 
 ## So
 
-- **Remotes that carry structs and lists** (planned in language.md, "other values over remotes are planned") should check as the best here do, written out by the compiler: walk the declared fields, not the value's keys; refuse a list with a hole or a non-number key; keep refusing `NaN` and infinities, as Rivet's `int` and `number` checks do now. Seven libraries reach 8 of 9, none 9. The written-out check costs 0.72 µs on Roblox for this payload, and the nearest library is z at 1.29.
+- **Remotes that carry structs and lists** (planned in language.md, "other values over remotes are planned") should check as the best here do, written out by the compiler: walk the declared fields, not the value's keys; refuse a list with a hole or a non-number key; keep refusing `NaN` and infinities, as Anvil's `int` and `number` checks do now. Seven libraries reach 8 of 9, none 9. The written-out check costs 0.72 µs on Roblox for this payload, and the nearest library is z at 1.29.
 - **Extra fields** are refused by 3 of 18 (t's `strictInterface`, tf's `Matches`, class-validator). For a remote, refusing them is the safer default: a client has no reason to send a field the server doesn't read.
-- **`??` and `!` stay as they are:** they cost what a hand-written `or` costs, a quarter to a tenth of any library, and `!` names the Rivet line. No Option type is needed for speed or for the message.
-- **One checker, in the compiler.** Two Luau solvers disagree on 31% of strict files, so a check in Rivet must not depend on which one Studio runs. Rivet's output already tells Studio not to check it (PR 43).
-- **Instance types come from the compiler's Roblox API, not a type-level lookup.** The type-level route makes the new solver give up on 1,800 classes; Rivet knows `Part` has no `Speed` from the API it reads (compiler/roblox).
+- **`??` and `!` stay as they are:** they cost what a hand-written `or` costs, a quarter to a tenth of any library, and `!` names the Anvil line. No Option type is needed for speed or for the message.
+- **One checker, in the compiler.** Two Luau solvers disagree on 31% of strict files, so a check in Anvil must not depend on which one Studio runs. Anvil's output already tells Studio not to check it (PR 43).
+- **Instance types come from the compiler's Roblox API, not a type-level lookup.** The type-level route makes the new solver give up on 1,800 classes; Anvil knows `Part` has no `Speed` from the API it reads (compiler/roblox).

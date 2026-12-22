@@ -1,17 +1,17 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from traits.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from traits.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_quote
+local anvil_quote
 
 do
 	local escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
 
-	function rivet_quote(text: string): string
+	function anvil_quote(text: string): string
 		local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
 			return escapes[c] or string.format("\\%03d", string.byte(c))
 		end)
@@ -22,11 +22,11 @@ end
 
 local Coin_shout, Shown_show, Shown_shout
 
-@native local function rivet_show_list_string(value: {any})
+@native local function anvil_show_list_string(value: {any})
 	local parts: {any} = {}
 
 	for _, item: string in value do
-		table.insert(parts, rivet_quote(item))
+		table.insert(parts, anvil_quote(item))
 	end
 
 	return "[" .. table.concat(parts, ", ") .. "]"
@@ -189,8 +189,8 @@ end
 
 print(_8)
 print(outer(coins, Coin_rank, Coin_beats))
-print(both(coins[1] or rivet_past_end(coins, 1), Coin_rank, Coin_beats, Coin_rank, Coin_show, Coin_shout))
-Coin_shout(coins[2] or rivet_past_end(coins, 2), 2)
+print(both(coins[1] or anvil_past_end(coins, 1), Coin_rank, Coin_beats, Coin_rank, Coin_show, Coin_shout))
+Coin_shout(coins[2] or anvil_past_end(coins, 2), 2)
 local boxes: {any} = {{held = {1, 2}}, {held = {1, 2, 3}}}
 print(outer(boxes, Box_rank, Box_beats))
 local stock: {any} = {{name = "sword", cost = 30}, {name = "bow", cost = 20}}
@@ -210,8 +210,8 @@ if _10 == nil then
 end
 
 print(_10)
-print(rivet_show_list_string(labels(stock, Item_price, Item_label)))
-local bundles: {any} = {{items = stock}, {items = {stock[1] or rivet_past_end(stock, 1)}}}
+print(anvil_show_list_string(labels(stock, Item_price, Item_label)))
+local bundles: {any} = {{items = stock}, {items = {stock[1] or anvil_past_end(stock, 1)}}}
 local _13
 local it____: {any}? = cheapest(bundles, Bundle_price, Bundle_label)
 
@@ -228,6 +228,6 @@ if _12 == nil then
 end
 
 print(_12)
-print(rivet_show_list_string(labels(bundles, Bundle_price, Bundle_label)))
-print(Item_label(stock[1] or rivet_past_end(stock, 1)))
+print(anvil_show_list_string(labels(bundles, Bundle_price, Bundle_label)))
+print(Item_label(stock[1] or anvil_past_end(stock, 1)))
 return nil

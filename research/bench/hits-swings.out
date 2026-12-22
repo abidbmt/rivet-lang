@@ -7,14 +7,14 @@ probe | by hand: a box in front | a swing of 3 frames: behind, ahead out of reac
 probe | by hand: a box in front | a swing of 3 frames: the most hits on one body | 1
 probe | by hand: a box in front | two swings: hits on the one ahead | 2
 probe | by hand: a box in front | one that steps into the swing's path as it comes, hit | no
-probe | Rivet | a swing of 12 frames: of the five in front, hit | 5
-probe | Rivet | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
-probe | Rivet | a swing of 12 frames: the most hits on one body | 1
-probe | Rivet | a swing of 3 frames: of the five in front, hit | 5
-probe | Rivet | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
-probe | Rivet | a swing of 3 frames: the most hits on one body | 1
-probe | Rivet | two swings: hits on the one ahead | 2
-probe | Rivet | one that steps into the swing's path as it comes, hit | no
+probe | Anvil | a swing of 12 frames: of the five in front, hit | 5
+probe | Anvil | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | Anvil | a swing of 12 frames: the most hits on one body | 1
+probe | Anvil | a swing of 3 frames: of the five in front, hit | 5
+probe | Anvil | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | Anvil | a swing of 3 frames: the most hits on one body | 1
+probe | Anvil | two swings: hits on the one ahead | 2
+probe | Anvil | one that steps into the swing's path as it comes, hit | no
 probe | RaycastHitbox | a swing of 12 frames: of the five in front, hit | 5
 probe | RaycastHitbox | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
 probe | RaycastHitbox | a swing of 12 frames: the most hits on one body | 1
@@ -55,12 +55,12 @@ time | by hand: a box in front | a swing's start | 173.02 us
 time | by hand: a box in front | a swing's stop | 0.98 us
 probe | by hand: a box in front | cost: hits in 5 swings | 65
 server | by hand: a box in front | runs on the faster servers | 5 of 5
-time | Rivet | a swing's frame, 24 bodies around: middle | 0.02 us
-time | Rivet | a swing's frame, 24 bodies around: mean | 0.25 us
-time | Rivet | a swing's start | 166.84 us
-time | Rivet | a swing's stop | 1.20 us
-probe | Rivet | cost: hits in 5 swings | 45
-server | Rivet | runs on the faster servers | 5 of 5
+time | Anvil | a swing's frame, 24 bodies around: middle | 0.02 us
+time | Anvil | a swing's frame, 24 bodies around: mean | 0.25 us
+time | Anvil | a swing's start | 166.84 us
+time | Anvil | a swing's stop | 1.20 us
+probe | Anvil | cost: hits in 5 swings | 45
+server | Anvil | runs on the faster servers | 5 of 5
 time | RaycastHitbox | a swing's frame, 24 bodies around: middle | 62.73 us
 time | RaycastHitbox | a swing's frame, 24 bodies around: mean | 82.03 us
 time | RaycastHitbox | a swing's start | 2.69 us

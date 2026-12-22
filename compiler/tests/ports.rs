@@ -1,35 +1,35 @@
-//! The ports: real Roblox code written again in Rivet (`ports/`), each run
+//! The ports: real Roblox code written again in Anvil (`ports/`), each run
 //! beside its original, which must print the same.
 //!
-//! In each folder with `main.rivet`:
+//! In each folder with `main.av`:
 //! - `expected.out`: what the original prints, driven by its folder's drive.
 //! - `drive.luau`, where the original runs off Roblox: it requires the
 //!   original from `original/` unchanged, and must print `expected.out` at
 //!   Luau's -O0 and -O2 and natively. An original that needs Roblox has no
 //!   `drive.luau`: `ports/run.py` runs it on real Roblox.
-//! - The port, at every level of Rivet's, must print `expected.out` too, at
+//! - The port, at every level of Anvil's, must print `expected.out` too, at
 //!   Luau's -O2 and natively. With `stand-in.luau` beside it, the port's Luau
 //!   is made the function `program`, on the lines it has alone so the line
 //!   map holds, and the stand-in, which gives it what it uses of Roblox, runs
 //!   it. A port with a client's part, as of a client's module, runs that part.
 //! - `port.out`, where the port can't do what its original does, such as a bug
-//!   Rivet refuses to compile: what the port prints instead, which must differ
+//!   Anvil refuses to compile: what the port prints instead, which must differ
 //!   from `expected.out`. The port's README names each line and why.
 //!
-//! - `warnings.out`, where the port gives warnings: what `rivet check` says.
+//! - `warnings.out`, where the port gives warnings: what `anvil check` says.
 //!   A port keeps its original's slips, such as a value worked out and never
-//!   read, so the warnings name them; RIVET_ACCEPT=1 writes the file.
+//!   read, so the warnings name them; ANVIL_ACCEPT=1 writes the file.
 //!
 //! - In either, a line `--#include path` is that file of the port's folder,
 //!   so a harness and an original are written once and kept unchanged; in
 //!   the stand-in, a line `--#program` is where the port runs, if not last.
 //!
-//! RIVET_PORTS=name runs only the ports whose name holds `name`.
+//! ANVIL_PORTS=name runs only the ports whose name holds `name`.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rivet::optimize::Level;
+use anvil::optimize::Level;
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -39,14 +39,14 @@ fn repo() -> PathBuf {
 }
 
 fn luau_binary() -> PathBuf {
-    if let Some(p) = std::env::var_os("RIVET_LUAU") {
+    if let Some(p) = std::env::var_os("ANVIL_LUAU") {
         return p.into();
     }
     let version = std::fs::read_to_string(repo().join("tools/luau-version")).unwrap();
-    let home = std::env::var_os("RIVET_LUAU_HOME")
+    let home = std::env::var_os("ANVIL_LUAU_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/rivet-luau")
+            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/anvil-luau")
         });
     let p = home.join(version.trim()).join("build/luau");
     assert!(
@@ -61,10 +61,10 @@ fn ports() -> Vec<PathBuf> {
     let mut all: Vec<PathBuf> = std::fs::read_dir(repo().join("ports"))
         .unwrap()
         .map(|e| e.unwrap().path())
-        .filter(|p| p.join("main.rivet").exists())
+        .filter(|p| p.join("main.av").exists())
         .collect();
     all.sort();
-    if let Some(only) = std::env::var_os("RIVET_PORTS") {
+    if let Some(only) = std::env::var_os("ANVIL_PORTS") {
         let only = only.to_string_lossy().into_owned();
         all.retain(|p| p.file_name().unwrap().to_string_lossy().contains(&only));
     }
@@ -101,16 +101,16 @@ fn run(dir: &Path, script: &Path, flags: &[&str]) -> String {
         .arg(script)
         .output()
         .unwrap();
-    rivet::tests::printed(&done)
+    anvil::tests::printed(&done)
 }
 
 #[test]
 fn every_port_prints_what_its_original_prints() {
-    let scratch = std::env::temp_dir().join(format!("rivet-ports-{}", std::process::id()));
+    let scratch = std::env::temp_dir().join(format!("anvil-ports-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).unwrap();
     let mut failures = Vec::new();
     let all = ports();
-    assert!(!all.is_empty() || std::env::var_os("RIVET_PORTS").is_some());
+    assert!(!all.is_empty() || std::env::var_os("ANVIL_PORTS").is_some());
     for dir in &all {
         let name = dir.file_name().unwrap().to_string_lossy().into_owned();
         let expected = std::fs::read_to_string(dir.join("expected.out"))
@@ -152,12 +152,12 @@ fn every_port_prints_what_its_original_prints() {
                 );
             }
         }
-        let file = rivet::project::load(dir).unwrap();
-        if let Ok(warnings) = rivet::warnings(&file) {
-            let said = rivet::diag::render_all(&warnings, &file);
+        let file = anvil::project::load(dir).unwrap();
+        if let Ok(warnings) = anvil::warnings(&file) {
+            let said = anvil::diag::render_all(&warnings, &file);
             let pinned = dir.join("warnings.out");
             let want = std::fs::read_to_string(&pinned).unwrap_or_default();
-            if std::env::var_os("RIVET_ACCEPT").is_some() {
+            if std::env::var_os("ANVIL_ACCEPT").is_some() {
                 if said.is_empty() {
                     let _ = std::fs::remove_file(&pinned);
                 } else {
@@ -173,13 +173,13 @@ fn every_port_prints_what_its_original_prints() {
             .ok()
             .map(|t| expand(dir, &t));
         for &level in &Level::ALL {
-            let sides = match rivet::compile_sides(&file, level) {
+            let sides = match anvil::compile_sides(&file, level) {
                 Ok(s) => s,
                 Err(d) => {
                     failures.push(format!(
                         "ports/{name} did not compile at {}:\n{}",
                         level.name(),
-                        rivet::diag::render_all(&d, &file)
+                        anvil::diag::render_all(&d, &file)
                     ));
                     continue;
                 }

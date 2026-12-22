@@ -1,20 +1,20 @@
 Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
-== Rivet's compiler, on cases.rivet with each mistake made
-rivet | missing |
-  missing.rivet:9:5: error: this `match` misses `Tri`
+== Anvil's compiler, on cases.av with each mistake made
+anvil | missing |
+  missing.av:9:5: error: this `match` misses `Tri`
     9 |     match s {
       |     ^^^^^^^^^
      help: add `Tri => ...`, or `_ => ...` for the rest
-rivet | typo |
-  typo.rivet:9:9: error: `Shape` has no case `Circel`
+anvil | typo |
+  typo.av:9:9: error: `Shape` has no case `Circel`
     9 |         Circel(r) => 3.14159 * r * r
       |         ^^^^^^
      help: did you mean `Circle`?
-  typo.rivet:9:32: error: no name `r` here
+  typo.av:9:32: error: no name `r` here
     9 |         Circel(r) => 3.14159 * r * r
       |                                ^
      help: did you mean `s`?
-  typo.rivet:9:36: error: no name `r` here
+  typo.av:9:36: error: no name `r` here
     9 |         Circel(r) => 3.14159 * r * r
       |                                    ^
      help: did you mean `s`?
@@ -91,12 +91,12 @@ shapes/variant-typo.ts | errors: 2, 863 characters
     Object literal may only specify known properties, but 'Circel' does not exist in type 'WithDefault<Handler<VariantsOfUnion<Shape<undefined>, "type">, any>, any>'. Did you mean to write 'Circle'?
   (10,14): error TS7031: Binding element 'r' implicitly has an 'any' type.
 == interpreted, -O2
-builds | ts-pattern (@rbxts/ts-pattern) | no | /tmp/rivet-bench/cases/all.luau:10470: roblox-ts: Failed to import! Detected a circular dependency chain: patterns  ⇒ is-matching  ⇒ patterns
+builds | ts-pattern (@rbxts/ts-pattern) | no | /tmp/anvil-bench/cases/all.luau:10470: roblox-ts: Failed to import! Detected a circular dependency chain: patterns  ⇒ is-matching  ⇒ patterns
 right | by hand | right
 a missing case | by hand | stops, names the bench's line: no case for Tri
 a typo | by hand | stops, names the bench's line: no case for Circle
-right | by hand, Rivet's layout | right
-right | Rivet | right
+right | by hand, Anvil's layout | right
+right | Anvil | right
 right | variant (@rbxts/variant) | right
 a missing case | variant (@rbxts/variant) | goes on, returns nil
 a typo | variant (@rbxts/variant) | goes on, returns nil
@@ -113,8 +113,8 @@ right | EnumList (RbxUtil) | right
 a missing case | EnumList (RbxUtil) | stops, names the bench's line: no case for Tri
 a typo | EnumList (RbxUtil) | stops, names the bench's line: no case for Circle
 make and match, per shape | by hand | 0.059 us
-make and match, per shape | by hand, Rivet's layout | 0.046 us
-make and match, per shape | Rivet | 0.051 us
+make and match, per shape | by hand, Anvil's layout | 0.046 us
+make and match, per shape | Anvil | 0.051 us
 make and match, per shape | variant (@rbxts/variant) | 0.784 us
 make and match, per shape | better-variant | 1.059 us
 make and match, per shape | rbxts-pattern | 15.160 us
@@ -122,8 +122,8 @@ make and match, per shape | enumerator | 0.103 us
 make and match, per shape | EnumList (RbxUtil) | 0.069 us
 == native, --codegen -O2
 make and match, per shape | by hand | 0.059 us
-make and match, per shape | by hand, Rivet's layout | 0.047 us
-make and match, per shape | Rivet | 0.034 us
+make and match, per shape | by hand, Anvil's layout | 0.047 us
+make and match, per shape | Anvil | 0.034 us
 make and match, per shape | variant (@rbxts/variant) | 0.819 us
 make and match, per shape | better-variant | 1.068 us
 make and match, per shape | rbxts-pattern | 15.216 us
@@ -134,8 +134,8 @@ builds | ts-pattern (@rbxts/ts-pattern) | no | TaskScript:9904: roblox-ts: Faile
 right | by hand | right
 a missing case | by hand | stops, names the bench's line: no case for Tri
 a typo | by hand | stops, names the bench's line: no case for Circle
-right | by hand, Rivet's layout | right
-right | Rivet | right
+right | by hand, Anvil's layout | right
+right | Anvil | right
 right | variant (@rbxts/variant) | right
 a missing case | variant (@rbxts/variant) | goes on, returns nil
 a typo | variant (@rbxts/variant) | goes on, returns nil
@@ -152,8 +152,8 @@ right | EnumList (RbxUtil) | right
 a missing case | EnumList (RbxUtil) | stops, names the bench's line: no case for Tri
 a typo | EnumList (RbxUtil) | stops, names the bench's line: no case for Circle
 make and match, per shape | by hand | 0.071 us
-make and match, per shape | by hand, Rivet's layout | 0.078 us
-make and match, per shape | Rivet | 0.079 us
+make and match, per shape | by hand, Anvil's layout | 0.078 us
+make and match, per shape | Anvil | 0.079 us
 make and match, per shape | variant (@rbxts/variant) | 0.734 us
 make and match, per shape | better-variant | 0.871 us
 make and match, per shape | rbxts-pattern | 11.538 us

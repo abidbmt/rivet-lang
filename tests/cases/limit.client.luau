@@ -1,14 +1,14 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from limit.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
-local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
-local remote_cast = rivet_remotes:WaitForChild("cast")
-local remote_report = rivet_remotes:WaitForChild("report")
-local remote_free = rivet_remotes:WaitForChild("free")
-local remote_rename = rivet_remotes:WaitForChild("rename")
-local remote_input_Hands_wave = rivet_remotes:WaitForChild("input Hands.wave")
-local rivet_pack, rivet_unpack = {}, {}
+-- Written by Anvil from limit.av, the client's part, at -O1. Edit the Anvil file, not this one.
+local anvil_remotes = game:GetService("ReplicatedStorage"):WaitForChild("AnvilRemotes")
+local remote_cast = anvil_remotes:WaitForChild("cast")
+local remote_report = anvil_remotes:WaitForChild("report")
+local remote_free = anvil_remotes:WaitForChild("free")
+local remote_rename = anvil_remotes:WaitForChild("rename")
+local remote_input_Hands_wave = anvil_remotes:WaitForChild("input Hands.wave")
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -133,7 +133,7 @@ do
 		return nil, at
 	end
 
-	function rivet_pack.cast(a1, a2)
+	function anvil_pack.cast(a1, a2)
 		local out, at = buffer.create(13), 0
 		buffer.writeu8(out, at, a1)
 		buffer.writef32(out, at + 1, a2.X)
@@ -143,10 +143,10 @@ do
 	end
 end
 
-local rivet_touch_column: Frame? = nil
+local anvil_touch_column: Frame? = nil
 
-local function rivet_touch_button(text: string, binding: InputBinding)
-	local column = rivet_touch_column
+local function anvil_touch_button(text: string, binding: InputBinding)
+	local column = anvil_touch_column
 
 	if column == nil then
 		local input = game:GetService("UserInputService")
@@ -159,7 +159,7 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 		end
 
 		local screen = Instance.new("ScreenGui")
-		screen.Name = "Rivet touch"
+		screen.Name = "Anvil touch"
 		screen.ResetOnSpawn = false
 
 		screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
@@ -185,7 +185,7 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 		list.Parent = column
 		column.Parent = screen
 		screen.Parent = gui
-		rivet_touch_column = column
+		anvil_touch_column = column
 	end
 
 	local button = Instance.new("TextButton")
@@ -211,7 +211,7 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	binding.UIButton = button
 end
 
-local function rivet_input(name: string, actions: { any })
+local function anvil_input(name: string, actions: { any })
 	local context = Instance.new("InputContext")
 	context.Name = name
 
@@ -237,7 +237,7 @@ local function rivet_input(name: string, actions: { any })
 			local binding = Instance.new("InputBinding")
 			binding.Name = "Touch"
 			binding.Parent = action
-			task.spawn(rivet_touch_button, a[4], binding)
+			task.spawn(anvil_touch_button, a[4], binding)
 		end
 
 		action.Parent = context
@@ -289,7 +289,7 @@ local function rivet_input(name: string, actions: { any })
 	return context, out
 end
 
-local input_Hands, input_Hands_actions = rivet_input("Hands", {
+local input_Hands, input_Hands_actions = anvil_input("Hands", {
 	{ "wave", "Bool", { { KeyCode = Enum.KeyCode.H }, { KeyCode = Enum.KeyCode.ButtonY } }, "Wave", "presses", remote_input_Hands_wave },
 })
 

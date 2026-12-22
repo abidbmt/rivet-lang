@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from children-wait.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from children-wait.av at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 356 13 357 14 371 13 373 17 374 18 375 19 382 22 383 23 384 24 388 25 395 24 400 31 401 32 404 33 405 34 411 35 413 37 414 38 421 41 427 42 428 43 431 44 433 46 434 47 437 50 440 51 442 53 445 56 448 57 450 59 451 60 455 61 462 60 465 65 471 66 472 67 476 69 477 70 482 71 489 74 495 75 498 0", {"children-wait.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 356 13 357 14 371 13 373 17 374 18 375 19 382 22 383 23 384 24 388 25 395 24 400 31 401 32 404 33 405 34 411 35 413 37 414 38 421 41 427 42 428 43 431 44 433 46 434 47 437 50 440 51 442 53 445 56 448 57 450 59 451 60 455 61 462 60 465 65 471 66 472 67 476 69 477 70 482 71 489 74 495 75 498 0", {"children-wait.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -171,17 +171,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -211,7 +211,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -221,7 +221,7 @@ if rivet_logs == nil then
 	}
 end
 
-local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+local function anvil_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
@@ -234,7 +234,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 			if c == nil or not c:IsA(kind) then
 				return nil
 			end
-		elseif rivet_as_kids(c, kind) == nil then
+		elseif anvil_as_kids(c, kind) == nil then
 			return nil
 		end
 	end
@@ -242,7 +242,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	return x
 end
 
-local function rivet_lacks(x: Instance, kind: any): string?
+local function anvil_lacks(x: Instance, kind: any): string?
 	if type(kind) == "string" then
 		return if x:IsA(kind) then nil else `{x:GetFullName()} is not a {kind}`
 	end
@@ -258,7 +258,7 @@ local function rivet_lacks(x: Instance, kind: any): string?
 			return `{x:GetFullName()} has no {kind[i]}`
 		end
 
-		local m = rivet_lacks(c, kind[i + 1])
+		local m = anvil_lacks(c, kind[i + 1])
 
 		if m ~= nil then
 			return m
@@ -268,7 +268,7 @@ local function rivet_lacks(x: Instance, kind: any): string?
 	return nil
 end
 
-local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
+local function anvil_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
 	if x == nil then
 		return nil
 	end
@@ -282,7 +282,7 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 			return if c:IsA(kind) then c else nil
 		end
 
-		return rivet_as_kids(c, kind)
+		return anvil_as_kids(c, kind)
 	end
 
 	local found = look()
@@ -318,7 +318,7 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 	task.delay(5, function()
 		if not done then
 			local c = if name == nil then x else x:FindFirstChild(name)
-			local why = if c == nil then `{x:GetFullName()} has no {name}` else rivet_lacks(c, kind)
+			local why = if c == nil then `{x:GetFullName()} has no {name}` else anvil_lacks(c, kind)
 			warn(`{at}: still waiting after 5 s: {why}`)
 		end
 	end)
@@ -329,7 +329,7 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 	return v
 end
 
-local function rivet_child(x: Instance, name: string, class: string): Instance?
+local function anvil_child(x: Instance, name: string, class: string): Instance?
 	local c = x:FindFirstChild(name)
 
 	if c ~= nil and c:IsA(class) then
@@ -339,7 +339,7 @@ local function rivet_child(x: Instance, name: string, class: string): Instance?
 	return nil
 end
 
-local function rivet_child_sure(x: Instance, name: string, ...): Instance
+local function anvil_child_sure(x: Instance, name: string, ...): Instance
 	local c = x:FindFirstChild(name)
 
 	if c == nil then
@@ -349,16 +349,16 @@ local function rivet_child_sure(x: Instance, name: string, ...): Instance
 	return c
 end
 
-local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
-local rivet_kids_Chest__Base = {"BasePart", "Hinge", "Attachment"}
-local rivet_kids_Chest = {"Model", "Lid", "BasePart", "Base", rivet_kids_Chest__Base}
+local anvil_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
+local anvil_kids_Chest__Base = {"BasePart", "Hinge", "Attachment"}
+local anvil_kids_Chest = {"Model", "Lid", "BasePart", "Base", anvil_kids_Chest__Base}
 
 local function root_of(player)
 	local it_
-	local it = rivet_as_kids(player.Character, rivet_kids_Character, false)
+	local it = anvil_as_kids(player.Character, anvil_kids_Character, false)
 
 	if it ~= nil then
-		it_ = rivet_child_sure(it, "HumanoidRootPart")
+		it_ = anvil_child_sure(it, "HumanoidRootPart")
 	else
 		it_ = nil
 	end
@@ -371,7 +371,7 @@ local function root_of(player)
 end
 
 local function fill(chest, parts: number)
-	task.delay(0.2, rivet_thread("`after` at children-wait.rivet:18", function()
+	task.delay(0.2, anvil_thread("`after` at children-wait.av:18", function()
 		do
 			local _1 = Instance.new("Part")
 			_1.Name = "Lid"
@@ -380,7 +380,7 @@ local function fill(chest, parts: number)
 	end, true))
 
 	if parts > 1 then
-		task.delay(0.4, rivet_thread("`after` at children-wait.rivet:23", function()
+		task.delay(0.4, anvil_thread("`after` at children-wait.av:23", function()
 			local part = Instance.new("Part")
 			part.Name = "Base"
 
@@ -397,20 +397,20 @@ local function fill(chest, parts: number)
 	end
 end
 
-task.spawn(rivet_thread("`spawn` at children-wait.rivet:31", function()
+task.spawn(anvil_thread("`spawn` at children-wait.av:31", function()
 	local whole = Instance.new("Model")
 	whole.Name = "Whole"
 	whole.Parent = workspace
 	fill(whole, 2)
-	local chest = rivet_wait_kids(whole, nil, rivet_kids_Chest, "children-wait.rivet:34")
+	local chest = anvil_wait_kids(whole, nil, anvil_kids_Chest, "children-wait.av:34")
 
 	if chest == nil then
 		return
 	end
 
-	rivet_logs:Output("whole: {chest.Lid.Name} {chest.Base.Hinge.Name}", { ["chest.Lid.Name"] = rivet_child_sure(chest, "Lid").Name, ["chest.Base.Hinge.Name"] = rivet_child_sure(rivet_child_sure(chest, "Base"), "Hinge").Name })
+	anvil_logs:Output("whole: {chest.Lid.Name} {chest.Base.Hinge.Name}", { ["chest.Lid.Name"] = anvil_child_sure(chest, "Lid").Name, ["chest.Base.Hinge.Name"] = anvil_child_sure(anvil_child_sure(chest, "Base"), "Hinge").Name })
 
-	task.delay(0.3, rivet_thread("`after` at children-wait.rivet:37", function()
+	task.delay(0.3, anvil_thread("`after` at children-wait.av:37", function()
 		do
 			local _3 = Instance.new("PointLight")
 			_3.Name = "Glow"
@@ -418,26 +418,26 @@ task.spawn(rivet_thread("`spawn` at children-wait.rivet:31", function()
 		end
 	end, true))
 
-	local glow = rivet_wait_kids(chest, "Glow", "PointLight", "children-wait.rivet:41")
+	local glow = anvil_wait_kids(chest, "Glow", "PointLight", "children-wait.av:41")
 
 	if glow == nil then
 		return
 	end
 
-	rivet_logs:Output("glow: {glow.Name}", { ["glow.Name"] = glow.Name })
+	anvil_logs:Output("glow: {glow.Name}", { ["glow.Name"] = glow.Name })
 	local gone = Instance.new("Model")
 	gone.Name = "Gone"
 	gone.Parent = workspace
 	fill(gone, 1)
 
-	task.delay(1, rivet_thread("`after` at children-wait.rivet:46", function()
+	task.delay(1, anvil_thread("`after` at children-wait.av:46", function()
 		gone:Destroy()
 	end, true))
 
-	local never = rivet_wait_kids(gone, nil, rivet_kids_Chest, "children-wait.rivet:50")
+	local never = anvil_wait_kids(gone, nil, anvil_kids_Chest, "children-wait.av:50")
 
 	if never ~= nil then
-		rivet_logs:Output("gone: {never.Name}", { ["never.Name"] = never.Name })
+		anvil_logs:Output("gone: {never.Name}", { ["never.Name"] = never.Name })
 	else
 		print("gone: nil")
 	end
@@ -447,7 +447,7 @@ task.spawn(rivet_thread("`spawn` at children-wait.rivet:31", function()
 	slow.Parent = workspace
 	fill(slow, 1)
 
-	task.delay(6, rivet_thread("`after` at children-wait.rivet:59", function()
+	task.delay(6, anvil_thread("`after` at children-wait.av:59", function()
 		local part_ = Instance.new("Part")
 		part_.Name = "Base"
 
@@ -462,18 +462,18 @@ task.spawn(rivet_thread("`spawn` at children-wait.rivet:31", function()
 		part_.Parent = slow
 	end, true))
 
-	local late = rivet_wait_kids(slow, nil, rivet_kids_Chest, "children-wait.rivet:65")
+	local late = anvil_wait_kids(slow, nil, anvil_kids_Chest, "children-wait.av:65")
 
 	if late == nil then
 		return
 	end
 
-	rivet_logs:Output("slow: {late.Name}", { ["late.Name"] = late.Name })
+	anvil_logs:Output("slow: {late.Name}", { ["late.Name"] = late.Name })
 	local body = Instance.new("Model")
 	body.Name = "Body"
 	body.Parent = workspace
 
-	task.delay(0.1, rivet_thread("`after` at children-wait.rivet:69", function()
+	task.delay(0.1, anvil_thread("`after` at children-wait.av:69", function()
 		do
 			local _5 = Instance.new("Humanoid")
 			_5.Parent = body
@@ -486,13 +486,13 @@ task.spawn(rivet_thread("`spawn` at children-wait.rivet:31", function()
 		end
 	end, true))
 
-	local character = rivet_wait_kids(body, nil, rivet_kids_Character, "children-wait.rivet:74")
+	local character = anvil_wait_kids(body, nil, anvil_kids_Character, "children-wait.av:74")
 
 	if character == nil then
 		return
 	end
 
-	rivet_logs:Output("character: {character.Humanoid.Health} {character.Head == nil}", { ["character.Humanoid.Health"] = rivet_child_sure(character, "Humanoid").Health, ["character.Head == nil"] = tostring(rivet_child(character, "Head", "BasePart") == nil) })
+	anvil_logs:Output("character: {character.Humanoid.Health} {character.Head == nil}", { ["character.Humanoid.Health"] = anvil_child_sure(character, "Humanoid").Health, ["character.Head == nil"] = tostring(anvil_child(character, "Head", "BasePart") == nil) })
 end))
 
 return nil

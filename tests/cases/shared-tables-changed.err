@@ -1,4 +1,4 @@
-shared-tables-changed.rivet:6:11: error[side]: `heard` lives on the server, and this runs on the client
+shared-tables-changed.av:6:11: error[side]: `heard` lives on the server, and this runs on the client
   6 |     print(heard.len())
     |           ^^^^^
    help: give the client its own with `client let`, or send it in a client remote

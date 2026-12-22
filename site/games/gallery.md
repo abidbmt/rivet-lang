@@ -1,9 +1,9 @@
 # Game 25: Gallery
 
-A night heist. Three guards walk their rounds through a gallery of gems, each with a lantern. Grab a gem and bring it to the fence outside before a guard sees you; sneak and they hear nothing, and see you only close. A guard who hears you stops to listen, then searches where you were; one who sees you runs, and the alarm rings. Each guard is a state machine whose moves Rivet checks: `Patrol -> Listen | Chase`.
+A night heist. Three guards walk their rounds through a gallery of gems, each with a lantern. Grab a gem and bring it to the fence outside before a guard sees you; sneak and they hear nothing, and see you only close. A guard who hears you stops to listen, then searches where you were; one who sees you runs, and the alarm rings. Each guard is a state machine whose moves Anvil checks: `Patrol -> Listen | Chase`.
 
 ## beside: A guard's frame
-rivet: guards.rivet "fn step("
+anvil: guards.av "fn step("
 
 Each case says where it may go, so a move the guard can't make is an error before the game runs, in every arm here, and the timer that ends a guard's listening is tied `until guard.watch`, so it ends when the guard moves on. By hand, the state is a string, the moves are a table checked on every change, and each timer carries a count to tell whether its state is still the one it started in:
 
@@ -85,7 +85,7 @@ end
 ```
 
 ## beside: A dropped gem goes home, unless someone takes it
-rivet: gems.rivet "pub fn drop_from"
+anvil: gems.av "pub fn drop_from"
 
 A dropped gem lies 12 seconds, then goes back to its stand. Taken and dropped again, it starts its 12 seconds again, since a timer tied `until gem.hold` ends when the gem moves. By hand, each drop counts, and the timer checks the count and the state before it moves the gem:
 
@@ -117,11 +117,11 @@ end
 ```
 
 ## slip: A guard who searches without listening first
-guards.rivet: `guard.watch = .Patrol(stop: next_stop(stop, guard.route))` → `guard.watch = .Search(at: guard.route[stop])`
+guards.av: `guard.watch = .Patrol(stop: next_stop(stop, guard.route))` → `guard.watch = .Search(at: guard.route[stop])`
 
 In Luau, the string `"Search"` is set and the guard searches; a guard that should never leave a round for a search does, and nobody sees why until a player finds it.
 
 ## slip: A sold gem that can never come back
-rules.rivet: `Sold -> Stand` → `Sold`
+rules.av: `Sold -> Stand` → `Sold`
 
 A case with no `->` is an end. In Luau, the table of moves loses a line and the gem comes back anyway, or the check stops the server 25 seconds after the first sale.

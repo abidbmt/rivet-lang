@@ -2,7 +2,7 @@
 -- the values game 7 (examples/keep) sends over its remotes:
 --   round: RoundView { stage: Stage (6 cases), wave, heart, left, seconds: int }, four times a second.
 --   board: [Line { rank: int, name: string, kills: int, coins: int }], 8 lines, at a round's end.
--- Each library packs both into a buffer and back, from its own code. An int is a Rivet int, any whole
+-- Each library packs both into a buffer and back, from its own code. An int is an Anvil int, any whole
 -- number to 2^53, so each library holds it in the smallest form it has that keeps every such int: a
 -- signed variable-length int where it has one, else an f64. A string is any UTF-8.
 -- "by hand, widths picked" is a careful hand-written packer that knows these values' ranges (u8 for

@@ -1,12 +1,12 @@
 # Attributes, names and tags: every library in the collection for pain 26
 
-Read on 2026-12-14. Pain 26: "Attributes, Instance names and tags are strings with no types." The census ([census.md](census.md)) puts 29 projects under pain 26. 27 ran on Roblox, each on the same job as its rivals, beside the same job by hand and in Rivet: 14 libraries read typed attributes, 15 bind by a tag, 5 check named children (with t from [types-and-checks.md](types-and-checks.md) beside them). The other 2 were read; [the rest](#the-rest-read-and-not-run) says why.
+Read on 2026-12-14. Pain 26: "Attributes, Instance names and tags are strings with no types." The census ([census.md](census.md)) puts 29 projects under pain 26. 27 ran on Roblox, each on the same job as its rivals, beside the same job by hand and in Anvil: 14 libraries read typed attributes, 15 bind by a tag, 5 check named children (with t from [types-and-checks.md](types-and-checks.md) beside them). The other 2 were read; [the rest](#the-rest-read-and-not-run) says why.
 
 The answer first:
 
-- **A wrong write or a misspelt name: Rivet stops the build. No library does.** Rivet's tag struct, and what its build says of three mistakes:
+- **A wrong write or a misspelt name: Anvil stops the build. No library does.** Anvil's tag struct, and what its build says of three mistakes:
 
-  ```rivet
+  ```anvil
   tag struct Turret: BasePart {
       range: number = 50
       team: string = "red"
@@ -21,15 +21,15 @@ The answer first:
                         help: did you mean `Bound`?
   ```
   Of the 14 libraries, a misspelt `rnge` gives `nil` in 9, "fails" in 3, and stops in 1 (areshaistg, at run time). Nevermore's AttributeValue makes a new attribute `rnge = 50` on the part.
-- **A wrong value a designer typed: Rivet reads the default and leaves the part alone. The libraries pass it on, hide it, or overwrite it.** A part whose `range` is `"far"`: 8 libraries give `"far"` to code that adds it; zycore and conf give `nil`; 3 fail; Flamework gives 50 and writes 50 over the designer's `"far"`. Rivet gives 50 without a word.
-- **Reading: Rivet costs 13 to 25% more than `GetAttribute` by hand, for the type check and the default.** The sum of 1,000 turrets' ranges on Roblox, run 1: by hand 255 µs, Rivet 318, KashTheKing's Attributor 335, strict-instances 340, zycore 388, Nevermore 437, attribute-util 466; attributes-validate 1,641, Predicates 1,937, instance-parser 4,661. Two read a cached table at a fifth of the cost: @rbxts/attribute (38 µs) and Flamework (53). Both go wrong: @rbxts/attribute's writes never reach the part, and with one defaults table for every part, every part reads the last part's values. Flamework keeps 7 when another script sets `"far"`, and takes 14 times as long as the code by hand to start.
-- **Binding by tag: Rivet's `on Bound.added` costs about what the code by hand costs.** Adding and removing a tag on 1,000 parts on Roblox: by hand 1.5 and 1.2 ms, Rivet 1.8 and 1.9, red-blox 1.5 and 1.2, Roblox's own Collections 3.4 and 4.1, Flamework 16.3 and 11.0. @rbxts/component takes 270 ms to remove 1,000, since each component listens to every removal.
-- **Where a tag binds: no two libraries agree, and nothing says so.** A part tagged and untagged in one frame stays bound for good in RbxUtil's Component, @rbxts/component and Fabric. A part moved to ServerStorage stays bound everywhere but RbxUtil's Component and scoped-collection. Flamework never binds a part tagged in ServerStorage, but keeps one moved there. A Folder with a part's tag reaches code written for a part in 14 of the 16 library forms; Rivet never hands it on.
-- **Children: Rivet's `as? Body` checks what the code by hand checks, at 1.4 to 1.5 times its cost, because it finds the Humanoid twice.** 1,000 models on Roblox, run 1: by hand 839 µs, Rivet 1,171, KashTheKing's Predicates 2,269, t 3,015, instance-parser 6,110. A `QueryDescendants` query through QueryBuilder finds them in a folder at 707. Three forms check names only, and stop on a Folder named `Humanoid`: `Health is not a valid member of Folder "ServerStorage.Bodies.Body50.Humanoid"`.
-- **Rivet's hole: a raw `p.SetAttribute("range", "far")` still builds.** A tag struct is typed only where the code goes through it.
+- **A wrong value a designer typed: Anvil reads the default and leaves the part alone. The libraries pass it on, hide it, or overwrite it.** A part whose `range` is `"far"`: 8 libraries give `"far"` to code that adds it; zycore and conf give `nil`; 3 fail; Flamework gives 50 and writes 50 over the designer's `"far"`. Anvil gives 50 without a word.
+- **Reading: Anvil costs 13 to 25% more than `GetAttribute` by hand, for the type check and the default.** The sum of 1,000 turrets' ranges on Roblox, run 1: by hand 255 µs, Anvil 318, KashTheKing's Attributor 335, strict-instances 340, zycore 388, Nevermore 437, attribute-util 466; attributes-validate 1,641, Predicates 1,937, instance-parser 4,661. Two read a cached table at a fifth of the cost: @rbxts/attribute (38 µs) and Flamework (53). Both go wrong: @rbxts/attribute's writes never reach the part, and with one defaults table for every part, every part reads the last part's values. Flamework keeps 7 when another script sets `"far"`, and takes 14 times as long as the code by hand to start.
+- **Binding by tag: Anvil's `on Bound.added` costs about what the code by hand costs.** Adding and removing a tag on 1,000 parts on Roblox: by hand 1.5 and 1.2 ms, Anvil 1.8 and 1.9, red-blox 1.5 and 1.2, Roblox's own Collections 3.4 and 4.1, Flamework 16.3 and 11.0. @rbxts/component takes 270 ms to remove 1,000, since each component listens to every removal.
+- **Where a tag binds: no two libraries agree, and nothing says so.** A part tagged and untagged in one frame stays bound for good in RbxUtil's Component, @rbxts/component and Fabric. A part moved to ServerStorage stays bound everywhere but RbxUtil's Component and scoped-collection. Flamework never binds a part tagged in ServerStorage, but keeps one moved there. A Folder with a part's tag reaches code written for a part in 14 of the 16 library forms; Anvil never hands it on.
+- **Children: Anvil's `as? Body` checks what the code by hand checks, at 1.4 to 1.5 times its cost, because it finds the Humanoid twice.** 1,000 models on Roblox, run 1: by hand 839 µs, Anvil 1,171, KashTheKing's Predicates 2,269, t 3,015, instance-parser 6,110. A `QueryDescendants` query through QueryBuilder finds them in a folder at 707. Three forms check names only, and stop on a Folder named `Humanoid`: `Health is not a valid member of Folder "ServerStorage.Bodies.Body50.Humanoid"`.
+- **Anvil's hole: a raw `p.SetAttribute("range", "far")` still builds.** A tag struct is typed only where the code goes through it.
 - **Reliability is thin.** Of the 27 that ran, 3 have tests that CI runs: RbxUtil, Nevermore and @rbxts/binder (Nevermore's Binder with typings). 16 of the 24 with a repository had no commit in the last year. Flamework, the most downloaded (11,762 a month, 5,358 for its components), has no tests in either repository.
 
-How it was measured. Each library runs from its own code at the commit or npm version read, bundled with the jobs into one Luau file ([bench/README.md](bench/README.md)), as Luau execution tasks on the test place. Nothing is saved there. Off Roblox the libraries only load: the jobs need Roblox's attributes, tags and Instances. Rivet's rows are the Luau that `rivet luau` writes at -O1 from [instances.rivet](bench/instances.rivet), at main `4f4ab64`; what its build says comes from adding each mistake to a copy. Each form is written as its library's README or types show. Flamework's components run with `@flamework/core` as roblox-ts compiles them, with what its transformer writes for `@Component` written in by hand. In jobs 1 and 3 the forms take turns, 10 passes at a time, and each time is the middle of 9, as µs a pass. They ran three times, each a new server: the times moved by up to 2.3 times between servers (by hand: 255, 133 and 309 µs), so the tables give run 1's time and the ratio to the code by hand in each run. Job 2 is the middle of 9 adds and removes on one server. The numbers are in [bench/instances.out](bench/instances.out).
+How it was measured. Each library runs from its own code at the commit or npm version read, bundled with the jobs into one Luau file ([bench/README.md](bench/README.md)), as Luau execution tasks on the test place. Nothing is saved there. Off Roblox the libraries only load: the jobs need Roblox's attributes, tags and Instances. Anvil's rows are the Luau that `anvil luau` writes at -O1 from [instances.av](bench/instances.av), at main `4f4ab64`; what its build says comes from adding each mistake to a copy. Each form is written as its library's README or types show. Flamework's components run with `@flamework/core` as roblox-ts compiles them, with what its transformer writes for `@Component` written in by hand. In jobs 1 and 3 the forms take turns, 10 passes at a time, and each time is the middle of 9, as µs a pass. They ran three times, each a new server: the times moved by up to 2.3 times between servers (by hand: 255, 133 and 309 µs), so the tables give run 1's time and the ratio to the code by hand in each run. Job 2 is the middle of 9 adds and removes on one server. The numbers are in [bench/instances.out](bench/instances.out).
 
 ## Reading typed attributes
 
@@ -39,7 +39,7 @@ The job: 1,000 parts, each with `range`, `team` and `armed`. Sum the range of th
 |---|---|---|---|---|---|---|
 | by hand: `GetAttribute` | 255 | 1 | nil | "far" | stored | nil |
 | by hand: `GetAttributes()` once a part | 426 | 1.62 to 2.75 | nil | "far" | stored | nil |
-| **Rivet**: a tag struct's fields | 318 | 1.13 to 1.25 | 50 | 50 | the build stops | the build stops |
+| **Anvil**: a tag struct's fields | 318 | 1.13 to 1.25 | 50 | 50 | the build stops | the build stops |
 | @rbxts/attribute 1.0.0: `new Attributes(part, defaults).Values` | 38 | 0.14 to 0.19 | 50 | "far" | never reaches the part | nil |
 | the same, one defaults table for every part | 43 | 0.16 to 0.18 | | | | |
 | @rbxts/attributes 1.0.0: a proxy table | 334 | 1.15 to 1.31 | nil | "far" | stored | nil |
@@ -59,7 +59,7 @@ The job: 1,000 parts, each with `range`, `team` and `armed`. Sum the range of th
 
 "Stored" means the part then holds `"far"` and a read gives `"far"`. The two forms by hand show what the libraries wrap. What each probe printed is in [bench/instances.out](bench/instances.out), the same in all three runs.
 
-The same job in Flamework, as a person writes it, and in Rivet:
+The same job in Flamework, as a person writes it, and in Anvil:
 
 ```ts
 interface Attributes { range: number; team: string; armed: boolean }
@@ -72,7 +72,7 @@ for (const t of turrets) {
 	if (t.attributes.armed && t.attributes.team === "red") sum += t.attributes.range
 }
 ```
-```rivet
+```anvil
 fn red_range(turrets: [Turret]) -> number {
     var sum = 0.0
     for t in turrets {
@@ -84,10 +84,10 @@ fn red_range(turrets: [Turret]) -> number {
 }
 ```
 
-What Rivet writes for `t.range`, and why it costs more than `GetAttribute`:
+What Anvil writes for `t.range`, and why it costs more than `GetAttribute`:
 
 ```lua
-local function rivet_Turret_range(i: Instance): any
+local function anvil_Turret_range(i: Instance): any
 	local v = i:GetAttribute("range")
 	if type(v) == "number" and v * 0 == 0 then
 		return v
@@ -115,7 +115,7 @@ The job: 1,000 parts in Workspace. Start the library with all 1,000 tagged alrea
 | Form | start | add | remove | tagged and untagged at once | moved to ServerStorage | tagged in ServerStorage | a Folder tagged |
 |---|---|---|---|---|---|---|---|
 | by hand: `GetInstanceAddedSignal`, `GetTagged` | 1.5 | 1.5 | 1.2 | let go | bound | bound | bound |
-| **Rivet**: `on Bound.added`, `on Bound.removed` | 2.1 | 1.8 | 1.9 | let go | bound | bound | never bound |
+| **Anvil**: `on Bound.added`, `on Bound.removed` | 2.1 | 1.8 | 1.9 | let go | bound | bound | never bound |
 | Roblox: `CollectionService:CreateCollection("BasePart.tag", game)` | 3.9 | 3.4 | 4.1 | never bound | bound | bound | never bound |
 | RbxUtil Component 2.4.10: `Component.new { Tag }`, `Start`, `Stop` | 2.4, a frame later | 2.1 | 4.5 | **left bound** | let go | never bound | bound |
 | RbxObservers 1.0.0: `observeTag` | 1.0, a frame later | 1.8 | 3.1 | never bound | bound | bound | bound |
@@ -133,16 +133,16 @@ The job: 1,000 parts in Workspace. Start the library with all 1,000 tagged alrea
 | Moonlets Wrapper 0.1.0: `Wrapper(construct):Tag(tag)` | 0.7 | 1.9 | 1.6 | let go | bound | bound | bound |
 | @rbxts/zycore 2.8.1: `Tags.onAdded`, `Tags.onRemoved` | binds 0 of 1,000 | 1.6 | 1.3 | let go | bound | bound | bound |
 
-A part destroyed while bound was let go in every form. Rivet's `on` connects as its file loads, so its start is the file loading again with 1,000 parts tagged: 2.1 ms, and all 1,000 bound.
+A part destroyed while bound was let go in every form. Anvil's `on` connects as its file loads, so its start is the file loading again with 1,000 parts tagged: 2.1 ms, and all 1,000 bound.
 
-The same in RbxUtil's Component and in Rivet:
+The same in RbxUtil's Component and in Anvil:
 
 ```lua
 local Turret = Component.new({ Tag = "Bound" })
 function Turret:Start() bind(self.Instance) end
 function Turret:Stop() unbind(self.Instance) end
 ```
-```rivet
+```anvil
 on Bound.added |b| { on_bind(b) }
 on Bound.removed |b| { on_unbind(b) }
 ```
@@ -151,8 +151,8 @@ What the probes found:
 
 - **Left bound.** RbxUtil's Component builds a component a frame after the tag comes ([init.luau#L447-L471](https://github.com/Sleitnick/RbxUtil/blob/5437776752daaeb2f6e43b23c03be2ee5af71a56/modules/component/init.luau#L447-L471)); when the tag goes first, there is no component yet to take down ([init.luau#L473-L477](https://github.com/Sleitnick/RbxUtil/blob/5437776752daaeb2f6e43b23c03be2ee5af71a56/modules/component/init.luau#L473-L477)), and the one built after runs on a part with no tag. @rbxts/component and Fabric end the same way.
 - **Never bound.** Collections, both Observers and KashTheKing's Binder skip a part tagged and untagged at once. Nothing runs, and nothing is left.
-- **Where.** RbxUtil's Component binds under Workspace and Players only ([init.luau#L178](https://github.com/Sleitnick/RbxUtil/blob/5437776752daaeb2f6e43b23c03be2ee5af71a56/modules/component/init.luau#L178)) and lets go when a part leaves; scoped-collection does the same under the roots it is given. Flamework checks its blacklist (ServerStorage, ReplicatedStorage and the Starter folders) once, when the tag comes ([components.ts#L224-L228](https://github.com/rbxts-flamework/components/blob/e1556fed10ff319d69d2a861491bf9dbc82792bd/src/components.ts#L224-L228)), so a part moved there stays bound. The rest, and the code by hand, bind anywhere. So does Rivet: a tagged template kept in ServerStorage runs a game's `on` code.
-- **A Folder.** Rivet's `Bound: BasePart`, Collections' `BasePart.tag` and Flamework's instance guard turn the Folder down. The other 14 hand it to code written for a part.
+- **Where.** RbxUtil's Component binds under Workspace and Players only ([init.luau#L178](https://github.com/Sleitnick/RbxUtil/blob/5437776752daaeb2f6e43b23c03be2ee5af71a56/modules/component/init.luau#L178)) and lets go when a part leaves; scoped-collection does the same under the roots it is given. Flamework checks its blacklist (ServerStorage, ReplicatedStorage and the Starter folders) once, when the tag comes ([components.ts#L224-L228](https://github.com/rbxts-flamework/components/blob/e1556fed10ff319d69d2a861491bf9dbc82792bd/src/components.ts#L224-L228)), so a part moved there stays bound. The rest, and the code by hand, bind anywhere. So does Anvil: a tagged template kept in ServerStorage runs a game's `on` code.
+- **A Folder.** Anvil's `Bound: BasePart`, Collections' `BasePart.tag` and Flamework's instance guard turn the Folder down. The other 14 hand it to code written for a part.
 - **Slow.** @rbxts/component gives each component its own `GetInstanceRemovedSignal` connection, which returns at once unless the part is its own ([TagComponent.ts#L20-L24](https://github.com/cmumme/rbxts-component/blob/6346e077721ac9a47381c886a65d81e2db3423cd/src/TagComponent.ts#L20-L24)): removing 1,000 runs a million callbacks. KashTheKing's Binder starts by going through `game:GetDescendants()` ([init.luau#L706-L710](https://github.com/KashTheKing/library/blob/32376378c512a26ec0612cacd4d7031dfe33e3d2/packages/src/Binder/init.luau#L706-L710)), so its start grows with the place, not the tag. zycore's `Tags.onAdded` is the added signal alone ([Tags.ts#L77-L79](https://github.com/zyrakia/zycore/blob/ca3c441d66fa8706747975f643f024ac56b25823/src/Tags.ts#L77-L79)): parts tagged before it are never seen.
 
 ## Checking named children
@@ -163,7 +163,7 @@ The job: 1,000 models in ServerStorage, each meant to hold a `Humanoid`, a `Huma
 |---|---|---|---|---|
 | by hand: `FindFirstChild` and `IsA` | 839 | 1 | turned down | turned down |
 | by hand: names only, `m.Humanoid.Health` | stops | | taken | turned down |
-| **Rivet**: `m as? Body` | 1,171 | 1.40 to 1.49 | turned down | the build stops |
+| **Anvil**: `m as? Body` | 1,171 | 1.40 to 1.49 | turned down | the build stops |
 | flamework-instance-parser 0.1.1: `parseInstanceTree<Body>` | 6,110 | 6.36 to 7.90 | turned down | turned down |
 | t 3.2.1: `t.children { Humanoid = t.instanceIsA("Humanoid"), ... }` | 3,015 | 3.42 to 4.21 | turned down | turned down |
 | KashTheKing's Predicates 0.2.3: `Combine { Child(name, class) }` | 2,269 | 2.60 to 3.12 | turned down | turned down |
@@ -171,7 +171,7 @@ The job: 1,000 models in ServerStorage, each meant to hold a `Humanoid`, a `Huma
 | @rbxts/rquery 1.2.0: `UnreliablePath<Humanoid>(name, model)` | stops | | taken | turned down |
 | QueryBuilder 0.2.7: `QueryDescendants("Model:has(> Humanoid#Humanoid):has(> BasePart#HumanoidRootPart)")` | 707 | 0.81 to 0.92 | turned down | turned down |
 
-Every form took the whole model and the one with no Head, and turned down the one with no root. The three that check names only stop on the 50th model: `Health is not a valid member of Folder "ServerStorage.Bodies.Body50.Humanoid"`. A misspelt name turns a good model down in every form that runs, without a word; in Rivet the build stops:
+Every form took the whole model and the one with no Head, and turned down the one with no root. The three that check names only stop on the 50th model: `Health is not a valid member of Folder "ServerStorage.Bodies.Body50.Humanoid"`. A misspelt name turns a good model down in every form that runs, without a word; in Anvil the build stops:
 
 ```
 error: `Body` has no child `Humanod`, and Model has no `Humanod`
@@ -180,18 +180,18 @@ error: `Body` has no child `Humanod`, and Model has no `Humanod`
 
 QueryBuilder is the one form faster than by hand, since Roblox finds the models in the folder; the others check a list they are given. Chaining two `:Child` calls keeps only the last ([init.luau#L304-L308](https://github.com/notpoiu/QueryBuilder/blob/572d36e363ec579732f798a35d6833fac65f9aab/src/init.luau#L304-L308)): `Model`, `:Child(Humanoid#Humanoid)`, `:Child(BasePart#HumanoidRootPart)` gives `"Model > BasePart#HumanoidRootPart"`, so the bench writes the query with `fromOperation`.
 
-Why Rivet costs 1.4 times the code by hand: `as? Body` looks up each child and checks its class, then `body.Humanoid` looks it up again.
+Why Anvil costs 1.4 times the code by hand: `as? Body` looks up each child and checks its class, then `body.Humanoid` looks it up again.
 
-```rivet
+```anvil
 let body = m as? Body ?? continue
 health += body.Humanoid.Health
 ```
 ```lua
-local body = rivet_as_kids(m, rivet_kids_Body, false)
+local body = anvil_as_kids(m, anvil_kids_Body, false)
 if body == nil then
 	continue
 end
-health = health + rivet_child_sure(body, "Humanoid").Health
+health = health + anvil_child_sure(body, "Humanoid").Health
 ```
 
 ## The rest: read and not run
@@ -255,9 +255,9 @@ The roblox-ts libraries ran from npm (@rbxts/attribute is cmumme's, @rbxts/attri
 ## So
 
 1. **Keep tag structs as they are.** They are the only form here that refuses a wrong write and a misspelt name before the game runs, gives the default for a wrong value without writing over the designer's, and turns away an Instance of the wrong class. They cost 13 to 25% more than `GetAttribute`: 17 to 63 µs a frame, in the three runs, for a game reading three fields of 1,000 parts each frame.
-2. **Say when a designer's value is wrong.** Rivet's read gives 50 for `"far"` without a word, so the mistake in Studio is never seen. A warning once per part and field, naming both, costs nothing on the fast path, which only reaches it when the type is wrong. No library does this; Flamework and Nevermore write over the value instead.
+2. **Say when a designer's value is wrong.** Anvil's read gives 50 for `"far"` without a word, so the mistake in Studio is never seen. A warning once per part and field, naming both, costs nothing on the fast path, which only reaches it when the type is wrong. No library does this; Flamework and Nevermore write over the value instead.
 3. **Close the raw path.** `p.SetAttribute("range", "far")` builds. When the name is a literal and a tag struct has a field of that name, the value's type can be checked as the field's is.
 4. **Keep the children `as?` found.** `body.Humanoid` after `as? Body` looks the child up again; holding what `as?` found in locals makes the form cost what the code by hand costs, 1.4 times less than now.
-5. **Decide where `on Tag.added` binds.** Rivet binds anywhere, like the code by hand, so a tagged template in ServerStorage runs the game's code. RbxUtil's Component (under Workspace and Players) and scoped-collection (under the roots given) bind only there and let go when a part leaves; both are MIT. Flamework's check made once, when the tag comes, is the shape to avoid.
+5. **Decide where `on Tag.added` binds.** Anvil binds anywhere, like the code by hand, so a tagged template in ServerStorage runs the game's code. RbxUtil's Component (under Workspace and Players) and scoped-collection (under the roots given) bind only there and let go when a part leaves; both are MIT. Flamework's check made once, when the tag comes, is the shape to avoid.
 6. **No cached reads for now.** @rbxts/attribute and Flamework read at a fifth of the cost, and both are wrong in the probes: writes lost, values shared, a value kept stale. Flamework pays for it at the start, 14 times the code by hand. A cache waits for a game whose profile shows attribute reads.
-7. **Binding needs nothing new.** Rivet's `on` is within 0.7 ms of the code by hand for 1,000 parts, handles every probe as its type says, and beats Collections, as [bench/tags](../bench/tags/README.md) found at 10,000.
+7. **Binding needs nothing new.** Anvil's `on` is within 0.7 ms of the code by hand for 1,000 parts, handles every probe as its type says, and beats Collections, as [bench/tags](../bench/tags/README.md) found at 10,000.

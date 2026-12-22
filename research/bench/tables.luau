@@ -4,7 +4,7 @@
 -- waiting, then 100 frames of 100 in and 100 out. A heap: 2,000 keys, then 10,000 times the
 -- smallest out and a larger one in. A set: 10,000 ids with repeats, then 10,000 lookups. A state:
 -- 1,000 players' scores, and 1,000 changes, each giving a new state as a state manager wants. Each
--- library is used as its README uses it, beside the same by hand and in Rivet, and each answer is
+-- library is used as its README uses it, beside the same by hand and in Anvil, and each answer is
 -- checked against the one by hand. Then what each list library does with a hole.
 -- Built and run by research/bench/tables.sh.
 
@@ -15,7 +15,7 @@ local function rbxts(name, path)
 	path = path or if package:FindFirstChild("out") then "out" elseif package:FindFirstChild("src") then "src" else nil
 	return TS.import(Packages, if path then package[path] else package)
 end
-local rivet = require(Packages.RivetTables)
+local anvil = require(Packages.AnvilTables)
 
 local RUNS = 9
 
@@ -131,9 +131,9 @@ add(board, "by hand: loops and table.sort", function()
 	return byHandBoard
 end)
 
-add(board, "Rivet: `for`, `push`, `table.sort`", function()
+add(board, "Anvil: `for`, `push`, `table.sort`", function()
 	return function()
-		return answer(rivet.top_sum(players), rivet.first_over(players, 990), rivet.reversed(players)[1].name)
+		return answer(anvil.top_sum(players), anvil.first_over(players, 990), anvil.reversed(players)[1].name)
 	end
 end)
 
@@ -514,9 +514,9 @@ add(queues, "by hand: a list with a head index", function()
 		return queueAnswer(sum)
 	end
 end)
-add(queues, "Rivet: `push`, `remove(1)`", function()
+add(queues, "Anvil: `push`, `remove(1)`", function()
 	return function()
-		return queueAnswer(rivet.queue_run(START, FRAMES, PER))
+		return queueAnswer(anvil.queue_run(START, FRAMES, PER))
 	end
 end)
 
@@ -691,9 +691,9 @@ end
 add(heaps, "by hand: a binary heap in a list", function()
 	return byHandHeap
 end)
-add(heaps, "Rivet: the same heap, in Rivet", function()
+add(heaps, "Anvil: the same heap, in Anvil", function()
 	return function()
-		return heapAnswer(rivet.heap_run(keys, steps))
+		return heapAnswer(anvil.heap_run(keys, steps))
 	end
 end)
 
@@ -833,12 +833,12 @@ end
 add(sets, "by hand: { [id] = true } and a count", function()
 	return byHandSet
 end)
-add(sets, "Rivet: `Set[int]`, `add`, `has`, `len`", function()
+add(sets, "Anvil: `Set[int]`, `add`, `has`, `len`", function()
 	return function()
-		local n = rivet.set_run(values)
+		local n = anvil.set_run(values)
 		return setAnswer(n - 2000, 2000)
 	end
-end, "Rivet's answer is hits + ids, split here")
+end, "Anvil's answer is hits + ids, split here")
 local function immutableSet(S, from, size)
 	return function()
 		local seen = S[from](values)
@@ -941,9 +941,9 @@ add(inPlace, "by hand: changed in place", function()
 		return `sum {sum}`
 	end
 end)
-add(inPlace, "Rivet: a struct in a map, changed in place", function()
+add(inPlace, "Anvil: a struct in a map, changed in place", function()
 	return function()
-		return `sum {rivet.state_run(COUNT, changes)}`
+		return `sum {anvil.state_run(COUNT, changes)}`
 	end
 end)
 local states = {}

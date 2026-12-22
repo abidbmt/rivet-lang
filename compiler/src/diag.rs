@@ -1,4 +1,4 @@
-//! Compile errors and warnings. Each names the Rivet line and column, shows
+//! Compile errors and warnings. Each names the Anvil line and column, shows
 //! the line, and marks the span under it.
 
 use crate::lints::Lint;
@@ -15,8 +15,8 @@ pub struct Diagnostic {
     /// The edits that make the fix `help` names, when it names one edit:
     /// the editor offers each as a quick fix.
     fixes: Vec<Fix>,
-    /// Whether `rivet fix` makes its first fix (`crate::fix`): an error's
-    /// for a form Rivet changed, which writes the form that replaced it, or
+    /// Whether `anvil fix` makes its first fix (`crate::fix`): an error's
+    /// for a form Anvil changed, which writes the form that replaced it, or
     /// a warning's that is sure, which writes what the code means.
     rewrite: bool,
     /// The code a message whose words come from the program carries
@@ -102,7 +102,7 @@ impl Diagnostic {
         self.lint.is_some()
     }
 
-    /// An error's code (`crate::codes`), which `rivet explain` gives the
+    /// An error's code (`crate::codes`), which `anvil explain` gives the
     /// page of; `None` for a warning, or a message no code fits yet.
     pub fn code(&self) -> Option<&'static str> {
         if self.is_warning() {
@@ -133,8 +133,8 @@ impl Diagnostic {
         &self.fixes
     }
 
-    /// An error for a form Rivet changed, with the fix that writes the form
-    /// that replaced it: the editor offers it first, and `rivet fix` makes
+    /// An error for a form Anvil changed, with the fix that writes the form
+    /// that replaced it: the editor offers it first, and `anvil fix` makes
     /// it in every file of a game.
     pub fn old_form(mut self, fix: Fix) -> Diagnostic {
         self.fixes.insert(0, fix);
@@ -144,15 +144,15 @@ impl Diagnostic {
 
     /// A warning's fix that is sure: it writes what the code means, with
     /// no choice left to the person, as `>` for a sort's `>=`. The editor
-    /// offers it first, and `rivet fix` makes it in every file of a game.
+    /// offers it first, and `anvil fix` makes it in every file of a game.
     pub fn sure(mut self, fix: Fix) -> Diagnostic {
         self.fixes.insert(0, fix);
         self.rewrite = true;
         self
     }
 
-    /// The fix `rivet fix` makes, if this carries one: an old form written
-    /// as Rivet writes it now, or a warning's sure fix.
+    /// The fix `anvil fix` makes, if this carries one: an old form written
+    /// as Anvil writes it now, or a warning's sure fix.
     pub fn rewrite(&self) -> Option<&Fix> {
         self.fixes.first().filter(|_| self.rewrite)
     }
@@ -170,10 +170,10 @@ impl Diagnostic {
             })
     }
 
-    /// The error as the `rivet` command prints it:
+    /// The error as the `anvil` command prints it:
     ///
     /// ```text
-    /// main.rivet:3:7: error[no-name]: no name `coin` here
+    /// main.av:3:7: error[no-name]: no name `coin` here
     ///   3 | print(coin)
     ///     |       ^^^^
     ///   help: did you mean `coins`?

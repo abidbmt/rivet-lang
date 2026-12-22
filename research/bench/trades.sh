@@ -8,16 +8,16 @@
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
-L=${RIVET_LUAU:-luau}
+L=${ANVIL_LUAU:-luau}
 REPOS=${REPOS:-/tmp/rc/repos}
-T=${TMPDIR:-/tmp}/rivet-bench/trades
+T=${TMPDIR:-/tmp}/anvil-bench/trades
 mkdir -p "$T/game"
-rivet="$root/compiler/target/release/rivet"
-[ -x "$rivet" ] || (cd "$root/compiler" && cargo build --release -q)
-rm -rf "$T/rivet-game" && mkdir -p "$T/rivet-game" && cp "$here/trades.rivet" "$T/rivet-game/main.rivet"
-"$rivet" build "$T/rivet-game" -O1 > /dev/null 2>&1 || { "$rivet" build "$T/rivet-game" -O1; exit 1; }
-awk '/^return nil$/ { print "return { loaded = loaded, sword = sword, coins = coins, stock = stock, trade = trade }"; exit } { print }' "$T/rivet-game/build/luau/main.luau" > "$T/game/rivet-program.luau"
-grep -q '^return { loaded' "$T/game/rivet-program.luau" || { echo "trades.sh: Rivet's program did not end in return nil"; exit 1; }
+anvil="$root/compiler/target/release/anvil"
+[ -x "$anvil" ] || (cd "$root/compiler" && cargo build --release -q)
+rm -rf "$T/anvil-game" && mkdir -p "$T/anvil-game" && cp "$here/trades.av" "$T/anvil-game/main.av"
+"$anvil" build "$T/anvil-game" -O1 > /dev/null 2>&1 || { "$anvil" build "$T/anvil-game" -O1; exit 1; }
+awk '/^return nil$/ { print "return { loaded = loaded, sword = sword, coins = coins, stock = stock, trade = trade }"; exit } { print }' "$T/anvil-game/build/luau/main.luau" > "$T/game/anvil-program.luau"
+grep -q '^return { loaded' "$T/game/anvil-program.luau" || { echo "trades.sh: Anvil's program did not end in return nil"; exit 1; }
 specs=$(awk '$1 == "trades" { for (i = 2; i <= NF; i++) print $i }' "$here/mounts.txt" | sed "s|=|=$REPOS/|")
 python3 "$here/bundle.py" "$T/trades.luau" "$here/trades.luau" $specs "Game=$T/game"
 echo "Luau $(head -1 "$root/tools/luau-version"), $(date -u +%F), off Roblox, the stand-in data store"

@@ -1,19 +1,19 @@
-screens-follow-errors.rivet:15:25: error[screen]: `Text` follows `shown`, so it is worked out again each time that changes, and working it out must change nothing
+screens-follow-errors.av:15:25: error[screen]: `Text` follows `shown`, so it is worked out again each time that changes, and working it out must change nothing
   15 |         TextLabel(Text: bump())
      |                         ^^^^^^
     help: work the value out without changing anything; change things in a handler or function
-screens-follow-errors.rivet:19:17: error[screen]: this block is made again each time `names` changes, so nothing in it can leave the lines around it
+screens-follow-errors.av:19:17: error[screen]: this block is made again each time `names` changes, so nothing in it can leave the lines around it
   19 |                 return
      |                 ^^^^^^
     help: leave with `return`, `break` or `continue` outside the Instance's block
-screens-follow-errors.rivet:23:9: error[screen]: this block is made again each time `names` changes, and it changes that itself
+screens-follow-errors.av:23:9: error[screen]: this block is made again each time `names` changes, and it changes that itself
   23 |         if names.len() > 3 {
      |         ^^^^^^^^^^^^^^^^^^^^
-screens-follow-errors.rivet:30:5: error[side]: `Progress` is the server's, sent to this client: a change here would be lost
+screens-follow-errors.av:30:5: error[side]: `Progress` is the server's, sent to this client: a change here would be lost
   30 |     Progress.mine.coins = 5
      |     ^^^^^^^^^^^^^^^^^^^^^^^
     help: change it on the server, from a server remote
-screens-follow-errors.rivet:32:5: error[side]: `Progress` is the server's, sent to this client: a change here would be lost
+screens-follow-errors.av:32:5: error[side]: `Progress` is the server's, sent to this client: a change here would be lost
   32 |     mine.coins += 1
      |     ^^^^^^^^^^^^^^^
     help: change it on the server, from a server remote

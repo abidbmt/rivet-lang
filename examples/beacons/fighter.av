@@ -1,0 +1,105 @@
+use rules.{Weapon, Ability, MAX_LEVEL, upgrade_price}
+use anvil.note.{tell}
+
+-- What a player keeps between visits.
+pub saved struct Fighter {
+    @leaderboard
+    wins: int = 0
+
+    @leaderboard
+    kills: int = 0
+
+    coins: int = 0
+    losses: int = 0
+    deaths: int = 0
+    guns: [Weapon: int] = [.Blaster: 1]       -- the weapons owned, each at its level
+    powers: Set[Ability] = Set([.Dash])       -- the abilities owned
+    weapon: Weapon = .Blaster
+    ability: Ability = .Dash
+    packs: int = 0                            -- coin packs bought with Robux
+}
+
+pub let PACK_COINS = 250
+
+-- The shop's one button for a weapon: buy it, then raise it a level at a time.
+@limit(per_second: 4)
+pub server remote fn buy_weapon(player: Player, weapon: Weapon) {
+    let fighter = Fighter.of(player) ?? return
+    let name = "{weapon}"
+
+    if let level = fighter.guns[weapon] {
+        if level >= MAX_LEVEL {
+            tell(player, "Your {name} is at its best")
+            return
+        }
+
+        let cost = upgrade_price(level + 1)
+
+        if fighter.coins < cost {
+            tell(player, "{name} {level + 1}: {cost} coins, and you have {fighter.coins}")
+            return
+        }
+
+        fighter.coins -= cost
+        fighter.guns[weapon] = level + 1
+        tell(player, "{name} {level + 1}: every shot hits harder")
+        return
+    }
+
+    let cost = weapon.price()
+
+    if fighter.coins < cost {
+        tell(player, "The {name}: {cost} coins, and you have {fighter.coins}")
+        return
+    }
+
+    fighter.coins -= cost
+    fighter.guns[weapon] = 1
+    fighter.weapon = weapon
+    tell(player, "The {name} is yours, and in your hands")
+}
+
+@limit(per_second: 4)
+pub server remote fn buy_ability(player: Player, ability: Ability) {
+    let fighter = Fighter.of(player) ?? return
+    let name = "{ability}"
+
+    if fighter.powers.has(ability) {
+        fighter.ability = ability
+        tell(player, "{name} is ready on Q")
+        return
+    }
+
+    let cost = ability.price()
+
+    if fighter.coins < cost {
+        tell(player, "{name}: {cost} coins, and you have {fighter.coins}")
+        return
+    }
+
+    fighter.coins -= cost
+    fighter.powers.add(ability)
+    fighter.ability = ability
+    tell(player, "{name} is yours, ready on Q")
+}
+
+-- 1 to 4, or the shop: take up a weapon you own.
+@limit(per_second: 6)
+pub server remote fn hold(player: Player, weapon: Weapon) {
+    let fighter = Fighter.of(player) ?? return
+
+    if fighter.guns[weapon] == nil {
+        tell(player, "Buy the {weapon} in the shop (B) first")
+        return
+    }
+
+    fighter.weapon = weapon
+}
+
+-- 250 coins for Robux: given once for each purchase, and saved before Roblox hears it was.
+@product("250 coins", robux: 25)
+pub server remote fn coin_pack(player: Player, fighter: Fighter) {
+    fighter.coins += PACK_COINS
+    fighter.packs += 1
+    tell(player, "Thank you! +{PACK_COINS} coins")
+}

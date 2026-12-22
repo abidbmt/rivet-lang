@@ -6,21 +6,21 @@ and is saved, and names your title, from Wanderer to Lamplighter. A firefly come
 it is caught. The gardener walks the maze with a red lantern. While nobody carries light, he waits by
 the fountain; once someone does, he goes after the nearest carrier, a cell every 0.55 seconds, by the
 shortest way he can find. If he reaches you, your fireflies fly off and you are back at the gate. You
-are a little faster than he is, but he knows the maze. About 530 lines of Rivet, in seven files:
+are a little faster than he is, but he knows the maze. About 530 lines of Anvil, in seven files:
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | Carving a maze from a seed, its dead ends, cells and spots, the gardener's way through the `astar` package, titles, and the five tests |
-| [look.rivet](look.rivet) | Colors |
-| [keeper.rivet](keeper.rivet) | The saved `Keeper` with its leaderboard column, the jar, and setting fireflies free |
-| [garden.rivet](garden.rivet) | The lawn, the hedges, the fountain and the fireflies |
-| [gardener.rivet](gardener.rivet) | The gardener: whom he hunts, his walk, and catching |
-| [screen.rivet](screen.rivet) | Each player's screen |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | Carving a maze from a seed, its dead ends, cells and spots, the gardener's way through the `astar` package, titles, and the five tests |
+| [look.av](look.av) | Colors |
+| [keeper.av](keeper.av) | The saved `Keeper` with its leaderboard column, the jar, and setting fireflies free |
+| [garden.av](garden.av) | The lawn, the hedges, the fountain and the fireflies |
+| [gardener.av](gardener.av) | The gardener: whom he hunts, his walk, and catching |
+| [screen.av](screen.av) | Each player's screen |
+| [main.av](main.av) | The start |
 
 The way through the maze comes from a community Luau package,
 [daemon6109/astar-pathfinding](https://github.com/Daemon6109/AStarPathfinding) 1.1.8 (MIT), added with
-one command. `rivet.toml` names it, `rivet.lock` holds its exact version and hash, and `packages/` holds
+one command. `anvil.toml` names it, `anvil.lock` holds its exact version and hash, and `packages/` holds
 its files, so the game builds and tests without the network:
 
 ```sh
@@ -33,7 +33,7 @@ python3 ../tests/roblox/run.py hedge    # a test player in the maze on real Robl
 
 ```text
 fetching daemon6109/astar-pathfinding@1.1.8
-added astar = "daemon6109/astar-pathfinding@1.1.8" to rivet.toml
+added astar = "daemon6109/astar-pathfinding@1.1.8" to anvil.toml
 daemon6109/astar-pathfinding@1.1.8: `use astar`, then astar.AStar(), astar.Grid(), astar.Node(), astar.containsNode(), astar.getHeuristic()
   types: astar.NodeProps, astar.Node, astar.GridProps, astar.Grid, astar.AStarProps, astar.AStar
   left out: astar.version: a table of its own
@@ -43,11 +43,11 @@ Saving needs a published place with Studio access to API services on.
 
 The pain it removes (plan.md):
 
-34. **No official package manager.** One command adds a package from Wally's registry, or a Rivet one
+34. **No official package manager.** One command adds a package from Wally's registry, or an Anvil one
     from a folder or a git address. Its types come from the package's own Luau type annotations, so a
-    wrong call is a compile error, and its functions, fields and methods read like Rivet's own:
+    wrong call is a compile error, and its functions, fields and methods read like Anvil's own:
 
-```rivet
+```anvil
 use astar
 
 pub fn grid_of(open: Set[Cell]) -> astar.Grid {

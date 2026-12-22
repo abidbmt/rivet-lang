@@ -1,9 +1,9 @@
-//! A syntax tree back to Rivet text, four spaces an indent, with parentheses
+//! A syntax tree back to Anvil text, four spaces an indent, with parentheses
 //! only where the reading needs them. Reading the text back gives the same
 //! tree: the nesting test checks it for every form inside every other.
 //!
 //! Comments are not in the tree, so they are not printed; this is the start of
-//! `rivet fmt`, not yet all of it.
+//! `anvil fmt`, not yet all of it.
 
 use std::fmt::Write as _;
 

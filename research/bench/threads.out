@@ -3,7 +3,7 @@ Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
 start a thread that ends at once | task.spawn | 0.416 us
 start a thread that ends at once | task.defer | 1.961 us
 start a thread that ends at once | coroutine.wrap | 0.467 us
-start a thread that ends at once | Rivet's spawn | 1.184 us
+start a thread that ends at once | Anvil's spawn | 1.184 us
 start a thread that ends at once | FastSpawn (thread-utilities) | 0.250 us
 start a thread that ends at once | FastDefer (thread-utilities) | 0.521 us
 start a thread that ends at once | Spawn (red-blox Util) | 0.225 us
@@ -16,7 +16,7 @@ start a thread that ends at once | Promise (red-blox Util) | 3.113 us
 start a thread that ends at once | task.spawn | 0.553 us
 start a thread that ends at once | task.defer | 1.656 us
 start a thread that ends at once | coroutine.wrap | 0.438 us
-start a thread that ends at once | Rivet's spawn | 1.366 us
+start a thread that ends at once | Anvil's spawn | 1.366 us
 start a thread that ends at once | FastSpawn (thread-utilities) | 0.275 us
 start a thread that ends at once | FastDefer (thread-utilities) | 0.441 us
 start a thread that ends at once | Spawn (red-blox Util) | 0.235 us
@@ -33,8 +33,8 @@ what it said | task.defer | error: TaskScript:4565: out of ammo / TaskScript, li
 a stop in a thread | coroutine.wrap | told: 0 (nothing); the line that stopped: no; where it started: no; frames: 0
 what it said | coroutine.wrap | 
 the waiter | coroutine.wrap | true, the caller's pcall: false, TaskScript:4565: out of ammo, nil
-a stop in a thread | Rivet's spawn | told: 1 (error); the line that stopped: yes; where it started: yes; frames: 1
-what it said | Rivet's spawn | error: threads.rivet:5: out of ammo /   at threads.rivet:5 /   in the `spawn` at threads.rivet:15 / TaskScript, line 4515 / 
+a stop in a thread | Anvil's spawn | told: 1 (error); the line that stopped: yes; where it started: yes; frames: 1
+what it said | Anvil's spawn | error: threads.av:5: out of ammo /   at threads.av:5 /   in the `spawn` at threads.av:15 / TaskScript, line 4515 / 
 a stop in a thread | FastSpawn (thread-utilities) | told: 1 (error); the line that stopped: yes; where it started: no; frames: 3
 what it said | FastSpawn (thread-utilities) | error: TaskScript:4565: out of ammo / TaskScript, line 4565 - function job / TaskScript, line 2435 - function RunFunction / TaskScript, line 2441 - function Yield / 
 a stop in a thread | FastDefer (thread-utilities) | told: 1 (error); the line that stopped: yes; where it started: no; frames: 3
@@ -58,7 +58,7 @@ the waiter | Promise (red-blox Util) | true, Await: false, TaskScript:3112: Task
 start a thread that ends at once | task.spawn | 2.382 us
 start a thread that ends at once | task.defer | 3.394 us
 start a thread that ends at once | coroutine.wrap | 3.519 us
-start a thread that ends at once | Rivet's spawn | 4.667 us
+start a thread that ends at once | Anvil's spawn | 4.667 us
 start a thread that ends at once | FastSpawn (thread-utilities) | 0.437 us
 start a thread that ends at once | FastDefer (thread-utilities) | 0.875 us
 start a thread that ends at once | Spawn (red-blox Util) | 0.456 us

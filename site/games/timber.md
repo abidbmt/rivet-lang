@@ -3,7 +3,7 @@
 A clearing in the woods with a mill in the middle. Swing your axe at a tree until it falls, lift the log onto your shoulder and walk it to the mill, slowly and heavily, to have it sawn. A tall tree takes more swings and walks further, and is worth nine times a small one. Two minutes a round. Every animation and sound is named once by its id, and plays by name.
 
 ## beside: Every animation and sound, named once
-rivet: assets.rivet "pub asset struct Axe" to "pub asset struct Heavy"
+anvil: assets.av "pub asset struct Axe" to "pub asset struct Heavy"
 
 Ids are numbers, checked when the game builds, with each sound's volume and range beside it. By hand, each id is a string somewhere in the code, each `Animation` and `Sound` is made by hand, and a typo plays nothing:
 
@@ -31,7 +31,7 @@ return Assets
 ```
 
 ## beside: A swing: an animation from the body, sounds from the body and the tree
-rivet: round.rivet "on Net.chop.Pressed"
+anvil: round.av "on Net.chop.Pressed"
 
 `Axe.of(body).chop` loads the chop on that body's Animator the first time and gives the same track after, and a sound is put inside what it plays from, once, so it goes when that goes. By hand, the Animator is found or made, each track is cached by hand so a swing doesn't load a new one, and each sound is cloned in and cleaned up:
 
@@ -75,7 +75,7 @@ soundIn(body, Assets.Swish):Play()
 ```
 
 ## beside: A heavy walk, while the log is on the shoulder
-rivet: round.rivet "fn lift"
+anvil: round.av "fn lift"
 
 `Heavy.animate(body) until carrying` swaps the walk, run and idle in the character's own Animate script, and puts the character's own back when the log is sawn, put down or gone. Roblox's Animate is not forked, so its fixes still come. By hand, each value is changed, the old one remembered, and put back on every way the carrying can end:
 
@@ -113,25 +113,25 @@ end
 ```
 
 ## beside: A test that lifts, walks and saws
-rivet: round.rivet "a log on the shoulder is held"
+anvil: round.av "a log on the shoulder is held"
 
-The test runs off Roblox on Rivet's stand-in server, which loads animations and plays sounds as Roblox does: what it reads is what a player would see and hear. By hand, animations and sounds are checked by playing.
+The test runs off Roblox on Anvil's stand-in server, which loads animations and plays sounds as Roblox does: what it reads is what a player would see and hear. By hand, animations and sounds are checked by playing.
 
 ```luau
 -- By hand: no test. In Studio, Play, chop a tree, lift the log, and watch the walk.
 ```
 
 ## slip: An id written as a string
-assets.rivet: `    @id(9120811299, volume: 0.9, range: 90)` → `    @id("rbxassetid://9120811299", volume: 0.9, range: 90)`
+assets.av: `    @id(9120811299, volume: 0.9, range: 90)` → `    @id("rbxassetid://9120811299", volume: 0.9, range: 90)`
 
 In Luau, every id is a string like this one, and one with a letter missing loads nothing, with a warning in the output once the sound is played.
 
 ## slip: A misspelt sound
-forest.rivet: `    Wood.of(tree).thunk.Play()` → `    Wood.of(tree).thunck.Play()`
+forest.av: `    Wood.of(tree).thunk.Play()` → `    Wood.of(tree).thunck.Play()`
 
 In Luau, `Assets.Thunck` is nil, and the swing stops with "attempt to index nil" when it lands.
 
 ## slip: A walk given on a client
-round.rivet: `    Forest.of(SoundService).ding.Play()` → `    Heavy.animate(Players.LocalPlayer!.Character!)`
+round.av: `    Forest.of(SoundService).ding.Play()` → `    Heavy.animate(Players.LocalPlayer!.Character!)`
 
 In Luau, a client that changes its own Animate script walks heavily on its own screen alone; every other player sees it walk as before.

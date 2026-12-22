@@ -1,0 +1,315 @@
+use anvil.note.{tell, note}
+use anvil.round.{wait_for_players}
+use anvil.time.{clock_to}
+
+let MIN_PLAYERS = 1         -- one, so a match runs with you alone
+let BREAK = 15              -- seconds in the lobby between matches
+let ROUND = 90              -- the longest a match lasts
+let LOBBY = Vector3(0, 3, 0)
+let ARENA = Vector3(0, 80, 160)
+let GRID = 9                -- tiles on a side
+let TILE = 8
+let FALL_AFTER = 0.5        -- seconds between a step on a tile and its fall
+let OUT_BELOW = 50          -- a player under this height is out
+let ARM = 36                -- the sweeper's length
+let PUSH = 70               -- how hard the sweeper knocks a player away
+
+-- The lobby, where everyone waits and comes back to.
+Part(
+    Name: "Lobby",
+    Size: Vector3(70, 2, 70),
+    CFrame: CFrame(Vector3(0, -1, 0)),
+    Color: Color3.fromRGB(110, 160, 110),
+    Material: .Grass,
+    Anchored: true,
+    Parent: workspace,
+)
+
+SpawnLocation(
+    Size: Vector3(10, 1, 10),
+    CFrame: CFrame(Vector3(0, 0.5, 0)),
+    Anchored: true,
+    Parent: workspace,
+)
+
+-- Where the game is, on every screen.
+enum Stage {
+    Joining
+    Waiting
+    Break(ends: Moment)
+    Match(standing: int, ends: Moment)
+}
+
+synced var stage = Stage.Joining
+
+-- Wins, saved between visits, and shown on the leaderboard.
+saved struct Record {
+    @leaderboard
+    wins: int = 0
+
+    played: int = 0
+}
+
+fn add_win(player: Player) {
+    let record = Record.of(player) ?? return
+    record.wins += 1
+}
+
+fn add_played(player: Player) {
+    let record = Record.of(player) ?? return
+    record.played += 1
+}
+
+-- Where a player's body is, while it lives.
+fn root_of(player: Player) -> BasePart? {
+    let body = player.Character ?? return nil
+    if body.Humanoid.Health > 0 { body.HumanoidRootPart } else { nil }
+}
+
+fn send(player: Player, to: Vector3) {
+    let character = player.Character ?? return
+    character.PivotTo(CFrame(to))
+}
+
+-- The arena: a floor of tiles high above the ground.
+fn build_arena() -> Folder {
+    let middle = (GRID + 1) // 2
+
+    Folder(Name: "Arena", Parent: workspace) {
+        for x in 1..GRID {
+            for z in 1..GRID {
+                tile_at(x - middle, z - middle)
+            }
+        }
+    }
+}
+
+-- A tile turns red at the first step on it, and falls half a second later.
+fn tile_at(x: int, z: int) -> Part {
+    let tile = Part(
+        Name: "Tile",
+        Size: Vector3(TILE - 0.3, 1, TILE - 0.3),
+        CFrame: CFrame(ARENA + Vector3(x * TILE, 0, z * TILE)),
+        Color: if (x + z) % 2 == 0 { Color3.fromRGB(235, 235, 245) } else { Color3.fromRGB(150, 160, 200) },
+        Material: .SmoothPlastic,
+        Anchored: true,
+    )
+
+    let untouched = Lifetime(within: tile)
+
+    on tile.entered until untouched |_| {
+        untouched.end()
+        tile.Color = Color3.fromRGB(230, 70, 60)
+
+        after(FALL_AFTER) until tile {
+            tile.Anchored = false
+            tile.CanCollide = false
+        }
+    }
+
+    tile
+}
+
+-- A match: everyone in the lobby goes to the arena; the last one standing
+-- wins. Alone, you win by lasting the whole match.
+fn play(players: [Player]) {
+    let arena = build_arena()
+
+    defer {
+        arena.Destroy()
+    }
+
+    let alive: [Player] = []
+
+    for player in players {
+        if root_of(player) != nil {
+            send(player, ARENA + Vector3(math.random(-3, 3) * TILE, 4, math.random(-3, 3) * TILE))
+            alive.push(player)
+            add_played(player)
+        }
+    }
+
+    if alive.len() < MIN_PLAYERS {
+        return
+    }
+
+    let alone = alive.len() == 1
+
+    on Players.PlayerRemoving until arena |player| {
+        alive.retain(|p| p != player)
+    }
+
+    -- The sweeper turns, a little faster each second, and knocks away
+    -- whoever it touches.
+    let sweeper = Part(
+        Name: "Sweeper",
+        Size: Vector3(ARM, 2, 2),
+        CFrame: CFrame(ARENA + Vector3(0, 2.5, 0)),
+        Color: Color3.fromRGB(250, 170, 40),
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        Parent: arena,
+    )
+
+    var angle: number = 0
+    var speed: number = 0.5
+
+    on RunService.Heartbeat until arena |dt| {
+        speed += dt * 0.02
+        angle += speed * dt
+        sweeper.CFrame = CFrame(ARENA + Vector3(0, 2.5, 0)) * CFrame.Angles(0, angle, 0)
+    }
+
+    on sweeper.entered |player| {
+        let root = root_of(player) ?? return
+        let across = (root.Position - sweeper.Position).Dot(sweeper.CFrame.LookVector)
+        let side = if across > 0 { 1 } else { -1 }
+        knocked(player, sweeper.CFrame.LookVector * side * PUSH + Vector3(0, 35, 0))
+    }
+
+    tell.all("Go! Don't fall")
+    let start = Moment.now()
+    let ends = start + ROUND
+
+    while Moment.now() < ends {
+        stage = .Match(standing: alive.len(), ends: ends)
+        await task.wait(0.25)
+        alive.retain(|player| standing(player))
+
+        if alive.len() == 0 or (not alone and alive.len() == 1) {
+            break
+        }
+    }
+
+    if alone {
+        if alive.len() == 1 {
+            tell.all("You lasted the whole match!")
+            add_win(alive[1])
+        } else {
+            tell.all("You lasted {math.floor(Moment.now() - start)} s")
+        }
+    } else if alive.len() == 1 {
+        tell.all("{alive[1].Name} wins!")
+        add_win(alive[1])
+    } else if alive.len() > 1 {
+        tell.all("Time! {alive.len()} players share the win")
+
+        for player in alive {
+            add_win(player)
+        }
+    } else {
+        tell.all("Nobody is left standing")
+    }
+
+    for player in alive {
+        send(player, LOBBY)
+    }
+}
+
+-- Whether a player is still in the match; one who fell goes back to the lobby.
+fn standing(player: Player) -> bool {
+    let root = root_of(player) ?? return false
+
+    if root.Position.Y >= OUT_BELOW {
+        return true
+    }
+
+    tell.all("{player.Name} fell")
+    send(player, LOBBY)
+    false
+}
+
+-- The break between matches, which starts again whenever too few are here.
+fn wait_in_lobby() {
+    loop {
+        stage = .Waiting
+        await wait_for_players(MIN_PLAYERS)
+        let ends = Moment.now() + BREAK
+        stage = .Break(ends)
+
+        while Moment.now() < ends and Players.playing.len() >= MIN_PLAYERS {
+            await task.wait(1)
+        }
+
+        if Players.playing.len() >= MIN_PLAYERS {
+            return
+        }
+    }
+}
+
+client fn status() -> string {
+    match stage {
+        Joining => "Joining"
+        Waiting => "Waiting for players"
+        Break(ends) => "Next match in {clock_to(ends)}"
+        Match(standing, ends) => "{standing} standing, {clock_to(ends)} left"
+    }
+}
+
+-- The server says when the sweeper hits; the client moves its own body,
+-- which it owns.
+client remote fn knocked(push: Vector3) {
+    let root = Players.LocalPlayer!.Character?.HumanoidRootPart ?? return
+    root.AssemblyLinearVelocity = push
+}
+
+-- Each player's screen: the lobby's clock, and what just happened.
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Lobby", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(
+            Size: UDim2(0, 420, 0, 36),
+            Position: UDim2(0.5, -210, 0, 12),
+            BackgroundTransparency: 0.4,
+            TextScaled: true,
+            Text: status(),
+        )
+
+        TextLabel(
+            Size: UDim2(0, 600, 0, 60),
+            Position: UDim2(0.5, -300, 0.3, 0),
+            BackgroundTransparency: 1,
+            TextScaled: true,
+            TextColor3: Color3.fromRGB(255, 255, 255),
+            TextStrokeTransparency: 0,
+            Text: note,
+        )
+    }
+}
+
+spawn {
+    loop {
+        await wait_in_lobby()
+        await play(Players.playing)
+    }
+}
+
+test("a tile turns red at the first step on it, and falls") {
+    let tile = tile_at(0, 0)
+    tile.Parent = workspace
+    let ana = await join("Ana", at: ARENA + Vector3(0, 3, 0))
+    await task.wait(0.1)
+    expect(tile.Color == Color3.fromRGB(230, 70, 60))
+    expect(tile.Anchored)
+    await task.wait(FALL_AFTER)
+    expect(not tile.Anchored)
+    expect(not tile.CanCollide)
+    send(ana, LOBBY)
+}
+
+test("the sweeper knocks away whoever it reaches") {
+    let ana = await join("Ana", at: LOBBY)
+
+    spawn {
+        await play([ana])
+    }
+
+    await task.wait(0.1)
+    let sweeper = (workspace.FindFirstChild("Arena")?.FindFirstChild("Sweeper") as? Part)!
+    send(ana, sweeper.Position + sweeper.CFrame.RightVector * 10)
+    await task.wait(0.1)
+    expect(knocked.last(ana) != nil)
+}

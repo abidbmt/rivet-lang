@@ -135,7 +135,7 @@ function world.player(model: Model): any
 		CharacterAdded = signal(),
 		CharacterRemoving = signal(),
 		Parent = players,
-		-- Loaded, with nothing in front of the game: Rivet counts a player who can play.
+		-- Loaded, with nothing in front of the game: Anvil counts a player who can play.
 		Presence = Enum.PlayerPresence.Connected,
 	}
 	function player:IsA(class)

@@ -1,4 +1,4 @@
-//! TOML, as much as `rivet.toml` and `rivet.lock` use (`parse`), and whole
+//! TOML, as much as `anvil.toml` and `anvil.lock` use (`parse`), and whole
 //! documents (`document`). `parse` takes: tables, arrays of
 //! tables, and keys holding a string, a true or false, a number, or a list
 //! of strings. Anything else is an error that names its line.
@@ -244,7 +244,7 @@ fn value_of(text: &str) -> Result<Val, String> {
     {
         return Ok(Val::Num(text.to_string()));
     }
-    Err(format!("`{text}` is a value Rivet's TOML doesn't read"))
+    Err(format!("`{text}` is a value Anvil's TOML doesn't read"))
 }
 
 /// A string as TOML writes it.

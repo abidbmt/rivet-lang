@@ -3,7 +3,7 @@
 -- not. Numbers: a lerp and a rounding to places. Strings: a split, a trim, a starts-with and an
 -- ends-with, a pad. A sort: a scoreboard by score, ties in join order. A show: a save as text. A
 -- shuffle and a weighted pick. Each library is used as its README uses it, beside the same by hand
--- and in Rivet, on checks with a known answer and on the same work for its cost.
+-- and in Anvil, on checks with a known answer and on the same work for its cost.
 -- Built and run by research/bench/helpers.sh.
 
 local roblox = not __standin
@@ -13,7 +13,7 @@ local function rbxts(name, path)
 	path = path or if package:FindFirstChild("out") then "out" elseif package:FindFirstChild("src") then "src" else nil
 	return TS.import(Packages, if path then package[path] else package)
 end
-local rivet = require(Packages.RivetHelpers)
+local anvil = require(Packages.AnvilHelpers)
 
 local RUNS = 9
 
@@ -147,8 +147,8 @@ add(shows, "HttpService:JSONEncode", function()
 		return HttpService:JSONEncode(t)
 	end
 end)
-add(shows, "Rivet: \"{save}\"", function()
-	return rivet.show
+add(shows, "Anvil: \"{save}\"", function()
+	return anvil.show
 end, "a Save only")
 add(shows, "repr 1.0.3", function()
 	return rbxts("repr").default
@@ -205,8 +205,8 @@ end
 add(copies, "by hand: table.clone, then each table in it", function()
 	return copyByHand
 end)
-add(copies, "Rivet: the save's copy written out with copy() and map", function()
-	return rivet.copy_save
+add(copies, "Anvil: the save's copy written out with copy() and map", function()
+	return anvil.copy_save
 end, "a Save only")
 add(copies, "sift 0.0.11: Dictionary.copyDeep", function()
 	return rbxts("sift").Dictionary.copyDeep
@@ -257,7 +257,7 @@ do
 	for _, v in versions("copy", copies) do
 		local copy = v.fn
 		local cells = {}
-		local isRivet = v.note == "a Save only"
+		local isAnvil = v.note == "a Save only"
 		-- deep: a change to the copy leaves the save
 		local save = newSave(3, 2)
 		local ok, c = try(copy, save)
@@ -274,7 +274,7 @@ do
 			table.insert(cells, if kept then "deep" else "shares a table with the save")
 		end
 		-- a table held twice
-		if isRivet then
+		if isAnvil then
 			table.insert(cells, "—")
 		else
 			save = newSave(3, 2)
@@ -283,7 +283,7 @@ do
 			table.insert(cells, if not ok then c elseif c.best == c.items[2] then "one" else "two")
 		end
 		-- a cycle
-		if isRivet then
+		if isAnvil then
 			table.insert(cells, "—")
 		else
 			save = newSave(3, 2)
@@ -297,7 +297,7 @@ do
 		ok, c = try(copy, save)
 		table.insert(cells, if not ok then c elseif table.isfrozen(c.items[1]) then "frozen" else "can change")
 		-- an item with a metatable
-		if isRivet then
+		if isAnvil then
 			table.insert(cells, "—")
 		else
 			save = newSave(3, 2)
@@ -322,8 +322,8 @@ local compares = {}
 add(compares, "by hand: each key both ways", function()
 	return sameByHand
 end)
-add(compares, "Rivet: each field of the save written out", function()
-	return rivet.same_save
+add(compares, "Anvil: each field of the save written out", function()
+	return anvil.same_save
 end, "a Save only")
 add(compares, "sift 0.0.11: Dictionary.equalsDeep", function()
 	return rbxts("sift").Dictionary.equalsDeep
@@ -433,8 +433,8 @@ end)
 add(lerps, "Luau's math.lerp", function()
 	return math.lerp
 end)
-add(lerps, "Rivet: math.lerp", function()
-	return rivet.lerp
+add(lerps, "Anvil: math.lerp", function()
+	return anvil.lerp
 end)
 add(lerps, "Nevermore Math: lerp", function()
 	return require(Packages.Nevermore.Math).lerp
@@ -494,8 +494,8 @@ add(rounds, "by hand: math.round(x * 10 ^ n) / 10 ^ n", function()
 		return math.round(x * scale) / scale
 	end
 end)
-add(rounds, "Rivet: math.round(x * 10 ^ n) / 10 ^ n", function()
-	return rivet.round_to
+add(rounds, "Anvil: math.round(x * 10 ^ n) / 10 ^ n", function()
+	return anvil.round_to
 end)
 add(rounds, "Nevermore Math: round(x, 10 ^ -n)", function()
 	local round = require(Packages.Nevermore.Math).round
@@ -617,8 +617,8 @@ add(strings, "by hand: gmatch(\"[^,]+\"), find(s, p) == 1", function()
 		end,
 	}
 end)
-add(strings, "Rivet: string.split, match, sub", function()
-	return { split = rivet.split, trim = rivet.trim, starts = rivet.starts_with, ends = rivet.ends_with, pad = rivet.pad_start }
+add(strings, "Anvil: string.split, match, sub", function()
+	return { split = anvil.split, trim = anvil.trim, starts = anvil.starts_with, ends = anvil.ends_with, pad = anvil.pad_start }
 end)
 add(strings, "luau-polyfill 1.1.3: String", function()
 	local S = rbxts("luau-polyfill").String
@@ -757,9 +757,9 @@ add(sorts, "by hand: table.sort on a copy", function()
 		return copy
 	end
 end)
-add(sorts, "Rivet: list.sort on a copy", function()
+add(sorts, "Anvil: list.sort on a copy", function()
 	return function(list, before, ge)
-		return if ge then rivet.sort_at_least(list) else rivet.sort_scores(list)
+		return if ge then anvil.sort_at_least(list) else anvil.sort_scores(list)
 	end
 end, "by score")
 add(sorts, "sift 0.0.11: Array.sort", function()
@@ -878,7 +878,7 @@ end
 do
 	for _, v in versions("show", shows) do
 		local cells = {}
-		local isRivet = v.note == "a Save only"
+		local isAnvil = v.note == "a Save only"
 		local small = newSave(1, 1)
 		local ok, text = try(v.fn, small)
 		text = if ok then tostring(text) else text
@@ -921,9 +921,9 @@ add(shuffles, "Roblox's Random:Shuffle", function()
 		return list
 	end
 end)
-add(shuffles, "Rivet: Fisher-Yates with Random", function()
+add(shuffles, "Anvil: Fisher-Yates with Random", function()
 	return function(list)
-		return rivet.shuffle(list, dice)
+		return anvil.shuffle(list, dice)
 	end
 end)
 add(shuffles, "sift 0.0.11: Array.shuffle", function()
@@ -1029,9 +1029,9 @@ add(picks, "by hand: a roll times the sum, less each weight", function()
 		return items[#items]
 	end
 end)
-add(picks, "Rivet: the same, as harbor writes it", function()
+add(picks, "Anvil: the same, as harbor writes it", function()
 	return function(items, weights)
-		return rivet.pick(items, weights, dice:NextNumber())
+		return anvil.pick(items, weights, dice:NextNumber())
 	end
 end)
 add(picks, "zycore 2.8.1: Arrays.pickWeightedRandom", function()

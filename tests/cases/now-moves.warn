@@ -1,8 +1,8 @@
-now-moves.rivet:10:13: warning: this reads `Moment.now()` on both sides, and on Roblox two reads may differ or not
+now-moves.av:10:13: warning: this reads `Moment.now()` on both sides, and on Roblox two reads may differ or not
   10 | let _toss = Moment.now() < (gift ?? Moment.now())
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: read it once, into a `let`, and use that on both sides
-now-moves.rivet:11:13: warning: this reads `Moment.now()` on both sides, and on Roblox two reads may differ or not
+now-moves.av:11:13: warning: this reads `Moment.now()` on both sides, and on Roblox two reads may differ or not
   11 | let _same = Moment.now() == Moment.now()
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: read it once, into a `let`, and use that on both sides

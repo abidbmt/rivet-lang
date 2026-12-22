@@ -1,6 +1,6 @@
 # 3. Functions
 
-```rivet
+```anvil
 fn add(a: int, b: int) -> int {
     a + b
 }
@@ -12,7 +12,7 @@ A function names each value it takes with its type, and the type it gives back a
 
 `return` leaves early:
 
-```rivet
+```anvil
 fn sign(x: number) -> int {
     if x < 0 {
         return -1
@@ -24,7 +24,7 @@ fn sign(x: number) -> int {
 
 Every call is checked: the count of values, and each one's type.
 
-```rivet,fails
+```anvil,fails
 fn heal(amount: int) -> int {
     amount * 2
 }
@@ -33,7 +33,7 @@ heal("lots")
 ```
 
 ```text
-main.rivet:5:6: error[wrong-type]: expected int, and this is string
+main.av:5:6: error[wrong-type]: expected int, and this is string
   5 | heal("lots")
     |      ^^^^^^
 ```
@@ -42,7 +42,7 @@ main.rivet:5:6: error[wrong-type]: expected int, and this is string
 
 Functions can call each other in any order. A line at the top level runs when the game starts, in order, so it calls only functions declared above it.
 
-```rivet
+```anvil
 fn is_even(n: int) -> bool {
     if n == 0 { true } else { is_odd(n - 1) }
 }
@@ -58,7 +58,7 @@ print(is_even(10))
 
 A value can have a default, which a call leaves out. After the values given in order, a call can name the rest, so a call with many options reads clearly:
 
-```rivet
+```anvil
 fn spawn_ring(count: int, radius: number = 10, label: string = "ring") -> string {
     "{label}: {count} at {radius}"
 }
@@ -74,7 +74,7 @@ A default is worked out at each call, so a default `[]` is a new list every time
 
 The last value can be any number of values: `scores: int...`. Inside, `scores` is a list of them. A list you have already gives its values with `...` after it:
 
-```rivet
+```anvil
 fn best_of(scores: int...) -> int {
     var best = 0
 
@@ -96,7 +96,7 @@ print(best_of(rounds...))
 
 `|x| ...` is a function value. Its type is written `fn(int) -> int`. A function's name is a function value too.
 
-```rivet
+```anvil
 fn sum_of(items: [int], value: fn(int) -> int) -> int {
     var sum = 0
 
@@ -115,7 +115,7 @@ The types of `n` come from where the function value goes, so you don't write the
 
 A `fn` inside another is a function value with a name. It reads and changes the names around it:
 
-```rivet
+```anvil
 fn total_positive(items: [int]) -> int {
     var total = 0
 
@@ -139,7 +139,7 @@ print(total_positive([3, -1, 4]))
 
 A function that works for any type names its type parameters in `[ ]`. Each call learns them from its values.
 
-```rivet
+```anvil
 fn best[T](items: [T], score: fn(T) -> number) -> T? {
     var top: T? = nil
     var high = 0.0
@@ -164,7 +164,7 @@ Inside, a `T` can be passed, kept and compared with `==`, so a generic function 
 ## Run it
 
 ```text
-$ rivet run tour/main.rivet
+$ anvil run tour/main.av
 5
 true
 ring: 8 at 10

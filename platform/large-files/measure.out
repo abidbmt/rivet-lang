@@ -1,23 +1,23 @@
-Rivet files: 449 read, 299 refused or not a program, 150 different Luau files written
+Anvil files: 449 read, 299 refused or not a program, 150 different Luau files written
 Most lines: 376; most bytes: 112775; longest line: 63533 characters
 Over 5000 lines: 0
 Over 1000000 bytes: 0
 With a line over 5000 characters: 20
-Luau lines minus Rivet lines: from -76 to 47
+Luau lines minus Anvil lines: from -76 to 47
 
-The ten longest lines, with each file's size against its Rivet:
- longest  lines    bytes  Rivet B  ratio  file
-   63533    311   112775    11829   9.5x  tests/levels/crowded-edge.rivet
-   63023    278   110426    11399   9.7x  docs/sheet/crowded/luau/world-188.rivet
-   62705    277   109869    11357   9.7x  docs/sheet/refused/luau/world-187.rivet
-   62387    276   109321    11315   9.7x  docs/sheet/refused/luau/world-186.rivet
-   61751    274   108252    11231   9.6x  docs/sheet/crowded/luau/world-184.rivet
-   61293    282   110385    11590   9.5x  docs/sheet/refused/luau/moved-188.rivet
-   60975    281   109828    11548   9.5x  docs/sheet/refused/luau/moved-187.rivet
-   60657    280   109280    11506   9.5x  docs/sheet/refused/luau/moved-186.rivet
-   60021    278   108211    11372   9.5x  sketch/02-types/build/outline/moved-184.rivet
-   59497    266   104431    10918   9.6x  sketch/02-types/build/outline/world-177.rivet
+The ten longest lines, with each file's size against its Anvil:
+ longest  lines    bytes  Anvil B  ratio  file
+   63533    311   112775    11829   9.5x  tests/levels/crowded-edge.av
+   63023    278   110426    11399   9.7x  docs/sheet/crowded/luau/world-188.av
+   62705    277   109869    11357   9.7x  docs/sheet/refused/luau/world-187.av
+   62387    276   109321    11315   9.7x  docs/sheet/refused/luau/world-186.av
+   61751    274   108252    11231   9.6x  docs/sheet/crowded/luau/world-184.av
+   61293    282   110385    11590   9.5x  docs/sheet/refused/luau/moved-188.av
+   60975    281   109828    11548   9.5x  docs/sheet/refused/luau/moved-187.av
+   60657    280   109280    11506   9.5x  docs/sheet/refused/luau/moved-186.av
+   60021    278   108211    11372   9.5x  sketch/02-types/build/outline/moved-184.av
+   59497    266   104431    10918   9.6x  sketch/02-types/build/outline/world-177.av
 
 Game-like programs:
-     423    184    12124     5792   2.1x  sketch/02-types/build/blaster.rivet
-    1099    193     9691     5216   1.9x  sketch/02-types/build/hill-built.rivet
+     423    184    12124     5792   2.1x  sketch/02-types/build/blaster.av
+    1099    193     9691     5216   1.9x  sketch/02-types/build/hill-built.av

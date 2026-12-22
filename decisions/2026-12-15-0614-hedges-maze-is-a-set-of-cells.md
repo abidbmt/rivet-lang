@@ -34,7 +34,7 @@
   why:     docs/style.md since PR 159: a key of several parts is a `value struct`. The maze was a list of
            169 bools read through `index(x, y)`, and every test compared cells field by field; now a cell
            is its two numbers, `way[1] == Cell(x: MIDDLE, y: SIZE)`. `index` and `is_open` are gone.
-           The cost: carving a maze is 275 µs interpreted, was 71 (`rivet bench examples/hedge`), since
+           The cost: carving a maze is 275 µs interpreted, was 71 (`anvil bench examples/hedge`), since
            each `Cell(...)` is looked up in a pool by a packed string. It runs once a server. The
            gardener's way is 97 µs interpreted, was 70, and 60 native, was 97. "A value struct made for
            less" is under Start now.

@@ -1,8 +1,8 @@
-sends.rivet:36:54: warning: `tags` is never read
+sends.av:36:54: warning: `tags` is never read
   36 | server remote fn mark(player: Player, marks: [Mark], tags: [string: int], first: Fitting?) {
      |                                                      ^^^^
     help: take it out of `mark` and its calls, or call it `_tags` if `mark` must take it
-sends.rivet:44:18: warning: the server never calls the client remote `shown`
+sends.av:44:18: warning: the server never calls the client remote `shown`
   44 | client remote fn shown(design: Design) {
      |                  ^^^^^
     help: call it from the server, or remove it

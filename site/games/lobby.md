@@ -3,9 +3,9 @@
 A lobby that runs matches, one after another, on an arena of tiles that fall. Wins are saved between visits and shown on the leaderboard.
 
 ## beside: Wins saved between visits
-rivet: main.rivet "saved struct Record" to "record.wins += 1"
+anvil: main.av "saved struct Record" to "record.wins += 1"
 
-`saved struct` is the whole of the saving: load with retries, a session lock, saves on a timer and when the player leaves. `@leaderboard` makes the leaderboard's column and keeps it in step with `wins`. The saving itself is Rivet's runtime, written once at the top of the module, so the Luau for these lines is short. The hand-written version uses ProfileStore (MadStudioRoblox/ProfileStore at 45c9847, 2,242 lines), the library most games reach for, with the steps its docs give.
+`saved struct` is the whole of the saving: load with retries, a session lock, saves on a timer and when the player leaves. `@leaderboard` makes the leaderboard's column and keeps it in step with `wins`. The saving itself is Anvil's runtime, written once at the top of the module, so the Luau for these lines is short. The hand-written version uses ProfileStore (MadStudioRoblox/ProfileStore at 45c9847, 2,242 lines), the library most games reach for, with the steps its docs give.
 
 ```luau
 local ProfileStore = require(ServerScriptService.ProfileStore)
@@ -67,7 +67,7 @@ end)
 ```
 
 ## beside: A sweeper that knocks whoever it reaches, and stops with its arena
-rivet: main.rivet "on RunService.Heartbeat until arena" to "knocked(player"
+anvil: main.av "on RunService.Heartbeat until arena" to "knocked(player"
 
 `until arena` ends the handler when the arena is destroyed, and `on sweeper.entered` ends with the sweeper, which is in the arena. `entered` runs once each time a player's body comes into the sweeper's box, worked out each frame, so a player isn't hit again until they are out of it. By hand, every connection is kept and cut at the end of the match, or it runs on after it, every frame; the box test is written out, and a time per player stops a second hit.
 
@@ -114,16 +114,16 @@ arena:Destroy()
 ```
 
 ## slip: A wait that doesn't say so
-main.rivet: `        await task.wait(1)` → `        task.wait(1)`
+main.av: `        await task.wait(1)` → `        task.wait(1)`
 
 In Luau, nothing marks a call that waits, so code after it can read a world that changed while it waited: a player gone, an arena destroyed.
 
 ## slip: A body that might be gone
-main.rivet: `    let root = root_of(player) ?? return false` → `    let root = root_of(player)`
+main.av: `    let root = root_of(player) ?? return false` → `    let root = root_of(player)`
 
 In Luau, a player who left or died mid-match makes `root.Position` stop the match loop, and the lobby's clock with it.
 
 ## slip: A message to one player, with no player named
-main.rivet: `tell.all("Go! Don't fall")` → `tell("Go! Don't fall")`
+main.av: `tell.all("Go! Don't fall")` → `tell("Go! Don't fall")`
 
 In Luau, `FireClient` with a string where the player goes stops the match the moment it starts.

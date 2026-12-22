@@ -1,4 +1,4 @@
-//! `rivet lsp` as an editor sees it: the real binary, spoken to over stdin
+//! `anvil lsp` as an editor sees it: the real binary, spoken to over stdin
 //! and stdout, on a copy of a small game of five files kept for these tests
 //! (`tests/editor/game`). Each test is one thing the editor shows: errors and
 //! warnings as you type, colours, going to where a name is made, renaming,
@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
-use rivet::json::{self, Json};
+use anvil::json::{self, Json};
 
 struct Editor {
     child: Child,
@@ -26,12 +26,12 @@ impl Editor {
     /// it. `game` is a folder, from the compiler's.
     fn on(game: &str, tag: &str) -> Editor {
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join(game);
-        let dir = std::env::temp_dir().join(format!("rivet-lsp-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("anvil-lsp-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         for e in std::fs::read_dir(&src).unwrap() {
             let p = e.unwrap().path();
-            if p.extension().is_some_and(|x| x == "rivet") {
+            if p.extension().is_some_and(|x| x == "av") {
                 std::fs::copy(&p, dir.join(p.file_name().unwrap())).unwrap();
             }
         }
@@ -40,7 +40,7 @@ impl Editor {
 
     /// The server started on a game already in its folder.
     fn start(dir: PathBuf) -> Editor {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_anvil"))
             .arg("lsp")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -69,7 +69,7 @@ impl Editor {
     }
 
     fn uri(&self, file: &str) -> String {
-        rivet::editor::server::path_to_uri(&self.dir.join(file))
+        anvil::editor::server::path_to_uri(&self.dir.join(file))
     }
 
     fn text(&self, file: &str) -> String {
@@ -137,7 +137,7 @@ impl Editor {
         self.notify(
             "textDocument/didOpen",
             &format!(
-                r#"{{"textDocument":{{"uri":"{uri}","languageId":"rivet","version":1,"text":{}}}}}"#,
+                r#"{{"textDocument":{{"uri":"{uri}","languageId":"anvil","version":1,"text":{}}}}}"#,
                 Json::from(text)
             ),
         );
@@ -254,17 +254,17 @@ impl Editor {
 #[test]
 fn a_mistake_shows_as_it_is_typed_and_goes_when_fixed() {
     let mut e = Editor::on("tests/editor/game", "errors");
-    e.open("round.rivet");
-    for f in ["main.rivet", "round.rivet", "rules.rivet", "fighter.rivet"] {
+    e.open("round.av");
+    for f in ["main.av", "round.av", "rules.av", "fighter.av"] {
         assert_eq!(e.errors(f), vec![], "{f}");
     }
     // A typo, unsaved: `left` spelled `lft`.
-    let good = e.text("round.rivet");
+    let good = e.text("round.av");
     let bad = good.replacen("left -= dt", "lft -= dt", 1);
-    e.change("round.rivet", &bad);
-    let (line, col) = e.find("round.rivet", "left -= dt", 0);
+    e.change("round.av", &bad);
+    let (line, col) = e.find("round.av", "left -= dt", 0);
     assert_eq!(
-        e.errors("round.rivet"),
+        e.errors("round.av"),
         vec![(
             line,
             col,
@@ -273,31 +273,31 @@ fn a_mistake_shows_as_it_is_typed_and_goes_when_fixed() {
         )]
     );
     // Nothing was saved.
-    assert_eq!(e.text("round.rivet"), good);
-    e.change("round.rivet", &good);
-    assert_eq!(e.errors("round.rivet"), vec![]);
+    assert_eq!(e.text("round.av"), good);
+    e.change("round.av", &good);
+    assert_eq!(e.errors("round.av"), vec![]);
 
-    // A change in one file shows where it breaks another: rules.rivet's
-    // `side_name` renamed by hand, unsaved, breaks round.rivet's `use`.
-    e.open("rules.rivet");
+    // A change in one file shows where it breaks another: rules.av's
+    // `side_name` renamed by hand, unsaved, breaks round.av's `use`.
+    e.open("rules.av");
     let rules = e
-        .text("rules.rivet")
+        .text("rules.av")
         .replace("pub fn side_name(", "pub fn side_label(");
-    e.change("rules.rivet", &rules);
-    let errs = e.errors("round.rivet");
+    e.change("rules.av", &rules);
+    let errs = e.errors("round.av");
     assert_eq!(errs.len(), 2, "{errs:?}");
     assert!(
-        errs[0].3.starts_with("rules.rivet has no `side_name`"),
+        errs[0].3.starts_with("rules.av has no `side_name`"),
         "{errs:?}"
     );
     assert_eq!(errs[1].3, "no name `side_name` here");
-    assert_eq!(e.errors("rules.rivet"), vec![]);
+    assert_eq!(e.errors("rules.av"), vec![]);
 
     // A line that doesn't read yet: one error, where the text stops making
     // sense, and the other files' errors wait until it reads.
     let half = good.replacen("finish()\n", "finish(\n", 1);
-    e.change("round.rivet", &half);
-    let errs = e.errors("round.rivet");
+    e.change("round.av", &half);
+    let errs = e.errors("round.av");
     assert_eq!(errs.len(), 1, "{errs:?}");
     e.close();
 }
@@ -305,17 +305,17 @@ fn a_mistake_shows_as_it_is_typed_and_goes_when_fixed() {
 #[test]
 fn a_warning_shows_faded_beside_its_lint_and_goes_when_fixed() {
     let mut e = Editor::on("tests/editor/game", "warnings");
-    e.open("rules.rivet");
-    assert_eq!(e.errors("rules.rivet"), vec![]);
+    e.open("rules.av");
+    assert_eq!(e.errors("rules.av"), vec![]);
     // A name worked out and never read, unsaved.
-    let good = e.text("rules.rivet");
+    let good = e.text("rules.av");
     let bad = good.replacen(
         "    let full = 10 + level * 3\n",
         "    let full = 10 + level * 3\n    let spare = full * 2\n",
         1,
     );
-    e.change("rules.rivet", &bad);
-    let d = e.diagnostics("rules.rivet");
+    e.change("rules.av", &bad);
+    let d = e.diagnostics("rules.av");
     assert_eq!(d.len(), 1, "{d:?}");
     let text = &bad;
     let at = text.find("spare").unwrap();
@@ -336,28 +336,28 @@ fn a_warning_shows_faded_beside_its_lint_and_goes_when_fixed() {
         "    var full = 10 + level * 3\n",
         1,
     );
-    e.change("rules.rivet", &swapped);
-    let d = e.diagnostics("rules.rivet");
+    e.change("rules.av", &swapped);
+    let d = e.diagnostics("rules.av");
     assert_eq!(d.len(), 1, "{d:?}");
     assert_eq!(d[0].at("code").str(), Some("never_set"));
     assert_eq!(d[0].at("tags"), &Json::Null);
     // An error hides the warnings until it is fixed.
     let both = bad.replacen("full * (1 - past", "ful * (1 - past", 1);
-    e.change("rules.rivet", &both);
-    let d = e.diagnostics("rules.rivet");
+    e.change("rules.av", &both);
+    let d = e.diagnostics("rules.av");
     assert_eq!(d.len(), 1, "{d:?}");
     assert_eq!(d[0].at("severity").num(), Some(1.0));
-    e.change("rules.rivet", &good);
-    assert_eq!(e.errors("rules.rivet"), vec![]);
+    e.change("rules.av", &good);
+    assert_eq!(e.errors("rules.av"), vec![]);
     e.close();
 }
 
 #[test]
 fn colours_come_from_the_checker() {
     let mut e = Editor::on("tests/editor/game", "colours");
-    e.open("rules.rivet");
-    let text = e.text("rules.rivet");
-    let c = e.colours("rules.rivet", &text);
+    e.open("rules.av");
+    let text = e.text("rules.av");
+    let c = e.colours("rules.av", &text);
     let has = |piece: &str, kind: &str| {
         assert!(
             c.iter().any(|(p, k)| p == piece && k == kind),
@@ -385,9 +385,9 @@ fn colours_come_from_the_checker() {
 
     // While a line doesn't read, names keep the colours they had.
     let broken = text.replacen("    var p = 30\n", "    var = 30\n", 1);
-    e.change("rules.rivet", &broken);
-    assert_eq!(e.errors("rules.rivet").len(), 1);
-    let c = e.colours("rules.rivet", &broken);
+    e.change("rules.av", &broken);
+    assert_eq!(e.errors("rules.av").len(), 1);
+    let c = e.colours("rules.av", &broken);
     assert!(
         c.iter().any(|(p, k)| p == "orb_damage" && k == "function"),
         "{c:?}"
@@ -398,69 +398,63 @@ fn colours_come_from_the_checker() {
 
 #[test]
 fn a_game_of_several_places_is_checked_with_its_shared_files() {
-    let dir = std::env::temp_dir().join(format!("rivet-lsp-places-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("anvil-lsp-places-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let made = Command::new(env!("CARGO_BIN_EXE_rivet"))
+    let made = Command::new(env!("CARGO_BIN_EXE_anvil"))
         .args(["new", dir.to_str().unwrap(), "lobby"])
         .output()
         .unwrap();
     assert!(made.status.success());
     let mut e = Editor::start(dir);
-    e.open("match/main.rivet");
-    e.open("places.rivet");
-    assert_eq!(e.errors("match/main.rivet"), vec![]);
-    assert_eq!(e.errors("places.rivet"), vec![]);
+    e.open("match/main.av");
+    e.open("places.av");
+    assert_eq!(e.errors("match/main.av"), vec![]);
+    assert_eq!(e.errors("places.av"), vec![]);
 
     // A slip in a shared file shows in that file, where it is.
-    let good = e.text("places.rivet");
-    e.change("places.rivet", &good.replacen("id_of(to)", "id_off(to)", 1));
-    let errs = e.errors("places.rivet");
+    let good = e.text("places.av");
+    e.change("places.av", &good.replacen("id_of(to)", "id_off(to)", 1));
+    let errs = e.errors("places.av");
     assert_eq!(errs.len(), 1, "{errs:?}");
     assert!(errs[0].3.starts_with("no name `id_off` here"), "{errs:?}");
-    e.change("places.rivet", &good);
-    assert_eq!(e.errors("places.rivet"), vec![]);
+    e.change("places.av", &good);
+    assert_eq!(e.errors("places.av"), vec![]);
 
     // A place's `Record` is the shared file's.
-    let (line, col) = e.find("match/main.rivet", "Record.of", 0);
+    let (line, col) = e.find("match/main.av", "Record.of", 0);
     let d = e.request(
         "textDocument/definition",
-        &e.at("match/main.rivet", line, col + 1),
+        &e.at("match/main.av", line, col + 1),
     );
-    assert_eq!(d.at("uri").str(), Some(e.uri("record.rivet").as_str()));
+    assert_eq!(d.at("uri").str(), Some(e.uri("record.av").as_str()));
     e.close();
 }
 
 #[test]
 fn go_to_definition_and_references_cross_files() {
     let mut e = Editor::on("tests/editor/game", "definition");
-    e.open("round.rivet");
-    // `side_name`, used in round.rivet, is made in rules.rivet.
-    let (line, col) = e.find("round.rivet", "side_name(", 0);
-    let d = e.request(
-        "textDocument/definition",
-        &e.at("round.rivet", line, col + 2),
-    );
-    assert_eq!(d.at("uri").str(), Some(e.uri("rules.rivet").as_str()));
-    let (l, c) = e.find("rules.rivet", "side_name(", 0);
+    e.open("round.av");
+    // `side_name`, used in round.av, is made in rules.av.
+    let (line, col) = e.find("round.av", "side_name(", 0);
+    let d = e.request("textDocument/definition", &e.at("round.av", line, col + 2));
+    assert_eq!(d.at("uri").str(), Some(e.uri("rules.av").as_str()));
+    let (l, c) = e.find("rules.av", "side_name(", 0);
     assert_eq!(d.at("range.start.line").num(), Some(l as f64));
     assert_eq!(d.at("range.start.character").num(), Some(c as f64));
 
     // A field: `view.stage`'s `stage` is the struct's field.
-    let (line, col) = e.find("round.rivet", "a.stage", 0);
-    let d = e.request(
-        "textDocument/definition",
-        &e.at("round.rivet", line, col + 3),
-    );
-    let (l, c) = e.find("round.rivet", "stage: string", 0);
+    let (line, col) = e.find("round.av", "a.stage", 0);
+    let d = e.request("textDocument/definition", &e.at("round.av", line, col + 3));
+    let (l, c) = e.find("round.av", "stage: string", 0);
     assert_eq!(d.at("range.start.line").num(), Some(l as f64));
     assert_eq!(d.at("range.start.character").num(), Some(c as f64));
 
     // Every use of ORB_REACH, in every file, with where it is made.
-    e.open("rules.rivet");
-    let (line, col) = e.find("rules.rivet", "ORB_REACH", 0);
+    e.open("rules.av");
+    let (line, col) = e.find("rules.av", "ORB_REACH", 0);
     let refs = e.request("textDocument/references", &format!(
         r#"{{"textDocument":{{"uri":"{}"}},"position":{{"line":{line},"character":{col}}},"context":{{"includeDeclaration":true}}}}"#,
-        e.uri("rules.rivet")
+        e.uri("rules.av")
     ));
     let files: Vec<String> = refs
         .arr()
@@ -475,27 +469,18 @@ fn go_to_definition_and_references_cross_files() {
                 .to_string()
         })
         .collect();
-    let all: usize = [
-        "rules.rivet",
-        "round.rivet",
-        "fighter.rivet",
-        "rocks.rivet",
-        "main.rivet",
-    ]
-    .iter()
-    .map(|f| e.text(f).matches("ORB_REACH").count())
-    .sum();
+    let all: usize = ["rules.av", "round.av", "fighter.av", "rocks.av", "main.av"]
+        .iter()
+        .map(|f| e.text(f).matches("ORB_REACH").count())
+        .sum();
     assert_eq!(files.len(), all, "{files:?}");
-    assert!(files.iter().any(|f| f != "rules.rivet"), "{files:?}");
+    assert!(files.iter().any(|f| f != "rules.av"), "{files:?}");
 
     // A Roblox name has nowhere to go.
-    let (line, col) = e.find("round.rivet", "Players.playing", 0);
+    let (line, col) = e.find("round.av", "Players.playing", 0);
     assert!(
-        e.request(
-            "textDocument/definition",
-            &e.at("round.rivet", line, col + 1)
-        )
-        .is_null()
+        e.request("textDocument/definition", &e.at("round.av", line, col + 1))
+            .is_null()
     );
     e.close();
 }
@@ -547,15 +532,15 @@ fn rename(e: &mut Editor, file: &str, what: &str, nth: usize, to: &str) -> Resul
 #[test]
 fn rename_changes_every_use_and_keeps_saves() {
     let mut e = Editor::on("tests/editor/game", "rename");
-    e.open("rules.rivet");
+    e.open("rules.av");
     // A `pub let` used in other files.
-    let (line, col) = e.find("rules.rivet", "ORB_REACH", 0);
+    let (line, col) = e.find("rules.av", "ORB_REACH", 0);
     let prep = e.request(
         "textDocument/prepareRename",
-        &e.at("rules.rivet", line, col + 1),
+        &e.at("rules.av", line, col + 1),
     );
     assert_eq!(prep.at("placeholder").str(), Some("ORB_REACH"));
-    let edit = rename(&mut e, "rules.rivet", "ORB_REACH", 0, "ORB_RANGE").unwrap();
+    let edit = rename(&mut e, "rules.av", "ORB_REACH", 0, "ORB_RANGE").unwrap();
     let files = applied(&e, &edit);
     assert!(files.len() >= 2, "{files:?}");
     for (f, text) in &files {
@@ -566,41 +551,41 @@ fn rename_changes_every_use_and_keeps_saves() {
     for (f, text) in &files {
         std::fs::write(e.dir.join(f), text).unwrap();
     }
-    let file = rivet::project::load(&e.dir).unwrap();
-    rivet::compile(&file, rivet::optimize::Level::O1).unwrap();
+    let file = anvil::project::load(&e.dir).unwrap();
+    anvil::compile(&file, anvil::optimize::Level::O1).unwrap();
 
     // A saved field: every use changes, and the field loads old saves from
     // its old name.
-    e.open("fighter.rivet");
-    let edit = rename(&mut e, "fighter.rivet", "coins: int", 0, "gold").unwrap();
+    e.open("fighter.av");
+    let edit = rename(&mut e, "fighter.av", "coins: int", 0, "gold").unwrap();
     let files = applied(&e, &edit);
-    let fighter = &files.iter().find(|(f, _)| f == "fighter.rivet").unwrap().1;
+    let fighter = &files.iter().find(|(f, _)| f == "fighter.av").unwrap().1;
     assert!(
         fighter.contains("    @was(coins)\n    gold: int = 0\n"),
         "{fighter}"
     );
     assert!(fighter.contains("fighter.gold += KILL_COINS"), "{fighter}");
-    let round = &files.iter().find(|(f, _)| f == "round.rivet").unwrap().1;
+    let round = &files.iter().find(|(f, _)| f == "round.av").unwrap().1;
     assert!(round.contains("    fighter.gold\n"), "{round}");
 
     // A saved struct: every use changes, and it keeps its saves in its old
     // data store; renamed back, it needs no `@was`.
-    let edit = rename(&mut e, "fighter.rivet", "Fighter {", 0, "Brawler").unwrap();
+    let edit = rename(&mut e, "fighter.av", "Fighter {", 0, "Brawler").unwrap();
     let files = applied(&e, &edit);
-    let fighter = &files.iter().find(|(f, _)| f == "fighter.rivet").unwrap().1;
+    let fighter = &files.iter().find(|(f, _)| f == "fighter.av").unwrap().1;
     assert!(
         fighter.contains("\n@was(Fighter)\npub saved struct Brawler {\n"),
         "{fighter}"
     );
-    let round = &files.iter().find(|(f, _)| f == "round.rivet").unwrap().1;
+    let round = &files.iter().find(|(f, _)| f == "round.av").unwrap().1;
     assert!(round.contains("use fighter.{Brawler, reward}"), "{round}");
     for (f, text) in &files {
         std::fs::write(e.dir.join(f), text).unwrap();
         e.change(f, text);
     }
-    let edit = rename(&mut e, "fighter.rivet", "Brawler {", 0, "Fighter").unwrap();
+    let edit = rename(&mut e, "fighter.av", "Brawler {", 0, "Fighter").unwrap();
     let files = applied(&e, &edit);
-    let fighter = &files.iter().find(|(f, _)| f == "fighter.rivet").unwrap().1;
+    let fighter = &files.iter().find(|(f, _)| f == "fighter.av").unwrap().1;
     assert!(!fighter.contains("@was(Fighter)"), "{fighter}");
     assert!(fighter.contains("pub saved struct Fighter {"), "{fighter}");
     for (f, text) in &files {
@@ -609,23 +594,23 @@ fn rename_changes_every_use_and_keeps_saves() {
     }
 
     // What renaming would break is refused, with why.
-    let err = rename(&mut e, "rules.rivet", "MAX_LEVEL", 0, "while").unwrap_err();
-    assert!(err.contains("Rivet's words"), "{err}");
-    let err = rename(&mut e, "rules.rivet", "KILL_COINS", 0, "MAX_LEVEL").unwrap_err();
+    let err = rename(&mut e, "rules.av", "MAX_LEVEL", 0, "while").unwrap_err();
+    assert!(err.contains("Anvil's words"), "{err}");
+    let err = rename(&mut e, "rules.av", "KILL_COINS", 0, "MAX_LEVEL").unwrap_err();
     assert!(
         err.contains("already a name") || err.contains("would not check"),
         "{err}"
     );
-    let err = rename(&mut e, "rules.rivet", "flown: number", 0, "level").unwrap_err();
+    let err = rename(&mut e, "rules.av", "flown: number", 0, "level").unwrap_err();
     assert!(
         err.contains("would not check") || err.contains("already a name"),
         "{err}"
     );
-    let (line, col) = e.find("rules.rivet", "math.min", 0);
+    let (line, col) = e.find("rules.av", "math.min", 0);
     let err = e
         .ask(
             "textDocument/prepareRename",
-            &e.at("rules.rivet", line, col + 6),
+            &e.at("rules.av", line, col + 6),
         )
         .unwrap_err();
     assert!(err.contains("Roblox's or Luau's"), "{err}");
@@ -635,18 +620,18 @@ fn rename_changes_every_use_and_keeps_saves() {
 #[test]
 fn rename_in_a_tag_struct_keeps_studio_attributes() {
     let mut e = Editor::on("tests/editor/game", "tags");
-    e.open("rocks.rivet");
+    e.open("rocks.av");
     // The struct keeps its tag, which Instances in Studio carry.
-    let edit = rename(&mut e, "rocks.rivet", "Rock:", 0, "Stone").unwrap();
+    let edit = rename(&mut e, "rocks.av", "Rock:", 0, "Stone").unwrap();
     let files = applied(&e, &edit);
-    let q = &files.iter().find(|(f, _)| f == "rocks.rivet").unwrap().1;
+    let q = &files.iter().find(|(f, _)| f == "rocks.av").unwrap().1;
     assert!(
         q.contains("\n@was(Rock)\npub tag struct Stone: BasePart {"),
         "{q}"
     );
-    let edit = rename(&mut e, "rocks.rivet", "hits: int", 0, "strikes").unwrap();
+    let edit = rename(&mut e, "rocks.av", "hits: int", 0, "strikes").unwrap();
     let files = applied(&e, &edit);
-    let q = &files.iter().find(|(f, _)| f == "rocks.rivet").unwrap().1;
+    let q = &files.iter().find(|(f, _)| f == "rocks.av").unwrap().1;
     assert!(q.contains("    @was(hits)\n    strikes: int = 3"), "{q}");
     assert!(q.contains("rock.strikes > 0"), "{q}");
     e.close();
@@ -662,17 +647,17 @@ fn labels(r: &Json) -> Vec<String> {
 #[test]
 fn completion_knows_what_can_go_here() {
     let mut e = Editor::on("tests/editor/game", "completion");
-    e.open("round.rivet");
-    let text = e.text("round.rivet");
+    e.open("round.av");
+    let text = e.text("round.av");
     // After `.` on a struct: its fields, typed or not.
     let typed = text.replacen(
         "    a.stage == b.stage",
         "    a.\n    a.stage == b.stage",
         1,
     );
-    e.change("round.rivet", &typed);
-    let (line, _) = e.find("round.rivet", "    a.stage == b.stage", 0);
-    let got = labels(&e.request("textDocument/completion", &e.at("round.rivet", line, 6)));
+    e.change("round.av", &typed);
+    let (line, _) = e.find("round.av", "    a.stage == b.stage", 0);
+    let got = labels(&e.request("textDocument/completion", &e.at("round.av", line, 6)));
     for f in ["stage", "seconds", "red", "blue", "winner"] {
         assert!(got.contains(&f.to_string()), "{f} in {got:?}");
     }
@@ -680,21 +665,15 @@ fn completion_knows_what_can_go_here() {
 
     // Part of a name after a library: `math.fl` gives `floor`.
     let typed = text.replacen("seconds = math.floor(", "seconds = math.fl(", 1);
-    e.change("round.rivet", &typed);
-    let (line, col) = e.find("round.rivet", "math.floor(", 0);
-    let got = labels(&e.request(
-        "textDocument/completion",
-        &e.at("round.rivet", line, col + 7),
-    ));
+    e.change("round.av", &typed);
+    let (line, col) = e.find("round.av", "math.floor(", 0);
+    let got = labels(&e.request("textDocument/completion", &e.at("round.av", line, col + 7)));
     assert!(got.contains(&"floor".to_string()), "{got:?}");
 
     // A Roblox Instance: its properties, methods and events.
-    e.change("round.rivet", &text);
-    let (line, col) = e.find("round.rivet", "Players.playing", 0);
-    let got = labels(&e.request(
-        "textDocument/completion",
-        &e.at("round.rivet", line, col + 8),
-    ));
+    e.change("round.av", &text);
+    let (line, col) = e.find("round.av", "Players.playing", 0);
+    let got = labels(&e.request("textDocument/completion", &e.at("round.av", line, col + 8)));
     for f in [
         "GetPlayers",
         "PlayerAdded",
@@ -707,9 +686,9 @@ fn completion_knows_what_can_go_here() {
 
     // A name: what is in scope there, locals and the file's own first.
     let typed = text.replacen("        left -= dt\n", "        left -= dt\n        \n", 1);
-    e.change("round.rivet", &typed);
-    let (line, _) = e.find("round.rivet", "        left -= dt\n", 0);
-    let got = labels(&e.request("textDocument/completion", &e.at("round.rivet", line + 1, 8)));
+    e.change("round.av", &typed);
+    let (line, _) = e.find("round.av", "        left -= dt\n", 0);
+    let got = labels(&e.request("textDocument/completion", &e.at("round.av", line + 1, 8)));
     for n in [
         "dt",
         "left",
@@ -724,16 +703,13 @@ fn completion_knows_what_can_go_here() {
     ] {
         assert!(got.contains(&n.to_string()), "{n} in {got:?}");
     }
-    assert!(!got.contains(&"rivet_completing".to_string()));
+    assert!(!got.contains(&"anvil_completing".to_string()));
 
     // A type.
     let typed = text.replacen("fn same(a: RoundView,", "fn same(a: Ro,", 1);
-    e.change("round.rivet", &typed);
-    let (line, col) = e.find("round.rivet", "fn same(a: ", 0);
-    let got = labels(&e.request(
-        "textDocument/completion",
-        &e.at("round.rivet", line, col + 13),
-    ));
+    e.change("round.av", &typed);
+    let (line, col) = e.find("round.av", "fn same(a: ", 0);
+    let got = labels(&e.request("textDocument/completion", &e.at("round.av", line, col + 13)));
     for n in ["RoundView", "Side", "int", "Part", "Vector3"] {
         assert!(got.contains(&n.to_string()), "{n} in {got:?}");
     }
@@ -746,18 +722,15 @@ fn completion_knows_what_can_go_here() {
         "fn finish() {\n    let v = RoundView()\n    print(v.seconds)\n",
         1,
     );
-    e.change("round.rivet", &reads);
-    assert_eq!(e.errors("round.rivet"), vec![]);
+    e.change("round.av", &reads);
+    assert_eq!(e.errors("round.av"), vec![]);
     let broken = reads.replacen("print(v.seconds)", "print(v.(", 1);
-    e.change("round.rivet", &broken);
-    assert_eq!(e.errors("round.rivet").len(), 1);
+    e.change("round.av", &broken);
+    assert_eq!(e.errors("round.av").len(), 1);
     let line = broken[..broken.find("    let v = RoundView()").unwrap()]
         .matches('\n')
         .count() as u32;
-    let got = labels(&e.request(
-        "textDocument/completion",
-        &e.at("round.rivet", line + 1, 12),
-    ));
+    let got = labels(&e.request("textDocument/completion", &e.at("round.av", line + 1, 12)));
     for f in ["stage", "seconds", "winner"] {
         assert!(got.contains(&f.to_string()), "{f} in {got:?}");
     }
@@ -769,29 +742,26 @@ fn completion_knows_what_can_go_here() {
 #[test]
 fn an_enums_cases_are_offered_and_shown() {
     let mut e = Editor::on("tests/editor/game", "cases");
-    e.open("round.rivet");
-    let text = e.text("round.rivet");
+    e.open("round.av");
+    let text = e.text("round.av");
     let typed = text.replacen(
         "fn finish() {\n",
         "fn finish() {\n    print(Side.cases)\n",
         1,
     );
-    e.change("round.rivet", &typed);
-    assert_eq!(e.errors("round.rivet"), vec![]);
+    e.change("round.av", &typed);
+    assert_eq!(e.errors("round.av"), vec![]);
     let at = typed.find("Side.cases").unwrap();
     let line = typed[..at].matches('\n').count() as u32;
     let col = (at - typed[..at].rfind('\n').unwrap() - 1) as u32;
-    let got = labels(&e.request(
-        "textDocument/completion",
-        &e.at("round.rivet", line, col + 5),
-    ));
+    let got = labels(&e.request("textDocument/completion", &e.at("round.av", line, col + 5)));
     for f in ["Red", "Blue", "cases"] {
         assert!(got.contains(&f.to_string()), "{f} in {got:?}");
     }
-    let h = e.request("textDocument/hover", &e.at("round.rivet", line, col + 6));
+    let h = e.request("textDocument/hover", &e.at("round.av", line, col + 6));
     assert_eq!(
         h.at("contents.value").str(),
-        Some("```rivet\nSide.cases: [Side], every case in the order written\n```")
+        Some("```anvil\nSide.cases: [Side], every case in the order written\n```")
     );
     e.close();
 }
@@ -799,44 +769,43 @@ fn an_enums_cases_are_offered_and_shown() {
 #[test]
 fn hover_shows_what_a_name_is() {
     let mut e = Editor::on("tests/editor/game", "hover");
-    e.open("rules.rivet");
+    e.open("rules.av");
     let mut show = |file: &str, what: &str, nth: usize, by: u32| {
         let (line, col) = e.find(file, what, nth);
         let h = e.request("textDocument/hover", &e.at(file, line, col + by));
         h.at("contents.value").str().unwrap_or("").to_string()
     };
     assert_eq!(
-        show("rules.rivet", "orb_damage", 0, 1),
-        "```rivet\nfn orb_damage(level: int, flown: number) -> int\n```\n\nAn orb's damage: full for the first stretch, then less, down to half at its reach."
+        show("rules.av", "orb_damage", 0, 1),
+        "```anvil\nfn orb_damage(level: int, flown: number) -> int\n```\n\nAn orb's damage: full for the first stretch, then less, down to half at its reach."
     );
     assert_eq!(
-        show("rules.rivet", "let full", 0, 5),
-        "```rivet\nlet full: int\n```"
+        show("rules.av", "let full", 0, 5),
+        "```anvil\nlet full: int\n```"
     );
     assert_eq!(
-        show("rules.rivet", "math.min", 0, 6),
-        "```rivet\nmath.min(x: number, ...: any) -> number\n```"
+        show("rules.av", "math.min", 0, 6),
+        "```anvil\nmath.min(x: number, ...: any) -> number\n```"
     );
     // The comment at the end of its line.
     assert_eq!(
-        show("rules.rivet", "FULL_REACH", 0, 1),
-        "```rivet\nlet FULL_REACH: int\n```\n\nan orb hits for full damage this far, then less"
+        show("rules.av", "FULL_REACH", 0, 1),
+        "```anvil\nlet FULL_REACH: int\n```\n\nan orb hits for full damage this far, then less"
     );
     assert!(
-        show("rules.rivet", "Side {", 0, 1)
-            .starts_with("```rivet\nenum Side {\n    Red\n    Blue\n}")
+        show("rules.av", "Side {", 0, 1).starts_with("```anvil\nenum Side {\n    Red\n    Blue\n}")
     );
     e.close();
 }
 
 #[test]
-fn format_puts_a_file_in_rivets_layout() {
+fn format_puts_a_file_in_anvils_layout() {
     let mut e = Editor::on("../examples/hello", "format");
-    e.open("main.rivet");
-    let good = e.text("main.rivet");
+    e.open("main.av");
+    let good = e.text("main.av");
     let messy = good.replace("    ", "  ");
-    e.change("main.rivet", &messy);
-    let uri = e.uri("main.rivet");
+    e.change("main.av", &messy);
+    let uri = e.uri("main.av");
     let r = e.request(
         "textDocument/formatting",
         &format!(
@@ -857,23 +826,23 @@ fn format_puts_a_file_in_rivets_layout() {
 #[test]
 fn every_program_reads_in_the_editor() {
     // A test's thread has 2 MB; the language server runs with room for the
-    // deep sums of the limits cases (`rivet::deep`).
-    rivet::deep(every_program_reads);
+    // deep sums of the limits cases (`anvil::deep`).
+    anvil::deep(every_program_reads);
 }
 
 fn every_program_reads() {
-    use rivet::editor::analysis::{Kind, Meaning, analyze};
-    use rivet::syntax::lexer::{Tok, lex};
+    use anvil::editor::analysis::{Kind, Meaning, analyze};
+    use anvil::syntax::lexer::{Tok, lex};
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut units = Vec::new();
     for dir in ["tests/cases", "examples"] {
         for e in std::fs::read_dir(root.join(dir)).unwrap() {
             let p = e.unwrap().path();
-            if p.is_dir() && p.join("main.rivet").is_file() {
-                units.push(rivet::project::load(&p).unwrap());
-            } else if p.extension().is_some_and(|x| x == "rivet") {
+            if p.is_dir() && p.join("main.av").is_file() {
+                units.push(anvil::project::load(&p).unwrap());
+            } else if p.extension().is_some_and(|x| x == "av") {
                 let text = std::fs::read_to_string(&p).unwrap();
-                units.push(rivet::source::SourceFile::new(
+                units.push(anvil::source::SourceFile::new(
                     p.file_name().unwrap().to_string_lossy(),
                     text,
                 ));
@@ -933,16 +902,16 @@ fn every_program_reads() {
 #[test]
 fn the_extension_grammar_is_the_compilers() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../editors/vscode/syntaxes/rivet.tmLanguage.json");
-    let want = rivet::editor::grammar::textmate();
-    if std::env::var("RIVET_ACCEPT").is_ok() {
+        .join("../editors/vscode/syntaxes/anvil.tmLanguage.json");
+    let want = anvil::editor::grammar::textmate();
+    if std::env::var("ANVIL_ACCEPT").is_ok() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, &want).unwrap();
     }
     let have = std::fs::read_to_string(&path).unwrap_or_default();
     assert!(
         have == want,
-        "{} is not what the compiler writes: RIVET_ACCEPT=1 cargo test",
+        "{} is not what the compiler writes: ANVIL_ACCEPT=1 cargo test",
         path.display()
     );
     json::parse(&have).unwrap();
@@ -951,18 +920,18 @@ fn the_extension_grammar_is_the_compilers() {
 /// Paths and URIs as VS Code writes them, on Windows too.
 #[test]
 fn uris_read_as_vs_code_writes_them() {
-    use rivet::editor::server::{path_to_uri, uri_to_path};
+    use anvil::editor::server::{path_to_uri, uri_to_path};
     assert_eq!(
-        uri_to_path("file:///c%3A/Users/Ana%20B/game/main.rivet").unwrap(),
-        PathBuf::from("c:/Users/Ana B/game/main.rivet")
+        uri_to_path("file:///c%3A/Users/Ana%20B/game/main.av").unwrap(),
+        PathBuf::from("c:/Users/Ana B/game/main.av")
     );
     assert_eq!(
-        path_to_uri(Path::new("C:\\Users\\Ana B\\game\\main.rivet")),
-        "file:///c%3A/Users/Ana%20B/game/main.rivet"
+        path_to_uri(Path::new("C:\\Users\\Ana B\\game\\main.av")),
+        "file:///c%3A/Users/Ana%20B/game/main.av"
     );
     assert_eq!(
-        path_to_uri(Path::new("/home/ana/game/main.rivet")),
-        "file:///home/ana/game/main.rivet"
+        path_to_uri(Path::new("/home/ana/game/main.av")),
+        "file:///home/ana/game/main.av"
     );
     assert_eq!(uri_to_path("untitled:Untitled-1"), None);
 }
@@ -1027,51 +996,51 @@ fn position_of(text: &str, what: &str) -> (u32, u32) {
 #[test]
 fn an_errors_own_fix_is_a_quick_fix() {
     let mut e = Editor::on("tests/editor/game", "fixes");
-    e.open("round.rivet");
-    e.open("rules.rivet");
-    let uri = e.uri("round.rivet");
+    e.open("round.av");
+    e.open("rules.av");
+    let uri = e.uri("round.av");
 
     // A typo: the fix writes the name it meant.
-    let good = e.text("round.rivet");
+    let good = e.text("round.av");
     let bad = good.replacen("left -= dt", "lft -= dt", 1);
-    e.change("round.rivet", &bad);
-    assert_eq!(e.errors("round.rivet").len(), 1);
+    e.change("round.av", &bad);
+    assert_eq!(e.errors("round.av").len(), 1);
     let at = position_of(&bad, "lft");
-    let fixes = e.fixes("round.rivet", at, (at.0, at.1 + 3));
+    let fixes = e.fixes("round.av", at, (at.0, at.1 + 3));
     assert_eq!(fixes.len(), 1, "{fixes:?}");
     assert_eq!(fixes[0].at("title").str(), Some("Change to `left`"));
     assert_eq!(fixes[0].at("kind").str(), Some("quickfix"));
     assert_eq!(fixes[0].at("isPreferred"), &Json::Bool(true));
     assert_eq!(fix_applied(&bad, &uri, &fixes[0]), good);
-    e.change("round.rivet", &good);
+    e.change("round.av", &good);
 
     // A `match` that misses a case: the fix adds its arm, and the file
     // checks.
-    let ruri = e.uri("rules.rivet");
-    let rules = e.text("rules.rivet");
+    let ruri = e.uri("rules.av");
+    let rules = e.text("rules.av");
     let missing = rules.replacen(
         "        Red => \"Red\"\n        Blue => \"Blue\"\n",
         "        Red => \"Red\"\n",
         1,
     );
-    e.change("rules.rivet", &missing);
-    let errs = e.errors("rules.rivet");
+    e.change("rules.av", &missing);
+    let errs = e.errors("rules.av");
     assert_eq!(errs.len(), 1, "{errs:?}");
     assert!(
         errs[0].3.starts_with("this `match` misses `Blue`"),
         "{errs:?}"
     );
     let at = (errs[0].0, errs[0].1);
-    let fixes = e.fixes("rules.rivet", at, at);
+    let fixes = e.fixes("rules.av", at, at);
     assert_eq!(fixes[0].at("title").str(), Some("Add `Blue => ...`"));
     let fixed = fix_applied(&missing, &ruri, &fixes[0]);
     assert!(
         fixed.contains("        Red => \"Red\"\n        Blue => error(\"not written yet\")\n    }"),
         "{fixed}"
     );
-    e.change("rules.rivet", &fixed);
-    assert_eq!(e.errors("rules.rivet"), vec![]);
-    e.change("rules.rivet", &rules);
+    e.change("rules.av", &fixed);
+    assert_eq!(e.errors("rules.av"), vec![]);
+    e.change("rules.av", &rules);
 
     // A warning's fix: a name never read goes, with its line.
     let unused = rules.replacen(
@@ -1079,9 +1048,9 @@ fn an_errors_own_fix_is_a_quick_fix() {
         "    let full = 10 + level * 3\n    let spare = full * 2\n",
         1,
     );
-    e.change("rules.rivet", &unused);
+    e.change("rules.av", &unused);
     let at = position_of(&unused, "spare");
-    let fixes = e.fixes("rules.rivet", at, at);
+    let fixes = e.fixes("rules.av", at, at);
     assert_eq!(fixes.len(), 1, "{fixes:?}");
     assert_eq!(fixes[0].at("title").str(), Some("Remove `spare`"));
     assert_eq!(fixes[0].at("isPreferred"), &Json::Bool(false));
@@ -1094,12 +1063,12 @@ fn an_errors_own_fix_is_a_quick_fix() {
 #[test]
 fn an_old_forms_fix_changes_the_file_that_declares() {
     let mut e = Editor::on("../tests/fix/game", "old-forms");
-    e.open("main.rivet");
-    e.open("moves.rivet");
-    let main = e.text("main.rivet");
-    let moves = e.text("moves.rivet");
+    e.open("main.av");
+    e.open("moves.av");
+    let main = e.text("main.av");
+    let moves = e.text("moves.av");
     let at = position_of(&main, "animate");
-    let fixes = e.fixes("main.rivet", at, (at.0, at.1 + 7));
+    let fixes = e.fixes("main.av", at, (at.0, at.1 + 7));
     assert_eq!(fixes.len(), 1, "{fixes:?}");
     assert_eq!(
         fixes[0].at("title").str(),
@@ -1107,16 +1076,16 @@ fn an_old_forms_fix_changes_the_file_that_declares() {
     );
     assert_eq!(fixes[0].at("isPreferred"), &Json::Bool(true));
     assert_eq!(
-        fix_applied(&moves, &e.uri("moves.rivet"), &fixes[0]),
+        fix_applied(&moves, &e.uri("moves.av"), &fixes[0]),
         moves.replacen("Heavy {", "Heavy: Moves {", 1)
     );
 
     // One in its own file.
     let at = position_of(&main, "loaded");
-    let fixes = e.fixes("main.rivet", at, at);
+    let fixes = e.fixes("main.av", at, at);
     assert_eq!(fixes[0].at("title").str(), Some("Write `on Garden.added`"));
     assert_eq!(
-        fix_applied(&main, &e.uri("main.rivet"), &fixes[0]),
+        fix_applied(&main, &e.uri("main.av"), &fixes[0]),
         main.replacen("Garden.loaded", "Garden.added", 1)
     );
 }
@@ -1124,13 +1093,10 @@ fn an_old_forms_fix_changes_the_file_that_declares() {
 #[test]
 fn a_call_shows_what_it_takes_as_it_is_written() {
     let mut e = Editor::on("tests/editor/game", "signature");
-    e.open("rules.rivet");
-    let rules = e.text("rules.rivet");
+    e.open("rules.av");
+    let rules = e.text("rules.av");
     let sig = |e: &mut Editor, line: u32, col: u32| {
-        e.request(
-            "textDocument/signatureHelp",
-            &e.at("rules.rivet", line, col),
-        )
+        e.request("textDocument/signatureHelp", &e.at("rules.av", line, col))
     };
 
     // Roblox's own: the second value of `math.min`.
@@ -1151,7 +1117,7 @@ fn a_call_shows_what_it_takes_as_it_is_written() {
         "    let full = 10 + level * 3\n    orb_damage(level, \n",
         1,
     );
-    e.change("rules.rivet", &half);
+    e.change("rules.av", &half);
     let (line, col) = position_of(&half, "orb_damage(level, ");
     let r = sig(&mut e, line, col + "orb_damage(level, ".len() as u32);
     let s = &r.at("signatures").arr()[0];
@@ -1165,7 +1131,7 @@ fn a_call_shows_what_it_takes_as_it_is_written() {
     assert_eq!(&s.at("label").str().unwrap()[from..to], "flown: number");
 
     // Outside any call, nothing.
-    e.change("rules.rivet", &rules);
+    e.change("rules.av", &rules);
     assert_eq!(sig(&mut e, 0, 0), Json::Null);
     e.close();
 }
@@ -1173,9 +1139,9 @@ fn a_call_shows_what_it_takes_as_it_is_written() {
 #[test]
 fn a_name_without_a_type_shows_the_one_it_has() {
     let mut e = Editor::on("tests/editor/game", "hints");
-    e.open("rules.rivet");
-    let rules = e.text("rules.rivet");
-    let uri = e.uri("rules.rivet");
+    e.open("rules.av");
+    let rules = e.text("rules.av");
+    let uri = e.uri("rules.av");
     let lines = rules.matches('\n').count();
     let r = e.request(
         "textDocument/inlayHint",
@@ -1212,8 +1178,8 @@ fn a_name_without_a_type_shows_the_one_it_has() {
 #[test]
 fn the_outline_lists_what_a_file_declares() {
     let mut e = Editor::on("tests/editor/game", "outline");
-    e.open("rules.rivet");
-    let uri = e.uri("rules.rivet");
+    e.open("rules.av");
+    let uri = e.uri("rules.av");
     let r = e.request(
         "textDocument/documentSymbol",
         &format!(r#"{{"textDocument":{{"uri":"{uri}"}}}}"#),
@@ -1251,15 +1217,15 @@ fn the_outline_lists_what_a_file_declares() {
 /// Neovim's syntax file is the one the compiler writes from its own words.
 #[test]
 fn the_neovim_syntax_is_the_compilers() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../editors/nvim/syntax/rivet.vim");
-    let want = rivet::editor::grammar::vim();
-    if std::env::var("RIVET_ACCEPT").is_ok() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../editors/nvim/syntax/anvil.vim");
+    let want = anvil::editor::grammar::vim();
+    if std::env::var("ANVIL_ACCEPT").is_ok() {
         std::fs::write(&path, &want).unwrap();
     }
     let have = std::fs::read_to_string(&path).unwrap_or_default();
     assert!(
         have == want,
-        "{} is not what the compiler writes: RIVET_ACCEPT=1 cargo test",
+        "{} is not what the compiler writes: ANVIL_ACCEPT=1 cargo test",
         path.display()
     );
 }

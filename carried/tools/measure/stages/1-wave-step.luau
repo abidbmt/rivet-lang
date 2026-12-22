@@ -1,4 +1,4 @@
--- How tools/measure.py drives stage 1's game (sketch/stages/1-wave-step/step.rivet), after its stand-in
+-- How tools/measure.py drives stage 1's game (sketch/stages/1-wave-step/step.av), after its stand-in
 -- (tests/stage1/roblox.luau), its Luau and frames.luau. Only the game's own functions and the stand-in
 -- are called, so the game's Luau may keep its entities however it likes; `count` alone reads how.
 local _stage = {}

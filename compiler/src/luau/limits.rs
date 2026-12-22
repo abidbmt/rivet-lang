@@ -1,12 +1,12 @@
-//! Luau's limits, counted on the Luau Rivet writes (pain 9).
+//! Luau's limits, counted on the Luau Anvil writes (pain 9).
 //!
 //! Luau 0.750 refuses a script that keeps more than 200 locals alive in one
 //! function, whose function reads more than 200 locals of the functions
 //! around it, that needs more than 255 registers at once, or that nests more
-//! than 1,000 deep (`BytecodeBuilder.h`, `Parser.cpp`). Rivet code never
+//! than 1,000 deep (`BytecodeBuilder.h`, `Parser.cpp`). Anvil code never
 //! names a register, so the writer writes around them, and this module tells
 //! it where: it reads the Luau again and counts as Luau's compiler counts at
-//! `--!optimize 2`, the level every module Rivet writes asks for. A local
+//! `--!optimize 2`, the level every module Anvil writes asks for. A local
 //! stops counting after its last use and a local that holds a constant never
 //! counts (Luau 0.743), so a function of 250 locals, each read once right
 //! after it is made, compiles, as on Roblox.
@@ -408,7 +408,7 @@ fn lex(text: &str) -> Vec<Tok> {
                         i += o.len();
                     }
                     None => {
-                        // One character; a byte past ASCII is never one Rivet
+                        // One character; a byte past ASCII is never one Anvil
                         // writes outside a string or comment.
                         let len = rest.chars().next().map_or(1, char::len_utf8);
                         push(&mut out, K::Op, &rest[..len], line);

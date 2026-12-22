@@ -1,4 +1,4 @@
-//! `rivet fmt`: Rivet text in its one layout.
+//! `anvil fmt`: Anvil text in its one layout.
 //!
 //! The line breaks stay where they were written, as gofmt keeps them; the
 //! rest is the layout's. Each line is indented four spaces for each bracket
@@ -55,7 +55,7 @@ pub fn format(text: &str) -> Result<String, Diagnostic> {
 fn broke() -> Diagnostic {
     Diagnostic::new(
         Span::new(0, 0),
-        "rivet fmt would change what this file means, so it left it as it was: this is a bug in rivet fmt",
+        "anvil fmt would change what this file means, so it left it as it was: this is a bug in anvil fmt",
     )
 }
 

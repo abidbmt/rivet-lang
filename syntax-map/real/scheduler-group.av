@@ -1,0 +1,153 @@
+-- luau_scheduler's src/group.luau (MIT, © 2026 EwDev; original/), rewritten in Anvil: a group of systems and
+-- groups, sorted so that each runs after what it depends on, and run in that order each frame.
+
+use node.{path_name, mark_order_dirty}
+
+pub enum Kind {
+    System(step: fn(number))
+    Group
+}
+
+pub struct Node {
+    name: string
+    kind: Kind
+    parent: Node? = nil
+    enabled: bool = true
+    dependencies: Set[Node] = Set([])
+    dependents: Set[Node] = Set([])
+
+    -- A group's own: its children, and the step of every system under it in the order they run.
+    children: [Node] = []
+    flattened: [fn(number)] = []
+    order_dirty: bool = false
+    flattened_dirty: bool = false
+
+    -- Adds the node to this group.
+    fn add(self, child: Node) {
+        if let parent = child.parent {
+            error("{child.name} already belongs to a group ({path_name(parent)}).")
+        }
+
+        child.parent = self
+        self.children.push(child)
+        mark_order_dirty(self)
+    }
+
+    -- Runs every system under this group, in their sorted order.
+    fn run(self, dt: number) {
+        if not self.enabled {
+            return
+        }
+
+        for step in self.steps() {
+            step(dt)
+        }
+    }
+
+    -- This group's children, sorted.
+    fn sorted_children(self) -> [Node] {
+        if self.order_dirty {
+            sort_children(self)
+        }
+
+        self.children
+    }
+
+    -- The step of every system under this group, in the order `run` calls them.
+    fn steps(self) -> [fn(number)] {
+        if self.flattened_dirty {
+            rebuild_flattened(self)
+        }
+
+        self.flattened
+    }
+}
+
+pub fn group(name: string) -> Node {
+    Node(name: name, kind: .Group)
+}
+
+fn stuck(children: [Node], in_degree: [Node: int]) -> [string] {
+    let names: [string] = []
+
+    for child in children {
+        if (in_degree[child] ?? 0) > 0 {
+            names.push(child.name)
+        }
+    }
+
+    names
+}
+
+-- Kahn's algorithm.
+fn sort_children(group: Node) {
+    let children = group.children
+    let in_degree: [Node: int] = [:]
+    let queue: [Node] = []
+    let sorted: [Node] = []
+
+    for child in children {
+        in_degree[child] = 0
+    }
+
+    for child in children {
+        for dependency in child.dependencies {
+            if in_degree[dependency] != nil {
+                in_degree[child] = in_degree[child]! + 1
+            }
+        }
+    }
+
+    for child in children {
+        if in_degree[child] == 0 {
+            queue.push(child)
+        }
+    }
+
+    var head = 1
+
+    while head <= queue.len() {
+        let node = queue[head]
+        head += 1
+        sorted.push(node)
+
+        for dependent in node.dependents {
+            let degree = (in_degree[dependent] ?? continue) - 1
+            in_degree[dependent] = degree
+
+            if degree == 0 {
+                queue.push(dependent)
+            }
+        }
+    }
+
+    if sorted.len() != children.len() {
+        let names = stuck(children, in_degree).join(", ")
+        error("cyclic dependency in group {path_name(group)} among these children: {names}")
+    }
+
+    group.children = sorted
+    group.order_dirty = false
+}
+
+fn rebuild_flattened(group: Node) {
+    let flattened: [fn(number)] = []
+
+    for child in group.sorted_children() {
+        if not child.enabled {
+            continue
+        }
+
+        match child.kind {
+            System(step) => flattened.push(step)
+            Group => {
+                for step in child.steps() {
+                    flattened.push(step)
+                }
+            }
+        }
+    }
+
+    group.flattened = flattened
+    group.flattened_dirty = false
+}

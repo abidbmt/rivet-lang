@@ -1,25 +1,25 @@
 # A game's files
 
-A game is a folder. Everything Rivet needs is in it, and everything Rivet writes goes into its `build/`.
+A game is a folder. Everything Anvil needs is in it, and everything Anvil writes goes into its `build/`.
 
 ```text
 my-game/
-  main.rivet          the game starts here, and runs last
-  rules.rivet         any other .rivet files, in folders too: shared/look.rivet
-  rivet.toml          the Rivet it needs, its packages, and settings for its place
+  main.av          the game starts here, and runs last
+  rules.av         any other .av files, in folders too: shared/look.av
+  anvil.toml          the Anvil it needs, its packages, and settings for its place
   place/              what the game keeps of its place: built in Studio, or its own Luau
-  rivet.lock          written by rivet: the exact packages it builds with
-  products.lock       written by rivet: each developer product's id on Roblox
-  saves.lock          written by rivet: the data store each saved struct keeps saves in
-  packages/           written by rivet: the packages' files
-  build/              written by rivet: Luau, line maps, scripts and places
+  anvil.lock          written by anvil: the exact packages it builds with
+  products.lock       written by anvil: each developer product's id on Roblox
+  saves.lock          written by anvil: the data store each saved struct keeps saves in
+  packages/           written by anvil: the packages' files
+  build/              written by anvil: Luau, line maps, scripts and places
 ```
 
-## .rivet files
+## .av files
 
-Every `.rivet` file in the folder is part of the game, and each is a module with names of its own ([files](../tour/13-files.md)). A file runs after the files it `use`s, depth first, alphabetically where nothing says, and `main.rivet` last. The `build` folder is never read.
+Every `.av` file in the folder is part of the game, and each is a module with names of its own ([files](../tour/13-files.md)). A file runs after the files it `use`s, depth first, alphabetically where nothing says, and `main.av` last. The `build` folder is never read.
 
-## rivet.toml
+## anvil.toml
 
 ```toml
 # The packages this game uses, by the name its code gives each: `use astar`.
@@ -32,39 +32,39 @@ shapes = "../shapes"
 authority = "server"
 ```
 
-`[packages]` names each package by the name the code gives it; `rivet add` and `rivet remove` write it. `[registry]` `rivet = "..."` names the Rivet registry, a git address or a folder, that `rivet:` packages come from. A Rivet package's own `rivet.toml` has `[package]`, its `name = "scope/name"` and `version`, for `rivet publish`. `[place]` `authority = "server"` runs the game under Roblox's Server Authority ([shipping](../guides/shipping.md#server-authority)). A game with neither needs no `rivet.toml`. A folder whose `rivet.toml` has `[plugin]`, with nothing in it, is a Studio plugin, not a game ([Studio plugins](../../language.md#studio-plugins)).
+`[packages]` names each package by the name the code gives it; `anvil add` and `anvil remove` write it. `[registry]` `anvil = "..."` names the Anvil registry, a git address or a folder, that `anvil:` packages come from. An Anvil package's own `anvil.toml` has `[package]`, its `name = "scope/name"` and `version`, for `anvil publish`. `[place]` `authority = "server"` runs the game under Roblox's Server Authority ([shipping](../guides/shipping.md#server-authority)). A game with neither needs no `anvil.toml`. A folder whose `anvil.toml` has `[plugin]`, with nothing in it, is a Studio plugin, not a game ([Studio plugins](../../language.md#studio-plugins)).
 
 ## place/
 
-A map, a model or anything else built in Studio that the game keeps is a file here, at the path where it sits in the place: `place/Workspace/Map.rbxmx` is `workspace.Map`. Each is Roblox's own model format as text, one property a line, so a diff shows what moved; one over 2 MB as text is the binary `.rbxm`, as `rivet convert` writes a big world, and Rivet doesn't write it back. A service's own settings are the service with its properties and no children, beside its folder: `place/Workspace.rbxmx` sets `Gravity`, `place/Players.rbxmx` `CharacterAutoLoads`. An instance every place has already, such as `StarterPlayerScripts` or a `TextChatService`'s window, is set, not made again. `rivet place` and `rivet dev` put each in the place whole. While `rivet dev` runs, a change made to one in Studio is written back to its file, and Rivet's Keep button, in Studio's Plugins tab, starts keeping the instance selected. When the file changed in the project since Studio had it, the file wins and goes to Studio. Keep the folder in version control.
+A map, a model or anything else built in Studio that the game keeps is a file here, at the path where it sits in the place: `place/Workspace/Map.rbxmx` is `workspace.Map`. Each is Roblox's own model format as text, one property a line, so a diff shows what moved; one over 2 MB as text is the binary `.rbxm`, as `anvil convert` writes a big world, and Anvil doesn't write it back. A service's own settings are the service with its properties and no children, beside its folder: `place/Workspace.rbxmx` sets `Gravity`, `place/Players.rbxmx` `CharacterAutoLoads`. An instance every place has already, such as `StarterPlayerScripts` or a `TextChatService`'s window, is set, not made again. `anvil place` and `anvil dev` put each in the place whole. While `anvil dev` runs, a change made to one in Studio is written back to its file, and Anvil's Keep button, in Studio's Plugins tab, starts keeping the instance selected. When the file changed in the project since Studio had it, the file wins and goes to Studio. Keep the folder in version control.
 
-Luau the game keeps as Luau sits here the same way, with Rojo's names: `place/ServerScriptService/Shop.luau` is a ModuleScript, `Shop.server.luau` a Script, `Shop.client.luau` a LocalScript, `Shop/init.luau` a ModuleScript with the folder's files as its children, and a folder is a Folder, or the place's own folder of that name. `rivet place` puts each in after the models, in place of any script of the same name there, whose children it takes, and the Rivet uses a module by its path, `use "@game/ServerScriptService/Shop" as shop`, read with the types its Luau writes ([Luau already in the place](../guides/packages.md#luau-already-in-the-place)), or only starts it: `use "@game/ServerScriptService/Shop"`. `rivet convert` puts there what it can't write as Rivet yet. A script is not synced with Studio while `rivet dev` runs, as a model is: edit its file.
+Luau the game keeps as Luau sits here the same way, with Rojo's names: `place/ServerScriptService/Shop.luau` is a ModuleScript, `Shop.server.luau` a Script, `Shop.client.luau` a LocalScript, `Shop/init.luau` a ModuleScript with the folder's files as its children, and a folder is a Folder, or the place's own folder of that name. `anvil place` puts each in after the models, in place of any script of the same name there, whose children it takes, and the Anvil uses a module by its path, `use "@game/ServerScriptService/Shop" as shop`, read with the types its Luau writes ([Luau already in the place](../guides/packages.md#luau-already-in-the-place)), or only starts it: `use "@game/ServerScriptService/Shop"`. `anvil convert` puts there what it can't write as Anvil yet. A script is not synced with Studio while `anvil dev` runs, as a model is: edit its file.
 
 ## Several places
 
-A game of several places, such as a lobby and its matches, is one folder. Its `rivet.toml` names the places, each a folder with its own `main.rivet`. The game's other `.rivet` files are shared: every place reads them as if they were in its own folder, so `use record.{Record}` is the same line in each.
+A game of several places, such as a lobby and its matches, is one folder. Its `anvil.toml` names the places, each a folder with its own `main.av`. The game's other `.av` files are shared: every place reads them as if they were in its own folder, so `use record.{Record}` is the same line in each.
 
 ```text
 hill/
-  rivet.toml          places = ["lobby", "match"]
-  record.rivet        shared
-  places.rivet        shared
-  lobby/main.rivet
+  anvil.toml          places = ["lobby", "match"]
+  record.av        shared
+  places.av        shared
+  lobby/main.av
   lobby/place/        what the lobby keeps of its place
   lobby/build/        the lobby's place
-  match/main.rivet
+  match/main.av
   match/build/        the match's place
 ```
 
-`rivet build`, `place`, `check`, `test` and `dev` given `hill` do each place; given `hill/lobby`, the lobby alone. `rivet publish` and `rivet errors` take a place's folder. Packages, `rivet.toml` and `rivet.lock` are the game's; a place's own `rivet.toml` may hold only its `[place]` settings. A file a place has of its own may not share a name with a shared one. `rivet new hill lobby` makes a game like this one.
+`anvil build`, `place`, `check`, `test` and `dev` given `hill` do each place; given `hill/lobby`, the lobby alone. `anvil publish` and `anvil errors` take a place's folder. Packages, `anvil.toml` and `anvil.lock` are the game's; a place's own `anvil.toml` may hold only its `[place]` settings. A file a place has of its own may not share a name with a shared one. `anvil new hill lobby` makes a game like this one.
 
-## rivet.lock and packages/
+## anvil.lock and packages/
 
-`rivet.lock` holds the exact version of each package, and a hash of its files, so the same lock always builds the same game. `packages/` holds the files, so a build needs no network. Keep both beside `rivet.toml`, in version control too.
+`anvil.lock` holds the exact version of each package, and a hash of its files, so the same lock always builds the same game. `packages/` holds the files, so a build needs no network. Keep both beside `anvil.toml`, in version control too.
 
 ## products.lock
 
-`rivet products` and `rivet publish` write it: the Roblox game the products were made in, and each `@product`'s id there, by the name players see. Every build reads it ([Robux purchases](../guides/saving.md#robux-purchases)). Keep it in version control.
+`anvil products` and `anvil publish` write it: the Roblox game the products were made in, and each `@product`'s id there, by the name players see. Every build reads it ([Robux purchases](../guides/saving.md#robux-purchases)). Keep it in version control.
 
 ```toml
 game = 10787179085
@@ -86,12 +86,12 @@ Plot = "Garden"
 
 | Path | What it holds |
 |---|---|
-| `build/luau/` | the server's and the client's Luau, and each one's line map, `<module>.luau.map`: for each Luau line, its Rivet line; and beside `main.luau`, each file's typed module for Luau code, `shop.luau` for `shop.rivet` |
-| `build/place.rbxl` | from `rivet place`: a whole place to open in Studio, or your template with Rivet's scripts in it |
+| `build/luau/` | the server's and the client's Luau, and each one's line map, `<module>.luau.map`: for each Luau line, its Anvil line; and beside `main.luau`, each file's typed module for Luau code, `shop.luau` for `shop.av` |
+| `build/place.rbxl` | from `anvil place`: a whole place to open in Studio, or your template with Anvil's scripts in it |
 | `build/place.rbx` | the same as a Roblox Archive, with `--archive` or an archive template |
-| `build/rivet.rbxm` | the `Rivet` folder alone, as a model |
-| `build/published/` | from `rivet publish`: each published version's line maps, for `rivet errors` |
+| `build/anvil.rbxm` | the `Anvil` folder alone, as a model |
+| `build/published/` | from `anvil publish`: each published version's line maps, for `anvil errors` |
 
-In a place, the server's scripts are in `ServerScriptService.Rivet` and the client's in `StarterPlayer.StarterPlayerScripts.Rivet`, each beside its typed modules: `Rivet.shop`, `Rivet.shared.money`. Rivet owns those two folders and nothing else. A build rewrites only the files whose text changed, and removes anything else in `build/` but `published/`.
+In a place, the server's scripts are in `ServerScriptService.Anvil` and the client's in `StarterPlayer.StarterPlayerScripts.Anvil`, each beside its typed modules: `Anvil.shop`, `Anvil.shared.money`. Anvil owns those two folders and nothing else. A build rewrites only the files whose text changed, and removes anything else in `build/` but `published/`.
 
-The Luau begins with `--!nocheck`, `--!nolint` and `--!optimize 2`: Rivet has checked it, and Studio's own checks on Luau nobody wrote only mislead. Edit the Rivet, never the Luau.
+The Luau begins with `--!nocheck`, `--!nolint` and `--!optimize 2`: Anvil has checked it, and Studio's own checks on Luau nobody wrote only mislead. Edit the Anvil, never the Luau.

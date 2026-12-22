@@ -1,12 +1,12 @@
 FAIL  a child of another class is named with both classes
-      stopped with an error: children-stop.rivet:16: `folder as? Signals` is nil: `Signals.Scored` is a BindableFunction, not a BindableEvent (Workspace.Signals.Scored)
+      stopped with an error: children-stop.av:16: `folder as? Signals` is nil: `Signals.Scored` is a BindableFunction, not a BindableEvent (Workspace.Signals.Scored)
 FAIL  a missing child is named
-      stopped with an error: children-stop.rivet:16: `folder as? Signals` is nil: `Signals.Ended` is missing from Workspace.Signals
+      stopped with an error: children-stop.av:16: `folder as? Signals` is nil: `Signals.Ended` is missing from Workspace.Signals
 FAIL  the Instance's own class is named
-      stopped with an error: children-stop.rivet:16: `folder as? Signals` is nil: `Signals` is an Accessory, not a Folder (Workspace.Signals)
+      stopped with an error: children-stop.av:16: `folder as? Signals` is nil: `Signals` is an Accessory, not a Folder (Workspace.Signals)
 FAIL  a child's own child is named by its place in the type
-      stopped with an error: children-stop.rivet:20: `found as? Chest` is nil: `Chest.Lid.Hinge` is a Part, not a HingeConstraint (Workspace.Chest.Lid.Hinge)
+      stopped with an error: children-stop.av:20: `found as? Chest` is nil: `Chest.Lid.Hinge` is a Part, not a HingeConstraint (Workspace.Chest.Lid.Hinge)
 FAIL  nil stops as before
-      stopped with an error: children-stop.rivet:20: `found as? Chest` is nil
+      stopped with an error: children-stop.av:20: `found as? Chest` is nil
 ok    a whole one passes
 6 tests: 1 passed, 5 failed

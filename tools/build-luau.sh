@@ -6,12 +6,12 @@
 #   eval "$(sh tools/build-luau.sh)"         # then: cd compiler && cargo test
 #   sh tools/build-luau.sh 0.749             # a newer release, beside the others
 #
-# A build is kept in $RIVET_LUAU_HOME (default ~/.cache/rivet-luau), one folder a release, and is
+# A build is kept in $ANVIL_LUAU_HOME (default ~/.cache/anvil-luau), one folder a release, and is
 # reused when it is there. Needs git, cmake and a C++ compiler; a build takes a few minutes.
 set -e
 root=$(cd "$(dirname "$0")/.." && pwd)
 version=${1:-$(tr -d ' \n' < "$root/tools/luau-version")}
-home=${RIVET_LUAU_HOME:-$HOME/.cache/rivet-luau}
+home=${ANVIL_LUAU_HOME:-$HOME/.cache/anvil-luau}
 dir=$home/$version
 if [ ! -x "$dir/build/luau" ] || [ ! -x "$dir/build/luau-compile" ] ||
    [ ! -x "$dir/build/luau-analyze" ]; then
@@ -27,4 +27,4 @@ if [ ! -x "$dir/build/luau" ] || [ ! -x "$dir/build/luau-compile" ] ||
   fi
 fi
 echo "Luau $version, commit $(git -C "$dir" rev-parse --short HEAD) of $(git -C "$dir" log -1 --format=%cs)" >&2
-echo "export RIVET_LUAU=$dir/build/luau"
+echo "export ANVIL_LUAU=$dir/build/luau"

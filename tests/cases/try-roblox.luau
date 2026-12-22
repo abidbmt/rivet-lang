@@ -1,17 +1,17 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from try-roblox.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from try-roblox.av at -O1. Edit the Anvil file, not this one.
 local TextService = game:GetService("TextService")
 local Players = game:GetService("Players")
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 275 1 276 2 283 3 286 2 288 6 289 7 291 8 292 7 294 11 295 12 304 13 310 15 314 16 317 17 320 20 326 21 329 0", {"try-roblox.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 275 1 276 2 283 3 286 2 288 6 289 7 291 8 292 7 294 11 295 12 304 13 310 15 314 16 317 17 320 20 326 21 329 0", {"try-roblox.av", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -51,7 +51,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -90,7 +90,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -109,7 +109,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -173,17 +173,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -213,7 +213,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -223,12 +223,12 @@ if rivet_logs == nil then
 	}
 end
 
-local rivet_err = table.freeze({})
+local anvil_err = table.freeze({})
 
-local function rivet_result_eq(a: any, b: any): boolean
-	local err = type(a) == "table" and a[1] == rivet_err
+local function anvil_result_eq(a: any, b: any): boolean
+	local err = type(a) == "table" and a[1] == anvil_err
 
-	if err ~= (type(b) == "table" and b[1] == rivet_err) then
+	if err ~= (type(b) == "table" and b[1] == anvil_err) then
 		return false
 	end
 
@@ -239,7 +239,7 @@ local function rivet_result_eq(a: any, b: any): boolean
 	return a == b
 end
 
-local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+local function anvil_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
@@ -252,7 +252,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 			if c == nil or not c:IsA(kind) then
 				return nil
 			end
-		elseif rivet_as_kids(c, kind) == nil then
+		elseif anvil_as_kids(c, kind) == nil then
 			return nil
 		end
 	end
@@ -260,7 +260,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	return x
 end
 
-local function rivet_child(x: Instance, name: string, class: string): Instance?
+local function anvil_child(x: Instance, name: string, class: string): Instance?
 	local c = x:FindFirstChild(name)
 
 	if c ~= nil and c:IsA(class) then
@@ -270,33 +270,33 @@ local function rivet_child(x: Instance, name: string, class: string): Instance?
 	return nil
 end
 
-local rivet_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
+local anvil_kids_Character = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 
 local function shown(player, text: string)
 	local _1, result = pcall(TextService.FilterStringAsync, TextService, text, player.UserId)
-	if not _1 then return {rivet_err, tostring(result)} end
+	if not _1 then return {anvil_err, tostring(result)} end
 
 	if result == nil then
-		return {rivet_err, "no result"}
+		return {anvil_err, "no result"}
 	end
 
 	local _3, _2 = pcall(result.GetNonChatStringForBroadcastAsync, result)
-	if not _3 then return {rivet_err, tostring(_2)} end
+	if not _3 then return {anvil_err, tostring(_2)} end
 	return _2
 end
 
 local function name_of(id: User)
 	local _4, name = pcall(Players.GetNameFromUserIdAsync, Players, id)
-	if not _4 then return {rivet_err, tostring(name)} end
+	if not _4 then return {anvil_err, tostring(name)} end
 	return name
 end
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at try-roblox.rivet:11", function(player)
+Players.PlayerAdded:Connect(anvil_thread("`on` at try-roblox.av:11", function(player)
 	local head
-	local it = rivet_as_kids(player.Character, rivet_kids_Character, false)
+	local it = anvil_as_kids(player.Character, anvil_kids_Character, false)
 
 	if it ~= nil then
-		head = rivet_child(it, "Head", "BasePart")
+		head = anvil_child(it, "Head", "BasePart")
 	else
 		head = nil
 	end
@@ -314,7 +314,7 @@ Players.PlayerAdded:Connect(rivet_thread("`on` at try-roblox.rivet:11", function
 		print(text)
 	else
 		local why = _5[2]
-		rivet_logs:Output("filter failed: {why}", { why = why })
+		anvil_logs:Output("filter failed: {why}", { why = why })
 	end
 
 	local name: string = name_of(User.fromId(-5))

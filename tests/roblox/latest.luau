@@ -4,7 +4,7 @@
 -- order. Each client must run only calls newer than the last it ran, and end
 -- on the newest; a player who joins gets the last call to every player; a
 -- call too big for an unreliable message goes reliably at once.
--- tests/roblox/run.py builds tests/cases/latest.rivet and runs it.
+-- tests/roblox/run.py builds tests/cases/latest.av and runs it.
 local real = game
 local printed = {}
 local listening = real:GetService("LogService").MessageOut:Connect(function(message, kind)

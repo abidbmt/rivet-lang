@@ -1,0 +1,31 @@
+use say.{Say}
+use anvil.text.{count, grouped, ordinal, listed, plural}
+
+text Say in Spanish {
+    Eggs(n) => "{count(n, "huevo", "huevos")}"
+    Place(place, name) => "{ordinal(place)}: <b>{name}</b>"
+    Coins(n) => "{grouped(n)} monedas"
+    Winners(names) => "ganan {listed(names)}"
+    Hatched(who) => "<b>{who}</b> incubó {Say.Eggs(n: 1)}"
+}
+
+text Say in Polish {
+    Eggs(n) => match plural(n) {
+        One => "{n} jajko"
+        Few => "{n} jajka"
+        Many => "{n} jajek"
+    }
+
+    Place(name, place) => "{place}. <b>{name}</b>"
+    Coins(n) => "{grouped(n)} monet"
+    Winners(names) => "wygrywają {listed(names)}"
+    Hatched(who) => "<b>{who}</b> wykluł {Say.Eggs(n: 1)}"
+}
+
+text Say in Japanese {
+    Eggs(n) => "卵{n}個"
+    Place(place, name) => "{ordinal(place)}：<b>{name}</b>"
+    Coins(n) => "{grouped(n)}コイン"
+    Winners(names) => "{listed(names)}の勝ち"
+    Hatched(who) => "<b>{who}</b>が{Say.Eggs(n: 1)}をかえした"
+}

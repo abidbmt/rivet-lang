@@ -30,7 +30,7 @@ per library: `--record` prints `bundle-load N` the first time module N loads; `-
 only the modules FILE lists (one `bundle-load N` per line, the record's output) and the folders
 above them; `--only=NAMES` sets the global `__only` before the benchmark, which picks the
 libraries it runs; `--small` takes comments, blank lines and indentation out of everything but
-the Luau Rivet writes, whose stops count its lines;
+the Luau Anvil writes, whose stops count its lines;
 `--keep-mount=Name` keeps every module of that mount too, for a library that reaches past what it
 loaded off Roblox. `__bundle.reset()` forgets every loaded module, for a benchmark that starts a
 library afresh many times; `__bundle.preload(module, value)` gives a module a value without
@@ -415,9 +415,9 @@ def bundle(bench, mounts, record=False, keep=None, only=None, small=False):
         source = n.source
         if any(name in GAME and (here == os.path.normpath(path) or here.startswith(os.path.normpath(path) + os.sep)) for name, path in mounts):
             source = re.sub(r"\bgame:(GetService|FindService)\(", r"__bench_game:\1(", source)
-        # Rivet's Luau names its Rivet lines by counting its own lines, so it is never shrunk.
-        rivet = "-- Written by Rivet from " in n.source[:400]
-        out.append(source if rivet else shrink(source))
+        # Anvil's Luau names its Anvil lines by counting its own lines, so it is never shrunk.
+        anvil = "-- Written by Anvil from " in n.source[:400]
+        out.append(source if anvil else shrink(source))
         out.append("end")
     if INSTANCES:
         out.append("-- --instances: on Roblox the tree is real Instances, the ModuleScripts empty, run by the bundle.")

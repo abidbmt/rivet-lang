@@ -1,14 +1,14 @@
-roblox-globals-errors.rivet:1:12: error[roblox]: `tick()` can be off by up to a second and differs between time zones, Roblox's docs say
+roblox-globals-errors.av:1:12: error[roblox]: `tick()` can be off by up to a second and differs between time zones, Roblox's docs say
   1 | let then = tick()
     |            ^^^^
    help: `time()` is the game's clock; `os.clock()` times a stretch of code, and `DateTime.now()` gives the date
-roblox-globals-errors.rivet:2:20: error[files]: a Luau module named by its path is used with `use`
+roblox-globals-errors.av:2:20: error[files]: a Luau module named by its path is used with `use`
   2 | let shop = require("@game/ReplicatedStorage/Shop")
     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    help: `use "@game/ReplicatedStorage/Shop" as name { fn ... }`, with the functions the game calls
-roblox-globals-errors.rivet:3:21: error[wrong-type]: expected ModuleScript, and this is Workspace
+roblox-globals-errors.av:3:21: error[wrong-type]: expected ModuleScript, and this is Workspace
   3 | let other = require(workspace)
     |                     ^^^^^^^^^
-roblox-globals-errors.rivet:4:11: error[values]: `Random.NextNumber` takes 0 or 2 values, and is given 1
+roblox-globals-errors.av:4:11: error[values]: `Random.NextNumber` takes 0 or 2 values, and is given 1
   4 | let two = Random.new(1).NextNumber(1)
     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^

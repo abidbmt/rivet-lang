@@ -29,20 +29,20 @@ probe | by hand, a BindableEvent | once, then two fires: heard | 1
 probe | by hand, a BindableEvent | wait, then fire(t, nil, 3): it gave | the same table: no; 3 values
 probe | by hand, a BindableEvent | a handler ended twice | nothing
 probe | by hand, a BindableEvent | the handlers ran before the fire returned | no
-probe | Rivet event fn | the order handlers 1, 2, 3 ran in | 1 2 3
-probe | Rivet event fn | the first handler stops: the others ran | 2 3
-probe | Rivet event fn | the first handler stops: the fire | returned
-probe | Rivet event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.rivet:110: no nectar /   at events.rivet:110 /   at events.rivet:79, in ring /   in the `on` at events.rivet:109
-probe | Rivet event fn | the first handler waits 0.05 s: the fire returned | at once
-probe | Rivet event fn | the first handler waits 0.05 s: what had run when it returned | 2
-probe | Rivet event fn | the first handler waits 0.05 s: what ran in all | 2 1
-probe | Rivet event fn | a handler connected during a fire heard that fire | no
-probe | Rivet event fn | a handler ended during a fire, before its turn, ran | no
-probe | Rivet event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
-probe | Rivet event fn | once, then two fires: heard | 1
-probe | Rivet event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
-probe | Rivet event fn | a handler ended twice | nothing
-probe | Rivet event fn | the handlers ran before the fire returned | yes
+probe | Anvil event fn | the order handlers 1, 2, 3 ran in | 1 2 3
+probe | Anvil event fn | the first handler stops: the others ran | 2 3
+probe | Anvil event fn | the first handler stops: the fire | returned
+probe | Anvil event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.av:110: no nectar /   at events.av:110 /   at events.av:79, in ring /   in the `on` at events.av:109
+probe | Anvil event fn | the first handler waits 0.05 s: the fire returned | at once
+probe | Anvil event fn | the first handler waits 0.05 s: what had run when it returned | 2
+probe | Anvil event fn | the first handler waits 0.05 s: what ran in all | 2 1
+probe | Anvil event fn | a handler connected during a fire heard that fire | no
+probe | Anvil event fn | a handler ended during a fire, before its turn, ran | no
+probe | Anvil event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
+probe | Anvil event fn | once, then two fires: heard | 1
+probe | Anvil event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
+probe | Anvil event fn | a handler ended twice | nothing
+probe | Anvil event fn | the handlers ran before the fire returned | yes
 probe | GoodSignal | the order handlers 1, 2, 3 ran in | 3 2 1
 probe | GoodSignal | the first handler stops: the others ran | 3 2
 probe | GoodSignal | the first handler stops: the fire | returned
@@ -416,10 +416,10 @@ time | by hand, a BindableEvent | a fire, three handlers | 1.7706 us
 time | by hand, a BindableEvent | a watch: connect, fire, end | 3.2951 us
 time | by hand, a BindableEvent | a wait and its fire | 6.4837 us
 probe | by hand, a BindableEvent | what the handlers counted | total 300000, quests 42857, last Ana; the watch 0; the waits 29998
-time | Rivet event fn | a fire, three handlers | 0.2019 us
-time | Rivet event fn | a watch: connect, fire, end | 2.9361 us
-time | Rivet event fn | a wait and its fire | 4.1797 us
-probe | Rivet event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
+time | Anvil event fn | a fire, three handlers | 0.2019 us
+time | Anvil event fn | a watch: connect, fire, end | 2.9361 us
+time | Anvil event fn | a wait and its fire | 4.1797 us
+probe | Anvil event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
 time | GoodSignal | a fire, three handlers | 0.9124 us
 time | GoodSignal | a watch: connect, fire, end | 1.8814 us
 time | GoodSignal | a wait and its fire | 5.2263 us
@@ -550,20 +550,20 @@ probe | by hand, a BindableEvent | once, then two fires: heard | 1
 probe | by hand, a BindableEvent | wait, then fire(t, nil, 3): it gave | the same table: no; 3 values
 probe | by hand, a BindableEvent | a handler ended twice | nothing
 probe | by hand, a BindableEvent | the handlers ran before the fire returned | no
-probe | Rivet event fn | the order handlers 1, 2, 3 ran in | 1 2 3
-probe | Rivet event fn | the first handler stops: the others ran | 2 3
-probe | Rivet event fn | the first handler stops: the fire | returned
-probe | Rivet event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.rivet:110: no nectar /   at events.rivet:110 /   at events.rivet:79, in ring /   in the `on` at events.rivet:109
-probe | Rivet event fn | the first handler waits 0.05 s: the fire returned | at once
-probe | Rivet event fn | the first handler waits 0.05 s: what had run when it returned | 2
-probe | Rivet event fn | the first handler waits 0.05 s: what ran in all | 2 1
-probe | Rivet event fn | a handler connected during a fire heard that fire | no
-probe | Rivet event fn | a handler ended during a fire, before its turn, ran | no
-probe | Rivet event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
-probe | Rivet event fn | once, then two fires: heard | 1
-probe | Rivet event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
-probe | Rivet event fn | a handler ended twice | nothing
-probe | Rivet event fn | the handlers ran before the fire returned | yes
+probe | Anvil event fn | the order handlers 1, 2, 3 ran in | 1 2 3
+probe | Anvil event fn | the first handler stops: the others ran | 2 3
+probe | Anvil event fn | the first handler stops: the fire | returned
+probe | Anvil event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.av:110: no nectar /   at events.av:110 /   at events.av:79, in ring /   in the `on` at events.av:109
+probe | Anvil event fn | the first handler waits 0.05 s: the fire returned | at once
+probe | Anvil event fn | the first handler waits 0.05 s: what had run when it returned | 2
+probe | Anvil event fn | the first handler waits 0.05 s: what ran in all | 2 1
+probe | Anvil event fn | a handler connected during a fire heard that fire | no
+probe | Anvil event fn | a handler ended during a fire, before its turn, ran | no
+probe | Anvil event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
+probe | Anvil event fn | once, then two fires: heard | 1
+probe | Anvil event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
+probe | Anvil event fn | a handler ended twice | nothing
+probe | Anvil event fn | the handlers ran before the fire returned | yes
 probe | GoodSignal | the order handlers 1, 2, 3 ran in | 3 2 1
 probe | GoodSignal | the first handler stops: the others ran | 3 2
 probe | GoodSignal | the first handler stops: the fire | returned
@@ -937,10 +937,10 @@ time | by hand, a BindableEvent | a fire, three handlers | 1.6270 us
 time | by hand, a BindableEvent | a watch: connect, fire, end | 3.2446 us
 time | by hand, a BindableEvent | a wait and its fire | 5.7957 us
 probe | by hand, a BindableEvent | what the handlers counted | total 300000, quests 42857, last Ana; the watch 0; the waits 29998
-time | Rivet event fn | a fire, three handlers | 0.1909 us
-time | Rivet event fn | a watch: connect, fire, end | 2.5533 us
-time | Rivet event fn | a wait and its fire | 3.7680 us
-probe | Rivet event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
+time | Anvil event fn | a fire, three handlers | 0.1909 us
+time | Anvil event fn | a watch: connect, fire, end | 2.5533 us
+time | Anvil event fn | a wait and its fire | 3.7680 us
+probe | Anvil event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
 time | GoodSignal | a fire, three handlers | 0.7780 us
 time | GoodSignal | a watch: connect, fire, end | 1.7381 us
 time | GoodSignal | a wait and its fire | 4.7660 us
@@ -1071,20 +1071,20 @@ probe | by hand, a BindableEvent | once, then two fires: heard | 1
 probe | by hand, a BindableEvent | wait, then fire(t, nil, 3): it gave | the same table: no; 3 values
 probe | by hand, a BindableEvent | a handler ended twice | nothing
 probe | by hand, a BindableEvent | the handlers ran before the fire returned | no
-probe | Rivet event fn | the order handlers 1, 2, 3 ran in | 1 2 3
-probe | Rivet event fn | the first handler stops: the others ran | 2 3
-probe | Rivet event fn | the first handler stops: the fire | returned
-probe | Rivet event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.rivet:110: no nectar /   at events.rivet:110 /   at events.rivet:79, in ring /   in the `on` at events.rivet:109
-probe | Rivet event fn | the first handler waits 0.05 s: the fire returned | at once
-probe | Rivet event fn | the first handler waits 0.05 s: what had run when it returned | 2
-probe | Rivet event fn | the first handler waits 0.05 s: what ran in all | 2 1
-probe | Rivet event fn | a handler connected during a fire heard that fire | no
-probe | Rivet event fn | a handler ended during a fire, before its turn, ran | no
-probe | Rivet event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
-probe | Rivet event fn | once, then two fires: heard | 1
-probe | Rivet event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
-probe | Rivet event fn | a handler ended twice | nothing
-probe | Rivet event fn | the handlers ran before the fire returned | yes
+probe | Anvil event fn | the order handlers 1, 2, 3 ran in | 1 2 3
+probe | Anvil event fn | the first handler stops: the others ran | 2 3
+probe | Anvil event fn | the first handler stops: the fire | returned
+probe | Anvil event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.av:110: no nectar /   at events.av:110 /   at events.av:79, in ring /   in the `on` at events.av:109
+probe | Anvil event fn | the first handler waits 0.05 s: the fire returned | at once
+probe | Anvil event fn | the first handler waits 0.05 s: what had run when it returned | 2
+probe | Anvil event fn | the first handler waits 0.05 s: what ran in all | 2 1
+probe | Anvil event fn | a handler connected during a fire heard that fire | no
+probe | Anvil event fn | a handler ended during a fire, before its turn, ran | no
+probe | Anvil event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
+probe | Anvil event fn | once, then two fires: heard | 1
+probe | Anvil event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
+probe | Anvil event fn | a handler ended twice | nothing
+probe | Anvil event fn | the handlers ran before the fire returned | yes
 probe | GoodSignal | the order handlers 1, 2, 3 ran in | 3 2 1
 probe | GoodSignal | the first handler stops: the others ran | 3 2
 probe | GoodSignal | the first handler stops: the fire | returned
@@ -1458,10 +1458,10 @@ time | by hand, a BindableEvent | a fire, three handlers | 1.6208 us
 time | by hand, a BindableEvent | a watch: connect, fire, end | 3.1085 us
 time | by hand, a BindableEvent | a wait and its fire | 5.4443 us
 probe | by hand, a BindableEvent | what the handlers counted | total 300000, quests 42857, last Ana; the watch 0; the waits 29998
-time | Rivet event fn | a fire, three handlers | 0.1870 us
-time | Rivet event fn | a watch: connect, fire, end | 2.6028 us
-time | Rivet event fn | a wait and its fire | 3.7657 us
-probe | Rivet event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
+time | Anvil event fn | a fire, three handlers | 0.1870 us
+time | Anvil event fn | a watch: connect, fire, end | 2.6028 us
+time | Anvil event fn | a wait and its fire | 3.7657 us
+probe | Anvil event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
 time | GoodSignal | a fire, three handlers | 0.8145 us
 time | GoodSignal | a watch: connect, fire, end | 1.5617 us
 time | GoodSignal | a wait and its fire | 4.7490 us
@@ -1592,20 +1592,20 @@ probe | by hand, a BindableEvent | once, then two fires: heard | 1
 probe | by hand, a BindableEvent | wait, then fire(t, nil, 3): it gave | the same table: no; 3 values
 probe | by hand, a BindableEvent | a handler ended twice | nothing
 probe | by hand, a BindableEvent | the handlers ran before the fire returned | no
-probe | Rivet event fn | the order handlers 1, 2, 3 ran in | 1 2 3
-probe | Rivet event fn | the first handler stops: the others ran | 2 3
-probe | Rivet event fn | the first handler stops: the fire | returned
-probe | Rivet event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.rivet:110: no nectar /   at events.rivet:110 /   at events.rivet:79, in ring /   in the `on` at events.rivet:109
-probe | Rivet event fn | the first handler waits 0.05 s: the fire returned | at once
-probe | Rivet event fn | the first handler waits 0.05 s: what had run when it returned | 2
-probe | Rivet event fn | the first handler waits 0.05 s: what ran in all | 2 1
-probe | Rivet event fn | a handler connected during a fire heard that fire | no
-probe | Rivet event fn | a handler ended during a fire, before its turn, ran | no
-probe | Rivet event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
-probe | Rivet event fn | once, then two fires: heard | 1
-probe | Rivet event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
-probe | Rivet event fn | a handler ended twice | nothing
-probe | Rivet event fn | the handlers ran before the fire returned | yes
+probe | Anvil event fn | the order handlers 1, 2, 3 ran in | 1 2 3
+probe | Anvil event fn | the first handler stops: the others ran | 2 3
+probe | Anvil event fn | the first handler stops: the fire | returned
+probe | Anvil event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.av:110: no nectar /   at events.av:110 /   at events.av:79, in ring /   in the `on` at events.av:109
+probe | Anvil event fn | the first handler waits 0.05 s: the fire returned | at once
+probe | Anvil event fn | the first handler waits 0.05 s: what had run when it returned | 2
+probe | Anvil event fn | the first handler waits 0.05 s: what ran in all | 2 1
+probe | Anvil event fn | a handler connected during a fire heard that fire | no
+probe | Anvil event fn | a handler ended during a fire, before its turn, ran | no
+probe | Anvil event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
+probe | Anvil event fn | once, then two fires: heard | 1
+probe | Anvil event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
+probe | Anvil event fn | a handler ended twice | nothing
+probe | Anvil event fn | the handlers ran before the fire returned | yes
 probe | GoodSignal | the order handlers 1, 2, 3 ran in | 3 2 1
 probe | GoodSignal | the first handler stops: the others ran | 3 2
 probe | GoodSignal | the first handler stops: the fire | returned
@@ -1979,10 +1979,10 @@ time | by hand, a BindableEvent | a fire, three handlers | 1.7400 us
 time | by hand, a BindableEvent | a watch: connect, fire, end | 3.3157 us
 time | by hand, a BindableEvent | a wait and its fire | 6.8159 us
 probe | by hand, a BindableEvent | what the handlers counted | total 300000, quests 42857, last Ana; the watch 0; the waits 29998
-time | Rivet event fn | a fire, three handlers | 0.2136 us
-time | Rivet event fn | a watch: connect, fire, end | 3.4761 us
-time | Rivet event fn | a wait and its fire | 4.0815 us
-probe | Rivet event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
+time | Anvil event fn | a fire, three handlers | 0.2136 us
+time | Anvil event fn | a watch: connect, fire, end | 3.4761 us
+time | Anvil event fn | a wait and its fire | 4.0815 us
+probe | Anvil event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
 time | GoodSignal | a fire, three handlers | 0.8409 us
 time | GoodSignal | a watch: connect, fire, end | 1.6965 us
 time | GoodSignal | a wait and its fire | 5.1349 us
@@ -2113,20 +2113,20 @@ probe | by hand, a BindableEvent | once, then two fires: heard | 1
 probe | by hand, a BindableEvent | wait, then fire(t, nil, 3): it gave | the same table: no; 3 values
 probe | by hand, a BindableEvent | a handler ended twice | nothing
 probe | by hand, a BindableEvent | the handlers ran before the fire returned | no
-probe | Rivet event fn | the order handlers 1, 2, 3 ran in | 1 2 3
-probe | Rivet event fn | the first handler stops: the others ran | 2 3
-probe | Rivet event fn | the first handler stops: the fire | returned
-probe | Rivet event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.rivet:110: no nectar /   at events.rivet:110 /   at events.rivet:79, in ring /   in the `on` at events.rivet:109
-probe | Rivet event fn | the first handler waits 0.05 s: the fire returned | at once
-probe | Rivet event fn | the first handler waits 0.05 s: what had run when it returned | 2
-probe | Rivet event fn | the first handler waits 0.05 s: what ran in all | 2 1
-probe | Rivet event fn | a handler connected during a fire heard that fire | no
-probe | Rivet event fn | a handler ended during a fire, before its turn, ran | no
-probe | Rivet event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
-probe | Rivet event fn | once, then two fires: heard | 1
-probe | Rivet event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
-probe | Rivet event fn | a handler ended twice | nothing
-probe | Rivet event fn | the handlers ran before the fire returned | yes
+probe | Anvil event fn | the order handlers 1, 2, 3 ran in | 1 2 3
+probe | Anvil event fn | the first handler stops: the others ran | 2 3
+probe | Anvil event fn | the first handler stops: the fire | returned
+probe | Anvil event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.av:110: no nectar /   at events.av:110 /   at events.av:79, in ring /   in the `on` at events.av:109
+probe | Anvil event fn | the first handler waits 0.05 s: the fire returned | at once
+probe | Anvil event fn | the first handler waits 0.05 s: what had run when it returned | 2
+probe | Anvil event fn | the first handler waits 0.05 s: what ran in all | 2 1
+probe | Anvil event fn | a handler connected during a fire heard that fire | no
+probe | Anvil event fn | a handler ended during a fire, before its turn, ran | no
+probe | Anvil event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
+probe | Anvil event fn | once, then two fires: heard | 1
+probe | Anvil event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
+probe | Anvil event fn | a handler ended twice | nothing
+probe | Anvil event fn | the handlers ran before the fire returned | yes
 probe | GoodSignal | the order handlers 1, 2, 3 ran in | 3 2 1
 probe | GoodSignal | the first handler stops: the others ran | 3 2
 probe | GoodSignal | the first handler stops: the fire | returned
@@ -2500,10 +2500,10 @@ time | by hand, a BindableEvent | a fire, three handlers | 1.9282 us
 time | by hand, a BindableEvent | a watch: connect, fire, end | 3.6874 us
 time | by hand, a BindableEvent | a wait and its fire | 6.9689 us
 probe | by hand, a BindableEvent | what the handlers counted | total 300000, quests 42857, last Ana; the watch 0; the waits 29998
-time | Rivet event fn | a fire, three handlers | 0.2068 us
-time | Rivet event fn | a watch: connect, fire, end | 2.7438 us
-time | Rivet event fn | a wait and its fire | 4.0993 us
-probe | Rivet event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
+time | Anvil event fn | a fire, three handlers | 0.2068 us
+time | Anvil event fn | a watch: connect, fire, end | 2.7438 us
+time | Anvil event fn | a wait and its fire | 4.0993 us
+probe | Anvil event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
 time | GoodSignal | a fire, three handlers | 0.8332 us
 time | GoodSignal | a watch: connect, fire, end | 2.0069 us
 time | GoodSignal | a wait and its fire | 4.8502 us
@@ -2634,20 +2634,20 @@ probe | by hand, a BindableEvent | once, then two fires: heard | 1
 probe | by hand, a BindableEvent | wait, then fire(t, nil, 3): it gave | the same table: no; 3 values
 probe | by hand, a BindableEvent | a handler ended twice | nothing
 probe | by hand, a BindableEvent | the handlers ran before the fire returned | no
-probe | Rivet event fn | the order handlers 1, 2, 3 ran in | 1 2 3
-probe | Rivet event fn | the first handler stops: the others ran | 2 3
-probe | Rivet event fn | the first handler stops: the fire | returned
-probe | Rivet event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.rivet:110: no nectar /   at events.rivet:110 /   at events.rivet:79, in ring /   in the `on` at events.rivet:109
-probe | Rivet event fn | the first handler waits 0.05 s: the fire returned | at once
-probe | Rivet event fn | the first handler waits 0.05 s: what had run when it returned | 2
-probe | Rivet event fn | the first handler waits 0.05 s: what ran in all | 2 1
-probe | Rivet event fn | a handler connected during a fire heard that fire | no
-probe | Rivet event fn | a handler ended during a fire, before its turn, ran | no
-probe | Rivet event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
-probe | Rivet event fn | once, then two fires: heard | 1
-probe | Rivet event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
-probe | Rivet event fn | a handler ended twice | nothing
-probe | Rivet event fn | the handlers ran before the fire returned | yes
+probe | Anvil event fn | the order handlers 1, 2, 3 ran in | 1 2 3
+probe | Anvil event fn | the first handler stops: the others ran | 2 3
+probe | Anvil event fn | the first handler stops: the fire | returned
+probe | Anvil event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.av:110: no nectar /   at events.av:110 /   at events.av:79, in ring /   in the `on` at events.av:109
+probe | Anvil event fn | the first handler waits 0.05 s: the fire returned | at once
+probe | Anvil event fn | the first handler waits 0.05 s: what had run when it returned | 2
+probe | Anvil event fn | the first handler waits 0.05 s: what ran in all | 2 1
+probe | Anvil event fn | a handler connected during a fire heard that fire | no
+probe | Anvil event fn | a handler ended during a fire, before its turn, ran | no
+probe | Anvil event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
+probe | Anvil event fn | once, then two fires: heard | 1
+probe | Anvil event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
+probe | Anvil event fn | a handler ended twice | nothing
+probe | Anvil event fn | the handlers ran before the fire returned | yes
 probe | GoodSignal | the order handlers 1, 2, 3 ran in | 3 2 1
 probe | GoodSignal | the first handler stops: the others ran | 3 2
 probe | GoodSignal | the first handler stops: the fire | returned
@@ -3021,10 +3021,10 @@ time | by hand, a BindableEvent | a fire, three handlers | 1.8455 us
 time | by hand, a BindableEvent | a watch: connect, fire, end | 3.5265 us
 time | by hand, a BindableEvent | a wait and its fire | 6.6004 us
 probe | by hand, a BindableEvent | what the handlers counted | total 300000, quests 42857, last Ana; the watch 0; the waits 29998
-time | Rivet event fn | a fire, three handlers | 0.2064 us
-time | Rivet event fn | a watch: connect, fire, end | 2.8582 us
-time | Rivet event fn | a wait and its fire | 4.2460 us
-probe | Rivet event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
+time | Anvil event fn | a fire, three handlers | 0.2064 us
+time | Anvil event fn | a watch: connect, fire, end | 2.8582 us
+time | Anvil event fn | a wait and its fire | 4.2460 us
+probe | Anvil event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
 time | GoodSignal | a fire, three handlers | 0.8677 us
 time | GoodSignal | a watch: connect, fire, end | 1.8061 us
 time | GoodSignal | a wait and its fire | 5.5126 us
@@ -3155,20 +3155,20 @@ probe | by hand, a BindableEvent | once, then two fires: heard | 1
 probe | by hand, a BindableEvent | wait, then fire(t, nil, 3): it gave | the same table: no; 3 values
 probe | by hand, a BindableEvent | a handler ended twice | nothing
 probe | by hand, a BindableEvent | the handlers ran before the fire returned | no
-probe | Rivet event fn | the order handlers 1, 2, 3 ran in | 1 2 3
-probe | Rivet event fn | the first handler stops: the others ran | 2 3
-probe | Rivet event fn | the first handler stops: the fire | returned
-probe | Rivet event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.rivet:110: no nectar /   at events.rivet:110 /   at events.rivet:79, in ring /   in the `on` at events.rivet:109
-probe | Rivet event fn | the first handler waits 0.05 s: the fire returned | at once
-probe | Rivet event fn | the first handler waits 0.05 s: what had run when it returned | 2
-probe | Rivet event fn | the first handler waits 0.05 s: what ran in all | 2 1
-probe | Rivet event fn | a handler connected during a fire heard that fire | no
-probe | Rivet event fn | a handler ended during a fire, before its turn, ran | no
-probe | Rivet event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
-probe | Rivet event fn | once, then two fires: heard | 1
-probe | Rivet event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
-probe | Rivet event fn | a handler ended twice | nothing
-probe | Rivet event fn | the handlers ran before the fire returned | yes
+probe | Anvil event fn | the order handlers 1, 2, 3 ran in | 1 2 3
+probe | Anvil event fn | the first handler stops: the others ran | 2 3
+probe | Anvil event fn | the first handler stops: the fire | returned
+probe | Anvil event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.av:110: no nectar /   at events.av:110 /   at events.av:79, in ring /   in the `on` at events.av:109
+probe | Anvil event fn | the first handler waits 0.05 s: the fire returned | at once
+probe | Anvil event fn | the first handler waits 0.05 s: what had run when it returned | 2
+probe | Anvil event fn | the first handler waits 0.05 s: what ran in all | 2 1
+probe | Anvil event fn | a handler connected during a fire heard that fire | no
+probe | Anvil event fn | a handler ended during a fire, before its turn, ran | no
+probe | Anvil event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
+probe | Anvil event fn | once, then two fires: heard | 1
+probe | Anvil event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
+probe | Anvil event fn | a handler ended twice | nothing
+probe | Anvil event fn | the handlers ran before the fire returned | yes
 probe | GoodSignal | the order handlers 1, 2, 3 ran in | 3 2 1
 probe | GoodSignal | the first handler stops: the others ran | 3 2
 probe | GoodSignal | the first handler stops: the fire | returned
@@ -3542,10 +3542,10 @@ time | by hand, a BindableEvent | a fire, three handlers | 1.6508 us
 time | by hand, a BindableEvent | a watch: connect, fire, end | 3.0288 us
 time | by hand, a BindableEvent | a wait and its fire | 5.7819 us
 probe | by hand, a BindableEvent | what the handlers counted | total 300000, quests 42857, last Ana; the watch 0; the waits 29998
-time | Rivet event fn | a fire, three handlers | 0.1919 us
-time | Rivet event fn | a watch: connect, fire, end | 2.8696 us
-time | Rivet event fn | a wait and its fire | 3.4906 us
-probe | Rivet event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
+time | Anvil event fn | a fire, three handlers | 0.1919 us
+time | Anvil event fn | a watch: connect, fire, end | 2.8696 us
+time | Anvil event fn | a wait and its fire | 3.4906 us
+probe | Anvil event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
 time | GoodSignal | a fire, three handlers | 0.7834 us
 time | GoodSignal | a watch: connect, fire, end | 1.5115 us
 time | GoodSignal | a wait and its fire | 4.6397 us
@@ -3676,20 +3676,20 @@ probe | by hand, a BindableEvent | once, then two fires: heard | 1
 probe | by hand, a BindableEvent | wait, then fire(t, nil, 3): it gave | the same table: no; 3 values
 probe | by hand, a BindableEvent | a handler ended twice | nothing
 probe | by hand, a BindableEvent | the handlers ran before the fire returned | no
-probe | Rivet event fn | the order handlers 1, 2, 3 ran in | 1 2 3
-probe | Rivet event fn | the first handler stops: the others ran | 2 3
-probe | Rivet event fn | the first handler stops: the fire | returned
-probe | Rivet event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.rivet:110: no nectar /   at events.rivet:110 /   at events.rivet:79, in ring /   in the `on` at events.rivet:109
-probe | Rivet event fn | the first handler waits 0.05 s: the fire returned | at once
-probe | Rivet event fn | the first handler waits 0.05 s: what had run when it returned | 2
-probe | Rivet event fn | the first handler waits 0.05 s: what ran in all | 2 1
-probe | Rivet event fn | a handler connected during a fire heard that fire | no
-probe | Rivet event fn | a handler ended during a fire, before its turn, ran | no
-probe | Rivet event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
-probe | Rivet event fn | once, then two fires: heard | 1
-probe | Rivet event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
-probe | Rivet event fn | a handler ended twice | nothing
-probe | Rivet event fn | the handlers ran before the fire returned | yes
+probe | Anvil event fn | the order handlers 1, 2, 3 ran in | 1 2 3
+probe | Anvil event fn | the first handler stops: the others ran | 2 3
+probe | Anvil event fn | the first handler stops: the fire | returned
+probe | Anvil event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.av:110: no nectar /   at events.av:110 /   at events.av:79, in ring /   in the `on` at events.av:109
+probe | Anvil event fn | the first handler waits 0.05 s: the fire returned | at once
+probe | Anvil event fn | the first handler waits 0.05 s: what had run when it returned | 2
+probe | Anvil event fn | the first handler waits 0.05 s: what ran in all | 2 1
+probe | Anvil event fn | a handler connected during a fire heard that fire | no
+probe | Anvil event fn | a handler ended during a fire, before its turn, ran | no
+probe | Anvil event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
+probe | Anvil event fn | once, then two fires: heard | 1
+probe | Anvil event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
+probe | Anvil event fn | a handler ended twice | nothing
+probe | Anvil event fn | the handlers ran before the fire returned | yes
 probe | GoodSignal | the order handlers 1, 2, 3 ran in | 3 2 1
 probe | GoodSignal | the first handler stops: the others ran | 3 2
 probe | GoodSignal | the first handler stops: the fire | returned
@@ -4063,10 +4063,10 @@ time | by hand, a BindableEvent | a fire, three handlers | 1.7197 us
 time | by hand, a BindableEvent | a watch: connect, fire, end | 3.2688 us
 time | by hand, a BindableEvent | a wait and its fire | 5.6943 us
 probe | by hand, a BindableEvent | what the handlers counted | total 300000, quests 42857, last Ana; the watch 0; the waits 29998
-time | Rivet event fn | a fire, three handlers | 0.1937 us
-time | Rivet event fn | a watch: connect, fire, end | 3.4657 us
-time | Rivet event fn | a wait and its fire | 3.8295 us
-probe | Rivet event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
+time | Anvil event fn | a fire, three handlers | 0.1937 us
+time | Anvil event fn | a watch: connect, fire, end | 3.4657 us
+time | Anvil event fn | a wait and its fire | 3.8295 us
+probe | Anvil event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
 time | GoodSignal | a fire, three handlers | 0.8287 us
 time | GoodSignal | a watch: connect, fire, end | 1.6021 us
 time | GoodSignal | a wait and its fire | 4.7775 us
@@ -4197,20 +4197,20 @@ probe | by hand, a BindableEvent | once, then two fires: heard | 1
 probe | by hand, a BindableEvent | wait, then fire(t, nil, 3): it gave | the same table: no; 3 values
 probe | by hand, a BindableEvent | a handler ended twice | nothing
 probe | by hand, a BindableEvent | the handlers ran before the fire returned | no
-probe | Rivet event fn | the order handlers 1, 2, 3 ran in | 1 2 3
-probe | Rivet event fn | the first handler stops: the others ran | 2 3
-probe | Rivet event fn | the first handler stops: the fire | returned
-probe | Rivet event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.rivet:110: no nectar /   at events.rivet:110 /   at events.rivet:79, in ring /   in the `on` at events.rivet:109
-probe | Rivet event fn | the first handler waits 0.05 s: the fire returned | at once
-probe | Rivet event fn | the first handler waits 0.05 s: what had run when it returned | 2
-probe | Rivet event fn | the first handler waits 0.05 s: what ran in all | 2 1
-probe | Rivet event fn | a handler connected during a fire heard that fire | no
-probe | Rivet event fn | a handler ended during a fire, before its turn, ran | no
-probe | Rivet event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
-probe | Rivet event fn | once, then two fires: heard | 1
-probe | Rivet event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
-probe | Rivet event fn | a handler ended twice | nothing
-probe | Rivet event fn | the handlers ran before the fire returned | yes
+probe | Anvil event fn | the order handlers 1, 2, 3 ran in | 1 2 3
+probe | Anvil event fn | the first handler stops: the others ran | 2 3
+probe | Anvil event fn | the first handler stops: the fire | returned
+probe | Anvil event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.av:110: no nectar /   at events.av:110 /   at events.av:79, in ring /   in the `on` at events.av:109
+probe | Anvil event fn | the first handler waits 0.05 s: the fire returned | at once
+probe | Anvil event fn | the first handler waits 0.05 s: what had run when it returned | 2
+probe | Anvil event fn | the first handler waits 0.05 s: what ran in all | 2 1
+probe | Anvil event fn | a handler connected during a fire heard that fire | no
+probe | Anvil event fn | a handler ended during a fire, before its turn, ran | no
+probe | Anvil event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
+probe | Anvil event fn | once, then two fires: heard | 1
+probe | Anvil event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
+probe | Anvil event fn | a handler ended twice | nothing
+probe | Anvil event fn | the handlers ran before the fire returned | yes
 probe | GoodSignal | the order handlers 1, 2, 3 ran in | 3 2 1
 probe | GoodSignal | the first handler stops: the others ran | 3 2
 probe | GoodSignal | the first handler stops: the fire | returned
@@ -4584,10 +4584,10 @@ time | by hand, a BindableEvent | a fire, three handlers | 1.7662 us
 time | by hand, a BindableEvent | a watch: connect, fire, end | 3.4420 us
 time | by hand, a BindableEvent | a wait and its fire | 6.0142 us
 probe | by hand, a BindableEvent | what the handlers counted | total 300000, quests 42857, last Ana; the watch 0; the waits 29998
-time | Rivet event fn | a fire, three handlers | 0.2031 us
-time | Rivet event fn | a watch: connect, fire, end | 3.1575 us
-time | Rivet event fn | a wait and its fire | 3.7457 us
-probe | Rivet event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
+time | Anvil event fn | a fire, three handlers | 0.2031 us
+time | Anvil event fn | a watch: connect, fire, end | 3.1575 us
+time | Anvil event fn | a wait and its fire | 3.7457 us
+probe | Anvil event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
 time | GoodSignal | a fire, three handlers | 0.8407 us
 time | GoodSignal | a watch: connect, fire, end | 1.7224 us
 time | GoodSignal | a wait and its fire | 4.9047 us
@@ -4718,20 +4718,20 @@ probe | by hand, a BindableEvent | once, then two fires: heard | 1
 probe | by hand, a BindableEvent | wait, then fire(t, nil, 3): it gave | the same table: no; 3 values
 probe | by hand, a BindableEvent | a handler ended twice | nothing
 probe | by hand, a BindableEvent | the handlers ran before the fire returned | no
-probe | Rivet event fn | the order handlers 1, 2, 3 ran in | 1 2 3
-probe | Rivet event fn | the first handler stops: the others ran | 2 3
-probe | Rivet event fn | the first handler stops: the fire | returned
-probe | Rivet event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.rivet:110: no nectar /   at events.rivet:110 /   at events.rivet:79, in ring /   in the `on` at events.rivet:109
-probe | Rivet event fn | the first handler waits 0.05 s: the fire returned | at once
-probe | Rivet event fn | the first handler waits 0.05 s: what had run when it returned | 2
-probe | Rivet event fn | the first handler waits 0.05 s: what ran in all | 2 1
-probe | Rivet event fn | a handler connected during a fire heard that fire | no
-probe | Rivet event fn | a handler ended during a fire, before its turn, ran | no
-probe | Rivet event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
-probe | Rivet event fn | once, then two fires: heard | 1
-probe | Rivet event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
-probe | Rivet event fn | a handler ended twice | nothing
-probe | Rivet event fn | the handlers ran before the fire returned | yes
+probe | Anvil event fn | the order handlers 1, 2, 3 ran in | 1 2 3
+probe | Anvil event fn | the first handler stops: the others ran | 2 3
+probe | Anvil event fn | the first handler stops: the fire | returned
+probe | Anvil event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.av:110: no nectar /   at events.av:110 /   at events.av:79, in ring /   in the `on` at events.av:109
+probe | Anvil event fn | the first handler waits 0.05 s: the fire returned | at once
+probe | Anvil event fn | the first handler waits 0.05 s: what had run when it returned | 2
+probe | Anvil event fn | the first handler waits 0.05 s: what ran in all | 2 1
+probe | Anvil event fn | a handler connected during a fire heard that fire | no
+probe | Anvil event fn | a handler ended during a fire, before its turn, ran | no
+probe | Anvil event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
+probe | Anvil event fn | once, then two fires: heard | 1
+probe | Anvil event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
+probe | Anvil event fn | a handler ended twice | nothing
+probe | Anvil event fn | the handlers ran before the fire returned | yes
 probe | GoodSignal | the order handlers 1, 2, 3 ran in | 3 2 1
 probe | GoodSignal | the first handler stops: the others ran | 3 2
 probe | GoodSignal | the first handler stops: the fire | returned
@@ -5105,10 +5105,10 @@ time | by hand, a BindableEvent | a fire, three handlers | 1.7906 us
 time | by hand, a BindableEvent | a watch: connect, fire, end | 3.3644 us
 time | by hand, a BindableEvent | a wait and its fire | 6.1272 us
 probe | by hand, a BindableEvent | what the handlers counted | total 300000, quests 42857, last Ana; the watch 0; the waits 29998
-time | Rivet event fn | a fire, three handlers | 0.2152 us
-time | Rivet event fn | a watch: connect, fire, end | 2.8935 us
-time | Rivet event fn | a wait and its fire | 4.0684 us
-probe | Rivet event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
+time | Anvil event fn | a fire, three handlers | 0.2152 us
+time | Anvil event fn | a watch: connect, fire, end | 2.8935 us
+time | Anvil event fn | a wait and its fire | 4.0684 us
+probe | Anvil event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
 time | GoodSignal | a fire, three handlers | 0.8925 us
 time | GoodSignal | a watch: connect, fire, end | 1.6968 us
 time | GoodSignal | a wait and its fire | 5.5563 us

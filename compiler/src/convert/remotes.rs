@@ -1,4 +1,4 @@
-//! Remotes a Luau game makes by hand, written as Rivet's own: a
+//! Remotes a Luau game makes by hand, written as Anvil's own: a
 //! RemoteFunction whose `OnServerInvoke` the server sets to one of its
 //! functions is that function as a `server remote fn`, and each client's
 //! `InvokeServer` on it, found by its path in the place, is a call of it.
@@ -13,7 +13,7 @@
 //! local ok, message = buy:InvokeServer("Speed")
 //! ```
 //!
-//! ```rivet
+//! ```anvil
 //! pub server remote fn process_purchase(player: Player, item_id: string) -> (bool, string) { ... }
 //!
 //! let (ok, message) = await process_purchase("Speed")
@@ -22,7 +22,7 @@
 //! The function's values and results flow to and from each call, so the
 //! client's results are typed as the server gives them. A remote whose
 //! function is read anywhere else, or whose holder is used for anything but
-//! these, stays as Luau wrote it, and the checker names Rivet's form.
+//! these, stays as Luau wrote it, and the checker names Anvil's form.
 
 use std::collections::{HashMap, HashSet};
 
@@ -320,7 +320,7 @@ fn answering(t: &Types, units: &[Unit], u: usize, e: &Expr) -> Option<(u32, FnNa
         ExprKind::Name(_) => FnName::Var(root(t, *t.expr_var.get(&e.id)?)),
         _ => return None,
     };
-    // Defined at a file's top level, as Rivet's remotes are.
+    // Defined at a file's top level, as Anvil's remotes are.
     let top = units.iter().any(|unit| {
         unit.chunk.body.stmts.iter().any(|s| {
             matches!(&s.kind, StmtKind::Function { func, method: None, .. } | StmtKind::LocalFunction { func, .. } if func.id == func_id)

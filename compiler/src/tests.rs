@@ -2,7 +2,7 @@
 //! Luau's own runtime, where Roblox's services and Instances are not. Waits
 //! run on a clock of the test's own (`runtime::TESTS`).
 //!
-//! A test is a function the game never calls. `rivet test` writes a module of
+//! A test is a function the game never calls. `anvil test` writes a module of
 //! the tests and only what they reach: the functions they call, and the
 //! top-level `let`s and `var`s those read, each with the value it is declared
 //! with. The game's other top-level lines never run there. Anything a test
@@ -29,10 +29,10 @@ pub struct Reach {
     /// execution task (`runtime::PLAY`), not the tests off Roblox.
     pub on_roblox: bool,
     /// The tests off Roblox, with a line before each statement where
-    /// `rivet debug` can stop (`crate::debug`).
+    /// `anvil debug` can stop (`crate::debug`).
     pub debug: bool,
     /// This module is the client's, with its stories and none of its own
-    /// starting lines, for `rivet story` (`runtime::STORIES`).
+    /// starting lines, for `anvil story` (`runtime::STORIES`).
     pub stories: bool,
 }
 
@@ -57,7 +57,7 @@ const OFF_ROBLOX: &[&str] = &[
     "vector.",
     "os.clock",
     "os.time",
-    "rivet_now",
+    "anvil_now",
     "Vector3.new",
     "task.wait",
     "task.delay",
@@ -122,7 +122,7 @@ pub fn reach(p: &Program, file: &SourceFile) -> Reach {
     r
 }
 
-/// With `rivet test --coverage`: every other function that could run off
+/// With `anvil test --coverage`: every other function that could run off
 /// Roblox goes into the tests' module too, with what it reaches, so the lines
 /// of one no test calls count as not run.
 pub fn testable(p: &Program, r: &mut Reach) {
@@ -478,12 +478,12 @@ pub fn lf(text: &str) -> String {
 
 /// Runs each test of a tests' module, each in a Luau of its own so that no
 /// test sees what another changed, with Luau's line numbers turned into
-/// Rivet's.
+/// Anvil's.
 pub fn run(module: &crate::luau::Luau, luau: &Path) -> Result<Vec<Outcome>, String> {
     run_counting(module, luau, false).map(|(outcomes, _)| outcomes)
 }
 
-/// Which Rivet lines the tests ran, by the line map's count of lines: a line
+/// Which Anvil lines the tests ran, by the line map's count of lines: a line
 /// ran when any of the Luau written for it did.
 pub struct Coverage {
     pub ran: BTreeSet<u32>,
@@ -498,7 +498,7 @@ pub fn run_counting(
     coverage: bool,
 ) -> Result<(Vec<Outcome>, Option<Coverage>), String> {
     let dir = std::env::temp_dir().join(format!(
-        "rivet-test-{}-{}",
+        "anvil-test-{}-{}",
         std::process::id(),
         RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
@@ -560,7 +560,7 @@ fn run_each(
             .arg("-a")
             .args(args)
             .output()
-            .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
+            .map_err(|e| format!("could not run Luau ({e}); set $ANVIL_LUAU"))?;
         let mut text = printed(&out);
         if let (Some(dir), Some(hits)) = (counting.filter(|_| count), hits.as_mut()) {
             text = text
@@ -585,7 +585,7 @@ fn run_each(
     let mut outcomes = Vec::new();
     for (i, name) in names.iter().enumerate() {
         let out = go(&[(i + 1).to_string()], true)?;
-        let (printed, result) = match out.rsplit_once("--rivet--\n") {
+        let (printed, result) = match out.rsplit_once("--anvil--\n") {
             Some((p, r)) => (p.to_string(), r.trim_end().to_string()),
             None => (String::new(), format!("error\n{}", out.trim_end())),
         };
@@ -619,8 +619,8 @@ fn run_each(
     Ok((outcomes, hits))
 }
 
-/// Luau's counts turned into Rivet lines, leaving out the tests' own lines
-/// and Rivet's own Luau.
+/// Luau's counts turned into Anvil lines, leaving out the tests' own lines
+/// and Anvil's own Luau.
 fn covered(module: &crate::luau::Luau, hits: &HashMap<u32, u64>) -> Coverage {
     let mut ran = BTreeSet::new();
     let mut seen = BTreeSet::new();
@@ -640,13 +640,13 @@ fn covered(module: &crate::luau::Luau, hits: &HashMap<u32, u64>) -> Coverage {
     Coverage { ran, missed }
 }
 
-/// What `rivet test --coverage` adds to the report: how many lines ran, and
+/// What `anvil test --coverage` adds to the report: how many lines ran, and
 /// each line that didn't, with its text.
 ///
 /// ```text
 /// coverage: 52 of 55 lines ran
-///   rules.rivet:44      return 0
-///   orbs.rivet:12-13    if hit.team == .Red {
+///   rules.av:44      return 0
+///   orbs.av:12-13    if hit.team == .Red {
 /// ```
 pub fn coverage_report(c: &Coverage, file: &SourceFile, map: &crate::linemap::LineMap) -> String {
     let all = c.ran.len() + c.missed.len();
@@ -697,12 +697,12 @@ fn only_blank_between(file: &SourceFile, a: u32, b: u32) -> bool {
     })
 }
 
-/// The report `rivet test` prints:
+/// The report `anvil test` prints:
 ///
 /// ```text
 /// ok    a kill gives one point
 /// FAIL  the smaller team gets the newcomer
-///       rules.rivet:31: expect(pick_team(3, 2) == .Blue)
+///       rules.av:31: expect(pick_team(3, 2) == .Blue)
 ///         left:  .Red
 ///         right: .Blue
 /// 2 tests: 1 passed, 1 failed
@@ -803,7 +803,7 @@ pub fn report_on(
 /// What the task prints first, on Roblox: the server's build, then each of
 /// the place's switches, each line marked so it is taken out of what the
 /// test printed. One line, since it goes on the module's first.
-const SERVER_HEAD: &str = "print(\"--rivet-roblox-- \" .. version()); pcall(function() local s = game:GetService(\"PlaceSettings\"); for _, n in s:GetActiveRollouts() do print(`--rivet-switch-- {n} {tostring(s:GetRolloutState(n))}`) end end); ";
+const SERVER_HEAD: &str = "print(\"--anvil-roblox-- \" .. version()); pcall(function() local s = game:GetService(\"PlaceSettings\"); for _, n in s:GetActiveRollouts() do print(`--anvil-switch-- {n} {tostring(s:GetRolloutState(n))}`) end end); ";
 
 /// Takes the lines `SERVER_HEAD` printed out of what a task printed, and
 /// reads them.
@@ -811,9 +811,9 @@ pub fn take_server(printed: &str) -> (String, Option<Server>) {
     let mut rest = String::new();
     let mut server: Option<Server> = None;
     for line in printed.lines() {
-        if let Some(v) = line.strip_prefix("--rivet-roblox-- ") {
+        if let Some(v) = line.strip_prefix("--anvil-roblox-- ") {
             server.get_or_insert_with(Server::default).version = v.trim().to_string();
-        } else if let Some(s) = line.strip_prefix("--rivet-switch-- ") {
+        } else if let Some(s) = line.strip_prefix("--anvil-switch-- ") {
             let (name, value) = s.split_once(' ').unwrap_or((s, ""));
             let value = value.trim();
             let value = value.rsplit('.').next().unwrap_or(value);
@@ -821,7 +821,7 @@ pub fn take_server(printed: &str) -> (String, Option<Server>) {
                 .get_or_insert_with(Server::default)
                 .switches
                 .push((name.to_string(), value.to_string()));
-        } else if let Some(a) = line.strip_prefix("--rivet-asset-- ") {
+        } else if let Some(a) = line.strip_prefix("--anvil-asset-- ") {
             let (id, said) = a.split_once(' ').unwrap_or((a, ""));
             if let Ok(id) = id.parse() {
                 server
@@ -837,7 +837,7 @@ pub fn take_server(printed: &str) -> (String, Option<Server>) {
     (rest, server)
 }
 
-/// An id an asset struct names, as `rivet test --roblox` asks Roblox about
+/// An id an asset struct names, as `anvil test --roblox` asks Roblox about
 /// it: `Look.coin`, its field, the id, and the field's kind.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AssetId {
@@ -881,7 +881,7 @@ pub fn asset_ids(program: &Program) -> Vec<AssetId> {
 
 /// The Luau, on one line, that asks `MarketplaceService:GetProductInfo`
 /// about each id, 8 at a time, and prints a line for each that
-/// `take_server` reads: `--rivet-asset-- 522635514 Animation`. A request
+/// `take_server` reads: `--anvil-asset-- 522635514 Animation`. A request
 /// Roblox refuses for too many is asked again, up to 4 times; it waits a
 /// minute at most. On the test place in 2026-12, each took 33 to 50 ms in
 /// the middle, 2 s at worst (research/assets.md).
@@ -904,7 +904,7 @@ pub fn assets_head(ids: &[u64]) -> String {
          local why = (string.gsub(tostring(info), \"%s+\", \" \")); \
          if string.find(why, \"HTTP 404\") or string.find(why, \"not a valid assetId\") then said = \"none\"; break end; \
          said = `error {{why}}`; task.wait(try) end; \
-         print(`--rivet-asset-- {{id}} {{said}}`) end; left -= 1 end; \
+         print(`--anvil-asset-- {{id}} {{said}}`) end; left -= 1 end; \
          for _ = 1, math.min(8, #ids) do left += 1; task.spawn(ask) end; \
          local t = os.clock(); while left > 0 and os.clock() - t < 60 do task.wait() end end; ",
         list.join(", ")
@@ -988,13 +988,13 @@ pub fn asset_outcome(ids: &[AssetId], said: &[(u64, String)]) -> Outcome {
     }
 }
 
-/// The test place's game and place: `$RIVET_UNIVERSE_ID` and
-/// `$RIVET_PLACE_ID`, or `tools/roblox-test-place.json` in the folder given
+/// The test place's game and place: `$ANVIL_UNIVERSE_ID` and
+/// `$ANVIL_PLACE_ID`, or `tools/roblox-test-place.json` in the folder given
 /// or one above it.
 pub fn test_place(from: &Path) -> Result<(u64, u64), String> {
     if let (Ok(u), Ok(p)) = (
-        std::env::var("RIVET_UNIVERSE_ID"),
-        std::env::var("RIVET_PLACE_ID"),
+        std::env::var("ANVIL_UNIVERSE_ID"),
+        std::env::var("ANVIL_PLACE_ID"),
     ) && let (Ok(u), Ok(p)) = (u.trim().parse(), p.trim().parse())
     {
         return Ok((u, p));
@@ -1014,17 +1014,17 @@ pub fn test_place(from: &Path) -> Result<(u64, u64), String> {
         }
     }
     Err(
-        "no test place: set $RIVET_UNIVERSE_ID and $RIVET_PLACE_ID, or write \
+        "no test place: set $ANVIL_UNIVERSE_ID and $ANVIL_PLACE_ID, or write \
          tools/roblox-test-place.json as {\"universe\": ..., \"place\": ...}"
             .into(),
     )
 }
 
-/// The place `rivet test --roblox --next` saves its versions to, so the test
-/// place's history stays as it is: `$RIVET_SCRATCH_PLACE_ID`, or `scratch`
+/// The place `anvil test --roblox --next` saves its versions to, so the test
+/// place's history stays as it is: `$ANVIL_SCRATCH_PLACE_ID`, or `scratch`
 /// in `tools/roblox-test-place.json` in the folder given or one above it.
 pub fn scratch_place(from: &Path) -> Option<u64> {
-    if let Ok(p) = std::env::var("RIVET_SCRATCH_PLACE_ID") {
+    if let Ok(p) = std::env::var("ANVIL_SCRATCH_PLACE_ID") {
         return p.trim().parse().ok();
     }
     let start = from.canonicalize().unwrap_or_else(|_| from.to_path_buf());
@@ -1115,7 +1115,7 @@ pub fn run_picked(
 /// On Roblox, the game's packages come as the task's input, on the first
 /// line too; on the stand-in server, they are the tests' copy beside the
 /// task, which is handed its stand-ins for Roblox's globals.
-/// Set by `rivet test --verbose`: each test that reaches Roblox weighs what
+/// Set by `anvil test --verbose`: each test that reaches Roblox weighs what
 /// the server sent each player, and every test's printed lines are shown.
 pub static WEIGH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -1127,31 +1127,31 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
     let kept = !module.kept.is_empty();
     let (mut head, body) = match &module.packages {
         _ if on_roblox && (module.packages.is_some() || kept) => (
-            "local rivet_input = game:GetService(\"SerializationService\"):DeserializeInstancesAsync(({...})[1].BinaryInput)[1]; local rivet_packages = rivet_input:FindFirstChild(\"Packages\"); ".to_string(),
-            body.replace("script.Parent.Packages", "rivet_packages"),
+            "local anvil_input = game:GetService(\"SerializationService\"):DeserializeInstancesAsync(({...})[1].BinaryInput)[1]; local anvil_packages = anvil_input:FindFirstChild(\"Packages\"); ".to_string(),
+            body.replace("script.Parent.Packages", "anvil_packages"),
         ),
         Some(_) if !on_roblox => (
-            "do local r = rivet_require(\"./Packages/rivet_roblox\"); r.task, r.warn, r.os, r.Vector3 = task, warn, os, Vector3 end; ".to_string(),
+            "do local r = anvil_require(\"./Packages/anvil_roblox\"); r.task, r.warn, r.os, r.Vector3 = task, warn, os, Vector3 end; ".to_string(),
             stand_in_requires(body),
         ),
         _ => (String::new(), body.to_string()),
     };
     if kept {
         let from = if on_roblox {
-            "rivet_input.Kept"
+            "anvil_input.Kept"
         } else {
-            "rivet_require(\"./kept\")(rivet_s)"
+            "anvil_require(\"./kept\")(anvil_s)"
         };
         head.push_str(&PUT_KEPT.replace("KEPT", from));
     }
     let server = if on_roblox { SERVER_HEAD } else { "" };
     format!(
-        "{server}{head}local rivet_program = function(game, Instance, rivet_play) {body}end\n{}\n",
+        "{server}{head}local anvil_program = function(game, Instance, anvil_play) {body}end\n{}\n",
         crate::runtime::PLAY
-            .replace("RIVET_PICK", &(i + 1).to_string())
-            .replace("RIVET_LIMIT", &ROBLOX_LIMIT.to_string())
+            .replace("ANVIL_PICK", &(i + 1).to_string())
+            .replace("ANVIL_LIMIT", &ROBLOX_LIMIT.to_string())
             .replace(
-                "RIVET_WEIGH",
+                "ANVIL_WEIGH",
                 if WEIGH.load(std::sync::atomic::Ordering::Relaxed) {
                     "true"
                 } else {
@@ -1162,7 +1162,7 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
 }
 
 /// Puts each instance a game keeps of its place (`project::input_model`) in
-/// the task's world before the game runs, as a place built by Rivet holds it
+/// the task's world before the game runs, as a place built by Anvil holds it
 /// (`project::put_kept`): in its service, under Folders made where a name on
 /// the way isn't there, in place of anything of its name. What Roblox won't
 /// let go, such as `StarterPlayer.StarterCharacterScripts`, gets the kept
@@ -1171,7 +1171,7 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
 const PUT_KEPT: &str = "for _, k in KEPT:GetChildren() do local path = string.split(k.Name, \"/\") local at = game:GetService(path[1]) for j = 2, #path - 1 do local c = at:FindFirstChild(path[j]) if c == nil then c = Instance.new(\"Folder\") c.Name = path[j] c.Parent = at end at = c end local new, old = k:GetChildren()[1], at:FindFirstChild(path[#path]) while old and pcall(old.Destroy, old) do old = at:FindFirstChild(path[#path]) end if old then for _, c in new:GetChildren() do c.Parent = old end else new.Parent = at end end; ";
 
 /// `require(script.Parent.Packages.name)` as the stand-in server finds it:
-/// `rivet_require("./Packages/name")`, the tests' copy beside the task.
+/// `anvil_require("./Packages/name")`, the tests' copy beside the task.
 fn stand_in_requires(body: &str) -> String {
     const FROM: &str = "require(script.Parent.Packages.";
     let mut out = String::new();
@@ -1180,7 +1180,7 @@ fn stand_in_requires(body: &str) -> String {
         out.push_str(&rest[..at]);
         let after = &rest[at + FROM.len()..];
         let end = after.find(')').unwrap_or(after.len());
-        out.push_str(&format!("rivet_require(\"./Packages/{}\")", &after[..end]));
+        out.push_str(&format!("anvil_require(\"./Packages/{}\")", &after[..end]));
         rest = &after[(end + 1).min(after.len())..];
     }
     out.push_str(rest);
@@ -1209,7 +1209,7 @@ fn binary_input(universe: u64, data: &[u8]) -> Result<String, String> {
         .ok_or("Open Cloud gave the binary input no path")?
         .to_string();
     // The bytes go to the address Roblox gives, with no key.
-    let file = std::env::temp_dir().join(format!("rivet-{}-packages.rbxm", std::process::id()));
+    let file = std::env::temp_dir().join(format!("anvil-{}-packages.rbxm", std::process::id()));
     std::fs::write(&file, data).map_err(|e| e.to_string())?;
     let sent = send("PUT", upload, &Body::Bytes(&file), None);
     let _ = std::fs::remove_file(&file);
@@ -1236,7 +1236,7 @@ fn run_task(
     let (printed, state, task) = run_luau(&script, name, place, version, input)?;
     let (printed, server) = take_server(&printed);
     let printed = module.map.translate(&printed, "TaskScript");
-    let (before, result) = match printed.rsplit_once("--rivet--\n") {
+    let (before, result) = match printed.rsplit_once("--anvil--\n") {
         Some((b, r)) => (b.to_string(), r.trim_end().to_string()),
         None => {
             let err = task
@@ -1377,7 +1377,7 @@ fn run_luau(
     Ok((printed, state, task))
 }
 
-/// How one `bench` went under `rivet bench`: on Luau's interpreter and with
+/// How one `bench` went under `anvil bench`: on Luau's interpreter and with
 /// its native code, or why it was not timed.
 pub struct Timing {
     pub name: String,
@@ -1400,7 +1400,7 @@ pub fn bench(
     budget: f64,
 ) -> Result<Vec<Timing>, String> {
     let dir = std::env::temp_dir().join(format!(
-        "rivet-bench-{}-{}",
+        "anvil-bench-{}-{}",
         std::process::id(),
         RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
@@ -1424,7 +1424,7 @@ pub fn bench(
                 .arg("-a")
                 .args(args)
                 .output()
-                .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
+                .map_err(|e| format!("could not run Luau ({e}); set $ANVIL_LUAU"))?;
             Ok(module.map.translate(&printed(&out), &chunk))
         };
         let list = go(false, &[])?;
@@ -1441,7 +1441,7 @@ pub fn bench(
             };
             for (way, native) in [("interpreted", false), ("native", true)] {
                 let out = go(native, &[(i + 1).to_string(), budget.to_string()])?;
-                let (said, result) = match out.rsplit_once("--rivet--\n") {
+                let (said, result) = match out.rsplit_once("--anvil--\n") {
                     Some((p, r)) => (p.to_string(), r.trim_end().to_string()),
                     None => (String::new(), format!("error\n{}", out.trim_end())),
                 };
@@ -1527,7 +1527,7 @@ fn thousands(n: u64) -> String {
     out
 }
 
-/// `rivet bench`'s report: each bench, then each way it ran.
+/// `anvil bench`'s report: each bench, then each way it ran.
 ///
 /// ```text
 /// a step of 2,000 enemies

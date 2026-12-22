@@ -1,31 +1,31 @@
-//! Rivet's own registries, where `rivet publish` puts a Rivet package and
-//! `rivet add rivet:scope/name` finds it: a git repository, or a folder,
+//! Anvil's own registries, where `anvil publish` puts an Anvil package and
+//! `anvil add anvil:scope/name` finds it: a git repository, or a folder,
 //! laid out as plain files, as crater's are (decisions.md, 2026-12-15).
 //!
 //! ```text
-//! rivet-registry.toml            marks the registry
+//! anvil-registry.toml            marks the registry
 //! abid/shapes/index.toml         a [[release]] for each version: its number and hash
-//! abid/shapes/0.1.0/lib.rivet    the package's files, as published
-//! abid/shapes/0.1.0/rivet.toml
+//! abid/shapes/0.1.0/lib.av    the package's files, as published
+//! abid/shapes/0.1.0/anvil.toml
 //! ```
 //!
-//! A game names its registry in `rivet.toml`, `[registry] rivet = "..."`,
+//! A game names its registry in `anvil.toml`, `[registry] anvil = "..."`,
 //! and so does a package, which publishes there. A git registry is cloned
-//! into Rivet's cache, and fetched again when `rivet add`, `rivet publish`
-//! or `rivet outdated` asks what is in it; a build reads only `packages/`.
+//! into Anvil's cache, and fetched again when `anvil add`, `anvil publish`
+//! or `anvil outdated` asks what is in it; a build reads only `packages/`.
 //! A version, once published, never changes: its files' hash is in the
-//! index, and `rivet.lock` keeps it.
+//! index, and `anvil.lock` keeps it.
 
 use std::path::{Path, PathBuf};
 
 use super::semver::Version;
 use super::toml;
 
-/// How `rivet.toml` names a package of a Rivet registry: `rivet:abid/shapes`.
-pub const PREFIX: &str = "rivet:";
+/// How `anvil.toml` names a package of an Anvil registry: `anvil:abid/shapes`.
+pub const PREFIX: &str = "anvil:";
 
-/// The file that marks a folder or repository as a Rivet registry.
-pub const MARK: &str = "rivet-registry.toml";
+/// The file that marks a folder or repository as an Anvil registry.
+pub const MARK: &str = "anvil-registry.toml";
 
 const INDEX: &str = "index.toml";
 
@@ -37,11 +37,11 @@ pub struct Release {
     pub blake3: String,
 }
 
-/// A registry, where Rivet can read its files.
+/// A registry, where Anvil can read its files.
 pub struct Registry {
-    /// As `rivet.toml` names it, a folder made whole.
+    /// As `anvil.toml` names it, a folder made whole.
     pub address: String,
-    /// The folder, or the clone of the repository in Rivet's cache.
+    /// The folder, or the clone of the repository in Anvil's cache.
     pub root: PathBuf,
     git: bool,
 }
@@ -51,7 +51,7 @@ pub fn is_git(address: &str) -> bool {
     address.contains("://") || address.starts_with("git@")
 }
 
-/// The registry a project names in its `rivet.toml`, a folder made whole
+/// The registry a project names in its `anvil.toml`, a folder made whole
 /// from the project's own; `None` when it names none.
 pub fn named(dir: &Path) -> Result<Option<String>, String> {
     let path = dir.join(super::MANIFEST);
@@ -65,9 +65,9 @@ pub fn named(dir: &Path) -> Result<Option<String>, String> {
             continue;
         }
         for (k, v, line) in &t.entries {
-            if k != "rivet" {
+            if k != "anvil" {
                 return Err(at(format!(
-                    "line {line}: `[registry]` names Rivet's own registry, `rivet = \"...\"`"
+                    "line {line}: `[registry]` names Anvil's own registry, `anvil = \"...\"`"
                 )));
             }
             let toml::Val::Str(s) = v else {
@@ -90,24 +90,24 @@ fn whole(dir: &Path, address: &str) -> String {
     p.canonicalize().unwrap_or(p).display().to_string()
 }
 
-/// Where Rivet keeps what it fetched: `$RIVET_CACHE`, else the system's
+/// Where Anvil keeps what it fetched: `$ANVIL_CACHE`, else the system's
 /// cache folder.
 fn cache() -> Result<PathBuf, String> {
-    if let Some(c) = std::env::var_os("RIVET_CACHE") {
+    if let Some(c) = std::env::var_os("ANVIL_CACHE") {
         return Ok(PathBuf::from(c));
     }
     if cfg!(windows)
         && let Some(local) = std::env::var_os("LOCALAPPDATA")
     {
-        return Ok(PathBuf::from(local).join("Rivet").join("cache"));
+        return Ok(PathBuf::from(local).join("Anvil").join("cache"));
     }
     if let Some(x) = std::env::var_os("XDG_CACHE_HOME") {
-        return Ok(PathBuf::from(x).join("rivet"));
+        return Ok(PathBuf::from(x).join("anvil"));
     }
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
-        .ok_or("no home folder for Rivet's cache: set RIVET_CACHE")?;
-    Ok(PathBuf::from(home).join(".cache").join("rivet"))
+        .ok_or("no home folder for Anvil's cache: set ANVIL_CACHE")?;
+    Ok(PathBuf::from(home).join(".cache").join("anvil"))
 }
 
 /// Runs the system's `git` in `at`, giving what it printed.
@@ -116,7 +116,7 @@ fn git(args: &[&str], at: &Path) -> Result<String, String> {
         .current_dir(at)
         .args(args)
         .output()
-        .map_err(|e| format!("could not run git, which Rivet reads registries with: {e}"))?;
+        .map_err(|e| format!("could not run git, which Anvil reads registries with: {e}"))?;
     if !out.status.success() {
         return Err(format!(
             "git {}: {}",
@@ -188,21 +188,21 @@ pub fn open(
             .unwrap_or(true);
         if !(make && empty) {
             return Err(format!(
-                "{address} is not a Rivet registry: it has no {MARK}{}",
+                "{address} is not an Anvil registry: it has no {MARK}{}",
                 if make { ", and holds other files" } else { "" }
             ));
         }
         std::fs::create_dir_all(&reg.root).map_err(|e| format!("{address}: {e}"))?;
         std::fs::write(
             reg.root.join(MARK),
-            "# A Rivet registry: `rivet publish` puts packages here, and `rivet add rivet:scope/name` takes them.\n",
+            "# An Anvil registry: `anvil publish` puts packages here, and `anvil add anvil:scope/name` takes them.\n",
         )
         .map_err(|e| format!("{address}: {e}"))?;
     }
     Ok(reg)
 }
 
-/// Whether `address` is fetched now: once a run, however many times `rivet
+/// Whether `address` is fetched now: once a run, however many times `anvil
 /// add` and the install after it open it.
 fn fetched_now(address: &str) -> bool {
     static FETCHED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
@@ -263,7 +263,7 @@ impl Registry {
     /// alone, and checks them against the index's hash.
     pub fn fetch(&self, name: &str, release: &Release, to: &Path) -> Result<(), String> {
         let from = self.root.join(name).join(release.version.to_string());
-        super::copy_rivet(&from, to)?;
+        super::copy_anvil(&from, to)?;
         let got = files_hash(to)?;
         if got != release.blake3 {
             return Err(format!(
@@ -275,12 +275,12 @@ impl Registry {
     }
 }
 
-/// The BLAKE3 of a Rivet package's files, in hex: each file's path from the
+/// The BLAKE3 of an Anvil package's files, in hex: each file's path from the
 /// package, `/` between folders, then its length and its bytes, in the
 /// paths' order.
 pub fn files_hash(dir: &Path) -> Result<String, String> {
     let mut files = Vec::new();
-    super::rivet_package_files(dir, dir, &mut files)?;
+    super::anvil_package_files(dir, dir, &mut files)?;
     let mut named: Vec<(String, PathBuf)> = files
         .into_iter()
         .map(|p| {
@@ -332,25 +332,25 @@ pub fn package_of(dir: &Path) -> Result<(String, Version), String> {
     ))
 }
 
-/// `rivet publish <package>`: checks the package, then puts it in the
-/// registry its `rivet.toml` names, as a version that never changes.
+/// `anvil publish <package>`: checks the package, then puts it in the
+/// registry its `anvil.toml` names, as a version that never changes.
 pub fn publish(dir: &Path, log: &mut dyn FnMut(&str)) -> Result<String, String> {
-    if !dir.join("lib.rivet").is_file() {
+    if !dir.join("lib.av").is_file() {
         return Err(format!(
-            "{}: no lib.rivet, so not a Rivet package",
+            "{}: no lib.av, so not an Anvil package",
             dir.display()
         ));
     }
-    if dir.join("main.rivet").is_file() {
+    if dir.join("main.av").is_file() {
         return Err(format!(
-            "{} is a game (it has main.rivet): `rivet publish <game> <place id>` publishes a place",
+            "{} is a game (it has main.av): `anvil publish <game> <place id>` publishes a place",
             dir.display()
         ));
     }
     let (name, version) = package_of(dir)?;
     let address = named(dir)?.ok_or_else(|| {
         format!(
-            "{}: name the registry to publish to in {}:\n\n[registry]\nrivet = \"https://github.com/you/rivet-packages.git\"",
+            "{}: name the registry to publish to in {}:\n\n[registry]\nanvil = \"https://github.com/you/anvil-packages.git\"",
             dir.display(),
             super::MANIFEST
         )
@@ -399,7 +399,7 @@ pub fn publish(dir: &Path, log: &mut dyn FnMut(&str)) -> Result<String, String> 
         }
     }
     Ok(format!(
-        "published {name} {version} to {address}\na game with `[registry] rivet = \"{address}\"` adds it: rivet add {PREFIX}{name}"
+        "published {name} {version} to {address}\na game with `[registry] anvil = \"{address}\"` adds it: anvil add {PREFIX}{name}"
     ))
 }
 
@@ -419,11 +419,11 @@ fn put(reg: &Registry, dir: &Path, name: &str, version: &Version) -> Result<(), 
         ));
     }
     let to = reg.root.join(name).join(version.to_string());
-    super::copy_rivet(dir, &to)?;
+    super::copy_anvil(dir, &to)?;
     let hash = files_hash(&to)?;
     let index = reg.root.join(name).join(INDEX);
     let mut text = std::fs::read_to_string(&index).unwrap_or_else(|_| {
-        format!("# Written by rivet publish: each version of {name} in this registry.\n")
+        format!("# Written by anvil publish: each version of {name} in this registry.\n")
     });
     text.push_str(&format!(
         "\n[[release]]\nversion = {}\nblake3 = {}\n",
@@ -436,11 +436,11 @@ fn put(reg: &Registry, dir: &Path, name: &str, version: &Version) -> Result<(), 
 /// Checks a package as a game that holds its files would check: its own
 /// packages installed beside it, in a folder of its own.
 fn check(dir: &Path, log: &mut dyn FnMut(&str)) -> Result<(), String> {
-    let scratch = std::env::temp_dir().join(format!("rivet-publish-check-{}", std::process::id()));
+    let scratch = std::env::temp_dir().join(format!("anvil-publish-check-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&scratch);
     let result = (|| {
-        super::copy_rivet(dir, &scratch)?;
-        std::fs::write(scratch.join("main.rivet"), "").map_err(|e| e.to_string())?;
+        super::copy_anvil(dir, &scratch)?;
+        std::fs::write(scratch.join("main.av"), "").map_err(|e| e.to_string())?;
         super::install(&scratch, log)?;
         let file = crate::project::load(&scratch)?;
         match crate::warnings(&file) {

@@ -1,0 +1,143 @@
+-- The cove's rules, on plain values, so the tests below run them off Roblox.
+
+use anvil.random.{pick}
+
+pub enum Find {
+    BottleCap
+    OldCoin
+    SilverRing
+    Doubloon
+    Crown
+
+    fn name(self) -> string {
+        match self {
+            BottleCap => "Bottle cap"
+            OldCoin => "Old coin"
+            SilverRing => "Silver ring"
+            Doubloon => "Gold doubloon"
+            Crown => "Pirate crown"
+        }
+    }
+
+    fn worth(self) -> int {
+        match self {
+            BottleCap => 1
+            OldCoin => 5
+            SilverRing => 15
+            Doubloon => 40
+            Crown => 120
+        }
+    }
+
+    -- Out of 100: how often each find is the one buried.
+    fn weight(self) -> int {
+        match self {
+            BottleCap => 40
+            OldCoin => 30
+            SilverRing => 18
+            Doubloon => 9
+            Crown => 3
+        }
+    }
+}
+
+pub let BURIED = 14        -- treasures under the sand at once
+pub let REACH = 6          -- studs from a find that a dig still reaches it
+pub let BACK = 10          -- seconds before a dug treasure is buried again elsewhere
+pub let BEST = 4           -- the best detector
+
+-- Studs at which a detector of this level starts to beep.
+pub fn range(level: int) -> int {
+    match level {
+        1 => 22
+        2 => 32
+        3 => 44
+        _ => 60
+    }
+}
+
+pub fn price(level: int) -> int {
+    match level {
+        2 => 60
+        3 => 200
+        4 => 600
+        _ => 0
+    }
+}
+
+-- Beeps a second for a find this far off: none past the range, then 1 to 8 as it gets close.
+pub fn beeps(distance: number, level: int) -> int {
+    let reach = range(level)
+
+    if distance >= reach {
+        return 0
+    }
+
+    1 + math.floor(7 * (1 - distance / reach))
+}
+
+pub fn title(found: int) -> string {
+    if found >= 200 {
+        "Pirate's bane"
+    } else if found >= 60 {
+        "Treasure hunter"
+    } else if found >= 15 {
+        "Shell seeker"
+    } else {
+        "Beachcomber"
+    }
+}
+
+test("every roll from 0 to 1 picks a find, and the weights add up to 100") {
+    var total = 0
+
+    for find in Find.cases {
+        total += find.weight()
+    }
+
+    expect(total == 100)
+    expect(pick(Find.cases, |find| find.weight(), 0) == .BottleCap)
+    expect(pick(Find.cases, |find| find.weight(), 0.39) == .BottleCap)
+    expect(pick(Find.cases, |find| find.weight(), 0.4) == .OldCoin)
+    expect(pick(Find.cases, |find| find.weight(), 0.87) == .SilverRing)
+    expect(pick(Find.cases, |find| find.weight(), 0.96) == .Doubloon)
+    expect(pick(Find.cases, |find| find.weight(), 0.97) == .Crown)
+    expect(pick(Find.cases, |find| find.weight(), 0.99) == .Crown)
+}
+
+test("a detector beeps faster as it nears a find, and not at all past its range") {
+    expect(beeps(22, 1) == 0)
+    expect(beeps(21.9, 1) == 1)
+    expect(beeps(11, 1) == 4)
+    expect(beeps(0, 1) == 8)
+    expect(beeps(30, 2) == 1)
+    expect(beeps(59, 4) == 1)
+
+    for level in 1..BEST {
+        var last = 0
+
+        for step in 0..60 {
+            let now = beeps(60 - step, level)
+            expect(now >= last)
+            last = now
+        }
+
+        expect(last == 8)
+    }
+}
+
+test("a better detector costs more and hears further") {
+    for level in 2..BEST {
+        expect(price(level) > price(level - 1))
+        expect(range(level) > range(level - 1))
+    }
+
+    expect(price(1) == 0)
+}
+
+test("titles grow with finds") {
+    expect(title(0) == "Beachcomber")
+    expect(title(15) == "Shell seeker")
+    expect(title(60) == "Treasure hunter")
+    expect(title(200) == "Pirate's bane")
+}

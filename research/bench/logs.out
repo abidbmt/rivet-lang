@@ -11,16 +11,16 @@ an error logged | by hand, warn | wrote: could not buy sword: 5 coins, needs 9; 
 a debug line | by hand, warn | not written
 an error logged | Peek | wrote: nothing; goes on; the call's line: no
 a debug line | Peek | not written
-an error logged | logger (@rbxts/logger) | wrote: nothing; stops the code: /tmp/rivet-bench/logs/all.luau:3298: [ERROR]: could not buy sword: 5 coins, needs 9; the call's line: no
+an error logged | logger (@rbxts/logger) | wrote: nothing; stops the code: /tmp/anvil-bench/logs/all.luau:3298: [ERROR]: could not buy sword: 5 coins, needs 9; the call's line: no
 a debug line | logger (@rbxts/logger) | not written
-an error logged | Logger (Crecentez) | wrote: nothing; stops the code: /tmp/rivet-bench/logs/all.luau:9992: [Shop]	::	could not buy sword 5 9 [/tmp/rivet-bench/logs/all.luau:9992]; the call's line: yes
+an error logged | Logger (Crecentez) | wrote: nothing; stops the code: /tmp/anvil-bench/logs/all.luau:9992: [Shop]	::	could not buy sword 5 9 [/tmp/anvil-bench/logs/all.luau:9992]; the call's line: yes
 a debug line | Logger (Crecentez) | wrote: [DEBUG] [Shop]	::	buying sword
 an error logged | Logger (Crecentez), Warn | wrote: [Shop]	::	could not buy sword 5 9; goes on; the call's line: no
 an error logged | rLog | wrote: [ERROR]: could not buy / {"data":{"coins":5,"item":"sword","price":9},"timestamp":1765700000000}; goes on; the call's line: no
 a debug line | rLog | not written
 an error logged | Log (rbxts-sleitnick-log) | wrote: luau: [Error] could not buy sword table: 0x...; goes on; the call's line: no
 a debug line | Log (rbxts-sleitnick-log) | not written
-an error logged | ez-log | wrote: nothing; stops the code: /tmp/rivet-bench/logs/all.luau:8230: [FATAL] [08:13:20] could not buy sword: 5 coins, needs 9; the call's line: no
+an error logged | ez-log | wrote: nothing; stops the code: /tmp/anvil-bench/logs/all.luau:8230: [FATAL] [08:13:20] could not buy sword: 5 coins, needs 9; the call's line: no
 a debug line | ez-log | wrote: [INFO] [08:13:20] buying sword
 an error logged | ez-log, warn | wrote: [WARNING] [08:13:20] could not buy sword: 5 coins, needs 9; goes on; the call's line: no
 an error logged | Log (@rbxts/log) | wrote: [ERR] could not buy sword: 5 coins, needs 9; goes on; the call's line: no

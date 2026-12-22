@@ -1,0 +1,47 @@
+use anvil.note.{tell}
+
+-- Each place's id, from its page on Creator Hub once it is published; 0
+-- until then. Roblox moves players between places only when published.
+let LOBBY_ID = 0
+let MATCH_ID = 0
+
+pub enum Place {
+    Lobby
+    Match
+}
+
+fn id_of(place: Place) -> int {
+    match place {
+        Lobby => LOBBY_ID
+        Match => MATCH_ID
+    }
+}
+
+-- Sends players to another place of the game, all to one server.
+pub fn send(players: [Player], to: Place) {
+    let id = id_of(to)
+
+    if id == 0 {
+        for player in players {
+            tell(player, "Publish both places and put their ids in places.av to travel")
+        }
+
+        return
+    }
+
+    match catch await TeleportService.TeleportAsync(id, players) {
+        Ok(_) => {}
+
+        Err(message) => {
+            for player in players {
+                tell(player, "Couldn't travel: {message}")
+            }
+        }
+    }
+}
+
+test("a place not published yet says how to travel") {
+    let ana = await join("Ana")
+    await send([ana], .Match)
+    expect(tell.last(ana) == "Publish both places and put their ids in places.av to travel")
+}

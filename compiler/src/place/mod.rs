@@ -1,8 +1,8 @@
-//! Roblox place and model files, read and written by Rivet itself: the
+//! Roblox place and model files, read and written by Anvil itself: the
 //! binary format (`binary.rs`) with its LZ4 (`lz4.rs`) and Zstandard
 //! (`zstd.rs`) chunks, and the tree of instances they hold (`Dom`).
 //!
-//! `rivet place` builds its place and model with this, and puts Rivet's
+//! `anvil place` builds its place and model with this, and puts Anvil's
 //! folders into a template place saved by Studio (`project.rs`).
 
 pub mod binary;
@@ -93,7 +93,7 @@ pub enum Value {
     },
     SecurityCapabilities(i64),
     Content(Content),
-    /// Kept as the file's bytes: Rivet never reads inside one.
+    /// Kept as the file's bytes: Anvil never reads inside one.
     AssetContentMap(Vec<u8>),
     /// Type 0x82: a value kept outside the place, such as a script's
     /// `Source` in a Roblox Archive, named by a digest. Kept as its bytes.

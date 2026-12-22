@@ -1,4 +1,4 @@
-# Written by rivet: the data store each saved struct keeps its players' saves in. A build adds each new one; taken out, a store's saves are let go.
+# Written by anvil: the data store each saved struct keeps its players' saves in. A build adds each new one; taken out, a store's saves are let go.
 
 [saves]
 Champion = "Champion"

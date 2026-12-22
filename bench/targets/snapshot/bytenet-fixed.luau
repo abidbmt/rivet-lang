@@ -1,7 +1,7 @@
 -- bytenet-fixed 1.1.4 (wo-der/bytenet-fixed, MIT), a fork of ByteNet 0.4. Its own types, driven as
 -- its packets drive them: a value is
 -- written into one growing buffer after the packet's id byte, and the buffer is cut to length and
--- sent. Its server checks only that a cast is a buffer, so the checks Rivet makes are added
+-- sent. Its server checks only that a cast is a buffer, so the checks Anvil makes are added
 -- here by hand.
 --!mount ByteNet=wo-der_bytenet-fixed/src
 local writer = require(Packages.ByteNet.process.bufferWriter)

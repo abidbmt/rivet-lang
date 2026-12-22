@@ -1,5 +1,5 @@
 -- Pain 66: every library in the collection that keeps a duration, a length, an angle or an id
--- apart from a bare number, beside the same by hand and in Rivet. Each version is a file in ids/
+-- apart from a bare number, beside the same by hand and in Anvil. Each version is a file in ids/
 -- (ids/ts/src/ for the roblox-ts ones), written as its README or docs write it, and hands this
 -- file whichever of these it has:
 --   time     make(seconds), add(a, b), less(a, b), ms(d), seconds(d): a round's clock
@@ -18,7 +18,7 @@ local PLACE_ID = 1818 -- a place id, where a user id goes
 
 local names = {
 	"by hand",
-	"Rivet",
+	"Anvil",
 	"timespan",
 	"Lute's Duration, rodeo",
 	"Lute's Duration, Phoenix",
@@ -34,7 +34,7 @@ local names = {
 }
 local files = {
 	["by hand"] = "by-hand",
-	["Rivet"] = "rivet",
+	["Anvil"] = "anvil",
 	["timespan"] = "timespan",
 	["Lute's Duration, rodeo"] = "rodeo",
 	["Lute's Duration, Phoenix"] = "phoenix",

@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from input.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread, rivet_ring, rivet_stamp, rivet_said
+-- Written by Anvil from input.av at -O1. Edit the Anvil file, not this one.
+local anvil_thread, anvil_ring, anvil_stamp, anvil_said
 
 do
-	local map, files, shift = "1 0 493 17 494 18 496 20 497 21 498 22 501 25 502 26 505 0", {"input.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 493 17 494 18 496 20 497 21 498 22 501 25 502 26 505 0", {"input.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,15 +88,15 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- The last calls the server heard, for a stop to name. `anvil_stamp` is
 	-- the frame's clock in ms times 4096, and a row holds it plus the
-	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- remote's number. `anvil_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
 	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
 	-- point and part (`a`). An input struct's press, release or change
 	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
-	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+	anvil_said, anvil_stamp = {}, os.clock() * 1000 // 1 * 4096
 
 	do
 		local first = table.create(3, false)
@@ -108,11 +108,11 @@ do
 		end
 
 		row[1] = first
-		rivet_ring = first
+		anvil_ring = first
 	end
 
 	game:GetService("RunService").Heartbeat:Connect(function()
-		rivet_stamp = os.clock() * 1000 // 1 * 4096
+		anvil_stamp = os.clock() * 1000 // 1 * 4096
 	end)
 
 	local function said(v: any, how: any): string
@@ -138,7 +138,7 @@ do
 	-- A call of remote `n` as a stop writes it, from what came with it: the
 	-- player, the call's number when `numbered`, then the values.
 	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
-		local remote = rivet_said[n]
+		local remote = anvil_said[n]
 		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
 		local first = 1
 
@@ -159,7 +159,7 @@ do
 		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -178,7 +178,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -235,7 +235,7 @@ do
 					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
 
-				local rows, row, now = {}, rivet_ring, os.clock()
+				local rows, row, now = {}, anvil_ring, os.clock()
 
 				for _ = 1, 12 do
 					if row[2] then
@@ -263,17 +263,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -303,7 +303,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -313,20 +313,20 @@ if rivet_logs == nil then
 	}
 end
 
-local rivet_remotes = Instance.new("Folder")
-rivet_remotes.Name = "RivetRemotes"
+local anvil_remotes = Instance.new("Folder")
+anvil_remotes.Name = "AnvilRemotes"
 local remote_input_Net_swing = Instance.new("RemoteEvent")
 remote_input_Net_swing.Name = "input Net.swing"
-remote_input_Net_swing.Parent = rivet_remotes
+remote_input_Net_swing.Parent = anvil_remotes
 local remote_input_Net_jar = Instance.new("RemoteEvent")
 remote_input_Net_jar.Name = "input Net.jar"
-remote_input_Net_jar.Parent = rivet_remotes
+remote_input_Net_jar.Parent = anvil_remotes
 local remote_input_Net_lean = Instance.new("RemoteEvent")
 remote_input_Net_lean.Name = "input Net.lean"
-remote_input_Net_lean.Parent = rivet_remotes
-rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+remote_input_Net_lean.Parent = anvil_remotes
+anvil_remotes.Parent = game:GetService("ReplicatedStorage")
 
-local function rivet_heard(actions: { any })
+local function anvil_heard(actions: { any })
 	local heard = { states = {}, actions = actions }
 
 	local function event()
@@ -396,8 +396,8 @@ local function rivet_heard(actions: { any })
 	-- A press or release goes among the last calls the server heard, which
 	-- a stop names: `n` is its event's number there, `aim` where it aimed.
 	local function noted(player, n, aim)
-		local r = rivet_ring
-		rivet_ring, r[2], r[3], r[4] = r[1], player, rivet_stamp + n, aim
+		local r = anvil_ring
+		anvil_ring, r[2], r[3], r[4] = r[1], player, anvil_stamp + n, aim
 	end
 
 	for _, a in actions do
@@ -481,24 +481,24 @@ local function rivet_heard(actions: { any })
 	return heard
 end
 
-local input_Net = rivet_heard({
+local input_Net = anvil_heard({
 	{ "swing", "Bool", "presses", remote_input_Net_swing, nil, 1 },
 	{ "jar", "Direction1D", "changes", remote_input_Net_jar },
 	{ "lean", "Direction2D", "changes", remote_input_Net_lean },
 })
 
-rivet_said[1] = {"Net.swing.Pressed", false}
-rivet_said[2] = {"Net.jar.StateChanged", false, "v"}
-rivet_said[3] = {"Net.lean.StateChanged", false, "v"}
+anvil_said[1] = {"Net.swing.Pressed", false}
+anvil_said[2] = {"Net.jar.StateChanged", false, "v"}
+anvil_said[3] = {"Net.lean.StateChanged", false, "v"}
 local swings: number = 0
 local jars: {any} = {}
 
-input_Net.swing.Pressed:Connect(rivet_thread("`on` at input.rivet:20", function(player)
+input_Net.swing.Pressed:Connect(anvil_thread("`on` at input.av:20", function(player)
 	swings += 1
-	rivet_logs:Output("{player.Name} swings, leaning {Net.of(player).lean.X}", { ["player.Name"] = player.Name, ["Net.of(player).lean.X"] = input_Net.of(player).lean.X })
+	anvil_logs:Output("{player.Name} swings, leaning {Net.of(player).lean.X}", { ["player.Name"] = player.Name, ["Net.of(player).lean.X"] = input_Net.of(player).lean.X })
 end, true, nil, 1))
 
-input_Net.jar.StateChanged:Connect(rivet_thread("`on` at input.rivet:25", function(player, step: number)
+input_Net.jar.StateChanged:Connect(anvil_thread("`on` at input.av:25", function(player, step: number)
 	table.insert(jars, step)
 end, true, nil, 2))
 

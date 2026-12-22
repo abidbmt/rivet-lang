@@ -1,16 +1,16 @@
 #!/bin/sh
 # Pain 31, Roblox's Instances off Roblox: real places from the collection read and written back
-# by Lune's roblox library (the baseline), by luau-roblox on Zune, and by Rivet's own place code
-# (`rivet place examples/hello --template <place>`, which puts the Rivet folders in and writes the
+# by Lune's roblox library (the baseline), by luau-roblox on Zune, and by Anvil's own place code
+# (`anvil place examples/hello --template <place>`, which puts the Anvil folders in and writes the
 # place out; its time is the whole command). Times are the median of 3.
 # Then every scriptable property of every Instance is printed from the place before and after
 # (places-dump.luau, read by Lune), and the values that changed are counted by property.
 #   sh research/bench/fetch-tools.sh; sh research/bench/places.sh > research/bench/places.out
 HERE=$(cd "$(dirname "$0")" && pwd)
-RIVET=${RIVET:-$HERE/../../compiler/target/release/rivet}
+ANVIL=${ANVIL:-$HERE/../../compiler/target/release/anvil}
 TOOLS=${TOOLS:-/tmp/rc/tools}
 REPOS=${REPOS:-/tmp/rc/repos}
-WORK=${WORK:-/tmp/rivet-bench/places}
+WORK=${WORK:-/tmp/anvil-bench/places}
 LUNE=$TOOLS/lune/lune
 ZUNE=$TOOLS/zune-rel/zune
 LR=$REPOS/Scythe-Technology_luau-roblox
@@ -18,21 +18,21 @@ rm -rf "$WORK" && mkdir -p "$WORK"
 cp "$HERE/places-zune.luau" "$WORK/"
 cp -r "$HERE/../../examples/hello" "$WORK/hello" && rm -rf "$WORK/hello/build"
 printf '{ "aliases": { "roblox": "%s/src", "polyfill": "%s/src/polyfill" } }\n' "$LR" "$LR" > "$WORK/.luaurc"
-echo "$(date -u +%F), $(nproc) cores; Lune 0.11.2; luau-roblox at $(git -C "$LR" rev-parse --short HEAD) on Zune 0.5.9; rivet from $(git -C "$HERE" rev-parse --short HEAD)"
+echo "$(date -u +%F), $(nproc) cores; Lune 0.11.2; luau-roblox at $(git -C "$LR" rev-parse --short HEAD) on Zune 0.5.9; anvil from $(git -C "$HERE" rev-parse --short HEAD)"
 for place in berezaa_minershaven/minershaven.rbxl Wharkk_titanium/Titanium_Framework_V1.01.rbxl imezx_Warp/WarpPlayground.rbxl; do
   repo=${place%%/*}
   name=$(basename "$place" .rbxl)
   src=$REPOS/$place
   echo "== $repo at $(git -C "$REPOS/$repo" rev-parse --short HEAD): $(basename "$place"), $(wc -c < "$src") bytes"
   unshare -n "$LUNE" run "$HERE/places-dump.luau" "$src" > "$WORK/$name.before"
-  for tool in lune luau-roblox rivet; do
+  for tool in lune luau-roblox anvil; do
     for i in 1 2 3; do
       case $tool in
         lune) unshare -n "$LUNE" run "$HERE/places-lune.luau" "$src" "$WORK/$name.$tool.rbxl" ;;
         luau-roblox) unshare -n "$ZUNE" run "$WORK/places-zune.luau" "$src" "$WORK/$name.$tool.rbxl" ;;
-        rivet)
+        anvil)
           t0=$(date +%s%N)
-          unshare -n "$RIVET" place "$WORK/hello" --template "$src" > /dev/null || echo "rivet place failed"
+          unshare -n "$ANVIL" place "$WORK/hello" --template "$src" > /dev/null || echo "anvil place failed"
           printf '%s\t-\t-\n' "$(( ($(date +%s%N) - t0) / 1000000 ))"
           cp "$WORK/hello/build/place.rbxl" "$WORK/$name.$tool.rbxl" ;;
       esac

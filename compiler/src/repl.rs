@@ -1,8 +1,8 @@
-//! `rivet repl`: type Rivet, see what it gives.
+//! `anvil repl`: type Anvil, see what it gives.
 //!
 //! A session is the entries kept so far, as one program, in the order typed.
 //! Each new entry is checked with them all, and the program runs again from
-//! the start, at `-O0`, on Rivet's stand-in server, which is where a test
+//! the start, at `-O0`, on Anvil's stand-in server, which is where a test
 //! that reaches Roblox runs off it: Luau's libraries, `task` on a clock that
 //! jumps, and Instances, properties, services and Roblox's data types. Only
 //! what the new entry prints is shown, and the stand-in starts its random
@@ -28,9 +28,9 @@ use crate::types::{Ty, TypeId};
 const VALUE: &str = "repl_value";
 
 /// Where the new entry's output starts, and where its value is shown.
-const NEW: &str = "--rivet-repl--";
-const SHOWN: &str = "--rivet-shown--";
-const STOP: &str = "--rivet-stop--";
+const NEW: &str = "--anvil-repl--";
+const SHOWN: &str = "--anvil-shown--";
+const STOP: &str = "--anvil-stop--";
 
 #[derive(Clone)]
 struct Entry {
@@ -124,7 +124,7 @@ impl Session {
         out
     }
 
-    /// The entries kept, as a Rivet file.
+    /// The entries kept, as an Anvil file.
     pub fn text(&self) -> String {
         let mut out = String::new();
         for e in &self.kept {
@@ -295,7 +295,7 @@ fn mark(module: &mut Luau, first: u32) {
 }
 
 /// Runs the program on the stand-in: what the new entry printed, and the
-/// value of `shows` as Rivet writes it, after its type; or where it stopped.
+/// value of `shows` as Anvil writes it, after its type; or where it stopped.
 fn run(
     program: &mut Program,
     module: &Luau,
@@ -312,7 +312,7 @@ fn run(
         {
             name.to_string()
         } else {
-            format!("rivet_top.{name}")
+            format!("anvil_top.{name}")
         };
         let defs = Defs {
             structs: &program.structs,
@@ -321,7 +321,7 @@ fn run(
         let types = &mut program.types;
         let desc = describe(&defs, types, ty, &mut Vec::new());
         let show = format!(
-            "{SHOW}\nprint(\"{SHOWN}\")\nprint(rivet_show({luau_name}, {desc}))\nprint(\"{}\")\n",
+            "{SHOW}\nprint(\"{SHOWN}\")\nprint(anvil_show({luau_name}, {desc}))\nprint(\"{}\")\n",
             types.name(ty).replace('"', "\\\"")
         );
         if let Some(at) = text.rfind("return nil") {
@@ -334,7 +334,7 @@ fn run(
         Some((_, after)) => after.to_string(),
         None => out.clone(),
     };
-    if let Some((_, gap)) = out.rsplit_once("--rivet-gap--\n") {
+    if let Some((_, gap)) = out.rsplit_once("--anvil-gap--\n") {
         let mut lines = gap.lines();
         let what = lines.next().unwrap_or("");
         let at = lines
@@ -359,7 +359,7 @@ fn run(
     Ok((printed, shown))
 }
 
-/// The type `ty` as `rivet_show` reads it: a word for a plain value, or a
+/// The type `ty` as `anvil_show` reads it: a word for a plain value, or a
 /// table naming what holds what.
 struct Defs<'a> {
     structs: &'a [crate::typed::StructDef],
@@ -458,21 +458,21 @@ fn params(params: &[TypeId], args: &[TypeId]) -> std::collections::HashMap<TypeI
     params.iter().copied().zip(args.iter().copied()).collect()
 }
 
-/// Shows a value as Rivet writes it, by what `describe` says it holds.
-const SHOW: &str = r#"local function rivet_quote(s: string): string
+/// Shows a value as Anvil writes it, by what `describe` says it holds.
+const SHOW: &str = r#"local function anvil_quote(s: string): string
 	return '"' .. s:gsub("\\", "\\\\"):gsub('"', '\\"'):gsub("\n", "\\n") .. '"'
 end
-local rivet_show
-function rivet_show(v: any, d: any): string
+local anvil_show
+function anvil_show(v: any, d: any): string
 	if type(d) == "string" then
 		if v == nil then
 			return "nil"
 		elseif d == "int" then
 			return if math.abs(v) < 2 ^ 53 then string.format("%d", v) else tostring(v)
 		elseif d == "string" then
-			return rivet_quote(v)
+			return anvil_quote(v)
 		elseif d == "instance" then
-			return `{v.ClassName}(Name: {rivet_quote(v.Name)})`
+			return `{v.ClassName}(Name: {anvil_quote(v.Name)})`
 		elseif d == "fn" then
 			return "a function"
 		end
@@ -482,18 +482,18 @@ function rivet_show(v: any, d: any): string
 	if k == "data" then
 		return `{d[2]}({tostring(v)})`
 	elseif k == "opt" then
-		return if v == nil then "nil" else rivet_show(v, d[2])
+		return if v == nil then "nil" else anvil_show(v, d[2])
 	elseif k == "list" or k == "tuple" then
 		local parts = {}
 		for i, x in v do
-			table.insert(parts, rivet_show(x, if k == "list" then d[2] else d[2][i]))
+			table.insert(parts, anvil_show(x, if k == "list" then d[2] else d[2][i]))
 		end
 		local inside = table.concat(parts, ", ")
 		return if k == "list" then `[{inside}]` else `({inside})`
 	elseif k == "set" or k == "map" then
 		local parts = {}
 		for key, x in v do
-			table.insert(parts, if k == "set" then rivet_show(key, d[2]) else `{rivet_show(key, d[2])}: {rivet_show(x, d[3])}`)
+			table.insert(parts, if k == "set" then anvil_show(key, d[2]) else `{anvil_show(key, d[2])}: {anvil_show(x, d[3])}`)
 		end
 		table.sort(parts)
 		if k == "set" then
@@ -501,14 +501,14 @@ function rivet_show(v: any, d: any): string
 		end
 		return if #parts == 0 then "[:]" else `[{table.concat(parts, ", ")}]`
 	elseif k == "result" then
-		if type(v) == "table" and v[1] == rivet_err then
-			return `Err({rivet_show(v[2], d[3])})`
+		if type(v) == "table" and v[1] == anvil_err then
+			return `Err({anvil_show(v[2], d[3])})`
 		end
-		return `Ok({rivet_show(v, d[2])})`
+		return `Ok({anvil_show(v, d[2])})`
 	elseif k == "struct" then
 		local parts = {}
 		for _, f in d[3] do
-			table.insert(parts, `{f[1]}: {rivet_show(v[f[1]], f[2])}`)
+			table.insert(parts, `{f[1]}: {anvil_show(v[f[1]], f[2])}`)
 		end
 		return `{d[2]}({table.concat(parts, ", ")})`
 	elseif k == "enum" then
@@ -520,7 +520,7 @@ function rivet_show(v: any, d: any): string
 		end
 		local parts = {}
 		for i, t in values do
-			table.insert(parts, rivet_show(v[i + 1], t))
+			table.insert(parts, anvil_show(v[i + 1], t))
 		end
 		return `{d[2]}.{v[1]}({table.concat(parts, ", ")})`
 	end

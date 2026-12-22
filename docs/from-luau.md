@@ -1,12 +1,12 @@
 # Coming from Luau
 
-You know Luau and Roblox. This page puts each Luau habit beside the Rivet that replaces it, so you can read the tour fast and write Rivet the way it is meant to be written. Every Rivet sample compiles, and every Luau one is valid Luau.
+You know Luau and Roblox. This page puts each Luau habit beside the Anvil that replaces it, so you can read the tour fast and write Anvil the way it is meant to be written. Every Anvil sample compiles, and every Luau one is valid Luau.
 
-Rivet compiles to Luau and runs on Roblox's own engine, so everything you know about Roblox's classes, services and events still holds. What changes is what the compiler checks for you, and how much you write.
+Anvil compiles to Luau and runs on Roblox's own engine, so everything you know about Roblox's classes, services and events still holds. What changes is what the compiler checks for you, and how much you write.
 
 ## The syntax in one table
 
-| Luau | Rivet |
+| Luau | Anvil |
 |---|---|
 | `local x = 1` | `let x = 1`, or `var x = 1` if it changes |
 | `local function f(a: number): number` | `fn f(a: number) -> number` |
@@ -63,9 +63,9 @@ local function heal(player: Player, amount: number)
 end
 ```
 
-Rivet:
+Anvil:
 
-```rivet
+```anvil
 fn heal(player: Player, amount: number) {
     let humanoid = player.Character?.Humanoid ?? return
     humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
@@ -76,7 +76,7 @@ A type without `?` is never `nil`, and using a `T?` as a `T` is a compile error 
 
 ## Tables: lists, maps and structs
 
-Luau has one table. Rivet has a type for each job, so a misspelt field is a compile error, not a `nil`:
+Luau has one table. Anvil has a type for each job, so a misspelt field is a compile error, not a `nil`:
 
 ```luau
 local coin = { value = 5, size = 2 }
@@ -86,7 +86,7 @@ table.insert(spots, Vector3.new(0, 1, 0))
 print(#spots, coin.valeu) -- nil, and nothing says so
 ```
 
-```rivet,new
+```anvil,new
 struct Coin {
     value: int
     size: number = 2
@@ -122,7 +122,7 @@ local token = Token.new(10)
 print(token:worth(2))
 ```
 
-```rivet,new
+```anvil,new
 struct Token {
     value: int
     spent: bool = false
@@ -153,7 +153,7 @@ local function speedOf(goal: Goal): number
 end
 ```
 
-```rivet,new
+```anvil,new
 enum Goal {
     Walking
     Hitting(target: Model)
@@ -185,7 +185,7 @@ if not ok then
 end
 ```
 
-```rivet,new
+```anvil,new
 let store = DataStoreService.GetDataStore("Coins")!
 
 fn load(key: string) -> int {
@@ -212,7 +212,7 @@ part.Anchored = true
 part.Parent = workspace
 ```
 
-```rivet,new
+```anvil,new
 let part = Part(
     Name: "Coin",
     Size: Vector3(1, 4, 4),
@@ -248,7 +248,7 @@ end)
 buildRemote:FireServer("Tower", Vector3.new(0, 0, 20))
 ```
 
-```rivet,new
+```anvil,new
 enum Kind {
     Wall
     Tower
@@ -264,7 +264,7 @@ client {
 }
 ```
 
-One program for both sides. Rivet makes the RemoteEvent, checks every value the client sent before the function runs, limits the rate, and packs the values into a buffer when that sends fewer bytes. Using a server name on the client is a compile error. A RemoteFunction's `OnServerInvoke` is a server remote that gives back a value, or several, `-> (bool, string)`, which the client waits for with `await`. [Tour, chapter 12](tour/12-server-client.md); [remotes](guides/remotes.md).
+One program for both sides. Anvil makes the RemoteEvent, checks every value the client sent before the function runs, limits the rate, and packs the values into a buffer when that sends fewer bytes. Using a server name on the client is a compile error. A RemoteFunction's `OnServerInvoke` is a server remote that gives back a value, or several, `-> (bool, string)`, which the client waits for with `await`. [Tour, chapter 12](tour/12-server-client.md); [remotes](guides/remotes.md).
 
 ## ProfileStore
 
@@ -300,7 +300,7 @@ game:GetService("Players").PlayerRemoving:Connect(function(player)
 end)
 ```
 
-```rivet,new
+```anvil,new
 saved struct Garden {
     coins: int = 40
 }
@@ -335,7 +335,7 @@ local function win(player: Player)
 end
 ```
 
-```rivet,new
+```anvil,new
 saved struct Racer {
     @leaderboard
     wins: int = 0
@@ -368,7 +368,7 @@ local function startMatch(arena: Folder)
 end
 ```
 
-```rivet,new
+```anvil,new
 fn start_match(arena: Folder) {
     on RunService.Heartbeat until arena |dt| {
         print(dt)
@@ -386,7 +386,7 @@ local humanoid = character:WaitForChild("Humanoid") :: Humanoid -- may wait fore
 humanoid.WalkSpeed = 20
 ```
 
-```rivet,new
+```anvil,new
 on Players.PlayerAdded |player| {
     on player.CharacterAdded |body| {
         let character = await body as? Character ?? return
@@ -411,7 +411,7 @@ for _, part in CollectionService:GetTagged("Spinner") do
 end
 ```
 
-```rivet,new
+```anvil,new
 tag struct Spinner: BasePart {
     speed: number = 90
 }
@@ -440,7 +440,7 @@ end)
 -- and touch buttons, by hand
 ```
 
-```rivet,new
+```anvil,new
 input struct Controls {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
     swing: bool
@@ -473,7 +473,7 @@ scope:New("ScreenGui")({
 })
 ```
 
-```rivet,new
+```anvil,new
 client var coins = 0
 
 client remote fn got(total: int) {
@@ -504,7 +504,7 @@ return function()
 end
 ```
 
-```rivet,new
+```anvil,new
 enum Side {
     Red
     Blue
@@ -519,22 +519,22 @@ test("a newcomer joins the smaller side") {
 }
 ```
 
-`rivet test` runs it off Roblox, with no Studio and nothing to install. Tests can wait without waiting and play players. [Testing](guides/testing.md).
+`anvil test` runs it off Roblox, with no Studio and nothing to install. Tests can wait without waiting and play players. [Testing](guides/testing.md).
 
 ## The toolchain
 
-| Luau | Rivet |
+| Luau | Anvil |
 |---|---|
-| Rojo, `rojo serve` and its plugin | `rivet dev`, with Rivet's plugin, which finds it by itself |
-| `rojo build` | `rivet place` |
-| Wally, pesde | `rivet add` |
-| A Luau game | `rivet convert`, which writes it as Rivet |
-| luau-lsp | `rivet lsp`, and the VS Code extension |
-| StyLua | `rivet fmt` |
-| Selene | `rivet check` |
-| TestEZ, Jest-Lua, run-in-roblox | `rivet test` |
+| Rojo, `rojo serve` and its plugin | `anvil dev`, with Anvil's plugin, which finds it by itself |
+| `rojo build` | `anvil place` |
+| Wally, pesde | `anvil add` |
+| A Luau game | `anvil convert`, which writes it as Anvil |
+| luau-lsp | `anvil lsp`, and the VS Code extension |
+| StyLua | `anvil fmt` |
+| Selene | `anvil check` |
+| TestEZ, Jest-Lua, run-in-roblox | `anvil test` |
 
-## What Rivet leaves out, on purpose
+## What Anvil leaves out, on purpose
 
 - **Globals.** Every name is declared; a typo is an error, never a new global.
 - **`:` beside `.`.** One way to call a method.
@@ -543,8 +543,8 @@ test("a newcomer joins the smaller side") {
 - **Truthiness.** `if`, `and`, `or` and `not` take a `bool`, so `0` and `""` don't surprise anyone.
 - **Varargs and several return values.** A function takes named values and gives back one, which may be a tuple.
 
-## Luau from Rivet
+## Luau from Anvil
 
-Rivet uses Luau packages from Wally and pesde with their own types, and Luau modules already in your place, and the Luau that stays uses the game's Rivet files with their types, so a game can move to Rivet a part at a time. [Packages and Luau](guides/packages.md).
+Anvil uses Luau packages from Wally and pesde with their own types, and Luau modules already in your place, and the Luau that stays uses the game's Anvil files with their types, so a game can move to Anvil a part at a time. [Packages and Luau](guides/packages.md).
 
-`rivet convert` moves a whole Rojo game, or a place file, at once: it writes each script and module as Rivet, keeps as Luau, in the game's `place/` folder, what Rivet can't write yet, and lists the forms of Rivet's worth rewriting parts in by hand. [Every command](reference/commands.md).
+`anvil convert` moves a whole Rojo game, or a place file, at once: it writes each script and module as Anvil, keeps as Luau, in the game's `place/` folder, what Anvil can't write yet, and lists the forms of Anvil's worth rewriting parts in by hand. [Every command](reference/commands.md).

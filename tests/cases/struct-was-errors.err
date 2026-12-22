@@ -1,31 +1,31 @@
-struct-was-errors.rivet:1:1: error[save]: `@was` names `Garden`'s old name, and `Garden` is its name now
+struct-was-errors.av:1:1: error[save]: `@was` names `Garden`'s old name, and `Garden` is its name now
   1 | @was(Garden)
     | ^^^^^^^^^^^^
    help: without `@was`, `Garden` keeps its players' saves by its own name
-struct-was-errors.rivet:10:1: error[save]: `Purse` is the data store of `Purse`, so `Wallet` and `Purse` would share each player's save
+struct-was-errors.av:10:1: error[save]: `Purse` is the data store of `Purse`, so `Wallet` and `Purse` would share each player's save
   10 | @was(Purse)
      | ^^^^^^^^^^^
     help: a saved struct's old name is one no other saved struct keeps its saves under
-struct-was-errors.rivet:16:1: error[save]: a saved struct takes one `@was`
+struct-was-errors.av:16:1: error[save]: a saved struct takes one `@was`
   16 | @was(Sack)
      | ^^^^^^^^^^
-struct-was-errors.rivet:21:1: error[save]: `@was` takes the saved struct's old name
+struct-was-errors.av:21:1: error[save]: `@was` takes the saved struct's old name
   21 | @was("Box")
      | ^^^^^^^^^^^
     help: `@was(Garden)` before `saved struct Crate` keeps its players' saves under `Garden`
-struct-was-errors.rivet:31:1: error[tag]: `Spinner` is the tag of `Wheel`, so `Fan` and `Wheel` would be the same Instances
+struct-was-errors.av:31:1: error[tag]: `Spinner` is the tag of `Wheel`, so `Fan` and `Wheel` would be the same Instances
   31 | @was(Spinner)
      | ^^^^^^^^^^^^^
     help: a tag struct's old name is one no other tag struct is tagged with
-struct-was-errors.rivet:36:1: error[save]: `@was` goes before a `saved struct` or a `tag struct`, or a field of one
+struct-was-errors.av:36:1: error[save]: `@was` goes before a `saved struct` or a `tag struct`, or a field of one
   36 | @was(Coin)
      | ^^^^^^^^^^
     help: it names an old name, which saves or tags still use
-struct-was-errors.rivet:41:1: error[save]: `@was` goes before a `saved struct` or a `tag struct`, or a field of one
+struct-was-errors.av:41:1: error[save]: `@was` goes before a `saved struct` or a `tag struct`, or a field of one
   41 | @was(Hero)
      | ^^^^^^^^^^
     help: it names an old name, which saves or tags still use
-struct-was-errors.rivet:46:1: error[save]: `@was` goes before a `saved struct` or a `tag struct`, or a field of one
+struct-was-errors.av:46:1: error[save]: `@was` goes before a `saved struct` or a `tag struct`, or a field of one
   46 | @was(go)
      | ^^^^^^^^
     help: it names an old name, which saves or tags still use

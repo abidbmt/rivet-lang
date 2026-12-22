@@ -1,20 +1,20 @@
-trade-errors.rivet:6:11: error[flow]: this value is not used
+trade-errors.av:6:11: error[flow]: this value is not used
   6 |     await Purse.trade(player, to, |a, b| {
     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    help: a trade gives whether it was kept: `if not await ... { tell(player, "...") }`
-trade-errors.rivet:12:9: error[await]: a function value can't wait: it may run where nothing can
+trade-errors.av:12:9: error[await]: a function value can't wait: it may run where nothing can
   12 |         await task.wait(1)
      |         ^^^^^^^^^^^^^^^^^^
     help: write a named `fn`, or wait outside the `|...|`
-trade-errors.rivet:16:45: error[wrong-type]: this place wants a function of 2 values, and this takes 1
+trade-errors.av:16:45: error[wrong-type]: this place wants a function of 2 values, and this takes 1
   16 |     let one = await Purse.trade(player, to, |a| {
      |                                             ^^^^^
-trade-errors.rivet:16:45: error[wrong-type]: expected fn(Purse, Purse), and this is fn(Purse)
+trade-errors.av:16:45: error[wrong-type]: expected fn(Purse, Purse), and this is fn(Purse)
   16 |     let one = await Purse.trade(player, to, |a| {
      |                                             ^^^^^
-trade-errors.rivet:20:23: error[save]: `Purse.trade` takes two players and a function that changes both their saves: `Purse.trade(seller, buyer, |from, to| { ... })`
+trade-errors.av:20:23: error[save]: `Purse.trade` takes two players and a function that changes both their saves: `Purse.trade(seller, buyer, |from, to| { ... })`
   20 |     let three = await Purse.trade(player, |a, b| {
      |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-trade-errors.rivet:26:5: error[test]: `crash` stops the server, now or just after its next writes to a data store: `crash()`, `crash(after_writes: 2)`
+trade-errors.av:26:5: error[test]: `crash` stops the server, now or just after its next writes to a data store: `crash()`, `crash(after_writes: 2)`
   26 |     crash(after: 2)
      |     ^^^^^^^^^^^^^^^

@@ -1,19 +1,19 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from lifetime-ties.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from lifetime-ties.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread, rivet_trace
+local anvil_thread, anvil_trace
 
 do
-	local map, files, shift = "1 0 527 6 528 7 530 9 531 10 532 11 536 15 539 18 540 19 541 20 542 24 543 25 545 27 546 28 549 31 550 32 553 35 555 37 556 38 559 41 561 44 562 45 565 48 567 50 568 51 570 53 571 54 574 57 577 60 578 61 579 62 580 63 581 64 582 66 584 68 585 69 588 72 589 73 590 74 591 75 592 76 593 77 594 80 596 82 597 83 598 84 599 85 603 89 604 90 607 93 608 94 609 0", {"lifetime-ties.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 527 6 528 7 530 9 531 10 532 11 536 15 539 18 540 19 541 20 542 24 543 25 545 27 546 28 549 31 550 32 553 35 555 37 556 38 559 41 561 44 562 45 565 48 567 50 568 51 570 53 571 54 574 57 577 60 578 61 579 62 580 63 581 64 582 66 584 68 585 69 588 72 589 73 590 74 591 75 592 76 593 77 594 80 596 82 597 83 598 84 599 85 603 89 604 90 607 93 608 94 609 0", {"lifetime-ties.av", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -53,7 +53,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -92,9 +92,9 @@ do
 		return table.concat(out, "\n")
 	end
 
-	rivet_trace = trace
+	anvil_trace = trace
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -113,7 +113,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -177,17 +177,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -217,7 +217,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -227,12 +227,12 @@ if rivet_logs == nil then
 	}
 end
 
-local rivet_tied = 0
-local rivet_lives = {}
-rivet_lives.__index = rivet_lives
-local rivet_weak = { __mode = "k" }
+local anvil_tied = 0
+local anvil_lives = {}
+anvil_lives.__index = anvil_lives
+local anvil_weak = { __mode = "k" }
 
-local function rivet_untie(item: any)
+local function anvil_untie(item: any)
 	if type(item) == "thread" then
 		if not pcall(task.cancel, item) then
 			task.defer(task.cancel, item)
@@ -244,11 +244,11 @@ local function rivet_untie(item: any)
 	end
 end
 
-local function rivet_tie<T>(item: T, life: any): T
+local function anvil_tie<T>(item: T, life: any): T
 	local items = life.items
 
 	if items == true then
-		rivet_untie(item)
+		anvil_untie(item)
 
 		if type(item) == "thread" then
 			return coroutine.create(function() end) :: any
@@ -287,37 +287,37 @@ local function rivet_tie<T>(item: T, life: any): T
 		local a, b = life.a, life.b
 
 		if a then
-			rivet_tied += 1
-			items[a] = rivet_tied
+			anvil_tied += 1
+			items[a] = anvil_tied
 			life.a = false
 		end
 
 		if b then
-			rivet_tied += 1
-			items[b] = rivet_tied
+			anvil_tied += 1
+			items[b] = anvil_tied
 			life.b = false
 		end
 	end
 
-	rivet_tied += 1
+	anvil_tied += 1
 
 	if type(item) == "thread" then
 		local threads = life.threads
 
 		if not threads then
-			threads = setmetatable({}, rivet_weak)
+			threads = setmetatable({}, anvil_weak)
 			life.threads = threads
 		end
 
-		threads[item] = rivet_tied
+		threads[item] = anvil_tied
 	else
-		items[item] = rivet_tied
+		items[item] = anvil_tied
 	end
 
 	return item
 end
 
-local function rivet_loose(life: any, item: any)
+local function anvil_loose(life: any, item: any)
 	local items = life.items
 
 	if items then
@@ -331,11 +331,11 @@ local function rivet_loose(life: any, item: any)
 	end
 end
 
-local function rivet_last_first(x: any, y: any): boolean
+local function anvil_last_first(x: any, y: any): boolean
 	return x[1] > y[1]
 end
 
-local function rivet_life_end(life: any)
+local function anvil_life_end(life: any)
 	local items = life.items
 
 	if items == true then
@@ -346,8 +346,8 @@ local function rivet_life_end(life: any)
 	local up = life.up
 
 	if up then
-		if getmetatable(up) == rivet_lives then
-			rivet_loose(up, life)
+		if getmetatable(up) == anvil_lives then
+			anvil_loose(up, life)
 		else
 			up:Disconnect()
 		end
@@ -360,7 +360,7 @@ local function rivet_life_end(life: any)
 			if type(b) == "table" then
 				b:Disconnect()
 			else
-				rivet_untie(b)
+				anvil_untie(b)
 			end
 		end
 
@@ -368,7 +368,7 @@ local function rivet_life_end(life: any)
 			if type(a) == "table" then
 				a:Disconnect()
 			else
-				rivet_untie(a)
+				anvil_untie(a)
 			end
 		end
 
@@ -389,52 +389,52 @@ local function rivet_life_end(life: any)
 		end
 	end
 
-	table.sort(ending, rivet_last_first)
+	table.sort(ending, anvil_last_first)
 
 	for _, e in ending do
-		rivet_untie(e[2])
+		anvil_untie(e[2])
 	end
 end
 
-rivet_lives.Disconnect = rivet_life_end
+anvil_lives.Disconnect = anvil_life_end
 
-function rivet_lives.Connect(life: any, f: () -> ()): any
-	rivet_tie(f, life)
+function anvil_lives.Connect(life: any, f: () -> ()): any
+	anvil_tie(f, life)
 
 	return {
 		Disconnect = function()
-			rivet_loose(life, f)
+			anvil_loose(life, f)
 		end,
 	}
 end
 
-local function rivet_life(within: any?): any
-	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+local function anvil_life(within: any?): any
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, anvil_lives)
 
 	if within == nil then
 		return life
 	end
 
-	if getmetatable(within) == rivet_lives then
+	if getmetatable(within) == anvil_lives then
 		life.up = within
-		rivet_tie(life, within)
+		anvil_tie(life, within)
 	else
 		life.up = within.Destroying:Connect(function()
-			rivet_life_end(life)
+			anvil_life_end(life)
 		end)
 	end
 
 	return life
 end
 
-local rivet_events = {}
-rivet_events.__index = rivet_events
+local anvil_events = {}
+anvil_events.__index = anvil_events
 
-local function rivet_event(): any
-	return setmetatable({ list = {}, dead = 0 }, rivet_events)
+local function anvil_event(): any
+	return setmetatable({ list = {}, dead = 0 }, anvil_events)
 end
 
-local function rivet_fire(event: any, ...: any)
+local function anvil_fire(event: any, ...: any)
 	local list = event.list
 
 	for i = 1, #list do
@@ -442,16 +442,16 @@ local function rivet_fire(event: any, ...: any)
 		local f = node.f
 
 		if f then
-			local ok, message = xpcall(f, rivet_trace, ...)
+			local ok, message = xpcall(f, anvil_trace, ...)
 
 			if not ok then
-				task.spawn(rivet_thread(node.started, error), message, 0)
+				task.spawn(anvil_thread(node.started, error), message, 0)
 			end
 		end
 	end
 end
 
-local function rivet_hearing_off(node: any)
+local function anvil_hearing_off(node: any)
 	if not node.f then
 		return
 	end
@@ -482,9 +482,9 @@ local function rivet_hearing_off(node: any)
 	end
 end
 
-local function rivet_event_on(event: any, started: string, f: any, life: any?): any
+local function anvil_event_on(event: any, started: string, f: any, life: any?): any
 	local list = event.list
-	local node = { f = f, started = started, event = event, Disconnect = rivet_hearing_off }
+	local node = { f = f, started = started, event = event, Disconnect = anvil_hearing_off }
 	list[#list + 1] = node
 
 	-- `until life`: the runtime of `Lifetime`s comes first in the module.
@@ -492,26 +492,26 @@ local function rivet_event_on(event: any, started: string, f: any, life: any?): 
 		if not life.items and not life.a then
 			life.a = node
 		else
-			rivet_tie(node, life)
+			anvil_tie(node, life)
 		end
 	end
 
 	return node
 end
 
-rivet_events.Connect = rivet_event_on
+anvil_events.Connect = anvil_event_on
 
-function rivet_events.ConnectThread(event: any, f: any): any
-	return rivet_event_on(event, "", function(...)
+function anvil_events.ConnectThread(event: any, f: any): any
+	return anvil_event_on(event, "", function(...)
 		task.spawn(f, ...)
 	end)
 end
 
-local function rivet_wait_event(event: any): ...any
+local function anvil_wait_event(event: any): ...any
 	local thread = coroutine.running()
 	local node
 
-	node = rivet_event_on(event, "`await`", function(...)
+	node = anvil_event_on(event, "`await`", function(...)
 		node:Disconnect()
 
 		if coroutine.status(thread) == "suspended" then
@@ -522,88 +522,88 @@ local function rivet_wait_event(event: any): ...any
 	return coroutine.yield()
 end
 
-local rang = rivet_event()
+local rang = anvil_event()
 
 @native local function ended_blocks(count: number)
-	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, anvil_lives)
 
 	for i = 1, count do
-		life:Connect(rivet_thread("`on` at lifetime-ties.rivet:10", function()
-			rivet_logs:Output("{count} tied: block {i} runs", { count = count, i = i })
+		life:Connect(anvil_thread("`on` at lifetime-ties.av:10", function()
+			anvil_logs:Output("{count} tied: block {i} runs", { count = count, i = i })
 		end, true))
 	end
 
-	rivet_life_end(life)
+	anvil_life_end(life)
 end
 
 ended_blocks(1)
 ended_blocks(2)
 ended_blocks(3)
-local outer = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
-local inner = rivet_life(outer)
+local outer = setmetatable({ a = false, b = false, items = false, up = false }, anvil_lives)
+local inner = anvil_life(outer)
 
-inner:Connect(rivet_thread("`on` at lifetime-ties.rivet:27", function()
+inner:Connect(anvil_thread("`on` at lifetime-ties.av:27", function()
 	print("inner over")
 end, true))
 
-outer:Connect(rivet_thread("`on` at lifetime-ties.rivet:31", function()
+outer:Connect(anvil_thread("`on` at lifetime-ties.av:31", function()
 	print("outer: tied second, runs last")
 end, true))
 
-rivet_life_end(inner)
+anvil_life_end(inner)
 
-outer:Connect(rivet_thread("`on` at lifetime-ties.rivet:37", function()
+outer:Connect(anvil_thread("`on` at lifetime-ties.av:37", function()
 	print("outer: tied third, runs first")
 end, true))
 
-rivet_life_end(outer)
+anvil_life_end(outer)
 
-rivet_event_on(rang, "`on` at lifetime-ties.rivet:44", function(n: number)
-	rivet_logs:Output("{n}: always", { n = n })
+anvil_event_on(rang, "`on` at lifetime-ties.av:44", function(n: number)
+	anvil_logs:Output("{n}: always", { n = n })
 end)
 
 local lives: {any} = {}
 
 for i = 1, 6 do
-	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, anvil_lives)
 
-	rivet_event_on(rang, "`on` at lifetime-ties.rivet:53", function(n: number)
-		rivet_logs:Output("{n}: handler {i}", { n = n, i = i })
+	anvil_event_on(rang, "`on` at lifetime-ties.av:53", function(n: number)
+		anvil_logs:Output("{n}: handler {i}", { n = n, i = i })
 	end, life)
 
 	table.insert(lives, life)
 end
 
-rivet_fire(rang, 1)
-rivet_life_end(lives[2] or rivet_past_end(lives, 2))
-rivet_life_end(lives[5] or rivet_past_end(lives, 5))
-rivet_life_end(lives[1] or rivet_past_end(lives, 1))
-rivet_fire(rang, 2)
-local late = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+anvil_fire(rang, 1)
+anvil_life_end(lives[2] or anvil_past_end(lives, 2))
+anvil_life_end(lives[5] or anvil_past_end(lives, 5))
+anvil_life_end(lives[1] or anvil_past_end(lives, 1))
+anvil_fire(rang, 2)
+local late = setmetatable({ a = false, b = false, items = false, up = false }, anvil_lives)
 
-rivet_event_on(rang, "`on` at lifetime-ties.rivet:68", function(n: number)
-	rivet_logs:Output("{n}: late", { n = n })
+anvil_event_on(rang, "`on` at lifetime-ties.av:68", function(n: number)
+	anvil_logs:Output("{n}: late", { n = n })
 end, late)
 
-rivet_life_end(lives[3] or rivet_past_end(lives, 3))
-rivet_life_end(lives[4] or rivet_past_end(lives, 4))
-rivet_fire(rang, 3)
-rivet_life_end(lives[6] or rivet_past_end(lives, 6))
-rivet_life_end(late)
-rivet_fire(rang, 4)
-local skipped = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+anvil_life_end(lives[3] or anvil_past_end(lives, 3))
+anvil_life_end(lives[4] or anvil_past_end(lives, 4))
+anvil_fire(rang, 3)
+anvil_life_end(lives[6] or anvil_past_end(lives, 6))
+anvil_life_end(late)
+anvil_fire(rang, 4)
+local skipped = setmetatable({ a = false, b = false, items = false, up = false }, anvil_lives)
 
-rivet_event_on(rang, "`on` at lifetime-ties.rivet:82", function(n: number)
+anvil_event_on(rang, "`on` at lifetime-ties.av:82", function(n: number)
 	if n == 5 then
-		rivet_life_end(skipped)
+		anvil_life_end(skipped)
 		print("5: ended the next one")
 	end
 end)
 
-rivet_event_on(rang, "`on` at lifetime-ties.rivet:89", function(n: number)
-	rivet_logs:Output("{n}: never at 5", { n = n })
+anvil_event_on(rang, "`on` at lifetime-ties.av:89", function(n: number)
+	anvil_logs:Output("{n}: never at 5", { n = n })
 end, skipped)
 
-rivet_fire(rang, 5)
-rivet_fire(rang, 6)
+anvil_fire(rang, 5)
+anvil_fire(rang, 6)
 return nil

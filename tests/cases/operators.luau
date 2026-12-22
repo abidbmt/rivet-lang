@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from operators.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from operators.av at -O1. Edit the Anvil file, not this one.
 print("hello Ana!")
 print(3)
 print(-4)

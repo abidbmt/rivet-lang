@@ -1,21 +1,21 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from threads.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from threads.av at -O1. Edit the Anvil file, not this one.
 local Players = game:GetService("Players")
 
-local function rivet_past_end(list: { any }, i: number, ...): never
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_pending = setmetatable({}, { __mode = "k" })
+local anvil_pending = setmetatable({}, { __mode = "k" })
 
-local function rivet_defer(f: () -> ()): () -> ()
+local function anvil_defer(f: () -> ()): () -> ()
 	local co = coroutine.running()
-	local list = rivet_pending[co]
+	local list = anvil_pending[co]
 
 	if list == nil then
-		rivet_pending[co] = { f }
+		anvil_pending[co] = { f }
 	else
 		table.insert(list, f)
 	end
@@ -23,8 +23,8 @@ local function rivet_defer(f: () -> ()): () -> ()
 	return f
 end
 
-local function rivet_done(f: () -> ())
-	local list = rivet_pending[coroutine.running()]
+local function anvil_done(f: () -> ())
+	local list = anvil_pending[coroutine.running()]
 
 	while true do
 		local g = table.remove(list)
@@ -36,14 +36,14 @@ local function rivet_done(f: () -> ())
 	end
 end
 
-local rivet_thread, rivet_ring, rivet_stamp, rivet_said, rivet_unwind
+local anvil_thread, anvil_ring, anvil_stamp, anvil_said, anvil_unwind
 
 do
-	local map, files, shift = "1 0 792 1 794 3 795 4 796 3 798 7 799 8 804 10 805 11 808 14 809 15 813 18 817 20 818 21 823 23 824 24 825 25 828 28 829 29 830 30 833 33 834 34 838 37 839 38 842 41 843 42 846 45 847 46 850 49 870 50 871 51 874 54 878 49 881 57 900 58 902 60 903 61 906 64 909 57 912 75 913 76 916 79 917 80 918 81 922 0", {"threads.rivet", 0}, debug.info(1, "l") - 42
+	local map, files, shift = "1 0 792 1 794 3 795 4 796 3 798 7 799 8 804 10 805 11 808 14 809 15 813 18 817 20 818 21 823 23 824 24 825 25 828 28 829 29 830 30 833 33 834 34 838 37 839 38 842 41 843 42 846 45 847 46 850 49 870 50 871 51 874 54 878 49 881 57 900 58 902 60 903 61 906 64 909 57 912 75 913 76 916 79 917 80 918 81 922 0", {"threads.av", 0}, debug.info(1, "l") - 42
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -83,7 +83,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -122,15 +122,15 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- The last calls the server heard, for a stop to name. `anvil_stamp` is
 	-- the frame's clock in ms times 4096, and a row holds it plus the
-	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- remote's number. `anvil_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
 	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
 	-- point and part (`a`). An input struct's press, release or change
 	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
-	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+	anvil_said, anvil_stamp = {}, os.clock() * 1000 // 1 * 4096
 
 	do
 		local first = table.create(4, false)
@@ -142,11 +142,11 @@ do
 		end
 
 		row[1] = first
-		rivet_ring = first
+		anvil_ring = first
 	end
 
 	game:GetService("RunService").Heartbeat:Connect(function()
-		rivet_stamp = os.clock() * 1000 // 1 * 4096
+		anvil_stamp = os.clock() * 1000 // 1 * 4096
 	end)
 
 	local function said(v: any, how: any): string
@@ -172,7 +172,7 @@ do
 	-- A call of remote `n` as a stop writes it, from what came with it: the
 	-- player, the call's number when `numbered`, then the values.
 	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
-		local remote = rivet_said[n]
+		local remote = anvil_said[n]
 		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
 		local first = 1
 
@@ -195,14 +195,14 @@ do
 
 	-- What a thread left to clean up when it stopped or `until` ended it:
 	-- each `defer` it reached, last first. Their stops, as text, or nil.
-	function rivet_unwind(thread: thread): string?
-		local list = rivet_pending[thread]
+	function anvil_unwind(thread: thread): string?
+		local list = anvil_pending[thread]
 
 		if list == nil then
 			return nil
 		end
 
-		rivet_pending[thread] = nil
+		anvil_pending[thread] = nil
 		local failed
 
 		for i = #list, 1, -1 do
@@ -216,7 +216,7 @@ do
 		return failed
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -235,7 +235,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -292,13 +292,13 @@ do
 					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
 
-				local failed = rivet_unwind(coroutine.running())
+				local failed = anvil_unwind(coroutine.running())
 
 				if failed then
 					text ..= `\nthen, cleaning up: {failed}`
 				end
 
-				local rows, row, now = {}, rivet_ring, os.clock()
+				local rows, row, now = {}, anvil_ring, os.clock()
 
 				for _ = 1, 12 do
 					if row[2] then
@@ -326,17 +326,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -366,7 +366,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -376,7 +376,7 @@ if rivet_logs == nil then
 	}
 end
 
-local function rivet_nonzero(n: number, op: string, ...): number
+local function anvil_nonzero(n: number, op: string, ...): number
 	if n == 0 then
 		error(`an int {op} by 0`, 2)
 	end
@@ -384,34 +384,34 @@ local function rivet_nonzero(n: number, op: string, ...): number
 	return n
 end
 
-local rivet_started = 0
+local anvil_started = 0
 
-local function rivet_end(thread: thread)
+local function anvil_end(thread: thread)
 	local status = coroutine.status(thread)
 
 	if status == "suspended" then
 		task.cancel(thread)
-		local failed = rivet_unwind(thread)
+		local failed = anvil_unwind(thread)
 
 		if failed then
 			task.spawn(error, `{failed}\n  in a \`defer\`, run as \`until\` ended its thread`, 0)
 		end
 	elseif status ~= "dead" then
-		task.defer(rivet_end, thread)
+		task.defer(anvil_end, thread)
 	end
 end
 
-local rivet_owned = setmetatable({}, { __mode = "k" })
+local anvil_owned = setmetatable({}, { __mode = "k" })
 
-local function rivet_until<T>(item: T, owner: Instance): T
-	local bag = rivet_owned[owner]
+local function anvil_until<T>(item: T, owner: Instance): T
+	local bag = anvil_owned[owner]
 
 	if bag == nil then
 		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
-		rivet_owned[owner] = bag
+		anvil_owned[owner] = bag
 
 		owner.Destroying:Connect(function()
-			rivet_owned[owner] = nil
+			anvil_owned[owner] = nil
 
 			for _, connection in bag.connections do
 				connection:Disconnect()
@@ -428,14 +428,14 @@ local function rivet_until<T>(item: T, owner: Instance): T
 			end)
 
 			for _, t in ending do
-				rivet_end(t[2])
+				anvil_end(t[2])
 			end
 		end)
 	end
 
 	if type(item) == "thread" then
-		rivet_started += 1
-		bag.threads[item] = rivet_started
+		anvil_started += 1
+		bag.threads[item] = anvil_started
 	else
 		table.insert(bag.connections, item)
 	end
@@ -443,23 +443,23 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	return item
 end
 
-local rivet_remotes = Instance.new("Folder")
-rivet_remotes.Name = "RivetRemotes"
+local anvil_remotes = Instance.new("Folder")
+anvil_remotes.Name = "AnvilRemotes"
 local remote_wave = Instance.new("RemoteEvent")
 remote_wave.Name = "wave"
-remote_wave.Parent = rivet_remotes
+remote_wave.Parent = anvil_remotes
 local remote_crunch = Instance.new("RemoteEvent")
 remote_crunch.Name = "crunch"
-remote_crunch.Parent = rivet_remotes
+remote_crunch.Parent = anvil_remotes
 local remote_input_Hands_clap = Instance.new("RemoteEvent")
 remote_input_Hands_clap.Name = "input Hands.clap"
-remote_input_Hands_clap.Parent = rivet_remotes
+remote_input_Hands_clap.Parent = anvil_remotes
 local remote_input_Hands_tilt = Instance.new("RemoteEvent")
 remote_input_Hands_tilt.Name = "input Hands.tilt"
-remote_input_Hands_tilt.Parent = rivet_remotes
-rivet_remotes.Parent = game:GetService("ReplicatedStorage")
-local rivet_readuint, rivet_readint
-local rivet_pack, rivet_unpack = {}, {}
+remote_input_Hands_tilt.Parent = anvil_remotes
+anvil_remotes.Parent = game:GetService("ReplicatedStorage")
+local anvil_readuint, anvil_readint
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -584,9 +584,9 @@ do
 		return nil, at
 	end
 
-	rivet_readuint, rivet_readint = readuint, readint
+	anvil_readuint, anvil_readint = readuint, readint
 
-	function rivet_unpack.wave(b, x)
+	function anvil_unpack.wave(b, x)
 		if type(b) ~= "buffer" then
 			return false
 		end
@@ -606,7 +606,7 @@ do
 		return true, a1
 	end
 
-	function rivet_unpack.crunch(b, x)
+	function anvil_unpack.crunch(b, x)
 		if type(b) ~= "buffer" then
 			return false
 		end
@@ -627,7 +627,7 @@ do
 	end
 end
 
-local function rivet_heard(actions: { any })
+local function anvil_heard(actions: { any })
 	local heard = { states = {}, actions = actions }
 
 	local function event()
@@ -697,8 +697,8 @@ local function rivet_heard(actions: { any })
 	-- A press or release goes among the last calls the server heard, which
 	-- a stop names: `n` is its event's number there, `aim` where it aimed.
 	local function noted(player, n, aim)
-		local r = rivet_ring
-		rivet_ring, r[2], r[3], r[4] = r[1], player, rivet_stamp + n, aim
+		local r = anvil_ring
+		anvil_ring, r[2], r[3], r[4] = r[1], player, anvil_stamp + n, aim
 	end
 
 	for _, a in actions do
@@ -782,138 +782,138 @@ local function rivet_heard(actions: { any })
 	return heard
 end
 
-local input_Hands = rivet_heard({
+local input_Hands = anvil_heard({
 	{ "clap", "Bool", "presses", remote_input_Hands_clap, nil, 3 },
 	{ "tilt", "Direction1D", "changes", remote_input_Hands_tilt },
 })
 
-rivet_said[3] = {"Hands.clap.Pressed", false}
-rivet_said[4] = {"Hands.tilt.StateChanged", false, "v"}
+anvil_said[3] = {"Hands.clap.Pressed", false}
+anvil_said[4] = {"Hands.tilt.StateChanged", false, "v"}
 local scores: {any} = {3, 5}
 
 local function score_of(place: number)
-	return scores[place] or rivet_past_end(scores, place)
+	return scores[place] or anvil_past_end(scores, place)
 end
 
-task.spawn(rivet_thread("`spawn` at threads.rivet:7", function()
+task.spawn(anvil_thread("`spawn` at threads.av:7", function()
 	local flag = Instance.new("Part")
 	flag.Name = "Flag"
 	flag.Anchored = true
 	flag.Parent = workspace
 
-	local _1 = rivet_defer(function()
+	local _1 = anvil_defer(function()
 		flag:Destroy()
 	end)
 
 	task.wait(1)
 	print(score_of(3))
-	rivet_done(_1)
+	anvil_done(_1)
 end))
 
 local arena = Instance.new("Folder")
 arena.Name = "Arena"
 arena.Parent = workspace
 
-task.spawn(rivet_until(coroutine.create(rivet_thread("`spawn` at threads.rivet:20", function()
+task.spawn(anvil_until(coroutine.create(anvil_thread("`spawn` at threads.av:20", function()
 	local bubble = Instance.new("Part")
 	bubble.Name = "Bubble"
 	bubble.Anchored = true
 	bubble.Parent = workspace
 
-	local _2 = rivet_defer(function()
+	local _2 = anvil_defer(function()
 		bubble:Destroy()
 		print("the bubble is gone")
 	end)
 
-	local _3 = rivet_defer(function()
+	local _3 = anvil_defer(function()
 		print("the cleanup starts")
 		print(score_of(5))
 	end)
 
 	task.wait(30)
 	print("never: the arena goes first")
-	rivet_done(_2)
+	anvil_done(_2)
 end)), arena))
 
-task.delay(1.5, rivet_thread("`after` at threads.rivet:37", function()
+task.delay(1.5, anvil_thread("`after` at threads.av:37", function()
 	arena:Destroy()
 end, true))
 
-task.delay(2, rivet_thread("`after` at threads.rivet:41", function()
+task.delay(2, anvil_thread("`after` at threads.av:41", function()
 	error("the timer stopped")
 end, true))
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at threads.rivet:45", function(player)
+Players.PlayerAdded:Connect(anvil_thread("`on` at threads.av:45", function(player)
 	print(player.Name)
 end, true))
 
-local function wave(player, rivet_b)
-	if type(rivet_b) ~= "buffer" then
+local function wave(player, anvil_b)
+	if type(anvil_b) ~= "buffer" then
 		return
 	end
 
-	local rivet_len, rivet_at = buffer.len(rivet_b), 0
+	local anvil_len, anvil_at = buffer.len(anvil_b), 0
 	local times
-	times, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
+	times, anvil_at = anvil_readint(anvil_b, anvil_at, anvil_len)
 
 	if times == nil then
 		return
 	end
 
-	if rivet_at ~= rivet_len then
+	if anvil_at ~= anvil_len then
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 1, anvil_b
 
-	local _4 = rivet_defer(function()
-		rivet_logs:Output("{player.Name} put a hand down", { ["player.Name"] = player.Name })
+	local _4 = anvil_defer(function()
+		anvil_logs:Output("{player.Name} put a hand down", { ["player.Name"] = player.Name })
 	end)
 
-	rivet_logs:Output("{player.Name} waves {10 // times}", { ["player.Name"] = player.Name, ["10 // times"] = 10 // (if times == 0 then rivet_nonzero(0, "//") else times) })
-	rivet_done(_4)
+	anvil_logs:Output("{player.Name} waves {10 // times}", { ["player.Name"] = player.Name, ["10 // times"] = 10 // (if times == 0 then anvil_nonzero(0, "//") else times) })
+	anvil_done(_4)
 end
 
-remote_wave.OnServerEvent:Connect(rivet_thread("remote `wave`", wave, true, nil, 1))
-rivet_said[1] = {"wave", rivet_unpack.wave, "v"}
+remote_wave.OnServerEvent:Connect(anvil_thread("remote `wave`", wave, true, nil, 1))
+anvil_said[1] = {"wave", anvil_unpack.wave, "v"}
 
-@native local function crunch(player, rivet_b)
-	if type(rivet_b) ~= "buffer" then
+@native local function crunch(player, anvil_b)
+	if type(anvil_b) ~= "buffer" then
 		return
 	end
 
-	local rivet_len, rivet_at = buffer.len(rivet_b), 0
+	local anvil_len, anvil_at = buffer.len(anvil_b), 0
 	local count
-	count, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
+	count, anvil_at = anvil_readint(anvil_b, anvil_at, anvil_len)
 
 	if count == nil then
 		return
 	end
 
-	if rivet_at ~= rivet_len then
+	if anvil_at ~= anvil_len then
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 2, rivet_b
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 2, anvil_b
 	local sum: number = 0
 
 	for i = 1, count do
 		sum += i % 7
 	end
 
-	rivet_logs:Output("{player.Name} crunched {sum}", { ["player.Name"] = player.Name, sum = sum })
+	anvil_logs:Output("{player.Name} crunched {sum}", { ["player.Name"] = player.Name, sum = sum })
 end
 
-remote_crunch.OnServerEvent:Connect(rivet_thread("remote `crunch`", crunch, true, nil, 2))
-rivet_said[2] = {"crunch", rivet_unpack.crunch, "v"}
+remote_crunch.OnServerEvent:Connect(anvil_thread("remote `crunch`", crunch, true, nil, 2))
+anvil_said[2] = {"crunch", anvil_unpack.crunch, "v"}
 
-input_Hands.clap.Pressed:Connect(rivet_thread("`on` at threads.rivet:75", function(player)
-	rivet_logs:Output("{player.Name} claps {score_of(4)}", { ["player.Name"] = player.Name, ["score_of(4)"] = score_of(4) })
+input_Hands.clap.Pressed:Connect(anvil_thread("`on` at threads.av:75", function(player)
+	anvil_logs:Output("{player.Name} claps {score_of(4)}", { ["player.Name"] = player.Name, ["score_of(4)"] = score_of(4) })
 end, true, nil, 3))
 
-input_Hands.tilt.StateChanged:Connect(rivet_thread("`on` at threads.rivet:79", function(player, tilt: number)
+input_Hands.tilt.StateChanged:Connect(anvil_thread("`on` at threads.av:79", function(player, tilt: number)
 	if tilt > 0.5 then
 		error(player.Name .. " tipped over")
 	end

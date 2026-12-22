@@ -2,26 +2,26 @@
 # Pain 45, what belongs to one life: runs research/bench/lives.luau with every library in it, off
 # Roblox interpreted (-O2) and native (--codegen -O2), where a character can die, and with ROBLOX=1
 # on Roblox, a Luau execution task per version, built with --small to fit the 1,048,576 bytes a
-# task may be; there a character is a real Model, and no Humanoid dies. Rivet's version is
-# lives.rivet, built at -O1 as a game is. Each library's `game:GetService` calls go to the bench's
+# task may be; there a character is a real Model, and no Humanoid dies. Anvil's version is
+# lives.av, built at -O1 as a game is. Each library's `game:GetService` calls go to the bench's
 # Players and RunService (bundle.py --game), and `game` stays Roblox's own.
 #   ROBLOX=1 sh research/bench/lives.sh > research/bench/lives.out
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
-L=${RIVET_LUAU:-luau}
+L=${ANVIL_LUAU:-luau}
 REPOS=${REPOS:-/tmp/rc/repos}
-T=${TMPDIR:-/tmp}/rivet-bench/lives
+T=${TMPDIR:-/tmp}/anvil-bench/lives
 mkdir -p "$T"
 rm -rf "$T/game" && mkdir -p "$T/game"
 
-# Rivet's program, built as a game is, its function handed to the bench.
-rivet="$root/compiler/target/release/rivet"
+# Anvil's program, built as a game is, its function handed to the bench.
+anvil="$root/compiler/target/release/anvil"
 (cd "$root/compiler" && cargo build --release -q)
-rm -rf "$T/rivet-game" && mkdir -p "$T/rivet-game" && cp "$here/lives.rivet" "$T/rivet-game/main.rivet"
-"$rivet" build "$T/rivet-game" -O1 > /dev/null 2>&1 || { "$rivet" build "$T/rivet-game" -O1; exit 1; }
-awk '/^return nil$/ { print "return { track = track }"; exit } { print }' "$T/rivet-game/build/luau/main.luau" > "$T/game/rivet-program.luau"
-grep -q '^return { track' "$T/game/rivet-program.luau" || { echo "lives.sh: Rivet's program did not end in return nil"; exit 1; }
+rm -rf "$T/anvil-game" && mkdir -p "$T/anvil-game" && cp "$here/lives.av" "$T/anvil-game/main.av"
+"$anvil" build "$T/anvil-game" -O1 > /dev/null 2>&1 || { "$anvil" build "$T/anvil-game" -O1; exit 1; }
+awk '/^return nil$/ { print "return { track = track }"; exit } { print }' "$T/anvil-game/build/luau/main.luau" > "$T/game/anvil-program.luau"
+grep -q '^return { track' "$T/game/anvil-program.luau" || { echo "lives.sh: Anvil's program did not end in return nil"; exit 1; }
 
 # The mounts. Nevermore's RxCharacterUtils and HumanoidTracker with what they require, each
 # package's src as it is, found through the loader's stand-in (as in camera.sh); player-mock asks

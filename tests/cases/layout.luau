@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from layout.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from layout.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
@@ -56,7 +56,7 @@ for _, g: {any} in goals do
 end
 
 print(describe(named["slug"] or Goal_Waiting))
-print((goals[2] or rivet_past_end(goals, 2)) == Goal_Walking)
+print((goals[2] or anvil_past_end(goals, 2)) == Goal_Walking)
 
 local function calm(e: {any})
 	e.goal, e.goal_1, e.goal_2 = "Waiting", false, false
@@ -253,8 +253,8 @@ for _, e: {any} in crowd do
 	end
 end
 
-;(kept[1] or rivet_past_end(kept, 1)).health = 99
-print(`{#crowd} {(crowd[2] or rivet_past_end(crowd, 2)).health} {#kept}`)
+;(kept[1] or anvil_past_end(kept, 1)).health = 99
+print(`{#crowd} {(crowd[2] or anvil_past_end(crowd, 2)).health} {#kept}`)
 local box: {any} = {size = 2, count = 0}
 
 @native local function grow(b: {any})

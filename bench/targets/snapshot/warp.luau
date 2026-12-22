@@ -1,6 +1,6 @@
 -- Warp 1.1.0-pre8 (imezx/Warp, MIT): its buffer module's schemas, packed and read strictly by the
 -- functions it compiles from them, into a writer cut to length, as its events send them. Warp
--- checks nothing a client sends against the schema, so the checks Rivet makes are added here by hand.
+-- checks nothing a client sends against the schema, so the checks Anvil makes are added here by hand.
 --!mount Warp=imezx_Warp/src
 local Buffer = require(Packages.Warp.Util.Buffer)
 local S = Buffer.Schema

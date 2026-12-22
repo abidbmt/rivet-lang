@@ -8,8 +8,8 @@ end
 board[8].kills, board[8].coins = 0, 0
 
 local function weighed(...)
-	rivet_bench_weighed.show = nil
-	rivet_bench_weigh(false, ...)
+	anvil_bench_weighed.show = nil
+	anvil_bench_weigh(false, ...)
 end
 local function time(what, f, n)
 	local best = math.huge
@@ -39,8 +39,8 @@ time("reading the board, on the client", function() client_unpack.show_board(pac
 
 -- A client's buy, of a power by its case, as the server reads it with its checks.
 local function cast(...)
-	rivet_bench_weighed.cast = nil
-	rivet_bench_weigh(true, ...)
+	anvil_bench_weighed.cast = nil
+	anvil_bench_weigh(true, ...)
 end
 print("a buy as its case's name:")
 cast("Haste")

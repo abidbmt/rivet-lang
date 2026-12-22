@@ -1,0 +1,70 @@
+let store = DataStoreService.GetDataStore("AnvilCoins")!
+let board = DataStoreService.GetOrderedDataStore("AnvilBoard")!
+let key = "player-{math.random(1, 1000000)}-{os.time()}"
+
+fn shown(info: DataStoreKeyInfo?) -> string {
+    let info = info ?? return "no info"
+    let ids = info.GetUserIds()
+    let tag = info.GetMetadata()["tag"] ?? "none"
+    "ids {ids.len()} tag {tag} version {string.len(info.Version) > 0}"
+}
+
+let (missing, missing_info) = await store.GetAsync(key)
+print("missing: {missing == nil} {shown(missing_info)}")
+
+var first_info = "unseen"
+
+let (coins, info) = await store.UpdateAsync(key, |old, info| {
+    first_info = shown(info)
+    let had: int = old ?? 0
+    (had + 10, [1234], ["tag": "fire"])
+})
+
+let now: int = coins
+print("updated: {now} {shown(info)}, the transform saw {first_info}")
+
+let (kept, kept_info) = await store.UpdateAsync(key, |old, info| {
+    let had: int = old
+    (had + 5, info?.GetUserIds() ?? [], info?.GetMetadata() ?? [:])
+})
+
+let kept_coins: int = kept
+print("kept: {kept_coins} {shown(kept_info)}")
+
+let (cleared, cleared_info) = await store.UpdateAsync(key, |old, info| {
+    let had: int = old
+    (had + 1, [], [:])
+})
+
+let cleared_coins: int = cleared
+print("cleared: {cleared_coins} {shown(cleared_info)}")
+
+let (same, same_info) = await store.UpdateAsync(key, |old, info| nil)
+print("cancelled: {same == nil} {shown(same_info)}")
+
+let (total, total_info) = await store.IncrementAsync(key, 4, [99])
+print("incremented: {total} {shown(total_info)}")
+
+let version = await store.SetAsync(key, 100)
+let (old, old_info) = await store.GetVersionAsync(key, version!)
+let old_coins: int = old
+print("version: {old_coins} {shown(old_info)}")
+
+let (removed, removed_info) = await store.RemoveAsync(key)
+let removed_coins: int = removed
+print("removed: {removed_coins} {shown(removed_info)}")
+let (gone, gone_info) = await store.RemoveAsync(key)
+print("removed again: {gone == nil} {shown(gone_info)}")
+
+let (score, score_info) = await board.UpdateAsync(key, |old, info| {
+    let had: int = old ?? 0
+    (had + 3, [], [:])
+})
+
+let points: int = score
+print("board: {points} {shown(score_info)}")
+let (next, _) = await board.IncrementAsync(key, 2)
+print("board incremented: {next}")
+let unversioned = await board.SetAsync(key, 1)
+print("board version: {unversioned == nil}")
+let _ = await board.RemoveAsync(key)

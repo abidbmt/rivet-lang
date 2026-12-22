@@ -2,7 +2,7 @@
 
 Read to Luau **0.746** (released 2026-11-06) and Roblox release **747** (2026-11-10), on 2026-11-12. Later changes are in [log.md](log.md). How this was read is in [README.md](README.md). On 2026-11-24 the release notes of Luau 0.700 to 0.748 and of Roblox 700 to 748 were read again, with each Roblox note's status that day, and the lines below that they made wrong or left out were corrected ([log](log.md), 2026-11-24). Later that day Luau 0.600 to 0.699 and Roblox 600 to 699 were read as well, and the rows and lines they touch below were added or corrected ([log](log.md), "2026-11-24, later").
 
-Two things decide what a Rivet program can rely on, and they are not the same:
+Two things decide what an Anvil program can rely on, and they are not the same:
 
 1. **What Luau has.** The open-source release notes and source. Many new features sit behind flags in a release for months.
 2. **What a Roblox game can use.** Roblox runs the same code with its own flag settings, per app. A feature can be in Luau, on in the `luau` command-line tool, and still refused by Roblox. The old project found that the `luau` CLI turns on every flag whose name starts with `Luau`, except a short list of type-checker flags ([0170](../reference/research/0170-luau-0745-features.md), checked on 0.742 and 0.745), so a test that passes in the CLI says nothing about Roblox.
@@ -107,7 +107,7 @@ Limits that bound generated code, as of these releases: 200 locals per function 
 
 ## How it got here
 
-One line per change that a Rivet program or its compiler could see. Dates are the Luau release commit, or for older features the date the RFC was added to the RFC repository, which is earlier than the ship date. Most RFC files added before 2024 carry "Status: Implemented"; a few carry no status line.
+One line per change that an Anvil program or its compiler could see. Dates are the Luau release commit, or for older features the date the RFC was added to the RFC repository, which is earlier than the ship date. Most RFC files added before 2024 carry "Status: Implemented"; a few carry no status line.
 
 **2021.** Luau goes open source (2021-11-03). Already in: type annotations, generics, `continue`, compound assignment, `if` expressions, `table.create`/`find`/`clear`/`freeze`, `string.pack`, `debug.info`, number literal extensions, typed variadics, singleton types, `coroutine.close`, `bit32.countlz`.
 

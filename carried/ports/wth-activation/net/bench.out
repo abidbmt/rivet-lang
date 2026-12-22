@@ -1,2 +1,2 @@
--O2              blink   634.3 ms   rivet   481.0 ms   share 131.9% [124.4%, 135.6%]
--O2 --codegen    blink   589.5 ms   rivet   407.2 ms   share 144.8% [138.5%, 151.1%]
+-O2              blink   634.3 ms   anvil   481.0 ms   share 131.9% [124.4%, 135.6%]
+-O2 --codegen    blink   589.5 ms   anvil   407.2 ms   share 144.8% [138.5%, 151.1%]

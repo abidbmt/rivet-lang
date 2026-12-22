@@ -1,10 +1,10 @@
 -- Pain 20: every library in the collection that starts a thread, on one job: a thread is started
--- that stops two calls deep, `print(middle(2))` where `deep` errors "out of ammo", as Rivet's
--- threads.rivet does. On Roblox, what the game is told is printed: what reached ScriptContext.Error
+-- that stops two calls deep, `print(middle(2))` where `deep` errors "out of ammo", as Anvil's
+-- threads.av does. On Roblox, what the game is told is printed: what reached ScriptContext.Error
 -- (what an error reporter such as sentry-roblox reads) and every warning, and whether it names the
 -- line that stopped, the calls on the way, and the line that started the thread. For a library
 -- that hands back a value to wait on, what the waiter gets. Then the cost of starting a thread that
--- ends at once. Rivet's is what threads.rivet compiles to at -O1, mounted as RivetThreads. Built
+-- ends at once. Anvil's is what threads.av compiles to at -O1, mounted as AnvilThreads. Built
 -- and run by research/bench/threads.sh.
 
 _G.UTIL_TARGET = "roblox" -- util.luau picks its task library by this, or by typeof(script)
@@ -75,12 +75,12 @@ add("coroutine.wrap", function()
 	end
 end)
 
-add("Rivet's spawn", function()
-	local rivet = require(Packages.RivetThreads)
+add("Anvil's spawn", function()
+	local anvil = require(Packages.AnvilThreads)
 	return function()
-		rivet.start_failing()
-		return "threads.rivet"
-	end, rivet.start_many
+		anvil.start_failing()
+		return "threads.av"
+	end, anvil.start_many
 end)
 
 add("FastSpawn (thread-utilities)", function()
@@ -268,8 +268,8 @@ if not __standin then
 		local text = table.concat(all, "\n")
 		local start = if type(line) == "number"
 			then (string.find(text, `:{line}[^%d]`) or string.find(text, `Line {line}[^%d]`)) ~= nil
-			else string.find(text, "in the `spawn` at threads.rivet:") ~= nil
-		local stop = string.find(text, `:{DEEP_LINE}:`) ~= nil or string.find(text, "threads.rivet:5") ~= nil
+			else string.find(text, "in the `spawn` at threads.av:") ~= nil
+		local stop = string.find(text, `:{DEEP_LINE}:`) ~= nil or string.find(text, "threads.av:5") ~= nil
 		local frames = 0
 		for _ in string.gmatch(text, "\n%s*Script '[^']*', Line %d+") do
 			frames += 1

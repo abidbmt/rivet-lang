@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from test-waits.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from test-waits.av at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 174 7 175 8 176 9 177 10 179 12 180 13 181 14 183 16 184 17 185 18 186 19 189 22 193 26 194 27 195 28 198 31 201 34 202 35 204 37 205 38 208 41 209 42 210 41 212 45 213 46 214 47 215 48 219 52 220 53 223 54 224 53 225 55 226 53 227 56 228 53 229 52 231 60 232 0", {"test-waits.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 174 7 175 8 176 9 177 10 179 12 180 13 181 14 183 16 184 17 185 18 186 19 189 22 193 26 194 27 195 28 198 31 201 34 202 35 204 37 205 38 208 41 209 42 210 41 212 45 213 46 214 47 215 48 219 52 220 53 223 54 224 53 225 55 226 53 227 56 228 53 229 52 231 60 232 0", {"test-waits.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -180,7 +180,7 @@ local function start_round(length: number)
 	phase = 1
 	seconds_left = length
 
-	task.spawn(rivet_thread("`spawn` at test-waits.rivet:16", @native function()
+	task.spawn(anvil_thread("`spawn` at test-waits.av:16", @native function()
 		while seconds_left > 0 do
 			task.wait(1)
 			seconds_left -= 1
@@ -191,7 +191,7 @@ local function start_round(length: number)
 end
 
 local function ring_later()
-	task.delay(2.5, rivet_thread("`after` at test-waits.rivet:27", function()
+	task.delay(2.5, anvil_thread("`after` at test-waits.av:27", function()
 		table.insert(heard, "ring")
 	end, true))
 

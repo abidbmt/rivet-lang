@@ -1,22 +1,22 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from main.av at -O1. Edit the Anvil file, not this one.
 local Selection = game:GetService("Selection")
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 
-local function rivet_past_end(list: { any }, i: number, ...): never
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 185 1 186 2 188 4 189 5 192 8 193 9 194 10 196 12 197 13 200 16 201 13 203 19 204 20 205 21 208 24 217 21 219 50 220 51 221 52 222 53 223 54 225 56 226 57 228 59 229 60 236 61 240 65 241 61 243 68 244 69 247 68 249 72 250 73 253 74 257 78 258 79 260 81 261 82 262 83 265 86 267 88 268 89 271 92 272 93 274 95 275 96 278 99 281 102 282 103 284 105 285 106 288 109 291 0", {"tidy.rivet", 0, "main.rivet", 47}, debug.info(1, "l") - 15
+	local map, files, shift = "1 0 185 1 186 2 188 4 189 5 192 8 193 9 194 10 196 12 197 13 200 16 201 13 203 19 204 20 205 21 208 24 217 21 219 50 220 51 221 52 222 53 223 54 225 56 226 57 228 59 229 60 236 61 240 65 241 61 243 68 244 69 247 68 249 72 250 73 253 74 257 78 258 79 260 81 261 82 262 83 265 86 267 88 268 89 271 92 272 93 274 95 275 96 278 99 281 102 282 103 284 105 285 106 288 109 291 0", {"tidy.av", 0, "main.av", 47}, debug.info(1, "l") - 15
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -56,7 +56,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -95,7 +95,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -114,7 +114,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -178,7 +178,7 @@ do
 	end
 end
 
-local function rivet_whole(f: string, ...): never
+local function anvil_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
 
@@ -206,13 +206,13 @@ local function snapped(at: vector, grid: number)
 	end
 
 	local _1 = math.round(at.X / grid)
-	if _1 * 0 ~= 0 then rivet_whole("math.round") end
+	if _1 * 0 ~= 0 then anvil_whole("math.round") end
 	local _2 = _1 * grid
 	local _3 = math.round(at.Y / grid)
-	if _3 * 0 ~= 0 then rivet_whole("math.round") end
+	if _3 * 0 ~= 0 then anvil_whole("math.round") end
 	local _4 = _3 * grid
 	local _5 = math.round(at.Z / grid)
-	if _5 * 0 ~= 0 then rivet_whole("math.round") end
+	if _5 * 0 ~= 0 then anvil_whole("math.round") end
 	return Vector3.new(_2, _4, _5 * grid)
 end
 
@@ -254,7 +254,7 @@ local function finish(recording: string?)
 	end
 end
 
-line_button.Click:Connect(rivet_thread("`on` at main.rivet:31", @native function()
+line_button.Click:Connect(anvil_thread("`on` at main.av:31", @native function()
 	local parts: {any} = selected_parts()
 
 	if #parts < 3 then
@@ -272,13 +272,13 @@ line_button.Click:Connect(rivet_thread("`on` at main.rivet:31", @native function
 	local lined: {any} = line_up(spots)
 
 	for i: number, part in parts do
-		part.Position = lined[i] or rivet_past_end(lined, i)
+		part.Position = lined[i] or anvil_past_end(lined, i)
 	end
 
 	finish(recording)
 end, true))
 
-snap_button.Click:Connect(rivet_thread("`on` at main.rivet:55", @native function()
+snap_button.Click:Connect(anvil_thread("`on` at main.av:55", @native function()
 	local recording: string? = begin("Snap")
 
 	for _, part in selected_parts() do

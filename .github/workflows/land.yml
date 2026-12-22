@@ -77,7 +77,7 @@ jobs:
       - name: Keep the Luau build between runs
         uses: actions/cache@v4
         with:
-          path: ~/.cache/rivet-luau
+          path: ~/.cache/anvil-luau
           key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh') }}
 
       # For check.sh's editor tests, when a pull request changes the editors.

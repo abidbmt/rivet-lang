@@ -1,16 +1,16 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from latest.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from latest.av at -O1. Edit the Anvil file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread, rivet_ring, rivet_stamp, rivet_said
+local anvil_thread, anvil_ring, anvil_stamp, anvil_said
 
 do
-	local map, files, shift = "1 0 549 16 551 18 552 19 555 22 575 23 576 24 577 25 581 22 584 29 603 30 605 32 606 33 609 36 612 29 614 0", {"latest.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 549 16 551 18 552 19 555 22 575 23 576 24 577 25 581 22 584 29 603 30 605 32 606 33 609 36 612 29 614 0", {"latest.av", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -50,7 +50,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -89,15 +89,15 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- The last calls the server heard, for a stop to name. `anvil_stamp` is
 	-- the frame's clock in ms times 4096, and a row holds it plus the
-	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- remote's number. `anvil_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
 	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
 	-- point and part (`a`). An input struct's press, release or change
 	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
-	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+	anvil_said, anvil_stamp = {}, os.clock() * 1000 // 1 * 4096
 
 	do
 		local first = table.create(4, false)
@@ -109,11 +109,11 @@ do
 		end
 
 		row[1] = first
-		rivet_ring = first
+		anvil_ring = first
 	end
 
 	game:GetService("RunService").Heartbeat:Connect(function()
-		rivet_stamp = os.clock() * 1000 // 1 * 4096
+		anvil_stamp = os.clock() * 1000 // 1 * 4096
 	end)
 
 	local function said(v: any, how: any): string
@@ -139,7 +139,7 @@ do
 	-- A call of remote `n` as a stop writes it, from what came with it: the
 	-- player, the call's number when `numbered`, then the values.
 	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
-		local remote = rivet_said[n]
+		local remote = anvil_said[n]
 		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
 		local first = 1
 
@@ -160,7 +160,7 @@ do
 		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -179,7 +179,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -236,7 +236,7 @@ do
 					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
 
-				local rows, row, now = {}, rivet_ring, os.clock()
+				local rows, row, now = {}, anvil_ring, os.clock()
 
 				for _ = 1, 12 do
 					if row[2] then
@@ -264,29 +264,29 @@ do
 	end
 end
 
-local rivet_remotes = Instance.new("Folder")
-rivet_remotes.Name = "RivetRemotes"
+local anvil_remotes = Instance.new("Folder")
+anvil_remotes.Name = "AnvilRemotes"
 local remote_show_score = Instance.new("UnreliableRemoteEvent")
 remote_show_score.Name = "show_score"
-remote_show_score.Parent = rivet_remotes
+remote_show_score.Parent = anvil_remotes
 local remote_show_score_sure = Instance.new("RemoteEvent")
 remote_show_score_sure.Name = "show_score!"
-remote_show_score_sure.Parent = rivet_remotes
+remote_show_score_sure.Parent = anvil_remotes
 local remote_show_names = Instance.new("UnreliableRemoteEvent")
 remote_show_names.Name = "show_names"
-remote_show_names.Parent = rivet_remotes
+remote_show_names.Parent = anvil_remotes
 local remote_show_names_sure = Instance.new("RemoteEvent")
 remote_show_names_sure.Name = "show_names!"
-remote_show_names_sure.Parent = rivet_remotes
+remote_show_names_sure.Parent = anvil_remotes
 local remote_burst = Instance.new("RemoteEvent")
 remote_burst.Name = "burst"
-remote_burst.Parent = rivet_remotes
+remote_burst.Parent = anvil_remotes
 local remote_names = Instance.new("RemoteEvent")
 remote_names.Name = "names"
-remote_names.Parent = rivet_remotes
-rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+remote_names.Parent = anvil_remotes
+anvil_remotes.Parent = game:GetService("ReplicatedStorage")
 
-local function rivet_latest(fast: any, sure: any)
+local function anvil_latest(fast: any, sure: any)
 	local count, everyone, waiting, known = 0, nil, {}, {}
 
 	local function fire(remote: any, player: any, b: buffer, x: any)
@@ -354,10 +354,10 @@ local function rivet_latest(fast: any, sure: any)
 	end
 end
 
-local remote_show_score_latest = rivet_latest(remote_show_score, remote_show_score_sure)
-local remote_show_names_latest = rivet_latest(remote_show_names, remote_show_names_sure)
-local rivet_readuint, rivet_readint
-local rivet_pack, rivet_unpack = {}, {}
+local remote_show_score_latest = anvil_latest(remote_show_score, remote_show_score_sure)
+local remote_show_names_latest = anvil_latest(remote_show_names, remote_show_names_sure)
+local anvil_readuint, anvil_readint
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -482,16 +482,16 @@ do
 		return nil, at
 	end
 
-	rivet_readuint, rivet_readint = readuint, readint
+	anvil_readuint, anvil_readint = readuint, readint
 
-	function rivet_pack.show_score(a1)
+	function anvil_pack.show_score(a1)
 		local at = 2
 		at = int(at, a1.wave)
 		at = int(at, a1.left)
 		return taken(at)
 	end
 
-	@native function rivet_pack.show_names(a1)
+	@native function anvil_pack.show_names(a1)
 		local at = 2
 		local l1 = a1
 		local n4 = #l1
@@ -505,7 +505,7 @@ do
 		return taken(at)
 	end
 
-	function rivet_unpack.burst(b, x)
+	function anvil_unpack.burst(b, x)
 		if type(b) ~= "buffer" then
 			return false
 		end
@@ -525,7 +525,7 @@ do
 		return true, a1
 	end
 
-	function rivet_unpack.names(b, x)
+	function anvil_unpack.names(b, x)
 		if type(b) ~= "buffer" then
 			return false
 		end
@@ -548,67 +548,67 @@ end
 
 local wave: number = 0
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at latest.rivet:18", function(player)
-	remote_show_score_latest(player, rivet_pack.show_score({wave = wave, left = 0}))
+Players.PlayerAdded:Connect(anvil_thread("`on` at latest.av:18", function(player)
+	remote_show_score_latest(player, anvil_pack.show_score({wave = wave, left = 0}))
 end, true))
 
-@native local function burst(player, rivet_b)
-	if type(rivet_b) ~= "buffer" then
+@native local function burst(player, anvil_b)
+	if type(anvil_b) ~= "buffer" then
 		return
 	end
 
-	local rivet_len, rivet_at = buffer.len(rivet_b), 0
+	local anvil_len, anvil_at = buffer.len(anvil_b), 0
 	local count
-	count, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
+	count, anvil_at = anvil_readint(anvil_b, anvil_at, anvil_len)
 
 	if count == nil then
 		return
 	end
 
-	if rivet_at ~= rivet_len then
+	if anvil_at ~= anvil_len then
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 1, anvil_b
 
 	for k = 1, count do
 		wave += 1
-		remote_show_score_latest(false, rivet_pack.show_score({wave = wave, left = count - k}))
+		remote_show_score_latest(false, anvil_pack.show_score({wave = wave, left = count - k}))
 	end
 end
 
-remote_burst.OnServerEvent:Connect(rivet_thread("remote `burst`", burst, true, nil, 1))
-rivet_said[1] = {"burst", rivet_unpack.burst, "v"}
+remote_burst.OnServerEvent:Connect(anvil_thread("remote `burst`", burst, true, nil, 1))
+anvil_said[1] = {"burst", anvil_unpack.burst, "v"}
 
-@native local function names(player, rivet_b)
-	if type(rivet_b) ~= "buffer" then
+@native local function names(player, anvil_b)
+	if type(anvil_b) ~= "buffer" then
 		return
 	end
 
-	local rivet_len, rivet_at = buffer.len(rivet_b), 0
+	local anvil_len, anvil_at = buffer.len(anvil_b), 0
 	local count
-	count, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
+	count, anvil_at = anvil_readint(anvil_b, anvil_at, anvil_len)
 
 	if count == nil then
 		return
 	end
 
-	if rivet_at ~= rivet_len then
+	if anvil_at ~= anvil_len then
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 2, rivet_b
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 2, anvil_b
 	local list: {any} = {}
 
 	for k = 1, count do
 		table.insert(list, `player {k}`)
 	end
 
-	remote_show_names_latest(player, rivet_pack.show_names(list))
+	remote_show_names_latest(player, anvil_pack.show_names(list))
 end
 
-remote_names.OnServerEvent:Connect(rivet_thread("remote `names`", names, true, nil, 2))
-rivet_said[2] = {"names", rivet_unpack.names, "v"}
+remote_names.OnServerEvent:Connect(anvil_thread("remote `names`", names, true, nil, 2))
+anvil_said[2] = {"names", anvil_unpack.names, "v"}
 return nil

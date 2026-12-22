@@ -51,7 +51,7 @@ The other tools that build or arrange a place, not run:
 
 ## Syncing with Studio (pain 33)
 
-Roblox's own answer is Studio Script Sync, released 2026-06-17: two-way sync of `Script`, `LocalScript`, `ModuleScript` and `Folder` only ([platform/roblox.md](../platform/roblox.md), "Studio Script Sync"). Every tool below needs Studio open with its plugin, and Studio does not run on Linux, so none was run. How each connects, and Rivet's own plugin beside them, are in [sync.md](sync.md).
+Roblox's own answer is Studio Script Sync, released 2026-06-17: two-way sync of `Script`, `LocalScript`, `ModuleScript` and `Folder` only ([platform/roblox.md](../platform/roblox.md), "Studio Script Sync"). Every tool below needs Studio open with its plugin, and Studio does not run on Linux, so none was run. How each connects, and Anvil's own plugin beside them, are in [sync.md](sync.md).
 
 | Tool | Which side is the truth | What it carries | Shape |
 |---|---|---|---|
@@ -72,7 +72,7 @@ Roblox's own answer is Studio Script Sync, released 2026-06-17: two-way sync of 
 
 | Tool | Where the tests run | How the code gets there | Tests in |
 |---|---|---|---|
-| `tools/roblox-run.py` (ours) | Roblox, one Luau execution task on the test place | the task's script carries the code; nothing uploaded or saved | Rivet's `test`s, and any Luau |
+| `tools/roblox-run.py` (ours) | Roblox, one Luau execution task on the test place | the task's script carries the code; nothing uploaded or saved | Anvil's `test`s, and any Luau |
 | Roblox's `rocale-cli` | Roblox, Open Cloud Luau Execution | uploads a Rojo project, then runs a script in it ([platform/roblox.md](../platform/roblox.md), "Running Luau in the cloud") | any Luau |
 | jest-roblox-cli (christopher-buss `40001a4`) | "three backends: a hidden Studio it starts itself, Open Cloud, or a Studio you have open" ([README.md#L27-L28](https://github.com/christopher-buss/jest-roblox-cli/blob/40001a4b21df5067e88ad368919569a54c95b9de/README.md#L27-L28)); with coverage | on Open Cloud, uploads the place as a new version ([cloud-uploads.ts#L23](https://github.com/christopher-buss/jest-roblox-cli/blob/40001a4b21df5067e88ad368919569a54c95b9de/packages/roblox-runner/src/cloud-uploads.ts#L23)) | Jest, roblox-ts and Luau |
 | test-cloud-testez (white-dragon-core `182b40d`) | Open Cloud, "~8-15 秒" (seconds) a run | publishes the place as a `Saved` version first ([test-in-roblox-cloud.js#L280](https://github.com/white-dragon-core/test-cloud-testez/blob/182b40d4ee2cd7e3bfa938902dc464ce10e81284/scripts/test-in-roblox-cloud.js#L280)) | TestEZ, bundled |
@@ -231,8 +231,8 @@ Two notices are false matches: crater's README speaks of packages' "deprecated v
 
 ## So
 
-- **`rivet place` keeps Rojo's tree.** It built through the Rojo stand-in when this was read, and Argon agrees with Rojo line for line on 3,208 Instances. Since PR 40 `rivet` writes the place itself, in the same tree: the server's scripts in `ServerScriptService.Rivet`, the client's in `StarterPlayer.StarterPlayerScripts.Rivet`. Fuse's `RunContext` scripts would run in places a Rojo-built game's scripts don't; Rivet should not copy that.
+- **`anvil place` keeps Rojo's tree.** It built through the Rojo stand-in when this was read, and Argon agrees with Rojo line for line on 3,208 Instances. Since PR 40 `anvil` writes the place itself, in the same tree: the server's scripts in `ServerScriptService.Anvil`, the client's in `StarterPlayer.StarterPlayerScripts.Anvil`. Fuse's `RunContext` scripts would run in places a Rojo-built game's scripts don't; Anvil should not copy that.
 - **Build time is not a reason to own the build.** All three tools take under a fifth of a second for 266,874 lines. The reason is pain 35 itself: one command, from source, with no tool to install.
-- **`rivet fmt` should meet larvae's bar:** refuse rather than drop a comment, never move a line, and give the same result on a second run. The check used here (same bytecode before and after) would also fit `rivet fmt`: the Luau built from a Rivet file before and after formatting should be the same.
-- **`rivet test` on Roblox keeps running in the place as it is.** The two Open Cloud test runners upload a new version of the place on every run; ours saves nothing, and the owner's test place stays as they left it.
-- **Sync is plan step 8's.** Every sync tool above needs Studio and a plugin, and they disagree on which side is the truth. From PR 40, `rivet dev` wrote into `build/studio/` for Script Sync; on 2026-12-15 the owner found Script Sync too limited and too much to set up, and Rivet got its own plugin, which connects by itself ([sync.md](sync.md), decisions.md 2026-12-15).
+- **`anvil fmt` should meet larvae's bar:** refuse rather than drop a comment, never move a line, and give the same result on a second run. The check used here (same bytecode before and after) would also fit `anvil fmt`: the Luau built from an Anvil file before and after formatting should be the same.
+- **`anvil test` on Roblox keeps running in the place as it is.** The two Open Cloud test runners upload a new version of the place on every run; ours saves nothing, and the owner's test place stays as they left it.
+- **Sync is plan step 8's.** Every sync tool above needs Studio and a plugin, and they disagree on which side is the truth. From PR 40, `anvil dev` wrote into `build/studio/` for Script Sync; on 2026-12-15 the owner found Script Sync too limited and too much to set up, and Anvil got its own plugin, which connects by itself ([sync.md](sync.md), decisions.md 2026-12-15).

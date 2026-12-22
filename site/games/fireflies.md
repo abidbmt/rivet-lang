@@ -3,9 +3,9 @@
 A meadow at night, and fireflies drifting over it in three colours. Swing your net to catch one, worth double in a jar of its colour, and catch the most in 90 seconds. Every control is written once and works with a keyboard and mouse, a gamepad and a phone's touch buttons; the hints show each device's own key, and the screen grows on a TV and shrinks on a phone.
 
 ## beside: The controls, for every device
-rivet: round.rivet "pub input struct Net"
+anvil: round.av "pub input struct Net"
 
-One declaration. Rivet makes Roblox's input actions from it on each client, a touch button for each, and the remote that sends each press to the server, which checks it. By hand, the same takes the actions and their bindings on the client, the touch buttons, the remote and the server's checks:
+One declaration. Anvil makes Roblox's input actions from it on each client, a touch button for each, and the remote that sends each press to the server, which checks it. By hand, the same takes the actions and their bindings on the client, the touch buttons, the remote and the server's checks:
 
 ```luau
 -- Client: Controls.client.luau
@@ -123,9 +123,9 @@ return Controls
 ```
 
 ## beside: A screen that fits the device
-rivet: screen.rivet "client fn scale"
+anvil: screen.av "client fn scale"
 
-The scale follows the display: Rivet sets it again when Roblox's `ViewportDisplaySize` changes, as it does when a `var` changes. By hand, each property that reads it needs its own signal:
+The scale follows the display: Anvil sets it again when Roblox's `ViewportDisplaySize` changes, as it does when a `var` changes. By hand, each property that reads it needs its own signal:
 
 ```luau
 local GuiService = game:GetService("GuiService")
@@ -152,9 +152,9 @@ end)
 ```
 
 ## beside: A test that presses with every device
-rivet: round.rivet "a swing catches the nearest firefly"
+anvil: round.av "a swing catches the nearest firefly"
 
-The test runs off Roblox on Rivet's stand-in server: `press` sets each action bound to that key as Roblox would, and sends it as the player's client does, through the server's checks. By hand, input runs only with a player at the keys, so it is tested by playing, once per device.
+The test runs off Roblox on Anvil's stand-in server: `press` sets each action bound to that key as Roblox would, and sends it as the player's client does, through the server's checks. By hand, input runs only with a player at the keys, so it is tested by playing, once per device.
 
 ```luau
 -- By hand: no test. In Studio, Test > Start with the Device Emulator, once with a mouse,
@@ -162,16 +162,16 @@ The test runs off Roblox on Rivet's stand-in server: `press` sets each action bo
 ```
 
 ## slip: A control with no gamepad button
-round.rivet: `    @keys(.Q, .ButtonY, touch: "Jar")` → `    @keys(.Q, touch: "Jar")`
+round.av: `    @keys(.Q, .ButtonY, touch: "Jar")` → `    @keys(.Q, touch: "Jar")`
 
 In Luau, the jar is missing on a gamepad and on a console, and nothing says so until a player there tries.
 
 ## slip: A test that presses a key the server doesn't hear
-round.rivet: `    press(bo, .ButtonY)` → `    press(bo, .ButtonX)`
+round.av: `    press(bo, .ButtonY)` → `    press(bo, .ButtonX)`
 
 In Luau, a test standing in for input names a key with nothing bound to it, does nothing, and fails on what it expected, or passes by chance.
 
 ## slip: A stick read as a button
-round.rivet: `    swing: bool` → `    swing: Vector2`
+round.av: `    swing: bool` → `    swing: Vector2`
 
 In Luau, a Direction2D action bound to a single key or trigger never moves, and the net never swings.

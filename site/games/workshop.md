@@ -3,7 +3,7 @@
 Strike the anvil for gears, hire helpers who make gears for you, sharpen the hammer, and climb the board. The screen follows the saved workshop with no line that sets a property after a change.
 
 ## beside: A shop row that keeps itself up to date
-rivet: main.rivet "client fn shop_row"
+anvil: main.av "client fn shop_row"
 
 An Instance's children go in a block after it. A property that reads something that changes, such as `have(helper)` or `Workshop.mine.gears`, follows it: when the server sends the workshop, the row's count, price and colour change with it. By hand, the row is built in one place and set again in another, after every change.
 
@@ -72,16 +72,16 @@ end)
 ```
 
 ## slip: The client changes what the server saves
-main.rivet: `            hire(helper)` → `            Workshop.mine.gears -= cost(helper)`
+main.av: `            hire(helper)` → `            Workshop.mine.gears -= cost(helper)`
 
 In Luau, the client's copy changes, the server's doesn't, and the screen shows gears the player doesn't have until the next send.
 
 ## slip: A typo in a name
-main.rivet: `Text: "+{helper.gives()} gears a second",` → `Text: "+{helpr.gives()} gears a second",`
+main.av: `Text: "+{helper.gives()} gears a second",` → `Text: "+{helpr.gives()} gears a second",`
 
 In Luau, `helpr` is a global that reads `nil`, and the shop stops when it is first drawn.
 
 ## slip: A helper's name sent where a helper is wanted
-main.rivet: `            hire(helper)` → `            hire(helper.name())`
+main.av: `            hire(helper)` → `            hire(helper.name())`
 
 In Luau, the server gets "Steam engine" where it checks for "Engine", and drops that hire with no word.

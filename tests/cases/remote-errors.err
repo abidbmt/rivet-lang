@@ -1,90 +1,90 @@
-remote-errors.rivet:5:18: error[remote]: a server remote's first value is the player who called it
+remote-errors.av:5:18: error[remote]: a server remote's first value is the player who called it
   5 | server remote fn no_player(n: int) {
     |                  ^^^^^^^^^
    help: `server remote fn no_player(player: Player, ...)`
-remote-errors.rivet:22:5: error[no-name]: no name `tell` here
+remote-errors.av:22:5: error[no-name]: no name `tell` here
   22 |     tell(1)
      |     ^^^^
-remote-errors.rivet:26:5: error[save]: `coins` needs a default: a new player starts with it
+remote-errors.av:26:5: error[save]: `coins` needs a default: a new player starts with it
   26 |     coins: int
      |     ^^^^^
     help: `coins: int = 0`
-remote-errors.rivet:31:5: error[side]: `client` goes at the top level of the file
+remote-errors.av:31:5: error[side]: `client` goes at the top level of the file
   31 |     client let x = 1
      |     ^^^^^^
-remote-errors.rivet:34:1: error[remote]: `@limit` goes before a `server remote fn`
+remote-errors.av:34:1: error[remote]: `@limit` goes before a `server remote fn`
   34 | @limit(per_second: 4)
      | ^^^^^^^^^^^^^^^^^^^^^
     help: it limits what each player sends it: how often, and how long its strings are
-remote-errors.rivet:39:20: error[remote]: `per_second` is a number above 0, written out
+remote-errors.av:39:20: error[remote]: `per_second` is a number above 0, written out
   39 | @limit(per_second: 0)
      |                    ^
     help: `@limit(per_second: 4)`, or `0.5` for one call every two seconds
-remote-errors.rivet:44:1: error[remote]: `@limit` takes how many calls a second, or a string's most characters
+remote-errors.av:44:1: error[remote]: `@limit` takes how many calls a second, or a string's most characters
   44 | @limit(4)
      | ^^^^^^^^^
     help: `@limit(per_second: 4)`, or `@limit(text: 500)` for a value `text`
-remote-errors.rivet:50:1: error[remote]: a remote takes one `@limit`
+remote-errors.av:50:1: error[remote]: a remote takes one `@limit`
   50 | @limit(per_second: 3)
      | ^^^^^^^^^^^^^^^^^^^^^
-remote-errors.rivet:55:23: error[values]: `misnamed` has no value named `nme`
+remote-errors.av:55:23: error[values]: `misnamed` has no value named `nme`
   55 | @limit(per_second: 2, nme: 20)
      |                       ^^^
     help: `@limit` takes `per_second`, and the most characters of a string or items of a list the remote is sent
-remote-errors.rivet:60:8: error[remote]: `@limit(count: n)` is the most characters a string may hold, or items a list or map; `count` is int
+remote-errors.av:60:8: error[remote]: `@limit(count: n)` is the most characters a string may hold, or items a list or map; `count` is int
   60 | @limit(count: 5, name: 0, per_second: 1, per_second: 2)
      |        ^^^^^
-remote-errors.rivet:60:24: error[remote]: `name` takes a whole number of characters, from 1 to 1,000,000, written out
+remote-errors.av:60:24: error[remote]: `name` takes a whole number of characters, from 1 to 1,000,000, written out
   60 | @limit(count: 5, name: 0, per_second: 1, per_second: 2)
      |                        ^
     help: `@limit(name: 500)`
-remote-errors.rivet:60:42: error[remote]: `@limit` names `per_second` once
+remote-errors.av:60:42: error[remote]: `@limit` names `per_second` once
   60 | @limit(count: 5, name: 0, per_second: 1, per_second: 2)
      |                                          ^^^^^^^^^^
-remote-errors.rivet:65:14: error[remote]: `name` takes a whole number of characters, from 1 to 1,000,000, written out
+remote-errors.av:65:14: error[remote]: `name` takes a whole number of characters, from 1 to 1,000,000, written out
   65 | @limit(name: 20.5)
      |              ^^^^
     help: `@limit(name: 500)`
-remote-errors.rivet:70:1: error[remote]: `@limit` takes how many calls a second, or a string's most characters
+remote-errors.av:70:1: error[remote]: `@limit` takes how many calls a second, or a string's most characters
   70 | @limit()
      | ^^^^^^^^
     help: `@limit(per_second: 4)`, or `@limit(text: 500)` for a value `text`
-remote-errors.rivet:75:46: error[remote]: a client sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `progress` is Progress
+remote-errors.av:75:46: error[remote]: a client sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `progress` is Progress
   75 | server remote fn sends_saved(player: Player, progress: Progress, by_number: [int: string]) {
      |                                              ^^^^^^^^
     help: `Progress` is saved, so only the server makes one: send the values it should change
-remote-errors.rivet:75:66: error[remote]: a client sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `by_number` is [int: string]
+remote-errors.av:75:66: error[remote]: a client sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `by_number` is [int: string]
   75 | server remote fn sends_saved(player: Player, progress: Progress, by_number: [int: string]) {
      |                                                                  ^^^^^^^^^
     help: a map a client sends is keyed by strings, or by an enum whose cases hold nothing
-remote-errors.rivet:79:14: error[remote]: `many` takes a whole number of items, from 1 to 1,000,000, written out
+remote-errors.av:79:14: error[remote]: `many` takes a whole number of items, from 1 to 1,000,000, written out
   79 | @limit(many: 0, kinds: 5000000)
      |              ^
     help: `@limit(many: 500)`
-remote-errors.rivet:79:24: error[remote]: `kinds` takes a whole number of items, from 1 to 1,000,000, written out
+remote-errors.av:79:24: error[remote]: `kinds` takes a whole number of items, from 1 to 1,000,000, written out
   79 | @limit(many: 0, kinds: 5000000)
      |                        ^^^^^^^
     help: `@limit(kinds: 500)`
-remote-errors.rivet:84:1: error[remote]: `@latest` goes before a `client remote fn`
+remote-errors.av:84:1: error[remote]: `@latest` goes before a `client remote fn`
   84 | @latest
      | ^^^^^^^
     help: the server sends it unreliably, for state where only the newest value matters
-remote-errors.rivet:89:1: error[remote]: `@latest` takes nothing
+remote-errors.av:89:1: error[remote]: `@latest` takes nothing
   89 | @latest(2)
      | ^^^^^^^^^^
     help: write `@latest` alone before the `client remote fn`
-remote-errors.rivet:95:1: error[remote]: a remote takes one `@latest`
+remote-errors.av:95:1: error[remote]: a remote takes one `@latest`
   95 | @latest
      | ^^^^^^^
-remote-errors.rivet:100:1: error[remote]: `too_big` packs into at least 1,010 bytes a call, past the 997 an unreliable message holds
+remote-errors.av:100:1: error[remote]: `too_big` packs into at least 1,010 bytes a call, past the 997 an unreliable message holds
   100 | @latest
       | ^^^^^^^
      help: send fewer values, or leave out `@latest` to send it reliably
-remote-errors.rivet:106:1: error[remote]: `@limit` goes before a `server remote fn`
+remote-errors.av:106:1: error[remote]: `@limit` goes before a `server remote fn`
   106 | @limit(per_second: 2)
       | ^^^^^^^^^^^^^^^^^^^^^
      help: it limits what each player sends it: how often, and how long its strings are
-remote-errors.rivet:116:1: error[remote]: `poses` packs into at least 1,031 bytes a call, past the 997 an unreliable message holds
+remote-errors.av:116:1: error[remote]: `poses` packs into at least 1,031 bytes a call, past the 997 an unreliable message holds
   116 | @latest
       | ^^^^^^^
      help: send fewer values, or leave out `@latest` to send it reliably

@@ -1,8 +1,8 @@
-2026-12-15  `rivet convert` checks a Luau `::` cast once, writes a list of connections as a `Lifetime`, and drops a test that never changes
+2026-12-15  `anvil convert` checks a Luau `::` cast once, writes a list of connections as a `Lifetime`, and drops a test that never changes
   before:  kept place/StarterPlayer/StarterPlayerScripts/Modules/ClientCoinAnimator.luau as Luau:
-           client_coin_animator.rivet:53: expected BasePart, and this is BasePart?
+           client_coin_animator.av:53: expected BasePart, and this is BasePart?
 
-           -- the Rivet it could not finish
+           -- the Anvil it could not finish
            pub client fn on_coin_removed(coin: BasePart?) {
                if let data = active_coins[coin] {
                    if true {
@@ -52,7 +52,7 @@
            }
 
            -- 0 of 13 files kept as Luau
-  why:     the brief "The last file `rivet convert` keeps as Luau". Luau's `x :: C` says `x` is a `C`; the converter
+  why:     the brief "The last file `anvil convert` keeps as Luau". Luau's `x :: C` says `x` is a `C`; the converter
            typed it `C?`, so the function it went to took `BasePart?` and every use failed to check. Now a cast is a
            `C` and is checked where it is: `as? C ?? return` in a function that gives back nothing (a handler's
            `return` skips that call, as the module's own `if not coin:IsA("BasePart") then return end` did), `??
@@ -67,7 +67,7 @@
            `.end()` too. For `on` to take the tag signals, tools/roblox-api.py types `GetInstanceAddedSignal` and
            `GetInstanceRemovedSignal` as `event(Instance)`: the docs (creator-docs f1ece7cb) give them as
            `RBXScriptSignal`, and their sample "Deadly Bricks using CollectionService" connects
-           `onInstanceAdded(object)` and `onInstanceRemoved(object)`, each given the Instance, as Rivet's tag structs
+           `onInstanceAdded(object)` and `onInstanceRemoved(object)`, each given the Instance, as Anvil's tag structs
            already read them on Roblox. Since a tag read by hand now checks, it warns as the other Luau habits do:
            `GetTagged` and `GetInstanceAddedSignal` name a `tag struct` (`tag_by_hand`), as docs/style.md's "Tagged
            things" says. A test that never changes is dropped: `if data.part` of a field never `nil` runs its block

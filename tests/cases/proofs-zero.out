@@ -1,6 +1,6 @@
 5
-proofs-zero.rivet:10: an int // by 0
+proofs-zero.av:10: an int // by 0
 stacktrace:
 [C] function error
-Rivet's own Luau function rivet_nonzero
-proofs-zero.rivet:10
+Anvil's own Luau function anvil_nonzero
+proofs-zero.av:10

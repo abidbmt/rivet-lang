@@ -1,7 +1,7 @@
 // STAND-IN for VS Code, for the two rename extensions in research/bench/rename.py: RePath and Luix.
 // Each extension's TypeScript is compiled file by file with the TypeScript the bench installs, and
 // its `require("vscode")` gets the few calls below, which read and write the project's files as
-// VS Code would. Nothing here shapes Rivet.
+// VS Code would. Nothing here shapes Anvil.
 //   node rename-vscode.js repath <extension src> <typescript> <project> <old file> <new file>
 //   node rename-vscode.js luix <extension src> <typescript> <file> <line> <character> <new name>
 // The extensions' own dependencies (RePath's `ignore`) come from NODE_PATH, which the bench sets.

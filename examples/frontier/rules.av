@@ -1,0 +1,621 @@
+-- What every unit, building and research is, costs and does. Times are in steps of a tenth of a second,
+-- distances in steps of 1/64 stud (numbers.av).
+
+use numbers.{FINE}
+
+pub let POP_MOST = 200
+pub let CARRY = 10
+pub let QUEUE_MOST = 5
+pub let WORK_DONE = 1000   -- a worker's work for one resource
+pub let ARROW_SPEED = 160  -- steps a step: 25 studs a second
+
+pub enum Res {
+    Food
+    Wood
+    Gold
+    Stone
+
+    fn name(self) -> string {
+        match self {
+            Food => "food"
+            Wood => "wood"
+            Gold => "gold"
+            Stone => "stone"
+        }
+    }
+}
+
+pub value struct Cost {
+    food: int = 0
+    wood: int = 0
+    gold: int = 0
+    stone: int = 0
+
+    fn +(self, other: Cost) -> Cost {
+        Cost(
+            food: self.food + other.food,
+            wood: self.wood + other.wood,
+            gold: self.gold + other.gold,
+            stone: self.stone + other.stone,
+        )
+    }
+
+    fn of(self, res: Res) -> int {
+        match res {
+            Food => self.food
+            Wood => self.wood
+            Gold => self.gold
+            Stone => self.stone
+        }
+    }
+
+    fn text(self) -> string {
+        let parts: [string] = []
+
+        for res in Res.cases {
+            if self.of(res) > 0 {
+                parts.push("{self.of(res)} {res.name()}")
+            }
+        }
+
+        parts.join(", ")
+    }
+}
+
+-- What a side holds.
+pub struct Stock {
+    food: int = 200
+    wood: int = 200
+    gold: int = 100
+    stone: int = 200
+
+    fn has(self, cost: Cost) -> bool {
+        self.food >= cost.food and self.wood >= cost.wood and self.gold >= cost.gold and self.stone >= cost.stone
+    }
+
+    fn pay(self, cost: Cost) {
+        self.food -= cost.food
+        self.wood -= cost.wood
+        self.gold -= cost.gold
+        self.stone -= cost.stone
+    }
+
+    fn refund(self, cost: Cost) {
+        self.food += cost.food
+        self.wood += cost.wood
+        self.gold += cost.gold
+        self.stone += cost.stone
+    }
+
+    fn add(self, res: Res, amount: int) {
+        match res {
+            Food => self.food += amount
+            Wood => self.wood += amount
+            Gold => self.gold += amount
+            Stone => self.stone += amount
+        }
+    }
+}
+
+pub enum Kind {
+    Worker
+    Scout
+    Spearman
+    Swordsman
+    Archer
+    Knight
+    Ram
+
+    fn name(self) -> string {
+        match self {
+            Worker => "Worker"
+            Scout => "Scout"
+            Spearman => "Spearman"
+            Swordsman => "Swordsman"
+            Archer => "Archer"
+            Knight => "Knight"
+            Ram => "Ram"
+        }
+    }
+
+    fn health(self) -> int {
+        match self {
+            Worker => 25
+            Scout => 45
+            Spearman => 45
+            Swordsman => 60
+            Archer => 30
+            Knight => 100
+            Ram => 175
+        }
+    }
+
+    fn attack(self) -> int {
+        match self {
+            Worker | Scout | Spearman => 3
+            Swordsman => 9
+            Archer => 4
+            Knight => 10
+            Ram => 2
+        }
+    }
+
+    fn melee_armor(self) -> int {
+        match self {
+            Worker | Spearman | Archer | Scout => 0
+            Swordsman => 1
+            Knight => 2
+            Ram => -5
+        }
+    }
+
+    fn pierce_armor(self) -> int {
+        match self {
+            Spearman | Archer => 0
+            Worker | Swordsman => 1
+            Scout | Knight => 2
+            Ram => 180
+        }
+    }
+
+    -- How far it reaches past its own edge and its target's, in steps.
+    fn reach(self) -> int {
+        match self {
+            Archer => 5 * FINE
+            _ => FINE // 8
+        }
+    }
+
+    fn ranged(self) -> bool {
+        self == .Archer
+    }
+
+    -- How far it sees, in cells.
+    fn sight(self) -> int {
+        match self {
+            Scout => 8
+            Archer => 6
+            Ram => 3
+            _ => 4
+        }
+    }
+
+    -- Steps a step: a worker walks 4 studs a second.
+    fn speed(self) -> int {
+        match self {
+            Worker | Spearman => 26
+            Swordsman => 23
+            Archer => 25
+            Scout => 45
+            Knight => 38
+            Ram => 13
+        }
+    }
+
+    -- Steps between two blows.
+    fn reload(self) -> int {
+        match self {
+            Worker | Scout | Swordsman | Archer => 20
+            Spearman => 30
+            Knight => 18
+            Ram => 50
+        }
+    }
+
+    -- How wide it stands, in steps from its middle.
+    fn radius(self) -> int {
+        match self {
+            Knight | Scout => 120
+            Ram => 150
+            _ => 90
+        }
+    }
+
+    fn cavalry(self) -> bool {
+        self == .Knight or self == .Scout
+    }
+
+    fn army(self) -> bool {
+        self != .Worker
+    }
+
+    fn cost(self) -> Cost {
+        match self {
+            Worker => Cost(food: 50)
+            Scout => Cost(food: 80)
+            Spearman => Cost(food: 35, wood: 25)
+            Swordsman => Cost(food: 60, gold: 20)
+            Archer => Cost(wood: 25, gold: 45)
+            Knight => Cost(food: 60, gold: 75)
+            Ram => Cost(wood: 160, gold: 75)
+        }
+    }
+
+    fn train_steps(self) -> int {
+        match self {
+            Worker => 250
+            Scout => 300
+            Spearman => 220
+            Swordsman => 210
+            Archer => 350
+            Knight => 300
+            Ram => 360
+        }
+    }
+
+    -- What it does past its attack to another kind: spearmen to cavalry, archers to spearmen, knights to archers.
+    fn bonus_to(self, other: Kind) -> int {
+        match self {
+            Spearman => if other.cavalry() { 15 } else { 0 }
+            Archer => if other == .Spearman { 3 } else { 0 }
+            Knight => if other == .Archer { 4 } else { 0 }
+            _ => 0
+        }
+    }
+
+    -- What it does past its attack to a building.
+    fn bonus_to_buildings(self) -> int {
+        match self {
+            Ram => 123
+            Swordsman => 4
+            _ => 0
+        }
+    }
+
+    fn key(self) -> string {
+        match self {
+            Worker => "Q"
+            Scout => "W"
+            Spearman => "Q"
+            Swordsman => "W"
+            Archer => "Q"
+            Knight => "E"
+            Ram => "Q"
+        }
+    }
+}
+
+pub enum Build {
+    TownCenter
+    House
+    LumberCamp
+    MiningCamp
+    Mill
+    Farm
+    Barracks
+    Range
+    Stable
+    Workshop
+    Blacksmith
+    Tower
+    Wall
+
+    fn name(self) -> string {
+        match self {
+            TownCenter => "Town Center"
+            House => "House"
+            LumberCamp => "Lumber Camp"
+            MiningCamp => "Mining Camp"
+            Mill => "Mill"
+            Farm => "Farm"
+            Barracks => "Barracks"
+            Range => "Archery Range"
+            Stable => "Stable"
+            Workshop => "Siege Workshop"
+            Blacksmith => "Blacksmith"
+            Tower => "Tower"
+            Wall => "Wall"
+        }
+    }
+
+    -- Cells a side.
+    fn size(self) -> int {
+        match self {
+            TownCenter => 4
+            House | LumberCamp | MiningCamp | Mill => 2
+            Farm | Barracks | Range | Stable | Workshop | Blacksmith => 3
+            Tower | Wall => 1
+        }
+    }
+
+    fn health(self) -> int {
+        match self {
+            TownCenter => 2400
+            House => 550
+            LumberCamp | MiningCamp | Mill => 600
+            Farm => 480
+            Barracks | Range | Stable | Workshop | Blacksmith => 1200
+            Tower => 1020
+            Wall => 900
+        }
+    }
+
+    fn cost(self) -> Cost {
+        match self {
+            TownCenter => Cost(wood: 275, stone: 100)
+            House => Cost(wood: 25)
+            LumberCamp | MiningCamp | Mill => Cost(wood: 100)
+            Farm => Cost(wood: 60)
+            Barracks | Range | Stable => Cost(wood: 175)
+            Workshop => Cost(wood: 200)
+            Blacksmith => Cost(wood: 150)
+            Tower => Cost(wood: 25, stone: 125)
+            Wall => Cost(stone: 5)
+        }
+    }
+
+    fn build_steps(self) -> int {
+        match self {
+            TownCenter => 1500
+            House => 250
+            LumberCamp | MiningCamp | Mill => 350
+            Farm => 150
+            Barracks | Range | Stable | Workshop => 500
+            Blacksmith => 400
+            Tower => 800
+            Wall => 60
+        }
+    }
+
+    -- Room for units it gives its side.
+    fn room(self) -> int {
+        match self {
+            TownCenter | House => 5
+            _ => 0
+        }
+    }
+
+    -- Whether workers may bring it this resource.
+    fn takes(self, res: Res) -> bool {
+        match self {
+            TownCenter => true
+            LumberCamp => res == .Wood
+            MiningCamp => res == .Gold or res == .Stone
+            Mill => res == .Food
+            _ => false
+        }
+    }
+
+    fn trains(self) -> [Kind] {
+        match self {
+            TownCenter => [.Worker]
+            Barracks => [.Spearman, .Swordsman]
+            Range => [.Archer]
+            Stable => [.Scout, .Knight]
+            Workshop => [.Ram]
+            _ => []
+        }
+    }
+
+    fn researches(self) -> [Tech] {
+        match self {
+            TownCenter => [.Tools, .Baskets]
+            Blacksmith => [.Forging, .IronCasting, .Fletching, .Bodkin, .Scale, .ChainMail]
+            _ => []
+        }
+    }
+
+    fn sight(self) -> int {
+        match self {
+            TownCenter => 8
+            Tower => 9
+            Wall | Farm => 2
+            _ => 4
+        }
+    }
+
+    -- A farm is walked over; everything else stands in the way.
+    fn blocks(self) -> bool {
+        self != .Farm
+    }
+
+    -- Arrows a tower shoots: its attack, reach in steps, and steps between shots.
+    fn shoots(self) -> bool {
+        self == .Tower
+    }
+
+    fn pierce_armor(self) -> int {
+        match self {
+            Wall => 8
+            Tower => 7
+            _ => 7
+        }
+    }
+
+    fn melee_armor(self) -> int {
+        match self {
+            Wall | Tower => 1
+            _ => 1
+        }
+    }
+
+    -- What a worker needs before it may place one: only one town center comes free.
+    fn key(self) -> string {
+        match self {
+            TownCenter => "T"
+            House => "Q"
+            LumberCamp => "W"
+            MiningCamp => "E"
+            Mill => "R"
+            Farm => "F"
+            Barracks => "A"
+            Range => "S"
+            Stable => "D"
+            Workshop => "G"
+            Blacksmith => "Z"
+            Tower => "X"
+            Wall => "C"
+        }
+    }
+}
+
+pub let TOWER_ATTACK = 5
+pub let TOWER_REACH = 8 * FINE
+pub let TOWER_RELOAD = 20
+pub let FARM_FOOD = 175
+
+pub enum Tech {
+    Tools
+    Baskets
+    Forging
+    IronCasting
+    Fletching
+    Bodkin
+    Scale
+    ChainMail
+
+    fn name(self) -> string {
+        match self {
+            Tools => "Tools"
+            Baskets => "Baskets"
+            Forging => "Forging"
+            IronCasting => "Iron Casting"
+            Fletching => "Fletching"
+            Bodkin => "Bodkin Arrows"
+            Scale => "Scale Armor"
+            ChainMail => "Chain Mail"
+        }
+    }
+
+    fn says(self) -> string {
+        match self {
+            Tools => "workers gather a quarter faster"
+            Baskets => "workers carry 5 more"
+            Forging | IronCasting => "+1 melee attack"
+            Fletching | Bodkin => "+1 arrow attack, for towers too"
+            Scale | ChainMail => "+1 armor"
+        }
+    }
+
+    -- The research it needs first.
+    fn after(self) -> Tech? {
+        match self {
+            IronCasting => .Forging
+            Bodkin => .Fletching
+            ChainMail => .Scale
+            _ => nil
+        }
+    }
+
+    fn cost(self) -> Cost {
+        match self {
+            Tools => Cost(food: 100, wood: 50)
+            Baskets => Cost(food: 75, wood: 75)
+            Forging | Fletching => Cost(food: 100, gold: 50)
+            Scale => Cost(food: 100)
+            IronCasting | Bodkin | ChainMail => Cost(food: 200, gold: 120)
+        }
+    }
+
+    fn steps(self) -> int {
+        match self {
+            Tools | Baskets => 300
+            Forging | Fletching | Scale => 400
+            IronCasting | Bodkin | ChainMail => 600
+        }
+    }
+
+    fn key(self) -> string {
+        match self {
+            Tools => "A"
+            Baskets => "S"
+            Forging => "Q"
+            IronCasting => "Q"
+            Fletching => "W"
+            Bodkin => "W"
+            Scale => "E"
+            ChainMail => "E"
+        }
+    }
+}
+
+-- What a side's research adds.
+pub struct Learned {
+    done: Set[Tech] = Set([])
+
+    fn melee(self) -> int {
+        (if self.done.has(.Forging) { 1 } else { 0 }) + (if self.done.has(.IronCasting) { 1 } else { 0 })
+    }
+
+    fn arrows(self) -> int {
+        (if self.done.has(.Fletching) { 1 } else { 0 }) + (if self.done.has(.Bodkin) { 1 } else { 0 })
+    }
+
+    fn armor(self) -> int {
+        (if self.done.has(.Scale) { 1 } else { 0 }) + (if self.done.has(.ChainMail) { 1 } else { 0 })
+    }
+
+    fn work(self) -> int {
+        if self.done.has(.Tools) { 63 } else { 50 }
+    }
+
+    fn carry(self) -> int {
+        if self.done.has(.Baskets) { CARRY + 5 } else { CARRY }
+    }
+
+    fn can(self, tech: Tech) -> bool {
+        if self.done.has(tech) {
+            return false
+        }
+
+        if let first = tech.after() {
+            self.done.has(first)
+        } else {
+            true
+        }
+    }
+}
+
+-- A blow from one unit to another: never less than 1.
+pub fn blow(by: Kind, by_learned: Learned, to: Kind, to_learned: Learned) -> int {
+    let attack = by.attack() + by.bonus_to(to) + (if by.ranged() { by_learned.arrows() } else { by_learned.melee() })
+    let armor = (if by.ranged() { to.pierce_armor() } else { to.melee_armor() }) + to_learned.armor()
+    math.max(1, attack - armor)
+}
+
+-- A blow from a unit to a building.
+pub fn blow_to_building(by: Kind, by_learned: Learned, to: Build) -> int {
+    let attack = by.attack() + by.bonus_to_buildings() + (if by.ranged() { by_learned.arrows() } else { by_learned.melee() })
+    let armor = if by.ranged() { to.pierce_armor() } else { to.melee_armor() }
+    math.max(1, attack - armor)
+}
+
+-- A tower's arrow.
+pub fn tower_blow(learned: Learned, to: Kind, to_learned: Learned) -> int {
+    math.max(1, TOWER_ATTACK + learned.arrows() - to.pierce_armor() - to_learned.armor())
+}
+
+test("each counter beats what it should") {
+    let none = Learned()
+    expect(blow(.Spearman, none, .Knight, none) == 16)
+    expect(blow(.Knight, none, .Spearman, none) == 10)
+    expect(blow(.Archer, none, .Spearman, none) == 7)
+    expect(blow(.Knight, none, .Archer, none) == 14)
+    expect(blow(.Archer, none, .Knight, none) == 2)
+    expect(blow(.Archer, none, .Ram, none) == 1)
+    expect(blow_to_building(.Ram, none, .Barracks) == 124)
+    expect(blow_to_building(.Archer, none, .Barracks) == 1)
+}
+
+test("research adds once, and in order") {
+    let learned = Learned()
+    expect(learned.can(.Forging))
+    expect(not learned.can(.IronCasting))
+    learned.done.add(.Forging)
+    expect(not learned.can(.Forging))
+    expect(learned.can(.IronCasting))
+    expect(blow(.Swordsman, learned, .Spearman, Learned()) == 10)
+    expect(learned.carry() == CARRY)
+}
+
+test("a stock pays and refunds") {
+    let stock = Stock()
+    let cost = Kind.Knight.cost() + Kind.Archer.cost()
+    expect(not stock.has(cost))
+    expect(stock.has(Kind.Worker.cost()))
+    stock.pay(Build.House.cost())
+    expect(stock.wood == 175)
+    stock.refund(Build.House.cost())
+    expect(stock.wood == 200)
+    expect(cost.text() == "60 food, 25 wood, 120 gold")
+}

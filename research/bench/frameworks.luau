@@ -23,7 +23,7 @@ local function text(...)
 end
 local quiet = false
 warn = function(...) if not quiet then table.insert(said, "warn: " .. text(...)) end end
-local onPrint -- a Rivet program's prints are its trace, "init alpha"
+local onPrint -- an Anvil program's prints are its trace, "init alpha"
 print = function(...)
 	local s = text(...)
 	if string.find(s, "^bundle%-load ") then return out(s) end -- a record of what loads, for Roblox
@@ -137,14 +137,14 @@ define("by hand", {
 	end,
 })
 
--- Rivet's runs are Rivet programs (research/bench/frameworks-rivet), built by `rivet build` and
+-- Anvil's runs are Anvil programs (research/bench/frameworks-anvil), built by `anvil build` and
 -- run as the Luau it writes: a file's top level runs once, after the files it uses. The cycle
 -- trace does not build, so frameworks.sh shows what the compiler says instead.
-define("Rivet", {
-	rivet = true,
+define("Anvil", {
+	anvil = true,
 	nostart = true,
 	load = function() return nil end,
-	start = function(_, folder) require(P.Rivet[folder.Name]) end,
+	start = function(_, folder) require(P.Anvil[folder.Name]) end,
 })
 
 define("Knit", {
@@ -646,7 +646,7 @@ local function begin(a, mods)
 	end
 	run += 1
 	events, ready, inits, starts, said = {}, {}, 0, 0, {}
-	onPrint = a.rivet and function(line)
+	onPrint = a.anvil and function(line)
 		if string.find(line, "^init ") then inits += 1 end
 		if not counting then table.insert(events, line .. stamp()) end
 	end or nil
@@ -729,7 +729,7 @@ local function timeMany(a)
 	return spent, frames, need()
 end
 
--- ONLY names the frameworks to run, by commas; off Roblox "by hand" and Rivet run beside them. A
+-- ONLY names the frameworks to run, by commas; off Roblox "by hand" and Anvil run beside them. A
 -- bundle for Roblox, which takes no arguments, bakes ONLY in as __only, one framework per task.
 local ONLY, MODE = ...
 ONLY = if ONLY == nil or ONLY == "" then __only else ONLY
@@ -740,13 +740,13 @@ end
 local only = ONLY and string.split(ONLY, ",")
 local function chosen(a)
 	if not only then return true end
-	return table.find(only, a.name) ~= nil or (__standin and (a.name == "by hand" or a.name == "Rivet"))
+	return table.find(only, a.name) ~= nil or (__standin and (a.name == "by hand" or a.name == "Anvil"))
 end
 
 out("trace | framework | what ran | what it said | the start call")
 for _, trace in TRACES do
 	for _, a in FW do
-		if chosen(a) and not (a.rivet and trace.name == "cycle") then runTrace(a, trace) end
+		if chosen(a) and not (a.anvil and trace.name == "cycle") then runTrace(a, trace) end
 	end
 end
 local ROUNDS = 15

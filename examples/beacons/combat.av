@@ -1,0 +1,138 @@
+use rules.{Side, KILL_COINS, SHIELD_REACH, beacon_damage}
+use anvil.note.{tell}
+use anvil.hits.{players_near}
+use fighter.{Fighter}
+use arena.{Beacon, Relay, Soldier, relays_up}
+
+pub synced var red_kills = 0
+pub synced var blue_kills = 0
+
+-- The part in this match of a player who may have left.
+fn soldier(player: Player?) -> Soldier? {
+    Soldier.of(player ?? return nil)
+}
+
+-- A line of the kill feed: who took down whom, and with what.
+pub struct Fell {
+    by: string
+    who: string
+    with: string
+    side: Side
+}
+
+-- What each client shows of the feed: the last five lines, each for 8 seconds.
+pub struct Line {
+    fell: Fell
+    ends: number
+}
+
+pub client var feed: [Line] = []
+
+client remote fn fell(line: Fell) {
+    feed.push(Line(fell: line, ends: os.clock() + 8))
+
+    if feed.len() > 5 {
+        feed = feed[feed.len() - 4..feed.len()]
+    }
+
+    after(8.1) {
+        feed.retain(|l| l.ends > os.clock())
+    }
+}
+
+-- A player's character while it lives.
+pub fn body_of(player: Player) -> Character? {
+    let body = player.Character ?? return nil
+    if body.Humanoid.Health > 0 { body } else { nil }
+}
+
+-- Whether an enemy's shield stands between a shot of `side` and where it is.
+pub fn shielded(at: Vector3, side: Side) -> bool {
+    let now = os.clock()
+
+    for player in players_near(at, SHIELD_REACH) {
+        let soldier = Soldier.of(player) ?? continue
+
+        if soldier.side == side.other() and soldier.shield >= now {
+            return true
+        }
+    }
+
+    false
+}
+
+-- An enemy takes a hit: a takedown gives the side a point and its taker coins.
+pub fn hurt(player: Player, damage: int, by: Player?, with: string, side: Side) {
+    let humanoid = body_of(player)?.Humanoid ?? return
+    let fallen = Soldier.of(player) ?? return
+    let fell_now = humanoid.Health - damage <= 0
+    humanoid.TakeDamage(damage)
+
+    if let s = soldier(by) {
+        s.hurt += damage
+    }
+
+    if not fell_now {
+        return
+    }
+
+    fallen.deaths += 1
+
+    if let lost = Fighter.of(player) {
+        lost.deaths += 1
+    }
+
+    match side {
+        Red => red_kills += 1
+        Blue => blue_kills += 1
+    }
+
+    let taker = by ?? return
+
+    if let s = Soldier.of(taker) {
+        s.kills += 1
+    }
+
+    fell.all(Fell(by: taker.DisplayName, who: player.DisplayName, with: with, side: side))
+    let fighter = Fighter.of(taker) ?? return
+    fighter.kills += 1
+    fighter.coins += KILL_COINS
+    tell(taker, "You took down {player.DisplayName}: +{KILL_COINS} coins")
+}
+
+pub fn hit_beacon(beacon: Beacon, damage: int, by: Player?) {
+    if beacon.hp <= 0 {
+        return
+    }
+
+    let taken = math.min(beacon.hp, beacon_damage(damage, relays_up(beacon.side)))
+    beacon.hp -= taken
+
+    if let s = soldier(by) {
+        s.broke += taken
+    }
+}
+
+pub fn hit_relay(relay: Relay, damage: int, by: Player?) {
+    if relay.hp <= 0 {
+        return
+    }
+
+    let taken = math.min(relay.hp, damage)
+    relay.hp -= taken
+
+    if let s = soldier(by) {
+        s.broke += taken
+    }
+
+    if relay.hp <= 0 {
+        relay.Transparency = 0.85
+        relay.CanCollide = false
+    }
+}
+
+-- A new match: no side has taken anyone down yet.
+pub fn fresh_tallies() {
+    red_kills = 0
+    blue_kills = 0
+}

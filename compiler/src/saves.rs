@@ -4,7 +4,7 @@
 //! longer keeps is an error, since its saves would be lost with no word:
 //!
 //! ```toml
-//! # Written by rivet: ...
+//! # Written by anvil: ...
 //!
 //! [saves]
 //! Garden = "Yard"
@@ -22,7 +22,7 @@ use crate::packages::toml;
 use crate::source::{SourceFile, Span};
 use crate::typed::{Program, StructId};
 
-/// The file beside the game's `main.rivet` that keeps the stores.
+/// The file beside the game's `main.av` that keeps the stores.
 pub const LOCK: &str = "saves.lock";
 
 /// The stores the lock names, each with the saved struct that kept its
@@ -84,7 +84,7 @@ pub fn write(dir: &Path, stores: &[(String, String)]) -> Result<(), String> {
         }
     }
     let mut out = String::from(
-        "# Written by rivet: the data store each saved struct keeps its players' saves in. A build adds each new one; taken out, a store's saves are let go.\n\n[saves]\n",
+        "# Written by anvil: the data store each saved struct keeps its players' saves in. A build adds each new one; taken out, a store's saves are let go.\n\n[saves]\n",
     );
     for (store, name) in &sorted {
         out.push_str(&format!("{} = {}\n", toml::key(store), toml::quote(name)));

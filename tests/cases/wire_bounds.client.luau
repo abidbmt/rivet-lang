@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from wire_bounds.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from wire_bounds.av, the client's part, at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 381 36 386 37 394 38 398 36 399 0", {"wire_bounds.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 381 36 386 37 394 38 398 36 399 0", {"wire_bounds.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -171,17 +171,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -211,7 +211,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -221,10 +221,10 @@ if rivet_logs == nil then
 	}
 end
 
-local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
-local remote_moved = rivet_remotes:WaitForChild("moved")
-local rivet_readuint, rivet_readint
-local rivet_pack, rivet_unpack = {}, {}
+local anvil_remotes = game:GetService("ReplicatedStorage"):WaitForChild("AnvilRemotes")
+local remote_moved = anvil_remotes:WaitForChild("moved")
+local anvil_readuint, anvil_readint
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -349,9 +349,9 @@ do
 		return nil, at
 	end
 
-	rivet_readuint, rivet_readint = readuint, readint
+	anvil_readuint, anvil_readint = readuint, readint
 
-	@native function rivet_unpack.moved(b, x)
+	@native function anvil_unpack.moved(b, x)
 		local len, at = buffer.len(b), 0
 		local n1
 		n1, at = readuint(b, at, len)
@@ -378,22 +378,22 @@ do
 	end
 end
 
-@native local function moved(rivet_b: buffer, rivet_x)
-	local rivet_len, rivet_at = buffer.len(rivet_b), 0
-	local rivet_n
-	rivet_n, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
+@native local function moved(anvil_b: buffer, anvil_x)
+	local anvil_len, anvil_at = buffer.len(anvil_b), 0
+	local anvil_n
+	anvil_n, anvil_at = anvil_readuint(anvil_b, anvil_at, anvil_len)
 
-	for _ = 1, rivet_n do
-		local rivet_w1 = buffer.readu16(rivet_b, rivet_at)
-		local move_x = rivet_w1 % 2048
-		local move_act = rivet_w1 // 2048
-		local move_health = buffer.readu8(rivet_b, rivet_at + 2)
-		rivet_at += 3
+	for _ = 1, anvil_n do
+		local anvil_w1 = buffer.readu16(anvil_b, anvil_at)
+		local move_x = anvil_w1 % 2048
+		local move_act = anvil_w1 // 2048
+		local move_health = buffer.readu8(anvil_b, anvil_at + 2)
+		anvil_at += 3
 		local move_far
-		move_far, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
-		rivet_logs:Output("{move.x} {move.act} {move.health} {move.far}", { ["move.x"] = move_x, ["move.act"] = move_act, ["move.health"] = move_health, ["move.far"] = move_far })
+		move_far, anvil_at = anvil_readint(anvil_b, anvil_at, anvil_len)
+		anvil_logs:Output("{move.x} {move.act} {move.health} {move.far}", { ["move.x"] = move_x, ["move.act"] = move_act, ["move.health"] = move_health, ["move.far"] = move_far })
 	end
 end
 
-remote_moved.OnClientEvent:Connect(rivet_thread("remote `moved`", moved, true))
+remote_moved.OnClientEvent:Connect(anvil_thread("remote `moved`", moved, true))
 return nil

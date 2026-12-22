@@ -1,12 +1,12 @@
 Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
 == interpreted, -O2
-check | Vinum | load: /tmp/rivet-bench/screens/all.luau:122464: GetState is not a valid member of Internal
-check | ink | load: /tmp/rivet-bench/screens/all.luau:143426: attempt to index vector with 'Lerp'
-check | objecat (@rbxts) | shop: error: /tmp/rivet-bench/screens/all.luau:65641: Invalid ClassName: TextLabel
+check | Vinum | load: /tmp/anvil-bench/screens/all.luau:122464: GetState is not a valid member of Internal
+check | ink | load: /tmp/anvil-bench/screens/all.luau:143426: attempt to index vector with 'Lerp'
+check | objecat (@rbxts) | shop: error: /tmp/anvil-bench/screens/all.luau:65641: Invalid ClassName: TextLabel
 check | Min | price: price not updated
-check | jello | price: error: /tmp/rivet-bench/screens/all.luau:132683: [jello]: /tmp/rivet-bench/screens/all.luau:132683: [jello]: /tmp/rivet-bench/screens/all.luau:134342: attempt to index nil with 'FindFirstChildOfClass'
-check | jello | shop: error: /tmp/rivet-bench/screens/all.luau:132683: [jello]: /tmp/rivet-bench/screens/all.luau:132683: [jello]: /tmp/rivet-bench/screens/all.luau:134342: attempt to index nil with 'FindFirstChildOfClass'
-check | jello | coins: error: /tmp/rivet-bench/screens/all.luau:132683: [jello]: /tmp/rivet-bench/screens/all.luau:134342: attempt to index nil with 'FindFirstChildOfClass'
+check | jello | price: error: /tmp/anvil-bench/screens/all.luau:132683: [jello]: /tmp/anvil-bench/screens/all.luau:132683: [jello]: /tmp/anvil-bench/screens/all.luau:134342: attempt to index nil with 'FindFirstChildOfClass'
+check | jello | shop: error: /tmp/anvil-bench/screens/all.luau:132683: [jello]: /tmp/anvil-bench/screens/all.luau:132683: [jello]: /tmp/anvil-bench/screens/all.luau:134342: attempt to index nil with 'FindFirstChildOfClass'
+check | jello | coins: error: /tmp/anvil-bench/screens/all.luau:132683: [jello]: /tmp/anvil-bench/screens/all.luau:134342: attempt to index nil with 'FindFirstChildOfClass'
 check | hotfusion (@rbxts) | price: error: [Hotfusion] Unknown error: valueSetWasRemoved 
 screens, build and take down a shop of 50 rows | Chance | 2378.932 us
 screens, build and take down a shop of 50 rows | EgooE (iris-plasma) | 6857.292 us
@@ -15,7 +15,7 @@ screens, build and take down a shop of 50 rows | Fusion 0.3 | 3119.530 us
 screens, build and take down a shop of 50 rows | Iris | 2970.566 us
 screens, build and take down a shop of 50 rows | Min | 1512.078 us
 screens, build and take down a shop of 50 rows | Plasma | 8017.887 us
-screens, build and take down a shop of 50 rows | Rivet | 970.413 us
+screens, build and take down a shop of 50 rows | Anvil | 970.413 us
 screens, build and take down a shop of 50 rows | Seam | 960.400 us
 screens, build and take down a shop of 50 rows | Vide | 1395.193 us
 screens, build and take down a shop of 50 rows | Vide (littensy) | 1312.101 us
@@ -45,7 +45,7 @@ screens, one change of coins reaching its label | Min | 3.012 us
 screens, one change of coins reaching its label | Plasma | 5.727 us
 screens, one change of coins reaching its label | ReactiveTable | 1.161 us
 screens, one change of coins reaching its label | Reflex | 2.378 us
-screens, one change of coins reaching its label | Rivet | 0.736 us
+screens, one change of coins reaching its label | Anvil | 0.736 us
 screens, one change of coins reaching its label | RoPinia | 0.915 us
 screens, one change of coins reaching its label | Rokux (@rbxts) | 2.251 us
 screens, one change of coins reaching its label | Rotai | 1.346 us
@@ -77,7 +77,7 @@ screens, one price changing in a mounted shop of 50 | Fusion 0.2 (Dionysusnu) | 
 screens, one price changing in a mounted shop of 50 | Fusion 0.3 | 265.470 us
 screens, one price changing in a mounted shop of 50 | Iris | 292.045 us
 screens, one price changing in a mounted shop of 50 | Plasma | 975.767 us
-screens, one price changing in a mounted shop of 50 | Rivet | 63.535 us
+screens, one price changing in a mounted shop of 50 | Anvil | 63.535 us
 screens, one price changing in a mounted shop of 50 | Seam | 47.858 us
 screens, one price changing in a mounted shop of 50 | Vide | 6.028 us
 screens, one price changing in a mounted shop of 50 | Vide (littensy) | 6.642 us
@@ -94,7 +94,7 @@ screens, one frame of the mounted shop with nothing changed | Fusion 0.2 (Dionys
 screens, one frame of the mounted shop with nothing changed | Fusion 0.3 | 8.705 us
 screens, one frame of the mounted shop with nothing changed | Iris | 328.857 us
 screens, one frame of the mounted shop with nothing changed | Plasma | 882.242 us
-screens, one frame of the mounted shop with nothing changed | Rivet | 10.503 us
+screens, one frame of the mounted shop with nothing changed | Anvil | 10.503 us
 screens, one frame of the mounted shop with nothing changed | Seam | 8.514 us
 screens, one frame of the mounted shop with nothing changed | Vide | 8.538 us
 screens, one frame of the mounted shop with nothing changed | Vide (littensy) | 8.988 us
@@ -106,13 +106,13 @@ screens, one frame of the mounted shop with nothing changed | react-lua | 24.375
 screens, one frame of the mounted shop with nothing changed | solid (@rbxts) | 22.819 us
 screens, one frame of the mounted shop with nothing changed | yaruil (@rbxts) | 24.592 us
 == native, --codegen -O2
-check | Vinum | load: /tmp/rivet-bench/screens/all.luau:122464: GetState is not a valid member of Internal
-check | ink | load: /tmp/rivet-bench/screens/all.luau:143426: attempt to index vector with 'Lerp'
-check | objecat (@rbxts) | shop: error: /tmp/rivet-bench/screens/all.luau:65641: Invalid ClassName: TextLabel
+check | Vinum | load: /tmp/anvil-bench/screens/all.luau:122464: GetState is not a valid member of Internal
+check | ink | load: /tmp/anvil-bench/screens/all.luau:143426: attempt to index vector with 'Lerp'
+check | objecat (@rbxts) | shop: error: /tmp/anvil-bench/screens/all.luau:65641: Invalid ClassName: TextLabel
 check | Min | price: price not updated
-check | jello | price: error: /tmp/rivet-bench/screens/all.luau:132683: [jello]: /tmp/rivet-bench/screens/all.luau:132683: [jello]: /tmp/rivet-bench/screens/all.luau:134342: attempt to index nil with 'FindFirstChildOfClass'
-check | jello | shop: error: /tmp/rivet-bench/screens/all.luau:132683: [jello]: /tmp/rivet-bench/screens/all.luau:132683: [jello]: /tmp/rivet-bench/screens/all.luau:134342: attempt to index nil with 'FindFirstChildOfClass'
-check | jello | coins: error: /tmp/rivet-bench/screens/all.luau:132683: [jello]: /tmp/rivet-bench/screens/all.luau:134342: attempt to index nil with 'FindFirstChildOfClass'
+check | jello | price: error: /tmp/anvil-bench/screens/all.luau:132683: [jello]: /tmp/anvil-bench/screens/all.luau:132683: [jello]: /tmp/anvil-bench/screens/all.luau:134342: attempt to index nil with 'FindFirstChildOfClass'
+check | jello | shop: error: /tmp/anvil-bench/screens/all.luau:132683: [jello]: /tmp/anvil-bench/screens/all.luau:132683: [jello]: /tmp/anvil-bench/screens/all.luau:134342: attempt to index nil with 'FindFirstChildOfClass'
+check | jello | coins: error: /tmp/anvil-bench/screens/all.luau:132683: [jello]: /tmp/anvil-bench/screens/all.luau:134342: attempt to index nil with 'FindFirstChildOfClass'
 check | hotfusion (@rbxts) | price: error: [Hotfusion] Unknown error: valueSetWasRemoved 
 screens, build and take down a shop of 50 rows | Chance | 2683.156 us
 screens, build and take down a shop of 50 rows | EgooE (iris-plasma) | 6877.557 us
@@ -121,7 +121,7 @@ screens, build and take down a shop of 50 rows | Fusion 0.3 | 1921.330 us
 screens, build and take down a shop of 50 rows | Iris | 3161.715 us
 screens, build and take down a shop of 50 rows | Min | 1921.371 us
 screens, build and take down a shop of 50 rows | Plasma | 8359.376 us
-screens, build and take down a shop of 50 rows | Rivet | 1090.023 us
+screens, build and take down a shop of 50 rows | Anvil | 1090.023 us
 screens, build and take down a shop of 50 rows | Seam | 1018.881 us
 screens, build and take down a shop of 50 rows | Vide | 1584.165 us
 screens, build and take down a shop of 50 rows | Vide (littensy) | 1402.345 us
@@ -151,7 +151,7 @@ screens, one change of coins reaching its label | Min | 3.229 us
 screens, one change of coins reaching its label | Plasma | 6.126 us
 screens, one change of coins reaching its label | ReactiveTable | 1.181 us
 screens, one change of coins reaching its label | Reflex | 2.468 us
-screens, one change of coins reaching its label | Rivet | 0.795 us
+screens, one change of coins reaching its label | Anvil | 0.795 us
 screens, one change of coins reaching its label | RoPinia | 0.944 us
 screens, one change of coins reaching its label | Rokux (@rbxts) | 2.484 us
 screens, one change of coins reaching its label | Rotai | 1.352 us
@@ -183,7 +183,7 @@ screens, one price changing in a mounted shop of 50 | Fusion 0.2 (Dionysusnu) | 
 screens, one price changing in a mounted shop of 50 | Fusion 0.3 | 378.412 us
 screens, one price changing in a mounted shop of 50 | Iris | 325.681 us
 screens, one price changing in a mounted shop of 50 | Plasma | 1235.913 us
-screens, one price changing in a mounted shop of 50 | Rivet | 76.445 us
+screens, one price changing in a mounted shop of 50 | Anvil | 76.445 us
 screens, one price changing in a mounted shop of 50 | Seam | 57.874 us
 screens, one price changing in a mounted shop of 50 | Vide | 5.648 us
 screens, one price changing in a mounted shop of 50 | Vide (littensy) | 6.235 us
@@ -200,7 +200,7 @@ screens, one frame of the mounted shop with nothing changed | Fusion 0.2 (Dionys
 screens, one frame of the mounted shop with nothing changed | Fusion 0.3 | 7.020 us
 screens, one frame of the mounted shop with nothing changed | Iris | 249.794 us
 screens, one frame of the mounted shop with nothing changed | Plasma | 1290.029 us
-screens, one frame of the mounted shop with nothing changed | Rivet | 24.503 us
+screens, one frame of the mounted shop with nothing changed | Anvil | 24.503 us
 screens, one frame of the mounted shop with nothing changed | Seam | 25.171 us
 screens, one frame of the mounted shop with nothing changed | Vide | 28.157 us
 screens, one frame of the mounted shop with nothing changed | Vide (littensy) | 26.489 us
@@ -299,6 +299,6 @@ screens, one price changing in a mounted shop of 50 | solid (@rbxts) | 134.308 u
 screens, build and take down a shop of 50 rows | yaruil (@rbxts) | 2517.809 us
 screens, one change of coins reaching its label | yaruil (@rbxts) | 7.496 us
 screens, one price changing in a mounted shop of 50 | yaruil (@rbxts) | 820.159 us
-screens, build and take down a shop of 50 rows | Rivet | 1724.444 us
-screens, one change of coins reaching its label | Rivet | 2.555 us
-screens, one price changing in a mounted shop of 50 | Rivet | 74.300 us
+screens, build and take down a shop of 50 rows | Anvil | 1724.444 us
+screens, one change of coins reaching its label | Anvil | 2.555 us
+screens, one price changing in a mounted shop of 50 | Anvil | 74.300 us

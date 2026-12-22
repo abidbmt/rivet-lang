@@ -3,9 +3,9 @@
 Hold the keep's heart against waves of monsters, with powers bought from coins kept between visits. The first game in several files: seven of them, each saying what it uses.
 
 ## beside: A purchase, in a file of its own
-rivet: hero.rivet "@limit(per_second: 6)"
+anvil: hero.av "@limit(per_second: 6)"
 
-hero.rivet says `use look.{short}`, and other files `use hero.{...}`: Rivet orders the files and writes one module, so no `require` path or load order is written by hand. `Hero.mine`, the client's copy of its hero, follows each change with no line that sends it.
+hero.av says `use look.{short}`, and other files `use hero.{...}`: Anvil orders the files and writes one module, so no `require` path or load order is written by hand. `Hero.mine`, the client's copy of its hero, follows each change with no line that sends it.
 
 ```luau
 -- ServerScriptService/Keep/Hero.server.luau
@@ -63,16 +63,16 @@ end)
 ```
 
 ## slip: A name another file doesn't have
-main.rivet: `use monsters.{GATES, HEART_MAX, heart}` → `use monsters.{GATES, HEART_MAX, hearts}`
+main.av: `use monsters.{GATES, HEART_MAX, heart}` → `use monsters.{GATES, HEART_MAX, hearts}`
 
 In Luau, `Monsters.hearts` is `nil`, and the heart's colour stops the script when it is first drawn.
 
 ## slip: A function another file uses, made private
-hero.rivet: `pub fn level(` → `fn level(`
+hero.av: `pub fn level(` → `fn level(`
 
 In Luau, a local function left out of the module's table reads `nil` in the screen's script, and the shop stops when it opens.
 
-## slip: A file that uses main.rivet
-look.rivet: `pub let GOLD = Color3.fromRGB(240, 196, 80)` → `use main.{heart_color}`
+## slip: A file that uses main.av
+look.av: `pub let GOLD = Color3.fromRGB(240, 196, 80)` → `use main.{heart_color}`
 
 In Luau, two modules that require each other stop with "Requested module was required recursively", once Studio gets that far.

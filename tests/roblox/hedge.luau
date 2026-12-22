@@ -3,7 +3,7 @@
 -- sets the jar free, a full jar takes no more, the gardener catches a carrier
 -- and puts them back at the gate, then walks home. The client's screen is made
 -- too, and follows the keeper. The game's package, astar, comes from its
--- build/rivet.rbxm, which tests/roblox/run.py sends beside this task.
+-- build/anvil.rbxm, which tests/roblox/run.py sends beside this task.
 local real = game
 local input = ({ ... })[1]
 local store = real:GetService("DataStoreService"):GetDataStore("Keeper")
@@ -23,11 +23,11 @@ local function tidy()
 end
 tidy()
 
--- The game's own Rivet folder, with its Packages, in ServerStorage for this run.
-local rivet = real:GetService("SerializationService"):DeserializeInstancesAsync(input.BinaryInput)[1]
-rivet.Name = "HedgeCheck"
-rivet.Parent = real:GetService("ServerStorage")
-local PACKAGES = rivet:FindFirstChild("Packages")
+-- The game's own Anvil folder, with its Packages, in ServerStorage for this run.
+local anvil = real:GetService("SerializationService"):DeserializeInstancesAsync(input.BinaryInput)[1]
+anvil.Name = "HedgeCheck"
+anvil.Parent = real:GetService("ServerStorage")
+local PACKAGES = anvil:FindFirstChild("Packages")
 
 -- The game carves its maze from the clock; here it is carved from seed 14,
 -- whose maze has 6 dead ends, so every run plays the same maze.
@@ -95,7 +95,7 @@ local function unlocked(id)
 	local options = Instance.new("DataStoreGetOptions")
 	options.UseCache = false
 	local _, info = store:GetAsync("player_" .. id, options)
-	return info == nil or info:GetMetadata().rivet_lock == nil
+	return info == nil or info:GetMetadata().anvil_lock == nil
 end
 local function flat(v)
 	return Vector3.new(v.X, 0, v.Z)

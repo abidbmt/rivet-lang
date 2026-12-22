@@ -1,33 +1,33 @@
-# Rivet for coding agents
+# Anvil for coding agents
 
-This page is for an AI coding agent asked to write or change a Rivet game. It is short on purpose: read it whole, then [language.md](../language.md), which shows every form as code, and [style.md](style.md), which says which form to write for each job. The rest of the docs explain, for people.
+This page is for an AI coding agent asked to write or change an Anvil game. It is short on purpose: read it whole, then [language.md](../language.md), which shows every form as code, and [style.md](style.md), which says which form to write for each job. The rest of the docs explain, for people.
 
-You know Luau. Rivet compiles to Luau, runs on Roblox, and uses Roblox's API under the same names, but it is a different language: do not write Luau in it, and do not guess. `rivet` answers every question below faster than a guess, and it is the judge of whether the code is right.
+You know Luau. Anvil compiles to Luau, runs on Roblox, and uses Roblox's API under the same names, but it is a different language: do not write Luau in it, and do not guess. `anvil` answers every question below faster than a guess, and it is the judge of whether the code is right.
 
 ## The loop
 
-1. Write or change `.rivet` files in the game's folder. The game starts in `main.rivet`.
-2. Run `rivet check <folder>`. It prints every error, or else every warning, each with the line, a caret and usually a `help:` line that says the fix. Fix them all and run it again, until it prints `no errors, no warnings`.
-3. Run `rivet test <folder>`. Every `test` block runs off Roblox, and a test that plays players runs on Rivet's stand-in server. Add tests for the rules you wrote.
-4. Run `rivet fmt <folder>`, which puts every file in the one layout.
+1. Write or change `.av` files in the game's folder. The game starts in `main.av`.
+2. Run `anvil check <folder>`. It prints every error, or else every warning, each with the line, a caret and usually a `help:` line that says the fix. Fix them all and run it again, until it prints `no errors, no warnings`.
+3. Run `anvil test <folder>`. Every `test` block runs off Roblox, and a test that plays players runs on Anvil's stand-in server. Add tests for the rules you wrote.
+4. Run `anvil fmt <folder>`, which puts every file in the one layout.
 
-A game is done when `rivet check` and `rivet test` both pass. A warning is not a style nit: each one is a likely bug or dead code, and `rivet check` fails on it.
+A game is done when `anvil check` and `anvil test` both pass. A warning is not a style nit: each one is a likely bug or dead code, and `anvil check` fails on it.
 
 ## Your tools
 
 | Command | Use it to |
 |---|---|
-| `rivet check <folder>` | find every mistake, as a build would |
-| `rivet test <folder>` | run the tests; `--coverage` lists the lines no test ran |
-| `rivet doc <folder>` | list what the game declares, with each doc comment |
-| `rivet doc <folder> <name>` | see one name whole: the game's (`Purse`, `pay`), Roblox's as Rivet types it (`Part`, `Part.Touched`, `Humanoid.MoveTo`, `math.floor`, `Enum.Material`) or Rivet's (`list.sort`) |
-| `rivet fmt <folder>` | lay the files out |
-| `rivet run <file.rivet>` | run a file that needs no Roblox and see what it prints |
-| `rivet luau <file.rivet>` | see the Luau Rivet writes |
+| `anvil check <folder>` | find every mistake, as a build would |
+| `anvil test <folder>` | run the tests; `--coverage` lists the lines no test ran |
+| `anvil doc <folder>` | list what the game declares, with each doc comment |
+| `anvil doc <folder> <name>` | see one name whole: the game's (`Purse`, `pay`), Roblox's as Anvil types it (`Part`, `Part.Touched`, `Humanoid.MoveTo`, `math.floor`, `Enum.Material`) or Anvil's (`list.sort`) |
+| `anvil fmt <folder>` | lay the files out |
+| `anvil run <file.av>` | run a file that needs no Roblox and see what it prints |
+| `anvil luau <file.av>` | see the Luau Anvil writes |
 
-[Built-in names](reference/builtins.md) lists every name a game has without making it: Rivet's functions, lists, maps and sets, the libraries and Roblox's data types. Before using a Roblox class, property, method or event you are not sure of, run `rivet doc <folder> <Class.Member>`: it gives the type Rivet checks against, which says what may be `nil` and which calls wait.
+[Built-in names](reference/builtins.md) lists every name a game has without making it: Anvil's functions, lists, maps and sets, the libraries and Roblox's data types. Before using a Roblox class, property, method or event you are not sure of, run `anvil doc <folder> <Class.Member>`: it gives the type Anvil checks against, which says what may be `nil` and which calls wait.
 
-```rivet,new
+```anvil,new
 -- What a player keeps between visits.
 saved struct Purse {
     coins: int = 0
@@ -35,13 +35,13 @@ saved struct Purse {
 ```
 
 ```text
-$ rivet doc my-game Humanoid.MoveTo
+$ anvil doc my-game Humanoid.MoveTo
 Humanoid.MoveTo(location: Vector3, part?: Instance)
 ```
 
 ## What is not Luau
 
-| Luau | Rivet |
+| Luau | Anvil |
 |---|---|
 | `local x = 1` | `let x = 1`, or `var x = 1` when it changes |
 | `local function f(a: number): number` | `fn f(a: number) -> number` |
@@ -71,8 +71,8 @@ A block's last line is its value, so most functions have no `return`. Code runs 
 
 This compiles and passes its test. Build on its shape.
 
-```rivet,new
-use rivet.note.{tell}
+```anvil,new
+use anvil.note.{tell}
 
 let FLOOR_SIZE = 60
 let PRICE = 5
@@ -129,28 +129,28 @@ test("paying takes the price, or says what is missing") {
 ```
 
 ```text
-$ rivet check my-game
+$ anvil check my-game
 my-game: no errors, no warnings
 ```
 
 ```text
-$ rivet test my-game
+$ anvil test my-game
 ok    paying takes the price, or says what is missing
 1 test: 1 passed, 0 failed
 ```
 
 ## Rules that save a round of errors
 
-- A value that may be `nil` has a type ending in `?`, and Rivet makes you deal with it before use: `let humanoid = player.Character?.Humanoid ?? return`.
-- Mark every call that can wait with `await`, and nothing else. `rivet check` says which.
+- A value that may be `nil` has a type ending in `?`, and Anvil makes you deal with it before use: `let humanoid = player.Character?.Humanoid ?? return`.
+- Mark every call that can wait with `await`, and nothing else. `anvil check` says which.
 - Make an Instance with its properties in one call, children in a block after it, `Parent` last: `Model(Name: "Shop", Parent: workspace) { Part(Name: "Counter") }`. Never set `.Parent` afterwards. A part the code keeps is a `let` in the block, seen after it; `shop.PrimaryPart = counter` goes in the block too.
 - State every client sees is a `synced var` on the server, not a remote you send by hand. A moment (a sound, a message) is a `client remote fn` the server calls.
 - Input is an `input struct`, never `UserInputService`; aiming is an `Aim` in it, never a mouse's `Hit`. Animations and sounds are an `asset struct`.
 - A handler or timer that should stop with a round takes `until`: `on part.entered until round |player| { ... }`.
-- Time spans on one side use `os.clock()`; a time the server and clients share (a round's end) is a `Moment`, `Moment.now() + 120`, shown with `clock_to` from `rivet.time`; `os.time()` is for a date a save keeps.
+- Time spans on one side use `os.clock()`; a time the server and clients share (a round's end) is a `Moment`, `Moment.now() + 120`, shown with `clock_to` from `anvil.time`; `os.time()` is for a date a save keeps.
 - On a client, the local player is `Players.LocalPlayer!`.
 - The top level runs in order, from the top: a top-level `on`, `spawn`, `after` or loop may call only functions declared above it. Write the functions first, then the lines that run.
-- Put each rule in a function of plain values (counts, prices, cooldowns) and test that function: such a test runs off Roblox in a moment. A test that plays players (`join`) runs the whole game first, its own `spawn` loops too, and runs only on real Roblox (`rivet test --roblox`) when the game hears an event Roblox fires on its own, such as `Touched`; `rivet test` lists it as `skip` and says why.
-- Notes go in comments above what they describe, which `rivet doc` and the editor show: `-- Pays for a boost.` above `fn pay`.
+- Put each rule in a function of plain values (counts, prices, cooldowns) and test that function: such a test runs off Roblox in a moment. A test that plays players (`join`) runs the whole game first, its own `spawn` loops too, and runs only on real Roblox (`anvil test --roblox`) when the game hears an event Roblox fires on its own, such as `Touched`; `anvil test` lists it as `skip` and says why.
+- Notes go in comments above what they describe, which `anvil doc` and the editor show: `-- Pays for a boost.` above `fn pay`.
 
 When unsure which form a job takes, [style.md](style.md) has one per job, with the Luau habit it replaces. [errors.md](errors.md) explains the errors you will meet most.

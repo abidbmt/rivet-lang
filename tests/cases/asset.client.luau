@@ -1,10 +1,10 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from asset.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from asset.av, the client's part, at -O1. Edit the Anvil file, not this one.
 local Players = game:GetService("Players")
 
-local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+local function anvil_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
@@ -17,7 +17,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 			if c == nil or not c:IsA(kind) then
 				return nil
 			end
-		elseif rivet_as_kids(c, kind) == nil then
+		elseif anvil_as_kids(c, kind) == nil then
 			return nil
 		end
 	end
@@ -25,7 +25,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	return x
 end
 
-local function rivet_lacks(x: Instance, kind: any): string?
+local function anvil_lacks(x: Instance, kind: any): string?
 	if type(kind) == "string" then
 		return if x:IsA(kind) then nil else `{x:GetFullName()} is not a {kind}`
 	end
@@ -41,7 +41,7 @@ local function rivet_lacks(x: Instance, kind: any): string?
 			return `{x:GetFullName()} has no {kind[i]}`
 		end
 
-		local m = rivet_lacks(c, kind[i + 1])
+		local m = anvil_lacks(c, kind[i + 1])
 
 		if m ~= nil then
 			return m
@@ -51,7 +51,7 @@ local function rivet_lacks(x: Instance, kind: any): string?
 	return nil
 end
 
-local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
+local function anvil_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
 	if x == nil then
 		return nil
 	end
@@ -65,7 +65,7 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 			return if c:IsA(kind) then c else nil
 		end
 
-		return rivet_as_kids(c, kind)
+		return anvil_as_kids(c, kind)
 	end
 
 	local found = look()
@@ -101,7 +101,7 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 	task.delay(5, function()
 		if not done then
 			local c = if name == nil then x else x:FindFirstChild(name)
-			local why = if c == nil then `{x:GetFullName()} has no {name}` else rivet_lacks(c, kind)
+			local why = if c == nil then `{x:GetFullName()} has no {name}` else anvil_lacks(c, kind)
 			warn(`{at}: still waiting after 5 s: {why}`)
 		end
 	end)
@@ -112,7 +112,7 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 	return v
 end
 
-local function rivet_template(item: any): Instance
+local function anvil_template(item: any): Instance
 	local t = item.template
 
 	if t == nil then
@@ -135,7 +135,7 @@ local function rivet_template(item: any): Instance
 	return t
 end
 
-local function rivet_animator(x: Instance, ...): Animator
+local function anvil_animator(x: Instance, ...): Animator
 	if x:IsA("Animator") then
 		return x
 	end
@@ -164,18 +164,18 @@ local function rivet_animator(x: Instance, ...): Animator
 	return a
 end
 
-local rivet_held = setmetatable({}, { __mode = "k" })
-local rivet_voices = setmetatable({}, { __mode = "k" })
+local anvil_held = setmetatable({}, { __mode = "k" })
+local anvil_voices = setmetatable({}, { __mode = "k" })
 
-local function rivet_asset(item: any, x: Instance, ...): any
-	local held = rivet_held[x]
+local function anvil_asset(item: any, x: Instance, ...): any
+	local held = anvil_held[x]
 
 	if held == nil then
 		held = {}
-		rivet_held[x] = held
+		anvil_held[x] = held
 
 		x.Destroying:Connect(function()
-			rivet_held[x] = nil
+			anvil_held[x] = nil
 		end)
 	end
 
@@ -183,15 +183,15 @@ local function rivet_asset(item: any, x: Instance, ...): any
 
 	if v == nil then
 		if item.class == "Animation" then
-			v = rivet_animator(x):LoadAnimation(rivet_template(item))
+			v = anvil_animator(x):LoadAnimation(anvil_template(item))
 
 			for k, value in item.props do
 				v[k] = value
 			end
 		else
-			v = rivet_template(item):Clone()
+			v = anvil_template(item):Clone()
 			v.Parent = x
-			rivet_voices[v] = {}
+			anvil_voices[v] = {}
 		end
 
 		held[item] = v
@@ -200,8 +200,8 @@ local function rivet_asset(item: any, x: Instance, ...): any
 	return v
 end
 
-local function rivet_sound_play(s: Sound)
-	local copies = rivet_voices[s]
+local function anvil_sound_play(s: Sound)
+	local copies = anvil_voices[s]
 
 	if copies == nil or not s.IsPlaying or s.Looped then
 		s:Play()
@@ -221,9 +221,9 @@ local function rivet_sound_play(s: Sound)
 	copy:Play()
 end
 
-local function rivet_sound_stop(s: Sound)
+local function anvil_sound_stop(s: Sound)
 	s:Stop()
-	local copies = rivet_voices[s]
+	local copies = anvil_voices[s]
 
 	if copies ~= nil then
 		for copy in copies do
@@ -244,13 +244,13 @@ local asset_Axe = {
 do
 	local function _1()
 		local me = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me, "PlayerGui", "PlayerGui", "asset.rivet:61")
+		local gui = anvil_wait_kids(me, "PlayerGui", "PlayerGui", "asset.av:61")
 
 		if gui == nil then
 			return
 		end
 
-		rivet_sound_play(rivet_asset(asset_Axe.swish, gui))
+		anvil_sound_play(anvil_asset(asset_Axe.swish, gui))
 	end
 
 	_1()

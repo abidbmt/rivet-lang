@@ -2,11 +2,11 @@
 -- modules, which require `main` by string. Prints what uses.out says.
 --
 --   cargo run -- place ../tests/requires/game
---   RIVET_TASK_INPUT=tests/requires/game/build/rivet.rbxm python3 tools/roblox-run.py tests/requires/roblox.luau
+--   ANVIL_TASK_INPUT=tests/requires/game/build/anvil.rbxm python3 tools/roblox-run.py tests/requires/roblox.luau
 local ServerScriptService = game:GetService("ServerScriptService")
 local SerializationService = game:GetService("SerializationService")
 
-local earlier = ServerScriptService:FindFirstChild("Rivet")
+local earlier = ServerScriptService:FindFirstChild("Anvil")
 if earlier then
 	earlier:Destroy()
 end
@@ -14,8 +14,8 @@ for _, instance in SerializationService:DeserializeInstancesAsync(({ ... })[1].B
 	instance.Parent = ServerScriptService
 end
 
-local shop = require(ServerScriptService.Rivet.shop)
-local money = require(ServerScriptService.Rivet.shared.money)
+local shop = require(ServerScriptService.Anvil.shop)
+local money = require(ServerScriptService.Anvil.shared.money)
 
 local bag = shop.Bag.full()
 print(shop.buy(bag, { "Shield", 20 }))
@@ -36,5 +36,5 @@ print(shop.Bag.spend(small, 5), shop.buy(small, { "Shield", 200 }))
 local last = shop.last(bag)
 print(if last then last[1] else "none", shop.last(small))
 print(money.short(12345))
-print(require(ServerScriptService.Rivet.main) == require(ServerScriptService.Rivet.main))
+print(require(ServerScriptService.Anvil.main) == require(ServerScriptService.Anvil.main))
 return "finished"

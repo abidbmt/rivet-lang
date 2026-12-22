@@ -1,12 +1,12 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from place-modules.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from place-modules.av at -O1. Edit the Anvil file, not this one.
 local Players = game:GetService("Players")
 require("@game/ServerScriptService/Rounds")
 require("@game/ReplicatedStorage/Logging")
 
-local function rivet_luau_module(module: any, path: string, ...: string): any
+local function anvil_luau_module(module: any, path: string, ...: string): any
 	for i = 1, select("#", ...) do
 		local name = select(i, ...)
 
@@ -18,17 +18,17 @@ local function rivet_luau_module(module: any, path: string, ...: string): any
 	return module
 end
 
-local shop = rivet_luau_module(require("@game/ServerScriptService/Modules/ShopManager"), "@game/ServerScriptService/Modules/ShopManager", "init", "applyUpgrades", "price")
+local shop = anvil_luau_module(require("@game/ServerScriptService/Modules/ShopManager"), "@game/ServerScriptService/Modules/ShopManager", "init", "applyUpgrades", "price")
 require("@game/ServerScriptService/Rounds")
 require("@game/ReplicatedStorage/Logging")
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 193 11 194 12 195 13 197 15 198 16 199 17 203 0", {"place-modules.rivet", 0}, debug.info(1, "l") - 27
+	local map, files, shift = "1 0 193 11 194 12 195 13 197 15 198 16 199 17 203 0", {"place-modules.av", 0}, debug.info(1, "l") - 27
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -68,7 +68,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -107,7 +107,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -126,7 +126,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -194,8 +194,8 @@ shop.init()
 print(shop.VERSION)
 local cost: number = shop.price("speed") or 0
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at place-modules.rivet:15", function(player)
-	player.CharacterAdded:Connect(rivet_thread("`on` at place-modules.rivet:16", function(character)
+Players.PlayerAdded:Connect(anvil_thread("`on` at place-modules.av:15", function(player)
+	player.CharacterAdded:Connect(anvil_thread("`on` at place-modules.av:16", function(character)
 		shop.applyUpgrades(player, character)
 	end, true))
 end, true))

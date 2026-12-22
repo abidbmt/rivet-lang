@@ -28,7 +28,7 @@
            round.ends = Moment.now() + ROUND
            await task.wait(ROUND)
 
-           Catching => "{clock_to(round.ends)} left"            -- rivet.time
+           Catching => "{clock_to(round.ends)} left"            -- anvil.time
 
            pub enum Ore {
                ...
@@ -39,8 +39,8 @@
            }
 
            tell(player, "+1 {rock.ore}")
-  why:     the owner, 2026-12-15: the games aren't ideal Rivet. The third pass, on the forms that came since:
-           game 22's `Moment` and `rivet.time`, and step 20's methods on enums. Fireflies, timber, beacons, keep,
+  why:     the owner, 2026-12-15: the games aren't ideal Anvil. The third pass, on the forms that came since:
+           game 22's `Moment` and `anvil.time`, and step 20's methods on enums. Fireflies, timber, beacons, keep,
            cinder, lobby and regatta sent a count of seconds every second (regatta by a client remote); now each
            syncs when a stage ends and every screen counts down by itself. Cinder's pauses end one another through a
            `Lifetime`, not a counter each timer checks; lobby's status string is a `Stage` enum. The three `fn clock`s

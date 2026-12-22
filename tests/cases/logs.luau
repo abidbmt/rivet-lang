@@ -1,16 +1,16 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from logs.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from logs.av at -O1. Edit the Anvil file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread, rivet_ring, rivet_stamp, rivet_said
+local anvil_thread, anvil_ring, anvil_stamp, anvil_said
 
 do
-	local map, files, shift = "1 0 562 19 577 1 579 3 612 4 618 6 619 7 620 8 623 11 626 3 629 14 630 15 633 18 634 19 635 20 636 21 637 0", {"logs.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 562 19 577 1 579 3 612 4 618 6 619 7 620 8 623 11 626 3 629 14 630 15 633 18 634 19 635 20 636 21 637 0", {"logs.av", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -50,7 +50,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -89,15 +89,15 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- The last calls the server heard, for a stop to name. `anvil_stamp` is
 	-- the frame's clock in ms times 4096, and a row holds it plus the
-	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- remote's number. `anvil_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
 	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
 	-- point and part (`a`). An input struct's press, release or change
 	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
-	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+	anvil_said, anvil_stamp = {}, os.clock() * 1000 // 1 * 4096
 
 	do
 		local first = table.create(4, false)
@@ -109,11 +109,11 @@ do
 		end
 
 		row[1] = first
-		rivet_ring = first
+		anvil_ring = first
 	end
 
 	game:GetService("RunService").Heartbeat:Connect(function()
-		rivet_stamp = os.clock() * 1000 // 1 * 4096
+		anvil_stamp = os.clock() * 1000 // 1 * 4096
 	end)
 
 	local function said(v: any, how: any): string
@@ -139,7 +139,7 @@ do
 	-- A call of remote `n` as a stop writes it, from what came with it: the
 	-- player, the call's number when `numbered`, then the values.
 	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
-		local remote = rivet_said[n]
+		local remote = anvil_said[n]
 		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
 		local first = 1
 
@@ -160,7 +160,7 @@ do
 		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -179,7 +179,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -236,7 +236,7 @@ do
 					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
 
-				local rows, row, now = {}, rivet_ring, os.clock()
+				local rows, row, now = {}, anvil_ring, os.clock()
 
 				for _ = 1, 12 do
 					if row[2] then
@@ -264,17 +264,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -304,7 +304,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -314,7 +314,7 @@ if rivet_logs == nil then
 	}
 end
 
-local function rivet_sort(list: { any }, before: (any, any) -> boolean)
+local function anvil_sort(list: { any }, before: (any, any) -> boolean)
 	local n = #list
 
 	for lo = 1, n, 16 do
@@ -366,7 +366,7 @@ local function rivet_sort(list: { any }, before: (any, any) -> boolean)
 	end
 end
 
-local function rivet_map_len(map: { [any]: any }): number
+local function anvil_map_len(map: { [any]: any }): number
 	local n = 0
 
 	for _ in map do
@@ -376,12 +376,12 @@ local function rivet_map_len(map: { [any]: any }): number
 	return n
 end
 
-local rivet_quote
+local anvil_quote
 
 do
 	local escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
 
-	function rivet_quote(text: string): string
+	function anvil_quote(text: string): string
 		local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
 			return escapes[c] or string.format("\\%03d", string.byte(c))
 		end)
@@ -390,14 +390,14 @@ do
 	end
 end
 
-local rivet_remotes = Instance.new("Folder")
-rivet_remotes.Name = "RivetRemotes"
+local anvil_remotes = Instance.new("Folder")
+anvil_remotes.Name = "AnvilRemotes"
 local remote_buy = Instance.new("RemoteEvent")
 remote_buy.Name = "buy"
-remote_buy.Parent = rivet_remotes
-rivet_remotes.Parent = game:GetService("ReplicatedStorage")
-local rivet_readuint, rivet_readint
-local rivet_pack, rivet_unpack = {}, {}
+remote_buy.Parent = anvil_remotes
+anvil_remotes.Parent = game:GetService("ReplicatedStorage")
+local anvil_readuint, anvil_readint
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -522,9 +522,9 @@ do
 		return nil, at
 	end
 
-	rivet_readuint, rivet_readint = readuint, readint
+	anvil_readuint, anvil_readint = readuint, readint
 
-	function rivet_unpack.buy(b, x)
+	function anvil_unpack.buy(b, x)
 		if type(b) ~= "buffer" then
 			return false
 		end
@@ -559,56 +559,56 @@ do
 	end
 end
 
-@native local function rivet_show_list_string_int(value: {any})
+@native local function anvil_show_list_string_int(value: {any})
 	local parts: {any} = {}
 
 	for item: string, held: number in value do
-		table.insert(parts, `{rivet_quote(item)}: {held}`)
+		table.insert(parts, `{anvil_quote(item)}: {held}`)
 	end
 
 	local function _1(a: string, b: string)
 		return a < b
 	end
 
-	rivet_sort(parts, _1)
-	return if rivet_map_len(value) == 0 then "[:]" else "[" .. table.concat(parts, ", ") .. "]"
+	anvil_sort(parts, _1)
+	return if anvil_map_len(value) == 0 then "[:]" else "[" .. table.concat(parts, ", ") .. "]"
 end
 
 local prices: {any} = {["sword"] = 9, ["shield"] = 4}
 
-local function buy(player, rivet_b)
-	if type(rivet_b) ~= "buffer" then
+local function buy(player, anvil_b)
+	if type(anvil_b) ~= "buffer" then
 		return
 	end
 
-	local rivet_len, rivet_at = buffer.len(rivet_b), 0
-	local rivet_n1
-	rivet_n1, rivet_at = rivet_readuint(rivet_b, rivet_at, rivet_len)
+	local anvil_len, anvil_at = buffer.len(anvil_b), 0
+	local anvil_n1
+	anvil_n1, anvil_at = anvil_readuint(anvil_b, anvil_at, anvil_len)
 
-	if rivet_n1 == nil or rivet_n1 > 800 or rivet_at + rivet_n1 > rivet_len then
+	if anvil_n1 == nil or anvil_n1 > 800 or anvil_at + anvil_n1 > anvil_len then
 		return
 	end
 
-	local item = buffer.readstring(rivet_b, rivet_at, rivet_n1)
-	rivet_at += rivet_n1
+	local item = buffer.readstring(anvil_b, anvil_at, anvil_n1)
+	anvil_at += anvil_n1
 
 	if (utf8.len(item) or 201) > 200 then
 		return
 	end
 
 	local coins
-	coins, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
+	coins, anvil_at = anvil_readint(anvil_b, anvil_at, anvil_len)
 
 	if coins == nil then
 		return
 	end
 
-	if rivet_at ~= rivet_len then
+	if anvil_at ~= anvil_len then
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 1, anvil_b
 	local price: number = prices[item]
 
 	if price == nil then
@@ -616,22 +616,22 @@ local function buy(player, rivet_b)
 	end
 
 	if coins < price then
-		rivet_logs:Warn("could not buy {item}: {coins} coins, needs {price}", { item = item, coins = coins, price = price })
+		anvil_logs:Warn("could not buy {item}: {coins} coins, needs {price}", { item = item, coins = coins, price = price })
 		return
 	end
 
-	rivet_logs:Output("{player.Name} bought {item} for {price}, {coins - price} left", { ["player.Name"] = player.Name, item = item, price = price, ["coins - price"] = coins - price })
+	anvil_logs:Output("{player.Name} bought {item} for {price}, {coins - price} left", { ["player.Name"] = player.Name, item = item, price = price, ["coins - price"] = coins - price })
 end
 
-remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", buy, true, nil, 1))
-rivet_said[1] = {"buy", rivet_unpack.buy, "s", "v"}
+remote_buy.OnServerEvent:Connect(anvil_thread("remote `buy`", buy, true, nil, 1))
+anvil_said[1] = {"buy", anvil_unpack.buy, "s", "v"}
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at logs.rivet:14", function(player)
-	rivet_logs:Output("{player.Name} joined", { ["player.Name"] = player.Name })
+Players.PlayerAdded:Connect(anvil_thread("`on` at logs.av:14", function(player)
+	anvil_logs:Output("{player.Name} joined", { ["player.Name"] = player.Name })
 end, true))
 
-rivet_logs:Warn("could not buy {\"sword\"}: {5} coins, needs {prices[\"sword\"] ?? 0}", { ["\"sword\""] = "sword", ["5"] = 5, ["prices[\"sword\"] ?? 0"] = prices["sword"] or 0 })
-rivet_logs:Output("{prices.len()} things on sale: {prices}, open {true}", { ["prices.len()"] = rivet_map_len(prices), prices = rivet_show_list_string_int(prices), ["true"] = tostring(true) })
-rivet_logs:Output("braces {{as written}}, a }} alone, and {1 + 2} {1 + 2}", { ["1 + 2"] = 3 })
+anvil_logs:Warn("could not buy {\"sword\"}: {5} coins, needs {prices[\"sword\"] ?? 0}", { ["\"sword\""] = "sword", ["5"] = 5, ["prices[\"sword\"] ?? 0"] = prices["sword"] or 0 })
+anvil_logs:Output("{prices.len()} things on sale: {prices}, open {true}", { ["prices.len()"] = anvil_map_len(prices), prices = anvil_show_list_string_int(prices), ["true"] = tostring(true) })
+anvil_logs:Output("braces {{as written}}, a }} alone, and {1 + 2} {1 + 2}", { ["1 + 2"] = 3 })
 print("no values")
 return nil

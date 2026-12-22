@@ -12,8 +12,8 @@ first
 0
 8
 3
-entities.rivet:101: this Spark was removed
+entities.av:101: this Spark was removed
 stacktrace:
 [C] function error
-Rivet's own Luau function rivet_slot
-entities.rivet:101
+Anvil's own Luau function anvil_slot
+entities.av:101

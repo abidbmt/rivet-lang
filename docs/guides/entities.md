@@ -2,7 +2,7 @@
 
 Bullets, motes, sparks, enemies: things a game makes by the thousand each second and throws away. As one Luau table each, they are slow to walk and leave garbage the collector must sweep, so fast Luau keeps one list per field, by hand, with a free list for the gaps. That is what an `entity struct` writes for you.
 
-```rivet
+```anvil
 entity struct Spark {
     at: Vector3
     speed: Vector3 = Vector3(0, 10, 0)
@@ -14,7 +14,7 @@ Each field is one column, so a hundred thousand sparks are three tables, and a s
 
 ## Adding, walking and removing
 
-```rivet
+```anvil
 on RunService.Heartbeat |dt| {
     Spark.add(at: Vector3(0, 5, 0))
 
@@ -35,7 +35,7 @@ on RunService.Heartbeat |dt| {
 
 `Spark.has(x)` asks whether one is still there, and `Spark.len()` counts them. Reading or setting a field of one removed stops, naming the line, rather than reading another spark's value.
 
-```rivet
+```anvil
 let first = Spark.add(at: Vector3(0, 0, 0))
 print("{Spark.len()} sparks, the first still here: {Spark.has(first)}")
 ```
@@ -44,7 +44,7 @@ print("{Spark.len()} sparks, the first still here: {Spark.has(first)}")
 
 On the server, or on each client with `client entity struct`. They can't be saved or sent through a remote: send what they hold.
 
-```rivet
+```anvil
 client entity struct Glow {
     life: number = 1
 }

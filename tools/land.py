@@ -626,7 +626,7 @@ def try_batch(batch, catch, here, dry):
     try:
         before = rev("HEAD")
         if not written_again(catch, log):
-            say("The batch doesn't build, or its tests fail with RIVET_ACCEPT=1")
+            say("The batch doesn't build, or its tests fail with ANVIL_ACCEPT=1")
             return [], (stacked, log)
         if not run_logged(["sh", "tools/check.sh"], log):
             return [], (stacked, log)

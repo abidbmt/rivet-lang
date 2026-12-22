@@ -1,20 +1,20 @@
 #!/bin/sh
-# Builds Rivet for Windows, macOS and Linux on one Linux machine, into out/:
-# rivet-windows.zip, rivet-macos.zip and rivet-linux.zip, each holding rivet,
-# luau and the VS Code extension carrying that rivet, as `rivet setup` and
-# `rivet update` (compiler/src/update.rs) read them. Windows is built with
+# Builds Anvil for Windows, macOS and Linux on one Linux machine, into out/:
+# anvil-windows.zip, anvil-macos.zip and anvil-linux.zip, each holding anvil,
+# luau and the VS Code extension carrying that anvil, as `anvil setup` and
+# `anvil update` (compiler/src/update.rs) read them. Windows is built with
 # MinGW, macOS (Apple silicon) with zig; only the Linux build is run here.
 #
-#   RIVET_VERSION=0.2.7 RIVET_COMMIT=<sha> sh tools/release-build.sh
+#   ANVIL_VERSION=0.2.7 ANVIL_COMMIT=<sha> sh tools/release-build.sh
 #
 # The release workflow builds each system on that system; this is for a
 # thread that needs the zips without it, such as for the project files.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 root=$(pwd)
-: "${RIVET_VERSION:?set RIVET_VERSION, such as 0.2.7}"
-: "${RIVET_COMMIT:=$(git rev-parse HEAD)}"
-export RIVET_VERSION RIVET_COMMIT
+: "${ANVIL_VERSION:?set ANVIL_VERSION, such as 0.2.7}"
+: "${ANVIL_COMMIT:=$(git rev-parse HEAD)}"
+export ANVIL_VERSION ANVIL_COMMIT
 export CARGO_PROFILE_RELEASE_DEBUG=false CARGO_PROFILE_RELEASE_STRIP=true
 
 say() { printf '\n== %s\n' "$*"; }
@@ -44,7 +44,7 @@ do
   set -- $row
   os=$1 target=$2 luau_zip=$3 vscode=$4 exe=$5
   [ "$exe" = - ] && exe=
-  say "rivet $RIVET_VERSION for $os"
+  say "anvil $ANVIL_VERSION for $os"
   cd "$root/compiler"
   case $os in
     windows) cargo build -q --release --target "$target" \
@@ -52,7 +52,7 @@ do
     macos) cargo zigbuild -q --release --target "$target" ;;
     *) cargo build -q --release --target "$target" ;;
   esac
-  bin="$root/compiler/target/$target/release/rivet$exe"
+  bin="$root/compiler/target/$target/release/anvil$exe"
 
   mkdir -p "$work/$os"
   curl -fsSL -o "$work/$os/luau.zip" \
@@ -60,35 +60,35 @@ do
   (cd "$work/$os" && unzip -q -o luau.zip && chmod +x luau* || true)
   [ -f "$work/$os/luau$exe" ] || { echo "no luau$exe in $luau_zip" >&2; exit 1; }
 
-  say "The extension for $vscode, carrying rivet"
+  say "The extension for $vscode, carrying anvil"
   cd "$root/editors/vscode"
   [ -d node_modules ] || npm ci --silent
   rm -rf bin
   mkdir -p bin
   cp "$bin" bin/
-  npm version "$RIVET_VERSION" --no-git-tag-version --allow-same-version > /dev/null
+  npm version "$ANVIL_VERSION" --no-git-tag-version --allow-same-version > /dev/null
   npm run -s build
   npx --yes vsce package --target "$vscode" --no-dependencies \
-    --out "$work/$os/rivet-vscode-$vscode.vsix" > /dev/null
+    --out "$work/$os/anvil-vscode-$vscode.vsix" > /dev/null
   git checkout -q -- package.json package-lock.json 2> /dev/null || true
   rm -rf bin
 
   cp "$bin" "$work/$os/"
-  (cd "$work/$os" && zip -q "$out/rivet-$os.zip" "rivet$exe" "luau$exe" "rivet-vscode-$vscode.vsix")
-  cp "$work/$os/rivet-vscode-$vscode.vsix" "$out/"
+  (cd "$work/$os" && zip -q "$out/anvil-$os.zip" "anvil$exe" "luau$exe" "anvil-vscode-$vscode.vsix")
+  cp "$work/$os/anvil-vscode-$vscode.vsix" "$out/"
 done
 
 say "The Linux build makes a place, formats a game and runs a new game's tests"
 cd "$work/linux"
-./rivet --version
-./rivet --version | grep -q "rivet $RIVET_VERSION"
-./rivet place "$root/examples/hello" > /dev/null
-./rivet fmt "$root/examples/beacons"
+./anvil --version
+./anvil --version | grep -q "anvil $ANVIL_VERSION"
+./anvil place "$root/examples/hello" > /dev/null
+./anvil fmt "$root/examples/beacons"
 git -C "$root" diff --exit-code examples/beacons
-./rivet new "$work/my-game" > /dev/null
-grep -q "rivet = \"$RIVET_VERSION\"" "$work/my-game/rivet.toml"
-RIVET_LUAU="$work/linux/luau" ./rivet test "$work/my-game"
-./rivet place "$work/my-game" > /dev/null
+./anvil new "$work/my-game" > /dev/null
+grep -q "anvil = \"$ANVIL_VERSION\"" "$work/my-game/anvil.toml"
+ANVIL_LUAU="$work/linux/luau" ./anvil test "$work/my-game"
+./anvil place "$work/my-game" > /dev/null
 
 say "Built"
 ls -la "$out"

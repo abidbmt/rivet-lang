@@ -1,0 +1,23 @@
+# Written by anvil: the exact packages this game builds with. Keep it beside anvil.toml.
+
+[game]
+signal = "sleitnick/signal@2.0.3"
+numbers = "pesde:dancodesrbx/math@0.1.1"
+tally = "anvil"
+
+[[luau]]
+name = "pesde:dancodesrbx/math"
+version = "0.1.1"
+realm = "shared"
+blake3 = "5d09bf314517465f964db963ce4c47e1fc216f94a5c525fac78f05282dd3d187"
+
+[[luau]]
+name = "sleitnick/signal"
+version = "2.0.3"
+realm = "shared"
+blake3 = "ec0f92f612179468ec84b8e00ab6444ed7feaea9b06a64dc15d9be5381085142"
+
+[[anvil]]
+name = "tally"
+source = "../../packages/tally"
+uses = ["numbers = pesde:dancodesrbx/math@0.1.1", "events = sleitnick/signal@2.0.3"]

@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from as-any.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from as-any.av at -O1. Edit the Anvil file, not this one.
 local function describe(v)
 	local n: number? = v
 

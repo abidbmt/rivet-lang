@@ -1,0 +1,58 @@
+use anvil.round.{count_down}
+use anvil.time.{clock_to}
+
+-- Pain 61 in Anvil: game 22's clocks, as Clocktower and docs/style.md write them. The bench calls these.
+pub fn after_one(seconds: number, ran: fn()) -> Lifetime {
+    let life = Lifetime()
+
+    after(seconds) until life {
+        ran()
+    }
+
+    life
+}
+
+pub fn repeating(seconds: number, ran: fn()) -> Lifetime {
+    let life = Lifetime()
+
+    every(seconds) until life {
+        ran()
+    }
+
+    life
+}
+
+pub fn count(seconds: int, shown: fn(int)) -> Lifetime {
+    let life = Lifetime()
+
+    spawn until life {
+        await count_down(seconds, shown)
+    }
+
+    life
+}
+
+pub fn cancel(life: Lifetime) {
+    life.end()
+}
+
+pub fn text(ends: Moment) -> string {
+    clock_to(ends)
+}
+
+pub fn now() -> Moment {
+    Moment.now()
+}
+
+pub fn cooldown(seconds: number, ran: fn()) -> fn() {
+    var ready = Moment.now()
+
+    || {
+        if Moment.now() < ready {
+            return
+        }
+
+        ready = Moment.now() + seconds
+        ran()
+    }
+}

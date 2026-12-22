@@ -112,7 +112,7 @@ local function unlocked(id)
 	local options = Instance.new("DataStoreGetOptions")
 	options.UseCache = false
 	local _, info = store:GetAsync("player_" .. id, options)
-	return info == nil or info:GetMetadata().rivet_lock == nil
+	return info == nil or info:GetMetadata().anvil_lock == nil
 end
 
 -- A test player with a body: a Model with a head and a Humanoid.

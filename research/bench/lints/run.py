@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Every linter for Luau in the collection on the same planted slips, and timed on the same real code.
 
-slips.luau holds the slips of tests/cases/lints, lints-roblox.rivet and map-key-errors.rivet, one
-function each, named for Rivet's lint; a tool catches a slip when it reports a line of that function
-(or the one marked line). Then each tool lints the ports' originals (ports/*/original), and Rivet
+slips.luau holds the slips of tests/cases/lints, lints-roblox.av and map-key-errors.av, one
+function each, named for Anvil's lint; a tool catches a slip when it reports a line of that function
+(or the one marked line). Then each tool lints the ports' originals (ports/*/original), and Anvil
 checks the ports, five times each; the median is printed.
 
     python3 research/bench/lints/run.py > research/bench/lints/run.out
 
 Tools come from research/bench/fetch-tools.sh ($TOOLS, default /tmp/rc/tools), Luau's from
-tools/build-luau.sh, and Rivet's from `cargo build --release` in compiler/.
+tools/build-luau.sh, and Anvil's from `cargo build --release` in compiler/.
 """
 import os
 import re
@@ -21,9 +21,9 @@ import time
 here = os.path.dirname(os.path.abspath(__file__))
 repo = os.path.abspath(os.path.join(here, "../../.."))
 tools = os.environ.get("TOOLS", "/tmp/rc/tools")
-luau = os.environ.get("RIVET_LUAU", os.path.expanduser("~/.cache/rivet-luau/0.750/build/luau"))
+luau = os.environ.get("ANVIL_LUAU", os.path.expanduser("~/.cache/anvil-luau/0.750/build/luau"))
 analyze = os.path.join(os.path.dirname(luau), "luau-analyze")
-rivet = os.path.join(repo, "compiler/target/release/rivet")
+anvil = os.path.join(repo, "compiler/target/release/anvil")
 coconut = os.environ.get("COCONUT", "/tmp/rc/repos/coconut-crew_lints")
 
 # Each tool: its name and version, and the command that lints the given paths.
@@ -103,12 +103,12 @@ def main():
             print(f"{tool}: not run, no {exe}", file=sys.stderr)
             continue
         found[tool] = caught(run(cmd(["slips.luau", "rules.luau"]), here), spans)
-    # Rivet: tests/cases/lints, lints-roblox.rivet and map-key-errors.rivet hold each slip; its
+    # Anvil: tests/cases/lints, lints-roblox.av and map-key-errors.av hold each slip; its
     # warnings and errors there are pinned in their .warn and .err files.
     warned = ""
     for f in ["lints/main.warn", "lints-roblox.warn", "map-key-errors.err"]:
         warned += open(os.path.join(repo, "tests/cases", f), encoding="utf-8").read()
-    rivet_names = {
+    anvil_names = {
         "unused": "`spare` is never read" in warned or "`unused` is never read" in warned,
         "unused_param": "`bonus` is never read" in warned,
         "unused_set": "is set, and never read" in warned,
@@ -128,9 +128,9 @@ def main():
         "color_range": "takes each part from 0 to 1" in warned,
         "key_twice": "is a key twice in this map" in warned,
     }
-    found["Rivet"] = {n for n, yes in rivet_names.items() if yes}
+    found["Anvil"] = {n for n, yes in anvil_names.items() if yes}
 
-    print("Planted slips: which tool says something on each (x), in slips.luau, or its Rivet in tests/cases")
+    print("Planted slips: which tool says something on each (x), in slips.luau, or its Anvil in tests/cases")
     print()
     print("| Slip | " + " | ".join(found) + " |")
     print("|---|" + "---|" * len(found))
@@ -155,10 +155,10 @@ def main():
     ports = [
         os.path.join(repo, "ports", p)
         for p in sorted(os.listdir(os.path.join(repo, "ports")))
-        if os.path.exists(os.path.join(repo, "ports", p, "main.rivet"))
+        if os.path.exists(os.path.join(repo, "ports", p, "main.av"))
     ]
-    took = sum(timed([rivet, "check", p], repo) for p in ports)
-    print(f"| Rivet, `rivet check` on each of the {len(ports)} ports, summed | {took:.0f} |")
+    took = sum(timed([anvil, "check", p], repo) for p in ports)
+    print(f"| Anvil, `anvil check` on each of the {len(ports)} ports, summed | {took:.0f} |")
 
 
 main()

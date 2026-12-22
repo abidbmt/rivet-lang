@@ -1,5 +1,5 @@
 2026-12-15  A character's moves are `asset struct Heavy: Moves`, and only such a struct gives them
-  before:  -- examples/timber/assets.rivet
+  before:  -- examples/timber/assets.av
            pub asset struct Heavy {
                @id(616168032)
                walk: Animation
@@ -11,7 +11,7 @@
                idle: Animation
            }
 
-           -- examples/timber/round.rivet
+           -- examples/timber/round.av
            Heavy.animate(body) until carrying
   after:   pub asset struct Heavy: Moves {
                @id(616168032)

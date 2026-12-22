@@ -2,7 +2,7 @@
 -- client once the code that made it is done, one send for many changes;
 -- nothing goes when nothing differs; a player who joins gets what the others
 -- have at once, or nothing while it is still as declared.
--- tests/roblox/run.py builds tests/cases/synced.rivet and runs it.
+-- tests/roblox/run.py builds tests/cases/synced.av and runs it.
 local real = game
 
 {{SERVERS}}

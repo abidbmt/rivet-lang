@@ -1,0 +1,96 @@
+enum Team {
+    Red
+    Blue
+}
+
+struct Shot {
+    from: Vector3
+    speed: number = 60
+    team: Team
+}
+
+let REACH = 120
+var red_points = 0
+var blue_points = 0
+let shots: [Shot] = []
+
+fn pick_team(red: int, blue: int) -> Team {
+    if red > blue { .Blue } else { .Red }
+}
+
+fn point(team: Team) {
+    match team {
+        Red => red_points += 1
+        Blue => blue_points += 1
+    }
+}
+
+fn fire(team: Team, from: Vector3) {
+    shots.push(Shot(from: from, team: team))
+}
+
+fn spent(shot: Shot, now: Vector3) -> bool {
+    (now - shot.from).Magnitude > REACH
+}
+
+fn leader() -> Team? {
+    if red_points > blue_points {
+        return .Red
+    }
+
+    if blue_points > red_points {
+        return .Blue
+    }
+
+    nil
+}
+
+print("the game runs; its tests do not")
+
+test("the smaller team gets the newcomer") {
+    expect(pick_team(3, 2) == .Blue)
+    expect(pick_team(2, 2) == .Red)
+}
+
+test("a point goes to its team") {
+    point(.Red)
+    point(.Red)
+    point(.Blue)
+    expect(red_points == 2)
+    expect(blue_points == 1)
+    expect(leader() == .Red)
+}
+
+test("each test starts from the declared values") {
+    expect(red_points == 0)
+    expect(shots.len() == 0)
+    expect(leader() == nil)
+}
+
+test("a shot is spent past its reach") {
+    fire(.Blue, Vector3(0, 5, 0))
+    expect(shots.len() == 1)
+    expect(not spent(shots[1], Vector3(100, 5, 0)))
+    expect(spent(shots[1], Vector3(0, 5, 130)))
+}
+
+test("a failed comparison shows both sides") {
+    point(.Blue)
+    expect(leader() == .Red)
+}
+
+test("a failure shows the line and what it printed") {
+    print("red has {red_points}")
+    expect(red_points > 0 and blue_points > 0)
+}
+
+test("a mistake stops the test with its line") {
+    print(shots[1].speed)
+}
+
+test("strings and vectors show as Anvil writes them") {
+    let name = "Ana Bo"
+    expect(name == "Ana Bo")
+    expect(Vector3(1, 2, 3) * 2 == Vector3(2, 4, 6))
+    expect(name != "Ana Bo")
+}

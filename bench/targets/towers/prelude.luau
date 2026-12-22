@@ -1,7 +1,7 @@
 local COUNT, TOWERS, RANGE, STEPS, RUNS, EDGE = 50000, 200, 30, 20, 5, 500
 local RANGE2 = RANGE * RANGE
 
--- Mob k (1..COUNT) and tower t (1..TOWERS), as Rivet's version places them.
+-- Mob k (1..COUNT) and tower t (1..TOWERS), as Anvil's version places them.
 local position: { any } = table.create(COUNT)
 local velocity: { any } = table.create(COUNT)
 local towers: { any } = table.create(TOWERS)
@@ -15,7 +15,7 @@ local function spawn_all()
 	end
 end
 
--- Each mob moves, turning back past an edge, as Rivet's version moves them.
+-- Each mob moves, turning back past an edge, as Anvil's version moves them.
 local function move(dt: number)
 	for k = 1, COUNT do
 		local v = velocity[k]
@@ -31,7 +31,7 @@ local function move(dt: number)
 	end
 end
 
--- The nearest of the mobs a library found, the lowest id among equals: what Rivet's version picks.
+-- The nearest of the mobs a library found, the lowest id among equals: what Anvil's version picks.
 local function nearest_of(tower, ids: { number }): number
 	local best, nearest = 0, RANGE2
 	for _, k in ids do

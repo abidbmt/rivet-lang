@@ -1,6 +1,6 @@
 # Lifetimes and cleanup
 
-A round makes parts, connects handlers and starts timers. When the round ends, all of it must go, or the next round runs with the last one's handlers still firing. In Luau, that is a Maid, Janitor or Trove you fill by hand and remember to clean. In Rivet, a handler, timer or thread says what it ends with, and the compiler makes sure it says.
+A round makes parts, connects handlers and starts timers. When the round ends, all of it must go, or the next round runs with the last one's handlers still firing. In Luau, that is a Maid, Janitor or Trove you fill by hand and remember to clean. In Anvil, a handler, timer or thread says what it ends with, and the compiler makes sure it says.
 
 Three tools:
 
@@ -12,7 +12,7 @@ Three tools:
 
 `until arena` ends the handler, timer or thread when `arena` is destroyed:
 
-```rivet
+```anvil
 fn start_match(seconds: int) {
     let arena = Folder(Name: "Arena", Parent: workspace)
 
@@ -37,13 +37,13 @@ fn start_match(seconds: int) {
 
 Inside a function, a handler on an event that never ends, such as a service's or `workspace`'s, must say `until`, or it is a compile error: each call would add one more. So must an `every`, which never ends by itself, and any function that lasts `until` (below). A handler on an Instance's own event, `part.Touched`, ends with the Instance, so it needs no `until`.
 
-Roblox tells Rivet of a destroy at the end of the moment it happened in, since signals are deferred, so a handler already due in that moment still runs once.
+Roblox tells Anvil of a destroy at the end of the moment it happened in, since signals are deferred, so a handler already due in that moment still runs once.
 
 ## A Lifetime
 
 `Lifetime()` makes one. `until life` ties a handler, timer or thread to it, or an Instance made, which it destroys; `on life.ended` runs once it ends, and `life.end()` ends it:
 
-```rivet
+```anvil
 fn light_up(lamp: Model, lit: Lifetime) {
     let glow = PointLight(Parent: lamp) until lit
 
@@ -78,7 +78,7 @@ fn switch_lamp(lamp: Model, button: ClickDetector) {
 
 `until` after an Instance made destroys it when its owner ends, a `Lifetime`, an Instance or a state, as it ends a handler. What a round marks goes with the round:
 
-```rivet
+```anvil
 fn mark(body: Model, round: Lifetime) {
     Highlight(FillColor: Color3.fromRGB(255, 60, 60), Parent: body) until round
 
@@ -96,7 +96,7 @@ In Luau each is destroyed by hand, in a list a reset goes over or a bag's `Add`,
 
 A state machine's place, a struct's field or a top-level `var` whose enum says where each case goes ([the tour](../tour/06-enums.md#states-that-go-somewhere)), is something to tie to as well. `until gem.hold` ends a handler, timer or `spawn` block when the place is set again, to any case, its own too:
 
-```rivet
+```anvil
 enum Hold {
     Stand -> Carried
     Carried(by: Player) -> Dropped
@@ -123,13 +123,13 @@ fn drop(gem: Gem) {
 }
 ```
 
-A gem dropped goes back to its stand after 12 seconds, unless someone picks it up first: picking it up moves it to `Carried`, which ends the timer. In Luau that is a counter or a flag set on pick-up and read when the timer fires. Inside the block Rivet knows the case, `Dropped`, so the move to `Stand` is checked before the game runs.
+A gem dropped goes back to its stand after 12 seconds, unless someone picks it up first: picking it up moves it to `Carried`, which ends the timer. In Luau that is a counter or a flag set on pick-up and read when the timer fires. Inside the block Anvil knows the case, `Dropped`, so the move to `Stand` is checked before the game runs.
 
 ## A character's life
 
 A character lives from its spawn until it dies, it is taken away for a new one, or its player leaves. `on Players.spawned` runs once for each life, and its `life` ends at whichever comes first, so a regen or a carried load stops at the death:
 
-```rivet
+```anvil
 on Players.spawned |player, character, life| {
     on RunService.Heartbeat until life |dt| {
         character.Humanoid.Health += dt
@@ -157,7 +157,7 @@ fn sprint(player: Player) {
 
 `defer` runs its block when the block it is in ends: at its last line, at a `return`, `break` or `continue`, at a `?? return` or `try` that leaves, at a stop, or when `until` ends its thread.
 
-```rivet
+```anvil
 fn shield(character: Model, arena: Folder) {
     spawn until arena {
         let bubble = ForceField(Parent: character)
@@ -177,7 +177,7 @@ The bubble goes after 10 seconds, or as soon as the arena does, whichever is fir
 
 A function that starts something which outlasts its call says so, `until life` after its values. Inside, `life` is what the call's `until` names, as a `Lifetime`, and what the function starts is tied to it. A function given lines after its call takes them as a `block`, its last value, and runs them with `await`:
 
-```rivet
+```anvil
 fn patrol(stops: [string], seconds: number, at: block(string)) until life {
     spawn until life {
         loop {
@@ -198,7 +198,7 @@ fn guard_arena() {
 }
 ```
 
-The call reads like `every`, and is checked like it: inside a function, a call without `until` is a compile error, and `life.end()` inside `patrol` is one too, since the life is the caller's. `every` itself is written this way, in Rivet's framework. A stop in the lines given ends that run alone, and the patrol goes on.
+The call reads like `every`, and is checked like it: inside a function, a call without `until` is a compile error, and `life.end()` inside `patrol` is one too, since the life is the caller's. `every` itself is written this way, in Anvil's framework. A stop in the lines given ends that run alone, and the patrol goes on.
 
 ## Which to use
 

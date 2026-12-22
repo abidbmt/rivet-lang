@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from same.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_map_len(map: { [any]: any }): number
+-- Written by Anvil from same.av at -O1. Edit the Anvil file, not this one.
+local function anvil_map_len(map: { [any]: any }): number
 	local n = 0
 
 	for _ in map do
@@ -39,7 +39,7 @@ print(next(carried) == nil)
 print(next(carried) ~= nil)
 print(next(carried) ~= nil)
 print(next(seen) ~= nil)
-print(rivet_map_len(seen) == 3)
+print(anvil_map_len(seen) == 3)
 print(#route == 2 and route[1] == "spawn" and route[2] == "cave")
 print(start.x == 1 and start.y == 2)
 return nil

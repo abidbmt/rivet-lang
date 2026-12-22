@@ -12,7 +12,7 @@ set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
 REPOS=${REPOS:-/tmp/rc/repos}
-T=${TMPDIR:-/tmp}/rivet-bench/live-draw
+T=${TMPDIR:-/tmp}/anvil-bench/live-draw
 mkdir -p "$T"
 python3 -I - "$REPOS/christopher-buss_gizmo/src/gizmo.luau" "$T/gizmo.luau" <<'PY'
 import sys

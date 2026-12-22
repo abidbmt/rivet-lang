@@ -8,18 +8,18 @@ the Heart (Gold, Crystal), where the cart pays half again. A gate opens for ever
 players have paid its toll together, 25 coins a click: 300 for the Iron Gate, 1500 for the Crystal Gate.
 A broken rock grows back after 12 seconds, as a fresh rock of its zone. Your coins, pick, bag and the
 ore you have mined are saved, and the ore names your title, from Digger to Deepwright. About 600 lines
-of Rivet, in seven files:
+of Anvil, in seven files:
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | The ores, picks, bags, zones, carts, tolls and titles, and the five tests |
-| [look.rivet](look.rivet) | Colors |
-| [quarry.rivet](quarry.rivet) | The tag structs `Rock`, `Gate` and `Cart`, the pit, cliffs, gates, rocks and carts, and regrowing |
-| [miner.rivet](miner.rivet) | The saved `Miner` with its leaderboard columns, and buying a pick |
-| [digging.rivet](digging.rivet) | Striking, paying and selling, from one press the server hears, and the news of an opened gate |
-| [screen.rivet](screen.rivet) | Each player's screen, and the labels over rocks, gates and carts |
-| [rivet.toml](rivet.toml) | `[place] authority = "server"`: the game runs under Roblox's Server Authority |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | The ores, picks, bags, zones, carts, tolls and titles, and the five tests |
+| [look.av](look.av) | Colors |
+| [quarry.av](quarry.av) | The tag structs `Rock`, `Gate` and `Cart`, the pit, cliffs, gates, rocks and carts, and regrowing |
+| [miner.av](miner.av) | The saved `Miner` with its leaderboard columns, and buying a pick |
+| [digging.av](digging.av) | Striking, paying and selling, from one press the server hears, and the news of an opened gate |
+| [screen.av](screen.av) | Each player's screen, and the labels over rocks, gates and carts |
+| [anvil.toml](anvil.toml) | `[place] authority = "server"`: the game runs under Roblox's Server Authority |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -39,7 +39,7 @@ The pains it removes (plan.md):
     Studio are rocks too. A rock holds the gate in front of it as an Instance, so nothing matches
     rocks to gates by a number.
 
-```rivet
+```anvil
 pub tag struct Rock: BasePart {
     ore: Ore = .Stone
     hits: int = 3
@@ -59,11 +59,11 @@ TextLabel(Text: rock_text(rock))                         -- follows the attribut
     it can be played again:
 
 ```text
-digging.rivet:8: the body is gone
-  at digging.rivet:8, in near
-  at digging.rivet:20, in strike
-  at digging.rivet:108
-  in the `on` at digging.rivet:104, sent by Cy (9943): Pick.swing.Pressed(at: Vector3(-35, 2, 31), part: Workspace.Quarry.Rock)
+digging.av:8: the body is gone
+  at digging.av:8, in near
+  at digging.av:20, in strike
+  at digging.av:108
+  in the `on` at digging.av:104, sent by Cy (9943): Pick.swing.Pressed(at: Vector3(-35, 2, 31), part: Workspace.Quarry.Rock)
   the last calls the server heard, oldest first:
     Ava (9941): Pick.swing.Pressed(at: Vector3(30, 3, 100), part: Workspace.Quarry.Cart), 1.6 s before
     Ava (9941): buy_pick(), 0.6 s before

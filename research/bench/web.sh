@@ -1,33 +1,33 @@
 #!/bin/sh
 # Pain 53, web services: every library in the collection that makes a game's web requests, by hand
-# and Rivet (web.rivet, at -O1), each a file in web/ (web/ts/src/ for the roblox-ts ones, compiled
+# and Anvil (web.av, at -O1), each a file in web/ (web/ts/src/ for the roblox-ts ones, compiled
 # by roblox-ts 3.0.0), run by web.luau against web/standin.luau's service off Roblox, interpreted
 # (-O2) and native (--codegen -O2), and with ROBLOX=1 its costs on Roblox, in two Luau execution tasks,
 # where JSON is Roblox's own and no request leaves the task. First, what each checker says of the
-# same slips before they run: Rivet's compiler, TypeScript on web/ts/wrong/, and luau-lsp, strict,
+# same slips before they run: Anvil's compiler, TypeScript on web/ts/wrong/, and luau-lsp, strict,
 # with Roblox's types, on web/wrong/. Last, with ROBLOX=1, what Roblox itself does with requests it
 # refuses before sending them, and with JSON (web/roblox.luau): no request reaches a server.
 #   ROBLOX=1 sh research/bench/web.sh > research/bench/web.out
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
-L=${RIVET_LUAU:-luau}
+L=${ANVIL_LUAU:-luau}
 REPOS=${REPOS:-/tmp/rc/repos}
 TOOLS=${TOOLS:-/tmp/rc/tools}
-T=${TMPDIR:-/tmp}/rivet-bench/web
+T=${TMPDIR:-/tmp}/anvil-bench/web
 mkdir -p "$T"
 rm -rf "$T/game" && mkdir -p "$T/game/ts"
 cp "$here"/web/*.luau "$T/game/"
 rm "$T/game/roblox.luau"
 
-# Rivet's program, built as a game is, its functions handed to the bench.
-rivet="$root/compiler/target/release/rivet"
+# Anvil's program, built as a game is, its functions handed to the bench.
+anvil="$root/compiler/target/release/anvil"
 (cd "$root/compiler" && cargo build --release -q)
-rm -rf "$T/rivet-game" && mkdir -p "$T/rivet-game" && cp "$here/web.rivet" "$T/rivet-game/main.rivet"
-"$rivet" build "$T/rivet-game" -O1 > /dev/null 2>&1 || { "$rivet" build "$T/rivet-game" -O1; exit 1; }
-fns=$(grep -o '^pub fn [a-z_]*' "$here/web.rivet" | sed 's/^pub fn //' | awk '{ printf "%s%s = %s", (NR > 1 ? ", " : ""), $1, $1 }')
-awk -v r="return { $fns }" '/^return nil$/ { print r; exit } { print }' "$T/rivet-game/build/luau/main.luau" > "$T/game/rivet-program.luau"
-grep -q '^return { coins_at' "$T/game/rivet-program.luau" || { echo "web.sh: Rivet's program did not end in return nil"; exit 1; }
+rm -rf "$T/anvil-game" && mkdir -p "$T/anvil-game" && cp "$here/web.av" "$T/anvil-game/main.av"
+"$anvil" build "$T/anvil-game" -O1 > /dev/null 2>&1 || { "$anvil" build "$T/anvil-game" -O1; exit 1; }
+fns=$(grep -o '^pub fn [a-z_]*' "$here/web.av" | sed 's/^pub fn //' | awk '{ printf "%s%s = %s", (NR > 1 ? ", " : ""), $1, $1 }')
+awk -v r="return { $fns }" '/^return nil$/ { print r; exit } { print }' "$T/anvil-game/build/luau/main.luau" > "$T/game/anvil-program.luau"
+grep -q '^return { coins_at' "$T/game/anvil-program.luau" || { echo "web.sh: Anvil's program did not end in return nil"; exit 1; }
 
 # The roblox-ts versions, and TypeScript on the slips.
 rm -rf "$T/ts" && cp -r "$here/web/ts" "$T/ts"
@@ -37,7 +37,7 @@ for f in "$T"/ts/out/*.luau; do cp "$f" "$T/game/ts/"; done
 
 echo "Luau $(head -1 "$root/tools/luau-version"), TypeScript $("$T/ts/node_modules/.bin/tsc" --version | cut -d' ' -f2), $(date -u +%F)"
 echo "== before it runs: what each checker says of the slips"
-# Rivet: the program with each slip added, as a copy compiled.
+# Anvil: the program with each slip added, as a copy compiled.
 for m in secret-joined secret-shown secret-in-body header-number get-with-body answer-read answer-cast key-written from-a-client; do
   case "$m" in
     secret-joined) slip='pub fn header() -> string {
@@ -109,9 +109,9 @@ pub fn coins(body: string) -> int {
 }' ;;
   esac
   rm -rf "$T/m" && mkdir -p "$T/m"
-  { cat "$here/web.rivet"; echo; printf '%s\n' "$slip"; } > "$T/m/main.rivet"
-  said=$( (cd "$T/m" && "$rivet" check . 2>&1) | grep -v 'is never called\|^ *help: remove it\|^ *[0-9]* | pub fn\|^ *| *\^*$\|warnings\?$' | grep -v '^ *$' || true)
-  echo "rivet | $m | ${said:-says nothing}" | head -1
+  { cat "$here/web.av"; echo; printf '%s\n' "$slip"; } > "$T/m/main.av"
+  said=$( (cd "$T/m" && "$anvil" check . 2>&1) | grep -v 'is never called\|^ *help: remove it\|^ *[0-9]* | pub fn\|^ *| *\^*$\|warnings\?$' | grep -v '^ *$' || true)
+  echo "anvil | $m | ${said:-says nothing}" | head -1
   printf '%s\n' "$said" | sed -n '2,$p' | grep -v '^ *[0-9]* |' | sed 's/^/  /' || true
 done
 # TypeScript: each file in web/ts/wrong/ beside the versions, with the same settings.
@@ -154,7 +154,7 @@ $L --codegen -O2 "$T/all.luau" | grep '^time '
 [ -n "$ROBLOX" ] || exit 0
 echo "== on Roblox, two Luau execution tasks: the costs"
 # Two tasks, half the versions each, since all of them in one comes near a task's time limit.
-for half in "decode alone;by hand;by hand, Roblox's advice;Rivet;HttpPromise;Fetch;http;requestly" \
+for half in "decode alone;by hand;by hand, Roblox's advice;Anvil;HttpPromise;Fetch;http;requestly" \
   "http-queue;@rbxts/fetch;@rbxts/fetch-patched;tool_pack;Alloy's Net;PlayFab;Supabase;Trello"; do
   python3 "$here/bundle.py" --roblox --instances --small --only="$half" --game=$games "$T/roblox.luau" "$here/web.luau" $specs
   size=$(wc -c < "$T/roblox.luau")

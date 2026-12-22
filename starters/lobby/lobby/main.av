@@ -1,0 +1,34 @@
+use places.{send}
+use anvil.round.{count_down, wait_for_players}
+use screen.{status}
+
+let PARTY = 1               -- players a match needs: one, so you can play alone
+let BREAK = 15              -- seconds in the lobby before a match
+
+Part(
+    Name: "Lobby",
+    Size: Vector3(60, 2, 60),
+    Position: Vector3(0, -1, 0),
+    Color: Color3.fromRGB(110, 160, 110),
+    Material: .Grass,
+    Anchored: true,
+    Parent: workspace,
+)
+
+SpawnLocation(
+    Size: Vector3(10, 1, 10),
+    Position: Vector3(0, 0.5, 0),
+    Anchored: true,
+    Parent: workspace,
+)
+
+spawn {
+    loop {
+        status = "Waiting for players"
+        await wait_for_players(PARTY)
+        await count_down(BREAK, |left| { status = "Match in {left}" })
+        status = "Off to the match"
+        await send(Players.playing, .Match)
+        await task.wait(5)
+    }
+}

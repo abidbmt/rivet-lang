@@ -1,13 +1,13 @@
 --!form shop, coins_label, set_coins, set_price
--- The three jobs of research/screens.md, timed for one form: `rivet_form` holds its functions and
--- `rivet_form_name` its name. One change of coins reaching its label; one item's price changing in
+-- The three jobs of research/screens.md, timed for one form: `anvil_form` holds its functions and
+-- `anvil_form_name` its name. One change of coins reaching its label; one item's price changing in
 -- the game's list and reaching its row; a shop of 50 rows built and taken down, last, since the
 -- stand-in never frees a destroyed Instance and the heap it leaves would slow what came after. A
 -- change counts once the deferred work it queued has run: on Roblox the harness defers itself once
 -- after each change, and Roblox stops a chain of more than 80 defers in a frame, so it waits a
 -- frame before each timed batch of at most 50, untimed. Off Roblox the stand-in runs what was
 -- deferred.
-local form, name = rivet_form, rivet_form_name
+local form, name = anvil_form, anvil_form_name
 local standin = __standin == true
 local ITEMS = 50
 local SHOPS = if standin then 40 else 10

@@ -1,4 +1,4 @@
-//! `rivet test --roblox --next`: a game's tests on the Roblox that is
+//! `anvil test --roblox --next`: a game's tests on the Roblox that is
 //! coming. Roblox rolls out a change of behaviour in three phases, through a
 //! property of type `Enum.RolloutState` on a service: opt-in (`Default` is
 //! off, a place may set `Enabled`), opt-out (`Default` is on), then always
@@ -168,7 +168,7 @@ impl Trial {
 }
 
 fn upload_bytes(place: u64, bytes: &[u8]) -> Result<u64, String> {
-    let file = std::env::temp_dir().join(format!("rivet-next-{}-{place}.rbxl", std::process::id()));
+    let file = std::env::temp_dir().join(format!("anvil-next-{}-{place}.rbxl", std::process::id()));
     std::fs::write(&file, bytes).map_err(|e| format!("{}: {e}", file.display()))?;
     let saved = crate::publish::upload(place, Path::new(&file), false);
     let _ = std::fs::remove_file(&file);

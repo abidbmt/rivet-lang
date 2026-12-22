@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from tree-names.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from tree-names.av at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 362 7 363 8 365 10 366 11 373 12 386 13 390 17 391 18 393 19 394 20 395 21 396 22 397 19 398 25 399 26 400 27 401 28 402 29 404 30 405 31 413 25 414 34 419 35 420 18 421 38 424 41 425 42 427 43 431 44 433 45 436 44 437 43 438 49 439 42 440 52 441 53 442 52 444 56 447 57 450 56 451 60 452 71 453 72 454 73 455 0", {"tree-names.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 362 7 363 8 365 10 366 11 373 12 386 13 390 17 391 18 393 19 394 20 395 21 396 22 397 19 398 25 399 26 400 27 401 28 402 29 404 30 405 31 413 25 414 34 419 35 420 18 421 38 424 41 425 42 427 43 431 44 433 45 436 44 437 43 438 49 439 42 440 52 441 53 442 52 444 56 447 57 450 56 451 60 452 71 453 72 454 73 455 0", {"tree-names.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -171,17 +171,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -211,7 +211,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -221,13 +221,13 @@ if rivet_logs == nil then
 	}
 end
 
-local rivet_remotes = Instance.new("Folder")
-rivet_remotes.Name = "RivetRemotes"
+local anvil_remotes = Instance.new("Folder")
+anvil_remotes.Name = "AnvilRemotes"
 local remote_show_coins = Instance.new("RemoteEvent")
 remote_show_coins.Name = "show_coins"
-remote_show_coins.Parent = rivet_remotes
-rivet_remotes.Parent = game:GetService("ReplicatedStorage")
-local rivet_pack, rivet_unpack = {}, {}
+remote_show_coins.Parent = anvil_remotes
+anvil_remotes.Parent = game:GetService("ReplicatedStorage")
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -352,7 +352,7 @@ do
 		return nil, at
 	end
 
-	function rivet_pack.show_coins(a1)
+	function anvil_pack.show_coins(a1)
 		local at = 0
 		at = int(at, a1)
 		return taken(at)
@@ -362,7 +362,7 @@ end
 local dummies: {any} = {}
 local arrivals: {any} = {}
 
-workspace.ChildAdded:Connect(rivet_thread("`on` at tree-names.rivet:10", function(child)
+workspace.ChildAdded:Connect(anvil_thread("`on` at tree-names.av:10", function(child)
 	local model = child
 
 	if not model:IsA("Model") then
@@ -437,7 +437,7 @@ local function build_boat(name: string)
 	hull.Parent = boat
 	boat.PrimaryPart = hull
 	boat.Parent = workspace
-	rivet_logs:Output("{boat.Name}'s hull holds {hull.GetChildren().len()}, its label says {label.Text}", { ["boat.Name"] = boat.Name, ["hull.GetChildren().len()"] = #hull:GetChildren(), ["label.Text"] = label.Text })
+	anvil_logs:Output("{boat.Name}'s hull holds {hull.GetChildren().len()}, its label says {label.Text}", { ["boat.Name"] = boat.Name, ["hull.GetChildren().len()"] = #hull:GetChildren(), ["label.Text"] = label.Text })
 	return boat
 end
 
@@ -451,5 +451,5 @@ sign.Parent = workspace
 glow.Brightness = 3
 spawn_dummy(Vector3.new(0, 0, 0))
 build_boat("Gull")
-remote_show_coins:FireAllClients(rivet_pack.show_coins(5))
+remote_show_coins:FireAllClients(anvil_pack.show_coins(5))
 return nil

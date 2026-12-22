@@ -798,16 +798,16 @@ add("Transaction (Tesmi)", {
 	leave = function() end,
 })
 
--- Rivet: `Hoard.trade` in research/bench/trades.rivet, built at -O1 as a game is.
-add("Rivet: Hoard.trade", {
-	open = function() return require(Packages.Game["rivet-program"]) end,
-	load = function(rivet, player)
-		while not rivet.loaded(player) do task.wait(0.5) end
+-- Anvil: `Hoard.trade` in research/bench/trades.av, built at -O1 as a game is.
+add("Anvil: Hoard.trade", {
+	open = function() return require(Packages.Game["anvil-program"]) end,
+	load = function(anvil, player)
+		while not anvil.loaded(player) do task.wait(0.5) end
 		return player
 	end,
-	read = function(rivet, player) return { sword = rivet.sword(player), coins = rivet.coins(player) } end,
-	stock = function(rivet, player, data) rivet.stock(player, data.sword, data.coins) end,
-	trade = function(rivet, a, b) return rivet.trade(a, b, PRICE) end,
+	read = function(anvil, player) return { sword = anvil.sword(player), coins = anvil.coins(player) } end,
+	stock = function(anvil, player, data) anvil.stock(player, data.sword, data.coins) end,
+	trade = function(anvil, a, b) return anvil.trade(a, b, PRICE) end,
 	leave = function() end,
 })
 

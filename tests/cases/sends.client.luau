@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from sends.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from sends.av, the client's part, at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 595 44 596 45 599 44 603 48 604 49 605 50 608 0", {"sends.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 595 44 596 45 599 44 603 48 604 49 605 50 608 0", {"sends.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -171,17 +171,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -211,7 +211,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -222,11 +222,11 @@ if rivet_logs == nil then
 end
 
 local Fitting_Lantern = table.freeze({"Lantern"})
-local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
-local remote_launch = rivet_remotes:WaitForChild("launch")
-local remote_mark = rivet_remotes:WaitForChild("mark")
-local remote_shown = rivet_remotes:WaitForChild("shown")
-local rivet_pack, rivet_unpack = {}, {}
+local anvil_remotes = game:GetService("ReplicatedStorage"):WaitForChild("AnvilRemotes")
+local remote_launch = anvil_remotes:WaitForChild("launch")
+local remote_mark = anvil_remotes:WaitForChild("mark")
+local remote_shown = anvil_remotes:WaitForChild("shown")
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -351,7 +351,7 @@ do
 		return nil, at
 	end
 
-	@native function rivet_pack.launch(a1)
+	@native function anvil_pack.launch(a1)
 		local at = 0
 
 		if a1.name == nil then
@@ -424,7 +424,7 @@ do
 		return taken(at)
 	end
 
-	@native function rivet_pack.mark(a1, a2, a3)
+	@native function anvil_pack.mark(a1, a2, a3)
 		local at = 0
 		local x, xn = {}, 0
 		local l1 = a1
@@ -531,7 +531,7 @@ do
 		return taken(at), x
 	end
 
-	@native function rivet_unpack.shown(b, x)
+	@native function anvil_unpack.shown(b, x)
 		local len, at = buffer.len(b), 0
 		local a1
 
@@ -593,16 +593,16 @@ do
 end
 
 local function shown(design: {any})
-	rivet_logs:Output("shown {design.hull == .Sloop}", { ["design.hull == .Sloop"] = tostring(design.hull == 1) })
+	anvil_logs:Output("shown {design.hull == .Sloop}", { ["design.hull == .Sloop"] = tostring(design.hull == 1) })
 end
 
-remote_shown.OnClientEvent:Connect(rivet_thread("remote `shown`", function(...)
-	shown(rivet_unpack.shown(...))
+remote_shown.OnClientEvent:Connect(anvil_thread("remote `shown`", function(...)
+	shown(anvil_unpack.shown(...))
 end, true))
 
 do
-	remote_launch:FireServer(rivet_pack.launch({name = "Gull", hull = 1, fittings = {{"Sail", 2}, {"Flag", Color3.new(1, 0, 0), nil}, Fitting_Lantern}}))
-	remote_mark:FireServer(rivet_pack.mark({{at = Vector3.new(1, 2, 3), part = nil}}, {["a"] = 1}, Fitting_Lantern))
+	remote_launch:FireServer(anvil_pack.launch({name = "Gull", hull = 1, fittings = {{"Sail", 2}, {"Flag", Color3.new(1, 0, 0), nil}, Fitting_Lantern}}))
+	remote_mark:FireServer(anvil_pack.mark({{at = Vector3.new(1, 2, 3), part = nil}}, {["a"] = 1}, Fitting_Lantern))
 end
 
 return nil

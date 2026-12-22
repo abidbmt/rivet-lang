@@ -1,4 +1,4 @@
-# Lists the files most like their kind of project, for trying Rivet's syntax on real code (research/real-code.md):
+# Lists the files most like their kind of project, for trying Anvil's syntax on real code (research/real-code.md):
 # for each kind, the mean form profile of its projects (counts per 1,000 lines, as report.py makes them), and the
 # licensed files of 80 to 250 lines whose own profile is closest to it by cosine, one file per project.
 #

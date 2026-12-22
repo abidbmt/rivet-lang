@@ -3,9 +3,9 @@
 Each player gets a plot, plants seeds, and comes back later to harvest. Plants keep growing while you are away, because the garden is saved, plants, spots and colours with it.
 
 ## beside: A save that holds vectors, colours and enums
-rivet: main.rivet "saved struct Garden"
+anvil: main.av "saved struct Garden"
 
-A data store holds JSON, which has no Vector3, Color3 or enum. Rivet knows every field's type, so it turns each to JSON and back, checks what it loads, and gives a field that doesn't fit its default. By hand, each type is converted both ways, and every value loaded is checked.
+A data store holds JSON, which has no Vector3, Color3 or enum. Anvil knows every field's type, so it turns each to JSON and back, checks what it loads, and gives a field that doesn't fit its default. By hand, each type is converted both ways, and every value loaded is checked.
 
 ```luau
 local SEEDS = { Carrot = true, Pumpkin = true, Sunflower = true }
@@ -90,16 +90,16 @@ end
 ```
 
 ## slip: A seed that doesn't exist
-main.rivet: `seeds: [Seed: int] = [.Carrot: 5]` → `seeds: [Seed: int] = [.Carot: 5]`
+main.av: `seeds: [Seed: int] = [.Carrot: 5]` → `seeds: [Seed: int] = [.Carot: 5]`
 
 In Luau, the key is a string, `"Carot"`, and every new player starts with five seeds they can never plant.
 
 ## slip: A case left out
-main.rivet: `        Sunflower => 70` → ``
+main.av: `        Sunflower => 70` → ``
 
 In Luau, a ripe sunflower sells for `nil`, and `coins += nil` stops the harvest.
 
 ## slip: A number where a whole number is saved
-main.rivet: `    garden.coins += plant.seed.worth()` → `    garden.coins += plant.seed.worth() * 1.5`
+main.av: `    garden.coins += plant.seed.worth()` → `    garden.coins += plant.seed.worth() * 1.5`
 
 In Luau, coins become 7.5, and the half coin is saved and shown with no word.

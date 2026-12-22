@@ -283,7 +283,7 @@ def zombie(name, rgb):
     return model(name, root, body + joints + [humanoid, zname])
 
 
-# Each gun's models, by the highest number any campaign drops (campaigns.rivet), and how
+# Each gun's models, by the highest number any campaign drops (campaigns.av), and how
 # long and thick each kind is.
 GUNS = {
     "Pistol": (15, (0.4, 0.9, 1.6)),

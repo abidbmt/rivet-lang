@@ -4,7 +4,7 @@ A lobby that runs matches, one after another. Everyone waits in the lobby; every
 starts and takes them to an arena of tiles high in the sky. A tile someone steps on turns red and
 falls half a second later, and a sweeper arm turns ever faster and knocks players off. Whoever falls
 goes back to the lobby; the last one standing wins. Alone, you win by lasting the whole 90 seconds.
-Wins are saved and shown on the leaderboard. About 290 lines of Rivet, in [main.rivet](main.rivet).
+Wins are saved and shown on the leaderboard. About 290 lines of Anvil, in [main.av](main.av).
 
 ```sh
 cd compiler
@@ -26,7 +26,7 @@ The pains it removes (plan.md):
     destroyed, with no Maid, Janitor or Trove. Forgetting `until` on a service's event inside `play`
     does not compile.
 12, 14. **Remote names are strings; the wrong side fails at run time.** `tell.all(...)`, from
-    Rivet's framework, and `knocked(player, push)` are the server calling the client.
+    Anvil's framework, and `knocked(player, push)` are the server calling the client.
 21 (in part). **Saving data.** `Record` holds wins and matches played, saved between visits.
 40. **Screens kept in step by hand.** The lobby's clock is a `synced var` every screen shows, and
     `@leaderboard` keeps the wins column in step with `wins`.

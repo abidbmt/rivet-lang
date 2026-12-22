@@ -1,18 +1,18 @@
 //! The owner's pages (site/README.md): for each game, its key lines beside
-//! the Luau Rivet writes for them and the Luau a careful hand would write,
-//! and a few common slips with what Rivet says to each.
+//! the Luau Anvil writes for them and the Luau a careful hand would write,
+//! and a few common slips with what Anvil says to each.
 //!
 //! `site/games/<game>.md` names them; this test reads the game, compiles it,
 //! and writes what the pages show into `site/pages.json`, which must match.
 //! So a page never shows Luau the compiler no longer writes, or an error it
 //! no longer gives: a game that changes fails here until
-//! `RIVET_ACCEPT=1 cargo test --test site` writes the file again. A slip that
+//! `ANVIL_ACCEPT=1 cargo test --test site` writes the file again. A slip that
 //! compiles fails here too.
 
 use std::path::{Path, PathBuf};
 
-use rivet::json::Json;
-use rivet::optimize::Level;
+use anvil::json::Json;
+use anvil::optimize::Level;
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -98,8 +98,8 @@ fn parse(game: &str, text: &str) -> Spec {
         } else if let Some(t) = line.strip_prefix("## beside: ") {
             let at = lines.next().expect("a beside names its lines");
             let rest = at
-                .strip_prefix("rivet: ")
-                .unwrap_or_else(|| panic!("{game}: `rivet: file \"anchor\"` after {t}"));
+                .strip_prefix("anvil: ")
+                .unwrap_or_else(|| panic!("{game}: `anvil: file \"anchor\"` after {t}"));
             let (file, rest) = rest.split_once(' ').unwrap();
             let (from, rest) = quoted(rest).unwrap();
             let to = rest
@@ -224,9 +224,9 @@ fn dedent(lines: &[&str]) -> String {
     out
 }
 
-/// The Luau lines a module writes for Rivet lines `from..=to` of the whole
+/// The Luau lines a module writes for Anvil lines `from..=to` of the whole
 /// text: from the first that comes from one of them to the last.
-fn luau_for(luau: &rivet::luau::Luau, from: u32, to: u32) -> Option<String> {
+fn luau_for(luau: &anvil::luau::Luau, from: u32, to: u32) -> Option<String> {
     let hits: Vec<usize> = (0..luau.map.lines.len())
         .filter(|&i| (from..=to).contains(&luau.map.lines[i]))
         .collect();
@@ -249,9 +249,9 @@ fn s(t: &str) -> Json {
 
 fn page(spec: &Spec) -> Json {
     let dir = repo().join("examples").join(&spec.game);
-    let file = rivet::project::load(&dir).unwrap();
-    let sides = rivet::compile_sides(&file, Level::O1)
-        .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, &file)));
+    let file = anvil::project::load(&dir).unwrap();
+    let sides = anvil::compile_sides(&file, Level::O1)
+        .unwrap_or_else(|d| panic!("{}", anvil::diag::render_all(&d, &file)));
     let mut beside = Vec::new();
     for b in &spec.beside {
         let part = file
@@ -279,7 +279,7 @@ fn page(spec: &Spec) -> Json {
             ("file".into(), s(&b.file)),
             ("line".into(), Json::Num(from.to_string())),
             ("note".into(), s(&b.note)),
-            ("rivet".into(), s(&dedent(&own_lines[from - 1..to]))),
+            ("anvil".into(), s(&dedent(&own_lines[from - 1..to]))),
             ("server".into(), server.map_or(Json::Null, |t| s(&t))),
             ("client".into(), client.map_or(Json::Null, |t| s(&t))),
             ("by_hand".into(), s(&b.by_hand)),
@@ -302,10 +302,10 @@ fn page(spec: &Spec) -> Json {
         let before = own.lines().nth(line).unwrap().trim().to_string();
         let after = changed.lines().nth(line).unwrap().trim().to_string();
         let given = std::collections::HashMap::from([(slip.file.clone(), changed)]);
-        let errors = match rivet::project::load_with(&dir, &given) {
+        let errors = match anvil::project::load_with(&dir, &given) {
             Err(e) => e.render(),
-            Ok(f) => match rivet::compile_sides(&f, Level::O1) {
-                Err(d) => rivet::diag::render_all(&d, &f),
+            Ok(f) => match anvil::compile_sides(&f, Level::O1) {
+                Err(d) => anvil::diag::render_all(&d, &f),
                 Ok(_) => panic!(
                     "{}: the slip \"{}\" compiles, so the page would show no error",
                     spec.game, slip.title
@@ -388,7 +388,7 @@ fn pages_show_what_the_compiler_does() {
     pretty(&Json::Obj(vec![("games".into(), games)]), 0, &mut text);
     text.push('\n');
     let path = repo().join("site/pages.json");
-    if std::env::var_os("RIVET_ACCEPT").is_some() {
+    if std::env::var_os("ANVIL_ACCEPT").is_some() {
         std::fs::write(&path, &text).unwrap();
         return;
     }
@@ -396,6 +396,6 @@ fn pages_show_what_the_compiler_does() {
     assert!(
         had == text,
         "site/pages.json is not what the games and site/games/*.md give now: \
-         RIVET_ACCEPT=1 cargo test --test site, then read the diff"
+         ANVIL_ACCEPT=1 cargo test --test site, then read the diff"
     );
 }

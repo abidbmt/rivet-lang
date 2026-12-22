@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from var-tuples.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from var-tuples.av at -O1. Edit the Anvil file, not this one.
 local function low_high(items: {any})
 	return 1, 9
 end

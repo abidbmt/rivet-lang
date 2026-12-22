@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from generic-types.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from generic-types.av at -O1. Edit the Anvil file, not this one.
 local Outcome_Waiting = table.freeze({"Waiting"})
 
 local function Signal_connect(self: {any}, call)

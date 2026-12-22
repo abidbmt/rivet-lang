@@ -4,7 +4,7 @@
     python3 examples/zombie-strike/original.py <drive.luau>
 
 The original is fetched once, at the commit the port follows, into
-~/.cache/rivet/zombie-strike, with its TypeScript compiled by the roblox-ts of
+~/.cache/anvil/zombie-strike, with its TypeScript compiled by the roblox-ts of
 its day. A drive requires the original's modules as the game does,
 `require(ReplicatedStorage.Core.GunScaling)`; this bundles each module the
 drive reaches into one file, with a stand-in for what of Roblox they use, and
@@ -15,7 +15,7 @@ import os, re, subprocess, sys, pathlib
 COMMIT = "9a3497e49a"
 REPO = "https://github.com/Kampfkarren/zombie-strike.git"
 HERE = pathlib.Path(__file__).resolve().parent
-CACHE = pathlib.Path(os.environ.get("RIVET_CACHE", pathlib.Path.home() / ".cache/rivet")) / "zombie-strike"
+CACHE = pathlib.Path(os.environ.get("ANVIL_CACHE", pathlib.Path.home() / ".cache/anvil")) / "zombie-strike"
 
 def sh(*args, cwd=None):
     subprocess.run(args, cwd=cwd, check=True, stdout=subprocess.DEVNULL)
@@ -74,7 +74,7 @@ def main():
     parts.append(drive.read_text())
     bundle = CACHE / "bundle.luau"
     bundle.write_text("\n".join(parts))
-    luau = os.environ.get("RIVET_LUAU", "luau")
+    luau = os.environ.get("ANVIL_LUAU", "luau")
     sys.exit(subprocess.run([luau, str(bundle)]).returncode)
 
 main()

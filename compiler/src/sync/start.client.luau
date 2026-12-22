@@ -1,14 +1,14 @@
--- Written by Rivet: runs the client's part on each player's client. Synced by
--- `rivet dev`, it also lets Rivet's plugin restart the client in a playtest:
+-- Written by Anvil: runs the client's part on each player's client. Synced by
+-- `anvil dev`, it also lets Anvil's plugin restart the client in a playtest:
 -- the screens the last run made are taken out first.
 if game:GetService("RunService"):IsStudio() then
 	local player = game:GetService("Players").LocalPlayer
 	local gui = player:FindFirstChildOfClass("PlayerGui")
 	local starter = game:GetService("StarterGui")
-	local live = _G.rivet_live
+	local live = _G.anvil_live
 	if live == nil then
 		live = { kept = {} }
-		_G.rivet_live = live
+		_G.anvil_live = live
 		if gui then
 			for _, child in gui:GetChildren() do
 				live.kept[child] = true

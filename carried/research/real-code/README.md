@@ -1,8 +1,8 @@
 # Real code to port
 
-Rivet is tested only on its own stage games. This list names real open-source Roblox projects, games and more, to port pieces of, so that where the language hurts shows on code other people wrote. Read 2026-12-13. Asked by the owner on 2026-12-13 (idea 21, in the project chat): "with #21 we need to watch out which games we pick because if we only pick old games for example or too small games or too non advanced games and etc. we wouldnt test broadly enough. I think a good idea would be to scan the Roblox OSS Community discord and package managers (wally/pesde/ember) for new/modern/established and more projects (not just games)".
+Anvil is tested only on its own stage games. This list names real open-source Roblox projects, games and more, to port pieces of, so that where the language hurts shows on code other people wrote. Read 2026-12-13. Asked by the owner on 2026-12-13 (idea 21, in the project chat): "with #21 we need to watch out which games we pick because if we only pick old games for example or too small games or too non advanced games and etc. we wouldnt test broadly enough. I think a good idea would be to scan the Roblox OSS Community discord and package managers (wally/pesde/ember) for new/modern/established and more projects (not just games)".
 
-Nothing here is a decision about Rivet (rule 2). A port is evidence: what a piece of real Luau asks of the language, and how the Rivet compares in lines, checks and speed.
+Nothing here is a decision about Anvil (rule 2). A port is evidence: what a piece of real Luau asks of the language, and how the Anvil compares in lines, checks and speed.
 
 ## Where the projects came from
 
@@ -60,7 +60,7 @@ Picked to spread over five sides at once: **kind** (game, game feature, framewor
 |---|---|---|---|---|---|---|---|
 | [Signal and Trove](https://github.com/Sleitnick/RbxUtil) | MIT | Established (2021 to 2026) | 22,367 for the whole set | Events and cleanup | `modules/signal` and `modules/trove` | The two most depended-on packages on Wally, by 413 and 180 packages | 6, 15, 12 |
 | [Promise](https://github.com/evaera/roblox-lua-promise) | MIT | Older (2023) | 2,883 | Promises with cancelling | `Promise.new`, `andThen` and cancelling in `lib/init.lua` | 393 packages depend on it; the common answer to waiting today | 14, 9 |
-| [t](https://github.com/osyrisrblx/t) | MIT | Established (2018 to 2025) | 2,397 | Checks a value's type while the game runs | `t.interface`, `t.strictInterface` and the primitives in `lib/init.lua` | What games write by hand at a remote's door, which Rivet's types would do | 18, 19, 10 |
+| [t](https://github.com/osyrisrblx/t) | MIT | Established (2018 to 2025) | 2,397 | Checks a value's type while the game runs | `t.interface`, `t.strictInterface` and the primitives in `lib/init.lua` | What games write by hand at a remote's door, which Anvil's types would do | 18, 19, 10 |
 | [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) | Apache-2.0 | Established (2024 to 2025) | 2,029 | Player data with session locks | The session lock and the auto-save loop in `ProfileStore.luau` | The standard way games save today; retries, `pcall` and timing | 20, 9, 14 |
 | [Lyra](https://github.com/paradoxum-games/lyra) | MIT | Established (2024 to 2026) | 11,076, of it 5,714 tests | Player data with sessions, migrations and transactions across several players' data at once, 8 authors; from the Discord | `src/Transactions.luau` with `Store:tx` in `src/Store.luau` and `src/JsonPatch.luau` | A trade between two players must save both or neither: the newest answer to saving, and the hardest failure to get right | 20, 9, 14 |
 | [Fusion](https://github.com/dphfox/Fusion) | MIT | Established (2021 to 2026) | 9,604 | Reactive interfaces, 54 authors | The state graph (`State/`) and `Animation/Spring.luau` | The interface library most depended on in Wally (126 packages); generic types and cleanup | 21, 7, 15 |
@@ -68,7 +68,7 @@ Picked to spread over five sides at once: **kind** (game, game feature, framewor
 | [Iris](https://github.com/SirMallard/Iris) | MIT | Established (2022 to 2026) | 11,772 | Immediate-mode interfaces, after Dear ImGui | The frame cycle in `lib/Internal.lua` with one widget | A third way to write interfaces, redrawn every frame | 21, 6 |
 | [Cmdr](https://github.com/evaera/Cmdr) | MIT | Established (2018 to 2026) | 5,775 | Typed admin commands, 58 authors | `Shared/Argument.luau` and `Shared/Command.luau`, parsing and checking | Text parsing and a type registry, sent between client and server | 16, 19, 10 |
 | [ByteNet](https://github.com/ffrostfall/ByteNet) | MIT | Established (2023 to 2025) | 795 | Packets written into buffers | The whole of it | Buffer networking with native code, the way fast games send today | 19, 3 |
-| [rbx-cryptography](https://github.com/daily3014/rbx-cryptography) | MIT | New (2025 to 2026) | 86,226, of it 69,016 tests | Hashes and ciphers, tuned for speed | SHA-256 in `src/Hashing/SHA2` | Whole-number and bit arithmetic in hot loops, native code: Rivet's `int` against careful Luau | 3, 8 |
+| [rbx-cryptography](https://github.com/daily3014/rbx-cryptography) | MIT | New (2025 to 2026) | 86,226, of it 69,016 tests | Hashes and ciphers, tuned for speed | SHA-256 in `src/Hashing/SHA2` | Whole-number and bit arithmetic in hot loops, native code: Anvil's `int` against careful Luau | 3, 8 |
 | [QuickZone](https://github.com/LDGerrits/QuickZone) | MIT | New (2026) | 20,410, of it 13,135 tests | Zones that know who is inside, built to run a million at 60 frames a second, 6 authors; from the Discord | The zone query in `src/Core/` with `src/API/Zone.luau` | Spatial queries on every frame, one of the commonest hot loops in games | 22, 8, 3 |
 | [GameAnalytics SDK](https://github.com/GameAnalytics/GA-SDK-ROBLOX) | MIT | Established (2018 to 2026) | 4,400 | A company's analytics kit for Roblox games, 30 authors; named in the Discord's `open-source` channel | The event queue in `GameAnalytics/Events.lua` with `Validation.lua` | Production code a business ships into many games: queues, retries, checking what a game hands it | 16, 9, 20 |
 | [decimal](https://github.com/omarcoaraujo/decimal) | MIT | New (October 2026) | 390 | Exact money in whole cents | The whole of it; ported 2026-12-13, [tests/ports/decimal/](../../tests/ports/decimal/README.md) | Small, and nothing but whole numbers that must not round | 3 |
@@ -79,7 +79,7 @@ Picked to spread over five sides at once: **kind** (game, game feature, framewor
 |---|---|---|---|---|---|---|---|
 | [Blink](https://github.com/1axen/blink) | MIT | Established (2023 to 2026) | 8,205 | A compiler, written in Luau, from a schema to networking code | The lexer and parser in `src/Parser.luau` | A compiler is not a game: strings, trees and matching on kinds | 10, 8, 19 |
 | [Fiu](https://github.com/rce-incorporated/Fiu) | MIT | Established (2022 to 2026) | 9,608 | Luau's bytecode run by a Luau program, 16 authors; from the Discord | The decode and dispatch loop in `Source.lua` | An interpreter's loop: a branch on every opcode, whole numbers taken apart bit by bit, the hottest code a program has | 10, 3, 8 |
-| [Alloy](https://github.com/alloy-luau/alloy) | MIT | New (2026) | 241,441 of Rust; 61,539 of Luau and Alloy, mostly tests | A language for Roblox that compiles to Luau, written in Rust: Rivet's second point of comparison ([../alloy.md](../alloy.md)); from the Discord | Two of its test programs, `crates/alloy/tests/cases/05_enums_match.aly` and `a1_semantics.aly`, written in Rivet, with the Luau each compiler writes side by side; and its typed remotes, `crates/alloy/std/alloy/std/remote.luau` | The same program in the nearest other language, and the Luau both write: where Rivet reads worse, checks less or runs slower shows line by line | 5, 10, 19 |
+| [Alloy](https://github.com/alloy-luau/alloy) | MIT | New (2026) | 241,441 of Rust; 61,539 of Luau and Alloy, mostly tests | A language for Roblox that compiles to Luau, written in Rust: Anvil's second point of comparison ([../alloy.md](../alloy.md)); from the Discord | Two of its test programs, `crates/alloy/tests/cases/05_enums_match.aly` and `a1_semantics.aly`, written in Anvil, with the Luau each compiler writes side by side; and its typed remotes, `crates/alloy/std/alloy/std/remote.luau` | The same program in the nearest other language, and the Luau both write: where Anvil reads worse, checks less or runs slower shows line by line | 5, 10, 19 |
 | [TestEZ](https://github.com/Roblox/testez) | Apache-2.0 | Older (2023) | 2,771 | Roblox's test framework | `TestPlan.lua` and `Expectation.lua` | 66 packages depend on it; testing is its own area | 23, 9 |
 
 ### How the picks spread
@@ -142,21 +142,21 @@ Each has a license that allows a port. A port thread may take one in place of a 
 One port is one thread, at medium effort, on its own branch.
 
 1. Copy the piece unchanged into `tests/ports/<project>/original/`, with the project's license file and a line naming its repository and commit (the commits are in [scanned.md](scanned.md)). An Apache-2.0 piece keeps its notice; an MPL-2.0 piece stays MPL-2.0 in its ported form too.
-2. Write it in Rivet as main builds the language today. Where it meets an area not built yet, the line is written in a stand-in, marked beside it (CLAUDE.md, "How the work moves", point 1).
+2. Write it in Anvil as main builds the language today. Where it meets an area not built yet, the line is written in a stand-in, marked beside it (CLAUDE.md, "How the work moves", point 1).
 3. Drive both with the same inputs and check the same output at every level.
-4. Time both. The original is idiomatic Luau, the first bar of limit 2's speed target; where the Rivet is slower, careful hand Luau is written to see whether the gap is the language's.
-5. Write the list of where Rivet hurt: each line refused, each stand-in, each place the Rivet reads worse or longer, each place it is slower, each with the two versions of the line side by side. Each item goes into the queue by its sorting test.
+4. Time both. The original is idiomatic Luau, the first bar of limit 2's speed target; where the Anvil is slower, careful hand Luau is written to see whether the gap is the language's.
+5. Write the list of where Anvil hurt: each line refused, each stand-in, each place the Anvil reads worse or longer, each place it is slower, each with the two versions of the line side by side. Each item goes into the queue by its sorting test.
 6. The port becomes a test with its expected output (rule 6).
 
 ## Ports so far
 
-| Project | Where | Same output | Share, interpreted and native | Where Rivet hurt |
+| Project | Where | Same output | Share, interpreted and native | Where Anvil hurt |
 |---|---|---|---|---|
 | jecs, the archetype table and query walk | [../../tests/ports/jecs/](../../tests/ports/jecs/README.md) | At every level | Read against its own hand form, 96% (its README, "Speed") | 9 places, sorted into the queue on 2026-12-13 |
 | Simple Roblox Game, the server | [../../tests/ports/simple-game/](../../tests/ports/simple-game/README.md) | At every level, 181 lines | 100.2% and 109.1% | 13 places, sorted into the queue on 2026-12-13 |
 | decimal, the whole of it | [../../tests/ports/decimal/](../../tests/ports/decimal/README.md) | At every level, 94 of 102 lines; the 8 others are the band from 2^52 to 2^53 and one overflow's words | 155% and 173% on the ledger, 106% and 114% on texts (the original's time over the port's) | 9 places, sorted into the queue on 2026-12-13 |
-| Chickynoid, the movement step | [../../tests/ports/chickynoid/](../../tests/ports/chickynoid/README.md) | At every level of Luau's and Rivet's, 28 runs | 104.8% and 115.6%, original over Rivet: level, and the Rivet ahead natively | 12 kinds of line, sorted into the queue on 2026-12-13 |
-| Welcome To Hell, activation, and its networking as a bar | [../../tests/ports/wth-activation/](../../tests/ports/wth-activation/README.md) | At every level of Luau's and Rivet's, 96 lines | 112.1% and 121.4%, original over Rivet: level, the port likely ahead; Blink's server takes 132% and 145% of the same messages in Rivet, which send 2.3 times the bytes | 15 kinds of place, sorted into the queue on 2026-12-13 |
+| Chickynoid, the movement step | [../../tests/ports/chickynoid/](../../tests/ports/chickynoid/README.md) | At every level of Luau's and Anvil's, 28 runs | 104.8% and 115.6%, original over Anvil: level, and the Anvil ahead natively | 12 kinds of line, sorted into the queue on 2026-12-13 |
+| Welcome To Hell, activation, and its networking as a bar | [../../tests/ports/wth-activation/](../../tests/ports/wth-activation/README.md) | At every level of Luau's and Anvil's, 96 lines | 112.1% and 121.4%, original over Anvil: level, the port likely ahead; Blink's server takes 132% and 145% of the same messages in Anvil, which send 2.3 times the bytes | 15 kinds of place, sorted into the queue on 2026-12-13 |
 
 
 ## Ports done

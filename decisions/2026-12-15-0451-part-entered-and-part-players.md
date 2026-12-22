@@ -20,7 +20,7 @@
   why:     pain 47. Read beside each other: QuickZone, SimplerZone, ZonePlus, jheinem1/region, rbxts-volume3 and
            fast-rotated-region3 for zones; ShapecastHitbox, RaycastHitbox, Lunox and DTCS for hitboxes. The zone
            libraries that hold up (QuickZone, SimplerZone) all drop Touched and test where players are each frame;
-           QuickZone tests one point, which misses a player standing on a pad. Rivet tests a body box (the root's width
+           QuickZone tests one point, which misses a player standing on a pad. Anvil tests a body box (the root's width
            and depth, half a stud under the feet to the head) against the part's box, an exact separating-axis test
            with a sphere reject first, on Heartbeat, only while some `entered` is connected. `stay` is a Lifetime, so
            a burn or a sparkle ends `until stay` with no table of who is in (45). No physics is used, so tests that move

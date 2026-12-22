@@ -101,7 +101,7 @@ def main():
                 owner, repo, ref, path, start, end = m.groups()
                 clone = repos.get((owner.lower(), repo.lower()))
                 if clone is None:
-                    if repo.lower() == "rivet-lang":
+                    if repo.lower() == "anvil-lang":
                         continue
                     problems.append(f"{note}: no clone of {owner}/{repo} under {args.src}")
                     continue

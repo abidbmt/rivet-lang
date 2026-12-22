@@ -3,7 +3,7 @@
 Each player gets a plot. Click it to plant a seed, click a ripe plant to sell it. Carrots ripen in 20
 seconds, pumpkins in a minute, sunflowers in three. 1, 2 and 3 pick a seed, B buys one, C paints
 your plot. Plants keep growing while you're away: leave, come back later, and your garden is as you
-left it, ripe. About 320 lines of Rivet, in [main.rivet](main.rivet).
+left it, ripe. About 320 lines of Anvil, in [main.av](main.av).
 
 ```sh
 cd compiler

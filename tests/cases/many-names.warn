@@ -1,196 +1,196 @@
-many-names.rivet:82:5: warning: `k81` is never read
+many-names.av:82:5: warning: `k81` is never read
   82 | let k81 = 81
      |     ^^^
     help: remove it
-many-names.rivet:83:5: warning: `k82` is never read
+many-names.av:83:5: warning: `k82` is never read
   83 | let k82 = 82
      |     ^^^
     help: remove it
-many-names.rivet:84:5: warning: `k83` is never read
+many-names.av:84:5: warning: `k83` is never read
   84 | let k83 = 83
      |     ^^^
     help: remove it
-many-names.rivet:85:5: warning: `k84` is never read
+many-names.av:85:5: warning: `k84` is never read
   85 | let k84 = 84
      |     ^^^
     help: remove it
-many-names.rivet:86:5: warning: `k85` is never read
+many-names.av:86:5: warning: `k85` is never read
   86 | let k85 = 85
      |     ^^^
     help: remove it
-many-names.rivet:87:5: warning: `k86` is never read
+many-names.av:87:5: warning: `k86` is never read
   87 | let k86 = 86
      |     ^^^
     help: remove it
-many-names.rivet:88:5: warning: `k87` is never read
+many-names.av:88:5: warning: `k87` is never read
   88 | let k87 = 87
      |     ^^^
     help: remove it
-many-names.rivet:89:5: warning: `k88` is never read
+many-names.av:89:5: warning: `k88` is never read
   89 | let k88 = 88
      |     ^^^
     help: remove it
-many-names.rivet:90:5: warning: `k89` is never read
+many-names.av:90:5: warning: `k89` is never read
   90 | let k89 = 89
      |     ^^^
     help: remove it
-many-names.rivet:91:5: warning: `k90` is never read
+many-names.av:91:5: warning: `k90` is never read
   91 | let k90 = 90
      |     ^^^
     help: remove it
-many-names.rivet:92:5: warning: `k91` is never read
+many-names.av:92:5: warning: `k91` is never read
   92 | let k91 = 91
      |     ^^^
     help: remove it
-many-names.rivet:93:5: warning: `k92` is never read
+many-names.av:93:5: warning: `k92` is never read
   93 | let k92 = 92
      |     ^^^
     help: remove it
-many-names.rivet:94:5: warning: `k93` is never read
+many-names.av:94:5: warning: `k93` is never read
   94 | let k93 = 93
      |     ^^^
     help: remove it
-many-names.rivet:95:5: warning: `k94` is never read
+many-names.av:95:5: warning: `k94` is never read
   95 | let k94 = 94
      |     ^^^
     help: remove it
-many-names.rivet:96:5: warning: `k95` is never read
+many-names.av:96:5: warning: `k95` is never read
   96 | let k95 = 95
      |     ^^^
     help: remove it
-many-names.rivet:97:5: warning: `k96` is never read
+many-names.av:97:5: warning: `k96` is never read
   97 | let k96 = 96
      |     ^^^
     help: remove it
-many-names.rivet:98:5: warning: `k97` is never read
+many-names.av:98:5: warning: `k97` is never read
   98 | let k97 = 97
      |     ^^^
     help: remove it
-many-names.rivet:99:5: warning: `k98` is never read
+many-names.av:99:5: warning: `k98` is never read
   99 | let k98 = 98
      |     ^^^
     help: remove it
-many-names.rivet:100:5: warning: `k99` is never read
+many-names.av:100:5: warning: `k99` is never read
   100 | let k99 = 99
       |     ^^^
      help: remove it
-many-names.rivet:101:5: warning: `k100` is never read
+many-names.av:101:5: warning: `k100` is never read
   101 | let k100 = 100
       |     ^^^^
      help: remove it
-many-names.rivet:102:5: warning: `k101` is never read
+many-names.av:102:5: warning: `k101` is never read
   102 | let k101 = 101
       |     ^^^^
      help: remove it
-many-names.rivet:103:5: warning: `k102` is never read
+many-names.av:103:5: warning: `k102` is never read
   103 | let k102 = 102
       |     ^^^^
      help: remove it
-many-names.rivet:104:5: warning: `k103` is never read
+many-names.av:104:5: warning: `k103` is never read
   104 | let k103 = 103
       |     ^^^^
      help: remove it
-many-names.rivet:105:5: warning: `k104` is never read
+many-names.av:105:5: warning: `k104` is never read
   105 | let k104 = 104
       |     ^^^^
      help: remove it
-many-names.rivet:106:5: warning: `k105` is never read
+many-names.av:106:5: warning: `k105` is never read
   106 | let k105 = 105
       |     ^^^^
      help: remove it
-many-names.rivet:107:5: warning: `k106` is never read
+many-names.av:107:5: warning: `k106` is never read
   107 | let k106 = 106
       |     ^^^^
      help: remove it
-many-names.rivet:108:5: warning: `k107` is never read
+many-names.av:108:5: warning: `k107` is never read
   108 | let k107 = 107
       |     ^^^^
      help: remove it
-many-names.rivet:109:5: warning: `k108` is never read
+many-names.av:109:5: warning: `k108` is never read
   109 | let k108 = 108
       |     ^^^^
      help: remove it
-many-names.rivet:110:5: warning: `k109` is never read
+many-names.av:110:5: warning: `k109` is never read
   110 | let k109 = 109
       |     ^^^^
      help: remove it
-many-names.rivet:111:5: warning: `k110` is never read
+many-names.av:111:5: warning: `k110` is never read
   111 | let k110 = 110
       |     ^^^^
      help: remove it
-many-names.rivet:112:5: warning: `k111` is never read
+many-names.av:112:5: warning: `k111` is never read
   112 | let k111 = 111
       |     ^^^^
      help: remove it
-many-names.rivet:113:5: warning: `k112` is never read
+many-names.av:113:5: warning: `k112` is never read
   113 | let k112 = 112
       |     ^^^^
      help: remove it
-many-names.rivet:114:5: warning: `k113` is never read
+many-names.av:114:5: warning: `k113` is never read
   114 | let k113 = 113
       |     ^^^^
      help: remove it
-many-names.rivet:115:5: warning: `k114` is never read
+many-names.av:115:5: warning: `k114` is never read
   115 | let k114 = 114
       |     ^^^^
      help: remove it
-many-names.rivet:116:5: warning: `k115` is never read
+many-names.av:116:5: warning: `k115` is never read
   116 | let k115 = 115
       |     ^^^^
      help: remove it
-many-names.rivet:117:5: warning: `k116` is never read
+many-names.av:117:5: warning: `k116` is never read
   117 | let k116 = 116
       |     ^^^^
      help: remove it
-many-names.rivet:118:5: warning: `k117` is never read
+many-names.av:118:5: warning: `k117` is never read
   118 | let k117 = 117
       |     ^^^^
      help: remove it
-many-names.rivet:119:5: warning: `k118` is never read
+many-names.av:119:5: warning: `k118` is never read
   119 | let k118 = 118
       |     ^^^^
      help: remove it
-many-names.rivet:120:5: warning: `k119` is never read
+many-names.av:120:5: warning: `k119` is never read
   120 | let k119 = 119
       |     ^^^^
      help: remove it
-many-names.rivet:121:5: warning: `k120` is never read
+many-names.av:121:5: warning: `k120` is never read
   121 | let k120 = 120
       |     ^^^^
      help: remove it
-many-names.rivet:122:5: warning: `k121` is never read
+many-names.av:122:5: warning: `k121` is never read
   122 | let k121 = 121
       |     ^^^^
      help: remove it
-many-names.rivet:123:5: warning: `k122` is never read
+many-names.av:123:5: warning: `k122` is never read
   123 | let k122 = 122
       |     ^^^^
      help: remove it
-many-names.rivet:124:5: warning: `k123` is never read
+many-names.av:124:5: warning: `k123` is never read
   124 | let k123 = 123
       |     ^^^^
      help: remove it
-many-names.rivet:125:5: warning: `k124` is never read
+many-names.av:125:5: warning: `k124` is never read
   125 | let k124 = 124
       |     ^^^^
      help: remove it
-many-names.rivet:126:5: warning: `k125` is never read
+many-names.av:126:5: warning: `k125` is never read
   126 | let k125 = 125
       |     ^^^^
      help: remove it
-many-names.rivet:127:5: warning: `k126` is never read
+many-names.av:127:5: warning: `k126` is never read
   127 | let k126 = 126
       |     ^^^^
      help: remove it
-many-names.rivet:128:5: warning: `k127` is never read
+many-names.av:128:5: warning: `k127` is never read
   128 | let k127 = 127
       |     ^^^^
      help: remove it
-many-names.rivet:129:5: warning: `k128` is never read
+many-names.av:129:5: warning: `k128` is never read
   129 | let k128 = 128
       |     ^^^^
      help: remove it
-many-names.rivet:130:5: warning: `k129` is never read
+many-names.av:130:5: warning: `k129` is never read
   130 | let k129 = 129
       |     ^^^^
      help: remove it

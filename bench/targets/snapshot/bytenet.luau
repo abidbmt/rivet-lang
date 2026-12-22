@@ -1,7 +1,7 @@
 -- ByteNet 0.4.6 (ffrostfall/ByteNet, MIT), at its last release: the census's newer commit is a rewrite
 -- left half done, which does not load. Its own types, driven as its packets drive them: a value is
 -- written into one growing buffer after the packet's id byte, and the buffer is cut to length and
--- sent. ByteNet's server checks only that a cast is a buffer, so the checks Rivet makes are added
+-- sent. ByteNet's server checks only that a cast is a buffer, so the checks Anvil makes are added
 -- here by hand.
 --!mount ByteNet=ffrostfall_ByteNet/src@92addc1
 local writer = require(Packages.ByteNet.process.bufferWriter)

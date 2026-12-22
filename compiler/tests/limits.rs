@@ -1,4 +1,4 @@
-//! Luau's limits as Rivet counts them (`compiler/src/luau/limits.rs`), held
+//! Luau's limits as Anvil counts them (`compiler/src/luau/limits.rs`), held
 //! to `luau-compile` 0.750, which answers as Roblox does
 //! (research/limits-and-native.md).
 //!
@@ -8,13 +8,13 @@
 //!   Luau refuses must be past a limit, the two it takes must not.
 //! - Every case's Luau compiles, so none may be past a limit.
 //!
-//! Luau comes from $RIVET_LUAU, else from the build `tools/build-luau.sh`
-//! leaves in ~/.cache/rivet-luau.
+//! Luau comes from $ANVIL_LUAU, else from the build `tools/build-luau.sh`
+//! leaves in ~/.cache/anvil-luau.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rivet::luau::limits::{LUAU, Limit, check};
+use anvil::luau::limits::{LUAU, Limit, check};
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -24,14 +24,14 @@ fn repo() -> PathBuf {
 }
 
 fn luau_compile() -> PathBuf {
-    if let Some(p) = std::env::var_os("RIVET_LUAU") {
+    if let Some(p) = std::env::var_os("ANVIL_LUAU") {
         return PathBuf::from(p).with_file_name("luau-compile");
     }
     let version = std::fs::read_to_string(repo().join("tools/luau-version")).unwrap();
-    let home = std::env::var_os("RIVET_LUAU_HOME")
+    let home = std::env::var_os("ANVIL_LUAU_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/rivet-luau")
+            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/anvil-luau")
         });
     home.join(version.trim()).join("build/luau-compile")
 }
@@ -44,12 +44,12 @@ fn compiles(text: &str, scratch: &Path, name: &str) -> bool {
         .args(["-O1", "--null"])
         .arg(&path)
         .output()
-        .expect("luau-compile runs; set $RIVET_LUAU");
+        .expect("luau-compile runs; set $ANVIL_LUAU");
     out.status.success() && out.stderr.is_empty()
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("rivet-limits-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("anvil-limits-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }

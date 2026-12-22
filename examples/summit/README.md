@@ -12,20 +12,20 @@ pebble at the first player in your line.
 | Shove | F | X | The Shove button |
 | Sling a pebble | Left mouse button | R2 | The Sling button |
 
-About 770 lines of Rivet with its tests, in eight files. Nothing in it uses `Touched`. Every area
-asks Rivet who is in it: the crown each second, the lava, springs and pool when a player comes in,
-for as long as they stay. The sling and the shove ask `rivet.hits`.
+About 770 lines of Anvil with its tests, in eight files. Nothing in it uses `Touched`. Every area
+asks Anvil who is in it: the crown each second, the lava, springs and pool when a player comes in,
+for as long as they stay. The sling and the shove ask `anvil.hits`.
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | The numbers, who holds the summit, where a round starts, how a spring throws; three tests |
-| [look.rivet](look.rivet) | Colours |
-| [hill.rivet](hill.rivet) | The hill, its crown, lava, springs and pool; two tests with players |
-| [champion.rivet](champion.rivet) | Wins, the best round and coins, saved and on the leaderboard |
-| [round.rivet](round.rivet) | A round: points for the crown, the goal, the winner; three tests, two with players |
-| [moves.rivet](moves.rivet) | Shove and sling; two tests with players |
-| [screen.rivet](screen.rivet) | The round, the summit, your wins and coins, the board |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | The numbers, who holds the summit, where a round starts, how a spring throws; three tests |
+| [look.av](look.av) | Colours |
+| [hill.av](hill.av) | The hill, its crown, lava, springs and pool; two tests with players |
+| [champion.av](champion.av) | Wins, the best round and coins, saved and on the leaderboard |
+| [round.av](round.av) | A round: points for the crown, the goal, the winner; three tests, two with players |
+| [moves.av](moves.av) | Shove and sling; two tests with players |
+| [screen.av](screen.av) | The round, the summit, your wins and coins, the board |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -39,11 +39,11 @@ The pains it removes (plan.md):
 47. **Hits and areas: `Touched` misfires, raycasts need filter lists by hand, and hitboxes and
     zones come from libraries.** `on part.entered |player, stay|` runs once when a player's body
     comes into a part, and `stay` ends when they step out, die or leave, or the part goes.
-    `part.players` is who is in it now. Rivet works both out each frame from where the bodies and
-    parts are, never from `Touched`. `rivet.hits` gives `ray(from, to, except: [body])`, which
+    `part.players` is who is in it now. Anvil works both out each frame from where the bodies and
+    parts are, never from `Touched`. `anvil.hits` gives `ray(from, to, except: [body])`, which
     names the player it hit, `players_near(at, reach, except: [player])` and `player_of(part)`.
 
-```rivet
+```anvil
 on lava.entered |player, stay| {
     let body = player.Character ?? return
 

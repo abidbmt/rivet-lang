@@ -1,31 +1,31 @@
 #!/bin/sh
 # Pain 60, state machines: every state machine and behaviour tree library in the collection, by
-# hand two ways and Rivet (states.rivet, at -O1), each a file in states/ (states/ts/src/ for the
+# hand two ways and Anvil (states.av, at -O1), each a file in states/ (states/ts/src/ for the
 # roblox-ts ones, compiled by roblox-ts 3.0.0), run by states.luau off Roblox, interpreted (-O2)
 # and native (--codegen -O2), and with ROBLOX=1 on Roblox, a Luau execution task per version beside
 # "by hand" on the same server. First, what each checker says of the guard's mistakes before it
-# runs: Rivet's compiler, TypeScript on states/ts/wrong/, and luau-analyze, both solvers, on
+# runs: Anvil's compiler, TypeScript on states/ts/wrong/, and luau-analyze, both solvers, on
 # states/wrong/, each library copied beside the file with its requires written as strings.
 #   ROBLOX=1 sh research/bench/states.sh > research/bench/states.out
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
-L=${RIVET_LUAU:-luau}
-A=${RIVET_LUAU_ANALYZE:-$(dirname "$(command -v "$L")")/luau-analyze}
+L=${ANVIL_LUAU:-luau}
+A=${ANVIL_LUAU_ANALYZE:-$(dirname "$(command -v "$L")")/luau-analyze}
 REPOS=${REPOS:-/tmp/rc/repos}
-T=${TMPDIR:-/tmp}/rivet-bench/states
+T=${TMPDIR:-/tmp}/anvil-bench/states
 mkdir -p "$T"
 rm -rf "$T/game" && mkdir -p "$T/game"
 cp "$here"/states/*.luau "$T/game/"
 
-# Rivet's program, built as a game is, its functions handed to the bench.
-rivet="$root/compiler/target/release/rivet"
+# Anvil's program, built as a game is, its functions handed to the bench.
+anvil="$root/compiler/target/release/anvil"
 (cd "$root/compiler" && cargo build --release -q)
-rm -rf "$T/rivet-game" && mkdir -p "$T/rivet-game" && cp "$here/states.rivet" "$T/rivet-game/main.rivet"
-"$rivet" build "$T/rivet-game" -O1 > /dev/null 2>&1 || { "$rivet" build "$T/rivet-game" -O1; exit 1; }
-fns=$(grep -o '^pub fn [a-z_]*' "$here/states.rivet" | sed 's/^pub fn //' | awk '{ printf "%s%s = %s", (NR > 1 ? ", " : ""), $1, $1 }')
-awk -v r="return { $fns }" '/^return nil$/ { print r; exit } { print }' "$T/rivet-game/build/luau/main.luau" > "$T/game/rivet-program.luau"
-grep -q '^return { make' "$T/game/rivet-program.luau" || { echo "states.sh: Rivet's program did not end in return nil"; exit 1; }
+rm -rf "$T/anvil-game" && mkdir -p "$T/anvil-game" && cp "$here/states.av" "$T/anvil-game/main.av"
+"$anvil" build "$T/anvil-game" -O1 > /dev/null 2>&1 || { "$anvil" build "$T/anvil-game" -O1; exit 1; }
+fns=$(grep -o '^pub fn [a-z_]*' "$here/states.av" | sed 's/^pub fn //' | awk '{ printf "%s%s = %s", (NR > 1 ? ", " : ""), $1, $1 }')
+awk -v r="return { $fns }" '/^return nil$/ { print r; exit } { print }' "$T/anvil-game/build/luau/main.luau" > "$T/game/anvil-program.luau"
+grep -q '^return { make' "$T/game/anvil-program.luau" || { echo "states.sh: Anvil's program did not end in return nil"; exit 1; }
 
 # The roblox-ts versions, and TypeScript on the mistakes.
 rm -rf "$T/ts" && cp -r "$here/states/ts" "$T/ts"
@@ -35,7 +35,7 @@ for f in "$T"/ts/out/*.luau; do cp "$f" "$T/game/"; done
 
 echo "Luau $(head -1 "$root/tools/luau-version"), TypeScript $("$T/ts/node_modules/.bin/tsc" --version | cut -d' ' -f2), $(date -u +%F)"
 echo "== before it runs: what each checker says of the guard's mistakes"
-# Rivet: the guard with each mistake made, as a copy compiled.
+# Anvil: the guard with each mistake made, as a copy compiled.
 for m in wrong-move misspelt-case misspelt-move; do
   case "$m" in
     wrong-move) from='        Chase => {}' to='        Chase => guard.watch = .Listen' ;;
@@ -43,10 +43,10 @@ for m in wrong-move misspelt-case misspelt-move; do
     misspelt-move) from='    Patrol -> Listen | Chase' to='    Patrol -> Lisen | Chase' ;;
   esac
   rm -rf "$T/m" && mkdir -p "$T/m"
-  awk -v from="$from" -v to="$to" 'BEGIN { done = 0 } $0 == from && !done { print to; done = 1; next } { print }' "$here/states.rivet" > "$T/m/main.rivet"
-  cmp -s "$here/states.rivet" "$T/m/main.rivet" && { echo "states.sh: the mistake $m was not made"; exit 1; }
-  echo "rivet | $m |"
-  (cd "$T/m" && "$rivet" check . 2>&1) | grep -v 'is never called\|^ *help: remove it\|^ *[0-9]* | pub fn\|^ *| *\^*$\|warnings\?$' | sed 's/^/  /' || true
+  awk -v from="$from" -v to="$to" 'BEGIN { done = 0 } $0 == from && !done { print to; done = 1; next } { print }' "$here/states.av" > "$T/m/main.av"
+  cmp -s "$here/states.av" "$T/m/main.av" && { echo "states.sh: the mistake $m was not made"; exit 1; }
+  echo "anvil | $m |"
+  (cd "$T/m" && "$anvil" check . 2>&1) | grep -v 'is never called\|^ *help: remove it\|^ *[0-9]* | pub fn\|^ *| *\^*$\|warnings\?$' | sed 's/^/  /' || true
 done
 # TypeScript: each file in states/ts/wrong/ beside the versions, with the same settings.
 for f in "$here"/states/ts/wrong/*.ts; do

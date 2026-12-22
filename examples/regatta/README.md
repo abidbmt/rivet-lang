@@ -7,17 +7,17 @@ The screen shows what it costs and how fast it goes in today's wind. Press Launc
 builds it in the next free lane. Every race has its own wind, from calm to a gale: sails pull with
 the wind, oars row the same in any. After 25 seconds the race starts, gusts push each boat a little
 each second, and the first three home win 60, 35 and 20 coins, the rest 8. Coins, races and wins are
-saved. About 720 lines of Rivet, in seven files:
+saved. About 720 lines of Anvil, in seven files:
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | Hulls, fittings, the `Design`, costs, the dock's checks, speed in a wind, prizes, and five tests off Roblox |
-| [look.rivet](look.rivet) | Colours |
-| [captain.rivet](captain.rivet) | The saved `Captain` with its leaderboard columns |
-| [water.rivet](water.rivet) | The lake, the dock and the buoys, and each boat built from its design |
-| [race.rivet](race.rivet) | `launch`, the races one after another, and three tests on Roblox |
-| [screen.rivet](screen.rivet) | Each player's screen, where they draw the boat |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | Hulls, fittings, the `Design`, costs, the dock's checks, speed in a wind, prizes, and five tests off Roblox |
+| [look.av](look.av) | Colours |
+| [captain.av](captain.av) | The saved `Captain` with its leaderboard columns |
+| [water.av](water.av) | The lake, the dock and the buoys, and each boat built from its design |
+| [race.av](race.av) | `launch`, the races one after another, and three tests on Roblox |
+| [screen.av](screen.av) | Each player's screen, where they draw the boat |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -32,9 +32,9 @@ Saving needs a published place with Studio access to API services on.
 The pains it removes (plan.md):
 
 3. **Types are checked only in Studio, never in the running game.** What a client sends is checked
-   on the server against its Rivet type, all the way in, before `launch` runs:
+   on the server against its Anvil type, all the way in, before `launch` runs:
 
-```rivet
+```anvil
 pub enum Fitting {
     Sail(height: int)
     Oars(pairs: int)

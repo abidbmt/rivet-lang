@@ -1,16 +1,16 @@
 # Text for players: every library in the collection for pain 62
 
-Read on 2026-12-15, beside what Rivet has: `Rich`, text with Roblox's tags read as Rivet compiles and every value in it escaped as the game runs; `rivet.text`'s `grouped`, `short`, `count`, `ordinal`, `listed` and `plural`; and `text` blocks, a game's lines in one block per language ([language.md](../language.md); the decisions [rich text is a type](../decisions/2026-12-15-1311-rich-text-is-a-type-checked-as-rivet-compiles.md), [numbers and counts are rivet.text](../decisions/2026-12-15-1312-numbers-and-counts-are-rivet-text.md) and [a game's lines are text blocks](../decisions/2026-12-15-1433-a-games-lines-are-text-blocks-one-per-language.md)). Pain 62: "Text for players is put together by hand: rich text, numbers, plurals and translations" ([plan.md](../plan.md), rank 47 in [pains/ranking.md](pains/ranking.md)). The sort of the projects no pain covered ([pains/new/projects.tsv](pains/new/projects.tsv)) puts 8 under it: formati, rich-text-stream, Markua, localize, lexi, cldr, formatting and roman-numerals. All 8 are read, and with them every other library in the collection that writes text for players: Nevermore's rich text and number modules, abbreviate, number-manipulator, FormatNumber, AlyaNum and SerikaNum (the last three listed in the census under pain 7, read again), Scribe's `Short`, Hydrogen's `ToSuffixString`, Luix (an editor extension that checks rich text) and Roblox's own translator. All 18 are read; the 17 that run, run the same lines, beside the lines by hand two ways and in Rivet: 20 versions.
+Read on 2026-12-15, beside what Anvil has: `Rich`, text with Roblox's tags read as Anvil compiles and every value in it escaped as the game runs; `anvil.text`'s `grouped`, `short`, `count`, `ordinal`, `listed` and `plural`; and `text` blocks, a game's lines in one block per language ([language.md](../language.md); the decisions [rich text is a type](../decisions/2026-12-15-1311-rich-text-is-a-type-checked-as-anvil-compiles.md), [numbers and counts are anvil.text](../decisions/2026-12-15-1312-numbers-and-counts-are-anvil-text.md) and [a game's lines are text blocks](../decisions/2026-12-15-1433-a-games-lines-are-text-blocks-one-per-language.md)). Pain 62: "Text for players is put together by hand: rich text, numbers, plurals and translations" ([plan.md](../plan.md), rank 47 in [pains/ranking.md](pains/ranking.md)). The sort of the projects no pain covered ([pains/new/projects.tsv](pains/new/projects.tsv)) puts 8 under it: formati, rich-text-stream, Markua, localize, lexi, cldr, formatting and roman-numerals. All 8 are read, and with them every other library in the collection that writes text for players: Nevermore's rich text and number modules, abbreviate, number-manipulator, FormatNumber, AlyaNum and SerikaNum (the last three listed in the census under pain 7, read again), Scribe's `Short`, Hydrogen's `ToSuffixString`, Luix (an editor extension that checks rich text) and Roblox's own translator. All 18 are read; the 17 that run, run the same lines, beside the lines by hand two ways and in Anvil: 20 versions.
 
 The answer first:
 
-- **Only Rivet checks a line before it runs.** A tag left open, a tag Roblox doesn't have, a language without a line, a line that leaves out its value, a Polish count without its `Few` form, a misspelt line: each is an error in Rivet. TypeScript catches a misspelt key in localize's typed keys and nothing else; luau-analyze catches lexi's three slips only when each line is written twice, as a string and as its own type, and in the new solver alone.
-- **A player's name breaks the line in 8 of the 11 versions that write one.** The name `<b>Bo</b> & Co` should show as written. Markua, localize, cldr, lexi, Roblox's translator and the line by hand without an escape show `Bo & Co`, its tags taken as Roblox's. formati and rich-text-stream escape the name, but `&` last, so the player sees `&lt;b&gt;Bo&lt;/b&gt;`; formati also drops the bird's colour, since its `font` writes nothing, and its README's own line stops. Only Rivet, Nevermore's `sanitizeRichText` and the careful line by hand show the name. On Roblox, read from a TextLabel's ContentText.
-- **Numbers.** Three libraries stop on a value: cldr on any negative number, FormatNumber on 1,234 (`invalid argument #3 to 'clamp'`), Hydrogen on anything from 1,000 up when its places are left out, as its signature allows (`invalid option '%n' to 'format'`). formatting writes -123,456 as `-,123,456`, and 999,999 as `999.999K`. Six libraries show 999,999 as `1M` or `1000K`: a shop would say a player can pay what they can't. Rivet, by hand, cldr and FormatNumber show `999K`.
-- **Plurals and other languages.** Rivet, localize and by hand write Polish's three forms right. cldr reads CLDR's rules wrong: Polish 2 and 5 come out as `other` and stop the line, and every English ordinal is `th`, `1th`. Roblox's translator and lexi have no plurals: `1 eggs ready`. localize has no line for Mexico's Spanish, `es-mx`, since it knows only `es-es`, and shows English. A line no language has is the key in localize (`hatch_ready`), a stop in the rest. A line given no value is the key in localize, the line with its `{0}` or `{count:int}` showing in cldr and lexi, a stop in Roblox's translator and by hand.
-- **What it costs, on Roblox.** By hand, a rich line takes 1.0 to 1.8 µs, as the server goes; a count 0.09 to 0.14; an ordinal 0.10 to 0.17. Beside by hand on the same server, Rivet takes 1.9 times by hand's time for a rich line, 1.6 for `grouped`, 2.6 for `short`, 6.3 for a count, 9.4 for an ordinal and 10 for a line in a player's language. Its colour's hex is worked out again for every line, a small number is grouped through a format, two matches and a table, and a Mexican player's language is found after 42 comparisons. Of the libraries, formatting and number-manipulator group as fast as by hand; Nevermore writes a rich line in 1.5 times by hand's and an ordinal in 30 times; localize takes 4 to 8 µs a call, cldr 11 to 26, FormatNumber 13.
+- **Only Anvil checks a line before it runs.** A tag left open, a tag Roblox doesn't have, a language without a line, a line that leaves out its value, a Polish count without its `Few` form, a misspelt line: each is an error in Anvil. TypeScript catches a misspelt key in localize's typed keys and nothing else; luau-analyze catches lexi's three slips only when each line is written twice, as a string and as its own type, and in the new solver alone.
+- **A player's name breaks the line in 8 of the 11 versions that write one.** The name `<b>Bo</b> & Co` should show as written. Markua, localize, cldr, lexi, Roblox's translator and the line by hand without an escape show `Bo & Co`, its tags taken as Roblox's. formati and rich-text-stream escape the name, but `&` last, so the player sees `&lt;b&gt;Bo&lt;/b&gt;`; formati also drops the bird's colour, since its `font` writes nothing, and its README's own line stops. Only Anvil, Nevermore's `sanitizeRichText` and the careful line by hand show the name. On Roblox, read from a TextLabel's ContentText.
+- **Numbers.** Three libraries stop on a value: cldr on any negative number, FormatNumber on 1,234 (`invalid argument #3 to 'clamp'`), Hydrogen on anything from 1,000 up when its places are left out, as its signature allows (`invalid option '%n' to 'format'`). formatting writes -123,456 as `-,123,456`, and 999,999 as `999.999K`. Six libraries show 999,999 as `1M` or `1000K`: a shop would say a player can pay what they can't. Anvil, by hand, cldr and FormatNumber show `999K`.
+- **Plurals and other languages.** Anvil, localize and by hand write Polish's three forms right. cldr reads CLDR's rules wrong: Polish 2 and 5 come out as `other` and stop the line, and every English ordinal is `th`, `1th`. Roblox's translator and lexi have no plurals: `1 eggs ready`. localize has no line for Mexico's Spanish, `es-mx`, since it knows only `es-es`, and shows English. A line no language has is the key in localize (`hatch_ready`), a stop in the rest. A line given no value is the key in localize, the line with its `{0}` or `{count:int}` showing in cldr and lexi, a stop in Roblox's translator and by hand.
+- **What it costs, on Roblox.** By hand, a rich line takes 1.0 to 1.8 µs, as the server goes; a count 0.09 to 0.14; an ordinal 0.10 to 0.17. Beside by hand on the same server, Anvil takes 1.9 times by hand's time for a rich line, 1.6 for `grouped`, 2.6 for `short`, 6.3 for a count, 9.4 for an ordinal and 10 for a line in a player's language. Its colour's hex is worked out again for every line, a small number is grouped through a format, two matches and a table, and a Mexican player's language is found after 42 comparisons. Of the libraries, formatting and number-manipulator group as fast as by hand; Nevermore writes a rich line in 1.5 times by hand's and an ordinal in 30 times; localize takes 4 to 8 µs a call, cldr 11 to 26, FormatNumber 13.
 - **The collection writes its text by hand.** 444 lines of rich text in 76 projects, 49 in 5 of the 25 games, 37 of them with a value put in; one game escapes, only its log lines, since a fix in October 2025 "fix rich text breaking error logs". No game uses a text library. Games group digits with a `gsub` loop (8 lines in 7 games) and add an "s" by hand (7 in 3); 5 games ask Roblox's translator, and 5 turn its automatic translation off.
-- **Rivet takes one ask: its text at the speed of by hand.** Each of the six costs within twice by hand's on Roblox, and a half rounded up in `grouped`. Three of the decisions' lines are corrected here. Nothing else: no game writes numbers in words ("1.5 thousand") or reads "5k" back, which libraries offer, and the one game with Roman numerals, Vesteria, lists I to XX and has its one use commented out.
+- **Anvil takes one ask: its text at the speed of by hand.** Each of the six costs within twice by hand's on Roblox, and a half rounded up in `grouped`. Three of the decisions' lines are corrected here. Nothing else: no game writes numbers in words ("1.5 thousand") or reads "5k" back, which libraries offer, and the one game with Roman numerals, Vesteria, lists I to XX and has its one use commented out.
 
 How it was measured. The counts come from [scripts/text.py](scripts/text.py), run over the collection's clones (output in `research/out/text.tsv`); it reads code that is not a test, a fixture, a type file or a package folder, with comments taken out, and counts the npm packages the benchmarks fetched with the rest. The bug fixes are the 57 that [pains/fixes.py](pains/fixes.py) sampled for pain 62 ([pains/out/fix-samples.json](pains/out/fix-samples.json)), each read.
 
@@ -29,9 +29,9 @@ roman(n)             2026 as MMXXVI
 
 Each version is given the same values: the rich line with three names (`Ana`, `<b>Bo</b> & Co`, `Cy's "best"`), 12 numbers to group and 10 to shorten, counts 0, 1, 2 and 21, Polish counts 1, 2, 5, 12, 22 and 25, 12 ordinals and 5 Roman numerals. Then the slips: a line no language has, and the line with its value left out. Then the costs: one call, 10,000 at a time, the middle of five rounds. What a player sees of the rich line is a TextLabel's ContentText with RichText on, on Roblox.
 
-Each version is a file in [bench/text/](bench/text/) (the roblox-ts ones in [bench/text/ts/src/](bench/text/ts/src/), compiled by roblox-ts 3.0.0), handing [bench/text.luau](bench/text.luau) the library's own calls. A library that writes no numbers writes the rich line's number the collection's way, a `gsub` loop ([bench/text/commas.luau](bench/text/commas.luau)). Rivet's is [bench/text.rivet](bench/text.rivet), built at -O1 as a game is:
+Each version is a file in [bench/text/](bench/text/) (the roblox-ts ones in [bench/text/ts/src/](bench/text/ts/src/), compiled by roblox-ts 3.0.0), handing [bench/text.luau](bench/text.luau) the library's own calls. A library that writes no numbers writes the rich line's number the collection's way, a `gsub` loop ([bench/text/commas.luau](bench/text/commas.luau)). Anvil's is [bench/text.av](bench/text.av), built at -O1 as a game is:
 
-```rivet
+```anvil
 pub text Line in English {
     RareHatch(who: string, odds: int) => "<b>{who}</b> hatched <font color={GOLD}>a Phoenix</font>, 1 in {grouped(odds)}"
     Ready(eggs: int) => "{count(eggs, "egg")} ready"
@@ -85,7 +85,7 @@ The 57 sampled fixes: 19 fix rich text in a UI or a tool (Traitor 5, Iris 3, all
 | Library | A game writes | Rich text | Numbers | Plurals | Languages |
 |---|---|---|---|---|---|
 | by hand | `"<b>" .. escape(who) .. "</b>"`, a `gsub` loop, `n == 1` | its own escape | its own | its own rules | a table a language, `string.format` |
-| **Rivet** | `Line.RareHatch(who: who, odds: odds)`, `count(n, "egg")` | `Rich`: tags read as it compiles, values escaped | `grouped`, `short` | `count`, `plural` by CLDR 48 | `text` blocks, checked as it compiles |
+| **Anvil** | `Line.RareHatch(who: who, odds: odds)`, `count(n, "egg")` | `Rich`: tags read as it compiles, values escaped | `grouped`, `short` | `count`, `plural` by CLDR 48 | `text` blocks, checked as it compiles |
 | [formati](https://github.com/raineyraine/formati/blob/d6e526c/src/init.luau) 1.0.2 | `` `{f(who):bold()}` `` | tags by calls; escapes by default, `&` last | | | |
 | [rich-text-stream](https://github.com/synergence/rich-text-stream/blob/b68d6fa/src/index.ts) 2.1.3 | `rich().addEscaped(who).bold().add(...)` | tags by calls; `addEscaped`, `&` last | | | |
 | [Markua](https://github.com/anexpia/markua/blob/594b82c/src/standalone/init.luau) 1.0.0 | `Markua.ProcessText("<b>" .. who .. "</b> <gold>...</gold>")` | the game's own tags, each a function; no escape | | | |
@@ -116,7 +116,7 @@ From [bench/text.out](bench/text.out). Off Roblox and on it the versions wrote t
 |---|---|---|---|---|
 | by hand, escaped | right | right | right | yes |
 | by hand, not escaped | right | **`Bo & Co`** | right | yes |
-| **Rivet** | right | right | right | yes |
+| **Anvil** | right | right | right | yes |
 | formati | right | **`&lt;b&gt;Bo&lt;/b&gt; & Co`** | **`Cy&apos;s &quot;best&quot;`** | **dropped** |
 | rich-text-stream | right | **`&lt;b&gt;Bo&lt;/b&gt; & Co`** | **`Cy's &quot;best&quot;`** | yes |
 | Markua | right | **`Bo & Co`** | right | yes |
@@ -137,18 +137,18 @@ lexi and Roblox's translator write the number with `{odds:num}`, Roblox's only g
 | Version | -123,456 | 1,234.5 and 1,235.5 | 1e15 |
 |---|---|---|---|
 | by hand | `-123,456` | `1,234.5`, `1,235.5` | `1,000,000,000,000,000` |
-| **Rivet** | `-123,456` | **`1,234`, `1,236`** | the same |
+| **Anvil** | `-123,456` | **`1,234`, `1,236`** | the same |
 | Nevermore, localize, number-manipulator, abbreviate, FormatNumber | `-123,456` | `1,234.5`, `1,235.5` | the same |
 | formatting | **`-,123,456`** | `1,234.5` | the same |
 | cldr | **stops**: `invalid use of '%' in replacement string` | `1,234.5` | the same |
 | Roblox's translator | `-123,456.00` | `1,234.50` | `.00` after each |
 
-Rivet's `grouped` writes no places by default and rounds with `string.format("%.0f")`, which takes a half to the even number: 1,234.5 is `1,234`, 1,235.5 is `1,236`. Its comment says "rounded to the nearest".
+Anvil's `grouped` writes no places by default and rounds with `string.format("%.0f")`, which takes a half to the even number: 1,234.5 is `1,234`, 1,235.5 is `1,236`. Its comment says "rounded to the nearest".
 
 | Version | 1,234 | 12,345 | 999,999 | 45,600,000 | 1e15 | -1,500 | 0.5 |
 |---|---|---|---|---|---|---|---|
 | by hand | `1.23K` | `12.3K` | `999K` | `45.6M` | `1Qd` | `-1.5K` | `0.5` |
-| **Rivet** | `1.23K` | `12.3K` | `999K` | `45.6M` | `1Qd` | `-1.5K` | `0` |
+| **Anvil** | `1.23K` | `12.3K` | `999K` | `45.6M` | `1Qd` | `-1.5K` | `0` |
 | Nevermore | `1.23K` | `12.3K` | **`1M`** | `45.6M` | `1,000,000B` | `-1.5K` | `0.5` |
 | localize | `1.2K` | `12.3K` | **`1M`** | `45.6M` | `1000T` | `-1.5K` | `0.5` |
 | cldr | `1K` | `12K` | `999K` | `45M` | `1,000T` | **stops** | `0.5` |
@@ -167,7 +167,7 @@ abbreviate's README says `numberToString(999)` is `999`; it is `999.00`. Hydroge
 | Version | Polish 1, 2, 5, 22 | Ordinals 1, 2, 11, 22 | es-mx, 1 and 3 | fr-fr, which the game hasn't | A line no language has | The line with its value left out |
 |---|---|---|---|---|---|---|
 | by hand | jajko, jajka, jajek, jajka | 1st, 2nd, 11th, 22nd | `1 huevo listo`, `3 huevos listos` | English | stops | stops: `missing argument #2` |
-| **Rivet** | the same | the same | the same | English | doesn't compile | doesn't compile |
+| **Anvil** | the same | the same | the same | English | doesn't compile | doesn't compile |
 | localize | the same | the same | **English** | English | **`hatch_ready`** | **`ready`** |
 | cldr | jajko, **stops, stops**, **stops** | **1th, 2th, 11th, 22th** | the same as by hand | English | stops | **`{0} huevos listos`** |
 | lexi, on a server | | | **`1 eggs ready`**, `3 eggs ready` | English | stops: `attempt to call a nil value` | **`{count:int} eggs ready`** |
@@ -183,7 +183,7 @@ abbreviate's README says `numberToString(999)` is `999`; it is `999.00`. Hydroge
 
 On Roblox, the ContentText of a TextLabel with RichText on:
 
-| Slip | Written | What the player sees | Rivet |
+| Slip | Written | What the player sees | Anvil |
 |---|---|---|---|
 | A tag left open | `<b>Ana hatched a Phoenix` | **`<b>Ana hatched a Phoenix`**, every tag as written | ``error[rich]: `<b>` is never closed`` |
 | Tags closed out of order | `<i><b>Ana</i></b> hatched a Phoenix` | **the same, as written** | ``error[rich]: `</i>` closes `<i>` while `<b>` is open inside it`` |
@@ -193,32 +193,32 @@ On Roblox, the ContentText of a TextLabel with RichText on:
 | An `&` alone | `<b>Bo & Co</b> hatched a Phoenix` | `Bo & Co hatched a Phoenix`, right | ``error[rich]: `&` starts an escape in rich text``, help: `` `&amp;` writes `&` `` |
 | `<sub>`, which Luix offers | `H<sub>2</sub>O` | `H2O`, **the tag gone** | ``error[rich]: rich text has no tag `<sub>` `` |
 
-Four of the seven slips show the player every tag of the line; two lose a tag with nothing said. Rivet stops all seven as it compiles ([bench/text.out](bench/text.out) for Roblox, each a `rivet check` of a line in a `Rich`). The `&` alone Roblox shows right; Rivet asks for `&amp;`, as Roblox's page writes it (creator-docs 922ac3d, ui/rich-text.md, "Escape forms"), since `&lt;` and its like would be read as escapes.
+Four of the seven slips show the player every tag of the line; two lose a tag with nothing said. Anvil stops all seven as it compiles ([bench/text.out](bench/text.out) for Roblox, each an `anvil check` of a line in a `Rich`). The `&` alone Roblox shows right; Anvil asks for `&amp;`, as Roblox's page writes it (creator-docs 922ac3d, ui/rich-text.md, "Escape forms"), since `&lt;` and its like would be read as escapes.
 
 ## Before it runs
 
-Each checker on the same slips ([bench/text/wrong/](bench/text/wrong/), [bench/text/ts/wrong/](bench/text/ts/wrong/), and six copies of text.rivet that `text.sh` makes):
+Each checker on the same slips ([bench/text/wrong/](bench/text/wrong/), [bench/text/ts/wrong/](bench/text/ts/wrong/), and six copies of text.av that `text.sh` makes):
 
 | Checker | A misspelt line | A line without its value | A line given half its values | A tag left open | A language without a line |
 |---|---|---|---|---|---|
-| **Rivet** | ``error[no-member]: `Line` has no case `RareHach` ``, help: ``did you mean `RareHatch`?`` | ``error[text]: the Spanish line `Ready` never shows `eggs` `` | an error, as for any call | ``error[rich]: `<b>` is never closed, and Roblox shows every tag of a rich text that leaves one open as written`` | ``error[text]: the Spanish lines `Line` have no line for `Ready` `` |
+| **Anvil** | ``error[no-member]: `Line` has no case `RareHach` ``, help: ``did you mean `RareHatch`?`` | ``error[text]: the Spanish line `Ready` never shows `eggs` `` | an error, as for any call | ``error[rich]: `<b>` is never closed, and Roblox shows every tag of a rich text that leaves one open as written`` | ``error[text]: the Spanish lines `Line` have no line for `Ready` `` |
 | TypeScript 5.5.3, localize's typed keys | `Argument of type '"redy"' is not assignable to parameter of type ...` | nothing | nothing | nothing | nothing |
 | luau-analyze 0.750, lexi | `'Lexicon' type function errored at runtime: ... expected self to be a singleton, but got string instead`, and every line, right or not, `does not have key` | the same | the same | nothing | |
 | luau-analyze, lexi with each line cast to its own type | ``Key 'redy' not found in table`` | `Argument count mismatch. Function expects 1 argument, but none are specified` | ``Table type '{ who: string }' not compatible with type '{ odds: number, who: string }' because the former is missing field 'odds'`` | nothing | |
 | luau-analyze, localize | nothing | nothing | nothing | nothing | |
 | luau-analyze, formati's README line | it stops as it runs; nothing | | | | |
 
-Rivet also stops a tag Roblox doesn't have (``error[rich]: rich text has no tag `<fnt>`, and Roblox leaves out a tag it doesn't know with nothing said``, help: ``did you mean `<font>`?``) and a Polish count without a form (``error[text]: a count in Polish can be `Few` too, and this `match plural(n)` has no arm for it``). TypeScript also stops rich-text-stream's README, which calls `.italics()`: `Property 'italics' does not exist on type 'RichTextStream'. Did you mean 'italic'?`. The old solver says nothing of any of them. lexi's README asks for a flag, `FFlagDebugLuauStringSingletonBasedOnQuotes`, that Luau 0.750 doesn't have, or for each line cast to its own singleton type, which is each line written twice.
+Anvil also stops a tag Roblox doesn't have (``error[rich]: rich text has no tag `<fnt>`, and Roblox leaves out a tag it doesn't know with nothing said``, help: ``did you mean `<font>`?``) and a Polish count without a form (``error[text]: a count in Polish can be `Few` too, and this `match plural(n)` has no arm for it``). TypeScript also stops rich-text-stream's README, which calls `.italics()`: `Property 'italics' does not exist on type 'RichTextStream'. Did you mean 'italic'?`. The old solver says nothing of any of them. lexi's README asks for a flag, `FFlagDebugLuauStringSingletonBasedOnQuotes`, that Luau 0.750 doesn't have, or for each line cast to its own singleton type, which is each line written twice.
 
 ## Speed
 
-On Roblox, µs a call, the middle of five rounds of 10,000. Each version ran in its own task beside the lines by hand; in brackets, its time over by hand's on that server. The first row is by hand's own, from Rivet's task.
+On Roblox, µs a call, the middle of five rounds of 10,000. Each version ran in its own task beside the lines by hand; in brackets, its time over by hand's on that server. The first row is by hand's own, from Anvil's task.
 
 | Version | A rich line | grouped | short | count | ordinal | A line in es-mx | Roman |
 |---|---|---|---|---|---|---|---|
-| by hand, in Rivet's task | 1.09 | 0.82 | 0.25 | 0.09 | 0.10 | 0.18 | 0.59 |
+| by hand, in Anvil's task | 1.09 | 0.82 | 0.25 | 0.09 | 0.10 | 0.18 | 0.59 |
 | by hand unescaped | 0.92 (0.7×) |  |  |  |  |  |  |
-| **Rivet** | 2.08 (1.9×) | 1.32 (1.6×) | 0.65 (2.6×) | 0.58 (6.3×) | 0.99 (9.4×) | 1.87 (10.3×) |  |
+| **Anvil** | 2.08 (1.9×) | 1.32 (1.6×) | 0.65 (2.6×) | 0.58 (6.3×) | 0.99 (9.4×) | 1.87 (10.3×) |  |
 | formati | 3.66 (3.6×) |  |  |  |  |  |  |
 | rich-text-stream | 3.85 (2.9×) |  |  |  |  |  |  |
 | Markua | 3.14 (2.6×) |  |  |  |  |  |  |
@@ -241,31 +241,31 @@ By hand's own times differ from server to server by up to 1.8 times (a rich line
 
 - **Nothing is fast at everything.** formatting and number-manipulator group as fast as by hand, and Nevermore's rich line is 1.5 times by hand's, but Nevermore's ordinal is 30 times: each call looks for the locale's rule again, and for `en-us`, which isn't a key, runs a `string.match` and a `string.lower` on each of its 24 languages ([ResolveLocaleUtils.lua](https://github.com/Quenty/NevermoreEngine/blob/3e652188c5/src/clienttranslator/src/Shared/Utils/ResolveLocaleUtils.lua)).
 - **The translation libraries are the slow ones.** localize takes 4 to 8 µs a call, 22 to 37 times by hand's for a count, an ordinal or a line in a player's language; cldr 11 to 26 µs, up to 248 times; FormatNumber 13 µs. lexi and Roblox's translator take 1.7 µs for a line in a player's language, 10 times by hand's.
-- **Rivet is in the middle.** It takes 1.6 to 2.6 times by hand's for the rich line and the numbers, and 6 to 10 times for a count, an ordinal and a line in a player's language. It is faster than every library at a count and an ordinal. It is slower than Nevermore at a rich line; than formatting, number-manipulator, abbreviate and Nevermore at grouping; than formatting, number-manipulator and SerikaNum at `short`; and than lexi and Roblox's translator at a line in a player's language, 1.87 µs against their 1.7.
+- **Anvil is in the middle.** It takes 1.6 to 2.6 times by hand's for the rich line and the numbers, and 6 to 10 times for a count, an ordinal and a line in a player's language. It is faster than every library at a count and an ordinal. It is slower than Nevermore at a rich line; than formatting, number-manipulator, abbreviate and Nevermore at grouping; than formatting, number-manipulator and SerikaNum at `short`; and than lexi and Roblox's translator at a line in a player's language, 1.87 µs against their 1.7.
 
-## Rivet
+## Anvil
 
-Rivet is the one version that writes every line right and checks each before it runs. What it costs is the speed: two to ten times by hand's on Roblox. The pieces, off Roblox, interpreted (`-O2`, the Luau Rivet writes):
+Anvil is the one version that writes every line right and checks each before it runs. What it costs is the speed: two to ten times by hand's on Roblox. The pieces, off Roblox, interpreted (`-O2`, the Luau Anvil writes):
 
 | Piece | µs |
 |---|---|
-| `rivet_hex(GOLD)`, the colour's hex, for every line | 0.53 |
-| `grouped(3, 0, English)`: a `string.format` with a format built for the call, a `string.match` whose two results go through a table (`rivet_tuple`), and a second match for the sign | 0.56 |
+| `anvil_hex(GOLD)`, the colour's hex, for every line | 0.53 |
+| `grouped(3, 0, English)`: a `string.format` with a format built for the call, a `string.match` whose two results go through a table (`anvil_tuple`), and a second match for the sign | 0.56 |
 | `language_of_locale("es-mx")`: `string.lower`, 7 `string.sub`s for Chinese, a match, then 42 comparisons to reach Spanish | 0.70 |
 | `Line_text({"Ready", n}, 40)`, a table for the line, then the language's function | 2.0, with its count and escape |
 | `tostring(3) .. " eggs"`, by hand's count | 0.09 |
 
-Each piece does what by hand does, the long way. None of it is a check: the checks are all as Rivet compiles.
+Each piece does what by hand does, the long way. None of it is a check: the checks are all as Anvil compiles.
 
-## What Rivet takes
+## What Anvil takes
 
 **Its text at the speed of by hand.**
 
-- **Missing.** On Roblox, beside by hand on the same server: a rich line takes 2.08 µs in Rivet, 1.09 by hand; `grouped` 1.32 and 0.82; `short` 0.65 and 0.25; a count 0.58 and 0.09; an ordinal 0.99 and 0.10; a line in a player's language 1.87 and 0.18 ([bench/text.out](bench/text.out)).
-- **Done.** A colour that is a `let` in a `Rich` has its hex worked out once, as the program loads. `grouped` of a whole number with no places goes through no format and no table. A tuple from a call that may be nil, `let (a, b) = f() ?? (x, y)`, is unpacked without a table. `language_of_locale` is one table read on the locale's first part, after the Chinese ones. A line whose language is written, `Line.Ready(eggs: n).text(.English)`, calls that language's function with the values, with no table for the line. A value Rivet knows has nothing to escape, the result of `grouped` or `short`, isn't escaped again. `grouped` rounds a half up, as the libraries that round do (Nevermore, abbreviate, Scribe), and its comment says so.
-- **Proof.** [bench/text.sh](bench/text.sh) on Roblox: each of Rivet's six costs within twice by hand's beside it, and its answers unchanged but `grouped(1234.5)`, which is `1,235`.
+- **Missing.** On Roblox, beside by hand on the same server: a rich line takes 2.08 µs in Anvil, 1.09 by hand; `grouped` 1.32 and 0.82; `short` 0.65 and 0.25; a count 0.58 and 0.09; an ordinal 0.99 and 0.10; a line in a player's language 1.87 and 0.18 ([bench/text.out](bench/text.out)).
+- **Done.** A colour that is a `let` in a `Rich` has its hex worked out once, as the program loads. `grouped` of a whole number with no places goes through no format and no table. A tuple from a call that may be nil, `let (a, b) = f() ?? (x, y)`, is unpacked without a table. `language_of_locale` is one table read on the locale's first part, after the Chinese ones. A line whose language is written, `Line.Ready(eggs: n).text(.English)`, calls that language's function with the values, with no table for the line. A value Anvil knows has nothing to escape, the result of `grouped` or `short`, isn't escaped again. `grouped` rounds a half up, as the libraries that round do (Nevermore, abbreviate, Scribe), and its comment says so.
+- **Proof.** [bench/text.sh](bench/text.sh) on Roblox: each of Anvil's six costs within twice by hand's beside it, and its answers unchanged but `grouped(1234.5)`, which is `1,235`.
 
-Nothing else. The libraries offer Roman numerals, compact numbers in words, a number read back from "5k", byte sizes, dates and units, and Markua's own tags. No game in the collection writes numbers in words or reads one back; Vesteria lists Roman numerals I to XX ([utilities.lua](https://github.com/berezaa/vesteria/blob/d99de18cff82fc326fc6778571709a1ead3407d8/src/ReplicatedStorage/modules/utilities.lua#L15)) and its one use is commented out. lexi's lines-as-types are what Rivet's text blocks are already, checked in both solvers' place by the compiler.
+Nothing else. The libraries offer Roman numerals, compact numbers in words, a number read back from "5k", byte sizes, dates and units, and Markua's own tags. No game in the collection writes numbers in words or reads one back; Vesteria lists Roman numerals I to XX ([utilities.lua](https://github.com/berezaa/vesteria/blob/d99de18cff82fc326fc6778571709a1ead3407d8/src/ReplicatedStorage/modules/utilities.lua#L15)) and its one use is commented out. lexi's lines-as-types are what Anvil's text blocks are already, checked in both solvers' place by the compiler.
 
 ## Read, not run
 
@@ -302,9 +302,9 @@ From [scripts/reliability.py](scripts/reliability.py); lines and tests are Luau 
 
 ## Found on the way
 
-- **The decisions' readings.** [Rich text is a type](../decisions/2026-12-15-1311-rich-text-is-a-type-checked-as-rivet-compiles.md) says of formati, rich-text-stream and Markua: "Each escapes only when asked." formati escapes by default, the same wrong way as rich-text-stream; its `font` writes nothing; Nevermore's `sanitizeRichText`, which escapes right, wasn't named. [Numbers and counts](../decisions/2026-12-15-1312-numbers-and-counts-are-rivet-text.md) says every library that writes numbers or plurals was read, and names three; there are twelve, three of which stop on a number. [A game's lines](../decisions/2026-12-15-1433-a-games-lines-are-text-blocks-one-per-language.md) calls lexi unlicensed, "so only counted"; its manifests say MIT, so it runs here. It says cldr has plural rules; cldr misreads them.
+- **The decisions' readings.** [Rich text is a type](../decisions/2026-12-15-1311-rich-text-is-a-type-checked-as-anvil-compiles.md) says of formati, rich-text-stream and Markua: "Each escapes only when asked." formati escapes by default, the same wrong way as rich-text-stream; its `font` writes nothing; Nevermore's `sanitizeRichText`, which escapes right, wasn't named. [Numbers and counts](../decisions/2026-12-15-1312-numbers-and-counts-are-anvil-text.md) says every library that writes numbers or plurals was read, and names three; there are twelve, three of which stop on a number. [A game's lines](../decisions/2026-12-15-1433-a-games-lines-are-text-blocks-one-per-language.md) calls lexi unlicensed, "so only counted"; its manifests say MIT, so it runs here. It says cldr has plural rules; cldr misreads them.
 - **cldr stops on a negative number.** `FormatDecimal(locale, -1234567)` stops with `invalid use of '%' in replacement string`: its minus sign goes into a `gsub` replacement as it is.
 
 ## So
 
-Rivet writes every line right and checks each before it runs; no library does both, and most do neither. The collection's games write their text by hand; one escapes, and only its log lines, after rich text broke them. What Rivet lacks is speed: its text is two to ten times by hand's, from pieces that redo at every call what is known as it compiles.
+Anvil writes every line right and checks each before it runs; no library does both, and most do neither. The collection's games write their text by hand; one escapes, and only its log lines, after rich text broke them. What Anvil lacks is speed: its text is two to ten times by hand's, from pieces that redo at every call what is known as it compiles.

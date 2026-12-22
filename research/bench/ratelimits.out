@@ -1,7 +1,7 @@
 Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
 == interpreted, -O2
 left | no limiter | 0 B a player, 0 kept
-traces | Rivet @limit | 1 | 15 | 4 | 12 | 12 | 0 B, 0 kept
+traces | Anvil @limit | 1 | 15 | 4 | 12 | 12 | 0 B, 0 kept
 traces | Replica RateLimit | 2 | 15 | 3 | 12 | 12 | -25 B, 0 kept
 traces | Replica RateLimit, full wait | 2 | 12 | 1 | 12 | 12 | -1 B, 0 kept
 traces | ReplicaService RateLimiter | 2 | 15 | 3 | 12 | 12 | 0 B, 0 kept
@@ -19,7 +19,7 @@ traces | rbx-net RateLimit | 4 | 48 | 10 | 12 | 12 | 52 B, 0 kept
 traces | netweave Budget | 1 | 15 | 4 | 12 | 12 | 0 B, 0 kept
 traces | tether rateLimit | 2 | 12 | 1 | 12 | 7 | 0 B, 0 kept
 traces | wispr WisprRateLimiter | 2 | 12 | 4 | 12 | 12 | 161 B, 0 kept
-check | Rivet @limit | 0.160 us
+check | Anvil @limit | 0.160 us
 check | Replica RateLimit | 0.181 us
 check | Replica RateLimit, full wait | 0.163 us
 check | ReplicaService RateLimiter | 0.166 us
@@ -38,7 +38,7 @@ check | netweave Budget | 0.249 us
 check | tether rateLimit | 0.214 us
 check | wispr WisprRateLimiter | 0.970 us
 == native, --codegen -O2
-check | Rivet @limit | 0.170 us
+check | Anvil @limit | 0.170 us
 check | Replica RateLimit | 0.228 us
 check | Replica RateLimit, full wait | 0.201 us
 check | ReplicaService RateLimiter | 0.201 us
@@ -58,7 +58,7 @@ check | tether rateLimit | 0.242 us
 check | wispr WisprRateLimiter | 1.287 us
 == on Roblox, a Luau execution task
 check | Remotes (Distracted Games) | needs a real Player, and a Luau execution task has none
-check | Rivet @limit | 0.129 us
+check | Anvil @limit | 0.129 us
 check | Replica RateLimit | 0.158 us
 check | Replica RateLimit, full wait | 0.141 us
 check | ReplicaService RateLimiter | 0.154 us

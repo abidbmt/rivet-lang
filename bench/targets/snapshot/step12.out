@@ -1,42 +1,42 @@
-# python3 bench/targets/run.py snapshot rivet target, then ROUNDS=0 ... --roblox 9
+# python3 bench/targets/run.py snapshot anvil target, then ROUNDS=0 ... --roblox 9
 snapshot: Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
 == off Roblox, interpreted, -O2
-rivet                        13.627 us a snapshot   (9 runs: 13.457, 13.586, 13.898, 13.627, 13.407, 16.152, 13.817, 13.598, 14.166)
+anvil                        13.627 us a snapshot   (9 runs: 13.457, 13.586, 13.898, 13.627, 13.407, 16.152, 13.817, 13.598, 14.166)
                          over the target, run by run: middle 0.939, faster in 8 of 9
 target                       14.646 us a snapshot   (9 runs: 14.336, 14.442, 14.137, 15.985, 14.646, 14.336, 15.016, 18.064, 15.085)
-rivet                         0.251 us a cast   (9 runs: 0.251, 0.252, 0.249, 0.25, 0.248, 0.262, 0.254, 0.248, 0.255)
+anvil                         0.251 us a cast   (9 runs: 0.251, 0.252, 0.249, 0.25, 0.248, 0.262, 0.254, 0.248, 0.255)
                          over the target, run by run: middle 0.977, faster in 9 of 9
 target                        0.258 us a cast   (9 runs: 0.252, 0.258, 0.258, 0.255, 0.262, 0.266, 0.28, 0.324, 0.258)
 bytes, as Roblox would send them before (and after) packing:
-rivet                    show 1612, cast 29
+anvil                    show 1612, cast 29
 target                   show 1612, cast 29
 == off Roblox, native, --codegen -O2
-rivet                         2.860 us a snapshot   (9 runs: 2.86, 3.595, 2.763, 2.75, 2.735, 2.847, 2.872, 2.878, 2.918)
+anvil                         2.860 us a snapshot   (9 runs: 2.86, 3.595, 2.763, 2.75, 2.735, 2.847, 2.872, 2.878, 2.918)
                          over the target, run by run: middle 0.893, faster in 8 of 9
 target                        3.189 us a snapshot   (9 runs: 3.434, 3.357, 3.176, 3.072, 3.064, 3.189, 3.268, 3.208, 3.004)
-rivet                         0.121 us a cast   (9 runs: 0.129, 0.138, 0.115, 0.116, 0.121, 0.116, 0.128, 0.116, 0.128)
+anvil                         0.121 us a cast   (9 runs: 0.129, 0.138, 0.115, 0.116, 0.121, 0.116, 0.128, 0.116, 0.128)
                          over the target, run by run: middle 0.866, faster in 9 of 9
 target                        0.135 us a cast   (9 runs: 0.145, 0.142, 0.133, 0.134, 0.143, 0.138, 0.135, 0.135, 0.135)
 bytes, as Roblox would send them before (and after) packing:
-rivet                    show 1612, cast 29
+anvil                    show 1612, cast 29
 target                   show 1612, cast 29
 == on Roblox 0.750, Luau execution tasks, each the middle of 7 turns
-rivet                        14.669 us a snapshot   (9 runs: 14.129, 29.793, 14.669, 16.132, 29.205, 29.845, 14.045, 14.615, 13.875)
+anvil                        14.669 us a snapshot   (9 runs: 14.129, 29.793, 14.669, 16.132, 29.205, 29.845, 14.045, 14.615, 13.875)
                          over the target, run by run: middle 0.950, faster in 8 of 9
 target                       15.591 us a snapshot   (9 runs: 14.981, 29.618, 15.44, 17.089, 30.219, 30.281, 14.724, 15.591, 14.915)
-rivet                         1.365 us a cast   (9 runs: 1.303, 2.569, 1.298, 1.468, 2.439, 2.553, 1.284, 1.365, 1.258)
+anvil                         1.365 us a cast   (9 runs: 1.303, 2.569, 1.298, 1.468, 2.439, 2.553, 1.284, 1.365, 1.258)
                          over the target, run by run: middle 1.003, faster in 4 of 9
 target                        1.337 us a cast   (9 runs: 1.299, 2.348, 1.324, 1.437, 2.513, 2.442, 1.291, 1.337, 1.263)
 bytes, as Roblox would send them before (and after) packing:
-rivet                    show 1612 (1055), cast 29
+anvil                    show 1612 (1055), cast 29
 target                   show 1612 (1055), cast 29
 == on Roblox 0.750, Luau execution tasks, each the middle of 7 turns (--!native)
-rivet --!native              14.438 us a snapshot   (9 runs: 29.432, 28.509, 14.438, 14.423, 14.059, 14.255, 14.36, 29.34, 29.443)
+anvil --!native              14.438 us a snapshot   (9 runs: 29.432, 28.509, 14.438, 14.423, 14.059, 14.255, 14.36, 29.34, 29.443)
                          over the target, run by run: middle 0.960, faster in 5 of 9
 target --!native             15.313 us a snapshot   (9 runs: 29.063, 27.213, 15.046, 15.199, 15.217, 15.313, 15.208, 28.404, 28.796)
-rivet --!native               1.351 us a cast   (9 runs: 2.326, 2.163, 1.282, 1.351, 1.32, 1.283, 1.284, 2.164, 2.125)
+anvil --!native               1.351 us a cast   (9 runs: 2.326, 2.163, 1.282, 1.351, 1.32, 1.283, 1.284, 2.164, 2.125)
                          over the target, run by run: middle 0.985, faster in 6 of 9
 target --!native              1.327 us a cast   (9 runs: 2.386, 2.196, 1.307, 1.327, 1.275, 1.284, 1.276, 2.211, 2.235)
 bytes, as Roblox would send them before (and after) packing:
-rivet --!native          show 1612 (1055), cast 29
+anvil --!native          show 1612 (1055), cast 29
 target --!native         show 1612 (1055), cast 29

@@ -1,13 +1,13 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from many-values.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_quote
+-- Written by Anvil from many-values.av at -O1. Edit the Anvil file, not this one.
+local anvil_quote
 
 do
 	local escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
 
-	function rivet_quote(text: string): string
+	function anvil_quote(text: string): string
 		local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
 			return escapes[c] or string.format("\\%03d", string.byte(c))
 		end)
@@ -16,14 +16,14 @@ do
 	end
 end
 
-local rivet_value_none = {}
-local rivet_value_weak = {__mode = "v"}
+local anvil_value_none = {}
+local anvil_value_weak = {__mode = "v"}
 
-local rivet_value_up = setmetatable({}, {__mode = "k"})
+local anvil_value_up = setmetatable({}, {__mode = "k"})
 
-local function rivet_value_key(v: any): any
+local function anvil_value_key(v: any): any
 	if v == nil then
-		return rivet_value_none
+		return anvil_value_none
 	end
 
 	local kind = type(v)
@@ -37,23 +37,23 @@ local function rivet_value_key(v: any): any
 	return v
 end
 
-local function rivet_value_find(pool: any, made: any, ...: any): any
+local function anvil_value_find(pool: any, made: any, ...: any): any
 	local n = select("#", ...)
 
 	local row = pool
 
 	for i = 1, n do
-		local key = rivet_value_key((select(i, ...)))
+		local key = anvil_value_key((select(i, ...)))
 
 		local found = row[key]
 
 		if found == nil then
-			found = if i == n then made else setmetatable({}, rivet_value_weak)
+			found = if i == n then made else setmetatable({}, anvil_value_weak)
 
 			row[key] = found
 
 			if row ~= pool then
-				rivet_value_up[found] = row
+				anvil_value_up[found] = row
 			end
 		end
 
@@ -63,24 +63,24 @@ local function rivet_value_find(pool: any, made: any, ...: any): any
 	return row
 end
 
-local rivet_pool_Tile = setmetatable({}, rivet_value_weak)
+local anvil_pool_Tile = setmetatable({}, anvil_value_weak)
 
-local function rivet_make_Tile(v1: any, v2: any): any
-	local row = rivet_pool_Tile[v1]
+local function anvil_make_Tile(v1: any, v2: any): any
+	local row = anvil_pool_Tile[v1]
 	local made = row and row[v2]
 
 	if made == nil then
-		made = rivet_value_find(rivet_pool_Tile, {x = v1, y = v2}, v1, v2)
+		made = anvil_value_find(anvil_pool_Tile, {x = v1, y = v2}, v1, v2)
 	end
 
 	return made
 end
 
-@native local function rivet_show_list_string(value: {any})
+@native local function anvil_show_list_string(value: {any})
 	local parts: {any} = {}
 
 	for _, item: string in value do
-		table.insert(parts, rivet_quote(item))
+		table.insert(parts, anvil_quote(item))
 	end
 
 	return "[" .. table.concat(parts, ", ") .. "]"
@@ -174,10 +174,10 @@ local bag: {any} = {items = {}}
 Bag_add(bag, {"rope", "lamp"})
 Bag_add(bag, {})
 Bag_add(bag, {"map"})
-print(rivet_show_list_string(bag.items))
+print(anvil_show_list_string(bag.items))
 print(Coin_worth(1, {1, 2}))
 print(Coin_worth(0, table.clone(prices)))
-print(tiles({rivet_make_Tile(1, 2), rivet_make_Tile(1, 2)}))
+print(tiles({anvil_make_Tile(1, 2), anvil_make_Tile(1, 2)}))
 
 local function add_all(xs: {any})
 	return total(table.clone(xs))

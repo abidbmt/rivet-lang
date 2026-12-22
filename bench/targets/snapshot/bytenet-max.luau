@@ -1,7 +1,7 @@
 -- ByteNet-Max 0.2.7 (Elitriare/ByteNet-Max, MIT), a fork of ByteNet. Its own types, driven as its
 -- packets drive them: a value is
 -- written into one growing buffer after the packet's id byte, and the buffer is cut to length and
--- sent. Its server checks only that a cast is a buffer, so the checks Rivet makes are added
+-- sent. Its server checks only that a cast is a buffer, so the checks Anvil makes are added
 -- here by hand.
 --!mount ByteNet=Elitriare_ByteNet-Max/src
 local writer = require(Packages.ByteNet.process.bufferWriter)

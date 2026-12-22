@@ -121,13 +121,13 @@ const ENUMS: &[&str] = &[
 
 /// The task file for the `i`th test: its first line brings in the stand-in
 /// and starts the task in it, so every line after keeps its number. Luau's
-/// own `require` stays as `rivet_require`, for the game's packages: the
+/// own `require` stays as `anvil_require`, for the game's packages: the
 /// stand-in's `require` is a gap, for a script's require of a ModuleScript.
 pub fn task_file(module: &crate::luau::Luau, i: usize) -> String {
     let names = GLOBALS.join(", ");
-    let values: Vec<String> = GLOBALS.iter().map(|g| format!("rivet_s.{g}")).collect();
+    let values: Vec<String> = GLOBALS.iter().map(|g| format!("anvil_s.{g}")).collect();
     format!(
-        "local rivet_require = require local rivet_s = require(\"./server\") local {names} = {} return rivet_s.run(function() {}end)\n",
+        "local anvil_require = require local anvil_s = require(\"./server\") local {names} = {} return anvil_s.run(function() {}end)\n",
         values.join(", "),
         crate::tests::task_script(module, i, false)
     )
@@ -170,7 +170,7 @@ pub fn data(module: &str) -> String {
         add("AnimationTrack", &mut wanted);
     }
     let mut out = String::from(
-        "-- Roblox's API for the stand-in, written by Rivet.\nreturn {\n\tclasses = {\n",
+        "-- Roblox's API for the stand-in, written by Anvil.\nreturn {\n\tclasses = {\n",
     );
     for &c in &wanted {
         let class = &api.classes[c];
@@ -247,15 +247,15 @@ fn kind(ty: &ApiType) -> char {
 /// server, and gives what it printed.
 pub fn run_file(text: &str, luau: &Path) -> Result<String, String> {
     let dir = std::env::temp_dir().join(format!(
-        "rivet-standin-{}-{}",
+        "anvil-standin-{}-{}",
         std::process::id(),
         RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let names = GLOBALS.join(", ");
-    let values: Vec<String> = GLOBALS.iter().map(|g| format!("rivet_s.{g}")).collect();
+    let values: Vec<String> = GLOBALS.iter().map(|g| format!("anvil_s.{g}")).collect();
     let task = format!(
-        "local rivet_require = require local rivet_s = require(\"./server\") local {names} = {} return rivet_s.run(function() {text}\nend)\n",
+        "local anvil_require = require local anvil_s = require(\"./server\") local {names} = {} return anvil_s.run(function() {text}\nend)\n",
         values.join(", ")
     );
     let result = std::fs::write(dir.join("server.luau"), SERVER)
@@ -267,7 +267,7 @@ pub fn run_file(text: &str, luau: &Path) -> Result<String, String> {
                 .arg("task.luau")
                 .current_dir(&dir)
                 .output()
-                .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))
+                .map_err(|e| format!("could not run Luau ({e}); set $ANVIL_LUAU"))
         });
     let _ = std::fs::remove_dir_all(&dir);
     let out = result?;
@@ -285,7 +285,7 @@ pub fn run(
     luau: &Path,
 ) -> Result<Vec<Outcome>, String> {
     let dir = std::env::temp_dir().join(format!(
-        "rivet-standin-{}-{}",
+        "anvil-standin-{}-{}",
         std::process::id(),
         RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
@@ -327,7 +327,7 @@ fn run_in(
             .arg(&bare)
             .current_dir(dir)
             .output()
-            .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
+            .map_err(|e| format!("could not run Luau ({e}); set $ANVIL_LUAU"))?;
         let text = crate::tests::printed(&out);
         let chunk = bare.as_str();
         let text = module.map.translate(&text, chunk);
@@ -338,7 +338,7 @@ fn run_in(
 
 /// How a test went, from what its task printed.
 fn outcome(name: &str, text: &str) -> Outcome {
-    if let Some((_, gap)) = text.rsplit_once("--rivet-gap--\n") {
+    if let Some((_, gap)) = text.rsplit_once("--anvil-gap--\n") {
         let mut lines = gap.lines();
         let what = lines.next().unwrap_or("");
         let at = lines.next().unwrap_or("");
@@ -384,7 +384,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
             physics: false,
         };
     }
-    let (printed, result) = match text.rsplit_once("--rivet--\n") {
+    let (printed, result) = match text.rsplit_once("--anvil--\n") {
         Some((p, r)) => (p.to_string(), r.trim_end().to_string()),
         None => (String::new(), format!("error\n{}", text.trim_end())),
     };
@@ -465,18 +465,18 @@ pub fn stories(
     for (i, name) in names.iter().enumerate() {
         // A stop is said, on the first line, so the line map holds.
         let text = format!(
-            "game:GetService(\"ScriptContext\").Error:Connect(function(m) print(\"--rivet-stop--\") print(m) end) {}",
+            "game:GetService(\"ScriptContext\").Error:Connect(function(m) print(\"--anvil-stop--\") print(m) end) {}",
             module.text.replacen(
-                "local rivet_pick = tonumber((...))",
-                &format!("local rivet_pick = {}", i + 1),
+                "local anvil_pick = tonumber((...))",
+                &format!("local anvil_pick = {}", i + 1),
                 1
             )
         );
         let printed = run_file(&text, luau)?;
         let printed = module.map.translate(&printed, "./task.luau");
-        let shown = match printed.split_once("--rivet-story--\n") {
+        let shown = match printed.split_once("--anvil-story--\n") {
             Some((said, screen))
-                if !printed.contains("--rivet-gap--") && !printed.contains("--rivet-stop--") =>
+                if !printed.contains("--anvil-gap--") && !printed.contains("--anvil-stop--") =>
             {
                 Shown {
                     name: name.clone(),
@@ -486,7 +486,7 @@ pub fn stories(
                 }
             }
             _ => {
-                let why = match printed.rsplit_once("--rivet-gap--\n") {
+                let why = match printed.rsplit_once("--anvil-gap--\n") {
                     Some((_, gap)) => {
                         let mut lines = gap.lines();
                         let what = lines.next().unwrap_or("");
@@ -496,7 +496,7 @@ pub fn stories(
                             .unwrap_or_default();
                         format!("the stand-in server {what}{at}")
                     }
-                    None => match printed.split_once("--rivet-stop--\n") {
+                    None => match printed.split_once("--anvil-stop--\n") {
                         Some((_, stop)) => {
                             format!("it stopped: {}", stop.lines().next().unwrap_or("").trim())
                         }
@@ -516,7 +516,7 @@ pub fn stories(
     Ok(out)
 }
 
-/// `rivet story`'s report: each story's name, then its screen indented.
+/// `anvil story`'s report: each story's name, then its screen indented.
 pub fn stories_report(shown: &[Shown]) -> String {
     let mut out = String::new();
     for s in shown {
@@ -578,7 +578,7 @@ pub fn kept_luau(kept: &[crate::project::Kept]) -> (String, String) {
     }
     out.extend(&w.out);
     let text = format!(
-        "-- What the game keeps of its place, for the stand-in, written by Rivet.\n\
+        "-- What the game keeps of its place, for the stand-in, written by Anvil.\n\
          return function(S)\n\
          \treturn S.kept({})\n\
          end\n",

@@ -1,5 +1,5 @@
-//! `rivet publish` and `rivet errors` end to end, against a stand-in for Open
-//! Cloud on this machine: the requests Rivet makes, through curl, in order,
+//! `anvil publish` and `anvil errors` end to end, against a stand-in for Open
+//! Cloud on this machine: the requests Anvil makes, through curl, in order,
 //! and what it does with the answers. The real thing was checked on Roblox
 //! (decisions.md, 2026-12-14); this keeps it working without a key.
 
@@ -29,7 +29,7 @@ struct World {
     products: Vec<(u64, String, String, u64, bool)>,
     /// The body of each asset uploaded.
     uploads: Vec<String>,
-    /// The server's log, when not the stops `rivet errors` reads.
+    /// The server's log, when not the stops `anvil errors` reads.
     server_log: Option<String>,
 }
 
@@ -165,14 +165,14 @@ fn answer(
         }
         ("GET", p) if p.starts_with(&format!("{servers}/job-1/logs?")) => json(
             r#"{"gameServerLogs":[
-              {"messageTimestampMs":"2026-12-14T15:40:00Z","severity":3,"message":"ServerScriptService.Rivet.main:LINE: the server stops","stackTrace":"Script 'ServerScriptService.Rivet.main', Line LINE\nScript 'ServerScriptService.Rivet.start', Line 1"},
+              {"messageTimestampMs":"2026-12-14T15:40:00Z","severity":3,"message":"ServerScriptService.Anvil.main:LINE: the server stops","stackTrace":"Script 'ServerScriptService.Anvil.main', Line LINE\nScript 'ServerScriptService.Anvil.start', Line 1"},
               {"messageTimestampMs":"2026-12-14T15:40:01Z","severity":0,"message":"Ana joined","stackTrace":""},
-              {"messageTimestampMs":"2026-12-14T15:40:03Z","severity":3,"message":"ServerScriptService.Rivet.main:LINE: the server stops","stackTrace":"Script 'ServerScriptService.Rivet.main', Line LINE\nScript 'ServerScriptService.Rivet.start', Line 1"},
-              {"messageTimestampMs":"2026-12-14T15:41:00Z","severity":2,"message":"rules.rivet:2: an int // by 0\n  in the remote `give`, sent by Ana (1): give(0)\n  the last calls the server heard, oldest first:\n    Ana (1): give(0), 0.0 s before","stackTrace":""},
-              {"messageTimestampMs":"2026-12-14T15:41:00Z","severity":3,"message":"rules.rivet:2: an int // by 0","stackTrace":"Script 'ServerScriptService.Rivet.main', Line 9"},
+              {"messageTimestampMs":"2026-12-14T15:40:03Z","severity":3,"message":"ServerScriptService.Anvil.main:LINE: the server stops","stackTrace":"Script 'ServerScriptService.Anvil.main', Line LINE\nScript 'ServerScriptService.Anvil.start', Line 1"},
+              {"messageTimestampMs":"2026-12-14T15:41:00Z","severity":2,"message":"rules.av:2: an int // by 0\n  in the remote `give`, sent by Ana (1): give(0)\n  the last calls the server heard, oldest first:\n    Ana (1): give(0), 0.0 s before","stackTrace":""},
+              {"messageTimestampMs":"2026-12-14T15:41:00Z","severity":3,"message":"rules.av:2: an int // by 0","stackTrace":"Script 'ServerScriptService.Anvil.main', Line 9"},
               {"messageTimestampMs":"2026-12-14T15:41:30Z","severity":2,"message":"slow: the remote `give` ran 5.1 ms in one go (a frame has 16.7 ms)","stackTrace":""},
-              {"messageTimestampMs":"2026-12-14T15:42:00Z","severity":2,"message":"{stop}\n{more}","messageTemplate":"{stop}\n{more}","context":"{\"stop\":\"rules.rivet:2: an int // by 0\",\"more\":\"  in the remote `give`, sent by Bo (2): give(0)\\n  the last calls the server heard, oldest first:\\n    Ana (1): give(0), 60.0 s before\\n    Bo (2): give(0), 0.0 s before\"}","stackTrace":""},
-              {"messageTimestampMs":"2026-12-14T15:42:00Z","severity":3,"message":"rules.rivet:2: an int // by 0","stackTrace":"Script 'ServerScriptService.Rivet.main', Line 9"}
+              {"messageTimestampMs":"2026-12-14T15:42:00Z","severity":2,"message":"{stop}\n{more}","messageTemplate":"{stop}\n{more}","context":"{\"stop\":\"rules.av:2: an int // by 0\",\"more\":\"  in the remote `give`, sent by Bo (2): give(0)\\n  the last calls the server heard, oldest first:\\n    Ana (1): give(0), 60.0 s before\\n    Bo (2): give(0), 0.0 s before\"}","stackTrace":""},
+              {"messageTimestampMs":"2026-12-14T15:42:00Z","severity":3,"message":"rules.av:2: an int // by 0","stackTrace":"Script 'ServerScriptService.Anvil.main', Line 9"}
             ]}"#
             .replace("LINE", &w.server_line.to_string()),
         ),
@@ -180,7 +180,7 @@ fn answer(
             r#"{"playSessions":[{"playSessionId":"s-1","jobId":"job-1"}]}"#.into(),
         ),
         ("GET", p) if p.contains("/game-servers/job-1/client-sessions/s-1/logs?") => json(
-            r#"{"clientLogs":[{"messageTimestampMs":"2026-12-14T15:40:05Z","severity":3,"message":"Players.Ana.PlayerScripts.Rivet.client:LINE: Ana's client stops","stackTrace":""}]}"#
+            r#"{"clientLogs":[{"messageTimestampMs":"2026-12-14T15:40:05Z","severity":3,"message":"Players.Ana.PlayerScripts.Anvil.client:LINE: Ana's client stops","stackTrace":""}]}"#
                 .replace("LINE", &w.client_line.to_string()),
         ),
         ("GET", p) if p == format!("/cloud/v2/universes/{UNIVERSE}") => {
@@ -252,10 +252,10 @@ fn stand_in(world: Arc<Mutex<World>>) -> String {
     base
 }
 
-fn rivet(base: &str, args: &[&str]) -> (bool, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+fn anvil(base: &str, args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_anvil"))
         .args(args)
-        .env("RIVET_CLOUD", base)
+        .env("ANVIL_CLOUD", base)
         .env("ROBLOX_API_KEY", "a-key-for-the-stand-in")
         .env("NO_PROXY", "127.0.0.1")
         .env("no_proxy", "127.0.0.1")
@@ -272,33 +272,33 @@ fn rivet(base: &str, args: &[&str]) -> (bool, String) {
 #[test]
 fn publish_then_read_errors() {
     // A copy of the check game, so its build folder is the test's own.
-    let dir = std::env::temp_dir().join(format!("rivet-cloud-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("anvil-cloud-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    for f in ["main.rivet", "rules.rivet"] {
+    for f in ["main.av", "rules.av"] {
         std::fs::copy(root().join("tests/roblox/oops").join(f), dir.join(f)).unwrap();
     }
     let d = dir.to_str().unwrap();
-    let (ok, out) = rivet("http://127.0.0.1:9", &["build", d]);
+    let (ok, out) = anvil("http://127.0.0.1:9", &["build", d]);
     assert!(ok, "{out}");
     let line_of = |file: &str, text: &str| {
         let luau = std::fs::read_to_string(dir.join("build/luau").join(file)).unwrap();
         luau.lines().position(|l| l.contains(text)).unwrap() + 1
     };
     let world = Arc::new(Mutex::new(World {
-        place: rivet::project::baseplate().write().unwrap(),
+        place: anvil::project::baseplate().write().unwrap(),
         server_line: line_of("main.luau", "coins //"),
         client_line: line_of("client.luau", "client stops"),
         ..World::default()
     }));
     let base = stand_in(world.clone());
 
-    let (ok, out) = rivet(&base, &["errors", d]);
+    let (ok, out) = anvil(&base, &["errors", d]);
     assert!(!ok && out.contains("nothing was published"), "{out}");
-    let (ok, out) = rivet(&base, &["publish", d, "77", "--restart"]);
+    let (ok, out) = anvil(&base, &["publish", d, "77", "--restart"]);
     assert!(!ok && out.contains("add `--live`"), "{out}");
 
-    let (ok, out) = rivet(&base, &["publish", d, "77"]);
+    let (ok, out) = anvil(&base, &["publish", d, "77"]);
     assert!(ok, "{out}");
     assert_eq!(out, "saved version 7 of place 77 (game 55)\n");
     {
@@ -316,9 +316,9 @@ fn publish_then_read_errors() {
                 "GET /file",
             ]
         );
-        // What was uploaded is the place with Rivet's scripts in it.
-        let dom = rivet::project::read_place(&w.place).unwrap();
-        let main = rivet::project::script_source(&dom, &["ServerScriptService", "Rivet", "main"]);
+        // What was uploaded is the place with Anvil's scripts in it.
+        let dom = anvil::project::read_place(&w.place).unwrap();
+        let main = anvil::project::script_source(&dom, &["ServerScriptService", "Anvil", "main"]);
         assert_eq!(
             main.as_deref(),
             std::fs::read_to_string(dir.join("build/luau/main.luau"))
@@ -330,30 +330,30 @@ fn publish_then_read_errors() {
     assert!(dir.join("build/published/77-7/client.luau.map").exists());
 
     // A later build leaves the published line maps alone.
-    let (ok, out) = rivet(&base, &["build", d]);
+    let (ok, out) = anvil(&base, &["build", d]);
     assert!(ok, "{out}");
     assert!(dir.join("build/published/77-7/main.luau.map").exists());
 
-    let (ok, out) = rivet(&base, &["errors", d]);
+    let (ok, out) = anvil(&base, &["errors", d]);
     assert!(ok, "{out}");
     assert_eq!(
         out,
         "place 77, version 7: 5 errors on 1 server, 1 play session\n\
          \n\
-         rules.rivet:2: an int // by 0\n  \
+         rules.av:2: an int // by 0\n  \
            2 times on the server, last at 2026-12-14T15:42:00Z\n  \
            in the remote `give`, sent by Bo (2): give(0)\n  \
            the last calls the server heard, oldest first:\n    \
              Ana (1): give(0), 60.0 s before\n    \
              Bo (2): give(0), 0.0 s before\n\
          \n\
-         main.rivet:14: Ana's client stops\n  \
+         main.av:14: Ana's client stops\n  \
            1 time on the client, last at 2026-12-14T15:40:05Z\n\
          \n\
-         rules.rivet:2: the server stops\n  \
+         rules.av:2: the server stops\n  \
            2 times on the server, last at 2026-12-14T15:40:03Z\n  \
            stack:\n    \
-             rules.rivet:2\n\
+             rules.av:2\n\
          \n"
     );
     let _ = std::fs::remove_dir_all(&dir);
@@ -362,52 +362,52 @@ fn publish_then_read_errors() {
 #[test]
 fn logs_grouped_by_template() {
     // The game whose remote warns with values and stops on 0.
-    let dir = std::env::temp_dir().join(format!("rivet-logs-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("anvil-logs-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::copy(
-        root().join("tests/roblox/stops/main.rivet"),
-        dir.join("main.rivet"),
+        root().join("tests/roblox/stops/main.av"),
+        dir.join("main.av"),
     )
     .unwrap();
     let d = dir.to_str().unwrap();
     // Two lines of one template, with their values; a print of another
     // that Roblox wrote once and skipped twice as repeats; a plain line twice;
-    // a stop, which is `rivet errors`'s; and a line over the rate limit.
+    // a stop, which is `anvil errors`'s; and a line over the rate limit.
     let log = r#"{"gameServerLogs":[
       {"messageTimestampMs":"2026-12-15T10:00:01Z","severity":2,"message":"Ana shares with 0 players","messageTemplate":"{player.Name} shares with {players} players","context":"{\"player.Name\":\"Ana\",\"players\":0}","skippedCount":0,"rateLimitedCount":0},
-      {"messageTimestampMs":"2026-12-15T10:00:01Z","severity":2,"message":"{stop}\n{more}","messageTemplate":"{stop}\n{more}","context":"{\"stop\":\"main.rivet:11: an int // by 0\",\"more\":\"  in the remote `share`\"}"},
-      {"messageTimestampMs":"2026-12-15T10:00:01Z","severity":3,"message":"main.rivet:11: an int // by 0","stackTrace":""},
+      {"messageTimestampMs":"2026-12-15T10:00:01Z","severity":2,"message":"{stop}\n{more}","messageTemplate":"{stop}\n{more}","context":"{\"stop\":\"main.av:11: an int // by 0\",\"more\":\"  in the remote `share`\"}"},
+      {"messageTimestampMs":"2026-12-15T10:00:01Z","severity":3,"message":"main.av:11: an int // by 0","stackTrace":""},
       {"messageTimestampMs":"2026-12-15T10:00:03Z","severity":2,"message":"Bo shares with 1 players","messageTemplate":"{player.Name} shares with {players} players","context":"{\"player.Name\":\"Bo\",\"players\":1}","skippedCount":0,"rateLimitedCount":0},
       {"messageTimestampMs":"2026-12-15T10:00:03Z","severity":0,"message":"10","skippedCount":2,"rateLimitedCount":0},
       {"messageTimestampMs":"2026-12-15T10:00:04Z","severity":2,"message":"slow: the remote `share` ran 5.1 ms in one go (a frame has 16.7 ms)","messageTemplate":"slow: the remote `share` ran {ms} ms in one go (a frame has 16.7 ms)","context":"{\"ms\":\"5.1\"}","skippedCount":0,"rateLimitedCount":3}
     ]}"#;
     let world = Arc::new(Mutex::new(World {
-        place: rivet::project::baseplate().write().unwrap(),
+        place: anvil::project::baseplate().write().unwrap(),
         server_log: Some(log.to_string()),
         ..World::default()
     }));
     let base = stand_in(world.clone());
 
-    let (ok, out) = rivet(&base, &["logs", d]);
+    let (ok, out) = anvil(&base, &["logs", d]);
     assert!(!ok && out.contains("nothing was published"), "{out}");
-    let (ok, out) = rivet(&base, &["publish", d, "77"]);
+    let (ok, out) = anvil(&base, &["publish", d, "77"]);
     assert!(ok, "{out}");
-    // What `rivet logs` reads the template's Rivet line from.
+    // What `anvil logs` reads the template's Anvil line from.
     assert!(dir.join("build/published/77-7/main.luau").exists());
 
-    let (ok, out) = rivet(&base, &["logs", d]);
+    let (ok, out) = anvil(&base, &["logs", d]);
     assert!(ok, "{out}");
     assert_eq!(
         out,
-        "place 77, version 7: 6 lines on 1 server, 1 play session, and 2 stops (`rivet errors`)\n\
+        "place 77, version 7: 6 lines on 1 server, 1 play session, and 2 stops (`anvil errors`)\n\
          Roblox dropped 3 more lines over its rate limit\n\
          \n\
          print    3  10\n            \
                      on the server, last at 2026-12-15T10:00:03Z, 2 skipped by Roblox as repeats\n\
          \n\
          warning  2  {player.Name} shares with {players} players\n            \
-                     main.rivet:9, on the server, last at 2026-12-15T10:00:03Z\n            \
+                     main.av:9, on the server, last at 2026-12-15T10:00:03Z\n            \
                      player.Name = \"Bo\", players = 1\n\
          \n\
          warning  1  slow: the remote `share` ran {ms} ms in one go (a frame has 16.7 ms)\n            \
@@ -420,7 +420,7 @@ fn logs_grouped_by_template() {
 
 #[test]
 fn products_made_changed_and_taken_off_sale() {
-    let dir = std::env::temp_dir().join(format!("rivet-products-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("anvil-products-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let game = |crate_too: bool| {
@@ -436,13 +436,13 @@ fn products_made_changed_and_taken_off_sale() {
             );
         }
         text.push_str("\nclient {\n    coin_pack.buy()\n}\n");
-        std::fs::write(dir.join("main.rivet"), text).unwrap();
+        std::fs::write(dir.join("main.av"), text).unwrap();
     };
     game(true);
     let d = dir.to_str().unwrap();
     // Built before any product is made: the prompt says so, and nothing waits
     // for a purchase.
-    let (ok, out) = rivet("http://127.0.0.1:9", &["build", d]);
+    let (ok, out) = anvil("http://127.0.0.1:9", &["build", d]);
     assert!(ok, "{out}");
     let client = std::fs::read_to_string(dir.join("build/luau/client.luau")).unwrap();
     assert!(
@@ -456,7 +456,7 @@ fn products_made_changed_and_taken_off_sale() {
         ..World::default()
     }));
     let base = stand_in(world.clone());
-    let (ok, out) = rivet(&base, &["products", d, "77"]);
+    let (ok, out) = anvil(&base, &["products", d, "77"]);
     assert!(ok, "{out}");
     assert_eq!(
         out,
@@ -477,7 +477,7 @@ fn products_made_changed_and_taken_off_sale() {
     );
 
     // The build carries the ids.
-    let (ok, out) = rivet(&base, &["build", d]);
+    let (ok, out) = anvil(&base, &["build", d]);
     assert!(ok, "{out}");
     let client = std::fs::read_to_string(dir.join("build/luau/client.luau")).unwrap();
     assert!(
@@ -492,7 +492,7 @@ fn products_made_changed_and_taken_off_sale() {
 
     // Again: nothing to change, and nothing written.
     world.lock().unwrap().heard.clear();
-    let (ok, out) = rivet(&base, &["products", d, "77"]);
+    let (ok, out) = anvil(&base, &["products", d, "77"]);
     assert!(ok, "{out}");
     assert_eq!(out, "the products of game 55 already match the code\n");
     assert_eq!(
@@ -505,7 +505,7 @@ fn products_made_changed_and_taken_off_sale() {
 
     // The crate no longer sold: off sale, and out of products.lock.
     game(false);
-    let (ok, out) = rivet(&base, &["products", d, "77"]);
+    let (ok, out) = anvil(&base, &["products", d, "77"]);
     assert!(ok, "{out}");
     assert_eq!(
         out,
@@ -520,21 +520,21 @@ fn products_made_changed_and_taken_off_sale() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `rivet assets`: each file an asset struct names is uploaded once, as the
+/// `anvil assets`: each file an asset struct names is uploaded once, as the
 /// owner of the place's game, its id kept in assets.lock and written into
 /// the game; a file that changes is uploaded again.
 #[test]
 fn assets_upload_once_and_their_ids_go_in() {
-    let dir = std::env::temp_dir().join(format!("rivet-assets-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("anvil-assets-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let game = root().join("tests/roblox/assets");
-    for f in ["main.rivet", "sounds/chime.wav", "images/coin.png"] {
+    for f in ["main.av", "sounds/chime.wav", "images/coin.png"] {
         std::fs::create_dir_all(dir.join(f).parent().unwrap()).unwrap();
         std::fs::copy(game.join(f), dir.join(f)).unwrap();
     }
     let d = dir.to_str().unwrap();
-    let (ok, out) = rivet("http://127.0.0.1:9", &["check", d]);
+    let (ok, out) = anvil("http://127.0.0.1:9", &["check", d]);
     assert!(
         !ok && out.contains("`sounds/chime.wav` isn't on Roblox yet"),
         "{out}"
@@ -542,7 +542,7 @@ fn assets_upload_once_and_their_ids_go_in() {
 
     let world = Arc::new(Mutex::new(World::default()));
     let base = stand_in(world.clone());
-    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    let (ok, out) = anvil(&base, &["assets", d, "77"]);
     assert!(ok, "{out}");
     assert_eq!(
         out,
@@ -568,23 +568,23 @@ fn assets_upload_once_and_their_ids_go_in() {
         assert!(w.uploads[1].contains(r#""assetType":"Image""#));
         assert!(w.uploads[1].contains("Content-Type: image/png"));
     }
-    let (ok, out) = rivet(&base, &["check", d]);
+    let (ok, out) = anvil(&base, &["check", d]);
     assert!(ok, "{out}");
-    let (ok, out) = rivet(&base, &["build", d]);
+    let (ok, out) = anvil(&base, &["build", d]);
     assert!(ok, "{out}");
     let luau = std::fs::read_to_string(dir.join("build/luau/main.luau")).unwrap();
     assert!(luau.contains(r#"id = "rbxassetid://9001""#), "{luau}");
     assert!(luau.contains(r#"Texture = "rbxassetid://9002""#), "{luau}");
 
     // Nothing changed: nothing goes up. A changed file goes up again.
-    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    let (ok, out) = anvil(&base, &["assets", d, "77"]);
     assert!(ok, "{out}");
     assert_eq!(
         out,
         "all 2 files are on Roblox already, as assets.lock says\n"
     );
     std::fs::write(dir.join("images/coin.png"), b"another coin").unwrap();
-    let (ok, out) = rivet(&base, &["assets", d, "77"]);
+    let (ok, out) = anvil(&base, &["assets", d, "77"]);
     assert!(ok, "{out}");
     assert_eq!(out, "uploaded images/coin.png: 9003\n");
     let lock = std::fs::read_to_string(dir.join("assets.lock")).unwrap();

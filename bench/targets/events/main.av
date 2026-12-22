@@ -1,0 +1,67 @@
+let FIRES = 100000
+let CHURNS = 10000
+let RUNS = 5
+
+event fn hit(n: int)
+
+var a = 0
+var b = 0
+var count = 0
+var heard = 0
+
+on hit |n| {
+    a += n
+}
+
+on hit |n| {
+    b += n * 2
+}
+
+on hit {
+    count += 1
+}
+
+fn middle(times: [number]) -> number {
+    times.sort(|a, b| a < b)
+
+    times[(times.len() + 1) // 2]
+}
+
+let fires: [number] = []
+
+for _ in 1..RUNS {
+    a = 0
+    b = 0
+    count = 0
+    let started = os.clock()
+
+    for i in 1..FIRES {
+        hit(i % 100)
+    }
+
+    fires.push((os.clock() - started) / FIRES)
+}
+
+print("{math.floor(middle(fires) * 1000000000 + 0.5) / 1000} µs a fire, anvil: a {a}, b {b}, count {count}")
+let churns: [number] = []
+
+for _ in 1..RUNS {
+    heard = 0
+    let started = os.clock()
+
+    for i in 1..CHURNS {
+        let life = Lifetime()
+
+        on hit until life |n| {
+            heard += n
+        }
+
+        hit(i % 100)
+        life.end()
+    }
+
+    churns.push((os.clock() - started) / CHURNS)
+}
+
+hit(1)
+print("{math.floor(middle(churns) * 1000000000 + 0.5) / 1000} µs a churn, anvil: heard {heard}")

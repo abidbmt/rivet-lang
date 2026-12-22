@@ -2,7 +2,7 @@
 down
 Bo
 false
-stop-values.rivet:15: no name for 3
+stop-values.av:15: no name for 3
 stacktrace:
 [C] function error
-stop-values.rivet:15
+stop-values.av:15

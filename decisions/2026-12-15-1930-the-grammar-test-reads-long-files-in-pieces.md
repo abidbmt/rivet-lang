@@ -7,7 +7,7 @@
            programs = programs.into_iter().flat_map(pieces).collect();
            programs.sort_by_key(|p| std::cmp::Reverse(p.text.len()));
   why:     the lists one token away grow with the square of a file's length.
-           Miner's Haven's odd_upgraders.rivet, 2,853 lines, ran shard 1 for 45
+           Miner's Haven's odd_upgraders.av, 2,853 lines, ran shard 1 for 45
            minutes until the runner died out of memory; locally the kernel killed it.
            Large games hold long files of one kind of item, and splitting game code to
            please a test shapes the game around it. A change of one token inside a

@@ -1,12 +1,12 @@
 # 10. Instances
 
-From here on the samples are game code: they make things in the world, so they run in Studio or with `rivet test`, not with `rivet run`.
+From here on the samples are game code: they make things in the world, so they run in Studio or with `anvil test`, not with `anvil run`.
 
 ## Making an Instance
 
 A class's name makes one, with its properties named:
 
-```rivet
+```anvil
 let coin = Part(
     Name: "Coin",
     Shape: .Cylinder,
@@ -21,7 +21,7 @@ let coin = Part(
 
 Properties are set in the order written, with `Parent` always last, so the part is whole before anyone sees it. Each name and value is checked against Roblox's API: a property the class doesn't have, a value of the wrong type, or an enum item with a typo is a compile error.
 
-```rivet,fails
+```anvil,fails
 let coin = Part(
     Name: "Coin",
     Material: .Neom,
@@ -30,19 +30,19 @@ let coin = Part(
 ```
 
 ```text
-main.rivet:3:16: error[no-member]: `Enum.Material` has no `Neom`
+main.av:3:16: error[no-member]: `Enum.Material` has no `Neom`
   3 |     Material: .Neom,
     |                ^^^^
    help: did you mean `Neon`?
 ```
 
-`.Neon` is short for `Enum.Material.Neon` wherever the type is known, as with Rivet's own enums. `Vector3(0, 3, 0)` is `Vector3.new`; every data type is made the same way.
+`.Neon` is short for `Enum.Material.Neon` wherever the type is known, as with Anvil's own enums. `Vector3(0, 3, 0)` is `Vector3.new`; every data type is made the same way.
 
 ## Children in a block
 
 An Instance's children go in a block after it, and the whole tree goes into its parent at once, after its children:
 
-```rivet
+```anvil
 Model(Name: "Tree", Parent: workspace) {
     Part(
         Name: "Trunk",
@@ -64,7 +64,7 @@ Model(Name: "Tree", Parent: workspace) {
 
 A `let` in the block names a child, and the name is seen after the block too, so the parts a game keeps are named where they are made. A line in the block can set the Instance's own properties before it goes in:
 
-```rivet
+```anvil
 let door = Model(Name: "Door", Parent: workspace) {
     let panel = Part(
         Name: "Panel",
@@ -85,7 +85,7 @@ A function that gives an Instance can be called in the block too. [Screens](../g
 
 Read and set properties with `.`. Methods are called with `.` too, never `:`, so there is no call that forgets `self`:
 
-```rivet
+```anvil
 coin.Position += Vector3(0, 2, 0)
 coin.Transparency = 0.2
 
@@ -94,7 +94,7 @@ for child in workspace.GetChildren() {
 }
 ```
 
-Services are names: `Players`, `RunService`, `ReplicatedStorage`, and the rest. Rivet fetches each once, at the top of the Luau it writes. `workspace` is the Workspace.
+Services are names: `Players`, `RunService`, `ReplicatedStorage`, and the rest. Anvil fetches each once, at the top of the Luau it writes. `workspace` is the Workspace.
 
 A method with several forms in Roblox's docs takes the one its values fit: `BrickColor.new("Really red")`, or `Random.new(7).NextNumber()`.
 
@@ -102,7 +102,7 @@ A method with several forms in Roblox's docs takes the one its values fit: `Bric
 
 A Roblox property or method that gives an Instance may give `nil`, unless Roblox's docs say it never does. So `FindFirstChild` gives `Instance?`, and you handle the `nil` as in [chapter 7](07-nil.md):
 
-```rivet
+```anvil
 fn paint_tree(color: Color3) {
     let tree = workspace.FindFirstChild("Tree") as? Model ?? return
     let leaves = tree.FindFirstChild("Leaves") as? BasePart ?? return
@@ -112,7 +112,7 @@ fn paint_tree(color: Color3) {
 
 `x.Clone()` gives the same class as `x`, as an optional:
 
-```rivet
+```anvil
 if let spare = coin.Clone() {
     spare.Position = Vector3(5, 3, 0)
     spare.Parent = workspace
@@ -123,7 +123,7 @@ if let spare = coin.Clone() {
 
 `player.Character` is a `Character?`: what Roblox puts in every character, a `Humanoid`, a `HumanoidRootPart` and a `Head?`. So no `FindFirstChild` is needed to reach them:
 
-```rivet
+```anvil
 fn speed_of(player: Player) -> number {
     player.Character?.Humanoid.WalkSpeed ?? 16
 }
@@ -140,7 +140,7 @@ fn heal(player: Player, amount: number) {
 
 `type` names what a model of yours holds, child by child:
 
-```rivet
+```anvil
 type Chest = Model {
     Lid: BasePart {
         Hinge: HingeConstraint
@@ -163,9 +163,9 @@ on workspace.ChildAdded |child| {
 
 `child as? Chest` checks the class and every child not marked `?`, down the tree, once. After it, `chest.Lid.Hinge` is there, with its type, and a misspelt child is a compile error. A child marked `?` reads `nil` when it is missing, so it is set inside an `if let`.
 
-Where a model without its children is a mistake rather than one to skip, `(child as? Chest)!` stops at its line and names what it missed, down the tree: ``main.rivet:12: `child as? Chest` is nil: `Chest.Lid.Hinge` is a Motor6D, not a HingeConstraint (Workspace.Chest.Lid.Hinge)``, or ``... `Chest.Open` is missing from Workspace.Chest``.
+Where a model without its children is a mistake rather than one to skip, `(child as? Chest)!` stops at its line and names what it missed, down the tree: ``main.av:12: `child as? Chest` is nil: `Chest.Lid.Hinge` is a Motor6D, not a HingeConstraint (Workspace.Chest.Lid.Hinge)``, or ``... `Chest.Open` is missing from Workspace.Chest``.
 
-```rivet,fails
+```anvil,fails
 type Chest = Model {
     Lid: BasePart
 }
@@ -177,7 +177,7 @@ on workspace.ChildAdded |child| {
 ```
 
 ```text
-main.rivet:7:11: error[no-member]: `Chest` has no child `Lit`, and Model has no `Lit`
+main.av:7:11: error[no-member]: `Chest` has no child `Lit`, and Model has no `Lit`
   7 |     chest.Lit.Transparency = 1
     |           ^^^
    help: did you mean `Lid`?

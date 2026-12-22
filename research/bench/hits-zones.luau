@@ -1,11 +1,11 @@
 --!stand-in frames.luau
 -- Pain 47, areas: every zone library in the collection, on game 23's areas (Summit: the crown,
--- the lava, the springs, the pool), beside the same by hand two ways and Rivet. Each version is a
+-- the lava, the springs, the pool), beside the same by hand two ways and Anvil. Each version is a
 -- file in hits/zones/, written as its README writes it; it hands this file
 --   watch(part, bodies, came, went)   came(body) when a body comes into the part, went(body) when
 --                                     it leaves; gives what stops it
 -- Bodies are Roblox's R15 characters, moved by code (a Luau execution task runs no physics, so
--- Touched never fires there). Each is a test player too, for Rivet and playerzone, which track
+-- Touched never fires there). Each is a test player too, for Anvil and playerzone, which track
 -- players alone.
 --
 -- The checks, each on a fresh part, one body, frames of 1/60 s:
@@ -34,7 +34,7 @@ local Y = world.Y
 local names = {
 	"by hand: the root in the box",
 	"by hand: GetPartBoundsInBox",
-	"Rivet",
+	"Anvil",
 	"ZonePlus",
 	"QuickZone",
 	"SimplerZone",
@@ -48,7 +48,7 @@ local names = {
 local files = {
 	["by hand: the root in the box"] = "by-hand-point",
 	["by hand: GetPartBoundsInBox"] = "by-hand-query",
-	["Rivet"] = "rivet",
+	["Anvil"] = "anvil",
 	["ZonePlus"] = "zoneplus",
 	["QuickZone"] = "quickzone",
 	["SimplerZone"] = "simplerzone",
@@ -86,7 +86,7 @@ end
 
 local versions = {}
 __bench_players = world.players
-local rivet_ok, rivet_err = pcall(require, Packages.Rivet)
+local anvil_ok, anvil_err = pcall(require, Packages.Anvil)
 __bench_players = nil
 for _, name in running do
 	local ok, version = xpcall(function()
@@ -98,8 +98,8 @@ for _, name in running do
 		world.probe(name, "loads", `no: {string.gsub(tostring(version), "\n", " / ")}`)
 	end
 end
-if not rivet_ok then
-	world.probe("Rivet", "the program loads", `no: {rivet_err}`)
+if not anvil_ok then
+	world.probe("Anvil", "the program loads", `no: {anvil_err}`)
 end
 trace("loading")
 

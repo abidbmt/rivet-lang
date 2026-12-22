@@ -1,5 +1,5 @@
 {
-	"name": "rivet-research-events",
+	"name": "anvil-research-events",
 	"private": true,
 	"devDependencies": {
 		"@rbxts/compiler-types": "3.0.0-types.0",

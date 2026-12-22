@@ -1,14 +1,14 @@
 Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
 == -O2
-5.005 ms a step, worst 14.429, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
-4.5 ms a step, worst 14.65, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
-4.581 ms a step, worst 11.531, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
-4.294 ms a step, worst 10.827, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
-4.432 ms a step, worst 10.329, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
-4.616 ms a step, worst 14.565, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
-4.399 ms a step, worst 8.657, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
-4.268 ms a step, worst 9.487, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
-4.579 ms a step, worst 14.043, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+5.005 ms a step, worst 14.429, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+4.5 ms a step, worst 14.65, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+4.581 ms a step, worst 11.531, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+4.294 ms a step, worst 10.827, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+4.432 ms a step, worst 10.329, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+4.616 ms a step, worst 14.565, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+4.399 ms a step, worst 8.657, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+4.268 ms a step, worst 9.487, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+4.579 ms a step, worst 14.043, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
 4.891 ms a step, worst 19.876, tables: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
 4.286 ms a step, worst 16.491, tables: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
 4.399 ms a step, worst 25.395, tables: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
@@ -28,15 +28,15 @@ Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
 3.999 ms a step, worst 10.463, bar: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
 3.928 ms a step, worst 6.657, bar: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
 == --codegen -O2
-2.697 ms a step, worst 9.735, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
-2.889 ms a step, worst 10.403, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
-2.629 ms a step, worst 9.88, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
-2.582 ms a step, worst 6.503, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
-2.685 ms a step, worst 8.39, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
-2.924 ms a step, worst 7.283, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
-2.68 ms a step, worst 6.902, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
-2.854 ms a step, worst 18.953, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
-2.729 ms a step, worst 7.758, rivet: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+2.697 ms a step, worst 9.735, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+2.889 ms a step, worst 10.403, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+2.629 ms a step, worst 9.88, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+2.582 ms a step, worst 6.503, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+2.685 ms a step, worst 8.39, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+2.924 ms a step, worst 7.283, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+2.68 ms a step, worst 6.902, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+2.854 ms a step, worst 18.953, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
+2.729 ms a step, worst 7.758, anvil: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
 3.629 ms a step, worst 11.195, tables: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
 3.806 ms a step, worst 66.377, tables: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734
 3.222 ms a step, worst 29.326, tables: 50000 motes, 84760 gone, 12726 resting, ages 160445, heights 764734

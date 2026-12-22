@@ -1,5 +1,5 @@
--- The slips of tests/cases/lints and lints-roblox.rivet, as Luau: one function each, named for
--- Rivet's lint. A linter catches a slip when it says something on that function's lines.
+-- The slips of tests/cases/lints and lints-roblox.av, as Luau: one function each, named for
+-- Anvil's lint. A linter catches a slip when it says something on that function's lines.
 local Players = game:GetService("Players")
 local rules = require("./rules")
 local look = require("./rules") -- unused_use: brought in, never used

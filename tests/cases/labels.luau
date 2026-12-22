@@ -1,13 +1,13 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from labels.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_quote
+-- Written by Anvil from labels.av at -O1. Edit the Anvil file, not this one.
+local anvil_quote
 
 do
 	local escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
 
-	function rivet_quote(text: string): string
+	function anvil_quote(text: string): string
 		local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
 			return escapes[c] or string.format("\\%03d", string.byte(c))
 		end)
@@ -16,7 +16,7 @@ do
 	end
 end
 
-local function rivet_tuple(n: number, ...): { any }?
+local function anvil_tuple(n: number, ...): { any }?
 	if select("#", ...) < n then
 		return nil
 	end
@@ -24,17 +24,17 @@ local function rivet_tuple(n: number, ...): { any }?
 	return { ... }
 end
 
-local rivet_show_int_int_
+local anvil_show_int_int_
 
-local function rivet_show_int_int(value)
-	return if value ~= nil then rivet_show_int_int_(value) else "nil"
+local function anvil_show_int_int(value)
+	return if value ~= nil then anvil_show_int_int_(value) else "nil"
 end
 
-function rivet_show_int_int_(value)
+function anvil_show_int_int_(value)
 	return `({value[1]}, {value[2]})`
 end
 
-@native local function rivet_show_list_int(value: {any})
+@native local function anvil_show_list_int(value: {any})
 	local parts: {any} = {}
 
 	for _, item: number in value do
@@ -44,11 +44,11 @@ end
 	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
-@native local function rivet_show_list_string(value: {any})
+@native local function anvil_show_list_string(value: {any})
 	local parts: {any} = {}
 
 	for _, item: string in value do
-		table.insert(parts, rivet_quote(item))
+		table.insert(parts, anvil_quote(item))
 	end
 
 	return "[" .. table.concat(parts, ", ") .. "]"
@@ -79,7 +79,7 @@ local grid: {any} = {{1, 2, 3}, {4, 0, 6}, {7, 8, 9}}
 	return found[1], found[2]
 end
 
-print(rivet_show_int_int(rivet_tuple(2, first_zero(grid))))
+print(anvil_show_int_int(anvil_tuple(2, first_zero(grid))))
 local sums: {any} = {}
 
 for _, row: {any} in grid do
@@ -102,7 +102,7 @@ for _, row: {any} in grid do
 	table.insert(sums, sum)
 end
 
-print(rivet_show_list_int(sums))
+print(anvil_show_list_int(sums))
 local turns: number = 0
 
 while true do
@@ -227,7 +227,7 @@ for _, row: {any} in names do
 	end
 end
 
-print(rivet_show_list_string(met))
+print(anvil_show_list_string(met))
 local tries: number = 0
 
 while tries < 10 do

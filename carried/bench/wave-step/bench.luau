@@ -1,7 +1,7 @@
 -- What a step of stage 1's game costs on 50,000 enemies, the size limit 3 names: the enemies' step
 -- and every turret's shot, as `heartbeat` runs them, after the stand-in (tests/stage1/roblox.luau)
 -- and one form of the game's Luau, as bench.sh puts them. Given the form's name: `-a step` (the
--- compiler's Luau), `-a tables` (the compiler's with RIVET_KIND_TABLES=on) or `-a bar` (bar.luau);
+-- compiler's Luau), `-a tables` (the compiler's with ANVIL_KIND_TABLES=on) or `-a bar` (bar.luau);
 -- `-a bar-ints` is a form of bar-search/ (bar-search/README.md).
 -- The world is the control flow frame's (sketch/04-flow/frame/slice/luau/bench.luau): enemies walk
 -- the path's three legs, break a wall, are stunned or dead, an eighth of each; 20 turrets stand by

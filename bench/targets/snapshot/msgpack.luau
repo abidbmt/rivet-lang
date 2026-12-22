@@ -1,5 +1,5 @@
 -- msgpack-luau (cipharius/msgpack-luau, MIT): MessagePack, in a string. It has no Vector3, so each
--- entity goes as a list of its six numbers, the position as three. The checks Rivet makes are
+-- entity goes as a list of its six numbers, the position as three. The checks Anvil makes are
 -- written here by hand, as msgpack leaves them to its user.
 --!mount msgpack=cipharius_msgpack-luau/src/msgpack.lua
 local msgpack = require(Packages.msgpack)

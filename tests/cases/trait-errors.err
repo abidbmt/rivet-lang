@@ -1,54 +1,54 @@
-trait-errors.rivet:8:8: error[generic]: a trait's method takes `self` first: `fn free(self)`
+trait-errors.av:8:8: error[generic]: a trait's method takes `self` first: `fn free(self)`
   8 |     fn free() -> bool
     |        ^^^^
    help: `Priced` names what a value of each type that is `Priced` does
-trait-errors.rivet:10:8: error[twice]: `price` is already a method of `Priced`
+trait-errors.av:10:8: error[twice]: `price` is already a method of `Priced`
   10 |     fn price(self) -> int
      |        ^^^^^
-trait-errors.rivet:13:8: error[no-member]: `Item` is `Priced`, and has no `price`
+trait-errors.av:13:8: error[no-member]: `Item` is `Priced`, and has no `price`
   13 | struct Item: Priced {
      |        ^^^^
     help: write `fn price(self) -> int { ... }` inside `Item`
-trait-errors.rivet:17:8: error[generic]: `label` is a field of `Gem`, and `Priced` names a method `label`
+trait-errors.av:17:8: error[generic]: `label` is a field of `Gem`, and `Priced` names a method `label`
   17 | struct Gem: Priced {
      |        ^^^
-trait-errors.rivet:20:8: error[generic]: `Gem.price` is not the method `Priced` names
+trait-errors.av:20:8: error[generic]: `Gem.price` is not the method `Priced` names
   20 |     fn price(self) -> string {
      |        ^^^^^
     help: `Priced` names `fn price(self) -> int`
-trait-errors.rivet:25:14: error[generic]: `BasePart` is a Roblox class, and only a `tag struct` is one
+trait-errors.av:25:14: error[generic]: `BasePart` is a Roblox class, and only a `tag struct` is one
   25 | struct Lamp: BasePart {
      |              ^^^^^^^^
     help: `tag struct Lamp: BasePart` gives each BasePart tagged `Lamp` its fields
-trait-errors.rivet:29:23: error[twice]: `Priced` is already named here
+trait-errors.av:29:23: error[twice]: `Priced` is already named here
   29 | struct Pair: Priced + Priced {
      |                       ^^^^^^
-trait-errors.rivet:42:10: error[no-member]: `T` has no method `price`
+trait-errors.av:42:10: error[no-member]: `T` has no method `price`
   42 |     item.price()
      |          ^^^^^
     help: a bound gives it `Priced`'s methods: `[T: Priced]`
-trait-errors.rivet:45:14: error[generic]: `Pair` is not a trait: a bound names one, as in `[T: Priced]`
+trait-errors.av:45:14: error[generic]: `Pair` is not a trait: a bound names one, as in `[T: Priced]`
   45 | fn weight[T: Pair](item: T) -> int {
      |              ^^^^
-trait-errors.rivet:50:10: error[no-member]: T has no field `name`
+trait-errors.av:50:10: error[no-member]: T has no field `name`
   50 |     item.name
      |          ^^^^
-trait-errors.rivet:53:9: error[generic]: `cheapest` takes a `T` that is `Priced`, and int is not
+trait-errors.av:53:9: error[generic]: `cheapest` takes a `T` that is `Priced`, and int is not
   53 | let a = cheapest([1, 2])
      |         ^^^^^^^^^^^^^^^^
     help: a struct or an enum is `Priced` when it says so: `struct Item: Priced`
-trait-errors.rivet:54:8: error[generic]: `Priced` is a trait, not a type
+trait-errors.av:54:8: error[generic]: `Priced` is a trait, not a type
   54 | let x: Priced = Pair(a: 1)
      |        ^^^^^^
     help: a type parameter takes any type that is `Priced`: `fn f[T: Priced](value: T)`
-trait-errors.rivet:55:9: error[generic]: `Priced` is a trait, not a value
+trait-errors.av:55:9: error[generic]: `Priced` is a trait, not a value
   55 | let y = Priced
      |         ^^^^^^
     help: its methods are called on a value of a type that is `Priced`
-trait-errors.rivet:56:9: error[values]: `Pair.price` takes 0 values, and is given 1
+trait-errors.av:56:9: error[values]: `Pair.price` takes 0 values, and is given 1
   56 | let z = cheapest([Pair(a: 1)])?.price(3)
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-trait-errors.rivet:59:5: error[generic]: `cheapest` takes a `T` that is `Priced`, and U is not
+trait-errors.av:59:5: error[generic]: `cheapest` takes a `T` that is `Priced`, and U is not
   59 |     cheapest(items)
      |     ^^^^^^^^^^^^^^^
     help: bind it by `Priced` too: `[U: Priced]`

@@ -46,9 +46,9 @@ const checks = [];
 const check = (name, f) => checks.push([name, f]);
 
 check("an error shows under a mistake as it is typed, before saving", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("round.rivet"));
+  const doc = await vscode.workspace.openTextDocument(file("round.av"));
   const editor = await vscode.window.showTextDocument(doc);
-  const ext = vscode.extensions.getExtension("rivet-lang.rivet");
+  const ext = vscode.extensions.getExtension("anvil-lang.av");
   await until("the extension", () => ext.isActive);
   // Clean to start with.
   await until("the first check", async () => {
@@ -75,7 +75,7 @@ check("an error shows under a mistake as it is typed, before saving", async () =
 });
 
 check("a warning shows beside its lint, and code that does nothing is faded", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("rules.rivet"));
+  const doc = await vscode.workspace.openTextDocument(file("rules.av"));
   const editor = await vscode.window.showTextDocument(doc);
   await until("the first check", async () => {
     await sleep(300);
@@ -101,7 +101,7 @@ check("a warning shows beside its lint, and code that does nothing is faded", as
 });
 
 check("colours come from the compiler", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("rules.rivet"));
+  const doc = await vscode.workspace.openTextDocument(file("rules.av"));
   await vscode.window.showTextDocument(doc);
   const legend = await until("the legend", () =>
     vscode.commands.executeCommand("vscode.provideDocumentSemanticTokensLegend", doc.uri),
@@ -124,7 +124,7 @@ check("colours come from the compiler", async () => {
 });
 
 check("completion after a dot gives the struct's fields", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("round.rivet"));
+  const doc = await vscode.workspace.openTextDocument(file("round.av"));
   const pos = find(doc, "a.stage == b.stage", 2);
   const list = await vscode.commands.executeCommand("vscode.executeCompletionItemProvider", doc.uri, pos, ".");
   const labels = list.items.map((i) => (typeof i.label === "string" ? i.label : i.label.label));
@@ -132,20 +132,20 @@ check("completion after a dot gives the struct's fields", async () => {
 });
 
 check("go to definition crosses files", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("round.rivet"));
+  const doc = await vscode.workspace.openTextDocument(file("round.av"));
   const pos = find(doc, "side_name(", 2);
   const locs = await vscode.commands.executeCommand("vscode.executeDefinitionProvider", doc.uri, pos);
   assert.strictEqual(locs.length, 1);
   const loc = locs[0];
   const uri = loc.uri || loc.targetUri;
   const range = loc.range || loc.targetRange;
-  assert.strictEqual(path.basename(uri.fsPath), "rules.rivet");
+  assert.strictEqual(path.basename(uri.fsPath), "rules.av");
   const rules = await vscode.workspace.openTextDocument(uri);
   assert.strictEqual(rules.getText(range), "side_name");
 });
 
 check("rename changes every file, and a saved field keeps its old name", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("fighter.rivet"));
+  const doc = await vscode.workspace.openTextDocument(file("fighter.av"));
   const edit = await vscode.commands.executeCommand(
     "vscode.executeDocumentRenameProvider",
     doc.uri,
@@ -153,21 +153,21 @@ check("rename changes every file, and a saved field keeps its old name", async (
     "gold",
   );
   const files = edit.entries().map(([u]) => path.basename(u.fsPath)).sort();
-  assert.ok(files.includes("fighter.rivet") && files.includes("round.rivet"), files.join(" "));
+  assert.ok(files.includes("fighter.av") && files.includes("round.av"), files.join(" "));
   assert.ok(await vscode.workspace.applyEdit(edit));
   assert.ok(doc.getText().includes("    @was(coins)\n    gold: int = 0\n"), doc.getText());
   await vscode.commands.executeCommand("undo");
 });
 
 check("hover shows what a name is", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("rules.rivet"));
+  const doc = await vscode.workspace.openTextDocument(file("rules.av"));
   const hovers = await vscode.commands.executeCommand("vscode.executeHoverProvider", doc.uri, find(doc, "orb_damage", 1));
   const text = hovers.map((h) => h.contents.map((c) => c.value || c).join("")).join("");
   assert.ok(text.includes("fn orb_damage(level: int, flown: number) -> int"), text);
 });
 
-check("format puts the file in Rivet's layout", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("main.rivet"));
+check("format puts the file in Anvil's layout", async () => {
+  const doc = await vscode.workspace.openTextDocument(file("main.av"));
   const editor = await vscode.window.showTextDocument(doc);
   const before = doc.getText();
   await editor.edit((e) => e.replace(new vscode.Range(doc.positionAt(0), doc.positionAt(before.length)), before.replace("    await", "  await")));
@@ -179,7 +179,7 @@ check("format puts the file in Rivet's layout", async () => {
 });
 
 check("an error's own fix is one click", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("round.rivet"));
+  const doc = await vscode.workspace.openTextDocument(file("round.av"));
   const editor = await vscode.window.showTextDocument(doc);
   await until("a clean file", async () => {
     await sleep(300);
@@ -213,7 +213,7 @@ check("an error's own fix is one click", async () => {
 });
 
 check("a call shows what it takes, and the outline what a file declares", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("rules.rivet"));
+  const doc = await vscode.workspace.openTextDocument(file("rules.av"));
   await vscode.window.showTextDocument(doc);
   const at = find(doc, "math.min(1, ", "math.min(1, ".length);
   const help = await vscode.commands.executeCommand("vscode.executeSignatureHelpProvider", doc.uri, at, ",");
@@ -233,22 +233,22 @@ check("a call shows what it takes, and the outline what a file declares", async 
   assert.strictEqual(typeof hint.label === "string" ? hint.label : hint.label.map((p) => p.value).join(""), ": int");
 });
 
-check("Play opens Studio on the game's place, and plays again through the same rivet", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("rules.rivet"));
+check("Play opens Studio on the game's place, and plays again through the same anvil", async () => {
+  const doc = await vscode.workspace.openTextDocument(file("rules.av"));
   await vscode.window.showTextDocument(doc);
   const dir = vscode.workspace.workspaceFolders[0].uri.fsPath;
   const opened = path.join(dir, ".studio-opened");
-  await vscode.commands.executeCommand("rivet.play");
+  await vscode.commands.executeCommand("anvil.play");
   const said = await until("Studio opened", () => fs.existsSync(opened) && fs.readFileSync(opened, "utf8").trim(), 60000);
   assert.strictEqual(said, `--task EditFile --localPlaceFile ${fs.realpathSync(path.join(dir, "build", "place.rbxl"))}`);
-  const term = vscode.window.terminals.find((t) => t.name === `Rivet: ${path.basename(dir)}`);
-  assert.ok(term, "the terminal rivet play runs in");
-  // Again: the running `rivet play` is asked, and no second one starts.
-  await vscode.commands.executeCommand("rivet.play");
+  const term = vscode.window.terminals.find((t) => t.name === `Anvil: ${path.basename(dir)}`);
+  assert.ok(term, "the terminal anvil play runs in");
+  // Again: the running `anvil play` is asked, and no second one starts.
+  await vscode.commands.executeCommand("anvil.play");
   assert.strictEqual(vscode.window.terminals.filter((t) => t.name === term.name).length, 1);
-  const port = await until("rivet play's port", async () => {
+  const port = await until("anvil play's port", async () => {
     for (let p = 34890; p <= 34894; p++) {
-      const body = await get(p, "/rivet");
+      const body = await get(p, "/anvil");
       if (body && JSON.parse(body).game === path.basename(dir)) return p;
     }
     return null;
@@ -258,18 +258,18 @@ check("Play opens Studio on the game's place, and plays again through the same r
   term.dispose();
 });
 
-// RIVET_SHOT=seconds: before the checks, show a mistake with its error and
+// ANVIL_SHOT=seconds: before the checks, show a mistake with its error and
 // hold still that long, for a screenshot of the window.
-check("a breakpoint on a Rivet line stops the game's tests there, with each name's value", async () => {
-  const rules = file("rules.rivet");
+check("a breakpoint on an Anvil line stops the game's tests there, with each name's value", async () => {
+  const rules = file("rules.av");
   const line = fs.readFileSync(rules.fsPath, "utf8").split("\n").findIndex((l) => l.includes("let past ="));
-  assert.ok(line > 0, "no `let past =` in rules.rivet");
+  assert.ok(line > 0, "no `let past =` in rules.av");
   const doc = await vscode.workspace.openTextDocument(rules);
   await vscode.window.showTextDocument(doc);
   const bp = new vscode.SourceBreakpoint(new vscode.Location(rules, new vscode.Position(line, 0)));
   vscode.debug.addBreakpoints([bp]);
   const seen = [];
-  const tracking = vscode.debug.registerDebugAdapterTrackerFactory("rivet", {
+  const tracking = vscode.debug.registerDebugAdapterTrackerFactory("anvil", {
     createDebugAdapterTracker: () => ({ onDidSendMessage: (m) => seen.push(m) }),
   });
   const ended = new Promise((resolve) => {
@@ -280,16 +280,16 @@ check("a breakpoint on a Rivet line stops the game's tests there, with each name
   });
   try {
     // No program named: the open file's game.
-    const config = { type: "rivet", request: "launch", name: "Rivet: debug the tests" };
+    const config = { type: "anvil", request: "launch", name: "Anvil: debug the tests" };
     assert.ok(await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], config));
     await until("the stop", () => seen.some((m) => m.type === "event" && m.event === "stopped"));
     const session = vscode.debug.activeDebugSession;
-    assert.strictEqual(session.type, "rivet");
+    assert.strictEqual(session.type, "anvil");
     const trace = await session.customRequest("stackTrace", { threadId: 1 });
     const top = trace.stackFrames[0];
     assert.strictEqual(top.name, "orb_damage");
     assert.strictEqual(top.line, line + 1);
-    assert.strictEqual(path.basename(top.source.path), "rules.rivet");
+    assert.strictEqual(path.basename(top.source.path), "rules.av");
     assert.match(trace.stackFrames[1].name, /^test\("an orb hits/);
     const scopes = await session.customRequest("scopes", { frameId: top.id });
     const vars = await session.customRequest("variables", {
@@ -311,9 +311,9 @@ check("a breakpoint on a Rivet line stops the game's tests there, with each name
 });
 
 async function shot(seconds) {
-  const doc = await vscode.workspace.openTextDocument(file("rules.rivet"));
+  const doc = await vscode.workspace.openTextDocument(file("rules.av"));
   const editor = await vscode.window.showTextDocument(doc);
-  await until("the extension", () => vscode.extensions.getExtension("rivet-lang.rivet").isActive);
+  await until("the extension", () => vscode.extensions.getExtension("anvil-lang.av").isActive);
   await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar");
   await vscode.commands.executeCommand("notifications.clearAll");
   const at = find(doc, "full * (1 - past", 0);
@@ -323,13 +323,13 @@ async function shot(seconds) {
   editor.revealRange(new vscode.Range(at.translate(-12, 0), at), vscode.TextEditorRevealType.AtTop);
   await sleep(1500);
   await vscode.commands.executeCommand("editor.action.showHover");
-  console.log("RIVET_SHOT ready");
+  console.log("ANVIL_SHOT ready");
   await sleep(seconds * 1000);
   await vscode.commands.executeCommand("undo");
 }
 
 async function run() {
-  if (process.env.RIVET_SHOT) await shot(Number(process.env.RIVET_SHOT));
+  if (process.env.ANVIL_SHOT) await shot(Number(process.env.ANVIL_SHOT));
   const failed = [];
   for (const [name, f] of checks) {
     try {

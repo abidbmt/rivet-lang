@@ -1,12 +1,12 @@
-//! `rivet convert`: a Luau game written again in Rivet.
+//! `anvil convert`: a Luau game written again in Anvil.
 //!
 //! The game is read as Rojo lays it out (`packages::tree`): each script and
 //! module of the place is a `Unit`. `infer` works out what every value is
-//! across the files; `write` writes each file's Rivet as a person porting it
-//! would. The Rivet is laid out by `rivet fmt` and checked. A file that
-//! can't be written, or whose Rivet the checker refuses, is kept as Luau, at
-//! its path in the place under `place/`, and the Rivet that uses it names
-//! it by `use "@game/..."`: the game still builds, part Rivet, part Luau, as
+//! across the files; `write` writes each file's Anvil as a person porting it
+//! would. The Anvil is laid out by `anvil fmt` and checked. A file that
+//! can't be written, or whose Anvil the checker refuses, is kept as Luau, at
+//! its path in the place under `place/`, and the Anvil that uses it names
+//! it by `use "@game/..."`: the game still builds, part Anvil, part Luau, as
 //! Zig's translate-c keeps what it can't translate as an extern.
 
 pub mod connections;
@@ -22,21 +22,21 @@ use std::path::Path;
 use crate::packages::tree::{self, Item, Kind};
 use infer::{Unit, UnitKind};
 
-/// A game written again in Rivet.
+/// A game written again in Anvil.
 pub struct Converted {
-    /// Each Rivet file, by its name in the project: `main.rivet`.
+    /// Each Anvil file, by its name in the project: `main.av`.
     pub files: Vec<(String, String)>,
     /// Each file kept as Luau: its path in the place, under `place/`, as
     /// Rojo names it (`place/ServerScriptService/Modules/Shop.luau`), its
     /// source, and why.
     pub kept: Vec<(String, String, String)>,
-    /// What the Rivet says differently, or leaves out, by file and line.
+    /// What the Anvil says differently, or leaves out, by file and line.
     pub notes: Vec<String>,
     /// The files of the game that aren't converted: tests, packages, and
     /// what the place leaves out.
     pub left: Vec<String>,
-    /// Rivet's warnings on the Rivet written, each naming a form of
-    /// Rivet's the code could be rewritten in, by hand: `file:line: why`.
+    /// Anvil's warnings on the Anvil written, each naming a form of
+    /// Anvil's the code could be rewritten in, by hand: `file:line: why`.
     pub warnings: Vec<String>,
     /// The rest of the place, as the files the game keeps:
     /// `place/Workspace/Map.rbxmx` and its bytes. From a place file, every
@@ -49,9 +49,9 @@ pub struct Converted {
 }
 
 /// The game in `dir`, a folder laid out for Rojo or a place file, written in
-/// Rivet. `keep` names files to keep as Luau
+/// Anvil. `keep` names files to keep as Luau
 /// by their path in the place (`ServerScriptService/Modules/Shop`); `check`
-/// checks the Rivet in `scratch`, a folder of its own, keeping each file
+/// checks the Anvil in `scratch`, a folder of its own, keeping each file
 /// the checker refuses.
 pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted, String> {
     // Each script: its path in the place, its kind, its source and the file
@@ -146,7 +146,7 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
         }
         // A module no file requires by its path is found some other way,
         // as a folder's children each required in a loop: it stays Luau,
-        // where that finds it, since a Rivet file is no module there.
+        // where that finds it, since an Anvil file is no module there.
         if u.kind == UnitKind::Module
             && !kept.contains(&i)
             && !types.requires.values().any(|&r| r == i)
@@ -206,17 +206,14 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
                         .or_else(|| e.downcast_ref::<String>().cloned())
                         .unwrap_or_default();
                     kept.insert(i);
-                    why[i] = Some(format!("rivet convert can't write it yet ({what})"));
+                    why[i] = Some(format!("anvil convert can't write it yet ({what})"));
                     refused = true;
                     continue;
                 }
             };
-            if let Ok(d) = std::env::var("RIVET_CONVERT_DUMP") {
+            if let Ok(d) = std::env::var("ANVIL_CONVERT_DUMP") {
                 let _ = std::fs::create_dir_all(&d);
-                let _ = std::fs::write(
-                    Path::new(&d).join(format!("{}.rivet", game.files[i])),
-                    &text,
-                );
+                let _ = std::fs::write(Path::new(&d).join(format!("{}.av", game.files[i])), &text);
             }
             if let Some(n) = unit_notes.iter().find(|n| n.blocks) {
                 kept.insert(i);
@@ -228,12 +225,12 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
                 Ok(t) => t,
                 Err(d) => {
                     let f = crate::source::SourceFile::new(
-                        format!("{}.rivet", game.files[i]),
+                        format!("{}.av", game.files[i]),
                         text.clone(),
                     );
                     kept.insert(i);
                     why[i] = Some(format!(
-                        "the Rivet written doesn't read: {}",
+                        "the Anvil written doesn't read: {}",
                         d.render(&f).trim_end()
                     ));
                     refused = true;
@@ -243,13 +240,13 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
             for n in &unit_notes {
                 notes.push(format!("{}:{}: {}", units[i].file, n.line, n.text));
             }
-            files.push((i, format!("{}.rivet", game.files[i]), text));
+            files.push((i, format!("{}.av", game.files[i]), text));
         }
         if refused {
             continue;
         }
-        if !files.iter().any(|(_, f, _)| f == "main.rivet") {
-            files.push((usize::MAX, "main.rivet".into(), String::new()));
+        if !files.iter().any(|(_, f, _)| f == "main.av") {
+            files.push((usize::MAX, "main.av".into(), String::new()));
         }
         // The checker, on the files as they'd be written.
         let _ = std::fs::remove_dir_all(scratch);
@@ -343,7 +340,7 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
     }
 }
 
-/// What `rivet convert` says: the files written, those kept as Luau and
+/// What `anvil convert` says: the files written, those kept as Luau and
 /// why, and the notes.
 pub fn report(c: &Converted) -> String {
     let mut out = String::new();
@@ -547,7 +544,7 @@ mod shapes {
     /// converter round forever writing its type.
     #[test]
     fn converts_a_list_that_holds_itself() {
-        let dir = std::env::temp_dir().join(format!("rivet-convert-shapes-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("anvil-convert-shapes-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("src")).unwrap();
         std::fs::write(
@@ -562,7 +559,7 @@ mod shapes {
         .unwrap();
         let out = super::convert(&dir, &[], &dir.join("scratch")).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
-        let main = &out.files.iter().find(|(n, _)| n == "main.rivet").unwrap().1;
+        let main = &out.files.iter().find(|(n, _)| n == "main.av").unwrap().1;
         assert!(main.contains("let nest: [any] = []"), "{main}");
         assert!(out.kept.is_empty(), "{:?}", out.kept);
     }
@@ -570,11 +567,11 @@ mod shapes {
 
 #[cfg(test)]
 mod corpus {
-    /// Every Luau file under `$RIVET_LUAU_CORPUS` reads.
+    /// Every Luau file under `$ANVIL_LUAU_CORPUS` reads.
     #[test]
     #[ignore]
     fn reads_every_file() {
-        let Ok(dir) = std::env::var("RIVET_LUAU_CORPUS") else {
+        let Ok(dir) = std::env::var("ANVIL_LUAU_CORPUS") else {
             return;
         };
         let mut stack = vec![std::path::PathBuf::from(dir)];

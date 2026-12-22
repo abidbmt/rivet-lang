@@ -1,17 +1,17 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from older-forms.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from older-forms.av, the client's part, at -O1. Edit the Anvil file, not this one.
 local UserInputService = game:GetService("UserInputService")
 local Players = game:GetService("Players")
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 176 133 178 134 179 135 182 138 188 140 189 141 192 144 193 145 200 0", {"older-forms.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 176 133 178 134 179 135 182 138 188 140 189 141 192 144 193 145 200 0", {"older-forms.av", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -51,7 +51,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -90,7 +90,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -109,7 +109,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -175,7 +175,7 @@ end
 
 do
 	local function _1()
-		UserInputService.InputBegan:Connect(rivet_thread("`on` at older-forms.rivet:134", function(input)
+		UserInputService.InputBegan:Connect(anvil_thread("`on` at older-forms.av:134", function(input)
 			print(input.KeyCode == Enum.KeyCode.E)
 		end, true))
 
@@ -185,11 +185,11 @@ do
 			return
 		end
 
-		mouse.Button1Down:Connect(rivet_thread("`on` at older-forms.rivet:140", function()
+		mouse.Button1Down:Connect(anvil_thread("`on` at older-forms.av:140", function()
 			print(mouse.Hit.Position.X)
 		end, true))
 
-		UserInputService.InputChanged:Connect(rivet_thread("`on` at older-forms.rivet:144", function(input)
+		UserInputService.InputChanged:Connect(anvil_thread("`on` at older-forms.av:144", function(input)
 			print(input.Delta.X)
 		end, true))
 	end

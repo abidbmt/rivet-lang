@@ -1,9 +1,9 @@
-//! Luau read whole, for `rivet convert`: its tokens, its syntax tree and its
+//! Luau read whole, for `anvil convert`: its tokens, its syntax tree and its
 //! comments, as Luau 0.750 reads them (Luau's `Parser.cpp` and its grammar,
 //! luau.org/grammar, read 2026-12-15).
 //!
 //! Every statement and expression keeps its line, and every comment its line
-//! and whether code came before it on that line, so the Rivet written from it
+//! and whether code came before it on that line, so the Anvil written from it
 //! keeps the comments where they were.
 
 use std::fmt;
@@ -1494,7 +1494,7 @@ impl Parser<'_> {
     }
 
     /// `<<T, U>>` before a call's values, the types a generic function is
-    /// called with (Luau 0.689 on): read past, since Rivet learns them.
+    /// called with (Luau 0.689 on): read past, since Anvil learns them.
     fn type_instantiation(&mut self) -> Result<(), Error> {
         if !(self.is("<") && matches!(self.tok_at(1), Tok::Sym("<"))) {
             return Ok(());

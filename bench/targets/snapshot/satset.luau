@@ -1,6 +1,6 @@
 -- Satset (bookek/satset, MIT): its schema serializer, as its packets use it. Satset has lists of
 -- one type but no struct inside a list, so a snapshot goes as four lists, one for each field. Its
--- reader checks a buffer's bounds and reads a position that is not finite as 0, where Rivet refuses
+-- reader checks a buffer's bounds and reads a position that is not finite as 0, where Anvil refuses
 -- the cast; every cast timed here is finite, so the work is the same. The spell is checked by hand.
 --!mount Satset=bookek_satset/src
 local Types = require(Packages.Satset.Types)

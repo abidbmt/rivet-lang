@@ -1,4 +1,4 @@
-2026-12-15  `every` is the framework's, written in Rivet: a function says what it lasts until, `until life`, and takes lines after its call, a `block`
+2026-12-15  `every` is the framework's, written in Anvil: a function says what it lasts until, `until life`, and takes lines after its call, a `block`
   before:  every(5) until arena {             -- the compiler's own form
                print("five seconds more")
            }
@@ -15,7 +15,7 @@
            }
 
            patrol(["gate", "tower"], |stop| print(stop), Lifetime(within: arena))
-  after:   every(5) until arena {             -- the same line, now rivet/prelude.rivet's
+  after:   every(5) until arena {             -- the same line, now anvil/prelude.av's
                print("five seconds more")
            }
 
@@ -49,7 +49,7 @@
                print(n)
            }
   why:     plan step 23: `every` was the compiler's because only it could check `until` and "can't wait".
-           Rust gives a library lifetimes and closures that may do more than `Fn`; Rivet's are `until life`
+           Rust gives a library lifetimes and closures that may do more than `Fn`; Anvil's are `until life`
            after the values, a `Lifetime` only the call's `until` fills (the Instance a method is called
            on, or one that never ends at the top level, when it has none), and `block`, lines a call is
            given that can wait. Inside a function, a call without `until` is the error it was for `every`;
@@ -62,6 +62,6 @@
            `every` keeps each shared read it had (counted in all ten). The Luau of a game that used
            `every ... until arena` carries `Lifetime`'s runtime now, about 200 lines, and nothing more
            per turn. language.md, Functions and Game forms; docs/guides/lifetimes.md; docs/style.md.
-  undo:    medium: framework/prelude.rivet; `FnDecl.until`, `Ty::Block`, `Passing` and `call_passing` in
+  undo:    medium: framework/prelude.av; `FnDecl.until`, `Ty::Block`, `Passing` and `call_passing` in
            check.rs; `src/opening.rs`; the trace's `framework`; `Effects.given` and `on_the_clock`; and the
            old `TStmt::After.every`, `runtime::EVERY` and luau.rs's arm back

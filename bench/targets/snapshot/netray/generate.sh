@@ -16,7 +16,7 @@ git -C "$REPOS/AstaWasTaken_NetRay-Compile" archive bf31a77 src | tar -x -C "$WO
 for side in Server Client Types; do
 	{
 		echo "-- Written by NetRay Compiler 0.2.1 (AstaWasTaken/NetRay-Compile, MIT) from snapshot.idl: sh generate.sh"
-		(cd "$WORK" && "${RIVET_LUAU:-luau}" generate.luau -a "$(echo $side | tr "SCT" "sct")")
+		(cd "$WORK" && "${ANVIL_LUAU:-luau}" generate.luau -a "$(echo $side | tr "SCT" "sct")")
 	} > "$HERE/$side.luau"
 done
 rm -rf "$WORK"

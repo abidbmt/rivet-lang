@@ -1,11 +1,11 @@
 # Game 8: Beacons
 
-A round-based team game: Red and Blue each guard a beacon behind two relays, and the side that breaks the other's beacon wins. Its rules have tests written in Rivet, and a coin pack sells for Robux.
+A round-based team game: Red and Blue each guard a beacon behind two relays, and the side that breaks the other's beacon wins. Its rules have tests written in Anvil, and a coin pack sells for Robux.
 
 ## beside: A Robux purchase given exactly once
-rivet: fighter.rivet "@product("
+anvil: fighter.av "@product("
 
-`@product` names the developer product and its price: `rivet products` makes it on Roblox and keeps its id in products.lock, where the build reads it. The Luau copies its id from Creator Hub by hand. The runtime does every step of Roblox's guide (create.roblox.com/docs/cloud-services/data-stores/player-data-purchasing): wait for the player's save, skip a purchase id already given, grant, record the id, save, and only then say `PurchaseGranted`. The client calls `coin_pack.buy()` to open Roblox's prompt.
+`@product` names the developer product and its price: `anvil products` makes it on Roblox and keeps its id in products.lock, where the build reads it. The Luau copies its id from Creator Hub by hand. The runtime does every step of Roblox's guide (create.roblox.com/docs/cloud-services/data-stores/player-data-purchasing): wait for the player's save, skip a purchase id already given, grant, record the id, save, and only then say `PurchaseGranted`. The client calls `coin_pack.buy()` to open Roblox's prompt.
 
 ```luau
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -60,9 +60,9 @@ MarketplaceService:PromptProductPurchase(Players.LocalPlayer, COIN_PACK)
 ```
 
 ## beside: A test beside the rule it checks
-rivet: rules.rivet "a player joins the side they pick"
+anvil: rules.av "a player joins the side they pick"
 
-A test sits in the same file as the rule, with a sentence for a name, and `rivet test` runs it off Roblox in a second. The game's Luau leaves tests out, so Rivet writes none here. By hand, TestEZ needs a spec file, a runner, and Studio to run it.
+A test sits in the same file as the rule, with a sentence for a name, and `anvil test` runs it off Roblox in a second. The game's Luau leaves tests out, so Anvil writes none here. By hand, TestEZ needs a spec file, a runner, and Studio to run it.
 
 ```luau
 -- ReplicatedStorage/Rules.spec.luau
@@ -86,16 +86,16 @@ TestEZ.TestBootstrap:run({ ReplicatedStorage })
 ```
 
 ## slip: A side compared with a string
-rules.rivet: `    expect(pick_side(.Blue, 0, 0) == .Blue)` → `    expect(pick_side(.Blue, 0, 0) == "Blue")`
+rules.av: `    expect(pick_side(.Blue, 0, 0) == .Blue)` → `    expect(pick_side(.Blue, 0, 0) == "Blue")`
 
 In Luau, if sides are tables or numbers, the test fails with nothing pointing at the comparison; if they are strings, a typo such as `"blue"` fails the same way.
 
 ## slip: A purchase with nowhere to record it
-fighter.rivet: `pub server remote fn coin_pack(player: Player, fighter: Fighter) {` → `pub server remote fn coin_pack(player: Player) {`
+fighter.av: `pub server remote fn coin_pack(player: Player, fighter: Fighter) {` → `pub server remote fn coin_pack(player: Player) {`
 
 In Luau, a grant that isn't saved with its purchase id is given again when Roblox retries the receipt, or lost when the server stops.
 
 ## slip: A wait between the grant and the save
-fighter.rivet: `    fighter.packs += 1` → `    await task.wait(1)`
+fighter.av: `    fighter.packs += 1` → `    await task.wait(1)`
 
 In Luau, a player who leaves during the wait can be charged with nothing saved.

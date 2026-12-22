@@ -1,4 +1,4 @@
-//! `rivet assets`: the files an asset struct names with `@file`, uploaded to
+//! `anvil assets`: the files an asset struct names with `@file`, uploaded to
 //! Roblox through Open Cloud, their ids kept in the game's `assets.lock`.
 //!
 //! The lock holds each file's path, the BLAKE3 hash of its bytes and its id,
@@ -18,7 +18,7 @@ use crate::cloud::{Body, Part, call};
 use crate::json::Json;
 use crate::packages::toml;
 
-/// The file beside `rivet.toml` that keeps the ids.
+/// The file beside `anvil.toml` that keeps the ids.
 pub const LOCK: &str = "assets.lock";
 
 /// One uploaded file.
@@ -78,7 +78,7 @@ pub fn write(dir: &Path, locked: &[Locked]) -> Result<(), String> {
     let mut locked = locked.to_vec();
     locked.sort_by(|a, b| a.file.cmp(&b.file));
     let mut text = String::from(
-        "# Written by rivet: each file an asset struct names, and its id on Roblox. Keep it beside rivet.toml.\n",
+        "# Written by anvil: each file an asset struct names, and its id on Roblox. Keep it beside anvil.toml.\n",
     );
     for l in &locked {
         text.push_str(&format!(
@@ -117,7 +117,7 @@ fn hash(bytes: &[u8]) -> String {
     crate::archive::hex(&crate::archive::blake3(bytes))
 }
 
-/// `rivet assets <project> <place id>`: uploads each file the game names
+/// `anvil assets <project> <place id>`: uploads each file the game names
 /// that the lock lacks, or whose bytes changed, as the creator of the
 /// place's game, and writes the lock. Gives a line for each file.
 pub fn upload(dir: &Path, place: u64) -> Result<String, String> {
@@ -235,7 +235,7 @@ fn upload_one(
         ("displayName".into(), Json::Str(name)),
         (
             "description".into(),
-            Json::Str(format!("{path}, uploaded by rivet")),
+            Json::Str(format!("{path}, uploaded by anvil")),
         ),
         (
             "creationContext".into(),
@@ -289,7 +289,7 @@ mod tests {
 
     #[test]
     fn the_lock_reads_what_it_writes() {
-        let dir = std::env::temp_dir().join(format!("rivet-assets-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("anvil-assets-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         assert!(read(&dir).unwrap().is_empty());

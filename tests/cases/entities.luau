@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from entities.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_entity(name: string, keys: { string }): any
+-- Written by Anvil from entities.av at -O1. Edit the Anvil file, not this one.
+local function anvil_entity(name: string, keys: { string }): any
 	local e: any = { 0, 0, {}, {}, {}, name, keys }
 
 	for _, k in keys do
@@ -12,7 +12,7 @@ local function rivet_entity(name: string, keys: { string }): any
 	return e
 end
 
-local function rivet_remove(e: any, h: number)
+local function anvil_remove(e: any, h: number)
 	local s = h % 16777216
 	local ids = e[5]
 
@@ -30,11 +30,11 @@ local function rivet_remove(e: any, h: number)
 	end
 end
 
-local function rivet_has(e: any, h: number): boolean
+local function anvil_has(e: any, h: number): boolean
 	return e[5][h % 16777216] == h
 end
 
-local function rivet_slot(e: any, h: number, ...): number
+local function anvil_slot(e: any, h: number, ...): number
 	local s = h % 16777216
 
 	if e[5][s] == h then
@@ -44,10 +44,10 @@ local function rivet_slot(e: any, h: number, ...): number
 	error(`this {e[6]} was removed`, 2)
 end
 
-local Spark = rivet_entity("Spark", {"at", "speed", "life", "next"})
+local Spark = anvil_entity("Spark", {"at", "speed", "life", "next"})
 local Spark_at, Spark_speed, Spark_life, Spark_next = Spark.at, Spark.speed, Spark.life, Spark.next
 
-local function rivet_add_Spark(v1, v2, v3, v4)
+local function anvil_add_Spark(v1, v2, v3, v4)
 	local free = Spark[3]
 	local s = #free
 
@@ -72,11 +72,11 @@ local function rivet_add_Spark(v1, v2, v3, v4)
 	return h
 end
 
-local first = rivet_add_Spark(0, 1, 3)
-local second = rivet_add_Spark(10, 2, 3)
-local third = rivet_add_Spark(20, 1, 1)
+local first = anvil_add_Spark(0, 1, 3)
+local second = anvil_add_Spark(10, 2, 3)
+local third = anvil_add_Spark(20, 1, 1)
 print(Spark[2])
-Spark_next[rivet_slot(Spark, second)] = first
+Spark_next[anvil_slot(Spark, second)] = first
 
 @native local function step(dt: number)
 	do
@@ -89,7 +89,7 @@ Spark_next[rivet_slot(Spark, second)] = first
 				Spark_life_[_2] -= 1
 
 				if Spark_life_[_2] <= 0 then
-					rivet_remove(Spark, spark)
+					anvil_remove(Spark, spark)
 					continue
 				end
 
@@ -101,9 +101,9 @@ end
 
 step(1)
 print(Spark[2])
-print(rivet_has(Spark, third))
-print(Spark_at[rivet_slot(Spark, first)] + Spark_at[rivet_slot(Spark, second)])
-print(Spark_next[rivet_slot(Spark, second)] == first)
+print(anvil_has(Spark, third))
+print(Spark_at[anvil_slot(Spark, first)] + Spark_at[anvil_slot(Spark, second)])
+print(Spark_next[anvil_slot(Spark, second)] == first)
 
 do
 	local _3, Spark_at_ = Spark[5], Spark.at
@@ -112,7 +112,7 @@ do
 		local spark = _3[_4]
 
 		if spark then
-			local _ = rivet_add_Spark(Spark_at_[_4] + 100, 1, 3)
+			local _ = anvil_add_Spark(Spark_at_[_4] + 100, 1, 3)
 		end
 	end
 end
@@ -130,14 +130,14 @@ do
 			seen += 1
 
 			if spark == first then
-				rivet_remove(Spark, second)
+				anvil_remove(Spark, second)
 			end
 		end
 	end
 end
 
 print(seen)
-print(rivet_has(Spark, second))
+print(anvil_has(Spark, second))
 local names: {any} = {}
 names[first] = "first"
 local kept: {any} = {first, third}
@@ -180,7 +180,7 @@ local function older(s, s_slot)
 		end
 	end
 
-	return Spark_life[s_slot or rivet_slot(Spark, s)] < 2
+	return Spark_life[s_slot or anvil_slot(Spark, s)] < 2
 end
 
 local old: number = 0
@@ -225,7 +225,7 @@ local function moved(s, s_slot)
 		end
 	end
 
-	return Spark_at[s_slot or rivet_slot(Spark, s)] + Spark_speed[s_slot]
+	return Spark_at[s_slot or anvil_slot(Spark, s)] + Spark_speed[s_slot]
 end
 
 print(moved(first))

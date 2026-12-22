@@ -1,5 +1,5 @@
 ok    a generic package function and type
 ok    a package from pesde
-ok    a Rivet package with packages of its own
+ok    an Anvil package with packages of its own
 ok    every package on a real server
 4 tests: 4 passed, 0 failed

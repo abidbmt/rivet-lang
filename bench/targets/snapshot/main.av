@@ -1,0 +1,121 @@
+let ROUNDS = 7
+let SNAPSHOTS = 200
+let CASTS = 2000
+let COUNT = 100
+
+enum State {
+    Idle
+    Running
+    Attacking
+    Dead
+}
+
+struct Snap {
+    id: int
+    position: Vector3
+    health: int
+    state: State
+}
+
+enum Spell {
+    Fire
+    Ice
+    Heal
+}
+
+let states = [State.Idle, State.Running, State.Attacking, State.Dead]
+client let spells = [Spell.Fire, Spell.Ice, Spell.Heal]
+let world: [Snap] = []
+
+fn tick(s: int) {
+    for k in 1..COUNT {
+        let e = world[k]
+        e.position += Vector3(0.25, 0, -0.25)
+        e.health = (k * 7 + s) % 101
+        e.state = states[(k + s) % 4 + 1]
+    }
+}
+
+client var seen = 0
+client var spot = 0
+client var attacking = 0
+
+client remote fn show(snaps: [Snap]) {
+    for e in snaps {
+        seen += e.id + e.health
+        spot += math.floor(e.position.X * 4) + math.floor(e.position.Y * 4) + math.floor(e.position.Z * 4)
+
+        if e.state == .Attacking {
+            attacking += 1
+        }
+    }
+}
+
+var casts = 0
+var aim = 0
+var heals = 0
+
+server remote fn cast(player: Player, spell: Spell, at: Vector3) {
+    casts += 1
+    aim += math.floor(at.X * 4) + math.floor(at.Z * 4)
+
+    if spell == .Heal {
+        heals += 1
+    }
+}
+
+client remote fn send_casts() {
+    for c in 1..CASTS {
+        cast(spells[c % 3 + 1], Vector3(c % 200 * 0.5 - 50, 2, c % 300 * 0.25))
+    }
+}
+
+fn middle(times: [number]) -> number {
+    times.sort(|a, b| a < b)
+
+    math.floor(times[(times.len() + 1) // 2] * 1000000000 + 0.5) / 1000
+}
+
+let snapshot_times: [number] = []
+let cast_times: [number] = []
+
+client remote fn tell() {
+    told(seen, spot, attacking)
+}
+
+server remote fn told(player: Player, seen: int, spot: int, attacking: int) {
+    print("{middle(snapshot_times)} us a snapshot, anvil: seen {seen}, spot {spot}, attacking {attacking}")
+    print("{middle(cast_times)} us a cast, anvil: casts {casts}, aim {aim}, heals {heals}")
+}
+
+on Players.PlayerAdded |player| {
+    for k in 1..COUNT {
+        world.push(Snap(
+            id: k * 613 % 65536,
+            position: Vector3((k * 37 % 1000 - 500) * 0.25, k % 50 * 0.5, (k * 91 % 1000 - 500) * 0.25),
+            health: k * 7 % 101,
+            state: states[k % 4 + 1],
+        ))
+    }
+
+    var s = 0
+
+    for _ in 1..ROUNDS {
+        var took = 0.0
+
+        for _ in 1..SNAPSHOTS {
+            s += 1
+            tick(s)
+            let started = os.clock()
+            show(player, world)
+            took += os.clock() - started
+        }
+
+        snapshot_times.push(took / SNAPSHOTS)
+        let started = os.clock()
+        send_casts(player)
+        cast_times.push((os.clock() - started) / CASTS)
+    }
+
+    tell(player)
+}

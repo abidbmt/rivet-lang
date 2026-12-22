@@ -1,5 +1,5 @@
 -- Pain 59: every signal library in the collection, on the events between parts of game 21
--- (Apiary), beside the same by hand and Rivet's `event fn`. Each version is a file in events/,
+-- (Apiary), beside the same by hand and Anvil's `event fn`. Each version is a file in events/,
 -- written as its README writes it; it hands this file the library's own calls:
 --   make()          a new event
 --   on(e, f)        f hears e; gives what `off` takes
@@ -7,7 +7,7 @@
 --   fire(e, ...)    calls every handler
 --   wait(e)         waits for the next fire and gives its values (nil: the library has none)
 --   once(e, f)      f hears the next fire only (nil: none)
--- Rivet's version gives the jobs and the questions whole, in Rivet (events.rivet), since its
+-- Anvil's version gives the jobs and the questions whole, in Anvil (events.av), since its
 -- handlers are `on` blocks, not functions handed in.
 --
 -- Three jobs, timed, each the middle of ROUNDS rounds, the versions in turn:
@@ -29,7 +29,7 @@ local clock = os.clock
 local names = {
 	"by hand, a list",
 	"by hand, a BindableEvent",
-	"Rivet event fn",
+	"Anvil event fn",
 	"GoodSignal",
 	"sleitnick/signal",
 	"LemonSignal",
@@ -61,7 +61,7 @@ local names = {
 local files = {
 	["by hand, a list"] = "by-hand",
 	["by hand, a BindableEvent"] = "bindable",
-	["Rivet event fn"] = "rivet",
+	["Anvil event fn"] = "anvil",
 	["GoodSignal"] = "goodsignal",
 	["sleitnick/signal"] = "sleitnick",
 	["LemonSignal"] = "lemonsignal",
@@ -263,7 +263,7 @@ local function jobs_of(v)
 	return j
 end
 
--- The answers each version gives, from a library's calls; Rivet's come from events.rivet.
+-- The answers each version gives, from a library's calls; Anvil's come from events.av.
 local function ask(v)
 	local a = {}
 	local function seen_list()

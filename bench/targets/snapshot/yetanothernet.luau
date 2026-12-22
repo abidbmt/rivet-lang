@@ -1,7 +1,7 @@
 -- YetAnotherNet 0.10.0-alpha.5 (YetAnotherClown/YetAnotherNet, MIT): the serializer its bridge packs
 -- every frame's messages with, before they go out. It writes each value with its type, so it takes
 -- any table and needs no schema; every number is an f32. It checks nothing a client sends, so the
--- checks Rivet makes are added here by hand.
+-- checks Anvil makes are added here by hand.
 --!mount serdes=YetAnotherClown_YetAnotherNet/lib/serdes
 --!alias serdes=YetAnotherClown_YetAnotherNet/lib/serdes
 local serdes = require(Packages.serdes)

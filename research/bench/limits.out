@@ -23,14 +23,14 @@ E | Alloy 0.3.0-rc.2 at 3e4db56 | a function of 1,000 if/elseif branches | its c
 F | Alloy 0.3.0-rc.2 at 3e4db56 | 250 locals in one function, each read once, right after | its check: 1 errors, first: src/server/F.server.aly:400:3 error(5.1): LuauLimit: Luau cannot compile this module: out of local registers when trying to allocate `v199`: exceeded limit 200; one function holds at most 200 locals, so put some in a tab | Luau 0.750: not written
 G | Alloy 0.3.0-rc.2 at 3e4db56 | 250 top-level locals that hold constants, each read at the end | its check: 1 errors, first: src/server/G.server.aly:201:1 error(5.1): LuauLimit: Luau cannot compile this module: out of local registers when trying to allocate `K200`: exceeded limit 200; one function holds at most 200 locals, so put some in a tab | Luau 0.750: not written
 time | Alloy 0.3.0-rc.2 at 3e4db56 | 1824 ms for the seven, checks and builds
-A | Rivet | 250 top-level locals in a script, each read at the end | its check: nothing | Luau 0.750: line 256: CompileError: Out of registers when trying to allocate 1 registers: exceeded limit 255
-B | Rivet | 250 locals in one function, each read at the end | its check: nothing | Luau 0.750: line 205: CompileError: Out of local registers when trying to allocate v199: exceeded limit 200
-C | Rivet | a closure that reads 210 locals of the function around it | its check: nothing | Luau 0.750: line 206: CompileError: Out of upvalue registers when trying to allocate u200: exceeded limit 200
-D | Rivet | one string joined from 300 parts of a list | its check: nothing | Luau 0.750: line 10: CompileError: Out of registers when trying to allocate 301 registers: exceeded limit 255
-E | Rivet | a function of 1,000 if/elseif branches | its check: nothing | Luau 0.750: line 2000: SyntaxError: Exceeded allowed recursion depth; simplify your expression to make the code compile
-F | Rivet | 250 locals in one function, each read once, right after | its check: nothing | Luau 0.750: compiles
-G | Rivet | 250 top-level locals that hold constants, each read at the end | its check: nothing | Luau 0.750: compiles
-time | Rivet | 194 ms for the seven, checks and builds
+A | Anvil | 250 top-level locals in a script, each read at the end | its check: nothing | Luau 0.750: line 256: CompileError: Out of registers when trying to allocate 1 registers: exceeded limit 255
+B | Anvil | 250 locals in one function, each read at the end | its check: nothing | Luau 0.750: line 205: CompileError: Out of local registers when trying to allocate v199: exceeded limit 200
+C | Anvil | a closure that reads 210 locals of the function around it | its check: nothing | Luau 0.750: line 206: CompileError: Out of upvalue registers when trying to allocate u200: exceeded limit 200
+D | Anvil | one string joined from 300 parts of a list | its check: nothing | Luau 0.750: line 10: CompileError: Out of registers when trying to allocate 301 registers: exceeded limit 255
+E | Anvil | a function of 1,000 if/elseif branches | its check: nothing | Luau 0.750: line 2000: SyntaxError: Exceeded allowed recursion depth; simplify your expression to make the code compile
+F | Anvil | 250 locals in one function, each read once, right after | its check: nothing | Luau 0.750: compiles
+G | Anvil | 250 top-level locals that hold constants, each read at the end | its check: nothing | Luau 0.750: compiles
+time | Anvil | 194 ms for the seven, checks and builds
 roblox | A | 250 top-level locals in a script, each read at the end | line 201: Out of local registers when trying to allocate v200: exceeded limit 200
 roblox | B | 250 locals in one function, each read at the end | line 201: Out of local registers when trying to allocate v199: exceeded limit 200
 roblox | C | a closure that reads 210 locals of the function around it | line 202: Out of upvalue registers when trying to allocate u200: exceeded limit 200

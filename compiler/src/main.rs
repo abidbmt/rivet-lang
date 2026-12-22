@@ -1,92 +1,92 @@
-//! The `rivet` command.
+//! The `anvil` command.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use rivet::optimize::Level;
-use rivet::source::SourceFile;
+use anvil::optimize::Level;
+use anvil::source::SourceFile;
 
 const USAGE: &str = "\
 usage:
-  rivet setup                       put rivet, and the luau beside it, on your PATH, and
-                                    install the VS Code extension beside it and Rivet's
+  anvil setup                       put anvil, and the luau beside it, on your PATH, and
+                                    install the VS Code extension beside it and Anvil's
                                     Studio plugin
-  rivet update                      install the newest build from GitHub: rivet, luau, the
-                                    VS Code extension and the Studio plugin, as `rivet setup` does
-  rivet --version                   the numbered release this rivet is
-  rivet new <folder> [<start>]      make a game to start from, with a GitHub workflow that
+  anvil update                      install the newest build from GitHub: anvil, luau, the
+                                    VS Code extension and the Studio plugin, as `anvil setup` does
+  anvil --version                   the numbered release this anvil is
+  anvil new <folder> [<start>]      make a game to start from, with a GitHub workflow that
                                     checks and tests it: pad (the smallest), obby, round, or
                                     lobby, a lobby and a match, two places sharing code
-  rivet dev [<project>] [-O0|-O1]   build and test the game, then again on every save;
-                                    Rivet's Studio plugin puts each build in the open place
+  anvil dev [<project>] [-O0|-O1]   build and test the game, then again on every save;
+                                    Anvil's Studio plugin puts each build in the open place
                                     by itself. Makes build/place.rbxl when there is none
-  rivet play [<project>] [-O0|-O1]  `rivet dev`, then a playtest in Studio: in the Studio
+  anvil play [<project>] [-O0|-O1]  `anvil dev`, then a playtest in Studio: in the Studio
                                     that has the game's place open, or in one it opens on
                                     build/place.rbxl. Studio's output follows, each line of
-                                    the game's Luau named by its Rivet line. With a
-                                    `rivet dev` of the game running, asks it instead
-  rivet build <project> [-O0|-O1]   write the project's build folder
-  rivet place <project> [-O0|-O1] [--template <place>] [--archive]
-                                    build, then make build/place.rbxl and build/rivet.rbxm;
+                                    the game's Luau named by its Anvil line. With a
+                                    `anvil dev` of the game running, asks it instead
+  anvil build <project> [-O0|-O1]   write the project's build folder
+  anvil place <project> [-O0|-O1] [--template <place>] [--archive]
+                                    build, then make build/place.rbxl and build/anvil.rbxm;
                                     with a template, a place file or a Roblox Archive, the
-                                    place is it with Rivet's scripts put in; with --archive
+                                    place is it with Anvil's scripts put in; with --archive
                                     or an archive as the template, the place is
                                     build/place.rbx, an archive
-  rivet publish <project> <place id> [--live] [--restart] [-O0|-O1]
+  anvil publish <project> <place id> [--live] [--restart] [-O0|-O1]
                                     build into the place as it is on Roblox and upload it
                                     through Open Cloud: a saved version, or with --live a
                                     published one; --restart then moves players on older
                                     versions to it. The key is $ROBLOX_API_KEY
-  rivet publish <package>           check a Rivet package and put this version of it in the
-                                    registry its rivet.toml names, where games add it as
-                                    `rivet:scope/name`
-  rivet products <project> <place id>
+  anvil publish <package>           check an Anvil package and put this version of it in the
+                                    registry its anvil.toml names, where games add it as
+                                    `anvil:scope/name`
+  anvil products <project> <place id>
                                     make the game's developer products, each `@product`, in
                                     the place's game through Open Cloud, or change them to
-                                    match the code, and write their ids into rivet.lock,
-                                    which every build reads. `rivet publish` does it first
-  rivet errors <project> [<versions>]
+                                    match the code, and write their ids into anvil.lock,
+                                    which every build reads. `anvil publish` does it first
+  anvil errors <project> [<versions>]
                                     the live errors of the last versions published from here
                                     (3 unless given), from server and client logs, named by
-                                    the Rivet lines each version was built from
-  rivet logs <project> [<versions>]  the live prints and warnings of the same versions, each
+                                    the Anvil lines each version was built from
+  anvil logs <project> [<versions>]  the live prints and warnings of the same versions, each
                                     kind once by its template, with how many, the latest
-                                    values and the Rivet line that writes it
-  rivet assets <project> <place id>  upload each file an asset struct names with @file that
+                                    values and the Anvil line that writes it
+  anvil assets <project> <place id>  upload each file an asset struct names with @file that
                                     isn't on Roblox yet, or changed, as the owner of the
-                                    place's game, and keep its id in assets.lock; `rivet
+                                    place's game, and keep its id in assets.lock; `anvil
                                     publish` does it first
-  rivet data <project> <place id> <saved struct> <user id> [<field> = <value>] [--studio]
+  anvil data <project> <place id> <saved struct> <user id> [<field> = <value>] [--studio]
                                     a player's save, as the game in that place keeps it, read
-                                    through Open Cloud and shown as Rivet writes it; with a
+                                    through Open Cloud and shown as Anvil writes it; with a
                                     field and a value, change it, unless the player is in a
                                     server of the game, which would save over the change;
                                     with --studio, the save Studio's playtests keep instead
-  rivet add [<project>] <package> [as <name>]
+  anvil add [<project>] <package> [as <name>]
                                     add a package to the game: Wally's `scope/name`, with
-                                    `@1.2` for a version, for a Luau package; for a Rivet
-                                    one, `rivet:scope/name` from the game's registry, a
+                                    `@1.2` for a version, for a Luau package; for an Anvil
+                                    one, `anvil:scope/name` from the game's registry, a
                                     folder, or a git address (`#tag` for a tag). Its code
                                     then writes `use <name>`, by default the package's own
-                                    name. rivet.toml asks for it, rivet.lock pins it
-  rivet remove [<project>] <name>   take a package out of the game
-  rivet outdated [<project>] [<name>...] [--update | --latest]
-                                    each package behind: the version rivet.lock holds, the
+                                    name. anvil.toml asks for it, anvil.lock pins it
+  anvil remove [<project>] <name>   take a package out of the game
+  anvil outdated [<project>] [<name>...] [--update | --latest]
+                                    each package behind: the version anvil.lock holds, the
                                     newest its requirement fits and the latest; --update
                                     moves each to what fits, --latest to the latest, raising
-                                    its requirement in rivet.toml
-  rivet convert <luau game> <folder> [--keep <path>]...
+                                    its requirement in anvil.toml
+  anvil convert <luau game> <folder> [--keep <path>]...
                                     write a Luau game, laid out as Rojo lays it or a place
-                                    file (.rbxl), again in Rivet, in a new folder; a file
-                                    that can't be written in Rivet stays Luau under
-                                    <folder>/place/, used from the Rivet by its path, as
+                                    file (.rbxl), again in Anvil, in a new folder; a file
+                                    that can't be written in Anvil stays Luau under
+                                    <folder>/place/, used from the Anvil by its path, as
                                     --keep keeps one by its path in the place
                                     (ServerScriptService/Modules/Shop); a place file's
                                     world is kept there too
-  rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
-  rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox [--next]] [--verbose]
+  anvil run <file.av> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
+  anvil test <project|file.av> [-O0|-O1] [--coverage|--roblox [--next]] [--verbose]
                                     run the program's tests off Roblox, each on its own,
-                                    those that reach Roblox on Rivet's stand-in server;
+                                    those that reach Roblox on Anvil's stand-in server;
                                     with --coverage, list the lines no test ran; with
                                     --roblox, the tests that reach Roblox on a real server
                                     of the test place too, through Open Cloud, where the
@@ -98,55 +98,55 @@ usage:
                                     shows what each test printed and the bytes the server
                                     sent each player, and with --roblox the place's
                                     switches for changes Roblox rolls out
-  rivet repl                        type Rivet, see what it gives: each entry is checked and
-                                    run with those kept before it, on Rivet's stand-in
+  anvil repl                        type Anvil, see what it gives: each entry is checked and
+                                    run with those kept before it, on Anvil's stand-in
                                     server; a value on its own is shown with its type.
                                     :list, :drop, :clear, :save <file>, :quit
-  rivet story <project|file.rivet> [<name>] [-O0|-O1]
-                                    show the program's stories, or the one named, on Rivet's
+  anvil story <project|file.av> [<name>] [-O0|-O1]
+                                    show the program's stories, or the one named, on Anvil's
                                     stand-in server: each Instance of its screen a line,
                                     with its text, place and size
-  rivet bench <project|file.rivet> [-O0|-O1] [--seconds <n>]
+  anvil bench <project|file.av> [-O0|-O1] [--seconds <n>]
                                     time the program's benches off Roblox, each on Luau's
                                     interpreter and with native code, as a Roblox server
                                     runs @native functions: <n> seconds each way, 1 unless
-                                    given. `rivet test` runs each bench once
-  rivet standin <file.luau>         run Luau on Rivet's stand-in server, as a Luau execution
+                                    given. `anvil test` runs each bench once
+  anvil standin <file.luau>         run Luau on Anvil's stand-in server, as a Luau execution
                                     task runs on a real one
-  rivet profile <project|file.rivet> [<profile>] [-O0|-O1]
-                                    where the time went, by Rivet's names and lines: of a
+  anvil profile <project|file.av> [<profile>] [-O0|-O1]
+                                    where the time went, by Anvil's names and lines: of a
                                     Script Profiler export (.json) from Studio, or of a
                                     luau --profile dump; with none, run the program off
                                     Roblox under luau --profile
-  rivet fmt [--check] <path>...      put .rivet files, or every one in a folder, in Rivet's
+  anvil fmt [--check] <path>...      put .av files, or every one in a folder, in Anvil's
                                     one layout; with --check, list the ones it would change
-  rivet fix <path>...               rewrite each form Rivet has changed as Rivet writes it
+  anvil fix <path>...               rewrite each form Anvil has changed as Anvil writes it
                                     now, and each warning whose fix is sure, in a game, a
                                     file, or every game and file in a folder; then list the
-                                    errors left, as `rivet check` does
-  rivet luau <file.rivet> [-O0|-O1] print the Luau Rivet writes
-  rivet check <project|file.rivet>  check the game as a build does, writing nothing, and list
+                                    errors left, as `anvil check` does
+  anvil luau <file.av> [-O0|-O1] print the Luau Anvil writes
+  anvil check <project|file.av>  check the game as a build does, writing nothing, and list
                                     its errors, or else its warnings: code that checks and
                                     is likely a mistake. Fails on either, for CI
-  rivet doc [<project>] [<name>]    the game's structs, enums and functions with their doc
+  anvil doc [<project>] [<name>]    the game's structs, enums and functions with their doc
                                     comments; with a name, that one whole: the game's, Roblox's
                                     (`Part`, `Part.Touched`, `math.floor`, `Enum.Material`) or
-                                    Rivet's (`list.sort`)
-  rivet explain [<code>]            what an error's code means, the code that gives it, and
-                                    the fix: `rivet explain no-name`; with none, every code
-  rivet lsp                         Rivet's language server, for an editor, on stdin and stdout
-  rivet debug                       Rivet's debugger, for an editor, on stdin and stdout: a
-                                    program's tests stop at breakpoints on Rivet lines
-  rivet tree <file.rivet>           print the syntax tree, without places
-  rivet tokens <file.rivet>         print the tokens by their names in
-                                    compiler/grammar/rivet.y, one a line
+                                    Anvil's (`list.sort`)
+  anvil explain [<code>]            what an error's code means, the code that gives it, and
+                                    the fix: `anvil explain no-name`; with none, every code
+  anvil lsp                         Anvil's language server, for an editor, on stdin and stdout
+  anvil debug                       Anvil's debugger, for an editor, on stdin and stdout: a
+                                    program's tests stop at breakpoints on Anvil lines
+  anvil tree <file.av>           print the syntax tree, without places
+  anvil tokens <file.av>         print the tokens by their names in
+                                    compiler/grammar/anvil.y, one a line
 
-The level is -O1 unless given. `rivet run`, `rivet test` and `rivet dev` find Luau through $RIVET_LUAU,
-which `eval \"$(sh tools/build-luau.sh)\"` sets, then beside rivet, then on the PATH.";
+The level is -O1 unless given. `anvil run`, `anvil test` and `anvil dev` find Luau through $ANVIL_LUAU,
+which `eval \"$(sh tools/build-luau.sh)\"` sets, then beside anvil, then on the PATH.";
 
 fn main() -> ExitCode {
     // Code nested deep is read by recursion: room for it.
-    rivet::deep(command)
+    anvil::deep(command)
 }
 
 fn command() -> ExitCode {
@@ -173,7 +173,7 @@ fn each_place(rest: &[&str], level: Level) -> Option<ExitCode> {
     };
     let at = args.iter().position(|a| !a.starts_with("--"))?;
     let dir = Path::new(args[at]);
-    let places = match rivet::project::places(dir) {
+    let places = match anvil::project::places(dir) {
         Ok(Some(p)) => p,
         Ok(None) => return None,
         Err(e) => {
@@ -204,13 +204,13 @@ fn each_place(rest: &[&str], level: Level) -> Option<ExitCode> {
 /// One command, with the level taken out of its words.
 fn dispatch(rest: &[&str], level: Level) -> ExitCode {
     let result = match rest {
-        ["build", dir] => rivet::project::build(Path::new(dir), level).map(|b| {
+        ["build", dir] => anvil::project::build(Path::new(dir), level).map(|b| {
             eprint!("{}", b.warnings);
             println!("built {}", shown(&b.build))
         }),
         ["place", dir, flags @ ..] => match place_flags(flags) {
             Some((template, archive)) => {
-                rivet::project::place(Path::new(dir), level, template, archive).map(|o| {
+                anvil::project::place(Path::new(dir), level, template, archive).map(|o| {
                     eprint!("{}", o.warnings);
                     if o.place == o.model {
                         println!("built {}", shown(&o.place))
@@ -222,30 +222,30 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             None => Err(USAGE.to_string()),
         },
         ["publish", dir] => {
-            rivet::packages::registry::publish(Path::new(dir), &mut log).map(|r| println!("{r}"))
+            anvil::packages::registry::publish(Path::new(dir), &mut log).map(|r| println!("{r}"))
         }
         ["publish", dir, place, flags @ ..] => publish(dir, place, flags, level),
         ["products", dir, place] => products(dir, place),
         ["add", args @ ..] => add(args),
         ["outdated", args @ ..] => outdated(args),
         ["remove", name] => {
-            rivet::packages::remove(Path::new("."), name, &mut log).map(|r| println!("{r}"))
+            anvil::packages::remove(Path::new("."), name, &mut log).map(|r| println!("{r}"))
         }
         ["remove", dir, name] => {
-            rivet::packages::remove(Path::new(dir), name, &mut log).map(|r| println!("{r}"))
+            anvil::packages::remove(Path::new(dir), name, &mut log).map(|r| println!("{r}"))
         }
-        ["errors", dir] => rivet::project::game_of(Path::new(dir))
-            .and_then(|_| rivet::publish::errors(Path::new(dir), 3))
+        ["errors", dir] => anvil::project::game_of(Path::new(dir))
+            .and_then(|_| anvil::publish::errors(Path::new(dir), 3))
             .map(|r| print!("{r}")),
         ["errors", dir, n] => match n.parse() {
-            Ok(n) if n > 0 => rivet::publish::errors(Path::new(dir), n).map(|r| print!("{r}")),
+            Ok(n) if n > 0 => anvil::publish::errors(Path::new(dir), n).map(|r| print!("{r}")),
             _ => Err(USAGE.to_string()),
         },
-        ["logs", dir] => rivet::project::game_of(Path::new(dir))
-            .and_then(|_| rivet::publish::logs(Path::new(dir), 3))
+        ["logs", dir] => anvil::project::game_of(Path::new(dir))
+            .and_then(|_| anvil::publish::logs(Path::new(dir), 3))
             .map(|r| print!("{r}")),
         ["logs", dir, n] => match n.parse() {
-            Ok(n) if n > 0 => rivet::publish::logs(Path::new(dir), n).map(|r| print!("{r}")),
+            Ok(n) if n > 0 => anvil::publish::logs(Path::new(dir), n).map(|r| print!("{r}")),
             _ => Err(USAGE.to_string()),
         },
         ["convert", from, to, flags @ ..] => convert(from, to, flags),
@@ -258,7 +258,7 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
                     .filter(|w| *w != "--studio")
                     .collect();
                 let change = change.join(" ");
-                rivet::data::data(
+                anvil::data::data(
                     Path::new(dir),
                     place,
                     name,
@@ -271,18 +271,18 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             _ => Err(USAGE.to_string()),
         },
         ["assets", dir, place] => match place.parse() {
-            Ok(place) => rivet::assets::upload(Path::new(dir), place).map(|r| print!("{r}")),
+            Ok(place) => anvil::assets::upload(Path::new(dir), place).map(|r| print!("{r}")),
             _ => Err(USAGE.to_string()),
         },
-        ["setup"] => rivet::setup::setup().map(|r| print!("{r}")),
-        ["update"] => rivet::update::update().map(|r| print!("{r}")),
+        ["setup"] => anvil::setup::setup().map(|r| print!("{r}")),
+        ["update"] => anvil::update::update().map(|r| print!("{r}")),
         ["--version"] | ["version"] => {
-            print!("{}", rivet::version::describe());
+            print!("{}", anvil::version::describe());
             Ok(())
         }
-        ["new", dir] => rivet::setup::new_game(Path::new(dir), None).map(|r| print!("{r}")),
+        ["new", dir] => anvil::setup::new_game(Path::new(dir), None).map(|r| print!("{r}")),
         ["new", dir, start] => {
-            rivet::setup::new_game(Path::new(dir), Some(start)).map(|r| print!("{r}"))
+            anvil::setup::new_game(Path::new(dir), Some(start)).map(|r| print!("{r}"))
         }
         ["dev"] => dev(Path::new("."), level, false),
         ["dev", dir] => dev(Path::new(dir), level, false),
@@ -291,15 +291,15 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         ["run", file] => return run(Path::new(file), level),
         ["standin", file] => std::fs::read_to_string(file)
             .map_err(|e| format!("{file}: {e}"))
-            .and_then(|text| rivet::standin::run_file(&text, &luau_binary()))
+            .and_then(|text| anvil::standin::run_file(&text, &luau_binary()))
             .map(|out| print!("{out}")),
-        ["lsp"] => rivet::editor::server::run(),
-        ["debug"] => rivet::debug::serve(luau_binary()),
+        ["lsp"] => anvil::editor::server::run(),
+        ["debug"] => anvil::debug::serve(luau_binary()),
         ["check", path] => return check(Path::new(path)),
-        ["explain"] => rivet::codes::explain(None).map(|r| print!("{r}")),
-        ["explain", code] => rivet::codes::explain(Some(code)).map(|r| print!("{r}")),
+        ["explain"] => anvil::codes::explain(None).map(|r| print!("{r}")),
+        ["explain", code] => anvil::codes::explain(Some(code)).map(|r| print!("{r}")),
         ["doc"] => return doc(Path::new("."), None),
-        ["doc", x] if Path::new(x).join("main.rivet").is_file() => return doc(Path::new(x), None),
+        ["doc", x] if Path::new(x).join("main.av").is_file() => return doc(Path::new(x), None),
         ["doc", name] => return doc(Path::new("."), Some(name)),
         ["doc", dir, name] => return doc(Path::new(dir), Some(name)),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
@@ -330,30 +330,30 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             }
             match paths[..] {
                 [path] if !(run.coverage && run.roblox) && (run.roblox || !run.next) => {
-                    rivet::tests::WEIGH.store(run.verbose, std::sync::atomic::Ordering::Relaxed);
+                    anvil::tests::WEIGH.store(run.verbose, std::sync::atomic::Ordering::Relaxed);
                     return test(Path::new(path), level, run);
                 }
                 _ => Err(USAGE.to_string()),
             }
         }
         ["luau", file] => read(Path::new(file)).and_then(|f| {
-            rivet::compile_sides(&f, level)
+            anvil::compile_sides(&f, level)
                 .map(|s| {
-                    eprint!("{}", rivet::diag::render_all(&s.warnings, &f));
+                    eprint!("{}", anvil::diag::render_all(&s.warnings, &f));
                     print!("{}", s.server.text);
                     if let Some(c) = s.client {
                         print!("\n-- ---- each player's client ----\n\n{}", c.text);
                     }
                 })
-                .map_err(|d| rivet::diag::render_all(&d, &f))
+                .map_err(|d| anvil::diag::render_all(&d, &f))
         }),
         ["tree", file] => read(Path::new(file)).and_then(|f| {
-            rivet::syntax::parse(&f.text)
+            anvil::syntax::parse(&f.text)
                 .map(|t| print!("{}", t.sexp()))
                 .map_err(|d| d.render(&f))
         }),
         ["tokens", file] => read(Path::new(file)).and_then(|f| {
-            rivet::syntax::lexer::lex(&f.text)
+            anvil::syntax::lexer::lex(&f.text)
                 .map(|toks| {
                     for t in toks {
                         println!("{}", t.tok.grammar_name());
@@ -383,25 +383,25 @@ fn shown(path: &Path) -> String {
         .to_string()
 }
 
-/// `rivet dev`, once the folder holds a game.
+/// `anvil dev`, once the folder holds a game.
 fn dev(dir: &Path, level: Level, play: bool) -> Result<(), String> {
-    if !rivet::project::is_game(dir) {
+    if !anvil::project::is_game(dir) {
         let here = if dir == Path::new(".") {
             "this folder".to_string()
         } else {
             dir.display().to_string()
         };
         return Err(format!(
-            "no game in {here}: a game is a folder with main.rivet. `rivet new <folder>` makes one"
+            "no game in {here}: a game is a folder with main.av. `anvil new <folder>` makes one"
         ));
     }
-    if play && let Some(port) = rivet::studio::running_dev(&rivet::dev::game_name(dir), dir) {
-        rivet::studio::play_through(port);
+    if play && let Some(port) = anvil::studio::running_dev(&anvil::dev::game_name(dir), dir) {
+        anvil::studio::play_through(port);
     }
-    rivet::dev::run_with(dir, level, &luau_binary(), play)
+    anvil::dev::run_with(dir, level, &luau_binary(), play)
 }
 
-/// `rivet convert <luau game> <folder> [--keep <path>]...`.
+/// `anvil convert <luau game> <folder> [--keep <path>]...`.
 fn convert(from: &str, to: &str, flags: &[&str]) -> Result<(), String> {
     let mut keep = Vec::new();
     let mut it = flags.iter();
@@ -414,12 +414,12 @@ fn convert(from: &str, to: &str, flags: &[&str]) -> Result<(), String> {
     let to = Path::new(to);
     if to.exists() && std::fs::read_dir(to).map_or(true, |mut d| d.next().is_some()) {
         return Err(format!(
-            "{}: not empty; rivet convert writes a new folder",
+            "{}: not empty; anvil convert writes a new folder",
             to.display()
         ));
     }
-    let scratch = std::env::temp_dir().join(format!("rivet-convert-{}", std::process::id()));
-    let out = rivet::convert::convert(Path::new(from), &keep, &scratch);
+    let scratch = std::env::temp_dir().join(format!("anvil-convert-{}", std::process::id()));
+    let out = anvil::convert::convert(Path::new(from), &keep, &scratch);
     let _ = std::fs::remove_dir_all(&scratch);
     let out = out?;
     let write = |name: &str, text: &str| {
@@ -442,19 +442,19 @@ fn convert(from: &str, to: &str, flags: &[&str]) -> Result<(), String> {
         }
         std::fs::write(&p, bytes).map_err(|e| format!("{}: {e}", p.display()))?;
     }
-    print!("{}", rivet::convert::report(&out));
+    print!("{}", anvil::convert::report(&out));
     Ok(())
 }
 
-/// What `rivet add` and a build say as they fetch packages.
+/// What `anvil add` and a build say as they fetch packages.
 fn log(line: &str) {
     eprintln!("{line}");
 }
 
-/// `rivet add [<project>] <package> [as <name>]`.
+/// `anvil add [<project>] <package> [as <name>]`.
 fn add(args: &[&str]) -> Result<(), String> {
     let (dir, rest) = match args {
-        [first, rest @ ..] if !rest.is_empty() && rivet::project::is_game(Path::new(first)) => {
+        [first, rest @ ..] if !rest.is_empty() && anvil::project::is_game(Path::new(first)) => {
             (Path::new(*first), rest)
         }
         _ => (Path::new("."), args),
@@ -464,10 +464,10 @@ fn add(args: &[&str]) -> Result<(), String> {
         [spec, "as", name] => (*spec, Some(*name)),
         _ => return Err(USAGE.to_string()),
     };
-    rivet::packages::add(dir, spec, alias, &mut log).map(|r| println!("{r}"))
+    anvil::packages::add(dir, spec, alias, &mut log).map(|r| println!("{r}"))
 }
 
-/// `rivet outdated [<project>] [<name>...] [--update | --latest]`.
+/// `anvil outdated [<project>] [<name>...] [--update | --latest]`.
 fn outdated(args: &[&str]) -> Result<(), String> {
     let update = args.contains(&"--update");
     let latest = args.contains(&"--latest");
@@ -478,24 +478,24 @@ fn outdated(args: &[&str]) -> Result<(), String> {
         .collect();
     if let Some(flag) = rest.iter().find(|a| a.starts_with("--")) {
         return Err(format!(
-            "`{flag}` is not a flag of `rivet outdated`\n\n{USAGE}"
+            "`{flag}` is not a flag of `anvil outdated`\n\n{USAGE}"
         ));
     }
     let (dir, names) = match rest.as_slice() {
-        [first, names @ ..] if rivet::project::is_game(Path::new(first)) => {
+        [first, names @ ..] if anvil::project::is_game(Path::new(first)) => {
             (Path::new(*first), names)
         }
         names => (Path::new("."), names),
     };
     let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
     if update || latest {
-        rivet::packages::outdated::update(dir, &names, latest, &mut log).map(|r| println!("{r}"))
+        anvil::packages::outdated::update(dir, &names, latest, &mut log).map(|r| println!("{r}"))
     } else {
-        rivet::packages::outdated::outdated(dir, &names, &mut log).map(|r| println!("{r}"))
+        anvil::packages::outdated::outdated(dir, &names, &mut log).map(|r| println!("{r}"))
     }
 }
 
-/// A place id, as `rivet publish` and `rivet products` take it.
+/// A place id, as `anvil publish` and `anvil products` take it.
 fn place_id(place: &str) -> Result<u64, String> {
     place.parse().map_err(|_| {
         format!(
@@ -504,16 +504,16 @@ fn place_id(place: &str) -> Result<u64, String> {
     })
 }
 
-/// `rivet products`: the game's developer products, made in the place's
+/// `anvil products`: the game's developer products, made in the place's
 /// game.
 fn products(dir: &str, place: &str) -> Result<(), String> {
     let place = place_id(place)?;
     let dir = Path::new(dir);
     // A game of several places makes its products place by place.
-    rivet::project::game_of(dir)?;
-    let universe = rivet::cloud::universe_of(place)?;
+    anvil::project::game_of(dir)?;
+    let universe = anvil::cloud::universe_of(place)?;
     let mut said = false;
-    rivet::products::sync(dir, universe, &mut |line| {
+    anvil::products::sync(dir, universe, &mut |line| {
         said = true;
         println!("{line}")
     })?;
@@ -523,10 +523,10 @@ fn products(dir: &str, place: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// `rivet publish`: the place, then `--live` and `--restart`.
+/// `anvil publish`: the place, then `--live` and `--restart`.
 fn publish(dir: &str, place: &str, flags: &[&str], level: Level) -> Result<(), String> {
     // A game of several places is published place by place.
-    rivet::project::game_of(Path::new(dir))?;
+    anvil::project::game_of(Path::new(dir))?;
     let place = place_id(place)?;
     let (mut live, mut restart) = (false, false);
     for flag in flags {
@@ -537,11 +537,11 @@ fn publish(dir: &str, place: &str, flags: &[&str], level: Level) -> Result<(), S
         }
     }
     // The files its asset structs name go up first, so their ids are in.
-    let uploaded = rivet::assets::upload(Path::new(dir), place)?;
+    let uploaded = anvil::assets::upload(Path::new(dir), place)?;
     if uploaded.starts_with("uploaded") {
         print!("{uploaded}");
     }
-    let p = rivet::publish::publish(Path::new(dir), level, place, live, restart)?;
+    let p = anvil::publish::publish(Path::new(dir), level, place, live, restart)?;
     eprint!("{}", p.warnings);
     println!(
         "{} version {} of place {} (game {})",
@@ -556,7 +556,7 @@ fn publish(dir: &str, place: &str, flags: &[&str], level: Level) -> Result<(), S
     Ok(())
 }
 
-/// `rivet place`'s flags after the project: `--template <place>` and
+/// `anvil place`'s flags after the project: `--template <place>` and
 /// `--archive`, each at most once, in either order.
 fn place_flags<'a>(flags: &[&'a str]) -> Option<(Option<&'a Path>, bool)> {
     let (mut template, mut archive) = (None, false);
@@ -571,13 +571,13 @@ fn place_flags<'a>(flags: &[&'a str]) -> Option<(Option<&'a Path>, bool)> {
     Some((template, archive))
 }
 
-/// `rivet fmt`: each file in its layout, written back, or with `--check`
+/// `anvil fmt`: each file in its layout, written back, or with `--check`
 /// listed when it would change.
 fn fmt(args: &[&str]) -> ExitCode {
     let check = args.contains(&"--check");
     let mut files = Vec::new();
     for a in args.iter().filter(|a| **a != "--check") {
-        rivet_files(Path::new(a), &mut files);
+        anvil_files(Path::new(a), &mut files);
     }
     let mut failed = false;
     for path in files {
@@ -589,11 +589,11 @@ fn fmt(args: &[&str]) -> ExitCode {
                 continue;
             }
         };
-        match rivet::syntax::format::format(&text) {
+        match anvil::syntax::format::format(&text) {
             Ok(out) if out == text => {}
             Ok(_) if check => {
                 println!(
-                    "{} is not in Rivet's layout: rivet fmt {}",
+                    "{} is not in Anvil's layout: anvil fmt {}",
                     path.display(),
                     path.display()
                 );
@@ -621,12 +621,12 @@ fn fmt(args: &[&str]) -> ExitCode {
     }
 }
 
-/// `rivet fix <path>...`: each rewrite, then the errors left.
+/// `anvil fix <path>...`: each rewrite, then the errors left.
 fn fix(paths: &[&str]) -> ExitCode {
     let mut fixed = Vec::new();
     let mut failed = false;
     for p in paths {
-        match rivet::fix::fix(Path::new(p), &mut log) {
+        match anvil::fix::fix(Path::new(p), &mut log) {
             Ok(r) => {
                 for f in &r.fixed {
                     println!("{}:{}:{}: {}", shown(&f.path), f.line, f.col, f.what);
@@ -666,8 +666,8 @@ fn fix(paths: &[&str]) -> ExitCode {
     }
 }
 
-/// A `.rivet` file, or every one in a folder and the folders in it, in order.
-fn rivet_files(path: &Path, out: &mut Vec<PathBuf>) {
+/// An `.av` file, or every one in a folder and the folders in it, in order.
+fn anvil_files(path: &Path, out: &mut Vec<PathBuf>) {
     if path.is_dir() {
         let mut entries: Vec<PathBuf> = std::fs::read_dir(path)
             .map(|d| d.filter_map(|e| e.ok().map(|e| e.path())).collect())
@@ -677,8 +677,8 @@ fn rivet_files(path: &Path, out: &mut Vec<PathBuf>) {
             if e.is_dir() && e.file_name().is_some_and(|n| n == "build") {
                 continue;
             }
-            if e.is_dir() || e.extension().is_some_and(|x| x == "rivet") {
-                rivet_files(&e, out);
+            if e.is_dir() || e.extension().is_some_and(|x| x == "av") {
+                anvil_files(&e, out);
             }
         }
     } else {
@@ -686,27 +686,27 @@ fn rivet_files(path: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// A file, or for `main.rivet`, its project: it and the files it uses.
+/// A file, or for `main.av`, its project: it and the files it uses.
 fn read(path: &Path) -> Result<SourceFile, String> {
-    if path.file_name().is_some_and(|n| n == "main.rivet") {
+    if path.file_name().is_some_and(|n| n == "main.av") {
         let dir = path.parent().filter(|d| !d.as_os_str().is_empty());
-        return rivet::project::load(dir.unwrap_or(Path::new(".")));
+        return anvil::project::load(dir.unwrap_or(Path::new(".")));
     }
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let name = path
         .file_name()
-        .map_or("main.rivet".into(), |n| n.to_string_lossy().into_owned());
+        .map_or("main.av".into(), |n| n.to_string_lossy().into_owned());
     Ok(SourceFile::alone(name, text))
 }
 
-/// `rivet check`: the game's errors, or else its warnings, and a failure on
+/// `anvil check`: the game's errors, or else its warnings, and a failure on
 /// either, for CI.
-/// `rivet doc`: a game's own declarations, or one name, as `rivet::doc`
+/// `anvil doc`: a game's own declarations, or one name, as `anvil::doc`
 /// says. With no game in the folder, a name is looked up in Roblox's API
-/// and Rivet's own alone.
+/// and Anvil's own alone.
 fn doc(dir: &Path, name: Option<&str>) -> ExitCode {
-    let file = if dir.join("main.rivet").is_file() {
-        match rivet::packages::install(dir, &mut log).and_then(|_| rivet::project::load(dir)) {
+    let file = if dir.join("main.av").is_file() {
+        match anvil::packages::install(dir, &mut log).and_then(|_| anvil::project::load(dir)) {
             Ok(f) => f,
             Err(e) => {
                 eprint!("{e}");
@@ -714,17 +714,17 @@ fn doc(dir: &Path, name: Option<&str>) -> ExitCode {
             }
         }
     } else if name.is_some() {
-        SourceFile::new("main.rivet", String::new())
+        SourceFile::new("main.av", String::new())
     } else {
-        eprintln!("{}: no main.rivet here", dir.display());
+        eprintln!("{}: no main.av here", dir.display());
         return ExitCode::FAILURE;
     };
     // Its packages and the Luau modules it reads are part of the API it names.
     let packages = file.api();
-    let said = rivet::deep(|| {
-        rivet::roblox::with(packages.as_deref(), || {
-            let a = rivet::editor::analysis::analyze(file, None);
-            rivet::doc::doc(&a, name)
+    let said = anvil::deep(|| {
+        anvil::roblox::with(packages.as_deref(), || {
+            let a = anvil::editor::analysis::analyze(file, None);
+            anvil::doc::doc(&a, name)
         })
     });
     match said {
@@ -741,9 +741,9 @@ fn doc(dir: &Path, name: Option<&str>) -> ExitCode {
 
 fn check(path: &Path) -> ExitCode {
     let file = if path.is_dir() {
-        rivet::project::root_of(path)
-            .and_then(|root| rivet::packages::install(&root, &mut log))
-            .and_then(|_| rivet::project::load(path))
+        anvil::project::root_of(path)
+            .and_then(|root| anvil::packages::install(&root, &mut log))
+            .and_then(|_| anvil::project::load(path))
     } else {
         read(path)
     };
@@ -757,38 +757,38 @@ fn check(path: &Path) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    match rivet::warnings(&file) {
+    match anvil::warnings(&file) {
         Ok(w) if w.is_empty() => {
             println!("{}: no errors, no warnings", path.display());
             ExitCode::SUCCESS
         }
         Ok(w) => {
-            print!("{}", rivet::diag::render_all(&w, &file));
+            print!("{}", anvil::diag::render_all(&w, &file));
             let n = w.len();
             println!("{n} warning{}", if n == 1 { "" } else { "s" });
             ExitCode::FAILURE
         }
         Err(d) => {
-            print!("{}", rivet::diag::render_all(&d, &file));
+            print!("{}", anvil::diag::render_all(&d, &file));
             ExitCode::FAILURE
         }
     }
 }
 
 /// One file's server module; its warnings go to stderr, before what it does.
-fn compile(file: &SourceFile, level: Level) -> Result<rivet::luau::Luau, String> {
-    let sides = rivet::compile_sides(file, level).map_err(|d| rivet::diag::render_all(&d, file))?;
-    eprint!("{}", rivet::diag::render_all(&sides.warnings, file));
+fn compile(file: &SourceFile, level: Level) -> Result<anvil::luau::Luau, String> {
+    let sides = anvil::compile_sides(file, level).map_err(|d| anvil::diag::render_all(&d, file))?;
+    eprint!("{}", anvil::diag::render_all(&sides.warnings, file));
     Ok(sides.server)
 }
 
 /// Compiles one file and runs it with Luau's command line, printing what it
-/// prints, with Luau's line numbers turned into Rivet's.
+/// prints, with Luau's line numbers turned into Anvil's.
 fn run(path: &Path, level: Level) -> ExitCode {
     let out = read(path)
         .and_then(|f| compile(&f, level))
         .and_then(|luau| {
-            let dir = std::env::temp_dir().join(format!("rivet-run-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("anvil-run-{}", std::process::id()));
             std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
             let stem = path
                 .file_stem()
@@ -797,14 +797,14 @@ fn run(path: &Path, level: Level) -> ExitCode {
             // Luau's own runtime has no `warn`: it prints, marked, on the
             // header comment's line, so that no line moves.
             let text = luau.text.replacen(
-                "-- Written by Rivet",
-                "local function warn(...) print(\"warning:\", ...) end -- Written by Rivet",
+                "-- Written by Anvil",
+                "local function warn(...) print(\"warning:\", ...) end -- Written by Anvil",
                 1,
             );
             std::fs::write(&file, &text).map_err(|e| e.to_string())?;
             let result = Command::new(luau_binary()).arg(&file).output();
             let _ = std::fs::remove_dir_all(&dir);
-            let out = result.map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
+            let out = result.map_err(|e| format!("could not run Luau ({e}); set $ANVIL_LUAU"))?;
             let chunk = file.to_string_lossy();
             print!(
                 "{}",
@@ -828,28 +828,28 @@ fn run(path: &Path, level: Level) -> ExitCode {
     }
 }
 
-/// `rivet profile`: a profile in Rivet's names. With no profile given, the
+/// `anvil profile`: a profile in Anvil's names. With no profile given, the
 /// server's module runs off Roblox under `luau --profile`, with Luau's vector
 /// standing in for Vector3, as in the bench, on the header comment's line so
 /// that no line moves and the `--!` lines stay first.
 fn profile(path: &Path, dump: Option<&Path>, level: Level) -> ExitCode {
     let file = if path.is_dir() {
-        rivet::project::load(path)
+        anvil::project::load(path)
     } else {
         read(path)
     };
     let out = file.and_then(|f| {
-        let sides = rivet::compile_sides(&f, level).map_err(|d| rivet::diag::render_all(&d, &f))?;
+        let sides = anvil::compile_sides(&f, level).map_err(|d| anvil::diag::render_all(&d, &f))?;
         let text = match dump {
             Some(d) => std::fs::read_to_string(d).map_err(|e| format!("{}: {e}", d.display()))?,
             None => {
                 let dir =
-                    std::env::temp_dir().join(format!("rivet-profile-{}", std::process::id()));
+                    std::env::temp_dir().join(format!("anvil-profile-{}", std::process::id()));
                 std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
                 let mut lines: Vec<&str> = sides.server.text.lines().collect();
                 let header = lines
                     .iter()
-                    .position(|l| l.starts_with("-- Written by Rivet"))
+                    .position(|l| l.starts_with("-- Written by Anvil"))
                     .unwrap_or(0);
                 let stand_in = format!(
                     "local Vector3 = {{ new = vector.create }} {}",
@@ -863,7 +863,7 @@ fn profile(path: &Path, dump: Option<&Path>, level: Level) -> ExitCode {
                     .arg(&file)
                     .current_dir(&dir)
                     .output()
-                    .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"));
+                    .map_err(|e| format!("could not run Luau ({e}); set $ANVIL_LUAU"));
                 let dumped = std::fs::read_to_string(dir.join("profile.out"));
                 let _ = std::fs::remove_dir_all(&dir);
                 let ran = ran?;
@@ -885,18 +885,18 @@ fn profile(path: &Path, dump: Option<&Path>, level: Level) -> ExitCode {
                 dumped.map_err(|e| format!("luau --profile wrote no profile ({e})"))?
             }
         };
-        let p = rivet::profile::read(&text)?;
-        let mut modules = vec![rivet::profile::Module {
+        let p = anvil::profile::read(&text)?;
+        let mut modules = vec![anvil::profile::Module {
             luau: &sides.server,
-            ends: &[".Rivet.main", "main.luau"],
+            ends: &[".Anvil.main", "main.luau"],
         }];
         if let Some(c) = &sides.client {
-            modules.push(rivet::profile::Module {
+            modules.push(anvil::profile::Module {
                 luau: c,
-                ends: &[".Rivet.client", "client.luau"],
+                ends: &[".Anvil.client", "client.luau"],
             });
         }
-        print!("{}", rivet::profile::report(&p, &modules));
+        print!("{}", anvil::profile::report(&p, &modules));
         Ok(())
     });
     match out {
@@ -911,7 +911,7 @@ fn profile(path: &Path, dump: Option<&Path>, level: Level) -> ExitCode {
     }
 }
 
-/// How `rivet test` runs: `--coverage`, `--roblox`, `--next`, `--verbose`.
+/// How `anvil test` runs: `--coverage`, `--roblox`, `--next`, `--verbose`.
 #[derive(Default, Clone, Copy)]
 struct TestRun {
     coverage: bool,
@@ -928,19 +928,19 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
         coverage, roblox, ..
     } = run;
     let file = if path.is_dir() {
-        rivet::project::root_of(path)
-            .and_then(|root| rivet::packages::install(&root, &mut log))
-            .and_then(|_| rivet::project::load(path))
+        anvil::project::root_of(path)
+            .and_then(|root| anvil::packages::install(&root, &mut log))
+            .and_then(|_| anvil::project::load(path))
     } else {
         read(path)
     };
     let out = file.and_then(|f| {
         // Each story is shown once, so one that stops fails like a test.
         let stories =
-            match rivet::compile_stories(&f, level).map_err(|d| rivet::diag::render_all(&d, &f))? {
-                Some((module, names)) => rivet::standin::stories(&module, &names, &luau_binary())?
+            match anvil::compile_stories(&f, level).map_err(|d| anvil::diag::render_all(&d, &f))? {
+                Some((module, names)) => anvil::standin::stories(&module, &names, &luau_binary())?
                     .into_iter()
-                    .map(|s| rivet::tests::Outcome {
+                    .map(|s| anvil::tests::Outcome {
                         name: format!("story \"{}\"", s.name),
                         passed: s.passed,
                         detail: if s.passed { String::new() } else { s.detail },
@@ -952,7 +952,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                 None => Vec::new(),
             };
         let Some(mut plan) =
-            rivet::plan_tests(&f, level, coverage).map_err(|d| rivet::diag::render_all(&d, &f))?
+            anvil::plan_tests(&f, level, coverage).map_err(|d| anvil::diag::render_all(&d, &f))?
         else {
             if stories.is_empty() {
                 return Err(format!(
@@ -960,17 +960,17 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                     path.display()
                 ));
             }
-            print!("{}", rivet::tests::report(&stories));
+            print!("{}", anvil::tests::report(&stories));
             return Ok(stories.iter().all(|o| o.passed));
         };
-        eprint!("{}", rivet::diag::render_all(&plan.warnings, &f));
+        eprint!("{}", anvil::diag::render_all(&plan.warnings, &f));
         // What the game keeps of its place is in the world its tests on
         // Roblox start in, as in the place it builds.
         if path.is_dir() {
             plan.keep(path)?;
         }
         let (off, lines) = match &plan.off {
-            Some(module) => rivet::tests::run_counting(module, &luau_binary(), coverage)?,
+            Some(module) => anvil::tests::run_counting(module, &luau_binary(), coverage)?,
             None => (Vec::new(), None),
         };
         // Tests that reach Roblox run on the stand-in server off Roblox,
@@ -979,7 +979,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
         let mut server = None;
         let mut turned_on = None;
         let assets = if roblox && !run.next {
-            rivet::tests::asset_ids(&plan.program)
+            anvil::tests::asset_ids(&plan.program)
         } else {
             Vec::new()
         };
@@ -990,11 +990,11 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
             } else {
                 path.parent().unwrap_or(path)
             };
-            rivet::tests::test_place(dir).or_else(|_| rivet::tests::test_place(Path::new(".")))
+            anvil::tests::test_place(dir).or_else(|_| anvil::tests::test_place(Path::new(".")))
         };
         let on = match &plan.roblox {
             Some((module, names)) => {
-                let stand_in = rivet::standin::run(module, names, &luau_binary())?;
+                let stand_in = anvil::standin::run(module, names, &luau_binary())?;
                 if roblox {
                     let dir = if path.is_dir() {
                         path
@@ -1010,8 +1010,8 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                         .filter(|&i| !physics.iter().any(|s| s.name == names[i]))
                         .collect();
                     let mut real = if run.next {
-                        let scratch = rivet::tests::scratch_place(dir)
-                            .or_else(|| rivet::tests::scratch_place(Path::new(".")));
+                        let scratch = anvil::tests::scratch_place(dir)
+                            .or_else(|| anvil::tests::scratch_place(Path::new(".")));
                         let (real, met, n) = test_next(module, names, &picks, place, scratch)?;
                         server = met;
                         turned_on = Some(n);
@@ -1020,13 +1020,13 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                         real
                     } else {
                         let (real, met) =
-                            rivet::tests::run_picked(module, names, &picks, place, None, &asks)?;
+                            anvil::tests::run_picked(module, names, &picks, place, None, &asks)?;
                         server = met;
                         // With every test needing physics, no task asked.
                         if picks.is_empty() && !asks.is_empty() {
-                            server = rivet::tests::ask_assets(&asks, place)?;
+                            server = anvil::tests::ask_assets(&asks, place)?;
                         }
-                        rivet::standin::compare(real, &stand_in)
+                        anvil::standin::compare(real, &stand_in)
                     };
                     real.extend(physics);
                     Some(real)
@@ -1036,23 +1036,23 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
             }
             None => {
                 if !asks.is_empty() {
-                    server = rivet::tests::ask_assets(&asks, place()?)?;
+                    server = anvil::tests::ask_assets(&asks, place()?)?;
                 }
                 None
             }
         };
-        let mut outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
+        let mut outcomes = anvil::tests::merge(&plan.program, &plan.reach, off, on);
         if !assets.is_empty() {
             let said = server.as_ref().map_or(&[][..], |s| &s.assets[..]);
-            outcomes.push(rivet::tests::asset_outcome(&assets, said));
+            outcomes.push(anvil::tests::asset_outcome(&assets, said));
         }
         outcomes.extend(stories);
         print!(
             "{}",
-            rivet::tests::report_on(&outcomes, server.as_ref(), turned_on, run.verbose)
+            anvil::tests::report_on(&outcomes, server.as_ref(), turned_on, run.verbose)
         );
         if let (Some(lines), Some(module)) = (lines, &plan.off) {
-            print!("{}", rivet::tests::coverage_report(&lines, &f, &module.map));
+            print!("{}", anvil::tests::coverage_report(&lines, &f, &module.map));
         }
         Ok(outcomes.iter().all(|o| o.passed))
     });
@@ -1069,27 +1069,27 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
     }
 }
 
-/// `rivet test --roblox --next`: the tests on Roblox with every switch the
+/// `anvil test --roblox --next`: the tests on Roblox with every switch the
 /// test place leaves at `Default` turned on, and each that fails there run
 /// again with each of those switches on alone, to name what it needs.
 /// Gives the outcomes, the Roblox they met and how many switches were on.
 fn test_next(
-    module: &rivet::luau::Luau,
+    module: &anvil::luau::Luau,
     names: &[String],
     picks: &[usize],
     test: (u64, u64),
     scratch: Option<u64>,
 ) -> Result<
     (
-        Vec<rivet::tests::Outcome>,
-        Option<rivet::tests::Server>,
+        Vec<anvil::tests::Outcome>,
+        Option<anvil::tests::Server>,
         usize,
     ),
     String,
 > {
-    let trial = rivet::next::Trial::start(test, scratch)?;
+    let trial = anvil::next::Trial::start(test, scratch)?;
     let left = trial.left.clone();
-    type Ran = (Vec<rivet::tests::Outcome>, Option<rivet::tests::Server>);
+    type Ran = (Vec<anvil::tests::Outcome>, Option<anvil::tests::Server>);
     let tried = (|| -> Result<Ran, String> {
         let version = trial.save_with(&left)?;
         let named: Vec<String> = left.iter().map(|s| s.to_string()).collect();
@@ -1101,7 +1101,7 @@ fn test_next(
             trial.place.1
         );
         let (mut outcomes, server) =
-            rivet::tests::run_picked(module, names, picks, trial.place, Some(version), &[])?;
+            anvil::tests::run_picked(module, names, picks, trial.place, Some(version), &[])?;
         let failed: Vec<usize> = (0..outcomes.len())
             .filter(|&k| !outcomes[k].passed)
             .collect();
@@ -1114,7 +1114,7 @@ fn test_next(
         for switch in &left {
             let version = trial.save_with(std::slice::from_ref(switch))?;
             let (alone, _) =
-                rivet::tests::run_picked(module, names, &again, trial.place, Some(version), &[])?;
+                anvil::tests::run_picked(module, names, &again, trial.place, Some(version), &[])?;
             for (n, o) in alone.iter().enumerate() {
                 if !o.passed {
                     needs[n].push(switch.to_string());
@@ -1145,16 +1145,16 @@ fn test_next(
     Ok((outcomes, server, left.len()))
 }
 
-/// `rivet repl`: reads entries from the terminal, or any input, and says
+/// `anvil repl`: reads entries from the terminal, or any input, and says
 /// what each gives. An entry with a bracket left open reads on.
 fn repl() -> ExitCode {
     use std::io::{BufRead, IsTerminal, Write};
     let stdin = std::io::stdin();
     let terminal = stdin.is_terminal();
     let luau = luau_binary();
-    let mut session = rivet::repl::Session::new();
+    let mut session = anvil::repl::Session::new();
     if terminal {
-        println!("Rivet. Type a line to run it; :help lists the rest.");
+        println!("Anvil. Type a line to run it; :help lists the rest.");
     }
     let mut entry = String::new();
     let mut lines = stdin.lock().lines();
@@ -1193,7 +1193,7 @@ fn repl() -> ExitCode {
                         ":list   what is kept, numbered as errors number it\n\
                          :drop   forget the last entry\n\
                          :clear  forget them all\n\
-                         :save <file>  write what is kept as a Rivet file\n\
+                         :save <file>  write what is kept as an Anvil file\n\
                          :quit   leave (or end the input)"
                     ),
                 }
@@ -1202,7 +1202,7 @@ fn repl() -> ExitCode {
         }
         entry.push_str(&line);
         entry.push('\n');
-        if rivet::repl::incomplete(&entry) {
+        if anvil::repl::incomplete(&entry) {
             continue;
         }
         print!("{}", session.enter(&entry, &luau));
@@ -1215,23 +1215,23 @@ fn repl() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// `rivet story`: each story's screen, as the stand-in server made it.
+/// `anvil story`: each story's screen, as the stand-in server made it.
 fn story(path: &Path, only: Option<&str>, level: Level) -> ExitCode {
     let file = if path.is_dir() {
-        rivet::packages::install(path, &mut log).and_then(|_| rivet::project::load(path))
+        anvil::packages::install(path, &mut log).and_then(|_| anvil::project::load(path))
     } else {
         read(path)
     };
     let out = file.and_then(|f| {
-        let (module, names) = rivet::compile_stories(&f, level)
-            .map_err(|d| rivet::diag::render_all(&d, &f))?
+        let (module, names) = anvil::compile_stories(&f, level)
+            .map_err(|d| anvil::diag::render_all(&d, &f))?
             .ok_or_else(|| {
                 format!(
                     "{} has no stories: write one as `story(\"what it shows\") {{ ... }}`",
                     path.display()
                 )
             })?;
-        let mut shown = rivet::standin::stories(&module, &names, &luau_binary())?;
+        let mut shown = anvil::standin::stories(&module, &names, &luau_binary())?;
         if let Some(name) = only {
             shown.retain(|s| s.name == name);
             if shown.is_empty() {
@@ -1241,7 +1241,7 @@ fn story(path: &Path, only: Option<&str>, level: Level) -> ExitCode {
                 ));
             }
         }
-        print!("{}", rivet::standin::stories_report(&shown));
+        print!("{}", anvil::standin::stories_report(&shown));
         Ok(shown.iter().all(|s| s.passed))
     });
     match out {
@@ -1259,13 +1259,13 @@ fn story(path: &Path, only: Option<&str>, level: Level) -> ExitCode {
 
 fn bench(path: &Path, level: Level, budget: f64) -> ExitCode {
     let file = if path.is_dir() {
-        rivet::packages::install(path, &mut log).and_then(|_| rivet::project::load(path))
+        anvil::packages::install(path, &mut log).and_then(|_| anvil::project::load(path))
     } else {
         read(path)
     };
     let out = file.and_then(|f| {
-        let plan = rivet::plan_tests(&f, level, false)
-            .map_err(|d| rivet::diag::render_all(&d, &f))?
+        let plan = anvil::plan_tests(&f, level, false)
+            .map_err(|d| anvil::diag::render_all(&d, &f))?
             .filter(|p| !p.program.benches.is_empty())
             .ok_or_else(|| {
                 format!(
@@ -1273,14 +1273,14 @@ fn bench(path: &Path, level: Level, budget: f64) -> ExitCode {
                     path.display()
                 )
             })?;
-        eprint!("{}", rivet::diag::render_all(&plan.warnings, &f));
+        eprint!("{}", anvil::diag::render_all(&plan.warnings, &f));
         let p = &plan.program;
         let mut off = Vec::new();
         let mut timings = Vec::new();
         for &b in &p.benches {
             let name = p.fns[b as usize].test.clone().unwrap();
             match plan.reach.roblox.iter().find(|(g, _)| *g == b) {
-                Some((_, why)) => timings.push(rivet::tests::Timing {
+                Some((_, why)) => timings.push(anvil::tests::Timing {
                     name,
                     ways: Vec::new(),
                     detail: format!("not timed: it reaches Roblox, {why}"),
@@ -1292,7 +1292,7 @@ fn bench(path: &Path, level: Level, budget: f64) -> ExitCode {
         if let Some(module) = &plan.off
             && !off.is_empty()
         {
-            timings.extend(rivet::tests::bench(module, &luau_binary(), &off, budget)?);
+            timings.extend(anvil::tests::bench(module, &luau_binary(), &off, budget)?);
             // In the order they are written.
             timings.sort_by_key(|t| {
                 p.benches
@@ -1300,7 +1300,7 @@ fn bench(path: &Path, level: Level, budget: f64) -> ExitCode {
                     .position(|&b| p.fns[b as usize].test.as_deref() == Some(&t.name))
             });
         }
-        print!("{}", rivet::tests::bench_report(&timings));
+        print!("{}", anvil::tests::bench_report(&timings));
         Ok(timings.iter().all(|t| t.passed))
     });
     match out {
@@ -1316,10 +1316,10 @@ fn bench(path: &Path, level: Level, budget: f64) -> ExitCode {
     }
 }
 
-/// Luau: $RIVET_LUAU, then the one beside rivet, as `rivet setup` puts it,
+/// Luau: $ANVIL_LUAU, then the one beside anvil, as `anvil setup` puts it,
 /// then the PATH's.
 fn luau_binary() -> PathBuf {
-    if let Some(set) = std::env::var_os("RIVET_LUAU") {
+    if let Some(set) = std::env::var_os("ANVIL_LUAU") {
         return PathBuf::from(set);
     }
     let beside = std::env::current_exe().ok().and_then(|me| {

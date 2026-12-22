@@ -1,28 +1,28 @@
-lints-roblox.rivet:7:18: warning: the server never calls the client remote `shout`
+lints-roblox.av:7:18: warning: the server never calls the client remote `shout`
   7 | client remote fn shout(text: string) {
     |                  ^^^^^
    help: call it from the server, or remove it
-lints-roblox.rivet:15:18: warning: no client calls the server remote `land`
+lints-roblox.av:15:18: warning: no client calls the server remote `land`
   15 | server remote fn land(player: Player) {
      |                  ^^^^
     help: call it from a client, or remove it
-lints-roblox.rivet:19:25: warning: `player` is never read
+lints-roblox.av:19:25: warning: `player` is never read
   19 | on Players.PlayerAdded |player| {
      |                         ^^^^^^
     help: leave out `|player|`: a handler may take no values
-lints-roblox.rivet:27:11: warning: `Color3.new` takes each part from 0 to 1, and 255 is past 1
+lints-roblox.av:27:11: warning: `Color3.new` takes each part from 0 to 1, and 255 is past 1
   27 | let red = Color3.new(255, 0, 0)
      |           ^^^^^^^^^^^^^^^^^^^^^
     help: for parts from 0 to 255, write `Color3.fromRGB(255, 0, 0)`
-lints-roblox.rivet:29:11: warning: `Color3` takes each part from 0 to 1, and 200 is past 1
+lints-roblox.av:29:11: warning: `Color3` takes each part from 0 to 1, and 200 is past 1
   29 | let hot = Color3(200, 40, 0)
      |           ^^^^^^^^^^^^^^^^^^
     help: for parts from 0 to 255, write `Color3.fromRGB(200, 40, 0)`
-lints-roblox.rivet:35:1: warning: `spot.Inverse` only gives back a value, and nothing keeps it
+lints-roblox.av:35:1: warning: `spot.Inverse` only gives back a value, and nothing keeps it
   35 | spot.Inverse()
      | ^^^^^^^^^^^^^^
     help: keep the value in a name, or remove the line: the call changes nothing
-lints-roblox.rivet:36:1: warning: `Vector3.new` only gives back a value, and nothing keeps it
+lints-roblox.av:36:1: warning: `Vector3.new` only gives back a value, and nothing keeps it
   36 | Vector3.new(1, 2, 3)
      | ^^^^^^^^^^^^^^^^^^^^
     help: keep the value in a name, or remove the line: the call changes nothing

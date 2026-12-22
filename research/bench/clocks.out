@@ -472,44 +472,44 @@ probe | workspace:GetServerTimeNow() | after a task.wait(0.5), it moved, and os.
 probe | workspace:GetServerTimeNow() | after a task.wait(0.5), it moved, and os.clock() moved | 1.21 s, 1.21 s
 probe | workspace:GetServerTimeNow() | after a task.wait(0.5), it moved, and os.clock() moved | 1.22 s, 1.22 s
 server | workspace:GetServerTimeNow() | runs on the faster servers | 10 of 10
-probe | Rivet | the clock minus the server's | 0.000 s
-probe | Rivet | its smallest step, over 20,000 reads in a row | 0.95 us
-time | Rivet | a read | 0.18 us
-probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 1.15 s, 1.15 s
-probe | Rivet | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
-time | Rivet | the clock as text | 0.49 us
-probe | Rivet | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
-time | Rivet | a press of a cooldown | 0.19 us
-probe | Rivet | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
-probe | Rivet | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Rivet /   at main.rivet:21 /   in the `spawn` at main.rivet:18
-probe | Rivet | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
-probe | Rivet | every 0.1 s, cancelled in its first callback: the cancel | nothing
-probe | Rivet | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
-probe | Rivet | a repeat cancelled twice | nothing
-probe | Rivet | once, cancelled twice | nothing
-probe | Rivet | once, cancelled after it ran | nothing
-probe | Rivet | once with 0 seconds ran | after 1 Heartbeat(s)
-probe | Rivet | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
-time | Rivet | once: late, the least | 184.40 us
-time | Rivet | once: late, the middle | 8536.28 us
-time | Rivet | once: late, the most | 17457.39 us
-probe | Rivet | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
-time | Rivet | repeat: the 1st, late | 16064.21 us
-time | Rivet | repeat: the 40th, late (the drift) | 590588.26 us
-probe | Rivet | a count down from 5: shown | 5 4 3 2 1 0
-time | Rivet | count down: a second shown late, the least | 3.73 us
-time | Rivet | count down: a second shown late, the most | 82500.21 us
-probe | Rivet | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
-time | Rivet | a frame, 2,000 once-timers waiting | -0.07 us
-time | Rivet | a frame, 2,000 repeats waiting | -0.10 us
-time | Rivet | once: start and cancel | 4.36 us
-time | Rivet | a repeat: start and cancel | 5.06 us
-probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 1.14 s, 1.14 s
-probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 1.13 s, 1.13 s
-probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 1.17 s, 1.17 s
-probe | Rivet | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
-probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 1.12 s, 1.12 s
-server | Rivet | runs on the faster servers | 10 of 10
+probe | Anvil | the clock minus the server's | 0.000 s
+probe | Anvil | its smallest step, over 20,000 reads in a row | 0.95 us
+time | Anvil | a read | 0.18 us
+probe | Anvil | after a task.wait(0.5), it moved, and os.clock() moved | 1.15 s, 1.15 s
+probe | Anvil | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
+time | Anvil | the clock as text | 0.49 us
+probe | Anvil | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
+time | Anvil | a press of a cooldown | 0.19 us
+probe | Anvil | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
+probe | Anvil | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Anvil /   at main.av:21 /   in the `spawn` at main.av:18
+probe | Anvil | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
+probe | Anvil | every 0.1 s, cancelled in its first callback: the cancel | nothing
+probe | Anvil | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
+probe | Anvil | a repeat cancelled twice | nothing
+probe | Anvil | once, cancelled twice | nothing
+probe | Anvil | once, cancelled after it ran | nothing
+probe | Anvil | once with 0 seconds ran | after 1 Heartbeat(s)
+probe | Anvil | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
+time | Anvil | once: late, the least | 184.40 us
+time | Anvil | once: late, the middle | 8536.28 us
+time | Anvil | once: late, the most | 17457.39 us
+probe | Anvil | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
+time | Anvil | repeat: the 1st, late | 16064.21 us
+time | Anvil | repeat: the 40th, late (the drift) | 590588.26 us
+probe | Anvil | a count down from 5: shown | 5 4 3 2 1 0
+time | Anvil | count down: a second shown late, the least | 3.73 us
+time | Anvil | count down: a second shown late, the most | 82500.21 us
+probe | Anvil | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
+time | Anvil | a frame, 2,000 once-timers waiting | -0.07 us
+time | Anvil | a frame, 2,000 repeats waiting | -0.10 us
+time | Anvil | once: start and cancel | 4.36 us
+time | Anvil | a repeat: start and cancel | 5.06 us
+probe | Anvil | after a task.wait(0.5), it moved, and os.clock() moved | 1.14 s, 1.14 s
+probe | Anvil | after a task.wait(0.5), it moved, and os.clock() moved | 1.13 s, 1.13 s
+probe | Anvil | after a task.wait(0.5), it moved, and os.clock() moved | 1.17 s, 1.17 s
+probe | Anvil | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
+probe | Anvil | after a task.wait(0.5), it moved, and os.clock() moved | 1.12 s, 1.12 s
+server | Anvil | runs on the faster servers | 10 of 10
 probe | zycore | the clock minus the server's | 0.000 s
 probe | zycore | its smallest step, over 20,000 reads in a row | 0.95 us
 time | zycore | a read | 0.20 us

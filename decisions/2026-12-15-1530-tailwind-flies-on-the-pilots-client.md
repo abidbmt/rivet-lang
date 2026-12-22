@@ -11,8 +11,8 @@
                continue
            }
   why:     pain 46, research/large-games/vehicle-simulation.md (difficulties 1 to 5, 8, 12). The model
-           is Rivet's own, in SI units, tuned against each aircraft's numbers and tested off Roblox
-           (envelope.rivet). Roblox's aerodynamics was left out: hard to tune, unstable on small parts,
+           is Anvil's own, in SI units, tuned against each aircraft's numbers and tested off Roblox
+           (envelope.av). Roblox's aerodynamics was left out: hard to tune, unstable on small parts,
            tuned by staff for under about 400 km/h (DevForum 2023-08-29, 2024-10-01). Server Authority
            was left out: `BindToSimulation` runs at 60 Hz at most, and it allows no client-owned
            parts, so the pilot would fly 2 or more frames behind their own input. The client owns the

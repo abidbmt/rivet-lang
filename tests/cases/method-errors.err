@@ -1,60 +1,60 @@
-method-errors.rivet:12:8: error[twice]: `worth` is already a method of `Coin`
+method-errors.av:12:8: error[twice]: `worth` is already a method of `Coin`
   12 |     fn worth() -> int {
      |        ^^^^^
-method-errors.rivet:16:8: error[twice]: `value` is already a field of `Coin`
+method-errors.av:16:8: error[twice]: `value` is already a field of `Coin`
   16 |     fn value(self) -> int {
      |        ^^^^^
-method-errors.rivet:20:21: error[no-member]: `self` is a method's first value
+method-errors.av:20:21: error[no-member]: `self` is a method's first value
   20 |     fn late(x: int, self) {
      |                     ^^^^
-method-errors.rivet:33:7: error[no-member]: `self` is the struct a method is called on, so it is only inside a method
+method-errors.av:33:7: error[no-member]: `self` is the struct a method is called on, so it is only inside a method
   33 | print(self.value)
      |       ^^^^
-method-errors.rivet:35:9: error[no-member]: `Coin` has no method `wroth`
+method-errors.av:35:9: error[no-member]: `Coin` has no method `wroth`
   35 | print(c.wroth())
      |         ^^^^^
     help: did you mean `worth`?
-method-errors.rivet:36:9: error[no-member]: `value` is a field, not a method
+method-errors.av:36:9: error[no-member]: `value` is a field, not a method
   36 | print(c.value())
      |         ^^^^^
-method-errors.rivet:37:12: error[no-member]: `worth` is called on a Coin: `coin.worth(...)`
+method-errors.av:37:12: error[no-member]: `worth` is called on a Coin: `coin.worth(...)`
   37 | print(Coin.worth())
      |            ^^^^^
-method-errors.rivet:38:9: error[no-member]: `gold` has no `self`, so it is called on the struct's name: `Coin.gold(...)`
+method-errors.av:38:9: error[no-member]: `gold` has no `self`, so it is called on the struct's name: `Coin.gold(...)`
   38 | print(c.gold())
      |         ^^^^
-method-errors.rivet:39:12: error[no-member]: `Coin` has no function `silver`
+method-errors.av:39:12: error[no-member]: `Coin` has no function `silver`
   39 | print(Coin.silver())
      |            ^^^^^^
-method-errors.rivet:40:8: error[generic]: `Box` is given its types where it is named: `Box[int]`
+method-errors.av:40:8: error[generic]: `Box` is given its types where it is named: `Box[int]`
   40 | let a: Box = Box(value: 1)
      |        ^^^
-method-errors.rivet:41:8: error[generic]: `Box` takes one type in `[]`
+method-errors.av:41:8: error[generic]: `Box` takes one type in `[]`
   41 | let b: Box[int, string] = Box(value: 1)
      |        ^^^^^^^^^^^^^^^^
-method-errors.rivet:42:12: error[generic]: `T` would be int?, and a type parameter stands for a value that is never nil
+method-errors.av:42:12: error[generic]: `T` would be int?, and a type parameter stands for a value that is never nil
   42 | let d: Box[int?] = Box(value: nil)
      |            ^^^^
-method-errors.rivet:43:8: error[generic]: `Coin` takes no types in `[]`
+method-errors.av:43:8: error[generic]: `Coin` takes no types in `[]`
   43 | let e: Coin[int] = Coin(value: 1)
      |        ^^^^^^^^^
-method-errors.rivet:45:9: error[generic]: `Outcome` can't tell what `T` is here
+method-errors.av:45:9: error[generic]: `Outcome` can't tell what `T` is here
   45 | let g = Outcome.Waiting
      |         ^^^^^^^^^^^^^^^
     help: put it where its type is known: `let x: Outcome[int] = ...`
-method-errors.rivet:46:36: error[wrong-type]: expected int, and this is string
+method-errors.av:46:36: error[wrong-type]: expected int, and this is string
   46 | let h: Outcome[int] = Outcome.Done("x")
      |                                    ^^^
-method-errors.rivet:47:20: error[needs-type]: an empty list needs its type: `let names: [string] = []`
+method-errors.av:47:20: error[needs-type]: an empty list needs its type: `let names: [string] = []`
   47 | let i = Box(value: [])
      |                    ^^
-method-errors.rivet:48:8: error[generic]: `int` takes no types in `[]`
+method-errors.av:48:8: error[generic]: `int` takes no types in `[]`
   48 | let j: int[string] = 1
      |        ^^^^^^^^^^^
-method-errors.rivet:49:8: error[no-name]: no type `Sett`
+method-errors.av:49:8: error[no-name]: no type `Sett`
   49 | let k: Sett[int] = 1
      |        ^^^^
     help: did you mean `Seat`?
-method-errors.rivet:50:19: error[wrong-type]: expected Set[int], and this is int
+method-errors.av:50:19: error[wrong-type]: expected Set[int], and this is int
   50 | let m: Set[int] = 1
      |                   ^

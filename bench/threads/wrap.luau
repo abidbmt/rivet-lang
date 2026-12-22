@@ -11,7 +11,7 @@
 --   python3 tools/roblox-run.py bench/threads/wrap.luau
 --
 --   bare     the handler alone
---   xpcall   Rivet's wrapper today: `xpcall` with a handler that reads the stack
+--   xpcall   Anvil's wrapper today: `xpcall` with a handler that reads the stack
 --   finally  `coroutine.finally` on the running thread, with a callback made
 --            for it, as a report through `coroutine.finally` would need
 --   defer    the bare handler with one `defer`: pushed, then run at its end
@@ -28,7 +28,7 @@ local function trace(m: any): string
 end
 
 local pending = setmetatable({}, { __mode = "k" })
-local function rivet_defer(f: () -> ())
+local function anvil_defer(f: () -> ())
 	local co = coroutine.running()
 	local stack = pending[co]
 	if stack == nil then
@@ -37,7 +37,7 @@ local function rivet_defer(f: () -> ())
 		table.insert(stack, f)
 	end
 end
-local function rivet_done(f: () -> ())
+local function anvil_done(f: () -> ())
 	local stack = pending[coroutine.running()]
 	while true do
 		local g = table.remove(stack)
@@ -71,9 +71,9 @@ local forms = {
 		local d = function()
 			sum -= 1
 		end
-		rivet_defer(d)
+		anvil_defer(d)
 		work(n)
-		rivet_done(d)
+		anvil_done(d)
 	end,
 }
 local order = { "bare", "xpcall", "finally", "defer" }

@@ -13,9 +13,9 @@
    build's API-Dump.json in the Roblox-Client-Tracker (a community mirror,
    which has a build an hour after Roblox uploads it, while Roblox's own CDN
    names it only once Studio goes live) and creator-docs at its newest
-   STUDIO_VERSION, even a build behind. Then `rivet check` on every example,
+   STUDIO_VERSION, even a build behind. Then `anvil check` on every example,
    naming any that no longer compiles.
-3. `rivet test <game> --roblox` for every example with tests, and
+3. `anvil test <game> --roblox` for every example with tests, and
    tests/cases/kits: each test that reaches Roblox runs on a fresh server.
 4. tests/standin/check.py: the stand-in server's answers against Roblox's.
 5. Writes platform/roblox-checks.tsv, each program's result today and the
@@ -45,8 +45,8 @@ SUMMARY = re.compile(
 )
 
 
-def rivet(*args, check=False):
-    """`rivet <args>`, built here, from the repository's top."""
+def anvil(*args, check=False):
+    """`anvil <args>`, built here, from the repository's top."""
     return subprocess.run(
         ["cargo", "run", "-q", "--release", "--manifest-path",
          os.path.join(ROOT, "compiler", "Cargo.toml"), "--", *args],
@@ -126,14 +126,14 @@ def move_api(version, work):
 def examples():
     return sorted(
         os.path.join("examples", d) for d in os.listdir(os.path.join(ROOT, "examples"))
-        if os.path.exists(os.path.join(ROOT, "examples", d, "main.rivet"))
+        if os.path.exists(os.path.join(ROOT, "examples", d, "main.av"))
     )
 
 
 def has_tests(program):
     folder = os.path.join(ROOT, program)
     for name in os.listdir(folder):
-        if name.endswith(".rivet"):
+        if name.endswith(".av"):
             with open(os.path.join(folder, name), encoding="utf-8") as f:
                 if re.search(r"^test\(", f.read(), re.M):
                     return True
@@ -176,7 +176,7 @@ def main():
             with tempfile.TemporaryDirectory() as work:
                 lines.append(move_api(version, work))
             for program in examples():
-                checked = rivet("check", program)
+                checked = anvil("check", program)
                 if checked.returncode != 0:
                     failed = True
                     lines.append(f"Breaks: {program} no longer compiles on Roblox {version}:\n"
@@ -191,7 +191,7 @@ def main():
     rows = dict(before)
     programs = [p for p in examples() if has_tests(p)] + ["tests/cases/kits"]
     for program in programs:
-        ran = rivet("test", program, "--roblox")
+        ran = anvil("test", program, "--roblox")
         tail = (ran.stdout.strip().splitlines() or [""])
         summary = next((l for l in reversed(tail) if SUMMARY.match(l)), "")
         found = SUMMARY.match(summary)

@@ -230,7 +230,7 @@ pub fn read(bytes: &[u8]) -> Result<Archive, String> {
         Some(Json::Num(n)) if n == "1" => {}
         Some(v) => {
             return Err(format!(
-                "archive version {} is not one Rivet reads (1)",
+                "archive version {} is not one Anvil reads (1)",
                 v.write()
             ));
         }
@@ -240,7 +240,7 @@ pub fn read(bytes: &[u8]) -> Result<Archive, String> {
         .get_str("digestAlgorithm")
         .ok_or("the header names no digestAlgorithm")?;
     let algorithm = Algorithm::parse(name).ok_or_else(|| {
-        format!("digest algorithm `{name}` is not one Rivet reads (sha-256, blake3-128)")
+        format!("digest algorithm `{name}` is not one Anvil reads (sha-256, blake3-128)")
     })?;
     let package = records.next().ok_or("the manifest has no package record")?;
     if package.get_str("kind") != Some("package") {
@@ -523,7 +523,7 @@ pub fn zip_entries(b: &[u8], deflated: bool) -> Result<Vec<(String, Vec<u8>)>, S
 fn zip_write(entries: &[(String, &[u8])]) -> Result<Vec<u8>, String> {
     const DATE: u16 = (1 << 5) | 1; // 1980-01-01
     const UTF8: u16 = 1 << 11;
-    let too_big = || "the archive is over 4 GB, past what Rivet writes".to_string();
+    let too_big = || "the archive is over 4 GB, past what Anvil writes".to_string();
     let mut out = Vec::new();
     let mut central = Vec::new();
     for (name, data) in entries {

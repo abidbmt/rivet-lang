@@ -4,16 +4,16 @@ Read on 2026-12-15. Pain 67: "Roblox changes under a live game, and nothing runs
 
 The answer first:
 
-- **Today a game's server runs a Roblox that no Studio and no player has.** On 2026-12-15, between 11:00 and 11:10 UTC, the test place's server ran 0.751.0.7511587 in every probe ([bench/watch-probe.out](bench/watch-probe.out)), while Roblox's client settings gave 0.750.0.7502041 to Studio and to players, on Windows and on Mac ([bench/watch-clients.out](bench/watch-clients.out)). Roblox first uploaded 0.751 at 21:08 UTC on 2026-12-14. So a new build meets a game first on its live servers, and nothing in the collection, or in Rivet, runs a game's checks there when the build changes.
-- **0.751 took away 166 members a game script could call in 0.750, all of `PlaceSettings`, and Rivet still lists every one.** In 0.750 `PlaceSettings` had 184 members open to game scripts; 0.751 has 38, 20 of them new ([bench/watch-diff.out](bench/watch-diff.out)). Rivet's `api.txt` is of 0.750, so `PlaceSettings.GetAvatarType()` compiles, and on today's server it raises "GetAvatarType is not a valid member". `GetEnableJumping`, new in 0.751, raises "PlaceSettings:GetEnableJumping is not yet enabled". No game of ours calls either.
-- **The community's mirror is the fastest to follow a new Roblox; Roblox's own docs take two to three days.** Over 0.742 to 0.751, hours from a version's first upload to each tool holding it ([bench/watch-lag.out](bench/watch-lag.out)): the Roblox-Client-Tracker, a median of 4.8 (under 8 since 0.746); roblox-ts's types, 20.8; luau-lsp's types, 31.4, and once 280; Roblox's creator-docs, 58.4; tree-sitter-luau, 258. Rivet's `api.txt` was written once, at 0.750, and has not moved.
+- **Today a game's server runs a Roblox that no Studio and no player has.** On 2026-12-15, between 11:00 and 11:10 UTC, the test place's server ran 0.751.0.7511587 in every probe ([bench/watch-probe.out](bench/watch-probe.out)), while Roblox's client settings gave 0.750.0.7502041 to Studio and to players, on Windows and on Mac ([bench/watch-clients.out](bench/watch-clients.out)). Roblox first uploaded 0.751 at 21:08 UTC on 2026-12-14. So a new build meets a game first on its live servers, and nothing in the collection, or in Anvil, runs a game's checks there when the build changes.
+- **0.751 took away 166 members a game script could call in 0.750, all of `PlaceSettings`, and Anvil still lists every one.** In 0.750 `PlaceSettings` had 184 members open to game scripts; 0.751 has 38, 20 of them new ([bench/watch-diff.out](bench/watch-diff.out)). Anvil's `api.txt` is of 0.750, so `PlaceSettings.GetAvatarType()` compiles, and on today's server it raises "GetAvatarType is not a valid member". `GetEnableJumping`, new in 0.751, raises "PlaceSettings:GetEnableJumping is not yet enabled". No game of ours calls either.
+- **The community's mirror is the fastest to follow a new Roblox; Roblox's own docs take two to three days.** Over 0.742 to 0.751, hours from a version's first upload to each tool holding it ([bench/watch-lag.out](bench/watch-lag.out)): the Roblox-Client-Tracker, a median of 4.8 (under 8 since 0.746); roblox-ts's types, 20.8; luau-lsp's types, 31.4, and once 280; Roblox's creator-docs, 58.4; tree-sitter-luau, 258. Anvil's `api.txt` was written once, at 0.750, and has not moved.
 - **Only one project tests on the newest Roblox every day, and its last commit is from 2024.** Dionysusnu's Fusion fork installs the newest Studio each morning, runs its tests in it, then publishes; its last commit is 2024-06-26. Nevermore builds the newest Studio into a Linux image each night and runs one `print` in it; its library tests run on Roblox only for a pull request. HyperLogLog's daily run skips its Roblox job. geode runs its benchmark on live servers once a month. 45 projects keep a copy of selene's Roblox library, a median of 1,727 days old, and 6 keep luau-lsp's Roblox types, a median of 86 days old.
 - **Roblox's own way to try the next Roblox is a three-phase switch, and one project tests with it.** 23 properties of type `RolloutState` in 0.751 (15 of them `Workspace`'s) let a place opt in early (`Enabled`), keep the engine's phase (`Default`) or opt out (`Disabled`) of a coming change; a script can read 3 of them, and the other 20 only a place file holds. Velover's input-actions runs its tests in six places, each with a different set of switches. A script can read every switch through `PlaceSettings:GetActiveRollouts()`: on the test place, 33.
 - **The guards that game code writes are cheap where they work, and four of the five never work in a game's server.** On a server, `UserSettings():IsUserFeatureEnabled` costs 0.31 µs; `game:GetEngineFeature`, `game:GetFastFlag`, `game:DefineFastFlag` and `settings()` raise "lacking capability", each in 7.7 to 10.5 µs, so on a server Foundation's guard takes its old path and `roblox/signals` its new one; a client was not asked, since Open Cloud runs none. Ten projects copy Roblox's player or animation scripts with their 36 user flags; Roblox's own scripts ask only 6 of them now, and 2 are gone, so those two copies run the code Roblox dropped.
-- **A game's checks on Roblox take a minute, and say nothing of the Roblox they ran on.** `rivet test examples/orchard --roblox` ran 12 tests, 7 of them on a fresh server each, in 55.5 s, and printed `12 tests: 12 passed, 0 failed`.
-- **Rivet takes five asks:** the daily watch runs every game's checks on today's server and turns a check that starts failing into work; `rivet test --roblox` names the server's version and the place's switches; `api.txt` follows the server's version, from the mirror; `rivet test --roblox --next` runs the checks again with each switch the game leaves at `Default` set to `Enabled`; and `UserSettings()`, which works on a server, compiles.
+- **A game's checks on Roblox take a minute, and say nothing of the Roblox they ran on.** `anvil test examples/orchard --roblox` ran 12 tests, 7 of them on a fresh server each, in 55.5 s, and printed `12 tests: 12 passed, 0 failed`.
+- **Anvil takes five asks:** the daily watch runs every game's checks on today's server and turns a check that starts failing into work; `anvil test --roblox` names the server's version and the place's switches; `api.txt` follows the server's version, from the mirror; `anvil test --roblox --next` runs the checks again with each switch the game leaves at `Default` set to `Enabled`; and `UserSettings()`, which works on a server, compiles.
 
-How it was measured. Roblox's versions and their upload times come from `https://setup.rbxcdn.com/DeployHistory.txt`, whose times carry no zone; read as US Pacific time, they put the mirror's commit of the same build 35 to 90 minutes after the upload for 0.747, 0.749, 0.750 and 0.751, so that is how they are read. Each tool's update times come from its git history ([scripts/watch_lag.py](scripts/watch_lag.py)): a tool that names the version it holds (the mirror's commit subjects, creator-docs' `STUDIO_VERSION`, Rivet's `api.txt` header) is timed to the first commit holding it; a tool that copies from another (luau-lsp and roblox-ts's types from the mirror, tree-sitter-luau from creator-docs) is timed to its first update after its source held the version. What changed between 0.750 and 0.751 comes from the mirror's `Full-API-Dump.json` of each ([scripts/watch_diff.py](scripts/watch_diff.py)), counting what a game script may use as `tools/roblox-api.py` does. The guards, the switches and `PlaceSettings` were asked of a server of the test place in a Luau execution task ([bench/watch-probe.luau](bench/watch-probe.luau)), each guard 10,000 times; the user flags the collection's copies ask were asked of the same server ([scripts/watch_flags.py](scripts/watch_flags.py), [bench/watch-flags.out](bench/watch-flags.out)). The copies' ages are from the newest commit that touched them ([scripts/watch_copies.py](scripts/watch_copies.py), [bench/watch-copies.out](bench/watch-copies.out)).
+How it was measured. Roblox's versions and their upload times come from `https://setup.rbxcdn.com/DeployHistory.txt`, whose times carry no zone; read as US Pacific time, they put the mirror's commit of the same build 35 to 90 minutes after the upload for 0.747, 0.749, 0.750 and 0.751, so that is how they are read. Each tool's update times come from its git history ([scripts/watch_lag.py](scripts/watch_lag.py)): a tool that names the version it holds (the mirror's commit subjects, creator-docs' `STUDIO_VERSION`, Anvil's `api.txt` header) is timed to the first commit holding it; a tool that copies from another (luau-lsp and roblox-ts's types from the mirror, tree-sitter-luau from creator-docs) is timed to its first update after its source held the version. What changed between 0.750 and 0.751 comes from the mirror's `Full-API-Dump.json` of each ([scripts/watch_diff.py](scripts/watch_diff.py)), counting what a game script may use as `tools/roblox-api.py` does. The guards, the switches and `PlaceSettings` were asked of a server of the test place in a Luau execution task ([bench/watch-probe.luau](bench/watch-probe.luau)), each guard 10,000 times; the user flags the collection's copies ask were asked of the same server ([scripts/watch_flags.py](scripts/watch_flags.py), [bench/watch-flags.out](bench/watch-flags.out)). The copies' ages are from the newest commit that touched them ([scripts/watch_copies.py](scripts/watch_copies.py), [bench/watch-copies.out](bench/watch-copies.out)).
 
 ## What changed in one week
 
@@ -32,7 +32,7 @@ settings | PlaceSettings.GetAvatarType (gone in 0.751) | raises "GetAvatarType i
 settings | PlaceSettings.GetEnableJumping (kept) | raises "PlaceSettings:GetEnableJumping is not yet enabled"
 ```
 
-Rivet's `api.txt` lists all 184 of 0.750's members of `PlaceSettings` and `CheckUserBadgesAsync` as it was. `tools/roblox-api.py` leaves out what is deprecated, so the next `api.txt` drops `CheckUserBadgesAsync`, and a game that calls it stops compiling on the day `api.txt` moves, not on the day the server did. Roblox's own sources give 0.751's dump only once Studio goes live on it: its client settings still name 0.750, and its deploy history hides the new build's name (`version-hidden`). The mirror had it at 22:05 UTC, an hour after the upload.
+Anvil's `api.txt` lists all 184 of 0.750's members of `PlaceSettings` and `CheckUserBadgesAsync` as it was. `tools/roblox-api.py` leaves out what is deprecated, so the next `api.txt` drops `CheckUserBadgesAsync`, and a game that calls it stops compiling on the day `api.txt` moves, not on the day the server did. Roblox's own sources give 0.751's dump only once Studio goes live on it: its client settings still name 0.750, and its deploy history hides the new build's name (`version-hidden`). The mirror had it at 22:05 UTC, an hour after the upload.
 
 ## Following Roblox's files
 
@@ -51,7 +51,7 @@ Each reads Roblox's API dump or docs on a schedule and writes what it makes from
 | [flipbook](https://github.com/flipbook-labs/flipbook/blob/66e7973f79f2a5962a8ac47f708f21b7750d5d29/.github/workflows/upgrade-roblox-packages.yml) | Roblox's Luau packages, through `roblox-packages` | weekly | a pull request moving `ROBLOX_PACKAGES_VERSION` | | |
 | [roblox-modloader](https://github.com/revolutionxk/roblox-modloader/blob/bd959ca2ab029840f5195a058249e54d9079969a/.github/workflows/luau-layout.yml) (revolutionxk) | Studio's executable | daily | dumps Luau's memory layout in it, which the mod loader needs | | |
 | [roblox-engine-emulator](https://github.com/Anime-Vanguards/roblox-engine-emulator/blob/54002160f04903220ef2d2583d7fafb94265b2df/tools/luau-release.mjs#L1-L18) (Anime-Vanguards) | Luau's releases and the live player's version | daily | opens or moves an issue "Update Luau to 0.NNN"; its 380 captures of real Roblox are taken again by hand "after a Roblox update" ([tools/parity/README.md](https://github.com/Anime-Vanguards/roblox-engine-emulator/blob/54002160f04903220ef2d2583d7fafb94265b2df/tools/parity/README.md)) | | |
-| Rivet: `compiler/roblox/api.txt` | the dump on Roblox's CDN and creator-docs, of live Studio's build ([compiler/roblox/README.md](../compiler/roblox/README.md)) | by hand | rewritten by `tools/roblox-api.py` | written at 0.750 on 2026-12-14; 0.751 not yet, 14 h on | |
+| Anvil: `compiler/roblox/api.txt` | the dump on Roblox's CDN and creator-docs, of live Studio's build ([compiler/roblox/README.md](../compiler/roblox/README.md)) | by hand | rewritten by `tools/roblox-api.py` | written at 0.750 on 2026-12-14; 0.751 not yet, 14 h on | |
 
 Per version ([bench/watch-lag.out](bench/watch-lag.out)), hours after the first upload:
 
@@ -80,7 +80,7 @@ Per version ([bench/watch-lag.out](bench/watch-lag.out)), hours after the first 
 | [Quenty/NevermoreEngine](https://github.com/Quenty/NevermoreEngine/blob/3e652188c5edb92311bbf2147d1b4fccfc26c317/.github/workflows/studio-linux-ci.yml#L5-L47) `studio-linux-ci` | nightly, 03:00 UTC | builds a Docker image of live Studio under Wine (`clientVersionUpload` of `WindowsStudio64`), then `print("E2E test passed!")` in it ([L286](https://github.com/Quenty/NevermoreEngine/blob/3e652188c5edb92311bbf2147d1b4fccfc26c317/.github/workflows/studio-linux-ci.yml#L286)) | live Studio, which today is a build behind the server; its library tests run on Roblox through Open Cloud for each pull request, not nightly |
 | [kohltastrophe/HyperLogLog](https://github.com/kohltastrophe/HyperLogLog/blob/cfb0474b8816abf2fac22684923d9f998a9d276c/.github/workflows/ci.yml#L65) | daily, 04:17 UTC | `sert run --exhaustive`, off Roblox; the job that runs on Roblox through Open Cloud has `if: github.event_name != 'schedule'` | no |
 | [qvyra/geode](https://github.com/qvyra/geode/blob/d7a70addf52c111070e4a03eb6bc170e85fbaf88/scripts/bench.luau#L3-L9) `bench` | monthly, on the 1st | builds a place with its checks and a benchmark beside ProfileStore, ProfileService, Lapis and DataStore2, uploads it as a saved version of its test place, and runs the benchmark as Luau execution tasks on live data stores | yes, the server's; it measures speed, and does not write the version it ran on |
-| Rivet | never on a schedule | `rivet test <game> --roblox`, `tests/roblox/run.py`, `tests/standin/check.py`, by hand | no |
+| Anvil | never on a schedule | `anvil test <game> --roblox`, `tests/roblox/run.py`, `tests/standin/check.py`, by hand | no |
 
 The Roblox a test should meet is the server's. Studio is the only Roblox Fusion and Nevermore can install, and on 2026-12-15 every live Studio was 0.750 while servers ran 0.751. A run on a server, which Open Cloud's Luau execution gives, is the one that meets what players' servers run.
 
@@ -101,7 +101,7 @@ On the test place that is 33 settings, `SignalBehavior = Deferred` and `UseFixed
 | boatbomber/Highlighter, LDGerrits/QuickZone | `SignalBehavior = Deferred` | the test place |
 | alicesaidhi/jabby, wthrblx/archive, welcomestohell/wth-poc | `SignalBehavior = Immediate` | the old behaviour kept, in the game or test place |
 | Dekkonot/crossroads-rojo | five switches written as `{"Enum": 0}`, `Default` | its place |
-| Rivet | Server Authority's five, with `AuthorityMode = Server` | `rivet place` for a game that asks (`project::server_authority`, [compiler/src/project.rs](../compiler/src/project.rs)); `tests/roblox/run.py <check> --server-authority` |
+| Anvil | Server Authority's five, with `AuthorityMode = Server` | `anvil place` for a game that asks (`project::server_authority`, [compiler/src/project.rs](../compiler/src/project.rs)); `tests/roblox/run.py <check> --server-authority` |
 
 Only input-actions runs the same tests under each phase it cares about. The others pick one setting and keep it.
 
@@ -132,7 +132,7 @@ The guards, on a server, each called 10,000 times ([bench/watch-probe.out](bench
 | the answer kept in a local, in `pcall` | `FlagUtil` callers | 0.031 | |
 | the answer kept in a local | | 0.005 | |
 
-Rivet refuses the four that never work in a game: `game.GetEngineFeature` is "DataModel has no `GetEngineFeature`" and `settings()` is "no name `settings` here", since `api.txt` keeps only what a game script may call. It refuses the one that works too: `UserSettings().IsUserFeatureEnabled(...)` stops on "Roblox does not let scripts make a `UserSettings`", though `UserSettings()` is a global function in `api.txt` (`global fn UserSettings() -> UserSettings`) and gave `true` on the server.
+Anvil refuses the four that never work in a game: `game.GetEngineFeature` is "DataModel has no `GetEngineFeature`" and `settings()` is "no name `settings` here", since `api.txt` keeps only what a game script may call. It refuses the one that works too: `UserSettings().IsUserFeatureEnabled(...)` stops on "Roblox does not let scripts make a `UserSettings`", though `UserSettings()` is a global function in `api.txt` (`global fn UserSettings() -> UserSettings`) and gave `true` on the server.
 
 ## Copies that check against an old Roblox
 
@@ -143,17 +143,17 @@ A linter or language server checks code against the Roblox in its copy of the AP
 | selene's Roblox standard library (`roblox.toml`, `roblox.yml`) | 45 | 1,727 days | 2,492 days | 214 days | 0 |
 | luau-lsp's Roblox types (`globalTypes*.d.luau`) | 6 | 86 days | 455 days | 51 days | 0 |
 
-Rivet's `api.txt` is one such copy, one day old and one build behind the server.
+Anvil's `api.txt` is one such copy, one day old and one build behind the server.
 
 ## How long a check on Roblox takes
 
-`rivet test examples/orchard --roblox` ran its 12 tests, 7 of them on a fresh server of the test place each, in 55.5 s on 2026-12-15 ([bench/watch-clients.out](bench/watch-clients.out)). A probe of one Luau file took 2 s as a task ([bench/watch-probe.out](bench/watch-probe.out)). Neither said which Roblox ran it unless the script printed `version()`.
+`anvil test examples/orchard --roblox` ran its 12 tests, 7 of them on a fresh server of the test place each, in 55.5 s on 2026-12-15 ([bench/watch-clients.out](bench/watch-clients.out)). A probe of one Luau file took 2 s as a task ([bench/watch-probe.out](bench/watch-probe.out)). Neither said which Roblox ran it unless the script printed `version()`.
 
-## What Rivet takes
+## What Anvil takes
 
-**1. The daily watch runs every game's checks on today's server, and a check that starts failing becomes work.** The watch already runs each day (platform/watch.md); it reads what Roblox says it changed, and never what a game meets. Add a step: `rivet test <game> --roblox` for each game with checks on Roblox, and `python3 tests/standin/check.py`, with the server's version written in the log entry. A check that passed on the last version and fails on this one is a Breaks item, with both versions and the failing check, under "Start now". The Roblox a game meets first is the server (0.751 while Studio was 0.750), and Rivet already runs checks there; nobody in the collection does it on a schedule but Fusion's fork, which stopped in 2024.
+**1. The daily watch runs every game's checks on today's server, and a check that starts failing becomes work.** The watch already runs each day (platform/watch.md); it reads what Roblox says it changed, and never what a game meets. Add a step: `anvil test <game> --roblox` for each game with checks on Roblox, and `python3 tests/standin/check.py`, with the server's version written in the log entry. A check that passed on the last version and fails on this one is a Breaks item, with both versions and the failing check, under "Start now". The Roblox a game meets first is the server (0.751 while Studio was 0.750), and Anvil already runs checks there; nobody in the collection does it on a schedule but Fusion's fork, which stopped in 2024.
 
-**2. `rivet test --roblox` names the Roblox it ran on.** Before:
+**2. `anvil test --roblox` names the Roblox it ran on.** Before:
 
 ```
 12 tests: 12 passed, 0 failed
@@ -169,11 +169,11 @@ and with `--verbose`, the place's switches as `PlaceSettings:GetActiveRollouts()
 
 **3. `api.txt` follows the server's version, from the mirror when Roblox's own sources lag.** compiler/roblox/README.md takes the build from live Studio's client settings; today that is 0.750, while the server runs 0.751 and lacks 166 members `api.txt` still offers. The watch asks a server for `version()` each day; when it is newer than `api.txt`'s, it fetches that build's `API-Dump.json` from the tracker (it had 0.751 an hour after the upload) and creator-docs at the newest `STUDIO_VERSION`, even a build behind, and runs `tools/roblox-api.py`. A member that went away then fails to compile with the Roblox version in the message, before any player meets it. The README names the tracker as the source when Roblox's CDN has not named the build yet.
 
-**4. `rivet test --roblox --next`: the same checks on the coming Roblox.** For each `RolloutState` switch the game's place leaves at `Default`, build the place again with it `Enabled` (Roblox's opt-in phase) and run the checks on Roblox there; a check that passes now and fails under `--next` is run once per switch to name the one that breaks it. `project::server_authority` already writes Server Authority's settings into a place; this writes the rest the same way, read from the dump. It is what input-actions does by hand in six places, and the only test in reach of the next Roblox before it is the default.
+**4. `anvil test --roblox --next`: the same checks on the coming Roblox.** For each `RolloutState` switch the game's place leaves at `Default`, build the place again with it `Enabled` (Roblox's opt-in phase) and run the checks on Roblox there; a check that passes now and fails under `--next` is run once per switch to name the one that breaks it. `project::server_authority` already writes Server Authority's settings into a place; this writes the rest the same way, read from the dump. It is what input-actions does by hand in six places, and the only test in reach of the next Roblox before it is the default.
 
-**5. `UserSettings()` compiles.** It is a global function in `api.txt` that a server answers, and Rivet takes it for a class it may not make. Before, an error:
+**5. `UserSettings()` compiles.** It is a global function in `api.txt` that a server answers, and Anvil takes it for a class it may not make. Before, an error:
 
-```rivet
+```anvil
 let quality = UserSettings().GetService("UserGameSettings")
 ```
 
@@ -185,8 +185,8 @@ After, it compiles as written, and so does `UserSettings().IsUserFeatureEnabled(
 
 ## What stays
 
-- **No guards in Rivet games.** The guards in the collection are for code copied from Roblox, and Rivet games copy none; four of the five refuse to compile already, rightly.
-- **Rivet's types come from Roblox's dump, not a copy kept in a game.** `api.txt` is in the compiler, so moving it moves every game at once, unlike 45 projects' selene copies.
+- **No guards in Anvil games.** The guards in the collection are for code copied from Roblox, and Anvil games copy none; four of the five refuse to compile already, rightly.
+- **Anvil's types come from Roblox's dump, not a copy kept in a game.** `api.txt` is in the compiler, so moving it moves every game at once, unlike 45 projects' selene copies.
 - **Real Roblox for checks, not Studio.** Fusion's and Nevermore's Studio runs need a Windows runner signed in with a cookie, or Wine, and meet live Studio's build; a Luau execution task meets the server's, in 2 s.
 
 ## Read, not counted as answers
@@ -195,7 +195,7 @@ Scheduled workflows that follow something other than Roblox: luau-lsp's Luau and
 
 ## Reliability
 
-From [scripts/reliability.py](scripts/reliability.py) `--any-language`, at the commit read: for the language most of the code is in, its lines, and its tests counted as test functions or `it(`/`test(` calls. studio-bridge is a folder of Nevermore, read without `--any-language`: its Lines and Tests are lines of `.lua`, `.luau` and `.ts`. luau-lsp and the tracker are not in the census and are counted by hand from their full histories: luau-lsp's C++ under `src/` and its `TEST_CASE`s; the tracker is Roblox's own files, mirrored, with no license, so Rivet reads its data and copies none.
+From [scripts/reliability.py](scripts/reliability.py) `--any-language`, at the commit read: for the language most of the code is in, its lines, and its tests counted as test functions or `it(`/`test(` calls. studio-bridge is a folder of Nevermore, read without `--any-language`: its Lines and Tests are lines of `.lua`, `.luau` and `.ts`. luau-lsp and the tracker are not in the census and are counted by hand from their full histories: luau-lsp's C++ under `src/` and its `TEST_CASE`s; the tracker is Roblox's own files, mirrored, with no license, so Anvil reads its data and copies none.
 
 | Project | Language | Lines | Tests | License | Last commit | Commits, last year | Authors | Bug fixes | CI runs tests | npm a month |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -238,7 +238,7 @@ The tools that follow Roblox's files are kept up: roblox-ts's types (78 authors,
 
 ## So
 
-- **The Roblox a game meets first is the server's, a build ahead of Studio, and nothing tests a game there when it moves.** Rivet already runs checks on a real server in a minute a game; running them each day in the watch, with the version written down, is the one step no project in the collection takes.
-- **Following Roblox's files is solved by the community, and Rivet should take their speed, not their way.** The tracker has a build within hours; Roblox's own docs take two to three days. `api.txt` moving with the server's version catches a member that goes away on the day it goes.
-- **Roblox's three-phase switches are the only way to run the next Roblox before it is the default.** One project in the collection tests under them by hand; Rivet writes place files itself and can build the place with each coming switch on.
-- **Guards in game code are for copies of Roblox's code, and they rot.** Rivet games copy none; Rivet refuses the guards that never work in a game, and should accept `UserSettings()`, which does.
+- **The Roblox a game meets first is the server's, a build ahead of Studio, and nothing tests a game there when it moves.** Anvil already runs checks on a real server in a minute a game; running them each day in the watch, with the version written down, is the one step no project in the collection takes.
+- **Following Roblox's files is solved by the community, and Anvil should take their speed, not their way.** The tracker has a build within hours; Roblox's own docs take two to three days. `api.txt` moving with the server's version catches a member that goes away on the day it goes.
+- **Roblox's three-phase switches are the only way to run the next Roblox before it is the default.** One project in the collection tests under them by hand; Anvil writes place files itself and can build the place with each coming switch on.
+- **Guards in game code are for copies of Roblox's code, and they rot.** Anvil games copy none; Anvil refuses the guards that never work in a game, and should accept `UserSettings()`, which does.

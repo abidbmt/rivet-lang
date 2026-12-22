@@ -1,12 +1,12 @@
-tag-sides.rivet:10:5: error[side]: a client's change to a `Door`'s tag or fields stays on that client: the server and the other players never see it
+tag-sides.av:10:5: error[side]: a client's change to a `Door`'s tag or fields stays on that client: the server and the other players never see it
   10 |     door.cost = 4
      |     ^^^^^^^^^^^^^
     help: change it on the server, from a server remote
-tag-sides.rivet:11:5: error[side]: a client's change to a `Door`'s tag or fields stays on that client: the server and the other players never see it
+tag-sides.av:11:5: error[side]: a client's change to a `Door`'s tag or fields stays on that client: the server and the other players never see it
   11 |     Door.remove(door)
      |     ^^^^^^^^^^^^^^^^^
     help: change it on the server, from a server remote
-tag-sides.rivet:16:5: error[side]: a client's change to a `Door`'s tag or fields stays on that client: the server and the other players never see it
+tag-sides.av:16:5: error[side]: a client's change to a `Door`'s tag or fields stays on that client: the server and the other players never see it
   16 |     Door.add(part, cost: 3)
      |     ^^^^^^^^^^^^^^^^^^^^^^^
     help: change it on the server, from a server remote

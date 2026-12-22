@@ -1,17 +1,17 @@
 # Web services: every library in the collection for pain 53
 
-Read on 2026-12-15. Pain 53: "Web services are called through `HttpService`: a budget of requests, untyped answers, and keys handled by hand" ([plan.md](../plan.md), rank 55 in [pains/ranking.md](pains/ranking.md)). Rivet has no web form yet. A game calls Roblox's `HttpService.RequestAsync` with a `[string: any]` map and reads the answer field by field with `as?`. This note reads every library in the collection that sends requests from a game server, runs each on the same scripted answers, and asks what Rivet should take.
+Read on 2026-12-15. Pain 53: "Web services are called through `HttpService`: a budget of requests, untyped answers, and keys handled by hand" ([plan.md](../plan.md), rank 55 in [pains/ranking.md](pains/ranking.md)). Anvil has no web form yet. A game calls Roblox's `HttpService.RequestAsync` with a `[string: any]` map and reads the answer field by field with `as?`. This note reads every library in the collection that sends requests from a game server, runs each on the same scripted answers, and asks what Anvil should take.
 
 The answer first:
 
 - **Games hardly call web services, and when they do the key is in the code.** 3 of the 25 games send requests (8 lines), and none keeps a key in Roblox's secrets store. Zombie Strike posts to three webhook addresses that were written in its code and replaced by `"CENSORED URL"` before it was published; Vesteria writes its analytics keys out. The requests are in tools and libraries: 69 projects, 12 of them Studio plugins talking to a program on the same computer.
 - **Roblox already refuses some slips before sending.** On the test place it refused a GET with a body, a header holding a number, an address the whole of which was URL-encoded, and an Open Cloud key written as text: `Header "x-api-key" must have its value be a secret for Roblox resources!`. A Secret prints as `Secret(name)`, so `"Bearer {key}"` sends that text.
-- **No library does the whole job.** On the same 11 answers, only Roblox's own advice written by hand and Alloy's Net try again after a 429, a 503, a spent budget and a timeout. Trello tries again too, but stops on a header in capitals. 9 of the 12 versions that fetch give the text `"12"` where the coins should be a number; Roblox's advice by hand, requestly and Rivet's `as? int` stop it. Three versions can't fetch at all: @rbxts/fetch URL-encodes the whole address, http-queue refuses a Secret in a header, and ratplier's http never answers.
-- **Checkers miss most slips.** Of the same 8 slips, Rivet stops 3 (one only because the cast isn't built), TypeScript 3, luau-lsp 2. None stops `"Bearer {key}"`, a GET with a body or a key written in the code, and Rivet doesn't stop a request from a client.
-- **A request costs little beside its wait.** On Roblox, one request to an answer that comes at once costs 3.8 µs by hand and 4.1 µs in Rivet; the libraries cost 6.3 to 64 µs. Reading and checking the answer costs 1.4 to 1.9 µs by hand and in Rivet, beside 1.4 µs to decode it; requestly's check costs 3.0 µs.
-- **Rivet takes four asks:** a `web` struct for each service, its answers read into structs checked all the way in; Roblox's advice built in (tries again with its waits, a budget per server); keys only from Roblox's secrets, with a Secret in text or a body an error; and a request from a client an error.
+- **No library does the whole job.** On the same 11 answers, only Roblox's own advice written by hand and Alloy's Net try again after a 429, a 503, a spent budget and a timeout. Trello tries again too, but stops on a header in capitals. 9 of the 12 versions that fetch give the text `"12"` where the coins should be a number; Roblox's advice by hand, requestly and Anvil's `as? int` stop it. Three versions can't fetch at all: @rbxts/fetch URL-encodes the whole address, http-queue refuses a Secret in a header, and ratplier's http never answers.
+- **Checkers miss most slips.** Of the same 8 slips, Anvil stops 3 (one only because the cast isn't built), TypeScript 3, luau-lsp 2. None stops `"Bearer {key}"`, a GET with a body or a key written in the code, and Anvil doesn't stop a request from a client.
+- **A request costs little beside its wait.** On Roblox, one request to an answer that comes at once costs 3.8 µs by hand and 4.1 µs in Anvil; the libraries cost 6.3 to 64 µs. Reading and checking the answer costs 1.4 to 1.9 µs by hand and in Anvil, beside 1.4 µs to decode it; requestly's check costs 3.0 µs.
+- **Anvil takes four asks:** a `web` struct for each service, its answers read into structs checked all the way in; Roblox's advice built in (tries again with its waits, a budget per server); keys only from Roblox's secrets, with a Secret in text or a body an error; and a request from a client an error.
 
-How it was measured. The counts come from [scripts/web.py](scripts/web.py), run over the collection's clones (output in `research/out/web.tsv` and `research/out/web-hosts.tsv`): code that is not a test, a fixture, a type file or a package folder, with comments taken out. The bug fixes are the 23 that [pains/fixes.py](pains/fixes.py) matched to pain 53 ([pains/out/fix-samples.json](pains/out/fix-samples.json)), each read. The slips and costs are [bench/web.sh](bench/web.sh): what Rivet's compiler, TypeScript 5.5.3 with @rbxts/types 1.0.965, and luau-lsp 1.71.0 (strict, with Roblox's types from luau-lsp af698a2, 2026-12-13) say of the same slips, then [bench/web.luau](bench/web.luau) with each version in [bench/web/](bench/web/), off Roblox and in Luau execution tasks on the test place ([bench/web.out](bench/web.out)). Every version asks a stand-in web service ([bench/web/standin.luau](bench/web/standin.luau), marked STAND-IN) for a player's coins with a key from `GetSecret`; no request leaves the machine or the task. The stand-in checks a request as Roblox does before sending (below), and its clock is virtual, so a wait of 300 s takes none. Costs are one call of each, 10,000 at a time, the middle of 5 rounds. Roblox's words are from creator-docs f1ece7c (2026-12-12): `cloud-services/http-service.md`, `cloud-services/secrets.md`, `reference/engine/classes/HttpService.yaml`, `reference/engine/datatypes/Secret.yaml`.
+How it was measured. The counts come from [scripts/web.py](scripts/web.py), run over the collection's clones (output in `research/out/web.tsv` and `research/out/web-hosts.tsv`): code that is not a test, a fixture, a type file or a package folder, with comments taken out. The bug fixes are the 23 that [pains/fixes.py](pains/fixes.py) matched to pain 53 ([pains/out/fix-samples.json](pains/out/fix-samples.json)), each read. The slips and costs are [bench/web.sh](bench/web.sh): what Anvil's compiler, TypeScript 5.5.3 with @rbxts/types 1.0.965, and luau-lsp 1.71.0 (strict, with Roblox's types from luau-lsp af698a2, 2026-12-13) say of the same slips, then [bench/web.luau](bench/web.luau) with each version in [bench/web/](bench/web/), off Roblox and in Luau execution tasks on the test place ([bench/web.out](bench/web.out)). Every version asks a stand-in web service ([bench/web/standin.luau](bench/web/standin.luau), marked STAND-IN) for a player's coins with a key from `GetSecret`; no request leaves the machine or the task. The stand-in checks a request as Roblox does before sending (below), and its clock is virtual, so a wait of 300 s takes none. Costs are one call of each, 10,000 at a time, the middle of 5 rounds. Roblox's words are from creator-docs f1ece7c (2026-12-12): `cloud-services/http-service.md`, `cloud-services/secrets.md`, `reference/engine/classes/HttpService.yaml`, `reference/engine/datatypes/Secret.yaml`.
 
 ## What Roblox says
 
@@ -119,7 +119,7 @@ Each version asked the stand-in for `/ok` and ten other answers (`web.out`, the 
 |---|---|---|---|---|---|---|---|---|
 | by hand, Roblox's sample | 12 | stops | stops | stops | stops | gives `"12"` | stops | stops |
 | by hand, Roblox's advice | 12 | stops | 12 after 2 s | 12 after 2 s | stops | stops | stops | 12 after 2 s |
-| Rivet today | 12 | stops | stops | stops | stops | stops | stops | stops |
+| Anvil today | 12 | stops | stops | stops | stops | stops | stops | stops |
 | HttpPromise | 12 | stops: `table: 0x...` | stops: `table: 0x...` | stops: `table: 0x...` | stops | gives `"12"` | stops | stops |
 | Fetch | 12 | stops | stops | stops | stops | gives `"12"` | stops | stops |
 | http | waits forever | waits forever | waits forever | waits forever | waits forever | waits forever | waits forever | waits forever |
@@ -141,7 +141,7 @@ Every version that sent put the Secret in the `x-api-key` header, or PlayFab's `
 
 The same slips, each beside the bench's own code (`web.out`, first part):
 
-| Slip | On Roblox | Rivet | TypeScript | luau-lsp |
+| Slip | On Roblox | Anvil | TypeScript | luau-lsp |
 |---|---|---|---|---|
 | `"Bearer " + key`, a Secret joined to text | not tried (the test place has no secret); Roblox's types give a Secret no `..` | stops: `` `+` joins two strings or adds two numbers, and these are string and Secret `` | says nothing; roblox-ts writes `tostring` | stops: `Operator '..' could not be applied to operands of types string and Secret` |
 | `"Bearer {key}"`, a Secret in a string | sends `Bearer Secret(bank_key)` | says nothing | says nothing | says nothing |
@@ -151,9 +151,9 @@ The same slips, each beside the bench's own code (`web.out`, first part):
 | a field misspelt on the decoded answer | `nil`, then a stop at `+ 1` | stops: ``any has no field `coinz` `` | stops: `Object is of type 'unknown'` | says nothing |
 | the answer cast to a type | runs, unchecked | stops: `` `as` between types that aren't a type of their own is planned `` | says nothing | says nothing |
 | a key written in the code | sent to any host but Roblox's, and kept in every copy of the code | says nothing | says nothing | says nothing |
-| a request from a client (Rivet only) | refused: requests go from servers, as Tripwire's fix found | says nothing | | |
+| a request from a client (Anvil only) | refused: requests go from servers, as Tripwire's fix found | says nothing | | |
 
-Rivet stops the cast only because it isn't built; `as?` from `any` gives an int, a string, a list or a map, never a struct (`error[wrong-type]`), so Rivet's version reads the coins with `as? int`.
+Anvil stops the cast only because it isn't built; `as?` from `any` gives an int, a string, a list or a map, never a struct (`error[wrong-type]`), so Anvil's version reads the coins with `as? int`.
 
 ## What it costs
 
@@ -164,7 +164,7 @@ One request to an answer that comes at once (the call, the stand-in's checks, th
 | decode alone | | | | 3.08 | 3.10 | 1.40 |
 | by hand, Roblox's sample | 6.00 | 5.11 | 3.78 | 4.09 | 3.19 | 1.41 |
 | by hand, Roblox's advice | 7.11 | 7.86 | 3.62 | 4.46 | 3.98 | 1.88 |
-| Rivet | 6.95 | 8.44 | 4.05 | 4.57 | 5.46 | 1.53 |
+| Anvil | 6.95 | 8.44 | 4.05 | 4.57 | 5.46 | 1.53 |
 | tool_pack | 8.82 | 10.54 | 6.26 | | | |
 | PlayFab | 23.23 | 19.87 | 6.68 | | | |
 | Fetch | 11.03 | 9.06 | 7.65 | | | |
@@ -175,13 +175,13 @@ One request to an answer that comes at once (the call, the stand-in's checks, th
 | Alloy's Net | 30.87 | 32.02 | 29.76 | 6.06 | 6.44 | 2.11 |
 | @rbxts/fetch-patched | 62.68 | 58.57 | 64.20 | | | |
 
-The timer is noisy here: run again on 2026-12-15, by hand's request off Roblox took 4.5 to 6.0 µs and PlayFab's 13 to 23, and on Roblox, from one task to the next, PlayFab's took 6.7 to 9.1 µs and Alloy's 23 to 30. Only gaps past that count: by hand and Rivet are level, and on Roblox every library costs more. Trello warns on every GET (`not Method == "GET"` in its code), which costs more on Roblox than off it. A real request waits for the network, many milliseconds, so none of these costs is felt; what is felt is a wrong answer read as right, and a 429 that stops the code.
+The timer is noisy here: run again on 2026-12-15, by hand's request off Roblox took 4.5 to 6.0 µs and PlayFab's 13 to 23, and on Roblox, from one task to the next, PlayFab's took 6.7 to 9.1 µs and Alloy's 23 to 30. Only gaps past that count: by hand and Anvil are level, and on Roblox every library costs more. Trello warns on every GET (`not Method == "GET"` in its code), which costs more on Roblox than off it. A real request waits for the network, many milliseconds, so none of these costs is felt; what is felt is a wrong answer read as right, and a 429 that stops the code.
 
-## What Rivet takes
+## What Anvil takes
 
-**Missing:** a web form. Today Rivet writes a request as Luau does, with maps of `any`, and reads the answer a field at a time ([bench/web.rivet](bench/web.rivet)):
+**Missing:** a web form. Today Anvil writes a request as Luau does, with maps of `any`, and reads the answer a field at a time ([bench/web.av](bench/web.av)):
 
-```rivet
+```anvil
 pub fn coins_at(url: string, key: Secret) -> int {
     let headers: [string: any] = ["x-api-key": key]
 
@@ -223,7 +223,7 @@ It tries nothing again, keeps no budget, and lets a Secret be shown as text.
 
 A sketch, not the form; the thread that builds it settles the form on the sheet:
 
-```rivet
+```anvil
 struct Wallet {
     name: string
     coins: int
@@ -240,7 +240,7 @@ fn coins_of(player: Player) -> Result[int, string] {
 }
 ```
 
-**Proof:** the slips in [bench/web.sh](bench/web.sh) that Rivet says nothing of today, `secret-shown`, `secret-in-body`, `header-number`, `get-with-body`, `key-written` and `from-a-client`, are errors or warnings; Rivet's row on the same answers is Roblox's advice's row, and stops on `"12"`; its costs stay within the timer's noise of by hand's. One of the games uses it for a service it needs, checked on real Roblox.
+**Proof:** the slips in [bench/web.sh](bench/web.sh) that Anvil says nothing of today, `secret-shown`, `secret-in-body`, `header-number`, `get-with-body`, `key-written` and `from-a-client`, are errors or warnings; Anvil's row on the same answers is Roblox's advice's row, and stops on `"12"`; its costs stay within the timer's noise of by hand's. One of the games uses it for a service it needs, checked on real Roblox.
 
 ## Reliability
 
@@ -277,4 +277,4 @@ Two are tested: http-queue (50 lines, run by no CI) and Alloy's Net (181 lines, 
 
 ## So
 
-The pain is real but narrow. Games rarely call web services, and the three that do write their keys into the code. The libraries each cover a piece: requestly checks answers, Alloy's Net and Roblox's own advice try again, Nevermore, requestly and Supabase take a Secret. None does all three, three can't fetch, and the checkers miss a Secret shown as text and a key in the code. Rivet takes the pieces whole: services and answers as checked structs, Roblox's advice and budget built in, keys from secrets only, requests from servers only.
+The pain is real but narrow. Games rarely call web services, and the three that do write their keys into the code. The libraries each cover a piece: requestly checks answers, Alloy's Net and Roblox's own advice try again, Nevermore, requestly and Supabase take a Secret. None does all three, three can't fetch, and the checkers miss a Secret shown as text and a key in the code. Anvil takes the pieces whole: services and answers as checked structs, Roblox's advice and budget built in, keys from secrets only, requests from servers only.

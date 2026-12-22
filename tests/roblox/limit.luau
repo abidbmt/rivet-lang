@@ -2,7 +2,7 @@
 -- which an input struct's press takes too), and how long a string is, 200
 -- characters unless `@limit` names it, and only valid UTF-8. A call past any
 -- of them is dropped before the remote runs. tests/roblox/run.py builds
--- tests/cases/limit.rivet and runs it.
+-- tests/cases/limit.av and runs it.
 local real = game
 local printed = {}
 local listening = real:GetService("LogService").MessageOut:Connect(function(message, kind)
@@ -76,7 +76,7 @@ check("two presses a second are heard, and a third is dropped", waves(3) == 2)
 task.wait(1)
 check("a second later the next is heard", waves(1) == 1)
 listening:Disconnect()
-local remotes = real:GetService("ReplicatedStorage"):FindFirstChild("RivetRemotes")
+local remotes = real:GetService("ReplicatedStorage"):FindFirstChild("AnvilRemotes")
 if remotes then
 	remotes:Destroy()
 end

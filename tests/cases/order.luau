@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from order.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from order.av at -O1. Edit the Anvil file, not this one.
 local log: string = ""
 
 local function note(s: string)

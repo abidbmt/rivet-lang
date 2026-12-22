@@ -1,4 +1,4 @@
-2026-12-15  A game's lines are `text` blocks, one per language, checked as Rivet compiles
+2026-12-15  A game's lines are `text` blocks, one per language, checked as Anvil compiles
   before:  -- LocalizationTable entries made in Studio, then on each side:
            local ok, translator = pcall(LocalizationService.GetTranslatorForPlayerAsync, LocalizationService, player)
            local ok2, text = pcall(translator.FormatByKey, translator, "Full", { holds })
@@ -22,13 +22,13 @@
            lexi (typed keys for Vide, no licence, so only counted), wo-der's cldr (plural rules, no keys),
            and the games' own: zombie-strike's FormatByKey in pcall with a backup translator, vesteria's and
            minershaven's tables, Traitor's English-only Plural. None checks that a language has every line
-           or every value, and none keeps tags. A block per language does, as Rivet compiles: the lines are
+           or every value, and none keeps tags. A block per language does, as Anvil compiles: the lines are
            an enum, so a line is a value a remote sends and a synced var holds, and it is shown where a
            `Rich` is wanted in its reader's language, on a client its own player's, in a client remote the
            receiver's; the server shows none by itself. Plural, ordinal, number and list rules are CLDR 48's
-           for Roblox's 46 languages, written into framework/language.rivet by tools/cldr.py, and `rivet.text`
+           for Roblox's 46 languages, written into framework/language.av by tools/cldr.py, and `anvil.text`
            takes `language:`, which a block gives its calls. A label given a `Rich` gets `AutoLocalize`
            off, since Roblox's pass would take the tags out. A language block costs no new keyword:
            `text` is a word before a name, as `saved` is.
   undo:    medium: compiler/src/text.rs and check/lines.rs, `Ty::OwnEnum` lines back to strings,
-           Hatchery's say.rivet and spanish.rivet back into its files
+           Hatchery's say.av and spanish.av back into its files

@@ -1,3 +1,3 @@
-let-without-name.rivet:1:5: error[syntax]: expected a name after `let`, found `=`
+let-without-name.av:1:5: error[syntax]: expected a name after `let`, found `=`
   1 | let = 5
     |     ^

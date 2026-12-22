@@ -1,4 +1,4 @@
--- By hand, kept in order: main.rivet's swarm written for speed the plain way, with the same output.
+-- By hand, kept in order: main.av's swarm written for speed the plain way, with the same output.
 -- One list per field, kept in order as `retain` keeps it; `burning` is false, not nil, so no list
 -- has holes. Health falls only where a mob burns, so the list is compacted only after a step
 -- where one died, from the first that did.

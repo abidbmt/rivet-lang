@@ -1,8 +1,8 @@
-players-mine-writes.rivet:7:5: error[side]: `Cutter` is the server's, sent to this client: a change here would be lost
+players-mine-writes.av:7:5: error[side]: `Cutter` is the server's, sent to this client: a change here would be lost
   7 |     Cutter.mine.swings = 5
     |     ^^^^^^^^^^^^^^^^^^^^^^
    help: change it on the server, from a server remote
-players-mine-writes.rivet:9:5: error[side]: `Cutter` is the server's, sent to this client: a change here would be lost
+players-mine-writes.av:9:5: error[side]: `Cutter` is the server's, sent to this client: a change here would be lost
   9 |     mine.names.push("Ana")
     |     ^^^^^^^^^^^^^^^^^^^^^^
    help: change it on the server, from a server remote

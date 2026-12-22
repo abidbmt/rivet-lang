@@ -1,30 +1,30 @@
-entity-errors.rivet:11:5: error[save]: a data store can't keep `held`: it holds Mote
+entity-errors.av:11:5: error[save]: a data store can't keep `held`: it holds Mote
   11 |     held: Mote? = nil
      |     ^^^^
     help: an entity lives only while the server runs: save what it holds
-entity-errors.rivet:14:12: error[entity]: a `Mote` is an entity: make one with `Mote.add(field: value)`
+entity-errors.av:14:12: error[entity]: a `Mote` is an entity: make one with `Mote.add(field: value)`
   14 | let made = Mote(at: Vector3(0, 0, 0))
      |            ^^^^^^^^^^^^^^^^^^^^^^^^^^
-entity-errors.rivet:15:12: error[values]: `Mote.add` needs `at`, which has no default
+entity-errors.av:15:12: error[values]: `Mote.add` needs `at`, which has no default
   15 | let half = Mote.add(age: 2)
      |            ^^^^^^^^^^^^^^^^
-entity-errors.rivet:16:44: error[no-member]: `Mote` has no field `size`
+entity-errors.av:16:44: error[no-member]: `Mote` has no field `size`
   16 | let wrong = Mote.add(at: Vector3(0, 0, 0), size: 2)
      |                                            ^^^^
-entity-errors.rivet:18:12: error[entity]: an entity struct has `Mote.add(...)`, `Mote.remove(x)`, `Mote.has(x)` and `Mote.len()`, and `for x in Mote` goes over every one
+entity-errors.av:18:12: error[entity]: an entity struct has `Mote.add(...)`, `Mote.remove(x)`, `Mote.has(x)` and `Mote.len()`, and `for x in Mote` goes over every one
   18 | print(Mote.count())
      |            ^^^^^
-entity-errors.rivet:19:11: error[entity]: `Mote` is an entity struct: `for x in Mote` goes over every one, and `Mote.add(...)` makes one
+entity-errors.av:19:11: error[entity]: `Mote` is an entity struct: `for x in Mote` goes over every one, and `Mote.add(...)` makes one
   19 | let all = Mote
      |           ^^^^
-entity-errors.rivet:20:5: error[no-member]: `Mote` has no field `size`
+entity-errors.av:20:5: error[no-member]: `Mote` has no field `size`
   20 | one.size = 3
      |     ^^^^
-entity-errors.rivet:23:5: error[await]: a loop over `Mote`s can't wait: other code may remove them meanwhile
+entity-errors.av:23:5: error[await]: a loop over `Mote`s can't wait: other code may remove them meanwhile
   23 |     await task.wait(1)
      |     ^^^^^^^^^^^^^^^^^^
     help: keep what to wait for in a list, and wait after the loop, or in a `spawn`
-entity-errors.rivet:34:39: error[remote]: a client sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `mote` is Mote
+entity-errors.av:34:39: error[remote]: a client sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `mote` is Mote
   34 | server remote fn grab(player: Player, mote: Mote) {
      |                                       ^^^^
     help: an entity's handle means nothing on the other side: send what it holds

@@ -7,15 +7,15 @@ check | MockDataStoreService (buildthomas) | GetAsync of a key not read before w
 check | MockDataStoreService (buildthomas) | UpdateAsync gives the new value | yes | as Roblox
 check | MockDataStoreService (buildthomas) | IncrementAsync adds | yes | as Roblox
 check | MockDataStoreService (buildthomas) | RemoveAsync gives the old value and leaves nil | yes | as Roblox
-check | MockDataStoreService (buildthomas) | A function is refused (104) | refused: /tmp/rivet-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (cannot store value 'function: 0x0000559203568540' of ty | as Roblox
-check | MockDataStoreService (buildthomas) | A Vector3 is refused (104) | refused: /tmp/rivet-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (table could not be encoded to json) | as Roblox
-check | MockDataStoreService (buildthomas) | NaN is refused | refused: /tmp/rivet-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (table could not be encoded to json) | as Roblox
-check | MockDataStoreService (buildthomas) | A string that is not UTF-8 is refused | refused: /tmp/rivet-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (string value is not valid UTF-8) | as Roblox
-check | MockDataStoreService (buildthomas) | A key of 51 characters is refused (102) | refused: /tmp/rivet-bench/mocks.luau:4018: bad argument #1 to 'SetAsync' (key name exceeds 50 character limit) | as Roblox
-check | MockDataStoreService (buildthomas) | An empty key is refused (101) | refused: /tmp/rivet-bench/mocks.luau:4018: bad argument #1 to 'SetAsync' (key name can't be empty) | as Roblox
-check | MockDataStoreService (buildthomas) | 4,194,304 bytes of JSON are stored | refused: /tmp/rivet-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (data length exceeds 4194301 character limit) | unlike Roblox
-check | MockDataStoreService (buildthomas) | 4,194,305 bytes of JSON are refused (105) | refused: /tmp/rivet-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (data length exceeds 4194301 character limit) | as Roblox
-check | MockDataStoreService (buildthomas) | A GetAsync spends one of the GetAsync budget | stopped: /tmp/rivet-bench/mocks.luau:4109: bad argument #1 to 'GetRequestBudgetForRequestType' (unable to cast 'table: 0x00005592 | unlike Roblox
+check | MockDataStoreService (buildthomas) | A function is refused (104) | refused: /tmp/anvil-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (cannot store value 'function: 0x0000559203568540' of ty | as Roblox
+check | MockDataStoreService (buildthomas) | A Vector3 is refused (104) | refused: /tmp/anvil-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (table could not be encoded to json) | as Roblox
+check | MockDataStoreService (buildthomas) | NaN is refused | refused: /tmp/anvil-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (table could not be encoded to json) | as Roblox
+check | MockDataStoreService (buildthomas) | A string that is not UTF-8 is refused | refused: /tmp/anvil-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (string value is not valid UTF-8) | as Roblox
+check | MockDataStoreService (buildthomas) | A key of 51 characters is refused (102) | refused: /tmp/anvil-bench/mocks.luau:4018: bad argument #1 to 'SetAsync' (key name exceeds 50 character limit) | as Roblox
+check | MockDataStoreService (buildthomas) | An empty key is refused (101) | refused: /tmp/anvil-bench/mocks.luau:4018: bad argument #1 to 'SetAsync' (key name can't be empty) | as Roblox
+check | MockDataStoreService (buildthomas) | 4,194,304 bytes of JSON are stored | refused: /tmp/anvil-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (data length exceeds 4194301 character limit) | unlike Roblox
+check | MockDataStoreService (buildthomas) | 4,194,305 bytes of JSON are refused (105) | refused: /tmp/anvil-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (data length exceeds 4194301 character limit) | as Roblox
+check | MockDataStoreService (buildthomas) | A GetAsync spends one of the GetAsync budget | stopped: /tmp/anvil-bench/mocks.luau:4109: bad argument #1 to 'GetRequestBudgetForRequestType' (unable to cast 'table: 0x00005592 | unlike Roblox
 checks | MockDataStoreService (buildthomas) | 13 of 16 as Roblox
 check | lapis-mockdatastore (@rbxts) | GetAsync gives what SetAsync stored | yes | as Roblox
 check | lapis-mockdatastore (@rbxts) | GetAsync gives a copy, not the table stored | yes | as Roblox
@@ -28,16 +28,16 @@ check | lapis-mockdatastore (@rbxts) | A function is refused (104) | stored | un
 check | lapis-mockdatastore (@rbxts) | A Vector3 is refused (104) | stored | unlike Roblox
 check | lapis-mockdatastore (@rbxts) | NaN is refused | stored | unlike Roblox
 check | lapis-mockdatastore (@rbxts) | A string that is not UTF-8 is refused | stored | unlike Roblox
-check | lapis-mockdatastore (@rbxts) | A key of 51 characters is refused (102) | refused: /tmp/rivet-bench/mocks.luau:3617: `key` is too long (exceeds 50 characters) | as Roblox
-check | lapis-mockdatastore (@rbxts) | An empty key is refused (101) | refused: /tmp/rivet-bench/mocks.luau:3615: `key` can't be empty string | as Roblox
+check | lapis-mockdatastore (@rbxts) | A key of 51 characters is refused (102) | refused: /tmp/anvil-bench/mocks.luau:3617: `key` is too long (exceeds 50 characters) | as Roblox
+check | lapis-mockdatastore (@rbxts) | An empty key is refused (101) | refused: /tmp/anvil-bench/mocks.luau:3615: `key` can't be empty string | as Roblox
 check | lapis-mockdatastore (@rbxts) | 4,194,304 bytes of JSON are stored | stored | as Roblox
 check | lapis-mockdatastore (@rbxts) | 4,194,305 bytes of JSON are refused (105) | stored | unlike Roblox
 check | lapis-mockdatastore (@rbxts) | A GetAsync spends one of the GetAsync budget | yes | as Roblox
 checks | lapis-mockdatastore (@rbxts) | 9 of 16 as Roblox
 check | MockMemoryStoreService (easy-games) | GetAsync gives what SetAsync stored | yes | as Roblox
 check | MockMemoryStoreService (easy-games) | An item is gone after its expiration | no: 5 after 3 s of 2 | unlike Roblox
-check | MockMemoryStoreService (easy-games) | An expiration over 45 days is refused | refused: /tmp/rivet-bench/mocks.luau:3887: Exceeds max expiration time | as Roblox
-check | MockMemoryStoreService (easy-games) | A key of 129 characters is refused | refused: /tmp/rivet-bench/mocks.luau:4159: Key 'kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk | as Roblox
+check | MockMemoryStoreService (easy-games) | An expiration over 45 days is refused | refused: /tmp/anvil-bench/mocks.luau:3887: Exceeds max expiration time | as Roblox
+check | MockMemoryStoreService (easy-games) | A key of 129 characters is refused | refused: /tmp/anvil-bench/mocks.luau:4159: Key 'kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk | as Roblox
 check | MockMemoryStoreService (easy-games) | GetAsync of a key not read before waits | no: it answers at once | unlike Roblox
 checks | MockMemoryStoreService (easy-games) | 3 of 5 as Roblox
 == native, --codegen -O2
@@ -48,15 +48,15 @@ check | MockDataStoreService (buildthomas) | GetAsync of a key not read before w
 check | MockDataStoreService (buildthomas) | UpdateAsync gives the new value | yes | as Roblox
 check | MockDataStoreService (buildthomas) | IncrementAsync adds | yes | as Roblox
 check | MockDataStoreService (buildthomas) | RemoveAsync gives the old value and leaves nil | yes | as Roblox
-check | MockDataStoreService (buildthomas) | A function is refused (104) | refused: /tmp/rivet-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (cannot store value 'function: 0x0000562a98407540' of ty | as Roblox
-check | MockDataStoreService (buildthomas) | A Vector3 is refused (104) | refused: /tmp/rivet-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (table could not be encoded to json) | as Roblox
-check | MockDataStoreService (buildthomas) | NaN is refused | refused: /tmp/rivet-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (table could not be encoded to json) | as Roblox
-check | MockDataStoreService (buildthomas) | A string that is not UTF-8 is refused | refused: /tmp/rivet-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (string value is not valid UTF-8) | as Roblox
-check | MockDataStoreService (buildthomas) | A key of 51 characters is refused (102) | refused: /tmp/rivet-bench/mocks.luau:4018: bad argument #1 to 'SetAsync' (key name exceeds 50 character limit) | as Roblox
-check | MockDataStoreService (buildthomas) | An empty key is refused (101) | refused: /tmp/rivet-bench/mocks.luau:4018: bad argument #1 to 'SetAsync' (key name can't be empty) | as Roblox
-check | MockDataStoreService (buildthomas) | 4,194,304 bytes of JSON are stored | refused: /tmp/rivet-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (data length exceeds 4194301 character limit) | unlike Roblox
-check | MockDataStoreService (buildthomas) | 4,194,305 bytes of JSON are refused (105) | refused: /tmp/rivet-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (data length exceeds 4194301 character limit) | as Roblox
-check | MockDataStoreService (buildthomas) | A GetAsync spends one of the GetAsync budget | stopped: /tmp/rivet-bench/mocks.luau:4109: bad argument #1 to 'GetRequestBudgetForRequestType' (unable to cast 'table: 0x0000562a | unlike Roblox
+check | MockDataStoreService (buildthomas) | A function is refused (104) | refused: /tmp/anvil-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (cannot store value 'function: 0x0000562a98407540' of ty | as Roblox
+check | MockDataStoreService (buildthomas) | A Vector3 is refused (104) | refused: /tmp/anvil-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (table could not be encoded to json) | as Roblox
+check | MockDataStoreService (buildthomas) | NaN is refused | refused: /tmp/anvil-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (table could not be encoded to json) | as Roblox
+check | MockDataStoreService (buildthomas) | A string that is not UTF-8 is refused | refused: /tmp/anvil-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (string value is not valid UTF-8) | as Roblox
+check | MockDataStoreService (buildthomas) | A key of 51 characters is refused (102) | refused: /tmp/anvil-bench/mocks.luau:4018: bad argument #1 to 'SetAsync' (key name exceeds 50 character limit) | as Roblox
+check | MockDataStoreService (buildthomas) | An empty key is refused (101) | refused: /tmp/anvil-bench/mocks.luau:4018: bad argument #1 to 'SetAsync' (key name can't be empty) | as Roblox
+check | MockDataStoreService (buildthomas) | 4,194,304 bytes of JSON are stored | refused: /tmp/anvil-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (data length exceeds 4194301 character limit) | unlike Roblox
+check | MockDataStoreService (buildthomas) | 4,194,305 bytes of JSON are refused (105) | refused: /tmp/anvil-bench/mocks.luau:4018: bad argument #2 to 'SetAsync' (data length exceeds 4194301 character limit) | as Roblox
+check | MockDataStoreService (buildthomas) | A GetAsync spends one of the GetAsync budget | stopped: /tmp/anvil-bench/mocks.luau:4109: bad argument #1 to 'GetRequestBudgetForRequestType' (unable to cast 'table: 0x0000562a | unlike Roblox
 checks | MockDataStoreService (buildthomas) | 13 of 16 as Roblox
 check | lapis-mockdatastore (@rbxts) | GetAsync gives what SetAsync stored | yes | as Roblox
 check | lapis-mockdatastore (@rbxts) | GetAsync gives a copy, not the table stored | yes | as Roblox
@@ -69,16 +69,16 @@ check | lapis-mockdatastore (@rbxts) | A function is refused (104) | stored | un
 check | lapis-mockdatastore (@rbxts) | A Vector3 is refused (104) | stored | unlike Roblox
 check | lapis-mockdatastore (@rbxts) | NaN is refused | stored | unlike Roblox
 check | lapis-mockdatastore (@rbxts) | A string that is not UTF-8 is refused | stored | unlike Roblox
-check | lapis-mockdatastore (@rbxts) | A key of 51 characters is refused (102) | refused: /tmp/rivet-bench/mocks.luau:3617: `key` is too long (exceeds 50 characters) | as Roblox
-check | lapis-mockdatastore (@rbxts) | An empty key is refused (101) | refused: /tmp/rivet-bench/mocks.luau:3615: `key` can't be empty string | as Roblox
+check | lapis-mockdatastore (@rbxts) | A key of 51 characters is refused (102) | refused: /tmp/anvil-bench/mocks.luau:3617: `key` is too long (exceeds 50 characters) | as Roblox
+check | lapis-mockdatastore (@rbxts) | An empty key is refused (101) | refused: /tmp/anvil-bench/mocks.luau:3615: `key` can't be empty string | as Roblox
 check | lapis-mockdatastore (@rbxts) | 4,194,304 bytes of JSON are stored | stored | as Roblox
 check | lapis-mockdatastore (@rbxts) | 4,194,305 bytes of JSON are refused (105) | stored | unlike Roblox
 check | lapis-mockdatastore (@rbxts) | A GetAsync spends one of the GetAsync budget | yes | as Roblox
 checks | lapis-mockdatastore (@rbxts) | 9 of 16 as Roblox
 check | MockMemoryStoreService (easy-games) | GetAsync gives what SetAsync stored | yes | as Roblox
 check | MockMemoryStoreService (easy-games) | An item is gone after its expiration | no: 5 after 3 s of 2 | unlike Roblox
-check | MockMemoryStoreService (easy-games) | An expiration over 45 days is refused | refused: /tmp/rivet-bench/mocks.luau:3887: Exceeds max expiration time | as Roblox
-check | MockMemoryStoreService (easy-games) | A key of 129 characters is refused | refused: /tmp/rivet-bench/mocks.luau:4159: Key 'kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk | as Roblox
+check | MockMemoryStoreService (easy-games) | An expiration over 45 days is refused | refused: /tmp/anvil-bench/mocks.luau:3887: Exceeds max expiration time | as Roblox
+check | MockMemoryStoreService (easy-games) | A key of 129 characters is refused | refused: /tmp/anvil-bench/mocks.luau:4159: Key 'kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk | as Roblox
 check | MockMemoryStoreService (easy-games) | GetAsync of a key not read before waits | no: it answers at once | unlike Roblox
 checks | MockMemoryStoreService (easy-games) | 3 of 5 as Roblox
 == on Roblox, a Luau execution task

@@ -1,16 +1,16 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from case-into-sent-struct.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from case-into-sent-struct.av at -O1. Edit the Anvil file, not this one.
 local Phase_Idle = table.freeze({"Idle"})
 local Phase_Done = table.freeze({"Done"})
-local rivet_remotes = Instance.new("Folder")
-rivet_remotes.Name = "RivetRemotes"
+local anvil_remotes = Instance.new("Folder")
+anvil_remotes.Name = "AnvilRemotes"
 local remote_hand = Instance.new("RemoteEvent")
 remote_hand.Name = "hand"
-remote_hand.Parent = rivet_remotes
-rivet_remotes.Parent = game:GetService("ReplicatedStorage")
-local rivet_pack, rivet_unpack = {}, {}
+remote_hand.Parent = anvil_remotes
+anvil_remotes.Parent = game:GetService("ReplicatedStorage")
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -135,7 +135,7 @@ do
 		return nil, at
 	end
 
-	function rivet_pack.hand(a1)
+	function anvil_pack.hand(a1)
 		local at = 0
 		local c1 = a1.phase[1]
 		buffer.writeu8(out, at, if c1 == "Idle" then 0 elseif c1 == "Busy" then 1 else 2)
@@ -161,5 +161,5 @@ else
 	print("not done")
 end
 
-remote_hand:FireAllClients(rivet_pack.hand(job))
+remote_hand:FireAllClients(anvil_pack.hand(job))
 return nil

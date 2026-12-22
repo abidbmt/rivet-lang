@@ -1,0 +1,83 @@
+use rules.{RING_COINS, GIFT_COINS, GIFT_EVERY}
+use climbers.{rang}
+use anvil.note.{tell}
+use anvil.time.{clock}
+
+-- What a keeper of the tower keeps between visits: coins, their fastest climb ever, and when
+-- their next gift is ready, on any server.
+pub saved struct Keeper {
+    @leaderboard
+    coins: int = 0
+
+    best: number? = nil
+    gift: Moment? = nil
+
+    @leaderboard("Best climb")
+    fn best_climb(self) -> string {
+        if let best = self.best {
+            clock(best, places: 2)
+        } else {
+            "-"
+        }
+    }
+}
+
+on rang |player, took| {
+    let keeper = Keeper.of(player) ?? return
+    keeper.coins += RING_COINS
+
+    if took < (keeper.best ?? took + 1) {
+        keeper.best = took
+        tell(player, "Your fastest yet: {clock(took, places: 2)}")
+    } else {
+        tell(player, "Rung in {clock(took, places: 2)}")
+    }
+}
+
+-- A gift of coins, once every twenty hours.
+@limit(per_second: 2)
+pub server remote fn open_gift(player: Player) {
+    let keeper = Keeper.of(player) ?? return
+
+    if let next = keeper.gift {
+        if Moment.now() < next {
+            return
+        }
+    }
+
+    keeper.coins += GIFT_COINS
+    keeper.gift = Moment.now() + GIFT_EVERY
+    tell(player, "A gift of {GIFT_COINS} coins")
+}
+
+test("a ring pays, and the fastest is kept") {
+    let ana = await join("Ana")
+    rang(ana, 50.25)
+    rang(ana, 44.5)
+    rang(ana, 61)
+    let keeper = Keeper.of(ana)!
+    expect(keeper.coins == RING_COINS * 3)
+    expect(keeper.best == 44.5)
+    expect(keeper.best_climb() == "0:44.50")
+}
+
+test("a gift opens once every twenty hours, kept from one visit to the next") {
+    let bo = await join("Bo")
+    open_gift(bo)
+    open_gift(bo)
+    let keeper = Keeper.of(bo)!
+    expect(keeper.coins == GIFT_COINS)
+    expect(math.abs(keeper.gift! - Moment.now() - GIFT_EVERY) < 0.1)
+    await leave(bo)
+    await task.wait(60)
+    let back = await join("Bo")
+    let kept = Keeper.of(back)!
+    expect(kept.gift! > Moment.now() + GIFT_EVERY - 61)
+    expect(kept.gift! < Moment.now() + GIFT_EVERY - 59)
+    open_gift(back)
+    expect(kept.coins == GIFT_COINS)
+    kept.gift = Moment.now() + 5
+    await task.wait(5)
+    open_gift(back)
+    expect(kept.coins == GIFT_COINS * 2)
+}

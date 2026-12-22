@@ -1,13 +1,13 @@
 --!stand-in frames.luau
 -- Pain 47, hits: every melee hitbox library in the collection, on game 23's shove and a sword's
--- swing, beside the same by hand and Rivet. Each version is a file in hits/swings/, written as its
+-- swing, beside the same by hand and Anvil. Each version is a file in hits/swings/, written as its
 -- README writes it; it hands this file
 --   swing(blade, swinger, hit)   hit(body) for each body the swing hits; gives { start, stop }
 -- The blade is a 0.4 x 0.4 x 4 part in a Model in the swinger, with five DmgPoint attachments a
 -- stud apart along it. A swing sweeps it through the half circle in front of the swinger, its
 -- middle 3 studs out (from 1 to 5 studs), at the root's height. Versions that hit once when a
--- swing starts (Rivet's `players_near`, a box by hand) ask at the start. Bodies are Roblox's R15
--- characters moved by code, each a test player for Rivet.
+-- swing starts (Anvil's `players_near`, a box by hand) ask at the start. Bodies are Roblox's R15
+-- characters moved by code, each a test player for Anvil.
 --
 -- The checks, one swinger and seven bodies:
 --   slow       a swing of 12 frames (0.2 s): the five in front, 3.25 studs out at -60, -30, 0, 30
@@ -26,7 +26,7 @@ local Y = world.Y
 
 local names = {
 	"by hand: a box in front",
-	"Rivet",
+	"Anvil",
 	"RaycastHitbox",
 	"ShapecastHitbox",
 	"ClientCast",
@@ -34,7 +34,7 @@ local names = {
 }
 local files = {
 	["by hand: a box in front"] = "by-hand-box",
-	["Rivet"] = "rivet",
+	["Anvil"] = "anvil",
 	["RaycastHitbox"] = "raycasthitbox",
 	["ShapecastHitbox"] = "shapecasthitbox",
 	["ClientCast"] = "clientcast",
@@ -59,10 +59,10 @@ end
 
 local versions = {}
 __bench_players = world.players
-local rivet_ok, rivet_err = pcall(require, Packages.Rivet)
+local anvil_ok, anvil_err = pcall(require, Packages.Anvil)
 __bench_players = nil
-if not rivet_ok then
-	world.probe("Rivet", "the program loads", `no: {rivet_err}`)
+if not anvil_ok then
+	world.probe("Anvil", "the program loads", `no: {anvil_err}`)
 end
 for _, name in running do
 	local ok, version = xpcall(function()

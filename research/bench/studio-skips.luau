@@ -1,6 +1,6 @@
 --!strict
 -- Which of the events the stand-in server never fires does a Luau execution
--- task fire? Each is a reason `rivet test` skips a test; one a task never
+-- task fire? Each is a reason `anvil test` skips a test; one a task never
 -- fires needs physics, a playtest or a live server. Run as one task on the
 -- test place: python3 tools/roblox-run.py research/bench/studio-skips.luau
 

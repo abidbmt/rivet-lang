@@ -1,6 +1,6 @@
 #!/bin/sh
-# Pain 47, hits and areas: every library in the collection for one job, by hand and in Rivet
-# (hits.rivet, at -O1), each a file in hits/<job>/, run by hits-<job>.luau on real Roblox.
+# Pain 47, hits and areas: every library in the collection for one job, by hand and in Anvil
+# (hits.av, at -O1), each a file in hits/<job>/, run by hits-<job>.luau on real Roblox.
 #   ROBLOX=1 sh research/bench/hits.sh zones > research/bench/hits-zones.out
 # The jobs: zones (areas a body comes into), swings (a melee hit), rays (a hit at once), shots
 # (projectiles), near (who is around a point). Each runs its checks one version a task (they count frames, not
@@ -15,7 +15,7 @@ job=${1:?hits.sh: name a job: zones, swings, rays, shots or near}
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
 REPOS=${REPOS:-/tmp/rc/repos}
-T=${TMPDIR:-/tmp}/rivet-bench/hits-$job
+T=${TMPDIR:-/tmp}/anvil-bench/hits-$job
 RUNS=${RUNS:-5}
 CHECKS=${CHECKS:-2}
 GROUP=${GROUP:-4}
@@ -24,21 +24,21 @@ rm -rf "$T/game" "$T/runs" && mkdir -p "$T/game" "$T/runs"
 cp "$here/hits/world.luau" "$T/game/"
 cp -r "$here/hits/$job" "$T/game/$job"
 
-# Rivet's program, built as a game is (its `use rivet.hits` is the framework's), its functions
+# Anvil's program, built as a game is (its `use anvil.hits` is the framework's), its functions
 # handed to the bench.
-rivet="$root/compiler/target/release/rivet"
+anvil="$root/compiler/target/release/anvil"
 (cd "$root/compiler" && cargo build --release -q)
-rm -rf "$T/rivet-game" && mkdir -p "$T/rivet-game" && cp "$here/hits.rivet" "$T/rivet-game/main.rivet"
-"$rivet" build "$T/rivet-game" -O1 > /dev/null 2>&1 || { "$rivet" build "$T/rivet-game" -O1; exit 1; }
-fns=$(grep -o '^pub fn [a-z_]*' "$here/hits.rivet" | sed 's/^pub fn //' | awk '{ printf "%s%s = %s", (NR > 1 ? ", " : ""), $1, $1 }')
-awk -v r="return { $fns }" '/^return nil$/ { print r; exit } { print }' "$T/rivet-game/build/luau/main.luau" > "$T/rivet-program.luau"
-grep -q '^return { watch' "$T/rivet-program.luau" || { echo "hits.sh: Rivet's program did not end in return nil"; exit 1; }
+rm -rf "$T/anvil-game" && mkdir -p "$T/anvil-game" && cp "$here/hits.av" "$T/anvil-game/main.av"
+"$anvil" build "$T/anvil-game" -O1 > /dev/null 2>&1 || { "$anvil" build "$T/anvil-game" -O1; exit 1; }
+fns=$(grep -o '^pub fn [a-z_]*' "$here/hits.av" | sed 's/^pub fn //' | awk '{ printf "%s%s = %s", (NR > 1 ? ", " : ""), $1, $1 }')
+awk -v r="return { $fns }" '/^return nil$/ { print r; exit } { print }' "$T/anvil-game/build/luau/main.luau" > "$T/anvil-program.luau"
+grep -q '^return { watch' "$T/anvil-program.luau" || { echo "hits.sh: Anvil's program did not end in return nil"; exit 1; }
 
 # The mounts; Nevermore's modules, each from its package's src as it is, find each other through
-# the loader's stand-in (as in events.sh). These see frames.luau's `game`: Rivet's program (for
+# the loader's stand-in (as in events.sh). These see frames.luau's `game`: Anvil's program (for
 # its test players) and every library here that steps on the physics step.
-specs="Game=$T/game Rivet=$T/rivet-program.luau Nevermore/loader=$here/nevermore-loader.luau Nevermore/Draw=$here/nevermore-draw.luau $(awk -v j="hits-$job" '$1 == j { for (i = 2; i <= NF; i++) print $i }' "$here/mounts.txt" | sed "s|=|=$REPOS/|")"
-game="Rivet,QuickZone,SimplerZone,node_modules/@rbxts/services,node_modules/@rbxts/volume3,playerzone,ShapecastHitbox,flashcast,Vetra,node_modules/@rbxts/projectile,node_modules/@rbxts/projectile-cast"
+specs="Game=$T/game Anvil=$T/anvil-program.luau Nevermore/loader=$here/nevermore-loader.luau Nevermore/Draw=$here/nevermore-draw.luau $(awk -v j="hits-$job" '$1 == j { for (i = 2; i <= NF; i++) print $i }' "$here/mounts.txt" | sed "s|=|=$REPOS/|")"
+game="Anvil,QuickZone,SimplerZone,node_modules/@rbxts/services,node_modules/@rbxts/volume3,playerzone,ShapecastHitbox,flashcast,Vetra,node_modules/@rbxts/projectile,node_modules/@rbxts/projectile-cast"
 
 [ -n "$ROBLOX" ] || exit 0
 

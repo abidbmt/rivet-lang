@@ -462,26 +462,26 @@ time | EventEmitter | a watch: connect, fire, end | 4.02 us
 probe | EventEmitter | what the handlers counted | total 300000, quests 42857, last Ana; the watch 0; no wait
 server | EventEmitter | runs on the faster servers | 9 of 10
 server | EventEmitter | the slower servers' times over the faster's | 1.01
-probe | Rivet event fn | the order handlers 1, 2, 3 ran in | 1 2 3
-probe | Rivet event fn | the first handler stops: the others ran | 2 3
-probe | Rivet event fn | the first handler stops: the fire | returned
-probe | Rivet event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.rivet:110: no nectar /   at events.rivet:110 /   at events.rivet:79, in ring /   in the `on` at events.rivet:109
-probe | Rivet event fn | the first handler waits 0.05 s: the fire returned | at once
-probe | Rivet event fn | the first handler waits 0.05 s: what had run when it returned | 2
-probe | Rivet event fn | the first handler waits 0.05 s: what ran in all | 2 1
-probe | Rivet event fn | a handler connected during a fire heard that fire | no
-probe | Rivet event fn | a handler ended during a fire, before its turn, ran | no
-probe | Rivet event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
-probe | Rivet event fn | once, then two fires: heard | 1
-probe | Rivet event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
-probe | Rivet event fn | a handler ended twice | nothing
-probe | Rivet event fn | the handlers ran before the fire returned | yes
-time | Rivet event fn | a fire, three handlers | 0.20 us
-time | Rivet event fn | a watch: connect, fire, end | 2.89 us
-time | Rivet event fn | a wait and its fire | 3.83 us
-probe | Rivet event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
-server | Rivet event fn | runs on the faster servers | 9 of 10
-server | Rivet event fn | the slower servers' times over the faster's | 1.02
+probe | Anvil event fn | the order handlers 1, 2, 3 ran in | 1 2 3
+probe | Anvil event fn | the first handler stops: the others ran | 2 3
+probe | Anvil event fn | the first handler stops: the fire | returned
+probe | Anvil event fn | the first handler stops: the output | 2 line(s) name it; the first, MessageWarning: events.av:110: no nectar /   at events.av:110 /   at events.av:79, in ring /   in the `on` at events.av:109
+probe | Anvil event fn | the first handler waits 0.05 s: the fire returned | at once
+probe | Anvil event fn | the first handler waits 0.05 s: what had run when it returned | 2
+probe | Anvil event fn | the first handler waits 0.05 s: what ran in all | 2 1
+probe | Anvil event fn | a handler connected during a fire heard that fire | no
+probe | Anvil event fn | a handler ended during a fire, before its turn, ran | no
+probe | Anvil event fn | fire(t, nil, 3): the handler got | the same table: yes; values typed
+probe | Anvil event fn | once, then two fires: heard | 1
+probe | Anvil event fn | wait, then fire(t, nil, 3): it gave | the same table: yes; values typed
+probe | Anvil event fn | a handler ended twice | nothing
+probe | Anvil event fn | the handlers ran before the fire returned | yes
+time | Anvil event fn | a fire, three handlers | 0.20 us
+time | Anvil event fn | a watch: connect, fire, end | 2.89 us
+time | Anvil event fn | a wait and its fire | 3.83 us
+probe | Anvil event fn | what the handlers counted | total 300000, quests 42857, last Ana; the watch 29998; the waits 29998
+server | Anvil event fn | runs on the faster servers | 9 of 10
+server | Anvil event fn | the slower servers' times over the faster's | 1.02
 probe | GoodSignal | the order handlers 1, 2, 3 ran in | 3 2 1
 probe | GoodSignal | the first handler stops: the others ran | 3 2
 probe | GoodSignal | the first handler stops: the fire | returned

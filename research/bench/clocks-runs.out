@@ -23,9 +23,9 @@ time | DateTime.now() | a read | 0.2652 us
 probe | workspace:GetServerTimeNow() | the clock minus the server's | 0.000 s
 probe | workspace:GetServerTimeNow() | its smallest step, over 20,000 reads in a row | 0.95 us
 time | workspace:GetServerTimeNow() | a read | 0.1810 us
-probe | Rivet | the clock minus the server's | 0.000 s
-probe | Rivet | its smallest step, over 20,000 reads in a row | 0.95 us
-time | Rivet | a read | 0.1816 us
+probe | Anvil | the clock minus the server's | 0.000 s
+probe | Anvil | its smallest step, over 20,000 reads in a row | 0.95 us
+time | Anvil | a read | 0.1816 us
 probe | zycore | the clock minus the server's | 0.000 s
 probe | zycore | its smallest step, over 20,000 reads in a row | 0.95 us
 time | zycore | a read | 0.1960 us
@@ -47,7 +47,7 @@ probe | tick() | after a task.wait(0.5), it moved, and os.clock() moved | 1.48 s
 probe | os.time() | after a task.wait(0.5), it moved, and os.clock() moved | 2.00 s, 1.48 s
 probe | DateTime.now() | after a task.wait(0.5), it moved, and os.clock() moved | 1.34 s, 1.34 s
 probe | workspace:GetServerTimeNow() | after a task.wait(0.5), it moved, and os.clock() moved | 1.24 s, 1.24 s
-probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 1.15 s, 1.15 s
+probe | Anvil | after a task.wait(0.5), it moved, and os.clock() moved | 1.15 s, 1.15 s
 probe | zycore | after a task.wait(0.5), it moved, and os.clock() moved | 1.04 s, 1.04 s
 probe | Nevermore | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 1.00 s
 probe | atlas Time | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 0.87 s
@@ -58,8 +58,8 @@ probe | by hand: task | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 9
 time | by hand: task | the clock as text | 0.4114 us
 probe | by hand: the usual way | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "2:59", "2:59", "1:00", "0:59", "0:00", "0:00", "-1:59", "62:05", "1501:00"
 time | by hand: the usual way | the clock as text | 0.3925 us
-probe | Rivet | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
-time | Rivet | the clock as text | 0.4829 us
+probe | Anvil | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
+time | Anvil | the clock as text | 0.4829 us
 probe | zycore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "02:59", "02:59", "01:00", "00:59", "00:00", "-1:59", "-1:59", "62:04", "1501:01"
 time | zycore | the clock as text | 0.6467 us
 probe | Nevermore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "2:59", "60", "59", "0", "0", "0", "1:02:05", "25:01:01"
@@ -70,13 +70,13 @@ probe | timespan | its README's example, TimeSpan.fromSeconds(65.5).toString("%{
 trace | all | text | 4.1 s
 probe | by hand: task | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | by hand: the usual way | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
-probe | Rivet | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
+probe | Anvil | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | set-timeout | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 1 ran; at 1.2 s held
 probe | Nevermore | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | hammer interval | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | 0 ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 time | by hand: task | a press of a cooldown | 0.0583 us
 time | by hand: the usual way | a press of a cooldown | 0.0152 us
-time | Rivet | a press of a cooldown | 0.1869 us
+time | Anvil | a press of a cooldown | 0.1869 us
 time | set-timeout | a press of a cooldown | 0.2145 us
 time | Nevermore | a press of a cooldown | 0.1639 us
 time | hammer interval | a press of a cooldown | 0.0867 us
@@ -108,15 +108,15 @@ probe | by hand: the usual way | a repeat cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled after it ran | nothing
 probe | by hand: the usual way | once with 0 seconds ran | after 1 Heartbeat(s)
-probe | Rivet | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
-probe | Rivet | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Rivet /   at main.rivet:21 /   in the `spawn` at main.rivet:18
-probe | Rivet | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
-probe | Rivet | every 0.1 s, cancelled in its first callback: the cancel | nothing
-probe | Rivet | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
-probe | Rivet | a repeat cancelled twice | nothing
-probe | Rivet | once, cancelled twice | nothing
-probe | Rivet | once, cancelled after it ran | nothing
-probe | Rivet | once with 0 seconds ran | after 1 Heartbeat(s)
+probe | Anvil | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
+probe | Anvil | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Anvil /   at main.av:21 /   in the `spawn` at main.av:18
+probe | Anvil | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
+probe | Anvil | every 0.1 s, cancelled in its first callback: the cancel | nothing
+probe | Anvil | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
+probe | Anvil | a repeat cancelled twice | nothing
+probe | Anvil | once, cancelled twice | nothing
+probe | Anvil | once, cancelled after it ran | nothing
+probe | Anvil | once with 0 seconds ran | after 1 Heartbeat(s)
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 4
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: the output | 9 line(s) name it; the first, MessageError: TaskScript:25950: clock stop in sleitnick Timer (no drift) /     Stack Begin /     Script 'TaskScript', Line 25950 /     Script 'TaskScr...
 probe | sleitnick Timer | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
@@ -229,10 +229,10 @@ probe | by hand: the usual way | once, 200 timers of 0.05 s to 1 s: ran | 200; o
 time | by hand: the usual way | once: late, the least | 274.6661 us
 time | by hand: the usual way | once: late, the middle | 7992.1522 us
 time | by hand: the usual way | once: late, the most | 16375.1889 us
-probe | Rivet | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
-time | Rivet | once: late, the least | 97.5370 us
-time | Rivet | once: late, the middle | 8277.5328 us
-time | Rivet | once: late, the most | 16640.6086 us
+probe | Anvil | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
+time | Anvil | once: late, the least | 97.5370 us
+time | Anvil | once: late, the middle | 8277.5328 us
+time | Anvil | once: late, the most | 16640.6086 us
 probe | set-timeout | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
 time | set-timeout | once: late, the least | -20347.5861 us
 time | set-timeout | once: late, the middle | -11005.1331 us
@@ -284,9 +284,9 @@ time | by hand: Heartbeat | repeat: the 40th, late (the drift) | 15517.6739 us
 probe | by hand: the usual way | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
 time | by hand: the usual way | repeat: the 1st, late | 15816.5351 us
 time | by hand: the usual way | repeat: the 40th, late (the drift) | 615414.7321 us
-probe | Rivet | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
-time | Rivet | repeat: the 1st, late | 15811.5651 us
-time | Rivet | repeat: the 40th, late (the drift) | 615410.8022 us
+probe | Anvil | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
+time | Anvil | repeat: the 1st, late | 15811.5651 us
+time | Anvil | repeat: the 40th, late (the drift) | 615410.8022 us
 probe | sleitnick Timer | every 0.25 s: ran, in the first 10.1 s (40 due) | 37
 time | sleitnick Timer | repeat: the 1st, late | 15891.1531 us
 probe | sleitnick Timer (no drift) | every 0.25 s: ran, in the first 10.1 s (40 due) | 40
@@ -320,9 +320,9 @@ time | by hand: Heartbeat | count down: a second shown late, the most | 15952.88
 probe | by hand: the usual way | a count down from 5: shown | 5 4 3 2 1 0
 time | by hand: the usual way | count down: a second shown late, the least | 1.3299 us
 time | by hand: the usual way | count down: a second shown late, the most | 82290.5770 us
-probe | Rivet | a count down from 5: shown | 5 4 3 2 1 0
-time | Rivet | count down: a second shown late, the least | 3.3800 us
-time | Rivet | count down: a second shown late, the most | 82280.2370 us
+probe | Anvil | a count down from 5: shown | 5 4 3 2 1 0
+time | Anvil | count down: a second shown late, the least | 3.3800 us
+time | Anvil | count down: a second shown late, the most | 82280.2370 us
 probe | set-timeout | a count down from 5: shown | 5 4 3 2 1 0
 time | set-timeout | count down: a second shown late, the least | 20.0490 us
 time | set-timeout | count down: a second shown late, the most | 82322.7460 us
@@ -333,7 +333,7 @@ trace | all | repeat and count down | 21.0 s
 probe | by hand: task | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: Heartbeat | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: the usual way | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
-probe | Rivet | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
+probe | Anvil | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer (no drift) | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 4; 9
 probe | set-timeout | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
@@ -353,8 +353,8 @@ time | by hand: Heartbeat | a frame, 2,000 once-timers waiting | 1059.5871 us
 time | by hand: Heartbeat | a frame, 2,000 repeats waiting | 1035.6072 us
 time | by hand: the usual way | a frame, 2,000 once-timers waiting | -0.1600 us
 time | by hand: the usual way | a frame, 2,000 repeats waiting | -0.1602 us
-time | Rivet | a frame, 2,000 once-timers waiting | -0.2501 us
-time | Rivet | a frame, 2,000 repeats waiting | -0.1900 us
+time | Anvil | a frame, 2,000 once-timers waiting | -0.2501 us
+time | Anvil | a frame, 2,000 repeats waiting | -0.1900 us
 time | sleitnick Timer | a frame, 2,000 repeats waiting | 893.2292 us
 time | sleitnick Timer (no drift) | a frame, 2,000 repeats waiting | 1032.3080 us
 time | set-timeout | a frame, 2,000 once-timers waiting | 1084.6469 us
@@ -384,8 +384,8 @@ time | by hand: Heartbeat | once: start and cancel | 1.1405 us
 time | by hand: Heartbeat | a repeat: start and cancel | 1.1710 us
 time | by hand: the usual way | once: start and cancel | 2.2498 us
 time | by hand: the usual way | a repeat: start and cancel | 2.5882 us
-time | Rivet | once: start and cancel | 4.3480 us
-time | Rivet | a repeat: start and cancel | 5.1224 us
+time | Anvil | once: start and cancel | 4.3480 us
+time | Anvil | a repeat: start and cancel | 5.1224 us
 time | sleitnick Timer | a repeat: start and cancel | 3.4113 us
 time | sleitnick Timer (no drift) | a repeat: start and cancel | 3.3454 us
 time | set-timeout | once: start and cancel | 1.3337 us
@@ -434,9 +434,9 @@ time | DateTime.now() | a read | 0.2495 us
 probe | workspace:GetServerTimeNow() | the clock minus the server's | 0.000 s
 probe | workspace:GetServerTimeNow() | its smallest step, over 20,000 reads in a row | 0.95 us
 time | workspace:GetServerTimeNow() | a read | 0.1740 us
-probe | Rivet | the clock minus the server's | 0.000 s
-probe | Rivet | its smallest step, over 20,000 reads in a row | 0.95 us
-time | Rivet | a read | 0.1739 us
+probe | Anvil | the clock minus the server's | 0.000 s
+probe | Anvil | its smallest step, over 20,000 reads in a row | 0.95 us
+time | Anvil | a read | 0.1739 us
 probe | zycore | the clock minus the server's | 0.000 s
 probe | zycore | its smallest step, over 20,000 reads in a row | 0.95 us
 time | zycore | a read | 0.1882 us
@@ -458,7 +458,7 @@ probe | tick() | after a task.wait(0.5), it moved, and os.clock() moved | 1.45 s
 probe | os.time() | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 1.45 s
 probe | DateTime.now() | after a task.wait(0.5), it moved, and os.clock() moved | 1.31 s, 1.31 s
 probe | workspace:GetServerTimeNow() | after a task.wait(0.5), it moved, and os.clock() moved | 1.22 s, 1.22 s
-probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 1.13 s, 1.13 s
+probe | Anvil | after a task.wait(0.5), it moved, and os.clock() moved | 1.13 s, 1.13 s
 probe | zycore | after a task.wait(0.5), it moved, and os.clock() moved | 1.03 s, 1.03 s
 probe | Nevermore | after a task.wait(0.5), it moved, and os.clock() moved | 0.99 s, 0.99 s
 probe | atlas Time | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 0.87 s
@@ -469,8 +469,8 @@ probe | by hand: task | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 9
 time | by hand: task | the clock as text | 0.3916 us
 probe | by hand: the usual way | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "2:59", "2:59", "1:00", "0:59", "0:00", "0:00", "-1:59", "62:05", "1501:01"
 time | by hand: the usual way | the clock as text | 0.3831 us
-probe | Rivet | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
-time | Rivet | the clock as text | 0.4860 us
+probe | Anvil | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
+time | Anvil | the clock as text | 0.4860 us
 probe | zycore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "02:59", "02:59", "00:59", "00:59", "00:00", "00:00", "-1:59", "62:04", "1501:00"
 time | zycore | the clock as text | 0.6437 us
 probe | Nevermore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "2:59", "60", "59", "0", "0", "0", "1:02:05", "25:01:01"
@@ -481,13 +481,13 @@ probe | timespan | its README's example, TimeSpan.fromSeconds(65.5).toString("%{
 trace | all | text | 3.9 s
 probe | by hand: task | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | by hand: the usual way | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
-probe | Rivet | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
+probe | Anvil | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | set-timeout | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 1 ran; at 1.2 s held
 probe | Nevermore | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | hammer interval | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | 0 ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 time | by hand: task | a press of a cooldown | 0.0609 us
 time | by hand: the usual way | a press of a cooldown | 0.0152 us
-time | Rivet | a press of a cooldown | 0.1878 us
+time | Anvil | a press of a cooldown | 0.1878 us
 time | set-timeout | a press of a cooldown | 0.2049 us
 time | Nevermore | a press of a cooldown | 0.1557 us
 time | hammer interval | a press of a cooldown | 0.0902 us
@@ -519,15 +519,15 @@ probe | by hand: the usual way | a repeat cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled after it ran | nothing
 probe | by hand: the usual way | once with 0 seconds ran | after 1 Heartbeat(s)
-probe | Rivet | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
-probe | Rivet | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Rivet /   at main.rivet:21 /   in the `spawn` at main.rivet:18
-probe | Rivet | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
-probe | Rivet | every 0.1 s, cancelled in its first callback: the cancel | nothing
-probe | Rivet | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
-probe | Rivet | a repeat cancelled twice | nothing
-probe | Rivet | once, cancelled twice | nothing
-probe | Rivet | once, cancelled after it ran | nothing
-probe | Rivet | once with 0 seconds ran | after 1 Heartbeat(s)
+probe | Anvil | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
+probe | Anvil | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Anvil /   at main.av:21 /   in the `spawn` at main.av:18
+probe | Anvil | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
+probe | Anvil | every 0.1 s, cancelled in its first callback: the cancel | nothing
+probe | Anvil | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
+probe | Anvil | a repeat cancelled twice | nothing
+probe | Anvil | once, cancelled twice | nothing
+probe | Anvil | once, cancelled after it ran | nothing
+probe | Anvil | once with 0 seconds ran | after 1 Heartbeat(s)
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 4
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: the output | 9 line(s) name it; the first, MessageError: TaskScript:25950: clock stop in sleitnick Timer (no drift) /     Stack Begin /     Script 'TaskScript', Line 25950 /     Script 'TaskScr...
 probe | sleitnick Timer | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
@@ -640,10 +640,10 @@ probe | by hand: the usual way | once, 200 timers of 0.05 s to 1 s: ran | 200; o
 time | by hand: the usual way | once: late, the least | 190.9578 us
 time | by hand: the usual way | once: late, the middle | 8265.5094 us
 time | by hand: the usual way | once: late, the most | 16243.5180 us
-probe | Rivet | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
-time | Rivet | once: late, the least | 136.9533 us
-time | Rivet | once: late, the middle | 8200.7660 us
-time | Rivet | once: late, the most | 17469.2391 us
+probe | Anvil | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
+time | Anvil | once: late, the least | 136.9533 us
+time | Anvil | once: late, the middle | 8200.7660 us
+time | Anvil | once: late, the most | 17469.2391 us
 probe | set-timeout | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
 time | set-timeout | once: late, the least | -20164.1070 us
 time | set-timeout | once: late, the middle | -10802.0649 us
@@ -695,9 +695,9 @@ time | by hand: Heartbeat | repeat: the 40th, late (the drift) | 15796.2570 us
 probe | by hand: the usual way | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
 time | by hand: the usual way | repeat: the 1st, late | 16140.2010 us
 time | by hand: the usual way | repeat: the 40th, late (the drift) | 615723.6790 us
-probe | Rivet | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
-time | Rivet | repeat: the 1st, late | 16134.1010 us
-time | Rivet | repeat: the 40th, late (the drift) | 615718.6390 us
+probe | Anvil | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
+time | Anvil | repeat: the 1st, late | 16134.1010 us
+time | Anvil | repeat: the 40th, late (the drift) | 615718.6390 us
 probe | sleitnick Timer | every 0.25 s: ran, in the first 10.1 s (40 due) | 37
 time | sleitnick Timer | repeat: the 1st, late | 16191.8610 us
 probe | sleitnick Timer (no drift) | every 0.25 s: ran, in the first 10.1 s (40 due) | 40
@@ -732,9 +732,9 @@ time | by hand: Heartbeat | count down: a second shown late, the most | 16252.11
 probe | by hand: the usual way | a count down from 5: shown | 5 4 3 2 1 0
 time | by hand: the usual way | count down: a second shown late, the least | 1.2000 us
 time | by hand: the usual way | count down: a second shown late, the most | 82608.8820 us
-probe | Rivet | a count down from 5: shown | 5 4 3 2 1 0
-time | Rivet | count down: a second shown late, the least | 3.5200 us
-time | Rivet | count down: a second shown late, the most | 82595.9030 us
+probe | Anvil | a count down from 5: shown | 5 4 3 2 1 0
+time | Anvil | count down: a second shown late, the least | 3.5200 us
+time | Anvil | count down: a second shown late, the most | 82595.9030 us
 probe | set-timeout | a count down from 5: shown | 5 4 3 2 1 0
 time | set-timeout | count down: a second shown late, the least | 20.2300 us
 time | set-timeout | count down: a second shown late, the most | 82616.8920 us
@@ -745,7 +745,7 @@ trace | all | repeat and count down | 20.8 s
 probe | by hand: task | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: Heartbeat | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: the usual way | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
-probe | Rivet | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
+probe | Anvil | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | sleitnick Timer | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer (no drift) | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 4; 9
 probe | set-timeout | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
@@ -765,8 +765,8 @@ time | by hand: Heartbeat | a frame, 2,000 once-timers waiting | 868.0870 us
 time | by hand: Heartbeat | a frame, 2,000 repeats waiting | 838.4980 us
 time | by hand: the usual way | a frame, 2,000 once-timers waiting | -0.1200 us
 time | by hand: the usual way | a frame, 2,000 repeats waiting | 0.0700 us
-time | Rivet | a frame, 2,000 once-timers waiting | -0.1400 us
-time | Rivet | a frame, 2,000 repeats waiting | -0.1500 us
+time | Anvil | a frame, 2,000 once-timers waiting | -0.1400 us
+time | Anvil | a frame, 2,000 repeats waiting | -0.1500 us
 time | sleitnick Timer | a frame, 2,000 repeats waiting | 682.2800 us
 time | sleitnick Timer (no drift) | a frame, 2,000 repeats waiting | 699.3500 us
 time | set-timeout | a frame, 2,000 once-timers waiting | 815.4880 us
@@ -796,8 +796,8 @@ time | by hand: Heartbeat | once: start and cancel | 1.1731 us
 time | by hand: Heartbeat | a repeat: start and cancel | 1.0847 us
 time | by hand: the usual way | once: start and cancel | 2.0066 us
 time | by hand: the usual way | a repeat: start and cancel | 2.6849 us
-time | Rivet | once: start and cancel | 4.1987 us
-time | Rivet | a repeat: start and cancel | 4.8998 us
+time | Anvil | once: start and cancel | 4.1987 us
+time | Anvil | a repeat: start and cancel | 4.8998 us
 time | sleitnick Timer | a repeat: start and cancel | 3.1367 us
 time | sleitnick Timer (no drift) | a repeat: start and cancel | 3.0999 us
 time | set-timeout | once: start and cancel | 1.3782 us
@@ -846,9 +846,9 @@ time | DateTime.now() | a read | 0.2621 us
 probe | workspace:GetServerTimeNow() | the clock minus the server's | 0.000 s
 probe | workspace:GetServerTimeNow() | its smallest step, over 20,000 reads in a row | 0.95 us
 time | workspace:GetServerTimeNow() | a read | 0.1919 us
-probe | Rivet | the clock minus the server's | 0.000 s
-probe | Rivet | its smallest step, over 20,000 reads in a row | 0.95 us
-time | Rivet | a read | 0.1932 us
+probe | Anvil | the clock minus the server's | 0.000 s
+probe | Anvil | its smallest step, over 20,000 reads in a row | 0.95 us
+time | Anvil | a read | 0.1932 us
 probe | zycore | the clock minus the server's | 0.000 s
 probe | zycore | its smallest step, over 20,000 reads in a row | 0.95 us
 time | zycore | a read | 0.2013 us
@@ -870,7 +870,7 @@ probe | tick() | after a task.wait(0.5), it moved, and os.clock() moved | 1.50 s
 probe | os.time() | after a task.wait(0.5), it moved, and os.clock() moved | 2.00 s, 1.49 s
 probe | DateTime.now() | after a task.wait(0.5), it moved, and os.clock() moved | 1.35 s, 1.35 s
 probe | workspace:GetServerTimeNow() | after a task.wait(0.5), it moved, and os.clock() moved | 1.25 s, 1.25 s
-probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 1.15 s, 1.15 s
+probe | Anvil | after a task.wait(0.5), it moved, and os.clock() moved | 1.15 s, 1.15 s
 probe | zycore | after a task.wait(0.5), it moved, and os.clock() moved | 1.05 s, 1.05 s
 probe | Nevermore | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 1.00 s
 probe | atlas Time | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 0.87 s
@@ -881,8 +881,8 @@ probe | by hand: task | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 9
 time | by hand: task | the clock as text | 0.3903 us
 probe | by hand: the usual way | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "2:59", "2:59", "1:00", "0:59", "0:00", "0:00", "-1:59", "62:05", "1501:01"
 time | by hand: the usual way | the clock as text | 0.3822 us
-probe | Rivet | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
-time | Rivet | the clock as text | 0.4918 us
+probe | Anvil | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
+time | Anvil | the clock as text | 0.4918 us
 probe | zycore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "02:59", "02:59", "00:59", "00:59", "00:00", "00:00", "-1:59", "62:05", "1501:00"
 time | zycore | the clock as text | 0.6594 us
 probe | Nevermore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "2:59", "60", "59", "0", "0", "0", "1:02:05", "25:01:01"
@@ -893,13 +893,13 @@ probe | timespan | its README's example, TimeSpan.fromSeconds(65.5).toString("%{
 trace | all | text | 4.2 s
 probe | by hand: task | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | by hand: the usual way | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
-probe | Rivet | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
+probe | Anvil | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | set-timeout | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 1 ran; at 1.2 s held
 probe | Nevermore | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | hammer interval | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | 0 ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 time | by hand: task | a press of a cooldown | 0.0578 us
 time | by hand: the usual way | a press of a cooldown | 0.0151 us
-time | Rivet | a press of a cooldown | 0.1892 us
+time | Anvil | a press of a cooldown | 0.1892 us
 time | set-timeout | a press of a cooldown | 0.2052 us
 time | Nevermore | a press of a cooldown | 0.1517 us
 time | hammer interval | a press of a cooldown | 0.0904 us
@@ -931,15 +931,15 @@ probe | by hand: the usual way | a repeat cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled after it ran | nothing
 probe | by hand: the usual way | once with 0 seconds ran | after 1 Heartbeat(s)
-probe | Rivet | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
-probe | Rivet | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Rivet /   at main.rivet:21 /   in the `spawn` at main.rivet:18
-probe | Rivet | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
-probe | Rivet | every 0.1 s, cancelled in its first callback: the cancel | nothing
-probe | Rivet | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
-probe | Rivet | a repeat cancelled twice | nothing
-probe | Rivet | once, cancelled twice | nothing
-probe | Rivet | once, cancelled after it ran | nothing
-probe | Rivet | once with 0 seconds ran | after 1 Heartbeat(s)
+probe | Anvil | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
+probe | Anvil | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Anvil /   at main.av:21 /   in the `spawn` at main.av:18
+probe | Anvil | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
+probe | Anvil | every 0.1 s, cancelled in its first callback: the cancel | nothing
+probe | Anvil | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
+probe | Anvil | a repeat cancelled twice | nothing
+probe | Anvil | once, cancelled twice | nothing
+probe | Anvil | once, cancelled after it ran | nothing
+probe | Anvil | once with 0 seconds ran | after 1 Heartbeat(s)
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 5
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: the output | 10 line(s) name it; the first, MessageError: TaskScript:25950: clock stop in sleitnick Timer (no drift) /     Stack Begin /     Script 'TaskScript', Line 25950 /     Script 'TaskScr...
 probe | sleitnick Timer | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
@@ -1052,10 +1052,10 @@ probe | by hand: the usual way | once, 200 timers of 0.05 s to 1 s: ran | 200; o
 time | by hand: the usual way | once: late, the least | 219.3537 us
 time | by hand: the usual way | once: late, the middle | 8039.1120 us
 time | by hand: the usual way | once: late, the most | 17205.7727 us
-probe | Rivet | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
-time | Rivet | once: late, the least | 235.6100 us
-time | Rivet | once: late, the middle | 8559.5320 us
-time | Rivet | once: late, the most | 17033.0405 us
+probe | Anvil | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
+time | Anvil | once: late, the least | 235.6100 us
+time | Anvil | once: late, the middle | 8559.5320 us
+time | Anvil | once: late, the most | 17033.0405 us
 probe | set-timeout | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
 time | set-timeout | once: late, the least | -21072.4801 us
 time | set-timeout | once: late, the middle | -11446.5973 us
@@ -1107,9 +1107,9 @@ time | by hand: Heartbeat | repeat: the 40th, late (the drift) | 15775.4030 us
 probe | by hand: the usual way | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
 time | by hand: the usual way | repeat: the 1st, late | 16096.8279 us
 time | by hand: the usual way | repeat: the 40th, late (the drift) | 615672.4979 us
-probe | Rivet | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
-time | Rivet | repeat: the 1st, late | 16089.0879 us
-time | Rivet | repeat: the 40th, late (the drift) | 615666.1679 us
+probe | Anvil | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
+time | Anvil | repeat: the 1st, late | 16089.0879 us
+time | Anvil | repeat: the 40th, late (the drift) | 615666.1679 us
 probe | sleitnick Timer | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
 time | sleitnick Timer | repeat: the 1st, late | 16171.0479 us
 probe | sleitnick Timer (no drift) | every 0.25 s: ran, in the first 10.1 s (40 due) | 40
@@ -1147,9 +1147,9 @@ time | by hand: Heartbeat | count down: a second shown late, the most | 16279.08
 probe | by hand: the usual way | a count down from 5: shown | 5 4 3 2 1 0
 time | by hand: the usual way | count down: a second shown late, the least | 1.7401 us
 time | by hand: the usual way | count down: a second shown late, the most | 82560.8260 us
-probe | Rivet | a count down from 5: shown | 5 4 3 2 1 0
-time | Rivet | count down: a second shown late, the least | 3.8800 us
-time | Rivet | count down: a second shown late, the most | 82547.1570 us
+probe | Anvil | a count down from 5: shown | 5 4 3 2 1 0
+time | Anvil | count down: a second shown late, the least | 3.8800 us
+time | Anvil | count down: a second shown late, the most | 82547.1570 us
 probe | set-timeout | a count down from 5: shown | 5 4 3 2 1 0
 time | set-timeout | count down: a second shown late, the least | 20.6199 us
 time | set-timeout | count down: a second shown late, the most | 82585.5660 us
@@ -1160,7 +1160,7 @@ trace | all | repeat and count down | 21.1 s
 probe | by hand: task | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: Heartbeat | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: the usual way | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
-probe | Rivet | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
+probe | Anvil | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer (no drift) | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 4; 9
 probe | set-timeout | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
@@ -1180,8 +1180,8 @@ time | by hand: Heartbeat | a frame, 2,000 once-timers waiting | 1250.7880 us
 time | by hand: Heartbeat | a frame, 2,000 repeats waiting | 1209.7789 us
 time | by hand: the usual way | a frame, 2,000 once-timers waiting | -0.1200 us
 time | by hand: the usual way | a frame, 2,000 repeats waiting | -0.1300 us
-time | Rivet | a frame, 2,000 once-timers waiting | 0.0200 us
-time | Rivet | a frame, 2,000 repeats waiting | 0.0700 us
+time | Anvil | a frame, 2,000 once-timers waiting | 0.0200 us
+time | Anvil | a frame, 2,000 repeats waiting | 0.0700 us
 time | sleitnick Timer | a frame, 2,000 repeats waiting | 1288.4679 us
 time | sleitnick Timer (no drift) | a frame, 2,000 repeats waiting | 1112.4100 us
 time | set-timeout | a frame, 2,000 once-timers waiting | 1129.3599 us
@@ -1211,8 +1211,8 @@ time | by hand: Heartbeat | once: start and cancel | 1.2627 us
 time | by hand: Heartbeat | a repeat: start and cancel | 1.1710 us
 time | by hand: the usual way | once: start and cancel | 1.8714 us
 time | by hand: the usual way | a repeat: start and cancel | 2.2292 us
-time | Rivet | once: start and cancel | 3.6612 us
-time | Rivet | a repeat: start and cancel | 5.6547 us
+time | Anvil | once: start and cancel | 3.6612 us
+time | Anvil | a repeat: start and cancel | 5.6547 us
 time | sleitnick Timer | a repeat: start and cancel | 3.4293 us
 time | sleitnick Timer (no drift) | a repeat: start and cancel | 3.8993 us
 time | set-timeout | once: start and cancel | 1.3649 us
@@ -1261,9 +1261,9 @@ time | DateTime.now() | a read | 0.2699 us
 probe | workspace:GetServerTimeNow() | the clock minus the server's | 0.000 s
 probe | workspace:GetServerTimeNow() | its smallest step, over 20,000 reads in a row | 0.95 us
 time | workspace:GetServerTimeNow() | a read | 0.1824 us
-probe | Rivet | the clock minus the server's | 0.000 s
-probe | Rivet | its smallest step, over 20,000 reads in a row | 0.95 us
-time | Rivet | a read | 0.1834 us
+probe | Anvil | the clock minus the server's | 0.000 s
+probe | Anvil | its smallest step, over 20,000 reads in a row | 0.95 us
+time | Anvil | a read | 0.1834 us
 probe | zycore | the clock minus the server's | 0.000 s
 probe | zycore | its smallest step, over 20,000 reads in a row | 0.95 us
 time | zycore | a read | 0.1924 us
@@ -1285,7 +1285,7 @@ probe | tick() | after a task.wait(0.5), it moved, and os.clock() moved | 1.48 s
 probe | os.time() | after a task.wait(0.5), it moved, and os.clock() moved | 2.00 s, 1.48 s
 probe | DateTime.now() | after a task.wait(0.5), it moved, and os.clock() moved | 1.34 s, 1.34 s
 probe | workspace:GetServerTimeNow() | after a task.wait(0.5), it moved, and os.clock() moved | 1.24 s, 1.24 s
-probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 1.14 s, 1.14 s
+probe | Anvil | after a task.wait(0.5), it moved, and os.clock() moved | 1.14 s, 1.14 s
 probe | zycore | after a task.wait(0.5), it moved, and os.clock() moved | 1.04 s, 1.04 s
 probe | Nevermore | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 1.00 s
 probe | atlas Time | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 0.86 s
@@ -1296,8 +1296,8 @@ probe | by hand: task | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 9
 time | by hand: task | the clock as text | 0.3874 us
 probe | by hand: the usual way | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "2:59", "2:59", "1:00", "0:59", "0:00", "0:00", "-1:59", "62:05", "1501:01"
 time | by hand: the usual way | the clock as text | 0.4036 us
-probe | Rivet | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
-time | Rivet | the clock as text | 0.4952 us
+probe | Anvil | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
+time | Anvil | the clock as text | 0.4952 us
 probe | zycore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "02:59", "02:59", "00:59", "00:59", "00:00", "-1:59", "-1:59", "62:05", "1501:01"
 time | zycore | the clock as text | 0.6964 us
 probe | Nevermore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "2:59", "60", "59", "0", "0", "0", "1:02:05", "25:01:01"
@@ -1308,13 +1308,13 @@ probe | timespan | its README's example, TimeSpan.fromSeconds(65.5).toString("%{
 trace | all | text | 4.2 s
 probe | by hand: task | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | by hand: the usual way | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
-probe | Rivet | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
+probe | Anvil | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | set-timeout | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 1 ran; at 1.2 s held
 probe | Nevermore | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | hammer interval | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | 0 ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 time | by hand: task | a press of a cooldown | 0.0590 us
 time | by hand: the usual way | a press of a cooldown | 0.0155 us
-time | Rivet | a press of a cooldown | 0.1995 us
+time | Anvil | a press of a cooldown | 0.1995 us
 time | set-timeout | a press of a cooldown | 0.2235 us
 time | Nevermore | a press of a cooldown | 0.1526 us
 time | hammer interval | a press of a cooldown | 0.0861 us
@@ -1346,15 +1346,15 @@ probe | by hand: the usual way | a repeat cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled after it ran | nothing
 probe | by hand: the usual way | once with 0 seconds ran | after 1 Heartbeat(s)
-probe | Rivet | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
-probe | Rivet | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Rivet /   at main.rivet:21 /   in the `spawn` at main.rivet:18
-probe | Rivet | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
-probe | Rivet | every 0.1 s, cancelled in its first callback: the cancel | nothing
-probe | Rivet | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
-probe | Rivet | a repeat cancelled twice | nothing
-probe | Rivet | once, cancelled twice | nothing
-probe | Rivet | once, cancelled after it ran | nothing
-probe | Rivet | once with 0 seconds ran | after 1 Heartbeat(s)
+probe | Anvil | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
+probe | Anvil | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Anvil /   at main.av:21 /   in the `spawn` at main.av:18
+probe | Anvil | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
+probe | Anvil | every 0.1 s, cancelled in its first callback: the cancel | nothing
+probe | Anvil | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
+probe | Anvil | a repeat cancelled twice | nothing
+probe | Anvil | once, cancelled twice | nothing
+probe | Anvil | once, cancelled after it ran | nothing
+probe | Anvil | once with 0 seconds ran | after 1 Heartbeat(s)
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 5
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: the output | 10 line(s) name it; the first, MessageError: TaskScript:25950: clock stop in sleitnick Timer (no drift) /     Stack Begin /     Script 'TaskScript', Line 25950 /     Script 'TaskScr...
 probe | sleitnick Timer | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
@@ -1467,10 +1467,10 @@ probe | by hand: the usual way | once, 200 timers of 0.05 s to 1 s: ran | 200; o
 time | by hand: the usual way | once: late, the least | 418.7535 us
 time | by hand: the usual way | once: late, the middle | 8353.4032 us
 time | by hand: the usual way | once: late, the most | 17074.4006 us
-probe | Rivet | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
-time | Rivet | once: late, the least | 204.4425 us
-time | Rivet | once: late, the middle | 8125.1918 us
-time | Rivet | once: late, the most | 16722.0151 us
+probe | Anvil | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
+time | Anvil | once: late, the least | 204.4425 us
+time | Anvil | once: late, the middle | 8125.1918 us
+time | Anvil | once: late, the most | 16722.0151 us
 probe | set-timeout | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
 time | set-timeout | once: late, the least | -20304.2310 us
 time | set-timeout | once: late, the middle | -10750.6024 us
@@ -1522,9 +1522,9 @@ time | by hand: Heartbeat | repeat: the 40th, late (the drift) | 15791.4902 us
 probe | by hand: the usual way | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
 time | by hand: the usual way | repeat: the 1st, late | 16130.1419 us
 time | by hand: the usual way | repeat: the 40th, late (the drift) | 599029.5899 us
-probe | Rivet | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
-time | Rivet | repeat: the 1st, late | 16125.0620 us
-time | Rivet | repeat: the 40th, late (the drift) | 615695.2931 us
+probe | Anvil | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
+time | Anvil | repeat: the 1st, late | 16125.0620 us
+time | Anvil | repeat: the 40th, late (the drift) | 615695.2931 us
 probe | sleitnick Timer | every 0.25 s: ran, in the first 10.1 s (40 due) | 37
 time | sleitnick Timer | repeat: the 1st, late | 16222.9820 us
 probe | sleitnick Timer (no drift) | every 0.25 s: ran, in the first 10.1 s (40 due) | 40
@@ -1558,9 +1558,9 @@ time | by hand: Heartbeat | count down: a second shown late, the most | 16271.67
 probe | by hand: the usual way | a count down from 5: shown | 5 4 3 2 1 0
 time | by hand: the usual way | count down: a second shown late, the least | 1.1800 us
 time | by hand: the usual way | count down: a second shown late, the most | 82577.8418 us
-probe | Rivet | a count down from 5: shown | 5 4 3 2 1 0
-time | Rivet | count down: a second shown late, the least | 3.7600 us
-time | Rivet | count down: a second shown late, the most | 82565.7728 us
+probe | Anvil | a count down from 5: shown | 5 4 3 2 1 0
+time | Anvil | count down: a second shown late, the least | 3.7600 us
+time | Anvil | count down: a second shown late, the most | 82565.7728 us
 probe | set-timeout | a count down from 5: shown | 5 4 3 2 1 0
 time | set-timeout | count down: a second shown late, the least | 20.8900 us
 time | set-timeout | count down: a second shown late, the most | 82598.7321 us
@@ -1571,7 +1571,7 @@ trace | all | repeat and count down | 21.1 s
 probe | by hand: task | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: Heartbeat | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: the usual way | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
-probe | Rivet | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
+probe | Anvil | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer (no drift) | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 4; 9
 probe | set-timeout | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
@@ -1591,8 +1591,8 @@ time | by hand: Heartbeat | a frame, 2,000 once-timers waiting | 1257.5919 us
 time | by hand: Heartbeat | a frame, 2,000 repeats waiting | 1106.9342 us
 time | by hand: the usual way | a frame, 2,000 once-timers waiting | 0.0400 us
 time | by hand: the usual way | a frame, 2,000 repeats waiting | -0.0799 us
-time | Rivet | a frame, 2,000 once-timers waiting | -0.0598 us
-time | Rivet | a frame, 2,000 repeats waiting | -0.1399 us
+time | Anvil | a frame, 2,000 once-timers waiting | -0.0598 us
+time | Anvil | a frame, 2,000 repeats waiting | -0.1399 us
 time | sleitnick Timer | a frame, 2,000 repeats waiting | 994.5161 us
 time | sleitnick Timer (no drift) | a frame, 2,000 repeats waiting | 983.3660 us
 time | set-timeout | a frame, 2,000 once-timers waiting | 1110.9652 us
@@ -1622,8 +1622,8 @@ time | by hand: Heartbeat | once: start and cancel | 1.0282 us
 time | by hand: Heartbeat | a repeat: start and cancel | 0.8639 us
 time | by hand: the usual way | once: start and cancel | 1.9385 us
 time | by hand: the usual way | a repeat: start and cancel | 1.8772 us
-time | Rivet | once: start and cancel | 5.0461 us
-time | Rivet | a repeat: start and cancel | 5.7427 us
+time | Anvil | once: start and cancel | 5.0461 us
+time | Anvil | a repeat: start and cancel | 5.7427 us
 time | sleitnick Timer | a repeat: start and cancel | 3.4179 us
 time | sleitnick Timer (no drift) | a repeat: start and cancel | 3.2533 us
 time | set-timeout | once: start and cancel | 1.2444 us
@@ -1672,9 +1672,9 @@ time | DateTime.now() | a read | 0.2597 us
 probe | workspace:GetServerTimeNow() | the clock minus the server's | 0.000 s
 probe | workspace:GetServerTimeNow() | its smallest step, over 20,000 reads in a row | 0.95 us
 time | workspace:GetServerTimeNow() | a read | 0.1789 us
-probe | Rivet | the clock minus the server's | 0.000 s
-probe | Rivet | its smallest step, over 20,000 reads in a row | 0.95 us
-time | Rivet | a read | 0.1838 us
+probe | Anvil | the clock minus the server's | 0.000 s
+probe | Anvil | its smallest step, over 20,000 reads in a row | 0.95 us
+time | Anvil | a read | 0.1838 us
 probe | zycore | the clock minus the server's | 0.000 s
 probe | zycore | its smallest step, over 20,000 reads in a row | 0.95 us
 time | zycore | a read | 0.1930 us
@@ -1696,7 +1696,7 @@ probe | tick() | after a task.wait(0.5), it moved, and os.clock() moved | 1.47 s
 probe | os.time() | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 1.47 s
 probe | DateTime.now() | after a task.wait(0.5), it moved, and os.clock() moved | 1.33 s, 1.33 s
 probe | workspace:GetServerTimeNow() | after a task.wait(0.5), it moved, and os.clock() moved | 1.23 s, 1.23 s
-probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 1.13 s, 1.13 s
+probe | Anvil | after a task.wait(0.5), it moved, and os.clock() moved | 1.13 s, 1.13 s
 probe | zycore | after a task.wait(0.5), it moved, and os.clock() moved | 1.03 s, 1.03 s
 probe | Nevermore | after a task.wait(0.5), it moved, and os.clock() moved | 0.99 s, 0.99 s
 probe | atlas Time | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 0.86 s
@@ -1707,8 +1707,8 @@ probe | by hand: task | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 9
 time | by hand: task | the clock as text | 0.3898 us
 probe | by hand: the usual way | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "2:59", "2:59", "0:59", "0:59", "0:00", "0:00", "-1:59", "62:05", "1501:01"
 time | by hand: the usual way | the clock as text | 0.3883 us
-probe | Rivet | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
-time | Rivet | the clock as text | 0.4881 us
+probe | Anvil | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
+time | Anvil | the clock as text | 0.4881 us
 probe | zycore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "02:59", "02:59", "01:00", "00:59", "00:00", "-1:59", "-1:59", "62:05", "1501:01"
 time | zycore | the clock as text | 0.6600 us
 probe | Nevermore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "2:59", "60", "59", "0", "0", "0", "1:02:05", "25:01:01"
@@ -1719,13 +1719,13 @@ probe | timespan | its README's example, TimeSpan.fromSeconds(65.5).toString("%{
 trace | all | text | 4.1 s
 probe | by hand: task | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | by hand: the usual way | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
-probe | Rivet | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
+probe | Anvil | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | set-timeout | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 1 ran; at 1.2 s held
 probe | Nevermore | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | hammer interval | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | 0 ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 time | by hand: task | a press of a cooldown | 0.0585 us
 time | by hand: the usual way | a press of a cooldown | 0.0152 us
-time | Rivet | a press of a cooldown | 0.1888 us
+time | Anvil | a press of a cooldown | 0.1888 us
 time | set-timeout | a press of a cooldown | 0.2093 us
 time | Nevermore | a press of a cooldown | 0.1469 us
 time | hammer interval | a press of a cooldown | 0.0864 us
@@ -1757,15 +1757,15 @@ probe | by hand: the usual way | a repeat cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled after it ran | nothing
 probe | by hand: the usual way | once with 0 seconds ran | after 1 Heartbeat(s)
-probe | Rivet | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
-probe | Rivet | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Rivet /   at main.rivet:21 /   in the `spawn` at main.rivet:18
-probe | Rivet | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
-probe | Rivet | every 0.1 s, cancelled in its first callback: the cancel | nothing
-probe | Rivet | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
-probe | Rivet | a repeat cancelled twice | nothing
-probe | Rivet | once, cancelled twice | nothing
-probe | Rivet | once, cancelled after it ran | nothing
-probe | Rivet | once with 0 seconds ran | after 1 Heartbeat(s)
+probe | Anvil | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
+probe | Anvil | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Anvil /   at main.av:21 /   in the `spawn` at main.av:18
+probe | Anvil | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
+probe | Anvil | every 0.1 s, cancelled in its first callback: the cancel | nothing
+probe | Anvil | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
+probe | Anvil | a repeat cancelled twice | nothing
+probe | Anvil | once, cancelled twice | nothing
+probe | Anvil | once, cancelled after it ran | nothing
+probe | Anvil | once with 0 seconds ran | after 1 Heartbeat(s)
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 4
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: the output | 9 line(s) name it; the first, MessageError: TaskScript:25950: clock stop in sleitnick Timer (no drift) /     Stack Begin /     Script 'TaskScript', Line 25950 /     Script 'TaskScr...
 probe | sleitnick Timer | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
@@ -1878,10 +1878,10 @@ probe | by hand: the usual way | once, 200 timers of 0.05 s to 1 s: ran | 200; o
 time | by hand: the usual way | once: late, the least | 187.4458 us
 time | by hand: the usual way | once: late, the middle | 8177.3465 us
 time | by hand: the usual way | once: late, the most | 17046.1545 us
-probe | Rivet | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
-time | Rivet | once: late, the least | 164.3521 us
-time | Rivet | once: late, the middle | 8547.1835 us
-time | Rivet | once: late, the most | 17991.4820 us
+probe | Anvil | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
+time | Anvil | once: late, the least | 164.3521 us
+time | Anvil | once: late, the middle | 8547.1835 us
+time | Anvil | once: late, the most | 17991.4820 us
 probe | set-timeout | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
 time | set-timeout | once: late, the least | -20674.8310 us
 time | set-timeout | once: late, the middle | -10910.8830 us
@@ -1933,9 +1933,9 @@ time | by hand: Heartbeat | repeat: the 40th, late (the drift) | 972.9140 us
 probe | by hand: the usual way | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
 time | by hand: the usual way | repeat: the 1st, late | 15992.7481 us
 time | by hand: the usual way | repeat: the 40th, late (the drift) | 582220.9700 us
-probe | Rivet | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
-time | Rivet | repeat: the 1st, late | 15966.6790 us
-time | Rivet | repeat: the 40th, late (the drift) | 582197.6110 us
+probe | Anvil | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
+time | Anvil | repeat: the 1st, late | 15966.6790 us
+time | Anvil | repeat: the 40th, late (the drift) | 582197.6110 us
 probe | sleitnick Timer | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
 time | sleitnick Timer | repeat: the 1st, late | 16055.1278 us
 time | sleitnick Timer | repeat: the 40th, late (the drift) | 548954.7660 us
@@ -1971,9 +1971,9 @@ time | by hand: Heartbeat | count down: a second shown late, the most | 16112.46
 probe | by hand: the usual way | a count down from 5: shown | 5 4 3 2 1 0
 time | by hand: the usual way | count down: a second shown late, the least | 1.4901 us
 time | by hand: the usual way | count down: a second shown late, the most | 82435.1381 us
-probe | Rivet | a count down from 5: shown | 5 4 3 2 1 0
-time | Rivet | count down: a second shown late, the least | 3.5199 us
-time | Rivet | count down: a second shown late, the most | 82422.0879 us
+probe | Anvil | a count down from 5: shown | 5 4 3 2 1 0
+time | Anvil | count down: a second shown late, the least | 3.5199 us
+time | Anvil | count down: a second shown late, the most | 82422.0879 us
 probe | set-timeout | a count down from 5: shown | 5 4 3 2 1 0
 time | set-timeout | count down: a second shown late, the least | 32.2291 us
 time | set-timeout | count down: a second shown late, the most | 82440.0070 us
@@ -1984,7 +1984,7 @@ trace | all | repeat and count down | 21.0 s
 probe | by hand: task | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: Heartbeat | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: the usual way | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
-probe | Rivet | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
+probe | Anvil | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer (no drift) | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 4; 9
 probe | set-timeout | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
@@ -2004,8 +2004,8 @@ time | by hand: Heartbeat | a frame, 2,000 once-timers waiting | 1221.8172 us
 time | by hand: Heartbeat | a frame, 2,000 repeats waiting | 986.2701 us
 time | by hand: the usual way | a frame, 2,000 once-timers waiting | 0.0100 us
 time | by hand: the usual way | a frame, 2,000 repeats waiting | 0.2801 us
-time | Rivet | a frame, 2,000 once-timers waiting | 0.0400 us
-time | Rivet | a frame, 2,000 repeats waiting | 0.1001 us
+time | Anvil | a frame, 2,000 once-timers waiting | 0.0400 us
+time | Anvil | a frame, 2,000 repeats waiting | 0.1001 us
 time | sleitnick Timer | a frame, 2,000 repeats waiting | 1117.6981 us
 time | sleitnick Timer (no drift) | a frame, 2,000 repeats waiting | 948.5902 us
 time | set-timeout | a frame, 2,000 once-timers waiting | 1176.4471 us
@@ -2035,8 +2035,8 @@ time | by hand: Heartbeat | once: start and cancel | 1.1511 us
 time | by hand: Heartbeat | a repeat: start and cancel | 1.0921 us
 time | by hand: the usual way | once: start and cancel | 2.6497 us
 time | by hand: the usual way | a repeat: start and cancel | 2.9259 us
-time | Rivet | once: start and cancel | 4.4630 us
-time | Rivet | a repeat: start and cancel | 5.0613 us
+time | Anvil | once: start and cancel | 4.4630 us
+time | Anvil | a repeat: start and cancel | 5.0613 us
 time | sleitnick Timer | a repeat: start and cancel | 3.3792 us
 time | sleitnick Timer (no drift) | a repeat: start and cancel | 3.3995 us
 time | set-timeout | once: start and cancel | 1.3393 us
@@ -2085,9 +2085,9 @@ time | DateTime.now() | a read | 0.2556 us
 probe | workspace:GetServerTimeNow() | the clock minus the server's | 0.000 s
 probe | workspace:GetServerTimeNow() | its smallest step, over 20,000 reads in a row | 0.95 us
 time | workspace:GetServerTimeNow() | a read | 0.1826 us
-probe | Rivet | the clock minus the server's | 0.000 s
-probe | Rivet | its smallest step, over 20,000 reads in a row | 0.95 us
-time | Rivet | a read | 0.2023 us
+probe | Anvil | the clock minus the server's | 0.000 s
+probe | Anvil | its smallest step, over 20,000 reads in a row | 0.95 us
+time | Anvil | a read | 0.2023 us
 probe | zycore | the clock minus the server's | 0.000 s
 probe | zycore | its smallest step, over 20,000 reads in a row | 0.95 us
 time | zycore | a read | 0.2048 us
@@ -2109,7 +2109,7 @@ probe | tick() | after a task.wait(0.5), it moved, and os.clock() moved | 1.49 s
 probe | os.time() | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 1.48 s
 probe | DateTime.now() | after a task.wait(0.5), it moved, and os.clock() moved | 1.35 s, 1.35 s
 probe | workspace:GetServerTimeNow() | after a task.wait(0.5), it moved, and os.clock() moved | 1.25 s, 1.25 s
-probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 1.14 s, 1.14 s
+probe | Anvil | after a task.wait(0.5), it moved, and os.clock() moved | 1.14 s, 1.14 s
 probe | zycore | after a task.wait(0.5), it moved, and os.clock() moved | 1.04 s, 1.04 s
 probe | Nevermore | after a task.wait(0.5), it moved, and os.clock() moved | 0.99 s, 0.99 s
 probe | atlas Time | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 0.87 s
@@ -2120,8 +2120,8 @@ probe | by hand: task | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 9
 time | by hand: task | the clock as text | 0.3944 us
 probe | by hand: the usual way | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "2:59", "2:59", "1:00", "0:59", "0:00", "0:00", "-1:59", "62:05", "1501:01"
 time | by hand: the usual way | the clock as text | 0.3791 us
-probe | Rivet | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
-time | Rivet | the clock as text | 0.4845 us
+probe | Anvil | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
+time | Anvil | the clock as text | 0.4845 us
 probe | zycore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "02:59", "02:59", "01:00", "00:59", "00:00", "00:00", "-1:59", "62:05", "1501:01"
 time | zycore | the clock as text | 0.6608 us
 probe | Nevermore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "2:59", "60", "59", "0", "0", "0", "1:02:05", "25:01:01"
@@ -2132,13 +2132,13 @@ probe | timespan | its README's example, TimeSpan.fromSeconds(65.5).toString("%{
 trace | all | text | 4.1 s
 probe | by hand: task | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | by hand: the usual way | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
-probe | Rivet | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
+probe | Anvil | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | set-timeout | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 1 ran; at 1.2 s held
 probe | Nevermore | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | hammer interval | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | 0 ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 time | by hand: task | a press of a cooldown | 0.0609 us
 time | by hand: the usual way | a press of a cooldown | 0.0156 us
-time | Rivet | a press of a cooldown | 0.2062 us
+time | Anvil | a press of a cooldown | 0.2062 us
 time | set-timeout | a press of a cooldown | 0.2268 us
 time | Nevermore | a press of a cooldown | 0.1545 us
 time | hammer interval | a press of a cooldown | 0.0874 us
@@ -2170,15 +2170,15 @@ probe | by hand: the usual way | a repeat cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled after it ran | nothing
 probe | by hand: the usual way | once with 0 seconds ran | after 1 Heartbeat(s)
-probe | Rivet | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
-probe | Rivet | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Rivet /   at main.rivet:21 /   in the `spawn` at main.rivet:18
-probe | Rivet | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
-probe | Rivet | every 0.1 s, cancelled in its first callback: the cancel | nothing
-probe | Rivet | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
-probe | Rivet | a repeat cancelled twice | nothing
-probe | Rivet | once, cancelled twice | nothing
-probe | Rivet | once, cancelled after it ran | nothing
-probe | Rivet | once with 0 seconds ran | after 1 Heartbeat(s)
+probe | Anvil | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
+probe | Anvil | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Anvil /   at main.av:21 /   in the `spawn` at main.av:18
+probe | Anvil | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
+probe | Anvil | every 0.1 s, cancelled in its first callback: the cancel | nothing
+probe | Anvil | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
+probe | Anvil | a repeat cancelled twice | nothing
+probe | Anvil | once, cancelled twice | nothing
+probe | Anvil | once, cancelled after it ran | nothing
+probe | Anvil | once with 0 seconds ran | after 1 Heartbeat(s)
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 4
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: the output | 9 line(s) name it; the first, MessageError: TaskScript:25950: clock stop in sleitnick Timer (no drift) /     Stack Begin /     Script 'TaskScript', Line 25950 /     Script 'TaskScr...
 probe | sleitnick Timer | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
@@ -2291,10 +2291,10 @@ probe | by hand: the usual way | once, 200 timers of 0.05 s to 1 s: ran | 200; o
 time | by hand: the usual way | once: late, the least | 276.6749 us
 time | by hand: the usual way | once: late, the middle | 8179.0658 us
 time | by hand: the usual way | once: late, the most | 16359.3094 us
-probe | Rivet | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
-time | Rivet | once: late, the least | 138.1820 us
-time | Rivet | once: late, the middle | 8400.8740 us
-time | Rivet | once: late, the most | 17857.3637 us
+probe | Anvil | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
+time | Anvil | once: late, the least | 138.1820 us
+time | Anvil | once: late, the middle | 8400.8740 us
+time | Anvil | once: late, the most | 17857.3637 us
 probe | set-timeout | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
 time | set-timeout | once: late, the least | -20463.1630 us
 time | set-timeout | once: late, the middle | -10911.0844 us
@@ -2346,9 +2346,9 @@ time | by hand: Heartbeat | repeat: the 40th, late (the drift) | 15769.2709 us
 probe | by hand: the usual way | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
 time | by hand: the usual way | repeat: the 1st, late | 16075.4700 us
 time | by hand: the usual way | repeat: the 40th, late (the drift) | 548982.5719 us
-probe | Rivet | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
-time | Rivet | repeat: the 1st, late | 16066.5601 us
-time | Rivet | repeat: the 40th, late (the drift) | 548977.4820 us
+probe | Anvil | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
+time | Anvil | repeat: the 1st, late | 16066.5601 us
+time | Anvil | repeat: the 40th, late (the drift) | 548977.4820 us
 probe | sleitnick Timer | every 0.25 s: ran, in the first 10.1 s (40 due) | 37
 time | sleitnick Timer | repeat: the 1st, late | 16152.7100 us
 probe | sleitnick Timer (no drift) | every 0.25 s: ran, in the first 10.1 s (40 due) | 40
@@ -2383,9 +2383,9 @@ time | by hand: Heartbeat | count down: a second shown late, the most | 16160.03
 probe | by hand: the usual way | a count down from 5: shown | 5 4 3 2 1 0
 time | by hand: the usual way | count down: a second shown late, the least | 2.0501 us
 time | by hand: the usual way | count down: a second shown late, the most | 65901.5920 us
-probe | Rivet | a count down from 5: shown | 5 4 3 2 1 0
-time | Rivet | count down: a second shown late, the least | 4.8600 us
-time | Rivet | count down: a second shown late, the most | 65883.2520 us
+probe | Anvil | a count down from 5: shown | 5 4 3 2 1 0
+time | Anvil | count down: a second shown late, the least | 4.8600 us
+time | Anvil | count down: a second shown late, the most | 65883.2520 us
 probe | set-timeout | a count down from 5: shown | 5 4 3 2 1 0
 time | set-timeout | count down: a second shown late, the least | 20.1100 us
 time | set-timeout | count down: a second shown late, the most | 83487.8291 us
@@ -2396,7 +2396,7 @@ trace | all | repeat and count down | 21.0 s
 probe | by hand: task | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: Heartbeat | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: the usual way | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
-probe | Rivet | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
+probe | Anvil | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer (no drift) | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 4; 9
 probe | set-timeout | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
@@ -2416,8 +2416,8 @@ time | by hand: Heartbeat | a frame, 2,000 once-timers waiting | 1182.8790 us
 time | by hand: Heartbeat | a frame, 2,000 repeats waiting | 1008.7409 us
 time | by hand: the usual way | a frame, 2,000 once-timers waiting | -0.2900 us
 time | by hand: the usual way | a frame, 2,000 repeats waiting | -0.3701 us
-time | Rivet | a frame, 2,000 once-timers waiting | -0.1300 us
-time | Rivet | a frame, 2,000 repeats waiting | -0.2300 us
+time | Anvil | a frame, 2,000 once-timers waiting | -0.1300 us
+time | Anvil | a frame, 2,000 repeats waiting | -0.2300 us
 time | sleitnick Timer | a frame, 2,000 repeats waiting | 901.4329 us
 time | sleitnick Timer (no drift) | a frame, 2,000 repeats waiting | 993.5510 us
 time | set-timeout | a frame, 2,000 once-timers waiting | 1159.7100 us
@@ -2447,8 +2447,8 @@ time | by hand: Heartbeat | once: start and cancel | 1.2700 us
 time | by hand: Heartbeat | a repeat: start and cancel | 1.0790 us
 time | by hand: the usual way | once: start and cancel | 1.8575 us
 time | by hand: the usual way | a repeat: start and cancel | 2.6968 us
-time | Rivet | once: start and cancel | 4.6136 us
-time | Rivet | a repeat: start and cancel | 4.4913 us
+time | Anvil | once: start and cancel | 4.6136 us
+time | Anvil | a repeat: start and cancel | 4.4913 us
 time | sleitnick Timer | a repeat: start and cancel | 3.0949 us
 time | sleitnick Timer (no drift) | a repeat: start and cancel | 3.4700 us
 time | set-timeout | once: start and cancel | 1.3275 us
@@ -2497,9 +2497,9 @@ time | DateTime.now() | a read | 0.2691 us
 probe | workspace:GetServerTimeNow() | the clock minus the server's | 0.000 s
 probe | workspace:GetServerTimeNow() | its smallest step, over 20,000 reads in a row | 0.95 us
 time | workspace:GetServerTimeNow() | a read | 0.1781 us
-probe | Rivet | the clock minus the server's | 0.000 s
-probe | Rivet | its smallest step, over 20,000 reads in a row | 0.95 us
-time | Rivet | a read | 0.1801 us
+probe | Anvil | the clock minus the server's | 0.000 s
+probe | Anvil | its smallest step, over 20,000 reads in a row | 0.95 us
+time | Anvil | a read | 0.1801 us
 probe | zycore | the clock minus the server's | 0.000 s
 probe | zycore | its smallest step, over 20,000 reads in a row | 0.95 us
 time | zycore | a read | 0.1999 us
@@ -2521,7 +2521,7 @@ probe | tick() | after a task.wait(0.5), it moved, and os.clock() moved | 1.50 s
 probe | os.time() | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 1.50 s
 probe | DateTime.now() | after a task.wait(0.5), it moved, and os.clock() moved | 1.36 s, 1.36 s
 probe | workspace:GetServerTimeNow() | after a task.wait(0.5), it moved, and os.clock() moved | 1.26 s, 1.26 s
-probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 1.17 s, 1.17 s
+probe | Anvil | after a task.wait(0.5), it moved, and os.clock() moved | 1.17 s, 1.17 s
 probe | zycore | after a task.wait(0.5), it moved, and os.clock() moved | 1.06 s, 1.06 s
 probe | Nevermore | after a task.wait(0.5), it moved, and os.clock() moved | 1.02 s, 1.02 s
 probe | atlas Time | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 0.88 s
@@ -2532,8 +2532,8 @@ probe | by hand: task | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 9
 time | by hand: task | the clock as text | 0.3891 us
 probe | by hand: the usual way | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "2:59", "2:59", "1:00", "0:59", "0:00", "-1:59", "-1:59", "62:05", "1501:01"
 time | by hand: the usual way | the clock as text | 0.3916 us
-probe | Rivet | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
-time | Rivet | the clock as text | 0.4964 us
+probe | Anvil | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
+time | Anvil | the clock as text | 0.4964 us
 probe | zycore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "02:59", "02:59", "01:00", "00:59", "00:00", "00:00", "-1:59", "62:04", "1501:01"
 time | zycore | the clock as text | 0.6640 us
 probe | Nevermore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "2:59", "60", "59", "0", "0", "0", "1:02:05", "25:01:01"
@@ -2544,13 +2544,13 @@ probe | timespan | its README's example, TimeSpan.fromSeconds(65.5).toString("%{
 trace | all | text | 4.1 s
 probe | by hand: task | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | by hand: the usual way | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
-probe | Rivet | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
+probe | Anvil | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | set-timeout | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 1 ran; at 1.2 s held
 probe | Nevermore | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | hammer interval | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | 0 ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 time | by hand: task | a press of a cooldown | 0.0621 us
 time | by hand: the usual way | a press of a cooldown | 0.0153 us
-time | Rivet | a press of a cooldown | 0.1947 us
+time | Anvil | a press of a cooldown | 0.1947 us
 time | set-timeout | a press of a cooldown | 0.2198 us
 time | Nevermore | a press of a cooldown | 0.1509 us
 time | hammer interval | a press of a cooldown | 0.0940 us
@@ -2582,15 +2582,15 @@ probe | by hand: the usual way | a repeat cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled after it ran | nothing
 probe | by hand: the usual way | once with 0 seconds ran | after 1 Heartbeat(s)
-probe | Rivet | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
-probe | Rivet | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Rivet /   at main.rivet:21 /   in the `spawn` at main.rivet:18
-probe | Rivet | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
-probe | Rivet | every 0.1 s, cancelled in its first callback: the cancel | nothing
-probe | Rivet | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
-probe | Rivet | a repeat cancelled twice | nothing
-probe | Rivet | once, cancelled twice | nothing
-probe | Rivet | once, cancelled after it ran | nothing
-probe | Rivet | once with 0 seconds ran | after 1 Heartbeat(s)
+probe | Anvil | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
+probe | Anvil | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Anvil /   at main.av:21 /   in the `spawn` at main.av:18
+probe | Anvil | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
+probe | Anvil | every 0.1 s, cancelled in its first callback: the cancel | nothing
+probe | Anvil | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
+probe | Anvil | a repeat cancelled twice | nothing
+probe | Anvil | once, cancelled twice | nothing
+probe | Anvil | once, cancelled after it ran | nothing
+probe | Anvil | once with 0 seconds ran | after 1 Heartbeat(s)
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 4
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: the output | 9 line(s) name it; the first, MessageError: TaskScript:25950: clock stop in sleitnick Timer (no drift) /     Stack Begin /     Script 'TaskScript', Line 25950 /     Script 'TaskScr...
 probe | sleitnick Timer | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
@@ -2703,10 +2703,10 @@ probe | by hand: the usual way | once, 200 timers of 0.05 s to 1 s: ran | 200; o
 time | by hand: the usual way | once: late, the least | 202.9040 us
 time | by hand: the usual way | once: late, the middle | 8038.6337 us
 time | by hand: the usual way | once: late, the most | 17100.5748 us
-probe | Rivet | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
-time | Rivet | once: late, the least | 298.9107 us
-time | Rivet | once: late, the middle | 8638.9574 us
-time | Rivet | once: late, the most | 17893.5859 us
+probe | Anvil | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
+time | Anvil | once: late, the least | 298.9107 us
+time | Anvil | once: late, the middle | 8638.9574 us
+time | Anvil | once: late, the most | 17893.5859 us
 probe | set-timeout | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
 time | set-timeout | once: late, the least | -20892.1151 us
 time | set-timeout | once: late, the middle | -11212.1650 us
@@ -2758,9 +2758,9 @@ time | by hand: Heartbeat | repeat: the 40th, late (the drift) | 15692.5970 us
 probe | by hand: the usual way | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
 time | by hand: the usual way | repeat: the 1st, late | 15973.5870 us
 time | by hand: the usual way | repeat: the 40th, late (the drift) | 548950.7380 us
-probe | Rivet | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
-time | Rivet | repeat: the 1st, late | 15963.7870 us
-time | Rivet | repeat: the 40th, late (the drift) | 548942.7680 us
+probe | Anvil | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
+time | Anvil | repeat: the 1st, late | 15963.7870 us
+time | Anvil | repeat: the 40th, late (the drift) | 548942.7680 us
 probe | sleitnick Timer | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
 time | sleitnick Timer | repeat: the 1st, late | 16038.7660 us
 time | sleitnick Timer | repeat: the 40th, late (the drift) | 548975.5070 us
@@ -2799,9 +2799,9 @@ time | by hand: Heartbeat | count down: a second shown late, the most | 16197.92
 probe | by hand: the usual way | a count down from 5: shown | 5 4 3 2 1 0
 time | by hand: the usual way | count down: a second shown late, the least | 2.2400 us
 time | by hand: the usual way | count down: a second shown late, the most | 82481.2640 us
-probe | Rivet | a count down from 5: shown | 5 4 3 2 1 0
-time | Rivet | count down: a second shown late, the least | 4.9200 us
-time | Rivet | count down: a second shown late, the most | 82465.7540 us
+probe | Anvil | a count down from 5: shown | 5 4 3 2 1 0
+time | Anvil | count down: a second shown late, the least | 4.9200 us
+time | Anvil | count down: a second shown late, the most | 82465.7540 us
 probe | set-timeout | a count down from 5: shown | 5 4 3 2 1 0
 time | set-timeout | count down: a second shown late, the least | 21.1390 us
 time | set-timeout | count down: a second shown late, the most | 82532.3830 us
@@ -2812,7 +2812,7 @@ trace | all | repeat and count down | 21.1 s
 probe | by hand: task | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: Heartbeat | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: the usual way | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
-probe | Rivet | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
+probe | Anvil | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | sleitnick Timer | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | sleitnick Timer (no drift) | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 4; 9
 probe | set-timeout | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
@@ -2832,8 +2832,8 @@ time | by hand: Heartbeat | a frame, 2,000 once-timers waiting | 1186.2270 us
 time | by hand: Heartbeat | a frame, 2,000 repeats waiting | 1010.1680 us
 time | by hand: the usual way | a frame, 2,000 once-timers waiting | -0.0600 us
 time | by hand: the usual way | a frame, 2,000 repeats waiting | -0.2900 us
-time | Rivet | a frame, 2,000 once-timers waiting | -0.2100 us
-time | Rivet | a frame, 2,000 repeats waiting | -0.1600 us
+time | Anvil | a frame, 2,000 once-timers waiting | -0.2100 us
+time | Anvil | a frame, 2,000 repeats waiting | -0.1600 us
 time | sleitnick Timer | a frame, 2,000 repeats waiting | 879.7110 us
 time | sleitnick Timer (no drift) | a frame, 2,000 repeats waiting | 953.9790 us
 time | set-timeout | a frame, 2,000 once-timers waiting | 1054.4190 us
@@ -2863,8 +2863,8 @@ time | by hand: Heartbeat | once: start and cancel | 1.2263 us
 time | by hand: Heartbeat | a repeat: start and cancel | 1.2612 us
 time | by hand: the usual way | once: start and cancel | 2.2677 us
 time | by hand: the usual way | a repeat: start and cancel | 2.7494 us
-time | Rivet | once: start and cancel | 4.3558 us
-time | Rivet | a repeat: start and cancel | 5.1788 us
+time | Anvil | once: start and cancel | 4.3558 us
+time | Anvil | a repeat: start and cancel | 5.1788 us
 time | sleitnick Timer | a repeat: start and cancel | 3.4148 us
 time | sleitnick Timer (no drift) | a repeat: start and cancel | 3.6260 us
 time | set-timeout | once: start and cancel | 1.2218 us
@@ -2913,9 +2913,9 @@ time | DateTime.now() | a read | 0.2784 us
 probe | workspace:GetServerTimeNow() | the clock minus the server's | 0.000 s
 probe | workspace:GetServerTimeNow() | its smallest step, over 20,000 reads in a row | 0.95 us
 time | workspace:GetServerTimeNow() | a read | 0.1867 us
-probe | Rivet | the clock minus the server's | 0.000 s
-probe | Rivet | its smallest step, over 20,000 reads in a row | 0.95 us
-time | Rivet | a read | 0.1767 us
+probe | Anvil | the clock minus the server's | 0.000 s
+probe | Anvil | its smallest step, over 20,000 reads in a row | 0.95 us
+time | Anvil | a read | 0.1767 us
 probe | zycore | the clock minus the server's | 0.000 s
 probe | zycore | its smallest step, over 20,000 reads in a row | 0.95 us
 time | zycore | a read | 0.1918 us
@@ -2937,7 +2937,7 @@ probe | tick() | after a task.wait(0.5), it moved, and os.clock() moved | 1.48 s
 probe | os.time() | after a task.wait(0.5), it moved, and os.clock() moved | 2.00 s, 1.48 s
 probe | DateTime.now() | after a task.wait(0.5), it moved, and os.clock() moved | 1.33 s, 1.33 s
 probe | workspace:GetServerTimeNow() | after a task.wait(0.5), it moved, and os.clock() moved | 1.23 s, 1.23 s
-probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 1.14 s, 1.14 s
+probe | Anvil | after a task.wait(0.5), it moved, and os.clock() moved | 1.14 s, 1.14 s
 probe | zycore | after a task.wait(0.5), it moved, and os.clock() moved | 1.04 s, 1.04 s
 probe | Nevermore | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 1.00 s
 probe | atlas Time | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 0.87 s
@@ -2948,8 +2948,8 @@ probe | by hand: task | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 9
 time | by hand: task | the clock as text | 0.3969 us
 probe | by hand: the usual way | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "2:59", "2:59", "1:00", "0:59", "0:00", "-1:59", "-1:59", "62:05", "1501:01"
 time | by hand: the usual way | the clock as text | 0.4009 us
-probe | Rivet | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
-time | Rivet | the clock as text | 0.4885 us
+probe | Anvil | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
+time | Anvil | the clock as text | 0.4885 us
 probe | zycore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "02:59", "02:59", "00:59", "00:59", "00:00", "00:00", "-1:59", "62:05", "1501:00"
 time | zycore | the clock as text | 0.6928 us
 probe | Nevermore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "2:59", "60", "59", "0", "0", "0", "1:02:05", "25:01:01"
@@ -2960,13 +2960,13 @@ probe | timespan | its README's example, TimeSpan.fromSeconds(65.5).toString("%{
 trace | all | text | 4.1 s
 probe | by hand: task | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | by hand: the usual way | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
-probe | Rivet | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
+probe | Anvil | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | set-timeout | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 1 ran; at 1.2 s held
 probe | Nevermore | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | hammer interval | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | 0 ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 time | by hand: task | a press of a cooldown | 0.0600 us
 time | by hand: the usual way | a press of a cooldown | 0.0153 us
-time | Rivet | a press of a cooldown | 0.1916 us
+time | Anvil | a press of a cooldown | 0.1916 us
 time | set-timeout | a press of a cooldown | 0.2058 us
 time | Nevermore | a press of a cooldown | 0.1575 us
 time | hammer interval | a press of a cooldown | 0.0879 us
@@ -2998,15 +2998,15 @@ probe | by hand: the usual way | a repeat cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled after it ran | nothing
 probe | by hand: the usual way | once with 0 seconds ran | after 1 Heartbeat(s)
-probe | Rivet | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
-probe | Rivet | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Rivet /   at main.rivet:21 /   in the `spawn` at main.rivet:18
-probe | Rivet | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
-probe | Rivet | every 0.1 s, cancelled in its first callback: the cancel | nothing
-probe | Rivet | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
-probe | Rivet | a repeat cancelled twice | nothing
-probe | Rivet | once, cancelled twice | nothing
-probe | Rivet | once, cancelled after it ran | nothing
-probe | Rivet | once with 0 seconds ran | after 1 Heartbeat(s)
+probe | Anvil | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
+probe | Anvil | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Anvil /   at main.av:21 /   in the `spawn` at main.av:18
+probe | Anvil | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
+probe | Anvil | every 0.1 s, cancelled in its first callback: the cancel | nothing
+probe | Anvil | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
+probe | Anvil | a repeat cancelled twice | nothing
+probe | Anvil | once, cancelled twice | nothing
+probe | Anvil | once, cancelled after it ran | nothing
+probe | Anvil | once with 0 seconds ran | after 1 Heartbeat(s)
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 4
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: the output | 9 line(s) name it; the first, MessageError: TaskScript:25950: clock stop in sleitnick Timer (no drift) /     Stack Begin /     Script 'TaskScript', Line 25950 /     Script 'TaskScr...
 probe | sleitnick Timer | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
@@ -3119,10 +3119,10 @@ probe | by hand: the usual way | once, 200 timers of 0.05 s to 1 s: ran | 200; o
 time | by hand: the usual way | once: late, the least | 135.5937 us
 time | by hand: the usual way | once: late, the middle | 8028.1366 us
 time | by hand: the usual way | once: late, the most | 16854.2887 us
-probe | Rivet | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
-time | Rivet | once: late, the least | 243.5618 us
-time | Rivet | once: late, the middle | 8866.9479 us
-time | Rivet | once: late, the most | 17445.5496 us
+probe | Anvil | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
+time | Anvil | once: late, the least | 243.5618 us
+time | Anvil | once: late, the middle | 8866.9479 us
+time | Anvil | once: late, the most | 17445.5496 us
 probe | set-timeout | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
 time | set-timeout | once: late, the least | -20797.5339 us
 time | set-timeout | once: late, the middle | -11221.2174 us
@@ -3174,9 +3174,9 @@ time | by hand: Heartbeat | repeat: the 40th, late (the drift) | 15754.6829 us
 probe | by hand: the usual way | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
 time | by hand: the usual way | repeat: the 1st, late | 16068.4271 us
 time | by hand: the usual way | repeat: the 40th, late (the drift) | 582322.4541 us
-probe | Rivet | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
-time | Rivet | repeat: the 1st, late | 16061.8669 us
-time | Rivet | repeat: the 40th, late (the drift) | 582317.5139 us
+probe | Anvil | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
+time | Anvil | repeat: the 1st, late | 16061.8669 us
+time | Anvil | repeat: the 40th, late (the drift) | 582317.5139 us
 probe | sleitnick Timer | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
 time | sleitnick Timer | repeat: the 1st, late | 16139.3960 us
 time | sleitnick Timer | repeat: the 40th, late (the drift) | 549011.7921 us
@@ -3212,9 +3212,9 @@ time | by hand: Heartbeat | count down: a second shown late, the most | 16226.59
 probe | by hand: the usual way | a count down from 5: shown | 5 4 3 2 1 0
 time | by hand: the usual way | count down: a second shown late, the least | 1.4701 us
 time | by hand: the usual way | count down: a second shown late, the most | 82547.4181 us
-probe | Rivet | a count down from 5: shown | 5 4 3 2 1 0
-time | Rivet | count down: a second shown late, the least | 3.6100 us
-time | Rivet | count down: a second shown late, the most | 82534.6680 us
+probe | Anvil | a count down from 5: shown | 5 4 3 2 1 0
+time | Anvil | count down: a second shown late, the least | 3.6100 us
+time | Anvil | count down: a second shown late, the most | 82534.6680 us
 probe | set-timeout | a count down from 5: shown | 5 4 3 2 1 0
 time | set-timeout | count down: a second shown late, the least | 19.9301 us
 time | set-timeout | count down: a second shown late, the most | 82566.2180 us
@@ -3225,7 +3225,7 @@ trace | all | repeat and count down | 21.0 s
 probe | by hand: task | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: Heartbeat | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: the usual way | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
-probe | Rivet | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
+probe | Anvil | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer (no drift) | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 4; 9
 probe | set-timeout | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
@@ -3245,8 +3245,8 @@ time | by hand: Heartbeat | a frame, 2,000 once-timers waiting | 1137.1758 us
 time | by hand: Heartbeat | a frame, 2,000 repeats waiting | 1054.7268 us
 time | by hand: the usual way | a frame, 2,000 once-timers waiting | 0.0100 us
 time | by hand: the usual way | a frame, 2,000 repeats waiting | -0.1101 us
-time | Rivet | a frame, 2,000 once-timers waiting | -0.0002 us
-time | Rivet | a frame, 2,000 repeats waiting | -0.0601 us
+time | Anvil | a frame, 2,000 once-timers waiting | -0.0002 us
+time | Anvil | a frame, 2,000 repeats waiting | -0.0601 us
 time | sleitnick Timer | a frame, 2,000 repeats waiting | 883.1690 us
 time | sleitnick Timer (no drift) | a frame, 2,000 repeats waiting | 965.3380 us
 time | set-timeout | a frame, 2,000 once-timers waiting | 1063.1171 us
@@ -3276,8 +3276,8 @@ time | by hand: Heartbeat | once: start and cancel | 1.2531 us
 time | by hand: Heartbeat | a repeat: start and cancel | 1.1389 us
 time | by hand: the usual way | once: start and cancel | 2.2311 us
 time | by hand: the usual way | a repeat: start and cancel | 2.7169 us
-time | Rivet | once: start and cancel | 4.5793 us
-time | Rivet | a repeat: start and cancel | 4.9478 us
+time | Anvil | once: start and cancel | 4.5793 us
+time | Anvil | a repeat: start and cancel | 4.9478 us
 time | sleitnick Timer | a repeat: start and cancel | 3.4633 us
 time | sleitnick Timer (no drift) | a repeat: start and cancel | 3.5954 us
 time | set-timeout | once: start and cancel | 1.3659 us
@@ -3326,9 +3326,9 @@ time | DateTime.now() | a read | 0.2656 us
 probe | workspace:GetServerTimeNow() | the clock minus the server's | 0.000 s
 probe | workspace:GetServerTimeNow() | its smallest step, over 20,000 reads in a row | 0.95 us
 time | workspace:GetServerTimeNow() | a read | 0.1802 us
-probe | Rivet | the clock minus the server's | 0.000 s
-probe | Rivet | its smallest step, over 20,000 reads in a row | 0.95 us
-time | Rivet | a read | 0.1789 us
+probe | Anvil | the clock minus the server's | 0.000 s
+probe | Anvil | its smallest step, over 20,000 reads in a row | 0.95 us
+time | Anvil | a read | 0.1789 us
 probe | zycore | the clock minus the server's | 0.000 s
 probe | zycore | its smallest step, over 20,000 reads in a row | 0.95 us
 time | zycore | a read | 0.1961 us
@@ -3350,7 +3350,7 @@ probe | tick() | after a task.wait(0.5), it moved, and os.clock() moved | 1.45 s
 probe | os.time() | after a task.wait(0.5), it moved, and os.clock() moved | 2.00 s, 1.45 s
 probe | DateTime.now() | after a task.wait(0.5), it moved, and os.clock() moved | 1.31 s, 1.31 s
 probe | workspace:GetServerTimeNow() | after a task.wait(0.5), it moved, and os.clock() moved | 1.21 s, 1.21 s
-probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 1.12 s, 1.12 s
+probe | Anvil | after a task.wait(0.5), it moved, and os.clock() moved | 1.12 s, 1.12 s
 probe | zycore | after a task.wait(0.5), it moved, and os.clock() moved | 1.01 s, 1.01 s
 probe | Nevermore | after a task.wait(0.5), it moved, and os.clock() moved | 0.97 s, 0.97 s
 probe | atlas Time | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 0.85 s
@@ -3361,8 +3361,8 @@ probe | by hand: task | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 9
 time | by hand: task | the clock as text | 0.4569 us
 probe | by hand: the usual way | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "2:59", "2:59", "0:59", "0:59", "0:00", "0:00", "-1:59", "62:05", "1501:01"
 time | by hand: the usual way | the clock as text | 0.3737 us
-probe | Rivet | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
-time | Rivet | the clock as text | 0.4914 us
+probe | Anvil | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
+time | Anvil | the clock as text | 0.4914 us
 probe | zycore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "02:59", "02:59", "01:00", "00:59", "00:00", "-1:59", "-1:59", "62:05", "1501:01"
 time | zycore | the clock as text | 0.6511 us
 probe | Nevermore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "2:59", "60", "59", "0", "0", "0", "1:02:05", "25:01:01"
@@ -3373,13 +3373,13 @@ probe | timespan | its README's example, TimeSpan.fromSeconds(65.5).toString("%{
 trace | all | text | 4.1 s
 probe | by hand: task | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | by hand: the usual way | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
-probe | Rivet | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
+probe | Anvil | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | set-timeout | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 1 ran; at 1.2 s held
 probe | Nevermore | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | hammer interval | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | 0 ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 time | by hand: task | a press of a cooldown | 0.0591 us
 time | by hand: the usual way | a press of a cooldown | 0.0150 us
-time | Rivet | a press of a cooldown | 0.1938 us
+time | Anvil | a press of a cooldown | 0.1938 us
 time | set-timeout | a press of a cooldown | 0.2175 us
 time | Nevermore | a press of a cooldown | 0.1486 us
 time | hammer interval | a press of a cooldown | 0.0933 us
@@ -3411,15 +3411,15 @@ probe | by hand: the usual way | a repeat cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled after it ran | nothing
 probe | by hand: the usual way | once with 0 seconds ran | after 1 Heartbeat(s)
-probe | Rivet | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
-probe | Rivet | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Rivet /   at main.rivet:21 /   in the `spawn` at main.rivet:18
-probe | Rivet | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
-probe | Rivet | every 0.1 s, cancelled in its first callback: the cancel | nothing
-probe | Rivet | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
-probe | Rivet | a repeat cancelled twice | nothing
-probe | Rivet | once, cancelled twice | nothing
-probe | Rivet | once, cancelled after it ran | nothing
-probe | Rivet | once with 0 seconds ran | after 1 Heartbeat(s)
+probe | Anvil | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
+probe | Anvil | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Anvil /   at main.av:21 /   in the `spawn` at main.av:18
+probe | Anvil | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
+probe | Anvil | every 0.1 s, cancelled in its first callback: the cancel | nothing
+probe | Anvil | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
+probe | Anvil | a repeat cancelled twice | nothing
+probe | Anvil | once, cancelled twice | nothing
+probe | Anvil | once, cancelled after it ran | nothing
+probe | Anvil | once with 0 seconds ran | after 1 Heartbeat(s)
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 4
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: the output | 9 line(s) name it; the first, MessageError: TaskScript:25950: clock stop in sleitnick Timer (no drift) /     Stack Begin /     Script 'TaskScript', Line 25950 /     Script 'TaskScr...
 probe | sleitnick Timer | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
@@ -3532,10 +3532,10 @@ probe | by hand: the usual way | once, 200 timers of 0.05 s to 1 s: ran | 200; o
 time | by hand: the usual way | once: late, the least | 363.8136 us
 time | by hand: the usual way | once: late, the middle | 8374.4952 us
 time | by hand: the usual way | once: late, the most | 17872.6246 us
-probe | Rivet | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
-time | Rivet | once: late, the least | 253.9246 us
-time | Rivet | once: late, the middle | 8525.3850 us
-time | Rivet | once: late, the most | 21677.8342 us
+probe | Anvil | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
+time | Anvil | once: late, the least | 253.9246 us
+time | Anvil | once: late, the middle | 8525.3850 us
+time | Anvil | once: late, the most | 21677.8342 us
 probe | set-timeout | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
 time | set-timeout | once: late, the least | -20248.9819 us
 time | set-timeout | once: late, the middle | -10861.7704 us
@@ -3587,9 +3587,9 @@ time | by hand: Heartbeat | repeat: the 40th, late (the drift) | 17395.5499 us
 probe | by hand: the usual way | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
 time | by hand: the usual way | repeat: the 1st, late | 15920.3240 us
 time | by hand: the usual way | repeat: the 40th, late (the drift) | 598819.7960 us
-probe | Rivet | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
-time | Rivet | repeat: the 1st, late | 15910.5640 us
-time | Rivet | repeat: the 40th, late (the drift) | 598810.8560 us
+probe | Anvil | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
+time | Anvil | repeat: the 1st, late | 15910.5640 us
+time | Anvil | repeat: the 40th, late (the drift) | 598810.8560 us
 probe | sleitnick Timer | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
 time | sleitnick Timer | repeat: the 1st, late | 15985.5429 us
 time | sleitnick Timer | repeat: the 40th, late (the drift) | 598841.5349 us
@@ -3625,9 +3625,9 @@ time | by hand: Heartbeat | count down: a second shown late, the most | 16044.02
 probe | by hand: the usual way | a count down from 5: shown | 5 4 3 2 1 0
 time | by hand: the usual way | count down: a second shown late, the least | 1.9199 us
 time | by hand: the usual way | count down: a second shown late, the most | 82350.0198 us
-probe | Rivet | a count down from 5: shown | 5 4 3 2 1 0
-time | Rivet | count down: a second shown late, the least | 5.5600 us
-time | Rivet | count down: a second shown late, the most | 82332.9398 us
+probe | Anvil | a count down from 5: shown | 5 4 3 2 1 0
+time | Anvil | count down: a second shown late, the least | 5.5600 us
+time | Anvil | count down: a second shown late, the most | 82332.9398 us
 probe | set-timeout | a count down from 5: shown | 5 4 3 2 1 0
 time | set-timeout | count down: a second shown late, the least | 24.3098 us
 time | set-timeout | count down: a second shown late, the most | 82430.1799 us
@@ -3638,7 +3638,7 @@ trace | all | repeat and count down | 20.9 s
 probe | by hand: task | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: Heartbeat | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: the usual way | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
-probe | Rivet | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
+probe | Anvil | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer (no drift) | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 4; 9
 probe | set-timeout | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
@@ -3658,8 +3658,8 @@ time | by hand: Heartbeat | a frame, 2,000 once-timers waiting | 1159.2580 us
 time | by hand: Heartbeat | a frame, 2,000 repeats waiting | 972.2500 us
 time | by hand: the usual way | a frame, 2,000 once-timers waiting | -0.0400 us
 time | by hand: the usual way | a frame, 2,000 repeats waiting | -0.0999 us
-time | Rivet | a frame, 2,000 once-timers waiting | -0.0801 us
-time | Rivet | a frame, 2,000 repeats waiting | -0.0601 us
+time | Anvil | a frame, 2,000 once-timers waiting | -0.0801 us
+time | Anvil | a frame, 2,000 repeats waiting | -0.0601 us
 time | sleitnick Timer | a frame, 2,000 repeats waiting | 917.7800 us
 time | sleitnick Timer (no drift) | a frame, 2,000 repeats waiting | 938.6500 us
 time | set-timeout | a frame, 2,000 once-timers waiting | 1069.1581 us
@@ -3689,8 +3689,8 @@ time | by hand: Heartbeat | once: start and cancel | 1.4124 us
 time | by hand: Heartbeat | a repeat: start and cancel | 1.4196 us
 time | by hand: the usual way | once: start and cancel | 2.6992 us
 time | by hand: the usual way | a repeat: start and cancel | 1.8014 us
-time | Rivet | once: start and cancel | 3.6168 us
-time | Rivet | a repeat: start and cancel | 5.0569 us
+time | Anvil | once: start and cancel | 3.6168 us
+time | Anvil | a repeat: start and cancel | 5.0569 us
 time | sleitnick Timer | a repeat: start and cancel | 3.6444 us
 time | sleitnick Timer (no drift) | a repeat: start and cancel | 3.6165 us
 time | set-timeout | once: start and cancel | 1.3322 us
@@ -3739,9 +3739,9 @@ time | DateTime.now() | a read | 0.2594 us
 probe | workspace:GetServerTimeNow() | the clock minus the server's | 0.000 s
 probe | workspace:GetServerTimeNow() | its smallest step, over 20,000 reads in a row | 0.95 us
 time | workspace:GetServerTimeNow() | a read | 0.1842 us
-probe | Rivet | the clock minus the server's | 0.000 s
-probe | Rivet | its smallest step, over 20,000 reads in a row | 0.95 us
-time | Rivet | a read | 0.1837 us
+probe | Anvil | the clock minus the server's | 0.000 s
+probe | Anvil | its smallest step, over 20,000 reads in a row | 0.95 us
+time | Anvil | a read | 0.1837 us
 probe | zycore | the clock minus the server's | 0.000 s
 probe | zycore | its smallest step, over 20,000 reads in a row | 0.95 us
 time | zycore | a read | 0.1963 us
@@ -3763,7 +3763,7 @@ probe | tick() | after a task.wait(0.5), it moved, and os.clock() moved | 1.49 s
 probe | os.time() | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 1.48 s
 probe | DateTime.now() | after a task.wait(0.5), it moved, and os.clock() moved | 1.34 s, 1.34 s
 probe | workspace:GetServerTimeNow() | after a task.wait(0.5), it moved, and os.clock() moved | 1.25 s, 1.25 s
-probe | Rivet | after a task.wait(0.5), it moved, and os.clock() moved | 1.15 s, 1.15 s
+probe | Anvil | after a task.wait(0.5), it moved, and os.clock() moved | 1.15 s, 1.15 s
 probe | zycore | after a task.wait(0.5), it moved, and os.clock() moved | 1.05 s, 1.05 s
 probe | Nevermore | after a task.wait(0.5), it moved, and os.clock() moved | 1.01 s, 1.01 s
 probe | atlas Time | after a task.wait(0.5), it moved, and os.clock() moved | 1.00 s, 0.88 s
@@ -3774,8 +3774,8 @@ probe | by hand: task | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 9
 time | by hand: task | the clock as text | 0.3967 us
 probe | by hand: the usual way | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "2:59", "2:59", "1:00", "0:59", "0:00", "0:00", "-1:59", "62:05", "1501:00"
 time | by hand: the usual way | the clock as text | 0.3806 us
-probe | Rivet | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
-time | Rivet | the clock as text | 0.4931 us
+probe | Anvil | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "3:00", "1:00", "1:00", "0:01", "0:00", "0:00", "1:02:05", "25:01:01"
+time | Anvil | the clock as text | 0.4931 us
 probe | zycore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "02:59", "02:59", "00:59", "00:59", "00:00", "-1:59", "-1:59", "62:05", "1501:01"
 time | zycore | the clock as text | 0.6512 us
 probe | Nevermore | the clock 180, 179.2, 60, 59.5, 0.4, 0, -0.5, 3725 and 90061 s before the end | "3:00", "2:59", "60", "59", "0", "0", "0", "1:02:05", "25:01:01"
@@ -3786,13 +3786,13 @@ probe | timespan | its README's example, TimeSpan.fromSeconds(65.5).toString("%{
 trace | all | text | 4.3 s
 probe | by hand: task | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | by hand: the usual way | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
-probe | Rivet | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
+probe | Anvil | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | set-timeout | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 1 ran; at 1.2 s held
 probe | Nevermore | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 probe | hammer interval | a 1 s cooldown pressed at 0 s, 0.5 s and 1.2 s: at 0 s | 0 ran; at 0.5 s held; by 1.2 s with no press 0 ran; at 1.2 s ran
 time | by hand: task | a press of a cooldown | 0.0615 us
 time | by hand: the usual way | a press of a cooldown | 0.0151 us
-time | Rivet | a press of a cooldown | 0.1930 us
+time | Anvil | a press of a cooldown | 0.1930 us
 time | set-timeout | a press of a cooldown | 0.2236 us
 time | Nevermore | a press of a cooldown | 0.1509 us
 time | hammer interval | a press of a cooldown | 0.0881 us
@@ -3824,15 +3824,15 @@ probe | by hand: the usual way | a repeat cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled twice | nothing
 probe | by hand: the usual way | once, cancelled after it ran | nothing
 probe | by hand: the usual way | once with 0 seconds ran | after 1 Heartbeat(s)
-probe | Rivet | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
-probe | Rivet | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Rivet /   at main.rivet:21 /   in the `spawn` at main.rivet:18
-probe | Rivet | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
-probe | Rivet | every 0.1 s, cancelled in its first callback: the cancel | nothing
-probe | Rivet | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
-probe | Rivet | a repeat cancelled twice | nothing
-probe | Rivet | once, cancelled twice | nothing
-probe | Rivet | once, cancelled after it ran | nothing
-probe | Rivet | once with 0 seconds ran | after 1 Heartbeat(s)
+probe | Anvil | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 1
+probe | Anvil | every 0.1 s, a callback that stops each time: the output | 2 line(s) name it; the first, MessageWarning: TaskScript:25950: clock stop in Anvil /   at main.av:21 /   in the `spawn` at main.av:18
+probe | Anvil | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
+probe | Anvil | every 0.1 s, cancelled in its first callback: the cancel | nothing
+probe | Anvil | every 0.1 s, a callback that waits 0.3 s: in 1.05 s | 3 started, at most 1 at once
+probe | Anvil | a repeat cancelled twice | nothing
+probe | Anvil | once, cancelled twice | nothing
+probe | Anvil | once, cancelled after it ran | nothing
+probe | Anvil | once with 0 seconds ran | after 1 Heartbeat(s)
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: it ran, in 0.55 s | 4
 probe | sleitnick Timer | every 0.1 s, a callback that stops each time: the output | 9 line(s) name it; the first, MessageError: TaskScript:25950: clock stop in sleitnick Timer (no drift) /     Stack Begin /     Script 'TaskScript', Line 25950 /     Script 'TaskScr...
 probe | sleitnick Timer | every 0.1 s, cancelled in its first callback: it ran, in 0.45 s | 1
@@ -3945,10 +3945,10 @@ probe | by hand: the usual way | once, 200 timers of 0.05 s to 1 s: ran | 200; o
 time | by hand: the usual way | once: late, the least | 303.0792 us
 time | by hand: the usual way | once: late, the middle | 8154.2758 us
 time | by hand: the usual way | once: late, the most | 17060.5818 us
-probe | Rivet | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
-time | Rivet | once: late, the least | 100.8540 us
-time | Rivet | once: late, the middle | 8591.4344 us
-time | Rivet | once: late, the most | 16766.2081 us
+probe | Anvil | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
+time | Anvil | once: late, the least | 100.8540 us
+time | Anvil | once: late, the middle | 8591.4344 us
+time | Anvil | once: late, the most | 16766.2081 us
 probe | set-timeout | once, 200 timers of 0.05 s to 1 s: ran | 200; of 200 cancelled, 0 ran
 time | set-timeout | once: late, the least | -20560.7630 us
 time | set-timeout | once: late, the middle | -10968.0368 us
@@ -4000,9 +4000,9 @@ time | by hand: Heartbeat | repeat: the 40th, late (the drift) | 15805.5599 us
 probe | by hand: the usual way | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
 time | by hand: the usual way | repeat: the 1st, late | 16114.3179 us
 time | by hand: the usual way | repeat: the 40th, late (the drift) | 582368.9180 us
-probe | Rivet | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
-time | Rivet | repeat: the 1st, late | 16107.7380 us
-time | Rivet | repeat: the 40th, late (the drift) | 582365.6580 us
+probe | Anvil | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
+time | Anvil | repeat: the 1st, late | 16107.7380 us
+time | Anvil | repeat: the 40th, late (the drift) | 582365.6580 us
 probe | sleitnick Timer | every 0.25 s: ran, in the first 10.1 s (40 due) | 38
 time | sleitnick Timer | repeat: the 1st, late | 16180.7670 us
 time | sleitnick Timer | repeat: the 40th, late (the drift) | 515734.0650 us
@@ -4038,9 +4038,9 @@ time | by hand: Heartbeat | count down: a second shown late, the most | 16265.11
 probe | by hand: the usual way | a count down from 5: shown | 5 4 3 2 1 0
 time | by hand: the usual way | count down: a second shown late, the least | 1.6099 us
 time | by hand: the usual way | count down: a second shown late, the most | 82631.4619 us
-probe | Rivet | a count down from 5: shown | 5 4 3 2 1 0
-time | Rivet | count down: a second shown late, the least | 3.6999 us
-time | Rivet | count down: a second shown late, the most | 82619.0619 us
+probe | Anvil | a count down from 5: shown | 5 4 3 2 1 0
+time | Anvil | count down: a second shown late, the least | 3.6999 us
+time | Anvil | count down: a second shown late, the most | 82619.0619 us
 probe | set-timeout | a count down from 5: shown | 5 4 3 2 1 0
 time | set-timeout | count down: a second shown late, the least | 22.8100 us
 time | set-timeout | count down: a second shown late, the most | 82651.1320 us
@@ -4051,7 +4051,7 @@ trace | all | repeat and count down | 21.2 s
 probe | by hand: task | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: Heartbeat | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 6
 probe | by hand: the usual way | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
-probe | Rivet | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
+probe | Anvil | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
 probe | sleitnick Timer (no drift) | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 4; 9
 probe | set-timeout | every 0.25 s, the server stopped 1 s at 0.6 s: ran in the 40 ms after; in 2.4 s | 1; 5
@@ -4071,8 +4071,8 @@ time | by hand: Heartbeat | a frame, 2,000 once-timers waiting | 1175.1951 us
 time | by hand: Heartbeat | a frame, 2,000 repeats waiting | 994.9059 us
 time | by hand: the usual way | a frame, 2,000 once-timers waiting | 0.0100 us
 time | by hand: the usual way | a frame, 2,000 repeats waiting | 0.1100 us
-time | Rivet | a frame, 2,000 once-timers waiting | 0.1800 us
-time | Rivet | a frame, 2,000 repeats waiting | -0.0100 us
+time | Anvil | a frame, 2,000 once-timers waiting | 0.1800 us
+time | Anvil | a frame, 2,000 repeats waiting | -0.0100 us
 time | sleitnick Timer | a frame, 2,000 repeats waiting | 847.9190 us
 time | sleitnick Timer (no drift) | a frame, 2,000 repeats waiting | 972.5371 us
 time | set-timeout | a frame, 2,000 once-timers waiting | 1041.3569 us
@@ -4102,8 +4102,8 @@ time | by hand: Heartbeat | once: start and cancel | 1.2653 us
 time | by hand: Heartbeat | a repeat: start and cancel | 1.2440 us
 time | by hand: the usual way | once: start and cancel | 2.9062 us
 time | by hand: the usual way | a repeat: start and cancel | 3.0792 us
-time | Rivet | once: start and cancel | 4.3570 us
-time | Rivet | a repeat: start and cancel | 4.6773 us
+time | Anvil | once: start and cancel | 4.3570 us
+time | Anvil | a repeat: start and cancel | 4.6773 us
 time | sleitnick Timer | a repeat: start and cancel | 3.2419 us
 time | sleitnick Timer (no drift) | a repeat: start and cancel | 3.2957 us
 time | set-timeout | once: start and cancel | 1.2290 us

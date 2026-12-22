@@ -27,5 +27,5 @@ local task = {
 		return thread
 	end,
 }
--- Rivet's threads warn when a handler runs long, as Roblox's warn does; here it says nothing.
+-- Anvil's threads warn when a handler runs long, as Roblox's warn does; here it says nothing.
 local function warn(...) end

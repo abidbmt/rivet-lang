@@ -1,8 +1,8 @@
-main.rivet:8:5: error[text]: a line is shown in its reader's language, and this runs on the server
+main.av:8:5: error[text]: a line is shown in its reader's language, and this runs on the server
   8 |     Say.Ready
     |     ^^^^^^^^^
    help: send it to a player, `tell(player, line)`, or keep it in a synced var a client shows; or write `line.text(language_of(player))`
-main.rivet:12:22: error[text]: a line is shown in its reader's language, and this runs on the server
+main.av:12:22: error[text]: a line is shown in its reader's language, and this runs on the server
   12 |     let line: Rich = Say.Ready
      |                      ^^^^^^^^^
     help: send it to a player, `tell(player, line)`, or keep it in a synced var a client shows; or write `line.text(language_of(player))`

@@ -1,10 +1,10 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from enum-methods.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from enum-methods.av at -O1. Edit the Anvil file, not this one.
 local Goal_Idle = table.freeze({"Idle"})
 
-@native local function rivet_show_list_int(value: {any})
+@native local function anvil_show_list_int(value: {any})
 	local parts: {any} = {}
 
 	for _, item: number in value do
@@ -84,7 +84,7 @@ for _5, o: number in _3 do
 	_4[_5] = Ore_price(o)
 end
 
-print(rivet_show_list_int(_4))
+print(anvil_show_list_int(_4))
 print(total({0, 1, 2}, Ore_price, Ore_label))
 local miner: {any} = {goal = "Walk", goal_1 = 3, goal_2 = 2, ore = 0}
 print(Goal_says(if miner.goal == "Idle" then Goal_Idle else {miner.goal, miner.goal_1, miner.goal_2}))

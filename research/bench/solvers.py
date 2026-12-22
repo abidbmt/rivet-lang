@@ -13,9 +13,9 @@
 import collections, os, re, subprocess, time
 
 TOOLS = os.environ.get("TOOLS", "/tmp/rc/tools")
-ANALYZE = os.path.join(os.path.dirname(os.environ["RIVET_LUAU"]), "luau-analyze")
-CORPUS = os.environ.get("CORPUS", "/tmp/rivet-bench/tools/f")
-VALID = os.environ.get("VALID", "/tmp/rivet-bench/grammars/valid.txt")
+ANALYZE = os.path.join(os.path.dirname(os.environ["ANVIL_LUAU"]), "luau-analyze")
+CORPUS = os.environ.get("CORPUS", "/tmp/anvil-bench/tools/f")
+VALID = os.environ.get("VALID", "/tmp/anvil-bench/grammars/valid.txt")
 ERROR = re.compile(r"^(.*)\((\d+),(\d+)\): (TypeError|SyntaxError): (.*)$")
 
 files = [os.path.relpath(l.strip(), CORPUS) for l in open(VALID) if l.strip()]

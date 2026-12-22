@@ -1,16 +1,16 @@
-story-errors.rivet:9:1: error[test]: the game already has a story named "a panel"
+story-errors.av:9:1: error[test]: the game already has a story named "a panel"
   9 | story("a panel") {
     | ^^^^^^^^^^^^^^^^^^
-story-errors.rivet:13:1: error[test]: a `story` takes its name, written out
+story-errors.av:13:1: error[test]: a `story` takes its name, written out
   13 | story(3) {
      | ^^^^^^^^^^
     help: `story("the shop, with three items") { ... }`
-story-errors.rivet:18:5: error[wrong-type]: expected GuiBase2d, and this is int
+story-errors.av:18:5: error[wrong-type]: expected GuiBase2d, and this is int
   18 |     3
      |     ^
-story-errors.rivet:21:1: error[test]: a `story` needs a name that says what it shows
+story-errors.av:21:1: error[test]: a `story` needs a name that says what it shows
   21 | story("") {
      | ^^^^^^^^^^^
-story-errors.rivet:26:5: error[test]: a `story` goes at the top level of a file
+story-errors.av:26:5: error[test]: a `story` goes at the top level of a file
   26 |     story("inside") {
      |     ^^^^^^^^^^^^^^^^^

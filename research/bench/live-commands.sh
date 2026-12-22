@@ -6,9 +6,9 @@
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
-L=${RIVET_LUAU:-luau}
+L=${ANVIL_LUAU:-luau}
 REPOS=${REPOS:-/tmp/rc/repos}
-T=${TMPDIR:-/tmp}/rivet-bench/live-commands
+T=${TMPDIR:-/tmp}/anvil-bench/live-commands
 mkdir -p "$T"
 specs=$(awk '$1 == "live-commands" { for (i = 2; i <= NF; i++) print $i }' "$here/mounts.txt" | sed "s|=|=$REPOS/|")
 python3 "$here/bundle.py" "$T/all.luau" "$here/live-commands.luau" $specs

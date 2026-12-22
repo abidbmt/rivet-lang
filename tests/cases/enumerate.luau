@@ -1,12 +1,12 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from enumerate.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from enumerate.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local function rivet_show_Fish(value: number)
+local function anvil_show_Fish(value: number)
 	if value == 0 then
 		return "Cod"
 	elseif value == 1 then
@@ -24,7 +24,7 @@ end
 
 for i: number = 1, 3 do
 	local fish: number = i - 1
-	print(`{rivet_show_Fish(fish)} costs {i * 10}`)
+	print(`{anvil_show_Fish(fish)} costs {i * 10}`)
 end
 
 local scores: {any} = {{"Ana", 3}, {"Bo", 5}}
@@ -143,7 +143,7 @@ end
 
 for i = 1, #parts do
 	if i < #parts then
-		print(parts[i] + (parts[i + 1] or rivet_past_end(parts, i + 1)))
+		print(parts[i] + (parts[i + 1] or anvil_past_end(parts, i + 1)))
 	end
 end
 
@@ -155,14 +155,14 @@ end
 local growing: {any} = {1, 2}
 
 for i = 1, #growing do
-	table.insert(growing, growing[i] or rivet_past_end(growing, i))
+	table.insert(growing, growing[i] or anvil_past_end(growing, i))
 end
 
 print(#growing)
 
 for i = 1, 3 do
 	local _3 = {0, 1, 2}
-	print(rivet_show_Fish(_3[i] or rivet_past_end(_3, i)))
+	print(anvil_show_Fish(_3[i] or anvil_past_end(_3, i)))
 end
 
 return nil

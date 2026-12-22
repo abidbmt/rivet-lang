@@ -1,10 +1,10 @@
 # Aiming on every device
 
-What the collection and Roblox give for "where does the player aim", read for the `Aim` action (decisions/2026-12-15-0725-an-aim-says-where-a-press-aims.md). The libraries are the 22 of pain 41 that [input.md](input.md) read, at its commits, with Nevermore's ray utilities and the one crosshair library in the collection (research/pains/new/projects.tsv) beside them. None of it is a decision about Rivet.
+What the collection and Roblox give for "where does the player aim", read for the `Aim` action (decisions/2026-12-15-0725-an-aim-says-where-a-press-aims.md). The libraries are the 22 of pain 41 that [input.md](input.md) read, at its commits, with Nevermore's ray utilities and the one crosshair library in the collection (research/pains/new/projects.tsv) beside them. None of it is a decision about Anvil.
 
 ## What games do today
 
-Eight of Rivet's games aimed with `mouse.Hit.Position` or `mouse.Target` after an `input struct` press. Roblox's docs say what that gives on each device (Roblox/creator-docs, main at f1ece7cb, read 2026-12-12):
+Eight of Anvil's games aimed with `mouse.Hit.Position` or `mouse.Target` after an `input struct` press. Roblox's docs say what that gives on each device (Roblox/creator-docs, main at f1ece7cb, read 2026-12-12):
 
 | | `Mouse.Hit` after a press |
 |---|---|
@@ -37,4 +37,4 @@ Speed is not compared: each answer is one raycast a press, the same in all of th
 
 ## On a real server
 
-`python3 research/bench/aim-probe.py` runs Rivet's client code for an `Aim` (runtime.rs, `INPUT_AIM`) on a server of the test place, which has no player and no screen ([aim-probe.out](bench/aim-probe.out), 2026-12-15): a Scriptable binding's `Fire(true)` and `Fire(false)` reach the game once, with the point and part the tap's ray met; `PreferredInput` reads `KeyboardAndMouse` there, and `GetMouseLocation` gives -10000, -10000, so a server's own aim is meaningless, as expected; a ray at the sky ends 1,000 studs out, with no part. What a phone, a gamepad and a mouse do is the owner's to play.
+`python3 research/bench/aim-probe.py` runs Anvil's client code for an `Aim` (runtime.rs, `INPUT_AIM`) on a server of the test place, which has no player and no screen ([aim-probe.out](bench/aim-probe.out), 2026-12-15): a Scriptable binding's `Fire(true)` and `Fire(false)` reach the game once, with the point and part the tap's ray met; `PreferredInput` reads `KeyboardAndMouse` there, and `GetMouseLocation` gives -10000, -10000, so a server's own aim is meaningless, as expected; a ray at the sky ends 1,000 studs out, with no part. What a phone, a gamepad and a mouse do is the owner's to play.

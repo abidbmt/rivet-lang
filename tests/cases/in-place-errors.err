@@ -1,27 +1,27 @@
-in-place-errors.rivet:2:1: error[maybe-nil]: a map's entry may be missing, so only `+=` and `-=` change it, from 0
+in-place-errors.av:2:1: error[maybe-nil]: a map's entry may be missing, so only `+=` and `-=` change it, from 0
   2 | counts["a"] *= 2
     | ^^^^^^^^^^^^^^^^
    help: say what a missing one is: `counts["a"] = (counts["a"] ?? 1) * 2`
-in-place-errors.rivet:3:1: error[maybe-nil]: a map's entry may be missing, so only `+=` and `-=` change it, from 0
+in-place-errors.av:3:1: error[maybe-nil]: a map's entry may be missing, so only `+=` and `-=` change it, from 0
   3 | counts["a"] //= 2
     | ^^^^^^^^^^^^^^^^^
    help: say what a missing one is: `counts["a"] = (counts["a"] ?? 1) // 2`
-in-place-errors.rivet:4:1: error[numbers]: `counts["a"]` is an int, and this change makes it a number
+in-place-errors.av:4:1: error[numbers]: `counts["a"]` is an int, and this change makes it a number
   4 | counts["a"] += 0.5
     | ^^^^^^^^^^^^^^^^^^
    help: make the change whole: `counts["a"] += math.round(0.5)`
-in-place-errors.rivet:6:1: error[wrong-type]: `+=` starts a missing entry at 0, so it changes a map of ints or numbers, and this one holds Vector3
+in-place-errors.av:6:1: error[wrong-type]: `+=` starts a missing entry at 0, so it changes a map of ints or numbers, and this one holds Vector3
   6 | pulls["a"] += Vector3(1, 0, 0)
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    help: say what a missing one is: `pulls["a"] = (pulls["a"] ?? ...) + Vector3(1, 0, 0)`
-in-place-errors.rivet:8:1: error[wrong-type]: `-=` starts a missing entry at 0, so it changes a map of ints or numbers, and this one holds string
+in-place-errors.av:8:1: error[wrong-type]: `-=` starts a missing entry at 0, so it changes a map of ints or numbers, and this one holds string
   8 | names["a"] -= "b"
     | ^^^^^^^^^^^^^^^^^
    help: say what a missing one is: `names["a"] = (names["a"] ?? ...) - "b"`
-in-place-errors.rivet:10:1: error[numbers]: `scores[1]` is an int, and this change makes it a number
+in-place-errors.av:10:1: error[numbers]: `scores[1]` is an int, and this change makes it a number
   10 | scores[1] += 1.5
      | ^^^^^^^^^^^^^^^^
     help: make the change whole: `scores[1] += math.round(1.5)`
-in-place-errors.rivet:11:1: error[wrong-type]: `+` joins two strings or adds two numbers, and these are int and string
+in-place-errors.av:11:1: error[wrong-type]: `+` joins two strings or adds two numbers, and these are int and string
   11 | scores[1] += "one"
      | ^^^^^^^^^^^^^^^^^^

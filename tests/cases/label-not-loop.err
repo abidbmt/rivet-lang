@@ -1,3 +1,3 @@
-label-not-loop.rivet:1:8: error[syntax]: expected a loop after its name: `outer: for ...`, found the name `print`
+label-not-loop.av:1:8: error[syntax]: expected a loop after its name: `outer: for ...`, found the name `print`
   1 | outer: print("hi")
     |        ^^^^^

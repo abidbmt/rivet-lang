@@ -1,24 +1,24 @@
-synced.rivet:20:12: warning: `wind` is set, and never read
+synced.av:20:12: warning: `wind` is set, and never read
   20 | synced var wind = 4.5
      |            ^^^^
     help: remove it, and the lines that set it
-synced.rivet:26:18: warning: no client calls the server remote `start`
+synced.av:26:18: warning: no client calls the server remote `start`
   26 | server remote fn start(player: Player) {
      |                  ^^^^^
     help: call it from a client, or remove it
-synced.rivet:34:18: warning: no client calls the server remote `go`
+synced.av:34:18: warning: no client calls the server remote `go`
   34 | server remote fn go(player: Player) {
      |                  ^^
     help: call it from a client, or remove it
-synced.rivet:42:18: warning: no client calls the server remote `again`
+synced.av:42:18: warning: no client calls the server remote `again`
   42 | server remote fn again(player: Player) {
      |                  ^^^^^
     help: call it from a client, or remove it
-synced.rivet:43:5: warning: this sets `race.left` to itself, which changes nothing
+synced.av:43:5: warning: this sets `race.left` to itself, which changes nothing
   43 |     race.left = race.left
      |     ^^^^^^^^^^^^^^^^^^^^^
     help: remove the line, or set it to the value meant
-synced.rivet:47:18: warning: no client calls the server remote `finish`
+synced.av:47:18: warning: no client calls the server remote `finish`
   47 | server remote fn finish(player: Player) {
      |                  ^^^^^^
     help: call it from a client, or remove it

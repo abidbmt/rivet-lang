@@ -31,10 +31,10 @@ pub const PREFIX: &str = "pesde:";
 /// Where a pesde package's own dependencies go, inside it.
 pub const DEPS_FOLDER: &str = "roblox_packages";
 
-/// pesde's index, as raw files. `$RIVET_PESDE` points the index and the API
+/// pesde's index, as raw files. `$ANVIL_PESDE` points the index and the API
 /// at another address, for the tests' stand-in server.
 fn index_base() -> String {
-    match std::env::var("RIVET_PESDE") {
+    match std::env::var("ANVIL_PESDE") {
         Ok(b) if !b.is_empty() => format!("{}/index", b.trim_end_matches('/')),
         _ => "https://raw.githubusercontent.com/pesde-pkg/index/main".into(),
     }
@@ -140,14 +140,14 @@ pub fn parse_index(text: &str) -> Result<Vec<Release>, String> {
                 let dep = if let Some(w) = spec.str("wally") {
                     if !index.is_empty() && !is_wally_index(index) {
                         return Err(format!(
-                            "`{alias}` comes from {index}, an index Rivet doesn't read"
+                            "`{alias}` comes from {index}, an index Anvil doesn't read"
                         ));
                     }
                     w.strip_prefix("wally#").unwrap_or(w).to_lowercase()
                 } else if let Some(n) = spec.str("name") {
                     if !index.is_empty() && !is_pesde_index(index) {
                         return Err(format!(
-                            "`{alias}` comes from {index}, an index Rivet doesn't read"
+                            "`{alias}` comes from {index}, an index Anvil doesn't read"
                         ));
                     }
                     if let Some(t) = spec.str("target")
@@ -159,7 +159,7 @@ pub fn parse_index(text: &str) -> Result<Vec<Release>, String> {
                     format!("{PREFIX}{n}")
                 } else {
                     return Err(format!(
-                        "`{alias}` comes from a source Rivet doesn't read (git or a workspace)"
+                        "`{alias}` comes from a source Anvil doesn't read (git or a workspace)"
                     ));
                 };
                 let server = spec.str("target") == Some("roblox_server");
@@ -204,7 +204,7 @@ pub fn download(name: &str, version: &Version, realm: &str) -> Result<Vec<u8>, S
         )
         .replace("{PACKAGE_TARGET}", target);
     let to = std::env::temp_dir().join(format!(
-        "rivet-{}-{}.tar.gz",
+        "anvil-{}-{}.tar.gz",
         std::process::id(),
         bare.replace('/', "_")
     ));
@@ -300,7 +300,7 @@ pub fn tar_entries(data: &[u8], limit: usize) -> Result<Vec<(String, Vec<u8>)>, 
 /// The bytes a gzip file holds (RFC 1952).
 fn gunzip(data: &[u8], limit: usize) -> Result<Vec<u8>, String> {
     if data.len() < 18 || data[2] != 8 {
-        return Err("not a gzip file Rivet reads".into());
+        return Err("not a gzip file Anvil reads".into());
     }
     let flags = data[3];
     let mut at = 10;

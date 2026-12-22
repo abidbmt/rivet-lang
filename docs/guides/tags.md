@@ -2,9 +2,9 @@
 
 Some things are placed in Studio, not made in code: the spinners in an obby, the doors of a house, the shops on a map. Each has a few values of its own, its speed, its price. In Luau, that is a CollectionService tag spelled as a string and attributes read by string, each read checked by hand.
 
-In Rivet it is a `tag struct`:
+In Anvil it is a `tag struct`:
 
-```rivet
+```anvil
 tag struct Spinner: BasePart {
     speed: number = 90
     turns: int = 0
@@ -18,7 +18,7 @@ tag struct Spinner: BasePart {
 
 `on Spinner.added` runs for each one already in the game, then for each new one. `for x in Spinner` goes over those there now:
 
-```rivet
+```anvil
 on Spinner.added |spinner| {
     print("{spinner.Name} turns at {spinner.speed}")
 }
@@ -36,7 +36,7 @@ A spinner is a `BasePart` too, so `spinner.CFrame` and `spinner.Name` are there,
 
 A field reads its attribute, or the field's default when the attribute is missing or holds something else, so a read never gives a value of the wrong type. Setting one sets the attribute.
 
-```rivet
+```anvil
 let wheel = Spinner.add(Part(Name: "Wheel", Anchored: true, Parent: workspace), speed: 120)
 wheel.turns += 1
 ```
@@ -45,7 +45,7 @@ wheel.turns += 1
 
 A field can hold an int, number, string, bool, `Vector3`, `Vector2`, `CFrame`, `Color3`, `UDim`, `UDim2` or an enum whose cases hold nothing. It can also hold an Instance, written optional, `hub: Part?`: it reads `nil` when the field is empty, the Instance is destroyed, or it hasn't streamed in yet. `await spinner.hub` waits until it is there.
 
-```rivet
+```anvil
 wheel.hub = Part(Name: "Hub", Anchored: true, Parent: workspace)
 
 if let hub = wheel.hub {
@@ -59,7 +59,7 @@ if let hub = wheel.hub {
 
 A change on a client would stay on that client, so it is a compile error. A client reads them, and a screen follows them:
 
-```rivet
+```anvil
 client {
     on Spinner.added |spinner| {
         BillboardGui(Size: UDim2(0, 100, 0, 30), Parent: spinner) {
@@ -71,7 +71,7 @@ client {
 
 A remote can take a tag struct: the server checks the class and the tag.
 
-```rivet
+```anvil
 @limit(per_second: 2)
 server remote fn slow_down(player: Player, spinner: Spinner) {
     spinner.speed /= 2

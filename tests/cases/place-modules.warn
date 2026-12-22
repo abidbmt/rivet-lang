@@ -1,4 +1,4 @@
-place-modules.rivet:13:5: warning: `cost` is never read
+place-modules.av:13:5: warning: `cost` is never read
   13 | let cost = shop.price("speed") ?? 0
      |     ^^^^
     help: keep the value on a line of its own, without the `let`

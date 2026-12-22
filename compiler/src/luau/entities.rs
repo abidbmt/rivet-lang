@@ -561,7 +561,7 @@ impl Writer<'_> {
                 None => Now::Unchanged,
             },
         };
-        let last = "rivet_last";
+        let last = "anvil_last";
         let swap = || {
             let mut out = vec![format!("local {last} = {}.n", e.table)];
             if !cols.is_empty() {
@@ -612,16 +612,16 @@ impl Writer<'_> {
             // The group it goes to, by what its keys hold now.
             let gs = groups(self.p, e.s);
             let to = pick_group(self.p, e, &keys, &gs, &now, 0, 0);
-            out.push(format!("local rivet_to = {to}"));
-            out.push("local rivet_at = rivet_to.n + 1".to_string());
-            out.push("rivet_to.n = rivet_at".to_string());
+            out.push(format!("local anvil_to = {to}"));
+            out.push("local anvil_at = anvil_to.n + 1".to_string());
+            out.push("anvil_to.n = anvil_at".to_string());
             let mut lhs = Vec::new();
             let mut rhs = Vec::new();
             for k in &cols {
                 if def.field_index(k).is_some_and(|x| keys.contains(&x)) {
                     continue;
                 }
-                lhs.push(format!("rivet_to{}[rivet_at]", super::field_access(k)));
+                lhs.push(format!("anvil_to{}[anvil_at]", super::field_access(k)));
                 rhs.push(format!("{}[{i}]", col_local(k)));
             }
             if !lhs.is_empty() {
@@ -632,7 +632,7 @@ impl Writer<'_> {
                 if matches!(self.p.types.get(*ty), Ty::Bool) {
                     continue;
                 }
-                let to = format!("rivet_to{}[rivet_at]", super::field_access(f));
+                let to = format!("anvil_to{}[anvil_at]", super::field_access(f));
                 match now(k) {
                     Now::Pending(Pending::Value(t)) => {
                         out.push(format!("if {t} ~= nil then {to} = {t} end"));

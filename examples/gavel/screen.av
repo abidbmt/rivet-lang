@@ -1,0 +1,239 @@
+use rules.{opening, next_bid, collection_worth, title, rarity}
+use look.{PANEL, LIGHT, GOLD, GREEN, DIM, rarity_color, rarity_name}
+use collector.{Collector}
+use anvil.note.{note}
+use auction.{Stage, Lot, lot, sales, board, bid}
+
+client fn headline() -> string {
+    match lot.stage {
+        Waiting => "Waiting for collectors"
+        Open => "Lot {lot.number}: {lot.curio.name()}"
+        Sold(to, price) => "Sold to {to} for {price}!"
+        Unsold => "No sale: the {lot.curio.name()} goes back"
+    }
+}
+
+client fn bid_text() -> string {
+    if lot.stage != .Open {
+        return ""
+    }
+
+    let leader = lot.leader ?? return "Opening at {opening(lot.curio)}"
+    "{lot.bid} coins, {leader}"
+}
+
+client fn clock_text() -> string {
+    if lot.stage != .Open {
+        return ""
+    }
+
+    match lot.seconds {
+        3 => "Going once..."
+        2 => "Going twice..."
+        1 => "Last call!"
+        _ => "{lot.seconds} s"
+    }
+}
+
+client fn mine(name: string?) -> bool {
+    name == Players.LocalPlayer!.DisplayName
+}
+
+client fn bid_button(raise: int, x: int) -> TextButton {
+    let button = TextButton(
+        Text: "Bid {next_bid(lot.bid, lot.curio, raise)}",
+        Visible: lot.stage == .Open,
+        Position: UDim2(0.5, x, 0, 152),
+        Size: UDim2(0, 120, 0, 40),
+        BackgroundColor3: if Collector.mine.coins >= next_bid(lot.bid, lot.curio, raise) and not mine(lot.leader) { GREEN } else { PANEL },
+        BackgroundTransparency: 0.1,
+        TextColor3: LIGHT,
+        TextScaled: true,
+        Font: .BuilderSansBold,
+    ) {
+        UICorner(CornerRadius: UDim(0, 8))
+    }
+
+    on button.Activated {
+        bid(raise)
+    }
+
+    button
+}
+
+client fn sale_text(i: int) -> string {
+    let sale = sales[sales.len() + 1 - i]
+    let who = sale.to ?? return "Lot {sale.number}: {sale.curio.name()}, unsold"
+    "Lot {sale.number}: {sale.curio.name()} to {who} for {sale.price}"
+}
+
+client fn row_text(i: int) -> string {
+    let row = board[i]
+    "{i}. {row.name}   {row.worth}   ({row.count})"
+}
+
+client fn lot_panel() -> Frame {
+    Frame(
+        Position: UDim2(0.5, -230, 0, 12),
+        Size: UDim2(0, 460, 0, 132),
+        BackgroundColor3: PANEL,
+        BackgroundTransparency: 0.2,
+    ) {
+        UICorner(CornerRadius: UDim(0, 10))
+
+        TextLabel(
+            Text: headline(),
+            Position: UDim2(0, 12, 0, 8),
+            Size: UDim2(1, -24, 0, 34),
+            BackgroundTransparency: 1,
+            TextColor3: if lot.stage == .Open { rarity_color(lot.curio) } else { LIGHT },
+            TextScaled: true,
+            Font: .Fantasy,
+        )
+
+        TextLabel(
+            Text: if lot.stage == .Open { "{rarity_name(rarity(lot.curio))}, the catalogue says {lot.curio.worth()}" } else { "" },
+            Position: UDim2(0, 12, 0, 44),
+            Size: UDim2(1, -24, 0, 20),
+            BackgroundTransparency: 1,
+            TextColor3: DIM,
+            TextScaled: true,
+        )
+
+        TextLabel(
+            Text: bid_text(),
+            Position: UDim2(0, 12, 0, 70),
+            Size: UDim2(0.7, -12, 0, 50),
+            BackgroundTransparency: 1,
+            TextColor3: if mine(lot.leader) { GREEN } else { GOLD },
+            TextScaled: true,
+            TextXAlignment: .Left,
+            Font: .BuilderSansBold,
+        )
+
+        TextLabel(
+            Text: clock_text(),
+            Position: UDim2(0.7, 0, 0, 70),
+            Size: UDim2(0.3, -12, 0, 50),
+            BackgroundTransparency: 1,
+            TextColor3: if lot.seconds <= 3 { Color3.fromRGB(255, 110, 90) } else { LIGHT },
+            TextScaled: true,
+            TextXAlignment: .Right,
+        )
+    }
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Gavel", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(
+            Text: "{Collector.mine.coins} coins    worth {collection_worth(Collector.mine.owned)}    {title(collection_worth(Collector.mine.owned))}",
+            Position: UDim2(0, 16, 0, 16),
+            Size: UDim2(0, 420, 0, 30),
+            BackgroundTransparency: 1,
+            TextColor3: GOLD,
+            TextStrokeTransparency: 0.4,
+            TextScaled: true,
+            TextXAlignment: .Left,
+            Font: .BuilderSansBold,
+        )
+
+        lot_panel()
+
+        bid_button(10, -190)
+        bid_button(50, -60)
+        bid_button(100, 70)
+
+        Frame(
+            Position: UDim2(1, -276, 0, 16),
+            Size: UDim2(0, 260, 0, 220),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.35,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+            UIListLayout(Padding: UDim(0, 2))
+
+            TextLabel(
+                Text: "Collections",
+                Size: UDim2(1, 0, 0, 26),
+                BackgroundTransparency: 1,
+                TextColor3: GOLD,
+                TextScaled: true,
+                Font: .Fantasy,
+            )
+
+            for i in 1..math.min(board.len(), 8) {
+                TextLabel(
+                    Text: row_text(i),
+                    LayoutOrder: i,
+                    Size: UDim2(1, -12, 0, 22),
+                    BackgroundTransparency: 1,
+                    TextColor3: if mine(board[i].name) { GREEN } else { LIGHT },
+                    TextScaled: true,
+                    TextXAlignment: .Left,
+                )
+            }
+        }
+
+        Frame(
+            Position: UDim2(0, 16, 1, -190),
+            Size: UDim2(0, 380, 0, 150),
+            BackgroundTransparency: 1,
+        ) {
+            UIListLayout(Padding: UDim(0, 2))
+
+            for i in 1..sales.len() {
+                TextLabel(
+                    Text: sale_text(i),
+                    LayoutOrder: i,
+                    Size: UDim2(1, 0, 0, 22),
+                    BackgroundTransparency: 1,
+                    TextColor3: LIGHT,
+                    TextStrokeTransparency: 0.5,
+                    TextScaled: true,
+                    TextXAlignment: .Left,
+                )
+            }
+        }
+
+        TextLabel(
+            Text: "Bid with the buttons. Old Marrow bids too, up to what a curio is worth to him.",
+            Position: UDim2(0.5, -300, 1, -34),
+            Size: UDim2(0, 600, 0, 20),
+            BackgroundTransparency: 1,
+            TextColor3: LIGHT,
+            TextStrokeTransparency: 0.6,
+            TextScaled: true,
+        )
+
+        TextLabel(
+            Text: note,
+            Visible: note != "",
+            Position: UDim2(0.5, -240, 0, 204),
+            Size: UDim2(0, 480, 0, 36),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.2,
+            TextColor3: LIGHT,
+            TextScaled: true,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+    }
+}
+
+story("a lot with no bids yet") {
+    lot = Lot(number: 3, curio: .Teacup, stage: .Open, seconds: 12)
+    lot_panel()
+}
+
+story("Ana leads, going twice") {
+    lot = Lot(number: 4, curio: .Teacup, stage: .Open, bid: 120, leader: "Ana", seconds: 2)
+    lot_panel()
+}
+
+story("a lot sold") {
+    lot = Lot(number: 5, curio: .Teacup, stage: .Sold(to: "Ana", price: 140))
+    lot_panel()
+}

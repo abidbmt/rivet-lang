@@ -1,12 +1,12 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from generics.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from generics.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local function rivet_whole(f: string, ...): never
+local function anvil_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
 
@@ -104,7 +104,7 @@ print(_3)
 
 local function _5(c: {any})
 	local _6 = math.round(c.weight * 10)
-	if _6 * 0 ~= 0 then rivet_whole("math.round") end
+	if _6 * 0 ~= 0 then anvil_whole("math.round") end
 	return _6
 end
 
@@ -122,7 +122,7 @@ end
 
 print(pick({1, 2, 3}, _8, 0.5) or 0)
 local mixed: {any} = pair(1, 2.5)
-print(mixed[2] or rivet_past_end(mixed, 2))
+print(mixed[2] or anvil_past_end(mixed, 2))
 local names: {any} = none()
 print(#names)
 

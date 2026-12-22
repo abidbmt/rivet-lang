@@ -1,15 +1,15 @@
 [package]
-name = "rivet"
+name = "anvil"
 version = "0.0.0"
 edition = "2024"
-description = "The Rivet compiler: Rivet source in, Luau and a place file out."
+description = "The Anvil compiler: Anvil source in, Luau and a place file out."
 publish = false
 
 [lib]
 path = "src/lib.rs"
 
 [[bin]]
-name = "rivet"
+name = "anvil"
 path = "src/main.rs"
 
 [dependencies]

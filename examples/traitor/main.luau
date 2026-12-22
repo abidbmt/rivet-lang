@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from main.av at -O1. Edit the Anvil file, not this one.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 require("@game/ServerScriptService/Labs/LabsRequiresPrivateServer")
 require("@game/ReplicatedStorage/Shared/DevTools/HostPermissions")
@@ -41,7 +41,7 @@ require("@game/ServerScriptService/ServerBrowser/ServerHeartbeat")
 require("@game/ServerScriptService/ServerBrowser/ServerList")
 require("@game/ServerScriptService/UpdateServer")
 
-local function rivet_luau_module(module: any, path: string, ...: string): any
+local function anvil_luau_module(module: any, path: string, ...: string): any
 	for i = 1, select("#", ...) do
 		local name = select(i, ...)
 
@@ -53,9 +53,9 @@ local function rivet_luau_module(module: any, path: string, ...: string): any
 	return module
 end
 
-local map_object_of = rivet_luau_module(require("@game/ReplicatedStorage/API/GetMapObject"), "@game/ReplicatedStorage/API/GetMapObject")
-local rounds = rivet_luau_module(require("@game/ServerScriptService/RoundHandler"), "@game/ServerScriptService/RoundHandler", "BlockNewRounds", "GetRound", "SetForcedGamemode", "SetForcedMap", "UpdateLoadedGamemodes")
-local fall_damage_of = rivet_luau_module(require("@game/ReplicatedStorage/Shared/Character/CalculateFallDamage"), "@game/ReplicatedStorage/Shared/Character/CalculateFallDamage")
+local map_object_of = anvil_luau_module(require("@game/ReplicatedStorage/API/GetMapObject"), "@game/ReplicatedStorage/API/GetMapObject")
+local rounds = anvil_luau_module(require("@game/ServerScriptService/RoundHandler"), "@game/ServerScriptService/RoundHandler", "BlockNewRounds", "GetRound", "SetForcedGamemode", "SetForcedMap", "UpdateLoadedGamemodes")
+local fall_damage_of = anvil_luau_module(require("@game/ReplicatedStorage/Shared/Character/CalculateFallDamage"), "@game/ReplicatedStorage/Shared/Character/CalculateFallDamage")
 require("@game/ServerScriptService/Labs/LabsRequiresPrivateServer")
 require("@game/ReplicatedStorage/Shared/DevTools/HostPermissions")
 require("@game/ServerScriptService/ReplicateMapList")
@@ -93,14 +93,14 @@ require("@game/ServerScriptService/Actions/SoundPlayerServer")
 require("@game/ServerScriptService/ServerBrowser/ServerHeartbeat")
 require("@game/ServerScriptService/ServerBrowser/ServerList")
 require("@game/ServerScriptService/UpdateServer")
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 348 18 349 19 350 20 351 21 353 25 354 26 355 27 356 28 357 29 363 30 369 31 370 33 373 34 374 35 377 38 380 39 381 40 384 43 385 40 387 46 388 47 395 48 403 50 404 51 407 54 413 55 419 56 425 57 427 59 428 60 431 63 433 65 434 66 438 0", {"fall_damage.rivet", 0, "main.rivet", 68}, debug.info(1, "l") - 99
+	local map, files, shift = "1 0 348 18 349 19 350 20 351 21 353 25 354 26 355 27 356 28 357 29 363 30 369 31 370 33 373 34 374 35 377 38 380 39 381 40 384 43 385 40 387 46 388 47 395 48 403 50 404 51 407 54 413 55 419 56 425 57 427 59 428 60 431 63 433 65 434 66 438 0", {"fall_damage.av", 0, "main.av", 68}, debug.info(1, "l") - 99
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -140,7 +140,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -179,7 +179,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -198,7 +198,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -262,7 +262,7 @@ do
 	end
 end
 
-local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+local function anvil_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
@@ -275,7 +275,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 			if c == nil or not c:IsA(kind) then
 				return nil
 			end
-		elseif rivet_as_kids(c, kind) == nil then
+		elseif anvil_as_kids(c, kind) == nil then
 			return nil
 		end
 	end
@@ -283,7 +283,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	return x
 end
 
-local function rivet_kids_why(x: Instance, kind: any, path: string): string?
+local function anvil_kids_why(x: Instance, kind: any, path: string): string?
 	local function a(class: string): string
 		local an = string.find(class, "^[AEIO]") ~= nil or string.find(class, "^Un[^i]") ~= nil
 		return if an then `an {class}` else `a {class}`
@@ -306,7 +306,7 @@ local function rivet_kids_why(x: Instance, kind: any, path: string): string?
 			return `\`{path}.{kind[i]}\` is missing from {x:GetFullName()}`
 		end
 
-		local why = rivet_kids_why(c, kind[i + 1], `{path}.{kind[i]}`)
+		local why = anvil_kids_why(c, kind[i + 1], `{path}.{kind[i]}`)
 
 		if why ~= nil then
 			return why
@@ -316,14 +316,14 @@ local function rivet_kids_why(x: Instance, kind: any, path: string): string?
 	return nil
 end
 
-local function rivet_as_kids_sure(x: Instance?, kids: { any }, what: string, name: string, class: boolean?, ...): Instance
-	local found = rivet_as_kids(x, kids, class)
+local function anvil_as_kids_sure(x: Instance?, kids: { any }, what: string, name: string, class: boolean?, ...): Instance
+	local found = anvil_as_kids(x, kids, class)
 
 	if found ~= nil then
 		return found
 	end
 
-	local why = if x == nil then nil else rivet_kids_why(x, kids, name)
+	local why = if x == nil then nil else anvil_kids_why(x, kids, name)
 
 	if why == nil then
 		error(`\`{what}\` is nil`, 2)
@@ -332,7 +332,7 @@ local function rivet_as_kids_sure(x: Instance?, kids: { any }, what: string, nam
 	error(`\`{what}\` is nil: {why}`, 2)
 end
 
-local function rivet_child_sure(x: Instance, name: string, ...): Instance
+local function anvil_child_sure(x: Instance, name: string, ...): Instance
 	local c = x:FindFirstChild(name)
 
 	if c == nil then
@@ -342,17 +342,17 @@ local function rivet_child_sure(x: Instance, name: string, ...): Instance
 	return c
 end
 
-local rivet_kids_Remotes__ClientServer = {"Folder", "Fell", "RemoteEvent"}
-local rivet_kids_Remotes = {"Folder", "ClientServer", rivet_kids_Remotes__ClientServer}
-local rivet_kids_MapStructure = {"Instance", "Dynamic", "Instance"}
-local remotes = rivet_as_kids_sure(ReplicatedStorage:FindFirstChild("Remotes"), rivet_kids_Remotes, "ReplicatedStorage.FindFirstChild(\"Remotes\") as? Remotes", "Remotes")
+local anvil_kids_Remotes__ClientServer = {"Folder", "Fell", "RemoteEvent"}
+local anvil_kids_Remotes = {"Folder", "ClientServer", anvil_kids_Remotes__ClientServer}
+local anvil_kids_MapStructure = {"Instance", "Dynamic", "Instance"}
+local remotes = anvil_as_kids_sure(ReplicatedStorage:FindFirstChild("Remotes"), anvil_kids_Remotes, "ReplicatedStorage.FindFirstChild(\"Remotes\") as? Remotes", "Remotes")
 local characters = workspace:FindFirstChild("Characters") or error("`workspace.FindFirstChild(\"Characters\")` is nil")
 local below: RaycastParams = RaycastParams.new()
 below.RespectCanCollide = false
 
 local function absorbed(body, position: vector, round: {any}, damage: number, attacker: {any})
-	local map = rivet_as_kids_sure(round:GetMap().Structure, rivet_kids_MapStructure, "round.GetMap().Structure as? MapStructure", "MapStructure", false)
-	below.IncludeInstances = {characters, rivet_child_sure(map, "Dynamic")}
+	local map = anvil_as_kids_sure(round:GetMap().Structure, anvil_kids_MapStructure, "round.GetMap().Structure as? MapStructure", "MapStructure", false)
+	below.IncludeInstances = {characters, anvil_child_sure(map, "Dynamic")}
 	below.ExcludeInstances = {body}
 	local hit: RaycastResult = workspace:Raycast(position, -Vector3.yAxis * 10, below)
 
@@ -384,7 +384,7 @@ local function absorbed(body, position: vector, round: {any}, damage: number, at
 	return damage
 end
 
-rivet_child_sure(rivet_child_sure(remotes, "ClientServer"), "Fell").OnServerEvent:Connect(rivet_thread("`on` at fall_damage.rivet:46", function(player, velocity, position)
+anvil_child_sure(anvil_child_sure(remotes, "ClientServer"), "Fell").OnServerEvent:Connect(anvil_thread("`on` at fall_damage.av:46", function(player, velocity, position)
 	local _1 = if type(velocity) == "number" then velocity else nil
 
 	if _1 == nil then

@@ -1,10 +1,10 @@
-//! The Rivet written from each Luau file, once its types are known.
+//! The Anvil written from each Luau file, once its types are known.
 //!
-//! Each Luau form becomes the Rivet form a person porting it would write
+//! Each Luau form becomes the Anvil form a person porting it would write
 //! (docs/style.md): a module's table becomes its file's names, a class its
 //! struct, `Instance.new` and the properties set after it one call, a
 //! `:Connect` an `on`, `pcall` around a Roblox call `catch`, `..` a string
-//! with its values in it. What can't be written in Rivet is named, with its
+//! with its values in it. What can't be written in Anvil is named, with its
 //! line, and the file is kept as Luau (`mod.rs`).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -14,7 +14,7 @@ use super::infer::{self, Filter, Kind, N, Ty, Types, Unit, UnitKind, VarKind};
 use super::luau::*;
 use crate::roblox::{self, Member};
 
-/// What a table is in Rivet.
+/// What a table is in Anvil.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Role {
     /// A module's table of functions and values: its file's names.
@@ -30,33 +30,33 @@ pub enum Role {
     Mixed,
 }
 
-/// Something in the Luau that the Rivet can't say, or says differently.
+/// Something in the Luau that the Anvil can't say, or says differently.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Note {
     pub unit: usize,
     pub line: u32,
     pub text: String,
-    /// The file can't be written in Rivet because of it.
+    /// The file can't be written in Anvil because of it.
     pub blocks: bool,
 }
 
 /// A struct the writer makes: its table, its name, and each field's Luau
-/// name, Rivet name and node.
+/// name, Anvil name and node.
 pub type Struct = (usize, String, Vec<(String, String, N)>);
 
 pub struct Game<'a> {
     pub units: &'a [Unit],
     pub t: &'a Types,
     pub roles: HashMap<usize, Role>,
-    /// Each variable's Rivet name.
+    /// Each variable's Anvil name.
     names: HashMap<usize, String>,
-    /// Each unit's Rivet file, without `.rivet`.
+    /// Each unit's Anvil file, without `.av`.
     pub files: Vec<String>,
     /// The functions that wait, by their function record.
     yields: HashSet<usize>,
-    /// A namespace's field, by the table and name: its Rivet name and unit.
+    /// A namespace's field, by the table and name: its Anvil name and unit.
     flat: HashMap<(usize, String), (String, usize)>,
-    /// Each struct's fields: the table, and each field's Luau name, Rivet
+    /// Each struct's fields: the table, and each field's Luau name, Anvil
     /// name and node.
     structs: Vec<Struct>,
     /// Units that are kept as Luau.
@@ -74,7 +74,7 @@ pub struct Game<'a> {
     first_ids: Vec<Option<u32>>,
     /// The first expression that makes each table root, for `table_unit`.
     made_first: HashMap<usize, u32>,
-    /// Each table constructor's named fields, in Rivet's names, by its
+    /// Each table constructor's named fields, in Anvil's names, by its
     /// expression, for `constructor_has`.
     constructors: HashMap<u32, Vec<String>>,
     /// Each table constructor's `name = value` fields, in Luau's names.
@@ -88,7 +88,7 @@ pub enum Side {
     Both,
 }
 
-const RIVET_WORDS: &[&str] = &[
+const ANVIL_WORDS: &[&str] = &[
     "let",
     "var",
     "fn",
@@ -185,7 +185,7 @@ pub fn snake(name: &str) -> String {
     } else {
         out
     };
-    if RIVET_WORDS.contains(&out.as_str()) || out.chars().next().is_some_and(|c| c.is_ascii_digit())
+    if ANVIL_WORDS.contains(&out.as_str()) || out.chars().next().is_some_and(|c| c.is_ascii_digit())
     {
         format!("{out}_")
     } else {
@@ -516,7 +516,7 @@ impl<'a> Game<'a> {
         }
     }
 
-    /// Rivet's `use` brings a file's names in as they are, so a module's
+    /// Anvil's `use` brings a file's names in as they are, so a module's
     /// name that another file has too takes its module's name first:
     /// `ShopManager.init` and `GameLogic.init` are `shop_init` and
     /// `game_logic_init`.
@@ -554,9 +554,9 @@ impl<'a> Game<'a> {
         }
     }
 
-    /// Each unit's file. Rivet runs a game's files each after those it
-    /// uses, the rest in the order of their names, `main.rivet` last: so
-    /// the last server script, in the place's order, is `main.rivet`, and
+    /// Each unit's file. Anvil runs a game's files each after those it
+    /// uses, the rest in the order of their names, `main.av` last: so
+    /// the last server script, in the place's order, is `main.av`, and
     /// the others keep the place's order. A module takes its plain name,
     /// a script `_server` or `_client` after it when a module has it.
     fn file_names(&mut self) {
@@ -579,7 +579,7 @@ impl<'a> Game<'a> {
             if base == "init" {
                 base = "start".into();
             }
-            if RIVET_WORDS.contains(&base.as_str()) {
+            if ANVIL_WORDS.contains(&base.as_str()) {
                 base.push('_');
             }
             let suffix = match u.kind {
@@ -871,7 +871,7 @@ impl<'a> Game<'a> {
             };
             self.names.insert(i, name);
         }
-        // `local Players = game:GetService("Players")`: Rivet's `Players`.
+        // `local Players = game:GetService("Players")`: Anvil's `Players`.
         for u in self.units {
             walk_stmts(&u.chunk.body, &mut |st| {
                 let StmtKind::Local { names, values, .. } = &st.kind else {
@@ -897,7 +897,7 @@ impl<'a> Game<'a> {
     /// a call of a function that waits, anywhere in their own lines.
     fn find_yields(&mut self) {
         let mut bodies: Vec<(usize, &Func)> = Vec::new();
-        // A module kept as Luau is called as Rivet calls Luau's: as if it
+        // A module kept as Luau is called as Anvil calls Luau's: as if it
         // never waits.
         for (i, u) in self.units.iter().enumerate() {
             if !self.kept.contains(&i) {
@@ -1121,7 +1121,7 @@ impl<'a> Game<'a> {
                 .map(String::as_str)
                 .unwrap_or("module"),
         );
-        if RIVET_WORDS.contains(&base.as_str()) {
+        if ANVIL_WORDS.contains(&base.as_str()) {
             format!("{base}_")
         } else {
             base
@@ -1195,14 +1195,14 @@ impl<'a> Game<'a> {
             .unwrap_or_else(|| self.t.vars[v].name.clone())
     }
 
-    /// Whether a remote made by hand is written as Rivet's: its function's
-    /// file and every file that calls it are Rivet.
+    /// Whether a remote made by hand is written as Anvil's: its function's
+    /// file and every file that calls it are Anvil.
     pub fn remote_live(&self, r: usize) -> bool {
         let remote = &self.t.remotes[r];
         !self.kept.contains(&remote.unit) && remote.callers.iter().all(|u| !self.kept.contains(u))
     }
 
-    /// The remote made by hand a variable holds, when it is written as Rivet's.
+    /// The remote made by hand a variable holds, when it is written as Anvil's.
     fn remote_var(&self, v: usize) -> Option<usize> {
         let r = *self.t.remote_vars.get(&v)?;
         self.remote_live(r).then_some(r)
@@ -1372,7 +1372,7 @@ pub fn walk_block(b: &Block, f: &mut dyn FnMut(&Expr)) {
 
 // ---- Writing a unit.
 
-/// How tightly each kind of Rivet expression binds, as `syntax/print.rs`.
+/// How tightly each kind of Anvil expression binds, as `syntax/print.rs`.
 const L_ANY: u8 = 0;
 const L_COALESCE: u8 = 1;
 const L_OR: u8 = 2;
@@ -1386,7 +1386,7 @@ const L_UNARY: u8 = 10;
 const L_POW: u8 = 11;
 const L_POSTFIX: u8 = 12;
 
-/// A Rivet expression's text and how tightly it binds.
+/// An Anvil expression's text and how tightly it binds.
 #[derive(Debug, Clone)]
 pub struct R {
     pub text: String,
@@ -1454,7 +1454,7 @@ pub struct Writer<'g, 'a> {
     /// there is `v`.
     tail: bool,
     /// A `local` folded into the `if let` after it: its root variable and
-    /// its value as Rivet.
+    /// its value as Anvil.
     fold: Option<(usize, String)>,
     pub client_unit: bool,
 }
@@ -1592,7 +1592,7 @@ impl<'g, 'a> Writer<'g, 'a> {
             Some(&n) => self.g.t.final_ty(n),
             None => Ty::Dyn,
         };
-        // A map's entry, read by name, may be missing in Rivet.
+        // A map's entry, read by name, may be missing in Anvil.
         if let ExprKind::Field(obj, _) = &e.kind
             && matches!(
                 self.g.role_of(&self.ty(obj)),
@@ -1728,7 +1728,7 @@ impl<'g, 'a> Writer<'g, 'a> {
                 let line = self.first_set_line(r, &f);
                 self.note(
                     line,
-                    format!("`{f}` is first set inside a function: Rivet's `var {name}` starts at `{value}`, where Luau's field starts as `nil`"),
+                    format!("`{f}` is first set inside a function: Anvil's `var {name}` starts at `{value}`, where Luau's field starts as `nil`"),
                     false,
                 );
             }
@@ -1914,7 +1914,7 @@ impl<'g, 'a> Writer<'g, 'a> {
         }
     }
 
-    /// How a name of a module kept as Luau is declared where Rivet uses
+    /// How a name of a module kept as Luau is declared where Anvil uses
     /// it: a function with its types, or a value's type, each in Luau's
     /// own values.
     fn luau_decl(&self, table: usize, name: &str) -> String {
@@ -2025,7 +2025,7 @@ impl<'g, 'a> Writer<'g, 'a> {
                 values,
                 is_const,
             } => {
-                // A remote made by hand, or found, is Rivet's own.
+                // A remote made by hand, or found, is Anvil's own.
                 if let [b] = names.as_slice()
                     && let Some(&v) = self.g.t.binding_var.get(&b.id)
                     && self.g.remote_var(v).is_some()
@@ -2124,7 +2124,7 @@ impl<'g, 'a> Writer<'g, 'a> {
             }
             StmtKind::Call(e) => {
                 if top && let Some(u) = self.required_for_itself(e) {
-                    // A module required for what it does: a Rivet file runs
+                    // A module required for what it does: an Anvil file runs
                     // with the game, and one kept as Luau runs from `use`.
                     if self.g.kept.contains(&u) && !self.luau_runs.contains(&u) {
                         self.luau_runs.push(u);
@@ -2220,7 +2220,7 @@ impl<'g, 'a> Writer<'g, 'a> {
             StmtKind::TypeFunction { name } => {
                 self.note(
                     s.line,
-                    format!("the type function `{name}` has no Rivet form"),
+                    format!("the type function `{name}` has no Anvil form"),
                     false,
                 );
                 1
@@ -2277,7 +2277,7 @@ impl<'g, 'a> Writer<'g, 'a> {
             .map(|b| self.g.t.binding_var.get(&b.id).copied())
             .collect();
         // `local Players = game:GetService("Players")` and `require`s are
-        // names Rivet has already.
+        // names Anvil has already.
         if names.len() == 1 && values.len() == 1 && self.is_dropped_local(&values[0], vars[0]) {
             return;
         }
@@ -2430,7 +2430,7 @@ impl<'g, 'a> Writer<'g, 'a> {
         })
     }
 
-    /// Whether `let x = e` needs its type written: Rivet would give it
+    /// Whether `let x = e` needs its type written: Anvil would give it
     /// another.
     fn needs_annotation(&self, e: &Expr, et: &Ty, ty: &Ty) -> bool {
         match &e.kind {
@@ -2442,7 +2442,7 @@ impl<'g, 'a> Writer<'g, 'a> {
         a != b && b != "any"
     }
 
-    /// Locals Rivet has no need of: services, `require`s, `script`.
+    /// Locals Anvil has no need of: services, `require`s, `script`.
     fn is_dropped_local(&self, e: &Expr, v: Option<usize>) -> bool {
         match &e.kind {
             ExprKind::Method(o, m, args) if m == "GetService" && args.len() == 1 => {
@@ -2540,7 +2540,7 @@ impl<'g, 'a> Writer<'g, 'a> {
     // ---- Lifetimes.
 
     /// `local t = Trove.new()`, with `t:AttachToInstance(x)` right after
-    /// it, and `local c = event:Connect(f)`: Rivet's lifetimes. A
+    /// it, and `local c = event:Connect(f)`: Anvil's lifetimes. A
     /// connection added to a trove and read nowhere else is `until t`.
     fn lifetime_local(&mut self, stmts: &[Stmt], i: usize) -> Option<usize> {
         let StmtKind::Local { names, values, .. } = &stmts[i].kind else {
@@ -2836,7 +2836,7 @@ impl<'g, 'a> Writer<'g, 'a> {
         if !tree.items.iter().any(|it| matches!(it, Item::Child(_))) {
             return None;
         }
-        // Rivet gives the parent after the children, as the Luau does,
+        // Anvil gives the parent after the children, as the Luau does,
         // so it may read anything but the tree's own names.
         let (_, parent) = tree.put?;
         let mut names = Vec::new();
@@ -3232,7 +3232,7 @@ impl<'g, 'a> Writer<'g, 'a> {
             ""
         };
         let public = if public { "pub " } else { "" };
-        // The function a remote made by hand answers with: Rivet's remote.
+        // The function a remote made by hand answers with: Anvil's remote.
         let side = match self.g.t.remotes.iter().position(|r| r.func_id == func.id) {
             Some(r) if self.g.remote_live(r) => "server remote ",
             _ => side,
@@ -3262,7 +3262,7 @@ impl<'g, 'a> Writer<'g, 'a> {
         if self.g.func_yields(froot) {
             self.note(
                 func.line,
-                "a function value that waits, which Rivet's `|x|` can't",
+                "a function value that waits, which Anvil's `|x|` can't",
                 true,
             );
         }
@@ -3345,7 +3345,7 @@ impl<'g, 'a> Writer<'g, 'a> {
         if targets.len() == 1 && values.len() == 1 {
             let target = &targets[0];
             // A remote made by hand: its name, parent and `OnServerInvoke`
-            // are Rivet's own.
+            // are Anvil's own.
             if let Some(&r) = self.g.t.remote_sets.get(&target.id)
                 && self.g.remote_live(r)
             {
@@ -3556,7 +3556,7 @@ impl<'g, 'a> Writer<'g, 'a> {
                 format!("{o}[{k}]")
             }
             _ => {
-                self.note(target.line, "a value set where Rivet can't set one", true);
+                self.note(target.line, "a value set where Anvil can't set one", true);
                 "_".into()
             }
         }
@@ -3597,7 +3597,7 @@ impl<'g, 'a> Writer<'g, 'a> {
             } else {
                 self.note(
                     s.line,
-                    "a connection to a signal whose values Rivet doesn't know",
+                    "a connection to a signal whose values Anvil doesn't know",
                     true,
                 );
             }
@@ -3840,11 +3840,11 @@ impl<'g, 'a> Writer<'g, 'a> {
             }
             return;
         }
-        // Rivet catches a stop only in a Roblox call: the lines run as they
+        // Anvil catches a stop only in a Roblox call: the lines run as they
         // are.
         self.note(
             s.line,
-            "`pcall` of Luau's own code: Rivet runs it without catching its errors",
+            "`pcall` of Luau's own code: Anvil runs it without catching its errors",
             false,
         );
         match &args[0].kind {
@@ -4051,7 +4051,7 @@ impl<'g, 'a> Writer<'g, 'a> {
         self.shadowed.extend(found);
     }
 
-    /// A call as Rivet writes it, with `await` where it waits.
+    /// A call as Anvil writes it, with `await` where it waits.
     fn call_text(&mut self, call: &Expr) -> String {
         self.expr(call, L_ANY).text
     }
@@ -4176,7 +4176,7 @@ impl<'g, 'a> Writer<'g, 'a> {
         self.if_chain(arms, otherwise, false);
     }
 
-    /// `if`, `else if` and `else`. Rivet's `if let` binds one name and
+    /// `if`, `else if` and `else`. Anvil's `if let` binds one name and
     /// tests nothing else, so a Luau test that narrows a name and tests
     /// more is an `if let` with an `if` inside, each with the `else`.
     fn if_chain(&mut self, arms: &[(Expr, Block)], otherwise: Option<&Block>, chained: bool) {
@@ -4926,7 +4926,7 @@ impl<'g, 'a> Writer<'g, 'a> {
     // ---- Conditions.
 
     /// A test as a `bool`: Luau's truth (anything but `nil` and `false`)
-    /// said in Rivet.
+    /// said in Anvil.
     fn cond(&mut self, e: &Expr) -> String {
         self.truth(e, true).at(L_ANY)
     }
@@ -5029,7 +5029,7 @@ impl<'g, 'a> Writer<'g, 'a> {
 
     // ---- Values.
 
-    /// A value where Rivet needs one: an optional is taken out with `!`,
+    /// A value where Anvil needs one: an optional is taken out with `!`,
     /// as Luau would stop where it used a `nil`.
     fn value_expr(&mut self, e: &Expr) -> String {
         self.expr(e, L_ANY).text
@@ -5380,14 +5380,14 @@ impl<'g, 'a> Writer<'g, 'a> {
                     "script" => {
                         self.note(
                             e.line,
-                            "`script`: Rivet's code is not a script of the place",
+                            "`script`: Anvil's code is not a script of the place",
                             true,
                         );
                         R::new("script", L_POSTFIX)
                     }
                     "_G" | "shared" | "getfenv" | "setfenv" | "loadstring" | "rawget"
                     | "rawset" | "rawequal" | "getmetatable" | "newproxy" | "select" | "unpack" => {
-                        self.note(e.line, format!("`{n}`, which Rivet has no form for"), true);
+                        self.note(e.line, format!("`{n}`, which Anvil has no form for"), true);
                         R::new(n, L_POSTFIX)
                     }
                     _ if api.library_index.contains_key(n)
@@ -5914,7 +5914,7 @@ impl<'g, 'a> Writer<'g, 'a> {
             "setmetatable" if args.len() == 2 && !matches!(args[0].kind, ExprKind::Table(_)) => {
                 self.note(
                     e.line,
-                    "`setmetatable` of a table made before it: an object Rivet writes as a struct made whole",
+                    "`setmetatable` of a table made before it: an object Anvil writes as a struct made whole",
                     true,
                 );
                 R::new("nil", L_POSTFIX)
@@ -6005,7 +6005,7 @@ impl<'g, 'a> Writer<'g, 'a> {
             ("table", "find") => {
                 self.note(
                     e.line,
-                    "`table.find`, which Rivet's lists don't have yet (plan step 20)",
+                    "`table.find`, which Anvil's lists don't have yet (plan step 20)",
                     true,
                 );
                 R::new("nil", L_POSTFIX)
@@ -6013,7 +6013,7 @@ impl<'g, 'a> Writer<'g, 'a> {
             ("table", _) | ("coroutine", _) | ("debug", _) | ("getfenv", _) => {
                 self.note(
                     e.line,
-                    format!("`{lib}.{name}`, which Rivet has no form for"),
+                    format!("`{lib}.{name}`, which Anvil has no form for"),
                     true,
                 );
                 R::new("nil", L_POSTFIX)
@@ -6219,7 +6219,7 @@ impl<'g, 'a> Writer<'g, 'a> {
         }
     }
 
-    /// `Trove.new()`, Rivet's `Lifetime()`.
+    /// `Trove.new()`, Anvil's `Lifetime()`.
     fn is_trove_new(&self, e: &Expr) -> bool {
         let ExprKind::Call(f, args) = &e.kind else {
             return false;
@@ -6433,7 +6433,7 @@ fn find_func(b: &Block, id: u32, out: &mut Option<(Func, bool)>) {
     }
 }
 
-/// The service an expression names, as Rivet names it: `Players` for
+/// The service an expression names, as Anvil names it: `Players` for
 /// `game:GetService("Players")` and `game.Players`, `workspace` for the
 /// Workspace.
 fn service_of(e: &Expr) -> Option<String> {
@@ -6460,7 +6460,7 @@ fn service_of(e: &Expr) -> Option<String> {
         .map(|_| name)
 }
 
-/// A Luau string as a Rivet one.
+/// A Luau string as an Anvil one.
 pub fn quote(s: &[u8]) -> String {
     format!("\"{}\"", quote_inner(s))
 }

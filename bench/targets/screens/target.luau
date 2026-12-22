@@ -1,4 +1,4 @@
--- By hand: research/bench/screens.luau's "by hand", keeping the game's items and coins as Rivet's
+-- By hand: research/bench/screens.luau's "by hand", keeping the game's items and coins as Anvil's
 -- version keeps them. The shop job builds the rows and keeps nothing; the price job's shop keeps
 -- each row's price label, and a change sets the item's price and that label's text.
 local ITEMS = 50

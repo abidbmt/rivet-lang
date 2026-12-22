@@ -1,67 +1,49 @@
-//! Rivet's own framework: what the games each wrote again, written once in
-//! Rivet. Its files are the repository's `framework/` folder, built into the
-//! compiler. A game reads one as it reads its own files, `use rivet.note.
+//! Anvil's own framework: what the games each wrote again, written once in
+//! Anvil. Its files are the repository's `framework/` folder, built into the
+//! compiler. A game reads one as it reads its own files, `use anvil.note.
 //! {tell}`, and only the ones a game uses are part of it.
 
 use std::collections::HashMap;
 
 /// Each file, by its path in a game.
 pub const FILES: &[(&str, &str)] = &[
+    ("anvil/hits.av", include_str!("../../framework/hits.av")),
     (
-        "rivet/hits.rivet",
-        include_str!("../../framework/hits.rivet"),
+        "anvil/language.av",
+        include_str!("../../framework/language.av"),
     ),
+    ("anvil/note.av", include_str!("../../framework/note.av")),
     (
-        "rivet/language.rivet",
-        include_str!("../../framework/language.rivet"),
+        "anvil/prelude.av",
+        include_str!("../../framework/prelude.av"),
     ),
-    (
-        "rivet/note.rivet",
-        include_str!("../../framework/note.rivet"),
-    ),
-    (
-        "rivet/prelude.rivet",
-        include_str!("../../framework/prelude.rivet"),
-    ),
-    (
-        "rivet/random.rivet",
-        include_str!("../../framework/random.rivet"),
-    ),
-    (
-        "rivet/round.rivet",
-        include_str!("../../framework/round.rivet"),
-    ),
-    (
-        "rivet/text.rivet",
-        include_str!("../../framework/text.rivet"),
-    ),
-    (
-        "rivet/time.rivet",
-        include_str!("../../framework/time.rivet"),
-    ),
+    ("anvil/random.av", include_str!("../../framework/random.av")),
+    ("anvil/round.av", include_str!("../../framework/round.av")),
+    ("anvil/text.av", include_str!("../../framework/text.av")),
+    ("anvil/time.av", include_str!("../../framework/time.av")),
 ];
 
 /// The prelude: the file whose `pub` functions every file of a game sees
 /// without `use`, as its own names unless it declares the same. It is part of
 /// a game that names one of them.
-pub const PRELUDE: &str = "rivet/prelude.rivet";
+pub const PRELUDE: &str = "anvil/prelude.av";
 
 /// The names the prelude gives.
 pub const PRELUDE_NAMES: &[&str] = &["every"];
 
 /// The framework's name, which a game's file or folder can't take.
-pub const NAME: &str = "rivet";
+pub const NAME: &str = "anvil";
 
 /// Whether a path in a game is the framework's.
 pub fn owns(path: &str) -> bool {
-    path == "rivet.rivet" || path.starts_with("rivet/")
+    path == "anvil.av" || path.starts_with("anvil/")
 }
 
-/// The file a `use rivet.x` reads.
+/// The file a `use anvil.x` reads.
 pub fn file(path: &[String]) -> String {
     match path {
-        [_] => format!("{NAME}.rivet"),
-        _ => format!("{NAME}/{}.rivet", path[1..].join("/")),
+        [_] => format!("{NAME}.av"),
+        _ => format!("{NAME}/{}.av", path[1..].join("/")),
     }
 }
 
@@ -73,7 +55,7 @@ pub fn missing(file: &str) -> String {
         .map(|(f, _)| format!("`{}`", crate::source::module_of(f)))
         .collect();
     format!(
-        "Rivet's framework has no `{}`: it has {}",
+        "Anvil's framework has no `{}`: it has {}",
         crate::source::module_of(file),
         have.join(" and ")
     )
@@ -84,7 +66,7 @@ pub fn missing(file: &str) -> String {
 pub fn add(all: &[String], texts: &mut HashMap<String, String>) -> Result<(), String> {
     if let Some(mine) = all.iter().find(|f| owns(f)) {
         return Err(format!(
-            "{mine}: `{NAME}` is the name of Rivet's own framework: name the file or folder another way"
+            "{mine}: `{NAME}` is the name of Anvil's own framework: name the file or folder another way"
         ));
     }
     for (name, text) in FILES {

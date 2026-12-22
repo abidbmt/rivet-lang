@@ -1,12 +1,12 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from in-place.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from in-place.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local function rivet_sort(list: { any }, before: (any, any) -> boolean)
+local function anvil_sort(list: { any }, before: (any, any) -> boolean)
 	local n = #list
 
 	for lo = 1, n, 16 do
@@ -58,7 +58,7 @@ local function rivet_sort(list: { any }, before: (any, any) -> boolean)
 	end
 end
 
-local function rivet_map_len(map: { [any]: any }): number
+local function anvil_map_len(map: { [any]: any }): number
 	local n = 0
 
 	for _ in map do
@@ -68,12 +68,12 @@ local function rivet_map_len(map: { [any]: any }): number
 	return n
 end
 
-local rivet_quote
+local anvil_quote
 
 do
 	local escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
 
-	function rivet_quote(text: string): string
+	function anvil_quote(text: string): string
 		local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
 			return escapes[c] or string.format("\\%03d", string.byte(c))
 		end)
@@ -82,24 +82,24 @@ do
 	end
 end
 
-local rivet_show_Ore, rivet_show_list_string_number
+local anvil_show_Ore, anvil_show_list_string_number
 
-@native local function rivet_show_list_Ore_int(value: {any})
+@native local function anvil_show_list_Ore_int(value: {any})
 	local parts: {any} = {}
 
 	for item: number, held: number in value do
-		table.insert(parts, `{rivet_show_Ore(item)}: {held}`)
+		table.insert(parts, `{anvil_show_Ore(item)}: {held}`)
 	end
 
 	local function _1(a: string, b: string)
 		return a < b
 	end
 
-	rivet_sort(parts, _1)
-	return if rivet_map_len(value) == 0 then "[:]" else "[" .. table.concat(parts, ", ") .. "]"
+	anvil_sort(parts, _1)
+	return if anvil_map_len(value) == 0 then "[:]" else "[" .. table.concat(parts, ", ") .. "]"
 end
 
-@native function rivet_show_Ore(value: number)
+@native function anvil_show_Ore(value: number)
 	if value == 0 then
 		return "Iron"
 	else
@@ -107,41 +107,41 @@ end
 	end
 end
 
-local function rivet_show_Miner(value: {any})
-	return "Miner(name: " .. rivet_quote(value.name) .. ", weights: " .. rivet_show_list_string_number(value.weights) .. ")"
+local function anvil_show_Miner(value: {any})
+	return "Miner(name: " .. anvil_quote(value.name) .. ", weights: " .. anvil_show_list_string_number(value.weights) .. ")"
 end
 
-@native function rivet_show_list_string_number(value: {any})
+@native function anvil_show_list_string_number(value: {any})
 	local parts: {any} = {}
 
 	for item: string, held: number in value do
-		table.insert(parts, `{rivet_quote(item)}: {held}`)
+		table.insert(parts, `{anvil_quote(item)}: {held}`)
 	end
 
 	local function _2(a: string, b: string)
 		return a < b
 	end
 
-	rivet_sort(parts, _2)
-	return if rivet_map_len(value) == 0 then "[:]" else "[" .. table.concat(parts, ", ") .. "]"
+	anvil_sort(parts, _2)
+	return if anvil_map_len(value) == 0 then "[:]" else "[" .. table.concat(parts, ", ") .. "]"
 end
 
-@native local function rivet_show_list_string_int(value: {any})
+@native local function anvil_show_list_string_int(value: {any})
 	local parts: {any} = {}
 
 	for item: string, held: number in value do
-		table.insert(parts, `{rivet_quote(item)}: {held}`)
+		table.insert(parts, `{anvil_quote(item)}: {held}`)
 	end
 
 	local function _3(a: string, b: string)
 		return a < b
 	end
 
-	rivet_sort(parts, _3)
-	return if rivet_map_len(value) == 0 then "[:]" else "[" .. table.concat(parts, ", ") .. "]"
+	anvil_sort(parts, _3)
+	return if anvil_map_len(value) == 0 then "[:]" else "[" .. table.concat(parts, ", ") .. "]"
 end
 
-@native local function rivet_show_list_int(value: {any})
+@native local function anvil_show_list_int(value: {any})
 	local parts: {any} = {}
 
 	for _, item: number in value do
@@ -151,7 +151,7 @@ end
 	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
-@native local function rivet_show_list_number(value: {any})
+@native local function anvil_show_list_number(value: {any})
 	local parts: {any} = {}
 
 	for _, item: number in value do
@@ -161,11 +161,11 @@ end
 	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
-@native local function rivet_show_list_int_(value: {any})
+@native local function anvil_show_list_int_(value: {any})
 	local parts: {any} = {}
 
 	for _, item: {any} in value do
-		table.insert(parts, rivet_show_list_int(item))
+		table.insert(parts, anvil_show_list_int(item))
 	end
 
 	return "[" .. table.concat(parts, ", ") .. "]"
@@ -175,10 +175,10 @@ local bag: {any} = {}
 bag[0] = (bag[0] or 0) + 1
 bag[0] = (bag[0] or 0) + 1
 bag[1] = (bag[1] or 0) - 3
-print(rivet_show_list_Ore_int(bag))
+print(anvil_show_list_Ore_int(bag))
 local miner: {any} = {name = "Ana", weights = {}}
 miner.weights["iron"] = (miner.weights["iron"] or 0) + 2.5
-print(rivet_show_Miner(miner))
+print(anvil_show_Miner(miner))
 local asked: number = 0
 
 local function next_key()
@@ -191,7 +191,7 @@ local _4 = next_key()
 tally[_4] = (tally[_4] or 0) + 1
 local _5 = next_key()
 tally[_5] = (tally[_5] or 0) + 10
-print(rivet_show_list_string_int(tally))
+print(anvil_show_list_string_int(tally))
 print(asked)
 
 local function reset_and_give(n: number)
@@ -202,29 +202,29 @@ end
 tally["k1"] = (tally["k1"] or 0) + reset_and_give(5)
 print(tally["k1"] or 0)
 local nums: {any} = {10, 20, 30, 40, 50, 60}
-if nums[1] == nil then rivet_past_end(nums, 1) end
+if nums[1] == nil then anvil_past_end(nums, 1) end
 nums[1] += 5
-if nums[2] == nil then rivet_past_end(nums, 2) end
+if nums[2] == nil then anvil_past_end(nums, 2) end
 nums[2] -= 5
-if nums[3] == nil then rivet_past_end(nums, 3) end
+if nums[3] == nil then anvil_past_end(nums, 3) end
 nums[3] *= 2
-if nums[4] == nil then rivet_past_end(nums, 4) end
+if nums[4] == nil then anvil_past_end(nums, 4) end
 nums[4] //= 3
-if nums[5] == nil then rivet_past_end(nums, 5) end
+if nums[5] == nil then anvil_past_end(nums, 5) end
 nums[5] %= 7
-print(rivet_show_list_int(nums))
+print(anvil_show_list_int(nums))
 local parts: {any} = {1, 2, 3}
-if parts[1] == nil then rivet_past_end(parts, 1) end
+if parts[1] == nil then anvil_past_end(parts, 1) end
 parts[1] /= 4
-if parts[2] == nil then rivet_past_end(parts, 2) end
+if parts[2] == nil then anvil_past_end(parts, 2) end
 parts[2] ^= 3
-print(rivet_show_list_number(parts))
+print(anvil_show_list_number(parts))
 
 for i = 1, #nums do
 	nums[i] += i
 end
 
-print(rivet_show_list_int(nums))
+print(anvil_show_list_int(nums))
 local at: number = 1
 
 local function move_on()
@@ -233,19 +233,19 @@ local function move_on()
 end
 
 local _6 = at
-local _7 = (nums[_6] or rivet_past_end(nums, _6)) + move_on()
-if nums[_6] == nil then rivet_past_end(nums, _6) end
+local _7 = (nums[_6] or anvil_past_end(nums, _6)) + move_on()
+if nums[_6] == nil then anvil_past_end(nums, _6) end
 nums[_6] = _7
-print(rivet_show_list_int(nums))
+print(anvil_show_list_int(nums))
 print(at)
 local grid: {any} = {{1, 2}, {3, 4}}
-local _8 = grid[2] or rivet_past_end(grid, 2)
-if _8[1] == nil then rivet_past_end(_8, 1) end
+local _8 = grid[2] or anvil_past_end(grid, 2)
+if _8[1] == nil then anvil_past_end(_8, 1) end
 _8[1] += 5
-local _9 = grid[1] or rivet_past_end(grid, 1)
-if _9[2] == nil then rivet_past_end(_9, 2) end
+local _9 = grid[1] or anvil_past_end(grid, 1)
+if _9[2] == nil then anvil_past_end(_9, 2) end
 _9[2] *= 10
-print(rivet_show_list_int_(grid))
+print(anvil_show_list_int_(grid))
 
 local function Coins_add(self: {any}, other: {any})
 	return {count = self.count + other.count}
@@ -264,6 +264,6 @@ purses[_10] = Coins_add(purses[_10], {count = 10})
 print(purses[2].count)
 print(picks)
 local short: {any} = {1, 2}
-if short[3] == nil then rivet_past_end(short, 3) end
+if short[3] == nil then anvil_past_end(short, 3) end
 short[3] += 1
 return nil

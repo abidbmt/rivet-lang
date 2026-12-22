@@ -2,11 +2,11 @@
 
 A client asks the server to do something; the server checks the ask and does it. The server tells a client something happened. That is what remotes are for.
 
-In Luau, each is a RemoteEvent named by a string, and every server handler checks each value by hand, since a client can send anything. In Rivet, a remote is a function marked `server remote` or `client remote`. Rivet makes the RemoteEvent, checks every value, and packs the values into as few bytes as it can.
+In Luau, each is a RemoteEvent named by a string, and every server handler checks each value by hand, since a client can send anything. In Anvil, a remote is a function marked `server remote` or `client remote`. Anvil makes the RemoteEvent, checks every value, and packs the values into as few bytes as it can.
 
 ## A client asks the server
 
-```rivet
+```anvil
 enum Kind {
     Wall
     Tower
@@ -32,7 +32,7 @@ server remote fn build(player: Player, kind: Kind, at: Vector3) {
 
 A client calls it as a function, without the player, which Roblox gives the server:
 
-```rivet
+```anvil
 client {
     build(.Tower, Vector3(0, 0, 20))
 }
@@ -54,7 +54,7 @@ What the checks cover, all the way in, through each field of a struct, each item
 | `@limit(text: 500)` | the string value `text` may hold up to 500 characters |
 | `@limit(pieces: 50)` | the list or map value `pieces` may hold up to 50 items |
 
-```rivet
+```anvil
 @limit(per_second: 1, text: 500)
 server remote fn shout(player: Player, text: string) {
     print("{player.Name}: {text}")
@@ -65,7 +65,7 @@ server remote fn shout(player: Player, text: string) {
 
 A `client remote fn` runs on a client. The server calls it with the player first, or with `.all` for every player:
 
-```rivet
+```anvil
 client var news = ""
 
 client remote fn built(text: string) {
@@ -79,7 +79,7 @@ on Players.entered |player| {
 
 Forgetting the player is a compile error; in Luau it stops the first time it runs:
 
-```rivet,fails
+```anvil,fails
 client remote fn cooled(seconds: number) {
     print(seconds)
 }
@@ -90,7 +90,7 @@ on Players.PlayerAdded |player| {
 ```
 
 ```text
-main.rivet:6:5: error[side]: `cooled` runs on one player's client: name the player first
+main.av:6:5: error[side]: `cooled` runs on one player's client: name the player first
   6 |     cooled(3)
     |     ^^^^^^^^^
    help: `cooled(player, 3)`, or `cooled.all(3)` for every player
@@ -102,7 +102,7 @@ A client remote is for a moment: something happened to this player, or everyone 
 
 A server remote can give back a value. The client waits for it with `await`:
 
-```rivet
+```anvil
 enum Opening {
     Rewarded(coins: int)
     Wait(seconds: int)
@@ -137,7 +137,7 @@ The last line names `Opening.Rewarded` in full: a line that starts with `.` goes
 
 Several values come back as a tuple, as a RemoteFunction's do in Luau:
 
-```rivet
+```anvil
 @limit(per_second: 2)
 server remote fn buy(player: Player, item: string) -> (bool, string) {
     if item != "Speed" {
@@ -161,7 +161,7 @@ What the server sent that player before the answer arrives first. If the server 
 
 `@latest` before a client remote sends it unreliably: a call may be lost, and the client runs only a call newer than the last it ran. Use it for a value the server changes every frame where only the latest matters, such as a gust it makes up as it goes. A time every side counts to, such as a round's end, is a `Moment` in a `synced var` instead, sent once ([a countdown everyone sees](screens.md#a-countdown-everyone-sees)):
 
-```rivet
+```anvil
 @latest
 client remote fn show_wind(wind: Vector3) {
     news = "the wind blows {wind.Magnitude}"
@@ -174,7 +174,7 @@ The newest still arrives: it is sent again reliably within 2 seconds, a player's
 
 Ints, numbers, strings, bools, Roblox's values (`Vector3`, `CFrame`, `Color3`, ...), Instances, enums, and lists, structs and maps of these, keyed by strings or enums. A client can't send a saved struct or an entity: send what they hold.
 
-```rivet
+```anvil
 enum Piece {
     Wall(height: int)
     Door(color: Color3)
@@ -192,7 +192,7 @@ server remote fn build_plan(player: Player, plan: Plan, pieces: [Piece]) {
 }
 ```
 
-You don't pack anything by hand. Where it sends fewer bytes, Rivet packs a remote's values into one buffer: ints as varints, enum cases as a byte, vectors as three 32-bit floats, an int field whose values the program bounds in the fewest bytes that hold them, and such fields, bools and cases next to each other in a struct as one number when that takes fewer bytes, so `face` (0 to 15) and `act` (0 to 7) share a byte. The server drops a client's call whose field is out of the bounds the program gives it. The code doesn't change.
+You don't pack anything by hand. Where it sends fewer bytes, Anvil packs a remote's values into one buffer: ints as varints, enum cases as a byte, vectors as three 32-bit floats, an int field whose values the program bounds in the fewest bytes that hold them, and such fields, bools and cases next to each other in a struct as one number when that takes fewer bytes, so `face` (0 to 15) and `act` (0 to 7) share a byte. The server drops a client's call whose field is out of the bounds the program gives it. The code doesn't change.
 
 ## Testing a remote
 

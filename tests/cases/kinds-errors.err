@@ -1,48 +1,48 @@
-kinds-errors.rivet:4:13: error[kinds]: a type of its own is made of an int, a number or a string, and this is [int]
+kinds-errors.av:4:13: error[kinds]: a type of its own is made of an int, a number or a string, and this is [int]
   4 | type Spots: [int]
     |             ^^^^^
    help: `type Spots: int`; another name for [int] is `type Spots = [int]`
-kinds-errors.rivet:9:9: error[kinds]: `+` on Coins and Gems: one would pass for the other
+kinds-errors.av:9:9: error[kinds]: `+` on Coins and Gems: one would pass for the other
   9 | let a = coins + gems
     |         ^^^^^^^^^^^^
    help: Coins and Gems are two kinds; say how one becomes the other: `(x * RATE) as Coins`
-kinds-errors.rivet:10:9: error[kinds]: `+` on Coins and int: one would pass for the other
+kinds-errors.av:10:9: error[kinds]: `+` on Coins and int: one would pass for the other
   10 | let b = coins + count
      |         ^^^^^^^^^^^^^
     help: if this int is Coins, say so where it is made, `x as Coins`, or give it the type `Coins`
-kinds-errors.rivet:11:16: error[wrong-type]: expected Coins, and this is int
+kinds-errors.av:11:16: error[wrong-type]: expected Coins, and this is int
   11 | let c: Coins = count
      |                ^^^^^
     help: Coins is a kind of its own: if this is one, say so, `count as Coins`
-kinds-errors.rivet:12:9: error[kinds]: `*` on two Coins: an amount is scaled by a plain number, `x * 2`
+kinds-errors.av:12:9: error[kinds]: `*` on two Coins: an amount is scaled by a plain number, `x * 2`
   12 | let d = coins * coins
      |         ^^^^^^^^^^^^^
     help: Coins adds and takes away its own kind, is scaled by a plain number, and two of it divide into a plain number
-kinds-errors.rivet:13:9: error[kinds]: `/` on int and Coins: a plain number can't be divided by Coins
+kinds-errors.av:13:9: error[kinds]: `/` on int and Coins: a plain number can't be divided by Coins
   13 | let e = 10 / coins
      |         ^^^^^^^^^^
     help: Coins adds and takes away its own kind, is scaled by a plain number, and two of it divide into a plain number
-kinds-errors.rivet:14:9: error[kinds]: `>` on Coins and int: one would pass for the other
+kinds-errors.av:14:9: error[kinds]: `>` on Coins and int: one would pass for the other
   14 | let f = coins > count
      |         ^^^^^^^^^^^^^
     help: if this int is Coins, say so where it is made, `x as Coins`, or give it the type `Coins`
-kinds-errors.rivet:15:9: error[kinds]: `==` on Coins and int: one would pass for the other
+kinds-errors.av:15:9: error[kinds]: `==` on Coins and int: one would pass for the other
   15 | let g = coins == count
      |         ^^^^^^^^^^^^^^
     help: if this int is Coins, say so where it is made, `x as Coins`, or give it the type `Coins`
-kinds-errors.rivet:16:9: error[kinds]: `as` makes Coins from int, and this is number
+kinds-errors.av:16:9: error[kinds]: `as` makes Coins from int, and this is number
   16 | let h = 2.5 as Coins
      |         ^^^^^^^^^^^^
     help: round it first: `math.round(x) as Coins`
-kinds-errors.rivet:17:9: error[planned]: `as` between types that aren't a type of their own is planned, not built yet
+kinds-errors.av:17:9: error[planned]: `as` between types that aren't a type of their own is planned, not built yet
   17 | let i = count as int
      |         ^^^^^^^^^^^^
     help: language.md lists what is built and what is planned
-kinds-errors.rivet:18:15: error[wrong-type]: expected Gems, and this is Coins
+kinds-errors.av:18:15: error[wrong-type]: expected Gems, and this is Coins
   18 | let j: Gems = coins
      |               ^^^^^
     help: Gems is a kind of its own: if this is one, say so, `coins as Gems`
-kinds-errors.rivet:21:9: error[kinds]: `+` on Studs and Coins: one would pass for the other
+kinds-errors.av:21:9: error[kinds]: `+` on Studs and Coins: one would pass for the other
   21 | let l = tall + 1.5 + coins
      |         ^^^^^^^^^^^^^^^^^^
     help: Studs and Coins are two kinds; say how one becomes the other: `(x * RATE) as Studs`

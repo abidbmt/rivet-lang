@@ -1,20 +1,20 @@
-//! Luau code that requires a Rivet game's files, in `tests/requires/`.
+//! Luau code that requires an Anvil game's files, in `tests/requires/`.
 //!
-//! `game/` is a Rivet game of three files. Built, at every level, its build
-//! folder holds a typed module beside `main` for each file but `main.rivet`,
+//! `game/` is an Anvil game of three files. Built, at every level, its build
+//! folder holds a typed module beside `main` for each file but `main.av`,
 //! which must be `typed/` as written there. Then, beside them:
 //! - `uses.luau` requires two of them, in `--!strict`. `luau-analyze` finds
 //!   nothing in it, and `luau` runs it and prints `uses.out`.
 //! - `wrong.luau` calls them wrongly, and `luau-analyze` reports each call
 //!   as `wrong.err` says.
 //!
-//! `RIVET_ACCEPT=1` writes `typed/`, `uses.out` and `wrong.err` again; then
+//! `ANVIL_ACCEPT=1` writes `typed/`, `uses.out` and `wrong.err` again; then
 //! read the diff.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rivet::optimize::Level;
+use anvil::optimize::Level;
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -24,14 +24,14 @@ fn repo() -> PathBuf {
 }
 
 fn luau_binary() -> PathBuf {
-    if let Some(p) = std::env::var_os("RIVET_LUAU") {
+    if let Some(p) = std::env::var_os("ANVIL_LUAU") {
         return p.into();
     }
     let version = std::fs::read_to_string(repo().join("tools/luau-version")).unwrap();
-    let home = std::env::var_os("RIVET_LUAU_HOME")
+    let home = std::env::var_os("ANVIL_LUAU_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/rivet-luau")
+            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/anvil-luau")
         });
     let p = home.join(version.trim()).join("build/luau");
     assert!(
@@ -106,9 +106,9 @@ fn printed(out: &std::process::Output) -> String {
 }
 
 /// Checks `got` against the file at `path`, or writes it there under
-/// `RIVET_ACCEPT=1`.
+/// `ANVIL_ACCEPT=1`.
 fn expect(path: &Path, got: &str, failures: &mut Vec<String>) {
-    if std::env::var_os("RIVET_ACCEPT").is_some() {
+    if std::env::var_os("ANVIL_ACCEPT").is_some() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, got).unwrap();
         return;
@@ -118,23 +118,23 @@ fn expect(path: &Path, got: &str, failures: &mut Vec<String>) {
         .replace("\r\n", "\n");
     if want != got {
         failures.push(format!(
-            "{}: differs (RIVET_ACCEPT=1 writes it; then read the diff)\n--- want\n{want}\n--- got\n{got}",
+            "{}: differs (ANVIL_ACCEPT=1 writes it; then read the diff)\n--- want\n{want}\n--- got\n{got}",
             path.display()
         ));
     }
 }
 
 #[test]
-fn luau_requires_a_rivet_game_with_its_types() {
+fn luau_requires_a_anvil_game_with_its_types() {
     let here = repo().join("tests/requires");
-    let scratch = std::env::temp_dir().join(format!("rivet-requires-{}", std::process::id()));
+    let scratch = std::env::temp_dir().join(format!("anvil-requires-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&scratch);
     let mut failures = Vec::new();
     let mut first: Option<Vec<(String, String)>> = None;
     for level in Level::ALL {
         let game = scratch.join(level.name()).join("game");
         copy(&here.join("game"), &game);
-        let built = rivet::project::build(&game, level).unwrap_or_else(|e| panic!("{e}"));
+        let built = anvil::project::build(&game, level).unwrap_or_else(|e| panic!("{e}"));
         assert!(
             built.warnings.is_empty(),
             "tests/requires/game warns:\n{}",

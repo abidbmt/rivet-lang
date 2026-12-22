@@ -1,16 +1,16 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from lints-roblox.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from lints-roblox.av at -O1. Edit the Anvil file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread, rivet_ring, rivet_stamp, rivet_said
+local anvil_thread, anvil_ring, anvil_stamp, anvil_said
 
 do
-	local map, files, shift = "1 0 431 11 450 12 453 11 456 15 457 16 460 15 468 19 469 20 472 23 473 24 476 27 477 28 478 29 479 30 482 31 483 32 484 34 485 35 486 36 487 37 488 0", {"lints-roblox.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 431 11 450 12 453 11 456 15 457 16 460 15 468 19 469 20 472 23 473 24 476 27 477 28 478 29 479 30 482 31 483 32 484 34 485 35 486 36 487 37 488 0", {"lints-roblox.av", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -50,7 +50,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -89,15 +89,15 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- The last calls the server heard, for a stop to name. `anvil_stamp` is
 	-- the frame's clock in ms times 4096, and a row holds it plus the
-	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- remote's number. `anvil_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
 	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
 	-- point and part (`a`). An input struct's press, release or change
 	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
-	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+	anvil_said, anvil_stamp = {}, os.clock() * 1000 // 1 * 4096
 
 	do
 		local first = table.create(4, false)
@@ -109,11 +109,11 @@ do
 		end
 
 		row[1] = first
-		rivet_ring = first
+		anvil_ring = first
 	end
 
 	game:GetService("RunService").Heartbeat:Connect(function()
-		rivet_stamp = os.clock() * 1000 // 1 * 4096
+		anvil_stamp = os.clock() * 1000 // 1 * 4096
 	end)
 
 	local function said(v: any, how: any): string
@@ -139,7 +139,7 @@ do
 	-- A call of remote `n` as a stop writes it, from what came with it: the
 	-- player, the call's number when `numbered`, then the values.
 	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
-		local remote = rivet_said[n]
+		local remote = anvil_said[n]
 		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
 		local first = 1
 
@@ -160,7 +160,7 @@ do
 		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -179,7 +179,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -236,7 +236,7 @@ do
 					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
 
-				local rows, row, now = {}, rivet_ring, os.clock()
+				local rows, row, now = {}, anvil_ring, os.clock()
 
 				for _ = 1, 12 do
 					if row[2] then
@@ -264,23 +264,23 @@ do
 	end
 end
 
-local rivet_remotes = Instance.new("Folder")
-rivet_remotes.Name = "RivetRemotes"
+local anvil_remotes = Instance.new("Folder")
+anvil_remotes.Name = "AnvilRemotes"
 local remote_tell = Instance.new("RemoteEvent")
 remote_tell.Name = "tell"
-remote_tell.Parent = rivet_remotes
+remote_tell.Parent = anvil_remotes
 local remote_shout = Instance.new("RemoteEvent")
 remote_shout.Name = "shout"
-remote_shout.Parent = rivet_remotes
+remote_shout.Parent = anvil_remotes
 local remote_launch = Instance.new("RemoteEvent")
 remote_launch.Name = "launch"
-remote_launch.Parent = rivet_remotes
+remote_launch.Parent = anvil_remotes
 local remote_land = Instance.new("RemoteEvent")
 remote_land.Name = "land"
-remote_land.Parent = rivet_remotes
-rivet_remotes.Parent = game:GetService("ReplicatedStorage")
-local rivet_readuint, rivet_readint
-local rivet_pack, rivet_unpack = {}, {}
+remote_land.Parent = anvil_remotes
+anvil_remotes.Parent = game:GetService("ReplicatedStorage")
+local anvil_readuint, anvil_readint
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -405,9 +405,9 @@ do
 		return nil, at
 	end
 
-	rivet_readuint, rivet_readint = readuint, readint
+	anvil_readuint, anvil_readint = readuint, readint
 
-	function rivet_unpack.launch(b, x)
+	function anvil_unpack.launch(b, x)
 		if type(b) ~= "buffer" then
 			return false
 		end
@@ -428,48 +428,48 @@ do
 	end
 end
 
-local function launch(player, rivet_b)
-	if type(rivet_b) ~= "buffer" then
+local function launch(player, anvil_b)
+	if type(anvil_b) ~= "buffer" then
 		return
 	end
 
-	local rivet_len, rivet_at = buffer.len(rivet_b), 0
+	local anvil_len, anvil_at = buffer.len(anvil_b), 0
 	local speed
-	speed, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
+	speed, anvil_at = anvil_readint(anvil_b, anvil_at, anvil_len)
 
 	if speed == nil then
 		return
 	end
 
-	if rivet_at ~= rivet_len then
+	if anvil_at ~= anvil_len then
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rivet_b
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 1, anvil_b
 	remote_tell:FireClient(player, `speed {speed}`)
 end
 
-remote_launch.OnServerEvent:Connect(rivet_thread("remote `launch`", launch, true, nil, 1))
-rivet_said[1] = {"launch", rivet_unpack.launch, "v"}
+remote_launch.OnServerEvent:Connect(anvil_thread("remote `launch`", launch, true, nil, 1))
+anvil_said[1] = {"launch", anvil_unpack.launch, "v"}
 
 local function land(player)
 	print("landed")
 end
 
-remote_land.OnServerEvent:Connect(rivet_thread("remote `land`", function(player)
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3] = rivet_r[1], player, rivet_stamp + 2
+remote_land.OnServerEvent:Connect(anvil_thread("remote `land`", function(player)
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3] = anvil_r[1], player, anvil_stamp + 2
 	land(player)
 end, true, nil, 2))
 
-rivet_said[2] = {"land", false}
+anvil_said[2] = {"land", false}
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at lints-roblox.rivet:19", function(player)
+Players.PlayerAdded:Connect(anvil_thread("`on` at lints-roblox.av:19", function(player)
 	print("joined")
 end, true))
 
-workspace.ChildAdded:Connect(rivet_thread("`on` at lints-roblox.rivet:23", function(child)
+workspace.ChildAdded:Connect(anvil_thread("`on` at lints-roblox.av:23", function(child)
 	print(child.Name)
 end, true))
 

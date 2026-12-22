@@ -12,7 +12,7 @@ python3 tools/measure.py --quick              # one run, 120 frames: a check tha
 python3 tools/measure.py --json numbers.json  # also every number of every run
 ```
 
-The compiler reads its switches from the environment as `rivet build` does, so `RIVET_KIND_TABLES=on python3 tools/measure.py` measures the game built under that switch, as a light branch point's answer is built. Other switches: `--runs N` (the round's timed runs, default 3), `--crowd-runs N` (the crowd's, default 1), `--frames N` (the crowd's frames, default 10,000), `--enemies N` (default 50,000). It needs what `tools/test.py` needs, and a C++17 compiler for the host. The process's peak memory needs Linux or macOS; elsewhere it prints n/a.
+The compiler reads its switches from the environment as `anvil build` does, so `ANVIL_KIND_TABLES=on python3 tools/measure.py` measures the game built under that switch, as a light branch point's answer is built. Other switches: `--runs N` (the round's timed runs, default 3), `--crowd-runs N` (the crowd's, default 1), `--frames N` (the crowd's frames, default 10,000), `--enemies N` (default 50,000). It needs what `tools/test.py` needs, and a C++17 compiler for the host. The process's peak memory needs Linux or macOS; elsewhere it prints n/a.
 
 ## What runs
 
@@ -33,7 +33,7 @@ Each is run twice. The **timed** run reads only the clock and the heap: the roun
 
 | Number | How it is read | Why it matters to a player | Studio? |
 |---|---|---|---|
-| Compiler: `rivet build` time and peak memory | Wall time of five builds of the game, the middle and the spread; the process's peak resident memory. | Not at all; a developer's wait. Watched only. | No |
+| Compiler: `anvil build` time and peak memory | Wall time of five builds of the game, the middle and the spread; the process's peak resident memory. | Not at all; a developer's wait. Watched only. | No |
 | Luau size | Bytes and lines of the Luau the compiler writes. | Script size in the place file; Studio's editor drops highlighting and type checking past its large-file limits (platform/log.md). | No |
 | Bytecode size | What Luau's compiler writes at -O2 for the game's Luau alone. | Memory each server and client holds for the script, and what is sent to a client for a client script. | Bytes as Roblox stores them: Studio |
 | Native code size | Machine code and its data for the game's Luau alone, and how many functions were compiled. | Memory per server or client; Roblox caps how much native code an experience may have (not read here). | Roblox's own budget: Studio |
@@ -52,7 +52,7 @@ Each is run twice. The **timed** run reads only the clock and the heap: the roun
 
 ## Needs Roblox Studio on the owner's machine
 
-None of these run here. Each is named in the table's last column, and is read in Studio or a live server, with the game's Luau from `rivet build`:
+None of these run here. Each is named in the table's last column, and is read in Studio or a live server, with the game's Luau from `anvil build`:
 
 1. **Memory on Roblox.** The Developer Console's Memory tab, `PlaceScriptMemory` and `LuaHeap`, and the Luau heap tool's snapshots, with `debug.setmemorycategory` to name the game's own (Roblox's docs, [Memory usage](https://create.roblox.com/docs/studio/optimization/memory-usage), read 2026-12-07). `Stats:GetTotalMemoryUsageMb()` and `GetMemoryUsageMbForTag` read it from a script ([Stats](https://create.roblox.com/docs/reference/engine/classes/Stats), read 2026-12-07).
 2. **Frame and script time on Roblox's scheduler**, with the engine's other work beside it: the MicroProfiler (Ctrl+F6), with `debug.profilebegin` labels, and the Script Profiler in the Developer Console, on server and client ([MicroProfiler](https://create.roblox.com/docs/studio/microprofiler), [Script Profiler](https://create.roblox.com/docs/studio/optimization/scriptprofiler), read 2026-12-07). `Stats.HeartbeatTime`.

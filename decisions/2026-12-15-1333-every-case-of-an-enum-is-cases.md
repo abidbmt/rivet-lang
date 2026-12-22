@@ -37,10 +37,10 @@
            Text: "Journal: {count(Fish.cases, |f| caught(f))} of {Fish.cases.len()}"
   why:     ten enums in nine games wrote every case twice, once as cases and once in `fn all()`, and a case added to
            the first and not the second was skipped with no word: a seventh ore left out of quarry's list would never
-           grow in a rock. Rivet has the list, so it gives it. A value, not a call: it is the enum's cases, as
+           grow in a rock. Anvil has the list, so it gives it. A value, not a call: it is the enum's cases, as
            `Players.playing` is who plays, and Swift's `allCases` and Kotlin's `entries` are properties (Swift
            SE-0194; Kotlin KEEP 283, which replaced `values()` because a call hid that it made a new array). Named
-           `cases`, Rivet's word for them, not `all`: `.all` already sends a client remote to every player, and a
+           `cases`, Anvil's word for them, not `all`: `.all` already sends a client remote to every player, and a
            built-in `all()` would take a name a game's own function may want. Only an enum whose cases hold nothing
            has it, as in Swift. It is a new list each read, as `fn all()` gave, so changing it changes nothing else;
            `for x in Ore.cases` makes no list (a numeric `for` over the case numbers) and `Ore.cases.len()` is a
@@ -53,6 +53,6 @@
            changes; an enum's cases are fixed, a list games pass to `pick`, `count` and `.len()`.
            It replaces the `all()` that 2026-12-15-0519 put inside each enum: twelve lists in eleven games are gone.
            Proof: quarry with a seventh ore added to the enum alone grows it, sells it and counts it in a bag.
-           Not built: `cases` in the typed modules Luau code requires (`Rivet.rules.Ore.all` went with the
+           Not built: `cases` in the typed modules Luau code requires (`Anvil.rules.Ore.all` went with the
            function); no Luau code in the place uses one.
   undo:    easy: `enum_cases` in check.rs, the `Each` over case numbers in luau.rs, `every_case` in lints/older.rs

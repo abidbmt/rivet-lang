@@ -1,6 +1,6 @@
 # Game 1: Coin field
 
-Players walk around and touch coins, and a leaderboard counts them. A taken coin comes back somewhere else after a few seconds; one coin in five is rare, red and worth 5. About 70 lines of Rivet, in [main.rivet](main.rivet).
+Players walk around and touch coins, and a leaderboard counts them. A taken coin comes back somewhere else after a few seconds; one coin in five is rare, red and worth 5. About 70 lines of Anvil, in [main.av](main.av).
 
 ```sh
 cd compiler

@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from meeting-classes.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from meeting-classes.av at -O1. Edit the Anvil file, not this one.
 local function holder_of(part)
 	local _2 = part.Parent
 	if _2 ~= nil and not _2:IsA("Model") then _2 = nil end

@@ -1,21 +1,21 @@
 Luau 0.750, TypeScript 5.5.3, 2026-12-15
 == before it runs: what each checker says of the guard's mistakes
-rivet | wrong-move |
-  main.rivet:26:18: error[goes]: `guard.watch` can't go from Chase to Listen: Chase goes to Search or Patrol
+anvil | wrong-move |
+  main.av:26:18: error[goes]: `guard.watch` can't go from Chase to Listen: Chase goes to Search or Patrol
     26 |         Chase => guard.watch = .Listen
       help: if it may, name it after `Chase ->` in `enum Watch`
-rivet | misspelt-case |
-  main.rivet:18:34: error[no-member]: `Watch` has no case `Lisen`
+anvil | misspelt-case |
+  main.av:18:34: error[no-member]: `Watch` has no case `Lisen`
     18 |         Patrol => guard.watch = .Lisen
       help: did you mean `Listen`?
-rivet | misspelt-move |
-  main.rivet:2:15: error[match]: `Lisen` is no case of `Watch`
+anvil | misspelt-move |
+  main.av:2:15: error[match]: `Lisen` is no case of `Watch`
     2 |     Patrol -> Lisen | Chase
      help: its cases are Patrol, Listen, Chase, Search
-  main.rivet:18:19: error[goes]: `guard.watch` can't go from Patrol to Listen: Patrol goes to Chase
+  main.av:18:19: error[goes]: `guard.watch` can't go from Patrol to Listen: Patrol goes to Chase
     18 |         Patrol => guard.watch = .Listen
       help: if it may, name it after `Patrol ->` in `enum Watch`
-  main.rivet:45:5: error[goes]: `guard.watch` can't go to Listen: no case of `Watch` goes there
+  main.av:45:5: error[goes]: `guard.watch` can't go to Listen: no case of `Watch` goes there
     45 |     guard.watch = .Listen
       help: a place may start in any case, but goes only where a case's `->` says: name it after each case that may go there
 typescript | btrees5.ts | 1 errors
@@ -68,18 +68,18 @@ time | checked by hand | a move straight to a state | 0.090 us
 time | checked by hand | a frame, 1,000 guards waiting | 0.083 us
 memory | checked by hand | each guard holds | 128 bytes
 memory | checked by hand | each guard keeps once gone | 0 bytes
-probe | Rivet | the story, each state read at once | right
-probe | Rivet | the hooks on hear in Patrol | none
-probe | Rivet | hear while chasing | nothing happens; in Chase
-probe | Rivet | a move straight to Listen while chasing | stops: guard.watch can't go from Chase to Listen: Chase goes to Search or Patrol
-probe | Rivet | a move straight to "Lisen" while chasing | stops: not run: Rivet doesn't compile it (rivet check, below)
-probe | Rivet | hear in Patrol, its "Listen" written "Lisen" | stops when made: not run: Rivet doesn't compile it (rivet check, below)
-time | Rivet | make a guard | 0.074 us
-time | Rivet | a move | 0.032 us
-time | Rivet | a move straight to a state | 0.125 us
-time | Rivet | a frame, 1,000 guards waiting | 0.016 us
-memory | Rivet | each guard holds | 96 bytes
-memory | Rivet | each guard keeps once gone | 0 bytes
+probe | Anvil | the story, each state read at once | right
+probe | Anvil | the hooks on hear in Patrol | none
+probe | Anvil | hear while chasing | nothing happens; in Chase
+probe | Anvil | a move straight to Listen while chasing | stops: guard.watch can't go from Chase to Listen: Chase goes to Search or Patrol
+probe | Anvil | a move straight to "Lisen" while chasing | stops: not run: Anvil doesn't compile it (anvil check, below)
+probe | Anvil | hear in Patrol, its "Listen" written "Lisen" | stops when made: not run: Anvil doesn't compile it (anvil check, below)
+time | Anvil | make a guard | 0.074 us
+time | Anvil | a move | 0.032 us
+time | Anvil | a move straight to a state | 0.125 us
+time | Anvil | a frame, 1,000 guards waiting | 0.016 us
+memory | Anvil | each guard holds | 96 bytes
+memory | Anvil | each guard keeps once gone | 0 bytes
 probe | RobloxStateMachine | the story, each state read at once | right
 probe | RobloxStateMachine | the hooks on hear in Patrol | exit Patrol at once; enter Listen later
 probe | RobloxStateMachine | hear while chasing | nothing happens; in Chase
@@ -257,10 +257,10 @@ time | checked by hand | make a guard | 0.070 us
 time | checked by hand | a move | 0.110 us
 time | checked by hand | a move straight to a state | 0.089 us
 time | checked by hand | a frame, 1,000 guards waiting | 0.029 us
-time | Rivet | make a guard | 0.074 us
-time | Rivet | a move | 0.032 us
-time | Rivet | a move straight to a state | 0.103 us
-time | Rivet | a frame, 1,000 guards waiting | 0.000 us
+time | Anvil | make a guard | 0.074 us
+time | Anvil | a move | 0.032 us
+time | Anvil | a move straight to a state | 0.103 us
+time | Anvil | a frame, 1,000 guards waiting | 0.000 us
 time | RobloxStateMachine | make a guard | 24.564 us
 time | RobloxStateMachine | a move | 7.571 us
 time | RobloxStateMachine | a move straight to a state | 8.448 us
@@ -327,20 +327,20 @@ time | by hand, beside checked by hand | make a guard | 0.134 us
 time | by hand, beside checked by hand | a move | 0.028 us
 time | by hand, beside checked by hand | a move straight to a state | 0.023 us
 time | by hand, beside checked by hand | a frame, 1,000 guards waiting | 0.170 us
-probe | Rivet | the story, each state read at once | right
-probe | Rivet | the hooks on hear in Patrol | none
-probe | Rivet | hear while chasing | nothing happens; in Chase
-probe | Rivet | a move straight to Listen while chasing | stops: guard.watch can't go from Chase to Listen: Chase goes to Search or Patrol
-probe | Rivet | a move straight to "Lisen" while chasing | stops: not run: Rivet doesn't compile it (rivet check, below)
-probe | Rivet | hear in Patrol, its "Listen" written "Lisen" | stops when made: not run: Rivet doesn't compile it (rivet check, below)
-time | Rivet | make a guard | 0.118 us
-time | Rivet | a move | 0.026 us
-time | Rivet | a move straight to a state | 0.086 us
-time | Rivet | a frame, 1,000 guards waiting | 0.170 us
-time | by hand, beside Rivet | make a guard | 0.141 us
-time | by hand, beside Rivet | a move | 0.025 us
-time | by hand, beside Rivet | a move straight to a state | 0.019 us
-time | by hand, beside Rivet | a frame, 1,000 guards waiting | 0.200 us
+probe | Anvil | the story, each state read at once | right
+probe | Anvil | the hooks on hear in Patrol | none
+probe | Anvil | hear while chasing | nothing happens; in Chase
+probe | Anvil | a move straight to Listen while chasing | stops: guard.watch can't go from Chase to Listen: Chase goes to Search or Patrol
+probe | Anvil | a move straight to "Lisen" while chasing | stops: not run: Anvil doesn't compile it (anvil check, below)
+probe | Anvil | hear in Patrol, its "Listen" written "Lisen" | stops when made: not run: Anvil doesn't compile it (anvil check, below)
+time | Anvil | make a guard | 0.118 us
+time | Anvil | a move | 0.026 us
+time | Anvil | a move straight to a state | 0.086 us
+time | Anvil | a frame, 1,000 guards waiting | 0.170 us
+time | by hand, beside Anvil | make a guard | 0.141 us
+time | by hand, beside Anvil | a move | 0.025 us
+time | by hand, beside Anvil | a move straight to a state | 0.019 us
+time | by hand, beside Anvil | a frame, 1,000 guards waiting | 0.200 us
 probe | RobloxStateMachine | the story, each state read at once | right
 probe | RobloxStateMachine | the hooks on hear in Patrol | exit Patrol at once; enter Listen later
 probe | RobloxStateMachine | hear while chasing | nothing happens; in Chase

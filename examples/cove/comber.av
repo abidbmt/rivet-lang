@@ -1,0 +1,56 @@
+use rules.{Find, BEST, price, title}
+use anvil.note.{tell}
+
+-- What a player keeps between visits.
+pub saved struct Comber {
+    @leaderboard
+    coins: int = 0
+
+    @leaderboard
+    found: int = 0
+
+    level: int = 1
+    finds: [Find: int] = [:]
+}
+
+-- What the server holds for a player while they are here.
+pub player struct Digger {
+    heard: int = 0          -- how near the nearest find is, which their detector beeps
+    last_dig: number = -10
+}
+
+-- A find dug up: paid for, counted, and the title said again when it grows.
+pub fn keep(player: Player, find: Find) {
+    let comber = Comber.of(player) ?? return
+    let was = title(comber.found)
+    comber.coins += find.worth()
+    comber.found += 1
+    comber.finds[find] += 1
+    tell(player, "{find.name()}! +{find.worth()} coins")
+
+    if title(comber.found) != was {
+        tell(player, "You are now a {title(comber.found)}")
+    }
+}
+
+-- The shop's one button: the next detector, if the coins are there.
+@limit(per_second: 2)
+pub server remote fn upgrade(player: Player) {
+    let comber = Comber.of(player) ?? return
+
+    if comber.level >= BEST {
+        tell(player, "That is the best detector on the coast")
+        return
+    }
+
+    let cost = price(comber.level + 1)
+
+    if comber.coins < cost {
+        tell(player, "The next detector costs {cost} coins")
+        return
+    }
+
+    comber.coins -= cost
+    comber.level += 1
+    tell(player, "Detector {comber.level}: it hears treasure further off")
+}

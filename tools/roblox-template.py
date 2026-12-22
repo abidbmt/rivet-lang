@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Download the test place, as the owner last saved it, to use as the template
-of every place Rivet builds.
+of every place Anvil builds.
 
-    python3 tools/roblox-template.py ~/.cache/rivet/template
-    cargo run --manifest-path compiler/Cargo.toml -- place examples/wave-defense --template ~/.cache/rivet/template
+    python3 tools/roblox-template.py ~/.cache/anvil/template
+    cargo run --manifest-path compiler/Cargo.toml -- place examples/wave-defense --template ~/.cache/anvil/template
 
 The file is named by what Roblox sends: template.rbxl for a place file, and
 template.rbx for a Roblox Archive, which Roblox sends from mid-January 2027
-(devforum.roblox.com/t/5027517). `rivet place --template` reads either, and
+(devforum.roblox.com/t/5027517). `anvil place --template` reads either, and
 given the name without an extension finds the one written. The place keeps
-every setting saved in it; `rivet place` replaces only Rivet's own folders. A
+every setting saved in it; `anvil place` replaces only Anvil's own folders. A
 place saved from Studio with File > Save to File works as a template the same
 way, in either format.
 

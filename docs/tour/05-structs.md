@@ -2,7 +2,7 @@
 
 A struct is a type of your own: named fields, each with its type.
 
-```rivet
+```anvil
 struct Coin {
     name: string
     value: int
@@ -15,7 +15,7 @@ print(gold.value)
 
 A struct is made with its fields named, in any order. A field with a default can be left out. Leaving out one that has none, naming one it doesn't have, or reading a field with a typo is a compile error:
 
-```rivet,fails
+```anvil,fails
 struct Coin {
     value: int
     size: number = 2
@@ -26,7 +26,7 @@ print(coin.valeu)
 ```
 
 ```text
-main.rivet:7:12: error[no-member]: `Coin` has no field `valeu`
+main.av:7:12: error[no-member]: `Coin` has no field `valeu`
   7 | print(coin.valeu)
     |            ^^^^^
    help: did you mean `value`?
@@ -38,7 +38,7 @@ In Luau, `coin.valeu` is `nil`, and the game goes on with it until something bre
 
 A struct's fields can change, even through a `let`: the name always holds the same struct, and the struct changes. Every name for a struct sees the change, as with a Luau table.
 
-```rivet
+```anvil
 let same = gold
 same.value += 1
 print(gold.value)
@@ -46,7 +46,7 @@ print(gold.value)
 
 `copy()` makes a new struct with the same field values:
 
-```rivet
+```anvil
 let spare = gold.copy()
 spare.value = 1
 print("{gold.value} and {spare.value}")
@@ -56,7 +56,7 @@ print("{gold.value} and {spare.value}")
 
 A struct's functions go inside it. One whose first value is `self` is a method, called on a struct with `.`. One without is called on the struct's name.
 
-```rivet
+```anvil
 struct Token {
     value: int
     spent: bool = false
@@ -86,7 +86,7 @@ There is no `:` beside `.` as in Luau, so there is no call that forgets `self`.
 
 A struct can take type parameters, as a function does:
 
-```rivet
+```anvil
 struct Stack[T] {
     items: [T] = []
 
@@ -109,7 +109,7 @@ print(names.size())
 
 A trait names methods several structs have. A struct says it is one after `:`, and writes each method the trait names; a method the trait writes with a body is a default it may leave out. A generic function whose type parameter is bound by the trait, `[T: Priced]`, takes any struct that is one and calls its methods.
 
-```rivet
+```anvil
 trait Priced {
     fn price(self) -> int
 
@@ -159,9 +159,9 @@ A trait is not a type: a list holds one type. Things of several kinds in one lis
 
 ## Walking a struct with for
 
-A struct that says it is an `Iterator`, a trait of Rivet's own, has `fn next(self) -> T?`, and `for` walks it: it calls `next` until it gives `nil`. A struct whose `next` is for something else is never walked by chance.
+A struct that says it is an `Iterator`, a trait of Anvil's own, has `fn next(self) -> T?`, and `for` walks it: it calls `next` until it gives `nil`. A struct whose `next` is for something else is never walked by chance.
 
-```rivet
+```anvil
 struct Countdown: Iterator {
     left: int
 
@@ -184,7 +184,7 @@ for n in Countdown(left: 3) {
 
 Two structs are `==` when they are the same struct, not when their fields match. A `value struct` is its values instead: its fields are fixed once it is made, and two made with the same values are the same one. So `==` compares values, and a map or a set finds one by its values:
 
-```rivet
+```anvil
 value struct Seat {
     row: int
     number: int
@@ -202,7 +202,7 @@ A change is a new one, `Seat(row: seat.row + 1, number: seat.number)`. Its field
 
 `let Seat(row, number) = seat` makes a name for each field it names, the field of that name. `number: n` puts the field in a name of your own, and a field left out isn't taken:
 
-```rivet
+```anvil
 let seat = Seat(row: 4, number: 12)
 let Seat(row, number: n) = seat
 print("row {row}, seat {n}")
@@ -214,7 +214,7 @@ It works after `for` and `if let` too, as a tuple's pattern does.
 
 A struct says what `+` does to it with a method named `+`, which takes `self` and the value on the right. `a += b` comes with it. `- * / // % ^` work the same way, and `fn -(self)` gives `-a`:
 
-```rivet
+```anvil
 value struct Purse {
     coins: int
 
@@ -229,7 +229,7 @@ print(bag)
 ```
 
 ```text
-$ rivet run tour/main.rivet
+$ anvil run tour/main.av
 5
 6
 6 and 1

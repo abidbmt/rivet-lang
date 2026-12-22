@@ -1,9 +1,9 @@
 towers: Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
 == on Roblox 0.750, Luau execution tasks
-rivet                         7.560 ms a step   (3 runs: 7.56, 7.516, 7.626)
+anvil                         7.560 ms a step   (3 runs: 7.56, 7.516, 7.626)
 hashgrid                     16.950 ms a step   (3 runs: 16.202, 16.95, 19.445)
 nevermore-octree             60.634 ms a step   (3 runs: 52.367, 63.219, 60.634)
 quickzone                    68.651 ms a step   (3 runs: 68.327, 68.651, 74.043)
 target                        7.301 ms a step   (3 runs: 7.171, 7.912, 7.301)
-rivet --!native               7.937 ms a step   (3 runs: 7.937, 7.381, 8.076)
+anvil --!native               7.937 ms a step   (3 runs: 7.937, 7.381, 8.076)
 target --!native              7.430 ms a step   (3 runs: 7.43, 7.633, 6.891)

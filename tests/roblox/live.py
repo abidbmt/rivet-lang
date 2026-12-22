@@ -3,8 +3,8 @@
 
     python3 tests/roblox/live.py
 
-It runs `rivet dev` on a small game that puts coins in the workspace and
-syncs a var, takes two builds from it as Rivet's plugin does in a playtest,
+It runs `anvil dev` on a small game that puts coins in the workspace and
+syncs a var, takes two builds from it as Anvil's plugin does in a playtest,
 three coins then five, and tests/roblox/live.luau puts each into a server of
 the test place with the plugin's own `Sync.restart`, then runs the start
 script the build sent, as Studio would run it. After the second run the
@@ -48,13 +48,13 @@ def main():
         cwd=os.path.join(ROOT, "compiler"),
         check=True,
     )
-    work = tempfile.mkdtemp(prefix="rivet-live-")
+    work = tempfile.mkdtemp(prefix="anvil-live-")
     plugins = os.path.join(work, "plugins")
     os.makedirs(plugins)
     game = os.path.join(work, "coins")
     os.makedirs(game)
-    main_rivet = os.path.join(game, "main.rivet")
-    with open(main_rivet, "w", encoding="utf-8") as f:
+    main_anvil = os.path.join(game, "main.av")
+    with open(main_anvil, "w", encoding="utf-8") as f:
         f.write(GAME.format(coins=3))
     sent = []
     dev = Dev(game, plugins)
@@ -62,7 +62,7 @@ def main():
         version, texts = dev.sync(0, 0)
         sent.append(texts[0])
         time.sleep(2)
-        with open(main_rivet, "w", encoding="utf-8") as f:
+        with open(main_anvil, "w", encoding="utf-8") as f:
             f.write(GAME.format(coins=5))
         version, texts = dev.sync(version, 0)
         sent.append(texts[0])
@@ -81,7 +81,7 @@ def main():
         f.write(b"\0".join(sent))
     run = subprocess.run(
         [sys.executable, os.path.join(ROOT, "tools", "roblox-run.py"), task_path],
-        env=dict(os.environ, RIVET_TASK_INPUT=input_path),
+        env=dict(os.environ, ANVIL_TASK_INPUT=input_path),
         capture_output=True,
         text=True,
     )

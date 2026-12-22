@@ -1,10 +1,10 @@
 //! The Luau writer: typed program to Luau text, and the line map beside it.
 //!
-//! The Luau is laid out for speed, not to look like the Rivet: an optimization
+//! The Luau is laid out for speed, not to look like the Anvil: an optimization
 //! may move, merge or drop lines. The line map is what keeps errors pointing at
-//! the Rivet line (hard limit 1 in plan.md).
+//! the Anvil line (hard limit 1 in plan.md).
 //!
-//! Rivet is made of expressions where Luau has statements: an `if` gives a
+//! Anvil is made of expressions where Luau has statements: an `if` gives a
 //! value, `x ?? return` leaves a function, an Instance is made with its
 //! properties in one expression. Such an expression is written as statements
 //! before the line that uses it, with its value in a local. Anything that
@@ -36,14 +36,14 @@ pub struct Luau {
     /// In the tests' module, each test's first and last line, as the line map
     /// counts them, so coverage leaves the tests' own lines out.
     pub tests: Vec<(u32, u32)>,
-    /// The Luau line each Rivet function, handler, timer, `spawn` block and
-    /// remote starts on, with its Rivet name, so a profile names them.
+    /// The Luau line each Anvil function, handler, timer, `spawn` block and
+    /// remote starts on, with its Anvil name, so a profile names them.
     pub functions: Vec<(u32, String)>,
     /// Files that go beside the module when it runs off Roblox, by their
     /// path from its folder: the tests' copy of the game's Luau packages.
     pub beside: Vec<(String, String)>,
     /// The typed module of each of the game's files Luau code can require,
-    /// by its path in the side's `Rivet` folder (`exports::modules`).
+    /// by its path in the side's `Anvil` folder (`exports::modules`).
     pub modules: Vec<(String, String)>,
     /// On Roblox, the server's `Packages` folder, which a test's task is sent
     /// as its binary input.
@@ -52,9 +52,9 @@ pub struct Luau {
     /// task puts in its world before the game runs.
     pub kept: Vec<crate::project::Kept>,
     /// Where the Luau still passes one of Luau's limits after writing around
-    /// them, at the Rivet line: each is a compile error.
+    /// them, at the Anvil line: each is a compile error.
     pub past: Vec<crate::diag::Diagnostic>,
-    /// In the tests' module `rivet debug` runs, each place it can stop, in
+    /// In the tests' module `anvil debug` runs, each place it can stop, in
     /// the order of their ids (`crate::debug`).
     pub stops: Vec<crate::debug::Stop>,
     /// For writing around Luau's limits: the lines of each block written as
@@ -86,7 +86,7 @@ const LUAU_KEYWORDS: &[&str] = &[
 ];
 
 /// Globals the written Luau may name besides the ones the program reads. A
-/// Rivet name that matches one is renamed, so the global is never hidden.
+/// Anvil name that matches one is renamed, so the global is never hidden.
 const LUAU_GLOBALS_USED: &[&str] = &[
     "print",
     "error",
@@ -181,7 +181,7 @@ fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
 
 /// Luau keeps at most 200 locals live in a function, the top of a module
 /// included. Past this many, the top-level names used least go into one
-/// table, `rivet_top`, so a big game still compiles (pain 9).
+/// table, `anvil_top`, so a big game still compiles (pain 9).
 const TOP_LOCALS: usize = 180;
 
 /// The module of one side: the server's, or each player's client's.
@@ -195,7 +195,7 @@ pub fn write_side(
     write_module(program, storage, file, header, side, None)
 }
 
-/// The module `rivet test` runs off Roblox: the tests, what they reach, and
+/// The module `anvil test` runs off Roblox: the tests, what they reach, and
 /// a runner that runs the test its first value names, or lists them all.
 pub fn write_tests(
     program: &Program,
@@ -210,7 +210,7 @@ pub fn write_tests(
 /// The game's server module with its tests on Roblox, for a Luau execution
 /// task: it gives back the tests, and a test player given to Roblox is its
 /// stand-in Instance (`runtime::PLAY`).
-/// The client's module with its stories, for `rivet story` on the stand-in
+/// The client's module with its stories, for `anvil story` on the stand-in
 /// server: the client's names and functions, and a runner that shows the
 /// story its first value names, or lists them all.
 pub fn write_stories(
@@ -305,7 +305,7 @@ fn chain_family(op: BinOp) -> Option<u8> {
 }
 
 /// Each place the module still passes Luau's own limits, as an error at its
-/// Rivet line.
+/// Anvil line.
 fn past_limits(out: &Luau, file: &SourceFile) -> Vec<crate::diag::Diagnostic> {
     let report = limits::check(&out.text, limits::LUAU);
     // Where a line passes two limits, the one it names is the one the code
@@ -314,13 +314,13 @@ fn past_limits(out: &Luau, file: &SourceFile) -> Vec<crate::diag::Diagnostic> {
     passes.sort_by_key(|p| p.limit == limits::Limit::Registers);
     let mut errors: Vec<crate::diag::Diagnostic> = Vec::new();
     for past in passes {
-        let line = out.map.rivet_line(past.line).unwrap_or(1);
+        let line = out.map.anvil_line(past.line).unwrap_or(1);
         let span = line_span(file, line);
         let (message, help) = match past.limit {
             limits::Limit::Locals => (
                 "more than 200 values are alive here at once, and a Luau function keeps 200"
                     .to_string(),
-                "Rivet moves `let`s past that into a table, but not parameters, loop names or a `match`'s names: take fewer, or split the function",
+                "Anvil moves `let`s past that into a table, but not parameters, loop names or a `match`'s names: take fewer, or split the function",
             ),
             limits::Limit::Registers => (
                 format!(
@@ -349,7 +349,7 @@ fn past_limits(out: &Luau, file: &SourceFile) -> Vec<crate::diag::Diagnostic> {
     errors
 }
 
-/// The span of Rivet line `line`, from its first character to its end.
+/// The span of Anvil line `line`, from its first character to its end.
 fn line_span(file: &SourceFile, line: u32) -> crate::source::Span {
     let mut start = 0;
     for _ in 1..line {
@@ -386,7 +386,7 @@ type Home = (usize, usize);
 /// A chain's first term, then each step's operation, operator and term.
 type Chain = (TExprId, Vec<(TExprId, BinOp, TExprId)>);
 
-/// The top-level names kept in `rivet_top` rather than in locals, and the
+/// The top-level names kept in `anvil_top` rather than in locals, and the
 /// locals of blocks moved into tables of their own.
 #[derive(Default)]
 struct Spill {
@@ -541,8 +541,8 @@ impl Spill {
                     Some((k, f)) => {
                         let name = report.functions[f].name.clone();
                         self.tables.entry(k).or_insert_with(|| match name {
-                            Some(n) if is_luau_name(&n) => format!("rivet_{n}"),
-                            _ => "rivet_locals".to_string(),
+                            Some(n) if is_luau_name(&n) => format!("anvil_{n}"),
+                            _ => "anvil_locals".to_string(),
                         });
                         self.inner.insert(l, k);
                     }
@@ -618,163 +618,163 @@ fn write_with(
         }
         if def.entity.is_some() {
             reserved.insert(def.name.clone());
-            reserved.insert(format!("rivet_add_{}", def.name));
+            reserved.insert(format!("anvil_add_{}", def.name));
         }
     }
     for def in &program.structs {
         if def.value {
-            reserved.insert(format!("rivet_make_{}", def.name));
-            reserved.insert(format!("rivet_pool_{}", def.name));
+            reserved.insert(format!("anvil_make_{}", def.name));
+            reserved.insert(format!("anvil_pool_{}", def.name));
         }
     }
     let kept = program.kept();
     for (s, def) in program.structs.iter().enumerate() {
         if kept[s] && !def.saved {
-            reserved.insert(format!("rivet_shape_{}", def.name));
+            reserved.insert(format!("anvil_shape_{}", def.name));
         }
     }
     // A client remote's own function reads its buffer with each enum's names
     // (`wire::Fuse`).
     for def in &program.enums {
-        reserved.insert(format!("rivet_names_{}", def.name));
+        reserved.insert(format!("anvil_names_{}", def.name));
     }
     for n in [
-        "rivet_past_end",
-        "rivet_nonzero",
-        "rivet_thread",
-        "rivet_ring",
-        "rivet_stamp",
-        "rivet_said",
-        "rivet_r",
-        "rivet_whole",
-        "rivet_limit",
-        "rivet_saved",
-        "rivet_saved_start",
-        "rivet_encode",
-        "rivet_decode",
-        "rivet_remotes",
-        "rivet_pack",
-        "rivet_unpack",
-        "rivet_ok",
+        "anvil_past_end",
+        "anvil_nonzero",
+        "anvil_thread",
+        "anvil_ring",
+        "anvil_stamp",
+        "anvil_said",
+        "anvil_r",
+        "anvil_whole",
+        "anvil_limit",
+        "anvil_saved",
+        "anvil_saved_start",
+        "anvil_encode",
+        "anvil_decode",
+        "anvil_remotes",
+        "anvil_pack",
+        "anvil_unpack",
+        "anvil_ok",
         "Vector3",
         "Vector2",
         "Color3",
         "CFrame",
-        "rivet_until",
-        "rivet_owned",
-        "rivet_run",
-        "rivet_life",
-        "rivet_life_end",
-        "rivet_now",
-        "rivet_entered",
-        "rivet_inside",
-        "rivet_in_players",
-        "rivet_in_list",
-        "rivet_in_heard",
-        "rivet_in_waits",
-        "rivet_in_run",
-        "rivet_in_come",
-        "rivet_in_join",
-        "rivet_playing",
-        "rivet_game_entered",
-        "rivet_live",
-        "rivet_zones",
-        "rivet_zone_players",
-        "rivet_zone_beat",
-        "rivet_zone_step",
-        "rivet_zone_drop",
-        "rivet_zone_time",
-        "rivet_zone_last",
-        "rivet_zone_spare",
-        "rivet_body",
-        "rivet_overlaps",
-        "rivet_sweeps",
-        "rivet_clock",
-        "rivet_lives",
-        "rivet_tie",
-        "rivet_tied",
-        "rivet_untie",
-        "rivet_loose",
-        "rivet_weak",
-        "rivet_last_first",
-        "rivet_events",
-        "rivet_event",
-        "rivet_event_on",
-        "rivet_hearing_off",
-        "rivet_fire",
-        "rivet_wait_event",
-        "rivet_shows",
-        "rivet_show",
-        "rivet_show_sets",
-        "rivet_follow",
-        "rivet_follow_given",
-        "rivet_given",
-        "rivet_tick",
-        "rivet_tick_all",
-        "rivet_tick_end",
-        "rivet_tick_gone",
-        "rivet_tick_runs",
-        "rivet_ticking",
-        "rivet_ticks",
-        "rivet_remake",
-        "rivet_scope",
-        "rivet_set",
-        "rivet_set_of",
-        "rivet_sub_list",
-        "rivet_value_none",
-        "rivet_value_weak",
-        "rivet_value_up",
-        "rivet_value_key",
-        "rivet_value_find",
-        "rivet_tuple",
-        "rivet_join",
-        "rivet_leave",
-        "RivetSet",
-        "rivet_merge",
-        "rivet_mine",
-        "rivet_dirty",
-        "rivet_send",
-        "rivet_same",
-        "rivet_rows",
-        "rivet_row",
-        "rivet_made",
-        "rivet_field",
-        "rivet_copy",
-        "rivet_sending",
-        "rivet_changed",
-        "rivet_entity",
-        "rivet_last",
-        "rivet_to",
-        "rivet_at",
-        "rivet_b",
-        "rivet_x",
-        "rivet_xn",
-        "rivet_len",
-        "rivet_n",
-        "rivet_readint",
-        "rivet_readuint",
-        "rivet_remove",
-        "rivet_has",
-        "rivet_slot",
-        "rivet_syncs",
-        "rivet_synced",
-        "rivet_sync",
-        "rivet_sync_due",
-        "rivet_sync_going",
-        "rivet_sync_send",
-        "rivet_sync_copy",
-        "rivet_asset",
-        "rivet_template",
-        "rivet_animator",
-        "rivet_held",
-        "rivet_voices",
-        "rivet_sound_play",
-        "rivet_sound_stop",
-        "rivet_animate",
-        "rivet_animates",
-        "rivet_moving",
-        "rivet_moves_apply",
-        "RIVET_MOVES",
+        "anvil_until",
+        "anvil_owned",
+        "anvil_run",
+        "anvil_life",
+        "anvil_life_end",
+        "anvil_now",
+        "anvil_entered",
+        "anvil_inside",
+        "anvil_in_players",
+        "anvil_in_list",
+        "anvil_in_heard",
+        "anvil_in_waits",
+        "anvil_in_run",
+        "anvil_in_come",
+        "anvil_in_join",
+        "anvil_playing",
+        "anvil_game_entered",
+        "anvil_live",
+        "anvil_zones",
+        "anvil_zone_players",
+        "anvil_zone_beat",
+        "anvil_zone_step",
+        "anvil_zone_drop",
+        "anvil_zone_time",
+        "anvil_zone_last",
+        "anvil_zone_spare",
+        "anvil_body",
+        "anvil_overlaps",
+        "anvil_sweeps",
+        "anvil_clock",
+        "anvil_lives",
+        "anvil_tie",
+        "anvil_tied",
+        "anvil_untie",
+        "anvil_loose",
+        "anvil_weak",
+        "anvil_last_first",
+        "anvil_events",
+        "anvil_event",
+        "anvil_event_on",
+        "anvil_hearing_off",
+        "anvil_fire",
+        "anvil_wait_event",
+        "anvil_shows",
+        "anvil_show",
+        "anvil_show_sets",
+        "anvil_follow",
+        "anvil_follow_given",
+        "anvil_given",
+        "anvil_tick",
+        "anvil_tick_all",
+        "anvil_tick_end",
+        "anvil_tick_gone",
+        "anvil_tick_runs",
+        "anvil_ticking",
+        "anvil_ticks",
+        "anvil_remake",
+        "anvil_scope",
+        "anvil_set",
+        "anvil_set_of",
+        "anvil_sub_list",
+        "anvil_value_none",
+        "anvil_value_weak",
+        "anvil_value_up",
+        "anvil_value_key",
+        "anvil_value_find",
+        "anvil_tuple",
+        "anvil_join",
+        "anvil_leave",
+        "AnvilSet",
+        "anvil_merge",
+        "anvil_mine",
+        "anvil_dirty",
+        "anvil_send",
+        "anvil_same",
+        "anvil_rows",
+        "anvil_row",
+        "anvil_made",
+        "anvil_field",
+        "anvil_copy",
+        "anvil_sending",
+        "anvil_changed",
+        "anvil_entity",
+        "anvil_last",
+        "anvil_to",
+        "anvil_at",
+        "anvil_b",
+        "anvil_x",
+        "anvil_xn",
+        "anvil_len",
+        "anvil_n",
+        "anvil_readint",
+        "anvil_readuint",
+        "anvil_remove",
+        "anvil_has",
+        "anvil_slot",
+        "anvil_syncs",
+        "anvil_synced",
+        "anvil_sync",
+        "anvil_sync_due",
+        "anvil_sync_going",
+        "anvil_sync_send",
+        "anvil_sync_copy",
+        "anvil_asset",
+        "anvil_template",
+        "anvil_animator",
+        "anvil_held",
+        "anvil_voices",
+        "anvil_sound_play",
+        "anvil_sound_stop",
+        "anvil_animate",
+        "anvil_animates",
+        "anvil_moving",
+        "anvil_moves_apply",
+        "ANVIL_MOVES",
     ] {
         reserved.insert(n.to_string());
     }
@@ -815,7 +815,7 @@ fn write_with(
     let mut names = local_names(program, &for_locals);
     let mut fn_names = fn_names;
     if !spill.locals.is_empty() || !spill.fns.is_empty() {
-        reserved.insert("rivet_top".to_string());
+        reserved.insert("anvil_top".to_string());
         for (i, l) in program.locals.iter().enumerate() {
             if let Made::Copy(src) = l.made
                 && spill.locals.contains(&src)
@@ -825,10 +825,10 @@ fn write_with(
             }
         }
         for &l in &spill.locals {
-            names[l as usize] = format!("rivet_top.{}", names[l as usize]);
+            names[l as usize] = format!("anvil_top.{}", names[l as usize]);
         }
         for &f in &spill.fns {
-            fn_names[f as usize] = format!("rivet_top.{}", fn_names[f as usize]);
+            fn_names[f as usize] = format!("anvil_top.{}", fn_names[f as usize]);
         }
     }
     // Each block's table takes a name no other takes, and each of its
@@ -858,7 +858,7 @@ fn write_with(
         }
     }
     // A loop over a list kept one list per field names each column it uses
-    // `<list>_<field>`, a name no Rivet name or other column takes.
+    // `<list>_<field>`, a name no Anvil name or other column takes.
     let mut taken: HashSet<String> = for_locals.clone();
     taken.extend(names.iter().cloned());
     taken.extend(program.locals.iter().map(|l| l.name.clone()));
@@ -970,13 +970,13 @@ fn write_with(
         lengths: crate::lists::lengths(program),
         ranges: crate::ranges::Ranges::of(program),
     };
-    // Studio checks and lints every script with no `--!` line; Rivet has
+    // Studio checks and lints every script with no `--!` line; Anvil has
     // checked this one already. Luau's level 2 inlines local functions. Live
     // games run at 2 already, and Studio's tests at 1 unless a script asks
     // (decisions.md).
     w.line("--!nocheck");
     w.line("--!nolint");
-    // `rivet debug` shows every function's frame: Luau inlines none at 1.
+    // `anvil debug` shows every function's frame: Luau inlines none at 1.
     w.line(if w.debug.is_some() {
         "--!optimize 1"
     } else {
@@ -985,7 +985,7 @@ fn write_with(
     w.line(header);
     if !spill.locals.is_empty() || !spill.fns.is_empty() {
         // Luau keeps 200 locals at most: the names used least live here.
-        w.line("local rivet_top = {}");
+        w.line("local anvil_top = {}");
     }
     let mut used = Vec::new();
     for s in &body.stmts {
@@ -1054,7 +1054,7 @@ fn write_with(
             let _ = write!(names, ", \"{name}\"");
         }
         w.line(&format!(
-            "local {alias} = rivet_luau_module(require(\"{path}\"), \"{path}\"{names})"
+            "local {alias} = anvil_luau_module(require(\"{path}\"), \"{path}\"{names})"
         ));
     }
     // A Luau module the game runs for what it does, as the game starts,
@@ -1075,13 +1075,13 @@ fn write_with(
     if defer {
         w.lines(crate::runtime::DEFER);
     }
-    // Every thread this side starts reports a stop with its Rivet lines.
+    // Every thread this side starts reports a stop with its Anvil lines.
     let blocks = used.iter().any(|&e| {
         matches!(program.expr(e).kind, TExprKind::Closure { .. })
             && matches!(program.types.get(program.expr(e).ty), Ty::Block(_))
     });
     let threads = !testing && (blocks || uses_threads(program, &body, side));
-    // The line that reads its own number; `RIVET_LINE` becomes it once the
+    // The line that reads its own number; `ANVIL_LINE` becomes it once the
     // parts are spaced apart.
     let mut own_line = None;
     if threads {
@@ -1279,7 +1279,7 @@ fn write_with(
         .any(|&i| matches!(program.shows[i as usize], ShowKey::Clock));
     w.patch_rows = patch_rows;
     // A followed `var` of a function or block has a set of its own; the
-    // top level's are in `rivet_shows`, made once.
+    // top level's are in `anvil_shows`, made once.
     let top: HashSet<LocalId> = program
         .body
         .stmts
@@ -1357,7 +1357,7 @@ fn write_with(
             .any(|&e| matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name))
     };
     let until = uses_until(program, &body)
-        || used_static("rivet_until")
+        || used_static("anvil_until")
         || !followed.is_empty()
         || used.iter().any(|&e| {
             matches!(program.expr(e).kind, TExprKind::Animate(_, _, Some(u)) if program.expr(u).ty != crate::types::LIFETIME)
@@ -1368,31 +1368,31 @@ fn write_with(
     // `Moment.now()` reads the frame's moment while what follows the clock
     // is worked out, and Roblox's server time at any other time.
     if w.clock_follows {
-        w.line("local rivet_clock: number? = nil");
+        w.line("local anvil_clock: number? = nil");
     }
     let zones = used.iter().any(|&e| {
         matches!(&program.expr(e).kind,
-            TExprKind::Static(path, _) if path == "rivet_entered" || path == "rivet_inside")
+            TExprKind::Static(path, _) if path == "anvil_entered" || path == "anvil_inside")
     });
     let game_entered = used.iter().any(|&e| {
         matches!(&program.expr(e).kind,
-            TExprKind::Static(path, _) if path == "rivet_game_entered")
+            TExprKind::Static(path, _) if path == "anvil_game_entered")
     });
     // `Players.spawned` and `player.life`: each life of a character.
     let spawned = used.iter().any(|&e| {
         matches!(&program.expr(e).kind,
-            TExprKind::Static(path, _) if path == "rivet_live.spawned")
+            TExprKind::Static(path, _) if path == "anvil_live.spawned")
     });
     let lives = spawned
         || used.iter().any(|&e| {
             matches!(&program.expr(e).kind,
-                TExprKind::Static(path, _) if path == "rivet_live.of")
+                TExprKind::Static(path, _) if path == "anvil_live.of")
         });
     let playing = game_entered
         || lives
         || used.iter().any(|&e| {
             matches!(&program.expr(e).kind,
-                TExprKind::Static(path, _) if path == "rivet_playing")
+                TExprKind::Static(path, _) if path == "anvil_playing")
         });
     // A state machine's checks, and the lifetimes of its places' cases.
     let mut checked_enums: BTreeSet<EnumId> = BTreeSet::new();
@@ -1487,7 +1487,7 @@ fn write_with(
                     )
                 })
                 .collect();
-            w.line(&format!("local rivet_ticks = {{ {} }}", lists.join(", ")));
+            w.line(&format!("local anvil_ticks = {{ {} }}", lists.join(", ")));
         }
         let mut shown: Vec<u32> = followed.iter().copied().collect();
         shown.sort();
@@ -1502,7 +1502,7 @@ fn write_with(
         let last = shown.iter().copied().filter(|&i| !own(i)).max();
         let own_shows: HashSet<u32> = shown.iter().copied().filter(|&i| own(i)).collect();
         if let Some(last) = last {
-            w.line("local rivet_shows = {");
+            w.line("local anvil_shows = {");
             w.indent += 1;
             for i in 0..=last {
                 let what = match &program.shows[i as usize] {
@@ -1525,7 +1525,7 @@ fn write_with(
                     ShowKey::Given(_) => String::new(),
                 };
                 if followed.contains(&i) && !own_shows.contains(&i) {
-                    w.line(&format!("rivet_set(), -- {what}"));
+                    w.line(&format!("anvil_set(), -- {what}"));
                 } else {
                     w.line("false,");
                 }
@@ -1552,7 +1552,7 @@ fn write_with(
         for &i in &shown {
             match &program.shows[i as usize] {
                 ShowKey::Prop(service, prop) => w.line(&format!(
-                    "game:GetService(\"{service}\"):GetPropertyChangedSignal(\"{prop}\"):Connect(function() rivet_show(rivet_shows[{}]) end)",
+                    "game:GetService(\"{service}\"):GetPropertyChangedSignal(\"{prop}\"):Connect(function() anvil_show(anvil_shows[{}]) end)",
                     i + 1
                 )),
                 ShowKey::Input(s, a) => w.input_watches.push((*s, *a, i + 1)),
@@ -1561,9 +1561,9 @@ fn write_with(
                 // Each line's loop of the properties that follow it runs
                 // first, then what follows it as a function of its own.
                 ShowKey::Clock => w.line(&format!(
-                    "game:GetService(\"RunService\").{}:Connect(@native function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall({}, rivet_shows[{}]) rivet_clock = nil if not ok then error(message, 0) end end)",
+                    "game:GetService(\"RunService\").{}:Connect(@native function() anvil_clock = workspace:GetServerTimeNow() local ok, message = pcall({}, anvil_shows[{}]) anvil_clock = nil if not ok then error(message, 0) end end)",
                     if side == Side::Client { "PreRender" } else { "Heartbeat" },
-                    if w.tick_order.is_empty() { "rivet_show" } else { "rivet_tick_all" },
+                    if w.tick_order.is_empty() { "anvil_show" } else { "anvil_tick_all" },
                     i + 1
                 )),
                 _ => {}
@@ -1582,7 +1582,7 @@ fn write_with(
             let class = &crate::roblox::api().classes[def.tag.unwrap() as usize].name;
             let attr = attr.map_or("nil".to_string(), |a| format!("\"{a}\""));
             w.line(&format!(
-                "rivet_watch_tag(\"{}\", \"{class}\", {attr}, rivet_shows[{}])",
+                "anvil_watch_tag(\"{}\", \"{class}\", {attr}, anvil_shows[{}])",
                 def.name,
                 i + 1
             ));
@@ -1620,7 +1620,7 @@ fn write_with(
     named.sort();
     for en in named {
         let line = format!(
-            "local rivet_names_{} = {}",
+            "local anvil_names_{} = {}",
             program.enums[en as usize].name,
             w.case_names(en)
         );
@@ -1817,9 +1817,9 @@ fn write_with(
         }
         if w.play {
             // A test player's join and leave wait for these to be made and gone.
-            w.line("rivet_play.joined = rivet_joined");
+            w.line("anvil_play.joined = anvil_joined");
         }
-        w.line("rivet_per_player_start()");
+        w.line("anvil_per_player_start()");
     }
     if side == Side::Client && !mirrored.is_empty() {
         w.lines(&crate::runtime::codec(sets));
@@ -1851,7 +1851,7 @@ fn write_with(
     }
     for &f in &events {
         let name = w.fn_names[f as usize].clone();
-        w.line(&format!("local {name} = rivet_event()"));
+        w.line(&format!("local {name} = anvil_event()"));
     }
     let top_fns: Vec<String> = body
         .stmts
@@ -1886,7 +1886,7 @@ fn write_with(
                 _ => None,
             })
             .collect();
-        w.line("local rivet_stories = {");
+        w.line("local anvil_stories = {");
         w.indent += 1;
         for (name, f) in stories {
             let mut n = String::new();
@@ -1899,11 +1899,11 @@ fn write_with(
         let moved = w.space_apart();
         let mut text = w.text;
         if let Some(line) = own_line {
-            text = text.replacen("RIVET_LINE", &moved[line - 1].to_string(), 1);
+            text = text.replacen("ANVIL_LINE", &moved[line - 1].to_string(), 1);
         }
         if threads {
-            text = text.replacen("\"RIVET_MAP\"", &thread_map(&w.map), 1);
-            text = text.replacen("RIVET_FILES", &thread_files(&w.map, file), 1);
+            text = text.replacen("\"ANVIL_MAP\"", &thread_map(&w.map), 1);
+            text = text.replacen("ANVIL_FILES", &thread_files(&w.map, file), 1);
         }
         return Luau {
             text,
@@ -1938,7 +1938,7 @@ fn write_with(
                 _ => None,
             })
             .collect();
-        w.line("local rivet_tests = {");
+        w.line("local anvil_tests = {");
         w.indent += 1;
         for (name, f, bench) in tests {
             let mut n = String::new();
@@ -2001,27 +2001,27 @@ fn write_with(
                 let mut started = String::new();
                 string(&mut started, &format!("product `{}`", f.name));
                 Some(format!(
-                    "[{id}] = {{ {}, {name}, rivet_thread({started}, {}, true) }}",
+                    "[{id}] = {{ {}, {name}, anvil_thread({started}, {}, true) }}",
                     w.saved_names[*s as usize], w.fn_names[i]
                 ))
             })
             .collect();
         if w.play {
             // A test player's join waits for these to load.
-            let line = format!("rivet_play.kinds = {{{}}}", kinds.join(", "));
+            let line = format!("anvil_play.kinds = {{{}}}", kinds.join(", "));
             w.line(&line);
         }
-        // A test's `crash` reaches the saves through `rivet_play`.
-        let play = if w.play { ", rivet_play" } else { "" };
+        // A test's `crash` reaches the saves through `anvil_play`.
+        let play = if w.play { ", anvil_play" } else { "" };
         if products.is_empty() {
             let none = if w.play { ", nil" } else { "" };
             w.line(&format!(
-                "rivet_saved_start({{{}}}{none}{play})",
+                "anvil_saved_start({{{}}}{none}{play})",
                 kinds.join(", ")
             ));
         } else {
             w.line(&format!(
-                "rivet_saved_start({{{}}}, {{ {} }}{play})",
+                "anvil_saved_start({{{}}}, {{ {} }}{play})",
                 kinds.join(", "),
                 products.join(", ")
             ));
@@ -2102,11 +2102,11 @@ fn write_with(
     let moved = w.space_apart();
     let mut text = w.text;
     if let Some(line) = own_line {
-        text = text.replacen("RIVET_LINE", &moved[line - 1].to_string(), 1);
+        text = text.replacen("ANVIL_LINE", &moved[line - 1].to_string(), 1);
     }
     if threads {
-        text = text.replacen("\"RIVET_MAP\"", &thread_map(&w.map), 1);
-        text = text.replacen("RIVET_FILES", &thread_files(&w.map, file), 1);
+        text = text.replacen("\"ANVIL_MAP\"", &thread_map(&w.map), 1);
+        text = text.replacen("ANVIL_FILES", &thread_files(&w.map, file), 1);
     }
     Luau {
         text,
@@ -2162,7 +2162,7 @@ fn luau_closes(l: &str) -> bool {
     word("end") || word("else") || word("elseif") || word("until") || t.starts_with(['}', ')', ']'])
 }
 
-/// Luau laid out as `rivet fmt` lays out Rivet (decisions.md, "Parts stand
+/// Luau laid out as `anvil fmt` lays out Anvil (decisions.md, "Parts stand
 /// apart"): a blank line before and after each statement that takes more
 /// than one line, and before a comment that follows code. Gives the new
 /// 1-based number of each old line.
@@ -2230,7 +2230,7 @@ fn space_luau(text: &str) -> (String, Vec<usize>) {
     (out, moved)
 }
 
-/// The line map as `rivet_thread` reads it: a Luau line, then the Rivet line
+/// The line map as `anvil_thread` reads it: a Luau line, then the Anvil line
 /// from there on, at each change, as one string.
 fn thread_map(map: &LineMap) -> String {
     let mut out = String::from("\"");
@@ -2291,7 +2291,7 @@ fn uses_threads(p: &Program, body: &Block, side: Side) -> bool {
         })
 }
 
-/// `rivet_goes_Watch`: for each case, counted from 1, the cases it goes to;
+/// `anvil_goes_Watch`: for each case, counted from 1, the cases it goes to;
 /// with each case's name and what it goes to, as `runtime::GO`'s error says.
 fn goes_table(p: &Program, eid: EnumId) -> String {
     let def = &p.enums[eid as usize];
@@ -2302,7 +2302,7 @@ fn goes_table(p: &Program, eid: EnumId) -> String {
     };
     let names: Vec<String> = def.cases.iter().map(|c| quote(&c.name)).collect();
     let mut out = format!(
-        "local rivet_goes_{} = {{\n\tnames = {{ {} }},\n\tways = {{\n",
+        "local anvil_goes_{} = {{\n\tnames = {{ {} }},\n\tways = {{\n",
         def.name,
         names.join(", ")
     );
@@ -2852,7 +2852,7 @@ fn native_fns(p: &Program) -> HashSet<FnId> {
 }
 
 /// An int's `//` or `%` whose right side may be 0: written through
-/// `rivet_nonzero`, since an int is always a whole number. One the optimizer
+/// `anvil_nonzero`, since an int is always a whole number. One the optimizer
 /// proved never 0 (`crate::proofs`) is not.
 fn checked_division(p: &Program, e: TExprId) -> bool {
     match &p.expr(e).kind {
@@ -2866,7 +2866,7 @@ fn checked_division(p: &Program, e: TExprId) -> bool {
 }
 
 /// `math.floor`, `ceil` or `round` of a number, which gives an int: written
-/// through `rivet_whole`, which stops on an infinity or NaN, unless the
+/// through `anvil_whole`, which stops on an infinity or NaN, unless the
 /// number is known to be finite (`finite_bound`).
 fn whole_call(p: &Program, e: TExprId) -> bool {
     match &p.expr(e).kind {
@@ -3299,7 +3299,7 @@ fn has_roblox_stmt(b: &Block) -> bool {
     })
 }
 
-/// Every name a Rivet local must not take in the Luau: keywords, and the
+/// Every name an Anvil local must not take in the Luau: keywords, and the
 /// globals the written Luau reads.
 fn reserved_names(p: &Program) -> HashSet<String> {
     let mut r: HashSet<String> = LUAU_KEYWORDS
@@ -3325,22 +3325,22 @@ fn reserved_names(p: &Program) -> HashSet<String> {
 }
 
 /// `name`, or `name_`, `name__`... until it is neither reserved nor another
-/// Rivet name, nor the shape of a temporary.
-fn free_name(name: &str, reserved: &HashSet<String>, rivet: &HashSet<&str>) -> String {
+/// Anvil name, nor the shape of a temporary.
+fn free_name(name: &str, reserved: &HashSet<String>, anvil: &HashSet<&str>) -> String {
     let is_temp =
         |n: &str| n.len() > 1 && n.starts_with('_') && n[1..].bytes().all(|b| b.is_ascii_digit());
     if !reserved.contains(name) && !is_temp(name) {
         return name.to_string();
     }
     let mut n = format!("{name}_");
-    while reserved.contains(&n) || rivet.contains(n.as_str()) {
+    while reserved.contains(&n) || anvil.contains(n.as_str()) {
         n.push('_');
     }
     n
 }
 
 fn local_names(p: &Program, reserved: &HashSet<String>) -> Vec<String> {
-    let rivet: HashSet<&str> = p
+    let anvil: HashSet<&str> = p
         .locals
         .iter()
         .filter(|l| l.made == Made::No)
@@ -3367,11 +3367,11 @@ fn local_names(p: &Program, reserved: &HashSet<String>) -> Vec<String> {
             if l.name == "_" || l.made != Made::No {
                 "_".to_string()
             } else if top.contains(&(i as LocalId)) {
-                let n = free_name(&l.name, &top_taken, &rivet);
+                let n = free_name(&l.name, &top_taken, &anvil);
                 top_taken.insert(n.clone());
                 n
             } else {
-                free_name(&l.name, reserved, &rivet)
+                free_name(&l.name, reserved, &anvil)
             }
         })
         .collect();
@@ -3379,7 +3379,7 @@ fn local_names(p: &Program, reserved: &HashSet<String>) -> Vec<String> {
     // other, so it hides none. One that holds a top-level name's value takes
     // that name, and hides it where it reads the same.
     let mut taken: HashSet<String> = reserved.clone();
-    taken.extend(rivet.iter().map(|n| n.to_string()));
+    taken.extend(anvil.iter().map(|n| n.to_string()));
     taken.extend(names.iter().cloned());
     for (i, l) in p.locals.iter().enumerate() {
         match l.made {
@@ -3544,7 +3544,7 @@ fn field_columns(
 /// than as a function of its own in the clock's set.
 #[derive(Clone)]
 struct Tick {
-    /// Its line's list in `rivet_ticks`, from 1.
+    /// Its line's list in `anvil_ticks`, from 1.
     list: usize,
     /// The top-level statement it is in: its loop is written before it.
     stmt: usize,
@@ -3605,7 +3605,7 @@ struct Writer<'a> {
     map: LineMap,
     indent: usize,
     temps: u32,
-    /// The Rivet line the lines being written come from.
+    /// The Anvil line the lines being written come from.
     at: u32,
     side: Side,
     /// Each remote function's RemoteEvent, by function.
@@ -3624,7 +3624,7 @@ struct Writer<'a> {
     /// that could move it (`quiet_stmt`).
     kept: HashMap<LocalId, Vec<(u32, String)>>,
     /// The types with children such a `let` checks with a function of their
-    /// own, `rivet_is_Character`, which gives what it found.
+    /// own, `anvil_is_Character`, which gives what it found.
     checks: Vec<StructId>,
     /// The children the lines after the `let` being written read while
     /// nothing has run (`kid_reads`), by their fields' places.
@@ -3658,16 +3658,16 @@ struct Writer<'a> {
     /// Which functions can wait, so a thread that can't is timed.
     waiting: crate::waits::Waits,
     /// The next `for` written is a keyed remake's: each row made by one
-    /// function, `rivet_row(item, make)`; with the owner when its rows name
-    /// what they put in it themselves (`rivet_made`).
+    /// function, `anvil_row(item, make)`; with the owner when its rows name
+    /// what they put in it themselves (`anvil_made`).
     row_each: Option<Option<LocalId>>,
     /// While a row's function is written: its table's name, and the owner
     /// whose `Parent` sets it names, when it names them.
     row: Option<(String, Option<LocalId>)>,
     /// Some kept rows on this side set a field's properties again by
-    /// themselves (`rivet_field`), told the item and field that changed.
+    /// themselves (`anvil_field`), told the item and field that changed.
     patch_rows: bool,
-    /// Locals kept in a table, `rivet_top` or a function's own, which are
+    /// Locals kept in a table, `anvil_top` or a function's own, which are
     /// set, not declared.
     spilled: HashSet<LocalId>,
     /// What `Luau::regions` and `Luau::lets` hold, as they are written.
@@ -3679,7 +3679,7 @@ struct Writer<'a> {
     /// Writing the tests' module, which runs off Roblox.
     testing: bool,
     /// This side reads an asset struct's sound, so `Play` and `Stop` on a
-    /// `Sound` go through `rivet_sound_play` and `rivet_sound_stop`
+    /// `Sound` go through `anvil_sound_play` and `anvil_sound_stop`
     /// (`runtime::VOICES`).
     voices: bool,
     /// Writing the client with its stories (`write_stories`): no remote is
@@ -3688,7 +3688,7 @@ struct Writer<'a> {
     /// Writing the game with its tests on Roblox (`runtime::PLAY`): a test
     /// player is a table, so one given to Roblox is its stand-in Instance.
     play: bool,
-    /// For `rivet debug`: the names each statement sees, by where it
+    /// For `anvil debug`: the names each statement sees, by where it
     /// starts, and each place written so far that can stop.
     debug: Option<HashMap<u32, Vec<LocalId>>>,
     stops: Vec<crate::debug::Stop>,
@@ -3749,7 +3749,7 @@ struct Writer<'a> {
     ranges: crate::ranges::Ranges<'a>,
     /// Each entity struct's columns, by field: the module's locals.
     columns: HashMap<(StructId, String), String>,
-    /// Every Luau name the module's Rivet names and columns take.
+    /// Every Luau name the module's Anvil names and columns take.
     taken: HashSet<String>,
     /// The set of what follows a `var` declared in a function or block,
     /// by the `var`: a local of its own, made where the `var` is, so each
@@ -3767,7 +3767,7 @@ struct Writer<'a> {
     /// works itself out again: no local holds their first value.
     again_unread: HashSet<LocalId>,
     /// Each action's state a property on this side follows, with its set in
-    /// `rivet_shows`: its `StateChanged` runs them, once the action is made.
+    /// `anvil_shows`: its `StateChanged` runs them, once the action is made.
     input_watches: Vec<(StructId, u32, u32)>,
     /// The loops over entity structs kept in groups being written,
     /// innermost last (`luau/entities.rs`).
@@ -3805,8 +3805,8 @@ impl Writer<'_> {
     /// so a client finds them all at once; a client waits for that folder.
     fn remotes(&mut self, remotes: &[FnId]) {
         if self.side == Side::Server {
-            self.line("local rivet_remotes = Instance.new(\"Folder\")");
-            self.line("rivet_remotes.Name = \"RivetRemotes\"");
+            self.line("local anvil_remotes = Instance.new(\"Folder\")");
+            self.line("anvil_remotes.Name = \"AnvilRemotes\"");
             for &f in remotes {
                 let n = self.remote_names[f as usize].clone().unwrap();
                 let name = &self.p.fns[f as usize].name;
@@ -3817,42 +3817,42 @@ impl Writer<'_> {
                         "local {n} = Instance.new(\"UnreliableRemoteEvent\")"
                     ));
                     self.line(&format!("{n}.Name = \"{name}\""));
-                    self.line(&format!("{n}.Parent = rivet_remotes"));
+                    self.line(&format!("{n}.Parent = anvil_remotes"));
                     self.line(&format!("local {n}_sure = Instance.new(\"RemoteEvent\")"));
                     self.line(&format!("{n}_sure.Name = \"{name}!\""));
-                    self.line(&format!("{n}_sure.Parent = rivet_remotes"));
+                    self.line(&format!("{n}_sure.Parent = anvil_remotes"));
                 } else {
                     self.line(&format!("local {n} = Instance.new(\"RemoteEvent\")"));
                     self.line(&format!("{n}.Name = \"{name}\""));
-                    self.line(&format!("{n}.Parent = rivet_remotes"));
+                    self.line(&format!("{n}.Parent = anvil_remotes"));
                 }
             }
             let asks = remotes.iter().any(|&f| self.asks(f));
             if asks {
                 // Where the server answers remotes that give back a value.
-                self.line("local rivet_reply = Instance.new(\"RemoteEvent\")");
-                self.line("rivet_reply.Name = \"rivet reply\"");
-                self.line("rivet_reply.Parent = rivet_remotes");
+                self.line("local anvil_reply = Instance.new(\"RemoteEvent\")");
+                self.line("anvil_reply.Name = \"anvil reply\"");
+                self.line("anvil_reply.Parent = anvil_remotes");
             }
             // One for each action of an input struct the server hears.
             for (n, name) in self.input_remotes() {
                 self.line(&format!("local {n} = Instance.new(\"RemoteEvent\")"));
                 self.line(&format!("{n}.Name = \"{name}\""));
-                self.line(&format!("{n}.Parent = rivet_remotes"));
+                self.line(&format!("{n}.Parent = anvil_remotes"));
             }
             // And two for its heads and hands.
             for s in self.pose_structs() {
                 let n = format!("remote_input_{s}_poses");
                 self.line(&format!("local {n} = Instance.new(\"RemoteEvent\")"));
                 self.line(&format!("{n}.Name = \"input {s} poses\""));
-                self.line(&format!("{n}.Parent = rivet_remotes"));
+                self.line(&format!("{n}.Parent = anvil_remotes"));
                 self.line(&format!(
                     "local {n}_stream = Instance.new(\"UnreliableRemoteEvent\")"
                 ));
                 self.line(&format!("{n}_stream.Name = \"input {s} poses~\""));
-                self.line(&format!("{n}_stream.Parent = rivet_remotes"));
+                self.line(&format!("{n}_stream.Parent = anvil_remotes"));
             }
-            self.line("rivet_remotes.Parent = game:GetService(\"ReplicatedStorage\")");
+            self.line("anvil_remotes.Parent = game:GetService(\"ReplicatedStorage\")");
             if asks {
                 self.lines(crate::runtime::ANSWER);
             }
@@ -3865,7 +3865,7 @@ impl Writer<'_> {
                 self.lines(crate::runtime::LATEST);
             }
             for n in latest {
-                self.line(&format!("local {n}_latest = rivet_latest({n}, {n}_sure)"));
+                self.line(&format!("local {n}_latest = anvil_latest({n}, {n}_sure)"));
             }
             let mut limited: Vec<(String, f64)> = remotes
                 .iter()
@@ -3881,45 +3881,45 @@ impl Writer<'_> {
             }
             for (n, per_second) in limited {
                 self.line(&format!(
-                    "local {n}_limit = rivet_limit({})",
+                    "local {n}_limit = anvil_limit({})",
                     number(per_second)
                 ));
             }
         } else {
             self.line(
-                "local rivet_remotes = game:GetService(\"ReplicatedStorage\"):WaitForChild(\"RivetRemotes\")",
+                "local anvil_remotes = game:GetService(\"ReplicatedStorage\"):WaitForChild(\"AnvilRemotes\")",
             );
             for &f in remotes {
                 let n = self.remote_names[f as usize].clone().unwrap();
                 let name = &self.p.fns[f as usize].name;
                 self.line(&format!(
-                    "local {n} = rivet_remotes:WaitForChild(\"{name}\")"
+                    "local {n} = anvil_remotes:WaitForChild(\"{name}\")"
                 ));
                 if self.p.fns[f as usize].latest {
                     self.line(&format!(
-                        "local {n}_sure = rivet_remotes:WaitForChild(\"{name}!\")"
+                        "local {n}_sure = anvil_remotes:WaitForChild(\"{name}!\")"
                     ));
                 }
             }
             for (n, name) in self.input_remotes() {
                 self.line(&format!(
-                    "local {n} = rivet_remotes:WaitForChild(\"{name}\")"
+                    "local {n} = anvil_remotes:WaitForChild(\"{name}\")"
                 ));
             }
             for s in self.pose_structs() {
                 let n = format!("remote_input_{s}_poses");
                 self.line(&format!(
-                    "local {n} = rivet_remotes:WaitForChild(\"input {s} poses\")"
+                    "local {n} = anvil_remotes:WaitForChild(\"input {s} poses\")"
                 ));
                 self.line(&format!(
-                    "local {n}_stream = rivet_remotes:WaitForChild(\"input {s} poses~\")"
+                    "local {n}_stream = anvil_remotes:WaitForChild(\"input {s} poses~\")"
                 ));
             }
             if remotes.iter().any(|&f| self.p.fns[f as usize].latest) {
                 self.lines(crate::runtime::NEWEST);
             }
             if remotes.iter().any(|&f| self.asks(f)) {
-                self.line("local rivet_reply = rivet_remotes:WaitForChild(\"rivet reply\")");
+                self.line("local anvil_reply = anvil_remotes:WaitForChild(\"anvil reply\")");
                 self.lines(crate::runtime::ASK);
             }
         }
@@ -4078,7 +4078,7 @@ impl Writer<'_> {
             self.lines(&crate::runtime::input_heard(aim, ring, !posed.is_empty()));
             for d in heard {
                 let name = self.p.structs[d.sid as usize].name.clone();
-                self.line(&format!("local input_{name} = rivet_heard({{"));
+                self.line(&format!("local input_{name} = anvil_heard({{"));
                 self.indent += 1;
                 for (i, a) in d.actions.iter().enumerate() {
                     let mut entry = vec![
@@ -4136,7 +4136,7 @@ impl Writer<'_> {
                         _ => "",
                     };
                     self.line(&format!(
-                        "rivet_said[{n}] = {{\"{}.{}.{event}\", false{how}}}",
+                        "anvil_said[{n}] = {{\"{}.{}.{event}\", false{how}}}",
                         def.name, a.name
                     ));
                 }
@@ -4164,7 +4164,7 @@ impl Writer<'_> {
             // Its heads and hands first, so a press sends where they are.
             if poses(d) {
                 self.line(&format!(
-                    "local input_{name}_poses, input_{name}_before = rivet_poses({{"
+                    "local input_{name}_poses, input_{name}_before = anvil_poses({{"
                 ));
                 self.indent += 1;
                 for a in d.actions.iter().filter(|a| a.kind == ActionKind::Pose) {
@@ -4182,7 +4182,7 @@ impl Writer<'_> {
                 }
             }
             self.line(&format!(
-                "local input_{name}, input_{name}_actions = rivet_input(\"{name}\", {{"
+                "local input_{name}, input_{name}_actions = anvil_input(\"{name}\", {{"
             ));
             self.indent += 1;
             for a in &d.actions {
@@ -4200,7 +4200,7 @@ impl Writer<'_> {
                     String::new()
                 };
                 // An `Aim` is a `Bool` to Roblox; its button and what it
-                // sends are `rivet_aims`'.
+                // sends are `anvil_aims`'.
                 if a.kind == ActionKind::Aim {
                     let vr = match &a.vr {
                         Some(k) => format!(", nil, nil, {}", vr_table(k)),
@@ -4247,7 +4247,7 @@ impl Writer<'_> {
                 continue;
             }
             self.line(&format!(
-                "local input_{name}_aims = rivet_aims(input_{name}, input_{name}_actions, {{"
+                "local input_{name}_aims = anvil_aims(input_{name}, input_{name}_actions, {{"
             ));
             self.indent += 1;
             for a in d.actions.iter().filter(|a| a.kind == ActionKind::Aim) {
@@ -4272,7 +4272,7 @@ impl Writer<'_> {
         for (sid, a, set) in std::mem::take(&mut self.input_watches) {
             let def = &self.p.structs[sid as usize];
             let line = format!(
-                "input_{}_actions.{}.StateChanged:Connect(function() rivet_show(rivet_shows[{set}]) end)",
+                "input_{}_actions.{}.StateChanged:Connect(function() anvil_show(anvil_shows[{set}]) end)",
                 def.name, def.fields[a as usize].0
             );
             self.line(&line);
@@ -4290,19 +4290,19 @@ impl Writer<'_> {
         })
     }
 
-    /// A synced name's sender, `rivet_syncs[i]`: what it holds now, how it
+    /// A synced name's sender, `anvil_syncs[i]`: what it holds now, how it
     /// goes to every client, and to one who joins.
     fn sync_setup(&mut self, i: usize) {
         let (l, f) = self.p.synced[i];
         let name = self.names[l as usize].clone();
         let r = self.remote_names[f as usize].clone().unwrap();
         let pack = if self.packs(f) {
-            format!("rivet_pack.{}(v)", self.p.fns[f as usize].name)
+            format!("anvil_pack.{}(v)", self.p.fns[f as usize].name)
         } else {
             "v".to_string()
         };
         self.line(&format!(
-            "rivet_syncs[{}] = rivet_sync(function() return {name} end, function(v) {r}:FireAllClients({pack}) end, function(p, v) {r}:FireClient(p, {pack}) end)",
+            "anvil_syncs[{}] = anvil_sync(function() return {name} end, function(v) {r}:FireAllClients({pack}) end, function(p, v) {r}:FireClient(p, {pack}) end)",
             i + 1
         ));
     }
@@ -4321,9 +4321,9 @@ impl Writer<'_> {
         let fresh = def.fresh.unwrap();
         // The lines are the struct's, so a line map names it.
         let outer = self.at;
-        self.at = self.rivet_line(fresh);
+        self.at = self.anvil_line(fresh);
         self.line(&format!(
-            "local {name} = rivet_saved(\"{}\", function()",
+            "local {name} = anvil_saved(\"{}\", function()",
             def.name
         ));
         self.indent += 1;
@@ -4337,7 +4337,7 @@ impl Writer<'_> {
             self.line(&e);
         }
         self.indent -= 1;
-        let mirror = if mirror { "rivet_dirty" } else { "false" };
+        let mirror = if mirror { "anvil_dirty" } else { "false" };
         // A trade that is undone puts fields back by hand: what follows
         // this struct's fields, and every list and map, runs again.
         let mut sets: Vec<u32> = self
@@ -4357,7 +4357,7 @@ impl Writer<'_> {
             self.line(&format!("}}, {mirror})"));
         } else {
             self.line(&format!(
-                "}}, {mirror}, function() rivet_show_sets(nil, nil, {}) end)",
+                "}}, {mirror}, function() anvil_show_sets(nil, nil, {}) end)",
                 sets.join(", ")
             ));
         }
@@ -4366,7 +4366,7 @@ impl Writer<'_> {
         }
         if mirror != "false" {
             self.line(&format!(
-                "{name}.remote = rivet_mirror_remote(\"{}\")",
+                "{name}.remote = anvil_mirror_remote(\"{}\")",
                 def.name
             ));
         }
@@ -4382,8 +4382,8 @@ impl Writer<'_> {
         let fresh = def.fresh.unwrap();
         // The lines are the struct's, so a line map names it.
         let outer = self.at;
-        self.at = self.rivet_line(fresh);
-        self.line(&format!("local {name} = rivet_per_player(function()"));
+        self.at = self.anvil_line(fresh);
+        self.line(&format!("local {name} = anvil_per_player(function()"));
         self.indent += 1;
         let v = self.value(fresh);
         self.line(&format!("return {}", v.text));
@@ -4418,9 +4418,9 @@ impl Writer<'_> {
             let sent = self.p.mirror_fields(s);
             let entries = self.fields_shape_of(s, false, Some(&sent));
             if entries.is_empty() {
-                self.line(&format!("rivet_mirror_kind({name}, \"{title}\", {{}})"));
+                self.line(&format!("anvil_mirror_kind({name}, \"{title}\", {{}})"));
             } else {
-                self.line(&format!("rivet_mirror_kind({name}, \"{title}\", {{"));
+                self.line(&format!("anvil_mirror_kind({name}, \"{title}\", {{"));
                 self.indent += 1;
                 for e in entries {
                     self.line(&e);
@@ -4441,9 +4441,9 @@ impl Writer<'_> {
         let per_player = def.per_player;
         // The lines are the struct's, so a line map names it.
         let outer = self.at;
-        self.at = self.rivet_line(fresh);
+        self.at = self.anvil_line(fresh);
         self.line(&format!(
-            "local {name} = rivet_mine(\"{}\", function()",
+            "local {name} = anvil_mine(\"{}\", function()",
             def.name
         ));
         self.indent += 1;
@@ -4487,7 +4487,7 @@ impl Writer<'_> {
             .find(|(m, _)| *m == s)
             .map(|(_, v)| {
                 v.iter()
-                    .map(|i| format!("rivet_shows[{}]", i + 1))
+                    .map(|i| format!("anvil_shows[{}]", i + 1))
                     .collect()
             })
             .unwrap_or_default();
@@ -4499,20 +4499,20 @@ impl Writer<'_> {
         self.at = outer;
     }
 
-    /// `rivet_Rock_hits(rock)`: a tag struct's field, read from its
+    /// `anvil_Rock_hits(rock)`: a tag struct's field, read from its
     /// attribute, or under its `@was` name; the default when it is missing or
     /// not of the field's type, as when it was set by hand in Studio. A field
     /// that holds an Instance holds an InstanceHandle: the Instance while it
     /// is on this side and in the game (a destroyed one stays in the handle
-    /// on the server), and `rivet_await_Rock_target` waits for it to come.
+    /// on the server), and `anvil_await_Rock_target` waits for it to come.
     fn attr_reader(&mut self, s: StructId, i: u32, wait: bool) {
         let def = &self.p.structs[s as usize];
         let (name, ty, default) = def.fields[i as usize].clone();
         let was = def.was.get(i as usize).cloned().flatten();
         let reader = if wait {
-            format!("rivet_await_{}_{name}", def.name)
+            format!("anvil_await_{}_{name}", def.name)
         } else {
-            format!("rivet_{}_{name}", def.name)
+            format!("anvil_{}_{name}", def.name)
         };
         self.line(&format!("local function {reader}(i: Instance): any"));
         self.indent += 1;
@@ -4528,7 +4528,7 @@ impl Writer<'_> {
             self.indent += 1;
             self.line(if wait { "v = v:Wait()" } else { "v = v:Get()" });
             if self.play && self.is_player(inner) {
-                self.line("v = rivet_play.player_of(v)");
+                self.line("v = anvil_play.player_of(v)");
             }
             let mut test = "v ~= nil and v.Parent ~= nil".to_string();
             match self.p.types.get(inner) {
@@ -4546,7 +4546,7 @@ impl Writer<'_> {
             self.line(&format!("if {test} then"));
         } else if let Some(en) = self.plain_enum(ty) {
             // Kept by the case's name.
-            let names = format!("rivet_names_{}", self.p.enums[en as usize].name);
+            let names = format!("anvil_names_{}", self.p.enums[en as usize].name);
             self.line(&format!(
                 "local c = if type(v) == \"string\" then table.find({names}, v) else nil"
             ));
@@ -4582,7 +4582,7 @@ impl Writer<'_> {
     /// A type with children's table, by name.
     fn kids_name(&self, s: StructId) -> String {
         format!(
-            "rivet_kids_{}",
+            "anvil_kids_{}",
             self.p.structs[s as usize].name.replace('.', "__")
         )
     }
@@ -4634,15 +4634,15 @@ impl Writer<'_> {
 
     fn check_name(&self, s: StructId) -> String {
         format!(
-            "rivet_is_{}",
+            "anvil_is_{}",
             self.p.structs[s as usize].name.replace('.', "__")
         )
     }
 
-    /// `rivet_is_Character(x, class)`: `x` when it is of the type's class
+    /// `anvil_is_Character(x, class)`: `x` when it is of the type's class
     /// (looked at unless `class` is false) and holds each child not marked
     /// `?`, of its type, then each of those children; else nil. What
-    /// `rivet_as_kids` looks at, in the same order, without its table.
+    /// `anvil_as_kids` looks at, in the same order, without its table.
     fn kids_check(&mut self, s: StructId) {
         let def = &self.p.structs[s as usize];
         let class = crate::roblox::api().classes[def.children.unwrap() as usize]
@@ -4674,7 +4674,7 @@ impl Writer<'_> {
             let c = format!("c{}", i + 1);
             self.line(&format!("local {c} = x:FindFirstChild(\"{child}\")"));
             let test = match self.p.types.get(*ty) {
-                Ty::Kids(k) => format!("rivet_as_kids({c}, {}) == nil", self.kids_name(*k)),
+                Ty::Kids(k) => format!("anvil_as_kids({c}, {}) == nil", self.kids_name(*k)),
                 Ty::Class(k) => format!(
                     "{c} == nil or not {c}:IsA(\"{}\")",
                     crate::roblox::api().classes[*k as usize].name
@@ -4701,12 +4701,12 @@ impl Writer<'_> {
             .collect();
         for &s in &nested {
             let name = &self.p.structs[s as usize].name;
-            self.line(&format!("local rivet_shape_{name} = {{}}"));
+            self.line(&format!("local anvil_shape_{name} = {{}}"));
         }
         for &s in &nested {
             let name = self.p.structs[s as usize].name.clone();
             let entries = self.fields_shape(s, true);
-            self.line(&format!("rivet_shape_{name}.fields = {{"));
+            self.line(&format!("anvil_shape_{name}.fields = {{"));
             self.indent += 1;
             for e in entries {
                 self.line(&e);
@@ -4772,12 +4772,12 @@ impl Writer<'_> {
         // In a test on Roblox a test player is a table: its attribute holds
         // the Instance that stands in for it, read back as the player.
         if self.play && self.is_player(ty) {
-            return format!("rivet_play.real({})", v.text);
+            return format!("anvil_play.real({})", v.text);
         }
         let Some(en) = self.plain_enum(ty) else {
             return v.text;
         };
-        let names = format!("rivet_names_{}", self.p.enums[en as usize].name);
+        let names = format!("anvil_names_{}", self.p.enums[en as usize].name);
         if self.p.types.is_optional(ty) {
             let t = self.temp();
             self.line(&format!("local {t} = {}", v.text));
@@ -4814,7 +4814,7 @@ impl Writer<'_> {
             Ty::Map(k, v) => format!("{{key = {}, map = {}}}", self.shape(*k), self.shape(*v)),
             // Kept as the map it is in Luau, each value a key to `true`.
             Ty::Set(t) => format!("{{key = {}, set = true}}", self.shape(*t)),
-            Ty::Struct(s, _) => format!("rivet_shape_{}", self.p.structs[*s as usize].name),
+            Ty::Struct(s, _) => format!("anvil_shape_{}", self.p.structs[*s as usize].name),
             _ => "\"bool\"".into(),
         }
     }
@@ -4844,7 +4844,7 @@ impl Writer<'_> {
             }
             // In a test on Roblox, a player is its stand-in.
             Ty::Class(c) if self.play && api.classes[*c as usize].name == "Player" => {
-                format!("rivet_play.is_player({v})")
+                format!("anvil_play.is_player({v})")
             }
             Ty::Class(c) => {
                 let name = &api.classes[*c as usize].name;
@@ -4975,7 +4975,7 @@ impl Writer<'_> {
         }
         let func = &self.p.fns[f as usize];
         let reader = if self.packs(f) {
-            format!("rivet_unpack.{}", func.name)
+            format!("anvil_unpack.{}", func.name)
         } else {
             "false".into()
         };
@@ -4983,14 +4983,14 @@ impl Writer<'_> {
         for &l in &func.params[1..] {
             said.push(self.said_how(self.p.locals[l as usize].ty));
         }
-        self.line(&format!("rivet_said[{heard}] = {{{}}}", said.join(", ")));
+        self.line(&format!("anvil_said[{heard}] = {{{}}}", said.join(", ")));
     }
 
     /// Whether a server remote's function, just written, can't stop and
-    /// can't run long: its Rivet calls no function, waits for nothing and
+    /// can't run long: its Anvil calls no function, waits for nothing and
     /// touches nothing of Roblox's, and its Luau has no loop, no function
     /// value and no call but of math that gives a number for any number.
-    /// Every check Rivet writes stops through a call, so a function with one
+    /// Every check Anvil writes stops through a call, so a function with one
     /// is not plain.
     fn plain_remote(&mut self, f: FnId) -> bool {
         let func = &self.p.fns[f as usize];
@@ -5180,7 +5180,7 @@ impl Writer<'_> {
             .is_some_and(|(tabs, _)| tabs >= self.indent)
     }
 
-    fn rivet_line(&self, e: TExprId) -> u32 {
+    fn anvil_line(&self, e: TExprId) -> u32 {
         self.file.text_line(self.p.expr(e).span.start)
     }
 
@@ -5259,7 +5259,7 @@ impl Writer<'_> {
             }
             let e = &self.p.structs[*sid as usize].name;
             return format!(
-                "{}[rivet_slot({e}, {ov})]",
+                "{}[anvil_slot({e}, {ov})]",
                 self.columns[&(*sid, key.to_string())]
             );
         }
@@ -5434,7 +5434,7 @@ impl Writer<'_> {
         }
     }
 
-    /// An entity struct's table, `local Mote = rivet_entity(...)`, and the
+    /// An entity struct's table, `local Mote = anvil_entity(...)`, and the
     /// function that adds one, its values in the order of the fields.
     fn entity_table(&mut self, s: StructId) {
         let def = &self.p.structs[s as usize];
@@ -5442,7 +5442,7 @@ impl Writer<'_> {
         let keys: Vec<String> = def.fields.iter().map(|(n, _, _)| n.clone()).collect();
         let quoted: Vec<String> = keys.iter().map(|k| format!("\"{k}\"")).collect();
         self.line(&format!(
-            "local {name} = rivet_entity(\"{name}\", {{{}}})",
+            "local {name} = anvil_entity(\"{name}\", {{{}}})",
             quoted.join(", ")
         ));
         let mut cols = Vec::new();
@@ -5457,7 +5457,7 @@ impl Writer<'_> {
         self.line(&format!("local {} = {}", cols.join(", "), reads.join(", ")));
         let params: Vec<String> = (1..=keys.len()).map(|i| format!("v{i}")).collect();
         self.line(&format!(
-            "local function rivet_add_{name}({})",
+            "local function anvil_add_{name}({})",
             params.join(", ")
         ));
         self.indent += 1;
@@ -5601,7 +5601,7 @@ impl Writer<'_> {
             self.rows.insert(
                 *l,
                 (
-                    format!("{slot} or rivet_slot({e}, {n})"),
+                    format!("{slot} or anvil_slot({e}, {n})"),
                     slot.clone(),
                     cols,
                 ),
@@ -5670,7 +5670,7 @@ impl Writer<'_> {
             self.line(&format!("{slot} = nil"));
             self.indent -= 1;
             self.line("end");
-            format!("{slot} or rivet_slot({e}, {n})")
+            format!("{slot} or anvil_slot({e}, {n})")
         };
         let cols = self.p.structs[sid as usize]
             .fields
@@ -5704,7 +5704,7 @@ impl Writer<'_> {
         while args.last().is_some_and(|a| a == "nil") {
             args.pop();
         }
-        Val::atom(format!("rivet_add_{}({})", def.name, args.join(", ")))
+        Val::atom(format!("anvil_add_{}({})", def.name, args.join(", ")))
     }
 
     /// `for mote in Mote`: every slot used when the loop starts, skipping
@@ -6121,7 +6121,7 @@ impl Writer<'_> {
             match &self.p.expr(c).kind {
                 TExprKind::Static(path, _) => {
                     add(path);
-                    lines.insert(self.rivet_line(c));
+                    lines.insert(self.anvil_line(c));
                 }
                 TExprKind::Call(..) => {
                     if let Some(g) = whole_fn_call(self.p, &self.whole_fns, c) {
@@ -6152,7 +6152,7 @@ impl Writer<'_> {
         }
         let back = self.write_back();
         self.line(&format!(
-            "if {t} * 0 ~= 0 then {back}rivet_whole(\"{paths}\") end"
+            "if {t} * 0 ~= 0 then {back}anvil_whole(\"{paths}\") end"
         ));
         self.at = saved;
         Val::atom(t)
@@ -6260,7 +6260,7 @@ impl Writer<'_> {
     }
 
     /// `x = x + v` that Luau's `x += v` writes exactly, as the operator and
-    /// `v`. Luau reads a field's value before `v`, as Rivet does, and a
+    /// `v`. Luau reads a field's value before `v`, as Anvil does, and a
     /// local's after it, so a local's `v` must not be able to change it.
     fn compound(&self, place: &Place, value: TExprId) -> Option<(&'static str, TExprId)> {
         let TExprKind::Binary(op, current, rhs) = &self.p.expr(value).kind else {
@@ -6369,7 +6369,7 @@ impl Writer<'_> {
         {
             if !tested {
                 self.line(&format!(
-                    "if {target} == nil then rivet_past_end({ot}, {kt}) end"
+                    "if {target} == nil then anvil_past_end({ot}, {kt}) end"
                 ));
             }
             let v = self.value(rhs);
@@ -6390,7 +6390,7 @@ impl Writer<'_> {
         };
         if !tested {
             self.line(&format!(
-                "if {target} == nil then rivet_past_end({ot}, {kt}) end"
+                "if {target} == nil then anvil_past_end({ot}, {kt}) end"
             ));
         }
         self.line(&format!("{target} = {}", v.text));
@@ -6623,7 +6623,7 @@ impl Writer<'_> {
             // is worked out, before it is given back.
             (Some(d), Some(t)) if self.p.expr(t).ty != NEVER => match tail {
                 Tail::Return if self.constant(t) => {
-                    self.line(&format!("rivet_done({d})"));
+                    self.line(&format!("anvil_done({d})"));
                     let v = self.returned(t);
                     self.line(&format!("return {v}"));
                 }
@@ -6637,18 +6637,18 @@ impl Writer<'_> {
                         self.tail(t, &Tail::Assign(r.clone()));
                     } else {
                         let saved = self.at;
-                        self.at = self.rivet_line(t);
+                        self.at = self.anvil_line(t);
                         let v = self.value(t);
                         self.line(&format!("local {r} = {}", v.text));
                         self.at = saved;
                     }
-                    self.line(&format!("rivet_done({d})"));
+                    self.line(&format!("anvil_done({d})"));
                     let r = self.returned_held(&r, t);
                     self.line(&r);
                 }
                 _ => {
                     self.tail(t, tail);
-                    self.line(&format!("rivet_done({d})"));
+                    self.line(&format!("anvil_done({d})"));
                 }
             },
             (Some(_), Some(t)) => self.tail(t, tail),
@@ -6660,7 +6660,7 @@ impl Writer<'_> {
                     ))
                 });
                 if !jumps {
-                    self.line(&format!("rivet_done({d})"));
+                    self.line(&format!("anvil_done({d})"));
                 }
             }
         }
@@ -6723,7 +6723,7 @@ impl Writer<'_> {
     /// The last value of a block, put where `tail` says.
     fn tail(&mut self, e: TExprId, tail: &Tail) {
         let saved = self.at;
-        self.at = self.rivet_line(e);
+        self.at = self.anvil_line(e);
         let x = self.p.expr(e);
         if x.ty == NEVER {
             self.jump_or_value(e, true);
@@ -6754,7 +6754,7 @@ impl Writer<'_> {
         self.at = saved;
     }
 
-    /// For `rivet debug`: a line that can stop before the statement or last
+    /// For `anvil debug`: a line that can stop before the statement or last
     /// value at `at`, given what its names hold.
     fn stop_here(&mut self, at: u32) {
         let Some(scopes) = &self.debug else {
@@ -6772,7 +6772,7 @@ impl Writer<'_> {
         // The debugger may stop here, and other threads run meanwhile.
         self.kept.clear();
         let line = self.file.text_line(at);
-        let mut call = format!("rivet_at({}", self.stops.len());
+        let mut call = format!("anvil_at({}", self.stops.len());
         for &l in &locals {
             call.push_str(", ");
             call.push_str(&self.names[l as usize]);
@@ -6846,7 +6846,7 @@ impl Writer<'_> {
                                 self.line(&format!("local {t} = {ov}"));
                                 ov = t;
                             }
-                            made = Some(format!("rivet_made({row}, {ov})"));
+                            made = Some(format!("anvil_made({row}, {ov})"));
                         }
                         (self.field_at(*o, &ov, f), v)
                     }
@@ -6878,7 +6878,7 @@ impl Writer<'_> {
                             && !self.p.proven.in_range_set.contains(k_e)
                         {
                             self.line(&format!(
-                                "if {o}[{k}] == nil then rivet_past_end({o}, {k}) end"
+                                "if {o}[{k}] == nil then anvil_past_end({o}, {k}) end"
                             ));
                         }
                         (format!("{o}[{k}]"), v)
@@ -6922,7 +6922,7 @@ impl Writer<'_> {
                     let make = self.row_maker(&typed, None, owner, body);
                     self.line(&format!("for {name} = {}, {} do", vs[0].text, vs[1].text));
                     self.indent += 1;
-                    self.line(&format!("rivet_row({name}, {make})"));
+                    self.line(&format!("anvil_row({name}, {make})"));
                     self.indent -= 1;
                     self.line("end");
                     return;
@@ -7039,8 +7039,8 @@ impl Writer<'_> {
                     self.line(&format!("for {k}, {typed} in {over} do"));
                     self.indent += 1;
                     match place {
-                        Some((at, _)) => self.line(&format!("rivet_row({name}, {make}, {at})")),
-                        None => self.line(&format!("rivet_row({name}, {make})")),
+                        Some((at, _)) => self.line(&format!("anvil_row({name}, {make}, {at})")),
+                        None => self.line(&format!("anvil_row({name}, {make})")),
                     }
                     self.indent -= 1;
                     self.line("end");
@@ -7174,13 +7174,13 @@ impl Writer<'_> {
                 let inside = event && !self.can_wait(body) && !has_defer(self.p, body);
                 let head = if inside {
                     format!(
-                        "rivet_event_on({}, {started}, {native}function({})",
+                        "anvil_event_on({}, {started}, {native}function({})",
                         s.text,
                         params.join(", ")
                     )
                 } else {
                     format!(
-                        "{}:{}(rivet_thread({started}, {native}function({})",
+                        "{}:{}(anvil_thread({started}, {native}function({})",
                         s.at(P_ATOM),
                         if event { "ConnectThread" } else { "Connect" },
                         params.join(", ")
@@ -7189,7 +7189,7 @@ impl Writer<'_> {
                 // A handler of a press the server hears names the press
                 // when it stops: its number among the calls heard. One that
                 // runs inside the call is tied to a `Lifetime` by
-                // `rivet_event_on` itself.
+                // `anvil_event_on` itself.
                 let heard = match self.p.expr(*signal).kind {
                     TExprKind::InputSignal(sid, i, which) if self.heard_row > 0 => {
                         self.heard_input_number(sid, i, which)
@@ -7197,7 +7197,7 @@ impl Writer<'_> {
                     _ => None,
                 };
                 let (close, owner) = match owner {
-                    Some((life, "rivet_tie")) if inside => (format!("end, {})", life.text), None),
+                    Some((life, "anvil_tie")) if inside => (format!("end, {})", life.text), None),
                     owner if inside => ("end)".to_string(), owner),
                     owner if event => ("end))".to_string(), owner),
                     owner => match heard {
@@ -7221,7 +7221,7 @@ impl Writer<'_> {
                 let started = self.started("`after`");
                 let native = self.native_head(body, false);
                 let head = format!(
-                    "task.delay({}, rivet_thread({started}, {native}function()",
+                    "task.delay({}, anvil_thread({started}, {native}function()",
                     d.text
                 );
                 let close = self.thread_close(body);
@@ -7234,7 +7234,7 @@ impl Writer<'_> {
                 // A function value, so a stop's trace names no `_1` in it.
                 let d = self.temp();
                 self.name_thread("`defer`");
-                self.line(&format!("local {d} = rivet_defer(function()"));
+                self.line(&format!("local {d} = anvil_defer(function()"));
                 self.indent += 1;
                 self.fn_block(body, &Tail::Discard);
                 self.indent -= 1;
@@ -7251,7 +7251,7 @@ impl Writer<'_> {
                         self.name_thread("`spawn`");
                         self.handler_body(
                             &format!(
-                                "task.spawn(rivet_thread({started}, {}function()",
+                                "task.spawn(anvil_thread({started}, {}function()",
                                 self.native_head(body, false)
                             ),
                             body,
@@ -7267,7 +7267,7 @@ impl Writer<'_> {
                         let tie = self.tie(*u);
                         self.name_thread("`spawn`");
                         self.line(&format!(
-                            "task.spawn({tie}(coroutine.create(rivet_thread({started}, {}function()",
+                            "task.spawn({tie}(coroutine.create(anvil_thread({started}, {}function()",
                             self.native_head(body, false)
                         ));
                         self.indent += 1;
@@ -7282,7 +7282,7 @@ impl Writer<'_> {
     }
 
     /// A handler's, timer's or thread's function, `head` then the body then
-    /// `close`; with an owner, wrapped in `rivet_until(..., owner)`, which ends
+    /// `close`; with an owner, wrapped in `anvil_until(..., owner)`, which ends
     /// it when the owner is destroyed.
     fn handler_body(
         &mut self,
@@ -7304,32 +7304,32 @@ impl Writer<'_> {
         }
     }
 
-    /// What ties a handler, timer or thread to its `until`: `rivet_tie` for
-    /// a `Lifetime`, `rivet_until` for an Instance.
+    /// What ties a handler, timer or thread to its `until`: `anvil_tie` for
+    /// a `Lifetime`, `anvil_until` for an Instance.
     fn tie(&self, owner: TExprId) -> &'static str {
         if self.p.expr(owner).ty == crate::types::LIFETIME {
-            "rivet_tie"
+            "anvil_tie"
         } else {
-            "rivet_until"
+            "anvil_until"
         }
     }
 
-    /// Where a thread starts, as a Luau string for `rivet_thread`: `what`
-    /// and the Rivet place, such as "`spawn` at market.rivet:8".
+    /// Where a thread starts, as a Luau string for `anvil_thread`: `what`
+    /// and the Anvil place, such as "`spawn` at market.av:8".
     fn started(&self, what: &str) -> String {
         let mut out = String::new();
         string(&mut out, &format!("{what} at {}", self.map.place(self.at)));
         out
     }
 
-    /// The function the next line starts has this Rivet name, for profiles.
+    /// The function the next line starts has this Anvil name, for profiles.
     fn named(&mut self, name: String) {
         let line = self.map.lines.len() as u32 + 1;
         self.functions.push((line, name));
     }
 
     /// A thread's name in a profile, as its stops name it: "the `spawn` at
-    /// market.rivet:8".
+    /// market.av:8".
     fn name_thread(&mut self, what: &str) {
         let name = format!("the {what} at {}", self.map.place(self.at));
         self.named(name);
@@ -7353,7 +7353,7 @@ impl Writer<'_> {
     fn fused_fn(&mut self, f: FnId) {
         let func = &self.p.fns[f as usize];
         let head = format!(
-            "{}{}function {}(rivet_b: buffer, rivet_x)",
+            "{}{}function {}(anvil_b: buffer, anvil_x)",
             if self.native.contains(&f) {
                 "@native "
             } else {
@@ -7396,9 +7396,9 @@ impl Writer<'_> {
         let func = &self.p.fns[f as usize];
         let player = self.names[func.params[0] as usize].clone();
         let raw = if self.remote_beside(f) {
-            "rivet_b, rivet_x"
+            "anvil_b, anvil_x"
         } else {
-            "rivet_b"
+            "anvil_b"
         };
         let head = format!(
             "{}{}function {}({player}, {raw})",
@@ -7459,19 +7459,19 @@ impl Writer<'_> {
             return;
         }
         let heard = self.heard_number(f);
-        self.line("local rivet_r = rivet_ring");
+        self.line("local anvil_r = anvil_ring");
         let mut slots = vec![
-            "rivet_ring".to_string(),
-            "rivet_r[2]".into(),
-            "rivet_r[3]".into(),
+            "anvil_ring".to_string(),
+            "anvil_r[2]".into(),
+            "anvil_r[3]".into(),
         ];
         let mut values = vec![
-            "rivet_r[1]".to_string(),
+            "anvil_r[1]".to_string(),
             player.to_string(),
-            format!("rivet_stamp + {heard}"),
+            format!("anvil_stamp + {heard}"),
         ];
         for (i, v) in raw.iter().enumerate() {
-            slots.push(format!("rivet_r[{}]", i + 4));
+            slots.push(format!("anvil_r[{}]", i + 4));
             values.push(v.clone());
         }
         self.line(&format!("{} = {}", slots.join(", "), values.join(", ")));
@@ -7483,9 +7483,9 @@ impl Writer<'_> {
         let promoted = self.promote(body);
         match z.each {
             Some(n) => self.line(&format!(
-                "for rivet_at = rivet_at, rivet_at + (rivet_n - 1) * {n}, {n} do"
+                "for anvil_at = anvil_at, anvil_at + (anvil_n - 1) * {n}, {n} do"
             )),
-            None => self.line("for _ = 1, rivet_n do"),
+            None => self.line("for _ = 1, anvil_n do"),
         }
         self.indent += 1;
         self.enter_loop(body);
@@ -7676,28 +7676,28 @@ impl Writer<'_> {
                 let raw: Vec<String> = if !packed {
                     params[1..].to_vec()
                 } else if self.remote_beside(f) {
-                    vec!["rivet_b".into(), "rivet_x".into()]
+                    vec!["anvil_b".into(), "anvil_x".into()]
                 } else {
-                    vec!["rivet_b".into()]
+                    vec!["anvil_b".into()]
                 };
                 // A call of a remote that gives back a value comes with its
                 // number first, which its answer carries back.
                 let mut all = vec![params[0].clone()];
                 if asks {
-                    all.push("rivet_n".into());
+                    all.push("anvil_n".into());
                 }
                 all.extend(raw.iter().cloned());
                 let heard_as = all.join(", ");
                 // A dropped call is answered with nothing, so its client
                 // doesn't wait forever.
                 let drop = if asks {
-                    format!("rivet_answer({}, rivet_n)", params[0])
+                    format!("anvil_answer({}, anvil_n)", params[0])
                 } else {
                     String::new()
                 };
                 let heard = self.heard_number(f);
                 // A remote that can't stop or run long needs no thread of
-                // Rivet's: nothing to report, and nothing to time.
+                // Anvil's: nothing to report, and nothing to time.
                 let plain = !asks && self.plain_remote(f);
                 if self.hears.contains_key(&f) {
                     // Its function reads what came itself (`wire::Hear`).
@@ -7710,7 +7710,7 @@ impl Writer<'_> {
                             "true"
                         };
                         self.line(&format!(
-                            "{remote}.OnServerEvent:Connect(rivet_thread({started}, {name}, {timed}, nil, {heard}))"
+                            "{remote}.OnServerEvent:Connect(anvil_thread({started}, {name}, {timed}, nil, {heard}))"
                         ));
                     }
                     self.said_line(f, heard);
@@ -7723,12 +7723,12 @@ impl Writer<'_> {
                     ));
                 } else {
                     self.line(&format!(
-                        "{remote}.OnServerEvent:Connect(rivet_thread({started}, function({heard_as})"
+                        "{remote}.OnServerEvent:Connect(anvil_thread({started}, function({heard_as})"
                     ));
                 }
                 self.indent += 1;
                 if asks {
-                    self.line("if type(rivet_n) ~= \"number\" then");
+                    self.line("if type(anvil_n) ~= \"number\" then");
                     self.indent += 1;
                     self.line("return");
                     self.indent -= 1;
@@ -7749,12 +7749,12 @@ impl Writer<'_> {
                     // The values come packed in a buffer: reading checks each
                     // one, and a call that doesn't fit is dropped.
                     self.line(&format!(
-                        "local rivet_ok, {} = rivet_unpack.{}({})",
+                        "local anvil_ok, {} = anvil_unpack.{}({})",
                         params[1..].join(", "),
                         func.name,
                         raw.join(", ")
                     ));
-                    self.line("if not rivet_ok then");
+                    self.line("if not anvil_ok then");
                     self.indent += 1;
                     if asks {
                         self.line(&drop);
@@ -7790,7 +7790,7 @@ impl Writer<'_> {
                         call
                     };
                     self.line(&format!(
-                        "rivet_answer({}, rivet_n, true, {call})",
+                        "anvil_answer({}, anvil_n, true, {call})",
                         params[0]
                     ));
                 } else {
@@ -7802,7 +7802,7 @@ impl Writer<'_> {
                 } else {
                     "true"
                 };
-                let stopped = if asks { "rivet_unanswered" } else { "nil" };
+                let stopped = if asks { "anvil_unanswered" } else { "nil" };
                 if plain {
                     self.line("end)");
                 } else {
@@ -7822,10 +7822,10 @@ impl Writer<'_> {
                     // A call older than the last that ran is dropped, from
                     // either remote.
                     self.line(&format!(
-                        "local {remote}_heard = rivet_thread({started}, rivet_newest(function(...)"
+                        "local {remote}_heard = anvil_thread({started}, anvil_newest(function(...)"
                     ));
                     self.indent += 1;
-                    self.line(&format!("{name}(rivet_unpack.{}(...))", func.name));
+                    self.line(&format!("{name}(anvil_unpack.{}(...))", func.name));
                     self.indent -= 1;
                     self.line(&format!("end){timed})"));
                     self.line(&format!("{remote}.OnClientEvent:Connect({remote}_heard)"));
@@ -7836,14 +7836,14 @@ impl Writer<'_> {
                     // The function takes the values as sent, or reads the
                     // buffer itself.
                     self.line(&format!(
-                        "{remote}.OnClientEvent:Connect(rivet_thread({started}, {name}{timed}))"
+                        "{remote}.OnClientEvent:Connect(anvil_thread({started}, {name}{timed}))"
                     ));
                 } else {
                     self.line(&format!(
-                        "{remote}.OnClientEvent:Connect(rivet_thread({started}, function(...)"
+                        "{remote}.OnClientEvent:Connect(anvil_thread({started}, function(...)"
                     ));
                     self.indent += 1;
-                    self.line(&format!("{name}(rivet_unpack.{}(...))", func.name));
+                    self.line(&format!("{name}(anvil_unpack.{}(...))", func.name));
                     self.indent -= 1;
                     self.line(&format!("end{timed}))"));
                 }
@@ -7868,7 +7868,7 @@ impl Writer<'_> {
             self.sync_setup(i);
         }
         if let Some(n) = self.own_shows.get(&local) {
-            let line = format!("local {n} = rivet_set()");
+            let line = format!("local {n} = anvil_set()");
             self.line(&line);
         }
     }
@@ -7879,7 +7879,7 @@ impl Writer<'_> {
         match &self.p.shows[i as usize] {
             ShowKey::Local(l) if let Some(n) = self.own_shows.get(l) => n.clone(),
             ShowKey::Given(l) => self.again_names[l].1.clone(),
-            _ => format!("rivet_shows[{}]", i + 1),
+            _ => format!("anvil_shows[{}]", i + 1),
         }
     }
 
@@ -7900,7 +7900,7 @@ impl Writer<'_> {
         }
         let mut lists = vec![own];
         lists.extend(given.iter().map(|&i| self.show_set(i)));
-        format!("rivet_given({})", lists.join(", "))
+        format!("anvil_given({})", lists.join(", "))
     }
 
     /// The sets of `shows` as a call's last values: each by name, and those
@@ -7913,7 +7913,7 @@ impl Writer<'_> {
             return shows.iter().map(|&i| self.show_set(i)).collect();
         }
         let sets = self.given_sets(shows);
-        if sets.starts_with("rivet_given(") {
+        if sets.starts_with("anvil_given(") {
             vec![format!("table.unpack({sets})")]
         } else {
             vec![format!("table.unpack({sets} or {{}})")]
@@ -8237,7 +8237,7 @@ impl Writer<'_> {
     }
 
     /// `local function name(...) ... end`, for the function value `e`; a
-    /// block given after a call goes through `rivet_thread`, as an `on`
+    /// block given after a call goes through `anvil_thread`, as an `on`
     /// block does, named for the function it is given to.
     fn local_function(&mut self, name: &str, e: TExprId) {
         let x = self.p.expr(e);
@@ -8253,7 +8253,7 @@ impl Writer<'_> {
             let close = self.thread_close(body);
             self.name_thread(&word);
             self.line(&format!(
-                "local {name} = rivet_thread({started}, {native}function({})",
+                "local {name} = anvil_thread({started}, {native}function({})",
                 ps.join(", ")
             ));
             self.indent += 1;
@@ -8381,7 +8381,7 @@ impl Writer<'_> {
                 parent = Some(*v);
                 continue;
             }
-            self.at = self.rivet_line(*v);
+            self.at = self.anvil_line(*v);
             let target = format!("{name}{}", field_access(prop));
             if let TExprKind::Follow(shows, f) = &self.p.expr(*v).kind {
                 let (shows, f) = (shows.clone(), *f);
@@ -8412,12 +8412,12 @@ impl Writer<'_> {
                     .any(|&i| matches!(self.p.shows[i as usize], ShowKey::Given(_)))
                 {
                     let sets = self.given_sets(&shows);
-                    self.line(&format!("rivet_follow_given({name}, {set}, {sets})"));
+                    self.line(&format!("anvil_follow_given({name}, {set}, {sets})"));
                     continue;
                 }
                 let mut args = vec![name.to_string(), set];
                 args.extend(shows.iter().map(|&i| self.show_set(i)));
-                self.line(&format!("rivet_follow({})", args.join(", ")));
+                self.line(&format!("anvil_follow({})", args.join(", ")));
                 continue;
             }
             if let TExprKind::RowField(fields, f) = &self.p.expr(*v).kind {
@@ -8434,7 +8434,7 @@ impl Writer<'_> {
                     None => unreachable!("a row's field property is made in its row"),
                 };
                 for field in fields {
-                    self.line(&format!("rivet_field({row}, {set}, \"{field}\")"));
+                    self.line(&format!("anvil_field({row}, {set}, \"{field}\")"));
                 }
                 continue;
             }
@@ -8443,12 +8443,12 @@ impl Writer<'_> {
             self.line(&format!("{target} = {}", val.text));
         }
         if let Some(v) = parent {
-            self.at = self.rivet_line(v);
+            self.at = self.anvil_line(v);
             let val = self.value(v);
             let val = self.to_roblox(v, val);
             self.line(&format!("{name}.Parent = {}", val.text));
             if let Some(made) = self.made_in_owner(v) {
-                self.line(&format!("rivet_made({made}, {name})"));
+                self.line(&format!("anvil_made({made}, {name})"));
             }
         }
         self.at = saved;
@@ -8463,18 +8463,18 @@ impl Writer<'_> {
         }
     }
 
-    /// What follows the sets of a change runs: one set's by `rivet_show`,
-    /// several by `rivet_show_sets`, which runs each function once. With an
+    /// What follows the sets of a change runs: one set's by `anvil_show`,
+    /// several by `anvil_show_sets`, which runs each function once. With an
     /// item and a field, one item's field changed, so kept rows that read it
     /// only in their properties set those again.
     fn show(&mut self, sets: &[String], item: Option<(&str, &str)>) {
         let line = match (sets, item) {
             ([], _) => return,
-            ([one], None) => format!("rivet_show({one})"),
-            ([one], Some((item, field))) => format!("rivet_show({one}, {item}, \"{field}\")"),
-            (_, None) => format!("rivet_show_sets(nil, nil, {})", sets.join(", ")),
+            ([one], None) => format!("anvil_show({one})"),
+            ([one], Some((item, field))) => format!("anvil_show({one}, {item}, \"{field}\")"),
+            (_, None) => format!("anvil_show_sets(nil, nil, {})", sets.join(", ")),
             (_, Some((item, field))) => {
-                format!("rivet_show_sets({item}, \"{field}\", {})", sets.join(", "))
+                format!("anvil_show_sets({item}, \"{field}\", {})", sets.join(", "))
             }
         };
         self.line(&line);
@@ -8522,7 +8522,7 @@ impl Writer<'_> {
             let t = self.temp();
             self.line(&format!("local {t}"));
             self.fn_block(body, &Tail::Assign(t.clone()));
-            self.line(&format!("{target} = rivet_play.real({t})"));
+            self.line(&format!("{target} = anvil_play.real({t})"));
         } else if let Some(last) = last {
             let t = self.temp();
             self.line(&format!("local {t}"));
@@ -8661,7 +8661,7 @@ impl Writer<'_> {
 
     /// Before the top-level statement `stmt`, the loop of each line of it
     /// whose properties follow the clock: each frame, before the clock's set
-    /// (`rivet_tick_all`), it works out every row's value and sets it when
+    /// (`anvil_tick_all`), it works out every row's value and sets it when
     /// it changed.
     fn tick_loops(&mut self, stmt: usize) {
         while let Some(&v) = self.tick_order.get(self.ticks_written) {
@@ -8678,11 +8678,11 @@ impl Writer<'_> {
             };
             let value = body.tail.expect("a following property gives a value");
             let saved = self.at;
-            self.at = self.rivet_line(v);
-            self.line("table.insert(rivet_tick_runs, @native function()");
+            self.at = self.anvil_line(v);
+            self.line("table.insert(anvil_tick_runs, @native function()");
             self.indent += 1;
             let (list, insts, lasts, i) = (self.temp(), self.temp(), self.temp(), self.temp());
-            self.line(&format!("local {list} = rivet_ticks[{}]", tick.list));
+            self.line(&format!("local {list} = anvil_ticks[{}]", tick.list));
             let columns: Vec<String> = tick.caps.iter().map(|_| self.temp()).collect();
             let field_columns: Vec<String> = tick.fields.iter().map(|_| self.temp()).collect();
             let mut names = vec![insts.clone(), lasts.clone()];
@@ -8778,28 +8778,28 @@ impl Writer<'_> {
             let t = self.temp();
             self.bind(&t, value, Some(&t));
             self.line(&format!("{target} = {t}"));
-            let mut args = vec![format!("rivet_ticks[{}]", tick.list), name.to_string(), t];
+            let mut args = vec![format!("anvil_ticks[{}]", tick.list), name.to_string(), t];
             args.extend(caps);
-            self.line(&format!("rivet_tick({})", args.join(", ")));
+            self.line(&format!("anvil_tick({})", args.join(", ")));
             return;
         }
         // What else it follows sets it too, through its row's last value,
-        // while the row is there; `rivet_follow` sets it first.
+        // while the row is there; `anvil_follow` sets it first.
         let mut args = vec![
-            format!("rivet_ticks[{}]", tick.list),
+            format!("anvil_ticks[{}]", tick.list),
             name.to_string(),
             "nil".into(),
         ];
         args.extend(caps);
         let handle = self.temp();
-        self.line(&format!("local {handle} = rivet_tick({})", args.join(", ")));
+        self.line(&format!("local {handle} = anvil_tick({})", args.join(", ")));
         let set = self.temp();
         self.line(&format!("local function {set}()"));
         self.indent += 1;
         let (t, at) = (self.temp(), self.temp());
         self.line(&format!("local {t}"));
         self.fn_block(body, &Tail::Assign(t.clone()));
-        let last = format!("rivet_ticks[{}][2][{at}]", tick.list);
+        let last = format!("anvil_ticks[{}][2][{at}]", tick.list);
         self.line(&format!("local {at} = {handle}[1]"));
         self.line(&format!("if {at} ~= nil and {t} ~= {last} then"));
         self.indent += 1;
@@ -8810,7 +8810,7 @@ impl Writer<'_> {
         self.indent -= 1;
         self.line("end");
         self.line(&format!(
-            "rivet_follow({name}, {set}, {})",
+            "anvil_follow({name}, {set}, {})",
             others.join(", ")
         ));
     }
@@ -8841,7 +8841,7 @@ impl Writer<'_> {
     }
 
     /// Whether a kept row names each Instance it puts in its owner itself
-    /// (`rivet_made`), so the owner's children are never read: in the row
+    /// (`anvil_made`), so the owner's children are never read: in the row
     /// the owner is only a `Parent` its own lines set as they run, and every
     /// other `Parent` the row or a function it calls sets is an Instance
     /// made there, or nil; it calls no function value. An Instance Roblox
@@ -8929,7 +8929,7 @@ impl Writer<'_> {
         let t = self.p.types.strip_optional(self.p.expr(e).ty);
         match self.p.types.get(t) {
             Ty::Class(c) if crate::roblox::api().classes[*c as usize].name == "Player" => {
-                Val::atom(format!("rivet_play.real({})", v.text))
+                Val::atom(format!("anvil_play.real({})", v.text))
             }
             _ => v,
         }
@@ -8972,7 +8972,7 @@ impl Writer<'_> {
             }
             TExprKind::PlayerReset(sid) => {
                 let name = self.saved_names[*sid as usize].clone();
-                self.line(&format!("rivet_reset({name})"));
+                self.line(&format!("anvil_reset({name})"));
             }
             TExprKind::PlayerLifeReset(sid, record) => {
                 let name = self.saved_names[*sid as usize].clone();
@@ -8988,10 +8988,10 @@ impl Writer<'_> {
                 let TExprKind::Number(n) = self.p.expr(args[0]).kind else {
                     unreachable!()
                 };
-                let table = format!("rivet_goes_{}", self.p.enums[n as usize].name);
+                let table = format!("anvil_goes_{}", self.p.enums[n as usize].name);
                 let vs = self.values(&args[1..]);
                 let vs: Vec<String> = vs.into_iter().map(|v| v.text).collect();
-                self.line(&format!("rivet_go({table}, {})", vs.join(", ")));
+                self.line(&format!("anvil_go({table}, {})", vs.join(", ")));
             }
             TExprKind::Builtin(Builtin::Went, args) => {
                 let TExprKind::Number(n) = self.p.expr(args[0]).kind else {
@@ -9002,7 +9002,7 @@ impl Writer<'_> {
                 }
                 let vs = self.values(&args[1..]);
                 let vs: Vec<String> = vs.into_iter().map(|v| v.text).collect();
-                self.line(&format!("rivet_went({})", vs.join(", ")));
+                self.line(&format!("anvil_went({})", vs.join(", ")));
             }
             TExprKind::Retain(l, keep) => self.retain(*l, *keep),
             TExprKind::Pop(l) => {
@@ -9011,7 +9011,7 @@ impl Writer<'_> {
             }
             TExprKind::Sort(l, before) => {
                 let vs = self.values(&[*l, *before]);
-                self.line(&format!("rivet_sort({}, {})", vs[0].text, vs[1].text));
+                self.line(&format!("anvil_sort({}, {})", vs[0].text, vs[1].text));
             }
             TExprKind::Show(shows) => {
                 let here: Vec<String> = shows
@@ -9050,9 +9050,9 @@ impl Writer<'_> {
                     match record {
                         Some(r) => {
                             let v = self.value(*r);
-                            self.line(&format!("rivet_dirty({name}, {})", v.text));
+                            self.line(&format!("anvil_dirty({name}, {})", v.text));
                         }
-                        None => self.line(&format!("rivet_dirty({name})")),
+                        None => self.line(&format!("anvil_dirty({name})")),
                     }
                 }
             }
@@ -9061,7 +9061,7 @@ impl Writer<'_> {
                 // Off Roblox, in tests, there is no client to send to.
                 if self.side != Side::Client && !self.testing {
                     let i = self.p.synced.iter().position(|(s, _)| s == l).unwrap() + 1;
-                    self.line(&format!("rivet_synced({i})"));
+                    self.line(&format!("anvil_synced({i})"));
                 }
             }
             TExprKind::Remake {
@@ -9153,7 +9153,7 @@ impl Writer<'_> {
                             format!("{{ {} }}, ", named.join(", "))
                         };
                         self.line(&format!(
-                            "rivet_rows({}, {}, {}, \"{}\", {fields}{})",
+                            "anvil_rows({}, {}, {}, \"{}\", {fields}{})",
                             o.text,
                             f.text,
                             listed.is_some(),
@@ -9162,7 +9162,7 @@ impl Writer<'_> {
                         ));
                     } else {
                         self.line(&format!(
-                            "rivet_remake({}, {}, {})",
+                            "anvil_remake({}, {}, {})",
                             o.text,
                             f.text,
                             sets.join(", ")
@@ -9214,7 +9214,7 @@ impl Writer<'_> {
                 let what = self.source_of(x.span);
                 let v = self.value(args[0]);
                 self.line(&format!(
-                    "if not {} then rivet_expect({at}, {what}) end",
+                    "if not {} then anvil_expect({at}, {what}) end",
                     v.at(P_UNARY)
                 ));
             }
@@ -9232,7 +9232,7 @@ impl Writer<'_> {
                 let (l, r) = (self.temp(), self.temp());
                 self.line(&format!("local {l}, {r} = {}, {}", vs[0].text, vs[1].text));
                 let test = if results {
-                    let eq = format!("rivet_result_eq({l}, {r})");
+                    let eq = format!("anvil_result_eq({l}, {r})");
                     if op == BinOp::Eq {
                         eq
                     } else {
@@ -9243,7 +9243,7 @@ impl Writer<'_> {
                     format!("{l} {sym} {r}")
                 };
                 self.line(&format!(
-                    "if not ({test}) then rivet_expect({at}, {what}, {l}, {r}, \"{a}\", \"{b}\") end"
+                    "if not ({test}) then anvil_expect({at}, {what}, {l}, {r}, \"{a}\", \"{b}\") end"
                 ));
             }
             TExprKind::Call(..)
@@ -9295,7 +9295,7 @@ impl Writer<'_> {
         }
     }
 
-    /// `"file.rivet:12"`, as Luau text: where an `expect` is.
+    /// `"file.av:12"`, as Luau text: where an `expect` is.
     fn place_of(&self, span: crate::source::Span) -> String {
         let part = &self.file.parts[self.file.part_at(span.start)];
         let mut out = String::new();
@@ -9306,7 +9306,7 @@ impl Writer<'_> {
         out
     }
 
-    /// The Rivet an `expect` is written as, as Luau text, on one line.
+    /// The Anvil an `expect` is written as, as Luau text, on one line.
     fn source_of(&self, span: crate::source::Span) -> String {
         let text = &self.file.text[span.start as usize..span.end as usize];
         let one: Vec<&str> = text.split_whitespace().collect();
@@ -9344,7 +9344,7 @@ impl Writer<'_> {
         matches!(self.p.types.get(self.p.expr(e).ty), Ty::Result(..))
     }
 
-    /// The Luau type written on a local of this Rivet type. Luau's compiler
+    /// The Luau type written on a local of this Anvil type. Luau's compiler
     /// keeps it beside the bytecode, and native code reads it: a local it
     /// knows holds a number, a vector or a table needs no test of its type at
     /// each use, which makes a loop over columns about four times faster
@@ -9465,7 +9465,7 @@ impl Writer<'_> {
             _ => rty,
         };
         if self.table_like(ok) {
-            format!("type({v}) == \"table\" and {v}[1] == rivet_err")
+            format!("type({v}) == \"table\" and {v}[1] == anvil_err")
         } else {
             format!("type({v}) == \"table\"")
         }
@@ -9486,12 +9486,12 @@ impl Writer<'_> {
         self.line(&format!("{names} = pcall({call})"));
         self.give_back_if(
             &format!("not {ok}"),
-            &format!("{{rivet_err, tostring({name})}}"),
+            &format!("{{anvil_err, tostring({name})}}"),
         );
     }
 
     /// `catch call` into `name`, declared by `lhs`: the call's value, its
-    /// values in a tuple's table, or `{rivet_err, message}`.
+    /// values in a tuple's table, or `{anvil_err, message}`.
     fn catch_call(&mut self, c: TExprId, lhs: &str, name: &str) {
         let call = self.pcall_of(c);
         let ok = self.temp();
@@ -9508,13 +9508,13 @@ impl Writer<'_> {
             };
             self.line(&format!("{names} = pcall({call})"));
             self.line(&format!(
-                "if not {ok} then {name} = {{rivet_err, tostring({name})}} end"
+                "if not {ok} then {name} = {{anvil_err, tostring({name})}} end"
             ));
         } else {
             let parts: Vec<String> = (0..count).map(|_| self.temp()).collect();
             self.line(&format!("local {ok}, {} = pcall({call})", parts.join(", ")));
             self.line(&format!(
-                "{lhs} = if {ok} then {{{}}} else {{rivet_err, tostring({})}}",
+                "{lhs} = if {ok} then {{{}}} else {{anvil_err, tostring({})}}",
                 parts.join(", "),
                 parts[0]
             ));
@@ -9607,7 +9607,7 @@ impl Writer<'_> {
             }
         };
         if let Some(d) = done {
-            before.push(format!("rivet_done({d})"));
+            before.push(format!("anvil_done({d})"));
         }
         before.extend(ends);
         if before.is_empty() {
@@ -9640,19 +9640,19 @@ impl Writer<'_> {
             Some(d) => {
                 self.line(&format!("if {test} then"));
                 self.indent += 1;
-                // A Rivet name could be changed by what is deferred; a
+                // An Anvil name could be changed by what is deferred; a
                 // local of the writer's own, or a new table, cannot.
                 let own = value.starts_with('{')
                     || value
                         .strip_prefix('_')
                         .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
                 if own {
-                    self.line(&format!("rivet_done({d})"));
+                    self.line(&format!("anvil_done({d})"));
                     self.line(&format!("return {value}"));
                 } else {
                     let r = self.temp();
                     self.line(&format!("local {r} = {value}"));
-                    self.line(&format!("rivet_done({d})"));
+                    self.line(&format!("anvil_done({d})"));
                     self.line(&format!("return {r}"));
                 }
                 self.indent -= 1;
@@ -10435,7 +10435,7 @@ impl Writer<'_> {
 
     /// A value, as one Luau value: a call that gives a tuple gives several,
     /// so they go into a table; one that gives an optional tuple gives
-    /// several or one `nil`, and `rivet_tuple` tells them apart.
+    /// several or one `nil`, and `anvil_tuple` tells them apart.
     fn value(&mut self, e: TExprId) -> Val {
         if let Some(name) = self.given.get(&e) {
             return Val::atom(name.clone());
@@ -10448,7 +10448,7 @@ impl Writer<'_> {
             && is_call(self.p, e)
         {
             let v = self.value_raw(e);
-            return Val::atom(format!("rivet_tuple({k}, {})", v.text));
+            return Val::atom(format!("anvil_tuple({k}, {})", v.text));
         }
         self.value_raw(e)
     }
@@ -10552,10 +10552,10 @@ impl Writer<'_> {
             vb = if self.stable(b) {
                 let b = vb.at(P_CMP + 1);
                 Val::atom(format!(
-                    "(if {b} == 0 then rivet_nonzero(0, \"{sym}\") else {b})"
+                    "(if {b} == 0 then anvil_nonzero(0, \"{sym}\") else {b})"
                 ))
             } else {
-                Val::atom(format!("rivet_nonzero({}, \"{sym}\")", vb.text))
+                Val::atom(format!("anvil_nonzero({}, \"{sym}\")", vb.text))
             };
         }
         // Left-associative, but for `..` and `^`, which Luau reads from
@@ -10631,7 +10631,7 @@ impl Writer<'_> {
     /// A string with more than `PIECE` values in it, joined in a local from
     /// strings of `PIECE` values each.
     /// `print` or `warn` of a string with values, on Roblox: a structured
-    /// line, `rivet_logs:Warn(template, values)` (`runtime::LOGS`). The
+    /// line, `anvil_logs:Warn(template, values)` (`runtime::LOGS`). The
     /// template is the string with each value's text as written between its
     /// braces, and a brace of the string's own doubled; a string or a number
     /// goes in as it is, which Roblox writes as Luau does, and anything else
@@ -10694,7 +10694,7 @@ impl Writer<'_> {
         let mut quoted = String::new();
         string(&mut quoted, &template);
         Val::atom(format!(
-            "rivet_logs:{}({quoted}, {{ {} }})",
+            "anvil_logs:{}({quoted}, {{ {} }})",
             if warn { "Warn" } else { "Output" },
             values.join(", ")
         ))
@@ -10855,7 +10855,7 @@ impl Writer<'_> {
                 if self.is_result(*a) || self.is_result(*b) =>
             {
                 let vs = self.values(&[*a, *b]);
-                let call = format!("rivet_result_eq({}, {})", vs[0].text, vs[1].text);
+                let call = format!("anvil_result_eq({}, {})", vs[0].text, vs[1].text);
                 if *op == BinOp::Eq {
                     Val::atom(call)
                 } else {
@@ -10869,7 +10869,7 @@ impl Writer<'_> {
             TExprKind::MakeOk(Some(v)) => self.value(*v),
             TExprKind::MakeErr(v) => {
                 let v = self.value(*v);
-                Val::atom(format!("{{rivet_err, {}}}", v.text))
+                Val::atom(format!("{{anvil_err, {}}}", v.text))
             }
             TExprKind::Try(v) => {
                 let v = *v;
@@ -10989,7 +10989,7 @@ impl Writer<'_> {
                         string(
                             &mut text,
                             &format!(
-                                "the product \"{}\" isn't on Roblox yet: `rivet products <game> <place>` makes it",
+                                "the product \"{}\" isn't on Roblox yet: `anvil products <game> <place>` makes it",
                                 product.name
                             ),
                         );
@@ -11018,7 +11018,7 @@ impl Writer<'_> {
                 let first = usize::from(!to_server);
                 if self.packs(fid) {
                     let packed = format!(
-                        "rivet_pack.{}({})",
+                        "anvil_pack.{}({})",
                         self.p.fns[fid as usize].name,
                         args[first..].join(", ")
                     );
@@ -11029,7 +11029,7 @@ impl Writer<'_> {
                     // The client waits for the value the server gives back.
                     let name = &self.p.fns[fid as usize].name;
                     args.insert(0, format!("{r}, \"{name}\""));
-                    let asked = format!("rivet_ask({})", args.join(", "));
+                    let asked = format!("anvil_ask({})", args.join(", "));
                     // Several values come as one list, given out as Luau's
                     // several values.
                     if let Ty::Tuple(ts) = self.p.types.get(self.p.fns[fid as usize].ret) {
@@ -11050,7 +11050,7 @@ impl Writer<'_> {
                 all.extend(args);
                 let vs = self.values(&all);
                 let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
-                Val::atom(format!("rivet_fire({})", args.join(", ")))
+                Val::atom(format!("anvil_fire({})", args.join(", ")))
             }
             // A block, run to its end: a stop in it is shown, and ends it
             // alone (`runtime::RUN`).
@@ -11059,7 +11059,7 @@ impl Writer<'_> {
                 all.extend(args);
                 let vs = self.values(&all);
                 let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
-                Val::atom(format!("rivet_run({})", args.join(", ")))
+                Val::atom(format!("anvil_run({})", args.join(", ")))
             }
             TExprKind::Call(f, args) => {
                 let fid = match self.p.expr(*f).kind {
@@ -11105,9 +11105,9 @@ impl Writer<'_> {
                 {
                     let s = it.next().unwrap().text;
                     let f = if name == "Play" {
-                        "rivet_sound_play"
+                        "anvil_sound_play"
                     } else {
-                        "rivet_sound_stop"
+                        "anvil_sound_stop"
                     };
                     return Val::atom(format!("{f}({s})"));
                 }
@@ -11145,21 +11145,21 @@ impl Writer<'_> {
             // Off Roblox, the tests' own clock.
             // While what follows the clock is worked out, every read is the
             // frame's one moment, read once.
-            TExprKind::Static(path, _) if path == "rivet_now" && !self.testing => {
+            TExprKind::Static(path, _) if path == "anvil_now" && !self.testing => {
                 Val::atom(if self.clock_follows {
-                    "(rivet_clock or workspace:GetServerTimeNow())".into()
+                    "(anvil_clock or workspace:GetServerTimeNow())".into()
                 } else {
                     "workspace:GetServerTimeNow()".into()
                 })
             }
-            TExprKind::Static(path, args) if path == "rivet_life" && args.is_empty() => {
+            TExprKind::Static(path, args) if path == "anvil_life" && args.is_empty() => {
                 Val::atom(crate::runtime::NEW_LIFE.into())
             }
-            // `let glow = Highlight(...) until round`: what `rivet_tie` or
-            // `rivet_until` holds, as it holds a connection, so neither asks
+            // `let glow = Highlight(...) until round`: what `anvil_tie` or
+            // `anvil_until` holds, as it holds a connection, so neither asks
             // what it holds. A table and a function a part, and no name at
             // the top of the module.
-            TExprKind::Static(path, args) if path == "rivet_made" => {
+            TExprKind::Static(path, args) if path == "anvil_made" => {
                 let item = self.value(args[0]).at(P_ATOM);
                 Val::atom(format!("{{ Disconnect = function() {item}:Destroy() end }}"))
             }
@@ -11270,12 +11270,12 @@ impl Writer<'_> {
                 }
                 _ => {
                     let v = self.value(*l);
-                    Val::atom(format!("rivet_set_of({})", v.text))
+                    Val::atom(format!("anvil_set_of({})", v.text))
                 }
             },
             TExprKind::ListRemove(l, i) => {
                 let vs = self.values(&[*l, *i]);
-                Val::atom(format!("rivet_list_remove({}, {})", vs[0].text, vs[1].text))
+                Val::atom(format!("anvil_list_remove({}, {})", vs[0].text, vs[1].text))
             }
             TExprKind::Join(l, sep) => {
                 let vs = self.values(&[*l, *sep]);
@@ -11283,7 +11283,7 @@ impl Writer<'_> {
             }
             TExprKind::MapLen(m) => {
                 let v = self.value(*m);
-                Val::atom(format!("rivet_map_len({})", v.text))
+                Val::atom(format!("anvil_map_len({})", v.text))
             }
             TExprKind::MapEmpty(m, is) => {
                 let v = self.value(*m);
@@ -11323,7 +11323,7 @@ impl Writer<'_> {
                 if self.rereadable(l) && self.rereadable(i) && !self.may_be_false(elem) {
                     let (lt, it) = (lv.at(P_ATOM), iv.text);
                     Val {
-                        text: format!("{lt}[{it}] or rivet_past_end({lt}, {it})"),
+                        text: format!("{lt}[{it}] or anvil_past_end({lt}, {it})"),
                         prec: P_OR,
                     }
                 } else {
@@ -11333,12 +11333,12 @@ impl Writer<'_> {
                         let t = self.temp();
                         self.line(&format!("local {t} = {lt}[{it}]"));
                         self.line(&format!(
-                            "if {t} == nil then rivet_past_end({lt}, {it}) end"
+                            "if {t} == nil then anvil_past_end({lt}, {it}) end"
                         ));
                         Val::atom(t)
                     } else {
                         Val {
-                            text: format!("{lt}[{it}] or rivet_past_end({lt}, {it})"),
+                            text: format!("{lt}[{it}] or anvil_past_end({lt}, {it})"),
                             prec: P_OR,
                         }
                     }
@@ -11457,12 +11457,12 @@ impl Writer<'_> {
                     let name = &self.p.fns[*f as usize].name;
                     if self.p.fns[*f as usize].latest {
                         Val::atom(format!(
-                            "{r}_latest(false, rivet_pack.{name}({}))",
+                            "{r}_latest(false, anvil_pack.{name}({}))",
                             args.join(", ")
                         ))
                     } else {
                         Val::atom(format!(
-                            "{r}:FireAllClients(rivet_pack.{name}({}))",
+                            "{r}:FireAllClients(anvil_pack.{name}({}))",
                             args.join(", ")
                         ))
                     }
@@ -11478,11 +11478,11 @@ impl Writer<'_> {
                         if args.len() == 1 {
                             args.push("nil".into());
                         }
-                        format!("rivet_play.join({})", args.join(", "))
+                        format!("anvil_play.join({})", args.join(", "))
                     }
-                    Play::Leave => format!("rivet_play.leave({})", args[0]),
+                    Play::Leave => format!("anvil_play.leave({})", args[0]),
                     Play::Crash => format!(
-                        "rivet_play.crash({})",
+                        "anvil_play.crash({})",
                         args.first().cloned().unwrap_or_else(|| "0".into())
                     ),
                     // Each action the key is bound to gets what that
@@ -11507,7 +11507,7 @@ impl Writer<'_> {
                         };
                         let value = args.get(1).cloned().unwrap_or_else(|| "nil".into());
                         format!(
-                            "rivet_play.input({}, \"{verb}\", {{{}}}, {value})",
+                            "anvil_play.input({}, \"{verb}\", {{{}}}, {value})",
                             args[0],
                             moves.join(", ")
                         )
@@ -11516,7 +11516,7 @@ impl Writer<'_> {
                         let r = self.remote_names[*f as usize].clone().unwrap();
                         let player = args.remove(0);
                         let sent = if self.packs(*f) {
-                            format!("rivet_pack.{}({})", self.p.fns[*f as usize].name, args.join(", "))
+                            format!("anvil_pack.{}({})", self.p.fns[*f as usize].name, args.join(", "))
                         } else {
                             args.join(", ")
                         };
@@ -11524,7 +11524,7 @@ impl Writer<'_> {
                             let name = &self.p.fns[*f as usize].name;
                             let sent = if sent.is_empty() { sent } else { format!(", {sent}") };
                             let asked = format!(
-                                "rivet_play.ask({player}, {r}, rivet_reply, \"{name}\"{sent})"
+                                "anvil_play.ask({player}, {r}, anvil_reply, \"{name}\"{sent})"
                             );
                             // Several values come as one list.
                             match self.p.types.get(self.p.fns[*f as usize].ret) {
@@ -11534,7 +11534,7 @@ impl Writer<'_> {
                                 _ => asked,
                             }
                         } else {
-                            format!("rivet_play.from({player}, {r}):FireServer({sent})")
+                            format!("anvil_play.from({player}, {r}):FireServer({sent})")
                         }
                     }
                     Play::Last(f) => {
@@ -11542,17 +11542,17 @@ impl Writer<'_> {
                         if self.p.fns[*f as usize].latest {
                             // The newer of the last call each way.
                             format!(
-                                "rivet_play.last({r}, {}, rivet_unpack.{}, {r}_sure)",
+                                "anvil_play.last({r}, {}, anvil_unpack.{}, {r}_sure)",
                                 args[0], self.p.fns[*f as usize].name
                             )
                         } else if self.packs(*f) {
                             // What the player's client reads of the last call.
                             format!(
-                                "rivet_play.last({r}, {}, rivet_unpack.{})",
+                                "anvil_play.last({r}, {}, anvil_unpack.{})",
                                 args[0], self.p.fns[*f as usize].name
                             )
                         } else {
-                            format!("rivet_play.last({r}, {})", args[0])
+                            format!("anvil_play.last({r}, {})", args[0])
                         }
                     }
                 })
@@ -11625,7 +11625,7 @@ impl Writer<'_> {
             TExprKind::AssetTemplate(sid, i) => {
                 let def = &self.p.structs[*sid as usize];
                 Val::atom(format!(
-                    "rivet_template(asset_{}.{})",
+                    "anvil_template(asset_{}.{})",
                     def.name, def.fields[*i as usize].0
                 ))
             }
@@ -11633,7 +11633,7 @@ impl Writer<'_> {
                 let v = self.value(*x);
                 let def = &self.p.structs[*sid as usize];
                 Val::atom(format!(
-                    "rivet_asset(asset_{}.{}, {})",
+                    "anvil_asset(asset_{}.{}, {})",
                     def.name, def.fields[*i as usize].0, v.text
                 ))
             }
@@ -11641,7 +11641,7 @@ impl Writer<'_> {
                 let (sid, x, until) = (*sid, *x, *until);
                 let v = self.value(x);
                 let name = self.p.structs[sid as usize].name.clone();
-                let call = format!("rivet_animate(asset_{name}, {})", v.text);
+                let call = format!("anvil_animate(asset_{name}, {})", v.text);
                 match until {
                     Some(u) => {
                         let tie = self.tie(u);
@@ -11654,7 +11654,7 @@ impl Writer<'_> {
             TExprKind::Animates(sid, x) => {
                 let v = self.value(*x);
                 let def = &self.p.structs[*sid as usize];
-                Val::atom(format!("rivet_animates(asset_{}, {})", def.name, v.text))
+                Val::atom(format!("anvil_animates(asset_{}, {})", def.name, v.text))
             }
             TExprKind::InputOf(sid, i, player) => {
                 let v = self.value(*player);
@@ -11664,7 +11664,7 @@ impl Writer<'_> {
                     def.name, v.text, def.fields[*i as usize].0
                 ))
             }
-            // On a client, an `Aim`'s press is Rivet's, with where it aims.
+            // On a client, an `Aim`'s press is Anvil's, with where it aims.
             TExprKind::InputSignal(sid, i, 0)
                 if self.side == Side::Client && self.aims(*sid, *i) =>
             {
@@ -11730,7 +11730,7 @@ impl Writer<'_> {
                 }
                 let args: Vec<String> = order.iter().map(|n| held.remove(n).unwrap()).collect();
                 let name = &self.p.structs[s as usize].name;
-                Val::atom(format!("rivet_make_{name}({})", args.join(", ")))
+                Val::atom(format!("anvil_make_{name}({})", args.join(", ")))
             }
             TExprKind::NewStruct(s, fields) => {
                 let (s, fields) = (*s, fields.clone());
@@ -11820,7 +11820,7 @@ impl Writer<'_> {
             TExprKind::AsTag(v, s) => {
                 let v = self.value(*v);
                 let (tag, class) = self.tag_names(*s);
-                Val::atom(format!("rivet_as_tag({}, \"{tag}\", \"{class}\")", v.text))
+                Val::atom(format!("anvil_as_tag({}, \"{tag}\", \"{class}\")", v.text))
             }
             TExprKind::AsKids(v, s) => {
                 // `player.Character as? Body`: a Model already, so only its
@@ -11835,9 +11835,9 @@ impl Writer<'_> {
                 let v = self.value(*v);
                 let kids = self.kids_name(*s);
                 if known {
-                    Val::atom(format!("rivet_as_kids({}, {kids}, false)", v.text))
+                    Val::atom(format!("anvil_as_kids({}, {kids}, false)", v.text))
                 } else {
-                    Val::atom(format!("rivet_as_kids({}, {kids})", v.text))
+                    Val::atom(format!("anvil_as_kids({}, {kids})", v.text))
                 }
             }
             TExprKind::AsKidsSure(v, s, what, name) => {
@@ -11857,7 +11857,7 @@ impl Writer<'_> {
                 string(&mut n, name);
                 let known = if known { ", false" } else { "" };
                 Val::atom(format!(
-                    "rivet_as_kids_sure({}, {kids}, {w}, {n}{known})",
+                    "anvil_as_kids_sure({}, {kids}, {w}, {n}{known})",
                     v.text
                 ))
             }
@@ -11865,11 +11865,11 @@ impl Writer<'_> {
                 let v = self.value(*v);
                 let kids = self.kids_name(*s);
                 let at = self.place_of(x.span);
-                Val::atom(format!("rivet_wait_kids({}, nil, {kids}, {at})", v.text))
+                Val::atom(format!("anvil_wait_kids({}, nil, {kids}, {at})", v.text))
             }
             TExprKind::EventWait(e) => {
                 let e = self.value(*e);
-                Val::atom(format!("rivet_wait_event({})", e.text))
+                Val::atom(format!("anvil_wait_event({})", e.text))
             }
             TExprKind::ChildWait(o, s, i) => {
                 let o = self.value(*o);
@@ -11878,7 +11878,7 @@ impl Writer<'_> {
                 let mut n = String::new();
                 string(&mut n, name);
                 let at = self.place_of(x.span);
-                Val::atom(format!("rivet_wait_kids({}, {n}, {kind}, {at})", o.text))
+                Val::atom(format!("anvil_wait_kids({}, {n}, {kind}, {at})", o.text))
             }
             TExprKind::Child(o, s, i) => {
                 if let TExprKind::Local(l) = self.p.expr(*o).kind
@@ -11891,7 +11891,7 @@ impl Writer<'_> {
                 let (name, ty, _) = &self.p.structs[*s as usize].fields[*i as usize];
                 if !self.p.types.is_optional(*ty) {
                     // `as?` looked at its class: a read finds it by name.
-                    return Val::atom(format!("rivet_child_sure({}, \"{name}\")", o.text));
+                    return Val::atom(format!("anvil_child_sure({}, \"{name}\")", o.text));
                 }
                 // Only the class: a child's own children are looked at when
                 // they are read.
@@ -11901,19 +11901,19 @@ impl Writer<'_> {
                     .class_of(self.p.types.strip_optional(*ty))
                     .unwrap();
                 let class = &crate::roblox::api().classes[class as usize].name;
-                Val::atom(format!("rivet_child({}, \"{name}\", \"{class}\")", o.text))
+                Val::atom(format!("anvil_child({}, \"{name}\", \"{class}\")", o.text))
             }
             TExprKind::Attr(o, s, i) => {
                 let o = self.value(*o);
                 let def = &self.p.structs[*s as usize];
                 let name = &def.fields[*i as usize].0;
-                Val::atom(format!("rivet_{}_{name}({})", def.name, o.text))
+                Val::atom(format!("anvil_{}_{name}({})", def.name, o.text))
             }
             TExprKind::AttrWait(o, s, i) => {
                 let o = self.value(*o);
                 let def = &self.p.structs[*s as usize];
                 let name = &def.fields[*i as usize].0;
-                Val::atom(format!("rivet_await_{}_{name}({})", def.name, o.text))
+                Val::atom(format!("anvil_await_{}_{name}({})", def.name, o.text))
             }
             TExprKind::SetAttr(o, s, i, v) => {
                 let (s, i) = (*s, *i);
@@ -11941,7 +11941,7 @@ impl Writer<'_> {
                     let ty = self.p.structs[s as usize].fields[*i as usize].1;
                     args.push(self.attr_value(ty, Val { text: v.text.clone(), prec: v.prec }));
                 }
-                Val::atom(format!("rivet_tag({})", args.join(", ")))
+                Val::atom(format!("anvil_tag({})", args.join(", ")))
             }
             TExprKind::EntityAdd(s, _) | TExprKind::EntityRemove(s, _)
                 if self.p.grouped.contains(s) =>
@@ -11954,12 +11954,12 @@ impl Writer<'_> {
             TExprKind::EntityRemove(s, o) => {
                 let o = self.value(*o);
                 let e = &self.p.structs[*s as usize].name;
-                Val::atom(format!("rivet_remove({e}, {})", o.text))
+                Val::atom(format!("anvil_remove({e}, {})", o.text))
             }
             TExprKind::EntityHas(s, o) => {
                 let o = self.value(*o);
                 let e = &self.p.structs[*s as usize].name;
-                Val::atom(format!("rivet_has({e}, {})", o.text))
+                Val::atom(format!("anvil_has({e}, {})", o.text))
             }
             TExprKind::EntityLen(s) => {
                 Val::atom(format!("{}[2]", self.p.structs[*s as usize].name))
@@ -11972,11 +11972,11 @@ impl Writer<'_> {
             }
             TExprKind::TagSignal(s, added) => {
                 let (tag, class) = self.tag_names(*s);
-                Val::atom(format!("rivet_tag_signal(\"{tag}\", \"{class}\", {added})"))
+                Val::atom(format!("anvil_tag_signal(\"{tag}\", \"{class}\", {added})"))
             }
             TExprKind::Tagged(s) => {
                 let (tag, class) = self.tag_names(*s);
-                Val::atom(format!("rivet_tagged(\"{tag}\", \"{class}\")"))
+                Val::atom(format!("anvil_tagged(\"{tag}\", \"{class}\")"))
             }
             TExprKind::AsClass(v, class) => {
                 let operand_optional = self.p.types.is_optional(self.p.expr(*v).ty);
@@ -12187,13 +12187,13 @@ fn value_pool(p: &Program, s: StructId, native: bool) -> String {
     let params: Vec<String> = (1..=def.fields.len()).map(|i| format!("v{i}")).collect();
     // A field that can be `nil` finds by a key of its own for it; every
     // other value is its own key, and a NaN, which no read finds, is found
-    // by `rivet_value_find`.
+    // by `anvil_value_find`.
     let mut keys: Vec<String> = def
         .fields
         .iter()
         .zip(&params)
         .map(|((_, ty, _), v)| match p.types.get(*ty) {
-            Ty::Optional(_) => format!("if {v} == nil then rivet_value_none else {v}"),
+            Ty::Optional(_) => format!("if {v} == nil then anvil_value_none else {v}"),
             _ => v.clone(),
         })
         .collect();
@@ -12219,7 +12219,7 @@ fn value_pool(p: &Program, s: StructId, native: bool) -> String {
     let last = keys.len() - 1;
     for (i, k) in keys.iter().enumerate() {
         let from = if i == 0 {
-            format!("rivet_pool_{name}[{k}]")
+            format!("anvil_pool_{name}[{k}]")
         } else {
             format!("row and row[{k}]")
         };
@@ -12231,11 +12231,11 @@ fn value_pool(p: &Program, s: StructId, native: bool) -> String {
         let _ = writeln!(reads, "\t{to} = {from}");
     }
     format!(
-        "local rivet_pool_{name} = setmetatable({{}}, rivet_value_weak)\n\
-         {}local function rivet_make_{name}({}): any\n\
+        "local anvil_pool_{name} = setmetatable({{}}, anvil_value_weak)\n\
+         {}local function anvil_make_{name}({}): any\n\
          {reads}\
          \tif made == nil then\n\
-         \t\tmade = rivet_value_find(rivet_pool_{name}, {{{}}}, {})\n\
+         \t\tmade = anvil_value_find(anvil_pool_{name}, {{{}}}, {})\n\
          \tend\n\
          \treturn made\n\
          end",
@@ -12496,7 +12496,7 @@ fn each_block_in_stmt(p: &Program, st: &TStmt, f: &mut dyn FnMut(&Block)) {
     }
 }
 
-/// One binding of an action's, as the Luau table `rivet_input` sets on an
+/// One binding of an action's, as the Luau table `anvil_input` sets on an
 /// `InputBinding`.
 /// A `vr:` button's binding, or `false` for `vr: nil`, none in a headset.
 fn vr_table(k: &Option<Keys>) -> String {

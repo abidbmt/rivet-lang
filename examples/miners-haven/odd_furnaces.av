@@ -1,0 +1,2204 @@
+use furnace.{Furnace, Sale, burn, count, give_points, sale, takes, tell}
+use money.{money}
+use ore.{Ore}
+use anvil.hits.{player_of}
+use world.{Island, Item, Miner, Tycoon, owner_of, purse_of, remotes, storage}
+
+-- A sale of `worth`, rounded down, shown as it is.
+fn shown(worth: number, color: Color3, size: number = 1) -> Sale {
+    Sale(
+        given: math.floor(worth),
+        text: "+{money(worth)}",
+        color: color,
+        size: size,
+    )
+}
+
+-- A sale of `amount`, shown as it is given.
+fn given(amount: number, color: Color3, size: number = 1) -> Sale {
+    Sale(
+        given: amount,
+        text: "+{money(amount)}",
+        color: color,
+        size: size,
+    )
+}
+
+-- Ore duller than `below` worth more than -10000 sells for `times` its
+-- worth; the rest for nothing.
+fn dull(ore: Ore, below: number, times: number) -> number? {
+    if ore.Reflectance >= below or ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    ore.Cash.Value * times
+}
+
+-- Cell Furnace: x20 for dull ore.
+pub fn cell_furnace(ore: Ore, _: Item) -> number? {
+    dull(ore, 0.01, 20)
+}
+
+-- Cell Incinerator: x200 for dull ore.
+pub fn cell_incinerator(ore: Ore, _: Item) -> number? {
+    dull(ore, 0.01, 200)
+}
+
+-- Cell Processor: x1000 for dull ore.
+pub fn cell_processor(ore: Ore, _: Item) -> number? {
+    dull(ore, 0.01, 1000)
+}
+
+-- Sacrificial Cell: x50000 for dull ore.
+pub fn sacrificial_cell(ore: Ore, _: Item) -> number? {
+    dull(ore, 0.01, 50000)
+}
+
+-- Cell Particalizer: x5 trillion for dull ore.
+pub fn cell_particalizer(ore: Ore, _: Item) -> number? {
+    dull(ore, 0.01, 5_000_000_000_000)
+}
+
+-- Cell Collider: x120 trillion for dull ore.
+pub fn cell_collider(ore: Ore, _: Item) -> number? {
+    dull(ore, 0.01, 120_000_000_000_000)
+}
+
+-- A justice: ore shining `most` or less sells for `times`, less the
+-- shinier it is.
+fn justice(ore: Ore, most: number, times: number) -> number? {
+    if ore.Reflectance > most or ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    ore.Cash.Value * times * (1 - ore.Reflectance * 2)
+}
+
+-- Blind Justice: up to x700 million for ore shining 0.12 or less.
+pub fn blind_justice(ore: Ore, _: Item) -> number? {
+    justice(ore, 0.12, 700_000_000)
+}
+
+-- Swift Justice: up to x5 billion for ore shining 0.16 or less.
+pub fn swift_justice(ore: Ore, _: Item) -> number? {
+    justice(ore, 0.16, 5_000_000_000)
+}
+
+-- Thingamajig: dull ore worth nothing or more sells for its worth to the
+-- power 1.2, x50 million.
+pub fn thingamajig(ore: Ore, _: Item) -> number? {
+    if ore.Reflectance >= 0.01 or ore.Cash.Value < 0 {
+        return nil
+    }
+
+    ore.Cash.Value ^ 1.2 * 50_000_000
+}
+
+-- Each ore counts for 25 toward the Thingamajig's research.
+pub fn by_25(_: Ore, _: Item) -> int {
+    25
+}
+
+-- Haunted Carnival: ore shining less than 0.03 sells for 10000 more, x80
+-- million.
+pub fn haunted_carnival(ore: Ore, _: Item) -> number? {
+    if ore.Reflectance >= 0.03 or ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    (ore.Cash.Value + 10000) * 80_000_000
+}
+
+-- THE UNDERTAKER: a 150th of the ore's worth.
+pub fn undertaker(ore: Ore, _: Item) -> number? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    ore.Cash.Value / 150
+}
+
+-- Timeless Enhancement: x300, six less for each thing the ore holds; x20,
+-- shown grey, for ore holding more than 40.
+pub fn timeless(ore: Ore, _: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let held = ore.GetChildren().len()
+
+    if held > 40 {
+        return shown(ore.Cash.Value * 20, Color3(0.6, 0.6, 0.6))
+    }
+
+    shown(ore.Cash.Value * (300 - held * 6), Color3(0.3, 1, 0.7))
+}
+
+-- The Sunken Past: ore worth more than 10 billion sells for x25 to x30 what
+-- it is worth past that, shown blue; the rest for x3 to x8, shown pink.
+pub fn sunken_past(ore: Ore, _: Item) -> Sale? {
+    let cash = ore.Cash.Value
+
+    if cash > 10_000_000_000 {
+        given(math.floor((cash - 10_000_000_000) * math.random(25, 30)), Color3(0, 0.3, 0.7))
+    } else {
+        given(math.floor(cash * math.random(3, 8)), Color3(1, 0.5, 0.5))
+    }
+}
+
+-- The Lucky Research Center counts shinier ore for more: 3 from 0.5, 2
+-- from 0.25.
+pub fn by_luck(ore: Ore, _: Item) -> int {
+    if ore.Reflectance >= 0.5 {
+        3
+    } else if ore.Reflectance >= 0.25 {
+        2
+    } else {
+        1
+    }
+}
+
+-- The Pizza Research Center counts ore worth 1000 or more twice.
+pub fn by_pizza(ore: Ore, _: Item) -> int {
+    if ore.Cash.Value >= 1000 { 2 } else { 1 }
+}
+
+-- Each ore counts for 3 toward the Candy Bag's research.
+pub fn by_3(_: Ore, _: Item) -> int {
+    3
+}
+
+-- Each ore counts for 5 toward a Sakura's research.
+pub fn by_5(_: Ore, _: Item) -> int {
+    5
+}
+
+-- A research center's buttons light `buttons` and its MiniLava `light` for
+-- a moment, then `buttons_back` and `light_back`.
+fn flash(item: Item, buttons: string, light: string, buttons_back: string, light_back: string) {
+    spawn until item {
+        paint(item, buttons, light)
+        await task.wait(0.2)
+        paint(item, buttons_back, light_back)
+    }
+}
+
+-- `item`'s buttons turn `buttons`, and its MiniLava `light`.
+fn paint(item: Item, buttons: string, light: string) {
+    for part in item.Model.GetChildren() {
+        if part.Name != "Button" {
+            continue
+        }
+
+        if let button = part as? BasePart {
+            button.BrickColor = BrickColor.new(buttons)
+        }
+    }
+
+    if let lava = item.Model.FindFirstChild("MiniLava") as? BasePart {
+        lava.BrickColor = BrickColor.new(light)
+    }
+}
+
+-- Ore that `counts` counts once toward a research center; other ore
+-- flashes its buttons red and its light black, then `back` and `light`.
+fn gate(counts: bool, item: Item, back: string, light: string) -> int {
+    if counts {
+        return 1
+    }
+
+    flash(item, "Bright red", "Black", back, light)
+    0
+}
+
+-- The Research Center counts ore worth 1000 or more.
+pub fn research_center(ore: Ore, item: Item) -> int {
+    gate(ore.Cash.Value >= 1000, item, "New Yeller", "Light reddish violet")
+}
+
+-- The Proficient Research Center counts ore worth 20 or more.
+pub fn proficient_research(ore: Ore, item: Item) -> int {
+    gate(ore.Cash.Value >= 20, item, "New Yeller", "Cool yellow")
+}
+
+-- The Quantum Research Center counts ore worth 300 or more.
+pub fn quantum_research(ore: Ore, item: Item) -> int {
+    gate(ore.Cash.Value >= 300, item, "Hot pink", "Light reddish violet")
+}
+
+-- The Spooky Research Center counts ore worth more than 50000.
+pub fn spooky_research(ore: Ore, item: Item) -> int {
+    gate(ore.Cash.Value > 50000, item, "Hot pink", "Light reddish violet")
+}
+
+-- The Fusion Reactor counts ore shining more than 1; other ore flashes it.
+pub fn fusion_reactor(ore: Ore, item: Item) -> int {
+    if ore.Reflectance > 1 {
+        return 1
+    }
+
+    flash(item, "Really red", "Bright red", "Lime green", "Gold")
+    0
+}
+
+-- The Sage King counts ore shining more than 1.5.
+pub fn sage_king_counts(ore: Ore, _: Item) -> int {
+    if ore.Reflectance > 1.5 { 1 } else { 0 }
+}
+
+-- How many seconds old `ore` is, at most `most`, or `nil` for ore with no
+-- birth.
+fn age(ore: Ore, most: number) -> number? {
+    let created = ore.FindFirstChild("OreInfo")?.FindFirstChild("Created") as? NumberValue ?? return nil
+    math.min(os.time() - created.Value, most)
+}
+
+-- Ambrosia Forest: x10, and one more for each 2.5 seconds the ore has
+-- lived, up to two hours.
+pub fn ambrosia_forest(ore: Ore, _: Item) -> number? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let times = if let lived = age(ore, 7200) { lived / 2.5 + 10 } else { 10 }
+    ore.Cash.Value * times
+}
+
+-- Ambrosia Fountain: x3, and one more for each 7 seconds the ore has lived,
+-- up to an hour.
+pub fn ambrosia_fountain(ore: Ore, _: Item) -> number? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let times = if let lived = age(ore, 3600) { lived / 7 + 3 } else { 3 }
+    ore.Cash.Value * times
+}
+
+-- A frozen furnace: ore sells for `times`, or for `burning` in blue when it
+-- is on fire.
+fn frozen(ore: Ore, times: number, burning: number) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    if ore.FindFirstChild("Fire") == nil {
+        shown(ore.Cash.Value * times, Color3(0.4, 1, 0.6))
+    } else {
+        shown(ore.Cash.Value * burning, Color3(0.2, 1, 0.7), 1.5)
+    }
+}
+
+-- Frozen Justice: x10, or x26 for ore on fire.
+pub fn frozen_justice(ore: Ore, _: Item) -> Sale? {
+    frozen(ore, 10, 26)
+}
+
+-- Frozen Peaks: x50, or x300 for ore on fire.
+pub fn frozen_peaks(ore: Ore, _: Item) -> Sale? {
+    frozen(ore, 50, 300)
+}
+
+-- Nature's Grip: dull ore worth under 1000 sells for x25000, the rest of
+-- the dull ore for x200 million.
+pub fn natures_grip(ore: Ore, _: Item) -> number? {
+    if ore.Reflectance >= 0.01 or ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    if ore.Cash.Value < 1000 {
+        ore.Cash.Value * 25000
+    } else {
+        ore.Cash.Value * 200_000_000
+    }
+}
+
+-- The Fracture: ore that doesn't shine, worth nothing or more, sells for
+-- its worth to the power 1.12, x300 million, at most a googol.
+pub fn fracture(ore: Ore, _: Item) -> number? {
+    if ore.Reflectance > 0 or ore.Cash.Value < 0 {
+        return nil
+    }
+
+    math.min(math.floor(ore.Cash.Value ^ 1.12 * 300_000_000), 10 ^ 100)
+}
+
+-- Pirate's Loot Collector: dull ore worth nothing or more sells for its
+-- worth to the power 1.1, 500 more, x15000.
+pub fn pirates_loot(ore: Ore, _: Item) -> number? {
+    if ore.Reflectance >= 0.01 or ore.Cash.Value < 0 {
+        return nil
+    }
+
+    (ore.Cash.Value ^ 1.1 + 500) * 15000
+}
+
+-- Pot of Gold: the duller the ore, the more: x5000 for none, x1000 to 0.1,
+-- x500 to 0.25, x200 to 1, else x100.
+pub fn pot_of_gold(ore: Ore, _: Item) -> number? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let shine = ore.Reflectance
+
+    let times = if shine <= 0 {
+        5000
+    } else if shine <= 0.1 {
+        1000
+    } else if shine <= 0.25 {
+        500
+    } else if shine <= 1 {
+        200
+    } else {
+        100
+    }
+
+    ore.Cash.Value * times
+}
+
+-- The owner of the base `item` is on, as the original's scripts see them.
+fn miner_of(item: Item) -> Miner? {
+    owner_of(item.Parent as? Tycoon ?? return nil) as? Miner
+}
+
+-- Grand Christmas Tree: x675, x900 past 500 rebirths, x1125 past 1000.
+pub fn christmas_tree(ore: Ore, item: Item) -> number? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let rebirths = miner_of(item)?.Rebirths?.Value ?? return nil
+
+    let times = if rebirths > 1000 {
+        45 * 25
+    } else if rebirths > 500 {
+        45 * 20
+    } else {
+        45 * 15
+    }
+
+    ore.Cash.Value * times
+}
+
+-- Oasis: x50; x150 before the first rebirth, x100 up to the sixth.
+pub fn oasis(ore: Ore, item: Item) -> number? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let rebirths = miner_of(item)?.Rebirths?.Value ?? 7
+
+    let times = if rebirths == 0 {
+        150
+    } else if rebirths <= 6 {
+        100
+    } else {
+        50
+    }
+
+    ore.Cash.Value * times
+}
+
+-- Guardian of the Gate: x200 in gold, or x20 in grey on the base its owner
+-- stands on.
+pub fn guardian(ore: Ore, item: Item) -> Sale? {
+    let owner = miner_of(item) ?? return nil
+
+    if owner.ActiveTycoon?.Value == item.Parent {
+        given(math.floor(ore.Cash.Value * 20), Color3(0.6, 0.6, 0.6))
+    } else {
+        given(math.floor(ore.Cash.Value * 200), Color3(0.8, 0.7, 0.2))
+    }
+}
+
+-- Aether Refinery: x300, x500 for Aether ore; each sale shuts its gate for
+-- five seconds.
+pub fn aether_refinery(ore: Ore, item: Item) -> Sale? {
+    let times = if ore.FindFirstChild("Aether") != nil { 500 } else { 300 }
+    let sale = given(math.floor(ore.Cash.Value * times), Color3(0.5, 0.5, 0.8), 2.5)
+    let lava = item.Model.FindFirstChild("MiniLava") as? BasePart ?? return sale
+    let gate = item.Model.FindFirstChild("Gate") as? BasePart ?? return sale
+
+    lava.BrickColor = BrickColor.new("Really black")
+    gate.CanCollide = true
+    gate.BrickColor = BrickColor.new("Bright red")
+
+    after(5) until item {
+        lava.BrickColor = BrickColor.new("Toothpaste")
+        gate.CanCollide = false
+        gate.BrickColor = BrickColor.new("Bright blue")
+    }
+
+    sale
+}
+
+-- What each Excalibur has sold in the last 14 seconds.
+let swung: [Item: number] = [:]
+
+-- Excalibur: each ore sells for its worth and all it sold in the last 14
+-- seconds.
+pub fn excalibur(ore: Ore, item: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let cash = ore.Cash.Value
+    let total = cash + (swung[item] ?? 0)
+    swung[item] = total
+
+    after(14) until item {
+        swung[item] = (swung[item] ?? cash) - cash
+    }
+
+    given(total, Color3(0, 1, 0.7))
+}
+
+-- Where each investor is in its run.
+let turns: [Item: int] = [:]
+
+-- The investor `item`'s next turn, from 1 to `last` and round again.
+fn turn(item: Item, last: int) -> int {
+    let next = (turns[item] ?? 0) % last + 1
+    turns[item] = next
+    next
+}
+
+-- Kappa Investor: x0.5, x1, x2, and so on to x64, ore by ore, and round
+-- again.
+pub fn kappa_investor(ore: Ore, item: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let times = [0.5, 1, 2, 4, 8, 16, 32, 64]
+    given(ore.Cash.Value * times[turn(item, times.len())], Color3(1, 0, 1))
+}
+
+-- Birthday Cake: x1, x2, and so on to x100, ore by ore, and round again.
+pub fn birthday_cake(ore: Ore, item: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    given(ore.Cash.Value * turn(item, 100), Color3(1, 0, 1))
+}
+
+-- A cake that sells for `times`, then ten times that in pink, by turns.
+fn cake(ore: Ore, item: Item, times: number) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    if turn(item, 2) == 2 {
+        given(ore.Cash.Value * times * 10, Color3(1, 0, 1))
+    } else {
+        given(ore.Cash.Value * times, Color3(0.7, 0.7, 0.7))
+    }
+}
+
+-- Grand Birthday Cake: x35, then x350, by turns.
+pub fn grand_birthday_cake(ore: Ore, item: Item) -> Sale? {
+    cake(ore, item, 35)
+}
+
+-- Supreme Birthday Cake: x70, then x700, by turns.
+pub fn supreme_birthday_cake(ore: Ore, item: Item) -> Sale? {
+    cake(ore, item, 70)
+}
+
+-- The Candy Bag's screen shows its owner's pumpkins.
+pub fn candy_bag_screen(item: Item) {
+    after(1) until item {
+        let owner = miner_of(item) ?? return
+        let pumpkins = owner.Pumpkins ?? return
+        let label = item.Model.FindFirstChild("Screen")?.FindFirstChild("SurfaceGui")?.FindFirstChild("TextLabel") as? TextLabel ?? return
+        label.Text = "{pumpkins.Value}"
+
+        on pumpkins.Changed until item {
+            label.Text = "{pumpkins.Value}"
+        }
+    }
+}
+
+-- Candy Bag: ore shining less than 0.05 sells for x50000, times one more
+-- than its owner's pumpkins and one more than their rebirths.
+pub fn candy_bag(ore: Ore, item: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 or ore.Reflectance >= 0.05 {
+        return nil
+    }
+
+    let owner = miner_of(item) ?? return nil
+    let pumpkins = owner.Pumpkins?.Value ?? return nil
+    let rebirths = owner.Rebirths?.Value ?? return nil
+    let worth = ore.Cash.Value * 50000 * (pumpkins + 1) * (rebirths + 1)
+    shown(worth, Color3(1, 0.7, 0.3))
+}
+
+-- What each Sakura multiplies by now.
+let blooms: [Item: number] = [:]
+
+-- A Sakura: ore sells for its worth times the bloom, which starts at
+-- `start`, falls one each sale and 25 for ore on fire, radioactive,
+-- smoking, zapped or cursed, which sells for nothing, and grows one every
+-- `grows` seconds up to `most`. The sale is pinker the more it blooms, out
+-- of `full`.
+fn sakura(ore: Ore, item: Item, start: number, full: number) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let bloom = blooms[item] ?? start
+
+    for spoiled in ["Fire", "Radio", "Smoke", "Zapped", "Cursed"] {
+        if ore.FindFirstChild(spoiled) != nil {
+            blooms[item] = bloom - 25
+            return Sale(given: 0, text: "-25%", color: Color3.fromRGB(255, 50, 50))
+        }
+    }
+
+    blooms[item] = bloom - 1
+    let pink = 100 + 155 * (bloom / full)
+    let color = if bloom < 0 { Color3.fromRGB(255, 100, 100) } else { Color3.fromRGB(pink, 100, pink) }
+    given(math.ceil(ore.Cash.Value * bloom), color)
+}
+
+-- The Sakura `item` blooms again, one every `grows` seconds, up to `most`.
+fn regrow(item: Item, start: number, grows: number, most: number) {
+    blooms[item] = start
+
+    every(grows) until item {
+        let bloom = blooms[item] ?? start
+
+        if bloom < most {
+            blooms[item] = bloom + 1
+        }
+    }
+}
+
+-- Sakura Garden starts at x300, and grows back to it.
+pub fn sakura_garden_grows(item: Item) {
+    regrow(item, 300, 3, 300)
+}
+
+-- Sakura Garden: x300, pinker out of 1000.
+pub fn sakura_garden(ore: Ore, item: Item) -> Sale? {
+    sakura(ore, item, 300, 1000)
+}
+
+-- Sakura Falls starts at x1000, and grows back to x400.
+pub fn sakura_falls_grows(item: Item) {
+    regrow(item, 1000, 1.5, 400)
+}
+
+-- Sakura Falls: x1000, pinker out of 400.
+pub fn sakura_falls(ore: Ore, item: Item) -> Sale? {
+    sakura(ore, item, 1000, 400)
+}
+
+-- A Sage furnace's frogs croak, each a moment apart, every 3 to 30 seconds.
+pub fn croak(item: Item) {
+    spawn until item {
+        loop {
+            for frog in item.Model.GetChildren() {
+                if frog.Name != "Frog" {
+                    continue
+                }
+
+                after(math.random(1, 120) / 100) until item {
+                    (frog.FindFirstChild("Croak") as? Sound)?.Play()
+                }
+            }
+
+            await task.wait(math.random(3, 30))
+        }
+    }
+}
+
+-- A Sage furnace: ore sells for its worth, x`times` its shine, which goes
+-- no higher than `most`.
+fn sage(ore: Ore, times: number, most: number, color: Color3) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    if ore.Reflectance > most {
+        ore.Reflectance = most
+    }
+
+    given(math.ceil(ore.Cash.Value * times * ore.Reflectance), color)
+}
+
+-- Sage Redeemer: x10 its shine, up to 5.
+pub fn sage_redeemer(ore: Ore, _: Item) -> Sale? {
+    sage(ore, 10, 5, Color3(0, 0.8, 0.4))
+}
+
+-- Sage King: x35 its shine, up to 6.
+pub fn sage_king(ore: Ore, _: Item) -> Sale? {
+    sage(ore, 35, 6, Color3(0, 0.7, 0.3))
+}
+
+-- How charged each Aurora is.
+let charges: [Item: number] = [:]
+
+-- An Aurora's blades sink lower the less it is charged, `full` up, and it
+-- holds at most `most`.
+fn charge(item: Item, by: int, most: int, full: number) {
+    let now = math.clamp((charges[item] ?? 0) + by, 0, most)
+    charges[item] = now
+    let blades = item.Model.FindFirstChild("Blades") as? Model ?? return
+    let lava = item.Model.FindFirstChild("Lava") as? BasePart ?? return
+    blades.PrimaryPart = blades.FindFirstChild("Main") as? BasePart
+    blades.PivotTo(lava.CFrame - Vector3(0, 16 * (1 - now / full), 0))
+}
+
+-- Each time an Aurora's research is reached it loses a charge, and gives 5
+-- points.
+fn lose_charge(item: Item, most: int, full: number) -> int {
+    tell(miner_of(item), item, "-1 Charge", Color3(1, 0, 0), 2)
+    charge(item, -1, most, full)
+    5
+}
+
+-- An Aurora: fuel ore that sparkles charges it, and other ore sells for
+-- `times` its charge, out of `per`.
+fn aurora(ore: Ore, item: Item, times: number, per: number, most: int, full: number) -> Sale? {
+    if ore.FindFirstChild("Fuel") != nil {
+        if ore.FindFirstChild("Sparkles") != nil {
+            tell(miner_of(item), item, "+1 Charge", Color3(0, 0, 1), 2)
+            charge(item, 1, most, full)
+        }
+
+        return nil
+    }
+
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let charged = (charges[item] ?? 0) / per
+    given(math.floor(ore.Cash.Value * times * charged), Color3(0, 1, charged))
+}
+
+-- Aurora Borealis starts with its blades down.
+pub fn aurora_borealis_start(item: Item) {
+    charge(item, 0, 35, 27)
+}
+
+-- Aurora Borealis loses a charge, of at most 35.
+pub fn aurora_borealis_drains(item: Item) -> int {
+    lose_charge(item, 35, 27)
+}
+
+-- Aurora Borealis: x1700 for each 2.5 charges.
+pub fn aurora_borealis(ore: Ore, item: Item) -> Sale? {
+    aurora(ore, item, 1700, 2.5, 35, 27)
+}
+
+-- Northern Lights starts with its blades down.
+pub fn northern_lights_start(item: Item) {
+    charge(item, 0, 25, 20)
+}
+
+-- Northern Lights loses a charge, of at most 25.
+pub fn northern_lights_drains(item: Item) -> int {
+    lose_charge(item, 25, 20)
+}
+
+-- Northern Lights: x800 for each 5 charges.
+pub fn northern_lights(ore: Ore, item: Item) -> Sale? {
+    aurora(ore, item, 800, 5, 25, 20)
+}
+
+-- An Eternal furnace's light is white while it is ready.
+pub fn eternal_start(item: Item) {
+    if let light = item.Model.FindFirstChild("MiniLava") as? BasePart {
+        light.BrickColor = BrickColor.new("White")
+    }
+}
+
+-- Eternal Journey: x100 for any ore.
+pub fn eternal_journey(ore: Ore, _: Item) -> number? {
+    ore.Cash.Value * 100
+}
+
+-- Eternal Fracture: ore that doesn't shine, worth nothing or more, sells
+-- for its worth to the power 1.14, x2 billion.
+pub fn eternal_fracture(ore: Ore, _: Item) -> number? {
+    if ore.Reflectance > 0 or ore.Cash.Value < 0 {
+        return nil
+    }
+
+    ore.Cash.Value ^ 1.14 * 2_000_000_000
+}
+
+-- An Eternal furnace sells one ore at a time: its light goes black while it
+-- takes from 1 to `longest` seconds over it.
+pub fn eternal(furnace: Furnace, ore: Ore, item: Item, longest: int) {
+    let base = takes(furnace, ore, item) ?? return
+    count(furnace, ore, item, base)
+    await burn(furnace, ore)
+    await linger(furnace, ore, item, base, longest)
+    ore.Destroy()
+}
+
+-- The Eternal furnace sells `ore` once its light is white again.
+fn linger(furnace: Furnace, ore: Ore, item: Item, base: Tycoon, longest: int) {
+    if ore.Parent == nil {
+        return
+    }
+
+    let owner = owner_of(base) ?? return
+    let light = item.Model.FindFirstChild("MiniLava") as? BasePart ?? return
+
+    if light.BrickColor != BrickColor.new("White") {
+        return
+    }
+
+    let purse = purse_of(owner) ?? return
+    let sold = sale(furnace, ore, item) ?? return
+    light.BrickColor = BrickColor.new("Really black")
+    await task.wait(math.random(1, longest))
+    light.BrickColor = BrickColor.new("White")
+    purse.Value += sold.given
+    tell(owner, item, sold.text, sold.color, sold.size, sold.sound ?? furnace.sound)
+}
+
+-- Heavenly Wisp takes only glowing ore that isn't held; other ore it throws
+-- up, holds for three seconds and makes glow.
+pub fn heavenly_wisp_takes(ore: Ore, item: Item) -> bool {
+    if ore.FindFirstChild("WispGlow") != nil and not ore.Anchored {
+        return true
+    }
+
+    ore.Position += Vector3(math.random(-30, 30), math.random(6, 9), math.random(-30, 30))
+    let owner = ore.GetNetworkOwner() as? Player
+    ore.Anchored = true
+
+    spawn until ore {
+        await task.wait()
+        let glow = item.Model.FindFirstChild("Particle")?.FindFirstChild("WispGlow") ?? return
+        let copy = glow.Clone() ?? return
+        copy.Parent = ore
+        await task.wait(3)
+        ore.Anchored = false
+
+        if let player = owner {
+            ore.SetNetworkOwner(player)
+        }
+    }
+
+    false
+}
+
+-- The Santa's Chimneys resting after a sale.
+let resting: Set[Item] = Set([])
+
+-- Santa's Chimney takes one ore at a time, dull ore shining less than 0.3:
+-- x5 billion for ore worth 10000 or more shining 0.05 or less, then it
+-- rests five seconds; other ore x50000, then it rests ten. Ore that comes
+-- while it rests is lost; ore it doesn't take stays where it is. It burns
+-- ore at once, and pays once it has rested.
+pub fn santas_chimney(furnace: Furnace, ore: Ore, item: Item) {
+    let base = takes(furnace, ore, item) ?? return
+    count(furnace, ore, item, base)
+    BoolValue(Name: "Tag", Parent: ore)
+    ore.Material = .Slate
+
+    for color in furnace.burn {
+        ore.BrickColor = BrickColor.new(color)
+    }
+
+    if ore.Parent == nil {
+        return
+    }
+
+    let owner = owner_of(base) ?? return
+    let purse = purse_of(owner) ?? return
+    let sold = sale(furnace, ore, item) ?? return
+
+    if resting.has(item) {
+        ore.Destroy()
+        return
+    }
+
+    let rest = if ore.Cash.Value < 10000 or ore.Reflectance > 0.05 { 10 } else { 5 }
+    resting.add(item)
+    ore.Destroy()
+    await task.wait(rest)
+    resting.remove(item)
+
+    if sold.given > 0 {
+        purse.Value += sold.given
+        tell(owner, item, sold.text, sold.color, 1, furnace.sound)
+    }
+}
+
+-- What Santa's Chimney gives for `ore`.
+pub fn santas_chimney_sells(ore: Ore, _: Item) -> Sale? {
+    let cash = ore.Cash.Value
+
+    if cash <= -10000 or ore.Reflectance >= 0.3 {
+        return nil
+    }
+
+    let times = if cash < 10000 or ore.Reflectance > 0.05 { 50000 } else { 5_000_000_000 }
+    given(math.floor(cash * times), Color3(0.4, 1, 0.6))
+}
+
+-- What each Equinox holds: the ore burning in it.
+let soups: [Item: [Ore]] = [:]
+
+-- Equinox: once more than four of its base's ores burn in it at once, each
+-- ore sells for x70 all of them; past six, they all go.
+pub fn equinox(ore: Ore, item: Item) -> Sale? {
+    let base = item.Parent as? Tycoon ?? return nil
+    let island = workspace as? Island ?? return nil
+    let folder = island.DroppedParts.FindFirstChild(base.Name)
+
+    if ore.Parent != folder {
+        return nil
+    }
+
+    let soup: [Ore] = []
+    var sum: number = 0
+
+    for held in soups[item] ?? [] {
+        if held.Parent == folder {
+            soup.push(held)
+            sum += held.Cash.Value
+        }
+    }
+
+    soup.push(ore)
+    sum += ore.Cash.Value
+    soups[item] = soup
+
+    if soup.len() <= 4 or ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    if soup.len() > 6 {
+        for held in soup {
+            held.Destroy()
+        }
+
+        soups[item] = []
+    }
+
+    given(math.ceil(sum * 70), Color3(0, 0.8, 0.4))
+}
+
+-- One ore in a hundred takes 1 to 15 research points from the Dreamer's
+-- Fright's owner.
+pub fn dreamers_fright_counts(_: Ore, item: Item) -> int {
+    if math.random(1, 100) != 50 {
+        return 0
+    }
+
+    let base = item.Parent as? Tycoon ?? return 0
+    let points = math.random(-15, -1)
+
+    if let owner = give_points(base, points) {
+        tell(owner, item, "{points}RP", Color3(1, 0.4, 0.6), 2, 245520987)
+    }
+
+    0
+}
+
+-- Dreamer's Fright: ore sells for its worth, give or take 10000, times
+-- anything from -5 to 45, in a dreamy colour; it never leaves its owner
+-- with less than nothing.
+pub fn dreamers_fright(ore: Ore, item: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let worth = (ore.Cash.Value + math.random(-10000, 10000)) * (math.random(-50, 450) / 10)
+    let color = Color3(math.random(60, 90) / 100, 0.3, math.random(70, 100) / 100)
+    let held = purse_of(miner_of(item) ?? return nil)?.Value ?? 0
+    let left = if held + worth < 0 { 0.1 - held } else { worth }
+
+    Sale(
+        given: left,
+        text: "+{money(worth)}",
+        color: color,
+    )
+}
+
+-- The Dreamer's Fright's leaves fall as ore when it is placed on a working
+-- base.
+pub fn dreamers_fright_leaves(item: Item) {
+    after(0) until item {
+        let base = item.Parent as? Tycoon ?? return
+        let producing = base.Producing ?? return
+
+        if not producing.Value {
+            return
+        }
+
+        let island = workspace as? Island ?? return
+        let folder = island.DroppedParts.FindFirstChild(base.Name)
+        let leaves = item.Model.FindFirstChild("BlossomTree")?.FindFirstChild("Leaves") ?? return
+
+        for leaf in leaves.GetChildren() {
+            let part = leaf as? Ore ?? continue
+            let place = part.CFrame
+            part.Anchored = false
+            part.Parent = folder
+            part.CFrame = place
+            part.Cash.Value = math.random(1, 50000)
+        }
+    }
+}
+
+-- The Black Hole swallows ore and players that touch its hole, and takes a
+-- research point every 30 seconds.
+pub fn black_hole(item: Item) {
+    if let hole = item.Model.FindFirstChild("Hole") as? BasePart {
+        on hole.Touched until item |hit| {
+            let parent = hit.Parent
+            let player = parent?.FindFirstChild("Humanoid") != nil
+            let held = parent?.Parent?.FindFirstChild("Humanoid") != nil
+
+            if player or held or hit.FindFirstChild("Cash") != nil {
+                hit.Destroy()
+            }
+        }
+    }
+
+    every(30) until item {
+        let base = item.Parent as? Tycoon ?? return
+        let owner = give_points(base, -1) ?? return
+        tell(owner, item, "-1RP", Color3(1, 0.4, 0.6), 2, 245520987)
+    }
+}
+
+-- The Black Hole: x40 its whole worth.
+pub fn black_hole_sells(ore: Ore, _: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    Sale(
+        given: math.floor(ore.Cash.Value) * 40,
+        text: "+{money(ore.Cash.Value * 40)}",
+        color: Color3(0.4, 1, 0.6),
+    )
+}
+
+-- Sage Justice: ore shining 0.12 or less as Blind Justice, up to x2.5
+-- billion; shinier ore x25 its shine, up to 6.
+pub fn sage_justice(ore: Ore, _: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    if ore.Reflectance <= 0.12 {
+        let worth = ore.Cash.Value * 2_500_000_000 * (1 - ore.Reflectance * 2)
+        return given(math.floor(worth), Color3(1, 1, 0.5))
+    }
+
+    if ore.Reflectance > 6 {
+        ore.Reflectance = 6
+    }
+
+    Sale(
+        given: math.floor(ore.Cash.Value * 25 * ore.Reflectance),
+        text: "+{money(math.floor(ore.Cash.Value * 25 * ore.Reflectance))}",
+        color: Color3(0, 0.8, 0.4),
+        sound: 106805531,
+    )
+}
+
+-- The Hungry Spirit's song plays as it is placed.
+pub fn hungry_spirit_sings(item: Item) {
+    after(0) until item {
+        (item.Model.FindFirstChild("PlaySound")?.FindFirstChild("Sound") as? Sound)?.Play()
+    }
+}
+
+-- Hungry Spirit: x50, far more for ore that shines below nothing, more for
+-- shiny, burning and see-through ore.
+pub fn hungry_spirit(ore: Ore, _: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let shine = ore.Reflectance
+
+    let by_shine = if shine <= -0.5 {
+        1_000_000_000_000
+    } else if shine <= -0.25 {
+        50_000_000_000
+    } else if shine <= -0.1 {
+        10_000_000_000
+    } else if shine <= 0 {
+        1_000_000_000
+    } else if shine >= 2 {
+        3
+    } else if shine >= 1 {
+        2
+    } else {
+        1
+    }
+
+    let by_fire = if ore.FindFirstChild("Fire") != nil { 2 } else { 1 }
+    let clear = ore.Transparency
+
+    let by_clear = if clear >= 1 {
+        5
+    } else if clear >= 0.8 {
+        3
+    } else if clear >= 0.5 {
+        2
+    } else if clear >= 0.3 {
+        1.5
+    } else if clear > 0 {
+        1.1
+    } else {
+        1
+    }
+
+    let times = 50 * by_shine * by_fire * by_clear
+    given(math.ceil(ore.Cash.Value * times), Color3(0.4, 1, 0.6))
+}
+
+-- How many shiny ores each Flying Dutchman has taken since its last reward.
+let voyages: [Item: int] = [:]
+
+-- The Flying Dutchman takes ore shining more than 1; other ore catches fire
+-- and flies up.
+pub fn flying_dutchman_takes(ore: Ore, item: Item) -> bool {
+    if ore.Reflectance > 1 {
+        voyages[item] += 1
+        return true
+    }
+
+    Fire(Parent: ore)
+    ore.AssemblyLinearVelocity = Vector3(math.random(-10, 10), 100, math.random(-10, 10))
+    false
+}
+
+-- Every half hour, a Flying Dutchman that took more than 1000 ores gives
+-- its owner 400 research points, and a lucky clover or a regular box.
+pub fn flying_dutchman_rewards(item: Item) {
+    every(60 * 30) until item {
+        let voyaged = voyages[item] ?? 0
+        voyages[item] = 0
+
+        if voyaged <= 1000 {
+            return
+        }
+
+        let base = item.Parent as? Tycoon ?? return
+        let owner = give_points(base, 400) ?? return
+        tell(owner, item, "+400RP", Color3(0.4, 0.7, 1), 2, 245520987)
+
+        if math.random(1, 7) > 5 {
+            let clovers = owner.Clovers ?? return
+            clovers.Value += 1
+            tell(owner, item, "+1 Lucky Clover", Color3(0.3, 1, 0.4), 3, 245520987)
+        } else {
+            let boxes = owner.Crates?.Regular ?? return
+            boxes.Value += 1
+            tell(owner, item, "+1 Regular Box", Color3(1, 17 / 25, 8 / 25), 3, 131144461)
+        }
+    }
+}
+
+-- Flying Dutchman: x25, more the more its owner has been reborn: x30 past
+-- 5, x32 from 10, x35 from 25, x40 from 100, x50 from 250, x60 from 400 and
+-- x70 from 1000.
+pub fn flying_dutchman(ore: Ore, item: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let rebirths = miner_of(item)?.Rebirths?.Value ?? return nil
+
+    let times = if rebirths <= 5 {
+        25
+    } else if rebirths < 10 {
+        30
+    } else if rebirths < 25 {
+        32
+    } else if rebirths < 100 {
+        35
+    } else if rebirths < 250 {
+        40
+    } else if rebirths < 400 {
+        50
+    } else if rebirths < 1000 {
+        60
+    } else {
+        70
+    }
+
+    given(math.ceil(ore.Cash.Value * times), Color3(0, 1, 0.4))
+}
+
+-- The orange of a Precursor Furnace's trim, lit.
+let precursor_lit = Color3.fromRGB(226, 155, 64)
+
+-- The grey of a Precursor Furnace's trim, dark.
+let precursor_dark = Color3.fromRGB(70, 70, 70)
+
+-- Each Precursor Furnace's trim, and whether it is lit.
+let trims: [Item: [BasePart]] = [:]
+let lit: Set[Item] = Set([])
+
+-- A Precursor Furnace's trim starts dark.
+pub fn precursor_start(item: Item) {
+    let trim: [BasePart] = []
+
+    for child in item.Model.GetChildren() {
+        if let part = child as? BasePart {
+            if part.Color == precursor_lit {
+                trim.push(part)
+            }
+        }
+    }
+
+    trims[item] = trim
+    light_trim(item, false)
+}
+
+-- The Precursor Furnace's trim lights, or goes dark.
+fn light_trim(item: Item, bright: bool) {
+    if bright {
+        lit.add(item)
+    } else {
+        lit.remove(item)
+    }
+
+    for part in trims[item] ?? [] {
+        part.Color = if bright { precursor_lit } else { precursor_dark }
+    }
+}
+
+-- Precursor Furnace: x70; Precursor ore lights it, and it sells for x500
+-- until ore that isn't comes.
+pub fn precursor(ore: Ore, item: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let precursor = ore.HasTag("Precursor")
+
+    if precursor != lit.has(item) {
+        light_trim(item, precursor)
+    }
+
+    let times = if precursor { 500 } else { 70 }
+    let color = if precursor { precursor_lit } else { precursor_dark }
+    shown(ore.Cash.Value * times, color)
+}
+
+-- The Great Parasite's power shows in its smoke: thicker, and rising faster
+-- past 25000.
+pub fn parasite_start(item: Item) {
+    let power = item.Model.FindFirstChild("Power") as? DoubleConstrainedValue ?? return
+    let smoke = item.Model.FindFirstChild("Lava")?.FindFirstChild("Smoke") as? Smoke ?? return
+
+    on power.Changed until item {
+        smoke.Opacity = 0.1 + power.Value / 25000
+        smoke.RiseVelocity = if power.Value > 25000 { 5 + (power.Value - 25000) / 1500 } else { 5 }
+    }
+}
+
+-- The Great Parasite eats: with more than 20 ores on its base it eats 12 to
+-- 19 of them, gaining two power each; with fewer it weakens by 50.
+fn eat(item: Item, power: DoubleConstrainedValue) {
+    let lava = item.Model.FindFirstChild("Lava") ?? return
+    let base = item.Parent as? Tycoon ?? return
+    let island = workspace as? Island ?? return
+    let ores = island.DroppedParts.FindFirstChild(base.Name)?.GetChildren() ?? []
+
+    if ores.len() <= 20 {
+        (lava.FindFirstChild("Weaken") as? Sound)?.Play()
+        power.Value -= 50
+        return
+    }
+
+    (lava.FindFirstChild("Chomp") as? Sound)?.Play()
+    let meal = math.random(12, 19)
+    power.Value += meal * 2
+
+    for (i, ore) in ores.enumerate() {
+        if i > meal {
+            break
+        }
+
+        ore.Destroy()
+    }
+}
+
+-- The Great Parasite: dull ore feeds it one power, and sometimes it eats,
+-- and sells for x7 billion its power.
+pub fn great_parasite(ore: Ore, item: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 or ore.Reflectance >= 0.01 {
+        return nil
+    }
+
+    let power = item.Model.FindFirstChild("Power") as? DoubleConstrainedValue ?? return nil
+
+    if math.random(1, 6) == 4 {
+        eat(item, power)
+    }
+
+    power.Value += 1
+    shown(ore.Cash.Value * 700_000_000_000 * power.Value / 100, Color3(1, 1, 0.2))
+}
+
+-- How hot each Igneous Forge is: what it multiplies by.
+let heat: [Item: number] = [:]
+
+-- An Igneous Forge cools every second, faster the hotter it is, and shows
+-- its heat once past x5.
+pub fn igneous_cools(item: Item) {
+    heat[item] = 1
+
+    every(1) until item {
+        let now = heat[item] ?? 1
+
+        let cooled = if now > 900 {
+            25
+        } else if now > 750 {
+            20
+        } else if now > 500 {
+            15
+        } else if now > 250 {
+            10
+        } else if now > 100 {
+            7
+        } else if now > 50 {
+            5
+        } else if now > 25 {
+            3
+        } else if now > 1 {
+            1
+        } else {
+            0
+        }
+
+        let left = now - cooled
+        heat[item] = left
+        let sign = item.Model.FindFirstChild("MiniLava")?.FindFirstChild("Multi") as? BillboardGui ?? return
+        sign.Enabled = left > 5
+
+        if let label = sign.FindFirstChild("TextLabel") as? TextLabel {
+            label.Text = "x{left}"
+        }
+    }
+}
+
+-- Igneous Forge: ore sells for its heat, up to x2000 from x1700; fuel
+-- heats it one more, and shows the heat.
+pub fn igneous_forge(ore: Ore, item: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let now = heat[item] ?? 1
+    let times = if now >= 1700 { 2000 } else { now }
+    let worth = ore.Cash.Value * times
+
+    if ore.FindFirstChild("Fuel") != nil {
+        if now < 2000 {
+            heat[item] = now + 1
+        }
+
+        return Sale(given: math.ceil(worth), text: "x{times}", color: Color3.fromRGB(255, 135, 75))
+    }
+
+    let glow = times / 2000
+
+    Sale(
+        given: math.ceil(worth),
+        text: "+{money(worth)}",
+        color: Color3(0.4, 0.4 + 0.6 * glow, 0.4 + 0.2 * glow),
+    )
+}
+
+-- How many ores each Easter Shrine has taken toward its next egg, and what
+-- they were worth.
+let nests: [Item: int] = [:]
+let nest_worth: [Item: number] = [:]
+
+-- The Easter Shrine sells nothing, but every 20th ore lays an egg somewhere
+-- on its base, which its owner opens by walking up to it within two minutes
+-- for x125 what the 20 were worth and 10 research points.
+pub fn easter_shrine(ore: Ore, item: Item) -> Sale? {
+    let laid = (nests[item] ?? 0) + 1
+    let worth = (nest_worth[item] ?? 0) + ore.Cash.Value
+
+    if laid < 20 {
+        nests[item] = laid
+        nest_worth[item] = worth
+        return nil
+    }
+
+    nests[item] = 0
+    nest_worth[item] = 0
+    let model = item.Model.FindFirstChild("Egg") as? BasePart ?? return nil
+    let egg = model.Clone() ?? return nil
+    let base = item.Parent as? Tycoon ?? return nil
+    let island = workspace as? Island ?? return nil
+    egg.Parent = island.DroppedParts.FindFirstChild(base.Name)
+    egg.Position += Vector3(math.random(-150, 150), 100, math.random(-100, 100))
+    egg.Material = .Foil
+    egg.BrickColor = BrickColor.random()
+    egg.Anchored = false
+    egg.CanCollide = true
+    var opened = false
+
+    on egg.Touched until egg |hit| {
+        let owner = miner_of(item) ?? return
+        let player = player_of(hit) ?? return
+
+        if player != owner or opened or egg.Transparency != 0 {
+            return
+        }
+
+        opened = true
+
+        if player.DistanceFromCharacter(egg.Position) > 10 {
+            egg.Destroy()
+            return
+        }
+
+        let purse = purse_of(owner) ?? return
+
+        if worth <= -10000 {
+            return
+        }
+
+        egg.Transparency = 0.5
+        purse.Value += math.ceil(worth * 125)
+        storage.Currency.Fire(owner, egg, "+{money(worth * 125)}", Color3(1, 1, 1), 1, 298181829)
+
+        if let balance = owner.Points {
+            balance.Value += 10
+        }
+
+        storage.Currency.Fire(owner, egg, "+10RP", Color3(0.4, 0.7, 1), 1.5, 245520987)
+
+        after(2) until egg {
+            egg.Destroy()
+        }
+    }
+
+    after(120) until egg {
+        egg.Destroy()
+    }
+
+    nil
+}
+
+-- How many seconds of magic each magic furnace (Dark Magic, Dark
+-- Illuminator, Forbidden Magic) has left, whether it is charged now, and
+-- which are resting between clicks.
+let spells: [Item: int] = [:]
+let dark: Set[Item] = Set([])
+let casting: Set[Item] = Set([])
+
+-- A magic furnace is charged for a second more at each click of its owner
+-- standing on its base, at most one each 0.2 seconds; its crystals glow
+-- while it is.
+pub fn magic_start(item: Item) {
+    dark.add(item)
+
+    on remotes.RemoteDrop.OnServerEvent until item |player| {
+        let miner = player as? Miner ?? return
+
+        if miner.ActiveTycoon?.Value != item.Parent or casting.has(item) {
+            return
+        }
+
+        casting.add(item)
+        spells[item] += 1
+
+        after(0.2) until item {
+            casting.remove(item)
+        }
+    }
+
+    every(1) until item {
+        let left = spells[item] ?? 0
+
+        if left < 1 {
+            if dark.has(item) {
+                dark.remove(item)
+                glow(item, false)
+            }
+        } else {
+            if not dark.has(item) {
+                dark.add(item)
+                glow(item, true)
+            }
+
+            spells[item] = left - 1
+        }
+    }
+}
+
+-- A magic furnace's crystals glow, or fade: corner wedges turn violet or
+-- grey, the rest clear or cloudy.
+fn glow(item: Item, bright: bool) {
+    for child in item.Model.GetChildren() {
+        if child.Name != "Crystals" {
+            continue
+        }
+
+        let crystal = child as? BasePart ?? continue
+
+        if crystal is CornerWedgePart {
+            crystal.Color = if bright { Color3.fromRGB(98, 37, 209) } else { Color3(0.4, 0.4, 0.4) }
+        } else {
+            crystal.Transparency = if bright { 0.5 } else { 0.8 }
+        }
+
+        if let light = crystal.FindFirstChild("PointLight") as? PointLight {
+            light.Enabled = bright
+        }
+
+        if let beam = crystal.FindFirstChild("Beam") as? Beam {
+            beam.Enabled = bright
+        }
+    }
+}
+
+-- A magic furnace's research gives 15 points while it is charged, else 3.
+pub fn magic_points(item: Item) -> int {
+    if dark.has(item) { 15 } else { 3 }
+}
+
+-- Dark Magic: x45 in violet while it is charged, else x12 in grey.
+pub fn dark_magic(ore: Ore, item: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    if dark.has(item) {
+        shown(ore.Cash.Value * 45, Color3(0.8, 0.4, 1))
+    } else {
+        shown(ore.Cash.Value * 12, Color3(0.7, 0.7, 0.7))
+    }
+}
+
+-- Dreamer's Anguish: ore that doesn't shine sells for more the less its
+-- owner has: x10 under 10 thousand, up to x80 quadrillion past 10^94.
+pub fn dreamers_anguish(ore: Ore, item: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 or ore.Reflectance > 0 {
+        return nil
+    }
+
+    let held = purse_of(miner_of(item) ?? return nil)?.Value
+
+    let times = if let has = held {
+        anguish(has)
+    } else {
+        10000
+    }
+
+    shown(ore.Cash.Value * times, Color3(0.7, 0, 0))
+}
+
+-- What Dreamer's Anguish multiplies by for an owner holding `held`.
+fn anguish(held: number) -> number {
+    let steps = [
+        (10 ^ 4, 10),
+        (10 ^ 7, 100),
+        (10 ^ 10, 10000),
+        (10 ^ 13, 10_000_000),
+        (10 ^ 16, 100_000_000),
+        (10 ^ 19, 10_000_000_000),
+        (10 ^ 22, 500_000_000_000),
+        (10 ^ 25, 1_000_000_000_000),
+        (10 ^ 28, 2_000_000_000_000),
+        (10 ^ 34, 3_000_000_000_000),
+        (10 ^ 43, 50_000_000_000_000),
+        (10 ^ 48, 600_000_000_000_000),
+        (10 ^ 65, 700_000_000_000_000),
+        (10 ^ 94, 25_000_000_000_000_000),
+    ]
+
+    for (below, times) in steps {
+        if held < below {
+            return times
+        }
+    }
+
+    79_999_999_999_999_999
+}
+
+-- Dark Illuminator: x200 in green while it is charged, else x40 in grey;
+-- half as much again for ore whose education has ended.
+pub fn dark_illuminator(ore: Ore, item: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let schooled = ore.FindFirstChild("Educated") as? ParticleEmitter
+    let learned = if let school = schooled { not school.Enabled } else { false }
+    let bonus = if learned { 1.5 } else { 1 }
+
+    if dark.has(item) {
+        shown(ore.Cash.Value * 200 * bonus, Color3(0.2, 1, 0.5))
+    } else {
+        shown(ore.Cash.Value * 40 * bonus, Color3(0.7, 0.7, 0.7))
+    }
+}
+
+-- Forbidden Magic: x600 in violet while it is charged, else x100 in grey.
+pub fn forbidden_magic(ore: Ore, item: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    if dark.has(item) {
+        shown(ore.Cash.Value * 600, Color3(0.8, 0.4, 1))
+    } else {
+        shown(ore.Cash.Value * 100, Color3(0.7, 0.7, 0.7))
+    }
+}
+
+-- What a furnace's script held in the original, kept beside its parts.
+fn kept(item: Item, name: string) -> Instance? {
+    item.Model.FindFirstChild("MoneyScript")?.FindFirstChild(name)
+}
+
+-- What each placed item adds to a Book of Knowledge, and once only.
+let book_stacks: [string: int] = [
+    "Bookshelf": 150,
+    "Computer": 170,
+    "Giant Rock": 200,
+    "Professional Upgrader": 100,
+    "Super Computer": 500,
+]
+
+let book_uniques: [string: int] = [
+    "Ore Illuminator": 1000,
+    "Ore Indoctrinator": 5000,
+    "RBXDev Statue": 1000,
+    "Research Center": 1000,
+    "Research Points Trophy": 1000,
+    "Sage King": 1000,
+    "Statue of Knowledge": 3000,
+    "Statue of Sacrifice": 1000,
+    "Submitter Trophy": 2500,
+    "Sword God Shrine": 2500,
+    "THE UNDERTAKER": 1000,
+    "Toy Altar": 2000,
+    "Unsealed Crystal Shrine": 2000,
+    "Vulcan's Grasp": 2500,
+]
+
+-- What a Pizza Furnace gets from each pizza item on its base, once each.
+let pizza_uniques: [string: int] = [
+    "PIZZA DOGE": 1000,
+    "Pizza Blaster": 2500,
+    "Pizza Flood Light": 1000,
+    "Pizza Parlor": 2000,
+    "Pizza Research Center": 1000,
+    "Pizza Slice Wall": 1000,
+    "Pizzapreneur Wall": 1500,
+]
+
+-- What the items on `item`'s base add, from 1 to 50000: each of `stacks`
+-- every time, each of `uniques` once.
+fn gathered(item: Item, stacks: [string: int], uniques: [string: int]) -> number {
+    let base = item.Parent as? Tycoon ?? return 1
+    let seen: Set[string] = Set([])
+    var sum = 1
+
+    for placed in base.GetChildren() {
+        if let adds = stacks[placed.Name] {
+            sum += adds
+        } else if let adds = uniques[placed.Name] {
+            if not seen.has(placed.Name) {
+                seen.add(placed.Name)
+                sum += adds
+            }
+        }
+    }
+
+    math.clamp(sum, 1, 50000)
+}
+
+-- A Book of Knowledge beams to each item that feeds it, as it is placed
+-- and as they are.
+pub fn book_start(item: Item) {
+    let base = item.Parent as? Tycoon ?? return
+
+    for placed in base.GetChildren() {
+        beam_to(item, placed)
+    }
+
+    on base.ChildAdded until item |placed| {
+        beam_to(item, placed)
+    }
+}
+
+-- A beam from `placed`'s hitbox to the book's crystal, if it feeds it.
+fn beam_to(item: Item, placed: Instance) {
+    if book_stacks[placed.Name] == nil and book_uniques[placed.Name] == nil {
+        return
+    }
+
+    let hitbox = placed.FindFirstChild("Hitbox") ?? return
+    let target = item.Model.FindFirstChild("CrystalMesh")?.FindFirstChild("Attachment") as? Attachment ?? return
+    let beam = kept(item, "Beam")?.Clone() as? Beam ?? return
+    let from = Attachment(Parent: hitbox)
+    beam.Attachment0 = from
+    beam.Attachment1 = target
+    beam.Parent = placed
+}
+
+-- Book of Knowledge: ore sells for 1 more than what the items around it
+-- add, up to x50000.
+pub fn book_of_knowledge(ore: Ore, item: Item) -> number? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    ore.Cash.Value * gathered(item, book_stacks, book_uniques)
+}
+
+-- Pizza Furnace: x1001, and what each pizza item on its base adds.
+pub fn pizza_furnace(ore: Ore, item: Item) -> number? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    ore.Cash.Value * (gathered(item, [:], pizza_uniques) + 1000)
+}
+
+-- Ancient Magic sends a copy of each new ore to another furnace on its base.
+pub fn ancient_magic_takes(ore: Ore, item: Item) -> bool {
+    if ore.FindFirstChild("AncientCloned") != nil {
+        return true
+    }
+
+    let base = item.Parent as? Tycoon ?? return true
+    let others: [BasePart] = []
+
+    for placed in base.GetChildren() {
+        if placed == item or placed.FindFirstChild("Coal") != nil {
+            continue
+        }
+
+        let lava = placed.FindFirstChild("Model")?.FindFirstChild("Lava") as? BasePart ?? continue
+
+        if lava.FindFirstChild("TeleportSend") == nil {
+            others.push(lava)
+        }
+    }
+
+    if others.len() == 0 {
+        return true
+    }
+
+    BoolValue(Name: "AncientCloned", Parent: ore)
+    let copy = ore.Clone() ?? return true
+    let furnace = others[math.random(1, others.len())]
+    copy.Parent = ore.Parent
+    let nudge = Vector3(math.random(-10, 10) / 10, 4 + math.random(-10, 10) / 10, math.random(-10, 10) / 10)
+    copy.CFrame = furnace.CFrame + nudge
+
+    if let player = ore.GetNetworkOwner() as? Player {
+        copy.SetNetworkOwner(player)
+    } else {
+        copy.SetNetworkOwner()
+    }
+
+    true
+}
+
+-- Solar Flare shines by day and glows violet by night.
+pub fn solar_flare_start(item: Item) {
+    sun(item, storage.NightTime.Value)
+
+    on storage.NightTime.Changed until item {
+        sun(item, storage.NightTime.Value)
+    }
+}
+
+-- Solar Flare's parts by day, or by `night`.
+fn sun(item: Item, night: bool) {
+    for child in item.Model.GetChildren() {
+        if let sparks = child.FindFirstChild("ParticleEmitter") as? ParticleEmitter {
+            sparks.Enabled = not night
+        }
+
+        if let light = child.FindFirstChild("PointLight") as? PointLight {
+            light.Enabled = not night
+        }
+
+        if let light = child.FindFirstChild("NightLight") as? Light {
+            light.Enabled = night
+        }
+
+        let part = child as? BasePart ?? continue
+
+        match part.Name {
+            "Sun" => part.Transparency = if night { 1 } else { 0 }
+            "Center" => tint(part, night, "White", "Bright yellow")
+            "Crystal" | "Lava" | "MiniLava" => tint(part, night, "Bright violet", "New Yeller")
+            _ => {}
+        }
+    }
+}
+
+-- `part` turns `by_night` by night, else `by_day`.
+fn tint(part: BasePart, night: bool, by_night: string, by_day: string) {
+    let color = if night { by_night } else { by_day }
+    part.BrickColor = BrickColor.new(color)
+}
+
+-- Solar Flare: ore worth more than nothing sells for x25 by day, and by
+-- night for anything from x0 to x50, to the power 1.05.
+pub fn solar_flare(ore: Ore, _: Item) -> Sale? {
+    if ore.Cash.Value <= 0 {
+        return nil
+    }
+
+    if storage.NightTime.Value {
+        let worth = math.ceil(ore.Cash.Value * math.random(0, 50)) ^ 1.05
+        given(worth, Color3(1, 0.95, 1))
+    } else {
+        given(math.ceil(ore.Cash.Value * 25), Color3(1, 1, 0))
+    }
+}
+
+-- The Crystal Shrine's look at each stage of its unsealing.
+pub fn crystal_shrine_start(item: Item) {
+    let stage = item.FindFirstChild("Special") as? StringValue ?? return
+    let trim: [BasePart] = []
+
+    for child in item.Model.GetChildren() {
+        if let part = child as? BasePart {
+            if part.BrickColor == BrickColor.new("Alder") {
+                trim.push(part)
+            }
+        }
+    }
+
+    shrine_looks(item, stage.Value, trim)
+
+    on stage.Changed until item {
+        (item.Model.FindFirstChild("Lava")?.FindFirstChild("ChangeColor") as? Sound)?.Play()
+        shrine_looks(item, stage.Value, trim)
+    }
+}
+
+-- The Crystal Shrine looks as `stage` is: its name, its trim's colour, its
+-- seals' clearness and its light.
+fn shrine_looks(item: Item, stage: string, trim: [BasePart]) {
+    let name = item.FindFirstChild("ItemName") as? StringValue
+
+    let (shown, color, clear) = match stage {
+        "Stage1" => ("Fiery Crystal Shrine", "Persimmon", 0.2)
+        "Stage2" => ("Weakened Crystal Shrine", "Daisy orange", 0.4)
+        "Activated" => ("Unsealed Crystal Shrine", "Institutional white", 1)
+        _ => ("", "Alder", 0)
+    }
+
+    if let label = name {
+        if shown != "" {
+            label.Value = shown
+        }
+    }
+
+    if let light = item.Model.FindFirstChild("Crystal")?.FindFirstChild("Light") as? Light {
+        light.Enabled = stage == "Activated"
+    }
+
+    for part in trim {
+        part.BrickColor = BrickColor.new(color)
+
+        if part.Name == "Seal" {
+            part.Transparency = clear
+        } else if part.Name == "Seal2" {
+            part.Transparency = 0.3 + clear
+        }
+    }
+}
+
+-- Crystal Shrine: ore sells for nothing while it is sealed, but burning ore
+-- starts to unseal it, ice ore weakens it, and ore shining 2 or more breaks
+-- the seal; then it sells for x7777.
+pub fn crystal_shrine(ore: Ore, item: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let stage = item.FindFirstChild("Special") as? StringValue ?? return nil
+
+    if stage.Value == "Activated" {
+        return given(math.floor(ore.Cash.Value * 7777), Color3(1, 1, 1))
+    }
+
+    if stage.Value == "Stage1" {
+        if ore.Material == .Ice {
+            stage.Value = "Stage2"
+        }
+    } else if stage.Value == "Stage2" {
+        if ore.Reflectance >= 2 {
+            stage.Value = "Activated"
+            (item.Model.FindFirstChild("Lava")?.FindFirstChild("SealBreak") as? Sound)?.Play()
+        }
+    } else if ore.FindFirstChild("Fire") != nil {
+        stage.Value = "Stage1"
+    }
+
+    given(0, Color3(0.75, 0.75, 0.75))
+}
+
+-- A Dreamcatcher's rays light up, one for each 10 charge past the first,
+-- and lose 1 to 4 charge every 10 seconds; ore that sparkles charges it.
+-- A lit ray dreams ore x5 and 0.1 shinier, once, and sparkling.
+pub fn dreamcatcher_start(item: Item) {
+    let charge = item.Model.FindFirstChild("Charge") as? IntValue ?? return
+    let rays: [Model] = []
+
+    for child in item.Model.GetChildren() {
+        if child.Name == "Ray" {
+            if let ray = child as? Model {
+                rays.push(ray)
+            }
+        }
+    }
+
+    for ray in rays {
+        let beam = ray.FindFirstChild("Upgrade") as? BasePart ?? continue
+
+        on beam.Touched until item |hit| {
+            if beam.Transparency != 1 {
+                dream(beam, hit)
+            }
+        }
+    }
+
+    light_rays(rays, charge)
+
+    on charge.Changed until item {
+        light_rays(rays, charge)
+    }
+
+    every(10) until item {
+        charge.Value -= math.random(1, 4)
+    }
+}
+
+-- A lit ray dreams `hit`, if it is ore; anything else it refuses.
+fn dream(beam: BasePart, hit: BasePart) {
+    let ore = hit as? Ore
+
+    if let dreamt = ore {
+        if dreamt.FindFirstChild("Dreamcatcher") == nil {
+            BoolValue(Name: "Dreamcatcher", Parent: dreamt)
+            dreamt.Cash.Value = math.ceil(dreamt.Cash.Value * 5)
+            dreamt.Reflectance += 0.1
+
+            if dreamt.FindFirstChild("Sparkles") == nil {
+                Sparkles(Parent: dreamt)
+            }
+        }
+
+        return
+    }
+
+    beam.BrickColor = BrickColor.new("Black")
+    (beam.FindFirstChild("Error") as? Sound)?.Play()
+
+    after(0.1) until beam {
+        beam.BrickColor = BrickColor.new("Pastel Blue")
+    }
+}
+
+-- The Dreamcatcher's charge stays from 0 to 45, and each ray shows lit
+-- while the charge passes ten times its place.
+fn light_rays(rays: [Model], charge: IntValue) {
+    if charge.Value < 0 {
+        charge.Value = 0
+    }
+
+    if charge.Value > 45 {
+        charge.Value = 45
+    }
+
+    for (i, ray) in rays.enumerate() {
+        let beam = ray.FindFirstChild("Upgrade") as? BasePart ?? continue
+        let lit = i * 10 < charge.Value
+
+        if lit == (beam.Transparency != 1) {
+            continue
+        }
+
+        for child in ray.GetChildren() {
+            if let part = child as? BasePart {
+                part.Transparency = if lit { 0.6 } else { 1 }
+            }
+
+            if child.Name == "Core" {
+                if let light = child.FindFirstChild("Light") as? Light {
+                    light.Enabled = lit
+                }
+            }
+        }
+    }
+}
+
+-- Dreamcatcher: ore worth more than nothing sells for x5 and its charge;
+-- sparkling ore charges it first, and sells for a quarter more.
+pub fn dreamcatcher(ore: Ore, item: Item) -> Sale? {
+    if ore.Cash.Value <= 0 {
+        return nil
+    }
+
+    let charge = item.Model.FindFirstChild("Charge") as? IntValue ?? return nil
+
+    if ore.FindFirstChild("Sparkles") == nil {
+        return given(math.ceil(ore.Cash.Value * (5 + charge.Value)), Color3(0.4, 1, 0.6))
+    }
+
+    charge.Value += 1
+
+    Sale(
+        given: math.ceil(ore.Cash.Value * (5 + charge.Value) * 1.25),
+        text: "+{money(math.ceil(ore.Cash.Value * (5 + charge.Value) * 1.25))}",
+        color: Color3(0, 1, 1),
+        sound: 528781006,
+    )
+}
+
+-- The Innovator's Research Centers whose elements are done, and whose
+-- generator is.
+let fused: Set[Item] = Set([])
+let powered: Set[Item] = Set([])
+
+-- How far each Innovator's Research Center is to its next quest step.
+let sparks: [Item: number] = [:]
+
+-- The Innovator's Research Center starts with its elements hidden, and
+-- shows the quest as far as its owner has gone.
+pub fn innovator_start(item: Item) {
+    for element in ["Ice", "Fire", "Lightning"] {
+        if let part = item.Model.FindFirstChild(element) as? BasePart {
+            part.Transparency = 1
+        }
+    }
+
+    after(1) until item {
+        let owner = miner_of(item) ?? return
+        let complete = owner.InnoElementComplete?.Value ?? false
+        let pending = owner.InnoElementPending?.Value ?? false
+
+        if complete or pending {
+            fused.add(item)
+
+            for element in ["Ice", "Fire", "Lightning"] {
+                if let part = item.Model.FindFirstChild(element) as? BasePart {
+                    part.Transparency = 0
+                }
+            }
+        }
+
+        if owner.InnoRocketComplete?.Value ?? false {
+            powered.add(item)
+        }
+    }
+}
+
+-- Innovator's Research Center: x2. Ore from the Fire, Ice and Lightning
+-- mines lights their elements; all three fused send its owner to the
+-- Innovator. Every ore also charges the generator, more the shinier, to
+-- 1000.
+pub fn innovator(ore: Ore, item: Item) -> Sale? {
+    if ore.Cash.Value <= -10000 {
+        return nil
+    }
+
+    let sale = given(math.floor(ore.Cash.Value * 2), Color3(0.4, 1, 0.6))
+    let owner = miner_of(item) ?? return sale
+
+    if not fused.has(item) {
+        let element = match ore.Name {
+            "Fire Mine" => "Fire"
+            "Ice Mine" => "Ice"
+            "Lightning Mine" => "Lightning"
+            _ => ""
+        }
+
+        if let part = item.Model.FindFirstChild(element) as? BasePart {
+            part.Transparency = 0
+            fuse(item, owner)
+        }
+    }
+
+    if powered.has(item) {
+        return sale
+    }
+
+    let progress = owner.InnoEventProgress ?? return sale
+
+    if progress.Value >= 1000 {
+        powered.add(item)
+        remotes.Hint.FireClient(owner, "The generator is ready! Talk to the Innovator to finish the quest!")
+        return sale
+    }
+
+    let charged = (sparks[item] ?? 0) + ore.Reflectance * 3 + 0.1
+
+    if charged < 2 {
+        sparks[item] = charged
+        return sale
+    }
+
+    sparks[item] = 0
+    progress.Value += 1
+    tell(owner, item, "{progress.Value}/1000", Color3(1, 1, 0.1), 2, 245520987)
+    sale
+}
+
+-- With all three elements lit, the owner is sent to the Innovator, once.
+fn fuse(item: Item, owner: Miner) {
+    for element in ["Ice", "Fire", "Lightning"] {
+        let part = item.Model.FindFirstChild(element) as? BasePart ?? return
+
+        if part.Transparency != 0 {
+            return
+        }
+    }
+
+    let pending = owner.InnoElementPending ?? return
+
+    if pending.Value or (owner.InnoElementComplete?.Value ?? false) {
+        return
+    }
+
+    pending.Value = true
+    remotes.Hint.FireClient(owner, "The elements have been fused! Go see the Innovator!")
+}
+
+-- How many ores each Blood Magic has taken toward its next dab, and its
+-- crimson trim.
+let bloods: [Item: int] = [:]
+let crimson: [Item: [BasePart]] = [:]
+
+-- Blood Magic's crimson trim, found as it is placed.
+pub fn blood_magic_start(item: Item) {
+    let trim: [BasePart] = []
+
+    for child in item.Model.GetChildren() {
+        if let part = child as? BasePart {
+            if part.BrickColor == BrickColor.new("Crimson") {
+                trim.push(part)
+            }
+        }
+    }
+
+    crimson[item] = trim
+}
+
+-- Blood Magic counts its ores on its display, and gives 2 research points
+-- each 101. Its 100th it dabs on: it throws 5 to 8 copies from its staff,
+-- worth x300 and 0.2 shinier, and sells it for x300 in white; the rest
+-- sell for x20 in red.
+pub fn blood_magic(furnace: Furnace, ore: Ore, item: Item) {
+    let base = takes(furnace, ore, item) ?? return
+    var reached = (bloods[item] ?? 0) + 1
+
+    if reached >= 101 {
+        reached = 0
+
+        if let owner = give_points(base, 2) {
+            tell(owner, item, "+2RP", Color3(0.4, 0.7, 1), 2, 245520987)
+        }
+    }
+
+    bloods[item] = reached
+    let display = item.Model.FindFirstChild("Display")?.FindFirstChild("SurfaceGui")?.FindFirstChild("TextLabel") as? TextLabel
+
+    if let label = display {
+        label.Text = "{reached}"
+        label.TextTransparency = 1 - reached / 100
+        label.TextStrokeTransparency = 1 - reached / 400
+    }
+
+    let dabbed = reached == 100
+
+    if dabbed {
+        throw_copies(ore, item)
+        dab(item)
+    }
+
+    BoolValue(Name: "Tag", Parent: ore)
+    ore.Material = if dabbed { .Neon } else { .Slate }
+    let colors = if dabbed { ["Dark stone grey", "Medium stone grey", "White"] } else { furnace.burn }
+
+    for color in colors {
+        ore.BrickColor = BrickColor.new(color)
+        await task.wait(0.08)
+    }
+
+    sell_blood(ore, base, item, dabbed)
+    ore.Destroy()
+}
+
+-- Blood Magic throws 5 to 8 copies of `ore` from its staff.
+fn throw_copies(ore: Ore, item: Item) {
+    let staff = item.Model.FindFirstChild("Staff") as? BasePart ?? return
+
+    for _ in 1..math.random(5, 8) {
+        let copy = ore.Clone() as? Ore ?? return
+        copy.Parent = ore.Parent
+        copy.CFrame = staff.CFrame
+        let x = staff.Rotation.X * math.random(1, 10)
+        let z = staff.Rotation.Z * math.random(1, 10)
+        copy.AssemblyLinearVelocity = Vector3(x, math.random(0, 30), z)
+        copy.Cash.Value *= 300
+        copy.Reflectance += 0.2
+    }
+}
+
+-- Blood Magic dabs: its arm swings up and its trim flashes white for 0.7
+-- seconds.
+fn dab(item: Item) {
+    let pose = item.Model.FindFirstChild("Dab") as? BasePart ?? return
+    let arm = item.Model.FindFirstChild("Arm") as? BasePart ?? return
+    (pose.FindFirstChild("Sound") as? Sound)?.Play()
+    pose.Transparency = 0
+    arm.Transparency = 1
+
+    for part in crimson[item] ?? [] {
+        part.BrickColor = BrickColor.new("White")
+    }
+
+    after(0.7) until item {
+        arm.Transparency = 0
+        pose.Transparency = 1
+
+        for part in crimson[item] ?? [] {
+            part.BrickColor = BrickColor.new("Crimson")
+        }
+    }
+}
+
+-- Blood Magic sells `ore`: x300 in white, shown three seconds, when it
+-- dabbed; else x20 in red.
+fn sell_blood(ore: Ore, base: Tycoon, item: Item, dabbed: bool) {
+    if ore.Parent == nil or ore.Cash.Value <= -10000 {
+        return
+    }
+
+    let owner = owner_of(base) ?? return
+    let purse = purse_of(owner) ?? return
+    let worth = ore.Cash.Value * if dabbed { 300 } else { 20 }
+    purse.Value += math.floor(worth)
+    let color = if dabbed { Color3(1, 1, 1) } else { Color3(0.9, 0.2, 0.1) }
+    tell(owner, item, "+{money(worth)}", color, if dabbed { 3 } else { 1 }, 298181829)
+}

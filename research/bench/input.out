@@ -286,26 +286,26 @@ time | input-actions | unbound | 7.27 us
 time | input-actions | frame | 0.79 us
 time | input-actions | swings heard | 320 of 320
 time | input-actions | setup, once | 1142 us
-probe | Rivet input struct | swing, mouse | heard
-probe | Rivet input struct | swing, gamepad | heard
-probe | Rivet input struct | jar, keyboard | heard
-probe | Rivet input struct | jar, gamepad | heard
-probe | Rivet input struct | scores, keyboard then gamepad | opened, then shut
-probe | Rivet input struct | Q typed in chat | not heard
-probe | Rivet input struct | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
-probe | Rivet input struct | swing, a tap on its button | heard
-probe | Rivet input struct | touch buttons | drawn on touch: true, on a keyboard: false
-probe | Rivet input struct | touch buttons ContextActionService made | 0
-sends | Rivet input struct | a swing | 2 sends, 50 bytes
-time | Rivet input struct | swing | 13.26 us
-time | Rivet input struct | jar | 14.20 us
-time | Rivet input struct | unbound | 5.42 us
-time | Rivet input struct | frame | 0.76 us
-time | Rivet input struct | swings heard | 320 of 320
-time | Rivet input struct | setup, once | 528 us
+probe | Anvil input struct | swing, mouse | heard
+probe | Anvil input struct | swing, gamepad | heard
+probe | Anvil input struct | jar, keyboard | heard
+probe | Anvil input struct | jar, gamepad | heard
+probe | Anvil input struct | scores, keyboard then gamepad | opened, then shut
+probe | Anvil input struct | Q typed in chat | not heard
+probe | Anvil input struct | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | Anvil input struct | swing, a tap on its button | heard
+probe | Anvil input struct | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Anvil input struct | touch buttons ContextActionService made | 0
+sends | Anvil input struct | a swing | 2 sends, 50 bytes
+time | Anvil input struct | swing | 13.26 us
+time | Anvil input struct | jar | 14.20 us
+time | Anvil input struct | unbound | 5.42 us
+time | Anvil input struct | frame | 0.76 us
+time | Anvil input struct | swings heard | 320 of 320
+time | Anvil input struct | setup, once | 528 us
 probe | mechanism | with @rbxts/destroyable 1.0.11, as npm installs it today | attempt to index nil with 'constructor'
 == the checkers, on two mistakes in each version
-luau-lsp 1.71.0, roblox-ts 3.0.0, the rivet compiler of this commit
+luau-lsp 1.71.0, roblox-ts 3.0.0, the anvil compiler of this commit
 check | by hand, UserInputService | a misspelt action at its handler, as written | not caught
 check | by hand, UserInputService | a misspelt action at its handler, strict | not caught
 check | by hand, UserInputService | an action without its gamepad key, as written | not caught
@@ -361,8 +361,8 @@ check | clack | a misspelt action at its handler | caught: TS2367: This comparis
 check | clack | an action without its gamepad key | caught: TS2339: Property 'gamepad' does not exist on type '{ keyboard: MouseButton1; } | { keyboard: Q; gamepad: ButtonY; } | { keyboard: B; gamepad: ButtonX; }'.
 check | input-actions | a misspelt action at its handler | caught: TS2551: Property 'Swnig' does not exist on type '{ readonly Swing: IBoolActionHandle<{ readonly KeyboardAndMouse: MouseLeftButton; readonly Gamepad: ButtonR2; }>; readonly Jar: IBoolActionHandle<{ rea
 check | input-actions | an action without its gamepad key | not caught
-check | Rivet input struct | a misspelt action at its handler | caught: `Net` has no action `swnig`
-check | Rivet input struct | an action without its gamepad key | caught: `swing` has no gamepad button, so a player with a gamepad or on a console can't use it
+check | Anvil input struct | a misspelt action at its handler | caught: `Net` has no action `swnig`
+check | Anvil input struct | an action without its gamepad key | caught: `swing` has no gamepad button, so a player with a gamepad or on a console can't use it
 == the stand-in's enums and new input actions, off Roblox
 == the stand-in's enums and new input actions, against Roblox's
 input | the stand-in's enums and new input actions | the same as Roblox's, 17 lines
@@ -670,23 +670,23 @@ time | input-actions | swings heard | 320 of 320
 time | input-actions | setup, once | 1208 us
 server | input-actions | runs on the slower servers | 9 of 10
 server | input-actions | the slower servers' times over the faster's | 2.19
-probe | Rivet input struct | swing, mouse | heard
-probe | Rivet input struct | swing, gamepad | heard
-probe | Rivet input struct | jar, keyboard | heard
-probe | Rivet input struct | jar, gamepad | heard
-probe | Rivet input struct | scores, keyboard then gamepad | opened, then shut
-probe | Rivet input struct | Q typed in chat | not heard
-probe | Rivet input struct | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
-probe | Rivet input struct | touch buttons | drawn on touch: true, on a keyboard: false
-probe | Rivet input struct | touch buttons ContextActionService made | 0
-sends | Rivet input struct | a swing | 2 sends, 50 bytes
-time | Rivet input struct | swing | 23.27 us
-time | Rivet input struct | jar | 25.98 us
-time | Rivet input struct | unbound | 5.71 us
-time | Rivet input struct | frame | 0.95 us
-time | Rivet input struct | swings heard | 320 of 320
-time | Rivet input struct | setup, once | 265 us
-server | Rivet input struct | runs on the slower servers | 10 of 10
+probe | Anvil input struct | swing, mouse | heard
+probe | Anvil input struct | swing, gamepad | heard
+probe | Anvil input struct | jar, keyboard | heard
+probe | Anvil input struct | jar, gamepad | heard
+probe | Anvil input struct | scores, keyboard then gamepad | opened, then shut
+probe | Anvil input struct | Q typed in chat | not heard
+probe | Anvil input struct | swing's hint, gamepad then mouse | InputActionLabel, then InputActionLabel
+probe | Anvil input struct | touch buttons | drawn on touch: true, on a keyboard: false
+probe | Anvil input struct | touch buttons ContextActionService made | 0
+sends | Anvil input struct | a swing | 2 sends, 50 bytes
+time | Anvil input struct | swing | 23.27 us
+time | Anvil input struct | jar | 25.98 us
+time | Anvil input struct | unbound | 5.71 us
+time | Anvil input struct | frame | 0.95 us
+time | Anvil input struct | swings heard | 320 of 320
+time | Anvil input struct | setup, once | 265 us
+server | Anvil input struct | runs on the slower servers | 10 of 10
 ias | a fixed loop | 65.06 us
 ias | two bindings on one action: a down, b down, a up | state false, events Pressed Released
 ias | a handler, right after Fire and after a wait | false, then true

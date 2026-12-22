@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Asks Rivet's stand-in server and a real one the same questions.
+"""Asks Anvil's stand-in server and a real one the same questions.
 
     python3 tests/standin/check.py
 
 Runs probe.luau on real Roblox, as a Luau execution task on the test place
-(tools/roblox-run.py), and on the stand-in (`rivet standin`), then lists every
+(tools/roblox-run.py), and on the stand-in (`anvil standin`), then lists every
 answer that differs. Roblox's answers are written to probe.roblox, which
 `cargo test` compares the stand-in with, off the network. Exits 1 when an
 answer differs.

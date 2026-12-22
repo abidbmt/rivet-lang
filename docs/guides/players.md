@@ -6,7 +6,7 @@ What a player has while they are here, what they keep between visits, what the l
 
 A `player struct` is each player's own while they are in the game: made with its defaults as they join, and gone when they leave.
 
-```rivet
+```anvil
 player struct Runner {
     laps: int = 0
     boost_ready: Moment = Moment.now()
@@ -29,7 +29,7 @@ server remote fn boost(player: Player) {
 
 `Runner.of(player)` gives it, or `nil` for a player who isn't here. `on Runner.added` runs for each player as theirs is made. `Runner.reset()` puts every player's back to its defaults, for a new round:
 
-```rivet
+```anvil
 on Runner.added |player, runner| {
     print("{player.Name} starts with {runner.laps} laps")
 }
@@ -45,7 +45,7 @@ It is the server's, and it can't be made with `Runner()`, copied or sent. No map
 
 A field that ends `until life` goes back to its default each time the player's character dies, is removed or goes as they leave. A disguise, a combo or a cooldown is set back with no `Died` handler to write:
 
-```rivet
+```anvil
 player struct Thief {
     coins: int = 0
     disguised: bool = false until life
@@ -64,7 +64,7 @@ It goes back once each life, after the game's own handlers of the death have run
 
 On a client, `Runner.mine` is its own player's `Runner`, as the server last sent it. The server sends the fields client code reads, once the code that changed them is done, and all of them as the player joins, so no remote is written to keep the client's copy, and a screen that reads it follows it ([screens](screens.md)):
 
-```rivet
+```anvil
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
@@ -86,7 +86,7 @@ A `saved struct` is kept between visits ([saving](saving.md)). The two go togeth
 
 `@leaderboard` before a field of a saved struct or a player struct puts it on Roblox's leaderboard, the list of players in the top corner, in a column that follows the field:
 
-```rivet
+```anvil
 saved struct Racer {
     @leaderboard
     wins: int = 0
@@ -116,10 +116,10 @@ The column is named from the field, `best_lap` as "Best lap", or as `@leaderboar
 
 ## A line on a player's screen
 
-Rivet's framework has it: `tell(player, text)` shows a player a line for 4 seconds, and `tell.all(text)` shows everyone. On a client, `note` is the line now, `""` when there is none:
+Anvil's framework has it: `tell(player, text)` shows a player a line for 4 seconds, and `tell.all(text)` shows everyone. On a client, `note` is the line now, `""` when there is none:
 
-```rivet
-use rivet.note.{tell, note}
+```anvil
+use anvil.note.{tell, note}
 
 on Players.entered |player| {
     tell(player, "Welcome, {player.Name}!")
@@ -139,8 +139,8 @@ client {
 
 `wait_for_players(count)` waits until that many players can play, and `count_down(seconds, shown)` waits a second at a time, giving `shown` what is left, 0 last:
 
-```rivet
-use rivet.round.{count_down, wait_for_players}
+```anvil
+use anvil.round.{count_down, wait_for_players}
 
 synced var countdown = 0
 
@@ -154,4 +154,4 @@ fn start_race() {
 
 ## Where it is in the reference
 
-[language.md, Players](../../language.md#players), and [Rivet's framework](../../language.md#rivets-framework).
+[language.md, Players](../../language.md#players), and [Anvil's framework](../../language.md#anvils-framework).

@@ -1,7 +1,7 @@
-//! Each error's code, and `rivet explain`.
+//! Each error's code, and `anvil explain`.
 //!
 //! An error is shown with its code, `error[no-name]: no name `coin` here`,
-//! and `rivet explain no-name` prints the code's page: docs/errors.md's
+//! and `anvil explain no-name` prints the code's page: docs/errors.md's
 //! section of that name, built into the compiler. A code is a kind of
 //! mistake, named so it reads without the page; one page covers every
 //! message of its kind. The code comes from the message's words (`PATTERNS`,
@@ -9,9 +9,9 @@
 //! mistake need no change, and `compiler/tests/explain.rs` fails on any
 //! error the tests give that no pattern fits, or any code without a page.
 
-/// Every code, with the line `rivet explain` lists it by.
+/// Every code, with the line `anvil explain` lists it by.
 pub const CODES: &[(&str, &str)] = &[
-    ("syntax", "the text can't be read as Rivet"),
+    ("syntax", "the text can't be read as Anvil"),
     ("no-name", "a name that isn't there"),
     (
         "no-member",
@@ -28,7 +28,7 @@ pub const CODES: &[(&str, &str)] = &[
         "read-only",
         "a `let`, or a property Roblox only lets you read, set",
     ),
-    ("needs-type", "a value whose type Rivet can't tell"),
+    ("needs-type", "a value whose type Anvil can't tell"),
     (
         "maybe-nil",
         "a value that may be nil, used as if it can't be",
@@ -91,7 +91,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "the line `*`*",
             "the * line `*`*",
             "the * lines `*`*",
-            "Rivet has no language *",
+            "Anvil has no language *",
             "a line's name *",
             "the value `*` of a declared line*",
             "the value `*` is named twice in `*`",
@@ -129,15 +129,15 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a Studio plugin has no *",
         ],
     ),
-    // Roblox's callbacks whose messages say "in Rivet", before the Luau
+    // Roblox's callbacks whose messages say "in Anvil", before the Luau
     // globals that do too.
     ("remote", &["Roblox's `OnClientInvoke`*"]),
     ("files", &["Roblox's `OnInvoke`*"]),
-    // A Luau global Rivet writes another way, before the words its message
+    // A Luau global Anvil writes another way, before the words its message
     // shares with others.
     (
         "no-name",
-        &["* in Rivet", "* in Rivet: *", "Rivet has no metatables*"],
+        &["* in Anvil", "* in Anvil: *", "Anvil has no metatables*"],
     ),
     // An operator's method, before the words its messages share with
     // others.
@@ -159,12 +159,12 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "syntax",
         &[
-            "rivet fmt would change what this file means*",
+            "anvil fmt would change what this file means*",
             "a `\"\"\"` string starts on the next line",
             "* binds looser than what comes before it*",
             "expected *, found *",
             "this `*` is never closed",
-            "`*` is not part of Rivet",
+            "`*` is not part of Anvil",
             "this `*` closes nothing",
             "this `*` comes where the `*` at byte * needs its closer",
             "this number cannot be read",
@@ -184,7 +184,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`*` is made further down*",
             "`*` is declared further down*",
             "`*` is set when * runs, which is after this file",
-            "main.rivet runs last*",
+            "main.av runs last*",
             "this waits as the game starts*",
         ],
     ),
@@ -576,7 +576,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a function of a Luau module *",
             "`*` is already a library *",
             "`pub` *",
-            "*.rivet has no `*`",
+            "*.av has no `*`",
             "the package `*` has no *",
             "the module `*` has no *",
             "`@game/*` is not in the game's place/ folder*",
@@ -751,7 +751,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* is a method of a list: call it*",
             "* is written `*`",
             "every struct has `copy()`*",
-            "* is Rivet's own: every case of an enum*",
+            "* is Anvil's own: every case of an enum*",
             "* is every case of *, and isn't called",
             "* has no `cases`: *",
             "* has no `self`, so it is called on the struct's name*",
@@ -863,7 +863,7 @@ pub fn page(code: &str) -> Option<String> {
     Some(out.trim_end().to_string() + "\n")
 }
 
-/// `rivet explain`: with no code, every code and its line; with one, its
+/// `anvil explain`: with no code, every code and its line; with one, its
 /// page.
 pub fn explain(code: Option<&str>) -> Result<String, String> {
     match code {
@@ -871,11 +871,11 @@ pub fn explain(code: Option<&str>) -> Result<String, String> {
             .iter()
             .map(|(c, line)| format!("{c:<12} {line}\n"))
             .collect::<String>()
-            + "\nrivet explain <code> shows one: what it means, the code that gives it, and the fix\n"),
+            + "\nanvil explain <code> shows one: what it means, the code that gives it, and the fix\n"),
         Some(c) => {
             let c = c.trim_start_matches("error[").trim_end_matches(']');
             if !CODES.iter().any(|(x, _)| *x == c) {
-                return Err(format!("no error code `{c}`: `rivet explain` lists them"));
+                return Err(format!("no error code `{c}`: `anvil explain` lists them"));
             }
             page(c).ok_or_else(|| format!("`{c}` has no page in docs/errors.md"))
         }

@@ -78,11 +78,11 @@ function Beat.fire(self, dt)
 	end
 end
 
--- Rivet's: the program research/bench/systems.rivet compiles to, its RunService a table whose
+-- Anvil's: the program research/bench/systems.av compiles to, its RunService a table whose
 -- Heartbeat is the frame event.
-local function rivet(name)
+local function anvil(name)
 	return function(beat)
-		_G.RivetBenchBeat = beat
+		_G.AnvilBenchBeat = beat
 		__bundle.reset()
 		local program = require(Packages[name])
 		return program
@@ -106,7 +106,7 @@ form("by hand, a connection each", function(beat)
 		beat:Connect(systems[i])
 	end
 end)
-form("Rivet, an `on` each", rivet("RivetSystems"))
+form("Anvil, an `on` each", anvil("AnvilSystems"))
 form("matter 0.9.0-beta.0 (matter-ecs), Loop", function(beat)
 	local Matter = require(Packages.matter)
 	local loop = Matter.Loop.new(Matter.World.new())
@@ -266,8 +266,8 @@ end
 
 for _, f in forms do
 	local stopForm = f
-	if f.name == "Rivet, an `on` each" then
-		stopForm = { name = f.name, start = rivet("RivetStop") }
+	if f.name == "Anvil, an `on` each" then
+		stopForm = { name = f.name, start = anvil("AnvilStop") }
 	end
 	local beat = newBeat()
 	beat.spawned = roblox
@@ -279,15 +279,15 @@ for _, f in forms do
 		continue
 	end
 	table.clear(gameTold)
-	local rivetBefore = 0
+	local anvilBefore = 0
 	for k = 1, 6 do
 		frame = k
 		if program then
-			rivetBefore = program.ran()
+			anvilBefore = program.ran()
 		end
 		beat:fire(1 / 60)
 		if program then
-			ranIn[k] = program.ran() - rivetBefore
+			ranIn[k] = program.ran() - anvilBefore
 		end
 	end
 	if roblox then
@@ -309,7 +309,7 @@ for _, f in forms do
 		table.insert(all, `{t.kind}: {t.text}`)
 	end
 	local text = table.concat(all, "\n")
-	local names = string.find(text, `:{STOP_LINE}:`) ~= nil or string.find(text, "systems%-stop%.rivet:%d+") ~= nil
+	local names = string.find(text, `:{STOP_LINE}:`) ~= nil or string.find(text, "systems%-stop%.av:%d+") ~= nil
 	print(`a stop | {f.name} | systems run in frames 1 to 6: {table.concat(counts, ", ")} | told: {#heard} | names the line: {if names then "yes" else "no"}`)
 	print(`what it said | {f.name} | {string.sub(oneLine(text), 1, 300)}`)
 end

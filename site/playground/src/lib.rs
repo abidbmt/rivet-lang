@@ -1,19 +1,19 @@
-//! The Rivet compiler as WebAssembly, for the playground page: a game's
+//! The Anvil compiler as WebAssembly, for the playground page: a game's
 //! files in, as JSON, and its Luau or its errors out, as JSON. No
 //! dependencies, so no generated glue: the page writes the input into memory
 //! from `alloc`, calls `compile`, and reads `out_len` bytes from what it
 //! gives back.
 //!
-//! In:  `{"level":"-O1","files":[["main.rivet","let x = 1\n..."], ...]}`
-//! Out: `{"ok":true,"files":[["main.rivet",0]],"server":{"text":"...","lines":[0,1,...]},"client":null}`
-//!  or  `{"ok":false,"errors":[{"file":"main.rivet","line":3,"col":7,"end_line":3,"end_col":11,"message":"...","help":null,"text":"..."}]}`
+//! In:  `{"level":"-O1","files":[["main.av","let x = 1\n..."], ...]}`
+//! Out: `{"ok":true,"files":[["main.av",0]],"server":{"text":"...","lines":[0,1,...]},"client":null}`
+//!  or  `{"ok":false,"errors":[{"file":"main.av","line":3,"col":7,"end_line":3,"end_col":11,"message":"...","help":null,"text":"..."}]}`
 //!
-//! `lines[i]` is the Rivet line of Luau line `i + 1` in the whole text, as
+//! `lines[i]` is the Anvil line of Luau line `i + 1` in the whole text, as
 //! line maps count it; `files` names where each file starts.
 
-use rivet::json::Json;
-use rivet::optimize::Level;
-use rivet::source::SourceFile;
+use anvil::json::Json;
+use anvil::optimize::Level;
+use anvil::source::SourceFile;
 use std::cell::RefCell;
 
 thread_local! {
@@ -101,21 +101,21 @@ fn answer(input: &str) -> Json {
             }
         }
     }
-    // A main.rivet is read as a game is, so `use rivet.round` finds the framework.
-    let file = if files.len() == 1 && files[0].0 != "main.rivet" {
+    // A main.av is read as a game is, so `use anvil.round` finds the framework.
+    let file = if files.len() == 1 && files[0].0 != "main.av" {
         let (name, text) = files.pop().unwrap();
         SourceFile::alone(name, text)
     } else {
-        match rivet::project::load_files(files) {
+        match anvil::project::load_files(files) {
             Ok(f) => f,
-            Err(rivet::project::LoadError::At { file, text, diag }) => {
+            Err(anvil::project::LoadError::At { file, text, diag }) => {
                 let one = SourceFile::new(file, text);
                 return errors(&[*diag], &one);
             }
-            Err(rivet::project::LoadError::Io(e)) => return failed(&e),
+            Err(anvil::project::LoadError::Io(e)) => return failed(&e),
         }
     };
-    match rivet::compile_sides(&file, level) {
+    match anvil::compile_sides(&file, level) {
         Ok(sides) => Json::Obj(vec![
             ("ok".into(), Json::Bool(true)),
             (
@@ -143,7 +143,7 @@ fn answer(input: &str) -> Json {
     }
 }
 
-fn module(luau: &rivet::luau::Luau) -> Json {
+fn module(luau: &anvil::luau::Luau) -> Json {
     Json::Obj(vec![
         ("text".into(), Json::Str(luau.text.clone())),
         (
@@ -159,15 +159,15 @@ fn module(luau: &rivet::luau::Luau) -> Json {
     ])
 }
 
-fn errors(diags: &[rivet::diag::Diagnostic], file: &SourceFile) -> Json {
+fn errors(diags: &[anvil::diag::Diagnostic], file: &SourceFile) -> Json {
     Json::Obj(vec![
         ("ok".into(), Json::Bool(false)),
         ("errors".into(), listed(diags, file)),
     ])
 }
 
-/// Errors or warnings, each where it is and as the `rivet` command prints it.
-fn listed(diags: &[rivet::diag::Diagnostic], file: &SourceFile) -> Json {
+/// Errors or warnings, each where it is and as the `anvil` command prints it.
+fn listed(diags: &[anvil::diag::Diagnostic], file: &SourceFile) -> Json {
     let num = |n: u32| Json::Num(n.to_string());
     let list = diags
         .iter()

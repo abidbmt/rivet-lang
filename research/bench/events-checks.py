@@ -2,14 +2,14 @@
 """What each checker says of two slips in game 21's `gathered` (research/bench/events/checks/): a fire
 that sends a string for the nectar, and a handler that names a fourth value the event never sends.
 
-    python3 research/bench/events-checks.py <work folder> <rivet binary>
+    python3 research/bench/events-checks.py <work folder> <anvil binary>
 
 Each library's check is the event typed as far as its own types go, as a typed game would write it.
 Luau checks go to luau-lsp 1.71.0 with Roblox's types and a Rojo sourcemap that mounts every library
 as research/bench/mounts.txt does for `events`, so a library's own types count; each check is
 `--!strict`. The roblox-ts checks, and the npm packages written in Luau, which roblox-ts games use
 through their own `.d.ts`, go to roblox-ts 3.0.0 in a copy of events/ts with every package
-installed. Rivet's is events.rivet, to the compiler. A slip is caught when the checker says something
+installed. Anvil's is events.av, to the compiler. A slip is caught when the checker says something
 it did not say of the check without it; the first new message is printed.
 """
 import json
@@ -33,7 +33,7 @@ EXTRA = "a handler that names a fourth value"
 VERSIONS = {
     "by hand, a list": ("luau", "by-hand.luau"),
     "by hand, a BindableEvent": ("luau", "bindable.luau"),
-    "Rivet event fn": ("rivet", "events.rivet"),
+    "Anvil event fn": ("anvil", "events.av"),
     "GoodSignal": ("luau", "goodsignal.luau"),
     "sleitnick/signal": ("luau", "sleitnick.luau"),
     "LemonSignal": ("ts", "lemon-signal.ts"),
@@ -71,7 +71,7 @@ SLIPS = {
         FIRE: ('new Instance("Part"), 5)', 'new Instance("Part"), "five")'),
         EXTRA: ("(bee, flower, nectar) =>", "(bee, flower, nectar, scent) =>"),
     },
-    "rivet": {
+    "anvil": {
         FIRE: ("    gathered(bee, flower, nectar)", '    gathered(bee, flower, "five")'),
         EXTRA: ("    on gathered until life |bee| {", "    on gathered until life |bee, flower, nectar, scent| {"),
     },
@@ -175,18 +175,18 @@ def ts_says(root, file):
     return [line for line in out.splitlines() if "error" in line and file in line]
 
 
-def rivet_says(rivet, path):
-    out = run([rivet, "luau", path], os.path.dirname(path))
+def anvil_says(anvil, path):
+    out = run([anvil, "luau", path], os.path.dirname(path))
     return [line for line in out.splitlines() if ": error: " in line]
 
 
 def verdict(before, after, kind):
-    """The first new message, an error before a lint; a lint alone only warns. Rivet's are errors."""
+    """The first new message, an error before a lint; a lint alone only warns. Anvil's are errors."""
     def bare(line):
         return re.sub(r"\s+", " ", re.sub(r"^.*?\(\d+,\d+\): |^.*?- error |^.*?:\d+:\d+: error: ", "", line))
     old = {bare(line) for line in before}
     new = [bare(line) for line in after if bare(line) not in old]
-    errors = [m for m in new if kind == "rivet" or re.match(r"(TypeError|SyntaxError|TS\d+)", m)]
+    errors = [m for m in new if kind == "anvil" or re.match(r"(TypeError|SyntaxError|TS\d+)", m)]
     if errors:
         return f"caught: {errors[0][:200]}"
     if new:
@@ -197,7 +197,7 @@ def verdict(before, after, kind):
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
-    work, rivet = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+    work, anvil = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
     os.makedirs(work, exist_ok=True)
     kinds = {kind for kind, _ in VERSIONS.values()}
     luau = luau_project(work) if "luau" in kinds else None
@@ -211,12 +211,12 @@ def main():
             path = os.path.join(ts, "src", file)
             says = lambda: ts_says(ts, file)  # noqa: E731
         else:
-            folder = os.path.join(work, "rivet")
+            folder = os.path.join(work, "anvil")
             shutil.rmtree(folder, ignore_errors=True)
             os.makedirs(folder)
             path = os.path.join(folder, file)
             shutil.copy(os.path.join(HERE, file), path)
-            says = lambda: rivet_says(rivet, path)  # noqa: E731
+            says = lambda: anvil_says(anvil, path)  # noqa: E731
         before = says()
         if before:
             print(f"{name} | as written | {before[0][:200]}")

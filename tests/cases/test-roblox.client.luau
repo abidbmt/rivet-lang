@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from test-roblox.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from test-roblox.av, the client's part, at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 389 15 390 16 393 15 395 32 396 34 399 33 405 0", {"test-roblox.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 389 15 390 16 393 15 395 32 396 34 399 33 405 0", {"test-roblox.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -171,17 +171,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -211,7 +211,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -221,14 +221,14 @@ if rivet_logs == nil then
 	}
 end
 
-local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
-local remote_tell = rivet_remotes:WaitForChild("tell")
-local remote_buy = rivet_remotes:WaitForChild("buy")
-local remote_show_coins = rivet_remotes:WaitForChild("show_coins")
-local remote_show_coins_sure = rivet_remotes:WaitForChild("show_coins!")
-local remote_find = rivet_remotes:WaitForChild("find")
+local anvil_remotes = game:GetService("ReplicatedStorage"):WaitForChild("AnvilRemotes")
+local remote_tell = anvil_remotes:WaitForChild("tell")
+local remote_buy = anvil_remotes:WaitForChild("buy")
+local remote_show_coins = anvil_remotes:WaitForChild("show_coins")
+local remote_show_coins_sure = anvil_remotes:WaitForChild("show_coins!")
+local remote_find = anvil_remotes:WaitForChild("find")
 
-local function rivet_newest(f: (buffer, any) -> ())
+local function anvil_newest(f: (buffer, any) -> ())
 	local last = nil
 
 	return function(b: buffer, x: any)
@@ -247,7 +247,7 @@ local function rivet_newest(f: (buffer, any) -> ())
 	end
 end
 
-local rivet_pack, rivet_unpack = {}, {}
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -372,13 +372,13 @@ do
 		return nil, at
 	end
 
-	function rivet_pack.buy(a1)
+	function anvil_pack.buy(a1)
 		local at = 0
 		at = int(at, a1)
 		return taken(at)
 	end
 
-	function rivet_unpack.show_coins(b, x)
+	function anvil_unpack.show_coins(b, x)
 		local len, at = buffer.len(b), 2
 		local a1
 		a1, at = readint(b, at, len)
@@ -390,14 +390,14 @@ local function tell(text: string)
 	print(text)
 end
 
-remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
+remote_tell.OnClientEvent:Connect(anvil_thread("remote `tell`", tell, true))
 
 local function show_coins(coins: number)
-	rivet_logs:Output("{coins} coins", { coins = coins })
+	anvil_logs:Output("{coins} coins", { coins = coins })
 end
 
-local remote_show_coins_heard = rivet_thread("remote `show_coins`", rivet_newest(function(...)
-	show_coins(rivet_unpack.show_coins(...))
+local remote_show_coins_heard = anvil_thread("remote `show_coins`", anvil_newest(function(...)
+	show_coins(anvil_unpack.show_coins(...))
 end), true)
 
 remote_show_coins.OnClientEvent:Connect(remote_show_coins_heard)

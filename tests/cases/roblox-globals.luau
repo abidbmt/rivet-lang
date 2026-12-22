@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from roblox-globals.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from roblox-globals.av at -O1. Edit the Anvil file, not this one.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local started: number = time()
 local dice: Random = Random.new(7)

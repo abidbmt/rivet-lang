@@ -1,15 +1,15 @@
-show-errors.rivet:2:11: error[generic]: `print` shows a value of a known type, and T is a type parameter here
+show-errors.av:2:11: error[generic]: `print` shows a value of a known type, and T is a type parameter here
   2 |     print(items[1])
     |           ^^^^^^^^
    help: show it where the function is called, where its type is known
-show-errors.rivet:3:18: error[generic]: a `{value}` in a string has a known type, and T is a type parameter here
+show-errors.av:3:18: error[generic]: a `{value}` in a string has a known type, and T is a type parameter here
   3 |     let text = "{items[1]}"
     |                  ^^^^^^^^
    help: make it text where the function is called, where its type is known
-show-errors.rivet:8:9: error[wrong-type]: a `{value}` in a string is never nil, and this is int?
+show-errors.av:8:9: error[wrong-type]: a `{value}` in a string is never nil, and this is int?
   8 | print("{maybe}")
     |         ^^^^^
    help: handle the nil first: `if let maybe = maybe { ... }`
-show-errors.rivet:9:9: error[wrong-type]: a `{value}` in a string is a value, and this is nil
+show-errors.av:9:9: error[wrong-type]: a `{value}` in a string is a value, and this is nil
   9 | print("{nil}")
     |         ^^^

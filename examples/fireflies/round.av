@@ -1,0 +1,162 @@
+use rules.{Glow, ROUND, REST, points}
+use flies.{catch_near, let_fly}
+use anvil.note.{tell}
+
+-- What a player does, on a computer, a gamepad or a phone. Each client sends it to the server.
+pub input struct Net {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
+    swing: bool
+
+    @keys(.Q, .ButtonY, touch: "Jar")
+    jar: bool
+}
+
+pub struct Row {
+    name: string
+    caught: int = 0
+    jar: Glow = .Amber
+}
+
+pub enum Stage {
+    Catching
+    Resting(winner: string?)
+}
+
+pub struct Round {
+    stage: Stage = .Catching
+    ends: Moment = Moment.now()
+}
+
+pub synced var round = Round()
+pub synced var board: [Row] = []
+
+fn row_of(player: Player) -> Row? {
+    board.find(|row| row.name == player.Name)
+}
+
+on Players.entered |player| {
+    board.push(Row(name: player.Name))
+}
+
+on Players.PlayerRemoving |player| {
+    board.retain(|row| row.name != player.Name)
+}
+
+on Net.swing.Pressed |player| {
+    if round.stage != .Catching {
+        return
+    }
+
+    let row = row_of(player) ?? return
+    let at = player.Character?.HumanoidRootPart?.Position ?? return
+    let glow = catch_near(at) ?? return
+    let got = points(glow, row.jar)
+    row.caught += got
+    tell(player, if got == 2 { "A {glow.name()} one, in its own jar: 2" } else { "A {glow.name()} one: 1" })
+}
+
+on Net.jar.Pressed |player| {
+    let row = row_of(player) ?? return
+    row.jar = row.jar.next_jar()
+}
+
+-- Whoever caught the most this round, if anyone caught any.
+fn best() -> string? {
+    var top: Row? = nil
+
+    for row in board {
+        if row.caught > (top?.caught ?? 0) {
+            top = row
+        }
+    }
+
+    top?.name
+}
+
+-- Round after round: 90 seconds to catch, then the winner's name for a few seconds.
+pub fn rounds() {
+    spawn {
+        loop {
+            for row in board {
+                row.caught = 0
+            }
+
+            round.stage = .Catching
+            round.ends = Moment.now() + ROUND
+            await task.wait(ROUND)
+            round.stage = .Resting(winner: best())
+            await task.wait(REST)
+        }
+    }
+}
+
+fn caught_by(name: string) -> int {
+    board.find(|row| row.name == name)?.caught ?? -1
+}
+
+fn jar_of(name: string) -> Glow? {
+    board.find(|row| row.name == name)?.jar
+}
+
+test("a swing catches the nearest firefly, with a mouse, a gamepad and a finger") {
+    let ana = await join("Ana", at: Vector3(200, 3, 0))
+    let_fly(.Amber, Vector3(203, 4, 0))
+    press(ana, .MouseLeftButton)
+    expect(caught_by("Ana") == 2)
+    let_fly(.Green, Vector3(198, 3, 2))
+    press(ana, .ButtonR2)
+    expect(caught_by("Ana") == 3)
+    let_fly(.Blue, Vector3(200, 5, -3))
+    press(ana, "Swing")
+    expect(caught_by("Ana") == 4)
+}
+
+test("the jar changes with Q, Y and its button") {
+    let bo = await join("Bo", at: Vector3(-200, 3, 0))
+    press(bo, .Q)
+    expect(jar_of("Bo") == .Green)
+    press(bo, .ButtonY)
+    expect(jar_of("Bo") == .Blue)
+    press(bo, "Jar")
+    expect(jar_of("Bo") == .Amber)
+    let_fly(.Blue, Vector3(-202, 3, 0))
+    press(bo, .Q)
+    press(bo, .Q)
+    press(bo, .ButtonR2)
+    expect(caught_by("Bo") == 2)
+}
+
+test("a firefly out of reach stays, and a held trigger swings once") {
+    let cy = await join("Cy", at: Vector3(0, 3, 200))
+    let_fly(.Amber, Vector3(0, 3, 212))
+    hold(cy, .ButtonR2)
+    expect(caught_by("Cy") == 0)
+    let_fly(.Amber, Vector3(0, 3, 204))
+    expect(caught_by("Cy") == 0)
+    release(cy, .ButtonR2)
+    press(cy, .MouseLeftButton)
+    expect(caught_by("Cy") == 2)
+}
+
+test("the round ends with the best catcher, and nothing is caught while resting") {
+    let ana = await join("Ana", at: Vector3(200, 3, 0))
+    let bo = await join("Bo", at: Vector3(-200, 3, 0))
+    let_fly(.Amber, Vector3(200, 3, 3))
+    press(ana, "Swing")
+    let_fly(.Green, Vector3(-200, 3, 3))
+    press(bo, "Swing")
+    await task.wait(ROUND + 2)
+
+    let winner = match round.stage {
+        Resting(winner) => winner
+        Catching => nil
+    }
+
+    expect(winner == "Ana")
+    let_fly(.Amber, Vector3(-200, 3, 3))
+    press(bo, .MouseLeftButton)
+    expect(caught_by("Bo") == 1)
+    await task.wait(REST + 1)
+    expect(round.stage == .Catching)
+    expect(caught_by("Ana") == 0)
+}

@@ -31,9 +31,9 @@
            happened at, nor plays without a headset. So a pose is an input action: the server drops
            one that isn't a finite CFrame and pulls one past its reach back; each press sends the poses
            the server reads first, reliably, and between presses they stream unreliably at 20 a second,
-           numbered so an old one never wins; without a headset Rivet stands in (camera, aim). A
+           numbered so an old one never wins; without a headset Anvil stands in (camera, aim). A
            headset's controllers report as a gamepad, so `vr:` swaps the gamepad bindings while
            VREnabled. Roblox's `InputActionType.CFrame` is in the API dump but not documented, so the
-           poses ride on Rivet's own remotes.
+           poses ride on Anvil's own remotes.
   undo:    medium: `ActionKind::Pose`, check.rs's pose, `vr:` and play_pose, runtime.rs's INPUT_POSES and
            the `@pose`/`@vr` lines, luau.rs's pose remotes, tests/cases/poses*

@@ -1,16 +1,16 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from latest.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from latest.av, the client's part, at -O1. Edit the Anvil file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 422 6 423 8 426 7 433 11 434 13 437 12 444 39 445 40 448 0", {"latest.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 422 6 423 8 426 7 433 11 434 13 437 12 444 39 445 40 448 0", {"latest.av", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -50,7 +50,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -89,7 +89,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -108,7 +108,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -172,17 +172,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -212,7 +212,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -222,15 +222,15 @@ if rivet_logs == nil then
 	}
 end
 
-local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
-local remote_show_score = rivet_remotes:WaitForChild("show_score")
-local remote_show_score_sure = rivet_remotes:WaitForChild("show_score!")
-local remote_show_names = rivet_remotes:WaitForChild("show_names")
-local remote_show_names_sure = rivet_remotes:WaitForChild("show_names!")
-local remote_burst = rivet_remotes:WaitForChild("burst")
-local remote_names = rivet_remotes:WaitForChild("names")
+local anvil_remotes = game:GetService("ReplicatedStorage"):WaitForChild("AnvilRemotes")
+local remote_show_score = anvil_remotes:WaitForChild("show_score")
+local remote_show_score_sure = anvil_remotes:WaitForChild("show_score!")
+local remote_show_names = anvil_remotes:WaitForChild("show_names")
+local remote_show_names_sure = anvil_remotes:WaitForChild("show_names!")
+local remote_burst = anvil_remotes:WaitForChild("burst")
+local remote_names = anvil_remotes:WaitForChild("names")
 
-local function rivet_newest(f: (buffer, any) -> ())
+local function anvil_newest(f: (buffer, any) -> ())
 	local last = nil
 
 	return function(b: buffer, x: any)
@@ -249,7 +249,7 @@ local function rivet_newest(f: (buffer, any) -> ())
 	end
 end
 
-local rivet_pack, rivet_unpack = {}, {}
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -374,7 +374,7 @@ do
 		return nil, at
 	end
 
-	function rivet_unpack.show_score(b, x)
+	function anvil_unpack.show_score(b, x)
 		local len, at = buffer.len(b), 2
 		local a1
 
@@ -389,7 +389,7 @@ do
 		return a1
 	end
 
-	@native function rivet_unpack.show_names(b, x)
+	@native function anvil_unpack.show_names(b, x)
 		local len, at = buffer.len(b), 2
 		local n1
 		n1, at = readuint(b, at, len)
@@ -406,13 +406,13 @@ do
 		return a1
 	end
 
-	function rivet_pack.burst(a1)
+	function anvil_pack.burst(a1)
 		local at = 0
 		at = int(at, a1)
 		return taken(at)
 	end
 
-	function rivet_pack.names(a1)
+	function anvil_pack.names(a1)
 		local at = 0
 		at = int(at, a1)
 		return taken(at)
@@ -420,29 +420,29 @@ do
 end
 
 local function show_score(score: {any})
-	rivet_logs:Output("{Players.LocalPlayer!.Name} sees wave {score.wave}", { ["Players.LocalPlayer!.Name"] = (Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Name, ["score.wave"] = score.wave })
+	anvil_logs:Output("{Players.LocalPlayer!.Name} sees wave {score.wave}", { ["Players.LocalPlayer!.Name"] = (Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Name, ["score.wave"] = score.wave })
 end
 
-local remote_show_score_heard = rivet_thread("remote `show_score`", rivet_newest(function(...)
-	show_score(rivet_unpack.show_score(...))
+local remote_show_score_heard = anvil_thread("remote `show_score`", anvil_newest(function(...)
+	show_score(anvil_unpack.show_score(...))
 end), true)
 
 remote_show_score.OnClientEvent:Connect(remote_show_score_heard)
 remote_show_score_sure.OnClientEvent:Connect(remote_show_score_heard)
 
 local function show_names(names_: {any})
-	rivet_logs:Output("{Players.LocalPlayer!.Name} sees {names.len()} names", { ["Players.LocalPlayer!.Name"] = (Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Name, ["names.len()"] = #names_ })
+	anvil_logs:Output("{Players.LocalPlayer!.Name} sees {names.len()} names", { ["Players.LocalPlayer!.Name"] = (Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Name, ["names.len()"] = #names_ })
 end
 
-local remote_show_names_heard = rivet_thread("remote `show_names`", rivet_newest(function(...)
-	show_names(rivet_unpack.show_names(...))
+local remote_show_names_heard = anvil_thread("remote `show_names`", anvil_newest(function(...)
+	show_names(anvil_unpack.show_names(...))
 end), true)
 
 remote_show_names.OnClientEvent:Connect(remote_show_names_heard)
 remote_show_names_sure.OnClientEvent:Connect(remote_show_names_heard)
 
 do
-	remote_burst:FireServer(rivet_pack.burst(3))
+	remote_burst:FireServer(anvil_pack.burst(3))
 end
 
 return nil

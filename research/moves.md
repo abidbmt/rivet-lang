@@ -1,18 +1,18 @@
 # Animations, sounds and tweens: every library in the collection for pain 48
 
-Read on 2026-12-15, beside game 20 (Timber) and its `asset struct`s. Pain 48: "Animations and sounds are loaded, layered and stopped by hand." The sort of the projects no pain covered ([pains/new/projects.tsv](pains/new/projects.tsv)) puts 16 projects under it. Fourteen more that the census lists under other pains answer it too, and are read again: Nevermore's animation, sound and spring packages, spr, zycore, rbxts-gameutil, Moonlets' Footstepper, synthetic's sounds, forge-vfx, ChainLink, UpsideEngine, Chance, and pain 42's copies of Roblox's `Animate` (character-animate, gravity-controller). Twenty versions run four jobs on real Roblox, beside Roblox's own way by hand and Rivet's `asset struct`; the rest are read, with why.
+Read on 2026-12-15, beside game 20 (Timber) and its `asset struct`s. Pain 48: "Animations and sounds are loaded, layered and stopped by hand." The sort of the projects no pain covered ([pains/new/projects.tsv](pains/new/projects.tsv)) puts 16 projects under it. Fourteen more that the census lists under other pains answer it too, and are read again: Nevermore's animation, sound and spring packages, spr, zycore, rbxts-gameutil, Moonlets' Footstepper, synthetic's sounds, forge-vfx, ChainLink, UpsideEngine, Chance, and pain 42's copies of Roblox's `Animate` (character-animate, gravity-controller). Twenty versions run four jobs on real Roblox, beside Roblox's own way by hand and Anvil's `asset struct`; the rest are read, with why.
 
 The answer first:
 
-- **A swing costs the same in Rivet as by hand.** On Roblox a swing takes 2.46 µs in Rivet, 2.30 by hand and 2.71 in SimpleAnimate: each loads the slash once and plays it. wrello's Animations takes 5.64 and Nevermore's `playAnimation` 7.57. Loading the slash again each swing, the common slip, takes 10.97, and makes a new track each time.
-- **One `Sound` is one voice.** A swish every 0.3 s of a 0.65 s sound should leave two playing. Rivet's swish (0.57 µs) and one `Sound` by hand (0.49) leave one: each swish cuts the last off. A copy each swish by hand (20.7 µs), Nevermore's `SoundUtils` (23.9) and Echo's pool (35.3) leave two.
-- **Setup can wait a long time.** wrello's Animations waits on `ContentProvider:PreloadAsync` for every id before its first swing: 69 ms ([init.lua#L288](https://github.com/wrello/Animations/blob/0ae11c2101e787c70469167a2c47ea22d8c1df55/src/ReplicatedStorage/Animations/Package/Util/AnimationsClass/init.lua#L288)). By hand and Rivet start in 0.10 and 0.13 ms.
+- **A swing costs the same in Anvil as by hand.** On Roblox a swing takes 2.46 µs in Anvil, 2.30 by hand and 2.71 in SimpleAnimate: each loads the slash once and plays it. wrello's Animations takes 5.64 and Nevermore's `playAnimation` 7.57. Loading the slash again each swing, the common slip, takes 10.97, and makes a new track each time.
+- **One `Sound` is one voice.** A swish every 0.3 s of a 0.65 s sound should leave two playing. Anvil's swish (0.57 µs) and one `Sound` by hand (0.49) leave one: each swish cuts the last off. A copy each swish by hand (20.7 µs), Nevermore's `SoundUtils` (23.9) and Echo's pool (35.3) leave two.
+- **Setup can wait a long time.** wrello's Animations waits on `ContentProvider:PreloadAsync` for every id before its first swing: 69 ms ([init.lua#L288](https://github.com/wrello/Animations/blob/0ae11c2101e787c70469167a2c47ea22d8c1df55/src/ReplicatedStorage/Animations/Package/Util/AnimationsClass/init.lua#L288)). By hand and Anvil start in 0.10 and 0.13 ms.
 - **A walk worked out in Luau costs 1.7 to 2.5 times Roblox's own.** For 20 characters, a frame: Roblox's Animator 93 µs, reel 162, crunchyroll 236. Both land within 0.04 degrees of Roblox's pose after 21 seconds.
 - **TweenService costs a game nothing a frame.** 100 doors take 256 µs to start, then Roblox's engine moves them. The Luau tweens pay every frame: 139 µs (spr) to 228 (MethodTween) for 100 doors.
-- **Moves swapped and put back:** only Rivet puts the character's own back, when the log goes. wrello's Animations writes the new ids in place; SimpleAnimate and PlayerAnimator replace `Animate` whole.
+- **Moves swapped and put back:** only Anvil puts the character's own back, when the log goes. wrello's Animations writes the new ids in place; SimpleAnimate and PlayerAnimator replace `Animate` whole.
 - **Reliability is mixed.** Of the 12 libraries run, Nevermore's three packages, crunchyroll, reel and Echo have tests, and Nevermore's, crunchyroll's and Echo's run in CI. SimpleAnimate, wrello's Animations and the three Luau tweens have none. BoatTween-ts last changed in 2021.
 
-How it was measured. Four jobs, each a game's: a woodcutter's character plays Roblox's R15 tool slash each swing (the swing); the axe plays a 0.65-second sound each swing, a swing every 0.3 seconds, so two should be heard at once (the swish); 20 characters walk with Roblox's R15 walk, their joints worked out each frame (the walk); 100 doors swing open together in a second (the doors). Each version is a file in [bench/moves/](bench/moves/), set up the way its README does it; Rivet's is [bench/moves.rivet](bench/moves.rivet) as the compiler writes it at -O1. [bench/moves.luau](bench/moves.luau) plays the job and times it; [bench/moves.sh](bench/moves.sh) runs it; the output is [bench/moves.out](bench/moves.out). Each version runs 10 times, the versions in turn, and its times are the median of its runs on one server speed, as in [input.md](input.md) ([bench/README.md](bench/README.md), "Two server speeds").
+How it was measured. Four jobs, each a game's: a woodcutter's character plays Roblox's R15 tool slash each swing (the swing); the axe plays a 0.65-second sound each swing, a swing every 0.3 seconds, so two should be heard at once (the swish); 20 characters walk with Roblox's R15 walk, their joints worked out each frame (the walk); 100 doors swing open together in a second (the doors). Each version is a file in [bench/moves/](bench/moves/), set up the way its README does it; Anvil's is [bench/moves.av](bench/moves.av) as the compiler writes it at -O1. [bench/moves.luau](bench/moves.luau) plays the job and times it; [bench/moves.sh](bench/moves.sh) runs it; the output is [bench/moves.out](bench/moves.out). Each version runs 10 times, the versions in turn, and its times are the median of its runs on one server speed, as in [input.md](input.md) ([bench/README.md](bench/README.md), "Two server speeds").
 
 A Luau execution task is a server that is not running: `RunService:IsRunning()` is false there, and it steps no animation and no `Sound` by itself ([bench/moves-probe.out](bench/moves-probe.out)). So the bench steps the Animator itself, with `Animator:StepAnimations`, which is Roblox's own step, and times it as Roblox's cost in the walk. The characters are real R15 characters from `Players:CreateHumanoidModelFromDescription`, the animations and sounds are Roblox's own ids, loaded by Roblox. The swing and the walk run on Roblox's own `game`; the swish and the doors play a client's frames through the stand-ins of [input.md](input.md) and [player-scripts.md](player-scripts.md), since Echo runs only on a client and four of the tweens move on `RunService` events. A frame there is 1/60 s, and a library that reads `os.clock` sees the frames' time pass.
 
@@ -87,9 +87,9 @@ return {
 Animations:PlayTrack(body, "chop")
 ```
 
-Rivet names it once and loads it once per character:
+Anvil names it once and loads it once per character:
 
-```rivet
+```anvil
 asset struct Axe {
     @id(522635514, priority: .Action)
     chop: Animation
@@ -109,11 +109,11 @@ copy:Play()
 Debris:AddItem(copy, swish.TimeLength)
 ```
 
-Nevermore's `playFromIdInParent` makes a new `Sound` a call and destroys it after its length. Rivet's `Axe.of(axe).swish` is one `Sound`, put in the axe once, so a swish cuts the last one off.
+Nevermore's `playFromIdInParent` makes a new `Sound` a call and destroys it after its length. Anvil's `Axe.of(axe).swish` is one `Sound`, put in the axe once, so a swish cuts the last one off.
 
-**A character's moves swapped and put back** (game 20, a woodcutter under a log). Roblox's `Animate` hears its `StringValue`s change, the children and each `Animation`'s `AnimationId` ([humanoidAnimateR15.lua#L349-L369](https://github.com/MaximumADHD/Roblox-Client-Tracker/blob/c35bde6d52887c25fa3f041d18dcf9dfb70428fe/avatar/scripts/humanoidAnimateR15.lua#L349-L369)). wrello's Animations writes the new ids in place and puts nothing back: a game applies another profile to undo it ([init.lua#L481-L513](https://github.com/wrello/Animations/blob/0ae11c2101e787c70469167a2c47ea22d8c1df55/src/ReplicatedStorage/Animations/Package/Util/AnimationsClass/init.lua#L481-L513)). SimpleAnimate replaces `Animate`, and swaps a move with `ChangeCoreAnim`; PlayerAnimator replaces it too. Rivet swaps them and puts them back when the log goes:
+**A character's moves swapped and put back** (game 20, a woodcutter under a log). Roblox's `Animate` hears its `StringValue`s change, the children and each `Animation`'s `AnimationId` ([humanoidAnimateR15.lua#L349-L369](https://github.com/MaximumADHD/Roblox-Client-Tracker/blob/c35bde6d52887c25fa3f041d18dcf9dfb70428fe/avatar/scripts/humanoidAnimateR15.lua#L349-L369)). wrello's Animations writes the new ids in place and puts nothing back: a game applies another profile to undo it ([init.lua#L481-L513](https://github.com/wrello/Animations/blob/0ae11c2101e787c70469167a2c47ea22d8c1df55/src/ReplicatedStorage/Animations/Package/Util/AnimationsClass/init.lua#L481-L513)). SimpleAnimate replaces `Animate`, and swaps a move with `ChangeCoreAnim`; PlayerAnimator replaces it too. Anvil swaps them and puts them back when the log goes:
 
-```rivet
+```anvil
 Heavy.animate(body) until log
 ```
 
@@ -138,7 +138,7 @@ The swing, a character playing the slash:
 | Version | A swing | Setup and the first swing |
 |---|---|---|
 | By hand | 2.30 | 102 |
-| **Rivet `asset struct`** | 2.46 | 134 |
+| **Anvil `asset struct`** | 2.46 | 134 |
 | SimpleAnimate | 2.71 | 870 |
 | wrello's Animations | 5.64 | 68,694 |
 | Nevermore `AnimationUtils` | 7.57 | 237 |
@@ -149,7 +149,7 @@ The swish, the axe's sound each swing:
 | Version | A swish | Setup and the first swish | Two swishes 0.3 s apart |
 |---|---|---|---|
 | One `Sound`, by hand | 0.49 | 131 | the second cuts the first off |
-| **Rivet `asset struct`** | 0.57 | 199 | the second cuts the first off |
+| **Anvil `asset struct`** | 0.57 | 199 | the second cuts the first off |
 | A copy each swish, by hand | 20.69 | 176 | both play |
 | Nevermore `SoundUtils` | 23.87 | 415 | both play |
 | Echo | 35.33 | 12,950 | both play |
@@ -195,15 +195,15 @@ TweenService's 0.70 µs is the bench's own frame: its tweens are moved by Roblox
 | `SoundService:PlayLocalSound` on a server | "only works on a client" |
 | TweenService, 100 tweens played | 12 µs, then Roblox's engine moves them, each at its goal on time |
 
-## What Rivet takes
+## What Anvil takes
 
 `asset struct` takes what the best of them do, and leaves one job open:
 
 - **Each animation loaded once per character,** as by hand, SimpleAnimate and wrello's Animations do: `Axe.of(body).chop` is the same track every swing. A swing costs 0.16 µs more than by hand.
 - **Named once, with its options.** `@id(522635514, priority: .Action)`: a priority out of range or an id written as a URL is a compile error. Every library takes the id as a number or a string.
 - **Moves swapped and put back:** `Heavy.animate(body) until log`. No library puts the character's own moves back.
-- **One voice a sound.** `Axe.of(axe).swish` is one `Sound`, so a swish played before the last has ended cuts it off. Games with a quick repeated sound (a swing, footsteps, gunfire) want it to overlap: a copy each play, as by hand, Nevermore and Echo do. That is a change to how Rivet plays a sound, so it goes to a thread as a brief, not built here. Built since: a sound played again while it plays is heard twice ([decision](../decisions/2026-12-15-0658-a-sound-played-again-overlaps.md)).
-- **Tweens stay Roblox's.** TweenService costs a game nothing a frame; Rivet calls it as Luau does. A spring that can be retargeted mid-way (spr, Nevermore) is the one job TweenService can't do; no Rivet game has asked for one.
+- **One voice a sound.** `Axe.of(axe).swish` is one `Sound`, so a swish played before the last has ended cuts it off. Games with a quick repeated sound (a swing, footsteps, gunfire) want it to overlap: a copy each play, as by hand, Nevermore and Echo do. That is a change to how Anvil plays a sound, so it goes to a thread as a brief, not built here. Built since: a sound played again while it plays is heard twice ([decision](../decisions/2026-12-15-0658-a-sound-played-again-overlaps.md)).
+- **Tweens stay Roblox's.** TweenService costs a game nothing a frame; Anvil calls it as Luau does. A spring that can be retargeted mid-way (spr, Nevermore) is the one job TweenService can't do; no Anvil game has asked for one.
 
 ## Read, not run
 
@@ -265,7 +265,7 @@ synthetic's row is in [screens.md](screens.md), gravity-controller's in [player-
 
 ## So
 
-1. **No change to how Rivet loads animations.** Rivet's swing is within 0.16 µs of by hand, and it loads once per character.
-2. **A sound played again while it plays should overlap.** Rivet's one-voice `Sound` cuts a quick repeated swish off; a copy each play, removed when it ends, is what by hand, Nevermore and Echo do, at about 20 µs a play. A brief goes to the state file under "Start now".
+1. **No change to how Anvil loads animations.** Anvil's swing is within 0.16 µs of by hand, and it loads once per character.
+2. **A sound played again while it plays should overlap.** Anvil's one-voice `Sound` cuts a quick repeated swish off; a copy each play, removed when it ends, is what by hand, Nevermore and Echo do, at about 20 µs a play. A brief goes to the state file under "Start now".
 3. **Tweens stay TweenService's.** The Luau tweens cost 1.4 to 2.3 µs a door a frame; TweenService costs nothing in Luau.
-4. **Poses with no Animator stay a library's job.** reel and crunchyroll match Roblox within 0.04 degrees at 1.7 to 2.5 times its cost; no Rivet game checks hits against a pose on the server yet.
+4. **Poses with no Animator stay a library's job.** reel and crunchyroll match Roblox within 0.04 degrees at 1.7 to 2.5 times its cost; no Anvil game checks hits against a pose on the server yet.

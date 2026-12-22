@@ -25,14 +25,14 @@ memory | Stats.InstanceCount | 4858
 memory | gcinfo() KB | 511
 memory | Stats:GetMemoryCategoryNames(), how many and the first 12 | refused: The current thread cannot call 'GetMemoryCategoryNames' (lacking capability InternalTest)
 memory | Stats:GetMemoryUsageMbAllCategories(), its shape | refused: The current thread cannot call 'GetMemoryUsageMbAllCategories' (lacking capability InternalTest)
-memory | debug.setmemorycategory | "allowed; the category before was \"=TaskScript\", then \"rivet probe\""
+memory | debug.setmemorycategory | "allowed; the category before was \"=TaskScript\", then \"anvil probe\""
 cost | nothing | 0.01 us
 cost | print by hand, a line with 3 values | 2.33 us
 cost | warn by hand, the same | 2.71 us
 cost | LogService:Info, template and 4 values | 3.91 us
 cost | LogService:Warn, the same | 4.15 us
 cost | Logger Shop.Buy :Warn, the same | 4.46 us
-cost | pcall(LogService.Warn, ...), as Rivet's stops write | 4.13 us
+cost | pcall(LogService.Warn, ...), as Anvil's stops write | 4.13 us
 cost | LogService:Output, the same | 3.51 us
 cost | LogService:Info, a plain string | 2.17 us
 cost | Stats:GetTotalMemoryUsageMb() | 6.48 us
@@ -66,14 +66,14 @@ memory | Stats.InstanceCount | 4858
 memory | gcinfo() KB | 511
 memory | Stats:GetMemoryCategoryNames(), how many and the first 12 | refused: The current thread cannot call 'GetMemoryCategoryNames' (lacking capability InternalTest)
 memory | Stats:GetMemoryUsageMbAllCategories(), its shape | refused: The current thread cannot call 'GetMemoryUsageMbAllCategories' (lacking capability InternalTest)
-memory | debug.setmemorycategory | "allowed; the category before was \"=TaskScript\", then \"rivet probe\""
+memory | debug.setmemorycategory | "allowed; the category before was \"=TaskScript\", then \"anvil probe\""
 cost | nothing | 0.02 us
 cost | print by hand, a line with 3 values | 2.21 us
 cost | warn by hand, the same | 2.88 us
 cost | LogService:Info, template and 4 values | 3.99 us
 cost | LogService:Warn, the same | 3.71 us
 cost | Logger Shop.Buy :Warn, the same | 3.41 us
-cost | pcall(LogService.Warn, ...), as Rivet's stops write | 4.17 us
+cost | pcall(LogService.Warn, ...), as Anvil's stops write | 4.17 us
 cost | LogService:Output, the same | 3.64 us
 cost | LogService:Info, a plain string | 2.12 us
 cost | Stats:GetTotalMemoryUsageMb() | 6.36 us
@@ -107,14 +107,14 @@ memory | Stats.InstanceCount | 4858
 memory | gcinfo() KB | 511
 memory | Stats:GetMemoryCategoryNames(), how many and the first 12 | refused: The current thread cannot call 'GetMemoryCategoryNames' (lacking capability InternalTest)
 memory | Stats:GetMemoryUsageMbAllCategories(), its shape | refused: The current thread cannot call 'GetMemoryUsageMbAllCategories' (lacking capability InternalTest)
-memory | debug.setmemorycategory | "allowed; the category before was \"=TaskScript\", then \"rivet probe\""
+memory | debug.setmemorycategory | "allowed; the category before was \"=TaskScript\", then \"anvil probe\""
 cost | nothing | 0.01 us
 cost | print by hand, a line with 3 values | 2.42 us
 cost | warn by hand, the same | 2.69 us
 cost | LogService:Info, template and 4 values | 3.73 us
 cost | LogService:Warn, the same | 4.01 us
 cost | Logger Shop.Buy :Warn, the same | 3.84 us
-cost | pcall(LogService.Warn, ...), as Rivet's stops write | 4.31 us
+cost | pcall(LogService.Warn, ...), as Anvil's stops write | 4.31 us
 cost | LogService:Output, the same | 3.59 us
 cost | LogService:Info, a plain string | 2.13 us
 cost | Stats:GetTotalMemoryUsageMb() | 6.41 us

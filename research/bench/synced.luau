@@ -1,6 +1,6 @@
 --!stand-in stand-in-players.luau
 -- Pain 40: the state libraries in the collection that send state to every client, on game 17's
--- lot and board, beside Rivet's `synced var`. Eight players are in the hall and on the board.
+-- lot and board, beside Anvil's `synced var`. Eight players are in the hall and on the board.
 --   the lot:   { number, curio, stage, bid, leader, seconds }, six fields
 --   the board: eight rows of { name, worth, count }
 -- Four moments, as game 17 has them:
@@ -62,7 +62,7 @@ libraries["nothing"] = function()
 end
 
 libraries["Replica"] = function()
-	rivet_bench.adopt("ReplicaShared", Packages.ReplicaShared)
+	anvil_bench.adopt("ReplicaShared", Packages.ReplicaShared)
 	local Replica = require(Packages.ReplicaServer)
 	local auction = Replica.New({
 		Token = Replica.Token("Auction"),
@@ -71,7 +71,7 @@ libraries["Replica"] = function()
 	auction:Replicate()
 	return {
 		ready = function(player)
-			rivet_bench.fire_server("ReplicaRequestData", player)
+			anvil_bench.fire_server("ReplicaRequestData", player)
 		end,
 		open = function(n, curio)
 			auction:Set({ "lot" }, { number = n, curio = curio, stage = "Open", bid = 0, seconds = 30 })
@@ -98,7 +98,7 @@ libraries["Replion"] = function()
 	})
 	return {
 		ready = function(player)
-			rivet_bench.fire_server("ReplionNetwork", player, "I", "Auction")
+			anvil_bench.fire_server("ReplionNetwork", player, "I", "Auction")
 		end,
 		open = function(n, curio)
 			auction:set({ "lot" }, { number = n, curio = curio, stage = "Open", bid = 0, seconds = 30 })
@@ -124,7 +124,7 @@ libraries["DataStream"] = function()
 	local auction = DataStream:MakeStream("Auction", { lot = new_lot(), board = new_board() }, { Default = true })
 	return {
 		ready = function(player)
-			rivet_bench.invoke_server("FunctionGetData", player)
+			anvil_bench.invoke_server("FunctionGetData", player)
 		end,
 		open = function(n, curio)
 			auction.lot = { number = n, curio = curio, stage = "Open", bid = 0, seconds = 30 }
@@ -175,7 +175,7 @@ libraries["charm-sync"] = function()
 	end
 	return {
 		ready = function(player)
-			rivet_bench.fire_server("PlayerReady", player)
+			anvil_bench.fire_server("PlayerReady", player)
 		end,
 		open = function(n, curio)
 			lot({ number = n, curio = curio, stage = "Open", bid = 0, seconds = 30 })
@@ -250,7 +250,7 @@ libraries["Reflex"] = function()
 	producer:applyMiddleware(broadcaster.middleware)
 	return {
 		ready = function(player)
-			rivet_bench.fire_server("start", player)
+			anvil_bench.fire_server("start", player)
 		end,
 		open = function(n, curio)
 			producer.open(n, curio)
@@ -275,7 +275,7 @@ libraries["Mirror"] = function()
 	local ready = buffer.create(1)
 	return {
 		ready = function(player)
-			rivet_bench.fire_server("Mirror_BLINK_RELIABLE_REMOTE", player, ready, {})
+			anvil_bench.fire_server("Mirror_BLINK_RELIABLE_REMOTE", player, ready, {})
 		end,
 		open = function(n, curio)
 			auction:Set({ "lot" }, { number = n, curio = curio, stage = "Open", bid = 0, seconds = 30 })
@@ -294,9 +294,9 @@ libraries["Mirror"] = function()
 	}
 end
 
--- Rivet: synced.rivet as the compiler writes it at -O1, its functions handed to the bench.
-libraries["Rivet synced var"] = function()
-	local auction = require(Packages.Rivet)
+-- Anvil: synced.av as the compiler writes it at -O1, its functions handed to the bench.
+libraries["Anvil synced var"] = function()
+	local auction = require(Packages.Anvil)
 	for _, name in NAMES do
 		auction.seat(name)
 	end
@@ -319,9 +319,9 @@ local lib = (libraries[ONLY] or error(`synced.luau: no library {ONLY}`))()
 
 -- The end of a moment: deferred threads run, then a frame's Heartbeat fires.
 local function settle()
-	rivet_bench.drain()
-	rivet_bench.heartbeat()
-	rivet_bench.drain()
+	anvil_bench.drain()
+	anvil_bench.heartbeat()
+	anvil_bench.drain()
 end
 -- On Roblox, a real frame passes, untimed.
 local function breathe()
@@ -382,7 +382,7 @@ local function show(value: any, depth: number?): string
 end
 local function sends(player): string
 	local parts = {}
-	for _, send in rivet_bench.kept[player] or {} do
+	for _, send in anvil_bench.kept[player] or {} do
 		local values = {}
 		for i = 1, send[2].n do
 			table.insert(values, show(send[2][i]))
@@ -392,14 +392,14 @@ local function sends(player): string
 	return if #parts == 0 then "nothing" else table.concat(parts, "; ")
 end
 local function tally(player)
-	local t = rivet_bench.tally[player] or { calls = 0, bytes = 0 }
+	local t = anvil_bench.tally[player] or { calls = 0, bytes = 0 }
 	return t.calls, t.bytes
 end
 
 -- The hall fills: each player joins, and their client says it has loaded.
 local players = {}
 for i, name in NAMES do
-	players[i] = rivet_bench.join(name, i)
+	players[i] = anvil_bench.join(name, i)
 	lib.ready(players[i])
 	settle()
 	breathe()
@@ -415,7 +415,7 @@ end
 -- Weighed: each moment once, as the first player gets it.
 local per = {}
 for _, moment in MOMENTS do
-	rivet_bench.weigh_from_now(true)
+	anvil_bench.weigh_from_now(true)
 	cycle(moment)
 	breathe()
 	local calls, bytes = tally(players[1])
@@ -427,28 +427,28 @@ local lot_calls = per.open[1] + 30 * per.tick[1] + 5 * per.bid[1] + per.hammer[1
 local lot_bytes = per.open[2] + 30 * per.tick[2] + 5 * per.bid[2] + per.hammer[2]
 print(`weigh | {ONLY} | a lot | {lot_calls} | {lot_bytes} | open, 30 ticks, 5 bids, hammer`)
 -- A minute with no change.
-rivet_bench.weigh_from_now(true)
-rivet_bench.drain()
-rivet_bench.heartbeat(60)
-rivet_bench.drain()
+anvil_bench.weigh_from_now(true)
+anvil_bench.drain()
+anvil_bench.heartbeat(60)
+anvil_bench.drain()
 breathe()
 local calls, bytes = tally(players[1])
 print(`weigh | {ONLY} | a quiet minute | {calls} | {bytes} | {sends(players[1])}`)
 -- A ninth player joins: what reaches them, and what their client sends.
-rivet_bench.weigh_from_now(true)
-local joiner = rivet_bench.join("Ivy", 9)
+anvil_bench.weigh_from_now(true)
+local joiner = anvil_bench.join("Ivy", 9)
 lib.ready(joiner)
 settle()
 breathe()
 calls, bytes = tally(joiner)
-print(`join | {ONLY} | {calls} | {bytes} | {rivet_bench.cast.calls} | {rivet_bench.cast.bytes} | {sends(joiner)}`)
+print(`join | {ONLY} | {calls} | {bytes} | {anvil_bench.cast.calls} | {anvil_bench.cast.bytes} | {sends(joiner)}`)
 local others = 0
 for i = 1, #NAMES do
 	local _, sent = tally(players[i])
 	others += sent
 end
 print(`join | {ONLY} | to the others | {others}`)
-rivet_bench.weigh_from_now(false)
+anvil_bench.weigh_from_now(false)
 
 -- Timed: each moment and a frame with no change, ROUNDS times in turn, the middle time of each.
 -- Sends are counted over the timed moments only.
@@ -461,11 +461,11 @@ for round = 1, ROUNDS + 20 do
 		cycle(moment)
 	end
 	for _, moment in MOMENTS do
-		local sent = rivet_bench.calls
+		local sent = anvil_bench.calls
 		local t0 = os.clock()
 		cycle(moment)
 		local t = os.clock() - t0
-		timed_calls += rivet_bench.calls - sent
+		timed_calls += anvil_bench.calls - sent
 		if round > 20 then
 			table.insert(times[moment], t)
 		end

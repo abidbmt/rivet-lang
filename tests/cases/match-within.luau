@@ -1,13 +1,13 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from match-within.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_err = table.freeze({})
+-- Written by Anvil from match-within.av at -O1. Edit the Anvil file, not this one.
+local anvil_err = table.freeze({})
 
-local function rivet_result_eq(a: any, b: any): boolean
-	local err = type(a) == "table" and a[1] == rivet_err
+local function anvil_result_eq(a: any, b: any): boolean
+	local err = type(a) == "table" and a[1] == anvil_err
 
-	if err ~= (type(b) == "table" and b[1] == rivet_err) then
+	if err ~= (type(b) == "table" and b[1] == anvil_err) then
 		return false
 	end
 
@@ -23,15 +23,15 @@ local StoreError_Busy = table.freeze({"Busy"})
 
 local function buy(coins: number)
 	if coins > 20 then
-		return {rivet_err, 2}
+		return {anvil_err, 2}
 	end
 
 	if coins < 5 then
-		return {rivet_err, 1}
+		return {anvil_err, 1}
 	end
 
 	if coins == 7 then
-		return {rivet_err, 0}
+		return {anvil_err, 0}
 	end
 
 	return coins
@@ -81,11 +81,11 @@ end
 
 local function store(n: number)
 	if n == 0 then
-		return {rivet_err, StoreError_Busy}
+		return {anvil_err, StoreError_Busy}
 	end
 
 	if n == 1 then
-		return {rivet_err, {"Roblox", "no key"}}
+		return {anvil_err, {"Roblox", "no key"}}
 	end
 
 	return n

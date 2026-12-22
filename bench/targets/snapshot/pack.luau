@@ -1,6 +1,6 @@
 -- Pack 0.13.0 (isoopod/Pack, MIT): a schema of an array of dictionaries, which Pack writes into a
 -- buffer of the length it needs and reads back, checking it read every byte. Pack checks nothing
--- else a client sends, so the checks Rivet makes are added here by hand.
+-- else a client sends, so the checks Anvil makes are added here by hand.
 --!mount Pack=isoopod_Pack/src
 local Pack = require(Packages.Pack)
 local snapshot = Pack:Define(Pack.Array(Pack.Dictionary({

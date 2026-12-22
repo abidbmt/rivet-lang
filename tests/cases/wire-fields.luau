@@ -1,16 +1,16 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from wire-fields.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from wire-fields.av at -O1. Edit the Anvil file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 388 15 389 16 391 17 392 18 395 0", {"wire-fields.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 388 15 389 16 391 17 392 18 395 0", {"wire-fields.av", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -50,7 +50,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -89,7 +89,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -108,7 +108,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -172,7 +172,7 @@ do
 	end
 end
 
-local function rivet_entity(name: string, keys: { string }): any
+local function anvil_entity(name: string, keys: { string }): any
 	local e: any = { 0, 0, {}, {}, {}, name, keys }
 
 	for _, k in keys do
@@ -182,7 +182,7 @@ local function rivet_entity(name: string, keys: { string }): any
 	return e
 end
 
-local function rivet_remove(e: any, h: number)
+local function anvil_remove(e: any, h: number)
 	local s = h % 16777216
 	local ids = e[5]
 
@@ -200,11 +200,11 @@ local function rivet_remove(e: any, h: number)
 	end
 end
 
-local function rivet_has(e: any, h: number): boolean
+local function anvil_has(e: any, h: number): boolean
 	return e[5][h % 16777216] == h
 end
 
-local function rivet_slot(e: any, h: number, ...): number
+local function anvil_slot(e: any, h: number, ...): number
 	local s = h % 16777216
 
 	if e[5][s] == h then
@@ -214,10 +214,10 @@ local function rivet_slot(e: any, h: number, ...): number
 	error(`this {e[6]} was removed`, 2)
 end
 
-local Mob = rivet_entity("Mob", {"turn"})
+local Mob = anvil_entity("Mob", {"turn"})
 local Mob_turn = Mob.turn
 
-local function rivet_add_Mob(v1)
+local function anvil_add_Mob(v1)
 	local free = Mob[3]
 	local s = #free
 
@@ -239,13 +239,13 @@ local function rivet_add_Mob(v1)
 	return h
 end
 
-local rivet_remotes = Instance.new("Folder")
-rivet_remotes.Name = "RivetRemotes"
+local anvil_remotes = Instance.new("Folder")
+anvil_remotes.Name = "AnvilRemotes"
 local remote_seen = Instance.new("RemoteEvent")
 remote_seen.Name = "seen"
-remote_seen.Parent = rivet_remotes
-rivet_remotes.Parent = game:GetService("ReplicatedStorage")
-local rivet_pack, rivet_unpack = {}, {}
+remote_seen.Parent = anvil_remotes
+anvil_remotes.Parent = game:GetService("ReplicatedStorage")
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -370,7 +370,7 @@ do
 		return nil, at
 	end
 
-	@native function rivet_pack.seen(a1)
+	@native function anvil_pack.seen(a1)
 		local n1 = #a1
 		local out, at = buffer.create(n1 * 1), 0
 		local l2 = a1
@@ -385,11 +385,11 @@ do
 	end
 end
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at wire-fields.rivet:15", function(player)
-	local mob = rivet_add_Mob(0)
+Players.PlayerAdded:Connect(anvil_thread("`on` at wire-fields.av:15", function(player)
+	local mob = anvil_add_Mob(0)
 	local mob_slot = mob % 16777216
 	Mob_turn[mob_slot] = 90000
-	remote_seen:FireClient(player, rivet_pack.seen({{turn = Mob_turn[mob_slot] % 256}}))
+	remote_seen:FireClient(player, anvil_pack.seen({{turn = Mob_turn[mob_slot] % 256}}))
 end, true))
 
 return nil

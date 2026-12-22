@@ -1,5 +1,5 @@
 2026-12-15  Small fields next to each other in a remote's struct share bytes, as digits of one number
-  before:  -- examples/frontier/wire.rivet, unchanged by this
+  before:  -- examples/frontier/wire.av, unchanged by this
            fn unit_move(unit: Unit) -> UnitMove {
                UnitMove(
                    id: unit.id,
@@ -11,20 +11,20 @@
                )
            }
 
-           -- the Luau Rivet wrote for each moving unit: 7 bytes past the id
+           -- the Luau Anvil wrote for each moving unit: 7 bytes past the id
            buffer.writeu16(out, at, v12.x)
            buffer.writeu16(out, at + 2, v12.z)
            buffer.writeu8(out, at + 4, v12.face)
            buffer.writeu8(out, at + 5, v12.health)
            buffer.writeu8(out, at + 6, v12.act)
            at += 7
-  after:   -- the same Rivet; the Luau Rivet writes: 5 bytes past the id
+  after:   -- the same Anvil; the Luau Anvil writes: 5 bytes past the id
            local p14 = v12.x + v12.z * 2048 + v12.face * 4194304 + v12.health * 67108864 + v12.act * 6777995264
            buffer.writeu32(out, at, p14 % 4294967296)
            buffer.writeu8(out, at + 4, p14 // 4294967296)
            at += 5
 
-           -- and what the server reads from a client, in tests/cases/wire.rivet
+           -- and what the server reads from a client, in tests/cases/wire.av
            local w13 = buffer.readu16(b, at + 15)
 
            if w13 >= 51712 then

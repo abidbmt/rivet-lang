@@ -1,36 +1,36 @@
-luau-soft-words.rivet:13:5: warning: `implements` is a `var`, and nothing sets it again
+luau-soft-words.av:13:5: warning: `implements` is a `var`, and nothing sets it again
   13 | var implements = 3
      |     ^^^^^^^^^^
     help: declare it with `let`
-luau-soft-words.rivet:14:5: warning: `typeof` is a `var`, and nothing sets it again
+luau-soft-words.av:14:5: warning: `typeof` is a `var`, and nothing sets it again
   14 | var typeof = 4
      |     ^^^^^^
     help: declare it with `let`
-luau-soft-words.rivet:15:5: warning: `extends` is a `var`, and nothing sets it again
+luau-soft-words.av:15:5: warning: `extends` is a `var`, and nothing sets it again
   15 | var extends = 5
      |     ^^^^^^^
     help: declare it with `let`
-luau-soft-words.rivet:16:5: warning: `public` is a `var`, and nothing sets it again
+luau-soft-words.av:16:5: warning: `public` is a `var`, and nothing sets it again
   16 | var public = 6
      |     ^^^^^^
     help: declare it with `let`
-luau-soft-words.rivet:17:5: warning: `private` is a `var`, and nothing sets it again
+luau-soft-words.av:17:5: warning: `private` is a `var`, and nothing sets it again
   17 | var private = 7
      |     ^^^^^^^
     help: declare it with `let`
-luau-soft-words.rivet:18:5: warning: `open` is a `var`, and nothing sets it again
+luau-soft-words.av:18:5: warning: `open` is a `var`, and nothing sets it again
   18 | var open = 8
      |     ^^^^
     help: declare it with `let`
-luau-soft-words.rivet:19:5: warning: `declare` is a `var`, and nothing sets it again
+luau-soft-words.av:19:5: warning: `declare` is a `var`, and nothing sets it again
   19 | var declare = 9
      |     ^^^^^^^
     help: declare it with `let`
-luau-soft-words.rivet:20:5: warning: `extern` is a `var`, and nothing sets it again
+luau-soft-words.av:20:5: warning: `extern` is a `var`, and nothing sets it again
   20 | var extern = 10
      |     ^^^^^^
     help: declare it with `let`
-luau-soft-words.rivet:21:5: warning: `override` is a `var`, and nothing sets it again
+luau-soft-words.av:21:5: warning: `override` is a `var`, and nothing sets it again
   21 | var override = 11
      |     ^^^^^^^^
     help: declare it with `let`

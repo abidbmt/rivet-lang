@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Rivet's Studio plugin on a real Roblox server, with what `rivet dev` sends.
+"""Anvil's Studio plugin on a real Roblox server, with what `anvil dev` sends.
 
     python3 tests/roblox/sync.py
 
-It runs `rivet dev` on a copy of tests/cases/kits, given a client and a
+It runs `anvil dev` on a copy of tests/cases/kits, given a client and a
 package holding two models and a text file, and takes four builds from it as
 the plugin does: the first; one where main changed; one where a model and the
 text changed and no script did; one with no client; one where the Map the
@@ -13,7 +13,7 @@ Beacons, the biggest game. tests/roblox/sync.luau runs the plugin's own code
 into that server's place as the plugin puts it into Studio's, and checks what
 each kept, changed, replaced and took out, and how long it took. The task
 moves the kept Map's Floor, as a person would in Studio, and prints what the
-plugin would send of it; a second `rivet dev` writes that to the Map's file.
+plugin would send of it; a second `anvil dev` writes that to the Map's file.
 Nothing is saved on Roblox. Exits 1 if a check failed.
 """
 import json
@@ -30,7 +30,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-RIVET = os.path.join(ROOT, "compiler", "target", "release", "rivet")
+ANVIL = os.path.join(ROOT, "compiler", "target", "release", "anvil")
 SIGNAL = os.path.join("packages", "_Index", "sleitnick_signal@2.0.3")
 CLIENT = '\nclient {\n    print("a client")\n}\n'
 
@@ -60,12 +60,12 @@ def part(name, size):
 
 
 class Dev:
-    """`rivet dev` on a game, with its lines as they come."""
+    """`anvil dev` on a game, with its lines as they come."""
 
     def __init__(self, game, plugins):
-        env = dict(os.environ, RIVET_PLUGINS_DIR=plugins)
+        env = dict(os.environ, ANVIL_PLUGINS_DIR=plugins)
         self.proc = subprocess.Popen(
-            [RIVET, "dev", game],
+            [ANVIL, "dev", game],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -78,7 +78,7 @@ class Dev:
 
     def read(self):
         for line in self.proc.stdout:
-            print("  rivet dev: " + line.rstrip(), flush=True)
+            print("  anvil dev: " + line.rstrip(), flush=True)
             self.lines.put(line)
 
     def wait(self, pattern, seconds=120):
@@ -91,7 +91,7 @@ class Dev:
             found = re.search(pattern, line)
             if found:
                 return found
-        sys.exit(f"rivet dev never printed {pattern!r}")
+        sys.exit(f"anvil dev never printed {pattern!r}")
 
     def sync(self, after, good):
         """The next build after `after`, as the plugin that has build `good`
@@ -103,7 +103,7 @@ class Dev:
                     body = resp.read()
                     break
         else:
-            sys.exit("rivet dev sent no new build")
+            sys.exit("anvil dev sent no new build")
         build = json.loads(body)
         if build.get("error"):
             sys.exit(f"build {build['version']} failed:\n{build['error']}")
@@ -125,7 +125,7 @@ def main():
         cwd=os.path.join(ROOT, "compiler"),
         check=True,
     )
-    work = tempfile.mkdtemp(prefix="rivet-sync-")
+    work = tempfile.mkdtemp(prefix="anvil-sync-")
     plugins = os.path.join(work, "plugins")
     os.makedirs(plugins)
     game = os.path.join(work, "cases", "kits")
@@ -143,9 +143,9 @@ def main():
     write(os.path.join(signal, "notes.txt"), "one\n")
     write(os.path.join(signal, "lamp.rbxmx"), part("Lamp", (1, 1, 1)))
     write(os.path.join(signal, "sign.rbxmx"), part("Sign", (4, 1, 1)))
-    main_rivet = os.path.join(game, "main.rivet")
-    original = open(main_rivet, encoding="utf-8").read()
-    write(main_rivet, original + CLIENT)
+    main_anvil = os.path.join(game, "main.av")
+    original = open(main_anvil, encoding="utf-8").read()
+    write(main_anvil, original + CLIENT)
 
     map_file = os.path.join(game, "place", "Workspace", "Map.rbxmx")
     os.makedirs(os.path.dirname(map_file))
@@ -168,19 +168,19 @@ def main():
     def models():
         write(os.path.join(signal, "notes.txt"), "two\n")
         write(os.path.join(signal, "lamp.rbxmx"), part("Lamp", (2, 3, 4)))
-        # main.rivet's time moves, so it builds: rivet dev watches .rivet files
+        # main.av's time moves, so it builds: anvil dev watches .av files
         later = time.time() + 5
-        os.utime(main_rivet, (later, later))
+        os.utime(main_anvil, (later, later))
 
     try:
         version, texts = dev.sync(0, 0)
         sent += texts
         # main changes
-        version = after_save(version, lambda: write(main_rivet, 'print("two")\n\n' + original + CLIENT))
+        version = after_save(version, lambda: write(main_anvil, 'print("two")\n\n' + original + CLIENT))
         # a model and the text change
         version = after_save(version, models)
         # no client
-        version = after_save(version, lambda: write(main_rivet, 'print("two")\n\n' + original))
+        version = after_save(version, lambda: write(main_anvil, 'print("two")\n\n' + original))
         # the kept Map's file changed on disk: its Floor moved to x = 8
         version = after_save(version, lambda: write(map_file, kept_map(8)))
     finally:
@@ -194,7 +194,7 @@ def main():
         _, texts = dev.sync(0, 0)
         sent += texts
         # a save to Beacons' arena, for how long its build takes to arrive
-        arena = os.path.join(beacons, "arena.rivet")
+        arena = os.path.join(beacons, "arena.av")
         text = open(arena, encoding="utf-8").read()
         time.sleep(2)
         saved = time.time()
@@ -216,7 +216,7 @@ def main():
 
     run = subprocess.run(
         [sys.executable, os.path.join(ROOT, "tools", "roblox-run.py"), task_path],
-        env=dict(os.environ, RIVET_TASK_INPUT=input_path),
+        env=dict(os.environ, ANVIL_TASK_INPUT=input_path),
         capture_output=True,
         text=True,
     )
@@ -225,7 +225,7 @@ def main():
     failed = run.returncode != 0 or "FAIL" in run.stdout or '"passed"' not in run.stdout
 
     # What Roblox serialized of the Map after its Floor moved, as the plugin
-    # sends it: `rivet dev` writes it to the Map's file, one line changed.
+    # sends it: `anvil dev` writes it to the Map's file, one line changed.
     kept = re.search(r"KEPT:([A-Za-z0-9+/=]+)", run.stdout)
     if kept:
         before = open(map_file, encoding="utf-8").read()
@@ -244,7 +244,7 @@ def main():
         print(after)
         moved = "<X>12</X><Y>0.5</Y><Z>0</Z>" in after
         print(("ok" if moved else "FAIL") + " Roblox's serialized Map is written to its file, the Floor at x = 12")
-        print(("ok" if answer.get("hash") else "FAIL") + f" rivet dev answers the hash it sends next: {answer}")
+        print(("ok" if answer.get("hash") else "FAIL") + f" anvil dev answers the hash it sends next: {answer}")
         failed = failed or not moved or not answer.get("hash")
     else:
         print("FAIL the task printed no KEPT line")

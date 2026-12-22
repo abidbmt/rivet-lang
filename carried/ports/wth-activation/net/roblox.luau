@@ -1,5 +1,5 @@
 -- A stand-in for the Roblox names Welcome To Hell's networking file uses (original/net/net.luau, written by Blink
--- 0.17.2) and the same messages written in Rivet (net.rivet), so both run on Luau's command-line tool against the
+-- 0.17.2) and the same messages written in Anvil (net.av), so both run on Luau's command-line tool against the
 -- same world. Every result read from it is the stand-in's, not Roblox's. Handlers run at once, as Roblox's
 -- immediate mode. A remote's call towards a client is handed to `world.toClient`, which play.luau sets, and its
 -- bytes are counted as tools/measure counts them (stage 3's model): 9 a message, a string or buffer its length, a
@@ -118,7 +118,7 @@ local SERVICES = { ReplicatedStorage = ReplicatedStorage, Workspace = Workspace,
 function Inst:GetService(name) return SERVICES[name] end
 function Players:GetPlayers() return table.clone(world.players) end
 
--- The remotes the Rivet file's shape names, and the towers.
+-- The remotes the Anvil file's shape names, and the towers.
 local Remotes = make("Folder", "Remotes", ReplicatedStorage)
 make("RemoteEvent", "StartTowerRun", Remotes)
 make("RemoteEvent", "TowerRunStarted", Remotes)

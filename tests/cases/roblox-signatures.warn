@@ -1,4 +1,4 @@
-roblox-signatures.rivet:18:4: warning: `play` is never called
+roblox-signatures.av:18:4: warning: `play` is never called
   18 | fn play(animator: Animator, animation: Animation) -> AnimationTrack {
      |    ^^^^
     help: remove it

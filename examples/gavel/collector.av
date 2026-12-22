@@ -1,0 +1,45 @@
+use rules.{Curio, INCOME, collection_worth}
+use anvil.note.{tell}
+
+-- What a collector keeps between visits.
+pub saved struct Collector {
+    @leaderboard
+    coins: int = 200
+
+    owned: [Curio: int] = [:]
+    bought: int = 0
+    paid: int = 0
+
+    @leaderboard
+    fn worth(self) -> int {
+        collection_worth(self.owned)
+    }
+}
+
+-- A lot won: paid for, if the coins are still there, and kept.
+pub fn pay(player: Player, curio: Curio, price: int) -> bool {
+    let collector = Collector.of(player) ?? return false
+
+    if collector.coins < price {
+        tell(player, "You can't pay {price} coins any more")
+        return false
+    }
+
+    collector.coins -= price
+    collector.owned[curio] += 1
+    collector.bought += 1
+    collector.paid += price
+    let gain = curio.worth() - price
+    let deal = if gain > 0 { "{gain} under its worth" } else if gain < 0 { "{-gain} over its worth" } else { "at its worth" }
+    tell(player, "The {curio.name()} is yours for {price}, {deal}")
+    true
+}
+
+-- Every ten seconds each collector in the hall gets a little more to spend.
+every(10) {
+    for player in Players.playing {
+        if let collector = Collector.of(player) {
+            collector.coins += INCOME
+        }
+    }
+}

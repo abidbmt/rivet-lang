@@ -1,4 +1,4 @@
--- Roblox's API, as the Rivet compiler reads it. Written by tools/roblox-api.py; do not edit.
+-- Roblox's API, as the Anvil compiler reads it. Written by tools/roblox-api.py; do not edit.
 -- Roblox 0.751.0.7511587: Roblox's API dump of that build, from the Roblox-Client-Tracker,
 -- and Roblox Creator Documentation (github.com/Roblox/creator-docs) of Studio 0.750.0.7502041,
 -- CC BY 4.0, Roblox Corporation.

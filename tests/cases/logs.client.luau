@@ -1,10 +1,10 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from logs.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
-local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
-local remote_buy = rivet_remotes:WaitForChild("buy")
-local rivet_pack, rivet_unpack = {}, {}
+-- Written by Anvil from logs.av, the client's part, at -O1. Edit the Anvil file, not this one.
+local anvil_remotes = game:GetService("ReplicatedStorage"):WaitForChild("AnvilRemotes")
+local remote_buy = anvil_remotes:WaitForChild("buy")
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -129,7 +129,7 @@ do
 		return nil, at
 	end
 
-	function rivet_pack.buy(a1, a2)
+	function anvil_pack.buy(a1, a2)
 		local at = 0
 		at = str(at, a1)
 
@@ -143,8 +143,8 @@ do
 end
 
 do
-	remote_buy:FireServer(rivet_pack.buy("sword", 5))
-	remote_buy:FireServer(rivet_pack.buy("shield", 7))
+	remote_buy:FireServer(anvil_pack.buy("sword", 5))
+	remote_buy:FireServer(anvil_pack.buy("shield", 7))
 end
 
 return nil

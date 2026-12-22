@@ -13,7 +13,7 @@ only the old solver says | 110 | Unknown type '…'
 only the old solver says | 102 | Expected this to be '…', but got '…'
 only the old solver says | 90 | Value of type '…' could be nil
 only the old solver says | 62 | Cannot cast '…' into '…' because the types are unrelated
-only the old solver says | 61 | Unknown require: /tmp/rivet-bench/tools/f/froststarinteractive_hermes/luau_packages/.pesde/jiwonz+lu
+only the old solver says | 61 | Unknown require: /tmp/anvil-bench/tools/f/froststarinteractive_hermes/luau_packages/.pesde/jiwonz+lu
 only the old solver says | 59 | This syntax is not supported
 only the old solver says | 46 | Expected this to be
 only the new solver says | 149 | Expected this to be '…', but got '…'

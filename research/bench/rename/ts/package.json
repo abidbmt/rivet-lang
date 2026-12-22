@@ -1,5 +1,5 @@
 {
-	"name": "rivet-research-rename",
+	"name": "anvil-research-rename",
 	"private": true,
 	"dependencies": {
 		"@rbxts/compiler-types": "3.0.0-types.0",

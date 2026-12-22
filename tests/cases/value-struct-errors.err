@@ -1,30 +1,30 @@
-value-struct-errors.rivet:6:9: error[read-only]: `Cell` is a value struct, so its fields are fixed once it is made
+value-struct-errors.av:6:9: error[read-only]: `Cell` is a value struct, so its fields are fixed once it is made
   6 |         self.x += 1
     |         ^^^^^^
    help: make a new one with the field changed: `Cell(x: ...)`
-value-struct-errors.rivet:11:12: error[wrong-type]: a value struct holds ints, numbers, strings, bools, enum cases, Vector3s, Instances and value structs, and this is [int]
+value-struct-errors.av:11:12: error[wrong-type]: a value struct holds ints, numbers, strings, bools, enum cases, Vector3s, Instances and value structs, and this is [int]
   11 |     items: [int]
      |            ^^^^^
     help: a list, map, set or struct whose fields change goes in a plain `struct`
-value-struct-errors.rivet:12:12: error[wrong-type]: a value struct holds ints, numbers, strings, bools, enum cases, Vector3s, Instances and value structs, and this is Color3
+value-struct-errors.av:12:12: error[wrong-type]: a value struct holds ints, numbers, strings, bools, enum cases, Vector3s, Instances and value structs, and this is Color3
   12 |     color: Color3
      |            ^^^^^^
     help: a list, map, set or struct whose fields change goes in a plain `struct`
-value-struct-errors.rivet:15:14: error[planned]: a generic value struct is planned, not built yet
+value-struct-errors.av:15:14: error[planned]: a generic value struct is planned, not built yet
   15 | value struct Box[T] {
      |              ^^^
     help: language.md lists what is built and what is planned
-value-struct-errors.rivet:20:5: error[planned]: a saved value struct is planned, not built yet
+value-struct-errors.av:20:5: error[planned]: a saved value struct is planned, not built yet
   20 |     home: Cell = Cell(x: 0, y: 0)
      |     ^^^^
     help: language.md lists what is built and what is planned
-value-struct-errors.rivet:24:1: error[read-only]: `Cell` is a value struct, so its fields are fixed once it is made
+value-struct-errors.av:24:1: error[read-only]: `Cell` is a value struct, so its fields are fixed once it is made
   24 | c.y = 3
      | ^^^
     help: make a new one with the field changed: `Cell(y: ...)`
-value-struct-errors.rivet:25:9: error[read-only]: `Cell` can't be copied: a value struct's fields never change, so the one value serves wherever it goes
+value-struct-errors.av:25:9: error[read-only]: `Cell` can't be copied: a value struct's fields never change, so the one value serves wherever it goes
   25 | let d = c.copy()
      |         ^^^^^^^^
-value-struct-errors.rivet:27:23: error[remote]: a client remote sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `cell` is Cell
+value-struct-errors.av:27:23: error[remote]: a client remote sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `cell` is Cell
   27 | client remote fn show(cell: Cell) {
      |                       ^^^^

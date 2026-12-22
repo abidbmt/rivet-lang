@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rivet</title>
-<meta name="claude:search" content="Rivet's documentation and playground. Rivet is a language for Roblox games that compiles to Luau: the docs hold a tour from a first script to a whole game, guides, a reference, a Luau-to-Rivet guide and every error explained, each sample opening in the playground. In the playground, type Rivet on the left and see the Luau it becomes on the right, with each line linked to the lines it wrote. Each game also has a page of its key lines beside the Luau Rivet writes and hand-written Luau, and a page of common mistakes with the error Rivet gives. Like a compiler explorer.">
+<title>Anvil</title>
+<meta name="claude:search" content="Anvil's documentation and playground. Anvil is a language for Roblox games that compiles to Luau: the docs hold a tour from a first script to a whole game, guides, a reference, a Luau-to-Anvil guide and every error explained, each sample opening in the playground. In the playground, type Anvil on the left and see the Luau it becomes on the right, with each line linked to the lines it wrote. Each game also has a page of its key lines beside the Luau Anvil writes and hand-written Luau, and a page of common mistakes with the error Anvil gives. Like a compiler explorer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
@@ -143,7 +143,7 @@ pre.code{margin:0;flex:1;background:var(--code);border-radius:6px;padding:12px 1
 </head>
 <body>
 <header>
-  <b><i></i>Rivet</b>
+  <b><i></i>Anvil</b>
   <nav>
     <a href="#docs" id="nav-docs">Docs</a>
     <a href="#playground" id="nav-play">Playground</a>
@@ -174,7 +174,7 @@ pre.code{margin:0;flex:1;background:var(--code);border-radius:6px;padding:12px 1
 
 <main id="games"><div class="page">
   <h1>The games</h1>
-  <p class="lead">Each game Rivet has built, with its key lines beside the Luau Rivet writes and the Luau a careful hand would write, and the mistakes it catches.</p>
+  <p class="lead">Each game Anvil has built, with its key lines beside the Luau Anvil writes and the Luau a careful hand would write, and the mistakes it catches.</p>
   <div class="grid" id="game-list"></div>
 </div></main>
 
@@ -200,8 +200,8 @@ const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const ticks = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
 const store = {get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 
-// Rivet's look, as the VS Code extension colours it.
-CodeMirror.defineSimpleMode('rivet', {start: [
+// Anvil's look, as the VS Code extension colours it.
+CodeMirror.defineSimpleMode('anvil', {start: [
   {regex: /--.*/, token: 'comment'},
   {regex: /"(?:[^\\"]|\\.)*"?/, token: 'string'},
   {regex: /\b(?:0x[0-9a-fA-F_]+|0b[01_]+|[0-9][0-9_]*(?:\.[0-9_]+)?(?:[eE][+-]?[0-9_]+)?)\b/, token: 'number'},
@@ -214,17 +214,17 @@ CodeMirror.defineSimpleMode('rivet', {start: [
 ]});
 
 let pages = {games: []}, examples = {}, docs = [], wasm = null;
-let level = store.get('rivet.level') || '-O1';
+let level = store.get('anvil.level') || '-O1';
 let current = null;      // {game, files: {name: text}, open: name}
 let result = null, side = 'server';
 let timer = 0;
 
-const edit = CodeMirror($('editor'), {mode: 'rivet', lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false, extraKeys: {Tab: cm => cm.execCommand('indentMore'), 'Shift-Tab': cm => cm.execCommand('indentLess')}});
+const edit = CodeMirror($('editor'), {mode: 'anvil', lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false, extraKeys: {Tab: cm => cm.execCommand('indentMore'), 'Shift-Tab': cm => cm.execCommand('indentLess')}});
 const out = CodeMirror($('output'), {mode: 'lua', lineNumbers: true, readOnly: true, tabSize: 4});
 
 // The compiler, as WebAssembly.
 async function loadCompiler() {
-  const bytes = await (await fetch('rivet.wasm')).arrayBuffer();
+  const bytes = await (await fetch('anvil.wasm')).arrayBuffer();
   const {instance} = await WebAssembly.instantiate(bytes, {});
   wasm = instance.exports;
 }
@@ -243,7 +243,7 @@ function compile(files) {
   }
 }
 
-// Which Rivet line each Luau line came from, as file and line.
+// Which Anvil line each Luau line came from, as file and line.
 function placeOf(line) {
   if (!result || !result.files || !line) return null;
   let at = null;
@@ -268,7 +268,7 @@ function run() {
   } else if (result.ok) {
     $('status').innerHTML = `<span class="ok">Compiled</span> in ${ms} ms. Click a line to see what it became.`;
   } else {
-    $('status').innerHTML = `<span class="bad">${result.errors.length} ${result.errors.length === 1 ? 'mistake' : 'mistakes'}</span>, as Rivet says them below.`;
+    $('status').innerHTML = `<span class="bad">${result.errors.length} ${result.errors.length === 1 ? 'mistake' : 'mistakes'}</span>, as Anvil says them below.`;
   }
   showSides();
   showErrors();
@@ -287,7 +287,7 @@ function showSides() {
   }
   const mod = result[side];
   out.setValue(mod.text);
-  // Rivet's runtime, which no Rivet line wrote, folded.
+  // Anvil's runtime, which no Anvil line wrote, folded.
   const lines = mod.lines;
   let i = 0;
   while (i < lines.length) {
@@ -297,7 +297,7 @@ function showSides() {
       if (j - i >= 10) {
         const w = document.createElement('span');
         w.className = 'fold';
-        w.textContent = `▸ ${j - i} lines of Rivet's runtime, which no line of yours wrote`;
+        w.textContent = `▸ ${j - i} lines of Anvil's runtime, which no line of yours wrote`;
         const m = out.markText({line: i + 1, ch: 0}, {line: j - 1, ch: out.getLine(j - 1).length}, {replacedWith: w, clearOnEnter: true});
         w.onclick = () => m.clear();
       }
@@ -330,12 +330,12 @@ function showErrors() {
   }
 }
 
-// An error as Rivet prints it, coloured.
+// An error as Anvil prints it, coloured.
 function said(text) {
   return esc(text).replace(/(error:)/g, '<span class="e">$1</span>').replace(/(warning:)/g, '<span class="w">$1</span>').replace(/^(\s*help:.*)$/gm, '<span class="h">$1</span>');
 }
 
-// The Luau lines the Rivet line under the cursor wrote.
+// The Luau lines the Anvil line under the cursor wrote.
 function light() {
   if (!current) return;   // a file being swapped in: openFile lights it once it is in
   for (let l = 0; l < out.lineCount(); l++) out.removeLineClass(l, 'background', 'lit');
@@ -362,13 +362,13 @@ out.on('cursorActivity', () => {
 edit.on('change', () => {
   if (!current) return;
   current.files[current.open] = edit.getValue();
-  store.set('rivet.draft', JSON.stringify(current));
+  store.set('anvil.draft', JSON.stringify(current));
   clearTimeout(timer);
   timer = setTimeout(run, 250);
 });
 
 function showFiles() {
-  const names = Object.keys(current.files).sort((a, b) => (b === 'main.rivet') - (a === 'main.rivet') || a.localeCompare(b));
+  const names = Object.keys(current.files).sort((a, b) => (b === 'main.av') - (a === 'main.av') || a.localeCompare(b));
   $('files').innerHTML = names.map(n => `<button data-f="${esc(n)}" class="${n === current.open ? 'on' : ''}">${esc(n)}</button>`).join('')
     + `<span class="label">${current.game ? 'your copy of ' + esc(titleOf(current.game)) : current.from ? 'from ' + esc(current.from) : 'your own'}</span>`;
   for (const b of $('files').querySelectorAll('button')) b.onclick = () => openFile(b.dataset.f);
@@ -389,17 +389,17 @@ function startFiles(files, open, line, from) {
   current = {game: null, from, files, open: ''};
   $('example').value = '';
   openFile(open);
-  store.set('rivet.draft', JSON.stringify(current));
+  store.set('anvil.draft', JSON.stringify(current));
   run();
   if (line) { edit.setCursor({line: line - 1, ch: 0}); edit.scrollIntoView({line: line - 1, ch: 0}, 120); }
 }
 function start(game, file, line) {
-  const files = game ? Object.fromEntries(examples[game]) : {'main.rivet': 'let greeting = "hello"\nprint(greeting)\n'};
+  const files = game ? Object.fromEntries(examples[game]) : {'main.av': 'let greeting = "hello"\nprint(greeting)\n'};
   current = {game, files: {}, open: ''};
   current.files = files;
   $('example').value = game || '';
-  openFile(file && files[file] ? file : 'main.rivet');
-  store.set('rivet.draft', JSON.stringify(current));
+  openFile(file && files[file] ? file : 'main.av');
+  store.set('anvil.draft', JSON.stringify(current));
   run();
   if (line) { edit.setCursor({line: line - 1, ch: 0}); edit.scrollIntoView(null, 120); }
 }
@@ -407,7 +407,7 @@ const titleOf = g => (pages.games.find(p => p.game === g) || {title: g}).title.r
 
 $('example').onchange = () => start($('example').value);
 for (const [id, l] of [['o0', '-O0'], ['o1', '-O1']]) $(id).onclick = () => {
-  level = l; store.set('rivet.level', l);
+  level = l; store.set('anvil.level', l);
   $('o0').classList.toggle('on', l === '-O0'); $('o1').classList.toggle('on', l === '-O1');
   run();
 };
@@ -428,9 +428,9 @@ function gamePage(g) {
     const luau = [b.server && ['the server', b.server], b.client && ["each player's client", b.client]].filter(Boolean);
     return `<h3>${esc(b.title)}</h3>${b.note ? `<p class="note">${ticks(b.note)}</p>` : ''}
     <div class="three">
-      <div><h4><span>Rivet</span><span>${count(b.rivet)} lines · ${esc(b.file)}:${b.line}</span></h4>${hl(b.rivet, 'rivet')}
+      <div><h4><span>Anvil</span><span>${count(b.anvil)} lines · ${esc(b.file)}:${b.line}</span></h4>${hl(b.anvil, 'anvil')}
         <a class="open" href="#playground" data-open="${k}">Open this in the playground</a></div>
-      <div><h4><span>The Luau Rivet writes</span><span>${luau.length ? luau.map(l => count(l[1])).reduce((a, c) => a + c, 0) + ' lines' + (luau.length > 1 || luau[0][0] !== 'the server' ? ', ' + luau.map(l => 'on ' + l[0]).join(' and ') : '') : 'none'}</span></h4>${luau.length ? luau.map(l => hl(l[1], 'lua')).join('') : '<pre class="code">-- None in the game: tests run only under rivet test,\n-- and the game\'s Luau leaves them out.</pre>'}</div>
+      <div><h4><span>The Luau Anvil writes</span><span>${luau.length ? luau.map(l => count(l[1])).reduce((a, c) => a + c, 0) + ' lines' + (luau.length > 1 || luau[0][0] !== 'the server' ? ', ' + luau.map(l => 'on ' + l[0]).join(' and ') : '') : 'none'}</span></h4>${luau.length ? luau.map(l => hl(l[1], 'lua')).join('') : '<pre class="code">-- None in the game: tests run only under anvil test,\n-- and the game\'s Luau leaves them out.</pre>'}</div>
       <div><h4><span>Luau by hand</span><span>${count(b.by_hand)} lines</span></h4>${hl(b.by_hand, 'lua')}</div>
     </div>`;
   }).join('');
@@ -441,9 +441,9 @@ function gamePage(g) {
       <div><pre class="said">${said(s.error)}</pre></div>
     </div>`).join('');
   $('game-page').innerHTML = `<h1>${esc(p.title)}</h1><p class="lead">${ticks(p.about)}</p>
-    <div class="jump"><a href="#${g}-beside">Rivet beside Luau</a><a href="#${g}-mistakes">Mistakes and what Rivet says</a><a href="#playground" data-play>Open the whole game in the playground</a></div>
-    <h2 id="${g}-beside">Rivet beside Luau</h2><p>The game's key lines, the Luau Rivet writes for them at -O1, and the Luau a careful hand would write for the same thing.</p>${beside}
-    <h2 id="${g}-mistakes">Mistakes and what Rivet says</h2><p>A few common slips, each made in the real game, and the error Rivet gives for it when you build. Each is checked by the compiler's tests, so the errors are the ones Rivet gives today.</p>${slips}`;
+    <div class="jump"><a href="#${g}-beside">Anvil beside Luau</a><a href="#${g}-mistakes">Mistakes and what Anvil says</a><a href="#playground" data-play>Open the whole game in the playground</a></div>
+    <h2 id="${g}-beside">Anvil beside Luau</h2><p>The game's key lines, the Luau Anvil writes for them at -O1, and the Luau a careful hand would write for the same thing.</p>${beside}
+    <h2 id="${g}-mistakes">Mistakes and what Anvil says</h2><p>A few common slips, each made in the real game, and the error Anvil gives for it when you build. Each is checked by the compiler's tests, so the errors are the ones Anvil gives today.</p>${slips}`;
   for (const a of $('game-page').querySelectorAll('[data-open]')) a.onclick = e => { e.preventDefault(); const b = p.beside[+a.dataset.open]; go('playground'); start(examples[g] ? g : null, b.file, b.line); };
   const whole = $('game-page').querySelector('[data-play]');
   if (examples[g]) whole.onclick = e => { e.preventDefault(); go('playground'); start(g); };
@@ -532,12 +532,12 @@ function programs(page) {
   const alone = page.path === 'language.md';
   return (info, text) => {
     const [lang, ...flags] = info.split(',');
-    if (lang !== 'rivet' || flags.includes('avoid')) return null;
-    if (alone || flags.includes('fails') || flags.includes('warns')) return {files: {'main.rivet': text}, open: 'main.rivet', line: 1};
+    if (lang !== 'anvil' || flags.includes('avoid')) return null;
+    if (alone || flags.includes('fails') || flags.includes('warns')) return {files: {'main.av': text}, open: 'main.av', line: 1};
     if (flags.includes('new') || flags.includes('starter')) { files = {}; playable = true; }
     if (flags.includes('kits')) playable = false;   // its packages aren't in the playground
-    const head = (text.match(/^-- (\S+\.rivet)\n/) || [])[1];
-    const name = head || 'main.rivet';
+    const head = (text.match(/^-- (\S+\.av)\n/) || [])[1];
+    const name = head || 'main.av';
     if (name.startsWith('packages/')) playable = false;   // nor are a package's files
     const body = head ? text.slice(text.indexOf('\n') + 1) : text;
     let t = files[name] || '';
@@ -572,13 +572,13 @@ function render(page) {
         let run = program(info, text);
         // language.md's forms are pieces: one that isn't a program alone stays on the page.
         if (run && page.path === 'language.md' && (!wasm || !compile(Object.entries(run.files)).ok)) run = null;
-        const head = lang === 'rivet' ? (text.match(/^-- (\S+\.rivet)\n/) || [])[1] : null;
-        const label = flags.includes('avoid') ? 'Avoid: Luau habits written in Rivet' : flags.includes('fails') ? 'Doesn’t compile' : flags.includes('warns') ? 'Compiles, with a warning' : lang === 'luau' ? 'Luau' : lang === 'toml' ? 'TOML' : '';
+        const head = lang === 'anvil' ? (text.match(/^-- (\S+\.av)\n/) || [])[1] : null;
+        const label = flags.includes('avoid') ? 'Avoid: Luau habits written in Anvil' : flags.includes('fails') ? 'Doesn’t compile' : flags.includes('warns') ? 'Compiles, with a warning' : lang === 'luau' ? 'Luau' : lang === 'toml' ? 'TOML' : '';
         const button = run ? `<button data-sample="${samples.push(run) - 1}" title="Open this sample, with the page's samples before it, in the playground">Open in the playground</button>` : '';
         html += `<div class="snip ${esc(flags.join(' '))}"><div class="snip-head"><span>${head ? `<b>${esc(head)}</b>` : esc(label)}</span>${button}</div>`
-          + hl(text, lang === 'rivet' ? 'rivet' : lang === 'luau' ? 'lua' : 'text/plain') + '</div>';
+          + hl(text, lang === 'anvil' ? 'anvil' : lang === 'luau' ? 'lua' : 'text/plain') + '</div>';
       }
-      after = lang === 'rivet' && (flags.includes('fails') || flags.includes('warns')) ? lang : '';
+      after = lang === 'anvil' && (flags.includes('fails') || flags.includes('warns')) ? lang : '';
       continue;
     }
     after = '';
@@ -635,7 +635,7 @@ function docsNav(id) {
       if (p) {
         const top = docs.find(x => x.path === `docs/${p}/README.md`);
         html += `<div class="part">${top ? `<a href="#${docId(top.path)}"${docId(top.path) === id ? ' aria-current="page"' : ''}>${PARTS[p]}</a>` : PARTS[p]}</div>`;
-      } else html += '<div class="part">Rivet</div>';
+      } else html += '<div class="part">Anvil</div>';
       if (d.path === `docs/${p}/README.md`) continue;
     }
     const title = d.path === 'docs/README.md' ? 'Overview' : d.path === 'language.md' ? 'Every form' : d.title;
@@ -653,7 +653,7 @@ function docsPage(id, anchor) {
     const {html, samples} = render(page);
     const k = docs.indexOf(page), prev = docs[k - 1], next = docs[k + 1];
     $('docs-page').innerHTML = html
-      + `<p class="source">Every sample on this page is compiled by <code>cargo test</code>, and what it prints is what Rivet prints today. <a href="${REPO}/blob/main/${page.path}" target="_blank" rel="noopener">This page in the repository</a>.</p>`
+      + `<p class="source">Every sample on this page is compiled by <code>cargo test</code>, and what it prints is what Anvil prints today. <a href="${REPO}/blob/main/${page.path}" target="_blank" rel="noopener">This page in the repository</a>.</p>`
       + `<div class="pager">${prev ? `<a href="#${docId(prev.path)}"><small>Before</small><b>${esc(prev.title)}</b></a>` : ''}${next ? `<a class="next" href="#${docId(next.path)}"><small>Next</small><b>${esc(next.title)}</b></a>` : ''}</div>`;
     for (const b of $('docs-page').querySelectorAll('[data-sample]')) b.onclick = () => {
       const s = samples[+b.dataset.sample];
@@ -661,7 +661,7 @@ function docsPage(id, anchor) {
       startFiles(s.files, s.open, s.line, page.title);
     };
     docsNav(docId(page.path));
-    document.title = page.title + ' · Rivet';
+    document.title = page.title + ' · Anvil';
     if (matchMedia('(max-width:860px)').matches) $('docs-toc').open = false;
   }
   const to = anchor && document.getElementById(anchor);
@@ -708,7 +708,7 @@ function route() {
     docsPage(id, part ? decodeURIComponent(part) : null);
     return;
   }
-  document.title = 'Rivet';
+  document.title = 'Anvil';
   const m = h.match(/^(.*)-(beside|mistakes)$/);
   if (m && pages.games.some(p => p.game === m[1])) { anchor = h; h = m[1]; }
   const isGame = pages.games.some(p => p.game === h);
@@ -740,7 +740,7 @@ $('nav-game').onchange = () => { if ($('nav-game').value) location.hash = $('nav
   catch (e) { $('status').innerHTML = `<span class="bad">The compiler could not start here:</span> ${esc(e.message || e)}`; return; }
   if (shownDoc && shownDoc.path === 'language.md') { shownDoc = null; route(); }
   let draft = null;
-  try { draft = JSON.parse(store.get('rivet.draft')); } catch {}
+  try { draft = JSON.parse(store.get('anvil.draft')); } catch {}
   if (draft && draft.files && draft.files[draft.open] !== undefined) {
     current = draft;
     $('example').value = draft.game || '';

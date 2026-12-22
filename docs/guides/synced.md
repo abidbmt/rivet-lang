@@ -2,9 +2,9 @@
 
 The round's time left, the scoreboard, the lot on sale at an auction: state that lives on the server and that every player's screen shows. In Luau, you send it through a remote at each change, send it again to each player who joins, and keep the client's copy by hand, or use a library such as ReplicaService or Replion.
 
-In Rivet, it is a `synced var`.
+In Anvil, it is a `synced var`.
 
-```rivet
+```anvil
 struct Lot {
     name: string = "nothing yet"
     bid: int = 0
@@ -17,7 +17,7 @@ synced var sales: [string] = []
 
 The server changes it as any `var`: set it, or change what it holds, through its name or any other name for the same struct or list.
 
-```rivet
+```anvil
 @limit(per_second: 4)
 server remote fn raise(player: Player, by: int) {
     if by <= 0 {
@@ -36,7 +36,7 @@ fn sell() {
 
 Every client reads it as the server last sent it. A screen that reads it follows it, so it is set again when it changes ([screens](screens.md)):
 
-```rivet
+```anvil
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
@@ -59,7 +59,7 @@ Once the code running now is done, each `synced var` that changed goes to every 
 
 A client can't change a `synced var`: the server's next send would undo it, so it is a compile error.
 
-```rivet,fails
+```anvil,fails
 synced var round_left = 60
 
 client {
@@ -68,7 +68,7 @@ client {
 ```
 
 ```text
-main.rivet:4:5: error[synced]: `round_left` is synced from the server to every client: a change here would be lost at its next send
+main.av:4:5: error[synced]: `round_left` is synced from the server to every client: a change here would be lost at its next send
   4 |     round_left = 0
     |     ^^^^^^^^^^^^^^
    help: change it on the server, from a server remote
@@ -80,7 +80,7 @@ A client starts with the value as declared, until the server first sends it. So 
 
 What a client remote sends: ints, numbers, strings, bools, Roblox's values, Instances, enums (with values too), and lists, structs and maps of these keyed by strings or enums. An enum is a good fit for a round:
 
-```rivet
+```anvil
 enum Stage {
     Waiting
     Playing(left: int)

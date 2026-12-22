@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from defer.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_pending = setmetatable({}, { __mode = "k" })
+-- Written by Anvil from defer.av at -O1. Edit the Anvil file, not this one.
+local anvil_pending = setmetatable({}, { __mode = "k" })
 
-local function rivet_defer(f: () -> ()): () -> ()
+local function anvil_defer(f: () -> ()): () -> ()
 	local co = coroutine.running()
-	local list = rivet_pending[co]
+	local list = anvil_pending[co]
 
 	if list == nil then
-		rivet_pending[co] = { f }
+		anvil_pending[co] = { f }
 	else
 		table.insert(list, f)
 	end
@@ -17,8 +17,8 @@ local function rivet_defer(f: () -> ()): () -> ()
 	return f
 end
 
-local function rivet_done(f: () -> ())
-	local list = rivet_pending[coroutine.running()]
+local function anvil_done(f: () -> ())
+	local list = anvil_pending[coroutine.running()]
 
 	while true do
 		local g = table.remove(list)
@@ -30,12 +30,12 @@ local function rivet_done(f: () -> ())
 	end
 end
 
-local rivet_err = table.freeze({})
+local anvil_err = table.freeze({})
 
-local function rivet_result_eq(a: any, b: any): boolean
-	local err = type(a) == "table" and a[1] == rivet_err
+local function anvil_result_eq(a: any, b: any): boolean
+	local err = type(a) == "table" and a[1] == anvil_err
 
-	if err ~= (type(b) == "table" and b[1] == rivet_err) then
+	if err ~= (type(b) == "table" and b[1] == anvil_err) then
 		return false
 	end
 
@@ -46,7 +46,7 @@ local function rivet_result_eq(a: any, b: any): boolean
 	return a == b
 end
 
-local function rivet_entity(name: string, keys: { string }): any
+local function anvil_entity(name: string, keys: { string }): any
 	local e: any = { 0, 0, {}, {}, {}, name, keys }
 
 	for _, k in keys do
@@ -56,7 +56,7 @@ local function rivet_entity(name: string, keys: { string }): any
 	return e
 end
 
-local function rivet_remove(e: any, h: number)
+local function anvil_remove(e: any, h: number)
 	local s = h % 16777216
 	local ids = e[5]
 
@@ -74,11 +74,11 @@ local function rivet_remove(e: any, h: number)
 	end
 end
 
-local function rivet_has(e: any, h: number): boolean
+local function anvil_has(e: any, h: number): boolean
 	return e[5][h % 16777216] == h
 end
 
-local function rivet_slot(e: any, h: number, ...): number
+local function anvil_slot(e: any, h: number, ...): number
 	local s = h % 16777216
 
 	if e[5][s] == h then
@@ -88,10 +88,10 @@ local function rivet_slot(e: any, h: number, ...): number
 	error(`this {e[6]} was removed`, 2)
 end
 
-local Mote = rivet_entity("Mote", {"age"})
+local Mote = anvil_entity("Mote", {"age"})
 local Mote_age = Mote.age
 
-local function rivet_add_Mote(v1)
+local function anvil_add_Mote(v1)
 	local free = Mote[3]
 	local s = #free
 
@@ -123,56 +123,56 @@ end
 local function open_shop(stock: number)
 	note("open")
 
-	local _1 = rivet_defer(function()
+	local _1 = anvil_defer(function()
 		note("close")
 	end)
 
 	if stock == 0 then
-		rivet_done(_1)
+		anvil_done(_1)
 		return 0
 	end
 
-	local _2 = rivet_defer(function()
+	local _2 = anvil_defer(function()
 		note("count the till")
 	end)
 
 	local _3 = stock * 2
-	rivet_done(_1)
+	anvil_done(_1)
 	return _3
 end
 
 @native local function first_free(seats: {any})
-	local _4 = rivet_defer(function()
+	local _4 = anvil_defer(function()
 		note("seats checked")
 	end)
 
 	for i: number, taken: boolean in seats do
-		local _5 = rivet_defer(function()
+		local _5 = anvil_defer(function()
 			note(`seat {i} looked at`)
 		end)
 
 		if taken then
-			rivet_done(_5)
+			anvil_done(_5)
 			continue
 		end
 
 		if i > 2 then
-			rivet_done(_5)
+			anvil_done(_5)
 			break
 		end
 
 		local _6 = i
-		rivet_done(_4)
+		anvil_done(_4)
 		return _6
 	end
 
-	rivet_done(_4)
+	anvil_done(_4)
 	return nil
 end
 
 @native local function price(name: string)
 	if name == "" then
-		return {rivet_err, "no name"}
+		return {anvil_err, "no name"}
 	end
 
 	return string.len(name)
@@ -181,7 +181,7 @@ end
 @native local function total(names: {any})
 	local sum: number = 0
 
-	local _7 = rivet_defer(function()
+	local _7 = anvil_defer(function()
 		note(`total so far {sum}`)
 	end)
 
@@ -190,7 +190,7 @@ end
 		local _9 = price(name)
 
 		if type(_9) == "table" then
-			rivet_done(_7)
+			anvil_done(_7)
 			return _9
 		end
 
@@ -198,40 +198,40 @@ end
 	end
 
 	local _10 = sum
-	rivet_done(_7)
+	anvil_done(_7)
 	return _10
 end
 
 local function last(text: string)
 	local shown: string = text
 
-	local _11 = rivet_defer(function()
+	local _11 = anvil_defer(function()
 		shown = "changed after"
 	end)
 
 	local _12 = shown
-	rivet_done(_11)
+	anvil_done(_11)
 	return _12
 end
 
 local function round(players: number)
-	local _13 = rivet_defer(function()
+	local _13 = anvil_defer(function()
 		note("round over")
 	end)
 
 	local leader: string = if players > 1 then "Ava" else nil
 
 	if leader == nil then
-		rivet_done(_13)
+		anvil_done(_13)
 		return
 	end
 
-	local _14 = rivet_defer(function()
+	local _14 = anvil_defer(function()
 		note(leader .. " steps down")
 	end)
 
 	note(leader .. " leads")
-	rivet_done(_13)
+	anvil_done(_13)
 end
 
 @native local function sweep()
@@ -244,33 +244,33 @@ end
 			local mote = _15[_16]
 
 			if mote then
-				local _17 = rivet_defer(function()
-					if Mote_age[rivet_slot(Mote, mote)] > 2 then
-						rivet_remove(Mote, mote)
+				local _17 = anvil_defer(function()
+					if Mote_age[anvil_slot(Mote, mote)] > 2 then
+						anvil_remove(Mote, mote)
 					end
 				end)
 
-				if Mote_age[rivet_slot(Mote, mote)] == 1 then
-					rivet_done(_17)
+				if Mote_age[anvil_slot(Mote, mote)] == 1 then
+					anvil_done(_17)
 					continue
 				end
 
 				if true then
-					local _18 = rivet_defer(function()
-						Mote_age[rivet_slot(Mote, mote)] += 1
+					local _18 = anvil_defer(function()
+						Mote_age[anvil_slot(Mote, mote)] += 1
 					end)
 
 					seen += 1
-					rivet_done(_18)
+					anvil_done(_18)
 				end
 
-				if Mote_age[rivet_slot(Mote, mote)] > 4 then
-					rivet_done(_17)
+				if Mote_age[anvil_slot(Mote, mote)] > 4 then
+					anvil_done(_17)
 					break
 				end
 
-				Mote_age[rivet_slot(Mote, mote)] += 1
-				rivet_done(_17)
+				Mote_age[anvil_slot(Mote, mote)] += 1
+				anvil_done(_17)
 			end
 		end
 	end
@@ -302,7 +302,7 @@ round(2)
 print(#log)
 
 for age = 0, 5 do
-	rivet_add_Mote(age)
+	anvil_add_Mote(age)
 end
 
 print(`seen {sweep()}, {Mote[2]} left`)

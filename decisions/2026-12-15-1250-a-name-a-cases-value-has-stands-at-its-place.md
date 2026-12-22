@@ -18,7 +18,7 @@
            }
 
            -- `Move(to, from)` is an error:
-           main.rivet:8:14: error[values]: `to` stands where `Move` holds `from`: values without names are taken in order, so `to` would be its `from`
+           main.av:8:14: error[values]: `to` stands where `Move` holds `from`: values without names are taken in order, so `to` would be its `from`
               help: write them in order, `Move(from, to)`, or take one by its name, `to: to`
   why:     plan.md's second condensing pass, question 2: one form that means two things. Since PR 169 a
            struct's pattern takes each field by its name, `let Shot(to, from) = shot` reading `shot.to` into

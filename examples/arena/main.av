@@ -1,0 +1,459 @@
+use anvil.note.{tell, note}
+use anvil.hits.{players_near}
+
+let ARENA = 60              -- the arena's radius, in studs
+let WALL = 6
+
+let DUMMY_SPOTS = [
+    Vector3(24, 1, 0),
+    Vector3(-24, 1, 0),
+    Vector3(0, 1, 24),
+    Vector3(0, 1, -24),
+]
+
+let DUMMY_SPEED = 8         -- studs a second
+let DUMMY_SIGHT = 40        -- how far a dummy sees a player
+let DUMMY_REACH = 4
+let DUMMY_HIT = 5
+let DUMMY_SWING = 1.5       -- seconds between a dummy's hits
+let DUMMY_BACK = 6          -- seconds before a defeated dummy comes back
+let SWORD_REACH = 8
+let SWORD_HIT = 25
+let FIREBALL_SPEED = 70
+let FIREBALL_LIFE = 1.5
+let FIREBALL_HIT = 30
+let FIREBALL_SIZE = 3       -- how near a fireball comes to hit
+let HEAL = 35
+
+enum Ability {
+    Sword
+    Fireball
+    Heal
+
+    fn cooldown(self) -> number {
+        match self {
+            Sword => 0.5
+            Fireball => 1.5
+            Heal => 8
+        }
+    }
+}
+
+fn ability_named(name: string) -> Ability? {
+    match name {
+        "Sword" => .Sword
+        "Fireball" => .Fireball
+        "Heal" => .Heal
+        _ => nil
+    }
+}
+
+-- The arena: a round floor, a wall around it, a spawn in the middle.
+Part(
+    Name: "Arena",
+    Shape: .Cylinder,
+    Size: Vector3(1, ARENA * 2, ARENA * 2),
+    CFrame: CFrame(Vector3(0, 0.5, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+    Color: Color3.fromRGB(90, 90, 110),
+    Material: .Slate,
+    Anchored: true,
+    Parent: workspace,
+)
+
+for i in 1..24 {
+    let angle = i * math.pi / 12
+
+    Part(
+        Name: "Wall",
+        Size: Vector3(2, WALL, ARENA * math.pi / 12 + 1),
+        CFrame: CFrame(Vector3(math.cos(angle) * ARENA, 1 + WALL / 2, math.sin(angle) * ARENA))
+            * CFrame.Angles(0, -angle, 0),
+        Color: Color3.fromRGB(60, 60, 75),
+        Material: .Brick,
+        Anchored: true,
+        Parent: workspace,
+    )
+}
+
+SpawnLocation(
+    Size: Vector3(8, 1, 8),
+    Position: Vector3(0, 1.5, 0),
+    Anchored: true,
+    Parent: workspace,
+)
+
+-- The backpack: one tool for each ability, given to every player at each spawn.
+fn give(ability: Ability, handle: Color3) {
+    Tool(Name: "{ability}", CanBeDropped: false, Parent: StarterPack) {
+        Part(
+            Name: "Handle",
+            Size: Vector3(0.6, 0.6, 2),
+            Color: handle,
+            Material: .Neon,
+            CanCollide: false,
+            Massless: true,
+        )
+    }
+}
+
+give(.Sword, Color3.fromRGB(220, 220, 240))
+give(.Fireball, Color3.fromRGB(255, 120, 30))
+give(.Heal, Color3.fromRGB(80, 230, 120))
+
+-- Kills, on the leaderboard; and when each ability is ready again, which the player's screen shows.
+player struct Fighter {
+    @leaderboard
+    kills: int = 0
+
+    ready: [Ability: Moment] = [:]
+}
+
+-- Anything that can be hit: a player's character, or a training dummy.
+struct Body {
+    name: string
+    humanoid: Humanoid
+    root: BasePart
+    player: Player?
+}
+
+struct Dummy {
+    home: Vector3
+    model: Model
+    humanoid: Humanoid
+    root: Part
+    next_swing: number = 0
+}
+
+let dummies: [Dummy] = []
+
+fn body_of(player: Player) -> Body? {
+    let character = player.Character ?? return nil
+    let humanoid = character.Humanoid
+    let root = character.HumanoidRootPart
+
+    if humanoid.Health <= 0 {
+        return nil
+    }
+
+    Body(name: player.Name, humanoid: humanoid, root: root, player: player)
+}
+
+fn bodies() -> [Body] {
+    let found: [Body] = []
+
+    for player in Players.playing {
+        if let body = body_of(player) {
+            found.push(body)
+        }
+    }
+
+    for dummy in dummies {
+        if dummy.humanoid.Health > 0 {
+            found.push(Body(
+                name: "a dummy",
+                humanoid: dummy.humanoid,
+                root: dummy.root,
+                player: nil,
+            ))
+        }
+    }
+
+    found
+}
+
+fn hurt(body: Body, amount: number, by: Player? = nil) {
+    if body.humanoid.Health <= 0 {
+        return
+    }
+
+    body.humanoid.TakeDamage(amount)
+
+    if body.humanoid.Health > 0 {
+        return
+    }
+
+    let killer = by ?? return
+    let fighter = Fighter.of(killer) ?? return
+    fighter.kills += 1
+    tell.all("{killer.Name} defeated {body.name}")
+}
+
+fn flash(at: Vector3, color: Color3, size: number) {
+    let part = Part(
+        Shape: .Ball,
+        Size: Vector3(size, size, size),
+        CFrame: CFrame(at),
+        Color: color,
+        Material: .Neon,
+        Transparency: 0.4,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+
+    after(0.15) {
+        part.Destroy()
+    }
+}
+
+-- Training dummies walk to the nearest player and hit them.
+fn spawn_dummy(home: Vector3) {
+    let model = Model(Name: "Dummy", Parent: workspace) {
+        let head = Part(
+            Name: "Head",
+            Size: Vector3(1.4, 1.4, 1.4),
+            CFrame: CFrame(home + Vector3(0, 4.7, 0)),
+            Color: Color3.fromRGB(230, 200, 150),
+        )
+
+        let root = Part(
+            Name: "HumanoidRootPart",
+            Size: Vector3(2, 4, 1),
+            CFrame: CFrame(home + Vector3(0, 2, 0)),
+            Color: Color3.fromRGB(170, 120, 70),
+            Anchored: true,
+        ) {
+            WeldConstraint(Part0: root, Part1: head)
+        }
+
+        let humanoid = Humanoid(MaxHealth: 60, Health: 60, RequiresNeck: false)
+        model.PrimaryPart = root
+    }
+
+    dummies.push(Dummy(home: home, model: model, humanoid: humanoid, root: root))
+}
+
+for spot in DUMMY_SPOTS {
+    spawn_dummy(spot)
+}
+
+fn step_dummies(now: number, dt: number) {
+    for dummy in dummies {
+        if dummy.humanoid.Health <= 0 {
+            continue
+        }
+
+        let at = dummy.root.Position
+        let near = players_near(at, DUMMY_SIGHT)
+
+        if near.len() == 0 {
+            continue
+        }
+
+        let target = body_of(near[1]) ?? continue
+        let offset = target.root.Position - at
+        let flat = Vector3(offset.X, 0, offset.Z)
+
+        if flat.Magnitude > DUMMY_REACH {
+            let next = at + flat.Unit * math.min(DUMMY_SPEED * dt, flat.Magnitude - DUMMY_REACH)
+            dummy.root.CFrame = CFrame.lookAt(next, next + flat)
+        } else if now >= dummy.next_swing {
+            dummy.next_swing = now + DUMMY_SWING
+            hurt(target, DUMMY_HIT)
+        }
+    }
+}
+
+-- A Humanoid whose root is anchored never dies by itself: a defeated dummy goes, and comes back later.
+fn clear_dummies() {
+    for dummy in dummies {
+        if dummy.humanoid.Health > 0 {
+            continue
+        }
+
+        flash(dummy.root.Position, Color3.fromRGB(120, 120, 120), size: 5)
+        dummy.model.Destroy()
+        let home = dummy.home
+
+        after(DUMMY_BACK) {
+            spawn_dummy(home)
+        }
+    }
+
+    dummies.retain(|dummy| dummy.humanoid.Health > 0)
+}
+
+-- The abilities, on the server: the client asks, the server checks and acts.
+struct Fireball {
+    part: Part
+    position: Vector3
+    velocity: Vector3
+    owner: Player
+    ends: number
+}
+
+let fireballs: [Fireball] = []
+
+fn swing(player: Player, body: Body) {
+    let front = body.root.CFrame.LookVector
+
+    for other in bodies() {
+        if other.humanoid == body.humanoid {
+            continue
+        }
+
+        let offset = other.root.Position - body.root.Position
+
+        if offset.Magnitude <= SWORD_REACH and offset.Unit.Dot(front) > 0.3 {
+            hurt(other, SWORD_HIT, by: player)
+        }
+    }
+
+    flash(body.root.Position + front * 4, Color3.fromRGB(230, 230, 255), size: 4)
+}
+
+fn throw(player: Player, body: Body, at: Vector3) {
+    let from = body.root.Position + Vector3(0, 1, 0)
+    let aim = at - from
+
+    if aim.Magnitude < 0.5 {
+        return
+    }
+
+    let start = from + aim.Unit * 3
+
+    let part = Part(
+        Name: "Fireball",
+        Shape: .Ball,
+        Size: Vector3(1.6, 1.6, 1.6),
+        CFrame: CFrame(start),
+        Color: Color3.fromRGB(255, 120, 30),
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+
+    fireballs.push(Fireball(
+        part: part,
+        position: start,
+        velocity: aim.Unit * FIREBALL_SPEED,
+        owner: player,
+        ends: os.clock() + FIREBALL_LIFE,
+    ))
+}
+
+fn heal(body: Body) {
+    body.humanoid.Health = math.min(body.humanoid.MaxHealth, body.humanoid.Health + HEAL)
+    flash(body.root.Position, Color3.fromRGB(80, 230, 120), size: 6)
+}
+
+fn cast(player: Player, ability: Ability, at: Vector3) {
+    let fighter = Fighter.of(player) ?? return
+    let body = body_of(player) ?? return
+    let now = Moment.now()
+
+    if now < (fighter.ready[ability] ?? now) {
+        return
+    }
+
+    fighter.ready[ability] = now + ability.cooldown()
+
+    match ability {
+        Sword => swing(player, body)
+        Fireball => throw(player, body, at)
+        Heal => heal(body)
+    }
+}
+
+fn step_fireballs(now: number, dt: number) {
+    let targets = bodies()
+
+    for ball in fireballs {
+        ball.position += ball.velocity * dt
+        ball.part.CFrame = CFrame(ball.position)
+
+        for body in targets {
+            if body.player == ball.owner {
+                continue
+            }
+
+            if (body.root.Position - ball.position).Magnitude <= FIREBALL_SIZE {
+                hurt(body, FIREBALL_HIT, by: ball.owner)
+                flash(ball.position, Color3.fromRGB(255, 160, 40), size: 7)
+                ball.ends = 0
+                break
+            }
+        }
+
+        if now >= ball.ends {
+            ball.part.Destroy()
+        }
+    }
+
+    fireballs.retain(|ball| now < ball.ends)
+}
+
+on RunService.Heartbeat |dt| {
+    let now = os.clock()
+    step_dummies(now, dt)
+    step_fireballs(now, dt)
+    clear_dummies()
+}
+
+-- Each player's screen: the cooldowns, and who defeated whom.
+client fn waiting(ability: Ability) -> string {
+    let ready = Fighter.mine.ready[ability] ?? return "{ability} ready"
+    let left = ready - Moment.now()
+    if left <= 0 { "{ability} ready" } else { "{ability} {math.ceil(left)}" }
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Arena", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(
+            Size: UDim2(0, 480, 0, 32),
+            Position: UDim2(0.5, -240, 1, -140),
+            BackgroundTransparency: 0.4,
+            TextScaled: true,
+            Text: "{waiting(.Sword)}    {waiting(.Fireball)}    {waiting(.Heal)}",
+        )
+
+        TextLabel(
+            Size: UDim2(0, 360, 0, 28),
+            Position: UDim2(0.5, -180, 0, 12),
+            BackgroundTransparency: 1,
+            TextScaled: true,
+            TextColor3: Color3.fromRGB(255, 255, 255),
+            TextStrokeTransparency: 0,
+            Text: if note == "" { "Pick a tool with 1, 2 or 3, then click to use it" } else { note },
+        )
+    }
+}
+
+-- A click uses the tool in hand.
+input struct Casting {
+    @keys(.MouseLeftButton, .ButtonR2)
+    @limit(per_second: 6)
+    cast: Aim
+}
+
+on Casting.cast.Pressed |player, aim| {
+    let character = player.Character ?? return
+    let tool = character.FindFirstChildOfClass("Tool") as? Tool ?? return
+    let ability = ability_named(tool.Name) ?? return
+    cast(player, ability, aim.at)
+}
+
+test("a dummy walks to the nearest player it sees, and hits them") {
+    let ana = await join("Ana", at: Vector3(24, 3, 20))
+    let bo = await join("Bo", at: Vector3(24, 3, 35))
+    await task.wait(3)
+    expect(ana.Character!.Humanoid.Health < 100)
+    expect(bo.Character!.Humanoid.Health == 100)
+}
+
+test("a click with the heal in hand heals, then waits for its cooldown") {
+    let ana = await join("Ana", at: Vector3(24, 3, 20))
+    let humanoid = ana.Character!.Humanoid
+    Tool(Name: "Heal", Parent: ana.Character)
+    humanoid.Health = 40
+    press(ana, .MouseLeftButton, at: Vector3(24, 0, 30))
+    expect(humanoid.Health == 40 + HEAL)
+    press(ana, .ButtonR2, at: Vector3(24, 0, 30))
+    expect(humanoid.Health == 40 + HEAL)
+}

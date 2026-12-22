@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Writes what Rivet knows of each language Roblox translates into, from CLDR.
+"""Writes what Anvil knows of each language Roblox translates into, from CLDR.
 
     python3 tools/cldr.py
 
 Reads CLDR 48.0.0 (github.com/unicode-org/cldr-json, the tag below) and writes:
 
-    framework/language.rivet     `Language`, `Plural`, and each language's plural rules, number
-                                 signs, grouping, list words and short ordinals, for rivet.text
+    framework/language.av     `Language`, `Plural`, and each language's plural rules, number
+                                 signs, grouping, list words and short ordinals, for anvil.text
     compiler/src/text/cldr.rs    each language's name, the plural categories a whole count
                                  takes in it, and whether CLDR gives it a short ordinal, for the
                                  checks of a `text` block
@@ -171,8 +171,8 @@ def holds(rule, n):
     return False
 
 
-def rivet_relation(rel, alone):
-    """A relation as a Rivet test; `alone` when nothing is joined to it, so it needs no parentheses."""
+def anvil_relation(rel, alone):
+    """A relation as an Anvil test; `alone` when nothing is joined to it, so it needs no parentheses."""
     op, mod, negated, ranges = rel
     v = f"i % {mod}" if mod else "i"
     tests = []
@@ -194,11 +194,11 @@ def rivet_relation(rel, alone):
     return inner if alone else f"({inner})"
 
 
-def rivet_rule(rule):
+def anvil_rule(rule):
     parts = []
     for ands in rule:
         alone = len(rule) == 1 and len(ands) == 1
-        rs = [rivet_relation(r, alone) for r in ands]
+        rs = [anvil_relation(r, alone) for r in ands]
         parts.append(" and ".join(rs))
     return " or ".join(parts)
 
@@ -261,7 +261,7 @@ def plural_fn(name, doc, table):
             continue
         lines.append(f"        {pat} => {{")
         for j, c in enumerate(cats):
-            cond = rivet_rule(rules[c]) if rules[c] else "true"
+            cond = anvil_rule(rules[c]) if rules[c] else "true"
             word = "if" if j == 0 else "} else if"
             lines.append(f"            {word} {cond} {{")
             lines.append(f"                .{c.capitalize()}")
@@ -295,7 +295,7 @@ def numbers_of(locale):
 
 
 def lists_of(locale):
-    # English lists as en-GB does, "Ana, Bo and Cy", as rivet.text always has; en (US) puts a
+    # English lists as en-GB does, "Ana, Bo and Cy", as anvil.text always has; en (US) puts a
     # comma before "and".
     locale = "en-GB" if locale == "en" else locale
     d = fetch(f"cldr-misc-full/main/{locale}/listPatterns.json")
@@ -303,8 +303,8 @@ def lists_of(locale):
     return p
 
 
-def rivet_string(s):
-    """A Rivet expression for `s`: a string, or a join with utf8.char for spaces that don't show."""
+def anvil_string(s):
+    """An Anvil expression for `s`: a string, or a join with utf8.char for spaces that don't show."""
     parts = []
     buf = ""
     for ch in s:
@@ -396,7 +396,7 @@ def main():
 
     out = [
         f"-- Written by tools/cldr.py from CLDR {TAG} (github.com/unicode-org/cldr-json): change that,",
-        "-- not this. rivet.text reads it.",
+        "-- not this. anvil.text reads it.",
         "",
         "-- The languages Roblox translates a game into, one case each (creator-docs 922ac3d7,",
         "-- production/localization/language-codes.md).",
@@ -451,14 +451,14 @@ def main():
         "decimal_sign",
         ["-- What a language writes between a number's whole part and the rest."],
         "string",
-        [rivet_string(n["decimal"]) for n in numbers],
+        [anvil_string(n["decimal"]) for n in numbers],
     )
     out.append("")
     out += by_value(
         "group_sign",
         ["-- What a language writes between groups of digits."],
         "string",
-        [rivet_string(n["group"]) for n in numbers],
+        [anvil_string(n["group"]) for n in numbers],
     )
     out.append("")
     out += by_value(
@@ -475,21 +475,21 @@ def main():
         "list_two",
         ["-- What a language writes between the two names of a list of two."],
         "string",
-        [rivet_string(l["2"].replace("{0}", "").replace("{1}", "")) for l in lists],
+        [anvil_string(l["2"].replace("{0}", "").replace("{1}", "")) for l in lists],
     )
     out.append("")
     out += by_value(
         "list_more",
         ["-- What a language writes between names of a longer list, all but the last two."],
         "string",
-        [rivet_string(l["middle"].replace("{0}", "").replace("{1}", "")) for l in lists],
+        [anvil_string(l["middle"].replace("{0}", "").replace("{1}", "")) for l in lists],
     )
     out.append("")
     out += by_value(
         "list_last",
         ["-- What a language writes between the last two names of a longer list."],
         "string",
-        [rivet_string(l["end"].replace("{0}", "").replace("{1}", "")) for l in lists],
+        [anvil_string(l["end"].replace("{0}", "").replace("{1}", "")) for l in lists],
     )
     out.append("")
     # Ordinals: a prefix, and a suffix by the place's category.
@@ -517,22 +517,22 @@ def main():
             continue
         prefix, suffixes = o
         if list(suffixes) == ["other"]:
-            out.append(f"        {pat} => ({rivet_string(prefix)}, {rivet_string(suffixes['other'])})")
+            out.append(f"        {pat} => ({anvil_string(prefix)}, {anvil_string(suffixes['other'])})")
             continue
         out.append(f"        {pat} => {{")
         out.append("            let after = match place {")
         for c in CATEGORIES[:-1]:
             if c in suffixes:
-                out.append(f"                {c.capitalize()} => {rivet_string(suffixes[c])}")
-        out.append(f"                _ => {rivet_string(suffixes['other'])}")
+                out.append(f"                {c.capitalize()} => {anvil_string(suffixes[c])}")
+        out.append(f"                _ => {anvil_string(suffixes['other'])}")
         out.append("            }")
         out.append("")
-        out.append(f"            ({rivet_string(prefix)}, after)")
+        out.append(f"            ({anvil_string(prefix)}, after)")
         out.append("        }")
     if none_key not in groups:
         out.append("        _ => nil")
     out += ["    }", "}"]
-    with open(os.path.join(ROOT, "framework", "language.rivet"), "w", encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "framework", "language.av"), "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
 
     # The compiler's table.

@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from inner-waits.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from inner-waits.av at -O1. Edit the Anvil file, not this one.
 @native local function total(gaps: {any})
 	local waited: number = 0
 

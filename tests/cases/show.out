@@ -23,6 +23,6 @@ Ok(3)
 Err("no")
 Ok()
 ["a": [1], "b": []]
-show.rivet:69: attempt to call a nil value
+show.av:69: attempt to call a nil value
 stacktrace:
-show.rivet:69
+show.av:69

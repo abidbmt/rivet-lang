@@ -10,7 +10,7 @@
   why:     pain 48 (research/moves.md, PR 168): one `Sound` is one voice, and Roblox's `Play` starts it
            over, so a swish every 0.3 s of a 0.65 s sound cut the last one off; a swing, steps or shots
            want two at once. By hand, Nevermore's `SoundUtils` and Echo copy the `Sound` each play (20.7,
-           23.9 and 35.3 µs on Roblox). Rivet copies only when the sound still plays: the copy is the
+           23.9 and 35.3 µs on Roblox). Anvil copies only when the sound still plays: the copy is the
            sound as it is now (a speed the game set stays), put beside it, and destroyed on its `Ended`,
            which follows a speed changed mid-way where a timer of its length would not. A play after the
            last has ended is Roblox's `Play`, as before. `Axe.of(axe).swish` is still the first voice;

@@ -90,7 +90,7 @@ local function unlocked(id)
 	local options = Instance.new("DataStoreGetOptions")
 	options.UseCache = false
 	local _, info = store:GetAsync("player_" .. id, options)
-	return info == nil or info:GetMetadata().rivet_lock == nil
+	return info == nil or info:GetMetadata().anvil_lock == nil
 end
 local function texts(root)
 	local out = {}
@@ -323,7 +323,7 @@ print(first)
 print(message)
 local pressed = "Pick.swing.Pressed%(at: Vector3%([^)]*%), part: Workspace%.Quarry%."
 check("a stop in a press's handler is its first line alone", first ~= nil and string.find(first, "\n", 1, true) == nil and string.sub(message, 1, #first + 1) == first .. "\n")
-check("a stop in a press's handler names its Rivet lines, who pressed and at what", string.find(message, "at digging%.rivet:%d+, in strike") ~= nil and string.find(message, "in the `on` at digging%.rivet:%d+, sent by Cy %(9943%): " .. pressed .. "Rock%)\n") ~= nil)
+check("a stop in a press's handler names its Anvil lines, who pressed and at what", string.find(message, "at digging%.av:%d+, in strike") ~= nil and string.find(message, "in the `on` at digging%.av:%d+, sent by Cy %(9943%): " .. pressed .. "Rock%)\n") ~= nil)
 check("and the calls the server heard before it, oldest first", string.find(message, "the last calls the server heard, oldest first:\n", 1, true) ~= nil and string.find(message, "Bo %(9942%): " .. pressed .. "Iron Gate%), ") ~= nil and string.find(message, "Ava %(9941%): " .. pressed .. "Cart%), ") ~= nil and string.find(message, "Ava %(9941%): buy_pick%(%), [%d%.]+ s before\n") ~= nil)
 
 -- The client's screen and billboards.

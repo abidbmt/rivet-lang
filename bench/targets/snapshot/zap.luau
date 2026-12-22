@@ -5,13 +5,13 @@
 --!mount ZapServer=./zap/server.luau
 --!mount ZapClient=./zap/client.luau
 -- One Luau plays both sides here: each of Zap's modules is told it runs on its own side.
-rivet_bench_run_service.IsClient = function() return false end
+anvil_bench_run_service.IsClient = function() return false end
 local Server = require(Packages.ZapServer)
-rivet_bench_run_service.IsClient = function() return true end
-rivet_bench_run_service.IsServer = function() return false end
+anvil_bench_run_service.IsClient = function() return true end
+anvil_bench_run_service.IsServer = function() return false end
 _G.__ZAP = nil
 local Client = require(Packages.ZapClient)
-rivet_bench_run_service.IsServer = function() return true end
+anvil_bench_run_service.IsServer = function() return true end
 local cast = game:GetService("ReplicatedStorage"):WaitForChild("ZAP"):WaitForChild("ZAP_RELIABLE")
 
 local function send(player)

@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from value-structs.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_map_len(map: { [any]: any }): number
+-- Written by Anvil from value-structs.av at -O1. Edit the Anvil file, not this one.
+local function anvil_map_len(map: { [any]: any }): number
 	local n = 0
 
 	for _ in map do
@@ -12,12 +12,12 @@ local function rivet_map_len(map: { [any]: any }): number
 	return n
 end
 
-local rivet_quote
+local anvil_quote
 
 do
 	local escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
 
-	function rivet_quote(text: string): string
+	function anvil_quote(text: string): string
 		local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
 			return escapes[c] or string.format("\\%03d", string.byte(c))
 		end)
@@ -26,14 +26,14 @@ do
 	end
 end
 
-local rivet_value_none = {}
-local rivet_value_weak = {__mode = "v"}
+local anvil_value_none = {}
+local anvil_value_weak = {__mode = "v"}
 
-local rivet_value_up = setmetatable({}, {__mode = "k"})
+local anvil_value_up = setmetatable({}, {__mode = "k"})
 
-local function rivet_value_key(v: any): any
+local function anvil_value_key(v: any): any
 	if v == nil then
-		return rivet_value_none
+		return anvil_value_none
 	end
 
 	local kind = type(v)
@@ -47,23 +47,23 @@ local function rivet_value_key(v: any): any
 	return v
 end
 
-local function rivet_value_find(pool: any, made: any, ...: any): any
+local function anvil_value_find(pool: any, made: any, ...: any): any
 	local n = select("#", ...)
 
 	local row = pool
 
 	for i = 1, n do
-		local key = rivet_value_key((select(i, ...)))
+		local key = anvil_value_key((select(i, ...)))
 
 		local found = row[key]
 
 		if found == nil then
-			found = if i == n then made else setmetatable({}, rivet_value_weak)
+			found = if i == n then made else setmetatable({}, anvil_value_weak)
 
 			row[key] = found
 
 			if row ~= pool then
-				rivet_value_up[found] = row
+				anvil_value_up[found] = row
 			end
 		end
 
@@ -73,74 +73,74 @@ local function rivet_value_find(pool: any, made: any, ...: any): any
 	return row
 end
 
-local rivet_pool_Cell = setmetatable({}, rivet_value_weak)
+local anvil_pool_Cell = setmetatable({}, anvil_value_weak)
 
-local function rivet_make_Cell(v1: any, v2: any): any
-	local row = rivet_pool_Cell[v1]
+local function anvil_make_Cell(v1: any, v2: any): any
+	local row = anvil_pool_Cell[v1]
 	local made = row and row[v2]
 
 	if made == nil then
-		made = rivet_value_find(rivet_pool_Cell, {x = v1, y = v2}, v1, v2)
+		made = anvil_value_find(anvil_pool_Cell, {x = v1, y = v2}, v1, v2)
 	end
 
 	return made
 end
 
-local rivet_pool_Spot = setmetatable({}, rivet_value_weak)
+local anvil_pool_Spot = setmetatable({}, anvil_value_weak)
 
-local function rivet_make_Spot(v1: any, v2: any, v3: any, v4: any, v5: any, v6: any): any
-	local row = rivet_pool_Spot[v1]
+local function anvil_make_Spot(v1: any, v2: any, v3: any, v4: any, v5: any, v6: any): any
+	local row = anvil_pool_Spot[v1]
 	row = row and row[v2]
 	row = row and row[v3]
-	row = row and row[if v4 == nil then rivet_value_none else v4]
+	row = row and row[if v4 == nil then anvil_value_none else v4]
 	row = row and row[v5]
 	local made = row and row[v6]
 
 	if made == nil then
-		made = rivet_value_find(rivet_pool_Spot, {cell = v1, side = v2, name = v3, note = v4, open = v5, height = v6}, v1, v2, v3, v4, v5, v6)
+		made = anvil_value_find(anvil_pool_Spot, {cell = v1, side = v2, name = v3, note = v4, open = v5, height = v6}, v1, v2, v3, v4, v5, v6)
 	end
 
 	return made
 end
 
-local rivet_pool_Label = setmetatable({}, rivet_value_weak)
+local anvil_pool_Label = setmetatable({}, anvil_value_weak)
 
-local function rivet_make_Label(v1: any): any
-	local made = rivet_pool_Label[v1]
+local function anvil_make_Label(v1: any): any
+	local made = anvil_pool_Label[v1]
 
 	if made == nil then
-		made = rivet_value_find(rivet_pool_Label, {text = v1}, v1)
+		made = anvil_value_find(anvil_pool_Label, {text = v1}, v1)
 	end
 
 	return made
 end
 
-local rivet_pool_Pair = setmetatable({}, rivet_value_weak)
+local anvil_pool_Pair = setmetatable({}, anvil_value_weak)
 
-local function rivet_make_Pair(v1: any, v2: any): any
-	local row = rivet_pool_Pair[v1]
+local function anvil_make_Pair(v1: any, v2: any): any
+	local row = anvil_pool_Pair[v1]
 	local made = row and row[v2]
 
 	if made == nil then
-		made = rivet_value_find(rivet_pool_Pair, {left = v1, right = v2}, v1, v2)
+		made = anvil_value_find(anvil_pool_Pair, {left = v1, right = v2}, v1, v2)
 	end
 
 	return made
 end
 
-local Cell_5_5 = rivet_make_Cell(5, 5)
-local Cell_3_0 = rivet_make_Cell(3, 0)
-local rivet_show_Cell, rivet_show_Side, rivet_show_string
+local Cell_5_5 = anvil_make_Cell(5, 5)
+local Cell_3_0 = anvil_make_Cell(3, 0)
+local anvil_show_Cell, anvil_show_Side, anvil_show_string
 
-local function rivet_show_Spot(value: {any})
-	return `Spot(cell: {rivet_show_Cell(value.cell)}, side: {rivet_show_Side(value.side)}, name: {rivet_quote(value.name)}, note: {rivet_show_string(value.note)}, open: {value.open}, height: {value.height})`
+local function anvil_show_Spot(value: {any})
+	return `Spot(cell: {anvil_show_Cell(value.cell)}, side: {anvil_show_Side(value.side)}, name: {anvil_quote(value.name)}, note: {anvil_show_string(value.note)}, open: {value.open}, height: {value.height})`
 end
 
-function rivet_show_Cell(value: {any})
+function anvil_show_Cell(value: {any})
 	return `Cell(x: {value.x}, y: {value.y})`
 end
 
-function rivet_show_Side(value: number)
+function anvil_show_Side(value: number)
 	if value == 0 then
 		return "Red"
 	else
@@ -148,42 +148,42 @@ function rivet_show_Side(value: number)
 	end
 end
 
-function rivet_show_string(value: string?)
-	return if value ~= nil then rivet_quote(value) else "nil"
+function anvil_show_string(value: string?)
+	return if value ~= nil then anvil_quote(value) else "nil"
 end
 
-@native local function rivet_show_list_string(value: {any})
+@native local function anvil_show_list_string(value: {any})
 	local parts: {any} = {}
 
 	for _, item: string in value do
-		table.insert(parts, rivet_quote(item))
+		table.insert(parts, anvil_quote(item))
 	end
 
 	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
 local function Cell_right(self: {any})
-	return rivet_make_Cell(self.x + 1, self.y)
+	return anvil_make_Cell(self.x + 1, self.y)
 end
 
-local a: {any} = rivet_make_Cell(1, 2)
-local b: {any} = rivet_make_Cell(1, 2)
+local a: {any} = anvil_make_Cell(1, 2)
+local b: {any} = anvil_make_Cell(1, 2)
 print(a == b)
-print(a ~= rivet_make_Cell(2, 1))
-print(Cell_right(a) == rivet_make_Cell(2, 2))
-print(rivet_make_Cell(0, -0) == rivet_make_Cell(0, 0))
+print(a ~= anvil_make_Cell(2, 1))
+print(Cell_right(a) == anvil_make_Cell(2, 2))
+print(anvil_make_Cell(0, -0) == anvil_make_Cell(0, 0))
 local owners: {any} = {}
 owners[a] = "Ana"
-owners[rivet_make_Cell(3, 3)] = "Bo"
-owners[rivet_make_Cell(1, 2)] = "Cy"
+owners[anvil_make_Cell(3, 3)] = "Bo"
+owners[anvil_make_Cell(1, 2)] = "Cy"
 print(owners[b] or "nobody")
-print(owners[rivet_make_Cell(9, 9)] or "nobody")
-print(rivet_map_len(owners))
-local seen: {any} = {[a] = true, [b] = true, [rivet_make_Cell(0, 0)] = true}
-print(rivet_map_len(seen))
-print(seen[rivet_make_Cell(0, 0)] ~= nil)
-local path: {any} = {a, rivet_make_Cell(5, 5)}
-print(table.find(path, rivet_make_Cell(5, 5)) ~= nil)
+print(owners[anvil_make_Cell(9, 9)] or "nobody")
+print(anvil_map_len(owners))
+local seen: {any} = {[a] = true, [b] = true, [anvil_make_Cell(0, 0)] = true}
+print(anvil_map_len(seen))
+print(seen[anvil_make_Cell(0, 0)] ~= nil)
+local path: {any} = {a, anvil_make_Cell(5, 5)}
+print(table.find(path, anvil_make_Cell(5, 5)) ~= nil)
 local _2
 local _3 = nil
 
@@ -209,22 +209,22 @@ if _1 == nil then
 end
 
 print(_1)
-local s1: {any} = rivet_make_Spot(a, 0, "spot", nil, true, 0)
-local _4 = rivet_make_Cell(1, 2)
-local s2: {any} = rivet_make_Spot(_4, 0, "spot", nil, true, 0)
+local s1: {any} = anvil_make_Spot(a, 0, "spot", nil, true, 0)
+local _4 = anvil_make_Cell(1, 2)
+local s2: {any} = anvil_make_Spot(_4, 0, "spot", nil, true, 0)
 print(s1 == s2)
-print(s1 == rivet_make_Spot(a, 1, "spot", nil, true, 0))
-print(s1 == rivet_make_Spot(a, 0, "spot", "x", true, 0))
-print(s1 == rivet_make_Spot(a, 0, "spot", nil, false, 0))
-print(s1 == rivet_make_Spot(a, 0, "spot", nil, true, 0.5))
-print(rivet_make_Spot(a, 0, "spot", "", true, 0) == rivet_make_Spot(a, 0, "spot", nil, true, 0))
-print(rivet_show_Spot(s1))
+print(s1 == anvil_make_Spot(a, 1, "spot", nil, true, 0))
+print(s1 == anvil_make_Spot(a, 0, "spot", "x", true, 0))
+print(s1 == anvil_make_Spot(a, 0, "spot", nil, false, 0))
+print(s1 == anvil_make_Spot(a, 0, "spot", nil, true, 0.5))
+print(anvil_make_Spot(a, 0, "spot", "", true, 0) == anvil_make_Spot(a, 0, "spot", nil, true, 0))
+print(anvil_show_Spot(s1))
 
 local function same(one, other)
 	return one == other
 end
 
-print(same(rivet_make_Cell(4, 4), rivet_make_Cell(4, 4)))
+print(same(anvil_make_Cell(4, 4), anvil_make_Cell(4, 4)))
 
 local function Label_name(self: {any})
 	return "<" .. self.text .. ">"
@@ -240,10 +240,10 @@ local function names(items: {any}, T_name)
 	return _5
 end
 
-print(rivet_show_list_string(names({rivet_make_Label("a"), rivet_make_Label("b")}, Label_name)))
-print(rivet_make_Pair("ab", "c") == rivet_make_Pair("a", "bc"))
-print(rivet_make_Pair("ab", "c") == rivet_make_Pair("ab", "c"))
-local at: {any} = rivet_make_Cell(0, 0)
+print(anvil_show_list_string(names({anvil_make_Label("a"), anvil_make_Label("b")}, Label_name)))
+print(anvil_make_Pair("ab", "c") == anvil_make_Pair("a", "bc"))
+print(anvil_make_Pair("ab", "c") == anvil_make_Pair("ab", "c"))
+local at: {any} = anvil_make_Cell(0, 0)
 local steps: number = 0
 
 while at ~= Cell_3_0 do

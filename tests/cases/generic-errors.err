@@ -1,29 +1,29 @@
-generic-errors.rivet:6:5: error[wrong-type]: `+` does not work on T and int
+generic-errors.av:6:5: error[wrong-type]: `+` does not work on T and int
   6 |     x + 1
     |     ^^^^^
-generic-errors.rivet:9:13: error[twice]: `T` is already a type parameter here
+generic-errors.av:9:13: error[twice]: `T` is already a type parameter here
   9 | fn twice[T, T](x: T) -> T {
     |             ^
-generic-errors.rivet:13:9: error[twice]: `Part` is already a type; a type parameter takes a name of its own
+generic-errors.av:13:9: error[twice]: `Part` is already a type; a type parameter takes a name of its own
   13 | fn part[Part](x: Part) -> Part {
      |         ^^^^
-generic-errors.rivet:25:17: error[generic]: `T` is int from an earlier value, and this is string
+generic-errors.av:25:17: error[generic]: `T` is int from an earlier value, and this is string
   25 | let a = pair(1, "x")
      |                 ^^^
-generic-errors.rivet:26:9: error[generic]: `none` can't tell what `T` is here
+generic-errors.av:26:9: error[generic]: `none` can't tell what `T` is here
   26 | let b = none()
      |         ^^^^^^
     help: give a value whose type says, or put the call where its type is known: `let x: [int] = ...`
-generic-errors.rivet:27:9: error[generic]: `first` is generic, so it is called, not held
+generic-errors.av:27:9: error[generic]: `first` is generic, so it is called, not held
   27 | let c = first
      |         ^^^^^
     help: `|x| first(x)` holds a call of it
-generic-errors.rivet:28:14: error[wrong-type]: expected int, and this is nil
+generic-errors.av:28:14: error[wrong-type]: expected int, and this is nil
   28 | let d = pair(nil, 3)
      |              ^^^
-generic-errors.rivet:29:16: error[wrong-type]: expected [int], and this is [number]
+generic-errors.av:29:16: error[wrong-type]: expected [int], and this is [number]
   29 | let e: [int] = pair(1, 2.5)
      |                ^^^^^^^^^^^^
-generic-errors.rivet:31:14: error[generic]: `Priced` is not a trait: a bound names one, as in `[T: Priced]`
+generic-errors.av:31:14: error[generic]: `Priced` is not a trait: a bound names one, as in `[T: Priced]`
   31 | fn priced[T: Priced](x: T) -> T {
      |              ^^^^^^

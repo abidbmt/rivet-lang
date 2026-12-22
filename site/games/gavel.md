@@ -3,9 +3,9 @@
 An auction hall where every screen shows the same lot, bid and clock. Bid with the buttons, against the other collectors and Old Marrow, who bids up to what the curio is worth to him. The lot, the sales and the board are `synced var`s: the server sets them, and every client reads them with no remote written.
 
 ## beside: A lot every screen shows
-rivet: auction.rivet "pub synced var lot = Lot()" to "pub synced var board"
+anvil: auction.av "pub synced var lot = Lot()" to "pub synced var board"
 
-Three lines. Rivet makes a remote for each, sends the value after a change, sends it to each newcomer, and on the client keeps the copy and redraws every label that reads it. By hand, each value needs its remote, a send on join, a client handler, and the labels updated from it.
+Three lines. Anvil makes a remote for each, sends the value after a change, sends it to each newcomer, and on the client keeps the copy and redraws every label that reads it. By hand, each value needs its remote, a send on join, a client handler, and the labels updated from it.
 
 ```luau
 -- ReplicatedStorage/Auction.luau, shared by both sides
@@ -59,7 +59,7 @@ end)
 ```
 
 ## beside: A bid that changes it
-rivet: auction.rivet "fn place(name"
+anvil: auction.av "fn place(name"
 
 A synced value is set like any other. Each change marks it, and it goes out once, at the end of the frame, only if it differs from what was sent. By hand, every place that changes the lot has to remember to send it, and two changes in a row send twice unless the sends are gathered.
 
@@ -92,16 +92,16 @@ end
 ```
 
 ## slip: A client that sets the lot itself
-screen.rivet: `bid(raise)` → `lot.bid += raise`
+screen.av: `bid(raise)` → `lot.bid += raise`
 
 In Luau the client's copy changes, its own screen shows the bid, and nobody else sees it until the server's next send puts it back.
 
 ## slip: A stage the headline forgets
-screen.rivet: `Unsold => "No sale: the {lot.curio.name()} goes back"` → ``
+screen.av: `Unsold => "No sale: the {lot.curio.name()} goes back"` → ``
 
 In Luau an `if` chain over the stage's name falls through, and the headline goes blank when a lot goes unsold.
 
 ## slip: A list of sales with no type
-auction.rivet: `pub synced var sales: [Sale] = []` → `pub synced var sales = []`
+auction.av: `pub synced var sales: [Sale] = []` → `pub synced var sales = []`
 
 In Luau the table holds anything, and a sale missing its price shows `nil` on every screen.

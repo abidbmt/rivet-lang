@@ -1,6 +1,6 @@
 #!/bin/sh
-# Pain 59, signals: every signal library in the collection, by hand two ways and Rivet's `event fn`
-# (events.rivet, at -O1), each a file in events/ (events/ts/ for the roblox-ts ones, compiled by
+# Pain 59, signals: every signal library in the collection, by hand two ways and Anvil's `event fn`
+# (events.av, at -O1), each a file in events/ (events/ts/ for the roblox-ts ones, compiled by
 # roblox-ts 3.0.0), run by events.luau. On Roblox every version runs in one Luau execution task,
 # the versions in turn, so all of a task's times are on one machine; RUNS tasks (10), and each
 # time is the median of the tasks on one server speed (input-merge.py, each version's lines with
@@ -10,19 +10,19 @@ set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
 REPOS=${REPOS:-/tmp/rc/repos}
-T=${TMPDIR:-/tmp}/rivet-bench/events
+T=${TMPDIR:-/tmp}/anvil-bench/events
 RUNS=${RUNS:-10}
 mkdir -p "$T"
 rm -rf "$T/game" "$T/runs" && mkdir -p "$T/game" "$T/runs"
 cp "$here"/events/*.luau "$T/game/"
 
-# Rivet's program, its functions handed to the bench.
-rivet="$root/compiler/target/release/rivet"
+# Anvil's program, its functions handed to the bench.
+anvil="$root/compiler/target/release/anvil"
 (cd "$root/compiler" && cargo build --release -q)
-"$rivet" luau "$here/events.rivet" 2> /dev/null > "$T/rivet-whole.luau"
-fns=$(grep -o '^pub fn [a-z_]*' "$here/events.rivet" | sed 's/^pub fn //' | awk '{ printf "%s%s = %s", (NR > 1 ? ", " : ""), $1, $1 }')
-awk -v r="return { $fns }" '/^return (nil|\{)$/ { print r; exit } { print }' "$T/rivet-whole.luau" > "$T/game/rivet-program.luau"
-grep -q '^return { reset' "$T/game/rivet-program.luau" || { echo "events.sh: Rivet's program did not end in return nil or its module's table"; exit 1; }
+"$anvil" luau "$here/events.av" 2> /dev/null > "$T/anvil-whole.luau"
+fns=$(grep -o '^pub fn [a-z_]*' "$here/events.av" | sed 's/^pub fn //' | awk '{ printf "%s%s = %s", (NR > 1 ? ", " : ""), $1, $1 }')
+awk -v r="return { $fns }" '/^return (nil|\{)$/ { print r; exit } { print }' "$T/anvil-whole.luau" > "$T/game/anvil-program.luau"
+grep -q '^return { reset' "$T/game/anvil-program.luau" || { echo "events.sh: Anvil's program did not end in return nil or its module's table"; exit 1; }
 
 # The roblox-ts versions.
 rm -rf "$T/ts" && cp -r "$here/events/ts" "$T/ts"

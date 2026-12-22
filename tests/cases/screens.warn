@@ -1,28 +1,28 @@
-screens.rivet:34:5: warning: `sign` is never read
+screens.av:34:5: warning: `sign` is never read
   34 | let sign = SurfaceGui(Name: "Sign", Parent: workspace) {
      |     ^^^^
     help: keep the value on a line of its own, without the `let`
-screens.rivet:59:5: warning: `stall` is never read
+screens.av:59:5: warning: `stall` is never read
   59 | let stall = Folder(Name: "Stall", Parent: workspace) {
      |     ^^^^^
     help: keep the value on a line of its own, without the `let`
-screens.rivet:69:18: warning: no client calls the server remote `reprice`
+screens.av:69:18: warning: no client calls the server remote `reprice`
   69 | server remote fn reprice(player: Player, i: int, price: int) {
      |                  ^^^^^^^
     help: call it from a client, or remove it
-screens.rivet:73:18: warning: no client calls the server remote `restock`
+screens.av:73:18: warning: no client calls the server remote `restock`
   73 | server remote fn restock(player: Player, i: int, stock: int) {
      |                  ^^^^^^^
     help: call it from a client, or remove it
-screens.rivet:77:18: warning: no client calls the server remote `reload`
+screens.av:77:18: warning: no client calls the server remote `reload`
   77 | server remote fn reload(player: Player) {
      |                  ^^^^^^
     help: call it from a client, or remove it
-screens.rivet:81:18: warning: no client calls the server remote `add`
+screens.av:81:18: warning: no client calls the server remote `add`
   81 | server remote fn add(player: Player, name: string) {
      |                  ^^^
     help: call it from a client, or remove it
-screens.rivet:85:18: warning: no client calls the server remote `close`
+screens.av:85:18: warning: no client calls the server remote `close`
   85 | server remote fn close(player: Player) {
      |                  ^^^^^
     help: call it from a client, or remove it

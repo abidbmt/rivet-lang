@@ -8,18 +8,18 @@ there: a bottle cap (1 coin), an old coin (5), a silver ring (15), a gold doublo
 pirate crown (120). Too far, and you get a puff of sand. A dug treasure is buried again somewhere
 else 10 seconds later. Coins buy better detectors at the stand's button (60, 200, 600), which hear
 treasure from further off: 22, 32, 44 and 60 studs. Coins, finds and the detector are saved, and the
-finds name your title, from Beachcomber to Pirate's bane. About 740 lines of Rivet, in eight files:
+finds name your title, from Beachcomber to Pirate's bane. About 740 lines of Anvil, in eight files:
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | Finds, what each is worth and how often it is buried, detector ranges and prices, beeps by distance, titles, and four tests off Roblox |
-| [look.rivet](look.rivet) | Colours |
-| [comber.rivet](comber.rivet) | The saved `Comber` with its leaderboard columns, the `Digger` each player is while here, and `upgrade` |
-| [beach.rivet](beach.rivet) | The beach, the sea, dunes, palms, driftwood and the detector stand |
-| [treasure.rivet](treasure.rivet) | What is buried where, `dig`, the chest that rises and opens, and two tests on Roblox |
-| [detector.rivet](detector.rivet) | The detector each new character gets, the beeps, and a test on Roblox |
-| [screen.rivet](screen.rivet) | Each player's screen |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | Finds, what each is worth and how often it is buried, detector ranges and prices, beeps by distance, titles, and four tests off Roblox |
+| [look.av](look.av) | Colours |
+| [comber.av](comber.av) | The saved `Comber` with its leaderboard columns, the `Digger` each player is while here, and `upgrade` |
+| [beach.av](beach.av) | The beach, the sea, dunes, palms, driftwood and the detector stand |
+| [treasure.av](treasure.av) | What is buried where, `dig`, the chest that rises and opens, and two tests on Roblox |
+| [detector.av](detector.av) | The detector each new character gets, the beeps, and a test on Roblox |
+| [screen.av](screen.av) | Each player's screen |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -35,9 +35,9 @@ The pains it removes (plan.md):
 19. **`WaitForChild` can wait forever, and `FindFirstChild` chains need a `nil` check at every step.**
     A character, a player's `Backpack` and `PlayerGui` are Roblox's own children, typed, and what
     may not be there yet is waited for with `await`, which ends if the thing it waits on is
-    destroyed and warns with its Rivet line after 5 seconds:
+    destroyed and warns with its Anvil line after 5 seconds:
 
-```rivet
+```anvil
 on player.CharacterAdded |body| {
     let character = await body as? Character ?? return
     let pack = await player.Backpack ?? return     -- Roblox makes a new one for each character
@@ -46,14 +46,14 @@ on player.CharacterAdded |body| {
 }
 ```
 
-```rivet
+```anvil
 let root = player.Character?.HumanoidRootPart ?? return nil
 ```
 
 17. **A call waits and the world changes.** A wait gives `nil` when what it waits on is destroyed,
     so a chest that sinks before a slow client has its parts ends the wait instead of holding it:
 
-```rivet
+```anvil
 client remote fn unearthed(chest: Model, find: Find) {
     let whole = await chest as? Chest ?? return    -- its parts may reach this client after the model
     whole.Base.Glow.Brightness = 3

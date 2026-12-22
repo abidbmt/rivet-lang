@@ -25,9 +25,9 @@
            RobloxStateMachine and denispionicul's port, Bytebit's roblox-FiniteStateMachine, zyrakia's
            fsm, R-unic's and shrjrd's hierarchical ones, rbxts-xstate, btrees5 and BehaviorTree,
            ModularAI). Those that check a move at all check it as the game runs, in a table or a
-           `CanChangeState` function, and three drop a wrong move without a word; none can say before. Rivet's enum already
+           `CanChangeState` function, and three drop a wrong move without a word; none can say before. Anvil's enum already
            knows every set of its type, so the moves are written on the cases, where a reader looks, and a
-           set is checked where Rivet knows the case: a `match` arm, after a set, an `if` with `==`, a
+           set is checked where Anvil knows the case: a `match` arm, after a set, an `if` with `==`, a
            block tied `until` the place. There a right move costs nothing; elsewhere it is one table read.
            A place nothing is known of may hold any case, so a move every case makes is right and one no
            case makes is an error. Enter and leave hooks, which every library has, are left out: what
@@ -36,4 +36,4 @@
            state there. Input presses and a player's coming in now count as running between steps, as
            remotes do, so a set to an Instance's property no longer forgets the case.
   undo:    hard: the cases of each state machine lose their `->`, compiler/src/goes.rs, the `go` and
-           `went` lines in check.rs, runtime.rs's `rivet_go`
+           `went` lines in check.rs, runtime.rs's `anvil_go`

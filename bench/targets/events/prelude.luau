@@ -7,7 +7,7 @@ end
 
 -- Times a form: `make()` gives an event, `on(event, f)` connects f and gives what `off` takes,
 -- `fire(event, n)` calls every handler. Three handlers listen throughout; each churn connects a
--- fourth, fires once and disconnects it, as Rivet's version does.
+-- fourth, fires once and disconnects it, as Anvil's version does.
 local function run(form: string, make: () -> any, on: (any, (number) -> ()) -> any, off: (any, any) -> (), fire: (any, number) -> ())
 	local a, b, count, heard = 0, 0, 0, 0
 	local event = make()

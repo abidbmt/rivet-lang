@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from for-map.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_map_len(map: { [any]: any }): number
+-- Written by Anvil from for-map.av at -O1. Edit the Anvil file, not this one.
+local function anvil_map_len(map: { [any]: any }): number
 	local n = 0
 
 	for _ in map do
@@ -46,7 +46,7 @@ for id: number, score: number in scores do
 end
 
 print(left)
-print(rivet_map_len(scores))
+print(anvil_map_len(scores))
 local listeners: {any} = {[1] = {name = "a", heard = 0}, [2] = {name = "b", heard = 0}}
 
 for _, l: {any} in listeners do

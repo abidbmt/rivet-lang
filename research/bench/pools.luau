@@ -4,7 +4,7 @@
 -- collector costs.
 -- Parts, on Roblox only: each frame 100 bullets are fired as Parts and the 100 fired 30 frames
 -- before go, so 3,000 are out at once; each frame is timed with the work a pool put off to the end
--- of the frame. Each library is used as its README uses it, beside the same by hand and in Rivet.
+-- of the frame. Each library is used as its README uses it, beside the same by hand and in Anvil.
 -- Built and run by research/bench/pools.sh.
 
 local TS = require(Packages.rbxts_include.RuntimeLib)
@@ -12,7 +12,7 @@ local function rbxts(name, path)
 	local package = Packages.node_modules["@rbxts"][name]
 	return TS.import(Packages, if path then package[path] else package)
 end
-local rivet = require(Packages.RivetPools)
+local anvil = require(Packages.AnvilPools)
 local roblox = not __standin
 
 local LIVE, TURN, LIFE = 10000, 500, 20
@@ -115,23 +115,23 @@ end
 form("by hand: a new table", byHand(false))
 form("by hand: the old table reused", byHand(true))
 
-form("Rivet: a struct in a list", {
+form("Anvil: a struct in a list", {
 	start = function()
-		rivet.start_shots(LIVE)
+		anvil.start_shots(LIVE)
 	end,
 	step = function()
-		rivet.step_shots(DT)
+		anvil.step_shots(DT)
 	end,
-	sum = rivet.sum_shots,
+	sum = anvil.sum_shots,
 })
-form("Rivet: an entity struct", {
+form("Anvil: an entity struct", {
 	start = function()
-		rivet.start_bullets(LIVE)
+		anvil.start_bullets(LIVE)
 	end,
 	step = function()
-		rivet.step_bullets(DT)
+		anvil.step_bullets(DT)
 	end,
-	sum = rivet.sum_bullets,
+	sum = anvil.sum_bullets,
 })
 
 local GoodPool = require(Packages.GoodPool)
@@ -335,12 +335,12 @@ do
 		end,
 	})
 end
-part("Rivet: Part(...) and Destroy", {
+part("Anvil: Part(...) and Destroy", {
 	fire = function(k)
 		local c = spot(k)
-		return rivet.fire(c.X, c.Z, folder)
+		return anvil.fire(c.X, c.Z, folder)
 	end,
-	drop = rivet.drop,
+	drop = anvil.drop,
 })
 
 local PartCache = require(Packages.PartCache)

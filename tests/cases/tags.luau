@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from tags.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread, rivet_ring, rivet_stamp, rivet_said
+-- Written by Anvil from tags.av at -O1. Edit the Anvil file, not this one.
+local anvil_thread, anvil_ring, anvil_stamp, anvil_said
 
 do
-	local map, files, shift = "1 0 433 21 434 22 439 23 440 22 442 26 443 27 445 29 446 30 447 31 448 32 452 37 453 38 454 39 457 42 458 39 460 46 461 47 462 49 465 50 468 53 471 54 474 57 475 58 481 59 482 60 486 63 487 64 490 67 491 68 494 71 495 72 501 73 502 74 503 75 506 78 507 79 510 78 521 0", {"tags.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 433 21 434 22 439 23 440 22 442 26 443 27 445 29 446 30 447 31 448 32 452 37 453 38 454 39 457 42 458 39 460 46 461 47 462 49 465 50 468 53 471 54 474 57 475 58 481 59 482 60 486 63 487 64 490 67 491 68 494 71 495 72 501 73 502 74 503 75 506 78 507 79 510 78 521 0", {"tags.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,15 +88,15 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- The last calls the server heard, for a stop to name. `anvil_stamp` is
 	-- the frame's clock in ms times 4096, and a row holds it plus the
-	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- remote's number. `anvil_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
 	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
 	-- point and part (`a`). An input struct's press, release or change
 	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
-	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+	anvil_said, anvil_stamp = {}, os.clock() * 1000 // 1 * 4096
 
 	do
 		local first = table.create(4, false)
@@ -108,11 +108,11 @@ do
 		end
 
 		row[1] = first
-		rivet_ring = first
+		anvil_ring = first
 	end
 
 	game:GetService("RunService").Heartbeat:Connect(function()
-		rivet_stamp = os.clock() * 1000 // 1 * 4096
+		anvil_stamp = os.clock() * 1000 // 1 * 4096
 	end)
 
 	local function said(v: any, how: any): string
@@ -138,7 +138,7 @@ do
 	-- A call of remote `n` as a stop writes it, from what came with it: the
 	-- player, the call's number when `numbered`, then the values.
 	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
-		local remote = rivet_said[n]
+		local remote = anvil_said[n]
 		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
 		local first = 1
 
@@ -159,7 +159,7 @@ do
 		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -178,7 +178,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -235,7 +235,7 @@ do
 					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
 
-				local rows, row, now = {}, rivet_ring, os.clock()
+				local rows, row, now = {}, anvil_ring, os.clock()
 
 				for _ = 1, 12 do
 					if row[2] then
@@ -263,17 +263,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -303,7 +303,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -313,9 +313,9 @@ if rivet_logs == nil then
 	}
 end
 
-local rivet_tags = game:GetService("CollectionService")
+local anvil_tags = game:GetService("CollectionService")
 
-local function rivet_tag(i: Instance, tag: string, ...: any): any
+local function anvil_tag(i: Instance, tag: string, ...: any): any
 	for k = 1, select("#", ...), 2 do
 		local name, value = select(k, ...)
 		i:SetAttribute(name, value)
@@ -325,7 +325,7 @@ local function rivet_tag(i: Instance, tag: string, ...: any): any
 	return i
 end
 
-local function rivet_as_tag(i: Instance?, tag: string, class: string): any
+local function anvil_as_tag(i: Instance?, tag: string, class: string): any
 	if i ~= nil and i:HasTag(tag) and i:IsA(class) then
 		return i
 	end
@@ -333,10 +333,10 @@ local function rivet_as_tag(i: Instance?, tag: string, class: string): any
 	return nil
 end
 
-local function rivet_tagged(tag: string, class: string): { any }
+local function anvil_tagged(tag: string, class: string): { any }
 	local out = {}
 
-	for _, i in rivet_tags:GetTagged(tag) do
+	for _, i in anvil_tags:GetTagged(tag) do
 		if i:IsA(class) then
 			table.insert(out, i)
 		end
@@ -345,11 +345,11 @@ local function rivet_tagged(tag: string, class: string): { any }
 	return out
 end
 
-local function rivet_tag_signal(tag: string, class: string, added: boolean)
+local function anvil_tag_signal(tag: string, class: string, added: boolean)
 	return {
 		Connect = function(_, f)
 			if not added then
-				return rivet_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
+				return anvil_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
 					if i:IsA(class) then
 						f(i)
 					end
@@ -365,13 +365,13 @@ local function rivet_tag_signal(tag: string, class: string, added: boolean)
 				end
 			end
 
-			local gone = rivet_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
+			local gone = anvil_tags:GetInstanceRemovedSignal(tag):Connect(function(i)
 				seen[i] = nil
 			end)
 
-			local came = rivet_tags:GetInstanceAddedSignal(tag):Connect(run)
+			local came = anvil_tags:GetInstanceAddedSignal(tag):Connect(run)
 
-			for _, i in rivet_tags:GetTagged(tag) do
+			for _, i in anvil_tags:GetTagged(tag) do
 				task.spawn(run, i)
 			end
 
@@ -385,11 +385,11 @@ local function rivet_tag_signal(tag: string, class: string, added: boolean)
 	}
 end
 
-local rivet_names_Ore = {"Stone", "Gold"}
+local anvil_names_Ore = {"Stone", "Gold"}
 
-local function rivet_Rock_ore(i: Instance): any
+local function anvil_Rock_ore(i: Instance): any
 	local v = i:GetAttribute("ore")
-	local c = if type(v) == "string" then table.find(rivet_names_Ore, v) else nil
+	local c = if type(v) == "string" then table.find(anvil_names_Ore, v) else nil
 
 	if c ~= nil then
 		return c - 1
@@ -398,7 +398,7 @@ local function rivet_Rock_ore(i: Instance): any
 	return 0
 end
 
-local function rivet_Rock_hits(i: Instance): any
+local function anvil_Rock_hits(i: Instance): any
 	local v = i:GetAttribute("hits")
 	if v == nil then v = i:GetAttribute("hp") end
 
@@ -409,7 +409,7 @@ local function rivet_Rock_hits(i: Instance): any
 	return 3
 end
 
-local function rivet_Rock_vein(i: Instance): any
+local function anvil_Rock_vein(i: Instance): any
 	local v = i:GetAttribute("vein")
 
 	if typeof(v) == "InstanceHandle" then
@@ -423,12 +423,12 @@ local function rivet_Rock_vein(i: Instance): any
 	return nil
 end
 
-local rivet_remotes = Instance.new("Folder")
-rivet_remotes.Name = "RivetRemotes"
+local anvil_remotes = Instance.new("Folder")
+anvil_remotes.Name = "AnvilRemotes"
 local remote_hit = Instance.new("RemoteEvent")
 remote_hit.Name = "hit"
-remote_hit.Parent = rivet_remotes
-rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+remote_hit.Parent = anvil_remotes
+anvil_remotes.Parent = game:GetService("ReplicatedStorage")
 
 local function make(at: vector)
 	local part = Instance.new("Part")
@@ -436,13 +436,13 @@ local function make(at: vector)
 	part.Position = at
 	part.Anchored = true
 	part.Parent = workspace
-	return rivet_tag(part, "Rock", "ore", rivet_names_Ore[1 + 1], "hits", 5)
+	return anvil_tag(part, "Rock", "ore", anvil_names_Ore[1 + 1], "hits", 5)
 end
 
 local function strike(rock)
-	rock:SetAttribute("hits", rivet_Rock_hits(rock) - 1)
+	rock:SetAttribute("hits", anvil_Rock_hits(rock) - 1)
 
-	if rivet_Rock_hits(rock) <= 0 then
+	if anvil_Rock_hits(rock) <= 0 then
 		rock.Transparency = 0.5
 		rock:SetAttribute("glow", Color3.fromRGB(255, 200, 40))
 		rock:RemoveTag("Rock")
@@ -450,7 +450,7 @@ local function strike(rock)
 end
 
 @native local function first_rock()
-	for _, rock in rivet_tagged("Rock", "BasePart") do
+	for _, rock in anvil_tagged("Rock", "BasePart") do
 		return rock
 	end
 
@@ -459,10 +459,10 @@ end
 
 local function link(rock, next)
 	rock:SetAttribute("vein", next)
-	local vein = rivet_Rock_vein(rock)
+	local vein = anvil_Rock_vein(rock)
 
 	if vein ~= nil then
-		rivet_logs:Output("{rock.Name} runs on to {vein.Name}", { ["rock.Name"] = rock.Name, ["vein.Name"] = vein.Name })
+		anvil_logs:Output("{rock.Name} runs on to {vein.Name}", { ["rock.Name"] = rock.Name, ["vein.Name"] = vein.Name })
 	end
 
 	local _1 = workspace:FindFirstChild("Cart")
@@ -478,21 +478,21 @@ local function worn()
 		return
 	end
 
-	rock:SetAttribute("hits", rivet_Rock_hits(rock) * 2)
+	rock:SetAttribute("hits", anvil_Rock_hits(rock) * 2)
 	local rock_ = make(Vector3.new(0, 0, 0))
-	rock_:SetAttribute("hits", rivet_Rock_hits(rock_) + 1)
+	rock_:SetAttribute("hits", anvil_Rock_hits(rock_) + 1)
 end
 
-rivet_tag_signal("Rock", "BasePart", true):Connect(rivet_thread("`on` at tags.rivet:63", function(rock)
-	print(rock.Name .. " holds " .. (if rivet_Rock_ore(rock) == 1 then "gold" else "stone"))
+anvil_tag_signal("Rock", "BasePart", true):Connect(anvil_thread("`on` at tags.av:63", function(rock)
+	print(rock.Name .. " holds " .. (if anvil_Rock_ore(rock) == 1 then "gold" else "stone"))
 end, true))
 
-rivet_tag_signal("Rock", "BasePart", false):Connect(rivet_thread("`on` at tags.rivet:67", function(rock)
-	print(rivet_Rock_hits(rock))
+anvil_tag_signal("Rock", "BasePart", false):Connect(anvil_thread("`on` at tags.av:67", function(rock)
+	print(anvil_Rock_hits(rock))
 end, true))
 
-workspace.ChildAdded:Connect(rivet_thread("`on` at tags.rivet:71", function(child)
-	local rock = rivet_as_tag(child, "Rock", "BasePart")
+workspace.ChildAdded:Connect(anvil_thread("`on` at tags.av:71", function(child)
+	local rock = anvil_as_tag(child, "Rock", "BasePart")
 
 	if rock == nil then
 		return
@@ -507,15 +507,15 @@ local function hit(player, rock)
 	strike(rock)
 end
 
-remote_hit.OnServerEvent:Connect(rivet_thread("remote `hit`", function(player, rock)
+remote_hit.OnServerEvent:Connect(anvil_thread("remote `hit`", function(player, rock)
 	if not (typeof(rock) == "Instance" and rock:IsA("BasePart") and rock:HasTag("Rock")) then
 		return
 	end
 
-	local rivet_r = rivet_ring
-	rivet_ring, rivet_r[2], rivet_r[3], rivet_r[4] = rivet_r[1], player, rivet_stamp + 1, rock
+	local anvil_r = anvil_ring
+	anvil_ring, anvil_r[2], anvil_r[3], anvil_r[4] = anvil_r[1], player, anvil_stamp + 1, rock
 	hit(player, rock)
 end, true, nil, 1))
 
-rivet_said[1] = {"hit", false, "i"}
+anvil_said[1] = {"hit", false, "i"}
 return nil

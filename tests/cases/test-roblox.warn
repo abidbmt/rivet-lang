@@ -1,4 +1,4 @@
-test-roblox.rivet:44:5: warning: a leaderboard made by hand
+test-roblox.av:44:5: warning: a leaderboard made by hand
   44 |     Folder(Name: "leaderstats", Parent: player) {
      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: write `@leaderboard` before each saved or player struct field it shows; its column follows the field

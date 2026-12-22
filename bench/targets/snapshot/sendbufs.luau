@@ -1,6 +1,6 @@
 -- sendbufs 1.1.3 (wobotomite/sendbufs, MIT): its schemas, written as one message (the remote's id,
 -- then the payload) into a channel's buffer and cut to length, as its server sends them. Its schemas
--- check a buffer's shape as they read, not the values, so the checks Rivet makes are added by hand.
+-- check a buffer's shape as they read, not the values, so the checks Anvil makes are added by hand.
 --!mount sendbufs=wobotomite_sendbufs/src
 local s = require(Packages.sendbufs.features.schema)
 local writer = require(Packages.sendbufs.util.writer)

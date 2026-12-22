@@ -1,6 +1,6 @@
-//! A game that is a place file, read for `rivet convert`: its scripts, each
+//! A game that is a place file, read for `anvil convert`: its scripts, each
 //! by its path as Rojo would lay it out, and everything else it holds, the
-//! world, as the files a Rivet game keeps in `place/`.
+//! world, as the files an Anvil game keeps in `place/`.
 //!
 //! Many Roblox games are only a place file, as Miner's Haven is: a tool like
 //! rbxlx-to-rojo lays its scripts out as files, but leaves out each script
@@ -44,7 +44,7 @@ pub struct Script {
     pub source: String,
 }
 
-/// What a place file holds, for `rivet convert`.
+/// What a place file holds, for `anvil convert`.
 pub struct Read {
     /// Each script whose path names it alone.
     pub scripts: Vec<Script>,
@@ -173,7 +173,7 @@ fn split(mut dom: Dom) -> Read {
 
     // A script taken out that holds something of the world stays in it as a
     // folder of its name, which the script, put back as Luau or written as
-    // Rivet, takes the place of. One holding nothing goes.
+    // Anvil, takes the place of. One holding nothing goes.
     let taken_set: HashSet<usize> = taken.iter().copied().collect();
     let holds_world = |dom: &Dom, i: usize| {
         let mut stack = dom.instances[i].children.clone();

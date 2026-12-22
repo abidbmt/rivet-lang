@@ -2,7 +2,7 @@
 -- 100,000 draws of three kinds through math.random, Roblox's Random and DebugRandom; whether
 -- DebugRandom's saved state gives the same draws after each kind of call; and what bringing a state
 -- back costs after many draws. Recording: 1,000 inputs or remote calls kept by hand, by
--- input-capturer and by Rivet's runtime, and input-capturer's replay of what it kept.
+-- input-capturer and by Anvil's runtime, and input-capturer's replay of what it kept.
 -- Built and run by research/bench/reproduce.sh.
 
 local roblox = not __standin
@@ -66,7 +66,7 @@ else
 				return -5 + math.random() * 10
 			end,
 		}
-	end, "what Rivet games call; it can't be saved")
+	end, "what Anvil games call; it can't be saved")
 	drawsWith("by hand: Random.new(seed)", function()
 		local r = Random.new(42)
 		return {
@@ -223,10 +223,10 @@ do
 end
 
 do
-	-- Rivet's runtime, as compiler/src/runtime.rs writes it for every server remote: the last 12
+	-- Anvil's runtime, as compiler/src/runtime.rs writes it for every server remote: the last 12
 	-- calls, for a stop to name.
 	local heard, at, hearing = {}, 0, setmetatable({}, { __mode = "k" })
-	local function rivet_heard(player, name: string, how: string, ...: any)
+	local function anvil_heard(player, name: string, how: string, ...: any)
 		local call = { os.clock(), player, name, how, table.pack(...) }
 		at = at % 12 + 1
 		heard[at] = call
@@ -235,10 +235,10 @@ do
 	local player = { Name = "Ana", UserId = 1 }
 	local us = timed(20, function()
 		for i = 1, INPUTS do
-			rivet_heard(player, "strike", "in", i, "Rock")
+			anvil_heard(player, "strike", "in", i, "Rock")
 		end
 	end)
-	print(`record | Rivet: the last 12 remote calls a server heard | {string.format("%.3f", us / INPUTS)} µs a call | keeps 12, named in a stop`)
+	print(`record | Anvil: the last 12 remote calls a server heard | {string.format("%.3f", us / INPUTS)} µs a call | keeps 12, named in a stop`)
 end
 
 if roblox then

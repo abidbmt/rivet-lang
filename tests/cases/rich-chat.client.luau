@@ -1,17 +1,17 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from rich-chat.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from rich-chat.av, the client's part, at -O1. Edit the Anvil file, not this one.
 local TextChatService = game:GetService("TextChatService")
 local Players = game:GetService("Players")
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 200 1 202 3 203 4 209 5 212 4 214 8 215 9 221 10 222 11 223 12 224 13 227 16 228 17 229 16 231 20 232 21 233 22 235 23 252 24 255 27 258 0", {"rich-chat.rivet", 0}, debug.info(1, "l") - 10
+	local map, files, shift = "1 0 200 1 202 3 203 4 209 5 212 4 214 8 215 9 221 10 222 11 223 12 224 13 227 16 228 17 229 16 231 20 232 21 233 22 235 23 252 24 255 27 258 0", {"rich-chat.av", 0}, debug.info(1, "l") - 10
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -51,7 +51,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -90,7 +90,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -109,7 +109,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -173,21 +173,21 @@ do
 	end
 end
 
-local rivet_rich
+local anvil_rich
 
 do
 	local escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
 
-	function rivet_rich(text: string): string
+	function anvil_rich(text: string): string
 		return (string.gsub(text, "[&<>\"']", escapes))
 	end
 end
 
-local function rivet_hex(colour: Color3): string
+local function anvil_hex(colour: Color3): string
 	return string.format("#%02x%02x%02x", math.floor(colour.R * 255 + 0.5), math.floor(colour.G * 255 + 0.5), math.floor(colour.B * 255 + 0.5))
 end
 
-local function rivet_child(x: Instance, name: string, class: string): Instance?
+local function anvil_child(x: Instance, name: string, class: string): Instance?
 	local c = x:FindFirstChild(name)
 
 	if c ~= nil and c:IsA(class) then
@@ -218,10 +218,10 @@ local function leveled(name: string, level: number)
 		return
 	end
 
-	local line: string = `<font color="{rivet_hex(GOLD)}"><b>{rivet_rich(name)}</b> has reached Lvl.{level}!</font>`
+	local line: string = `<font color="{anvil_hex(GOLD)}"><b>{anvil_rich(name)}</b> has reached Lvl.{level}!</font>`
 	channel:DisplaySystemMessage(line)
-	channel:DisplaySystemMessage(`<i>{rivet_rich(name)}</i> waves`, "Wave")
-	channel:DisplaySystemMessage(rivet_rich(name))
+	channel:DisplaySystemMessage(`<i>{anvil_rich(name)}</i> waves`, "Wave")
+	channel:DisplaySystemMessage(anvil_rich(name))
 end
 
 local function shown(message)
@@ -229,8 +229,8 @@ local function shown(message)
 end
 
 do
-	TextChatService.MessageReceived:Connect(rivet_thread("`on` at rich-chat.rivet:21", function(message)
-		message.PrefixText = `<font color="{rivet_hex(GOLD)}">[VIP]</font> {message.PrefixText}`
+	TextChatService.MessageReceived:Connect(anvil_thread("`on` at rich-chat.av:21", function(message)
+		message.PrefixText = `<font color="{anvil_hex(GOLD)}">[VIP]</font> {message.PrefixText}`
 
 		do
 			local _2 = Instance.new("TextLabel")
@@ -241,7 +241,7 @@ do
 			local it = Players.LocalPlayer
 
 			if it ~= nil then
-				_3 = rivet_child(it, "PlayerGui", "PlayerGui")
+				_3 = anvil_child(it, "PlayerGui", "PlayerGui")
 			else
 				_3 = nil
 			end

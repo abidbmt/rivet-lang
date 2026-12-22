@@ -1,17 +1,17 @@
-assert-errors.rivet:1:1: error[values]: `assert` takes what must be true, and a message if you like
+assert-errors.av:1:1: error[values]: `assert` takes what must be true, and a message if you like
   1 | assert()
     | ^^^^^^^^
    help: `assert(hp >= 0)` or `assert(hp >= 0, "hp went below 0")`
-assert-errors.rivet:2:8: error[wrong-type]: expected bool, and this is int
+assert-errors.av:2:8: error[wrong-type]: expected bool, and this is int
   2 | assert(1)
     |        ^
-assert-errors.rivet:3:14: error[wrong-type]: expected string, and this is int
+assert-errors.av:3:14: error[wrong-type]: expected string, and this is int
   3 | assert(true, 5)
     |              ^
-assert-errors.rivet:4:1: error[values]: `assert` takes what must be true, and a message if you like
+assert-errors.av:4:1: error[values]: `assert` takes what must be true, and a message if you like
   4 | assert(true, "a", "b")
     | ^^^^^^^^^^^^^^^^^^^^^^
    help: `assert(hp >= 0)` or `assert(hp >= 0, "hp went below 0")`
-assert-errors.rivet:5:9: error[no-member]: `assert` is a built-in function: call it
+assert-errors.av:5:9: error[no-member]: `assert` is a built-in function: call it
   5 | let a = assert
     |         ^^^^^^

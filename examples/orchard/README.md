@@ -7,19 +7,19 @@ into your basket: 4 apples, 3 pears or 2 plums. The tree grows back in 15 second
 for 40 coins, and buys the fruit left over at 2, 3 and 5 coins. Short of one fruit? Buttons on your
 screen offer all you hold of a fruit to the nearest player, at a coin over the stall's price each. They
 see the offer and accept or decline; the fruit and the coins change hands once, or not at all. Coins,
-pies baked and trades are saved, and the pies name your title. About 710 lines of Rivet, in eight
+pies baked and trades are saved, and the pies name your title. About 710 lines of Anvil, in eight
 files:
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | Fruit, prices, crops, pies, baskets, titles, and five tests off Roblox |
-| [look.rivet](look.rivet) | Colors |
-| [grower.rivet](grower.rivet) | The saved `Grower` with its leaderboard columns |
-| [orchard.rivet](orchard.rivet) | The tag structs `Tree` and `Stall`, and the meadow, path, trees and stall |
-| [picking.rivet](picking.rivet) | Picking and selling, one click the server hears, and three tests on Roblox |
-| [trading.rivet](trading.rivet) | Offers between players, and four tests on Roblox with two players |
-| [screen.rivet](screen.rivet) | Each player's screen, the offer panel, and the signs over trees and stall |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | Fruit, prices, crops, pies, baskets, titles, and five tests off Roblox |
+| [look.av](look.av) | Colors |
+| [grower.av](grower.av) | The saved `Grower` with its leaderboard columns |
+| [orchard.av](orchard.av) | The tag structs `Tree` and `Stall`, and the meadow, path, trees and stall |
+| [picking.av](picking.av) | Picking and selling, one click the server hears, and three tests on Roblox |
+| [trading.av](trading.av) | Offers between players, and four tests on Roblox with two players |
+| [screen.av](screen.av) | Each player's screen, the offer panel, and the signs over trees and stall |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -37,7 +37,7 @@ The pains it removes (plan.md):
     Roblox server, from the command line, with test players. No stand-in, no Studio, and the save
     is Roblox's own data store:
 
-```rivet
+```anvil
 test("the stall bakes pies and sells the rest, and the coins are there next visit") {
     let stall = the_stall()!
     let cy = await join("Cy", at: stall.Position + Vector3(0, 0, 6))
@@ -70,7 +70,7 @@ check("with no dust", K.saves[ava].carried == 0)
 29. **Multiplayer bugs are hard to reproduce.** Two players and a third leaving are three lines,
     and each test gets a fresh server, so a bug between players runs the same way every time:
 
-```rivet
+```anvil
 test("a trade moves the fruit and the coins once, however often it is accepted") {
     let ana = await join("Ana")
     let bo = await join("Bo")
@@ -83,8 +83,8 @@ test("a trade moves the fruit and the coins once, however often it is accepted")
 }
 ```
 
-35. **No official build, test or CI command,** in part: `rivet test --roblox` is one command for
-    every test, on and off Roblox, and its report names Rivet lines.
+35. **No official build, test or CI command,** in part: `anvil test --roblox` is one command for
+    every test, on and off Roblox, and its report names Anvil lines.
 
 It also uses what earlier games built: saved structs (21), `@limit` on presses and remotes (16), checked
 values (11), tag structs (26), and the screens that follow a `var` (40).

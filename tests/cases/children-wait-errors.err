@@ -1,16 +1,16 @@
-children-wait-errors.rivet:7:15: error[await]: `Lid` is there already: `as?` found it, so nothing waits for it
+children-wait-errors.av:7:15: error[await]: `Lid` is there already: `as?` found it, so nothing waits for it
   7 |     let lid = await chest.Lid
     |               ^^^^^^^^^^^^^^^
    help: `await x as? T` waits for every child of `T`; `await` before a child marked `?` waits for that one
-children-wait-errors.rivet:8:16: error[await]: `await x as? BasePart` waits for children, and BasePart names none
+children-wait-errors.av:8:16: error[await]: `await x as? BasePart` waits for children, and BasePart names none
   8 |     let same = await part as? BasePart
     |                ^^^^^^^^^^^^^^^^^^^^^^^
    help: a class or a tag never comes later: check it with `as?` alone
-children-wait-errors.rivet:9:16: error[maybe-nil]: `player.Character?.Head` may be nil (BasePart?), so it has no `Position`
+children-wait-errors.av:9:16: error[maybe-nil]: `player.Character?.Head` may be nil (BasePart?), so it has no `Position`
   9 |     let head = player.Character?.Head.Position
     |                ^^^^^^^^^^^^^^^^^^^^^^
    help: read through the nil with `?.`: `player.Character?.Head?.Position`
-children-wait-errors.rivet:10:15: error[maybe-nil]: `player.PlayerGui` may be nil (PlayerGui?), so it has no `Name`
+children-wait-errors.av:10:15: error[maybe-nil]: `player.PlayerGui` may be nil (PlayerGui?), so it has no `Name`
   10 |     let gui = player.PlayerGui.Name
      |               ^^^^^^^^^^^^^^^^
     help: read through the nil with `?.`: `player.PlayerGui?.Name`

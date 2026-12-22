@@ -1,58 +1,58 @@
-main.rivet:8:5: error[text]: a line's name starts with a capital, as a case's does: `Lower`
+main.av:8:5: error[text]: a line's name starts with a capital, as a case's does: `Lower`
   8 |     lower => "x"
     |     ^^^^^
-main.rivet:11:13: error[text]: the Spanish lines `Say` have no line for `Empty`
+main.av:11:13: error[text]: the Spanish lines `Say` have no line for `Empty`
   11 | text Say in Spanish {
      |             ^^^^^^^
     help: every language writes every line its declaration has
-main.rivet:12:39: error[text]: Spanish's plurals aren't the word with `s` added, so `count` takes both words
+main.av:12:39: error[text]: Spanish's plurals aren't the word with `s` added, so `count` takes both words
   12 |     Basket(holds) => "Tu cesta lleva {count(holds, "huevo")}"
      |                                       ^^^^^^^^^^^^^^^^^^^^^
     help: give the word for many too: `count(n, "huevo", "huevos")`
-main.rivet:14:5: error[text]: the Spanish line `Rare` leaves out `odds`
+main.av:14:5: error[text]: the Spanish line `Rare` leaves out `odds`
   14 |     Rare(who, odd) => match plural(odd) {
      |     ^^^^
     help: every language shows every value: `Rare(who, odds) => ...`
-main.rivet:14:15: error[text]: the line `Rare` has no value `odd`
+main.av:14:15: error[text]: the line `Rare` has no value `odd`
   14 |     Rare(who, odd) => match plural(odd) {
      |               ^^^
     help: did you mean `odds`?
-main.rivet:19:5: error[text]: the lines `Say` have no line `Extra`: they are declared in English
+main.av:19:5: error[text]: the lines `Say` have no line `Extra`: they are declared in English
   19 |     Extra => "x"
      |     ^^^^^
     help: declare it with its values' types in English's block first
-main.rivet:23:24: error[text]: Polish counts with `One`, `Few` and `Many`, so `count` can't pick the word
+main.av:23:24: error[text]: Polish counts with `One`, `Few` and `Many`, so `count` can't pick the word
   23 |     Basket(holds) => "{count(holds, "jajko", "jajka")} {ordinal(holds)}"
      |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: write each form: `match plural(n) { ... }`
-main.rivet:23:57: error[text]: CLDR gives Polish no short ordinal, so `ordinal` can't write one
+main.av:23:57: error[text]: CLDR gives Polish no short ordinal, so `ordinal` can't write one
   23 |     Basket(holds) => "{count(holds, "jajko", "jajka")} {ordinal(holds)}"
      |                                                         ^^^^^^^^^^^^^^
     help: write the place as the language does, as in `{n}.`
-main.rivet:24:14: error[rich]: `<b>` is never closed, and Roblox shows every tag of a rich text that leaves one open as written
+main.av:24:14: error[rich]: `<b>` is never closed, and Roblox shows every tag of a rich text that leaves one open as written
   24 |     Empty => "<b>pusty"
      |              ^^^^^^^^^^
     help: close it where it ends: `</b>`
-main.rivet:25:15: error[text]: the Polish line `Rare` never shows `odds`
+main.av:25:15: error[text]: the Polish line `Rare` never shows `odds`
   25 |     Rare(who, odds) => "{who}"
      |               ^^^^
     help: put it in the text, `{odds}`
-main.rivet:28:13: error[text]: the lines `Say` are in Spanish twice
+main.av:28:13: error[text]: the lines `Say` are in Spanish twice
   28 | text Say in Spanish {
      |             ^^^^^^^
     help: write each language's lines in one block
-main.rivet:32:13: error[text]: Rivet has no language `Klingon`
+main.av:32:13: error[text]: Anvil has no language `Klingon`
   32 | text Say in Klingon {
      |             ^^^^^^^
     help: the languages are Roblox's: Albanian, Arabic, Bengali, Bokmal, Bosnian, Bulgarian, Burmese, ChineseSimplified, ChineseTraditional, Croatian, Czech, Danish, Dutch, English, Estonian, Filipino, Finnish, French, Georgian, German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Kazakh, Khmer, Korean, Latvian, Lithuanian, Malay, Polish, Portuguese, Romanian, Russian, Serbian, Sinhala, Slovak, Slovenian, Spanish, Swedish, Thai, Turkish, Ukrainian, Vietnamese
-main.rivet:37:14: error[text]: a line is shown in its reader's language, and `.all` sends every player the same `Say` text
+main.av:37:14: error[text]: a line is shown in its reader's language, and `.all` sends every player the same `Say` text
   37 |     tell.all(Say.Empty)
      |              ^^^^^^^^^
     help: send it to each player: `for player in Players.GetPlayers() { tell(player, line) }`
-main.rivet:38:35: error[text]: a line is shown in its reader's language: name the player it goes to with a `let` first
+main.av:38:35: error[text]: a line is shown in its reader's language: name the player it goes to with a `let` first
   38 |     tell(Players.GetPlayers()[1], Say.Empty)
      |                                   ^^^^^^^^^
     help: `let player = ...`, then `tell(player, line)`
-main.rivet:42:5: error[flow]: `text` goes at the top level of the file
+main.av:42:5: error[flow]: `text` goes at the top level of the file
   42 |     text Inner in English {
      |     ^^^^

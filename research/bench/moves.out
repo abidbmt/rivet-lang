@@ -14,13 +14,13 @@ time | by hand, loaded each swing | a swing | 10.97 us
 time | by hand, loaded each swing | setup and the first swing | 97.00 us
 server | by hand, loaded each swing | runs on the faster servers | 9 of 10
 server | by hand, loaded each swing | the slower servers' times over the faster's | 1.15
-probe | Rivet asset struct | the slash loaded | true, after 0.2 s
-probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
-probe | Rivet asset struct | what Roblox said in 820 swings | none
-probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
-time | Rivet asset struct | a swing | 2.46 us
-time | Rivet asset struct | setup and the first swing | 134.00 us
-server | Rivet asset struct | runs on the faster servers | 10 of 10
+probe | Anvil asset struct | the slash loaded | true, after 0.2 s
+probe | Anvil asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Anvil asset struct | what Roblox said in 820 swings | none
+probe | Anvil asset struct | Animations in the character, besides its Animate script's | 0
+time | Anvil asset struct | a swing | 2.46 us
+time | Anvil asset struct | setup and the first swing | 134.00 us
+server | Anvil asset struct | runs on the faster servers | 10 of 10
 probe | SimpleAnimate | the slash loaded | true, after 0.3 s
 probe | SimpleAnimate | a swing, 0.2 s in | playing 507766388, 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
 probe | SimpleAnimate | what Roblox said in 820 swings | none
@@ -62,13 +62,13 @@ probe | a copy each swing, by hand | what Roblox said | none
 time | a copy each swing, by hand | a swish | 20.69 us
 time | a copy each swing, by hand | setup and the first swish | 176.00 us
 server | a copy each swing, by hand | runs on the faster servers | 10 of 10
-probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
-probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
-probe | Rivet asset struct, a sound | what Roblox said | none
-time | Rivet asset struct, a sound | a swish | 0.57 us
-time | Rivet asset struct, a sound | setup and the first swish | 199.00 us
-server | Rivet asset struct, a sound | runs on the faster servers | 8 of 10
-server | Rivet asset struct, a sound | the slower servers' times over the faster's | 1.35
+probe | Anvil asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Anvil asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Anvil asset struct, a sound | what Roblox said | none
+time | Anvil asset struct, a sound | a swish | 0.57 us
+time | Anvil asset struct, a sound | setup and the first swish | 199.00 us
+server | Anvil asset struct, a sound | runs on the faster servers | 8 of 10
+server | Anvil asset struct, a sound | the slower servers' times over the faster's | 1.35
 probe | Nevermore SoundUtils | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
 probe | Nevermore SoundUtils | Sounds in the place 1.5 s later, after 882 swings | 0
 probe | Nevermore SoundUtils | what Roblox said | none

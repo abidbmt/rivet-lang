@@ -5,8 +5,8 @@ the admin's line | by hand: split, a table of commands, a list of admins | told 
 a stranger's line | by hand: split, a table of commands, a list of admins | told not allowed; the score is 0
 a word for a number | by hand: split, a table of commands, a list of admins | told setscore <home> <away>; the score is 0
 the admin's line, us | by hand: split, a table of commands, a list of admins | 0.33
-loads | Cmdr (evaera) | no: /tmp/rivet-bench/live-commands/all.luau:19274: Types is not a valid member of CmdrClient
-loads | Cmdr (sasial-dev, @rbxts/cmdr) | no: /tmp/rivet-bench/live-commands/all.luau:24651: Types is not a valid member of CmdrClient
+loads | Cmdr (evaera) | no: /tmp/anvil-bench/live-commands/all.luau:19274: Types is not a valid member of CmdrClient
+loads | Cmdr (sasial-dev, @rbxts/cmdr) | no: /tmp/anvil-bench/live-commands/all.luau:24651: Types is not a valid member of CmdrClient
 the admin's line | Centurion | told done; the score is 5
 a stranger's line | Centurion | told Unknown command; the score is 0
 a word for a number | Centurion | told Invalid value for 'home': 'three' is not a number; the score is 0
@@ -21,8 +21,8 @@ a word for a number | command (zyrakia, @rbxts/command) | told 0; the score is 0
 the admin's line, us | command (zyrakia, @rbxts/command) | 27.42
 the admin's line | conch, its language on the client | told ran; the score is 5
 a stranger's line | conch, its language on the client | told ran; the score is 5
-a word for a number | conch, its language on the client | told /tmp/rivet-bench/live-commands/all.luau:45334: attempt to perform arithmetic (add) on string and number at 0:16
-luau /tmp/rivet-bench/live-commands/all.luau:45333; the score is 0
+a word for a number | conch, its language on the client | told /tmp/anvil-bench/live-commands/all.luau:45334: attempt to perform arithmetic (add) on string and number at 0:16
+luau /tmp/anvil-bench/live-commands/all.luau:45333; the score is 0
 the admin's line, us | conch, its language on the client | 165.11
 == native, --codegen -O2
 the admin's line, us | by hand: split, a table of commands, a list of admins | 0.27

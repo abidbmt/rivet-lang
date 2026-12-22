@@ -1048,153 +1048,153 @@ time | Mirror | bid | 20.77 us
 time | Mirror | hammer | 27.08 us
 time | Mirror | idle | 2.85 us
 time | Mirror | sends | 36 a round of four moments, to 9 players
-server | Rivet synced var | a fixed loop | 56.90 us
-weigh | Rivet synced var | open | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | tick | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | bid | 1 | 21 | synced_lot(buffer(10))
-weigh | Rivet synced var | hammer | 2 | 77 | synced_board(buffer(45)); synced_lot(buffer(10))
-weigh | Rivet synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
-weigh | Rivet synced var | a quiet minute | 0 | 0 | nothing
-join | Rivet synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
-join | Rivet synced var | to the others | 0
-time | Rivet synced var | open | 4.55 us
-time | Rivet synced var | tick | 3.77 us
-time | Rivet synced var | bid | 4.18 us
-time | Rivet synced var | hammer | 10.93 us
-time | Rivet synced var | idle | 0.36 us
-time | Rivet synced var | sends | 45 a round of four moments, to 9 players
-server | Rivet synced var | a fixed loop | 58.52 us
-weigh | Rivet synced var | open | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | tick | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | bid | 1 | 21 | synced_lot(buffer(10))
-weigh | Rivet synced var | hammer | 2 | 77 | synced_lot(buffer(10)); synced_board(buffer(45))
-weigh | Rivet synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
-weigh | Rivet synced var | a quiet minute | 0 | 0 | nothing
-join | Rivet synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
-join | Rivet synced var | to the others | 0
-time | Rivet synced var | open | 5.93 us
-time | Rivet synced var | tick | 4.83 us
-time | Rivet synced var | bid | 5.38 us
-time | Rivet synced var | hammer | 13.10 us
-time | Rivet synced var | idle | 0.47 us
-time | Rivet synced var | sends | 45 a round of four moments, to 9 players
-server | Rivet synced var | a fixed loop | 46.45 us
-weigh | Rivet synced var | open | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | tick | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | bid | 1 | 21 | synced_lot(buffer(10))
-weigh | Rivet synced var | hammer | 2 | 77 | synced_lot(buffer(10)); synced_board(buffer(45))
-weigh | Rivet synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
-weigh | Rivet synced var | a quiet minute | 0 | 0 | nothing
-join | Rivet synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
-join | Rivet synced var | to the others | 0
-time | Rivet synced var | open | 4.56 us
-time | Rivet synced var | tick | 3.70 us
-time | Rivet synced var | bid | 4.13 us
-time | Rivet synced var | hammer | 10.20 us
-time | Rivet synced var | idle | 0.32 us
-time | Rivet synced var | sends | 45 a round of four moments, to 9 players
-server | Rivet synced var | a fixed loop | 47.98 us
-weigh | Rivet synced var | open | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | tick | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | bid | 1 | 21 | synced_lot(buffer(10))
-weigh | Rivet synced var | hammer | 2 | 77 | synced_board(buffer(45)); synced_lot(buffer(10))
-weigh | Rivet synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
-weigh | Rivet synced var | a quiet minute | 0 | 0 | nothing
-join | Rivet synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
-join | Rivet synced var | to the others | 0
-time | Rivet synced var | open | 5.03 us
-time | Rivet synced var | tick | 4.21 us
-time | Rivet synced var | bid | 4.61 us
-time | Rivet synced var | hammer | 11.95 us
-time | Rivet synced var | idle | 0.42 us
-time | Rivet synced var | sends | 45 a round of four moments, to 9 players
-server | Rivet synced var | a fixed loop | 56.13 us
-weigh | Rivet synced var | open | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | tick | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | bid | 1 | 21 | synced_lot(buffer(10))
-weigh | Rivet synced var | hammer | 2 | 77 | synced_board(buffer(45)); synced_lot(buffer(10))
-weigh | Rivet synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
-weigh | Rivet synced var | a quiet minute | 0 | 0 | nothing
-join | Rivet synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
-join | Rivet synced var | to the others | 0
-time | Rivet synced var | open | 5.27 us
-time | Rivet synced var | tick | 4.36 us
-time | Rivet synced var | bid | 4.97 us
-time | Rivet synced var | hammer | 12.50 us
-time | Rivet synced var | idle | 0.43 us
-time | Rivet synced var | sends | 45 a round of four moments, to 9 players
-server | Rivet synced var | a fixed loop | 48.51 us
-weigh | Rivet synced var | open | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | tick | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | bid | 1 | 21 | synced_lot(buffer(10))
-weigh | Rivet synced var | hammer | 2 | 77 | synced_board(buffer(45)); synced_lot(buffer(10))
-weigh | Rivet synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
-weigh | Rivet synced var | a quiet minute | 0 | 0 | nothing
-join | Rivet synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
-join | Rivet synced var | to the others | 0
-time | Rivet synced var | open | 4.78 us
-time | Rivet synced var | tick | 4.02 us
-time | Rivet synced var | bid | 4.40 us
-time | Rivet synced var | hammer | 11.49 us
-time | Rivet synced var | idle | 0.40 us
-time | Rivet synced var | sends | 45 a round of four moments, to 9 players
-server | Rivet synced var | a fixed loop | 43.24 us
-weigh | Rivet synced var | open | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | tick | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | bid | 1 | 21 | synced_lot(buffer(10))
-weigh | Rivet synced var | hammer | 2 | 77 | synced_board(buffer(45)); synced_lot(buffer(10))
-weigh | Rivet synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
-weigh | Rivet synced var | a quiet minute | 0 | 0 | nothing
-join | Rivet synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
-join | Rivet synced var | to the others | 0
-time | Rivet synced var | open | 4.41 us
-time | Rivet synced var | tick | 3.76 us
-time | Rivet synced var | bid | 4.17 us
-time | Rivet synced var | hammer | 10.61 us
-time | Rivet synced var | idle | 0.35 us
-time | Rivet synced var | sends | 45 a round of four moments, to 9 players
-server | Rivet synced var | a fixed loop | 48.14 us
-weigh | Rivet synced var | open | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | tick | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | bid | 1 | 21 | synced_lot(buffer(10))
-weigh | Rivet synced var | hammer | 2 | 77 | synced_board(buffer(45)); synced_lot(buffer(10))
-weigh | Rivet synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
-weigh | Rivet synced var | a quiet minute | 0 | 0 | nothing
-join | Rivet synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
-join | Rivet synced var | to the others | 0
-time | Rivet synced var | open | 4.91 us
-time | Rivet synced var | tick | 4.01 us
-time | Rivet synced var | bid | 4.48 us
-time | Rivet synced var | hammer | 11.50 us
-time | Rivet synced var | idle | 0.41 us
-time | Rivet synced var | sends | 45 a round of four moments, to 9 players
-server | Rivet synced var | a fixed loop | 45.04 us
-weigh | Rivet synced var | open | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | tick | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | bid | 1 | 21 | synced_lot(buffer(10))
-weigh | Rivet synced var | hammer | 2 | 77 | synced_board(buffer(45)); synced_lot(buffer(10))
-weigh | Rivet synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
-weigh | Rivet synced var | a quiet minute | 0 | 0 | nothing
-join | Rivet synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
-join | Rivet synced var | to the others | 0
-time | Rivet synced var | open | 4.89 us
-time | Rivet synced var | tick | 4.05 us
-time | Rivet synced var | bid | 4.46 us
-time | Rivet synced var | hammer | 11.35 us
-time | Rivet synced var | idle | 0.40 us
-time | Rivet synced var | sends | 45 a round of four moments, to 9 players
-server | Rivet synced var | a fixed loop | 58.67 us
-weigh | Rivet synced var | open | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | tick | 1 | 17 | synced_lot(buffer(6))
-weigh | Rivet synced var | bid | 1 | 21 | synced_lot(buffer(10))
-weigh | Rivet synced var | hammer | 2 | 77 | synced_board(buffer(45)); synced_lot(buffer(10))
-weigh | Rivet synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
-weigh | Rivet synced var | a quiet minute | 0 | 0 | nothing
-join | Rivet synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
-join | Rivet synced var | to the others | 0
-time | Rivet synced var | open | 4.95 us
-time | Rivet synced var | tick | 4.13 us
-time | Rivet synced var | bid | 4.58 us
-time | Rivet synced var | hammer | 11.62 us
-time | Rivet synced var | idle | 0.40 us
-time | Rivet synced var | sends | 45 a round of four moments, to 9 players
+server | Anvil synced var | a fixed loop | 56.90 us
+weigh | Anvil synced var | open | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | tick | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | bid | 1 | 21 | synced_lot(buffer(10))
+weigh | Anvil synced var | hammer | 2 | 77 | synced_board(buffer(45)); synced_lot(buffer(10))
+weigh | Anvil synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
+weigh | Anvil synced var | a quiet minute | 0 | 0 | nothing
+join | Anvil synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
+join | Anvil synced var | to the others | 0
+time | Anvil synced var | open | 4.55 us
+time | Anvil synced var | tick | 3.77 us
+time | Anvil synced var | bid | 4.18 us
+time | Anvil synced var | hammer | 10.93 us
+time | Anvil synced var | idle | 0.36 us
+time | Anvil synced var | sends | 45 a round of four moments, to 9 players
+server | Anvil synced var | a fixed loop | 58.52 us
+weigh | Anvil synced var | open | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | tick | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | bid | 1 | 21 | synced_lot(buffer(10))
+weigh | Anvil synced var | hammer | 2 | 77 | synced_lot(buffer(10)); synced_board(buffer(45))
+weigh | Anvil synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
+weigh | Anvil synced var | a quiet minute | 0 | 0 | nothing
+join | Anvil synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
+join | Anvil synced var | to the others | 0
+time | Anvil synced var | open | 5.93 us
+time | Anvil synced var | tick | 4.83 us
+time | Anvil synced var | bid | 5.38 us
+time | Anvil synced var | hammer | 13.10 us
+time | Anvil synced var | idle | 0.47 us
+time | Anvil synced var | sends | 45 a round of four moments, to 9 players
+server | Anvil synced var | a fixed loop | 46.45 us
+weigh | Anvil synced var | open | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | tick | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | bid | 1 | 21 | synced_lot(buffer(10))
+weigh | Anvil synced var | hammer | 2 | 77 | synced_lot(buffer(10)); synced_board(buffer(45))
+weigh | Anvil synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
+weigh | Anvil synced var | a quiet minute | 0 | 0 | nothing
+join | Anvil synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
+join | Anvil synced var | to the others | 0
+time | Anvil synced var | open | 4.56 us
+time | Anvil synced var | tick | 3.70 us
+time | Anvil synced var | bid | 4.13 us
+time | Anvil synced var | hammer | 10.20 us
+time | Anvil synced var | idle | 0.32 us
+time | Anvil synced var | sends | 45 a round of four moments, to 9 players
+server | Anvil synced var | a fixed loop | 47.98 us
+weigh | Anvil synced var | open | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | tick | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | bid | 1 | 21 | synced_lot(buffer(10))
+weigh | Anvil synced var | hammer | 2 | 77 | synced_board(buffer(45)); synced_lot(buffer(10))
+weigh | Anvil synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
+weigh | Anvil synced var | a quiet minute | 0 | 0 | nothing
+join | Anvil synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
+join | Anvil synced var | to the others | 0
+time | Anvil synced var | open | 5.03 us
+time | Anvil synced var | tick | 4.21 us
+time | Anvil synced var | bid | 4.61 us
+time | Anvil synced var | hammer | 11.95 us
+time | Anvil synced var | idle | 0.42 us
+time | Anvil synced var | sends | 45 a round of four moments, to 9 players
+server | Anvil synced var | a fixed loop | 56.13 us
+weigh | Anvil synced var | open | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | tick | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | bid | 1 | 21 | synced_lot(buffer(10))
+weigh | Anvil synced var | hammer | 2 | 77 | synced_board(buffer(45)); synced_lot(buffer(10))
+weigh | Anvil synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
+weigh | Anvil synced var | a quiet minute | 0 | 0 | nothing
+join | Anvil synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
+join | Anvil synced var | to the others | 0
+time | Anvil synced var | open | 5.27 us
+time | Anvil synced var | tick | 4.36 us
+time | Anvil synced var | bid | 4.97 us
+time | Anvil synced var | hammer | 12.50 us
+time | Anvil synced var | idle | 0.43 us
+time | Anvil synced var | sends | 45 a round of four moments, to 9 players
+server | Anvil synced var | a fixed loop | 48.51 us
+weigh | Anvil synced var | open | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | tick | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | bid | 1 | 21 | synced_lot(buffer(10))
+weigh | Anvil synced var | hammer | 2 | 77 | synced_board(buffer(45)); synced_lot(buffer(10))
+weigh | Anvil synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
+weigh | Anvil synced var | a quiet minute | 0 | 0 | nothing
+join | Anvil synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
+join | Anvil synced var | to the others | 0
+time | Anvil synced var | open | 4.78 us
+time | Anvil synced var | tick | 4.02 us
+time | Anvil synced var | bid | 4.40 us
+time | Anvil synced var | hammer | 11.49 us
+time | Anvil synced var | idle | 0.40 us
+time | Anvil synced var | sends | 45 a round of four moments, to 9 players
+server | Anvil synced var | a fixed loop | 43.24 us
+weigh | Anvil synced var | open | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | tick | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | bid | 1 | 21 | synced_lot(buffer(10))
+weigh | Anvil synced var | hammer | 2 | 77 | synced_board(buffer(45)); synced_lot(buffer(10))
+weigh | Anvil synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
+weigh | Anvil synced var | a quiet minute | 0 | 0 | nothing
+join | Anvil synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
+join | Anvil synced var | to the others | 0
+time | Anvil synced var | open | 4.41 us
+time | Anvil synced var | tick | 3.76 us
+time | Anvil synced var | bid | 4.17 us
+time | Anvil synced var | hammer | 10.61 us
+time | Anvil synced var | idle | 0.35 us
+time | Anvil synced var | sends | 45 a round of four moments, to 9 players
+server | Anvil synced var | a fixed loop | 48.14 us
+weigh | Anvil synced var | open | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | tick | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | bid | 1 | 21 | synced_lot(buffer(10))
+weigh | Anvil synced var | hammer | 2 | 77 | synced_board(buffer(45)); synced_lot(buffer(10))
+weigh | Anvil synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
+weigh | Anvil synced var | a quiet minute | 0 | 0 | nothing
+join | Anvil synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
+join | Anvil synced var | to the others | 0
+time | Anvil synced var | open | 4.91 us
+time | Anvil synced var | tick | 4.01 us
+time | Anvil synced var | bid | 4.48 us
+time | Anvil synced var | hammer | 11.50 us
+time | Anvil synced var | idle | 0.41 us
+time | Anvil synced var | sends | 45 a round of four moments, to 9 players
+server | Anvil synced var | a fixed loop | 45.04 us
+weigh | Anvil synced var | open | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | tick | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | bid | 1 | 21 | synced_lot(buffer(10))
+weigh | Anvil synced var | hammer | 2 | 77 | synced_board(buffer(45)); synced_lot(buffer(10))
+weigh | Anvil synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
+weigh | Anvil synced var | a quiet minute | 0 | 0 | nothing
+join | Anvil synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
+join | Anvil synced var | to the others | 0
+time | Anvil synced var | open | 4.89 us
+time | Anvil synced var | tick | 4.05 us
+time | Anvil synced var | bid | 4.46 us
+time | Anvil synced var | hammer | 11.35 us
+time | Anvil synced var | idle | 0.40 us
+time | Anvil synced var | sends | 45 a round of four moments, to 9 players
+server | Anvil synced var | a fixed loop | 58.67 us
+weigh | Anvil synced var | open | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | tick | 1 | 17 | synced_lot(buffer(6))
+weigh | Anvil synced var | bid | 1 | 21 | synced_lot(buffer(10))
+weigh | Anvil synced var | hammer | 2 | 77 | synced_board(buffer(45)); synced_lot(buffer(10))
+weigh | Anvil synced var | a lot | 38 | 709 | open, 30 ticks, 5 bids, hammer
+weigh | Anvil synced var | a quiet minute | 0 | 0 | nothing
+join | Anvil synced var | 2 | 77 | 0 | 0 | synced_lot(buffer(10)); synced_board(buffer(45))
+join | Anvil synced var | to the others | 0
+time | Anvil synced var | open | 4.95 us
+time | Anvil synced var | tick | 4.13 us
+time | Anvil synced var | bid | 4.58 us
+time | Anvil synced var | hammer | 11.62 us
+time | Anvil synced var | idle | 0.40 us
+time | Anvil synced var | sends | 45 a round of four moments, to 9 players

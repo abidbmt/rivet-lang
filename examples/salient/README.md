@@ -7,7 +7,7 @@ game hands it the part it built (the flight simulator its aircraft, for one).
 What its makers struggled with is in
 [research/large-games/combined-arms.md](../../research/large-games/combined-arms.md). This list was
 written from what Squad, Arma, Battlefield, Foxhole, Hell Let Loose and Blackhawk Rescue Mission 5
-do, before any Rivet.
+do, before any Anvil.
 
 ## What it does
 
@@ -73,7 +73,7 @@ the owner's test place, which they allowed once, on 2026-12-14.
 
 ## Measured
 
-`rivet test examples/salient --verbose` prints, for the 200-player test, the bytes each player is
+`anvil test examples/salient --verbose` prints, for the 200-player test, the bytes each player is
 sent; with `--roblox`, the server's work a frame on a real server too. Off Roblox, 2026-12-15, the
 middle of the fight with 120 shots a second:
 

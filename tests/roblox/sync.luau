@@ -1,6 +1,6 @@
--- Rivet's Studio plugin, its own code, on a real Roblox server: tests/roblox/sync.py
+-- Anvil's Studio plugin, its own code, on a real Roblox server: tests/roblox/sync.py
 -- puts it in the function below and sends, as the task's binary input, what
--- `rivet dev` sent for five builds of a game and one of Beacons, each beside
+-- `anvil dev` sent for five builds of a game and one of Beacons, each beside
 -- the main.luau and client.luau it built, joined by NUL bytes. Each build goes
 -- into this server's place as the plugin puts it into Studio's, and every
 -- check prints `ok` or `FAIL`. Nothing is saved.
@@ -29,7 +29,7 @@ end
 
 local function clear()
 	for _, parent in { ServerScriptService, StarterPlayer:FindFirstChild("StarterPlayerScripts") } do
-		local old = parent and parent:FindFirstChild("Rivet")
+		local old = parent and parent:FindFirstChild("Anvil")
 		if old then
 			old:Destroy()
 		end
@@ -37,12 +37,12 @@ local function clear()
 end
 
 local function server()
-	return ServerScriptService:FindFirstChild("Rivet")
+	return ServerScriptService:FindFirstChild("Anvil")
 end
 
 local function client()
 	local scripts = StarterPlayer:FindFirstChild("StarterPlayerScripts")
-	return scripts and scripts:FindFirstChild("Rivet")
+	return scripts and scripts:FindFirstChild("Anvil")
 end
 
 -- One build: decoded and applied, with how long each took.
@@ -66,7 +66,7 @@ local state = { sent = {}, seen = {}, kept = {} }
 local _, counts, main, clientText = sync(1, state)
 local folder = server()
 check("the server folder is in", folder ~= nil)
-check("it names its game", folder and folder:GetAttribute("RivetGame") == "kits", tostring(folder and folder:GetAttribute("RivetGame")))
+check("it names its game", folder and folder:GetAttribute("AnvilGame") == "kits", tostring(folder and folder:GetAttribute("AnvilGame")))
 check("main is the build's", folder and folder.main.Source == main)
 check("the client folder is in", client() ~= nil)
 check("client is the build's", client() and client():FindFirstChild("client") and client().client.Source == clientText)
@@ -139,7 +139,7 @@ state.kept["Workspace/Map"] = bytes
 check("and not again", Sync.changes(state, "Workspace/Map", newMap) == nil)
 check("a part is kept by its path", Sync.keyOf(newMap.Floor) == "Workspace/Map/Floor")
 check("a service is not", Sync.keyOf(workspace) == nil)
-check("Rivet's own folder is not", Sync.keyOf(server().main) == nil)
+check("Anvil's own folder is not", Sync.keyOf(server().main) == nil)
 Sync.watch({ owns = {}, whole = {} }, state, function() end)
 newMap:Destroy()
 
@@ -148,7 +148,7 @@ newMap:Destroy()
 local beacons = { sent = {}, seen = {}, kept = {} }
 _, counts, main = sync(16, beacons)
 check("beacons' main is in", server().main.Source == main)
-check("it names beacons", server():GetAttribute("RivetGame") == "beacons")
+check("it names beacons", server():GetAttribute("AnvilGame") == "beacons")
 check("beacons' client is in", client() ~= nil)
 _, counts = sync(16, beacons)
 check("the same build changes nothing", Sync.said(counts) == "nothing changed", Sync.said(counts))

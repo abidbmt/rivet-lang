@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from many-names.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from many-names.av at -O1. Edit the Anvil file, not this one.
 local function f1(x: number)
 	return x + 1
 end

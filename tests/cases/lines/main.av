@@ -1,0 +1,26 @@
+use say.{Say}
+use anvil.language.{Language, language_of_locale}
+
+let lines = [
+    Say.Eggs(n: 1),
+    Say.Eggs(n: 3),
+    Say.Eggs(n: 22),
+    Say.Eggs(n: 25),
+    Say.Eggs(n: 1_000_000),
+    Say.Place(place: 2, name: "<Bo>"),
+    Say.Coins(n: 12_345),
+    Say.Winners(names: ["Ana", "Bo", "Cy"]),
+    Say.Hatched(who: "Ana & Bo"),
+]
+
+for language in [Language.English, .Spanish, .Polish, .Japanese, .French] {
+    print("{language}")
+
+    for line in lines {
+        print(line.text(language))
+    }
+}
+
+for locale in ["en-us", "es-mx", "ES", "pt-br", "zh-tw", "zh-hans-cn", "no", "tl", "xx"] {
+    print("{locale} reads {language_of_locale(locale) ?? .English}")
+}

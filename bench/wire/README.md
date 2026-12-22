@@ -1,9 +1,9 @@
 # Game 7's remotes, packed
 
-`python3 bench/wire/run.py` builds [examples/keep](../../examples/keep/main.rivet) and runs
+`python3 bench/wire/run.py` builds [examples/keep](../../examples/keep/main.av) and runs
 [game7.luau](game7.luau) on real Roblox with the packing and reading the compiler wrote for it:
 the round as it is sent four times a second, the board of eight at a round's end, and a client's
-buy. Each is weighed as a plain table, as Rivet sent it before 2026-12-14, and as the buffer it
+buy. Each is weighed as a plain table, as Anvil sent it before 2026-12-14, and as the buffer it
 packs into, by the model of RemotePacketSizeCounter from
 [bench/targets/snapshot](../targets/snapshot/remote-stand-in.luau) (9 bytes a call, 5 more from a
 client). `--off` runs it on Luau's own runtime instead.

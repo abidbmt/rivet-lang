@@ -4,7 +4,7 @@ The strategy game of plan.md step 22, written, since the collection holds no lic
 
 ## The features
 
-Written before any Rivet, from what Age of Empires 2 and StarCraft 2 do and what Astro Force and Conquest: Napoleonic Wars found on Roblox. Each is done when it plays so on real Roblox.
+Written before any Anvil, from what Age of Empires 2 and StarCraft 2 do and what Astro Force and Conquest: Napoleonic Wars found on Roblox. Each is done when it plays so on real Roblox.
 
 **A match**
 
@@ -58,7 +58,7 @@ Written before any Rivet, from what Age of Empires 2 and StarCraft 2 do and what
 
 ## Playing it
 
-About 6,000 lines of Rivet in 22 files. Every client makes the map from the seed; the server runs the match and sends each player what their side sees.
+About 6,000 lines of Anvil in 22 files. Every client makes the map from the seed; the server runs the match and sends each player what their side sees.
 
 ```sh
 cd compiler
@@ -81,35 +81,35 @@ In the lobby, press Ready; a player alone plays the computer, and more computers
 
 | File | What it holds |
 |---|---|
-| [numbers.rivet](numbers.rivet) | Whole-number space: cells, steps of 1/64 stud, the eight ways, facing, the square root, the dice |
-| [rules.rivet](rules.rivet) | Resources and costs, units, buildings, research, and the blows each deals |
-| [map.rivet](map.rivet) | The map from a seed: land, what is left to gather, what stands where |
-| [state.rivet](state.rivet) | A match: its sides, units, buildings, arrows, and the buckets units are found by |
-| [paths.rivet](paths.rivet) | Flow fields, walked out only as far as a unit needs, at most 4,000 cells a step, and sliding along what blocks |
-| [sight.rivet](sight.rivet) | Fog of war, stamped and unstamped as units move |
-| [units.rivet](units.rivet) | Walking, fighting, arrows, towers, and pushing apart |
-| [work.rivet](work.rivet) | Gathering, carrying, building, farming |
-| [halls.rivet](halls.rivet) | Placing, finishing and razing buildings; queues and research |
-| [orders.rivet](orders.rivet) | The commands a side gives, checked, logged with their step, and carried out |
-| [computer.rivet](computer.rivet) | The computer side, through the same commands |
-| [step.rivet](step.rivet) | One step, the check number, a match of computers, and a replay |
-| [record.rivet](record.rivet) | Each player's saved record and rating |
-| [play.rivet](play.rivet) | The lobby, the match on the server, its end and records |
-| [wire.rivet](wire.rivet) | What each player is told: the units and buildings their side sees that changed |
-| [show.rivet](show.rivet) | The client's world: the map, fog, units and buildings drawn between steps |
-| [view.rivet](view.rivet) | The camera |
-| [controls.rivet](controls.rivet) | Selecting, ordering, placing, and the panel's acts |
-| [screen.rivet](screen.rivet) | The lobby, the top bar, the minimap, the panel, the end |
-| [look.rivet](look.rivet) | Colors, sizes and materials |
-| [scale.rivet](scale.rivet) | Eight armies of 200 at war: the step's bench, and each player's bytes |
-| [main.rivet](main.rivet) | Players coming and going, and the lobby's clock |
+| [numbers.av](numbers.av) | Whole-number space: cells, steps of 1/64 stud, the eight ways, facing, the square root, the dice |
+| [rules.av](rules.av) | Resources and costs, units, buildings, research, and the blows each deals |
+| [map.av](map.av) | The map from a seed: land, what is left to gather, what stands where |
+| [state.av](state.av) | A match: its sides, units, buildings, arrows, and the buckets units are found by |
+| [paths.av](paths.av) | Flow fields, walked out only as far as a unit needs, at most 4,000 cells a step, and sliding along what blocks |
+| [sight.av](sight.av) | Fog of war, stamped and unstamped as units move |
+| [units.av](units.av) | Walking, fighting, arrows, towers, and pushing apart |
+| [work.av](work.av) | Gathering, carrying, building, farming |
+| [halls.av](halls.av) | Placing, finishing and razing buildings; queues and research |
+| [orders.av](orders.av) | The commands a side gives, checked, logged with their step, and carried out |
+| [computer.av](computer.av) | The computer side, through the same commands |
+| [step.av](step.av) | One step, the check number, a match of computers, and a replay |
+| [record.av](record.av) | Each player's saved record and rating |
+| [play.av](play.av) | The lobby, the match on the server, its end and records |
+| [wire.av](wire.av) | What each player is told: the units and buildings their side sees that changed |
+| [show.av](show.av) | The client's world: the map, fog, units and buildings drawn between steps |
+| [view.av](view.av) | The camera |
+| [controls.av](controls.av) | Selecting, ordering, placing, and the panel's acts |
+| [screen.av](screen.av) | The lobby, the top bar, the minimap, the panel, the end |
+| [look.av](look.av) | Colors, sizes and materials |
+| [scale.av](scale.av) | Eight armies of 200 at war: the step's bench, and each player's bytes |
+| [main.av](main.av) | Players coming and going, and the lobby's clock |
 
 ## The pains it removes
 
-73. **Each player is sent only what they may see,** and 74, **only what changed.** Not yet a form: `unit_news` in wire.rivet keeps what each player was told and compares, as Astro Force does by hand. What Rivet does give: the lists of structs go packed by shape, each field in the bytes its bounds need, with no table per unit.
-75. **A simulation that comes out the same everywhere.** Ints are exact in Rivet and every optimization level keeps results (limit 1), so a match played from its seed and commands gives one check number off Roblox, on a real server, interpreted and native. The tests hold it to that.
+73. **Each player is sent only what they may see,** and 74, **only what changed.** Not yet a form: `unit_news` in wire.av keeps what each player was told and compares, as Astro Force does by hand. What Anvil does give: the lists of structs go packed by shape, each field in the bytes its bounds need, with no table per unit.
+75. **A simulation that comes out the same everywhere.** Ints are exact in Anvil and every optimization level keeps results (limit 1), so a match played from its seed and commands gives one check number off Roblox, on a real server, interpreted and native. The tests hold it to that.
 13. **Sending less by hand.** `see_units(player, gone, fresh, moved)` is a call; the compiler packs it.
-16. **Rate limits and checks.** `@limit(per_second: 30, units: 200)` on `command`, and every command is checked against the side's own units and buildings in orders.rivet.
+16. **Rate limits and checks.** `@limit(per_second: 30, units: 200)` on `command`, and every command is checked against the side's own units and buildings in orders.av.
 41. **Every device.** One `input struct` gives keyboard, gamepad and touch their bindings: `@keys(.MouseLeftButton, .ButtonA, touch: "Select") pick: Aim`.
 50. **NPCs at scale.** 1,600 units with no Humanoid and no part on the server: data in an `entity struct`, parts only on clients.
 57. **What a client gets.** A client never hears of a unit its side can't see, so a cheat can't show it.
@@ -119,20 +119,20 @@ In the lobby, press Ready; a player alone plays the computer, and more computers
 
 Measured on 2026-12-15, in this container (Luau 0.750), off Roblox unless said.
 
-| What | Rivet | Careful Luau by hand |
+| What | Anvil | Careful Luau by hand |
 |---|---|---|
-| A step of 1,600 units at war (`rivet bench`) | 15 ms native, 21 interpreted | about 4.0 ms (see below) |
+| A step of 1,600 units at war (`anvil bench`) | 15 ms native, 21 interpreted | about 4.0 ms (see below) |
 | A step of a match of eight computers, 10 minutes | 0.25 ms on average, 2.5 at most, native; 0.5 and 7.4 interpreted | |
 | Bytes each player gets a second, 8 players, 1,600 units at war | 13,413 | 15,445 |
-| `rivet build` | 0.25 s | |
-| `rivet check` | 0.06 s | |
+| `anvil build` | 0.25 s | |
+| `anvil check` | 0.06 s | |
 | Editor: a file opened to its errors / an edit to its errors / completion / hover | 59 / 36 / 17 / 0 ms | |
 
-The step is not yet within a server's frame. A profile (`rivet profile`) puts 76% of it in pushing apart, and two thirds of that in `rivet_slot`, the check that an entity was not removed, which the compiler calls on every read of an entity's field in a list (`Unit_x[rivet_slot(Unit, unit)]`). The same Luau with that check taken out runs a step in 4.0 ms native instead of 14.0: the compiler has to look an entity up once where nothing can remove it. A careful hand writer packs facing and act into one byte, 8 bytes a moving unit; Rivet packs x, z, facing, health and act as one number of 5 bytes, 7 with the id.
+The step is not yet within a server's frame. A profile (`anvil profile`) puts 76% of it in pushing apart, and two thirds of that in `anvil_slot`, the check that an entity was not removed, which the compiler calls on every read of an entity's field in a list (`Unit_x[anvil_slot(Unit, unit)]`). The same Luau with that check taken out runs a step in 4.0 ms native instead of 14.0: the compiler has to look an entity up once where nothing can remove it. A careful hand writer packs facing and act into one byte, 8 bytes a moving unit; Anvil packs x, z, facing, health and act as one number of 5 bytes, 7 with the id.
 
-The bytes are counted by the packing the compiler writes for `see_units` (scale.rivet), at 9 bytes a call, before Roblox's own compression.
+The bytes are counted by the packing the compiler writes for `see_units` (scale.av), at 9 bytes a call, before Roblox's own compression.
 
-## What it found in Rivet
+## What it found in Anvil
 
 - A remote field built by a function, `x: quarter(unit.x)`, took a varint, and an `entity struct`'s field of the same name, `unit.act = STILL`, made every struct's `act` unknown. Both fixed here (compiler/src/ranges.rs): a call gives the bounds of what its function gives, and an entity's field is its own.
 - Entities in a plain list (`m.buckets[b]`) are checked at every field read; see Numbers.

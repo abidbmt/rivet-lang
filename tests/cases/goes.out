@@ -3,4 +3,4 @@ Hall: locked with key 7
 the porch door is still shut
 Hall: shut
 knocking at a locked door
-error: goes.rivet:17: house.door can't go from Locked to Open: Locked goes to Shut
+error: goes.av:17: house.door can't go from Locked to Open: Locked goes to Shut

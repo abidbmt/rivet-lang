@@ -1,4 +1,4 @@
-//! Open Cloud, for `rivet publish` and `rivet errors`.
+//! Open Cloud, for `anvil publish` and `anvil errors`.
 //!
 //! Rust's standard library has no HTTPS, and the compiler has no
 //! dependencies, so requests go through the system's `curl`, which Windows
@@ -6,7 +6,7 @@
 //! from `$ROBLOX_API_KEY` and reaches curl through its standard input, never
 //! its command line, so other programs can't read it from the process list.
 //! Where the network adds the key to every request itself, as the cloud
-//! environment does, the variable can be left unset. `$RIVET_CLOUD` points
+//! environment does, the variable can be left unset. `$ANVIL_CLOUD` points
 //! every request at another address, for the tests' stand-in server.
 //!
 //! API references, read 2026-12-14:
@@ -19,9 +19,9 @@ use std::process::{Command, Stdio};
 
 use crate::json::Json;
 
-/// Where Open Cloud is: `$RIVET_CLOUD`, or Roblox's own address.
+/// Where Open Cloud is: `$ANVIL_CLOUD`, or Roblox's own address.
 pub fn base() -> String {
-    std::env::var("RIVET_CLOUD")
+    std::env::var("ANVIL_CLOUD")
         .ok()
         .filter(|b| !b.is_empty())
         .unwrap_or_else(|| "https://apis.roblox.com".into())
@@ -66,7 +66,7 @@ impl Temp {
         use std::sync::atomic::{AtomicUsize, Ordering};
         static N: AtomicUsize = AtomicUsize::new(0);
         let n = N.fetch_add(1, Ordering::Relaxed);
-        Temp(std::env::temp_dir().join(format!("rivet-{}-{n}-{what}", std::process::id())))
+        Temp(std::env::temp_dir().join(format!("anvil-{}-{n}-{what}", std::process::id())))
     }
 }
 
@@ -200,7 +200,7 @@ fn send_opts(
         .stderr(Stdio::piped());
     let mut child = cmd
         .spawn()
-        .map_err(|e| format!("could not run curl, which Rivet sends requests with: {e}"))?;
+        .map_err(|e| format!("could not run curl, which Anvil sends requests with: {e}"))?;
     child
         .stdin
         .take()

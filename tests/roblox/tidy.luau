@@ -1,4 +1,4 @@
--- Tidy, a Studio plugin written in Rivet, on a real Roblox server. A server
+-- Tidy, a Studio plugin written in Anvil, on a real Roblox server. A server
 -- isn't Studio: Selection, ChangeHistoryService and `plugin` need Studio's
 -- plugin capability there, so this file stands in for the three, and the
 -- plugin's own Luau runs as Studio runs it, with real parts in the Workspace.

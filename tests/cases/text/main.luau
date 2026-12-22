@@ -1,18 +1,18 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from main.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_logs = nil
+-- Written by Anvil from main.av at -O1. Edit the Anvil file, not this one.
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -42,7 +42,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -52,11 +52,11 @@ if rivet_logs == nil then
 	}
 end
 
-local function rivet_whole(f: string, ...): never
+local function anvil_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
 
-local function rivet_sub_list(list: { any }, a: number, b: number): { any }
+local function anvil_sub_list(list: { any }, a: number, b: number): { any }
 	if b < a then
 		return {}
 	end
@@ -68,7 +68,7 @@ local function rivet_sub_list(list: { any }, a: number, b: number): { any }
 	return table.move(list, a, b, 1, table.create(b - a + 1))
 end
 
-local function rivet_tuple(n: number, ...): { any }?
+local function anvil_tuple(n: number, ...): { any }?
 	if select("#", ...) < n then
 		return nil
 	end
@@ -631,7 +631,7 @@ local function grouped(n: number, places: number, language: number)
 	end
 
 	local text: string = string.format(`%.{places}f`, math.abs(n))
-	local _1 = rivet_tuple(2, string.match(text, "^(%d+)(.*)$")) or {text, ""}
+	local _1 = anvil_tuple(2, string.match(text, "^(%d+)(.*)$")) or {text, ""}
 	local whole: string, part: string = _1[1], _1[2]
 	local sign: string = if n < 0 and string.match(text, "[1-9]") ~= nil then "-" else ""
 	local fraction: string = if part == "" then "" else decimal_sign(language) .. string.sub(part, 2)
@@ -644,7 +644,7 @@ end
 	end
 
 	local _2 = math.floor(math.abs(n))
-	if _2 * 0 ~= 0 then rivet_whole("math.floor") end
+	if _2 * 0 ~= 0 then anvil_whole("math.floor") end
 	local digits: string = string.format("%.0f", _2)
 	local sign: string = if n <= -1 then "-" else ""
 	local size: number = string.len(digits)
@@ -680,7 +680,7 @@ end
 
 local function ordinal(n: number, language: number)
 	local number: string = grouped(n, 0, language)
-	local _3 = rivet_tuple(2, ordinal_parts(ordinal_plural_of(n, language), language)) or {"", ""}
+	local _3 = anvil_tuple(2, ordinal_parts(ordinal_plural_of(n, language), language)) or {"", ""}
 	local before: string, after: string = _3[1], _3[2]
 	return before .. number .. after
 end
@@ -700,7 +700,7 @@ local function listed(names: {any}, language: number)
 		return names[1] .. list_two(language) .. names[2]
 	end
 
-	return table.concat(rivet_sub_list(names, 1, names_len - 1), list_more(language)) .. list_last(language) .. names[names_len]
+	return table.concat(anvil_sub_list(names, 1, names_len - 1), list_more(language)) .. list_last(language) .. names[names_len]
 end
 
 local function language_of(player)
@@ -708,7 +708,7 @@ local function language_of(player)
 end
 
 for _, n: number in {0, 999, 1000, 1234, 12500, 999999, 1234567, 45600000, 789000000000, -1500} do
-	rivet_logs:Output("{grouped(n)} is {short(n)}", { ["grouped(n)"] = grouped(n, 0, 13), ["short(n)"] = short(n, 13) })
+	anvil_logs:Output("{grouped(n)} is {short(n)}", { ["grouped(n)"] = grouped(n, 0, 13), ["short(n)"] = short(n, 13) })
 end
 
 print(short(1e40, 13))

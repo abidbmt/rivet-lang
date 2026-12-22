@@ -1,6 +1,6 @@
 -- Pancakes 1.1 (DarkGamerRoblox/Pancakes, MIT): an explicit schema, written as a schema array (a
 -- count, then the records) and read back. Pancakes checks a buffer's shape as it reads, not the
--- values a client sends, so the checks Rivet makes are added here by hand.
+-- values a client sends, so the checks Anvil makes are added here by hand.
 --!mount Pancakes=DarkGamerRoblox_Pancakes/src
 local Pancakes = require(Packages.Pancakes)
 local F = Pancakes.Field

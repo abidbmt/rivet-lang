@@ -1,6 +1,6 @@
 snapshot: Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
 == off Roblox, interpreted, -O2
-rivet                         7.988 us a snapshot   (9 runs: 13.687, 7.988, 7.459, 9.071, 8.016, 8.12, 7.442, 7.484, 7.862)
+anvil                         7.988 us a snapshot   (9 runs: 13.687, 7.988, 7.459, 9.071, 8.016, 8.12, 7.442, 7.484, 7.862)
 bitbuffer                   137.649 us a snapshot   (9 runs: 147.264, 138.377, 130.411, 143.852, 131.819, 132.003, 143.503, 131.604, 137.649)
 blink                        52.431 us a snapshot   (9 runs: 50.331, 81.207, 50.225, 52.471, 53.274, 48.017, 52.431, 50.222, 54.116)
 bufferizer                   86.280 us a snapshot   (9 runs: 114.73, 93.994, 98.796, 84.362, 92.866, 82.512, 85.06, 86.28, 84.915)
@@ -28,9 +28,9 @@ yetanothernet               846.815 us a snapshot   (9 runs: 901.557, 866.696, 8
 zap                          78.976 us a snapshot   (9 runs: 81.926, 81.239, 80.449, 74.316, 76.417, 78.976, 73.965, 76.512, 84.47)
 zucchini                    181.290 us a snapshot   (9 runs: 173.071, 182.804, 178.351, 181.29, 183.665, 197.846, 174.062, 194.898, 177.899)
 !! the forms differ in what they hold after:
-   rivet, bitbuffer, blink, bufferizer, bytenet, bytenet-fixed, bytenet-max, lux, lync, msgpack, netray, netweave, pack, pact, pancakes, satset, scrivener, sendbufs, sera, squash, target, voidsentry-ultimate, warp, yetanothernet, zap, zucchini: seen 4340910522, spot -980000, attacking 35000
+   anvil, bitbuffer, blink, bufferizer, bytenet, bytenet-fixed, bytenet-max, lux, lync, msgpack, netray, netweave, pack, pact, pancakes, satset, scrivener, sendbufs, sera, squash, target, voidsentry-ultimate, warp, yetanothernet, zap, zucchini: seen 4340910522, spot -980000, attacking 35000
    luau-struct: seen 10721722, spot -980000, attacking 35000
-rivet                         0.841 us a cast   (9 runs: 1.404, 0.845, 0.778, 0.984, 0.832, 0.841, 0.842, 0.786, 0.835)
+anvil                         0.841 us a cast   (9 runs: 1.404, 0.845, 0.778, 0.984, 0.832, 0.841, 0.842, 0.786, 0.835)
 bitbuffer                     1.392 us a cast   (9 runs: 1.448, 1.41, 1.366, 1.506, 1.397, 1.383, 1.392, 1.356, 1.386)
 blink                         0.887 us a cast   (9 runs: 0.858, 1.588, 0.818, 0.825, 0.901, 0.887, 0.913, 0.883, 0.911)
 bufferizer                    3.260 us a cast   (9 runs: 3.326, 3.414, 3.415, 2.982, 3.26, 3.027, 3.029, 3.259, 3.333)
@@ -58,7 +58,7 @@ yetanothernet                 4.260 us a cast   (9 runs: 4.91, 4.574, 4.331, 4.2
 zap                           0.913 us a cast   (9 runs: 1.108, 0.949, 0.873, 0.901, 0.913, 0.957, 0.903, 0.904, 1.079)
 zucchini                      2.282 us a cast   (9 runs: 2.208, 2.386, 2.486, 2.282, 2.211, 2.421, 2.235, 2.337, 2.255)
 bytes, as Roblox would send them before (and after) packing:
-rivet                    show 7011, cast 32
+anvil                    show 7011, cast 32
 bitbuffer                show 1531, cast 33
 blink                    show 1617, cast 32
 bufferizer               show 1612, cast 29
@@ -86,7 +86,7 @@ yetanothernet            show 7412, cast 51
 zap                      show 1617, cast 32
 zucchini                 show 1613, cast 29
 == off Roblox, native, --codegen -O2
-rivet                         2.900 us a snapshot   (9 runs: 2.682, 3.296, 2.9, 3.655, 3.413, 2.75, 2.735, 4.082, 2.698)
+anvil                         2.900 us a snapshot   (9 runs: 2.682, 3.296, 2.9, 3.655, 3.413, 2.75, 2.735, 4.082, 2.698)
 bitbuffer                    45.091 us a snapshot   (9 runs: 43.364, 44.067, 45.084, 46.247, 60.036, 45.091, 45.4, 56.27, 42.85)
 blink                        43.859 us a snapshot   (9 runs: 39.099, 38.834, 43.55, 43.859, 47.696, 38.28, 44.394, 72.883, 44.808)
 bufferizer                   61.741 us a snapshot   (9 runs: 60.992, 64.68, 62.27, 81.193, 59.852, 59.835, 97.34, 61.741, 60.395)
@@ -114,9 +114,9 @@ yetanothernet               723.934 us a snapshot   (9 runs: 676.891, 732.78, 84
 zap                          57.651 us a snapshot   (9 runs: 54.635, 57.651, 55.559, 73.879, 58.704, 61.114, 54.231, 67.831, 55.471)
 zucchini                    124.881 us a snapshot   (9 runs: 132.777, 130.087, 123.73, 122.699, 122.205, 119.695, 136.869, 129.564, 124.881)
 !! the forms differ in what they hold after:
-   rivet, bitbuffer, blink, bufferizer, bytenet, bytenet-fixed, bytenet-max, lux, lync, msgpack, netray, netweave, pack, pact, pancakes, satset, scrivener, sendbufs, sera, squash, target, voidsentry-ultimate, warp, yetanothernet, zap, zucchini: seen 4340910522, spot -980000, attacking 35000
+   anvil, bitbuffer, blink, bufferizer, bytenet, bytenet-fixed, bytenet-max, lux, lync, msgpack, netray, netweave, pack, pact, pancakes, satset, scrivener, sendbufs, sera, squash, target, voidsentry-ultimate, warp, yetanothernet, zap, zucchini: seen 4340910522, spot -980000, attacking 35000
    luau-struct: seen 10721722, spot -980000, attacking 35000
-rivet                         0.811 us a cast   (9 runs: 0.661, 0.927, 0.732, 0.953, 1.091, 0.697, 0.811, 1.359, 0.729)
+anvil                         0.811 us a cast   (9 runs: 0.661, 0.927, 0.732, 0.953, 1.091, 0.697, 0.811, 1.359, 0.729)
 bitbuffer                     0.594 us a cast   (9 runs: 0.594, 0.578, 0.585, 0.586, 0.911, 0.616, 0.606, 0.818, 0.556)
 blink                         0.830 us a cast   (9 runs: 0.756, 0.797, 0.878, 0.824, 0.882, 0.738, 0.973, 1.436, 0.83)
 bufferizer                    2.514 us a cast   (9 runs: 2.395, 2.514, 2.998, 3.521, 2.534, 2.357, 3.743, 2.505, 2.433)
@@ -144,7 +144,7 @@ yetanothernet                 3.740 us a cast   (9 runs: 3.635, 3.492, 4.874, 4.
 zap                           0.683 us a cast   (9 runs: 0.676, 0.715, 0.658, 0.776, 0.741, 0.695, 0.683, 0.671, 0.681)
 zucchini                      1.774 us a cast   (9 runs: 1.86, 1.74, 1.734, 1.714, 1.745, 1.794, 1.802, 1.828, 1.774)
 bytes, as Roblox would send them before (and after) packing:
-rivet                    show 7011, cast 32
+anvil                    show 7011, cast 32
 bitbuffer                show 1531, cast 33
 blink                    show 1617, cast 32
 bufferizer               show 1612, cast 29

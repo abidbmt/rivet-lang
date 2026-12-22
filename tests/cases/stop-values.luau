@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from stop-values.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from stop-values.av at -O1. Edit the Anvil file, not this one.
 local function half(n: number)
 	if n % 2 == 0 then
 		return n // 2

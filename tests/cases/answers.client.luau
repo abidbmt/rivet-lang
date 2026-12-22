@@ -1,19 +1,19 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from answers.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from answers.av, the client's part, at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 424 56 425 57 429 58 431 59 435 56 439 63 440 64 444 65 447 66 450 67 453 70 458 71 460 72 463 75 464 76 466 77 467 78 468 79 469 80 470 81 471 82 472 83 473 84 474 85 477 0", {"answers.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 424 56 425 57 429 58 431 59 435 56 439 63 440 64 444 65 447 66 450 67 453 70 458 71 460 72 463 75 464 76 466 77 467 78 468 79 469 80 470 81 471 82 472 83 473 84 474 85 477 0", {"answers.av", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -53,7 +53,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -92,7 +92,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -111,7 +111,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -175,17 +175,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -215,7 +215,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -225,20 +225,20 @@ if rivet_logs == nil then
 	}
 end
 
-local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
-local remote_open_chest = rivet_remotes:WaitForChild("open_chest")
-local remote_offers = rivet_remotes:WaitForChild("offers")
-local remote_ping = rivet_remotes:WaitForChild("ping")
-local remote_buy = rivet_remotes:WaitForChild("buy")
-local remote_later = rivet_remotes:WaitForChild("later")
-local remote_heard = rivet_remotes:WaitForChild("heard")
-local rivet_reply = rivet_remotes:WaitForChild("rivet reply")
-local rivet_ask
+local anvil_remotes = game:GetService("ReplicatedStorage"):WaitForChild("AnvilRemotes")
+local remote_open_chest = anvil_remotes:WaitForChild("open_chest")
+local remote_offers = anvil_remotes:WaitForChild("offers")
+local remote_ping = anvil_remotes:WaitForChild("ping")
+local remote_buy = anvil_remotes:WaitForChild("buy")
+local remote_later = anvil_remotes:WaitForChild("later")
+local remote_heard = anvil_remotes:WaitForChild("heard")
+local anvil_reply = anvil_remotes:WaitForChild("anvil reply")
+local anvil_ask
 
 do
 	local waiting, count = {}, 0
 
-	rivet_reply.OnClientEvent:Connect(function(n: number, ok: boolean?, value: any?)
+	anvil_reply.OnClientEvent:Connect(function(n: number, ok: boolean?, value: any?)
 		local thread = waiting[n]
 		waiting[n] = nil
 
@@ -247,7 +247,7 @@ do
 		end
 	end)
 
-	function rivet_ask(remote: RemoteEvent, name: string, ...: any): any
+	function anvil_ask(remote: RemoteEvent, name: string, ...: any): any
 		count += 1
 		local n = count
 		waiting[n] = coroutine.running()
@@ -264,7 +264,7 @@ do
 	end
 end
 
-local rivet_pack, rivet_unpack = {}, {}
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -389,13 +389,13 @@ do
 		return nil, at
 	end
 
-	function rivet_pack.ping(a1)
+	function anvil_pack.ping(a1)
 		local at = 0
 		at = int(at, a1)
 		return taken(at)
 	end
 
-	function rivet_unpack.heard(b, x)
+	function anvil_unpack.heard(b, x)
 		local len, at = buffer.len(b), 0
 		local c1 = buffer.readu8(b, at)
 		at += 1
@@ -426,51 +426,51 @@ local function heard(opening: {any}, count: number)
 
 	if _1 == "Wait" then
 		local seconds = opening[2]
-		rivet_logs:Output("heard wait {seconds} and {count}", { seconds = seconds, count = count })
+		anvil_logs:Output("heard wait {seconds} and {count}", { seconds = seconds, count = count })
 	else
-		rivet_logs:Output("heard {count}", { count = count })
+		anvil_logs:Output("heard {count}", { count = count })
 	end
 end
 
-remote_heard.OnClientEvent:Connect(rivet_thread("remote `heard`", function(...)
-	heard(rivet_unpack.heard(...))
+remote_heard.OnClientEvent:Connect(anvil_thread("remote `heard`", function(...)
+	heard(anvil_unpack.heard(...))
 end, true))
 
 do
-	local _2 = rivet_ask(remote_open_chest, "open_chest", "gold")
+	local _2 = anvil_ask(remote_open_chest, "open_chest", "gold")
 	local _3 = _2[1]
 
 	if _3 == "Rewarded" then
 		print("rewarded")
 	elseif _3 == "Wait" then
 		local seconds = _2[2]
-		rivet_logs:Output("wait {seconds}", { seconds = seconds })
+		anvil_logs:Output("wait {seconds}", { seconds = seconds })
 	else
 		local why = _2[2]
-		rivet_logs:Output("refused: {why}", { why = why })
+		anvil_logs:Output("refused: {why}", { why = why })
 	end
 
-	local _4 = rivet_ask(remote_open_chest, "open_chest", "gold")
+	local _4 = anvil_ask(remote_open_chest, "open_chest", "gold")
 	local _5 = _4[1]
 
 	if _5 == "Wait" then
 		local seconds = _4[2]
-		rivet_logs:Output("wait {seconds}", { seconds = seconds })
+		anvil_logs:Output("wait {seconds}", { seconds = seconds })
 	else
 		print("not a wait")
 	end
 
-	local list: {any} = rivet_ask(remote_offers, "offers")
-	local list_item: {any} = list[2] or rivet_past_end(list, 2)
-	rivet_logs:Output("{list.len()} offers, the last {list[2].item} for {list[2].price}", { ["list.len()"] = #list, ["list[2].item"] = list_item.item, ["list[2].price"] = list_item.price })
-	rivet_logs:Output("pinged {await ping(1)}", { ["await ping(1)"] = rivet_ask(remote_ping, "ping", rivet_pack.ping(1)) })
-	local bought: boolean, message: string = table.unpack(rivet_ask(remote_buy, "buy", "Speed"), 1, 2)
-	rivet_logs:Output("bought {bought}: {message}", { bought = tostring(bought), message = message })
-	local refused: boolean, why: string = table.unpack(rivet_ask(remote_buy, "buy", "Jump"), 1, 2)
-	rivet_logs:Output("bought {refused}: {why}", { refused = tostring(refused), why = why })
-	print(rivet_ask(remote_later, "later", 0.2) or "nothing")
-	print(rivet_ask(remote_later, "later", 1.5) or "nothing")
-	local broken: {any} = rivet_ask(remote_open_chest, "open_chest", "broken")
+	local list: {any} = anvil_ask(remote_offers, "offers")
+	local list_item: {any} = list[2] or anvil_past_end(list, 2)
+	anvil_logs:Output("{list.len()} offers, the last {list[2].item} for {list[2].price}", { ["list.len()"] = #list, ["list[2].item"] = list_item.item, ["list[2].price"] = list_item.price })
+	anvil_logs:Output("pinged {await ping(1)}", { ["await ping(1)"] = anvil_ask(remote_ping, "ping", anvil_pack.ping(1)) })
+	local bought: boolean, message: string = table.unpack(anvil_ask(remote_buy, "buy", "Speed"), 1, 2)
+	anvil_logs:Output("bought {bought}: {message}", { bought = tostring(bought), message = message })
+	local refused: boolean, why: string = table.unpack(anvil_ask(remote_buy, "buy", "Jump"), 1, 2)
+	anvil_logs:Output("bought {refused}: {why}", { refused = tostring(refused), why = why })
+	print(anvil_ask(remote_later, "later", 0.2) or "nothing")
+	print(anvil_ask(remote_later, "later", 1.5) or "nothing")
+	local broken: {any} = anvil_ask(remote_open_chest, "open_chest", "broken")
 	print("never")
 end
 

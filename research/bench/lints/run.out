@@ -1,6 +1,6 @@
-Planted slips: which tool says something on each (x), in slips.luau, or its Rivet in tests/cases
+Planted slips: which tool says something on each (x), in slips.luau, or its Anvil in tests/cases
 
-| Slip | luau-analyze 0.750 | selene 0.33.0 | larvae 0.11.0 | lute lint 1.0.1-nightly.20261214 | coconut-crew/lints 9b7c3a2, on lute | instar 45bc679 | Rivet |
+| Slip | luau-analyze 0.750 | selene 0.33.0 | larvae 0.11.0 | lute lint 1.0.1-nightly.20261214 | coconut-crew/lints 9b7c3a2, on lute | instar 45bc679 | Anvil |
 |---|---|---|---|---|---|---|---|
 | unused_use | x | x | x | x | x | x | x |
 | unused | x | x | x | x | x | x | x |
@@ -32,4 +32,4 @@ Speed: the ports' originals, 23 files and 14827 lines, linted; median of five, m
 | lute lint 1.0.1-nightly.20261214 | 734 |
 | coconut-crew/lints 9b7c3a2, on lute | 715 |
 | instar 45bc679 | 69 |
-| Rivet, `rivet check` on each of the 7 ports, summed | 74 |
+| Anvil, `anvil check` on each of the 7 ports, summed | 74 |

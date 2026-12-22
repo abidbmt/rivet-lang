@@ -1,8 +1,8 @@
 # Ports of real code
 
-Each folder is one piece of someone else's real Luau ported to Rivet, as [../../research/real-code/](../../research/real-code/README.md), "How a port runs", says: the original unchanged in `original/` with its license, a `drive.luau` that drives it, the port's Rivet, and a README with what came out and where Rivet hurt, each item sorted into [the queue](../../sketch/queue.md).
+Each folder is one piece of someone else's real Luau ported to Anvil, as [../../research/real-code/](../../research/real-code/README.md), "How a port runs", says: the original unchanged in `original/` with its license, a `drive.luau` that drives it, the port's Anvil, and a README with what came out and where Anvil hurt, each item sorted into [the queue](../../sketch/queue.md).
 
-`tools/test.py` runs every folder here at every level: each `.rivet` file as a level case (its `.out` at each of Luau's and Rivet's levels, or its `.err`); and `drive.luau`, run from its folder at each of Luau's levels, must print the `.out` its `drive.txt` names. Any other `.out` of the folder prints only lines the original prints, unless a later line of `drive.txt`, `apart: <case>.out`, names it: then its README says each line where it differs and why.
+`tools/test.py` runs every folder here at every level: each `.av` file as a level case (its `.out` at each of Luau's and Anvil's levels, or its `.err`); and `drive.luau`, run from its folder at each of Luau's levels, must print the `.out` its `drive.txt` names. Any other `.out` of the folder prints only lines the original prints, unless a later line of `drive.txt`, `apart: <case>.out`, names it: then its README says each line where it differs and why.
 
 | Port | From | Piece |
 |---|---|---|

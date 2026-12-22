@@ -1,16 +1,16 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from children-optional.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from children-optional.av at -O1. Edit the Anvil file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 223 12 224 13 230 14 246 13 248 17 249 18 255 19 261 20 264 23 265 24 268 27 269 28 272 0", {"children-optional.rivet", 0}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 223 12 224 13 230 14 246 13 248 17 249 18 255 19 261 20 264 23 265 24 268 27 269 28 272 0", {"children-optional.av", 0}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -50,7 +50,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -89,7 +89,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -108,7 +108,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -172,7 +172,7 @@ do
 	end
 end
 
-local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+local function anvil_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
@@ -185,7 +185,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 			if c == nil or not c:IsA(kind) then
 				return nil
 			end
-		elseif rivet_as_kids(c, kind) == nil then
+		elseif anvil_as_kids(c, kind) == nil then
 			return nil
 		end
 	end
@@ -193,7 +193,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	return x
 end
 
-local function rivet_child(x: Instance, name: string, class: string): Instance?
+local function anvil_child(x: Instance, name: string, class: string): Instance?
 	local c = x:FindFirstChild(name)
 
 	if c ~= nil and c:IsA(class) then
@@ -203,10 +203,10 @@ local function rivet_child(x: Instance, name: string, class: string): Instance?
 	return nil
 end
 
-local rivet_kids_Miner = {"Player"}
-local rivet_kids_Shop = {"Model", "Sign", "Part"}
+local anvil_kids_Miner = {"Player"}
+local anvil_kids_Shop = {"Model", "Sign", "Part"}
 
-local function rivet_is_Shop(x: Instance?, class: boolean?)
+local function anvil_is_Shop(x: Instance?, class: boolean?)
 	if x == nil or class ~= false and not x:IsA("Model") then
 		return nil, nil
 	end
@@ -221,14 +221,14 @@ local function rivet_is_Shop(x: Instance?, class: boolean?)
 end
 
 local function clovers_of(player)
-	local miner = rivet_as_kids(player, rivet_kids_Miner, false)
+	local miner = anvil_as_kids(player, anvil_kids_Miner, false)
 
 	if miner == nil then
 		return 0
 	end
 
 	local _2
-	local it = rivet_child(miner, "Clovers", "IntValue")
+	local it = anvil_child(miner, "Clovers", "IntValue")
 
 	if it ~= nil then
 		_2 = it.Value
@@ -246,13 +246,13 @@ local function clovers_of(player)
 end
 
 local function ring(found)
-	local shop = rivet_as_kids(found, rivet_kids_Shop)
+	local shop = anvil_as_kids(found, anvil_kids_Shop)
 
 	if shop == nil then
 		return
 	end
 
-	local bell = rivet_child(shop, "Bell", "Sound")
+	local bell = anvil_child(shop, "Bell", "Sound")
 
 	if bell == nil then
 		return
@@ -261,11 +261,11 @@ local function ring(found)
 	bell:Play()
 end
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at children-optional.rivet:23", function(player)
+Players.PlayerAdded:Connect(anvil_thread("`on` at children-optional.av:23", function(player)
 	print(clovers_of(player))
 end, true))
 
-workspace.ChildAdded:Connect(rivet_thread("`on` at children-optional.rivet:27", function(child)
+workspace.ChildAdded:Connect(anvil_thread("`on` at children-optional.av:27", function(child)
 	ring(child)
 end, true))
 

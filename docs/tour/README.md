@@ -1,8 +1,8 @@
 # The tour
 
-Fifteen short chapters, from a first line to a whole game. Each needs only the ones before it. Each sample is real Rivet that compiles today; on [Rivet's site](https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5) every one opens in the playground, where you can change it and see the Luau it becomes.
+Fifteen short chapters, from a first line to a whole game. Each needs only the ones before it. Each sample is real Anvil that compiles today; on [Anvil's site](https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5) every one opens in the playground, where you can change it and see the Luau it becomes.
 
-The tour is for people who already program. It says what Rivet does, not what a variable is. If you know Luau, [Coming from Luau](../from-luau.md) puts each chapter's forms beside the Luau they replace.
+The tour is for people who already program. It says what Anvil does, not what a variable is. If you know Luau, [Coming from Luau](../from-luau.md) puts each chapter's forms beside the Luau they replace.
 
 **The language**
 
@@ -27,9 +27,9 @@ The tour is for people who already program. It says what Rivet does, not what a 
 
 ## Running the samples
 
-Make a folder for the tour with `rivet new tour`, and put each sample in `tour/main.rivet`. Then:
+Make a folder for the tour with `anvil new tour`, and put each sample in `tour/main.av`. Then:
 
-- `rivet run tour/main.rivet` runs a sample that only prints, off Roblox.
-- `rivet test tour` runs a sample's tests.
-- `rivet place tour` builds a place to open in Studio, for the samples that make things in the world.
-- `rivet luau tour/main.rivet` prints the Luau Rivet writes.
+- `anvil run tour/main.av` runs a sample that only prints, off Roblox.
+- `anvil test tour` runs a sample's tests.
+- `anvil place tour` builds a place to open in Studio, for the samples that make things in the world.
+- `anvil luau tour/main.av` prints the Luau Anvil writes.

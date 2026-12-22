@@ -32,7 +32,7 @@ impl Checker<'_> {
         }
     }
 
-    /// A function of Rivet's framework file `rivet.text`.
+    /// A function of Anvil's framework file `anvil.text`.
     fn text_fn(&self, name: &str) -> Option<FnId> {
         self.p
             .fns
@@ -42,7 +42,7 @@ impl Checker<'_> {
                     && self
                         .parts
                         .get(self.module_of(f.span))
-                        .is_some_and(|p| p.module == "rivet.text")
+                        .is_some_and(|p| p.module == "anvil.text")
             })
             .map(|f| f as FnId)
     }

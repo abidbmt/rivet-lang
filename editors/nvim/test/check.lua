@@ -1,7 +1,7 @@
 -- Inside Neovim: the same language server answers as in VS Code. Run by
 -- run.sh on a copy of the compiler's editor game (compiler/tests/editor/game).
 
-local game = os.getenv("RIVET_GAME")
+local game = os.getenv("ANVIL_GAME")
 local checks = {}
 local function check(name, f)
   table.insert(checks, { name, f })
@@ -22,8 +22,8 @@ local function wait(what, f, ms)
 end
 
 local function client()
-  return wait("the rivet language server", function()
-    local c = vim.lsp.get_clients({ bufnr = 0, name = "rivet" })[1]
+  return wait("the anvil language server", function()
+    local c = vim.lsp.get_clients({ bufnr = 0, name = "anvil" })[1]
     return c and c.initialized and c
   end)
 end
@@ -49,10 +49,10 @@ local function request(c, method, params)
   return r.result
 end
 
-check("a .rivet file is Rivet, coloured before the server answers", function()
-  vim.cmd.edit(game .. "/round.rivet")
-  assert(vim.bo.filetype == "rivet", vim.bo.filetype)
-  assert(vim.b.current_syntax == "rivet", "the syntax file")
+check("an .av file is Anvil, coloured before the server answers", function()
+  vim.cmd.edit(game .. "/round.av")
+  assert(vim.bo.filetype == "anvil", vim.bo.filetype)
+  assert(vim.b.current_syntax == "anvil", "the syntax file")
   assert(vim.bo.shiftwidth == 4)
 end)
 
@@ -81,7 +81,7 @@ check("an error shows as it is typed, and its quick fix makes it go", function()
 end)
 
 check("hover, signature help, the outline, type hints and colours", function()
-  vim.cmd.edit(game .. "/rules.rivet")
+  vim.cmd.edit(game .. "/rules.av")
   local c = client()
   local uri = vim.uri_from_bufnr(0)
   local line, col = find("pub fn orb_damage")
@@ -121,9 +121,9 @@ check("hover, signature help, the outline, type hints and colours", function()
   assert(#tokens.data > 100, "colours from the server")
 end)
 
-check(":RivetPlay opens Studio on the game's place", function()
-  vim.cmd.edit(game .. "/rules.rivet")
-  vim.cmd("RivetPlay")
+check(":AnvilPlay opens Studio on the game's place", function()
+  vim.cmd.edit(game .. "/rules.av")
+  vim.cmd("AnvilPlay")
   local opened = game .. "/.studio-opened"
   local said = wait("Studio opened", function()
     local f = io.open(opened)
@@ -138,15 +138,15 @@ check(":RivetPlay opens Studio on the game's place", function()
   assert(vim.trim(said) == "--task EditFile --localPlaceFile " .. place, said)
 end)
 
-check("with nvim-dap, a Rivet file's debugger is `rivet debug`", function()
+check("with nvim-dap, an Anvil file's debugger is `anvil debug`", function()
   -- nvim-dap's tables, as the plugin fills them.
   package.loaded.dap = { adapters = {}, configurations = {} }
-  vim.cmd.edit(game .. "/rules.rivet")
-  vim.cmd("doautocmd FileType rivet")
+  vim.cmd.edit(game .. "/rules.av")
+  vim.cmd("doautocmd FileType anvil")
   local dap = package.loaded.dap
-  assert(dap.adapters.rivet.command == vim.g.rivet_path, vim.inspect(dap.adapters.rivet))
-  assert(dap.adapters.rivet.args[1] == "debug")
-  assert(dap.configurations.rivet[1].program == "${file}")
+  assert(dap.adapters.av.command == vim.g.anvil_path, vim.inspect(dap.adapters.av))
+  assert(dap.adapters.av.args[1] == "debug")
+  assert(dap.configurations.av[1].program == "${file}")
   package.loaded.dap = nil
 end)
 

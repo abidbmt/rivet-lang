@@ -1,12 +1,12 @@
-default-let-errors.rivet:6:20: error[no-name]: no name `START` here
+default-let-errors.av:6:20: error[no-name]: no name `START` here
   6 |     items: [int] = START
     |                    ^^^^^
    help: a default reads a `let` of this file whose value is written out, as `let LIMIT = 256`: write the value itself
-default-let-errors.rivet:7:17: error[no-name]: no name `ROLL` here
+default-let-errors.av:7:17: error[no-name]: no name `ROLL` here
   7 |     roll: int = ROLL
     |                 ^^^^
    help: a default reads a `let` of this file whose value is written out, as `let LIMIT = 256`: write the value itself
-default-let-errors.rivet:8:18: error[no-name]: no name `LIVES` here
+default-let-errors.av:8:18: error[no-name]: no name `LIVES` here
   8 |     lives: int = LIVES
     |                  ^^^^^
    help: a default reads a `let` of this file whose value is written out, as `let LIMIT = 256`: write the value itself

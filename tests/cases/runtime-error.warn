@@ -1,4 +1,4 @@
-runtime-error.rivet:4:1: warning: this never runs: the line above stops with an error
+runtime-error.av:4:1: warning: this never runs: the line above stops with an error
   4 | print("never")
     | ^^^^^^^^^^^^^^
    help: remove it, or move it before that line

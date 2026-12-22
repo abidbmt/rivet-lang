@@ -1,26 +1,26 @@
-//! Packages: `rivet add` puts a community Luau package, from Wally's
-//! registry or pesde's (`pesde.rs`), or a Rivet one, from a folder, a git
-//! repository or a Rivet registry (`registry.rs`), into a game.
+//! Packages: `anvil add` puts a community Luau package, from Wally's
+//! registry or pesde's (`pesde.rs`), or an Anvil one, from a folder, a git
+//! repository or an Anvil registry (`registry.rs`), into a game.
 //!
 //! ```text
-//! rivet.toml        what the game asks for, by the name its code uses:
+//! anvil.toml        what the game asks for, by the name its code uses:
 //!                     [packages]
 //!                     astar = "daemon6109/astar-pathfinding@1.1.8"
 //!                     fmt = "pesde:outerfaith/format_number@0.1.0"
 //!                     shapes = "../shapes"
-//!                     dice = "rivet:abid/dice@0.2"
-//!                   the Rivet registry it adds from, and publishes to:
+//!                     dice = "anvil:abid/dice@0.2"
+//!                   the Anvil registry it adds from, and publishes to:
 //!                     [registry]
-//!                     rivet = "https://github.com/abid/rivet-packages.git"
+//!                     anvil = "https://github.com/abid/anvil-packages.git"
 //!                   and how its place is set up (`project::place_settings`):
 //!                     [place]
 //!                     authority = "server"
-//! rivet.lock        the exact version of every package, each Luau package's
+//! anvil.lock        the exact version of every package, each Luau package's
 //!                   BLAKE3, and what each one's dependencies resolved to
 //! packages/
 //!   _Index/daemon6109_astar-pathfinding@1.1.8/   a Luau package as Wally sends it
 //!   _Index/outerfaith+format_number@0.1.0/       one as pesde sends it
-//!   shapes/                                      a Rivet package's files
+//!   shapes/                                      an Anvil package's files
 //! ```
 //!
 //! A Luau package's dependencies come with it, and two versions of one
@@ -28,7 +28,7 @@
 //! as Wally lays them out (research/editors-packages-runtimes.md: two of four
 //! real projects need that). Requests go through the system's `curl`
 //! (`cloud`), so they use the system's certificates and work behind a proxy.
-//! Building never asks the network for anything `rivet.lock` already names
+//! Building never asks the network for anything `anvil.lock` already names
 //! and `packages/` already holds.
 
 pub mod inflate;
@@ -45,46 +45,46 @@ use std::path::{Path, PathBuf};
 
 use semver::{Req, Version};
 
-pub const MANIFEST: &str = "rivet.toml";
-pub const LOCK: &str = "rivet.lock";
+pub const MANIFEST: &str = "anvil.toml";
+pub const LOCK: &str = "anvil.lock";
 pub const FOLDER: &str = "packages";
 pub const INDEX: &str = "_Index";
 
 /// Where Wally's registry is: its index, a git repository of one file per
-/// package, and its API, which sends a version's files. `$RIVET_WALLY` points
+/// package, and its API, which sends a version's files. `$ANVIL_WALLY` points
 /// both at another address, for the tests' stand-in server.
 fn wally_index() -> String {
-    match std::env::var("RIVET_WALLY") {
+    match std::env::var("ANVIL_WALLY") {
         Ok(b) if !b.is_empty() => format!("{}/index", b.trim_end_matches('/')),
         _ => "https://raw.githubusercontent.com/UpliftGames/wally-index/main".into(),
     }
 }
 
 fn wally_api() -> String {
-    match std::env::var("RIVET_WALLY") {
+    match std::env::var("ANVIL_WALLY") {
         Ok(b) if !b.is_empty() => b.trim_end_matches('/').to_string(),
         _ => "https://api.wally.run".into(),
     }
 }
 
-/// The Wally version whose registry API Rivet speaks (Wally 0.3.2, its
+/// The Wally version whose registry API Anvil speaks (Wally 0.3.2, its
 /// newest stable release on 2026-12-14).
 const WALLY_VERSION: &str = "0.3.2";
 
-/// Where a package comes from, as `rivet.toml` writes it.
+/// Where a package comes from, as `anvil.toml` writes it.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Source {
     /// `scope/name@1.2`: a Luau package in Wally's registry; with its name
     /// `pesde:scope/name`, in pesde's.
     Registry { name: String, req: Req },
-    /// `../shapes`: a Rivet package in a folder.
+    /// `../shapes`: an Anvil package in a folder.
     Path(String),
-    /// `https://github.com/owner/shapes#v1.0`: a Rivet package in a git
+    /// `https://github.com/owner/shapes#v1.0`: an Anvil package in a git
     /// repository, at a tag, branch or commit.
     Git { url: String, rev: Option<String> },
-    /// `rivet:scope/name@1.2`: a Rivet package in the Rivet registry the
+    /// `anvil:scope/name@1.2`: an Anvil package in the Anvil registry the
     /// project names (`registry.rs`).
-    Rivet { name: String, req: Req },
+    Anvil { name: String, req: Req },
 }
 
 impl Source {
@@ -105,7 +105,7 @@ impl Source {
             };
             let name = name.to_lowercase();
             registry::check_name(&name)?;
-            return Ok(Source::Rivet { name, req });
+            return Ok(Source::Anvil { name, req });
         }
         if text.contains("://") || text.starts_with("git@") {
             let (url, rev) = match text.rsplit_once('#') {
@@ -117,7 +117,7 @@ impl Source {
         // roblox-ts's packages (decisions/2026-12-15-0610-npm-roblox-ts-packages-are-not-read.md).
         if text.starts_with('@') {
             return Err(format!(
-                "`{text}` is a package from npm, which Rivet doesn't read: most of roblox-ts's wrap a Luau library on Wally, which `rivet add` takes by its `scope/name`"
+                "`{text}` is a package from npm, which Anvil doesn't read: most of roblox-ts's wrap a Luau library on Wally, which `anvil add` takes by its `scope/name`"
             ));
         }
         let (name, req) = match text.split_once('@') {
@@ -140,7 +140,7 @@ impl Source {
                 req,
             }),
             _ => Err(format!(
-                "`{text}` is not a package: give Wally's `scope/name`, pesde's `pesde:scope/name`, a Rivet registry's `rivet:scope/name`, a folder such as `../shapes`, or a git address"
+                "`{text}` is not a package: give Wally's `scope/name`, pesde's `pesde:scope/name`, an Anvil registry's `anvil:scope/name`, a folder such as `../shapes`, or a git address"
             )),
         }
     }
@@ -152,15 +152,15 @@ impl Source {
             Source::Path(p) => p.clone(),
             Source::Git { url, rev: Some(r) } => format!("{url}#{r}"),
             Source::Git { url, rev: None } => url.clone(),
-            Source::Rivet { name, req } if req.to_string() == "*" => {
+            Source::Anvil { name, req } if req.to_string() == "*" => {
                 format!("{}{name}", registry::PREFIX)
             }
-            Source::Rivet { name, req } => format!("{}{name}@{req}", registry::PREFIX),
+            Source::Anvil { name, req } => format!("{}{name}@{req}", registry::PREFIX),
         }
     }
 }
 
-/// One line of `rivet.toml`'s `[packages]`.
+/// One line of `anvil.toml`'s `[packages]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Want {
     /// The name the game's code uses: `use astar`.
@@ -168,7 +168,7 @@ pub struct Want {
     pub source: Source,
 }
 
-/// What `rivet.toml` asks for; nothing when there is no `rivet.toml`.
+/// What `anvil.toml` asks for; nothing when there is no `anvil.toml`.
 pub fn read_manifest(dir: &Path) -> Result<Vec<Want>, String> {
     let path = dir.join(MANIFEST);
     let Ok(text) = std::fs::read_to_string(&path) else {
@@ -197,7 +197,7 @@ pub fn read_manifest(dir: &Path) -> Result<Vec<Want>, String> {
             "" | "package" | "place" | "plugin" | "registry" if !t.array => {}
             other => {
                 return Err(at(format!(
-                    "line {}: `[{other}]` is not a table rivet.toml has",
+                    "line {}: `[{other}]` is not a table anvil.toml has",
                     t.line
                 )));
             }
@@ -206,7 +206,7 @@ pub fn read_manifest(dir: &Path) -> Result<Vec<Want>, String> {
     Ok(wants)
 }
 
-/// A package's name in the game's code must be a Rivet name that nothing
+/// A package's name in the game's code must be an Anvil name that nothing
 /// else already holds.
 pub fn check_alias(alias: &str) -> Result<(), String> {
     let mut chars = alias.chars();
@@ -223,7 +223,7 @@ pub fn check_alias(alias: &str) -> Result<(), String> {
         ));
     }
     if crate::syntax::lexer::keywords().any(|k| k == alias) {
-        return Err(format!("`{alias}` is one of Rivet's words"));
+        return Err(format!("`{alias}` is one of Anvil's words"));
     }
     let api = crate::roblox::base();
     if api.library_index.contains_key(alias) || api.globals.contains_key(alias) {
@@ -235,7 +235,7 @@ pub fn check_alias(alias: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Puts `alias = "source"` into `rivet.toml`'s `[packages]`, replacing a
+/// Puts `alias = "source"` into `anvil.toml`'s `[packages]`, replacing a
 /// line of that name and keeping every other line as it was; with `None`,
 /// takes the line out.
 fn write_want(dir: &Path, alias: &str, source: Option<&Source>) -> Result<(), String> {
@@ -283,7 +283,7 @@ fn write_want(dir: &Path, alias: &str, source: Option<&Source>) -> Result<(), St
                         "# The packages this game uses, by the name its code gives each: `use {alias}`."
                     ));
                     lines.push(
-                        "# `rivet add` writes here; rivet.lock holds the exact versions.".into(),
+                        "# `anvil add` writes here; anvil.lock holds the exact versions.".into(),
                     );
                 } else if !lines.last().is_some_and(|l| l.trim().is_empty()) {
                     lines.push(String::new());
@@ -300,7 +300,7 @@ fn write_want(dir: &Path, alias: &str, source: Option<&Source>) -> Result<(), St
 
 // ---- The lockfile ----------------------------------------------------------
 
-/// One Luau package at one version, as `rivet.lock` holds it.
+/// One Luau package at one version, as `anvil.lock` holds it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LockedLuau {
     /// `scope/name`.
@@ -344,22 +344,22 @@ impl LockedLuau {
     }
 }
 
-/// A Rivet package, as `rivet.lock` holds it.
+/// An Anvil package, as `anvil.lock` holds it.
 #[derive(Debug, Clone, PartialEq)]
-pub struct LockedRivet {
+pub struct LockedAnvil {
     /// Its folder in `packages/`: for one the game names, the game's name
     /// for it; for one only a package names, that name, made one no other
     /// package holds.
     pub alias: String,
-    /// Where it came from, as the first `rivet.toml` to name it writes it.
+    /// Where it came from, as the first `anvil.toml` to name it writes it.
     pub source: String,
     /// For a git repository, the commit; for a folder, nothing, since its
     /// files are copied again on every build.
     pub commit: Option<String>,
-    /// For a Rivet registry's package, the version and its files' BLAKE3.
+    /// For an Anvil registry's package, the version and its files' BLAKE3.
     pub release: Option<(Version, String)>,
-    /// The packages its own `rivet.toml` names, by its own name for each:
-    /// `scope/name@1.2.3` for a Luau package, `rivet:<folder>` for a Rivet
+    /// The packages its own `anvil.toml` names, by its own name for each:
+    /// `scope/name@1.2.3` for a Luau package, `anvil:<folder>` for an Anvil
     /// one.
     pub uses: Vec<(String, String)>,
 }
@@ -367,13 +367,13 @@ pub struct LockedRivet {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Lock {
     /// What each of the game's names resolved to: `scope/name@1.2.3` for a
-    /// Luau package, `rivet` for a Rivet one.
+    /// Luau package, `anvil` for an Anvil one.
     pub game: Vec<(String, String)>,
     pub luau: Vec<LockedLuau>,
-    pub rivet: Vec<LockedRivet>,
+    pub anvil: Vec<LockedAnvil>,
 }
 
-/// `alias = target`, as a list entry of `rivet.lock` writes it.
+/// `alias = target`, as a list entry of `anvil.lock` writes it.
 fn pairs(
     list: Option<&toml::Val>,
     at: &dyn Fn(String) -> String,
@@ -434,7 +434,7 @@ impl Lock {
                         deps: pairs(t.get("dependencies"), &at)?,
                     });
                 }
-                ("rivet", true) => lock.rivet.push(LockedRivet {
+                ("anvil", true) => lock.anvil.push(LockedAnvil {
                     alias: need("name")?,
                     source: need("source")?,
                     commit: t.str("commit").map(str::to_string),
@@ -446,7 +446,7 @@ impl Lock {
                 }),
                 (name, _) => {
                     return Err(at(format!(
-                        "line {}: `{name}` is not a table rivet.lock has",
+                        "line {}: `{name}` is not a table anvil.lock has",
                         t.line
                     )));
                 }
@@ -457,7 +457,7 @@ impl Lock {
 
     pub fn write(&self, dir: &Path) -> Result<(), String> {
         let mut out = String::from(
-            "# Written by rivet: the exact packages this game builds with. Keep it beside rivet.toml.\n",
+            "# Written by anvil: the exact packages this game builds with. Keep it beside anvil.toml.\n",
         );
         if !self.game.is_empty() {
             out.push_str("\n[game]\n");
@@ -476,8 +476,8 @@ impl Lock {
             out.push_str(&format!("blake3 = {}\n", toml::quote(&l.blake3)));
             write_pairs("dependencies", &l.deps, &mut out);
         }
-        for r in &self.rivet {
-            out.push_str("\n[[rivet]]\n");
+        for r in &self.anvil {
+            out.push_str("\n[[anvil]]\n");
             out.push_str(&format!("name = {}\n", toml::quote(&r.alias)));
             out.push_str(&format!("source = {}\n", toml::quote(&r.source)));
             if let Some(c) = &r.commit {
@@ -500,13 +500,13 @@ impl Lock {
         self.luau.iter().find(|l| l.id() == id)
     }
 
-    /// What one owner's names stand for: the game's (`None`) or a Rivet
+    /// What one owner's names stand for: the game's (`None`) or an Anvil
     /// package's, by its folder.
     fn names_of(&self, owner: Option<&str>) -> &[(String, String)] {
         match owner {
             None => &self.game,
             Some(f) => self
-                .rivet
+                .anvil
                 .iter()
                 .find(|r| r.alias == f)
                 .map_or(&[], |r| r.uses.as_slice()),
@@ -537,8 +537,8 @@ impl Lock {
         let held = self
             .game
             .iter()
-            .chain(self.rivet.iter().flat_map(|r| r.uses.iter()))
-            .filter(|(_, t)| t != "rivet" && !t.starts_with("rivet:"))
+            .chain(self.anvil.iter().flat_map(|r| r.uses.iter()))
+            .filter(|(_, t)| t != "anvil" && !t.starts_with("anvil:"))
             .count();
         let asked = wants
             .iter()
@@ -760,12 +760,12 @@ pub struct Installed {
 }
 
 /// What a name a file writes after `use` stands for, in the game or in a
-/// Rivet package.
+/// Anvil package.
 /// A Luau package as the game's files reach it: its name in `Packages`, the
 /// package, and who calls it what, `None` being the game.
 pub type Library<'a> = (String, &'a LockedLuau, Vec<(Option<String>, String)>);
 
-/// A package wanted, and by whom: `None` is the game, else a Rivet package
+/// A package wanted, and by whom: `None` is the game, else an Anvil package
 /// by its folder.
 type OwnedWant = (Option<String>, Want);
 
@@ -773,8 +773,8 @@ type OwnedWant = (Option<String>, Want);
 pub enum Named {
     /// A Luau package, by the name the checker and the Luau know it by.
     Luau(String),
-    /// A Rivet package, by its folder in `packages/`.
-    Rivet(String),
+    /// An Anvil package, by its folder in `packages/`.
+    Anvil(String),
 }
 
 impl Installed {
@@ -787,26 +787,26 @@ impl Installed {
             .collect()
     }
 
-    /// The game's Rivet packages, by name.
-    pub fn rivet(&self) -> Vec<String> {
+    /// The game's Anvil packages, by name.
+    pub fn anvil(&self) -> Vec<String> {
         self.lock
             .game
             .iter()
-            .filter(|(_, t)| t == "rivet")
+            .filter(|(_, t)| t == "anvil")
             .map(|(a, _)| a.clone())
             .collect()
     }
 
-    /// Every Rivet package's folder in `packages/`: the game's and theirs.
-    pub fn rivet_folders(&self) -> Vec<String> {
-        self.lock.rivet.iter().map(|r| r.alias.clone()).collect()
+    /// Every Anvil package's folder in `packages/`: the game's and theirs.
+    pub fn anvil_folders(&self) -> Vec<String> {
+        self.lock.anvil.iter().map(|r| r.alias.clone()).collect()
     }
 
     pub fn luau_dir(&self, l: &LockedLuau) -> PathBuf {
         self.dir.join(FOLDER).join(INDEX).join(l.folder())
     }
 
-    /// Every Luau package a file of the game or of a Rivet package names,
+    /// Every Luau package a file of the game or of an Anvil package names,
     /// each under one name for the whole game: the game's name for it, or
     /// a package's own name for it when no other package already stands
     /// for that name, or the package's folder and its name, `tally_signal`.
@@ -817,7 +817,7 @@ impl Installed {
             .into_iter()
             .map(|(a, l)| (a.clone(), l, vec![(None, a)]))
             .collect();
-        for r in &self.lock.rivet {
+        for r in &self.lock.anvil {
             for (alias, id) in &r.uses {
                 let Some(l) = self.lock.luau_by_id(id) else {
                     continue;
@@ -847,26 +847,26 @@ impl Installed {
     }
 
     /// What each name stands for in each file: the game's (`""`) and each
-    /// Rivet package's, by its folder.
+    /// Anvil package's, by its folder.
     pub fn scopes(&self) -> HashMap<String, HashMap<String, Named>> {
         let mut out: HashMap<String, HashMap<String, Named>> = HashMap::new();
         out.insert(String::new(), HashMap::new());
-        for r in &self.lock.rivet {
+        for r in &self.lock.anvil {
             out.insert(r.alias.clone(), HashMap::new());
         }
         for (alias, t) in &self.lock.game {
-            if t == "rivet" {
+            if t == "anvil" {
                 out.get_mut("")
                     .unwrap()
-                    .insert(alias.clone(), Named::Rivet(alias.clone()));
+                    .insert(alias.clone(), Named::Anvil(alias.clone()));
             }
         }
-        for r in &self.lock.rivet {
+        for r in &self.lock.anvil {
             for (alias, t) in &r.uses {
-                if let Some(f) = t.strip_prefix("rivet:") {
+                if let Some(f) = t.strip_prefix("anvil:") {
                     out.get_mut(&r.alias)
                         .unwrap()
-                        .insert(alias.clone(), Named::Rivet(f.to_string()));
+                        .insert(alias.clone(), Named::Anvil(f.to_string()));
                 }
             }
         }
@@ -881,9 +881,9 @@ impl Installed {
     }
 }
 
-/// The game's packages as `rivet.lock` names them, without touching the
-/// network. A game with no `rivet.toml` has none. A lock that no longer
-/// answers `rivet.toml`, or a Rivet package's own, or a package missing
+/// The game's packages as `anvil.lock` names them, without touching the
+/// network. A game with no `anvil.toml` has none. A lock that no longer
+/// answers `anvil.toml`, or an Anvil package's own, or a package missing
 /// from `packages/`, is an error that says to build once.
 pub fn installed(dir: &Path) -> Result<Installed, String> {
     let wants = read_manifest(dir)?;
@@ -896,14 +896,14 @@ pub fn installed(dir: &Path) -> Result<Installed, String> {
     let lock = Lock::read(dir)?.unwrap_or_default();
     let fetch = || {
         format!(
-            "{} asks for packages that aren't in packages/ yet: `rivet build` fetches them",
+            "{} asks for packages that aren't in packages/ yet: `anvil build` fetches them",
             MANIFEST
         )
     };
     let root = dir.join(FOLDER);
-    // Every owner's wants: the game's, and each Rivet package's own.
+    // Every owner's wants: the game's, and each Anvil package's own.
     let mut all: Vec<(Option<String>, Want)> = wants.iter().map(|w| (None, w.clone())).collect();
-    for r in &lock.rivet {
+    for r in &lock.anvil {
         for w in read_manifest(&root.join(&r.alias))? {
             all.push((Some(r.alias.clone()), w));
         }
@@ -921,17 +921,17 @@ pub fn installed(dir: &Path) -> Result<Installed, String> {
             .find(|(a, _)| *a == w.alias)
             .map(|(_, t)| t.clone());
         let folder = match (owner, held) {
-            (None, Some(t)) if t == "rivet" => w.alias.clone(),
-            (Some(_), Some(t)) if t.starts_with("rivet:") => t["rivet:".len()..].to_string(),
+            (None, Some(t)) if t == "anvil" => w.alias.clone(),
+            (Some(_), Some(t)) if t.starts_with("anvil:") => t["anvil:".len()..].to_string(),
             _ => return Err(fetch()),
         };
-        if !lock.rivet.iter().any(|r| r.alias == folder) {
+        if !lock.anvil.iter().any(|r| r.alias == folder) {
             return Err(fetch());
         }
         if owner.is_none() {
             let src = w.source.write();
             if !lock
-                .rivet
+                .anvil
                 .iter()
                 .any(|r| r.alias == folder && r.source == src)
             {
@@ -948,7 +948,7 @@ pub fn installed(dir: &Path) -> Result<Installed, String> {
             return Err(fetch());
         }
     }
-    for r in &inst.lock.rivet {
+    for r in &inst.lock.anvil {
         if !root.join(&r.alias).is_dir() {
             return Err(fetch());
         }
@@ -956,27 +956,27 @@ pub fn installed(dir: &Path) -> Result<Installed, String> {
     Ok(inst)
 }
 
-/// A Rivet package waiting to be installed: who names it, by what name, and
+/// An Anvil package waiting to be installed: who names it, by what name, and
 /// where its folder's relative paths start (none inside a git repository).
 struct Pending {
     owner: Option<String>,
     alias: String,
     source: Source,
     base: Option<PathBuf>,
-    /// The Rivet registry its owner names, where a `rivet:` package is.
+    /// The Anvil registry its owner names, where an `anvil:` package is.
     registry: Option<String>,
 }
 
-/// Puts every Rivet package the game reaches into `packages/`: the game's
+/// Puts every Anvil package the game reaches into `packages/`: the game's
 /// own under the game's name for each, then the ones they name, each once
 /// for the place it comes from. Gives each package's own wants, and where
-/// each owner's name for a Rivet package went.
-fn install_rivet(
+/// each owner's name for an Anvil package went.
+fn install_anvil(
     dir: &Path,
     wants: &[Want],
     old: &Lock,
     log: &mut dyn FnMut(&str),
-) -> Result<(Vec<LockedRivet>, Vec<OwnedWant>), String> {
+) -> Result<(Vec<LockedAnvil>, Vec<OwnedWant>), String> {
     let root = dir.join(FOLDER);
     let game_registry = registry::named(dir)?;
     let mut queue: std::collections::VecDeque<Pending> = wants
@@ -990,11 +990,11 @@ fn install_rivet(
             registry: game_registry.clone(),
         })
         .collect();
-    // Each Rivet registry this install opened, fetched once.
+    // Each Anvil registry this install opened, fetched once.
     let mut opened: HashMap<String, registry::Registry> = HashMap::new();
     // The game's names are its packages' folders, so keep them first.
     let game_names: Vec<String> = queue.iter().map(|p| p.alias.clone()).collect();
-    let mut out: Vec<LockedRivet> = Vec::new();
+    let mut out: Vec<LockedAnvil> = Vec::new();
     // Where each package went, by where it comes from.
     let mut seen: HashMap<String, String> = HashMap::new();
     let mut theirs: Vec<(Option<String>, Want)> = Vec::new();
@@ -1013,10 +1013,10 @@ fn install_rivet(
         // A registry's package: the version the lock holds while it still
         // fits, else the newest that fits, from the registry.
         let pick = match &p.source {
-            Source::Rivet { name, req } => {
+            Source::Anvil { name, req } => {
                 let address = p.registry.clone().ok_or_else(|| {
                     format!(
-                        "`{}` is in a Rivet registry, and {} names none: add\n\n[registry]\nrivet = \"<the registry's git address or folder>\"",
+                        "`{}` is in an Anvil registry, and {} names none: add\n\n[registry]\nanvil = \"<the registry's git address or folder>\"",
                         p.source.write(),
                         p.owner
                             .clone()
@@ -1025,7 +1025,7 @@ fn install_rivet(
                 })?;
                 let src = p.source.write();
                 let held = old
-                    .rivet
+                    .anvil
                     .iter()
                     .filter(|r| r.source == src)
                     .find_map(|r| r.release.clone())
@@ -1046,7 +1046,7 @@ fn install_rivet(
         let key = match &p.source {
             Source::Path(path) => from_path(&p.base, path)?.display().to_string(),
             Source::Git { url, rev } => format!("{url}#{}", rev.clone().unwrap_or_default()),
-            Source::Rivet { .. } => {
+            Source::Anvil { .. } => {
                 let (address, name, release) = pick.as_ref().unwrap();
                 format!("{address} {name}@{}", release.version)
             }
@@ -1073,14 +1073,14 @@ fn install_rivet(
                 let (commit, base) = match &p.source {
                     Source::Path(path) => {
                         let from = from_path(&p.base, path)?;
-                        copy_rivet(&from, &to)?;
+                        copy_anvil(&from, &to)?;
                         its_registry = registry::named(&from)?.or(its_registry);
                         (None, Some(from))
                     }
-                    Source::Rivet { .. } => {
+                    Source::Anvil { .. } => {
                         let (address, name, r) = pick.clone().unwrap();
                         let stamp = format!("{name}@{} {}", r.version, r.blake3);
-                        let current = std::fs::read_to_string(to.join(".rivet-release")).ok();
+                        let current = std::fs::read_to_string(to.join(".anvil-release")).ok();
                         if current.as_deref() != Some(stamp.as_str()) {
                             log(&format!(
                                 "fetching {}{name}@{}",
@@ -1089,21 +1089,21 @@ fn install_rivet(
                             ));
                             let reg = open_registry(&mut opened, &address, log)?;
                             reg.fetch(&name, &r, &to)?;
-                            std::fs::write(to.join(".rivet-release"), &stamp)
+                            std::fs::write(to.join(".anvil-release"), &stamp)
                                 .map_err(|e| e.to_string())?;
                         }
-                        // Its own `rivet:` packages are in the same registry.
+                        // Its own `anvil:` packages are in the same registry.
                         its_registry = Some(address);
                         release = Some((r.version, r.blake3));
                         (None, None)
                     }
                     Source::Git { url, rev } => {
                         let held = old
-                            .rivet
+                            .anvil
                             .iter()
                             .find(|r| r.alias == folder && r.source == src)
                             .and_then(|h| h.commit.clone());
-                        let current = std::fs::read_to_string(to.join(".rivet-commit")).ok();
+                        let current = std::fs::read_to_string(to.join(".anvil-commit")).ok();
                         let commit = match held {
                             Some(h) if current.as_ref() == Some(&h) => h,
                             _ => fetch_git(url, held.as_deref().or(rev.as_deref()), &to, log)?,
@@ -1115,7 +1115,7 @@ fn install_rivet(
                 };
                 seen.insert(key, folder.clone());
                 origin.insert(folder.clone(), base.clone());
-                out.push(LockedRivet {
+                out.push(LockedAnvil {
                     alias: folder.clone(),
                     source: src,
                     commit,
@@ -1141,7 +1141,7 @@ fn install_rivet(
             let entry = out.iter_mut().find(|r| r.alias == *o).unwrap();
             entry
                 .uses
-                .push((p.alias.clone(), format!("rivet:{folder}")));
+                .push((p.alias.clone(), format!("anvil:{folder}")));
         }
     }
     out.sort_by(|a, b| a.alias.cmp(&b.alias));
@@ -1173,17 +1173,17 @@ fn newest_release(list: &[registry::Release], req: &Req) -> Option<registry::Rel
         .map(|r| (*r).clone())
 }
 
-/// Makes `packages/` hold what `rivet.toml` asks for, and what the Rivet
+/// Makes `packages/` hold what `anvil.toml` asks for, and what the Anvil
 /// packages it names ask for in theirs: resolves again only what
-/// `rivet.lock` no longer answers, downloads what is missing, checks each
-/// download against the lock, copies Rivet packages from their folders,
+/// `anvil.lock` no longer answers, downloads what is missing, checks each
+/// download against the lock, copies Anvil packages from their folders,
 /// and takes out what nothing asks for. Says what it did on `log`.
 pub fn install(dir: &Path, log: &mut dyn FnMut(&str)) -> Result<Installed, String> {
     install_from(dir, Lock::read(dir)?, log)
 }
 
-/// `install`, from the lock `old` instead of `rivet.lock`'s: what it lacks
-/// is resolved again, as `rivet outdated --update` has it.
+/// `install`, from the lock `old` instead of `anvil.lock`'s: what it lacks
+/// is resolved again, as `anvil outdated --update` has it.
 fn install_from(
     dir: &Path,
     old: Option<Lock>,
@@ -1197,7 +1197,7 @@ fn install_from(
         });
     }
     let old = old.unwrap_or_default();
-    let (mut rivet, theirs) = install_rivet(dir, &wants, &old, log)?;
+    let (mut anvil, theirs) = install_anvil(dir, &wants, &old, log)?;
     // Every Luau package anyone asks for, by who asks.
     let mut luau_wants: Vec<(Option<String>, Want)> = wants
         .iter()
@@ -1205,16 +1205,16 @@ fn install_from(
         .map(|w| (None, w.clone()))
         .collect();
     luau_wants.extend(theirs);
-    // The lock as it was, with the Rivet packages as they are now.
+    // The lock as it was, with the Anvil packages as they are now.
     let mut lock = old.clone();
-    for r in rivet.iter_mut() {
-        let before = old.rivet.iter().find(|o| o.alias == r.alias);
+    for r in anvil.iter_mut() {
+        let before = old.anvil.iter().find(|o| o.alias == r.alias);
         if let Some(b) = before {
             r.uses.extend(
                 b.uses
                     .iter()
                     .filter(|(a, t)| {
-                        !t.starts_with("rivet:")
+                        !t.starts_with("anvil:")
                             && luau_wants
                                 .iter()
                                 .any(|(o, w)| o.as_deref() == Some(&r.alias) && w.alias == *a)
@@ -1223,9 +1223,9 @@ fn install_from(
             );
         }
     }
-    lock.rivet = rivet.clone();
+    lock.anvil = anvil.clone();
     if !lock.answers_luau(&luau_wants) {
-        lock = relock(&luau_wants, &old, rivet, &mut |n| fetch_index(n))?;
+        lock = relock(&luau_wants, &old, anvil, &mut |n| fetch_index(n))?;
     }
     lock.game = wants
         .iter()
@@ -1236,7 +1236,7 @@ fn install_from(
                 .find(|(a, _)| *a == w.alias)
                 .cloned()
                 .unwrap_or_else(|| (w.alias.clone(), String::new())),
-            _ => (w.alias.clone(), "rivet".into()),
+            _ => (w.alias.clone(), "anvil".into()),
         })
         .collect();
     let root = dir.join(FOLDER);
@@ -1258,8 +1258,8 @@ fn install_from(
             l.blake3 = digest;
         } else if l.blake3 != digest {
             return Err(format!(
-                "{} from {} is not what rivet.lock says it was (BLAKE3 {digest}, not {}); \
-                 if the package really changed, take it out of rivet.lock and build again",
+                "{} from {} is not what anvil.lock says it was (BLAKE3 {digest}, not {}); \
+                 if the package really changed, take it out of anvil.lock and build again",
                 l.id(),
                 if l.is_pesde() { "pesde" } else { "Wally" },
                 l.blake3
@@ -1289,12 +1289,12 @@ fn install_from(
             .flatten()
         {
             let n = e.file_name().to_string_lossy().into_owned();
-            if n != INDEX && !lock.rivet.iter().any(|r| r.alias == n) {
+            if n != INDEX && !lock.anvil.iter().any(|r| r.alias == n) {
                 let _ = std::fs::remove_dir_all(e.path());
             }
         }
     }
-    if wants.is_empty() && lock.luau.is_empty() && lock.rivet.is_empty() {
+    if wants.is_empty() && lock.luau.is_empty() && lock.anvil.is_empty() {
         let _ = std::fs::remove_file(dir.join(LOCK));
         let _ = std::fs::remove_dir_all(&root);
         return Ok(Installed {
@@ -1308,12 +1308,12 @@ fn install_from(
 
 /// A lock for every owner's Luau wants, resolved again, keeping the
 /// versions `old` held wherever they still fit. Requirements from the game
-/// and from its Rivet packages are resolved together, so one line of
+/// and from its Anvil packages are resolved together, so one line of
 /// versions gets one version for all of them.
 fn relock(
     wants: &[(Option<String>, Want)],
     old: &Lock,
-    mut rivet: Vec<LockedRivet>,
+    mut anvil: Vec<LockedAnvil>,
     index: &mut dyn FnMut(&str) -> Result<Vec<Release>, String>,
 ) -> Result<Lock, String> {
     // Each root by `owner/alias`, `/alias` for the game's.
@@ -1343,8 +1343,8 @@ fn relock(
         }
     }
     let mut game = Vec::new();
-    for r in rivet.iter_mut() {
-        r.uses.retain(|(_, t)| t.starts_with("rivet:"));
+    for r in anvil.iter_mut() {
+        r.uses.retain(|(_, t)| t.starts_with("anvil:"));
     }
     for (o, w) in wants {
         let Some((_, id)) = picked.iter().find(|(k, _)| *k == key(o, &w.alias)) else {
@@ -1353,13 +1353,13 @@ fn relock(
         match o {
             None => game.push((w.alias.clone(), id.clone())),
             Some(f) => {
-                if let Some(r) = rivet.iter_mut().find(|r| r.alias == *f) {
+                if let Some(r) = anvil.iter_mut().find(|r| r.alias == *f) {
                     r.uses.push((w.alias.clone(), id.clone()));
                 }
             }
         }
     }
-    Ok(Lock { game, luau, rivet })
+    Ok(Lock { game, luau, anvil })
 }
 
 fn resolve_path(dir: &Path, p: &str) -> PathBuf {
@@ -1375,7 +1375,7 @@ fn resolve_path(dir: &Path, p: &str) -> PathBuf {
 fn download(name: &str, version: &Version) -> Result<Vec<u8>, String> {
     let url = format!("{}/v1/package-contents/{name}/{version}", wally_api());
     let to = std::env::temp_dir().join(format!(
-        "rivet-{}-{}.zip",
+        "anvil-{}-{}.zip",
         std::process::id(),
         name.replace('/', "_")
     ));
@@ -1428,40 +1428,40 @@ fn write_files(entries: &[(String, Vec<u8>)], folder: &Path) -> Result<(), Strin
     std::fs::rename(&tmp, folder).map_err(|e| format!("{}: {e}", folder.display()))
 }
 
-/// A Rivet package's files: its `.rivet` files and `rivet.toml`.
-fn rivet_package_files(root: &Path, at: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+/// An Anvil package's files: its `.av` files and `anvil.toml`.
+fn anvil_package_files(root: &Path, at: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
     for e in std::fs::read_dir(at).map_err(|e| format!("{}: {e}", at.display()))? {
         let path = e.map_err(|e| e.to_string())?.path();
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         if path.is_dir() {
             if !name.starts_with('.') && name != "build" && name != FOLDER {
-                rivet_package_files(root, &path, out)?;
+                anvil_package_files(root, &path, out)?;
             }
-        } else if path.extension().is_some_and(|x| x == "rivet") || name == MANIFEST {
+        } else if path.extension().is_some_and(|x| x == "av") || name == MANIFEST {
             out.push(path.strip_prefix(root).unwrap().to_path_buf());
         }
     }
     Ok(())
 }
 
-/// Copies a Rivet package into `to`, which then holds its files alone.
-fn copy_rivet(from: &Path, to: &Path) -> Result<(), String> {
-    if !from.join("lib.rivet").is_file() {
+/// Copies an Anvil package into `to`, which then holds its files alone.
+fn copy_anvil(from: &Path, to: &Path) -> Result<(), String> {
+    if !from.join("lib.av").is_file() {
         return Err(format!(
-            "{} is not a Rivet package: it has no lib.rivet, the file `use` reads first",
+            "{} is not an Anvil package: it has no lib.av, the file `use` reads first",
             from.display()
         ));
     }
-    if from.join("main.rivet").is_file() {
+    if from.join("main.av").is_file() {
         return Err(format!(
-            "{} is a game (it has main.rivet), not a package",
+            "{} is a game (it has main.av), not a package",
             from.display()
         ));
     }
-    // Checks its own rivet.toml before anything is copied.
+    // Checks its own anvil.toml before anything is copied.
     read_manifest(from)?;
     let mut files = Vec::new();
-    rivet_package_files(from, from, &mut files)?;
+    anvil_package_files(from, from, &mut files)?;
     let mut keep = std::collections::HashSet::new();
     for rel in &files {
         let src = std::fs::read(from.join(rel)).map_err(|e| format!("{}: {e}", rel.display()))?;
@@ -1475,7 +1475,7 @@ fn copy_rivet(from: &Path, to: &Path) -> Result<(), String> {
     }
     // Files the package no longer has go.
     let mut held = Vec::new();
-    rivet_package_files(to, to, &mut held)?;
+    anvil_package_files(to, to, &mut held)?;
     for rel in held {
         if !keep.contains(&to.join(&rel)) {
             let _ = std::fs::remove_file(to.join(rel));
@@ -1484,7 +1484,7 @@ fn copy_rivet(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Fetches a Rivet package from a git repository with the system's `git`,
+/// Fetches an Anvil package from a git repository with the system's `git`,
 /// at `rev` (a tag, branch or commit) or the default branch, into `to`, and
 /// gives the commit it holds.
 fn fetch_git(
@@ -1497,7 +1497,7 @@ fn fetch_git(
         "fetching {url}{}",
         rev.map(|r| format!("#{r}")).unwrap_or_default()
     ));
-    let tmp = std::env::temp_dir().join(format!("rivet-git-{}", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("anvil-git-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     let git = |args: &[&str], at: Option<&Path>| -> Result<String, String> {
         let mut c = std::process::Command::new("git");
@@ -1505,7 +1505,7 @@ fn fetch_git(
             c.current_dir(at);
         }
         let out = c.args(args).output().map_err(|e| {
-            format!("could not run git, which Rivet fetches repositories with: {e}")
+            format!("could not run git, which Anvil fetches repositories with: {e}")
         })?;
         if !out.status.success() {
             return Err(format!(
@@ -1522,17 +1522,17 @@ fn fetch_git(
         git(&["checkout", "--quiet", rev], Some(&tmp))?;
     }
     let commit = git(&["rev-parse", "HEAD"], Some(&tmp))?;
-    let result = copy_rivet(&tmp, to);
+    let result = copy_anvil(&tmp, to);
     let _ = std::fs::remove_dir_all(&tmp);
     result?;
-    std::fs::write(to.join(".rivet-commit"), &commit).map_err(|e| e.to_string())?;
+    std::fs::write(to.join(".anvil-commit"), &commit).map_err(|e| e.to_string())?;
     Ok(commit)
 }
 
-// ---- rivet add, rivet remove -----------------------------------------------
+// ---- anvil add, anvil remove -----------------------------------------------
 
-/// The name a package gets in the game's code when `rivet add` is given
-/// none: its own name, in Rivet's style.
+/// The name a package gets in the game's code when `anvil add` is given
+/// none: its own name, in Anvil's style.
 pub fn default_alias(source: &Source) -> String {
     let base = match source {
         Source::Registry { name, .. } => name.split('/').next_back().unwrap_or(name).to_string(),
@@ -1549,7 +1549,7 @@ pub fn default_alias(source: &Source) -> String {
             .next()
             .unwrap_or(url)
             .to_string(),
-        Source::Rivet { name, .. } => name.split('/').next_back().unwrap_or(name).to_string(),
+        Source::Anvil { name, .. } => name.split('/').next_back().unwrap_or(name).to_string(),
     };
     let mut out: String = base
         .chars()
@@ -1567,7 +1567,7 @@ pub fn default_alias(source: &Source) -> String {
     out
 }
 
-/// `rivet add`: asks for a package in `rivet.toml` under `alias`, resolves
+/// `anvil add`: asks for a package in `anvil.toml` under `alias`, resolves
 /// and installs, and gives what the game can now use.
 pub fn add(
     dir: &Path,
@@ -1576,7 +1576,7 @@ pub fn add(
     log: &mut dyn FnMut(&str),
 ) -> Result<String, String> {
     if !crate::project::is_game(dir) {
-        return Err(format!("{}: no main.rivet, so not a game", dir.display()));
+        return Err(format!("{}: no main.av, so not a game", dir.display()));
     }
     // A place of several takes the game's packages.
     let root = crate::project::root_of(dir)?;
@@ -1605,34 +1605,34 @@ pub fn add(
             req: Req::caret(newest),
         };
     }
-    // So does a Rivet registry's.
-    if let Source::Rivet { name, req } = &source
+    // So does an Anvil registry's.
+    if let Source::Anvil { name, req } = &source
         && req.to_string() == "*"
     {
         let address = registry::named(dir)?.ok_or_else(|| {
             format!(
-                "{} names no Rivet registry to add `{spec}` from: add\n\n[registry]\nrivet = \"<the registry's git address or folder>\"",
+                "{} names no Anvil registry to add `{spec}` from: add\n\n[registry]\nanvil = \"<the registry's git address or folder>\"",
                 dir.join(MANIFEST).display()
             )
         })?;
         let reg = registry::open(&address, true, false, log)?;
         let newest = newest_release(&reg.releases(name)?, req)
             .ok_or_else(|| format!("{address} lists no version of {name}"))?;
-        source = Source::Rivet {
+        source = Source::Anvil {
             name: name.clone(),
             req: Req::caret(&newest.version),
         };
     }
     if let Source::Path(p) = &source {
         let from = resolve_path(dir, p);
-        if !from.join("lib.rivet").is_file() {
+        if !from.join("lib.av").is_file() {
             return Err(format!(
-                "{} is not a Rivet package: it has no lib.rivet",
+                "{} is not an Anvil package: it has no lib.av",
                 from.display()
             ));
         }
     }
-    if dir.join(format!("{alias}.rivet")).exists() || dir.join(&alias).is_dir() {
+    if dir.join(format!("{alias}.av")).exists() || dir.join(&alias).is_dir() {
         return Err(format!(
             "the game already has a file or folder named `{alias}`: give the package another name, `as <name>`"
         ));
@@ -1641,7 +1641,7 @@ pub fn add(
     write_want(dir, &alias, Some(&source))?;
     let done = install(dir, log).and_then(|inst| describe(&inst, &alias));
     if done.is_err() {
-        // Leave rivet.toml as it was.
+        // Leave anvil.toml as it was.
         match &manifest_before {
             Some(t) => {
                 let _ = std::fs::write(dir.join(MANIFEST), t);
@@ -1658,7 +1658,7 @@ pub fn add(
     ))
 }
 
-/// `rivet remove`: takes a package out of the game.
+/// `anvil remove`: takes a package out of the game.
 pub fn remove(dir: &Path, alias: &str, log: &mut dyn FnMut(&str)) -> Result<String, String> {
     let root = crate::project::root_of(dir)?;
     let dir = root.as_path();
@@ -1679,7 +1679,7 @@ pub fn remove(dir: &Path, alias: &str, log: &mut dyn FnMut(&str)) -> Result<Stri
     Ok(format!("removed {alias} from {MANIFEST}"))
 }
 
-/// What a package gives the game's code, as `rivet add` reports it.
+/// What a package gives the game's code, as `anvil add` reports it.
 pub fn describe(inst: &Installed, alias: &str) -> Result<String, String> {
     if let Some((_, l)) = inst.luau_roots().into_iter().find(|(a, _)| a == alias) {
         let read = luau::read_package(&inst.luau_dir(l), alias)?;
@@ -1695,7 +1695,7 @@ pub fn describe(inst: &Installed, alias: &str) -> Result<String, String> {
         names.dedup();
         out.push(' ');
         out.push_str(&if names.is_empty() {
-            "nothing Rivet can type".to_string()
+            "nothing Anvil can type".to_string()
         } else {
             names.join(", ")
         });
@@ -1739,7 +1739,7 @@ pub fn describe(inst: &Installed, alias: &str) -> Result<String, String> {
         return Ok(out);
     }
     Ok(format!(
-        "a Rivet package: `use {alias}.{{name}}` reads packages/{alias}/lib.rivet"
+        "an Anvil package: `use {alias}.{{name}}` reads packages/{alias}/lib.av"
     ))
 }
 
@@ -1885,7 +1885,7 @@ mod tests {
 /// ```
 #[derive(Debug, Clone, Default)]
 pub struct Layout {
-    /// The server's `Packages` folder, in `ServerScriptService.Rivet`.
+    /// The server's `Packages` folder, in `ServerScriptService.Anvil`.
     pub server: Option<tree::Item>,
     /// The client's, without the packages that only the server may hold.
     pub client: Option<tree::Item>,
@@ -1912,16 +1912,16 @@ fn lib_paths(l: &LockedLuau, lib: &[String]) -> (String, String) {
 /// stand-ins for Roblox's globals: their `task` on the tests' clock, `warn`,
 /// `os` and `Vector3`. The tests' module fills it before it requires a
 /// package.
-pub const STAND_IN_MODULE: &str = "rivet_roblox";
+pub const STAND_IN_MODULE: &str = "anvil_roblox";
 
 /// Put before a package's own first line off Roblox, on that line, so its
 /// lines keep their numbers.
-const STAND_INS: &str = "local rivet_roblox = require(\"@rivet_roblox/rivet_roblox\"); local task, warn, os, Vector3, Random = rivet_roblox.task, rivet_roblox.warn, rivet_roblox.os, rivet_roblox.Vector3, rivet_roblox.Random; ";
+const STAND_INS: &str = "local anvil_roblox = require(\"@anvil_roblox/anvil_roblox\"); local task, warn, os, Vector3, Random = anvil_roblox.task, anvil_roblox.warn, anvil_roblox.os, anvil_roblox.Vector3, anvil_roblox.Random; ";
 
 /// The stand-in module: the tests' module fills in their own globals, and
 /// `Random` is its own, a Park-Miller generator from its seed, since a
 /// package may make one as it loads.
-const STAND_IN_TEXT: &str = r#"-- Written by Rivet: Roblox's globals as the tests stand in for them, for the packages.
+const STAND_IN_TEXT: &str = r#"-- Written by Anvil: Roblox's globals as the tests stand in for them, for the packages.
 local Random = {}
 Random.__index = Random
 local function new(seed: number?)
@@ -1959,7 +1959,7 @@ pub fn layout(inst: &Installed) -> Result<Layout, String> {
             .luau
             .iter()
             .position(|l| l.id() == id)
-            .ok_or_else(|| format!("rivet.lock names {id}, which it doesn't hold"))?;
+            .ok_or_else(|| format!("anvil.lock names {id}, which it doesn't hold"))?;
         Ok((&lock.luau[i], tops[i].lib.as_slice()))
     };
     let mut index_server = Vec::new();
@@ -1971,10 +1971,10 @@ pub fn layout(inst: &Installed) -> Result<Layout, String> {
         let mut links = Vec::new();
         for (alias, dep) in &l.deps {
             let (d, dlib) = lib_of(dep).map_err(|_| {
-                format!("rivet.lock: {} needs {dep}, which it doesn't hold", l.id())
+                format!("anvil.lock: {} needs {dep}, which it doesn't hold", l.id())
             })?;
             let (dinst, dfile) = lib_paths(d, dlib);
-            let note = format!("-- Written by Rivet: {} as {} names it.\n", d.id(), l.name);
+            let note = format!("-- Written by Anvil: {} as {} names it.\n", d.id(), l.name);
             if l.is_pesde() {
                 // In the package's own `roblox_packages`, as pesde puts it.
                 links.push(tree::Item::module(
@@ -2041,7 +2041,7 @@ pub fn layout(inst: &Installed) -> Result<Layout, String> {
         let link = tree::Item::module(
             &alias,
             format!(
-                "-- Written by Rivet: {}, which {}.\nreturn require(script.Parent._Index[\"{}\"]{linst})\n",
+                "-- Written by Anvil: {}, which {}.\nreturn require(script.Parent._Index[\"{}\"]{linst})\n",
                 l.id(),
                 called.join(" and "),
                 l.folder(),

@@ -1,6 +1,6 @@
 //! Where values live in the Luau, at `-O1`: the layout the writer follows.
 //!
-//! Three choices, each invisible to the Rivet program:
+//! Three choices, each invisible to the Anvil program:
 //!
 //! - **An enum field keeps its case in the struct's own fields.** A struct
 //!   field holding an enum whose cases have values is the case's name, and
@@ -377,7 +377,7 @@ fn read_in_parts(p: &Program, storage: &Storage, e: TExprId, parent: Parent) -> 
     match parent {
         Parent::Expr(x) => read_in_parts_kind(p, storage, e, x),
         // Set into a field of the same enum's type, which is a struct's
-        // field and so flat too: Roblox's fields hold no Rivet enum.
+        // field and so flat too: Roblox's fields hold no Anvil enum.
         Parent::AssignedTo => true,
         _ => false,
     }

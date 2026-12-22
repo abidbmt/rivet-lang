@@ -1,24 +1,24 @@
-enumerate.rivet:100:10: warning: `i` is used only to read `parts[i]`: `for item in parts` walks the items
+enumerate.av:100:10: warning: `i` is used only to read `parts[i]`: `for item in parts` walks the items
   100 | for i in 1..parts.len() {
       |          ^^^^^^^^^^^^^^
      help: write `for item in parts`, with `item` for each `parts[i]`
-enumerate.rivet:104:10: warning: `i` reads `parts[i]` and is used on its own: `parts.enumerate()` gives both
+enumerate.av:104:10: warning: `i` reads `parts[i]` and is used on its own: `parts.enumerate()` gives both
   104 | for i in 1..parts.len() {
       |          ^^^^^^^^^^^^^^
      help: write `for (i, item) in parts.enumerate()`, with `item` for each `parts[i]`
-enumerate.rivet:108:5: warning: the place is never read: `for part in parts` walks the items
+enumerate.av:108:5: warning: the place is never read: `for part in parts` walks the items
   108 | for (_, part) in parts.enumerate() {
       |     ^^^^^^^^^
      help: write `for part in parts`
-enumerate.rivet:112:5: warning: the item is never read: `for i in 1..parts.len()` counts the places
+enumerate.av:112:5: warning: the item is never read: `for i in 1..parts.len()` counts the places
   112 | for (i, _) in parts.enumerate() {
       |     ^^^^^^
      help: write `for i in 1..parts.len()`
-enumerate.rivet:116:10: warning: `i` reads `parts[i]` and is used on its own: `parts.enumerate()` gives both
+enumerate.av:116:10: warning: `i` reads `parts[i]` and is used on its own: `parts.enumerate()` gives both
   116 | for i in 1..parts.len() {
       |          ^^^^^^^^^^^^^^
      help: write `for (i, item) in parts.enumerate()`, with `item` for each `parts[i]`
-enumerate.rivet:125:5: warning: this sets `parts[i]` from itself: `parts[i] *= ...` says it
+enumerate.av:125:5: warning: this sets `parts[i]` from itself: `parts[i] *= ...` says it
   125 |     parts[i] = parts[i] * 2
       |     ^^^^^^^^^^^^^^^^^^^^^^^
      help: write `parts[i] *= 2`

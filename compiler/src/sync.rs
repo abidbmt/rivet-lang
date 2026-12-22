@@ -1,5 +1,5 @@
-//! Rivet's sync with Studio. While `rivet dev` runs it serves each build on
-//! 127.0.0.1, and Rivet's own Studio plugin (`sync/plugin.luau`) finds it
+//! Anvil's sync with Studio. While `anvil dev` runs it serves each build on
+//! 127.0.0.1, and Anvil's own Studio plugin (`sync/plugin.luau`) finds it
 //! there, by itself, and keeps the open place in step with it. Chosen over
 //! Studio's Script Sync, Studio's MCP server and Open Cloud's Instances API
 //! (decisions.md, 2026-12-15; research/sync.md).
@@ -9,30 +9,30 @@
 //! it reach 127.0.0.1 (platform/roblox.md):
 //!
 //! ```text
-//! GET  /rivet                     {"rivet":1,"protocol":1,"game":…,"dir":…,"version":…}
+//! GET  /anvil                     {"anvil":1,"protocol":1,"game":…,"dir":…,"version":…}
 //! GET  /sync?after=V&good=G&place=P
 //!                                 waits up to 15 s for a build after V, then
 //!                                 that build, or 204 when none came
 //! POST /synced                    what the plugin did with build G, which
-//!                                 `rivet dev` prints
-//! POST /play                      `rivet play` or the editor asks for a
+//!                                 `anvil dev` prints
+//! POST /play                      `anvil play` or the editor asks for a
 //!                                 playtest: the next `/sync` answer carries
 //!                                 `play`, which one place takes
 //! POST /output                    `{"side":…,"lines":[{"text":…,"kind":…}]}`:
 //!                                 Studio's output in a playtest, which
-//!                                 `rivet dev` prints with Rivet's lines
-//! GET  /output?after=N            waits up to 15 s for the lines `rivet dev`
+//!                                 `anvil dev` prints with Anvil's lines
+//! GET  /output?after=N            waits up to 15 s for the lines `anvil dev`
 //!                                 printed after its Nth: `{"next":…,"lines":[…]}`
 //! ```
 //!
 //! A build is JSON: its `version` (every build, good or not), `good` (the last
-//! build that compiled), `owns` (where each instance Rivet owns sits in a
+//! build that compiled), `owns` (where each instance Anvil owns sits in a
 //! place), `whole` (the instances put in whole, by path, with a hash of each),
 //! `authority`, `error` when the newest build failed, and `model` when the
 //! plugin hasn't got build `good` yet: a model file in base64 whose roots are
 //! Folders named `1`, `2`, … after the `owns` they fill. Roblox reads the model
 //! itself (`SerializationService:DeserializeInstancesAsync`), so every class
-//! and property Rivet's place files hold comes across as the place file would
+//! and property Anvil's place files hold comes across as the place file would
 //! hold it.
 
 use std::io::{Read, Write};
@@ -49,43 +49,43 @@ use crate::project::{self, Layout};
 /// The plugin, as Studio runs it.
 pub const PLUGIN_SOURCE: &str = include_str!("sync/plugin.luau");
 
-/// What the plugin and `rivet dev` speak; the plugin's `PROTOCOL` is the same.
+/// What the plugin and `anvil dev` speak; the plugin's `PROTOCOL` is the same.
 pub const PROTOCOL: u32 = 1;
 
-/// The start scripts of a build `rivet dev` sends: as `rivet place` writes
+/// The start scripts of a build `anvil dev` sends: as `anvil place` writes
 /// them, and they also let the plugin restart the game in a playtest. Each
 /// run notes what the place held before the first; a later run takes out what
 /// the runs before it made, keeping players and their characters, then counts
-/// itself in `ReplicatedStorage`'s `RivetRun`, which tells each client's
+/// itself in `ReplicatedStorage`'s `AnvilRun`, which tells each client's
 /// plugin to restart its client (`plugin.luau`, `live`).
 pub const LIVE_START: &str = include_str!("sync/start.server.luau");
 pub const LIVE_CLIENT_START: &str = include_str!("sync/start.client.luau");
 
-/// The ports `rivet dev` tries, first free first; the plugin asks each.
+/// The ports `anvil dev` tries, first free first; the plugin asks each.
 /// Rojo's 34872 and the window other sync tools scan, 34872 to 34881, are
 /// left alone.
 pub const PORTS: std::ops::RangeInclusive<u16> = 34890..=34894;
 
 /// The plugin's file in Studio's plugins folder.
-pub const PLUGIN_FILE: &str = "Rivet.rbxm";
+pub const PLUGIN_FILE: &str = "Anvil.rbxm";
 
 /// How long a plugin's ask for the next build is held: as long as Roblox's
 /// own Studio MCP plugin held its asks (studio-rust-mcp-server,
 /// `LONG_POLL_DURATION`).
 const WAIT: Duration = Duration::from_secs(15);
 
-/// Where each instance Rivet owns sits in a place: the server's folder and
+/// Where each instance Anvil owns sits in a place: the server's folder and
 /// the client's.
 pub const OWNS: [&[&str]; 2] = [
-    &["ServerScriptService", "Rivet"],
-    &["StarterPlayer", "StarterPlayerScripts", "Rivet"],
+    &["ServerScriptService", "Anvil"],
+    &["StarterPlayer", "StarterPlayerScripts", "Anvil"],
 ];
 
 /// A build as the plugin gets it: its model, where each of its roots goes,
 /// and the instances in it that go in whole.
 pub struct Model {
     pub bytes: Vec<u8>,
-    /// Where the instance in each root Folder goes, root `1` first: Rivet's
+    /// Where the instance in each root Folder goes, root `1` first: Anvil's
     /// two folders (`OWNS`), then each instance the game keeps in `place/`.
     pub owns: Vec<Vec<String>>,
     pub whole: Vec<(String, String)>,
@@ -153,7 +153,7 @@ pub fn model(layout: &Layout) -> Result<Model, String> {
     let api = crate::roblox::base_for(true);
     for k in &layout.kept {
         // A service's settings and an instance only Roblox makes go into the
-        // place `rivet place` writes; Studio can't make a second of either.
+        // place `anvil place` writes; Studio can't make a second of either.
         let class = &k.dom.instances[k.dom.roots[0]].class;
         if k.path.len() == 1 || api.class(class).is_some_and(|c| !api.classes[c].creatable) {
             continue;
@@ -170,7 +170,7 @@ pub fn model(layout: &Layout) -> Result<Model, String> {
     })
 }
 
-/// The classes Rivet writes itself, which the plugin changes in place; any
+/// The classes Anvil writes itself, which the plugin changes in place; any
 /// other, such as a package's model, is put in whole.
 fn in_place(class: &str) -> bool {
     matches!(
@@ -225,7 +225,7 @@ struct Sent {
     whole: Vec<(String, String)>,
 }
 
-/// What `rivet dev` last built, as the plugin is told it.
+/// What `anvil dev` last built, as the plugin is told it.
 #[derive(Default)]
 struct State {
     /// Counts every build, good or not; 0 before the first.
@@ -240,7 +240,7 @@ struct State {
     /// Playtests asked for, counted from 1; and the last one a place took.
     play: usize,
     played: usize,
-    /// Every line `rivet dev` printed for Studio, for `GET /output`.
+    /// Every line `anvil dev` printed for Studio, for `GET /output`.
     said: Vec<String>,
 }
 
@@ -251,15 +251,15 @@ struct Shared {
     dir: String,
     /// The game's folder, where Studio's changes to what it keeps are written.
     root: PathBuf,
-    /// Says a line from the plugin in `rivet dev`'s output.
+    /// Says a line from the plugin in `anvil dev`'s output.
     say: Box<dyn Fn(String) + Send + Sync>,
-    /// The game's build folder, whose line maps name Rivet's lines in
+    /// The game's build folder, whose line maps name Anvil's lines in
     /// Studio's output.
     build: PathBuf,
 }
 
 impl Shared {
-    /// A line in `rivet dev`'s output, kept for `GET /output`.
+    /// A line in `anvil dev`'s output, kept for `GET /output`.
     fn tell(&self, line: String) {
         (self.say)(line.clone());
         let mut state = self.state.lock().unwrap();
@@ -268,7 +268,7 @@ impl Shared {
     }
 }
 
-/// The server `rivet dev` runs for the plugin.
+/// The server `anvil dev` runs for the plugin.
 pub struct Server {
     shared: Arc<Shared>,
     pub port: u16,
@@ -305,7 +305,7 @@ impl Server {
             return Ok(Server { shared, port });
         }
         Err(format!(
-            "ports {} to {} are all taken, so Studio can't sync: stop another `rivet dev`",
+            "ports {} to {} are all taken, so Studio can't sync: stop another `anvil dev`",
             PORTS.start(),
             PORTS.end()
         ))
@@ -486,10 +486,10 @@ fn serve(mut stream: TcpStream, shared: &Shared) {
 /// The answer to one request: its status and body.
 fn answer(shared: &Shared, request: &Request) -> (u16, String) {
     match (request.method.as_str(), request.path.as_str()) {
-        ("GET", "/rivet") => {
+        ("GET", "/anvil") => {
             let version = shared.state.lock().unwrap().version;
             let info = obj![
-                ("rivet", 1u32),
+                ("anvil", 1u32),
                 ("protocol", PROTOCOL),
                 ("game", shared.game.as_str()),
                 ("dir", shared.dir.as_str()),
@@ -600,7 +600,7 @@ fn answer(shared: &Shared, request: &Request) -> (u16, String) {
             for name in said.at("edited").arr() {
                 if let Some(name) = name.str() {
                     shared.tell(format!(
-                        "  {name} was changed in Studio; the build put Rivet's back. Change the .rivet file instead"
+                        "  {name} was changed in Studio; the build put Anvil's back. Change the .av file instead"
                     ));
                 }
             }
@@ -615,9 +615,9 @@ fn read_map(path: &Path) -> Option<crate::linemap::LineMap> {
     crate::linemap::LineMap::from_json(&std::fs::read_to_string(path).ok()?).ok()
 }
 
-/// One message of Studio's output as `rivet dev` prints it: each line after
+/// One message of Studio's output as `anvil dev` prints it: each line after
 /// the side it came from, a warning or error marked, and every line of
-/// Rivet's Luau named by its Rivet line, `main.rivet:12`, which an editor's
+/// Anvil's Luau named by its Anvil line, `main.av:12`, which an editor's
 /// terminal links to the file.
 pub fn output_lines(
     side: &str,
@@ -653,7 +653,7 @@ fn kept(shared: &Shared, body: &[u8]) -> (u16, String) {
     };
     let key = said.get_str("key").unwrap_or("");
     let Some(path) = project::kept_path(key) else {
-        return (400, obj![("error", "not a path Rivet keeps")].write());
+        return (400, obj![("error", "not a path Anvil keeps")].write());
     };
     let known = shared
         .state
@@ -751,7 +751,7 @@ fn build_json(shared: &Shared, state: &State, have: usize) -> String {
         .map(|p| Json::Arr(p.iter().map(|n| Json::from(n.as_str())).collect()))
         .collect();
     let mut out = obj![
-        ("rivet", 1u32),
+        ("anvil", 1u32),
         ("protocol", PROTOCOL),
         ("game", shared.game.as_str()),
         ("version", state.version),
@@ -790,10 +790,10 @@ fn build_json(shared: &Shared, state: &State, have: usize) -> String {
 /// Studio's plugins folder for this user, where Studio loads plugins from
 /// files when it starts: `%LOCALAPPDATA%\Roblox\Plugins` on Windows,
 /// `~/Documents/Roblox/Plugins` on macOS, where `rojo plugin install`,
-/// rojohub and Tripwire put theirs; `$RIVET_PLUGINS_DIR` in its place. None where Studio
+/// rojohub and Tripwire put theirs; `$ANVIL_PLUGINS_DIR` in its place. None where Studio
 /// was never installed, or where it doesn't run.
 pub fn plugins_dir() -> Option<PathBuf> {
-    if let Some(dir) = std::env::var_os("RIVET_PLUGINS_DIR").filter(|d| !d.is_empty()) {
+    if let Some(dir) = std::env::var_os("ANVIL_PLUGINS_DIR").filter(|d| !d.is_empty()) {
         return Some(PathBuf::from(dir));
     }
     let roblox = if cfg!(windows) {
@@ -811,7 +811,7 @@ pub fn plugins_dir() -> Option<PathBuf> {
 /// The plugin as a model file: one Script, which Studio runs as a plugin.
 pub fn plugin_model() -> Result<Vec<u8>, String> {
     let mut dom = Dom::default();
-    let mut script = Instance::new("Script", "Rivet");
+    let mut script = Instance::new("Script", "Anvil");
     script.set("Source", Value::String(PLUGIN_SOURCE.as_bytes().to_vec()));
     dom.add(script, None);
     dom.write()
@@ -821,7 +821,7 @@ pub fn plugin_model() -> Result<Vec<u8>, String> {
 pub enum Installed {
     /// Written, new or newer; Studio loads it when it next starts.
     Written(PathBuf),
-    /// Already there as this Rivet has it.
+    /// Already there as this Anvil has it.
     Same(PathBuf),
     /// No Studio for this user here.
     NoStudio,

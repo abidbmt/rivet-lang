@@ -1,0 +1,137 @@
+use items.{Item}
+use hero.{Hero, give, alive}
+use anvil.note.{tell}
+
+let REACH = 16          -- studs from the shopkeeper a hero may trade
+
+-- What Mushtown's shopkeeper sells: the original keeps each shop's stock in its place files,
+-- which its source doesn't hold, so this is the town's starting gear and food.
+pub fn shelf() -> [Item] {
+    [
+        .RedPotion,
+        .BluePotion,
+        .RedApple,
+        .Arrow,
+        .LeatherTunic,
+        .OakShoulderPads,
+        .OakSword,
+        .OakDagger,
+        .OakClub,
+        .OakBow,
+        .OakAxe,
+        .OakPickaxe,
+        .OldFishingRod,
+        .RuneMushtown,
+    ]
+}
+
+-- Someone who trades.
+pub tag struct Keeper: Part {
+    name: string = "Shopkeeper"
+}
+
+pub fn price(item: Item) -> int {
+    math.max(item.info().buy, 1)
+}
+
+fn near_keeper(player: Player) -> bool {
+    let root = player.Character?.HumanoidRootPart ?? return false
+
+    for keeper in Keeper {
+        if (keeper.Position - root.Position).Magnitude <= REACH {
+            return true
+        }
+    }
+
+    false
+}
+
+-- Buys `count` of an item off the shelf, when the hero is by a shopkeeper and has the gold and
+-- the room for them.
+@limit(per_second: 6)
+pub server remote fn buy(player: Player, item: Item, count: int) -> bool {
+    let hero = Hero.of(player) ?? return false
+
+    if not alive(player) or not near_keeper(player) or not shelf().contains(item) {
+        return false
+    }
+
+    if count < 1 or count > item.info().stack * 20 {
+        return false
+    }
+
+    let cost = price(item) * count
+
+    if hero.gold < cost {
+        tell(player, "Not enough gold")
+        return false
+    }
+
+    if not give(player, item, count) {
+        tell(player, "Your bag is full")
+        return false
+    }
+
+    hero.gold -= cost
+    true
+}
+
+-- Sells up to `count` from the stack at `place` in the bag, for each one's worth.
+@limit(per_second: 6)
+pub server remote fn sell(player: Player, place: int, count: int) -> bool {
+    let hero = Hero.of(player) ?? return false
+
+    if not alive(player) or not near_keeper(player) or place < 1 or place > hero.bag.len() {
+        return false
+    }
+
+    let stack = hero.bag[place]
+    let sold = math.clamp(count, 1, stack.count)
+    stack.count -= sold
+
+    if stack.count == 0 {
+        hero.bag.remove(place)
+    }
+
+    hero.gold += stack.item.info().sell * sold
+    true
+}
+
+test("a hero buys what they can pay for, by the shopkeeper only") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    let hero = Hero.of(ana)!
+
+    Keeper.add(
+        Part(Size: Vector3(2, 5, 2), CFrame: CFrame(5, 3, 0), Anchored: true, Parent: workspace),
+        name: "Shopkeeper",
+    )
+
+    hero.gold = 120
+    expect(await buy(ana, .RedPotion, 2))
+    expect(hero.gold == 20)
+    expect(hero.bag[1].count == 2)
+    expect(not await buy(ana, .RedPotion, 1))
+    expect(not await buy(ana, .Fish, 1))
+    hero.gold = 1000
+    ana.Character!.PivotTo(CFrame(60, 3, 0))
+    expect(not await buy(ana, .RedPotion, 1))
+    expect(hero.gold == 1000)
+}
+
+test("selling a stack pays its worth and empties the slot") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    let hero = Hero.of(ana)!
+
+    Keeper.add(
+        Part(Size: Vector3(2, 5, 2), CFrame: CFrame(5, 3, 0), Anchored: true, Parent: workspace),
+        name: "Shopkeeper",
+    )
+
+    give(ana, .MushroomSpore, 5)
+    let gold = hero.gold
+    expect(await sell(ana, 1, 3))
+    expect(hero.bag[1].count == 2)
+    expect(await sell(ana, 1, 9))
+    expect(hero.bag.len() == 0)
+    expect(hero.gold == gold + 5 * Item.MushroomSpore.info().sell)
+}

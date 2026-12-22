@@ -5,17 +5,17 @@ lantern carrying the wish and your name, sways on the wind, and fades after 70 s
 costs 10 sparks; walk into the sparks along the shore to gather more. Click someone else's lantern to
 light it brighter: you get 2 sparks and they get a point of light. Sparks buy lantern colors (rose,
 jade, sky), some opened by how many lanterns you have released. Your sparks, colors and light are
-saved, and the light names your title, from Ember to Star. About 600 lines of Rivet, in seven files:
+saved, and the light names your title, from Ember to Star. About 600 lines of Anvil, in seven files:
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | The rules on plain values, each giving back a `Result`, and the nine tests that check them |
-| [look.rivet](look.rivet) | Colors |
-| [keeper.rivet](keeper.rivet) | The saved `Keeper`, the color shop, and the leaderboard |
-| [meadow.rivet](meadow.rivet) | Night, the grass, the lake, the dock, the lamps and the sparks |
-| [lanterns.rivet](lanterns.rivet) | Releasing a wish through Roblox's text filter, the lanterns in the sky, lighting one |
-| [screen.rivet](screen.rivet) | Each player's screen |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | The rules on plain values, each giving back a `Result`, and the nine tests that check them |
+| [look.av](look.av) | Colors |
+| [keeper.av](keeper.av) | The saved `Keeper`, the color shop, and the leaderboard |
+| [meadow.av](meadow.av) | Night, the grass, the lake, the dock, the lamps and the sparks |
+| [lanterns.av](lanterns.av) | Releasing a wish through Roblox's text filter, the lanterns in the sky, lighting one |
+| [screen.av](screen.av) | Each player's screen |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -36,7 +36,7 @@ The pains it removes (plan.md):
    before a Roblox call it catches the call's error, so the filter's failure is a value to `match`,
    not a `pcall` pair. A Result nobody looks at is a compile error.
 
-```rivet
+```anvil
 fn shown_wish(player: Player, wish: string) -> Result[string, string] {
     let filtered = try await TextService.FilterStringAsync(wish, player.UserId) ?? return Err("no filter result")
     Ok(try await filtered.GetNonChatStringForBroadcastAsync())
@@ -46,14 +46,14 @@ fn shown_wish(player: Player, wish: string) -> Result[string, string] {
 19. **`FindFirstChild` chains need a `nil` check at every step.** `?.` reads through a `nil`; `!`
     says the value is there, and stops naming it if not.
 
-```rivet
+```anvil
 let head = player.Character?.FindFirstChild("Head") as? BasePart
 launch(player, shown, keeper.hue, head?.Position ?? DOCK)
 let player = Players.LocalPlayer!
 ```
 
-30. **Tooling is a kit you put together yourself.** `rivet fmt` is the formatter, in the same
-    command as the compiler and the tests, with one layout and nothing to set up. Every Rivet file in
+30. **Tooling is a kit you put together yourself.** `anvil fmt` is the formatter, in the same
+    command as the compiler and the tests, with one layout and nothing to set up. Every Anvil file in
     the repository is in that layout, and `cargo test` keeps it so.
 
 It also uses: 21 (the keeper is saved), 40 (the screen follows the keeper), 11 and 16 (`release` and

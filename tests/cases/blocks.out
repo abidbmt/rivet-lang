@@ -3,15 +3,15 @@ turn 1
 turn 2
 both turns, 0.2
 at the tower, 0.25
-error: blocks.rivet:24: the tower is shut
-  at blocks.rivet:24
-  at blocks.rivet:11
-  in the `patrol` at blocks.rivet:20
+error: blocks.av:24: the tower is shut
+  at blocks.av:24
+  at blocks.av:11
+  in the `patrol` at blocks.av:20
 at the gate, 0.5
 at the tower, 0.75
-error: blocks.rivet:24: the tower is shut
-  at blocks.rivet:24
-  at blocks.rivet:11
-  in the `patrol` at blocks.rivet:20
+error: blocks.av:24: the tower is shut
+  at blocks.av:24
+  at blocks.av:11
+  in the `patrol` at blocks.av:20
 at the gate, 1
 the patrol ended with the arena

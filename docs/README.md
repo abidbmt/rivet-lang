@@ -1,21 +1,21 @@
-# Rivet's documentation
+# Anvil's documentation
 
-Rivet is a language for Roblox games that compiles to Luau. These pages teach it, from installing it to shipping a whole game, and say exactly what each form and command does.
+Anvil is a language for Roblox games that compiles to Luau. These pages teach it, from installing it to shipping a whole game, and say exactly what each form and command does.
 
-Rivet is private, and nothing in it is stable until its owner says it goes public. These pages change with it: every sample on them is compiled by `cargo test`, so a page never shows code that Rivet no longer reads.
+Anvil is private, and nothing in it is stable until its owner says it goes public. These pages change with it: every sample on them is compiled by `cargo test`, so a page never shows code that Anvil no longer reads.
 
 ## Where to start
 
-- **New to Rivet?** [Get started](start.md): install it, make a game, and see it in Studio. Then take [the tour](tour/README.md).
-- **You know Luau?** Read [Coming from Luau](from-luau.md) beside the tour: each Luau habit, and what Rivet writes instead.
+- **New to Anvil?** [Get started](start.md): install it, make a game, and see it in Studio. Then take [the tour](tour/README.md).
+- **You know Luau?** Read [Coming from Luau](from-luau.md) beside the tour: each Luau habit, and what Anvil writes instead.
 - **Building something specific?** The [guides](guides/README.md) take one job each: players, remotes, saving, screens, input, tests.
 - **Looking something up?** The [reference](reference/README.md) has every form, every command and every file of a game.
 - **Stuck on an error?** [Errors explained](errors.md) has the common ones: what each means and how to fix it.
-- **Writing it well?** [The style guide](style.md) says how good Rivet reads.
+- **Writing it well?** [The style guide](style.md) says how good Anvil reads.
 
 ## The pages
 
-**[Get started](start.md)**: install, `rivet setup`, `rivet new`, `rivet dev`, your editor, and updating.
+**[Get started](start.md)**: install, `anvil setup`, `anvil new`, `anvil dev`, your editor, and updating.
 
 **[The tour](tour/README.md)**, from a first script to a whole game:
 
@@ -41,26 +41,26 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 
 **[Coming from Luau](from-luau.md)** and **[Errors explained](errors.md)**.
 
-**[Rivet for coding agents](agents.md)**: one page an AI agent reads before writing Rivet, with the loop and the commands it uses as tools.
+**[Anvil for coding agents](agents.md)**: one page an AI agent reads before writing Anvil, with the loop and the commands it uses as tools.
 
 ## How these pages are kept true
 
-`compiler/tests/docs.rs` reads every page. A `rivet` code block is compiled; a block of what Rivet prints is checked against what it prints today. So when Rivet changes, a page that no longer holds fails `cargo test`, and is fixed in the same pull request. For writers:
+`compiler/tests/docs.rs` reads every page. An `anvil` code block is compiled; a block of what Anvil prints is checked against what it prints today. So when Anvil changes, a page that no longer holds fails `cargo test`, and is fixed in the same pull request. For writers:
 
-- Every ```` ```rivet ```` block on a page adds to one program, the page's, which compiles at `-O0` and `-O1` with no warning but a name nothing uses. A block whose first line is `-- name.rivet` is that file of it; the rest is `main.rivet`.
-- ```` ```rivet,new ```` starts a new program with that block.
-- ```` ```rivet,fails ```` is a program on its own that must not compile; the ```` ```text ```` block after it is exactly what Rivet says. ```` ```rivet,warns ```` is the same for warnings.
-- A ```` ```text ```` block right after a ```` ```rivet ```` block that starts `$ rivet run`, `$ rivet test` or `$ rivet check` is run, on the program as it stands, and must print the rest of the block.
+- Every ```` ```anvil ```` block on a page adds to one program, the page's, which compiles at `-O0` and `-O1` with no warning but a name nothing uses. A block whose first line is `-- name.av` is that file of it; the rest is `main.av`.
+- ```` ```anvil,new ```` starts a new program with that block.
+- ```` ```anvil,fails ```` is a program on its own that must not compile; the ```` ```text ```` block after it is exactly what Anvil says. ```` ```anvil,warns ```` is the same for warnings.
+- A ```` ```text ```` block right after a ```` ```anvil ```` block that starts `$ anvil run`, `$ anvil test` or `$ anvil check` is run, on the program as it stands, and must print the rest of the block.
 - ```` ```luau ```` blocks compile with Luau's own compiler. One whose first line is `-- place/ReplicatedStorage/Pets.luau` is that file of the game's `place/` folder, for the programs after it that `use` it.
-- Every block is in `rivet fmt`'s layout, and every link to a file goes to one that is there.
-- The [commands' reference](reference/commands.md) has a section for each command `rivet` lists.
+- Every block is in `anvil fmt`'s layout, and every link to a file goes to one that is there.
+- The [commands' reference](reference/commands.md) has a section for each command `anvil` lists.
 
 ## What these pages take from the best
 
 Each kind of page answers one kind of question, as the [Diátaxis](https://diataxis.fr) framework sorts them: the tour teaches, guides do a job, the reference states, and Coming from Luau explains. From the docs people praise most:
 
 - **The Rust Book**: a tour that builds up in order, so each chapter needs only the ones before it, and ends in a project that uses all of it. Errors are shown in full, as the compiler prints them, and read.
-- **The Go and Gleam tours**: one idea a section, a short sample for each, and every sample runs. On [Rivet's site](https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5), each opens in the playground.
+- **The Go and Gleam tours**: one idea a section, a short sample for each, and every sample runs. On [Anvil's site](https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5), each opens in the playground.
 - **rustc's error index and Elm's errors**: an error says what is wrong in plain words and how to fix it; [Errors explained](errors.md) gives each one a sample that fails and its fix.
 - **The Svelte tutorial**: a whole game at the end, in steps, so you see how the parts meet.
 - **Luau's and Roblox's own docs**: the reference states facts in short entries, and the Roblox guides start from the job ("save a player's coins"), not the API.

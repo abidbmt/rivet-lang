@@ -1,7 +1,7 @@
 -- Every kind of value a remote carries, packed into a buffer by the program's
 -- own Luau and read back, and what a cheat's client may send instead, which
 -- the server drops without an error. tests/roblox/run.py builds
--- tests/cases/wire.rivet and runs it.
+-- tests/cases/wire.av and runs it.
 local real = game
 local printed, errors = {}, {}
 local listening = real:GetService("LogService").MessageOut:Connect(function(message, kind)

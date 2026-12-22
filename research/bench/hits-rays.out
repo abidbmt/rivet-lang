@@ -4,11 +4,11 @@ probe | by hand: Raycast | a wall 20 out, the body behind it: met | Wall, 19.50 
 probe | by hand: Raycast | an area bodies walk into (CanQuery true), 15 out: met | Area, 13.00 studs out
 probe | by hand: Raycast | the same area, CanQuery false: met | Target's UpperTorso, 49.50 studs out
 probe | by hand: Raycast | nothing ahead: met | nothing
-probe | Rivet | a body 50 out: met | Target's UpperTorso, 49.50 studs out
-probe | Rivet | a wall 20 out, the body behind it: met | Wall, 19.50 studs out
-probe | Rivet | an area bodies walk into (CanQuery true), 15 out: met | Area, 13.00 studs out
-probe | Rivet | the same area, CanQuery false: met | Target's UpperTorso, 49.50 studs out
-probe | Rivet | nothing ahead: met | nothing
+probe | Anvil | a body 50 out: met | Target's UpperTorso, 49.50 studs out
+probe | Anvil | a wall 20 out, the body behind it: met | Wall, 19.50 studs out
+probe | Anvil | an area bodies walk into (CanQuery true), 15 out: met | Area, 13.00 studs out
+probe | Anvil | the same area, CanQuery false: met | Target's UpperTorso, 49.50 studs out
+probe | Anvil | nothing ahead: met | nothing
 probe | tracer | a body 50 out: met | Target's UpperTorso, 49.50 studs out
 probe | tracer | a wall 20 out, the body behind it: met | Wall, 19.50 studs out
 probe | tracer | an area bodies walk into (CanQuery true), 15 out: met | Area, 13.00 studs out
@@ -32,9 +32,9 @@ probe | zycore: rapidFire | nothing ahead: met | nothing
 time | by hand: Raycast | a ray that meets a body 50 out | 0.97 us
 time | by hand: Raycast | a ray that meets nothing | 0.61 us
 server | by hand: Raycast | runs on the faster servers | 5 of 5
-time | Rivet | a ray that meets a body 50 out | 2.01 us
-time | Rivet | a ray that meets nothing | 0.79 us
-server | Rivet | runs on the faster servers | 5 of 5
+time | Anvil | a ray that meets a body 50 out | 2.01 us
+time | Anvil | a ray that meets nothing | 0.79 us
+server | Anvil | runs on the faster servers | 5 of 5
 time | tracer | a ray that meets a body 50 out | 2.25 us
 time | tracer | a ray that meets nothing | 1.75 us
 server | tracer | runs on the faster servers | 5 of 5

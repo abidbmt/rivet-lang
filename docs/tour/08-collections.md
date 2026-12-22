@@ -1,6 +1,6 @@
 # 8. Lists, maps, sets and tuples
 
-Luau has one table for everything. Rivet has a type for each job, and each says what it holds.
+Luau has one table for everything. Anvil has a type for each job, and each says what it holds.
 
 | | Type | Made with |
 |---|---|---|
@@ -11,7 +11,7 @@ Luau has one table for everything. Rivet has a type for each job, and each says 
 
 ## Lists
 
-```rivet
+```anvil
 let primes = [2, 3, 5, 7]
 print(primes[1])
 print(primes.len())
@@ -21,17 +21,17 @@ A list counts from 1, as Luau and Roblox do. Reading past either end stops with 
 
 An empty list needs its type, since there is nothing in it to tell:
 
-```rivet,fails
+```anvil,fails
 let spots = []
 ```
 
 ```text
-main.rivet:1:13: error[needs-type]: an empty list needs its type: `let spots: [string] = []`
+main.av:1:13: error[needs-type]: an empty list needs its type: `let spots: [string] = []`
   1 | let spots = []
     |             ^^
 ```
 
-```rivet
+```anvil
 let names: [string] = []
 names.push("Ana")
 names.push("Bo")
@@ -41,7 +41,7 @@ print(names.join(", "))
 
 A list named with `let` can still change its items: the name always holds the same list. A place changes in place with `+=`, as a name does:
 
-```rivet
+```anvil
 let laps = [0, 0, 0]
 laps[2] += 1
 print(laps)
@@ -65,7 +65,7 @@ The methods:
 | `filter(f)` | a new list of the items `f` says yes to |
 | `map(f)` | a new list of what `f` gives for each item |
 
-```rivet
+```anvil
 let first = names.remove(1)
 names.retain(|n| n != "Cy")
 print("{first}, then {names.join(", ")}")
@@ -85,7 +85,7 @@ print(sum)
 
 `find`, `filter` and `map` take the place of most loops that look for something or build a list. A function written in place runs in place, as a loop's body would, so they cost no more than the loop:
 
-```rivet
+```anvil
 let big = primes.find(|p| p > 4) ?? 0
 let odd = primes.filter(|p| p % 2 == 1)
 let labels = primes.map(|p| "#{p}")
@@ -94,7 +94,7 @@ print("{big}, {odd}, {labels}, has 5: {primes.contains(5)}")
 
 When the place matters too, as a row's number, `enumerate()` gives each item with its place, counted from 1, so `names[i]` is `name`. It walks the list as `for name in names` does, and it is written only after `for ... in`:
 
-```rivet
+```anvil
 for (i, name) in names.enumerate() {
     print("{i}. {name}")
 }
@@ -102,7 +102,7 @@ for (i, name) in names.enumerate() {
 
 `list[a..b]` is a new list of the items at `a` to `b`, counted as `for i in a..b` counts. A range that counts nothing gives an empty list; a place past either end stops, as `list[i]` does:
 
-```rivet
+```anvil
 let middle = primes[2..3]
 let all_but_last = primes[1..primes.len() - 1]
 print("{middle}, {all_but_last}")
@@ -112,7 +112,7 @@ print("{middle}, {all_but_last}")
 
 A map holds a value for each key. Reading one gives an optional, since the key may not be there ([chapter 7](07-nil.md)).
 
-```rivet
+```anvil
 let prices: [string: int] = ["wall": 5, "turret": 20]
 prices["mine"] = 12
 print(prices["turret"] ?? 0)
@@ -125,7 +125,7 @@ for (item, price) in prices {
 
 A count kept per key is `+=`: a missing entry starts at 0, so there is nothing to test first. `-=` does the same. Any other change reads the entry with `??` first, `bonus[k] = (bonus[k] ?? 1) * 2`, since there is no number to start from.
 
-```rivet
+```anvil
 let caught: [string: int] = [:]
 
 for fish in ["cod", "eel", "cod"] {
@@ -141,7 +141,7 @@ print(caught)
 
 A set holds each value once:
 
-```rivet
+```anvil
 let visited: Set[string] = Set(["spawn"])
 visited.add("cave")
 visited.add("cave")
@@ -155,7 +155,7 @@ print(visited.len())
 
 `==` asks whether two are the same list, map or set, not whether they hold the same: a second name for a list is `==` to it, and a copy is not. Compare what they hold item by item:
 
-```rivet
+```anvil
 let route = ["spawn", "cave"]
 let walked = route
 let planned = route.copy()
@@ -163,15 +163,15 @@ print(walked == route)
 print(planned.len() == route.len() and planned[2] == route[2])
 ```
 
-So one written out in place is never `==` to another, and Rivet says so:
+So one written out in place is never `==` to another, and Anvil says so:
 
-```rivet,fails
+```anvil,fails
 let bag: [string] = []
 print(bag == [])
 ```
 
 ```text
-main.rivet:2:7: error[same]: this is always false: `[]` makes a new list, and `==` asks whether two are the same list
+main.av:2:7: error[same]: this is always false: `[]` makes a new list, and `==` asks whether two are the same list
   2 | print(bag == [])
     |       ^^^^^^^^^
    help: to ask whether it is empty: `bag.len() == 0`
@@ -183,7 +183,7 @@ A struct is the same way ([chapter 5](05-structs.md)), and a value struct is com
 
 A tuple holds a few values of their own types. A function gives back several values as a tuple, and `let (a, b) = ...` takes one apart:
 
-```rivet
+```anvil
 fn low_high(items: [int]) -> (int, int) {
     var low = items[1]
     var high = items[1]
@@ -207,7 +207,7 @@ for (who, points) in [("Ana", 3), ("Bo", 5)] {
 A tuple is Luau's several return values, so nothing is made for it. When a tuple grows past three or four values, or its parts need names, make it a struct.
 
 ```text
-$ rivet run tour/main.rivet
+$ anvil run tour/main.av
 2
 4
 Ana, Bo, Cy

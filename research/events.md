@@ -1,19 +1,19 @@
 # Events between parts of a game: every library in the collection for pain 59
 
-Read on 2026-12-15, for game 21 (Apiary) and Rivet's `event fn`. Pain 59: "Events between parts of a game need a signal library". The sort of the projects no pain covered ([pains/new/projects.tsv](pains/new/projects.tsv)) puts 14 projects under it. The collection holds 13 more that do the same job: sleitnick/signal, GoodSignal, Nevermore's Signal, red-blox's, SignalPlus, TrueSignal and stratiz/Signal as other projects carry them, and six npm packages from the census of npm (`@rbxts/signal`, `lemon-signal`, `goodsignal`, `rbx-better-signal`, `hidden-signal`, `lightsignal`). All 27 are run beside the same event by hand two ways and in Rivet; one, signal-plus, doesn't load. Seven more are read: reactive signals (pain 40) and wrappers for remotes (pain 12).
+Read on 2026-12-15, for game 21 (Apiary) and Anvil's `event fn`. Pain 59: "Events between parts of a game need a signal library". The sort of the projects no pain covered ([pains/new/projects.tsv](pains/new/projects.tsv)) puts 14 projects under it. The collection holds 13 more that do the same job: sleitnick/signal, GoodSignal, Nevermore's Signal, red-blox's, SignalPlus, TrueSignal and stratiz/Signal as other projects carry them, and six npm packages from the census of npm (`@rbxts/signal`, `lemon-signal`, `goodsignal`, `rbx-better-signal`, `hidden-signal`, `lightsignal`). All 27 are run beside the same event by hand two ways and in Anvil; one, signal-plus, doesn't load. Seven more are read: reactive signals (pain 40) and wrappers for remotes (pain 12).
 
 The answer first:
 
-- **Rivet's `event fn` fires about as fast as a list by hand, and no other typed way comes close.** A fire heard by three handlers: by hand and Wire 0.16 µs, Rivet 0.20, LuauSignal 0.48, AcidSignal 0.56, eleven more 0.79 to 1.17, a BindableEvent 1.74. Nine libraries start a new thread for every handler at every fire and take 6.33 to 9.19.
-- **Its watch is slow.** Connect a handler, fire once, end it: by hand and Wire 0.62 µs, LuauSignal 0.80, Rivet 2.89, 17th of 29. Rivet's `Lifetime` makes about ten tables for it.
+- **Anvil's `event fn` fires about as fast as a list by hand, and no other typed way comes close.** A fire heard by three handlers: by hand and Wire 0.16 µs, Anvil 0.20, LuauSignal 0.48, AcidSignal 0.56, eleven more 0.79 to 1.17, a BindableEvent 1.74. Nine libraries start a new thread for every handler at every fire and take 6.33 to 9.19.
+- **Its watch is slow.** Connect a handler, fire once, end it: by hand and Wire 0.62 µs, LuauSignal 0.80, Anvil 2.89, 17th of 29. Anvil's `Lifetime` makes about ten tables for it.
 - **The libraries disagree on everything games trip on.** Of the 26 that load, 15 call the newest handler first, 10 the oldest, and lightsignal changes from run to run. With Wire's `fire` and in SignalsTooling, a handler that stops ends the whole fire; with Wire's `fire` and by hand, one that waits holds it up. The four built on a BindableEvent run no handler before the fire returns, since the test place's signals are Deferred: a handler ended right after a fire never hears it (0 of 29,998), and a table arrives as a copy without its metatable.
 - **Seven have a broken part.** Javelin's end ends the event's first handler, not the one ended. BetterSignal never takes an ended handler off its list, and its wait gives nothing. Ping's wait gives the first value alone. object-event's waits fail when one wakes another. SignalsTooling's waits wake two frames late with the last fire's values. LuauSignal hands every handler 10 values. signal-plus doesn't load.
-- **Typing: Rivet catches both slips, and it is not alone.** Seven Luau libraries catch both in `--!strict` once the game writes the event's type out, and so does every typed roblox-ts package. The `event fn` decision said no Luau library could; that is wrong. Rivet needs nothing written. Six Luau versions catch neither.
-- **Rivet takes two asks:** a cheaper watch, and a corrected decision. The rest of `event fn` stays: handlers called in place, oldest first, a thread only for a handler that can wait, and a stop that ends its own handler alone and prints Rivet lines.
+- **Typing: Anvil catches both slips, and it is not alone.** Seven Luau libraries catch both in `--!strict` once the game writes the event's type out, and so does every typed roblox-ts package. The `event fn` decision said no Luau library could; that is wrong. Anvil needs nothing written. Six Luau versions catch neither.
+- **Anvil takes two asks:** a cheaper watch, and a corrected decision. The rest of `event fn` stays: handlers called in place, oldest first, a thread only for a handler that can wait, and a stop that ends its own handler alone and prints Anvil lines.
 
-How it was measured. The job is game 21's `gathered`: a bee sips from a flower, and three parts of the game hear it. Each library's version is a file in [bench/events/](bench/events/) (roblox-ts ones in [bench/events/ts/](bench/events/ts/), compiled by roblox-ts 3.0.0), written as its README writes it. Each hands [bench/events.luau](bench/events.luau) the library's own calls: make an event, connect, end a handler, fire, wait, once. Rivet's is [bench/events.rivet](bench/events.rivet) at -O1, its `on` blocks written in Rivet:
+How it was measured. The job is game 21's `gathered`: a bee sips from a flower, and three parts of the game hear it. Each library's version is a file in [bench/events/](bench/events/) (roblox-ts ones in [bench/events/ts/](bench/events/ts/), compiled by roblox-ts 3.0.0), written as its README writes it. Each hands [bench/events.luau](bench/events.luau) the library's own calls: make an event, connect, end a handler, fire, wait, once. Anvil's is [bench/events.av](bench/events.av) at -O1, its `on` blocks written in Anvil:
 
-```rivet
+```anvil
 pub event fn gathered(bee: Model, flower: Part, nectar: int)
 
 pub fn listen() -> Lifetime {
@@ -52,7 +52,7 @@ Each version's answers on Roblox, the same in every run unless the cell says so 
 |---|---|---|---|---|---|---|---|---|---|
 | by hand, a list | 1 2 3 | the rest run | **the fire waits for it** | no | yes | the table | yes | the values | yes |
 | by hand, a BindableEvent | 3 2 1 | the rest run | the fire goes on | no | yes | **a copy, no metatable** | yes | a copy of the table | no |
-| **Rivet event fn** | 1 2 3 | the rest run | the fire goes on | no | no | the table, the values typed | yes | the values, typed | yes |
+| **Anvil event fn** | 1 2 3 | the rest run | the fire goes on | no | no | the table, the values typed | yes | the values, typed | yes |
 | GoodSignal | 3 2 1 | the rest run | the fire goes on | no | yes | the table | yes | the values | yes |
 | sleitnick/signal | 3 2 1 | the rest run | the fire goes on | no | yes | the table | yes | the values | yes |
 | LemonSignal | 3 2 1 | the rest run | the fire goes on | no | yes | the table | yes | the values | yes |
@@ -80,17 +80,17 @@ Each version's answers on Roblox, the same in every run unless the cell says so 
 | Emitter | 1 2 3 | the rest run | the fire goes on | yes | no | the table | none | none | yes |
 | EventEmitter | 3 2 1 | the rest run | the fire goes on | no | yes | **a copy, no metatable** | yes | none | no |
 
-- **A handler that stops.** Everywhere but two, the rest run and the error is printed once, as Roblox prints a stopped thread: `TaskScript:9032: no nectar`. Javelin and AcidSignal print a warning of their own instead (`[Code '4']: Error on a Connection of Event 'gathered'`, `[AcidSignal] ... error in callback`). Rivet prints a warning with Rivet lines, then the error:
+- **A handler that stops.** Everywhere but two, the rest run and the error is printed once, as Roblox prints a stopped thread: `TaskScript:9032: no nectar`. Javelin and AcidSignal print a warning of their own instead (`[Code '4']: Error on a Connection of Event 'gathered'`, `[AcidSignal] ... error in callback`). Anvil prints a warning with Anvil lines, then the error:
 
   ```
-  events.rivet:110: no nectar
-    at events.rivet:110
-    at events.rivet:79, in ring
-    in the `on` at events.rivet:109
+  events.av:110: no nectar
+    at events.av:110
+    at events.av:79, in ring
+    in the `on` at events.av:109
   ```
 
   Wire's `fire` and SignalsTooling call handlers where the fire is, without a `pcall`, so the stop goes up into the code that fired and the handlers after it never run. Wire has `fireSafe` and `fireAsync` for handlers that may stop or wait ([init.luau#L6-L7](https://github.com/Elentium/Wire/blob/e31aa403f376c37168a237c2af5379b1bb1edfbc/src/init.luau#L6-L7)); whoever fires has to know which kind every handler is.
-- **A handler that waits** holds the fire up only by hand and in Wire's `fire`. GoodSignal runs a handler on a thread it keeps, and starts a new one when that one waits ([GoodSignal init.lua#L134-L139](https://github.com/PysephWasntAvailable/MethodTween/blob/9d7d954ee0b935eb1b5a68ac30b26a2f6640a2ff/Packages/_Index/stravant_goodsignal@0.2.1/goodsignal/src/init.lua#L134-L139)). Rivet calls each handler in place and starts a thread only for an `on` whose body can wait, which the compiler knows.
+- **A handler that waits** holds the fire up only by hand and in Wire's `fire`. GoodSignal runs a handler on a thread it keeps, and starts a new one when that one waits ([GoodSignal init.lua#L134-L139](https://github.com/PysephWasntAvailable/MethodTween/blob/9d7d954ee0b935eb1b5a68ac30b26a2f6640a2ff/Packages/_Index/stravant_goodsignal@0.2.1/goodsignal/src/init.lua#L134-L139)). Anvil calls each handler in place and starts a thread only for an `on` whose body can wait, which the compiler knows.
 - **Built on a BindableEvent:** by hand, `@rbxts/signal`, Ping and EventEmitter. Roblox runs their handlers later, so none has run when the fire returns, a handler connected and ended around one fire hears nothing, and a table reaches the handler as a copy without its metatable.
 - **Broken parts.** Javelin gives each handler the id `#parent+1` of the Javelin object, not of the event's list, so it is 1 every time, and ending any handler ends the event's first ([init.lua#L51](https://github.com/lettuce-magician/Javelin/blob/fc3ad78107d0d12a91e828b3338843ff6e51e1b7/src/init.lua#L51)); its watch heard 1 fire of 29,998. BetterSignal's `Disconnect` clears the handler but leaves it on the list ([BetterSignalConnection.ts#L12-L15](https://github.com/TrizaCorporation/BetterSignal-ts/blob/890c3433b675dcf256e43b36655afea401adebcd/src/BetterSignalConnection.ts#L12-L15)), so every fire walks every handler ever connected, and ending one twice stops with `attempt to call missing method 'Disconnect'`; its `Wait` resumes the thread with no values ([BetterSignal.ts#L35](https://github.com/TrizaCorporation/BetterSignal-ts/blob/890c3433b675dcf256e43b36655afea401adebcd/src/BetterSignal.ts#L35)). Ping's `wait` returns `Wait()[0]`, the first value ([index.ts#L108](https://github.com/zyrakia/rbxts-ping/blob/dab22f5f40ce5d9005413181da45488d161beabc/src/index.ts#L108)). object-event's `Fire` resumes the waiting threads of `self.Event.YieldQueue` but empties `self.YieldQueue` ([init.lua#L73-L78](https://github.com/ddavness/roblox-object-event/blob/e7ce6b52bda3517619c0f72afdd39aacc2e0ffff/init.lua#L73-L78)), so a thread is resumed again after it moved on: `cannot spawn non-suspended coroutine with arguments`. SignalsTooling's `Wait` checks once a frame whether a fire came ([Signal.ts#L105-L107](https://github.com/Bytebit-Org/roblox-SignalsTooling/blob/a0f2d5e845347c9e2326d137027568b614b3e750/src/Implementation/Signal.ts#L105-L107)): all 10,000 waits woke two frames late, each with the last of the 10,000 fires' values. LuauSignal passes ten values, whatever was fired ([init.luau#L38-L48](https://github.com/ffrostflame/LuauSignal/blob/52747dfb211851ef4d20c5611b407481ca61f5b2/src/init.luau#L38-L48)), so `select("#", ...)` is 10. signal-plus loads `Packages`, which its npm package doesn't have: `Packages is not a valid member of ModuleScript`.
 - LastTalon's, Emitter and EventEmitter have no wait; LastTalon's, object-event, TrueSignal, BetterSignal and Emitter have no once. Every version let a handler be ended twice, but BetterSignal.
@@ -110,13 +110,13 @@ end)
 gathered:Fire(Instance.new("Model"), Instance.new("Part"), 5)
 ```
 
-Luau checks go to luau-lsp 1.71.0 with Roblox's types and a sourcemap that mounts every library, in `--!strict`. The roblox-ts libraries, and the npm packages written in Luau, which roblox-ts games use through their `.d.ts`, go to roblox-ts 3.0.0. Rivet's go to the compiler.
+Luau checks go to luau-lsp 1.71.0 with Roblox's types and a sourcemap that mounts every library, in `--!strict`. The roblox-ts libraries, and the npm packages written in Luau, which roblox-ts games use through their `.d.ts`, go to roblox-ts 3.0.0. Anvil's go to the compiler.
 
 | Version | As written | A string for the nectar | A fourth value |
 |---|---|---|---|
 | By hand, a list (typed by the game) |  | `Expected 'number', but got 'string'` | `Expected (Model, Part, number) -> (), but got (Model, Part, number, unknown) -> ()` |
 | By hand, a BindableEvent |  | no | no |
-| **Rivet `event fn`** |  | `expected int, and this is string` | `this event gives 3 values` |
+| **Anvil `event fn`** |  | `expected int, and this is string` | `this event gives 3 values` |
 | GoodSignal | the nectar is `unknown`: `+` refused | no | an error about GoodSignal's own fields (`_handlerListHead`, `_fn` with four values) |
 | sleitnick/signal |  | `Expected 'number', but got 'string'` | `Expected (Model, Part, number) -> (), but got (Model, Part, number, unknown) -> ()` |
 | LemonSignal |  | TS2345 `'string' is not assignable to ... 'number'` | TS2345, the four-value handler not assignable |
@@ -145,7 +145,7 @@ Luau checks go to luau-lsp 1.71.0 with Roblox's types and a sourcemap that mount
 | EventEmitter |  | TS2345 `'string' is not assignable to ... 'number'` | TS2345, the four-value handler not assignable |
 | signal-plus | TS2307 `Cannot find module '@rbxts/signal-plus' or its corresponding type declarations` | no | TS7006 `Parameter 'scent' implicitly has an 'any' type`: strict TypeScript, not the library |
 
-Rivet catches both with nothing written: `pub event fn gathered(bee: Model, flower: Part, nectar: int)` is the type. It is not alone. In `--!strict`, with the event's type written where it is made, a list by hand, sleitnick/signal, LimeSignal, LuauSignal, red-blox's, SignalPlus, stratiz/Signal and Nevermore's catch both; AcidSignal catches the string alone, and GoodSignal the fourth value alone, through an error about its own fields. Every roblox-ts package with types catches both. What Rivet adds is smaller than the `event fn` decision says: no type to write, no `--!strict` to remember, and messages that say what's wrong.
+Anvil catches both with nothing written: `pub event fn gathered(bee: Model, flower: Part, nectar: int)` is the type. It is not alone. In `--!strict`, with the event's type written where it is made, a list by hand, sleitnick/signal, LimeSignal, LuauSignal, red-blox's, SignalPlus, stratiz/Signal and Nevermore's catch both; AcidSignal catches the string alone, and GoodSignal the fourth value alone, through an error about its own fields. Every roblox-ts package with types catches both. What Anvil adds is smaller than the `event fn` decision says: no type to write, no `--!strict` to remember, and messages that say what's wrong.
 
 Six Luau versions catch neither, whatever the game writes: a BindableEvent, LastTalon's, Javelin, Wire, object-event and TrueSignal. BetterSignal's types take any handler. lightsignal's `.d.ts` refuses a handler that returns nothing, which every handler here is, and declares a class `signal` that its Luau doesn't have.
 
@@ -157,7 +157,7 @@ Six Luau versions catch neither, whatever the game writes: a BindableEvent, Last
 |---|---|---|---|
 | by hand, a list | 0.16 | 0.62 | 3.63 |
 | Wire | 0.16 | 0.62 | 3.66 |
-| **Rivet event fn** | 0.20 | 2.89 | 3.83 |
+| **Anvil event fn** | 0.20 | 2.89 | 3.83 |
 | LuauSignal | 0.48 | 0.80 | 4.10 |
 | AcidSignal | 0.56 | 1.93 | 35.72 |
 | @rbxts/goodsignal | 0.79 | 1.59 | 3.74 |
@@ -186,32 +186,32 @@ Six Luau versions catch neither, whatever the game writes: a BindableEvent, Last
 | SignalsTooling | 9.19 | 9.54 | 7.65 (woke two frames late) |
 | signal-plus | doesn't load | | |
 
-- **A fire.** By hand, Wire's `fire` and Rivet call each handler where the fire is: 0.16 to 0.20 µs. LuauSignal and AcidSignal follow, then eleven libraries at 0.79 to 1.17. The four on a BindableEvent take 1.74 to 2.41. The nine at 6.33 to 9.19 start a new thread for every handler at every fire, with `task.spawn` (Beacon, LastTalon's, Emitter, BetterSignal, TrueSignal, stratiz/Signal, object-event, Javelin) or `coroutine.wrap` (SignalsTooling).
-- **A watch.** Rivet's 2.89 µs is 17th of 29, 4.7 times by hand. Off Roblox the `event fn` decision measured 0.88 against 0.31, 2.8 times. What it costs is under "What Rivet takes".
-- **A wait.** By hand, lightsignal, `@rbxts/goodsignal`, Wire and Rivet take 3.56 to 3.83 µs. Nevermore's takes 17.12, AcidSignal's 35.72, TrueSignal's 126.20, which waits through a Promise, and BetterSignal's 247.54, whose list never shrinks.
+- **A fire.** By hand, Wire's `fire` and Anvil call each handler where the fire is: 0.16 to 0.20 µs. LuauSignal and AcidSignal follow, then eleven libraries at 0.79 to 1.17. The four on a BindableEvent take 1.74 to 2.41. The nine at 6.33 to 9.19 start a new thread for every handler at every fire, with `task.spawn` (Beacon, LastTalon's, Emitter, BetterSignal, TrueSignal, stratiz/Signal, object-event, Javelin) or `coroutine.wrap` (SignalsTooling).
+- **A watch.** Anvil's 2.89 µs is 17th of 29, 4.7 times by hand. Off Roblox the `event fn` decision measured 0.88 against 0.31, 2.8 times. What it costs is under "What Anvil takes".
+- **A wait.** By hand, lightsignal, `@rbxts/goodsignal`, Wire and Anvil take 3.56 to 3.83 µs. Nevermore's takes 17.12, AcidSignal's 35.72, TrueSignal's 126.20, which waits through a Promise, and BetterSignal's 247.54, whose list never shrinks.
 
-## What Rivet takes
+## What Anvil takes
 
 `event fn` keeps its design. Of the 29 versions it alone calls handlers in place and still lets a handler that waits leave the fire to go on, because the compiler knows which handlers can wait and starts a thread for those alone. The Luau it writes for two handlers, one that waits:
 
 ```lua
-rivet_tie(rang:ConnectThread(rivet_thread("`on` at events.rivet:128", function()
+anvil_tie(rang:ConnectThread(anvil_thread("`on` at events.av:128", function()
 	task.wait(0.05)
 	table.insert(seen, "1")
 end)), life)
 
-rivet_tie(rang:Connect("`on` at events.rivet:133", function()
+anvil_tie(rang:Connect("`on` at events.av:133", function()
 	table.insert(seen, "2")
 end), life)
 ```
 
-Wire leaves that choice to whoever fires, with three fires; Rivet's compiler makes it once for each handler.
+Wire leaves that choice to whoever fires, with three fires; Anvil's compiler makes it once for each handler.
 
 Two asks, for the compiler's thread:
 
 1. **A cheaper watch.** 2.89 µs, against 0.62 by hand. One `on ... until life`, one fire and the end make about ten tables: the `Lifetime`, its `items` and `threads` tables and the weak table's metatable, the handler, a copy of the list on connect and another on end, and on end a list of what to end, a pair for each, and the sort's function. A `Lifetime` could make `items` and `threads` when first used, end a single item without a list or a sort, and keep the sort's function at the top of the file. Target: by hand's 0.62 µs or near it.
 
-   ```rivet
+   ```anvil
    on gathered until life |_, _, nectar| {
        heard += nectar
    }
@@ -266,7 +266,7 @@ From [scripts/reliability.py](scripts/reliability.py), each at the commit or npm
 
 ## So
 
-1. `event fn` stays as it is: handlers called in place, oldest first, a thread only for a handler that can wait, and a stop that ends its own handler alone, printed with Rivet lines. It fires in 0.20 µs, against 0.16 by hand and 0.79 to 1.17 for GoodSignal and the libraries most projects copy.
+1. `event fn` stays as it is: handlers called in place, oldest first, a thread only for a handler that can wait, and a stop that ends its own handler alone, printed with Anvil lines. It fires in 0.20 µs, against 0.16 by hand and 0.79 to 1.17 for GoodSignal and the libraries most projects copy.
 2. Never build it on a BindableEvent: under Deferred signals, the test place's, a handler ended right after a fire misses it, and a table arrives as a copy.
 3. Ask the compiler's thread for a cheaper watch: 2.89 µs now, 0.62 by hand.
-4. Correct the `event fn` decision: Luau libraries can type a fire, once the game writes the type and `--!strict`. Rivet's gain is that nothing has to be written.
+4. Correct the `event fn` decision: Luau libraries can type a fire, once the game writes the type and `--!strict`. Anvil's gain is that nothing has to be written.

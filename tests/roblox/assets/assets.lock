@@ -1,4 +1,4 @@
-# Written by rivet: each file an asset struct names, and its id on Roblox. Keep it beside rivet.toml.
+# Written by anvil: each file an asset struct names, and its id on Roblox. Keep it beside anvil.toml.
 
 [[asset]]
 file = "images/coin.png"

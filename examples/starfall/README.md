@@ -8,17 +8,17 @@ A star that lands beside you knocks a third of your dust loose and throws you cl
 off, and you can catch it again. A mote nobody gathers dims after 22 seconds and goes out at 30.
 Every hundred seconds comes a star shower: twenty seconds of four times as many stars. Your banked
 dust and your best single pour are saved, and the dust banked names your title, from Stargazer to
-Keeper of the Sky. About 630 lines of Rivet, in seven files:
+Keeper of the Sky. About 630 lines of Anvil, in seven files:
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | The numbers, showers, bursts, bounces, knocks, spots and titles, and the eight tests |
-| [look.rivet](look.rivet) | Colors, and the flash of a landing star |
-| [meadow.rivet](meadow.rivet) | The night, the grass, the edge, the well and its pool, and the trees |
-| [sky.rivet](sky.rivet) | The entity structs `Star` and `Mote`, falling, landing, bouncing, gathering, and two tests |
-| [gatherer.rivet](gatherer.rivet) | The saved `Gatherer` with its leaderboard columns, gathering, banking and knocks |
-| [screen.rivet](screen.rivet) | Each player's screen, and the shower's banner |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | The numbers, showers, bursts, bounces, knocks, spots and titles, and the eight tests |
+| [look.av](look.av) | Colors, and the flash of a landing star |
+| [meadow.av](meadow.av) | The night, the grass, the edge, the well and its pool, and the trees |
+| [sky.av](sky.av) | The entity structs `Star` and `Mote`, falling, landing, bouncing, gathering, and two tests |
+| [gatherer.av](gatherer.av) | The saved `Gatherer` with its leaderboard columns, gathering, banking and knocks |
+| [screen.av](screen.av) | Each player's screen, and the shower's banner |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -36,7 +36,7 @@ The pains it removes (plan.md):
     `entity struct` is, so the game reads like code with a table per mote. A function given a mote
     takes its slot beside it, from the loop:
 
-```rivet
+```anvil
 pub entity struct Mote {
     at: Vector3
     speed: Vector3
@@ -57,7 +57,7 @@ for mote in Mote {
 ```
 
 ```luau
--- what Rivet writes for the loop and for `drift`, at -O1
+-- what Anvil writes for the loop and for `drift`, at -O1
 for _19 = 1, Mote[1] do
 	local mote = _18[_19]
 	if mote then
@@ -66,14 +66,14 @@ for _19 = 1, Mote[1] do
 		drift(mote, dt, _19)
 local function drift(mote, dt, mote_slot)
 	if not mote_slot then ... end    -- found once, when a caller didn't give it
-	if Mote_resting[mote_slot or rivet_slot(Mote, mote)] then
+	if Mote_resting[mote_slot or anvil_slot(Mote, mote)] then
 	...
 	local at = Mote_at[mote_slot] + speed * dt
 ```
 
 38. **Many small tables mean collector pauses.** 50,000 motes are a few columns, and a removed mote's
     slot is used by the next one, so a frame of motes coming and going makes no new tables. On the
-    50,000-mote step ([bench/mote-step](../../bench/mote-step/README.md)) Rivet's slowest steps are
+    50,000-mote step ([bench/mote-step](../../bench/mote-step/README.md)) Anvil's slowest steps are
     about the hand-written bar's, and a table per mote's are half again longer.
 
 A mote's handle is checked: reading one removed stops, naming the line, and a handle is never given
@@ -81,7 +81,7 @@ twice, so an old one never reads a new mote. Moved after `Mote.remove(mote)`, th
 would stop with:
 
 ```text
-sky.rivet:183: this Mote was removed
+sky.av:183: this Mote was removed
 ```
 
 It also uses: 21 (the gatherer is saved), 40 (the screen and the leaderboard follow the dust), 28,

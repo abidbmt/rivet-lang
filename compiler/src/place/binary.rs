@@ -272,7 +272,7 @@ pub fn read(data: &[u8]) -> Result<Dom, String> {
                 parents = Some(children.into_iter().zip(of).collect());
             }
             b"END\0" => break,
-            _ => {} // A chunk Rivet does not know, such as SIGN, is left out.
+            _ => {} // A chunk Anvil does not know, such as SIGN, is left out.
         }
     }
     let resolve = |r: i32| -> Option<usize> { by_ref.get(&r).copied() };
@@ -502,7 +502,7 @@ fn read_values(
                 out.push(Value::Stored(b.string()?));
             }
         }
-        t => return Err(format!("values of type {t:#x}, which Rivet can't read yet")),
+        t => return Err(format!("values of type {t:#x}, which Anvil can't read yet")),
     }
     Ok(out)
 }

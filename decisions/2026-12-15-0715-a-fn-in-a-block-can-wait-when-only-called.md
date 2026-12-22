@@ -23,7 +23,7 @@
                    await on_leaderstats_added(leaderstats)
                }
            }
-  why:     the brief "What `rivet convert` still keeps as Luau": Simple Roblox Game's ClientInit is a `local function`
+  why:     the brief "What `anvil convert` still keeps as Luau": Simple Roblox Game's ClientInit is a `local function`
            that waits, called by its name, and Luau's `local function` is how Luau writes a helper inside a script.
            A function value can't wait because whoever holds it may run it where nothing can; a `fn` only ever
            called by its name has no holder, so it is checked as a file's `fn` is: its calls are written with

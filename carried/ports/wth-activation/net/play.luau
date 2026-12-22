@@ -1,7 +1,7 @@
--- Plays the same messages through net.luau (SIDE "blink") and through net.rivet (SIDE "rivet"): the first frame
+-- Plays the same messages through net.luau (SIDE "blink") and through net.av (SIDE "anvil"): the first frame
 -- holds three requests to start a run, from two players, and the elapsed time sent to all. Blink packs a frame's
 -- requests from one player into one buffer on one remote call, and sends its answers once a frame, on Heartbeat;
--- Rivet's remote is one call a message. Then a hostile client's frame, printed under its own head, where the two
+-- Anvil's remote is one call a message. Then a hostile client's frame, printed under its own head, where the two
 -- differ on purpose (../README.md, "The networking file, read as a bar"). 
 
 local say, counted = world.say, world.counted
@@ -43,7 +43,7 @@ world.toClient = function(remote, player, a, b)
 	end
 end
 
--- A request to start a run, as each side's client sends it: Blink's bytes, or Rivet's values.
+-- A request to start a run, as each side's client sends it: Blink's bytes, or Anvil's values.
 local function blinkStart(invocation, typeIndex, name, length)
 	local b = buffer.create(5 + #name)
 	buffer.writeu8(b, 0, 2)

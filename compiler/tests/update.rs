@@ -1,5 +1,5 @@
-//! `rivet update` against a stand-in for GitHub on this machine: the release
-//! it reads, the file it downloads through a redirect, and the new rivet's
+//! `anvil update` against a stand-in for GitHub on this machine: the release
+//! it reads, the file it downloads through a redirect, and the new anvil's
 //! `setup`, which it runs.
 #![cfg(unix)]
 
@@ -8,12 +8,12 @@ use std::net::TcpListener;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
-/// A ZIP file of stored entries, as `rivet::archive::zip_entries` reads.
+/// A ZIP file of stored entries, as `anvil::archive::zip_entries` reads.
 fn zip(files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut central = Vec::new();
     for (name, data) in files {
-        let crc = rivet::archive::crc32(data);
+        let crc = anvil::archive::crc32(data);
         let offset = out.len() as u32;
         let head = |sig: u32, central: bool| {
             let mut h = sig.to_le_bytes().to_vec();
@@ -61,9 +61,9 @@ fn stand_in(tag: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
     let base = format!("http://{}", listener.local_addr().unwrap());
     let heard = Arc::new(Mutex::new(Vec::new()));
     let log = heard.clone();
-    let asset = format!("rivet-{}.zip", std::env::consts::OS);
+    let asset = format!("anvil-{}.zip", std::env::consts::OS);
     let file = zip(&[
-        ("rivet", b"#!/bin/sh\necho \"new rivet ran: $1\"\n"),
+        ("anvil", b"#!/bin/sh\necho \"new anvil ran: $1\"\n"),
         ("luau", b"#!/bin/sh\n"),
     ]);
     std::thread::spawn(move || {
@@ -116,17 +116,17 @@ fn stand_in(tag: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
 #[test]
 fn update_downloads_the_release_and_runs_its_setup() {
     let (base, heard) = stand_in("v999.0.7");
-    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+    let out = Command::new(env!("CARGO_BIN_EXE_anvil"))
         .arg("update")
-        .env("RIVET_GITHUB", &base)
+        .env("ANVIL_GITHUB", &base)
         .env("GITHUB_TOKEN", "t0ken")
         .output()
         .unwrap();
     let said =
         String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{said}");
-    assert!(said.contains("downloaded rivet 999.0.7"), "{said}");
-    assert!(said.contains("new rivet ran: setup"), "{said}");
+    assert!(said.contains("downloaded anvil 999.0.7"), "{said}");
+    assert!(said.contains("new anvil ran: setup"), "{said}");
     let heard = heard.lock().unwrap();
     assert_eq!(
         heard[..2],
@@ -141,21 +141,21 @@ fn update_downloads_the_release_and_runs_its_setup() {
 #[test]
 fn update_without_a_login_downloads_with_none() {
     let (base, heard) = stand_in("v999.0.8");
-    let home = std::env::temp_dir().join(format!("rivet-update-home-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!("anvil-update-home-{}", std::process::id()));
     std::fs::create_dir_all(&home).unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+    let out = Command::new(env!("CARGO_BIN_EXE_anvil"))
         .arg("update")
         .env_remove("GITHUB_TOKEN")
         .env_remove("GH_TOKEN")
         .env("HOME", &home)
         .env("XDG_CONFIG_HOME", &home)
-        .env("RIVET_GITHUB", &base)
+        .env("ANVIL_GITHUB", &base)
         .output()
         .unwrap();
     let said =
         String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{said}");
-    assert!(said.contains("new rivet ran: setup"), "{said}");
+    assert!(said.contains("new anvil ran: setup"), "{said}");
     let heard = heard.lock().unwrap();
     assert_eq!(
         heard[..2],

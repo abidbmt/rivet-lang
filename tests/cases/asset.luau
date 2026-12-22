@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from asset.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+-- Written by Anvil from asset.av at -O1. Edit the Anvil file, not this one.
+local function anvil_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
@@ -15,7 +15,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 			if c == nil or not c:IsA(kind) then
 				return nil
 			end
-		elseif rivet_as_kids(c, kind) == nil then
+		elseif anvil_as_kids(c, kind) == nil then
 			return nil
 		end
 	end
@@ -23,7 +23,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	return x
 end
 
-local function rivet_child_sure(x: Instance, name: string, ...): Instance
+local function anvil_child_sure(x: Instance, name: string, ...): Instance
 	local c = x:FindFirstChild(name)
 
 	if c == nil then
@@ -33,24 +33,24 @@ local function rivet_child_sure(x: Instance, name: string, ...): Instance
 	return c
 end
 
-local rivet_kids_Animate__walk = {"StringValue", "WalkAnim", "Animation"}
-local rivet_kids_Animate = {"LocalScript", "walk", rivet_kids_Animate__walk}
+local anvil_kids_Animate__walk = {"StringValue", "WalkAnim", "Animation"}
+local anvil_kids_Animate = {"LocalScript", "walk", anvil_kids_Animate__walk}
 
-local function rivet_is_Animate(x: Instance?, class: boolean?)
+local function anvil_is_Animate(x: Instance?, class: boolean?)
 	if x == nil or class ~= false and not x:IsA("LocalScript") then
 		return nil, nil
 	end
 
 	local c1 = x:FindFirstChild("walk")
 
-	if rivet_as_kids(c1, rivet_kids_Animate__walk) == nil then
+	if anvil_as_kids(c1, anvil_kids_Animate__walk) == nil then
 		return nil, nil
 	end
 
 	return x, c1
 end
 
-local function rivet_template(item: any): Instance
+local function anvil_template(item: any): Instance
 	local t = item.template
 
 	if t == nil then
@@ -73,7 +73,7 @@ local function rivet_template(item: any): Instance
 	return t
 end
 
-local function rivet_animator(x: Instance, ...): Animator
+local function anvil_animator(x: Instance, ...): Animator
 	if x:IsA("Animator") then
 		return x
 	end
@@ -102,18 +102,18 @@ local function rivet_animator(x: Instance, ...): Animator
 	return a
 end
 
-local rivet_held = setmetatable({}, { __mode = "k" })
-local rivet_voices = setmetatable({}, { __mode = "k" })
+local anvil_held = setmetatable({}, { __mode = "k" })
+local anvil_voices = setmetatable({}, { __mode = "k" })
 
-local function rivet_asset(item: any, x: Instance, ...): any
-	local held = rivet_held[x]
+local function anvil_asset(item: any, x: Instance, ...): any
+	local held = anvil_held[x]
 
 	if held == nil then
 		held = {}
-		rivet_held[x] = held
+		anvil_held[x] = held
 
 		x.Destroying:Connect(function()
-			rivet_held[x] = nil
+			anvil_held[x] = nil
 		end)
 	end
 
@@ -121,15 +121,15 @@ local function rivet_asset(item: any, x: Instance, ...): any
 
 	if v == nil then
 		if item.class == "Animation" then
-			v = rivet_animator(x):LoadAnimation(rivet_template(item))
+			v = anvil_animator(x):LoadAnimation(anvil_template(item))
 
 			for k, value in item.props do
 				v[k] = value
 			end
 		else
-			v = rivet_template(item):Clone()
+			v = anvil_template(item):Clone()
 			v.Parent = x
-			rivet_voices[v] = {}
+			anvil_voices[v] = {}
 		end
 
 		held[item] = v
@@ -138,8 +138,8 @@ local function rivet_asset(item: any, x: Instance, ...): any
 	return v
 end
 
-local function rivet_sound_play(s: Sound)
-	local copies = rivet_voices[s]
+local function anvil_sound_play(s: Sound)
+	local copies = anvil_voices[s]
 
 	if copies == nil or not s.IsPlaying or s.Looped then
 		s:Play()
@@ -159,9 +159,9 @@ local function rivet_sound_play(s: Sound)
 	copy:Play()
 end
 
-local function rivet_sound_stop(s: Sound)
+local function anvil_sound_stop(s: Sound)
 	s:Stop()
-	local copies = rivet_voices[s]
+	local copies = anvil_voices[s]
 
 	if copies ~= nil then
 		for copy in copies do
@@ -216,13 +216,13 @@ local function rig(name: string)
 end
 
 local function walk_of(body)
-	local moves, _3 = rivet_is_Animate(body:FindFirstChild("Animate"))
+	local moves, _3 = anvil_is_Animate(body:FindFirstChild("Animate"))
 
 	if moves == nil then
 		return "none"
 	end
 
-	local _5 = rivet_child_sure(_3, "WalkAnim").AnimationId
+	local _5 = anvil_child_sure(_3, "WalkAnim").AnimationId
 	if type(_5) ~= "string" then _5 = nil end
 	local _4 = _5
 
@@ -234,8 +234,8 @@ local function walk_of(body)
 end
 
 local function chop(body)
-	rivet_asset(asset_Axe.chop, body):Play()
-	rivet_sound_play(rivet_asset(asset_Axe.thunk, body))
+	anvil_asset(asset_Axe.chop, body):Play()
+	anvil_sound_play(anvil_asset(asset_Axe.thunk, body))
 end
 
 return nil

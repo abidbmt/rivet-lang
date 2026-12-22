@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from input-hears.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread, rivet_ring, rivet_stamp, rivet_said
+-- Written by Anvil from input-hears.av at -O1. Edit the Anvil file, not this one.
+local anvil_thread, anvil_ring, anvil_stamp, anvil_said
 
 do
-	local map, files, shift = "1 0 496 15 497 16 498 17 500 19 501 20 502 21 505 24 506 25 507 26 510 29 511 30 514 33 515 34 518 0", {"input-hears.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 496 15 497 16 498 17 500 19 501 20 502 21 505 24 506 25 507 26 510 29 511 30 514 33 515 34 518 0", {"input-hears.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,15 +88,15 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- The last calls the server heard, for a stop to name. `rivet_stamp` is
+	-- The last calls the server heard, for a stop to name. `anvil_stamp` is
 	-- the frame's clock in ms times 4096, and a row holds it plus the
-	-- remote's number. `rivet_said[n]` is that remote's name, its reader when
+	-- remote's number. `anvil_said[n]` is that remote's name, its reader when
 	-- its values come packed (or false), then how to write each value: an
 	-- enum by its cases' names, an Instance by its place (`i`), a string in
 	-- quotes (`s`), a case with values by its name (`c`), an `Aim` by its
 	-- point and part (`a`). An input struct's press, release or change
 	-- comes after the remotes, named by its event, `Fishing.cast.Pressed`.
-	rivet_said, rivet_stamp = {}, os.clock() * 1000 // 1 * 4096
+	anvil_said, anvil_stamp = {}, os.clock() * 1000 // 1 * 4096
 
 	do
 		local first = table.create(3, false)
@@ -108,11 +108,11 @@ do
 		end
 
 		row[1] = first
-		rivet_ring = first
+		anvil_ring = first
 	end
 
 	game:GetService("RunService").Heartbeat:Connect(function()
-		rivet_stamp = os.clock() * 1000 // 1 * 4096
+		anvil_stamp = os.clock() * 1000 // 1 * 4096
 	end)
 
 	local function said(v: any, how: any): string
@@ -138,7 +138,7 @@ do
 	-- A call of remote `n` as a stop writes it, from what came with it: the
 	-- player, the call's number when `numbered`, then the values.
 	local function call_text(n: number, numbered: boolean, player: Player, ...: any): string
-		local remote = rivet_said[n]
+		local remote = anvil_said[n]
 		local values = if numbered then table.pack(select(2, ...)) else table.pack(...)
 		local first = 1
 
@@ -159,7 +159,7 @@ do
 		return `{player.Name} ({player.UserId}): {remote[1]}({table.concat(out, ", ")})`
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -178,7 +178,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -235,7 +235,7 @@ do
 					text ..= `, sent by {call_text(heard, stopped ~= nil, ...)}`
 				end
 
-				local rows, row, now = {}, rivet_ring, os.clock()
+				local rows, row, now = {}, anvil_ring, os.clock()
 
 				for _ = 1, 12 do
 					if row[2] then
@@ -263,17 +263,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -303,7 +303,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -313,20 +313,20 @@ if rivet_logs == nil then
 	}
 end
 
-local rivet_remotes = Instance.new("Folder")
-rivet_remotes.Name = "RivetRemotes"
+local anvil_remotes = Instance.new("Folder")
+anvil_remotes.Name = "AnvilRemotes"
 local remote_input_Moves_swing = Instance.new("RemoteEvent")
 remote_input_Moves_swing.Name = "input Moves.swing"
-remote_input_Moves_swing.Parent = rivet_remotes
+remote_input_Moves_swing.Parent = anvil_remotes
 local remote_input_Moves_block = Instance.new("RemoteEvent")
 remote_input_Moves_block.Name = "input Moves.block"
-remote_input_Moves_block.Parent = rivet_remotes
+remote_input_Moves_block.Parent = anvil_remotes
 local remote_input_Moves_crouch = Instance.new("RemoteEvent")
 remote_input_Moves_crouch.Name = "input Moves.crouch"
-remote_input_Moves_crouch.Parent = rivet_remotes
-rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+remote_input_Moves_crouch.Parent = anvil_remotes
+anvil_remotes.Parent = game:GetService("ReplicatedStorage")
 
-local function rivet_heard(actions: { any })
+local function anvil_heard(actions: { any })
 	local heard = { states = {}, actions = actions }
 
 	local function event()
@@ -396,8 +396,8 @@ local function rivet_heard(actions: { any })
 	-- A press or release goes among the last calls the server heard, which
 	-- a stop names: `n` is its event's number there, `aim` where it aimed.
 	local function noted(player, n, aim)
-		local r = rivet_ring
-		rivet_ring, r[2], r[3], r[4] = r[1], player, rivet_stamp + n, aim
+		local r = anvil_ring
+		anvil_ring, r[2], r[3], r[4] = r[1], player, anvil_stamp + n, aim
 	end
 
 	for _, a in actions do
@@ -481,37 +481,37 @@ local function rivet_heard(actions: { any })
 	return heard
 end
 
-local input_Moves = rivet_heard({
+local input_Moves = anvil_heard({
 	{ "swing", "Bool", "presses", remote_input_Moves_swing, nil, 1 },
 	{ "block", "Bool", "releases", remote_input_Moves_block, nil, nil, 2 },
 	{ "crouch", "Bool", "changes", remote_input_Moves_crouch, nil, 3, 4 },
 	{ "wave", "Bool", nil, nil },
 })
 
-rivet_said[1] = {"Moves.swing.Pressed", false}
-rivet_said[2] = {"Moves.block.Released", false}
-rivet_said[3] = {"Moves.crouch.Pressed", false}
-rivet_said[4] = {"Moves.crouch.Released", false}
-rivet_said[5] = {"Moves.crouch.StateChanged", false, "v"}
+anvil_said[1] = {"Moves.swing.Pressed", false}
+anvil_said[2] = {"Moves.block.Released", false}
+anvil_said[3] = {"Moves.crouch.Pressed", false}
+anvil_said[4] = {"Moves.crouch.Released", false}
+anvil_said[5] = {"Moves.crouch.StateChanged", false, "v"}
 local swings: number = 0
 local lowered: number = 0
 local crouches: {any} = {}
 
-input_Moves.swing.Pressed:Connect(rivet_thread("`on` at input-hears.rivet:19", function(player)
+input_Moves.swing.Pressed:Connect(anvil_thread("`on` at input-hears.av:19", function(player)
 	swings += 1
-	rivet_logs:Output("{player.Name} swings", { ["player.Name"] = player.Name })
+	anvil_logs:Output("{player.Name} swings", { ["player.Name"] = player.Name })
 end, true, nil, 1))
 
-input_Moves.block.Released:Connect(rivet_thread("`on` at input-hears.rivet:24", function(player)
+input_Moves.block.Released:Connect(anvil_thread("`on` at input-hears.av:24", function(player)
 	lowered += 1
-	rivet_logs:Output("{player.Name} lowers the shield", { ["player.Name"] = player.Name })
+	anvil_logs:Output("{player.Name} lowers the shield", { ["player.Name"] = player.Name })
 end, true, nil, 2))
 
-input_Moves.crouch.Pressed:Connect(rivet_thread("`on` at input-hears.rivet:29", function()
+input_Moves.crouch.Pressed:Connect(anvil_thread("`on` at input-hears.av:29", function()
 	table.insert(crouches, "down")
 end, true, nil, 3))
 
-input_Moves.crouch.Released:Connect(rivet_thread("`on` at input-hears.rivet:33", function()
+input_Moves.crouch.Released:Connect(anvil_thread("`on` at input-hears.av:33", function()
 	table.insert(crouches, "up")
 end, true, nil, 4))
 

@@ -1,16 +1,16 @@
-//! `rivet outdated`: each package the game names, at the version
-//! `rivet.lock` holds, beside the newest its requirement fits and the newest
+//! `anvil outdated`: each package the game names, at the version
+//! `anvil.lock` holds, beside the newest its requirement fits and the newest
 //! there is. With `--update` each moves to what fits; with `--latest` its
-//! requirement in `rivet.toml` is raised first, so it moves to the newest.
+//! requirement in `anvil.toml` is raised first, so it moves to the newest.
 //!
 //! ```text
 //! package  from                    locked  fits   latest
 //! trove    sleitnick/trove@1.1.0   1.1.0   1.1.2  2.0.0
-//! dice     rivet:you/dice@0.1.0    0.1.0   0.1.0  0.2.0
+//! dice     anvil:you/dice@0.1.0    0.1.0   0.1.0  0.2.0
 //! ```
 //!
 //! A Wally or pesde package's versions come from its registry's index, a
-//! Rivet one's from the game's Rivet registry, and a git one's from the
+//! Anvil one's from the game's Anvil registry, and a git one's from the
 //! repository's branches and tags (`git ls-remote`): what fits is the commit
 //! its branch or tag names now, and the latest is its newest version tag. A
 //! folder's package is copied again on every build, so it is never behind.
@@ -20,12 +20,12 @@ use std::path::Path;
 use super::semver::{Req, Version};
 use super::{Lock, MANIFEST, Source, Want, read_manifest, registry, write_want};
 
-/// One package of the game, as `rivet outdated` shows it.
+/// One package of the game, as `anvil outdated` shows it.
 pub struct Row {
     pub alias: String,
-    /// Where it comes from, as `rivet.toml` writes it.
+    /// Where it comes from, as `anvil.toml` writes it.
     pub from: String,
-    /// What `rivet.lock` holds: a version, or a commit's first 7 digits.
+    /// What `anvil.lock` holds: a version, or a commit's first 7 digits.
     pub locked: Option<String>,
     /// The newest its requirement takes: a version, or the commit its
     /// branch or tag names now.
@@ -71,7 +71,7 @@ fn newest_of_all<'v>(versions: impl Iterator<Item = &'v Version> + Clone) -> Opt
 }
 
 /// The game's packages that come from a registry or git, each with its
-/// versions, in the order `rivet.toml` names them.
+/// versions, in the order `anvil.toml` names them.
 pub fn rows(dir: &Path, wants: &[Want], log: &mut dyn FnMut(&str)) -> Result<Vec<Row>, String> {
     let lock = Lock::read(dir)?.unwrap_or_default();
     let mut opened: Option<registry::Registry> = None;
@@ -107,11 +107,11 @@ pub fn rows(dir: &Path, wants: &[Want], log: &mut dyn FnMut(&str)) -> Result<Vec
                     raised,
                 }
             }
-            Source::Rivet { name, req } => {
+            Source::Anvil { name, req } => {
                 if opened.is_none() {
                     let address = registry::named(dir)?.ok_or_else(|| {
                         format!(
-                            "`{from}` is in a Rivet registry, and {} names none",
+                            "`{from}` is in an Anvil registry, and {} names none",
                             dir.join(MANIFEST).display()
                         )
                     })?;
@@ -120,7 +120,7 @@ pub fn rows(dir: &Path, wants: &[Want], log: &mut dyn FnMut(&str)) -> Result<Vec
                 let list = opened.as_ref().unwrap().releases(name)?;
                 let versions = list.iter().map(|r| &r.version);
                 let locked = lock
-                    .rivet
+                    .anvil
                     .iter()
                     .find(|r| r.alias == w.alias && r.source == from)
                     .and_then(|r| r.release.as_ref())
@@ -129,7 +129,7 @@ pub fn rows(dir: &Path, wants: &[Want], log: &mut dyn FnMut(&str)) -> Result<Vec
                 let raised = latest
                     .as_ref()
                     .filter(|l| !req.matches(l))
-                    .map(|l| Source::Rivet {
+                    .map(|l| Source::Anvil {
                         name: name.clone(),
                         req: Req::caret(l),
                     });
@@ -145,7 +145,7 @@ pub fn rows(dir: &Path, wants: &[Want], log: &mut dyn FnMut(&str)) -> Result<Vec
             Source::Git { url, rev } => {
                 let refs = remote_refs(url)?;
                 let locked = lock
-                    .rivet
+                    .anvil
                     .iter()
                     .find(|r| r.alias == w.alias && r.source == from)
                     .and_then(|r| r.commit.as_deref())
@@ -223,7 +223,7 @@ fn remote_refs(url: &str) -> Result<Vec<(String, String)>, String> {
     let out = std::process::Command::new("git")
         .args(["ls-remote", url])
         .output()
-        .map_err(|e| format!("could not run git, which Rivet reads git packages with: {e}"))?;
+        .map_err(|e| format!("could not run git, which Anvil reads git packages with: {e}"))?;
     if !out.status.success() {
         return Err(format!(
             "git ls-remote {url}: {}",
@@ -260,7 +260,7 @@ fn picked<'w>(wants: &'w [Want], names: &[String]) -> Result<Vec<&'w Want>, Stri
         .collect())
 }
 
-/// `rivet outdated`: the table of packages that are behind, and what to run.
+/// `anvil outdated`: the table of packages that are behind, and what to run.
 pub fn outdated(dir: &Path, names: &[String], log: &mut dyn FnMut(&str)) -> Result<String, String> {
     let root = crate::project::root_of(dir)?;
     let wants = read_manifest(&root)?;
@@ -313,7 +313,7 @@ pub fn outdated(dir: &Path, names: &[String], log: &mut dyn FnMut(&str)) -> Resu
         format!(" {}", dir.display())
     };
     out.push_str(&format!(
-        "\n{} of {} {} behind: `rivet outdated{project} --update` takes what each requirement fits, and `--latest` the latest, raising the requirement in {MANIFEST}",
+        "\n{} of {} {} behind: `anvil outdated{project} --update` takes what each requirement fits, and `--latest` the latest, raising the requirement in {MANIFEST}",
         behind.len(),
         rows.len(),
         if behind.len() == 1 { "is" } else { "are" },
@@ -321,9 +321,9 @@ pub fn outdated(dir: &Path, names: &[String], log: &mut dyn FnMut(&str)) -> Resu
     Ok(out)
 }
 
-/// `rivet outdated --update`: each package `names` picks, or every one,
+/// `anvil outdated --update`: each package `names` picks, or every one,
 /// moved to the newest its requirement fits; with `latest`, to the newest
-/// of all, its requirement in `rivet.toml` raised to take it. Says what
+/// of all, its requirement in `anvil.toml` raised to take it. Says what
 /// moved.
 pub fn update(
     dir: &Path,
@@ -362,8 +362,8 @@ pub fn update(
                 freed.luau.retain(|l| l.name != *name);
                 freed.game.retain(|(a, _)| *a != w.alias);
             }
-            Source::Rivet { .. } | Source::Git { .. } => {
-                freed.rivet.retain(|r| r.alias != w.alias);
+            Source::Anvil { .. } | Source::Git { .. } => {
+                freed.anvil.retain(|r| r.alias != w.alias);
             }
             Source::Path(_) => {}
         }
@@ -371,18 +371,18 @@ pub fn update(
     if names.is_empty() {
         freed.luau.clear();
         freed.game.clear();
-        freed.rivet.clear();
+        freed.anvil.clear();
     }
     let done = super::install_from(dir, Some(freed), log);
     if let Err(e) = done {
-        // Leave rivet.toml as it was.
+        // Leave anvil.toml as it was.
         if let Some(t) = &manifest_before {
             let _ = std::fs::write(dir.join(MANIFEST), t);
         }
         return Err(e);
     }
     let new = Lock::read(dir)?.unwrap_or_default();
-    // What moved: each Luau package by name, each Rivet one by its folder.
+    // What moved: each Luau package by name, each Anvil one by its folder.
     let version_of = |lock: &Lock, name: &str| -> Vec<String> {
         let mut v: Vec<String> = lock
             .luau
@@ -420,16 +420,16 @@ pub fn update(
         }
     }
     let held = |lock: &Lock, alias: &str| -> Option<String> {
-        let r = lock.rivet.iter().find(|r| r.alias == alias)?;
+        let r = lock.anvil.iter().find(|r| r.alias == alias)?;
         r.release
             .as_ref()
             .map(|(v, _)| v.to_string())
             .or_else(|| r.commit.as_deref().map(short))
     };
     let mut aliases: Vec<&str> = old
-        .rivet
+        .anvil
         .iter()
-        .chain(new.rivet.iter())
+        .chain(new.anvil.iter())
         .map(|r| r.alias.as_str())
         .collect();
     aliases.sort();

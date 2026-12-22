@@ -1,36 +1,36 @@
 //! Small tests of single parts. The case tests in cases.rs cover the whole pipe.
 
-use rivet::linemap::LineMap;
-use rivet::optimize::Level;
-use rivet::source::SourceFile;
+use anvil::linemap::LineMap;
+use anvil::optimize::Level;
+use anvil::source::SourceFile;
 
 #[test]
-fn line_map_names_the_rivet_line() {
-    let mut map = LineMap::new("main.rivet");
+fn line_map_names_the_anvil_line() {
+    let mut map = LineMap::new("main.av");
     for line in [0, 1, 3, 0] {
         map.push(line);
     }
-    assert_eq!(map.rivet_line(1), None);
-    assert_eq!(map.rivet_line(2), Some(1));
-    assert_eq!(map.rivet_line(3), Some(3));
-    // A Luau line from no Rivet line names the nearest one above.
-    assert_eq!(map.rivet_line(4), Some(3));
+    assert_eq!(map.anvil_line(1), None);
+    assert_eq!(map.anvil_line(2), Some(1));
+    assert_eq!(map.anvil_line(3), Some(3));
+    // A Luau line from no Anvil line names the nearest one above.
+    assert_eq!(map.anvil_line(4), Some(3));
     assert_eq!(
         map.translate(
-            "ServerScriptService.Rivet.main:3: out of coins",
-            "ServerScriptService.Rivet.main"
+            "ServerScriptService.Anvil.main:3: out of coins",
+            "ServerScriptService.Anvil.main"
         ),
-        "main.rivet:3: out of coins"
+        "main.av:3: out of coins"
     );
     assert_eq!(
         map.to_json(),
-        "{\"version\":1,\"source\":\"main.rivet\",\"lines\":[0,1,3,0]}\n"
+        "{\"version\":1,\"source\":\"main.av\",\"lines\":[0,1,3,0]}\n"
     );
 }
 
 #[test]
 fn numbers_are_written_back_exactly() {
-    for (rivet, luau) in [
+    for (anvil, luau) in [
         ("print(0.1)", "print(0.1)"),
         ("print(1_000_000)", "print(1000000)"),
         ("print(-0)", "print(-0)"),
@@ -38,34 +38,34 @@ fn numbers_are_written_back_exactly() {
         ("print(- -5)", "print(5)"),
         ("print(1 / 0)", "print(1 / 0)"),
     ] {
-        let file = SourceFile::new("t.rivet", rivet);
-        let out = rivet::compile(&file, Level::O1).unwrap().text;
+        let file = SourceFile::new("t.av", anvil);
+        let out = anvil::compile(&file, Level::O1).unwrap().text;
         let first = out.lines().find(|l| !l.starts_with("--"));
-        assert_eq!(first, Some(luau), "{rivet}");
+        assert_eq!(first, Some(luau), "{anvil}");
     }
 }
 
 #[test]
 fn nested_negation_never_writes_a_comment() {
-    let file = SourceFile::new("t.rivet", "let a = 5\nprint(- -a)\n");
-    let out = rivet::compile(&file, Level::O0).unwrap().text;
+    let file = SourceFile::new("t.av", "let a = 5\nprint(- -a)\n");
+    let out = anvil::compile(&file, Level::O0).unwrap().text;
     assert!(out.contains("print(- -a)"), "{out}");
 }
 
 #[test]
-fn a_rivet_name_that_is_a_luau_keyword_is_renamed() {
+fn a_anvil_name_that_is_a_luau_keyword_is_renamed() {
     let file = SourceFile::new(
-        "t.rivet",
+        "t.av",
         "let end = 5\nlet end_ = 1\nlet print = 2\nerror(\"x\")\n",
     );
-    let out = rivet::compile(&file, Level::O0).unwrap().text;
+    let out = anvil::compile(&file, Level::O0).unwrap().text;
     assert!(out.contains("local end__: number = 5"), "{out}");
     assert!(out.contains("local end_: number = 1"), "{out}");
     assert!(out.contains("local print_: number = 2"), "{out}");
 }
 
 /// The file language.md's Studio plugin is shown as.
-const PLUGIN: &str = "tidy/main.rivet";
+const PLUGIN: &str = "tidy/main.av";
 
 /// The built forms in language.md compile, so the sheet never shows a built
 /// form the compiler does not read.
@@ -78,8 +78,8 @@ fn language_md_code_compiles() {
         .nth(1)
         .and_then(|rest| rest.split("\n## Planned\n").next())
         .expect("language.md has a Built section before its Planned one");
-    // A block that starts `-- gems.rivet` is that file; the rest is one.
-    // Only ```rivet blocks are Rivet: a ```text block shows a command's output.
+    // A block that starts `-- gems.av` is that file; the rest is one.
+    // Only ```anvil blocks are Anvil: a ```text block shows a command's output.
     let mut code = String::new();
     let mut files: Vec<(String, String)> = Vec::new();
     let mut fence: Option<bool> = None;
@@ -88,14 +88,14 @@ fn language_md_code_compiles() {
         if line.starts_with("```") {
             fence = match fence {
                 Some(_) => None,
-                None => Some(line == "```rivet"),
+                None => Some(line == "```anvil"),
             };
             own = None;
         } else if fence == Some(true) {
             let named = line
                 .strip_prefix("-- ")
-                .filter(|n| n.ends_with(".rivet") && !n.contains(' '));
-            // A block that starts `-- tidy/main.rivet` is a Studio plugin,
+                .filter(|n| n.ends_with(".av") && !n.contains(' '));
+            // A block that starts `-- tidy/main.av` is a Studio plugin,
             // compiled on its own as one.
             if named == Some(PLUGIN) && own.is_none() {
                 files.push((PLUGIN.to_string(), String::new()));
@@ -123,12 +123,12 @@ fn language_md_code_compiles() {
         .position(|(n, _)| n == PLUGIN)
         .expect("language.md shows a plugin");
     let plugin = files.remove(at).1;
-    // A block that starts `-- vr/main.rivet` is a game of its own, with the
+    // A block that starts `-- vr/main.av` is a game of its own, with the
     // blocks named `-- vr/...` after it: one program holding every sample
     // would pass the 200 locals a Luau function keeps.
     let games: Vec<String> = files
         .iter()
-        .filter_map(|(name, _)| name.strip_suffix("/main.rivet").map(str::to_string))
+        .filter_map(|(name, _)| name.strip_suffix("/main.av").map(str::to_string))
         .collect();
     let mut apart: Vec<(String, Vec<(String, String)>)> = Vec::new();
     files.retain(|(name, text)| {
@@ -145,35 +145,35 @@ fn language_md_code_compiles() {
         false
     });
     for (game, mut own) in apart {
-        own.sort_by_key(|(name, _)| name != &format!("{game}/main.rivet"));
-        for (i, (name, text)) in rivet::framework::FILES.iter().enumerate() {
+        own.sort_by_key(|(name, _)| name != &format!("{game}/main.av"));
+        for (i, (name, text)) in anvil::framework::FILES.iter().enumerate() {
             own.insert(i, (name.to_string(), text.to_string()));
         }
         let file = SourceFile::join(own);
-        if let Err(d) = rivet::compile(&file, Level::O1) {
-            panic!("{}", rivet::diag::render_all(&d, &file));
+        if let Err(d) = anvil::compile(&file, Level::O1) {
+            panic!("{}", anvil::diag::render_all(&d, &file));
         }
     }
-    let mut file = SourceFile::new("main.rivet", plugin);
-    file.packages = Some(std::sync::Arc::new(rivet::roblox::Packages {
+    let mut file = SourceFile::new("main.av", plugin);
+    file.packages = Some(std::sync::Arc::new(anvil::roblox::Packages {
         plugin: true,
         ..Default::default()
     }));
-    if let Err(d) = rivet::compile(&file, Level::O1) {
-        panic!("{}", rivet::diag::render_all(&d, &file));
+    if let Err(d) = anvil::compile(&file, Level::O1) {
+        panic!("{}", anvil::diag::render_all(&d, &file));
     }
     files.push(("language.md".to_string(), code));
-    // `use rivet.note` reads Rivet's framework, as a game's loader adds it.
-    for (i, (name, text)) in rivet::framework::FILES.iter().enumerate() {
+    // `use anvil.note` reads Anvil's framework, as a game's loader adds it.
+    for (i, (name, text)) in anvil::framework::FILES.iter().enumerate() {
         files.insert(i, (name.to_string(), text.to_string()));
     }
     let mut file = SourceFile::join(files);
-    // `use astar` is game 13's package, as `rivet add` left it there;
+    // `use astar` is game 13's package, as `anvil add` left it there;
     // `signal`, `numbers` and `events` are tests/cases/kits'.
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let read = |game: &str| {
-        let installed = rivet::packages::installed(&root.join(game)).unwrap();
-        rivet::project::luau_packages(&installed).unwrap().unwrap()
+        let installed = anvil::packages::installed(&root.join(game)).unwrap();
+        anvil::project::luau_packages(&installed).unwrap().unwrap()
     };
     let (hedge, kits) = (read("examples/hedge"), read("tests/cases/kits"));
     let mut both = (*hedge).clone();
@@ -182,15 +182,15 @@ fn language_md_code_compiles() {
     file.packages = Some(std::sync::Arc::new(both));
     // `use "@game/ReplicatedStorage/Pets"` reads the Luau of tests/cases/luau-types.
     file.dir = Some(root.join("tests/cases/luau-types"));
-    if let Err(d) = rivet::compile(&file, Level::O1) {
-        panic!("{}", rivet::diag::render_all(&d, &file));
+    if let Err(d) = anvil::compile(&file, Level::O1) {
+        panic!("{}", anvil::diag::render_all(&d, &file));
     }
 }
 
 /// Roblox's API file reads, and holds what game 1 uses.
 #[test]
 fn roblox_api_reads() {
-    use rivet::roblox::{ApiType, Member, api};
+    use anvil::roblox::{ApiType, Member, api};
     let api = api();
     let part = api.class("Part").unwrap();
     let base = api.class("BasePart").unwrap();
@@ -236,8 +236,8 @@ fn roblox_api_reads() {
 /// at y = 0 with game 1's coins inside it.
 #[test]
 fn baseplate_top_is_at_zero() {
-    use rivet::place::{Dom, Value};
-    let dom = Dom::read(&rivet::project::baseplate().write().unwrap()).unwrap();
+    use anvil::place::{Dom, Value};
+    let dom = Dom::read(&anvil::project::baseplate().write().unwrap()).unwrap();
     let ws = dom.child_of_class(None, "Workspace").unwrap();
     let part = &dom.instances[dom.child(Some(ws), "Baseplate").unwrap()];
     assert_eq!(part.get("size"), Some(&Value::Vector3([2048., 16., 2048.])));
@@ -250,7 +250,7 @@ fn baseplate_top_is_at_zero() {
 
 #[test]
 fn archive_hashes_match_their_published_values() {
-    use rivet::archive::{blake3, crc32, hex, sha256};
+    use anvil::archive::{blake3, crc32, hex, sha256};
     assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
     assert_eq!(
         hex(&sha256(b"")),
@@ -323,7 +323,7 @@ fn archive_hashes_match_their_published_values() {
 
 #[test]
 fn an_archive_reads_back_what_it_wrote() {
-    use rivet::archive::{self, Archive};
+    use anvil::archive::{self, Archive};
     let place = b"<roblox!\x89\xff\r\n\x1a\n0000 a place".to_vec();
     let bytes = Archive::new(place.clone()).write().unwrap();
     assert!(archive::is_archive(&bytes));
@@ -337,8 +337,8 @@ fn an_archive_reads_back_what_it_wrote() {
 
 #[test]
 fn an_archive_keeps_everything_but_the_place() {
-    use rivet::archive::{self, Algorithm};
-    // Made by Python's zipfile, not by Rivet: tests/archive/kept.rbx holds a
+    use anvil::archive::{self, Algorithm};
+    // Made by Python's zipfile, not by Anvil: tests/archive/kept.rbx holds a
     // place, a script beside it, an asset, a file outside objects/, and its
     // digests are BLAKE3's (tests/archive/README.md says how it was made).
     let bytes = std::fs::read("tests/archive/kept.rbx").unwrap();
@@ -358,7 +358,7 @@ fn an_archive_keeps_everything_but_the_place() {
 
 #[test]
 fn a_broken_archive_says_what_is_wrong() {
-    use rivet::archive;
+    use anvil::archive;
     for (file, error) in [
         ("compressed.rbx", "is compressed"),
         ("wrong-digest.rbx", "does not match its sha-256 digest"),
@@ -373,15 +373,15 @@ fn a_broken_archive_says_what_is_wrong() {
     assert!(archive::read(b"PK\x03\x04 cut off").is_err());
 }
 
-/// `rivet profile` names game 2's handler, its step and a press's handler in Rivet,
+/// `anvil profile` names game 2's handler, its step and a press's handler in Anvil,
 /// from a Script Profiler export in the form Roblox's docs give
 /// (create.roblox.com, studio/optimization/scriptprofiler, read 2026-12-14),
 /// and from a `luau --profile` dump.
 #[test]
-fn a_profile_names_rivet_handlers_and_functions() {
+fn a_profile_names_anvil_handlers_and_functions() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/wave-defense");
-    let file = rivet::project::load(&root).unwrap();
-    let sides = rivet::compile_sides(&file, Level::O1).unwrap();
+    let file = anvil::project::load(&root).unwrap();
+    let sides = anvil::compile_sides(&file, Level::O1).unwrap();
     let server = &sides.server;
     let at = |name: &str| {
         server
@@ -392,11 +392,11 @@ fn a_profile_names_rivet_handlers_and_functions() {
             .0
     };
     let (beat, step, press) = (
-        at("the `on` at main.rivet:379"),
+        at("the `on` at main.av:379"),
         at("step"),
-        at("the `on` at main.rivet:396"),
+        at("the `on` at main.av:396"),
     );
-    let src = "ServerScriptService.Rivet.main";
+    let src = "ServerScriptService.Anvil.main";
     // Heartbeat → the handler (10 ms, 2 by itself) → step (8 ms); and a
     // press's handler, 1 ms; 1 ms of another script.
     let json = format!(
@@ -416,33 +416,33 @@ fn a_profile_names_rivet_handlers_and_functions() {
           {{"Source":"Workspace.Other","Name":"spin","Line":3,"TotalDuration":1000}}
         ]}}"#
     );
-    let modules = [rivet::profile::Module {
+    let modules = [anvil::profile::Module {
         luau: server,
-        ends: &[".Rivet.main"],
+        ends: &[".Anvil.main"],
     }];
-    let report = rivet::profile::report(&rivet::profile::read(&json).unwrap(), &modules);
+    let report = anvil::profile::report(&anvil::profile::read(&json).unwrap(), &modules);
     assert_eq!(
         report,
         "12.0 ms profiled by Studio's Script Profiler\n   all   self\n \
-         83.3%  16.7%  the `on` at main.rivet:379\n \
-         66.7%  66.7%  step, main.rivet:190\n  \
-         8.3%   8.3%  the `on` at main.rivet:396\n         \
-         8.3%  outside Rivet's scripts: Roblox, other scripts and the profiler\n"
+         83.3%  16.7%  the `on` at main.av:379\n \
+         66.7%  66.7%  step, main.av:190\n  \
+         8.3%   8.3%  the `on` at main.av:396\n         \
+         8.3%  outside Anvil's scripts: Roblox, other scripts and the profiler\n"
     );
     let dump = format!(
         "800 x/main.luau,step,{step};x/main.luau,,{beat};x/main.luau,,1\n200 x/main.luau,,{beat};x/main.luau,,1\n"
     );
-    let modules = [rivet::profile::Module {
+    let modules = [anvil::profile::Module {
         luau: server,
         ends: &["main.luau"],
     }];
-    let report = rivet::profile::report(&rivet::profile::read(&dump).unwrap(), &modules);
+    let report = anvil::profile::report(&anvil::profile::read(&dump).unwrap(), &modules);
     assert!(
-        report.contains(" 80.0%  80.0%  step, main.rivet:190\n"),
+        report.contains(" 80.0%  80.0%  step, main.av:190\n"),
         "{report}"
     );
     assert!(
-        report.contains("100.0%  20.0%  the `on` at main.rivet:379\n"),
+        report.contains("100.0%  20.0%  the `on` at main.av:379\n"),
         "{report}"
     );
 }
@@ -450,33 +450,30 @@ fn a_profile_names_rivet_handlers_and_functions() {
 #[test]
 fn the_framework_is_read_where_a_game_uses_it() {
     let load = |files: &[(&str, &str)]| {
-        rivet::project::load_files(
+        anvil::project::load_files(
             files
                 .iter()
                 .map(|(n, t)| (n.to_string(), t.to_string()))
                 .collect(),
         )
     };
-    let used = load(&[("main.rivet", "use rivet.note.{tell}\n")]).unwrap();
-    assert!(used.parts.iter().any(|p| p.name == "rivet/note.rivet"));
-    assert!(!used.parts.iter().any(|p| p.name == "rivet/round.rivet"));
+    let used = load(&[("main.av", "use anvil.note.{tell}\n")]).unwrap();
+    assert!(used.parts.iter().any(|p| p.name == "anvil/note.av"));
+    assert!(!used.parts.iter().any(|p| p.name == "anvil/round.av"));
     let error = |files: &[(&str, &str)]| match load(files) {
         Ok(_) => panic!("{files:?} loads"),
         Err(e) => e.render(),
     };
-    let missing = error(&[("main.rivet", "use rivet.notes.{tell}\n")]);
+    let missing = error(&[("main.av", "use anvil.notes.{tell}\n")]);
     assert!(
         missing.contains(
-            "Rivet's framework has no `rivet.notes`: it has `rivet.hits` and `rivet.language` and `rivet.note` and `rivet.random` and `rivet.round` and `rivet.text` and `rivet.time`"
+            "Anvil's framework has no `anvil.notes`: it has `anvil.hits` and `anvil.language` and `anvil.note` and `anvil.random` and `anvil.round` and `anvil.text` and `anvil.time`"
         ),
         "{missing}"
     );
-    let taken = error(&[
-        ("main.rivet", "print(1)\n"),
-        ("rivet/a.rivet", "print(2)\n"),
-    ]);
+    let taken = error(&[("main.av", "print(1)\n"), ("anvil/a.av", "print(2)\n")]);
     assert!(
-        taken.contains("`rivet` is the name of Rivet's own framework"),
+        taken.contains("`anvil` is the name of Anvil's own framework"),
         "{taken}"
     );
 }

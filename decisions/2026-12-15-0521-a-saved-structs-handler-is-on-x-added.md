@@ -1,5 +1,5 @@
 2026-12-15  A saved struct's handler is `on Garden.added`, as a player struct's and a tag struct's are
-  before:  -- examples/workshop/main.rivet, a saved struct
+  before:  -- examples/workshop/main.av, a saved struct
            on Workshop.loaded |player, workshop| {
                if workshop.seen > 0 {
                    var away = os.time() - workshop.seen
@@ -7,14 +7,14 @@
                }
            }
 
-           -- examples/lanterns/lanterns.rivet, a player struct
+           -- examples/lanterns/lanterns.av, a player struct
            on Wisher.added |player, wisher| {
                match await region_of(player) {
                    ...
                }
            }
 
-           -- examples/orchard/orchard.rivet, a tag struct
+           -- examples/orchard/orchard.av, a tag struct
            on Tree.added |tree| {
                paint(tree)
            }

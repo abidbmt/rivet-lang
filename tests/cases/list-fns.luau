@@ -1,13 +1,13 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from list-fns.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_quote
+-- Written by Anvil from list-fns.av at -O1. Edit the Anvil file, not this one.
+local anvil_quote
 
 do
 	local escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
 
-	function rivet_quote(text: string): string
+	function anvil_quote(text: string): string
 		local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
 			return escapes[c] or string.format("\\%03d", string.byte(c))
 		end)
@@ -16,17 +16,17 @@ do
 	end
 end
 
-@native local function rivet_show_list_string(value: {any})
+@native local function anvil_show_list_string(value: {any})
 	local parts: {any} = {}
 
 	for _, item: string in value do
-		table.insert(parts, rivet_quote(item))
+		table.insert(parts, anvil_quote(item))
 	end
 
 	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
-@native local function rivet_show_list_int(value: {any})
+@native local function anvil_show_list_int(value: {any})
 	local parts: {any} = {}
 
 	for _, item: number in value do
@@ -92,9 +92,9 @@ print(table.find(names, "Bo") ~= nil)
 print(table.find(names, "Zed") ~= nil)
 local last: string = table.remove(names) or "none"
 print(last)
-print(rivet_show_list_string(names))
+print(anvil_show_list_string(names))
 table.remove(names)
-print(rivet_show_list_string(names))
+print(anvil_show_list_string(names))
 local empty: {any} = {}
 print(table.remove(empty) or -1)
 
@@ -109,7 +109,7 @@ for _9, _10 in nums do
 	_8[_9] = doubled(_10)
 end
 
-print(rivet_show_list_int(_8))
+print(anvil_show_list_int(_8))
 
 local function check(n: number)
 	return n > 1
@@ -125,7 +125,7 @@ for _, _13 in nums do
 	end
 end
 
-print(rivet_show_list_int(_11))
+print(anvil_show_list_int(_11))
 local _15 = nil
 
 for _, _16 in nums do
@@ -156,7 +156,7 @@ for _20, _21 in nums do
 end
 
 local labels: {any} = _19
-print(rivet_show_list_string(labels))
+print(anvil_show_list_string(labels))
 local _22 = table.create(#nums)
 
 for _23, n: number in nums do
@@ -175,5 +175,5 @@ for _, n: number in _24 do
 end
 
 local twice: {any} = _25
-print(rivet_show_list_int(twice))
+print(anvil_show_list_int(twice))
 return nil

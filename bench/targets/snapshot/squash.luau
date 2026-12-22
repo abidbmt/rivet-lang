@@ -1,6 +1,6 @@
 -- Squash 5.0.0 (Data-Oriented-House/Squash, MIT): a record in an array, written into a cursor and
 -- cut to a buffer, read back from the end as Squash reads. Squash checks nothing a client sends, so
--- the checks Rivet makes are added here by hand.
+-- the checks Anvil makes are added here by hand.
 --!mount Squash=Data-Oriented-House_Squash/src
 local Squash = require(Packages.Squash)
 local snapshot = Squash.array(Squash.record({

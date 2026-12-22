@@ -1,5 +1,5 @@
 --!strict
--- Written by Rivet from shop.rivet: what Luau code can use of it, typed. Edit the Rivet file, not this one.
+-- Written by Anvil from shop.av: what Luau code can use of it, typed. Edit the Anvil file, not this one.
 
 export type Bag = {
 	coins: number,

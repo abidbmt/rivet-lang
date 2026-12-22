@@ -1,3 +1,3 @@
-add-string.rivet:2:7: error[wrong-type]: `+` joins two strings or adds two numbers, and these are string and int
+add-string.av:2:7: error[wrong-type]: `+` joins two strings or adds two numbers, and these are string and int
   2 | print(label + 2)
     |       ^^^^^^^^^

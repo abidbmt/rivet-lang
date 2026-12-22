@@ -1,0 +1,3 @@
+let greeting = "Hello from Anvil"
+print(greeting)
+print("tab\tand \"quotes\" and \\ and é")

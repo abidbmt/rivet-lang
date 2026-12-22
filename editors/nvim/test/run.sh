@@ -3,21 +3,21 @@
 # of the compiler's editor game, and checks what the owner would see. The
 # checks are in check.lua.
 #
-# NVIM names Neovim (default `nvim`); RIVET_BIN the rivet command (default
+# NVIM names Neovim (default `nvim`); ANVIL_BIN the anvil command (default
 # the compiler's debug build).
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 repo=$(cd "$here/../.." && pwd)
 nvim=${NVIM:-nvim}
-bin=${RIVET_BIN:-$repo/compiler/target/debug/rivet}
-[ -x "$bin" ] || { echo "no rivet command at $bin: cargo build first, or set RIVET_BIN" >&2; exit 1; }
+bin=${ANVIL_BIN:-$repo/compiler/target/debug/anvil}
+[ -x "$bin" ] || { echo "no anvil command at $bin: cargo build first, or set ANVIL_BIN" >&2; exit 1; }
 game=$(mktemp -d)
 trap 'rm -rf "$game"' EXIT
-cp "$repo"/compiler/tests/editor/game/*.rivet "$game"/
-# Studio, for :RivetPlay: a program that writes down how it was started.
+cp "$repo"/compiler/tests/editor/game/*.av "$game"/
+# Studio, for :AnvilPlay: a program that writes down how it was started.
 printf '#!/bin/sh\necho "$@" > "%s/.studio-opened"\n' "$game" > "$game/.studio.sh"
 chmod +x "$game/.studio.sh"
-RIVET_STUDIO=$game/.studio.sh RIVET_PLUGINS_DIR=$game/.plugins RIVET_GAME=$game "$nvim" --headless --clean \
+ANVIL_STUDIO=$game/.studio.sh ANVIL_PLUGINS_DIR=$game/.plugins ANVIL_GAME=$game "$nvim" --headless --clean \
   --cmd "set runtimepath^=$here" \
-  --cmd "let g:rivet_path = '$bin'" \
+  --cmd "let g:anvil_path = '$bin'" \
   -c "luafile $here/test/check.lua"

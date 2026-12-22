@@ -1,0 +1,188 @@
+use rules.{Gem, REACH, START, held}
+use hoard.{Hoard, add}
+use market.{Hands}
+use anvil.hits.{players_near}
+use anvil.note.{tell}
+
+-- The swap a player is offered, if any: a gem of the one the giver digs for a gem of the one they dig.
+pub player struct Trader {
+    from: Player? = nil
+    offered: string = ""
+}
+
+fn swap_text(give: Gem, get: Gem) -> string {
+    "{give.name(1)} for {get.name(1)}"
+}
+
+-- A swap is offered to the nearest other player; one offer waits for each of them.
+on Hands.swap.Pressed |player| {
+    let root = player.Character?.HumanoidRootPart ?? return
+    let near = players_near(root.Position, REACH, except: [player])
+
+    if near.len() == 0 {
+        tell(player, "Stand near someone to offer a swap")
+        return
+    }
+
+    let to = near[1]
+    let mine = Hoard.of(player) ?? return
+    let theirs = Hoard.of(to) ?? return
+    let give = mine.gem ?? return
+    let get = theirs.gem ?? return
+
+    if give == get {
+        tell(player, "{to.Name} digs {get.name(2)} too")
+        return
+    }
+
+    if held(mine.gems, give) < 1 {
+        tell(player, "Dig {give.name(1)} to offer first")
+        return
+    }
+
+    let trader = Trader.of(to) ?? return
+    trader.from = player
+    trader.offered = "{player.Name} offers {swap_text(give, get)}"
+    tell(player, "You offered {to.Name} {swap_text(give, get)}")
+}
+
+fn withdraw(trader: Trader) {
+    trader.from = nil
+    trader.offered = ""
+}
+
+-- The swap changes both saves together: both keep it, or neither does, even if the server stops between.
+on Hands.accept.Pressed |player| {
+    let trader = Trader.of(player) ?? return
+    let from = trader.from ?? return
+    withdraw(trader)
+
+    let swapped = await Hoard.trade(from, player, |giver, taker| {
+        let give = giver.gem ?? return
+        let get = taker.gem ?? return
+
+        if held(giver.gems, give) < 1 or held(taker.gems, get) < 1 {
+            return
+        }
+
+        add(giver, give, -1)
+        add(giver, get, 1)
+        add(taker, get, -1)
+        add(taker, give, 1)
+        giver.swaps += 1
+        taker.swaps += 1
+    })
+
+    if swapped {
+        tell(from, "{player.Name} took your swap")
+        tell(player, "Swapped with {from.Name}")
+    } else {
+        tell(player, "The swap with {from.Name} didn't happen: a gem is gone, or they left")
+    }
+}
+
+on Hands.decline.Pressed |player| {
+    let trader = Trader.of(player) ?? return
+    let from = trader.from ?? return
+    withdraw(trader)
+    tell(from, "{player.Name} turned down your swap")
+}
+
+-- An offer from a player who leaves goes with them, as one to them goes with their Trader.
+on Players.PlayerRemoving |player| {
+    for other in Players.playing {
+        let trader = Trader.of(other) ?? continue
+
+        if trader.from == player {
+            withdraw(trader)
+        }
+    }
+}
+
+-- Three of each player's own gem; gives the two gems.
+fn stock(ana: Player, bo: Player) -> (Gem, Gem) {
+    let a = Hoard.of(ana)!.gem!
+    let b = Hoard.of(bo)!.gem!
+    add(Hoard.of(ana)!, a, 3)
+    add(Hoard.of(bo)!, b, 3)
+    (a, b)
+}
+
+test("a swap moves one gem each way, once, however often it is accepted") {
+    let ana = await join("Ana", at: START)
+    let bo = await join("Bo", at: START + Vector3(4, 0, 0))
+    let (a, b) = stock(ana, bo)
+    press(ana, .Q)
+    expect(Trader.of(bo)!.offered == "Ana offers {swap_text(a, b)}")
+    press(bo, .Y)
+    press(bo, "Accept")
+    await task.wait(1)
+    expect(held(Hoard.of(ana)!.gems, a) == 2)
+    expect(held(Hoard.of(ana)!.gems, b) == 1)
+    expect(held(Hoard.of(bo)!.gems, a) == 1)
+    expect(Hoard.of(bo)!.swaps == 1)
+    expect(tell.last(ana) == "Bo took your swap")
+    expect(Trader.of(bo)!.offered == "")
+}
+
+test("a swap kept is in both saves when they come back") {
+    let ana = await join("Ana", at: START)
+    let bo = await join("Bo", at: START + Vector3(4, 0, 0))
+    let (a, b) = stock(ana, bo)
+    press(ana, .ButtonY)
+    press(bo, .ButtonR1)
+    await task.wait(1)
+    await leave(ana)
+    await leave(bo)
+    let ana2 = await join("Ana")
+    let bo2 = await join("Bo")
+    expect(held(Hoard.of(ana2)!.gems, b) == 1)
+    expect(held(Hoard.of(bo2)!.gems, a) == 1)
+    expect(held(Hoard.of(bo2)!.gems, b) == 2)
+}
+
+test("if the server stops after one save is written, neither keeps the swap") {
+    let ana = await join("Ana", at: START)
+    let bo = await join("Bo", at: START + Vector3(4, 0, 0))
+    let (a, b) = stock(ana, bo)
+    await leave(ana)
+    await leave(bo)
+    let ana2 = await join("Ana", at: START)
+    let bo2 = await join("Bo", at: START + Vector3(4, 0, 0))
+    press(ana2, .Q)
+    crash(after_writes: 2)
+    press(bo2, .Y)
+    await task.wait(5)
+    let back = Hoard.of(await join("Ana"))!
+    let back_bo = Hoard.of(await join("Bo"))!
+    expect(held(back.gems, a) == 3)
+    expect(held(back.gems, b) == 0)
+    expect(held(back_bo.gems, b) == 3)
+    expect(held(back_bo.gems, a) == 0)
+}
+
+test("an offer leaves with its giver, and a declined one changes nothing") {
+    let ana = await join("Ana", at: START)
+    let bo = await join("Bo", at: START + Vector3(4, 0, 0))
+    let (a, b) = stock(ana, bo)
+    press(ana, .Q)
+    press(bo, .N)
+    expect(tell.last(ana) == "Bo turned down your swap")
+    press(bo, .Y)
+    expect(held(Hoard.of(bo)!.gems, a) == 0)
+    press(ana, .Q)
+    await leave(ana)
+    expect(Trader.of(bo)!.offered == "")
+    press(bo, .Y)
+    expect(held(Hoard.of(bo)!.gems, b) == 3)
+}
+
+test("nobody swaps alone, or offers a gem they haven't dug") {
+    let ana = await join("Ana", at: START)
+    press(ana, .Q)
+    expect(tell.last(ana) == "Stand near someone to offer a swap")
+    let bo = await join("Bo", at: START + Vector3(4, 0, 0))
+    press(ana, .Q)
+    expect(tell.last(ana) == "Dig {Hoard.of(ana)!.gem!.name(1)} to offer first")
+    expect(Trader.of(bo)!.offered == "")
+}

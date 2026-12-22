@@ -1,4 +1,4 @@
-"""language.md, split into the sections of its mirror, the doc "Rivet's forms".
+"""language.md, split into the sections of its mirror, the doc "Anvil's forms".
 
     python3 site/mirror.py                 # every section, as JSON: [{"key", "markdown"}]
     python3 site/mirror.py --changed OLD   # only the sections that differ from OLD, an earlier language.md,

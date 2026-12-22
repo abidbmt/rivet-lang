@@ -1,10 +1,10 @@
-//! The case tests: every `tests/cases/*.rivet` and `examples/*/main.rivet`,
+//! The case tests: every `tests/cases/*.av` and `examples/*/main.av`,
 //! compiled at every optimization level.
 //!
-//! Beside each file `x.rivet`:
+//! Beside each file `x.av`:
 //! - `x.err`: the compile errors it must give, at every level; or
 //! - `x.out`: what it must print when run on Luau, at every level, with Luau's
-//!   line numbers turned into Rivet's; and `x.luau`, the Luau written at -O1.
+//!   line numbers turned into Anvil's; and `x.luau`, the Luau written at -O1.
 //!   A program with a client part also has `x.client.luau`, the client's
 //!   module at -O1, which must compile in `luau-compile` at every level.
 //!   A program that uses Roblox cannot run on Luau's command line: it has only
@@ -13,32 +13,32 @@
 //!   `x.out` too: it runs on `tests/stand-in.luau`, Roblox's stand-in.
 //! - Every Luau written, at every level, server's and client's, must give
 //!   nothing in `luau-analyze` run as Studio runs it: Studio's type checks and
-//!   lints stay quiet on Rivet's output.
+//!   lints stay quiet on Anvil's output.
 //!
-//! - `x.tests`: for a program with `test`s, the report `rivet test` prints,
+//! - `x.tests`: for a program with `test`s, the report `anvil test` prints,
 //!   the same at every level. An example's tests must all pass.
-//! - `x.coverage`: where there is one, what `rivet test --coverage` adds at -O1.
-//! - `x.bench`: for a case with `bench`es, what `rivet bench` reports at -O1,
+//! - `x.coverage`: where there is one, what `anvil test --coverage` adds at -O1.
+//! - `x.bench`: for a case with `bench`es, what `anvil bench` reports at -O1,
 //!   each timing left out. Every bench of a case or example must be timed
 //!   both ways, interpreted and native.
-//! - `x.story`: for a program with `story`s, what `rivet story` shows, the
+//! - `x.story`: for a program with `story`s, what `anvil story` shows, the
 //!   same at every level. An example's stories must all show.
 //! - `x.warn`: the warnings it gives, where it gives any. An example gives
 //!   none.
 //!
 //! Every level must print the same: hard limit 1 in plan.md.
 //!
-//! Run with `cargo test` in compiler/. Luau comes from $RIVET_LUAU, else from
-//! the build `tools/build-luau.sh` leaves in ~/.cache/rivet-luau. To write the
-//! expected files from what the compiler does now, run with RIVET_ACCEPT=1 and
-//! read the diff before committing it. RIVET_CASES=name runs only the cases
+//! Run with `cargo test` in compiler/. Luau comes from $ANVIL_LUAU, else from
+//! the build `tools/build-luau.sh` leaves in ~/.cache/anvil-luau. To write the
+//! expected files from what the compiler does now, run with ANVIL_ACCEPT=1 and
+//! read the diff before committing it. ANVIL_CASES=name runs only the cases
 //! whose path holds `name`.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rivet::optimize::Level;
-use rivet::source::SourceFile;
+use anvil::optimize::Level;
+use anvil::source::SourceFile;
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -48,14 +48,14 @@ fn repo() -> PathBuf {
 }
 
 fn luau_binary() -> PathBuf {
-    if let Some(p) = std::env::var_os("RIVET_LUAU") {
+    if let Some(p) = std::env::var_os("ANVIL_LUAU") {
         return p.into();
     }
     let version = std::fs::read_to_string(repo().join("tools/luau-version")).unwrap();
-    let home = std::env::var_os("RIVET_LUAU_HOME")
+    let home = std::env::var_os("ANVIL_LUAU_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/rivet-luau")
+            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/anvil-luau")
         });
     let p = home.join(version.trim()).join("build/luau");
     assert!(
@@ -70,22 +70,22 @@ fn cases() -> Vec<PathBuf> {
     let mut all = Vec::new();
     for entry in std::fs::read_dir(repo().join("tests/cases")).unwrap() {
         let p = entry.unwrap().path();
-        if p.extension().is_some_and(|x| x == "rivet") {
+        if p.extension().is_some_and(|x| x == "av") {
             all.push(p);
-        } else if p.join("main.rivet").exists() {
+        } else if p.join("main.av").exists() {
             // A folder is a project of several files.
-            all.push(p.join("main.rivet"));
+            all.push(p.join("main.av"));
         }
     }
     for entry in std::fs::read_dir(repo().join("examples")).unwrap() {
-        let p = entry.unwrap().path().join("main.rivet");
+        let p = entry.unwrap().path().join("main.av");
         if p.exists() {
             all.push(p);
         }
     }
     all.sort();
-    // RIVET_CASES=children runs only the cases whose path holds that text.
-    if let Some(only) = std::env::var_os("RIVET_CASES") {
+    // ANVIL_CASES=children runs only the cases whose path holds that text.
+    if let Some(only) = std::env::var_os("ANVIL_CASES") {
         let only = only.to_string_lossy().into_owned();
         all.retain(|p| p.to_string_lossy().contains(&only));
     }
@@ -112,8 +112,8 @@ fn analyzed(dir: &Path) -> String {
         .filter(|p| p.extension().is_some_and(|x| x == "luau"))
         .collect();
     files.sort();
-    // RIVET_CASES may pick only cases that write no Luau.
-    if files.is_empty() && std::env::var_os("RIVET_CASES").is_some() {
+    // ANVIL_CASES may pick only cases that write no Luau.
+    if files.is_empty() && std::env::var_os("ANVIL_CASES").is_some() {
         return String::new();
     }
     assert!(!files.is_empty());
@@ -130,7 +130,7 @@ fn analyzed(dir: &Path) -> String {
             .unwrap_or_else(|e| {
                 panic!("could not run luau-analyze ({e}): run `eval \"$(sh tools/build-luau.sh)\"`")
             });
-        said += &rivet::tests::printed(&run);
+        said += &anvil::tests::printed(&run);
     }
     said
 }
@@ -144,7 +144,7 @@ struct Outcome {
     /// The client's module, for a program with a client part. It is only
     /// compiled.
     client: Option<String>,
-    /// Its warnings, as `rivet check` shows them.
+    /// Its warnings, as `anvil check` shows them.
     warnings: String,
 }
 
@@ -152,15 +152,15 @@ struct Outcome {
 /// that uses Roblox is not run, but its Luau must compile in Luau's compiler.
 fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String> {
     let name = path.file_name().unwrap().to_string_lossy().into_owned();
-    // `main.rivet` is a project: it and the files it uses.
-    let file = if name == "main.rivet" {
-        rivet::project::load(path.parent().unwrap())?
+    // `main.av` is a project: it and the files it uses.
+    let file = if name == "main.av" {
+        anvil::project::load(path.parent().unwrap())?
     } else {
         SourceFile::alone(name, std::fs::read_to_string(path).unwrap())
     };
     let sides =
-        rivet::compile_sides(&file, level).map_err(|d| rivet::diag::render_all(&d, &file))?;
-    let warnings = rivet::diag::render_all(&sides.warnings, &file);
+        anvil::compile_sides(&file, level).map_err(|d| anvil::diag::render_all(&d, &file))?;
+    let warnings = anvil::diag::render_all(&sides.warnings, &file);
     let luau = sides.server;
     let stem = path.file_stem().unwrap().to_string_lossy();
     let parent = path
@@ -249,7 +249,7 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
 }
 
 fn expect(path: &Path, actual: &str, failures: &mut Vec<String>, what: &str) {
-    if std::env::var_os("RIVET_ACCEPT").is_some() {
+    if std::env::var_os("ANVIL_ACCEPT").is_some() {
         std::fs::write(path, actual).unwrap();
         return;
     }
@@ -264,7 +264,7 @@ fn expect(path: &Path, actual: &str, failures: &mut Vec<String>, what: &str) {
 
 #[test]
 fn cases_print_what_they_should_at_every_level() {
-    let scratch = std::env::temp_dir().join(format!("rivet-cases-{}", std::process::id()));
+    let scratch = std::env::temp_dir().join(format!("anvil-cases-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).unwrap();
     let mut failures = Vec::new();
     let all = cases();
@@ -317,7 +317,7 @@ fn cases_print_what_they_should_at_every_level() {
                                 ));
                             }
                         } else if !warnings.is_empty() || warn_file.exists() {
-                            if warnings.is_empty() && std::env::var_os("RIVET_ACCEPT").is_some() {
+                            if warnings.is_empty() && std::env::var_os("ANVIL_ACCEPT").is_some() {
                                 std::fs::remove_file(&warn_file).unwrap();
                             } else {
                                 expect(&warn_file, warnings, &mut failures, "warnings");
@@ -374,7 +374,7 @@ fn cases_print_what_they_should_at_every_level() {
     let said = analyzed(&scratch);
     if !said.is_empty() {
         failures.push(format!(
-            "luau-analyze, as Studio checks scripts, reports on Rivet's Luau:\n{said}"
+            "luau-analyze, as Studio checks scripts, reports on Anvil's Luau:\n{said}"
         ));
     }
     let _ = std::fs::remove_dir_all(&scratch);
@@ -388,7 +388,7 @@ fn cases_print_what_they_should_at_every_level() {
 }
 
 #[test]
-fn tests_written_in_rivet_report_the_same_at_every_level() {
+fn tests_written_in_anvil_report_the_same_at_every_level() {
     let mut failures = Vec::new();
     let mut ran = 0;
     for path in cases() {
@@ -396,14 +396,14 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
             continue;
         }
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        let file = if name == "main.rivet" {
-            rivet::project::load(path.parent().unwrap()).unwrap()
+        let file = if name == "main.av" {
+            anvil::project::load(path.parent().unwrap()).unwrap()
         } else {
             SourceFile::alone(name, std::fs::read_to_string(&path).unwrap())
         };
         let mut first: Option<String> = None;
         for &level in &Level::ALL {
-            let mut plan = match rivet::plan_tests(&file, level, false) {
+            let mut plan = match anvil::plan_tests(&file, level, false) {
                 Ok(Some(p)) => p,
                 Ok(None) => break,
                 Err(d) => {
@@ -411,24 +411,24 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                         "{}: did not compile at {}:\n{}",
                         path.display(),
                         level.name(),
-                        rivet::diag::render_all(&d, &file)
+                        anvil::diag::render_all(&d, &file)
                     ));
                     break;
                 }
             };
             ran += 1;
-            if path.ends_with("main.rivet") {
+            if path.ends_with("main.av") {
                 plan.keep(path.parent().unwrap()).unwrap();
             }
             // The tests on Roblox run here on the stand-in server, and their
             // task's Luau must compile for a real one.
             if let Some((module, _)) = &plan.roblox {
                 let script = std::env::temp_dir().join(format!(
-                    "rivet-roblox-tests-{}-{}.luau",
+                    "anvil-roblox-tests-{}-{}.luau",
                     std::process::id(),
                     ran
                 ));
-                std::fs::write(&script, rivet::tests::task_script(module, 0, true)).unwrap();
+                std::fs::write(&script, anvil::tests::task_script(module, 0, true)).unwrap();
                 let check = Command::new(luau_compile())
                     .arg("--null")
                     .arg(&script)
@@ -445,15 +445,15 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 }
             }
             let off = match &plan.off {
-                Some(module) => rivet::tests::run(module, &luau_binary()).unwrap(),
+                Some(module) => anvil::tests::run(module, &luau_binary()).unwrap(),
                 None => Vec::new(),
             };
             let on = plan
                 .roblox
                 .as_ref()
-                .map(|(module, names)| rivet::standin::run(module, names, &luau_binary()).unwrap());
-            let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
-            let report = rivet::tests::report(&outcomes);
+                .map(|(module, names)| anvil::standin::run(module, names, &luau_binary()).unwrap());
+            let outcomes = anvil::tests::merge(&plan.program, &plan.reach, off, on);
+            let report = anvil::tests::report(&outcomes);
             let is_example = path.starts_with(repo().join("examples"));
             if is_example && outcomes.iter().any(|o| !o.passed) {
                 failures.push(format!(
@@ -485,10 +485,10 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
-/// `rivet test --coverage` at -O1, for each case or example with an
+/// `anvil test --coverage` at -O1, for each case or example with an
 /// `x.coverage` beside it: the report must be the same.
 #[test]
-fn coverage_names_the_rivet_lines_no_test_ran() {
+fn coverage_names_the_anvil_lines_no_test_ran() {
     let mut failures = Vec::new();
     let mut ran = 0;
     for path in cases() {
@@ -497,16 +497,16 @@ fn coverage_names_the_rivet_lines_no_test_ran() {
             continue;
         }
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        let file = if name == "main.rivet" {
-            rivet::project::load(path.parent().unwrap()).unwrap()
+        let file = if name == "main.av" {
+            anvil::project::load(path.parent().unwrap()).unwrap()
         } else {
             SourceFile::alone(name, std::fs::read_to_string(&path).unwrap())
         };
-        let Ok(Some(module)) = rivet::compile_tests_with(&file, Level::O1, true) else {
+        let Ok(Some(module)) = anvil::compile_tests_with(&file, Level::O1, true) else {
             continue;
         };
-        let (_, lines) = rivet::tests::run_counting(&module, &luau_binary(), true).unwrap();
-        let report = rivet::tests::coverage_report(&lines.unwrap(), &file, &module.map);
+        let (_, lines) = anvil::tests::run_counting(&module, &luau_binary(), true).unwrap();
+        let report = anvil::tests::coverage_report(&lines.unwrap(), &file, &module.map);
         ran += 1;
         expect(&expected, &report, &mut failures, "coverage report");
     }
@@ -514,7 +514,7 @@ fn coverage_names_the_rivet_lines_no_test_ran() {
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
-/// `rivet bench` at -O1, briefly, for each case or example with a `bench`:
+/// `anvil bench` at -O1, briefly, for each case or example with a `bench`:
 /// every bench is timed both ways, and the report, its numbers left out, is
 /// the case's `x.bench`.
 #[test]
@@ -526,12 +526,12 @@ fn benches_report_their_timings() {
             continue;
         }
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        let file = if name == "main.rivet" {
-            rivet::project::load(path.parent().unwrap()).unwrap()
+        let file = if name == "main.av" {
+            anvil::project::load(path.parent().unwrap()).unwrap()
         } else {
             SourceFile::alone(name, std::fs::read_to_string(&path).unwrap())
         };
-        let Ok(Some(plan)) = rivet::plan_tests(&file, Level::O1, false) else {
+        let Ok(Some(plan)) = anvil::plan_tests(&file, Level::O1, false) else {
             continue;
         };
         let p = &plan.program;
@@ -544,7 +544,7 @@ fn benches_report_their_timings() {
             .map(|&b| p.fns[b as usize].test.clone().unwrap())
             .collect();
         let timings =
-            rivet::tests::bench(plan.off.as_ref().unwrap(), &luau_binary(), &names, 0.01).unwrap();
+            anvil::tests::bench(plan.off.as_ref().unwrap(), &luau_binary(), &names, 0.01).unwrap();
         ran += 1;
         for t in &timings {
             if !t.passed || t.ways.len() != 2 || t.ways.iter().any(|w| w.1 <= 0.0 || w.3 == 0) {
@@ -552,13 +552,13 @@ fn benches_report_their_timings() {
                     "{}: the bench \"{}\" was not timed both ways:\n{}",
                     path.display(),
                     t.name,
-                    rivet::tests::bench_report(&timings)
+                    anvil::tests::bench_report(&timings)
                 ));
             }
         }
         let expected = path.with_extension("bench");
         if expected.exists() || !path.starts_with(repo().join("examples")) {
-            let report: String = rivet::tests::bench_report(&timings)
+            let report: String = anvil::tests::bench_report(&timings)
                 .lines()
                 .map(|l| match l.find(" a run") {
                     Some(at) => format!(
@@ -578,7 +578,7 @@ fn benches_report_their_timings() {
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
-/// `rivet story` at every level, for each case or example with a `story`:
+/// `anvil story` at every level, for each case or example with a `story`:
 /// each screen shows on the stand-in server, the same at every level, and
 /// the report is the case's `x.story`.
 #[test]
@@ -590,25 +590,25 @@ fn stories_show_their_screens() {
             continue;
         }
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        let file = if name == "main.rivet" {
-            rivet::project::load(path.parent().unwrap()).unwrap()
+        let file = if name == "main.av" {
+            anvil::project::load(path.parent().unwrap()).unwrap()
         } else {
             SourceFile::alone(name, std::fs::read_to_string(&path).unwrap())
         };
         let mut reports = Vec::new();
         for level in [Level::O0, Level::O1] {
-            let Ok(Some((module, names))) = rivet::compile_stories(&file, level) else {
+            let Ok(Some((module, names))) = anvil::compile_stories(&file, level) else {
                 break;
             };
-            let shown = rivet::standin::stories(&module, &names, &luau_binary()).unwrap();
+            let shown = anvil::standin::stories(&module, &names, &luau_binary()).unwrap();
             if path.starts_with(repo().join("examples")) && shown.iter().any(|s| !s.passed) {
                 failures.push(format!(
                     "{}: a story did not show:\n{}",
                     path.display(),
-                    rivet::standin::stories_report(&shown)
+                    anvil::standin::stories_report(&shown)
                 ));
             }
-            reports.push(rivet::standin::stories_report(&shown));
+            reports.push(anvil::standin::stories_report(&shown));
         }
         let Some(first) = reports.first() else {
             continue;
@@ -640,7 +640,7 @@ fn stories_show_their_screens() {
 fn the_stand_in_answers_as_roblox_did() {
     let probe = std::fs::read_to_string(repo().join("tests/standin/probe.luau")).unwrap();
     let roblox = std::fs::read_to_string(repo().join("tests/standin/probe.roblox")).unwrap();
-    let out = rivet::standin::run_file(&probe, &luau_binary()).unwrap();
+    let out = anvil::standin::run_file(&probe, &luau_binary()).unwrap();
     // Where an error was raised names a different file on each side.
     let answers: Vec<String> = out
         .lines()

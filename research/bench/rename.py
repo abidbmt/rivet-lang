@@ -5,7 +5,7 @@
     python3 research/bench/rename.py > research/bench/rename.out
 
 The game is research/bench/rename/: an enemy, a tower, waves, a hud, a debug panel and a saved
-profile, written four times, in Luau (a Rojo project), Alloy, roblox-ts and Rivet, the same in each.
+profile, written four times, in Luau (a Rojo project), Alloy, roblox-ts and Anvil, the same in each.
 Five jobs, each on a fresh copy, asked where an editor asks:
 
   field     rename the enemy's `health` to `hp` at its declaration; the tower has a `health` of its
@@ -24,7 +24,7 @@ offers it; where it offers only `workspace/didRenameFiles`, the file moves, the 
 the edit it sends back is applied (a question it asks first is answered "Update imports"). RePath
 and Luix are VS Code extensions, run through a stand-in for the VS Code calls they make
 (rename-vscode.js). TypeScript is asked through tsserver, with VS Code's default preferences. After each job the whole project is checked: luau-lsp
-`analyze` for Luau, `alloy flux` for Alloy, `tsc` for TypeScript, `rivet build` for Rivet.
+`analyze` for Luau, `alloy flux` for Alloy, `tsc` for TypeScript, `anvil build` for Anvil.
 """
 import difflib
 import json
@@ -44,15 +44,15 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 TOOLS = os.environ.get("TOOLS", "/tmp/rc/tools")
 BUILD = os.environ.get("BUILD", "/tmp/rc/build")
 REPOS = os.environ.get("REPOS", "/tmp/rc/repos")
-WORK = os.environ.get("WORK", "/tmp/rivet-bench/rename")
+WORK = os.environ.get("WORK", "/tmp/anvil-bench/rename")
 RUNS = int(os.environ.get("RUNS", "3"))  # ONLY=<part of a tool's name> runs that tool alone
 LUAU_LSP = os.path.join(TOOLS, "luau-lsp", "luau-lsp")
 DEFS = os.path.join(TOOLS, "defs", "globalTypes.d.luau")
 ROJO = os.path.join(TOOLS, "rojo", "rojo")
-RIVET = os.path.join(ROOT, "compiler", "target", "release", "rivet")
+ANVIL = os.path.join(ROOT, "compiler", "target", "release", "anvil")
 ALLOY = os.path.join(BUILD, "alloy", "release", "alloy")
 NEW = {"health": "hp", "damage": "hurt", "coins": "gold"}
-EXT = {"luau": ".luau", "alloy": ".aly", "ts": ".ts", "rivet": ".rivet"}
+EXT = {"luau": ".luau", "alloy": ".aly", "ts": ".ts", "anvil": ".av"}
 
 # Where each job is asked: (file, a pattern on the line, the name on it), and the move.
 SPEC = {
@@ -77,12 +77,12 @@ SPEC = {
         "saved": ("src/server/profile.ts", r"^\tcoins: number;", "coins"),
         "move": ("src/shared/enemy.ts", "src/shared/units/enemy.ts"),
     },
-    "rivet": {
-        "field": ("shared/enemy.rivet", r"^    health: number", "health"),
-        "field@use": ("hud.rivet", r"enemy\.health\)", "health"),
-        "function": ("shared/enemy.rivet", r"^pub fn damage", "damage"),
-        "saved": ("profile.rivet", r"^    coins: int", "coins"),
-        "move": ("shared/enemy.rivet", "shared/units/enemy.rivet"),
+    "anvil": {
+        "field": ("shared/enemy.av", r"^    health: number", "health"),
+        "field@use": ("hud.av", r"enemy\.health\)", "health"),
+        "function": ("shared/enemy.av", r"^pub fn damage", "damage"),
+        "saved": ("profile.av", r"^    coins: int", "coins"),
+        "move": ("shared/enemy.av", "shared/units/enemy.av"),
     },
 }
 JOBS = ["field", "field@use", "function", "saved", "move"]
@@ -225,7 +225,7 @@ def check(lang, root):
                              capture_output=True, text=True)
         errors = [x for x in out.stdout.split("\n") if "error TS" in x]
     else:
-        out = subprocess.run(["unshare", "-n", RIVET, "build", root], capture_output=True, text=True)
+        out = subprocess.run(["unshare", "-n", ANVIL, "build", root], capture_output=True, text=True)
         errors = [x for x in (out.stdout + out.stderr).split("\n") if x.startswith("error")]
         errors = errors or ([] if out.returncode == 0 else [(out.stdout + out.stderr).strip().split("\n")[0]])
         shutil.rmtree(os.path.join(root, "build"), ignore_errors=True)
@@ -249,7 +249,7 @@ def lsp_tools():
     if os.path.exists(ALLOY):
         tools.append(("Alloy 0.3.0-rc.2 at 3e4db56", "alloy", [ALLOY, "lsp", "--luau-lsp", LUAU_LSP]))
     tools.append(("TypeScript 5.5.3 (tsserver, as roblox-ts code is edited)", "ts", None))
-    tools.append(("Rivet (rivet lsp)", "rivet", [RIVET, "lsp"]))
+    tools.append(("Anvil (anvil lsp)", "anvil", [ANVIL, "lsp"]))
     return tools
 
 
@@ -299,7 +299,7 @@ def lsp_job(cmd, lang, job):
         else:
             opened, pattern, name = SPEC[lang][job]
         uri = "file://" + os.path.join(root, opened)
-        c.notify("textDocument/didOpen", {"textDocument": {"uri": uri, "languageId": "luau" if lang != "rivet" else "rivet",
+        c.notify("textDocument/didOpen", {"textDocument": {"uri": uri, "languageId": "luau" if lang != "anvil" else "anvil",
                                                            "version": 1, "text": read(root, opened)}})
         c.wait_for(lambda: uri in c.diagnostics, timeout=120)
         quiet(c)

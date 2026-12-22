@@ -1,16 +1,16 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from main.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from main.av, the client's part, at -O1. Edit the Anvil file, not this one.
 local Players = game:GetService("Players")
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 1397 161 1407 6 1408 8 1409 9 1410 10 1411 11 1412 12 1413 13 1415 244 1416 245 1417 244 1419 259 1420 260 1423 261 1426 264 1427 265 1430 268 1432 270 1433 271 1436 274 1437 271 1439 319 1440 320 1442 322 1443 323 1445 324 1446 325 1448 327 1449 328 1450 329 1456 322 1458 334 1459 335 1460 334 1462 344 1463 345 1464 346 1465 347 1468 348 1471 351 1474 348 1476 356 1477 357 1478 358 1481 357 1483 390 1494 393 1495 394 1499 395 1500 394 1501 396 1502 394 1503 397 1504 394 1506 398 1507 394 1509 399 1510 394 1511 393 1513 755 1514 756 1515 755 1517 759 1518 760 1519 759 1521 763 1522 764 1523 763 1525 767 1526 768 1527 767 1529 771 1530 772 1531 771 1533 783 1534 784 1535 785 1538 788 1539 789 1542 792 1543 789 1545 795 1546 796 1547 795 1549 830 1563 804 1565 805 1566 806 1572 808 1576 809 1579 810 1584 811 1585 812 1586 813 1587 814 1588 815 1589 816 1590 817 1591 818 1592 809 1595 821 1596 822 1597 823 1598 824 1599 825 1601 826 1602 827 1608 829 1610 830 1624 831 1625 832 1626 833 1628 834 1633 835 1634 836 1635 829 1638 839 1641 840 1646 841 1647 842 1648 843 1649 844 1650 845 1651 839 1655 821 1656 849 1658 850 1664 851 1669 852 1670 853 1672 854 1681 855 1682 856 1683 857 1684 858 1686 859 1687 860 1694 849 1696 863 1697 864 1700 867 1701 868 1703 869 1708 870 1709 871 1710 872 1711 873 1712 874 1713 875 1715 876 1716 877 1723 867 1725 880 1726 881 1729 884 1731 885 1736 886 1737 887 1738 888 1739 889 1741 890 1742 891 1748 892 1754 894 1756 895 1757 896 1758 897 1759 898 1760 899 1761 900 1762 894 1765 903 1767 904 1769 905 1770 906 1771 907 1772 908 1773 909 1774 904 1787 884 1789 914 1791 915 1792 916 1793 917 1794 918 1795 919 1796 920 1797 921 1798 914 1801 924 1805 925 1811 926 1816 927 1817 928 1818 929 1819 930 1820 931 1821 932 1823 933 1824 934 1831 924 1832 808 1834 938 1835 939 1836 940 1844 0", {"look.rivet", 0, "courtyard.rivet", 13, "keeper.rivet", 159, "rules.rivet", 171, "rivet/note.rivet", 318, "rivet/time.rivet", 332, "round.rivet", 364, "screen.rivet", 748, "main.rivet", 943}, debug.info(1, "l") - 9
+	local map, files, shift = "1 0 1397 161 1407 6 1408 8 1409 9 1410 10 1411 11 1412 12 1413 13 1415 244 1416 245 1417 244 1419 259 1420 260 1423 261 1426 264 1427 265 1430 268 1432 270 1433 271 1436 274 1437 271 1439 319 1440 320 1442 322 1443 323 1445 324 1446 325 1448 327 1449 328 1450 329 1456 322 1458 334 1459 335 1460 334 1462 344 1463 345 1464 346 1465 347 1468 348 1471 351 1474 348 1476 356 1477 357 1478 358 1481 357 1483 390 1494 393 1495 394 1499 395 1500 394 1501 396 1502 394 1503 397 1504 394 1506 398 1507 394 1509 399 1510 394 1511 393 1513 755 1514 756 1515 755 1517 759 1518 760 1519 759 1521 763 1522 764 1523 763 1525 767 1526 768 1527 767 1529 771 1530 772 1531 771 1533 783 1534 784 1535 785 1538 788 1539 789 1542 792 1543 789 1545 795 1546 796 1547 795 1549 830 1563 804 1565 805 1566 806 1572 808 1576 809 1579 810 1584 811 1585 812 1586 813 1587 814 1588 815 1589 816 1590 817 1591 818 1592 809 1595 821 1596 822 1597 823 1598 824 1599 825 1601 826 1602 827 1608 829 1610 830 1624 831 1625 832 1626 833 1628 834 1633 835 1634 836 1635 829 1638 839 1641 840 1646 841 1647 842 1648 843 1649 844 1650 845 1651 839 1655 821 1656 849 1658 850 1664 851 1669 852 1670 853 1672 854 1681 855 1682 856 1683 857 1684 858 1686 859 1687 860 1694 849 1696 863 1697 864 1700 867 1701 868 1703 869 1708 870 1709 871 1710 872 1711 873 1712 874 1713 875 1715 876 1716 877 1723 867 1725 880 1726 881 1729 884 1731 885 1736 886 1737 887 1738 888 1739 889 1741 890 1742 891 1748 892 1754 894 1756 895 1757 896 1758 897 1759 898 1760 899 1761 900 1762 894 1765 903 1767 904 1769 905 1770 906 1771 907 1772 908 1773 909 1774 904 1787 884 1789 914 1791 915 1792 916 1793 917 1794 918 1795 919 1796 920 1797 921 1798 914 1801 924 1805 925 1811 926 1816 927 1817 928 1818 929 1819 930 1820 931 1821 932 1823 933 1824 934 1831 924 1832 808 1834 938 1835 939 1836 940 1844 0", {"look.av", 0, "courtyard.av", 13, "keeper.av", 159, "rules.av", 171, "anvil/note.av", 318, "anvil/time.av", 332, "round.av", 364, "screen.av", 748, "main.av", 943}, debug.info(1, "l") - 9
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -50,7 +50,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -89,7 +89,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -108,7 +108,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -172,21 +172,21 @@ do
 	end
 end
 
-local function rivet_whole(f: string, ...): never
+local function anvil_whole(f: string, ...): never
 	error(`{f} of an infinity or NaN, which no int can hold`, 2)
 end
 
-local rivet_owned = setmetatable({}, { __mode = "k" })
+local anvil_owned = setmetatable({}, { __mode = "k" })
 
-local function rivet_until<T>(item: T, owner: Instance): T
-	local bag = rivet_owned[owner]
+local function anvil_until<T>(item: T, owner: Instance): T
+	local bag = anvil_owned[owner]
 
 	if bag == nil then
 		bag = { connections = {}, threads = setmetatable({}, { __mode = "k" }) }
-		rivet_owned[owner] = bag
+		anvil_owned[owner] = bag
 
 		owner.Destroying:Connect(function()
-			rivet_owned[owner] = nil
+			anvil_owned[owner] = nil
 
 			for _, connection in bag.connections do
 				connection:Disconnect()
@@ -209,9 +209,9 @@ local function rivet_until<T>(item: T, owner: Instance): T
 	return item
 end
 
-local rivet_clock: number? = nil
+local anvil_clock: number? = nil
 
-local function rivet_same(a: any, b: any): boolean
+local function anvil_same(a: any, b: any): boolean
 	if a == b then
 		return true
 	elseif type(a) ~= "table" or type(b) ~= "table" then
@@ -219,7 +219,7 @@ local function rivet_same(a: any, b: any): boolean
 	end
 
 	for k, v in a do
-		if not rivet_same(v, b[k]) then
+		if not anvil_same(v, b[k]) then
 			return false
 		end
 	end
@@ -233,20 +233,20 @@ local function rivet_same(a: any, b: any): boolean
 	return true
 end
 
-local rivet_scope: { any }? = nil
+local anvil_scope: { any }? = nil
 
-type RivetSet = {
+type AnvilSet = {
 	list: { (any?, string?) -> () },
 	live: { [(any?, string?) -> ()]: boolean },
 	dead: number,
 	one: ((any?, string?) -> ())?,
 }
 
-local function rivet_set(): RivetSet
+local function anvil_set(): AnvilSet
 	return { list = {}, live = {}, dead = 0, one = nil }
 end
 
-local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+local function anvil_show_each(set: AnvilSet, item: any?, field: string?)
 	local list, live = set.list, set.live
 
 	for j = 1, #list do
@@ -259,18 +259,18 @@ local function rivet_show_each(set: RivetSet, item: any?, field: string?)
 end
 
 -- Small enough that Luau writes it in place at -O2.
-local function rivet_show(set: RivetSet, item: any?, field: string?)
+local function anvil_show(set: AnvilSet, item: any?, field: string?)
 	local one = set.one
 
 	if one ~= nil then
 		one(item, field)
 	else
-		rivet_show_each(set, item, field)
+		anvil_show_each(set, item, field)
 	end
 end
 
 -- What follows several of the changes runs once.
-local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
+local function anvil_show_sets(item: any?, field: string?, ...: AnvilSet)
 	local ran = {}
 
 	for i = 1, select("#", ...) do
@@ -289,7 +289,7 @@ local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
 end
 
 -- A set with one function runs it alone, with no walk.
-local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
+local function anvil_join(sets: { AnvilSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		table.insert(set.list, show)
 		set.live[show] = true
@@ -297,7 +297,7 @@ local function rivet_join(sets: { RivetSet }, show: (any?, string?) -> ())
 	end
 end
 
-local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
+local function anvil_leave(sets: { AnvilSet }, show: (any?, string?) -> ())
 	for _, set in sets do
 		if set.live[show] then
 			set.live[show] = nil
@@ -329,25 +329,25 @@ local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 	end
 end
 
-local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
+local function anvil_follow(instance: Instance, show: () -> (), ...: AnvilSet)
 	show()
 	local sets = { ... }
-	rivet_join(sets, show)
+	anvil_join(sets, show)
 
 	local function stop()
-		rivet_leave(sets, show)
+		anvil_leave(sets, show)
 	end
 
 	-- A block that takes its Instance away stops it at once: Destroying may
 	-- come later, after a change it can no longer read.
-	if rivet_scope ~= nil then
-		table.insert(rivet_scope, stop)
+	if anvil_scope ~= nil then
+		table.insert(anvil_scope, stop)
 	end
 
-	rivet_until({ Disconnect = stop }, instance)
+	anvil_until({ Disconnect = stop }, instance)
 end
 
-local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
+local function anvil_remake(owner: Instance, body: () -> (), ...: AnvilSet)
 	local sets = { ... }
 	local made, inner = {}, {}
 
@@ -358,10 +358,10 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 			before[child] = true
 		end
 
-		local outer = rivet_scope
-		rivet_scope = inner
+		local outer = anvil_scope
+		anvil_scope = inner
 		local ok, err = pcall(body)
-		rivet_scope = outer
+		anvil_scope = outer
 
 		if not ok then
 			error(err, 0)
@@ -395,21 +395,21 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	end
 
 	local function stop()
-		rivet_leave(sets, show)
+		anvil_leave(sets, show)
 		clear()
 	end
 
-	rivet_join(sets, show)
+	anvil_join(sets, show)
 	run()
 
-	if rivet_scope ~= nil then
-		table.insert(rivet_scope, stop)
+	if anvil_scope ~= nil then
+		table.insert(anvil_scope, stop)
 	end
 
-	rivet_until({ Disconnect = stop }, owner)
+	anvil_until({ Disconnect = stop }, owner)
 end
 
-local function rivet_copy(v: any, depth: number): any
+local function anvil_copy(v: any, depth: number): any
 	if type(v) ~= "table" then
 		return v
 	elseif depth > 32 then
@@ -419,15 +419,15 @@ local function rivet_copy(v: any, depth: number): any
 	local out = {}
 
 	for k, x in v do
-		out[k] = rivet_copy(x, depth + 1)
+		out[k] = anvil_copy(x, depth + 1)
 	end
 
 	return out
 end
 
-local rivet_row: (any, (any, any, number?) -> (), number?) -> () = nil :: any
+local anvil_row: (any, (any, any, number?) -> (), number?) -> () = nil :: any
 
-local function rivet_made(row: any, instance: Instance)
+local function anvil_made(row: any, instance: Instance)
 	if row.made == nil then
 		row.made = instance
 	elseif row.more == nil then
@@ -437,7 +437,7 @@ local function rivet_made(row: any, instance: Instance)
 	end
 end
 
-local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy: string, ...: RivetSet)
+local function anvil_rows(owner: Instance, body: () -> (), listed: boolean, copy: string, ...: AnvilSet)
 	local sets = { ... }
 	local flat = copy == "flat"
 	local rows = {}
@@ -488,31 +488,31 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 			local at = #new + 1
 			local r = old[at]
 
-			if r ~= nil and not taken[at] and r.place == place and rivet_same(r.item, item) then
+			if r ~= nil and not taken[at] and r.place == place and anvil_same(r.item, item) then
 				taken[at] = true
 				table.insert(new, r)
 				return
 			end
 
 			for i, r in old do
-				if not taken[i] and r.place == place and rivet_same(r.item, item) then
+				if not taken[i] and r.place == place and anvil_same(r.item, item) then
 					taken[i] = true
 					table.insert(new, r)
 					return
 				end
 			end
 
-			r = { item = if flat then table.clone(item) else rivet_copy(item, 0), place = place }
-			local outer = rivet_scope
-			rivet_scope = r
+			r = { item = if flat then table.clone(item) else anvil_copy(item, 0), place = place }
+			local outer = anvil_scope
+			anvil_scope = r
 			make(item, r, place)
-			rivet_scope = outer
+			anvil_scope = outer
 
 			if known ~= nil then
 				for _, child in owner:GetChildren() do
 					if not known[child] then
 						known[child] = true
-						rivet_made(r, child)
+						anvil_made(r, child)
 					end
 				end
 			end
@@ -521,10 +521,10 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 		end
 
 		-- A stop in a row leaves the list as it was before this run.
-		local outer, scope = rivet_row, rivet_scope
-		rivet_row = row
+		local outer, scope = anvil_row, anvil_scope
+		anvil_row = row
 		local ok, err = pcall(body)
-		rivet_row, rivet_scope = outer, scope
+		anvil_row, anvil_scope = outer, scope
 		rows = new
 
 		for i, r in old do
@@ -539,7 +539,7 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 	end
 
 	local function stop(gone: boolean?)
-		rivet_leave(sets, run)
+		anvil_leave(sets, run)
 
 		for _, r in rows do
 			clear(r, gone)
@@ -548,24 +548,24 @@ local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy
 		table.clear(rows)
 	end
 
-	rivet_join(sets, run)
+	anvil_join(sets, run)
 	run()
 
-	if rivet_scope ~= nil then
-		table.insert(rivet_scope, stop)
+	if anvil_scope ~= nil then
+		table.insert(anvil_scope, stop)
 	end
 
-	rivet_until({
+	anvil_until({
 		Disconnect = function()
 			stop(true)
 		end,
 	}, owner)
 end
 
-local rivet_ticking = false
-local rivet_tick_gone: { () -> () } = {}
+local anvil_ticking = false
+local anvil_tick_gone: { () -> () } = {}
 
-local function rivet_tick(list: { { any } }, instance: Instance, last: any, ...: any): { number? }
+local function anvil_tick(list: { { any } }, instance: Instance, last: any, ...: any): { number? }
 	local insts = list[1]
 	local n = #insts + 1
 	local handle: { number? } = { n }
@@ -578,8 +578,8 @@ local function rivet_tick(list: { { any } }, instance: Instance, last: any, ...:
 	end
 
 	local function stop()
-		if rivet_ticking then
-			table.insert(rivet_tick_gone, stop)
+		if anvil_ticking then
+			table.insert(anvil_tick_gone, stop)
 			return
 		end
 
@@ -600,22 +600,22 @@ local function rivet_tick(list: { { any } }, instance: Instance, last: any, ...:
 		end
 	end
 
-	if rivet_scope ~= nil then
-		table.insert(rivet_scope, stop)
+	if anvil_scope ~= nil then
+		table.insert(anvil_scope, stop)
 	end
 
-	rivet_until({ Disconnect = stop }, instance)
+	anvil_until({ Disconnect = stop }, instance)
 	return handle
 end
 
-local rivet_tick_runs: { () -> () } = {}
+local anvil_tick_runs: { () -> () } = {}
 
-local function rivet_tick_end()
-	rivet_ticking = false
+local function anvil_tick_end()
+	anvil_ticking = false
 
-	if #rivet_tick_gone > 0 then
-		local gone = rivet_tick_gone
-		rivet_tick_gone = {}
+	if #anvil_tick_gone > 0 then
+		local gone = anvil_tick_gone
+		anvil_tick_gone = {}
 
 		for _, stop in gone do
 			stop()
@@ -624,42 +624,42 @@ local function rivet_tick_end()
 end
 
 -- A frame that stopped on an error ends its rows first.
-@native local function rivet_tick_all(set: RivetSet)
-	rivet_tick_end()
-	rivet_ticking = true
+@native local function anvil_tick_all(set: AnvilSet)
+	anvil_tick_end()
+	anvil_ticking = true
 
-	for i = 1, #rivet_tick_runs do
-		rivet_tick_runs[i]()
+	for i = 1, #anvil_tick_runs do
+		anvil_tick_runs[i]()
 	end
 
-	rivet_tick_end()
+	anvil_tick_end()
 
 	if #set.list > 0 then
-		rivet_show(set)
+		anvil_show(set)
 	end
 end
 
-local rivet_ticks = { { {}, {}, {} } }
+local anvil_ticks = { { {}, {}, {} } }
 
-local rivet_shows = {
-	rivet_set(), -- note
-	rivet_set(), -- round
-	rivet_set(), -- Keeper.coins
-	rivet_set(), -- Keeper.wins
-	rivet_set(), -- Round.ends
-	rivet_set(), -- Round.flaring
-	rivet_set(), -- Round.holder
-	rivet_set(), -- Round.out
-	rivet_set(), -- Round.playing
-	rivet_set(), -- Round.ready
-	rivet_set(), -- Round.stage
-	rivet_set(), -- the items of every [string]
-	rivet_set(), -- the clock
+local anvil_shows = {
+	anvil_set(), -- note
+	anvil_set(), -- round
+	anvil_set(), -- Keeper.coins
+	anvil_set(), -- Keeper.wins
+	anvil_set(), -- Round.ends
+	anvil_set(), -- Round.flaring
+	anvil_set(), -- Round.holder
+	anvil_set(), -- Round.out
+	anvil_set(), -- Round.playing
+	anvil_set(), -- Round.ready
+	anvil_set(), -- Round.stage
+	anvil_set(), -- the items of every [string]
+	anvil_set(), -- the clock
 }
 
-game:GetService("RunService").PreRender:Connect(@native function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_tick_all, rivet_shows[13]) rivet_clock = nil if not ok then error(message, 0) end end)
+game:GetService("RunService").PreRender:Connect(@native function() anvil_clock = workspace:GetServerTimeNow() local ok, message = pcall(anvil_tick_all, anvil_shows[13]) anvil_clock = nil if not ok then error(message, 0) end end)
 
-local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+local function anvil_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
@@ -672,7 +672,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 			if c == nil or not c:IsA(kind) then
 				return nil
 			end
-		elseif rivet_as_kids(c, kind) == nil then
+		elseif anvil_as_kids(c, kind) == nil then
 			return nil
 		end
 	end
@@ -680,7 +680,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	return x
 end
 
-local function rivet_lacks(x: Instance, kind: any): string?
+local function anvil_lacks(x: Instance, kind: any): string?
 	if type(kind) == "string" then
 		return if x:IsA(kind) then nil else `{x:GetFullName()} is not a {kind}`
 	end
@@ -696,7 +696,7 @@ local function rivet_lacks(x: Instance, kind: any): string?
 			return `{x:GetFullName()} has no {kind[i]}`
 		end
 
-		local m = rivet_lacks(c, kind[i + 1])
+		local m = anvil_lacks(c, kind[i + 1])
 
 		if m ~= nil then
 			return m
@@ -706,7 +706,7 @@ local function rivet_lacks(x: Instance, kind: any): string?
 	return nil
 end
 
-local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
+local function anvil_wait_kids(x: Instance?, name: string?, kind: any, at: string): Instance?
 	if x == nil then
 		return nil
 	end
@@ -720,7 +720,7 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 			return if c:IsA(kind) then c else nil
 		end
 
-		return rivet_as_kids(c, kind)
+		return anvil_as_kids(c, kind)
 	end
 
 	local found = look()
@@ -756,7 +756,7 @@ local function rivet_wait_kids(x: Instance?, name: string?, kind: any, at: strin
 	task.delay(5, function()
 		if not done then
 			local c = if name == nil then x else x:FindFirstChild(name)
-			local why = if c == nil then `{x:GetFullName()} has no {name}` else rivet_lacks(c, kind)
+			local why = if c == nil then `{x:GetFullName()} has no {name}` else anvil_lacks(c, kind)
 			warn(`{at}: still waiting after 5 s: {why}`)
 		end
 	end)
@@ -770,12 +770,12 @@ end
 local Stage_Waiting = table.freeze({"Waiting"})
 local Stage_Starting = table.freeze({"Starting"})
 local Stage_Burning = table.freeze({"Burning"})
-local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
-local remote_tell = rivet_remotes:WaitForChild("tell")
-local remote_ready = rivet_remotes:WaitForChild("ready")
-local remote_pass = rivet_remotes:WaitForChild("pass")
-local remote_synced_round = rivet_remotes:WaitForChild("synced_round")
-local rivet_pack, rivet_unpack = {}, {}
+local anvil_remotes = game:GetService("ReplicatedStorage"):WaitForChild("AnvilRemotes")
+local remote_tell = anvil_remotes:WaitForChild("tell")
+local remote_ready = anvil_remotes:WaitForChild("ready")
+local remote_pass = anvil_remotes:WaitForChild("pass")
+local remote_synced_round = anvil_remotes:WaitForChild("synced_round")
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -902,7 +902,7 @@ do
 
 	local cases_Stage = {Waiting = 0, Starting = 1, Burning = 2, Flared = 3, Won = 4}
 
-	@native function rivet_unpack.synced_round(b, x)
+	@native function anvil_unpack.synced_round(b, x)
 		local len, at = buffer.len(b), 0
 		local a1
 
@@ -989,10 +989,10 @@ do
 	end
 end
 
-local rivet_touch_column: Frame? = nil
+local anvil_touch_column: Frame? = nil
 
-local function rivet_touch_button(text: string, binding: InputBinding)
-	local column = rivet_touch_column
+local function anvil_touch_button(text: string, binding: InputBinding)
+	local column = anvil_touch_column
 
 	if column == nil then
 		local input = game:GetService("UserInputService")
@@ -1005,7 +1005,7 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 		end
 
 		local screen = Instance.new("ScreenGui")
-		screen.Name = "Rivet touch"
+		screen.Name = "Anvil touch"
 		screen.ResetOnSpawn = false
 
 		screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
@@ -1031,7 +1031,7 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 		list.Parent = column
 		column.Parent = screen
 		screen.Parent = gui
-		rivet_touch_column = column
+		anvil_touch_column = column
 	end
 
 	local button = Instance.new("TextButton")
@@ -1057,7 +1057,7 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	binding.UIButton = button
 end
 
-local function rivet_input(name: string, actions: { any })
+local function anvil_input(name: string, actions: { any })
 	local context = Instance.new("InputContext")
 	context.Name = name
 
@@ -1083,7 +1083,7 @@ local function rivet_input(name: string, actions: { any })
 			local binding = Instance.new("InputBinding")
 			binding.Name = "Touch"
 			binding.Parent = action
-			task.spawn(rivet_touch_button, a[4], binding)
+			task.spawn(anvil_touch_button, a[4], binding)
 		end
 
 		action.Parent = context
@@ -1135,14 +1135,14 @@ local function rivet_input(name: string, actions: { any })
 	return context, out
 end
 
-local input_Hands, input_Hands_actions = rivet_input("Hands", {
+local input_Hands, input_Hands_actions = anvil_input("Hands", {
 	{ "pass", "Bool", { { KeyCode = Enum.KeyCode.E }, { KeyCode = Enum.KeyCode.ButtonX } }, "Pass" },
 })
 
 -- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
-local function rivet_decode(shape: any, raw: any): (boolean, any)
+local function anvil_decode(shape: any, raw: any): (boolean, any)
 	if type(shape) == "string" then
 		if shape == "int" then
 			return type(raw) == "number" and raw // 1 == raw and raw * 0 == 0, raw
@@ -1186,7 +1186,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 			return true, nil
 		end
 
-		return rivet_decode(shape.maybe, raw)
+		return anvil_decode(shape.maybe, raw)
 	elseif type(raw) ~= "table" then
 		return false, nil
 	elseif shape.list then
@@ -1194,7 +1194,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		local out = {}
 
 		for _, item in ipairs(raw) do
-			local fits, value = rivet_decode(shape.list, item)
+			local fits, value = anvil_decode(shape.list, item)
 
 			if fits and value ~= nil then
 				table.insert(out, value)
@@ -1206,8 +1206,8 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		local out = {}
 
 		for k, item in raw do
-			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
-			local fits, value = rivet_decode(shape.map, item)
+			local key_fits, key = anvil_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
+			local fits, value = anvil_decode(shape.map, item)
 
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -1228,7 +1228,7 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 			v = raw[field[4]]
 		end
 
-		local fits, value = rivet_decode(field[2], v)
+		local fits, value = anvil_decode(field[2], v)
 
 		if fits then
 			out[field[1]] = value
@@ -1244,7 +1244,7 @@ end
 
 -- The JSON a data store keeps for a value. A number that is NaN or infinite,
 -- or a string that is not UTF-8, gives false: the save leaves it out.
-local function rivet_encode(shape: any, v: any): (boolean, any)
+local function anvil_encode(shape: any, v: any): (boolean, any)
 	if type(shape) == "string" then
 		if shape == "int" or shape == "number" then
 			return v * 0 == 0, v
@@ -1274,12 +1274,12 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			return true, nil
 		end
 
-		return rivet_encode(shape.maybe, v)
+		return anvil_encode(shape.maybe, v)
 	elseif shape.list then
 		local out = {}
 
 		for _, item in v do
-			local fits, value = rivet_encode(shape.list, item)
+			local fits, value = anvil_encode(shape.list, item)
 
 			if not fits then
 				return false, nil
@@ -1293,7 +1293,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		local out = {}
 
 		for k, item in v do
-			local fits, value = rivet_encode(shape.map, item)
+			local fits, value = anvil_encode(shape.map, item)
 
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
@@ -1308,7 +1308,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	local out = {}
 
 	for _, field in shape.fields do
-		local fits, value = rivet_encode(field[2], v[field[1]])
+		local fits, value = anvil_encode(field[2], v[field[1]])
 
 		if not fits then
 			return false, nil
@@ -1320,7 +1320,7 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	return true, out
 end
 
-local function rivet_merge(shape: any, old: any, new: any): any
+local function anvil_merge(shape: any, old: any, new: any): any
 	if type(shape) ~= "table" or shape.cases then
 		return new
 	elseif shape.maybe then
@@ -1328,14 +1328,14 @@ local function rivet_merge(shape: any, old: any, new: any): any
 			return nil
 		end
 
-		return rivet_merge(shape.maybe, old, new)
+		return anvil_merge(shape.maybe, old, new)
 	elseif type(old) ~= "table" or type(new) ~= "table" then
 		return new
 	elseif shape.list then
 		local n = #old
 
 		for i, item in new do
-			old[i] = rivet_merge(shape.list, old[i], item)
+			old[i] = anvil_merge(shape.list, old[i], item)
 		end
 
 		for i = #new + 1, n do
@@ -1349,21 +1349,21 @@ local function rivet_merge(shape: any, old: any, new: any): any
 		end
 
 		for k, item in new do
-			old[k] = rivet_merge(shape.map, old[k], item)
+			old[k] = anvil_merge(shape.map, old[k], item)
 		end
 	else
 		for _, field in shape.fields do
-			old[field[1]] = rivet_merge(field[2], old[field[1]], new[field[1]])
+			old[field[1]] = anvil_merge(field[2], old[field[1]], new[field[1]])
 		end
 	end
 
 	return old
 end
 
-local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: RivetSet)
+local function anvil_mine(name: string, fresh: () -> any, fields: { any }, ...: AnvilSet)
 	local shows = { ... }
 	local mine = { record = fresh() }
-	local remote = game:GetService("ReplicatedStorage"):WaitForChild("RivetSaved"):WaitForChild(name)
+	local remote = game:GetService("ReplicatedStorage"):WaitForChild("AnvilSaved"):WaitForChild(name)
 
 	remote.OnClientEvent:Connect(function(raw)
 		if type(raw) ~= "table" then
@@ -1380,21 +1380,21 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 				and table.find(gone, field[1]) then
 				record[field[1]] = nil
 			elseif v ~= nil then
-				local fits, value = rivet_decode(field[2], v)
+				local fits, value = anvil_decode(field[2], v)
 
 				if fits then
-					record[field[1]] = rivet_merge(field[2], record[field[1]], value)
+					record[field[1]] = anvil_merge(field[2], record[field[1]], value)
 				end
 			end
 		end
 
-		rivet_show_sets(nil, nil, table.unpack(shows))
+		anvil_show_sets(nil, nil, table.unpack(shows))
 	end)
 
 	return mine
 end
 
-local Keeper = rivet_mine("Keeper", function()
+local Keeper = anvil_mine("Keeper", function()
 	return {wins = 0, coins = 0, rounds = 0, flares = 0, singed = 0}
 end, {
 	{"wins", "int", nil},
@@ -1402,7 +1402,7 @@ end, {
 	{"rounds", "int", nil},
 	{"flares", "int", nil},
 	{"singed", "int", nil},
-}, rivet_shows[3], rivet_shows[4])
+}, anvil_shows[3], anvil_shows[4])
 
 local EMBER: Color3 = Color3.fromRGB(255, 120, 40)
 local PANEL: Color3 = Color3.fromRGB(26, 22, 24)
@@ -1441,19 +1441,19 @@ local notes: number = 0
 
 local function tell(text: string)
 	note = text
-	rivet_show(rivet_shows[1])
+	anvil_show(anvil_shows[1])
 	notes += 1
 	local this_note: number = notes
 
-	task.delay(4, rivet_thread("`after` at rivet/note.rivet:9", function()
+	task.delay(4, anvil_thread("`after` at anvil/note.av:9", function()
 		if notes == this_note then
 			note = ""
-			rivet_show(rivet_shows[1])
+			anvil_show(anvil_shows[1])
 		end
 	end, true))
 end
 
-remote_tell.OnClientEvent:Connect(rivet_thread("remote `tell`", tell, true))
+remote_tell.OnClientEvent:Connect(anvil_thread("remote `tell`", tell, true))
 
 @native local function whole_clock(whole: number)
 	return if whole < 3600 then string.format("%d:%02d", whole // 60, whole % 60) else string.format("%d:%02d:%02d", whole // 3600, whole // 60 % 60, whole % 60)
@@ -1463,32 +1463,32 @@ end
 	if places > 0 then
 		local scale: number = 10 ^ places
 		local _1 = math.floor(math.max(seconds, 0) * scale + 1e-6)
-		if _1 * 0 ~= 0 then rivet_whole("math.floor") end
+		if _1 * 0 ~= 0 then anvil_whole("math.floor") end
 		local ticks: number = _1
 		return string.format(`%s.%0{places}d`, whole_clock(ticks // scale), ticks % scale)
 	end
 
 	local _2 = math.floor(math.max(seconds, 0) + 1e-6)
-	if _2 * 0 ~= 0 then rivet_whole("math.floor") end
+	if _2 * 0 ~= 0 then anvil_whole("math.floor") end
 	return whole_clock(_2)
 end
 
 @native local function clock_to(ends: number, places: number)
 	local scale: number = 10 ^ places
-	local _3 = math.ceil((ends - (rivet_clock or workspace:GetServerTimeNow())) * scale - 1e-6)
-	if _3 * 0 ~= 0 then rivet_whole("math.ceil") end
+	local _3 = math.ceil((ends - (anvil_clock or workspace:GetServerTimeNow())) * scale - 1e-6)
+	if _3 * 0 ~= 0 then anvil_whole("math.ceil") end
 	return clock(_3 / scale, places)
 end
 
-local round: {any} = {stage = Stage_Waiting, ends = (rivet_clock or workspace:GetServerTimeNow()), holder = nil, flaring = false, playing = {}, out = {}, ready = {}}
+local round: {any} = {stage = Stage_Waiting, ends = (anvil_clock or workspace:GetServerTimeNow()), holder = nil, flaring = false, playing = {}, out = {}, ready = {}}
 
 local function synced_round(value: {any})
 	round = value
-	rivet_show(rivet_shows[2])
+	anvil_show(anvil_shows[2])
 end
 
-remote_synced_round.OnClientEvent:Connect(rivet_thread("remote `synced_round`", function(...)
-	synced_round(rivet_unpack.synced_round(...))
+remote_synced_round.OnClientEvent:Connect(anvil_thread("remote `synced_round`", function(...)
+	synced_round(anvil_unpack.synced_round(...))
 end, true))
 
 @native local function headline()
@@ -1546,8 +1546,8 @@ local function play_text()
 	return if waiting() then "Not ready" else "Play"
 end
 
-table.insert(rivet_tick_runs, @native function()
-	local _6 = rivet_ticks[1]
+table.insert(anvil_tick_runs, @native function()
+	local _6 = anvil_ticks[1]
 	local _7, _8 = _6[1], _6[2]
 
 	for _9 = #_7, 1, -1 do
@@ -1563,7 +1563,7 @@ end)
 do
 	local function _11()
 		local me_ = Players.LocalPlayer or error("`Players.LocalPlayer` is nil")
-		local gui = rivet_wait_kids(me_, "PlayerGui", "PlayerGui", "screen.rivet:58")
+		local gui = anvil_wait_kids(me_, "PlayerGui", "PlayerGui", "screen.av:58")
 
 		if gui == nil then
 			return
@@ -1580,7 +1580,7 @@ do
 				_12.Text = `{Keeper.record.coins} coins    {Keeper.record.wins} wins    {title(Keeper.record.wins)}`
 			end
 
-			rivet_follow(_12, _13, rivet_shows[3], rivet_shows[4])
+			anvil_follow(_12, _13, anvil_shows[3], anvil_shows[4])
 			_12.Position = UDim2.new(0, 16, 0, 16)
 			_12.Size = UDim2.new(0, 380, 0, 30)
 			_12.BackgroundTransparency = 1
@@ -1607,20 +1607,20 @@ do
 
 			do
 				local _15 = Instance.new("TextLabel")
-				local _16 = rivet_tick(rivet_ticks[1], _15, nil)
+				local _16 = anvil_tick(anvil_ticks[1], _15, nil)
 
 				local function _17()
 					local _18
 					_18 = headline()
 					local _19 = _16[1]
 
-					if _19 ~= nil and _18 ~= rivet_ticks[1][2][_19] then
-						rivet_ticks[1][2][_19] = _18
+					if _19 ~= nil and _18 ~= anvil_ticks[1][2][_19] then
+						anvil_ticks[1][2][_19] = _18
 						_15.Text = _18
 					end
 				end
 
-				rivet_follow(_15, _17, rivet_shows[2], rivet_shows[5], rivet_shows[6], rivet_shows[7], rivet_shows[11])
+				anvil_follow(_15, _17, anvil_shows[2], anvil_shows[5], anvil_shows[6], anvil_shows[7], anvil_shows[11])
 				_15.Position = UDim2.new(0, 12, 0, 8)
 				_15.Size = UDim2.new(1, -24, 0, 46)
 				_15.BackgroundTransparency = 1
@@ -1629,7 +1629,7 @@ do
 					_15.TextColor3 = banner_color()
 				end
 
-				rivet_follow(_15, _20, rivet_shows[2], rivet_shows[6], rivet_shows[7], rivet_shows[11])
+				anvil_follow(_15, _20, anvil_shows[2], anvil_shows[6], anvil_shows[7], anvil_shows[11])
 				_15.TextScaled = true
 				_15.Font = Enum.Font.Fantasy
 				_15.Parent = frame
@@ -1642,7 +1642,7 @@ do
 					_21.Text = under_banner()
 				end
 
-				rivet_follow(_21, _22, rivet_shows[2], rivet_shows[7], rivet_shows[9], rivet_shows[10], rivet_shows[11], rivet_shows[12])
+				anvil_follow(_21, _22, anvil_shows[2], anvil_shows[7], anvil_shows[9], anvil_shows[10], anvil_shows[11], anvil_shows[12])
 				_21.Position = UDim2.new(0, 12, 0, 60)
 				_21.Size = UDim2.new(1, -24, 0, 24)
 				_21.BackgroundTransparency = 1
@@ -1659,13 +1659,13 @@ do
 			play.Text = play_text()
 		end
 
-		rivet_follow(play, _23, rivet_shows[2], rivet_shows[10])
+		anvil_follow(play, _23, anvil_shows[2], anvil_shows[10])
 
 		local function _24()
 			play.Visible = not playing()
 		end
 
-		rivet_follow(play, _24, rivet_shows[2], rivet_shows[9])
+		anvil_follow(play, _24, anvil_shows[2], anvil_shows[9])
 		play.Position = UDim2.new(0.5, -80, 0, 118)
 		play.Size = UDim2.new(0, 160, 0, 44)
 
@@ -1677,7 +1677,7 @@ do
 			end
 		end
 
-		rivet_follow(play, _25, rivet_shows[2], rivet_shows[10])
+		anvil_follow(play, _25, anvil_shows[2], anvil_shows[10])
 		play.BackgroundTransparency = 0.1
 		play.TextColor3 = LIGHT
 		play.TextScaled = true
@@ -1693,7 +1693,7 @@ do
 
 		play.Parent = screengui
 
-		play.Activated:Connect(rivet_thread("`on` at screen.rivet:115", function()
+		play.Activated:Connect(anvil_thread("`on` at screen.av:115", function()
 			remote_ready:FireServer()
 		end, true))
 
@@ -1704,7 +1704,7 @@ do
 			hand_on.Visible = holding()
 		end
 
-		rivet_follow(hand_on, _27, rivet_shows[2], rivet_shows[7], rivet_shows[11])
+		anvil_follow(hand_on, _27, anvil_shows[2], anvil_shows[7], anvil_shows[11])
 		hand_on.Position = UDim2.new(0.5, -80, 0, 118)
 		hand_on.Size = UDim2.new(0, 160, 0, 44)
 		hand_on.BackgroundColor3 = EMBER
@@ -1722,7 +1722,7 @@ do
 
 		hand_on.Parent = screengui
 
-		hand_on.Activated:Connect(rivet_thread("`on` at screen.rivet:132", function()
+		hand_on.Activated:Connect(anvil_thread("`on` at screen.av:132", function()
 			remote_pass:FireServer()
 		end, true))
 
@@ -1732,7 +1732,7 @@ do
 			frame_.Visible = #round.out > 0
 		end
 
-		rivet_follow(frame_, _29, rivet_shows[2], rivet_shows[8], rivet_shows[12])
+		anvil_follow(frame_, _29, anvil_shows[2], anvil_shows[8], anvil_shows[12])
 		frame_.Position = UDim2.new(1, -236, 0, 16)
 		frame_.Size = UDim2.new(0, 220, 0, 180)
 		frame_.BackgroundColor3 = PANEL
@@ -1772,16 +1772,16 @@ do
 						_36.TextColor3 = LIGHT
 						_36.TextScaled = true
 						_36.Parent = frame_
-						rivet_made(_35, _36)
+						anvil_made(_35, _36)
 					end
 				end
 
 				for _, name: string in round.out do
-					rivet_row(name, _34)
+					anvil_row(name, _34)
 				end
 			end
 
-			rivet_rows(frame_, _33, true, "deep", rivet_shows[2], rivet_shows[8])
+			anvil_rows(frame_, _33, true, "deep", anvil_shows[2], anvil_shows[8])
 		end
 
 		frame_.Parent = screengui
@@ -1806,13 +1806,13 @@ do
 			textlabel.Text = note
 		end
 
-		rivet_follow(textlabel, _38, rivet_shows[1])
+		anvil_follow(textlabel, _38, anvil_shows[1])
 
 		local function _39()
 			textlabel.Visible = note ~= ""
 		end
 
-		rivet_follow(textlabel, _39, rivet_shows[1])
+		anvil_follow(textlabel, _39, anvil_shows[1])
 		textlabel.Position = UDim2.new(0.5, -240, 0, 172)
 		textlabel.Size = UDim2.new(0, 480, 0, 36)
 		textlabel.BackgroundColor3 = PANEL
@@ -1831,7 +1831,7 @@ do
 		textlabel.Parent = screengui
 		screengui.Parent = gui
 
-		input_Hands_actions.pass.Pressed:Connect(rivet_thread("`on` at screen.rivet:190", function()
+		input_Hands_actions.pass.Pressed:Connect(anvil_thread("`on` at screen.av:190", function()
 			if holding() then
 				remote_pass:FireServer()
 			end

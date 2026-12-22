@@ -3,9 +3,9 @@
 A dead foundry at night, in VR. Up to eight players hold the floor against waves of scrap automatons, with a sword, an axe, a mace, a pistol and a rifle taken from the rack. Grip to take a weapon, let go at the hip to holster it, drop a magazine and push a fresh one in by hand, pull the slide, swing hard, block a blow with a blade, and knock a gunner's bolt back at it. Without a headset it is the same game: the right hand is where the player aims, E grabs and puts away, and a click fires.
 
 ## beside: Heads and hands
-rivet: body.rivet "pub input struct Body"
+anvil: body.av "pub input struct Body"
 
-Each hand is a field of the input struct, with how far it may be from the head. The server reads `Body.of(player).right`: checked, pulled back to its reach, and sent before each press, so a trigger fires from where the hand was. Without a headset Rivet puts the hands where the player aims. By hand, each game sends its own CFrames, and the server takes what comes:
+Each hand is a field of the input struct, with how far it may be from the head. The server reads `Body.of(player).right`: checked, pulled back to its reach, and sent before each press, so a trigger fires from where the hand was. Without a headset Anvil puts the hands where the player aims. By hand, each game sends its own CFrames, and the server takes what comes:
 
 ```luau
 -- client
@@ -31,7 +31,7 @@ end)
 ```
 
 ## beside: A blow hurts by its speed
-rivet: rules.rivet "pub fn blow"
+anvil: rules.av "pub fn blow"
 
 How hard a blow lands is how fast the edge moved, worked out on the server from where the hand was each step, so a slow touch does nothing and a stab does more.
 
@@ -49,11 +49,11 @@ end
 ```
 
 ## slip: A head with no reach
-body.rivet: `    @reach(3)` → `    @limit(per_second: 30)`
+body.av: `    @reach(3)` → `    @limit(per_second: 30)`
 
-In Luau the server takes any head a client sends, across the map. Rivet asks how far it may be.
+In Luau the server takes any head a client sends, across the map. Anvil asks how far it may be.
 
 ## slip: A hand read on the server as a client reads it
-body.rivet: `    let from = Body.of(player).head.Position` → `    let from = Body.head.GetState().Position`
+body.av: `    let from = Body.of(player).head.Position` → `    let from = Body.head.GetState().Position`
 
 `GetState` is a client's own head; the server has every player's, by `Body.of(player)`.

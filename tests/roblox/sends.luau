@@ -1,7 +1,7 @@
 -- Structs, lists, maps and enums with values that a client sends a server
 -- remote: packed by the program's client, read back whole by its server, and
 -- what a cheat may send instead, dropped without an error. tests/roblox/run.py
--- builds tests/cases/sends.rivet and runs it.
+-- builds tests/cases/sends.av and runs it.
 local real = game
 local printed, errors = {}, {}
 local listening = real:GetService("LogService").MessageOut:Connect(function(message, kind)

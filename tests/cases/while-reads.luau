@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from while-reads.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from while-reads.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
@@ -19,7 +19,7 @@ end
 				return nil
 			end
 
-			local self_rows: {any} = (self_shelves[self_at] or rivet_past_end(self_shelves, self_at)).items
+			local self_rows: {any} = (self_shelves[self_at] or anvil_past_end(self_shelves, self_at)).items
 			self.rows = self_rows
 			self.row = #self_rows
 		end
@@ -27,7 +27,7 @@ end
 
 	local self_row: number = self.row - 1
 	self.row = self_row
-	return self.rows[self_row + 1] or rivet_past_end(self.rows, self_row + 1)
+	return self.rows[self_row + 1] or anvil_past_end(self.rows, self_row + 1)
 end
 
 local walk: {any} = {shelves = {{items = {1, 2}}, {items = {}}, {items = {3}}}, at = 0, row = 0, rows = {}}

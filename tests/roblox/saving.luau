@@ -1,5 +1,5 @@
 -- Saved structs on real Roblox: two servers in one task, each a copy of
--- tests/cases/saved.rivet's Luau with its own Players, sharing the real data
+-- tests/cases/saved.av's Luau with its own Players, sharing the real data
 -- store. tests/roblox/run.py builds and runs it; PART picks the checks.
 local real = game
 local PART = "{{PART}}"
@@ -44,7 +44,7 @@ end
 local function unlocked(id)
 	return function()
 		local _, meta = read(id)
-		return meta.rivet_lock == nil
+		return meta.anvil_lock == nil
 	end
 end
 
@@ -63,7 +63,7 @@ if PART == "one" then
 	g.best = 2.5
 	g.plants[1].turned = CFrame.new(1, 2, 3) * CFrame.Angles(0, 1, 0)
 	local _, meta = read(9001)
-	check("the save is locked while the player plays", meta.rivet_lock ~= nil)
+	check("the save is locked while the player plays", meta.anvil_lock ~= nil)
 	A.leave(p)
 	wait_for(unlocked(9001), 20)
 	local v, m = read(9001)
@@ -71,7 +71,7 @@ if PART == "one" then
 	check("a Vector3 is saved as three numbers", v.plants[1].spot[1] == 1 and v.plants[1].spot[3] == 3)
 	check("an int-keyed map and an optional", v.notes["7"] == "seven" and v.best == 2.5)
 	check("a set is saved as a map to true", v.badges.Carrot == true and v.badges.Pumpkin == nil and v.visits["7"] == true)
-	check("the lock is let go on leave", m.rivet_lock == nil)
+	check("the lock is let go on leave", m.anvil_lock == nil)
 
 	-- Another server reads every value back as it was.
 	p = player(9001, "Ana")
@@ -133,7 +133,7 @@ if PART == "one" then
 	GA.saves[c].gold = 77
 	A.close()
 	v, m = read(9003)
-	check("saved on shutdown, and let go", v ~= nil and v.gold == 77 and m.rivet_lock == nil)
+	check("saved on shutdown, and let go", v ~= nil and v.gold == 77 and m.anvil_lock == nil)
 elseif PART == "two" then
 	-- A server that never lets go is taken over after 30 seconds, and its
 	-- late save is refused.

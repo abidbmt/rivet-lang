@@ -1,19 +1,19 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from roblox-reads.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from roblox-reads.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 178 6 179 7 180 8 185 10 186 11 190 12 195 16 196 17 200 18 205 22 206 23 207 24 208 25 211 28 212 29 214 30 215 31 218 34 219 35 220 36 221 37 224 40 225 41 231 42 236 46 237 47 241 48 242 49 247 0", {"roblox-reads.rivet", 0}, debug.info(1, "l") - 12
+	local map, files, shift = "1 0 178 6 179 7 180 8 185 10 186 11 190 12 195 16 196 17 200 18 205 22 206 23 207 24 208 25 211 28 212 29 214 30 215 31 218 34 219 35 220 36 221 37 224 40 225 41 231 42 236 46 237 47 241 48 242 49 247 0", {"roblox-reads.av", 0}, debug.info(1, "l") - 12
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -53,7 +53,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -92,7 +92,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -111,7 +111,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -182,7 +182,7 @@ base.Name = "Base"
 base.Anchored = true
 base.Parent = workspace
 
-base.Changed:Connect(rivet_thread("`on` at roblox-reads.rivet:10", @native function(name: string)
+base.Changed:Connect(anvil_thread("`on` at roblox-reads.av:10", @native function(name: string)
 	do
 		local towers_size: {number} = towers.size
 
@@ -192,7 +192,7 @@ base.Changed:Connect(rivet_thread("`on` at roblox-reads.rivet:10", @native funct
 	end
 end, true))
 
-base.Touched:Connect(rivet_thread("`on` at roblox-reads.rivet:16", @native function(hit)
+base.Touched:Connect(anvil_thread("`on` at roblox-reads.av:16", @native function(hit)
 	do
 		local towers_hits: {number} = towers.hits
 

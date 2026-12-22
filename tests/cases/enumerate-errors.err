@@ -1,25 +1,25 @@
-enumerate-errors.rivet:4:19: error[flow]: `enumerate()` walks a list in a `for`, each item with its place
+enumerate-errors.av:4:19: error[flow]: `enumerate()` walks a list in a `for`, each item with its place
   4 | let pairs = names.enumerate()
     |                   ^^^^^^^^^
    help: `for (i, item) in list.enumerate() { ... }`; `list.map(...)` makes a new list
-enumerate-errors.rivet:6:25: error[no-member]: a map has no places: `enumerate()` walks a list, each item with its place
+enumerate-errors.av:6:25: error[no-member]: a map has no places: `enumerate()` walks a list, each item with its place
   6 | for (name, age) in ages.enumerate() {
     |                         ^^^^^^^^^
    help: `for (name, age) in ages` walks each key and its value
-enumerate-errors.rivet:10:24: error[values]: `enumerate` takes no values: `for (i, item) in list.enumerate()`
+enumerate-errors.av:10:24: error[values]: `enumerate` takes no values: `for (i, item) in list.enumerate()`
   10 | for (i, name) in names.enumerate(2) {
      |                        ^^^^^^^^^
-enumerate-errors.rivet:14:5: error[flow]: `for` over `enumerate()` names each place and its item
+enumerate-errors.av:14:5: error[flow]: `for` over `enumerate()` names each place and its item
   14 | for name in names.enumerate() {
      |     ^^^^
     help: `for (i, item) in list.enumerate()`; `for item in list` walks the items alone
-enumerate-errors.rivet:18:6: error[flow]: a place is an int: name it, as in `(i, item)`
+enumerate-errors.av:18:6: error[flow]: a place is an int: name it, as in `(i, item)`
   18 | for (Some(i), name) in names.enumerate() {
      |      ^^^^^^^
     help: `for (i, item) in list.enumerate()`
-enumerate-errors.rivet:22:24: error[wrong-type]: `enumerate()` walks a list, each item with its place, and this is string
+enumerate-errors.av:22:24: error[wrong-type]: `enumerate()` walks a list, each item with its place, and this is string
   22 | for (i, name) in "Ana".enumerate() {
      |                        ^^^^^^^^^
-enumerate-errors.rivet:26:18: error[no-member]: `enumerate` is a method of a list: call it, `enumerate(...)`
+enumerate-errors.av:26:18: error[no-member]: `enumerate` is a method of a list: call it, `enumerate(...)`
   26 | let walk = names.enumerate
      |                  ^^^^^^^^^

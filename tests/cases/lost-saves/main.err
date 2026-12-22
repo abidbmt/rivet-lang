@@ -1,8 +1,8 @@
-main.rivet:1:14: error[save]: `Yard` is a new saved struct, and none keeps the saves `Garden` kept in an earlier build
+main.av:1:14: error[save]: `Yard` is a new saved struct, and none keeps the saves `Garden` kept in an earlier build
   1 | saved struct Yard {
     |              ^^^^
    help: if `Yard` is `Garden` renamed, write `@was(Garden)` above it, and every player keeps their save; to let them go, take `Garden` out of saves.lock
-main.rivet:1:1: error[save]: no saved struct keeps the saves `Wallet` kept in an earlier build, in the data store `Purse`
+main.av:1:1: error[save]: no saved struct keeps the saves `Wallet` kept in an earlier build, in the data store `Purse`
   1 | saved struct Yard {
     | ^
    help: a saved struct renamed keeps them with `@was(Purse)` above it; to let them go, take `Purse` out of saves.lock

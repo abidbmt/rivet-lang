@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write compiler/roblox/api.txt: Roblox's API as Rivet's compiler reads it.
+"""Write compiler/roblox/api.txt: Roblox's API as Anvil's compiler reads it.
 
     python3 tools/roblox-api.py <API-Dump.json> <creator-docs> [<version>]
 
@@ -18,12 +18,12 @@ sources do not name it yet. The docs may then be a build behind.
 It also writes compiler/roblox/saved.txt, each property a place file holds with
 the type it is saved as, and compiler/roblox/rollouts.txt: Roblox's switches for a change it
 rolls out (properties of type Enum.RolloutState on a service, which a place
-file holds), which `rivet test --roblox --next` turns on.
+file holds), which `anvil test --roblox --next` turns on.
 
 What a game script may use is written, and what only a Studio plugin may
 (PluginSecurity), its line ending in ` plugin`; a property a plugin may set
 and a game only read ends in ` plugin-set`. No member that needs Roblox's own
-security, nothing deprecated, nothing not scriptable. A type Rivet cannot
+security, nothing deprecated, nothing not scriptable. A type Anvil cannot
 say yet is written `any`.
 
 Needs PyYAML.
@@ -58,7 +58,7 @@ PRIMITIVES = {
 # "treats numbers as unsigned 32-bit integers" (bit32's description), and the
 # buffer reads each read "an 8-bit signed integer" ... "a 32-bit unsigned
 # integer", readbits "into an unsigned integer", and `len` "the size of the
-# buffer in bytes". Rivet gives an `int` where the docs say `number`.
+# buffer in bytes". Anvil gives an `int` where the docs say `number`.
 WHOLE_RESULTS = {
     ("bit32", f) for f in ("arshift", "band", "bnot", "bor", "bxor", "byteswap", "countlz", "countrz",
                            "extract", "replace", "lrotate", "lshift", "rrotate", "rshift")
@@ -66,7 +66,7 @@ WHOLE_RESULTS = {
     ("buffer", f) for f in ("len", "readbits", "readi8", "readu8", "readi16", "readu16", "readi32", "readu32")
 }
 
-# Where the docs' prose says more than their types, the signatures Rivet uses,
+# Where the docs' prose says more than their types, the signatures Anvil uses,
 # each from the function's description in the docs: a library's function, a
 # class's method or a data type's method, by its owner's name. A name listed
 # more than once has a form for each count of arguments.
@@ -194,8 +194,8 @@ OVERRIDES = {
     # "Returns a signal that fires when a given tag is added to an instance"
     # (and "... removed from an instance"); the docs' sample, "Deadly Bricks
     # using CollectionService", connects `onInstanceAdded(object)` and
-    # `onInstanceRemoved(object)`, each given the Instance, which Rivet's
-    # tag structs read on Roblox too (runtime.rs, `rivet_tags`).
+    # `onInstanceRemoved(object)`, each given the Instance, which Anvil's
+    # tag structs read on Roblox too (runtime.rs, `anvil_tags`).
     ("CollectionService", "GetInstanceAddedSignal"): [
         "GetInstanceAddedSignal(tag: string) -> event(Instance)",
     ],
@@ -224,7 +224,7 @@ OVERRIDES = {
     # DataStoreKeyInfo:GetMetadata() should be returned unless the existing
     # metadata is being changed; otherwise all existing metadata will be
     # cleared. If the callback returns nil instead, the current server will
-    # stop attempting to update the key." Rivet asks for all three, as the
+    # stop attempting to update the key." Anvil asks for all three, as the
     # guide says: "you must always update metadata definitions with a value,
     # even when there are no changes to the current value. If you don't, you
     # lose the current value" (index.md, "Metadata"). It returns "The updated
@@ -378,7 +378,7 @@ def main():
     datatypes = set(doc_datatypes) - {"Enum", "EnumItem", "Enums", "Instance"}
 
     def docs_type(t):
-        """A type as the docs write it, in Rivet's type syntax, or None."""
+        """A type as the docs write it, in Anvil's type syntax, or None."""
         t = t.strip()
         if t.endswith("?"):
             inner = docs_type(t[:-1])
@@ -486,7 +486,7 @@ def main():
 
     out = []
     w = out.append
-    w("-- Roblox's API, as the Rivet compiler reads it. Written by tools/roblox-api.py; do not edit.")
+    w("-- Roblox's API, as the Anvil compiler reads it. Written by tools/roblox-api.py; do not edit.")
     if version == studio[0]:
         w(f"-- Roblox {version} ({studio[1] if len(studio) > 1 else '?'}): Roblox's API dump of that build,")
         w("-- and Roblox Creator Documentation (github.com/Roblox/creator-docs), CC BY 4.0, Roblox Corporation.")
@@ -678,7 +678,7 @@ def main():
     print(f"wrote {os.path.normpath(ROLLOUTS)}: {len(switches)} switches")
 
     # Each property a place file holds, with the type it is saved as: what
-    # `rivet convert` needs to write a Rojo model's JSON values as Roblox
+    # `anvil convert` needs to write a Rojo model's JSON values as Roblox
     # saves them (`compiler/src/place/rojo.rs`), since a script's `number` is
     # a file's float or double and its `int` an int or int64.
     saved = []

@@ -1,17 +1,17 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from tuples.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from tuples.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_err = table.freeze({})
+local anvil_err = table.freeze({})
 
-local function rivet_result_eq(a: any, b: any): boolean
-	local err = type(a) == "table" and a[1] == rivet_err
+local function anvil_result_eq(a: any, b: any): boolean
+	local err = type(a) == "table" and a[1] == anvil_err
 
-	if err ~= (type(b) == "table" and b[1] == rivet_err) then
+	if err ~= (type(b) == "table" and b[1] == anvil_err) then
 		return false
 	end
 
@@ -25,7 +25,7 @@ end
 local Found_Nowhere = table.freeze({"Nowhere"})
 
 @native local function min_max(list: {any})
-	local list_item: number = list[1] or rivet_past_end(list, 1)
+	local list_item: number = list[1] or anvil_past_end(list, 1)
 	local low: number = list_item
 	local high: number = list_item
 
@@ -112,7 +112,7 @@ end
 
 local function parse(s: string)
 	if s == "" then
-		return {rivet_err, "empty"}
+		return {anvil_err, "empty"}
 	end
 
 	return {s, string.len(s)}
@@ -120,7 +120,7 @@ end
 
 local _3 = parse("abc")
 
-if not (type(_3) == "table" and _3[1] == rivet_err) then
+if not (type(_3) == "table" and _3[1] == anvil_err) then
 	local text_size = _3
 	local text: string = text_size[1]
 	local size: number = text_size[2]

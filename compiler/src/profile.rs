@@ -1,4 +1,4 @@
-//! `rivet profile`: where a game's time went, by Rivet's own names and lines.
+//! `anvil profile`: where a game's time went, by Anvil's own names and lines.
 //!
 //! Two profilers name Luau functions by their source, Luau name and line:
 //! Studio's Script Profiler, whose export is JSON (create.roblox.com,
@@ -10,7 +10,7 @@
 //! ```
 //!
 //! Both are read into the time each function took in all and by itself, then
-//! each function of a Rivet module gets its Rivet name from the module's
+//! each function of an Anvil module gets its Anvil name from the module's
 //! `Luau::functions` and its place from the line map.
 
 use std::collections::HashMap;
@@ -147,22 +147,22 @@ pub fn script_profiler(text: &str) -> Result<Profile, String> {
     })
 }
 
-/// A Rivet module a profile may hold, and how its source ends there: off
-/// Roblox `main.luau`, on Roblox `ServerScriptService.Rivet.main`.
+/// An Anvil module a profile may hold, and how its source ends there: off
+/// Roblox `main.luau`, on Roblox `ServerScriptService.Anvil.main`.
 pub struct Module<'a> {
     pub luau: &'a Luau,
     pub ends: &'a [&'a str],
 }
 
-/// The report: each Rivet function, handler, timer, `spawn` block and remote
+/// The report: each Anvil function, handler, timer, `spawn` block and remote
 /// the profile saw, by its time in all, then the rest of the time.
 ///
 /// ```text
 /// 1.84 s profiled by luau --profile
 ///    all   self
-///  99.6%   0.0%  the top level, main.rivet
-///  98.9%  70.2%  step, main.rivet:65
-///  28.7%  28.7%  fire, main.rivet:104
+///  99.6%   0.0%  the top level, main.av
+///  98.9%  70.2%  step, main.av:65
+///  28.7%  28.7%  fire, main.av:104
 /// ```
 pub fn report(p: &Profile, modules: &[Module]) -> String {
     let mut rows: HashMap<String, (f64, f64)> = HashMap::new();
@@ -181,7 +181,7 @@ pub fn report(p: &Profile, modules: &[Module]) -> String {
             continue;
         };
         ours += own;
-        let name = rivet_name(m.luau, f);
+        let name = anvil_name(m.luau, f);
         let row = rows.entry(name).or_default();
         row.0 += all;
         row.1 += own;
@@ -210,20 +210,20 @@ pub fn report(p: &Profile, modules: &[Module]) -> String {
     let rest = p.whole - ours - collector;
     if rest / whole >= 0.001 {
         out.push_str(&format!(
-            "{:>12.1}%  outside Rivet's scripts: Roblox, other scripts and the profiler\n",
+            "{:>12.1}%  outside Anvil's scripts: Roblox, other scripts and the profiler\n",
             rest / whole * 100.0
         ));
     }
     out
 }
 
-/// A function's Rivet name and place.
-fn rivet_name(luau: &Luau, f: &Func) -> String {
+/// A function's Anvil name and place.
+fn anvil_name(luau: &Luau, f: &Func) -> String {
     if let Some((_, name)) = luau.functions.iter().find(|(l, _)| *l == f.line) {
         if name.starts_with("the ") {
             return name.clone();
         }
-        let line = luau.map.rivet_line(f.line).unwrap_or(0);
+        let line = luau.map.anvil_line(f.line).unwrap_or(0);
         return format!("{name}, {}", luau.map.place(line));
     }
     let raw = luau
@@ -242,7 +242,7 @@ fn rivet_name(luau: &Luau, f: &Func) -> String {
             format!("the top level, {first}")
         }
         Some(line) if line != 0 => format!("a function value at {}", luau.map.place(line)),
-        _ => "Rivet's own Luau".to_string(),
+        _ => "Anvil's own Luau".to_string(),
     }
 }
 

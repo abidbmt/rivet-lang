@@ -16,17 +16,17 @@ Every control works on every device, written once:
 The touch buttons show only on a phone or tablet, and the key hints only off one. Each hint is
 Roblox's own picture of the key or button for the device in hand, so a gamepad shows its trigger and
 a keyboard its key, and it changes the moment the player picks up the other. The screen is smaller
-on a phone and bigger on a TV. About 620 lines of Rivet, in seven files:
+on a phone and bigger on a TV. About 620 lines of Anvil, in seven files:
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | Reach, the round, jars, points, the clock, and three tests off Roblox |
-| [look.rivet](look.rivet) | Colours |
-| [meadow.rivet](meadow.rivet) | The meadow, its trees and stones |
-| [flies.rivet](flies.rivet) | The fireflies: where they come, how they drift, which one a net catches |
-| [round.rivet](round.rivet) | The controls, an `input struct`; the round and the board, `synced var`s; four tests that press every control on every device |
-| [screen.rivet](screen.rivet) | Each player's screen, its hints, the scores, and its own control, a `client input struct` |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | Reach, the round, jars, points, the clock, and three tests off Roblox |
+| [look.av](look.av) | Colours |
+| [meadow.av](meadow.av) | The meadow, its trees and stones |
+| [flies.av](flies.av) | The fireflies: where they come, how they drift, which one a net catches |
+| [round.av](round.av) | The controls, an `input struct`; the round and the board, `synced var`s; four tests that press every control on every device |
+| [screen.av](screen.av) | Each player's screen, its hints, the scores, and its own control, a `client input struct` |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -41,10 +41,10 @@ and the screen's size follow each.
 The pains it removes (plan.md):
 
 41. **Input and screens are fitted to each device by hand.** The controls are one declaration.
-    Rivet makes Roblox's input actions from it on each client, the touch buttons for a phone, and
+    Anvil makes Roblox's input actions from it on each client, the touch buttons for a phone, and
     sends each press to the server, which checks it. Leaving out a device is a compile error:
 
-```rivet
+```anvil
 pub input struct Net {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
     swing: bool
@@ -59,7 +59,7 @@ on Net.swing.Pressed |player| {
 ```
 
 ```text
-round.rivet:10:5: error: `jar` has no gamepad button, so a player with a gamepad or on a console can't use it
+round.av:10:5: error: `jar` has no gamepad button, so a player with a gamepad or on a console can't use it
   10 |     jar: bool
      |     ^^^
     help: give it one too, such as `.ButtonX`
@@ -68,7 +68,7 @@ round.rivet:10:5: error: `jar` has no gamepad button, so a player with a gamepad
 A screen follows the device: `UserInputService.PreferredInput` and
 `GuiService.ViewportDisplaySize` set what reads them again when they change, as a `var` does.
 
-```rivet
+```anvil
 client fn scale() -> number {
     match GuiService.ViewportDisplaySize {
         Small => 0.8
@@ -88,7 +88,7 @@ game 18, did the first and the third and never the gamepad.
 
 Tests press each control as each device does, on the stand-in server, with no client:
 
-```rivet
+```anvil
 test("a swing catches the nearest firefly, with a mouse, a gamepad and a finger") {
     let ana = await join("Ana", at: Vector3(200, 3, 0))
     let_fly(.Amber, Vector3(203, 4, 0))

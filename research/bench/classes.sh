@@ -1,31 +1,31 @@
 #!/bin/sh
 # Pain 5, classes: runs research/bench/classes.luau off Roblox, interpreted (-O2) and native
 # (--codegen -O2), and with ROBLOX=1 on Roblox too. Before it, what each checker says of the two
-# mistakes: Rivet's compiler on classes.rivet with them made; luau-analyze, both solvers, on the
+# mistakes: Anvil's compiler on classes.av with them made; luau-analyze, both solvers, on the
 # files in checks-luau/classes/, each library copied beside them.
 #   ROBLOX=1 sh research/bench/classes.sh > research/bench/classes.out
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
-L=${RIVET_LUAU:-luau}
-A=${RIVET_LUAU_ANALYZE:-$(dirname "$L")/luau-analyze}
+L=${ANVIL_LUAU:-luau}
+A=${ANVIL_LUAU_ANALYZE:-$(dirname "$L")/luau-analyze}
 REPOS=${REPOS:-/tmp/rc/repos}
-T=${TMPDIR:-/tmp}/rivet-bench/classes
+T=${TMPDIR:-/tmp}/anvil-bench/classes
 mkdir -p "$T"
 specs=$(awk '$1 == "classes" { for (i = 2; i <= NF; i++) print $i }' "$here/mounts.txt" | sed "s|=|=$REPOS/|")
-rivet="$root/compiler/target/release/rivet"
+anvil="$root/compiler/target/release/anvil"
 (cd "$root/compiler" && cargo build --release -q)
 echo "Luau $(head -1 "$root/tools/luau-version"), $(date -u +%F), $(nproc) cores, a shared cloud machine"
 
-echo "== Rivet's compiler, on classes.rivet with each mistake made"
+echo "== Anvil's compiler, on classes.av with each mistake made"
 for m in dot typo; do
   case $m in
     dot) line="    Gun.fire()" ;;
     typo) line="    g.ammmo = 5" ;;
   esac
-  { cat "$here/classes.rivet"; printf '\nfn mistake() {\n    let g = Gun(ammo: 10)\n%s\n}\n' "$line"; } > "$T/$m.rivet"
-  echo "rivet | $m |"
-  (cd "$T" && "$rivet" luau "$m.rivet" 2>&1 >/dev/null) | sed 's/^/  /' || true
+  { cat "$here/classes.av"; printf '\nfn mistake() {\n    let g = Gun(ammo: 10)\n%s\n}\n' "$line"; } > "$T/$m.av"
+  echo "anvil | $m |"
+  (cd "$T" && "$anvil" luau "$m.av" 2>&1 >/dev/null) | sed 's/^/  /' || true
 done
 
 echo "== luau-analyze, on checks-luau/classes/"
@@ -44,10 +44,10 @@ for f in "$here"/checks-luau/classes/*.luau; do
 done
 
 echo "== interpreted, -O2"
-(cd "$root/compiler" && cargo run --release -q -- luau "$here/classes.rivet") |
-  grep -v '^print(job' | sed 's/^return nil$/return { job = job }/' > "$T/rivet-classes.luau"
-grep -q '^return { job' "$T/rivet-classes.luau" || { echo "classes.sh: no job in the compiled program"; exit 1; }
-specs="$specs RivetClasses=$T/rivet-classes.luau"
+(cd "$root/compiler" && cargo run --release -q -- luau "$here/classes.av") |
+  grep -v '^print(job' | sed 's/^return nil$/return { job = job }/' > "$T/anvil-classes.luau"
+grep -q '^return { job' "$T/anvil-classes.luau" || { echo "classes.sh: no job in the compiled program"; exit 1; }
+specs="$specs AnvilClasses=$T/anvil-classes.luau"
 python3 "$here/bundle.py" "$T/all.luau" "$here/classes.luau" $specs
 $L -O2 "$T/all.luau"
 echo "== native, --codegen -O2"

@@ -1,4 +1,4 @@
-roblox-catch.rivet:34:9: warning: `frame` is never read
+roblox-catch.av:34:9: warning: `frame` is never read
   34 |     Ok((frame, extent)) => print("box {extent.X}")
      |         ^^^^^
     help: write `_` in its place

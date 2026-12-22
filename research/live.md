@@ -1,6 +1,6 @@
 # A live server is a black box: every project in the collection for pain 55
 
-Read on 2026-12-15, beside what Rivet has: `rivet errors`, the slow warning, the MicroProfiler names, `rivet profile` and `rivet play`. Pain 55: "A live server is a black box." Its DevForum topics ask to edit a live server ([103025](https://devforum.roblox.com/t/103025)), for colours in the output ([51196](https://devforum.roblox.com/t/51196)), for server memory tools ([2446352](https://devforum.roblox.com/t/2446352)) and how to find memory leaks ([671146](https://devforum.roblox.com/t/671146)) ([pains/new-pains.md](pains/new-pains.md)). The sort of the projects no pain covered puts 23 projects under it: 7 consoles (Centurion twice, once under its old name), 7 debug-draw libraries, 6 analytics libraries and helpers, a permission module and a debug helper. The loggers that pain 8 ran ([cases-errors-threads-classes.md](cases-errors-threads-classes.md#loggers-pain-8)) and the profilers pain 39 ran ([fast-code.md](fast-code.md#profilers-pain-39)) are read again, with the loggers inside Scribe and Lyra and the npm packages for each job.
+Read on 2026-12-15, beside what Anvil has: `anvil errors`, the slow warning, the MicroProfiler names, `anvil profile` and `anvil play`. Pain 55: "A live server is a black box." Its DevForum topics ask to edit a live server ([103025](https://devforum.roblox.com/t/103025)), for colours in the output ([51196](https://devforum.roblox.com/t/51196)), for server memory tools ([2446352](https://devforum.roblox.com/t/2446352)) and how to find memory leaks ([671146](https://devforum.roblox.com/t/671146)) ([pains/new-pains.md](pains/new-pains.md)). The sort of the projects no pain covered puts 23 projects under it: 7 consoles (Centurion twice, once under its old name), 7 debug-draw libraries, 6 analytics libraries and helpers, a permission module and a debug helper. The loggers that pain 8 ran ([cases-errors-threads-classes.md](cases-errors-threads-classes.md#loggers-pain-8)) and the profilers pain 39 ran ([fast-code.md](fast-code.md#profilers-pain-39)) are read again, with the loggers inside Scribe and Lyra and the npm packages for each job.
 
 The answer first:
 
@@ -10,7 +10,7 @@ The answer first:
 - **A script can read only totals of memory.** `Stats:GetTotalMemoryUsageMb()` (6.4 µs) and the Luau heap tag, which read 0.00 MB while `gcinfo()` said 511 KB. The breakdown by category is refused (it needs `InternalTest`). The Developer Console's Luau heap names memory by script, or by `debug.setmemorycategory`, which costs 0.09 µs. 34 projects set it, frameworks and libraries: Knit names each service, Nevermore each event handler. No game does.
 - **Consoles: by hand 0.34 µs a command, Konsole 3.0, Centurion 6.0, Cmdr 16, zyrakia's command 23 and conch's language 98, on Roblox.** Cmdr refuses everyone but in Studio until the game says who may run commands; Konsole and Centurion trust ranks and roles; zyrakia's lets everyone run anything unless the game overrides it. Two games register commands, one of them a vote to pause. Roblox's Developer Console already runs Luau on a live server for the owner and editors.
 - **Debug lines: one `WireframeHandleAdornment` by hand is 0.13 µs a line; the libraries take 0.26 to 3.28 µs.** Two of the eight draw nothing on a server: snarlyzoo's gizmos queue forever (a server never runs a render step), and perceive doesn't load.
-- **Rivet takes three asks:** its `print` and `warn` write structured lines on Roblox, with no change to how Rivet looks; each handler names its memory; `rivet logs` reads a live game's lines grouped by template. A `command` form and debug drawing wait until a game needs them.
+- **Anvil takes three asks:** its `print` and `warn` write structured lines on Roblox, with no change to how Anvil looks; each handler names its memory; `anvil logs` reads a live game's lines grouped by template. A `command` form and debug drawing wait until a game needs them.
 
 How it was measured. The counts come from [scripts/live.py](scripts/live.py), run over the collection's clones (output in `research/out/live.tsv`). It reads code that is not a test, a fixture, a type file or a package folder, and skips lines that are comments. What Roblox gives a script was asked of a real server: [bench/live-roblox.luau](bench/live-roblox.luau), run by [bench/live-roblox.sh](bench/live-roblox.sh) as a Luau execution task three times ([bench/live-roblox.out](bench/live-roblox.out)); costs are the middle of five rounds of 200 lines, then the middle of the three tasks. [bench/live-numbers.luau](bench/live-numbers.luau) checks numbers and braces ([bench/live-numbers.out](bench/live-numbers.out)); [scripts/live_cloud_log.py](scripts/live_cloud_log.py) reads back what a task's own log keeps ([bench/live-cloud-log.out](bench/live-cloud-log.out)). The consoles ([bench/live-commands.luau](bench/live-commands.luau), [bench/live-commands.sh](bench/live-commands.sh), [bench/live-commands.out](bench/live-commands.out)) run off Roblox with Luau 0.750 and as a task each on Roblox; the draw libraries ([bench/live-draw.luau](bench/live-draw.luau), [bench/live-draw.sh](bench/live-draw.sh), [bench/live-draw.out](bench/live-draw.out)) run on Roblox only, since the stand-in has no adornments. Each library runs from its own code at the commit or npm version read. Nothing is saved to the test place. Analytics libraries were read, not run: each writes to the owner's data stores or dashboard, or to another company's service.
 
@@ -57,20 +57,20 @@ Roblox's structured logging takes a template and a table of values: `LogService:
 
 Roblox's page says `Error` logs the line and throws ([LogService.yaml#L91-L97](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/reference/engine/classes/LogService.yaml#L91-L97)); inside `pcall` it only throws. A logger's name can't hold a dot, the server said, and the number of loggers is bounded ([Logger.yaml#L54-L58](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/reference/engine/classes/Logger.yaml#L54-L58)). The log history keeps the last 512 lines.
 
-Where the lines go. The Developer Console shows a server's output only to the owner and to group members who can edit ([developer-console.md#L30](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/studio/developer-console.md#L30)). Open Cloud's server logs give each line its `messageTemplate`, `context`, `loggerFullPath`, and how many were skipped or rate-limited ([openapi.json#L113949-L113973](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/reference/cloud/openapi.json#L113949-L113973)); `rivet errors` reads them today, for stops. A client's logs reach the owner with Warning and Error lines only ([observability.md#L87](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/production/analytics/observability.md#L87)). A Luau execution task's own log keeps only each line's text, type and time ([bench/live-cloud-log.out](bench/live-cloud-log.out)), so `rivet test --roblox` sees text.
+Where the lines go. The Developer Console shows a server's output only to the owner and to group members who can edit ([developer-console.md#L30](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/studio/developer-console.md#L30)). Open Cloud's server logs give each line its `messageTemplate`, `context`, `loggerFullPath`, and how many were skipped or rate-limited ([openapi.json#L113949-L113973](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/reference/cloud/openapi.json#L113949-L113973)); `anvil errors` reads them today, for stops. A client's logs reach the owner with Warning and Error lines only ([observability.md#L87](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/production/analytics/observability.md#L87)). A Luau execution task's own log keeps only each line's text, type and time ([bench/live-cloud-log.out](bench/live-cloud-log.out)), so `anvil test --roblox` sees text.
 
 What each line costs on Roblox, the middle of three tasks:
 
 | A line with four values | µs |
 |---|---|
 | `LogService:Info`, a plain string | 2.13 |
-| `print`, as Rivet writes it today | 2.33 |
-| `warn`, as Rivet writes it today | 2.71 |
+| `print`, as Anvil writes it today | 2.33 |
+| `warn`, as Anvil writes it today | 2.71 |
 | `LogService:Output`, template and values | 3.59 |
 | a `Logger`'s `Warn` | 3.84 |
 | `LogService:Info` | 3.91 |
 | `LogService:Warn` | 4.01 |
-| `pcall(LogService.Warn, ...)`, as Rivet writes a stop | 4.17 |
+| `pcall(LogService.Warn, ...)`, as Anvil writes a stop | 4.17 |
 
 The values cost 1.3 µs a line: a table made and handed to Roblox. A game that writes 100 lines a second pays 0.13 ms a second.
 
@@ -86,7 +86,7 @@ Pain 8 ran 7 loggers on one error line, and none named the line that logged it b
 | syncee, azul's plugin | `LogService:Info(text)`, a print with a level ([Client.luau#L73-L81](https://github.com/anexpia/syncee/blob/6b8fc1e25c0464d85eb074e7afe8df4dbfe597bf/src/Client.luau#L73-L81)) |
 | [Lyra](https://github.com/paradoxum-games/lyra/blob/e8927a9daa7c1be24bbafc600e8ed0bf0befe3e5/src/Log.luau#L127-L150)'s log | a message and a context to a function the game gives; nothing by itself |
 
-Scribe's comment says why a template must not be the message: a message "would mint unbounded cardinality". Rivet's slow warning already writes one template a handler, ``slow: the remote `buy` ran {ms} ms in one go (a frame has 16.7 ms)``, and a stop writes `{stop}\n{more}`.
+Scribe's comment says why a template must not be the message: a message "would mint unbounded cardinality". Anvil's slow warning already writes one template a handler, ``slow: the remote `buy` ran {ms} ms in one go (a frame has 16.7 ms)``, and a stop writes `{stop}\n{more}`.
 
 ## Memory
 
@@ -98,7 +98,7 @@ Scribe's comment says why a template must not be the message: a message "would m
 | `Stats:GetMemoryCategoryNames()`, `GetMemoryUsageMbAllCategories()` | refused: "lacking capability InternalTest" | |
 | `debug.setmemorycategory(name)` and `debug.resetmemorycategory()` | allowed; the task's category before was `=TaskScript` | 0.09 |
 
-A script can't see where its memory went. The Developer Console can: its Luau heap snapshots show memory by category, and a category is the script's name unless `debug.setmemorycategory` names it ([memory-usage.md#L206](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/studio/optimization/memory-usage.md#L206)). 34 projects name it. Knit names each service's init and start ([KnitServer.luau#L436](https://github.com/Sleitnick/Knit/blob/bb1ecf3dea69ca89147b9abe802a8c14399cb5e5/src/KnitServer.luau#L436)); Nevermore keeps a thread for each category and runs each event handler in its own ([EventHandlerUtils.lua#L29-L35](https://github.com/Quenty/NevermoreEngine/blob/3e652188c5edb92311bbf2147d1b4fccfc26c317/src/signal/src/Shared/EventHandlerUtils.lua#L29-L35)). A Rivet game's code is the few scripts Rivet writes, so their names say little about which handler holds memory.
+A script can't see where its memory went. The Developer Console can: its Luau heap snapshots show memory by category, and a category is the script's name unless `debug.setmemorycategory` names it ([memory-usage.md#L206](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/studio/optimization/memory-usage.md#L206)). 34 projects name it. Knit names each service's init and start ([KnitServer.luau#L436](https://github.com/Sleitnick/Knit/blob/bb1ecf3dea69ca89147b9abe802a8c14399cb5e5/src/KnitServer.luau#L436)); Nevermore keeps a thread for each category and runs each event handler in its own ([EventHandlerUtils.lua#L29-L35](https://github.com/Quenty/NevermoreEngine/blob/3e652188c5edb92311bbf2147d1b4fccfc26c317/src/signal/src/Shared/EventHandlerUtils.lua#L29-L35)). An Anvil game's code is the few scripts Anvil writes, so their names say little about which handler holds memory.
 
 rbx-gc-tracker (npm; Arseny Kapoulkine's tracker, under its BSD0 header) calls a function when an object it tracks has been collected, so a game can tell which never are. The other memory reads in the collection are totals printed by hand.
 
@@ -155,19 +155,19 @@ Only one game sends analytics events, two calls. No game uses a log service; Zom
 
 ## Profilers and inspectors
 
-Read again from pain 39 ([fast-code.md](fast-code.md#profilers-pain-39)): timing a system on Roblox costs 0.09 µs with `debug.profilebegin`, 0.10 with tracy-luau, 0.84 with Lori, 1.8 to 2.7 with jabby, ebba and gorp, which show worlds and systems in a window. Rivet times every handler that can't wait at the first price, names it in the MicroProfiler, warns of a slow one, and `rivet profile` reads a Script Profiler export in Rivet's names. @rbxts/corepackages-console is types for Roblox's own console, not a console.
+Read again from pain 39 ([fast-code.md](fast-code.md#profilers-pain-39)): timing a system on Roblox costs 0.09 µs with `debug.profilebegin`, 0.10 with tracy-luau, 0.84 with Lori, 1.8 to 2.7 with jabby, ebba and gorp, which show worlds and systems in a window. Anvil times every handler that can't wait at the first price, names it in the MicroProfiler, warns of a slow one, and `anvil profile` reads a Script Profiler export in Anvil's names. @rbxts/corepackages-console is types for Roblox's own console, not a console.
 
-## What Rivet takes
+## What Anvil takes
 
-**1. On Roblox, `print` and `warn` of a string with values write a structured line.** No change to how Rivet looks, and the same text. The Error Report counts warnings too, by their text, so today `could not buy sword` and `could not buy shield` are two entries; a structured warning is counted by its template, once ([decisions.md](../decisions.md), the entry of 2026-12-14 on stops). `rivet errors` and `rivet logs` then get the values. The game's code:
+**1. On Roblox, `print` and `warn` of a string with values write a structured line.** No change to how Anvil looks, and the same text. The Error Report counts warnings too, by their text, so today `could not buy sword` and `could not buy shield` are two entries; a structured warning is counted by its template, once ([decisions.md](../decisions.md), the entry of 2026-12-14 on stops). `anvil errors` and `anvil logs` then get the values. The game's code:
 
-```rivet
+```anvil
 fn refuse(item: string, coins: int, price: int) {
     warn("could not buy {item}: {coins} coins, needs {price}")
 }
 ```
 
-The Luau Rivet writes today:
+The Luau Anvil writes today:
 
 ```lua
 warn(`could not buy {item}: {coins} coins, needs {price}`)
@@ -183,9 +183,9 @@ LogService:Warn("could not buy {item}: {coins} coins, needs {price}", {
 })
 ```
 
-`print` writes `LogService:Output`. A value goes in as it is when it is a string or a number, which Roblox writes as Luau does; anything else, a boolean too, goes in as the text Rivet shows for it, so a list still reads `[1, 2]`. A key is the value as written between the braces, `{player.Name}` or `{coins * 2}`, which Roblox takes. A `\{` in Rivet is `{{` in the template. Off Roblox, where the stand-in has no `LogService:Warn`, Rivet's runtime fills the template in itself, so `rivet test`, the stand-in and every `.out` print what they print now. It costs 1.3 µs a line on Roblox; Rivet's games hold 4 `print`s and no `warn`.
+`print` writes `LogService:Output`. A value goes in as it is when it is a string or a number, which Roblox writes as Luau does; anything else, a boolean too, goes in as the text Anvil shows for it, so a list still reads `[1, 2]`. A key is the value as written between the braces, `{player.Name}` or `{coins * 2}`, which Roblox takes. A `\{` in Anvil is `{{` in the template. Off Roblox, where the stand-in has no `LogService:Warn`, Anvil's runtime fills the template in itself, so `anvil test`, the stand-in and every `.out` print what they print now. It costs 1.3 µs a line on Roblox; Anvil's games hold 4 `print`s and no `warn`.
 
-**2. Each handler names its memory.** Where `rivet_thread` runs a handler, it sets the memory category to the name it already gives the MicroProfiler and the slow warning, and resets it after. `setcategory` and `resetcategory` are `debug.setmemorycategory` and `debug.resetmemorycategory`, which Luau off Roblox doesn't have:
+**2. Each handler names its memory.** Where `anvil_thread` runs a handler, it sets the memory category to the name it already gives the MicroProfiler and the slow warning, and resets it after. `setcategory` and `resetcategory` are `debug.setmemorycategory` and `debug.resetmemorycategory`, which Luau off Roblox doesn't have:
 
 ```lua
 local ok, message = xpcall(f, trace, ...)
@@ -205,14 +205,14 @@ if setcategory then
 end
 ```
 
-A snapshot of the Luau heap in the Developer Console then shows each handler by that name, such as ``remote `buy` ``, beside what it allocated. It costs 0.09 µs a run, beside the 0.22 µs Rivet's `on` already costs over a plain connection.
+A snapshot of the Luau heap in the Developer Console then shows each handler by that name, such as ``remote `buy` ``, beside what it allocated. It costs 0.09 µs a run, beside the 0.22 µs Anvil's `on` already costs over a plain connection.
 
-**3. `rivet logs <game>`: the live servers' and clients' lines, grouped by template.** `rivet errors` already reads Open Cloud's logs for the versions published from here, and stops only. `rivet logs` reads every line, groups them by template with a count, shows the latest values, and names the Rivet line each template comes from, from the build's map:
+**3. `anvil logs <game>`: the live servers' and clients' lines, grouped by template.** `anvil errors` already reads Open Cloud's logs for the versions published from here, and stops only. `anvil logs` reads every line, groups them by template with a count, shows the latest values, and names the Anvil line each template comes from, from the build's map:
 
 ```text
-warning   41  could not buy {item}: {coins} coins, needs {price}     shop.rivet:18
+warning   41  could not buy {item}: {coins} coins, needs {price}     shop.av:18
               last: item = "sword", coins = 5, price = 9
-print      3  round {n} starts                                       main.rivet:40
+print      3  round {n} starts                                       main.av:40
               last: n = 7
 ```
 
@@ -220,14 +220,14 @@ Skipped and rate-limited counts, which the log gives, are shown when not zero. A
 
 ## What waits
 
-- **A `command` form.** Only two games register commands, and Roblox's Developer Console already runs Luau with a script's rights on a live server for the owner and editors ([developer-console.md#L61](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/studio/developer-console.md#L61)). When a game has admins, the measures say: arguments parsed by Rivet's own types, a `TextChatCommand` that fires on the server ([TextChatCommand.yaml#L214-L224](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/reference/engine/classes/TextChatCommand.yaml#L214-L224)), and nobody but the owner in a live game until the game names admins; Cmdr, stricter, runs nothing there until the game decides.
-- **Debug drawing.** No game of Rivet's draws debug lines, and one game in the collection does. When one does, Rivet's framework draws on one `WireframeHandleAdornment`, at 0.13 µs a line, off unless switched on.
+- **A `command` form.** Only two games register commands, and Roblox's Developer Console already runs Luau with a script's rights on a live server for the owner and editors ([developer-console.md#L61](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/studio/developer-console.md#L61)). When a game has admins, the measures say: arguments parsed by Anvil's own types, a `TextChatCommand` that fires on the server ([TextChatCommand.yaml#L214-L224](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/reference/engine/classes/TextChatCommand.yaml#L214-L224)), and nobody but the owner in a live game until the game names admins; Cmdr, stricter, runs nothing there until the game decides.
+- **Debug drawing.** No game of Anvil's draws debug lines, and one game in the collection does. When one does, Anvil's framework draws on one `WireframeHandleAdornment`, at 0.13 µs a line, off unless switched on.
 
 ## What stays
 
-- **No colours in the output** (DevForum 51196). Rivet sets only a line's type, print or warning.
-- **No live editing of a server** (DevForum 103025). `rivet dev` puts each build in the place open in Studio; a live server takes a published version, and `rivet publish --restart` moves players to it.
-- **No log levels.** Rivet has `print` and `warn`; a line that should not show on a live server is an `if`, which pain 8 priced at 0.02 µs.
+- **No colours in the output** (DevForum 51196). Anvil sets only a line's type, print or warning.
+- **No live editing of a server** (DevForum 103025). `anvil dev` puts each build in the place open in Studio; a live server takes a published version, and `anvil publish --restart` moves players to it.
+- **No log levels.** Anvil has `print` and `warn`; a line that should not show on a live server is an `if`, which pain 8 priced at 0.02 µs.
 
 ## Read, not counted as answers
 
@@ -283,6 +283,6 @@ Centurion and conch are the consoles kept up with tests that CI runs, and Centur
 ## So
 
 - **The black box is mostly a reading problem.** Games print plenty; what they lack is a way to read a live server's lines, grouped, with values. Roblox now gives that through structured logging and Open Cloud's logs, and the collection hasn't caught up: 4 projects, and only Scribe uses a template as Roblox means it.
-- **Rivet can take it whole without a new form:** its `print` and `warn` become structured lines on Roblox for 1.3 µs, and `rivet logs` reads them back by template and Rivet line.
-- **Memory is the Developer Console's job;** Rivet's part is to name each handler's memory there, at 0.09 µs a run, as Knit and Nevermore do.
+- **Anvil can take it whole without a new form:** its `print` and `warn` become structured lines on Roblox for 1.3 µs, and `anvil logs` reads them back by template and Anvil line.
+- **Memory is the Developer Console's job;** Anvil's part is to name each handler's memory there, at 0.09 µs a run, as Knit and Nevermore do.
 - **Consoles and debug drawing wait for a game.** When they come, the measures say: a console's cost doesn't matter, who may run it does, and the default is the owner alone; a debug line is one adornment's `AddLine`.

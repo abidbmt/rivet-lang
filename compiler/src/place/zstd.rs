@@ -1,7 +1,7 @@
 //! Zstandard decompression, as RFC 8878 describes it
 //! (<https://www.rfc-editor.org/rfc/rfc8878>). Roblox Studio saves a place's
 //! chunks with it (a test place saved by Studio 0.750, downloaded 2026-12-14:
-//! every chunk but `END`). Only decompression: Rivet writes LZ4.
+//! every chunk but `END`). Only decompression: Anvil writes LZ4.
 //!
 //! Section numbers below are the RFC's.
 

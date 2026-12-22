@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from overload-field.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from overload-field.av at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 174 7 175 8 176 9 179 12 180 13 190 14 193 0", {"overload-field.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 174 7 175 8 176 9 179 12 180 13 190 14 193 0", {"overload-field.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -176,7 +176,7 @@ local function light(part, lamp: {any})
 	part.Transparency = lamp.level / 10
 end
 
-workspace.ChildAdded:Connect(rivet_thread("`on` at overload-field.rivet:12", function(child)
+workspace.ChildAdded:Connect(anvil_thread("`on` at overload-field.av:12", function(child)
 	local part = child
 
 	if not part:IsA("BasePart") then

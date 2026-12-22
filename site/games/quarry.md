@@ -3,7 +3,7 @@
 An open quarry in the afternoon sun. Strike rocks for ore, sell it at a cart, buy better picks, and pay together to open the gates to deeper zones. Rocks, gates and carts are tagged parts whose attributes are typed fields.
 
 ## beside: A tagged part's attributes, typed
-rivet: quarry.rivet "pub fn paint(rock: Rock)"
+anvil: quarry.av "pub fn paint(rock: Rock)"
 
 `tag struct Rock: BasePart` names the tag and its attributes: `rock.ore` reads an `Ore`, `rock.hits` an `int`, and a part tagged by hand in Studio with an attribute missing or of the wrong type gets the default. By hand, each attribute is a string name and a value of any type.
 
@@ -31,7 +31,7 @@ end
 ```
 
 ## beside: A rock that grows back, unless it is gone
-rivet: quarry.rivet "pub fn regrow(rock: Rock)"
+anvil: quarry.av "pub fn regrow(rock: Rock)"
 
 `until rock` cancels the timer if the rock is destroyed first. By hand, the timer runs on and writes to a part that is gone.
 
@@ -54,16 +54,16 @@ end
 ```
 
 ## slip: A typo in an attribute
-quarry.rivet: `    rock.Transparency = if rock.hits > 0 { 0 } else { 0.8 }` → `    rock.Transparency = if rock.hit > 0 { 0 } else { 0.8 }`
+quarry.av: `    rock.Transparency = if rock.hits > 0 { 0 } else { 0.8 }` → `    rock.Transparency = if rock.hit > 0 { 0 } else { 0.8 }`
 
 In Luau, `GetAttribute("hit")` is `nil`, and `nil > 0` stops every rock's painting.
 
 ## slip: An ore written as a string
-quarry.rivet: `Rock.add(part, ore: ore, hits: ore.toughness(), zone: zone, behind: behind)` → `Rock.add(part, ore: "Iorn", hits: ore.toughness(), zone: zone, behind: behind)`
+quarry.av: `Rock.add(part, ore: ore, hits: ore.toughness(), zone: zone, behind: behind)` → `Rock.add(part, ore: "Iorn", hits: ore.toughness(), zone: zone, behind: behind)`
 
 In Luau, the attribute holds "Iorn", and the rock is painted and priced as something no one checks.
 
 ## slip: A gate that may not be there
-quarry.rivet: `    let gate = rock.behind ?? return nil` → `    let gate = rock.behind`
+quarry.av: `    let gate = rock.behind ?? return nil` → `    let gate = rock.behind`
 
 In Luau, a rock in the open quarry has no gate, and `gate.paid` stops the strike.

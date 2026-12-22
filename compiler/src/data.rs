@@ -1,4 +1,4 @@
-//! `rivet data`: a player's saved struct, read and changed from the command
+//! `anvil data`: a player's saved struct, read and changed from the command
 //! line, as the game keeps it.
 //!
 //! The data store is read and written by a Luau execution task on a server of
@@ -6,8 +6,8 @@
 //! server holds on a player who is in the game (`runtime.rs` SAVED), in the
 //! same `UpdateAsync` that writes, so a change never lands under a server that
 //! would save over it. It needs only the key's Luau execution scope, which
-//! `rivet test --roblox` needs too. What comes back is JSON as the game's
-//! codec keeps it, shown here as Rivet writes the value; a change is a Rivet
+//! `anvil test --roblox` needs too. What comes back is JSON as the game's
+//! codec keeps it, shown here as Anvil writes the value; a change is an Anvil
 //! value, checked against the field's type before anything is sent.
 //!
 //! API reference, read 2026-12-15:
@@ -25,7 +25,7 @@ use crate::types::{Ty, TypeId};
 /// still held: the same as a join's (`runtime.rs` SAVED, `STALE`).
 const STALE: u32 = 180;
 
-/// `rivet data <project> <place id> <struct> <user id> [<field> = <value>]`,
+/// `anvil data <project> <place id> <struct> <user id> [<field> = <value>]`,
 /// with `studio` the saves Studio's playtests keep, under the scope
 /// "studio" (`runtime.rs` SAVED).
 pub fn data(
@@ -57,7 +57,7 @@ pub fn data(
     );
     let said = crate::cloud::luau_task(universe, place, &script)?;
     let answer = said
-        .rsplit_once("--rivet-data--")
+        .rsplit_once("--anvil-data--")
         .map(|(_, a)| a.trim())
         .ok_or_else(|| format!("the task gave no answer; it printed:\n{said}"))?;
     let answer = Json::parse(answer).map_err(|e| format!("the task's answer: {e}"))?;
@@ -150,7 +150,7 @@ pub fn parse_change(p: &Program, saved: usize, text: &str) -> Result<Change, Str
     Ok(change)
 }
 
-/// A Rivet value written out, as the game's codec keeps a value of type
+/// An Anvil value written out, as the game's codec keeps a value of type
 /// `ty` (`runtime.rs` CODEC): JSON, with a case by its name and a Vector3 as
 /// three numbers.
 fn value_json(p: &Program, tree: &Tree, e: u32, ty: TypeId) -> Result<Json, String> {
@@ -299,7 +299,7 @@ fn value_json(p: &Program, tree: &Tree, e: u32, ty: TypeId) -> Result<Json, Stri
             let want = match name {
                 "Vector3" | "Color3" => 3,
                 "CFrame" => 3,
-                _ => return Err(format!("`rivet data` can't write a `{name}` yet")),
+                _ => return Err(format!("`anvil data` can't write a `{name}` yet")),
             };
             let ExprKind::Call(callee, args) = kind else {
                 return Err(format!("this is not `{name}(...)`"));
@@ -320,7 +320,7 @@ fn value_json(p: &Program, tree: &Tree, e: u32, ty: TypeId) -> Result<Json, Stri
             }
         }
         _ => Err(format!(
-            "`rivet data` can't write a `{}` yet",
+            "`anvil data` can't write a `{}` yet",
             p.types.name(ty)
         )),
     }
@@ -328,7 +328,7 @@ fn value_json(p: &Program, tree: &Tree, e: u32, ty: TypeId) -> Result<Json, Stri
 
 /// The task: reads the player's save, or changes it in one `UpdateAsync`
 /// that leaves it alone while a server holds it. Prints its answer last,
-/// after `--rivet-data--`.
+/// after `--anvil-data--`.
 fn task_script(store: &str, user: u64, change: Option<&Change>, studio: bool) -> String {
     let change = match change {
         None => "nil".to_string(),
@@ -361,7 +361,7 @@ local function stamp(info)
 end
 local function held(info)
 	return info ~= nil
-		and info:GetMetadata().rivet_lock ~= nil
+		and info:GetMetadata().anvil_lock ~= nil
 		and DateTime.now().UnixTimestampMillis - info.UpdatedTime < {STALE} * 1000
 end
 local answer
@@ -394,12 +394,12 @@ else
 	end
 	answer = {{ value = written, saved = stamp(info), held = open }}
 end
-print("--rivet-data--" .. HttpService:JSONEncode(answer))
+print("--anvil-data--" .. HttpService:JSONEncode(answer))
 "#
     )
 }
 
-/// What the task said, as Rivet writes the save: the struct with one field a
+/// What the task said, as Anvil writes the save: the struct with one field a
 /// line, and a line on whether a server holds it.
 pub fn show(
     p: &Program,
@@ -453,7 +453,7 @@ pub fn show(
         let shown = match raw {
             None if !p.types.is_optional(*ty) => "-- not saved: the game gives its default".into(),
             None => "nil".into(),
-            Some(raw) => match rivet_value(p, raw, *ty) {
+            Some(raw) => match anvil_value(p, raw, *ty) {
                 Some(v) => v,
                 None => format!(
                     "{}  -- not a `{}`: the game gives its default",
@@ -473,9 +473,9 @@ pub fn show(
     out
 }
 
-/// A value the codec keeps, as Rivet writes it; `None` when it doesn't fit
-/// the type, as the game's `rivet_decode` would find.
-fn rivet_value(p: &Program, raw: &Json, ty: TypeId) -> Option<String> {
+/// A value the codec keeps, as Anvil writes it; `None` when it doesn't fit
+/// the type, as the game's `anvil_decode` would find.
+fn anvil_value(p: &Program, raw: &Json, ty: TypeId) -> Option<String> {
     let api = crate::roblox::api();
     let numbers = |n: usize| -> Option<Vec<String>> {
         let items = raw.arr();
@@ -489,7 +489,7 @@ fn rivet_value(p: &Program, raw: &Json, ty: TypeId) -> Option<String> {
     match p.types.get(ty) {
         Ty::Optional(inner) => match raw {
             Json::Null => Some("nil".into()),
-            _ => rivet_value(p, raw, *inner),
+            _ => anvil_value(p, raw, *inner),
         },
         Ty::Int => raw
             .num()
@@ -518,7 +518,7 @@ fn rivet_value(p: &Program, raw: &Json, ty: TypeId) -> Option<String> {
                 return None;
             };
             let items: Option<Vec<String>> =
-                items.iter().map(|i| rivet_value(p, i, *item)).collect();
+                items.iter().map(|i| anvil_value(p, i, *item)).collect();
             Some(format!("[{}]", items?.join(", ")))
         }
         Ty::Map(k, v) => {
@@ -532,11 +532,11 @@ fn rivet_value(p: &Program, raw: &Json, ty: TypeId) -> Option<String> {
             let mut out = Vec::new();
             for (key, value) in pairs {
                 let key = match p.types.get(*k) {
-                    Ty::OwnEnum(..) => rivet_value(p, &Json::Str(key.clone()), *k)?,
-                    Ty::String => rivet_value(p, &Json::Str(key.clone()), *k)?,
-                    _ => rivet_value(p, &Json::Num(key.clone()), *k)?,
+                    Ty::OwnEnum(..) => anvil_value(p, &Json::Str(key.clone()), *k)?,
+                    Ty::String => anvil_value(p, &Json::Str(key.clone()), *k)?,
+                    _ => anvil_value(p, &Json::Num(key.clone()), *k)?,
                 };
-                out.push(format!("{key}: {}", rivet_value(p, value, *v)?));
+                out.push(format!("{key}: {}", anvil_value(p, value, *v)?));
             }
             Some(format!("[{}]", out.join(", ")))
         }
@@ -544,8 +544,8 @@ fn rivet_value(p: &Program, raw: &Json, ty: TypeId) -> Option<String> {
         // set to true, and a list its items.
         Ty::Set(item) => {
             let key = |k: &str| match p.types.get(*item) {
-                Ty::Int => rivet_value(p, &Json::Num(k.to_string()), *item),
-                _ => rivet_value(p, &Json::Str(k.to_string()), *item),
+                Ty::Int => anvil_value(p, &Json::Num(k.to_string()), *item),
+                _ => anvil_value(p, &Json::Str(k.to_string()), *item),
             };
             let mut out = Vec::new();
             match raw {
@@ -554,13 +554,13 @@ fn rivet_value(p: &Program, raw: &Json, ty: TypeId) -> Option<String> {
                         match v {
                             Json::Bool(true) => out.push(key(k)?),
                             Json::Bool(false) => {}
-                            v => out.push(rivet_value(p, v, *item)?),
+                            v => out.push(anvil_value(p, v, *item)?),
                         }
                     }
                 }
                 Json::Arr(items) => {
                     for v in items {
-                        out.push(rivet_value(p, v, *item)?);
+                        out.push(anvil_value(p, v, *item)?);
                     }
                 }
                 _ => return None,
@@ -578,7 +578,7 @@ fn rivet_value(p: &Program, raw: &Json, ty: TypeId) -> Option<String> {
                     v = raw.get(&old);
                 }
                 if let Some(v) = v {
-                    out.push(format!("{name}: {}", rivet_value(p, v, *fty)?));
+                    out.push(format!("{name}: {}", anvil_value(p, v, *fty)?));
                 }
             }
             Some(format!("{}({})", def.name, out.join(", ")))
@@ -618,7 +618,7 @@ mod tests {
     use super::*;
 
     fn program(text: &str) -> Program {
-        let file = crate::source::SourceFile::new("data.rivet", text);
+        let file = crate::source::SourceFile::new("data.av", text);
         crate::deep(|| crate::typed_program(&file).unwrap())
     }
 
@@ -644,7 +644,7 @@ saved struct Garden {
 "#;
 
     #[test]
-    fn shows_a_save_as_rivet() {
+    fn shows_a_save_as_anvil() {
         let p = program(GARDEN);
         let saved = saved_struct(&p, "Garden").unwrap();
         let answer = Json::parse(

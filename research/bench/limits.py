@@ -6,7 +6,7 @@
     ROBLOX=1 python3 research/bench/limits.py > research/bench/limits.out   # and the Luau cases on Roblox
 
 Seven shapes of code, each written as each language writes it: in Luau by hand, in roblox-ts, in Alloy
-and in Rivet. Five pass one of Luau 0.750's limits (BytecodeBuilder.h: 200 locals, 200 upvalues, 255
+and in Anvil. Five pass one of Luau 0.750's limits (BytecodeBuilder.h: 200 locals, 200 upvalues, 255
 registers; Parser.cpp: a recursion depth of 1,000), and two come near one but compile on Roblox since
 Luau 0.743, which stopped counting a local after its last use and a local that holds a constant:
 
@@ -18,7 +18,7 @@ Luau 0.743, which stopped counting a local after its last use and a local that h
   F  250 locals in one function, each read once, right after it is made
   G  250 top-level locals that hold constants, each read at the end
 
-Each tool's own check runs first: luau-lsp `analyze` for Luau, `rbxtsc`, `alloy flux`, `rivet build`.
+Each tool's own check runs first: luau-lsp `analyze` for Luau, `rbxtsc`, `alloy flux`, `anvil build`.
 Then the Luau each tool wrote goes through `luau-compile` 0.750 at -O1 -g1, which answered as Roblox
 did for every Luau case (ROBLOX=1 runs them there too, each as a Luau execution task on the test
 place, where nothing is saved). Every tool runs with no network.
@@ -34,12 +34,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 TOOLS = os.environ.get("TOOLS", "/tmp/rc/tools")
 BUILD = os.environ.get("BUILD", "/tmp/rc/build")
-WORK = os.environ.get("WORK", "/tmp/rivet-bench/limits")
+WORK = os.environ.get("WORK", "/tmp/anvil-bench/limits")
 LUAU_LSP = os.path.join(TOOLS, "luau-lsp", "luau-lsp")
 DEFS = os.path.join(TOOLS, "defs", "globalTypes.d.luau")
 ALLOY = os.path.join(BUILD, "alloy", "release", "alloy")
-RIVET = os.path.join(ROOT, "compiler", "target", "release", "rivet")
-LUAU_HOME = os.environ.get("RIVET_LUAU_HOME", os.path.expanduser("~/.cache/rivet-luau"))
+ANVIL = os.path.join(ROOT, "compiler", "target", "release", "anvil")
+LUAU_HOME = os.environ.get("ANVIL_LUAU_HOME", os.path.expanduser("~/.cache/anvil-luau"))
 LUAU_VERSION = open(os.path.join(ROOT, "tools", "luau-version")).read().strip()
 LUAU_COMPILE = os.path.join(LUAU_HOME, LUAU_VERSION, "build", "luau-compile")
 ROBLOX = os.environ.get("ROBLOX") == "1"
@@ -139,7 +139,7 @@ def alloy(case):
         return "".join(f"local K{i} = {i}\n" for i in range(N)) + f"print({plus(f'K{i}' for i in range(N))})\n"
 
 
-def rivet(case):
+def anvil(case):
     v = [f"v{i}" for i in range(N)]
     if case == "A":
         return "".join(f"let v{i} = os.clock() + {i}\n" for i in range(N)) + f"\nprint({plus(v)})\n"
@@ -242,13 +242,13 @@ def alloy_forms(cases):
     return out
 
 
-def rivet_forms(cases):
+def anvil_forms(cases):
     out = {}
     for case in cases:
-        root = os.path.join(WORK, "rivet", case)
+        root = os.path.join(WORK, "anvil", case)
         os.makedirs(root)
-        open(os.path.join(root, "main.rivet"), "w").write(rivet(case))
-        _, said = run([RIVET, "build", "."], root)
+        open(os.path.join(root, "main.av"), "w").write(anvil(case))
+        _, said = run([ANVIL, "build", "."], root)
         errors = [l for l in said.splitlines() if ": error: " in l]
         tool = f"{len(errors)} errors, first: {first(errors)}" if errors else "nothing"
         built = os.path.join(root, "build", "luau", "main.luau")
@@ -279,7 +279,7 @@ def main():
         ("Luau by hand (luau-lsp 1.71.0)", luau_forms),
         ("roblox-ts 3.0.0", ts_forms),
         ("Alloy 0.3.0-rc.2 at 3e4db56", alloy_forms),
-        ("Rivet", rivet_forms),
+        ("Anvil", anvil_forms),
     ]
     hand = {}
     for name, make in forms:

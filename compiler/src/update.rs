@@ -1,6 +1,6 @@
-//! `rivet update`: the newest build of rivet, luau and the VS Code extension,
+//! `anvil update`: the newest build of anvil, luau and the VS Code extension,
 //! from the release "latest" that CI makes on every merge to main, installed
-//! by that build's own `rivet setup`.
+//! by that build's own `anvil setup`.
 
 use std::path::Path;
 use std::process::Command;
@@ -10,9 +10,9 @@ use crate::version;
 
 const REPO: &str = "abidbmt/rivet-lang";
 
-/// Where GitHub's API is: `$RIVET_GITHUB`, or GitHub's own address.
+/// Where GitHub's API is: `$ANVIL_GITHUB`, or GitHub's own address.
 fn base() -> String {
-    std::env::var("RIVET_GITHUB")
+    std::env::var("ANVIL_GITHUB")
         .ok()
         .filter(|b| !b.is_empty())
         .unwrap_or_else(|| "https://api.github.com".into())
@@ -22,11 +22,11 @@ fn base() -> String {
 
 /// The release's file for this system.
 fn asset_name() -> String {
-    format!("rivet-{}.zip", std::env::consts::OS)
+    format!("anvil-{}.zip", std::env::consts::OS)
 }
 
 /// A GitHub login, if there is one: `$GITHUB_TOKEN` or `$GH_TOKEN`, then the
-/// GitHub CLI's. Rivet's releases are public, so none is needed; with one,
+/// GitHub CLI's. Anvil's releases are public, so none is needed; with one,
 /// GitHub allows more requests an hour.
 fn token() -> Option<String> {
     for var in ["GITHUB_TOKEN", "GH_TOKEN"] {
@@ -41,11 +41,11 @@ fn token() -> Option<String> {
     (out.status.success() && !t.is_empty()).then_some(t)
 }
 
-/// `rivet update`: says so and does nothing when this rivet is the newest.
+/// `anvil update`: says so and does nothing when this anvil is the newest.
 pub fn update() -> Result<String, String> {
     let auth = token().map(|t| format!("Bearer {t}"));
     let with_auth = |accept: &'static str| {
-        let mut h = vec![("Accept", accept), ("User-Agent", "rivet")];
+        let mut h = vec![("Accept", accept), ("User-Agent", "anvil")];
         if let Some(a) = &auth {
             h.push(("Authorization", a.as_str()));
         }
@@ -75,7 +75,7 @@ pub fn update() -> Result<String, String> {
         && have >= newest
     {
         return Ok(format!(
-            "rivet {} is the newest release\n",
+            "anvil {} is the newest release\n",
             version::RELEASE.unwrap_or_default()
         ));
     }
@@ -87,14 +87,14 @@ pub fn update() -> Result<String, String> {
         .iter()
         .find(|a| a.get_str("name") == Some(name.as_str()))
         .ok_or_else(|| {
-            format!("release {newest_text} has no {name}, so build rivet from the repository")
+            format!("release {newest_text} has no {name}, so build anvil from the repository")
         })?;
     let id = asset
         .get("id")
         .and_then(|i| i.num())
         .ok_or("the release's file has no id")? as u64;
 
-    let dir = std::env::temp_dir().join(format!("rivet-update-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("anvil-update-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let zip = dir.join(&name);
@@ -106,18 +106,18 @@ pub fn update() -> Result<String, String> {
     let bytes = std::fs::read(&zip).map_err(|e| format!("{}: {e}", zip.display()))?;
     let unzipped = dir.join("build");
     crate::packages::unpack(&bytes, &unzipped).map_err(|e| format!("{name}: {e}"))?;
-    let new = unzipped.join(format!("rivet{}", std::env::consts::EXE_SUFFIX));
+    let new = unzipped.join(format!("anvil{}", std::env::consts::EXE_SUFFIX));
     if !new.is_file() {
-        return Err(format!("{name} holds no rivet"));
+        return Err(format!("{name} holds no anvil"));
     }
     executable(&new);
     executable(&unzipped.join(format!("luau{}", std::env::consts::EXE_SUFFIX)));
 
     match version::RELEASE {
-        Some(have) => println!("downloaded rivet {newest_text} (this is {have})"),
-        None => println!("downloaded rivet {newest_text}"),
+        Some(have) => println!("downloaded anvil {newest_text} (this is {have})"),
+        None => println!("downloaded anvil {newest_text}"),
     }
-    // The new rivet installs itself, so what setup does is always the newest.
+    // The new anvil installs itself, so what setup does is always the newest.
     let status = Command::new(&new)
         .arg("setup")
         .status()
@@ -126,7 +126,7 @@ pub fn update() -> Result<String, String> {
     if status.success() {
         Ok(String::new())
     } else {
-        Err("the new rivet's setup failed".to_string())
+        Err("the new anvil's setup failed".to_string())
     }
 }
 

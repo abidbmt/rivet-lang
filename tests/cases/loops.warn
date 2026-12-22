@@ -1,4 +1,4 @@
-loops.rivet:48:10: warning: this loop never runs: `1..0` counts up, and starts past its end
+loops.av:48:10: warning: this loop never runs: `1..0` counts up, and starts past its end
   48 | for _ in 1..0 {
      |          ^^^^
     help: a range counts up from its first end: write the smaller one first

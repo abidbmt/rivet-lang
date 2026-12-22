@@ -1,6 +1,6 @@
 --!stand-in stand-in-lives.luau
 -- Pain 45: every library in the collection that ties a game's work to one life of a character, on
--- one job, beside three ways by hand and Rivet. A life's work is what a game gives a character: a
+-- one job, beside three ways by hand and Anvil. A life's work is what a game gives a character: a
 -- regen each frame (RunService.Heartbeat), a handler for a touch on its root (the root's Hit
 -- event), and a shield after a second (task.delay). Each version wires them as its README or docs
 -- do, and ends them when it ends the life.
@@ -31,9 +31,9 @@ end
 
 -- A life's work: three things that run while it lives, each counted against the life.
 local function work(character)
-	local life = rivet_bench.life_of(character)
+	local life = anvil_bench.life_of(character)
 	local function ran()
-		rivet_bench.ran(life)
+		anvil_bench.ran(life)
 	end
 	local hit = character:FindFirstChild("HumanoidRootPart"):FindFirstChild("Hit")
 	return RunService.Heartbeat:Connect(ran), hit.Event:Connect(ran), task.delay(1, ran)
@@ -313,11 +313,11 @@ add("player-hooks: CharacterAdded", function()
 	end)
 end)
 
-add("Rivet: Lifetime(within: body) ended on Died", function()
-	local rivet = require(Packages.Game["rivet-program"])
+add("Anvil: Lifetime(within: body) ended on Died", function()
+	local anvil = require(Packages.Game["anvil-program"])
 	Players.PlayerAdded:Connect(function(player)
-		rivet.track(player, function(body)
-			rivet_bench.ran(rivet_bench.life_of(body))
+		anvil.track(player, function(body)
+			anvil_bench.ran(anvil_bench.life_of(body))
 		end)
 	end)
 end)
@@ -373,41 +373,41 @@ end
 
 -- Three lives of one player, and where each run of their work fell.
 local function behaviour(name: string, start: () -> (), label: string)
-	rivet_bench.fresh()
+	anvil_bench.fresh()
 	table.clear(errors)
 	local ok, err = pcall(start)
 	if not ok then
 		print(`{label} | {name} | stops at its start: {err}`)
 		return
 	end
-	rivet_bench.settle()
-	local player = rivet_bench.join("Ana", 1)
-	rivet_bench.settle()
-	local first = rivet_bench.spawn(player)
-	rivet_bench.pass(0.5)
-	rivet_bench.touch(first)
-	rivet_bench.settle()
+	anvil_bench.settle()
+	local player = anvil_bench.join("Ana", 1)
+	anvil_bench.settle()
+	local first = anvil_bench.spawn(player)
+	anvil_bench.pass(0.5)
+	anvil_bench.touch(first)
+	anvil_bench.settle()
 	if __standin then
-		rivet_bench.die(player)
-		rivet_bench.pass(0.5)
-		rivet_bench.touch(first)
-		rivet_bench.pass(rivet_bench.RESPAWN_TIME - 0.5)
+		anvil_bench.die(player)
+		anvil_bench.pass(0.5)
+		anvil_bench.touch(first)
+		anvil_bench.pass(anvil_bench.RESPAWN_TIME - 0.5)
 	end
-	local second = rivet_bench.spawn(player)
-	rivet_bench.pass(0.5)
-	rivet_bench.touch(second)
-	rivet_bench.pass(1.5)
-	local third = rivet_bench.spawn(player)
-	rivet_bench.pass(0.5)
-	rivet_bench.touch(third)
-	rivet_bench.pass(1.5)
-	rivet_bench.leave(player)
-	rivet_bench.pass(1.5)
-	rivet_bench.wait(5)
-	rivet_bench.pass(0.5)
+	local second = anvil_bench.spawn(player)
+	anvil_bench.pass(0.5)
+	anvil_bench.touch(second)
+	anvil_bench.pass(1.5)
+	local third = anvil_bench.spawn(player)
+	anvil_bench.pass(0.5)
+	anvil_bench.touch(third)
+	anvil_bench.pass(1.5)
+	anvil_bench.leave(player)
+	anvil_bench.pass(1.5)
+	anvil_bench.wait(5)
+	anvil_bench.pass(0.5)
 	local worked, after = 0, {}
 	for _, character in { first, second, third } do
-		local life = rivet_bench.life_of(character)
+		local life = anvil_bench.life_of(character)
 		if life.alive > 0 then
 			worked += 1
 		end
@@ -423,7 +423,7 @@ local function behaviour(name: string, start: () -> (), label: string)
 		table.insert(parts, `{after[state] or 0} {state}`)
 	end
 	local stops = if #errors > 0 then `; {#errors} errors, the first: {errors[1]}` else ""
-	print(`{label} | {name} | worked in {worked} of 3 lives | runs after a life ended: {table.concat(parts, ", ")} | Heartbeat handlers left: {rivet_bench.heartbeat_handlers()}{stops}`)
+	print(`{label} | {name} | worked in {worked} of 3 lives | runs after a life ended: {table.concat(parts, ", ")} | Heartbeat handlers left: {anvil_bench.heartbeat_handlers()}{stops}`)
 end
 
 -- 200 lives of one player: each spawned, set up, and ended by the next spawn. Each life is timed
@@ -435,18 +435,18 @@ for _, version in versions do
 	local name, start = version[1], version[2]
 	if chosen(name) then
 		behaviour(name, start, "lives")
-		rivet_bench.DESTROY_LATER = true
+		anvil_bench.DESTROY_LATER = true
 		behaviour(name, start, "lives, a removed character destroyed a frame on")
-		rivet_bench.DESTROY_LATER = false
+		anvil_bench.DESTROY_LATER = false
 		table.insert(timed, { name = name, start = start, times = {} })
 	end
 end
 local function setup(version)
-	rivet_bench.fresh()
+	anvil_bench.fresh()
 	version.start()
-	rivet_bench.settle()
-	local player = rivet_bench.join("Ana", 1)
-	rivet_bench.settle()
+	anvil_bench.settle()
+	local player = anvil_bench.join("Ana", 1)
+	anvil_bench.settle()
 	return player
 end
 for _ = 1, ROUNDS do
@@ -454,14 +454,14 @@ for _ = 1, ROUNDS do
 		local player = setup(version)
 		local total = 0
 		for _ = 1, LIVES do
-			rivet_bench.breathe()
+			anvil_bench.breathe()
 			local t0 = __clock()
-			rivet_bench.spawn(player)
-			rivet_bench.wait(1 / 30)
+			anvil_bench.spawn(player)
+			anvil_bench.wait(1 / 30)
 			total += __clock() - t0
 		end
 		table.insert(version.times, total)
-		rivet_bench.breathe(true)
+		anvil_bench.breathe(true)
 	end
 end
 for _, version in timed do
@@ -471,10 +471,10 @@ end
 for _, version in timed do
 	local player = setup(version)
 	for _ = 1, LIVES do
-		rivet_bench.breathe()
-		rivet_bench.spawn(player)
-		rivet_bench.wait(1 / 30)
+		anvil_bench.breathe()
+		anvil_bench.spawn(player)
+		anvil_bench.wait(1 / 30)
 	end
-	print(`left | {version.name} | Heartbeat handlers after {LIVES} lives: {rivet_bench.heartbeat_handlers()}`)
+	print(`left | {version.name} | Heartbeat handlers after {LIVES} lives: {anvil_bench.heartbeat_handlers()}`)
 end
-rivet_bench.fresh()
+anvil_bench.fresh()

@@ -1,13 +1,13 @@
 #!/bin/sh
 # The owner's pages, into site/build/: the playground's compiler as
-# WebAssembly, the page, each game's page data and the games' Rivet files.
+# WebAssembly, the page, each game's page data and the games' Anvil files.
 # and the docs. Publish the folder's five files as the artifact (site/README.md).
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 out="$here/build"
 mkdir -p "$out"
 (cd "$here/playground" && cargo build -q --release --target wasm32-unknown-unknown)
-cp "$here/playground/target/wasm32-unknown-unknown/release/rivet_playground.wasm" "$out/rivet.wasm"
+cp "$here/playground/target/wasm32-unknown-unknown/release/anvil_playground.wasm" "$out/anvil.wasm"
 cp "$here/page/index.html" "$here/pages.json" "$out/"
 python3 - "$here/../examples" "$out/examples.json" <<'PY'
 import json, os, sys
@@ -16,13 +16,13 @@ games = {}
 for game in sorted(os.listdir(root)):
     d = os.path.join(root, game)
     # A game with packages needs them, which the playground doesn't have.
-    if not os.path.isfile(os.path.join(d, "main.rivet")) or os.path.exists(os.path.join(d, "rivet.toml")):
+    if not os.path.isfile(os.path.join(d, "main.av")) or os.path.exists(os.path.join(d, "anvil.toml")):
         continue
     files = []
     for dirpath, dirs, names in os.walk(d):
         dirs[:] = [x for x in dirs if x not in ("build", "packages")]
         for n in sorted(names):
-            if n.endswith(".rivet"):
+            if n.endswith(".av"):
                 p = os.path.join(dirpath, n)
                 files.append([os.path.relpath(p, d).replace(os.sep, "/"), open(p, encoding="utf-8").read()])
     games[game] = files

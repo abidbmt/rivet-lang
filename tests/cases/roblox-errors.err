@@ -1,35 +1,35 @@
-roblox-errors.rivet:1:30: error[no-member]: Part has no `Anchord`
+roblox-errors.av:1:30: error[no-member]: Part has no `Anchord`
   1 | let part = Part(Name: "Box", Anchord: true, Parent: workspace)
     |                              ^^^^^^^
    help: did you mean `Anchored`?
-roblox-errors.rivet:2:18: error[no-member]: `Enum.Material` has no `Neonn`
+roblox-errors.av:2:18: error[no-member]: `Enum.Material` has no `Neonn`
   2 | part.Material = .Neonn
     |                  ^^^^^
    help: did you mean `Neon`?
-roblox-errors.rivet:3:13: error[wrong-type]: expected Vector3, and this is int
+roblox-errors.av:3:13: error[wrong-type]: expected Vector3, and this is int
   3 | part.Size = 5
     |             ^
-roblox-errors.rivet:4:6: error[read-only]: `ClassName` can be read but not set
+roblox-errors.av:4:6: error[read-only]: `ClassName` can be read but not set
   4 | part.ClassName = "Ball"
     |      ^^^^^^^^^
-roblox-errors.rivet:5:9: error[instance]: `Players` is a service: use it by its name, without `(...)`
+roblox-errors.av:5:9: error[instance]: `Players` is a service: use it by its name, without `(...)`
   5 | let p = Players()
     |         ^^^^^^^^^
-roblox-errors.rivet:8:11: error[maybe-nil]: `hit.Parent` may be nil (Instance?), so it has no `Name`
+roblox-errors.av:8:11: error[maybe-nil]: `hit.Parent` may be nil (Instance?), so it has no `Name`
   8 |     print(hit.Parent.Name)
     |           ^^^^^^^^^^
    help: handle the nil first: `let parent = hit.Parent ?? return`
-roblox-errors.rivet:9:49: error[maybe-nil]: expected Model, and this is Instance?
+roblox-errors.av:9:49: error[maybe-nil]: expected Model, and this is Instance?
   9 |     let player = Players.GetPlayerFromCharacter(hit.Parent) ?? return
     |                                                 ^^^^^^^^^^
    help: it may be another kind of Instance: check with `as? Model`, as in `x as? Model ?? return`
-roblox-errors.rivet:12:6: error[no-member]: `Destroy` is a method: call it, `Destroy(...)`
+roblox-errors.av:12:6: error[no-member]: `Destroy` is a method: call it, `Destroy(...)`
   12 | part.Destroy
      |      ^^^^^^^
-roblox-errors.rivet:13:12: error[no-name]: Roblox has no enum `Materials`
+roblox-errors.av:13:12: error[no-name]: Roblox has no enum `Materials`
   13 | print(Enum.Materials.Neon)
      |            ^^^^^^^^^
     help: did you mean `Material`?
-roblox-errors.rivet:14:9: error[wrong-type]: `+` does not work on Vector3 and int
+roblox-errors.av:14:9: error[wrong-type]: `+` does not work on Vector3 and int
   14 | let v = Vector3(1, 2, 3) + 4
      |         ^^^^^^^^^^^^^^^^^^^^

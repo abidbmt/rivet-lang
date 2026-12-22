@@ -22,26 +22,26 @@ probe | by hand: a box in front | one that steps into the swing's path as it com
 trace | all | by hand: a box in front | 1.6 s
 trace | all | loading | 0.0 s
 server | all | a fixed loop | 9403.13 us
-probe | Rivet | a swing of 12 frames: of the five in front, hit | 5
-probe | Rivet | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
-probe | Rivet | a swing of 12 frames: the most hits on one body | 1
-probe | Rivet | a swing of 3 frames: of the five in front, hit | 5
-probe | Rivet | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
-probe | Rivet | a swing of 3 frames: the most hits on one body | 1
-probe | Rivet | two swings: hits on the one ahead | 2
-probe | Rivet | one that steps into the swing's path as it comes, hit | no
-trace | all | Rivet | 1.6 s
+probe | Anvil | a swing of 12 frames: of the five in front, hit | 5
+probe | Anvil | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | Anvil | a swing of 12 frames: the most hits on one body | 1
+probe | Anvil | a swing of 3 frames: of the five in front, hit | 5
+probe | Anvil | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | Anvil | a swing of 3 frames: the most hits on one body | 1
+probe | Anvil | two swings: hits on the one ahead | 2
+probe | Anvil | one that steps into the swing's path as it comes, hit | no
+trace | all | Anvil | 1.6 s
 trace | all | loading | 0.0 s
 server | all | a fixed loop | 8752.70 us
-probe | Rivet | a swing of 12 frames: of the five in front, hit | 5
-probe | Rivet | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
-probe | Rivet | a swing of 12 frames: the most hits on one body | 1
-probe | Rivet | a swing of 3 frames: of the five in front, hit | 5
-probe | Rivet | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
-probe | Rivet | a swing of 3 frames: the most hits on one body | 1
-probe | Rivet | two swings: hits on the one ahead | 2
-probe | Rivet | one that steps into the swing's path as it comes, hit | no
-trace | all | Rivet | 1.6 s
+probe | Anvil | a swing of 12 frames: of the five in front, hit | 5
+probe | Anvil | a swing of 12 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | Anvil | a swing of 12 frames: the most hits on one body | 1
+probe | Anvil | a swing of 3 frames: of the five in front, hit | 5
+probe | Anvil | a swing of 3 frames: behind, ahead out of reach, the swinger, hit | 0, 0, 0
+probe | Anvil | a swing of 3 frames: the most hits on one body | 1
+probe | Anvil | two swings: hits on the one ahead | 2
+probe | Anvil | one that steps into the swing's path as it comes, hit | no
+trace | all | Anvil | 1.6 s
 trace | all | loading | 0.0 s
 server | all | a fixed loop | 8813.53 us
 probe | RaycastHitbox | a swing of 12 frames: of the five in front, hit | 5
@@ -138,12 +138,12 @@ time | by hand: a box in front | a swing's start | 162.4089 us
 time | by hand: a box in front | a swing's stop | 0.9602 us
 probe | by hand: a box in front | cost: hits in 5 swings | 65
 trace | all | by hand: a box in front | 2.2 s
-time | Rivet | a swing's frame, 24 bodies around: middle | 0.0175 us
-time | Rivet | a swing's frame, 24 bodies around: mean | 0.3804 us
-time | Rivet | a swing's start | 157.5891 us
-time | Rivet | a swing's stop | 1.1800 us
-probe | Rivet | cost: hits in 5 swings | 45
-trace | all | Rivet | 4.4 s
+time | Anvil | a swing's frame, 24 bodies around: middle | 0.0175 us
+time | Anvil | a swing's frame, 24 bodies around: mean | 0.3804 us
+time | Anvil | a swing's start | 157.5891 us
+time | Anvil | a swing's stop | 1.1800 us
+probe | Anvil | cost: hits in 5 swings | 45
+trace | all | Anvil | 4.4 s
 time | RaycastHitbox | a swing's frame, 24 bodies around: middle | 62.7346 us
 time | RaycastHitbox | a swing's frame, 24 bodies around: mean | 82.0264 us
 time | RaycastHitbox | a swing's start | 2.6701 us
@@ -178,12 +178,12 @@ time | by hand: a box in front | a swing's start | 172.6290 us
 time | by hand: a box in front | a swing's stop | 1.0200 us
 probe | by hand: a box in front | cost: hits in 5 swings | 65
 trace | all | by hand: a box in front | 2.2 s
-time | Rivet | a swing's frame, 24 bodies around: middle | 0.0475 us
-time | Rivet | a swing's frame, 24 bodies around: mean | 0.2539 us
-time | Rivet | a swing's start | 164.9579 us
-time | Rivet | a swing's stop | 1.2198 us
-probe | Rivet | cost: hits in 5 swings | 45
-trace | all | Rivet | 4.4 s
+time | Anvil | a swing's frame, 24 bodies around: middle | 0.0475 us
+time | Anvil | a swing's frame, 24 bodies around: mean | 0.2539 us
+time | Anvil | a swing's start | 164.9579 us
+time | Anvil | a swing's stop | 1.2198 us
+probe | Anvil | cost: hits in 5 swings | 45
+trace | all | Anvil | 4.4 s
 time | RaycastHitbox | a swing's frame, 24 bodies around: middle | 58.8844 us
 time | RaycastHitbox | a swing's frame, 24 bodies around: mean | 79.1313 us
 time | RaycastHitbox | a swing's start | 2.6901 us
@@ -218,12 +218,12 @@ time | by hand: a box in front | a swing's start | 173.0178 us
 time | by hand: a box in front | a swing's stop | 0.9800 us
 probe | by hand: a box in front | cost: hits in 5 swings | 65
 trace | all | by hand: a box in front | 2.2 s
-time | Rivet | a swing's frame, 24 bodies around: middle | 0.8975 us
-time | Rivet | a swing's frame, 24 bodies around: mean | 1.8838 us
-time | Rivet | a swing's start | 169.4770 us
-time | Rivet | a swing's stop | 1.2000 us
-probe | Rivet | cost: hits in 5 swings | 45
-trace | all | Rivet | 4.4 s
+time | Anvil | a swing's frame, 24 bodies around: middle | 0.8975 us
+time | Anvil | a swing's frame, 24 bodies around: mean | 1.8838 us
+time | Anvil | a swing's start | 169.4770 us
+time | Anvil | a swing's stop | 1.2000 us
+probe | Anvil | cost: hits in 5 swings | 45
+trace | all | Anvil | 4.4 s
 time | RaycastHitbox | a swing's frame, 24 bodies around: middle | 59.1565 us
 time | RaycastHitbox | a swing's frame, 24 bodies around: mean | 78.8382 us
 time | RaycastHitbox | a swing's start | 2.7302 us
@@ -258,12 +258,12 @@ time | by hand: a box in front | a swing's start | 173.0782 us
 time | by hand: a box in front | a swing's stop | 0.9499 us
 probe | by hand: a box in front | cost: hits in 5 swings | 65
 trace | all | by hand: a box in front | 2.2 s
-time | Rivet | a swing's frame, 24 bodies around: middle | -0.2472 us
-time | Rivet | a swing's frame, 24 bodies around: mean | -0.1590 us
-time | Rivet | a swing's start | 166.8381 us
-time | Rivet | a swing's stop | 1.1199 us
-probe | Rivet | cost: hits in 5 swings | 45
-trace | all | Rivet | 4.4 s
+time | Anvil | a swing's frame, 24 bodies around: middle | -0.2472 us
+time | Anvil | a swing's frame, 24 bodies around: mean | -0.1590 us
+time | Anvil | a swing's start | 166.8381 us
+time | Anvil | a swing's stop | 1.1199 us
+probe | Anvil | cost: hits in 5 swings | 45
+trace | all | Anvil | 4.4 s
 time | RaycastHitbox | a swing's frame, 24 bodies around: middle | 67.4664 us
 time | RaycastHitbox | a swing's frame, 24 bodies around: mean | 93.6757 us
 time | RaycastHitbox | a swing's start | 2.3900 us
@@ -298,12 +298,12 @@ time | by hand: a box in front | a swing's start | 230.6770 us
 time | by hand: a box in front | a swing's stop | 1.0999 us
 probe | by hand: a box in front | cost: hits in 5 swings | 65
 trace | all | by hand: a box in front | 2.2 s
-time | Rivet | a swing's frame, 24 bodies around: middle | -1.6075 us
-time | Rivet | a swing's frame, 24 bodies around: mean | -1.6140 us
-time | Rivet | a swing's start | 191.0680 us
-time | Rivet | a swing's stop | 1.2100 us
-probe | Rivet | cost: hits in 5 swings | 45
-trace | all | Rivet | 4.4 s
+time | Anvil | a swing's frame, 24 bodies around: middle | -1.6075 us
+time | Anvil | a swing's frame, 24 bodies around: mean | -1.6140 us
+time | Anvil | a swing's start | 191.0680 us
+time | Anvil | a swing's stop | 1.2100 us
+probe | Anvil | cost: hits in 5 swings | 45
+trace | all | Anvil | 4.4 s
 time | RaycastHitbox | a swing's frame, 24 bodies around: middle | 67.6145 us
 time | RaycastHitbox | a swing's frame, 24 bodies around: mean | 92.0754 us
 time | RaycastHitbox | a swing's start | 2.8501 us

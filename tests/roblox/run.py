@@ -13,7 +13,7 @@
     python3 tests/roblox/run.py starfall  # game 12 played by two test players: stars and motes as entities
     python3 tests/roblox/run.py hedge     # game 13 played by a test player, chased by the gardener
     python3 tests/roblox/run.py regatta   # game 15: a boat drawn on the screen, sent, checked and built
-    python3 tests/roblox/run.py threads   # a stop in a thread names its Rivet lines
+    python3 tests/roblox/run.py threads   # a stop in a thread names its Anvil lines
     python3 tests/roblox/run.py logs      # print and warn with values are structured lines; each handler names its memory
     python3 tests/roblox/run.py limit     # what a client may send: how often, how long a string
     python3 tests/roblox/run.py restart   # Roblox's restart notice saves every player
@@ -25,26 +25,26 @@
     python3 tests/roblox/run.py gavel     # game 17: two test players at an auction, every screen on the same lot
     python3 tests/roblox/run.py fireflies # game 19: input actions pressed through Roblox, each press sent alone and heard by the server, cheats dropped
     python3 tests/roblox/run.py timber    # game 20: a real R15 character chops, lifts and saws; its moves swapped and given back
-    python3 tests/roblox/run.py tidy      # a Studio plugin written in Rivet: its buttons line up and snap real parts
-    python3 tests/roblox/run.py assets    # a sound and an image `rivet assets` uploaded, loaded and played by name
+    python3 tests/roblox/run.py tidy      # a Studio plugin written in Anvil: its buttons line up and snap real parts
+    python3 tests/roblox/run.py assets    # a sound and an image `anvil assets` uploaded, loaded and played by name
     python3 tests/roblox/run.py quarry --server-authority
 
 With --server-authority the check runs under Roblox's Server Authority, as
-a game that asks for it in rivet.toml does: it downloads the test place,
-saves it as `rivet place` builds Quarry, which asks for it (AuthorityMode =
+a game that asks for it in anvil.toml does: it downloads the test place,
+saves it as `anvil place` builds Quarry, which asks for it (AuthorityMode =
 Server and the five settings it needs), as a
 new version, not published, runs each part on that version, then saves the
 downloaded place back on top. The test place ends as it began, with two more
 entries in its version history. The owner chose this on 2026-12-14 for one
 run; ask again before another. Without it nothing is saved.
 
-Each check is a Luau file here with {{PROGRAM}} where a Rivet program's server
+Each check is a Luau file here with {{PROGRAM}} where an Anvil program's server
 Luau goes, as the body of `program(game, Instance, expose)`: the file passes
 its own `game`, with Players standing in for real ones, and its own
 `Instance`, which hands back the RemoteEvents for the test to fire. The
 program's saved struct is passed to `expose`. Each part runs as a Luau
 execution task through tools/roblox-run.py. A program that uses packages
-finds them at `PACKAGES`, which its check makes from the game's build/rivet.rbxm,
+finds them at `PACKAGES`, which its check makes from the game's build/anvil.rbxm,
 sent as the task's binary input. Exits 1 if a check failed.
 """
 import os
@@ -55,32 +55,32 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CHECKS = {
-    "saving": ("tests/cases/saved.rivet", "Garden", ["one", "two"]),
-    "garden": ("examples/garden/main.rivet", "Garden", ["one"]),
-    "screens": ("tests/cases/screens.rivet", "Progress", ["one"]),
-    "workshop": ("examples/workshop/main.rivet", "Workshop", ["one"]),
-    "keep": ("examples/keep/main.rivet", "Hero", ["one"]),
-    "beacons": ("examples/beacons/main.rivet", "Fighter", ["one", "two", "three"]),
-    "lanterns": ("examples/lanterns/main.rivet", "Keeper", ["one"]),
-    "harbor": ("examples/harbor/main.rivet", "Angler", ["one"]),
-    "quarry": ("examples/quarry/main.rivet", "Miner", ["one"]),
-    "starfall": ("examples/starfall/main.rivet", "Gatherer", ["one"]),
-    "hedge": ("examples/hedge/main.rivet", "Keeper", ["one"]),
-    "regatta": ("examples/regatta/main.rivet", "Captain", ["one"]),
-    "threads": ("tests/cases/threads.rivet", "", ["one"]),
-    "logs": ("tests/cases/logs.rivet", "", ["one"]),
-    "limit": ("tests/cases/limit.rivet", "", ["one"]),
-    "restart": ("tests/cases/restart.rivet", "Record", ["one"]),
-    "wire": ("tests/cases/wire.rivet", "", ["one"]),
-    "sends": ("tests/cases/sends.rivet", "", ["one"]),
-    "answers": ("tests/cases/answers.rivet", "", ["one"]),
-    "latest": ("tests/cases/latest.rivet", "", ["one"]),
-    "synced": ("tests/cases/synced.rivet", "", ["one"]),
-    "gavel": ("examples/gavel/main.rivet", "Collector", ["one"]),
-    "fireflies": ("examples/fireflies/main.rivet", "", ["one"]),
-    "timber": ("examples/timber/main.rivet", "", ["one"]),
-    "tidy": ("examples/tidy/main.rivet", "", ["one"]),
-    "assets": ("tests/roblox/assets/main.rivet", "", ["one"]),
+    "saving": ("tests/cases/saved.av", "Garden", ["one", "two"]),
+    "garden": ("examples/garden/main.av", "Garden", ["one"]),
+    "screens": ("tests/cases/screens.av", "Progress", ["one"]),
+    "workshop": ("examples/workshop/main.av", "Workshop", ["one"]),
+    "keep": ("examples/keep/main.av", "Hero", ["one"]),
+    "beacons": ("examples/beacons/main.av", "Fighter", ["one", "two", "three"]),
+    "lanterns": ("examples/lanterns/main.av", "Keeper", ["one"]),
+    "harbor": ("examples/harbor/main.av", "Angler", ["one"]),
+    "quarry": ("examples/quarry/main.av", "Miner", ["one"]),
+    "starfall": ("examples/starfall/main.av", "Gatherer", ["one"]),
+    "hedge": ("examples/hedge/main.av", "Keeper", ["one"]),
+    "regatta": ("examples/regatta/main.av", "Captain", ["one"]),
+    "threads": ("tests/cases/threads.av", "", ["one"]),
+    "logs": ("tests/cases/logs.av", "", ["one"]),
+    "limit": ("tests/cases/limit.av", "", ["one"]),
+    "restart": ("tests/cases/restart.av", "Record", ["one"]),
+    "wire": ("tests/cases/wire.av", "", ["one"]),
+    "sends": ("tests/cases/sends.av", "", ["one"]),
+    "answers": ("tests/cases/answers.av", "", ["one"]),
+    "latest": ("tests/cases/latest.av", "", ["one"]),
+    "synced": ("tests/cases/synced.av", "", ["one"]),
+    "gavel": ("examples/gavel/main.av", "Collector", ["one"]),
+    "fireflies": ("examples/fireflies/main.av", "", ["one"]),
+    "timber": ("examples/timber/main.av", "", ["one"]),
+    "tidy": ("examples/tidy/main.av", "", ["one"]),
+    "assets": ("tests/roblox/assets/main.av", "", ["one"]),
 }
 
 args = sys.argv[1:]
@@ -102,7 +102,7 @@ if "script.Parent.Packages" in luau:
         ["cargo", "run", "-q", "--", "place", game],
         cwd=os.path.join(ROOT, "compiler"), check=True, capture_output=True, text=True,
     )
-    env["RIVET_TASK_INPUT"] = os.path.join(game, "build", "rivet.rbxm")
+    env["ANVIL_TASK_INPUT"] = os.path.join(game, "build", "anvil.rbxm")
     luau = luau.replace("script.Parent.Packages", "PACKAGES")
 # Each side's part, up to the line its ModuleScript ends with: `return nil`,
 # or what each file gives Luau code.
@@ -124,12 +124,12 @@ luau = ending(luau)
 def wire(part, pack, unpack):
     """A part's packing of remote values, its block's tables renamed, so a
     check packs and reads values as the program's two sides do."""
-    first = "local rivet_pack, rivet_unpack = {}, {}\n"
+    first = "local anvil_pack, anvil_unpack = {}, {}\n"
     if first not in part:
         return ""
     block = part[part.index(first) + len(first):]
     block = block[: block.index("\nend\n") + 5]
-    return block.replace("rivet_pack.", pack + ".").replace("rivet_unpack.", unpack + ".")
+    return block.replace("anvil_pack.", pack + ".").replace("anvil_unpack.", unpack + ".")
 
 
 # The server packs what clients hear and checks what they send; a client packs
@@ -138,7 +138,7 @@ wired = wire(luau, "wire_pack", "wire_checked") + wire(client, "wire_pack", "wir
 # The `@latest` remotes, whose calls the check numbers as the server does.
 for n in re.findall(r'^local \w+ = Instance\.new\("UnreliableRemoteEvent"\)\n\w+\.Name = "(\w+)"', luau, re.M):
     wired += f"wire_latest.{n} = 0\n"
-start = f"rivet_saved_start({{{saved}}}"
+start = f"anvil_saved_start({{{saved}}}"
 luau = luau.replace(start, f"expose({saved})\n{start}")
 harness = open(os.path.join(HERE, f"{name}.luau")).read()
 prelude = open(os.path.join(HERE, "servers.luau")).read()
@@ -157,7 +157,7 @@ if authority:
     before = archive_run.download(place)
     if before.startswith(b"PK\x03\x04"):
         sys.exit("the test place came as an archive; --server-authority reads only place files")
-    template = os.path.join("/tmp", "rivet-authority-template.rbxl")
+    template = os.path.join("/tmp", "anvil-authority-template.rbxl")
     with open(template, "wb") as f:
         f.write(before)
     subprocess.run(
@@ -167,12 +167,12 @@ if authority:
     with open(os.path.join(ROOT, "examples/quarry/build/place.rbxl"), "rb") as f:
         version = archive_run.save(universe, place, f.read())
     print(f"saved the test place with Server Authority as version {version}")
-    env["RIVET_PLACE_VERSION"] = str(version)
+    env["ANVIL_PLACE_VERSION"] = str(version)
     restore = lambda: print(f"saved the place as it was back as version {archive_run.save(universe, place, before)}")
 failed = False
 try:
     for part in parts:
-        path = os.path.join("/tmp", f"rivet-{name}-{part}.luau")
+        path = os.path.join("/tmp", f"anvil-{name}-{part}.luau")
         text = harness.replace("{{SERVERS}}", prelude.replace("{{WIRE}}", wired)).replace("{{PART}}", part)
         text = text.replace("{{CLIENT}}", client)
         with open(path, "w") as f:

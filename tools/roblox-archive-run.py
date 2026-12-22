@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Run a game built into a Roblox Archive on real Roblox: Roblox itself reads
-the archive, not Rivet.
+the archive, not Anvil.
 
-    cargo run --manifest-path compiler/Cargo.toml -- place examples/wave-defense --template ~/.cache/rivet/template --archive
+    cargo run --manifest-path compiler/Cargo.toml -- place examples/wave-defense --template ~/.cache/anvil/template --archive
     python3 tools/roblox-archive-run.py examples/wave-defense 10
 
 It downloads the test place as it is now, saves <project>/build/place.rbx to
 the test place as a new saved version (not published, so no live server runs
 it), runs a Luau execution task on that version which requires the place's own
-ServerScriptService.Rivet.main, then saves the downloaded place back on top.
+ServerScriptService.Anvil.main, then saves the downloaded place back on top.
 The test place ends as it began, with two more entries in its version history.
 tools/roblox-run.py is the everyday run, which saves nothing.
 Run it alone: for the seconds it runs, the place's latest version is the
@@ -37,7 +37,7 @@ roblox_run = __import__("roblox-run")
 API = roblox_run.API
 
 TASK = """print(`Roblox {version()}, place {game.PlaceId}, version {game.PlaceVersion}`)
-require(game:GetService("ServerScriptService").Rivet.main)
+require(game:GetService("ServerScriptService").Anvil.main)
 local SECONDS = %d
 if SECONDS > 0 then
 	task.wait(SECONDS)
@@ -100,7 +100,7 @@ def main():
     with open(os.path.join(build, "place.rbx"), "rb") as f:
         archive = f.read()
     if not archive.startswith(b"PK\x03\x04"):
-        sys.exit("build/place.rbx is not an archive; build it with rivet place --archive")
+        sys.exit("build/place.rbx is not an archive; build it with anvil place --archive")
     with open(os.path.join(build, "luau", "main.luau.map"), encoding="utf-8") as f:
         line_map = json.load(f)
     universe, place = roblox_run.place_ids()

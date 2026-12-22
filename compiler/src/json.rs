@@ -1,4 +1,4 @@
-//! JSON, as much as Rivet reads and writes: an archive's manifest, Open
+//! JSON, as much as Anvil reads and writes: an archive's manifest, Open
 //! Cloud's answers (`cloud`), the language server's messages (`editor`) and a
 //! Script Profiler export (`profile`). Read and written by hand, since the
 //! compiler has no dependencies.

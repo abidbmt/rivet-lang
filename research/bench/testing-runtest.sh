@@ -7,7 +7,7 @@ set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 REPOS=${REPOS:-/tmp/rc/repos}
 LUNE=${LUNE:-/tmp/rc/tools/lune/lune}
-T=${TMPDIR:-/tmp}/rivet-bench/runtest
+T=${TMPDIR:-/tmp}/anvil-bench/runtest
 mkdir -p "$T"
 # runtest reads only aliases that point inside the folder it runs in, so its source is copied there.
 rm -rf "$T/runtest" && cp -r "$REPOS/hardlyardi_runtest/src" "$T/runtest"

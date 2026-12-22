@@ -1,10 +1,10 @@
-//! Place files: Rivet's own reader and writer of Roblox's binary format, its
-//! LZ4 and Zstandard, and the build `rivet dev` sends Studio beside the place
-//! `rivet place` makes. `tests/sync.rs` runs `rivet dev` end to end.
+//! Place files: Anvil's own reader and writer of Roblox's binary format, its
+//! LZ4 and Zstandard, and the build `anvil dev` sends Studio beside the place
+//! `anvil place` makes. `tests/sync.rs` runs `anvil dev` end to end.
 
 use std::path::{Path, PathBuf};
 
-use rivet::place::{Content, Dom, Instance, Value, lz4, zstd};
+use anvil::place::{Content, Dom, Instance, Value, lz4, zstd};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -67,10 +67,10 @@ fn zstd_reads_what_zstd_wrote() {
 }
 
 /// Hundreds more frames, from any folder of `x.raw` beside `x.zst`: set
-/// RIVET_ZSTD_CASES to one to run it.
+/// ANVIL_ZSTD_CASES to one to run it.
 #[test]
 fn zstd_reads_a_folder_of_frames() {
-    let Some(dir) = std::env::var_os("RIVET_ZSTD_CASES") else {
+    let Some(dir) = std::env::var_os("ANVIL_ZSTD_CASES") else {
         return;
     };
     let mut count = 0;
@@ -253,19 +253,19 @@ fn folder_into(dom: &Dom, i: usize, at: &str, out: &mut Vec<(String, String, Vec
             Some(Value::String(source)) => source.clone(),
             _ => Vec::new(),
         };
-        // `rivet dev` sends the start scripts that can restart a playtest.
-        if source == rivet::sync::LIVE_START.as_bytes() {
-            source = rivet::project::START_SCRIPT.as_bytes().to_vec();
-        } else if source == rivet::sync::LIVE_CLIENT_START.as_bytes() {
-            source = rivet::project::CLIENT_START_SCRIPT.as_bytes().to_vec();
+        // `anvil dev` sends the start scripts that can restart a playtest.
+        if source == anvil::sync::LIVE_START.as_bytes() {
+            source = anvil::project::START_SCRIPT.as_bytes().to_vec();
+        } else if source == anvil::sync::LIVE_CLIENT_START.as_bytes() {
+            source = anvil::project::CLIENT_START_SCRIPT.as_bytes().to_vec();
         }
         out.push((inst.class.clone(), format!("{at}{}", inst.name()), source));
         folder_into(dom, c, &format!("{at}{}/", inst.name()), out);
     }
 }
 
-/// Every example: the build `rivet dev` sends Studio holds the folders
-/// `rivet place` puts in the place, class, name and text, each in the Folder
+/// Every example: the build `anvil dev` sends Studio holds the folders
+/// `anvil place` puts in the place, class, name and text, each in the Folder
 /// named for its place in `sync::OWNS`, but for start scripts that can also
 /// restart a playtest; and the server's folder, in both, names the game.
 #[test]
@@ -274,30 +274,30 @@ fn the_sync_holds_what_the_place_holds() {
     let mut names: Vec<PathBuf> = std::fs::read_dir(&examples)
         .unwrap()
         .map(|e| e.unwrap().path())
-        .filter(|p| p.join("main.rivet").exists())
-        .filter(|p| !rivet::project::is_plugin(p).unwrap())
+        .filter(|p| p.join("main.av").exists())
+        .filter(|p| !anvil::project::is_plugin(p).unwrap())
         .collect();
     names.sort();
     assert!(names.len() >= 11);
     for game in names {
         let tmp = std::env::temp_dir().join(format!(
-            "rivet-place-{}-{}",
+            "anvil-place-{}-{}",
             std::process::id(),
             game.file_name().unwrap().to_string_lossy()
         ));
         let _ = std::fs::remove_dir_all(&tmp);
         copy(&game, &tmp);
-        let out = rivet::project::place(&tmp, rivet::optimize::Level::O1, None, false)
+        let out = anvil::project::place(&tmp, anvil::optimize::Level::O1, None, false)
             .unwrap_or_else(|e| panic!("{}: {e}", game.display()));
         let place = Dom::read(&std::fs::read(&out.place).unwrap()).unwrap();
-        let built = rivet::project::build(&tmp, rivet::optimize::Level::O1).unwrap();
-        let sync = Dom::read(&rivet::sync::model(&built.layout).unwrap().bytes).unwrap();
+        let built = anvil::project::build(&tmp, anvil::optimize::Level::O1).unwrap();
+        let sync = Dom::read(&anvil::sync::model(&built.layout).unwrap().bytes).unwrap();
         let sss = place.child_of_class(None, "ServerScriptService").unwrap();
-        let server = place.child(Some(sss), "Rivet").unwrap();
-        let sent = sync.child(sync.child(None, "1"), "Rivet").unwrap();
+        let server = place.child(Some(sss), "Anvil").unwrap();
+        let sent = sync.child(sync.child(None, "1"), "Anvil").unwrap();
         assert_eq!(folder_of(&sync, sent), folder_of(&place, server));
-        let named = rivet::project::attributes(&[(
-            rivet::project::GAME_ATTRIBUTE,
+        let named = anvil::project::attributes(&[(
+            anvil::project::GAME_ATTRIBUTE,
             built.layout.name.as_str(),
         )]);
         for (dom, folder) in [(&place, server), (&sync, sent)] {
@@ -309,10 +309,10 @@ fn the_sync_holds_what_the_place_holds() {
         let client = place
             .child_of_class(None, "StarterPlayer")
             .and_then(|p| place.child_of_class(Some(p), "StarterPlayerScripts"))
-            .and_then(|s| place.child(Some(s), "Rivet"));
+            .and_then(|s| place.child(Some(s), "Anvil"));
         let sent_client = sync
             .child(None, "2")
-            .and_then(|w| sync.child(Some(w), "Rivet"));
+            .and_then(|w| sync.child(Some(w), "Anvil"));
         match (client, sent_client) {
             (Some(c), Some(s)) => assert_eq!(folder_of(&sync, s), folder_of(&place, c)),
             (None, None) => {}
@@ -330,11 +330,11 @@ fn the_sync_holds_what_the_place_holds() {
 }
 
 /// A template keeps everything it holds, its authority mode too unless the
-/// game's rivet.toml asks for Server Authority, which comes with the five
-/// settings it needs; Rivet's folders replace any earlier ones.
+/// game's anvil.toml asks for Server Authority, which comes with the five
+/// settings it needs; Anvil's folders replace any earlier ones.
 #[test]
 fn a_template_keeps_its_place() {
-    let tmp = std::env::temp_dir().join(format!("rivet-template-{}", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("anvil-template-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     copy(&root().join("examples/harbor"), &tmp);
     // A template with a world of its own and an earlier build in it.
@@ -350,14 +350,14 @@ fn a_template_keeps_its_place() {
     pointer.set("Value", Value::Ref(Some(tower)));
     template.add(pointer, Some(ws));
     let sss = template.service("ServerScriptService");
-    let old = template.add(Instance::new("Folder", "Rivet"), Some(sss));
+    let old = template.add(Instance::new("Folder", "Anvil"), Some(sss));
     let mut stale = Instance::new("ModuleScript", "main");
     stale.set("Source", Value::String(b"error('old')".to_vec()));
     template.add(stale, Some(old));
     let path = tmp.join("template.rbxl");
     std::fs::write(&path, template.write().unwrap()).unwrap();
 
-    let out = rivet::project::place(&tmp, rivet::optimize::Level::O1, Some(&path), false).unwrap();
+    let out = anvil::project::place(&tmp, anvil::optimize::Level::O1, Some(&path), false).unwrap();
     let place = Dom::read(&std::fs::read(&out.place).unwrap()).unwrap();
     let ws = place.child_of_class(None, "Workspace").unwrap();
     let w = &place.instances[ws];
@@ -372,14 +372,14 @@ fn a_template_keeps_its_place() {
         Some(&Value::Ref(Some(tower)))
     );
     let sss = place.child_of_class(None, "ServerScriptService").unwrap();
-    let rivets: Vec<usize> = place.instances[sss]
+    let anvils: Vec<usize> = place.instances[sss]
         .children
         .iter()
         .copied()
-        .filter(|&c| place.instances[c].name() == "Rivet")
+        .filter(|&c| place.instances[c].name() == "Anvil")
         .collect();
-    assert_eq!(rivets.len(), 1);
-    let main = place.child(Some(rivets[0]), "main").unwrap();
+    assert_eq!(anvils.len(), 1);
+    let main = place.child(Some(anvils[0]), "main").unwrap();
     let Some(Value::String(src)) = place.instances[main].get("Source") else {
         panic!()
     };
@@ -389,11 +389,11 @@ fn a_template_keeps_its_place() {
     let _ = std::fs::remove_dir_all(&tmp);
 }
 
-/// `[place] authority = "server"` in rivet.toml turns on Server Authority
+/// `[place] authority = "server"` in anvil.toml turns on Server Authority
 /// and the five settings it needs; anything else under `[place]` is an error.
 #[test]
-fn rivet_toml_asks_for_server_authority() {
-    let tmp = std::env::temp_dir().join(format!("rivet-authority-{}", std::process::id()));
+fn anvil_toml_asks_for_server_authority() {
+    let tmp = std::env::temp_dir().join(format!("anvil-authority-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     copy(&root().join("examples/hello"), &tmp);
     let mut template = Dom::default();
@@ -402,8 +402,8 @@ fn rivet_toml_asks_for_server_authority() {
     template.instances[ws].set("Gravity", Value::Float32(50.));
     let path = tmp.join("template.rbxl");
     std::fs::write(&path, template.write().unwrap()).unwrap();
-    std::fs::write(tmp.join("rivet.toml"), "[place]\nauthority = \"server\"\n").unwrap();
-    let out = rivet::project::place(&tmp, rivet::optimize::Level::O1, Some(&path), false).unwrap();
+    std::fs::write(tmp.join("anvil.toml"), "[place]\nauthority = \"server\"\n").unwrap();
+    let out = anvil::project::place(&tmp, anvil::optimize::Level::O1, Some(&path), false).unwrap();
     let place = Dom::read(&std::fs::read(&out.place).unwrap()).unwrap();
     let w = &place.instances[place.child_of_class(None, "Workspace").unwrap()];
     assert_eq!(w.get("Gravity"), Some(&Value::Float32(50.)));
@@ -417,8 +417,8 @@ fn rivet_toml_asks_for_server_authority() {
         assert_eq!(w.get(rollout), Some(&Value::Enum(2)), "{rollout}");
     }
     assert_eq!(w.get("StreamingEnabled"), Some(&Value::Bool(true)));
-    std::fs::write(tmp.join("rivet.toml"), "[place]\nauthority = \"client\"\n").unwrap();
-    let err = rivet::project::place(&tmp, rivet::optimize::Level::O1, Some(&path), false)
+    std::fs::write(tmp.join("anvil.toml"), "[place]\nauthority = \"client\"\n").unwrap();
+    let err = anvil::project::place(&tmp, anvil::optimize::Level::O1, Some(&path), false)
         .err()
         .unwrap();
     assert!(
@@ -430,7 +430,7 @@ fn rivet_toml_asks_for_server_authority() {
 
 /// A source kept outside the place file (type 0x82, as Studio saves a
 /// script in an archive) is read back into the place as text, from the
-/// object it names; a value Rivet cannot follow is an error, never a script
+/// object it names; a value Anvil cannot follow is an error, never a script
 /// left empty.
 #[test]
 fn sources_kept_outside_come_back_as_text() {
@@ -448,38 +448,38 @@ fn sources_kept_outside_come_back_as_text() {
     let again = back.instances.iter().find(|i| i.name() == "Kept").unwrap();
     assert_eq!(again.get("Source"), Some(&Value::Stored(stored)));
 
-    let hex = rivet::archive::hex(&digest);
+    let hex = anvil::archive::hex(&digest);
     let mut missing = dom.clone();
-    let err = rivet::project::inline_sources(&mut missing, |_| None).unwrap_err();
+    let err = anvil::project::inline_sources(&mut missing, |_| None).unwrap_err();
     assert!(err.contains(&hex), "{err}");
-    rivet::project::inline_sources(&mut dom, |d| (d == hex).then(|| source.clone())).unwrap();
+    anvil::project::inline_sources(&mut dom, |d| (d == hex).then(|| source.clone())).unwrap();
     assert_eq!(
         dom.instances[kept].get("Source"),
         Some(&Value::String(source))
     );
 }
 
-/// A template saved as a Roblox Archive gives an archive, with Rivet's
+/// A template saved as a Roblox Archive gives an archive, with Anvil's
 /// folders in its place.
 #[test]
 fn an_archive_template_gives_an_archive() {
-    let tmp = std::env::temp_dir().join(format!("rivet-archive-{}", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("anvil-archive-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     copy(&root().join("examples/hello"), &tmp);
     let mut template = Dom::default();
     let ws = template.service("Workspace");
     template.add(Instance::new("Part", "Tower"), Some(ws));
     let path = tmp.join("template.rbx");
-    let wrapped = rivet::archive::Archive::new(template.write().unwrap());
+    let wrapped = anvil::archive::Archive::new(template.write().unwrap());
     std::fs::write(&path, wrapped.write().unwrap()).unwrap();
-    let out = rivet::project::place(&tmp, rivet::optimize::Level::O1, Some(&path), false).unwrap();
+    let out = anvil::project::place(&tmp, anvil::optimize::Level::O1, Some(&path), false).unwrap();
     assert!(out.place.ends_with("place.rbx"));
-    let back = rivet::archive::read(&std::fs::read(&out.place).unwrap()).unwrap();
+    let back = anvil::archive::read(&std::fs::read(&out.place).unwrap()).unwrap();
     let place = Dom::read(&back.place).unwrap();
     let ws = place.child_of_class(None, "Workspace").unwrap();
     assert!(place.child(Some(ws), "Tower").is_some());
     let sss = place.child_of_class(None, "ServerScriptService").unwrap();
-    assert!(place.child(Some(sss), "Rivet").is_some());
+    assert!(place.child(Some(sss), "Anvil").is_some());
     let _ = std::fs::remove_dir_all(&tmp);
 }
 
@@ -492,14 +492,14 @@ fn copy(from: &Path, to: &Path) {
             if name != "build" {
                 copy(&path, &to.join(name));
             }
-        } else if path.extension().is_some_and(|x| x == "rivet")
-            || name == "rivet.toml"
-            || name == "rivet.lock"
+        } else if path.extension().is_some_and(|x| x == "av")
+            || name == "anvil.toml"
+            || name == "anvil.lock"
             || to.components().any(|c| c.as_os_str() == "packages")
             || (path.extension().is_some_and(|x| x == "luau")
                 && to.components().any(|c| c.as_os_str() == "place"))
         {
-            // The game's files, its packages as `rivet add` left them, and
+            // The game's files, its packages as `anvil add` left them, and
             // the Luau modules whose types a `use` reads.
             std::fs::copy(&path, to.join(name)).unwrap();
         }
@@ -510,12 +510,12 @@ fn copy(from: &Path, to: &Path) {
 /// program as the Script `main`, which Studio runs with `plugin` set.
 #[test]
 fn a_plugin_builds_into_a_model_studio_runs() {
-    let tmp = std::env::temp_dir().join(format!("rivet-plugin-{}", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("anvil-plugin-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     copy(&root().join("examples/tidy"), &tmp);
-    let out = rivet::project::place(&tmp, rivet::optimize::Level::O1, None, false).unwrap();
+    let out = anvil::project::place(&tmp, anvil::optimize::Level::O1, None, false).unwrap();
     assert_eq!(out.place, out.model);
-    assert!(out.place.ends_with(rivet::plugin::MODEL));
+    assert!(out.place.ends_with(anvil::plugin::MODEL));
     let model = Dom::read(&std::fs::read(&out.place).unwrap()).unwrap();
     let folder = model.roots[0];
     assert_eq!(model.instances[folder].class, "Folder");
@@ -529,7 +529,7 @@ fn a_plugin_builds_into_a_model_studio_runs() {
     assert!(!tmp.join("build/place.rbxl").exists());
     // A template is a place's, which a plugin has none of.
     assert!(
-        rivet::project::place(&tmp, rivet::optimize::Level::O1, Some(&out.place), false).is_err()
+        anvil::project::place(&tmp, anvil::optimize::Level::O1, Some(&out.place), false).is_err()
     );
     let _ = std::fs::remove_dir_all(&tmp);
 }

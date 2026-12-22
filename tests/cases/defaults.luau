@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from defaults.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from defaults.av at -O1. Edit the Anvil file, not this one.
 local function spread(count: number, radius: number, label: string)
 	return `{label} {count} {radius}`
 end

@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from loops.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from loops.av at -O1. Edit the Anvil file, not this one.
 local total: number = 0
 
 for i = 1, 10 do

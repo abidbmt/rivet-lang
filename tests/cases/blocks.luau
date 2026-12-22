@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from blocks.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from blocks.av at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 432 2 433 3 434 4 437 7 438 8 439 9 440 10 441 11 442 12 448 18 452 20 453 21 455 23 456 24 462 28 463 29 464 30 465 31 469 34 470 35 471 36 472 37 473 38 476 0", {"blocks.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 432 2 433 3 434 4 437 7 438 8 439 9 440 10 441 11 442 12 448 18 452 20 453 21 455 23 456 24 462 28 463 29 464 30 465 31 469 34 470 35 471 36 472 37 473 38 476 0", {"blocks.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -171,7 +171,7 @@ do
 	end
 end
 
-local function rivet_run(f: (...any) -> (), ...)
+local function anvil_run(f: (...any) -> (), ...)
 	local ok, message = pcall(f, ...)
 
 	if not ok then
@@ -179,17 +179,17 @@ local function rivet_run(f: (...any) -> (), ...)
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -219,7 +219,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -229,12 +229,12 @@ if rivet_logs == nil then
 	}
 end
 
-local rivet_tied = 0
-local rivet_lives = {}
-rivet_lives.__index = rivet_lives
-local rivet_weak = { __mode = "k" }
+local anvil_tied = 0
+local anvil_lives = {}
+anvil_lives.__index = anvil_lives
+local anvil_weak = { __mode = "k" }
 
-local function rivet_untie(item: any)
+local function anvil_untie(item: any)
 	if type(item) == "thread" then
 		if not pcall(task.cancel, item) then
 			task.defer(task.cancel, item)
@@ -246,11 +246,11 @@ local function rivet_untie(item: any)
 	end
 end
 
-local function rivet_tie<T>(item: T, life: any): T
+local function anvil_tie<T>(item: T, life: any): T
 	local items = life.items
 
 	if items == true then
-		rivet_untie(item)
+		anvil_untie(item)
 
 		if type(item) == "thread" then
 			return coroutine.create(function() end) :: any
@@ -289,37 +289,37 @@ local function rivet_tie<T>(item: T, life: any): T
 		local a, b = life.a, life.b
 
 		if a then
-			rivet_tied += 1
-			items[a] = rivet_tied
+			anvil_tied += 1
+			items[a] = anvil_tied
 			life.a = false
 		end
 
 		if b then
-			rivet_tied += 1
-			items[b] = rivet_tied
+			anvil_tied += 1
+			items[b] = anvil_tied
 			life.b = false
 		end
 	end
 
-	rivet_tied += 1
+	anvil_tied += 1
 
 	if type(item) == "thread" then
 		local threads = life.threads
 
 		if not threads then
-			threads = setmetatable({}, rivet_weak)
+			threads = setmetatable({}, anvil_weak)
 			life.threads = threads
 		end
 
-		threads[item] = rivet_tied
+		threads[item] = anvil_tied
 	else
-		items[item] = rivet_tied
+		items[item] = anvil_tied
 	end
 
 	return item
 end
 
-local function rivet_loose(life: any, item: any)
+local function anvil_loose(life: any, item: any)
 	local items = life.items
 
 	if items then
@@ -333,11 +333,11 @@ local function rivet_loose(life: any, item: any)
 	end
 end
 
-local function rivet_last_first(x: any, y: any): boolean
+local function anvil_last_first(x: any, y: any): boolean
 	return x[1] > y[1]
 end
 
-local function rivet_life_end(life: any)
+local function anvil_life_end(life: any)
 	local items = life.items
 
 	if items == true then
@@ -348,8 +348,8 @@ local function rivet_life_end(life: any)
 	local up = life.up
 
 	if up then
-		if getmetatable(up) == rivet_lives then
-			rivet_loose(up, life)
+		if getmetatable(up) == anvil_lives then
+			anvil_loose(up, life)
 		else
 			up:Disconnect()
 		end
@@ -362,7 +362,7 @@ local function rivet_life_end(life: any)
 			if type(b) == "table" then
 				b:Disconnect()
 			else
-				rivet_untie(b)
+				anvil_untie(b)
 			end
 		end
 
@@ -370,7 +370,7 @@ local function rivet_life_end(life: any)
 			if type(a) == "table" then
 				a:Disconnect()
 			else
-				rivet_untie(a)
+				anvil_untie(a)
 			end
 		end
 
@@ -391,38 +391,38 @@ local function rivet_life_end(life: any)
 		end
 	end
 
-	table.sort(ending, rivet_last_first)
+	table.sort(ending, anvil_last_first)
 
 	for _, e in ending do
-		rivet_untie(e[2])
+		anvil_untie(e[2])
 	end
 end
 
-rivet_lives.Disconnect = rivet_life_end
+anvil_lives.Disconnect = anvil_life_end
 
-function rivet_lives.Connect(life: any, f: () -> ()): any
-	rivet_tie(f, life)
+function anvil_lives.Connect(life: any, f: () -> ()): any
+	anvil_tie(f, life)
 
 	return {
 		Disconnect = function()
-			rivet_loose(life, f)
+			anvil_loose(life, f)
 		end,
 	}
 end
 
-local function rivet_life(within: any?): any
-	local life = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+local function anvil_life(within: any?): any
+	local life = setmetatable({ a = false, b = false, items = false, up = false }, anvil_lives)
 
 	if within == nil then
 		return life
 	end
 
-	if getmetatable(within) == rivet_lives then
+	if getmetatable(within) == anvil_lives then
 		life.up = within
-		rivet_tie(life, within)
+		anvil_tie(life, within)
 	else
 		life.up = within.Destroying:Connect(function()
-			rivet_life_end(life)
+			anvil_life_end(life)
 		end)
 	end
 
@@ -430,15 +430,15 @@ local function rivet_life(within: any?): any
 end
 
 local function twice(turn)
-	rivet_run(turn, 1)
-	rivet_run(turn, 2)
+	anvil_run(turn, 1)
+	anvil_run(turn, 2)
 end
 
 local function patrol(stops: {any}, seconds: number, at, life)
-	task.spawn(rivet_tie(coroutine.create(rivet_thread("`spawn` at blocks.rivet:8", @native function()
+	task.spawn(anvil_tie(coroutine.create(anvil_thread("`spawn` at blocks.av:8", @native function()
 		while true do
 			for _, stop: string in stops do
-				rivet_run(at, stop)
+				anvil_run(at, stop)
 				task.wait(seconds)
 			end
 		end
@@ -449,24 +449,24 @@ local arena = Instance.new("Folder")
 arena.Name = "Arena"
 arena.Parent = workspace
 
-local _1 = rivet_thread("`patrol` at blocks.rivet:20", function(stop: string)
-	rivet_logs:Output("at the {stop}, {os.clock()}", { stop = stop, ["os.clock()"] = os.clock() })
+local _1 = anvil_thread("`patrol` at blocks.av:20", function(stop: string)
+	anvil_logs:Output("at the {stop}, {os.clock()}", { stop = stop, ["os.clock()"] = os.clock() })
 
 	if stop == "tower" then
 		error("the tower is shut")
 	end
 end, true)
 
-patrol({"gate", "tower"}, 0.25, _1, rivet_life(arena))
+patrol({"gate", "tower"}, 0.25, _1, anvil_life(arena))
 
-task.spawn(rivet_thread("`spawn` at blocks.rivet:28", function()
-	local _2 = rivet_thread("`twice` at blocks.rivet:29", function(n: number)
-		rivet_logs:Output("turn {n}", { n = n })
+task.spawn(anvil_thread("`spawn` at blocks.av:28", function()
+	local _2 = anvil_thread("`twice` at blocks.av:29", function(n: number)
+		anvil_logs:Output("turn {n}", { n = n })
 		task.wait(0.1)
 	end)
 
 	twice(_2)
-	rivet_logs:Output("both turns, {os.clock()}", { ["os.clock()"] = os.clock() })
+	anvil_logs:Output("both turns, {os.clock()}", { ["os.clock()"] = os.clock() })
 	task.wait(1)
 	arena:Destroy()
 	task.wait(1)

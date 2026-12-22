@@ -8,8 +8,8 @@ Ana and Cy
 2
 0
 8
-lists-more.rivet:26: no place 5 in a list of 2
+lists-more.av:26: no place 5 in a list of 2
 stacktrace:
 [C] function error
-Rivet's own Luau function rivet_list_remove
-lists-more.rivet:26
+Anvil's own Luau function anvil_list_remove
+lists-more.av:26

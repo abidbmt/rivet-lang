@@ -1,5 +1,5 @@
 {
-	"name": "rivet-research-checks",
+	"name": "anvil-research-checks",
 	"private": true,
 	"dependencies": {
 		"@rbxts/better-variant": "0.0.9",

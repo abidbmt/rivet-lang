@@ -1,27 +1,27 @@
 Luau 0.750, TypeScript 5.5.3, 2026-12-15
 == before it runs: what each checker says of a line's slips
-rivet | misspelt-line |
-  main.rivet:29:10: error[no-member]: `Line` has no case `RareHach`
+anvil | misspelt-line |
+  main.av:29:10: error[no-member]: `Line` has no case `RareHach`
     29 |     Line.RareHach(who: who, odds: odds).text(.English)
       help: did you mean `RareHatch`?
-rivet | missing-line |
-  main.rivet:11:14: error[text]: the Spanish lines `Line` have no line for `Ready`
+anvil | missing-line |
+  main.av:11:14: error[text]: the Spanish lines `Line` have no line for `Ready`
     11 | text Line in Spanish {
       help: every language writes every line its declaration has
-rivet | left-out-value |
-  main.rivet:13:11: error[text]: the Spanish line `Ready` never shows `eggs`
+anvil | left-out-value |
+  main.av:13:11: error[text]: the Spanish line `Ready` never shows `eggs`
     13 |     Ready(eggs) => "huevos listos"
       help: put it in the text, `{eggs}`
-rivet | tag-left-open |
-  main.rivet:7:42: error[rich]: `<b>` is never closed, and Roblox shows every tag of a rich text that leaves one open as written
+anvil | tag-left-open |
+  main.av:7:42: error[rich]: `<b>` is never closed, and Roblox shows every tag of a rich text that leaves one open as written
     7 |     RareHatch(who: string, odds: int) => "<b>{who} hatched <font color={GOLD}>a Phoenix</font>, 1 in {grouped(odds)}"
      help: close it where it ends: `</b>`
-rivet | misspelt-tag |
-  main.rivet:7:42: error[rich]: rich text has no tag `<fnt>`, and Roblox leaves out a tag it doesn't know with nothing said
+anvil | misspelt-tag |
+  main.av:7:42: error[rich]: rich text has no tag `<fnt>`, and Roblox leaves out a tag it doesn't know with nothing said
     7 |     RareHatch(who: string, odds: int) => "<b>{who}</b> hatched <fnt color={GOLD}>a Phoenix</fnt>, 1 in {grouped(odds)}"
      help: did you mean `<font>`?
-rivet | missing-form |
-  main.rivet:21:25: error[text]: a count in Polish can be `Few` too, and this `match plural(n)` has no arm for it
+anvil | missing-form |
+  main.av:21:25: error[text]: a count in Polish can be `Few` too, and this `match plural(n)` has no arm for it
     21 |     Held(eggs) => match plural(eggs) {
       help: Polish has `One`, `Few` and `Many`
 typescript | localize.ts | 1 errors
@@ -74,28 +74,28 @@ probe | by hand unescaped | rich, <b>Bo</b> & Co, seen | "Bo & Co hatched a Phoe
 probe | by hand unescaped | rich, Cy's "best", written | "<b>Cy's "best"</b> hatched <font color="#FFD700">a Phoenix</font>, 1 in 12,345"
 probe | by hand unescaped | rich, Cy's "best", seen | right
 time | by hand unescaped | rich, a line with a name and a number | 0.770 us
-probe | Rivet | rich, Ana, written | "<b>Ana</b> hatched <font color="#ffd700">a Phoenix</font>, 1 in 12,345"
-probe | Rivet | rich, Ana, seen | right
-probe | Rivet | rich, <b>Bo</b> & Co, written | "<b>&lt;b&gt;Bo&lt;/b&gt; &amp; Co</b> hatched <font color="#ffd700">a Phoenix</font>, 1 in 12,345"
-probe | Rivet | rich, <b>Bo</b> & Co, seen | right
-probe | Rivet | rich, Cy's "best", written | "<b>Cy&apos;s &quot;best&quot;</b> hatched <font color="#ffd700">a Phoenix</font>, 1 in 12,345"
-probe | Rivet | rich, Cy's "best", seen | right
-probe | Rivet | grouped | 0 "0", 7 "7", 999 "999", 1000 "1,000", 12345 "12,345", 1234567 "1,234,567", -1234567 "-1,234,567", -123456 "-123,456", 1234.5 "1,234", 1235.5 "1,236", 0.25 "0", 1000000000000000 "1,000,000,000,000,000"
-probe | Rivet | short | 999 "999", 1000 "1K", 1234 "1.23K", 12345 "12.3K", 999999 "999K", 45600000 "45.6M", 1000000000000 "1T", 1000000000000000 "1Qd", -1500 "-1.5K", 0.5 "0"
-probe | Rivet | count | 0 "0 eggs", 1 "1 egg", 2 "2 eggs", 21 "21 eggs"
-probe | Rivet | polish | 1 "1 jajko", 2 "2 jajka", 5 "5 jajek", 12 "12 jajek", 22 "22 jajka", 25 "25 jajek"
-probe | Rivet | ordinal | 1 "1st", 2 "2nd", 3 "3rd", 4 "4th", 11 "11th", 12 "12th", 13 "13th", 21 "21st", 22 "22nd", 101 "101st", 111 "111th", 112 "112th"
-probe | Rivet | say, en-us, 1 and 3 | "1 egg ready", "3 eggs ready"
-probe | Rivet | say, es-mx, 1 and 3 | "1 huevo listo", "3 huevos listos"
-probe | Rivet | say, fr-fr, which has no French, 3 | "3 eggs ready"
-probe | Rivet | a line no language has, es-mx | stops: not run: Rivet doesn't compile it (rivet check, above)
-probe | Rivet | the line with its value left out, es-mx | stops: not run: Rivet doesn't compile it (rivet check, above)
-time | Rivet | rich, a line with a name and a number | 2.475 us
-time | Rivet | grouped, 1,234,567 | 1.449 us
-time | Rivet | short, 45.6M | 0.723 us
-time | Rivet | count, 3 eggs | 0.740 us
-time | Rivet | ordinal, 22nd | 0.954 us
-time | Rivet | say, es-mx, 3 huevos listos | 2.070 us
+probe | Anvil | rich, Ana, written | "<b>Ana</b> hatched <font color="#ffd700">a Phoenix</font>, 1 in 12,345"
+probe | Anvil | rich, Ana, seen | right
+probe | Anvil | rich, <b>Bo</b> & Co, written | "<b>&lt;b&gt;Bo&lt;/b&gt; &amp; Co</b> hatched <font color="#ffd700">a Phoenix</font>, 1 in 12,345"
+probe | Anvil | rich, <b>Bo</b> & Co, seen | right
+probe | Anvil | rich, Cy's "best", written | "<b>Cy&apos;s &quot;best&quot;</b> hatched <font color="#ffd700">a Phoenix</font>, 1 in 12,345"
+probe | Anvil | rich, Cy's "best", seen | right
+probe | Anvil | grouped | 0 "0", 7 "7", 999 "999", 1000 "1,000", 12345 "12,345", 1234567 "1,234,567", -1234567 "-1,234,567", -123456 "-123,456", 1234.5 "1,234", 1235.5 "1,236", 0.25 "0", 1000000000000000 "1,000,000,000,000,000"
+probe | Anvil | short | 999 "999", 1000 "1K", 1234 "1.23K", 12345 "12.3K", 999999 "999K", 45600000 "45.6M", 1000000000000 "1T", 1000000000000000 "1Qd", -1500 "-1.5K", 0.5 "0"
+probe | Anvil | count | 0 "0 eggs", 1 "1 egg", 2 "2 eggs", 21 "21 eggs"
+probe | Anvil | polish | 1 "1 jajko", 2 "2 jajka", 5 "5 jajek", 12 "12 jajek", 22 "22 jajka", 25 "25 jajek"
+probe | Anvil | ordinal | 1 "1st", 2 "2nd", 3 "3rd", 4 "4th", 11 "11th", 12 "12th", 13 "13th", 21 "21st", 22 "22nd", 101 "101st", 111 "111th", 112 "112th"
+probe | Anvil | say, en-us, 1 and 3 | "1 egg ready", "3 eggs ready"
+probe | Anvil | say, es-mx, 1 and 3 | "1 huevo listo", "3 huevos listos"
+probe | Anvil | say, fr-fr, which has no French, 3 | "3 eggs ready"
+probe | Anvil | a line no language has, es-mx | stops: not run: Anvil doesn't compile it (anvil check, above)
+probe | Anvil | the line with its value left out, es-mx | stops: not run: Anvil doesn't compile it (anvil check, above)
+time | Anvil | rich, a line with a name and a number | 2.475 us
+time | Anvil | grouped, 1,234,567 | 1.449 us
+time | Anvil | short, 45.6M | 0.723 us
+time | Anvil | count, 3 eggs | 0.740 us
+time | Anvil | ordinal, 22nd | 0.954 us
+time | Anvil | say, es-mx, 3 huevos listos | 2.070 us
 probe | formati | rich, Ana, written | "<b>Ana</b> hatched a Phoenix, 1 in 12,345"
 probe | formati | rich, Ana, seen | right
 probe | formati | rich, <b>Bo</b> & Co, written | "<b>&amp;lt;b&amp;gt;Bo&amp;lt;/b&amp;gt; &amp; Co</b> hatched a Phoenix, 1 in 12,345"
@@ -213,12 +213,12 @@ time | by hand | ordinal, 22nd | 0.158 us
 time | by hand | say, es-mx, 3 huevos listos | 0.206 us
 time | by hand | roman, 2026 | 0.691 us
 time | by hand unescaped | rich, a line with a name and a number | 0.889 us
-time | Rivet | rich, a line with a name and a number | 2.475 us
-time | Rivet | grouped, 1,234,567 | 1.435 us
-time | Rivet | short, 45.6M | 0.709 us
-time | Rivet | count, 3 eggs | 0.681 us
-time | Rivet | ordinal, 22nd | 1.098 us
-time | Rivet | say, es-mx, 3 huevos listos | 2.245 us
+time | Anvil | rich, a line with a name and a number | 2.475 us
+time | Anvil | grouped, 1,234,567 | 1.435 us
+time | Anvil | short, 45.6M | 0.709 us
+time | Anvil | count, 3 eggs | 0.681 us
+time | Anvil | ordinal, 22nd | 1.098 us
+time | Anvil | say, es-mx, 3 huevos listos | 2.245 us
 time | formati | rich, a line with a name and a number | 5.840 us
 time | rich-text-stream | rich, a line with a name and a number | 5.258 us
 time | Markua | rich, a line with a name and a number | 3.663 us
@@ -282,35 +282,35 @@ time | by hand, beside by hand unescaped | count, 3 eggs | 0.114 us
 time | by hand, beside by hand unescaped | ordinal, 22nd | 0.120 us
 time | by hand, beside by hand unescaped | say, es-mx, 3 huevos listos | 0.211 us
 time | by hand, beside by hand unescaped | roman, 2026 | 0.694 us
-probe | Rivet | rich, Ana, written | "<b>Ana</b> hatched <font color="#ffd700">a Phoenix</font>, 1 in 12,345"
-probe | Rivet | rich, Ana, seen | right
-probe | Rivet | rich, <b>Bo</b> & Co, written | "<b>&lt;b&gt;Bo&lt;/b&gt; &amp; Co</b> hatched <font color="#ffd700">a Phoenix</font>, 1 in 12,345"
-probe | Rivet | rich, <b>Bo</b> & Co, seen | right
-probe | Rivet | rich, Cy's "best", written | "<b>Cy&apos;s &quot;best&quot;</b> hatched <font color="#ffd700">a Phoenix</font>, 1 in 12,345"
-probe | Rivet | rich, Cy's "best", seen | right
-probe | Rivet | grouped | 0 "0", 7 "7", 999 "999", 1000 "1,000", 12345 "12,345", 1234567 "1,234,567", -1234567 "-1,234,567", -123456 "-123,456", 1234.5 "1,234", 1235.5 "1,236", 0.25 "0", 1000000000000000 "1,000,000,000,000,000"
-probe | Rivet | short | 999 "999", 1000 "1K", 1234 "1.23K", 12345 "12.3K", 999999 "999K", 45600000 "45.6M", 1000000000000 "1T", 1000000000000000 "1Qd", -1500 "-1.5K", 0.5 "0"
-probe | Rivet | count | 0 "0 eggs", 1 "1 egg", 2 "2 eggs", 21 "21 eggs"
-probe | Rivet | polish | 1 "1 jajko", 2 "2 jajka", 5 "5 jajek", 12 "12 jajek", 22 "22 jajka", 25 "25 jajek"
-probe | Rivet | ordinal | 1 "1st", 2 "2nd", 3 "3rd", 4 "4th", 11 "11th", 12 "12th", 13 "13th", 21 "21st", 22 "22nd", 101 "101st", 111 "111th", 112 "112th"
-probe | Rivet | say, en-us, 1 and 3 | "1 egg ready", "3 eggs ready"
-probe | Rivet | say, es-mx, 1 and 3 | "1 huevo listo", "3 huevos listos"
-probe | Rivet | say, fr-fr, which has no French, 3 | "3 eggs ready"
-probe | Rivet | a line no language has, es-mx | stops: not run: Rivet doesn't compile it (rivet check, above)
-probe | Rivet | the line with its value left out, es-mx | stops: not run: Rivet doesn't compile it (rivet check, above)
-time | Rivet | rich, a line with a name and a number | 2.080 us
-time | Rivet | grouped, 1,234,567 | 1.317 us
-time | Rivet | short, 45.6M | 0.654 us
-time | Rivet | count, 3 eggs | 0.583 us
-time | Rivet | ordinal, 22nd | 0.987 us
-time | Rivet | say, es-mx, 3 huevos listos | 1.867 us
-time | by hand, beside Rivet | rich, a line with a name and a number | 1.090 us
-time | by hand, beside Rivet | grouped, 1,234,567 | 0.816 us
-time | by hand, beside Rivet | short, 45.6M | 0.254 us
-time | by hand, beside Rivet | count, 3 eggs | 0.092 us
-time | by hand, beside Rivet | ordinal, 22nd | 0.105 us
-time | by hand, beside Rivet | say, es-mx, 3 huevos listos | 0.181 us
-time | by hand, beside Rivet | roman, 2026 | 0.592 us
+probe | Anvil | rich, Ana, written | "<b>Ana</b> hatched <font color="#ffd700">a Phoenix</font>, 1 in 12,345"
+probe | Anvil | rich, Ana, seen | right
+probe | Anvil | rich, <b>Bo</b> & Co, written | "<b>&lt;b&gt;Bo&lt;/b&gt; &amp; Co</b> hatched <font color="#ffd700">a Phoenix</font>, 1 in 12,345"
+probe | Anvil | rich, <b>Bo</b> & Co, seen | right
+probe | Anvil | rich, Cy's "best", written | "<b>Cy&apos;s &quot;best&quot;</b> hatched <font color="#ffd700">a Phoenix</font>, 1 in 12,345"
+probe | Anvil | rich, Cy's "best", seen | right
+probe | Anvil | grouped | 0 "0", 7 "7", 999 "999", 1000 "1,000", 12345 "12,345", 1234567 "1,234,567", -1234567 "-1,234,567", -123456 "-123,456", 1234.5 "1,234", 1235.5 "1,236", 0.25 "0", 1000000000000000 "1,000,000,000,000,000"
+probe | Anvil | short | 999 "999", 1000 "1K", 1234 "1.23K", 12345 "12.3K", 999999 "999K", 45600000 "45.6M", 1000000000000 "1T", 1000000000000000 "1Qd", -1500 "-1.5K", 0.5 "0"
+probe | Anvil | count | 0 "0 eggs", 1 "1 egg", 2 "2 eggs", 21 "21 eggs"
+probe | Anvil | polish | 1 "1 jajko", 2 "2 jajka", 5 "5 jajek", 12 "12 jajek", 22 "22 jajka", 25 "25 jajek"
+probe | Anvil | ordinal | 1 "1st", 2 "2nd", 3 "3rd", 4 "4th", 11 "11th", 12 "12th", 13 "13th", 21 "21st", 22 "22nd", 101 "101st", 111 "111th", 112 "112th"
+probe | Anvil | say, en-us, 1 and 3 | "1 egg ready", "3 eggs ready"
+probe | Anvil | say, es-mx, 1 and 3 | "1 huevo listo", "3 huevos listos"
+probe | Anvil | say, fr-fr, which has no French, 3 | "3 eggs ready"
+probe | Anvil | a line no language has, es-mx | stops: not run: Anvil doesn't compile it (anvil check, above)
+probe | Anvil | the line with its value left out, es-mx | stops: not run: Anvil doesn't compile it (anvil check, above)
+time | Anvil | rich, a line with a name and a number | 2.080 us
+time | Anvil | grouped, 1,234,567 | 1.317 us
+time | Anvil | short, 45.6M | 0.654 us
+time | Anvil | count, 3 eggs | 0.583 us
+time | Anvil | ordinal, 22nd | 0.987 us
+time | Anvil | say, es-mx, 3 huevos listos | 1.867 us
+time | by hand, beside Anvil | rich, a line with a name and a number | 1.090 us
+time | by hand, beside Anvil | grouped, 1,234,567 | 0.816 us
+time | by hand, beside Anvil | short, 45.6M | 0.254 us
+time | by hand, beside Anvil | count, 3 eggs | 0.092 us
+time | by hand, beside Anvil | ordinal, 22nd | 0.105 us
+time | by hand, beside Anvil | say, es-mx, 3 huevos listos | 0.181 us
+time | by hand, beside Anvil | roman, 2026 | 0.592 us
 probe | formati | rich, Ana, written | "<b>Ana</b> hatched a Phoenix, 1 in 12,345"
 probe | formati | rich, Ana, seen | right
 probe | formati | rich, <b>Bo</b> & Co, written | "<b>&amp;lt;b&amp;gt;Bo&amp;lt;/b&amp;gt; &amp; Co</b> hatched a Phoenix, 1 in 12,345"

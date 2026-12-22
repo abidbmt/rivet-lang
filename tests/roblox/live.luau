@@ -1,5 +1,5 @@
 -- A playtest restarted by a build, on a real Roblox server: tests/roblox/live.py
--- puts Rivet's plugin in the function below and sends two builds of a game,
+-- puts Anvil's plugin in the function below and sends two builds of a game,
 -- joined by a NUL byte. Each goes in with the plugin's `Sync.restart`, as in a
 -- playtest, and its start script runs as Studio would run it: scripts don't
 -- start on their own in a task, so its text runs as a ModuleScript beside it,
@@ -45,9 +45,9 @@ local function names(parent: Instance): string
 	return table.concat(list, ", ")
 end
 
--- The start script of Rivet's server folder, run as Studio runs it.
+-- The start script of Anvil's server folder, run as Studio runs it.
 local function run()
-	local folder = ServerScriptService:FindFirstChild("Rivet")
+	local folder = ServerScriptService:FindFirstChild("Anvil")
 	local start = folder:FindFirstChild("start")
 	local runnable = Instance.new("ModuleScript")
 	runnable.Name = "start as run"
@@ -64,7 +64,7 @@ local first = Sync.decode(builds[1])
 Sync.restart(first)
 run()
 check("the first run puts in 3 coins", coins() == 3, `{coins()}`)
-check("the first run is run 1", ReplicatedStorage:GetAttribute("RivetRun") == 1)
+check("the first run is run 1", ReplicatedStorage:GetAttribute("AnvilRun") == 1)
 local made = names(ReplicatedStorage)
 check("the first run makes the synced var's remotes", made ~= stored, made)
 
@@ -73,20 +73,20 @@ local ms = Sync.restart(second)
 print(`the second build went in in {ms} ms`)
 local folders = 0
 for _, child in ServerScriptService:GetChildren() do
-	if child.Name == "Rivet" then
+	if child.Name == "Anvil" then
 		folders += 1
 	end
 end
 check("one server folder after the restart", folders == 1, `{folders}`)
 local scripts = StarterPlayer:FindFirstChildOfClass("StarterPlayerScripts")
-local client = scripts and scripts:FindFirstChild("Rivet")
+local client = scripts and scripts:FindFirstChild("Anvil")
 check(
 	"the client's folder is the new build's, with the start that restarts it",
-	client ~= nil and string.find(client.start.Source, "rivet_live", 1, true) ~= nil
+	client ~= nil and string.find(client.start.Source, "anvil_live", 1, true) ~= nil
 )
 run()
 check("the second run's 5 coins, and none of the first's", coins() == 5, `{coins()}`)
-check("the second run is run 2", ReplicatedStorage:GetAttribute("RivetRun") == 2)
+check("the second run is run 2", ReplicatedStorage:GetAttribute("AnvilRun") == 2)
 check("the remotes are made once again, not twice", names(ReplicatedStorage) == made, names(ReplicatedStorage))
 local now = {}
 for _, child in workspace:GetChildren() do

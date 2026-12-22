@@ -1,6 +1,6 @@
 -- BufferUtil 0.3.2 (Sleitnick/RbxUtil, modules/buffer-util, MIT): a writer that grows as values go
 -- in and a reader that keeps its place, each value written by hand in order, a Vector3 as its data
--- type. It checks nothing a client sends but the reads past its end, so the checks Rivet makes are
+-- type. It checks nothing a client sends but the reads past its end, so the checks Anvil makes are
 -- added here by hand. It keys a table by Roblox's types as it loads, so it runs on Roblox only.
 --!roblox-only
 --!mount BufferUtil=Sleitnick_RbxUtil/modules/buffer-util

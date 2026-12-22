@@ -1,12 +1,12 @@
 # Areas and hits
 
-Lava that burns while you stand in it, a hill you hold, a pebble that hits the first player in its way. In Luau, that is `Touched` and `TouchEnded`, which fire many times a step and miss players who stand still, `GetPlayerFromCharacter` on every part that bumps, a table of who is in, and `RaycastParams` filled by hand; or ZonePlus or QuickZone. In Rivet, a part says who is in it, and `rivet.hits` finds what a ray or a swing meets.
+Lava that burns while you stand in it, a hill you hold, a pebble that hits the first player in its way. In Luau, that is `Touched` and `TouchEnded`, which fire many times a step and miss players who stand still, `GetPlayerFromCharacter` on every part that bumps, a table of who is in, and `RaycastParams` filled by hand; or ZonePlus or QuickZone. In Anvil, a part says who is in it, and `anvil.hits` finds what a ray or a swing meets.
 
 ## Who is in a part
 
 `on part.entered |player, stay|` runs once when a player comes into the part, and not again until they leave. `stay` is a `Lifetime` that ends when they step out, die, leave the game, or when the part goes:
 
-```rivet
+```anvil
 tag struct Lava: Part {
     burn: number = 40
 }
@@ -22,9 +22,9 @@ on Lava.added |lava| {
 }
 ```
 
-A player is in a part while their body overlaps the part's box. The body is a box as wide and deep as their root part, from half a stud under their feet up to their head, so standing on a part counts. Only a living character counts. Rivet works this out each frame from where the bodies and the parts are, not from `Touched`, so an anchored part, a part moved by code, or one that is `CanCollide: false` counts the same.
+A player is in a part while their body overlaps the part's box. The body is a box as wide and deep as their root part, from half a stud under their feet up to their head, so standing on a part counts. Only a living character counts. Anvil works this out each frame from where the bodies and the parts are, not from `Touched`, so an anchored part, a part moved by code, or one that is `CanCollide: false` counts the same.
 
-A body can go through a thin part between two frames: a player falling at 120 studs a second moves 2 studs a frame. Rivet follows the way each body went since the last frame, so a fall through a finish line, a dash or a car still comes in, and goes out in the same frame: `entered` runs and its `stay` ends at once. A body put somewhere by code, by `PivotTo` or a spawn, moves without the speed to get there, so a teleport comes into nothing on the way.
+A body can go through a thin part between two frames: a player falling at 120 studs a second moves 2 studs a frame. Anvil follows the way each body went since the last frame, so a fall through a finish line, a dash or a car still comes in, and goes out in the same frame: `entered` runs and its `stay` ends at once. A body put somewhere by code, by `PivotTo` or a spawn, moves without the speed to get there, so a teleport comes into nothing on the way.
 
 A part is its box: a ball or a cylinder counts as the box around it. A part outside the Workspace holds nobody.
 
@@ -32,7 +32,7 @@ A part is its box: a ball or a cylinder counts as the box around it. A part outs
 
 `part.players` is the list of who is in it now:
 
-```rivet
+```anvil
 let crown = Part(
     Size: Vector3(14, 6, 14),
     Position: Vector3(0, 3, 0),
@@ -59,7 +59,7 @@ A part that only marks an area says `CanCollide: false`, so players walk through
 
 A coin that pays once destroys itself, which ends its handler:
 
-```rivet
+```anvil
 fn drop_coin(at: Vector3) {
     let coin = Part(
         Shape: .Ball,
@@ -79,14 +79,14 @@ fn drop_coin(at: Vector3) {
 
 ## Rays and swings
 
-`rivet.hits`, part of Rivet's framework, has three:
+`anvil.hits`, part of Anvil's framework, has three:
 
 - `ray(from, to, except: [body])` gives the first part a ray meets, as a `Hit`: the `part`, the point `at`, the face's `normal`, and the `player` whose body it is, or `nil`. It skips each Instance in `except` and all inside it.
 - `player_of(part)` is the player whose character holds a part, however deep.
 - `players_near(at, reach, except: [player])` is every living player whose root is within `reach` studs of `at`, nearest first.
 
-```rivet
-use rivet.hits.{ray, players_near}
+```anvil
+use anvil.hits.{ray, players_near}
 
 fn sling(player: Player) {
     let body = player.Character ?? return
@@ -113,7 +113,7 @@ fn shove(player: Player) {
 
 None of this needs Roblox's physics, so a test moves players and checks, off Roblox and on a real server alike:
 
-```rivet
+```anvil
 test("lava burns while you stand in it") {
     Lava.add(Part(
         Size: Vector3(10, 1, 10),

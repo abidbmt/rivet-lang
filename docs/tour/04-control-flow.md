@@ -2,7 +2,7 @@
 
 ## if
 
-```rivet
+```anvil
 let coins = 25
 
 if coins > 30 {
@@ -18,7 +18,7 @@ The braces are always there, and the test is always a `bool`.
 
 `if` gives a value, so it does what Luau's `x and y or z` does, without the bug when `y` is `false` or `nil`:
 
-```rivet
+```anvil
 let coin_name = if coins > 30 { "RareCoin" } else { "Coin" }
 print(coin_name)
 ```
@@ -29,7 +29,7 @@ Both branches must give the same type, and an `if` that gives a value needs its 
 
 `for` counts through a range. `1..5` is 1 to 5, both ends included.
 
-```rivet
+```anvil
 for i in 1..5 {
     if i % 2 == 0 {
         continue
@@ -41,7 +41,7 @@ for i in 1..5 {
 
 `for x in list` goes through a list; [chapter 8](08-collections.md) has lists and maps. `_` names a value you don't need:
 
-```rivet
+```anvil
 for _ in 1..2 {
     print("again")
 }
@@ -49,7 +49,7 @@ for _ in 1..2 {
 
 `while` runs while its test holds. `loop` runs until a `break`:
 
-```rivet
+```anvil
 var score = 0
 
 while score < 100 {
@@ -69,7 +69,7 @@ print(score)
 
 `while let` runs while a function gives a value rather than `nil`, and names it each time ([chapter 7](07-nil.md)):
 
-```rivet
+```anvil
 var queue = 3
 
 fn next_turn() -> int? {
@@ -88,7 +88,7 @@ while let left = next_turn() {
 
 A loop can have a name, written before it. `break` and `continue` with the name leave that loop, or go on to its next turn, from a loop inside it:
 
-```rivet
+```anvil
 let shelves = [[4, 2], [0, 7], [5]]
 
 shelves: for shelf in shelves {
@@ -101,13 +101,13 @@ shelves: for shelf in shelves {
 }
 ```
 
-In Luau, the inner loop sets a flag, breaks, and the outer loop tests the flag after it. Rivet writes that Luau for you.
+In Luau, the inner loop sets a flag, breaks, and the outer loop tests the flag after it. Anvil writes that Luau for you.
 
 ## match
 
 `match` picks the arm that fits a value. Its full power is in [the next chapter but one](06-enums.md); on numbers and strings it is a tidy `if` chain, and gives a value:
 
-```rivet
+```anvil
 let size = match score {
     0 => "none"
     1 | 2 | 3 => "few"
@@ -120,7 +120,7 @@ print(size)
 ## Run it
 
 ```text
-$ rivet run tour/main.rivet
+$ anvil run tour/main.av
 some
 Coin
 1

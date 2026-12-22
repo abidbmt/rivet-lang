@@ -1,0 +1,442 @@
+use rules.{Side, Supply, Deed, STEP, TRUCK_LOAD, UNLOAD_REACH, REACH}
+use army.{Soldier}
+use map.{main_at, in_main, in_river, map_rays, client_rays, ground_under}
+use bases.{radio_near, fill_radio}
+use near.{watchers}
+use ranks.{credit}
+use controls.{Wheel}
+use look.{side_color, DIRT}
+use anvil.note.{tell}
+
+-- A supply truck is the server's data, not Roblox's physics: the server drives it from what its
+-- driver sends, in steps of 1/60 s, and sends it only to players near it. The driver's client
+-- drives its own copy at once, with the same function, and is pulled toward the server's.
+
+pub let TOP_SPEED = 60.0           -- studs a second
+pub let BACK_SPEED = 15.0
+pub let PULL = 22.0                -- studs a second, each second, of throttle
+pub let BRAKE = 45.0
+pub let TURN = 0.9                 -- radians a second at speed
+pub let SEATS = 4                  -- the driver and three riders
+let TRUCK_REACH = 900.0            -- who is sent a truck: everyone this near it
+let BOARD = 10.0                   -- studs from a truck to get in
+
+pub struct Truck {
+    id: int
+    side: Side
+    frame: CFrame
+    speed: number = 0
+    supply: Supply = 0
+    driver: Player? = nil
+    riders: [Player] = []
+    drive: Vector2 = Vector2(0, 0)
+    home: CFrame
+}
+
+-- What a client is sent of each truck near it, twenty times a second.
+pub struct TruckView {
+    id: int
+    side: Side
+    frame: CFrame
+    speed: number
+    supply: Supply
+    driver: Player?
+    riders: [Player]
+}
+
+pub var trucks: [Truck] = []
+
+-- One step of a truck on flat ground: throttle and brake, then a turn that grows with speed.
+pub fn drive(frame: CFrame, speed: number, input: Vector2, dt: number) -> (CFrame, number) {
+    var going = speed
+    let throttle = input.Y
+
+    if throttle > 0.05 {
+        going += if going < 0 { BRAKE * dt } else { PULL * throttle * dt }
+    } else if throttle < -0.05 {
+        going -= if going > 0 { BRAKE * dt } else { PULL * -throttle * dt }
+    } else {
+        going -= math.sign(going) * math.min(math.abs(going), 8 * dt)
+    }
+
+    going = math.clamp(going, -BACK_SPEED, TOP_SPEED)
+    let turn = -input.X * TURN * math.clamp(going / 20, -1, 1) * dt
+    let turned = frame * CFrame.Angles(0, turn, 0)
+    (turned + turned.LookVector * going * dt, going)
+}
+
+-- The truck on the ground under it, stopped by walls, water and the map's edge.
+pub fn settle(from: CFrame, to: CFrame, speed: number, rays: RaycastParams) -> (CFrame, number) {
+    let ahead = to.Position - from.Position
+
+    if ahead.Magnitude > 0 {
+        let low = from.Position + Vector3(0, 2, 0)
+        let wall = workspace.Raycast(low, ahead.Unit * (ahead.Magnitude + 6), rays)
+
+        if (wall?.Normal.Y ?? 1) < 0.6 or in_river(to.Position) or math.abs(to.X) > 1000 or math.abs(to.Z) > 1000 {
+            return (from, 0)
+        }
+    }
+
+    let ground = ground_under(to.Position, rays) ?? return (from, 0)
+    (to.Rotation + Vector3(to.X, ground.Y + 3, to.Z), speed)
+}
+
+pub fn truck_of(id: int) -> Truck? {
+    trucks.find(|t| t.id == id)
+}
+
+pub fn truck_near(side: Side, at: Vector3) -> Truck? {
+    trucks.find(|t| t.side == side and (t.frame.Position - at).Magnitude <= UNLOAD_REACH)
+}
+
+pub fn take_supply(truck: Truck, supply: Supply) -> bool {
+    if truck.supply < supply {
+        return false
+    }
+
+    truck.supply -= supply
+    true
+}
+
+let rays = map_rays()
+var behind = 0.0
+var send_turn = 0
+
+pub fn park_trucks() {
+    trucks.clear()
+    var id = 0
+
+    for side in Side.cases {
+        let base = main_at(side)
+        let facing = if side == .North { math.pi } else { 0.0 }
+
+        for k in 1..3 {
+            id += 1
+            let home = CFrame(base + Vector3((k - 2) * 14, 3, 0)) * CFrame.Angles(0, facing, 0)
+            trucks.push(Truck(id: id, side: side, frame: home, home: home))
+        }
+    }
+}
+
+pub fn step_trucks(dt: number) {
+    behind += dt
+
+    while behind >= STEP {
+        behind -= STEP
+
+        for truck in trucks {
+            let input = if truck.driver != nil { truck.drive } else { Vector2(0, 0) }
+
+            if truck.speed == 0 and input.Magnitude < 0.05 {
+                continue
+            }
+
+            let (moved, speed) = drive(truck.frame, truck.speed, input, STEP)
+            let (frame, kept) = settle(truck.frame, moved, speed, rays)
+            truck.frame = frame
+            truck.speed = kept
+        }
+    }
+}
+
+fn view(truck: Truck) -> TruckView {
+    TruckView(
+        id: truck.id,
+        side: truck.side,
+        frame: truck.frame,
+        speed: truck.speed,
+        supply: truck.supply,
+        driver: truck.driver,
+        riders: truck.riders,
+    )
+}
+
+-- Twenty times a second, each player is sent the trucks near them, and their own wherever it is.
+-- Twenty times a second to whoever has a truck near that moves or is driven; once a second
+-- otherwise, since a parked truck looks the same.
+pub fn send_trucks() {
+    send_turn += 1
+    let near: [int: [TruckView]] = [:]
+
+    for truck in trucks {
+        let shown = view(truck)
+
+        for player in watchers(truck.frame.Position, TRUCK_REACH) {
+            let key = player.UserId
+
+            if let list = near[key] {
+                list.push(shown)
+            } else {
+                near[key] = [shown]
+            }
+        }
+    }
+
+    for player in Players.playing {
+        let soldier = Soldier.of(player) ?? continue
+        var list = near[player.UserId] ?? []
+
+        if soldier.truck != 0 and list.find(|t| t.id == soldier.truck) == nil {
+            if let own = truck_of(soldier.truck) {
+                list.push(view(own))
+            }
+        }
+
+        if send_turn % 20 == 0 or list.find(|t| t.speed != 0 or t.driver != nil) != nil {
+            show_trucks(player, list)
+        }
+    }
+}
+
+-- In or out: the nearest truck of their army with a seat, the driver's first.
+pub fn ride(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+
+    if soldier.life != .Alive {
+        return
+    }
+
+    if let truck = truck_of(soldier.truck) {
+        get_out(player, truck)
+        return
+    }
+
+    let truck = trucks.find(|t| {
+        t.side == soldier.side and (t.frame.Position - soldier.at).Magnitude <= BOARD and t.riders.len() + 1 < SEATS + (if t.driver == nil { 1 } else { 0 })
+    }) ?? return
+
+    if truck.driver == nil {
+        truck.driver = player
+        truck.drive = Vector2(0, 0)
+    } else {
+        truck.riders.push(player)
+    }
+
+    soldier.truck = truck.id
+}
+
+pub fn get_out(player: Player, truck: Truck) {
+    if truck.driver == player {
+        truck.driver = nil
+        truck.drive = Vector2(0, 0)
+    }
+
+    truck.riders.retain(|r| r != player)
+    let soldier = Soldier.of(player) ?? return
+    soldier.truck = 0
+    let side = truck.frame.RightVector * -6
+
+    if let body = player.Character {
+        body.PivotTo(CFrame(truck.frame.Position + side + Vector3(0, 1, 0)))
+    }
+}
+
+-- Out of every truck: a soldier who went down, left or switched sides.
+pub fn leave_trucks(player: Player) {
+    for truck in trucks {
+        if truck.driver == player or truck.riders.contains(player) {
+            get_out(player, truck)
+        }
+    }
+}
+
+@limit(per_second: 30)
+pub server remote fn steer(player: Player, drive: Vector2) {
+    let soldier = Soldier.of(player) ?? return
+    let truck = truck_of(soldier.truck) ?? return
+
+    if truck.driver == player {
+        truck.drive = Vector2(math.clamp(drive.X, -1, 1), math.clamp(drive.Y, -1, 1))
+    }
+}
+
+-- A held key at a truck: it loads at the main base, and unloads at a forward base of its army.
+pub fn load_or_unload(player: Player, soldier: Soldier) -> bool {
+    let truck = trucks.find(|t| t.side == soldier.side and (t.frame.Position - soldier.at).Magnitude <= REACH + 6) ?? return false
+
+    if in_main(soldier.side, truck.frame.Position) {
+        if truck.supply >= TRUCK_LOAD {
+            return false
+        }
+
+        truck.supply = TRUCK_LOAD
+        tell(player, "Loaded {TRUCK_LOAD} supply.")
+        return true
+    }
+
+    let radio = radio_near(soldier.side, truck.frame.Position, UNLOAD_REACH) ?? return false
+
+    if truck.supply == 0 {
+        return false
+    }
+
+    let given = fill_radio(radio, truck.supply)
+    truck.supply -= given
+    credit(player, .Carried(supply: given))
+    tell(player, "Unloaded {given} supply.")
+    true
+}
+
+-- Each client draws the trucks it is sent, eased toward where the server last had them; its own
+-- driver's truck runs ahead on the client and is pulled toward the server's.
+struct Drawn {
+    model: Model
+    body: Part
+    frame: CFrame
+    target: CFrame
+    speed: number
+    seen: Moment
+}
+
+client let drawn: [int: Drawn] = [:]
+client var driving: TruckView? = nil
+client var mine_frame = CFrame()
+client var mine_speed = 0.0
+client var mine_behind = 0.0
+client var sent_drive = Vector2(0, 0)
+client var sent_at = Moment.now()
+pub client var near_trucks: [TruckView] = []
+
+client fn truck_model(side: Side, frame: CFrame) -> (Model, Part) {
+    let model = Model(Name: "Truck", Parent: workspace) {
+        let body = Part(
+            Name: "Body",
+            Size: Vector3(8, 4, 18),
+            CFrame: frame,
+            Color: DIRT,
+            Material: .Metal,
+            Anchored: true,
+            CanCollide: false,
+            CanQuery: false,
+        )
+
+        Part(
+            Name: "Cab",
+            Size: Vector3(8, 4, 5),
+            CFrame: frame * CFrame(0, 3.5, -6),
+            Color: side_color(side),
+            Material: .Metal,
+            Anchored: true,
+            CanCollide: false,
+            CanQuery: false,
+        )
+
+        model.PrimaryPart = body
+    }
+
+    (model, body)
+}
+
+@latest
+client remote fn show_trucks(list: [TruckView]) {
+    near_trucks = list
+    let now = Moment.now()
+    let me = Players.LocalPlayer!
+
+    for view in list {
+        if view.driver == me {
+            if driving?.id != view.id {
+                mine_frame = view.frame
+                mine_speed = view.speed
+            } else if (mine_frame.Position - view.frame.Position).Magnitude > 8 {
+                mine_frame = view.frame
+            } else {
+                mine_frame = mine_frame.Rotation.Lerp(view.frame.Rotation, 0.1) + mine_frame.Position.Lerp(view.frame.Position, 0.15)
+            }
+        }
+
+        if let shown = drawn[view.id] {
+            shown.target = view.frame
+            shown.speed = view.speed
+            shown.seen = now
+        } else {
+            let (model, body) = truck_model(view.side, view.frame)
+            drawn[view.id] = Drawn(model: model, body: body, frame: view.frame, target: view.frame, speed: view.speed, seen: now)
+        }
+    }
+
+    driving = list.find(|v| v.driver == me)
+
+    for (id, shown) in drawn {
+        if list.find(|v| v.id == id) == nil {
+            shown.model.Destroy()
+            drawn.remove(id)
+        }
+    }
+}
+
+pub client fn draw_trucks(dt: number) {
+    let me = Players.LocalPlayer!
+
+    let rays = client_rays() ?? return
+
+    if let own = driving {
+        let input = Wheel.drive.GetState()
+        mine_behind += dt
+
+        while mine_behind >= STEP {
+            mine_behind -= STEP
+            let (moved, speed) = drive(mine_frame, mine_speed, input, STEP)
+            let (frame, kept) = settle(mine_frame, moved, speed, rays)
+            mine_frame = frame
+            mine_speed = kept
+        }
+
+        let now = Moment.now()
+
+        if (input - sent_drive).Magnitude > 0.05 and now - sent_at > 1 / 15 {
+            steer(input)
+            sent_drive = input
+            sent_at = now
+        }
+
+        if let shown = drawn[own.id] {
+            shown.frame = mine_frame
+        }
+    }
+
+    for (id, shown) in drawn {
+        if driving?.id != id {
+            let ahead = shown.target + shown.target.LookVector * shown.speed * math.min(Moment.now() - shown.seen, 0.2)
+            shown.frame = shown.frame.Rotation.Lerp(ahead.Rotation, math.min(dt * 10, 1)) + shown.frame.Position.Lerp(ahead.Position, math.min(dt * 10, 1))
+        }
+
+        shown.model.PivotTo(shown.frame)
+    }
+
+    -- A rider's own body sits in the truck: its client moves it, and Roblox sends it on.
+    let seat = Soldier.mine.truck
+    let root = me.Character?.HumanoidRootPart ?? return
+
+    if seat != 0 {
+        let shown = drawn[seat] ?? return
+        root.Anchored = true
+        root.CFrame = shown.frame * CFrame(0, 5, -4)
+    } else if root.Anchored {
+        root.Anchored = false
+    }
+}
+
+test("a truck gathers speed, turns as it goes, and stops at its top") {
+    var frame = CFrame()
+    var speed = 0.0
+
+    for _ in 1..600 {
+        let (f, s) = drive(frame, speed, Vector2(0, 1), STEP)
+        frame = f
+        speed = s
+    }
+
+    expect(speed == TOP_SPEED)
+    expect(frame.Z < -100)
+    let (turned, _) = drive(frame, speed, Vector2(1, 0), 1)
+    expect(math.abs(turned.LookVector.X) > 0.5)
+    let (still, _) = drive(CFrame(), 0, Vector2(1, 0), 1)
+    expect(still.LookVector.Z < -0.99)
+}
+
+test("a truck brakes before it backs") {
+    let (_, slower) = drive(CFrame(), 30, Vector2(0, -1), 0.5)
+    expect(slower > 0 and slower < 30)
+}

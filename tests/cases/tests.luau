@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from tests.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from tests.av at -O1. Edit the Anvil file, not this one.
 local red_points: number = 0
 local blue_points: number = 0
 local shots: {any} = {}

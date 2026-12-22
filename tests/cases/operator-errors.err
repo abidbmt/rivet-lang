@@ -1,42 +1,42 @@
-operator-errors.rivet:12:8: error[values]: `-` takes `self` alone, for `-x`, or `self` and one value, for `a - b`
+operator-errors.av:12:8: error[values]: `-` takes `self` alone, for `-x`, or `self` and one value, for `a - b`
   12 |     fn -(self, a: Money, b: Money) -> Money {
      |        ^
     help: `fn -(self, other: Money) -> Money`
-operator-errors.rivet:16:8: error[values]: `/` is called on a `Money`, so it takes `self` first
+operator-errors.av:16:8: error[values]: `/` is called on a `Money`, so it takes `self` first
   16 |     fn /(other: Money) -> Money {
      |        ^
     help: `fn /(self, other: Money) -> Money`
-operator-errors.rivet:20:8: error[values]: `%` gives back a value, after `->`
+operator-errors.av:20:8: error[values]: `%` gives back a value, after `->`
   20 |     fn %(self, other: Money) {
      |        ^
     help: `fn %(self, other: Money) -> Money`
-operator-errors.rivet:24:8: error[twice]: `+` is already a method of `Money`
+operator-errors.av:24:8: error[twice]: `+` is already a method of `Money`
   24 |     fn +(self, other: Money) -> Money {
      |        ^
-operator-errors.rivet:28:8: error[planned]: comparing a struct or enum with `<` is planned, not built yet
+operator-errors.av:28:8: error[planned]: comparing a struct or enum with `<` is planned, not built yet
   28 |     fn <(self, other: Money) -> bool {
      |        ^
     help: language.md lists what is built and what is planned
-operator-errors.rivet:37:4: error[values]: `fn +` is a struct's or an enum's operator
+operator-errors.av:37:4: error[values]: `fn +` is a struct's or an enum's operator
   37 | fn +(a: Money, b: Money) -> Money {
      |    ^
     help: write it inside the struct, with `self` first: `fn +(self, other: Money) -> Money`
-operator-errors.rivet:42:8: error[planned]: a trait's operator is planned, not built yet
+operator-errors.av:42:8: error[planned]: a trait's operator is planned, not built yet
   42 |     fn +(self, other: Self) -> Self
      |        ^
     help: language.md lists what is built and what is planned
-operator-errors.rivet:46:15: error[wrong-type]: `*` does not work on int and Money
+operator-errors.av:46:15: error[wrong-type]: `*` does not work on int and Money
   46 | let doubled = 2 * wage
      |               ^^^^^^^^
     help: `*` is Money's own operator, so a Money goes first
-operator-errors.rivet:47:20: error[wrong-type]: expected Money, and this is int
+operator-errors.av:47:20: error[wrong-type]: expected Money, and this is int
   47 | let mixed = wage + 3
      |                    ^
-operator-errors.rivet:48:13: error[wrong-type]: `+` does not work on Crate and Crate
+operator-errors.av:48:13: error[wrong-type]: `+` does not work on Crate and Crate
   48 | let heavy = Crate(weight: 2) + Crate(weight: 3)
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: a struct or enum names its operators: `fn +(self, other: Crate) -> Crate` inside `Crate`
-operator-errors.rivet:49:13: error[values]: `-` needs a number, and this is Money
+operator-errors.av:49:13: error[values]: `-` needs a number, and this is Money
   49 | let back = -wage
      |             ^^^^
     help: a struct or enum names its `-x`: `fn -(self) -> Money` inside `Money`

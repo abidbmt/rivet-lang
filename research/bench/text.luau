@@ -1,5 +1,5 @@
 -- Pain 62: every library in the collection that puts text for players together, on game 26's
--- lines (Hatchery), beside the same by hand and in Rivet. Each version is a file in text/
+-- lines (Hatchery), beside the same by hand and in Anvil. Each version is a file in text/
 -- (text/ts/src/ for the roblox-ts ones), written as its README or docs write it, and hands this
 -- file whichever of these it has:
 --   rich(name, odds)   `<b>Ana</b> hatched <font color="#FFD700">a Phoenix</font>, 1 in 12,345`
@@ -24,7 +24,7 @@ local CALLS, ROUNDS = 10000, 5
 local names = {
 	"by hand",
 	"by hand unescaped",
-	"Rivet",
+	"Anvil",
 	"formati",
 	"rich-text-stream",
 	"Markua",
@@ -47,7 +47,7 @@ local names = {
 local files = {
 	["by hand"] = "by-hand",
 	["by hand unescaped"] = "by-hand-unescaped",
-	["Rivet"] = "rivet",
+	["Anvil"] = "anvil",
 	["formati"] = "formati",
 	["rich-text-stream"] = "rich-text-stream",
 	["Markua"] = "markua",
@@ -202,7 +202,7 @@ local function measure(name: string, what: string, f: (number) -> any)
 end
 
 -- What Roblox shows of rich text with a slip in it, the ContentText of a TextLabel with RichText
--- on: the readings Rivet's errors name.
+-- on: the readings Anvil's errors name.
 local SLIPS = {
 	{ "a tag left open", "<b>Ana hatched a Phoenix" },
 	{ "tags closed out of order", "<i><b>Ana</i></b> hatched a Phoenix" },

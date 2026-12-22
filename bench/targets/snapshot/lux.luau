@@ -1,6 +1,6 @@
 -- lux (coconut-crew/lux at aca4248, MIT, a work in progress): its types alone, each written at the
 -- size it reports into a buffer of that size and read back, as its messages do. It checks nothing a
--- client sends beyond a buffer's length, so the checks Rivet makes are added here by hand.
+-- client sends beyond a buffer's length, so the checks Anvil makes are added here by hand.
 --!mount lux=coconut-crew_lux/src
 local t = require(Packages.lux).datatypes
 local snapshot = t.arr(t.struct({ id = t.u16(), position = t.vector3_of(t.f32()), health = t.u8(), state = t.u8() }))

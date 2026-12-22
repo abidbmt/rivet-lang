@@ -1,17 +1,17 @@
 Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
-== what Rivet's build says, each line added to instances.rivet
-rivet-build | fn w(t: Turret) { set_range(t, "far") } | error: expected number, and this is string
-rivet-build | fn w(t: Turret) { t.range = "far" } | error: expected number, and this is string
-rivet-build | fn w(t: Turret) -> number { t.rnge } | error: `Turret` has no field `rnge`, and BasePart has no `rnge` help: did you mean `range`?
-rivet-build | fn w(m: Model) -> number { let b = m as? Body ?? return 0 b.Humanod.Health } | error: `Body` has no child `Humanod`, and Model has no `Humanod` help: did you mean `Humanoid`?
-rivet-build | on Bund.added |b| { print(b) } | error: no name `Bund` here help: did you mean `Bound`?
-rivet-build | fn w(p: Part) { p.SetAttribute("range", "far") } | builds
+== what Anvil's build says, each line added to instances.av
+anvil-build | fn w(t: Turret) { set_range(t, "far") } | error: expected number, and this is string
+anvil-build | fn w(t: Turret) { t.range = "far" } | error: expected number, and this is string
+anvil-build | fn w(t: Turret) -> number { t.rnge } | error: `Turret` has no field `rnge`, and BasePart has no `rnge` help: did you mean `range`?
+anvil-build | fn w(m: Model) -> number { let b = m as? Body ?? return 0 b.Humanod.Health } | error: `Body` has no child `Humanod`, and Model has no `Humanod` help: did you mean `Humanoid`?
+anvil-build | on Bund.added |b| { print(b) } | error: no name `Bund` here help: did you mean `Bound`?
+anvil-build | fn w(p: Part) { p.SetAttribute("range", "far") } | builds
 == off Roblox, -O2: the libraries load
 loads | 32 libraries load | the jobs need Roblox's attributes, tags and Instances
 == on Roblox, a Luau execution task: attributes and children, run 1
 attributes | by hand: GetAttribute, no checks | 255 µs per 1,000 parts | right | 
 attributes | by hand: GetAttributes() once a part, no checks | 426 µs per 1,000 parts | right | 
-attributes | Rivet: a tag struct's fields | 318 µs per 1,000 parts | right | 
+attributes | Anvil: a tag struct's fields | 318 µs per 1,000 parts | right | 
 attributes | @rbxts/attribute 1.0.0: new Attributes(part, defaults).Values | 38 µs per 1,000 parts | right | making one for each part: 5.1 ms
 attributes | @rbxts/attribute 1.0.0: one defaults table for every part | 43 µs per 1,000 parts | wrong: 0 for 16334 | making one for each part: 4.9 ms
 attributes | @rbxts/attributes 1.0.0: a proxy table | 334 µs per 1,000 parts | right | making one for each part: 0.3 ms
@@ -30,7 +30,7 @@ attributes | @rbxts/conf 0.0.1: get(name, type) over a Configuration | 1044 µs 
 attributes | @rbxts/config 0.0.1: Config.new(name, part).range | 705 µs per 1,000 parts | right | making one for each part: 0.8 ms
 attributes-probe | by hand: GetAttribute, no checks | missing: nil | "far": "far" | writing "far": the part holds "far", a read gives "far" | misspelt "rnge" on a part with range 7: nil
 attributes-probe | by hand: GetAttributes() once a part, no checks | missing: nil | "far": "far" | writing "far": the part holds "far", a read gives "far" | misspelt "rnge" on a part with range 7: nil
-attributes-probe | Rivet: a tag struct's fields | missing: 50 | "far": 50 | writing "far": the build stops (rivet-build) | misspelt "rnge" on a part with range 7: the build stops (rivet-build)
+attributes-probe | Anvil: a tag struct's fields | missing: 50 | "far": 50 | writing "far": the build stops (anvil-build) | misspelt "rnge" on a part with range 7: the build stops (anvil-build)
 attributes-probe | @rbxts/attribute 1.0.0: new Attributes(part, defaults).Values | missing: 50 | "far": "far" | writing "far": the part holds 7, a read gives 7 | misspelt "rnge" on a part with range 7: nil
 attributes-probe | @rbxts/attributes 1.0.0: a proxy table | missing: nil | "far": "far" | writing "far": the part holds "far", a read gives "far" | misspelt "rnge" on a part with range 7: nil
 attributes-probe | @rbxts/attribute-util 1.0.1: getAttribute(part)(name) | missing: nil | "far": "far" | writing "far": the part holds "far", a read gives "far" | misspelt "rnge" on a part with range 7: nil
@@ -54,7 +54,7 @@ attributes-probe | @rbxts/config 0.0.1: Config.new(name, part).range | missing: 
 children-extra | QueryBuilder 0.2.7 | Model, :Child(Humanoid#Humanoid), :Child(BasePart#HumanoidRootPart) gives "Model > BasePart#HumanoidRootPart"
 children | by hand: FindFirstChild and IsA | 839 µs per 1,000 models | right
 children | by hand: names only, m.Humanoid.Health | stops: Health is not a valid member of Folder "ServerStorage.Bodies.Body50.Humanoid"
-children | Rivet: m as? Body | 1171 µs per 1,000 models | right
+children | Anvil: m as? Body | 1171 µs per 1,000 models | right
 children | flamework-instance-parser 0.1.1: parseInstanceTree<Body> | 6110 µs per 1,000 models | right
 children | t 3.2.1: t.children { Humanoid = t.instanceIsA(...) } | 3015 µs per 1,000 models | right
 children | KashTheKing Predicates 0.2.3: Combine { Child(name, class) } | 2269 µs per 1,000 models | right
@@ -63,7 +63,7 @@ children | @rbxts/rquery 1.2.0: UnreliablePath<Humanoid>(name, model) | stops: H
 children | QueryBuilder 0.2.7: QueryDescendants("Model:has(> Humanoid#Humanoid):has(> BasePart#HumanoidRootPart)") | 707 µs per 1,000 models | right
 children-probe | by hand: FindFirstChild and IsA | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": turned down
 children-probe | by hand: names only, m.Humanoid.Health | whole: taken | no Head: taken | Humanoid a Folder: taken | no root: turned down | whole, name misspelt "Humanod": turned down
-children-probe | Rivet: m as? Body | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": the build stops (rivet-build)
+children-probe | Anvil: m as? Body | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": the build stops (anvil-build)
 children-probe | flamework-instance-parser 0.1.1: parseInstanceTree<Body> | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": turned down
 children-probe | t 3.2.1: t.children { Humanoid = t.instanceIsA(...) } | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": turned down
 children-probe | KashTheKing Predicates 0.2.3: Combine { Child(name, class) } | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": turned down
@@ -73,7 +73,7 @@ children-probe | QueryBuilder 0.2.7: QueryDescendants("Model:has(> Humanoid#Huma
 == on Roblox, a Luau execution task: attributes and children, run 2
 attributes | by hand: GetAttribute, no checks | 133 µs per 1,000 parts | right | 
 attributes | by hand: GetAttributes() once a part, no checks | 366 µs per 1,000 parts | right | 
-attributes | Rivet: a tag struct's fields | 150 µs per 1,000 parts | right | 
+attributes | Anvil: a tag struct's fields | 150 µs per 1,000 parts | right | 
 attributes | @rbxts/attribute 1.0.0: new Attributes(part, defaults).Values | 25 µs per 1,000 parts | right | making one for each part: 3.9 ms
 attributes | @rbxts/attribute 1.0.0: one defaults table for every part | 24 µs per 1,000 parts | wrong: 0 for 16334 | making one for each part: 3.0 ms
 attributes | @rbxts/attributes 1.0.0: a proxy table | 172 µs per 1,000 parts | right | making one for each part: 0.1 ms
@@ -92,7 +92,7 @@ attributes | @rbxts/conf 0.0.1: get(name, type) over a Configuration | 521 µs p
 attributes | @rbxts/config 0.0.1: Config.new(name, part).range | 352 µs per 1,000 parts | right | making one for each part: 0.3 ms
 attributes-probe | by hand: GetAttribute, no checks | missing: nil | "far": "far" | writing "far": the part holds "far", a read gives "far" | misspelt "rnge" on a part with range 7: nil
 attributes-probe | by hand: GetAttributes() once a part, no checks | missing: nil | "far": "far" | writing "far": the part holds "far", a read gives "far" | misspelt "rnge" on a part with range 7: nil
-attributes-probe | Rivet: a tag struct's fields | missing: 50 | "far": 50 | writing "far": the build stops (rivet-build) | misspelt "rnge" on a part with range 7: the build stops (rivet-build)
+attributes-probe | Anvil: a tag struct's fields | missing: 50 | "far": 50 | writing "far": the build stops (anvil-build) | misspelt "rnge" on a part with range 7: the build stops (anvil-build)
 attributes-probe | @rbxts/attribute 1.0.0: new Attributes(part, defaults).Values | missing: 50 | "far": "far" | writing "far": the part holds 7, a read gives 7 | misspelt "rnge" on a part with range 7: nil
 attributes-probe | @rbxts/attributes 1.0.0: a proxy table | missing: nil | "far": "far" | writing "far": the part holds "far", a read gives "far" | misspelt "rnge" on a part with range 7: nil
 attributes-probe | @rbxts/attribute-util 1.0.1: getAttribute(part)(name) | missing: nil | "far": "far" | writing "far": the part holds "far", a read gives "far" | misspelt "rnge" on a part with range 7: nil
@@ -116,7 +116,7 @@ attributes-probe | @rbxts/config 0.0.1: Config.new(name, part).range | missing: 
 children-extra | QueryBuilder 0.2.7 | Model, :Child(Humanoid#Humanoid), :Child(BasePart#HumanoidRootPart) gives "Model > BasePart#HumanoidRootPart"
 children | by hand: FindFirstChild and IsA | 415 µs per 1,000 models | right
 children | by hand: names only, m.Humanoid.Health | stops: Health is not a valid member of Folder "ServerStorage.Bodies.Body50.Humanoid"
-children | Rivet: m as? Body | 614 µs per 1,000 models | right
+children | Anvil: m as? Body | 614 µs per 1,000 models | right
 children | flamework-instance-parser 0.1.1: parseInstanceTree<Body> | 2641 µs per 1,000 models | right
 children | t 3.2.1: t.children { Humanoid = t.instanceIsA(...) } | 1419 µs per 1,000 models | right
 children | KashTheKing Predicates 0.2.3: Combine { Child(name, class) } | 1077 µs per 1,000 models | right
@@ -125,7 +125,7 @@ children | @rbxts/rquery 1.2.0: UnreliablePath<Humanoid>(name, model) | stops: H
 children | QueryBuilder 0.2.7: QueryDescendants("Model:has(> Humanoid#Humanoid):has(> BasePart#HumanoidRootPart)") | 380 µs per 1,000 models | right
 children-probe | by hand: FindFirstChild and IsA | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": turned down
 children-probe | by hand: names only, m.Humanoid.Health | whole: taken | no Head: taken | Humanoid a Folder: taken | no root: turned down | whole, name misspelt "Humanod": turned down
-children-probe | Rivet: m as? Body | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": the build stops (rivet-build)
+children-probe | Anvil: m as? Body | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": the build stops (anvil-build)
 children-probe | flamework-instance-parser 0.1.1: parseInstanceTree<Body> | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": turned down
 children-probe | t 3.2.1: t.children { Humanoid = t.instanceIsA(...) } | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": turned down
 children-probe | KashTheKing Predicates 0.2.3: Combine { Child(name, class) } | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": turned down
@@ -135,7 +135,7 @@ children-probe | QueryBuilder 0.2.7: QueryDescendants("Model:has(> Humanoid#Huma
 == on Roblox, a Luau execution task: attributes and children, run 3
 attributes | by hand: GetAttribute, no checks | 309 µs per 1,000 parts | right | 
 attributes | by hand: GetAttributes() once a part, no checks | 501 µs per 1,000 parts | right | 
-attributes | Rivet: a tag struct's fields | 357 µs per 1,000 parts | right | 
+attributes | Anvil: a tag struct's fields | 357 µs per 1,000 parts | right | 
 attributes | @rbxts/attribute 1.0.0: new Attributes(part, defaults).Values | 43 µs per 1,000 parts | right | making one for each part: 6.6 ms
 attributes | @rbxts/attribute 1.0.0: one defaults table for every part | 48 µs per 1,000 parts | wrong: 0 for 16334 | making one for each part: 4.8 ms
 attributes | @rbxts/attributes 1.0.0: a proxy table | 355 µs per 1,000 parts | right | making one for each part: 0.2 ms
@@ -154,7 +154,7 @@ attributes | @rbxts/conf 0.0.1: get(name, type) over a Configuration | 1120 µs 
 attributes | @rbxts/config 0.0.1: Config.new(name, part).range | 756 µs per 1,000 parts | right | making one for each part: 0.9 ms
 attributes-probe | by hand: GetAttribute, no checks | missing: nil | "far": "far" | writing "far": the part holds "far", a read gives "far" | misspelt "rnge" on a part with range 7: nil
 attributes-probe | by hand: GetAttributes() once a part, no checks | missing: nil | "far": "far" | writing "far": the part holds "far", a read gives "far" | misspelt "rnge" on a part with range 7: nil
-attributes-probe | Rivet: a tag struct's fields | missing: 50 | "far": 50 | writing "far": the build stops (rivet-build) | misspelt "rnge" on a part with range 7: the build stops (rivet-build)
+attributes-probe | Anvil: a tag struct's fields | missing: 50 | "far": 50 | writing "far": the build stops (anvil-build) | misspelt "rnge" on a part with range 7: the build stops (anvil-build)
 attributes-probe | @rbxts/attribute 1.0.0: new Attributes(part, defaults).Values | missing: 50 | "far": "far" | writing "far": the part holds 7, a read gives 7 | misspelt "rnge" on a part with range 7: nil
 attributes-probe | @rbxts/attributes 1.0.0: a proxy table | missing: nil | "far": "far" | writing "far": the part holds "far", a read gives "far" | misspelt "rnge" on a part with range 7: nil
 attributes-probe | @rbxts/attribute-util 1.0.1: getAttribute(part)(name) | missing: nil | "far": "far" | writing "far": the part holds "far", a read gives "far" | misspelt "rnge" on a part with range 7: nil
@@ -178,7 +178,7 @@ attributes-probe | @rbxts/config 0.0.1: Config.new(name, part).range | missing: 
 children-extra | QueryBuilder 0.2.7 | Model, :Child(Humanoid#Humanoid), :Child(BasePart#HumanoidRootPart) gives "Model > BasePart#HumanoidRootPart"
 children | by hand: FindFirstChild and IsA | 864 µs per 1,000 models | right
 children | by hand: names only, m.Humanoid.Health | stops: Health is not a valid member of Folder "ServerStorage.Bodies.Body50.Humanoid"
-children | Rivet: m as? Body | 1291 µs per 1,000 models | right
+children | Anvil: m as? Body | 1291 µs per 1,000 models | right
 children | flamework-instance-parser 0.1.1: parseInstanceTree<Body> | 6827 µs per 1,000 models | right
 children | t 3.2.1: t.children { Humanoid = t.instanceIsA(...) } | 3638 µs per 1,000 models | right
 children | KashTheKing Predicates 0.2.3: Combine { Child(name, class) } | 2697 µs per 1,000 models | right
@@ -187,7 +187,7 @@ children | @rbxts/rquery 1.2.0: UnreliablePath<Humanoid>(name, model) | stops: H
 children | QueryBuilder 0.2.7: QueryDescendants("Model:has(> Humanoid#Humanoid):has(> BasePart#HumanoidRootPart)") | 697 µs per 1,000 models | right
 children-probe | by hand: FindFirstChild and IsA | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": turned down
 children-probe | by hand: names only, m.Humanoid.Health | whole: taken | no Head: taken | Humanoid a Folder: taken | no root: turned down | whole, name misspelt "Humanod": turned down
-children-probe | Rivet: m as? Body | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": the build stops (rivet-build)
+children-probe | Anvil: m as? Body | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": the build stops (anvil-build)
 children-probe | flamework-instance-parser 0.1.1: parseInstanceTree<Body> | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": turned down
 children-probe | t 3.2.1: t.children { Humanoid = t.instanceIsA(...) } | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": turned down
 children-probe | KashTheKing Predicates 0.2.3: Combine { Child(name, class) } | whole: taken | no Head: taken | Humanoid a Folder: turned down | no root: turned down | whole, name misspelt "Humanod": turned down
@@ -197,8 +197,8 @@ children-probe | QueryBuilder 0.2.7: QueryDescendants("Model:has(> Humanoid#Huma
 == on Roblox, a Luau execution task: binding
 binding | by hand: GetInstanceAddedSignal, GetTagged | start 1.5 ms (0 frames) | add 1.5 ms | remove 1.2 ms | frames before the first callback: 0 and 0 | 
 binding-probe | by hand: GetInstanceAddedSignal, GetTagged | tagged and untagged at once: let go | destroyed: let go | moved to ServerStorage: bound | tagged in ServerStorage: bound | a Folder tagged: bound
-binding | Rivet: on Bound.added, on Bound.removed | start – | add 1.8 ms | remove 1.9 ms | frames before the first callback: 0 and 0 | 
-binding-probe | Rivet: on Bound.added, on Bound.removed | tagged and untagged at once: let go | destroyed: let go | moved to ServerStorage: bound | tagged in ServerStorage: bound | a Folder tagged: never bound
+binding | Anvil: on Bound.added, on Bound.removed | start – | add 1.8 ms | remove 1.9 ms | frames before the first callback: 0 and 0 | 
+binding-probe | Anvil: on Bound.added, on Bound.removed | tagged and untagged at once: let go | destroyed: let go | moved to ServerStorage: bound | tagged in ServerStorage: bound | a Folder tagged: never bound
 binding | Roblox: CollectionService:CreateCollection("BasePart.tag", game) | start 3.9 ms (0 frames) | add 3.4 ms | remove 4.1 ms | frames before the first callback: 0 and 0 | 
 binding-probe | Roblox: CollectionService:CreateCollection("BasePart.tag", game) | tagged and untagged at once: never bound | destroyed: let go | moved to ServerStorage: bound | tagged in ServerStorage: bound | a Folder tagged: never bound
 binding | RbxUtil Component 2.4.10: Component.new { Tag }, Start and Stop | start 2.4 ms (1 frames) | add 2.1 ms | remove 4.5 ms | frames before the first callback: 1 and 0 | 
@@ -231,4 +231,4 @@ binding | Moonlets Wrapper 0.1.0: Wrapper(construct):Tag(tag) | start 0.7 ms (0 
 binding-probe | Moonlets Wrapper 0.1.0: Wrapper(construct):Tag(tag) | tagged and untagged at once: let go | destroyed: let go | moved to ServerStorage: bound | tagged in ServerStorage: bound | a Folder tagged: bound
 binding | @rbxts/zycore 2.8.1: Tags.onAdded, Tags.onRemoved | start binds 0 of 1000 | add 1.6 ms | remove 1.3 ms | frames before the first callback: 0 and 0 | 
 binding-probe | @rbxts/zycore 2.8.1: Tags.onAdded, Tags.onRemoved | tagged and untagged at once: let go | destroyed: let go | moved to ServerStorage: bound | tagged in ServerStorage: bound | a Folder tagged: bound
-binding-start | Rivet: on Bound.added, on Bound.removed | 2.1 ms, the file loading again | binds 1000 of 1000
+binding-start | Anvil: on Bound.added, on Bound.removed | 2.1 ms, the file loading again | binds 1000 of 1000

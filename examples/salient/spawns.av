@@ -1,0 +1,100 @@
+use rules.{WAVE_SECONDS, SPAWN_COST}
+use army.{Soldier, Spawn, equip}
+use squads.{rally_spot}
+use bases.{radio_by_id}
+use map.{main_at, BASE_SIZE}
+use anvil.note.{tell}
+
+-- Spawns come in waves, so a squad lands together. Every client counts down to the next.
+pub synced var next_wave = Moment.now()
+
+-- Where a soldier would spawn now, or nil when that spawn is gone.
+fn spot_for(soldier: Soldier, dice: Random) -> Vector3? {
+    match soldier.spawn {
+        Main => {
+            let half = BASE_SIZE / 2 - 10
+            main_at(soldier.side) + Vector3(dice.NextNumber(-half, half), 4, dice.NextNumber(-half, half))
+        }
+        Rally => rally_spot(soldier.squad)
+        Radio => {
+            let radio = radio_by_id(soldier.side, soldier.radio) ?? return nil
+
+            if radio.supply < SPAWN_COST {
+                return nil
+            }
+
+            radio.supply -= SPAWN_COST
+            radio.Position + Vector3(dice.NextNumber(-6, 6), 3, dice.NextNumber(-6, 6))
+        }
+    }
+}
+
+let dice = Random.new()
+
+pub fn spawn_wave() {
+    next_wave = Moment.now() + WAVE_SECONDS
+
+    for player in Players.playing {
+        let soldier = Soldier.of(player) ?? continue
+
+        if not soldier.ready {
+            continue
+        }
+
+        match soldier.life {
+            Waiting => {
+                let body = player.Character ?? continue
+                soldier.ready = false
+
+                if let at = spot_for(soldier, dice) {
+                    soldier.life = .Alive
+                    equip(soldier)
+                    body.PivotTo(CFrame(at))
+                } else {
+                    tell(player, "That spawn is gone. Pick another.")
+                }
+            }
+            Alive | Down => soldier.ready = false
+        }
+    }
+}
+
+-- A waiting soldier picks where to spawn, and is ready for the next wave.
+@limit(per_second: 4)
+pub server remote fn deploy(player: Player, spawn: Spawn, radio: int) {
+    let soldier = Soldier.of(player) ?? return
+
+    if soldier.life != .Waiting {
+        return
+    }
+
+    soldier.spawn = spawn
+    soldier.radio = radio
+    soldier.ready = true
+}
+
+@limit(per_second: 4)
+pub server remote fn hold_back(player: Player) {
+    if let soldier = Soldier.of(player) {
+        soldier.ready = false
+    }
+}
+
+test("a soldier ready at a wave spawns in their main base, armed") {
+    let ana = await join("Ana", at: Vector3(0, 10, 0))
+    deploy(ana, .Main, 0)
+    spawn_wave()
+    let soldier = Soldier.of(ana)!
+    expect(soldier.life == .Alive)
+    expect(soldier.rounds == soldier.role.gun().spec().magazine)
+    let at = ana.Character!.HumanoidRootPart.Position
+    expect((Vector3(at.X, 0, at.Z) - main_at(soldier.side)).Magnitude < BASE_SIZE)
+}
+
+test("a rally spawn with no rally keeps the soldier waiting") {
+    let bo = await join("Bo", at: Vector3(0, 10, 0))
+    deploy(bo, .Rally, 0)
+    spawn_wave()
+    expect(Soldier.of(bo)!.life == .Waiting)
+    expect(not Soldier.of(bo)!.ready)
+}

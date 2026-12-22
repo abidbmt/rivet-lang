@@ -1,6 +1,6 @@
 //! Tokens to a syntax tree, by recursive descent. Stops at the first error.
 //!
-//! It reads exactly the language of compiler/grammar/rivet.y, rule for rule;
+//! It reads exactly the language of compiler/grammar/anvil.y, rule for rule;
 //! `cargo test` runs both on the same files and they must agree. Where the
 //! grammar's LR(1) parser looks one token ahead, this looks one or two.
 //!

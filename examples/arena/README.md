@@ -2,8 +2,8 @@
 
 Fight with three tools from the backpack: a sword, a fireball and a heal. Four training dummies walk
 to the nearest player and hit them; a defeated dummy comes back after six seconds. Every defeat by a
-player counts on the leaderboard and shows on everyone's screen. About 430 lines of Rivet, in
-[main.rivet](main.rivet).
+player counts on the leaderboard and shows on everyone's screen. About 430 lines of Anvil, in
+[main.av](main.av).
 
 ```sh
 cd compiler
@@ -25,7 +25,7 @@ The pains it removes (plan.md):
 11. **A client can send a remote anything.** A click's point must be a Vector3 with no NaN or
    infinity, and its part a part, or the press is dropped before the handler runs. The ability is
    the tool the server sees in the player's hand, never one the client names.
-12. **Remote names are strings.** `Casting.cast.Pressed` and `tell.all(...)`, from Rivet's
+12. **Remote names are strings.** `Casting.cast.Pressed` and `tell.all(...)`, from Anvil's
    framework, on the server: a typo is a compile error.
 14. **Calling the wrong side fails at run time.** The screen lives on the client; each player's
    `Fighter` and the `dummies` on the server.
@@ -45,4 +45,4 @@ Checked on real Roblox, 2026-12-14: 30 seconds in the test place built the arena
 four dummies with no error; a copy that hurt every dummy saw them go and come back six seconds
 later. The tools, aiming and the screen need a player, so they are untested until the owner plays.
 Again on 2026-12-15, with the cooldowns sent as `Fighter.mine`: 30 seconds with no error, and its
-test passed on a real server (`rivet test examples/arena --roblox`).
+test passed on a real server (`anvil test examples/arena --roblox`).

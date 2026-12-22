@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from roblox-forms.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from roblox-forms.av at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 174 1 178 2 179 3 180 4 181 5 183 7 184 8 187 11 188 13 194 14 195 15 201 16 202 17 204 19 205 20 208 23 209 24 210 25 211 24 213 28 214 0", {"roblox-forms.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 174 1 178 2 179 3 180 4 181 5 183 7 184 8 187 11 188 13 194 14 195 15 201 16 202 17 204 19 205 20 208 23 209 24 210 25 211 24 213 28 214 0", {"roblox-forms.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -201,7 +201,7 @@ end
 local named: string = (found or base).Name
 print(named)
 
-task.delay(1.5, rivet_thread("`after` at roblox-forms.rivet:19", function()
+task.delay(1.5, anvil_thread("`after` at roblox-forms.av:19", function()
 	base:Destroy()
 end, true))
 

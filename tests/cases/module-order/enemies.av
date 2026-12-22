@@ -1,0 +1,10 @@
+use waves.{size}
+
+pub var count = 0
+
+pub fn spawn(wave: int) {
+    count += size(wave)
+}
+
+-- Runs before waves.av, which this file and waves.av both use.
+print(size(1))

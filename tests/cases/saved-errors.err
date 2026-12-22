@@ -1,47 +1,47 @@
-saved-errors.rivet:11:5: error[save]: `@was` names a saved field's old name, and nothing saves this struct
+saved-errors.av:11:5: error[save]: `@was` names a saved field's old name, and nothing saves this struct
   11 |     @was(old)
      |     ^^^^^^^^^
     help: use it in a `saved struct`, or in a struct a saved field holds
-saved-errors.rivet:16:5: error[save]: a data store can't keep `part`: it holds Part
+saved-errors.av:16:5: error[save]: a data store can't keep `part`: it holds Part
   16 |     part: Part? = nil
      |     ^^^^
     help: an Instance can't be saved: save what makes it, such as its position
-saved-errors.rivet:17:5: error[save]: a data store can't keep `goal`, which is Goal
+saved-errors.av:17:5: error[save]: a data store can't keep `goal`, which is Goal
   17 |     goal: Goal = .Walking
      |     ^^^^
     help: an enum whose cases hold values is planned for saving
-saved-errors.rivet:18:5: error[save]: a data store can't keep `spots`, which is [Vector3: int]
+saved-errors.av:18:5: error[save]: a data store can't keep `spots`, which is [Vector3: int]
   18 |     spots: [Vector3: int] = [:]
      |     ^^^^^
     help: a saved map's keys are ints, strings or an enum's cases
-saved-errors.rivet:19:5: error[save]: a data store can't keep `holder`: it holds Part
+saved-errors.av:19:5: error[save]: a data store can't keep `holder`: it holds Part
   19 |     holder: Holder? = nil
      |     ^^^^^^
     help: an Instance can't be saved: save what makes it, such as its position
-saved-errors.rivet:20:5: error[save]: a data store can't keep `size`, which is UDim2
+saved-errors.av:20:5: error[save]: a data store can't keep `size`, which is UDim2
   20 |     size: UDim2 = UDim2(0, 0, 0, 0)
      |     ^^^^
     help: a saved field holds ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, sets, maps and structs of these
-saved-errors.rivet:22:5: error[twice]: `gold` is already a name in this struct, so a load can't tell which it means
+saved-errors.av:22:5: error[twice]: `gold` is already a name in this struct, so a load can't tell which it means
   22 |     @was(gold)
      |     ^^^^^^^^^^
-saved-errors.rivet:27:5: error[save]: `@was` takes the field's old name
+saved-errors.av:27:5: error[save]: `@was` takes the field's old name
   27 |     @was(1)
      |     ^^^^^^^
     help: `@was(coins)`
-saved-errors.rivet:30:5: error[no-member]: a field has no `@renamed`
+saved-errors.av:30:5: error[no-member]: a field has no `@renamed`
   30 |     @renamed(x)
      |     ^^^^^^^^^^^
     help: a saved field can say its old name, `@was(coins)`, and a player's field can be on the leaderboard, `@leaderboard`
-saved-errors.rivet:33:5: error[save]: `count` needs a default: a new player starts with it
+saved-errors.av:33:5: error[save]: `count` needs a default: a new player starts with it
   33 |     count: int
      |     ^^^^^
     help: `count: int = 0`
-saved-errors.rivet:41:5: error[save]: a data store can't keep `inner`: it holds Inner
+saved-errors.av:41:5: error[save]: a data store can't keep `inner`: it holds Inner
   41 |     inner: Inner? = nil
      |     ^^^^^
     help: a saved struct is kept on its own, one for each player
-saved-errors.rivet:44:8: error[save]: a saved struct's handler is `on Bad.added`, as a player or tag struct's is
+saved-errors.av:44:8: error[save]: a saved struct's handler is `on Bad.added`, as a player or tag struct's is
   44 | on Bad.loaded |_, bad| {
      |        ^^^^^^
     help: `on Bad.added |player, bad|` runs once each player's save has loaded

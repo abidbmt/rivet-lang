@@ -1,6 +1,6 @@
 -- VoidSentry2 0.1.6 (Elentium/VoidSentry2, Apache 2.0): its static serializer, a struct in an
 -- array, with no compression. It reads Roblox's Enum and walks the game's instances as it loads, so
--- it runs on Roblox only. It checks nothing a client sends, so the checks Rivet makes are added here
+-- it runs on Roblox only. It checks nothing a client sends, so the checks Anvil makes are added here
 -- by hand.
 --!roblox-only
 --!mount VoidSentry2=Elentium_VoidSentry2/src

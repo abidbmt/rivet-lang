@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs a port, or its original, on real Roblox, and checks it prints the port's expected.out.
 
-    python3 ports/run.py chickynoid port        # rivet place, then the game in the test place
+    python3 ports/run.py chickynoid port        # anvil place, then the game in the test place
     python3 ports/run.py chickynoid original    # the original, put together with its harness
     python3 ports/run.py chickynoid             # both
 
@@ -77,10 +77,10 @@ def original(name):
 
 def port(name):
     here = ports / name
-    rivet = [str(root / "compiler/target/release/rivet")]
-    if not Path(rivet[0]).exists():
-        rivet = ["cargo", "run", "--release", "--quiet", "--manifest-path", str(root / "compiler/Cargo.toml"), "--"]
-    subprocess.run([*rivet, "place", str(here)], check=True, capture_output=True)
+    anvil = [str(root / "compiler/target/release/anvil")]
+    if not Path(anvil[0]).exists():
+        anvil = ["cargo", "run", "--release", "--quiet", "--manifest-path", str(root / "compiler/Cargo.toml"), "--"]
+    subprocess.run([*anvil, "place", str(here)], check=True, capture_output=True)
     run = subprocess.run([sys.executable, str(root / "tools/roblox-run.py"), str(here)], capture_output=True, text=True)
     if run.returncode != 0:
         print(run.stdout + run.stderr)

@@ -7,7 +7,7 @@
 #   sh research/bench/fetch-tools.sh; sh research/bench/packages.sh > research/bench/packages.out
 TOOLS=${TOOLS:-/tmp/rc/tools}
 REPOS=${REPOS:-/tmp/rc/repos}
-WORK=${WORK:-/tmp/rivet-bench/packages}
+WORK=${WORK:-/tmp/anvil-bench/packages}
 export SSL_CERT_FILE=${SSL_CERT_FILE:-/root/.ccr/ca-bundle.crt}
 rm -rf "$WORK" && mkdir -p "$WORK"
 echo "$(date -u +%F), $(nproc) cores; each install from an empty cache"
@@ -25,7 +25,7 @@ for p in flipbook-labs_flipbook imavafe_avalog EgoMoose_photobooth-plugin nightc
         python3 -I - "$REPOS/$p/wally.toml" > pesde.toml <<'EOF'
 import re, sys
 deps = re.findall(r'^(\w+) *= *"([^@"]+)@([^"]+)"', open(sys.argv[1]).read(), re.M)
-print('name = "rivet/bench"\nversion = "0.1.0"\n\n[target]\nenvironment = "roblox"\n')
+print('name = "anvil/bench"\nversion = "0.1.0"\n\n[target]\nenvironment = "roblox"\n')
 print('[indices]\ndefault = "https://github.com/pesde-pkg/index"\n')
 print('[wally_indices]\ndefault = "https://github.com/UpliftGames/wally-index"\n\n[dependencies]')
 for alias, name, version in deps:

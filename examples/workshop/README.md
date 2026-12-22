@@ -5,7 +5,7 @@ helpers (an apprentice, a waterwheel, a furnace, a steam engine) that make gears
 on sharpening your hammer so each strike makes more. The shop shows what you have and what the next
 one costs, its buttons turn green when you can pay, and the board shows the five who made the most in
 the server. Helpers keep working at half speed while you're away, for up to eight hours. About 490
-lines of Rivet, most of them the screen, in [main.rivet](main.rivet).
+lines of Anvil, most of them the screen, in [main.av](main.av).
 
 ```sh
 cd compiler
@@ -18,7 +18,7 @@ game says so in the output and plays without saving.
 
 The screen is written as a tree, and follows the game by itself:
 
-```rivet
+```anvil
 ScreenGui(Name: "Workshop", ResetOnSpawn: false, Parent: gui) {
     TextLabel(Text: "{short(Workshop.mine.gears)} gears")
     Frame(Visible: tab == .Board) {

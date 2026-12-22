@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from case-into-sent-struct.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from case-into-sent-struct.av, the client's part, at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 327 13 334 0", {"case-into-sent-struct.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 327 13 334 0", {"case-into-sent-struct.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -171,9 +171,9 @@ do
 	end
 end
 
-local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
-local remote_hand = rivet_remotes:WaitForChild("hand")
-local rivet_pack, rivet_unpack = {}, {}
+local anvil_remotes = game:GetService("ReplicatedStorage"):WaitForChild("AnvilRemotes")
+local remote_hand = anvil_remotes:WaitForChild("hand")
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -298,7 +298,7 @@ do
 		return nil, at
 	end
 
-	function rivet_unpack.hand(b, x)
+	function anvil_unpack.hand(b, x)
 		local len, at = buffer.len(b), 0
 		local a1
 
@@ -327,8 +327,8 @@ end
 local function hand(_job: {any})
 end
 
-remote_hand.OnClientEvent:Connect(rivet_thread("remote `hand`", function(...)
-	hand(rivet_unpack.hand(...))
+remote_hand.OnClientEvent:Connect(anvil_thread("remote `hand`", function(...)
+	hand(anvil_unpack.hand(...))
 end, true))
 
 return nil

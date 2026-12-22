@@ -103,7 +103,7 @@ local function unlocked(id)
 	local options = Instance.new("DataStoreGetOptions")
 	options.UseCache = false
 	local _, info = store:GetAsync("player_" .. id, options)
-	return info == nil or info:GetMetadata().rivet_lock == nil
+	return info == nil or info:GetMetadata().anvil_lock == nil
 end
 local function saved_of(id)
 	local options = Instance.new("DataStoreGetOptions")
@@ -163,13 +163,13 @@ if PART == "two" then
 	local a = F.saves[ava]
 	local coins = a.coins
 	check("with the coin pack she bought", a.packs == 1)
-	check("Roblox asking again for the same purchase is told it was given", receipt("rivet-test-1", 9801) == GRANTED)
+	check("Roblox asking again for the same purchase is told it was given", receipt("anvil-test-1", 9801) == GRANTED)
 	check("and gives nothing twice", a.coins == coins and a.packs == 1)
-	check("a new purchase is given", receipt("rivet-test-2", 9801) == GRANTED and a.coins == coins + 250 and a.packs == 2)
+	check("a new purchase is given", receipt("anvil-test-2", 9801) == GRANTED and a.coins == coins + 250 and a.packs == 2)
 	A.leave(ava)
 	check("leaving saves and lets go", wait_for(function() return unlocked(9801) end, 20))
 	local saved = saved_of(9801)
-	check("the save holds both purchases", saved ~= nil and saved.packs == 2 and #saved.rivet_receipts == 2)
+	check("the save holds both purchases", saved ~= nil and saved.packs == 2 and #saved.anvil_receipts == 2)
 	store:RemoveAsync("player_9801")
 	tidy()
 	print(if failed == 0 then "all passed" else `{failed} failed`)
@@ -458,13 +458,13 @@ check("on no side", ava.Team == nil and bo.Team == nil and round().stage ~= 2)
 
 -- A purchase of the coin pack, as Roblox delivers it.
 local coins = a.coins
-check("a purchase of the coin pack is given", receipt("rivet-test-1", 9801) == GRANTED and a.coins == coins + 250 and a.packs == 1)
+check("a purchase of the coin pack is given", receipt("anvil-test-1", 9801) == GRANTED and a.coins == coins + 250 and a.packs == 1)
 check("Ava hears thanks", A.last("tell", ava) == "Thank you! +250 coins")
-check("Roblox asking again is told it was given, and nothing is given twice", receipt("rivet-test-1", 9801) == GRANTED and a.coins == coins + 250 and a.packs == 1)
+check("Roblox asking again is told it was given, and nothing is given twice", receipt("anvil-test-1", 9801) == GRANTED and a.coins == coins + 250 and a.packs == 1)
 local saved = saved_of(9801)
-check("the purchase was saved before Roblox heard", saved ~= nil and saved.packs == 1 and saved.rivet_receipts ~= nil and saved.rivet_receipts[1] == "rivet-test-1")
-check("a product the game doesn't sell waits", receipt("rivet-test-x", 9801, 42) == NOT_YET)
-check("a purchase for a player not here waits", receipt("rivet-test-y", 9999) == NOT_YET)
+check("the purchase was saved before Roblox heard", saved ~= nil and saved.packs == 1 and saved.anvil_receipts ~= nil and saved.anvil_receipts[1] == "anvil-test-1")
+check("a product the game doesn't sell waits", receipt("anvil-test-x", 9801, 42) == NOT_YET)
+check("a purchase for a player not here waits", receipt("anvil-test-y", 9999) == NOT_YET)
 
 -- The client's screens.
 client_part(function() end)

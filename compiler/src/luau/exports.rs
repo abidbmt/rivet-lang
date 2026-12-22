@@ -1,4 +1,4 @@
-//! What Luau code sees of a Rivet game (P22): beside `main`, a module for
+//! What Luau code sees of an Anvil game (P22): beside `main`, a module for
 //! each of the game's files with `pub` functions, typed, which gives them.
 //!
 //! `main` gives a table of each file's functions by the file's path, `{
@@ -6,7 +6,7 @@
 //! `shop` beside it takes its file's table from that, with the type of each
 //! function, and the types of the file's `pub` structs and enums as `export
 //! type`s, so Luau's type checker (Studio's, luau-analyze, luau-lsp) checks
-//! a call from Luau as Rivet checks one from Rivet:
+//! a call from Luau as Anvil checks one from Anvil:
 //!
 //! ```luau
 //! --!strict
@@ -52,7 +52,7 @@ pub struct Exported<'p> {
 pub struct Owner<'p> {
     pub name: &'p str,
     /// The cases of an enum whose cases hold no values, each its place from
-    /// 0, as Rivet's Luau writes them.
+    /// 0, as Anvil's Luau writes them.
     pub cases: Vec<&'p str>,
     pub methods: Vec<(&'p str, FnId)>,
 }
@@ -112,7 +112,7 @@ fn here<'p>(p: &Program, list: &'p [(String, FnId)], side: Side) -> Vec<(&'p str
 }
 
 /// The typed module of each file with a function on this side, by its path
-/// in the side's `Rivet` folder (`shop`, `shared/money`), beside the side's
+/// in the side's `Anvil` folder (`shop`, `shared/money`), beside the side's
 /// module, `module` (`main` or `client`).
 pub fn modules(p: &Program, side: Side, module: &str) -> Vec<(String, String)> {
     exported(p, side)
@@ -126,7 +126,7 @@ fn typed_module(p: &Program, x: &Exported, module: &str) -> String {
     let mut out = String::new();
     out.push_str("--!strict\n");
     out.push_str(&format!(
-        "-- Written by Rivet from {}.rivet: what Luau code can use of it, typed. Edit the Rivet file, not this one.\n",
+        "-- Written by Anvil from {}.av: what Luau code can use of it, typed. Edit the Anvil file, not this one.\n",
         e.path
     ));
     // Every struct and enum the functions name, at any depth; the file's
@@ -245,7 +245,7 @@ fn result(p: &Program, ty: TypeId) -> String {
     }
 }
 
-/// The Luau type of a Rivet type, as the value is in Rivet's Luau; `any`
+/// The Luau type of an Anvil type, as the value is in Anvil's Luau; `any`
 /// where Luau has no name for it.
 pub fn luau_type(p: &Program, ty: TypeId) -> String {
     let api = crate::roblox::api();

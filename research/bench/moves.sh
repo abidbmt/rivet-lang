@@ -1,6 +1,6 @@
 #!/bin/sh
 # Pain 48, animations, sounds and tweens: each library's version of its job (research/bench/moves/),
-# beside Roblox's own way by hand and Rivet's asset struct (moves.rivet, as the compiler writes it
+# beside Roblox's own way by hand and Anvil's asset struct (moves.av, as the compiler writes it
 # at -O1), run by research/bench/moves.luau on Roblox, one Luau execution task a version and run.
 # Each version runs RUNS times (10), the versions in turn; a time is the median of its runs on one
 # server speed (input-merge.py). moves-runs.out keeps every run.
@@ -10,18 +10,18 @@ set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
 REPOS=${REPOS:-/tmp/rc/repos}
-T=${TMPDIR:-/tmp}/rivet-bench/moves
+T=${TMPDIR:-/tmp}/anvil-bench/moves
 RUNS=${RUNS:-10}
-rivet="$root/compiler/target/release/rivet"
+anvil="$root/compiler/target/release/anvil"
 mkdir -p "$T"
 rm -rf "$T/game" "$T/runs" && mkdir -p "$T/game" "$T/runs"
 cp "$here"/moves/*.luau "$T/game/"
 sed 1d "$here/moves.luau" > "$T/moves-server.luau"
 
-# Rivet's version: the program's functions, returned where the program returns nil.
-"$rivet" luau "$here/moves.rivet" 2> /dev/null > "$T/rivet-whole.luau"
-awk '/^return nil$/ { print "return { swing = swing, swish = swish, lift = lift }"; exit } { print }' "$T/rivet-whole.luau" > "$T/game/rivet.luau"
-grep -q '^return { swing' "$T/game/rivet.luau" || { echo "moves.sh: Rivet's program did not end in return nil"; exit 1; }
+# Anvil's version: the program's functions, returned where the program returns nil.
+"$anvil" luau "$here/moves.av" 2> /dev/null > "$T/anvil-whole.luau"
+awk '/^return nil$/ { print "return { swing = swing, swish = swish, lift = lift }"; exit } { print }' "$T/anvil-whole.luau" > "$T/game/anvil.luau"
+grep -q '^return { swing' "$T/game/anvil.luau" || { echo "moves.sh: Anvil's program did not end in return nil"; exit 1; }
 
 # Nevermore's packages, each package's src as it is, found through the loader's stand-in (as in
 # camera.sh): what AnimationUtils, SoundUtils and Spring require, each with what it requires.
@@ -39,8 +39,8 @@ NEVERMORE_ANIMATIONS="animations baseobject brio cancellabledelay canceltoken du
 NEVERMORE_SOUNDS="maid math promise promisemaid rbxasset signal sounds"
 NEVERMORE_SPRING="ducktype spring"
 
-printf '%s\n' "by hand" "by hand, loaded each swing" "Rivet asset struct" "SimpleAnimate" "Animations" "Nevermore AnimationUtils" \
-  "one Sound, by hand" "a copy each swing, by hand" "Rivet asset struct, a sound" "Nevermore SoundUtils" "Echo" \
+printf '%s\n' "by hand" "by hand, loaded each swing" "Anvil asset struct" "SimpleAnimate" "Animations" "Nevermore AnimationUtils" \
+  "one Sound, by hand" "a copy each swing, by hand" "Anvil asset struct, a sound" "Nevermore SoundUtils" "Echo" \
   "Roblox's Animator" "crunchyroll" "reel" \
   "TweenService" "FunctionTween" "MethodTween" "BoatTween" "spr" "Nevermore Spring" > "$T/libs"
 # ONLY="a,b" runs those versions alone, to try them.
@@ -67,7 +67,7 @@ while read -r name; do
   esac
   # The swing and the walk on Roblox's own game, with no stand-in (moves.luau says why).
   case "$name" in
-    "TweenService"|"FunctionTween"|"MethodTween"|"BoatTween"|"spr"|"Nevermore Spring"|"Echo"|*Sound*|"a copy each swing, by hand"|"Rivet asset struct, a sound") bench="$here/moves.luau" ;;
+    "TweenService"|"FunctionTween"|"MethodTween"|"BoatTween"|"spr"|"Nevermore Spring"|"Echo"|*Sound*|"a copy each swing, by hand"|"Anvil asset struct, a sound") bench="$here/moves.luau" ;;
     *) bench="$T/moves-server.luau" ;;
   esac
   python3 "$here/bundle.py" --roblox --instances --small --only="$name" "$T/one-$n.luau" "$bench" $these

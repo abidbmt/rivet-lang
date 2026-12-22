@@ -1,9 +1,9 @@
-//! `rivet debug`: Rivet's own debugger, for a program's tests off Roblox.
+//! `anvil debug`: Anvil's own debugger, for a program's tests off Roblox.
 //! An editor starts it and talks the Debug Adapter Protocol on its stdin and
-//! stdout, as it does `rivet lsp`.
+//! stdout, as it does `anvil lsp`.
 //!
 //! The tests are written at -O0 with a line before each statement and last
-//! value, `rivet_at(id, names...)`, that can stop there (`Stop`). Luau's
+//! value, `anvil_at(id, names...)`, that can stop there (`Stop`). Luau's
 //! command line can't wait for the editor, so a test runs to where it should
 //! stop, prints what its names hold and its frames, and runs on to its end
 //! without stopping again. Each step runs it again from the start, counting
@@ -26,7 +26,7 @@ use crate::types::{Ty, TypeId};
 pub const MOST: usize = 60;
 
 /// A place the tests can stop: its line, as the line map counts it, and the
-/// names it sees, which its `rivet_at` is given in this order.
+/// names it sees, which its `anvil_at` is given in this order.
 #[derive(Clone, Debug)]
 pub struct Stop {
     pub line: u32,
@@ -227,25 +227,25 @@ impl Scopes<'_> {
     }
 }
 
-/// The Luau at the top of the tests' module for `rivet debug`. The values
+/// The Luau at the top of the tests' module for `anvil debug`. The values
 /// after the test's number say where to stop: `continue` at a line in the
 /// list, `next` at the next line no deeper, `in` at the next line, `out` at
 /// the next line less deep, each after the count of lines already passed.
-pub const HOOK: &str = r#"-- Where rivet debug stops: how, after how many lines, how deep, and at which.
-local rivet_debug_mode: string?, rivet_debug_from: string?, rivet_debug_level: string?, rivet_debug_list: string? = select(2, ...)
-local rivet_debug_after = tonumber(rivet_debug_from) or 0
-local rivet_debug_depth = tonumber(rivet_debug_level) or 0
-local rivet_debug_ids = {}
-for id in string.gmatch(rivet_debug_list or "", "%d+") do
-	rivet_debug_ids[tonumber(id) :: number] = true
+pub const HOOK: &str = r#"-- Where anvil debug stops: how, after how many lines, how deep, and at which.
+local anvil_debug_mode: string?, anvil_debug_from: string?, anvil_debug_level: string?, anvil_debug_list: string? = select(2, ...)
+local anvil_debug_after = tonumber(anvil_debug_from) or 0
+local anvil_debug_depth = tonumber(anvil_debug_level) or 0
+local anvil_debug_ids = {}
+for id in string.gmatch(anvil_debug_list or "", "%d+") do
+	anvil_debug_ids[tonumber(id) :: number] = true
 end
-local rivet_debug_count = 0
-local rivet_debug_done = rivet_debug_mode == nil
+local anvil_debug_count = 0
+local anvil_debug_done = anvil_debug_mode == nil
 -- Each thread's last line at each depth: its place, its names' values and
 -- its function, so a frame further out shows what it held.
-local rivet_debug_seen = setmetatable({}, { __mode = "k" })
-local rivet_debug_chunk = debug.info(1, "s")
-local function rivet_debug_json(v: any, deep: number): string
+local anvil_debug_seen = setmetatable({}, { __mode = "k" })
+local anvil_debug_chunk = debug.info(1, "s")
+local function anvil_debug_json(v: any, deep: number): string
 	local t = type(v)
 	if v == nil then
 		return "null"
@@ -274,52 +274,52 @@ local function rivet_debug_json(v: any, deep: number): string
 				more = true
 				break
 			end
-			table.insert(parts, `[{rivet_debug_json(k, deep + 1)},{rivet_debug_json(x, deep + 1)}]`)
+			table.insert(parts, `[{anvil_debug_json(k, deep + 1)},{anvil_debug_json(x, deep + 1)}]`)
 		end
 		return `\{"t":[{table.concat(parts, ",")}],"more":{more}}`
 	end
-	return `\{"o":{rivet_debug_json(tostring(v), 0)}}`
+	return `\{"o":{anvil_debug_json(tostring(v), 0)}}`
 end
-local function rivet_at(id: number, ...: any)
-	if rivet_debug_done then
+local function anvil_at(id: number, ...: any)
+	if anvil_debug_done then
 		return
 	end
-	rivet_debug_count += 1
+	anvil_debug_count += 1
 	local levels = 2
 	while debug.info(levels + 1, "s") ~= nil do
 		levels += 1
 	end
 	local thread = coroutine.running()
-	local seen = rivet_debug_seen[thread]
+	local seen = anvil_debug_seen[thread]
 	if seen == nil then
 		seen = {}
-		rivet_debug_seen[thread] = seen
+		anvil_debug_seen[thread] = seen
 	end
 	seen[levels] = { id, table.pack(...), debug.info(2, "f") }
-	if rivet_debug_count <= rivet_debug_after then
+	if anvil_debug_count <= anvil_debug_after then
 		return
 	end
-	local mode = rivet_debug_mode
+	local mode = anvil_debug_mode
 	if
 		not (
-			rivet_debug_ids[id]
+			anvil_debug_ids[id]
 			or mode == "in"
-			or (mode == "next" and levels <= rivet_debug_depth)
-			or (mode == "out" and levels < rivet_debug_depth)
+			or (mode == "next" and levels <= anvil_debug_depth)
+			or (mode == "out" and levels < anvil_debug_depth)
 		)
 	then
 		return
 	end
-	rivet_debug_done = true
+	anvil_debug_done = true
 	local frames = {}
 	for i = 2, levels do
 		local source, line, f = debug.info(i, "slf")
-		if source == rivet_debug_chunk and line > 0 then
+		if source == anvil_debug_chunk and line > 0 then
 			local s = seen[levels - i + 2]
 			if s ~= nil and s[3] == f then
 				local values = {}
 				for j = 1, s[2].n do
-					values[j] = rivet_debug_json(s[2][j], 0)
+					values[j] = anvil_debug_json(s[2][j], 0)
 				end
 				table.insert(frames, `[{line},{s[1]},[{table.concat(values, ",")}]]`)
 			else
@@ -327,7 +327,7 @@ local function rivet_at(id: number, ...: any)
 			end
 		end
 	end
-	print(`\1rivet-stop \{"count":{rivet_debug_count},"depth":{levels},"frames":[{table.concat(frames, ",")}]}`)
+	print(`\1anvil-stop \{"count":{anvil_debug_count},"depth":{levels},"frames":[{table.concat(frames, ",")}]}`)
 end"#;
 
 /// How a run goes on from the last stop.
@@ -397,7 +397,7 @@ impl Drop for Debuggee {
     }
 }
 
-/// The project a path is in: the nearest folder above it with `main.rivet`,
+/// The project a path is in: the nearest folder above it with `main.av`,
 /// or the file alone.
 pub fn project_of(path: &Path) -> PathBuf {
     let start = if path.is_dir() {
@@ -407,7 +407,7 @@ pub fn project_of(path: &Path) -> PathBuf {
     };
     start
         .ancestors()
-        .find(|d| d.join("main.rivet").is_file())
+        .find(|d| d.join("main.av").is_file())
         .map_or_else(|| path.to_path_buf(), Path::to_path_buf)
 }
 
@@ -422,7 +422,7 @@ impl Debuggee {
                 std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
             let name = path
                 .file_name()
-                .map_or("main.rivet".into(), |n| n.to_string_lossy().into_owned());
+                .map_or("main.av".into(), |n| n.to_string_lossy().into_owned());
             let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
             (SourceFile::alone(name, text), dir)
         };
@@ -435,7 +435,7 @@ impl Debuggee {
                 )
             })?;
         let folder = std::env::temp_dir().join(format!(
-            "rivet-debug-{}-{}",
+            "anvil-debug-{}-{}",
             std::process::id(),
             RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));
@@ -458,7 +458,7 @@ impl Debuggee {
         let out = Command::new(&d.luau)
             .arg(d.folder.join("tests.luau"))
             .output()
-            .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
+            .map_err(|e| format!("could not run Luau ({e}); set $ANVIL_LUAU"))?;
         d.tests = crate::tests::printed(&out)
             .lines()
             .map(str::to_string)
@@ -487,7 +487,7 @@ impl Debuggee {
             .arg(depth.to_string())
             .arg(list.join(","))
             .output()
-            .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
+            .map_err(|e| format!("could not run Luau ({e}); set $ANVIL_LUAU"))?;
         let text = crate::tests::printed(&out);
         let text = self.module.map.translate(&text, &file.to_string_lossy());
         let mut printed = Vec::new();
@@ -495,9 +495,9 @@ impl Debuggee {
         let mut result = None;
         let mut lines = text.lines();
         for line in lines.by_ref() {
-            if let Some(j) = line.strip_prefix("\u{1}rivet-stop ") {
+            if let Some(j) = line.strip_prefix("\u{1}anvil-stop ") {
                 halt = Some(halt_of(&crate::json::parse(j)?)?);
-            } else if line == "--rivet--" {
+            } else if line == "--anvil--" {
                 result = Some(lines.by_ref().collect::<Vec<_>>().join("\n"));
                 break;
             } else {
@@ -585,7 +585,7 @@ impl Debuggee {
         )
     }
 
-    /// The Rivet function a Luau line is in.
+    /// The Anvil function a Luau line is in.
     fn function_at(&self, luau_line: u32) -> String {
         self.module
             .functions
@@ -636,7 +636,7 @@ fn halt_of(j: &Json) -> Result<Halt, String> {
     })
 }
 
-/// A value as the debugger shows it: its text in Rivet, its type, and what
+/// A value as the debugger shows it: its text in Anvil, its type, and what
 /// it holds by name, for a struct, enum, list or map.
 #[derive(Clone, Debug)]
 pub struct Node {
@@ -717,7 +717,7 @@ fn key_index(k: &Json) -> Option<usize> {
         .map(|n| n as usize)
 }
 
-/// A value Rivet's types don't describe here, by its shape.
+/// A value Anvil's types don't describe here, by its shape.
 fn plain(v: &Json, ty: String) -> Node {
     if let Some(t) = scalar(v) {
         return leaf(t, ty);
@@ -757,7 +757,7 @@ fn plain(v: &Json, ty: String) -> Node {
     Node { text, ty, kids }
 }
 
-/// A value as its Rivet type shows it.
+/// A value as its Anvil type shows it.
 pub fn node(p: &Program, ty: TypeId, v: &Json) -> Node {
     let name = p.types.name(ty);
     match p.types.get(ty) {
@@ -931,7 +931,7 @@ pub fn node(p: &Program, ty: TypeId, v: &Json) -> Node {
     }
 }
 
-/// `rivet debug`: the Debug Adapter Protocol on stdin and stdout.
+/// `anvil debug`: the Debug Adapter Protocol on stdin and stdout.
 pub fn serve(luau: PathBuf) -> Result<(), String> {
     let stdin = std::io::stdin();
     let mut input = stdin.lock();
@@ -1182,7 +1182,7 @@ impl Session {
                 return true;
             }
             other => {
-                let message = format!("rivet debug doesn't do `{other}`");
+                let message = format!("anvil debug doesn't do `{other}`");
                 self.refuse(req, &message);
             }
         }
@@ -1241,7 +1241,7 @@ impl Session {
             .map(|(i, f)| {
                 let line = match (i, f.stop.and_then(|s| d.module.stops.get(s))) {
                     (0, Some(s)) => s.line,
-                    _ => d.module.map.rivet_line(f.luau_line).unwrap_or(1),
+                    _ => d.module.map.anvil_line(f.luau_line).unwrap_or(1),
                 };
                 let (name, path, line) = d.where_is(line);
                 let mut function = d.function_at(f.luau_line);

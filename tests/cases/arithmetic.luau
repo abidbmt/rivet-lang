@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from arithmetic.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from arithmetic.av at -O1. Edit the Anvil file, not this one.
 print(4)
 print(6)
 print(-14)

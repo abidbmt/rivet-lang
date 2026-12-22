@@ -1,5 +1,5 @@
 -- Pain 55: whether a structured line writes a number as Luau's own text does, and what `{{` writes.
--- Rivet's `print` and `warn` would hand Roblox their values as they are only if it does.
+-- Anvil's `print` and `warn` would hand Roblox their values as they are only if it does.
 --   python3 tools/roblox-run.py research/bench/live-numbers.luau > research/bench/live-numbers.out
 
 local LogService = game:GetService("LogService")

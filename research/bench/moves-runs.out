@@ -138,76 +138,76 @@ probe | by hand, loaded each swing | what Roblox said in 820 swings | none
 probe | by hand, loaded each swing | Animations in the character, besides its Animate script's | 0
 time | by hand, loaded each swing | a swing | 10.16 us
 time | by hand, loaded each swing | setup and the first swing | 96 us
-server | Rivet asset struct | a fixed loop | 46.03 us
-probe | Rivet asset struct | the slash loaded | true, after 0.2 s
-probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
-probe | Rivet asset struct | what Roblox said in 820 swings | none
-probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
-time | Rivet asset struct | a swing | 2.72 us
-time | Rivet asset struct | setup and the first swing | 171 us
-server | Rivet asset struct | a fixed loop | 45.91 us
-probe | Rivet asset struct | the slash loaded | true, after 0.2 s
-probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
-probe | Rivet asset struct | what Roblox said in 820 swings | none
-probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
-time | Rivet asset struct | a swing | 2.50 us
-time | Rivet asset struct | setup and the first swing | 153 us
-server | Rivet asset struct | a fixed loop | 41.98 us
-probe | Rivet asset struct | the slash loaded | true, after 0.2 s
-probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
-probe | Rivet asset struct | what Roblox said in 820 swings | none
-probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
-time | Rivet asset struct | a swing | 2.18 us
-time | Rivet asset struct | setup and the first swing | 104 us
-server | Rivet asset struct | a fixed loop | 44.50 us
-probe | Rivet asset struct | the slash loaded | true, after 0.2 s
-probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
-probe | Rivet asset struct | what Roblox said in 820 swings | none
-probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
-time | Rivet asset struct | a swing | 2.50 us
-time | Rivet asset struct | setup and the first swing | 134 us
-server | Rivet asset struct | a fixed loop | 45.00 us
-probe | Rivet asset struct | the slash loaded | true, after 0.2 s
-probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
-probe | Rivet asset struct | what Roblox said in 820 swings | none
-probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
-time | Rivet asset struct | a swing | 2.44 us
-time | Rivet asset struct | setup and the first swing | 158 us
-server | Rivet asset struct | a fixed loop | 43.33 us
-probe | Rivet asset struct | the slash loaded | true, after 0.2 s
-probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
-probe | Rivet asset struct | what Roblox said in 820 swings | none
-probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
-time | Rivet asset struct | a swing | 1.95 us
-time | Rivet asset struct | setup and the first swing | 105 us
-server | Rivet asset struct | a fixed loop | 55.62 us
-probe | Rivet asset struct | the slash loaded | true, after 0.2 s
-probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
-probe | Rivet asset struct | what Roblox said in 820 swings | none
-probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
-time | Rivet asset struct | a swing | 2.46 us
-time | Rivet asset struct | setup and the first swing | 124 us
-server | Rivet asset struct | a fixed loop | 44.70 us
-probe | Rivet asset struct | the slash loaded | true, after 0.2 s
-probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
-probe | Rivet asset struct | what Roblox said in 820 swings | none
-probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
-time | Rivet asset struct | a swing | 2.56 us
-time | Rivet asset struct | setup and the first swing | 128 us
-server | Rivet asset struct | a fixed loop | 43.75 us
-probe | Rivet asset struct | the slash loaded | true, after 0.2 s
-probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
-probe | Rivet asset struct | what Roblox said in 820 swings | none
-probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
-time | Rivet asset struct | a swing | 2.46 us
-time | Rivet asset struct | setup and the first swing | 137 us
-server | Rivet asset struct | a fixed loop | 44.56 us
-probe | Rivet asset struct | the slash loaded | true, after 0.2 s
-probe | Rivet asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
-probe | Rivet asset struct | what Roblox said in 820 swings | none
-probe | Rivet asset struct | Animations in the character, besides its Animate script's | 0
-time | Rivet asset struct | a swing | 2.43 us
-time | Rivet asset struct | setup and the first swing | 134 us
+server | Anvil asset struct | a fixed loop | 46.03 us
+probe | Anvil asset struct | the slash loaded | true, after 0.2 s
+probe | Anvil asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Anvil asset struct | what Roblox said in 820 swings | none
+probe | Anvil asset struct | Animations in the character, besides its Animate script's | 0
+time | Anvil asset struct | a swing | 2.72 us
+time | Anvil asset struct | setup and the first swing | 171 us
+server | Anvil asset struct | a fixed loop | 45.91 us
+probe | Anvil asset struct | the slash loaded | true, after 0.2 s
+probe | Anvil asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Anvil asset struct | what Roblox said in 820 swings | none
+probe | Anvil asset struct | Animations in the character, besides its Animate script's | 0
+time | Anvil asset struct | a swing | 2.50 us
+time | Anvil asset struct | setup and the first swing | 153 us
+server | Anvil asset struct | a fixed loop | 41.98 us
+probe | Anvil asset struct | the slash loaded | true, after 0.2 s
+probe | Anvil asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Anvil asset struct | what Roblox said in 820 swings | none
+probe | Anvil asset struct | Animations in the character, besides its Animate script's | 0
+time | Anvil asset struct | a swing | 2.18 us
+time | Anvil asset struct | setup and the first swing | 104 us
+server | Anvil asset struct | a fixed loop | 44.50 us
+probe | Anvil asset struct | the slash loaded | true, after 0.2 s
+probe | Anvil asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Anvil asset struct | what Roblox said in 820 swings | none
+probe | Anvil asset struct | Animations in the character, besides its Animate script's | 0
+time | Anvil asset struct | a swing | 2.50 us
+time | Anvil asset struct | setup and the first swing | 134 us
+server | Anvil asset struct | a fixed loop | 45.00 us
+probe | Anvil asset struct | the slash loaded | true, after 0.2 s
+probe | Anvil asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Anvil asset struct | what Roblox said in 820 swings | none
+probe | Anvil asset struct | Animations in the character, besides its Animate script's | 0
+time | Anvil asset struct | a swing | 2.44 us
+time | Anvil asset struct | setup and the first swing | 158 us
+server | Anvil asset struct | a fixed loop | 43.33 us
+probe | Anvil asset struct | the slash loaded | true, after 0.2 s
+probe | Anvil asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Anvil asset struct | what Roblox said in 820 swings | none
+probe | Anvil asset struct | Animations in the character, besides its Animate script's | 0
+time | Anvil asset struct | a swing | 1.95 us
+time | Anvil asset struct | setup and the first swing | 105 us
+server | Anvil asset struct | a fixed loop | 55.62 us
+probe | Anvil asset struct | the slash loaded | true, after 0.2 s
+probe | Anvil asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Anvil asset struct | what Roblox said in 820 swings | none
+probe | Anvil asset struct | Animations in the character, besides its Animate script's | 0
+time | Anvil asset struct | a swing | 2.46 us
+time | Anvil asset struct | setup and the first swing | 124 us
+server | Anvil asset struct | a fixed loop | 44.70 us
+probe | Anvil asset struct | the slash loaded | true, after 0.2 s
+probe | Anvil asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Anvil asset struct | what Roblox said in 820 swings | none
+probe | Anvil asset struct | Animations in the character, besides its Animate script's | 0
+time | Anvil asset struct | a swing | 2.56 us
+time | Anvil asset struct | setup and the first swing | 128 us
+server | Anvil asset struct | a fixed loop | 43.75 us
+probe | Anvil asset struct | the slash loaded | true, after 0.2 s
+probe | Anvil asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Anvil asset struct | what Roblox said in 820 swings | none
+probe | Anvil asset struct | Animations in the character, besides its Animate script's | 0
+time | Anvil asset struct | a swing | 2.46 us
+time | Anvil asset struct | setup and the first swing | 137 us
+server | Anvil asset struct | a fixed loop | 44.56 us
+probe | Anvil asset struct | the slash loaded | true, after 0.2 s
+probe | Anvil asset struct | a swing, 0.2 s in | playing 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
+probe | Anvil asset struct | what Roblox said in 820 swings | none
+probe | Anvil asset struct | Animations in the character, besides its Animate script's | 0
+time | Anvil asset struct | a swing | 2.43 us
+time | Anvil asset struct | setup and the first swing | 134 us
 server | SimpleAnimate | a fixed loop | 72.25 us
 probe | SimpleAnimate | the slash loaded | true, after 0.2 s
 probe | SimpleAnimate | a swing, 0.2 s in | playing 507766388, 507766666, 522635514; the slash at 0.2 s, priority Action; the right arm turned 80 degrees
@@ -538,66 +538,66 @@ probe | a copy each swing, by hand | Sounds in the place 1.5 s later, after 882 
 probe | a copy each swing, by hand | what Roblox said | none
 time | a copy each swing, by hand | a swish | 20.86 us
 time | a copy each swing, by hand | setup and the first swish | 171 us
-server | Rivet asset struct, a sound | a fixed loop | 73.81 us
-probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
-probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
-probe | Rivet asset struct, a sound | what Roblox said | none
-time | Rivet asset struct, a sound | a swish | 0.75 us
-time | Rivet asset struct, a sound | setup and the first swish | 268 us
-server | Rivet asset struct, a sound | a fixed loop | 71.53 us
-probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
-probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
-probe | Rivet asset struct, a sound | what Roblox said | none
-time | Rivet asset struct, a sound | a swish | 0.77 us
-time | Rivet asset struct, a sound | setup and the first swish | 278 us
-server | Rivet asset struct, a sound | a fixed loop | 49.47 us
-probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
-probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
-probe | Rivet asset struct, a sound | what Roblox said | none
-time | Rivet asset struct, a sound | a swish | 0.53 us
-time | Rivet asset struct, a sound | setup and the first swish | 178 us
-server | Rivet asset struct, a sound | a fixed loop | 55.47 us
-probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
-probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
-probe | Rivet asset struct, a sound | what Roblox said | none
-time | Rivet asset struct, a sound | a swish | 0.57 us
-time | Rivet asset struct, a sound | setup and the first swish | 194 us
-server | Rivet asset struct, a sound | a fixed loop | 58.81 us
-probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
-probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
-probe | Rivet asset struct, a sound | what Roblox said | none
-time | Rivet asset struct, a sound | a swish | 0.60 us
-time | Rivet asset struct, a sound | setup and the first swish | 205 us
-server | Rivet asset struct, a sound | a fixed loop | 51.30 us
-probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
-probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
-probe | Rivet asset struct, a sound | what Roblox said | none
-time | Rivet asset struct, a sound | a swish | 0.44 us
-time | Rivet asset struct, a sound | setup and the first swish | 177 us
-server | Rivet asset struct, a sound | a fixed loop | 47.97 us
-probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
-probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
-probe | Rivet asset struct, a sound | what Roblox said | none
-time | Rivet asset struct, a sound | a swish | 0.64 us
-time | Rivet asset struct, a sound | setup and the first swish | 343 us
-server | Rivet asset struct, a sound | a fixed loop | 58.10 us
-probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
-probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
-probe | Rivet asset struct, a sound | what Roblox said | none
-time | Rivet asset struct, a sound | a swish | 0.57 us
-time | Rivet asset struct, a sound | setup and the first swish | 204 us
-server | Rivet asset struct, a sound | a fixed loop | 47.44 us
-probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
-probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
-probe | Rivet asset struct, a sound | what Roblox said | none
-time | Rivet asset struct, a sound | a swish | 0.48 us
-time | Rivet asset struct, a sound | setup and the first swish | 158 us
-server | Rivet asset struct, a sound | a fixed loop | 57.94 us
-probe | Rivet asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
-probe | Rivet asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
-probe | Rivet asset struct, a sound | what Roblox said | none
-time | Rivet asset struct, a sound | a swish | 0.64 us
-time | Rivet asset struct, a sound | setup and the first swish | 243 us
+server | Anvil asset struct, a sound | a fixed loop | 73.81 us
+probe | Anvil asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Anvil asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Anvil asset struct, a sound | what Roblox said | none
+time | Anvil asset struct, a sound | a swish | 0.75 us
+time | Anvil asset struct, a sound | setup and the first swish | 268 us
+server | Anvil asset struct, a sound | a fixed loop | 71.53 us
+probe | Anvil asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Anvil asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Anvil asset struct, a sound | what Roblox said | none
+time | Anvil asset struct, a sound | a swish | 0.77 us
+time | Anvil asset struct, a sound | setup and the first swish | 278 us
+server | Anvil asset struct, a sound | a fixed loop | 49.47 us
+probe | Anvil asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Anvil asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Anvil asset struct, a sound | what Roblox said | none
+time | Anvil asset struct, a sound | a swish | 0.53 us
+time | Anvil asset struct, a sound | setup and the first swish | 178 us
+server | Anvil asset struct, a sound | a fixed loop | 55.47 us
+probe | Anvil asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Anvil asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Anvil asset struct, a sound | what Roblox said | none
+time | Anvil asset struct, a sound | a swish | 0.57 us
+time | Anvil asset struct, a sound | setup and the first swish | 194 us
+server | Anvil asset struct, a sound | a fixed loop | 58.81 us
+probe | Anvil asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Anvil asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Anvil asset struct, a sound | what Roblox said | none
+time | Anvil asset struct, a sound | a swish | 0.60 us
+time | Anvil asset struct, a sound | setup and the first swish | 205 us
+server | Anvil asset struct, a sound | a fixed loop | 51.30 us
+probe | Anvil asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Anvil asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Anvil asset struct, a sound | what Roblox said | none
+time | Anvil asset struct, a sound | a swish | 0.44 us
+time | Anvil asset struct, a sound | setup and the first swish | 177 us
+server | Anvil asset struct, a sound | a fixed loop | 47.97 us
+probe | Anvil asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Anvil asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Anvil asset struct, a sound | what Roblox said | none
+time | Anvil asset struct, a sound | a swish | 0.64 us
+time | Anvil asset struct, a sound | setup and the first swish | 343 us
+server | Anvil asset struct, a sound | a fixed loop | 58.10 us
+probe | Anvil asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Anvil asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Anvil asset struct, a sound | what Roblox said | none
+time | Anvil asset struct, a sound | a swish | 0.57 us
+time | Anvil asset struct, a sound | setup and the first swish | 204 us
+server | Anvil asset struct, a sound | a fixed loop | 47.44 us
+probe | Anvil asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Anvil asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Anvil asset struct, a sound | what Roblox said | none
+time | Anvil asset struct, a sound | a swish | 0.48 us
+time | Anvil asset struct, a sound | setup and the first swish | 158 us
+server | Anvil asset struct, a sound | a fixed loop | 57.94 us
+probe | Anvil asset struct, a sound | two swings 0.3 s apart | 1 playing of 1 Sounds in the place
+probe | Anvil asset struct, a sound | Sounds in the place 1.5 s later, after 882 swings | 1
+probe | Anvil asset struct, a sound | what Roblox said | none
+time | Anvil asset struct, a sound | a swish | 0.64 us
+time | Anvil asset struct, a sound | setup and the first swish | 243 us
 server | Nevermore SoundUtils | a fixed loop | 61.30 us
 probe | Nevermore SoundUtils | two swings 0.3 s apart | 2 playing of 2 Sounds in the place
 probe | Nevermore SoundUtils | Sounds in the place 1.5 s later, after 882 swings | 0

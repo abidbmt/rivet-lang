@@ -1,0 +1,108 @@
+use places.{send}
+use record.{Record}
+use anvil.note.{tell}
+use anvil.round.{count_down, wait_for_players}
+use screen.{status}
+
+let ROUND = 60              -- seconds
+let HILL = 12               -- the hill's radius, in studs
+let TOP = 6                 -- how high the hill's top is
+
+Part(
+    Name: "Ground",
+    Size: Vector3(120, 2, 120),
+    Position: Vector3(0, -1, 0),
+    Color: Color3.fromRGB(150, 140, 120),
+    Material: .Ground,
+    Anchored: true,
+    Parent: workspace,
+)
+
+let hill = Part(
+    Name: "Hill",
+    Shape: .Cylinder,
+    Size: Vector3(TOP, HILL * 2, HILL * 2),
+    CFrame: CFrame(Vector3(0, TOP / 2, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+    Color: Color3.fromRGB(90, 170, 90),
+    Material: .Grass,
+    Anchored: true,
+    Parent: workspace,
+)
+
+for corner in [Vector3(-40, 0.5, -40), Vector3(40, 0.5, 40)] {
+    SpawnLocation(
+        Size: Vector3(8, 1, 8),
+        Position: corner,
+        Anchored: true,
+        Parent: workspace,
+    )
+}
+
+-- A point for each second on top of the hill, this match.
+player struct Hold {
+    @leaderboard
+    points: int = 0
+}
+
+fn on_hill(player: Player) -> bool {
+    let character = player.Character ?? return false
+    let root = character.PrimaryPart ?? return false
+    let offset = root.Position - hill.Position
+    Vector3(offset.X, 0, offset.Z).Magnitude < HILL and offset.Y > 0
+}
+
+-- A win for each player with the most points.
+fn finish() {
+    var most = 0
+
+    for player in Players.playing {
+        most = math.max(most, Hold.of(player)?.points ?? 0)
+    }
+
+    for player in Players.playing {
+        let record = Record.of(player) ?? continue
+        record.played += 1
+
+        if most > 0 and (Hold.of(player)?.points ?? 0) == most {
+            record.wins += 1
+            tell(player, "You held the hill longest!")
+        }
+    }
+}
+
+spawn {
+    loop {
+        status = "Waiting for players"
+        await wait_for_players(1)
+        Hold.reset()
+        tell.all("Hold the hill!")
+
+        await count_down(ROUND, |left| {
+            status = "{left} s left"
+
+            for player in Players.playing {
+                if on_hill(player) {
+                    let hold = Hold.of(player) ?? continue
+                    hold.points += 1
+                }
+            }
+        })
+
+        finish()
+        status = "Back to the lobby"
+        await task.wait(4)
+        await send(Players.playing, .Lobby)
+        await task.wait(5)
+    }
+}
+
+test("the longest on the hill wins, and everyone has played") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    Hold.of(ana)!.points = 7
+    Hold.of(bo)!.points = 3
+    finish()
+    expect(Record.of(ana)!.wins == 1)
+    expect(Record.of(bo)!.wins == 0)
+    expect(Record.of(bo)!.played == 1)
+}

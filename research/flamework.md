@@ -233,7 +233,7 @@ Only the pains both answer. "Speed" is what the code does, since neither was mea
 
 - **Nothing was built or run.** Behaviour comes from the source and the docs.
 - **The docs are older than 1.3.x.** Where they and the code differ, this file follows the code: the docs say the default timeout "Defaults to `10`" ([networking configuration][d-net-config]), and the code gives 30 seconds on the client and 10 on the server ([createNetworkingFunction][n-timeout]).
-- **The issue trackers were not read.** This session's GitHub API access is limited to Rivet's own repository.
+- **The issue trackers were not read.** This session's GitHub API access is limited to Anvil's own repository.
 - **roblox-ts was not read,** so pains 1, 2, 4–10 and 27 say nothing about how well TypeScript answers them.
 - **Download counts** came from npm's API and were not checked against another source.
 

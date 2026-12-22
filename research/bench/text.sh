@@ -1,20 +1,20 @@
 #!/bin/sh
 # Pain 62, text for players: every library in the collection that writes rich text, numbers,
-# plurals or a game's lines in each language, by hand two ways and Rivet (text.rivet, at -O1), each
+# plurals or a game's lines in each language, by hand two ways and Anvil (text.av, at -O1), each
 # a file in text/ (text/ts/src/ for the roblox-ts ones, compiled by roblox-ts 3.0.0), run by
 # text.luau off Roblox, interpreted (-O2) and native (--codegen -O2), and with ROBLOX=1 on Roblox, a
 # Luau execution task per version beside "by hand" on the same server. First, what each checker
-# says of a line's slips before it runs: Rivet's compiler, TypeScript on text/ts/wrong/, and
+# says of a line's slips before it runs: Anvil's compiler, TypeScript on text/ts/wrong/, and
 # luau-analyze, both solvers, on text/wrong/, each library copied beside the file with its
 # requires written as strings.
 #   ROBLOX=1 sh research/bench/text.sh > research/bench/text.out
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
-L=${RIVET_LUAU:-luau}
-A=${RIVET_LUAU_ANALYZE:-$(dirname "$(command -v "$L")")/luau-analyze}
+L=${ANVIL_LUAU:-luau}
+A=${ANVIL_LUAU_ANALYZE:-$(dirname "$(command -v "$L")")/luau-analyze}
 REPOS=${REPOS:-/tmp/rc/repos}
-T=${TMPDIR:-/tmp}/rivet-bench/text
+T=${TMPDIR:-/tmp}/anvil-bench/text
 mkdir -p "$T"
 rm -rf "$T/game" && mkdir -p "$T/game"
 cp "$here"/text/*.luau "$T/game/"
@@ -24,14 +24,14 @@ cp "$here"/text/*.luau "$T/game/"
 rm -rf "$T/cldr-data" && mkdir -p "$T/cldr-data"
 for f in root en en_US es es_419 es_MX pl pl_PL; do cp "$REPOS/wo-der_cldr/src/Data/$f.lua" "$T/cldr-data/"; done
 
-# Rivet's program, built as a game is, its functions handed to the bench.
-rivet="$root/compiler/target/release/rivet"
+# Anvil's program, built as a game is, its functions handed to the bench.
+anvil="$root/compiler/target/release/anvil"
 (cd "$root/compiler" && cargo build --release -q)
-rm -rf "$T/rivet-game" && mkdir -p "$T/rivet-game" && cp "$here/text.rivet" "$T/rivet-game/main.rivet"
-"$rivet" build "$T/rivet-game" -O1 > /dev/null 2>&1 || { "$rivet" build "$T/rivet-game" -O1; exit 1; }
-fns=$(grep -o '^pub fn [a-z_]*' "$here/text.rivet" | sed 's/^pub fn //' | awk '{ printf "%s%s = %s", (NR > 1 ? ", " : ""), $1, $1 }')
-awk -v r="return { $fns }" '/^return nil$/ { print r; exit } { print }' "$T/rivet-game/build/luau/main.luau" > "$T/game/rivet-program.luau"
-grep -q '^return { rich' "$T/game/rivet-program.luau" || { echo "text.sh: Rivet's program did not end in return nil"; exit 1; }
+rm -rf "$T/anvil-game" && mkdir -p "$T/anvil-game" && cp "$here/text.av" "$T/anvil-game/main.av"
+"$anvil" build "$T/anvil-game" -O1 > /dev/null 2>&1 || { "$anvil" build "$T/anvil-game" -O1; exit 1; }
+fns=$(grep -o '^pub fn [a-z_]*' "$here/text.av" | sed 's/^pub fn //' | awk '{ printf "%s%s = %s", (NR > 1 ? ", " : ""), $1, $1 }')
+awk -v r="return { $fns }" '/^return nil$/ { print r; exit } { print }' "$T/anvil-game/build/luau/main.luau" > "$T/game/anvil-program.luau"
+grep -q '^return { rich' "$T/game/anvil-program.luau" || { echo "text.sh: Anvil's program did not end in return nil"; exit 1; }
 
 # The roblox-ts versions, and TypeScript on the slips.
 rm -rf "$T/ts" && cp -r "$here/text/ts" "$T/ts"
@@ -41,7 +41,7 @@ for f in "$T"/ts/out/*.luau; do cp "$f" "$T/game/"; done
 
 echo "Luau $(head -1 "$root/tools/luau-version"), TypeScript $("$T/ts/node_modules/.bin/tsc" --version | cut -d' ' -f2), $(date -u +%F)"
 echo "== before it runs: what each checker says of a line's slips"
-# Rivet: the program with each slip made, as a copy compiled.
+# Anvil: the program with each slip made, as a copy compiled.
 for m in misspelt-line missing-line left-out-value tag-left-open misspelt-tag missing-form; do
   case "$m" in
     misspelt-line) from='    Line.RareHatch(who: who, odds: odds).text(.English)' to='    Line.RareHach(who: who, odds: odds).text(.English)' ;;
@@ -52,10 +52,10 @@ for m in misspelt-line missing-line left-out-value tag-left-open misspelt-tag mi
     missing-form) from='        Few => "{eggs} jajka"' to='' ;;
   esac
   rm -rf "$T/m" && mkdir -p "$T/m"
-  awk -v from="$from" -v to="$to" 'BEGIN { done = 0 } $0 == from && !done { if (to != "") print to; done = 1; next } { print }' "$here/text.rivet" > "$T/m/main.rivet"
-  cmp -s "$here/text.rivet" "$T/m/main.rivet" && { echo "text.sh: the slip $m was not made"; exit 1; }
-  echo "rivet | $m |"
-  (cd "$T/m" && "$rivet" check . 2>&1) | grep -v 'is never called\|^ *help: remove it\|^ *[0-9]* | pub fn\|^ *| *\^*$\|warnings\?$' | sed 's/^/  /' || true
+  awk -v from="$from" -v to="$to" 'BEGIN { done = 0 } $0 == from && !done { if (to != "") print to; done = 1; next } { print }' "$here/text.av" > "$T/m/main.av"
+  cmp -s "$here/text.av" "$T/m/main.av" && { echo "text.sh: the slip $m was not made"; exit 1; }
+  echo "anvil | $m |"
+  (cd "$T/m" && "$anvil" check . 2>&1) | grep -v 'is never called\|^ *help: remove it\|^ *[0-9]* | pub fn\|^ *| *\^*$\|warnings\?$' | sed 's/^/  /' || true
 done
 # TypeScript: each file in text/ts/wrong/ beside the versions, with the same settings.
 for f in "$here"/text/ts/wrong/*.ts; do

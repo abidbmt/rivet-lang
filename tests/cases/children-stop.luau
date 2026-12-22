@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from children-stop.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+-- Written by Anvil from children-stop.av at -O1. Edit the Anvil file, not this one.
+local function anvil_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
@@ -15,7 +15,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 			if c == nil or not c:IsA(kind) then
 				return nil
 			end
-		elseif rivet_as_kids(c, kind) == nil then
+		elseif anvil_as_kids(c, kind) == nil then
 			return nil
 		end
 	end
@@ -23,7 +23,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	return x
 end
 
-local function rivet_kids_why(x: Instance, kind: any, path: string): string?
+local function anvil_kids_why(x: Instance, kind: any, path: string): string?
 	local function a(class: string): string
 		local an = string.find(class, "^[AEIO]") ~= nil or string.find(class, "^Un[^i]") ~= nil
 		return if an then `an {class}` else `a {class}`
@@ -46,7 +46,7 @@ local function rivet_kids_why(x: Instance, kind: any, path: string): string?
 			return `\`{path}.{kind[i]}\` is missing from {x:GetFullName()}`
 		end
 
-		local why = rivet_kids_why(c, kind[i + 1], `{path}.{kind[i]}`)
+		local why = anvil_kids_why(c, kind[i + 1], `{path}.{kind[i]}`)
 
 		if why ~= nil then
 			return why
@@ -56,14 +56,14 @@ local function rivet_kids_why(x: Instance, kind: any, path: string): string?
 	return nil
 end
 
-local function rivet_as_kids_sure(x: Instance?, kids: { any }, what: string, name: string, class: boolean?, ...): Instance
-	local found = rivet_as_kids(x, kids, class)
+local function anvil_as_kids_sure(x: Instance?, kids: { any }, what: string, name: string, class: boolean?, ...): Instance
+	local found = anvil_as_kids(x, kids, class)
 
 	if found ~= nil then
 		return found
 	end
 
-	local why = if x == nil then nil else rivet_kids_why(x, kids, name)
+	local why = if x == nil then nil else anvil_kids_why(x, kids, name)
 
 	if why == nil then
 		error(`\`{what}\` is nil`, 2)
@@ -72,16 +72,16 @@ local function rivet_as_kids_sure(x: Instance?, kids: { any }, what: string, nam
 	error(`\`{what}\` is nil: {why}`, 2)
 end
 
-local rivet_kids_Signals = {"Folder", "Scored", "BindableEvent", "Ended", "BindableEvent"}
-local rivet_kids_Chest__Lid = {"Model", "Hinge", "HingeConstraint"}
-local rivet_kids_Chest = {"Model", "Lid", rivet_kids_Chest__Lid}
+local anvil_kids_Signals = {"Folder", "Scored", "BindableEvent", "Ended", "BindableEvent"}
+local anvil_kids_Chest__Lid = {"Model", "Hinge", "HingeConstraint"}
+local anvil_kids_Chest = {"Model", "Lid", anvil_kids_Chest__Lid}
 
 local function signals_in(folder)
-	return rivet_as_kids_sure(folder, rivet_kids_Signals, "folder as? Signals", "Signals")
+	return anvil_as_kids_sure(folder, anvil_kids_Signals, "folder as? Signals", "Signals")
 end
 
 local function chest_in(found)
-	return rivet_as_kids_sure(found, rivet_kids_Chest, "found as? Chest", "Chest")
+	return anvil_as_kids_sure(found, anvil_kids_Chest, "found as? Chest", "Chest")
 end
 
 return nil

@@ -1,6 +1,6 @@
 -- Bufferizer (bajsucks/bufferizer, MIT): a schema of columns for a list of rows, each entity's
 -- columns given by an encode function and turned back by a decode one, as its README shows; a cast
--- is a list of one row. It checks nothing a client sends, so the checks Rivet makes are added here
+-- is a list of one row. It checks nothing a client sends, so the checks Anvil makes are added here
 -- by hand.
 --!mount Bufferizer=bajsucks_bufferizer/src
 local Bufferizer = require(Packages.Bufferizer)

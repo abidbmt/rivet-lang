@@ -1,12 +1,12 @@
 # Screens
 
-A screen in Rivet is written once, as a tree of Instances whose properties read the game's state. When what a property reads changes, the property is set again. There is no handler that sets `.Text`, and no library: no React, no Fusion, no `Instance.new` chains.
+A screen in Anvil is written once, as a tree of Instances whose properties read the game's state. When what a property reads changes, the property is set again. There is no handler that sets `.Text`, and no library: no React, no Fusion, no `Instance.new` chains.
 
 ## A tree of Instances
 
 An Instance's children go in a block after it. The tree is made, then put into its parent at once:
 
-```rivet
+```anvil
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
@@ -24,7 +24,7 @@ client {
 
 A property follows what its value reads. When a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again, through every function the value calls:
 
-```rivet
+```anvil
 client var coins = 0
 client var picked = "Sword"
 
@@ -68,7 +68,7 @@ What a property can follow:
 
 `let` names a child, and `on` handles its event:
 
-```rivet
+```anvil
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
@@ -91,7 +91,7 @@ The button hides once the bow is picked, since `Visible` reads `picked`.
 
 A `for`, `if` or `match` in the tree is made again when what its head reads changes:
 
-```rivet
+```anvil
 client var names: [string] = []
 
 client remote fn show_names(list: [string]) {
@@ -140,7 +140,7 @@ A `for x in list` whose rows read nothing else that changes keeps each row whose
 
 A function whose last line makes an Instance with a block gives it; calling it in a tree puts it there, as `name_row` does above. A call of such a function takes a block of children too, which go in after the function's own:
 
-```rivet
+```anvil
 client fn card(title: string) -> Frame {
     Frame(Size: UDim2(0, 200, 0, 100)) {
         UIListLayout()
@@ -169,7 +169,7 @@ A `var` inside such a function, `page` here, belongs to the Instances that call 
 
 What such a function is given follows too, as it would written in place. `label("{coins} coins")` sets the label's text again when `coins` changes, through every function that passes it on, and a `let` in such a function follows what it read, so the `if` below is made again when the bow is bought:
 
-```rivet
+```anvil
 client var coins = 0
 client var owned: [string] = []
 
@@ -219,16 +219,16 @@ A `let` anywhere else keeps the value it was given, and so does a `Moment`: `let
 
 ## Seeing a screen without playing
 
-A `story` shows one screen on its own, with the values it reads made up: `rivet story` prints it, an Instance a line, and `rivet test` shows each once, so a screen that stops fails.
+A `story` shows one screen on its own, with the values it reads made up: `anvil story` prints it, an Instance a line, and `anvil test` shows each once, so a screen that stops fails.
 
-```rivet
+```anvil
 story("a card titled Pages") {
     card("Pages")
 }
 ```
 
 ```text
-$ rivet story my-game
+$ anvil story my-game
 a card titled Pages
   ScreenGui  "Story"
     Frame  size {0, 200}, {0, 100}
@@ -240,7 +240,7 @@ a card titled Pages
 
 A property of a service is followed too, so a screen fits the device in hand. `UserInputService.PreferredInput` is keyboard and mouse, gamepad or touch, whichever the player used last; `GuiService.ViewportDisplaySize` is `Small` for a phone and `Large` for a TV:
 
-```rivet
+```anvil
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
@@ -254,10 +254,10 @@ client {
 
 ## A countdown everyone sees
 
-A `Moment` is a point on the clock the server and every client share, so a round's end set on the server is the same moment on each screen. A property that reads `Moment.now()` follows the clock, set again each frame; `clock_to` from `rivet.time` writes the time left as `"1:05"`:
+A `Moment` is a point on the clock the server and every client share, so a round's end set on the server is the same moment on each screen. A property that reads `Moment.now()` follows the clock, set again each frame; `clock_to` from `anvil.time` writes the time left as `"1:05"`:
 
-```rivet
-use rivet.time.{clock_to}
+```anvil
+use anvil.time.{clock_to}
 
 synced var round_ends = Moment.now()
 
@@ -281,7 +281,7 @@ Only a property follows the clock. A `for`, `if` or `match` among children that 
 
 A `SurfaceGui` or `BillboardGui` is built the same way, on the server or a client:
 
-```rivet
+```anvil
 var round = 1
 
 SurfaceGui(Name: "Round", Parent: workspace) {

@@ -11,7 +11,7 @@ use crate::typed::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Level {
-    /// No optimization: the Luau follows the Rivet line for line.
+    /// No optimization: the Luau follows the Anvil line for line.
     O0,
     /// The default: constants folded, unread `let`s dropped, reads shared
     /// ([`crate::share`]), checks that never fire left out

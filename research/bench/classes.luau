@@ -1,11 +1,11 @@
 -- Pain 5: every class library in the collection, on one job: a gun is made with 10 ammo, fired
--- three times and reloaded with 3, as classes.rivet does with a struct and functions. Then two
+-- three times and reloaded with 3, as classes.av does with a struct and functions. Then two
 -- mistakes, at run time:
 --   "`.` for `:`": `gun.fire()`, the method called with a dot.
 --   "a misspelled field": `gun.ammmo = 5`, then a fire; what it gives back says if the typo took.
--- What a checker says before the run (Rivet's compiler, luau-analyze) is printed by classes.sh.
--- "by hand" is the metatable class most code writes. Rivet's is what classes.rivet compiles to at
--- -O1, mounted as RivetClasses. Built and run by research/bench/classes.sh.
+-- What a checker says before the run (Anvil's compiler, luau-analyze) is printed by classes.sh.
+-- "by hand" is the metatable class most code writes. Anvil's is what classes.av compiles to at
+-- -O1, mounted as AnvilClasses. Built and run by research/bench/classes.sh.
 
 -- Lines before this one belong to the libraries: a stop says whose line it names.
 local FIRST_LINE = debug.info(1, "l")
@@ -55,8 +55,8 @@ add("by hand", function()
 	}
 end)
 
-add("Rivet", function()
-	return { job = require(Packages.RivetClasses).job }
+add("Anvil", function()
+	return { job = require(Packages.AnvilClasses).job }
 end)
 
 add("Class++ (ClassPP)", function()

@@ -2,7 +2,7 @@
   before:  test("nobody carries a gem at the start") {
                expect(carried == [:])   -- compiles, and always fails
            }
-  after:   main.rivet:2:12: error[same]: this is always false: `[:]` makes a new map, and `==` asks
+  after:   main.av:2:12: error[same]: this is always false: `[:]` makes a new map, and `==` asks
                             whether two are the same map
              help: to ask whether it is empty: `carried.len() == 0`
 

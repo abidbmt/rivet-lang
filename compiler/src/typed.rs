@@ -40,7 +40,7 @@ pub enum BinOp {
 }
 
 impl BinOp {
-    /// The operator as Rivet writes it, for messages.
+    /// The operator as Anvil writes it, for messages.
     pub fn symbol(self) -> &'static str {
         match self {
             BinOp::Add | BinOp::Join => "+",
@@ -62,7 +62,7 @@ impl BinOp {
     }
 }
 
-/// Functions every Rivet program has. Each maps to Luau's own.
+/// Functions every Anvil program has. Each maps to Luau's own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Builtin {
     Print,
@@ -80,7 +80,7 @@ pub enum Builtin {
     /// `number.parse(text)`: the number the text writes, if it is one and
     /// neither an infinity nor NaN; else nil.
     ParseNumber,
-    /// A string as Rivet writes it, in quotes with its escapes: how a string
+    /// A string as Anvil writes it, in quotes with its escapes: how a string
     /// inside a list, map or struct is shown (`check/show.rs`).
     Quote,
     /// The test of a `bench`'s `measure` loop: true while the runner wants
@@ -91,7 +91,7 @@ pub enum Builtin {
     SubList,
     /// Before a state machine's place is set: the enum, the case it holds
     /// and the case it is given, each counted from 1, and the place as
-    /// Rivet writes it. Stops, naming the line, when the first doesn't go
+    /// Anvil writes it. Stops, naming the line, when the first doesn't go
     /// to the second (`runtime::GO`). Left out where `crate::goes` proves
     /// it goes (`Program::goes_proven`).
     Go,
@@ -127,16 +127,16 @@ impl Builtin {
             Builtin::Warn => "warn",
             Builtin::Error => "error",
             Builtin::Expect | Builtin::ExpectCmp(_) => "expect",
-            Builtin::ParseInt => "rivet_int_parse",
-            Builtin::ParseNumber => "rivet_number_parse",
-            Builtin::Quote => "rivet_quote",
-            Builtin::Measuring => "rivet_measuring",
-            Builtin::SubList => "rivet_sub_list",
-            Builtin::Go => "rivet_go",
-            Builtin::Went => "rivet_went",
-            Builtin::StateLife => "rivet_state_life",
-            Builtin::Escape => "rivet_rich",
-            Builtin::Hex => "rivet_hex",
+            Builtin::ParseInt => "anvil_int_parse",
+            Builtin::ParseNumber => "anvil_number_parse",
+            Builtin::Quote => "anvil_quote",
+            Builtin::Measuring => "anvil_measuring",
+            Builtin::SubList => "anvil_sub_list",
+            Builtin::Go => "anvil_go",
+            Builtin::Went => "anvil_went",
+            Builtin::StateLife => "anvil_state_life",
+            Builtin::Escape => "anvil_rich",
+            Builtin::Hex => "anvil_hex",
         }
     }
 }
@@ -201,13 +201,13 @@ pub struct Local {
     /// For a name at the top level, the side it lives on; `Both` inside
     /// functions, where scopes keep the sides apart.
     pub side: Side,
-    /// Made by the optimizer, not written in the Rivet.
+    /// Made by the optimizer, not written in the Anvil.
     pub made: Made,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Made {
-    /// Written in the Rivet.
+    /// Written in the Anvil.
     No,
     /// Holds a value read once: its Luau name differs from every other, so
     /// it hides none.
@@ -299,7 +299,7 @@ pub struct AssetItem {
     /// `PlaybackSpeed`, `RollOffMaxDistance`.
     pub props: Vec<(String, String)>,
     /// `@file("sounds/thunk.ogg")`: the file in the game's folder whose id
-    /// on Roblox `rivet assets` keeps in `assets.lock`. `id` is that id, put
+    /// on Roblox `anvil assets` keeps in `assets.lock`. `id` is that id, put
     /// in from the lock after checking, or empty when it isn't uploaded.
     pub file: Option<String>,
     /// Where its `@id` or `@file` is.
@@ -338,7 +338,7 @@ pub struct ActionDef {
     /// for an `Aim`, a `bool` whose press says where.
     pub kind: ActionKind,
     pub keys: Vec<Keys>,
-    /// The text of the touch button Rivet makes for it, if any. An `Aim`'s
+    /// The text of the touch button Anvil makes for it, if any. An `Aim`'s
     /// button picks which of its struct's `Aim`s a tap on the world presses.
     pub touch: Option<String>,
     /// What the game's server hears of it, and so what each client sends:
@@ -407,7 +407,7 @@ impl Hears {
         self.and(which) == self
     }
 
-    /// Its name in the Luau Rivet writes: `rivet_heard` and `rivet_input`
+    /// Its name in the Luau Anvil writes: `anvil_heard` and `anvil_input`
     /// read it.
     pub fn luau(self) -> &'static str {
         match self {
@@ -430,12 +430,12 @@ pub enum ActionKind {
     Aim,
     /// A `CFrame` with `@track(.RightHand)`: where the player's head or a
     /// hand is in the world, from the headset, or without one from the
-    /// camera and where the player aims. Rivet's own, not an `InputAction`.
+    /// camera and where the player aims. Anvil's own, not an `InputAction`.
     Pose,
 }
 
 impl ActionKind {
-    /// Its name in the Luau Rivet writes: Roblox's `InputActionType`, or
+    /// Its name in the Luau Anvil writes: Roblox's `InputActionType`, or
     /// `Aim`, which the client makes a `Bool`.
     pub fn name(self) -> &'static str {
         match self {
@@ -578,16 +578,16 @@ pub const STRING_CAP: u32 = 200;
 /// unless the remote's `@limit` names it, as `STRING_CAP` is for strings.
 pub const ITEM_CAP: u32 = 200;
 
-/// A developer product as a game declares it. `rivet products` and `rivet
+/// A developer product as a game declares it. `anvil products` and `anvil
 /// publish` make it on Roblox through Open Cloud (`products.rs`) and write
-/// its id into rivet.lock, which the build reads.
+/// its id into anvil.lock, which the build reads.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Product {
     /// The name players see in the purchase prompt, one per game.
     pub name: String,
     pub robux: u64,
     pub description: String,
-    /// Its id in the game rivet.lock names, or `None` before it is made.
+    /// Its id in the game anvil.lock names, or `None` before it is made.
     pub id: Option<u64>,
 }
 
@@ -636,7 +636,7 @@ pub struct Function {
     /// call runs every `on name` block, in the order they began to listen;
     /// in Luau the name is a table of them (`runtime::EVENTS`).
     pub event: bool,
-    /// `test("name") { ... }`: a test, run by `rivet test` off Roblox and
+    /// `test("name") { ... }`: a test, run by `anvil test` off Roblox and
     /// never by the game.
     pub test: Option<String>,
 }
@@ -646,7 +646,7 @@ pub struct Function {
 pub enum Pattern {
     /// `_`: anything.
     Any,
-    /// A case of a Rivet enum, by its index, with a name for each of its
+    /// A case of an Anvil enum, by its index, with a name for each of its
     /// values, or none for `_`. A case named among its values,
     /// `Err(TooPoor)`, has a name the arm's guard tests.
     Case(u32, Vec<Option<LocalId>>),
@@ -665,7 +665,7 @@ pub struct Arm {
     /// case's values.
     pub guard: Option<TExprId>,
     pub body: Block,
-    /// The cases of a Rivet enum named among the case's values, when the
+    /// The cases of an Anvil enum named among the case's values, when the
     /// guard tests only those, all in one value: what the arm covers.
     pub within: Option<Within>,
 }
@@ -886,7 +886,7 @@ pub enum TExprKind {
     SetAdd(TExprId, TExprId),
     /// `"text {value} text"`.
     Interp(Vec<Piece>),
-    /// A case of a Rivet enum, by its index, with its values.
+    /// A case of an Anvil enum, by its index, with its values.
     NewCase(EnumId, u32, Vec<TExprId>),
     Match {
         scrutinee: TExprId,
@@ -939,7 +939,7 @@ pub enum TExprKind {
     /// `Ok(value)`, or `Ok()` for a `Result[(), E]`: in Luau, the value
     /// itself.
     MakeOk(Option<TExprId>),
-    /// `Err(e)`: in Luau, `{rivet_err, e}`.
+    /// `Err(e)`: in Luau, `{anvil_err, e}`.
     MakeErr(TExprId),
     /// `try result`: the `Ok`'s value, or the function gives back the `Err`.
     Try(TExprId),
@@ -1210,7 +1210,7 @@ pub struct Program {
     pub lived: HashSet<EnumId>,
     /// Each block given after a call, `every(5) { ... }`, by its function
     /// value, with the word a stop in it names: "`every`" for "in the
-    /// `every` at main.rivet:6".
+    /// `every` at main.av:6".
     pub blocks: HashMap<TExprId, String>,
     /// The changes of a state machine's place that `crate::goes` proves
     /// go, by their `Builtin::Go`: the writer leaves the check out, at
@@ -1277,11 +1277,11 @@ pub struct Program {
     /// each action its key is bound to, the struct, the action and the part
     /// of its state (`Keys::parts`). `Play::Input` holds the index.
     pub input_plays: Vec<Vec<(StructId, u32, &'static str)>>,
-    /// The `bench`es: functions with a `test` name, which `rivet bench`
-    /// times and `rivet test` runs once.
+    /// The `bench`es: functions with a `test` name, which `anvil bench`
+    /// times and `anvil test` runs once.
     pub benches: Vec<FnId>,
-    /// The `story`s: client functions with a `test` name, which `rivet
-    /// story` shows and `rivet test` makes once.
+    /// The `story`s: client functions with a `test` name, which `anvil
+    /// story` shows and `anvil test` makes once.
     pub stories: Vec<FnId>,
     /// What each of the game's files gives Luau code that requires it: its
     /// `pub` functions, structs and enums (`luau::exports`).
@@ -1296,14 +1296,14 @@ pub struct Program {
     pub runs: Vec<String>,
 }
 
-/// A file of the game as Luau code sees it: the module Rivet writes beside
-/// `main` (`ServerScriptService.Rivet.shop`), typed, which gives its `pub`
+/// A file of the game as Luau code sees it: the module Anvil writes beside
+/// `main` (`ServerScriptService.Anvil.shop`), typed, which gives its `pub`
 /// functions, and the types of its `pub` structs and enums.
 #[derive(Debug, Clone)]
 pub struct Export {
-    /// Its path in the game, without `.rivet`: `shop`, `shared/money`.
+    /// Its path in the game, without `.av`: `shop`, `shared/money`.
     pub path: String,
-    /// Each `pub fn` Luau can call, by its Rivet name.
+    /// Each `pub fn` Luau can call, by its Anvil name.
     pub fns: Vec<(String, FnId)>,
     pub structs: Vec<StructId>,
     pub enums: Vec<EnumId>,

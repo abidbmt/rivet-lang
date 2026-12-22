@@ -1,6 +1,6 @@
 
 -- The Chickynoid port's drive: one character walked through a small world for 900 steps of 1/60 s, the same
--- commands for the original and the Rivet. Before it, the runner (run.py) writes five names for the side it
+-- commands for the original and the Anvil. Before it, the runner (run.py) writes five names for the side it
 -- plays: NEW(userId), STEP(sim, cmd), SAVE(sim), LOAD(sim, saved), and SIDE, the side's name.
 local floor = { lo = vector.create(-500, -50, -500), hi = vector.create(500, 0, 500) }
 local stepBox = { lo = vector.create(10, -1, -5), hi = vector.create(20, 1.5, 5) }       -- low enough to step up

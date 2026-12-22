@@ -1,5 +1,5 @@
 2026-12-15  A client buys a developer product with `coin_pack.buy()`, never a bare call
-  before:  -- examples/beacons/shop.rivet
+  before:  -- examples/beacons/shop.av
            on pack.Activated {
                coin_pack()
            }
@@ -8,7 +8,7 @@
            }
 
            -- a bare call is an error:
-           shop.rivet:204:17: error: `coin_pack` is a developer product: it runs once its player pays, so a call doesn't run it
+           shop.av:204:17: error: `coin_pack` is a developer product: it runs once its player pays, so a call doesn't run it
                 help: `coin_pack.buy()` opens Roblox's purchase prompt on a client
   why:     plan.md's first condensing pass, question 3: a plain-looking line that does something big. `coin_pack()`
            read as running `coin_pack`, and ran nothing: it opened Roblox's purchase prompt, and the function ran

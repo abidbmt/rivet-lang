@@ -1,21 +1,21 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from luau-edge.rivet at -O1. Edit the Rivet file, not this one.
+-- Written by Anvil from luau-edge.av at -O1. Edit the Anvil file, not this one.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local function rivet_past_end(list: { any }, i: number, ...): never
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local rivet_thread
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 241 3 242 4 252 5 262 7 263 8 273 9 283 10 284 11 285 12 286 13 289 16 292 19 293 20 303 21 306 0", {"luau-edge.rivet", 0}, debug.info(1, "l") - 14
+	local map, files, shift = "1 0 241 3 242 4 252 5 262 7 263 8 273 9 283 10 284 11 285 12 286 13 289 16 292 19 293 20 303 21 306 0", {"luau-edge.av", 0}, debug.info(1, "l") - 14
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -55,7 +55,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -94,7 +94,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -113,7 +113,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -177,27 +177,27 @@ do
 	end
 end
 
-local rivet_in_players = game:GetService("Players")
-local rivet_in_list = {}
-local rivet_in_waits = {}
+local anvil_in_players = game:GetService("Players")
+local anvil_in_list = {}
+local anvil_in_waits = {}
 
-local function rivet_in_come(player: Player)
-	rivet_in_waits[player] = nil
+local function anvil_in_come(player: Player)
+	anvil_in_waits[player] = nil
 
-	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+	if player.Parent == nil or table.find(anvil_in_list, player) ~= nil then
 		return
 	end
 
-	table.insert(rivet_in_list, player)
+	table.insert(anvil_in_list, player)
 end
 
-local function rivet_in_join(player: Player)
-	if rivet_in_waits[player] ~= nil then
+local function anvil_in_join(player: Player)
+	if anvil_in_waits[player] ~= nil then
 		return
 	end
 
 	if player.Presence == Enum.PlayerPresence.Connected then
-		rivet_in_come(player)
+		anvil_in_come(player)
 		return
 	end
 
@@ -206,36 +206,36 @@ local function rivet_in_join(player: Player)
 	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
 		if player.Presence == Enum.PlayerPresence.Connected then
 			watch:Disconnect()
-			rivet_in_come(player)
+			anvil_in_come(player)
 		end
 	end)
 
-	rivet_in_waits[player] = watch
+	anvil_in_waits[player] = watch
 end
 
-rivet_in_players.PlayerAdded:Connect(rivet_in_join)
+anvil_in_players.PlayerAdded:Connect(anvil_in_join)
 
-rivet_in_players.PlayerRemoving:Connect(function(player: Player)
-	local watch = rivet_in_waits[player]
+anvil_in_players.PlayerRemoving:Connect(function(player: Player)
+	local watch = anvil_in_waits[player]
 
 	if watch ~= nil then
-		rivet_in_waits[player] = nil
+		anvil_in_waits[player] = nil
 		watch:Disconnect()
 	end
 
-	local i = table.find(rivet_in_list, player)
+	local i = table.find(anvil_in_list, player)
 
 	if i ~= nil then
-		table.remove(rivet_in_list, i)
+		table.remove(anvil_in_list, i)
 	end
 end)
 
-for _, player in rivet_in_players:GetPlayers() do
-	rivet_in_join(player)
+for _, player in anvil_in_players:GetPlayers() do
+	anvil_in_join(player)
 end
 
-local function rivet_playing(): { Player }
-	return table.clone(rivet_in_list)
+local function anvil_playing(): { Player }
+	return table.clone(anvil_in_list)
 end
 
 local network = ReplicatedStorage:FindFirstChild("network") or error("`ReplicatedStorage.FindFirstChild(\"network\")` is nil")
@@ -259,7 +259,7 @@ if log == nil then
 	log = error("`network.FindFirstChild(\"log\") as? BindableEvent` is nil")
 end
 
-hits.Event:Connect(rivet_thread("`on` at luau-edge.rivet:7", function(who, target, at, kind)
+hits.Event:Connect(anvil_thread("`on` at luau-edge.av:7", function(who, target, at, kind)
 	local player = who
 
 	if not (typeof(player) == "Instance" and player:IsA("Player")) then
@@ -286,10 +286,10 @@ hits.Event:Connect(rivet_thread("`on` at luau-edge.rivet:7", function(who, targe
 	log:Fire()
 end, true))
 
-local _1 = rivet_playing()
-hits:Fire(_1[1] or rivet_past_end(_1, 1), workspace:FindFirstChild("Goblin"), Vector3.new(1, 2, 3), "slash")
+local _1 = anvil_playing()
+hits:Fire(_1[1] or anvil_past_end(_1, 1), workspace:FindFirstChild("Goblin"), Vector3.new(1, 2, 3), "slash")
 
-for _, player in rivet_playing() do
+for _, player in anvil_playing() do
 	local body = player.Character
 
 	if body ~= nil and not body:IsA("Model") then

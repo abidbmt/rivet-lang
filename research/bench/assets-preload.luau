@@ -1,5 +1,5 @@
 -- Pain 49: what a server learns from ContentProvider:PreloadAsync about an asset, for some ids
--- the collection and Rivet's games use, the two `rivet assets` uploaded for tests/roblox/assets,
+-- the collection and Anvil's games use, the two `anvil assets` uploaded for tests/roblox/assets,
 -- and one id Roblox no longer has (Vesteria's). Run by tools/roblox-run.py as a Luau execution task.
 print(`Roblox {version()}`)
 local ContentProvider = game:GetService("ContentProvider")

@@ -44,7 +44,7 @@ pub enum Recv {
     Enums,
     /// `Enum.Material.`
     RobloxEnum(usize),
-    /// A case of a Rivet enum: `Goal.Walking`, `.Walking`, a pattern's case.
+    /// A case of an Anvil enum: `Goal.Walking`, `.Walking`, a pattern's case.
     OwnEnum(EnumId),
     /// A struct's own name: `Rock.add`, `Garden.of`.
     Struct(StructId),

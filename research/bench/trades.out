@@ -276,15 +276,15 @@ end | Transaction (Tesmi) | in both | Ana no sword, 100 coins, Ben sword, 0 coin
 stop | Transaction (Tesmi) | after write 1, 0.1 s in | sword lost, coins copied | Ana no sword, 100 coins, Ben no sword, 100 coins
 stop | Transaction (Tesmi) | after write 2, 0.2 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
 summary | Transaction (Tesmi) | 2 stops | in both 1, in neither 0, half 1: sword lost, coins copied 1 | saves half the trade for 0.1 s
-trade | Rivet: Hoard.trade | traded | 0.3 s | requests 5, writes 4 | writes to the end 9 | game sees in both
-end | Rivet: Hoard.trade | in both | Ana no sword, 100 coins, Ben sword, 0 coins
-stop | Rivet: Hoard.trade | after write 1, 0.1 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
-stop | Rivet: Hoard.trade | after write 2, 0.2 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
-stop | Rivet: Hoard.trade | after write 3, 0.2 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
-stop | Rivet: Hoard.trade | after write 4, 0.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
-stop | Rivet: Hoard.trade | after write 5, 0.4 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
-stop | Rivet: Hoard.trade | after write 6, 11.4 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
-stop | Rivet: Hoard.trade | after write 7, 30.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
-stop | Rivet: Hoard.trade | after write 8, 44.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
-stop | Rivet: Hoard.trade | after write 9, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
-summary | Rivet: Hoard.trade | 9 stops | in both 6, in neither 3, half 0
+trade | Anvil: Hoard.trade | traded | 0.3 s | requests 5, writes 4 | writes to the end 9 | game sees in both
+end | Anvil: Hoard.trade | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Anvil: Hoard.trade | after write 1, 0.1 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | Anvil: Hoard.trade | after write 2, 0.2 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | Anvil: Hoard.trade | after write 3, 0.2 s in | in neither | Ana sword, 0 coins, Ben no sword, 100 coins
+stop | Anvil: Hoard.trade | after write 4, 0.3 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Anvil: Hoard.trade | after write 5, 0.4 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Anvil: Hoard.trade | after write 6, 11.4 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Anvil: Hoard.trade | after write 7, 30.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Anvil: Hoard.trade | after write 8, 44.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+stop | Anvil: Hoard.trade | after write 9, 60.1 s in | in both | Ana no sword, 100 coins, Ben sword, 0 coins
+summary | Anvil: Hoard.trade | 9 stops | in both 6, in neither 3, half 0

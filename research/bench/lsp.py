@@ -30,7 +30,7 @@ import time
 TOOLS = os.environ.get("TOOLS", "/tmp/rc/tools")
 BUILD = os.environ.get("BUILD", "/tmp/rc/build")
 REPOS = os.environ.get("REPOS", "/tmp/rc/repos")
-WORK = os.environ.get("WORK", "/tmp/rivet-bench/lsp")
+WORK = os.environ.get("WORK", "/tmp/anvil-bench/lsp")
 PROJECT = "XoifaiI_Ledger"
 FILE = "src/Api/Store.luau"
 RUNS = int(os.environ.get("RUNS", "5"))

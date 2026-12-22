@@ -1,0 +1,157 @@
+-- The auction's rules, on plain values, so the tests below run them off Roblox.
+
+use anvil.random.{pick}
+
+pub enum Curio {
+    Teacup
+    Pocketwatch
+    Snowglobe
+    Compass
+    MusicBox
+    Telescope
+    Hourglass
+    Globe
+    Lantern
+    Astrolabe
+    Crown
+    DragonEgg
+
+    fn name(self) -> string {
+        match self {
+            Teacup => "Porcelain teacup"
+            Pocketwatch => "Brass pocketwatch"
+            Snowglobe => "Snowglobe"
+            Compass => "Ship's compass"
+            MusicBox => "Music box"
+            Telescope => "Telescope"
+            Hourglass => "Hourglass"
+            Globe => "Old globe"
+            Lantern => "Storm lantern"
+            Astrolabe => "Astrolabe"
+            Crown => "Jewelled crown"
+            DragonEgg => "Dragon egg"
+        }
+    }
+
+    -- What the catalogue says a curio is worth: a collection's worth is the sum.
+    fn worth(self) -> int {
+        match self {
+            Teacup => 40
+            Pocketwatch => 60
+            Snowglobe => 80
+            Compass => 90
+            MusicBox => 140
+            Telescope => 180
+            Hourglass => 220
+            Globe => 260
+            Lantern => 320
+            Astrolabe => 500
+            Crown => 700
+            DragonEgg => 1000
+        }
+    }
+}
+
+pub enum Rarity {
+    Common
+    Rare
+    Legendary
+}
+
+pub let LOT_SECONDS = 15    -- how long a lot takes bids
+pub let LAST_CALL = 5       -- a bid with less time left than this puts the clock back to it
+pub let SOLD_SECONDS = 5    -- how long a sale stays on the screens before the next lot
+pub let INCOME = 10         -- coins each collector gets every 10 seconds in the hall
+pub let MARROW = "Old Marrow"
+
+pub fn rarity(curio: Curio) -> Rarity {
+    let w = curio.worth()
+    if w >= 500 { .Legendary } else if w >= 140 { .Rare } else { .Common }
+}
+
+-- Out of 100: how often each curio comes up for sale.
+pub fn weight(curio: Curio) -> int {
+    match rarity(curio) {
+        Common => 14
+        Rare => 7
+        Legendary => 3
+    }
+}
+
+-- The first bid on a curio: a quarter of its worth, in tens.
+pub fn opening(curio: Curio) -> int {
+    curio.worth() // 40 * 10
+}
+
+-- What a bid that raises by this much comes to: the opening price first.
+pub fn next_bid(bid: int, curio: Curio, raise: int) -> int {
+    math.max(bid, opening(curio) - 10) + raise
+}
+
+-- Old Marrow, the rival: once a second he may raise by ten, never past his limit for the lot,
+-- and he always tries in the last three seconds.
+pub fn marrow_bids(bid: int, leads: bool, limit: int, curio: Curio, seconds: int, roll: int) -> bool {
+    not leads and next_bid(bid, curio, 10) <= limit and (roll <= 45 or seconds <= 3)
+}
+
+pub fn collection_worth(owned: [Curio: int]) -> int {
+    var total = 0
+
+    for (curio, count) in owned {
+        total += curio.worth() * count
+    }
+
+    total
+}
+
+pub fn title(total: int) -> string {
+    if total >= 5000 {
+        "Curator"
+    } else if total >= 1500 {
+        "Connoisseur"
+    } else if total >= 300 {
+        "Collector"
+    } else {
+        "Browser"
+    }
+}
+
+test("every roll from 0 to 1 picks a curio, and the weights add up to 100") {
+    var total = 0
+
+    for curio in Curio.cases {
+        total += weight(curio)
+    }
+
+    expect(total == 100)
+    expect(pick(Curio.cases, weight, 0) == .Teacup)
+    expect(pick(Curio.cases, weight, 0.55) == .Compass)
+    expect(pick(Curio.cases, weight, 0.56) == .MusicBox)
+    expect(pick(Curio.cases, weight, 0.9) == .Lantern)
+    expect(pick(Curio.cases, weight, 0.91) == .Astrolabe)
+    expect(pick(Curio.cases, weight, 0.99) == .DragonEgg)
+}
+
+test("the first bid is the opening price, and each raise adds to the last bid") {
+    expect(opening(.Teacup) == 10)
+    expect(opening(.DragonEgg) == 250)
+    expect(next_bid(0, .Globe, 10) == 60)
+    expect(next_bid(0, .Globe, 50) == 100)
+    expect(next_bid(60, .Globe, 100) == 160)
+}
+
+test("Old Marrow never bids past his limit, nor against himself") {
+    expect(marrow_bids(0, false, 100, .Globe, 10, 1))
+    expect(not marrow_bids(0, false, 100, .Globe, 10, 90))
+    expect(marrow_bids(0, false, 100, .Globe, 2, 90))
+    expect(not marrow_bids(95, false, 100, .Globe, 2, 1))
+    expect(not marrow_bids(60, true, 500, .Globe, 2, 1))
+}
+
+test("a collection is worth the sum of its curios, and names its title") {
+    let owned: [Curio: int] = [.Globe: 2, .Teacup: 1]
+    expect(collection_worth(owned) == 560)
+    expect(title(collection_worth(owned)) == "Collector")
+    expect(title(0) == "Browser")
+    expect(title(5000) == "Curator")
+}

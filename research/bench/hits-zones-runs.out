@@ -161,35 +161,35 @@ trace | all | by hand: GetPartBoundsInBox | 11.2 s
 trace | all | loading | 0.0 s
 trace | all | 24 bodies | 0.0 s
 server | all | a fixed loop | 8806.72 us
-probe | Rivet | pad: standing on it, came | 0 frames
-probe | Rivet | pad: 30 studs away, left | 0 frames
-probe | Rivet | pad: comings, goings | 1, 1
-probe | Rivet | walk: came at x, left at x (the area is -6 to 6) | -6.50, 6.75
-probe | Rivet | walk: comings, goings | 1, 1
-probe | Rivet | walk, through an area rays pass (CanQuery off): came | yes
-probe | Rivet | dash: through 2 studs in one frame, came | no
-probe | Rivet | turned: outside the area, inside its box, came | no
-probe | Rivet | turned: inside, came | yes
-probe | Rivet | lift: on it, came; left while still on it | yes; no
-probe | Rivet | gone: in it, came; destroyed, left | yes; 0 frames
-probe | Rivet | dead: in it, came; Health 0, left | yes; 0 frames
-trace | all | Rivet | 11.2 s
+probe | Anvil | pad: standing on it, came | 0 frames
+probe | Anvil | pad: 30 studs away, left | 0 frames
+probe | Anvil | pad: comings, goings | 1, 1
+probe | Anvil | walk: came at x, left at x (the area is -6 to 6) | -6.50, 6.75
+probe | Anvil | walk: comings, goings | 1, 1
+probe | Anvil | walk, through an area rays pass (CanQuery off): came | yes
+probe | Anvil | dash: through 2 studs in one frame, came | no
+probe | Anvil | turned: outside the area, inside its box, came | no
+probe | Anvil | turned: inside, came | yes
+probe | Anvil | lift: on it, came; left while still on it | yes; no
+probe | Anvil | gone: in it, came; destroyed, left | yes; 0 frames
+probe | Anvil | dead: in it, came; Health 0, left | yes; 0 frames
+trace | all | Anvil | 11.2 s
 trace | all | loading | 0.0 s
 trace | all | 24 bodies | 0.0 s
 server | all | a fixed loop | 8687.88 us
-probe | Rivet | pad: standing on it, came | 0 frames
-probe | Rivet | pad: 30 studs away, left | 0 frames
-probe | Rivet | pad: comings, goings | 1, 1
-probe | Rivet | walk: came at x, left at x (the area is -6 to 6) | -6.50, 6.75
-probe | Rivet | walk: comings, goings | 1, 1
-probe | Rivet | walk, through an area rays pass (CanQuery off): came | yes
-probe | Rivet | dash: through 2 studs in one frame, came | no
-probe | Rivet | turned: outside the area, inside its box, came | no
-probe | Rivet | turned: inside, came | yes
-probe | Rivet | lift: on it, came; left while still on it | yes; no
-probe | Rivet | gone: in it, came; destroyed, left | yes; 0 frames
-probe | Rivet | dead: in it, came; Health 0, left | yes; 0 frames
-trace | all | Rivet | 11.2 s
+probe | Anvil | pad: standing on it, came | 0 frames
+probe | Anvil | pad: 30 studs away, left | 0 frames
+probe | Anvil | pad: comings, goings | 1, 1
+probe | Anvil | walk: came at x, left at x (the area is -6 to 6) | -6.50, 6.75
+probe | Anvil | walk: comings, goings | 1, 1
+probe | Anvil | walk, through an area rays pass (CanQuery off): came | yes
+probe | Anvil | dash: through 2 studs in one frame, came | no
+probe | Anvil | turned: outside the area, inside its box, came | no
+probe | Anvil | turned: inside, came | yes
+probe | Anvil | lift: on it, came; left while still on it | yes; no
+probe | Anvil | gone: in it, came; destroyed, left | yes; 0 frames
+probe | Anvil | dead: in it, came; Health 0, left | yes; 0 frames
+trace | all | Anvil | 11.2 s
 trace | all | loading | 0.0 s
 trace | all | 24 bodies | 0.0 s
 server | all | a fixed loop | 9130.68 us
@@ -403,15 +403,15 @@ time | by hand: GetPartBoundsInBox | a frame, 100 pads and 24 bodies: mean | 529
 time | by hand: GetPartBoundsInBox | a frame after the 100 are stopped: mean | 0.9258 us
 probe | by hand: GetPartBoundsInBox | 100 pads: comings | 267
 trace | all | by hand: GetPartBoundsInBox | 21.6 s
-time | Rivet | a frame, one area and 24 bodies: middle | 54.0645 us
-time | Rivet | a frame, one area and 24 bodies: mean | 56.8639 us
-probe | Rivet | one area: comings | 4
-time | Rivet | 100 pads watched: setting up | 353.3650 us
-time | Rivet | a frame, 100 pads and 24 bodies: middle | 606.9210 us
-time | Rivet | a frame, 100 pads and 24 bodies: mean | 632.5671 us
-time | Rivet | a frame after the 100 are stopped: mean | 0.1777 us
-probe | Rivet | 100 pads: comings | 287
-trace | all | Rivet | 32.5 s
+time | Anvil | a frame, one area and 24 bodies: middle | 54.0645 us
+time | Anvil | a frame, one area and 24 bodies: mean | 56.8639 us
+probe | Anvil | one area: comings | 4
+time | Anvil | 100 pads watched: setting up | 353.3650 us
+time | Anvil | a frame, 100 pads and 24 bodies: middle | 606.9210 us
+time | Anvil | a frame, 100 pads and 24 bodies: mean | 632.5671 us
+time | Anvil | a frame after the 100 are stopped: mean | 0.1777 us
+probe | Anvil | 100 pads: comings | 287
+trace | all | Anvil | 32.5 s
 trace | all | loading | 0.0 s
 trace | all | 24 bodies | 0.0 s
 server | all | a fixed loop | 8852.15 us
@@ -523,15 +523,15 @@ time | by hand: GetPartBoundsInBox | a frame, 100 pads and 24 bodies: mean | 483
 time | by hand: GetPartBoundsInBox | a frame after the 100 are stopped: mean | 2.1024 us
 probe | by hand: GetPartBoundsInBox | 100 pads: comings | 267
 trace | all | by hand: GetPartBoundsInBox | 21.7 s
-time | Rivet | a frame, one area and 24 bodies: middle | 52.4196 us
-time | Rivet | a frame, one area and 24 bodies: mean | 53.4349 us
-probe | Rivet | one area: comings | 4
-time | Rivet | 100 pads watched: setting up | 388.4959 us
-time | Rivet | a frame, 100 pads and 24 bodies: middle | 620.4379 us
-time | Rivet | a frame, 100 pads and 24 bodies: mean | 652.2298 us
-time | Rivet | a frame after the 100 are stopped: mean | 0.5289 us
-probe | Rivet | 100 pads: comings | 287
-trace | all | Rivet | 32.5 s
+time | Anvil | a frame, one area and 24 bodies: middle | 52.4196 us
+time | Anvil | a frame, one area and 24 bodies: mean | 53.4349 us
+probe | Anvil | one area: comings | 4
+time | Anvil | 100 pads watched: setting up | 388.4959 us
+time | Anvil | a frame, 100 pads and 24 bodies: middle | 620.4379 us
+time | Anvil | a frame, 100 pads and 24 bodies: mean | 652.2298 us
+time | Anvil | a frame after the 100 are stopped: mean | 0.5289 us
+probe | Anvil | 100 pads: comings | 287
+trace | all | Anvil | 32.5 s
 trace | all | loading | 0.0 s
 trace | all | 24 bodies | 0.0 s
 server | all | a fixed loop | 9156.09 us
@@ -643,15 +643,15 @@ time | by hand: GetPartBoundsInBox | a frame, 100 pads and 24 bodies: mean | 461
 time | by hand: GetPartBoundsInBox | a frame after the 100 are stopped: mean | 0.2720 us
 probe | by hand: GetPartBoundsInBox | 100 pads: comings | 267
 trace | all | by hand: GetPartBoundsInBox | 21.7 s
-time | Rivet | a frame, one area and 24 bodies: middle | 52.2796 us
-time | Rivet | a frame, one area and 24 bodies: mean | 54.9179 us
-probe | Rivet | one area: comings | 4
-time | Rivet | 100 pads watched: setting up | 366.9560 us
-time | Rivet | a frame, 100 pads and 24 bodies: middle | 584.2281 us
-time | Rivet | a frame, 100 pads and 24 bodies: mean | 587.2969 us
-time | Rivet | a frame after the 100 are stopped: mean | 1.6508 us
-probe | Rivet | 100 pads: comings | 287
-trace | all | Rivet | 32.5 s
+time | Anvil | a frame, one area and 24 bodies: middle | 52.2796 us
+time | Anvil | a frame, one area and 24 bodies: mean | 54.9179 us
+probe | Anvil | one area: comings | 4
+time | Anvil | 100 pads watched: setting up | 366.9560 us
+time | Anvil | a frame, 100 pads and 24 bodies: middle | 584.2281 us
+time | Anvil | a frame, 100 pads and 24 bodies: mean | 587.2969 us
+time | Anvil | a frame after the 100 are stopped: mean | 1.6508 us
+probe | Anvil | 100 pads: comings | 287
+trace | all | Anvil | 32.5 s
 trace | all | loading | 0.0 s
 trace | all | 24 bodies | 0.0 s
 server | all | a fixed loop | 9025.76 us
@@ -763,15 +763,15 @@ time | by hand: GetPartBoundsInBox | a frame, 100 pads and 24 bodies: mean | 541
 time | by hand: GetPartBoundsInBox | a frame after the 100 are stopped: mean | 0.8789 us
 probe | by hand: GetPartBoundsInBox | 100 pads: comings | 267
 trace | all | by hand: GetPartBoundsInBox | 21.7 s
-time | Rivet | a frame, one area and 24 bodies: middle | 50.4896 us
-time | Rivet | a frame, one area and 24 bodies: mean | 53.4965 us
-probe | Rivet | one area: comings | 4
-time | Rivet | 100 pads watched: setting up | 385.6150 us
-time | Rivet | a frame, 100 pads and 24 bodies: middle | 618.8309 us
-time | Rivet | a frame, 100 pads and 24 bodies: mean | 648.1773 us
-time | Rivet | a frame after the 100 are stopped: mean | 2.5645 us
-probe | Rivet | 100 pads: comings | 287
-trace | all | Rivet | 32.5 s
+time | Anvil | a frame, one area and 24 bodies: middle | 50.4896 us
+time | Anvil | a frame, one area and 24 bodies: mean | 53.4965 us
+probe | Anvil | one area: comings | 4
+time | Anvil | 100 pads watched: setting up | 385.6150 us
+time | Anvil | a frame, 100 pads and 24 bodies: middle | 618.8309 us
+time | Anvil | a frame, 100 pads and 24 bodies: mean | 648.1773 us
+time | Anvil | a frame after the 100 are stopped: mean | 2.5645 us
+probe | Anvil | 100 pads: comings | 287
+trace | all | Anvil | 32.5 s
 trace | all | loading | 0.0 s
 trace | all | 24 bodies | 0.0 s
 server | all | a fixed loop | 8979.17 us
@@ -883,15 +883,15 @@ time | by hand: GetPartBoundsInBox | a frame, 100 pads and 24 bodies: mean | 449
 time | by hand: GetPartBoundsInBox | a frame after the 100 are stopped: mean | -0.0170 us
 probe | by hand: GetPartBoundsInBox | 100 pads: comings | 267
 trace | all | by hand: GetPartBoundsInBox | 21.7 s
-time | Rivet | a frame, one area and 24 bodies: middle | 54.3743 us
-time | Rivet | a frame, one area and 24 bodies: mean | 54.4877 us
-probe | Rivet | one area: comings | 4
-time | Rivet | 100 pads watched: setting up | 336.6659 us
-time | Rivet | a frame, 100 pads and 24 bodies: middle | 599.6985 us
-time | Rivet | a frame, 100 pads and 24 bodies: mean | 615.9815 us
-time | Rivet | a frame after the 100 are stopped: mean | 0.7051 us
-probe | Rivet | 100 pads: comings | 287
-trace | all | Rivet | 32.5 s
+time | Anvil | a frame, one area and 24 bodies: middle | 54.3743 us
+time | Anvil | a frame, one area and 24 bodies: mean | 54.4877 us
+probe | Anvil | one area: comings | 4
+time | Anvil | 100 pads watched: setting up | 336.6659 us
+time | Anvil | a frame, 100 pads and 24 bodies: middle | 599.6985 us
+time | Anvil | a frame, 100 pads and 24 bodies: mean | 615.9815 us
+time | Anvil | a frame after the 100 are stopped: mean | 0.7051 us
+probe | Anvil | 100 pads: comings | 287
+trace | all | Anvil | 32.5 s
 trace | all | loading | 0.0 s
 trace | all | 24 bodies | 0.0 s
 server | all | a fixed loop | 9069.44 us

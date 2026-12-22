@@ -7,10 +7,10 @@ probe | by hand: GetPartBoundsInRadius | row at 2, 4, 6, 8, 12; within 7: who, i
 probe | by hand: GetPartBoundsInRadius | root 4.2 out, an arm within 3.5: found | SideOn
 probe | by hand: GetPartBoundsInRadius | Health 0 within reach: found | Dead
 probe | by hand: GetPartBoundsInRadius | character destroyed since the index moved: found | nobody
-probe | Rivet | row at 2, 4, 6, 8, 12; within 7: who, in order | At2, At4, At6
-probe | Rivet | root 4.2 out, an arm within 3.5: found | nobody
-probe | Rivet | Health 0 within reach: found | nobody
-probe | Rivet | character destroyed since the index moved: found | nobody
+probe | Anvil | row at 2, 4, 6, 8, 12; within 7: who, in order | At2, At4, At6
+probe | Anvil | root 4.2 out, an arm within 3.5: found | nobody
+probe | Anvil | Health 0 within reach: found | nobody
+probe | Anvil | character destroyed since the index moved: found | nobody
 probe | OctoTree | row at 2, 4, 6, 8, 12; within 7: who, in order | At4, At2, At6
 probe | OctoTree | root 4.2 out, an arm within 3.5: found | nobody
 probe | OctoTree | Health 0 within reach: found | Dead
@@ -45,11 +45,11 @@ time | by hand: GetPartBoundsInRadius | a frame: the index moved, 50 asks, 50 pl
 time | by hand: GetPartBoundsInRadius | one ask, 50 players | 7.01 us
 probe | by hand: GetPartBoundsInRadius | cost: found in all | 11407
 server | by hand: GetPartBoundsInRadius | runs on the faster servers | 5 of 5
-time | Rivet | a frame: the index moved, 50 asks, 50 players: middle | 2131.21 us
-time | Rivet | a frame: the index moved, 50 asks, 50 players: mean | 2204.45 us
-time | Rivet | one ask, 50 players | 38.53 us
-probe | Rivet | cost: found in all | 8922
-server | Rivet | runs on the faster servers | 5 of 5
+time | Anvil | a frame: the index moved, 50 asks, 50 players: middle | 2131.21 us
+time | Anvil | a frame: the index moved, 50 asks, 50 players: mean | 2204.45 us
+time | Anvil | one ask, 50 players | 38.53 us
+probe | Anvil | cost: found in all | 8922
+server | Anvil | runs on the faster servers | 5 of 5
 time | OctoTree | a frame: the index moved, 50 asks, 50 players: middle | 423.56 us
 time | OctoTree | a frame: the index moved, 50 asks, 50 players: mean | 441.41 us
 time | OctoTree | one ask, 50 players | 5.41 us

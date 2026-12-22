@@ -1,6 +1,6 @@
 # Lessons from the first two attempts
 
-Rivet was started in October 2026 (`rivet-old`), restarted on 12 November (`abidbmt/rivet`), and restarted again on 13 December. Each point is what happened, then what this repository does instead.
+Anvil was started in October 2026 (`rivet-old`), restarted on 12 November (`abidbmt/rivet`), and restarted again on 13 December. Each point is what happened, then what this repository does instead.
 
 **1. The method grew until it was the work.** The 12 November restart began with a 1,700-word method; a month later it was 5,200 words plus the files it pointed to, over two million words of notes, and 301 commits on its last day, almost all pick notes, reviews, pages and queue rows. *Instead:* a short method, and a new rule has to earn its place.
 
@@ -10,7 +10,7 @@ Rivet was started in October 2026 (`rivet-old`), restarted on 12 November (`abid
 
 **4. The owner was asked things they could not judge.** Pages compared differences so fine the owner could not pick. *Instead:* no pages; a question only when Claude cannot go on, in chat, with code.
 
-**5. Rivet's look changed without the owner seeing it.** `then` was dropped by a pick the owner never saw. *Instead:* every form is in `language.md`, and every change to it shows in the daily note as a before and after.
+**5. Anvil's look changed without the owner seeing it.** `then` was dropped by a pick the owner never saw. *Instead:* every form is in `language.md`, and every change to it shows in the daily note as a before and after.
 
 **6. Mechanisms needed ever finer rules.** Ranked criteria, word caps, readings of the sheet and rotations each called for more rules to work. *Instead:* judgement, written as one line with the code it rests on.
 

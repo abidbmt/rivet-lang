@@ -1,17 +1,17 @@
-screens-errors.rivet:3:39: error[instance]: this goes in the Instance whose block it is in, so it takes no `Parent`
+screens-errors.av:3:39: error[instance]: this goes in the Instance whose block it is in, so it takes no `Parent`
   3 |         TextLabel(Text: "hi", Parent: workspace)
     |                                       ^^^^^^^^^
    help: leave out `Parent`, or make it outside the block
-screens-errors.rivet:9:9: error[await]: an Instance's children are made all at once, so nothing among them can wait
+screens-errors.av:9:9: error[await]: an Instance's children are made all at once, so nothing among them can wait
   9 |         await task.wait(1)
     |         ^^^^^^^^^^^^^^^^^^
    help: wait before making the Instance
-screens-errors.rivet:13:9: error[instance]: a block after `let x = ...` holds the children of an Instance made there: `let panel = Frame(...) { ... }`, or a function's that gives one
+screens-errors.av:13:9: error[instance]: a block after `let x = ...` holds the children of an Instance made there: `let panel = Frame(...) { ... }`, or a function's that gives one
   13 | let x = print("x") {
      |         ^^^^^^^^^^
-screens-errors.rivet:17:1: error[instance]: an Instance's block holds its children, and is given no values
+screens-errors.av:17:1: error[instance]: an Instance's block holds its children, and is given no values
   17 | Frame() |a| {
      | ^^^^^^^^^^^^^
-screens-errors.rivet:21:8: error[instance]: an Instance made here has the type of its class: leave out the type
+screens-errors.av:21:8: error[instance]: an Instance made here has the type of its class: leave out the type
   21 | let y: Part = Part() {
      |        ^^^^

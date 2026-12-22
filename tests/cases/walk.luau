@@ -1,12 +1,12 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from walk.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from walk.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
-local function rivet_tuple(n: number, ...): { any }?
+local function anvil_tuple(n: number, ...): { any }?
 	if select("#", ...) < n then
 		return nil
 	end
@@ -35,7 +35,7 @@ local function Pairs_next(self: {any})
 		return nil
 	end
 
-	return self_at__, self_items[self_at__] or rivet_past_end(self_items, self_at__)
+	return self_at__, self_items[self_at__] or anvil_past_end(self_items, self_at__)
 end
 
 local walk_: {any} = {to = 5, at = 0}

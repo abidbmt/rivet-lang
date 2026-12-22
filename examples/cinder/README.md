@@ -7,17 +7,17 @@ Press E, or the Pass button, to hand it to the nearest player within 12 studs, b
 back to whoever just handed it to you. In its last seconds it flares on every screen. Whoever holds
 it when it goes off is singed and out; everyone still standing gets 5 coins, and after a breath a
 new cinder lights. The last one standing wins 30 coins. Wins, coins, rounds and flares are saved,
-and wins name your title, from Spark to Phoenix. About 800 lines of Rivet, in seven files:
+and wins name your title, from Spark to Phoenix. About 800 lines of Anvil, in seven files:
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | Reach, fuses, rewards, where a pass goes, titles, and six tests off Roblox |
-| [look.rivet](look.rivet) | Colours |
-| [keeper.rivet](keeper.rivet) | The saved `Keeper`, its wins and coins on the leaderboard |
-| [courtyard.rivet](courtyard.rivet) | The courtyard, the stones, the brazier, and the cinder |
-| [round.rivet](round.rivet) | The round, a `synced var`; `ready`, `pass`, the fuse, flares, wins, leaving; six tests that play two and three players |
-| [screen.rivet](screen.rivet) | Each player's screen |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | Reach, fuses, rewards, where a pass goes, titles, and six tests off Roblox |
+| [look.av](look.av) | Colours |
+| [keeper.av](keeper.av) | The saved `Keeper`, its wins and coins on the leaderboard |
+| [courtyard.av](courtyard.av) | The courtyard, the stones, the brazier, and the cinder |
+| [round.av](round.av) | The round, a `synced var`; `ready`, `pass`, the fuse, flares, wins, leaving; six tests that play two and three players |
+| [screen.av](screen.av) | Each player's screen |
+| [main.av](main.av) | The start |
 
 ```sh
 cd compiler
@@ -32,21 +32,21 @@ in Studio, Test > Clients and Servers with 2 or 3 players.
 The pains it removes (plan.md):
 
 31. **No good runtime off Roblox.** A test that reaches Roblox runs off Roblox, on a Roblox server
-    Rivet writes in Luau: Instances, deferred events, tags, attributes, data stores, CFrames and a
+    Anvil writes in Luau: Instances, deferred events, tags, attributes, data stores, CFrames and a
     clock that jumps. It gives Roblox's answer or none: what it can't give as Roblox would (a touch,
     a death, a loose part's place) sets the test aside for `--roblox`, naming the line. Before, all
     six of these were set aside:
 
 ```text
-$ rivet test examples/cinder                        (game 17's compiler)
+$ anvil test examples/cinder                        (game 17's compiler)
 ok    a pass goes to the nearest player in reach
 ...
 skip  a pass goes to the nearest player in reach, and never straight back
-      runs on Roblox, with --roblox: it reaches `join` at round.rivet:316
+      runs on Roblox, with --roblox: it reaches `join` at round.av:316
 ...
 12 tests: 6 passed, 0 failed, 6 on Roblox not run
 
-$ rivet test examples/cinder
+$ anvil test examples/cinder
 ok    a pass goes to the nearest player in reach
 ...
 ok    a pass goes to the nearest player in reach, and never straight back
@@ -66,10 +66,10 @@ ok    a pass goes to the nearest player in reach, and never straight back
 
 ```text
 FAIL  a round waits for two players, then lights the cinder in one's hands
-      stopped with an error: round.rivet:87: invalid argument #2 to 'random' (interval is empty)
-        at round.rivet:87, in begin
-        at round.rivet:111
-        in the `spawn` at round.rivet:99
+      stopped with an error: round.av:87: invalid argument #2 to 'random' (interval is empty)
+        at round.av:87, in begin
+        at round.av:111
+        in the `spawn` at round.av:99
         the last calls the server heard, oldest first:
           Ana (4960259406): ready(), 15.0 s before
           Bo (4061285880): ready(), 5.0 s before
@@ -77,7 +77,7 @@ FAIL  a round waits for two players, then lights the cinder in one's hands
 
 The test that plays three players and a flare, which runs on either:
 
-```rivet
+```anvil
 test("when the fuse burns out the holder is singed, and the rest play on") {
     let ana = await join("Ana", at: Vector3(0, 3, 0))
     let bo = await join("Bo", at: Vector3(5, 3, 0))

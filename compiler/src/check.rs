@@ -212,7 +212,7 @@ pub fn nearest_name<'n>(wrong: &str, known: impl Iterator<Item = &'n str>) -> Op
 }
 
 /// A case named among a case's values, `TooPoor` in `Err(TooPoor)`: the
-/// value it is in, the test of it, and the case of a Rivet enum it is, when
+/// value it is in, the test of it, and the case of an Anvil enum it is, when
 /// the value can't be nil, for what the arm covers.
 struct Inner {
     slot: usize,
@@ -224,7 +224,7 @@ struct Inner {
 enum InValue {
     /// A name that takes the value.
     Binds,
-    /// A case of the value's Rivet enum.
+    /// A case of the value's Anvil enum.
     Own(EnumId, u32),
     /// An item of the value's Roblox enum.
     Item(TExprId),
@@ -338,104 +338,104 @@ fn client_attr(a: &tree::Attr) -> bool {
 
 /// What makes a folder a Studio plugin, said where a game uses what only a
 /// plugin may.
-const PLUGIN_HELP: &str = "a Studio plugin is a folder whose rivet.toml has `[plugin]`";
+const PLUGIN_HELP: &str = "a Studio plugin is a folder whose anvil.toml has `[plugin]`";
 
 /// Whether a function's name is an operator, `fn +(self, other: Money)`.
 pub(crate) fn is_operator(name: &str) -> bool {
     matches!(name, "+" | "-" | "*" | "/" | "//" | "%" | "^")
 }
 
-/// Luau's globals that Rivet writes another way: each name, what the error
+/// Luau's globals that Anvil writes another way: each name, what the error
 /// says, and its help.
 const LUAU_HABITS: &[(&str, &str, &str)] = &[
     (
         "tostring",
-        "`tostring(x)` is `\"{x}\"` in Rivet",
+        "`tostring(x)` is `\"{x}\"` in Anvil",
         "a string's `{ }` shows any value as `print` does: a list, a map or a struct too",
     ),
     (
         "tonumber",
-        "`tonumber(text)` is `int.parse(text)` or `number.parse(text)` in Rivet",
+        "`tonumber(text)` is `int.parse(text)` or `number.parse(text)` in Anvil",
         "each gives `nil` when the text holds no number of its kind",
     ),
     (
         "typeof",
-        "`typeof(x) == \"...\"` is `x is T` in Rivet: `found is BasePart`",
+        "`typeof(x) == \"...\"` is `x is T` in Anvil: `found is BasePart`",
         "`found as? BasePart` gives it as one, or `nil`",
     ),
     (
         "pairs",
-        "`for` walks a list, a map or a set as it is in Rivet: `for (key, value) in map`",
+        "`for` walks a list, a map or a set as it is in Anvil: `for (key, value) in map`",
         "`for item in list` walks a list, and `for i in 1..list.len()` counts its places",
     ),
     (
         "ipairs",
-        "`for` walks a list as it is in Rivet: `for item in list`",
+        "`for` walks a list as it is in Anvil: `for item in list`",
         "`for i in 1..list.len()` counts its places",
     ),
     (
         "next",
-        "`next` walks a table by hand, as `for` does in Rivet: `for (key, value) in map`",
+        "`next` walks a table by hand, as `for` does in Anvil: `for (key, value) in map`",
         "`map.len() == 0` tells an empty map",
     ),
     (
         "select",
-        "`select` reads Luau's `...`, which is a list in Rivet: `fn f(values: int...)`",
+        "`select` reads Luau's `...`, which is a list in Anvil: `fn f(values: int...)`",
         "`values.len()` counts them, and `values[2]` reads one",
     ),
     (
         "unpack",
-        "`unpack(list)` is `list...` in Rivet: `f(list...)`",
+        "`unpack(list)` is `list...` in Anvil: `f(list...)`",
         "a list's values go to a function that takes any number of them",
     ),
     (
         "pcall",
-        "`pcall` is `catch` before a Roblox call in Rivet: `catch await store.GetAsync(key)`",
+        "`pcall` is `catch` before a Roblox call in Anvil: `catch await store.GetAsync(key)`",
         "it gives a `Result`; the game's own functions give back a `Result` with their errors",
     ),
     (
         "xpcall",
-        "`xpcall` is `catch` before a Roblox call in Rivet: `catch await store.GetAsync(key)`",
+        "`xpcall` is `catch` before a Roblox call in Anvil: `catch await store.GetAsync(key)`",
         "it gives a `Result`; the game's own functions give back a `Result` with their errors",
     ),
     (
         "setmetatable",
-        "Rivet has no metatables: a struct holds its own functions",
+        "Anvil has no metatables: a struct holds its own functions",
         "a struct's methods go inside it, `fn worth(self) -> int`, and so do its operators, `fn +(self, other: Coin) -> Coin`",
     ),
     (
         "getmetatable",
-        "Rivet has no metatables: a struct holds its own functions",
+        "Anvil has no metatables: a struct holds its own functions",
         "a struct's methods go inside it, `fn worth(self) -> int`, and so do its operators, `fn +(self, other: Coin) -> Coin`",
     ),
     (
         "rawget",
-        "Rivet has no metatables, so `t[k]` is already raw",
+        "Anvil has no metatables, so `t[k]` is already raw",
         "",
     ),
     (
         "rawset",
-        "Rivet has no metatables, so `t[k] = v` is already raw",
+        "Anvil has no metatables, so `t[k] = v` is already raw",
         "",
     ),
     (
         "rawequal",
-        "Rivet has no metatables, so `==` is already raw",
+        "Anvil has no metatables, so `==` is already raw",
         "",
     ),
     (
         "rawlen",
-        "Rivet has no metatables, so `t.len()` is already raw",
+        "Anvil has no metatables, so `t.len()` is already raw",
         "",
     ),
     (
         "wait",
-        "`wait(n)` is `await task.wait(n)` in Rivet",
+        "`wait(n)` is `await task.wait(n)` in Anvil",
         "`after(n) { ... }` runs a block `n` seconds later, without waiting",
     ),
     (
         "delay",
-        "`delay(n, f)` is `after(n) { ... }` in Rivet",
+        "`delay(n, f)` is `after(n) { ... }` in Anvil",
         "the block runs once, `n` seconds later",
     ),
 ];
@@ -810,7 +810,7 @@ fn reached_sides(p: &Program) -> Vec<[bool; 2]> {
 
 impl Checker<'_> {
     /// The Luau package a name stands for in this file, by the name the
-    /// checker knows it by: the game's names in the game's files, a Rivet
+    /// checker knows it by: the game's names in the game's files, an Anvil
     /// package's own names in its files. In a file alone, names are as
     /// written.
     fn pkg_lib(&self, written: &str) -> Option<String> {
@@ -1076,7 +1076,7 @@ impl<'a> Checker<'a> {
     }
 
     /// A wait in a file's own lines holds every file that runs after it, with
-    /// nothing said, so only main.rivet's, which run last, may wait.
+    /// nothing said, so only main.av's, which run last, may wait.
     fn top_level_waits(&mut self) {
         if self.parts.len() <= 1 {
             return;
@@ -1102,7 +1102,7 @@ impl<'a> Checker<'a> {
                             self.file_name(m)
                         ),
                     )
-                    .help("wait inside `spawn { }`, which runs on its own, or in main.rivet, which runs last"),
+                    .help("wait inside `spawn { }`, which runs on its own, or in main.av, which runs last"),
                 );
             }
         }
@@ -1171,15 +1171,15 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// What each of the game's own files but `main.rivet` gives Luau code
+    /// What each of the game's own files but `main.av` gives Luau code
     /// that requires it: its `pub` functions that Luau can call as they are
     /// (no remote, event, test or generic one), and its `pub` structs and
     /// enums that are plain values (no saved, player, tag, entity or generic
     /// one), in the order the file declares them.
     fn exports(&mut self) {
         for (m, part) in self.parts.iter().enumerate() {
-            if part.name == "main.rivet"
-                || part.name.ends_with("/main.rivet")
+            if part.name == "main.av"
+                || part.name.ends_with("/main.av")
                 || crate::framework::owns(&part.name)
                 || crate::source::package_of(&part.name).is_some()
             {
@@ -1189,7 +1189,7 @@ impl<'a> Checker<'a> {
                 self.declared[m].iter().filter(|(_, d)| d.1).collect();
             names.sort_by_key(|(_, d)| d.0.start);
             let mut export = Export {
-                path: part.name.trim_end_matches(".rivet").to_string(),
+                path: part.name.trim_end_matches(".av").to_string(),
                 fns: Vec::new(),
                 structs: Vec::new(),
                 enums: Vec::new(),
@@ -1288,7 +1288,7 @@ impl<'a> Checker<'a> {
     /// `use "@game/ServerScriptService/Shop" as shop { fn init() }`: a Luau
     /// module of the place, which `crate::modules` made a library of the API
     /// from this block. Here each type it names is checked, and must be one
-    /// Luau holds as Rivet does.
+    /// Luau holds as Anvil does.
     fn luau_module(&mut self, path: &str, name: &tree::Name, items: &[tree::LuauItem], span: Span) {
         let api = api();
         if !path.starts_with("@game/") {
@@ -1430,29 +1430,29 @@ impl<'a> Checker<'a> {
     }
 
     /// A type a Luau module's function takes or gives must be one Luau holds
-    /// as Rivet does: not a struct, enum or set of Rivet's, nor a Result.
+    /// as Anvil does: not a struct, enum or set of Anvil's, nor a Result.
     fn luau_type(&mut self, ty: TypeId, at: tree::TypeId) {
-        if let Some(t) = self.rivets_own(ty) {
+        if let Some(t) = self.anvils_own(ty) {
             let at = self.tree.ty(at).span;
             let shown = self.name_of(t);
             self.diags.push(
-                Diagnostic::new(at, format!("a Luau module takes and gives Luau's own values, and {shown} is Rivet's"))
+                Diagnostic::new(at, format!("a Luau module takes and gives Luau's own values, and {shown} is Anvil's"))
                     .help("use numbers, strings, bools, buffers, Instances, Roblox's types and enums, lists, maps, tuples, functions of these, and `any`"),
             );
         }
     }
 
-    /// The first part of a type that is Rivet's own, kept in Luau as Rivet
+    /// The first part of a type that is Anvil's own, kept in Luau as Anvil
     /// chooses: a struct, enum or set, a Result, a type parameter.
-    fn rivets_own(&self, ty: TypeId) -> Option<TypeId> {
+    fn anvils_own(&self, ty: TypeId) -> Option<TypeId> {
         match self.p.types.get(ty) {
-            Ty::Optional(t) | Ty::List(t) => self.rivets_own(*t),
-            Ty::Map(k, v) => self.rivets_own(*k).or_else(|| self.rivets_own(*v)),
-            Ty::Tuple(ts) => ts.iter().find_map(|&t| self.rivets_own(t)),
+            Ty::Optional(t) | Ty::List(t) => self.anvils_own(*t),
+            Ty::Map(k, v) => self.anvils_own(*k).or_else(|| self.anvils_own(*v)),
+            Ty::Tuple(ts) => ts.iter().find_map(|&t| self.anvils_own(t)),
             Ty::Fn(ps, r) => ps
                 .iter()
-                .find_map(|&t| self.rivets_own(t))
-                .or_else(|| self.rivets_own(*r)),
+                .find_map(|&t| self.anvils_own(t))
+                .or_else(|| self.anvils_own(*r)),
             Ty::Struct(..)
             | Ty::OwnEnum(..)
             | Ty::Set(_)
@@ -1537,10 +1537,10 @@ impl<'a> Checker<'a> {
             }
             return;
         }
-        // A Rivet package's own name for another Rivet package reads that
+        // An Anvil package's own name for another Anvil package reads that
         // package's files, by its folder.
         let module = match self.parts[self.cur].scope.get(module[0]) {
-            Some(crate::packages::Named::Rivet(folder)) => {
+            Some(crate::packages::Named::Anvil(folder)) => {
                 let mut m = folder.clone();
                 for rest in &module[1..] {
                     m.push('.');
@@ -1565,7 +1565,7 @@ impl<'a> Checker<'a> {
             if stage == Stage::Values {
                 self.error(
                     path_span,
-                    format!("no file `{}.rivet` here", module.replace('.', "/")),
+                    format!("no file `{}.av` here", module.replace('.', "/")),
                 );
             }
             return;
@@ -1707,7 +1707,7 @@ impl<'a> Checker<'a> {
         );
     }
 
-    /// A Roblox callback, read or set: those Rivet has a form for name it,
+    /// A Roblox callback, read or set: those Anvil has a form for name it,
     /// and the rest are planned.
     fn callback(&mut self, span: Span, name: &str) {
         let (msg, help) = match name {
@@ -1716,7 +1716,7 @@ impl<'a> Checker<'a> {
                 "`server remote fn buy(player: Player, item: string) -> bool { ... }`, called on a client as `await buy(item)`",
             ),
             "OnClientInvoke" => (
-                "Roblox's `OnClientInvoke` has no form in Rivet: the server would wait on a client, which could keep it waiting forever",
+                "Roblox's `OnClientInvoke` has no form in Anvil: the server would wait on a client, which could keep it waiting forever",
                 "the server sends with a `client remote fn`, and the client answers with a `server remote fn` of its own",
             ),
             "ProcessReceipt" => (
@@ -1724,7 +1724,7 @@ impl<'a> Checker<'a> {
                 "`@product(\"250 seeds\", robux: 25)` before `server remote fn seed_pack(player: Player, garden: Garden)`",
             ),
             "OnInvoke" => (
-                "Roblox's `OnInvoke` is a function call in Rivet: a file's `pub fn` is called from any other file on its side",
+                "Roblox's `OnInvoke` is a function call in Anvil: a file's `pub fn` is called from any other file on its side",
                 "`use shop.{buy}`, then `buy(item)`",
             ),
             _ => {
@@ -1739,7 +1739,7 @@ impl<'a> Checker<'a> {
         self.p.types.name(ty)
     }
 
-    /// Rivet text for an expression, for a message.
+    /// Anvil text for an expression, for a message.
     fn text_of(&self, e: ExprId) -> String {
         crate::syntax::print::print_expr(self.tree, e)
     }
@@ -2096,7 +2096,7 @@ impl<'a> Checker<'a> {
         })
     }
 
-    /// The case names of an enum, Rivet's or Roblox's, with no values.
+    /// The case names of an enum, Anvil's or Roblox's, with no values.
     fn case_names(&self, ty: TypeId) -> Option<Vec<String>> {
         match self.p.types.get(ty) {
             Ty::OwnEnum(e, _) => Some(
@@ -2782,7 +2782,7 @@ impl<'a> Checker<'a> {
         format!("`{name}` is given its types where it is named: `{name}[{ts}]`")
     }
 
-    /// Whether a name already names a type: Rivet's own, a struct or enum of
+    /// Whether a name already names a type: Anvil's own, a struct or enum of
     /// the game, or Roblox's.
     fn named_type_exists(&self, name: &str) -> bool {
         matches!(
@@ -2847,7 +2847,7 @@ impl<'a> Checker<'a> {
                     None => {
                         self.error(
                             span,
-                            "a game's lines need Rivet's framework: `use rivet.text`",
+                            "a game's lines need Anvil's framework: `use anvil.text`",
                         );
                         ERROR
                     }
@@ -4699,7 +4699,7 @@ impl<'a> Checker<'a> {
                             _ => self.diags.push(
                                 Diagnostic::new(
                                     at,
-                                    "`touch:` is the text of the button Rivet makes for it, or `nil` for none".to_string(),
+                                    "`touch:` is the text of the button Anvil makes for it, or `nil` for none".to_string(),
                                 )
                                 .help("`touch: \"Jump\"`"),
                             ),
@@ -4920,7 +4920,7 @@ impl<'a> Checker<'a> {
                 }
                 "keys" => self.diags.push(
                     Diagnostic::new(a.span, format!("`{n}` is a `CFrame`, a head or hand the player moves: no key moves it"))
-                        .help("`@track(.RightHand)` names the hand; without a headset Rivet puts it where the player aims"),
+                        .help("`@track(.RightHand)` names the hand; without a headset Anvil puts it where the player aims"),
                 ),
                 "limit" => self.diags.push(
                     Diagnostic::new(a.span, format!("`{n}` is sent at most 20 times a second already, and with each press"))
@@ -5579,7 +5579,7 @@ impl<'a> Checker<'a> {
             self.diags.push(
                 Diagnostic::new(
                     f.name.span,
-                    format!("`{sname}.cases` is Rivet's own: every case of an enum whose cases hold nothing, in order"),
+                    format!("`{sname}.cases` is Anvil's own: every case of an enum whose cases hold nothing, in order"),
                 )
                 .help("name this function another way"),
             );
@@ -6177,7 +6177,7 @@ impl<'a> Checker<'a> {
 
     /// `@product("250 coins", robux: 25)`: the developer product's name,
     /// which players see, its price, and its `description:` if it has one,
-    /// each written out. `rivet products` makes it on Roblox; its id comes
+    /// each written out. `anvil products` makes it on Roblox; its id comes
     /// from products.lock (`checked`).
     fn product(&mut self, attrs: &[tree::Attr]) -> Option<Product> {
         const FORM: &str =
@@ -6206,7 +6206,7 @@ impl<'a> Checker<'a> {
                             self.diags.push(
                                 Diagnostic::new(
                                     e.span,
-                                    "a product is named here, not numbered: `rivet products` makes it on Roblox and keeps its id in products.lock"
+                                    "a product is named here, not numbered: `anvil products` makes it on Roblox and keeps its id in products.lock"
                                         .to_string(),
                                 )
                                 .help(FORM),
@@ -8199,7 +8199,7 @@ impl<'a> Checker<'a> {
             TExprKind::Nil | TExprKind::NewList(_) | TExprKind::NewMap(_) => true,
             // Every side reads the same clock: a client starts with its
             // own now, the server's arrives as it joins.
-            TExprKind::Static(path, _) if path == "rivet_now" => true,
+            TExprKind::Static(path, _) if path == "anvil_now" => true,
             TExprKind::NewStruct(sid, _) => {
                 if !seen.contains(sid) {
                     seen.push(*sid);
@@ -8715,7 +8715,7 @@ impl<'a> Checker<'a> {
                 let (ety, espan) = (self.p.expr(o).ty, self.p.expr(o).span);
                 let l = self.p.locals.len() as LocalId;
                 self.p.locals.push(Local {
-                    name: "rivet_label".to_string(),
+                    name: "anvil_label".to_string(),
                     ty: ety,
                     mutable: false,
                     span: espan,
@@ -8894,7 +8894,7 @@ impl<'a> Checker<'a> {
             let (ety, espan) = (c.p.expr(e).ty, c.p.expr(e).span);
             let l = c.p.locals.len() as LocalId;
             c.p.locals.push(Local {
-                name: "rivet_held".to_string(),
+                name: "anvil_held".to_string(),
                 ty: ety,
                 mutable: false,
                 span: espan,
@@ -9130,8 +9130,8 @@ impl<'a> Checker<'a> {
     }
 
     /// `every(5) until arena { ... }`, `wait_turn { ... }` or
-    /// `animate(body) until log`: a call of a Rivet function given what its
-    /// line says after it. `None` when the callee is no Rivet function.
+    /// `animate(body) until log`: a call of an Anvil function given what its
+    /// line says after it. `None` when the callee is no Anvil function.
     fn call_passing(
         &mut self,
         callee: ExprId,
@@ -9192,7 +9192,7 @@ impl<'a> Checker<'a> {
         });
         let e = self.call(f, &args, None, c.span);
         if self.passing.take().is_some() {
-            // The callee took neither: no Rivet function was called there.
+            // The callee took neither: no Anvil function was called there.
             if let Some(u) = until {
                 self.not_made(u);
             } else if let Some((_, b)) = block {
@@ -9284,8 +9284,8 @@ impl<'a> Checker<'a> {
         );
     }
 
-    /// `test("name") { ... }`: a function `rivet test` runs off Roblox, and
-    /// the game never does. `bench("name") { ... }` is one too, which `rivet
+    /// `test("name") { ... }`: a function `anvil test` runs off Roblox, and
+    /// the game never does. `bench("name") { ... }` is one too, which `anvil
     /// bench` times: its `measure` block, or with none its whole block, runs
     /// as often as the runner asks.
     #[allow(clippy::too_many_arguments)]
@@ -9416,7 +9416,7 @@ impl<'a> Checker<'a> {
     /// `story("name") { ... }`: a screen shown on its own, with values made
     /// up for it, which the game never runs. It runs on the client, and its
     /// last line gives what it shows: a ScreenGui, or a Frame or any other
-    /// GUI object, which `rivet story` puts in one. Before that line it may
+    /// GUI object, which `anvil story` puts in one. Before that line it may
     /// set anything the screen reads, a `synced var` and `.mine` included.
     fn story(
         &mut self,
@@ -9572,7 +9572,7 @@ impl<'a> Checker<'a> {
     }
 
     /// Whether a call makes an Instance that a block after it can hold
-    /// children of: `Frame(...)`, or a call of a Rivet function that gives
+    /// children of: `Frame(...)`, or a call of an Anvil function that gives
     /// one back, `scroll_area(...)`.
     fn makes_instance(&self, callee: ExprId) -> bool {
         if self.instance_class(callee).is_some() {
@@ -9593,7 +9593,7 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// A block after a call of a Rivet function that gives no Instance, or
+    /// A block after a call of an Anvil function that gives no Instance, or
     /// one that may be nil: says so, and whether it did.
     fn not_component(&mut self, callee: ExprId, at: Span) -> bool {
         let ExprKind::Call(f, _) = &self.tree.expr(callee).kind else {
@@ -9631,7 +9631,7 @@ impl<'a> Checker<'a> {
     }
 
     /// Whether a value is an Instance made where it is written: `Frame(...)`,
-    /// or a call of a Rivet function, or of a function value, that gives
+    /// or a call of an Anvil function, or of a function value, that gives
     /// one back.
     fn made_here(&self, v: TExprId) -> bool {
         let x = self.p.expr(v);
@@ -9897,8 +9897,8 @@ impl<'a> Checker<'a> {
 
     /// `let glow = Highlight(...) until round`: the Instance `local` holds
     /// is tied to the owner, which destroys it when it ends: in a table whose
-    /// `Disconnect` destroys it (`rivet_made` in luau.rs), held by a `Lifetime`
-    /// through `rivet_tie` and by an Instance through `rivet_until`, as a
+    /// `Disconnect` destroys it (`anvil_made` in luau.rs), held by a `Lifetime`
+    /// through `anvil_tie` and by an Instance through `anvil_until`, as a
     /// handler is. One tied to what has ended already is destroyed at once.
     fn lasts(
         &mut self,
@@ -9914,15 +9914,15 @@ impl<'a> Checker<'a> {
             return;
         }
         let tie = if self.p.expr(owner).ty == LIFETIME {
-            "rivet_tie"
+            "anvil_tie"
         } else {
-            "rivet_until"
+            "anvil_until"
         };
         let item = self.p.add(TExprKind::Local(local), ty, span);
         let inner = self.p.types.strip_optional(ty);
         let expr = if inner == ty {
             let made = self.p.add(
-                TExprKind::Static("rivet_made".into(), vec![item]),
+                TExprKind::Static("anvil_made".into(), vec![item]),
                 ANY,
                 span,
             );
@@ -9941,7 +9941,7 @@ impl<'a> Checker<'a> {
             });
             let read = self.p.add(TExprKind::Local(there), inner, span);
             let made = self.p.add(
-                TExprKind::Static("rivet_made".into(), vec![read]),
+                TExprKind::Static("anvil_made".into(), vec![read]),
                 ANY,
                 span,
             );
@@ -10019,7 +10019,7 @@ impl<'a> Checker<'a> {
     }
 
     /// `until` after a value that is no Instance made there.
-    /// Whether a call is of a Rivet function that lasts `until` its caller
+    /// Whether a call is of an Anvil function that lasts `until` its caller
     /// says: `patrol(stops) until arena`, whatever it gives.
     fn lasts_call(&self, call: ExprId) -> bool {
         let ExprKind::Call(f, _) = &self.tree.expr(call).kind else {
@@ -10205,7 +10205,7 @@ impl<'a> Checker<'a> {
             | TExprKind::TagSignal(..) => true,
             TExprKind::Fn(f) => self.p.fns[*f as usize].event,
             TExprKind::Static(path, _) => {
-                path == "rivet_game_entered" || path == "rivet_live.spawned"
+                path == "anvil_game_entered" || path == "anvil_live.spawned"
             }
             _ => false,
         };
@@ -11318,7 +11318,7 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// `Goal.Walking`, `.Hitting(building, next_swing: 3)`: a case of a Rivet
+    /// `Goal.Walking`, `.Hitting(building, next_swing: 3)`: a case of an Anvil
     /// enum, with its values in order. A value may be named, and the name must
     /// be the case's own.
     fn new_case(
@@ -11962,7 +11962,7 @@ impl<'a> Checker<'a> {
                     };
                     if self.is_pose(sid, i) {
                         self.diags.push(
-                            Diagnostic::new(span, format!("`{n}.{}` is a head or hand, Rivet's own and not an `InputAction`", field.text))
+                            Diagnostic::new(span, format!("`{n}.{}` is a head or hand, Anvil's own and not an `InputAction`", field.text))
                                 .help(format!("read where it is with `{n}.{}.GetState()` on a client, `{n}.of(player).{}` on the server", field.text, field.text)),
                         );
                         return self.err_expr(span);
@@ -12099,7 +12099,7 @@ impl<'a> Checker<'a> {
                             .chain(lib.consts.keys().map(String::as_str)),
                     );
                     let mut d = match lib.left_out.get(&field.text) {
-                        // A Luau module's name Rivet can't read the type of.
+                        // A Luau module's name Anvil can't read the type of.
                         Some(why) => Diagnostic::new(
                             field.span,
                             format!("`{}.{}` is not read: {why}", lib.name, field.text),
@@ -12224,7 +12224,7 @@ impl<'a> Checker<'a> {
                 let ty = self.p.types.optional(LIFETIME);
                 return self
                     .p
-                    .add(TExprKind::Static("rivet_live.of".into(), vec![o]), ty, span);
+                    .add(TExprKind::Static("anvil_live.of".into(), vec![o]), ty, span);
             }
             if api.member(c as usize, &field.text).is_none() {
                 let sid = self.roblox_kids("Player");
@@ -13851,7 +13851,7 @@ impl<'a> Checker<'a> {
                 }
                 self.diags.push(
                     Diagnostic::new(span, format!("`{name}` plays a test player, in a `test`"))
-                        .help("a test that plays players runs on real Roblox, with `rivet test --roblox`"),
+                        .help("a test that plays players runs on real Roblox, with `anvil test --roblox`"),
                 );
                 return self.err_expr(span);
             }
@@ -14067,7 +14067,7 @@ impl<'a> Checker<'a> {
             return self.err_expr(span);
         }
         self.p.add(
-            TExprKind::Static("rivet_life".into(), within.into_iter().collect()),
+            TExprKind::Static("anvil_life".into(), within.into_iter().collect()),
             LIFETIME,
             span,
         )
@@ -14091,7 +14091,7 @@ impl<'a> Checker<'a> {
             return self.err_expr(span);
         }
         self.p.add(
-            TExprKind::Static("rivet_now".into(), Vec::new()),
+            TExprKind::Static("anvil_now".into(), Vec::new()),
             MOMENT,
             span,
         )
@@ -14099,7 +14099,7 @@ impl<'a> Checker<'a> {
 
     /// `part.entered`, the event a player's body coming into a part fires,
     /// with the player and a `Lifetime` that ends when they leave it; and
-    /// `part.players`, who is in it now. Rivet's own, worked out each frame
+    /// `part.players`, who is in it now. Anvil's own, worked out each frame
     /// from where bodies and the part are (`runtime::ZONES`), never `Touched`.
     fn zone_field(&mut self, o: TExprId, field: &tree::Name, span: Span) -> TExprId {
         let player = self
@@ -14110,11 +14110,11 @@ impl<'a> Checker<'a> {
             let ty = self.p.types.add(Ty::Signal(vec![player, LIFETIME], false));
             return self
                 .p
-                .add(TExprKind::Static("rivet_entered".into(), vec![o]), ty, span);
+                .add(TExprKind::Static("anvil_entered".into(), vec![o]), ty, span);
         }
         let ty = self.p.types.add(Ty::List(player));
         self.p
-            .add(TExprKind::Static("rivet_inside".into(), vec![o]), ty, span)
+            .add(TExprKind::Static("anvil_inside".into(), vec![o]), ty, span)
     }
 
     /// `Players.entered`, the event a player coming into the game fires once
@@ -14137,7 +14137,7 @@ impl<'a> Checker<'a> {
                 .types
                 .add(Ty::Signal(vec![player, character, LIFETIME], false));
             return self.p.add(
-                TExprKind::Static("rivet_live.spawned".into(), Vec::new()),
+                TExprKind::Static("anvil_live.spawned".into(), Vec::new()),
                 ty,
                 span,
             );
@@ -14145,14 +14145,14 @@ impl<'a> Checker<'a> {
         if field.text == "entered" {
             let ty = self.p.types.add(Ty::Signal(vec![player, LIFETIME], false));
             return self.p.add(
-                TExprKind::Static("rivet_game_entered".into(), Vec::new()),
+                TExprKind::Static("anvil_game_entered".into(), Vec::new()),
                 ty,
                 span,
             );
         }
         let ty = self.p.types.add(Ty::List(player));
         self.p.add(
-            TExprKind::Static("rivet_playing".into(), Vec::new()),
+            TExprKind::Static("anvil_playing".into(), Vec::new()),
             ty,
             span,
         )
@@ -14209,7 +14209,7 @@ impl<'a> Checker<'a> {
             return self.err_expr(span);
         }
         self.p.add(
-            TExprKind::Static("rivet_life_end".into(), vec![o]),
+            TExprKind::Static("anvil_life_end".into(), vec![o]),
             UNIT,
             span,
         )
@@ -14659,7 +14659,7 @@ impl<'a> Checker<'a> {
             );
         }
         self.p.add(
-            TExprKind::Static("rivet_life".into(), Vec::new()),
+            TExprKind::Static("anvil_life".into(), Vec::new()),
             LIFETIME,
             span,
         )
@@ -14673,7 +14673,7 @@ impl<'a> Checker<'a> {
             Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_) => {
                 let span = self.p.expr(o).span;
                 self.p.add(
-                    TExprKind::Static("rivet_life".into(), vec![o]),
+                    TExprKind::Static("anvil_life".into(), vec![o]),
                     LIFETIME,
                     span,
                 )
@@ -15132,7 +15132,7 @@ impl<'a> Checker<'a> {
     /// Values in order against a list of types, by count.
     fn args_to(&mut self, params: &[TypeId], args: &[Arg], span: Span) -> Vec<TExprId> {
         if let Some(a) = args.iter().find_map(|a| a.name.as_ref()) {
-            self.planned(a.span, "a named value in a call to a Rivet function");
+            self.planned(a.span, "a named value in a call to an Anvil function");
         }
         if args.len() != params.len() {
             let msg = format!(
@@ -15952,8 +15952,8 @@ impl<'a> Checker<'a> {
         matches!(self.p.types.get(ty), Ty::Never | Ty::Unit | Ty::Error) || self.shown(ty)
     }
 
-    /// Whether a failed `expect` can show a value of this type as Rivet
-    /// writes it, and Luau compares it as Rivet does.
+    /// Whether a failed `expect` can show a value of this type as Anvil
+    /// writes it, and Luau compares it as Anvil does.
     fn shown(&self, ty: TypeId) -> bool {
         match self.p.types.get(self.p.types.base(ty)) {
             Ty::Result(t, e) => self.compared(*t) && self.compared(*e),
@@ -16164,7 +16164,7 @@ impl<'a> Checker<'a> {
 
     /// A call of a package's generic function: each type parameter is
     /// learned from the values given, then from the type the call is wanted
-    /// as, as a call of a Rivet generic function is.
+    /// as, as a call of an Anvil generic function is.
     fn generic_sig_args(
         &mut self,
         path: &str,
@@ -16898,7 +16898,7 @@ impl<'a> Checker<'a> {
                 .unwrap_or(props.len());
             let on = self.p.add(TExprKind::Bool(true), BOOL, span);
             props.insert(at, ("RichText".to_string(), on));
-            // Roblox's translation would take its tags out: Rivet's lines
+            // Roblox's translation would take its tags out: Anvil's lines
             // are translated already.
             if !props.iter().any(|(n, _)| n == "AutoLocalize") {
                 let off = self.p.add(TExprKind::Bool(false), BOOL, span);
@@ -16923,7 +16923,7 @@ impl<'a> Checker<'a> {
             let n = &def.name;
             let msg = if def.per_player {
                 format!(
-                    "a `{n}` is each player's own: Rivet makes one as each joins, and `{n}.of(player)` reads it"
+                    "a `{n}` is each player's own: Anvil makes one as each joins, and `{n}.of(player)` reads it"
                 )
             } else {
                 format!("a `{n}` is an entity: make one with `{n}.add(field: value)`")
@@ -18091,7 +18091,7 @@ impl<'a> Checker<'a> {
     /// One arm's patterns and the tests of the cases they name among a
     /// case's values: the patterns, with alternatives that name cases in one
     /// case's values made one, the guard that tests the cases, and what the
-    /// arm covers when they are all cases of one Rivet enum in one value.
+    /// arm covers when they are all cases of one Anvil enum in one value.
     fn join_inner(
         &mut self,
         pats: Vec<Pattern>,
@@ -18105,7 +18105,7 @@ impl<'a> Checker<'a> {
             let at = s.p.expr(a).span.to(s.p.expr(b).span);
             s.p.add(TExprKind::Binary(op, a, b), BOOL, at)
         };
-        // The cases named, when all are cases of one Rivet enum, one to an
+        // The cases named, when all are cases of one Anvil enum, one to an
         // alternative, all in one value.
         let one_value = tests.iter().all(|t| t.len() == 1)
             && tests
@@ -19313,7 +19313,7 @@ fn title(name: &str) -> String {
     }
 }
 
-/// Whether `name` is one of Rivet's own members of a part, `entered` and
+/// Whether `name` is one of Anvil's own members of a part, `entered` and
 /// `players`, on a class that is a `BasePart` and has no member of that name.
 pub(crate) fn zone_member(class: u32, name: &str) -> bool {
     let api = api();
@@ -19322,7 +19322,7 @@ pub(crate) fn zone_member(class: u32, name: &str) -> bool {
         && api.member(class as usize, name).is_none()
 }
 
-/// Whether `name` is one of Rivet's own members of `Players`, `entered`,
+/// Whether `name` is one of Anvil's own members of `Players`, `entered`,
 /// `spawned` and `playing`, which Roblox's class has no member of that name
 /// for.
 pub(crate) fn game_member(class: u32, name: &str) -> bool {
@@ -19332,7 +19332,7 @@ pub(crate) fn game_member(class: u32, name: &str) -> bool {
         && api.member(class as usize, name).is_none()
 }
 
-/// Whether `name` is Rivet's own `player.life`, the life of the player's
+/// Whether `name` is Anvil's own `player.life`, the life of the player's
 /// character now, which Roblox's `Player` has no member of that name for.
 pub(crate) fn life_member(class: u32, name: &str) -> bool {
     let api = api();
@@ -19375,7 +19375,7 @@ fn asset_file(value: &ExprKind, sound: bool, image: bool) -> Result<String, (Str
         return Err((
             format!("`{path}` is not a path inside the game's folder"),
             format!(
-                "a path from the folder that holds rivet.toml, with `/` between folders: {example}"
+                "a path from the folder that holds anvil.toml, with `/` between folders: {example}"
             ),
         ));
     }

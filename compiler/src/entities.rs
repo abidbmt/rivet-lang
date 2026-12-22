@@ -6,7 +6,7 @@
 //! `for mote in Mote`, the loop knows the slot, and a function finds its
 //! entity parameters' slots once, as a loop over a list of handles does for
 //! its name and a `let` for the handle it names, so at `-O1` a field read
-//! is `Mote_at[slot]` rather than `Mote.at[rivet_slot(Mote, mote)]`, but
+//! is `Mote_at[slot]` rather than `Mote.at[anvil_slot(Mote, mote)]`, but
 //! only while nothing since can have removed a thing, or waited: a slot
 //! freed may hold another thing, and a removed one must still stop with an
 //! error, as it does at `-O0` (hard limit 1).

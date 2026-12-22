@@ -19,9 +19,9 @@
 //! init.meta.json                the class and properties of its folder
 //! ```
 //!
-//! What Rojo makes and Rivet doesn't yet (`.csv`, `.yaml`,
+//! What Rojo makes and Anvil doesn't yet (`.csv`, `.yaml`,
 //! `.plugin.luau`, a project inside the package) is left out and named, so
-//! `rivet add` can say so. Any other file Rojo leaves out too.
+//! `anvil add` can say so. Any other file Rojo leaves out too.
 
 use std::path::{Path, PathBuf};
 
@@ -53,7 +53,7 @@ impl Kind {
     }
 }
 
-/// One instance of a package, or of the `Packages` folder Rivet writes.
+/// One instance of a package, or of the `Packages` folder Anvil writes.
 #[derive(Debug, Clone)]
 pub struct Item {
     pub name: String,
@@ -118,7 +118,7 @@ impl Item {
     /// This instance as files for the tests off Roblox, under `at`:
     /// `name.luau`, or `name/init.luau` beside its children. Only scripts
     /// are files: a StringValue or a model reaches the place, through
-    /// `rivet place` and Rivet's Studio plugin, and not the tests.
+    /// `anvil place` and Anvil's Studio plugin, and not the tests.
     pub fn test_files(&self, at: &str, out: &mut Vec<(String, String)>) {
         let here = if at.is_empty() {
             self.name.clone()
@@ -313,7 +313,7 @@ pub fn place(dir: &Path) -> Result<Option<Item>, String> {
 }
 
 /// The scripts of a game's `place/` folder alone, for reading the types of
-/// the Luau modules its Rivet uses: a folder each folder, a script each
+/// the Luau modules its Anvil uses: a folder each folder, a script each
 /// script, by Rojo's rules (`init.luau` is its folder's script), and
 /// nothing else, so a large map costs nothing. `None` when there is no
 /// such folder.
@@ -552,7 +552,7 @@ const PACKAGE_FILES: &[&str] = &[
 ];
 
 /// The instance one file makes, by Rojo's rules, named for the file; none
-/// for a file Rojo leaves out. What Rojo makes and Rivet doesn't is named
+/// for a file Rojo leaves out. What Rojo makes and Anvil doesn't is named
 /// in `left`.
 fn file_item(
     p: &Path,
@@ -586,7 +586,7 @@ fn file_item(
         (".project.jsonc", "a Rojo project inside the package"),
     ] {
         if file.ends_with(ext) {
-            left.push(format!("{rel}: {what}, which Rivet doesn't read yet"));
+            left.push(format!("{rel}: {what}, which Anvil doesn't read yet"));
             return Ok(None);
         }
     }
@@ -632,7 +632,7 @@ fn file_item(
             let text = String::from_utf8_lossy(&bytes);
             let (dom, out) = crate::place::xml::read(&text).map_err(|e| format!("{rel}: {e}"))?;
             for o in out {
-                left.push(format!("{rel}: {o}, a property Rivet doesn't read yet"));
+                left.push(format!("{rel}: {o}, a property Anvil doesn't read yet"));
             }
             dom
         } else {
@@ -655,7 +655,7 @@ fn file_item(
         (".yml", "YAML"),
     ] {
         if file.ends_with(ext) {
-            left.push(format!("{rel}: {what}, which Rivet doesn't read yet"));
+            left.push(format!("{rel}: {what}, which Anvil doesn't read yet"));
             return Ok(None);
         }
     }

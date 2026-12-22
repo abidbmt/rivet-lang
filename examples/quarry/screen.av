@@ -1,0 +1,171 @@
+use rules.{MAX_PICK, pick_price, bag_size, bag_count, power, title}
+use look.{PANEL, LIGHT, GOLD, GREY, OPEN, ore_color, short}
+use quarry.{Rock, Gate, Cart, shut_by}
+use miner.{Miner, buy_pick}
+use anvil.note.{note}
+use digging.{news}
+
+client fn rock_text(rock: Rock) -> string {
+    if rock.hits <= 0 {
+        "growing back"
+    } else if let gate = shut_by(rock) {
+        "{rock.ore}, past the {gate.label}"
+    } else {
+        "{rock.ore}  {rock.hits}/{rock.ore.toughness()}"
+    }
+}
+
+client fn gate_text(gate: Gate) -> string {
+    if gate.paid >= gate.cost { "{gate.label}: open" } else { "{gate.label}: {gate.paid} of {gate.cost} coins" }
+}
+
+client fn pick_text() -> string {
+    let pick = Miner.mine.pick
+    if pick >= MAX_PICK { "Best pick" } else { "Better pick: {pick_price(pick)}" }
+}
+
+client fn pick_ready() -> bool {
+    let pick = Miner.mine.pick
+    pick < MAX_PICK and Miner.mine.coins >= pick_price(pick)
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Quarry", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(
+            Text: "{short(Miner.mine.coins)} coins    {title(Miner.mine.mined)}    pick {Miner.mine.pick}",
+            Position: UDim2(0, 16, 0, 16),
+            Size: UDim2(0, 420, 0, 32),
+            BackgroundTransparency: 1,
+            TextColor3: GOLD,
+            TextStrokeTransparency: 0.4,
+            TextScaled: true,
+            TextXAlignment: .Left,
+            Font: .BuilderSansBold,
+        )
+
+        TextLabel(
+            Text: "Bag {bag_count(Miner.mine.bag)} of {bag_size(Miner.mine.pick)}, a strike takes {power(Miner.mine.pick)}",
+            Position: UDim2(0, 16, 0, 50),
+            Size: UDim2(0, 420, 0, 24),
+            BackgroundTransparency: 1,
+            TextColor3: LIGHT,
+            TextStrokeTransparency: 0.6,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
+
+        TextLabel(
+            Text: "Click a rock to mine it, a cart to sell, a gate to pay toward it",
+            Position: UDim2(0, 16, 0, 76),
+            Size: UDim2(0, 520, 0, 20),
+            BackgroundTransparency: 1,
+            TextColor3: LIGHT,
+            TextStrokeTransparency: 0.6,
+            TextScaled: true,
+            TextXAlignment: .Left,
+        )
+
+        let pick_button = TextButton(
+            Text: pick_text(),
+            Position: UDim2(0.5, -110, 1, -76),
+            Size: UDim2(0, 220, 0, 56),
+            BackgroundColor3: if pick_ready() { GOLD } else { GREY },
+            TextColor3: PANEL,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+
+        on pick_button.Activated {
+            buy_pick()
+        }
+
+        TextLabel(
+            Text: note,
+            Visible: note != "",
+            Position: UDim2(0.5, -260, 1, -124),
+            Size: UDim2(0, 520, 0, 36),
+            BackgroundColor3: PANEL,
+            BackgroundTransparency: 0.2,
+            TextColor3: LIGHT,
+            TextScaled: true,
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+        }
+
+        TextLabel(
+            Text: news,
+            Visible: news != "",
+            Position: UDim2(0.5, -260, 0, 16),
+            Size: UDim2(0, 520, 0, 40),
+            BackgroundTransparency: 1,
+            TextColor3: OPEN,
+            TextStrokeTransparency: 0.3,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+        )
+    }
+
+    -- Over each rock, its ore and the strikes it has left; over each gate, its toll; over each cart, its rate.
+    -- They follow the parts' attributes, which the server sets.
+    on Rock.added |rock| {
+        BillboardGui(
+            Size: UDim2(0, 150, 0, 30),
+            StudsOffset: Vector3(0, 4, 0),
+            MaxDistance: 70,
+            Parent: rock,
+        ) {
+            TextLabel(
+                Text: rock_text(rock),
+                TextColor3: if rock.hits > 0 { ore_color(rock.ore) } else { GREY },
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextStrokeTransparency: 0.3,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
+        }
+    }
+
+    on Gate.added |gate| {
+        BillboardGui(
+            Size: UDim2(0, 260, 0, 36),
+            StudsOffset: Vector3(0, 8, 0),
+            MaxDistance: 120,
+            Parent: gate,
+        ) {
+            TextLabel(
+                Text: gate_text(gate),
+                TextColor3: if gate.paid >= gate.cost { OPEN } else { GOLD },
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextStrokeTransparency: 0.3,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
+        }
+    }
+
+    on Cart.added |cart| {
+        BillboardGui(
+            Size: UDim2(0, 220, 0, 32),
+            StudsOffset: Vector3(0, 4, 0),
+            MaxDistance: 120,
+            Parent: cart,
+        ) {
+            TextLabel(
+                Text: "Sell ore: {cart.rate}%",
+                TextColor3: GOLD,
+                Size: UDim2(1, 0, 1, 0),
+                BackgroundTransparency: 1,
+                TextStrokeTransparency: 0.3,
+                TextScaled: true,
+                Font: .BuilderSansBold,
+            )
+        }
+    }
+}

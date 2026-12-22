@@ -14,7 +14,7 @@ Roblox does; Luau's own command line compiles every function it finds worth it. 
   whole script  `--!native` on the script: what blink, zap, NetRay-Compile and Penumbra write
                 into every file they make, and what roblox-ts writes for `//!native`
   step only     `@native` on the step: Luau or Alloy by hand
-  Rivet         Rivet's own Luau, with the marks Rivet writes itself
+  Anvil         Anvil's own Luau, with the marks Anvil writes itself
 
 and once more with no mark through Luau's own `luau --codegen-lazy`, which compiles hot functions
 to native code as they run (a host option since 0.745; Roblox has not turned it on).
@@ -33,11 +33,11 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 BUILD = os.environ.get("BUILD", "/tmp/rc/build")
-WORK = os.environ.get("WORK", "/tmp/rivet-bench/native")
+WORK = os.environ.get("WORK", "/tmp/anvil-bench/native")
 RUNS = int(os.environ.get("RUNS", "5"))
 ALLOY = os.path.join(BUILD, "alloy", "release", "alloy")
-RIVET = os.path.join(ROOT, "compiler", "target", "release", "rivet")
-LUAU_HOME = os.environ.get("RIVET_LUAU_HOME", os.path.expanduser("~/.cache/rivet-luau"))
+ANVIL = os.path.join(ROOT, "compiler", "target", "release", "anvil")
+LUAU_HOME = os.environ.get("ANVIL_LUAU_HOME", os.path.expanduser("~/.cache/anvil-luau"))
 LUAU_VERSION = open(os.path.join(ROOT, "tools", "luau-version")).read().strip()
 LUAU = os.path.join(LUAU_HOME, LUAU_VERSION)
 
@@ -103,7 +103,7 @@ print(`run | {{(t1 - t0) * 1000}} | {{(t2 - t1) * 1000 / {FRAMES}}} | {{(t3 - t2
 """
 
 
-def rivet_game():
+def anvil_game():
     setups = "\n\n".join(
         f"fn setup_{k}() {{\n    config[\"item{k}\"] = Item(price: {k} * 3 + 1, weight: {k} % 7)\n}}"
         for k in range(1, SETUPS + 1))
@@ -256,20 +256,20 @@ def main():
     for name, text in forms.items():
         paths[name] = os.path.join(WORK, f"{name.replace(' ', '-')}.luau")
         open(paths[name], "w").write(text)
-    rv = os.path.join(WORK, "rivet")
+    rv = os.path.join(WORK, "anvil")
     os.makedirs(rv)
-    open(os.path.join(rv, "main.rivet"), "w").write(rivet_game())
-    p = subprocess.run(["unshare", "-n", RIVET, "build", "."], cwd=rv, capture_output=True, text=True)
+    open(os.path.join(rv, "main.av"), "w").write(anvil_game())
+    p = subprocess.run(["unshare", "-n", ANVIL, "build", "."], cwd=rv, capture_output=True, text=True)
     if p.returncode != 0:
         raise SystemExit(p.stdout + p.stderr)
-    paths["Rivet"] = os.path.join(rv, "build", "luau", "main.luau")
+    paths["Anvil"] = os.path.join(rv, "build", "luau", "main.luau")
 
     print(f"{time.strftime('%Y-%m-%d', time.gmtime())}, {os.cpu_count()} cores, a shared cloud machine; "
           f"Luau {LUAU_VERSION} at -O2 -g1 through native/run.cpp; each time the median of {RUNS} runs")
     print(f"== {SETUPS} setup functions run once, a step over {N:,} entities for {FRAMES} frames, "
           f"a price lookup called {CALLS:,} times")
     jobs = [("none", "interp"), ("none", "marked"), ("whole script", "marked"), ("step only", "marked"),
-            ("Rivet", "interp"), ("Rivet", "marked")]
+            ("Anvil", "interp"), ("Anvil", "marked")]
     for name, mode in jobs:
         setup, step, price, check, native, codegen_ms = measure(run, mode, paths[name])
         label = {"interp": "bytecode only", "marked": "native where marked"}[mode]

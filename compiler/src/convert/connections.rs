@@ -1,4 +1,4 @@
-//! Luau's list of connections, Rivet's `Lifetime`. A `local conns = {}`
+//! Luau's list of connections, Anvil's `Lifetime`. A `local conns = {}`
 //! whose every use is `table.insert(conns, signal:Connect(f))`, a `return
 //! conns`, or a loop that disconnects each, `for _, c in conns do
 //! c:Disconnect() end`, is one: each handler is `on signal until conns`, and

@@ -1,11 +1,11 @@
 # Game 18: Cinder
 
-A hot cinder in a courtyard ring. Whoever holds it passes it to the nearest player within 12 studs, never straight back. When its hidden fuse burns out, the holder is singed and out, and the last one standing wins. Its tests play two and three players off Roblox, on Rivet's stand-in server, so `rivet test` and CI run them all in a fraction of a second.
+A hot cinder in a courtyard ring. Whoever holds it passes it to the nearest player within 12 studs, never straight back. When its hidden fuse burns out, the holder is singed and out, and the last one standing wins. Its tests play two and three players off Roblox, on Anvil's stand-in server, so `anvil test` and CI run them all in a fraction of a second.
 
 ## beside: A test with three players, off Roblox
-rivet: round.rivet "when the fuse burns out the holder is singed"
+anvil: round.av "when the fuse burns out the holder is singed"
 
-`rivet test ../examples/cinder` runs it on the stand-in server, a Roblox server Rivet writes in Luau: the players join, the clock jumps by frames, and the saves stay in memory. `--roblox` runs it on a real server too, and fails if the two disagree. The game's Luau leaves tests out, so Rivet writes none here. By hand, a test that needs players runs only in Studio or on a live server, so the round's timing is checked by playing it with three clients and a stopwatch, or the code under test takes stand-in tables.
+`anvil test ../examples/cinder` runs it on the stand-in server, a Roblox server Anvil writes in Luau: the players join, the clock jumps by frames, and the saves stay in memory. `--roblox` runs it on a real server too, and fails if the two disagree. The game's Luau leaves tests out, so Anvil writes none here. By hand, a test that needs players runs only in Studio or on a live server, so the round's timing is checked by playing it with three clients and a stopwatch, or the code under test takes stand-in tables.
 
 ```luau
 -- Round.spec.luau, with TestEZ. Players, characters and saves are stand-ins, and the clock is faked.
@@ -34,7 +34,7 @@ end)
 ```
 
 ## beside: Where a pass goes
-rivet: rules.rivet "pub fn pass_to" to "Pass.TooFar(name: nearest.name"
+anvil: rules.av "pub fn pass_to" to "Pass.TooFar(name: nearest.name"
 
 Plain values in, an enum out, so its tests run with no server at all. Each answer carries what the holder is told.
 
@@ -72,16 +72,16 @@ end
 ```
 
 ## slip: A save that may not be loaded
-round.rivet: `    expect(Keeper.of(ana)!.singed == 1)` → `    expect(Keeper.of(ana).singed == 1)`
+round.av: `    expect(Keeper.of(ana)!.singed == 1)` → `    expect(Keeper.of(ana).singed == 1)`
 
 In Luau, a test that reads a save not yet loaded stops with "attempt to index nil", and on a live server the same line stops a round.
 
 ## slip: A pass the message forgets
-rules.rivet: `        Nobody => "Nobody else is in the ring"` → ``
+rules.av: `        Nobody => "Nobody else is in the ring"` → ``
 
 In Luau an `if` chain over `kind` falls through, and the holder is told nothing when they are alone.
 
 ## slip: A join that doesn't wait
-round.rivet: `    let cy = await join("Cy", at: Vector3(30, 3, 0))` → `    let cy = join("Cy", at: Vector3(30, 3, 0))`
+round.av: `    let cy = await join("Cy", at: Vector3(30, 3, 0))` → `    let cy = join("Cy", at: Vector3(30, 3, 0))`
 
 In Luau, the test goes on before the player is in, and fails some runs and passes others.

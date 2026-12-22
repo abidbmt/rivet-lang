@@ -1,22 +1,22 @@
 # Clocks and timers: every library in the collection for pain 61
 
-Read on 2026-12-15, for game 22 (Clocktower) and Rivet's `Moment`, `after`, `spawn`, `rivet.round.count_down` and `rivet.time`. Pain 61: "Clocks differ between server and client; timers are synced and formatted by hand". The sort of the projects no pain covered ([pains/new/projects.tsv](pains/new/projects.tsv)) puts 3 under it: Bytebit's Timer, set-timeout and timespan. A scan of all 1,058 projects ([scripts/clocks.py](scripts/clocks.py), [out/clocks.tsv](out/clocks.tsv)) finds 137 files named for a clock or a timer; 14 more libraries among them answer part of the pain. All 17 are run beside the same clocks by hand three ways and in Rivet, with Roblox's six clocks; the rest are read.
+Read on 2026-12-15, for game 22 (Clocktower) and Anvil's `Moment`, `after`, `spawn`, `anvil.round.count_down` and `anvil.time`. Pain 61: "Clocks differ between server and client; timers are synced and formatted by hand". The sort of the projects no pain covered ([pains/new/projects.tsv](pains/new/projects.tsv)) puts 3 under it: Bytebit's Timer, set-timeout and timespan. A scan of all 1,058 projects ([scripts/clocks.py](scripts/clocks.py), [out/clocks.tsv](out/clocks.tsv)) finds 137 files named for a clock or a timer; 14 more libraries among them answer part of the pain. All 17 are run beside the same clocks by hand three ways and in Anvil, with Roblox's six clocks; the rest are read.
 
 The answer first:
 
-- **Rivet's repeat drifts, as the usual loop does.** Every 0.25 s for 10 s: by hand on a schedule, sleitnick's Timer with `AllowDrift = false` and red-blox's Clock ran all 40, the 40th within 16 ms. Rivet's `spawn { loop { await task.wait(n) } }` ran 38, the 40th 591 ms late, with the usual loop, luau-polyfill, rx, zycore and tool_pack's CallbackTimer (590 to 607 ms). set-timeout, tool_pack's Timer and sleitnick's Timer drift too (532 to 549 ms). `rivet.round.count_down` drifts the same way: a count down from 5 showed its 0 83 ms late, 16 ms for each second it counts.
+- **Anvil's repeat drifts, as the usual loop does.** Every 0.25 s for 10 s: by hand on a schedule, sleitnick's Timer with `AllowDrift = false` and red-blox's Clock ran all 40, the 40th within 16 ms. Anvil's `spawn { loop { await task.wait(n) } }` ran 38, the 40th 591 ms late, with the usual loop, luau-polyfill, rx, zycore and tool_pack's CallbackTimer (590 to 607 ms). set-timeout, tool_pack's Timer and sleitnick's Timer drift too (532 to 549 ms). `anvil.round.count_down` drifts the same way: a count down from 5 showed its 0 83 ms late, 16 ms for each second it counts.
 - **Three Heartbeat timers run early.** set-timeout, Bytebit's Timer and tool_pack's Timer add up Heartbeat's steps from the frame they start in, so a one-shot ran a median 11 to 24 ms early, and up to 35 ms early. Every timer on `task` ran a median 8.4 ms late, never more than 17.5 ms.
-- **Waiting costs a frame only on Heartbeat.** 2,000 waiting timers cost every frame 0.9 to 1.6 ms on the six Heartbeat libraries and by hand on Heartbeat, 122 ms on droblox-core, and nothing measurable on `task`, Rivet's included. Starting and cancelling one: 1.2 to 2.3 µs by hand, 4.4 in Rivet, 12 in rx, 17 in Bytebit's Timer, 124 in droblox-core's.
+- **Waiting costs a frame only on Heartbeat.** 2,000 waiting timers cost every frame 0.9 to 1.6 ms on the six Heartbeat libraries and by hand on Heartbeat, 122 ms on droblox-core, and nothing measurable on `task`, Anvil's included. Starting and cancelling one: 1.2 to 2.3 µs by hand, 4.4 in Anvil, 12 in rx, 17 in Bytebit's Timer, 124 in droblox-core's.
 - **Three are broken.** jsnatives' `setInterval` never runs: it never calls its first `run()`. Aloha's Timer never runs: its thread yields and nothing resumes it. timespan's README example, `"%{m}m %{s}s"` for 65.5 s, gives `"500m 5s"`, not `"1m 5s"`: `%{m}` is milliseconds. Smaller: Bytebit's Timer refuses 0 seconds; tool_pack's CallbackTimer can't be cancelled from its own callback and keeps running; set-timeout's `throttle`, as a cooldown, runs a held press by itself a second later.
-- **A stop ends Rivet's repeat for good.** With a callback that stops every time, Rivet, the usual loop, by hand on `task`, luau-polyfill and zycore ran once and never again; every Heartbeat timer and rx ran 4 or 5 times in 0.55 s. Rivet names the stop's Rivet line.
-- **Only Rivet and careful by hand show a round's clock right.** 179.2 s before the end, Rivet shows `3:00`; Nevermore, timespan, zycore and the usual way show `2:59`. 0.4 s before: Rivet `0:01`, the others `0:00` or `0`. Half a second past the end: the usual way and zycore show `-1:59`. An hour and two minutes: timespan drops the hour (`2:05`), the usual way and zycore show `62:05`. Rivet's text costs 0.49 µs, by hand 0.39, zycore 0.66, timespan 5.1, Nevermore 18.7.
-- **The shared clock is the right one and the rare one.** `workspace:GetServerTimeNow()`, Rivet's `Moment.now()`, matched `DateTime.now()` to the millisecond on every server; `tick()` was 0.05 to 1.0 s behind it on the server itself, and Nevermore's server clock is `tick()`. Of 1,058 projects, 17 read `GetServerTimeNow`; 82 read `tick()`, 107 `os.time()`.
-- **Two decisions' text is out of date.** `Moment` says no project in the collection is for this, since census.tsv files none under pain 61. Nevermore's TimeSyncService, Chrono, zycore's `Time.now` and Scribe's `Clock` are, and the sort of the projects no pain covered files three under pain 61. It also says Roblox's page for `GetServerTimeNow` says nothing; Roblox's docs repository at `f1ece7c` (2026-12-12) says it is monotonic and moves with the local clock to within 0.6%. `rivet.time` says Roblox has no formatter for a span of time: Roblox has none, but Nevermore, timespan and zycore do, and none of them rounds up.
-- **Rivet takes three asks:** a repeat that keeps its schedule, `count_down` on the same schedule, and a repeat whose block stops that runs again at its next turn. `Moment`, `after`, `clock_to` and the cooldown on a `Moment` stay.
+- **A stop ends Anvil's repeat for good.** With a callback that stops every time, Anvil, the usual loop, by hand on `task`, luau-polyfill and zycore ran once and never again; every Heartbeat timer and rx ran 4 or 5 times in 0.55 s. Anvil names the stop's Anvil line.
+- **Only Anvil and careful by hand show a round's clock right.** 179.2 s before the end, Anvil shows `3:00`; Nevermore, timespan, zycore and the usual way show `2:59`. 0.4 s before: Anvil `0:01`, the others `0:00` or `0`. Half a second past the end: the usual way and zycore show `-1:59`. An hour and two minutes: timespan drops the hour (`2:05`), the usual way and zycore show `62:05`. Anvil's text costs 0.49 µs, by hand 0.39, zycore 0.66, timespan 5.1, Nevermore 18.7.
+- **The shared clock is the right one and the rare one.** `workspace:GetServerTimeNow()`, Anvil's `Moment.now()`, matched `DateTime.now()` to the millisecond on every server; `tick()` was 0.05 to 1.0 s behind it on the server itself, and Nevermore's server clock is `tick()`. Of 1,058 projects, 17 read `GetServerTimeNow`; 82 read `tick()`, 107 `os.time()`.
+- **Two decisions' text is out of date.** `Moment` says no project in the collection is for this, since census.tsv files none under pain 61. Nevermore's TimeSyncService, Chrono, zycore's `Time.now` and Scribe's `Clock` are, and the sort of the projects no pain covered files three under pain 61. It also says Roblox's page for `GetServerTimeNow` says nothing; Roblox's docs repository at `f1ece7c` (2026-12-12) says it is monotonic and moves with the local clock to within 0.6%. `anvil.time` says Roblox has no formatter for a span of time: Roblox has none, but Nevermore, timespan and zycore do, and none of them rounds up.
+- **Anvil takes three asks:** a repeat that keeps its schedule, `count_down` on the same schedule, and a repeat whose block stops that runs again at its next turn. `Moment`, `after`, `clock_to` and the cooldown on a `Moment` stay.
 
-How it was measured. The jobs are game 22's: a round that ends at a moment, its clock on the screen, a count down, a wind-up that runs once after a delay, a cooldown on a press, and a repeat. Each library's version is a file in [bench/clocks/](bench/clocks/) (roblox-ts ones in [bench/clocks/ts/](bench/clocks/ts/), compiled by roblox-ts 3.0.0), written as its README writes it, handing [bench/clocks.luau](bench/clocks.luau) what it has of: once, a repeat, a cancel, a count down, the round's text, a clock and a cooldown. Rivet's is [bench/clocks.rivet](bench/clocks.rivet), built as a game at -O1, as Clocktower and [docs/style.md](../docs/style.md) write them:
+How it was measured. The jobs are game 22's: a round that ends at a moment, its clock on the screen, a count down, a wind-up that runs once after a delay, a cooldown on a press, and a repeat. Each library's version is a file in [bench/clocks/](bench/clocks/) (roblox-ts ones in [bench/clocks/ts/](bench/clocks/ts/), compiled by roblox-ts 3.0.0), written as its README writes it, handing [bench/clocks.luau](bench/clocks.luau) what it has of: once, a repeat, a cancel, a count down, the round's text, a clock and a cooldown. Anvil's is [bench/clocks.av](bench/clocks.av), built as a game at -O1, as Clocktower and [docs/style.md](../docs/style.md) write them:
 
-```rivet
+```anvil
 pub fn after_one(seconds: number, ran: fn()) -> Lifetime {
     let life = Lifetime()
 
@@ -72,7 +72,7 @@ What the task can't show. It runs on a server with no players, so no client's cl
 | by hand: `task` | `task.delay`, `task.cancel` | 200 (0) | 0.2, 8.4, 16.7 ms | 2.25 µs | 0 | the next frame |
 | by hand: Heartbeat | a connection each, until `os.clock()` passes | 200 (0) | 0.0, 8.5, 30.5 ms | 1.24 µs | 1,179 µs | the first Heartbeat |
 | by hand: the usual way | `task.delay` | 200 (0) | 0.2, 8.2, 17.1 ms | 2.24 µs | 0 | the next frame |
-| **Rivet** `after(n) until life` | `task.delay`, the thread tied to the `Lifetime` | 200 (0) | 0.2, 8.5, 17.5 ms | 4.36 µs | 0 | the next frame |
+| **Anvil** `after(n) until life` | `task.delay`, the thread tied to the `Lifetime` | 200 (0) | 0.2, 8.5, 17.5 ms | 4.36 µs | 0 | the next frame |
 | set-timeout `setTimeout` | Heartbeat, adding up its steps | 200 (0) | **-20.5, -10.9**, 8.5 ms | 1.33 µs | 1,077 µs | the first Heartbeat |
 | Bytebit's Timer | Heartbeat, adding up its steps; seven signals a timer | 200 (0) | **-22.6, -12.3**, 7.7 ms | 16.77 µs | 1,628 µs | **stops: "Timer length must be greater than 0"** |
 | luau-polyfill `setTimeout` | `task.delay`, in ms; cancel marks it | 200 (0) | 0.3, 8.5, 16.9 ms | 2.46 µs | 0 | the next frame |
@@ -94,7 +94,7 @@ What the task can't show. It runs on a server with no players, so no client's cl
 | by hand: `task`, on a schedule | 40 | 16.1 ms, 15.7 ms | 1 | **4 (the cancel stops: "cannot cancel thread")** | 3, 1 | 1; 6 | 2.82 µs | 0 |
 | by hand: Heartbeat, on a schedule | 40 | 16.2 ms, 15.8 ms | 5 | 1 | 10, 4 | 1; 6 | 1.15 µs | 1,009 µs |
 | by hand: the usual way, a `task.wait` loop | 38 | 16.1 ms, **591 ms** | 1 | **4 ("cannot cancel thread")** | 3, 1 | 1; 5 or 6 | 2.69 µs | 0 |
-| **Rivet** `spawn until life { loop { await task.wait(n) } }` | 38 | 16.1 ms, **591 ms** | **1** | 1 | 3, 1 | 1; 5 or 6 | 5.06 µs | 0 |
+| **Anvil** `spawn until life { loop { await task.wait(n) } }` | 38 | 16.1 ms, **591 ms** | **1** | 1 | 3, 1 | 1; 5 or 6 | 5.06 µs | 0 |
 | sleitnick's Timer | 37 or 38 | 16.1 ms, **549 ms** | 4 or 5 | 1 | 9, 3 | 1; 5 or 6 | 3.41 µs | 897 µs |
 | sleitnick's Timer, `AllowDrift = false` | 40 | 16.1 ms, 15.7 ms | 5 | 1 | 10, 4 | **4; 9** | 3.43 µs | 969 µs |
 | set-timeout `setInterval` | 38 | -0.6 ms, **532 ms** | 4 or 5 | 1 | 9, 3 | 1; 5 or 6 | 1.22 µs | 1,039 µs |
@@ -107,7 +107,7 @@ What the task can't show. It runs on a server with no players, so no client's cl
 | tool_pack's CallbackTimer | 37 or 38 | 15.9 ms, **607 ms** | 4 | **4 ("cannot cancel thread")** | 9, 3 | 1; 5 | 4.65 µs | 0 |
 | Aloha's Timer | **0: never runs** | | 0 | 0 | 0, 0 | 0; 0 | 3.44 µs | 0 |
 
-A repeat that keeps its schedule runs its 40th within a frame of 10 s. Each one that waits its period after the last run, or after the frame it ran in, loses up to a frame each time: by the 40th, half a second. After a stall of 1 s, the slots in it are missed; one that keeps its schedule but runs every missed slot runs them at once (sleitnick's no-drift Timer 4 in the frame after, red-blox's Clock 3 in 40 ms, one a frame), and comes to 9 in 2.4 s. By hand on a schedule skips them and comes to 6, as many as a drifting repeat. A stop in a callback ends a repeat that runs its callback on its own thread (`task.wait` loops) and not one that is called afresh each time (Heartbeat, rx). by hand on `task` and the usual loop can't cancel the thread they are running on from inside it; Rivet's `life.end()` can, since Rivet cancels a running thread later (`task.defer(task.cancel, item)`).
+A repeat that keeps its schedule runs its 40th within a frame of 10 s. Each one that waits its period after the last run, or after the frame it ran in, loses up to a frame each time: by the 40th, half a second. After a stall of 1 s, the slots in it are missed; one that keeps its schedule but runs every missed slot runs them at once (sleitnick's no-drift Timer 4 in the frame after, red-blox's Clock 3 in 40 ms, one a frame), and comes to 9 in 2.4 s. By hand on a schedule skips them and comes to 6, as many as a drifting repeat. A stop in a callback ends a repeat that runs its callback on its own thread (`task.wait` loops) and not one that is called afresh each time (Heartbeat, rx). by hand on `task` and the usual loop can't cancel the thread they are running on from inside it; Anvil's `life.end()` can, since Anvil cancels a running thread later (`task.defer(task.cancel, item)`).
 
 ### Count down
 
@@ -116,11 +116,11 @@ A repeat that keeps its schedule runs its 40th within a frame of 10 s. Each one 
 | by hand: `task`, each wait to the next second from the start | 5 4 3 2 1 0 | 0.003 ms, 16.1 ms late |
 | by hand: Heartbeat, the seconds left rounded up | 5 4 3 2 1 **-0** | 0.3 ms, 16.2 ms late |
 | by hand: the usual way, `task.wait(1)` in a loop | 5 4 3 2 1 0 | 0.002 ms, **82.5 ms** late |
-| **Rivet** `count_down(5, shown)` | 5 4 3 2 1 0 | 0.004 ms, **82.5 ms** late |
+| **Anvil** `count_down(5, shown)` | 5 4 3 2 1 0 | 0.004 ms, **82.5 ms** late |
 | set-timeout `setCountdown`, then 0 when its Promise resolves | 5 4 3 2 1 0 | 0.02 ms, **82.6 ms** late |
 | Bytebit's Timer, `secondReached`, then 0 on `completed` | 5 4 3 2 1 0 | 1.0 ms early, 0.07 ms late |
 
-`rivet.round.count_down` is the usual loop (framework/round.rivet), so it ends 16 ms later for every second it counts. The `-0` by hand is Luau's: `math.max(math.ceil(-0.0001), 0)` is `-0`, and `tostring` shows it (Luau 0.750). Bytebit's Timer shows each second within a millisecond, since it changes the number on the frame it changes.
+`anvil.round.count_down` is the usual loop (framework/round.av), so it ends 16 ms later for every second it counts. The `-0` by hand is Luau's: `math.max(math.ceil(-0.0001), 0)` is `-0`, and `tostring` shows it (Luau 0.750). Bytebit's Timer shows each second within a millisecond, since it changes the number on the frame it changes.
 
 ### The round's clock
 
@@ -128,7 +128,7 @@ A repeat that keeps its schedule runs its 40th within a frame of 10 s. Each one 
 |---|---|---|
 | by hand, careful: seconds rounded up, hours when there are some | 3:00, 3:00, 1:00, 1:00, 0:01, 0:00, 0:00, 1:02:05, 25:01:01 | 0.39 µs |
 | by hand, the usual way: `string.format("%d:%02d", math.floor(left / 60), math.floor(left % 60))` | **2:59, 2:59**, 1:00 or 0:59, 0:59, 0:00, 0:00 or **-1:59, -1:59, 62:05, 1501:01** | 0.39 µs |
-| **Rivet** `clock_to(ends)` | 3:00, 3:00, 1:00, 1:00, 0:01, 0:00, 0:00, 1:02:05, 25:01:01 | 0.49 µs |
+| **Anvil** `clock_to(ends)` | 3:00, 3:00, 1:00, 1:00, 0:01, 0:00, 0:00, 1:02:05, 25:01:01 | 0.49 µs |
 | Nevermore `CountdownTextUtils.formatCountdown` | 3:00, **2:59, 60, 59, 0**, 0, 0, 1:02:05, 25:01:01 | **18.65 µs** |
 | timespan `TimeSpan.fromSeconds(left).toString("%{M}:%{ss}")` | 3:00, **2:59**, 1:00, **0:59, 0:00**, 0:00, 0:00, **2:05, 1:01** | 5.13 µs |
 | zycore `Time.toClockMinutesSeconds` | **02:59, 02:59**, 01:00 or 00:59, **00:59, 00:00**, 00:00 or **-1:59, -1:59, 62:05, 1501:01** | 0.66 µs |
@@ -141,12 +141,12 @@ Each is given the moment the round ends, as a game holds it, and reads the clock
 |---|---|---|
 | by hand: the moment it is ready, on `os.clock()` | ran; held; ran | 0.06 µs |
 | by hand: the usual flag, cleared by `task.delay` | ran; held; ran | 0.02 µs |
-| **Rivet**: the moment it is ready, a `Moment` | ran; held; ran | 0.19 µs |
+| **Anvil**: the moment it is ready, a `Moment` | ran; held; ran | 0.19 µs |
 | Nevermore `DebounceTimer` (`IsDone`, `Restart`) | ran; held; ran | 0.15 µs |
 | hammer's `interval` | **held**; held; ran | 0.09 µs |
 | set-timeout `throttle` | ran; held, **then ran at 1.0 s with no press**; **held** | 0.22 µs |
 
-hammer's interval starts its clock at the first call, so the first press never runs. set-timeout's throttle is a debounce with a trailing call: the press held at 0.5 s runs at 1.0 s on its own, and the press at 1.2 s is held. Rivet's press reads the server clock, 0.18 µs of its 0.19.
+hammer's interval starts its clock at the first call, so the first press never runs. set-timeout's throttle is a debounce with a trailing call: the press held at 0.5 s runs at 1.0 s on its own, and the press at 1.2 s is held. Anvil's press reads the server clock, 0.18 µs of its 0.19.
 
 ### Clocks
 
@@ -158,7 +158,7 @@ hammer's interval starts its clock at the first call, so the first press never r
 | `os.time()` | 0.01 µs | -0.10 to -0.99 s | 1 s | in whole seconds |
 | `DateTime.now()` | 0.26 µs | 0.000 to -0.001 s | 1 ms | moves as `os.clock()` |
 | `workspace:GetServerTimeNow()` | 0.18 µs | 0 | 0.95 µs | moves as `os.clock()` |
-| **Rivet** `Moment.now()` | 0.18 µs | 0 | 0.95 µs | moves as `os.clock()` |
+| **Anvil** `Moment.now()` | 0.18 µs | 0 | 0.95 µs | moves as `os.clock()` |
 | Nevermore TimeSyncService, on a server (a MasterClock: `tick()`) | 0.08 µs | as `tick()` | 0.24 µs | moves as `os.clock()` |
 | zycore `Time.now()` (`GetServerTimeNow`) | 0.20 µs | 0 | 0.95 µs | moves as `os.clock()` |
 | atlas `Time.timeZones.utc()` (`os.time()` less the zone `os.date("%z")` gives) | 0.25 µs | as `os.time()` | 1 s | in whole seconds |
@@ -189,11 +189,11 @@ A server's own `tick()` is off the shared clock by up to a second, differently o
 
 The one clock that every side shares is read in 17 projects; the server's own clocks, which differ from it and between servers, in 82 (`tick()`) and 107 (`os.time()`). The 137 timer and clock files are listed with what each reads.
 
-## What Rivet takes
+## What Anvil takes
 
-**1. A repeat that keeps its schedule.** Rivet's repeat, as docs/style.md writes it, is a `spawn` with a `loop` of `await task.wait(n)`, and runs 38 of 40 in 10 s. by hand on a schedule runs all 40 at no cost a frame, and skips what a stall missed rather than running it all at once:
+**1. A repeat that keeps its schedule.** Anvil's repeat, as docs/style.md writes it, is a `spawn` with a `loop` of `await task.wait(n)`, and runs 38 of 40 in 10 s. by hand on a schedule runs all 40 at no cost a frame, and skips what a stall missed rather than running it all at once:
 
-```rivet
+```anvil
 spawn until life {
     loop {
         await task.wait(0.25)
@@ -202,7 +202,7 @@ spawn until life {
 }
 ```
 
-```rivet
+```anvil
 every(0.25) until life {
     drop_coin()
 }
@@ -228,9 +228,9 @@ task.spawn(function()
 end)
 ```
 
-**2. `count_down` on the same schedule.** framework/round.rivet waits 1 s after each second it shows, so a count down from 5 ends 83 ms late. Waiting to the next whole second from the start ends it within a frame, as by hand on `task` did, with no new form:
+**2. `count_down` on the same schedule.** framework/round.av waits 1 s after each second it shows, so a count down from 5 ends 83 ms late. Waiting to the next whole second from the start ends it within a frame, as by hand on `task` did, with no new form:
 
-```rivet
+```anvil
 pub fn count_down(seconds: int, shown: fn(int)) {
     var left = seconds
 
@@ -244,7 +244,7 @@ pub fn count_down(seconds: int, shown: fn(int)) {
 }
 ```
 
-```rivet
+```anvil
 pub fn count_down(seconds: int, shown: fn(int)) {
     let ends = Moment.now() + seconds
     var left = seconds
@@ -261,13 +261,13 @@ pub fn count_down(seconds: int, shown: fn(int)) {
 
 **3. A repeat whose block stops runs again at its next turn.** An `on` block that stops ends that block alone ("A stop in one block ends that block alone", language.md); a `spawn` loop that stops ends the repeat for good, so one bad turn stops a game's coins until the server restarts. Heartbeat timers and rx run the next turn. An `every` block would run each turn on its own, as an `on` block does.
 
-**4. The decisions' text.** `Moment` (decisions.md, 2026-12-15): the collection has libraries for this (Nevermore's TimeSyncService, which syncs a client to the server's `tick()` over a RemoteFunction; Chrono's clock per entity; zycore's `Time.now`; Scribe's `Clock`), and Roblox's docs now say what `GetServerTimeNow` is. Its speed, 0.26 µs a read against 0.06 for `os.clock()`, came out 0.18 against 0.03 here, on the faster servers. `rivet.time`: Nevermore, timespan and zycore have formatters, and the table above shows each against `clock_to`.
+**4. The decisions' text.** `Moment` (decisions.md, 2026-12-15): the collection has libraries for this (Nevermore's TimeSyncService, which syncs a client to the server's `tick()` over a RemoteFunction; Chrono's clock per entity; zycore's `Time.now`; Scribe's `Clock`), and Roblox's docs now say what `GetServerTimeNow` is. Its speed, 0.26 µs a read against 0.06 for `os.clock()`, came out 0.18 against 0.03 here, on the faster servers. `anvil.time`: Nevermore, timespan and zycore have formatters, and the table above shows each against `clock_to`.
 
 What stays: `Moment` is the clock every side shares and the fastest way to read it short of a cache; `after` is `task.delay` with nothing a frame; `clock_to` rounds up, so a round starts at 3:00 and shows 0:00 only at its end; a cooldown on a `Moment` holds the right presses for 0.19 µs.
 
-**Taken** ([decisions/2026-12-15-0816-every-keeps-its-schedule.md](../decisions/2026-12-15-0816-every-keeps-its-schedule.md)): 1 and 3 are `every(0.25) until life { }`, 2 is `count_down` waiting to each whole second from its start, and 4 is in decisions.md. On Roblox, beside by hand on `task` (`ONLY="Rivet,by hand: task" ROBLOX=1 sh research/bench/clocks.sh`, 10 servers, the middle of each, [bench/clocks-every.out](bench/clocks-every.out)):
+**Taken** ([decisions/2026-12-15-0816-every-keeps-its-schedule.md](../decisions/2026-12-15-0816-every-keeps-its-schedule.md)): 1 and 3 are `every(0.25) until life { }`, 2 is `count_down` waiting to each whole second from its start, and 4 is in decisions.md. On Roblox, beside by hand on `task` (`ONLY="Anvil,by hand: task" ROBLOX=1 sh research/bench/clocks.sh`, 10 servers, the middle of each, [bench/clocks-every.out](bench/clocks-every.out)):
 
-| | Rivet `every` | by hand: `task` | Rivet's `spawn` loop before |
+| | Anvil `every` | by hand: `task` | Anvil's `spawn` loop before |
 |---|---|---|---|
 | Ran in 10.1 s (40 due) | 40 | 40 | 38 |
 | The 1st, the 40th late | 16.5 ms, 16.1 ms | 16.5 ms, 16.1 ms | 16.1 ms, 591 ms |
@@ -318,4 +318,4 @@ set-timeout has the most tests for its size and is the most used, and its one-sh
 
 ## So
 
-The pain is two pains. The clock: Roblox has one clock every side shares, few games read it, and Rivet's `Moment` already makes it the only one a game can mix with seconds. The timers: no library is both cheap a frame and on schedule. Timers on `task` cost nothing while they wait and are never early, and drift when they repeat; the ones that keep a schedule are on Heartbeat and cost every frame. by hand on `task` with a schedule has both, and is what Rivet's repeat and `count_down` should write. The text: rounding up is what a count down needs, and only Rivet's `clock_to` and careful by hand do it.
+The pain is two pains. The clock: Roblox has one clock every side shares, few games read it, and Anvil's `Moment` already makes it the only one a game can mix with seconds. The timers: no library is both cheap a frame and on schedule. Timers on `task` cost nothing while they wait and are never early, and drift when they repeat; the ones that keep a schedule are on Heartbeat and cost every frame. by hand on `task` with a schedule has both, and is what Anvil's repeat and `count_down` should write. The text: rounding up is what a count down needs, and only Anvil's `clock_to` and careful by hand do it.

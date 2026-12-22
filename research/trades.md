@@ -1,19 +1,19 @@
 # A trade between two saves: every library in the collection for pain 65
 
-Read on 2026-12-15, beside what Rivet has: `Garden.trade(a, b, |x, y| { ... })` ([language.md](../language.md), [decision](../decisions/2026-12-15-0543-a-trade-changes-two-saves-together.md)). Pain 65: "A trade changes two saves that can't be written together" ([plan.md](../plan.md), rank 44 in [pains/ranking.md](pains/ranking.md), 9th in games). The census sorted no project under it: it came from bug fixes alone ([pains/new-pains.md](pains/new-pains.md)). So every data store library the census sorted under pains 21 to 23 ([saving.md](saving.md)) was read again for it, with every trade in the collection's code.
+Read on 2026-12-15, beside what Anvil has: `Garden.trade(a, b, |x, y| { ... })` ([language.md](../language.md), [decision](../decisions/2026-12-15-0543-a-trade-changes-two-saves-together.md)). Pain 65: "A trade changes two saves that can't be written together" ([plan.md](../plan.md), rank 44 in [pains/ranking.md](pains/ranking.md), 9th in games). The census sorted no project under it: it came from bug fixes alone ([pains/new-pains.md](pains/new-pains.md)). So every data store library the census sorted under pains 21 to 23 ([saving.md](saving.md)) was read again for it, with every trade in the collection's code.
 
 The answer first:
 
 - **Roblox writes one key at a time.** Its guide says "Keep data that must change atomically in the same key" ([best-practices.md](https://github.com/Roblox/creator-docs/blob/922ac3d/content/en-us/cloud-services/data-stores/best-practices.md), creator-docs 922ac3d, 2026-12-15). Each player's save is a key of its own, so a trade is two writes, and a server that stops between them keeps half.
 - **Eight libraries decide a trade in one place, and each kept it whole wherever the server stopped:** Lyra, silo, skilift, Mailroom, KeepBlox, Ledger, dataforge and Scribe. The sword for 100 coins was in both saves or in neither, at all 93 stops. Two of them show what the stopped server left, for a while, to a server that loads the players at once: skilift the old data or half until its next save (within 30 s), Ledger half until it finishes the stopped trade (within 120 s), while the seller's other changes wait (its docs).
 - **Without one, a trade is two saves, and all 19 other ways left half of it at a stop.** The seller's save lands first, so the sword is gone and the coins are doubled. It lasts until the buyer's save: 30 s here, the time between the two players leaving. In a game it lasts up to the library's autosave, 30 s to 5 minutes ([saving.md](saving.md)); with DataStore2, as Zombie Strike uses it, and keyForm, whose autosave never runs, until the buyer leaves.
-- **Rivet's `Hoard.trade` is whole at all 9 stops since PR 219.** Before it, this bench found that a bool field that became `false` or was `false` was never written down as changed, so a stop after the seller's save lost the sword (2 of 9 stops). PR 219 fixed it the same day.
-- **What it costs.** Before the answer, the eight write 3 to 7 times (Lyra 4, Ledger 3, dataforge 3, silo 7) and take 0.2 to 0.9 s on the stand-in; Rivet writes 4 times in 0.3 s; two saves by hand write twice.
+- **Anvil's `Hoard.trade` is whole at all 9 stops since PR 219.** Before it, this bench found that a bool field that became `false` or was `false` was never written down as changed, so a stop after the seller's save lost the sword (2 of 9 stops). PR 219 fixed it the same day.
+- **What it costs.** Before the answer, the eight write 3 to 7 times (Lyra 4, Ledger 3, dataforge 3, silo 7) and take 0.2 to 0.9 s on the stand-in; Anvil writes 4 times in 0.3 s; two saves by hand write twice.
 - **The collection:** 857 lines that name a trade in 4 of the 25 games, and not one call of a library's trade there. Zombie Strike sets both inventories through DataStore2, one after the other; Vesteria and Astral Hatchery change both in memory, and each save is written on its own. None of the 37 sampled bug fixes is a half trade saved: they are trade screens, flags that keep an inventory still during a trade, and 9 of the libraries' own transaction bugs.
 - **Found on the way:** skilift's docs register a transaction's action with the arguments the wrong way round, which leaves it unregistered; quicksave gives every new player the one default table, so the first new player's changes show in the next.
-- **Rivet takes no new ask.** The one this bench found, a bool field put back after a stopped trade, is PR 219. A trade with a player on another server, or offline (Ledger's, silo's), waits for pain 52.
+- **Anvil takes no new ask.** The one this bench found, a bool field put back after a stopped trade, is PR 219. A trade with a player on another server, or offline (Ledger's, silo's), waits for pain 52.
 
-How it was measured. The counts come from [scripts/trades.py](scripts/trades.py), run over the collection's clones (output in `research/out/trades.tsv`); it reads code that is not a test, a fixture, a type file or a package folder, with comments taken out. The bug fixes are the 37 that [pains/fixes.py](pains/fixes.py) sampled for pain 65 ([pains/out/fix-samples.json](pains/out/fix-samples.json)), each read. The libraries ran in [bench/trades.luau](bench/trades.luau), built by [bench/trades.sh](bench/trades.sh) ([bench/trades.out](bench/trades.out)), with Luau 0.750 on the stand-in data store ([bench/stand-in-data.luau](bench/stand-in-data.luau)), off Roblox only, since a run must not write the owner's data stores. Ana has a sword and no coins; Ben has 100 coins. The game trades the sword for the coins, Ana leaves 30 s later and Ben 30 s after her. Then the same run is stopped after its first write, its second, and so on to its last: every request after that never answers, as when a server stops. A new server, 31 minutes later so every library's lock has lapsed, loads both players and reads them at once and every 30 s for 35 minutes. Rivet's version is [bench/trades.rivet](bench/trades.rivet), built at -O1 as a game is. Seconds are the stand-in's, where each request takes 0.1 s: they count requests made one after another, not Roblox's speed.
+How it was measured. The counts come from [scripts/trades.py](scripts/trades.py), run over the collection's clones (output in `research/out/trades.tsv`); it reads code that is not a test, a fixture, a type file or a package folder, with comments taken out. The bug fixes are the 37 that [pains/fixes.py](pains/fixes.py) sampled for pain 65 ([pains/out/fix-samples.json](pains/out/fix-samples.json)), each read. The libraries ran in [bench/trades.luau](bench/trades.luau), built by [bench/trades.sh](bench/trades.sh) ([bench/trades.out](bench/trades.out)), with Luau 0.750 on the stand-in data store ([bench/stand-in-data.luau](bench/stand-in-data.luau)), off Roblox only, since a run must not write the owner's data stores. Ana has a sword and no coins; Ben has 100 coins. The game trades the sword for the coins, Ana leaves 30 s later and Ben 30 s after her. Then the same run is stopped after its first write, its second, and so on to its last: every request after that never answers, as when a server stops. A new server, 31 minutes later so every library's lock has lapsed, loads both players and reads them at once and every 30 s for 35 minutes. Anvil's version is [bench/trades.av](bench/trades.av), built at -O1 as a game is. Seconds are the stand-in's, where each request takes 0.1 s: they count requests made one after another, not Roblox's speed.
 
 ## What the collection does
 
@@ -94,7 +94,7 @@ Each row is one library through the same trade. "Stops" is every write of the ru
 | Ledger | 3 | 5 | 0.5 | 3 | 2 | 1 | 0 | | 1 stop read half ("sword copied, coins lost") until Ledger finished it, within 120 s |
 | dataforge | 3 | 3 | 0.3 | 9 | 7 | 2 | 0 | | |
 | Scribe | 5 | 5 | 0.5 | 7 | 5 | 2 | 0 | | |
-| **Rivet: `Hoard.trade`** | 4 | 5 | 0.3 | 9 | 6 | 3 | 0 | | |
+| **Anvil: `Hoard.trade`** | 4 | 5 | 0.3 | 9 | 6 | 3 | 0 | | |
 | Transaction (Tesmi) | 2 | 2 | 0.2 | 2 | 1 | 0 | 1 | 0.1 s | |
 | two `UpdateAsync`s by hand | 2 | 2 | 0.2 | 2 | 1 | 0 | 1 | 0.1 s | |
 | DataStore (Praxis) | 2 | 2 | 0.2 | 4 | 3 | 0 | 1 | 0.1 s | |
@@ -112,11 +112,11 @@ Every half but one is "sword lost, coins copied": Ana's save, the seller's, land
 
 A library with no trade answers at once, with nothing written, and saves later; one that saves in the trade writes twice. The eight that decide a trade write one to five times more before answering: a marker or record, then each save, and some a second time to clean up. A trade comes once a minute at most per player, so this is not the cost that matters.
 
-## Rivet
+## Anvil
 
-The bench's game ([bench/trades.rivet](bench/trades.rivet)):
+The bench's game ([bench/trades.av](bench/trades.av)):
 
-```rivet
+```anvil
 saved struct Hoard {
     sword: bool = false
     coins: int = 0
@@ -136,21 +136,21 @@ pub fn trade(seller: Player, buyer: Player, price: int) -> bool {
 }
 ```
 
-Before PR 219, stopped after its second write, `RivetTrades` held the trade as `"pending"`, and Ana's save was:
+Before PR 219, stopped after its second write, `AnvilTrades` held the trade as `"pending"`, and Ana's save was:
 
 ```json
-{"sword": false, "coins": 100, "rivet_trade": {"id": "…", "before": {"coins": 0}, "cleared": []}}
+{"sword": false, "coins": 100, "anvil_trade": {"id": "…", "before": {"coins": 0}, "cleared": []}}
 ```
 
 `before` had her coins and not her sword. A new server put back what `before` held, so Ana ended with no sword and no coins: the sword was lost. Stopped after the third write, Ben's save was put back the same way, and he kept the sword and got his 100 coins back.
 
 The cause was in the runtime ([compiler/src/runtime.rs](../compiler/src/runtime.rs), `encoded` and `changes`): `false` marked a field no save can hold, and a field whose old or new value was `false` was skipped as one, so a bool's own `false` was taken for that mark. `tests/cases/trades` traded ints and an optional string, so it never met it. PR 219 marks such a field with a value of its own and moves a sword in `tests/cases/trades` too. Run again on main after it, the bench ends in neither after writes 1 to 3 and in both from write 4 on.
 
-## What Rivet took
+## What Anvil took
 
 **A bool field put back after a stopped trade, PR 219.** The runtime marks a field it can't hold with a value of its own, and `tests/cases/trades` moves a bool, checked by each `crash(after_writes: n)` case. The game's code doesn't change:
 
-```rivet
+```anvil
 await Hoard.trade(seller, buyer, |from, to| {
     from.sword = false
     to.sword = true
@@ -161,9 +161,9 @@ Before, a stop after the seller's save lost the sword. After, the sword is in on
 
 ## What waits, and what stays out
 
-- **A trade with a player who is on another server, or offline.** Ledger trades any keys, and silo any keys of one store, so a market listing can sell while the seller is away. Rivet's trade takes two players on this server. That is servers sharing state, pain 52.
-- **Showing a trade at load before it is settled.** skilift's and Ledger's players can see what a stopped trade left for up to 30 s and 120 s. Rivet's loader settles a pending trade before the save is used, marking it "undone", so what a player sees at load is what stays: the bench's "at load" column is empty for it.
-- **Escrow** (Scribe) holds what each gives outside the inventory while it settles. Rivet's trade runs its function once neither save is in another trade, and the function can't wait, so nothing else changes the two saves while it runs.
+- **A trade with a player who is on another server, or offline.** Ledger trades any keys, and silo any keys of one store, so a market listing can sell while the seller is away. Anvil's trade takes two players on this server. That is servers sharing state, pain 52.
+- **Showing a trade at load before it is settled.** skilift's and Ledger's players can see what a stopped trade left for up to 30 s and 120 s. Anvil's loader settles a pending trade before the save is used, marking it "undone", so what a player sees at load is what stays: the bench's "at load" column is empty for it.
+- **Escrow** (Scribe) holds what each gives outside the inventory while it settles. Anvil's trade runs its function once neither save is in another trade, and the function can't wait, so nothing else changes the two saves while it runs.
 
 ## Reliability
 
@@ -191,4 +191,4 @@ Two findings outside trades, each at the commit read:
 
 ## So
 
-A trade is two keys, and Roblox writes one at a time. Eight libraries in the collection put the decision in one place and every stop of our bench left the trade whole with them; everything else, by hand included, leaves half for as long as the two saves are apart, which in a game can be minutes. No game in the collection uses those eight: each writes the two saves on its own, and its fixes are about the trade screen. Rivet's `Garden.trade` is that design, a pending mark and each save with what it changed, and since PR 219 it is whole at every stop, bool fields too.
+A trade is two keys, and Roblox writes one at a time. Eight libraries in the collection put the decision in one place and every stop of our bench left the trade whole with them; everything else, by hand included, leaves half for as long as the two saves are apart, which in a game can be minutes. No game in the collection uses those eight: each writes the two saves on its own, and its fixes are about the trade screen. Anvil's `Garden.trade` is that design, a pending mark and each save with what it changed, and since PR 219 it is whole at every stop, bool fields too.

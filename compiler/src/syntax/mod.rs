@@ -1,7 +1,7 @@
-//! The front: Rivet text to a syntax tree, and a tree back to text.
+//! The front: Anvil text to a syntax tree, and a tree back to text.
 //!
 //! It reads every form in language.md, built and planned. The formal statement
-//! is compiler/grammar/rivet.y; tests/syntax.rs checks that the parser reads
+//! is compiler/grammar/anvil.y; tests/syntax.rs checks that the parser reads
 //! exactly its language. Nothing after the syntax tree depends on how the text
 //! looked.
 

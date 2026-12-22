@@ -9,8 +9,8 @@ set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 TOOLS=${TOOLS:-/tmp/rc/tools}
 REPOS=${REPOS:-/tmp/rc/repos}
-WORK=${WORK:-/tmp/rivet-bench/generics}
-ANALYZE="$(dirname "$RIVET_LUAU")/luau-analyze"
+WORK=${WORK:-/tmp/anvil-bench/generics}
+ANALYZE="$(dirname "$ANVIL_LUAU")/luau-analyze"
 rm -rf "$WORK" && mkdir -p "$WORK"
 cp "$here"/generics/*.luau "$WORK/"
 cp "$REPOS/typeforge-luau_typeforge/src/init.luau" "$WORK/typeforge.luau"

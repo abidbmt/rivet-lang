@@ -1,0 +1,34 @@
+name: anvil
+
+# Written by `anvil new`: the game laid out, checked and tested on every push
+# to main and every pull request, on Linux, where GitHub's minutes cost least.
+# Anvil's releases are public, so the job's own token downloads them. A secret
+# ANVIL_TOKEN, a GitHub token that can read abidbmt/rivet-lang, is used instead
+# when the repository has one.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  anvil:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Anvil
+        env:
+          GH_TOKEN: ${{ secrets.ANVIL_TOKEN || github.token }}
+        run: |
+          gh api -H "Accept: application/vnd.github.raw" repos/abidbmt/rivet-lang/contents/install.sh | sh
+          echo "$HOME/.anvil/bin" >> "$GITHUB_PATH"
+
+      - name: Laid out as anvil fmt lays it out
+        run: anvil fmt --check .
+
+      - name: No errors and no warnings
+        run: anvil check .
+
+      - name: Tests
+        run: anvil test .

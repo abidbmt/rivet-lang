@@ -1,44 +1,44 @@
-roblox-reads.rivet:10:18: warning: `name` is never read
+roblox-reads.av:10:18: warning: `name` is never read
   10 | on base.Changed |name| {
      |                  ^^^^
     help: leave out `|name|`: a handler may take no values
-roblox-reads.rivet:16:18: warning: `hit` is never read
+roblox-reads.av:16:18: warning: `hit` is never read
   16 | on base.Touched |hit| {
      |                  ^^^
     help: leave out `|hit|`: a handler may take no values
-roblox-reads.rivet:22:4: warning: `grow` is never called
+roblox-reads.av:22:4: warning: `grow` is never called
   22 | fn grow(t: Tower) {
      |    ^^^^
     help: remove it
-roblox-reads.rivet:28:4: warning: `count` is never called
+roblox-reads.av:28:4: warning: `count` is never called
   28 | fn count(t: Tower) {
      |    ^^^^^
     help: remove it
-roblox-reads.rivet:34:4: warning: `wait_for` is never called
+roblox-reads.av:34:4: warning: `wait_for` is never called
   34 | fn wait_for(t: Tower) {
      |    ^^^^^^^^
     help: remove it
-roblox-reads.rivet:36:9: warning: `found` is never read
+roblox-reads.av:36:9: warning: `found` is never read
   36 |     let found = await workspace.WaitForChild("Base", 5)
      |         ^^^^^
     help: keep the value on a line of its own, without the `let`
-roblox-reads.rivet:36:17: warning: `WaitForChild` waits for a child by a name nothing checks
+roblox-reads.av:36:17: warning: `WaitForChild` waits for a child by a name nothing checks
   36 |     let found = await workspace.WaitForChild("Base", 5)
      |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: name what it holds in a `type`, then `await x as? T`; a child marked `?` is waited for with `await x.Child`
-roblox-reads.rivet:40:4: warning: `place` is never called
+roblox-reads.av:40:4: warning: `place` is never called
   40 | fn place() {
      |    ^^^^^
     help: remove it
-roblox-reads.rivet:46:4: warning: `place_slowly` is never called
+roblox-reads.av:46:4: warning: `place_slowly` is never called
   46 | fn place_slowly() {
      |    ^^^^^^^^^^^^
     help: remove it
-roblox-reads.rivet:48:13: warning: `found` is never read
+roblox-reads.av:48:13: warning: `found` is never read
   48 |         let found = await workspace.WaitForChild("Base", 5)
      |             ^^^^^
     help: keep the value on a line of its own, without the `let`
-roblox-reads.rivet:48:21: warning: `WaitForChild` waits for a child by a name nothing checks
+roblox-reads.av:48:21: warning: `WaitForChild` waits for a child by a name nothing checks
   48 |         let found = await workspace.WaitForChild("Base", 5)
      |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: name what it holds in a `type`, then `await x as? T`; a child marked `?` is waited for with `await x.Child`

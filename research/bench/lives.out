@@ -33,8 +33,8 @@ lives | players-tracker: OnSpawned and OnDied | worked in 3 of 3 lives | runs af
 lives, a removed character destroyed a frame on | players-tracker: OnSpawned and OnDied | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
 lives | player-hooks: CharacterAdded | worked in 0 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
 lives, a removed character destroyed a frame on | player-hooks: CharacterAdded | worked in 0 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
-lives | Rivet: Lifetime(within: body) ended on Died | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
-lives, a removed character destroyed a frame on | Rivet: Lifetime(within: body) ended on Died | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives | Anvil: Lifetime(within: body) ended on Died | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | Anvil: Lifetime(within: body) ended on Died | worked in 3 of 3 lives | runs after a life ended: 0 dead, 0 removed after death, 0 replaced, 0 left | Heartbeat handlers left: 0
 a life, spawned, set up and ended | nothing | 16.290 us
 a life, spawned, set up and ended | by hand: Died | 25.863 us
 a life, spawned, set up and ended | by hand: Destroying | 28.205 us
@@ -51,7 +51,7 @@ a life, spawned, set up and ended | Nevermore: observeLastAliveHumanoidBrio | 13
 a life, spawned, set up and ended | Nevermore: HumanoidTracker | 56.137 us
 a life, spawned, set up and ended | players-tracker: OnSpawned and OnDied | 50.949 us
 a life, spawned, set up and ended | player-hooks: CharacterAdded | 13.476 us
-a life, spawned, set up and ended | Rivet: Lifetime(within: body) ended on Died | 37.062 us
+a life, spawned, set up and ended | Anvil: Lifetime(within: body) ended on Died | 37.062 us
 left | nothing | Heartbeat handlers after 200 lives: 0
 left | by hand: Died | Heartbeat handlers after 200 lives: 200
 left | by hand: Destroying | Heartbeat handlers after 200 lives: 1
@@ -68,7 +68,7 @@ left | Nevermore: observeLastAliveHumanoidBrio | Heartbeat handlers after 200 li
 left | Nevermore: HumanoidTracker | Heartbeat handlers after 200 lives: 1
 left | players-tracker: OnSpawned and OnDied | Heartbeat handlers after 200 lives: 1
 left | player-hooks: CharacterAdded | Heartbeat handlers after 200 lives: 0
-left | Rivet: Lifetime(within: body) ended on Died | Heartbeat handlers after 200 lives: 1
+left | Anvil: Lifetime(within: body) ended on Died | Heartbeat handlers after 200 lives: 1
 == native, --codegen -O2
 a life, spawned, set up and ended | nothing | 16.024 us
 a life, spawned, set up and ended | by hand: Died | 28.148 us
@@ -86,7 +86,7 @@ a life, spawned, set up and ended | Nevermore: observeLastAliveHumanoidBrio | 15
 a life, spawned, set up and ended | Nevermore: HumanoidTracker | 58.439 us
 a life, spawned, set up and ended | players-tracker: OnSpawned and OnDied | 48.829 us
 a life, spawned, set up and ended | player-hooks: CharacterAdded | 17.375 us
-a life, spawned, set up and ended | Rivet: Lifetime(within: body) ended on Died | 38.563 us
+a life, spawned, set up and ended | Anvil: Lifetime(within: body) ended on Died | 38.563 us
 == on Roblox, a Luau execution task per version, each beside "nothing" on the same server
 probe | all | a Humanoid's Health set to 0 in a Luau execution task | Died fired in 60 frames: false
 probe | all | @rbxts/player-hooks' main module loads | no: Packages is not a valid member of ModuleScript "Packages.node_modules.@rbxts.player-hooks.src.Player"
@@ -210,12 +210,12 @@ lives | nothing, beside player-hooks: CharacterAdded | worked in 0 of 3 lives | 
 lives, a removed character destroyed a frame on | nothing, beside player-hooks: CharacterAdded | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
 a life, spawned, set up and ended | nothing, beside player-hooks: CharacterAdded | 121.698 us
 left | nothing, beside player-hooks: CharacterAdded | Heartbeat handlers after 200 lives: 0
-lives | Rivet: Lifetime(within: body) ended on Died | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
-lives, a removed character destroyed a frame on | Rivet: Lifetime(within: body) ended on Died | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
-a life, spawned, set up and ended | Rivet: Lifetime(within: body) ended on Died | 165.064 us
-left | Rivet: Lifetime(within: body) ended on Died | Heartbeat handlers after 200 lives: 1
-lives | nothing, beside Rivet: Lifetime(within: body) ended on Died | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
-lives, a removed character destroyed a frame on | nothing, beside Rivet: Lifetime(within: body) ended on Died | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
-a life, spawned, set up and ended | nothing, beside Rivet: Lifetime(within: body) ended on Died | 119.826 us
-left | nothing, beside Rivet: Lifetime(within: body) ended on Died | Heartbeat handlers after 200 lives: 0
+lives | Anvil: Lifetime(within: body) ended on Died | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | Anvil: Lifetime(within: body) ended on Died | worked in 3 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | Anvil: Lifetime(within: body) ended on Died | 165.064 us
+left | Anvil: Lifetime(within: body) ended on Died | Heartbeat handlers after 200 lives: 1
+lives | nothing, beside Anvil: Lifetime(within: body) ended on Died | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+lives, a removed character destroyed a frame on | nothing, beside Anvil: Lifetime(within: body) ended on Died | worked in 0 of 3 lives | runs after a life ended: 0 replaced, 0 left | Heartbeat handlers left: 0
+a life, spawned, set up and ended | nothing, beside Anvil: Lifetime(within: body) ended on Died | 119.826 us
+left | nothing, beside Anvil: Lifetime(within: body) ended on Died | Heartbeat handlers after 200 lives: 0
 exit 0

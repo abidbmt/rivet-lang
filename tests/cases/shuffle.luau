@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from shuffle.rivet at -O1. Edit the Rivet file, not this one.
-@native local function rivet_show_list_int(value: {any})
+-- Written by Anvil from shuffle.av at -O1. Edit the Anvil file, not this one.
+@native local function anvil_show_list_int(value: {any})
 	local parts: {any} = {}
 
 	for _, item: number in value do

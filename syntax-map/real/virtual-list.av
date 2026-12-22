@@ -1,0 +1,107 @@
+-- Pantheon's Components/VirtualList.luau (MIT, © 2026 koterahq; original/), rewritten in Anvil: a long list that
+-- makes only the rows in view, and makes them again only when the rows in view change.
+
+use theme.{Theme, resolve_theme}
+use scroll.{scroll_area}
+
+let OVERSCAN = 6
+
+pub struct VirtualListProps {
+    item_height: number
+    item_count: int
+    padding: number = 0
+    size: UDim2 = UDim2(1, 0, 1, 0)
+    layout_order: int = 0
+    scroll_offset: Vector2? = nil
+    render_item: fn(int) -> GuiObject
+    on_scroll: (fn(number) -> ())? = nil
+}
+
+pub client fn virtual_list(props: VirtualListProps) -> ScrollingFrame {
+    let theme = resolve_theme()
+    let stride = math.max(props.item_height + props.padding, 1)
+    var scroll_y = 0.0
+    var viewport = 240.0
+    var first = 1
+    var last = 0
+
+    fn update_window() {
+        let count = props.item_count
+
+        if count <= 0 {
+            first = 1
+            last = 0
+            return
+        }
+
+        let y = math.max(scroll_y, 0)
+        let height = math.max(viewport, 1)
+        let top = math.max(1, math.floor(y / stride) - OVERSCAN + 1)
+        let bottom = math.min(count, math.ceil((y + height) / stride) + OVERSCAN)
+
+        if top != first or bottom != last {
+            first = top
+            last = bottom
+        }
+    }
+
+    let list = scroll_area(
+        theme: theme,
+        size: props.size,
+        layout_order: props.layout_order,
+        canvas_size: UDim2.fromOffset(0, math.max(props.item_count * stride, 0)),
+        scroll_offset: props.scroll_offset,
+        on_scroll: |y| {
+            scroll_y = y
+            update_window()
+
+            if let on_scroll = props.on_scroll {
+                on_scroll(y)
+            }
+        },
+    ) {
+        Frame(
+            Name: "VirtualHost",
+            BackgroundTransparency: 1,
+            BorderSizePixel: 0,
+            ClipsDescendants: false,
+            Size: UDim2(1, 0, 0, math.max(props.item_count * stride, 0)),
+        ) {
+            for index in first..last {
+                let row = props.render_item(index)
+                row.Name = "VirtualRow_{index}"
+                row.Position = UDim2.fromOffset(0, (index - 1) * stride)
+                row.Size = UDim2(1, 0, 0, props.item_height)
+                row.ZIndex = 1
+            }
+        }
+    }
+
+    list.Name = "VirtualList"
+
+    fn sync_viewport() {
+        let height = list.AbsoluteSize.Y
+
+        if height > 1 {
+            viewport = height
+        }
+
+        update_window()
+    }
+
+    on list.GetPropertyChangedSignal("AbsoluteSize") until list {
+        sync_viewport()
+    }
+
+    update_window()
+
+    after(0) {
+        sync_viewport()
+    }
+
+    after(0.05) {
+        sync_viewport()
+    }
+
+    list
+}

@@ -16,8 +16,8 @@
            actions, a "finished" key kept forever), silo (a journal with leases any server may recover), Mailroom
            (a numbered status key with timeouts), Ledger (lock-free named ops, up to 29 keys), ProfileStore (no
            trade: change both without yielding, which a crash between the saves still breaks) and Tesmi's
-           transaction (rollback in memory only). Rivet keeps its session locks, so Lyra's shape fits: a key in
-           RivetTrades is "pending", both saves are written holding the trade and the fields it changed as they
+           transaction (rollback in memory only). Anvil keeps its session locks, so Lyra's shape fits: a key in
+           AnvilTrades is "pending", both saves are written holding the trade and the fields it changed as they
            were, then the key is "done" and removed. Lyra commits by removing the key, which a server that loads one
            save after taking its lock can't race; so here "done" and "undone" are each set only from "pending" in
            one UpdateAsync, and the loader marks "undone" first. Five writes a trade. The function runs once neither

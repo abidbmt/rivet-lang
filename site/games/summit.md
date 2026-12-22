@@ -1,9 +1,9 @@
 # Game 23: Summit
 
-King of the hill. Stand alone in the glowing crown on top to score a point a second; two or more in it and nobody scores. Lava burns while you stand in it, springs throw you up, a pool heals you, and you shove or sling a pebble at whoever is in your way. Nothing uses `Touched`: every area asks Rivet who is in it, and the sling asks `rivet.hits` what its ray met.
+King of the hill. Stand alone in the glowing crown on top to score a point a second; two or more in it and nobody scores. Lava burns while you stand in it, springs throw you up, a pool heals you, and you shove or sling a pebble at whoever is in your way. Nothing uses `Touched`: every area asks Anvil who is in it, and the sling asks `anvil.hits` what its ray met.
 
 ## beside: Lava that burns while you stand in it
-rivet: hill.rivet "on Lava.added |lava| {" to "on Spring.added"
+anvil: hill.av "on Lava.added |lava| {" to "on Spring.added"
 
 `entered` runs once when a player's body comes in, and `stay` ends when they step out, die or leave. By hand, `Touched` fires for every part of a body many times a step, so a table remembers who is in, and `TouchEnded` fires as a walking leg lifts, so a loop checks each frame who is still there:
 
@@ -64,7 +64,7 @@ CollectionService:GetInstanceAddedSignal("Lava"):Connect(watchLava)
 ```
 
 ## beside: A pebble that hits the first player in its way
-rivet: moves.rivet "on Moves.sling.Pressed" to "test("
+anvil: moves.av "on Moves.sling.Pressed" to "test("
 
 `ray` skips the thrower's body and names the player whose body it met. By hand, the parameters are filled each time and the hit part walked up to a player:
 
@@ -112,7 +112,7 @@ end)
 ```
 
 ## beside: Who holds the crown
-rivet: round.rivet "pub fn score" to "fn colour_of"
+anvil: round.av "pub fn score" to "fn colour_of"
 
 `crown.players` is who is in the crown now. By hand, every player's body is tested against the crown's box each second:
 
@@ -148,11 +148,11 @@ end
 ```
 
 ## slip: A handler that expects the part too
-hill.rivet: `on lava.entered |player, stay| {` → `on lava.entered |player, stay, part| {`
+hill.av: `on lava.entered |player, stay| {` → `on lava.entered |player, stay, part| {`
 
 In Luau, `part` is `nil`, and the handler stops at its first use, on a server, with nobody watching.
 
 ## slip: A pebble that may have hit nobody
-moves.rivet: `if let other = hit?.player {` → `if let other = hit.player {`
+moves.av: `if let other = hit?.player {` → `if let other = hit.player {`
 
 In Luau, a pebble that meets nothing stops the script with "attempt to index nil with 'player'".

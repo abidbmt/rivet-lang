@@ -1,9 +1,9 @@
 {
-  "name": "rivet",
-  "displayName": "Rivet",
-  "description": "Rivet, the language for Roblox games: colours, errors as you type, completion, go to definition and rename, breakpoints on Rivet lines, from Rivet's own compiler.",
+  "name": "anvil",
+  "displayName": "Anvil",
+  "description": "Anvil, the language for Roblox games: colours, errors as you type, completion, go to definition and rename, breakpoints on Anvil lines, from Anvil's own compiler.",
   "version": "0.1.0",
-  "publisher": "rivet-lang",
+  "publisher": "anvil-lang",
   "private": true,
   "license": "UNLICENSED",
   "repository": {
@@ -17,52 +17,52 @@
     "Programming Languages"
   ],
   "activationEvents": [
-    "onDebugResolve:rivet",
-    "onDebugDynamicConfigurations:rivet"
+    "onDebugResolve:anvil",
+    "onDebugDynamicConfigurations:anvil"
   ],
   "main": "./dist/extension.js",
   "contributes": {
     "languages": [
       {
-        "id": "rivet",
+        "id": "anvil",
         "aliases": [
-          "Rivet"
+          "Anvil"
         ],
         "extensions": [
-          ".rivet"
+          ".av"
         ],
         "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
       {
-        "language": "rivet",
-        "scopeName": "source.rivet",
-        "path": "./syntaxes/rivet.tmLanguage.json"
+        "language": "anvil",
+        "scopeName": "source.anvil",
+        "path": "./syntaxes/anvil.tmLanguage.json"
       },
       {
-        "scopeName": "markdown.rivet.codeblock",
-        "path": "./syntaxes/rivet.markdown.json",
+        "scopeName": "markdown.anvil.codeblock",
+        "path": "./syntaxes/anvil.markdown.json",
         "injectTo": [
           "text.html.markdown"
         ],
         "embeddedLanguages": {
-          "meta.embedded.block.rivet": "rivet"
+          "meta.embedded.block.anvil": "anvil"
         }
       }
     ],
     "configuration": {
-      "title": "Rivet",
+      "title": "Anvil",
       "properties": {
-        "rivet.path": {
+        "anvil.path": {
           "type": "string",
           "default": "",
-          "markdownDescription": "The `rivet` command to run as the language server. Empty: the one inside the extension, then `rivet` on the PATH."
+          "markdownDescription": "The `anvil` command to run as the language server. Empty: the one inside the extension, then `anvil` on the PATH."
         }
       }
     },
     "configurationDefaults": {
-      "[rivet]": {
+      "[anvil]": {
         "editor.semanticHighlighting.enabled": true,
         "editor.tabSize": 4,
         "editor.insertSpaces": true,
@@ -71,42 +71,42 @@
     },
     "commands": [
       {
-        "command": "rivet.restart",
-        "title": "Rivet: Restart the language server"
+        "command": "anvil.restart",
+        "title": "Anvil: Restart the language server"
       },
       {
-        "command": "rivet.play",
-        "title": "Rivet: Play in Studio",
+        "command": "anvil.play",
+        "title": "Anvil: Play in Studio",
         "icon": "$(play)"
       }
     ],
     "menus": {
       "editor/title": [
         {
-          "command": "rivet.play",
-          "when": "resourceLangId == rivet",
+          "command": "anvil.play",
+          "when": "resourceLangId == anvil",
           "group": "navigation"
         }
       ]
     },
     "breakpoints": [
       {
-        "language": "rivet"
+        "language": "anvil"
       }
     ],
     "debuggers": [
       {
-        "type": "rivet",
-        "label": "Rivet tests",
+        "type": "anvil",
+        "label": "Anvil tests",
         "languages": [
-          "rivet"
+          "anvil"
         ],
         "configurationAttributes": {
           "launch": {
             "properties": {
               "program": {
                 "type": "string",
-                "description": "A .rivet file or the game's folder: the game whose tests run.",
+                "description": "An .av file or the game's folder: the game whose tests run.",
                 "default": "${file}"
               },
               "test": {
@@ -118,20 +118,20 @@
         },
         "initialConfigurations": [
           {
-            "type": "rivet",
+            "type": "anvil",
             "request": "launch",
-            "name": "Rivet: debug the tests",
+            "name": "Anvil: debug the tests",
             "program": "${file}"
           }
         ],
         "configurationSnippets": [
           {
-            "label": "Rivet: debug the tests",
-            "description": "Run the game's tests, stopping at breakpoints on Rivet lines.",
+            "label": "Anvil: debug the tests",
+            "description": "Run the game's tests, stopping at breakpoints on Anvil lines.",
             "body": {
-              "type": "rivet",
+              "type": "anvil",
               "request": "launch",
-              "name": "Rivet: debug the tests",
+              "name": "Anvil: debug the tests",
               "program": "^\"\\${file}\""
             }
           }
@@ -142,7 +142,7 @@
   "scripts": {
     "build": "esbuild src/extension.js --bundle --platform=node --format=cjs --target=node20 --external:vscode --outfile=dist/extension.js",
     "test": "npm run build && node test/run.js",
-    "package": "npm run build && vsce package --no-dependencies --out rivet.vsix"
+    "package": "npm run build && vsce package --no-dependencies --out anvil.vsix"
   },
   "dependencies": {
     "vscode-languageclient": "12.0.0"

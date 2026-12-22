@@ -79,7 +79,7 @@ do
 	print(`switch | Workspace.{name} | {if ok then tostring(value) else `raises "{tostring(value)}"`}`)
 end
 
--- PlaceSettings: 0.751 removed 146 of its 184 members, which Rivet's api.txt (0.750) still lists.
+-- PlaceSettings: 0.751 removed 146 of its 184 members, which Anvil's api.txt (0.750) still lists.
 local placeSettings = game:GetService("PlaceSettings")
 for _, ask in
 	{

@@ -1,5 +1,5 @@
 -- The original's side of the jecs port: jecs as its authors wrote it (original/jecs.luau), driven through its own API.
--- tests/ports/jecs/query.rivet does the same work with the piece ported, and must print the same (expected.out).
+-- tests/ports/jecs/query.av does the same work with the piece ported, and must print the same (expected.out).
 -- N entities: every one has a position, every second a velocity, every third health. Each step moves what has
 -- a velocity and wears down the health of what has none; each walk is hashed in the order it runs.
 local jecs = require("./original/jecs")

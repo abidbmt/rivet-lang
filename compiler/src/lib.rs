@@ -1,4 +1,4 @@
-//! The Rivet compiler. compiler/README.md lays out the stages:
+//! The Anvil compiler. compiler/README.md lays out the stages:
 //!
 //! source → syntax tree (`syntax`) → typed program (`check`, `typed`,
 //! `follow`)
@@ -69,13 +69,13 @@ use diag::Diagnostic;
 use optimize::Level;
 use source::SourceFile;
 
-/// One Rivet file to Luau: the server's module. On a mistake, every error
+/// One Anvil file to Luau: the server's module. On a mistake, every error
 /// found, in source order.
 pub fn compile(file: &SourceFile, level: Level) -> Result<luau::Luau, Vec<Diagnostic>> {
     compile_sides(file, level).map(|s| s.server)
 }
 
-/// The Luau of each side of one Rivet file.
+/// The Luau of each side of one Anvil file.
 pub struct Sides {
     pub server: luau::Luau,
     /// Each player's client's module, when any of the file runs there.
@@ -88,12 +88,12 @@ pub struct Sides {
     pub saves: Vec<(String, String)>,
 }
 
-/// One Rivet file to the Luau of each side.
+/// One Anvil file to the Luau of each side.
 pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
     deep(|| roblox::with(file.api().as_deref(), || compile_sides_now(file, level)))
 }
 
-/// Room for code nested deep: Rivet reads, checks and writes an expression
+/// Room for code nested deep: Anvil reads, checks and writes an expression
 /// by recursion, so a sum of 5,000 terms is 5,000 calls deep, past the 2 MB a
 /// thread has by default, and the 1 MB of a main thread on Windows.
 #[cfg(not(target_arch = "wasm32"))]
@@ -111,7 +111,7 @@ pub fn deep<T: Send>(f: impl FnOnce() -> T + Send) -> T {
 pub fn deep<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     std::thread::scope(|scope| {
         let thread = std::thread::Builder::new()
-            .name("rivet".into())
+            .name("anvil".into())
             .stack_size(STACK)
             .spawn_scoped(scope, f)
             .expect("a thread for the compiler");
@@ -133,7 +133,7 @@ fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
     };
     let header = |side: &str| {
         format!(
-            "-- Written by Rivet from {}{side} at {}. Edit the Rivet file, not this one.",
+            "-- Written by Anvil from {}{side} at {}. Edit the Anvil file, not this one.",
             file.name,
             level.name()
         )
@@ -175,7 +175,7 @@ pub fn compile_stories(
                 Level::O1 => storage::storage(&program),
             };
             let header = format!(
-                "-- Written by Rivet from {}'s stories at {}. Edit the Rivet file, not this one.",
+                "-- Written by Anvil from {}'s stories at {}. Edit the Anvil file, not this one.",
                 file.name,
                 level.name()
             );
@@ -194,7 +194,7 @@ pub fn compile_stories(
     })
 }
 
-/// A REPL session's program at `-O0`, the Rivet as written, and its
+/// A REPL session's program at `-O0`, the Anvil as written, and its
 /// server's Luau (`repl.rs`): its warnings are left out, since a session is
 /// lines tried, not a game.
 pub fn compile_repl(file: &SourceFile) -> Result<(typed::Program, luau::Luau), Vec<Diagnostic>> {
@@ -202,7 +202,7 @@ pub fn compile_repl(file: &SourceFile) -> Result<(typed::Program, luau::Luau), V
         roblox::with(file.api().as_deref(), || {
             let (program, _) = checked(file)?;
             let program = optimize::optimize(program, Level::O0);
-            let header = "-- Written by Rivet from the REPL. Edit the Rivet, not this.";
+            let header = "-- Written by Anvil from the REPL. Edit the Anvil, not this.";
             let mut server = luau::write_side(
                 &program,
                 &storage::Storage::default(),
@@ -230,14 +230,14 @@ fn past_limits<'a>(
     Err(past)
 }
 
-/// A program's warnings, as `rivet check` lists them: its errors when it
+/// A program's warnings, as `anvil check` lists them: its errors when it
 /// has any, else what the lints found.
 pub fn warnings(file: &SourceFile) -> Result<Vec<Diagnostic>, Vec<Diagnostic>> {
     roblox::with(file.api().as_deref(), || checked(file).map(|(_, w)| w))
 }
 
 /// The developer products a game declares, in the order written: what
-/// `rivet products` makes on Roblox.
+/// `anvil products` makes on Roblox.
 pub fn products(file: &SourceFile) -> Result<Vec<typed::Product>, Vec<Diagnostic>> {
     deep(|| {
         roblox::with(file.api().as_deref(), || {
@@ -247,7 +247,7 @@ pub fn products(file: &SourceFile) -> Result<Vec<typed::Product>, Vec<Diagnostic
 }
 
 /// The typed program, as the checker gives it, before any optimization
-/// level: what `rivet data` reads a game's saved structs from.
+/// level: what `anvil data` reads a game's saved structs from.
 pub fn typed_program(file: &SourceFile) -> Result<typed::Program, Vec<Diagnostic>> {
     deep(|| roblox::with(file.api().as_deref(), || checked(file).map(|(p, _)| p)))
 }
@@ -266,13 +266,13 @@ fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<D
     if !diags.is_empty() {
         return Err(diags);
     }
-    // Each developer product's id, where `rivet products` made it.
+    // Each developer product's id, where `anvil products` made it.
     for f in program.fns.iter_mut() {
         if let Some(p) = &mut f.product {
             p.id = file.products.get(&p.name).copied();
         }
     }
-    // Each `@file` asset takes its id from `assets.lock`; in `rivet dev`'s
+    // Each `@file` asset takes its id from `assets.lock`; in `anvil dev`'s
     // build, one not uploaded yet is its copy in Studio's content folder.
     for item in program.assets.iter_mut().flat_map(|d| d.items.iter_mut()) {
         let Some(f) = &item.file else { continue };
@@ -357,7 +357,7 @@ fn plan_tests_now(
         .count();
     let off = (all > reach.roblox.len()).then(|| {
         let header = format!(
-            "-- Written by Rivet from {}'s tests at {}. Edit the Rivet file, not this one.",
+            "-- Written by Anvil from {}'s tests at {}. Edit the Anvil file, not this one.",
             file.name,
             level.name()
         );
@@ -369,7 +369,7 @@ fn plan_tests_now(
     });
     let roblox = (!reach.roblox.is_empty()).then(|| {
         let header = format!(
-            "-- Written by Rivet from {} and its tests on Roblox at {}. Edit the Rivet file, not this one.",
+            "-- Written by Anvil from {} and its tests on Roblox at {}. Edit the Anvil file, not this one.",
             file.name,
             level.name()
         );
@@ -401,7 +401,7 @@ fn plan_tests_now(
     }))
 }
 
-/// The program and its tests' module for `rivet debug`: at -O0, each
+/// The program and its tests' module for `anvil debug`: at -O0, each
 /// statement and last value of the tests off Roblox, and of what they reach,
 /// a place it can stop. `None` when no test runs off Roblox.
 pub fn debug_tests(
@@ -418,7 +418,7 @@ pub fn debug_tests(
                 return Ok(None);
             }
             let header = format!(
-                "-- Written by Rivet from {}'s tests for rivet debug. Edit the Rivet file, not this one.",
+                "-- Written by Anvil from {}'s tests for anvil debug. Edit the Anvil file, not this one.",
                 file.name
             );
             let storage = storage::Storage::default();
@@ -444,7 +444,7 @@ pub fn debug_tests(
     })
 }
 
-/// The module `rivet test` runs on Luau's own runtime: the program's tests
+/// The module `anvil test` runs on Luau's own runtime: the program's tests
 /// and what they reach. `None` when the program has no tests that run off
 /// Roblox.
 pub fn compile_tests(
@@ -455,7 +455,7 @@ pub fn compile_tests(
 }
 
 /// `compile_tests`, and with `coverage`, every other function that can run
-/// off Roblox too, so that `rivet test --coverage` counts its lines.
+/// off Roblox too, so that `anvil test --coverage` counts its lines.
 pub fn compile_tests_with(
     file: &SourceFile,
     level: Level,

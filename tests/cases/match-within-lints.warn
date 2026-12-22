@@ -1,16 +1,16 @@
-match-within-lints.rivet:18:9: warning: this arm never runs: `Err(TooPoor)` is taken by the arm on line 17
+match-within-lints.av:18:9: warning: this arm never runs: `Err(TooPoor)` is taken by the arm on line 17
   18 |         Err(TooPoor) => "poor again"
      |         ^^^^^^^^^^^^
     help: remove it, or match what was meant
-match-within-lints.rivet:28:9: warning: this arm never runs: the arms above take every `Err`
+match-within-lints.av:28:9: warning: this arm never runs: the arms above take every `Err`
   28 |         Err(_) => "other"
      |         ^^^^^^
     help: remove it, or match what was meant
-match-within-lints.rivet:35:9: warning: this arm never runs: `Err` is taken by the arm on line 34
+match-within-lints.av:35:9: warning: this arm never runs: `Err` is taken by the arm on line 34
   35 |         Err(Locked) => "locked"
      |         ^^^^^^^^^^^
     help: remove it, or match what was meant
-match-within-lints.rivet:45:9: warning: this arm never runs: the arms above take every `Err`
+match-within-lints.av:45:9: warning: this arm never runs: the arms above take every `Err`
   45 |         Err(TooPoor) | Err(Locked) => "never"
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: remove it, or match what was meant

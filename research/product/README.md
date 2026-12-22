@@ -1,33 +1,33 @@
-# What Rivet is missing as a product
+# What Anvil is missing as a product
 
-The pains (research/pains) ask what hurts in Luau. This asks the other question: what every language and its tools ship that Rivet doesn't, and which of those Roblox developers need most. Measured as the pains were, never guessed. Read 2026-12-15, on main at PR 117.
+The pains (research/pains) ask what hurts in Luau. This asks the other question: what every language and its tools ship that Anvil doesn't, and which of those Roblox developers need most. Measured as the pains were, never guessed. Read 2026-12-15, on main at PR 117.
 
 ## The answer
 
 **Checked again 2026-12-15, on main at PR 205, after plan steps 15 to 21 were built:** of the 33 product items, 31 are built, one has a written reason why not (P23, roblox-ts packages from npm, PR 165), and one is part built: P27, products are made through Open Cloud (PR 141), but game passes and badges are not, since no game sells or gives one yet and the Open Cloud key can't reach passes. All 16 language features are built. [ranking.md](ranking.md) has each with the pull request that built it. What follows is the first reading, at PR 117.
 
-Rivet answers the pains, but around the language it ships less than any of ten reference toolchains. The owner had to ask for `rivet setup`, `rivet new` and `rivet update`; every toolchain read ships all three. [ranking.md](ranking.md) has the full order. These come first:
+Anvil answers the pains, but around the language it ships less than any of ten reference toolchains. The owner had to ask for `anvil setup`, `anvil new` and `anvil update`; every toolchain read ships all three. [ranking.md](ranking.md) has the full order. These come first:
 
 **Getting, starting and shipping a game**, out of 33 items:
 
-| Rank | Item | Rivet today |
+| Rank | Item | Anvil today |
 |---|---|---|
-| 1 | Studio plugins written in Rivet | missing; 74 of the 1,046 collected projects are plugins |
-| 2 | Rivet on macOS and Linux | Windows only; 695 likes on Studio-on-Mac topics |
+| 1 | Studio plugins written in Anvil | missing; 74 of the 1,046 collected projects are plugins |
+| 2 | Anvil on macOS and Linux | Windows only; 695 likes on Studio-on-Mac topics |
 | 3 | What is built in Studio saved back to the project | missing; 9 projects built to do it |
-| 4 | `rivet new` with several starting points (the owner asked) | one game |
-| 5 | Doc comments shown on hover, and `rivet doc` | missing |
-| 6 | Open Studio on the game and play it from `rivet` | missing |
+| 4 | `anvil new` with several starting points (the owner asked) | one game |
+| 5 | Doc comments shown on hover, and `anvil doc` | missing |
+| 6 | Open Studio on the game and play it from `anvil` | missing |
 | 7 | Images and sounds uploaded from files, their ids written into code | missing |
-| 8 | A guide that teaches Rivet from the start | running in "Write Rivet's documentation" |
-| 9 | Editors beyond VS Code, and Rivet coloured on GitHub | missing |
+| 8 | A guide that teaches Anvil from the start | running in "Write Anvil's documentation" |
+| 9 | Editors beyond VS Code, and Anvil coloured on GitHub | missing |
 | 10 | Quick fixes, signature help, inlay hints, an outline | part |
 
-The owner's three come first in the plan whatever their rank: `rivet update` is being built, `rivet setup` is built but Rivet itself still comes as a zip downloaded by hand, and `rivet new` writes one game.
+The owner's three come first in the plan whatever their rank: `anvil update` is being built, `anvil setup` is built but Anvil itself still comes as a zip downloaded by hand, and `anvil new` writes one game.
 
 **The language**, out of 16 features, 2 of them built:
 
-| Rank | Feature | Rivet today |
+| Rank | Feature | Anvil today |
 |---|---|---|
 | 1 | Type aliases | planned; 14.5 per 1,000 lines of Roblox code, in 84% of projects |
 | 2 | Print or interpolate any value: a list, a map, a struct | `print` takes a number, a string or a bool |
@@ -41,15 +41,15 @@ Found on the way, and cheap: language.md lists four forms as Planned that the co
 
 ## What was counted
 
-**33 product items** in eight areas: get and keep Rivet, start a game, learn Rivet, the editor, run and test, move to Rivet, packages and projects, ship and run live. Each is in [items.py](items.py) with what Rivet has of it today, checked on the repository and the compiler.
+**33 product items** in eight areas: get and keep Anvil, start a game, learn Anvil, the editor, run and test, move to Anvil, packages and projects, ship and run live. Each is in [items.py](items.py) with what Anvil has of it today, checked on the repository and the compiler.
 
-**16 language features** in [language.py](language.py): the forms the eight languages below have that Rivet lacks or only plans, from their references. Rivet's column is a short program for each, run through `rivet run` on main; the error it gave is quoted.
+**16 language features** in [language.py](language.py): the forms the eight languages below have that Anvil lacks or only plans, from their references. Anvil's column is a short program for each, run through `anvil run` on main; the error it gave is quoted.
 
-**Ten reference toolchains** for the product: Rust (rustup, cargo, rustc, rust-analyzer), Go, Gleam, Zig, TypeScript (tsc, tsserver, npm), Deno, Dart, roblox-ts, what Roblox and the Luau team ship (Studio, luau, luau-analyze, Lute), and the community kit Rivet replaces (Rojo, Wally, pesde, Rokit, Aftman, Lune, Selene, StyLua, luau-lsp, Moonwave, Tarmac, Asphalt, Mantle). **Eight languages** for the language: Rust, Go, Gleam, Zig, TypeScript, Swift, Kotlin and Luau. Each was read from its own docs; [sources.md](sources.md) has every page, version and date.
+**Ten reference toolchains** for the product: Rust (rustup, cargo, rustc, rust-analyzer), Go, Gleam, Zig, TypeScript (tsc, tsserver, npm), Deno, Dart, roblox-ts, what Roblox and the Luau team ship (Studio, luau, luau-analyze, Lute), and the community kit Anvil replaces (Rojo, Wally, pesde, Rokit, Aftman, Lune, Selene, StyLua, luau-lsp, Moonwave, Tarmac, Asphalt, Mantle). **Eight languages** for the language: Rust, Go, Gleam, Zig, TypeScript, Swift, Kotlin and Luau. Each was read from its own docs; [sources.md](sources.md) has every page, version and date.
 
 ## How each number is made
 
-Each measure gives every item a place, as a fraction: 1 is first, 0 is last, and items that tie share the mean of their places. An item's score is the mean of its places; the order is by score. This is how research/pains/rank.py scores a pain. Items Rivet has built are listed but not ranked.
+Each measure gives every item a place, as a fraction: 1 is first, 0 is last, and items that tie share the mean of their places. An item's score is the mean of its places; the order is by score. This is how research/pains/rank.py scores a pain. Items Anvil has built are listed but not ranked.
 
 **Product items, three measures:**
 
@@ -77,7 +77,7 @@ Each language cell was read on the page sources.md names. Where a page was cut s
 - **Bug fixes were matched and dropped.** match.py also matched the 5,623 fixes no pain matched (out/fixes.tsv). Read, they were fixes inside the tools that do the job, such as an installer's own bug, not developers missing it, so they measure nothing here.
 - **DevForum is the top topics by likes, by title only.** Items no Roblox tool offers, such as error codes or `--version`, are never asked for there; "asked" is 0 for them, and "standard" carries them.
 - **A feature with one measure is placed by it alone,** as a pain with no code detector is. Printing any value has only "standard", since no Luau form tells printing a table from printing a number.
-- **roblox-ts packages from npm** (P23) is not counted for "built": the 33 `@rbxts` typings packages in the collection are typings for Luau code, which Rivet already reads.
+- **roblox-ts packages from npm** (P23) is not counted for "built": the 33 `@rbxts` typings packages in the collection are typings for Luau code, which Anvil already reads.
 
 ## Running it
 

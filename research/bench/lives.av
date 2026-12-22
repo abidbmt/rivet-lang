@@ -1,0 +1,25 @@
+-- Pain 45 in Anvil: what belongs to one life, in a Lifetime within the body as timber writes it,
+-- ended on the Humanoid's death by hand. The bench calls `track`.
+pub fn track(player: Player, ran: fn(Model)) {
+    on player.CharacterAdded until player |body| {
+        let character = body as? Character ?? return
+        let hit = character.HumanoidRootPart.FindFirstChild("Hit") as? BindableEvent ?? return
+        let life = Lifetime(within: body)
+
+        on character.Humanoid.Died until life {
+            life.end()
+        }
+
+        on RunService.Heartbeat until life {
+            ran(body)
+        }
+
+        on hit.Event until life {
+            ran(body)
+        }
+
+        after(1) until life {
+            ran(body)
+        }
+    }
+}

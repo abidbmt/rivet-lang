@@ -3,7 +3,7 @@
 A beach at low tide. Sweep a metal detector over the sand, dig where it beeps loudest, and a chest rises with what was buried. Roblox's own children are typed, and a client waits for what a model holds with one `await`.
 
 ## beside: A chest a client waits for, whole
-rivet: treasure.rivet "client remote fn unearthed"
+anvil: treasure.av "client remote fn unearthed"
 
 `type Chest = Model { Base: BasePart { Glow: PointLight } ... }` declares what a chest holds. `await chest as? Chest` waits until every child is there, with the right class, and then `whole.Base.Glow` reads with no string and no `nil` check. By hand, each child is a `WaitForChild` with a timeout and a class check.
 
@@ -54,16 +54,16 @@ end)
 ```
 
 ## slip: A child's name misspelt
-treasure.rivet: `    whole.Base.Glow.Brightness = 3` → `    whole.Base.Light.Brightness = 3`
+treasure.av: `    whole.Base.Glow.Brightness = 3` → `    whole.Base.Light.Brightness = 3`
 
 In Luau, `Base.Light` stops the client's handler with "Light is not a valid member of Part", only when a chest is dug up.
 
 ## slip: A child that may be missing
-treasure.rivet: `    Lid: BasePart` → `    Lid: BasePart?`
+treasure.av: `    Lid: BasePart` → `    Lid: BasePart?`
 
 In Luau, nothing tells the code a child might not be there until a player sees the error.
 
 ## slip: A backpack read as always there
-detector.rivet: `        let pack = await player.Backpack ?? return` → `        let pack = player.Backpack`
+detector.av: `        let pack = await player.Backpack ?? return` → `        let pack = player.Backpack`
 
 In Luau, `player.Backpack` is a child that comes after the player does, and reading it too early stops the script.

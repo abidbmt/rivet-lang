@@ -1,8 +1,8 @@
-//! Studio plugins written in Rivet. A folder whose `rivet.toml` has a
+//! Studio plugins written in Anvil. A folder whose `anvil.toml` has a
 //! `[plugin]` table is a plugin, not a game: it is checked against Roblox's
 //! API for plugins (`roblox::plugin_base`: `plugin`, `Selection.Get`,
 //! `ChangeHistoryService`), and it builds into one model, a Script that
-//! Studio runs from its plugins folder (`build/plugin.rbxm`, which `rivet dev`
+//! Studio runs from its plugins folder (`build/plugin.rbxm`, which `anvil dev`
 //! puts there as `<folder>.rbxm` after each build). A plugin runs in Studio's
 //! editor, so what only a game has, players, a client, remotes and saves, is
 //! an error in one (`mistakes`).
@@ -14,7 +14,7 @@ use crate::place::{Dom, Instance, Value};
 use crate::project::Layout;
 use crate::syntax::tree::{ExprKind, StmtKind, Tree};
 
-/// What `rivet place` makes for a plugin, in the build folder.
+/// What `anvil place` makes for a plugin, in the build folder.
 pub const MODEL: &str = "plugin.rbxm";
 
 /// Words before a declaration that only a game has a use for.
@@ -37,7 +37,7 @@ pub fn mistakes(tree: &Tree) -> Vec<Diagnostic> {
                                 words.join(" ")
                             ),
                         )
-                        .help("a plugin runs in Studio's editor; a game is a folder without `[plugin]` in its rivet.toml"),
+                        .help("a plugin runs in Studio's editor; a game is a folder without `[plugin]` in its anvil.toml"),
                     );
                 }
             }
@@ -46,7 +46,7 @@ pub fn mistakes(tree: &Tree) -> Vec<Diagnostic> {
                 if matches!(&c.kind, ExprKind::Name(n) if n == "client") {
                     out.push(
                         Diagnostic::new(c.span, "a Studio plugin has no client, so a `client` block has nothing to do in one")
-                            .help("a plugin runs in Studio's editor; a game is a folder without `[plugin]` in its rivet.toml"),
+                            .help("a plugin runs in Studio's editor; a game is a folder without `[plugin]` in its anvil.toml"),
                     );
                 }
             }
@@ -88,9 +88,9 @@ pub fn write(build: &Path, layout: &Layout) -> Result<PathBuf, String> {
 /// not. Studio loads it when it starts, and again on each change when its
 /// "Reload plugins on file changed" setting is on.
 pub fn install(layout: &Layout) -> Result<Option<PathBuf>, String> {
-    if layout.name.eq_ignore_ascii_case("rivet") {
+    if layout.name.eq_ignore_ascii_case("anvil") {
         return Err(
-            "a plugin named `Rivet` would take the place of Rivet's own: rename its folder".into(),
+            "a plugin named `Anvil` would take the place of Anvil's own: rename its folder".into(),
         );
     }
     let Some(dir) = crate::sync::plugins_dir() else {

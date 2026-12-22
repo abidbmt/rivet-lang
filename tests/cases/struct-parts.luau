@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from struct-parts.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_value_none = {}
-local rivet_value_weak = {__mode = "v"}
+-- Written by Anvil from struct-parts.av at -O1. Edit the Anvil file, not this one.
+local anvil_value_none = {}
+local anvil_value_weak = {__mode = "v"}
 
-local rivet_value_up = setmetatable({}, {__mode = "k"})
+local anvil_value_up = setmetatable({}, {__mode = "k"})
 
-local function rivet_value_key(v: any): any
+local function anvil_value_key(v: any): any
 	if v == nil then
-		return rivet_value_none
+		return anvil_value_none
 	end
 
 	local kind = type(v)
@@ -23,23 +23,23 @@ local function rivet_value_key(v: any): any
 	return v
 end
 
-local function rivet_value_find(pool: any, made: any, ...: any): any
+local function anvil_value_find(pool: any, made: any, ...: any): any
 	local n = select("#", ...)
 
 	local row = pool
 
 	for i = 1, n do
-		local key = rivet_value_key((select(i, ...)))
+		local key = anvil_value_key((select(i, ...)))
 
 		local found = row[key]
 
 		if found == nil then
-			found = if i == n then made else setmetatable({}, rivet_value_weak)
+			found = if i == n then made else setmetatable({}, anvil_value_weak)
 
 			row[key] = found
 
 			if row ~= pool then
-				rivet_value_up[found] = row
+				anvil_value_up[found] = row
 			end
 		end
 
@@ -49,25 +49,25 @@ local function rivet_value_find(pool: any, made: any, ...: any): any
 	return row
 end
 
-local rivet_pool_Spot = setmetatable({}, rivet_value_weak)
+local anvil_pool_Spot = setmetatable({}, anvil_value_weak)
 
-local function rivet_make_Spot(v1: any, v2: any): any
-	local row = rivet_pool_Spot[v1]
+local function anvil_make_Spot(v1: any, v2: any): any
+	local row = anvil_pool_Spot[v1]
 	local made = row and row[v2]
 
 	if made == nil then
-		made = rivet_value_find(rivet_pool_Spot, {row = v1, col = v2}, v1, v2)
+		made = anvil_value_find(anvil_pool_Spot, {row = v1, col = v2}, v1, v2)
 	end
 
 	return made
 end
 
-local rivet_err = table.freeze({})
+local anvil_err = table.freeze({})
 
-local function rivet_result_eq(a: any, b: any): boolean
-	local err = type(a) == "table" and a[1] == rivet_err
+local function anvil_result_eq(a: any, b: any): boolean
+	local err = type(a) == "table" and a[1] == anvil_err
 
-	if err ~= (type(b) == "table" and b[1] == rivet_err) then
+	if err ~= (type(b) == "table" and b[1] == anvil_err) then
 		return false
 	end
 
@@ -86,7 +86,7 @@ print(x + y)
 local col: number = tile.x
 local who: string = tile.owner
 print(`{col} {who}`)
-local x_to_cost: {any} = {from = rivet_make_Spot(1, 2), to = rivet_make_Spot(5, 6), cost = 9}
+local x_to_cost: {any} = {from = anvil_make_Spot(1, 2), to = anvil_make_Spot(5, 6), cost = 9}
 local row_c: {any} = x_to_cost.from
 local row: number = row_c.row
 local c: number = row_c.col
@@ -159,7 +159,7 @@ end
 
 local found = tile
 
-if not (type(found) == "table" and found[1] == rivet_err) then
+if not (type(found) == "table" and found[1] == anvil_err) then
 	local x_x = found
 	local x: number = x_x.x
 	print(`ok {x}`)

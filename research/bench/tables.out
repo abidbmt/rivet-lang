@@ -1,7 +1,7 @@
 Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
 == interpreted, -O2
 scoreboard of 1,000 | by hand: loops and table.sort | 232.2 µs | 9903, p210, p1000
-scoreboard of 1,000 | Rivet: `for`, `push`, `table.sort` | 229.5 µs | 9903, p210, p1000
+scoreboard of 1,000 | Anvil: `for`, `push`, `table.sort` | 229.5 µs | 9903, p210, p1000
 scoreboard of 1,000 | sift 0.0.11: Array.filter, map, sort, slice, reduce, findWhere, reverse | 270.4 µs | 9903, p210, p1000
 scoreboard of 1,000 | llama 1.1.1: List.filter, map, sort, slice, reduce, findWhere, reverse | 279.2 µs | 9903, p210, p1000
 scoreboard of 1,000 | Freeze 0.1.4: List.filter, map, sort, take, reduce, find, reverse | 275.7 µs | 9903, p210, p1000
@@ -9,7 +9,7 @@ scoreboard of 1,000 | phantom 0.7.0: Array.filter, map, slice, reduce, findWhere
 scoreboard of 1,000 | TableUtil (RbxUtil): Filter, Map, Truncate, Reduce, Find, Reverse; table.sort by hand | 255.1 µs | 9903, p210, p1000
 scoreboard of 1,000 | tableutil 2.0.0 (OverHash): Filter, Map, Reduce, Find, Reverse; sort and first 10 by hand | 272.5 µs | 9903, p210, p1000
 scoreboard of 1,000 | TableKit: Filter; the rest by hand | 263.1 µs | 9903, p210, p1000
-scoreboard of 1,000 | array (R-unic) 0.3.9: Array.new, Filter, Map, Sort, Truncate, Reduce, Find; reverse by hand | stops: /tmp/rivet-bench/tables/all.luau:36040: attempt to modify a readonly table
+scoreboard of 1,000 | array (R-unic) 0.3.9: Array.new, Filter, Map, Sort, Truncate, Reduce, Find; reverse by hand | stops: /tmp/anvil-bench/tables/all.luau:36040: attempt to modify a readonly table
 scoreboard of 1,000 | array-utils 1.0.2: slice, reverse; the rest by hand | 221.9 µs | 9903, p210, p1000
 scoreboard of 1,000 | reverse-array 1.0.3: reverseArray; the rest by hand | 221.8 µs | 9903, p210, p1000
 scoreboard of 1,000 | iter 0.1.4: asMut, filter, map, collectArray, take, fold, find; sort and reverse by hand | 693.2 µs | 9903, p210, p1000
@@ -18,7 +18,7 @@ scoreboard of 1,000 | rust-classes 0.13.0: Vec, iter, filter, map, take, fold, f
 scoreboard of 1,000 | libopen-sortingby 1.0.0: sortingBy for the sort; the rest by hand | 1090.8 µs | 9903, p210, p1000
 queue, 10,000 in and out | by hand: table.insert, table.remove(q, 1) | 3182.3 µs | 50005000
 queue, 10,000 in and out | by hand: a list with a head index | 1245.2 µs | 50005000
-queue, 10,000 in and out | Rivet: `push`, `remove(1)` | 3617.6 µs | 50005000
+queue, 10,000 in and out | Anvil: `push`, `remove(1)` | 3617.6 µs | 50005000
 queue, 10,000 in and out | stacks-and-queues 1.0.5: Queue, push, pop | 4661.2 µs | 50005000
 queue, 10,000 in and out | linked-lists 1.0.4: DoublyLinkedList, pushToTail, popHeadValue | 5184.7 µs | 50005000
 queue, 10,000 in and out | linked-lists 1.0.4: SinglyLinkedList, pushToTail, popHeadValue | 3672.5 µs | 50005000
@@ -27,23 +27,23 @@ queue, 10,000 in and out | better-queue 0.1.1: enqueue, dequeue | 3527.0 µs | 5
 queue, 10,000 in and out | datastructures 1.0.12 (Xuleos): Queue, Push, Pop | 2960.2 µs | 50005000
 queue, 10,000 in and out | collections 0.1.0 (PRMS-magnet): Ring of 1,100, Push, Pop | 1571.1 µs | 50005000 | numbers in a buffer, its default
 heap, 10,000 out and in | by hand: a binary heap in a list | 5213.7 µs | 140097134
-heap, 10,000 out and in | Rivet: the same heap, in Rivet | 6192.2 µs | 140097134
+heap, 10,000 out and in | Anvil: the same heap, in Anvil | 6192.2 µs | 140097134
 heap, 10,000 out and in | heap 1.0.0 (noahwillcrow): Heap.min, push, pop | 19005.5 µs | 140097134
-heap, 10,000 out and in | priorityqueue 3.1.0: MinHeapPriorityQueue, enqueue, dequeue | stops: /tmp/rivet-bench/tables/all.luau:8340: attempt to index nil with 'index'
+heap, 10,000 out and in | priorityqueue 3.1.0: MinHeapPriorityQueue, enqueue, dequeue | stops: /tmp/anvil-bench/tables/all.luau:8340: attempt to index nil with 'index'
 heap, 10,000 out and in | minheap 0.1.1: push(key, priority), pop | 27984.6 µs | 140097134 | a key for each entry, its priority beside it
 heap, 10,000 out and in | datastructures 1.0.12 (Xuleos): BinaryHeap, Push, Pop | 6764.6 µs | 140097134 | its types name BinaryHeap but the package leaves it out; reached by its own path
 heap, 10,000 out and in | datastructures 1.0.12 (Xuleos): MinPriorityQueue, InsertWithPriority, PopElement | 10685.9 µs | 140097134
 heap, 10,000 out and in | data-structures 1.1.0 (howmanysmall): MinPriorityQueue, insert, popElement | 11604.6 µs | 140097134
 heap, 10,000 out and in | collections 0.1.0 (PRMS-magnet): MinHeap, Push(key, value), Pop | 10477.4 µs | 140097134
 set of 10,000 with repeats | by hand: { [id] = true } and a count | 458.5 µs | 9995 hits, 2000 ids
-set of 10,000 with repeats | Rivet: `Set[int]`, `add`, `has`, `len` | 274.5 µs | 9995 hits, 2000 ids | Rivet's answer is hits + ids, split here
+set of 10,000 with repeats | Anvil: `Set[int]`, `add`, `has`, `len` | 274.5 µs | 9995 hits, 2000 ids | Anvil's answer is hits + ids, split here
 set of 10,000 with repeats | sift 0.0.11: Set.fromArray, has, count | 577.8 µs | 9995 hits, 2000 ids
 set of 10,000 with repeats | llama 1.1.1: Set.fromList, has; count by hand | 3612.5 µs | 9995 hits, 2000 ids
 set of 10,000 with repeats | phantom 0.7.0: Set.fromArray, has; count by hand | 931.9 µs | 9995 hits, 2000 ids
 set of 10,000 with repeats | distinct-array 1.1.0: create, has, push | 1305.6 µs | 9995 hits, 2000 ids
 set of 10,000 with repeats | collections 0.1.0 (PRMS-magnet): SparseSet, Add, Has, Count | 961.1 µs | 9995 hits, 2000 ids | whole numbers only
 state of 1,000, 1,000 changes in place | by hand: changed in place | 93.2 µs | sum 1000
-state of 1,000, 1,000 changes in place | Rivet: a struct in a map, changed in place | 75.4 µs | sum 1000
+state of 1,000, 1,000 changes in place | Anvil: a struct in a map, changed in place | 75.4 µs | sum 1000
 state of 1,000, 1,000 changes, each a new state | by hand: table.clone and a new entry | 3221.0 µs | sum 1000, first state untouched: true
 state of 1,000, 1,000 changes, each a new state | sift 0.0.11: Dictionary.update | 4150.7 µs | sum 1000, first state untouched: true
 state of 1,000, 1,000 changes, each a new state | llama 1.1.1: Dictionary.update | 4795.5 µs | sum 1000, first state untouched: true
@@ -70,7 +70,7 @@ holes | array (R-unic) | map giving nil for "b": #2: a, c, nil | filter of a, ni
 holes | rust-classes | map giving nil for "b": #1: a, nil, nil | filter of a, nil, c: #1: a, nil, nil
 == native, --codegen -O2
 scoreboard of 1,000 | by hand: loops and table.sort | 213.7 µs | 9903, p210, p1000
-scoreboard of 1,000 | Rivet: `for`, `push`, `table.sort` | 215.2 µs | 9903, p210, p1000
+scoreboard of 1,000 | Anvil: `for`, `push`, `table.sort` | 215.2 µs | 9903, p210, p1000
 scoreboard of 1,000 | sift 0.0.11: Array.filter, map, sort, slice, reduce, findWhere, reverse | 273.1 µs | 9903, p210, p1000
 scoreboard of 1,000 | llama 1.1.1: List.filter, map, sort, slice, reduce, findWhere, reverse | 295.5 µs | 9903, p210, p1000
 scoreboard of 1,000 | Freeze 0.1.4: List.filter, map, sort, take, reduce, find, reverse | 273.8 µs | 9903, p210, p1000
@@ -78,7 +78,7 @@ scoreboard of 1,000 | phantom 0.7.0: Array.filter, map, slice, reduce, findWhere
 scoreboard of 1,000 | TableUtil (RbxUtil): Filter, Map, Truncate, Reduce, Find, Reverse; table.sort by hand | 247.9 µs | 9903, p210, p1000
 scoreboard of 1,000 | tableutil 2.0.0 (OverHash): Filter, Map, Reduce, Find, Reverse; sort and first 10 by hand | 247.7 µs | 9903, p210, p1000
 scoreboard of 1,000 | TableKit: Filter; the rest by hand | 241.0 µs | 9903, p210, p1000
-scoreboard of 1,000 | array (R-unic) 0.3.9: Array.new, Filter, Map, Sort, Truncate, Reduce, Find; reverse by hand | stops: /tmp/rivet-bench/tables/all.luau:36040: attempt to modify a readonly table
+scoreboard of 1,000 | array (R-unic) 0.3.9: Array.new, Filter, Map, Sort, Truncate, Reduce, Find; reverse by hand | stops: /tmp/anvil-bench/tables/all.luau:36040: attempt to modify a readonly table
 scoreboard of 1,000 | array-utils 1.0.2: slice, reverse; the rest by hand | 230.4 µs | 9903, p210, p1000
 scoreboard of 1,000 | reverse-array 1.0.3: reverseArray; the rest by hand | 237.6 µs | 9903, p210, p1000
 scoreboard of 1,000 | iter 0.1.4: asMut, filter, map, collectArray, take, fold, find; sort and reverse by hand | 686.7 µs | 9903, p210, p1000
@@ -87,7 +87,7 @@ scoreboard of 1,000 | rust-classes 0.13.0: Vec, iter, filter, map, take, fold, f
 scoreboard of 1,000 | libopen-sortingby 1.0.0: sortingBy for the sort; the rest by hand | 1071.2 µs | 9903, p210, p1000
 queue, 10,000 in and out | by hand: table.insert, table.remove(q, 1) | 3357.0 µs | 50005000
 queue, 10,000 in and out | by hand: a list with a head index | 1195.8 µs | 50005000
-queue, 10,000 in and out | Rivet: `push`, `remove(1)` | 3288.4 µs | 50005000
+queue, 10,000 in and out | Anvil: `push`, `remove(1)` | 3288.4 µs | 50005000
 queue, 10,000 in and out | stacks-and-queues 1.0.5: Queue, push, pop | 4404.2 µs | 50005000
 queue, 10,000 in and out | linked-lists 1.0.4: DoublyLinkedList, pushToTail, popHeadValue | 6593.0 µs | 50005000
 queue, 10,000 in and out | linked-lists 1.0.4: SinglyLinkedList, pushToTail, popHeadValue | 4000.5 µs | 50005000
@@ -96,23 +96,23 @@ queue, 10,000 in and out | better-queue 0.1.1: enqueue, dequeue | 3236.7 µs | 5
 queue, 10,000 in and out | datastructures 1.0.12 (Xuleos): Queue, Push, Pop | 2678.7 µs | 50005000
 queue, 10,000 in and out | collections 0.1.0 (PRMS-magnet): Ring of 1,100, Push, Pop | 1368.5 µs | 50005000 | numbers in a buffer, its default
 heap, 10,000 out and in | by hand: a binary heap in a list | 5255.2 µs | 140097134
-heap, 10,000 out and in | Rivet: the same heap, in Rivet | 3191.7 µs | 140097134
+heap, 10,000 out and in | Anvil: the same heap, in Anvil | 3191.7 µs | 140097134
 heap, 10,000 out and in | heap 1.0.0 (noahwillcrow): Heap.min, push, pop | 17327.5 µs | 140097134
-heap, 10,000 out and in | priorityqueue 3.1.0: MinHeapPriorityQueue, enqueue, dequeue | stops: /tmp/rivet-bench/tables/all.luau:8340: attempt to index nil with 'index'
+heap, 10,000 out and in | priorityqueue 3.1.0: MinHeapPriorityQueue, enqueue, dequeue | stops: /tmp/anvil-bench/tables/all.luau:8340: attempt to index nil with 'index'
 heap, 10,000 out and in | minheap 0.1.1: push(key, priority), pop | 27458.2 µs | 140097134 | a key for each entry, its priority beside it
 heap, 10,000 out and in | datastructures 1.0.12 (Xuleos): BinaryHeap, Push, Pop | 6404.1 µs | 140097134 | its types name BinaryHeap but the package leaves it out; reached by its own path
 heap, 10,000 out and in | datastructures 1.0.12 (Xuleos): MinPriorityQueue, InsertWithPriority, PopElement | 10075.0 µs | 140097134
 heap, 10,000 out and in | data-structures 1.1.0 (howmanysmall): MinPriorityQueue, insert, popElement | 11006.9 µs | 140097134
 heap, 10,000 out and in | collections 0.1.0 (PRMS-magnet): MinHeap, Push(key, value), Pop | 8338.6 µs | 140097134
 set of 10,000 with repeats | by hand: { [id] = true } and a count | 295.8 µs | 9995 hits, 2000 ids
-set of 10,000 with repeats | Rivet: `Set[int]`, `add`, `has`, `len` | 145.0 µs | 9995 hits, 2000 ids | Rivet's answer is hits + ids, split here
+set of 10,000 with repeats | Anvil: `Set[int]`, `add`, `has`, `len` | 145.0 µs | 9995 hits, 2000 ids | Anvil's answer is hits + ids, split here
 set of 10,000 with repeats | sift 0.0.11: Set.fromArray, has, count | 521.5 µs | 9995 hits, 2000 ids
 set of 10,000 with repeats | llama 1.1.1: Set.fromList, has; count by hand | 3404.7 µs | 9995 hits, 2000 ids
 set of 10,000 with repeats | phantom 0.7.0: Set.fromArray, has; count by hand | 739.8 µs | 9995 hits, 2000 ids
 set of 10,000 with repeats | distinct-array 1.1.0: create, has, push | 1120.2 µs | 9995 hits, 2000 ids
 set of 10,000 with repeats | collections 0.1.0 (PRMS-magnet): SparseSet, Add, Has, Count | 980.5 µs | 9995 hits, 2000 ids | whole numbers only
 state of 1,000, 1,000 changes in place | by hand: changed in place | 100.4 µs | sum 1000
-state of 1,000, 1,000 changes in place | Rivet: a struct in a map, changed in place | 77.6 µs | sum 1000
+state of 1,000, 1,000 changes in place | Anvil: a struct in a map, changed in place | 77.6 µs | sum 1000
 state of 1,000, 1,000 changes, each a new state | by hand: table.clone and a new entry | 2815.7 µs | sum 1000, first state untouched: true
 state of 1,000, 1,000 changes, each a new state | sift 0.0.11: Dictionary.update | 3042.4 µs | sum 1000, first state untouched: true
 state of 1,000, 1,000 changes, each a new state | llama 1.1.1: Dictionary.update | 4281.7 µs | sum 1000, first state untouched: true
@@ -126,7 +126,7 @@ state of 1,000, 1,000 changes, each a new state | TableKit: DeepCopy, then chang
 state of 1,000, 1,000 changes, each a new state | TableUtil (RbxUtil): Copy(t, true), then changed | 259681.6 µs | sum 1000, first state untouched: true
 == on Roblox, a Luau execution task
 scoreboard of 1,000 | by hand: loops and table.sort | 162.7 µs | 9903, p210, p1000
-scoreboard of 1,000 | Rivet: `for`, `push`, `table.sort` | 166.2 µs | 9903, p210, p1000
+scoreboard of 1,000 | Anvil: `for`, `push`, `table.sort` | 166.2 µs | 9903, p210, p1000
 scoreboard of 1,000 | sift 0.0.11: Array.filter, map, sort, slice, reduce, findWhere, reverse | 190.4 µs | 9903, p210, p1000
 scoreboard of 1,000 | llama 1.1.1: List.filter, map, sort, slice, reduce, findWhere, reverse | 193.5 µs | 9903, p210, p1000
 scoreboard of 1,000 | Freeze 0.1.4: List.filter, map, sort, take, reduce, find, reverse | 186.9 µs | 9903, p210, p1000
@@ -143,7 +143,7 @@ scoreboard of 1,000 | rust-classes 0.13.0: Vec, iter, filter, map, take, fold, f
 scoreboard of 1,000 | libopen-sortingby 1.0.0: sortingBy for the sort; the rest by hand | 1087.0 µs | 9903, p210, p1000
 queue, 10,000 in and out | by hand: table.insert, table.remove(q, 1) | 1911.4 µs | 50005000
 queue, 10,000 in and out | by hand: a list with a head index | 750.6 µs | 50005000
-queue, 10,000 in and out | Rivet: `push`, `remove(1)` | 2027.0 µs | 50005000
+queue, 10,000 in and out | Anvil: `push`, `remove(1)` | 2027.0 µs | 50005000
 queue, 10,000 in and out | stacks-and-queues 1.0.5: Queue, push, pop | 2682.6 µs | 50005000
 queue, 10,000 in and out | linked-lists 1.0.4: DoublyLinkedList, pushToTail, popHeadValue | 2993.2 µs | 50005000
 queue, 10,000 in and out | linked-lists 1.0.4: SinglyLinkedList, pushToTail, popHeadValue | 2202.0 µs | 50005000
@@ -152,7 +152,7 @@ queue, 10,000 in and out | better-queue 0.1.1: enqueue, dequeue | 1978.8 µs | 5
 queue, 10,000 in and out | datastructures 1.0.12 (Xuleos): Queue, Push, Pop | 1688.2 µs | 50005000
 queue, 10,000 in and out | collections 0.1.0 (PRMS-magnet): Ring of 1,100, Push, Pop | 909.7 µs | 50005000 | numbers in a buffer, its default
 heap, 10,000 out and in | by hand: a binary heap in a list | 3437.6 µs | 140097134
-heap, 10,000 out and in | Rivet: the same heap, in Rivet | 3571.1 µs | 140097134
+heap, 10,000 out and in | Anvil: the same heap, in Anvil | 3571.1 µs | 140097134
 heap, 10,000 out and in | heap 1.0.0 (noahwillcrow): Heap.min, push, pop | 12421.5 µs | 140097134
 heap, 10,000 out and in | priorityqueue 3.1.0: MinHeapPriorityQueue, enqueue, dequeue | stops: TaskScript:4285: attempt to index nil with 'index'
 heap, 10,000 out and in | minheap 0.1.1: push(key, priority), pop | 17731.0 µs | 140097134 | a key for each entry, its priority beside it
@@ -161,14 +161,14 @@ heap, 10,000 out and in | datastructures 1.0.12 (Xuleos): MinPriorityQueue, Inse
 heap, 10,000 out and in | data-structures 1.1.0 (howmanysmall): MinPriorityQueue, insert, popElement | 9560.0 µs | 140097134
 heap, 10,000 out and in | collections 0.1.0 (PRMS-magnet): MinHeap, Push(key, value), Pop | 5377.4 µs | 140097134
 set of 10,000 with repeats | by hand: { [id] = true } and a count | 178.6 µs | 9995 hits, 2000 ids
-set of 10,000 with repeats | Rivet: `Set[int]`, `add`, `has`, `len` | 173.9 µs | 9995 hits, 2000 ids | Rivet's answer is hits + ids, split here
+set of 10,000 with repeats | Anvil: `Set[int]`, `add`, `has`, `len` | 173.9 µs | 9995 hits, 2000 ids | Anvil's answer is hits + ids, split here
 set of 10,000 with repeats | sift 0.0.11: Set.fromArray, has, count | 333.5 µs | 9995 hits, 2000 ids
 set of 10,000 with repeats | llama 1.1.1: Set.fromList, has; count by hand | 1565.1 µs | 9995 hits, 2000 ids
 set of 10,000 with repeats | phantom 0.7.0: Set.fromArray, has; count by hand | 489.3 µs | 9995 hits, 2000 ids
 set of 10,000 with repeats | distinct-array 1.1.0: create, has, push | 733.5 µs | 9995 hits, 2000 ids
 set of 10,000 with repeats | collections 0.1.0 (PRMS-magnet): SparseSet, Add, Has, Count | 611.3 µs | 9995 hits, 2000 ids | whole numbers only
 state of 1,000, 1,000 changes in place | by hand: changed in place | 56.8 µs | sum 1000
-state of 1,000, 1,000 changes in place | Rivet: a struct in a map, changed in place | 60.5 µs | sum 1000
+state of 1,000, 1,000 changes in place | Anvil: a struct in a map, changed in place | 60.5 µs | sum 1000
 state of 1,000, 1,000 changes, each a new state | by hand: table.clone and a new entry | 1648.1 µs | sum 1000, first state untouched: true
 state of 1,000, 1,000 changes, each a new state | sift 0.0.11: Dictionary.update | 1742.1 µs | sum 1000, first state untouched: true
 state of 1,000, 1,000 changes, each a new state | llama 1.1.1: Dictionary.update | 2202.9 µs | sum 1000, first state untouched: true

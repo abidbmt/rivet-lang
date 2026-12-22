@@ -6,7 +6,7 @@
 Runs a Luau execution task on the test place (tools/roblox-test-place.json) that
 writes one line of each kind, print, warn, LogService:Info and Warn with a
 context, and a Logger's Warn, then reads the task's log in Open Cloud's
-STRUCTURED view, as `rivet errors` reads a live server's, and prints each line's
+STRUCTURED view, as `anvil errors` reads a live server's, and prints each line's
 fields. Only the probe's own text is printed: ids and times are left out.
 Nothing is saved to the place.
 """

@@ -1,40 +1,40 @@
-type-errors.rivet:10:9: error[values]: `Kind` needs `size`
+type-errors.av:10:9: error[values]: `Kind` needs `size`
   10 | let k = Kind(value: 1)
      |         ^^^^^^^^^^^^^^
-type-errors.rivet:11:33: error[no-member]: `Kind` has no field `colour`
+type-errors.av:11:33: error[no-member]: `Kind` has no field `colour`
   11 | let j = Kind(value: 1, size: 2, colour: 3)
      |                                 ^^^^^^
-type-errors.rivet:12:9: error[no-member]: `Kind` has no field `sise`
+type-errors.av:12:9: error[no-member]: `Kind` has no field `sise`
   12 | print(k.sise)
      |         ^^^^
     help: did you mean `size`?
-type-errors.rivet:13:14: error[numbers]: expected int, and this is number
+type-errors.av:13:14: error[numbers]: expected int, and this is number
   13 | print(double(2.5))
      |              ^^^
     help: an int has no fraction: `2` or `3`
-type-errors.rivet:15:1: error[read-only]: `n` is a `let`, which never changes
+type-errors.av:15:1: error[read-only]: `n` is a `let`, which never changes
   15 | n = 6
      | ^
     help: declare it with `var n` to change it
-type-errors.rivet:16:13: error[flow]: an `if` that gives a value needs an `else`
+type-errors.av:16:13: error[flow]: an `if` that gives a value needs an `else`
   16 | let label = if n > 3 { "big" }
      |             ^^^^^^^^^^^^^^^^^^
-type-errors.rivet:17:18: error[wrong-type]: expected int, and this is nil
+type-errors.av:17:18: error[wrong-type]: expected int, and this is nil
   17 | let wrong: int = nil
      |                  ^^^
-type-errors.rivet:18:1: error[flow]: `return` is for functions and handlers; this is the top level
+type-errors.av:18:1: error[flow]: `return` is for functions and handlers; this is the top level
   18 | return
      | ^^^^^^
-type-errors.rivet:19:1: error[flow]: `break` needs a loop around it
+type-errors.av:19:1: error[flow]: `break` needs a loop around it
   19 | break
      | ^^^^^
-type-errors.rivet:21:18: error[numbers]: expected int, and this is number
+type-errors.av:21:18: error[numbers]: expected int, and this is number
   21 | let whole: int = half
      |                  ^^^^
     help: a number may have a fraction: make it whole with `math.round(half)`, `math.floor` or `math.ceil`
-type-errors.rivet:22:14: error[wrong-type]: expected int, and this is string
+type-errors.av:22:14: error[wrong-type]: expected int, and this is string
   22 | print(double("two"))
      |              ^^^^^
-type-errors.rivet:25:5: error[flow]: `give` gives back int, but its last line gives no value
+type-errors.av:25:5: error[flow]: `give` gives back int, but its last line gives no value
   25 |     print("no value")
      |     ^^^^^^^^^^^^^^^^^

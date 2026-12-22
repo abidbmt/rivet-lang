@@ -20,7 +20,7 @@ python3 tools/catch-up.py --no-test
 
 say "Luau and bison"
 eval "$(sh tools/build-luau.sh)"
-export RIVET_LUAU
+export ANVIL_LUAU
 if ! command -v bison > /dev/null; then
   if [ "$(id -u)" = 0 ]; then apt-get install -y -q bison > /dev/null || { apt-get update -q > /dev/null && apt-get install -y -q bison > /dev/null; }
   else sudo apt-get install -y -q bison > /dev/null || { sudo apt-get update -q > /dev/null && sudo apt-get install -y -q bison > /dev/null; }
@@ -43,7 +43,7 @@ cargo test -q
 say "Every example's tests, off Roblox"
 cd "$root"
 for p in examples/*/; do
-  if grep -qs '^test(' "$p"*.rivet; then
+  if grep -qs '^test(' "$p"*.av; then
     cargo run -q --manifest-path compiler/Cargo.toml -- test "$p"
   fi
 done
@@ -54,15 +54,15 @@ for p in examples/*/; do
 done
 cargo run -q --manifest-path compiler/Cargo.toml -- place examples/hello --archive > /dev/null
 
-say "Each starting point's workflow, as GitHub runs it, with this rivet"
+say "Each starting point's workflow, as GitHub runs it, with this anvil"
 cargo build -q --manifest-path compiler/Cargo.toml
 bin=$(mktemp -d)
-cp compiler/target/debug/rivet "$bin/"
+cp compiler/target/debug/anvil "$bin/"
 for s in starters/*/; do
   start=$(basename "$s")
   game="$(mktemp -d)/$start"
-  "$bin/rivet" new "$game" "$start" > /dev/null
-  python3 tools/run-workflow.py "$game" --rivet "$bin" > "$game.log" 2>&1 || { cat "$game.log"; exit 1; }
+  "$bin/anvil" new "$game" "$start" > /dev/null
+  python3 tools/run-workflow.py "$game" --anvil "$bin" > "$game.log" 2>&1 || { cat "$game.log"; exit 1; }
   tail -1 "$game.log"
 done
 
@@ -76,7 +76,7 @@ if [ "$editors" = yes ]; then
   nvim=${NVIM:-$(command -v nvim || true)}
   if [ -z "$nvim" ]; then
     # Neovim's newest release, fetched again each day.
-    dir="$HOME/.cache/rivet-nvim/stable-$(date -u +%F)"
+    dir="$HOME/.cache/anvil-nvim/stable-$(date -u +%F)"
     if [ ! -x "$dir/nvim-linux-x86_64/bin/nvim" ]; then
       mkdir -p "$dir"
       curl -fsSL "https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz" | tar xz -C "$dir"

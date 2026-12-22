@@ -1,12 +1,12 @@
 # Luau's limits and native code: every tool in the collection for pains 9 and 37
 
-Read on 2026-12-14. Pain 9: "Hard limits: about 200 locals and 255 registers per function, so big functions stop compiling." Pain 37: "Native code is opted into script by script, and runs only on servers, Android and Studio." No project in the collection is for either ([census.md](census.md), "No project answers"). Their rivals are the tools that write or check Luau, where a limit shows or a native mark is written. For pain 9, four ran on seven shapes of code beside Roblox itself: Luau by hand checked by luau-lsp 1.71.0, roblox-ts 3.0.0, Alloy and Rivet. jest-roblox-cli, vela-rbxts and the game BrickBlast were read. For pain 37, one game's work ran with each way of asking for native code, through Luau 0.750's native code generator. blink, zap, NetRay-Compile, Penumbra, roblox-ts, rbx-tsx, Alloy, darklua and instar were read for what they write or keep. In the ranking pain 9 is 31st of 40 but 11th for games, 0.9% of their bug fixes; pain 37 is 37th, with 0.0% ([ranking.md](pains/ranking.md)).
+Read on 2026-12-14. Pain 9: "Hard limits: about 200 locals and 255 registers per function, so big functions stop compiling." Pain 37: "Native code is opted into script by script, and runs only on servers, Android and Studio." No project in the collection is for either ([census.md](census.md), "No project answers"). Their rivals are the tools that write or check Luau, where a limit shows or a native mark is written. For pain 9, four ran on seven shapes of code beside Roblox itself: Luau by hand checked by luau-lsp 1.71.0, roblox-ts 3.0.0, Alloy and Anvil. jest-roblox-cli, vela-rbxts and the game BrickBlast were read. For pain 37, one game's work ran with each way of asking for native code, through Luau 0.750's native code generator. blink, zap, NetRay-Compile, Penumbra, roblox-ts, rbx-tsx, Alloy, darklua and instar were read for what they write or keep. In the ranking pain 9 is 31st of 40 but 11th for games, 0.9% of their bug fixes; pain 37 is 37th, with 0.0% ([ranking.md](pains/ranking.md)).
 
 The answer first:
 
-- **Only Alloy stops every shape past Luau's limits before the game runs. roblox-ts and Rivet stop none, and luau-lsp stops the two its parser and type checker trip on.** Of seven shapes, Roblox refuses five when the script loads (A to E) and runs two (F and G). Rivet, 250 locals in one function:
+- **Only Alloy stops every shape past Luau's limits before the game runs. roblox-ts and Anvil stop none, and luau-lsp stops the two its parser and type checker trip on.** Of seven shapes, Roblox refuses five when the script loads (A to E) and runs two (F and G). Anvil, 250 locals in one function:
 
-  ```rivet
+  ```anvil
   fn big(n: int) -> int {
       let v0 = n + 0
       let v1 = n + 1
@@ -16,7 +16,7 @@ The answer first:
   }
   ```
 
-  `rivet build` says nothing. Luau 0.750, on the Luau it wrote:
+  `anvil build` says nothing. Luau 0.750, on the Luau it wrote:
 
   ```
   line 205: CompileError: Out of local registers when trying to allocate v199: exceeded limit 200
@@ -29,7 +29,7 @@ The answer first:
   ```
 
 - **Alloy also stops two shapes that Roblox runs.** It compiles its output with Luau 0.709 at -O0, where every local counts ([lib.rs#L812-L822][alloy-check], [Cargo.lock#L354-L355][alloy-lock]). Since Luau 0.743, live on Roblox from 2026-11-24, a local stops counting after its last use, and a local that holds a constant does not count ([platform/luau.md](../platform/luau.md), "0.741, 0.743"). Shape F, 250 locals each read once right after, and shape G, 250 top-level constants, compile and run on Roblox. Alloy stops both: `F.server.aly:400:3 ... out of local registers when trying to allocate v199`.
-- **Rivet's own answer, 180 top-level names, keeps the locals in bounds and then runs out of registers.** In shape A Rivet keeps 179 names as locals and puts 71 in `rivet_top` ([decisions.md](../decisions.md), "Past 180 top-level names"). The sum of the 250 then fails: `line 256: Out of registers when trying to allocate 1 registers: exceeded limit 255`. A long `a + b + c` holds about one register a term until it ends: Luau 0.750 compiles a sum of at most 127 locals, and of at most 252 table fields ([bench/limits-around.out](bench/limits-around.out)).
+- **Anvil's own answer, 180 top-level names, keeps the locals in bounds and then runs out of registers.** In shape An Anvil keeps 179 names as locals and puts 71 in `anvil_top` ([decisions.md](../decisions.md), "Past 180 top-level names"). The sum of the 250 then fails: `line 256: Out of registers when trying to allocate 1 registers: exceeded limit 255`. A long `a + b + c` holds about one register a term until it ends: Luau 0.750 compiles a sum of at most 127 locals, and of at most 252 table fields ([bench/limits-around.out](bench/limits-around.out)).
 - **All five, written around the limits, compile on Roblox and print what the code as written means.** Locals past 180 go in a table. A long sum is added into one local in the order written, so the float comes out the same. A closure reads the outer locals past 180 through a table. 300 parts are joined 100 at a time. 1,000 branches split in two under one `if n < 500`. Each printed what the same sum, in the same order, prints in Python, off Roblox and on it. Shape A, written around:
 
   ```luau
@@ -48,15 +48,15 @@ The answer first:
   ```
 
 - **Native code: `--!native` on a whole script, as blink, zap, NetRay-Compile and Penumbra write into every file they make, built 38 times the native code of one `@native` on the step, for the same speed.** 303 functions and 151,180 bytes, against one function and 4,010 bytes. The step took 0.381 and 0.340 ms a frame, against 1.012 as bytecode. Roblox caps the native code of a whole game; past the cap it compiles no more, and the rest runs as bytecode ([native-code-gen.md#L45-L50][docs-drawbacks], [#L110][docs-cap]).
-- **Rivet marks the step and nothing else, 4,759 bytes. Its native step is 11% behind the step by hand: 0.379 ms against 0.340.** The gap is the bounds checks on its first reads, `(px[i] or rivet_past_end(px, i))`.
-- **No tool in the collection decides where `@native` goes; Rivet does.** roblox-ts keeps a `//!native` at the top of a file as `--!native`, and has no form for one function. rbx-tsx passes a file's directives through. Alloy and darklua keep an `@native` where it was written. instar warns of an `@native` in a file with `--!native`, and of nothing else. Luau can compile hot functions to native code with no mark since 0.745, but Roblox has not turned it on ([platform/luau-coming.md](../platform/luau-coming.md)); off Roblox, `luau --codegen-lazy` promoted only this game's main chunk, and the step stayed bytecode at 0.976 ms.
-- **Reliability: the limits are tested in Alloy (1 test), in jest-roblox-cli's Luau compiler (6) and in Rivet (1 case).** vela-rbxts and BrickBlast guard their own files with counts of their own, after each came near the limit or crossed it.
+- **Anvil marks the step and nothing else, 4,759 bytes. Its native step is 11% behind the step by hand: 0.379 ms against 0.340.** The gap is the bounds checks on its first reads, `(px[i] or anvil_past_end(px, i))`.
+- **No tool in the collection decides where `@native` goes; Anvil does.** roblox-ts keeps a `//!native` at the top of a file as `--!native`, and has no form for one function. rbx-tsx passes a file's directives through. Alloy and darklua keep an `@native` where it was written. instar warns of an `@native` in a file with `--!native`, and of nothing else. Luau can compile hot functions to native code with no mark since 0.745, but Roblox has not turned it on ([platform/luau-coming.md](../platform/luau-coming.md)); off Roblox, `luau --codegen-lazy` promoted only this game's main chunk, and the step stayed bytecode at 0.976 ms.
+- **Reliability: the limits are tested in Alloy (1 test), in jest-roblox-cli's Luau compiler (6) and in Anvil (1 case).** vela-rbxts and BrickBlast guard their own files with counts of their own, after each came near the limit or crossed it.
 
 ## Pain 9: seven shapes
 
-How it was measured. Each shape is written as each language writes it: Luau by hand, roblox-ts, Alloy and Rivet. Each tool's own check runs first: `luau-lsp analyze` for Luau, `rbxtsc`, `alloy flux`, `rivet build`. Then the Luau each tool wrote goes through `luau-compile` 0.750 at -O1, the level Studio tests at ([platform/luau.md](../platform/luau.md)). The Luau by hand ran on Roblox too, each shape as a Luau execution task on the test place, where nothing is saved: Roblox gave the same message at the same line as `luau-compile` for all seven. Every tool ran with no network. The driver is [bench/limits.py](bench/limits.py); the results are in [bench/limits.out](bench/limits.out).
+How it was measured. Each shape is written as each language writes it: Luau by hand, roblox-ts, Alloy and Anvil. Each tool's own check runs first: `luau-lsp analyze` for Luau, `rbxtsc`, `alloy flux`, `anvil build`. Then the Luau each tool wrote goes through `luau-compile` 0.750 at -O1, the level Studio tests at ([platform/luau.md](../platform/luau.md)). The Luau by hand ran on Roblox too, each shape as a Luau execution task on the test place, where nothing is saved: Roblox gave the same message at the same line as `luau-compile` for all seven. Every tool ran with no network. The driver is [bench/limits.py](bench/limits.py); the results are in [bench/limits.out](bench/limits.out).
 
-| Shape | Roblox | Luau by hand: luau-lsp | roblox-ts: `rbxtsc` | Alloy: `alloy flux` | Rivet: `rivet build` |
+| Shape | Roblox | Luau by hand: luau-lsp | roblox-ts: `rbxtsc` | Alloy: `alloy flux` | Anvil: `anvil build` |
 |---|---|---|---|---|---|
 | A. 250 top-level locals, each read at the end | refuses: out of local registers, `v200` | nothing | nothing | stops it | nothing; its Luau is refused: out of registers, 255 |
 | B. 250 locals in one function, each read at the end | refuses: out of local registers, `v199` | nothing | nothing | stops it | nothing; refused |
@@ -66,7 +66,7 @@ How it was measured. Each shape is written as each language writes it: Luau by h
 | F. 250 locals in one function, each read once, right after | runs | nothing | nothing | stops it | nothing; runs |
 | G. 250 top-level locals that hold constants | runs | nothing | nothing | stops it | nothing; runs |
 
-Every Luau the tools wrote failed or compiled as the Luau by hand did, at -O1 and at -O2. The seven checks and builds took 7.2 s with luau-lsp, 18.8 s with `rbxtsc`, 1.8 s with Alloy and 0.19 s with Rivet. Alloy's message names its own line and says what to do; it writes no Luau for a module it stops.
+Every Luau the tools wrote failed or compiled as the Luau by hand did, at -O1 and at -O2. The seven checks and builds took 7.2 s with luau-lsp, 18.8 s with `rbxtsc`, 1.8 s with Alloy and 0.19 s with Anvil. Alloy's message names its own line and says what to do; it writes no Luau for a module it stops.
 
 The limits themselves are constants of Luau's bytecode builder, the same in 0.750: 255 registers, 200 upvalues, 200 locals ([BytecodeBuilder.h#L13-L15][luau-limits]), and a parser depth of 1,000 ([Parser.cpp#L17][luau-depth]). Where each falls on real code, at -O1 ([bench/limits-around.out](bench/limits-around.out)):
 
@@ -111,8 +111,8 @@ How it was measured. The work: 300 setup functions that each run once, a step th
 | none | Luau by hand, roblox-ts and Alloy unless asked | 0 | 0 | | 1.012 ms | 0.034 ms |
 | `--!native` on the script | blink, zap, NetRay-Compile and Penumbra, in every file; roblox-ts for `//!native` | 303 of 303 | 151,180 bytes | 4.95 ms | 0.381 ms | 0.058 ms |
 | `@native` on the step | Luau or Alloy by hand; darklua keeps it | 1 | 4,010 bytes | 0.32 ms | 0.340 ms | 0.036 ms |
-| Rivet's own | Rivet | 1 | 4,759 bytes | 0.34 ms | 0.379 ms | 0.104 ms |
-| none, Rivet's Luau | | 0 | 0 | | 1.083 ms | 0.112 ms |
+| Anvil's own | Anvil | 1 | 4,759 bytes | 0.34 ms | 0.379 ms | 0.104 ms |
+| none, Anvil's Luau | | 0 | 0 | | 1.083 ms | 0.112 ms |
 | none, Luau's own promotion (`luau --codegen-lazy`) | not on Roblox | the main chunk only | | 2.07 ms | 0.976 ms | |
 
 Every form printed the same check, 8990602. The price lookup builds a string a call and took 1.0 to 1.4 ms in every form: native code did not speed it up.
@@ -132,7 +132,7 @@ What each tool writes or keeps:
 | Alloy (`3e4db56`) | `@native` where it is written | [native.out](bench/native.out): `@native local function step(xs: { number })` |
 | darklua (seaofvoices `83a3a9d`) | `@native` kept through its rewrites; its `remove_attribute` rule removes every attribute unless told which | [token_based.rs#L2709-L2714][darklua], [remove_attribute.md#L16-L18][darklua-remove] |
 | instar (`45bc679`) | a warning for `@native` in a file with `--!native` | [layout.rs#L272-L284][instar] |
-| Rivet | `@native` on each function with a loop, the functions called in it, and every-frame handlers | [luau.rs](../compiler/src/luau.rs#L1606-L1611), [decisions.md](../decisions.md) |
+| Anvil | `@native` on each function with a loop, the functions called in it, and every-frame handlers | [luau.rs](../compiler/src/luau.rs#L1606-L1611), [decisions.md](../decisions.md) |
 
 ## Reliability
 
@@ -153,11 +153,11 @@ From `scripts/reliability.py --any-language`, at the commit read. luau-lsp is no
 | [instar-luau/instar](https://github.com/instar-luau/instar) | Rust | 30,231 | 11 | MIT | 2026-12-08 | 478 | 3 | 15 of 478 | no |  |
 | [yoelthewhale/brickblast-roblox](https://github.com/yoelthewhale/brickblast-roblox) | Luau | 23,039 | 15 files | None | 2026-08-24 | 211 | 3 | 13 of 168 | yes |  |
 
-Tests on the limits: Alloy 1, 210 locals in one function ([emit.rs#L483-L497][alloy-test]); jest-roblox-cli's compiler 6; Rivet 1, [tests/cases/many-names.rivet](../tests/cases/many-names.rivet), 211 top-level names; vela-rbxts 1 budget in its harness; the other tools none. Tests on native marks: Rivet's case tests hold the Luau with its `@native`s, 35 files; darklua has 24 snapshots of attributes written back; instar's lint has none. BrickBlast's guard is CI, not a test: it fails the build when a file grows past its budget.
+Tests on the limits: Alloy 1, 210 locals in one function ([emit.rs#L483-L497][alloy-test]); jest-roblox-cli's compiler 6; Anvil 1, [tests/cases/many-names.av](../tests/cases/many-names.av), 211 top-level names; vela-rbxts 1 budget in its harness; the other tools none. Tests on native marks: Anvil's case tests hold the Luau with its `@native`s, 35 files; darklua has 24 snapshots of attributes written back; instar's lint has none. BrickBlast's guard is CI, not a test: it fails the build when a file grows past its budget.
 
 ## So
 
-1. **Rivet writes around Luau's limits, since Rivet code never names a register.** The five shapes, as measured above: a function's locals past 180 go in one table, as the top level's do now; a closure reads outer locals past 180 through a table; a sum or a joined string past 64 terms is built in pieces, in the order written, so a float comes out the same; a `match` past 900 arms splits in halves. Rivet code does not change. The Luau of shape B, before and after:
+1. **Anvil writes around Luau's limits, since Anvil code never names a register.** The five shapes, as measured above: a function's locals past 180 go in one table, as the top level's do now; a closure reads outer locals past 180 through a table; a sum or a joined string past 64 terms is built in pieces, in the order written, so a float comes out the same; a `match` past 900 arms splits in halves. Anvil code does not change. The Luau of shape B, before and after:
 
    ```luau
    local v199: number = n + 199
@@ -165,8 +165,8 @@ Tests on the limits: Alloy 1, 210 locals in one function ([emit.rs#L483-L497][al
    ```
 
    ```luau
-   local rivet_fn = {}
-   rivet_fn.v199 = n + 199
+   local anvil_fn = {}
+   anvil_fn.v199 = n + 199
    ```
 
    And the sum of shape A:
@@ -182,10 +182,10 @@ Tests on the limits: Alloy 1, 210 locals in one function ([emit.rs#L483-L497][al
    ```
 
    A case test for each shape, which `cargo test` already compiles at -O0 and -O1.
-2. **Count as Roblox counts, not as Alloy does.** Luau 0.750 at -O1 frees a local after its last use and gives a constant no register. Alloy's -O0 count refuses shapes F and G, which Roblox runs; Rivet already writes both, and both run.
-3. **Keep `@native` on single functions, never `--!native` on a script.** The whole script built 38 times the native code for the same step, against a cap Roblox sets for the whole game. No rival decides where the marks go; Rivet does already.
-4. **Close the native step's 11%: the bounds checks on `px` and `vx`.** That is step 12's work, on its own benchmarks. On PC, Mac and iOS clients, which run bytecode, Rivet's step is 7% behind by hand (1.083 ms against 1.012).
-5. **Count a read in a loop as many when choosing what spills.** The spill picks the top-level names read least in the text, so the step, read once in a loop, went into `rivet_top`. At -O2 Luau inlines only local functions ([platform/luau.md](../platform/luau.md)); what the table costs the step was not measured here.
+2. **Count as Roblox counts, not as Alloy does.** Luau 0.750 at -O1 frees a local after its last use and gives a constant no register. Alloy's -O0 count refuses shapes F and G, which Roblox runs; Anvil already writes both, and both run.
+3. **Keep `@native` on single functions, never `--!native` on a script.** The whole script built 38 times the native code for the same step, against a cap Roblox sets for the whole game. No rival decides where the marks go; Anvil does already.
+4. **Close the native step's 11%: the bounds checks on `px` and `vx`.** That is step 12's work, on its own benchmarks. On PC, Mac and iOS clients, which run bytecode, Anvil's step is 7% behind by hand (1.083 ms against 1.012).
+5. **Count a read in a loop as many when choosing what spills.** The spill picks the top-level names read least in the text, so the step, read once in a loop, went into `anvil_top`. At -O2 Luau inlines only local functions ([platform/luau.md](../platform/luau.md)); what the table costs the step was not measured here.
 
 [alloy-check]: https://github.com/alloy-luau/alloy/blob/3e4db567de5d85ca7a237647ac369c215ed29459/crates/alloy/src/lib.rs#L812-L822
 [alloy-lock]: https://github.com/alloy-luau/alloy/blob/3e4db567de5d85ca7a237647ac369c215ed29459/Cargo.lock#L354-L355

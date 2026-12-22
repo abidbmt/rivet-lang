@@ -1,23 +1,23 @@
-//! The line map: for each line of written Luau, the Rivet line it came from.
+//! The line map: for each line of written Luau, the Anvil line it came from.
 //!
 //! Written beside each Luau module as `<module>.luau.map`, a small JSON file:
 //!
 //! ```json
-//! {"version":1,"source":"main.rivet","lines":[0,1,3,0]}
+//! {"version":1,"source":"main.av","lines":[0,1,3,0]}
 //! ```
 //!
-//! `lines[i]` is the Rivet line of Luau line `i + 1`, and 0 where a Luau line
-//! comes from no Rivet line, such as the header. Tools that read Luau errors,
-//! from the Luau command line or from Roblox, use it to name the Rivet line.
+//! `lines[i]` is the Anvil line of Luau line `i + 1`, and 0 where a Luau line
+//! comes from no Anvil line, such as the header. Tools that read Luau errors,
+//! from the Luau command line or from Roblox, use it to name the Anvil line.
 //!
 //! A project of several files counts lines through all of them, in the order
 //! they run, and names where each file starts:
 //!
 //! ```json
-//! {"version":1,"source":"main.rivet","files":[["look.rivet",0],["main.rivet",12]],"lines":[0,13]}
+//! {"version":1,"source":"main.av","files":[["look.av",0],["main.av",12]],"lines":[0,13]}
 //! ```
 //!
-//! Line 13 is then `main.rivet:1`: the file's name and the line less the
+//! Line 13 is then `main.av:1`: the file's name and the line less the
 //! lines before it.
 
 use crate::source::SourceFile;
@@ -58,13 +58,13 @@ impl LineMap {
         }
     }
 
-    pub fn push(&mut self, rivet_line: u32) {
-        self.lines.push(rivet_line);
+    pub fn push(&mut self, anvil_line: u32) {
+        self.lines.push(anvil_line);
     }
 
-    /// The Rivet line for a 1-based Luau line. A Luau line that comes from no
-    /// Rivet line gives the nearest Rivet line above it.
-    pub fn rivet_line(&self, luau_line: u32) -> Option<u32> {
+    /// The Anvil line for a 1-based Luau line. A Luau line that comes from no
+    /// Anvil line gives the nearest Anvil line above it.
+    pub fn anvil_line(&self, luau_line: u32) -> Option<u32> {
         let i = (luau_line as usize).checked_sub(1)?;
         self.lines
             .get(..=i.min(self.lines.len().checked_sub(1)?))?
@@ -120,9 +120,9 @@ impl LineMap {
         Ok(map)
     }
 
-    /// Rewrites every `<chunk>:<luau line>` in `text` as `<source>:<rivet line>`.
+    /// Rewrites every `<chunk>:<luau line>` in `text` as `<source>:<anvil line>`.
     /// `chunk` is the name Luau gave the module, such as `build/luau/main.luau`
-    /// off Roblox or `ServerScriptService.Rivet.main` on it.
+    /// off Roblox or `ServerScriptService.Anvil.main` on it.
     pub fn translate(&self, text: &str, chunk: &str) -> String {
         // Luau on Windows ends lines with `\r\n`, and names a file with `/`
         // where Windows wrote `\`.
@@ -141,19 +141,19 @@ impl LineMap {
             match after[..digits]
                 .parse::<u32>()
                 .ok()
-                .and_then(|n| self.rivet_line(n))
+                .and_then(|n| self.anvil_line(n))
             {
                 Some(line) => {
                     out.push_str(&self.place(line));
                     rest = &after[digits..];
                 }
-                // A line of Rivet's own Luau, such as a helper at the top.
+                // A line of Anvil's own Luau, such as a helper at the top.
                 None if digits > 0
                     && after[..digits]
                         .parse::<usize>()
                         .is_ok_and(|n| n >= 1 && n <= self.lines.len()) =>
                 {
-                    out.push_str("Rivet's own Luau");
+                    out.push_str("Anvil's own Luau");
                     rest = &after[digits..];
                 }
                 None => {

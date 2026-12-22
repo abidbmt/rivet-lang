@@ -95,34 +95,34 @@ if __standin then
 	}
 end
 
-rivet_bench.client_side = false -- RunService:IsClient() while true; the bench sets it
-rivet_bench.typing = false -- a TextBox has focus: input reaches UserInputService processed
-rivet_bench.made = {} -- every stand-in InputContext, InputAction and InputBinding, in order
-rivet_bench.cas_buttons = 0 -- touch buttons ContextActionService was asked to make
+anvil_bench.client_side = false -- RunService:IsClient() while true; the bench sets it
+anvil_bench.typing = false -- a TextBox has focus: input reaches UserInputService processed
+anvil_bench.made = {} -- every stand-in InputContext, InputAction and InputBinding, in order
+anvil_bench.cas_buttons = 0 -- touch buttons ContextActionService was asked to make
 
-local rivet_bench_input_signal = rivet_bench_signal
-local rivet_bench_base_typeof = typeof
-local rivet_bench_base_new = Instance.new
-local rivet_bench_base_game = game
+local anvil_bench_input_signal = anvil_bench_signal
+local anvil_bench_base_typeof = typeof
+local anvil_bench_base_new = Instance.new
+local anvil_bench_base_game = game
 
 -- Whether a value is one of the stand-in's objects (`type` says userdata for them off Roblox).
-local function rivet_bench_fake(v: any): boolean
+local function anvil_bench_fake(v: any): boolean
 	local ok, children = pcall(rawget, v, "__children")
 	return ok and children ~= nil
 end
 
 -- A stand-in object: a table with fields, whose events are made when first asked for.
-local rivet_bench_input_meta = { __type = "Instance" }
-local rivet_bench_input_methods = {}
-rivet_bench_input_meta.__index = function(self, key)
-	local m = rivet_bench_input_methods[key]
+local anvil_bench_input_meta = { __type = "Instance" }
+local anvil_bench_input_methods = {}
+anvil_bench_input_meta.__index = function(self, key)
+	local m = anvil_bench_input_methods[key]
 	if m then
 		return m
 	end
 	local events = rawget(self, "__events")
 	if events and events[key] ~= nil then
 		if events[key] == true then
-			events[key] = rivet_bench_input_signal()
+			events[key] = anvil_bench_input_signal()
 		end
 		return events[key]
 	end
@@ -137,21 +137,21 @@ rivet_bench_input_meta.__index = function(self, key)
 	error(`{key} is not a valid member of {rawget(self, "ClassName")} (the stand-in's)`, 2)
 end
 -- Any change to an input action, context or binding: the keys' index is made again on the next press.
-local rivet_bench_ias_dirty = true
-rivet_bench_input_meta.__newindex = function(self, key, value)
+local anvil_bench_ias_dirty = true
+anvil_bench_input_meta.__newindex = function(self, key, value)
 	if string.sub(rawget(self, "ClassName"), 1, 5) == "Input" then
-		rivet_bench_ias_dirty = true
+		anvil_bench_ias_dirty = true
 	end
 	if key == "Parent" then
 		local old = rawget(self, "__parent")
-		if old ~= nil and rivet_bench_fake(old) then
+		if old ~= nil and anvil_bench_fake(old) then
 			local i = table.find(rawget(old, "__children"), self)
 			if i then
 				table.remove(rawget(old, "__children"), i)
 			end
 		end
 		rawset(self, "__parent", value)
-		if value ~= nil and rivet_bench_fake(value) then
+		if value ~= nil and anvil_bench_fake(value) then
 			table.insert(rawget(value, "__children"), self)
 			local added = rawget(value, "__events").ChildAdded
 			if type(added) == "table" then
@@ -173,12 +173,12 @@ rivet_bench_input_meta.__newindex = function(self, key, value)
 		end
 	end
 end
-rivet_bench_input_meta.__tostring = function(self)
+anvil_bench_input_meta.__tostring = function(self)
 	return self.Name
 end
 -- Fields live in __props, so that a change can fire its signal. A field not set reads as nil
 -- where `lenient` (the screens' objects, whose many fields a game only writes), else it is an error.
-local function rivet_bench_input_object(class: string, props: { [string]: any }, events: { string }, lenient: boolean?)
+local function anvil_bench_input_object(class: string, props: { [string]: any }, events: { string }, lenient: boolean?)
 	local object = {
 		ClassName = class,
 		__props = props,
@@ -190,7 +190,7 @@ local function rivet_bench_input_object(class: string, props: { [string]: any },
 	for _, e in events do
 		object.__events[e] = true
 	end
-	local meta = table.clone(rivet_bench_input_meta)
+	local meta = table.clone(anvil_bench_input_meta)
 	local index = meta.__index
 	meta.__index = function(self, key)
 		local v = props[key]
@@ -200,7 +200,7 @@ local function rivet_bench_input_object(class: string, props: { [string]: any },
 		if key == "Parent" then
 			return rawget(self, "__parent")
 		end
-		if lenient and rivet_bench_input_methods[key] == nil and rawget(self, "__events")[key] == nil then
+		if lenient and anvil_bench_input_methods[key] == nil and rawget(self, "__events")[key] == nil then
 			for _, child in rawget(self, "__children") do
 				if child.Name == key then
 					return child
@@ -214,29 +214,29 @@ local function rivet_bench_input_object(class: string, props: { [string]: any },
 	return setmetatable(object, meta)
 end
 -- The classes a stand-in object is, besides its own.
-local rivet_bench_input_kinds = {
+local anvil_bench_input_kinds = {
 	GuiObject = { Frame = true, TextLabel = true, TextButton = true, TextBox = true, ImageLabel = true, ImageButton = true,
 		ScrollingFrame = true, CanvasGroup = true, ViewportFrame = true, InputActionLabel = true },
 	GuiButton = { TextButton = true, ImageButton = true },
 	LayerCollector = { ScreenGui = true, BillboardGui = true, SurfaceGui = true },
 	BasePlayerGui = { PlayerGui = true },
 }
-function rivet_bench_input_methods.IsA(self, class: string)
+function anvil_bench_input_methods.IsA(self, class: string)
 	local own = self.ClassName
 	if class == own or class == "Instance" then
 		return true
 	elseif class == "GuiBase2d" then
-		return rivet_bench_input_kinds.GuiObject[own] == true or rivet_bench_input_kinds.LayerCollector[own] == true
+		return anvil_bench_input_kinds.GuiObject[own] == true or anvil_bench_input_kinds.LayerCollector[own] == true
 	elseif class == "UIComponent" or class == "UIBase" then
 		return string.sub(own, 1, 2) == "UI"
 	end
-	local kind = rivet_bench_input_kinds[class]
+	local kind = anvil_bench_input_kinds[class]
 	return kind ~= nil and kind[own] == true
 end
-function rivet_bench_input_methods.GetChildren(self)
+function anvil_bench_input_methods.GetChildren(self)
 	return table.clone(rawget(self, "__children"))
 end
-function rivet_bench_input_methods.GetDescendants(self)
+function anvil_bench_input_methods.GetDescendants(self)
 	local out = {}
 	local function walk(o)
 		for _, c in rawget(o, "__children") or {} do
@@ -247,7 +247,7 @@ function rivet_bench_input_methods.GetDescendants(self)
 	walk(self)
 	return out
 end
-function rivet_bench_input_methods.FindFirstChild(self, name: string)
+function anvil_bench_input_methods.FindFirstChild(self, name: string)
 	for _, child in rawget(self, "__children") do
 		if child.Name == name then
 			return child
@@ -255,8 +255,8 @@ function rivet_bench_input_methods.FindFirstChild(self, name: string)
 	end
 	return nil
 end
-rivet_bench_input_methods.WaitForChild = rivet_bench_input_methods.FindFirstChild
-function rivet_bench_input_methods.FindFirstChildOfClass(self, class: string)
+anvil_bench_input_methods.WaitForChild = anvil_bench_input_methods.FindFirstChild
+function anvil_bench_input_methods.FindFirstChildOfClass(self, class: string)
 	for _, child in rawget(self, "__children") do
 		if child.ClassName == class then
 			return child
@@ -264,13 +264,13 @@ function rivet_bench_input_methods.FindFirstChildOfClass(self, class: string)
 	end
 	return nil
 end
-rivet_bench_input_methods.FindFirstChildWhichIsA = rivet_bench_input_methods.FindFirstChildOfClass
-function rivet_bench_input_methods.GetPropertyChangedSignal(self, key: string)
+anvil_bench_input_methods.FindFirstChildWhichIsA = anvil_bench_input_methods.FindFirstChildOfClass
+function anvil_bench_input_methods.GetPropertyChangedSignal(self, key: string)
 	local changed = rawget(self, "__changed")
-	changed[key] = changed[key] or rivet_bench_input_signal()
+	changed[key] = changed[key] or anvil_bench_input_signal()
 	return changed[key]
 end
-function rivet_bench_input_methods.Destroy(self)
+function anvil_bench_input_methods.Destroy(self)
 	local events = rawget(self, "__events")
 	if type(events.Destroying) == "table" then
 		events.Destroying:Fire()
@@ -281,42 +281,42 @@ function rivet_bench_input_methods.Destroy(self)
 	self.Parent = nil
 	rawset(self, "__destroyed", true)
 end
-function rivet_bench_input_methods.ClearAllChildren(self)
+function anvil_bench_input_methods.ClearAllChildren(self)
 	for _, child in table.clone(rawget(self, "__children")) do
 		child:Destroy()
 	end
 end
-function rivet_bench_input_methods.GetAttribute(self, name: string)
+function anvil_bench_input_methods.GetAttribute(self, name: string)
 	local attrs = rawget(self, "__attrs")
 	return attrs and attrs[name]
 end
-function rivet_bench_input_methods.SetAttribute(self, name: string, value: any)
+function anvil_bench_input_methods.SetAttribute(self, name: string, value: any)
 	local attrs = rawget(self, "__attrs") or {}
 	rawset(self, "__attrs", attrs)
 	attrs[name] = value
 end
-function rivet_bench_input_methods.GetAttributes(self)
+function anvil_bench_input_methods.GetAttributes(self)
 	return table.clone(rawget(self, "__attrs") or {})
 end
-function rivet_bench_input_methods.GetAttributeChangedSignal(self, name: string)
-	return rivet_bench_input_methods.GetPropertyChangedSignal(self, "@" .. name)
+function anvil_bench_input_methods.GetAttributeChangedSignal(self, name: string)
+	return anvil_bench_input_methods.GetPropertyChangedSignal(self, "@" .. name)
 end
-function rivet_bench_input_methods.IsDescendantOf(self, other)
+function anvil_bench_input_methods.IsDescendantOf(self, other)
 	local p = rawget(self, "__parent")
 	while p ~= nil do
 		if p == other then
 			return true
 		end
-		p = if rivet_bench_fake(p) then rawget(p, "__parent") else nil
+		p = if anvil_bench_fake(p) then rawget(p, "__parent") else nil
 	end
 	return false
 end
-function rivet_bench_input_methods.GetFullName(self)
+function anvil_bench_input_methods.GetFullName(self)
 	return self.Name
 end
-function rivet_bench_input_methods.FindFirstAncestorOfClass(self, class: string)
+function anvil_bench_input_methods.FindFirstAncestorOfClass(self, class: string)
 	local p = rawget(self, "__parent")
-	while p ~= nil and rivet_bench_fake(p) do
+	while p ~= nil and anvil_bench_fake(p) do
 		if p.ClassName == class then
 			return p
 		end
@@ -324,48 +324,48 @@ function rivet_bench_input_methods.FindFirstAncestorOfClass(self, class: string)
 	end
 	return nil
 end
-rivet_bench_input_methods.FindFirstAncestorWhichIsA = rivet_bench_input_methods.FindFirstAncestorOfClass
+anvil_bench_input_methods.FindFirstAncestorWhichIsA = anvil_bench_input_methods.FindFirstAncestorOfClass
 
 -- An InputObject, as UserInputService hands it to handlers.
-local rivet_bench_io_meta = { __type = "InputObject" }
-rivet_bench_io_meta.__index = {
+local anvil_bench_io_meta = { __type = "InputObject" }
+anvil_bench_io_meta.__index = {
 	IsModifierKeyDown = function()
 		return false
 	end,
 }
-local function rivet_bench_input_io(key: EnumItem?, kind: EnumItem, state: EnumItem)
+local function anvil_bench_input_io(key: EnumItem?, kind: EnumItem, state: EnumItem)
 	return setmetatable({
 		KeyCode = key or Enum.KeyCode.Unknown,
 		UserInputType = kind,
 		UserInputState = state,
 		Position = Vector3.new(0, 0, 0),
 		Delta = Vector3.new(0, 0, 0),
-	}, rivet_bench_io_meta)
+	}, anvil_bench_io_meta)
 end
 
 local function typeof(value: any): string
-	if rivet_bench_typeof(value) == "table" then
+	if anvil_bench_typeof(value) == "table" then
 		local meta = getmetatable(value)
-		if meta == rivet_bench_io_meta then
+		if meta == anvil_bench_io_meta then
 			return "InputObject"
 		elseif type(meta) == "table" and rawget(meta, "__type") == "Instance" and rawget(value, "__props") then
 			return "Instance"
 		end
 	end
-	return rivet_bench_base_typeof(value)
+	return anvil_bench_base_typeof(value)
 end
 
 -- Roblox's own objects are userdata, and the stand-in's are tables. A library that walks tables
 -- would walk into them (Inputter deep-copies its triggers, buttons too), so `type` says userdata
 -- for them, on Roblox as off it: a function call more for every library alike.
-local rivet_bench_base_type = type
+local anvil_bench_base_type = type
 local function type(value: any): string
-	local kind = rivet_bench_base_type(value)
+	local kind = anvil_bench_base_type(value)
 	if kind == "table" then
 		local meta = getmetatable(value)
-		if meta == rivet_bench_io_meta then
+		if meta == anvil_bench_io_meta then
 			return "userdata"
-		elseif rivet_bench_base_type(meta) == "table" and rawget(meta, "__type") == "Instance" and rawget(value, "__props") then
+		elseif anvil_bench_base_type(meta) == "table" and rawget(meta, "__type") == "Instance" and rawget(value, "__props") then
 			return "userdata"
 		end
 	end
@@ -373,13 +373,13 @@ local function type(value: any): string
 end
 
 -- What device a key belongs to, and the InputObject's UserInputType for it.
-local rivet_bench_mouse_keys = {
+local anvil_bench_mouse_keys = {
 	MouseLeftButton = "MouseButton1",
 	MouseRightButton = "MouseButton2",
 	MouseMiddleButton = "MouseButton3",
 }
-local function rivet_bench_kind_of(key: EnumItem): (EnumItem, string)
-	local mouse = rivet_bench_mouse_keys[key.Name]
+local function anvil_bench_kind_of(key: EnumItem): (EnumItem, string)
+	local mouse = anvil_bench_mouse_keys[key.Name]
 	if mouse then
 		return Enum.UserInputType[mouse], "KeyboardAndMouse"
 	elseif string.match(key.Name, "^Button") or string.match(key.Name, "^DPad") or string.match(key.Name, "^Thumbstick") then
@@ -389,7 +389,7 @@ local function rivet_bench_kind_of(key: EnumItem): (EnumItem, string)
 end
 
 -- UserInputService: its events fire when the bench presses; what it reports follows the presses.
-local rivet_bench_uis_events = {}
+local anvil_bench_uis_events = {}
 for _, e in
 	{
 		"InputBegan", "InputEnded", "InputChanged", "LastInputTypeChanged", "TouchStarted", "TouchEnded", "TouchMoved",
@@ -399,11 +399,11 @@ for _, e in
 		"DeviceGravityChanged", "DeviceRotationChanged",
 	}
 do
-	rivet_bench_uis_events[e] = rivet_bench_input_signal()
+	anvil_bench_uis_events[e] = anvil_bench_input_signal()
 end
-local rivet_bench_uis_changed = {}
-local rivet_bench_down = {} -- [KeyCode or UserInputType] = true while held
-local rivet_bench_uis = {
+local anvil_bench_uis_changed = {}
+local anvil_bench_down = {} -- [KeyCode or UserInputType] = true while held
+local anvil_bench_uis = {
 	ClassName = "UserInputService",
 	Name = "UserInputService",
 	KeyboardEnabled = true,
@@ -421,85 +421,85 @@ local rivet_bench_uis = {
 	PreferredInput = Enum.PreferredInput.KeyboardAndMouse,
 	__last = Enum.UserInputType.MouseMovement,
 }
-setmetatable(rivet_bench_uis, {
+setmetatable(anvil_bench_uis, {
 	__type = "Instance",
 	__index = function(_, key)
-		local e = rivet_bench_uis_events[key]
+		local e = anvil_bench_uis_events[key]
 		if e then
 			return e
 		end
 		error(`{key} is not a valid member of UserInputService (the stand-in's)`, 2)
 	end,
 })
-function rivet_bench_uis.GetLastInputType()
-	return rivet_bench_uis.__last
+function anvil_bench_uis.GetLastInputType()
+	return anvil_bench_uis.__last
 end
-function rivet_bench_uis.IsKeyDown(_, key)
-	return rivet_bench_down[key] == true
+function anvil_bench_uis.IsKeyDown(_, key)
+	return anvil_bench_down[key] == true
 end
-function rivet_bench_uis.IsMouseButtonPressed(_, kind)
-	return rivet_bench_down[kind] == true
+function anvil_bench_uis.IsMouseButtonPressed(_, kind)
+	return anvil_bench_down[kind] == true
 end
-function rivet_bench_uis.IsGamepadButtonDown(_, _gamepad, key)
-	return rivet_bench_down[key] == true
+function anvil_bench_uis.IsGamepadButtonDown(_, _gamepad, key)
+	return anvil_bench_down[key] == true
 end
-function rivet_bench_uis.GetKeysPressed()
+function anvil_bench_uis.GetKeysPressed()
 	local out = {}
-	for key in rivet_bench_down do
+	for key in anvil_bench_down do
 		if key.EnumType == Enum.KeyCode then
-			table.insert(out, rivet_bench_input_io(key, Enum.UserInputType.Keyboard, Enum.UserInputState.Begin))
+			table.insert(out, anvil_bench_input_io(key, Enum.UserInputType.Keyboard, Enum.UserInputState.Begin))
 		end
 	end
 	return out
 end
-function rivet_bench_uis.GetMouseButtonsPressed()
+function anvil_bench_uis.GetMouseButtonsPressed()
 	return {}
 end
-function rivet_bench_uis.GetMouseLocation()
+function anvil_bench_uis.GetMouseLocation()
 	return Vector2.new(0, 0)
 end
-function rivet_bench_uis.GetMouseDelta()
+function anvil_bench_uis.GetMouseDelta()
 	return Vector2.new(0, 0)
 end
-function rivet_bench_uis.GetConnectedGamepads()
+function anvil_bench_uis.GetConnectedGamepads()
 	return { Enum.UserInputType.Gamepad1 }
 end
-function rivet_bench_uis.GetNavigationGamepads()
+function anvil_bench_uis.GetNavigationGamepads()
 	return { Enum.UserInputType.Gamepad1 }
 end
-function rivet_bench_uis.GetGamepadConnected(_, gamepad)
+function anvil_bench_uis.GetGamepadConnected(_, gamepad)
 	return gamepad == Enum.UserInputType.Gamepad1
 end
-function rivet_bench_uis.GetGamepadState()
+function anvil_bench_uis.GetGamepadState()
 	return {}
 end
-function rivet_bench_uis.GetSupportedGamepadKeyCodes()
+function anvil_bench_uis.GetSupportedGamepadKeyCodes()
 	return {}
 end
-function rivet_bench_uis.GetFocusedTextBox()
+function anvil_bench_uis.GetFocusedTextBox()
 	return nil
 end
-function rivet_bench_uis.GetStringForKeyCode(_, key)
+function anvil_bench_uis.GetStringForKeyCode(_, key)
 	return if #key.Name == 1 then key.Name else ""
 end
-function rivet_bench_uis.GetImageForKeyCode()
+function anvil_bench_uis.GetImageForKeyCode()
 	return ""
 end
-function rivet_bench_uis.GetPropertyChangedSignal(_, key)
-	rivet_bench_uis_changed[key] = rivet_bench_uis_changed[key] or rivet_bench_input_signal()
-	return rivet_bench_uis_changed[key]
+function anvil_bench_uis.GetPropertyChangedSignal(_, key)
+	anvil_bench_uis_changed[key] = anvil_bench_uis_changed[key] or anvil_bench_input_signal()
+	return anvil_bench_uis_changed[key]
 end
 
 -- The device in hand changes with the input: LastInputType at once, PreferredInput with it.
-local function rivet_bench_use(kind: EnumItem, device: string)
-	if rivet_bench_uis.__last ~= kind then
-		rivet_bench_uis.__last = kind
-		rivet_bench_uis_events.LastInputTypeChanged:Fire(kind)
+local function anvil_bench_use(kind: EnumItem, device: string)
+	if anvil_bench_uis.__last ~= kind then
+		anvil_bench_uis.__last = kind
+		anvil_bench_uis_events.LastInputTypeChanged:Fire(kind)
 	end
 	local preferred = Enum.PreferredInput[device]
-	if rivet_bench_uis.PreferredInput ~= preferred then
-		rivet_bench_uis.PreferredInput = preferred
-		local s = rivet_bench_uis_changed.PreferredInput
+	if anvil_bench_uis.PreferredInput ~= preferred then
+		anvil_bench_uis.PreferredInput = preferred
+		local s = anvil_bench_uis_changed.PreferredInput
 		if s then
 			s:Fire()
 		end
@@ -508,46 +508,46 @@ end
 
 -- ContextActionService: bound actions as a stack, a higher priority first, the newest first
 -- among equals; a handler that returns anything but Pass sinks the input (Roblox's docs).
-local rivet_bench_cas_bound = {}
-local rivet_bench_cas_order = 0
-local rivet_bench_cas = setmetatable({
+local anvil_bench_cas_bound = {}
+local anvil_bench_cas_order = 0
+local anvil_bench_cas = setmetatable({
 	ClassName = "ContextActionService",
 	Name = "ContextActionService",
-	LocalToolEquipped = rivet_bench_input_signal(),
-	LocalToolUnequipped = rivet_bench_input_signal(),
+	LocalToolEquipped = anvil_bench_input_signal(),
+	LocalToolUnequipped = anvil_bench_input_signal(),
 }, { __type = "Instance" })
-local function rivet_bench_cas_bind(name, f, touch, priority, ...)
-	rivet_bench_cas_order += 1
-	rivet_bench_cas_bound[name] = { f = f, priority = priority, order = rivet_bench_cas_order, inputs = { ... } }
+local function anvil_bench_cas_bind(name, f, touch, priority, ...)
+	anvil_bench_cas_order += 1
+	anvil_bench_cas_bound[name] = { f = f, priority = priority, order = anvil_bench_cas_order, inputs = { ... } }
 	if touch then
-		rivet_bench.cas_buttons += 1
+		anvil_bench.cas_buttons += 1
 	end
 end
-function rivet_bench_cas.BindAction(_, name, f, touch, ...)
-	rivet_bench_cas_bind(name, f, touch, Enum.ContextActionPriority.Default.Value, ...)
+function anvil_bench_cas.BindAction(_, name, f, touch, ...)
+	anvil_bench_cas_bind(name, f, touch, Enum.ContextActionPriority.Default.Value, ...)
 end
-function rivet_bench_cas.BindActionAtPriority(_, name, f, touch, priority, ...)
-	rivet_bench_cas_bind(name, f, touch, priority, ...)
+function anvil_bench_cas.BindActionAtPriority(_, name, f, touch, priority, ...)
+	anvil_bench_cas_bind(name, f, touch, priority, ...)
 end
-function rivet_bench_cas.UnbindAction(_, name)
-	rivet_bench_cas_bound[name] = nil
+function anvil_bench_cas.UnbindAction(_, name)
+	anvil_bench_cas_bound[name] = nil
 end
-function rivet_bench_cas.UnbindAllActions()
-	table.clear(rivet_bench_cas_bound)
+function anvil_bench_cas.UnbindAllActions()
+	table.clear(anvil_bench_cas_bound)
 end
-function rivet_bench_cas.GetButton()
+function anvil_bench_cas.GetButton()
 	return nil
 end
-function rivet_bench_cas.GetBoundActionInfo(_, name)
-	return rivet_bench_cas_bound[name] and {} or nil
+function anvil_bench_cas.GetBoundActionInfo(_, name)
+	return anvil_bench_cas_bound[name] and {} or nil
 end
-function rivet_bench_cas.SetTitle() end
-function rivet_bench_cas.SetDescription() end
-function rivet_bench_cas.SetImage() end
-function rivet_bench_cas.SetPosition() end
-local function rivet_bench_cas_dispatch(io)
+function anvil_bench_cas.SetTitle() end
+function anvil_bench_cas.SetDescription() end
+function anvil_bench_cas.SetImage() end
+function anvil_bench_cas.SetPosition() end
+local function anvil_bench_cas_dispatch(io)
 	local list = {}
-	for name, b in rivet_bench_cas_bound do
+	for name, b in anvil_bench_cas_bound do
 		for _, input in b.inputs do
 			if input == io.KeyCode or input == io.UserInputType then
 				table.insert(list, { name, b })
@@ -569,15 +569,15 @@ local function rivet_bench_cas_dispatch(io)
 end
 
 -- A screen's object: the fields a library reads before it sets them, at Roblox's defaults.
-local rivet_bench_gui_events = { "InputBegan", "InputEnded", "InputChanged", "MouseEnter", "MouseLeave", "SelectionGained",
+local anvil_bench_gui_events = { "InputBegan", "InputEnded", "InputChanged", "MouseEnter", "MouseLeave", "SelectionGained",
 	"SelectionLost", "Activated", "MouseButton1Down", "MouseButton1Up", "MouseButton1Click", "MouseButton2Click" }
-local rivet_bench_gui_text = { TextLabel = "Label", TextButton = "Button", TextBox = "" }
-local function rivet_bench_gui_new(class: string)
+local anvil_bench_gui_text = { TextLabel = "Label", TextButton = "Button", TextBox = "" }
+local function anvil_bench_gui_new(class: string)
 	local props: { [string]: any } = {}
 	local events = {}
-	if rivet_bench_input_kinds.GuiObject[class] then
+	if anvil_bench_input_kinds.GuiObject[class] then
 		props.Visible = true
-		props.Active = rivet_bench_input_kinds.GuiButton[class] == true
+		props.Active = anvil_bench_input_kinds.GuiButton[class] == true
 		props.Interactable = true
 		props.Size = UDim2.new(0, 100, 0, 100)
 		props.Position = UDim2.new(0, 0, 0, 0)
@@ -587,29 +587,29 @@ local function rivet_bench_gui_new(class: string)
 		props.BackgroundTransparency = 0
 		props.LayoutOrder = 0
 		props.ZIndex = 1
-		props.Text = rivet_bench_gui_text[class]
-		events = rivet_bench_gui_events
-	elseif rivet_bench_input_kinds.LayerCollector[class] then
+		props.Text = anvil_bench_gui_text[class]
+		events = anvil_bench_gui_events
+	elseif anvil_bench_input_kinds.LayerCollector[class] then
 		props.Enabled = true
 		props.ResetOnSpawn = true
 		props.AbsoluteSize = Vector2.new(1920, 1080)
 	end
-	return rivet_bench_input_object(class, props, events, true)
+	return anvil_bench_input_object(class, props, events, true)
 end
-local rivet_bench_gui_classes = { ScreenGui = true, BillboardGui = true, SurfaceGui = true, PlayerGui = true }
-for class in rivet_bench_input_kinds.GuiObject do
-	rivet_bench_gui_classes[class] = class ~= "InputActionLabel"
+local anvil_bench_gui_classes = { ScreenGui = true, BillboardGui = true, SurfaceGui = true, PlayerGui = true }
+for class in anvil_bench_input_kinds.GuiObject do
+	anvil_bench_gui_classes[class] = class ~= "InputActionLabel"
 end
 
 -- Roblox's input actions.
-local rivet_bench_contexts = {}
-local function rivet_bench_ias_new(class: string)
+local anvil_bench_contexts = {}
+local function anvil_bench_ias_new(class: string)
 	local object
 	if class == "InputContext" then
-		object = rivet_bench_input_object(class, { Enabled = true, Priority = 1000, Sink = false }, {})
-		table.insert(rivet_bench_contexts, object)
+		object = anvil_bench_input_object(class, { Enabled = true, Priority = 1000, Sink = false }, {})
+		table.insert(anvil_bench_contexts, object)
 	elseif class == "InputAction" then
-		object = rivet_bench_input_object(class, {
+		object = anvil_bench_input_object(class, {
 			Enabled = true,
 			Type = Enum.InputActionType.Bool,
 			DisplayName = "",
@@ -619,7 +619,7 @@ local function rivet_bench_ias_new(class: string)
 	elseif class == "InputBinding" then
 		-- UIButton and UIModifier: nil until set
 		local none = Enum.KeyCode.None
-		object = rivet_bench_input_object(class, {
+		object = anvil_bench_input_object(class, {
 			Type = Enum.InputBindingType.Automatic,
 			KeyCode = none,
 			PrimaryModifier = none,
@@ -643,12 +643,12 @@ local function rivet_bench_ias_new(class: string)
 			DisplayImage = Content.none,
 		}, {}, true)
 	else -- InputActionLabel
-		object = rivet_bench_gui_new(class)
+		object = anvil_bench_gui_new(class)
 	end
-	table.insert(rivet_bench.made, object)
+	table.insert(anvil_bench.made, object)
 	return object
 end
-local function rivet_bench_ias_rest(action)
+local function anvil_bench_ias_rest(action)
 	local kind = action.Type
 	if kind == Enum.InputActionType.Bool then
 		return false
@@ -660,7 +660,7 @@ local function rivet_bench_ias_rest(action)
 	return Vector2.new(0, 0)
 end
 -- An action moves to a new state: its handlers run deferred, as Roblox's do.
-local function rivet_bench_ias_set(action, value)
+local function anvil_bench_ias_set(action, value)
 	if rawget(action, "__state") == value then
 		return
 	end
@@ -677,31 +677,31 @@ local function rivet_bench_ias_set(action, value)
 		end
 	end
 end
-function rivet_bench_input_methods.GetState(self)
+function anvil_bench_input_methods.GetState(self)
 	local state = rawget(self, "__state")
 	if state == false and self.Type ~= Enum.InputActionType.Bool then
-		return rivet_bench_ias_rest(self)
+		return anvil_bench_ias_rest(self)
 	end
 	return state
 end
-function rivet_bench_input_methods.Fire(self, value)
+function anvil_bench_input_methods.Fire(self, value)
 	if self.ClassName == "InputBinding" then
 		local action = rawget(self, "__parent")
 		if action and action.Enabled then
-			rivet_bench_ias_set(action, value)
+			anvil_bench_ias_set(action, value)
 		end
 	else
-		rivet_bench_ias_set(self, value)
+		anvil_bench_ias_set(self, value)
 	end
 end
 -- A key goes down or up: every binding of it in an enabled context changes its action, a context
 -- with a higher Priority first; a context with Sink keeps the keys it binds from lower ones.
 -- The enabled contexts, a higher Priority first, each with the actions each key and button of
 -- theirs drives: made again after any change to the input actions.
-local rivet_bench_ias_index = {}
-local function rivet_bench_ias_build()
+local anvil_bench_ias_index = {}
+local function anvil_bench_ias_build()
 	local list = {}
-	for _, c in rivet_bench_contexts do
+	for _, c in anvil_bench_contexts do
 		if not rawget(c, "__destroyed") and c.Enabled then
 			local keys, buttons = {}, {}
 			for _, action in rawget(c, "__children") do
@@ -728,19 +728,19 @@ local function rivet_bench_ias_build()
 	table.sort(list, function(a, b)
 		return a.priority > b.priority
 	end)
-	rivet_bench_ias_index = list
-	rivet_bench_ias_dirty = false
+	anvil_bench_ias_index = list
+	anvil_bench_ias_dirty = false
 end
-local function rivet_bench_ias_key(key: EnumItem, button: any, down: boolean)
-	if rivet_bench_ias_dirty then
-		rivet_bench_ias_build()
+local function anvil_bench_ias_key(key: EnumItem, button: any, down: boolean)
+	if anvil_bench_ias_dirty then
+		anvil_bench_ias_build()
 	end
-	for _, c in rivet_bench_ias_index do
+	for _, c in anvil_bench_ias_index do
 		local actions = if button ~= nil then c.buttons[button] else c.keys[key]
 		if actions then
 			for _, action in actions do
 				if action.Type == Enum.InputActionType.Bool then
-					rivet_bench_ias_set(action, down)
+					anvil_bench_ias_set(action, down)
 				end
 			end
 			if c.sink then
@@ -751,7 +751,7 @@ local function rivet_bench_ias_key(key: EnumItem, button: any, down: boolean)
 end
 
 -- GuiService and HapticService, as a game on a computer has them.
-local rivet_bench_gui_service = setmetatable({
+local anvil_bench_gui_service = setmetatable({
 	ClassName = "GuiService",
 	Name = "GuiService",
 	AutoSelectGuiEnabled = true,
@@ -759,8 +759,8 @@ local rivet_bench_gui_service = setmetatable({
 	SelectedObject = nil,
 	MenuIsOpen = false,
 	TouchControlsEnabled = true,
-	MenuOpened = rivet_bench_input_signal(),
-	MenuClosed = rivet_bench_input_signal(),
+	MenuOpened = anvil_bench_input_signal(),
+	MenuClosed = anvil_bench_input_signal(),
 	GetGuiInset = function()
 		return Vector2.new(0, 58), Vector2.new(0, 0)
 	end,
@@ -768,10 +768,10 @@ local rivet_bench_gui_service = setmetatable({
 		return false
 	end,
 	GetPropertyChangedSignal = function()
-		return rivet_bench_input_signal()
+		return anvil_bench_input_signal()
 	end,
 }, { __type = "Instance" })
-local rivet_bench_haptics = setmetatable({
+local anvil_bench_haptics = setmetatable({
 	ClassName = "HapticService",
 	Name = "HapticService",
 	IsVibrationSupported = function()
@@ -787,78 +787,78 @@ local rivet_bench_haptics = setmetatable({
 }, { __type = "Instance" })
 
 -- RunService: a client's frame events besides the players stand-in's Heartbeat, fired by the bench.
-local rivet_bench_render = {}
-local rivet_bench_frame_events = {
-	RenderStepped = rivet_bench_input_signal(),
-	PreRender = rivet_bench_input_signal(),
-	PreAnimation = rivet_bench_input_signal(),
-	PreSimulation = rivet_bench_input_signal(),
-	PostSimulation = rivet_bench_input_signal(),
-	Stepped = rivet_bench_input_signal(),
+local anvil_bench_render = {}
+local anvil_bench_frame_events = {
+	RenderStepped = anvil_bench_input_signal(),
+	PreRender = anvil_bench_input_signal(),
+	PreAnimation = anvil_bench_input_signal(),
+	PreSimulation = anvil_bench_input_signal(),
+	PostSimulation = anvil_bench_input_signal(),
+	Stepped = anvil_bench_input_signal(),
 }
-local rivet_bench_input_run = setmetatable({
+local anvil_bench_input_run = setmetatable({
 	BindToRenderStep = function(_, name, priority, f)
-		rivet_bench_render[name] = { priority = priority, f = f }
+		anvil_bench_render[name] = { priority = priority, f = f }
 	end,
 	UnbindFromRenderStep = function(_, name)
-		rivet_bench_render[name] = nil
+		anvil_bench_render[name] = nil
 	end,
 	IsClient = function()
-		return rivet_bench.client_side
+		return anvil_bench.client_side
 	end,
 	IsServer = function()
-		return not rivet_bench.client_side
+		return not anvil_bench.client_side
 	end,
 }, {
 	__index = function(_, key)
-		return rivet_bench_frame_events[key] or rivet_bench_run_service[key]
+		return anvil_bench_frame_events[key] or anvil_bench_run_service[key]
 	end,
 })
 
 -- A clock the bench can move on: os.clock, plus the seconds the bench has let pass, so that a
 -- server's limit of so many calls a second sees time go by between rounds of presses.
-local rivet_bench_skipped = 0
-local rivet_bench_os = os
+local anvil_bench_skipped = 0
+local anvil_bench_os = os
 local os = setmetatable({
 	clock = function()
-		return rivet_bench_os.clock() + rivet_bench_skipped
+		return anvil_bench_os.clock() + anvil_bench_skipped
 	end,
-}, { __index = rivet_bench_os })
-function rivet_bench.pass(seconds: number)
-	rivet_bench_skipped += seconds
+}, { __index = anvil_bench_os })
+function anvil_bench.pass(seconds: number)
+	anvil_bench_skipped += seconds
 end
 
 -- One player, whose client this is, with a PlayerGui of the stand-in's.
-local rivet_bench_player_gui = nil -- made with the screens' objects, below
-function rivet_bench_player_methods.FindFirstChild(p, name)
+local anvil_bench_player_gui = nil -- made with the screens' objects, below
+function anvil_bench_player_methods.FindFirstChild(p, name)
 	return rawget(p, name)
 end
-function rivet_bench_player_methods.WaitForChild(p, name)
+function anvil_bench_player_methods.WaitForChild(p, name)
 	return rawget(p, name) or error(`the stand-in player has no {name}`)
 end
-function rivet_bench_player_methods.FindFirstChildOfClass(p, class)
+function anvil_bench_player_methods.FindFirstChildOfClass(p, class)
 	return if class == "PlayerGui" then rawget(p, "PlayerGui") else nil
 end
-function rivet_bench_player_methods.GetMouse()
+function anvil_bench_player_methods.GetMouse()
 	return { Hit = CFrame.new(), X = 0, Y = 0, Icon = "" }
 end
-function rivet_bench_player_methods.GetAttribute() end
-function rivet_bench_player_methods.SetAttribute() end
-function rivet_bench_player_methods.GetPropertyChangedSignal()
-	return rivet_bench_input_signal()
+function anvil_bench_player_methods.GetAttribute() end
+function anvil_bench_player_methods.SetAttribute() end
+function anvil_bench_player_methods.GetPropertyChangedSignal()
+	return anvil_bench_input_signal()
 end
 
 local Instance = {
 	new = function(class: string, parent: any?)
 		local object
 		if class == "InputContext" or class == "InputAction" or class == "InputBinding" or class == "InputActionLabel" then
-			object = rivet_bench_ias_new(class)
-		elseif rivet_bench_gui_classes[class] or string.sub(class, 1, 2) == "UI" then
-			object = rivet_bench_gui_new(class)
+			object = anvil_bench_ias_new(class)
+		elseif anvil_bench_gui_classes[class] or string.sub(class, 1, 2) == "UI" then
+			object = anvil_bench_gui_new(class)
 		elseif class == "BindableEvent" then
 			-- Roblox runs its handlers deferred (input-ias.luau): on Roblox after the bench's
 			-- whole run, which never yields, so here they run in the bench's deferred queue.
-			object = rivet_bench_input_object(class, {}, { "Event" })
+			object = anvil_bench_input_object(class, {}, { "Event" })
 			rawset(object, "Fire", function(self, ...)
 				local args = table.pack(...)
 				task.defer(function()
@@ -866,10 +866,10 @@ local Instance = {
 				end)
 			end)
 		else
-			object = rivet_bench_base_new(class)
+			object = anvil_bench_base_new(class)
 			if class == "RemoteEvent" or class == "UnreliableRemoteEvent" then
 				function object.FireServer(self, ...)
-					rivet_bench.fire_server(self.Name, rivet_bench_players.LocalPlayer, ...)
+					anvil_bench.fire_server(self.Name, anvil_bench_players.LocalPlayer, ...)
 				end
 			end
 		end
@@ -883,17 +883,17 @@ local Instance = {
 local game = setmetatable({
 	GetService = function(_, name: string)
 		if name == "UserInputService" then
-			return rivet_bench_uis
+			return anvil_bench_uis
 		elseif name == "ContextActionService" then
-			return rivet_bench_cas
+			return anvil_bench_cas
 		elseif name == "GuiService" then
-			return rivet_bench_gui_service
+			return anvil_bench_gui_service
 		elseif name == "HapticService" then
-			return rivet_bench_haptics
+			return anvil_bench_haptics
 		elseif name == "RunService" then
-			return rivet_bench_input_run
+			return anvil_bench_input_run
 		end
-		return rivet_bench_base_game:GetService(name)
+		return anvil_bench_base_game:GetService(name)
 	end,
 	-- The player's client has loaded the game; a Luau execution task's server says it has not.
 	IsLoaded = function()
@@ -904,93 +904,93 @@ local game = setmetatable({
 		if key == "UserInputService" or key == "ContextActionService" or key == "GuiService" then
 			return game:GetService(key)
 		end
-		return rivet_bench_base_game[key]
+		return anvil_bench_base_game[key]
 	end,
 })
 
 -- The player whose client this is joins, with a PlayerGui, and is Players.LocalPlayer.
-function rivet_bench.local_player(name: string, id: number)
-	local player = rivet_bench.join(name, id)
-	rivet_bench_player_gui = rivet_bench_gui_new("PlayerGui")
-	rivet_bench_player_gui.Name = "PlayerGui"
-	rawset(player, "PlayerGui", rivet_bench_player_gui)
-	rivet_bench_players.LocalPlayer = player
+function anvil_bench.local_player(name: string, id: number)
+	local player = anvil_bench.join(name, id)
+	anvil_bench_player_gui = anvil_bench_gui_new("PlayerGui")
+	anvil_bench_player_gui.Name = "PlayerGui"
+	rawset(player, "PlayerGui", anvil_bench_player_gui)
+	anvil_bench_players.LocalPlayer = player
 	return player
 end
 
-local rivet_bench_live = {} -- [key or button] = the InputObject of a press not yet ended
+local anvil_bench_live = {} -- [key or button] = the InputObject of a press not yet ended
 
 -- A key or button goes down or up (a KeyCode: MouseLeftButton for the mouse's), as a player
 -- presses it: the device in hand follows it, UserInputService's event fires (processed while a
 -- TextBox has focus), then ContextActionService's bindings and the input actions get it, unless
 -- typing, since a TextBox takes the keys.
-function rivet_bench.key(key: EnumItem, down: boolean)
-	local kind, device = rivet_bench_kind_of(key)
-	rivet_bench_use(kind, device)
+function anvil_bench.key(key: EnumItem, down: boolean)
+	local kind, device = anvil_bench_kind_of(key)
+	anvil_bench_use(kind, device)
 	-- The same InputObject from the press to the release (Roblox's docs: "the same object persists
 	-- and is updated until the input ends"); a trigger pressed all the way reads 1 in Position.Z.
-	local io = rivet_bench_live[key]
+	local io = anvil_bench_live[key]
 	if io == nil then
-		io = rivet_bench_input_io(if rivet_bench_mouse_keys[key.Name] then Enum.KeyCode.Unknown else key, kind, Enum.UserInputState.Begin)
+		io = anvil_bench_input_io(if anvil_bench_mouse_keys[key.Name] then Enum.KeyCode.Unknown else key, kind, Enum.UserInputState.Begin)
 	end
-	rivet_bench_live[key] = if down then io else nil
+	anvil_bench_live[key] = if down then io else nil
 	io.UserInputState = if down then Enum.UserInputState.Begin else Enum.UserInputState.End
 	if key == Enum.KeyCode.ButtonR2 or key == Enum.KeyCode.ButtonL2 then
 		io.Position = Vector3.new(0, 0, if down then 1 else 0)
 	end
-	if rivet_bench_mouse_keys[key.Name] then
-		rivet_bench_down[kind] = if down then true else nil
+	if anvil_bench_mouse_keys[key.Name] then
+		anvil_bench_down[kind] = if down then true else nil
 	else
-		rivet_bench_down[key] = if down then true else nil
+		anvil_bench_down[key] = if down then true else nil
 	end
-	local processed = rivet_bench.typing
+	local processed = anvil_bench.typing
 	if down then
-		rivet_bench_uis_events.InputBegan:Fire(io, processed)
+		anvil_bench_uis_events.InputBegan:Fire(io, processed)
 	else
-		rivet_bench_uis_events.InputEnded:Fire(io, processed)
+		anvil_bench_uis_events.InputEnded:Fire(io, processed)
 	end
 	if not processed then
-		rivet_bench_cas_dispatch(io)
-		rivet_bench_ias_key(key, nil, down)
+		anvil_bench_cas_dispatch(io)
+		anvil_bench_ias_key(key, nil, down)
 	end
 end
 
 -- The player picks up another device without pressing anything yet.
-function rivet_bench.use_device(device: string)
+function anvil_bench.use_device(device: string)
 	local kind = if device == "Touch" then Enum.UserInputType.Touch elseif device == "Gamepad" then Enum.UserInputType.Gamepad1 else Enum.UserInputType.Keyboard
-	rivet_bench_use(kind, device)
+	anvil_bench_use(kind, device)
 end
 
 -- A finger goes down or up on a button (off Roblox only, where a button's events can be fired):
 -- the device in hand is touch; the button's events fire, then UserInputService's, processed, as a
 -- tap on a button is; then the input actions bound to the button.
-function rivet_bench.tap(button: any, down: boolean)
-	rivet_bench_use(Enum.UserInputType.Touch, "Touch")
-	local io = rivet_bench_live[button] or rivet_bench_input_io(nil, Enum.UserInputType.Touch, Enum.UserInputState.Begin)
-	rivet_bench_live[button] = if down then io else nil
+function anvil_bench.tap(button: any, down: boolean)
+	anvil_bench_use(Enum.UserInputType.Touch, "Touch")
+	local io = anvil_bench_live[button] or anvil_bench_input_io(nil, Enum.UserInputType.Touch, Enum.UserInputState.Begin)
+	anvil_bench_live[button] = if down then io else nil
 	io.UserInputState = if down then Enum.UserInputState.Begin else Enum.UserInputState.End
 	if down then
 		button.InputBegan:Fire(io)
 		button.MouseButton1Down:Fire(0, 0)
-		rivet_bench_uis_events.TouchStarted:Fire(io, true)
-		rivet_bench_uis_events.InputBegan:Fire(io, true)
+		anvil_bench_uis_events.TouchStarted:Fire(io, true)
+		anvil_bench_uis_events.InputBegan:Fire(io, true)
 	else
 		button.InputEnded:Fire(io)
 		button.MouseButton1Up:Fire(0, 0)
 		button.Activated:Fire(io, 1)
 		button.MouseButton1Click:Fire()
-		rivet_bench_uis_events.TouchEnded:Fire(io, true)
-		rivet_bench_uis_events.InputEnded:Fire(io, true)
+		anvil_bench_uis_events.TouchEnded:Fire(io, true)
+		anvil_bench_uis_events.InputEnded:Fire(io, true)
 	end
-	rivet_bench_ias_key(Enum.KeyCode.Unknown, button, down)
+	anvil_bench_ias_key(Enum.KeyCode.Unknown, button, down)
 end
 
 -- A client's frame: what is bound to render steps by priority, RenderStepped and PreRender, then
 -- the simulation's events and Heartbeat, then what was deferred.
-function rivet_bench.frame(dt: number?)
+function anvil_bench.frame(dt: number?)
 	local step = dt or 1 / 60
 	local bound = {}
-	for _, b in rivet_bench_render do
+	for _, b in anvil_bench_render do
 		table.insert(bound, b)
 	end
 	table.sort(bound, function(a, b)
@@ -999,12 +999,12 @@ function rivet_bench.frame(dt: number?)
 	for _, b in bound do
 		b.f(step)
 	end
-	rivet_bench_frame_events.RenderStepped:Fire(step)
-	rivet_bench_frame_events.PreRender:Fire(step)
-	rivet_bench_frame_events.PreAnimation:Fire(step)
-	rivet_bench_frame_events.PreSimulation:Fire(step)
-	rivet_bench_frame_events.Stepped:Fire(0, step)
-	rivet_bench_frame_events.PostSimulation:Fire(step)
-	rivet_bench.heartbeat(step)
-	rivet_bench.drain()
+	anvil_bench_frame_events.RenderStepped:Fire(step)
+	anvil_bench_frame_events.PreRender:Fire(step)
+	anvil_bench_frame_events.PreAnimation:Fire(step)
+	anvil_bench_frame_events.PreSimulation:Fire(step)
+	anvil_bench_frame_events.Stepped:Fire(0, step)
+	anvil_bench_frame_events.PostSimulation:Fire(step)
+	anvil_bench.heartbeat(step)
+	anvil_bench.drain()
 end

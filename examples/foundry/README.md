@@ -5,11 +5,11 @@ floor against waves of scrap automatons, with swords, a mace, a pistol and a rif
 holster, reload by hand and swing. Played in a headset, or with a keyboard and mouse, a gamepad or
 touch, the same game.
 
-## Its features, written before any Rivet
+## Its features, written before any Anvil
 
 From what the VR games in [research/large-games.md](../../research/large-games.md) do, and what
 their makers struggled with ([research/large-games/vr.md](../../research/large-games/vr.md), whose
-numbers are in brackets). The game isn't picked to fit Rivet's forms.
+numbers are in brackets). The game isn't picked to fit Anvil's forms.
 
 **The body**
 
@@ -114,29 +114,29 @@ floor, so every test plays them.
 
 Pains it removes (plan.md's list): 4 (the automaton's mind and the wave's stage are state machines),
 11 and 16 (every pose a client sends is checked and pulled back to its reach, with no code in the
-game), 14 and 15 (the held-item math in rules.rivet runs on the server and on each client, and a pose
+game), 14 and 15 (the held-item math in rules.av runs on the server and on each client, and a pose
 read on the wrong side is a compile error), 18 (a player's hands go with them, `until stay`).
 
 It brought `@track` and `@reach` for heads and hands, and `vr:` for a headset's buttons
 ([decision](../../decisions/2026-12-15-1520-heads-and-hands-are-input.md)).
 
-`rivet check` reads it in 0.05 s and `rivet build` writes it in 0.2 s (release build, the cloud
+`anvil check` reads it in 0.05 s and `anvil build` writes it in 0.2 s (release build, the cloud
 container, 15 December). A client sends its hands at most 20 times a second, and only while one
 moves.
 
-About 2,840 lines of Rivet, in twelve files:
+About 2,840 lines of Anvil, in twelve files:
 
 | File | What it holds |
 |---|---|
-| [rules.rivet](rules.rivet) | What can be held and how, the automatons, slots, blows, blocks, waves, and their 12 tests |
-| [look.rivet](look.rivet) | Colours, and what each weapon and automaton looks like |
-| [sounds.rivet](sounds.rivet) | The shots, the magazine, the swish, the hit, the clang and the wreck |
-| [body.rivet](body.rivet) | The input struct `Body`: head, hands and buttons; `Fighter` and the saved `Smith`; each hand's speed, the hands every other player sees, and the buzz in a controller |
-| [items.rivet](items.rivet) | The tag struct `Item`; taking, holding, holstering, throwing and flying; the pouch and the rack |
-| [guns.rivet](guns.rivet) | Firing, the magazine out and in, the slide, reloading without a headset |
-| [melee.rivet](melee.rivet) | A blade swept through what lies in its path, and the damage by its speed |
-| [foes.rivet](foes.rivet) | The automatons, their minds, blows and bolts; blocking and knocking back; a player going down |
-| [waves.rivet](waves.rivet) | The break, the wave and the loss, the `synced var stage` |
-| [hall.rivet](hall.rivet) | The foundry: walls, furnaces, the rack, the doors, the balcony |
-| [hands.rivet](hands.rivet) | Each client's own hands, ghosts and held things at the frame rate, the recoil, and the watch |
-| [main.rivet](main.rivet) | The start |
+| [rules.av](rules.av) | What can be held and how, the automatons, slots, blows, blocks, waves, and their 12 tests |
+| [look.av](look.av) | Colours, and what each weapon and automaton looks like |
+| [sounds.av](sounds.av) | The shots, the magazine, the swish, the hit, the clang and the wreck |
+| [body.av](body.av) | The input struct `Body`: head, hands and buttons; `Fighter` and the saved `Smith`; each hand's speed, the hands every other player sees, and the buzz in a controller |
+| [items.av](items.av) | The tag struct `Item`; taking, holding, holstering, throwing and flying; the pouch and the rack |
+| [guns.av](guns.av) | Firing, the magazine out and in, the slide, reloading without a headset |
+| [melee.av](melee.av) | A blade swept through what lies in its path, and the damage by its speed |
+| [foes.av](foes.av) | The automatons, their minds, blows and bolts; blocking and knocking back; a player going down |
+| [waves.av](waves.av) | The break, the wave and the loss, the `synced var stage` |
+| [hall.av](hall.av) | The foundry: walls, furnaces, the rack, the doors, the balcony |
+| [hands.av](hands.av) | Each client's own hands, ghosts and held things at the frame rate, the recoil, and the watch |
+| [main.av](main.av) | The start |

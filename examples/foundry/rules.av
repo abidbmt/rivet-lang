@@ -1,0 +1,508 @@
+use anvil.text.{count}
+
+-- What can be held: three blades, two guns, their magazines, and the scrap lying about.
+pub enum Kind {
+    Sword
+    Axe
+    Mace
+    Pistol
+    Rifle
+    PistolMag
+    RifleMag
+    Scrap
+
+    -- What the rack sells, in its order.
+    fn weapons() -> [Kind] {
+        [.Sword, .Axe, .Mace, .Pistol, .Rifle]
+    }
+
+    fn name(self) -> string {
+        match self {
+            Sword => "Sword"
+            Axe => "Axe"
+            Mace => "Mace"
+            Pistol => "Pistol"
+            Rifle => "Rifle"
+            PistolMag => "Pistol magazine"
+            RifleMag => "Rifle magazine"
+            Scrap => "Scrap"
+        }
+    }
+
+    fn price(self) -> int {
+        match self {
+            Sword | Pistol => 0
+            Axe => 60
+            Mace => 120
+            Rifle => 200
+            PistolMag | RifleMag | Scrap => 0
+        }
+    }
+
+    -- How far a heavy thing lags behind the hand: the share of the way it closes in a second.
+    fn weight(self) -> number {
+        match self {
+            Sword => 1
+            Axe => 1.6
+            Mace => 2.4
+            Pistol => 0.6
+            Rifle => 2
+            PistolMag | RifleMag => 0.2
+            Scrap => 1.5
+        }
+    }
+
+    fn is_blade(self) -> bool {
+        self == .Sword or self == .Axe or self == .Mace
+    }
+
+    fn is_gun(self) -> bool {
+        self == .Pistol or self == .Rifle
+    }
+
+    -- The magazine a gun takes, and the gun a magazine goes in.
+    fn magazine(self) -> Kind? {
+        match self {
+            Pistol => Kind.PistolMag
+            Rifle => Kind.RifleMag
+            _ => nil
+        }
+    }
+
+    fn rounds(self) -> int {
+        match self {
+            Pistol | PistolMag => 12
+            Rifle | RifleMag => 20
+            _ => 0
+        }
+    }
+
+    fn shot_damage(self) -> number {
+        match self {
+            Pistol => 26
+            Rifle => 42
+            _ => 0
+        }
+    }
+
+    -- Where a blade's edge starts and ends, in studs along the item from the hand.
+    fn edge(self) -> (number, number) {
+        match self {
+            Sword => (0.4, 3.8)
+            Axe => (2.2, 3.0)
+            Mace => (2.3, 3.1)
+            _ => (0, 0)
+        }
+    }
+
+    -- Damage for each stud a second the edge moves past a slow touch, and the most one blow does.
+    fn swing_damage(self) -> (number, number) {
+        match self {
+            Sword => (1.5, 45)
+            Axe => (2.1, 60)
+            Mace => (2.6, 70)
+            _ => (0, 0)
+        }
+    }
+
+    -- Where the other hand goes to hold it with both, in the item's own space, or nil.
+    fn support(self) -> Vector3? {
+        match self {
+            Sword | Axe | Mace => Vector3(0, 0, 0.55)
+            Rifle => Vector3(0, -0.25, -1.7)
+            _ => nil
+        }
+    }
+
+    -- Where the shot leaves, where the magazine goes in, and the slide or handle the hand pulls.
+    fn muzzle(self) -> Vector3 {
+        match self {
+            Pistol => Vector3(0, 0.3, -1)
+            Rifle => Vector3(0, 0.2, -2.9)
+            _ => Vector3(0, 0, 0)
+        }
+    }
+
+    fn well(self) -> Vector3 {
+        match self {
+            Pistol => Vector3(0, -0.5, 0.05)
+            Rifle => Vector3(0, -0.45, -0.7)
+            _ => Vector3(0, 0, 0)
+        }
+    }
+
+    fn slide(self) -> Vector3 {
+        match self {
+            Pistol => Vector3(0, 0.3, 0.3)
+            Rifle => Vector3(0, 0.3, 0.35)
+            _ => Vector3(0, 0, 0)
+        }
+    }
+
+    -- Where it goes on the body: hips for one-handed things, the back for long ones.
+    fn fits(self, slot: Slot) -> bool {
+        match slot {
+            LeftHip | RightHip => self == .Sword or self == .Axe or self == .Pistol
+            Back => self == .Rifle or self == .Mace or self == .Sword
+        }
+    }
+}
+
+pub enum Hand {
+    Left
+    Right
+
+    fn other(self) -> Hand {
+        if self == .Left { Hand.Right } else { Hand.Left }
+    }
+}
+
+-- The places on the body an item can be stowed.
+pub enum Slot {
+    LeftHip
+    RightHip
+    Back
+
+    -- Where it is from the character's root, and which way the item there points.
+    fn spot(self) -> CFrame {
+        match self {
+            LeftHip => CFrame(-1.1, -0.9, -0.1) * CFrame.Angles(math.rad(-80), 0, 0)
+            RightHip => CFrame(1.1, -0.9, -0.1) * CFrame.Angles(math.rad(-80), 0, 0)
+            Back => CFrame(0, 0.6, 0.75) * CFrame.Angles(math.rad(-60), 0, math.rad(35))
+        }
+    }
+}
+
+-- The three kinds of automaton.
+pub enum Foe {
+    Brawler
+    Bearer
+    Gunner
+
+    fn health(self) -> number {
+        match self {
+            Brawler => 80
+            Bearer => 120
+            Gunner => 60
+        }
+    }
+
+    fn speed(self) -> number {
+        match self {
+            Brawler => 9
+            Bearer => 6.5
+            Gunner => 7.5
+        }
+    }
+
+    fn strike(self) -> number {
+        match self {
+            Brawler => 14
+            Bearer => 20
+            Gunner => 12
+        }
+    }
+
+    fn reward(self) -> int {
+        match self {
+            Brawler => 5
+            Bearer => 8
+            Gunner => 7
+        }
+    }
+
+    -- How near it comes before it fights: a blow's reach, or a gunner's range.
+    fn range(self) -> number {
+        match self {
+            Brawler | Bearer => 4.5
+            Gunner => 30
+        }
+    }
+}
+
+pub let MAX_HEALTH = 100
+pub let GRAVITY = 196.2           -- studs a second, each second: the hall sets it
+pub let GRAB_REACH = 0.9         -- studs from the hand to a handle it can take
+pub let SLOT_REACH = 1           -- studs from the hand to a slot on the body
+pub let WELL_REACH = 0.45        -- studs from a magazine to the well it goes in
+pub let SUPPORT_REACH = 0.5      -- studs from the other hand to a foregrip or pommel
+pub let RACK_PULL = 0.25         -- studs the slide is pulled back to chamber a round
+pub let THROW_SPEED = 5          -- studs a second a hand must move for a let-go to be a throw
+pub let SLOW_SWING = 9           -- studs a second an edge must move to hurt
+pub let STAB = 0.8               -- the share of a blow along the blade that makes it a stab
+pub let HARD_HIT = 28            -- damage that staggers an automaton
+pub let PARRY = 10               -- studs a second a blade must move to knock a blow back
+pub let BLOCK_GAP = 0.6          -- studs between a blade and a blow's path that stop it
+pub let BODY_RADIUS = 1.3        -- an automaton is a capsule this thick
+pub let BODY_LOW = 0.8           -- from its feet to the bottom of the capsule
+pub let BODY_HIGH = 4.6          -- and to the top
+pub let HEAD_HIGH = 5.1          -- its head's middle, from its feet
+pub let HEAD_RADIUS = 0.9
+pub let HEADSHOT = 1.5           -- what a shot or blow to the head multiplies
+pub let BOLT_SPEED = 32          -- a gunner's bolt, studs a second: slow enough to dodge
+pub let BOLT_HIT = 1.1           -- studs from a player's head or body that a bolt hurts
+pub let BREAK_SECONDS = 25       -- between waves
+pub let LOST_SECONDS = 8         -- showing the loss
+pub let RELOAD_SECONDS = 1.2     -- a reload without a headset
+
+-- The nearest two points of two segments, a0 to a1 and b0 to b1, are this far apart.
+pub fn segment_gap(a0: Vector3, a1: Vector3, b0: Vector3, b1: Vector3) -> number {
+    let d1 = a1 - a0
+    let d2 = b1 - b0
+    let r = a0 - b0
+    let a = d1.Dot(d1)
+    let e = d2.Dot(d2)
+    let f = d2.Dot(r)
+    var s = 0.0
+    var t = 0.0
+
+    if a <= 1e-9 and e <= 1e-9 {
+        return r.Magnitude
+    }
+
+    if a <= 1e-9 {
+        t = math.clamp(f / e, 0, 1)
+    } else {
+        let c = d1.Dot(r)
+
+        if e <= 1e-9 {
+            s = math.clamp(-c / a, 0, 1)
+        } else {
+            let b = d1.Dot(d2)
+            let denom = a * e - b * b
+
+            if denom > 1e-9 {
+                s = math.clamp((b * f - c * e) / denom, 0, 1)
+            }
+
+            t = (b * s + f) / e
+
+            if t < 0 {
+                t = 0
+                s = math.clamp(-c / a, 0, 1)
+            } else if t > 1 {
+                t = 1
+                s = math.clamp((b - c) / a, 0, 1)
+            }
+        }
+    }
+
+    ((a0 + d1 * s) - (b0 + d2 * t)).Magnitude
+}
+
+-- How far a point is from a segment.
+pub fn point_gap(p: Vector3, a: Vector3, b: Vector3) -> number {
+    segment_gap(p, p, a, b)
+}
+
+-- Where an item is held by one hand: its grip in the hand.
+pub fn one_hand(hand: CFrame) -> CFrame {
+    hand
+}
+
+-- Where an item is held by two: its grip in the main hand, pointing so its support is toward the
+-- other hand, upright as the main hand is.
+pub fn two_hands(kind: Kind, main: CFrame, other: Vector3) -> CFrame {
+    let support = kind.support() ?? return main
+    let toward = other - main.Position
+
+    if toward.Magnitude < 0.05 {
+        return main
+    }
+
+    let along = if support.Z < 0 { toward.Unit } else { -toward.Unit }
+    CFrame.lookAt(main.Position, main.Position + along, main.UpVector)
+}
+
+-- Where an item is this step: the share of the way to the hand a thing of its weight closes.
+pub fn follow(was: CFrame, to: CFrame, weight: number, dt: number) -> CFrame {
+    let t = math.clamp(1 - math.exp(-dt * 30 / weight), 0, 1)
+    let at = was.Position + (to.Position - was.Position) * t
+    let look = was.LookVector + (to.LookVector - was.LookVector) * t
+    let up = was.UpVector + (to.UpVector - was.UpVector) * t
+
+    if look.Magnitude < 0.01 {
+        return to
+    }
+
+    CFrame.lookAt(at, at + look, up)
+}
+
+-- A blade's edge in the world, from where the item is.
+pub fn edge_of(kind: Kind, at: CFrame) -> (Vector3, Vector3) {
+    let (from, to) = kind.edge()
+    (at * Vector3(0, 0, -from), at * Vector3(0, 0, -to))
+}
+
+-- What a blow does: nothing for a slow touch, more the faster the edge moves, half again for a
+-- stab, up to the weapon's most.
+pub fn blow(kind: Kind, speed: number, stab: bool) -> number {
+    let (per, most) = kind.swing_damage()
+
+    if speed < SLOW_SWING {
+        return 0
+    }
+
+    let done = (speed - SLOW_SWING) * per * (if stab { 1.5 } else { 1 })
+    math.min(done, most)
+}
+
+-- Whether a blade's move is a stab: mostly along the blade, point first.
+pub fn is_stab(kind: Kind, before: CFrame, after: CFrame) -> bool {
+    let moved = after.Position - before.Position
+
+    if moved.Magnitude < 0.05 or kind != .Sword {
+        return false
+    }
+
+    moved.Unit.Dot(after.LookVector) >= STAB
+}
+
+-- How fast a hand moved, from two of its places and the seconds between.
+pub fn speed_of(before: Vector3, after: Vector3, seconds: number) -> Vector3 {
+    if seconds <= 0 {
+        return Vector3(0, 0, 0)
+    }
+
+    (after - before) / math.max(seconds, 1 / 60)
+}
+
+-- Whether a blade held in the way stops a blow from `from` to `to`.
+pub fn blocks(edge_from: Vector3, edge_to: Vector3, from: Vector3, to: Vector3) -> bool {
+    segment_gap(edge_from, edge_to, from, to) <= BLOCK_GAP
+}
+
+-- Whether a shield bearer, standing at `at` and looking along `facing`, takes a blow arriving from
+-- `from` on its shield.
+pub fn on_shield(at: Vector3, facing: Vector3, from: Vector3) -> bool {
+    let toward = Vector3(from.X - at.X, 0, from.Z - at.Z)
+
+    if toward.Magnitude < 0.01 {
+        return true
+    }
+
+    toward.Unit.Dot(Vector3(facing.X, 0, facing.Z).Unit) > 0.35
+}
+
+-- The automatons of a wave: brawlers from the first, gunners from the second, shield bearers from
+-- the third, more of each with each wave and each player past the first.
+pub fn wave_of(wave: int, players: int) -> [Foe] {
+    let more = 1 + 0.5 * math.max(players - 1, 0)
+    let brawlers = math.floor((2 + wave) * more)
+    let gunners = if wave >= 2 { math.floor(wave / 2 * more) } else { 0 }
+    let bearers = if wave >= 3 { math.floor((wave - 1) / 2 * more) } else { 0 }
+    let out: [Foe] = []
+
+    for _ in 1..brawlers {
+        out.push(.Brawler)
+    }
+
+    for _ in 1..bearers {
+        out.push(.Bearer)
+    }
+
+    for _ in 1..gunners {
+        out.push(.Gunner)
+    }
+
+    out
+}
+
+-- What the watch shows of a gun: the round in the chamber and those in the magazine.
+pub fn ammo_text(chambered: bool, rounds: int, loaded: bool) -> string {
+    let chamber = if chambered { "+1" } else { "" }
+
+    if not loaded {
+        return "no magazine{chamber}"
+    }
+
+    "{rounds}{chamber}"
+}
+
+pub fn coins_text(coins: int) -> string {
+    count(coins, "coin")
+}
+
+test("two segments' gap is where they come nearest") {
+    let gap = segment_gap(Vector3(0, 0, 0), Vector3(2, 0, 0), Vector3(1, 1, -1), Vector3(1, 1, 1))
+    expect(math.abs(gap - 1) < 1e-6)
+    expect(segment_gap(Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(3, 0, 0), Vector3(4, 0, 0)) == 2)
+    expect(point_gap(Vector3(0, 2, 0), Vector3(-1, 0, 0), Vector3(1, 0, 0)) == 2)
+    expect(segment_gap(Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 3, 0), Vector3(0, 3, 0)) == 3)
+}
+
+test("a rifle in two hands points from the grip to the foregrip") {
+    let main = CFrame(0, 4, 0)
+    let held = two_hands(.Rifle, main, Vector3(2, 4, 0))
+    expect((held.LookVector - Vector3(1, 0, 0)).Magnitude < 1e-6)
+    expect(held.Position == main.Position)
+}
+
+test("a sword in two hands points away from the pommel's hand") {
+    let held = two_hands(.Sword, CFrame(0, 4, 0), Vector3(0, 3.5, 0))
+    expect((held.LookVector - Vector3(0, 1, 0)).Magnitude < 1e-6)
+    expect(two_hands(.Pistol, CFrame(0, 4, 0), Vector3(3, 0, 0)) == CFrame(0, 4, 0))
+}
+
+test("a heavy thing lags behind the hand, and a light one keeps up") {
+    let light = follow(CFrame(0, 0, 0), CFrame(10, 0, 0), Kind.PistolMag.weight(), 1 / 60)
+    let heavy = follow(CFrame(0, 0, 0), CFrame(10, 0, 0), Kind.Mace.weight(), 1 / 60)
+    expect(light.Position.X > 9)
+    expect(heavy.Position.X < 2)
+}
+
+test("a blow hurts more the faster it moves, and a slow touch not at all") {
+    expect(blow(.Sword, 5, false) == 0)
+    expect(blow(.Sword, 19, false) == 15)
+    expect(blow(.Sword, 19, true) == 22.5)
+    expect(blow(.Mace, 100, false) == 70)
+    expect(blow(.Pistol, 100, false) == 0)
+}
+
+test("a stab moves along the blade") {
+    let held = CFrame(0, 4, 0)
+    expect(is_stab(.Sword, held, held + Vector3(0, 0, -1)))
+    expect(not is_stab(.Sword, held, held + Vector3(1, 0, 0)))
+    expect(not is_stab(.Axe, held, held + Vector3(0, 0, -1)))
+}
+
+test("a blade across a blow's path blocks it, and one beside it doesn't") {
+    let from = Vector3(0, 5, -4)
+    let to = Vector3(0, 5, 0)
+    expect(blocks(Vector3(-1, 5, -2), Vector3(1, 5, -2), from, to))
+    expect(not blocks(Vector3(-1, 8, -2), Vector3(1, 8, -2), from, to))
+}
+
+test("a shield takes blows from the front, not the back") {
+    expect(on_shield(Vector3(0, 0, 0), Vector3(0, 0, -1), Vector3(0, 4, -3)))
+    expect(not on_shield(Vector3(0, 0, 0), Vector3(0, 0, -1), Vector3(0, 4, 3)))
+    expect(not on_shield(Vector3(0, 0, 0), Vector3(0, 0, -1), Vector3(3, 4, 0)))
+}
+
+test("waves grow in number and kind") {
+    let first = wave_of(1, 1)
+    expect(first.len() == 3 and first.find(|f| f != .Brawler) == nil)
+    expect(wave_of(2, 1).len() == 5)
+    expect(wave_of(3, 1).filter(|f| f == .Bearer).len() == 1)
+    expect(wave_of(1, 3).len() == 6)
+}
+
+test("a hand's speed is how far it moved in the time") {
+    expect(speed_of(Vector3(0, 0, 0), Vector3(1, 0, 0), 0.1) == Vector3(10, 0, 0))
+    expect(speed_of(Vector3(0, 0, 0), Vector3(1, 0, 0), 0) == Vector3(0, 0, 0))
+}
+
+test("the watch shows the round in the chamber and the magazine's") {
+    expect(ammo_text(true, 11, true) == "11+1")
+    expect(ammo_text(false, 0, false) == "no magazine")
+    expect(ammo_text(true, 0, false) == "no magazine+1")
+    expect(coins_text(1) == "1 coin")
+}
+
+test("each slot takes what fits it") {
+    expect(Kind.Pistol.fits(.LeftHip))
+    expect(not Kind.Rifle.fits(.RightHip))
+    expect(Kind.Rifle.fits(.Back))
+    expect(Kind.Pistol.magazine() == .PistolMag)
+    expect(Kind.Sword.magazine() == nil)
+}

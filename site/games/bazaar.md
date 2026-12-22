@@ -3,7 +3,7 @@
 A gem market. Each player digs one gem, and a necklace takes two of every gem, so players swap: one of yours for one of theirs. Every swap is one `Hoard.trade`, which changes both players' saves together: wherever the server stops, both saves hold the swap or neither does.
 
 ## beside: A swap between two players
-rivet: trading.rivet "on Hands.accept.Pressed" to "on Hands.decline.Pressed"
+anvil: trading.av "on Hands.accept.Pressed" to "on Hands.decline.Pressed"
 
 `Hoard.trade` marks the swap in a data store of its own, writes both saves holding it, then marks it done; a save holding a swap that isn't done loads as it was before. By hand with ProfileStore, the two profiles are changed without yielding and saved apart, so a server that stops after the first save copies or loses a gem. Making it safe means a trade key, both profiles written with it, and a check on every load:
 
@@ -68,7 +68,7 @@ end
 ```
 
 ## beside: Who digs what
-rivet: hoard.rivet "on Hoard.added" to "pub fn add"
+anvil: hoard.av "on Hoard.added" to "pub fn add"
 
 A newcomer is given the gem fewest players dig, saved for later visits, and every screen shows who digs what. By hand, a remote sends the list on each change, and one more to each player who joins:
 
@@ -101,11 +101,11 @@ end)
 ```
 
 ## slip: A swap whose result is never read
-trading.rivet: `let swapped = await Hoard.trade(` → `await Hoard.trade(`
+trading.av: `let swapped = await Hoard.trade(` → `await Hoard.trade(`
 
 In Luau, a swap that wasn't kept is never told to the players: they think they swapped, and the gems come back.
 
 ## slip: A swap that waits inside
-trading.rivet: `add(giver, give, -1)` → `await task.wait(1)`
+trading.av: `add(giver, give, -1)` → `await task.wait(1)`
 
 In Luau, the other player could leave or trade again during the wait, and the swap runs on what is no longer true.

@@ -1,11 +1,11 @@
-//! `rivet convert` on the Luau games in `tests/convert/`.
+//! `anvil convert` on the Luau games in `tests/convert/`.
 //!
 //! Each folder `x/` there is a Luau game as its repository lays it out, for
 //! Rojo, and each `x.rbxlx` a game that is a place file. Beside it:
-//! - `x.rivet/` is what `rivet convert` writes from it: its Rivet files, the
+//! - `x.av/` is what `anvil convert` writes from it: its Anvil files, the
 //!   files kept as Luau under `place/`, a place file's world there too, and
-//!   `convert.txt`, what the command says. `RIVET_ACCEPT=1` writes it again; then read the diff.
-//! - The Rivet must build, at every level of Rivet's. Its warnings, which
+//!   `convert.txt`, what the command says. `ANVIL_ACCEPT=1` writes it again; then read the diff.
+//! - The Anvil must build, at every level of Anvil's. Its warnings, which
 //!   name a form to rewrite it in by hand, are in `convert.txt`.
 //! - `x.port`, when there is one, names a port in `ports/` that plays the
 //!   same game: the converted server runs on that port's `stand-in.luau`,
@@ -18,7 +18,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use rivet::optimize::Level;
+use anvil::optimize::Level;
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -28,14 +28,14 @@ fn repo() -> PathBuf {
 }
 
 fn luau_binary() -> PathBuf {
-    if let Some(p) = std::env::var_os("RIVET_LUAU") {
+    if let Some(p) = std::env::var_os("ANVIL_LUAU") {
         return p.into();
     }
     let version = std::fs::read_to_string(repo().join("tools/luau-version")).unwrap();
-    let home = std::env::var_os("RIVET_LUAU_HOME")
+    let home = std::env::var_os("ANVIL_LUAU_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/rivet-luau")
+            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/anvil-luau")
         });
     let p = home.join(version.trim()).join("build/luau");
     assert!(
@@ -97,7 +97,7 @@ fn expand(dir: &Path, text: &str) -> String {
 #[test]
 fn every_game_converts_builds_and_plays() {
     let root = repo().join("tests/convert");
-    let scratch = std::env::temp_dir().join(format!("rivet-convert-test-{}", std::process::id()));
+    let scratch = std::env::temp_dir().join(format!("anvil-convert-test-{}", std::process::id()));
     let mut games: Vec<PathBuf> = std::fs::read_dir(&root)
         .unwrap()
         .flatten()
@@ -111,7 +111,7 @@ fn every_game_converts_builds_and_plays() {
     let mut failures = Vec::new();
     for game in &games {
         let name = game.file_stem().unwrap().to_string_lossy().into_owned();
-        let out = match rivet::convert::convert(game, &[], &scratch.join(&name)) {
+        let out = match anvil::convert::convert(game, &[], &scratch.join(&name)) {
             Ok(o) => o,
             Err(e) => {
                 failures.push(format!("{name}: {e}"));
@@ -125,10 +125,10 @@ fn every_game_converts_builds_and_plays() {
         for (path, bytes) in &out.world {
             written.push((path.clone(), String::from_utf8_lossy(bytes).into_owned()));
         }
-        written.push(("convert.txt".into(), rivet::convert::report(&out)));
+        written.push(("convert.txt".into(), anvil::convert::report(&out)));
         written.sort();
-        let expected_dir = root.join(format!("{name}.rivet"));
-        if std::env::var_os("RIVET_ACCEPT").is_some() {
+        let expected_dir = root.join(format!("{name}.av"));
+        if std::env::var_os("ANVIL_ACCEPT").is_some() {
             let _ = std::fs::remove_dir_all(&expected_dir);
             for (path, text) in &written {
                 let p = expected_dir.join(path);
@@ -146,16 +146,16 @@ fn every_game_converts_builds_and_plays() {
                 .map(|(n, _)| n.clone())
                 .collect();
             failures.push(format!(
-                "{name}: rivet convert writes differently from {name}.rivet/ (RIVET_ACCEPT=1 writes it): {differ:?}; written {:?}, expected {:?}",
+                "{name}: anvil convert writes differently from {name}.av/ (ANVIL_ACCEPT=1 writes it): {differ:?}; written {:?}, expected {:?}",
                 names(&written),
                 names(&expected)
             ));
             continue;
         }
-        let file = match rivet::project::load(&expected_dir) {
+        let file = match anvil::project::load(&expected_dir) {
             Ok(f) => f,
             Err(e) => {
-                failures.push(format!("{name}.rivet: {e}"));
+                failures.push(format!("{name}.av: {e}"));
                 continue;
             }
         };
@@ -172,7 +172,7 @@ fn every_game_converts_builds_and_plays() {
         let played = if keep.is_empty() {
             None
         } else {
-            let out = match rivet::convert::convert(game, &keep, &scratch.join(&name)) {
+            let out = match anvil::convert::convert(game, &keep, &scratch.join(&name)) {
                 Ok(o) => o,
                 Err(e) => {
                     failures.push(format!("{name} with {keep:?} kept: {e}"));
@@ -190,7 +190,7 @@ fn every_game_converts_builds_and_plays() {
                 std::fs::create_dir_all(p.parent().unwrap()).unwrap();
                 std::fs::write(&p, text).unwrap();
             }
-            match rivet::project::load(&dir) {
+            match anvil::project::load(&dir) {
                 Ok(f) => Some(f),
                 Err(e) => {
                     failures.push(format!("{name} with {keep:?} kept: {e}"));
@@ -199,13 +199,13 @@ fn every_game_converts_builds_and_plays() {
             }
         };
         for &level in &Level::ALL {
-            let sides = match rivet::compile_sides(&file, level) {
+            let sides = match anvil::compile_sides(&file, level) {
                 Ok(s) => s,
                 Err(d) => {
                     failures.push(format!(
-                        "{name}.rivet did not build at {}:\n{}",
+                        "{name}.av did not build at {}:\n{}",
                         level.name(),
-                        rivet::diag::render_all(&d, &file)
+                        anvil::diag::render_all(&d, &file)
                     ));
                     continue;
                 }
@@ -218,13 +218,13 @@ fn every_game_converts_builds_and_plays() {
             let want = std::fs::read_to_string(port.join("expected.out")).unwrap();
             let luau = match &played {
                 None => sides.server,
-                Some(f) => match rivet::compile_sides(f, level) {
+                Some(f) => match anvil::compile_sides(f, level) {
                     Ok(s) => s.server,
                     Err(d) => {
                         failures.push(format!(
                             "{name} with {keep:?} kept did not build at {}:\n{}",
                             level.name(),
-                            rivet::diag::render_all(&d, f)
+                            anvil::diag::render_all(&d, f)
                         ));
                         continue;
                     }
@@ -254,7 +254,7 @@ fn every_game_converts_builds_and_plays() {
             let printed = luau.map.translate(&printed, &script.to_string_lossy());
             if printed != want {
                 failures.push(format!(
-                    "{name}.rivet at {} prints differently from {}/expected.out\n--- printed\n{printed}---",
+                    "{name}.av at {} prints differently from {}/expected.out\n--- printed\n{printed}---",
                     level.name(),
                     port.display()
                 ));
@@ -324,10 +324,10 @@ end
 print(#head:GetChildren())
 "#;
 
-/// What `rivet convert` writes from `TREES`: each tree one tree, its
+/// What `anvil convert` writes from `TREES`: each tree one tree, its
 /// children in its block, the names read after it made there; the one with
 /// another line between stays as it was, and warns.
-const TREES_RIVET: &str = r#"fn spawn_dummy(home: Vector3) -> Part {
+const TREES_ANVIL: &str = r#"fn spawn_dummy(home: Vector3) -> Part {
     let model = Model(Name: "Dummy", Parent: workspace) {
         -- The root, welded to the head
         let root = Part(
@@ -367,7 +367,7 @@ fn tag(target: Instance) {
 
 #[test]
 fn a_tree_built_by_hand_converts_to_one_tree_and_plays_the_same() {
-    let dir = std::env::temp_dir().join(format!("rivet-convert-trees-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("anvil-convert-trees-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("game/src")).unwrap();
     std::fs::write(
@@ -376,12 +376,12 @@ fn a_tree_built_by_hand_converts_to_one_tree_and_plays_the_same() {
     )
     .unwrap();
     std::fs::write(dir.join("game/src/Main.server.lua"), TREES).unwrap();
-    let out = rivet::convert::convert(&dir.join("game"), &[], &dir.join("scratch")).unwrap();
+    let out = anvil::convert::convert(&dir.join("game"), &[], &dir.join("scratch")).unwrap();
     assert!(out.kept.is_empty(), "kept as Luau: {:?}", out.kept);
-    let (_, main) = out.files.iter().find(|(n, _)| n == "main.rivet").unwrap();
+    let (_, main) = out.files.iter().find(|(n, _)| n == "main.av").unwrap();
     assert!(
-        main.starts_with(TREES_RIVET),
-        "rivet convert wrote:\n{main}"
+        main.starts_with(TREES_ANVIL),
+        "anvil convert wrote:\n{main}"
     );
     let warned: Vec<&String> = out
         .warnings
@@ -391,19 +391,19 @@ fn a_tree_built_by_hand_converts_to_one_tree_and_plays_the_same() {
     assert_eq!(warned.len(), 1, "{:?}", out.warnings);
     assert!(warned[0].contains("`value` is built by hand"), "{warned:?}");
 
-    std::fs::create_dir_all(dir.join("rivet")).unwrap();
-    std::fs::write(dir.join("rivet/main.rivet"), main).unwrap();
-    let file = rivet::project::load(&dir.join("rivet")).unwrap();
+    std::fs::create_dir_all(dir.join("anvil")).unwrap();
+    std::fs::write(dir.join("anvil/main.av"), main).unwrap();
+    let file = anvil::project::load(&dir.join("anvil")).unwrap();
     let luau = luau_binary();
-    let want = rivet::standin::run_file(TREES, &luau).unwrap();
+    let want = anvil::standin::run_file(TREES, &luau).unwrap();
     assert!(
         want.contains("in: Dummy 3"),
         "the original printed:\n{want}"
     );
     for &level in &Level::ALL {
-        let sides = rivet::compile_sides(&file, level)
-            .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, &file)));
-        let printed = rivet::standin::run_file(&sides.server.text, &luau).unwrap();
+        let sides = anvil::compile_sides(&file, level)
+            .unwrap_or_else(|d| panic!("{}", anvil::diag::render_all(&d, &file)));
+        let printed = anvil::standin::run_file(&sides.server.text, &luau).unwrap();
         assert_eq!(printed, want, "at {}", level.name());
     }
     let _ = std::fs::remove_dir_all(&dir);
@@ -413,8 +413,8 @@ fn a_tree_built_by_hand_converts_to_one_tree_and_plays_the_same() {
 /// before it, as Maid and Promise are: the module is kept as Luau with why,
 /// and the rest of the game is still written.
 #[test]
-fn a_module_rivet_convert_cant_write_is_kept_and_the_rest_written() {
-    let dir = std::env::temp_dir().join(format!("rivet-convert-kept-{}", std::process::id()));
+fn a_module_anvil_convert_cant_write_is_kept_and_the_rest_written() {
+    let dir = std::env::temp_dir().join(format!("anvil-convert-kept-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("game/src")).unwrap();
     std::fs::write(
@@ -432,7 +432,7 @@ fn a_module_rivet_convert_cant_write_is_kept_and_the_rest_written() {
         "require(script.Parent.Bag)\nprint(\"hi\")\n",
     )
     .unwrap();
-    let out = rivet::convert::convert(&dir.join("game"), &[], &dir.join("scratch")).unwrap();
+    let out = anvil::convert::convert(&dir.join("game"), &[], &dir.join("scratch")).unwrap();
     assert_eq!(out.kept.len(), 1, "kept as Luau: {:?}", out.kept);
     assert_eq!(out.kept[0].0, "place/ServerScriptService/Bag.luau");
     assert!(
@@ -440,10 +440,10 @@ fn a_module_rivet_convert_cant_write_is_kept_and_the_rest_written() {
         "{:?}",
         out.kept[0].2
     );
-    let (_, main) = out.files.iter().find(|(n, _)| n == "main.rivet").unwrap();
+    let (_, main) = out.files.iter().find(|(n, _)| n == "main.av").unwrap();
     assert!(
         main.starts_with("use \"@game/ServerScriptService/Bag\"\n\nprint(\"hi\")"),
-        "rivet convert wrote:\n{main}"
+        "anvil convert wrote:\n{main}"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -452,12 +452,12 @@ fn a_module_rivet_convert_cant_write_is_kept_and_the_rest_written() {
 /// that run by their `RunContext`, settings in `init.meta.json`, models in
 /// `.model.json` and `.rbxm`, an empty folder, a module with children, a
 /// module found by a loop, and a library that is a Rojo project of its own.
-/// What Rivet can't write is kept where it sits, and the place it builds
+/// What Anvil can't write is kept where it sits, and the place it builds
 /// holds all of it.
 #[test]
 fn a_rojo_game_converts_into_a_place_that_holds_it_all() {
-    use rivet::place::{Dom, Instance, Value};
-    let dir = std::env::temp_dir().join(format!("rivet-convert-rojo-{}", std::process::id()));
+    use anvil::place::{Dom, Instance, Value};
+    let dir = std::env::temp_dir().join(format!("anvil-convert-rojo-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let game = dir.join("game");
     let files: &[(&str, &str)] = &[
@@ -519,7 +519,7 @@ fn a_rojo_game_converts_into_a_place_that_holds_it_all() {
     barrel.add(part, None);
     std::fs::write(game.join("Assets/Barrel.rbxm"), barrel.write().unwrap()).unwrap();
 
-    let out = rivet::convert::convert(&game.join("build.project.json"), &[], &dir.join("scratch"))
+    let out = anvil::convert::convert(&game.join("build.project.json"), &[], &dir.join("scratch"))
         .unwrap();
     let mut kept: Vec<&str> = out.kept.iter().map(|(n, _, _)| n.as_str()).collect();
     kept.sort();
@@ -531,7 +531,7 @@ fn a_rojo_game_converts_into_a_place_that_holds_it_all() {
             "place/ServerScriptService/Rounds/init.luau",
         ],
         "{}",
-        rivet::convert::report(&out)
+        anvil::convert::report(&out)
     );
     let mut models: Vec<&str> = out.world.iter().map(|(n, _)| n.as_str()).collect();
     models.sort();
@@ -545,15 +545,15 @@ fn a_rojo_game_converts_into_a_place_that_holds_it_all() {
             "place/Workspace.rbxmx",
         ],
         "{}",
-        rivet::convert::report(&out)
+        anvil::convert::report(&out)
     );
-    let (_, main) = out.files.iter().find(|(n, _)| n == "main.rivet").unwrap();
+    let (_, main) = out.files.iter().find(|(n, _)| n == "main.av").unwrap();
     assert!(
         main.starts_with("use \"@game/ServerScriptService/Rounds\"\n\nprint(\"started\")"),
-        "rivet convert wrote:\n{main}"
+        "anvil convert wrote:\n{main}"
     );
 
-    let to = dir.join("rivet");
+    let to = dir.join("anvil");
     for (name, text) in &out.files {
         std::fs::create_dir_all(to.join(name).parent().unwrap()).unwrap();
         std::fs::write(to.join(name), text).unwrap();
@@ -566,7 +566,7 @@ fn a_rojo_game_converts_into_a_place_that_holds_it_all() {
         std::fs::create_dir_all(to.join(name).parent().unwrap()).unwrap();
         std::fs::write(to.join(name), bytes).unwrap();
     }
-    let built = rivet::project::place(&to, Level::O1, None, false).unwrap();
+    let built = anvil::project::place(&to, Level::O1, None, false).unwrap();
     let place = Dom::read(&std::fs::read(&built.place).unwrap()).unwrap();
     let ws = place.child_of_class(None, "Workspace").unwrap();
     assert_eq!(
@@ -601,7 +601,7 @@ fn a_rojo_game_converts_into_a_place_that_holds_it_all() {
 /// call that gives it. The alias is `any` there, and the game converts.
 #[test]
 fn a_type_alias_that_reads_itself_converts() {
-    let dir = std::env::temp_dir().join(format!("rivet-convert-alias-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("anvil-convert-alias-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("game/src")).unwrap();
     std::fs::write(
@@ -614,6 +614,6 @@ fn a_type_alias_that_reads_itself_converts() {
         "local Point = {}\ntype Point = typeof(Point.new(0))\nfunction Point.new(x: number): Point\n\treturn { x = x }\nend\nfunction Point.copy(p: Point): Point\n\treturn Point.new(p.x)\nend\nreturn Point\n",
     )
     .unwrap();
-    rivet::convert::convert(&dir.join("game"), &[], &dir.join("scratch")).unwrap();
+    anvil::convert::convert(&dir.join("game"), &[], &dir.join("scratch")).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
 }

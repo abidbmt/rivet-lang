@@ -1,17 +1,17 @@
-//! `rivet publish`: a project built into a place on Roblox, through Open
-//! Cloud, `rivet errors`: that place's live errors, named by Rivet line, and
-//! `rivet logs`: its live prints and warnings, grouped.
+//! `anvil publish`: a project built into a place on Roblox, through Open
+//! Cloud, `anvil errors`: that place's live errors, named by Anvil line, and
+//! `anvil logs`: its live prints and warnings, grouped.
 //!
 //! Publishing starts from the place as it is on Roblox, downloaded, so the
-//! owner's world and settings stay and only Rivet's folders change, as with
-//! `rivet place --template`. It uploads through Update Asset: a saved version
+//! owner's world and settings stay and only Anvil's folders change, as with
+//! `anvil place --template`. It uploads through Update Asset: a saved version
 //! by default, which a live server never runs, and a published one with
 //! `--live`. Each publish keeps the build's line maps in
 //! `build/published/<place>-<version>/`, so an error from that version is named
-//! by the Rivet lines it was built from, whatever was built since.
+//! by the Anvil lines it was built from, whatever was built since.
 //!
 //! Errors come from the game server logs of each version published from here,
-//! and from the client logs of each play session on those servers; `rivet
+//! and from the client logs of each play session on those servers; `anvil
 //! logs` reads every other line there, each kind once by its template.
 //!
 //! References, read 2026-12-14:
@@ -61,7 +61,7 @@ pub fn download(place: u64, version: Option<u64>) -> Result<Vec<u8>, String> {
         .get_str("location")
         .ok_or_else(|| format!("Roblox gave no download for {named}"))?;
     let file = std::env::temp_dir().join(format!(
-        "rivet-download-{}-{place}{}",
+        "anvil-download-{}-{place}{}",
         std::process::id(),
         which.replace('/', "-")
     ));
@@ -146,7 +146,7 @@ pub fn publish(
 
     // The place as it is now, the template the build goes into.
     let template =
-        std::env::temp_dir().join(format!("rivet-publish-{}-{place}", std::process::id()));
+        std::env::temp_dir().join(format!("anvil-publish-{}-{place}", std::process::id()));
     std::fs::write(&template, download(place, None)?).map_err(|e| e.to_string())?;
     let outputs = crate::project::place(dir, level, Some(&template), false);
     let _ = std::fs::remove_file(&template);
@@ -154,24 +154,24 @@ pub fn publish(
 
     let version = upload(place, &outputs.place, live)?;
 
-    // Roblox gives back what it keeps of this version: Rivet's scripts
+    // Roblox gives back what it keeps of this version: Anvil's scripts
     // must be in it, as built.
     let bytes = download(place, Some(version))?;
     let kept = crate::project::read_place(&bytes)
         .map_err(|e| format!("version {version} as Roblox gives it back: {e}"))?;
     let built =
         std::fs::read_to_string(build.join("luau").join("main.luau")).map_err(|e| e.to_string())?;
-    if crate::project::script_source(&kept, &["ServerScriptService", "Rivet", "main"]).as_deref()
+    if crate::project::script_source(&kept, &["ServerScriptService", "Anvil", "main"]).as_deref()
         != Some(built.as_str())
     {
         return Err(format!(
             "version {version} of place {place} was uploaded, but Roblox gives it back \
-             without this build's ServerScriptService.Rivet.main"
+             without this build's ServerScriptService.Anvil.main"
         ));
     }
 
     // The line maps this version was built with, and its Luau, where
-    // `rivet logs` finds each line's template.
+    // `anvil logs` finds each line's template.
     let record = record_dir(&build, place, version);
     std::fs::create_dir_all(&record).map_err(|e| format!("{}: {e}", record.display()))?;
     for map in [
@@ -260,16 +260,16 @@ fn is_error(entry: &Json) -> bool {
     }
 }
 
-/// Turns the Luau lines of Rivet's modules in an error into Rivet's lines:
-/// `ServerScriptService.Rivet.main:12` and the stack's
-/// `Script 'ServerScriptService.Rivet.main', Line 12`, and on a client
-/// `Players.Ana.PlayerScripts.Rivet.client:12`.
+/// Turns the Luau lines of Anvil's modules in an error into Anvil's lines:
+/// `ServerScriptService.Anvil.main:12` and the stack's
+/// `Script 'ServerScriptService.Anvil.main', Line 12`, and on a client
+/// `Players.Ana.PlayerScripts.Anvil.client:12`.
 pub fn translate(text: &str, server: Option<&LineMap>, client: Option<&LineMap>) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     loop {
         // The nearest module name of either side.
-        let found = [(".Rivet.main", server), (".Rivet.client", client)]
+        let found = [(".Anvil.main", server), (".Anvil.client", client)]
             .into_iter()
             .filter_map(|(name, map)| Some((rest.find(name)?, name, map?)))
             .min_by_key(|(at, _, _)| *at);
@@ -292,11 +292,11 @@ pub fn translate(text: &str, server: Option<&LineMap>, client: Option<&LineMap>)
             continue;
         };
         let digits = digits_at.bytes().take_while(u8::is_ascii_digit).count();
-        let rivet = digits_at[..digits]
+        let anvil = digits_at[..digits]
             .parse::<u32>()
             .ok()
-            .and_then(|n| map.rivet_line(n));
-        match rivet {
+            .and_then(|n| map.anvil_line(n));
+        match anvil {
             Some(line) => {
                 // `Script '` before a stack line goes with it.
                 let start = if quoted {
@@ -324,7 +324,7 @@ pub fn errors(dir: &Path, versions: usize) -> Result<String, String> {
     let records = records(&build);
     if records.is_empty() {
         return Err(format!(
-            "nothing was published from {}: `rivet publish {} <place id>` first",
+            "nothing was published from {}: `anvil publish {} <place id>` first",
             dir.display(),
             dir.display()
         ));
@@ -345,13 +345,13 @@ pub fn errors(dir: &Path, versions: usize) -> Result<String, String> {
                     .to_string();
                 let mut key = translate(message, server.as_ref(), client.as_ref());
                 let stack = translate(stack, server.as_ref(), client.as_ref());
-                // The stack's Rivet lines; Roblox's own frames, Rivet's start
+                // The stack's Anvil lines; Roblox's own frames, Anvil's start
                 // script and the "Stack Begin" and "Stack End" around them add
-                // nothing a Rivet game can change.
+                // nothing an Anvil game can change.
                 let frames: Vec<&str> = stack
                     .lines()
                     .map(str::trim)
-                    .filter(|l| l.contains(".rivet:"))
+                    .filter(|l| l.contains(".av:"))
                     .collect();
                 let rest = take_rest(&mut rests, message, &when);
                 let mut text = key.clone();
@@ -438,14 +438,14 @@ struct Line {
 }
 
 /// Reads the live lines of every version published from the project, each
-/// kind once by its template, with the Rivet line that writes it. A stop
-/// is left to `rivet errors`.
+/// kind once by its template, with the Anvil line that writes it. A stop
+/// is left to `anvil errors`.
 pub fn logs(dir: &Path, versions: usize) -> Result<String, String> {
     let build = dir.join("build");
     let records = records(&build);
     if records.is_empty() {
         return Err(format!(
-            "nothing was published from {}: `rivet publish {} <place id>` first",
+            "nothing was published from {}: `anvil publish {} <place id>` first",
             dir.display(),
             dir.display()
         ));
@@ -537,7 +537,7 @@ pub fn logs(dir: &Path, versions: usize) -> Result<String, String> {
             },
         ));
         if stops > 0 {
-            report.push_str(&format!(", and {} (`rivet errors`)", plural(stops, "stop")));
+            report.push_str(&format!(", and {} (`anvil errors`)", plural(stops, "stop")));
         }
         report.push('\n');
         if limited > 0 {
@@ -633,7 +633,7 @@ fn keys(template: &str) -> Vec<String> {
     out
 }
 
-/// A value of a line's context, as Rivet writes it: a string in quotes.
+/// A value of a line's context, as Anvil writes it: a string in quotes.
 fn shown(v: &Json) -> String {
     match v {
         Json::Str(s) => format!("{s:?}"),
@@ -644,26 +644,26 @@ fn shown(v: &Json) -> String {
     }
 }
 
-/// The Rivet line that writes a template, found in the Luau a version was
-/// built with: `rivet_logs:Warn("...")` for a structured line, and
+/// The Anvil line that writes a template, found in the Luau a version was
+/// built with: `anvil_logs:Warn("...")` for a structured line, and
 /// `print("...")` or `warn("...")` for one of plain text.
 fn written_at(luau: &str, map: &LineMap, template: &str, severity: u8) -> Option<String> {
     let quoted = crate::luau::quoted(template);
     let calls = if severity == 2 {
         [
-            format!("rivet_logs:Warn({quoted}, "),
+            format!("anvil_logs:Warn({quoted}, "),
             format!("warn({quoted})"),
         ]
     } else {
         [
-            format!("rivet_logs:Output({quoted}, "),
+            format!("anvil_logs:Output({quoted}, "),
             format!("print({quoted})"),
         ]
     };
     let at = luau
         .lines()
         .position(|l| calls.iter().any(|c| l.contains(c.as_str())))?;
-    let line = map.rivet_line(at as u32 + 1)?;
+    let line = map.anvil_line(at as u32 + 1)?;
     (line != 0).then(|| map.place(line))
 }
 

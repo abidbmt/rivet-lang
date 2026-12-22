@@ -1,48 +1,48 @@
-nil-help.rivet:13:8: error[maybe-nil]: `root` may be nil (BasePart?), so it has no `Position`
+nil-help.av:13:8: error[maybe-nil]: `root` may be nil (BasePart?), so it has no `Position`
   13 |     if root.Position.Y < -50 {
      |        ^^^^
     help: handle the nil where `root` is made: `let root = root_of(player) ?? return false`
-nil-help.rivet:22:5: error[maybe-nil]: `root` may be nil (BasePart?), so it has no `Position`
+nil-help.av:22:5: error[maybe-nil]: `root` may be nil (BasePart?), so it has no `Position`
   22 |     root.Position.Y
      |     ^^^^
     help: handle the nil where `root` is made: `let root = root_of(player) ?? return nil`
-nil-help.rivet:28:9: error[maybe-nil]: `root` may be nil (BasePart?), so it has no `Anchored` to set
+nil-help.av:28:9: error[maybe-nil]: `root` may be nil (BasePart?), so it has no `Anchored` to set
   28 |         root.Anchored = true
      |         ^^^^
     help: handle the nil where `root` is made: `let root = root_of(player) ?? continue`
-nil-help.rivet:34:7: error[wrong-type]: a `{value}` in a string is never nil, and this is string?
+nil-help.av:34:7: error[wrong-type]: a `{value}` in a string is never nil, and this is string?
   34 |     "{name} is here"
      |       ^^^^
     help: handle the nil where `name` is made: `let name = player.Character?.Name ?? return ""`
-nil-help.rivet:38:5: error[maybe-nil]: `part` may be nil (Part?), so it has no `Transparency` to set
+nil-help.av:38:5: error[maybe-nil]: `part` may be nil (Part?), so it has no `Transparency` to set
   38 |     part.Transparency = 1
      |     ^^^^
     help: handle the nil first: `let part = part ?? return`
-nil-help.rivet:44:5: error[maybe-nil]: `best` may be nil (Part?), so it has no `Material` to set
+nil-help.av:44:5: error[maybe-nil]: `best` may be nil (Part?), so it has no `Material` to set
   44 |     best.Material = .Neon
      |     ^^^^
     help: handle the nil first: `if let best = best { ... }`
-nil-help.rivet:48:16: error[maybe-nil]: `player.Character` may be nil (Character?), so it has no `Head`
+nil-help.av:48:16: error[maybe-nil]: `player.Character` may be nil (Character?), so it has no `Head`
   48 |     let head = player.Character.Head
      |                ^^^^^^^^^^^^^^^^
     help: read through the nil with `?.`: `player.Character?.Head`
-nil-help.rivet:49:5: error[maybe-nil]: `player.Character` may be nil (Character?), so it has no `Humanoid`
+nil-help.av:49:5: error[maybe-nil]: `player.Character` may be nil (Character?), so it has no `Humanoid`
   49 |     player.Character.Humanoid.WalkSpeed = 20
      |     ^^^^^^^^^^^^^^^^
     help: handle the nil first: `let character = player.Character ?? return`
-nil-help.rivet:51:5: error[maybe-nil]: a field read through `?.` can't be set: there may be nothing to set it on
+nil-help.av:51:5: error[maybe-nil]: a field read through `?.` can't be set: there may be nothing to set it on
   51 |     spot?.Transparency = 1
      |     ^^^^^^^^^^^^^^^^^^
     help: set it where it is there: `if let spot = spot { spot.Transparency = ... }`
-nil-help.rivet:55:7: error[maybe-nil]: `found` may be nil (Part?), so it has no `Name`
+nil-help.av:55:7: error[maybe-nil]: `found` may be nil (Part?), so it has no `Name`
   55 | print(found.Name)
      |       ^^^^^
     help: handle the nil where `found` is made: `if let found = workspace.FindFirstChild("Start") as? Part { ... }`
-nil-help.rivet:60:12: error[maybe-nil]: `grower` may be nil (Grower?), so it has no `coins`
+nil-help.av:60:12: error[maybe-nil]: `grower` may be nil (Grower?), so it has no `coins`
   60 |     expect(grower.coins == 0)
      |            ^^^^^^
     help: handle the nil where `grower` is made: `let grower = Grower.of(ana)!`
-nil-help.rivet:61:12: error[maybe-nil]: `Grower.of(ana)` may be nil (Grower?), so it has no `coins`
+nil-help.av:61:12: error[maybe-nil]: `Grower.of(ana)` may be nil (Grower?), so it has no `coins`
   61 |     expect(Grower.of(ana).coins == 0)
      |            ^^^^^^^^^^^^^^
     help: a test stops on a nil with `!`: `Grower.of(ana)!.coins`

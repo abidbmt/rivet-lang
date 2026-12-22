@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Run a built Rivet project on real Roblox, through Open Cloud.
+"""Run a built Anvil project on real Roblox, through Open Cloud.
 
     cargo run --manifest-path compiler/Cargo.toml -- place examples/hello
     python3 tools/roblox-run.py examples/hello
     python3 tools/roblox-run.py examples/wave-defense 45   # let it run 45 s
     python3 tools/roblox-run.py bench/wave-step/bar.luau   # a Luau file, as the task
-    RIVET_TASK_INPUT=examples/hedge/build/rivet.rbxm python3 tools/roblox-run.py check.luau
+    ANVIL_TASK_INPUT=examples/hedge/build/anvil.rbxm python3 tools/roblox-run.py check.luau
                                                            # with a file as its binary input
 
 It runs tools/roblox-task.luau as a Luau execution task in the test place as it
-is, with <project>/build/rivet.rbxm sent beside it as the task's binary input
-(up to 100 MiB). The task puts Rivet's scripts into the place and requires the
+is, with <project>/build/anvil.rbxm sent beside it as the task's binary input
+(up to 100 MiB). The task puts Anvil's scripts into the place and requires the
 program. Nothing is uploaded or saved,
 so every setting the owner made in the place stays. It prints what the task
-printed, with Luau's line numbers turned into Rivet's through the line map, and
+printed, with Luau's line numbers turned into Anvil's through the line map, and
 writes the same text to <project>/build/roblox.out. Exits 0 only when the task
 finished without error.
 
@@ -23,7 +23,7 @@ Needs:
   environment adds the key to requests itself, as a network secret for
   apis.roblox.com, the variable can be left unset.
 - The test place's ids, in tools/roblox-test-place.json, or in
-  $RIVET_UNIVERSE_ID and $RIVET_PLACE_ID. $RIVET_PLACE_VERSION runs the task
+  $ANVIL_UNIVERSE_ID and $ANVIL_PLACE_ID. $ANVIL_PLACE_VERSION runs the task
   on that saved version of the place instead of the latest
   (tests/roblox/run.py --server-authority sets it).
 
@@ -42,7 +42,7 @@ import urllib.request
 API = "https://apis.roblox.com"
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 # The module's name in the place, as Roblox prints it in errors.
-CHUNK = "ServerScriptService.Rivet.main"
+CHUNK = "ServerScriptService.Anvil.main"
 DONE = {"COMPLETE", "FAILED", "CANCELLED"}
 
 
@@ -102,8 +102,8 @@ def binary_input(universe, data):
 
 
 def place_ids():
-    universe = os.environ.get("RIVET_UNIVERSE_ID")
-    place = os.environ.get("RIVET_PLACE_ID")
+    universe = os.environ.get("ANVIL_UNIVERSE_ID")
+    place = os.environ.get("ANVIL_PLACE_ID")
     if not (universe and place):
         path = os.path.join(TOOLS, "roblox-test-place.json")
         try:
@@ -111,25 +111,25 @@ def place_ids():
                 ids = json.load(f)
         except OSError:
             sys.exit(f"No test place: write {path} as {{\"universe\": ..., \"place\": ...}}, "
-                     "or set $RIVET_UNIVERSE_ID and $RIVET_PLACE_ID.")
+                     "or set $ANVIL_UNIVERSE_ID and $ANVIL_PLACE_ID.")
         universe, place = ids["universe"], ids["place"]
     return int(universe), int(place)
 
 
 def version_path():
-    """The saved version a task runs on, when $RIVET_PLACE_VERSION names one;
+    """The saved version a task runs on, when $ANVIL_PLACE_VERSION names one;
     otherwise the latest."""
-    version = os.environ.get("RIVET_PLACE_VERSION", "").strip()
+    version = os.environ.get("ANVIL_PLACE_VERSION", "").strip()
     return f"/versions/{int(version)}" if version else ""
 
 
 def translate(text, line_map):
-    """Turns `ServerScriptService.Rivet.main:<luau line>`, and the stack's
-    `Script 'ServerScriptService.Rivet.main', Line <luau line>`, into
-    `main.rivet:<rivet line>`."""
+    """Turns `ServerScriptService.Anvil.main:<luau line>`, and the stack's
+    `Script 'ServerScriptService.Anvil.main', Line <luau line>`, into
+    `main.av:<anvil line>`."""
     lines = line_map["lines"]
 
-    def rivet_line(match):
+    def anvil_line(match):
         n = int(match.group(1))
         for line in reversed(lines[:n]):
             if line:
@@ -141,11 +141,11 @@ def translate(text, line_map):
         return match.group(0)
 
     def stack_line(match):
-        found = rivet_line(match)
-        return "Rivet's own Luau" if found == match.group(0) else found
+        found = anvil_line(match)
+        return "Anvil's own Luau" if found == match.group(0) else found
 
-    text = re.sub(re.escape(CHUNK) + r":(\d+)", rivet_line, text)
-    # Stack lines read: Script 'ServerScriptService.Rivet.main', Line 4
+    text = re.sub(re.escape(CHUNK) + r":(\d+)", anvil_line, text)
+    # Stack lines read: Script 'ServerScriptService.Anvil.main', Line 4
     return re.sub(r"Script '" + re.escape(CHUNK) + r"', Line (\d+)", stack_line, text)
 
 
@@ -164,20 +164,20 @@ def main():
         line_map = {"source": os.path.basename(sys.argv[1]), "lines": []}
     else:
         build = os.path.join(sys.argv[1], "build")
-        with open(os.path.join(build, "rivet.rbxm"), "rb") as f:
+        with open(os.path.join(build, "anvil.rbxm"), "rb") as f:
             model = f.read()
         with open(os.path.join(build, "luau", "main.luau.map"), encoding="utf-8") as f:
             line_map = json.load(f)
         with open(os.path.join(TOOLS, "roblox-task.luau"), encoding="utf-8") as f:
-            script = f.read().replace("{{RIVET_SECONDS}}", str(seconds))
+            script = f.read().replace("{{ANVIL_SECONDS}}", str(seconds))
     universe, place = place_ids()
     task_body = {"script": script, "timeout": "120s"}
     if not sys.argv[1].endswith(".luau"):
         task_body["binaryInput"] = binary_input(universe, model)
-    elif os.environ.get("RIVET_TASK_INPUT"):
+    elif os.environ.get("ANVIL_TASK_INPUT"):
         # A Luau file's task can have a file beside it too, such as a game's
         # packages for a check on real Roblox.
-        with open(os.environ["RIVET_TASK_INPUT"], "rb") as f:
+        with open(os.environ["ANVIL_TASK_INPUT"], "rb") as f:
             task_body["binaryInput"] = binary_input(universe, f.read())
 
     out = []

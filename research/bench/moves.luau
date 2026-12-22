@@ -13,31 +13,31 @@ local ROUNDS = 41
 -- file without its first line. Their libraries are a server's, and some ask a real Instance
 -- whether it is in `game`, which the stand-in's game, a table, cannot answer. The swish and the
 -- doors play a client's frames, through the stand-ins.
-local STANDIN = rivet_bench ~= nil
+local STANDIN = anvil_bench ~= nil
 -- The clock for timing is the machine's: os.clock under the stand-ins also counts the seconds the
--- bench lets pass (rivet_bench.pass), so that a library that reads it sees the frames' time go by.
-local clock = if STANDIN then rivet_bench_os.clock else os.clock
-local real_game = if STANDIN then rivet_bench_game else game
+-- bench lets pass (anvil_bench.pass), so that a library that reads it sees the frames' time go by.
+local clock = if STANDIN then anvil_bench_os.clock else os.clock
+local real_game = if STANDIN then anvil_bench_game else game
 local Game = Packages.Game
 local LogService = real_game:GetService("LogService")
 local AnimationClipProvider = real_game:GetService("AnimationClipProvider")
 local RealPlayers = real_game:GetService("Players")
 
 if STANDIN then
-	rivet_bench.adopt("Packages", Packages)
+	anvil_bench.adopt("Packages", Packages)
 end
 
 local versions = {
 	["by hand"] = { "swing", "swing-by-hand" },
 	["by hand, loaded each swing"] = { "swing", "swing-load-each" },
-	["Rivet asset struct"] = { "swing", "swing-rivet" },
+	["Anvil asset struct"] = { "swing", "swing-anvil" },
 	["SimpleAnimate"] = { "swing", "swing-simpleanimate" },
 	["Animations"] = { "swing", "swing-animations" },
 	["Nevermore AnimationUtils"] = { "swing", "swing-nevermore" },
 
 	["one Sound, by hand"] = { "swish", "swish-by-hand" },
 	["a copy each swing, by hand"] = { "swish", "swish-copy" },
-	["Rivet asset struct, a sound"] = { "swish", "swish-rivet" },
+	["Anvil asset struct, a sound"] = { "swish", "swish-anvil" },
 	["Nevermore SoundUtils"] = { "swish", "swish-nevermore" },
 	["Echo"] = { "swish", "swish-echo" },
 
@@ -106,8 +106,8 @@ local WALK = 507777826 -- Roblox's R15 walk
 
 local player, body
 if STANDIN then
-	player, body = rivet_bench.camera_player("Ada", 1, CFrame.new(0, 3, 0))
-	rivet_bench.client_side = false
+	player, body = anvil_bench.camera_player("Ada", 1, CFrame.new(0, 3, 0))
+	anvil_bench.client_side = false
 else
 	body = RealPlayers:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
 	body.Name = "Ada"
@@ -128,13 +128,13 @@ local ctx = {
 	CHOP = CHOP,
 	SWISH = SWISH,
 	WALK = WALK,
-	frame = if STANDIN then rivet_bench.frame else nil,
+	frame = if STANDIN then anvil_bench.frame else nil,
 	client = function(on: boolean)
-		rivet_bench.client_side = on
+		anvil_bench.client_side = on
 	end,
 	probe = probe,
 	real_folders = function()
-		rivet_bench.real_folders = true
+		anvil_bench.real_folders = true
 	end,
 }
 
@@ -240,8 +240,8 @@ elseif job == "swish" then
 	task.wait(1)
 	local function between()
 		for _ = 1, 18 do
-			rivet_bench.pass(1 / 60)
-			rivet_bench.frame(1 / 60)
+			anvil_bench.pass(1 / 60)
+			anvil_bench.frame(1 / 60)
 		end
 	end
 	for _ = 1, 20 do
@@ -410,8 +410,8 @@ elseif job == "doors" then
 	end
 	local function frames(n: number)
 		for _ = 1, n do
-			rivet_bench.pass(1 / 60)
-			rivet_bench.frame(1 / 60)
+			anvil_bench.pass(1 / 60)
+			anvil_bench.frame(1 / 60)
 		end
 	end
 	open(doors, goals)

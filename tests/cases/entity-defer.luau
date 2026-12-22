@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from entity-defer.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_pending = setmetatable({}, { __mode = "k" })
+-- Written by Anvil from entity-defer.av at -O1. Edit the Anvil file, not this one.
+local anvil_pending = setmetatable({}, { __mode = "k" })
 
-local function rivet_defer(f: () -> ()): () -> ()
+local function anvil_defer(f: () -> ()): () -> ()
 	local co = coroutine.running()
-	local list = rivet_pending[co]
+	local list = anvil_pending[co]
 
 	if list == nil then
-		rivet_pending[co] = { f }
+		anvil_pending[co] = { f }
 	else
 		table.insert(list, f)
 	end
@@ -17,8 +17,8 @@ local function rivet_defer(f: () -> ()): () -> ()
 	return f
 end
 
-local function rivet_done(f: () -> ())
-	local list = rivet_pending[coroutine.running()]
+local function anvil_done(f: () -> ())
+	local list = anvil_pending[coroutine.running()]
 
 	while true do
 		local g = table.remove(list)
@@ -30,7 +30,7 @@ local function rivet_done(f: () -> ())
 	end
 end
 
-local function rivet_entity(name: string, keys: { string }): any
+local function anvil_entity(name: string, keys: { string }): any
 	local e: any = { 0, 0, {}, {}, {}, name, keys }
 
 	for _, k in keys do
@@ -40,7 +40,7 @@ local function rivet_entity(name: string, keys: { string }): any
 	return e
 end
 
-local function rivet_remove(e: any, h: number)
+local function anvil_remove(e: any, h: number)
 	local s = h % 16777216
 	local ids = e[5]
 
@@ -58,11 +58,11 @@ local function rivet_remove(e: any, h: number)
 	end
 end
 
-local function rivet_has(e: any, h: number): boolean
+local function anvil_has(e: any, h: number): boolean
 	return e[5][h % 16777216] == h
 end
 
-local function rivet_slot(e: any, h: number, ...): number
+local function anvil_slot(e: any, h: number, ...): number
 	local s = h % 16777216
 
 	if e[5][s] == h then
@@ -72,10 +72,10 @@ local function rivet_slot(e: any, h: number, ...): number
 	error(`this {e[6]} was removed`, 2)
 end
 
-local Ant = rivet_entity("Ant", {"load", "tired"})
+local Ant = anvil_entity("Ant", {"load", "tired"})
 local Ant_load, Ant_tired = Ant.load, Ant.tired
 
-local function rivet_add_Ant(v1, v2)
+local function anvil_add_Ant(v1, v2)
 	local free = Ant[3]
 	local s = #free
 
@@ -99,7 +99,7 @@ local function rivet_add_Ant(v1, v2)
 end
 
 for k = 1, 12 do
-	rivet_add_Ant(k, k % 3 == 0)
+	anvil_add_Ant(k, k % 3 == 0)
 end
 
 local log: number = 0
@@ -111,18 +111,18 @@ do
 		local ant = _1[_2]
 
 		if ant then
-			local _3 = rivet_defer(function()
+			local _3 = anvil_defer(function()
 				log += Ant[2]
 			end)
 
 			if Ant_tired_[_2] then
-				rivet_remove(Ant, ant)
-				rivet_done(_3)
+				anvil_remove(Ant, ant)
+				anvil_done(_3)
 				continue
 			end
 
 			Ant_load_[_2] += 1
-			rivet_done(_3)
+			anvil_done(_3)
 		end
 	end
 end
@@ -139,7 +139,7 @@ do
 
 		if ant then
 			if Ant_load_[_5] > 8 then
-				rivet_remove(Ant, ant)
+				anvil_remove(Ant, ant)
 				continue
 			end
 

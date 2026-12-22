@@ -8,7 +8,7 @@ The game is research/bench/sides/: a shop. Shared code holds the prices and `can
 keeps each player's coins, a sale factor and the remote that buys; the client asks to buy a bow.
 It is written eight times, the same in each: in Luau as a Rojo project (by hand), as a rogen feature
 folder, with Knit, in roblox-ts (by hand), with Flamework and its networking, with ProviderService,
-in Alloy and in Rivet. Four mistakes, each made in a fresh copy, as each tool's own docs write the
+in Alloy and in Anvil. Four mistakes, each made in a fresh copy, as each tool's own docs write the
 code:
 
   A  the client calls the server's code that adds coins
@@ -19,7 +19,7 @@ code:
 Then the whole project is checked the way the tool checks it before the game runs: luau-lsp
 `analyze` on a Rojo sourcemap for Luau (rogen writes its own sourcemap, and its boundary rule runs on
 Lute), `rbxtsc` (roblox-ts 3.0.0, with Flamework's transformer where it is used), `alloy flux`,
-`rivet build`. A tool that finds nothing leaves the mistake to the game. The clean game's check is
+`anvil build`. A tool that finds nothing leaves the mistake to the game. The clean game's check is
 timed, the median of RUNS. Every tool runs with no network.
 """
 import json
@@ -36,14 +36,14 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 TOOLS = os.environ.get("TOOLS", "/tmp/rc/tools")
 BUILD = os.environ.get("BUILD", "/tmp/rc/build")
 REPOS = os.environ.get("REPOS", "/tmp/rc/repos")
-WORK = os.environ.get("WORK", "/tmp/rivet-bench/sides")
+WORK = os.environ.get("WORK", "/tmp/anvil-bench/sides")
 RUNS = int(os.environ.get("RUNS", "3"))
 LUAU_LSP = os.path.join(TOOLS, "luau-lsp", "luau-lsp")
 DEFS = os.path.join(TOOLS, "defs", "globalTypes.d.luau")
 ROJO = os.path.join(TOOLS, "rojo", "rojo")
 LUTE = os.path.join(TOOLS, "lute", "lute")
 ALLOY = os.path.join(BUILD, "alloy", "release", "alloy")
-RIVET = os.path.join(ROOT, "compiler", "target", "release", "rivet")
+ANVIL = os.path.join(ROOT, "compiler", "target", "release", "anvil")
 ROGEN_RULE = os.path.join(REPOS, "LDGerrits_rogen", "docs", "public", "lint", "require_boundaries.luau")
 
 # Knit's packages, from their clones, where Wally would put them.
@@ -160,14 +160,14 @@ MISTAKES = {
               ("src/client/main.client.aly", "append", "\nlocal store = DataStoreService:GetDataStore('coins')\nprint(store.Name)\n")],
         "D": [("src/server/main.server.aly", "replace", "  add_coins(player, 0)\n", "  add_coins(player, 0)\n  print(Players.LocalPlayer.Name)\n")],
     },
-    "rivet": {
-        "A": [("main.rivet", "replace", "        buy(.Bow)\n    }\n",
+    "anvil": {
+        "A": [("main.av", "replace", "        buy(.Bow)\n    }\n",
                "        buy(.Bow)\n    }\n    if let me = Players.LocalPlayer {\n        add_coins(me, 1000)\n    }\n")],
-        "B": [("shop.rivet", "prepend", "use sale.{factor}\n\n"),
-              ("shop.rivet", "replace", "coins >= price(item)\n", "coins >= price(item) * factor\n")],
-        "C": [("main.rivet", "replace", "        buy(.Bow)\n    }\n",
+        "B": [("shop.av", "prepend", "use sale.{factor}\n\n"),
+              ("shop.av", "replace", "coins >= price(item)\n", "coins >= price(item) * factor\n")],
+        "C": [("main.av", "replace", "        buy(.Bow)\n    }\n",
                '        buy(.Bow)\n    }\n    if let store = DataStoreService.GetDataStore("coins") {\n        print(store.Name)\n    }\n')],
-        "D": [("main.rivet", "replace", "    add_coins(player, 0)\n",
+        "D": [("main.av", "replace", "    add_coins(player, 0)\n",
                "    add_coins(player, 0)\n    if let me = Players.LocalPlayer {\n        print(me.Name)\n    }\n")],
     },
 }
@@ -180,7 +180,7 @@ NAMES = {
     "flamework": "Flamework 1.3.2 (roblox-ts)",
     "providerservice": "ProviderService 1.0.0 (roblox-ts)",
     "alloy": "Alloy 0.3.0-rc.2 at 3e4db56",
-    "rivet": "Rivet",
+    "anvil": "Anvil",
 }
 WHAT = {
     "A": "the client calls the server's add-coins",
@@ -271,14 +271,14 @@ def check_alloy(root):
     return [line for line in out.splitlines() if re.search(r" error\(", line)]
 
 
-def check_rivet(root):
-    _, out = run([RIVET, "build", "."], root)
+def check_anvil(root):
+    _, out = run([ANVIL, "build", "."], root)
     return [line for line in out.splitlines() if ": error: " in line]
 
 
 CHECKS = {
     "luau": check_luau, "rogen": check_rogen, "knit": check_knit, "ts": check_rbxtsc, "flamework": check_rbxtsc,
-    "providerservice": check_rbxtsc, "alloy": check_alloy, "rivet": check_rivet,
+    "providerservice": check_rbxtsc, "alloy": check_alloy, "anvil": check_anvil,
 }
 
 
@@ -298,7 +298,7 @@ def sources(form):
     out = []
     for d, _, files in os.walk(base):
         for f in files:
-            if f.endswith((".luau", ".ts", ".aly", ".rivet")):
+            if f.endswith((".luau", ".ts", ".aly", ".av")):
                 out.append(os.path.relpath(os.path.join(d, f), base))
     return sorted(out)
 
@@ -372,14 +372,14 @@ def main():
         guard = next((line.strip() for line in built.splitlines() if "cfg.server" in line), "no guard")
         print(f"probe | Alloy | `@cfg(server) grant` in shared code, called on the client | {len(errors)} errors"
               f" | built into the shared module: {guard}")
-    if not only or only == "rivet":
-        # where each side's code lands in Rivet's build
-        root = fresh("rivet")
-        run([RIVET, "build", "."], root)
+    if not only or only == "anvil":
+        # where each side's code lands in Anvil's build
+        root = fresh("anvil")
+        run([ANVIL, "build", "."], root)
         client = open(os.path.join(root, "build", "luau", "client.luau"), encoding="utf-8").read()
         server = open(os.path.join(root, "build", "luau", "main.luau"), encoding="utf-8").read()
         for name in ("add_coins", "can_afford", "factor"):
-            print(f"lands | Rivet | `{name}` | server script: {'yes' if name in server else 'no'}"
+            print(f"lands | Anvil | `{name}` | server script: {'yes' if name in server else 'no'}"
                   f" | client script: {'yes' if name in client else 'no'}")
 
 

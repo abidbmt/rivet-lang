@@ -225,7 +225,7 @@ impl Checker<'_> {
         l
     }
 
-    /// `Iterator`, Rivet's own trait, unless the game names a trait so.
+    /// `Iterator`, Anvil's own trait, unless the game names a trait so.
     fn iterator_named(&self, t: tree::TypeId) -> bool {
         matches!(&self.tree.ty(t).kind, TypeKind::Path(path, args)
             if path.len() == 1
@@ -236,7 +236,7 @@ impl Checker<'_> {
 
     /// `struct Walk: Iterator`: `for` walks it through its `fn next(self)
     /// -> T?`, which gives each value, then `nil` when there are no more.
-    /// It is Rivet's own, since what `next` gives is the struct's to say.
+    /// It is Anvil's own, since what `next` gives is the struct's to say.
     fn iterator(&mut self, sid: StructId, s: tree::TypeId, at: Span) {
         if !self.iterators.insert(sid) {
             let span = self.tree.ty(s).span;

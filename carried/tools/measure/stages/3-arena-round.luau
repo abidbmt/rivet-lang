@@ -1,4 +1,4 @@
--- How tools/measure.py drives stage 3's game (sketch/stages/3-arena-round/arena.rivet), after its stand-in
+-- How tools/measure.py drives stage 3's game (sketch/stages/3-arena-round/arena.av), after its stand-in
 -- (tests/stage3/roblox.luau), its Luau and frames.luau. In the round the server's Luau and the client's are each
 -- inside a function, as tests/stage3 plays them (`server_main`, `client_main`); in the crowd the server's Luau is
 -- at the file's top with no client, so that this driver can call `spawnWave` and read the store. Only the game's

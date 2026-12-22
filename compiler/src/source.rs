@@ -24,7 +24,7 @@ impl Span {
 }
 
 pub struct SourceFile {
-    /// The name errors use, such as `main.rivet`; for a project of several
+    /// The name errors use, such as `main.av`; for a project of several
     /// files, the project's main file.
     pub name: String,
     /// The text of every file, one after another, in the order they run.
@@ -36,7 +36,7 @@ pub struct SourceFile {
     /// API while it compiles; none for a file alone.
     pub packages: Option<std::sync::Arc<crate::roblox::Packages>>,
     /// What the names of packages stand for in the game's files (`""`) and
-    /// in each Rivet package's, by its folder; empty for a file alone.
+    /// in each Anvil package's, by its folder; empty for a file alone.
     pub scopes: std::collections::HashMap<
         String,
         std::collections::HashMap<String, crate::packages::Named>,
@@ -47,10 +47,10 @@ pub struct SourceFile {
     /// The id on Roblox of each file an asset struct's `@file` names, by its
     /// path in the game, from `assets.lock` (`crate::assets`).
     pub assets: std::collections::HashMap<String, u64>,
-    /// For `rivet dev`'s build alone, which goes to Studio: the folder under
+    /// For `anvil dev`'s build alone, which goes to Studio: the folder under
     /// Studio's content folder that holds the game's files no `assets.lock`
-    /// id is kept for yet, `rivet/<game>`. Each such `@file` is then
-    /// `rbxasset://rivet/<game>/<path>`, which `rivet dev` copies there; in
+    /// id is kept for yet, `anvil/<game>`. Each such `@file` is then
+    /// `rbxasset://anvil/<game>/<path>`, which `anvil dev` copies there; in
     /// any other build it is empty.
     pub in_studio: Option<String>,
     /// The data stores the game's saves.lock names, each with the saved
@@ -68,18 +68,18 @@ pub struct SourceFile {
 /// One file of a project inside a `SourceFile`'s text.
 #[derive(Clone, Debug)]
 pub struct Part {
-    /// Its name in errors and line maps: `main.rivet`, `shared/look.rivet`.
+    /// Its name in errors and line maps: `main.av`, `shared/look.av`.
     pub name: String,
-    /// Its name after `use`: `main`, `shared.look`; for a file of a Rivet
-    /// package, the package's name first: `shapes` for its `lib.rivet`,
-    /// `shapes.geo` for `geo.rivet`.
+    /// Its name after `use`: `main`, `shared.look`; for a file of an Anvil
+    /// package, the package's name first: `shapes` for its `lib.av`,
+    /// `shapes.geo` for `geo.av`.
     pub module: String,
     /// What the file's own `use`s start from: nothing for the game's files,
     /// `shapes.` for a file of the package `shapes`, whose `use geo` reads
-    /// its own `geo.rivet`.
+    /// its own `geo.av`.
     pub root: String,
     /// What the names of packages stand for in this file: the game's, or
-    /// its Rivet package's own (`packages::Installed::scopes`). Empty for a
+    /// its Anvil package's own (`packages::Installed::scopes`). Empty for a
     /// file alone, where names are as written.
     pub scope: std::sync::Arc<std::collections::HashMap<String, crate::packages::Named>>,
     /// Its first byte in the text.
@@ -88,8 +88,8 @@ pub struct Part {
     pub lines_before: u32,
 }
 
-/// The Rivet package a file belongs to, by its path in the game:
-/// `packages/shapes/geo.rivet` is the package `shapes`'s.
+/// The Anvil package a file belongs to, by its path in the game:
+/// `packages/shapes/geo.av` is the package `shapes`'s.
 pub fn package_of(name: &str) -> Option<&str> {
     let rest = name.strip_prefix("packages/")?;
     Some(rest.split('/').next().unwrap_or(rest))
@@ -97,7 +97,7 @@ pub fn package_of(name: &str) -> Option<&str> {
 
 /// A file's name after `use`, by its path in the game.
 pub fn module_of(name: &str) -> String {
-    let plain = name.trim_end_matches(".rivet");
+    let plain = name.trim_end_matches(".av");
     match package_of(name) {
         Some(p) => {
             let rest = &plain["packages/".len() + p.len()..];
@@ -128,7 +128,7 @@ impl SourceFile {
             }
         }
         let name: String = name.into();
-        let module = name.trim_end_matches(".rivet").replace('/', ".");
+        let module = name.trim_end_matches(".av").replace('/', ".");
         SourceFile {
             parts: vec![Part {
                 name: name.clone(),

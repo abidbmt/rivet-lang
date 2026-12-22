@@ -24,7 +24,7 @@ for side in Server Client; do
 	lower=$(echo $side | tr "SC" "sc")
 	{
 		echo "-- Written by Blink 0.18.9 (1axen/blink, MIT) from snapshot.blink: sh generate.sh"
-		(cd "$WORK" && "${RIVET_LUAU:-luau}" generate.luau -a $side)
+		(cd "$WORK" && "${ANVIL_LUAU:-luau}" generate.luau -a $side)
 	} > "$HERE/$lower.luau"
 done
 rm -rf "$WORK"

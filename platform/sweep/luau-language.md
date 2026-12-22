@@ -1,35 +1,35 @@
 # Sweep: Luau language and types
 
-The one-time sweep from plan.md's "Keeping up", for Luau's language and type checker: every Luau release, every RFC file and RFC pull request, every post on luau.org/news and every Luau post on the DevForum, read on 2026-12-14 and each asked what Rivet can do with it. Luau's runtime, native code and speed are in [luau-runtime.md](luau-runtime.md), which lists every release too. Roblox's engine, its networking and data, and Studio and Open Cloud have their own files in this folder.
+The one-time sweep from plan.md's "Keeping up", for Luau's language and type checker: every Luau release, every RFC file and RFC pull request, every post on luau.org/news and every Luau post on the DevForum, read on 2026-12-14 and each asked what Anvil can do with it. Luau's runtime, native code and speed are in [luau-runtime.md](luau-runtime.md), which lists every release too. Roblox's engine, its networking and data, and Studio and Open Cloud have their own files in this folder.
 
 ## What it found
 
 Two tasks, written under "Start now" in the state file:
 
-1. **Quiet Studio's checks on Rivet's output.** Studio checks every script in a place. Rivet's output gets one false type error and 73 lint warnings there. Details below.
-2. **Thread cleanup.** `coroutine.finally` is live on Roblox. Checked on 2026-12-14 through Open Cloud: its callback runs with `"cancelled"` when `task.cancel` ends a thread, and with `"error"` when the thread errors. A thread that Rivet's `until owner` cancels can now run its own cleanup, so the planned `defer` (language.md) can work inside a thread. RFC: [function-coroutine-finally.md](https://github.com/luau-lang/rfcs/blob/master/docs/function-coroutine-finally.md), merged 2026-10-16; on by default from Luau 0.742 (2026-10-09). Its speed side is in luau-runtime.md.
+1. **Quiet Studio's checks on Anvil's output.** Studio checks every script in a place. Anvil's output gets one false type error and 73 lint warnings there. Details below.
+2. **Thread cleanup.** `coroutine.finally` is live on Roblox. Checked on 2026-12-14 through Open Cloud: its callback runs with `"cancelled"` when `task.cancel` ends a thread, and with `"error"` when the thread errors. A thread that Anvil's `until owner` cancels can now run its own cleanup, so the planned `defer` (language.md) can work inside a thread. RFC: [function-coroutine-finally.md](https://github.com/luau-lang/rfcs/blob/master/docs/function-coroutine-finally.md), merged 2026-10-16; on by default from Luau 0.742 (2026-10-09). Its speed side is in luau-runtime.md.
 
-Nothing in Luau's language history breaks Rivet:
+Nothing in Luau's language history breaks Anvil:
 
-- **New keywords.** Luau adds keywords as contextual words, so old names keep working. The open proposals for `import`, `try`/`catch`, `goto`, `match`, `enum` and labels could add more. A new case, `tests/cases/luau-soft-words`, uses those words as plain names in the Luau Rivet writes, so a release that makes one a full keyword fails the tests once they move to it. On 0.750, 18 such words (`type`, `export`, `const`, `class`, `typeof`, `continue`, `import`, `try`, `catch`, `match`, `goto`, `declare`, `extern`, `public`, `private`, `open`, `extends`, `self`) compile as plain names in 21 kinds of statement, with default flags and with every flag on (classes included).
-- **Const functions by default** ([PR 277](https://github.com/luau-lang/rfcs/pull/277), open) would make a function statement's name final. Rivet never assigns to one again: checked over every case and example.
-- **Number literals.** Rivet writes numbers in decimal. On 0.750, `100000000000000000000` and `18446744073709551616` read back exactly.
+- **New keywords.** Luau adds keywords as contextual words, so old names keep working. The open proposals for `import`, `try`/`catch`, `goto`, `match`, `enum` and labels could add more. A new case, `tests/cases/luau-soft-words`, uses those words as plain names in the Luau Anvil writes, so a release that makes one a full keyword fails the tests once they move to it. On 0.750, 18 such words (`type`, `export`, `const`, `class`, `typeof`, `continue`, `import`, `try`, `catch`, `match`, `goto`, `declare`, `extern`, `public`, `private`, `open`, `extends`, `self`) compile as plain names in 21 kinds of statement, with default flags and with every flag on (classes included).
+- **Const functions by default** ([PR 277](https://github.com/luau-lang/rfcs/pull/277), open) would make a function statement's name final. Anvil never assigns to one again: checked over every case and example.
+- **Number literals.** Anvil writes numbers in decimal. On 0.750, `100000000000000000000` and `18446744073709551616` read back exactly.
 - **On Roblox today** (2026-12-14, Open Cloud): `const x = 1` and `if local v = t.a then` both run; `_VERSION` is `"Luau"`.
 
 What it changes for the pains:
 
 - **Pain 7 added, in the end.** The 64-bit integer type was accepted, built behind flags, and withdrawn on 2026-11-20 ([PR 269](https://github.com/luau-lang/rfcs/pull/269)).
-- **Pains eased for Luau writers, not for Rivet:** 1 (`if local`, live 2026-12-02), 2 and 3 (the new solver and new nonstrict mode, general release 2025-11-20), 24 (require-by-string aliases, live 2026-12-07), 25 (cyclic requires, a Studio beta since 2026-11-12). Pain 10 is Luau's own form `f<<T>>()` (explicit instantiation, 0.701). Pain 5's classes run only behind debug flags.
-- **Pain 40 stays Rivet's.** Luau said it won't add JSX ([PR 276](https://github.com/luau-lang/rfcs/pull/276)).
-- **For step 10 (packages):** packages are reached by string path and aliases (`.config` ModuleScript on Roblox), and a package's types use every type form in the lines below. Rivet's planned `use "@game/..."` is where they meet.
+- **Pains eased for Luau writers, not for Anvil:** 1 (`if local`, live 2026-12-02), 2 and 3 (the new solver and new nonstrict mode, general release 2025-11-20), 24 (require-by-string aliases, live 2026-12-07), 25 (cyclic requires, a Studio beta since 2026-11-12). Pain 10 is Luau's own form `f<<T>>()` (explicit instantiation, 0.701). Pain 5's classes run only behind debug flags.
+- **Pain 40 stays Anvil's.** Luau said it won't add JSX ([PR 276](https://github.com/luau-lang/rfcs/pull/276)).
+- **For step 10 (packages):** packages are reached by string path and aliases (`.config` ModuleScript on Roblox), and a package's types use every type form in the lines below. Anvil's planned `use "@game/..."` is where they meet.
 
 Corrections to [luau-coming.md](../luau-coming.md), made with this file: PR 11 (exact tables) was closed without merging on 2026-10-28; PR 292 (import) on 2026-12-09; PR 180 (`vector.sqrmagnitude`) on 2026-12-06; PR 273 is a typo fix to the 2021 `_VERSION` RFC, not a proposal; PR 186 (export type barrels) has a branch in the repository but is not in GitHub's pull request list.
 
-## Start now: quiet Studio's checks on Rivet's output
+## Start now: quiet Studio's checks on Anvil's output
 
-Studio runs Luau's new type solver for everyone since 2025-11-20 ([DevForum t/4084991](https://devforum.roblox.com/t/4084991)). A script with no `--!strict` or `--!nocheck` line is checked in nonstrict mode ([new-nonstrict.md](https://github.com/luau-lang/rfcs/blob/master/docs/new-nonstrict.md)), and lints run unless `--!nolint` is there. Rivet's output starts with `--!optimize 2` only.
+Studio runs Luau's new type solver for everyone since 2025-11-20 ([DevForum t/4084991](https://devforum.roblox.com/t/4084991)). A script with no `--!strict` or `--!nocheck` line is checked in nonstrict mode ([new-nonstrict.md](https://github.com/luau-lang/rfcs/blob/master/docs/new-nonstrict.md)), and lints run unless `--!nolint` is there. Anvil's output starts with `--!optimize 2` only.
 
-`luau-analyze` 0.750 with its defaults (nonstrict, new solver), over the 57 Luau files Rivet writes in `tests/cases/` and `examples/`, reports:
+`luau-analyze` 0.750 with its defaults (nonstrict, new solver), over the 57 Luau files Anvil writes in `tests/cases/` and `examples/`, reports:
 
 - **One false type error.** `tests/cases/results.luau:18`: `TypeError: the function 'string.len' expects to get a string as its 1st argument, but is being given a (((string & ~"") | boolean | buffer | function | number | table | thread | userdata)?) & never`. The old solver reports nothing there.
 - **73 lint warnings:** `FunctionUnused` 39, `LocalUnused` 25, `LocalShadow` 7, `UnreachableCode` 1, `ForRange` 1.
@@ -41,10 +41,10 @@ The Luau it flags:
 --!optimize 2
 local function check_wish(text, sparks)
 	if text == "" then
-		return {rivet_err, "Empty"}
+		return {anvil_err, "Empty"}
 	end
 	if string.len(text) > 12 then
-		return {rivet_err, "TooLong"}
+		return {anvil_err, "TooLong"}
 	end
 ```
 
@@ -81,18 +81,18 @@ With two lines added at the top, `luau-analyze` prints nothing for all 57 files.
 
 ## How a line reads
 
-Each line says what the item changes for Rivet: **Start now**, **Opens**, **Faster**, a pain eased or added, **Breaks**, **A rival moved**, or **Nothing**. **Runtime** means luau-runtime.md has the line. Where many items share one reason, the line names it with a word in italics:
+Each line says what the item changes for Anvil: **Start now**, **Opens**, **Faster**, a pain eased or added, **Breaks**, **A rival moved**, or **Nothing**. **Runtime** means luau-runtime.md has the line. Where many items share one reason, the line names it with a word in italics:
 
-- *checker*: inside Luau's type checker; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top.
-- *editor*: Luau's editor support in Studio; Rivet's editor support is its own language server (step 9).
-- *lint*: one of Studio's lints; Rivet's output trips five kinds today, all switched off by the Start-now task at the top.
-- *modules*: a Rivet game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path.
-- *tools*: Luau's analysis and syntax library for tools; Rivet embeds none of it.
-- *parser*: Luau's parser on code Rivet doesn't write (bad input, error messages or tool entry points); every case's Luau parses on 0.750.
-- *library types*: the types Luau's checker gives its library; Rivet types the library in its own checker, and Roblox from the API dump.
+- *checker*: inside Luau's type checker; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top.
+- *editor*: Luau's editor support in Studio; Anvil's editor support is its own language server (step 9).
+- *lint*: one of Studio's lints; Anvil's output trips five kinds today, all switched off by the Start-now task at the top.
+- *modules*: an Anvil game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path.
+- *tools*: Luau's analysis and syntax library for tools; Anvil embeds none of it.
+- *parser*: Luau's parser on code Anvil doesn't write (bad input, error messages or tool entry points); every case's Luau parses on 0.750.
+- *library types*: the types Luau's checker gives its library; Anvil types the library in its own checker, and Roblox from the API dump.
 - *summary*: the release's own opening words; its items have their own lines.
-- *definitions*: definition files, which embedders write to describe their API to Luau's checker; Rivet types Roblox from the API dump and writes none.
-- *type form*: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types.
+- *definitions*: definition files, which embedders write to describe their API to Luau's checker; Anvil types Roblox from the API dump and writes none.
+- *type form*: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types.
 
 ## Releases
 
@@ -104,7 +104,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Support for type pack arguments in type aliases (#83) | **Nothing now**: *type form* |
 | Basic support for require(path) in luau-analyze | **Nothing**: *modules* |
@@ -114,7 +114,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | A series of major optimizations to type checking performance on complex programs/types (up to two orders of magnitude speedup for programs involving huge tagged unions) | **Nothing**: *checker* |
 
@@ -122,7 +122,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Type mismatch errors now show detailed information for compound types, highlighting the mismatching component | **Nothing**: *checker* |
 | Improve transpiler behavior for edge cases and better test coverage (not exposed through CLI at the moment) | **Nothing**: *tools* |
@@ -131,7 +131,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improve error recovery during type checking | **Nothing**: *checker* |
 | Initial (not fully complete) implementation for singleton types (RFC RFC: Singleton types #37) | **Nothing now**: *type form* |
@@ -140,7 +140,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improve autocomplete behavior when assigning a partially written function call (not currently exposed through command line tools) | **Nothing**: *editor* |
 | Improve autocomplete type inference feedback for some expressions where previously the type would not be known | **Nothing**: *editor* |
@@ -152,7 +152,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 9 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Type ascription (::) now permits casts between related types in both directions, allowing to refine or loosen the type (RFC #56) | **Nothing now**: *type form* |
 | Fix type definition for tonumber to return number? since the input string isn't guaranteed to contain a valid number | **Nothing**: *library types* |
@@ -169,7 +169,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Rework transaction log used for type checking which should result in more robust type checking internals with fewer bugs | **Nothing**: *checker* |
 | Reduce the amount of memory consumed by type checker on large module graphs | **Nothing**: *checker* |
@@ -180,7 +180,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Default generic arguments are now supported (RFC #61) | **Nothing now**: *type form* |
 | Table literals are unsealed by default, so more valid programs pass strict-mode checks (RFC #276) | **Nothing**: *checker* |
@@ -193,7 +193,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 9 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | TableOperations lint warns about table.create(N, {}), since every entry would share one table | **Nothing**: *lint* |
 | Type checker handles #v when v is a union | **Nothing**: *checker* |
@@ -203,7 +203,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improve refinement support for unions, in particular it's now possible to implement tagged unions as a union of tables where individual branches use a string literal type for one of the fields. | **Nothing**: *checker* |
 | Fix `string.split` type information | **Nothing**: *library types* |
@@ -212,7 +212,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Type checker knows assert(x) never returns nil (#336) | **Nothing**: *library types* |
 | Fixed incorrect reuse of generic types across different function declarations (#332) | **Nothing**: *checker* |
@@ -223,7 +223,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Implement MisleadingAndOr lint to detect cases where and-or expression always evaluates to the last argument | **Nothing**: *lint* |
 | Improve detection of deprecated APIs for table members | **Nothing**: *checker* |
@@ -235,7 +235,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | CommentDirective lint warns about misspelled directives | **Nothing**: *lint* |
 | Corrects the return type annotation for table.move | **Nothing**: *library types* |
@@ -245,7 +245,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Type checking in branches fixed for values compared against string literals | **Nothing**: *checker* |
 | Type checking for property access on unions of tables fixed in some cases | **Nothing**: *checker* |
@@ -254,7 +254,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix type definition for table.freeze to be more generic | **Nothing**: *library types* |
 | Fix an edge case when type checking result was dependent on the type pointer values | **Nothing**: *checker* |
@@ -266,7 +266,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix crashes when typechecking some setmetatable calls | **Nothing**: *library types* |
 | Fix incorrect line number in "duplicate type" type error | **Nothing**: *checker* |
@@ -278,7 +278,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix pointer identity issues with declared global types (fixes #409) | **Nothing**: *checker* |
 | Improve autocomplete for self calls (via ":") | **Nothing**: *editor* |
@@ -291,7 +291,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improve type errors when types from different modules have the same name | **Nothing**: *checker* |
 | Improve type errors for argument count mismatch when the function is variadic | **Nothing**: *checker* |
@@ -303,7 +303,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix type checking of function definitions that define a table field that was declared via a type annotation | **Nothing**: *checker* |
 | Fix AST line/column information for type aliases followed by a comment | **Nothing**: *tools* |
@@ -312,7 +312,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improve type checking stability for programs with module cycles in case when modules are being changed and rechecked in an IDE | **Nothing**: *editor* |
 | Fix type checking of array literals when the type is supposed to be a dictionary (#423) | **Nothing**: *checker* |
@@ -322,7 +322,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Type checker now normalizes types which results in cleaner error output | **Nothing**: *checker* |
 | Type checking in strict mode will now infer union for return types by combining types from multiple return statements | **Nothing**: *checker* |
@@ -333,7 +333,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improve type mismatch errors for classes defined in different modules | **Nothing**: *checker* |
 | Non-strict type inference now automatically infers function return types, similarly to strict mode | **Nothing**: *checker* |
@@ -343,7 +343,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Type checker stability improvements | **Nothing**: *checker* |
 
@@ -351,7 +351,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Make type checker more robust for large and complex type graphs | **Nothing**: *checker* |
 
@@ -359,7 +359,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Type checker now allows comparing different types to each other in strict mode as long as the types have some values in common | **Nothing**: *checker* |
 
@@ -367,7 +367,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 7 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed type checker assertion failures on some valid code | **Nothing**: *library types* |
 | In certain cases, the type checker now applies the expected shape of a table literal (#483) | **Nothing**: *checker* |
@@ -381,7 +381,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improved warning method when function is used as a type | **Nothing**: *checker* |
 | Type of coroutine.status() is now a union of value types | **Nothing**: *library types* |
@@ -390,7 +390,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Contains a preliminary implementation of deferred constraint resolution | **Nothing**: *checker* |
 
@@ -398,7 +398,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed a bug where a free type was fully replaced by any, causing a use-after-free | **Nothing**: *checker* |
 | Falsy narrowing now turns types without an explicit optional into nil | **Nothing**: *checker* |
@@ -412,7 +412,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed cases where an internal module name appeared in type errors instead of a readable name | **Nothing**: *checker* |
 
@@ -420,17 +420,17 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix a bug in parser that erroneously permitted type packs with named elements in generic types (Foo&lt;(a: number, b: number)> is invalid) | **Nothing**: *parser* |
-| Fix a bug in parser that truncated hexadecimal or binary literals longer than 64 bits; they are now rejected (#518) | **Nothing**: Rivet writes every number in decimal (luau.rs `number`); checked on 0.750 that a 21-digit decimal whole reads back to the same value |
+| Fix a bug in parser that truncated hexadecimal or binary literals longer than 64 bits; they are now rejected (#518) | **Nothing**: Anvil writes every number in decimal (luau.rs `number`); checked on 0.750 that a 21-digit decimal whole reads back to the same value |
 | Fix broken link in typecheck.md (#568) | **Nothing**: *checker* |
 
 ### [0.535](https://github.com/luau-lang/luau/releases/tag/0.535), 2022-07-07
 
 7 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Implement support for unknown / never types (RFC #434) | **Nothing now**: *type form* |
 | Improve type inference for higher order generic functions | **Nothing**: *checker* |
@@ -444,7 +444,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 7 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixes bugs in normalizing self-recursive union types | **Nothing**: *checker* |
 | Fixes how never types interact with operator type inference | **Nothing**: *checker* |
@@ -456,7 +456,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Disable lower bounds calculation mode by default | **Nothing**: *checker* |
 | Disable precise computation of returned types in non-strict mode as it makes non-strict mode too strict | **Nothing**: *checker* |
@@ -468,7 +468,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Autocomplete improved in certain call-expression cases | **Nothing**: *editor* |
 
@@ -476,16 +476,16 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
-| Introduce IntegerParsing lint that warns on uses of integer literals that exceed 2^64 (#518) | **Nothing**: a lint in Studio; Rivet writes whole numbers below 1e21 in all their digits, which can pass 2^64, and Luau reads them exactly (checked on 0.750) |
+| Introduce IntegerParsing lint that warns on uses of integer literals that exceed 2^64 (#518) | **Nothing**: a lint in Studio; Anvil writes whole numbers below 1e21 in all their digits, which can pass 2^64, and Luau reads them exactly (checked on 0.750) |
 | Fix minor inconsistencies in synthesized names for types with metatables | **Nothing**: *checker* |
 
 ### [0.540](https://github.com/luau-lang/luau/releases/tag/0.540), 2022-08-11
 
 3 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Add ComparisonPrecedence lint to warn about erroneous use of not with comparisons (not a == b) | **Nothing**: *lint* |
 | Several stability and performance improvements in the type checker | **Nothing**: *checker* |
@@ -495,7 +495,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix autocomplete not suggesting globals defined after the cursor (fixes #622) | **Nothing**: *editor* |
 | Improve type checker stability | **Nothing**: *checker* |
@@ -504,17 +504,17 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix DeprecatedGlobal warning text in cases when the global is deprecated without a suggested alternative | **Nothing**: *checker* |
 | Fix an off-by-one error in type error text for incorrect use of string.format | **Nothing**: *library types* |
-| Mark interpolated string support as experimental (requires --fflags=LuauInterpolatedStringBaseSupport to enable) | **Nothing**: string interpolation, which Rivet's output uses (`rivet_past_end`, the thread runtime); live on Roblox since 2023 (DevForum t/2127058) |
+| Mark interpolated string support as experimental (requires --fflags=LuauInterpolatedStringBaseSupport to enable) | **Nothing**: string interpolation, which Anvil's output uses (`anvil_past_end`, the thread runtime); live on Roblox since 2023 (DevForum t/2127058) |
 
 ### [0.543](https://github.com/luau-lang/luau/releases/tag/0.543), 2022-09-01
 
 3 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improve ComparisonPrecedence lint suggestions for three-way comparisons (X &lt; Y &lt; Z) | **Nothing**: *lint* |
 | Improve type checking stability | **Nothing**: *checker* |
@@ -524,7 +524,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Remove type definitions of `utf8.nfcnormalize`/`nfdnormalize`/`graphemes` that aren't supported by standalone Luau library | **Nothing**: *library types* |
 
@@ -532,7 +532,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improve type error messages for argument count mismatch in certain cases | **Nothing**: *checker* |
 | Fix type checking variadic returns when the type is incompatible which type checked in certain cases | **Nothing**: *checker* |
@@ -545,7 +545,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Type aliases can no longer override primitive types; attempts to do that will result in a type error | **Nothing**: *editor* |
 | Fix misleading type error messages for mismatches in expression list length during assignment | **Nothing**: *checker* |
@@ -555,7 +555,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix rare type checking bugs with invalid generic types escaping the module scope | **Nothing**: *checker* |
 | Fix type checking of variadic type packs in certain cases | **Nothing**: *checker* |
@@ -566,7 +566,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Type errors that mention function types no longer have redundant parenthesis around return type | **Nothing**: *checker* |
 
@@ -574,7 +574,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Support `["prop"]` syntax on class definitions in definition files. (#704) | **Nothing**: *definitions* |
 | Improve type checking performance for complex overloaded functions | **Nothing**: *checker* |
@@ -583,7 +583,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 7 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improved `Failed to unify type packs` error message to be reported as `Type pack 'X' could not be converted into 'Y'` | **Nothing**: *checker* |
 | All thrown exceptions by Luau analysis are derived from `Luau::InternalCompilerError` | **Nothing**: *checker* |
@@ -593,7 +593,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Reduce the stack utilization of type checking. | **Nothing**: *checker* |
 | Improve the error message that's reported when a delimiting comma is missing from a table literal. eg | **Nothing**: *parser* |
@@ -602,7 +602,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 7 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Type inference of `a and b` and `a or b` has been improved (Fixes https://github.com/Roblox/luau/issues/730) | **Nothing**: *checker* |
 | Improved error message when `for ... in x` loop iterates over a value that could be 'nil' | **Nothing**: *checker* |
@@ -616,7 +616,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix string interpolation autocomplete and location (#748) | **Nothing**: *editor* |
 
@@ -624,7 +624,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Type mismatch errors now mention if unification failed in covariant or invariant context, to explain why sometimes derived class can't be converted to base class or why `T` can't be converted into `T?` and so on | **Nothing**: *checker* |
 | Class type indexing is no longer an error in non-strict mode (still an error in strict mode) | **Nothing**: *checker* |
@@ -637,7 +637,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | The AST JSON encoder will now stringify infinity and NaN according to the JSON5 spec using the tokens `Infinity`, `-Infinity`, and `NaN`. | **Nothing**: *tools* |
 | Improve autocompletion of table keys if the type of that key is a union of string singletons. | **Nothing**: *editor* |
@@ -646,7 +646,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed unions of `nil` types displaying as `?` | **Nothing**: *checker* |
 | Internal normalization now handles class types which can make previously failing (incorrectly) sub-typing checks to succeed | **Nothing**: *checker* |
@@ -655,7 +655,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed garbage data in module scopes when type graph is not retained | **Nothing**: *checker* |
 
@@ -663,7 +663,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix autocompletion of if-then-else expressions | **Nothing**: *editor* |
 | Improved error handling for string interpolation with too many arguments. | **Nothing**: *checker* |
@@ -672,7 +672,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | For autocomplete, additional information is included in Scope for type alias name locations and names of imported modules | **Nothing**: *editor* |
 | Improved autocomplete suggestions in 'for' and 'while' loop headers | **Nothing**: *editor* |
@@ -686,7 +686,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 10 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed rare use-after-free in analysis during table unification A lot of work these past months went into two new Luau components: | **Nothing**: *tools* |
 | A near full rewrite of the typechecker using a new deferred constraint resolution system | **Nothing**: *checker* |
@@ -703,7 +703,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix a bug where reading a property from an unsealed table caused inference to improperly infer the existence of that property. | **Nothing**: *checker* |
 | Fix #827 We have also made a lot of progress on the new solver and the JIT. Both projects are still in the process of being built out. Neither are ready for general use yet. We are mostly working to tighten up how the… | **Nothing**: *checker* |
@@ -712,7 +712,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | This week we only have updates to new type solver and JIT. Both projects are still in the process of being built out. Neither are ready for general use yet. In the new solver, we fixed issues with recursive type alias… | **Nothing**: *summary* |
 
@@ -724,7 +724,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 13 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed incorrect lexeme generated for string parts in the middle of an interpolated string (Fixes https://github.com/Roblox/luau/issues/744) | **Nothing**: *checker* |
 | DeprecatedApi lint can report some issues without type inference information | **Nothing**: *lint* |
@@ -744,7 +744,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 9 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Reorganize the memory ownership of builtin type definitions. | **Nothing**: *checker* |
 | This is a small initial step toward affording parallel typechecking. The new type solver is coming along nicely. We are working on fixing crashes and bugs. A few major changes to native codegen landed this week: | **Nothing**: *checker* |
@@ -753,12 +753,12 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | A small subset of control-flow refinements have been added to recognize type options that are unreachable after a conditional/unconditional code block. (Fixes https://github.com/Roblox/luau/issues/356). Some examples:… | **Nothing**: *library types* |
 | Linter has been integrated into the typechecker analysis so that type-aware lint warnings can work in any mode `Frontend::lint` methods were deprecated, `Frontend::check` has to be used instead with `runLintChecks` op… | **Nothing**: *editor* |
 | Part of [Type error suppression RFC](https://github.com/Roblox/luau/blob/master/rfcs/type-error-suppression.md) was implemented making subtyping checks with `any` type transitive. | **Nothing**: *tools* |
-| `--!nocheck` mode no longer reports type errors | **Nothing**: Rivet writes no `--!nocheck`; checked on 0.750 below ("Studio's checks on Rivet's output") that its output gets no type errors without it |
+| `--!nocheck` mode no longer reports type errors | **Nothing**: Anvil writes no `--!nocheck`; checked on 0.750 below ("Studio's checks on Anvil's output") that its output gets no type errors without it |
 | New solver will not be used for `--!nonstrict` modules until all issues with strict mode typechecking are fixed | **Nothing**: *checker* |
 | Added control-flow aware type refinements mentioned earlier | **Nothing**: *checker* |
 
@@ -766,7 +766,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | All of our changes this week have been focused on the new type solver and the JIT. As we march toward feature parity with the old solver, we've tightened up a bunch of lingering issues with overload resolution, unseal… | **Nothing**: *summary* |
 
@@ -774,7 +774,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Once again, all of our changes this week are for new type solver and the JIT. In the new type solver, we fixed cyclic type alias handling and multiple stability issues. In the JIT, our main progress was for arm64, whe… | **Nothing**: *summary* |
 
@@ -782,7 +782,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix https://github.com/Roblox/luau/issues/880 We are also working on fixing final bugs and crashes in the new type solver. On the CodeGen front we have a few things going on: | **Nothing**: *checker* |
 
@@ -790,7 +790,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 12 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed exported types not being suggested in autocomplete | **Nothing**: *editor* |
 | `prepareModuleScope` callback has moved from TypeChecker to Frontend | **Nothing**: *checker* |
@@ -802,7 +802,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 11 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Work toward affording parallel type checking | **Nothing**: *checker* |
 | `LazyType` now takes a second callback that is passed the `LazyType&` itself. This new callback is responsible for populating the field `TypeId LazyType::unwrapped`. Multithreaded implementations should acquire a lock… | **Nothing**: *checker* |
@@ -814,7 +814,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 9 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | With work started on read-only and write-only properties, `Property::type` member variable has been replaced with `TypeId type()` and `setType(TypeId)` functions. | **Nothing**: *checker* |
 | New `LazyType` unwrap callback now has a `void` return type, all that's required from the callback is to write into `unwrapped` field. In our work on the new type solver, the following issues were fixed: | **Nothing**: *checker* |
@@ -826,7 +826,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 10 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | `Luau.Analyze.CLI` now has experimental support for concurrent type checking. Use the option `-jN` where `N` is the number of threads to spawn. | **Nothing**: *checker* |
 | Improve typechecking performance by ~17% by making the function `Luau::follow` much more efficient. | **Nothing**: *checker* |
@@ -839,7 +839,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 7 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | `ClassType` can now have an indexer defined on it. This allows custom types to be used in `t[x]` expressions. | **Nothing**: *checker* |
 | Fixed how unification is performed for two optional types `a? <: b?`, previously it might have unified either 'a' or 'b' with 'nil'. Note that this fix is not enabled by default yet (see the list in… | **Nothing**: *modules* |
@@ -850,7 +850,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 12 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix a crash that could occur in the presence of a cyclic union. We shouldn't be creating cyclic unions, but we shouldn't be crashing when they arise either. | **Nothing**: *checker* |
 | The syntax to the `luau-reduce` commandline tool has changed. It now accepts a script, a command to execute, and an error to search for. It no longer automatically passes the script to the command which makes it a lot… | **Nothing**: *tools* |
@@ -863,7 +863,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 7 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Type families that are not part of a function signature cannot be resolved at instantiation time and will now produce an error. This will be relaxed in the future when we get constraint clauses on function signatures… | **Nothing**: *checker* |
 | `never` type is now comparable | **Nothing**: *checker* |
@@ -875,7 +875,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | When type inference fails to find any matching overload for a function, we were declining to commit any changes to the type graph at all. This was resulting in confusing type errors in certain cases. Now, when a match… | **Nothing**: *checker* |
 
@@ -883,7 +883,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed the order in which constraints are checked to get more deterministic errors in different environments | **Nothing**: *checker* |
 | Fixed `isNumber`/`isString` checks to fix false positive errors in binary comparisons | **Nothing**: *checker* |
@@ -893,7 +893,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 9 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Definition files can now ascribe indexers to class types. (https://github.com/Roblox/luau/pull/949) | **Nothing**: *definitions* |
 | When an exception is thrown during parallel typechecking (usually an ICE), we now gracefully stop typechecking and drain active workers before rethrowing the exception. New solver | **Nothing**: *checker* |
@@ -903,7 +903,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Optimized operations like instantiation and module export for very large types | **Nothing**: *checker* |
 | Typechecking of function calls was rewritten to handle more cases correctly | **Nothing**: *checker* |
@@ -916,7 +916,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 10 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed indexing table intersections using `x["prop"]` syntax: https://github.com/Roblox/luau/pull/971 | **Nothing**: *parser* |
 | Added `Frontend::parse` for a fast source graph preparation | **Nothing**: *tools* |
@@ -929,7 +929,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 7 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Added support for async typechecking cancellation using a token passed through frontend options | **Nothing**: *tools* |
 | Errors or now suppressed when checking property lookup of error-suppressing unions | **Nothing**: *checker* |
@@ -938,7 +938,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 12 language and type items; 11 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | `Luau::autocomplete` no longer performs typechecking internally, make sure to run `Frontend::check` before performing autocomplete requests | **Nothing**: *editor* |
 | Autocomplete string suggestions without "" are now only suggested inside the "" | **Nothing**: *editor* |
@@ -957,7 +957,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 11 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Progress toward a diffing algorithm for types. We hope that this will be useful for writing clearer error messages. | **Nothing**: *checker* |
 | Add a missing recursion limiter in `Unifier::tryUnifyTables`. This was causing a crash in certain situations. | **Nothing**: *checker* |
@@ -967,7 +967,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Better indentation in multi-line type mismatch error messages | **Nothing**: *checker* |
 | Error message clone can no longer cause a stack overflow (when typechecking with retainFullTypeGraphs set to false); fixes https://github.com/Roblox/luau/issues/975 | **Nothing**: *checker* |
@@ -976,7 +976,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 8 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix a use-after-free bug in the new type cloning algorithm | **Nothing**: *checker* |
 | Tighten up the type of `coroutine.wrap`. It is now `<A..., R...>(f: (A...) -> R...) -> ((A...) -> R...)` | **Nothing**: *library types* |
@@ -989,7 +989,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 7 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | AST queries at position where function name is will now return AstExprLocal | **Nothing**: *tools* |
 | Fixed incorrect string singleton autocomplete suggestions (fixes #858) | **Nothing**: *editor* |
@@ -1000,7 +1000,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 17 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Autocomplete now shows `end` within `do` blocks | **Nothing**: *editor* |
 | Subtyping tests between metatables and tables | **Nothing**: *checker* |
@@ -1011,7 +1011,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed `Frontend::markDirty` not working on modules that were not typechecked yet | **Nothing**: *checker* |
 | Fixed generic variadic function unification succeeding when it should have reported an error | **Nothing**: *checker* |
@@ -1021,7 +1021,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix the variance on indexer result subtyping. This fixes some issues with inconsistent error reporting. | **Nothing**: *checker* |
 | Fix a bug in the normalization logic for intersections of strings New Type Solver | **Nothing**: *checker* |
@@ -1034,7 +1034,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Added support for break and continue into control flow analysis | **Nothing**: *checker* |
 | The old type unification engine will now report a more fine-grained error at times, indicating that type normalization in particular failed | **Nothing**: *checker* |
@@ -1049,7 +1049,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Implement bidirectional type inference for higher order functions so that we can provide a more precise type improving the autocomplete's human factors. | **Nothing**: *editor* |
 | We seal all tables, so we changed the stringification to make it a little lighter on users. | **Nothing**: *tools* |
@@ -1061,7 +1061,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 14 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixes https://github.com/Roblox/luau/issues/1043 New Type Checker | **Nothing**: *checker* |
 | Initial work toward type states. | **Nothing**: *checker* |
@@ -1071,7 +1071,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 7 language and type items; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | `AstStat*::hasEnd` is deprecated; use `AstStatBlock::hasEnd` instead | **Nothing**: *tools* |
 | Added a lint for common misuses of the `#` operator | **Nothing**: *lint* |
@@ -1085,7 +1085,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improve readability of unions and intersections by limiting the number of elements of those types that can be presented on a single line (gated under `FFlag::LuauToStringSimpleCompositeTypesSingleLine`) | **Nothing**: *tools* |
 | Operator inference now handled by type families | **Nothing**: *checker* |
@@ -1096,7 +1096,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 11 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed parser limiter for recursive type annotations being kind of weird (fixes #645) | **Nothing**: *parser* |
 | We now type check assignments to annotated variables | **Nothing**: *checker* |
@@ -1108,10 +1108,10 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed a bug in type cloning by maintaining persistent types. | **Nothing**: *checker* |
-| We now parse imprecise integer literals to report the imprecision as a warning to developers. | **Nothing**: Rivet writes whole numbers exactly, digit for digit, so none is imprecise |
+| We now parse imprecise integer literals to report the imprecision as a warning to developers. | **Nothing**: Anvil writes whole numbers exactly, digit for digit, so none is imprecise |
 | Renamed `ConstraintGraphBuilder` to `ConstraintGenerator` | **Nothing**: *checker* |
 | LValues now take into account the type being assigned during constraint generation. | **Nothing**: *checker* |
 | Normalization performance has been improved by 33% by replacing the an internal usage of `std::unordered_set` with `DenseHashMap`. | **Nothing**: *checker* |
@@ -1123,7 +1123,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 13 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Record the location of properties for table types (closes #802) | **Nothing**: *checker* |
 | Implement stricter UTF-8 validations as per the RFC (https://github.com/luau-lang/rfcs/pull/1) | **Nothing**: *checker* |
@@ -1143,7 +1143,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | New Solver | **Nothing**: *summary* |
 | New algorithm for inferring the types of locals that have no annotations. This algorithm is very conservative by default, but is augmented with some control flow awareness to handle most common scenarios. | **Nothing**: *checker* |
@@ -1154,10 +1154,10 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 7 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
-| Implemented [Require by String with Relative Paths](https://github.com/luau-lang/rfcs/blob/master/docs/new-require-by-string-semantics.md) RFC | **Nothing now**: a Rivet game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
-| Implemented [Require by String with Aliases](https://github.com/luau-lang/rfcs/blob/master/docs/require-by-string-aliases.md) RFC with support for `paths` and `alias` arrays in .luarc | **Nothing now**: a Rivet game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
+| Implemented [Require by String with Relative Paths](https://github.com/luau-lang/rfcs/blob/master/docs/new-require-by-string-semantics.md) RFC | **Nothing now**: an Anvil game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
+| Implemented [Require by String with Aliases](https://github.com/luau-lang/rfcs/blob/master/docs/require-by-string-aliases.md) RFC with support for `paths` and `alias` arrays in .luarc | **Nothing now**: an Anvil game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
 | Correctness fixes to subtyping | **Nothing**: *checker* |
 | Improvements to dataflow analysis Native Code Generation | **Nothing**: *checker* |
 | Small performance improvements to new non-strict mode | **Nothing**: *checker* |
@@ -1166,7 +1166,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | New Solver | **Nothing**: *summary* |
 | Improvements to data flow analysis Native Code Generation | **Nothing**: *checker* |
@@ -1175,7 +1175,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Expanded JSON encoder for AST to support singleton types. | **Nothing**: *tools* |
 | Fixed a bug in `luau-analyze` where exceptions in the last module being checked during multithreaded analysis would not be rethrown. | **Nothing**: *tools* |
@@ -1187,7 +1187,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix a bug in the old solver where a user could use the keyword `typeof` as the name of a type alias. | **Nothing**: *checker* |
 | Fix stringification of scientific notation to omit a trailing decimal place when not followed by a digit e.g. `1.e+20` -> `1e+20` | **Nothing**: *tools* |
@@ -1198,7 +1198,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Syntax for [read-only and write-only properties](https://github.com/luau-lang/rfcs/pull/15) is now parsed, but is not yet supported in typechecking | **Nothing now**: *type form* |
 | `keyof` and `rawkeyof` type operators have been updated to match final text of the [RFC](https://github.com/luau-lang/rfcs/pull/16) | **Nothing now**: *type form* |
@@ -1208,7 +1208,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Allow iteration over table properties to pass the old type solver. | **Nothing**: *checker* |
 | Rework type inference for boolean and string literals to introduce bounded free types (bounded below by the singleton type, and above by the primitive type) and reworked primitive type constraint to decide which is th… | **Nothing**: *editor* |
@@ -1223,7 +1223,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 9 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Type states now preserves error-suppression, i.e. `local x: any = 5` and `x.foo` does not error. | **Nothing**: *checker* |
 | Made error-suppression logic in subtyping more accurate. | **Nothing**: *checker* |
@@ -1239,7 +1239,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | New solver | **Nothing**: *summary* |
 | Fix bugs where bidirectional type inference would fail to take effect at the proper stage. | **Nothing**: *checker* |
@@ -1249,7 +1249,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Normalizer type inhabitance check has been optimized | **Nothing**: *checker* |
 | Added ability to reduce cyclic `and`/`or` type families | **Nothing**: *checker* |
@@ -1258,7 +1258,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Apply substitution to type families, and emit new constraints to reduce those further | **Nothing**: *checker* |
 | More progress on reducing comparison (`lt/le`)type families | **Nothing**: *checker* |
@@ -1268,7 +1268,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Cyclic unary negation type families are reduced to `number` when possible | **Nothing**: *checker* |
 | Class types are skipped when searching for free types in unifier to improve performance | **Nothing**: *checker* |
@@ -1281,10 +1281,10 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 7 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Added a system for recommending explicit type annotations to users in cases where we've inferred complex generic types with type families. | **Nothing**: *checker* |
-| Marked string library functions as `@checked` for use in new non-strict mode. | **Nothing**: an attribute for library definitions, which Rivet does not write |
+| Marked string library functions as `@checked` for use in new non-strict mode. | **Nothing**: an attribute for library definitions, which Anvil does not write |
 | Fixed a bug with new non-strict mode where we would incorrectly report arity mismatches when missing optional arguments. | **Nothing**: *checker* |
 | Implement an occurs check for unifications that would produce self-recursive types. | **Nothing**: *checker* |
 | Fix bug where overload resolution would fail when applied to non-overloaded functions. | **Nothing**: *checker* |
@@ -1295,7 +1295,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 7 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | When a local is captured in a function, don't add a new entry to the `DfgScope::bindings` if the capture occurs within a loop. | **Nothing**: *checker* |
 | Fix a poor performance characteristic during unification by not trying to simplify an intersection. | **Nothing**: *checker* |
@@ -1309,7 +1309,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Many fixes to crashes and hangs | **Nothing**: *checker* |
 | Better bidirectional inference of table literal expressions | **Nothing**: *checker* |
@@ -1318,7 +1318,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Many fixes to crashes, assertions, and hangs | **Nothing**: *library types* |
 | Binary type family aliases now have a default parameter | **Nothing**: *modules* |
@@ -1331,7 +1331,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Many more fixes to crashes, assertions, and hangs | **Nothing**: *library types* |
 | Annotated locals now countermand the inferred types of locals, meaning that for a type `type MyType = number \| string`, `local foo : MyType = 5` behaves the same as `local foo = 5 :: MyType`, where before, foo would b… | **Nothing**: *checker* |
@@ -1342,9 +1342,9 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 9 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
-| Support for new 'require by string' RFC with relative paths and aliases in now enabled in Luau REPL application | **Nothing now**: a Rivet game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
+| Support for new 'require by string' RFC with relative paths and aliases in now enabled in Luau REPL application | **Nothing now**: an Anvil game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
 | Fixed assertion failure on generic table keys (`[expr] = value`) | **Nothing**: *library types* |
 | Fixed an issue with type substitution traversing into the substituted parts during type instantiation | **Nothing**: *checker* |
 | Fixed crash in union simplification when that union contained uninhabited unions and other types inside | **Nothing**: *editor* |
@@ -1358,7 +1358,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 11 language and type items; 7 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improved the actual message for the type errors for `cannot call non-function` when attempting to call a union of functions/callable tables. The error now correctly explains the issue is an inability to determine the… | **Nothing**: *checker* |
 | Clean up minimally-used or unused constraints in the constraint solver (`InstantiationConstraint`, `SetOpConstraint`, `SingletonOrTopTypeConstraint`). | **Nothing**: *checker* |
@@ -1376,7 +1376,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Unification of two fresh types no longer binds them together. | **Nothing**: *checker* |
 | Replaced uses of raw `emplace` with `emplaceType` to catch cyclic bound types when they are created. | **Nothing**: *checker* |
@@ -1391,7 +1391,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Globals can be type-stated, but only if they are already in scope | **Nothing**: *checker* |
 | Fix a stack overflow that could occur when normalizing certain kinds of recursive unions of intersections (of unions of intersections...) | **Nothing**: *checker* |
@@ -1401,7 +1401,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix an issue with inhabitance testing of tables with cyclic properties | **Nothing**: *checker* |
 | Preserve error suppression during type unification | **Nothing**: *checker* |
@@ -1412,7 +1412,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed crash in numeric binary operation type families | **Nothing**: *checker* |
 | Results of an indexing operation are now comparable to `nil` without a false positive error | **Nothing**: *checker* |
@@ -1423,7 +1423,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improved error messages for type families to describe what's wrong in more detail, and ideally without using the term `type family` at all. | **Nothing**: *checker* |
 | Change `boolean` and `string` singletons in type checking to report errors to the user when they've gotten an impossible type (indicating a type error from their context). | **Nothing**: *checker* |
@@ -1434,7 +1434,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Assignments have been completely reworked to fix a case of cyclic constraint dependency | **Nothing**: *checker* |
 | When indexing, if the fresh type's upper bound already contains a compatible indexer, do not add another upper bound | **Nothing**: *checker* |
@@ -1447,9 +1447,9 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
-| Implemented parsing logic for attributes | **Nothing here**: attributes exist so `@native` can mark one function; whether Rivet should write `@native` per function is speed, weighed in luau-runtime.md |
+| Implemented parsing logic for attributes | **Nothing here**: attributes exist so `@native` can mark one function; whether Anvil should write `@native` per function is speed, weighed in luau-runtime.md |
 | Further improvement to the assignment inference logic | **Nothing**: *checker* |
 | Fix many bugs surrounding constraint dispatch order | **Nothing**: *checker* |
 
@@ -1457,10 +1457,10 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Parser now supports leading `\|` or `&` when declaring `Union` and `Intersection` types (#1286) | **Nothing now**: *type form* |
-| We now support parsing of attributes on functions as described in the [rfc](https://github.com/luau-lang/rfcs/pull/30) | **Nothing here**: attributes exist so `@native` can mark one function; whether Rivet should write `@native` per function is speed, weighed in luau-runtime.md |
+| We now support parsing of attributes on functions as described in the [rfc](https://github.com/luau-lang/rfcs/pull/30) | **Nothing here**: attributes exist so `@native` can mark one function; whether Anvil should write `@native` per function is speed, weighed in luau-runtime.md |
 | Many fixes in the new solver for crashes and instability | **Nothing**: *checker* |
 | Refinements now use simplification and not normalization in a specific case of two tables | **Nothing**: *checker* |
 | Assume that compound assignments do not change the type of the left-side operand | **Nothing**: *editor* |
@@ -1470,7 +1470,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Added lint warning for using redundant `@native` attributes on functions inside a `--!native` module | **Nothing**: *editor* |
 | Improved typechecking speed in old solver for modules with large types | **Nothing**: *checker* |
@@ -1481,7 +1481,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix #1137 by appropriately retaining additional metadata from definition files throughout the type system. | **Nothing**: *definitions* |
 | Improve Frontend for LSPs by appropriately allowing the cancellation of typechecking while running its destructor. | **Nothing**: *editor* |
@@ -1496,10 +1496,10 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Mostly stability and bugfixes with the new solver. | **Nothing**: *checker* |
-| Typechecking with the new solver should respect the no-check hot comment. | **Nothing**: Rivet writes no `--!nocheck`; checked on 0.750 below ("Studio's checks on Rivet's output") that its output gets no type errors without it |
+| Typechecking with the new solver should respect the no-check hot comment. | **Nothing**: Anvil writes no `--!nocheck`; checked on 0.750 below ("Studio's checks on Anvil's output") that its output gets no type errors without it |
 | Record type alias locations and property locations of table assignments | **Nothing**: *tools* |
 | Maintain location information for exported table types | **Nothing**: *checker* |
 | Stability fixes for normalization | **Nothing**: *checker* |
@@ -1509,7 +1509,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Performance improvement in the old solver | **Nothing**: *checker* |
 | Bugfixes in the new solver | **Nothing**: *checker* |
@@ -1522,7 +1522,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Bugfixes in the new solver | **Nothing**: *checker* |
 | Equality graphs(E-Graphs) data structures were added | **Nothing**: *checker* |
@@ -1535,7 +1535,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Telemetry support for usage of any type in old/new solver | **Nothing**: *checker* |
 | Bug fixes and flag removals with the new solver | **Nothing**: *checker* |
@@ -1546,7 +1546,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | More bug fixes / test case fixes in the new solver | **Nothing**: *checker* |
 | More precise telemetry collection of `any` types | **Nothing**: *checker* |
@@ -1558,7 +1558,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | New Solver | **Nothing**: *summary* |
 | Fix some type inference issues surrounding updates to upvalues eg | **Nothing**: *checker* |
@@ -1570,7 +1570,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Variety of bugfixes in the new solver | **Nothing**: *checker* |
 | Fix an issue where we would hit a recursion limit when applying long chains of type refinements. | **Nothing**: *checker* |
@@ -1581,7 +1581,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed many of the false positive errors in indexing of table unions and table intersections | **Nothing**: *checker* |
 | It is now possible to run custom checks over Luau AST during typechecking by setting `customModuleCheck` in `FrontendOptions` | **Nothing**: *tools* |
@@ -1593,7 +1593,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Rename flag to enable new solver from `DebugLuauDeferredConstraintResolution` to `LuauSolverV2` | **Nothing**: *checker* |
 | Added support for magic functions for the new type checker (as opposed to the type inference component) | **Nothing**: *checker* |
@@ -1605,7 +1605,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | The type functions `keyof` and `index` now also walk the inheritance chain when they are used on class types like Roblox instances. | **Nothing**: *checker* |
 
@@ -1613,7 +1613,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | We now unconditionally generalize functions with explicit generics | **Nothing**: *checker* |
 | Bugfixes for how we run builtin tests | **Nothing**: *checker* |
@@ -1622,7 +1622,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 7 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | In this update we improve overall stability of the new type solver and address some type inference issues with it. If you use the new solver and want to use all new fixes included in this release, you have to referenc… | **Nothing**: *summary* |
 | Fixed a debug assertion failure in autocomplete (Fixes #1391) | **Nothing**: *editor* |
@@ -1636,7 +1636,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | In this update, we continue to improve the overall stability of the new type solver. We're also shipping some early bits of two new features, one of the language and one of the analysis API: user-defined type function… | **Nothing**: *summary* |
 | Fix a crash where scopes are incorrectly accessed cross-module after they've been deallocated by appropriately zeroing out associated scope pointers for free types, generic types, table types, etc. | **Nothing**: *checker* |
@@ -1649,11 +1649,11 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 9 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix some cases where documentation symbols would not be available when mouseovering at certain positions in the code | **Nothing**: *checker* |
 | Scaffolding to help embedders have more control over how `typeof(x)` refines types | **Nothing**: *library types* |
-| Refinements to require-by-string semantics. See https://github.com/luau-lang/rfcs/pull/56 for details. | **Nothing now**: a Rivet game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
+| Refinements to require-by-string semantics. See https://github.com/luau-lang/rfcs/pull/56 for details. | **Nothing now**: an Anvil game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
 | Fix many crashes (thanks you for your bug reports!) | **Nothing**: *checker* |
 | Type functions can now call each other | **Nothing now**: *type form* |
 | Type functions all evaluate in a single VM. This should improve typechecking performance and reduce memory use. | **Nothing**: *checker* |
@@ -1665,7 +1665,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix an old solver crash that occurs in the presence of cyclic `requires()` | **Nothing**: *checker* |
 | Improvements to Luau user-defined type function library | **Nothing**: *library types* |
@@ -1676,7 +1676,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | `FileResolver` can provide an implementation of `getRequireSuggestions` to provide auto-complete suggestions for require-by-string | **Nothing**: *editor* |
 | In user-defined type functions, `readproperty` and `writeproperty` will return `nil` instead of erroring if property is not found | **Nothing**: *checker* |
@@ -1687,7 +1687,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Further progress on the analysis API for fragment type inference | **Nothing**: *editor* |
 | Fixed a type normalization bug where intersections ignored resource limits (both solvers) | **Nothing**: *checker* |
@@ -1702,7 +1702,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | It used to be the case that a module's result type would unconditionally be inferred to be `any` if it imported any module that participates in any import cycle. This is now fixed. New Solver | **Nothing**: *checker* |
 | Improve inference of `table.freeze`: We now infer read-only properties on tables after they have been frozen. | **Nothing**: *library types* |
@@ -1714,7 +1714,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fragment Autocomplete: a new API allows for type checking a small fragment of code against an existing file, significantly speeding up autocomplete performance in large files. | **Nothing**: *editor* |
 | E-Graphs have landed: this is an ongoing approach to make the new type solver simplify types in a more consistent and principled manner, based on similar work (see: https://egraphs-good.github.io/). | **Nothing**: *checker* |
@@ -1726,7 +1726,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Add support for mixed-mode type checking, which allows modules checked in the old type solver to be checked and autocompleted by the new one. | **Nothing**: *editor* |
 | Generalize `RequireResolver` to support require-by-string semantics in `luau-analyze`. | **Nothing**: *modules* |
@@ -1737,7 +1737,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed a bug preventing consistent recovery from parse errors in table types. | **Nothing**: *parser* |
 | Allow fragment autocomplete to handle cases like the automatic insertion of parens, keywords, strings, etc., while maintaining a correct relative positioning | **Nothing**: *editor* |
@@ -1747,9 +1747,9 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
-| Fix parser hang when a separator is used between Luau class declaration properties | **Nothing**: a parser hang in definition files, which Rivet does not write |
+| Fix parser hang when a separator is used between Luau class declaration properties | **Nothing**: a parser hang in definition files, which Anvil does not write |
 | Provide properties and metatable for built-in vector type definition to fix type errors | **Nothing**: *editor* |
 | Fix Fragment Autocomplete to ensure correct parentheses insertion behavior. | **Nothing**: *editor* |
 | Add support for 'thread' and 'buffer' primitive types in user-defined type functions | **Nothing now**: *type form* |
@@ -1758,7 +1758,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 7 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Type functions should be able to signal whether or not irreducibility is due to an error | **Nothing**: *checker* |
 | Do not generate extra expansion constraint for uninvoked user-defined type functions | **Nothing**: *checker* |
@@ -1773,7 +1773,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Track free types interior to a block of code on `Scope`, which should reduce the number of free types that remain un-generalized after type checking is complete (e.g.: less errors like… | **Nothing**: *checker* |
 | Fragment autocomplete now does *not* provide suggestions within comments (matching non-fragment autocomplete behavior). | **Nothing**: *editor* |
@@ -1783,7 +1783,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Add support for generics in user-defined type functions ([RFC](https://rfcs.luau.org/support-for-generic-function-types-in-user-defined-type-functions.html)). | **Nothing now**: *type form* |
 | Provide a definition of `math.lerp` to the typechecker. | **Nothing**: *editor* |
@@ -1795,7 +1795,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Allow types of tables to diverge after using `table.clone` (fixes #1617). | **Nothing**: *library types* |
 | Fix a crash when suggesting autocomplete after encountering parsing errors. | **Nothing**: *editor* |
@@ -1810,7 +1810,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Crashes related to duplicate keys in table literals, fragment AC crashes, and potential hash collisions in the StringCache. | **Nothing**: *editor* |
 | We now handle user-defined type functions as opaque and track interior free table types. | **Nothing**: *checker* |
@@ -1820,7 +1820,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | This release introduces initial work on a Roundtrippable AST for Luau, and numerous fixes to the new type solver, runtime, and fragment autocomplete. | **Nothing**: *summary* |
 | To support tooling around source code transformations, we are extending the parser to retain source information so that we can re-emit the initial source code exactly as the author wrote it. We have made numerous chan… | **Nothing**: *tools* |
@@ -1835,12 +1835,12 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 10 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Additional logging enabled for fragment autocomplete. | **Nothing**: *editor* |
 | Add a new `AstNode`, `AstGenericType` | **Nothing**: *tools* |
 | Retain source information for `AstExprTypeAssertion` | **Nothing**: *tools* |
-| New non-strict mode will report unknown symbol errors, e.g | **Nothing for Rivet**: new nonstrict mode reports unknown names in Studio, which eases pain 2 for Luau writers; Rivet names no unknown global (checked below) |
+| New non-strict mode will report unknown symbol errors, e.g | **Nothing for Anvil**: new nonstrict mode reports unknown names in Studio, which eases pain 2 for Luau writers; Anvil names no unknown global (checked below) |
 | Fixed a bug where new non-strict mode failed to visit large parts of the program. | **Nothing**: *checker* |
 | We now infer the types of unnanotated local variables in statements with multiple assignments, e.g. `local x: "a", y, z = "a", f()` | **Nothing**: *checker* |
 | Fixed bugs in constraint dispatch ordering. | **Nothing**: *checker* |
@@ -1852,7 +1852,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 11 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | This update brings improvements to the new type solver, roundtrippable AST parsing mode and closes multiple issues reported in this repository. | **Nothing**: *summary* |
 | `require` dependency tracing for non-string requires now supports `()` groups in expressions and types as well as an ability to type annotate a value with a `typeof` of a different module path | **Nothing**: *modules* |
@@ -1870,7 +1870,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 12 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Hey folks, another week means another Luau release! This one features a number of bug fixes in the New Type Solver including improvements to user-defined type functions and a bunch of work to untangle some of the outs… | **Nothing**: *summary* |
 | Fix a bug in user-defined type functions where `print` would incorrectly insert `\1` a number of times. | **Nothing**: *checker* |
@@ -1889,7 +1889,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 11 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | As always, a weekly Luau update! This week we have further improvements to new type solver, fixing a few of the popular issues reported. The fragment autocomplete is even more stable and we believe it's ready for broa… | **Nothing**: *summary* |
 | Fixed data race when multi-threaded typechecking is used, appearing as a random crash at the end of typechecking | **Nothing**: *checker* |
@@ -1907,7 +1907,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 7 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | This release exposes a generalized implementation of require-by-string's autocomplete logic. `FileResolver` can now be optionally constructed with a `RequireSuggester`, which provides an interface for converting a giv… | **Nothing**: *editor* |
 | Fixed a source of potential `Luau::follow detected a Type cycle` internal compiler exceptions when assigning a global to itself. | **Nothing**: *checker* |
@@ -1921,7 +1921,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 10 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Add typechecking and autocomplete support for user-defined type functions! | **Nothing**: *editor* |
 | Improve the display of type paths, making type mismatch errors far more human-readable. | **Nothing**: *checker* |
@@ -1938,9 +1938,9 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 16 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
-| This release includes an implementation of the `@deprecated` attribute proposed in [this RFC](https://rfcs.luau.org/syntax-attribute-functions-deprecated.html). It relies on the new type solver to propagate deprecatio… | **Nothing**: an attribute read by Luau's checker in Studio; a Rivet game is never checked there, and Rivet's own forms carry their own warnings |
+| This release includes an implementation of the `@deprecated` attribute proposed in [this RFC](https://rfcs.luau.org/syntax-attribute-functions-deprecated.html). It relies on the new type solver to propagate deprecatio… | **Nothing**: an attribute read by Luau's checker in Studio; an Anvil game is never checked there, and Anvil's own forms carry their own warnings |
 | Add a limit for normalization of function types. | **Nothing**: *checker* |
 | Fix type checker to accept numbers as concat operands (Fixes #1671). | **Nothing**: *checker* |
 | Fix user-defined type functions failing when used inside type aliases/nested calls (Fixes #1738, Fixes #1679). | **Nothing**: *editor* |
@@ -1961,7 +1961,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 9 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Update resolved types for singleton unions and intersections to avoid crashing when type checking type assertions. | **Nothing**: *library types* |
 | Generalize free return type pack of a function type inferred at call site to ensure that the free type does not leak to another module. | **Nothing**: *checker* |
@@ -1977,7 +1977,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | We fixed a bug where large amounts of errors were being printed when deep intersections of unions error. | **Nothing**: *checker* |
 | This release introduces the `Luau.Require` library, which exposes the runtime semantics of require-by-string, including support for the new `@self` alias described in [this RFC](https://github.com/luau-lang/rfcs/pull/… | **Nothing**: *modules* |
@@ -1992,7 +1992,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 12 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | This week has been focused primarily on bugfixes, with a ton of usability improvements to the new solver, fragment autocomplete, and the concrete syntax tree project. | **Nothing**: *summary* |
 | Fix a bug in simplification of types caused by combinatorial explosion of intersection and union types. | **Nothing**: *checker* |
@@ -2003,7 +2003,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 | Major rework of generalization continues - we are blazing a new path with eager + non-reentrant generalization and actively working to make these more performant and less error prone. | **Nothing**: *checker* |
 | Improve the ability of `and/or` type functions to reduce, even when their arguments are generic. | **Nothing**: *checker* |
 | Report arity mismatches for undersaturated calls with unknown parameters | **Nothing**: *checker* |
-| Extends the new non-strict mode to report unknown symbols in types | **Nothing for Rivet**: the same, for names in types; eases pain 2 for Luau writers |
+| Extends the new non-strict mode to report unknown symbols in types | **Nothing for Anvil**: the same, for names in types; eases pain 2 for Luau writers |
 | Fix a crash caused by excessive stack usage during typechecking | **Nothing**: *checker* |
 | Improvements to Concrete Syntax Tree location tracking for string table props. | **Nothing**: *tools* |
 
@@ -2011,9 +2011,9 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 12 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
-| Internally rename `ClassType` to `ExternType`. In definition files, the syntax to define these types has changed to `declare extern type Foo with prop: type end` | **Nothing**: definition files are for embedders; Rivet types Roblox from Roblox's API dump and docs (compiler/roblox/README.md) |
+| Internally rename `ClassType` to `ExternType`. In definition files, the syntax to define these types has changed to `declare extern type Foo with prop: type end` | **Nothing**: definition files are for embedders; Anvil types Roblox from Roblox's API dump and docs (compiler/roblox/README.md) |
 | Add `luarequire_registermodule` to Luau.Require | **Nothing**: *modules* |
 | Store return types as `AstTypePack*` on Ast nodes | **Nothing**: *tools* |
 | Improve the logic that determines constraint dispatch ordering | **Nothing**: *checker* |
@@ -2030,7 +2030,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 10 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Hi there, folks! It's been another busy week in the type mines, trying to bring you all the very best type inference system we can. We've got a bunch of updates to large pain points across the new type solver, and our… | **Nothing**: *summary* |
 | Fixes a bug in the CST tooling where the spacing on return type annotations for functions was not being printed correctly. | **Nothing**: *tools* |
@@ -2047,7 +2047,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 7 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix `proxyrequire` (see https://github.com/luau-lang/luau/pull/1804) | **Nothing**: *modules* |
 | Replace contents API with new `loadname` API in Luau.Require | **Nothing**: *modules* |
@@ -2061,7 +2061,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 10 language and type items; 7 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Expose an optional `get_alias` API as an alternative to `get_config` in Luau.Require and Luau.RequireNavigator. | **Nothing**: *modules* |
 | Avoid double reporting errors when erroneous arguments are provided to type functions. | **Nothing**: *checker* |
@@ -2078,7 +2078,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 9 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Introduce `Frontend::parseModules` for parsing a group of modules at once. | **Nothing**: *tools* |
 | Support chained function types in the CST. | **Nothing**: *tools* |
@@ -2094,7 +2094,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Enable fragment autocomplete to do tagged union completion for modules typechecked in the old solver. | **Nothing**: *editor* |
 | Fix false positives on generic type packs in non-strict mode. | **Nothing**: *checker* |
@@ -2105,7 +2105,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | This week comes with many improvements to the new type solver and an important fix to the garbage collection to make it more robust in memory constrained scenarios. | **Nothing**: *summary* |
 | Type refinements on external types should now work and should no longer normalize the type into `never` | **Nothing**: *checker* |
@@ -2120,7 +2120,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 11 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | We've been hard at work fixing bugs in the new type solver and getting it ready to go! | **Nothing**: *summary* |
 | Fix an issue that prevented eager generalization from working properly with OO styled code. | **Nothing**: *checker* |
@@ -2138,7 +2138,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | `Luau::shallowClone`'s last argument, whether to clone persistent (builtin) types, is now non-optional. | **Nothing**: *tools* |
 | Refinements on properties of tables are now computed with a `read` table property. This resolves some issues around refining table properies and then trying to set them. Fixes #1344. Fixes #1651. | **Nothing**: *checker* |
@@ -2150,9 +2150,9 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
-| This week includes many changes to bring the behaviours of the Old and New Luau Type Solver more in line. | **Nothing for Rivet**: the two solvers agree more, which eases pain 3 for Luau writers; Rivet has one checker of its own |
+| This week includes many changes to bring the behaviours of the Old and New Luau Type Solver more in line. | **Nothing for Anvil**: the two solvers agree more, which eases pain 3 for Luau writers; Anvil has one checker of its own |
 | The old solver now stringifies tables identically to the new solver. Sealed tables are stringified as `{ ... }` and unsealed tables are represented by `{\| ... \|}`, regardless of your choice of solver. | **Nothing**: *tools* |
 | Miscellaneous fixes to make the Luau Frontend able to dynamically toggle which solve is used. | **Nothing**: *checker* |
 | Small fixes to reduce instances of nondeterminism of the New Type Solver. | **Nothing**: *checker* |
@@ -2165,13 +2165,13 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 9 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Short week, so a slightly shorter release! This one has been focused on improving polish in fragment autocomplete and the new solver. | **Nothing**: *summary* |
 | Fix a bug where we didn't infer self types correctly under bidirectional type inference. | **Nothing**: *checker* |
 | Improve the memory consumption of the new solver by reducing the number of expensive allocations performed by `Substitution`. | **Nothing**: *checker* |
 | The New non strict Mode shouldn't issue errors when we call checked functions with `never` values. | **Nothing**: *checker* |
-| Extend the number of cases in which the new non strict mode can report unknown symbols. | **Nothing for Rivet**: more unknown names reported in nonstrict mode; eases pain 2 for Luau writers |
+| Extend the number of cases in which the new non strict mode can report unknown symbols. | **Nothing for Anvil**: more unknown names reported in nonstrict mode; eases pain 2 for Luau writers |
 | Fix a bug where `and` and `or` expressions didn't correctly forward information computed by their operands. This should allow more programs using these expressions to complete typechecking correctly. | **Nothing**: *checker* |
 | Small performance improvements for `Generalization` | **Nothing**: *checker* |
 | Fragment autocomplete provides richer autofill information when typing `self.\|` | **Nothing**: *editor* |
@@ -2181,7 +2181,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | The code for type functions has been re-organized: instead of _everything_ living in `TypeFunction.h` and `TypeFunction.cpp`, we now have separate files for the type function inference machinery (`TypeFunction.h`), de… | **Nothing**: *checker* |
 | Refinements against `*no-refine*`, a sentinel type indicating that no refinements should occur, are now _always_ resolved, even if the target of the refinement would be otherwise pending, such as another type function. | **Nothing**: *checker* |
@@ -2191,7 +2191,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 7 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Hide errors in all solver modes (not just strict mode) if the only error is that type inference failed to complete. | **Nothing**: *editor* |
 | Make various analysis components solver-agnostic (`setType`, `visit`, `Scope` methods). | **Nothing**: *checker* |
@@ -2205,7 +2205,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Support AstStatDeclareGlobal output as a source string (via @karl-police in #1889) | **Nothing**: *tools* |
 | Avoid exponential blowup when normalizing union of normalized free variables. | **Nothing**: *checker* |
@@ -2217,7 +2217,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 7 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Do not warn on unknown `require`s in non-strict mode. | **Nothing**: *modules* |
 | Improve `Luau::dump`'s output for `DenseHashMap`. | **Nothing**: *checker* |
@@ -2231,7 +2231,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 12 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | This week has been spent mostly on fixing bugs in incremental autocomplete as well as making the new Type Solver more stable. | **Nothing**: *summary* |
 | Fixes a bug where registered "require" aliases were case-sensitive instead of case-insensitive. | **Nothing**: *modules* |
@@ -2250,10 +2250,10 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | This week we have an update with an implementation for one of the RFCs we had approved before, an improvement of the new type solver and a small Lua 5.1 C API compatibility improvement. | **Nothing**: *summary* |
-| `@deprecated` attribute can now have a custom suggestion for a replacement and a reason message as described in [deprecated attribute parameters RFC](https://rfcs.luau.org/syntax-attribute-functions-deprecated.html) F… | **Nothing**: an attribute read by Luau's checker in Studio; a Rivet game is never checked there, and Rivet's own forms carry their own warnings |
+| `@deprecated` attribute can now have a custom suggestion for a replacement and a reason message as described in [deprecated attribute parameters RFC](https://rfcs.luau.org/syntax-attribute-functions-deprecated.html) F… | **Nothing**: an attribute read by Luau's checker in Studio; an Anvil game is never checked there, and Anvil's own forms carry their own warnings |
 | In Luau CLI, required module return values can now have any type | **Nothing**: *modules* |
 | Additional improvements on type refinements used with external types should fix some reported false positive errors where types refined to `never` | **Nothing**: *checker* |
 | Fixed an issue in recursive refinement types in a form of `t1 where t1 = refine<t1, _>` getting 'stuck' | **Nothing**: *checker* |
@@ -2265,7 +2265,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed a crash in the old type solver where committing a transaction log could create a tightly recursive type | **Nothing**: *checker* |
 | Autocomplete recognizes loop context: break and continue no longer suggested outside loops | **Nothing**: *editor* |
@@ -2280,9 +2280,9 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
-| Fix a crash that could occur when the `deprecated` attribute is used in a syntactically incorrect way. | **Nothing**: an attribute read by Luau's checker in Studio; a Rivet game is never checked there, and Rivet's own forms carry their own warnings |
+| Fix a crash that could occur when the `deprecated` attribute is used in a syntactically incorrect way. | **Nothing**: an attribute read by Luau's checker in Studio; an Anvil game is never checked there, and Anvil's own forms carry their own warnings |
 | The fuzzer will now add attributes and create table literal expressions. | **Nothing**: *parser* |
 | The type of `rawget` is now `<K, V>(tab: {[K]: V}, k: K) -> V?` to reflect the fact that it returns `nil` when the key is not present. | **Nothing**: *library types* |
 | Autocomplete will also now suggest hot comments like `--!strict` and `--!optimize` | **Nothing**: *editor* |
@@ -2295,7 +2295,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 9 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improve the error message for an uninstantiated type alias, as in: | **Nothing**: *checker* |
 | Improve refinements of extern types against table types, ensuring the extern part is dropped less often, as in: | **Nothing**: *checker* |
@@ -2311,7 +2311,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 7 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed https://github.com/luau-lang/luau/issues/1983 by adding additional context to permit some expressions otherwise not allowed | **Nothing**: *checker* |
 | We now skip issuing CheckedFunctionWarnings on use of unreduced type functions | **Nothing**: *checker* |
@@ -2326,7 +2326,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Recursive type lookups use scoped tracking of processed types | **Nothing**: *editor* |
 | Subtyping recursion limits apply to type packs as well as types | **Nothing**: *editor* |
@@ -2341,7 +2341,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Avoid bidirectional inference always forcing constraints for simple code such as the example below. Fixes #2017. | **Nothing**: *checker* |
 | Iterating over an empty pack, such as in the below example, should error but still allow type inference to complete. | **Nothing**: *checker* |
@@ -2356,7 +2356,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | This week we have improvements in new type solver inference, performance optimizations for the new type solver as well as fixes for optimization passes in native code generation. | **Nothing**: *summary* |
 | Fixed the order of errors returned by `Frontend::getCheckResult` with `accumulateNested` flag | **Nothing**: *checker* |
@@ -2371,7 +2371,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Hey there friends, apologies for the late release this week! Most of the changes amount to essentially spring (really, autumn) cleaning as we prepare for the next stage of release for the New Type Solver! We've cleane… | **Nothing**: *summary* |
 
@@ -2379,7 +2379,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Hey everyone. In preparation for the next phase of the New Type Solver rollout, we have another round of important bugfixes. We've also got a few improvements to the new require alias machinery and a little optimizati… | **Nothing**: *summary* |
 | Fix a case where Luau would erroneously simplify `{} & { p: number \| string }` to `number`. | **Nothing**: *checker* |
@@ -2394,7 +2394,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 0 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Another somewhat small release as we work our way up to the next stage of the new type solver! | **Nothing**: *summary* |
 | Implement configuration extraction as per the [Luau-syntax configuration files RFC](https://github.com/luau-lang/rfcs/blob/master/docs/config-luauconfig.md): we now expose a low-level `extractConfig` API and a higher… | **Nothing**: *modules* |
@@ -2406,7 +2406,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 13 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Integrate support for `.config.luau` files into `Luau.Require` as part of the [Luau-syntax configuration files RFC](https://rfcs.luau.org/config-luauconfig.html). | **Nothing**: *modules* |
 | `is_config_present` has been replaced with `get_config_status`. | **Nothing**: *modules* |
@@ -2426,7 +2426,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed `table.clone` in the old solver to ensure intersections of tables were being entirely cloned: prior only the _first_ table in the intersection would be copied: | **Nothing**: *library types* |
 | Fixed `table.clone` in the old solver to be more permissive and treat a variadic return as having _at least_ one element. This works around some unfortunate behavior in the old solver version of nonstrict mode, see: | **Nothing**: *library types* |
@@ -2438,7 +2438,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 14 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | `table.isfrozen` and `table.clear` use `{}` instead of generic table type to make it work with union of table types. | **Nothing**: *library types* |
 | Relax typing definitions for `types.newtable` to make it easier to specify read-only table properties | **Nothing**: *library types* |
@@ -2459,7 +2459,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Hello everyone! This week we have type inference improvements for refinements and user-defined type functions as well as new optimizations in Native Code Generation. Merged earlier, but now available in the release ar… | **Nothing**: *summary* |
 | Fixed a bug that incorrectly allowed chained aliases to depend on aliases defined in deeper directories | **Nothing**: *modules* |
@@ -2472,7 +2472,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 9 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Suggest singleton string keys from indexers | **Nothing**: *editor* |
 | Reduce stack utilization of the parser | **Nothing**: *parser* |
@@ -2488,7 +2488,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 13 language and type items; 12 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix a bug in type checking functions where oversaturation (passing too many arguments to a function) was sometimes missed, for example: | **Nothing**: *checker* |
 | Type mismatch error wording has been improved: instead of talking about "X could not be converted into Y," we talk about "expecting X" but "getting Y." | **Nothing**: *checker* |
@@ -2508,10 +2508,10 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 10 language and type items; 7 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Hello everyone and a happy New Year! The first sync of 2026 is already here with improvements to new type solver and native code generation. | **Nothing**: *summary* |
-| Explicit type instantiation is now ready for production use (Fixes #2114, Fixes #2144, Fixes #2113, and Fixes #2119) | **Nothing**: this is pain 10's own form, `f<<T>>()`; Rivet learns a generic call's types from its values (compiler/README.md) and plans `first[int](...)` for the rest |
+| Explicit type instantiation is now ready for production use (Fixes #2114, Fixes #2144, Fixes #2113, and Fixes #2119) | **Nothing**: this is pain 10's own form, `f<<T>>()`; Anvil learns a generic call's types from its values (compiler/README.md) and plans `first[int](...)` for the rest |
 | When subtyping extern types and tables, we now check indexers as well as properties, which fixes a soundness bug where tables without properties but clearly incompatible indexers were considered super types of extern… | **Nothing**: *checker* |
 | Using bound generics as type annotations on nested functions or lambdas now no longer leak into the quantified generics of said lambda / inner function: | **Nothing**: *checker* |
 | Lambda bidirectional inference is now slightly less sensitive to generics; prior _any_ generic in the lambda type would prevent "pushing in" the type, but now this is restricted to potentially unbound generics that ar… | **Nothing**: *checker* |
@@ -2525,7 +2525,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 10 language and type items; 13 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Hello Luaunauts, we're continuing into the second release of the year at a brisk pace! We've got a number of improvements for both native code generation and the new type solver, as well as some other assorted changes… | **Nothing**: *summary* |
 | Refinements against a union of tables would sometimes erroneously refine to a narrower type than intended. The root cause here was a bug in the logic that determines how to "simplify" types (for example knowing that… | **Nothing**: *checker* |
@@ -2542,7 +2542,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 15 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Rename the class tag to extern in type functions | **Nothing**: *checker* |
 | Fix https://github.com/luau-lang/luau/issues/2204 | **Nothing**: *checker* |
@@ -2552,7 +2552,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | For users of `Luau.Require`'s `RequireNavigator`: `getRequirerIdentifier` and `reset` have been merged into a single `resetToRequirer` API. This reflects existing usage, where the identifier returned by… | **Nothing**: *modules* |
 
@@ -2560,7 +2560,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Defining aliases that share a name with the built in types is now disallowed; this was the case in the old solver but never made its way to the new solver. | **Nothing**: *modules* |
 | Incremental work toward removing `FFlagLuauSolverV2` from the Analysis codebase. | **Nothing**: *editor* |
@@ -2572,7 +2572,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed some instances of "unreduced table types" like { x: number } \| { x: number }, especially for data-like arrays (extremely large tables that have the same element of a given type). | **Nothing**: *checker* |
 | Fixed a bug where user defined type function could crash if passed too many arguments. | **Nothing**: *checker* |
@@ -2583,7 +2583,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Hello! Another week with updates to type analysis and fixes in compiler and native code generation. | **Nothing**: *summary* |
 | Table types are treated as shape types when normalizing against an extern type. This allows intersections against extern types to provide information on additional properties not declared in an extern type, but presen… | **Nothing**: *editor* |
@@ -2594,9 +2594,9 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
-| Adds the `const` keyword for defining constant bindings that are statically forbidden to be reassigned to. This implements [luau-lang/rfcs#166](https://github.com/luau-lang/rfcs/pull/166). | **Nothing**: `const` compiles to the same bytecode as a local nothing reassigns (luau.md), and Rivet already writes a constant's value where it is read (`-O1`) |
+| Adds the `const` keyword for defining constant bindings that are statically forbidden to be reassigned to. This implements [luau-lang/rfcs#166](https://github.com/luau-lang/rfcs/pull/166). | **Nothing**: `const` compiles to the same bytecode as a local nothing reassigns (luau.md), and Anvil already writes a constant's value where it is read (`-O1`) |
 | Fixes a class of bugs where Luau would not retain reasonable upper or lower bounds on free types, resulting in types snapping to `never` or `unknown` despite having bounds. | **Nothing**: *checker* |
 | Disables the type error from `string.format` when called with a dynamically-determined format string (i.e. a non-literal string argument with the type `string`) in response to user feedback about it being too noisy. | **Nothing**: *checker* |
 | Resolves an ICE that could occur when type checking curried generic functions. Fixes #2061! | **Nothing**: *checker* |
@@ -2606,7 +2606,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix https://github.com/luau-lang/luau/issues/1986 | **Nothing**: *checker* |
 | Fix https://github.com/luau-lang/luau/issues/1890 | **Nothing**: *checker* |
@@ -2616,7 +2616,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | `InsertionOrderedMap` has been moved from the `Analysis` library to `Common`. | **Nothing**: *checker* |
 | Subtyping has been rewritten to avoid extra allocations: there should be no behavioral change from this effort, only somewhat lower memory pressure. | **Nothing**: *checker* |
@@ -2627,7 +2627,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 8 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Remove an incorrect assertion triggered when we fail to bind a generic pack. | **Nothing**: *library types* |
 | Various miscellaneous fixes for bugs found by the fuzzer. | **Nothing**: *checker* |
@@ -2636,9 +2636,9 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
-| The Luau team has been cooking for this week's release! 🍳 We have implemented an initial version of the [64-bit Integer Type](https://rfcs.luau.org/type-long-integer.html)! Please keep in mind that although the RFC ha… | **Adds pain 7, in the end**: the 64-bit integer type was built here and withdrawn in 0.747 (RFC PR 269); Rivet's `int` is a float its checker keeps whole (decisions.md, 2026-12-14) |
+| The Luau team has been cooking for this week's release! 🍳 We have implemented an initial version of the [64-bit Integer Type](https://rfcs.luau.org/type-long-integer.html)! Please keep in mind that although the RFC ha… | **Adds pain 7, in the end**: the 64-bit integer type was built here and withdrawn in 0.747 (RFC PR 269); Anvil's `int` is a float its checker keeps whole (decisions.md, 2026-12-14) |
 | Fix crash reported in #2305. | **Nothing**: *checker* |
 | Reword type-function error messages. | **Nothing**: *checker* |
 | Fix various crashes found by fuzzer and in unit tests. | **Nothing**: *checker* |
@@ -2648,11 +2648,11 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 8 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | `Luau/OverloadResolution.h` has been renamed to `Luau/OverloadResolver.h` (to match the struct name) | **Nothing**: *checker* |
 | Added syntax highlighting for the `const` keyword! | **Nothing**: an editor colour for `const` |
-| Fixed an internal compiler error that could occur when type checking erroneous uses of `const`, for example: | **Nothing**: a checker crash on wrong uses of `const`, which Rivet never writes |
+| Fixed an internal compiler error that could occur when type checking erroneous uses of `const`, for example: | **Nothing**: a checker crash on wrong uses of `const`, which Anvil never writes |
 | Fixed a bug that could result in function calls failing to type check due to ungeneralized free types: | **Nothing**: *checker* |
 | Fixed a bug where `type(x) == "vector"` always refined `x` to `never`: | **Nothing**: *checker* |
 
@@ -2664,7 +2664,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improved type alias resolution | **Nothing**: *checker* |
 | Fix for constraints resolution of MetatableTypes in LValue position [afriesen@roblox.com](mailto:afriesen@roblox.com) [irezvov@roblox.com](mailto:irezvov@roblox.com) [tschollenberger@roblox.com](mailto:tschollenberger… | **Nothing**: *checker* |
@@ -2673,7 +2673,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 9 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixed an issue where `any` when used as part of a table type was not correctly suppressing errors. Closes #2341 | **Nothing**: *checker* |
 | Fixed one of the frequent cases for internal analysis errors related to cyclic types | **Nothing**: *checker* |
@@ -2682,7 +2682,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 1 runtime item, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Howdy there, folks! We've got another Luau release this week, mainly focused on some pain points with type analysis! **Note**: For folks who are using definition files for providing type definitions for the runtime en… | **Nothing**: *summary* |
 | The `const` keyword now correctly appears in autocomplete suggestions from Luau. | **Nothing**: autocomplete for `const` |
@@ -2695,11 +2695,11 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 7 language and type items; 8 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Add support for read-only indexers using the syntax `{read T}` or `{read [K]: V}`. Read-only indexers are really useful for functions that accept an array, but don't modify it because calls to such a function can be t… | **Nothing now**: *type form* |
 | Fix a unification bug that would result in incorrect inference in cases like `'a <: T \| nil` where `'a` is a free type and `T` is an instantiated generic. This would result in incorrect inferences in cases like the fo… | **Nothing**: *checker* |
-| First steps toward implementing classes. See [the RFC](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-classes.md) for details. | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
+| First steps toward implementing classes. See [the RFC](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-classes.md) for details. | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
 | Ensure that inferred arguments to functions are instantiated. This fixes a class of bugs that could cause type inference to hang and consume lots of memory. | **Nothing**: *checker* |
 | Improve the error that's reported when two table types are only incompatible because of a read/write restriction. This fixes cases where we would report nonsense errors like "number is not a subtype of number." | **Nothing**: *checker* |
 | We had an issue where passing a function type through a type function would cause type inference to discard the data about the parameters' names even if the type was returned verbatim. This is now fixed. | **Nothing**: *checker* |
@@ -2709,7 +2709,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Added concrete syntax tree support for expression groups and type groups | **Nothing**: *tools* |
 
@@ -2717,16 +2717,16 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
-| Implement export semantics as described in https://github.com/luau-lang/rfcs/pull/179. | **Nothing**: a Rivet game is one module per side and exports nothing; export by value was rolled back on Roblox and is a Studio beta (DevForum t/4988432) |
+| Implement export semantics as described in https://github.com/luau-lang/rfcs/pull/179. | **Nothing**: an Anvil game is one module per side and exports nothing; export by value was rolled back on Roblox and is a Studio beta (DevForum t/4988432) |
 | Use sentinel `Position`s in the CST rather than `std::optional` to reduce memory pressure. | **Nothing**: *tools* |
 
 ### [0.724](https://github.com/luau-lang/luau/releases/tag/0.724), 2026-06-05
 
 2 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Introduce `ConstraintGraph`, an abstraction over the set of constraints, types, and type packs in use during type inference and their dependencies. | **Nothing**: *checker* |
 | Various bug fixes to user defined type functions. | **Nothing**: *checker* |
@@ -2735,19 +2735,19 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fixes an error where Luau script analysis would sometimes incorrectly infer that `Library.table.unpack` returns `...unknown` | **Nothing**: *library types* |
 | Writing a recursive generic type alias with the wrong number of generics now reports one more specific error rather than two. | **Nothing**: *checker* |
 | Fixed a crash that could happen when normalizing an exceptionally large negated type. | **Nothing**: *checker* |
 | Improved performance in constraint solving when reducing large nested type functions. | **Nothing**: *checker* |
-| Fixed a crash that could happen when combining `export` and `class`. | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
+| Fixed a crash that could happen when combining `export` and `class`. | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
 
 ### [0.726](https://github.com/luau-lang/luau/releases/tag/0.726), 2026-06-19
 
 7 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Reasonings for subtyping failures with unions are now somewhat abbreviated. In practice this means messages that used to be multiple lines explaining why each element in the union did not relate to the other type are… | **Nothing**: *checker* |
 | Fix an error caused by improperly rebinding an erroneous type participating in a cyclic alias. Specifically: no longer triggers an assertion. | **Nothing**: *checker* |
@@ -2761,10 +2761,10 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Variadic type annotations are now "pushed" into arguments | **Nothing**: *checker* |
-| Disallow `extern class` declaration syntax | **Nothing**: definition-file syntax for embedders; Rivet types Roblox from the API dump |
+| Disallow `extern class` declaration syntax | **Nothing**: definition-file syntax for embedders; Anvil types Roblox from the API dump |
 | When subtype testing a type like nil &lt;: T?, don't bind the generic. | **Nothing**: *checker* |
 | Disable bidirectional function inference of return types if the function is ambiguous | **Nothing**: *checker* |
 | Makes Luau::Set pick the null tombstone by default when the key is a pointer type | **Nothing**: *checker* |
@@ -2774,7 +2774,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improved inference around table literal function arguments | **Nothing**: *checker* |
 
@@ -2782,7 +2782,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 2 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Introduced `DenseHash2`; this is based on [LLVM's recent improvements to their _own_ dense hash table implementation, detailed in this blog post](https://maskray.me/blog/2026-06-07-recent-llvm-hash-table-improvements)… | **Nothing**: *modules* |
 | Fixed inference of higher order generic functions when, themselves, used with generic functions: | **Nothing**: *checker* |
@@ -2793,7 +2793,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Internal refactoring in service of supporting cyclic module dependencies. | **Nothing**: *checker* |
 | Skip error-ish types when computing properties for autocomplete. | **Nothing**: *editor* |
@@ -2804,9 +2804,9 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 4 language and type items; 13 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
-| `@self` as specified in https://github.com/luau-lang/rfcs/pull/215 is now implemented :tada: | **Nothing now**: a Rivet game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
+| `@self` as specified in https://github.com/luau-lang/rfcs/pull/215 is now implemented :tada: | **Nothing now**: an Anvil game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
 | Changed `Frontend` so that when the source of a module is missing, we clear _all_ information about the dead source module. | **Nothing**: *checker* |
 | Fixed a bug around order dependent intersections of table types: | **Nothing**: *checker* |
 | Fixed one case where we would claim a table type and an extern type had an empty intersection: | **Nothing**: *checker* |
@@ -2815,11 +2815,11 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 8 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Added the ability to parse config files from bytecode rather than source! | **Nothing**: *modules* |
-| More optimizations for the `export` keyword | **Nothing**: export, which a Rivet game does not use |
-| More internal refactoring and development to support cyclic module dependencies for exported modules | **Nothing**: cyclic modules, which a Rivet game does not have |
+| More optimizations for the `export` keyword | **Nothing**: export, which an Anvil game does not use |
+| More internal refactoring and development to support cyclic module dependencies for exported modules | **Nothing**: cyclic modules, which an Anvil game does not have |
 | Zero-argument type functions no longer break when exported, resolving https://github.com/luau-lang/luau/issues/2554 | **Nothing**: *checker* |
 | Enable type function evaluation in fragment autocomplete, so: | **Nothing**: *editor* |
 
@@ -2827,7 +2827,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 6 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improve autocomplete for instantiated generic functions. | **Nothing**: *editor* |
 | Improve normalization to retain more information about extern types, closes https://github.com/luau-lang/luau/issues/2632. | **Nothing**: *checker* |
@@ -2840,7 +2840,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 4 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improvements to quality of error messages, resolving https://github.com/luau-lang/luau/pull/2611 and https://github.com/luau-lang/luau/pull/2612 | **Nothing**: *checker* |
 | Fixes an issue where the new solver would not infer generalized iteration: | **Nothing**: *checker* |
@@ -2852,10 +2852,10 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Autocomplete can now swap `.` property accesses for `:`. | **Nothing**: *editor* |
-| The typechecker now considers the annotation type of exported values | **Nothing**: export, which a Rivet game does not use |
+| The typechecker now considers the annotation type of exported values | **Nothing**: export, which an Anvil game does not use |
 | Relabel inferred generics during stringification (you should see T, U, V, W ..., instead of a, b, c used as your generic variable). | **Nothing**: *tools* |
 | Add a configurable heap limit to the type function runtime. | **Nothing**: *checker* |
 | Fixes a bug in compound assignment type checking | **Nothing**: *checker* |
@@ -2864,7 +2864,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 7 language and type items; 6 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | better generalization of types for lambdas defined in table literals | **Nothing**: *checker* |
 | less ICE on generics | **Nothing**: *checker* |
@@ -2878,27 +2878,27 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 10 language and type items; 7 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | This week we have a release with important fixes to the compiler as well as a bunch of typechecking improvements and a new experimental feature for Luau enthusiasts to try out. | **Nothing**: *summary* |
 | Fixed type arguments not being typechecked in explicit instantiation (Fixes #2491) | **Nothing**: *checker* |
 | Table indexers no longer allow their generics to leak into unsealed tables passed as arguments. | **Nothing**: *checker* |
 | Fixed two source of frequent internal errors, including one related to the recursion limit during type generalization | **Nothing**: *checker* |
-| Require cycle length limit has been removed | **Nothing**: a Rivet game requires nothing at run time; eases pain 25 for Luau writers once cyclic requires leave beta |
+| Require cycle length limit has been removed | **Nothing**: an Anvil game requires nothing at run time; eases pain 25 for Luau writers once cyclic requires leave beta |
 | `keyof` now produces unions in lexicographic order, making them consistent across platforms | **Nothing**: *checker* |
-| Ongoing work on [Classes RFC](https://github.com/luau-lang/rfcs/pull/242) prototype: | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| Constructors are now integrated into the type system (required flags: DebugLuauUserDefinedClasses=true,DebugLuauUserDefinedClassesRuntime=true) | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| Work has started on the [if local](https://github.com/luau-lang/rfcs/pull/238) prototype: | **Nothing**: `if local` and `while local` compile to the same bytecode as `local x = e if x then` (luau.md); Rivet already writes the long form, so the output gains nothing. Eases pain 1 a little for Luau writers |
-| `if local` statements have been implemented (required flags: DebugLuauIfLocalSyntax=true,DebugLuauIfLocalAnalysis=true) | **Nothing**: `if local` and `while local` compile to the same bytecode as `local x = e if x then` (luau.md); Rivet already writes the long form, so the output gains nothing. Eases pain 1 a little for Luau writers |
+| Ongoing work on [Classes RFC](https://github.com/luau-lang/rfcs/pull/242) prototype: | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| Constructors are now integrated into the type system (required flags: DebugLuauUserDefinedClasses=true,DebugLuauUserDefinedClassesRuntime=true) | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| Work has started on the [if local](https://github.com/luau-lang/rfcs/pull/238) prototype: | **Nothing**: `if local` and `while local` compile to the same bytecode as `local x = e if x then` (luau.md); Anvil already writes the long form, so the output gains nothing. Eases pain 1 a little for Luau writers |
+| `if local` statements have been implemented (required flags: DebugLuauIfLocalSyntax=true,DebugLuauIfLocalAnalysis=true) | **Nothing**: `if local` and `while local` compile to the same bytecode as `local x = e if x then` (luau.md); Anvil already writes the long form, so the output gains nothing. Eases pain 1 a little for Luau writers |
 
 ### [0.738](https://github.com/luau-lang/luau/releases/tag/0.738), 2026-09-11
 
 8 language and type items; 10 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improve type generalization by ensuring that free types are associated with the enclosing function scope, not just the block scope. | **Nothing**: *checker* |
-| Prototype code for an upcoming experiment: Requiring top-level functions to be annotated | **Nothing**: an experiment in Luau's checker for `--!strict` files; Rivet's output is not `--!strict` |
+| Prototype code for an upcoming experiment: Requiring top-level functions to be annotated | **Nothing**: an experiment in Luau's checker for `--!strict` files; Anvil's output is not `--!strict` |
 | Improve inference of read-only table indexers. Fixes https://github.com/luau-lang/luau/issues/2669 | **Nothing**: *checker* |
 | Expose integer types to UDTFs https://github.com/luau-lang/luau/pull/2618 | **Nothing now**: *type form* |
 | The logic to replace generics by `unknown` was overly aggressive. This simplification is only valid when the generic occurs exactly once in negative position. This is now fixed. | **Nothing**: *checker* |
@@ -2910,9 +2910,9 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
-| Experimental support for `if local` expressions: This is behind an experimental flag and is may likely change in the future, so for now treat it as unstable. | **Nothing**: `if local` and `while local` compile to the same bytecode as `local x = e if x then` (luau.md); Rivet already writes the long form, so the output gains nothing. Eases pain 1 a little for Luau writers |
+| Experimental support for `if local` expressions: This is behind an experimental flag and is may likely change in the future, so for now treat it as unstable. | **Nothing**: `if local` and `while local` compile to the same bytecode as `local x = e if x then` (luau.md); Anvil already writes the long form, so the output gains nothing. Eases pain 1 a little for Luau writers |
 | Improve the error that's produced when attempting to index from a type refined to `table`. Fixes https://github.com/luau-lang/luau/issues/2712 | **Nothing**: *checker* |
 | Typecheck generics within function bodies more strictly. | **Nothing**: *checker* |
 | Fix an autocomplete bug which prevented suggestions being surfaced correctly. | **Nothing**: *editor* |
@@ -2922,10 +2922,10 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 5 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Introducing an experimental feature to make tables "exact" by default. See https://github.com/luau-lang/rfcs/pull/11 for full details, but the gist is to differentiate between tables that may have extraneous fields an… | **Nothing now**: *type form* |
-| `if local` is still experimental but is moving closer to a full release. | **Nothing**: `if local` and `while local` compile to the same bytecode as `local x = e if x then` (luau.md); Rivet already writes the long form, so the output gains nothing. Eases pain 1 a little for Luau writers |
+| `if local` is still experimental but is moving closer to a full release. | **Nothing**: `if local` and `while local` compile to the same bytecode as `local x = e if x then` (luau.md); Anvil already writes the long form, so the output gains nothing. Eases pain 1 a little for Luau writers |
 | Removed `Luau::Set`, now entirely subsumed by the new `DenseHashSet` implementation. | **Nothing**: *checker* |
 | Fixed an internal error that could occur when processing exceptionally large types ("Internal recursion counter limit exceeded in ReferenceCountInitializer"). | **Nothing**: *checker* |
 | Fixed a bug in function normalization that meant we'd use argument types as return types: | **Nothing**: *checker* |
@@ -2934,7 +2934,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 2 language and type items; 8 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Fix a bug that was preventing jump-to-definition functionality from working on function return annotations. | **Nothing**: *editor* |
 | Resolve a crash that could occur when using type assertions within a `typeof` call inside a type alias. | **Nothing**: *editor* |
@@ -2943,7 +2943,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 7 language and type items; 15 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Stop sharing internal error reporters between threads to avoid data races. Fixes #3020. | **Nothing**: *checker* |
 | Implement MLStruct-style unifier rewrite rules. Fixes #3001, #3002. | **Nothing**: *checker* |
@@ -2957,7 +2957,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 1 language and type item; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Clearer error messages when a read-only or write-only table is passed to a parameter that expects a read-write property. | **Nothing**: *checker* |
 
@@ -2965,56 +2965,56 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 3 language and type items; 9 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Width subtyping should not inject `nil` as a type for a stand-in property. Fixes #2625, #2644. | **Nothing**: *checker* |
 | Fix type pack handling in call tail argument position in nonstrict | **Nothing**: *checker* |
-| Added runtime support for private class fields | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
+| Added runtime support for private class fields | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
 
 ### [0.745](https://github.com/luau-lang/luau/releases/tag/0.745), 2026-10-30
 
 4 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
-| Added support for `while local`/`while const` loops, allowing a single binding to be declared and scoped to the loop condition and body. (note: this is behind an experimental flag) For example: | **Nothing**: `if local` and `while local` compile to the same bytecode as `local x = e if x then` (luau.md); Rivet already writes the long form, so the output gains nothing. Eases pain 1 a little for Luau writers |
+| Added support for `while local`/`while const` loops, allowing a single binding to be declared and scoped to the loop condition and body. (note: this is behind an experimental flag) For example: | **Nothing**: `if local` and `while local` compile to the same bytecode as `local x = e if x then` (luau.md); Anvil already writes the long form, so the output gains nothing. Eases pain 1 a little for Luau writers |
 | Implemented normalization of negated intersection types. | **Nothing**: *checker* |
-| Fixed class method context not being reset in the parser when entering type functions. | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
+| Fixed class method context not being reset in the parser when entering type functions. | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
 | Fixed an analysis blow-up on moderately large table-like literals. | **Nothing**: *checker* |
 
 ### [0.746](https://github.com/luau-lang/luau/releases/tag/0.746), 2026-11-06
 
 8 language and type items; 5 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | A new release for Luau is ready and brings in the `while local` statement form support and a tag guided runtime native recompilation, among other smaller fixes and improvements! `while local` allows you to create a bi… | **Nothing**: *summary* |
 | Fixed a case of equality constraint producing unnecessary type cycles | **Nothing**: *checker* |
 | Added auto-complete suggestions for `local` and `const` after `if`, `elseif` and `while` | **Nothing**: autocomplete for `if local` |
 | Globals that are read and never assigned no longer leak a blocked type | **Nothing**: *checker* |
 | Globals used inside type functions no longer have effect on type inference outside them and report a typechecking error | **Nothing**: *editor* |
-| Ongoing work on [Classes RFC](https://github.com/luau-lang/rfcs/pull/242) prototype: | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| Fixed a crash when class was extending a different class with the same name, it now correctly refers to the outer class instead of the one being defined | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| An error is now reported when a class inherits a constructor instead of defining its own (required flags: DebugLuauUserDefinedClasses=true,DebugLuauUserDefinedClassesRuntime=true) | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
+| Ongoing work on [Classes RFC](https://github.com/luau-lang/rfcs/pull/242) prototype: | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| Fixed a crash when class was extending a different class with the same name, it now correctly refers to the outer class instead of the one being defined | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| An error is now reported when a class inherits a constructor instead of defining its own (required flags: DebugLuauUserDefinedClasses=true,DebugLuauUserDefinedClassesRuntime=true) | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
 
 ### [0.747](https://github.com/luau-lang/luau/releases/tag/0.747), 2026-11-13
 
 6 language and type items; 15 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Avoid stack overflow in degenerate unions and intersection types | **Nothing**: *checker* |
 | Fix a bug where analysis would permit iteration over non-iterable types in certain circumstances: | **Nothing**: *checker* |
 | Fix an ICE in certain scenarios involving global function definitions within type functions | **Nothing**: *checker* |
 | Fix an issue where error suppression was too eager to fire. eg | **Nothing**: *checker* |
-| Report an error if a class's base constructor isn't called before a read or write to `self` in its constructor | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| Add support for nested and `local` classes | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
+| Report an error if a class's base constructor isn't called before a read or write to `self` in its constructor | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| Add support for nested and `local` classes | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
 
 ### [0.748](https://github.com/luau-lang/luau/releases/tag/0.748), 2026-11-20
 
 3 language and type items; 3 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | We've refactored how embedded builtin definitions work for the type solver: instead of writing a bunch of declaration strings, instead we have some nice little builder methods. Apologies to anyone who has outstanding… | **Nothing**: *library types* |
 | `LuauDecomposeIntersectionOfFreeType` has been reverted. Fixes #3083 and #3117, but re-opens #3001 and #3002. | **Nothing**: *checker* |
@@ -3024,13 +3024,13 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 11 language and type items; 9 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
-| Classes now report `MissingConstructor` if a class has private fields but no constructor. | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
+| Classes now report `MissingConstructor` if a class has private fields but no constructor. | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
 | `UnknownProp`: This is reported if we index an error suppressing type with an unknown private field inside a method. | **Nothing**: *editor* |
-| `NonMethodContext`: An object or class was indexed with a private field outside a method of the relevant class. | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| `NotAClass`: A value that isn't an object or class was indexed with a private field inside a class method. | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| `UnknownPropOnClass`, `UnknownPropOnInstance`: An unknown private field was indexed. | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
+| `NonMethodContext`: An object or class was indexed with a private field outside a method of the relevant class. | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| `NotAClass`: A value that isn't an object or class was indexed with a private field inside a class method. | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| `UnknownPropOnClass`, `UnknownPropOnInstance`: An unknown private field was indexed. | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
 | `AssignIndexConstraint` now handles union types. | **Nothing**: *checker* |
 | Generic bounds now capture `any` instead of falling back to `unknown \| *error-type*`. | **Nothing**: *checker* |
 | Fixed a type error when inferring `setmetatable(Y, Z)` when `Y` has an unowned blocked type. | **Nothing**: *library types* |
@@ -3042,7 +3042,7 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 
 8 language and type items; 8 runtime items, in luau-runtime.md.
 
-| Item | For Rivet |
+| Item | For Anvil |
 |---|---|
 | Improve correctness of how subtyping collects bounds for generics. | **Nothing**: *checker* |
 | Prevent normalization from creating empty or 1-element unions. | **Nothing**: *checker* |
@@ -3051,118 +3051,118 @@ Each line says what the item changes for Rivet: **Start now**, **Opens**, **Fast
 | Fix a bug where we were infinitely expanding a type alias involving type packs. | **Nothing**: *checker* |
 | Introduces an `OrderedDenseHashMap` for use in normalization. | **Nothing**: *checker* |
 | Ensure that subtyping is exited more consistently when it hits a limit. | **Nothing**: *checker* |
-| Classes: Allow a child class nested in its parent to access private fields of the parent. | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
+| Classes: Allow a child class nested in its parent to access private fields of the parent. | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
 
 ## RFC files
 
 Every RFC file ever merged, in the order it was added. A removed file links nowhere: its row says when it went.
 
-| RFC | Added | Now | For Rivet |
+| RFC | Added | Now | For Anvil |
 |---|---|---|---|
-| [behavior-eq-metamethod](https://github.com/luau-lang/rfcs/blob/master/docs/behavior-eq-metamethod.md) | 2021-05-03 | accepted | **Nothing**: Rivet sets no `__eq` metamethod |
-| [change-global-version](https://github.com/luau-lang/rfcs/blob/master/docs/change-global-version.md) | 2021-05-03 | accepted | **Nothing**: Rivet never reads `_VERSION`; Roblox prints `Luau` (checked 2026-12-14) |
-| [function-debug-info](https://github.com/luau-lang/rfcs/blob/master/docs/function-debug-info.md) | 2021-05-03 | accepted | **Nothing new**: Rivet's stops name their Rivet lines through `debug.info` (game 10) |
-| [function-string-pack-unpack](https://github.com/luau-lang/rfcs/blob/master/docs/function-string-pack-unpack.md) | 2021-05-03 | accepted | **Nothing here**: a library function; whether Rivet's output should call it, and how fast it is, is in luau-runtime.md |
-| [function-table-clear](https://github.com/luau-lang/rfcs/blob/master/docs/function-table-clear.md) | 2021-05-03 | accepted | **Nothing new**: Rivet's output calls `table.clear` |
-| [function-table-create-find](https://github.com/luau-lang/rfcs/blob/master/docs/function-table-create-find.md) | 2021-05-03 | accepted | **Nothing new**: Rivet's output calls `table.find` |
-| [syntax-array-like-table-types](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-array-like-table-types.md) | 2021-05-03 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [syntax-compound-assignment](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-compound-assignment.md) | 2021-05-03 | accepted | **Nothing new**: Rivet's output writes `+=` |
-| [syntax-continue-statement](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-continue-statement.md) | 2021-05-03 | accepted | **Nothing new**: Rivet's output writes `continue`; it stays a word Rivet can name things with (luau-soft-words) |
-| [syntax-number-literals](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-number-literals.md) | 2021-05-03 | accepted | **Nothing**: Rivet writes every number in decimal (luau.rs `number`) |
-| [syntax-type-ascription](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-type-ascription.md) | 2021-05-03 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [syntax-typed-variadics](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-typed-variadics.md) | 2021-05-03 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
+| [behavior-eq-metamethod](https://github.com/luau-lang/rfcs/blob/master/docs/behavior-eq-metamethod.md) | 2021-05-03 | accepted | **Nothing**: Anvil sets no `__eq` metamethod |
+| [change-global-version](https://github.com/luau-lang/rfcs/blob/master/docs/change-global-version.md) | 2021-05-03 | accepted | **Nothing**: Anvil never reads `_VERSION`; Roblox prints `Luau` (checked 2026-12-14) |
+| [function-debug-info](https://github.com/luau-lang/rfcs/blob/master/docs/function-debug-info.md) | 2021-05-03 | accepted | **Nothing new**: Anvil's stops name their Anvil lines through `debug.info` (game 10) |
+| [function-string-pack-unpack](https://github.com/luau-lang/rfcs/blob/master/docs/function-string-pack-unpack.md) | 2021-05-03 | accepted | **Nothing here**: a library function; whether Anvil's output should call it, and how fast it is, is in luau-runtime.md |
+| [function-table-clear](https://github.com/luau-lang/rfcs/blob/master/docs/function-table-clear.md) | 2021-05-03 | accepted | **Nothing new**: Anvil's output calls `table.clear` |
+| [function-table-create-find](https://github.com/luau-lang/rfcs/blob/master/docs/function-table-create-find.md) | 2021-05-03 | accepted | **Nothing new**: Anvil's output calls `table.find` |
+| [syntax-array-like-table-types](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-array-like-table-types.md) | 2021-05-03 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [syntax-compound-assignment](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-compound-assignment.md) | 2021-05-03 | accepted | **Nothing new**: Anvil's output writes `+=` |
+| [syntax-continue-statement](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-continue-statement.md) | 2021-05-03 | accepted | **Nothing new**: Anvil's output writes `continue`; it stays a word Anvil can name things with (luau-soft-words) |
+| [syntax-number-literals](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-number-literals.md) | 2021-05-03 | accepted | **Nothing**: Anvil writes every number in decimal (luau.rs `number`) |
+| [syntax-type-ascription](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-type-ascription.md) | 2021-05-03 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [syntax-typed-variadics](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-typed-variadics.md) | 2021-05-03 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
 | `change-assert-return` | 2021-05-04 | removed 2021-05-04 | **Nothing**: withdrawn the day it was added (2021-05-04) |
-| [function-table-freeze](https://github.com/luau-lang/rfcs/blob/master/docs/function-table-freeze.md) | 2021-05-04 | accepted | **Nothing new**: Rivet's output calls `table.freeze` |
-| [syntax-if-expression](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-if-expression.md) | 2021-05-04 | accepted | **Nothing new**: Rivet's output writes `if c then a else b` |
-| [generic-functions](https://github.com/luau-lang/rfcs/blob/master/docs/generic-functions.md) | 2021-05-12 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [syntax-named-function-type-args](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-named-function-type-args.md) | 2021-05-13 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
+| [function-table-freeze](https://github.com/luau-lang/rfcs/blob/master/docs/function-table-freeze.md) | 2021-05-04 | accepted | **Nothing new**: Anvil's output calls `table.freeze` |
+| [syntax-if-expression](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-if-expression.md) | 2021-05-04 | accepted | **Nothing new**: Anvil's output writes `if c then a else b` |
+| [generic-functions](https://github.com/luau-lang/rfcs/blob/master/docs/generic-functions.md) | 2021-05-12 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [syntax-named-function-type-args](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-named-function-type-args.md) | 2021-05-13 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
 | `syntax-method-call-on-string-literals` | 2021-05-17 | removed 2021-11-12 | **Nothing**: withdrawn on 2021-11-12 (luau PR 145) |
-| [syntax-singleton-types](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-singleton-types.md) | 2021-05-28 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [sealed-table-subtyping](https://github.com/luau-lang/rfcs/blob/master/docs/sealed-table-subtyping.md) | 2021-05-31 | accepted | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| `syntax-nil-forgiving-operator` | 2021-06-23 | removed 2022-03-24 | **Nothing**: Luau declined postfix `!` on 2022-03-24 (luau PR 420); Rivet has its own `!` (game 9) |
-| [deprecate-getfenv-setfenv](https://github.com/luau-lang/rfcs/blob/master/docs/deprecate-getfenv-setfenv.md) | 2021-06-24 | accepted | **Nothing**: Rivet writes neither |
-| [syntax-default-type-alias-type-parameters](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-default-type-alias-type-parameters.md) | 2021-08-20 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
+| [syntax-singleton-types](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-singleton-types.md) | 2021-05-28 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [sealed-table-subtyping](https://github.com/luau-lang/rfcs/blob/master/docs/sealed-table-subtyping.md) | 2021-05-31 | accepted | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| `syntax-nil-forgiving-operator` | 2021-06-23 | removed 2022-03-24 | **Nothing**: Luau declined postfix `!` on 2022-03-24 (luau PR 420); Anvil has its own `!` (game 9) |
+| [deprecate-getfenv-setfenv](https://github.com/luau-lang/rfcs/blob/master/docs/deprecate-getfenv-setfenv.md) | 2021-06-24 | accepted | **Nothing**: Anvil writes neither |
+| [syntax-default-type-alias-type-parameters](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-default-type-alias-type-parameters.md) | 2021-08-20 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
 | `syntax-type-ascription-2` | 2021-09-14 | removed 2023-10-30 | **Nothing**: an earlier name of `syntax-type-ascription-bidi.md` |
-| [syntax-type-ascription-bidi](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-type-ascription-bidi.md) | 2021-09-14 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [recursive-type-restriction](https://github.com/luau-lang/rfcs/blob/master/docs/recursive-type-restriction.md) | 2021-09-27 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [unsealed-table-assign-optional-property](https://github.com/luau-lang/rfcs/blob/master/docs/unsealed-table-assign-optional-property.md) | 2021-10-05 | accepted | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| [config-luaurc](https://github.com/luau-lang/rfcs/blob/master/docs/config-luaurc.md) | 2021-10-07 | accepted | **Nothing now**: Rivet writes no `.luaurc`; step 10 (packages) may meet one in a package |
-| [property-readonly](https://github.com/luau-lang/rfcs/blob/master/docs/property-readonly.md) | 2021-10-11 | accepted | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| [property-writeonly](https://github.com/luau-lang/rfcs/blob/master/docs/property-writeonly.md) | 2021-10-27 | accepted | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| [syntax-type-alias-type-packs](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-type-alias-type-packs.md) | 2021-10-27 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [function-bit32-countlz-countrz](https://github.com/luau-lang/rfcs/blob/master/docs/function-bit32-countlz-countrz.md) | 2021-11-09 | accepted | **Nothing here**: a library function; whether Rivet's output should call it, and how fast it is, is in luau-runtime.md |
-| [function-coroutine-close](https://github.com/luau-lang/rfcs/blob/master/docs/function-coroutine-close.md) | 2021-11-17 | accepted | **Nothing new**: Rivet's `until owner` cancels threads with `task.cancel`, Roblox's form of it |
-| [syntax-string-interpolation](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-string-interpolation.md) | 2021-11-22 | accepted | **Nothing new**: Rivet's output writes interpolated strings |
-| `syntax-safe-navigation-operator` | 2021-12-20 | removed 2022-06-09 | **Nothing**: Luau declined `?.` on 2022-06-09 (luau PR 501); Rivet has its own `?.` (game 9) |
-| [unsealed-table-literals](https://github.com/luau-lang/rfcs/blob/master/docs/unsealed-table-literals.md) | 2022-01-06 | accepted | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| [unsealed-table-subtyping-strips-optional-properties](https://github.com/luau-lang/rfcs/blob/master/docs/unsealed-table-subtyping-strips-optional-properties.md) | 2022-01-06 | accepted | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| [generalized-iteration](https://github.com/luau-lang/rfcs/blob/master/docs/generalized-iteration.md) | 2022-02-14 | accepted | **Nothing here**: Rivet writes `ipairs` and numeric loops; which loop form is fastest is in luau-runtime.md |
-| [function-table-clone](https://github.com/luau-lang/rfcs/blob/master/docs/function-table-clone.md) | 2022-02-28 | accepted | **Nothing here**: a library function; whether Rivet's output should call it, and how fast it is, is in luau-runtime.md |
-| [lower-bounds-calculation](https://github.com/luau-lang/rfcs/blob/master/docs/lower-bounds-calculation.md) | 2022-03-29 | accepted | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
+| [syntax-type-ascription-bidi](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-type-ascription-bidi.md) | 2021-09-14 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [recursive-type-restriction](https://github.com/luau-lang/rfcs/blob/master/docs/recursive-type-restriction.md) | 2021-09-27 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [unsealed-table-assign-optional-property](https://github.com/luau-lang/rfcs/blob/master/docs/unsealed-table-assign-optional-property.md) | 2021-10-05 | accepted | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| [config-luaurc](https://github.com/luau-lang/rfcs/blob/master/docs/config-luaurc.md) | 2021-10-07 | accepted | **Nothing now**: Anvil writes no `.luaurc`; step 10 (packages) may meet one in a package |
+| [property-readonly](https://github.com/luau-lang/rfcs/blob/master/docs/property-readonly.md) | 2021-10-11 | accepted | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| [property-writeonly](https://github.com/luau-lang/rfcs/blob/master/docs/property-writeonly.md) | 2021-10-27 | accepted | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| [syntax-type-alias-type-packs](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-type-alias-type-packs.md) | 2021-10-27 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [function-bit32-countlz-countrz](https://github.com/luau-lang/rfcs/blob/master/docs/function-bit32-countlz-countrz.md) | 2021-11-09 | accepted | **Nothing here**: a library function; whether Anvil's output should call it, and how fast it is, is in luau-runtime.md |
+| [function-coroutine-close](https://github.com/luau-lang/rfcs/blob/master/docs/function-coroutine-close.md) | 2021-11-17 | accepted | **Nothing new**: Anvil's `until owner` cancels threads with `task.cancel`, Roblox's form of it |
+| [syntax-string-interpolation](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-string-interpolation.md) | 2021-11-22 | accepted | **Nothing new**: Anvil's output writes interpolated strings |
+| `syntax-safe-navigation-operator` | 2021-12-20 | removed 2022-06-09 | **Nothing**: Luau declined `?.` on 2022-06-09 (luau PR 501); Anvil has its own `?.` (game 9) |
+| [unsealed-table-literals](https://github.com/luau-lang/rfcs/blob/master/docs/unsealed-table-literals.md) | 2022-01-06 | accepted | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| [unsealed-table-subtyping-strips-optional-properties](https://github.com/luau-lang/rfcs/blob/master/docs/unsealed-table-subtyping-strips-optional-properties.md) | 2022-01-06 | accepted | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| [generalized-iteration](https://github.com/luau-lang/rfcs/blob/master/docs/generalized-iteration.md) | 2022-02-14 | accepted | **Nothing here**: Anvil writes `ipairs` and numeric loops; which loop form is fastest is in luau-runtime.md |
+| [function-table-clone](https://github.com/luau-lang/rfcs/blob/master/docs/function-table-clone.md) | 2022-02-28 | accepted | **Nothing here**: a library function; whether Anvil's output should call it, and how fast it is, is in luau-runtime.md |
+| [lower-bounds-calculation](https://github.com/luau-lang/rfcs/blob/master/docs/lower-bounds-calculation.md) | 2022-03-29 | accepted | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
 | `none-and-unknown-types` | 2022-06-22 | removed 2023-10-30 | **Nothing**: an earlier name of `never-and-unknown-types.md` |
-| [never-and-unknown-types](https://github.com/luau-lang/rfcs/blob/master/docs/never-and-unknown-types.md) | 2022-06-22 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [len-metamethod-rawlen](https://github.com/luau-lang/rfcs/blob/master/docs/len-metamethod-rawlen.md) | 2022-06-28 | accepted | **Nothing**: Rivet sets no `__len` |
+| [never-and-unknown-types](https://github.com/luau-lang/rfcs/blob/master/docs/never-and-unknown-types.md) | 2022-06-22 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [len-metamethod-rawlen](https://github.com/luau-lang/rfcs/blob/master/docs/len-metamethod-rawlen.md) | 2022-06-28 | accepted | **Nothing**: Anvil sets no `__len` |
 | [disallow-proposals-leading-to-ambiguity-in-grammar](https://github.com/luau-lang/rfcs/blob/master/docs/disallow-proposals-leading-to-ambiguity-in-grammar.md) | 2022-07-28 | accepted | **Nothing**: a rule for Luau's own type syntax |
-| [generic-function-subtyping](https://github.com/luau-lang/rfcs/blob/master/docs/generic-function-subtyping.md) | 2022-09-19 | accepted | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| [deprecate-table-getn-foreach](https://github.com/luau-lang/rfcs/blob/master/docs/deprecate-table-getn-foreach.md) | 2023-02-14 | accepted | **Nothing**: Rivet writes none of them |
-| [type-error-suppression](https://github.com/luau-lang/rfcs/blob/master/docs/type-error-suppression.md) | 2023-03-13 | accepted | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| [syntax-floor-division-operator](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-floor-division-operator.md) | 2023-03-21 | accepted | **Nothing new**: Rivet's output writes `//` |
-| [local-type-inference](https://github.com/luau-lang/rfcs/blob/master/docs/local-type-inference.md) | 2023-08-23 | accepted | **Nothing**: the design of the new type solver, which Studio runs since 2025-11-20; its reach on Rivet's output is covered at the top |
-| [new-nonstrict](https://github.com/luau-lang/rfcs/blob/master/docs/new-nonstrict.md) | 2023-10-09 | accepted | **Start now**: this is the mode Studio runs on a script with no `--!` line, which is how it reads Rivet's output: one false type error and 73 lint warnings today (the Start-now task at the top) |
-| [function-bit32-byteswap](https://github.com/luau-lang/rfcs/blob/master/docs/function-bit32-byteswap.md) | 2023-10-16 | accepted | **Nothing here**: a library function; whether Rivet's output should call it, and how fast it is, is in luau-runtime.md |
-| [type-byte-buffer](https://github.com/luau-lang/rfcs/blob/master/docs/type-byte-buffer.md) | 2023-10-19 | accepted | **Nothing here**: buffers are pain 13's tool; whether Rivet packs remotes or saves into them is networking and speed work, not language |
+| [generic-function-subtyping](https://github.com/luau-lang/rfcs/blob/master/docs/generic-function-subtyping.md) | 2022-09-19 | accepted | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| [deprecate-table-getn-foreach](https://github.com/luau-lang/rfcs/blob/master/docs/deprecate-table-getn-foreach.md) | 2023-02-14 | accepted | **Nothing**: Anvil writes none of them |
+| [type-error-suppression](https://github.com/luau-lang/rfcs/blob/master/docs/type-error-suppression.md) | 2023-03-13 | accepted | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| [syntax-floor-division-operator](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-floor-division-operator.md) | 2023-03-21 | accepted | **Nothing new**: Anvil's output writes `//` |
+| [local-type-inference](https://github.com/luau-lang/rfcs/blob/master/docs/local-type-inference.md) | 2023-08-23 | accepted | **Nothing**: the design of the new type solver, which Studio runs since 2025-11-20; its reach on Anvil's output is covered at the top |
+| [new-nonstrict](https://github.com/luau-lang/rfcs/blob/master/docs/new-nonstrict.md) | 2023-10-09 | accepted | **Start now**: this is the mode Studio runs on a script with no `--!` line, which is how it reads Anvil's output: one false type error and 73 lint warnings today (the Start-now task at the top) |
+| [function-bit32-byteswap](https://github.com/luau-lang/rfcs/blob/master/docs/function-bit32-byteswap.md) | 2023-10-16 | accepted | **Nothing here**: a library function; whether Anvil's output should call it, and how fast it is, is in luau-runtime.md |
+| [type-byte-buffer](https://github.com/luau-lang/rfcs/blob/master/docs/type-byte-buffer.md) | 2023-10-19 | accepted | **Nothing here**: buffers are pain 13's tool; whether Anvil packs remotes or saves into them is networking and speed work, not language |
 | [index](https://github.com/luau-lang/rfcs/blob/master/docs/index.md) | 2023-10-30 | the list | **Nothing**: the list of RFCs, not an RFC |
-| [behavior-stricter-utf8-library](https://github.com/luau-lang/rfcs/blob/master/docs/behavior-stricter-utf8-library.md) | 2023-11-08 | accepted | **Nothing**: Rivet's runtime uses `utf8.len` to check that a remote's or a save's text is valid UTF-8; the stricter check only turns away more bad text |
-| [new-require-by-string-semantics](https://github.com/luau-lang/rfcs/blob/master/docs/new-require-by-string-semantics.md) | 2023-11-16 | accepted | **Nothing now**: a Rivet game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
-| [require-by-string-aliases](https://github.com/luau-lang/rfcs/blob/master/docs/require-by-string-aliases.md) | 2023-11-30 | accepted | **Nothing now**: aliases are live on Roblox since 2026-12-07 (DevForum t/5022154); Rivet's planned `use "@game/..."` for a Luau module (language.md) is where step 10 meets them |
-| [syntax-property-access-modifiers](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-property-access-modifiers.md) | 2024-01-12 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [keyof-type-operator](https://github.com/luau-lang/rfcs/blob/master/docs/keyof-type-operator.md) | 2024-01-16 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
+| [behavior-stricter-utf8-library](https://github.com/luau-lang/rfcs/blob/master/docs/behavior-stricter-utf8-library.md) | 2023-11-08 | accepted | **Nothing**: Anvil's runtime uses `utf8.len` to check that a remote's or a save's text is valid UTF-8; the stricter check only turns away more bad text |
+| [new-require-by-string-semantics](https://github.com/luau-lang/rfcs/blob/master/docs/new-require-by-string-semantics.md) | 2023-11-16 | accepted | **Nothing now**: an Anvil game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
+| [require-by-string-aliases](https://github.com/luau-lang/rfcs/blob/master/docs/require-by-string-aliases.md) | 2023-11-30 | accepted | **Nothing now**: aliases are live on Roblox since 2026-12-07 (DevForum t/5022154); Anvil's planned `use "@game/..."` for a Luau module (language.md) is where step 10 meets them |
+| [syntax-property-access-modifiers](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-property-access-modifiers.md) | 2024-01-12 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [keyof-type-operator](https://github.com/luau-lang/rfcs/blob/master/docs/keyof-type-operator.md) | 2024-01-16 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
 | `shared-self-types` | 2024-01-23 | removed 2026-10-13 | **Nothing**: withdrawn on 2026-10-13 (PR 193) |
-| [syntax-leading-bar-and-ampersand](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-leading-bar-and-ampersand.md) | 2024-03-11 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [type-ascription-by-inhabitance](https://github.com/luau-lang/rfcs/blob/master/docs/type-ascription-by-inhabitance.md) | 2024-03-18 | accepted | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| [syntax-attributes-functions](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-attributes-functions.md) | 2024-04-11 | accepted | **Nothing here**: attributes exist so `@native` can mark one function; whether Rivet writes `@native` per function is speed, in luau-runtime.md |
-| `syntax-key-destructuring` | 2024-05-20 | removed 2024-06-14 | **Nothing**: withdrawn on 2024-06-14; Rivet plans its own `let (x, y) = pair` (language.md) |
-| [syntax-attributes-functions-parameters](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-attributes-functions-parameters.md) | 2024-05-30 | accepted | **Nothing**: parameters for attributes, which Rivet writes none of today |
+| [syntax-leading-bar-and-ampersand](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-leading-bar-and-ampersand.md) | 2024-03-11 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [type-ascription-by-inhabitance](https://github.com/luau-lang/rfcs/blob/master/docs/type-ascription-by-inhabitance.md) | 2024-03-18 | accepted | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| [syntax-attributes-functions](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-attributes-functions.md) | 2024-04-11 | accepted | **Nothing here**: attributes exist so `@native` can mark one function; whether Anvil writes `@native` per function is speed, in luau-runtime.md |
+| `syntax-key-destructuring` | 2024-05-20 | removed 2024-06-14 | **Nothing**: withdrawn on 2024-06-14; Anvil plans its own `let (x, y) = pair` (language.md) |
+| [syntax-attributes-functions-parameters](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-attributes-functions-parameters.md) | 2024-05-30 | accepted | **Nothing**: parameters for attributes, which Anvil writes none of today |
 | [luau-mascot](https://github.com/luau-lang/rfcs/blob/master/docs/luau-mascot.md) | 2024-06-04 | accepted | **Nothing**: news about Luau, not a change |
 | [syntax-attribute-functions-native](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-attribute-functions-native.md) | 2024-06-10 | accepted | **Nothing here**: speed, in luau-runtime.md |
-| [index-type-operator](https://github.com/luau-lang/rfcs/blob/master/docs/index-type-operator.md) | 2024-06-10 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [rawget-type-operator](https://github.com/luau-lang/rfcs/blob/master/docs/rawget-type-operator.md) | 2024-06-20 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [reserve-dollar-sign](https://github.com/luau-lang/rfcs/blob/master/docs/reserve-dollar-sign.md) | 2024-06-25 | accepted | **Nothing**: `$` will never be Luau, and Rivet's own syntax never reaches Luau's |
-| [syntax-attribute-functions-deprecated](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-attribute-functions-deprecated.md) | 2024-08-06 | accepted | **Nothing**: an attribute Luau's checker reads in Studio; Rivet's forms carry their own warnings |
-| [function-inlining](https://github.com/luau-lang/rfcs/blob/master/docs/function-inlining.md) | 2024-08-06 | accepted | **Nothing**: Luau takes no inline hints; Rivet inlines itself where it pays (luau-runtime.md) |
-| [user-defined-type-functions](https://github.com/luau-lang/rfcs/blob/master/docs/user-defined-type-functions.md) | 2024-08-28 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [vector-library](https://github.com/luau-lang/rfcs/blob/master/docs/vector-library.md) | 2024-09-11 | accepted | **Nothing new**: Rivet's output calls `vector.create` and the vector library |
-| [amended-require-resolution](https://github.com/luau-lang/rfcs/blob/master/docs/amended-require-resolution.md) | 2024-09-25 | accepted | **Nothing now**: a Rivet game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
-| [function-math-map](https://github.com/luau-lang/rfcs/blob/master/docs/function-math-map.md) | 2024-10-16 | accepted | **Nothing here**: a library function; whether Rivet's output should call it, and how fast it is, is in luau-runtime.md |
-| [support-for-thread-and-buffer-types-in-user-defined-type-functions](https://github.com/luau-lang/rfcs/blob/master/docs/support-for-thread-and-buffer-types-in-user-defined-type-functions.md) | 2024-12-03 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [vector-library-vector2-constructor](https://github.com/luau-lang/rfcs/blob/master/docs/vector-library-vector2-constructor.md) | 2024-12-09 | accepted | **Nothing here**: a library function; whether Rivet's output should call it, and how fast it is, is in luau-runtime.md |
-| [function-buffer-bits](https://github.com/luau-lang/rfcs/blob/master/docs/function-buffer-bits.md) | 2024-12-13 | accepted | **Nothing here**: a library function; whether Rivet's output should call it, and how fast it is, is in luau-runtime.md |
-| [function-math-lerp](https://github.com/luau-lang/rfcs/blob/master/docs/function-math-lerp.md) | 2025-01-07 | accepted | **Nothing here**: a library function; whether Rivet's output should call it, and how fast it is, is in luau-runtime.md |
-| [support-for-generic-function-types-in-user-defined-type-functions](https://github.com/luau-lang/rfcs/blob/master/docs/support-for-generic-function-types-in-user-defined-type-functions.md) | 2025-01-08 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [metatable-type-functions](https://github.com/luau-lang/rfcs/blob/master/docs/metatable-type-functions.md) | 2025-02-04 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [explicit-type-parameter-instantiation](https://github.com/luau-lang/rfcs/blob/master/docs/explicit-type-parameter-instantiation.md) | 2025-02-21 | accepted | **Nothing**: this is pain 10's own form, `f<<T>>()`; Rivet learns a generic call's types from its values and plans `first[int](...)` for the rest |
-| [negation-types](https://github.com/luau-lang/rfcs/blob/master/docs/negation-types.md) | 2025-02-24 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [relax-recursive-type-restriction](https://github.com/luau-lang/rfcs/blob/master/docs/relax-recursive-type-restriction.md) | 2025-03-05 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [method-type-issubtypeof](https://github.com/luau-lang/rfcs/blob/master/docs/method-type-issubtypeof.md) | 2025-04-02 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [abstract-module-paths-and-init-dot-luau](https://github.com/luau-lang/rfcs/blob/master/docs/abstract-module-paths-and-init-dot-luau.md) | 2025-04-08 | accepted | **Nothing now**: a Rivet game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
-| [types-library-optional](https://github.com/luau-lang/rfcs/blob/master/docs/types-library-optional.md) | 2025-04-25 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| [function-vector-lerp](https://github.com/luau-lang/rfcs/blob/master/docs/function-vector-lerp.md) | 2025-08-14 | accepted | **Nothing here**: a library function; whether Rivet's output should call it, and how fast it is, is in luau-runtime.md |
-| [udtf-is-extern](https://github.com/luau-lang/rfcs/blob/master/docs/udtf-is-extern.md) | 2025-08-21 | accepted | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
+| [index-type-operator](https://github.com/luau-lang/rfcs/blob/master/docs/index-type-operator.md) | 2024-06-10 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [rawget-type-operator](https://github.com/luau-lang/rfcs/blob/master/docs/rawget-type-operator.md) | 2024-06-20 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [reserve-dollar-sign](https://github.com/luau-lang/rfcs/blob/master/docs/reserve-dollar-sign.md) | 2024-06-25 | accepted | **Nothing**: `$` will never be Luau, and Anvil's own syntax never reaches Luau's |
+| [syntax-attribute-functions-deprecated](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-attribute-functions-deprecated.md) | 2024-08-06 | accepted | **Nothing**: an attribute Luau's checker reads in Studio; Anvil's forms carry their own warnings |
+| [function-inlining](https://github.com/luau-lang/rfcs/blob/master/docs/function-inlining.md) | 2024-08-06 | accepted | **Nothing**: Luau takes no inline hints; Anvil inlines itself where it pays (luau-runtime.md) |
+| [user-defined-type-functions](https://github.com/luau-lang/rfcs/blob/master/docs/user-defined-type-functions.md) | 2024-08-28 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [vector-library](https://github.com/luau-lang/rfcs/blob/master/docs/vector-library.md) | 2024-09-11 | accepted | **Nothing new**: Anvil's output calls `vector.create` and the vector library |
+| [amended-require-resolution](https://github.com/luau-lang/rfcs/blob/master/docs/amended-require-resolution.md) | 2024-09-25 | accepted | **Nothing now**: an Anvil game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
+| [function-math-map](https://github.com/luau-lang/rfcs/blob/master/docs/function-math-map.md) | 2024-10-16 | accepted | **Nothing here**: a library function; whether Anvil's output should call it, and how fast it is, is in luau-runtime.md |
+| [support-for-thread-and-buffer-types-in-user-defined-type-functions](https://github.com/luau-lang/rfcs/blob/master/docs/support-for-thread-and-buffer-types-in-user-defined-type-functions.md) | 2024-12-03 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [vector-library-vector2-constructor](https://github.com/luau-lang/rfcs/blob/master/docs/vector-library-vector2-constructor.md) | 2024-12-09 | accepted | **Nothing here**: a library function; whether Anvil's output should call it, and how fast it is, is in luau-runtime.md |
+| [function-buffer-bits](https://github.com/luau-lang/rfcs/blob/master/docs/function-buffer-bits.md) | 2024-12-13 | accepted | **Nothing here**: a library function; whether Anvil's output should call it, and how fast it is, is in luau-runtime.md |
+| [function-math-lerp](https://github.com/luau-lang/rfcs/blob/master/docs/function-math-lerp.md) | 2025-01-07 | accepted | **Nothing here**: a library function; whether Anvil's output should call it, and how fast it is, is in luau-runtime.md |
+| [support-for-generic-function-types-in-user-defined-type-functions](https://github.com/luau-lang/rfcs/blob/master/docs/support-for-generic-function-types-in-user-defined-type-functions.md) | 2025-01-08 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [metatable-type-functions](https://github.com/luau-lang/rfcs/blob/master/docs/metatable-type-functions.md) | 2025-02-04 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [explicit-type-parameter-instantiation](https://github.com/luau-lang/rfcs/blob/master/docs/explicit-type-parameter-instantiation.md) | 2025-02-21 | accepted | **Nothing**: this is pain 10's own form, `f<<T>>()`; Anvil learns a generic call's types from its values and plans `first[int](...)` for the rest |
+| [negation-types](https://github.com/luau-lang/rfcs/blob/master/docs/negation-types.md) | 2025-02-24 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [relax-recursive-type-restriction](https://github.com/luau-lang/rfcs/blob/master/docs/relax-recursive-type-restriction.md) | 2025-03-05 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [method-type-issubtypeof](https://github.com/luau-lang/rfcs/blob/master/docs/method-type-issubtypeof.md) | 2025-04-02 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [abstract-module-paths-and-init-dot-luau](https://github.com/luau-lang/rfcs/blob/master/docs/abstract-module-paths-and-init-dot-luau.md) | 2025-04-08 | accepted | **Nothing now**: an Anvil game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
+| [types-library-optional](https://github.com/luau-lang/rfcs/blob/master/docs/types-library-optional.md) | 2025-04-25 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| [function-vector-lerp](https://github.com/luau-lang/rfcs/blob/master/docs/function-vector-lerp.md) | 2025-08-14 | accepted | **Nothing here**: a library function; whether Anvil's output should call it, and how fast it is, is in luau-runtime.md |
+| [udtf-is-extern](https://github.com/luau-lang/rfcs/blob/master/docs/udtf-is-extern.md) | 2025-08-21 | accepted | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
 | [config-luauconfig](https://github.com/luau-lang/rfcs/blob/master/docs/config-luauconfig.md) | 2025-10-22 | accepted | **Nothing now**: Roblox's `.config` ModuleScript holds require aliases (t/5022154); step 10 may write one for a game's packages |
-| [math-isnan-isfinite-isinf](https://github.com/luau-lang/rfcs/blob/master/docs/math-isnan-isfinite-isinf.md) | 2025-11-03 | accepted | **Nothing here**: a library function; whether Rivet's output should call it, and how fast it is, is in luau-runtime.md |
-| [math-constants](https://github.com/luau-lang/rfcs/blob/master/docs/math-constants.md) | 2026-02-11 | accepted | **Nothing here**: a library function; whether Rivet's output should call it, and how fast it is, is in luau-runtime.md |
-| `type-long-integer` | 2026-02-12 | removed 2026-11-20 | **Adds pain 7, in the end**: the 64-bit integer type was accepted, built behind flags and withdrawn on 2026-11-20; Rivet's `int` is a float its checker keeps whole |
-| [const-keyword](https://github.com/luau-lang/rfcs/blob/master/docs/const-keyword.md) | 2026-02-24 | accepted | **Nothing**: `const` compiles to the same bytecode as a local nothing reassigns (luau.md), and Rivet already writes a constant's value where it is read (`-O1`). Parses on Roblox (checked 2026-12-14) |
-| [export-keyword](https://github.com/luau-lang/rfcs/blob/master/docs/export-keyword.md) | 2026-04-27 | accepted | **Nothing**: a Rivet game is one module per side and exports nothing; export by value is a Studio beta (t/4988432) |
-| [syntax-classes](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-classes.md) | 2026-04-27 | accepted | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| [support-for-cyclic-requires](https://github.com/luau-lang/rfcs/blob/master/docs/support-for-cyclic-requires.md) | 2026-06-02 | accepted | **Nothing**: a Rivet game requires nothing at run time; eases pain 25 for Luau writers once it leaves beta (t/4988432) |
-| [function-coroutine-finally](https://github.com/luau-lang/rfcs/blob/master/docs/function-coroutine-finally.md) | 2026-10-16 | accepted | **Opens: Start now, "Thread cleanup"**: live on Roblox: checked 2026-12-14, its callback runs when `task.cancel` ends a thread and when a thread errors. Rivet's `until owner` cancels threads, and a cancelled thread's own cleanup could now run |
-| [do-not-implement-jsx](https://github.com/luau-lang/rfcs/blob/master/docs/do-not-implement-jsx.md) | 2026-11-25 | accepted | **Nothing**: keeps pain 40 Rivet's to answer: Luau won't grow a screen syntax |
-| [syntax-conditional-bindings](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-conditional-bindings.md) | 2026-12-04 | accepted | **Nothing**: `if local` and `while local` compile to the same bytecode as `local x = e if x then` (luau.md); Rivet already writes the long form. Live on Roblox (checked 2026-12-14). Eases pain 1 a little for Luau writers |
+| [math-isnan-isfinite-isinf](https://github.com/luau-lang/rfcs/blob/master/docs/math-isnan-isfinite-isinf.md) | 2025-11-03 | accepted | **Nothing here**: a library function; whether Anvil's output should call it, and how fast it is, is in luau-runtime.md |
+| [math-constants](https://github.com/luau-lang/rfcs/blob/master/docs/math-constants.md) | 2026-02-11 | accepted | **Nothing here**: a library function; whether Anvil's output should call it, and how fast it is, is in luau-runtime.md |
+| `type-long-integer` | 2026-02-12 | removed 2026-11-20 | **Adds pain 7, in the end**: the 64-bit integer type was accepted, built behind flags and withdrawn on 2026-11-20; Anvil's `int` is a float its checker keeps whole |
+| [const-keyword](https://github.com/luau-lang/rfcs/blob/master/docs/const-keyword.md) | 2026-02-24 | accepted | **Nothing**: `const` compiles to the same bytecode as a local nothing reassigns (luau.md), and Anvil already writes a constant's value where it is read (`-O1`). Parses on Roblox (checked 2026-12-14) |
+| [export-keyword](https://github.com/luau-lang/rfcs/blob/master/docs/export-keyword.md) | 2026-04-27 | accepted | **Nothing**: an Anvil game is one module per side and exports nothing; export by value is a Studio beta (t/4988432) |
+| [syntax-classes](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-classes.md) | 2026-04-27 | accepted | **Nothing yet**: classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| [support-for-cyclic-requires](https://github.com/luau-lang/rfcs/blob/master/docs/support-for-cyclic-requires.md) | 2026-06-02 | accepted | **Nothing**: an Anvil game requires nothing at run time; eases pain 25 for Luau writers once it leaves beta (t/4988432) |
+| [function-coroutine-finally](https://github.com/luau-lang/rfcs/blob/master/docs/function-coroutine-finally.md) | 2026-10-16 | accepted | **Opens: Start now, "Thread cleanup"**: live on Roblox: checked 2026-12-14, its callback runs when `task.cancel` ends a thread and when a thread errors. Anvil's `until owner` cancels threads, and a cancelled thread's own cleanup could now run |
+| [do-not-implement-jsx](https://github.com/luau-lang/rfcs/blob/master/docs/do-not-implement-jsx.md) | 2026-11-25 | accepted | **Nothing**: keeps pain 40 Anvil's to answer: Luau won't grow a screen syntax |
+| [syntax-conditional-bindings](https://github.com/luau-lang/rfcs/blob/master/docs/syntax-conditional-bindings.md) | 2026-12-04 | accepted | **Nothing**: `if local` and `while local` compile to the same bytecode as `local x = e if x then` (luau.md); Anvil already writes the long form. Live on Roblox (checked 2026-12-14). Eases pain 1 a little for Luau writers |
 
 ## RFC pull requests, luau-lang/rfcs
 
-| PR | Title | State, date | For Rivet |
+| PR | Title | State, date | For Anvil |
 |---|---|---|---|
 | [1](https://github.com/luau-lang/rfcs/pull/1) | Stricter utf8 library validation | merged, 2023-11-08 | **Merged**: as `behavior-stricter-utf8-library.md`; see its RFC line |
 | [2](https://github.com/luau-lang/rfcs/pull/2) | Loosening the recursive type restriction | closed, 2025-03-26 | **Nothing**: closed without merging |
@@ -3204,7 +3204,7 @@ Every RFC file ever merged, in the order it was added. A removed file links nowh
 | [38](https://github.com/luau-lang/rfcs/pull/38) | RFC: `index` Type Operator | merged, 2024-06-10 | **Merged**: as `index-type-operator.md`; see its RFC line |
 | [39](https://github.com/luau-lang/rfcs/pull/39) | RFC: `rawget` Type Operator | merged, 2024-06-20 | **Merged**: as `rawget-type-operator.md`; see its RFC line |
 | [40](https://github.com/luau-lang/rfcs/pull/40) | Update codeblocks' language to use luau | merged, 2024-06-10 | **Merged**: an edit to `behavior-eq-metamethod.md`, `disallow-proposals-leading-to-ambiguity-in-grammar.md`, `function-bit32-byteswap.md`, `function-bit32-countlz-countrz.md`, `function-debug-info.md`,… |
-| [41](https://github.com/luau-lang/rfcs/pull/41) | RFC: Stable Sort | open, 2024-06-10 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Rivet's output should call it |
+| [41](https://github.com/luau-lang/rfcs/pull/41) | RFC: Stable Sort | open, 2024-06-10 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Anvil's output should call it |
 | [42](https://github.com/luau-lang/rfcs/pull/42) | RFC: Export Keyword for Values | closed, 2026-04-29 | **Nothing**: closed; export by value was accepted as `export-keyword.md` |
 | [43](https://github.com/luau-lang/rfcs/pull/43) | Renamed all instances of type operators to type functions | merged, 2024-06-20 | **Merged**: an edit to `index-type-operator.md`, `keyof-type-operator.md`, `rawget-type-operator.md`; see its RFC line |
 | [44](https://github.com/luau-lang/rfcs/pull/44) | RFC: Reserve the dollar sign token to be forever unused | merged, 2024-06-25 | **Merged**: as `reserve-dollar-sign.md`; see its RFC line |
@@ -3213,10 +3213,10 @@ Every RFC file ever merged, in the order it was added. A removed file links nowh
 | [47](https://github.com/luau-lang/rfcs/pull/47) | Add Implemented status for the "Native Attribute for Functions" RFC | merged, 2024-07-22 | **Merged**: an edit to `syntax-attribute-functions-native.md`; see its RFC line |
 | [48](https://github.com/luau-lang/rfcs/pull/48) | RFC: Deprecated Attribute for Functions | merged, 2024-08-06 | **Merged**: as `syntax-attribute-functions-deprecated.md`; see its RFC line |
 | [49](https://github.com/luau-lang/rfcs/pull/49) | RFC: No Support for Function Inlining | merged, 2024-08-06 | **Merged**: as `function-inlining.md`; see its RFC line |
-| [50](https://github.com/luau-lang/rfcs/pull/50) | RFC: Constraints on generic parameters | open, 2024-07-23 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
+| [50](https://github.com/luau-lang/rfcs/pull/50) | RFC: Constraints on generic parameters | open, 2024-07-23 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
 | [51](https://github.com/luau-lang/rfcs/pull/51) | Draft and Discussion to figure out custom namecall self type definition | closed, 2025-12-09 | **Nothing**: closed without merging |
 | [52](https://github.com/luau-lang/rfcs/pull/52) | RFC: Tau constant | closed, 2024-08-19 | **Nothing**: closed without merging |
-| [53](https://github.com/luau-lang/rfcs/pull/53) | RFC: `or return` syntax | closed, 2026-10-27 | **Nothing**: closed; Rivet ends early on `nil` with `??` and `try` (game 9) |
+| [53](https://github.com/luau-lang/rfcs/pull/53) | RFC: `or return` syntax | closed, 2026-10-27 | **Nothing**: closed; Anvil ends early on `nil` with `??` and `try` (game 9) |
 | [54](https://github.com/luau-lang/rfcs/pull/54) | Add `lerp` to the standard `math` library | closed, 2024-12-16 | **Nothing**: closed without merging |
 | [55](https://github.com/luau-lang/rfcs/pull/55) | Add `math.map` to the standard library | merged, 2024-10-16 | **Merged**: as `function-math-map.md`; see its RFC line |
 | [56](https://github.com/luau-lang/rfcs/pull/56) | RFC: Amended Require Syntax and Resolution Semantics | merged, 2024-09-25 | **Merged**: as `amended-require-resolution.md`; see its RFC line |
@@ -3226,7 +3226,7 @@ Every RFC file ever merged, in the order it was added. A removed file links nowh
 | [60](https://github.com/luau-lang/rfcs/pull/60) | RFC: Named Function Expressions | closed, 2024-11-07 | **Nothing**: closed without merging |
 | [61](https://github.com/luau-lang/rfcs/pull/61) | Move mascot.png to fix website. | merged, 2024-10-21 | **Merged**: an edit to `luau-mascot.md`; see its RFC line |
 | [62](https://github.com/luau-lang/rfcs/pull/62) | Add 'Status: Implemented' to require-by-string RFCs | merged, 2025-01-24 | **Merged**: an edit to `amended-require-resolution.md`, `new-require-by-string-semantics.md`, `require-by-string-aliases.md`; see its RFC line |
-| [63](https://github.com/luau-lang/rfcs/pull/63) | RFC: switch for statements | closed, 2025-02-15 | **Nothing**: closed; Rivet has `match` (pain 4) |
+| [63](https://github.com/luau-lang/rfcs/pull/63) | RFC: switch for statements | closed, 2025-02-15 | **Nothing**: closed; Anvil has `match` (pain 4) |
 | [64](https://github.com/luau-lang/rfcs/pull/64) | RFC: buffer swap byte range | closed, 2024-11-04 | **Nothing**: closed without merging |
 | [65](https://github.com/luau-lang/rfcs/pull/65) | Update syntax-leading-bar-and-ampersand.md | merged, 2025-05-27 | **Merged**: an edit to `syntax-leading-bar-and-ampersand.md`; see its RFC line |
 | [66](https://github.com/luau-lang/rfcs/pull/66) | RFC: buffer swap variable byte range | closed, 2024-11-28 | **Nothing**: closed without merging |
@@ -3245,7 +3245,7 @@ Every RFC file ever merged, in the order it was added. A removed file links nowh
 | [79](https://github.com/luau-lang/rfcs/pull/79) | RFC: Do not allow amendments to require by string that break compatibility | closed, 2025-01-25 | **Nothing**: closed without merging |
 | [80](https://github.com/luau-lang/rfcs/pull/80) | RFC: Absolute Require Syntax | closed, 2025-01-24 | **Nothing**: closed without merging |
 | [81](https://github.com/luau-lang/rfcs/pull/81) | RFC: Do not change init.luau or relative require semantics | closed, 2024-11-23 | **Nothing**: closed without merging |
-| [82](https://github.com/luau-lang/rfcs/pull/82) | RFC: Support Generics in Metamethods | open, 2024-11-26 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
+| [82](https://github.com/luau-lang/rfcs/pull/82) | RFC: Support Generics in Metamethods | open, 2024-11-26 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
 | [83](https://github.com/luau-lang/rfcs/pull/83) | RFC: Add a `@mustuse` function attribute | open, 2024-11-29 | **Nothing now**: open; an attribute or lint for code people write in Studio |
 | [84](https://github.com/luau-lang/rfcs/pull/84) | RFC: Do Not Release Unfinished Features | closed, 2024-12-01 | **Nothing**: closed; about the RFC process |
 | [85](https://github.com/luau-lang/rfcs/pull/85) | RFC: Support for Generic Types and Packs in User-Defined Type Functions | merged, 2025-01-08 | **Merged**: as `support-for-generic-function-types-in-user-defined-type-functions.md`; see its RFC line |
@@ -3254,53 +3254,53 @@ Every RFC file ever merged, in the order it was added. A removed file links nowh
 | [88](https://github.com/luau-lang/rfcs/pull/88) | Allow table.clone to copy tables with locked metatables | closed, 2026-09-19 | **Nothing**: closed without merging |
 | [89](https://github.com/luau-lang/rfcs/pull/89) | RFC: Add a global `eprint` function for printing to `stderr` | closed, 2025-01-29 | **Nothing**: closed without merging |
 | [90](https://github.com/luau-lang/rfcs/pull/90) | RFC: Explicit type parameter instantiation | merged, 2025-02-21 | **Merged**: as `explicit-type-parameter-instantiation.md`; see its RFC line |
-| [91](https://github.com/luau-lang/rfcs/pull/91) | RFC: Function default arguments | open, 2025-01-14 | **Nothing now**: open; Rivet plans defaults on a named `fn` (language.md) |
+| [91](https://github.com/luau-lang/rfcs/pull/91) | RFC: Function default arguments | open, 2025-01-14 | **Nothing now**: open; Anvil plans defaults on a named `fn` (language.md) |
 | [92](https://github.com/luau-lang/rfcs/pull/92) | Relax the recursive type restriction. | merged, 2025-03-05 | **Merged**: as `relax-recursive-type-restriction.md`; see its RFC line |
 | [93](https://github.com/luau-lang/rfcs/pull/93) | Fix `table.newtype` argument | merged, 2025-01-24 | **Merged**: an edit to `user-defined-type-functions.md`; see its RFC line |
 | [94](https://github.com/luau-lang/rfcs/pull/94) | Multiple indexing | closed, 2025-01-28 | **Nothing**: closed without merging |
-| [95](https://github.com/luau-lang/rfcs/pull/95) | Structure matching syntax | open, 2025-01-29 | **Nothing now**: open; structure matching, which Rivet's `match` already does (pain 4); a new keyword would be caught by luau-soft-words |
+| [95](https://github.com/luau-lang/rfcs/pull/95) | Structure matching syntax | open, 2025-01-29 | **Nothing now**: open; structure matching, which Anvil's `match` already does (pain 4); a new keyword would be caught by luau-soft-words |
 | [96](https://github.com/luau-lang/rfcs/pull/96) | Update read-only and write-only syntax | merged, 2025-01-29 | **Merged**: an edit to `property-readonly.md`, `property-writeonly.md`; see its RFC line |
-| [97](https://github.com/luau-lang/rfcs/pull/97) | Scoped Module Imports | open, 2025-02-01 | **Nothing now**: open; a Rivet game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
+| [97](https://github.com/luau-lang/rfcs/pull/97) | Scoped Module Imports | open, 2025-02-01 | **Nothing now**: open; an Anvil game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
 | [98](https://github.com/luau-lang/rfcs/pull/98) | Implicitly resolve exported type of same name as the module | closed, 2026-10-26 | **Nothing**: closed without merging |
-| [99](https://github.com/luau-lang/rfcs/pull/99) | RFC: Glob imports | closed, 2026-12-10 | **Nothing**: closed on 2026-12-10; a Rivet game requires nothing |
-| [100](https://github.com/luau-lang/rfcs/pull/100) | Pattern and match expression syntax | open, 2025-02-21 | **Nothing now**: open; `match`, which Rivet already has (pain 4); a new keyword would be caught by luau-soft-words |
+| [99](https://github.com/luau-lang/rfcs/pull/99) | RFC: Glob imports | closed, 2026-12-10 | **Nothing**: closed on 2026-12-10; an Anvil game requires nothing |
+| [100](https://github.com/luau-lang/rfcs/pull/100) | Pattern and match expression syntax | open, 2025-02-21 | **Nothing now**: open; `match`, which Anvil already has (pain 4); a new keyword would be caught by luau-soft-words |
 | [101](https://github.com/luau-lang/rfcs/pull/101) | type:issubtypeof | merged, 2025-04-02 | **Merged**: as `method-type-issubtypeof.md`; see its RFC line |
 | [102](https://github.com/luau-lang/rfcs/pull/102) | Update implementation status of various RFCs | merged, 2025-02-21 | **Merged**: an edit to `function-buffer-bits.md`, `function-math-lerp.md`, `function-math-map.md`, `index-type-operator.md`, `keyof-type-operator.md`, `rawget-type-operator.md`; see its RFC line |
-| [103](https://github.com/luau-lang/rfcs/pull/103) | Import syntax | open, 2025-02-21 | **Nothing now**: open; a Rivet game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
+| [103](https://github.com/luau-lang/rfcs/pull/103) | Import syntax | open, 2025-02-21 | **Nothing now**: open; an Anvil game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
 | [104](https://github.com/luau-lang/rfcs/pull/104) | RFC: math.fma | closed, 2025-02-24 | **Nothing**: closed without merging |
 | [105](https://github.com/luau-lang/rfcs/pull/105) | Correct `:readparent()` and `:writeparent()` for `:parent()` within the user defined type functions RFC | closed, 2025-02-26 | **Nothing**: closed without merging |
-| [106](https://github.com/luau-lang/rfcs/pull/106) | Add eager inference annotation for polymorphic types | open, 2025-03-07 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
+| [106](https://github.com/luau-lang/rfcs/pull/106) | Add eager inference annotation for polymorphic types | open, 2025-03-07 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
 | [107](https://github.com/luau-lang/rfcs/pull/107) | Frozen table syntax | closed, 2025-03-10 | **Nothing**: closed without merging |
 | [108](https://github.com/luau-lang/rfcs/pull/108) | Precision parameter in math.round | closed, 2025-03-10 | **Nothing**: closed without merging |
 | [109](https://github.com/luau-lang/rfcs/pull/109) | Adjust the meaning of relative `require()` calls within `init.luau` | merged, 2025-04-08 | **Merged**: as `abstract-module-paths-and-init-dot-luau.md`; see its RFC line |
 | [110](https://github.com/luau-lang/rfcs/pull/110) | RFC: `if` and `while` statement initializers (`if local` and `while local` statements) | closed, 2026-12-07 | **Nothing**: closed on 2026-12-07; conditional bindings (PR 238) took its place |
 | [111](https://github.com/luau-lang/rfcs/pull/111) | Propose SYNTAX; Walrus-Operator | closed, 2025-04-21 | **Nothing**: closed without merging |
-| [112](https://github.com/luau-lang/rfcs/pull/112) | Propose: Syntax-types-number-literals.md | open, 2025-04-04 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [113](https://github.com/luau-lang/rfcs/pull/113) | Implicitly convert strings in type userdata methods that accept a `key` arg and allow strings as keys in the `props` table of `types.newtable` | open, 2025-04-07 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
+| [112](https://github.com/luau-lang/rfcs/pull/112) | Propose: Syntax-types-number-literals.md | open, 2025-04-04 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [113](https://github.com/luau-lang/rfcs/pull/113) | Implicitly convert strings in type userdata methods that accept a `key` arg and allow strings as keys in the `props` table of `types.newtable` | open, 2025-04-07 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
 | [114](https://github.com/luau-lang/rfcs/pull/114) | types.optional | merged, 2025-04-25 | **Merged**: as `types-library-optional.md`; see its RFC line |
 | [115](https://github.com/luau-lang/rfcs/pull/115) | RFC: Support for Type Packs in User-Defined Type Functions | closed, 2025-04-12 | **Nothing**: closed without merging |
-| [116](https://github.com/luau-lang/rfcs/pull/116) | RFC: Support for Type Packs in User-Defined Type Functions | open, 2025-04-12 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [117](https://github.com/luau-lang/rfcs/pull/117) | RFC: Support Variadic User-Defined Type Functions | open, 2025-04-12 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [118](https://github.com/luau-lang/rfcs/pull/118) | RFC: Declaration syntax | open, 2025-04-21 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
+| [116](https://github.com/luau-lang/rfcs/pull/116) | RFC: Support for Type Packs in User-Defined Type Functions | open, 2025-04-12 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [117](https://github.com/luau-lang/rfcs/pull/117) | RFC: Support Variadic User-Defined Type Functions | open, 2025-04-12 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [118](https://github.com/luau-lang/rfcs/pull/118) | RFC: Declaration syntax | open, 2025-04-21 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
 | [119](https://github.com/luau-lang/rfcs/pull/119) | Unordered `table.remove()` | closed, 2025-04-23 | **Nothing**: closed without merging |
 | [120](https://github.com/luau-lang/rfcs/pull/120) | Revise `types.optional` to not duplicate unions. | merged, 2025-04-25 | **Merged**: an edit to `types-library-optional.md`; see its RFC line |
-| [121](https://github.com/luau-lang/rfcs/pull/121) | RFC: Definition files specified in luaurc | open, 2025-04-27 | **Nothing now**: open; a Rivet game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
-| [122](https://github.com/luau-lang/rfcs/pull/122) | RFC: 'noinfer' Type Operator | open, 2025-05-06 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [123](https://github.com/luau-lang/rfcs/pull/123) | RFC: Nominal typing | open, 2025-05-27 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [124](https://github.com/luau-lang/rfcs/pull/124) | RFC: Type Guards | open, 2025-05-28 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
+| [121](https://github.com/luau-lang/rfcs/pull/121) | RFC: Definition files specified in luaurc | open, 2025-04-27 | **Nothing now**: open; an Anvil game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
+| [122](https://github.com/luau-lang/rfcs/pull/122) | RFC: 'noinfer' Type Operator | open, 2025-05-06 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [123](https://github.com/luau-lang/rfcs/pull/123) | RFC: Nominal typing | open, 2025-05-27 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [124](https://github.com/luau-lang/rfcs/pull/124) | RFC: Type Guards | open, 2025-05-28 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
 | [125](https://github.com/luau-lang/rfcs/pull/125) | RFC: Support Luau-syntax configuration files | merged, 2025-10-22 | **Merged**: as `config-luauconfig.md`; see its RFC line |
 | [126](https://github.com/luau-lang/rfcs/pull/126) | RFC: `RedundantCast` lint rule | open, 2025-06-17 | **Nothing now**: open; an attribute or lint for code people write in Studio |
-| [127](https://github.com/luau-lang/rfcs/pull/127) | RFC: Indexing syntax when using long strings | open, 2025-06-29 | **Nothing now**: open; new Luau syntax for people writing Luau; if it lands as a full keyword, the luau-soft-words case catches a clash with Rivet's names |
+| [127](https://github.com/luau-lang/rfcs/pull/127) | RFC: Indexing syntax when using long strings | open, 2025-06-29 | **Nothing now**: open; new Luau syntax for people writing Luau; if it lands as a full keyword, the luau-soft-words case catches a clash with Anvil's names |
 | [128](https://github.com/luau-lang/rfcs/pull/128) | noinline attribute | open, 2025-07-06 | **Nothing now**: open; an attribute or lint for code people write in Studio |
-| [129](https://github.com/luau-lang/rfcs/pull/129) | RFC: type externname - Method to get an `ExternType`'s name | open, 2025-07-14 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [130](https://github.com/luau-lang/rfcs/pull/130) | RFC: Table Destructuring Syntax | closed, 2025-07-30 | **Nothing**: closed; Rivet plans `let (x, y) = pair` (language.md) |
+| [129](https://github.com/luau-lang/rfcs/pull/129) | RFC: type externname - Method to get an `ExternType`'s name | open, 2025-07-14 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [130](https://github.com/luau-lang/rfcs/pull/130) | RFC: Table Destructuring Syntax | closed, 2025-07-30 | **Nothing**: closed; Anvil plans `let (x, y) = pair` (language.md) |
 | [131](https://github.com/luau-lang/rfcs/pull/131) | RFC: Rename tag "class" to "extern" for ExternType | merged, 2025-08-21 | **Merged**: as `udtf-is-extern.md`; see its RFC line |
 | [132](https://github.com/luau-lang/rfcs/pull/132) | RFC: Add vector.lerp function | merged, 2025-08-14 | **Merged**: as `function-vector-lerp.md`; see its RFC line |
-| [133](https://github.com/luau-lang/rfcs/pull/133) | RFC: Octal integer literals | open, 2025-08-04 | **Nothing**: open; Rivet writes every number in decimal |
+| [133](https://github.com/luau-lang/rfcs/pull/133) | RFC: Octal integer literals | open, 2025-08-04 | **Nothing**: open; Anvil writes every number in decimal |
 | [134](https://github.com/luau-lang/rfcs/pull/134) | RFC: Table Dictionary Length | closed, 2025-09-29 | **Nothing**: closed without merging |
-| [135](https://github.com/luau-lang/rfcs/pull/135) | RFC: Function Calls with Named Arguments | closed, 2025-09-14 | **Nothing**: closed; Rivet has named arguments (`Shape(class: 1)`) |
+| [135](https://github.com/luau-lang/rfcs/pull/135) | RFC: Function Calls with Named Arguments | closed, 2025-09-14 | **Nothing**: closed; Anvil has named arguments (`Shape(class: 1)`) |
 | [136](https://github.com/luau-lang/rfcs/pull/136) | Documentation Comments | closed, 2025-09-19 | **Nothing**: closed without merging |
-| [137](https://github.com/luau-lang/rfcs/pull/137) | RFC: Function Parameter Names in User-Defined Type Functions | open, 2025-08-28 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
+| [137](https://github.com/luau-lang/rfcs/pull/137) | RFC: Function Parameter Names in User-Defined Type Functions | open, 2025-08-28 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
 | [138](https://github.com/luau-lang/rfcs/pull/138) | Add a note about explicit type instantiation and metatables | merged, 2025-11-21 | **Merged**: an edit to `explicit-type-parameter-instantiation.md`; see its RFC line |
 | [139](https://github.com/luau-lang/rfcs/pull/139) | [replaced] RFC: `coroutine.noyield()` function | closed, 2025-09-10 | **Nothing**: closed without merging |
 | [140](https://github.com/luau-lang/rfcs/pull/140) | RFC: function `coroutine.noyield(fn, ...)` | closed, 2026-09-19 | **Nothing**: closed without merging |
@@ -3309,38 +3309,38 @@ Every RFC file ever merged, in the order it was added. A removed file links nowh
 | [143](https://github.com/luau-lang/rfcs/pull/143) | RFC: Single-quoted strings as singletons. | closed, 2026-01-08 | **Nothing**: closed without merging |
 | [144](https://github.com/luau-lang/rfcs/pull/144) | RFC: Add `math.isnan`, `math.isinf` and `math.isfinite` to Math Library | merged, 2025-11-03 | **Merged**: as `math-isnan-isfinite-isinf.md`; see its RFC line |
 | [145](https://github.com/luau-lang/rfcs/pull/145) | Amendment: Allow require aliases to reference other aliases | merged, 2025-10-30 | **Merged**: an edit to `require-by-string-aliases.md`: aliases may name other aliases |
-| [146](https://github.com/luau-lang/rfcs/pull/146) | RFC: Empty Statement Syntax | open, 2025-10-29 | **Nothing now**: open; Rivet writes no empty statements |
+| [146](https://github.com/luau-lang/rfcs/pull/146) | RFC: Empty Statement Syntax | open, 2025-10-29 | **Nothing now**: open; Anvil writes no empty statements |
 | [147](https://github.com/luau-lang/rfcs/pull/147) | Allow attributes to be used on types, variables, fields, and classes | open, 2025-11-04 | **Nothing now**: open; an attribute or lint for code people write in Studio |
 | [148](https://github.com/luau-lang/rfcs/pull/148) | [Fix] Allow `types.newtable` read/write property parameters to be optional | merged, 2025-11-06 | **Merged**: an edit to `user-defined-type-functions.md`; see its RFC line |
-| [149](https://github.com/luau-lang/rfcs/pull/149) | RFC: Table Pre-Allocation Improvements | open, 2025-11-13 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Rivet's output should call it |
-| [150](https://github.com/luau-lang/rfcs/pull/150) | RFC: Multiline string interpolation | open, 2025-11-20 | **Nothing now**: open; Rivet writes every interpolated string on one line |
-| [151](https://github.com/luau-lang/rfcs/pull/151) | RFC: Use local initializers as the upper bound | open, 2025-11-20 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
+| [149](https://github.com/luau-lang/rfcs/pull/149) | RFC: Table Pre-Allocation Improvements | open, 2025-11-13 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Anvil's output should call it |
+| [150](https://github.com/luau-lang/rfcs/pull/150) | RFC: Multiline string interpolation | open, 2025-11-20 | **Nothing now**: open; Anvil writes every interpolated string on one line |
+| [151](https://github.com/luau-lang/rfcs/pull/151) | RFC: Use local initializers as the upper bound | open, 2025-11-20 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
 | [152](https://github.com/luau-lang/rfcs/pull/152) | RFC: math.truncate | closed, 2026-03-05 | **Nothing**: closed without merging |
 | [153](https://github.com/luau-lang/rfcs/pull/153) | RFC: 64-bit Integer Type | merged, 2026-02-12 | **Merged**: as `type-long-integer.md`, withdrawn on 2026-11-20 by PR 269: adds pain 7, in the end |
 | [154](https://github.com/luau-lang/rfcs/pull/154) | Implement sorting in index.md | closed, 2026-03-05 | **Nothing**: closed; about the RFC process |
-| [155](https://github.com/luau-lang/rfcs/pull/155) | RFC: Extend buffer with a metatable | open, 2025-12-04 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Rivet's output should call it |
+| [155](https://github.com/luau-lang/rfcs/pull/155) | RFC: Extend buffer with a metatable | open, 2025-12-04 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Anvil's output should call it |
 | [156](https://github.com/luau-lang/rfcs/pull/156) | Update Implementation Status of several RFCs | merged, 2025-12-05 | **Merged**: an edit to `abstract-module-paths-and-init-dot-luau.md`, `config-luauconfig.md`, `explicit-type-parameter-instantiation.md`, `function-vector-lerp.md`, `luau-mascot.md`, `math-isnan-isfinite-isinf.md`; see its RFC line |
 | [157](https://github.com/luau-lang/rfcs/pull/157) | RFC: Table Sealing and Unsealing lightweight control | closed, 2025-12-09 | **Nothing**: closed without merging |
 | [158](https://github.com/luau-lang/rfcs/pull/158) | RFC: @widenable attribute - Extendable tables for function-returned tables with an unique reference | closed, 2025-12-13 | **Nothing**: closed without merging |
-| [159](https://github.com/luau-lang/rfcs/pull/159) | Add native JSX syntax support | closed, 2026-10-27 | **Nothing**: closed; Luau then said no to JSX (PR 276), which keeps pain 40 Rivet's |
+| [159](https://github.com/luau-lang/rfcs/pull/159) | Add native JSX syntax support | closed, 2026-10-27 | **Nothing**: closed; Luau then said no to JSX (PR 276), which keeps pain 40 Anvil's |
 | [160](https://github.com/luau-lang/rfcs/pull/160) | Align tonumber with current Luau number syntax | closed, 2026-02-27 | **Nothing**: closed without merging |
-| [161](https://github.com/luau-lang/rfcs/pull/161) | fix index-type-operator RFC to align with runtime behavior | open, 2025-12-26 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
+| [161](https://github.com/luau-lang/rfcs/pull/161) | fix index-type-operator RFC to align with runtime behavior | open, 2025-12-26 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
 | [162](https://github.com/luau-lang/rfcs/pull/162) | [RFC] add `newindex` and `rawset` type functions | closed, 2025-12-27 | **Nothing**: closed without merging |
 | [163](https://github.com/luau-lang/rfcs/pull/163) | [RFC] `buffer.slice` | closed, 2026-01-03 | **Nothing**: closed without merging |
 | [164](https://github.com/luau-lang/rfcs/pull/164) | [RFC] `buffer.freeze` | closed, 2026-01-03 | **Nothing**: closed without merging |
-| [165](https://github.com/luau-lang/rfcs/pull/165) | [RFC] Amend Global Type Functions to Accomodate Read & Write Keys | open, 2025-12-27 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [166](https://github.com/luau-lang/rfcs/pull/166) | Const Keyword for Local Declarations | merged, 2026-02-24 | **Merged**: as `const-keyword.md`; `const` compiles to the same bytecode as a local nothing reassigns (luau.md), and Rivet already writes a constant's value where it is read (`-O1`). Parses on Roblox (checked 2026-12-14) |
+| [165](https://github.com/luau-lang/rfcs/pull/165) | [RFC] Amend Global Type Functions to Accomodate Read & Write Keys | open, 2025-12-27 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [166](https://github.com/luau-lang/rfcs/pull/166) | Const Keyword for Local Declarations | merged, 2026-02-24 | **Merged**: as `const-keyword.md`; `const` compiles to the same bytecode as a local nothing reassigns (luau.md), and Anvil already writes a constant's value where it is read (`-O1`). Parses on Roblox (checked 2026-12-14) |
 | [167](https://github.com/luau-lang/rfcs/pull/167) | Syntax editions | closed, 2026-09-19 | **Nothing**: closed; editions would have let Luau add keywords without breaking code |
-| [168](https://github.com/luau-lang/rfcs/pull/168) | RFC: Precise lint silencing | open, 2026-01-23 | **Nothing now**: open; finer than the `--!nolint` the Start-now task puts on Rivet's output |
+| [168](https://github.com/luau-lang/rfcs/pull/168) | RFC: Precise lint silencing | open, 2026-01-23 | **Nothing now**: open; finer than the `--!nolint` the Start-now task puts on Anvil's output |
 | [169](https://github.com/luau-lang/rfcs/pull/169) | RFC: Math constants | merged, 2026-02-11 | **Merged**: as `math-constants.md`; see its RFC line |
-| [170](https://github.com/luau-lang/rfcs/pull/170) | RFC: Interpolated string function calls | open, 2026-01-29 | **Nothing now**: open; new Luau syntax for people writing Luau; if it lands as a full keyword, the luau-soft-words case catches a clash with Rivet's names |
-| [171](https://github.com/luau-lang/rfcs/pull/171) | Add optional chaining to Luau | closed, 2026-03-05 | **Nothing**: closed on 2026-03-05; Luau declined `?.` again, and Rivet has its own (game 9) |
+| [170](https://github.com/luau-lang/rfcs/pull/170) | RFC: Interpolated string function calls | open, 2026-01-29 | **Nothing now**: open; new Luau syntax for people writing Luau; if it lands as a full keyword, the luau-soft-words case catches a clash with Anvil's names |
+| [171](https://github.com/luau-lang/rfcs/pull/171) | Add optional chaining to Luau | closed, 2026-03-05 | **Nothing**: closed on 2026-03-05; Luau declined `?.` again, and Anvil has its own (game 9) |
 | [172](https://github.com/luau-lang/rfcs/pull/172) | RFC: Distinct Types | closed, 2026-02-09 | **Nothing**: closed without merging |
-| [173](https://github.com/luau-lang/rfcs/pull/173) | RFC: Unique types | open, 2026-02-09 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [174](https://github.com/luau-lang/rfcs/pull/174) | Amend 64-bit Integer RFC | closed, 2026-02-13 | **Adds pain 7, in the end**: the 64-bit integer type was accepted, built behind flags and withdrawn on 2026-11-20; Rivet's `int` is a float its checker keeps whole |
-| [175](https://github.com/luau-lang/rfcs/pull/175) | RFC: Basic and Unambiguous Integer Operators | closed, 2026-02-13 | **Adds pain 7, in the end**: the 64-bit integer type was accepted, built behind flags and withdrawn on 2026-11-20; Rivet's `int` is a float its checker keeps whole |
+| [173](https://github.com/luau-lang/rfcs/pull/173) | RFC: Unique types | open, 2026-02-09 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [174](https://github.com/luau-lang/rfcs/pull/174) | Amend 64-bit Integer RFC | closed, 2026-02-13 | **Adds pain 7, in the end**: the 64-bit integer type was accepted, built behind flags and withdrawn on 2026-11-20; Anvil's `int` is a float its checker keeps whole |
+| [175](https://github.com/luau-lang/rfcs/pull/175) | RFC: Basic and Unambiguous Integer Operators | closed, 2026-02-13 | **Adds pain 7, in the end**: the 64-bit integer type was accepted, built behind flags and withdrawn on 2026-11-20; Anvil's `int` is a float its checker keeps whole |
 | [176](https://github.com/luau-lang/rfcs/pull/176) | Extend design/drawbacks/alternatives in integer type proposal | merged, 2026-02-16 | **Merged**: an edit to `type-long-integer.md`, withdrawn later |
-| [177](https://github.com/luau-lang/rfcs/pull/177) | Type only imports for Luau | open, 2026-02-17 | **Nothing now**: open; a Rivet game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
+| [177](https://github.com/luau-lang/rfcs/pull/177) | Type only imports for Luau | open, 2026-02-17 | **Nothing now**: open; an Anvil game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
 | [178](https://github.com/luau-lang/rfcs/pull/178) | Built-in Object Validation with Type Functions | closed, 2026-02-23 | **Nothing**: closed without merging |
 | [179](https://github.com/luau-lang/rfcs/pull/179) | Mutable before return Export-by-Value Semantics | merged, 2026-04-27 | **Merged**: an edit to `export-keyword.md` |
 | [180](https://github.com/luau-lang/rfcs/pull/180) | RFC: Add vector.sqrmagnitude function | closed, 2026-12-06 | **Nothing**: closed on 2026-12-06 (luau-coming.md listed it open; corrected) |
@@ -3350,108 +3350,108 @@ Every RFC file ever merged, in the order it was added. A removed file links nowh
 | [184](https://github.com/luau-lang/rfcs/pull/184) | Revert "Introduction of 'const' keyword" | closed, 2026-03-30 | **Nothing**: closed; `const` stayed |
 | [185](https://github.com/luau-lang/rfcs/pull/185) | RFC: Table Comprehension | closed, 2026-07-22 | **Nothing**: closed without merging |
 | [187](https://github.com/luau-lang/rfcs/pull/187) | RFC: function `coroutine.finally(thread, callback)` | merged, 2026-10-16 | **Merged**: as `function-coroutine-finally.md`; see its RFC line |
-| [188](https://github.com/luau-lang/rfcs/pull/188) | Signed and Unsigned Integer Subtype Refinements | closed, 2026-04-04 | **Adds pain 7, in the end**: the 64-bit integer type was accepted, built behind flags and withdrawn on 2026-11-20; Rivet's `int` is a float its checker keeps whole |
-| [189](https://github.com/luau-lang/rfcs/pull/189) | Signed and Unsigned Integer Subtype Refinements | closed, 2026-07-17 | **Adds pain 7, in the end**: the 64-bit integer type was accepted, built behind flags and withdrawn on 2026-11-20; Rivet's `int` is a float its checker keeps whole |
-| [190](https://github.com/luau-lang/rfcs/pull/190) | RFC: Allow negation types on non-testables | open, 2026-04-06 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
+| [188](https://github.com/luau-lang/rfcs/pull/188) | Signed and Unsigned Integer Subtype Refinements | closed, 2026-04-04 | **Adds pain 7, in the end**: the 64-bit integer type was accepted, built behind flags and withdrawn on 2026-11-20; Anvil's `int` is a float its checker keeps whole |
+| [189](https://github.com/luau-lang/rfcs/pull/189) | Signed and Unsigned Integer Subtype Refinements | closed, 2026-07-17 | **Adds pain 7, in the end**: the 64-bit integer type was accepted, built behind flags and withdrawn on 2026-11-20; Anvil's `int` is a float its checker keeps whole |
+| [190](https://github.com/luau-lang/rfcs/pull/190) | RFC: Allow negation types on non-testables | open, 2026-04-06 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
 | [191](https://github.com/luau-lang/rfcs/pull/191) | Classes!! | merged, 2026-04-27 | **Merged**: as `syntax-classes.md`; see its RFC line |
-| [192](https://github.com/luau-lang/rfcs/pull/192) | const new bindings for loops and function parameters | open, 2026-04-06 | **Nothing now**: open; `const` compiles to the same bytecode as a local nothing reassigns (luau.md), and Rivet already writes a constant's value where it is read (`-O1`). Parses on Roblox (checked 2026-12-14) |
+| [192](https://github.com/luau-lang/rfcs/pull/192) | const new bindings for loops and function parameters | open, 2026-04-06 | **Nothing now**: open; `const` compiles to the same bytecode as a local nothing reassigns (luau.md), and Anvil already writes a constant's value where it is read (`-O1`). Parses on Roblox (checked 2026-12-14) |
 | [193](https://github.com/luau-lang/rfcs/pull/193) | We will not be implementing shared self types. | merged, 2026-10-13 | **Merged**: withdraws `shared-self-types.md` |
 | [194](https://github.com/luau-lang/rfcs/pull/194) | [CLOSED] | closed, 2026-04-10 | **Nothing**: closed; about the RFC process |
-| [195](https://github.com/luau-lang/rfcs/pull/195) | RFC: Struct-buffer sugar | closed, 2026-10-26 | **Nothing**: closed; packing into buffers is pain 13, which Rivet answers in its own networking work |
-| [196](https://github.com/luau-lang/rfcs/pull/196) | Parameter names in types.newfunction | open, 2026-04-12 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [197](https://github.com/luau-lang/rfcs/pull/197) | Add RFC: match expression syntax | open, 2026-04-17 | **Nothing now**: open; `match`, which Rivet already has (pain 4); a new keyword would be caught by luau-soft-words |
-| [198](https://github.com/luau-lang/rfcs/pull/198) | Add `buffer.readvectorf32x2/3/4` and `buffer.writevectorf32x2/3/4` methods | open, 2026-04-30 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Rivet's output should call it |
-| [199](https://github.com/luau-lang/rfcs/pull/199) | Add `globaldefinitions` to `.config.luau` for Luau embedders | open, 2026-05-05 | **Nothing now**: open; a Rivet game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
-| [200](https://github.com/luau-lang/rfcs/pull/200) | nominal interface inheritance | closed, 2026-05-08 | **Nothing**: closed; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
+| [195](https://github.com/luau-lang/rfcs/pull/195) | RFC: Struct-buffer sugar | closed, 2026-10-26 | **Nothing**: closed; packing into buffers is pain 13, which Anvil answers in its own networking work |
+| [196](https://github.com/luau-lang/rfcs/pull/196) | Parameter names in types.newfunction | open, 2026-04-12 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [197](https://github.com/luau-lang/rfcs/pull/197) | Add RFC: match expression syntax | open, 2026-04-17 | **Nothing now**: open; `match`, which Anvil already has (pain 4); a new keyword would be caught by luau-soft-words |
+| [198](https://github.com/luau-lang/rfcs/pull/198) | Add `buffer.readvectorf32x2/3/4` and `buffer.writevectorf32x2/3/4` methods | open, 2026-04-30 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Anvil's output should call it |
+| [199](https://github.com/luau-lang/rfcs/pull/199) | Add `globaldefinitions` to `.config.luau` for Luau embedders | open, 2026-05-05 | **Nothing now**: open; an Anvil game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
+| [200](https://github.com/luau-lang/rfcs/pull/200) | nominal interface inheritance | closed, 2026-05-08 | **Nothing**: closed; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
 | [201](https://github.com/luau-lang/rfcs/pull/201) | RFC: Dedicated INC/DEC VM opcodes for optimized local mutation | closed, 2026-05-08 | **Nothing**: closed; increment opcodes would be speed, in luau-runtime.md |
 | [202](https://github.com/luau-lang/rfcs/pull/202) | Add 24-bit Integer Buffer Accessors (u24 / i24) | closed, 2026-05-11 | **Nothing**: closed without merging |
-| [203](https://github.com/luau-lang/rfcs/pull/203) | Integral number singletons | open, 2026-05-09 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [204](https://github.com/luau-lang/rfcs/pull/204) | Scout RFC: `is` keyword. | open, 2026-05-11 | **Nothing now**: open; Rivet already has `is` and can't name anything `is`, so no clash |
+| [203](https://github.com/luau-lang/rfcs/pull/203) | Integral number singletons | open, 2026-05-09 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [204](https://github.com/luau-lang/rfcs/pull/204) | Scout RFC: `is` keyword. | open, 2026-05-11 | **Nothing now**: open; Anvil already has `is` and can't name anything `is`, so no clash |
 | [205](https://github.com/luau-lang/rfcs/pull/205) | RFC: Support cyclic requires. | merged, 2026-06-02 | **Merged**: as `support-for-cyclic-requires.md`; see its RFC line |
-| [206](https://github.com/luau-lang/rfcs/pull/206) | RFC: Name support for all Type Pack annotations | open, 2026-05-11 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
+| [206](https://github.com/luau-lang/rfcs/pull/206) | RFC: Name support for all Type Pack annotations | open, 2026-05-11 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
 | [207](https://github.com/luau-lang/rfcs/pull/207) | Generic Subtyping Constraints | closed, 2026-05-26 | **Nothing**: closed without merging |
-| [208](https://github.com/luau-lang/rfcs/pull/208) | Format Specification for String Interpolation | open, 2026-05-24 | **Nothing now**: open; new Luau syntax for people writing Luau; if it lands as a full keyword, the luau-soft-words case catches a clash with Rivet's names |
-| [209](https://github.com/luau-lang/rfcs/pull/209) | Implementation inheritance for classes | closed, 2026-08-13 | **Nothing**: closed; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| [210](https://github.com/luau-lang/rfcs/pull/210) | Class Constructors | closed, 2026-08-13 | **Nothing**: closed; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| [211](https://github.com/luau-lang/rfcs/pull/211) | Type Pack Aliases | open, 2026-06-17 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [212](https://github.com/luau-lang/rfcs/pull/212) | Allow `.config.luau` to require other `.config.luau`s | open, 2026-06-21 | **Nothing now**: open; a Rivet game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
+| [208](https://github.com/luau-lang/rfcs/pull/208) | Format Specification for String Interpolation | open, 2026-05-24 | **Nothing now**: open; new Luau syntax for people writing Luau; if it lands as a full keyword, the luau-soft-words case catches a clash with Anvil's names |
+| [209](https://github.com/luau-lang/rfcs/pull/209) | Implementation inheritance for classes | closed, 2026-08-13 | **Nothing**: closed; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| [210](https://github.com/luau-lang/rfcs/pull/210) | Class Constructors | closed, 2026-08-13 | **Nothing**: closed; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| [211](https://github.com/luau-lang/rfcs/pull/211) | Type Pack Aliases | open, 2026-06-17 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [212](https://github.com/luau-lang/rfcs/pull/212) | Allow `.config.luau` to require other `.config.luau`s | open, 2026-06-21 | **Nothing now**: open; an Anvil game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
 | [213](https://github.com/luau-lang/rfcs/pull/213) | RFC: Vector constructor syntax | closed, 2026-07-08 | **Nothing**: closed without merging |
-| [214](https://github.com/luau-lang/rfcs/pull/214) | Granular Imports | open, 2026-06-25 | **Nothing now**: open; a Rivet game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
+| [214](https://github.com/luau-lang/rfcs/pull/214) | Granular Imports | open, 2026-06-25 | **Nothing now**: open; an Anvil game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
 | [215](https://github.com/luau-lang/rfcs/pull/215) | Reserve `@self` require alias to prevent user-defined overrides | merged, 2026-07-17 | **Merged**: an edit to `abstract-module-paths-and-init-dot-luau.md`: `@self` is reserved |
 | [216](https://github.com/luau-lang/rfcs/pull/216) | Alternative Class Syntax & Semantics | open, 2026-07-05 | **Nothing yet**: open; classes run only behind debug flags; if they ship they ease pain 5 for Luau writers |
-| [217](https://github.com/luau-lang/rfcs/pull/217) | Interpolated String Singleton Types | open, 2026-07-06 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [218](https://github.com/luau-lang/rfcs/pull/218) | type syntax subtype matching (draft) | open, 2026-07-06 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
+| [217](https://github.com/luau-lang/rfcs/pull/217) | Interpolated String Singleton Types | open, 2026-07-06 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [218](https://github.com/luau-lang/rfcs/pull/218) | type syntax subtype matching (draft) | open, 2026-07-06 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
 | [219](https://github.com/luau-lang/rfcs/pull/219) | Add labeled break and continue statements | open, 2026-07-07 | **Nothing now**: open; labelled `break` and `continue` (luau PR 115 tried in 2021); a new keyword would be caught by luau-soft-words |
-| [220](https://github.com/luau-lang/rfcs/pull/220) | Create syntax-nullish-coalescing-assignment.md | open, 2026-07-08 | **Nothing now**: open; Rivet has `??` already |
+| [220](https://github.com/luau-lang/rfcs/pull/220) | Create syntax-nullish-coalescing-assignment.md | open, 2026-07-08 | **Nothing now**: open; Anvil has `??` already |
 | [221](https://github.com/luau-lang/rfcs/pull/221) | Add RFC for default parameters and named arguments | closed, 2026-07-09 | **Nothing**: closed without merging |
-| [222](https://github.com/luau-lang/rfcs/pull/222) | RFC: Buffer and string slice syntax | open, 2026-07-10 | **Nothing now**: open; new Luau syntax for people writing Luau; if it lands as a full keyword, the luau-soft-words case catches a clash with Rivet's names |
-| [223](https://github.com/luau-lang/rfcs/pull/223) | Local Table Destructuring | open, 2026-07-11 | **Nothing now**: open; Rivet plans `let (x, y) = pair` (language.md) |
-| [224](https://github.com/luau-lang/rfcs/pull/224) | built-in type aliases for truthy & falsy | open, 2026-07-12 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [225](https://github.com/luau-lang/rfcs/pull/225) | Document new math.sum function design | open, 2026-07-12 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Rivet's output should call it |
-| [226](https://github.com/luau-lang/rfcs/pull/226) | new function math.avg | open, 2026-07-12 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Rivet's output should call it |
-| [227](https://github.com/luau-lang/rfcs/pull/227) | Source string offsets for buffer functions | open, 2026-07-13 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Rivet's output should call it |
+| [222](https://github.com/luau-lang/rfcs/pull/222) | RFC: Buffer and string slice syntax | open, 2026-07-10 | **Nothing now**: open; new Luau syntax for people writing Luau; if it lands as a full keyword, the luau-soft-words case catches a clash with Anvil's names |
+| [223](https://github.com/luau-lang/rfcs/pull/223) | Local Table Destructuring | open, 2026-07-11 | **Nothing now**: open; Anvil plans `let (x, y) = pair` (language.md) |
+| [224](https://github.com/luau-lang/rfcs/pull/224) | built-in type aliases for truthy & falsy | open, 2026-07-12 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [225](https://github.com/luau-lang/rfcs/pull/225) | Document new math.sum function design | open, 2026-07-12 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Anvil's output should call it |
+| [226](https://github.com/luau-lang/rfcs/pull/226) | new function math.avg | open, 2026-07-12 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Anvil's output should call it |
+| [227](https://github.com/luau-lang/rfcs/pull/227) | Source string offsets for buffer functions | open, 2026-07-13 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Anvil's output should call it |
 | [228](https://github.com/luau-lang/rfcs/pull/228) | Error handling support for user-defined type functions | merged, 2026-08-03 | **Merged**: an edit to `user-defined-type-functions.md`; see its RFC line |
-| [229](https://github.com/luau-lang/rfcs/pull/229) | Classes | closed, 2026-08-13 | **Nothing**: closed; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| [230](https://github.com/luau-lang/rfcs/pull/230) | Class inheritance | closed, 2026-08-13 | **Nothing**: closed; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
+| [229](https://github.com/luau-lang/rfcs/pull/229) | Classes | closed, 2026-08-13 | **Nothing**: closed; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| [230](https://github.com/luau-lang/rfcs/pull/230) | Class inheritance | closed, 2026-08-13 | **Nothing**: closed; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
 | [231](https://github.com/luau-lang/rfcs/pull/231) | Implementation statuses | merged, 2026-09-19 | **Merged**: an edit to `const-keyword.md`, `math-constants.md`, `method-type-issubtypeof.md`, `udtf-is-extern.md`; see its RFC line |
-| [232](https://github.com/luau-lang/rfcs/pull/232) | Enums | open, 2026-07-18 | **Nothing now**: open; Rivet already has enums with data (pain 4); a full `enum` keyword would be caught by luau-soft-words |
+| [232](https://github.com/luau-lang/rfcs/pull/232) | Enums | open, 2026-07-18 | **Nothing now**: open; Anvil already has enums with data (pain 4); a full `enum` keyword would be caught by luau-soft-words |
 | [233](https://github.com/luau-lang/rfcs/pull/233) | RFC: buffer.pack*/buffer.unpack* | open, 2026-07-18 | **Nothing now**: open; batched buffer reads ease pain 13 for Luau writers; speed in luau-runtime.md if it lands |
-| [234](https://github.com/luau-lang/rfcs/pull/234) | buffer.compare | open, 2026-07-24 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Rivet's output should call it |
-| [235](https://github.com/luau-lang/rfcs/pull/235) | Amend Proposed Classes | closed, 2026-08-17 | **Nothing**: closed; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| [236](https://github.com/luau-lang/rfcs/pull/236) | table.swapremove | open, 2026-07-29 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Rivet's output should call it |
-| [237](https://github.com/luau-lang/rfcs/pull/237) | Update cyclic requires RFC | open, 2026-08-03 | **Nothing now**: open; a Rivet game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
+| [234](https://github.com/luau-lang/rfcs/pull/234) | buffer.compare | open, 2026-07-24 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Anvil's output should call it |
+| [235](https://github.com/luau-lang/rfcs/pull/235) | Amend Proposed Classes | closed, 2026-08-17 | **Nothing**: closed; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| [236](https://github.com/luau-lang/rfcs/pull/236) | table.swapremove | open, 2026-07-29 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Anvil's output should call it |
+| [237](https://github.com/luau-lang/rfcs/pull/237) | Update cyclic requires RFC | open, 2026-08-03 | **Nothing now**: open; an Anvil game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
 | [238](https://github.com/luau-lang/rfcs/pull/238) | Conditional bindings (`if local` and `while local`) | merged, 2026-12-04 | **Merged**: as `syntax-conditional-bindings.md`; see its RFC line |
-| [239](https://github.com/luau-lang/rfcs/pull/239) | `@nolint` syntax attribute | open, 2026-08-09 | **Nothing now**: open; finer than the `--!nolint` the Start-now task puts on Rivet's output |
-| [240](https://github.com/luau-lang/rfcs/pull/240) | RFC: Class Constructor Modifier | closed, 2026-09-08 | **Nothing**: closed; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| [241](https://github.com/luau-lang/rfcs/pull/241) | RFC for private class fields | closed, 2026-08-19 | **Nothing**: closed; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
+| [239](https://github.com/luau-lang/rfcs/pull/239) | `@nolint` syntax attribute | open, 2026-08-09 | **Nothing now**: open; finer than the `--!nolint` the Start-now task puts on Anvil's output |
+| [240](https://github.com/luau-lang/rfcs/pull/240) | RFC: Class Constructor Modifier | closed, 2026-09-08 | **Nothing**: closed; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| [241](https://github.com/luau-lang/rfcs/pull/241) | RFC for private class fields | closed, 2026-08-19 | **Nothing**: closed; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
 | [242](https://github.com/luau-lang/rfcs/pull/242) | Classes mega-RFC | open, 2026-08-13 | **Nothing yet**: open; classes run only behind debug flags; if they ship they ease pain 5 for Luau writers |
 | [243](https://github.com/luau-lang/rfcs/pull/243) | [meta] Add a `Prior Art` section to the RFC template | merged, 2026-08-31 | **Nothing**: the RFC process |
-| [244](https://github.com/luau-lang/rfcs/pull/244) | Tweak __eq rule in the face of inheritance | merged, 2026-08-17 | **Merged**: an edit to the classes RFC; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
+| [244](https://github.com/luau-lang/rfcs/pull/244) | Tweak __eq rule in the face of inheritance | merged, 2026-08-17 | **Merged**: an edit to the classes RFC; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
 | [245](https://github.com/luau-lang/rfcs/pull/245) | Typed Positional Table Properties | closed, 2026-08-26 | **Nothing**: closed without merging |
-| [246](https://github.com/luau-lang/rfcs/pull/246) | Forbid overriding comparison metamethods | merged, 2026-08-21 | **Merged**: an edit to the classes RFC; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| [247](https://github.com/luau-lang/rfcs/pull/247) | Private class fields | merged, 2026-09-04 | **Merged**: an edit to the classes RFC; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| [248](https://github.com/luau-lang/rfcs/pull/248) | Expose Built-in Type Functions to User-Defined Type Functions | open, 2026-08-23 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [249](https://github.com/luau-lang/rfcs/pull/249) | table.discard & linter improvements for table.remove | open, 2026-08-23 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Rivet's output should call it |
+| [246](https://github.com/luau-lang/rfcs/pull/246) | Forbid overriding comparison metamethods | merged, 2026-08-21 | **Merged**: an edit to the classes RFC; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| [247](https://github.com/luau-lang/rfcs/pull/247) | Private class fields | merged, 2026-09-04 | **Merged**: an edit to the classes RFC; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| [248](https://github.com/luau-lang/rfcs/pull/248) | Expose Built-in Type Functions to User-Defined Type Functions | open, 2026-08-23 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [249](https://github.com/luau-lang/rfcs/pull/249) | table.discard & linter improvements for table.remove | open, 2026-08-23 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Anvil's output should call it |
 | [250](https://github.com/luau-lang/rfcs/pull/250) | Stack library | closed, 2026-09-13 | **Nothing**: closed without merging |
 | [251](https://github.com/luau-lang/rfcs/pull/251) | Add support for generic functions to transfer singletons directly | closed, 2026-10-08 | **Nothing**: closed without merging |
-| [252](https://github.com/luau-lang/rfcs/pull/252) | Move back to call syntax for class constructors | merged, 2026-09-28 | **Merged**: an edit to the classes RFC; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| [253](https://github.com/luau-lang/rfcs/pull/253) | Vector library axis constants | open, 2026-09-10 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Rivet's output should call it |
-| [254](https://github.com/luau-lang/rfcs/pull/254) | RFC: `vector.project` | open, 2026-09-10 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Rivet's output should call it |
-| [255](https://github.com/luau-lang/rfcs/pull/255) | Propose match syntax | open, 2026-09-15 | **Nothing now**: open; `match`, which Rivet already has (pain 4); a new keyword would be caught by luau-soft-words |
-| [256](https://github.com/luau-lang/rfcs/pull/256) | Control-flow analysis for never-returning functions | open, 2026-09-18 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
+| [252](https://github.com/luau-lang/rfcs/pull/252) | Move back to call syntax for class constructors | merged, 2026-09-28 | **Merged**: an edit to the classes RFC; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| [253](https://github.com/luau-lang/rfcs/pull/253) | Vector library axis constants | open, 2026-09-10 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Anvil's output should call it |
+| [254](https://github.com/luau-lang/rfcs/pull/254) | RFC: `vector.project` | open, 2026-09-10 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Anvil's output should call it |
+| [255](https://github.com/luau-lang/rfcs/pull/255) | Propose match syntax | open, 2026-09-15 | **Nothing now**: open; `match`, which Anvil already has (pain 4); a new keyword would be caught by luau-soft-words |
+| [256](https://github.com/luau-lang/rfcs/pull/256) | Control-flow analysis for never-returning functions | open, 2026-09-18 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
 | [257](https://github.com/luau-lang/rfcs/pull/257) | Require top-level annotations in strict mode | closed, 2026-10-09 | **Nothing**: closed without merging |
-| [258](https://github.com/luau-lang/rfcs/pull/258) | Import Syntax | open, 2026-09-25 | **Nothing now**: open; `import`, checked as a plain name in luau-soft-words; a Rivet game requires nothing |
-| [259](https://github.com/luau-lang/rfcs/pull/259) | Classes: remove hoisting, adopt function-like semantics | merged, 2026-10-23 | **Merged**: an edit to the classes RFC; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
-| [260](https://github.com/luau-lang/rfcs/pull/260) | Destructuring Syntax | open, 2026-09-25 | **Nothing now**: open; Rivet plans `let (x, y) = pair` (language.md) |
+| [258](https://github.com/luau-lang/rfcs/pull/258) | Import Syntax | open, 2026-09-25 | **Nothing now**: open; `import`, checked as a plain name in luau-soft-words; an Anvil game requires nothing |
+| [259](https://github.com/luau-lang/rfcs/pull/259) | Classes: remove hoisting, adopt function-like semantics | merged, 2026-10-23 | **Merged**: an edit to the classes RFC; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
+| [260](https://github.com/luau-lang/rfcs/pull/260) | Destructuring Syntax | open, 2026-09-25 | **Nothing now**: open; Anvil plans `let (x, y) = pair` (language.md) |
 | [261](https://github.com/luau-lang/rfcs/pull/261) | Forbid conflicting table indexers and named properties. | closed, 2026-10-09 | **Nothing**: closed without merging |
-| [262](https://github.com/luau-lang/rfcs/pull/262) | unfreeze cloned table types | open, 2026-10-14 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
+| [262](https://github.com/luau-lang/rfcs/pull/262) | unfreeze cloned table types | open, 2026-10-14 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
 | [263](https://github.com/luau-lang/rfcs/pull/263) | Update README with some useful rfc design principles. | merged, 2026-10-15 | **Nothing**: the RFC process |
-| [264](https://github.com/luau-lang/rfcs/pull/264) | RFC: Decimal type | open, 2026-10-18 | **Nothing now**: open; a base-10 number type would ease pain 7 for money; Rivet's `int` already keeps whole numbers exact |
+| [264](https://github.com/luau-lang/rfcs/pull/264) | RFC: Decimal type | open, 2026-10-18 | **Nothing now**: open; a base-10 number type would ease pain 7 for money; Anvil's `int` already keeps whole numbers exact |
 | [265](https://github.com/luau-lang/rfcs/pull/265) | Machine generated module hierarchy configuration | closed, 2026-10-30 | **Nothing**: closed without merging |
-| [266](https://github.com/luau-lang/rfcs/pull/266) | Explicit and inferred generic constraints for functions | open, 2026-10-22 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [267](https://github.com/luau-lang/rfcs/pull/267) | Add to inheritance alternatives | merged, 2026-12-01 | **Merged**: an edit to the classes RFC; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Rivet's structs faster (luau-runtime.md weighs speed) |
+| [266](https://github.com/luau-lang/rfcs/pull/266) | Explicit and inferred generic constraints for functions | open, 2026-10-22 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [267](https://github.com/luau-lang/rfcs/pull/267) | Add to inheritance alternatives | merged, 2026-12-01 | **Merged**: an edit to the classes RFC; classes run only behind debug flags, not on Roblox; if they ship they ease pain 5 for Luau writers, and their fixed layout may make Anvil's structs faster (luau-runtime.md weighs speed) |
 | [268](https://github.com/luau-lang/rfcs/pull/268) | Support mounting modules via configuration | closed, 2026-10-30 | **Nothing**: closed without merging |
 | [269](https://github.com/luau-lang/rfcs/pull/269) | RFC: We will not be adding a 64-bit Integer Type | merged, 2026-11-20 | **Merged**: withdraws the 64-bit integer type: adds pain 7, in the end |
-| [270](https://github.com/luau-lang/rfcs/pull/270) | RFC: Resolve extern types by name in type functions | open, 2026-10-30 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
+| [270](https://github.com/luau-lang/rfcs/pull/270) | RFC: Resolve extern types by name in type functions | open, 2026-10-30 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
 | [271](https://github.com/luau-lang/rfcs/pull/271) | Add documentation for Luau labels and goto statements | open, 2026-11-02 | **Nothing now**: open; `goto` is checked as a plain name in luau-soft-words |
 | [272](https://github.com/luau-lang/rfcs/pull/272) | Propose default parameter initialization syntax | closed, 2026-11-04 | **Nothing**: closed without merging |
 | [273](https://github.com/luau-lang/rfcs/pull/273) | Add missing parenthesis | open, 2026-11-04 | **Nothing**: open; a typo fix in the 2021 `_VERSION` RFC (luau-coming.md read it as a proposal; corrected) |
-| [274](https://github.com/luau-lang/rfcs/pull/274) | Implement `table.shuffle()` function to the `table` library. | open, 2026-11-04 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Rivet's output should call it |
+| [274](https://github.com/luau-lang/rfcs/pull/274) | Implement `table.shuffle()` function to the `table` library. | open, 2026-11-04 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Anvil's output should call it |
 | [275](https://github.com/luau-lang/rfcs/pull/275) | try catch | open, 2026-11-05 | **Nothing now**: open; `try` and `catch` are checked as plain names in luau-soft-words |
-| [276](https://github.com/luau-lang/rfcs/pull/276) | Do Not Implement JSX | merged, 2026-11-25 | **Merged**: as `do-not-implement-jsx.md`: keeps pain 40 Rivet's |
-| [277](https://github.com/luau-lang/rfcs/pull/277) | Make Function Declarations Const by Default | open, 2026-11-09 | **Nothing now**: open; Rivet never assigns to a function statement's name again (checked over every case and example), so const functions wouldn't break its output |
-| [278](https://github.com/luau-lang/rfcs/pull/278) | rawtostring | open, 2026-11-11 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Rivet's output should call it |
+| [276](https://github.com/luau-lang/rfcs/pull/276) | Do Not Implement JSX | merged, 2026-11-25 | **Merged**: as `do-not-implement-jsx.md`: keeps pain 40 Anvil's |
+| [277](https://github.com/luau-lang/rfcs/pull/277) | Make Function Declarations Const by Default | open, 2026-11-09 | **Nothing now**: open; Anvil never assigns to a function statement's name again (checked over every case and example), so const functions wouldn't break its output |
+| [278](https://github.com/luau-lang/rfcs/pull/278) | rawtostring | open, 2026-11-11 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Anvil's output should call it |
 | [279](https://github.com/luau-lang/rfcs/pull/279) | Runtime user-defined tags (metafield __utype) | closed, 2026-11-29 | **Nothing**: closed without merging |
 | [280](https://github.com/luau-lang/rfcs/pull/280) | Luau Table file format | closed, 2026-11-23 | **Nothing**: closed without merging |
 | [281](https://github.com/luau-lang/rfcs/pull/281) | Mounts v2 | closed, 2026-11-23 | **Nothing**: closed without merging |
-| [282](https://github.com/luau-lang/rfcs/pull/282) | Export blocks | open, 2026-11-13 | **Nothing now**: open; a Rivet game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
+| [282](https://github.com/luau-lang/rfcs/pull/282) | Export blocks | open, 2026-11-13 | **Nothing now**: open; an Anvil game is one module per side and requires nothing; step 10 (packages) reads whatever lands |
 | [283](https://github.com/luau-lang/rfcs/pull/283) | Short statement blocks | closed, 2026-11-14 | **Nothing**: closed without merging |
-| [284](https://github.com/luau-lang/rfcs/pull/284) | Amend User-Defined Type Functions to include all primitive types as properties on the types library | open, 2026-11-15 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [285](https://github.com/luau-lang/rfcs/pull/285) | Comparison Chaining | open, 2026-11-17 | **Nothing now**: open; chained `<` today compares a boolean with a number and fails, and Rivet never writes one |
-| [286](https://github.com/luau-lang/rfcs/pull/286) | Support for buffer type states | open, 2026-11-21 | **Nothing now**: open; a form of Luau's type language, which Rivet's output doesn't use; step 10 reads it in packages if it lands |
-| [287](https://github.com/luau-lang/rfcs/pull/287) | Add table.isempty() to the standard library | open, 2026-11-22 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Rivet's output should call it |
+| [284](https://github.com/luau-lang/rfcs/pull/284) | Amend User-Defined Type Functions to include all primitive types as properties on the types library | open, 2026-11-15 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [285](https://github.com/luau-lang/rfcs/pull/285) | Comparison Chaining | open, 2026-11-17 | **Nothing now**: open; chained `<` today compares a boolean with a number and fails, and Anvil never writes one |
+| [286](https://github.com/luau-lang/rfcs/pull/286) | Support for buffer type states | open, 2026-11-21 | **Nothing now**: open; a form of Luau's type language, which Anvil's output doesn't use; step 10 reads it in packages if it lands |
+| [287](https://github.com/luau-lang/rfcs/pull/287) | Add table.isempty() to the standard library | open, 2026-11-22 | **Nothing now**: open; a library function; if it lands, luau-runtime.md judges whether Anvil's output should call it |
 | [288](https://github.com/luau-lang/rfcs/pull/288) | Update RFC process to be more structured | merged, 2026-12-04 | **Nothing**: the RFC process |
-| [289](https://github.com/luau-lang/rfcs/pull/289) | Grouped Variable Assignment | open, 2026-12-05 | **Nothing now**: open; new Luau syntax for people writing Luau; if it lands as a full keyword, the luau-soft-words case catches a clash with Rivet's names |
+| [289](https://github.com/luau-lang/rfcs/pull/289) | Grouped Variable Assignment | open, 2026-12-05 | **Nothing now**: open; new Luau syntax for people writing Luau; if it lands as a full keyword, the luau-soft-words case catches a clash with Anvil's names |
 | [290](https://github.com/luau-lang/rfcs/pull/290) | @override | open, 2026-12-07 | **Nothing yet**: open; classes run only behind debug flags; if they ship they ease pain 5 for Luau writers |
 | [291](https://github.com/luau-lang/rfcs/pull/291) | [meta] Add Github Action workflow for automatically labeling RFCs as `(1) Proposal` | merged, 2026-12-07 | **Nothing**: the RFC process |
 | [292](https://github.com/luau-lang/rfcs/pull/292) | Add RFC for import syntax | closed, 2026-12-09 | **Nothing**: closed on 2026-12-09 (luau-coming.md listed it open; corrected); `import` is checked as a plain name in luau-soft-words |
@@ -3461,7 +3461,7 @@ PR 186 has a branch in the repository (`syntax-type-export-barrel`, last commit 
 
 ## RFC pull requests, luau-lang/luau, before the RFC repository
 
-| PR | Title | State, date | For Rivet |
+| PR | Title | State, date | For Anvil |
 |---|---|---|---|
 | [1037](https://github.com/luau-lang/luau/pull/1037) | RFC for new non-strict mode | merged, 2023-10-09 | **Merged**: as `new-nonstrict.md`: Start now (its RFC line) |
 | [1013](https://github.com/luau-lang/luau/pull/1013) | RFC: Import syntax | closed, 2023-10-30 | **Nothing**: import syntax, closed when RFCs moved to luau-lang/rfcs |
@@ -3476,26 +3476,26 @@ PR 186 has a branch in the repository (`syntax-type-export-barrel`, last commit 
 | [832](https://github.com/luau-lang/luau/pull/832) | RFC: Floor division operator | merged, 2023-03-20 | **Merged**: as `syntax-floor-division-operator.md` |
 | [824](https://github.com/luau-lang/luau/pull/824) | RFC: Attributes | closed, 2023-10-30 | **Nothing**: attributes, closed here and accepted later in luau-lang/rfcs (PR 10) |
 | [807](https://github.com/luau-lang/luau/pull/807) | RFC - Annotations | closed, 2023-10-30 | **Nothing**: annotations, closed |
-| [799](https://github.com/luau-lang/luau/pull/799) | RFC: Support table as argument to newproxy | closed, 2023-10-30 | **Nothing**: a table argument to `newproxy`, closed; Roblox has no `newproxy` with arguments that Rivet uses |
+| [799](https://github.com/luau-lang/luau/pull/799) | RFC: Support table as argument to newproxy | closed, 2023-10-30 | **Nothing**: a table argument to `newproxy`, closed; Roblox has no `newproxy` with arguments that Anvil uses |
 | [790](https://github.com/luau-lang/luau/pull/790) | RFC: Conditional Types | closed, 2023-10-30 | **Nothing**: conditional types, closed |
 | [760](https://github.com/luau-lang/luau/pull/760) | RFC: Generalized String Iteration | closed, 2023-10-30 | **Nothing**: iterating over strings, closed |
 | [739](https://github.com/luau-lang/luau/pull/739) | RFC: Built in buffer type and library | merged, 2023-10-19 | **Merged**: as `type-byte-buffer.md` |
 | [715](https://github.com/luau-lang/luau/pull/715) | RFC: Deprecate table.getn/foreach/foreachi | merged, 2023-02-14 | **Merged**: as `deprecate-table-getn-foreach.md` |
-| [648](https://github.com/luau-lang/luau/pull/648) | RFC: Prohibit interpolated strings in calls without parentheses | merged, 2022-08-25 | **Merged**: an edit to `syntax-string-interpolation.md`: no calls without parentheses; Rivet always writes them |
-| [642](https://github.com/luau-lang/luau/pull/642) | RFC: Explicit escape sequences in string interpolation | merged, 2022-08-23 | **Merged**: an edit to 'syntax-string-interpolation.md': escapes; Rivet escapes '{' and '' ' '' in the text it writes |
+| [648](https://github.com/luau-lang/luau/pull/648) | RFC: Prohibit interpolated strings in calls without parentheses | merged, 2022-08-25 | **Merged**: an edit to `syntax-string-interpolation.md`: no calls without parentheses; Anvil always writes them |
+| [642](https://github.com/luau-lang/luau/pull/642) | RFC: Explicit escape sequences in string interpolation | merged, 2022-08-23 | **Merged**: an edit to 'syntax-string-interpolation.md': escapes; Anvil escapes '{' and '' ' '' in the text it writes |
 | [641](https://github.com/luau-lang/luau/pull/641) | RFC: Expanded Subtyping for Generic Function Types | merged, 2022-09-19 | **Merged**: as `generic-function-subtyping.md` |
 | [629](https://github.com/luau-lang/luau/pull/629) | Create table-destructuring.md | closed, 2023-10-30 | **Nothing**: table destructuring, closed |
 | [624](https://github.com/luau-lang/luau/pull/624) | RFC: Exact Table Types | closed, 2023-10-30 | **Nothing**: exact table types, moved to luau-lang/rfcs (PR 11, closed 2026-10-28) |
 | [615](https://github.com/luau-lang/luau/pull/615) | RFC: Update rules on string interpolation | merged, 2022-07-28 | **Merged**: an edit to `syntax-string-interpolation.md` |
 | [589](https://github.com/luau-lang/luau/pull/589) | RFC: Disallow `name T` and `name(T)` in type annotations | merged, 2022-07-28 | **Merged**: as `disallow-proposals-leading-to-ambiguity-in-grammar.md` |
 | [536](https://github.com/luau-lang/luau/pull/536) | RFC: Support `__len` metamethod for tables and `rawlen` function | merged, 2022-06-28 | **Merged**: as `len-metamethod-rawlen.md` |
-| [501](https://github.com/luau-lang/luau/pull/501) | RFC: Do not implement safe navigation operator | merged, 2022-06-09 | **Merged**: withdraws `syntax-safe-navigation-operator.md`: Luau won't have `?.`; Rivet has its own (game 9) |
+| [501](https://github.com/luau-lang/luau/pull/501) | RFC: Do not implement safe navigation operator | merged, 2022-06-09 | **Merged**: withdraws `syntax-safe-navigation-operator.md`: Luau won't have `?.`; Anvil has its own (game 9) |
 | [478](https://github.com/luau-lang/luau/pull/478) | RFC: Type states. | closed, 2023-10-30 | **Nothing**: type states, closed |
 | [436](https://github.com/luau-lang/luau/pull/436) | RFC for shape types | closed, 2023-10-30 | **Nothing**: shape types, closed |
 | [434](https://github.com/luau-lang/luau/pull/434) | Add RFC for never and unknown types | merged, 2022-06-22 | **Merged**: as `never-and-unknown-types.md` |
 | [433](https://github.com/luau-lang/luau/pull/433) | Add RFC for Luau function and table types | closed, 2023-10-30 | **Nothing**: function and table types, closed |
 | [432](https://github.com/luau-lang/luau/pull/432) | Draft RFC on function overload resolution | closed, 2023-10-30 | **Nothing**: function overload resolution, closed |
-| [420](https://github.com/luau-lang/luau/pull/420) | RFC: Do not implement non-nil postfix `!` operator. | merged, 2022-03-24 | **Merged**: withdraws `syntax-nil-forgiving-operator.md`: Luau won't have postfix `!`; Rivet has its own (game 9) |
+| [420](https://github.com/luau-lang/luau/pull/420) | RFC: Do not implement non-nil postfix `!` operator. | merged, 2022-03-24 | **Merged**: withdraws `syntax-nil-forgiving-operator.md`: Luau won't have postfix `!`; Anvil has its own (game 9) |
 | [416](https://github.com/luau-lang/luau/pull/416) | RFC: type normalization | closed, 2023-10-30 | **Nothing**: type normalization, closed (built later inside the checker) |
 | [401](https://github.com/luau-lang/luau/pull/401) | RFC: Syntax to write the type of metatable for tables. | closed, 2023-10-30 | **Nothing**: a syntax for metatable types, closed |
 | [388](https://github.com/luau-lang/luau/pull/388) | RFC: Lower Bounds Calculation | merged, 2022-03-29 | **Merged**: as `lower-bounds-calculation.md` |
@@ -3513,7 +3513,7 @@ PR 186 has a branch in the repository (`syntax-type-export-barrel`, last commit 
 | [145](https://github.com/luau-lang/luau/pull/145) | RFC: Do not allow method call on string literals (without parentheses) | merged, 2021-11-12 | **Merged**: withdraws `syntax-method-call-on-string-literals.md` |
 | [142](https://github.com/luau-lang/luau/pull/142) | RFC: Safe navigation operator | merged, 2021-12-20 | **Merged**: as `syntax-safe-navigation-operator.md`, withdrawn by PR 501 |
 | [115](https://github.com/luau-lang/luau/pull/115) | RFC: Labeled break and continue syntax | closed, 2021-11-09 | **Nothing**: labelled `break` and `continue`, closed (proposed again in luau-lang/rfcs PR 219) |
-| [109](https://github.com/luau-lang/luau/pull/109) | RFC: Boolean comparison semantics & __ne / __ge / __gt | closed, 2021-11-09 | **Nothing**: `__ne`, `__ge` and `__gt`, closed; Rivet sets no comparison metamethods |
+| [109](https://github.com/luau-lang/luau/pull/109) | RFC: Boolean comparison semantics & __ne / __ge / __gt | closed, 2021-11-09 | **Nothing**: `__ne`, `__ge` and `__gt`, closed; Anvil sets no comparison metamethods |
 | [89](https://github.com/luau-lang/luau/pull/89) | RFC: bit32.countlz/countrz | merged, 2021-11-09 | **Merged**: as `function-bit32-countlz-countrz.md` |
 | [88](https://github.com/luau-lang/luau/pull/88) | RFC: coroutine.close | merged, 2021-11-17 | **Merged**: as `function-coroutine-close.md` |
 | [86](https://github.com/luau-lang/luau/pull/86) | RFC: Loosening the recursive type restriction | closed, 2023-10-30 | **Nothing**: loosening the recursive type restriction, moved to luau-lang/rfcs (PR 2; done by PR 92) |
@@ -3528,7 +3528,7 @@ PR 186 has a branch in the repository (`syntax-type-export-barrel`, last commit 
 | [61](https://github.com/luau-lang/luau/pull/61) | RFC: Default type alias type parameters | merged, 2021-08-20 | **Merged**: as `syntax-default-type-alias-type-parameters.md` |
 | [56](https://github.com/luau-lang/luau/pull/56) | RFC: Update type assertions to permit conversion between any two related types | merged, 2021-09-14 | **Merged**: as `syntax-type-ascription-2.md`, later `syntax-type-ascription-bidi.md` |
 | [51](https://github.com/luau-lang/luau/pull/51) | RFC: Deprecate getfenv/setfenv | merged, 2021-06-25 | **Merged**: as `deprecate-getfenv-setfenv.md` |
-| [49](https://github.com/luau-lang/luau/pull/49) | RFC: Lambda function expressions | closed, 2021-06-14 | **Nothing**: lambda expressions, closed; Rivet has `\|x\| x * 2` planned (language.md) |
+| [49](https://github.com/luau-lang/luau/pull/49) | RFC: Lambda function expressions | closed, 2021-06-14 | **Nothing**: lambda expressions, closed; Anvil has `\|x\| x * 2` planned (language.md) |
 | [48](https://github.com/luau-lang/luau/pull/48) | RFC: nil-forgiving operator | merged, 2021-06-23 | **Merged**: as `syntax-nil-forgiving-operator.md`, withdrawn by PR 420 |
 | [47](https://github.com/luau-lang/luau/pull/47) | RFC: Configure analysis via .luaurc | merged, 2021-10-08 | **Merged**: as `config-luaurc.md` |
 | [38](https://github.com/luau-lang/luau/pull/38) | RFC: Sealed table subtyping | merged, 2021-05-31 | **Merged**: as `sealed-table-subtyping.md` |
@@ -3542,246 +3542,246 @@ PR 186 has a branch in the repository (`syntax-type-export-barrel`, last commit 
 
 ### [Recap: November 2019](https://luau.org/news/2019-11-11-luau-recap-november-2019), 2019-11-11
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
 | Debugger beta | **Runtime**: its own line is in luau-runtime.md |
 | Performance improvements | **Runtime**: its own line is in luau-runtime.md |
-| Lua library extensions | **Nothing new**: `table.create`, `table.find`, `table.unpack` and `table.move`; Rivet's output calls `table.find` and `table.unpack`; speed in luau-runtime.md |
-| Lua syntax extensions | **Nothing**: string escapes and binary and `_` number forms; Rivet writes numbers in decimal and escapes its own strings |
-| Error messages | **Nothing**: Luau's error text; Rivet's stops name their Rivet lines (game 10) |
-| Correctness fixes | **Nothing**: fixes; the upvalue limit of 200 is pain 9, which Rivet's writer keeps under (it moves extra top-level names into `rivet_top`) |
-| Script analysis | **Nothing alone**: the lint framework; its shadowing and unused-local warnings, off then, are on now and fire on Rivet's output (at the top) |
+| Lua library extensions | **Nothing new**: `table.create`, `table.find`, `table.unpack` and `table.move`; Anvil's output calls `table.find` and `table.unpack`; speed in luau-runtime.md |
+| Lua syntax extensions | **Nothing**: string escapes and binary and `_` number forms; Anvil writes numbers in decimal and escapes its own strings |
+| Error messages | **Nothing**: Luau's error text; Anvil's stops name their Anvil lines (game 10) |
+| Correctness fixes | **Nothing**: fixes; the upvalue limit of 200 is pain 9, which Anvil's writer keeps under (it moves extra top-level names into `anvil_top`) |
+| Script analysis | **Nothing alone**: the lint framework; its shadowing and unused-local warnings, off then, are on now and fire on Anvil's output (at the top) |
 | Future plans | **Nothing**: news about Luau, not a change |
 
 ### [Luau Type Checking Beta](https://luau.org/news/2020-01-16-luau-type-checking-beta), 2020-01-16
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Beta Test | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Overview | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Two Modes | **Start now**: strict and nonstrict; nonstrict is the mode Studio runs on Rivet's output (at the top) |
-| Nonstrict Mode | **Start now**: nonstrict mode, the mode Studio runs on Rivet's output (at the top) |
-| Strict Mode | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| New syntax | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Type syntax | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Primitive types | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| any | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Tables | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Functions | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Unions | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Options | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Type Inference | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
+| Beta Test | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Overview | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Two Modes | **Start now**: strict and nonstrict; nonstrict is the mode Studio runs on Anvil's output (at the top) |
+| Nonstrict Mode | **Start now**: nonstrict mode, the mode Studio runs on Anvil's output (at the top) |
+| Strict Mode | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| New syntax | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Type syntax | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Primitive types | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| any | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Tables | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Functions | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Unions | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Options | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Type Inference | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
 | Future Plans | **Nothing**: news about Luau, not a change |
 
 ### [Recap: February 2020](https://luau.org/news/2020-02-25-luau-recap-february-2020), 2020-02-25
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
 | Debugger (beta) | **Runtime**: its own line is in luau-runtime.md |
-| Language | **Nothing new**: `continue`, which Rivet's output writes |
+| Language | **Nothing new**: `continue`, which Anvil's output writes |
 | Performance | **Runtime**: its own line is in luau-runtime.md |
 | Diagnostics | **Nothing**: better analysis messages in Studio |
-| LoadLibrary removal | **Nothing**: Rivet never calls `LoadLibrary` |
+| LoadLibrary removal | **Nothing**: Anvil never calls `LoadLibrary` |
 
 ### [Recap: May 2020](https://luau.org/news/2020-05-18-luau-recap-may-2020), 2020-05-18
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| New function type annotation syntax | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| Number of locals in each function is now limited to 200 | **Nothing new**: 200 locals a function is pain 9, which Rivet's writer keeps under (`rivet_top`, luau.rs) |
-| Require handling improvements in type checker + export type | **Nothing now**: a Rivet game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
-| Improve type checker robustness | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Better types for Lua and Roblox builtin APIs | **Nothing**: the types Luau's checker gives the libraries; Rivet types Roblox from the API dump |
+| New function type annotation syntax | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| Number of locals in each function is now limited to 200 | **Nothing new**: 200 locals a function is pain 9, which Anvil's writer keeps under (`anvil_top`, luau.rs) |
+| Require handling improvements in type checker + export type | **Nothing now**: an Anvil game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
+| Improve type checker robustness | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Better types for Lua and Roblox builtin APIs | **Nothing**: the types Luau's checker gives the libraries; Anvil types Roblox from the API dump |
 | Removal of __gc from the VM | **Runtime**: its own line is in luau-runtime.md |
 | Memory and performance improvements | **Runtime**: its own line is in luau-runtime.md |
-| Library changes | **Nothing here**: a library function; whether Rivet's output should call it, and how fast it is, is in luau-runtime.md |
+| Library changes | **Nothing here**: a library function; whether Anvil's output should call it, and how fast it is, is in luau-runtime.md |
 
 ### [Recap: June 2020](https://luau.org/news/2020-06-20-luau-recap-june-2020), 2020-06-20
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
 | We have a website! | **Nothing**: news about Luau, not a change |
-| Compound assignments | **Nothing new**: compound assignment, which Rivet's output writes |
-| Nicer error messages | **Nothing**: Luau's error text; Rivet's stops name their Rivet lines (game 10) |
-| Type checker improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Linter improvements | **Nothing alone**: one of Studio's lints; Rivet's output trips five kinds today, all switched off by the Start-now task at the top |
-| os. enhancements | **Nothing**: Rivet calls no `os.` function |
+| Compound assignments | **Nothing new**: compound assignment, which Anvil's output writes |
+| Nicer error messages | **Nothing**: Luau's error text; Anvil's stops name their Anvil lines (game 10) |
+| Type checker improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Linter improvements | **Nothing alone**: one of Studio's lints; Anvil's output trips five kinds today, all switched off by the Start-now task at the top |
+| os. enhancements | **Nothing**: Anvil calls no `os.` function |
 | Performance optimizations | **Runtime**: its own line is in luau-runtime.md |
 | Memory optimizations | **Runtime**: its own line is in luau-runtime.md |
 
 ### [Recap: August 2020](https://luau.org/news/2020-08-11-luau-recap-august-2020), 2020-08-11
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Type annotations are safe to use in production! | **Nothing new**: type annotations run in live games since then; Rivet's runtime helpers carry them |
-| Format string analysis | **Nothing alone**: one of Studio's lints; Rivet's output trips five kinds today, all switched off by the Start-now task at the top |
-| Improvements to string. library | **Nothing here**: a library function; whether Rivet's output should call it, and how fast it is, is in luau-runtime.md |
+| Type annotations are safe to use in production! | **Nothing new**: type annotations run in live games since then; Anvil's runtime helpers carry them |
+| Format string analysis | **Nothing alone**: one of Studio's lints; Anvil's output trips five kinds today, all switched off by the Start-now task at the top |
+| Improvements to string. library | **Nothing here**: a library function; whether Anvil's output should call it, and how fast it is, is in luau-runtime.md |
 | Assorted fixes | **Runtime**: its own line is in luau-runtime.md |
 | Performance improvements | **Runtime**: its own line is in luau-runtime.md |
 
 ### [Recap: October 2020](https://luau.org/news/2020-10-30-luau-recap-october-2020), 2020-10-30
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Types are very close | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Type syntax changes | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| Library changes | **Nothing here**: a library function; whether Rivet's output should call it, and how fast it is, is in luau-runtime.md |
+| Types are very close | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Type syntax changes | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| Library changes | **Nothing here**: a library function; whether Anvil's output should call it, and how fast it is, is in luau-runtime.md |
 | Performance improvements | **Runtime**: its own line is in luau-runtime.md |
 | Miscellaneous fixes | **Runtime**: its own line is in luau-runtime.md |
 
 ### [Luau Type Checking Release](https://luau.org/news/2020-11-19-luau-type-checking-release), 2020-11-19
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
 | What is type checking? | **Nothing**: news about Luau, not a change |
-| How do I use type checking? | **Start now**: the three modes: `--!nocheck` turns Studio's checking off for one script, the Start-now fix for Rivet's output |
+| How do I use type checking? | **Start now**: the three modes: `--!nocheck` turns Studio's checking off for one script, the Start-now fix for Anvil's output |
 | What are type annotations and how do I use them? | **Nothing**: news about Luau, not a change |
-| What happens when I get a type error? | **Nothing**: type errors never stop code from running, so Rivet's games run whatever Studio shows |
+| What happens when I get a type error? | **Nothing**: type errors never stop code from running, so Anvil's games run whatever Studio shows |
 | Do I have to re-learn Lua now?!? | **Nothing**: news about Luau, not a change |
 | Is there a performance difference? | **Runtime**: its own line is in luau-runtime.md |
 | What is next for types? | **Nothing**: news about Luau, not a change |
 
 ### [Recap: February 2021](https://luau.org/news/2021-03-01-luau-recap-february-2021), 2021-03-01
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Infallible parser | **Nothing**: Luau's parser keeps going on half-typed code, for Studio; Rivet's output is whole |
-| Type assertions | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| Typechecking improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
+| Infallible parser | **Nothing**: Luau's parser keeps going on half-typed code, for Studio; Anvil's output is whole |
+| Type assertions | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| Typechecking improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
 | Performance improvements | **Runtime**: its own line is in luau-runtime.md |
 | Debugger improvements | **Runtime**: its own line is in luau-runtime.md |
-| Library changes | **Nothing new**: `table.clear`, which Rivet's output calls |
+| Library changes | **Nothing new**: `table.clear`, which Anvil's output calls |
 | Coming soon… | **Nothing**: news about Luau, not a change |
 
 ### [Recap: March 2021](https://luau.org/news/2021-03-29-luau-recap-march-2021), 2021-03-29
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Typed variadics | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| Generic functions | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| Typechecking improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
+| Typed variadics | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| Generic functions | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| Typechecking improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
 | Performance improvements | **Runtime**: its own line is in luau-runtime.md |
 | Debugger improvements | **Runtime**: its own line is in luau-runtime.md |
-| Library changes | **Nothing new**: `debug.info`, which Rivet uses to name the Rivet line of a stop (game 10) |
+| Library changes | **Nothing new**: `debug.info`, which Anvil uses to name the Anvil line of a stop (game 10) |
 | New logo | **Nothing**: news about Luau, not a change |
 | Coming soon… | **Nothing**: news about Luau, not a change |
 
 ### [Recap: April 2021](https://luau.org/news/2021-04-30-luau-recap-april-2021), 2021-04-30
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Editor features | **Nothing**: Luau's editor support in Studio; Rivet's editor support is its own language server (step 9) |
+| Editor features | **Nothing**: Luau's editor support in Studio; Anvil's editor support is its own language server (step 9) |
 | Performance improvements | **Runtime**: its own line is in luau-runtime.md |
-| Generic functions | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
+| Generic functions | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
 | Debugger improvements | **Runtime**: its own line is in luau-runtime.md |
-| Behavior changes | **Nothing**: `__eq` is always called, and Rivet sets no `__eq` |
+| Behavior changes | **Nothing**: `__eq` is always called, and Anvil sets no `__eq` |
 | Coming soon… | **Nothing**: news about Luau, not a change |
 
 ### [Recap: May 2021](https://luau.org/news/2021-05-31-luau-recap-may-2021), 2021-05-31
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Named function type arguments | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| Typechecking improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Editor features | **Nothing**: Luau's editor support in Studio; Rivet's editor support is its own language server (step 9) |
+| Named function type arguments | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| Typechecking improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Editor features | **Nothing**: Luau's editor support in Studio; Anvil's editor support is its own language server (step 9) |
 | Behavior changes | **Nothing**: Luau's error text |
 | Performance improvements | **Runtime**: its own line is in luau-runtime.md |
 
 ### [Recap: June 2021](https://luau.org/news/2021-06-30-luau-recap-june-2021), 2021-06-30
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Constraint Resolver | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Typechecking improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Editor features | **Nothing**: Luau's editor support in Studio; Rivet's editor support is its own language server (step 9) |
-| Behavior changes | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
+| Constraint Resolver | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Typechecking improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Editor features | **Nothing**: Luau's editor support in Studio; Anvil's editor support is its own language server (step 9) |
+| Behavior changes | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
 | Performance improvements | **Runtime**: its own line is in luau-runtime.md |
 
 ### [Recap: July 2021](https://luau.org/news/2021-07-30-luau-recap-july-2021), 2021-07-30
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Typechecking improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Linter improvements | **Nothing alone**: one of Studio's lints; Rivet's output trips five kinds today, all switched off by the Start-now task at the top |
-| Editor features | **Nothing**: Luau's editor support in Studio; Rivet's editor support is its own language server (step 9) |
+| Typechecking improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Linter improvements | **Nothing alone**: one of Studio's lints; Anvil's output trips five kinds today, all switched off by the Start-now task at the top |
+| Editor features | **Nothing**: Luau's editor support in Studio; Anvil's editor support is its own language server (step 9) |
 | Behavior changes | **Runtime**: its own line is in luau-runtime.md |
 
 ### [Recap: August 2021](https://luau.org/news/2021-08-31-luau-recap-august-2021), 2021-08-31
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Editor features | **Nothing**: Luau's editor support in Studio; Rivet's editor support is its own language server (step 9) |
-| Typechecking improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Linter improvements | **Nothing alone**: one of Studio's lints; Rivet's output trips five kinds today, all switched off by the Start-now task at the top |
+| Editor features | **Nothing**: Luau's editor support in Studio; Anvil's editor support is its own language server (step 9) |
+| Typechecking improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Linter improvements | **Nothing alone**: one of Studio's lints; Anvil's output trips five kinds today, all switched off by the Start-now task at the top |
 | Performance improvements | **Runtime**: its own line is in luau-runtime.md |
 | Other improvements | **Runtime**: its own line is in luau-runtime.md |
 
 ### [Recap: September 2021](https://luau.org/news/2021-09-30-luau-recap-september-2021), 2021-09-30
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Generic functions | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| Bidirectional typechecking | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Editor features | **Nothing**: Luau's editor support in Studio; Rivet's editor support is its own language server (step 9) |
-| Typechecking improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
+| Generic functions | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| Bidirectional typechecking | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Editor features | **Nothing**: Luau's editor support in Studio; Anvil's editor support is its own language server (step 9) |
+| Typechecking improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
 | Performance improvements | **Runtime**: its own line is in luau-runtime.md |
 | Other improvements | **Runtime**: its own line is in luau-runtime.md |
 
 ### [Recap: October 2021](https://luau.org/news/2021-10-31-luau-recap-october-2021), 2021-10-31
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| if-then-else expression | **Nothing new**: `if c then a else b`, which Rivet's output writes |
-| Library improvements | **Nothing new**: `table.freeze`, which Rivet's output calls |
-| Typechecking improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
+| if-then-else expression | **Nothing new**: `if c then a else b`, which Anvil's output writes |
+| Library improvements | **Nothing new**: `table.freeze`, which Anvil's output calls |
+| Typechecking improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
 | Performance improvements | **Runtime**: its own line is in luau-runtime.md |
 
 ### [Luau Goes Open-Source](https://luau.org/news/2021-11-03-luau-goes-open-source), 2021-11-03
 
-One piece, no sections. **Nothing new**: Luau's source is MIT, which is how Rivet's tests build and run Luau off Roblox (tools/build-luau.sh).
+One piece, no sections. **Nothing new**: Luau's source is MIT, which is how Anvil's tests build and run Luau off Roblox (tools/build-luau.sh).
 
 ### [Recap: November 2021](https://luau.org/news/2021-11-29-luau-recap-november-2021), 2021-11-29
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Type packs in type aliases | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
+| Type packs in type aliases | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
 | Luau is open-source! | **Nothing**: news about Luau, not a change |
-| Library improvements | **Nothing here**: a library function; whether Rivet's output should call it, and how fast it is, is in luau-runtime.md |
-| Type checking improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
+| Library improvements | **Nothing here**: a library function; whether Anvil's output should call it, and how fast it is, is in luau-runtime.md |
+| Type checking improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
 | Performance improvements | **Runtime**: its own line is in luau-runtime.md |
 | Bug fixes | **Runtime**: its own line is in luau-runtime.md |
 
 ### [Recap: January 2022](https://luau.org/news/2022-01-27-luau-recap-january-2022), 2022-01-27
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
 | Performance improvements | **Runtime**: its own line is in luau-runtime.md |
-| Improvements to type assertions | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| Typechecking improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Linter improvements | **Nothing alone**: one of Studio's lints; Rivet's output trips five kinds today, all switched off by the Start-now task at the top |
-| Error reporting improvements | **Nothing**: Luau's error text; Rivet's stops name their Rivet lines (game 10) |
+| Improvements to type assertions | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| Typechecking improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Linter improvements | **Nothing alone**: one of Studio's lints; Anvil's output trips five kinds today, all switched off by the Start-now task at the top |
+| Error reporting improvements | **Nothing**: Luau's error text; Anvil's stops name their Anvil lines (game 10) |
 | New APIs | **Nothing**: Luau's error text |
-| REPL improvements | **Nothing**: Luau's library API for tools; Rivet embeds none of it |
+| REPL improvements | **Nothing**: Luau's library API for tools; Anvil embeds none of it |
 | Thanks | **Nothing**: news about Luau, not a change |
 
 ### [Recap: February 2022](https://luau.org/news/2022-02-28-luau-recap-february-2022), 2022-02-28
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Default type alias type parameters | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| Typechecking improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Linter improvements | **Nothing alone**: one of Studio's lints; Rivet's output trips five kinds today, all switched off by the Start-now task at the top |
+| Default type alias type parameters | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| Typechecking improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Linter improvements | **Nothing alone**: one of Studio's lints; Anvil's output trips five kinds today, all switched off by the Start-now task at the top |
 | Performance improvements | **Runtime**: its own line is in luau-runtime.md |
 | Thanks | **Nothing**: news about Luau, not a change |
 
 ### [Recap: March 2022](https://luau.org/news/2022-03-31-luau-recap-march-2022), 2022-03-31
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Singleton types | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| Width subtyping | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Typechecking improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| API improvements | **Nothing**: Luau's library API for tools; Rivet embeds none of it |
+| Singleton types | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| Width subtyping | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Typechecking improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| API improvements | **Nothing**: Luau's library API for tools; Anvil embeds none of it |
 | Debugger improvements | **Runtime**: its own line is in luau-runtime.md |
 | Performance improvements | **Runtime**: its own line is in luau-runtime.md |
 
@@ -3791,68 +3791,68 @@ One piece, no sections. **Nothing**: small checker fixes and speed work; the rel
 
 ### [Recap: May 2022](https://luau.org/news/2022-06-01-luau-recap-may-2022), 2022-06-01
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Generalized iteration | **Nothing here**: Rivet writes `ipairs` and numeric loops; which loop is fastest is in luau-runtime.md |
-| Typechecking improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Linter improvements | **Nothing alone**: one of Studio's lints; Rivet's output trips five kinds today, all switched off by the Start-now task at the top |
+| Generalized iteration | **Nothing here**: Anvil writes `ipairs` and numeric loops; which loop is fastest is in luau-runtime.md |
+| Typechecking improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Linter improvements | **Nothing alone**: one of Studio's lints; Anvil's output trips five kinds today, all switched off by the Start-now task at the top |
 | Performance improvements | **Runtime**: its own line is in luau-runtime.md |
 | Function inlining and loop unrolling | **Runtime**: its own line is in luau-runtime.md |
 
 ### [Recap: June 2022](https://luau.org/news/2022-07-07-luau-recap-june-2022), 2022-07-07
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Lower bounds calculation | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Known bug | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| All table literals now result in unsealed tables | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
+| Lower bounds calculation | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Known bug | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| All table literals now result in unsealed tables | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
 | Other fixes | **Runtime**: its own line is in luau-runtime.md |
 | Thanks! | **Nothing**: news about Luau, not a change |
 
 ### [Recap: July & August 2022](https://luau.org/news/2022-08-29-luau-recap-august-2022), 2022-08-29
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Tables now support __len metamethod | **Nothing**: Rivet sets no `__len` |
-| never and unknown types | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Argument names in type packs when instantiating a type | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| New IntegerParsing lint | **Nothing**: Rivet writes numbers in decimal, so the lint never fires on its output |
-| New ComparisonPrecedence lint | **Nothing alone**: one of Studio's lints; Rivet's output trips five kinds today, all switched off by the Start-now task at the top |
-| Function calls returning singleton types incorrectly widened | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| string can be a subtype of a table with a shape similar to string | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Other analysis improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
+| Tables now support __len metamethod | **Nothing**: Anvil sets no `__len` |
+| never and unknown types | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Argument names in type packs when instantiating a type | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| New IntegerParsing lint | **Nothing**: Anvil writes numbers in decimal, so the lint never fires on its output |
+| New ComparisonPrecedence lint | **Nothing alone**: one of Studio's lints; Anvil's output trips five kinds today, all switched off by the Start-now task at the top |
+| Function calls returning singleton types incorrectly widened | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| string can be a subtype of a table with a shape similar to string | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Other analysis improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
 | Other runtime improvements | **Runtime**: its own line is in luau-runtime.md |
 | Thanks | **Nothing**: news about Luau, not a change |
 
 ### [Semantic Subtyping in Luau](https://luau.org/news/2022-10-31-luau-semantic-subtyping), 2022-10-31
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Minimizing false positives | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Subtyping as a source of false positives | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Syntactic subtyping | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Semantic subtyping | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Semantic subtyping is hard | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Type normalization | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Pragmatic semantic subtyping | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Negation types | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Prototyping and verification | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
+| Minimizing false positives | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Subtyping as a source of false positives | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Syntactic subtyping | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Semantic subtyping | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Semantic subtyping is hard | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Type normalization | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Pragmatic semantic subtyping | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Negation types | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Prototyping and verification | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
 | Next steps | **Nothing**: news about Luau, not a change |
 | Acknowledgments | **Nothing**: news about Luau, not a change |
 | Further reading | **Nothing**: news about Luau, not a change |
 
 ### [Recap: September & October 2022](https://luau.org/news/2022-11-01-luau-recap-september-october-2022), 2022-11-01
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Semantic subtyping | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Other analysis improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
+| Semantic subtyping | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Other analysis improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
 | Other runtime and debugger improvements | **Runtime**: its own line is in luau-runtime.md |
 | Thanks | **Nothing**: news about Luau, not a change |
 
 ### [Luau origins and evolution](https://luau.org/news/2022-11-04-luau-origins-and-evolution), 2022-11-04
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
 | Early beginnings | **Nothing**: news about Luau, not a change |
 | Power of simplicity | **Nothing**: news about Luau, not a change |
@@ -3864,69 +3864,69 @@ One piece, no sections. **Nothing**: small checker fixes and speed work; the rel
 
 ### [Recap: November 2022](https://luau.org/news/2022-11-30-luau-recap-november-2022), 2022-11-30
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Analysis improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Error message improvements | **Nothing**: Luau's error text; Rivet's stops name their Rivet lines (game 10) |
+| Analysis improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Error message improvements | **Nothing**: Luau's error text; Anvil's stops name their Anvil lines (game 10) |
 
 ### [String Interpolation](https://luau.org/news/2023-02-02-luau-string-interpolation), 2023-02-02
 
-One piece, no sections. **Nothing new**: interpolated strings, which Rivet's output writes.
+One piece, no sections. **Nothing new**: interpolated strings, which Anvil's output writes.
 
 ### [Recap: March 2023](https://luau.org/news/2023-03-31-luau-recap-march-2023), 2023-03-31
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Improved type refinements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Marking table.getn/foreach/foreachi as deprecated | **Nothing**: Rivet writes none of them |
-| Autocomplete improvements | **Nothing**: Luau's editor support in Studio; Rivet's editor support is its own language server (step 9) |
+| Improved type refinements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Marking table.getn/foreach/foreachi as deprecated | **Nothing**: Anvil writes none of them |
+| Autocomplete improvements | **Nothing**: Luau's editor support in Studio; Anvil's editor support is its own language server (step 9) |
 | Runtime improvements | **Runtime**: its own line is in luau-runtime.md |
-| Analysis improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
+| Analysis improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
 | Thanks | **Nothing**: news about Luau, not a change |
 
 ### [Recap: July 2023](https://luau.org/news/2023-07-28-luau-recap-july-2023), 2023-07-28
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Analysis improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
+| Analysis improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
 | Runtime improvements | **Runtime**: its own line is in luau-runtime.md |
-| Autocomplete improvements | **Nothing**: Luau's editor support in Studio; Rivet's editor support is its own language server (step 9) |
+| Autocomplete improvements | **Nothing**: Luau's editor support in Studio; Anvil's editor support is its own language server (step 9) |
 | Debugger improvements | **Runtime**: its own line is in luau-runtime.md |
 | Thanks | **Nothing**: news about Luau, not a change |
 
 ### [Recap: October 2023](https://luau.org/news/2023-11-01-luau-recap-october-2023), 2023-11-01
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| Floor Division | **Nothing new**: `//`, which Rivet's output writes |
+| Floor Division | **Nothing new**: `//`, which Anvil's output writes |
 | Native Codegen Preview | **Runtime**: its own line is in luau-runtime.md |
-| Analysis Improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
-| Autocomplete Improvements | **Nothing**: Luau's editor support in Studio; Rivet's editor support is its own language server (step 9) |
+| Analysis Improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
+| Autocomplete Improvements | **Nothing**: Luau's editor support in Studio; Anvil's editor support is its own language server (step 9) |
 | Runtime Improvements | **Runtime**: its own line is in luau-runtime.md |
 | luau-lang on GitHub | **Nothing**: news about Luau, not a change |
 
 ### [Recap: July 2024](https://luau.org/news/2024-07-23-luau-recap-july-2024), 2024-07-23
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
 | Official Luau mascot | **Nothing**: news about Luau, not a change |
 | Native Code Generation | **Runtime**: its own line is in luau-runtime.md |
 | Native function attribute | **Runtime**: its own line is in luau-runtime.md |
 | Type information for runtime optimizations | **Runtime**: its own line is in luau-runtime.md |
 | Runtime changes | **Runtime**: its own line is in luau-runtime.md |
-| Stricter utf8 library validation | **Nothing**: Rivet's runtime uses `utf8.len` to check that a remote's or a save's text is valid UTF-8; the stricter check only turns away more bad text |
-| Imprecise integer number warning | **Nothing**: Rivet writes whole numbers exactly, digit for digit, so the warning never fires on its output |
-| Leading \| and & in types | **Nothing now**: a form of Luau's type language; Rivet writes its game code without types, and step 10 must read it in a package's types |
-| Analysis Improvements | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
+| Stricter utf8 library validation | **Nothing**: Anvil's runtime uses `utf8.len` to check that a remote's or a save's text is valid UTF-8; the stricter check only turns away more bad text |
+| Imprecise integer number warning | **Nothing**: Anvil writes whole numbers exactly, digit for digit, so the warning never fires on its output |
+| Leading \| and & in types | **Nothing now**: a form of Luau's type language; Anvil writes its game code without types, and step 10 must read it in a package's types |
+| Analysis Improvements | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
 | Runtime Improvements | **Runtime**: its own line is in luau-runtime.md |
 | Luau as a supported language on GitHub | **Nothing**: news about Luau, not a change |
 
 ### [Luau Recap for 2025: Runtime](https://luau.org/news/2025-12-19-luau-recap-runtime-2025), 2025-12-19
 
-| Section | For Rivet |
+| Section | For Anvil |
 |---|---|
-| New libraries and functions | **Nothing here**: a library function; whether Rivet's output should call it, and how fast it is, is in luau-runtime.md |
-| Require by string | **Nothing now**: a Rivet game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
+| New libraries and functions | **Nothing here**: a library function; whether Anvil's output should call it, and how fast it is, is in luau-runtime.md |
+| Require by string | **Nothing now**: an Anvil game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
 | Runtime changes and improvements | **Runtime**: its own line is in luau-runtime.md |
 | Changes in the compiler | **Runtime**: its own line is in luau-runtime.md |
 | Changes in Native Code Generation | **Runtime**: its own line is in luau-runtime.md |
@@ -3934,34 +3934,34 @@ One piece, no sections. **Nothing new**: interpolated strings, which Rivet's out
 
 ## DevForum
 
-| Post | Date | Where found | For Rivet |
+| Post | Date | Where found | For Anvil |
 |---|---|---|---|
 | [Luau Recap: November 2019](https://devforum.roblox.com/t/386376) | 2019-11-12 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2019-11-11; each of its sections has a line under luau.org/news |
-| [Luau Type Checking Beta!](https://devforum.roblox.com/t/435382) | 2020-01-16 | Announcements, other titles | **Nothing**: the type checking beta: Studio's type checker and Luau's type syntax; Rivet writes game code without types, and how Studio reads its output is covered at the top |
+| [Luau Type Checking Beta!](https://devforum.roblox.com/t/435382) | 2020-01-16 | Announcements, other titles | **Nothing**: the type checking beta: Studio's type checker and Luau's type syntax; Anvil writes game code without types, and how Studio reads its output is covered at the top |
 | [Luau in Studio beta!](https://devforum.roblox.com/t/456529) | 2020-02-12 | Announcements | **Runtime**: its own line is in luau-runtime.md |
 | [Luau Recap: February 2020](https://devforum.roblox.com/t/467634) | 2020-02-25 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2020-02-25; each of its sections has a line under luau.org/news |
 | [Luau Recap: March 2020](https://devforum.roblox.com/t/507012) | 2020-04-02 | Announcements | **Runtime**: not on luau.org; it covers `pcall` and `xpcall` rewritten and a new debugger backend, which are luau-runtime.md's |
 | [Luau Recap: May 2020](https://devforum.roblox.com/t/581996) | 2020-05-18 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2020-05-18; each of its sections has a line under luau.org/news |
 | [Luau Recap: June 2020](https://devforum.roblox.com/t/632346) | 2020-06-18 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2020-06-20; each of its sections has a line under luau.org/news |
 | [Luau Recap: October 2020](https://devforum.roblox.com/t/847620) | 2020-10-31 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2020-10-30; each of its sections has a line under luau.org/news |
-| [Luau Type Checking Release](https://devforum.roblox.com/t/878947) | 2020-11-19 | Announcements | **Start now**: type checking's release: Studio checks every script, nonstrict by default; this is how it reads Rivet's output (at the top) |
+| [Luau Type Checking Release](https://devforum.roblox.com/t/878947) | 2020-11-19 | Announcements | **Start now**: type checking's release: Studio checks every script, nonstrict by default; this is how it reads Anvil's output (at the top) |
 | [Parallel Luau Developer Preview](https://devforum.roblox.com/t/925304) | 2020-12-15 | Announcements | **Runtime**: its own line is in luau-runtime.md |
 | [Luau Recap: February 2021](https://devforum.roblox.com/t/1082795) | 2021-03-03 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2021-03-01; each of its sections has a line under luau.org/news |
 | [Luau Recap: March 2021](https://devforum.roblox.com/t/1141387) | 2021-03-31 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2021-03-29; each of its sections has a line under luau.org/news |
-| [Script Editor - Better Analysis and Luau-Powered Upgrades](https://devforum.roblox.com/t/1167811) | 2021-04-14 | Announcements | **Nothing**: Studio's script editor gains Luau-powered analysis; Rivet's editor support is its own (step 9) |
+| [Script Editor - Better Analysis and Luau-Powered Upgrades](https://devforum.roblox.com/t/1167811) | 2021-04-14 | Announcements | **Nothing**: Studio's script editor gains Luau-powered analysis; Anvil's editor support is its own (step 9) |
 | [Native Luau Vector3 Beta](https://devforum.roblox.com/t/1180548) | 2021-04-21 | Announcements | **Runtime**: its own line is in luau-runtime.md |
 | [Luau Recap: April 2021](https://devforum.roblox.com/t/1205599) | 2021-05-05 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2021-04-30; each of its sections has a line under luau.org/news |
 | [Developer Console: Update for Luau Memory Use Tracking](https://devforum.roblox.com/t/1224560) | 2021-05-13 | Announcements | **Runtime**: its own line is in luau-runtime.md |
 | [Luau Recap: May 2021](https://devforum.roblox.com/t/1268364) | 2021-06-02 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2021-05-31; each of its sections has a line under luau.org/news |
 | [Luau Recap: June 2021](https://devforum.roblox.com/t/1335414) | 2021-07-07 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2021-06-30; each of its sections has a line under luau.org/news |
 | [Luau Recap: July 2021](https://devforum.roblox.com/t/1382101) | 2021-07-30 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2021-07-30; each of its sections has a line under luau.org/news |
-| [Script Editor: Luau-Powered Autocomplete & Language Features Beta](https://devforum.roblox.com/t/1406701) | 2021-08-11 | Announcements | **Nothing**: Studio's autocomplete; Rivet's editor support is its own language server (step 9) |
+| [Script Editor: Luau-Powered Autocomplete & Language Features Beta](https://devforum.roblox.com/t/1406701) | 2021-08-11 | Announcements | **Nothing**: Studio's autocomplete; Anvil's editor support is its own language server (step 9) |
 | [Luau Recap: August 2021](https://devforum.roblox.com/t/1449339) | 2021-09-01 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2021-08-31; each of its sections has a line under luau.org/news |
 | [Luau Recap: September 2021](https://devforum.roblox.com/t/1489259) | 2021-09-30 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2021-09-30; each of its sections has a line under luau.org/news |
 | [Luau Recap: October 2021](https://devforum.roblox.com/t/1531825) | 2021-11-01 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2021-10-31; each of its sections has a line under luau.org/news |
-| [Luau Goes Open Source!](https://devforum.roblox.com/t/1534471) | 2021-11-03 | Announcements | **Nothing new**: Luau's source is MIT, which is how Rivet's tests build and run Luau off Roblox |
+| [Luau Goes Open Source!](https://devforum.roblox.com/t/1534471) | 2021-11-03 | Announcements | **Nothing new**: Luau's source is MIT, which is how Anvil's tests build and run Luau off Roblox |
 | [Luau Recap: November 2021](https://devforum.roblox.com/t/1574544) | 2021-12-02 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2021-11-29; each of its sections has a line under luau.org/news |
-| [Luau-Powered Autocomplete & Language Features: Documentation + Full Release!](https://devforum.roblox.com/t/1575627) | 2021-12-03 | Announcements | **Nothing**: Studio's autocomplete; Rivet's editor support is its own language server (step 9) |
+| [Luau-Powered Autocomplete & Language Features: Documentation + Full Release!](https://devforum.roblox.com/t/1575627) | 2021-12-03 | Announcements | **Nothing**: Studio's autocomplete; Anvil's editor support is its own language server (step 9) |
 | [Luau Recap: January 2022](https://devforum.roblox.com/t/1652661) | 2022-02-01 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2022-01-27; each of its sections has a line under luau.org/news |
 | [Luau Recap: February 2022](https://devforum.roblox.com/t/1688536) | 2022-03-03 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2022-02-28; each of its sections has a line under luau.org/news |
 | [Luau Recap: March 2022](https://devforum.roblox.com/t/1738645) | 2022-03-31 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2022-03-31; each of its sections has a line under luau.org/news |
@@ -3969,11 +3969,11 @@ One piece, no sections. **Nothing new**: interpolated strings, which Rivet's out
 | [Luau Recap: May 2022](https://devforum.roblox.com/t/1818869) | 2022-06-01 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2022-06-01; each of its sections has a line under luau.org/news |
 | [Full Release of Parallel Luau V1](https://devforum.roblox.com/t/1836187) | 2022-06-16 | Announcements | **Runtime**: its own line is in luau-runtime.md |
 | [Luau Recap: June 2022](https://devforum.roblox.com/t/1873828) | 2022-07-11 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2022-07-07; each of its sections has a line under luau.org/news |
-| [Improving Binary and Hexadecimal Integer Literal Parsing Rules in Luau](https://devforum.roblox.com/t/1929005) | 2022-08-19 | Announcements | **Nothing**: stricter hexadecimal and binary literals; Rivet writes numbers in decimal |
+| [Improving Binary and Hexadecimal Integer Literal Parsing Rules in Luau](https://devforum.roblox.com/t/1929005) | 2022-08-19 | Announcements | **Nothing**: stricter hexadecimal and binary literals; Anvil writes numbers in decimal |
 | [Luau Recap: July & August 2022](https://devforum.roblox.com/t/1966965) | 2022-08-31 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2022-08-29; each of its sections has a line under luau.org/news |
 | [Luau Recap: September & October 2022](https://devforum.roblox.com/t/2040086) | 2022-11-01 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2022-11-01; each of its sections has a line under luau.org/news |
 | [Luau Recap: November 2022](https://devforum.roblox.com/t/2069408) | 2022-12-02 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2022-11-30; each of its sections has a line under luau.org/news |
-| [String interpolation available for Studio](https://devforum.roblox.com/t/2127058) | 2023-01-04 | Announcements, other titles | **Nothing new**: string interpolation, which Rivet's output writes; live everywhere since 2023-01-09 |
+| [String interpolation available for Studio](https://devforum.roblox.com/t/2127058) | 2023-01-04 | Announcements, other titles | **Nothing new**: string interpolation, which Anvil's output writes; live everywhere since 2023-01-09 |
 | [Luau Recap: March 2023](https://devforum.roblox.com/t/2272319) | 2023-04-03 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2023-03-31; each of its sections has a line under luau.org/news |
 | [Parallel Luau [Version 2 Release]](https://devforum.roblox.com/t/2399970) | 2023-05-31 | Announcements | **Runtime**: its own line is in luau-runtime.md |
 | [Luau Recap: July 2023](https://devforum.roblox.com/t/2499854) | 2023-08-01 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2023-07-28; each of its sections has a line under luau.org/news |
@@ -3985,17 +3985,17 @@ One piece, no sections. **Nothing new**: interpolated strings, which Rivet's out
 | [Introducing the Luau VM memory exploration tools](https://devforum.roblox.com/t/2808362) | 2024-01-25 | Announcements | **Runtime**: its own line is in luau-runtime.md |
 | [Luau Native Code Generation Preview Update](https://devforum.roblox.com/t/2961746) | 2024-05-08 | Announcements | **Runtime**: its own line is in luau-runtime.md |
 | [Luau Recap: July 2024](https://devforum.roblox.com/t/3082271) | 2024-07-22 | Announcements | **Same as luau.org**: the recap posted on luau.org on 2024-07-23; each of its sections has a line under luau.org/news |
-| [New Type Solver [Beta]](https://devforum.roblox.com/t/3155804) | 2024-09-12 | Announcements, other titles | **Nothing**: how Luau's type checker works; Rivet checks its own types, and Studio's look at Rivet's output is covered once, at the top |
+| [New Type Solver [Beta]](https://devforum.roblox.com/t/3155804) | 2024-09-12 | Announcements, other titles | **Nothing**: how Luau's type checker works; Anvil checks its own types, and Studio's look at Anvil's output is covered once, at the top |
 | [[Beta] Open Cloud Engine API for Executing Luau](https://devforum.roblox.com/t/3172185) | 2024-09-25 | Announcements | **Nothing new**: the Open Cloud Luau execution API, which `tools/roblox-run.py` already uses; the Studio and tooling sweep has its line |
 | [[Plugin Update] Script RunContext: Enable Parallel Luau & “Plugin” Global Autocomplete](https://devforum.roblox.com/t/3401339) | 2025-01-21 | Announcements | **Nothing**: a plugin's RunContext; the Studio and tooling sweep has its line |
-| [Introducing Require-by-String](https://devforum.roblox.com/t/3405078) | 2025-01-22 | Announcements, other titles | **Nothing now**: a Rivet game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
-| [[General Release] Luau’s New Type Solver](https://devforum.roblox.com/t/4084991) | 2025-11-20 | Announcements | **Start now**: the new solver runs in Studio for everyone, nonstrict on a script with no `--!` line; on Rivet's output it reports one false type error (at the top) |
+| [Introducing Require-by-String](https://devforum.roblox.com/t/3405078) | 2025-01-22 | Announcements, other titles | **Nothing now**: an Anvil game is one module per side and requires nothing at run time; step 10 (packages) can place packages and reach them by string path |
+| [[General Release] Luau’s New Type Solver](https://devforum.roblox.com/t/4084991) | 2025-11-20 | Announcements | **Start now**: the new solver runs in Studio for everyone, nonstrict on a script with no `--!` line; on Anvil's output it reports one false type error (at the top) |
 | [[Studio Beta] AvatarAbilities Library for a Luau-Based Character Controller](https://devforum.roblox.com/t/4403904) | 2026-02-18 | Announcements | **Nothing**: a Luau character controller library; the Roblox engine sweep has its line |
 | [Evolving Luau OSS: Community Contributions & More!](https://devforum.roblox.com/t/4566806) | 2026-04-09 | Announcements | **A rival moved**: Roblox's Luau libraries take community changes and publish to Wally, and its CLI for running Luau on Open Cloud is open source; the Roblox engine sweep has its line |
 | [[Beta] Studio Debugger Luau API](https://devforum.roblox.com/t/4691312) | 2026-06-18 | Announcements | **Nothing**: a debugger API for Studio plugins; the Studio and tooling sweep has its line |
-| [[Full Release] Conditional Bindings: if local and while local](https://devforum.roblox.com/t/4918297) | 2026-10-06 | Announcements, other titles | **Nothing**: `if local` and `while local` compile to the same bytecode as `local x = e if x then` (luau.md); Rivet already writes the long form. Live on Roblox (checked 2026-12-14). Eases pain 1 a little for Luau writers |
+| [[Full Release] Conditional Bindings: if local and while local](https://devforum.roblox.com/t/4918297) | 2026-10-06 | Announcements, other titles | **Nothing**: `if local` and `while local` compile to the same bytecode as `local x = e if x then` (luau.md); Anvil already writes the long form. Live on Roblox (checked 2026-12-14). Eases pain 1 a little for Luau writers |
 | [[Studio Beta] Introducing State Machines and Luau Expressions for Animation Graphs](https://devforum.roblox.com/t/4921939) | 2026-10-08 | Announcements | **Nothing**: animation graphs; the Roblox engine sweep has its line |
 | [About the Luau Category](https://devforum.roblox.com/t/4987118) | 2026-11-11 | Luau category | **Nothing**: news about Luau, not a change |
-| [[Studio Beta] Luau Modularity: export Values and Cyclic Requires](https://devforum.roblox.com/t/4988432) | 2026-11-12 | Luau category | **Nothing**: export by value and cyclic requires in Studio beta; a Rivet game is one module per side, and cyclic requires ease pain 25 for Luau writers once out of beta |
+| [[Studio Beta] Luau Modularity: export Values and Cyclic Requires](https://devforum.roblox.com/t/4988432) | 2026-11-12 | Luau category | **Nothing**: export by value and cyclic requires in Studio beta; an Anvil game is one module per side, and cyclic requires ease pain 25 for Luau writers once out of beta |
 | [[Full Release] State Machines and Luau Expressions in Animation Graphs](https://devforum.roblox.com/t/4997058) | 2026-11-19 | Announcements | **Nothing**: animation graphs; the Roblox engine sweep has its line |
-| [Require-by-String Aliases Now Available](https://devforum.roblox.com/t/5022154) | 2026-12-07 | Luau category | **Nothing now**: require aliases from a `.config` ModuleScript; Rivet's planned `use "@game/..."` (language.md) is where step 10 meets them |
+| [Require-by-String Aliases Now Available](https://devforum.roblox.com/t/5022154) | 2026-12-07 | Luau category | **Nothing now**: require aliases from a `.config` ModuleScript; Anvil's planned `use "@game/..."` (language.md) is where step 10 meets them |

@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from aliases.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from aliases.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
@@ -38,5 +38,5 @@ local at: {any} = {who = 3, points = 1}
 print(at.points)
 local plain: {any} = {scores[7] or 0}
 local same: {any} = plain
-print(same[1] or rivet_past_end(same, 1))
+print(same[1] or anvil_past_end(same, 1))
 return nil

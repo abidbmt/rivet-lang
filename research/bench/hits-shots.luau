@@ -1,6 +1,6 @@
 --!stand-in frames.luau
 -- Pain 47, shots: every projectile library in the collection, on a gun's bullet and game 23's
--- pebble, beside the same by hand and Rivet. Each version is a file in hits/shots/, written as its
+-- pebble, beside the same by hand and Anvil. Each version is a file in hits/shots/, written as its
 -- README writes it; it hands this file
 --   fire(from, speed, gravity, shooter, landed)   a shot from `from` at `speed` (a Vector3),
 --       falling `gravity` studs a second each second, the shooter's body left out, 300 studs at
@@ -32,7 +32,7 @@ local G = workspace.Gravity
 
 local names = {
 	"by hand: a ray each frame",
-	"Rivet",
+	"Anvil",
 	"FastCast",
 	"nextcast",
 	"FastCast2",
@@ -44,7 +44,7 @@ local names = {
 }
 local files = {
 	["by hand: a ray each frame"] = "by-hand",
-	["Rivet"] = "rivet",
+	["Anvil"] = "anvil",
 	["FastCast"] = "fastcast",
 	["nextcast"] = "nextcast",
 	["FastCast2"] = "fastcast2",
@@ -79,9 +79,9 @@ local function trace(done: string)
 end
 
 local versions = {}
-local rivet_ok, rivet_err = pcall(require, Packages.Rivet)
-if not rivet_ok then
-	world.probe("Rivet", "the program loads", `no: {rivet_err}`)
+local anvil_ok, anvil_err = pcall(require, Packages.Anvil)
+if not anvil_ok then
+	world.probe("Anvil", "the program loads", `no: {anvil_err}`)
 end
 for _, name in running do
 	local ok, version = xpcall(function()

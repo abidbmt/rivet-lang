@@ -1,16 +1,16 @@
 # State machines: every library in the collection for pain 60
 
-Read on 2026-12-15, beside what Rivet has: a case that says where it goes, `Patrol -> Listen | Chase`, and work tied `until` a state ends ([language.md](../language.md); the decisions [a case says where it goes](../decisions/2026-12-15-1201-a-case-says-where-it-goes.md) and [until a state ends with its case](../decisions/2026-12-15-1202-until-a-state-ends-with-its-case.md)). Pain 60: "State machines are written by hand, and nothing checks a move between states" ([plan.md](../plan.md), rank 45 in [pains/ranking.md](pains/ranking.md)). The sort of the projects no pain covered ([pains/new/projects.tsv](pains/new/projects.tsv)) puts 20 under it: 11 state machines, 5 behaviour trees, 3 planners and a list of rules. All 20 are read. The 14 of them with a license that are state machines or behaviour trees run the same guard, 15 versions since Velover's package has both, beside the guard by hand two ways and in Rivet: 18 in all. A move check inside a pathfinding library, which the count below found, is read too.
+Read on 2026-12-15, beside what Anvil has: a case that says where it goes, `Patrol -> Listen | Chase`, and work tied `until` a state ends ([language.md](../language.md); the decisions [a case says where it goes](../decisions/2026-12-15-1201-a-case-says-where-it-goes.md) and [until a state ends with its case](../decisions/2026-12-15-1202-until-a-state-ends-with-its-case.md)). Pain 60: "State machines are written by hand, and nothing checks a move between states" ([plan.md](../plan.md), rank 45 in [pains/ranking.md](pains/ranking.md)). The sort of the projects no pain covered ([pains/new/projects.tsv](pains/new/projects.tsv)) puts 20 under it: 11 state machines, 5 behaviour trees, 3 planners and a list of rules. All 20 are read. The 14 of them with a license that are state machines or behaviour trees run the same guard, 15 versions since Velover's package has both, beside the guard by hand two ways and in Anvil: 18 in all. A move check inside a pathfinding library, which the count below found, is read too.
 
 The answer first:
 
-- **Only Rivet stops a forbidden move before the game runs.** The guard may not go from Chase to Listen. Rivet says `error[goes]` at the line. No library's types say anything of it, in TypeScript or in luau-analyze.
-- **While the game runs, no library stops one either.** Five let a game move a guard straight to a state: hfsm, Velover's FSM and Canopy make the forbidden move, and RobloxStateMachine and roblox-state-machine drop it without a word. Rivet stops at the line: `` `guard.watch` can't go from Chase to Listen: Chase goes to Search or Patrol ``. The other ten move only on an event: six through a table of moves, four behaviour trees by running the tree. An event the state has no move for stops the game in two (finite-state-machine, hsm) and does nothing in eight.
-- **A misspelt state is caught by most, some only as the game runs.** With "Lisen" for Listen, Rivet doesn't compile. TypeScript catches it in the types of finite-state-machine, fsm and hsm, and luau-analyze in Canopy's, except inside its tree. As the game runs, six stop or warn: roblox-state-machine, hfsm, Velover's FSM, hsm, Canopy and XState. finite-state-machine and fsm move the guard into a state that doesn't exist, as by hand does; the other seven leave the guard where it was, without a word.
-- **What it costs, on Roblox.** A move by hand takes 0.025 to 0.037 µs. Rivet's moves where it knows the case cost the same, 0.026; its check as the game runs, 0.086, as much as checking by hand with hooks (0.077). The libraries take 0.34 µs (Velover's FSM, straight) to 35 µs (XState) a move, and 1.6 to 39 µs to make a guard. Nine run every guard every frame, even a guard that waits: 1,000 waiting guards take 137 µs a frame in Canopy and 0.58 to 2.2 ms in the other eight, of a 16.7 ms frame. Rivet, by hand and six libraries run nothing while a guard waits.
+- **Only Anvil stops a forbidden move before the game runs.** The guard may not go from Chase to Listen. Anvil says `error[goes]` at the line. No library's types say anything of it, in TypeScript or in luau-analyze.
+- **While the game runs, no library stops one either.** Five let a game move a guard straight to a state: hfsm, Velover's FSM and Canopy make the forbidden move, and RobloxStateMachine and roblox-state-machine drop it without a word. Anvil stops at the line: `` `guard.watch` can't go from Chase to Listen: Chase goes to Search or Patrol ``. The other ten move only on an event: six through a table of moves, four behaviour trees by running the tree. An event the state has no move for stops the game in two (finite-state-machine, hsm) and does nothing in eight.
+- **A misspelt state is caught by most, some only as the game runs.** With "Lisen" for Listen, Anvil doesn't compile. TypeScript catches it in the types of finite-state-machine, fsm and hsm, and luau-analyze in Canopy's, except inside its tree. As the game runs, six stop or warn: roblox-state-machine, hfsm, Velover's FSM, hsm, Canopy and XState. finite-state-machine and fsm move the guard into a state that doesn't exist, as by hand does; the other seven leave the guard where it was, without a word.
+- **What it costs, on Roblox.** A move by hand takes 0.025 to 0.037 µs. Anvil's moves where it knows the case cost the same, 0.026; its check as the game runs, 0.086, as much as checking by hand with hooks (0.077). The libraries take 0.34 µs (Velover's FSM, straight) to 35 µs (XState) a move, and 1.6 to 39 µs to make a guard. Nine run every guard every frame, even a guard that waits: 1,000 waiting guards take 137 µs a frame in Canopy and 0.58 to 2.2 ms in the other eight, of a 16.7 ms frame. Anvil, by hand and six libraries run nothing while a guard waits.
 - **Two keep every guard they ever ran.** Scyfren's BehaviorTree and btrees5 keep each guard's data in a table keyed by the guard and never clear it: 560 bytes a guard, after the guard is gone.
 - **The collection sets its states by hand and checks no move.** 60 state sets in 10 of the 25 games; 35 of them set a state that changes as the game runs, in 7 games, 19 of them Vesteria's trades. No game uses a state machine library, checks a move, or writes a state's enter or exit. None of the 84 sampled bug fixes is a wrong move in a game's own states.
-- **Rivet takes one ask: the check as the game runs, written in place.** Today it is a chain of `if`s and a call; the decision said one table read. Two of the decision's lines are corrected beside it. Nothing else: no game writes the hooks, event tables or nested states the libraries have, and `after(n) until` is Canopy's timed state.
+- **Anvil takes one ask: the check as the game runs, written in place.** Today it is a chain of `if`s and a call; the decision said one table read. Two of the decision's lines are corrected beside it. Nothing else: no game writes the hooks, event tables or nested states the libraries have, and `after(n) until` is Canopy's timed state.
 
 How it was measured. The counts come from [scripts/states.py](scripts/states.py), run over the collection's clones (output in `research/out/states.tsv`); it reads code that is not a test, a fixture, a type file or a package folder, with comments taken out. The bug fixes are the 84 that [pains/fixes.py](pains/fixes.py) sampled for pain 60 ([pains/out/fix-samples.json](pains/out/fix-samples.json)), each read.
 
@@ -25,9 +25,9 @@ Search  -> Chase | Patrol      give_up   Chase or Search to Patrol
 
 The story is hear, see, lose, see, lose, give_up, and each version must read Listen, Chase, Search, Chase, Search, Patrol after each. Then the mistakes: hear while chasing, which has no move; a move straight from Chase to Listen, which the guard may not make, where the version lets a game move straight to a state; a move straight to "Lisen"; the guard's rules with Patrol's Listen written "Lisen"; and the event "heer", where events are strings. The hooks on entering and leaving a state print, to show when each runs. Then the costs: making a guard, a move by an event (the story, 1,000 guards), a move straight to a state (Chase, Search, Patrol), a frame with 1,000 guards waiting in Patrol, with whatever the version asks the game to call each frame, and the memory each guard holds and keeps once gone.
 
-Each version is a file in [bench/states/](bench/states/) (the roblox-ts ones in [bench/states/ts/src/](bench/states/ts/src/), compiled by roblox-ts 3.0.0), handing [bench/states.luau](bench/states.luau) the library's own calls. Rivet's is [bench/states.rivet](bench/states.rivet), built at -O1 as a game is:
+Each version is a file in [bench/states/](bench/states/) (the roblox-ts ones in [bench/states/ts/src/](bench/states/ts/src/), compiled by roblox-ts 3.0.0), handing [bench/states.luau](bench/states.luau) the library's own calls. Anvil's is [bench/states.av](bench/states.av), built at -O1 as a game is:
 
-```rivet
+```anvil
 enum Watch {
     Patrol -> Listen | Chase
     Listen -> Search | Chase
@@ -72,7 +72,7 @@ The 84 sampled fixes: 62 are XState's, from the JavaScript project's history its
 |---|---|---|---|---|---|
 | by hand | `guard.state = "Listen"` | straight | nowhere | none | nothing |
 | checked by hand | `go(guard, "Listen")` | straight | a table of moves; a wrong move stops | enter, exit | nothing |
-| **Rivet** | `guard.watch = .Listen` | straight | on the enum's cases, checked before it runs where Rivet knows the case, else as it runs | none: code after the set; `until` ends what belongs to a state | nothing |
+| **Anvil** | `guard.watch = .Listen` | straight | on the enum's cases, checked before it runs where Anvil knows the case, else as it runs | none: code after the set; `until` ends what belongs to a state | nothing |
 | [RobloxStateMachine](https://github.com/prooheckcp/RobloxStateMachine/blob/2f7113a1e7741c4ad55ce59990203c4c54d21392/src/StateMachine/init.lua) 1.1.7 | `machine:ChangeState("Listen")` | straight | each state's `CanChangeState(target)`; a wrong move is dropped ([L469-L476](https://github.com/prooheckcp/RobloxStateMachine/blob/2f7113a1e7741c4ad55ce59990203c4c54d21392/src/StateMachine/init.lua#L469-L476)) | enter later (deferred), leave at once | a Heartbeat for each machine |
 | [roblox-state-machine](https://github.com/denispionicul/FiniteStateMachine/blob/1c10e18fd49d0b39d01c4c0f9b6cdef0f3c4b671/src/StateMachine.ts) 1.0.1 | `machine.ChangeState("Listen")` | straight | the same, after an `assert` that the state exists ([L102-L110](https://github.com/denispionicul/FiniteStateMachine/blob/1c10e18fd49d0b39d01c4c0f9b6cdef0f3c4b671/src/StateMachine.ts#L102-L110)) | enter, leave | one Heartbeat for every machine, a thread for each |
 | [finite-state-machine](https://github.com/Bytebit-Org/roblox-FiniteStateMachine) 1.0.11 | `machine.handleEvent("hear")` | by event | a map of [state, event] to state; an event with no move throws | a `stateChanged` signal | nothing |
@@ -99,7 +99,7 @@ From [bench/states.out](bench/states.out), the same on Roblox as off it. "Nothin
 |---|---|---|---|---|---|---|
 | by hand | none | nothing | **moves** | **moves to Lisen** | **moves to Lisen** | |
 | checked by hand | exit, enter at once | nothing | stops: `can't go from Chase to Listen` | stops | stops | |
-| **Rivet** | none | nothing | stops: `` `guard.watch` can't go from Chase to Listen: Chase goes to Search or Patrol `` | doesn't compile | doesn't compile | |
+| **Anvil** | none | nothing | stops: `` `guard.watch` can't go from Chase to Listen: Chase goes to Search or Patrol `` | doesn't compile | doesn't compile | |
 | RobloxStateMachine | exit at once, **enter later** | nothing | nothing | nothing | nothing | |
 | roblox-state-machine | exit, enter at once | nothing | nothing | stops: `Tried to change state from table: 0x... to Lisen. But it wasn't valid.` | the same | |
 | finite-state-machine | exit, enter at once | stops: `Invalid event 'hear' while in state 'Chase'` | | | **moves to Lisen** | stops |
@@ -123,11 +123,11 @@ An empty cell is a mistake the version can't be given: it has no straight move, 
 
 ## Before it runs
 
-Each checker on the same mistakes ([bench/states/wrong/](bench/states/wrong/), [bench/states/ts/wrong/](bench/states/ts/wrong/), and three copies of states.rivet that `states.sh` makes):
+Each checker on the same mistakes ([bench/states/wrong/](bench/states/wrong/), [bench/states/ts/wrong/](bench/states/ts/wrong/), and three copies of states.av that `states.sh` makes):
 
 | Checker | A misspelt state | A forbidden move | A misspelt event |
 |---|---|---|---|
-| **Rivet** | ``error[no-member]: `Watch` has no case `Lisen` ``, help: ``did you mean `Listen`?`` | ``error[goes]: `guard.watch` can't go from Chase to Listen: Chase goes to Search or Patrol`` | no events: a move is a set |
+| **Anvil** | ``error[no-member]: `Watch` has no case `Lisen` ``, help: ``did you mean `Listen`?`` | ``error[goes]: `guard.watch` can't go from Chase to Listen: Chase goes to Search or Patrol`` | no events: a move is a set |
 | TypeScript 5.5.3, finite-state-machine, fsm | `Type '"Lisen"' is not assignable to type 'Watch'. Did you mean '"Listen"'?` | nothing | `Argument of type '"heer"' is not assignable to parameter of type 'Sense'.` |
 | TypeScript, hsm | `Property 'Lisen' does not exist on type 'typeof Id'. Did you mean 'Listen'?` | nothing | the same, of its trigger |
 | TypeScript, XState | nothing: its types name the events, not where a move goes | nothing | `Type '"heer"' is not assignable to type 'Sense'.` |
@@ -137,7 +137,7 @@ Each checker on the same mistakes ([bench/states/wrong/](bench/states/wrong/), [
 | luau-analyze, Canopy with `setup<<Context, Event, Name>>` | in `goTo("Lisen")`; not in the tree's `on = { hear = "Lisen" }` | nothing | `Expected this to be '"give_up" \| "hear" \| "lose" \| "see"', but got '"heer"'` |
 | luau-analyze, zarch | the new solver: `Code is too complex to typecheck!`; the old: a mismatch with `MachineConfig` | | |
 
-Both of Luau's solvers say the same of by hand and of Canopy. Where a forbidden move is a library's rules, as in Canopy's `Chase = S.state({ on = { hear = "Listen" } })`, the library takes the rules as written: the mistake is in the list, and only a reader sees it. Rivet's list is the enum's cases, and every set of the field is held to it.
+Both of Luau's solvers say the same of by hand and of Canopy. Where a forbidden move is a library's rules, as in Canopy's `Chase = S.state({ on = { hear = "Listen" } })`, the library takes the rules as written: the mistake is in the list, and only a reader sees it. Anvil's list is the enum's cases, and every set of the field is held to it.
 
 ## Speed and memory
 
@@ -147,7 +147,7 @@ From [bench/states.out](bench/states.out), on Roblox, each version in a Luau exe
 |---|---|---|---|---|---|---|
 | by hand (the 17 servers) | 0.12 to 0.16 | 0.025 to 0.037 | 0.019 to 0.025 | 0 | 129 | 1 |
 | checked by hand | 0.19 | 0.10 | 0.077 | 0 | 128 | 0 |
-| **Rivet** | 0.12 | 0.026 | 0.086 | 0 | 96 | 0 |
+| **Anvil** | 0.12 | 0.026 | 0.086 | 0 | 96 | 0 |
 | RobloxStateMachine | 19.5 | 6.91 | 6.62 | 1,438 | 6,912 | 0 |
 | roblox-state-machine | 12.0 | 4.91 | 5.24 | 2,071 | 1,825 | 49 |
 | finite-state-machine | 4.60 | 1.62 | | 0 | 1,959 | 0 |
@@ -166,11 +166,11 @@ From [bench/states.out](bench/states.out), on Roblox, each version in a Luau exe
 
 - **A move.** A move by hand is a field set. Every library calls through its own layers on top: a Heartbeat-driven class (RobloxStateMachine, 6.9 µs), a queue and a thread (Arch, 17.8), an actor and its snapshot (XState, 35.3). The cheapest are the two trees that share one tree among guards (0.40, 0.42), fsm (0.49) and Velover's FSM (0.57), 12 to 22 times by hand beside each.
 - **A frame.** RobloxStateMachine connects a Heartbeat for each machine, roblox-state-machine one for all that starts a thread for each machine every frame; hsm and Velover's FSM ask the game to call `update(dt)` on each; the trees are run each frame by the game, as their READMEs run them. Canopy asks for `process(now)` each frame and costs least of them, 0.14 µs a guard. 1,000 waiting guards take 0.58 to 2.2 ms a frame in the eight others.
-- **Off Roblox** the order is about the same, interpreted and native ([bench/states.out](bench/states.out)); a move by hand takes 0.047 µs interpreted, Rivet's checked move 0.170 and checking by hand 0.141.
+- **Off Roblox** the order is about the same, interpreted and native ([bench/states.out](bench/states.out)); a move by hand takes 0.047 µs interpreted, Anvil's checked move 0.170 and checking by hand 0.141.
 
-## Rivet
+## Anvil
 
-What Rivet writes for the guard, at -O1. A move where Rivet knows the case is a plain set:
+What Anvil writes for the guard, at -O1. A move where Anvil knows the case is a plain set:
 
 ```luau
 local function hear(guard: {any})
@@ -186,7 +186,7 @@ end
 A move where it doesn't, `guard.watch = .Listen` in a function of its own, is checked as it runs. The case's number is turned into a row by a chain of `if`s, and a function is called with it:
 
 ```luau
-local function rivet_go(m: any, from: number, to: number, place: string, ...)
+local function anvil_go(m: any, from: number, to: number, place: string, ...)
 	if not m[from][to] then
 		error(`{place} can't go from {m.names[from]} to {m.names[to]}: {m.ways[from]}`, 2)
 	end
@@ -206,32 +206,32 @@ local function listen(guard: {any})
 		_1 = 4
 	end
 
-	rivet_go(rivet_goes_Watch, _1, 2, "guard.watch")
+	anvil_go(anvil_goes_Watch, _1, 2, "guard.watch")
 	guard.watch = 1
 end
 ```
 
-On Roblox, `hear`, a set where Rivet knows the case, took 0.026 µs, and by hand 0.025 on the same server. `listen`, checked as it runs, took 0.086, where by hand's plain set took 0.019 and checking by hand, with its hooks, 0.077. Interpreted off Roblox: 0.170, 0.042 and 0.141; native: 0.145, 0.029 and 0.130. A guard holds 96 bytes, by hand's 128, since the case is a number.
+On Roblox, `hear`, a set where Anvil knows the case, took 0.026 µs, and by hand 0.025 on the same server. `listen`, checked as it runs, took 0.086, where by hand's plain set took 0.019 and checking by hand, with its hooks, 0.077. Interpreted off Roblox: 0.170, 0.042 and 0.141; native: 0.145, 0.029 and 0.130. A guard holds 96 bytes, by hand's 128, since the case is a number.
 
-## What Rivet takes
+## What Anvil takes
 
-1. **The check as the game runs, written in place.** A move where Rivet doesn't know the case turns the stored case into a row with a chain of `if`s and calls `rivet_go`, whose `...` keeps Luau from inlining it: 0.086 µs on Roblox, 4.5 times a plain set beside it (0.019). The decision says "one table read". Asked: rows kept by the number the field holds, so a right move is one read and a test, and the call that builds the message is made only for a wrong one:
+1. **The check as the game runs, written in place.** A move where Anvil doesn't know the case turns the stored case into a row with a chain of `if`s and calls `anvil_go`, whose `...` keeps Luau from inlining it: 0.086 µs on Roblox, 4.5 times a plain set beside it (0.019). The decision says "one table read". Asked: rows kept by the number the field holds, so a right move is one read and a test, and the call that builds the message is made only for a wrong one:
 
    ```luau
-   if not rivet_goes_Watch_into[1][guard.watch] then
-   	rivet_went(rivet_goes_Watch, guard.watch, 1, "guard.watch")
+   if not anvil_goes_Watch_into[1][guard.watch] then
+   	anvil_went(anvil_goes_Watch, guard.watch, 1, "guard.watch")
    end
 
    guard.watch = 1
    ```
 
-   Here `rivet_goes_Watch_into[1]` holds the cases that may go to Listen, 1, keyed by the number the field holds. Done when a checked move costs within 0.02 µs of a plain set on Roblox in this bench, and the stop's message is the same.
+   Here `anvil_goes_Watch_into[1]` holds the cases that may go to Listen, 1, keyed by the number the field holds. Done when a checked move costs within 0.02 µs of a plain set on Roblox in this bench, and the stop's message is the same.
 2. **Two of the decision's lines, corrected.** "Enter and leave hooks, which every library has": 10 of the 15 have them; finite-state-machine and fsm have only a signal that the state changed, and three of the four trees none. "elsewhere it is one table read": a chain and a call, until ask 1.
 
 What stays out, with why:
 
 - **Enter and exit hooks.** No game writes one (above). What starts with a state is written after the set, and what belongs to it is tied `until` the place. RobloxStateMachine's hooks show the cost of hooks run later: its enter runs deferred, after the code that follows the move.
-- **Events as a table of moves.** A Rivet event is a function, and its `match` is the table, checked case by case. The libraries' tables check only that an event is listed, and six let a misspelt one pass without a word.
+- **Events as a table of moves.** An Anvil event is a function, and its `match` is the table, checked case by case. The libraries' tables check only that an event is listed, and six let a misspelt one pass without a word.
 - **Nested and parallel states, history.** Six libraries have them; no game uses a library, so none nests states through one. They wait for a game that needs them.
 - **Timed states.** Canopy's `duration` and `onTimeUp` are `after(12) until idol.hold { ... }`, which ends when the state does.
 
@@ -287,7 +287,7 @@ From [scripts/reliability.py](scripts/reliability.py), each at the commit or npm
 
 ## So
 
-1. Rivet's state machines stay as they are: the moves on the enum's cases, checked before the game runs where Rivet knows the case, and as it runs elsewhere. Nothing else in the collection says anything of a forbidden move before the game runs, and the five libraries that let a game move straight to a state make it or drop it without a word.
+1. Anvil's state machines stay as they are: the moves on the enum's cases, checked before the game runs where Anvil knows the case, and as it runs elsewhere. Nothing else in the collection says anything of a forbidden move before the game runs, and the five libraries that let a game move straight to a state make it or drop it without a word.
 2. Ask the compiler's thread for the check written in place: 0.086 µs now on Roblox, 0.019 for a plain set.
 3. Correct the decision's two lines: hooks are in 10 of 15 libraries, and the check is a chain and a call until ask 1 lands.
 4. Hooks, event tables and nested states stay out until a game needs them: no game in the collection writes a state's enter or exit, or uses a library that has them.

@@ -1,6 +1,6 @@
 # Alloy
 
-Alloy is a language for Roblox that compiles to Luau, with its compiler written in Rust. It adds structs, payload enums, `match`, traits, `Result`, derives and attributes to Luau, and its docs point to Rust for several of them: derives that clone "the way Rust's derive clones", an `@allow` that works "the way Rust's `#[allow]` does", naming defaults that "follow Rust". This file says what it has, feature by feature, and which Rivet area each feature touches. It decides nothing.
+Alloy is a language for Roblox that compiles to Luau, with its compiler written in Rust. It adds structs, payload enums, `match`, traits, `Result`, derives and attributes to Luau, and its docs point to Rust for several of them: derives that clone "the way Rust's derive clones", an `@allow` that works "the way Rust's `#[allow]` does", naming defaults that "follow Rust". This file says what it has, feature by feature, and which Anvil area each feature touches. It decides nothing.
 
 **Read:** Alloy 0.1.9, tag `v0.1.9` (commit `c682fe4`, 2026-11-10), from 2026-11-14 to 2026-11-15, by one thread with no helpers. The compiler's `main` had one later commit (`43eadb7`, 2026-11-10, a language-server fix). Re-check before relying on a fact: Alloy shipped ten versions in its first eighteen days, 0.1.0 on 2026-10-23 to 0.1.9 on 2026-11-10 (from its tags; 0.1.6 has a release commit, `4aa776e` of 2026-11-04, and no tag).
 
@@ -8,9 +8,9 @@ Alloy is a language for Roblox that compiles to Luau, with its compiler written 
 
 The owner, 2026-11-14:
 
-> I would like to add that aside from Rust, Alloy (https://alloy-luau.github.io/) is also a great source of inspiration. Its a very similar project as ours which is also inspired off of Rust. It seems pretty well made and has a lot of features which i want to also see in rivet.
+> I would like to add that aside from Rust, Alloy (https://alloy-luau.github.io/) is also a great source of inspiration. Its a very similar project as ours which is also inspired off of Rust. It seems pretty well made and has a lot of features which i want to also see in anvil.
 
-They said much the same on 2026-11-03 ([reference/owner-material/2026-11-03-game-scripting-languages.md](../reference/owner-material/2026-11-03-game-scripting-languages.md)). On 2026-11-15 the owner added Alloy to the starting sheet in [CLAUDE.md](../CLAUDE.md) as a second point of comparison: each choice also says what Alloy does, where it has the feature, and why Rivet matches it or differs. The sheet still says that what another language chose is never a reason by itself. So in a Rivet case, Alloy's form is shown beside Rust's and the options found from the problem, and is judged on the criteria like them. Which of Alloy's features the owner wants is theirs to say when the area comes up.
+They said much the same on 2026-11-03 ([reference/owner-material/2026-11-03-game-scripting-languages.md](../reference/owner-material/2026-11-03-game-scripting-languages.md)). On 2026-11-15 the owner added Alloy to the starting sheet in [CLAUDE.md](../CLAUDE.md) as a second point of comparison: each choice also says what Alloy does, where it has the feature, and why Anvil matches it or differs. The sheet still says that what another language chose is never a reason by itself. So in an Anvil case, Alloy's form is shown beside Rust's and the options found from the problem, and is judged on the criteria like them. Which of Alloy's features the owner wants is theirs to say when the area comes up.
 
 ## The sources
 
@@ -88,7 +88,7 @@ local o = t?.x ?? 0
 -- _1 = (if t == nil then nil else t.x) local o = (if _1 == nil then 0 else _1)
 ```
 
-## The survey, by Rivet area
+## The survey, by Anvil area
 
 The areas are those of [sketch/areas.md](../sketch/areas.md), in its working order. Each line is what Alloy does, with its source. "Not found" means the book's 168 entries were searched for it and hold nothing; it does not mean Alloy could not do it some other way.
 
@@ -287,13 +287,13 @@ Nothing beyond area 4.
 
 Only areas 1 and 2 have answers so far. Agreed means agreed or a confirmed working answer; the sketch says which. Nothing here reopens an answer: it records where Alloy's form is different, for the thread that next touches the case.
 
-| Rivet's answer | Alloy | Alloy's source |
+| Anvil's answer | Alloy | Alloy's source |
 |---|---|---|
 | Model A: keywords close blocks, statements run free ([00-written](../sketch/00-written/README.md)) | The same: Luau's blocks with `end` | [golden 05][g-enums-src] |
-| Rivet's own names are snake_case; types PascalCase, constants SCREAMING_CASE ([00-written](../sketch/00-written/README.md#casing)) | The same defaults, though a `const` may also be snake_case | [book: naming][b-naming] |
+| Anvil's own names are snake_case; types PascalCase, constants SCREAMING_CASE ([00-written](../sketch/00-written/README.md#casing)) | The same defaults, though a `const` may also be snake_case | [book: naming][b-naming] |
 | 23 G: a miscased declaration is refused with the fix in the message, Roblox's names are not checked, and a field that must match an outside key names the key as text (working answer) | A lint that warns by default, with an automatic rename; a local bound to `require` or `GetService` takes its module's case; `@rename` gives a serialized field its outside key | [book: naming][b-naming], [book: @rename][b-rename] |
 | 6 A: reserved words are reserved everywhere; 7 A: no escape ([questions](../sketch/00-written/questions.md)) | Almost every word is reserved only where it starts its form, because Alloy must read every Luau file | [book: remote][b-remote], [RFC: Luau parity][rfc-parity] |
-| 9 A: Luau's words Rivet does not use, such as `until` and `local`, are allowed as names and respelled in the output | Luau's words stay reserved, as in Luau, since an Alloy file is Luau with more | [README][readme] |
+| 9 A: Luau's words Anvil does not use, such as `until` and `local`, are allowed as names and respelled in the output | Luau's words stay reserved, as in Luau, since an Alloy file is Luau with more | [README][readme] |
 | 10 D: `--` comments, and `--` straight after code on its left is refused | Luau's comments: `health--damage` is `health` and a comment | [README][readme] (every Luau file is Alloy) |
 | 11 A: line comments only | Luau's `--[[ ]]` block comments stay | [README][readme] |
 | 12 A: `---` doc comments | The same | commit [`a347dd9`][c-docs] |
@@ -309,7 +309,7 @@ Only areas 1 and 2 have answers so far. Agreed means agreed or a confirmed worki
 
 ## What Alloy's own record says it got wrong
 
-From its RFCs and its history, in its own words. Each is what Alloy found, not a finding about Rivet.
+From its RFCs and its history, in its own words. Each is what Alloy found, not a finding about Anvil.
 
 1. **`global` removed.** "In one week the feature drew seven" bugs, and "Every feature that reads names across files paid a tax for globals" ([RFC: globals removal][rfc-globals]).
 2. **Reserved words broke the superset.** `local remote = ...` reported "`remote` is a reserved word", and `[[` opened a nested array instead of a long string; both "turned away the files a Luau user tries first" ([RFC: Luau parity][rfc-parity]).
@@ -330,7 +330,7 @@ From its RFCs and its history, in its own words. Each is what Alloy found, not a
 - The website still shows 0.1.3, which 0168 did not note.
 - Still true at 0.1.9: batching is not built, `class` does not compile, `throw` is not built.
 
-0168 also compared Alloy with the old project's design (its records D1 to D43 and rivetc's output). Those comparisons are to decisions this project does not carry, so they are not repeated here.
+0168 also compared Alloy with the old project's design (its records D1 to D43 and anvilc's output). Those comparisons are to decisions this project does not carry, so they are not repeated here.
 
 ## Not confirmed
 

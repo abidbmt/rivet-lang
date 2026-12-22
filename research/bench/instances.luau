@@ -2,7 +2,7 @@
 -- strings. Three jobs on Roblox: reading three typed attributes off 1,000 parts (or values kept in
 -- a Configuration beside them); binding 1,000 parts by a tag and letting them go; checking 1,000
 -- models for three named children. Each library is used as its README or its types show, beside
--- the same by hand and in Rivet, with probes for a missing or wrong value, a misspelt name and the
+-- the same by hand and in Anvil, with probes for a missing or wrong value, a misspelt name and the
 -- places a tag binds. Off Roblox the libraries only load. Built and run by research/bench/instances.sh.
 
 local roblox = not __standin
@@ -73,9 +73,9 @@ load("moonlets", function() return require(Packages.Moonlets.Wrapper) end)
 load("querybuilder", function() return require(Packages.QueryBuilder) end)
 load("nevermore-binder", function() return require(Packages.Nevermore.binder.Shared.Binder) end)
 load("nevermore-attribute", function() return require(Packages.Nevermore.attributeutils.Shared.AttributeValue) end)
--- Rivet's file connects its tag signals as it loads, which the stand-in does not have.
+-- Anvil's file connects its tag signals as it loads, which the stand-in does not have.
 if roblox then
-	load("rivet", function() return require(Packages.RivetInstances) end)
+	load("anvil", function() return require(Packages.AnvilInstances) end)
 end
 
 local names = {}
@@ -155,7 +155,7 @@ local function only(job)
 	return __only == nil or string.find(__only, job, 1, true) ~= nil
 end
 
-local rivet = L.rivet
+local anvil = L.anvil
 
 ---------------------------------------------------------------- Flamework's components
 -- What rbxts-transformer-flamework writes for `@Component({ tag, defaults })` on a class that
@@ -329,12 +329,12 @@ local function jobAttributes()
 		write = function(p, v) p:SetAttribute("range", v) end,
 		misspelt = function(p) return p:GetAttributes().rnge end,
 	})
-	if rivet then
-		form("Rivet: a tag struct's fields", {
-			pass = rivet.red_range,
-			read = rivet.read_range,
-			noWrite = "the build stops (rivet-build)",
-			noMisspelt = "the build stops (rivet-build)",
+	if anvil then
+		form("Anvil: a tag struct's fields", {
+			pass = anvil.red_range,
+			read = anvil.read_range,
+			noWrite = "the build stops (anvil-build)",
+			noMisspelt = "the build stops (anvil-build)",
 		})
 	end
 	if L.attribute then
@@ -925,10 +925,10 @@ local function jobBinding()
 			end
 		end,
 	})
-	if rivet then
-		form("Rivet: on Bound.added, on Bound.removed", {
+	if anvil then
+		form("Anvil: on Bound.added, on Bound.removed", {
 			start = function(_, bind, unbind)
-				rivet.hooks(bind, unbind)
+				anvil.hooks(bind, unbind)
 				return "Bound"
 			end,
 			startOnce = true,
@@ -1255,18 +1255,18 @@ local function jobBinding()
 		end
 	end
 
-	-- Rivet's start: the file loads again, with 1,000 tagged already.
-	if rivet then
-		rivet.hooks(function() end, function() end)
+	-- Anvil's start: the file loads again, with 1,000 tagged already.
+	if anvil then
+		anvil.hooks(function() end, function() end)
 		for _, p in parts do
 			p:AddTag("Bound")
 		end
 		settle(3)
 		__bundle.reset()
 		local t0 = os.clock()
-		local again = require(Packages.RivetInstances)
+		local again = require(Packages.AnvilInstances)
 		local ms = (os.clock() - t0) * 1000
-		print(`binding-start | Rivet: on Bound.added, on Bound.removed | {string.format("%.1f ms", ms)}, the file loading again | binds {again.bound_count()} of {N}`)
+		print(`binding-start | Anvil: on Bound.added, on Bound.removed | {string.format("%.1f ms", ms)}, the file loading again | binds {again.bound_count()} of {N}`)
 	end
 	folder:Destroy()
 end
@@ -1364,14 +1364,14 @@ local function jobChildren()
 			return m:FindFirstChild(name or "Humanoid") ~= nil and m:FindFirstChild("HumanoidRootPart") ~= nil
 		end,
 	})
-	if rivet then
-		form("Rivet: m as? Body", {
-			pass = rivet.bodies,
+	if anvil then
+		form("Anvil: m as? Body", {
+			pass = anvil.bodies,
 			accepts = function(m, name)
 				if name then
-					return "the build stops (rivet-build)"
+					return "the build stops (anvil-build)"
 				end
-				return rivet.is_body(m)
+				return anvil.is_body(m)
 			end,
 		})
 	end

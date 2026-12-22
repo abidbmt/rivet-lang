@@ -25,12 +25,12 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-LUAU_HOME = os.environ.get("RIVET_LUAU_HOME", os.path.expanduser("~/.cache/rivet-luau"))
+LUAU_HOME = os.environ.get("ANVIL_LUAU_HOME", os.path.expanduser("~/.cache/anvil-luau"))
 LUAU_VERSION = open(os.path.join(ROOT, "tools", "luau-version")).read().strip()
 LUAU_COMPILE = os.path.join(LUAU_HOME, LUAU_VERSION, "build", "luau-compile")
 LUAU = os.path.join(LUAU_HOME, LUAU_VERSION, "build", "luau")
 ROBLOX = os.environ.get("ROBLOX") == "1"
-WORK = tempfile.mkdtemp(prefix="rivet-limits-around-")
+WORK = tempfile.mkdtemp(prefix="anvil-limits-around-")
 KEEP = 180
 
 F = "local function f(i: number): number\n\treturn i * 0.1\nend\n\n"

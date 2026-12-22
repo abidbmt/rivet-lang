@@ -1,15 +1,15 @@
 # The syntax map
 
-Step 3 of [plan.md](../plan.md): every form Rivet will likely need, written in three syntax families over the same game code, with where each family blocks something later. Family B, braces, was picked on 2026-12-13 ([decisions.md](../decisions.md)). Its forms now live in [language.md](../language.md), built or planned. Its files here are parser tests (compiler/tests/syntax.rs), and are rewritten with every change to how Rivet looks. A and C stay as they were written, as the record of what B was picked over.
+Step 3 of [plan.md](../plan.md): every form Anvil will likely need, written in three syntax families over the same game code, with where each family blocks something later. Family B, braces, was picked on 2026-12-13 ([decisions.md](../decisions.md)). Its forms now live in [language.md](../language.md), built or planned. Its files here are parser tests (compiler/tests/syntax.rs), and are rewritten with every change to how Anvil looks. A and C stay as they were written, as the record of what B was picked over.
 
 | File | What it is |
 |---|---|
-| `coin-field.rivet` | Game 1, Coin field, as planned: coins, a leaderboard, coins that come back |
-| `coin-manager.rivet` | Real code: simple-game's [CoinManager.lua](../carried/ports/simple-game/original/CoinManager.lua) (MIT, © 2026 TheGamerBay, [license](../carried/ports/simple-game/original/LICENSE)) |
-| `wave-step.rivet` | Entities and a hot step: the wave round's enemies, path and buildings |
-| `game-forms.rivet` | Modules, server and client, remotes, saved data, tags, screens, timers and cleanup. The saving is simple-game's [GameLogic.lua](../carried/ports/simple-game/original/GameLogic.lua) |
-| `the-rest.rivet` | Types, generics, traits, errors, matching, loops and the small expressions |
-| [real/](real/README.md) | Real code: six files from six collected projects in Rivet, each beside its original and license ([research/real-code.md](../research/real-code.md)) |
+| `coin-field.av` | Game 1, Coin field, as planned: coins, a leaderboard, coins that come back |
+| `coin-manager.av` | Real code: simple-game's [CoinManager.lua](../carried/ports/simple-game/original/CoinManager.lua) (MIT, © 2026 TheGamerBay, [license](../carried/ports/simple-game/original/LICENSE)) |
+| `wave-step.av` | Entities and a hot step: the wave round's enemies, path and buildings |
+| `game-forms.av` | Modules, server and client, remotes, saved data, tags, screens, timers and cleanup. The saving is simple-game's [GameLogic.lua](../carried/ports/simple-game/original/GameLogic.lua) |
+| `the-rest.av` | Types, generics, traits, errors, matching, loops and the small expressions |
+| [real/](real/README.md) | Real code: six files from six collected projects in Anvil, each beside its original and license ([research/real-code.md](../research/real-code.md)) |
 
 ## The three families
 
@@ -57,7 +57,7 @@ The same five files in each family:
 - An explicit type at a call is written like an index, `f[int](x)`, and the checker tells them apart. A type that is not also an expression, such as `int?`, needs a `type` name there.
 
 **C, indentation.**
-- A block cannot sit inside an expression. A closure of more than one line has no form: the-rest.rivet's `spread` needs a named inner function where A and B pass a closure.
+- A block cannot sit inside an expression. A closure of more than one line has no form: the-rest.av's `spread` needs a named inner function where A and B pass a closure.
 - `:` ends a block's first line and also gives a type, so `tag struct Spinner: BasePart:` carries both.
 - An empty block needs a word (`pass`).
 - A line indented one step too few leaves its block with no error: the program changes, and nothing says so (the sheet's "catches mistakes early").

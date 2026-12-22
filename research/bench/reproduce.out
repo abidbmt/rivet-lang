@@ -2,14 +2,14 @@ Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
 == interpreted, -O2
 random | needs Roblox's Random: the stand-in's ignores its seed
 record | by hand: a table per input in a list | 0.123 µs an input | keeps all 1000
-record | Rivet: the last 12 remote calls a server heard | 0.255 µs a call | keeps 12, named in a stop
-record | input-capturer 0.1.3 | does not start: /tmp/rivet-bench/reproduce/all.luau:3942: attempt to index nil with number
+record | Anvil: the last 12 remote calls a server heard | 0.255 µs a call | keeps 12, named in a stop
+record | input-capturer 0.1.3 | does not start: /tmp/anvil-bench/reproduce/all.luau:3942: attempt to index nil with number
 record | input-capturer 0.1.3, serde swapped | starts
 record | input-capturer 0.1.3: startCapture, InputBegan | 1.129 µs an input | the frame and the input's signals, not capturing, 0.977
 replay | input-capturer 0.1.3: 4 keys a frame apart (97, 97, 98, 98) | gave back 97, 97, 98, 98; its promise after 10 s: Resolved
 replay | input-capturer 0.1.3: two keys in the same frame | gave back 97, 97, 97, 97, 97, 97, ... (41 in all, then the bench stopped it); its promise after 10 s: Started
 == on Roblox, a Luau execution task
-random | by hand: math.random, Luau's own generator | 24.9 µs per 1,000 draws | what Rivet games call; it can't be saved
+random | by hand: math.random, Luau's own generator | 24.9 µs per 1,000 draws | what Anvil games call; it can't be saved
 random | by hand: Random.new(seed) | 34.0 µs per 1,000 draws | the seed saves where it began, not where it is
 random | DebugRandom 1.0.3: new(seed), the same calls | 74.1 µs per 1,000 draws
 restore | 1,000 × NextNumber() | the same 1,000 draws
@@ -27,5 +27,5 @@ restore | DebugRandom.deserialize after 10,000 draws | 0.25 ms
 restore | DebugRandom.deserialize after 100,000 draws | 2.42 ms
 restore | DebugRandom.deserialize after 1,000,000 draws | 24.20 ms
 record | by hand: a table per input in a list | 0.069 µs an input | keeps all 1000
-record | Rivet: the last 12 remote calls a server heard | 0.190 µs a call | keeps 12, named in a stop
+record | Anvil: the last 12 remote calls a server heard | 0.190 µs a call | keeps 12, named in a stop
 record | input-capturer 0.1.3 | needs a client: it stops on a server, and a Luau execution task is one

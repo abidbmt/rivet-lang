@@ -1,12 +1,12 @@
-coins.rivet:73:22: warning: a player found from a part's parent: an accessory's handle, or a part deeper in a character, has another parent, so this finds nobody
+coins.av:73:22: warning: a player found from a part's parent: an accessory's handle, or a part deeper in a character, has another parent, so this finds nobody
   73 |         let player = Players.GetPlayerFromCharacter(character) ?? return
      |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    help: a player coming into a part is `on part.entered |player, stay|`; the player whose character holds a part, however deep, is `player_of(part)` from `rivet.hits`
-coins.rivet:83:21: warning: a Sound's id written where it plays
+    help: a player coming into a part is `on part.entered |player, stay|`; the player whose character holds a part, however deep, is `player_of(part)` from `anvil.hits`
+coins.av:83:21: warning: a Sound's id written where it plays
   83 |         let sound = Sound(
      |                     ^^^^^^
     help: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name
-logic.rivet:35:23: warning: a leaderboard made by hand
+logic.av:35:23: warning: a leaderboard made by hand
   35 |     let leaderstats = Folder(Name: "leaderstats", Parent: player)
      |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: write `@leaderboard` before each saved or player struct field it shows; its column follows the field

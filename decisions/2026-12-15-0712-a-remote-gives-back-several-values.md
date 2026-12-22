@@ -14,10 +14,10 @@
            }
 
            let (ok, message) = await process_purchase("Speed")
-  why:     the brief "What `rivet convert` still keeps as Luau": Simple Roblox Game's shop answers with two values
+  why:     the brief "What `anvil convert` still keeps as Luau": Simple Roblox Game's shop answers with two values
            (`return false, "Item not found!"`), the way a RemoteFunction's callback does, and a tuple is already
-           how Rivet writes a function's several values. The server sends them as one list in the answer,
-           `rivet_answer(player, n, true, {ok, message})`, and the client takes them out with
+           how Anvil writes a function's several values. The server sends them as one list in the answer,
+           `anvil_answer(player, n, true, {ok, message})`, and the client takes them out with
            `table.unpack(answer, 1, 2)`. A value that may be `nil` is refused, with the help to give back a struct,
            since Roblox's copy of a list cuts it short at a `nil`, the rule an enum case's values in an answer
            already follow (check.rs `cut_reply`). Checked on real Roblox: `python3 tests/roblox/run.py answers`,

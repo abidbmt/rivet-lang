@@ -1,7 +1,7 @@
 -- Sera (MadStudioRoblox/Sera, Apache 2.0): a schema for one entity, pushed one after another into
 -- a buffer of the snapshot's length, and read back until the buffer ends, as its README says
 -- entries combine. Sera has no lists, and checks nothing a client sends, so the list's length and
--- the checks Rivet makes are added here by hand.
+-- the checks Anvil makes are added here by hand.
 --!mount Sera=MadStudioRoblox_Sera/Sera.luau
 local Sera = require(Packages.Sera)
 local entity = Sera.Schema({ id = Sera.Uint16, position = Sera.Vector3, health = Sera.Uint8, state = Sera.Uint8 })

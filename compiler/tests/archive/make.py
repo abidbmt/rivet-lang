@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the archives tests/units.rs reads, with Python's zipfile, so Rivet's
+"""Writes the archives tests/units.rs reads, with Python's zipfile, so Anvil's
 reader is checked against a ZIP writer other than its own. BLAKE3 comes from
 the `blake3` package (pip install blake3); SHA-256 from hashlib.
 

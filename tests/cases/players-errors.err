@@ -1,49 +1,49 @@
-players-errors.rivet:3:5: error[player]: `count` needs a default: each player's starts with it as they join
+players-errors.av:3:5: error[player]: `count` needs a default: each player's starts with it as they join
   3 |     count: int
     |     ^^^^^
    help: `count: int = 0`
-players-errors.rivet:5:5: error[leaderboard]: `@leaderboard` takes the column's name, or none to name it after the field
+players-errors.av:5:5: error[leaderboard]: `@leaderboard` takes the column's name, or none to name it after the field
   5 |     @leaderboard(1)
     |     ^^^^^^^^^^^^^^^
    help: `@leaderboard("Fish")`
-players-errors.rivet:9:5: error[leaderboard]: the leaderboard shows ints, numbers, strings and bools, and `seen` is [string]
+players-errors.av:9:5: error[leaderboard]: the leaderboard shows ints, numbers, strings and bools, and `seen` is [string]
   9 |     seen: [string] = []
     |     ^^^^
    help: show a number worked out from it, with a method: `@leaderboard fn worth(self) -> int`
-players-errors.rivet:11:5: error[leaderboard]: a method on the leaderboard takes `self` alone: the leaderboard shows what it gives
+players-errors.av:11:5: error[leaderboard]: a method on the leaderboard takes `self` alone: the leaderboard shows what it gives
   11 |     @leaderboard
      |     ^^^^^^^^^^^^
     help: `fn twice(self) -> int`
-players-errors.rivet:18:5: error[leaderboard]: `@leaderboard` shows a player's own value: it goes in a `saved struct` or a `player struct`
+players-errors.av:18:5: error[leaderboard]: `@leaderboard` shows a player's own value: it goes in a `saved struct` or a `player struct`
   18 |     @leaderboard
      |     ^^^^^^^^^^^^
     help: `player struct Plain { ... }`
-players-errors.rivet:22:15: error[player]: `Kept` is each player's own, made as they join, so it has no types to be given
+players-errors.av:22:15: error[player]: `Kept` is each player's own, made as they join, so it has no types to be given
   22 | player struct Kept[T] {
      |               ^^^^
-players-errors.rivet:26:12: error[player]: a `Ready` is each player's own: Rivet makes one as each joins, and `Ready.of(player)` reads it
+players-errors.av:26:12: error[player]: a `Ready` is each player's own: Anvil makes one as each joins, and `Ready.of(player)` reads it
   26 | let made = Ready(bolts: 1)
      |            ^^^^^^^^^^^^^^^
-players-errors.rivet:28:23: error[remote]: a client remote sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `ready` is Ready
+players-errors.av:28:23: error[remote]: a client remote sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `ready` is Ready
   28 | client remote fn show(ready: Ready) {
      |                       ^^^^^
-players-errors.rivet:33:17: error[player]: a player struct has `Ready.of(player)`, `Ready.added`, `Ready.reset()` and, on a client, `Ready.mine`
+players-errors.av:33:17: error[player]: a player struct has `Ready.of(player)`, `Ready.added`, `Ready.reset()` and, on a client, `Ready.mine`
   33 |     print(Ready.count)
      |                 ^^^^^
-players-errors.rivet:37:8: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
+players-errors.av:37:8: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
   37 |     on Ready.added |player, ready| {
      |        ^^^^^^^^^^^
     help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
-players-errors.rivet:43:8: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
+players-errors.av:43:8: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
   43 |     on Players.entered |player| {
      |        ^^^^^^^^^^^^^^^
     help: say when it ends, as in `on RunService.Heartbeat until arena |dt| { }`, or move it to the top level
-players-errors.rivet:49:13: error[read-only]: `playing` can be read but not set
+players-errors.av:49:13: error[read-only]: `playing` can be read but not set
   49 |     Players.playing = []
      |             ^^^^^^^
-players-errors.rivet:53:21: error[test]: `join` takes the player's name, where their body stands if they have one, how many seconds they are still loading, as behind a pre-roll ad, and the locale their account is set to: `join("Ana")`, `join("Ana", at: Vector3(0, 3, 0))`, `join("Ana", loading: 8)`, `join("Ana", locale: "es-es")`
+players-errors.av:53:21: error[test]: `join` takes the player's name, where their body stands if they have one, how many seconds they are still loading, as behind a pre-roll ad, and the locale their account is set to: `join("Ana")`, `join("Ana", at: Vector3(0, 3, 0))`, `join("Ana", loading: 8)`, `join("Ana", locale: "es-es")`
   53 |     let ana = await join(loading: 5)
      |                     ^^^^^^^^^^^^^^^^
-players-errors.rivet:54:40: error[wrong-type]: expected number, and this is string
+players-errors.av:54:40: error[wrong-type]: expected number, and this is string
   54 |     let bo = await join("Bo", loading: "soon")
      |                                        ^^^^^^

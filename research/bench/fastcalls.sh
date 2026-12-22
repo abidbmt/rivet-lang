@@ -6,8 +6,8 @@
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
-L=${RIVET_LUAU:-luau}
-T=${TMPDIR:-/tmp}/rivet-bench/fastcalls
+L=${ANVIL_LUAU:-luau}
+T=${TMPDIR:-/tmp}/anvil-bench/fastcalls
 mkdir -p "$T"
 sed 's/^local label = \.\.\.$/local label = "the file assigns neither"/' "$here/fastcalls.luau" > "$T/plain.luau"
 { echo 'if _G.never then type, typeof = nil, nil end'

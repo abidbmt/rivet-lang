@@ -1,7 +1,7 @@
 -- Game 10, Harbor, played by two test players on real Roblox: the harbor is
 -- built, floats are cast and reeled, a fish gets away, the bucket is sold at
 -- the stall with a tenth to the chest, a rod is bought, the market moves, a
--- stop inside a press's handler names its Rivet lines, the player and the
+-- stop inside a press's handler names its Anvil lines, the player and the
 -- press, and the client's screen follows.
 -- tests/roblox/run.py builds and runs it.
 local real = game
@@ -96,7 +96,7 @@ local function unlocked(id)
 	local options = Instance.new("DataStoreGetOptions")
 	options.UseCache = false
 	local _, info = store:GetAsync("player_" .. id, options)
-	return info == nil or info:GetMetadata().rivet_lock == nil
+	return info == nil or info:GetMetadata().anvil_lock == nil
 end
 local function texts(root)
 	local out = {}
@@ -223,7 +223,7 @@ task.wait(0.3)
 cast(ava, Vector3.new(12, 0.5, -90))
 check("a full bucket casts no more", A.last("tell", ava) == "Your bucket is full: sell at the market stall" and workspace:FindFirstChild("Float") == nil)
 
--- A stop inside a press's handler names its Rivet lines, the player and the
+-- A stop inside a press's handler names its Anvil lines, the player and the
 -- press: Ava's body breaks for one cast.
 local body = ava.Character
 ava.Character = { FindFirstChild = function() error("the body is gone") end }
@@ -246,7 +246,7 @@ end
 print(whole)
 local press = "Ava (9911): Fishing.cast.Pressed(at: Vector3(12, 0.5, -90), part: Workspace.Harbor.Sea)"
 check("a stop in a press's handler is its first line alone", stopped ~= nil and string.find(stopped, "\n", 1, true) == nil)
-check("and all of it, before, names its Rivet lines, the player and the press", string.find(whole, "\n  at fishing%.rivet:%d+\n") ~= nil and string.find(whole, "\n  in the `on` at fishing%.rivet:%d+, sent by ") ~= nil and string.find(whole, `sent by {press}\n`, 1, true) ~= nil)
+check("and all of it, before, names its Anvil lines, the player and the press", string.find(whole, "\n  at fishing%.av:%d+\n") ~= nil and string.find(whole, "\n  in the `on` at fishing%.av:%d+, sent by ") ~= nil and string.find(whole, `sent by {press}\n`, 1, true) ~= nil)
 check("and the press among the last calls the server heard", string.find(whole, "\n  the last calls the server heard, oldest first:\n", 1, true) ~= nil and string.find(whole, `\n    {press}, 0.0 s before`, 1, true) ~= nil)
 
 -- The client's screen.

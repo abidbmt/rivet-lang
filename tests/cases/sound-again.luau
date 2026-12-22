@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from sound-again.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_template(item: any): Instance
+-- Written by Anvil from sound-again.av at -O1. Edit the Anvil file, not this one.
+local function anvil_template(item: any): Instance
 	local t = item.template
 
 	if t == nil then
@@ -25,7 +25,7 @@ local function rivet_template(item: any): Instance
 	return t
 end
 
-local function rivet_animator(x: Instance, ...): Animator
+local function anvil_animator(x: Instance, ...): Animator
 	if x:IsA("Animator") then
 		return x
 	end
@@ -54,18 +54,18 @@ local function rivet_animator(x: Instance, ...): Animator
 	return a
 end
 
-local rivet_held = setmetatable({}, { __mode = "k" })
-local rivet_voices = setmetatable({}, { __mode = "k" })
+local anvil_held = setmetatable({}, { __mode = "k" })
+local anvil_voices = setmetatable({}, { __mode = "k" })
 
-local function rivet_asset(item: any, x: Instance, ...): any
-	local held = rivet_held[x]
+local function anvil_asset(item: any, x: Instance, ...): any
+	local held = anvil_held[x]
 
 	if held == nil then
 		held = {}
-		rivet_held[x] = held
+		anvil_held[x] = held
 
 		x.Destroying:Connect(function()
-			rivet_held[x] = nil
+			anvil_held[x] = nil
 		end)
 	end
 
@@ -73,15 +73,15 @@ local function rivet_asset(item: any, x: Instance, ...): any
 
 	if v == nil then
 		if item.class == "Animation" then
-			v = rivet_animator(x):LoadAnimation(rivet_template(item))
+			v = anvil_animator(x):LoadAnimation(anvil_template(item))
 
 			for k, value in item.props do
 				v[k] = value
 			end
 		else
-			v = rivet_template(item):Clone()
+			v = anvil_template(item):Clone()
 			v.Parent = x
-			rivet_voices[v] = {}
+			anvil_voices[v] = {}
 		end
 
 		held[item] = v
@@ -90,8 +90,8 @@ local function rivet_asset(item: any, x: Instance, ...): any
 	return v
 end
 
-local function rivet_sound_play(s: Sound)
-	local copies = rivet_voices[s]
+local function anvil_sound_play(s: Sound)
+	local copies = anvil_voices[s]
 
 	if copies == nil or not s.IsPlaying or s.Looped then
 		s:Play()
@@ -111,9 +111,9 @@ local function rivet_sound_play(s: Sound)
 	copy:Play()
 end
 
-local function rivet_sound_stop(s: Sound)
+local function anvil_sound_stop(s: Sound)
 	s:Stop()
-	local copies = rivet_voices[s]
+	local copies = anvil_voices[s]
 
 	if copies ~= nil then
 		for copy in copies do
@@ -145,7 +145,7 @@ local function rig(name: string)
 end
 
 local function swing(body)
-	rivet_sound_play(rivet_asset(asset_Axe.swish, body))
+	anvil_sound_play(anvil_asset(asset_Axe.swish, body))
 end
 
 @native local function sounds(body, name: string)

@@ -8,7 +8,7 @@
            }
 
            saved struct Yard {        (with saves.lock holding `Garden = "Garden"`)
-           main.rivet:1:14: error[save]: `Yard` is a new saved struct, and none keeps the saves `Garden` kept in an earlier build
+           main.av:1:14: error[save]: `Yard` is a new saved struct, and none keeps the saves `Garden` kept in an earlier build
               help: if `Yard` is `Garden` renamed, write `@was(Garden)` above it, and every player keeps their save;
                     to let them go, take `Garden` out of saves.lock
 
@@ -23,11 +23,11 @@
            it. Kept in place, every server shares one store, one session lock and one save, and nothing is
            copied. A second rename keeps the same `@was`, since the store's name never changed. A tag struct
            does the same for its tag, so parts tagged in Studio stay its own.
-           saves.lock is written by every build, as rivet.lock is, not only by `rivet publish` as products.lock
+           saves.lock is written by every build, as anvil.lock is, not only by `anvil publish` as products.lock
            is: saves are written wherever the game runs with API access, Studio's playtests included, and a
-           game published from Studio never runs `rivet publish`. A store is let go by taking its line out,
+           game published from Studio never runs `anvil publish`. A store is let go by taking its line out,
            so losing saves is something written down, never a side effect of a rename. The error sits on the
-           new saved struct, where a rename is fixed; with none new, at the top of main.rivet.
+           new saved struct, where a rename is fixed; with none new, at the top of main.av.
            Tag structs have no lock: one used only by the game loses nothing when renamed, and an error for it
            would be friction. The editor's rename writes `@was` for both, as it does for a field.
   undo:    easy: `@was` before a struct is new and nothing else changed; saves.lock is deleted by hand.

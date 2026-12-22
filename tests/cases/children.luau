@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from children.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from children.av at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 300 20 301 21 307 22 308 23 309 25 312 26 315 29 328 30 331 33 332 34 338 35 339 34 341 38 342 39 344 41 345 42 346 43 351 0", {"children.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 300 20 301 21 307 22 308 23 309 25 312 26 315 29 328 30 331 33 332 34 338 35 339 34 341 38 342 39 344 41 345 42 346 43 351 0", {"children.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -171,27 +171,27 @@ do
 	end
 end
 
-local rivet_in_players = game:GetService("Players")
-local rivet_in_list = {}
-local rivet_in_waits = {}
+local anvil_in_players = game:GetService("Players")
+local anvil_in_list = {}
+local anvil_in_waits = {}
 
-local function rivet_in_come(player: Player)
-	rivet_in_waits[player] = nil
+local function anvil_in_come(player: Player)
+	anvil_in_waits[player] = nil
 
-	if player.Parent == nil or table.find(rivet_in_list, player) ~= nil then
+	if player.Parent == nil or table.find(anvil_in_list, player) ~= nil then
 		return
 	end
 
-	table.insert(rivet_in_list, player)
+	table.insert(anvil_in_list, player)
 end
 
-local function rivet_in_join(player: Player)
-	if rivet_in_waits[player] ~= nil then
+local function anvil_in_join(player: Player)
+	if anvil_in_waits[player] ~= nil then
 		return
 	end
 
 	if player.Presence == Enum.PlayerPresence.Connected then
-		rivet_in_come(player)
+		anvil_in_come(player)
 		return
 	end
 
@@ -200,39 +200,39 @@ local function rivet_in_join(player: Player)
 	watch = player:GetPropertyChangedSignal("Presence"):Connect(function()
 		if player.Presence == Enum.PlayerPresence.Connected then
 			watch:Disconnect()
-			rivet_in_come(player)
+			anvil_in_come(player)
 		end
 	end)
 
-	rivet_in_waits[player] = watch
+	anvil_in_waits[player] = watch
 end
 
-rivet_in_players.PlayerAdded:Connect(rivet_in_join)
+anvil_in_players.PlayerAdded:Connect(anvil_in_join)
 
-rivet_in_players.PlayerRemoving:Connect(function(player: Player)
-	local watch = rivet_in_waits[player]
+anvil_in_players.PlayerRemoving:Connect(function(player: Player)
+	local watch = anvil_in_waits[player]
 
 	if watch ~= nil then
-		rivet_in_waits[player] = nil
+		anvil_in_waits[player] = nil
 		watch:Disconnect()
 	end
 
-	local i = table.find(rivet_in_list, player)
+	local i = table.find(anvil_in_list, player)
 
 	if i ~= nil then
-		table.remove(rivet_in_list, i)
+		table.remove(anvil_in_list, i)
 	end
 end)
 
-for _, player in rivet_in_players:GetPlayers() do
-	rivet_in_join(player)
+for _, player in anvil_in_players:GetPlayers() do
+	anvil_in_join(player)
 end
 
-local function rivet_playing(): { Player }
-	return table.clone(rivet_in_list)
+local function anvil_playing(): { Player }
+	return table.clone(anvil_in_list)
 end
 
-local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+local function anvil_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
@@ -245,7 +245,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 			if c == nil or not c:IsA(kind) then
 				return nil
 			end
-		elseif rivet_as_kids(c, kind) == nil then
+		elseif anvil_as_kids(c, kind) == nil then
 			return nil
 		end
 	end
@@ -253,7 +253,7 @@ local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Inst
 	return x
 end
 
-local function rivet_child(x: Instance, name: string, class: string): Instance?
+local function anvil_child(x: Instance, name: string, class: string): Instance?
 	local c = x:FindFirstChild(name)
 
 	if c ~= nil and c:IsA(class) then
@@ -263,7 +263,7 @@ local function rivet_child(x: Instance, name: string, class: string): Instance?
 	return nil
 end
 
-local function rivet_child_sure(x: Instance, name: string, ...): Instance
+local function anvil_child_sure(x: Instance, name: string, ...): Instance
 	local c = x:FindFirstChild(name)
 
 	if c == nil then
@@ -273,11 +273,11 @@ local function rivet_child_sure(x: Instance, name: string, ...): Instance
 	return c
 end
 
-local rivet_kids_Chest__Controller = {"AnimationController", "Animator", "Animator"}
-local rivet_kids_Chest = {"Model", "Controller", rivet_kids_Chest__Controller, "Open", "Animation"}
-local rivet_kids_Body = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
+local anvil_kids_Chest__Controller = {"AnimationController", "Animator", "Animator"}
+local anvil_kids_Chest = {"Model", "Controller", anvil_kids_Chest__Controller, "Open", "Animation"}
+local anvil_kids_Body = {"Model", "Humanoid", "Humanoid", "HumanoidRootPart", "BasePart"}
 
-local function rivet_is_Body(x: Instance?, class: boolean?)
+local function anvil_is_Body(x: Instance?, class: boolean?)
 	if x == nil or class ~= false and not x:IsA("Model") then
 		return nil, nil, nil
 	end
@@ -298,25 +298,25 @@ local function rivet_is_Body(x: Instance?, class: boolean?)
 end
 
 local function open(found)
-	local chest = rivet_as_kids(found, rivet_kids_Chest)
+	local chest = anvil_as_kids(found, anvil_kids_Chest)
 
 	if chest == nil then
 		return
 	end
 
-	local track = rivet_child_sure(rivet_child_sure(chest, "Controller"), "Animator"):LoadAnimation(rivet_child_sure(chest, "Open"))
+	local track = anvil_child_sure(anvil_child_sure(chest, "Controller"), "Animator"):LoadAnimation(anvil_child_sure(chest, "Open"))
 	track:Play()
-	local glow = rivet_child(chest, "Glow", "BasePart")
+	local glow = anvil_child(chest, "Glow", "BasePart")
 
 	if glow ~= nil then
 		glow.Transparency = 1
 	end
 
 	local it_
-	local it = rivet_child(chest, "Lock", "BasePart")
+	local it = anvil_child(chest, "Lock", "BasePart")
 
 	if it ~= nil then
-		it_ = rivet_child(it, "Sparks", "ParticleEmitter")
+		it_ = anvil_child(it, "Sparks", "ParticleEmitter")
 	else
 		it_ = nil
 	end
@@ -329,7 +329,7 @@ local function open(found)
 end
 
 local function near(player, at: vector)
-	local body, _1, _2 = rivet_is_Body(player.Character, false)
+	local body, _1, _2 = anvil_is_Body(player.Character, false)
 
 	if body == nil then
 		return false
@@ -338,10 +338,10 @@ local function near(player, at: vector)
 	return _1.Health > 0 and vector.magnitude(_2.Position - at) < 10
 end
 
-workspace.ChildAdded:Connect(rivet_thread("`on` at children.rivet:38", @native function(child)
+workspace.ChildAdded:Connect(anvil_thread("`on` at children.av:38", @native function(child)
 	open(child)
 
-	for _, player in rivet_playing() do
+	for _, player in anvil_playing() do
 		if near(player, Vector3.new(0, 0, 0)) then
 			print(player.Name)
 		end

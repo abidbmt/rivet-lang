@@ -1,11 +1,11 @@
-//! What a Luau package gives a Rivet game, read from its own Luau: the
+//! What a Luau package gives an Anvil game, read from its own Luau: the
 //! functions and values of the table its top module gives back, and the
-//! types its type annotations name, as Rivet types.
+//! types its type annotations name, as Anvil types.
 //!
 //! Only what the package writes is read; nothing is guessed from how its
-//! code runs. A function whose types Rivet can't say (one that gives back
+//! code runs. A function whose types Anvil can't say (one that gives back
 //! several values, one whose type is an intersection) is left out and named,
-//! so `rivet add` can say why. A generic function or type reads as a Rivet
+//! so `anvil add` can say why. A generic function or type reads as an Anvil
 //! generic one, and a type pack `T...` as one type parameter `T`. Where the package writes no type, the value is `any`, as Roblox's own
 //! untyped values are.
 //!
@@ -23,7 +23,7 @@ use crate::roblox::{ApiType, DataType, Library, Param, Sig};
 
 use super::tree::{self, Item, Kind};
 
-/// A package as Rivet's checker sees it.
+/// A package as Anvil's checker sees it.
 #[derive(Debug, Clone, Default)]
 pub struct Read {
     /// The package's functions and values, under the game's name for it.
@@ -108,7 +108,7 @@ pub fn read_tree_at(root: &Item, start_at: &[String], alias: &str) -> Read {
     r.finish(lib)
 }
 
-/// Reads the Luau modules of a game's place that its Rivet uses, each by
+/// Reads the Luau modules of a game's place that its Anvil uses, each by
 /// the game's name for it and its names from the place's top
 /// (`["ServerScriptService", "RoundHandler"]`), from `root`, the place's
 /// scripts (`tree::place_scripts`). One reader reads them all, so a type
@@ -186,7 +186,7 @@ pub fn read_place(root: &Item, uses: &[(String, Vec<String>)]) -> Vec<Result<Rea
                 Ok(sig) => lib.call = Some(sig),
                 Err(why) => r.left_out.push((alias.clone(), why)),
             },
-            // A module of types alone, or one that gives back nothing Rivet reads.
+            // A module of types alone, or one that gives back nothing Anvil reads.
             _ => {}
         }
         // Its exported types, each by its name: a table is a type of its
@@ -212,7 +212,7 @@ pub fn read_place(root: &Item, uses: &[(String, Vec<String>)]) -> Vec<Result<Rea
             left_out: Vec::new(),
         }));
     }
-    // What Rivet can't read, with the module whose name it starts with.
+    // What Anvil can't read, with the module whose name it starts with.
     for (what, why) in std::mem::take(&mut r.left_out) {
         for read in out.iter_mut().flatten() {
             let prefix = format!("{}.", read.library.name);
@@ -378,7 +378,7 @@ enum LT {
     Opt(Box<LT>),
     /// `T...`: the values of a type pack.
     Pack(Box<LT>),
-    /// `typeof(...)`, a type pack, or anything else Rivet doesn't read.
+    /// `typeof(...)`, a type pack, or anything else Anvil doesn't read.
     Other(String),
 }
 
@@ -560,7 +560,7 @@ impl P<'_> {
             }
             _ => {
                 self.i += 1;
-                LT::Other("a type Rivet doesn't read".into())
+                LT::Other("a type Anvil doesn't read".into())
             }
         }
     }
@@ -710,7 +710,7 @@ impl P<'_> {
 
 // ---- Modules and their values ----------------------------------------------
 
-/// A value a module holds at its top, as far as Rivet reads it.
+/// A value a module holds at its top, as far as Anvil reads it.
 #[derive(Debug, Clone)]
 enum V {
     /// A function written in module `module`.
@@ -756,7 +756,7 @@ impl V {
             V::Bool => "a boolean",
             V::Table(_) => "a table",
             V::Inst(_) => "an Instance whose class the module doesn't say",
-            _ => "a value Rivet doesn't read",
+            _ => "a value Anvil doesn't read",
         }
     }
 }
@@ -776,7 +776,7 @@ struct Module {
 
 impl Default for V {
     fn default() -> V {
-        V::Unknown("the module gives back nothing Rivet reads".into())
+        V::Unknown("the module gives back nothing Anvil reads".into())
     }
 }
 
@@ -788,7 +788,7 @@ struct Reader<'a> {
     /// Each module's instance, by its path of names from the package's top.
     paths: Vec<(Vec<String>, &'a Item)>,
     types: Vec<DataType>,
-    /// `(module, alias)` of each table type made a Rivet type, by index.
+    /// `(module, alias)` of each table type made an Anvil type, by index.
     type_keys: HashMap<(usize, String), usize>,
     left_out: Vec<(String, String)>,
     /// Aliases being converted, so a type that names itself stops.
@@ -798,7 +798,7 @@ struct Reader<'a> {
     /// for it where a generic alias is used.
     scope: Vec<(String, ApiType)>,
     /// The root is a game's place, not a package: `game` and its services
-    /// are the root's, and a type Rivet can't say is `any` rather than
+    /// are the root's, and a type Anvil can't say is `any` rather than
     /// leaving out what names it (`read_place`).
     game: bool,
     /// The game's name for each module it uses, which names its types.
@@ -1027,7 +1027,7 @@ fn function_body(t: &[T], j: usize) -> (V, usize) {
     )
 }
 
-/// An expression at `i` as far as Rivet reads it, and the token after it
+/// An expression at `i` as far as Anvil reads it, and the token after it
 /// when it was read whole.
 fn expr(t: &[T], i: usize) -> (V, usize) {
     let (mut v, mut j) = match t.get(i) {
@@ -1041,7 +1041,7 @@ fn expr(t: &[T], i: usize) -> (V, usize) {
         }
         Some(T::Name(n)) if n == "require" => {
             let Some(T::Sym("(")) = t.get(i + 1) else {
-                return (V::Unknown("a `require` Rivet doesn't read".into()), i + 1);
+                return (V::Unknown("a `require` Anvil doesn't read".into()), i + 1);
             };
             let mut p = P { t, i: i + 1 };
             p.skip_group();
@@ -1054,7 +1054,7 @@ fn expr(t: &[T], i: usize) -> (V, usize) {
                     if next + 1 == p.i && !matches!(inner, V::Unknown(_)) {
                         (V::RequireOf(Box::new(inner)), p.i)
                     } else {
-                        (V::Unknown("a `require` Rivet doesn't read".into()), p.i)
+                        (V::Unknown("a `require` Anvil doesn't read".into()), p.i)
                     }
                 }
             }
@@ -1068,7 +1068,7 @@ fn expr(t: &[T], i: usize) -> (V, usize) {
                 && matches!(t.get(i + 5), Some(T::Sym(")"))) =>
         {
             let Some(T::Str(service)) = t.get(i + 4) else {
-                return (V::Unknown("a service Rivet doesn't read".into()), i + 6);
+                return (V::Unknown("a service Anvil doesn't read".into()), i + 6);
             };
             (
                 V::Field(
@@ -1091,13 +1091,13 @@ fn expr(t: &[T], i: usize) -> (V, usize) {
             let mut p = P { t, i: open };
             p.skip_group();
             if next > p.i {
-                return (V::Unknown("a value Rivet doesn't read".into()), p.i);
+                return (V::Unknown("a value Anvil doesn't read".into()), p.i);
             }
             (inner, p.i)
         }
         Some(T::Name(n)) => (V::Local(usize::MAX, n.clone()), i + 1),
         Some(T::Sym("{")) => table_expr(t, i),
-        _ => return (V::Unknown("a value Rivet doesn't read".into()), i),
+        _ => return (V::Unknown("a value Anvil doesn't read".into()), i),
     };
     // `.field`, a child found by name, and `::` casts, which give the value
     // the type written.
@@ -1351,7 +1351,7 @@ impl<'a> Reader<'a> {
                     }
                     V::Module(self.module(item, path))
                 }
-                _ => V::Unknown("a `require` Rivet doesn't read".into()),
+                _ => V::Unknown("a `require` Anvil doesn't read".into()),
             },
             V::Inst(_) => v.clone(),
             V::Cast(m, inner, ty) => match self.value_of(module, inner, depth + 1) {
@@ -1484,7 +1484,7 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// A function's Rivet signature, or why it has none.
+    /// A function's Anvil signature, or why it has none.
     fn sig_of(&mut self, v: &V) -> Result<Sig, String> {
         let V::Fn { generics, .. } = v else {
             return Err("not a function".into());
@@ -1568,14 +1568,14 @@ impl<'a> Reader<'a> {
                 Ok(ApiType::Tuple(parts))
             }
             _ => Err(format!(
-                "it gives back {} values, and a Rivet call takes one",
+                "it gives back {} values, and an Anvil call takes one",
                 ts.len()
             )),
         }
     }
 
-    /// A type as Rivet says it, read in module `m`. In a game's place, a
-    /// type Rivet can't say is `any`, and named in `left_out`.
+    /// A type as Anvil says it, read in module `m`. In a game's place, a
+    /// type Anvil can't say is `any`, and named in `left_out`.
     fn convert(&mut self, m: usize, t: &LT, ctx: &str) -> Result<ApiType, String> {
         match self.convert_strict(m, t, ctx) {
             Err(why) if self.game => {
@@ -1616,11 +1616,11 @@ impl<'a> Reader<'a> {
                     // `BasePart | Model`: what both are, a PVInstance.
                     ApiType::Named(c)
                 } else {
-                    // A union Rivet can't say, as Roblox's own are.
+                    // A union Anvil can't say, as Roblox's own are.
                     if self.game {
                         self.left_out.push((
                             ctx.to_string(),
-                            "`any`: a union of types Rivet holds apart".to_string(),
+                            "`any`: a union of types Anvil holds apart".to_string(),
                         ));
                     }
                     ApiType::Any
@@ -1634,10 +1634,10 @@ impl<'a> Reader<'a> {
             LT::Inter(parts) => match self.class_and_tables(m, parts) {
                 Some(class) => Ok(ApiType::Named(class)),
                 None => Err(format!(
-                    "{ctx}: an intersection of types, which Rivet can't say"
+                    "{ctx}: an intersection of types, which Anvil can't say"
                 )),
             },
-            // A type pack's values: one value, as Rivet's type parameter is.
+            // A type pack's values: one value, as Anvil's type parameter is.
             LT::Pack(inner) => match &**inner {
                 LT::Named(p, a)
                     if p.len() == 1 && a.is_empty() && self.in_scope(&p[0]).is_some() =>
@@ -1736,7 +1736,7 @@ impl<'a> Reader<'a> {
             if base.class(n).is_some() || base.datatype_index.contains_key(n) {
                 return Ok(ApiType::Named(n.to_string()));
             }
-            return Err(format!("{ctx}: `{n}`, a type Rivet can't find"));
+            return Err(format!("{ctx}: `{n}`, a type Anvil can't find"));
         }
         if path.len() == 2 {
             if path[0] == "Enum" && base.enum_index.contains_key(&path[1]) {
@@ -1756,7 +1756,7 @@ impl<'a> Reader<'a> {
             }
         }
         Err(format!(
-            "{ctx}: `{}`, a type Rivet can't find",
+            "{ctx}: `{}`, a type Anvil can't find",
             path.join(".")
         ))
     }
@@ -1833,7 +1833,7 @@ impl<'a> Reader<'a> {
             }
             LT::Inter(parts) if self.class_and_tables(m, parts).is_some() => {
                 // `Instance & { Static: Instance }`: an Instance whose
-                // children the table names, which Rivet reads as the class.
+                // children the table names, which Anvil reads as the class.
                 Ok(ApiType::Named(self.class_and_tables(m, parts).unwrap()))
             }
             LT::Inter(parts) => {
@@ -1862,7 +1862,7 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// A type made of tables already made, `nil` and classes, as Rivet says
+    /// A type made of tables already made, `nil` and classes, as Anvil says
     /// it without converting anything again: `None` for anything else.
     fn shallow(&self, m: usize, t: &LT) -> Option<ApiType> {
         match t {
@@ -1937,7 +1937,7 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// A table type made a Rivet type `alias.Name`: its function fields that
+    /// A table type made an Anvil type `alias.Name`: its function fields that
     /// take `self` first are methods, the rest fields that can be set. Its
     /// type parameters, if any, are its own: a table written in place inside
     /// a generic function names none of the function's. Gives its name.
@@ -2210,7 +2210,7 @@ mod tests {
             p.fields.get("height"),
             Some(&ApiType::Optional(Box::new(ApiType::Number)))
         );
-        // A generic function reads as a Rivet generic one.
+        // A generic function reads as an Anvil generic one.
         let spin = &r.library.functions[1].1;
         assert_eq!(spin.generics, ["T"]);
         assert_eq!(spin.params[0].ty, ApiType::Param("T".into()));

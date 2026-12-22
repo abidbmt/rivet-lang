@@ -1,4 +1,4 @@
-//! `rivet add` end to end, against a stand-in for Wally's registry on this
+//! `anvil add` end to end, against a stand-in for Wally's registry on this
 //! machine: its index and the ZIP files of each version. The real registry was
 //! used for game 12 (decisions.md, 2026-12-14); this keeps it working offline.
 
@@ -47,7 +47,7 @@ fn zip(files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut central = Vec::new();
     for (name, text) in files {
         let at = out.len() as u32;
-        let crc = rivet::archive::crc32(text);
+        let crc = anvil::archive::crc32(text);
         let header = |sig: u32, central: bool| {
             let mut h = Vec::new();
             h.extend_from_slice(&sig.to_le_bytes());
@@ -200,16 +200,16 @@ fn tar_gz(files: &[(&str, &[u8])]) -> Vec<u8> {
         gz.extend_from_slice(&(!(c.len() as u16)).to_le_bytes());
         gz.extend_from_slice(c);
     }
-    gz.extend_from_slice(&rivet::archive::crc32(&tar).to_le_bytes());
+    gz.extend_from_slice(&anvil::archive::crc32(&tar).to_le_bytes());
     gz.extend_from_slice(&(tar.len() as u32).to_le_bytes());
     gz
 }
 
-fn rivet(base: &str, args: &[&str]) -> (bool, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+fn anvil(base: &str, args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_anvil"))
         .args(args)
-        .env("RIVET_WALLY", base)
-        .env("RIVET_PESDE", format!("{base}/pesde"))
+        .env("ANVIL_WALLY", base)
+        .env("ANVIL_PESDE", format!("{base}/pesde"))
         .env("NO_PROXY", "127.0.0.1")
         .env("no_proxy", "127.0.0.1")
         .output()
@@ -223,20 +223,20 @@ fn rivet(base: &str, args: &[&str]) -> (bool, String) {
 }
 
 fn fresh(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("rivet-packages-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("anvil-packages-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-/// What a game's build puts in `ServerScriptService.Rivet.Packages`, as
+/// What a game's build puts in `ServerScriptService.Anvil.Packages`, as
 /// `class name` lines.
 fn in_place(game: &Path) -> Vec<String> {
-    let built = rivet::project::build(game, rivet::optimize::Level::O1).unwrap();
-    let model = rivet::sync::model(&built.layout).unwrap();
-    let dom = rivet::place::Dom::read(&model.bytes).unwrap();
-    let rivet_folder = dom.child(dom.child(None, "1"), "Rivet").unwrap();
-    let packages = dom.child(Some(rivet_folder), "Packages").unwrap();
+    let built = anvil::project::build(game, anvil::optimize::Level::O1).unwrap();
+    let model = anvil::sync::model(&built.layout).unwrap();
+    let dom = anvil::place::Dom::read(&model.bytes).unwrap();
+    let anvil_folder = dom.child(dom.child(None, "1"), "Anvil").unwrap();
+    let packages = dom.child(Some(anvil_folder), "Packages").unwrap();
     dom.instances[packages]
         .children
         .iter()
@@ -263,7 +263,7 @@ return Vec
 const PROJECT: &str = r#"{ "name": "vec", "tree": { "$path": "src" } }"#;
 
 #[test]
-fn add_a_luau_package_then_a_rivet_one() {
+fn add_a_luau_package_then_a_anvil_one() {
     let registry = Arc::new(Mutex::new(Registry::default()));
     {
         let mut r = registry.lock().unwrap();
@@ -295,21 +295,21 @@ fn add_a_luau_package_then_a_rivet_one() {
     let base = stand_in(registry.clone());
     let game = fresh("game");
     std::fs::write(
-        game.join("main.rivet"),
+        game.join("main.av"),
         "use vec\n\nfn reach(x: number, y: number) -> number {\n    vec.length(vec.add(vec.Vec(x: x, y: y), vec.Vec(x: 0, y: 1)))\n}\n\ntest(\"a package adds\") {\n    expect(reach(3, 3) == 5)\n}\n",
     )
     .unwrap();
     let g = game.to_str().unwrap();
 
     // No version: the newest, and any later one in its line.
-    let (ok, out) = rivet(&base, &["add", g, "acme/vec"]);
+    let (ok, out) = anvil(&base, &["add", g, "acme/vec"]);
     assert!(ok, "{out}");
     assert!(
         out.contains("`use vec`, then vec.add(), vec.length()"),
         "{out}"
     );
-    assert!(read(&game.join("rivet.toml")).contains("vec = \"acme/vec@1.2.0\""));
-    let lock = read(&game.join("rivet.lock"));
+    assert!(read(&game.join("anvil.toml")).contains("vec = \"acme/vec@1.2.0\""));
+    let lock = read(&game.join("anvil.lock"));
     assert!(
         lock.contains("name = \"acme/vec\"\nversion = \"1.2.0\""),
         "{lock}"
@@ -320,11 +320,11 @@ fn add_a_luau_package_then_a_rivet_one() {
     );
 
     // The game uses it, and its tests pass off Roblox.
-    let (ok, out) = rivet(&base, &["test", g]);
+    let (ok, out) = anvil(&base, &["test", g]);
     assert!(ok && out.contains("1 passed"), "{out}");
 
     // What the checker says when a package is used wrong.
-    let main = read(&game.join("main.rivet"));
+    let main = read(&game.join("main.av"));
     for (code, said) in [
         ("use vec.{add}\n", "`vec` is a Luau package, used whole"),
         ("use vec\nlet v = vec.Vec(x: 1)\n", "`vec.Vec` needs `y`"),
@@ -341,16 +341,16 @@ fn add_a_luau_package_then_a_rivet_one() {
             "`vec` is a package of this game, not used here",
         ),
     ] {
-        std::fs::write(game.join("main.rivet"), code).unwrap();
-        let (ok, out) = rivet(&base, &["build", g]);
+        std::fs::write(game.join("main.av"), code).unwrap();
+        let (ok, out) = anvil(&base, &["build", g]);
         assert!(!ok && out.contains(said), "{code}\n{out}");
     }
-    std::fs::write(game.join("main.rivet"), main).unwrap();
+    std::fs::write(game.join("main.av"), main).unwrap();
 
     // A package needing vec 0.1 puts that version beside 1.2.0.
-    let (ok, out) = rivet(&base, &["add", g, "acme/arrows@2"]);
+    let (ok, out) = anvil(&base, &["add", g, "acme/arrows@2"]);
     assert!(ok, "{out}");
-    let lock = read(&game.join("rivet.lock"));
+    let lock = read(&game.join("anvil.lock"));
     assert!(
         lock.contains("version = \"0.1.4\"") && lock.contains("version = \"1.2.0\""),
         "{lock}"
@@ -366,14 +366,14 @@ fn add_a_luau_package_then_a_rivet_one() {
         &[("default.project.json", PROJECT), ("src/init.luau", VEC_1)],
     );
     let heard = registry.lock().unwrap().heard.len();
-    let (ok, out) = rivet(&base, &["build", g]);
+    let (ok, out) = anvil(&base, &["build", g]);
     assert!(ok, "{out}");
     assert_eq!(
         registry.lock().unwrap().heard.len(),
         heard,
         "a locked build asks nothing"
     );
-    assert!(read(&game.join("rivet.lock")).contains("version = \"1.2.0\""));
+    assert!(read(&game.join("anvil.lock")).contains("version = \"1.2.0\""));
     let packages = in_place(&game);
     assert!(
         packages.contains(&"ModuleScript vec".to_string()),
@@ -395,41 +395,41 @@ fn add_a_luau_package_then_a_rivet_one() {
             ("src/init.luau", "return {}\n"),
         ],
     );
-    let (ok, out) = rivet(&base, &["build", g]);
+    let (ok, out) = anvil(&base, &["build", g]);
     assert!(!ok && out.contains("acme/vec@1.2.0"), "{out}");
     assert!(!game.join("packages/_Index/acme_vec@1.2.0").exists());
 
-    // A Rivet package, from a folder beside the game.
+    // An Anvil package, from a folder beside the game.
     let beside = fresh("beside");
     let shapes = beside.join("shapes");
     std::fs::create_dir_all(&shapes).unwrap();
     std::fs::write(
-        shapes.join("lib.rivet"),
+        shapes.join("lib.av"),
         "use geo.{times}\n\npub fn area(w: int, h: int) -> int {\n    times(w, h)\n}\n",
     )
     .unwrap();
     std::fs::write(
-        shapes.join("geo.rivet"),
+        shapes.join("geo.av"),
         "pub fn times(a: int, b: int) -> int {\n    a * b\n}\n",
     )
     .unwrap();
     let plain = fresh("plain");
     std::fs::write(
-        plain.join("main.rivet"),
-        "use shapes.{area}\nuse shapes.geo.{times}\n\ntest(\"a Rivet package's functions\") {\n    expect(area(3, 4) == times(2, 6))\n}\n",
+        plain.join("main.av"),
+        "use shapes.{area}\nuse shapes.geo.{times}\n\ntest(\"an Anvil package's functions\") {\n    expect(area(3, 4) == times(2, 6))\n}\n",
     )
     .unwrap();
-    let (ok, out) = rivet(
+    let (ok, out) = anvil(
         &base,
         &["add", plain.to_str().unwrap(), shapes.to_str().unwrap()],
     );
     assert!(ok, "{out}");
-    assert!(plain.join("packages/shapes/lib.rivet").is_file());
-    let (ok, out) = rivet(&base, &["test", plain.to_str().unwrap()]);
+    assert!(plain.join("packages/shapes/lib.av").is_file());
+    let (ok, out) = anvil(&base, &["test", plain.to_str().unwrap()]);
     assert!(ok && out.contains("1 passed"), "{out}");
 
     // Taking a package out.
-    let (ok, out) = rivet(&base, &["remove", plain.to_str().unwrap(), "shapes"]);
+    let (ok, out) = anvil(&base, &["remove", plain.to_str().unwrap(), "shapes"]);
     assert!(ok, "{out}");
     assert!(!plain.join("packages/shapes").exists());
     for d in [game, beside, plain] {
@@ -439,9 +439,9 @@ fn add_a_luau_package_then_a_rivet_one() {
 
 /// A model file of one Part named `name`, as Studio saves one.
 fn part_model(name: &str) -> Vec<u8> {
-    let mut dom = rivet::place::Dom::default();
-    let mut part = rivet::place::Instance::new("Part", name);
-    part.set("Anchored", rivet::place::Value::Bool(true));
+    let mut dom = anvil::place::Dom::default();
+    let mut part = anvil::place::Instance::new("Part", name);
+    part.set("Anchored", anvil::place::Value::Bool(true));
     dom.add(part, None);
     dom.write().unwrap()
 }
@@ -484,23 +484,23 @@ fn a_package_ships_data_text_and_models() {
     let base = stand_in(registry);
     let game = fresh("files");
     std::fs::write(
-        game.join("main.rivet"),
+        game.join("main.av"),
         "use kit\n\nprint(kit.first())\n\ntest(\"a package reads its own JSON and TOML\") {\n    expect(kit.first() == \"Ana\")\n    expect(kit.most() == 3)\n}\n",
     )
     .unwrap();
     let g = game.to_str().unwrap();
-    let (ok, out) = rivet(&base, &["add", g, "acme/kit"]);
+    let (ok, out) = anvil(&base, &["add", g, "acme/kit"]);
     assert!(ok, "{out}");
     assert!(
         out.contains("left out: strings.csv: a localization table"),
         "{out}"
     );
-    let (ok, out) = rivet(&base, &["test", g]);
+    let (ok, out) = anvil(&base, &["test", g]);
     assert!(ok && out.contains("1 passed"), "{out}");
-    let (ok, out) = rivet(&base, &["place", g]);
+    let (ok, out) = anvil(&base, &["place", g]);
     assert!(ok, "{out}");
-    let model = std::fs::read(game.join("build/rivet.rbxm")).unwrap();
-    let dom = rivet::place::Dom::read(&model).unwrap();
+    let model = std::fs::read(game.join("build/anvil.rbxm")).unwrap();
+    let dom = anvil::place::Dom::read(&model).unwrap();
     let find = |path: &[&str]| -> usize {
         let mut at = None;
         for p in path {
@@ -511,7 +511,7 @@ fn a_package_ships_data_text_and_models() {
         }
         at.unwrap()
     };
-    let kit = ["Rivet", "Packages", "_Index", "acme_kit@1.0.0", "kit"];
+    let kit = ["Anvil", "Packages", "_Index", "acme_kit@1.0.0", "kit"];
     let at = |last: &str| {
         let mut p = kit.to_vec();
         p.push(last);
@@ -519,7 +519,7 @@ fn a_package_ships_data_text_and_models() {
     };
     let data = &dom.instances[at("data")];
     assert_eq!(data.class, "ModuleScript");
-    let rivet::place::Value::String(src) = data.get("Source").unwrap() else {
+    let anvil::place::Value::String(src) = data.get("Source").unwrap() else {
         panic!()
     };
     let src = String::from_utf8_lossy(src);
@@ -534,7 +534,7 @@ fn a_package_ships_data_text_and_models() {
     assert_eq!(notes.class, "StringValue");
     assert_eq!(
         notes.get("Value"),
-        Some(&rivet::place::Value::String(
+        Some(&anvil::place::Value::String(
             b"Lamps glow at night.\n".to_vec()
         ))
     );
@@ -542,7 +542,7 @@ fn a_package_ships_data_text_and_models() {
     for name in ["lamp", "sign"] {
         let m = &dom.instances[at(name)];
         assert_eq!(m.class, "Part");
-        assert_eq!(m.get("Anchored"), Some(&rivet::place::Value::Bool(true)));
+        assert_eq!(m.get("Anchored"), Some(&anvil::place::Value::Bool(true)));
     }
     assert!(dom.child(Some(find(&kit)), "strings").is_none());
     assert!(dom.child(Some(find(&kit)), "wally").is_none());
@@ -583,20 +583,20 @@ fn a_package_from_pesde() {
     let base = stand_in(registry);
     let game = fresh("pesde");
     std::fs::write(
-        game.join("main.rivet"),
+        game.join("main.av"),
         "use fmt\n\nprint(fmt.reach(3, 4))\n\ntest(\"a pesde package and the Wally one it needs\") {\n    expect(fmt.reach(3, 4) == \"5 studs\")\n}\n",
     )
     .unwrap();
     let g = game.to_str().unwrap();
-    let (ok, out) = rivet(&base, &["add", g, "pesde:acme/fmt"]);
+    let (ok, out) = anvil(&base, &["add", g, "pesde:acme/fmt"]);
     assert!(ok, "{out}");
     assert!(out.contains("`use fmt`, then fmt.reach()"), "{out}");
     assert!(
-        read(&game.join("rivet.toml")).contains("fmt = \"pesde:acme/fmt@0.1.0\""),
+        read(&game.join("anvil.toml")).contains("fmt = \"pesde:acme/fmt@0.1.0\""),
         "{}",
-        read(&game.join("rivet.toml"))
+        read(&game.join("anvil.toml"))
     );
-    let lock = read(&game.join("rivet.lock"));
+    let lock = read(&game.join("anvil.lock"));
     assert!(
         lock.contains("name = \"pesde:acme/fmt\"")
             && lock.contains("dependencies = [\"Vec = acme/vec@1.2.0\"]"),
@@ -606,12 +606,12 @@ fn a_package_from_pesde() {
         game.join("packages/_Index/acme+fmt@0.1.0/src/init.luau")
             .is_file()
     );
-    let (ok, out) = rivet(&base, &["test", g]);
+    let (ok, out) = anvil(&base, &["test", g]);
     assert!(ok && out.contains("1 passed"), "{out}");
-    let (ok, out) = rivet(&base, &["place", g]);
+    let (ok, out) = anvil(&base, &["place", g]);
     assert!(ok, "{out}");
     let dom =
-        rivet::place::Dom::read(&std::fs::read(game.join("build/rivet.rbxm")).unwrap()).unwrap();
+        anvil::place::Dom::read(&std::fs::read(game.join("build/anvil.rbxm")).unwrap()).unwrap();
     let find = |path: &[&str]| -> Option<usize> {
         let mut at = None;
         for p in path {
@@ -620,10 +620,10 @@ fn a_package_from_pesde() {
         at
     };
     let source = |i: usize| match dom.instances[i].get("Source") {
-        Some(rivet::place::Value::String(s)) => String::from_utf8_lossy(s).into_owned(),
+        Some(anvil::place::Value::String(s)) => String::from_utf8_lossy(s).into_owned(),
         _ => String::new(),
     };
-    let top = ["Rivet", "Packages", "_Index", "acme+fmt@0.1.0", "fmt"];
+    let top = ["Anvil", "Packages", "_Index", "acme+fmt@0.1.0", "fmt"];
     let src = find(&[&top[..], &["src"]].concat()).unwrap_or_else(|| panic!("{}", dom.dump()));
     assert_eq!(dom.instances[src].class, "ModuleScript");
     let link = find(&[&top[..], &["roblox_packages", "Vec"]].concat())
@@ -635,7 +635,7 @@ fn a_package_from_pesde() {
     );
     assert!(find(&[&top[..], &["README"]].concat()).is_none());
     assert!(find(&[&top[..], &["tests"]].concat()).is_none());
-    let root = find(&["Rivet", "Packages", "fmt"]).unwrap();
+    let root = find(&["Anvil", "Packages", "fmt"]).unwrap();
     assert!(
         source(root).contains("script.Parent._Index[\"acme+fmt@0.1.0\"][\"fmt\"][\"src\"]"),
         "{}",
@@ -645,7 +645,7 @@ fn a_package_from_pesde() {
 }
 
 #[test]
-fn a_rivet_package_with_packages_of_its_own() {
+fn a_anvil_package_with_packages_of_its_own() {
     let registry = Arc::new(Mutex::new(Registry::default()));
     {
         let mut r = registry.lock().unwrap();
@@ -663,7 +663,7 @@ fn a_rivet_package_with_packages_of_its_own() {
     let shapes = beside.join("shapes");
     std::fs::create_dir_all(&shapes).unwrap();
     std::fs::write(
-        shapes.join("lib.rivet"),
+        shapes.join("lib.av"),
         "pub fn area(w: int, h: int) -> int {\n    w * h\n}\n",
     )
     .unwrap();
@@ -671,18 +671,18 @@ fn a_rivet_package_with_packages_of_its_own() {
     let tally = beside.join("tally");
     std::fs::create_dir_all(&tally).unwrap();
     std::fs::write(
-        tally.join("rivet.toml"),
+        tally.join("anvil.toml"),
         "[packages]\nvec = \"acme/vec@0.1.4\"\nshapes = \"../shapes\"\n",
     )
     .unwrap();
     std::fs::write(
-        tally.join("lib.rivet"),
+        tally.join("lib.av"),
         "use vec\nuse shapes.{area}\n\npub fn reach(x: number, y: number) -> number {\n    vec.length(vec.Vec(x: x, y: y))\n}\n\npub fn cells(w: int, h: int) -> int {\n    area(w, h)\n}\n",
     )
     .unwrap();
     let game = fresh("nested-game");
     std::fs::write(
-        game.join("main.rivet"),
+        game.join("main.av"),
         "use vec\nuse tally.{reach, cells}\nuse shapes.{area}\n\ntest(\"packages that use packages\") {\n    expect(reach(3, 4) == 5)\n    expect(cells(2, 3) == area(3, 2))\n    expect(vec.length(vec.Vec(x: 6, y: 8)) == 10)\n}\n",
     )
     .unwrap();
@@ -692,25 +692,25 @@ fn a_rivet_package_with_packages_of_its_own() {
         shapes.to_str().unwrap(),
         tally.to_str().unwrap(),
     ] {
-        let (ok, out) = rivet(&base, &["add", g, what]);
+        let (ok, out) = anvil(&base, &["add", g, what]);
         assert!(ok, "{what}: {out}");
     }
 
     // tally's vec is the 0.1 line, beside the game's 1.2; shapes is one copy.
-    let lock = read(&game.join("rivet.lock"));
+    let lock = read(&game.join("anvil.lock"));
     assert!(
         lock.contains("version = \"0.1.4\"") && lock.contains("version = \"1.2.0\""),
         "{lock}"
     );
     assert!(lock.contains("\"vec = acme/vec@0.1.4\""), "{lock}");
-    assert!(lock.contains("\"shapes = rivet:shapes\""), "{lock}");
-    assert!(game.join("packages/tally/lib.rivet").is_file());
-    assert!(game.join("packages/shapes/lib.rivet").is_file());
+    assert!(lock.contains("\"shapes = anvil:shapes\""), "{lock}");
+    assert!(game.join("packages/tally/lib.av").is_file());
+    assert!(game.join("packages/shapes/lib.av").is_file());
     assert!(!game.join("packages/shapes2").exists());
 
-    let (ok, out) = rivet(&base, &["test", g]);
+    let (ok, out) = anvil(&base, &["test", g]);
     assert!(ok && out.contains("1 passed"), "{out}");
-    let (ok, out) = rivet(&base, &["build", g]);
+    let (ok, out) = anvil(&base, &["build", g]);
     assert!(ok, "{out}");
     let packages = in_place(&game);
     assert!(
@@ -727,34 +727,34 @@ fn a_rivet_package_with_packages_of_its_own() {
     // A build with no packages/ installs them again from the lock alone.
     std::fs::remove_dir_all(game.join("packages")).unwrap();
     let heard = registry.lock().unwrap().heard.len();
-    let (ok, out) = rivet(&base, &["build", g]);
+    let (ok, out) = anvil(&base, &["build", g]);
     assert!(ok, "{out}");
     let asked = registry.lock().unwrap().heard[heard..].to_vec();
     assert!(asked.iter().all(|h| !h.contains("index")), "{asked:?}");
-    assert!(game.join("packages/tally/rivet.toml").is_file());
-    assert_eq!(read(&game.join("rivet.lock")), lock);
+    assert!(game.join("packages/tally/anvil.toml").is_file());
+    assert_eq!(read(&game.join("anvil.lock")), lock);
 
     // A package's own names stay its own: the game didn't name tally's.
     std::fs::write(
-        game.join("main.rivet"),
+        game.join("main.av"),
         "use tally.{reach}\n\nlet n = vec.length(vec.Vec(x: 1, y: 2)) + reach(1, 1)\n",
     )
     .unwrap();
-    let toml = read(&game.join("rivet.toml")).replace("vec = \"acme/vec@1.2.0\"\n", "");
-    std::fs::write(game.join("rivet.toml"), toml).unwrap();
-    let (ok, out) = rivet(&base, &["build", g]);
+    let toml = read(&game.join("anvil.toml")).replace("vec = \"acme/vec@1.2.0\"\n", "");
+    std::fs::write(game.join("anvil.toml"), toml).unwrap();
+    let (ok, out) = anvil(&base, &["build", g]);
     assert!(!ok && out.contains("no name `vec` here"), "{out}");
     std::fs::write(
-        game.join("main.rivet"),
+        game.join("main.av"),
         "use tally.{reach}\nuse shapes.{area}\n\nlet n = reach(1, 1)\n",
     )
     .unwrap();
     std::fs::write(
-        game.join("rivet.toml"),
-        read(&game.join("rivet.toml")).replace("shapes = ", "# shapes = "),
+        game.join("anvil.toml"),
+        read(&game.join("anvil.toml")).replace("shapes = ", "# shapes = "),
     )
     .unwrap();
-    let (ok, out) = rivet(&base, &["build", g]);
+    let (ok, out) = anvil(&base, &["build", g]);
     assert!(
         !ok && out.contains("`shapes` is a package of `tally`, not of this game"),
         "{out}"
@@ -805,8 +805,8 @@ fn a_generic_package_function() {
     let base = stand_in(registry.clone());
     let game = fresh("generic");
     let g = game.to_str().unwrap();
-    std::fs::write(game.join("main.rivet"), "fn none() {}\n").unwrap();
-    let (ok, out) = rivet(&base, &["add", g, "acme/signal"]);
+    std::fs::write(game.join("main.av"), "fn none() {}\n").unwrap();
+    let (ok, out) = anvil(&base, &["add", g, "acme/signal"]);
     assert!(ok, "{out}");
     assert!(out.contains("`use signal`, then signal.new()"), "{out}");
     assert!(
@@ -816,14 +816,14 @@ fn a_generic_package_function() {
 
     // Its `task.spawn` and `Random` are the tests' own, off Roblox.
     std::fs::write(
-        game.join("main.rivet"),
+        game.join("main.av"),
         "use signal\n\nvar heard: [int] = []\n\ntest(\"a generic package's signal\") {\n    let hits: signal.Signal[int] = signal.new()\n    let c = hits.Connect(|n| heard.push(n))\n    hits.Fire(2)\n    c.Disconnect()\n    hits.Fire(3)\n    expect(heard.len() == 1 and heard[1] == 2)\n}\n",
     )
     .unwrap();
-    let (ok, out) = rivet(&base, &["test", g]);
+    let (ok, out) = anvil(&base, &["test", g]);
     assert!(ok && out.contains("1 passed"), "{out}");
 
-    let main = read(&game.join("main.rivet"));
+    let main = read(&game.join("main.av"));
     for (code, said) in [
         (
             "use signal\nlet s = signal.new()\n",
@@ -846,24 +846,24 @@ fn a_generic_package_function() {
             "signal.Signal[string]",
         ),
     ] {
-        std::fs::write(game.join("main.rivet"), code).unwrap();
-        let (ok, out) = rivet(&base, &["build", g]);
+        std::fs::write(game.join("main.av"), code).unwrap();
+        let (ok, out) = anvil(&base, &["build", g]);
         assert!(!ok && out.contains(said), "{code}\n{out}");
     }
-    std::fs::write(game.join("main.rivet"), main).unwrap();
+    std::fs::write(game.join("main.av"), main).unwrap();
     let _ = std::fs::remove_dir_all(game);
 }
 
-/// `rivet` with a cache of its own and a git identity, for the tests of
-/// Rivet's registries.
-fn rivet_in(cache: &Path, args: &[&str]) -> (bool, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+/// `anvil` with a cache of its own and a git identity, for the tests of
+/// Anvil's registries.
+fn anvil_in(cache: &Path, args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_anvil"))
         .args(args)
-        .env("RIVET_CACHE", cache)
-        .env("GIT_AUTHOR_NAME", "Rivet test")
-        .env("GIT_AUTHOR_EMAIL", "test@rivet.invalid")
-        .env("GIT_COMMITTER_NAME", "Rivet test")
-        .env("GIT_COMMITTER_EMAIL", "test@rivet.invalid")
+        .env("ANVIL_CACHE", cache)
+        .env("GIT_AUTHOR_NAME", "Anvil test")
+        .env("GIT_AUTHOR_EMAIL", "test@anvil.invalid")
+        .env("GIT_COMMITTER_NAME", "Anvil test")
+        .env("GIT_COMMITTER_EMAIL", "test@anvil.invalid")
         .output()
         .unwrap();
     let text = format!(
@@ -878,10 +878,10 @@ fn git_in(at: &Path, args: &[&str]) {
     let out = Command::new("git")
         .current_dir(at)
         .args(args)
-        .env("GIT_AUTHOR_NAME", "Rivet test")
-        .env("GIT_AUTHOR_EMAIL", "test@rivet.invalid")
-        .env("GIT_COMMITTER_NAME", "Rivet test")
-        .env("GIT_COMMITTER_EMAIL", "test@rivet.invalid")
+        .env("GIT_AUTHOR_NAME", "Anvil test")
+        .env("GIT_AUTHOR_EMAIL", "test@anvil.invalid")
+        .env("GIT_COMMITTER_NAME", "Anvil test")
+        .env("GIT_COMMITTER_EMAIL", "test@anvil.invalid")
         .output()
         .unwrap();
     assert!(
@@ -902,26 +902,26 @@ fn file_url(dir: &Path) -> String {
     }
 }
 
-/// A Rivet package `abid/dice` at `version`, whose `roll` gives `rolled`.
+/// An Anvil package `abid/dice` at `version`, whose `roll` gives `rolled`.
 /// The registry is a TOML literal string, so a Windows path stays as it is.
 fn dice(dir: &Path, registry: &str, version: &str, rolled: &str) {
     std::fs::create_dir_all(dir).unwrap();
     std::fs::write(
-        dir.join("rivet.toml"),
+        dir.join("anvil.toml"),
         format!(
-            "[package]\nname = \"abid/dice\"\nversion = \"{version}\"\n\n[registry]\nrivet = '{registry}'\n"
+            "[package]\nname = \"abid/dice\"\nversion = \"{version}\"\n\n[registry]\nanvil = '{registry}'\n"
         ),
     )
     .unwrap();
     std::fs::write(
-        dir.join("lib.rivet"),
+        dir.join("lib.av"),
         format!("pub fn roll(sides: int) -> int {{\n    {rolled}\n}}\n"),
     )
     .unwrap();
 }
 
 #[test]
-fn publish_to_a_rivet_registry_then_add_from_it() {
+fn publish_to_a_anvil_registry_then_add_from_it() {
     let place = fresh("registry");
     let cache = place.join("cache");
     // The registry: a git repository of its own, here a bare one on this
@@ -934,14 +934,14 @@ fn publish_to_a_rivet_registry_then_add_from_it() {
 
     dice(&pkg, &url, "0.1.0", "sides");
     let p = pkg.to_str().unwrap();
-    let (ok, out) = rivet_in(&cache, &["publish", p]);
+    let (ok, out) = anvil_in(&cache, &["publish", p]);
     assert!(ok, "{out}");
     assert!(out.contains("published abid/dice 0.1.0"), "{out}");
     // A version never changes.
-    let (ok, out) = rivet_in(&cache, &["publish", p]);
+    let (ok, out) = anvil_in(&cache, &["publish", p]);
     assert!(!ok && out.contains("never changes"), "{out}");
     dice(&pkg, &url, "0.2.0", "sides - 1");
-    let (ok, out) = rivet_in(&cache, &["publish", p]);
+    let (ok, out) = anvil_in(&cache, &["publish", p]);
     assert!(ok, "{out}");
 
     // The registry's files, as anyone who clones it sees them.
@@ -952,68 +952,68 @@ fn publish_to_a_rivet_registry_then_add_from_it() {
         index.contains("version = \"0.1.0\"") && index.contains("version = \"0.2.0\""),
         "{index}"
     );
-    assert!(read(&seen.join("abid/dice/0.2.0/lib.rivet")).contains("sides - 1"));
-    assert!(seen.join("rivet-registry.toml").is_file());
+    assert!(read(&seen.join("abid/dice/0.2.0/lib.av")).contains("sides - 1"));
+    assert!(seen.join("anvil-registry.toml").is_file());
 
     // A game that names the registry adds the newest, and an older line
     // beside it under another name.
     let game = fresh("registry-game");
     std::fs::write(
-        game.join("rivet.toml"),
-        format!("[registry]\nrivet = \"{url}\"\n"),
+        game.join("anvil.toml"),
+        format!("[registry]\nanvil = \"{url}\"\n"),
     )
     .unwrap();
     std::fs::write(
-        game.join("main.rivet"),
+        game.join("main.av"),
         "use dice.{roll}\nuse older.{first_roll}\n\ntest(\"both versions\") {\n    expect(roll(6) == 5)\n    expect(first_roll(6) == 6)\n}\n",
     )
     .unwrap();
     std::fs::write(
-        game.join("older.rivet"),
+        game.join("older.av"),
         "use first.{roll}\n\npub fn first_roll(sides: int) -> int {\n    roll(sides)\n}\n",
     )
     .unwrap();
     let g = game.to_str().unwrap();
-    let (ok, out) = rivet_in(&cache, &["add", g, "rivet:abid/dice"]);
+    let (ok, out) = anvil_in(&cache, &["add", g, "anvil:abid/dice"]);
     assert!(ok, "{out}");
     assert!(
-        out.contains("added dice = \"rivet:abid/dice@0.2.0\""),
+        out.contains("added dice = \"anvil:abid/dice@0.2.0\""),
         "{out}"
     );
-    let (ok, out) = rivet_in(&cache, &["add", g, "rivet:abid/dice@0.1", "as", "first"]);
+    let (ok, out) = anvil_in(&cache, &["add", g, "anvil:abid/dice@0.1", "as", "first"]);
     assert!(ok, "{out}");
-    let lock = read(&game.join("rivet.lock"));
+    let lock = read(&game.join("anvil.lock"));
     assert!(
-        lock.contains("source = \"rivet:abid/dice@0.2.0\"\nversion = \"0.2.0\"\nblake3 = ")
-            && lock.contains("source = \"rivet:abid/dice@0.1\"\nversion = \"0.1.0\"\nblake3 = "),
+        lock.contains("source = \"anvil:abid/dice@0.2.0\"\nversion = \"0.2.0\"\nblake3 = ")
+            && lock.contains("source = \"anvil:abid/dice@0.1\"\nversion = \"0.1.0\"\nblake3 = "),
         "{lock}"
     );
-    let (ok, out) = rivet_in(&cache, &["test", g]);
+    let (ok, out) = anvil_in(&cache, &["test", g]);
     assert!(ok, "{out}");
 
     // The lock holds: a newer version in the registry changes nothing until
     // asked, and a build needs no registry at all.
     dice(&pkg, &url, "0.2.1", "sides - 2");
-    let (ok, out) = rivet_in(&cache, &["publish", p]);
+    let (ok, out) = anvil_in(&cache, &["publish", p]);
     assert!(ok, "{out}");
     std::fs::rename(&bare, place.join("gone.git")).unwrap();
-    let (ok, out) = rivet_in(&cache, &["test", g]);
+    let (ok, out) = anvil_in(&cache, &["test", g]);
     assert!(ok, "the lock and packages/ are enough: {out}");
-    assert_eq!(read(&game.join("rivet.lock")), lock);
+    assert_eq!(read(&game.join("anvil.lock")), lock);
     std::fs::rename(place.join("gone.git"), &bare).unwrap();
 
     // A version whose files were changed in the registry after it was
     // published is refused.
     git_in(&seen, &["pull", "--quiet"]);
     std::fs::write(
-        seen.join("abid/dice/0.2.0/lib.rivet"),
+        seen.join("abid/dice/0.2.0/lib.av"),
         "pub fn roll(sides: int) -> int {\n    sides + 100\n}\n",
     )
     .unwrap();
     git_in(&seen, &["commit", "--quiet", "-am", "change 0.2.0"]);
     git_in(&seen, &["push", "--quiet"]);
     std::fs::remove_dir_all(game.join("packages")).unwrap();
-    let (ok, out) = rivet_in(&cache, &["test", g]);
+    let (ok, out) = anvil_in(&cache, &["test", g]);
     assert!(
         !ok && out.contains("is not the version that was published"),
         "{out}"
@@ -1023,20 +1023,20 @@ fn publish_to_a_rivet_registry_then_add_from_it() {
     let folder = place.join("shelf");
     let pkg2 = place.join("dice-folder");
     dice(&pkg2, folder.to_str().unwrap(), "1.0.0", "sides * 2");
-    let (ok, out) = rivet_in(&cache, &["publish", pkg2.to_str().unwrap()]);
+    let (ok, out) = anvil_in(&cache, &["publish", pkg2.to_str().unwrap()]);
     assert!(ok, "{out}");
-    assert!(folder.join("abid/dice/1.0.0/lib.rivet").is_file());
+    assert!(folder.join("abid/dice/1.0.0/lib.av").is_file());
 
     // A published package names its packages by registry, never by folder.
     std::fs::write(
-        pkg2.join("rivet.toml"),
+        pkg2.join("anvil.toml"),
         format!(
-            "[package]\nname = \"abid/dice\"\nversion = \"1.0.1\"\n\n[registry]\nrivet = '{}'\n\n[packages]\nshapes = \"../shapes\"\n",
+            "[package]\nname = \"abid/dice\"\nversion = \"1.0.1\"\n\n[registry]\nanvil = '{}'\n\n[packages]\nshapes = \"../shapes\"\n",
             folder.display()
         ),
     )
     .unwrap();
-    let (ok, out) = rivet_in(&cache, &["publish", pkg2.to_str().unwrap()]);
+    let (ok, out) = anvil_in(&cache, &["publish", pkg2.to_str().unwrap()]);
     assert!(
         !ok && out.contains("names its packages by registry"),
         "{out}"
@@ -1044,7 +1044,7 @@ fn publish_to_a_rivet_registry_then_add_from_it() {
 
     // A package that doesn't check is not published.
     dice(&pkg2, folder.to_str().unwrap(), "1.0.2", "sides + \"one\"");
-    let (ok, out) = rivet_in(&cache, &["publish", pkg2.to_str().unwrap()]);
+    let (ok, out) = anvil_in(&cache, &["publish", pkg2.to_str().unwrap()]);
     assert!(!ok && out.contains("does not check"), "{out}");
     assert!(!folder.join("abid/dice/1.0.2").exists());
 }
@@ -1052,7 +1052,7 @@ fn publish_to_a_rivet_registry_then_add_from_it() {
 #[test]
 fn outdated_packages_listed_then_updated() {
     // Three packages, one from each place a newer version comes from:
-    // Wally, a Rivet registry and git.
+    // Wally, an Anvil registry and git.
     let registry = Arc::new(Mutex::new(Registry::default()));
     let kit = |v: &str| {
         format!(
@@ -1067,16 +1067,16 @@ fn outdated_packages_listed_then_updated() {
     let place = fresh("outdated");
     let cache = place.join("cache");
     let run = |args: &[&str]| -> (bool, String) {
-        let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        let out = Command::new(env!("CARGO_BIN_EXE_anvil"))
             .args(args)
-            .env("RIVET_WALLY", &base)
-            .env("RIVET_CACHE", &cache)
+            .env("ANVIL_WALLY", &base)
+            .env("ANVIL_CACHE", &cache)
             .env("NO_PROXY", "127.0.0.1")
             .env("no_proxy", "127.0.0.1")
-            .env("GIT_AUTHOR_NAME", "Rivet test")
-            .env("GIT_AUTHOR_EMAIL", "test@rivet.invalid")
-            .env("GIT_COMMITTER_NAME", "Rivet test")
-            .env("GIT_COMMITTER_EMAIL", "test@rivet.invalid")
+            .env("GIT_AUTHOR_NAME", "Anvil test")
+            .env("GIT_AUTHOR_EMAIL", "test@anvil.invalid")
+            .env("GIT_COMMITTER_NAME", "Anvil test")
+            .env("GIT_COMMITTER_EMAIL", "test@anvil.invalid")
             .output()
             .unwrap();
         let text = format!(
@@ -1099,7 +1099,7 @@ fn outdated_packages_listed_then_updated() {
     git_in(&repo, &["init", "--quiet"]);
     let tag = |sides: &str, tag: &str| {
         std::fs::write(
-            repo.join("lib.rivet"),
+            repo.join("lib.av"),
             format!("pub fn sides() -> int {{\n    {sides}\n}}\n"),
         )
         .unwrap();
@@ -1118,17 +1118,17 @@ fn outdated_packages_listed_then_updated() {
 
     let game = fresh("outdated-game");
     std::fs::write(
-        game.join("rivet.toml"),
-        format!("[registry]\nrivet = '{}'\n", shelf.display()),
+        game.join("anvil.toml"),
+        format!("[registry]\nanvil = '{}'\n", shelf.display()),
     )
     .unwrap();
     std::fs::write(
-        game.join("main.rivet"),
+        game.join("main.av"),
         "use dice.{roll}\nuse kit\nuse shapes.{sides}\n\ntest(\"packages\") {\n    expect(kit.version() != \"\")\n    expect(roll(sides()) > 0)\n}\n",
     )
     .unwrap();
     let g = game.to_str().unwrap();
-    for spec in ["acme/kit", "rivet:abid/dice", &format!("{url}#v1.0.0")] {
+    for spec in ["acme/kit", "anvil:abid/dice", &format!("{url}#v1.0.0")] {
         let (ok, out) = run(&["add", g, spec]);
         assert!(ok, "{out}");
     }
@@ -1158,34 +1158,34 @@ fn outdated_packages_listed_then_updated() {
          dice     {:<w$}  0.1.0    0.1.1    0.2.0\n\
          shapes   {shapes}  {first}  {first}  v1.1.0\n\
          \n\
-         3 of 3 are behind: `rivet outdated {g} --update` takes what each requirement fits, and `--latest` the latest, raising the requirement in rivet.toml\n",
-        "from", "acme/kit@1.0.0", "rivet:abid/dice@0.1.0"
+         3 of 3 are behind: `anvil outdated {g} --update` takes what each requirement fits, and `--latest` the latest, raising the requirement in anvil.toml\n",
+        "from", "acme/kit@1.0.0", "anvil:abid/dice@0.1.0"
     );
     assert!(out.ends_with(&want), "{out}\n--- want\n{want}");
 
-    // --update moves each to what fits, and rivet.toml stays.
-    let toml_before = read(&game.join("rivet.toml"));
+    // --update moves each to what fits, and anvil.toml stays.
+    let toml_before = read(&game.join("anvil.toml"));
     let (ok, out) = run(&["outdated", g, "--update"]);
     assert!(ok, "{out}");
     assert!(
         out.starts_with("updated\nacme/kit 1.0.0 → 1.0.1\ndice 0.1.0 → 0.1.1\n"),
         "{out}"
     );
-    assert_eq!(read(&game.join("rivet.toml")), toml_before);
+    assert_eq!(read(&game.join("anvil.toml")), toml_before);
 
     // --latest with a name moves that one past its requirement.
     let (ok, out) = run(&["outdated", g, "shapes", "--latest"]);
     assert!(ok, "{out}");
     assert!(
         out.starts_with(&format!(
-            "updated\nshapes = \"{url}#v1.1.0\" in rivet.toml, which was \"{shapes}\"\nshapes {first} → {second}\n"
+            "updated\nshapes = \"{url}#v1.1.0\" in anvil.toml, which was \"{shapes}\"\nshapes {first} → {second}\n"
         )),
         "{out}"
     );
     let (ok, out) = run(&["outdated", g, "--latest"]);
     assert!(ok, "{out}");
     assert!(
-        out.contains("kit = \"acme/kit@2.0.0\" in rivet.toml"),
+        out.contains("kit = \"acme/kit@2.0.0\" in anvil.toml"),
         "{out}"
     );
     assert!(out.contains("acme/kit 1.0.1 → 2.0.0"), "{out}");
@@ -1202,7 +1202,7 @@ fn outdated_packages_listed_then_updated() {
     let (ok, out) = run(&["outdated", g, "dise", "--update"]);
     assert!(
         !ok && out
-            .contains("`dise` is not a package of this game: rivet.toml names kit, dice, shapes"),
+            .contains("`dise` is not a package of this game: anvil.toml names kit, dice, shapes"),
         "{out}"
     );
 }

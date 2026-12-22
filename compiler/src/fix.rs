@@ -1,4 +1,4 @@
-//! `rivet fix`: code written in a form Rivet has changed, rewritten in the
+//! `anvil fix`: code written in a form Anvil has changed, rewritten in the
 //! form that replaced it. A change to a form keeps the old form as an
 //! error whose first fix writes the new one (`Diagnostic::old_form`); this
 //! makes those fixes in a game's files, and checks again, until none is
@@ -25,8 +25,8 @@ pub struct Fixed {
     pub warning: bool,
 }
 
-/// What `rivet fix` did to a game or a file: each rewrite, and the errors
-/// left, as `rivet check` prints them, or nothing when it checks.
+/// What `anvil fix` did to a game or a file: each rewrite, and the errors
+/// left, as `anvil check` prints them, or nothing when it checks.
 #[derive(Debug, Default)]
 pub struct Report {
     pub fixed: Vec<Fixed>,
@@ -46,7 +46,7 @@ enum Unit {
     Game {
         dir: PathBuf,
         root: PathBuf,
-        /// Only this file is written, when `rivet fix` named one file of a
+        /// Only this file is written, when `anvil fix` named one file of a
         /// game.
         only: Option<PathBuf>,
     },
@@ -87,7 +87,7 @@ fn units_of(path: &Path, out: &mut Vec<Unit>) -> Result<(), String> {
             }
             return Ok(());
         }
-        if path.join("main.rivet").is_file() {
+        if path.join("main.av").is_file() {
             out.push(Unit::Game {
                 dir: path.to_path_buf(),
                 root: crate::project::root_of(path)?,
@@ -107,7 +107,7 @@ fn units_of(path: &Path, out: &mut Vec<Unit>) -> Result<(), String> {
             if name.starts_with('.') || name == "build" || name == crate::packages::FOLDER {
                 continue;
             }
-            if e.is_dir() || name.ends_with(".rivet") {
+            if e.is_dir() || name.ends_with(".av") {
                 units_of(&e, out)?;
             }
         }
@@ -123,7 +123,7 @@ fn units_of(path: &Path, out: &mut Vec<Unit>) -> Result<(), String> {
             root: crate::project::root_of(dir)?,
             only: Some(path.to_path_buf()),
         }),
-        None if Path::new("main.rivet").is_file() => out.push(Unit::Game {
+        None if Path::new("main.av").is_file() => out.push(Unit::Game {
             dir: PathBuf::from("."),
             root: crate::project::root_of(Path::new("."))?,
             only: Some(path.to_path_buf()),
@@ -141,13 +141,13 @@ fn load(unit: &Unit) -> Result<SourceFile, String> {
                 std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
             let name = path
                 .file_name()
-                .map_or("main.rivet".into(), |n| n.to_string_lossy().into_owned());
+                .map_or("main.av".into(), |n| n.to_string_lossy().into_owned());
             Ok(SourceFile::alone(name, text))
         }
     }
 }
 
-/// Where a part (file) of what `unit` read is on disk, when `rivet fix`
+/// Where a part (file) of what `unit` read is on disk, when `anvil fix`
 /// may write it: never a package's or the framework's.
 fn path_of(unit: &Unit, file: &SourceFile, part: usize) -> Option<PathBuf> {
     match unit {
@@ -235,7 +235,7 @@ fn fix_unit(unit: &Unit, report: &mut Report) -> Result<(), String> {
         parts.sort();
         parts.dedup();
         for part in parts {
-            let path = path_of(unit, &file, part).expect("a part rivet fix writes");
+            let path = path_of(unit, &file, part).expect("a part anvil fix writes");
             let base = file.parts[part].start;
             let end = file
                 .parts

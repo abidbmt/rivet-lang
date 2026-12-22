@@ -1,3 +1,0 @@
-let greeting = "Hello from Rivet"
-print(greeting)
-print("tab\tand \"quotes\" and \\ and é")

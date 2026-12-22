@@ -1,5 +1,5 @@
 -- Roblox's restart notice on real Roblox: one server, a copy of
--- tests/cases/restart.rivet's Luau with its own Players, and the real data
+-- tests/cases/restart.av's Luau with its own Players, and the real data
 -- store. No script can fire the notice itself, and Roblox sends it only to
 -- game servers of a published version, never to a Luau execution task's
 -- (checked 2026-12-14), so the server's stand-in fires it, as Roblox would,
@@ -63,7 +63,7 @@ if PART == "one" then
 	print(string.format("written within %.1f s", os.clock() - started))
 	local v, meta = read(9011)
 	check("with what the handler changed", v ~= nil and v.warned == 1)
-	check("and the save stays locked, since the player is still here", meta.rivet_lock ~= nil)
+	check("and the save stays locked, since the player is still here", meta.anvil_lock ~= nil)
 
 	-- The players stay, and leaving still saves and lets go.
 	GA.saves[ana].rounds = 8
@@ -71,9 +71,9 @@ if PART == "one" then
 	A.leave(bo)
 	wait_for(function()
 		local _, m = read(9011)
-		return m.rivet_lock == nil
+		return m.anvil_lock == nil
 	end, 20)
 	v, meta = read(9011)
-	check("leaving after the notice saves and lets go", v.rounds == 8 and meta.rivet_lock == nil)
+	check("leaving after the notice saves and lets go", v.rounds == 8 and meta.anvil_lock == nil)
 end
 print(if failed == 0 then "all passed" else `{failed} failed`)

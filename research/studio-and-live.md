@@ -10,17 +10,17 @@ The answer first:
   - Lyra ignores other servers' session locks in Studio "to facilitate testing", so a lock bug can't show there ([Locks.luau#L168-L171](https://github.com/paradoxum-games/lyra/blob/e8927a9daa7c1be24bbafc600e8ed0bf0befe3e5/src/Locks.luau#L168-L171)).
   - DataStore2 saves nothing in Studio unless a `BoolValue` asks it to.
   - Only geode keeps Studio's data apart from players' on the real services, under a `studio_` scope. One game, price-point, does the same by hand.
-- **Rivet's saving has no Studio branch, so a playtest with data store access takes a live player's save.** It loads and locks the same `player_<id>` key a live server does. Without access, each player gets the warning `Garden for Ana did not load, so it starts fresh and is not saved`, followed by Roblox's 403 message.
-- **The server Rivet's `--roblox` tests run on is real, but it runs no physics.** It is a Luau execution task ([bench/studio-probe.out](bench/studio-probe.out)):
+- **Anvil's saving has no Studio branch, so a playtest with data store access takes a live player's save.** It loads and locks the same `player_<id>` key a live server does. Without access, each player gets the warning `Garden for Ana did not load, so it starts fresh and is not saved`, followed by Roblox's 403 message.
+- **The server Anvil's `--roblox` tests run on is real, but it runs no physics.** It is a Luau execution task ([bench/studio-probe.out](bench/studio-probe.out)):
   - It says it is not Studio. Its `RunState` is `Stopped`, and `Heartbeat` fires 181 times in 3 s while `Stepped`, `PreSimulation` and `PostSimulation` never fire. A loose ball 19 studs above a floor doesn't move, and `Touched` never fires. A script can't start the simulation: `RunService:Run()` and `StepPhysics` need a plugin.
   - Tweens and raycasts work. So do data stores, memory stores, messaging (a message heard back 69 ms after it was sent), `ReserveServer` and `GetProductInfo`.
   - Text filtering refuses: "The sender must be connected to the current server". The task has 0 players and `MaxPlayers` 1. It is a reserved server: it has a `PrivateServerId`, which only a VIP or reserved server has, and owner 0, which a VIP server never has ([DataModel.yaml#L319-L320](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/reference/engine/classes/DataModel.yaml#L319-L320), [#L385-L386](https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/reference/engine/classes/DataModel.yaml#L385-L386)).
-- **Rivet's skip note gets this wrong.** For a test that waits on a touch, `rivet test` prints "runs on Roblox, with --roblox: … Roblox fires it on its own". With `--roblox` the same test fails: the ball is still at 1020 ([bench/studio-fall.out](bench/studio-fall.out)). docs/guides/testing.md makes the same promise for touches, deaths and where a loose part falls.
+- **Anvil's skip note gets this wrong.** For a test that waits on a touch, `anvil test` prints "runs on Roblox, with --roblox: … Roblox fires it on its own". With `--roblox` the same test fails: the ball is still at 1020 ([bench/studio-fall.out](bench/studio-fall.out)). docs/guides/testing.md makes the same promise for touches, deaths and where a loose part falls.
 - **10 tools drive Studio's own tests from outside, through `StudioTestService`, and 5 of them start tests with several real clients.** Those 5 are rodeo, Roblox Studio MCP, Nevermore's studio-bridge, claudio and Luu Code. A plugin calls `ExecuteMultiplayerTestAsync(players, args)`, and the game's server reads the args and ends the test. Four tools add lag to a playtest through `NetworkSettings`: scrim around its bot runs, and three agent tools on request. Every one needs Studio open on Windows or macOS. None was timed here.
-- **19 projects run code on a real server through Open Cloud.** 14 of them put a new version of the place up first: 12 save one, and jestir and Tripwire publish to the live game by default. flipbook and Rivet send the code beside the task and leave the place as it is. RbxUtil sends one script. Each faces the same server: no physics and no players.
-- **Rivet takes three asks.** A test that needs physics says so, on the stand-in and on Roblox. In Studio, saved structs live apart from players' saves, and a missing data store access gives one line, not a warning per player. `rivet play --players 2 --lag 200` gives a playtest with two real clients and lag. That is the one place before publishing where physics, touches and real clients meet.
+- **19 projects run code on a real server through Open Cloud.** 14 of them put a new version of the place up first: 12 save one, and jestir and Tripwire publish to the live game by default. flipbook and Anvil send the code beside the task and leave the place as it is. RbxUtil sends one script. Each faces the same server: no physics and no players.
+- **Anvil takes three asks.** A test that needs physics says so, on the stand-in and on Roblox. In Studio, saved structs live apart from players' saves, and a missing data store access gives one line, not a warning per player. `anvil play --players 2 --lag 200` gives a playtest with two real clients and lag. That is the one place before publishing where physics, touches and real clients meet.
 
-How it was measured. The 482 branches come from [scripts/studio.py](scripts/studio.py), run over the collection's clones (output in `research/out/studio.tsv`). It finds each `IsStudio()` or `IsRunMode()` call, and each use of a name a file gives its answer, in code that is not a test. It sorts each one by the words around it, three lines before and eight after, into the first kind that matches. Read by hand, a random 15 had one in the wrong kind, but the six smallest kinds had 11 of 27 in a neighbouring one (a badge counted as a purchase, a print as a web request), so their counts are rough. The Studio-driving tools and runners come from [scripts/studio_tools.py](scripts/studio_tools.py) (output in `research/out/studio-tools.tsv`). It counts `StudioTestService` calls, Luau execution task requests, `run-in-roblox` runs and the names of `NetworkSettings`' lag settings. The lag count gives 23 candidates; read by hand, 4 set them and the rest are copies of Roblox's API. The save libraries are the 28 of [saving.md](saving.md), at the commits read there, each searched for `IsStudio`, "403" and API access. Roblox's side is read from creator-docs at [`922ac3d`](https://github.com/Roblox/creator-docs/commit/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b) (2026-12-15). The server's side comes from [bench/studio-probe.luau](bench/studio-probe.luau), run as one Luau execution task on the test place with Roblox 0.751.0.7511587. It writes nothing to a data store or memory store: it reads keys never written, sends a message on a topic of its own and asks for one reserved server code it never uses. It prints the place owner's ids and names only as whether a call worked. Each time is one call, once. The physics test is [bench/studio-fall/main.rivet](bench/studio-fall/main.rivet), run by `rivet test` at main `22fd1fb`, off Roblox and with `--roblox`.
+How it was measured. The 482 branches come from [scripts/studio.py](scripts/studio.py), run over the collection's clones (output in `research/out/studio.tsv`). It finds each `IsStudio()` or `IsRunMode()` call, and each use of a name a file gives its answer, in code that is not a test. It sorts each one by the words around it, three lines before and eight after, into the first kind that matches. Read by hand, a random 15 had one in the wrong kind, but the six smallest kinds had 11 of 27 in a neighbouring one (a badge counted as a purchase, a print as a web request), so their counts are rough. The Studio-driving tools and runners come from [scripts/studio_tools.py](scripts/studio_tools.py) (output in `research/out/studio-tools.tsv`). It counts `StudioTestService` calls, Luau execution task requests, `run-in-roblox` runs and the names of `NetworkSettings`' lag settings. The lag count gives 23 candidates; read by hand, 4 set them and the rest are copies of Roblox's API. The save libraries are the 28 of [saving.md](saving.md), at the commits read there, each searched for `IsStudio`, "403" and API access. Roblox's side is read from creator-docs at [`922ac3d`](https://github.com/Roblox/creator-docs/commit/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b) (2026-12-15). The server's side comes from [bench/studio-probe.luau](bench/studio-probe.luau), run as one Luau execution task on the test place with Roblox 0.751.0.7511587. It writes nothing to a data store or memory store: it reads keys never written, sends a message on a topic of its own and asks for one reserved server code it never uses. It prints the place owner's ids and names only as whether a call worked. Each time is one call, once. The physics test is [bench/studio-fall/main.av](bench/studio-fall/main.av), run by `anvil test` at main `22fd1fb`, off Roblox and with `--roblox`.
 
 ## What Roblox says Studio does differently
 
@@ -43,7 +43,7 @@ Roblox's pages say nothing of text filtering or messaging in Studio.
 
 ## What a real server answers
 
-The Luau execution task Rivet's `--roblox` tests and the 19 runners use, asked once ([bench/studio-probe.out](bench/studio-probe.out)):
+The Luau execution task Anvil's `--roblox` tests and the 19 runners use, asked once ([bench/studio-probe.out](bench/studio-probe.out)):
 
 | Job | Asked | Answer | Took |
 |---|---|---|---|
@@ -68,23 +68,23 @@ The Luau execution task Rivet's `--roblox` tests and the 19 runners use, asked o
 
 So a check on such a server meets the live data stores, memory stores and messaging, a reserved server's ids and the server's Roblox. It never meets physics, touches, a connected player or text filtering.
 
-Rivet's own test of a loose part that falls onto a floor ([bench/studio-fall/main.rivet](bench/studio-fall/main.rivet)):
+Anvil's own test of a loose part that falls onto a floor ([bench/studio-fall/main.av](bench/studio-fall/main.av)):
 
 ```text
-$ rivet test research/bench/studio-fall
+$ anvil test research/bench/studio-fall
 skip  a loose part falls onto the floor and touches it
-      runs on Roblox, with --roblox: the stand-in server never fires `Part.Touched`: Roblox fires it on its own, at main.rivet:17
+      runs on Roblox, with --roblox: the stand-in server never fires `Part.Touched`: Roblox fires it on its own, at main.av:17
 1 test: 0 passed, 0 failed, 1 on Roblox not run
 
-$ rivet test research/bench/studio-fall --roblox
+$ anvil test research/bench/studio-fall --roblox
 FAIL  a loose part falls onto the floor and touches it, on Roblox
-      main.rivet:22: expect(ball.Position.Y < 1010)
+      main.av:22: expect(ball.Position.Y < 1010)
         left:  1020
         right: 1010
 1 test: 0 passed, 1 failed
 ```
 
-The run on Roblox took 5.1 s. Rivet's `Part.entered` measures boxes instead of waiting on `Touched`, so tests that move players run alike on both ([decisions/2026-12-15-0451-part-entered-and-part-players.md](../decisions/2026-12-15-0451-part-entered-and-part-players.md)). Only a test written like this one meets the gap.
+The run on Roblox took 5.1 s. Anvil's `Part.entered` measures boxes instead of waiting on `Touched`, so tests that move players run alike on both ([decisions/2026-12-15-0451-part-entered-and-part-players.md](../decisions/2026-12-15-0451-part-entered-and-part-players.md)). Only a test written like this one meets the gap.
 
 ## Where code branches on Studio
 
@@ -121,7 +121,7 @@ Each branch is code that runs in one place and not the other. Debugging branches
 
 Two of these change what is tested, not only where the data lives. Lyra in Studio takes a key another server holds, so a second server stealing a player's save looks fine there. ProfileStore in memory does not wait for saves when Studio stops ([ProfileStore.luau#L2197-L2206](https://github.com/MadStudioRoblox/ProfileStore/blob/45c9847cbcf1fc260369c50eb335aba7c35aecdd/ProfileStore.luau#L2197-L2206)), so a slow shutdown can't be seen in Studio. geode's `scope` is the only one that changes where the data lives and nothing else. price-point, a game, writes the same by hand: `GetDataStore("UserData", if RunService:IsStudio() then "Studio" else "Production")` ([UserDataUtil.lua#L10](https://github.com/Fizzyhex/price-point/blob/bf09aa5fcef4608f1b94cd93cfc71a1f2ec2f6ba/src/Server/Util/UserDataUtil.lua#L10)).
 
-Rivet's saved structs ([compiler/src/runtime.rs](../compiler/src/runtime.rs), `rivet_saved_start`) open `GetDataStore(saved.name)` in Studio as on a live server, and stop retrying on 403 or "publish". With access, a Studio playtest of the game's own place loads `player_<id>` from the store live servers use and holds its lock. A live server that the same player joins meanwhile waits up to 30 seconds, then takes the save over. Without access, each saved struct of each player warns `… did not load, so it starts fresh and is not saved: 403: …`.
+Anvil's saved structs ([compiler/src/runtime.rs](../compiler/src/runtime.rs), `anvil_saved_start`) open `GetDataStore(saved.name)` in Studio as on a live server, and stop retrying on 403 or "publish". With access, a Studio playtest of the game's own place loads `player_<id>` from the store live servers use and holds its lock. A live server that the same player joins meanwhile waits up to 30 seconds, then takes the save over. Without access, each saved struct of each player warns `… did not load, so it starts fresh and is not saved: 403: …`.
 
 ## Running closer to a live server
 
@@ -148,11 +148,11 @@ Studio's device emulator and `VirtualUser` are named in the collection, but in 0
 |---|---|
 | a new saved version of the place, then a task on it | lest, test-cloud-testez, jest-roblox-cli, Nevermore's job helpers (or published, if asked), Pack, citrate, stilus, @rbxts/jev, luau-lsp's plugin tests, Commander, geode, vela-rbxts |
 | a new **published** version, then a task on it | jestir ([uploadPlaceAsync.luau#L40-L44](https://github.com/revvy02/jestir/blob/ccad4c28a214176b4acb7b9481d2870a1c86ae91/src/utility/uploadPlaceAsync.luau#L40-L44)), Tripwire unless told `Saved` |
-| the code beside the task, the place unchanged | flipbook, Rivet |
+| the code beside the task, the place unchanged | flipbook, Anvil |
 | one script, the place unchanged | RbxUtil |
 | a client for the endpoint, for others to build on | rbxcloud, bedrock, roblimp |
 
-A saved version each run fills the place's history. A published one goes to players. Rivet's `rivet test --roblox` sends the build as the task's binary input and saves nothing. It also starts a fresh server for each test, where the others run every test in one task.
+A saved version each run fills the place's history. A published one goes to players. Anvil's `anvil test --roblox` sends the build as the task's binary input and saves nothing. It also starts a fresh server for each test, where the others run every test in one task.
 
 **run-in-roblox**, which opens Studio and runs a script in it, is in the toolchains of 36 projects, among them 19 of Bytebit's libraries and Fusion's daily run ([roblox-changes.md](roblox-changes.md)). It is Studio, with Studio's answers.
 
@@ -162,25 +162,25 @@ A saved version each run fills the place's history. A published one goes to play
 |---|---|---|
 | asking `IsStudio()` | 0.050 µs a call; 0.005 µs from a local | on a server, 100,000 calls |
 | a probe as one Luau execution task | 11 s, 8 of them its own waits | [bench/studio-probe.out](bench/studio-probe.out) |
-| one Rivet test on Roblox | 5.1 s | [bench/studio-fall.out](bench/studio-fall.out) |
+| one Anvil test on Roblox | 5.1 s | [bench/studio-fall.out](bench/studio-fall.out) |
 | a game's checks on Roblox, 7 of 12 tests on fresh servers | 55.5 s | [bench/watch-clients.out](bench/watch-clients.out) |
 | Studio's Play, and the 10 tools that drive it | not timed: they need Studio on Windows or macOS | |
 | publishing and joining a live server | not timed: it needs a player | |
 
-## What Rivet takes
+## What Anvil takes
 
-**1. A test that needs physics says so, off Roblox and on it.** Neither Rivet's stand-in nor a Luau execution task moves a loose part or fires `Touched`. Before, as above: `skip … runs on Roblox, with --roblox`, then `FAIL` on Roblox. After:
+**1. A test that needs physics says so, off Roblox and on it.** Neither Anvil's stand-in nor a Luau execution task moves a loose part or fires `Touched`. Before, as above: `skip … runs on Roblox, with --roblox`, then `FAIL` on Roblox. After:
 
 ```text
-$ rivet test research/bench/studio-fall
+$ anvil test research/bench/studio-fall
 skip  a loose part falls onto the floor and touches it
-      needs physics, at main.rivet:17: neither the stand-in nor a Luau execution task runs it; a playtest or a live server does
+      needs physics, at main.av:17: neither the stand-in nor a Luau execution task runs it; a playtest or a live server does
 1 test: 0 passed, 0 failed, 1 needs physics
 ```
 
 `--roblox` lists it the same way instead of failing it. Each reason a test skips is checked against a task: touches and loose parts need physics; deaths and the rest are run there once to find out. docs/guides/testing.md and language.md say which.
 
-**2. In Studio, saved structs live apart from players' saves, and no access is one line.** Roblox advises against Studio access for a live game because Studio reaches the same stores. geode and price-point keep Studio under a scope of its own. In Studio, every saved struct opens `GetDataStore(name, "studio")`, so the same code runs on separate data. `rivet data` gains `--studio` to read those. Before, in the Output, with access off:
+**2. In Studio, saved structs live apart from players' saves, and no access is one line.** Roblox advises against Studio access for a live game because Studio reaches the same stores. geode and price-point keep Studio under a scope of its own. In Studio, every saved struct opens `GetDataStore(name, "studio")`, so the same code runs on separate data. `anvil data` gains `--studio` to read those. Before, in the Output, with access off:
 
 ```text
 Garden for Ana did not load, so it starts fresh and is not saved: 403: …
@@ -195,13 +195,13 @@ Studio has no access to data stores (Game Settings, Security), so saves start fr
 
 The owner would notice one thing: saves made in Studio before the change are not loaded after it.
 
-**3. `rivet play --players 2 --lag 200`.** Rivet's Studio plugin calls `ExecuteMultiplayerTestAsync(2, …)`, as rodeo, Roblox Studio MCP, studio-bridge, claudio and Luu Code do. With `--lag`, it sets `InboundNetworkMinDelayMs` and `OutboundNetworkMinDelayMs` to half each, as Luu Code does. This is the only place before publishing where physics, touches, two real clients and lag meet. It needs Studio on the owner's machine, so its proof is the owner's first run. It waits until a game needs two players at once.
+**3. `anvil play --players 2 --lag 200`.** Anvil's Studio plugin calls `ExecuteMultiplayerTestAsync(2, …)`, as rodeo, Roblox Studio MCP, studio-bridge, claudio and Luu Code do. With `--lag`, it sets `InboundNetworkMinDelayMs` and `OutboundNetworkMinDelayMs` to half each, as Luu Code does. This is the only place before publishing where physics, touches, two real clients and lag meet. It needs Studio on the owner's machine, so its proof is the owner's first run. It waits until a game needs two players at once.
 
 ## What stays
 
-- **Text filtering stays untested off a live server.** A task has no connected player, and the stand-in has no filter. Rivet has no form for filtered text yet; when one comes, its tests can only check that the call is made.
-- **Rivet's Roblox checks stay on Luau execution tasks.** Saving a version each run (12 runners) or publishing (2) changes the place, and the binary input already reaches the same server.
-- **No mock data store for Studio.** Nine libraries keep Studio's saves in memory with code that live servers never run; Rivet keeps one code path and changes only where the data lives.
+- **Text filtering stays untested off a live server.** A task has no connected player, and the stand-in has no filter. Anvil has no form for filtered text yet; when one comes, its tests can only check that the call is made.
+- **Anvil's Roblox checks stay on Luau execution tasks.** Saving a version each run (12 runners) or publishing (2) changes the place, and the binary input already reaches the same server.
+- **No mock data store for Studio.** Nine libraries keep Studio's saves in memory with code that live servers never run; Anvil keeps one code path and changes only where the data lives.
 
 ## Read, not counted as answers
 
@@ -238,6 +238,6 @@ claudio and jestir have no license, so they are only read and counted. rodeo, je
 ## So
 
 - **What Studio's Play hides is mostly data and money.** Roblox's own list is saves, limits, teleports, purchases, badges, analytics and secrets, and code in the collection branches on Studio for the same jobs, saving most.
-- **The save libraries split three ways.** Nine fall back to memory, one keeps Studio apart on the real services, and thirteen do nothing. Only geode's way keeps one code path and protects players' saves. Rivet keeps one code path but not the protection, so it should take the scope.
-- **A real server through Open Cloud is the nearest thing to live that runs headless, and it has no physics.** Rivet already runs every Roblox check there, the way no other runner does: nothing saved, a fresh server each test. It should say plainly what such a server can't check, not promise it.
-- **Physics, touches and real clients meet only in Studio's multi-client test or a live server.** Five tools in the collection drive the first. Rivet has `rivet play`, which can drive it when a game needs two players.
+- **The save libraries split three ways.** Nine fall back to memory, one keeps Studio apart on the real services, and thirteen do nothing. Only geode's way keeps one code path and protects players' saves. Anvil keeps one code path but not the protection, so it should take the scope.
+- **A real server through Open Cloud is the nearest thing to live that runs headless, and it has no physics.** Anvil already runs every Roblox check there, the way no other runner does: nothing saved, a fresh server each test. It should say plainly what such a server can't check, not promise it.
+- **Physics, touches and real clients meet only in Studio's multi-client test or a live server.** Five tools in the collection drive the first. Anvil has `anvil play`, which can drive it when a game needs two players.

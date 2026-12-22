@@ -1,7 +1,7 @@
-// Rivet in VS Code: starts `rivet lsp`, Rivet's own language server, for every
-// .rivet file. Colours, errors, completion, going to a name, renaming, hovering
+// Anvil in VS Code: starts `anvil lsp`, Anvil's own language server, for every
+// .av file. Colours, errors, completion, going to a name, renaming, hovering
 // and formatting all come from it: this file only finds and starts it, and
-// `rivet debug` for breakpoints on Rivet lines.
+// `anvil debug` for breakpoints on Anvil lines.
 
 const fs = require("fs");
 const http = require("http");
@@ -11,41 +11,41 @@ const { LanguageClient } = require("vscode-languageclient/node");
 
 let client;
 
-// The `rivet` command: the setting, then the one inside the extension, then
+// The `anvil` command: the setting, then the one inside the extension, then
 // the PATH's.
-function rivetCommand(context) {
-  const set = vscode.workspace.getConfiguration("rivet").get("path");
+function anvilCommand(context) {
+  const set = vscode.workspace.getConfiguration("anvil").get("path");
   if (set) return set;
-  const inside = path.join(context.extensionPath, "bin", process.platform === "win32" ? "rivet.exe" : "rivet");
+  const inside = path.join(context.extensionPath, "bin", process.platform === "win32" ? "anvil.exe" : "anvil");
   if (fs.existsSync(inside)) return inside;
-  return "rivet";
+  return "anvil";
 }
 
 async function start(context) {
-  const command = rivetCommand(context);
+  const command = anvilCommand(context);
   client = new LanguageClient(
-    "rivet",
-    "Rivet",
+    "anvil",
+    "Anvil",
     { command, args: ["lsp"] },
     {
-      documentSelector: [{ scheme: "file", language: "rivet" }],
-      synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher("**/*.rivet") },
+      documentSelector: [{ scheme: "file", language: "anvil" }],
+      synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher("**/*.av") },
     },
   );
   try {
     await client.start();
   } catch (e) {
     vscode.window.showErrorMessage(
-      `Rivet could not start \`${command} lsp\`: ${e.message}. Set "rivet.path" to the rivet command.`,
+      `Anvil could not start \`${command} lsp\`: ${e.message}. Set "anvil.path" to the anvil command.`,
     );
   }
 }
 
-// The game a file is in: the nearest folder above it holding main.rivet.
+// The game a file is in: the nearest folder above it holding main.av.
 function gameOf(file) {
   let dir = path.dirname(file);
   for (;;) {
-    if (fs.existsSync(path.join(dir, "main.rivet"))) return dir;
+    if (fs.existsSync(path.join(dir, "main.av"))) return dir;
     const up = path.dirname(dir);
     if (up === dir) return null;
     dir = up;
@@ -65,12 +65,12 @@ function ask(port, method, route) {
   });
 }
 
-// A `rivet dev` or `rivet play` of this game already running: asked for a
+// An `anvil dev` or `anvil play` of this game already running: asked for a
 // playtest, it starts one in the Studio that has the place.
 async function askRunning(dir) {
   const real = fs.realpathSync(dir);
   for (let port = 34890; port <= 34894; port++) {
-    const body = await ask(port, "GET", "/rivet");
+    const body = await ask(port, "GET", "/anvil");
     if (!body) continue;
     try {
       const info = JSON.parse(body);
@@ -82,52 +82,52 @@ async function askRunning(dir) {
   return false;
 }
 
-// Rivet: Play in Studio. `rivet play` in a terminal of its own, in the game's
-// folder, so Studio's output there links each `main.rivet:12` to its line.
+// Anvil: Play in Studio. `anvil play` in a terminal of its own, in the game's
+// folder, so Studio's output there links each `main.av:12` to its line.
 async function play(context) {
   const editor = vscode.window.activeTextEditor;
   let dir = editor && editor.document.uri.scheme === "file" ? gameOf(editor.document.uri.fsPath) : null;
   if (!dir) {
     for (const f of vscode.workspace.workspaceFolders || []) {
-      if (fs.existsSync(path.join(f.uri.fsPath, "main.rivet"))) dir = f.uri.fsPath;
+      if (fs.existsSync(path.join(f.uri.fsPath, "main.av"))) dir = f.uri.fsPath;
     }
   }
   if (!dir) {
-    vscode.window.showErrorMessage("No Rivet game here: a game is a folder with main.rivet.");
+    vscode.window.showErrorMessage("No Anvil game here: a game is a folder with main.av.");
     return;
   }
   await vscode.workspace.saveAll(false);
-  const name = `Rivet: ${path.basename(dir)}`;
+  const name = `Anvil: ${path.basename(dir)}`;
   const open = vscode.window.terminals.find((t) => t.name === name && t.exitStatus === undefined);
   if (open && (await askRunning(dir))) {
     open.show(true);
     return;
   }
   if (open) open.dispose();
-  const term = vscode.window.createTerminal({ name, cwd: dir, shellPath: rivetCommand(context), shellArgs: ["play", "."] });
+  const term = vscode.window.createTerminal({ name, cwd: dir, shellPath: anvilCommand(context), shellArgs: ["play", "."] });
   term.show(true);
 }
 
 async function activate(context) {
   context.subscriptions.push(
-    vscode.commands.registerCommand("rivet.restart", async () => {
+    vscode.commands.registerCommand("anvil.restart", async () => {
       if (client) await client.stop();
       await start(context);
     }),
-    vscode.commands.registerCommand("rivet.play", () => play(context)),
-    // The debugger is `rivet debug`: a game's tests, stopped at breakpoints
-    // on Rivet lines.
-    vscode.debug.registerDebugAdapterDescriptorFactory("rivet", {
-      createDebugAdapterDescriptor: () => new vscode.DebugAdapterExecutable(rivetCommand(context), ["debug"]),
+    vscode.commands.registerCommand("anvil.play", () => play(context)),
+    // The debugger is `anvil debug`: a game's tests, stopped at breakpoints
+    // on Anvil lines.
+    vscode.debug.registerDebugAdapterDescriptorFactory("anvil", {
+      createDebugAdapterDescriptor: () => new vscode.DebugAdapterExecutable(anvilCommand(context), ["debug"]),
     }),
-    vscode.debug.registerDebugConfigurationProvider("rivet", {
+    vscode.debug.registerDebugConfigurationProvider("anvil", {
       // F5 with no launch.json: the tests of the open file's game.
       resolveDebugConfiguration(folder, config) {
         const open = vscode.window.activeTextEditor?.document;
-        const file = open && open.languageId === "rivet" ? open.uri.fsPath : undefined;
+        const file = open && open.languageId === "anvil" ? open.uri.fsPath : undefined;
         if (!config.type && !config.request && !config.name) {
           if (!file) return undefined;
-          Object.assign(config, { type: "rivet", request: "launch", name: "Rivet: debug the tests" });
+          Object.assign(config, { type: "anvil", request: "launch", name: "Anvil: debug the tests" });
         }
         if (!config.program) config.program = file || folder?.uri.fsPath;
         return config;

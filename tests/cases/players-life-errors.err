@@ -1,12 +1,12 @@
-players-life-errors.rivet:2:20: error[player]: a saved field is kept between visits, so `coins` can't go back each life
+players-life-errors.av:2:20: error[player]: a saved field is kept between visits, so `coins` can't go back each life
   2 |     coins: int = 0 until life
     |                    ^^^^^^^^^^
    help: what lasts one life goes in a `player struct`, as `disguised: bool = false until life`
-players-life-errors.rivet:6:24: error[player]: a field that lasts `until life` is a player's: it goes in a `player struct`
+players-life-errors.av:6:24: error[player]: a field that lasts `until life` is a player's: it goes in a `player struct`
   6 |     near: bool = false until life
     |                        ^^^^^^^^^^
    help: `player struct Spot { ... }`
-players-life-errors.rivet:12:29: error[player]: a player's field lasts `until life`, one of their lives; nothing else ends it yet
+players-life-errors.av:12:29: error[player]: a player's field lasts `until life`, one of their lives; nothing else ends it yet
   12 |     disguised: bool = false until round
      |                             ^^^^^^^^^^^
     help: a round's fields go back when the round ends with `Guise.reset()`, which sets every field back

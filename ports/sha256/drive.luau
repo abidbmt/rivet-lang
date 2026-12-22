@@ -1,5 +1,5 @@
 -- The original driven: five test texts, every length from 0 to 300 bytes, 1,000 bytes and 100,000 `a`s.
--- expected.out is what Python's hashlib gives for each; main.rivet prints the same lines.
+-- expected.out is what Python's hashlib gives for each; main.av prints the same lines.
 
 local SHA256 = require("./original/Hashing/SHA2/SHA256")
 local SHA224 = require("./original/Hashing/SHA2/SHA224")

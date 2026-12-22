@@ -1,19 +1,19 @@
 # Built-in names
 
-Every name a game has without making it, as Rivet checks it: Rivet's own functions, lists, maps and sets, the Luau libraries and Roblox's data types. The compiler writes this page, so it is what Rivet knows today. `rivet doc <name>` shows any one of them, and the editor shows the same when you hover a name.
+Every name a game has without making it, as Anvil checks it: Anvil's own functions, lists, maps and sets, the Luau libraries and Roblox's data types. The compiler writes this page, so it is what Anvil knows today. `anvil doc <name>` shows any one of them, and the editor shows the same when you hover a name.
 
-Roblox's classes and enums are too many for a page: `rivet doc Part`, `rivet doc Part.Touched` or `rivet doc Enum.Material` shows one, with what Rivet makes of its types.
+Roblox's classes and enums are too many for a page: `anvil doc Part`, `anvil doc Part.Touched` or `anvil doc Enum.Material` shows one, with what Anvil makes of its types.
 
-Rivet knows 978 classes, 682 enums, 45 data types and 11 libraries, from Roblox 0.751.0.7511587.
+Anvil knows 978 classes, 682 enums, 45 data types and 11 libraries, from Roblox 0.751.0.7511587.
 
-## Rivet's functions
+## Anvil's functions
 
 ### `print`
 
 ```text
 print(value)
 
-    Writes any value to the output, as Rivet writes it: `[1, 2]`, `Row(name: "Ana", points: 3)`. On Roblox a string with values keeps them apart, so `rivet logs` groups its lines and shows the values.
+    Writes any value to the output, as Anvil writes it: `[1, 2]`, `Row(name: "Ana", points: 3)`. On Roblox a string with values keeps them apart, so `anvil logs` groups its lines and shows the values.
 ```
 
 ### `warn`
@@ -21,7 +21,7 @@ print(value)
 ```text
 warn(value)
 
-    Writes any value to the output as a warning, in yellow in Studio. On Roblox a string with values keeps them apart, so the Error Report counts it once and `rivet logs` shows the values.
+    Writes any value to the output as a warning, in yellow in Studio. On Roblox a string with values keeps them apart, so the Error Report counts it once and `anvil logs` shows the values.
 ```
 
 ### `error`
@@ -29,7 +29,7 @@ warn(value)
 ```text
 error(message: string)
 
-    Stops here, with the message and the Rivet line, as a game stops on a mistake.
+    Stops here, with the message and the Anvil line, as a game stops on a mistake.
 ```
 
 ### `expect`

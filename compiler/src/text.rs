@@ -33,7 +33,7 @@
 //! in the block's own file, so a line reads that file's names. Here the
 //! blocks are checked against each other: every line in every language, each
 //! with the values its declaration names and every one of them shown; in a
-//! block, `rivet.text`'s functions speak its language (`language: .Spanish`
+//! block, `anvil.text`'s functions speak its language (`language: .Spanish`
 //! is given them), and `match plural(n)` names exactly the forms its language
 //! has (CLDR 48, `text/cldr.rs`). The checker does the rest: types, rich
 //! text, and a line shown where a `Rich` is wanted.
@@ -50,10 +50,10 @@ use crate::syntax::tree::{
     UseKind,
 };
 
-/// The type of the language a declared lines' `text` method takes: Rivet's
+/// The type of the language a declared lines' `text` method takes: Anvil's
 /// framework's `Language`, which the checker finds by this name whatever
 /// the file has in scope.
-pub const LANGUAGE_TYPE: &str = "rivet·Language";
+pub const LANGUAGE_TYPE: &str = "anvil·Language";
 
 /// The method that shows a line in a language.
 pub const SHOW: &str = "text";
@@ -63,7 +63,7 @@ pub fn method_name(language: &str) -> String {
     format!("text_in_{language}")
 }
 
-/// `rivet.text`'s functions that take `language:`, and so speak a block's.
+/// `anvil.text`'s functions that take `language:`, and so speak a block's.
 const SPEAKERS: &[&str] = &["grouped", "short", "count", "ordinal", "listed", "plural"];
 
 /// A declared line: its name, and each value with its type's id in the tree.
@@ -225,7 +225,7 @@ pub fn add(tree: &Tree, parts: &[Part]) -> (Option<Tree>, Vec<Diagnostic>) {
             }
         }
 
-        // The languages: each one Rivet knows, once.
+        // The languages: each one Anvil knows, once.
         let mut langs: Vec<(usize, &'static cldr::Lang)> = Vec::new();
         let mut seen: HashMap<&str, Span> = HashMap::new();
         for &b in blocks {
@@ -233,7 +233,7 @@ pub fn add(tree: &Tree, parts: &[Part]) -> (Option<Tree>, Vec<Diagnostic>) {
             let Some(lang) = language(&l.text) else {
                 let close =
                     crate::check::nearest_name(&l.text, cldr::LANGUAGES.iter().map(|x| x.name));
-                let d = Diagnostic::new(l.span, format!("Rivet has no language `{}`", l.text));
+                let d = Diagnostic::new(l.span, format!("Anvil has no language `{}`", l.text));
                 diags.push(match close {
                     Some(c) => d.help(format!("did you mean `{c}`?")),
                     None => d.help(format!("the languages are Roblox's: {}", languages_list())),
@@ -775,7 +775,7 @@ fn in_language(t: &mut Tree, lang: &str, arms: Vec<Arm>, at: &Name, span: Span) 
     }
 }
 
-/// The names `rivet.text` gives the file a block is in that take
+/// The names `anvil.text` gives the file a block is in that take
 /// `language:`.
 fn speakers_in(tree: &Tree, parts: &[Part], at: Span) -> HashSet<String> {
     let file = module_of(parts, at);
@@ -817,7 +817,7 @@ fn module_of(parts: &[Part], span: Span) -> usize {
     }
 }
 
-/// In a block of `lang`: `rivet.text`'s calls given `language:`, and each
+/// In a block of `lang`: `anvil.text`'s calls given `language:`, and each
 /// `match plural(n)` held to the forms the language has.
 fn speak(
     t: &mut Tree,

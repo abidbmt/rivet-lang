@@ -1,8 +1,8 @@
-test-waits.rivet:52:4: warning: `round_text` is never called
+test-waits.av:52:4: warning: `round_text` is never called
   52 | fn round_text() -> string {
      |    ^^^^^^^^^^
     help: remove it
-test-waits.rivet:117:11: warning: `while true` is a loop with no test
+test-waits.av:117:11: warning: `while true` is a loop with no test
   117 |     while true {
       |           ^^^^
      help: write it `loop { ... }`

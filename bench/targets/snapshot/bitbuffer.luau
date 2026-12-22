@@ -1,7 +1,7 @@
 -- bitbuffer (ArvidSilverlock/bitbuffer, MIT): bit-level reads and writes, packed by hand as its
 -- README shows: a count, then each entity in 121 bits (the id in 16, the position in three f32s,
 -- health in 7, state in 2), with 4 bytes at the end for its wide reads. A cast is 98 bits. The
--- checks Rivet makes are written here by hand, as bitbuffer leaves them to its user.
+-- checks Anvil makes are written here by hand, as bitbuffer leaves them to its user.
 --!mount bitbuffer=ArvidSilverlock_bitbuffer/src
 local bb = require(Packages.bitbuffer)
 local writeu16, writef32, writeu7, writeu2 = bb.writeu16, bb.writef32, bb.writeu7, bb.writeu2

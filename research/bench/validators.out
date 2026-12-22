@@ -110,18 +110,18 @@ case | ty (LibOpen) | items is a map | refused | Type is not {id: number, items:
 case | ty (LibOpen) | pos is a table | refused | Type is not {id: number, items: {{count: number, kind: string}}, name: string, pos: Vector3} ...because of the value at key pos: Type is not Vector3 ...because 
 case | ty (LibOpen) | an extra field | let through | 
 refused | ty (LibOpen) | 6 of 9
-case | Guard (red-blox) | not a table | refused | /tmp/rivet-bench/validators.luau:55962: assertion failed!
-case | Guard (red-blox) | name is a number | refused | /tmp/rivet-bench/validators.luau:12333: assertion failed!
-case | Guard (red-blox) | name left out | refused | /tmp/rivet-bench/validators.luau:12333: assertion failed!
-case | Guard (red-blox) | id is NaN | refused | /tmp/rivet-bench/validators.luau:12327: assertion failed!
+case | Guard (red-blox) | not a table | refused | /tmp/anvil-bench/validators.luau:55962: assertion failed!
+case | Guard (red-blox) | name is a number | refused | /tmp/anvil-bench/validators.luau:12333: assertion failed!
+case | Guard (red-blox) | name left out | refused | /tmp/anvil-bench/validators.luau:12333: assertion failed!
+case | Guard (red-blox) | id is NaN | refused | /tmp/anvil-bench/validators.luau:12327: assertion failed!
 case | Guard (red-blox) | id is infinite | let through | 
-case | Guard (red-blox) | items[3].count is a string | refused | /tmp/rivet-bench/validators.luau:12326: assertion failed!
-case | Guard (red-blox) | items has a hole | refused | /tmp/rivet-bench/validators.luau:55955: assertion failed!
+case | Guard (red-blox) | items[3].count is a string | refused | /tmp/anvil-bench/validators.luau:12326: assertion failed!
+case | Guard (red-blox) | items has a hole | refused | /tmp/anvil-bench/validators.luau:55955: assertion failed!
 case | Guard (red-blox) | items is a map | let through | 
-case | Guard (red-blox) | pos is a table | refused | /tmp/rivet-bench/validators.luau:12559: assertion failed!
+case | Guard (red-blox) | pos is a table | refused | /tmp/anvil-bench/validators.luau:12559: assertion failed!
 case | Guard (red-blox) | an extra field | let through | 
 refused | Guard (red-blox) | 7 of 9
-case | Typer (Praxis carries it too) | not a table | refused | /tmp/rivet-bench/validators.luau:12782: Tuple #1 in function does not match type; expected a table, got a string.
+case | Typer (Praxis carries it too) | not a table | refused | /tmp/anvil-bench/validators.luau:12782: Tuple #1 in function does not match type; expected a table, got a string.
 case | Typer (Praxis carries it too) | name is a number | let through | 
 case | Typer (Praxis carries it too) | name left out | let through | 
 case | Typer (Praxis carries it too) | id is NaN | let through | 
@@ -176,7 +176,7 @@ case | ty (@rbxts/ty) | items is a map | refused | items is not a list
 case | ty (@rbxts/ty) | pos is a table | refused | Expected 'Vector3', got: { Y = 2, X = 1, Z = 3 } (AnonymousObject.pos)
 case | ty (@rbxts/ty) | an extra field | let through | 
 refused | ty (@rbxts/ty) | 7 of 9
-case | class-validator | not a table | refused | throws: /tmp/rivet-bench/validators.luau:51118: invalid argument #1 to 'pairs' (table expected, got string)
+case | class-validator | not a table | refused | throws: /tmp/anvil-bench/validators.luau:51118: invalid argument #1 to 'pairs' (table expected, got string)
 case | class-validator | name is a number | refused | name: must be a string
 case | class-validator | name left out | refused | name: must be a string
 case | class-validator | id is NaN | let through | 
@@ -345,18 +345,18 @@ case | ty (LibOpen) | items is a map | refused | Type is not {id: number, items:
 case | ty (LibOpen) | pos is a table | refused | Type is not {id: number, items: {{count: number, kind: string}}, name: string, pos: Vector3} ...because of the value at key pos: Type is not Vector3 ...because 
 case | ty (LibOpen) | an extra field | let through | 
 refused | ty (LibOpen) | 6 of 9
-case | Guard (red-blox) | not a table | refused | /tmp/rivet-bench/validators.luau:55962: assertion failed!
-case | Guard (red-blox) | name is a number | refused | /tmp/rivet-bench/validators.luau:12333: assertion failed!
-case | Guard (red-blox) | name left out | refused | /tmp/rivet-bench/validators.luau:12333: assertion failed!
-case | Guard (red-blox) | id is NaN | refused | /tmp/rivet-bench/validators.luau:12327: assertion failed!
+case | Guard (red-blox) | not a table | refused | /tmp/anvil-bench/validators.luau:55962: assertion failed!
+case | Guard (red-blox) | name is a number | refused | /tmp/anvil-bench/validators.luau:12333: assertion failed!
+case | Guard (red-blox) | name left out | refused | /tmp/anvil-bench/validators.luau:12333: assertion failed!
+case | Guard (red-blox) | id is NaN | refused | /tmp/anvil-bench/validators.luau:12327: assertion failed!
 case | Guard (red-blox) | id is infinite | let through | 
-case | Guard (red-blox) | items[3].count is a string | refused | /tmp/rivet-bench/validators.luau:12326: assertion failed!
-case | Guard (red-blox) | items has a hole | refused | /tmp/rivet-bench/validators.luau:55955: assertion failed!
+case | Guard (red-blox) | items[3].count is a string | refused | /tmp/anvil-bench/validators.luau:12326: assertion failed!
+case | Guard (red-blox) | items has a hole | refused | /tmp/anvil-bench/validators.luau:55955: assertion failed!
 case | Guard (red-blox) | items is a map | let through | 
-case | Guard (red-blox) | pos is a table | refused | /tmp/rivet-bench/validators.luau:12559: assertion failed!
+case | Guard (red-blox) | pos is a table | refused | /tmp/anvil-bench/validators.luau:12559: assertion failed!
 case | Guard (red-blox) | an extra field | let through | 
 refused | Guard (red-blox) | 7 of 9
-case | Typer (Praxis carries it too) | not a table | refused | /tmp/rivet-bench/validators.luau:12782: Tuple #1 in function does not match type; expected a table, got a string.
+case | Typer (Praxis carries it too) | not a table | refused | /tmp/anvil-bench/validators.luau:12782: Tuple #1 in function does not match type; expected a table, got a string.
 case | Typer (Praxis carries it too) | name is a number | let through | 
 case | Typer (Praxis carries it too) | name left out | let through | 
 case | Typer (Praxis carries it too) | id is NaN | let through | 
@@ -411,7 +411,7 @@ case | ty (@rbxts/ty) | items is a map | refused | items is not a list
 case | ty (@rbxts/ty) | pos is a table | refused | Expected 'Vector3', got: { Y = 2, X = 1, Z = 3 } (AnonymousObject.pos)
 case | ty (@rbxts/ty) | an extra field | let through | 
 refused | ty (@rbxts/ty) | 7 of 9
-case | class-validator | not a table | refused | throws: /tmp/rivet-bench/validators.luau:51118: invalid argument #1 to 'pairs' (table expected, got string)
+case | class-validator | not a table | refused | throws: /tmp/anvil-bench/validators.luau:51118: invalid argument #1 to 'pairs' (table expected, got string)
 case | class-validator | name is a number | refused | name: must be a string
 case | class-validator | name left out | refused | name: must be a string
 case | class-validator | id is NaN | let through | 

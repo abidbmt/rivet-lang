@@ -24,14 +24,14 @@
                    _1.Text = text
                end
 
-               rivet_follow_given(_1, _2, text_sets)
+               anvil_follow_given(_1, _2, text_sets)
            end
 
            local function _6()
                return `Round {round}`
            end
 
-           label(_6(), UDim2.new(1, 0, 0, 30), _6, { rivet_shows[1] })
+           label(_6(), UDim2.new(1, 0, 0, 30), _6, { anvil_shows[1] })
   why:     Tailwind's HUD stayed at 0 while the plane flew, and the owner found it in Studio; the
            same slip sat in 10 games' screens (apiary, bazaar, beacons, clocktower, fairground,
            fray, hatchery, regatta, summit, vesteria): lines a helper wrote, `let`s they read.

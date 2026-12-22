@@ -1,14 +1,14 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from chain-reads.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from chain-reads.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
 local function Stats_total(self: {any})
 	local self_hits: {any} = self.hits
-	return (self_hits[1] or rivet_past_end(self_hits, 1)) + (self_hits[2] or rivet_past_end(self_hits, 2))
+	return (self_hits[1] or anvil_past_end(self_hits, 1)) + (self_hits[2] or anvil_past_end(self_hits, 2))
 end
 
 @native local function perks_of(data: {any}?)
@@ -28,8 +28,8 @@ local nobody: {any}? = nil
 local some: {any}? = ana
 print(perks_of(ana))
 print(perks_of(nil))
-print((if some ~= nil then some.stats.hits[2] or rivet_past_end(some.stats.hits, 2) else nil) or -1)
-print((if nobody ~= nil then nobody.stats.hits[2] or rivet_past_end(nobody.stats.hits, 2) else nil) or -1)
+print((if some ~= nil then some.stats.hits[2] or anvil_past_end(some.stats.hits, 2) else nil) or -1)
+print((if nobody ~= nil then nobody.stats.hits[2] or anvil_past_end(nobody.stats.hits, 2) else nil) or -1)
 print((if some ~= nil then Stats_total(some.stats) else nil) or 0)
 print((if nobody ~= nil then Stats_total(nobody.stats) else nil) or 0)
 local _2

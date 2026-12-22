@@ -1,0 +1,275 @@
+-- The harbor's rules, on plain values, so the tests below run them off Roblox.
+
+use anvil.random.{pick}
+
+pub enum Fish {
+    Sardine
+    Mackerel
+    Cod
+    Salmon
+    Tuna
+    Swordfish
+    Moonfish
+
+    -- How rare a fish is: 0 is everywhere, 6 is a story told on the pier.
+    fn rarity(self) -> int {
+        match self {
+            Sardine => 0
+            Mackerel => 1
+            Cod => 2
+            Salmon => 3
+            Tuna => 4
+            Swordfish => 5
+            Moonfish => 6
+        }
+    }
+
+    -- How often a fish bites, beside the others: a better rod finds the rarer ones.
+    fn chance(self, rod: int) -> number {
+        let base = match self {
+            Sardine => 40
+            Mackerel => 30
+            Cod => 18
+            Salmon => 8
+            Tuna => 3
+            Swordfish => 1
+            Moonfish => 0.2
+        }
+
+        base * (1 + (rod - 1) * self.rarity() / 4)
+    }
+
+    -- The lightest and heaviest a fish comes, in kilograms.
+    fn weight_range(self) -> Vector3 {
+        match self {
+            Sardine => Vector3(0.1, 0.3, 0)
+            Mackerel => Vector3(0.4, 1.2, 0)
+            Cod => Vector3(2, 8, 0)
+            Salmon => Vector3(3, 12, 0)
+            Tuna => Vector3(20, 80, 0)
+            Swordfish => Vector3(50, 200, 0)
+            Moonfish => Vector3(1, 3, 0)
+        }
+    }
+
+    -- Coins a kilogram fetches at the market when nobody wants it more or less.
+    fn per_kg(self) -> int {
+        match self {
+            Sardine => 20
+            Mackerel => 12
+            Cod => 5
+            Salmon => 6
+            Tuna => 3
+            Swordfish => 2
+            Moonfish => 400
+        }
+    }
+}
+
+pub let MAX_ROD = 5
+pub let TAX = 10            -- of every sale, in hundredths, goes to the harbor chest
+pub let SPLIT_EVERY = 90    -- seconds between shares of the chest
+pub let MARKET_EVERY = 30   -- seconds between moves of the market
+
+pub let STALL = Vector3(-34, 0, 14)   -- the market
+pub let CHEST = Vector3(7, 3, -16)    -- the harbor chest, at the foot of the pier
+pub let CAST_REACH = 70               -- how far from an angler a float may land
+pub let SELL_REACH = 20               -- how near the stall a bucket sells
+
+-- Is a point on the sea, where a float can land?
+pub fn in_water(at: Vector3) -> bool {
+    at.Z < -12 and at.Z > -170 and math.abs(at.X) < 118 and at.Y < 3
+}
+
+pub struct Catch {
+    fish: Fish
+    weight: number
+}
+
+-- A fish's weight from a roll between 0 and 1, to a tenth of a kilogram.
+pub fn weigh(fish: Fish, roll: number) -> number {
+    let range = fish.weight_range()
+    math.max(0.1, math.round(math.lerp(range.X, range.Y, roll) * 10) / 10)
+}
+
+-- What a catch sells for, with the market's want for it in hundredths: 150 is half as much again.
+pub fn worth(c: Catch, want: int) -> int {
+    math.max(1, math.round(c.weight * c.fish.per_kg() * want / 100))
+}
+
+-- The harbor's part of a sale.
+pub fn tax(sale: int) -> int {
+    sale * TAX // 100
+}
+
+pub struct Share {
+    each: int
+    left: int
+}
+
+-- The chest shared out: what each of `people` gets, and what stays for next time.
+pub fn share(chest: int, people: int) -> Share {
+    if people == 0 {
+        return Share(each: 0, left: chest)
+    }
+
+    Share(each: chest // people, left: chest % people)
+}
+
+-- The market moves: a want drifts toward 100 with a push from `roll`, between 60 and 180.
+pub fn drift(want: int, roll: number) -> int {
+    let pushed = want + (100 - want) // 4 + math.round((roll - 0.5) * 30)
+    math.clamp(pushed, 60, 180)
+}
+
+-- Seconds before a fish bites, from a roll: a better rod waits less.
+pub fn bite_wait(rod: int, roll: number) -> number {
+    (2 + roll * 5) * (1 - (rod - 1) * 0.12)
+}
+
+-- Seconds a bite lasts before the fish lets go: a better rod holds longer.
+pub fn bite_window(rod: int) -> number {
+    1.2 + rod * 0.25
+}
+
+pub fn bucket_size(rod: int) -> int {
+    6 + rod * 2
+}
+
+-- What the next rod costs.
+pub fn rod_price(rod: int) -> int {
+    var p = 60
+
+    for _ in 3..rod {
+        p = p * 5 // 2
+    }
+
+    p
+}
+
+pub fn title(caught: int) -> string {
+    if caught >= 200 {
+        "Harbor master"
+    } else if caught >= 60 {
+        "Skipper"
+    } else if caught >= 15 {
+        "Angler"
+    } else {
+        "Deckhand"
+    }
+}
+
+-- The item that scores highest, the first of them on a tie.
+pub fn best[T](items: [T], score: fn(T) -> number) -> T? {
+    var top: T? = nil
+    var high = 0.0
+
+    for item in items {
+        let s = score(item)
+
+        if top == nil or s > high {
+            top = item
+            high = s
+        }
+    }
+
+    top
+}
+
+pub fn total[T](items: [T], value: fn(T) -> int) -> int {
+    var sum = 0
+
+    for item in items {
+        sum += value(item)
+    }
+
+    sum
+}
+
+pub fn count[T](items: [T], keep: fn(T) -> bool) -> int {
+    var n = 0
+
+    for item in items {
+        if keep(item) {
+            n += 1
+        }
+    }
+
+    n
+}
+
+test("a low roll gives the first fish and a high one the last") {
+    expect(pick(Fish.cases, |f| f.chance(1), 0) == .Sardine)
+    expect(pick(Fish.cases, |f| f.chance(1), 0.9999) == .Moonfish)
+    expect(pick(Fish.cases, |f| f.chance(1), 0.5) == .Mackerel)
+    let none: [Fish] = []
+    expect(pick(none, |f| f.chance(1), 0.5) == nil)
+}
+
+test("a better rod makes rare fish likelier and common ones no likelier") {
+    expect(Fish.Sardine.chance(MAX_ROD) == Fish.Sardine.chance(1))
+    expect(Fish.Tuna.chance(MAX_ROD) == Fish.Tuna.chance(1) * 5)
+    expect(Fish.Moonfish.chance(3) > Fish.Moonfish.chance(2))
+}
+
+test("a fish weighs within its range, to a tenth") {
+    expect(weigh(.Cod, 0) == 2)
+    expect(weigh(.Cod, 1) == 8)
+    expect(weigh(.Cod, 0.5) == 5)
+    expect(weigh(.Sardine, 0.33) == 0.2)
+}
+
+test("a catch sells by weight and want, never for less than a coin") {
+    expect(worth(Catch(fish: .Cod, weight: 5), 100) == 25)
+    expect(worth(Catch(fish: .Cod, weight: 5), 150) == 38)
+    expect(worth(Catch(fish: .Sardine, weight: 0.1), 60) == 1)
+    expect(worth(Catch(fish: .Moonfish, weight: 2.5), 100) == 1000)
+}
+
+test("the chest shares out whole coins and keeps the rest") {
+    expect(share(100, 3).each == 33)
+    expect(share(100, 3).left == 1)
+    expect(share(7, 7).each == 1)
+    expect(share(7, 7).left == 0)
+    expect(share(50, 0).each == 0)
+    expect(share(50, 0).left == 50)
+    expect(tax(38) == 3)
+    expect(tax(9) == 0)
+}
+
+test("the market drifts back toward 100 and stays between 60 and 180") {
+    expect(drift(100, 0.5) == 100)
+    expect(drift(180, 0.5) == 160)
+    expect(drift(60, 0.5) == 70)
+    expect(drift(180, 1) == 175)
+    expect(drift(60, 0) == 60)
+}
+
+test("the heaviest catch, the bucket's worth, and the kinds found") {
+    let bucket = [Catch(fish: .Cod, weight: 3), Catch(fish: .Tuna, weight: 40), Catch(fish: .Cod, weight: 7)]
+    expect(best(bucket, |c| c.weight)?.weight == 40)
+    let empty: [Catch] = []
+    expect(best(empty, |c| c.weight) == nil)
+    expect(total(bucket, |c| worth(c, 100)) == 15 + 120 + 35)
+    expect(count(bucket, |c| c.fish == .Cod) == 2)
+    expect(count(Fish.cases, |f| f.rarity() > 4) == 2)
+}
+
+test("each rod costs two and a half times the one before") {
+    expect(rod_price(2) == 60)
+    expect(rod_price(3) == 150)
+    expect(rod_price(4) == 375)
+    expect(rod_price(5) == 937)
+}
+
+test("a float lands only on the sea") {
+    expect(in_water(Vector3(10, 0.5, -60)))
+    expect(not in_water(Vector3(10, 0.5, 20)))
+    expect(not in_water(Vector3(0, 3, -40)))
+}
+
+test("a better rod bites sooner, holds longer and carries more") {
+    expect(bite_wait(MAX_ROD, 1) < bite_wait(1, 0.5))
+    expect(bite_window(MAX_ROD) > bite_window(1))
+    expect(bucket_size(1) == 8)
+}

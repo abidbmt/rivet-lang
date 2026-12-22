@@ -4,12 +4,12 @@
 #
 #   sh tools/measure/build.sh        # then: python3 tools/measure.py
 #
-# Kept beside that release's build, in $RIVET_LUAU_HOME (default ~/.cache/rivet-luau)/<version>/measure,
+# Kept beside that release's build, in $ANVIL_LUAU_HOME (default ~/.cache/anvil-luau)/<version>/measure,
 # and rebuilt when host.cpp is newer. Needs a C++17 compiler.
 set -e
 root=$(cd "$(dirname "$0")/../.." && pwd)
 version=$(tr -d ' \n' < "$root/tools/luau-version")
-home=${RIVET_LUAU_HOME:-$HOME/.cache/rivet-luau}
+home=${ANVIL_LUAU_HOME:-$HOME/.cache/anvil-luau}
 dir=$home/$version
 sh "$root/tools/build-luau.sh" > /dev/null
 out=$dir/measure

@@ -1,15 +1,15 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from wire-fields.rivet, the client's part, at -O1. Edit the Rivet file, not this one.
-local rivet_thread
+-- Written by Anvil from wire-fields.av, the client's part, at -O1. Edit the Anvil file, not this one.
+local anvil_thread
 
 do
-	local map, files, shift = "1 0 375 9 379 10 381 11 385 9 386 0", {"wire-fields.rivet", 0}, debug.info(1, "l") - 8
+	local map, files, shift = "1 0 375 9 379 10 381 11 385 9 386 0", {"wire-fields.av", 0}, debug.info(1, "l") - 8
 	local source = debug.info(1, "s")
 	local starts, lines
 
-	-- The Rivet place, as `file:line`, of one of this module's Luau lines.
+	-- The Anvil place, as `file:line`, of one of this module's Luau lines.
 	local function place(luau: number): string?
 		if starts == nil then
 			starts, lines = {}, {}
@@ -49,7 +49,7 @@ do
 
 	-- The framework's lines are its own: a stop names the game's.
 	local function framework(at: string): boolean
-		return string.find(at, "^rivet[/.]") ~= nil
+		return string.find(at, "^anvil[/.]") ~= nil
 	end
 
 	local function trace(message: any): string
@@ -88,7 +88,7 @@ do
 		return table.concat(out, "\n")
 	end
 
-	-- On Roblox, a stop's first line (its Rivet place and message) is the
+	-- On Roblox, a stop's first line (its Anvil place and message) is the
 	-- error, which the Error Report counts by its text; the rest goes just
 	-- before it as a structured warning, which the Report counts by its
 	-- template. Off Roblox there is no LogService:Warn, and a stop is whole.
@@ -107,7 +107,7 @@ do
 	-- The Developer Console's Luau heap names memory by this category.
 	local setcategory, resetcategory = debug.setmemorycategory, debug.resetmemorycategory
 
-	function rivet_thread(
+	function anvil_thread(
 		started: string,
 		f: (...any) -> ...any,
 		timed: boolean?,
@@ -171,17 +171,17 @@ do
 	end
 end
 
-local rivet_logs = nil
+local anvil_logs = nil
 
 pcall(function()
 	local service = game:GetService("LogService")
 
 	if service.Output ~= nil and service.Warn ~= nil then
-		rivet_logs = service
+		anvil_logs = service
 	end
 end)
 
-if rivet_logs == nil then
+if anvil_logs == nil then
 	local function fill(template: string, values: { [string]: any }): string
 		local out, at = {}, 1
 
@@ -211,7 +211,7 @@ if rivet_logs == nil then
 		end
 	end
 
-	rivet_logs = {
+	anvil_logs = {
 		Output = function(_, template: string, values: { [string]: any })
 			print(fill(template, values))
 		end,
@@ -221,10 +221,10 @@ if rivet_logs == nil then
 	}
 end
 
-local rivet_remotes = game:GetService("ReplicatedStorage"):WaitForChild("RivetRemotes")
-local remote_seen = rivet_remotes:WaitForChild("seen")
-local rivet_readuint, rivet_readint
-local rivet_pack, rivet_unpack = {}, {}
+local anvil_remotes = game:GetService("ReplicatedStorage"):WaitForChild("AnvilRemotes")
+local remote_seen = anvil_remotes:WaitForChild("seen")
+local anvil_readuint, anvil_readint
+local anvil_pack, anvil_unpack = {}, {}
 
 do
 	local out, room = buffer.create(256), 256
@@ -349,9 +349,9 @@ do
 		return nil, at
 	end
 
-	rivet_readuint, rivet_readint = readuint, readint
+	anvil_readuint, anvil_readint = readuint, readint
 
-	@native function rivet_unpack.seen(b, x)
+	@native function anvil_unpack.seen(b, x)
 		local len, at = buffer.len(b), 0
 		local n1 = len // 1
 		local a1 = table.create(n1)
@@ -372,15 +372,15 @@ do
 	end
 end
 
-@native local function seen(rivet_b: buffer, rivet_x)
-	local rivet_len, rivet_at = buffer.len(rivet_b), 0
-	local rivet_n = rivet_len // 1
+@native local function seen(anvil_b: buffer, anvil_x)
+	local anvil_len, anvil_at = buffer.len(anvil_b), 0
+	local anvil_n = anvil_len // 1
 
-	for rivet_at = rivet_at, rivet_at + (rivet_n - 1) * 1, 1 do
-		local s_turn = buffer.readu8(rivet_b, rivet_at)
-		rivet_logs:Output("turn {s.turn}", { ["s.turn"] = s_turn })
+	for anvil_at = anvil_at, anvil_at + (anvil_n - 1) * 1, 1 do
+		local s_turn = buffer.readu8(anvil_b, anvil_at)
+		anvil_logs:Output("turn {s.turn}", { ["s.turn"] = s_turn })
 	end
 end
 
-remote_seen.OnClientEvent:Connect(rivet_thread("remote `seen`", seen, true))
+remote_seen.OnClientEvent:Connect(anvil_thread("remote `seen`", seen, true))
 return nil

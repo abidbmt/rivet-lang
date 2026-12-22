@@ -1,84 +1,84 @@
-vesteria.rivet:61:5: warning: `playerData` keeps a value for each player, by hand
+vesteria.av:61:5: warning: `playerData` keeps a value for each player, by hand
   61 | let playerData: [Player: PlayerData] = [:]
      |     ^^^^^^^^^^
     help: make it a `player struct`, which is made as each player joins and gone as they leave; `X.of(player)` reads it
-damage.rivet:140:5: warning: `playerDamageAnimationState` keeps a value for each player, by hand
+damage.av:140:5: warning: `playerDamageAnimationState` keeps a value for each player, by hand
   140 | let playerDamageAnimationState: [Player: AnimationState] = [:]
       |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: make it a `player struct`, which is made as each player joins and gone as they leave; `X.of(player)` reads it
-damage.rivet:141:5: warning: `arrowsShotByPlayers` keeps a value for each player, by hand
+damage.av:141:5: warning: `arrowsShotByPlayers` keeps a value for each player, by hand
   141 | let arrowsShotByPlayers: [Player: [Arrow]] = [:]
       |     ^^^^^^^^^^^^^^^^^^^
      help: make it a `player struct`, which is made as each player joins and gone as they leave; `X.of(player)` reads it
-damage.rivet:142:5: warning: `magicBallsByPlayer` keeps a value for each player, by hand
+damage.av:142:5: warning: `magicBallsByPlayer` keeps a value for each player, by hand
   142 | let magicBallsByPlayer: [Player: [Arrow]] = [:]
       |     ^^^^^^^^^^^^^^^^^^
      help: make it a `player struct`, which is made as each player joins and gone as they leave; `X.of(player)` reads it
-damage.rivet:159:5: warning: `DEFENSE_MODULATOR` is never read
+damage.av:159:5: warning: `DEFENSE_MODULATOR` is never read
   159 | let DEFENSE_MODULATOR = 100
       |     ^^^^^^^^^^^^^^^^^
      help: remove it
-damage.rivet:208:4: warning: `getDamageMitigationByVIT` is never called
+damage.av:208:4: warning: `getDamageMitigationByVIT` is never called
   208 | fn getDamageMitigationByVIT(currentHealth: number, maxHealth: number, damageBeingDone: number, vit: number) -> number {
       |    ^^^^^^^^^^^^^^^^^^^^^^^^
      help: remove it
-damage.rivet:255:5: warning: a player found from a part's parent: an accessory's handle, or a part deeper in a character, has another parent, so this finds nobody
+damage.av:255:5: warning: a player found from a part's parent: an accessory's handle, or a part deeper in a character, has another parent, so this finds nobody
   255 |     Players.GetPlayerFromCharacter(character)
       |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-     help: a player coming into a part is `on part.entered |player, stay|`; the player whose character holds a part, however deep, is `player_of(part)` from `rivet.hits`
-damage.rivet:454:13: warning: `killingBlowTag` is built by hand: made, its children put in it, then put in its parent
+     help: a player coming into a part is `on part.entered |player, stay|`; the player whose character holds a part, however deep, is `player_of(part)` from `anvil.hits`
+damage.av:454:13: warning: `killingBlowTag` is built by hand: made, its children put in it, then put in its parent
   454 |             killingBlowTag.Parent = serverHitbox
       |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: give `Parent` in `StringValue(...)` and make its children in a block after it, so the whole tree goes in at once: a `let` there is seen after the block
-damage.rivet:475:64: warning: `player` is never read
+damage.av:475:64: warning: `player` is never read
   475 | fn isPlayerEquipmentDamageRequestWithinAnimationDamageSequence(player: Player, serverHitbox: BasePart) -> bool {
       |                                                                ^^^^^^
      help: take it out of `isPlayerEquipmentDamageRequestWithinAnimationDamageSequence` and its calls, or call it `_player` if `isPlayerEquipmentDamageRequestWithinAnimationDamageSequence` must take it
-damage.rivet:475:80: warning: `serverHitbox` is never read
+damage.av:475:80: warning: `serverHitbox` is never read
   475 | fn isPlayerEquipmentDamageRequestWithinAnimationDamageSequence(player: Player, serverHitbox: BasePart) -> bool {
       |                                                                                ^^^^^^^^^^^^
      help: take it out of `isPlayerEquipmentDamageRequestWithinAnimationDamageSequence` and its calls, or call it `_serverHitbox` if `isPlayerEquipmentDamageRequestWithinAnimationDamageSequence` must take it
-damage.rivet:479:64: warning: `playerPositionAtDamageRequestTime` is never read
+damage.av:479:64: warning: `playerPositionAtDamageRequestTime` is never read
   479 | fn isMagicBallDataUsableForDamageRequest(magicBallData: Arrow, playerPositionAtDamageRequestTime: Vector3, targetPositionAtDamageRequestTime: Vector3) -> bool {
       |                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: take it out of `isMagicBallDataUsableForDamageRequest` and its calls, or call it `_playerPositionAtDamageRequestTime` if `isMagicBallDataUsableForDamageRequest` must take it
-damage.rivet:484:9: warning: `playerPositionFromServerAtFiring` is never read
+damage.av:484:9: warning: `playerPositionFromServerAtFiring` is never read
   484 |     let playerPositionFromServerAtFiring = magicBallData.serverCharacterPosition
       |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: remove it
-damage.rivet:490:9: warning: `degreesOffPredictedCourse` is never read
+damage.av:490:9: warning: `degreesOffPredictedCourse` is never read
   490 |     let degreesOffPredictedCourse = math.deg(math.acos((targetPositionAtDamageRequestTime - playerPositionFromClientAtFiring).Unit.Dot(unitDirection.Unit)))
       |         ^^^^^^^^^^^^^^^^^^^^^^^^^
      help: keep the value on a line of its own, without the `let`
-damage.rivet:493:9: warning: `degreesOffPredictedCourse3` is never read
+damage.av:493:9: warning: `degreesOffPredictedCourse3` is never read
   493 |     let degreesOffPredictedCourse3 = math.deg(math.acos((targetPositionFromClientPredictive * flat - playerPositionFromClientAtFiring * flat).Unit.Dot((unitDirection * flat).Unit)))
       |         ^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: keep the value on a line of its own, without the `let`
-damage.rivet:499:56: warning: `playerPositionAtDamageRequestTime` is never read
+damage.av:499:56: warning: `playerPositionAtDamageRequestTime` is never read
   499 | fn isArrowDataUsableForDamageRequest(arrowData: Arrow, playerPositionAtDamageRequestTime: Vector3, targetPositionAtDamageRequestTime: Vector3) -> bool {
       |                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: take it out of `isArrowDataUsableForDamageRequest` and its calls, or call it `_playerPositionAtDamageRequestTime` if `isArrowDataUsableForDamageRequest` must take it
-damage.rivet:504:9: warning: `playerPositionFromServerAtFiring` is never read
+damage.av:504:9: warning: `playerPositionFromServerAtFiring` is never read
   504 |     let playerPositionFromServerAtFiring = arrowData.serverCharacterPosition
       |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: remove it
-damage.rivet:514:9: warning: `degreesOffPredictedCourse` is never read
+damage.av:514:9: warning: `degreesOffPredictedCourse` is never read
   514 |     let degreesOffPredictedCourse = math.deg(math.acos((targetPositionAtDamageRequestTime - playerPositionFromClientAtFiring).Unit.Dot(unitDirection.Unit)))
       |         ^^^^^^^^^^^^^^^^^^^^^^^^^
      help: keep the value on a line of its own, without the `let`
-damage.rivet:517:9: warning: `degreesOffPredictedCourse3` is never read
+damage.av:517:9: warning: `degreesOffPredictedCourse3` is never read
   517 |     let degreesOffPredictedCourse3 = math.deg(math.acos((targetPositionFromClientPredictive * flat - playerPositionFromClientAtFiring * flat).Unit.Dot((unitDirection * flat).Unit)))
       |         ^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: keep the value on a line of its own, without the `let`
-damage.rivet:1143:84: warning: `animationSequence` is never read
+damage.av:1143:84: warning: `animationSequence` is never read
   1143 | fn isPlayerDamageAnimationStateTransitionValid(player: Player, weaponType: string, animationSequence: string, animationName: string) -> bool {
        |                                                                                    ^^^^^^^^^^^^^^^^^
       help: take it out of `isPlayerDamageAnimationStateTransitionValid` and its calls, or call it `_animationSequence` if `isPlayerDamageAnimationStateTransitionValid` must take it
-damage.rivet:1261:5: warning: `playerBowAnimationStateData` keeps a value for each player, by hand
+damage.av:1261:5: warning: `playerBowAnimationStateData` keeps a value for each player, by hand
   1261 | let playerBowAnimationStateData: [Player: AnimationState] = [:]
        |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
       help: make it a `player struct`, which is made as each player joins and gone as they leave; `X.of(player)` reads it
-damage.rivet:1469:33: warning: an Animation's id written where it plays
+damage.av:1469:33: warning: an Animation's id written where it plays
   1469 |                 let animation = Animation(AnimationId: animationData["animationId"] as? string ?? "")
        |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
       help: name it once in an `asset struct`, `@id(...) name: Animation`, and play it by name

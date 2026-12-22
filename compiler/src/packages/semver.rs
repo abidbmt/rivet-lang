@@ -205,7 +205,7 @@ impl Req {
     }
 
     /// The requirement that takes this version and every later one in its
-    /// line: what `rivet add` writes for the newest version it found.
+    /// line: what `anvil add` writes for the newest version it found.
     pub fn caret(v: &Version) -> Req {
         Req::parse(&v.to_string()).unwrap()
     }

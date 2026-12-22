@@ -2,8 +2,8 @@
 108
 4
 8
-whole.rivet:2: an int // by 0
+whole.av:2: an int // by 0
 stacktrace:
 [C] function error
-Rivet's own Luau function rivet_nonzero
-whole.rivet:2
+Anvil's own Luau function anvil_nonzero
+whole.av:2

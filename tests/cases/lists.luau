@@ -1,8 +1,8 @@
 --!nocheck
 --!nolint
 --!optimize 2
--- Written by Rivet from lists.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
+-- Written by Anvil from lists.av at -O1. Edit the Anvil file, not this one.
+local function anvil_past_end(list: { any }, i: number, ...): never
 	error(`no place {i} in a list of {#list}`, 2)
 end
 
@@ -22,7 +22,7 @@ local names: {any} = {}
 table.insert(names, "Ana")
 table.insert(names, "Bo")
 table.insert(names, "Cy")
-if names[2] == nil then rivet_past_end(names, 2) end
+if names[2] == nil then anvil_past_end(names, 2) end
 names[2] = "Bea"
 
 for _, name: string in names do
@@ -47,7 +47,7 @@ do
 end
 
 print(#names)
-print(names[1] or rivet_past_end(names, 1))
+print(names[1] or anvil_past_end(names, 1))
 local flags: {any} = {true, false}
 print(flags[2])
 local i: number = 0
@@ -103,5 +103,5 @@ end
 print(#squares)
 table.clear(squares)
 print(#squares)
-print(primes[5] or rivet_past_end(primes, 5))
+print(primes[5] or anvil_past_end(primes, 5))
 return nil
