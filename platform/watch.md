@@ -76,7 +76,7 @@ python3 tools/roblox-watch.py --api
 ```
 
 1. **The server's build**: `version()` on a server of the test place, written in the entry as "Today's server: Roblox 0.751.0.7511587".
-2. **`api.txt` follows it** (`--api`): when the server's build is newer than `compiler/roblox/api.txt`'s, it is written again from that build's dump in the Roblox-Client-Tracker and creator-docs at its newest commit ([compiler/roblox/README.md](../compiler/roblox/README.md)), and `rivet check` runs on every example. The new `api.txt` goes in this run's pull request; an example that no longer compiles is a Breaks item.
+2. **`api.txt` follows it** (`--api`): when the server's build is newer than `compiler/roblox/api.txt`'s, it is written again from that build's dump in the Roblox-Client-Tracker and creator-docs at its newest commit ([compiler/roblox/README.md](../compiler/roblox/README.md)), and `rivet check` runs on every example. [docs/reference/builtins.md](../docs/reference/builtins.md) names that build near its top, as `api.txt`'s second line does: write the new one there, and run the whole `cargo test` after, not a part. The new `api.txt` goes in this run's pull request; an example that no longer compiles is a Breaks item.
 3. **Every game's checks on Roblox**: `rivet test <game> --roblox` for each example with tests, and `tests/cases/kits`; each test that reaches Roblox runs on a fresh server of today's build. Their results and the build each last passed on are kept in [roblox-checks.tsv](roblox-checks.tsv), committed with the entry.
 4. **The stand-in's probe**: `tests/standin/check.py`, Roblox's answers against the stand-in server's; an answer that moved is a Breaks item for the stand-in.
 
