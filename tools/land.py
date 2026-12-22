@@ -1,36 +1,31 @@
 #!/usr/bin/env python3
-"""Lands pull requests on main in batches, each batch tested as it lands.
+"""Merges pull requests on main as soon as their threads ask.
 
-    python3 tools/land.py 217            put pull request 217 in the queue (a thread runs this)
+    python3 tools/land.py 217            merge 217 now, from its thread's checkout
+    python3 tools/land.py 217 --dry-run  the same, merging nothing
+    python3 tools/land.py 217 --later    put 217 in the queue for land.yml instead
     python3 tools/land.py --queue        the queue, oldest first
-    python3 tools/land.py --run          land every pull request in the queue (land.yml runs this)
-    python3 tools/land.py --run --here   the same from this container, when the lander can't run
-    python3 tools/land.py --run --dry-run
-                                         test the next batch, pushing and merging nothing
-    python3 tools/land.py 217 --here     land 217 alone from this container
+    python3 tools/land.py --run          land the queue in batches (land.yml runs this)
+    python3 tools/land.py --run --here   the same from this container, in a clone of its own
 
-The queue is the open pull requests labelled `land`, in the order they were
-first put in it: one sent back and put back keeps its place. The lander:
+`land.py 217`, run by the thread on its branch:
 
-1. takes pull requests from the front of the queue. It doesn't wait for
-   their own checks: one whose checks have failed is sent back, except a
-   check that stopped because the branch conflicts with main.
-2. merges each into main, one after the other, until ten are in. Conflicts
-   in files the compiler writes are settled as tools/catch-up.py settles
-   them. One that conflicts with main in a file a person writes is sent
-   back; one that conflicts only with another in the batch waits for the
-   next batch.
-3. writes every file the compiler writes again from the whole batch, and runs
-   `sh tools/check.sh` on it, once.
-4. lands each pull request of the batch in order (squash), if main is still
-   the main it merged. Each lands as main with it and those before it merged
-   in, so the last leaves main the tree the checks passed on.
-5. if the checks fail, tries the first half of the batch, and so on down to
-   one pull request, which is sent back with the checks' last lines.
+1. stops if the pull request's own checks have already failed. It doesn't wait
+   for them to finish.
+2. merges main in with main's tools/catch-up.py, which settles a conflict in a
+   file the compiler writes and writes every such file again, building every
+   program and running it at every level. A conflict in a file a person writes
+   stops it, for the thread to settle.
+3. pushes, and merges (squash) at once. If main moved meanwhile and GitHub
+   won't merge, it merges main in again.
+4. waits for main's own checks on the merge (tests, release), and if they fail
+   says so: the thread fixes forward at once, since main is red for everyone.
 
-Sending back is a comment on the pull request saying why, and the label taken
-off; a thread subscribed to its pull request wakes on the comment. Only the
-lander merges.
+The queue (`--later`, the label `land`) is landed by .github/workflows/land.yml
+in batches of up to ten: merged into main one after the other, the compiler's
+files written again once, then each merged in order, the last leaving main the
+tree written. A batch that doesn't build is halved, down to one pull request,
+which is sent back with a comment saying why.
 """
 
 import base64
@@ -255,6 +250,7 @@ def run_logged(args, log, env=None):
         watcher.start()
         for line in p.stdout:
             sys.stdout.write(line)
+            sys.stdout.flush()
             f.write(line)
         passed = p.wait() == 0
         watcher.join(timeout=5)
@@ -590,7 +586,8 @@ def written_again(catch, log):
     for name in catch.move_late_decisions():
         say(f"Moved into its own file: {name}")
     if not run_logged(["cargo", "test", "-q", "--manifest-path", "compiler/Cargo.toml",
-                       *[a for t in catch.WRITERS for a in ("--test", t)]], log, catch.ACCEPT):
+                       *[a for t in catch.WRITERS for a in ("--test", t)]], log,
+                      {**catch.ACCEPT, **catch.luau_env()}):
         return False
     git("add", "-A", "--", *[p for p in catch.MADE_DIRS if os.path.exists(os.path.join(ROOT, p))])
     if git("diff", "--cached", "--quiet", check=False).returncode != 0:
@@ -628,8 +625,9 @@ def try_batch(batch, catch, here, dry):
         if not written_again(catch, log):
             say("The batch doesn't build, or its tests fail with RIVET_ACCEPT=1")
             return [], (stacked, log)
-        if not run_logged(["sh", "tools/check.sh"], log):
-            return [], (stacked, log)
+        # The rest of the checks run on main after the merge (tests.yml), as for a
+        # pull request landed by its thread: writing the files again has built
+        # every program and run it at every level.
     except Starved as e:
         with open(log, "a", encoding="utf-8") as f:
             f.write(f"\nThe checks nearly used up the runner ({e}), so the lander stopped them.\n")
@@ -772,22 +770,38 @@ def run_batches(here=False, dry=False):
                     break
             if not batch:
                 break
-            # Half the batch on a failure, down to one, which goes back.
+            # On a failure, the first half; down to one, which goes back. Once a
+            # half passes and lands, the rest still fails on the main it left,
+            # so the halving goes on in the rest without checking it whole.
+            bad = None
             while batch:
                 done, failed = try_batch(batch, catch, here, dry)
                 landed += done
                 settled.update(done)
-                if not failed:
+                if failed:
+                    tried, log = failed
+                    bad, bad_log = [(n, pr) for n, pr, *_ in tried], log
+                    if len(bad) == 1:
+                        n = bad[0][0]
+                        send_back(n, f"merged with main ({rev('origin/main')[:10]}), `sh tools/check.sh` fails",
+                                  log, dry)
+                        settled.add(n)
+                        break
+                elif bad is None or dry or set(done) != {n for n, _ in batch}:
                     break
-                tried, log = failed
-                if len(tried) == 1:
-                    n = tried[0][0]
-                    send_back(n, f"merged with main ({rev('origin/main')[:10]}), `sh tools/check.sh` fails",
-                              log, dry)
-                    settled.add(n)
-                    break
-                batch = [(n, pr) for n, pr, *_ in tried[:len(tried) // 2]]
-                say(f"The checks fail on the batch; trying {', '.join(f'#{n}' for n, _ in batch)}")
+                else:
+                    passed = [f"#{n}" for n in done]
+                    bad = [(n, pr) for n, pr in bad if n not in done]
+                    if len(bad) == 1:
+                        n = bad[0][0]
+                        send_back(n, f"`sh tools/check.sh` failed on it merged with main and {', '.join(passed)}, "
+                                     "which passed without it and landed; the last lines are from that failure",
+                                  bad_log)
+                        settled.add(n)
+                        break
+                batch = bad[:len(bad) // 2]
+                say(f"The checks fail on {', '.join(f'#{n}' for n, _ in bad)}; "
+                    f"trying {', '.join(f'#{n}' for n, _ in batch)}")
         except (ApiError, RuntimeError) as e:
             # Something not the pull requests' doing: twice, and the lander stops until the next run.
             stumbled += 1
@@ -805,6 +819,88 @@ def run_batches(here=False, dry=False):
             except ApiError as e:
                 say(f"Couldn't start {workflow} on main: {e}")
     say(f"Landed: {', '.join(f'#{n}' for n in landed) or 'none'}")
+    return 0
+
+
+# ---------------------------------------------------------------- now, by its thread
+
+
+def main_checks(sha, wait=15 * 60):
+    """Waits for main's own checks on a merge: None if they passed, else what failed."""
+    deadline = time.time() + wait
+    while time.time() < deadline:
+        runs = [r for r in pages(f"repos/{REPO}/actions/runs?head_sha={sha}")
+                if r["name"] in ("tests", "release") and r["event"] in ("push", "workflow_dispatch")]
+        names = {r["name"] for r in runs}
+        if names >= {"tests", "release"} and all(r["status"] == "completed" for r in runs):
+            bad = [f"{r['name']}: {r['html_url']}" for r in runs
+                   if r["conclusion"] not in ("success", "skipped", "neutral")]
+            return "\n".join(bad) or None
+        time.sleep(20)
+    return f"still running after {wait // 60} minutes: https://github.com/{REPO}/commits/{sha}"
+
+
+def land_now(n, dry=False):
+    """Merges pull request n now, from its thread's checkout: main merged in, the
+    files the compiler writes written again, pushed, merged. Then waits for
+    main's own checks on the merge, and says to fix forward if they fail."""
+    pr = api("GET", f"repos/{REPO}/pulls/{n}")
+    if pr["state"] != "open":
+        sys.exit(f"#{n} is {'merged' if pr.get('merged_at') else 'closed'}.")
+    if pr["base"]["ref"] != "main":
+        sys.exit(f"#{n} is based on {pr['base']['ref']}; only pull requests into main land.")
+    branch, head = pr["head"]["ref"], pr["head"]["sha"]
+    if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
+        sys.exit("Commit or stash your changes first.")
+    if rev("HEAD") != head:
+        sys.exit(f"Check out {branch} at its head on GitHub, {head[:10]}, and run this there.")
+    checks = checks_of(head, 0)
+    if checks not in (None, WAIT):
+        sys.exit(f"#{n}: {checks}. Fix them first.")
+    tools = tempfile.mkdtemp(prefix="land-tools-")
+    for tries in range(6):
+        git("fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main")
+        if git("merge-base", "--is-ancestor", "origin/main", "HEAD", check=False).returncode != 0:
+            # main's catch-up, never a branch's older one
+            with open(os.path.join(tools, "catch-up.py"), "w") as f:
+                f.write(git("show", "origin/main:tools/catch-up.py").stdout)
+            say(f"$ catch-up.py --no-test   (main {rev('origin/main')[:10]})")
+            out = subprocess.run([sys.executable, os.path.join(tools, "catch-up.py"), "--no-test"],
+                                 cwd=ROOT, env=CLEAN_ENV)
+            if out.returncode != 0:
+                sys.exit(f"#{n}: merging main needs you (above). Fix it, commit, push, and run this again.")
+            if not dry:
+                push(branch, True)
+        head = rev("HEAD")
+        if dry:
+            say(f"#{n}: would merge {head[:10]} on main {rev('origin/main')[:10]}")
+            return 0
+        body = {"merge_method": "squash", "sha": head, "commit_title": f"{pr['title']} (#{n})",
+                "commit_message": message_of(n, pr["title"])}
+        try:
+            done = api("PUT", f"repos/{REPO}/pulls/{n}/merge", body)
+            break
+        except ApiError as e:
+            if e.status == 409:
+                sys.exit(f"#{n}: its branch on GitHub is no longer {head[:10]}; pull it and run this again.")
+            if e.status != 405:
+                raise
+            say(f"#{n}: GitHub won't merge it yet ({e.message}); main moved, merging it again")
+            time.sleep(3)
+    else:
+        sys.exit(f"#{n}: main moved six times as it merged; run this again.")
+    sha = done["sha"]
+    say(f"#{n}: merged as {sha[:10]}")
+    unlabel(n)
+    unlabel(n, LANDING)
+    unlabel(n, DIED)
+    say("Waiting for main's own checks on it (tests, release)...")
+    failed = main_checks(sha)
+    if failed:
+        say(f"\nMain's checks fail on your merge:\n{failed}\n\nFix forward now: a pull request "
+            "with the fix, landed the same way. Main stays red for every thread until then.")
+        return 1
+    say("Main's checks pass on it.")
     return 0
 
 
@@ -915,8 +1011,8 @@ def enqueue(n):
         sys.exit(f"#{n} is {pr['state']}.")
     api("POST", f"repos/{REPO}/issues/{n}/labels", {"labels": [LABEL]})
     api("POST", f"repos/{REPO}/actions/workflows/land.yml/dispatches", {"ref": "main"})
-    say(f"#{n} is in the queue. The lander waits for its checks, merges main in, writes the\n"
-        "compiler's files again, runs tools/check.sh, and merges it, or comments on it why not.\n"
+    say(f"#{n} is in the queue. The lander merges it into main with up to nine others, writes the\n"
+        "compiler's files again, runs tools/check.sh once on them, and lands each, or comments why not.\n"
         f"https://github.com/{REPO}/pull/{n}\n"
         f"https://github.com/{REPO}/actions/workflows/land.yml")
     return 0
@@ -942,10 +1038,10 @@ def main():
         if numbers:
             return run(only=numbers[0], dry=dry)
         return run_batches(here=here, dry=dry)
-    if here and numbers:
-        return run(only=numbers[0], here=True, dry=dry)
-    if len(numbers) == 1:
+    if len(numbers) == 1 and "--later" in args:
         return enqueue(numbers[0])
+    if len(numbers) == 1:
+        return land_now(numbers[0], dry=dry)
     sys.exit(__doc__)
 
 

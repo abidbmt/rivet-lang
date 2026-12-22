@@ -13,7 +13,8 @@ root=$(pwd)
 editors=no
 [ "${1:-}" = "--editors" ] && editors=yes
 
-say() { printf '\n== %s\n' "$*"; }
+began=$(date +%s)
+say() { printf '\n== %s (%ss in)\n' "$*" "$(( $(date +%s) - began ))"; }
 
 say "Main merged in"
 python3 tools/catch-up.py --no-test
@@ -38,7 +39,28 @@ say "The playground builds against the compiler"
 cd "$root/compiler"
 
 say "cargo test"
-cargo test -q
+# The grammar test reads every program and every program one token away,
+# half of cargo test's time. Unless the grammar or the parser changed, it
+# reads only the programs this branch changed; CI reads them all.
+changed=$(git diff --name-only origin/main...HEAD)
+if ! printf '%s\n' "$changed" | grep -qE '^compiler/(grammar/|src/syntax/|tests/syntax\.rs)'; then
+  RIVET_GRAMMAR_ONLY=$(printf '%s\n' "$changed" | grep -E '\.rivet$|^language\.md$' || true)
+  export RIVET_GRAMMAR_ONLY
+fi
+if [ -n "${RIVET_WRITTEN:-}" ]; then
+  # The lander has just written every expected file with these tests, under
+  # RIVET_ACCEPT=1, which runs every other check they hold: run the rest.
+  rest=""
+  for t in tests/*.rs; do
+    t=$(basename "$t" .rs)
+    case " $RIVET_WRITTEN " in *" $t "*) ;; *) rest="$rest --test $t" ;; esac
+  done
+  # shellcheck disable=SC2086
+  cargo test -q --lib --bins $rest
+  cargo test -q --doc
+else
+  cargo test -q
+fi
 
 say "Every example's tests, off Roblox"
 cd "$root"

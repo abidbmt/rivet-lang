@@ -14,8 +14,10 @@
    add` them, and run it again, which goes on with the same merge.
 3. Moves any entry decisions.md has dated after it closed into decisions/.
 4. Writes every expected file again from the merged code
-   (RIVET_ACCEPT=1 cargo test for the tests that write them), and lists
-   those that now differ from both sides: only those need reading.
+   (RIVET_ACCEPT=1 cargo test for the tests that write them, on the Luau the
+   merged tree names), and lists those that now differ from both sides: only
+   those need reading. When one side changed nothing those files come from
+   (a study, a decision, a tool), the other side's stand, and this is skipped.
 5. Commits the merge, and runs `cargo test`.
 
 Across the rename to Anvil (tools/rename-anvil.py), a branch that began
@@ -236,6 +238,25 @@ def rev_of(ref):
     return git("rev-parse", ref).stdout.strip()
 
 
+# What the compiler writes comes only from these: when one side of a merge
+# changed none of them, the other side's expected files stand as merged.
+MADE_FROM = ("compiler/", "framework/", "starters/", "editors/", "tests/", "examples/", "docs/",
+             "ports/", "site/", "language.md", "tools/luau-version", "rust-toolchain.toml")
+
+
+def feeds(paths):
+    return any(p.startswith(MADE_FROM) for p in paths)
+
+
+def luau_env():
+    """The Luau the merged tree names, built if it isn't yet: a branch may move to a new release."""
+    out = subprocess.run(["sh", os.path.join(ROOT, "tools", "build-luau.sh")], cwd=ROOT,
+                         capture_output=True, text=True)
+    if out.returncode != 0:
+        sys.exit(f"tools/build-luau.sh failed:\n{out.stderr}")
+    return dict(re.findall(r"^export (\w+)=(.*)$", out.stdout, re.M))
+
+
 def cargo(args, env=None):
     print(f"$ cargo {' '.join(args)}", flush=True)
     return subprocess.run(["cargo", *args], cwd=os.path.join(ROOT, "compiler"),
@@ -297,8 +318,20 @@ def main():
     for name in move_late_decisions():
         print(f"Moved into its own file: {name}")
 
+    base = lines("merge-base", "HEAD", "MERGE_HEAD")[0]
+    if not (feeds(lines("diff", "--name-only", base, "HEAD"))
+            and feeds(lines("diff", "--name-only", base, "MERGE_HEAD"))):
+        git("add", "-A", "--", *[p for p in ("decisions", "decisions.md") if os.path.exists(os.path.join(ROOT, p))])
+        git("commit", "-q", "--no-edit")
+        print(f"\nMerged: {lines('log', '-1', '--format=%h %s')[0]}\n"
+              "One side changed nothing the compiler's files come from, so they stand as merged.")
+        if test:
+            return 0 if cargo(["test", "-q"], luau_env()) == 0 else 1
+        return 0
+
+    luau = luau_env()
     print("\nWriting every expected file again from the merged code")
-    if cargo(["test", "-q", *[a for t in WRITERS for a in ("--test", t)]], ACCEPT) != 0:
+    if cargo(["test", "-q", *[a for t in WRITERS for a in ("--test", t)]], {**ACCEPT, **luau}) != 0:
         print("\nThe merged code does not build or its tests fail with RIVET_ACCEPT=1; "
               "fix it, `git add` the fix, and run this again.")
         return 1
@@ -314,7 +347,7 @@ def main():
     git("commit", "-q", "--no-edit")
     print(f"\nMerged: {lines('log', '-1', '--format=%h %s')[0]}")
     if test:
-        return 0 if cargo(["test", "-q"]) == 0 else 1
+        return 0 if cargo(["test", "-q"], luau) == 0 else 1
     return 0
 
 
