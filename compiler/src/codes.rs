@@ -560,6 +560,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "files",
         &[
+            "Rivet is Anvil now*",
             "* is a Luau package, used whole",
             "* is a package of this game, not used here",
             "* is declared another way in another file",

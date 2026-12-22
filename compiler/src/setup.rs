@@ -284,8 +284,99 @@ pub fn setup() -> Result<String, String> {
         }
     });
     out.push_str(&install_neovim()?);
+    out.push_str(&leave_rivet());
     out.push_str("\nOpen a new terminal, then: anvil new my-game\n");
     Ok(out)
+}
+
+/// What an install of Rivet, Anvil's name until 15 December 2026, left:
+/// its folder of programs, on the PATH on Windows; its Studio plugin, which
+/// would ask `anvil dev` for builds it can't read; its Neovim plugin; and its
+/// VS Code extension. Each is taken out, and said.
+fn leave_rivet() -> String {
+    let mut out = String::new();
+    let (home, name) = if cfg!(windows) {
+        ("LOCALAPPDATA", "Rivet")
+    } else {
+        ("HOME", ".rivet")
+    };
+    let Some(home) = std::env::var_os(home).map(PathBuf::from) else {
+        return out;
+    };
+    let old = home.join(name);
+    let bin = old.join("bin");
+    let installed = bin.is_dir();
+    if installed {
+        match std::fs::remove_dir_all(&bin) {
+            Ok(()) => out.push_str(&format!(
+                "took out Rivet, Anvil's old name, from {}\n",
+                bin.display()
+            )),
+            Err(e) => out.push_str(&format!(
+                "could not take Rivet, Anvil's old name, out of {} ({e}): delete the folder\n",
+                bin.display()
+            )),
+        }
+        let _ = std::fs::remove_dir(&old);
+        if cfg!(windows) {
+            out.push_str(&off_path(&bin));
+        }
+    }
+    if let Some(dir) = crate::sync::plugins_dir() {
+        let file = dir.join("Rivet.rbxm");
+        if file.is_file() && std::fs::remove_file(&file).is_ok() {
+            out.push_str(&format!(
+                "took Rivet's Studio plugin out of {}\n",
+                dir.display()
+            ));
+        }
+    }
+    if let Some((_, data)) = neovim_dirs() {
+        let dir = data.join("site/pack/rivet");
+        if dir.is_dir() && std::fs::remove_dir_all(&dir).is_ok() {
+            out.push_str(&format!(
+                "took Rivet's Neovim plugin out of {}\n",
+                dir.display()
+            ));
+        }
+    }
+    if installed {
+        let mut cmd = if cfg!(windows) {
+            let mut c = Command::new("cmd");
+            c.args(["/C", "code"]);
+            c
+        } else {
+            Command::new("code")
+        };
+        if cmd
+            .args(["--uninstall-extension", "rivet-lang.rivet"])
+            .output()
+            .is_ok_and(|o| o.status.success())
+        {
+            out.push_str("took Rivet's VS Code extension out\n");
+        }
+    }
+    out
+}
+
+/// Takes `dir` off the user's PATH on Windows, as `on_path` puts one on.
+fn off_path(dir: &Path) -> String {
+    let shown = dir.display().to_string();
+    let script = "$d = $env:ANVIL_OLD_BIN; \
+        $p = [Environment]::GetEnvironmentVariable('Path', 'User'); \
+        $parts = @(); if ($p) { $parts = $p.Split(';') | Where-Object { $_ -ne '' } }; \
+        if ($parts -contains $d) { \
+        [Environment]::SetEnvironmentVariable('Path', (@($parts | Where-Object { $_ -ne $d })) -join ';', 'User'); 'taken' }";
+    match Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .env("ANVIL_OLD_BIN", &shown)
+        .output()
+    {
+        Ok(o) if String::from_utf8_lossy(&o.stdout).trim() == "taken" => {
+            format!("took {shown} off your PATH\n")
+        }
+        _ => String::new(),
+    }
 }
 
 fn same_file(a: &Path, b: &Path) -> bool {

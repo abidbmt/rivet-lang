@@ -34,6 +34,10 @@ pub const PRELUDE_NAMES: &[&str] = &["every"];
 /// The framework's name, which a game's file or folder can't take.
 pub const NAME: &str = "anvil";
 
+/// Its name when Anvil was Rivet: `use rivet.note` is an old form of `use
+/// anvil.note`, which reads the same file.
+pub const OLD_NAME: &str = "rivet";
+
 /// Whether a path in a game is the framework's.
 pub fn owns(path: &str) -> bool {
     path == "anvil.av" || path.starts_with("anvil/")

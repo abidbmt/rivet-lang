@@ -57,9 +57,24 @@ enum Unit {
 /// a game, which is read with the game and written alone; a file that is
 /// no game's, alone; or any other folder, every game and file in it.
 pub fn fix(path: &Path, log: &mut dyn FnMut(&str)) -> Result<Report, String> {
+    let mut report = Report::default();
+    // Files named as Rivet named them, first: under those names no game reads.
+    let (renamed, path) = crate::renamed::rename(path)?;
+    for to in renamed {
+        let name = to
+            .file_name()
+            .map_or(String::new(), |n| n.to_string_lossy().into_owned());
+        report.fixed.push(Fixed {
+            path: to.clone(),
+            line: 1,
+            col: 1,
+            what: format!("Name it `{name}`"),
+            warning: false,
+        });
+    }
+    let path = path.as_path();
     let mut units = Vec::new();
     units_of(path, &mut units)?;
-    let mut report = Report::default();
     for unit in &units {
         let done = match unit {
             Unit::Game { root, .. } => crate::packages::install(root, log).map(|_| ()),

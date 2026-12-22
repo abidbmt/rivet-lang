@@ -1511,8 +1511,31 @@ impl<'a> Checker<'a> {
         if stage == Stage::Values && !mods.is_empty() {
             self.error(mods[0].span, "`use` takes no words before it");
         }
-        let module: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
+        let mut module: Vec<&str> = path.iter().map(|n| n.text.as_str()).collect();
         let path_span = path[0].span.to(path[path.len() - 1].span);
+        // `use rivet.note`, from when Anvil was Rivet.
+        if module[0] == crate::framework::OLD_NAME
+            && self.parts[self.cur].scope.get(module[0]).is_none()
+        {
+            module[0] = crate::framework::NAME;
+            if stage == Stage::Values {
+                let d = Diagnostic::new(
+                    path[0].span,
+                    format!(
+                        "Rivet is Anvil now: `use {0}.x` is `use {1}.x`",
+                        crate::framework::OLD_NAME,
+                        crate::framework::NAME
+                    ),
+                )
+                .help(format!("write `{}`", crate::framework::NAME))
+                .old_form(Fix::Replace {
+                    title: format!("Write `{}`", crate::framework::NAME),
+                    span: path[0].span,
+                    text: crate::framework::NAME.to_string(),
+                });
+                self.diags.push(d);
+            }
+        }
         // `use astar`: a Luau package, a library of this file from here on.
         if let Some(lib) = self.pkg_lib(module[0])
             && let Some(&l) = api().library_index.get(lib.as_str())

@@ -57,6 +57,10 @@ pub enum Fix {
         name: Span,
         what: String,
     },
+    /// Give the diagnostic's file the name `to`, in the same folder: a file
+    /// named as Rivet named it. `anvil fix` makes it before it reads the
+    /// game; no text changes.
+    Rename { title: String, to: String },
 }
 
 impl Fix {
@@ -66,7 +70,8 @@ impl Fix {
             Fix::Replace { title, .. }
             | Fix::RemoveLine { title, .. }
             | Fix::RemoveLines { title, .. }
-            | Fix::Is { title, .. } => title.clone(),
+            | Fix::Is { title, .. }
+            | Fix::Rename { title, .. } => title.clone(),
             Fix::Arms(pats) => match pats.as_slice() {
                 [one] => format!("Add `{one} => ...`"),
                 _ => format!("Add the {} missing arms", pats.len()),

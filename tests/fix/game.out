@@ -1,10 +1,13 @@
-game/main.av:7:11: Write `on Garden.added`
-game/main.av:30:22: Write `coin_pack.buy()`
-game/main.av:53:13: Write `Step.cases`
+game/older.av:1:1: Name it `older.av`
+game/anvil.toml:1:1: Name it `anvil.toml`
+game/main.av:2:5: Write `anvil`
+game/main.av:8:11: Write `on Garden.added`
+game/main.av:32:22: Write `coin_pack.buy()`
+game/main.av:55:13: Write `Step.cases`
 game/moves.av:1:23: Say `asset struct Heavy: Moves`
 game/moves.av:9:21: Say `struct Countdown: Iterator`
 game/moves.av:26:1: Take out `all`, which `Step.cases` says
-game/main.av:44:22: Write `>`
-game/main.av:48:5: Write `math.lerp(low, high, 0.5)`
-game/main.av:57:21: Write `Step.cases`
-rewrote 6 old forms and 3 warnings in 2 files
+game/main.av:46:22: Write `>`
+game/main.av:50:5: Write `math.lerp(low, high, 0.5)`
+game/main.av:59:21: Write `Step.cases`
+rewrote 9 old forms and 3 warnings in 4 files

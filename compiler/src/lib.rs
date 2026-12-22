@@ -45,6 +45,7 @@ pub mod project;
 pub mod proofs;
 pub mod publish;
 pub mod ranges;
+pub mod renamed;
 pub mod repl;
 pub mod roblox;
 pub mod runtime;

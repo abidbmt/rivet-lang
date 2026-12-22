@@ -120,6 +120,43 @@ fn setup_puts_the_studio_plugin_in() {
     std::fs::remove_dir_all(&home).unwrap();
 }
 
+/// `anvil setup` on a computer that had Rivet, Anvil's old name: Rivet's
+/// programs, its Studio plugin and its Neovim plugin are taken out.
+#[cfg(not(windows))]
+#[test]
+fn setup_takes_rivet_out() {
+    let home = scratch("rivet");
+    let plugins = home.join("Roblox").join("Plugins");
+    let neovim = home.join(".local/share/nvim/site/pack/rivet/start/rivet/plugin");
+    for dir in [&home.join(".rivet/bin"), &plugins, &neovim] {
+        std::fs::create_dir_all(dir).unwrap();
+    }
+    std::fs::write(home.join(".rivet/bin/rivet"), "old").unwrap();
+    std::fs::write(plugins.join("Rivet.rbxm"), "old").unwrap();
+    std::fs::write(neovim.join("rivet.lua"), "old").unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_anvil"))
+        .arg("setup")
+        .env("HOME", &home)
+        .env("PATH", "/usr/bin:/bin")
+        .env("ANVIL_PLUGINS_DIR", &plugins)
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{said}");
+    assert!(
+        said.contains("took out Rivet, Anvil's old name, from"),
+        "{said}"
+    );
+    assert!(said.contains("took Rivet's Studio plugin out of"), "{said}");
+    assert!(said.contains("took Rivet's Neovim plugin out of"), "{said}");
+    assert!(!home.join(".rivet").exists());
+    assert!(!plugins.join("Rivet.rbxm").exists());
+    assert!(plugins.join(anvil::sync::PLUGIN_FILE).is_file());
+    assert!(!home.join(".local/share/nvim/site/pack/rivet").exists());
+    assert!(home.join(".anvil/bin/anvil").is_file(), "{said}");
+    std::fs::remove_dir_all(&home).unwrap();
+}
+
 /// Each starting point, made by `anvil new` as the owner makes it: every
 /// place builds, nothing is wrong or warned about, it is in `anvil fmt`'s
 /// layout, its tests pass at each level, and its workflow is the one

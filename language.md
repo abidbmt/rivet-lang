@@ -2071,6 +2071,8 @@ client {
 
 A game is a folder of `.av` files, each a module with names of its own. `pub` lets other files use a name; `use file.{names}` brings them in, and `use shared.look.{GOLD}` reads `shared/look.av`. A file runs after the files it uses, every file is part of the game, and `main.av` runs last. Functions, structs and enums can be used both ways around a circle of `use`s; a value, or a line that runs at the start, only from a file that ran before. Structs, enums and remotes have one name in the whole game. No file or folder of a game is named `anvil`: that is Anvil's framework.
 
+Anvil was named Rivet until 15 December 2026. A `.rivet` file, `rivet.toml`, `rivet.lock` and `use rivet.note.{tell}` are old forms, and `anvil fix` renames each file and writes `use anvil.note.{tell}`.
+
 ```anvil
 -- gems.av
 pub enum Gem {

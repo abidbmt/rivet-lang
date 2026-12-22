@@ -25,6 +25,7 @@ pub fn edits(text: &str, at: Span, fix: &Fix) -> Option<Vec<(Span, String)>> {
         Fix::Unname(span) => unname(text, *span),
         Fix::Use(name) => Some(vec![add_use(text, name)]),
         Fix::Is { name, what, .. } => is(text, *name, what),
+        Fix::Rename { .. } => None,
     }
 }
 
@@ -39,7 +40,7 @@ pub fn in_parts(file: &SourceFile, at: Span, fix: &Fix) -> Option<Vec<(usize, Sp
         | Fix::RemoveLines { span, .. }
         | Fix::Unname(span)
         | Fix::Is { name: span, .. } => *span,
-        Fix::Arms(_) | Fix::Use(_) => at,
+        Fix::Arms(_) | Fix::Use(_) | Fix::Rename { .. } => at,
     };
     let part = file.part_at(anchor.start);
     let base = file.parts[part].start;

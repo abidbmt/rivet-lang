@@ -655,6 +655,7 @@ pub fn load_using(
     given: &std::collections::HashMap<String, String>,
     uses: &mut dyn FnMut(&str) -> Result<Vec<Use>, crate::diag::Diagnostic>,
 ) -> Result<SourceFile, LoadError> {
+    crate::renamed::check(dir)?;
     let game = game_of(dir).map_err(LoadError::Io)?;
     let root = &game.root;
     crate::version::check(root).map_err(LoadError::Io)?;
@@ -870,7 +871,7 @@ impl Aliases<'_> {
     fn file(&self, from: &str, used: &Use) -> Option<String> {
         use crate::packages::Named;
         let path = &used.path;
-        if path[0] == crate::framework::NAME {
+        if path[0] == crate::framework::NAME || path[0] == crate::framework::OLD_NAME {
             return Some(crate::framework::file(path));
         }
         let owner = crate::source::package_of(from);

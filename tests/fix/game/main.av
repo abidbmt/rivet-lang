@@ -1,4 +1,5 @@
 use moves.{Heavy, Countdown, Step}
+use rivet.note.{tell}
 
 saved struct Garden {
     coins: int = 0
@@ -6,6 +7,7 @@ saved struct Garden {
 
 on Garden.loaded |player, garden| {
     print("{player.Name} has {garden.coins} coins")
+    tell(player, "Welcome back")
 }
 
 @product("250 coins", robux: 25)

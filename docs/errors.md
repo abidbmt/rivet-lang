@@ -1292,6 +1292,8 @@ main.av:3:1: error[no-name]: no name `shout` here
 
 A `use` names what it brings in, and each name must be there and `pub`. Anvil's own framework has `tell` and `note` in `anvil.note`; `anvil doc anvil.note` lists them. One slip often gives a second error further down, as here: fix the first and run again.
 
+Anvil was named Rivet until 15 December 2026. A file named as Rivet named it, `main.rivet`, `rivet.toml` or `rivet.lock`, and `use rivet.note`, are old forms, and the error says what each is now: Rivet is Anvil now: `main.rivet` is `main.av`. `anvil fix` renames each file, writes `rivet = "0.2.14"` in the toml as `anvil = "0.2.14"`, and `use rivet.note` as `use anvil.note`.
+
 ## `twice`: a name or key given twice
 
 ```anvil,fails

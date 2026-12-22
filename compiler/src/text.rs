@@ -794,7 +794,8 @@ fn speakers_in(tree: &Tree, parts: &[Part], at: Span) -> HashSet<String> {
             ..
         } = &stmt.kind
             && path.len() == 2
-            && path[0].text == crate::framework::NAME
+            && (path[0].text == crate::framework::NAME
+                || path[0].text == crate::framework::OLD_NAME)
             && path[1].text == "text"
         {
             for n in names {

@@ -17,10 +17,24 @@ fn copy(tag: &str) -> PathBuf {
     let base = std::env::temp_dir().join(format!("anvil-fix-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(base.join("game")).unwrap();
-    for name in ["main.av", "moves.av"] {
-        std::fs::copy(here().join("game").join(name), base.join("game").join(name)).unwrap();
+    for name in names(&here().join("game")) {
+        std::fs::copy(
+            here().join("game").join(&name),
+            base.join("game").join(&name),
+        )
+        .unwrap();
     }
     base
+}
+
+/// The files of a folder, by name, sorted.
+fn names(dir: &Path) -> Vec<String> {
+    let mut out: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    out.sort();
+    out
 }
 
 /// `anvil <args>` run in `base`: whether it passed, and what it printed.
@@ -65,7 +79,10 @@ fn every_old_form_is_rewritten() {
     let (ok, out) = anvil(&base, &["fix", "game"]);
     assert!(ok, "{out}");
     expect(&here().join("game.out"), &out);
-    for name in ["main.av", "moves.av"] {
+    // The files named as Rivet named them have Anvil's names.
+    let fixed = names(&base.join("game"));
+    assert_eq!(fixed, ["anvil.toml", "main.av", "moves.av", "older.av"]);
+    for name in &fixed {
         expect(
             &here().join("fixed").join(name),
             &read(&base.join("game").join(name)),
@@ -89,13 +106,25 @@ fn every_old_form_is_rewritten() {
 #[test]
 fn one_file_of_a_game() {
     let base = copy("one");
+    // Only a whole game's fix renames its files.
     let (ok, out) = anvil(&base, &["fix", "game/main.av"]);
     assert!(!ok, "{out}");
     assert!(
         out.starts_with(
-            "game/main.av:7:11: Write `on Garden.added`\n\
-             game/main.av:30:22: Write `coin_pack.buy()`\n\
-             game/main.av:53:13: Write `Step.cases`\n"
+            "older.rivet:1:1: error[files]: Rivet is Anvil now: `older.rivet` is `older.av`"
+        ),
+        "{out}"
+    );
+    std::fs::rename(base.join("game/older.rivet"), base.join("game/older.av")).unwrap();
+    std::fs::remove_file(base.join("game/rivet.toml")).unwrap();
+    let (ok, out) = anvil(&base, &["fix", "game/main.av"]);
+    assert!(!ok, "{out}");
+    assert!(
+        out.starts_with(
+            "game/main.av:2:5: Write `anvil`\n\
+             game/main.av:8:11: Write `on Garden.added`\n\
+             game/main.av:32:22: Write `coin_pack.buy()`\n\
+             game/main.av:55:13: Write `Step.cases`\n"
         ),
         "{out}"
     );
@@ -105,7 +134,7 @@ fn one_file_of_a_game() {
         out.contains("error[twice]: `Step.all` writes every case"),
         "{out}"
     );
-    assert!(out.ends_with("rewrote 3 old forms in 1 file\n"), "{out}");
+    assert!(out.ends_with("rewrote 4 old forms in 1 file\n"), "{out}");
     assert_eq!(
         read(&base.join("game/main.av")),
         read(&here().join("fixed/main.av"))

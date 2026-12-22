@@ -83,7 +83,7 @@ usage:
                                     --keep keeps one by its path in the place
                                     (ServerScriptService/Modules/Shop); a place file's
                                     world is kept there too
-  anvil run <file.av> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
+  anvil run <file.av> [-O0|-O1]     compile and run off Roblox, on Luau's own runtime
   anvil test <project|file.av> [-O0|-O1] [--coverage|--roblox [--next]] [--verbose]
                                     run the program's tests off Roblox, each on its own,
                                     those that reach Roblox on Anvil's stand-in server;
@@ -118,14 +118,14 @@ usage:
                                     Script Profiler export (.json) from Studio, or of a
                                     luau --profile dump; with none, run the program off
                                     Roblox under luau --profile
-  anvil fmt [--check] <path>...      put .av files, or every one in a folder, in Anvil's
+  anvil fmt [--check] <path>...     put .av files, or every one in a folder, in Anvil's
                                     one layout; with --check, list the ones it would change
   anvil fix <path>...               rewrite each form Anvil has changed as Anvil writes it
                                     now, and each warning whose fix is sure, in a game, a
                                     file, or every game and file in a folder; then list the
                                     errors left, as `anvil check` does
-  anvil luau <file.av> [-O0|-O1] print the Luau Anvil writes
-  anvil check <project|file.av>  check the game as a build does, writing nothing, and list
+  anvil luau <file.av> [-O0|-O1]    print the Luau Anvil writes
+  anvil check <project|file.av>     check the game as a build does, writing nothing, and list
                                     its errors, or else its warnings: code that checks and
                                     is likely a mistake. Fails on either, for CI
   anvil doc [<project>] [<name>]    the game's structs, enums and functions with their doc
@@ -137,8 +137,8 @@ usage:
   anvil lsp                         Anvil's language server, for an editor, on stdin and stdout
   anvil debug                       Anvil's debugger, for an editor, on stdin and stdout: a
                                     program's tests stop at breakpoints on Anvil lines
-  anvil tree <file.av>           print the syntax tree, without places
-  anvil tokens <file.av>         print the tokens by their names in
+  anvil tree <file.av>              print the syntax tree, without places
+  anvil tokens <file.av>            print the tokens by their names in
                                     compiler/grammar/anvil.y, one a line
 
 The level is -O1 unless given. `anvil run`, `anvil test` and `anvil dev` find Luau through $ANVIL_LUAU,
