@@ -98,7 +98,7 @@ cargo run -- assets ../tests/roblox/assets 126266032320624   # upload what its a
 
 ## Pull requests
 
-Work on your thread's branch. Run `sh tools/check.sh` on it, push, open a pull request, subscribe to it, and merge it yourself at once: `python3 tools/land.py <number>`, from the branch. It stops if the pull request's own checks have already failed, merges main in with main's `tools/catch-up.py` (a conflict in a file the compiler writes is settled and every such file written again, which builds every program and runs it at every level), pushes and merges. Nothing waits in line. A pull request that changes how Rivet looks says so first, with the code before and after. After it lands, update the state file.
+Work on your thread's branch, with the tests your change touches passing. Push, open a pull request, subscribe to it, and merge it yourself at once: `python3 tools/land.py <number>`, from the branch. It stops if the pull request's own checks have already failed, merges main in with main's `tools/catch-up.py` (a conflict in a file the compiler writes is settled and every such file written again, which builds every program and runs it at every level), pushes and merges. Nothing waits in line. A pull request that changes how Rivet looks says so first, with the code before and after. After it lands, update the state file.
 
 **Main is checked after each merge.** `land.py` waits for main's own checks on your merge (tests, release). When they fail, fix forward at once with a pull request merged the same way: main is red for every thread until then. That is the trade both labs make: Anthropic tests after merging at 30,000 merges a day, and OpenAI keeps merge gates few because "corrections are cheap, and waiting is expensive".
 
