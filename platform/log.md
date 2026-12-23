@@ -1,13 +1,13 @@
 ---
-checked: 2026-12-22
+checked: 2026-12-23
 luau: "0.751"
 roblox: "751"
-announcements_through: 2026-12-22
+announcements_through: 2026-12-23
 rfcs: "ca29938, 2026-12-07"
 rust: "1.100.1"
-docs_through: 2026-12-22
+docs_through: 2026-12-23
 lute: "v1.0.1-nightly.20261219"
-community: 2026-12-22
+community: 2026-12-23
 ---
 # Platform log
 
@@ -18,6 +18,45 @@ Entries before 2026-12-13 were written in the old repository, `abidbmt/rivet`; t
 The lines at the top are the bookmarks. `checked` is the day every source was last read successfully. A session start prints how old it is.
 
 ## Entries, newest first
+
+### 2026-12-23: daily run, a quiet day, the tests on Luau 0.751
+
+One day since the run of 2026-12-22. Every source was read from its bookmark; none was unreadable. **Nothing breaks and nothing opens. One item makes something faster**, the native fast calls of the buffer vector functions, and the thread "Write a Vector3 with one buffer call" already has it. No Roblox announcement, release note, client build, Luau release, RFC change, Lute build or Rust release since. The tests move to Luau 0.751, which the entry of 2026-12-22 left for a second pull request. The owner halted all other work on 2026-12-22, so this run starts nothing. Reference line corrected: `luau.md` (the fast calls).
+
+| Source | State | Read how |
+|---|---|---|
+| Luau | **0.751** is still the newest tag, and `master` is at it (`658989e`). The tests move to it (`tools/luau-version`): every case and every test of the compiler passes, 164 passed, 0 failed, one ignored as always. | `git ls-remote --tags --refs`; `cargo test`. |
+| Luau RFCs | `master` still `ca29938`. 300 pull requests have a head ref, as on 2026-12-22, and the newest head commit is still PR 285's of 2026-12-21. 105 have a merge ref, one fewer. | `git ls-remote 'refs/pull/*/merge'`; `refs/pull/*/head` fetched blobless and sorted by commit date. |
+| Lute | No tag after `v1.0.1-nightly.20261219`; `HEAD` still `b1d3dca`. | `git ls-remote --tags --refs`. |
+| Roblox release notes | No 752: `release-notes-752` answers 404 and the category has no topic for it. Live counts unchanged: 747 10 of 31, 748 4 of 41, 749 3 of 28, 750 3 of 58, 751 2 of 28. | The release notes category; each page's `__NEXT_DATA__` JSON. |
+| Announcements | No new topic. Eight earlier ones have new replies since 2026-12-22, none from Roblox staff; no first post was edited and no title changed. | The category, `t/<id>.json`, `t/<id>/posts.json`. |
+| Luau posts | No new topic and no new reply. | The Luau category, `t/<id>.json`. |
+| Roblox API changes | The newest is still `0.751.0.7511598`. | `setup-rbxcdn.github.io/ref/updates/index.html`. |
+| Roblox client files | Still `0.751.0.7511598` (tracker `b044d34`); players have `0.751.0.7511602`. Values in the public feeds: `LuauBufferVectorFastcalls` True in all five (row below); `LuauNoInline` still in Studio only; `LuauFastTableClear` still in none. | `git ls-remote`; `clientsettingscdn.roblox.com` for PC, Mac, Studio, Android and iOS. |
+| Today's server | Roblox **0.751.0.7511598**, as on 2026-12-22, and `api.txt` is of it. Frontier and Salient met `0.751.653.7511602`. 28 programs ran their tests there: 27 pass whole, and Salient passes 29 of 31, failing the same two as on 2026-12-22. "A full server of 200 fights over every point" fails for its data store budget. "A round flies to an enemy" has now failed in the whole run on both days, yet run alone it passed 4 of 4 today and 5 of 5 on 2026-12-22, so something in the whole run slows it past its 0.2 seconds. Both are in the brief the thread "Run Roblox tests on a running server" has, which now says so. The stand-in's probe: 299 answers, 0 differ. | `tools/roblox-watch.py --api`; [roblox-checks.tsv](roblox-checks.tsv). |
+| Open Cloud and Creator Hub | creator-docs moved from `ee698cc` to `09adc49` (2026-12-22): 13 endpoints added and one changed, rows below; the rest is video and forum listings. No page yet for the week of 2026-12-21 (404). The five pages Rivet relies on are unchanged (body hashes `cd7d2f7850be`, `256084698401`, `873786220507`, `754b5a3b7fef`, `e90bffaaa13c`). | A blobless clone of `Roblox/creator-docs`, its `openapi.json` compared by endpoint; each page with `.md`. |
+| Community tools | Unchanged: Rojo `v7.8.1`, Wally `v0.4.0-alpha.1`, pesde `v0.7.6+registry.0.2.4`, luau-lsp `1.71.0`, Alloy `v0.2.1` and `v0.3.0-rc.2` (`HEAD` `3e4db56`), roblox-ts `3.0.0` (npm; its `next` build is of `d850993`, read on 2026-12-22), `@flamework/core` `1.3.2` (npm). pesde has unreleased commits, a row below. | `git ls-remote --tags --refs`; the npm registry. |
+| Libraries the pain notes compare | 581 repositories: 40 moved from their census head, 0 unreadable. 11 have a new commit since the run of 2026-12-22 (pesde among them), a row each; the other 29 stand at the commit read then or before. | `git ls-remote HEAD`; each moved one fetched blobless since 2026-12-20. |
+| Rust | **1.100.1** is still the newest, in `channel-rust-stable.toml` dated 2026-11-27. | The channel file. |
+
+| Date | Item | What changed | Kind: what Rivet can do with it |
+|---|---|---|---|
+| 2026-12-23 | `FFlagLuauBufferVectorFastcalls` in the [public client feeds](https://clientsettingscdn.roblox.com/v2/settings/application/PCDesktopClient) | True in all five feeds. The entry of 2026-12-22 named only the library's flag. With it, Luau's compiler calls `buffer.readvectorf32x2/x3` and `writevectorf32x2/x3` as built-in fast calls, as it does `buffer.writef32` (`Compiler/src/Builtins.cpp:263` in 0.751). | **Faster** (limit 3): the one call now runs as a fast call, as each of the three `buffer.writef32` it replaces does; not measured here. The thread "Write a Vector3 with one buffer call" has it, halted by the owner on 2026-12-22; its brief in state.md now names the flag, which `luau` off Roblox needs switched on to be timed fairly. `luau.md` corrected. |
+| 2026-12-22 | [creator-docs `09adc49`](https://github.com/Roblox/creator-docs/commit/09adc49), Open Cloud, preset chat | Four endpoints read, draft, publish and reset a game's own preset chat lines (`/preset-chat/v2/creator/universe/{id}/preset-chat`); they take API keys, with the scopes `universe.preset-chat:read` and `:write`. | Nothing for Rivet yet: no game sets its own preset chat. Read again when one does: the lines could live in its Rivet files and go up with `rivet publish`. |
+| 2026-12-22 | [creator-docs `09adc49`](https://github.com/Roblox/creator-docs/commit/09adc49), Open Cloud, publishing eligibility | Eight endpoints under `/core-content` say who may publish to whom: eligibility, age checks, audience reach. | Nothing for Rivet: `rivet publish` saves a version and reports Roblox's own refusal; who may play is set in Creator Hub. |
+| 2026-12-22 | [creator-docs `09adc49`](https://github.com/Roblox/creator-docs/commit/09adc49), Open Cloud, restrictions | `GET /creator-transparency-service/v1/restriction`: what restricts a piece of content. | Nothing for Rivet: moderation, not code. |
+| 2026-12-22 | [creator-docs `09adc49`](https://github.com/Roblox/creator-docs/commit/09adc49), Open Cloud, `multiProfileInsights` | Its page moves to another group, with other scopes. | Nothing for Rivet: about people's profiles, not a game. |
+| 2026-12-22 | [pesde `44d40a2`, not released](https://github.com/daimond113/pesde/commit/44d40a2) | A registry can reserve scopes, and its settings reach the client through one API. | A rival moved (pain 34): beside `rivet add` and Rivet's registries in `research/editors-packages-runtimes.md`; read again at its release. |
+| 2026-12-23 | [jest-roblox-cli `3845fd4`](https://github.com/christopher-buss/jest-roblox-cli/commit/3845fd4) | Finds Jest when Wally installed it, warns with a cause when its runner can't set up, no hang on a blocked macOS plugins folder. | A rival moved (pains 28, 35): fixes; `research/testing.md` is read again before its next use, as the row of 2026-12-22 says. |
+| 2026-12-23 | [rbxts-jest-extended `0a4cb81`](https://github.com/christopher-buss/rbxts-jest-extended/commit/0a4cb81) | Its own tests run on the r-engine emulator. | A rival moved (pain 28): nothing its users see. |
+| 2026-12-23 | [flipbook `9b0b244`](https://github.com/flipbook-labs/flipbook/commit/9b0b244) | A story's error shows the source lines around it and a link to the script (#776); Storyteller 1.18.1. | A rival moved (pain 28): stories in Studio, beside `rivet story`; #776 is one to read before `research/testing.md` is next used. |
+| 2026-12-23 | [r-engine `9e9196a` (GPL)](https://github.com/anime-vanguards/roblox-engine-emulator/commit/9e9196a) | About 40 commits closer to Studio: easing, text sizes, joints, tag order; no release. | A rival moved (pains 28, 31): beside Rivet's stand-in server; read only, never copied. |
+| 2026-12-22 | [r-interface `67df6b7` (GPL)](https://github.com/anime-vanguards/roblox-ui-renderer/commit/67df6b7) | Text that mixes left-to-right and right-to-left, translated prompts, offline play checks. | A rival moved (pain 28): beside `rivet story`; read only. |
+| 2026-12-22 | [roblox-game-boilerplate `74ba12b`](https://github.com/frrazer/roblox-game-boilerplate/commit/74ba12b) | Accord 0.2.2, whose release handlers run again after a trade; a client waits for its modules to arrive before it starts. | A rival moved (pains 21, 44): a sign for `research/saving.md`'s reading of Accord. |
+| 2026-12-22 | [Crater v0.8.8](https://github.com/theexedev/crater/commit/e6f71f5) | Projects and packages in SkidLang, its author's new language for Windows programs, beside Luau; publishing no longer shows an account's public email. | A rival moved (pain 34): its Luau side is unchanged. SkidLang makes `.exe` files and no Luau, so it is no rival language. |
+| 2026-12-22 | [Flow `188e4bf`](https://github.com/grilme99/flow/commit/188e4bf) | Flex items laid out by `order`; percentages inside boxes that grew (#35, #37). | A rival moved (pain 40): in `research/screens.md`; read again before that note is next used. |
+| 2026-12-22 | [Seam `8b732f4`](https://github.com/miagobble/seam/commit/8b732f4) | A quick fix: two empty type modules return a table rather than nil; the rest is its website, with a page on using it with AI. | A rival moved (pain 40): in `research/screens.md`; the row of 2026-12-22 on v2.0 stands. |
+| 2026-12-22 | [Strata `463f6fb`](https://github.com/layfate/strata/commit/463f6fb) | The commit of 0.2.1 made again; no file differs from `984d149`, read on 2026-12-22. | Nothing for Rivet: nothing new in it. |
 
 ### 2026-12-22: daily run, a real server through Open Cloud, Luau 0.751
 
