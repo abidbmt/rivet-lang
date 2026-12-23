@@ -29,7 +29,7 @@ One day since the run of 2026-12-22. Every source was read from its bookmark; no
 | Luau RFCs | `master` still `ca29938`. 300 pull requests have a head ref, as on 2026-12-22, and the newest head commit is still PR 285's of 2026-12-21. 105 have a merge ref, one fewer. | `git ls-remote 'refs/pull/*/merge'`; `refs/pull/*/head` fetched blobless and sorted by commit date. |
 | Lute | No tag after `v1.0.1-nightly.20261219`; `HEAD` still `b1d3dca`. | `git ls-remote --tags --refs`. |
 | Roblox release notes | No 752: `release-notes-752` answers 404 and the category has no topic for it. Live counts unchanged: 747 10 of 31, 748 4 of 41, 749 3 of 28, 750 3 of 58, 751 2 of 28. | The release notes category; each page's `__NEXT_DATA__` JSON. |
-| Announcements | No new topic. Eight earlier ones have new replies since 2026-12-22, none from Roblox staff; no first post was edited and no title changed. | The category, `t/<id>.json`, `t/<id>/posts.json`. |
+| Announcements | No new topic. Seven earlier ones have new replies since the last run, none from Roblox staff; no first post was edited and no title changed. | The category, `t/<id>.json`, `t/<id>/posts.json`. |
 | Luau posts | No new topic and no new reply. | The Luau category, `t/<id>.json`. |
 | Roblox API changes | The newest is still `0.751.0.7511598`. | `setup-rbxcdn.github.io/ref/updates/index.html`. |
 | Roblox client files | Still `0.751.0.7511598` (tracker `b044d34`); players have `0.751.0.7511602`. Values in the public feeds: `LuauBufferVectorFastcalls` True in all five (row below); `LuauNoInline` still in Studio only; `LuauFastTableClear` still in none. | `git ls-remote`; `clientsettingscdn.roblox.com` for PC, Mac, Studio, Android and iOS. |
