@@ -1,0 +1,7 @@
+[[credit]]
+files = ["art/jet.glb"]
+name = "The F-16, its shape measured from NASA TP-1538, figure 2"
+maker = "Claude, for this game, by art/jet.py"
+source = "https://ntrs.nasa.gov/citations/19800005879"
+license = "the game's own"
+taken = "2026-12-24"

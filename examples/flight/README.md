@@ -1,6 +1,6 @@
 # The F-16
 
-One F-16 that flies by published figures, and a grey one to hunt. The goal is an aircraft as real as DCS's that one can fly on the first day: a turn costs speed, height is money, and how hard it pulls is in the hand. The aircraft, the cockpit and the world are grey models until they have better ones.
+One F-16 that flies by published figures, and a grey one to hunt. The goal is an aircraft as real as DCS's that one can fly on the first day: a turn costs speed, height is money, and how hard it pulls is in the hand. The cockpit and the world are grey models until they have better ones.
 
 The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies it, 60 times a second, on the server and at once on the pilot's own machine. After each step every number is rounded as it is sent, so both go on from the very same ones.
 
@@ -15,7 +15,9 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [chase.rivet](chase.rivet) | Another's aircraft, flown on to this moment |
 | [main.rivet](main.rivet) | The keys, the camera, and each frame |
 | [dials.rivet](dials.rivet) | The green lines and numbers on the glass, and the frames round the others |
-| [jet.rivet](jet.rivet) | How an F-16 looks from outside |
+| [jet.rivet](jet.rivet) | How an F-16 looks from outside: its moving parts, its burner, and the mist of a hard turn |
+| [air.rivet](air.rivet) | How wet the air is, and when a turn makes a cloud of it |
+| [art/](art/jet.py) | The F-16's shape and paint, made by a script |
 | [cockpit.rivet](cockpit.rivet) | What the pilot has around |
 | [world.rivet](world.rivet) | The sea, the islands and the specks in the air, kept near the player |
 | [hear.rivet](hear.rivet) | The wind and the engine |
@@ -46,4 +48,9 @@ The published turns are pilots' readings of their own charts, on f-16.net's foru
 
 ## Whose work is in it
 
-The sound is Roblox's own `action_falling`, slowed down. Nothing else is anybody's.
+The sound is Roblox's own `action_falling`, slowed down. The mist's picture is Roblox's own `smoke_main`. The aircraft is ours, measured from the three-view in NASA TP-1538 (figure 2); [credits.toml](credits.toml) has its line. It has no maker's emblem and no air force's. Made again with Python, NumPy, SciPy and Pillow, then uploaded:
+
+```sh
+python3 examples/flight/art/jet.py examples/flight/art/jet.glb 4096
+rivet assets examples/flight 126266032320624
+```
