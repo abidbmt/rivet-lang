@@ -1052,7 +1052,7 @@ pub struct Witness[N, O, K, H, E] {
             let seen: [int: bool] = [:]
 
             for id in ids {
-                if hides == nil or not hides!(id, block * BLOCK) {
+                if hides == nil or not hides(id, block * BLOCK) {
                     seen[id] = true
                 }
             }
@@ -1204,7 +1204,7 @@ fn lay(
             let long = buffer.readu16(events, at + 1)
             let (of, _) = read_int(events, at + 5)
 
-            if buffer.readu8(events, at) <= till and (ids == nil or ids![math.floor(of)] != nil) {
+            if buffer.readu8(events, at) <= till and (ids == nil or ids[math.floor(of)] != nil) {
                 heard.push(at)
                 heard_size += long
             }

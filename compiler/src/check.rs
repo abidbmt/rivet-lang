@@ -29,6 +29,7 @@ mod owners;
 mod rich;
 mod show;
 mod slips;
+mod sure;
 mod traits;
 
 /// Checks a program: one file, or a project's files one after another in the
@@ -128,7 +129,9 @@ pub fn check_names(
         use_near: HashSet::new(),
         below_reads: Vec::new(),
         promised: HashSet::new(),
-        tested: Vec::new(),
+        told: Vec::new(),
+        left: None,
+        gone: false,
         too_wide: HashSet::new(),
         naming: None,
         top_vars: HashSet::new(),
@@ -758,8 +761,14 @@ struct Checker<'a> {
     /// `did you mean` offered there, so the file's reads of it say nothing
     /// more.
     use_near: HashSet<(usize, String)>,
-    /// Names the `if`s round this line say aren't nil: `if winner != nil`.
-    tested: Vec<String>,
+    /// What the tests before this line said isn't nil (`sure.rs`).
+    told: Vec<sure::Told>,
+    /// What the block checked last learned by its end, or `None` when it
+    /// never comes back.
+    left: Option<Vec<sure::Told>>,
+    /// The lines from here to the block's end never run: every way through
+    /// an `if` above them leaves.
+    gone: bool,
     /// Values, by their code, told to be of a class too wide for what is
     /// asked of them: `humanoid.Health` of an Instance. The next says nothing.
     too_wide: HashSet<(Option<FnId>, String)>,
@@ -1181,6 +1190,8 @@ impl<'a> Checker<'a> {
         std::mem::swap(&mut self.top, &mut self.tops[m]);
         std::mem::swap(&mut self.scopes[0], &mut self.top_scopes[m]);
         self.cur = m;
+        // A file reads nothing of what another tested.
+        self.told.clear();
     }
 
     fn top_of(&self, m: usize) -> &HashMap<String, Binding> {
@@ -1957,7 +1968,7 @@ impl<'a> Checker<'a> {
             if let Some(&(value, made)) = self
                 .made_by
                 .get(&l)
-                .filter(|_| !local.mutable && !self.tested.contains(&name))
+                .filter(|_| !local.mutable)
             {
                 let fix = Self::handled(&name, &self.text_of(value), self.postfix(value), made);
                 return Some((
@@ -1965,12 +1976,12 @@ impl<'a> Checker<'a> {
                     format!("handle the nil where `{name}` is made: `{fix}`"),
                 ));
             }
-            // `if winner != nil` asks, and gives no name that is sure.
-            if self.tested.contains(&name) {
+            // `if winner != nil` makes a `let` sure, and not a `var`.
+            if self.was_asked(&name) {
                 return Some((
                     subject,
                     format!(
-                        "`{name} != nil` doesn't make it sure: write `if let {name} = {name} {{ ... }}`"
+                        "a `var` can change after the test, so it isn't sure: `if let {name} = {name} {{ ... }}`"
                     ),
                 ));
             }
@@ -1995,6 +2006,16 @@ impl<'a> Checker<'a> {
         } else {
             "this".to_string()
         };
+        // `if goal.cover != nil`: what it holds can change after the test.
+        if self.was_asked(&text) {
+            let name = self.name_for(t);
+            return Some((
+                subject,
+                format!(
+                    "a field can change after the test, so it isn't sure: name it first, `let {name} = {text}`, and test `{name}`"
+                ),
+            ));
+        }
         if let Some(member) = member
             && self.postfix(t)
         {
@@ -7232,7 +7253,7 @@ impl<'a> Checker<'a> {
             Want::Value(Some(ret))
         };
         let owner = self.owner.take();
-        let mut b = self.block_stmts(&body.stmts, want, body.span);
+        let mut b = self.untold(|c| c.block_stmts(&body.stmts, want, body.span));
         self.owner = owner;
         b.tail = b.tail.map(|t| self.rich_tail(t, ret));
         if ret != UNIT {
@@ -7299,8 +7320,11 @@ impl<'a> Checker<'a> {
                 }
             }
         }
+        let told = self.told.len();
+        let gone = std::mem::replace(&mut self.gone, false);
         for (i, &id) in stmts.iter().enumerate() {
             let last = i + 1 == stmts.len();
+            self.gone |= self.ends_in_jump(&out);
             if last
                 && let Want::Value(hint) = want
                 && let StmtKind::Expr(e) = &self.tree.stmt(id).kind
@@ -7332,9 +7356,16 @@ impl<'a> Checker<'a> {
             if self.at_top() && self.owner.is_none() && self.parts.len() > 1 {
                 self.enter(self.module_of(self.tree.stmt(id).span));
             }
-            self.stmt(id, &mut out);
+            if self.at_top() && self.runs_apart(id) {
+                self.untold(|c| c.stmt(id, &mut out));
+            } else {
+                self.stmt(id, &mut out);
+            }
         }
         self.below.truncate(mark);
+        let gone = std::mem::replace(&mut self.gone, gone) || self.block_type(&out) == NEVER;
+        let learned = self.told.split_off(told);
+        self.left = (!gone).then_some(learned);
         out
     }
 
@@ -7556,8 +7587,9 @@ impl<'a> Checker<'a> {
                     return;
                 };
                 let cond = self.expr_to(*c, BOOL);
+                let (told, _) = self.told_by(*c);
                 self.fns.last_mut().unwrap().loops += 1;
-                let body = self.block(body, Want::Nothing);
+                let body = self.where_told(told, |c| c.block(body, Want::Nothing));
                 self.fns.last_mut().unwrap().loops -= 1;
                 out.stmts.push(TStmt::While { cond, body, span });
             }
@@ -7934,6 +7966,9 @@ impl<'a> Checker<'a> {
                     return;
                 };
                 let (name, name_span) = (name.clone(), pat.span);
+                if children.is_none() && until.is_none() && self.named_again(&name, *value, span) {
+                    return;
+                }
                 if let Some(block) = children {
                     if !self.makes_instance(*value) {
                         let at = self.tree.expr(*value).span;
@@ -11097,7 +11132,7 @@ impl<'a> Checker<'a> {
         let recv = self.p.add(TExprKind::Local(it), hty, hspan);
         let call = self.fn_call(next, Some(recv), hspan, &[], None, hspan);
         self.fns.last_mut().unwrap().loops += 1;
-        let test = self.if_let(pat, call, body, None, None, false, span);
+        let test = self.if_let(pat, call, Vec::new(), body, None, None, false, span);
         self.fns.last_mut().unwrap().loops -= 1;
         let stop = self.p.add(TExprKind::Break(None), NEVER, span);
         if let TExprKind::If { els, .. } = &mut self.p.exprs[test as usize].kind {
@@ -11789,7 +11824,10 @@ impl<'a> Checker<'a> {
         }
         match self.lookup(name) {
             Some(Binding::Local(l)) => {
-                let ty = self.p.locals[l as usize].ty;
+                let mut ty = self.p.locals[l as usize].ty;
+                if self.is_sure(l) {
+                    ty = self.p.types.strip_optional(ty);
+                }
                 return self.p.add(TExprKind::Local(l), ty, span);
             }
             Some(Binding::Fn(f)) if !self.p.fns[f as usize].generics.is_empty() => {
@@ -13158,23 +13196,24 @@ impl<'a> Checker<'a> {
         } else {
             Want::Nothing
         };
-        let (c, bind, then_b) = match cond {
+        match cond {
             Cond::Expr(c) => {
-                let tested = self.tested_name(*c);
-                let c = self.expr_to(*c, BOOL);
-                let was = self.tested.len();
-                self.tested.extend(tested);
-                let then = self.block(then, want);
-                self.tested.truncate(was);
-                (c, None, then)
+                let test = self.expr_to(*c, BOOL);
+                let (yes, no) = self.told_by(*c);
+                let (then_b, then_end) = self.one_way(yes, |c| c.block(then, want));
+                let (els_b, els_end) = self.one_way(no, |c| c.else_block(els, hint, as_value));
+                self.ways_met(vec![then_end, els_end]);
+                self.finish_if(test, None, then_b, els_b, as_value, span)
             }
             Cond::Let(pat, value) => {
                 let v = self.expr(*value, None);
-                return self.if_let(*pat, v, then, els, hint, as_value, span);
+                // `if let near = near`: where it isn't there, the `else`
+                // runs, so past an `else` that leaves, the name is sure.
+                let mut told = self.there(*value);
+                told.retain(|t| matches!(t, sure::Told::Sure(_)));
+                self.if_let(*pat, v, told, then, els, hint, as_value, span)
             }
-        };
-        let els_b = self.else_block(els, hint, as_value);
-        self.finish_if(c, bind, then_b, els_b, as_value, span)
+        }
     }
 
     /// `if let x = v { ... }`, with `v` already checked: the block runs with
@@ -13185,6 +13224,7 @@ impl<'a> Checker<'a> {
         &mut self,
         pat_id: tree::PatId,
         v: TExprId,
+        told: Vec<sure::Told>,
         then: &tree::Block,
         els: Option<&Else>,
         hint: Option<TypeId>,
@@ -13221,11 +13261,13 @@ impl<'a> Checker<'a> {
                 };
                 let pspan = pat.span;
                 self.take_apart(pat_id, whole, Side::Both, pspan, &mut parts);
-                let mut b = self.block(then, want);
+                let (mut b, then_end) = self.one_way(told, |c| c.block(then, want));
                 self.scopes.pop();
                 parts.stmts.append(&mut b.stmts);
                 b.stmts = parts.stmts;
-                let els_b = self.else_block(els, hint, as_value);
+                let (els_b, els_end) =
+                    self.one_way(Vec::new(), |c| c.else_block(els, hint, as_value));
+                self.ways_met(vec![then_end, els_end]);
                 return self.finish_if(v, Some(whole), b, els_b, as_value, span);
             }
             _ => {
@@ -13235,9 +13277,10 @@ impl<'a> Checker<'a> {
         };
         self.scopes.push(HashMap::new());
         let l = self.new_local(&name, inner, false, pat.span);
-        let b = self.block(then, want);
+        let (b, then_end) = self.one_way(told, |c| c.block(then, want));
         self.scopes.pop();
-        let els_b = self.else_block(els, hint, as_value);
+        let (els_b, els_end) = self.one_way(Vec::new(), |c| c.else_block(els, hint, as_value));
+        self.ways_met(vec![then_end, els_end]);
         self.finish_if(v, Some(l), b, els_b, as_value, span)
     }
 
@@ -13257,6 +13300,8 @@ impl<'a> Checker<'a> {
             None => None,
             Some(Else::Block(b)) => Some(self.block(b, want)),
             Some(Else::If(e)) => {
+                let told = self.told.len();
+                let gone = std::mem::replace(&mut self.gone, false);
                 let inner = match &self.tree.expr(*e).kind {
                     ExprKind::If { cond, then, els } => {
                         let s = self.tree.expr(*e).span;
@@ -13264,6 +13309,9 @@ impl<'a> Checker<'a> {
                     }
                     _ => self.expr(*e, hint),
                 };
+                let gone = std::mem::replace(&mut self.gone, gone);
+                let learned = self.told.split_off(told);
+                self.left = (!gone).then_some(learned);
                 Some(Block {
                     stmts: Vec::new(),
                     tail: Some(inner),
@@ -13362,7 +13410,7 @@ impl<'a> Checker<'a> {
                 let a = self.expr(a, hint_a);
                 let aty = self.p.expr(a).ty;
                 if let Ty::Result(inner, _) = *self.p.types.get(aty) {
-                    let b = self.expr(b, Some(hint.unwrap_or(inner)));
+                    let b = self.where_told(Vec::new(), |c| c.expr(b, Some(hint.unwrap_or(inner))));
                     let bty = self.p.expr(b).ty;
                     let ty = match self.p.types.join(inner, bty) {
                         Some(t) => t,
@@ -13383,7 +13431,7 @@ impl<'a> Checker<'a> {
                     self.never_nil("??", a, from, span, text);
                 }
                 let inner = self.p.types.strip_optional(aty);
-                let b = self.expr(b, Some(hint.unwrap_or(inner)));
+                let b = self.where_told(Vec::new(), |c| c.expr(b, Some(hint.unwrap_or(inner))));
                 let bty = self.p.expr(b).ty;
                 let ty = match self.p.types.join(inner, bty) {
                     Some(t) => t,
@@ -13400,8 +13448,10 @@ impl<'a> Checker<'a> {
                 self.p.add(TExprKind::Coalesce(a, b), ty, span)
             }
             B::And | B::Or => {
+                let (yes, no) = self.told_by(a);
+                let told = if op == B::And { yes } else { no };
                 let a = self.expr_to(a, BOOL);
-                let b = self.expr_to(b, BOOL);
+                let b = self.where_told(told, |c| c.expr_to(b, BOOL));
                 let op = if op == B::And { BinOp::And } else { BinOp::Or };
                 self.p.add(TExprKind::Binary(op, a, b), BOOL, span)
             }
@@ -14666,7 +14716,13 @@ impl<'a> Checker<'a> {
             }
             ExprKind::Name(name) if self.lookup(name).is_none() => {
                 if name == "assert" {
-                    return self.assert(args, span);
+                    let out = self.assert(args, span);
+                    // It stops when the test fails, so past it the test held.
+                    if let Some(a) = args.first() {
+                        let (yes, _) = self.told_by(a.value);
+                        self.told.extend(yes);
+                    }
+                    return out;
                 }
                 if let Some(b) = Builtin::ALL.into_iter().find(|b| b.name() == name) {
                     return self.builtin(b, args, span);
@@ -18386,6 +18442,8 @@ impl<'a> Checker<'a> {
         let mut within: Vec<(u32, usize, EnumId, Vec<u32>)> = Vec::new();
         let mut any = false;
         let mut bools = [false, false];
+        // What holds at the end of each arm.
+        let mut ways = Vec::new();
         for arm in arms {
             self.scopes.push(HashMap::new());
             let mut pats = Vec::new();
@@ -18411,6 +18469,7 @@ impl<'a> Checker<'a> {
             };
             let (pats, inner, arm_within) = self.join_inner(pats, tests, pspan);
             let written = arm.guard.map(|g| self.expr_to(g, BOOL));
+            let told = arm.guard.map_or(Vec::new(), |g| self.told_by(g).0);
             let arm_within = arm_within.map(|w| Within {
                 guarded: written.is_some(),
                 ..w
@@ -18422,7 +18481,8 @@ impl<'a> Checker<'a> {
                 }
                 (a, b) => a.or(b),
             };
-            let mut body = self.arm_body(arm.body, want);
+            let (mut body, end) = self.one_way(told, |c| c.arm_body(arm.body, want));
+            ways.push(end);
             body.stmts.splice(0..0, prelude);
             self.scopes.pop();
             if let Some(w) = &arm_within
@@ -18453,6 +18513,9 @@ impl<'a> Checker<'a> {
                 body,
                 within: arm_within,
             });
+        }
+        if !ways.is_empty() {
+            self.ways_met(ways);
         }
         // A case is covered too when the arms name every case of the enum in
         // one of its values; otherwise the cases they leave are what it misses.
@@ -19613,6 +19676,7 @@ impl<'a> Checker<'a> {
             other => Want::Value(other),
         };
         let owner = self.owner.take();
+        let told = self.told.len();
         let mut b = match body {
             tree::ClosureBody::Expr(e) => {
                 let stmt_like = Block {
@@ -19637,6 +19701,7 @@ impl<'a> Checker<'a> {
             }
             tree::ClosureBody::Block(b) => self.block_stmts(&b.stmts, want, b.span),
         };
+        self.told.truncate(told);
         self.owner = owner;
         self.fns.pop();
         self.scopes.pop();

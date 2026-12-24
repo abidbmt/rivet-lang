@@ -355,9 +355,18 @@ impl Checker<'_> {
         let at = self.p.expr(x).span;
         let ty = self.p.expr(x).ty;
         let what = self.name_of(ty);
+        let tested = match self.p.expr(x).kind {
+            TExprKind::Local(l) => self.is_sure(l),
+            _ => false,
+        };
+        let why = if tested {
+            format!("`{}` isn't: it was tested before this", self.text_of(from))
+        } else {
+            format!("this {what} never is")
+        };
         let d = Diagnostic::new(
             at,
-            format!("`{op}` is for a value that may be nil, and this {what} never is"),
+            format!("`{op}` is for a value that may be nil, and {why}"),
         );
         // A place in a list stops past the end, which the `??` was to catch.
         // One without a `!` does what the `!` was written for.
@@ -388,6 +397,18 @@ impl Checker<'_> {
             })
         } else {
             d.help(format!("take the `{op}` away"))
+        };
+        // After a name, only what follows it goes.
+        let name = self.tree.expr(from).span;
+        let alone = matches!(self.tree.expr(from).kind, ExprKind::Name(_));
+        let (span, text) = if op != "?." && alone && name.start == span.start {
+            let after = Span {
+                start: name.end,
+                end: span.end,
+            };
+            (after, String::new())
+        } else {
+            (span, text)
         };
         self.diags.push(d.old_form(Fix::Replace {
             title: format!("Take the `{op}` away"),
@@ -745,23 +766,5 @@ impl Checker<'_> {
                     .iter()
                     .any(|e| s.span.start <= e.span.start && e.span.end <= s.span.end)
         })
-    }
-
-    /// The name a condition says isn't nil, `if winner != nil`.
-    pub(super) fn tested_name(&self, cond: ExprId) -> Option<String> {
-        match &self.tree.expr(cond).kind {
-            ExprKind::Binary(tree::BinOp::Ne, a, b) => {
-                match (&self.tree.expr(*a).kind, &self.tree.expr(*b).kind) {
-                    (ExprKind::Name(n), ExprKind::Nil) | (ExprKind::Nil, ExprKind::Name(n)) => {
-                        Some(n.clone())
-                    }
-                    _ => None,
-                }
-            }
-            ExprKind::Binary(tree::BinOp::And, a, b) => {
-                self.tested_name(*a).or_else(|| self.tested_name(*b))
-            }
-            _ => None,
-        }
     }
 }
