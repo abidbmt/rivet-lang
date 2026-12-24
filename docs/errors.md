@@ -922,10 +922,12 @@ client {
 main.rivet:4:11: error[side]: `round` lives on the server, and this runs on the client
   4 |     print(round)
     |           ^^^^^
-   help: give the client its own with `client let`, or send it in a client remote
+   help: a `synced var` is sent to every client each time it changes: `synced var round = 1`
 ```
 
 A name on one side doesn't exist on the other. Send it: a [`synced var`](guides/synced.md) for state every client shows, a [client remote](guides/remotes.md) for a moment, or `client let` for the client's own.
+
+A `let` of a plain value, `let LIMIT = 40`, is on both sides. One that code works out, `let last = ITEMS.len() + 1`, is on one: write a function, `fn last() -> int { ITEMS.len() + 1 }`, which each side calls.
 
 A `let` of a list or struct is on both sides while no code changes it. The top lines of a file run on the server, so a line that changes it, itself or through a method, makes it the server's:
 

@@ -71,7 +71,7 @@ client {
 main.rivet:4:11: error[side]: `round` lives on the server, and this runs on the client
   4 |     print(round)
     |           ^^^^^
-   help: give the client its own with `client let`, or send it in a client remote
+   help: a `synced var` is sent to every client each time it changes: `synced var round = 1`
 ```
 
 ## Remotes

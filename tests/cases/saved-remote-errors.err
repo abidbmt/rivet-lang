@@ -74,7 +74,7 @@ saved-remote-errors.rivet:65:11: error[flow]: this value is not used
 saved-remote-errors.rivet:67:8: error[maybe-nil]: expected bool, and this is bool?
   67 |     if await strike(player, "fell") {
      |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    help: handle the nil first: `let value = await strike(player, "fell") ?? return`
+    help: say what it is for a nil: `await strike(player, "fell") ?? false`
 saved-remote-errors.rivet:74:11: error[maybe-nil]: `player` may be nil (Player?), so it has no `Name`
   74 |     print(player.Name)
      |           ^^^^^^

@@ -1,0 +1,32 @@
+other-side.rivet:18:11: error[side]: `CHILL` lives on the server, and this runs on the client
+  18 |     print(CHILL)
+     |           ^^^^^
+    help: a `let` that code works out is on one side; a function is on both: `pub fn chill() -> int { ITEMS.len() + 1 }`
+other-side.rivet:19:11: error[side]: `two` lives on the server, and this runs on the client
+  19 |     print(two)
+     |           ^^^
+    help: a `let` that code works out is on one side; a function is on both: `fn two() -> int { twice(1) }`
+other-side.rivet:20:11: error[side]: `round` lives on the server, and this runs on the client
+  20 |     print(round)
+     |           ^^^^^
+    help: a `synced var` is sent to every client each time it changes: `synced var round = 0`
+other-side.rivet:21:11: error[side]: `names` lives on the server, and this runs on the client
+  21 |     print(names.len())
+     |           ^^^^^
+    help: a `synced var` is sent to every client each time it changes: `synced var names: [string] = []`
+other-side.rivet:22:11: error[side]: `door` lives on the server, and this runs on the client
+  22 |     print(door)
+     |           ^^^^
+    help: each client finds its own, under another name: `client let own_door = workspace.FindFirstChild("Door")`
+other-side.rivet:25:7: error[side]: `LIMIT` lives on the client, and this runs on the server
+  25 | print(LIMIT)
+     |       ^^^^^
+    help: take `client` away: a `let` of a plain value is on both sides, `let LIMIT = 3`
+other-side.rivet:26:7: error[side]: `half` lives on the client, and this runs on the server
+  26 | print(half)
+     |       ^^^^
+    help: a `let` that code works out is on one side; a function is on both: `fn half() -> number { ITEMS.len() / 2 }`
+other-side.rivet:27:7: error[side]: `hits` lives on the client, and this runs on the server
+  27 | print(hits)
+     |       ^^^^
+    help: only that client has it, so it tells the server in a `server remote fn`, which checks it
