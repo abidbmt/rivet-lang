@@ -456,8 +456,16 @@ pub fn report(dir: &Path) -> Result<String, String> {
     let mut rows: Vec<[String; 6]> = Vec::new();
     let mut without = Vec::new();
     let mut pictures = 0;
+    // Files that name their pictures by ids alone, so nothing here says how
+    // large those are.
+    let mut elsewhere = Vec::new();
     for (path, kind) in paths {
         let read = found.file(path);
+        if let Some(Holds::Roblox(dom, _)) = read.map(|f| &f.holds)
+            && dom.instances.iter().any(|i| i.class == "SurfaceAppearance")
+        {
+            elsewhere.push(format!("`{path}`"));
+        }
         let triangles = match read.map(|f| f.triangles(&found.meshes)) {
             _ if kind != "model" => String::new(),
             Some(Some(t)) => format!("{} triangles", n(t)),
@@ -520,6 +528,12 @@ pub fn report(dir: &Path) -> Result<String, String> {
         megabytes(pictures),
         limit(found.limits.pictures, " MB")
     ));
+    if !elsewhere.is_empty() {
+        out.push_str(&format!(
+            "  without those of {}, which are on Roblox alone\n",
+            elsewhere.join(", ")
+        ));
+    }
     let kept = crate::project::kept(dir)?;
     if let Some((whose, v)) = fullest(&found, &kept, &models(&program, &file)) {
         out.push_str(&format!(
