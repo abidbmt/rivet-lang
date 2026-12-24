@@ -20,8 +20,8 @@ pub client fn look_at(at: Vector3) {
     focus = Vector3(at.X, 0, at.Z)
 }
 
--- Where a point of the screen lies on the ground.
-pub client fn ground_at(at: Vector2) -> Vector3? {
+-- Where a point of the screen lies on the ground, or so high above it.
+pub client fn ground_at(at: Vector2, high: number = 0) -> Vector3? {
     let camera = workspace.CurrentCamera ?? return nil
     let ray = camera.ViewportPointToRay(at.X, at.Y)
 
@@ -29,7 +29,7 @@ pub client fn ground_at(at: Vector2) -> Vector3? {
         return nil
     }
 
-    let point = ray.Origin - ray.Direction * (ray.Origin.Y / ray.Direction.Y)
+    let point = ray.Origin - ray.Direction * ((ray.Origin.Y - high) / ray.Direction.Y)
     Vector3(point.X, 0, point.Z)
 }
 
