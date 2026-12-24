@@ -19,11 +19,6 @@ pub fn follow(now: number, wish: number, time: number, dt: number) -> number {
     math.lerp(wish, now, math.exp(-dt / time))
 }
 
--- How hard the engine pulls: from 0 off the gas or between two gears, to 1.
-pub fn load_of(motion: CarMotion, gas: number) -> number {
-    if motion.change > 0 or gas * motion.gear <= 0 { 0 } else { math.min(math.abs(gas), 1) }
-}
-
 -- An engine is louder the faster it turns.
 pub fn motor_loud(turns: number) -> number {
     0.55 + 0.45 * math.clamp((turns - IDLE) / (FAST - IDLE), 0, 1)
@@ -89,16 +84,6 @@ pub struct Shaken {
         self.rests = AGAIN
         math.clamp(most / KNOCKS / 2.5, 0.4, 1)
     }
-}
-
-test("the engine pulls on the gas, and not while the gear changes or against its gear") {
-    let motion = CarMotion(gear: 2)
-    expect(load_of(motion, 0.8) == 0.8)
-    expect(load_of(motion, 0) == 0)
-    expect(load_of(motion, -1) == 0)
-    motion.change = 0.3
-    expect(load_of(motion, 0.8) == 0)
-    expect(load_of(CarMotion(gear: -1), -0.5) == 0.5)
 }
 
 test("a wheel knocks once for a stone, and not at all in a car that stands") {

@@ -1,4 +1,6 @@
 use rivet.act.{RATE}
+use rivet.car.{engine_in}
+use rivet.engine.{EngineState}
 use rivet.motor.{MotorSound, run_motor}
 use rivet.sound.{Recording, SteadySound, keep, play, play_shot, shut_in}
 use aboard.{Aboard, aboard, gunner, mine}
@@ -9,9 +11,9 @@ use numbers.{METRE}
 use said.{say, saw_hit, talk, went_close}
 use sounds.{AIR, BIRDS, BLAZE, BODY, BRAKES, CANNON, CASE, CHANGES, CRANK, DIES, ENGINE, ENGINE_INSIDE, FEED, FIRE_INSIDE, GROUNDS, HISS, JOLT, LOST, OWN_SHOT, POPS, RATTLE, RIM, RINGING, SAYS_LOADED, SHUTS, SPLASH, STARTS, Strike, WIND}
 use things.{Car, Gun, Mark}
-use vehicle.{Place}
+use vehicle.{Place, Vehicle}
 use view.{behind}
-use voice.{Shaken, brakes_loud, follow, load_of, motor_loud}
+use voice.{Shaken, brakes_loud, follow, motor_loud}
 
 -- Plays what `voice.rivet` says of the cars. Who looks out hears the country, and who sits inside hears the car. Of all
 -- the engines the player's own is heard and the `OTHERS` nearest: more run into one hum, and cost.
@@ -29,7 +31,7 @@ let COOKS = 25              -- seconds in which the rounds of a lost car go off
 struct Runner {
     number: int? = nil
     part: number = 0
-    runs: bool = false
+    engine: EngineState = .Runs
     motor: MotorSound
     rolls: SteadySound
     burns: SteadySound
@@ -53,7 +55,7 @@ struct Cabin {
     change: number = 0
     wait: int = 0
     wet: bool = false
-    runs: bool = false
+    engine: EngineState = .Runs
     pull: number = 1
     hisses: number = 0
 
@@ -107,8 +109,19 @@ client fn breech_of(number: int?) -> Vector3? {
     found.world(turret_at(found.vehicle, found.turn) * back).Position
 }
 
-client fn runs(car: Car) -> bool {
-    car.able.drive > 0 and not car.lost
+-- How its engine is for the ear: one that was shot out stands still.
+client fn engine_now(car: Car) -> EngineState {
+    if car.able.drive > 0 and not car.lost { car.motion.engine.state } else { .Stopped }
+}
+
+client fn misses(car: Car, vehicle: Vehicle) -> number {
+    let engine = engine_in(vehicle.chassis) ?? return 0
+    math.max(car.motion.engine.misses(engine), 1 - car.motion.pull)
+}
+
+client fn knocks(car: Car, vehicle: Vehicle) -> number {
+    let engine = engine_in(vehicle.chassis) ?? return 0
+    car.motion.engine.knocks(engine, car.motion.revs)
 }
 
 client fn burns(car: Car) -> number {
@@ -153,7 +166,7 @@ client fn hear_others(own: int?, dt: number) {
 
         if not stays and one.part == 0 {
             one.number = nearest.find(|number| not runners.any(|taken| taken.number == number))
-            one.runs = if let found = cars[one.number ?? 0] { runs(found.car) } else { false }
+            one.engine = if let found = cars[one.number ?? 0] { engine_now(found.car) } else { .Stopped }
         }
 
         if let found = cars[one.number ?? 0] {
@@ -167,24 +180,19 @@ client fn hear_others(own: int?, dt: number) {
 client fn run(one: Runner, found: Aboard) {
     let car = found.car
     let motion = car.motion
-    let runs = runs(car)
-
-    if runs != one.runs {
-        one.runs = runs
-        switched(car, runs)
-    }
-
-    let hands = found.mover.hands
-    let loud = if runs { motor_loud(motion.revs) * one.part } else { 0 }
-    one.motor.set(motion.revs, load_of(motion, hands.gas), loud: loud, misses: 1 - motion.pull)
+    let engine = engine_now(car)
+    switched(car, one.engine, engine)
+    one.engine = engine
+    let loud = if engine == .Runs { motor_loud(motion.revs) * one.part } else { 0 }
+    one.motor.set(motion.revs, motion.engine.load, loud: loud, misses: misses(car, found.vehicle), knocks: knocks(car, found.vehicle))
     one.rolls.set(one.part * 0.5 * math.clamp(motion.speed.Magnitude / 14, 0, 1), 0.85)
     one.burns.set(one.part * burns(car))
 }
 
-client fn switched(car: Car, runs: bool) {
-    if runs {
+client fn switched(car: Car, was: EngineState, now: EngineState) {
+    if was == .Stopped and now != .Stopped {
         play(STARTS, follow: || engine_of(car.number))
-    } else if not car.lost {
+    } else if was == .Runs and now != .Runs and not car.lost {
         play(DIES, follow: || engine_of(car.number))
     }
 }
@@ -283,7 +291,7 @@ client fn hear_own(cabin: Cabin, found: Aboard, place: Place, dt: number) {
 
     if cabin.number != car.number {
         cabin.number = car.number
-        cabin.runs = runs(car)
+        cabin.engine = engine_now(car)
         cabin.pull = motion.pull
         cabin.wait = gun_of(found)?.wait ?? 0
         cabin.hisses = 0
@@ -298,12 +306,9 @@ client fn hear_own(cabin: Cabin, found: Aboard, place: Place, dt: number) {
         play(JOLT, follow: || middle_of(cabin.number), loud: knock * (0.35 + 0.4 * cabin.shut))
     }
 
-    let runs = runs(car)
-
-    if runs != cabin.runs {
-        cabin.runs = runs
-        switched(car, runs)
-    }
+    let engine = engine_now(car)
+    switched(car, cabin.engine, engine)
+    cabin.engine = engine
 
     -- An engine that is hit blows steam for a while.
     if motion.pull < cabin.pull {
@@ -314,11 +319,11 @@ client fn hear_own(cabin: Cabin, found: Aboard, place: Place, dt: number) {
     cabin.hisses = math.max(cabin.hisses - dt / 25, 0)
 
     let hands = found.mover.hands
-    let load = load_of(motion, hands.gas)
-    let loud = if runs { motor_loud(motion.revs) } else { 0 }
-    let ill = 1 - motion.pull
-    cabin.inside.set(motion.revs, load, loud: loud * 0.75 * cabin.shut, knocks: ill)
-    cabin.outside.set(motion.revs, load, loud: loud * 0.8, misses: ill, knocks: ill * 0.7)
+    let load = motion.engine.load
+    let loud = if engine == .Runs { motor_loud(motion.revs) } else { 0 }
+    let knocks = knocks(car, found.vehicle)
+    cabin.inside.set(motion.revs, load, loud: loud * 0.75 * cabin.shut, knocks: knocks)
+    cabin.outside.set(motion.revs, load, loud: loud * 0.8, misses: misses(car, found.vehicle), knocks: knocks * 0.7)
 
     if motion.change > 0 and cabin.change == 0 {
         play(CHANGES, follow: || engine_of(cabin.number), loud: 0.4 + 0.6 * cabin.shut)
