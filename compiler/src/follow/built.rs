@@ -95,7 +95,7 @@ impl<'a> Built<'a> {
             | ShowKey::Prop(..)
             | ShowKey::Input(..)
             | ShowKey::Clock => true,
-            ShowKey::Given(_) => false,
+            ShowKey::Of(..) | ShowKey::Heard | ShowKey::Given(_) => false,
             ShowKey::Field(..) | ShowKey::List(_) | ShowKey::Map(_) => self.rooted(at),
         }
     }

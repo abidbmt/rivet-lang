@@ -1,0 +1,236 @@
+use rivet.act.{Nothing, RATE, Screen, host, screen_of}
+use rivet.car.{CarMotion, Land, Pedals}
+use arena.{rules}
+use course.{Course, Driver, Loose, METRE, course, loose, put_at}
+use garage.{JEEP}
+use wire.{Wire, connect}
+
+-- What a driver sees of their own car: how often the server puts it right, by how much, and how evenly it is drawn.
+
+fn up_to(list: [number], share: number) -> number {
+    if list.len() == 0 {
+        return 0
+    }
+
+    let sorted = list.copy()
+    sorted.sort(|a, b| a < b)
+    sorted[math.max(1, math.ceil(sorted.len() * share))]
+}
+
+fn tidy(value: number, places: int = 1) -> string {
+    string.format("%.{places}f", value)
+}
+
+struct Seen {
+    backs: int
+    largest: number
+    jump: number
+}
+
+struct Ride {
+    name: string
+    seconds: int
+    ping: number = 0.1
+    loss: number = 0
+    fast: number = 55
+    together: bool = false
+
+    -- What else is there: on the server's side and, late, on the driver's. Then the steps go by the server's clock, as its
+    -- physics does.
+    things: (fn(Course, Folder) -> [Loose])? = nil
+    each: fn([Loose], number) = |_, _| {}
+}
+
+-- One player at their own machine.
+struct Seat {
+    screen: Screen[CarMotion, Nothing, Nothing, Pedals, Nothing]
+    driver: Driver
+    wire: Wire
+
+    fn press(self) {
+        if let car = self.screen.own() {
+            let pressed = self.driver.keys(self.screen.place(car) ?? car.near.at, car.near.speed.Magnitude)
+            self.screen.hands.gas = pressed.gas
+            self.screen.hands.steer = pressed.steer
+        }
+    }
+}
+
+-- Drives round as the first of the players, with the others behind.
+fn ride(players: [Player], this: Ride) -> Seen {
+    let course = course("Course")
+    let copies = Folder(Name: "Copies", Parent: workspace)
+    let real = Folder(Name: "Real", Parent: workspace)
+    let loose: [Loose] = if let things = this.things { things(Course(folder: real), copies) } else { [] }
+    let server = host(rules(JEEP, Land.of([course.folder, real]), this.together), |_, _| {}, |_, _| {})
+    let theirs = Land.of([course.folder, copies])
+    theirs.server = false
+    theirs.wheels.RespectCanCollide = false
+    theirs.hulls.RespectCanCollide = false
+    let seats: [Seat] = []
+
+    for (i, player) in players.enumerate() {
+        let screen = screen_of(rules(JEEP, theirs, this.together), player, |_| {})
+        let wire = Wire(ping: this.ping, jitter: 0.02, loss: this.loss, random: Random.new(i))
+        connect(wire, server, screen)
+        put_at(server.add(player).near, Vector3(0, 0.6, 49 + i * 6))
+        seats.push(Seat(screen: screen, wire: wire, driver: Driver(fast: this.fast + i * 2)))
+    }
+
+    let mine = server.of(players[1])[1]
+    let screen = seats[1].screen
+    let backs: [number] = []
+    let jumps: [number] = []
+    let frames: [number] = []
+    var now = 0.0
+    var steps = 0.0
+
+    -- How far the car is moved each time. Before 3 s it has only just been put there.
+    screen.moved = |car, before| {
+        let by = (car.near.at.Position - before.at.Position).Magnitude * 28
+
+        if car.id == mine.id and now > 3 and by > 0.5 {
+            backs.push(by)
+        }
+    }
+
+    var last: Vector3? = nil
+    var speed = Vector3.zero
+    var far = 0.0
+    var owed = 0.0
+
+    for i in 1..this.seconds * RATE {
+        if this.things != nil {
+            while owed < 1 / RATE {
+                owed += await task.wait()
+            }
+
+            owed -= 1 / RATE
+        } else if i % 300 == 0 {
+            await task.wait()
+        }
+
+        for one in loose {
+            one.follow(now, this.ping / 2 + 0.1)
+        }
+
+        for seat in seats {
+            seat.wire.deliver(now)
+
+            if i > RATE * 2 {
+                seat.press()
+            }
+
+            let began = os.clock()
+            seat.screen.frame(1 / RATE)
+            frames.push((os.clock() - began) * 1000)
+        }
+
+        -- How far the drawn car is from where its own speed would have it.
+        if let car = screen.own() {
+            let at = (screen.place(car) ?? car.near.at).Position
+
+            if let was = last {
+                if i > RATE * 4 {
+                    jumps.push((at - was - (car.near.speed + speed) / 2 / RATE).Magnitude * 28)
+                    far += (at - was).Magnitude
+                }
+            }
+
+            last = at
+            speed = car.near.speed
+        }
+
+        now += 0.5 / RATE
+
+        for seat in seats {
+            seat.wire.deliver(now)
+        }
+
+        this.each(loose, now)
+        let turned = os.clock()
+        server.turn()
+        steps += os.clock() - turned
+        now += 0.5 / RATE
+    }
+
+    print("{this.name}, {this.ping * 1000} ms, {this.loss}% lost: {tidy(far / METRE, 0)} m, put right {backs.len()} times in {this.seconds} s, by {tidy(up_to(backs, 0.5))} cm in the middle and {tidy(up_to(backs, 1))} at most; drawn off its way by {tidy(up_to(jumps, 0.99))} cm in 99 of 100 frames, {tidy(up_to(jumps, 1))} at most; a frame {tidy(up_to(frames, 0.5), 2)} ms, {tidy(up_to(frames, 0.99), 2)} in 99 of 100, {tidy(up_to(frames, 1), 2)} at most; the server's turn {tidy(steps / this.seconds / RATE * 1000000, 0)} µs")
+
+    for seat in seats {
+        server.leave(seat.screen.me)
+    }
+
+    course.folder.Destroy()
+    copies.Destroy()
+    real.Destroy()
+    Seen(backs: backs.len(), largest: up_to(backs, 1), jump: up_to(jumps, 1))
+}
+
+test("a minute's drive over kerbs, ruts and a ramp") {
+    let ana = await join("Ana")
+
+    for (ping, loss) in [(0.1, 0), (0.2, 2)] {
+        let seen = await ride([ana], Ride(name: "alone", seconds: 60, ping: ping, loss: loss))
+        expect(seen.backs <= 3 and seen.largest < 5)
+    }
+}
+
+test("among others who bump into it") {
+    let all = [await join("Ana"), await join("Bo"), await join("Cy")]
+    let _ = await ride(all, Ride(name: "among three, each drawn where the server has it", seconds: 40))
+    let _ = await ride(all, Ride(name: "among three who touch on every screen", seconds: 40, together: true))
+}
+
+fn heavy(course: Course, size: number, at: Vector3, dense: number) -> Part {
+    let crate = course.put(Vector3(1, 1, 1) * size, CFrame.new(at + Vector3(0, size / 2 + 0.02, 0)), .Wood)
+    crate.CustomPhysicalProperties = PhysicalProperties(dense, 0.4, 0.1)
+    crate.Anchored = false
+    crate
+}
+
+-- Roblox's physics moves these on the server, and the driver hears of it 0.15 s late.
+test("crates and doors, on a real server") {
+    if game.PlaceId == 1 {
+        return
+    }
+
+    let ana = await join("Ana")
+
+    let crates = await ride([ana], Ride(
+        name: "crates of 60, 200 and 400 kg",
+        seconds: 25,
+        things: |real, copies| [
+            loose(heavy(real, 0.6, Vector3(0.3, 0, 38), 0.28), copies),
+            loose(heavy(real, 0.8, Vector3(-0.3, 0, -8), 0.39), copies),
+            loose(heavy(real, 1, Vector3(-30, 0, -65), 0.4), copies),
+        ],
+    ))
+
+    expect(crates.largest < 60)
+
+    let doors = await ride([ana], Ride(
+        name: "a door on a hinge, and a gate that opens in front of it",
+        seconds: 25,
+        things: |real, copies| {
+            let post = real.put(Vector3(0.2, 2.4, 0.2), CFrame(-1.6, 1.2, 36))
+            let door = real.put(Vector3(2.8, 2.2, 0.12), CFrame(-0.05, 1.25, 36), .Wood)
+
+            let _ = HingeConstraint(
+                Attachment0: Attachment(CFrame: CFrame(0.1 * METRE, 0, 0) * CFrame.Angles(0, 0, math.pi / 2), Parent: post),
+                Attachment1: Attachment(CFrame: CFrame(-1.45 * METRE, 0, 0) * CFrame.Angles(0, 0, math.pi / 2), Parent: door),
+                Parent: post,
+            )
+
+            door.Anchored = false
+            let still = post.Clone()!
+            still.Parent = copies
+            [loose(door, copies), loose(real.put(Vector3(6, 3, 0.3), CFrame(0, 1.5, -12)), copies)]
+        },
+        each: |things, now| {
+            let up = math.clamp((now - 6) * 1.5, 0, 3)
+            things[2].real.CFrame = CFrame(0, (1.5 + up) * METRE, -12 * METRE)
+        },
+    ))
+
+    expect(doors.largest < 60)
+}

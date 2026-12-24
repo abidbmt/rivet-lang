@@ -1,0 +1,27 @@
+use rivet.car.{Axle, Chassis, Gearbox}
+
+pub let JEEP = Chassis(
+    weight: 1100,
+    hull_at: Vector3(0, 0.75, 0),
+    hull: Vector3(1.6, 0.8, 3.4),
+    middle: Vector3(0, 0.6, 0),
+    axles: [Axle(at: Vector3(0.65, 0.35, -1.05), steers: true), Axle(at: Vector3(0.65, 0.35, 1.05))],
+    round: 0.36,
+    motor: .Straight(pull: 6000, power: 60000),
+)
+
+pub let HERON = Chassis(
+    weight: 7600,
+    hull_at: Vector3(0, 0.98, -0.05),
+    hull: Vector3(2.3, 0.95, 4),
+    middle: Vector3(0, 1.02, 0.1),
+    heavy: Vector3(2, 1.5, 3.6),
+    axles: [Axle(at: Vector3(0.98, 0.27, -1.3), steers: true), Axle(at: Vector3(0.98, 0.27, 1.3))],
+    round: 0.52,
+    travel: 0.41,
+    sinks: 0.25,
+    motor: .Geared(Gearbox(pull: 245, power: 71000, fast: 3600, gears: [88, 49.5, 27.9, 15.7, 8.83])),
+    turning: .Wheels(most: 26, fast: 38),
+    brakes: 0.62,
+    air: 3.7,
+)

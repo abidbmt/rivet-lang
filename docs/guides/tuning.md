@@ -42,7 +42,7 @@ end
 2. Press **Shift+F4**, and pull a slider in the panel that opens on the game's screen.
 3. Your file has the new number half a second after you let go.
 
-The **Numbers** button in Studio's Plugins tab opens the panel too, and before you play, beside the place. A mouse your game holds is free while the panel is open.
+The **Numbers** button in Studio's Plugins tab opens the panel too, and before you play, in a window of its own, which you can dock. A mouse your game holds is free while the panel is open.
 
 Saving the file does the same. When only numbers changed, the match goes on:
 
