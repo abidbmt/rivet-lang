@@ -227,6 +227,9 @@ pub struct Squad {
     -- When a leader who knows no order asks for one, on the evening's clock.
     asks: number? = nil
 
+    -- When a half of it last went on under fire.
+    moved: number = 0
+
     -- In a fight: which half goes next, and when.
     half: int = 0
     bounds: number = 0
@@ -306,6 +309,10 @@ pub struct Evening {
     -- When a program that is the officer looks at the map again, and how often it sent the squads on.
     plans: number = 0
     sent: int = 0
+
+    -- Which squad it keeps back, and since when.
+    rests: int = 0
+    went: number = 0
     ids: int = 0
 
     -- Rounds fired by programs, and bullets that hit somebody, of ours and of theirs.

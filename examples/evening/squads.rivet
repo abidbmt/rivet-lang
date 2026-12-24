@@ -1,4 +1,4 @@
-use fighters.{bounds, contact, stand_and_fire}
+use fighters.{bounds, contact, pressed, stand_and_fire}
 use numbers.{METRE}
 use orders.{report, understood}
 use people.{Evening, SPACING, Squad, Task, Trooper, Word}
@@ -33,12 +33,10 @@ pub fn squads_think(evening: Evening, ways: Ways) {
 fn lead(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
     let known = leader.paper.orders.find(|order| order.squad == squad.number)
 
-    -- Who leads since a moment ago knows of no order, and asks for one.
-    if known == nil {
-        if evening.clock >= (squad.asks ?? math.huge) {
-            squad.asks = nil
-            let _ = report(evening, leader, .Orders, leader.at)
-        }
+    -- Who leads since a moment ago knows of no order, or of one whose time is long over. He asks until he hears one.
+    if (known?.by ?? 0) + 60 < evening.clock and evening.clock >= (squad.asks ?? 0) {
+        squad.asks = evening.clock + 90
+        let _ = report(evening, leader, .Orders, leader.at)
     }
 
     let order = known ?? return
@@ -133,6 +131,8 @@ pub fn march(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], wa
         return
     }
 
+    squad.moved = evening.clock
+
     if left > THERE {
         leader.task = .Go(squad.way[squad.leg], false)
         return
@@ -181,11 +181,11 @@ pub fn follow(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
     -- Whoever minds an enemy fires, and nobody marches past them. They stay about their leader.
     if contact(evening, men.filter(|man| (man.at - leader.at).Magnitude < 120 * METRE)) {
         let bold = squad.back == nil
-        stand_and_fire(evening, ways, men, if leader.player != nil { leader.at } else { nil }, 22)
+        stand_and_fire(evening, ways, men, if leader.player != nil { leader.at } else { nil }, 22, goal_of(squad))
 
         if bold {
             for man in others {
-                if not man.fights(evening.clock) and (man.at - leader.at).Magnitude > 45 * METRE {
+                if not pressed(evening, man) and (man.at - leader.at).Magnitude > 45 * METRE {
                     man.task = .Go(leader.at, true)
                 }
             }
@@ -221,6 +221,11 @@ pub fn follow(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
         let far = (to - man.at).Magnitude
         man.task = if far < 1.5 * METRE { .Rest } else { .Go(to, far > 14 * METRE) }
     }
+}
+
+-- Where they still have to go: nobody of them takes cover farther from it than he is.
+fn goal_of(squad: Squad) -> Vector3? {
+    if squad.there or squad.back != nil or squad.way.len() == 0 { nil } else { squad.way[squad.way.len()] }
 }
 
 fn posted(man: Trooper, about: Vector3) -> bool {
