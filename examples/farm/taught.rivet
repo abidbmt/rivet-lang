@@ -70,7 +70,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             key: Keys.climb,
             needed: || calm(|me| me.near.body.climb == nil and climb_from(me.near.body, my_field, numbers.man.walking) != nil),
             done: || is_so(|me| me.near.body.climb != nil),
-            wait: 2,
+            wait: 0.4,
         )
         Breath => Ask(
             text: Taught.Breath,

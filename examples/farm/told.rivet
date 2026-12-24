@@ -1,5 +1,6 @@
 use arena.{screen}
 use loading.{loading}
+use numbers.{numbers}
 use rivet.window.{fit, room}
 
 -- The one line of words on the screen. Everything else a player has to see or hear for themselves.
@@ -20,25 +21,36 @@ pub client fn silent() {
     line = ""
 }
 
+-- On a dark plate, over the sky and not over the rifle; and over the black while the game loads.
 client fn told() -> ScreenGui {
-    ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true) {
+    ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 20) {
         fit()
 
-        -- Between a phone's thumbstick and its jump button.
         TextLabel(
             Text: line,
             Visible: line != "",
             AnchorPoint: Vector2(0.5, 0.5),
-            Position: UDim2.fromScale(0.5, 0.82),
-            Size: UDim2(1, if room().X < 600 { -24 } else { -300 }, 0, 0),
-            AutomaticSize: .Y,
-            BackgroundTransparency: 1,
+            Position: UDim2.fromScale(0.5, if room().Y < 500 { 0.34 } else { 0.24 }),
+            AutomaticSize: .XY,
+            BackgroundColor3: Color3.fromRGB(16, 16, 18),
+            BackgroundTransparency: 0.35,
+            BorderSizePixel: 0,
             TextWrapped: true,
             TextColor3: Color3.fromRGB(235, 235, 230),
-            TextStrokeTransparency: 0.2,
-            TextSize: 28,
+            TextSize: if room().X < 600 { 24 } else { 32 },
             Font: .BuilderSansBold,
-        )
+        ) {
+            UICorner(CornerRadius: UDim(0, 8))
+
+            UIPadding(
+                PaddingTop: UDim(0, 10),
+                PaddingBottom: UDim(0, 10),
+                PaddingLeft: UDim(0, 18),
+                PaddingRight: UDim(0, 18),
+            )
+
+            UISizeConstraint(MaxSize: Vector2(room().X * if room().X < 600 { 0.92 } else { 0.66 }, math.huge))
+        }
     }
 }
 
@@ -50,21 +62,21 @@ client {
     told().Parent = gui
 
     spawn {
-        while loading or screen.own() == nil {
+        while screen.own() == nil {
             await task.wait(0.2)
         }
 
         let colour = if screen.own()!.near.side == .South { "blue" } else { "sand" }
         let theirs = if colour == "blue" { "sand" } else { "blue" }
-        let words = "To the farm, with your side in {colour}. Shoot who wears {theirs}."
+        let words = "Take the farm with your side, in {colour}, and hold it for {numbers.fighting.holds_for // 60} minutes. Shoot who wears {theirs}."
         line = words
 
         -- It stays until they are on their way: who starts the game may still look elsewhere.
-        while screen.hands.legs.walk == Vector2.zero {
+        while loading or screen.hands.legs.walk == Vector2.zero {
             await task.wait(0.2)
         }
 
-        await task.wait(5)
+        await task.wait(1.5)
 
         if line == words {
             silent()
