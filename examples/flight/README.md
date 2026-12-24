@@ -16,7 +16,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [main.rivet](main.rivet) | The keys, the camera, and each frame |
 | [dials.rivet](dials.rivet) | The green lines and numbers on the glass, and the frames round the others |
 | [jet.rivet](jet.rivet) | How an F-16 looks from outside: its moving parts, its burner, and the mist of a hard turn |
-| [air.rivet](air.rivet) | How wet the air is, and when a turn makes a cloud of it |
+| [mist.rivet](mist.rivet) | How wet the air is, and when a turn makes a cloud of it |
 | [art/](art/jet.py) | The F-16's shape and paint, made by a script |
 | [cockpit.rivet](cockpit.rivet) | What the pilot has around |
 | [world.rivet](world.rivet) | The sea, the islands and the specks in the air, kept near the player |
