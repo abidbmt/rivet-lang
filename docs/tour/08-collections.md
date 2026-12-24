@@ -80,8 +80,13 @@ The methods:
 | `copy()` | a new list of the same items |
 | `sort(f)` | puts it in order: `a` before `b` where `f(a, b)` says yes |
 | `clear()` | empties it |
-| `find(f)` | the first item `f` says yes to, or `nil` |
+| `first()`, `last()` | the item at that end, or `nil` when there is none |
 | `contains(x)` | whether an item is `==` to `x` |
+| `any(f)` | whether `f` says yes to an item |
+| `all(f)` | whether `f` says yes to every item |
+| `count(f)` | how many items `f` says yes to |
+| `find(f)` | the first item `f` says yes to, or `nil` |
+| `least(f)` | the item `f` gives the least number for, or `nil` when there is none |
 | `filter(f)` | a new list of the items `f` says yes to |
 | `map(f)` | a new list of what `f` gives for each item |
 
@@ -129,7 +134,7 @@ end
 print(sum)
 ```
 
-`find`, `filter` and `map` take the place of most loops that look for something or build a list. A function written in place runs in place, as a loop's body would, so they cost no more than the loop:
+These take the place of most loops that look for something or build a list. A function written in place runs in place, as a loop's body would, so they cost no more than the loop:
 
 ```rivet
 let big = primes.find(|p| p > 4) ?? 0
@@ -164,6 +169,62 @@ end
 
 local hasFive = table.find(primes, 5) ~= nil
 print(`{big}, [{table.concat(odd, ", ")}], [{table.concat(labels, ", ")}], has 5: {hasFive}`)
+```
+
+`least` finds the nearest, the cheapest or the weakest. A `-` before the number finds the greatest, and an item `f` gives `nil` for doesn't count:
+
+```rivet
+struct Sheep {
+    name: string
+    away: number
+    found: bool = false
+}
+
+let flock = [
+    Sheep(name: "Dot", away: 30, found: true),
+    Sheep(name: "Pip", away: 45),
+    Sheep(name: "Fay", away: 80),
+]
+
+let nearest = flock.least(|sheep| sheep.away)
+let furthest = flock.least(|sheep| -sheep.away)
+let next = flock.least(|sheep| if sheep.found { nil } else { sheep.away })
+print("{nearest?.name ?? "none"}, {furthest?.name ?? "none"}, {next?.name ?? "none"}")
+print("{flock.count(|sheep| sheep.found)} found, all: {flock.all(|sheep| sheep.found)}")
+```
+
+```luau,beside
+type Sheep = { name: string, away: number, found: boolean }
+
+local flock: { Sheep } = {
+	{ name = "Dot", away = 30, found = true },
+	{ name = "Pip", away = 45, found = false },
+	{ name = "Fay", away = 80, found = false },
+}
+
+local nearest: Sheep? = nil
+local furthest: Sheep? = nil
+local next: Sheep? = nil
+local found = 0
+
+for _, sheep in flock do
+	if nearest == nil or sheep.away < nearest.away then
+		nearest = sheep
+	end
+
+	if furthest == nil or sheep.away > furthest.away then
+		furthest = sheep
+	end
+
+	if sheep.found then
+		found += 1
+	elseif next == nil or sheep.away < next.away then
+		next = sheep
+	end
+end
+
+print(`{if nearest then nearest.name else "none"}, {if furthest then furthest.name else "none"}, {if next then next.name else "none"}`)
+print(`{found} found, all: {found == #flock}`)
 ```
 
 When the place matters too, as a row's number, `enumerate()` gives each item with its place, counted from 1, so `names[i]` is `name`. It walks the list as `for name in names` does, and it is written only after `for ... in`:
@@ -368,6 +429,8 @@ Ana, then Bo
 best 75
 17
 5, [3, 5, 7], ["#2", "#3", "#5", "#7"], has 5: true
+Dot, Fay, Pip
+1 found, all: false
 1. Bo
 [3, 5], [2, 3, 5]
 20

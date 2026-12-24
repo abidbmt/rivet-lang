@@ -35,15 +35,12 @@ fn step(field: Field, man: Soldier, at: Now, work: Work) {
 
 fn same(mine: Doing, told: Doing) -> bool {
     match mine {
-        Walking => told == .Walking
+        Walking => told is .Walking
         Climbing(_, _, to) => match told {
             Climbing(_, _, there) => (to - there).Magnitude < 0.03
             _ => false
         }
-        Fallen(_) => match told {
-            Fallen(_) => true
-            _ => false
-        }
+        Fallen(_) => told is .Fallen
     }
 }
 

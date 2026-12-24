@@ -225,16 +225,15 @@ fn step(man: Soldier, at: Now) {
 
     own.tired = numbers.walking.tired(own.tired, near.body.runs(man.hands.legs, limits))
 
-    match handle(own.rifle, field, near.body, near.arms, man.hands.legs, man.hands.gun, numbers, limits, man.id, at.tick) {
-        Fired(from, way) => {
-            at.tell(.Shot(man.id, from, way))
+    let did = handle(own.rifle, field, near.body, near.arms, man.hands.legs, man.hands.gun, numbers, limits, man.id, at.tick)
 
-            if at.server {
-                let flight = shot(from, way, numbers.shooting.cartridge)
-                man.kept().flying.push(Round(of: man.id, number: own.rifle.shots, flight: flight, came: from))
-            }
+    if let Fired(from, way) = did {
+        at.tell(.Shot(man.id, from, way))
+
+        if at.server {
+            let flight = shot(from, way, numbers.shooting.cartridge)
+            man.kept().flying.push(Round(of: man.id, number: own.rifle.shots, flight: flight, came: from))
         }
-        _ => {}
     }
 }
 

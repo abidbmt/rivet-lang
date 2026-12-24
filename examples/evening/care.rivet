@@ -132,7 +132,7 @@ pub fn succeed(evening: Evening) {
         }
 
         let men = evening.of_squad(squad.number).filter(|man| man.up())
-        let next = men.find(|man| man.role == .Rifleman and man.fit()) ?? men.find(|man| man.role == .Rifleman) ?? men.find(|_| true) ?? continue
+        let next = men.find(|man| man.role == .Rifleman and man.fit()) ?? men.find(|man| man.role == .Rifleman) ?? men.first() ?? continue
 
         if let down = leader {
             evening.promote(down, .Rifleman)
@@ -171,7 +171,7 @@ pub fn help(evening: Evening, medic: Trooper, man: Trooper) -> bool {
         return false
     }
 
-    if evening.men.find(|other| other.helps == man.id) != nil {
+    if evening.men.any(|other| other.helps == man.id) {
         return false
     }
 
@@ -331,8 +331,7 @@ pub fn care_passes(evening: Evening, seconds: number) {
 
 -- A program's time is up. A player's death is the records' to write.
 fn die(life: Life) {
-    match life.hold {
-        Dying(_, _) => life.hold = .Dead(cause: if life.wounds.len() > 0 { life.wounds[life.wounds.len()] } else { "exhaustion" })
-        _ => {}
+    if life.hold is .Dying {
+        life.hold = .Dead(cause: if life.wounds.len() > 0 { life.wounds[life.wounds.len()] } else { "exhaustion" })
     }
 }

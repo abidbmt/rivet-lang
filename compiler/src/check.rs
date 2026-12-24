@@ -12189,10 +12189,7 @@ impl<'a> Checker<'a> {
         self.diags.push(
             Diagnostic::new(
                 span,
-                format!(
-                    "which case a `{}` is, is asked with `{word}`: `{new}`",
-                    def.name
-                ),
+                format!("`{word}` asks which case a `{}` is: `{new}`", def.name),
             )
             .old_form(Fix::Replace {
                 title: format!("Write `{word}`"),
@@ -13372,8 +13369,14 @@ impl<'a> Checker<'a> {
                         | "retain"
                         | "remove"
                         | "join"
-                        | "find"
+                        | "first"
+                        | "last"
                         | "contains"
+                        | "any"
+                        | "all"
+                        | "count"
+                        | "find"
+                        | "least"
                         | "filter"
                         | "map"
                         | "enumerate"
@@ -13915,8 +13918,22 @@ impl<'a> Checker<'a> {
                     self.mixed_error(op.symbol(), a, b, span);
                     return self.err_expr(span);
                 }
+                let sure = |e: TExprId| match self.p.expr(e).kind {
+                    TExprKind::Local(l) => self.is_sure(l),
+                    _ => false,
+                };
                 let t = &self.p.types;
-                if !(t.fits(aty, bty) || t.fits(bty, aty)) {
+                if sure(a) && self.is_nil(b) || self.is_nil(a) && sure(b) {
+                    let name = self.text_of(if self.is_nil(b) { a_tree } else { b_tree });
+                    let way = if op == B::Ne { "holds" } else { "fails" };
+                    self.diags.push(
+                        Diagnostic::new(
+                            span,
+                            format!("`{name}` is there already: it was tested before this"),
+                        )
+                        .help(format!("take the test out: it always {way}")),
+                    );
+                } else if !(t.fits(aty, bty) || t.fits(bty, aty)) {
                     let msg = format!(
                         "{} and {} are never equal",
                         self.name_of(aty),
@@ -18327,6 +18344,10 @@ impl<'a> Checker<'a> {
         match self.p.types.get(fty).clone() {
             Ty::Fn(ps, _) if ps.len() == 1 && self.p.types.fits(t, ps[0]) => f,
             Ty::Error => f,
+            // One written in place with more values is told of already.
+            Ty::Fn(..) if matches!(self.p.expr(f).kind, TExprKind::Closure { .. }) => {
+                self.err_expr(at)
+            }
             _ => {
                 let msg = format!(
                     "`{what}` takes a function of one {}, and this is {}",

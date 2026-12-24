@@ -90,7 +90,7 @@ fn apart(man: Fighter, at: Now, to: Vector3) -> Vector3 {
         let off = Vector3(spot.X - there.X, 0, spot.Z - there.Z)
         let far = off.Magnitude
 
-        if far < room and far > 0.01 and as_shown(man, other, at).doing != .Fallen {
+        if far < room and far > 0.01 and as_shown(man, other, at).doing is not .Fallen {
             -- Half of the way in each step, so that a crowd gives way softly.
             spot += off * ((room - far) / far / 2)
         }

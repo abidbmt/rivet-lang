@@ -32,9 +32,8 @@ pub fn fly_on(man: Soldier, at: Now) {
             return at.thing(round.of) != nil
         }
 
-        match flies(field, round, at.all, |other| stood(other, moment), |other| shake(other, at)) ?? return flies_on(round) {
-            Man(other, part, _) => hurt(other, part, round, at)
-            _ => {}
+        if let Man(other, part, _) = flies(field, round, at.all, |other| stood(other, moment), |other| shake(other, at)) ?? return flies_on(round) {
+            hurt(other, part, round, at)
         }
 
         false

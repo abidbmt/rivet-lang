@@ -173,10 +173,7 @@ pub struct Keeper {
 
             let answer = await self.take(user)
 
-            asked = match answer {
-                Silence => true
-                _ => false
-            }
+            asked = answer is .Silence
 
             match answer {
                 Kept(person) => {
@@ -714,7 +711,7 @@ pub struct Keeper {
             let answer = await self.change(
                 user,
                 nil,
-                |person| person.rulings.find(|each| each.id == ruling.id) != nil,
+                |person| person.rulings.any(|each| each.id == ruling.id),
                 |person| undo(person, ruling),
             )
 

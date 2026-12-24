@@ -53,7 +53,7 @@ pub let HEIGHT = 9          -- studs: rocks and the ridge
 pub fn on_rock(at: Vector3) -> bool {
     let x = at.X / CELL
     let z = at.Z / CELL
-    all_blocks().find(|block| x >= block.x and z >= block.z and x < block.x + block.wide and z < block.z + block.deep) != nil
+    all_blocks().any(|block| x >= block.x and z >= block.z and x < block.x + block.wide and z < block.z + block.deep)
 }
 
 pub fn make_field() -> Field {

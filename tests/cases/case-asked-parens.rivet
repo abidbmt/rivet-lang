@@ -1,0 +1,7 @@
+enum Doing {
+    Walking
+    Down(ends: number)
+}
+
+let doing: Doing = .Walking
+print(doing is .Down(5))

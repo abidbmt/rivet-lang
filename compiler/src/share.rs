@@ -24,6 +24,8 @@
 //!   names are all from outside it. The read then runs once, even if the loop
 //!   runs no turn or the branch that reads it never runs: these reads never
 //!   fail and have no effects, so that changes nothing a program can see.
+//!   One of a name that may be `nil`, `last.count` where a test said it is
+//!   there, is read before the loop only where the test was before it too.
 //!
 //! - **A top-level name, in a function's loop**, when the name never changes
 //!   and the loop cannot yield: `local PATH = PATH` before the loop, so the
@@ -204,6 +206,7 @@ pub fn share_reads(p: &mut Program) {
         shared,
         top,
         in_function: false,
+        there: Vec::new(),
     };
     let mut body = std::mem::take(&mut p.body);
     s.nested_in_block(p, &mut body);
@@ -223,6 +226,85 @@ struct Sharer {
     /// In a function, a handler's or timer's body or a closure, where the
     /// top level's names are read from outside.
     in_function: bool,
+    /// The names of a type that may be `nil` that a test before this line
+    /// found there. A test the checker followed further than `tested` does
+    /// leaves a read where it is.
+    there: Vec<LocalId>,
+}
+
+/// What a condition says is there, when it holds and when it doesn't.
+fn tested(p: &Program, cond: TExprId) -> (Vec<LocalId>, Vec<LocalId>) {
+    fn name(p: &Program, e: TExprId) -> Vec<LocalId> {
+        match p.expr(e).kind {
+            TExprKind::Local(l) if !p.locals[l as usize].mutable => vec![l],
+            // `hit is Part`.
+            TExprKind::AsClass(x, _) | TExprKind::AsTag(x, _) => name(p, x),
+            _ => Vec::new(),
+        }
+    }
+    let nil = |e: TExprId| matches!(p.expr(e).kind, TExprKind::Nil);
+    let and = |mut a: Vec<LocalId>, b: Vec<LocalId>| {
+        a.extend(b);
+        a
+    };
+    match &p.expr(cond).kind {
+        TExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b) if nil(*a) || nil(*b) => {
+            let there = name(p, if nil(*a) { *b } else { *a });
+            match op {
+                BinOp::Ne => (there, Vec::new()),
+                _ => (Vec::new(), there),
+            }
+        }
+        TExprKind::IsCase(x, ..) => (name(p, *x), Vec::new()),
+        TExprKind::Not(c) => {
+            let (yes, no) = tested(p, *c);
+            (no, yes)
+        }
+        TExprKind::Binary(BinOp::And, a, b) => {
+            (and(tested(p, *a).0, tested(p, *b).0), Vec::new())
+        }
+        TExprKind::Binary(BinOp::Or, a, b) => (Vec::new(), and(tested(p, *a).1, tested(p, *b).1)),
+        _ => (Vec::new(), Vec::new()),
+    }
+}
+
+/// Whether a block's last line leaves it, so nothing after it runs.
+fn leaves(p: &Program, b: &Block) -> bool {
+    let last = match (b.tail, b.stmts.last()) {
+        (Some(t), _) => t,
+        (None, Some(TStmt::Expr { expr, .. })) => *expr,
+        _ => return false,
+    };
+    matches!(
+        p.expr(last).kind,
+        TExprKind::Return(_)
+            | TExprKind::Break(_)
+            | TExprKind::Continue
+            | TExprKind::Builtin(Builtin::Error, _)
+    )
+}
+
+/// What a statement says is there once it has run.
+fn tested_by(p: &Program, s: &TStmt) -> Vec<LocalId> {
+    let TStmt::Expr { expr, .. } = s else {
+        return Vec::new();
+    };
+    match &p.expr(*expr).kind {
+        TExprKind::If {
+            cond,
+            bind: None,
+            then,
+            els,
+        } => {
+            let (yes, no) = tested(p, *cond);
+            match els {
+                _ if leaves(p, then) => no,
+                Some(els) if leaves(p, els) => yes,
+                _ => Vec::new(),
+            }
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// A read of a key, where the walk found it.
@@ -454,6 +536,7 @@ impl Sharer {
     /// One block: at each statement, the reads moved up before it, then the
     /// blocks inside it.
     fn block(&mut self, p: &mut Program, b: &mut Block) {
+        let there = self.there.len();
         let mut j = 0;
         while j <= b.stmts.len() {
             if j == b.stmts.len() && b.tail.is_none() {
@@ -469,6 +552,11 @@ impl Sharer {
                 _ => None,
             };
             let mut inside: Vec<TStmt> = Vec::new();
+            // What the test says is there is so where those reads go.
+            let before = self.there.len();
+            if let Some(test) = guard {
+                self.there.extend(tested(p, test).0);
+            }
             while let Some((k, first, lifted)) = self.hoist(p, b, j) {
                 let span = match b.stmts.get(j) {
                     Some(s) => s.span(),
@@ -505,6 +593,7 @@ impl Sharer {
                     j += 1;
                 }
             }
+            self.there.truncate(before);
             match b.stmts.get_mut(j) {
                 Some(s) => {
                     let mut s = std::mem::replace(
@@ -544,7 +633,26 @@ impl Sharer {
                 );
                 b.stmts.insert(j, TStmt::Expr { expr: e, span });
             }
+            if let Some(s) = b.stmts.get(j) {
+                self.there.extend(tested_by(p, s));
+            }
             j += 1;
+        }
+        self.there.truncate(there);
+    }
+
+    /// Whether the read is of a name that may be `nil`, and no test before
+    /// this line said it is there: read any earlier, it could stop.
+    fn untested(&self, p: &Program, k: &Key) -> bool {
+        match k {
+            Key::Local(l) => {
+                p.types.is_optional(p.locals[*l as usize].ty) && !self.there.contains(l)
+            }
+            Key::Num(_) => false,
+            Key::Field(b, ..) | Key::Len(b, _) | Key::Child(b, ..) | Key::Attr(b, ..) => {
+                self.untested(p, b)
+            }
+            Key::Item(b, i, _) => self.untested(p, b) || self.untested(p, i),
         }
     }
 
@@ -675,6 +783,9 @@ impl Sharer {
             if k.mentions(&declared) || !tried.insert(k.clone()) {
                 continue;
             }
+            if !matches!(k, Key::Local(_)) && self.untested(p, &k) {
+                continue;
+            }
             let occs = self.scan(p, b, j, &k);
             let Some(first) = occs.first() else { continue };
             if first.stmt != 0 {
@@ -737,10 +848,13 @@ impl Sharer {
         }
         let mut kind = std::mem::replace(&mut p.exprs[e as usize].kind, TExprKind::Error);
         match &mut kind {
-            TExprKind::If { then, els, .. } => {
-                self.block(p, then);
+            TExprKind::If {
+                cond, then, els, ..
+            } => {
+                let (yes, no) = tested(p, *cond);
+                self.where_there(yes, |s| s.block(p, then));
                 if let Some(els) = els {
-                    self.block(p, els);
+                    self.where_there(no, |s| s.block(p, els));
                 }
             }
             TExprKind::Match { arms, .. } => {
@@ -755,6 +869,13 @@ impl Sharer {
             _ => {}
         }
         p.exprs[e as usize].kind = kind;
+    }
+
+    fn where_there(&mut self, there: Vec<LocalId>, run: impl FnOnce(&mut Self)) {
+        let mark = self.there.len();
+        self.there.extend(there);
+        run(self);
+        self.there.truncate(mark);
     }
 
     /// The body of a function of its own in the Luau.

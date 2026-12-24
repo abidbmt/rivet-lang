@@ -45,7 +45,7 @@ ok    a newcomer joins the smaller side
 1 test: 1 passed, 0 failed
 ```
 
-A case that holds values is looked at with `match`, and any other case fails the test:
+A case that holds values is compared whole, and `is` asks only which case it is:
 
 ```rivet
 enum Answer {
@@ -58,12 +58,8 @@ fn judge(coins: int, stake: int) -> Answer {
 }
 
 test("a duel needs its stake") {
-    expect(judge(10, 10) == .Started)
-
-    match judge(4, 10) {
-        TooPoor(short) => expect(short == 6)
-        _ => expect(false)
-    }
+    expect(judge(10, 10) is .Started)
+    expect(judge(4, 10) == .TooPoor(short: 6))
 }
 ```
 

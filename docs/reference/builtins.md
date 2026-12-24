@@ -185,8 +185,14 @@ list
     list.len() -> int
     list.push(value)
     list.pop() -> value?, the last one taken out, or nil
-    list.find(|value| wanted) -> value?, the first one, or nil
+    list.first() -> value?, or nil when there is none
+    list.last() -> value?, or nil when there is none
     list.contains(value) -> bool
+    list.any(|value| wanted) -> bool, whether it says yes to one
+    list.all(|value| wanted) -> bool, whether it says yes to each; yes for an empty list
+    list.count(|value| wanted) -> int, how many it says yes to
+    list.find(|value| wanted) -> value?, the first one, or nil
+    list.least(|value| number) -> value?, the one with the least number, or nil; one given nil doesn't count
     list.filter(|value| keep) -> list, a new list of those kept
     list.map(|value| made) -> list, a new list of what each made
     list.clear()

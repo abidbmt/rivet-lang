@@ -1,0 +1,50 @@
+list-words-errors.rivet:7:7: error[no-member]: `count` is written `list.count(|item| test)`
+  7 | print(men.count())
+    |       ^^^^^^^^^^^
+   help: it counts the items that fit: `list.len()` is how many there are
+list-words-errors.rivet:8:7: error[no-member]: `first` is written `list.first()`
+  8 | print(men.first(1))
+    |       ^^^^^^^^^^^^
+list-words-errors.rivet:9:21: error[wrong-type]: expected bool, and this is number
+  9 | print(men.any(|man| man.x))
+    |                     ^^^^^
+list-words-errors.rivet:10:23: error: `least` looks for the item with the least number, and this gives bool
+  10 | print(men.least(|man| man.x > 3))
+     |                       ^^^^^^^^^
+    help: give the number: `men.least(|man| (man.pos - at).Magnitude)`, and `nil` for one that doesn't count
+list-words-errors.rivet:11:23: error: `least` looks for the item with the least number, and this gives Man
+  11 | print(men.least(|man| man))
+     |                       ^^^
+    help: give the number: `men.least(|man| (man.pos - at).Magnitude)`, and `nil` for one that doesn't count
+list-words-errors.rivet:12:17: error[wrong-type]: this place wants a function of 1 value, and this takes 2
+  12 | print(men.least(|one, other| one.x))
+     |                 ^^^^^^^^^^^^^^^^^^
+list-words-errors.rivet:12:23: error[needs-type]: `other` needs a type here: `|other: int| ...`
+  12 | print(men.least(|one, other| one.x))
+     |                       ^^^^^
+list-words-errors.rivet:13:7: error[maybe-nil]: `men.first()` may be nil (Man?), so it has no `name`
+  13 | print(men.first().name)
+     |       ^^^^^^^^^^^
+    help: handle the nil first: `if let value = men.first() { ... }`
+list-words-errors.rivet:14:7: error[maybe-nil]: `men.least(|man| man.x)` may be nil (Man?), so it has no `name`
+  14 | print(men.least(|man| man.x).name)
+     |       ^^^^^^^^^^^^^^^^^^^^^^
+    help: handle the nil first: `if let value = men.least(|man| man.x) { ... }`
+list-words-errors.rivet:15:11: error[no-member]: a list has no method `every`
+  15 | print(men.every(|man| man.x > 1))
+     |           ^^^^^
+    help: `list.all(|item| ...)` asks whether each fits
+list-words-errors.rivet:16:11: error[no-member]: a list has no method `max`
+  16 | print(men.max(|man| man.x))
+     |           ^^^
+    help: `list.least(|item| -number)` gives the item with the greatest number: the least, with the number turned round
+list-words-errors.rivet:17:11: error[no-member]: a list has no method `head`
+  17 | print(men.head())
+     |           ^^^^
+    help: `list.first()` gives the first item, or nil
+list-words-errors.rivet:18:15: error[wrong-type]: expected fn(Man) -> bool, and this is string
+  18 | print(men.any("a"))
+     |               ^^^
+list-words-errors.rivet:23:20: error[wrong-type]: expected number?, and this is string
+  23 |             return "far"
+     |                    ^^^^^

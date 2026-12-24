@@ -68,7 +68,7 @@ pub fn carried(field: Field, near: Near, was: Hold, tired: number, hands: Hands,
     let aiming = numbers.aiming
     let shooting = numbers.shooting
     let hold = was.copy()
-    let climbing = near.doing != .Walking
+    let climbing = near.doing is not .Walking
     let running = runs(near, hands)
 
     if step and hands.there {
@@ -82,7 +82,7 @@ pub fn carried(field: Field, near: Near, was: Hold, tired: number, hands: Hands,
 
     -- Near a wall the muzzle goes up until the gun fits in front of the shoulder.
     let wall = pushed_up(field, near)
-    let ready = near.grip == .Ready and not climbing and not running
+    let ready = near.grip is .Ready and not climbing and not running
     let aims = ready and hands.aim and wall < 14
     let answer = aiming.raise + 2 * near.crouch - aiming.raise_tired * tired
     let carry = Vector3(if aims { 1 } else { 0 }, if climbing or running { 1 } else { 0 }, wall)

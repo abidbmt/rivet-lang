@@ -51,25 +51,19 @@ fn still(man: Soldier) -> bool {
         _ => {}
     }
 
-    hands.ahead == 0 and hands.side == 0 and not hands.climb.waits() and near.doing == .Walking and near.velocity == Vector3.zero
+    hands.ahead == 0 and hands.side == 0 and not hands.climb.waits() and near.doing is .Walking and near.velocity == Vector3.zero
         and near.crouch == if hands.crouch { 1 } else { 0 }
 }
 
 fn same(mine: Doing, told: Doing) -> bool {
     match mine {
-        Walking => told == .Walking
+        Walking => told is .Walking
         Climbing(_, _, to) => match told {
             Climbing(_, _, there) => (to - there).Magnitude < 0.03
             _ => false
         }
-        Fallen(_) => match told {
-            Fallen(_) => true
-            _ => false
-        }
-        Down(_) => match told {
-            Down(_) => true
-            _ => false
-        }
+        Fallen(_) => told is .Fallen
+        Down(_) => told is .Down
         Carried(by) => match told {
             Carried(there) => there == by
             _ => false

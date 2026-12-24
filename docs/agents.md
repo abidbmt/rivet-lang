@@ -57,9 +57,10 @@ Humanoid.MoveTo(location: Vector3, part?: Instance)
 | `mouse.Hit.Position`, `mouse.Target` | an `Aim` in an `input struct`: `on X.throw.Pressed \|player, aim\|` gives `aim.at` and `aim.part`, on a mouse, a gamepad and touch |
 | `task.wait(1)` inside code | `await task.wait(1)`: every call that can wait is marked `await` |
 | a table of fields | `struct Name { field: type = default }` |
-| strings as enums | `enum Name { A, B(value: int) }` and `match` |
+| strings as enums | `enum Name { A, B(value: int) }` and `match`; for one case, `x is .B`, or `if let B(value) = x` to take what it holds |
+| a loop to find, ask, count or pick the nearest | `find`, `any`, `all`, `count`, `least`, each with a function of one item |
 | a list of every name an enum has | `Name.cases`, in the order written, when no case holds values |
-| `nil` anywhere | `nil` only where a type ends in `?`; `x ?? return`, `x?.y`, `if let` |
+| `nil` anywhere | `nil` only where a type ends in `?`; `x ?? return`, `x?.y`, `if let`; a `let` tested with `x != nil` is there |
 | `pcall` | a function that gives `Result[T, E]`, `try`, `match` |
 | DataStoreService, ProfileStore | `saved struct` and `X.of(player)` |
 | leaderstats folders | `@leaderboard` on a field |

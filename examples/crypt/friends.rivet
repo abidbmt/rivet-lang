@@ -66,13 +66,13 @@ fn want(one: Companion, tick: int) {
     hands.guard = false
     hands.help = false
 
-    if man.near.doing == .Fallen {
+    if man.near.doing is .Fallen {
         return
     }
 
-    let (foe, far) = nearest(at, |other| other.near.side != man.near.side and other.near.doing != .Fallen)
-    let (leader, behind) = nearest(at, |other| other.player != nil and other.near.doing != .Fallen)
-    let (lying, away) = nearest(at, |other| other.near.side == man.near.side and other.near.doing == .Fallen)
+    let (foe, far) = nearest(at, |other| other.near.side != man.near.side and other.near.doing is not .Fallen)
+    let (leader, behind) = nearest(at, |other| other.player != nil and other.near.doing is not .Fallen)
+    let (lying, away) = nearest(at, |other| other.near.side == man.near.side and other.near.doing is .Fallen)
 
     if let lying = lying {
         if away < 16 * METRE and far > 2.2 * METRE {
@@ -148,7 +148,7 @@ fn fight(one: Companion, foe: Fighter, far: number, tick: int) {
     }
 
     if far < reach + 0.3 * METRE {
-        if foe.near.doing == .Guard {
+        if foe.near.doing is .Guard {
             hands.heavy.press()
             one.left = 1
         } else {

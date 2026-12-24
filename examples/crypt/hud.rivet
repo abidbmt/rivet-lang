@@ -24,17 +24,17 @@ client fn share(near: Near) -> number {
 }
 
 client fn prompt_for(me: Fighter, friends: [Fighter]) -> string {
-    if me.near.doing == .Fallen {
+    if me.near.doing is .Fallen {
         return if me.near.raised > 0 { "Up in a moment: {me.near.raised} of 100" } else { "You are down. A friend can raise you." }
     }
 
     for friend in friends {
-        if friend.near.doing == .Fallen and (friend.near.at - me.near.at).Magnitude < RAISE_NEAR {
+        if friend.near.doing is .Fallen and (friend.near.at - me.near.at).Magnitude < RAISE_NEAR {
             return "Hold E to raise them: {friend.near.raised} of 100"
         }
     }
 
-    if visit.stage == .Explore and (chest_at() - me.near.at).Magnitude < OPEN_NEAR {
+    if visit.stage is .Explore and (chest_at() - me.near.at).Magnitude < OPEN_NEAR {
         return "E opens the chest"
     }
 

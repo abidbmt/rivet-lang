@@ -34,22 +34,19 @@ pub client fn alive_again() {
 
 client {
     heard.push(|sound| {
-        match sound {
-            Struck(of, _, _, from, part, dead) => {
-                let me = screen.own() ?? return
+        if let Struck(of, _, _, from, part, dead) = sound {
+            let me = screen.own() ?? return
 
-                if of != me.id or not dead {
-                    return
-                }
-
-                death = Death(from: from, at: os.clock())
-                let far = math.round((from - me.near.at).Magnitude / METRE)
-
-                after(0.7) {
-                    say("Hit in the {part.called()}, from {place_name(from)}, {far} metres away", 3.4)
-                }
+            if of != me.id or not dead {
+                return
             }
-            _ => {}
+
+            death = Death(from: from, at: os.clock())
+            let far = math.round((from - me.near.at).Magnitude / METRE)
+
+            after(0.7) {
+                say("Hit in the {part.called()}, from {place_name(from)}, {far} metres away", 3.4)
+            }
         }
     })
 }

@@ -118,7 +118,7 @@ pub client fn draw(dt: number) {
     shown = if since < 0 { before.copy() } else { man.near.copy() }
     let more = (if since < 0 { 1 + since } else { since }) / RATE
 
-    if shown.doing == .Walking {
+    if shown.doing is .Walking {
         stand(my_field, shown, hands, more)
         move(my_field, shown, hands, man.own().tired, more)
     }

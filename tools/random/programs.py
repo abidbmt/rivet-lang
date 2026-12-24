@@ -529,7 +529,10 @@ class Maker:
     def fits(self, node, s):
         """Whether a value already written can be written again here."""
         for n in node.walk():
-            if n.kind == "var" and n.parts[0] not in s.names or n.info.get("waits") and not s.waits:
+            if n.info.get("waits") and not s.waits:
+                return False
+            # A name a test found there is of another type outside it.
+            if n.kind == "var" and s.names.get(n.parts[0], (None,))[0] != n.type:
                 return False
             if n.info.get("closure") and n.info["closure"] not in s.names:
                 return False
@@ -670,6 +673,8 @@ class Maker:
             ("parsed", 1, lambda: self.lazy("int", "(int.parse(", v("string"), ") ?? ", v("int"), ")")),
             ("match-int", 2, lambda: self.match_int(s, d)),
             ("if-let-value", 2, lambda: self.if_let_value(s, d)),
+            ("if-case-value", 2, lambda: self.if_case_value(s, d)),
+            ("count", 1, lambda: c(v("[int]"), ".count(", self.lamb(s, ["int"], "bool", d - 1), ")")),
             ("if", 3, lambda: self.ask("int", s, d)),
             ("match", 3, lambda: self.match("int", s, d)),
         ]
@@ -757,6 +762,37 @@ class Maker:
         parts = [f"(if let {n} = ", self.maybe(s, d - 1), " { ", self.int(inner, d - 1), " } else { ", self.int(s, d - 1), " })"]
         return Node("match", parts, "int")
 
+    def takes_case(self, s):
+        """A case written to take what it holds, and the names it gives."""
+        n = self.fresh("n")
+        if self.rng.random() < 0.6:
+            return f"B({n})", {n: ("int", False)}
+        xs = self.fresh("xs")
+        return f"C({xs}, {n})", {xs: ("[int]", False), n: ("int", False)}
+
+    def if_case_value(self, s, d):
+        case, names = self.takes_case(s)
+        inner = s.inner(loop=False)
+        inner.names.update(names)
+        parts = [f"(if let {case} = ", self.case(s, d - 1), " { ", self.int(inner, d - 1), " } else { ", self.int(s, d - 1), " })"]
+        return Node("match", parts, "int")
+
+    def maybes(self, s):
+        """The names a test can find there: they never change, and may be nil."""
+        return [n for n, (t, m) in s.names.items() if t in ("int?", "P?") and not m]
+
+    def found(self, s, n, **change):
+        """What the lines see where a test found `n` there."""
+        inner = s.inner(**change)
+        inner.names[n] = (s.names[n][0].removesuffix("?"), False)
+        return inner
+
+    def found_both(self, s, d):
+        """`n != nil and ...`, whose right side reads `n` as it is."""
+        n = self.rng.choice(self.maybes(s))
+        test, join = self.rng.choice([(f"{n} != nil", " and "), (f"{n} == nil", " or "), (f"not ({n} == nil)", " and ")])
+        return self.lazy("bool", "(", Node("raw", [test]), join, self.bool(self.found(s, n), d - 1), ")")
+
     def same_twice(self, s, d):
         """One value given twice, beside one that may change what it reads."""
         one = self.value("int", s, d - 1)
@@ -805,16 +841,19 @@ class Maker:
             ("and-or", 3, lambda: self.lazy("bool", "(", v("bool"), r.choice([" and ", " or "]), v("bool"), ")")),
             ("not", 1, lambda: c("(not ", v("bool"), ")")),
             ("contains", 2, lambda: c(v("[int]"), ".contains(", v("int"), ")")),
+            ("any", 2, lambda: c(v("[int]"), r.choice([".any(", ".all("]), self.lamb(s, ["int"], "bool", d - 1), ")")),
+            ("case-asked", 3, lambda: c("(", v("E"), r.choice([" is ", " is not "]), r.choice([".A", ".B", ".C"]), ")")),
+            ("case-whole", 1, lambda: c("(", self.case(s, 0), r.choice([" == ", " != "]), ".B(", v("int"), "))")),
             ("is-case", 2, lambda: c("(", v("K"), r.choice([" == ", " != "]), r.choice(["K.Low", "K.High"]), ")")),
             ("is-value", 2, lambda: c("(", v("V"), " == ", v("V"), ")")),
             ("is-nil", 3, lambda: c("(", v("int?"), r.choice([" == ", " != "]), "nil)")),
             ("empty", 1, lambda: c("(", v("[int]"), ".len() == 0)")),
             ("seen", 2, lambda: c("seen.has(", v("int"), ")")),
-            ("door-is", 1, lambda: c("(hall.door == .Shut)")),
+            ("door-is", 1, lambda: c("(hall.door is .Shut)")),
             ("spark-has", 2, lambda: c("Spark.has(", v("Spark"), ")")),
             ("spark-lit", 1, lambda: c(v("Spark"), ".lit")),
             ("if", 1, lambda: self.ask("bool", s, d)),
-        ])
+        ] + ([("found-both", 5, lambda: self.found_both(s, d))] if self.maybes(s) else []))
 
     def string(self, s, d):
         v = lambda t: self.value(t, s, d - 1)
@@ -840,6 +879,8 @@ class Maker:
             ("map-get", 3, lambda: c(self.map(s), "[", v("int"), "]")),
             ("find", 2, lambda: c(v("[int]"), ".find(", self.lamb(s, ["int"], "bool", d - 1), ")")),
             ("pop", 2, lambda: c(v("[int]"), ".pop()")),
+            ("end", 1, lambda: c(v("[int]"), self.rng.choice([".first()", ".last()"]))),
+            ("least", 2, lambda: c(v("[int]"), ".least(", self.lamb(s, ["int"], self.rng.choice(["int", "int?"]), d - 1), ")")),
             ("field-maybe", 2, lambda: c(self.base(s, d - 1), ".o")),
         ])
 
@@ -999,6 +1040,7 @@ class Maker:
             ("let-case", 2, lambda: self.let(s, "e", "E", r.random() < 0.6)),
             ("let-plain", 1, lambda: self.let(s, "k", "K", r.random() < 0.6)),
             ("let-maybe", 3, lambda: self.let(s, "o", "int?", r.random() < 0.6)),
+            ("let-kept", 3, lambda: self.let(s, "w", "P?", value=Node("call", ["kept[", v("int", 0 if "call-in-key" in self.off else 1), "]"], "P?"))),
             ("let-string", 1, lambda: self.let(s, "s", "string", r.random() < 0.5)),
             ("let-spark", 3, lambda: self.let(s, "d", "Spark")),
             ("let-map", 1, lambda: self.let(s, "g", "[int: int]", value=lit("[int: int]", "[:]"))),
@@ -1033,9 +1075,9 @@ class Maker:
             ("clear-foes", 1, lambda: n("raw", "foes.clear()")),
             ("set-tile", 2, lambda: n("set", "tiles[", v("V"), "]", r.choice([" = ", " += "]), self.small(s))),
             ("see", 2, lambda: n("do", r.choice(["seen.add(", "seen.remove("]), v("int"), ")")),
-            ("open", 2, lambda: n("raw", "if hall.door == .Shut ", block(n("raw", "hall.door = .Open(", v("int"), ")")))),
-            ("shut", 3, lambda: n("raw", "if hall.door != .Shut ", block(n("raw", "hall.door = .Shut")))),
-            ("lock", 1, lambda: n("raw", "if hall.door == .Shut ", block(n("raw", "hall.door = .Locked(key: ", v("int"), ")")))),
+            ("open", 2, lambda: n("raw", "if hall.door is .Shut ", block(n("raw", "hall.door = .Open(", v("int"), ")")))),
+            ("shut", 3, lambda: n("raw", "if hall.door is not .Shut ", block(n("raw", "hall.door = .Shut")))),
+            ("lock", 1, lambda: n("raw", "if hall.door is .Shut ", block(n("raw", "hall.door = .Locked(key: ", v("int"), ")")))),
             ("set-chief", 2, lambda: n("set", name("chief", "P"), r.choice([".a = ", ".b += ", ".a -= "]), self.small(s))),
             ("new-chief", 1, lambda: n("raw", "chief = ", v("P"))),
             ("set-rooms", 1, lambda: n("set", "hall.rooms += ", self.small(s))),
@@ -1088,6 +1130,7 @@ class Maker:
                 ("if", 5, lambda: self.branch(s)),
                 ("if-let", 3, lambda: self.if_let(s)),
                 ("match-lines", 3, lambda: self.arms(s)),
+                ("if-case", 3, lambda: self.if_case(s)),
                 ("for", 4, lambda: self.each(s)),
                 ("for-place", 1, lambda: self.places(s)),
                 ("for-map", 1, lambda: self.entries(s)),
@@ -1111,6 +1154,11 @@ class Maker:
                 ("life", 1, lambda: self.life(s)),
                 ("defer", 1, lambda: n("raw", "defer ", self.body(s.inner(result=None, loop=False, waits=False, defer=True), 1, 2))),
             ]
+        if self.maybes(s):
+            if s.depth < 4:
+                out.append(("if-found", 5, lambda: self.if_found(s)))
+            if s.loop or s.result:
+                out.append(("leave-missing", 5, lambda: self.leave_missing(s)))
         if s.loop:
             out.append(("leave", 3, lambda: n("raw", "if ", self.bool(s, 1), " ", block([Node("leave", [r.choice(["continue", "break"])])]))))
             out.append(("else-leave", 2, lambda: self.let(s, "u", "int", value=self.lazy("int", v("int?"), r.choice([" ?? continue", " ?? break"])))))
@@ -1180,6 +1228,37 @@ class Maker:
         if self.rng.random() < 0.4:
             parts += [" else ", self.body(s.inner(), 1, 2)]
         return [Node("if", parts)]
+
+    def if_case(self, s):
+        """`if let B(n) = ...`, with another case after it now and then."""
+        parts = []
+        for _ in range(self.rng.choice([1, 1, 2])):
+            case, names = self.takes_case(s)
+            inner = s.inner()
+            inner.names.update(names)
+            parts += [" else " if parts else "", f"if let {case} = ", self.case(s, 2), " ", self.body(inner, 1, 3)]
+        if self.rng.random() < 0.4:
+            parts += [" else ", self.body(s.inner(), 1, 2)]
+        return [Node("if", parts)]
+
+    def if_found(self, s):
+        """A block where a name that may be nil is there, as a test before it said."""
+        n = self.rng.choice(self.maybes(s))
+        there, missing = self.body(self.found(s, n), 1, 3), self.body(s.inner(), 1, 2)
+        if self.rng.random() < 0.5:
+            return [Node("if", ["if ", Node("raw", [f"{n} != nil"]), " ", there])]
+        return [Node("if", ["if ", Node("raw", [f"{n} == nil"]), " ", missing, " else ", there])]
+
+    def leave_missing(self, s):
+        """`if n == nil { return }`: past it, `n` is there."""
+        n = self.rng.choice(self.maybes(s))
+        lines = self.lines(s.inner(), self.rng.randint(0, 1))
+        if s.loop and (not s.result or self.rng.random() < 0.5):
+            lines.append(Node("leave", [self.rng.choice(["continue", "break"])]))
+        else:
+            lines.append(Node("return", ["return ", self.value(s.result, s, 1)]))
+        s.names[n] = (s.names[n][0].removesuffix("?"), False)
+        return [Node("raw", ["if ", Node("raw", [f"{n} == nil"]), " ", block(lines)])]
 
     def arms(self, s):
         """`match` on lines, a line an arm."""
@@ -1316,7 +1395,7 @@ class Maker:
             lambda: Node("set", [f"{n}.goal = .Hunt(", self.call("int", name(n, "Foe"), ".x"), ", since: ", self.int(inner, 1), ")"]),
             lambda: Node("raw", [f"{n}.goal = .Idle"]),
             lambda: Node("raw", [f'print("foe {{{n}.x}} {{{n}.hp}} {{{n}.goal}}")']),
-            lambda: Node("raw", [f"if {n}.goal == .Idle ", block([Node("set", [f"{n}.goal = .Rest(", self.int(inner, 1), ")"])])]),
+            lambda: Node("raw", [f"if {n}.goal is .Idle ", block([Node("set", [f"{n}.goal = .Rest(", self.int(inner, 1), ")"])])]),
             lambda: Node(
                 "raw",
                 [
@@ -1541,7 +1620,7 @@ QUIET = {
     "own-fn", "closure", "hook", "steps", "await", "index", "field", "deep-field", "best", "score", "size", "len", "at", "divide", "sure", "stop",
     "index-name", "divide-name", "lines-in-lambda",
     "total", "map-read", "map-len", "box-read", "apply", "spark-len", "value-field", "contains", "is-value", "empty",
-    "field-maybe", "map-get", "find", "match", "or-else", "is-nil", "result", "tried", "add-foe", "foes-len", "rise",
+    "field-maybe", "map-get", "find", "any", "count", "end", "least", "case-asked", "case-whole", "if-case-value", "found-both", "let-kept", "match", "or-else", "is-nil", "result", "tried", "add-foe", "foes-len", "rise",
     "grown", "grown-at", "tile", "mate", "rooms", "seen", "door-is", "member", "team", "again",
     "many-list", "named-values", "defaults", "many", "own-type", "grid", "called", "kept", "string-len", "parsed",
     "match-int", "if-let-value", "lamp-field", "lamp-mark", "dim", "bank-field", "bank-lots", "pay", "hit", "lot-field", "stats-field", "three-same",
@@ -1578,7 +1657,7 @@ class Side(Maker):
         """
         leaf arithmetic rest minus max field deep-field value-field len at index-name total three three-same grow shrink score size best or-else
         map-read map-len result apply same pick mate many many-list defaults named-values own-type rounded clamped string-len parsed match-int
-        if-let-value if match steps closure compare and-or not contains is-case is-value is-nil empty shown shown-two join map-get find pop
+        if-let-value if-case-value count any end least case-asked case-whole found-both if-case if-found leave-missing if match steps closure compare and-or not contains is-case is-value is-nil empty shown shown-two join map-get find pop
         field-maybe field-list written filter map copy case field-case field-enum case-one case-two make-value plus flip field-value make
         make-more copy-struct mark with var let let-list let-struct let-value let-case let-plain let-maybe let-string let-map let-apart print
         print-one set-field add-field set-list-field set-case set-plain set-value set-maybe push set-item set-map remove-map clear sort retain

@@ -161,7 +161,7 @@ fn begin_again(post: Post, mover: Mover) {
     let back = post.crew.filter(|one| {
         let (man, _) = one
         let seat = man_of(man.near)?.seat
-        arena.at.thing(man.id) != nil and (seat == nil or seat?.car == post.number)
+        arena.at.thing(man.id) != nil and (seat == nil or seat.car == post.number)
     })
 
     for (man, _) in back {
@@ -190,10 +190,10 @@ fn free_from(post: Post) -> number {
     for _ in 1..10 {
         let at = ground.on_road(x)
 
-        if arena.at.things().find(|mover| {
+        if not arena.at.things().any(|mover| {
             let car = car_of(mover.near) ?? return false
             car.number != post.number and (car.at.Position - at).Magnitude < APART
-        }) == nil {
+        }) {
             return x
         }
 

@@ -91,7 +91,7 @@ pub fn story(machine: Machine, shell: Shell, far: number, stages: [Stage]) -> st
                     Glanced | Stopped | Broke | Burst => "stayed inside"
                 }
 
-                outside = plates == 1 and how == .Burst
+                outside = plates == 1 and how is .Burst
 
                 if plates == 1 {
                     way = first

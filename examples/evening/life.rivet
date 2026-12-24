@@ -44,10 +44,7 @@ pub struct Life {
     turns: int = 0      -- how often he died or was given back
 
     fn dead(self) -> bool {
-        match self.hold {
-            Dead(_) => true
-            _ => false
-        }
+        self.hold is .Dead
     }
 
     -- A life its player can play, now or later.
@@ -66,7 +63,7 @@ pub struct Life {
     }
 
     fn wrote(self, id: string) -> bool {
-        self.history.find(|entry| entry.id == id) != nil
+        self.history.any(|entry| entry.id == id)
     }
 
     fn note(self, id: string, at: int, what: string) {
