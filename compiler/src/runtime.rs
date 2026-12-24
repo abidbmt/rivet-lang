@@ -6293,24 +6293,29 @@ function rivet_play.ask(p, r, reply, name, ...)
 		task.wait()
 	end
 end
--- What a client remote gives back, asked by a test: the player's side runs it once the call has come there.
+-- What a client remote gives back, asked by a test: the player's side runs it once the call has come there. Who comes
+-- again is another player with the same UserId, and their new side counts from 1.
 local rivet_told_all = {}
 function rivet_play.tell(r, told, name, sure, p, ...)
 	if rivet_told_all[told] == nil then
-		rivet_told_all[told] = { asked = {}, came = {} }
+		rivet_told_all[told] = {}
 		told.OnServerEvent:Connect(function(from, what, n, ok, value)
-			rivet_told_all[told].came[`{from.UserId} {what} {n}`] = { ok, value }
+			local theirs = rivet_told_all[told][from]
+			if theirs ~= nil then
+				theirs.came[`{what} {n}`] = { ok, value }
+			end
 		end)
 	end
-	local all = rivet_told_all[told]
-	local who = `{p.UserId} {name}`
-	local n = (all.asked[who] or 0) + 1
-	all.asked[who] = n
+	local theirs = rivet_told_all[told][p] or { asked = {}, came = {} }
+	rivet_told_all[told][p] = theirs
+	local n = (theirs.asked[name] or 0) + 1
+	theirs.asked[name] = n
 	r:FireClient(p, ...)
 	local started = os.clock()
 	while true do
-		local came = all.came[`{who} {n}`]
+		local came = theirs.came[`{name} {n}`]
 		if came ~= nil then
+			theirs.came[`{name} {n}`] = nil
 			if came[1] ~= true then
 				error(`{p.Name}'s side stopped in the remote \`{name}\``, 2)
 			elseif sure and came[2] == nil then
