@@ -1,0 +1,13 @@
+<roblox version="4">
+  <Item class="MaterialVariant" referent="RBX8">
+    <Properties>
+      <string name="Name">Straw</string>
+      <token name="BaseMaterial">1284</token>
+      <float name="StudsPerTile">5</float>
+      <token name="MaterialPattern">1</token>
+      <Content name="ColorMap"><url>rbxassetid://93891423577020</url></Content>
+      <Content name="NormalMap"><url>rbxassetid://122039490015812</url></Content>
+      <Content name="RoughnessMap"><url>rbxassetid://129857573687704</url></Content>
+    </Properties>
+  </Item>
+</roblox>

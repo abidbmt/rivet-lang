@@ -1,0 +1,13 @@
+<roblox version="4">
+  <Item class="MaterialVariant" referent="RBX4">
+    <Properties>
+      <string name="Name">Bark</string>
+      <token name="BaseMaterial">512</token>
+      <float name="StudsPerTile">5</float>
+      <token name="MaterialPattern">0</token>
+      <Content name="ColorMap"><url>rbxassetid://72613435823232</url></Content>
+      <Content name="NormalMap"><url>rbxassetid://131982469349347</url></Content>
+      <Content name="RoughnessMap"><url>rbxassetid://134469369546617</url></Content>
+    </Properties>
+  </Item>
+</roblox>
