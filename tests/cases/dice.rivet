@@ -1,0 +1,46 @@
+-- The stand-in server's `Random`: a seed of any size throws even dice, however long.
+
+fn hits(seed: int, shots: int) -> int {
+    let random = Random(seed)
+    var hits = 0
+
+    for _ in 1..shots {
+        if random.NextNumber() < 0.003 {
+            hits += 1
+        }
+    }
+
+    hits
+}
+
+test("60 of 20,000 shots hit, whatever the seed") {
+    for seed in [0, 1, 37, 298, 434, -1, 2147483647, 4294967296] {
+        let found = hits(seed, 20000)
+        expect(found > 30 and found < 95)
+    }
+}
+
+test("seeds side by side start far apart") {
+    var low = 0
+
+    for seed in 1..200 {
+        if Random(seed).NextInteger(1, 10) == 1 {
+            low += 1
+        }
+    }
+
+    expect(low > 5 and low < 40)
+}
+
+test("a die of six shows each side as often") {
+    let random = Random(5)
+    let sides = [0, 0, 0, 0, 0, 0]
+
+    for _ in 1..60000 {
+        sides[random.NextInteger(1, 6)] += 1
+    }
+
+    for count in sides {
+        expect(count > 9600 and count < 10400)
+    }
+}
