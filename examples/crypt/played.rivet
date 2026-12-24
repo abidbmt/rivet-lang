@@ -215,6 +215,36 @@ test("whatever is pressed, nobody is stuck") {
     expect((await mash(9000)).join("; ") == "")
 }
 
+-- A row of cuts at somebody a little to the side, with W held: how far in front of their back it ends, in metres.
+fn cuts_at(kind: string, aside: number) -> number {
+    let server = quiet()
+    let from = middle(34, 14)
+    let man = put(server, "Friend", 1, from)
+    let foe = put(server, kind, 2, from + Vector3(aside, 0, -0.9) * METRE)
+    foe.near.fight.health = 10000
+    server.turn()
+    man.hands.fight.there = true
+    man.hands.fight.walk = Vector2(0, 1)
+
+    for i in 1..150 {
+        if i % 25 == 1 {
+            man.hands.fight.cut.press()
+        }
+
+        server.turn()
+    }
+
+    (man.near.at.Z - foe.near.at.Z) / METRE
+}
+
+test("a row of cuts ends in front of whoever it is meant for, never behind their back") {
+    for kind in ["Skeleton", "Shield-bearer", "Brute"] {
+        for aside in [0.0, 0.1, 0.2] {
+            expect(cuts_at(kind, aside) > 0.5)
+        }
+    }
+}
+
 -- Nobody but the players, and nothing of the visit goes on.
 fn clear() {
     arena.before = |_| minds.think()
@@ -226,6 +256,69 @@ fn clear() {
     while companions.len() > 0 {
         arena.remove(companions.pop()!.man)
     }
+}
+
+-- Somebody who only does what the test asks of their hands.
+fn puppet(kind: string, at: Vector3, yaw: number) -> Fighter {
+    let man = foe(kind, 1, 1).man
+    man.near.at = at
+    man.near.yaw = yaw
+    man.hands.fight.there = true
+    man.hands.fight.yaw = yaw
+    man
+}
+
+test("nobody who walks into a player moves them, and a blow does, the way it came") {
+    clear()
+    let ana = await join("Ana")
+    let man = arena.of(ana)[1]
+    man.kept().home = middle(34, 14)
+
+    for kind in ["Skeleton", "Shield-bearer", "Brute"] {
+        clear()
+        arena.before = nil
+        start(man)
+        await task.wait(0.5)
+        let from = man.near.at
+        let by = puppet(kind, from + Vector3(0.1, 0, -2) * METRE, math.pi)
+        by.hands.fight.walk = Vector2(0, 1)
+        await task.wait(2)
+        expect((man.near.at - from).Magnitude < 0.01 * METRE)
+
+        -- They stand as near as they get, and strike.
+        by.hands.fight.walk = Vector2.zero
+        by.hands.fight.cut.press()
+        await task.wait(2)
+        let gone = (man.near.at - from) / METRE
+        print("GONE {kind} {gone}")
+        expect(gone.Z > 0.1 and gone.Z < 0.5)
+        expect(math.abs(gone.X) < 0.1)
+    }
+
+    clear()
+}
+
+test("a player gets out of a corner with five round them") {
+    clear()
+    let ana = await join("Ana")
+    let man = arena.of(ana)[1]
+    let from = middle(2, 36)
+    man.kept().home = from
+    arena.before = nil
+    start(man)
+
+    for i in 1..5 {
+        let turn = (i - 1) / 4 * math.pi / 2
+        let _ = puppet(if i == 3 { "Brute" } else { "Skeleton" }, from + Vector3(math.sin(turn), 0, -math.cos(turn)) * (1.3 * METRE), 0)
+    }
+
+    await task.wait(0.5)
+    hold(ana, .W)
+    await task.wait(4)
+    release(ana, .W)
+    print("CORNER {(man.near.at - from) / METRE}")
+    expect((man.near.at - from).Magnitude > 2.5 * METRE)
+    clear()
 }
 
 -- How many of the enemies are after somebody.
