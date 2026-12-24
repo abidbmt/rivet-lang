@@ -72,7 +72,7 @@ pub fn between(from: number, to: number) -> number {
 fn crank(turret: Turret, man: Man, hands: Hands, car: Car) {
     let body = man.body
     let able = car.able.aim
-    let taken = car.motion.spin * (DT * (1 - if able < 1 { 0 } else { turret.steadied }))
+    let taken = car.motion.spin * (DT * (1 - turret.steadied * car.able.power))
 
     if taken.Magnitude > 1e-6 {
         aim(body, CFrame.fromAxisAngle(taken.Unit, taken.Magnitude) * way_of(body.yaw, body.pitch))
@@ -124,10 +124,10 @@ fn loading(turret: Turret, car: Car, at: Now) -> int {
 
     let helped = loader != nil and at.things().any(|other| {
         let its = man_of(other.near) ?? return false
-        its.seat == Seat(car: car.number, place: loader) and not its.out
+        its.seat == Seat(car: car.number, place: loader) and not its.out and its.does == nil
     })
 
-    math.round((if helped { turret.loads } else { turret.alone }) / math.max(car.able.shoot, 0.25) * RATE)
+    math.round((if helped { turret.loads } else { turret.alone }) / math.max(car.able.shoot * if helped { car.able.loads } else { 1 }, 0.25) * RATE)
 }
 
 fn shoot(mover: Mover, man: Man, car: Car, turret: Turret, at: Now) {

@@ -38,3 +38,12 @@ pub client input struct Keys {
     @keys(.MouseRightButton, .ButtonR3, touch: "Sight")
     sight: bool
 }
+
+-- For what the crew does with their hands after a hit. A gamepad's driver steers with the same buttons: he has none free.
+pub client input struct Aid {
+    @keys(.H, .DPadLeft, touch: "Help")
+    help: bool
+
+    @keys(.G, .DPadRight, touch: nil)
+    other: bool
+}

@@ -240,9 +240,38 @@ pub server remote fn in_or_out(player: Player) {
     change(led_by(player) ?? return)
 }
 
+-- A player whose man is down goes on as the program's man in another seat, and the program lies there instead.
+fn become(who: Mover, place: int) {
+    let man = man_of(who.near) ?? return
+    let (mover, car) = numbered(man.seat?.car ?? return) ?? return
+    let other = sits_in(mover, place) ?? return
+    let its = man_of(other.near) ?? return
+
+    if other.player != nil or its.out or car.lost {
+        return
+    }
+
+    who.near.what = .Man(its)
+    other.near.what = .Man(man)
+    other.kept().wants = nil
+
+    for (one, seat) in [(who, its.seat), (other, man.seat)] {
+        if seat != nil and car.model.table().places[seat.place].job == .Driver {
+            arena.lead(mover, one.player)
+        }
+    }
+}
+
 @limit(per_second: 3)
 pub server remote fn take_seat(player: Player, place: int) {
     let who = led_by(player) ?? return
-    let seat = man_of(who.near)?.seat ?? return
+    let man = man_of(who.near) ?? return
+    let seat = man.seat ?? return
+
+    if man.out and place >= 1 and place <= 5 {
+        become(who, place)
+        return
+    }
+
     sit(who, seat.car, place)
 }

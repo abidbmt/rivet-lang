@@ -6,8 +6,10 @@ use things.{Car, Hands}
 -- One step of a car, the same on the server and on every screen: what its shells have left it, and the driver's hands.
 pub fn roll(ground: Valley, car: Car, hands: Hands, others: [CarOther] = [], tick: int = 0) {
     car.motion.pull = car.able.drive
-    car.motion.steers = car.able.steers
-    drive(car.motion, car.model.table().chassis, Pedals(gas: hands.gas, steer: hands.steer, brake: hands.brake), ground, others: others, tick: tick)
+    car.motion.steers = car.able.steers or car.lost
+    let steer = math.clamp(hands.steer + car.able.pulls, -1, 1)
+    let pedals = if car.lost { Pedals(brake: true) } else { Pedals(gas: hands.gas, steer: steer, brake: hands.brake) }
+    drive(car.motion, car.model.table().chassis, pedals, ground, others: others, tick: tick)
 }
 
 pub fn met(car: Car, tick: int) -> CarOther {

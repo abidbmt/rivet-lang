@@ -1,0 +1,172 @@
+use chance.{bell}
+use heron.{HERON}
+use hit.{Machine, hit, machine}
+use rounds.{EXPLOSIVE, SOLID}
+use shells.{Shell, speed_at}
+use story.{able, rolls, story}
+use truck.{TRUCK}
+use vehicle.{Vehicle}
+use wear.{ails, wear}
+
+-- A thousand hits on each vehicle, from every side and from 100 to 800 metres: how many end it at once, how many leave it a
+-- second minute, and how many do nothing. Nobody in it helps, and the engine works at six tenths of its power.
+
+enum Comes {
+    -- Its powder blew, or it will never drive again, within ten seconds. A driver who is down isn't that: another takes the
+    -- wheel.
+    Ended
+
+    -- It goes on, and something gets worse: it is lost within five minutes, stops, or a man of its crew falls.
+    Worse
+
+    -- And that is all within five minutes: something works less well.
+    Marked
+    Nothing
+
+    fn says(self) -> string {
+        match self {
+            Ended => "ended within 10 s"
+            Worse => "a second minute"
+            Marked => "goes on, worse for it"
+            Nothing => "nothing"
+        }
+    }
+}
+
+struct Tally {
+    shots: int = 0
+    count: [int] = []
+    told: [string] = []
+
+    -- Of the thousand: whose shell went into it, that burned, whose powder went.
+    into: int = 0
+    burned: int = 0
+    blew: int = 0
+
+    -- Men down at once and within five minutes, and those who died.
+    down: int = 0
+    later: int = 0
+    dead: int = 0
+}
+
+fn goes(machine: Machine) -> bool {
+    let (left, _) = rolls(machine)
+    left > 0
+}
+
+fn fallen(machine: Machine) -> int {
+    var men = 0
+
+    for (_, man) in machine.men {
+        men += if man.down() { 1 } else { 0 }
+    }
+
+    men
+}
+
+-- Gives whether it burned meanwhile.
+fn after(machine: Machine, seconds: int, luck: Random) -> bool {
+    var burned = false
+
+    for _ in 1..seconds * 2 {
+        if ails(machine) {
+            wear(machine, if goes(machine) { 0.6 } else { 0 }, 70, 0.5, luck)
+        }
+
+        for (_, man) in machine.men {
+            man.bleed(0.5)
+        }
+
+        burned = burned or machine.fire > 0
+    }
+
+    burned
+}
+
+fn hurt(machine: Machine) -> bool {
+    for (_, man) in machine.men {
+        if man.hurt() {
+            return true
+        }
+    }
+
+    for part in machine.holes {
+        if part > 0 {
+            return true
+        }
+    }
+
+    let can = able(machine)
+    math.min(can.drive, can.shoot, can.aim, can.loads, can.sees, can.power) < 1
+}
+
+fn tally(vehicle: Vehicle, shell: Shell) -> Tally {
+    let luck = Random(85)
+    let made = Tally(count: Comes.cases.map(|_| 0), told: Comes.cases.map(|_| ""))
+    var hits = 0
+
+    while hits < 1000 {
+        made.shots += 1
+        let far = luck.NextNumber(100, 800)
+        let round = luck.NextNumber(0, 2 * math.pi)
+        let from = Vector3(math.sin(round) * 25, 1.6, math.cos(round) * 25)
+        let side = Vector3(math.cos(round), 0, -math.sin(round))
+        let to = Vector3(0, 1.1, 0) + side * (bell(luck) * 0.9) + Vector3(0, bell(luck) * 0.5, 0)
+        let one = machine(vehicle)
+        let stages = hit(one, shell, from, (to - from).Unit * speed_at(shell, far), made.shots, sway: 0.03)
+
+        if stages.len() == 0 {
+            continue
+        }
+
+        hits += 1
+        let said = story(one, shell, far, stages)
+        let marks = hurt(one)
+        let down = fallen(one)
+        let burned = after(one, 10, luck)
+        let ended = one.lost or not goes(one)
+        let went = one.powder == 1
+        let burned = after(one, 290, luck) or burned
+        let worse = one.lost or not goes(one) or fallen(one) > down
+        let comes: Comes = if ended { .Ended } else if worse { .Worse } else if marks { .Marked } else { .Nothing }
+
+        for (i, other) in Comes.cases.enumerate() {
+            if other == comes {
+                made.count[i] += 1
+                made.told[i] = said
+            }
+        }
+
+        made.into += if stages.any(|stage| if let Met(_, _, _, how) = stage.event { how is .Through } else { false }) { 1 } else { 0 }
+        made.burned += if burned { 1 } else { 0 }
+        made.blew += if went or one.powder == 1 { 1 } else { 0 }
+        made.down += down
+        made.later += fallen(one)
+        made.dead += count_dead(one)
+    }
+
+    made
+}
+
+fn count_dead(machine: Machine) -> int {
+    var men = 0
+
+    for (_, man) in machine.men {
+        men += if man.dead() { 1 } else { 0 }
+    }
+
+    men
+}
+
+test("a thousand hits on each vehicle, and what comes of them") {
+    for vehicle in [HERON, TRUCK] {
+        for shell in [SOLID, EXPLOSIVE] {
+            let found = tally(vehicle, shell)
+            print("{vehicle.name}, {shell.name}: 1000 hits of {found.shots}, {found.into} went in, {found.burned} burned, {found.blew} blew up; for each 100 hits {found.down / 10} men down at once, {found.later / 10} after 5 minutes, {found.dead / 10} of them dead")
+
+            for (i, comes) in Comes.cases.enumerate() {
+                print("  {found.count[i] / 10} of 100: {comes.says()}. {found.told[i]}")
+            }
+        }
+    }
+}

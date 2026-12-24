@@ -29,7 +29,6 @@ client var dark = 0.0
 -- How thick the black round the sight is, in pixels, 0 without one.
 client var tube = 0.0
 client var broken = ""
-client var hit_at = 0.0
 
 -- The first moments, while the valley is built, are dark.
 client let began = os.clock()
@@ -173,8 +172,7 @@ pub client fn tell() {
             in_sight(camera, found.vehicle.turret ?? return, man.gun)
         }
 
-        hit_at = if man.out { hit_at } else { os.clock() }
-        line = if found.car.lost { "" } else if man.out { "You were hit. You come round in {math.max(math.ceil(12 - os.clock() + hit_at), 0)} s" } else { reads(found, place) }
+        line = if found.car.lost { "" } else if man.out { "You are down.     1, 2, 3: go on as another of the crew" } else { reads(found, place) }
         crew = seats(found, place)
     } else {
         line = near_by()

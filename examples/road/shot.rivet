@@ -1,6 +1,7 @@
 use rivet.car.{CarMotion}
 use rivet.act.{RATE}
 use aboard.{aboard, mine}
+use aid.{stores_of}
 use arena.{arena, screen}
 use battle.{falls, machine_of, mend}
 use crew.{muzzle, way_of}
@@ -192,7 +193,8 @@ test("who jumped out of a burning car comes back to its next one, and the driver
     await task.wait(1)
     let number = man_led_by(ana)!.seat!.car
     let (_, car) = numbered(number)!
-    machine_of(car).burning = true
+    stores_of(number).bottle = 0
+    machine_of(car).fire = 0.4
     await task.wait(1)
     get_out(led_by(ben)!)
     expect(car_now(number).burning and man_led_by(ben)!.seat == nil)

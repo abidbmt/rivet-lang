@@ -1,0 +1,118 @@
+-- What a man has taken and where, how he bleeds, and what he can still do. Nothing heals by itself.
+
+-- Kilojoules, as a rifle's bullet has 1.7: what makes a wound, what makes a grave one, and what nobody survives.
+pub let LIGHT = 0.08
+pub let GRAVE = 0.4
+let DEADLY = 5
+
+let WORST = 3            -- times a grave wound, that none bleeds faster than
+let FAINTS = 0.5         -- of his blood, under which he knows nothing
+
+pub enum Limb {
+    Head
+    Chest
+    Arms
+    Legs
+
+    -- Seconds until a grave wound has cost him all his blood. An artery takes 3 to 5 minutes, the worst ones 1 to 2
+    -- (README.md, "Whose numbers").
+    fn empties(self) -> number {
+        match self {
+            Head => 400
+            Chest => 200
+            Arms => 300
+            Legs => 240
+        }
+    }
+}
+
+pub struct Wounds {
+    -- Kilojoules.
+    @sent(nearest: 1 / 64)
+    head: number = 0
+
+    @sent(nearest: 1 / 64)
+    chest: number = 0
+
+    @sent(nearest: 1 / 64)
+    arms: number = 0
+
+    @sent(nearest: 1 / 64)
+    legs: number = 0
+
+    -- How much blood he has, and how much of it he loses each second, until somebody has bandaged him.
+    @sent(nearest: 1 / 64)
+    blood: number = 1
+
+    @sent(nearest: 1 / 4096)
+    bleeds: number = 0
+
+    fn take(self, limb: Limb, energy: number) {
+        match limb {
+            Head => self.head += energy
+            Chest => self.chest += energy
+            Arms => self.arms += energy
+            Legs => self.legs += energy
+        }
+
+        if energy >= DEADLY {
+            self.blood = 0
+        } else if energy >= LIGHT {
+            self.bleeds += math.min(energy / GRAVE, WORST) / limb.empties()
+        }
+    }
+
+    -- `dt` seconds later.
+    fn bleed(self, dt: number) {
+        self.blood = math.max(self.blood - self.bleeds * dt, 0)
+    }
+
+    fn bandage(self) {
+        self.bleeds = 0
+    }
+
+    fn dead(self) -> bool {
+        self.blood <= 0
+    }
+
+    -- He knows nothing.
+    fn down(self) -> bool {
+        self.blood < FAINTS or self.head >= GRAVE or self.chest >= GRAVE * WORST
+    }
+
+    fn hurt(self) -> bool {
+        self.blood < 1 or math.max(self.head, self.chest, self.arms, self.legs) >= LIGHT
+    }
+
+    -- How well he still does what takes hands, and what takes feet: 0 for one who is down.
+    fn hands(self) -> number {
+        if self.down() { 0 } else { left_of(self.arms) * left_of(self.chest) * self.strong() }
+    }
+
+    fn feet(self) -> number {
+        if self.down() { 0 } else { left_of(self.legs) * left_of(self.chest) * self.strong() }
+    }
+
+    fn strong(self) -> number {
+        math.clamp(self.blood * 1.5, 0.4, 1)
+    }
+
+    -- The limb that is worst.
+    fn worst(self) -> Limb {
+        let most = math.max(self.head, self.chest, self.arms, self.legs)
+
+        if self.head == most {
+            .Head
+        } else if self.chest == most {
+            .Chest
+        } else if self.arms == most {
+            .Arms
+        } else {
+            .Legs
+        }
+    }
+}
+
+fn left_of(taken: number) -> number {
+    if taken < LIGHT { 1 } else if taken < GRAVE { 0.75 } else { 0.4 }
+}

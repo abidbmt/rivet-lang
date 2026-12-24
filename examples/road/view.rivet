@@ -2,7 +2,7 @@ use aboard.{eye, mine}
 use arena.{PUTS_BACK, me, screen}
 use crew.{angles, between, muzzle}
 use ground.{my_ground}
-use keys.{Keys}
+use keys.{Aid, Keys}
 use numbers.{METRE}
 use pointing.{point_at}
 use rays.{meets}
@@ -278,6 +278,7 @@ client {
         let (turn, lift) = if aimed() == nil { (gaze.yaw, gaze.pitch) } else { points }
         hands.turn = turn
         hands.lift = lift
+        hands.help = Aid.help.GetState()
         turn_wheel(hands)
 
         if let play = played {

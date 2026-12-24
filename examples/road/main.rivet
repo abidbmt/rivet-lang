@@ -1,3 +1,4 @@
+use ailing.{draw_ails}
 use arena.{arena, screen}
 use drawn.{draw_all}
 use ground.{my_ground}
@@ -67,6 +68,7 @@ client {
         look(dt)
         draw_picture(dt)
         tell()
+        draw_ails()
     }
 
     screen.heard = see

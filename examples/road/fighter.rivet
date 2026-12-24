@@ -2,10 +2,11 @@ use rivet.act.{RATE}
 use chance.{bell}
 use crew.{angles, muzzle}
 use ground.{ground}
+use mates.{needs_hands}
 use pilot.{Driver, drive_to, stand}
 use pointing.{show_crew}
 use rays.{meets}
-use seats.{numbered, others, sits_in}
+use seats.{crew_of, numbered, others, sits_in}
 use shells.{Shell, laid}
 use things.{Car, Hands, Man, Mover, Side, man_of}
 use umpire.{give_up}
@@ -40,6 +41,9 @@ pub enum Plan {
 
     -- To another place on the road: after some shots from here, or where a player showed him.
     Moves
+
+    -- Home, where the car is mended: it leaks, or one of them is down.
+    Limps
 }
 
 pub struct Fighter {
@@ -279,6 +283,10 @@ fn steer(fighter: Fighter, car: Car, hands: Hands, tick: int) {
     let driver = fighter.driver
     let fights = fighter.sure == 1 and fighter.seen
 
+    if worn(car) {
+        fighter.plan = .Limps
+    }
+
     match fighter.plan {
         Drives => {
             if fights {
@@ -311,6 +319,18 @@ fn steer(fighter: Fighter, car: Car, hands: Hands, tick: int) {
                 fighter.waits = tick + 10 * RATE
             }
         }
+        Limps => {
+            if math.abs(driver.home - x) < 6 {
+                stand(driver, hands)
+
+                if not worn(car) {
+                    fighter.plan = .Watches
+                    fighter.waits = tick + 10 * RATE
+                }
+            } else {
+                drive_to(driver, car, hands, driver.home, fastest: 9, backs: math.abs(driver.home - x) < 60)
+            }
+        }
         Moves => {
             drive_to(driver, car, hands, fighter.moves_to, fastest: 9, backs: math.abs(fighter.moves_to - x) < 60)
 
@@ -321,6 +341,18 @@ fn steer(fighter: Fighter, car: Car, hands: Hands, tick: int) {
             }
         }
     }
+}
+
+-- Whether it is time to go home with it.
+fn worn(car: Car) -> bool {
+    let harm = car.harm
+
+    let down = crew_of(car.number).any(|one| {
+        let (man, _) = one
+        man_of(man.near)?.out == true
+    })
+
+    down or math.min(harm.water, harm.oil, harm.fuel) < 0.9 or harm.heat > 0.1 or car.able.aim < 0.5 or car.able.shoot < 0.5
 }
 
 -- One step of the programs in one car. A player's seats are left to them.
@@ -364,7 +396,7 @@ pub fn fight(fighter: Fighter, tick: int) {
         give_up(fighter.number)
     }
 
-    if fighter.stays or car.burning {
+    if fighter.stays or car.burning or needs_hands(car) and fighter.sure == 0 and car.motion.speed.Magnitude < 0.5 {
         stand(fighter.driver, mover.hands)
     } else {
         steer(fighter, car, mover.hands, tick)
