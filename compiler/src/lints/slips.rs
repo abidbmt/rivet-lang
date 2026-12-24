@@ -7,6 +7,7 @@ use std::collections::{BTreeSet, HashSet};
 
 use super::Linter;
 use crate::lints::Lint;
+use crate::names::Sym;
 use crate::source::Span;
 use crate::syntax::tree::{
     BinOp as TBinOp, Block as TBlock, Cond, DeclKind, Else, ExprId, ExprKind, PrefixOp, StmtId,
@@ -35,6 +36,7 @@ impl<'a> Linter<'a> {
     /// Those read from the syntax tree.
     pub(super) fn slips_written(&mut self) {
         self.top_loops();
+        self.shared_keys();
         let p = self.p;
         let made: HashSet<(u32, u32)> = (p.exprs.iter())
             .filter(|x| matches!(x.kind, TExprKind::NewInstance(..)))
@@ -773,6 +775,43 @@ impl<'a> Linter<'a> {
                 "a player with no character is sent only what is near the world's middle, not the rest of what the server makes".into(),
                 "set the player's `ReplicationFocus` to a part near what they see, or make the scenery on each client",
             );
+        }
+    }
+
+    /// Two actions of one `input struct` with the same key: one press does
+    /// both. A headset's `vr:` isn't read, since what it stands for is told
+    /// by hand.
+    fn shared_keys(&mut self) {
+        for def in &self.p.inputs {
+            let fields = &self.p.structs[def.sid as usize].fields;
+            let mut of: Vec<(&str, &str)> = Vec::new();
+            for action in &def.actions {
+                let mut keys: Vec<&str> = action
+                    .keys
+                    .iter()
+                    .flat_map(|k| k.parts().into_iter().map(|(key, _)| key))
+                    .collect();
+                keys.sort_unstable();
+                keys.dedup();
+                for key in keys {
+                    let Some(&(_, first)) = of.iter().find(|(k, _)| *k == key) else {
+                        of.push((key, &action.name));
+                        continue;
+                    };
+                    let at = fields.iter().position(|f| f.0 == action.name);
+                    let at = at.and_then(|i| {
+                        let field = Sym::Field(def.sid, i as u32);
+                        let mut defs = self.names.defs.iter();
+                        defs.find(|(_, s)| *s == field).map(|(at, _)| *at)
+                    });
+                    self.warn(
+                        Lint::SharedKey,
+                        at.unwrap_or_default(),
+                        format!("`.{key}` does both `{first}` and `{}`: one press does the two at once", action.name),
+                        "give one of them another key; two that are never wanted at once, a driver's and a gunner's, each go in an `input struct` of their own",
+                    );
+                }
+            }
         }
     }
 }

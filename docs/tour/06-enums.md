@@ -113,13 +113,13 @@ main.rivet:8:5: error[match]: this `match` misses `Staff`
    help: add `Staff => ...`, or `_ => ...` for the rest
 ```
 
-An arm can test more with `if`, join cases with `|`, and skip a value with `_`. Arms are tried in order:
+An arm can test more with `if`, join cases with `|`, and skip a value with `_`. A case whose values the arm doesn't read is its name alone, `Stunned`. Arms are tried in order:
 
 ```rivet
 fn urgent(goal: Goal) -> bool {
     match goal {
         Hitting(_, next_swing) if next_swing < 1 => true
-        Hitting(_, _) | Stunned(_) => false
+        Hitting | Stunned => false
         Walking => false
     }
 }
@@ -136,6 +136,8 @@ print(urgent(goal))
 ```
 
 `match` works on ints and strings too, where `_` takes the rest.
+
+On an enum, name the cases and leave `_` out: with a `_`, a case added later goes there without a word, as it does to the `else` of `if tool == .Bow { ... } else { ... }`. `rivet uses Tool` lists each place that would take a new case so.
 
 ## Methods
 

@@ -1,6 +1,7 @@
 use arena.{screen}
 use fighter.{Fighter, Near, kind_of}
 use numbers.{OPEN_NEAR, RAISE_NEAR}
+use rivet.effect.{flinch}
 use rivet.window.{fit, room}
 use visit.{chest_at, finds, last_found, visit}
 
@@ -14,6 +15,11 @@ client var shield = 1.0
 client var first = -1.0
 client var second = -1.0
 client var prompt = ""
+
+-- How fresh the blow is that they took, from 1 to nothing, and the way it came from as the camera sees it: to the right
+-- and up the screen.
+client var hurt = 0.0
+client var from = Vector2.zero
 
 -- What fell to them last, for a few seconds.
 client var found = ""
@@ -51,9 +57,20 @@ client fn prompt_for(me: Fighter, friends: [Fighter]) -> string {
     ""
 }
 
+-- The player was struck from there.
+pub client fn struck_from(at: Vector3) {
+    let me = screen.own() ?? return
+    let camera = workspace.CurrentCamera ?? return
+    let off = camera.CFrame.VectorToObjectSpace(at - me.near.at)
+    let flat = Vector2(off.X, -off.Z)
+    from = if flat.Magnitude > 0.1 { flat.Unit } else { Vector2.zero }
+}
+
 pub client fn draw_hud() {
     let me = screen.own() ?? return
     health = share(me.near)
+    let fresh = flinch(me.id, 5)
+    hurt = if fresh > 0.03 { fresh } else { 0 }
     shield = me.own().shield / kind_of(me.near).shield
     let friends = screen.things().filter(|man| man.near.side == me.near.side and man.id != me.id)
     first = if friends.len() > 0 { share(friends[1].near) } else { -1 }
@@ -99,6 +116,33 @@ client fn bar(share: number, down: number, long: number, color: Color3) -> Frame
             BackgroundColor3: color,
             BorderSizePixel: 0,
         )
+    }
+}
+
+-- An edge of the screen that goes red when the player is struck, most on the side the blow came from.
+client fn edge(side: Vector2, turn: number) -> Frame {
+    let red = hurt * (0.2 + 0.55 * math.max(from.Dot(side), 0))
+
+    Frame(
+        AnchorPoint: Vector2((side.X + 1) / 2, (1 - side.Y) / 2),
+        Position: UDim2((side.X + 1) / 2, 0, (1 - side.Y) / 2, 0),
+        Size: if side.X != 0 { UDim2(0.22, 0, 1, 0) } else { UDim2(1, 0, 0.24, 0) },
+        BackgroundColor3: Color3.fromRGB(170, 12, 8),
+        BackgroundTransparency: 1 - red,
+        BorderSizePixel: 0,
+        Visible: hurt > 0,
+    ) {
+        UIGradient(Rotation: turn, Transparency: NumberSequence.new(0, 1))
+    }
+}
+
+-- Below everything else, and to the very edges of the screen.
+client fn wound() -> ScreenGui {
+    ScreenGui(Name: "Wound", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: -1) {
+        edge(Vector2(-1, 0), 0)
+        edge(Vector2(0, 1), 90)
+        edge(Vector2(1, 0), 180)
+        edge(Vector2(0, -1), 270)
     }
 }
 
@@ -153,13 +197,20 @@ client fn hud() -> ScreenGui {
 client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
+    wound().Parent = gui
     hud().Parent = gui
 }
 
 story("a friend is down beside you") {
     first = 0
     second = 0.6
-    prompt = "Hold E to raise them: 40 of 100"
-    found = "You found: Whetted edge. C shows what it does"
+    prompt = "Hold {pressed("E", "X", "Help")} to raise them: 40 of 100"
+    found = "You found: Whetted edge. {pressed("C", "Y", "Things")} shows what it does"
     hud()
+}
+
+story("a blow from the left") {
+    hurt = 1
+    from = Vector2(-1, 0)
+    wound()
 }

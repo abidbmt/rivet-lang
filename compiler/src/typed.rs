@@ -1539,6 +1539,24 @@ pub struct Export {
 }
 
 impl Program {
+    /// Whether a save can hold the enum's cases: a field of a kept struct holds
+    /// it, at any depth.
+    pub fn saves_enum(&self, e: EnumId) -> bool {
+        fn holds(p: &Program, t: TypeId, e: EnumId) -> bool {
+            match p.types.get(t) {
+                Ty::OwnEnum(x, _) => *x == e,
+                Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => holds(p, *t, e),
+                Ty::Map(k, v) => holds(p, *k, e) || holds(p, *v, e),
+                _ => false,
+            }
+        }
+        let kept = self.kept();
+        self.structs
+            .iter()
+            .enumerate()
+            .any(|(i, s)| kept[i] && s.fields.iter().any(|(_, t, _)| holds(self, *t, e)))
+    }
+
     /// The keys of an input struct's actions.
     pub fn asset(&self, sid: StructId) -> &AssetDef {
         self.assets.iter().find(|d| d.sid == sid).unwrap()

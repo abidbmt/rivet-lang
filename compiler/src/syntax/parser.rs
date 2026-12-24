@@ -591,7 +591,6 @@ impl Parser<'_> {
             .find(|(_, t)| t == self.peek())
             .map(|(w, _)| *w)?;
         let other = match word {
-            "on" => "is_on",
             "type" => "kind",
             "match" => "game",
             _ => "",
@@ -600,7 +599,9 @@ impl Parser<'_> {
             self.span(),
             format!("`{word}` is a word of Rivet's own, so nothing else can be named it"),
         );
-        Some(if other.is_empty() {
+        Some(if word == "on" {
+            d.help("choose another name, such as `is_on`, or `how_many` for a count")
+        } else if other.is_empty() {
             d.help("choose another name")
         } else {
             d.help(format!("choose another name, such as `{other}`"))
