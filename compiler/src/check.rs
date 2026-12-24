@@ -2035,8 +2035,9 @@ impl<'a> Checker<'a> {
             {
                 let need = self.name_of(want);
                 d = d.help(format!(
-                    "it may be another kind of {}: check with `as? {need}`, as in `x as? {need} ?? return`",
-                    self.name_of(inner)
+                    "it may be another kind of {}: check with `as? {need}`, as in `{}`",
+                    self.name_of(inner),
+                    self.sure_of(&format!("x as? {need}"))
                 ));
             }
             self.diags.push(d);
@@ -4546,9 +4547,10 @@ impl<'a> Checker<'a> {
                 ),
             );
             let d = if matches!(self.p.types.get(ty), Ty::Optional(_)) {
-                d.help(
-                    "it may be nil: name it first, as in `let body = player.Character ?? return`",
-                )
+                d.help(format!(
+                    "it may be nil: name it first, as in `let body = {}`",
+                    self.sure_of("player.Character")
+                ))
             } else {
                 d
             };
@@ -10621,7 +10623,10 @@ impl<'a> Checker<'a> {
             let at = self.p.expr(o).span;
             let d = Diagnostic::new(at, msg);
             let d = if matches!(self.p.types.get(ty), Ty::Optional(_)) {
-                d.help("it may be nil: name it first, as in `let arena = x ?? return`")
+                d.help(format!(
+                    "it may be nil: name it first, as in `let arena = {}`",
+                    self.sure_of("x")
+                ))
             } else {
                 self.until_event(d, u.owner, ty)
             };
@@ -14738,7 +14743,10 @@ impl<'a> Checker<'a> {
                 let at = self.p.expr(w).span;
                 let d = Diagnostic::new(at, msg);
                 let d = if matches!(self.p.types.get(ty), Ty::Optional(_)) {
-                    d.help("it may be nil: name it first, as in `let arena = x ?? return`")
+                    d.help(format!(
+                        "it may be nil: name it first, as in `let arena = {}`",
+                        self.sure_of("x")
+                    ))
                 } else {
                     d
                 };
@@ -16884,12 +16892,15 @@ impl<'a> Checker<'a> {
             };
             let before = self.diags.len();
             out.push(self.expr_to(a.value, want));
+            let sure = self.sure_of("body as? Model");
             if path.ends_with("GetPlayerFromCharacter")
                 && let [d] = &mut self.diags[before..]
                 && d.message
                     .starts_with("expected Model, and this is Instance")
             {
-                d.help = Some("`on part.entered |player| { ... }` gives the player who steps on a part, with nothing to look up; elsewhere check first, `body as? Model ?? return`".to_string());
+                d.help = Some(format!(
+                    "`on part.entered |player| {{ ... }}` gives the player who steps on a part, with nothing to look up; elsewhere check first, `{sure}`"
+                ));
             }
         }
         let ret = self.p.types.from_api_in(&sig.ret, env);

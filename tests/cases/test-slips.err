@@ -1,0 +1,40 @@
+test-slips.rivet:3:48: error[no-member]: Instance has no `Text`
+  3 |     label.FindFirstChildWhichIsA("TextLabel")!.Text
+    |                                                ^^^^
+   help: the call gives a plain Instance: say which kind it is, `let text_label = label.FindFirstChildWhichIsA("TextLabel") as? TextLabel ?? return ""`
+test-slips.rivet:8:17: error[no-member]: Instance has no `Text`
+  8 |     print(shown.Text)
+    |                 ^^^^
+   help: the call gives a plain Instance: say which kind it is, `let shown = label.FindFirstChildWhichIsA("TextLabel") as? TextLabel ?? return`
+test-slips.rivet:19:16: error[no-member]: Instance has no `Text`
+  19 |     expect(one.Text == "a")
+     |                ^^^^
+    help: the call gives a plain Instance: say which kind it is, `let one = (frame.FindFirstChildWhichIsA("TextLabel") as? TextLabel)!`
+test-slips.rivet:21:12: error[maybe-nil]: `two` may be nil (Instance?), so it has no `Text`
+  21 |     expect(two.Text == "a")
+     |            ^^^
+    help: handle the nil where `two` is made: `let two = frame.FindFirstChildWhichIsA("TextLabel")!`
+test-slips.rivet:23:20: error[no-member]: Instance has no `Position`
+  23 |         print(part.Position)
+     |                    ^^^^^^^^
+    help: a `BasePart` has it, and not every Instance does: ask for the kind it is, `let part = part as? BasePart ?? continue`
+test-slips.rivet:26:11: error[maybe-nil]: `body` may be nil (Character?), so it has no `Name`
+  26 |     print(body.Name)
+     |           ^^^^
+    help: handle the nil where `body` is made: `let body = ana.Character!`
+test-slips.rivet:28:23: error[maybe-nil]: expected string, and this is string?
+  28 |     expect(string.len(found) == 1)
+     |                       ^^^^^
+    help: handle the nil where `found` is made: `let found = find("a")!`
+test-slips.rivet:31:11: error[maybe-nil]: `ana.Character` may be nil (Character?), so it has no `Humanoid`
+  31 |     print(ana.Character.Humanoid.Health)
+     |           ^^^^^^^^^^^^^
+    help: a test stops on a nil with `!`: `ana.Character!.Humanoid`
+test-slips.rivet:32:46: error[maybe-nil]: expected Model, and this is Instance?
+  32 |     let who = Players.GetPlayerFromCharacter(model)
+     |                                              ^^^^^
+    help: `on part.entered |player| { ... }` gives the player who steps on a part, with nothing to look up; elsewhere check first, `(body as? Model)!`
+test-slips.rivet:33:19: error[no-member]: whether an Instance is a `Part` is asked with `as?`, not `as`
+  33 |     let as_part = frame as Part
+     |                   ^^^^^^^^^^^^^
+    help: `let frame = (Frame() as? Part)!`

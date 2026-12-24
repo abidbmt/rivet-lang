@@ -1,0 +1,37 @@
+-- Which class an Instance is asked for: the one its call names; and in a test, `!` where a value may be nil, since a `return` would end it with nothing checked.
+fn words(label: Frame) -> string {
+    label.FindFirstChildWhichIsA("TextLabel")!.Text
+}
+
+fn words_later(label: Frame) {
+    let shown = label.FindFirstChildWhichIsA("TextLabel") ?? return
+    print(shown.Text)
+}
+
+fn find(name: string) -> string? {
+    if name == "a" { "b" } else { nil }
+}
+
+test("words") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    let frame = Frame()
+    let one = frame.FindFirstChildWhichIsA("TextLabel")!
+    expect(one.Text == "a")
+    let two = frame.FindFirstChildWhichIsA("TextLabel")
+    expect(two.Text == "a")
+    for part in workspace.GetDescendants() {
+        print(part.Position)
+    }
+    let body = ana.Character
+    print(body.Name)
+    let found = find("a")
+    expect(string.len(found) == 1)
+    print("{found}")
+    let model = frame.Parent
+    print(ana.Character.Humanoid.Health)
+    let who = Players.GetPlayerFromCharacter(model)
+    let as_part = frame as Part
+    if found != nil {
+        print("{found} is")
+    }
+}
