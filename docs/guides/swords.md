@@ -234,7 +234,7 @@ pub fn stand(man: Swordsman, at: Vector3) {
 }
 ```
 
-`Fighting` is what everybody is told of a fighter, `Guarding` what only their own player knows, and `FightHands` what their hands ask. `foes` is the whole rule of who strikes whom. All of these are asked several times a step, so they only look something up: a kit that is worked out, for somebody with rings on, is kept until what they wear changes.
+`Fighting` is what everybody is told of a fighter, `Guarding` what only their own player knows, and `FightHands` what their hands ask. `foes` is the whole rule of who strikes whom. All of these are asked several times a step, so they only look something up. When a kit has to be worked out, for somebody with rings on, give the fight `round: |near| ...` too: how wide a body is, without its kit. Everybody near asks that in each step, and in the crypt it was half of a step's time.
 
 A game with walls gives `free: |from, to| ...` too, how much of a straight way is free, 1 for all of it. Then a wall stops a blade and what is thrown. `fell: |man, by| ...` runs on the server when somebody falls.
 

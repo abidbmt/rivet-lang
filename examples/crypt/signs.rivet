@@ -1,8 +1,7 @@
 use arena.{screen}
-use blade.{blow_of}
-use fighter.{turned, yaw_to}
+use fighter.{fight, kind_of}
+use rivet.moves.{turn_from, yaw_to}
 use numbers.{SIGN_NEAR}
-use person.{shown_near}
 
 -- A mark at the edge of sight for each enemy who winds up where the player can't see them, on the side they
 -- come from.
@@ -38,15 +37,16 @@ pub client fn draw_signs() {
 
     for foe in screen.things() {
         let at = screen.place(foe)?.Position ?? continue
-        let near = shown_near(foe)
-        let (blow, _) = blow_of(near) ?? continue
-        let age = near.since.age()
+        let near = foe.near
+        let fighting = fight.drawn(screen, foe)
+        let move = kind_of(near).kit.move(fighting.move() ?? continue)
+        let age = fighting.since.age()
 
-        if used == MOST or near.side == me.near.side or age > blow.wind + blow.live or (at - me.near.at).Magnitude > SIGN_NEAR {
+        if used == MOST or near.side == me.near.side or age > move.winds + move.cuts or (at - me.near.at).Magnitude > SIGN_NEAR {
             continue
         }
 
-        if math.abs(turned(look, yaw_to(at - camera.CFrame.Position))) < math.rad(46) {
+        if math.abs(turn_from(look, yaw_to(at - camera.CFrame.Position))) < math.rad(46) {
             continue
         }
 
@@ -54,8 +54,8 @@ pub client fn draw_signs() {
         used += 1
         let mark = marks[used]
         mark.Visible = true
-        mark.Rotation = -math.deg(turned(look, yaw_to(at - me.near.at)))
-        mark.Size = UDim2(0, 560, 0, math.lerp(620, 520, math.min(age / blow.wind, 1)))
+        mark.Rotation = -math.deg(turn_from(look, yaw_to(at - me.near.at)))
+        mark.Size = UDim2(0, 560, 0, math.lerp(620, 520, math.min(age / move.winds, 1)))
     }
 
     for i in used + 1..MOST {

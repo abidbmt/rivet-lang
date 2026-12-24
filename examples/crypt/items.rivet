@@ -1,4 +1,6 @@
+use rivet.melee.{Paces}
 use kinds.{Kind}
+use rivet.moves.{Move}
 
 -- What can be carried out of the crypt. A new item is one entry of `ITEMS`: where it is worn, and which numbers it
 -- changes by how much.
@@ -93,15 +95,15 @@ pub fn sum_of(measure: Measure, base: number, worn: [Item]) -> Sum {
 -- What a number is for a fighter of a kind who wears nothing. For blows it is the first one's.
 pub fn base_of(kind: Kind, measure: Measure) -> number {
     match measure {
-        Harm => kind.blows[1].damage
-        Time => kind.blows[1].wind + kind.blows[1].live + kind.blows[1].recover
-        Reach => kind.arm + kind.blade
-        Health => kind.health
-        Mends => kind.mends
-        Shield => kind.shield
-        Gains => kind.gains
-        Parry => kind.parry
-        Pace => kind.run
+        Harm => kind.kit.row[1].harm
+        Time => kind.kit.row[1].winds + kind.kit.row[1].cuts + kind.kit.row[1].recovers
+        Reach => kind.kit.reach()
+        Health => kind.kit.health
+        Mends => kind.kit.mends
+        Shield => kind.kit.shield
+        Gains => kind.kit.gains
+        Parry => kind.kit.parry
+        Pace => kind.paces.run
     }
 }
 
@@ -110,23 +112,26 @@ pub fn base_of(kind: Kind, measure: Measure) -> number {
 pub fn dressed(kind: Kind, worn: [Item]) -> Kind {
     let of = |measure: Measure, base: number| sum_of(measure, base, worn).total
     let made = kind.copy()
-    made.health = of(.Health, kind.health)
-    made.mends = of(.Mends, kind.mends)
-    made.shield = of(.Shield, kind.shield)
-    made.gains = of(.Gains, kind.gains)
-    made.parry = of(.Parry, kind.parry)
-    made.run = of(.Pace, kind.run)
-    made.walk = of(.Pace, kind.walk)
-    made.blade = of(.Reach, kind.arm + kind.blade) - kind.arm
+    let kit = kind.kit.copy()
+    made.kit = kit
+    kit.health = of(.Health, kit.health)
+    kit.mends = of(.Mends, kit.mends)
+    kit.shield = of(.Shield, kit.shield)
+    kit.gains = of(.Gains, kit.gains)
+    kit.parry = of(.Parry, kit.parry)
+    kit.blade = of(.Reach, kit.reach()) - kit.arm
+    made.paces = Paces(walk: of(.Pace, kind.paces.walk), run: of(.Pace, kind.paces.run))
 
-    made.blows = kind.blows.map(|blow| {
-        let made = blow.copy()
-        made.damage = of(.Harm, blow.damage)
-        made.wind = of(.Time, blow.wind)
-        made.live = of(.Time, blow.live)
-        made.recover = of(.Time, blow.recover)
+    let changed = |move: Move| {
+        let made = move.copy()
+        made.harm = of(.Harm, move.harm)
+        made.winds = of(.Time, move.winds)
+        made.cuts = of(.Time, move.cuts)
+        made.recovers = of(.Time, move.recovers)
         made
-    })
+    }
 
+    kit.row = kit.row.map(changed)
+    kit.heavy = kit.heavy.map(changed)
     made
 }

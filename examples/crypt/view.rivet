@@ -1,5 +1,6 @@
 use arena.{screen}
-use fighter.{eased, turned}
+use rivet.spring.{eased}
+use rivet.moves.{turn_from}
 use keys.{Keys}
 use map.{struck}
 use numbers.{METRE}
@@ -29,11 +30,11 @@ pub client fn draw_view(dt: number) {
 
     if plays() {
         -- In a film the camera comes round after the hands.
-        gaze.yaw += turned(gaze.yaw, screen.hands.yaw) * math.min(dt * 5, 1)
+        gaze.yaw += turn_from(gaze.yaw, screen.hands.fight.yaw) * math.min(dt * 5, 1)
     }
 
     let way = gaze.frame()
-    let fallen = if man.near.doing == .Fallen { eased(man.near.since.age() / 0.6) } else { 0 }
+    let fallen = if not man.near.fight.up() { eased(man.near.fight.since.age() / 0.6) } else { 0 }
     let over = (screen.place(man) ?? return).Position + Vector3(0, OVER * (1 - 0.6 * fallen), 0)
 
     -- First beside the head, as far as the wall there lets it, and from there back.
@@ -54,8 +55,8 @@ client {
         if plays() {
             played()
         } else {
-            screen.hands.there = true
-            screen.hands.yaw = gaze.yaw
+            screen.hands.fight.there = true
+            screen.hands.fight.yaw = gaze.yaw
         }
     }
 }

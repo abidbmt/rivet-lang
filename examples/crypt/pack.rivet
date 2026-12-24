@@ -90,9 +90,9 @@ pub fn dress(tick: int) {
             }
         }
 
-        if man.near.doing == .Ready and "{wears}" != "{man.near.wears}" {
+        if man.near.fight.doing == .Ready and "{wears}" != "{man.near.wears}" {
             man.near.wears = wears
-            man.near.health = math.min(man.near.health, kind_of(man.near).health)
+            man.near.fight.health = math.min(man.near.fight.health, kind_of(man.near).kit.health)
         }
     }
 }

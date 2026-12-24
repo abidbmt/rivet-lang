@@ -1,7 +1,7 @@
 use rivet.act.{RATE}
 use arena.{arena}
 use fighter.{Fighter, body_of, start}
-use foes.{fell, foes, hunter, post_all, remove}
+use foes.{hunter, minds, post_all}
 use items.{ITEMS}
 use map.{marked, open_between, square}
 use numbers.{METRE, LEFT_OVER, LULL, LULL_MOST, OPEN_NEAR, OVER_FOR, RUSH_COMES_IN, RUSH_EACH, STRAIN_CALM}
@@ -86,11 +86,11 @@ pub fn give_all() {
     }
 }
 
-fell.push(|foe| {
+minds.fell = |foe| {
     if body_of(foe.man.near).gives {
         give_all()
     }
-})
+}
 
 pub client fn last_found() -> (string, int) {
     (Luck.mine.found, Luck.mine.times)
@@ -105,7 +105,7 @@ pub fn end(out: bool) {
     for man in arena.at.things() {
         let player = man.player ?? continue
         let last = Luck.of(player) ?? continue
-        let kept = out and man.near.doing != .Fallen
+        let kept = out and man.near.fight.up()
         settle_up(player, kept)
         last.finds = if kept { .Saving } else { .Lost }
 
@@ -135,7 +135,7 @@ pub fn chest_at() -> Vector3 {
 }
 
 fn friends() -> [Fighter] {
-    arena.at.things().filter(|man| man.near.side == 1 and man.near.doing != .Fallen)
+    arena.at.things().filter(|man| man.near.side == 1 and man.near.fight.up())
 }
 
 fn turn(to: Stage) {
@@ -144,8 +144,8 @@ fn turn(to: Stage) {
 }
 
 pub fn begin() {
-    for foe in foes.copy() {
-        remove(foe)
+    for foe in minds.all.copy() {
+        minds.remove(foe)
     }
 
     post_all()
@@ -184,7 +184,7 @@ fn unseen() -> Vector3 {
 }
 
 pub fn go_on(tick: int) {
-    let hunting = foes.filter(|foe| foe.mind.hunts and foe.man.near.doing != .Fallen).len()
+    let hunting = minds.all.filter(|foe| foe.hunts and foe.man.near.fight.up()).len()
 
     if friends().len() == 0 and arena.at.things().find(|man| man.player != nil) != nil {
         match visit.stage {

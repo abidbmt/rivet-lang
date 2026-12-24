@@ -2,7 +2,7 @@ use arena.{arena, screen}
 use bodies.{draw_bodies}
 use built.{build}
 use fighter.{Fighter, start}
-use foes.{think}
+use foes.{minds}
 use friends.{add_companion, companions, help_along}
 use hud.{draw_hud}
 use map.{middle}
@@ -11,7 +11,6 @@ use pack.{dress}
 use person.{watched}
 use signs.{draw_signs}
 use strain.{feel, unstrained}
-use turns.{forget}
 use view.{draw_view}
 use visit.{begin, go_on}
 
@@ -22,7 +21,7 @@ begin()
 arena.before = |tick| {
     go_on(tick)
     dress(tick)
-    think(tick)
+    minds.think(tick)
     help_along(tick)
     feel()
 }
@@ -34,7 +33,7 @@ fn home(number: int) -> Vector3 {
 
 fn leave(man: Fighter) {
     arena.remove(man)
-    forget(man)
+    minds.forget(man)
     unstrained(man)
 }
 
