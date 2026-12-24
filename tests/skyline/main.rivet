@@ -1,0 +1,189 @@
+use rivet.skyline.{Skyline}
+
+-- `rivet.skyline` on hills and woods made of chance. Each answer is held against a slow one that looks at every
+-- hundredth of the way, and what is remembered against a look that remembers nothing.
+
+let SIDE = 3000.0
+
+fn hills(seed: int) -> fn(number, number) -> number {
+    |x, z| math.noise(x / 900, z / 900, seed) * 160 + math.noise(x / 210, z / 210, seed + 7) * 25
+}
+
+fn woods(seed: int) -> fn(number, number) -> number {
+    |x, z| if math.noise(x / 300, z / 300, seed + 0.5) > 0.3 { 36 } else { 0 }
+}
+
+fn made(seed: int, cell: number = 28) -> Skyline {
+    Skyline.of(Vector3(-SIDE, 0, -SIDE), Vector3(SIDE, 0, SIDE), hills(seed), wood: woods(seed), cell: cell)
+}
+
+-- The same rule without any of the short cuts: every step of one square, bare.
+fn slowly(skyline: Skyline, from: Vector3, to: Vector3) -> bool {
+    let away = to - from
+    let steps = math.ceil(math.max(Vector3(away.X, 0, away.Z).Magnitude / skyline.cell, 1))
+    var through = 0.0
+
+    for step in 1..steps - 1 {
+        let at = from + away * (step / steps)
+        let x = (at.X + SIDE) / skyline.cell
+        let z = (at.Z + SIDE) / skyline.cell
+        let i = math.floor(x)
+        let j = math.floor(z)
+        let u = x - i
+        let v = z - j
+        let high = |a: int, b: int| skyline.height((i + a) * skyline.cell - SIDE, (j + b) * skyline.cell - SIDE)
+        let ground = (high(0, 0) * (1 - u) + high(1, 0) * u) * (1 - v) + (high(0, 1) * (1 - u) + high(1, 1) * u) * v
+
+        if at.Y + skyline.slack < ground - 0.001 {
+            return false
+        }
+
+        let a = math.round(u)
+        let b = math.round(v)
+
+        if at.Y < high(a, b) + woods_of(skyline, (i + a) * skyline.cell - SIDE, (j + b) * skyline.cell - SIDE) - 0.001 {
+            through += away.Magnitude / steps
+
+            if through > skyline.into {
+                return false
+            }
+        }
+    }
+
+    true
+}
+
+fn woods_of(skyline: Skyline, x: number, z: number) -> number {
+    let wood = skyline.wood ?? return 0
+    wood(x, z)
+}
+
+fn slow_look(skyline: Skyline, eye: Vector3, at: Vector3, tall: number, wide: number) -> bool {
+    let away = Vector3(at.X - eye.X, 0, at.Z - eye.Z)
+    let aside = Vector3(-away.Z, 0, away.X).Unit * wide * 0.4
+    let edge = at + Vector3(0, tall * 0.9, 0)
+    slowly(skyline, eye, edge) or slowly(skyline, eye, edge + aside) or slowly(skyline, eye, edge - aside)
+}
+
+fn standing(skyline: Skyline, luck: Random, up: number) -> Vector3 {
+    let x = luck.NextNumber(-SIDE + 100, SIDE - 100)
+    let z = luck.NextNumber(-SIDE + 100, SIDE - 100)
+    Vector3(x, skyline.height(x, z) + up, z)
+}
+
+test("each look says what the slow one says") {
+    var seen = 0
+
+    for seed in 1..4 {
+        let skyline = made(seed)
+        let luck = Random(seed)
+
+        for i in 1..400 {
+            let eye = standing(skyline, luck, if i % 5 == 0 { 300 } else { 6 })
+            let at = standing(skyline, luck, 0)
+            let slow = slow_look(skyline, eye, at, 9, 20)
+            expect(skyline.sees(eye, at, tall: 9, wide: 20) == slow)
+
+            if slow {
+                seen += 1
+            }
+        }
+    }
+
+    -- Neither answer is rare.
+    expect(seen > 200 and seen < 1400)
+}
+
+struct Walker {
+    eye: Vector3
+    at: Vector3
+    way: Vector3
+    missed: int = 0         -- askings since it came out, while nobody was told
+}
+
+test("who comes out is told of before or a moment later, and who is hidden seldom") {
+    let skyline = made(9)
+    let luck = Random(9)
+    let walkers: [Walker] = []
+    var seen = 0
+    var told = 0
+    var late = 0
+
+    for _ in 1..200 {
+        let turn = luck.NextNumber(0, 2 * math.pi)
+        walkers.push(Walker(eye: standing(skyline, luck, 6), at: standing(skyline, luck, 0), way: Vector3(math.cos(turn), 0, math.sin(turn))))
+    }
+
+    for _ in 1..60 {
+        for (what, walker) in walkers.enumerate() {
+            let at = walker.at + walker.way * 9
+            walker.at = Vector3(at.X, skyline.height(at.X, at.Z), at.Z)
+            let known = skyline.knows(1, walker.eye, what, walker.at, tall: 9, wide: 20)
+            let out = slow_look(skyline, walker.eye, walker.at, 9, 20)
+            seen += if out { 1 } else { 0 }
+            told += if known { 1 } else { 0 }
+            walker.missed = if out and not known { walker.missed + 1 } else { 0 }
+            late += walker.missed
+            expect(walker.missed <= 1)
+        }
+
+        await task.wait(0.25)
+    }
+
+    expect(seen > 300)
+    expect(late * 100 < seen)
+    expect(told < seen * 1.25)
+}
+
+test("a hill dug away hides nothing any more") {
+    var high = 60.0
+    let skyline = Skyline.of(Vector3(-SIDE, 0, -SIDE), Vector3(SIDE, 0, SIDE), |x, _| if math.abs(x) < 60 { high } else { 0 })
+    let eye = Vector3(-800, 6, 0)
+    let there = Vector3(800, 0, 0)
+    expect(not skyline.sees(eye, there))
+    expect(skyline.sees(eye + Vector3(0, 200, 0), there))
+    high = 0
+    skyline.changed(Vector3(-100, 0, -400), Vector3(100, 0, 400))
+    expect(skyline.sees(eye, there))
+    expect(not skyline.sees(eye + Vector3(0, 0, 2000), there + Vector3(0, 0, 2000)))
+}
+
+test("one sees a little way into a wood, and out of it") {
+    let skyline = Skyline.of(Vector3(-SIDE, 0, -SIDE), Vector3(SIDE, 0, SIDE), |_, _| 0, wood: |x, _| if x > 0 and x < 600 { 40 } else { 0 })
+    let eye = Vector3(-500, 6, 0)
+    expect(skyline.sees(eye, Vector3(50, 0, 0)))
+    expect(not skyline.sees(eye, Vector3(300, 0, 0)))
+    expect(not skyline.sees(eye, Vector3(900, 0, 0)))
+    expect(skyline.sees(Vector3(-500, 400, 0), Vector3(900, 0, 0)))
+}
+
+test("what is near is always seen, and nothing is kept of whom nobody asks for") {
+    let skyline = made(3)
+    let eye = standing(skyline, Random(1), 6)
+    let by = eye + Vector3(20, -30, 0)
+    expect(skyline.knows(7, eye, 1, by))
+    expect(skyline.knows(8, eye, 1, by))
+    expect(skyline.glances.len() == 2)
+    await task.wait(40)
+    expect(skyline.knows(8, eye, 2, by))
+    expect(skyline.glances.len() == 1)
+}
+
+test("what is flung out of the world stops nothing") {
+    let skyline = made(4)
+    let eye = standing(skyline, Random(2), 6)
+
+    for bad in [1e12, -math.huge, math.huge, 0 / 0] {
+        for (what, at) in [Vector3(bad, 0, 0), Vector3(400, bad, 900), Vector3(0, 0, bad)].enumerate() {
+            let _ = skyline.sees(eye, at)
+            let _ = skyline.sees(at, eye)
+
+            for _ in 1..3 {
+                let _ = skyline.knows(1, eye, what, at)
+                await task.wait(0.25)
+            }
+        }
+    }
+
+    expect(skyline.sees(eye, eye))
+}

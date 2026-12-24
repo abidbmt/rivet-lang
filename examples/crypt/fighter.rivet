@@ -94,8 +94,9 @@ pub struct Kept {
 -- What a player or an enemy wants. Without `there` nothing came, and the body faces where it faced.
 pub struct Hands {
     there: bool = false
-    ahead: number = 0
-    side: number = 0
+
+    -- To the right, and ahead.
+    walk: Vector2 = Vector2.zero
     yaw: number = 0
     run: bool = false
     guard: bool = false

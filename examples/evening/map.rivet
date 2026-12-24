@@ -237,8 +237,8 @@ client {
     ScreenGui(Name: "Map", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 5, Enabled: reading, Parent: gui) {
         let board = Frame(
             AnchorPoint: Vector2(0.5, 0.5),
-            Position: UDim2.fromScale(0.5, 0.47),
-            Size: UDim2.fromScale(0.94, 0.94),
+            Position: UDim2.fromScale(0.5, 0.46),
+            Size: UDim2.fromScale(0.94, 0.8),
             BackgroundColor3: PAPER,
             ClipsDescendants: false,
         ) {

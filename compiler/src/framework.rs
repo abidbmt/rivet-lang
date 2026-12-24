@@ -31,6 +31,10 @@ pub const FILES: &[(&str, &str)] = &[
     ),
     ("rivet/act.rivet", include_str!("../../framework/act.rivet")),
     (
+        "rivet/gaze.rivet",
+        include_str!("../../framework/gaze.rivet"),
+    ),
+    (
         "rivet/hits.rivet",
         include_str!("../../framework/hits.rivet"),
     ),
@@ -63,8 +67,13 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/sector.rivet"),
     ),
     (
+<<<<<<< HEAD
         "rivet/sound.rivet",
         include_str!("../../framework/sound.rivet"),
+=======
+        "rivet/skyline.rivet",
+        include_str!("../../framework/skyline.rivet"),
+>>>>>>> origin/main
     ),
     (
         "rivet/text.rivet",

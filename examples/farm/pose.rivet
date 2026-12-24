@@ -206,7 +206,12 @@ fn leg(joints: [CFrame], hips: CFrame, foot: Foot, climbs: bool, dt: number) {
     foot.heel += math.clamp(heel - foot.heel, -11 * dt, 9 * dt)
     let pitch = foot.pitch + foot.heel
     var there = ankle_of(foot, pitch)
-    foot.far = foot.step < 0 and (pitch < -1.0 and foot.heel < -0.3 or (ankle_of(foot, -1.3).Position - hip).Magnitude > reach)
+
+    -- Left behind for good, or as high behind as on stairs that go down. A foot that has just landed ahead only needs
+    -- its heel down.
+    let short = math.min((ankle_of(foot, -1.3).Position - hip).Magnitude, (there.Position - hip).Magnitude)
+    let behind = hip - there.Position
+    foot.far = foot.step < 0 and (pitch < -1.0 and foot.heel < -0.3 or short > reach or behind.Dot(hips.LookVector) > behind.Y)
 
     -- A foot in the air stays off the hip, or the leg would fold and spin.
     if foot.step >= 0 {
@@ -280,6 +285,10 @@ pub struct Drawn {
 
     -- The goals before anything that shakes them.
     was: Goals = Goals()
+
+    -- How high the ground is that the body goes over, without the edges of stairs, and how fast that rises.
+    height: number = 0
+    rises: number = 0
 
     -- How the gun is carried: Y low for a run, 0 to 1; Z the degrees a wall ahead pushes it up.
     carry: Spring = Spring()
@@ -484,6 +493,22 @@ pub fn struck_by(figure: Drawn, way: Vector3, number: int) {
     figure.hit.speed += Vector3(-by.Z * -540 - 80, 270 * side, -by.X * 460 + 120 * side)
 }
 
+-- The place of a body goes up and down stairs step by step. What is above the feet goes along the slope of them.
+fn on_stairs(figure: Drawn, feet: Vector3, dt: number) -> Vector3 {
+    let off = feet.Y - figure.height
+
+    if not figure.known or math.abs(off) > 2 {
+        figure.height = feet.Y
+        figure.rises = 0
+    } else {
+        figure.rises += off * 64 * dt
+        figure.height += (figure.rises + off * 13) * dt
+    }
+
+    -- Going down, the knees give.
+    Vector3(feet.X, figure.height + math.clamp(figure.rises * 0.07, -0.4, 0), feet.Z)
+}
+
 pub fn draw_body(figure: Drawn, body: Stance, field: Field, dt: number) -> Pose {
     let near = body.near
 
@@ -525,8 +550,9 @@ pub fn draw_body(figure: Drawn, body: Stance, field: Field, dt: number) -> Pose 
         }
         _ => {
             walk_feet(feet, body, field, dt)
-            upper(body, goals, figure.carry.at.Y)
-            lower(body, goals, feet)
+            let over = Stance(feet: on_stairs(figure, body.feet, dt), near: near)
+            upper(over, goals, figure.carry.at.Y)
+            lower(over, goals, feet)
             let up = figure.carry.at.Z / 90
             goals.gun *= CFrame(UP_MOVE * up) * CFrame(SHOULDER) * turned(90 * up, 25 * up, 0) * CFrame(-SHOULDER)
             figure.pose.magazine = handle(near, goals)

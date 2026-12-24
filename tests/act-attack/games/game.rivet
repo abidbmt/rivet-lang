@@ -49,6 +49,7 @@ pub struct Hands {
 }
 
 -- Each has its number, a press's own where a press made it, so that one heard twice is known from two.
+-- Who takes a thing over counts presses anew: `press_of` tells theirs from those before.
 pub enum Sound {
     Swish(of: int, n: int)
     Shot(of: int, n: int)
@@ -60,6 +61,17 @@ pub type One = Thing[Near, Own, Kept, Hands]
 pub type Now = Step[Near, Own, Kept, Hands, Sound]
 pub type Ways = Rules[Near, Own, Kept, Hands, Sound]
 
+-- What the server does in the middle of a thing's step.
+pub var within: fn(One) = |_| {}
+
+pub fn set_within(run: fn(One)) {
+    within = run
+}
+
+fn press_of(one: One, press: Press) -> int {
+    press.heard + one.led * 1000
+}
+
 fn go(one: One, to: Doing) {
     one.near.doing = to
     one.near.since.start()
@@ -68,6 +80,11 @@ fn go(one: One, to: Doing) {
 pub fn step(one: One, at: Now) {
     one.near.whole = false
     act(one, at)
+
+    if at.server {
+        within(one)
+    }
+
     one.near.whole = true
 }
 
@@ -89,13 +106,14 @@ fn act(one: One, at: Now) {
 
     fill(one)
 
-    if near.since.frozen() {
-        return
-    }
-
+    -- Also while it is frozen: where only her side takes it to be, its count would be one behind from then on.
     if near.hums and near.hum.beat(0.5) {
         near.beats += 1
         at.tell(.Hum(one.id, near.beats))
+    }
+
+    if near.since.frozen() {
+        return
     }
 
     match near.doing {
@@ -104,7 +122,7 @@ fn act(one: One, at: Now) {
                 one.own().charges -= 1
                 near.dashes += 1
                 go(one, .Dash([]))
-                at.tell(.Swish(one.id, one.hands.dash.heard))
+                at.tell(.Swish(one.id, press_of(one, one.hands.dash)))
             } else if one.hands.fire.take() {
                 shoot(one, at)
             }
@@ -196,7 +214,7 @@ fn harm(other: One, at: Now) {
 fn shoot(one: One, at: Now) {
     let near = one.near
     near.shots += 1
-    at.tell(.Shot(one.id, one.hands.fire.heard))
+    at.tell(.Shot(one.id, press_of(one, one.hands.fire)))
 
     for other in at.things() {
         if other.id != one.id and (far(one, other, at) ?? 1000) < 12 and at.seen(other).near.doing != .Stunned {

@@ -1,10 +1,11 @@
-use far.{size_of}
-use pose.{Drawn}
-use soldier.{Side}
+use far.{Body, size_of}
+use pose.{Pose}
+use soldier.{Side, eased}
+use steps.{Stride}
 
 -- A soldier on the screen: one mesh of the four, the gun and its magazine, on bones that a pose is written to.
 
-type Body = Model {
+type Figure = Model {
     RootPart: BasePart {
         root: Bone
     }
@@ -21,7 +22,7 @@ type Uniforms = Folder {
 }
 
 type Bodies = ReplicatedStorage {
-    Soldier: Body?
+    Soldier: Figure?
     Uniforms: Uniforms?
 }
 
@@ -34,7 +35,22 @@ pub struct Worn {
 
     -- What takes off each bone's own place.
     off: [CFrame] = []
+
+    -- The shared step on the bones, or `nil` for a pose of its own.
+    step: Stride? = nil
+    row: int? = nil
+
+    -- What the bones are set to, and what they go over from: how far that is, 0 to 1.
+    now: [CFrame] = []
+    was: [CFrame] = []
+    mixed: number = 1
+
+    -- A fallen body that lies still is written once.
+    lies: bool = false
 }
+
+-- Seconds in which the limbs go over from one way of going to another, far away.
+let MIX = 0.15
 
 client let NAMES = ["Hips", "Belly", "Chest", "Neck", "Head", "LCollar", "LArm", "LFore", "LHand", "RCollar", "RArm", "RFore", "RHand", "LThigh", "LShin", "LFoot", "LToe", "RThigh", "RShin", "RFoot", "RToe", "Gun", "Magazine"]
 client var worn: [int: Worn] = [:]
@@ -43,7 +59,7 @@ client fn dress(side: Side) -> Worn? {
     let store = ReplicatedStorage as? Bodies ?? return nil
     let uniforms = store.Uniforms ?? return nil
     let uniform = if side == .South { uniforms.Blue } else { uniforms.Sand }
-    let body = store.Soldier?.Clone() as? Body ?? return nil
+    let body = store.Soldier?.Clone() as? Figure ?? return nil
     let made = Worn(model: body, root: body.RootPart, sizes: [body.MeshBody1, body.MeshBody2, body.MeshBody3, body.MeshBody4])
 
     for name in NAMES {
@@ -84,7 +100,7 @@ pub client fn both_dressed() -> [Model] {
 }
 
 -- One soldier as worked out for this frame, at so many pixels a metre.
-pub client fn show(id: int, side: Side, figure: Drawn, pixels: number) {
+pub client fn show(id: int, side: Side, body: Body, pixels: number, seen: bool, dt: number) {
     if worn[id] == nil {
         worn[id] = dress(side) ?? return
     }
@@ -101,23 +117,75 @@ pub client fn show(id: int, side: Side, figure: Drawn, pixels: number) {
         man.sizes[size].Transparency = 0
     }
 
-    -- The place goes on in every frame. The bones wait until they are worked out again.
-    let pose = figure.pose
-    let from = CFrame(pose.joints[1].Position)
-    man.root.CFrame = from + figure.moved
+    let figure = body.drawn
+    let lies = body.step == nil and (figure.fall?.still ?? false)
 
-    if figure.waits > 0 {
+    if man.lies and lies {
         return
     }
 
-    let back = CFrame(-from.Position)
+    -- The place goes on in every frame. The bones wait until they are worked out again.
+    man.root.CFrame = if body.step == nil { body.at + figure.moved } else { body.at }
 
-    for (i, joint) in pose.joints.enumerate() {
-        man.bones[i].Transform = man.off[i] * back * joint
+    -- From one row of steps to another, or to a pose of its own, the limbs go over in a moment.
+    if body.row != man.row and man.now.len() > 0 {
+        man.was = man.now
+        man.mixed = 0
     }
 
-    man.bones[22].Transform = man.off[22] * back * pose.gun
-    man.bones[23].Transform = man.off[23] * back * pose.magazine
+    let mixes = man.mixed < 1
+    man.row = body.row
+    man.mixed = math.min(man.mixed + dt / MIX, 1)
+
+    let goal = if let step = body.step {
+        if not seen or step == man.step and not mixes {
+            return
+        }
+
+        if step.bones.len() == 0 {
+            step.bones = bones_of(man, step.pose, CFrame())
+        }
+
+        step.bones
+    } else {
+        if figure.waits > 0 and not mixes {
+            return
+        }
+
+        bones_of(man, figure.pose, body.at.Inverse())
+    }
+
+    man.step = body.step
+    man.lies = lies and not mixes
+    man.now = if mixes { between(man.was, goal, eased(man.mixed)) } else { goal }
+
+    for (i, at) in man.now.enumerate() {
+        man.bones[i].Transform = at
+    }
+}
+
+-- A share of the way from one pose of the bones to another.
+fn between(from: [CFrame], to: [CFrame], share: number) -> [CFrame] {
+    let bones: [CFrame] = []
+
+    for (i, at) in to.enumerate() {
+        bones.push(from[i].Lerp(at, share))
+    }
+
+    bones
+}
+
+-- What the bones are set to for a pose, against a place that `back` takes off.
+fn bones_of(man: Worn, pose: Pose, back: CFrame) -> [CFrame] {
+    let bones: [CFrame] = []
+
+    for (i, joint) in pose.joints.enumerate() {
+        bones.push(man.off[i] * back * joint)
+    }
+
+    bones.push(man.off[22] * back * pose.gun)
+    bones.push(man.off[23] * back * pose.magazine)
+    bones
 }
 
 -- The Model of somebody who is on the screen.
