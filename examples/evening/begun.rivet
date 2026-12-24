@@ -2,6 +2,7 @@ use arena.{arena}
 use evening.{evening, plan, who_is}
 use first.{first_words}
 use harm.{launch}
+use life.{State}
 use north.{at_peace}
 use numbers.{METRE, numbers}
 use rivet.bullet.{shot}
@@ -89,14 +90,14 @@ test("a shot at one of ours does no harm in the camp, and does out there") {
     let ana = await join("Ana")
     await task.wait(1)
 
-    for (at, word) in [(Place.Camp.at() + metres(10, 6), "fit"), (metres(-560, 40), "wounded")] {
+    for (at, state) in [(Place.Camp.at() + metres(10, 6), State.Fit), (metres(-560, 40), .Wounded)] {
         let mate = face(ana, at)
         await task.wait(0.5)
         let me = arena.of(ana)[1]
         let from = me.near.body.at + Vector3(0, 1.2 * METRE, 0)
         launch(me, shot(from, (mate.near.body.at - me.near.body.at).Unit, numbers.man.shooting.cartridge))
         await task.wait(0.5)
-        expect(evening.man(mate.id)!.word == word)
+        expect(evening.man(mate.id)!.state == state)
     }
 }
 

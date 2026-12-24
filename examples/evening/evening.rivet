@@ -3,13 +3,13 @@ use arena.{arena}
 use bags.{bags_pass, dig, digging}
 use body.{Part}
 use bodies.{bodies, embody, look_where, move_bodies, posture}
-use care.{care_passes, gone, heals, help, hurt, lift, load, lower, settle, sit, take_wheel, get_off, succeed}
+use care.{care_passes, gone, help, hurt, lift, load, lower, settle, sit, take_wheel, get_off, succeed}
 use carers.{carers_think, truck_thinks}
 use eyes.{eyes_look}
 use evening_clock.{HOME, seconds}
 use harm.{own_hit, strikes}
 use kept.{News, enlist, kept_deed, kept_passes, rescue, told}
-use life.{Life, Person}
+use life.{Life, Person, State}
 use north.{Plan, deploy, north_thinks}
 use numbers.{METRE, numbers}
 use officer.{officer_thinks}
@@ -30,7 +30,7 @@ pub player struct Mine {
     paper: Paper = Paper()
 
     -- How they are, and the seconds left to them if nobody comes.
-    word: string = "fit"
+    state: State = .Fit
     left: int = 0
 
     -- Whether somebody comes to help them.
@@ -73,13 +73,13 @@ let LIE = 6 * 60
 -- Somebody's body does what the rules say of them. The other side's men get theirs here, and a dead program's body stays
 -- behind.
 fn follows(who: Trooper) {
-    if who.player == nil and who.word != "dead" and bodies[who.id] == nil and who.side == .North {
+    if who.player == nil and who.state != .Dead and bodies[who.id] == nil and who.side == .North {
         let _ = embody(who, math.pi / 2)
     }
 
     posture(who)
 
-    if who.word == "dead" and who.player == nil {
+    if who.state == .Dead and who.player == nil {
         bodies.remove(who.id)
 
         if let man = arena.at.thing(who.id) {
@@ -281,7 +281,7 @@ fn no_doctor() -> (Role, int) {
 fn tell_bodies() {
     for man in evening.men {
         let mine = Mine.of(man.player ?? continue) ?? continue
-        mine.word = man.word
+        mine.state = man.state
         mine.helps = man.helps != 0 or digging(man)
         mine.carries = man.carries != 0
         mine.helped = not man.fit() and (man.carried_by != 0 or evening.men.find(|other| other.goes_to == man.id or other.helps == man.id) != nil)
@@ -299,7 +299,7 @@ fn comes(player: Player, life: Life) {
     let man = add(role, squad, player, life)
 
     -- Taken by the enemy while they were away, they are back, and hurt.
-    if man.word == "captured" {
+    if man.state == .Captured {
         rescue(player.UserId)
     }
 
@@ -587,7 +587,7 @@ pub server remote fn lend_hand(player: Player, whom: int) {
     }
 
     if let other = evening.man(whom) {
-        if heals(man.role) and help(evening, man, other) {
+        if man.role.heals() and help(evening, man, other) {
             return
         }
     }

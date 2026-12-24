@@ -55,21 +55,21 @@ pub fn posture(who: Trooper) {
     let near = man.near
     let way = man.kept().way
 
-    let to: Doing = if who.word == "dead" {
+    let to: Doing = if who.state == .Dead {
         .Fallen(way)
     } else if who.carried_by != 0 {
         .Carried(who.carried_by)
     } else if who.seat != 0 {
         .Riding(who.seat)
-    } else if who.word == "dying" or who.word == "captured" {
+    } else if who.state == .Dying or who.state == .Captured {
         .Down(way)
     } else {
         .Up
     }
 
-    near.hurt = who.word == "wounded"
+    near.hurt = who.state == .Wounded
     near.burden = who.carries != 0
-    near.medic = who.role == .Medic or who.role == .Doctor
+    near.medic = who.role.heals()
 
     match near.doing {
         Up if to == .Up => return

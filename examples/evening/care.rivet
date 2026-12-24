@@ -40,28 +40,28 @@ fn do_to(evening: Evening, man: Trooper, deed: Deed) {
 
 -- What follows once a life has become another one. Nothing, if it hasn't.
 pub fn settle(evening: Evening, man: Trooper) {
-    let word = man.life.hold.word()
+    let state = man.life.hold.state()
 
     -- A player is dead once the store has it.
-    if word == man.word or man.unsure {
+    if state == man.state or man.unsure {
         return
     }
 
-    man.word = word
+    man.state = state
 
-    if word != "fit" {
+    if state != .Fit {
         man.helps = 0
         man.goes_to = 0
         lower(evening, man)
     }
 
-    if man.up() or man.carried_by != 0 and word != "dying" {
+    if man.up() or man.carried_by != 0 and state != .Dying {
         put_down(evening, man)
     }
 
     evening.turned(man)
 
-    if word == "dead" {
+    if state == .Dead {
         bury(evening, man)
     }
 
@@ -156,19 +156,15 @@ fn near(a: Trooper, b: Trooper) -> bool {
     (a.at - b.at).Magnitude <= numbers.caring.reach * METRE
 }
 
-pub fn heals(role: Role) -> bool {
-    role == .Medic or role == .Doctor
-}
-
 pub fn free_hands(man: Trooper) -> bool {
     man.up() and man.helps == 0 and man.carries == 0
 }
 
 -- A medic begins with somebody. It goes on while both stay where they are.
 pub fn help(evening: Evening, medic: Trooper, man: Trooper) -> bool {
-    let needs = man.word == "wounded" or man.word == "dying"
+    let needs = man.state == .Wounded or man.state == .Dying
 
-    if not heals(medic.role) or not free_hands(medic) or medic.id == man.id or not needs or man.carried_by != 0 or not near(medic, man) {
+    if not medic.role.heals() or not free_hands(medic) or medic.id == man.id or not needs or man.carried_by != 0 or not near(medic, man) {
         return false
     }
 
