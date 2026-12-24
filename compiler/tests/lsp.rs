@@ -42,6 +42,9 @@ impl Editor {
     fn start(dir: PathBuf) -> Editor {
         let mut child = Command::new(env!("CARGO_BIN_EXE_rivet"))
             .arg("lsp")
+            // Rivet's framework is written out for a jump: into a folder of
+            // the tests' own, not the user's cache.
+            .env("RIVET_CACHE", std::env::temp_dir().join("rivet-lsp-cache"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -497,6 +500,72 @@ fn go_to_definition_and_references_cross_files() {
         )
         .is_null()
     );
+    e.close();
+}
+
+/// A jump into Rivet's framework opens its file, which reads as any other
+/// and which nobody writes in.
+#[test]
+fn go_to_definition_into_the_framework() {
+    let dir = std::env::temp_dir().join(format!("rivet-lsp-framework-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let main = "use rivet.melee.{Paces}\n\nlet slow = Paces(walk: 3, run: 4)\nprint(slow.back)\n";
+    std::fs::write(dir.join("main.rivet"), main).unwrap();
+    let mut e = Editor::start(dir);
+    e.open("main.rivet");
+    let to = |e: &mut Editor, uri: &str, line: usize, character: usize| {
+        let at = format!(
+            r#"{{"textDocument":{{"uri":"{uri}"}},"position":{{"line":{line},"character":{character}}}}}"#
+        );
+        e.request("textDocument/definition", &at)
+    };
+    let main = e.uri("main.rivet");
+    let place = |d: &Json| {
+        let uri = d.at("uri").str().unwrap().to_string();
+        let path = rivet::editor::server::uri_to_path(&uri).unwrap();
+        assert!(std::fs::metadata(&path).unwrap().permissions().readonly());
+        let text = std::fs::read_to_string(&path).unwrap();
+        let line = d.at("range.start.line").num().unwrap() as usize;
+        (uri, text.lines().nth(line).unwrap().to_string(), text)
+    };
+    // A struct, a field of it, and the file by its name after `use`.
+    let (uri, line, text) = place(&to(&mut e, &main, 2, 13));
+    assert!(uri.ends_with("/rivet/melee.rivet"), "{uri}");
+    assert_eq!(line, "pub struct Paces {");
+    let (_, line, _) = place(&to(&mut e, &main, 3, 12));
+    assert_eq!(line, "    back: number = 0.8");
+    let first = to(&mut e, &main, 0, 12);
+    assert_eq!(first.at("uri").str(), Some(uri.as_str()));
+    assert_eq!(first.at("range.start.line").num(), Some(0.0));
+
+    // From there on into another of its files, without an error to see.
+    e.notify(
+        "textDocument/didOpen",
+        &format!(
+            r#"{{"textDocument":{{"uri":"{uri}","languageId":"rivet","version":1,"text":{}}}}}"#,
+            Json::from(text.as_str())
+        ),
+    );
+    let at = text
+        .lines()
+        .position(|l| l.starts_with("use rivet.moves.{Blade"))
+        .unwrap();
+    let (next, line, _) = place(&to(&mut e, &uri, at, 18));
+    assert!(next.ends_with("/rivet/moves.rivet"), "{next}");
+    assert_eq!(line, "pub struct Blade {");
+    for n in e
+        .notes
+        .iter()
+        .filter(|n| n.at("params.uri").str() == Some(uri.as_str()))
+    {
+        assert!(n.at("params.diagnostics").arr().is_empty(), "{n}");
+    }
+    let refused = format!(
+        r#"{{"textDocument":{{"uri":"{main}"}},"position":{{"line":2,"character":13}},"newName":"Speeds"}}"#
+    );
+    let said = e.ask("textDocument/rename", &refused).unwrap_err();
+    assert!(said.contains("is of Rivet's framework"), "{said}");
     e.close();
 }
 

@@ -1,5 +1,4 @@
 use rivet.car.{stand_on}
-use rivet.sound.{SteadySound, keep, play}
 use aboard.{Aboard, aboard, mine}
 use arena.{me, screen}
 use crew.{turret_at}
@@ -8,7 +7,6 @@ use ground.{my_ground}
 use men.{Figure, Seen, figure, hide, stand}
 use numbers.{METRE, studs}
 use skin.{Skin, burn, dress}
-use sounds.{ENGINE, LOST}
 use things.{Man, Mover, Side, car_of, man_of}
 use view.{behind}
 
@@ -19,7 +17,6 @@ struct Shown {
     folder: Folder
     skin: Skin
     lost: bool = false
-    engine: SteadySound? = nil
 }
 
 let WEST = Color3.fromRGB(78, 82, 56)
@@ -32,8 +29,6 @@ client fn made(found: Aboard) -> Shown {
     let folder = Folder(Name: found.vehicle.name, Parent: workspace)
     let paint = if found.car.side == .East { EAST } else { WEST }
     let shown = Shown(folder: folder, skin: dress(found.car.model, found.vehicle, paint, folder))
-    let hull = shown.skin.worn[1].part
-    shown.engine = keep(ENGINE, || hull.Position)
     shown
 }
 
@@ -65,14 +60,10 @@ client fn put(shown: Shown, found: Aboard) {
 
     let car = found.car
 
-    let runs = car.able.drive > 0 and not car.lost
-    shown.engine?.set(loud: if runs { 0.2 + 0.4 * math.clamp(car.motion.revs / 2800, 0, 1) } else { 0 }, speed: math.max(car.motion.revs, 400) / 1500)
-
     if car.lost != shown.lost {
         shown.lost = car.lost
 
         if car.lost {
-            play(LOST, found.at.Position)
             burn(shown.skin)
         }
     }
@@ -171,7 +162,6 @@ client fn draw_cars() {
     for (number, gone) in cars {
         if seen[number] == nil {
             gone.folder.Destroy()
-            gone.engine?.end()
             cars.remove(number)
         }
     }

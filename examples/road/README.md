@@ -31,7 +31,9 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [men.rivet](men.rivet), [crewman.rivet](crewman.rivet), [skeleton.rivet](skeleton.rivet) | The men on the screen: the farm's soldier in his side's uniform, and how he stands, looks out of a hatch, drives, and hangs when he was hit |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
 | [taught.rivet](taught.rivet) | What the road teaches, a key and a few words once: to drive, to show the crew an enemy, the gun, its sight and its other shell |
-| [shots.rivet](shots.rivet), [sounds.rivet](sounds.rivet) | What is seen and heard of a shot |
+| [shots.rivet](shots.rivet) | What is seen of a shot |
+| [sounds.rivet](sounds.rivet), [voice.rivet](voice.rivet), [hear.rivet](hear.rivet) | Every sound and its place in the file; how loud each is at a moment, in numbers; and what plays them |
+| [said.rivet](said.rivet) | What the crew says, and when |
 | [pilot.rivet](pilot.rivet), [fighter.rivet](fighter.rivet), [programs.rivet](programs.rivet) | A program that drives along the road, one that sees, aims and misses as a man does, and the vehicles they crew |
 | [proof.rivet](proof.rivet), [shot.rivet](shot.rivet) | The car and the gun against their figures |
 | [rough.rivet](rough.rivet), [played.rivet](played.rivet), [walked.rivet](walked.rivet), [measure.rivet](measure.rivet) | The crew over a bad connection, at other frame rates, at their own keys, and getting in and out |
@@ -53,7 +55,15 @@ Each player's machine makes the ground when the game starts, with Roblox's `Edit
 
 ## Whose work is in it
 
-The sounds of shots and steel are the farm's file, slowed down: see [its list](../farm/README.md#whose-work-is-in-it). The engine's, [engine.ogg](sounds/engine.ogg), is worked out by a program: six cylinders at 1,500 turns, no recording.
+The sounds are cut and layered from free recordings, most of the engine from an armoured car of 1943, a petrol six on the road and out of gear. The crew's words are made by a program with voices of its own, and copy no real person. [credits.toml](credits.toml) names the makers.
+
+## What is heard
+
+Inside, the car: its engine under load and off the gas, the gear changes, the wheels' blows through the hull and all that is loose. With the head out of the commander's hatch, or from behind the car, the country: wind, birds, the engine in the open, gravel, mud or water under the wheels. What comes from outside is dull inside, as behind two walls of stone.
+
+A gunner knows by ear when he can fire: the shell slides in, the breech shuts, and the commander says "Loaded." A shell that glances off whines away, one that sticks is a single deep blow, and one that comes in tears, rings in the ears and lets pieces fall. The crew says the same words for the same thing, one at a time, and whoever is out says nothing.
+
+Of all engines, the player's own is heard and the three nearest of the others.
 
 The Heron and the Marten are Rivet's own models, built by [art/vehicles/src](art/vehicles/src/heron.py) with Blender's Python (`pip install bpy numpy pillow`) from the plates in their tables. After a change to a table, make its model again and send it:
 

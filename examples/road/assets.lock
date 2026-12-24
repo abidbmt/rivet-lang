@@ -10,11 +10,6 @@ file = "art/vehicles/truck.glb"
 hash = "7497ed45dbd1a71b23ec65b86234f5e31e1b6908377cc8a5b79e9475a0f5168a"
 id = 136070909492170
 
-[[asset]]
-file = "sounds/engine.ogg"
-hash = "27dbda9189c46fdceb426bbb8bd1f1bd436f0b574422c3d051621d0ec739131c"
-id = 108317469160243
-
 [[mesh]]
 id = 75555633056793
 triangles = 4

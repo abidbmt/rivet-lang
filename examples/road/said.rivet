@@ -1,0 +1,177 @@
+use rivet.sound.{Recording, play}
+use aboard.{Aboard, aboard, mine, worker}
+use arena.{screen}
+use sounds.{SAYS_CLOSE, SAYS_DRIVER_HIT, SAYS_ENGINE_GONE, SAYS_FIRE, SAYS_GLANCED, SAYS_GUNNER_HIT, SAYS_HE_BURNS, SAYS_HIT, SAYS_WHEEL_LOST}
+use things.{Mark, man_of}
+use vehicle.{Job}
+
+-- What the crew of the player's own car says, over its telephone: little, and always the same for the same thing. One
+-- speaks at a time. Nobody says what the player does himself, and nobody who is out says anything.
+
+let TOO_LATE = 2.5          -- seconds: by then it is no news any more
+let BREATH = 0.12           -- between two who speak
+let CLOSE_AGAIN = 25
+let OURS = 45               -- seconds for which a car that we hit is ours to watch
+
+struct Line {
+    who: Job
+    words: Recording
+    at: number
+}
+
+-- The crew as it was a moment ago.
+struct Crew {
+    number: int
+    out: [Job]
+    burning: bool
+    drives: bool
+    wheels: int
+    lost: bool
+}
+
+client let lines: [Line] = []
+client var speaks_until = 0.0
+client var was: Crew? = nil
+client var close_at = -math.huge
+client var struck_at = -math.huge
+
+-- The last car that we hit, and when.
+client var target: int? = nil
+client var target_at = 0.0
+
+client fn is_out(found: Aboard, job: Job) -> bool {
+    let place = found.vehicle.place_for(job) ?? return true
+    man_of(screen.near(worker(found.car, place) ?? return true))?.out ?? true
+}
+
+-- `later` is in how many seconds.
+pub client fn say(who: Job, words: Recording, later: number = 0) {
+    lines.push(Line(who: who, words: words, at: os.clock() + later))
+}
+
+client fn speak(found: Aboard, mine: Job) {
+    let now = os.clock()
+    lines.retain(|line| now - line.at < TOO_LATE)
+
+    if now < speaks_until {
+        return
+    }
+
+    let line = lines.find(|line| line.at <= now) ?? return
+    lines.retain(|other| other != line)
+
+    if line.who != mine and not is_out(found, line.who) {
+        let (from, to) = line.words.takes[1]
+        speaks_until = now + to - from + BREATH
+        play(line.words)
+    }
+}
+
+-- Somebody else's shell met something. `ours` is whether we fired it.
+pub client fn saw_hit(at: Vector3, how: Mark, ours: bool) {
+    let (found, _, _) = mine() ?? return
+
+    if (at - found.at.Position).Magnitude < 4 / 0.28 {
+        struck_at = os.clock()
+        return
+    }
+
+    if not ours {
+        return
+    }
+
+    match how {
+        Hole => say(.Gunner, SAYS_HIT, later: 0.35)
+        Spark => say(.Commander, SAYS_GLANCED, later: 0.35)
+        _ => return
+    }
+
+    var nearest = 6 / 0.28
+
+    for mover in screen.things() {
+        let other = aboard(mover) ?? continue
+        let far = (other.at.Position - at).Magnitude
+
+        if far < nearest and not other.car.burning and not other.car.lost {
+            nearest = far
+            target = other.car.number
+            target_at = os.clock()
+        }
+    }
+}
+
+-- A shell went by, close enough to be meant for us. Unless it still meets us.
+pub client fn went_close() {
+    let now = os.clock()
+
+    if now - close_at < CLOSE_AGAIN {
+        return
+    }
+
+    close_at = now
+
+    after(0.9) {
+        if os.clock() - struck_at > 1.5 {
+            say(.Commander, SAYS_CLOSE)
+        }
+    }
+}
+
+client fn watch(found: Aboard) {
+    let car = found.car
+    let out = [Job.Driver, Job.Gunner, Job.Commander].filter(|job| is_out(found, job))
+    let now = Crew(number: car.number, out: out, burning: car.burning, drives: car.able.drive > 0, wheels: car.motion.gone.len(), lost: car.lost)
+    let before = was
+    was = now
+
+    if before == nil or before.number != now.number or now.lost {
+        return
+    }
+
+    let falls = |job: Job| out.contains(job) and not before.out.contains(job)
+
+    if falls(.Driver) {
+        say(.Commander, SAYS_DRIVER_HIT, later: 0.5)
+    } else if falls(.Gunner) {
+        say(.Commander, SAYS_GUNNER_HIT, later: 0.5)
+    }
+
+    if now.burning and not before.burning {
+        say(.Commander, SAYS_FIRE, later: 0.7)
+    }
+
+    if now.wheels > before.wheels {
+        say(.Driver, SAYS_WHEEL_LOST, later: 0.8)
+    } else if before.drives and not now.drives and not out.contains(.Driver) {
+        say(.Driver, SAYS_ENGINE_GONE, later: 0.8)
+    }
+}
+
+client fn watch_target() {
+    let number = target ?? return
+    let car = screen.things().find(|mover| aboard(mover)?.car.number == number)
+
+    if car == nil or os.clock() - target_at > OURS {
+        target = nil
+        return
+    }
+
+    let its = aboard(car)?.car ?? return
+
+    if its.burning or its.lost {
+        target = nil
+        say(.Commander, SAYS_HE_BURNS, later: 0.6)
+    }
+}
+
+-- Each frame.
+pub client fn talk() {
+    if let (found, place, _) = mine() {
+        watch(found)
+        watch_target()
+        speak(found, place.job)
+    } else {
+        was = nil
+        lines.retain(|_| false)
+    }
+}
