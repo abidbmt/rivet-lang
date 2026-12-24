@@ -1,68 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from many-values.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_quote
-
-do
-	local escapes = {["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ['"'] = '\\"', ["\\"] = "\\\\", ["{"] = "\\{"}
-
-	function rivet_quote(text: string): string
-		local escaped = string.gsub(text, '[%c"\\{]', function(c: string): string
-			return escapes[c] or string.format("\\%03d", string.byte(c))
-		end)
-
-		return `"{escaped}"`
-	end
-end
-
-local rivet_value_none = {}
-local rivet_value_weak = {__mode = "v"}
-
-local rivet_value_up = setmetatable({}, {__mode = "k"})
-
-local function rivet_value_key(v: any): any
-	if v == nil then
-		return rivet_value_none
-	end
-
-	local kind = type(v)
-
-	if kind == "number" and v ~= v then
-		return string.pack("<d", v)
-	elseif kind == "vector" and v ~= v then
-		return string.pack("<ddd", v.X, v.Y, v.Z)
-	end
-
-	return v
-end
-
-local function rivet_value_find(pool: any, made: any, ...: any): any
-	local n = select("#", ...)
-
-	local row = pool
-
-	for i = 1, n do
-		local key = rivet_value_key((select(i, ...)))
-
-		local found = row[key]
-
-		if found == nil then
-			found = if i == n then made else setmetatable({}, rivet_value_weak)
-
-			row[key] = found
-
-			if row ~= pool then
-				rivet_value_up[found] = row
-			end
-		end
-
-		row = found
-	end
-
-	return row
-end
-
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local rivet_pool_Tile = setmetatable({}, rivet_value_weak)
 
 local function rivet_make_Tile(v1: any, v2: any): any
@@ -195,4 +131,3 @@ for _, p: number in prices do
 end
 
 print(total(table.clone(_1)))
-return nil

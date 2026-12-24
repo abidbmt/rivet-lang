@@ -1,17 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from for-map.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_map_len(map: { [any]: any }): number
-	local n = 0
-
-	for _ in map do
-		n += 1
-	end
-
-	return n
-end
-
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local ages: {any} = {["Ana"] = 31, ["Bo"] = 4}
 local total: number = 0
 local names: {any} = {}
@@ -60,4 +47,3 @@ for _, l: {any} in listeners do
 end
 
 print(heard)
-return nil

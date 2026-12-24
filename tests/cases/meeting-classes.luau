@@ -1,7 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from meeting-classes.rivet at -O1. Edit the Rivet file, not this one.
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local function holder_of(part)
 	local _2 = part.Parent
 	if _2 ~= nil and not _2:IsA("Model") then _2 = nil end
@@ -31,4 +28,3 @@ print(either(nil, part):GetPivot().Position.Y)
 print(#things)
 local near = if #things > 1 then workspace else lamp
 print(near.Name)
-return nil

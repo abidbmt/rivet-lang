@@ -1,54 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from struct-parts.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_value_none = {}
-local rivet_value_weak = {__mode = "v"}
-
-local rivet_value_up = setmetatable({}, {__mode = "k"})
-
-local function rivet_value_key(v: any): any
-	if v == nil then
-		return rivet_value_none
-	end
-
-	local kind = type(v)
-
-	if kind == "number" and v ~= v then
-		return string.pack("<d", v)
-	elseif kind == "vector" and v ~= v then
-		return string.pack("<ddd", v.X, v.Y, v.Z)
-	end
-
-	return v
-end
-
-local function rivet_value_find(pool: any, made: any, ...: any): any
-	local n = select("#", ...)
-
-	local row = pool
-
-	for i = 1, n do
-		local key = rivet_value_key((select(i, ...)))
-
-		local found = row[key]
-
-		if found == nil then
-			found = if i == n then made else setmetatable({}, rivet_value_weak)
-
-			row[key] = found
-
-			if row ~= pool then
-				rivet_value_up[found] = row
-			end
-		end
-
-		row = found
-	end
-
-	return row
-end
-
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local rivet_pool_Spot = setmetatable({}, rivet_value_weak)
 
 local function rivet_make_Spot(v1: any, v2: any): any
@@ -60,22 +10,6 @@ local function rivet_make_Spot(v1: any, v2: any): any
 	end
 
 	return made
-end
-
-local rivet_err = table.freeze({})
-
-local function rivet_result_eq(a: any, b: any): boolean
-	local err = type(a) == "table" and a[1] == rivet_err
-
-	if err ~= (type(b) == "table" and b[1] == rivet_err) then
-		return false
-	end
-
-	if err then
-		return a[2] == b[2]
-	end
-
-	return a == b
 end
 
 local Goal_Walking = table.freeze({"Walking"})
@@ -167,5 +101,3 @@ else
 	local why = found[2]
 	print(why)
 end
-
-return nil

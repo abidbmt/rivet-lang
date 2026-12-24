@@ -1,61 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from entity-handles.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
-	error(`no place {i} in a list of {#list}`, 2)
-end
-
-local function rivet_nonzero(n: number, op: string, ...): number
-	if n == 0 then
-		error(`an int {op} by 0`, 2)
-	end
-
-	return n
-end
-
-local function rivet_entity(name: string, keys: { string }): any
-	local e: any = { 0, 0, {}, {}, {}, name, keys }
-
-	for _, k in keys do
-		e[k] = {}
-	end
-
-	return e
-end
-
-local function rivet_remove(e: any, h: number)
-	local s = h % 16777216
-	local ids = e[5]
-
-	if ids[s] ~= h then
-		return
-	end
-
-	ids[s] = false
-	e[2] -= 1
-	local free = e[3]
-	free[#free + 1] = s
-
-	for _, k in e[7] do
-		e[k][s] = nil
-	end
-end
-
-local function rivet_has(e: any, h: number): boolean
-	return e[5][h % 16777216] == h
-end
-
-local function rivet_slot(e: any, h: number, ...): number
-	local s = h % 16777216
-
-	if e[5][s] == h then
-		return s
-	end
-
-	error(`this {e[6]} was removed`, 2)
-end
-
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local Unit = rivet_entity("Unit", {"id", "x", "hp"})
 local Unit_id, Unit_x, Unit_hp = Unit.id, Unit.x, Unit.hp
 
@@ -229,4 +172,3 @@ end
 
 print(Unit[2])
 fight(units)
-return nil

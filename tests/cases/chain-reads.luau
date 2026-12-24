@@ -1,11 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from chain-reads.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
-	error(`no place {i} in a list of {#list}`, 2)
-end
-
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local function Stats_total(self: {any})
 	local self_hits: {any} = self.hits
 	return (self_hits[1] or rivet_past_end(self_hits, 1)) + (self_hits[2] or rivet_past_end(self_hits, 2))
@@ -67,4 +60,3 @@ end
 print(_3)
 print((if some ~= nil then some.name else nil) or "nobody")
 print((if nobody ~= nil then nobody.name else nil) or "nobody")
-return nil
