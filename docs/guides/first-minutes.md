@@ -47,7 +47,7 @@ client {
 }
 ```
 
-Each goal is a case of your own enum, so a new one without its line in `ask` doesn't compile. The player sees the key of what they hold, a mouse button, a gamepad's or the button on their phone, and your words beside it, in their language.
+Each goal is a case of your own enum, so a new one without its line in `ask` doesn't compile. The player sees the key of what they hold, and your words beside it, in their language. A key is drawn with its name on it, a mouse button as a mouse with that button lit, a gamepad's as its own picture. On a phone the button itself gets a ring. [`keycap`](input.md#what-the-player-sees) draws the same key anywhere else in your game.
 
 In Luau this is a flag in the save for each hint, a loop that looks when to show it, a picture of the key for each device, and a line for the analytics at each place where it is done.
 
@@ -62,7 +62,7 @@ In Luau this is a flag in the save for each hint, a loop that looks when to show
 | `after` | Another goal that comes first |
 | `wait` | So many seconds it is needed before it shows, 3 if you say nothing |
 
-`wait` is what keeps a tutorial out of the way: whoever knows the key uses it within three seconds, and never sees a word. One line shows at a time. It goes when the goal is done, when it isn't needed any more, or after nine seconds, and comes three times a visit at most.
+`wait` is what keeps a tutorial out of the way: whoever knows the key uses it within three seconds, and never sees a word. One line shows at a time. It goes when the goal is done, when it isn't needed any more, or after nine seconds, and comes three times a visit at most. Five seconds pass before the next one.
 
 A goal with neither `key` nor `done` is finished by the server, with `finish`. It gives `true` the first time only, which is the moment for a reward:
 

@@ -1,4 +1,5 @@
 use rivet.goals.{Ask, RivetGoals, asking, counted, goals, goal_came, goal_done, teach}
+use rivet.keycap.{keycap}
 
 -- A small game that asks for five things, for the tests of rivet.goals.
 
@@ -206,7 +207,7 @@ test("each key is drawn by the name a player knows, a mouse button without one, 
     expect(screen.reads == "Shield up")
     press(ana, .MouseRightButton)
     scene.corner = true
-    await task.wait(4)
+    await task.wait(7)
     expect(screen.reads == "Q | E | Lean out")
     press(ana, .Q)
     await task.wait(8)
@@ -238,7 +239,7 @@ test("one goal waits for another, and one the screen decides nothing about waits
     expect(lessons.finish(ana, .Chest))
     expect(not lessons.finish(ana, .Chest))
     expect(lessons.finish(ana, .Shield))
-    await task.wait(5)
+    await task.wait(7)
     expect(Screen.of(ana)!.says == "Heavy")
     press(ana, .R)
     await task.wait(0.5)
@@ -404,4 +405,21 @@ test("from old saves 16 to 23") {
 
 test("from old saves 24 to 31") {
     await visits(24)
+}
+
+story("every kind of key") {
+    ScreenGui() {
+        Frame(
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromScale(0.5, 0.4),
+            AutomaticSize: .XY,
+            BackgroundColor3: Color3.fromRGB(16, 16, 18),
+        ) {
+            UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 12))
+
+            for key in [Keys.guard, Keys.heavy, Keys.lean, Keys.run] {
+                keycap(key)
+            }
+        }
+    }
 }

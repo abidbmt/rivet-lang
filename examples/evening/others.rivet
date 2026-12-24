@@ -1,4 +1,5 @@
 use arena.{screen}
+use numbers.{METRE}
 use body.{Piece, Stance, limbs, stood}
 use soldier.{Side, Soldier}
 use truck.{seat_at}
@@ -9,7 +10,11 @@ use truck_seen.{truck_now}
 struct Figure {
     parts: [Part]
     limbs: [Piece]
+    hidden: bool = false
 }
+
+-- Nobody is drawn whose head the player's own eye is as near to as this, in metres.
+client let INSIDE = 0.55
 
 -- Where this player's own shoulders are, in this frame.
 pub client var shoulders = Vector3.zero
@@ -77,6 +82,17 @@ pub client fn draw_others() {
         for (i, limb) in now.enumerate() {
             shown.parts[i].CFrame = limb.at
             shown.parts[i].Size = limb.size
+        }
+
+        let eye = workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero
+        let hidden = (now[1].at.Position - eye).Magnitude < INSIDE * METRE
+
+        if hidden != shown.hidden {
+            shown.hidden = hidden
+
+            for part in shown.parts {
+                part.Transparency = if hidden { 1 } else { 0 }
+            }
         }
 
         -- A medic is known by a white helmet.

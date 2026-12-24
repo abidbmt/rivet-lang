@@ -3235,6 +3235,16 @@ class_methods.AnalyticsService = {
 	LogProgressionEvent = function() end,
 }
 
+class_methods.UserInputService = {
+	-- The space bar's name is a blank, as a player's Roblox showed it.
+	GetStringForKeyCode = function(_, code)
+		return if code.Name == "Space" then " " else code.Name
+	end,
+	GetImageForKeyCode = function(_, code)
+		return `rbxasset://textures/ui/Controls/{code.Name}.png`
+	end,
+}
+
 class_methods.CollectionService = {
 	AddTag = function(_, i, tag)
 		add_tag(i, tag)

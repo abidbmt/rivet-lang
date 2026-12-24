@@ -1,6 +1,6 @@
 use rivet.keycap.{keycap}
 use rivet.seen.{seen}
-use rivet.window.{fit}
+use rivet.window.{fit, room}
 
 -- What a game asks of a player in their first minutes. A goal is one case of the game's own enum: it is said when it is
 -- first needed, goes once it was done, and is never said again to whoever has done it. What is done is saved with the
@@ -31,6 +31,9 @@ pub struct Ask[G] {
 -- A line stays for so long, and comes back when it is needed again, so often in one visit at most.
 let SHOWN_FOR = 9
 let MOST = 3
+
+-- One line has gone for so long before the next comes.
+let PAUSE = 5
 
 -- A need that is back within this many seconds never went.
 let LINGERS = 1.5
@@ -68,6 +71,8 @@ struct Course {
     known: Set[int] = Set([])
     now: Line? = nil
     began: number = 0
+    shows: bool = false
+    ended: number = -math.huge
 
     -- Somebody comes to a goal, and has done it.
     asks: fn(int) = |_| {}
@@ -147,9 +152,15 @@ struct Course {
             }
         }
 
-        if self.now == nil {
+        if self.shows and self.now == nil {
+            self.shows = false
+            self.ended = clock
+        }
+
+        if self.now == nil and clock - self.ended >= PAUSE {
             if let line = next {
                 self.now = line
+                self.shows = true
                 self.began = clock
                 line.said += 1
             }
@@ -335,11 +346,14 @@ client fn drawn(text: Rich, key: InputAction?) -> Frame {
         TextLabel(
             Text: text,
             AutomaticSize: .XY,
+            TextWrapped: true,
             BackgroundTransparency: 1,
             TextColor3: Color3.fromRGB(235, 235, 230),
             TextSize: 28,
             Font: .BuilderSansBold,
-        )
+        ) {
+            UISizeConstraint(MaxSize: Vector2(room().X * 0.7, math.huge))
+        }
     }
 }
 

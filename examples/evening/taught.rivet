@@ -2,6 +2,7 @@ use rivet.goals.{Ask, RivetGoals, goals, teach}
 use arena.{arena, screen}
 use evening.{Mine, choose, evening, plan, who_is}
 use evening_clock.{seconds, truck_run}
+use first.{begin, first_words}
 use keys.{Keys, reading}
 use north.{at_peace}
 use numbers.{METRE, numbers}
@@ -12,7 +13,7 @@ use valley.{Place}
 use view.{played}
 
 -- What the evening teaches: whom to go with, the map, the breath, and how a recruit gets to a squad that is far away.
--- Nothing while anybody could be shot.
+-- Nothing while the first words stand there, or while anybody could be shot.
 
 pub enum Lesson {
     Map
@@ -23,9 +24,9 @@ pub enum Lesson {
 
 pub text Taught in English {
     Map => "Your map"
-    Follow(name: string, way: string) => "Follow {name}, {way}"
+    Follow(name: string, way: string, metres: int) => "Follow {name}: {metres} metres, {way}"
     Breath => "Hold your breath"
-    Truck => "Take the truck to your squad"
+    Truck(way: string) => "Your truck, {way}"
 }
 
 pub let lessons = goals(Lesson.cases, |lesson| "{lesson}")
@@ -33,6 +34,9 @@ pub let lessons = goals(Lesson.cases, |lesson| "{lesson}")
 -- A leader who is farther away than this is out of sight, and one this near is followed, in metres.
 let FAR = 120
 let WITH = 14
+
+-- From farther away than this nobody walks back to the truck, in metres.
+let NEAR = 250
 
 -- An enemy this near and in the picture is no time for words, in metres.
 let DANGER = 80
@@ -74,7 +78,7 @@ every(1) {
 client fn free() -> Soldier? {
     let me = screen.own() ?? return nil
     let mine = Mine.mine
-    let busy = mine.word != "fit" or mine.helps or mine.carries
+    let busy = mine.word != "fit" or mine.helps or mine.carries or first_words() != ""
 
     if busy or reading or played != nil or line != "" or me.near.doing != .Up or me.near.body.climb != nil { nil } else { me }
 }
@@ -96,16 +100,27 @@ client fn in_danger(me: Soldier) -> bool {
     }) != nil
 }
 
--- From the player's feet to their leader's, once that one has left the camp and while they see each other.
+-- From the player's feet to their leader's, once that one is on the way and while they see each other.
 client fn to_leader() -> Vector3? {
     let me = screen.own() ?? return nil
-    let leader = screen.at.thing(Led.mine.by) ?? return nil
-    if in_camp(leader.near.body.at) { nil } else { leader.near.body.at - me.near.body.at }
+    let leader = (screen.at.thing(Led.mine.by) ?? return nil).near.body
+
+    if in_camp(leader.at) and leader.flat_speed() < METRE {
+        nil
+    } else {
+        leader.at - me.near.body.at
+    }
 }
 
--- Where the leader is, as somebody would say it who looks where the player looks.
-client fn way_to_leader() -> string {
-    let off = CFrame.Angles(0, -(screen.own()?.near.body.yaw ?? 0), 0) * (to_leader() ?? Vector3.zero)
+-- From the player's feet to the truck, while it waits in the camp.
+client fn to_truck() -> Vector3? {
+    let me = screen.own() ?? return nil
+    if truck_stands() { truck_at() - me.near.body.at } else { nil }
+}
+
+-- Where something is, as somebody would say it who looks where the player looks.
+client fn way(to: Vector3?) -> string {
+    let off = CFrame.Angles(0, -(screen.own()?.near.body.yaw ?? 0), 0) * (to ?? Vector3.zero)
 
     if math.abs(off.X) > math.abs(off.Z) {
         if off.X > 0 { "to your right" } else { "to your left" }
@@ -114,9 +129,17 @@ client fn way_to_leader() -> string {
     }
 }
 
+-- As a soldier says a distance.
+client fn tens(to: Vector3?) -> int {
+    math.round((to?.Magnitude ?? 0) / METRE / 10) * 10
+}
+
+client fn truck_at() -> Vector3 {
+    truck_place(my_road, truck_run, seconds()).Position
+}
+
 client fn truck_stands() -> bool {
-    let at = truck_place(my_road, truck_run, seconds()).Position
-    seconds() >= truck_run.began + truck_run.takes() and in_camp(at)
+    seconds() >= truck_run.began + truck_run.takes() and in_camp(truck_at())
 }
 
 client fn rides() -> bool {
@@ -139,7 +162,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             wait: 5,
         )
         Follow => Ask(
-            text: Taught.Follow(name: Led.mine.name, way: way_to_leader()),
+            text: Taught.Follow(name: Led.mine.name, way: way(to_leader()), metres: tens(to_leader())),
             needed: || {
                 let me = free() ?? return false
                 let off = to_leader() ?? return false
@@ -156,15 +179,13 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             wait: 0.5,
         )
         Truck => Ask(
-            text: Taught.Truck,
+            text: Taught.Truck(way: way(to_truck())),
+            key: Keys.hand,
             needed: || {
-                let me = free() ?? return false
-                Led.mine.by != 0 and Led.mine.far and in_camp(me.near.body.at) and truck_stands()
+                let off = to_truck() ?? return false
+                free() != nil and Led.mine.by != 0 and Led.mine.far and off.Magnitude < NEAR * METRE
             },
             done: rides,
-
-            -- The first words a recruit reads have said it already.
-            wait: 15,
         )
     }
 }
@@ -194,6 +215,21 @@ test fn put(id: int, at: Vector3) {
     let body = arena.at.thing(id)!
     body.near.body.at = at
     body.near.body.velocity = Vector3.zero
+}
+
+-- The first words are for whoever waits an hour here. These are over once they were read.
+client remote fn read_shorter_words() {
+    begin("Somebody.", .Rifleman, "", .Gone)
+}
+
+-- Until the player has read them, and walked.
+test fn reads(player: Player) {
+    await task.wait(1)
+    read_shorter_words(player)
+    await task.wait(12)
+    hold(player, .W)
+    await task.wait(2.5)
+    release(player, .W)
 }
 
 test fn learn(player: Player, lesson: Lesson) {
@@ -252,7 +288,7 @@ test("a recruit learns the map, the squad, the breath and the truck in any order
 
     for name in ["Ana", "Bo"] {
         let player = await join(name)
-        await task.wait(14)
+        await task.wait(2)
 
         -- On Roblox a test's player has no screen.
         if not arena.of(player)[1].hands.legs.there {
@@ -261,8 +297,9 @@ test("a recruit learns the map, the squad, the breath and the truck in any order
 
         if who_is(player)!.role != .Rifleman {
             choose(player, .Rifleman)
-            await task.wait(13)
         }
+
+        await reads(player)
 
         let order = Lesson.cases.copy()
         luck.Shuffle(order)
