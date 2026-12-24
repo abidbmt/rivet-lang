@@ -16,8 +16,9 @@ client fn shot(takes: [(number, number)]) -> Recording {
     Recording(file: Gunfire.field, takes: takes, near: 12, carries: 900, says: .Some)
 }
 
+-- A run is heard 50 metres off, as `heard_as` has it.
 client fn step(takes: [(number, number)]) -> Recording {
-    Recording(file: Gunfire.field, takes: takes, loud: 1.25, near: 2, carries: 40, warns: 10)
+    Recording(file: Gunfire.field, takes: takes, loud: 1.25, near: 2, carries: 50, warns: 10)
 }
 
 -- What the player's own hands do, in their own head.

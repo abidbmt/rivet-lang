@@ -2,6 +2,7 @@ use arena.{heard, screen}
 use clips.{IDLE, RAISE, RELOAD, RELOAD_EMPTY}
 use field.{Stuff, my_field}
 use harm.{Hit}
+use known.{heard_as}
 use measure.{answered, struck}
 use numbers.{METRE, numbers}
 use others.{gun_of, stance_of}
@@ -100,15 +101,16 @@ client fn hear_steps() {
         }
 
         paces[man.id] = gone
-        let speed = body.velocity.Magnitude / METRE
-        let loud = math.clamp(speed / numbers.man.walking.run_speed, 0.1, 1) * if body.crouch > 0.5 { 0.4 } else { 1 }
+        let (carries, loud) = heard_as(body)
 
         if mine {
             play(ground_under(body.at), loud: 0.08 * loud)
             continue
         }
 
-        play(ground_under(man.near.body.at), man.near.body.at, loud: loud, by: man.id)
+        if (man.near.body.at - shown.body.at).Magnitude < carries * METRE {
+            play(ground_under(man.near.body.at), man.near.body.at, loud: loud, by: man.id)
+        }
     }
 
     for (id, _) in paces {
