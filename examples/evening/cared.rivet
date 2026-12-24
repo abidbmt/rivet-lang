@@ -61,10 +61,10 @@ test("a burst is one wound") {
     let man = evening.of_squad(1)[3]
     hurt(evening, man, "a shot", false)
     hurt(evening, man, "a shot in the head", true)
-    expect(man.word == "wounded")
+    expect(man.state == .Wounded)
     await task.wait(numbers.caring.one_wound + 0.6)
     hurt(evening, man, "a shot", false)
-    expect(man.word == "dying")
+    expect(man.state == .Dying)
 }
 
 test("the medic brings one back from death, and one nobody reaches dies for good") {
@@ -72,11 +72,11 @@ test("the medic brings one back from death, and one nobody reaches dies for good
     let evening = small(6)
     let (medic, mate) = (evening.men[3], evening.men[5])
     hurt(evening, mate, "a shot", false)
-    expect(mate.word == "wounded" and mate.up())
+    expect(mate.state == .Wounded and mate.up())
     hurt(evening, mate, "a shot", false)
-    expect(mate.word == "dying" and not mate.up())
+    expect(mate.state == .Dying and not mate.up())
     go_on(evening, 40)
-    expect(mate.word == "fit")
+    expect(mate.state == .Fit)
 
     -- No medic, and the others can only carry.
     evening.men.retain(|man| man.id != medic.id)
@@ -84,7 +84,7 @@ test("the medic brings one back from death, and one nobody reaches dies for good
     let name = mate.name
     hurt(evening, mate, "a shot in the chest", false)
     go_on(evening, BLEEDING + 2)
-    expect(mate.word == "dying")
+    expect(mate.state == .Dying)
     go_on(evening, DYING * 2 + 20)
     expect(evening.men.find(|man| man.name == name) == nil)
     expect(evening.graves.len() == 1)
@@ -143,12 +143,12 @@ test("somebody carried bleeds half as fast, and the truck takes them to the doct
     expect(load(evening, by))
     expect(mate.seat != 0 and by.carries == 0)
     go_on(evening, 130)
-    print("after 130 seconds {mate.word}, {math.round((mate.at - Place.Camp.at()).Magnitude / METRE)} metres from the camp's middle")
-    expect(mate.word == "fit")
+    print("after 130 seconds {mate.state}, {math.round((mate.at - Place.Camp.at()).Magnitude / METRE)} metres from the camp's middle")
+    expect(mate.state == .Fit)
 }
 
 client remote fn ask_body() {
-    say_body("{Mine.mine.word} {Mine.mine.paper.name} {Mine.mine.paper.marks.len()}")
+    say_body("{Mine.mine.state} {Mine.mine.paper.name} {Mine.mine.paper.marks.len()}")
 }
 
 player struct BodyHeard {
@@ -183,14 +183,14 @@ test("a player who dies is somebody else minutes later, and knows nothing") {
     await task.wait(1.2)
     man.paper.marks.push(Mark(at: Vector3.zero, sign: .Danger))
     evening.wrote(man)
-    expect(await body_of(ana) == "fit {man.name} 1")
+    expect(await body_of(ana) == "Fit {man.name} 1")
 
     -- Down, and the camp's own people get them up again.
     hurt(evening, man, "a shot in the chest", false)
     hurt(evening, man, "a shot in the chest", false)
-    expect(await body_of(ana) == "dying {man.name} 1")
+    expect(await body_of(ana) == "Dying {man.name} 1")
     await task.wait(45)
-    expect(await body_of(ana) == "fit {man.name} 1")
+    expect(await body_of(ana) == "Fit {man.name} 1")
     let men = evening.men.len()
 
     -- And once for good.
@@ -201,9 +201,9 @@ test("a player who dies is somebody else minutes later, and knows nothing") {
     await task.wait(7)
     let again = who_is(ana)!
     expect(again.name != man.name)
-    expect(again.word == "fit")
+    expect(again.state == .Fit)
     expect(evening.men.len() == men)
-    expect(await body_of(ana) == "fit {again.name} 0")
+    expect(await body_of(ana) == "Fit {again.name} 0")
     expect((again.at - Place.Camp.at()).Magnitude < Place.Camp.round())
 }
 

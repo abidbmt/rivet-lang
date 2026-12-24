@@ -3,7 +3,6 @@ use evening.{Mine, lend_hand, shoulder}
 use evening_clock.{seconds, truck_run}
 use keys.{Keys, hand_key, reading, shoulder_key}
 use numbers.{METRE, numbers}
-use people.{Role}
 use soldier.{Soldier}
 use truck.{my_road, truck_place}
 
@@ -59,11 +58,11 @@ pub client fn look_near() {
     state = ""
     let me = screen.own() ?? return
     let mine = Mine.mine
-    let heals = mine.paper.role == .Medic or mine.paper.role == .Doctor
+    let heals = mine.paper.role.heals()
 
-    state = match mine.word {
-        "wounded" => "You are wounded, and limp.{time_left(mine.left)} {if mine.helped { "A medic comes to you: stay where you are." } else { "Go to a white helmet, or back to the camp." }}"
-        "dying" => "You can't get up.{time_left(mine.left)} {if mine.helped { "Somebody is on the way to you." } else { "Nobody can come yet." }}"
+    state = match mine.state {
+        Wounded => "You are wounded, and limp.{time_left(mine.left)} {if mine.helped { "A medic comes to you: stay where you are." } else { "Go to a white helmet, or back to the camp." }}"
+        Dying => "You can't get up.{time_left(mine.left)} {if mine.helped { "Somebody is on the way to you." } else { "Nobody can come yet." }}"
         _ => if mine.fills { "You fill your pouches." } else { "" }
     }
 
