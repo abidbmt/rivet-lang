@@ -20,8 +20,8 @@ RunService.Heartbeat:Connect(rivet_thread("`on` at made-once.rivet:13", @native 
 end, true))
 
 local function worst()
-	local rat_health: number = rat.health
-	return if rat_health < 50 then rat_health else nil
+	local rat_health_: number = rat.health
+	return if rat_health_ < 50 then rat_health_ else nil
 end
 
 local function mark(height: number?, height_get, height_sets)
@@ -79,7 +79,8 @@ end)
 
 	do
 		do
-			local health: number? = worst()
+			local rat_health__: number = rat.health
+			local health: number? = if rat_health__ < 50 then rat_health__ else nil
 
 			if health ~= nil then
 				do
@@ -152,7 +153,8 @@ end
 board().Parent = workspace
 
 local function _23()
-	return worst()
+	local rat_health: number = rat.health
+	return if rat_health < 50 then rat_health else nil
 end
 
 mark(_23(), _23, {}).Parent = workspace
