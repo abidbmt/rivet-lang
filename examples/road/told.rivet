@@ -9,7 +9,7 @@ use shells.{laid}
 use sounds.{LOADED}
 use things.{Gun, car_of, man_of}
 use vehicle.{Place, Turret}
-use view.{back_at, sighted, wish}
+use view.{ROUND, back_at, wish, zoom}
 
 -- What the player reads from where he sits: the driver's instruments, or where the turret points. Under it, who is in
 -- which seat.
@@ -25,6 +25,9 @@ client var marks: [number] = []
 client var points: Vector2? = nil
 client var points_far = ""
 client var dark = 0.0
+
+-- How thick the black round the sight is, in pixels, 0 without one.
+client var tube = 0.0
 client var broken = ""
 client var hit_at = 0.0
 
@@ -80,7 +83,8 @@ client fn seats(found: Aboard, place: Place) -> string {
         names.push("{i} {seat.name}: {if seat.at == place.at { "you" } else { who }}")
     }
 
-    "{names.join("     ")}     E: get out"
+    let sight = if UserInputService.PreferredInput == .KeyboardAndMouse and place.job != .Driver and zoom == 0 { "Right button: sight     " } else { "" }
+    "{names.join("     ")}     {sight}E: get out"
 }
 
 client fn near_by() -> string {
@@ -113,6 +117,8 @@ client fn state(found: Aboard) -> string {
         "Back on the road in {math.ceil(back_at - os.clock())} s"
     } else if car.able.shoot == 0 and found.vehicle.turret != nil {
         "The gun can't fire."
+    } else if car.able.aim < 1 and (found.vehicle.turret?.steadied ?? 0) > 0 {
+        "The turret is hit: nothing steadies the gun."
     } else {
         ""
     }
@@ -156,6 +162,7 @@ pub client fn tell() {
     marks = []
     dark = if os.clock() - began < 1.5 { 1 } else { 0 }
     broken = ""
+    tube = if zoom > 0 { camera.ViewportSize.Magnitude / 2 } else { 0 }
     show_point(camera)
 
     if let (found, place, man) = mine() {
@@ -163,7 +170,7 @@ pub client fn tell() {
         hear_loading(found)
         dark = if man.out { math.max(dark, 0.6) } else { dark }
 
-        if place.job == .Gunner and sighted {
+        if place.job == .Gunner and zoom > 0 {
             in_sight(camera, found.vehicle.turret ?? return, man.gun)
         }
 
@@ -222,6 +229,19 @@ client fn aside(i: int) -> number {
 client fn told() -> ScreenGui {
     ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true) {
         fit()
+
+        -- What one sees through a sight or glasses is round, and the words stand over the black.
+        Frame(
+            Visible: tube > 0,
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromScale(0.5, 0.5),
+            Size: UDim2.fromScale(ROUND, ROUND),
+            BackgroundTransparency: 1,
+        ) {
+            UIAspectRatioConstraint(AspectRatio: 1)
+            UICorner(CornerRadius: UDim(0.5, 0))
+            UIStroke(Color: Color3.new(0, 0, 0), Thickness: tube)
+        }
 
         Frame(Size: UDim2.fromScale(1, 1), BackgroundColor3: Color3.new(0, 0, 0), BackgroundTransparency: 1 - dark)
 
@@ -313,6 +333,7 @@ story("a gunner's sight") {
     broken = "The driver is out.     1: take the wheel"
     marks = [0.52, 0.54, 0.57, 0.61]
     points = Vector2(0.9, if touched() { 0.74 } else { 0.5 })
+    tube = 1200
     points_far = "1200 m ►"
     told()
 }

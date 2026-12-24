@@ -3,7 +3,7 @@ use rivet.act.{RATE}
 use aboard.{aboard, mine}
 use arena.{arena, screen}
 use battle.{falls, machine_of, mend}
-use crew.{muzzle}
+use crew.{muzzle, way_of}
 use drive.{placed}
 use fighter.{Fighter, learn, meet, wants}
 use ground.{ground}
@@ -146,10 +146,9 @@ client fn lay_exactly() {
         let way = to - from
         let up = math.asin(way.Unit.Y) + rise
         let round = math.atan2(-way.X, -way.Z)
-        let wants = CFrame.Angles(0, round, 0) * CFrame.Angles(up, 0, 0) * Vector3(0, 0, -1)
-        let inside: Vector3 = car.VectorToObjectSpace(wants)
-        hands.turn = math.atan2(-inside.X, -inside.Z)
-        hands.lift = math.asin(inside.Y)
+        let wants = way_of(round, up)
+        hands.turn = round
+        hands.lift = up
 
         if (points - wants).Magnitude * far < 0.4 and man.gun.wait == 0 and os.clock() - last > 1 {
             hands.fire.press()
