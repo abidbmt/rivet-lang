@@ -1,4 +1,12 @@
 [[credit]]
+files = ["sounds.rivet"]
+name = "The sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2026"
+maker = "344 Audio, BluezoneCorp, Bottle Rocket Fx, Coll Anderson, Conor Bradley, Double Trouble Audio, Eiravaein Works, Epic Stock Media, Game Audio Factory, Gamemaster Audio, Glitchedtones, Hzandbits, InMotionAudio, InspectorJ, Jake Fielding, Joshua Reinhardt, Justsoundeffects, L.A. Sounds, Levan Nadashvili, Matt Script, Olivier Girardot, Phase 4 Libraries, Pole Position Production, RDGSFX002, Red Libraries, Robert Cordova, Rock The Speakerbox, Shapeforms, ShapingWaves, SmartSoundFX, SoundBits, SoundFxwizard, Soundopolis, Soundrangers, Sounds Great, Studio 23, The AudioVille, The Chris Alan, The Sound Keeper, TheLibrarybyEmptySea, Timothy McHugh, Tovusound"
+source = "https://sonniss.com/gameaudiogdc"
+license = "Sonniss GameAudioGDC, free in games"
+taken = "2026-12-24"
+
+[[credit]]
 files = ["art/place/kit.glb"]
 name = "The crypt's stones, vaults, graves and bones"
 maker = "Rivet"
