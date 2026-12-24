@@ -1,5 +1,5 @@
 use aboard.{Aboard, eye, mine}
-use arena.{me, screen}
+use arena.{PUTS_BACK, me, screen}
 use crew.{between}
 use ground.{my_ground}
 use keys.{Keys}
@@ -31,6 +31,9 @@ pub client var behind = false
 -- Where the gunner wants the gun, as a share of the picture from its middle. `nil` when it is there, or for the others.
 pub client var wish: Vector2? = nil
 pub client var sighted = false
+
+-- When the car is put back onto the road, if it stands still until then.
+pub client var back_at = 0.0
 
 -- Where his eye is, for all that is aimed. The picture shakes about it.
 client var eyes = CFrame.identity
@@ -189,9 +192,11 @@ client {
     }
 
     on Keys.back.Pressed {
-        if let (found, _, _) = mine() {
+        if let (found, place, _) = mine() {
             if found.car.able.drive == 0 {
                 give_it_up()
+            } else if place.job == .Driver {
+                back_at = os.clock() + PUTS_BACK
             }
         }
     }

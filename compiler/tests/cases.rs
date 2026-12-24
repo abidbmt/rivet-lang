@@ -875,10 +875,10 @@ fn stories_show_their_screens() {
             let Ok(Some((module, names))) = rivet::compile_stories(&file, level) else {
                 break;
             };
-            let shown = rivet::standin::stories(&module, &names, &luau_binary()).unwrap();
+            let shown = rivet::standin::stories(&module, &names, &luau_binary(), false).unwrap();
             if path.starts_with(repo().join("examples")) && shown.iter().any(|s| !s.passed) {
                 failures.push(format!(
-                    "{}: a story did not show:\n{}",
+                    "{}: a story is wrong:\n{}",
                     path.display(),
                     rivet::standin::stories_report(&shown)
                 ));

@@ -18,6 +18,12 @@ pub const SERVER: &str = include_str!("standin/server.luau");
 /// Each player's side of a test, and the network to it.
 pub const PLAYERS: &str = include_str!("standin/players.luau");
 
+/// Lays a player's screen out as Roblox does, with the width of each letter
+/// of Roblox's fonts, and says what is wrong with it on a device.
+const SCREEN: &str = include_str!("standin/screen.luau");
+const LETTERS: &str = include_str!("standin/letters.luau");
+const SHOWN: &str = include_str!("standin/shown.luau");
+
 /// The network between the server and each player's side in a test
 /// (`rivet test --ping 150 --loss 2`). The default is a perfect one.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -47,6 +53,16 @@ const MOST_SIDES: usize = 8;
 const ON_A_SIDE: &str = "\"Camera\" \"PlayerScripts\" \"UserInputService\" \"VRService\" \"GuiService\" \
     \"RemoteEvent\" \"UnreliableRemoteEvent\" \"InputContext\" \"InputAction\" \
     Enum.CameraMode Enum.CameraType Enum.DisplaySize Enum.InputActionType Enum.MouseBehavior Enum.PreferredInput ";
+
+/// What a story uses besides, to lay its screen out and look at it
+/// (`standin/screen.luau`, `standin/shown.luau`).
+const ON_A_SCREEN: &str = "\"ScreenGui\" \"UIListLayout\" \"UIGridLayout\" \"UITableLayout\" \"UIPageLayout\" \"UIPadding\" \"UIScale\" \
+    \"UISizeConstraint\" \"UITextSizeConstraint\" \"UIAspectRatioConstraint\" \"UIFlexItem\" \"UIStroke\" \"UIGradient\" \"UICorner\" \
+    \"TextLabel\" \"TextButton\" \"TextBox\" \"ImageLabel\" \"ImageButton\" \"ScrollingFrame\" \"CanvasGroup\" \"InputActionLabel\" \
+    Enum.ApplyStrokeMode Enum.AspectType Enum.AutomaticSize Enum.DominantAxis Enum.FillDirection Enum.Font Enum.FontStyle Enum.FontWeight \
+    Enum.HorizontalAlignment Enum.ItemLineAlignment Enum.PreferredTextSize Enum.ScaleType Enum.ScreenInsets \
+    Enum.ScrollBarInset Enum.ScrollingDirection Enum.SizeConstraint Enum.SortOrder Enum.StartCorner Enum.TextTruncate \
+    Enum.UIFlexAlignment Enum.UIFlexMode Enum.VerticalAlignment Enum.ZIndexBehavior ";
 
 /// Luau's own libraries and tables a player's side has its own of, besides
 /// `GLOBALS`.
@@ -503,6 +519,19 @@ fn kind(ty: &ApiType) -> char {
 /// Runs a Luau file on the stand-in as a Luau execution task runs on a real
 /// server, and gives what it printed.
 pub fn run_file(text: &str, luau: &Path) -> Result<String, String> {
+    run_file_using(text, "", "", &[], luau)
+}
+
+/// `run_file`, with Luau that runs before the task (`head`), the names of
+/// what more of Roblox's API it uses, and more files of the stand-in's
+/// beside it.
+fn run_file_using(
+    text: &str,
+    head: &str,
+    uses: &str,
+    beside: &[(&str, &str)],
+    luau: &Path,
+) -> Result<String, String> {
     let dir = std::env::temp_dir().join(format!(
         "rivet-standin-{}-{}",
         std::process::id(),
@@ -512,12 +541,22 @@ pub fn run_file(text: &str, luau: &Path) -> Result<String, String> {
     let names = GLOBALS.join(", ");
     let values: Vec<String> = GLOBALS.iter().map(|g| format!("rivet_s.{g}")).collect();
     let task = format!(
+<<<<<<< HEAD
         "local rivet_require = require local rivet_s = require(\"./server\") local {names} = {} return rivet_s.run(function() {}\nend)\n",
         values.join(", "),
         with_methods(text)
+=======
+        "local rivet_require = require local rivet_s = require(\"./server\") {head}local {names} = {} return rivet_s.run(function() {text}\nend)\n",
+        values.join(", ")
+>>>>>>> origin/main
     );
     let result = std::fs::write(dir.join("server.luau"), SERVER)
-        .and_then(|()| std::fs::write(dir.join("data.luau"), data(text)))
+        .and_then(|()| std::fs::write(dir.join("data.luau"), data(&format!("{text}{uses}"))))
+        .and_then(|()| {
+            beside
+                .iter()
+                .try_for_each(|(name, text)| std::fs::write(dir.join(name), text))
+        })
         .and_then(|()| std::fs::write(dir.join("task.luau"), task))
         .map_err(|e| e.to_string())
         .and_then(|()| {
@@ -942,72 +981,220 @@ pub fn compare(roblox: Vec<Outcome>, stand_in: &[Outcome]) -> Vec<Outcome> {
 pub struct Shown {
     pub name: String,
     pub screen: String,
+    /// Whether it gave its screen, and a player on every device can read and
+    /// press it.
     pub passed: bool,
     pub detail: String,
+    /// What is wrong with the screen, a line each, with the devices it is
+    /// wrong on.
+    pub faults: Vec<Fault>,
+    /// Its picture on each device, as SVG, as it is and with the largest text.
+    pub pictures: Vec<Picture>,
 }
 
+/// One thing wrong with a story's screen (`standin/shown.luau`).
+pub struct Fault {
+    pub text: String,
+    /// The devices it is wrong on, by name.
+    pub on: Vec<&'static str>,
+    /// Only with Roblox's largest text and words 40% longer.
+    pub hard: bool,
+    /// Advice, which fails nothing.
+    pub soft: bool,
+}
+
+pub struct Picture {
+    pub device: &'static str,
+    pub hard: bool,
+    pub svg: String,
+}
+
+/// The devices a story is shown on (`M.devices` in standin/shown.luau), and
+/// what they are called.
+const DEVICES: &[(&str, &str)] = &[
+    ("computer", "computer"),
+    ("phone", "phone"),
+    ("upright", "phone upright"),
+    ("tablet", "tablet"),
+    ("tv", "TV"),
+];
+
 /// Shows each story of a stories' module (`luau::write_stories`) on the
-/// stand-in, each in a Luau of its own.
+/// stand-in, on every device, each in a Luau of its own.
 pub fn stories(
     module: &crate::luau::Luau,
     names: &[String],
     luau: &Path,
+    pictures: bool,
 ) -> Result<Vec<Shown>, String> {
-    let shown = crate::cores::on_each(names.len(), |i| {
-        let name = &names[i];
+    let runs = crate::cores::on_each(names.len() * DEVICES.len(), |n| {
+        let (device, _) = DEVICES[n % DEVICES.len()];
         // A stop is said, on the first line, so the line map holds.
         let text = format!(
             "game:GetService(\"ScriptContext\").Error:Connect(function(m) print(\"--rivet-stop--\") print(m) end) {}",
-            module.text.replacen(
+            with_lerp(&module.text.replacen(
                 "local rivet_pick = tonumber((...))",
-                &format!("local rivet_pick = {}", i + 1),
+                &format!("local rivet_pick = {}", n / DEVICES.len() + 1),
                 1
-            )
+            ))
         );
-        let printed = run_file(&text, luau)?;
-        let printed = module.map.translate(&printed, "./task.luau");
-        Ok(match printed.split_once("--rivet-story--\n") {
-            Some((said, screen))
-                if !printed.contains("--rivet-gap--") && !printed.contains("--rivet-stop--") =>
-            {
-                Shown {
-                    name: name.clone(),
-                    screen: screen.to_string(),
-                    passed: true,
-                    detail: said.trim_end().to_string(),
-                }
-            }
-            _ => {
-                let why = match printed.rsplit_once("--rivet-gap--\n") {
-                    Some((_, gap)) => {
-                        let mut lines = gap.lines();
-                        let what = lines.next().unwrap_or("");
-                        let at = lines
-                            .next()
-                            .map(|a| format!(", at {a}"))
-                            .unwrap_or_default();
-                        format!("the stand-in server {what}{at}")
-                    }
-                    None => match printed.split_once("--rivet-stop--\n") {
-                        Some((_, stop)) => {
-                            format!("it stopped: {}", stop.lines().next().unwrap_or("").trim())
-                        }
-                        None => "it stopped before it gave its screen".to_string(),
-                    },
-                };
-                Shown {
-                    name: name.clone(),
-                    screen: String::new(),
-                    passed: false,
-                    detail: why,
-                }
-            }
-        })
+        let head = format!("rivet_s.device = \"{device}\" rivet_s.pictures = {pictures} ");
+        run_file_using(
+            &text,
+            &head,
+            &format!("{ON_A_SIDE}{ON_A_SCREEN}"),
+            &[
+                ("screen.luau", SCREEN),
+                ("letters.luau", LETTERS),
+                ("shown.luau", SHOWN),
+            ],
+            luau,
+        )
+        .map(|printed| module.map.translate(&printed, "./task.luau"))
     });
-    shown.into_iter().collect()
+    let runs = runs.into_iter().collect::<Result<Vec<_>, _>>()?;
+    Ok(names
+        .iter()
+        .zip(runs.chunks(DEVICES.len()))
+        .map(|(name, on)| shown(name, on))
+        .collect())
 }
 
-/// `rivet story`'s report: each story's name, then its screen indented.
+/// One story from what it printed on each device.
+fn shown(name: &str, on: &[String]) -> Shown {
+    let mut all = Shown {
+        name: name.to_string(),
+        screen: String::new(),
+        passed: true,
+        detail: String::new(),
+        faults: Vec::new(),
+        pictures: Vec::new(),
+    };
+    let mut meant: Vec<String> = Vec::new();
+    for (printed, (_, device)) in on.iter().zip(DEVICES) {
+        let stopped = printed.contains("--rivet-gap--") || printed.contains("--rivet-stop--");
+        let Some((said, rest)) = printed.split_once("--rivet-story--\n").filter(|_| !stopped)
+        else {
+            all.passed = false;
+            all.detail = why_not(printed);
+            all.screen = String::new();
+            all.faults.clear();
+            all.pictures.clear();
+            return all;
+        };
+        let mut parts = rest.split("--rivet-screen--\n");
+        let screen = parts.next().unwrap_or("");
+        if all.screen.is_empty() {
+            all.screen = screen.to_string();
+            all.detail = said.trim_end().to_string();
+        }
+        for part in parts {
+            let (how, lines) = part.split_once('\n').unwrap_or((part, ""));
+            let hard = how == "hard";
+            for line in lines.lines() {
+                let Some((kind, text)) = line.split_once('\t') else {
+                    continue;
+                };
+                match kind {
+                    "picture" => all.pictures.push(Picture {
+                        device,
+                        hard,
+                        svg: text.to_string(),
+                    }),
+                    // What a computer covers too is meant.
+                    "covered" if *device == "computer" => meant.push(text.to_string()),
+                    "covered" if meant.iter().any(|m| m == text) => {}
+                    "fault" | "soft" | "covered" => {
+                        let soft = kind == "soft";
+                        match all
+                            .faults
+                            .iter_mut()
+                            .find(|f| f.text == text && f.soft == soft)
+                        {
+                            // What is wrong as it is, is wrong with larger text.
+                            Some(f) if f.on.contains(device) || f.hard != hard => {
+                                if !f.on.contains(device) {
+                                    f.on.push(device);
+                                }
+                            }
+                            Some(f) => f.on.push(device),
+                            None => all.faults.push(Fault {
+                                text: text.to_string(),
+                                on: vec![device],
+                                hard,
+                                soft,
+                            }),
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    all.faults.sort_by_key(|f| (f.soft, f.hard));
+    all.passed = all.faults.iter().all(|f| f.soft);
+    all
+}
+
+/// Why a story that gave no screen gave none, from what it printed.
+fn why_not(printed: &str) -> String {
+    match printed.rsplit_once("--rivet-gap--\n") {
+        Some((_, gap)) => {
+            let mut lines = gap.lines();
+            let what = lines.next().unwrap_or("");
+            let at = lines
+                .next()
+                .map(|a| format!(", at {a}"))
+                .unwrap_or_default();
+            format!("the stand-in server {what}{at}")
+        }
+        None => match printed.split_once("--rivet-stop--\n") {
+            Some((_, stop)) => {
+                format!("it stopped: {}", stop.lines().next().unwrap_or("").trim())
+            }
+            None => "it stopped before it gave its screen".to_string(),
+        },
+    }
+}
+
+impl Shown {
+    /// What fails it: why it gave no screen, or what is wrong with the screen.
+    pub fn fails(&self) -> String {
+        if self.screen.is_empty() {
+            return self.detail.clone();
+        }
+        let hard: Vec<String> = self
+            .faults
+            .iter()
+            .filter(|f| !f.soft)
+            .map(Fault::line)
+            .collect();
+        hard.join("\n")
+    }
+}
+
+impl Fault {
+    /// `phone, tablet: "Buy" is 60 by 20: a finger needs 44`
+    pub fn line(&self) -> String {
+        let on = if self.on.len() == DEVICES.len() {
+            "every device".to_string()
+        } else {
+            self.on.join(", ")
+        };
+        format!(
+            "{on}{}: {}",
+            if self.hard {
+                " with the largest text and longer words"
+            } else {
+                ""
+            },
+            self.text
+        )
+    }
+}
+
+/// `rivet story`'s report: each story's name, its screen indented, then what
+/// is wrong with it.
 pub fn stories_report(shown: &[Shown]) -> String {
     let mut out = String::new();
     for s in shown {
@@ -1021,8 +1208,67 @@ pub fn stories_report(shown: &[Shown]) -> String {
             out.push_str(line);
             out.push('\n');
         }
+        if !s.faults.is_empty() {
+            out.push('\n');
+        }
+        for f in &s.faults {
+            out.push_str(if f.soft { "  small  " } else { "  wrong  " });
+            out.push_str(&f.line());
+            out.push('\n');
+        }
+        if !s.faults.is_empty() {
+            out.push('\n');
+        }
     }
     out
+}
+
+/// Writes each story's pictures into `folder`, a file each, and `index.html`,
+/// which shows them all.
+pub fn write_pictures(shown: &[Shown], folder: &Path) -> Result<(), String> {
+    let text = |t: &str| {
+        t.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+    };
+    std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    let mut page = String::from(
+        "<!doctype html><meta charset=\"utf-8\"><title>Stories</title><style>body{background:#1b1d1f;color:#ddd;font:15px sans-serif;margin:24px}figure{display:inline-block;margin:0 16px 20px 0;vertical-align:top}img{height:300px;display:block}figcaption{color:#999;padding-top:4px}li{color:#ff8a80}li.small{color:#ffd54f}</style>\n",
+    );
+    for s in shown {
+        page.push_str(&format!("<h2>{}</h2>\n<ul>", text(&s.name)));
+        if s.screen.is_empty() {
+            page.push_str(&format!("<li>{}</li>", text(&s.detail)));
+        }
+        for f in &s.faults {
+            page.push_str(&format!(
+                "<li{}>{}</li>",
+                if f.soft { " class=\"small\"" } else { "" },
+                text(&f.line())
+            ));
+        }
+        page.push_str("</ul>\n");
+        for p in &s.pictures {
+            let plain: String = s
+                .name
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+                .collect();
+            let how = if p.hard { " largest" } else { "" };
+            let file = format!("{plain}-{}{how}.svg", p.device).replace(' ', "-");
+            std::fs::write(folder.join(&file), &p.svg).map_err(|e| e.to_string())?;
+            page.push_str(&format!(
+                "<figure><img src=\"{file}\"><figcaption>{}{}</figcaption></figure>\n",
+                p.device,
+                if p.hard {
+                    ", the largest text and longer words"
+                } else {
+                    ""
+                }
+            ));
+        }
+    }
+    std::fs::write(folder.join("index.html"), page).map_err(|e| e.to_string())
 }
 
 /// Names a saved property goes by that a script doesn't: `BasePart.Size` is

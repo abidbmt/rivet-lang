@@ -115,7 +115,13 @@ pub fn give_up(number: int) {
 @limit(per_second: 3)
 pub server remote fn give_it_up(player: Player) {
     let who = arena.of(player).find(|mover| man_of(mover.near) != nil) ?? return
-    give_up((man_of(who.near)?.seat ?? return).car)
+    let number = (man_of(who.near)?.seat ?? return).car
+    let (mover, _) = numbered(number) ?? return
+
+    -- With another player at the wheel, that is theirs to say.
+    if mover.player == nil or mover.player == player {
+        give_up(number)
+    }
 }
 
 fn mind(post: Post, tick: int) {

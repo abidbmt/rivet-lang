@@ -271,10 +271,10 @@ main.rivet:7:11: error[flow]: this value is not used
 
 ## When a save doesn't load
 
-Data stores fail now and then, sometimes for minutes. A player who joins then has a save, and the game can't read it. Rivet never gives them a new player's save in its place: `Soldier.of(player)` stays `nil`, `on Soldier.added` waits, and Rivet keeps asking the store. After a minute without an answer the player is let go, with this message:
+Data stores fail now and then, sometimes for minutes. A player who joins then has a save, and the game can't read it. Rivet never gives them a new player's save in its place: `Soldier.of(player)` stays `nil`, `on Soldier.added` waits, and Rivet keeps asking the store. After a minute without an answer the player is let go, with this message in [their language](#what-a-player-reads-when-they-are-sent-away):
 
 ```text
-Your progress could not be loaded, so you can't play yet. None of it is lost. Please join again in a few minutes.
+Your progress is safe, but it can't be loaded right now. Please join again in a few minutes.
 ```
 
 That is all a game needs. One that can do better hears `on Soldier.not_loaded`, which runs once, about 10 seconds in, with what the data store said. A game with this handler keeps the player for as long as they stay, and `on Soldier.added` still runs when the save loads:
@@ -302,6 +302,31 @@ end
 ```
 
 A player who is already in the game when the store fails plays on. What they do is written when the store is back, and if they leave first, this server keeps trying to write their last save.
+
+## What a player reads when they are sent away
+
+Three things send a player away over their save, each with a line of its own: another server has the save, this server runs an older version of the game than the save, or Roblox can't load it. Rivet writes them in 18 languages: Arabic, both kinds of Chinese, English, Filipino, French, German, Indonesian, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Thai, Turkish and Vietnamese. A player reads theirs, by the language of their Roblox account, and English if Rivet has none.
+
+A game says it in its own words with a [`text` block](text.md#translations) of these lines, `SentAway`:
+
+```rivet
+text SentAway in English {
+    Elsewhere => "Your soldier is still in the field on another server. Come back in a few minutes!"
+    OldServer => "We've just updated, and this server hasn't. Join again!"
+    Unreachable => "Your soldier is safe, but Roblox can't reach him now. Come back in a few minutes!"
+}
+```
+
+```luau,beside
+local AWAY = {
+	en = "Your soldier is still in the field on another server. Come back in a few minutes!",
+	es = "Tu soldado sigue en el campo en otro servidor. ¡Vuelve en unos minutos!",
+}
+
+player:Kick(AWAY[string.sub(player.LocaleId, 1, 2)] or AWAY.en)
+```
+
+A block takes the place of Rivet's words in its language, in any file, and the other languages keep Rivet's. So a game in English and Spanish writes two blocks, and a player from Japan still reads Japanese. Each block has all three lines, as text alone: Roblox shows it in its own window, and no more than 500 bytes of it, which Rivet checks.
 
 ## A body that stays when its player leaves
 
@@ -372,7 +397,7 @@ end)
 - **They join another server:** it waits as long as the body stands, and has the save seconds after. `on Soldier.not_loaded` runs there at once, so the game can say why. A game that doesn't hear it lets them go after two minutes, with this message:
 
 ```text
-Your progress is still in use on another server, so you can't play here yet. None of it is lost. Please join again in a few minutes.
+Your progress is safe, but it is in use on another server. Please join again in a few minutes.
 ```
 
 - **This server stops:** others wait until it has written nothing for 90 seconds, then the one they are on takes the save as it was last written.
@@ -601,7 +626,7 @@ saved struct Hero {
 An old server can't read `Legend`. If it let the player in as a `Rookie`, the game there could make them a `Veteran`, and save it. So a server takes a save from a newer version only when it can read all of it. Otherwise it leaves the save alone, and lets the player go with this message:
 
 ```text
-This server runs an older version of the game than your progress. None of it is lost. Please join again.
+Your progress is safe, but this server runs an older version of the game. Please join again.
 ```
 
 What an update only adds, such as a new field, keeps nobody out: the old server doesn't see it, and keeps it. A game that hears `on Hero.not_loaded` lets nobody go by itself, here too. It is told once, and can send the player to another server.
