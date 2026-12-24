@@ -1,0 +1,7 @@
+[[credit]]
+files = ["sounds/engine.ogg"]
+name = "The engine"
+maker = "Rivet"
+source = "worked out by a program: six cylinders at 1,500 turns, no recording"
+license = "ours"
+taken = "2026-12-24"

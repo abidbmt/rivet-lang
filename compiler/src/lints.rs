@@ -12,6 +12,7 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use crate::assets::found::Uncredited;
 use crate::diag::{Diagnostic, Fix};
 use crate::names::{Names, Sym};
 use crate::source::{SourceFile, Span};
@@ -141,6 +142,14 @@ pub enum Lint {
     MouseAim,
     /// An asset's `@file` that isn't on Roblox yet: no id in `assets.lock`.
     NotUploaded,
+    /// An asset's `@file` nobody says the maker, source, license and day of
+    /// in `credits.toml`. It stops `rivet build`, as the next two do.
+    NoCredit,
+    /// An asset's `@file` that changed since `assets.lock`'s upload of it.
+    ChangedSince,
+    /// A model, or the game's pictures, over what `[limits]` in rivet.toml
+    /// lets it cost.
+    OverLimit,
     /// A rich text tag in a plain string, `"<b>{name}</b>"`, which shows as
     /// written: a `Rich` reads it.
     TagsInString,
@@ -239,6 +248,9 @@ impl Lint {
             Lint::InputByHand => "input_by_hand",
             Lint::MouseAim => "mouse_aim",
             Lint::NotUploaded => "not_uploaded",
+            Lint::NoCredit => "no_credit",
+            Lint::ChangedSince => "changed_since",
+            Lint::OverLimit => "over_limit",
             Lint::IndexLoop => "index_loop",
             Lint::EveryCase => "every_case",
             Lint::TagsInString => "tags_in_string",
@@ -423,17 +435,128 @@ impl<'a> Linter<'a> {
     /// nothing until it is uploaded.
     fn not_uploaded(&mut self) {
         let p = self.p;
+        let wanted = crate::assets::wanted_of(p);
         for item in p.assets.iter().flat_map(|d| d.items.iter()) {
             let Some(file) = &item.file else { continue };
+            if !wanted.iter().any(|w| w.key == *file) {
+                continue;
+            }
             if !self.file.assets.contains_key(file) {
-                let does = if item.image { "shows" } else { "plays" };
+                let does = if item.model {
+                    format!("`{}` is grey boxes", item.name)
+                } else if item.image {
+                    format!("`{}` shows nothing", item.name)
+                } else {
+                    format!("`{}` plays nothing", item.name)
+                };
                 self.warn(
                     Lint::NotUploaded,
                     item.at,
-                    format!("`{file}` isn't on Roblox yet, so `{}` {does} nothing", item.name),
+                    format!("`{file}` isn't on Roblox yet, so {does}"),
                     "`rivet assets <game> <place id>` uploads it and writes its id in assets.lock; `rivet publish` does too",
                 );
             }
+        }
+    }
+
+    /// Each asset's file whose maker or license nobody wrote down, that
+    /// changed since its upload, or that costs more than the game's limits.
+    fn asset_files(&mut self) {
+        let p = self.p;
+        let Some(found) = self.file.found.clone() else {
+            return;
+        };
+        let wanted = crate::assets::wanted_of(p);
+        let mut seen: Vec<&str> = Vec::new();
+        let mut pictures: Vec<(u64, &str, Span)> = Vec::new();
+        let mut nobodys: Vec<(&str, Span)> = Vec::new();
+        for item in p.assets.iter().flat_map(|d| d.items.iter()) {
+            let Some(key) = &item.file else { continue };
+            let path = key.split_once('#').map_or(key.as_str(), |(p, _)| p);
+            if let Some(w) = wanted.iter().find(|w| w.key == *key)
+                && crate::assets::changed(&found, w)
+            {
+                self.warn(
+                    Lint::ChangedSince,
+                    item.at,
+                    format!(
+                        "`{path}` changed since it was uploaded, so players would get the old one"
+                    ),
+                    "`rivet assets <game> <place id>` uploads it again; `rivet publish` does too",
+                );
+            }
+            if seen.contains(&path) {
+                continue;
+            }
+            seen.push(path);
+            match found.uncredited(path) {
+                Some(Uncredited::Nowhere) => nobodys.push((path, item.at)),
+                Some(Uncredited::Wrong(line, why)) => self.warn(
+                    Lint::NoCredit,
+                    item.at,
+                    format!(
+                        "`{path}` can't be in the game: its credit, credits.toml:{line}, {why}"
+                    ),
+                    "find out and write it there, or use another file",
+                ),
+                None => {}
+            }
+            let Some(file) = found.file(path) else {
+                continue;
+            };
+            if file.picture_bytes() > 0 {
+                pictures.push((file.picture_bytes(), path, item.at));
+            }
+            if let (Some(limit), Some(has)) = (found.limits.model, file.triangles(&found.meshes))
+                && has > limit
+            {
+                self.warn(
+                    Lint::OverLimit,
+                    item.at,
+                    format!(
+                        "`{path}` has {} triangles, and a model of this game may have {}",
+                        crate::tests::thousands(has),
+                        crate::tests::thousands(limit)
+                    ),
+                    "make it plainer: in Blender, the Decimate modifier takes triangles away; or raise `model_triangles` under `[limits]` in rivet.toml",
+                );
+            }
+        }
+        if let Some(((first, at), rest)) = nobodys.split_first() {
+            let are = match rest.len() {
+                0 => format!("`{first}` is, so nobody knows if the game may use it"),
+                n => format!(
+                    "{} are, so nobody knows if the game may use them",
+                    match n {
+                        1 => format!("`{first}` and `{}`", rest[0].0),
+                        n => format!("`{first}` and {n} more files"),
+                    }
+                ),
+            };
+            let paths: Vec<&str> = nobodys.iter().map(|n| n.0).collect();
+            self.warn(
+                Lint::NoCredit,
+                *at,
+                format!("nobody says whose {are}"),
+                &crate::assets::credit_help(&paths),
+            );
+        }
+        let sum: u64 = pictures.iter().map(|p| p.0).sum();
+        if let Some(limit) = found.limits.pictures
+            && sum > limit * 1024 * 1024
+            && let Some((most, path, at)) = pictures.iter().max_by_key(|p| p.0)
+        {
+            let mb = |b: u64| format!("{:.1} MB", b as f64 / (1024.0 * 1024.0));
+            self.warn(
+                Lint::OverLimit,
+                *at,
+                format!(
+                    "the game's pictures take {} of a phone's memory, and may take {limit} MB; `{path}` takes most, {}",
+                    mb(sum),
+                    mb(*most)
+                ),
+                "make the largest smaller: half as wide and half as high takes a quarter; or raise `picture_megabytes` under `[limits]` in rivet.toml",
+            );
         }
     }
 
@@ -1687,6 +1810,7 @@ impl<'a> Linter<'a> {
     fn typed_lints(&mut self) {
         self.uncalled();
         self.not_uploaded();
+        self.asset_files();
         self.last_value();
         self.lost_keys();
         self.slips_run();
@@ -2081,7 +2205,7 @@ impl<'a> Linter<'a> {
         let p = self.p;
         let mut called: HashSet<FnId> = HashSet::new();
         let mut note = |e: TExprId, own: Option<FnId>| match &p.expr(e).kind {
-            TExprKind::Fn(f) | TExprKind::FireAll(f, _) => {
+            TExprKind::Fn(f) | TExprKind::FireAll(f, _) | TExprKind::SavedAsk(f, ..) => {
                 if own != Some(*f) {
                     called.insert(*f);
                 }
@@ -2110,6 +2234,7 @@ impl<'a> Linter<'a> {
             }
         }
         let synced: HashSet<FnId> = p.synced.iter().map(|(_, f)| *f).collect();
+        let dones: HashSet<FnId> = p.dones().collect();
         // A file's `pub` functions and its types' methods are Luau's to call
         // too, through the file's typed module.
         let luau: HashSet<FnId> = p
@@ -2129,6 +2254,7 @@ impl<'a> Linter<'a> {
                 || f.test.is_some()
                 || f.product.is_some()
                 || synced.contains(&id)
+                || dones.contains(&id)
                 || f.name.starts_with('_')
                 || f.span.end <= f.span.start
             {

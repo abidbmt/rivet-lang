@@ -121,6 +121,13 @@ const FORMS: &[Form] = &[
     ),
     ("saved", "struct", "guides/saving.md", SAVING, "Saving"),
     (
+        "saved",
+        "remote",
+        "guides/saving.md",
+        SAVING,
+        "Somebody on another server, or on none",
+    ),
+    (
         "tag",
         "struct",
         "guides/tags.md",
@@ -140,7 +147,7 @@ const FORMS: &[Form] = &[
         "struct",
         "guides/assets.md",
         ASSETS,
-        "Animations, sounds and images",
+        "Models, animations, sounds and images",
     ),
     (
         "value",

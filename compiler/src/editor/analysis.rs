@@ -116,7 +116,9 @@ pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
             return a;
         }
     };
-    let (mut program, mut diags, names) = crate::check::check_names(&tree, &file.parts, at);
+    let (mut program, mut diags, names) = crate::assets::found::with(file.found.as_ref(), || {
+        crate::check::check_names(&tree, &file.parts, at)
+    });
     program.carry();
     if file.api().is_some_and(|p| p.plugin) {
         diags.extend(crate::plugin::mistakes(&tree));
@@ -265,8 +267,10 @@ impl Analysis {
                     ix.defs.insert(l.span.start, (l.span, Sym::Local(i as u32)));
                 }
             }
+            let dones: HashSet<_> = self.program.dones().collect();
             for (i, f) in self.program.fns.iter().enumerate() {
-                if self.text(f.span) == f.name {
+                // `on strike`'s event has the span of `saved remote fn strike`.
+                if self.text(f.span) == f.name && !dones.contains(&(i as u32)) {
                     ix.defs.insert(f.span.start, (f.span, Sym::Fn(i as u32)));
                 }
             }
@@ -1091,6 +1095,7 @@ impl Analysis {
                     let f = &p.fns[f as usize];
                     let words = match (f.side, f.remote) {
                         _ if f.event => "event ",
+                        _ if f.ruling.is_some() => "saved remote ",
                         (_, crate::typed::Remote::Server) => "server remote ",
                         (_, crate::typed::Remote::Client) => "client remote ",
                         (crate::typed::Side::Server, _) => "server ",

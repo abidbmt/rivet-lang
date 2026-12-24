@@ -379,6 +379,9 @@ client let luck = Random.new()
 -- The mixer's clock begins some 4 billion seconds below 0, so what comes before any time is not 0.
 client var hushed_until = -math.huge
 
+-- Of how far sounds carry in still, dry air.
+client var carried = 1.0
+
 -- The last hundred sounds, the newest last: what a test asks for.
 pub client let heard: [HeardSound] = []
 
@@ -415,6 +418,12 @@ client fn load(file: Sound) -> AudioPlayer {
     made
 }
 
+-- How much of the way they carry in still air sounds carry from now on: 0.3 in a cloudburst. `rivet.sky` says it, as
+-- `sky.air().hush()`.
+pub client fn sounds_carry(share: number) {
+    carried = math.clamp(share, 0, 1)
+}
+
 -- Loads recordings before they are needed. One that isn't loaded is late the first time.
 pub client fn load_sounds(recordings: [Recording]) {
     for recording in recordings {
@@ -439,7 +448,7 @@ client fn hear(recording: Recording, at: Vector3?, late: number, loud: number, s
             says = .Much
         }
 
-        share *= after_metres(far, recording.near, recording.carries)
+        share *= after_metres(far, recording.near, recording.carries * carried)
 
         if share < 0.003 {
             return
@@ -657,7 +666,7 @@ client fn go_on_kept(it: RivetSteady, now: number) -> bool {
     let recording = kept.recording
     let at = kept.place() ?? return hush(voice)
     let far = (at - ear_place()).Magnitude / STUDS
-    let loud = recording.loud * kept.loud * after_metres(far, recording.near, recording.carries)
+    let loud = recording.loud * kept.loud * after_metres(far, recording.near, recording.carries * carried)
 
     if loud <= 0 {
         return hush(voice)

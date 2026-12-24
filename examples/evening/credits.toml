@@ -1,0 +1,15 @@
+[[credit]]
+files = ["art/carbine.rbxm"]
+name = "fps animated carbine, changed"
+maker = "DJMaesen"
+source = "https://sketchfab.com/3d-models/fps-animated-carbine-62977bb4c53047a185b9f3a0cdf56b87"
+license = "CC BY 4.0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/carbine.rbxm"]
+name = "The sounds in it, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2020"
+maker = "Coll Anderson, 3maze, Audiobeast, Levan Nadashvili, Pole Position Production, Double Trouble Audio, Gamemaster Audio, Soundrangers, BlueZone, Olivier Girardot, SculpTunes"
+source = "https://sonniss.com/gameaudiogdc"
+license = "Sonniss GameAudioGDC, free in games"
+taken = "2026-12-24"

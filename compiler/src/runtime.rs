@@ -2535,14 +2535,25 @@ end"#;
 /// The saving runtime, with `trade` only for a game that trades, and `hold`
 /// for one that holds saves.
 /// A test's build has `crash`; a game's has none.
-pub fn saved(trades: bool, holds: bool, play: bool, said: &[crate::text::away::Said]) -> String {
+pub fn saved(needs: &Saving, said: &[crate::text::away::Said]) -> String {
+    let Saving {
+        trades,
+        holds,
+        asks,
+        play,
+    } = *needs;
     let mut out = String::new();
     let mut skip = false;
     for line in SAVED.lines() {
         match line.trim() {
             "--rivet:trade" => skip = !trades,
-            "--rivet:hold" => skip = !holds,
-            "--rivet:end trade" | "--rivet:end hold" | "--rivet:end play" => skip = false,
+            // An ask's change goes back as a trade's does, and it holds a
+            // save that no server has.
+            "--rivet:change" => skip = !trades && !asks,
+            "--rivet:hold" => skip = !holds && !asks,
+            "--rivet:ask" => skip = !asks,
+            "--rivet:end trade" | "--rivet:end change" | "--rivet:end hold" | "--rivet:end ask"
+            | "--rivet:end play" => skip = false,
             "--rivet:play" => skip = !play,
             "--rivet:else play" => skip = play,
             "--rivet:away" => out.push_str(&crate::text::away::luau(said)),
@@ -2555,6 +2566,19 @@ pub fn saved(trades: bool, holds: bool, play: bool, said: &[crate::text::away::S
     }
     out.pop();
     out
+}
+
+/// What a game does with its saves besides loading and writing them, which
+/// adds its part of `SAVED`.
+pub struct Saving {
+    /// `Purse.trade(a, b, ...)`.
+    pub trades: bool,
+    /// `Purse.hold(user, until: body)`.
+    pub holds: bool,
+    /// A `saved remote fn`.
+    pub asks: bool,
+    /// In a test's build, `crash` and `outage`.
+    pub play: bool,
 }
 
 /// `saved struct`: each one loads for a player when they join, and saves when
@@ -2575,6 +2599,19 @@ pub fn saved(trades: bool, holds: bool, play: bool, said: &[crate::text::away::S
 /// can tell it from one whose server just hasn't let go yet, and waits. It is
 /// marked while the player is here too: a server may hear of a lost line long
 /// after the player joined the next.
+///
+/// A `saved remote fn` runs on the server that has the save. The save's own
+/// key says all there is to know of an ask, in `rivet_asks`: it is `open`
+/// from when a server writes it there until the server that has the save
+/// writes what it did, with the answer, in `done`, in the one write; or
+/// until the server that asked, having waited long enough, takes it out. So
+/// each ask is done whole and its answer heard, or it isn't done, and the
+/// server that asked never says one when the other is so. The messages
+/// between them only say when to look, each on the topic of the one server
+/// it is for, since Roblox counts a message once for every server that hears
+/// it. `by` is the lock of the server that has the save, when its game hears
+/// asks, `on` that server, and `since` when it last wrote the save, as
+/// another's ask changes the key's own time.
 pub const SAVED: &str = r#"local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirror: any, touched: (() -> ())?)
 	local function signal(handlers)
 		return {
@@ -2610,6 +2647,10 @@ pub const SAVED: &str = r#"local function rivet_saved(name: string, fresh: () ->
 		sessions = {},
 		loading = {},
 		leaving = {},
+		--rivet:ask
+		-- Each `saved remote fn` of it, by its name.
+		asks = {},
+		--rivet:end ask
 		handlers = handlers,
 		loaded = signal(handlers),
 		waiting = waiting,
@@ -2714,8 +2755,20 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 					GetMetadata = function()
 						return table.clone(meta or {})
 					end,
+					--rivet:ask
+					GetUserIds = function()
+						return {}
+					end,
+					--rivet:end ask
 				}
 			end
+		end
+		function s.GetAsync(_, key)
+			task.wait()
+			if keys[key] == nil then
+				return nil, nil
+			end
+			return keys[key].value, keys[key]
 		end
 		function s.RemoveAsync(_, key)
 			keys[key] = nil
@@ -2741,6 +2794,14 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			stores[saved] = s
 		end
 		return s
+	end
+	-- An UpdateAsync that writes nothing was shown the copy of the key this
+	-- server read last, up to 4 s old: only a write is checked against the
+	-- store. This reads past that copy, and renews it.
+	local function renew(saved, key: string): (any, DataStoreKeyInfo?)
+		local options = Instance.new("DataStoreGetOptions")
+		options.UseCache = false
+		return store(saved):GetAsync(key, options)
 	end
 	local trades = nil
 	local function trade_store()
@@ -2855,9 +2916,72 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	local function versions(data): any
 		return if type(data.rivet_versions) == "table" then data.rivet_versions else {}
 	end
+	--rivet:ask
+	-- What a save's key says of the asks on it. One nobody took out in KEEP
+	-- was its server's that stopped, which hears no answer any more.
+	local KEEP = 3600
+	local SERVER = HttpService:GenerateGUID(false)
+	local function asks_in(data: any): any
+		local asks = if type(data) == "table" and type(data.rivet_asks) == "table" then data.rivet_asks else {}
+		asks.open = if type(asks.open) == "table" then asks.open else {}
+		asks.done = if type(asks.done) == "table" then asks.done else {}
+		return asks
+	end
+	-- When the server that has a save last wrote it.
+	local function wrote_at(data: any, info: DataStoreKeyInfo, lock: string): number
+		local asks = asks_in(data)
+		return if asks.by == lock and type(asks.since) == "number" then asks.since else info.UpdatedTime
+	end
+	-- What is still asked, but for what is so old that nobody waits.
+	local function open_in(asks: any): any
+		local out, now = {}, DateTime.now().UnixTimestamp
+		for id, open in asks.open do
+			if type(open) == "table" and now - (open.at or 0) <= STALE then
+				out[id] = open
+			end
+		end
+		return out
+	end
+	-- In each write of a save this server has: what is asked of it, for
+	-- `answer`, and whether the asks under way are done, which they are once
+	-- this lands: all of them, and none when one was taken out. Those in
+	-- `done` already landed in a try that was thought to have failed.
+	local function asks_of(out: any, session: any)
+		local asks, now = asks_in(out), DateTime.now().UnixTimestamp
+		local trade = session.trade
+		if trade ~= nil and trade.asks ~= nil then
+			local landed, all = false, true
+			for _, ask in trade.asks do
+				landed = landed or asks.done[ask.id] ~= nil
+				ask.gone = ask.far and asks.open[ask.id] == nil
+				all = all and not ask.gone
+			end
+			trade.marked = landed or all
+			if trade.marked then
+				for _, ask in trade.asks do
+					asks.open[ask.id], asks.done[ask.id] = nil, ask.answer
+				end
+			end
+		end
+		for id, done in asks.done do
+			if session.heard[id] or type(done) ~= "table" or now - (done.at or 0) > KEEP then
+				asks.done[id] = nil
+			end
+		end
+		asks.open = open_in(asks)
+		session.open = table.clone(asks.open)
+		asks.by, asks.on, asks.since = session.lock, SERVER, nil
+		out.rivet_asks = asks
+	end
+	local answer
+	--rivet:end ask
 	local function write(saved, session): boolean
 		local record = session.record
 		local last, lost, left_out, holds = false, false, 0, 0
+		--rivet:ask
+		-- The asks this write holds, or holds that they aren't done.
+		local ruled = nil
+		--rivet:end ask
 		local ok, err = attempt(function()
 			store(saved):UpdateAsync("player_" .. session.user, function(data, info)
 				local meta = if info then info:GetMetadata() else {}
@@ -2874,6 +2998,9 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				-- reads unless the trade is done.
 				local trade = session.trade
 				local all = nil
+				--rivet:ask
+				asks_of(out, session)
+				--rivet:end ask
 				if trade ~= nil then
 					all = if trade.marked then trade.after else trade.whole
 					if not trade.marked then
@@ -2903,6 +3030,15 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				out.rivet_trade = if trade ~= nil and trade.marked
 					then { id = trade.id, before = trade.before, cleared = trade.cleared }
 					else nil
+				--rivet:ask
+				ruled = if trade ~= nil and trade.asks ~= nil then trade else nil
+				if ruled ~= nil then
+					out.rivet_trade, holds = nil, session.asked
+				end
+				if last and next(out.rivet_asks.open) == nil and next(out.rivet_asks.done) == nil then
+					out.rivet_asks = nil
+				end
+				--rivet:end ask
 				if VERSION > 0 then
 					out.rivet_versions = versions(out)
 					out.rivet_versions[PLACE] = math.max(out.rivet_versions[PLACE] or 0, VERSION)
@@ -2917,6 +3053,14 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		if ok and not lost then
 			wrote(session.epoch)
 			session.kept = holds
+			--rivet:ask
+			if ruled ~= nil then
+				ruled.did = ruled.marked
+			end
+			if next(session.open) ~= nil and not last then
+				task.spawn(answer, saved, session)
+			end
+			--rivet:end ask
 			if last then
 				session.live = false
 			end
@@ -3068,6 +3212,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		-- What this server can't read of a save that a newer version of the
 		-- game wrote: it leaves the save alone, for a newer server to load.
 		local newer: string? = nil
+		local again = false
 		while true do
 			local err, blocked, away, refused, odd = nil, false, false, false, nil
 			-- Back while it was held here, they have it once the store says
@@ -3080,6 +3225,10 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				blocked = ok
 			else
 				ok, err = attempt(function()
+					if again then
+						renew(saved, key)
+					end
+					again = true
 					store(saved):UpdateAsync(key, function(data, info)
 						local meta = if info then info:GetMetadata() else {}
 						local held = meta.rivet_lock
@@ -3106,13 +3255,17 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 								later = session.holder ~= nil
 								session.holder, since, seen = held, os.clock(), nil
 							end
-							local age = (DateTime.now().UnixTimestampMillis - info.UpdatedTime) / 1000
+							local written = info.UpdatedTime
+							--rivet:ask
+							written = wrote_at(data, info, held)
+							--rivet:end ask
+							local age = (DateTime.now().UnixTimestampMillis - written) / 1000
 							away = meta.rivet_held == true or later
 							if away or not here(session) then
 								-- Its server may be well, with nobody joining
 								-- here to say that they left it.
-								if info.UpdatedTime ~= seen then
-									seen, since = info.UpdatedTime, os.clock()
+								if written ~= seen then
+									seen, since = written, os.clock()
 								end
 								refused = age < (if away then SILENT else STALE)
 								blocked = refused or os.clock() - since < WAIT
@@ -3129,7 +3282,11 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 						raw = data
 						meta.rivet_lock = lock
 						meta.rivet_held = if session.holds > 0 then true else nil
-						return (if data == nil then {} else data), { user }, meta
+						local out = if data == nil then {} else data
+						--rivet:ask
+						asks_of(out, session)
+						--rivet:end ask
+						return out, { user }, meta
 					end)
 				end, at)
 				if ok and newer ~= nil then
@@ -3269,6 +3426,9 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			-- Whoever it loaded for may have left, or let go of it.
 			release(saved, session)
 		end
+		--rivet:ask
+		task.spawn(answer, saved, session)
+		--rivet:end ask
 		-- Each player's first save comes at a random time in the period, so
 		-- servers that start together don't all write together.
 		session.due = os.clock() + math.random() * EVERY
@@ -3296,20 +3456,18 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			asked = 0, kept = 0, tried = 0, must = 0, refused = false,
 			room = AT_ONCE, paced = os.clock(),
 			receipts = {}, bought = {}, trade = nil,
+			--rivet:ask
+			-- What other servers ask of it, and this one; those done here,
+			-- and those whose answer was heard here.
+			open = {}, here = {}, did = {}, heard = {},
+			--rivet:end ask
 		}
 		crash.sessions[session] = true
 		saved.loading[user] = session
 		task.spawn(load, saved, session)
 		return session
 	end
-	--rivet:trade
-	-- Trades. Each is a key in the RivetTrades store: "pending" until both
-	-- saves are written holding the trade, then "done", or "undone" by this
-	-- server when a save could not be written, or by another that loads one
-	-- of the saves first. A save holding a trade reads as it was before it
-	-- unless the trade is done; a "done" key is removed once set, and a key
-	-- that isn't there counts as done. So wherever a server stops, both
-	-- saves hold the trade or neither does.
+	--rivet:change
 	-- Each field as a save holds it, UNFIT for one no save can hold.
 	local function encoded(saved, record)
 		local out = {}
@@ -3394,15 +3552,18 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		return was.of
 	end
 	-- Finds what the trade changed in a value: gives the value until the
-	-- trade has ended, and the change, or nil when there is none.
+	-- trade has ended, and the change, or nil when there is none. In a
+	-- list, what one save's own change puts in the place of another item is
+	-- there at once, as what is set in a field or at a key is. In a trade
+	-- (not `alone`) it is given and taken, as any other item.
 	local split
-	local function split_items(shape: any, was: any, now: any): (any, any)
-		local change = { gained = {}, lost = {}, parts = {}, of = now }
+	local function split_items(shape: any, was: any, now: any, alone: boolean): (any, any)
+		local change = { gained = {}, lost = {}, parts = {}, of = now, swapped = {} }
 		if shape.list then
 			local number = shape.list == "int" or shape.list == "number"
 			if number and #now == #was.parts then
 				for i, item in was.parts do
-					now[i], change.parts[i] = split(shape.list, item, now[i])
+					now[i], change.parts[i] = split(shape.list, item, now[i], alone)
 				end
 				return now, if next(change.parts) ~= nil then change else nil
 			end
@@ -3420,7 +3581,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 					left[item] -= 1
 					stayed[item] = (stayed[item] or 0) + 1
 					if not plain then
-						_, change.parts[item] = split(shape.list, notes[item], item)
+						_, change.parts[item] = split(shape.list, notes[item], item, alone)
 					end
 				else
 					table.insert(change.gained, { i, item })
@@ -3431,7 +3592,17 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				if (stayed[key] or 0) > 0 then
 					stayed[key] -= 1
 				else
-					table.insert(change.lost, { i, item })
+					local at = nil
+					if alone and not plain then
+						for n, gained in change.gained do
+							at = if gained[1] == i then n else at
+						end
+					end
+					if at ~= nil then
+						table.insert(change.swapped, { was = item, now = table.remove(change.gained, at)[2] })
+					else
+						table.insert(change.lost, { i, item })
+					end
 				end
 			end
 			for i = #change.gained, 1, -1 do
@@ -3449,22 +3620,25 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 					change.gained[k] = item
 					now[k] = nil
 				elseif not shape.set then
-					now[k], change.parts[k] = split(shape.map, was.parts[k], item)
+					now[k], change.parts[k] = split(shape.map, was.parts[k], item, alone)
 				end
 			end
 			change.counts = number
 		end
-		if next(change.gained) == nil and next(change.lost) == nil and next(change.parts) == nil then
+		if
+			next(change.gained) == nil and next(change.lost) == nil and next(change.parts) == nil
+			and #change.swapped == 0
+		then
 			return now, nil
 		end
 		return now, change
 	end
-	function split(shape: any, was: any, now: any): (any, any)
+	function split(shape: any, was: any, now: any, alone: boolean): (any, any)
 		if type(shape) ~= "string" and shape.maybe then
 			if was == nil or now == nil then
 				return nil, if was == now then nil else { was = was, now = now, gift = was == nil }
 			end
-			return split(shape.maybe, was, now)
+			return split(shape.maybe, was, now, alone)
 		elseif shape == "int" or shape == "number" then
 			local held = math.min(was, now)
 			return held, if was == now then nil else { was = was, now = now, held = held }
@@ -3480,11 +3654,11 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			local parts = {}
 			for _, field in shape.fields do
 				local name = field[1]
-				now[name], parts[name] = split(field[2], was.parts[name], now[name])
+				now[name], parts[name] = split(field[2], was.parts[name], now[name], alone)
 			end
 			return now, if next(parts) ~= nil then { of = now, parts = parts, unread = was.unread } else nil
 		end
-		return split_items(shape, was, now)
+		return split_items(shape, was, now, alone)
 	end
 	-- Ends a trade's change to a value, which may have changed since: gives
 	-- what the trade gave when it is `done`, or else what it took.
@@ -3524,6 +3698,12 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				v[k] = ended(item_shape, v[k], part, done)
 			end
 		end
+		for _, item in if done then {} else change.swapped do
+			local at = table.find(v, item.now)
+			if at ~= nil then
+				v[at] = restored(item_shape, item.was)
+			end
+		end
 		for k, item in if done then change.gained else change.lost do
 			if shape.list then
 				local at = math.min(item[1], #v + 1)
@@ -3546,6 +3726,15 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			saved.mirror(saved, record)
 		end
 	end
+	--rivet:end change
+	--rivet:trade
+	-- Trades. Each is a key in the RivetTrades store: "pending" until both
+	-- saves are written holding the trade, then "done", or "undone" by this
+	-- server when a save could not be written, or by another that loads one
+	-- of the saves first. A save holding a trade reads as it was before it
+	-- unless the trade is done; a "done" key is removed once set, and a key
+	-- that isn't there counts as done. So wherever a server stops, both
+	-- saves hold the trade or neither does.
 	-- Ends a trade in RivetTrades: done when `keep`, else undone, unless
 	-- another server undid it first. Asks again until it hears.
 	local function settle(id: string, keep: boolean, at: number): string
@@ -3604,8 +3793,8 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		local ea, eb = encoded(saved, ra), encoded(saved, rb)
 		local ran, err = pcall(change, ra, rb)
 		local ta, tb = changes(saved, sa, ea), changes(saved, sb, eb)
-		local _, ca = split(shape, na, ra)
-		local _, cb = split(shape, nb, rb)
+		local _, ca = split(shape, na, ra, false)
+		local _, cb = split(shape, nb, rb, false)
 		local kept: boolean? = nil
 		local function finish(did: boolean)
 			ended(shape, ra, ca, did)
@@ -3727,6 +3916,377 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 	end
 	--rivet:end hold
+	--rivet:ask
+	-- What a `saved remote fn` was given, as the values it takes.
+	local function given_of(ruling: any, given: any): ...any
+		local out = {}
+		for i, value in ruling.given do
+			local fits, v = rivet_decode(value[2], given[value[1]])
+			if not fits then
+				error(`it was called without a \`{value[1]}\` this version of the game can read`, 0)
+			end
+			out[i] = v
+		end
+		return table.unpack(out, 1, #ruling.given)
+	end
+	-- Runs what one ask is on a record, and keeps its answer.
+	local function ruled_on(saved, record, ask: any)
+		local ruling = saved.asks[ask.name]
+		if ruling == nil then
+			error(`another server called \`{ask.name}\`, which this version of the game doesn't have`, 0)
+		end
+		local out = {}
+		ruling.run(out, record, given_of(ruling, ask.given))
+		local answer = { at = DateTime.now().UnixTimestamp, ok = true, gives = nil }
+		if ruling.gives ~= nil then
+			local fits, value = rivet_encode(ruling.gives, out[1], true)
+			if not fits then
+				error(`what \`{ask.name}\` gave was NaN, infinite or not UTF-8`, 0)
+			end
+			answer.gives = value
+		end
+		ask.answer = answer
+	end
+	local MessagingService = game:GetService("MessagingService")
+	-- Tells a server to look at what is asked of a save, or that its ask `id`
+	-- is answered. One that never comes costs time and nothing else.
+	local function say(server: any, message: { any }, at: number)
+		task.spawn(pcall, function()
+			if at == crash.epoch then
+				MessagingService:PublishAsync(`RivetSaves-{server}`, message)
+			end
+		end)
+	end
+	-- Does what is asked of a save this server has, for servers far away and
+	-- for this one, oldest first: all that waits in one write, however much
+	-- that is, with the answers. What it does is kept apart as a trade's is,
+	-- until it is there. One whose lines stop does nothing, and the others
+	-- are done again without it, as when one was taken out meanwhile.
+	function answer(saved, session)
+		if session.answering then
+			return
+		end
+		session.answering = true
+		local shape = { fields = saved.fields }
+		while true do
+			traded(session)
+			local here = session.here
+			session.here = {}
+			if not session.live or session.final or saved.leaving[session.user] == session then
+				-- The store knows whether they were done, or who does them.
+				for _, ask in here do
+					ask.over = true
+				end
+				break
+			end
+			local list = here
+			for id, open in session.open do
+				if not session.did[id] then
+					table.insert(list, {
+						id = id, at = open.at, n = open.n or 0, name = open.name, given = open.given,
+						far = true, from = open.from,
+					})
+				end
+			end
+			if #list == 0 then
+				break
+			end
+			table.sort(list, function(a, b)
+				if a.at ~= b.at then
+					return a.at < b.at
+				end
+				return a.n < b.n or (a.n == b.n and a.id < b.id)
+			end)
+			local record = session.record
+			local was, before = noted(shape, record), encoded(saved, record)
+			local now, i, far = before, 1, false
+			while i <= #list do
+				local ask = list[i]
+				local ran, err = true, nil
+				if not ask.stopped then
+					ran, err = pcall(ruled_on, saved, record, ask)
+				end
+				if ran then
+					local did = changes(saved, session, now)
+					ask.changed, now = did.any, did.after
+					far = far or ask.far
+					i += 1
+				else
+					local _, change = split(shape, was, record, true)
+					ended(shape, record, change, false)
+					was = noted(shape, record)
+					now, i = before, 1
+					ask.stopped, ask.answer = true, { at = DateTime.now().UnixTimestamp }
+					task.spawn(error, err, 0)
+				end
+			end
+			local trade = changes(saved, session, before)
+			if trade.any or far then
+				local _, change = split(shape, was, record, true)
+				trade.asks = list
+				session.trade = trade
+				shown(saved, record)
+				while session.live and trade.did == nil do
+					if not save_now(saved, session, true) and trade.did == nil and session.live then
+						task.wait(if closing then 1 else 5)
+					end
+				end
+				if trade.did == nil then
+					-- Another server took the save, whose key says.
+					table.move(list, 1, #list, #session.here + 1, session.here)
+					continue
+				end
+				ended(shape, record, change, trade.did)
+				session.trade = nil
+				shown(saved, record)
+			else
+				trade.did = true
+			end
+			for _, ask in list do
+				local ruling = saved.asks[ask.name]
+				if not trade.did and not ask.gone then
+					if not ask.far then
+						table.insert(session.here, ask)
+					end
+					continue
+				end
+				if ask.far then
+					session.did[ask.id] = true
+					say(ask.from, { ask.id }, session.epoch)
+				else
+					session.heard[ask.id] = true
+					ask.did, ask.over = not ask.stopped, true
+				end
+				if trade.did and ask.changed and ruling.done ~= nil then
+					local player = if session.player ~= nil and session.player.Parent ~= nil then session.player else nil
+					task.spawn(ruling.done, player, record, given_of(ruling, ask.given))
+				end
+			end
+		end
+		session.answering = false
+	end
+	-- Another server says that it asks something of a save this one has.
+	local function look(saved, session)
+		if session.looking then
+			session.again = true
+			return
+		end
+		session.looking = true
+		repeat
+			session.again = false
+			attempt(function()
+				local data, info = renew(saved, "player_" .. session.user)
+				if info ~= nil and info:GetMetadata().rivet_lock == session.lock then
+					session.open = open_in(asks_in(data))
+				end
+			end, session.epoch)
+		until not session.again or not session.live
+		session.looking = false
+		answer(saved, session)
+	end
+	-- By its ask, each thread that waits for an answer: whether to look now.
+	local waiting = {}
+	task.spawn(function()
+		local wait = 1
+		while not pcall(function()
+			MessagingService:SubscribeAsync(`RivetSaves-{SERVER}`, function(message)
+				local id, name, user = table.unpack(message.Data)
+				if name == nil then
+					if waiting[id] ~= nil then
+						waiting[id] = true
+					end
+					return
+				end
+				for _, saved in kinds do
+					local session = saved.sessions[user]
+					if saved.name == name and session ~= nil then
+						look(saved, session)
+					end
+				end
+			end)
+		end) do
+			task.wait(wait)
+			wait = math.min(wait * 2, 60)
+		end
+	end)
+	-- The server that has a save is given ANSWER seconds to do what is asked,
+	-- and is looked for every LOOK when no message comes.
+	local ANSWER, LOOK = 30, 5
+	-- Asks something of a user's save, wherever it is: gives whether it was
+	-- done, and what it gave.
+	local function asking(saved, user: number, ask: any): (boolean, any)
+		local at, began = crash.epoch, os.clock()
+		local id, key = ask.id, "player_" .. user
+		-- What lets go of the save, where this server took it to do it.
+		local let_go_of: (() -> ())? = nil
+		-- Whether the store may hold the ask: then only it knows whether
+		-- that was done. One sent there that nobody said has come may still
+		-- come, until the key is written again.
+		local there, sent, over = false, false, false
+		local function told(why: string): boolean
+			warn(`\`{ask.name}\` wasn't done to {saved.name} of user {user}: {why}`)
+			return false
+		end
+		local function go(): (boolean, any)
+			while true do
+				local session = saved.sessions[user]
+				if not there and session ~= nil and session.live and not session.final and saved.leaving[user] == nil then
+					ask.did, ask.over = nil, false
+					table.insert(session.here, ask)
+					-- Once all that is asked now is there.
+					task.defer(answer, saved, session)
+					while not ask.over do
+						task.wait()
+					end
+					if ask.did ~= nil then
+						return ask.did, ask.answer.gives
+					end
+					there = true
+				end
+				while saved.leaving[user] ~= nil do
+					task.wait()
+				end
+				local state, answered, wrote_it, on = nil, nil, false, nil
+				waiting[id] = false
+				local ok = attempt(function()
+					answered = asks_in((renew(saved, key))).done[id]
+					if answered ~= nil then
+						state = "done"
+						return
+					end
+					store(saved):UpdateAsync(key, function(data, info)
+						if over or info == nil then
+							state = "free"
+							return nil
+						end
+						local meta = info:GetMetadata()
+						local lock, asks = meta.rivet_lock, asks_in(data)
+						answered, wrote_it, on = asks.done[id], false, asks.on
+						if answered ~= nil then
+							state = "done"
+							return nil
+						end
+						if lock == nil or DateTime.now().UnixTimestampMillis - wrote_at(data, info, lock) > (if meta.rivet_held then SILENT else STALE) * 1000 then
+							state = "free"
+						elseif asks.by ~= lock then
+							state = "deaf"
+						elseif closing or os.clock() - began >= ANSWER then
+							state = "late"
+						else
+							state = "open"
+						end
+						local has = asks.open[id] ~= nil
+						if has == (state == "open") and (has or not sent) then
+							return nil
+						end
+						sent = sent or state == "open"
+						-- The key's own time was when its server last wrote.
+						if asks.by == lock and asks.since == nil then
+							asks.since = info.UpdatedTime
+						end
+						asks.open[id] = if state == "open"
+							then { at = ask.at, n = ask.n, name = ask.name, given = ask.given, from = SERVER }
+							else nil
+						data.rivet_asks, wrote_it = asks, true
+						return data, info:GetUserIds(), meta
+					end)
+				end, at)
+				if ok and wrote_it then
+					wrote(at)
+				end
+				there, sent = not ok or state == "open", sent and not ok
+				if not ok then
+					task.wait(LOOK)
+				elseif state == "done" then
+					if answered.ok ~= true then
+						return told("its lines stopped on the server that has it, whose log says where")
+					end
+					return true, answered.gives
+				elseif state == "deaf" then
+					return told("the server that has it runs a version of the game that can't be asked")
+				elseif state == "late" then
+					return told(`the server that has it didn't answer in {ANSWER} s`)
+				elseif state == "open" then
+					say(on, { id, saved.name, user }, at)
+					local since = os.clock()
+					while not waiting[id] and os.clock() - since < LOOK do
+						task.wait()
+					end
+				elseif closing then
+					return told("this server closes")
+				else
+					-- No server has it, so this one takes it.
+					if let_go_of ~= nil then
+						let_go_of()
+					end
+					if saved:hold(user, {
+						Connect = function(_, f)
+							let_go_of = f
+						end,
+					}) == nil then
+						if os.clock() - began >= ANSWER then
+							return told("it didn't load")
+						end
+						task.wait(1)
+					end
+				end
+			end
+		end
+		local did, gives = go()
+		over, waiting[id] = true, nil
+		if let_go_of ~= nil then
+			let_go_of()
+		end
+		return did, gives
+	end
+	-- `await strike(user, why)`: what it gave, or nil when nobody did it, and
+	-- where it gives nothing, whether it was done.
+	local asked = 0
+	for _, saved in kinds do
+		saved.ask = function(_, who: any, name: string, ...: any): any
+			local ruling = saved.asks[name]
+			local none = if ruling.gives == nil then false else nil
+			local given, epoch = {}, crash.epoch
+			for i, value in ruling.given do
+				local v = select(i, ...)
+				if v ~= nil then
+					local fits, json = rivet_encode(value[2], v, true)
+					if not fits then
+						warn(`\`{name}\` wasn't done: its \`{value[1]}\` was NaN, infinite or not UTF-8`)
+						task.wait()
+						return none
+					end
+					given[value[1]] = json
+				end
+			end
+			asked += 1
+			local over, did, gives = false, false, nil
+			-- In a thread of its own: what ends the thread that asked, a
+			-- Lifetime or a stop, must not leave it half done.
+			local user = user_of(who)
+			task.spawn(function()
+				did, gives = asking(saved, user, {
+					id = HttpService:GenerateGUID(false), name = name, given = given, far = false,
+					at = DateTime.now().UnixTimestampMillis / 1000, n = asked,
+				})
+				over = true
+			end)
+			repeat
+				task.wait()
+			until over
+			if epoch ~= crash.epoch then
+				hang()
+			end
+			if not did then
+				return none
+			elseif ruling.gives == nil then
+				return true
+			end
+			local _, value = rivet_decode(ruling.gives, gives)
+			return value
+		end
+	end
+	--rivet:end ask
 	local function join(player)
 		local user = player.UserId
 		for _, saved in kinds do
@@ -6964,7 +7524,8 @@ end"#;
 /// Asset structs (`asset struct Axe`): each field a table of its name,
 /// class, id and what to set, whose template `Animation` or `Sound` is made the first
 /// time it is used, so a program that never plays one makes none, and off
-/// Roblox no Instance is needed. `rivet_asset(item, x)` is `Axe.of(x).chop`:
+/// Roblox no Instance is needed; a model's is in the place, under the name
+/// of its struct, `of` (`assets::PLACE`). `rivet_asset(item, x)` is `Axe.of(x).chop`:
 /// on the first read for that Instance, an `AnimationTrack` loaded on its
 /// `Animator`, or a `Sound` put inside it, whose copies `rivet_voices` keeps
 /// (`VOICES`); after that, the same one. What
@@ -6974,7 +7535,16 @@ end"#;
 /// from inlining them, so a stop names the line that read the asset.
 pub const ASSETS: &str = r#"local function rivet_template(item: any): Instance
 	local t = item.template
-	if t == nil then
+	if t == nil and item.of ~= nil then
+		-- A model that has only begun to reach a player would be copied in
+		-- part. A server that runs one task never counts as loaded.
+		if game:GetService("RunService"):IsClient() and not game:IsLoaded() then
+			game.Loaded:Wait()
+		end
+		local all = game:GetService("ReplicatedStorage"):WaitForChild("Rivet")
+		t = all:WaitForChild(item.of):WaitForChild(item.name)
+		item.template = t
+	elseif t == nil then
 		t = Instance.new(item.class)
 		t.Name = item.name
 		if item.class == "Animation" then

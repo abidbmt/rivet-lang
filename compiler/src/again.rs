@@ -890,6 +890,8 @@ impl Walk<'_> {
                 self.tell(span, Kind::Undone, &what, help);
             }
 
+            TExprKind::SavedAsk(g, ..) => self.sends(*g, span, frame),
+
             // The engine's things.
             TExprKind::Field(o, f) => {
                 if let Some(class) = self.instance(*o)
