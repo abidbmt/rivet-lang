@@ -75,7 +75,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             done: || Scene.mine.runs,
             wait: 10,
         )
-        Chest => Ask(text: Say.Chest)
+        Chest => Ask(text: Say.Chest, stays: true)
     }
 }
 
@@ -277,6 +277,21 @@ test("a line nobody heeds goes by itself, and comes three times a visit at most"
     press(ana, .MouseRightButton)
     await task.wait(0.5)
     expect(heard(ana) == "Ana Shield Came, Ana Shield Done")
+}
+
+test("a line a player can't go on without stays until it is done") {
+    let ana = await join("Ana")
+    only(ana, [.Chest])
+    await task.wait(4)
+
+    for _ in 1..10 {
+        expect(Screen.of(ana)!.says == "Chest")
+        await task.wait(3)
+    }
+
+    expect(lessons.finish(ana, .Chest))
+    await task.wait(0.5)
+    expect(Screen.of(ana)!.says == "")
 }
 
 test("nobody claims a goal the game doesn't have") {

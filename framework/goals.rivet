@@ -26,6 +26,9 @@ pub struct Ask[G] {
 
     -- So many seconds it is needed before it is said: whoever knows it already never sees it.
     wait: number = 3
+
+    -- Stays until it is done or not needed, for what a player can't go on without.
+    stays: bool = false
 }
 
 -- A line stays for so long, and comes back when it is needed again, so often in one visit at most.
@@ -51,6 +54,7 @@ struct Line {
     done: (fn() -> bool)?
     after: int?
     wait: number
+    stays: bool
 
     -- When it was needed first, and last, while it is.
     since: number? = nil
@@ -140,12 +144,14 @@ struct Course {
 
             let needed = self.needs(line, clock)
 
-            if self.now == line and (not needed or clock - self.began > SHOWN_FOR) {
+            let over = not line.stays and clock - self.began > SHOWN_FOR
+
+            if self.now == line and (not needed or over) {
                 self.now = nil
                 line.rests = needed
             }
 
-            let ripe = needed and not line.rests and line.said < MOST and clock - (line.since ?? clock) >= line.wait
+            let ripe = needed and not line.rests and (line.stays or line.said < MOST) and clock - (line.since ?? clock) >= line.wait
 
             if next == nil and ripe {
                 next = line
@@ -385,6 +391,7 @@ pub client fn teach[G](all: [G], ask: fn(G) -> Ask[G], high: number = 0.24) {
             done: one.done,
             after: place_of(all, one.after),
             wait: one.wait,
+            stays: one.stays,
         )
 
         course.lines.push(line)

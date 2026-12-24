@@ -197,6 +197,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
                 free() != nil and Led.mine.by != 0 and Led.mine.far and off.Magnitude < NEAR * METRE
             },
             done: rides,
+            stays: true,
         )
     }
 }
