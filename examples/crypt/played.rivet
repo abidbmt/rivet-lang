@@ -214,7 +214,7 @@ test("whatever is pressed, nobody is stuck") {
 
 -- Nobody but the players, and nothing of the visit goes on.
 fn clear() {
-    arena.before = think
+    arena.before = |_| think()
 
     for foe in foes.copy() {
         remove(foe)
@@ -539,9 +539,9 @@ test("the server's step with forty at once") {
     let steps: [number] = []
     let thoughts: [number] = []
 
-    arena.before = |tick| {
+    arena.before = |_| {
         let from = os.clock()
-        think(tick)
+        think()
         feel()
         thoughts.push((os.clock() - from) * 1000)
     }
@@ -865,6 +865,34 @@ bench("a kind with three things worn") {
     expect(all > 0)
 }
 
+-- The screens a player sees.
+var on_screen: [string] = []
+
+server remote fn tell_screens(player: Player, names: [string]) {
+    on_screen = names
+}
+
+client remote fn ask_screens() {
+    let gui = Players.LocalPlayer?.FindFirstChildOfClass("PlayerGui") ?? return
+    let shown: [string] = []
+
+    for part in gui.GetChildren() {
+        let screen = part as? ScreenGui ?? continue
+
+        if screen.Enabled {
+            shown.push(screen.Name)
+        }
+    }
+
+    tell_screens(shown)
+}
+
+fn sees(player: Player, name: string) -> bool {
+    ask_screens(player)
+    await task.wait(0.3)
+    on_screen.contains(name)
+}
+
 test("a player's own keys walk, cut, raise the shield and open what they own") {
     clear()
     let ana = await join("Ana")
@@ -891,10 +919,12 @@ test("a player's own keys walk, cut, raise the shield and open what they own") {
     hold(ana, .MouseRightButton)
     await task.wait(0.5)
     expect(man.near.doing == .Guard)
+    expect(not await sees(ana, "Things"))
 
     -- With their things open they stand with the shield down, and a click cuts nobody.
     press(ana, .C)
     await task.wait(0.5)
+    expect(await sees(ana, "Things"))
     expect(man.near.doing == .Ready)
     press(ana, .MouseLeftButton)
     await task.wait(0.5)

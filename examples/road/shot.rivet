@@ -135,7 +135,7 @@ client fn lay_exactly() {
         let other = aboard(screen.at.thing(aims_at) ?? return) ?? return
         let shell = SOLID
         let car = found.at.Rotation + found.at.Position / METRE
-        let (from, points) = muzzle(found.vehicle, car, man.turn, man.lift)
+        let (from, points) = muzzle(found.vehicle, car, man.body.yaw, man.body.pitch)
         let vehicle = other.vehicle
         let to = (other.at.Rotation + other.at.Position / METRE) * (vehicle.chassis.hull_at - vehicle.chassis.middle)
         let (_, takes) = laid(shell, (to - from).Magnitude)

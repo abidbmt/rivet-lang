@@ -4,7 +4,8 @@ use arena.{arena}
 use valley.{field}
 use numbers.{METRE}
 use people.{Evening, Task, Trooper}
-use soldier.{Doing, Soldier, ahead_of, go, right_of, start}
+use rivet.walk.{ahead_of, right_of}
+use soldier.{Doing, Soldier, go, start}
 use truck.{seat_at}
 use ways.{Leg, ways}
 
@@ -12,7 +13,7 @@ use ways.{Leg, ways}
 
 let TAU = 2 * math.pi
 
-pub struct Walker {
+pub struct Program {
     who: Trooper
     man: Soldier
 
@@ -31,7 +32,7 @@ pub struct Walker {
     beside: Soldier? = nil
 }
 
-pub let bodies: [int: Walker] = [:]
+pub let bodies: [int: Program] = [:]
 
 pub fn embody(who: Trooper, facing: number) -> Soldier {
     let man = arena.at.thing(who.id)!
@@ -42,7 +43,7 @@ pub fn embody(who: Trooper, facing: number) -> Soldier {
     posture(who)
 
     if who.player == nil {
-        bodies[who.id] = Walker(who: who, man: man, aim: new_aim(), was: who.at)
+        bodies[who.id] = Program(who: who, man: man, aim: new_aim(), was: who.at)
     }
 
     man
@@ -63,7 +64,7 @@ pub fn posture(who: Trooper) {
     } else if who.word == "dying" or who.word == "captured" {
         .Down(way)
     } else {
-        .Walking
+        .Up
     }
 
     near.hurt = who.word == "wounded"
@@ -71,10 +72,10 @@ pub fn posture(who: Trooper) {
     near.medic = who.role == .Medic or who.role == .Doctor
 
     match near.doing {
-        Walking | Climbing(_, _, _) if to == .Walking => return
+        Up if to == .Up => return
         Riding(_) | Carried(_) => {
-            near.at = who.at
-            near.velocity = Vector3.zero
+            near.body.at = who.at
+            near.body.velocity = Vector3.zero
         }
         _ => {}
     }
@@ -93,12 +94,12 @@ pub fn look_where(evening: Evening) {
     for who in evening.men {
         if let man = arena.at.thing(who.id) {
             if who.seat != 0 {
-                man.near.at = (truck * seat_at(who.seat)).Position
+                man.near.body.at = (truck * seat_at(who.seat)).Position
             }
 
-            who.at = man.near.at
+            who.at = man.near.body.at
 
-            let shots = man.own().shots
+            let shots = man.own().rifle.shots
 
             if shots != who.shots {
                 evening.fired[if who.side == .South { 1 } else { 2 }] += math.max(shots - who.shots, 0)
@@ -106,7 +107,7 @@ pub fn look_where(evening: Evening) {
                 who.fired = evening.clock
             }
 
-            if man.near.shaken > 0.45 {
+            if man.near.arms.shaken > 0.45 {
                 who.scared = evening.clock + 1.5
             }
         }
@@ -120,10 +121,10 @@ fn carry_on(evening: Evening) {
             let by = arena.at.thing(who.id) ?? continue
             let man = arena.at.thing(who.carries) ?? continue
 
-            if man.near.at != by.near.at or man.near.yaw != by.near.yaw {
-                man.near.at = by.near.at
-                man.near.yaw = by.near.yaw
-                man.near.velocity = by.near.velocity
+            if man.near.body.at != by.near.body.at or man.near.body.yaw != by.near.body.yaw {
+                man.near.body.at = by.near.body.at
+                man.near.body.yaw = by.near.body.yaw
+                man.near.body.velocity = by.near.body.velocity
             }
         }
     }
@@ -137,11 +138,11 @@ let CLEAR = 1 * METRE
 
 -- From a soldier to another over the ground, for two who stand on the same floor.
 fn between(man: Soldier, other: Soldier) -> Vector3? {
-    let off = other.near.at - man.near.at
+    let off = other.near.body.at - man.near.body.at
     if math.abs(off.Y) > 1.5 * METRE { nil } else { Vector3(off.X, 0, off.Z) }
 }
 
-fn look_beside(evening: Evening, body: Walker) {
+fn look_beside(evening: Evening, body: Program) {
     var least = 2 * METRE
     body.beside = nil
 
@@ -159,22 +160,21 @@ fn look_beside(evening: Evening, body: Walker) {
 }
 
 -- Round a player, and back from one who comes too near: nobody walks through somebody's eyes.
-fn make_room(body: Walker) {
+fn make_room(body: Program) {
     let off = between(body.man, body.beside ?? return) ?? return
 
     if off.Magnitude < 0.01 or off.Magnitude > CLEAR * 1.5 {
         return
     }
 
-    let hands = body.man.hands
+    let hands = body.man.hands.legs
     let (ahead, right) = (ahead_of(hands.yaw), right_of(hands.yaw))
-    let way = ahead * hands.ahead + right * hands.side
+    let way = ahead * hands.walk.Y + right * hands.walk.X
     let to = off.Unit
     let into = math.max(way.Dot(to), 0)
     let asked = way + (to.Cross(Vector3.yAxis) - to) * into - to * math.max(1 - off.Magnitude / CLEAR, 0) * 2
     let goes = if asked.Magnitude > 1 { asked.Unit } else { asked }
-    hands.ahead = goes.Dot(ahead)
-    hands.side = goes.Dot(right)
+    hands.walk = Vector2(goes.Dot(right), goes.Dot(ahead))
 }
 
 pub fn move_bodies(evening: Evening, tick: int) {
@@ -183,10 +183,9 @@ pub fn move_bodies(evening: Evening, tick: int) {
 
     for (id, body) in bodies {
         let man = body.man
-        let hands = man.hands
+        let hands = man.hands.legs
         hands.there = true
-        hands.ahead = 0
-        hands.side = 0
+        hands.walk = Vector2.zero
         hands.run = false
 
         if not body.who.up() {
@@ -249,7 +248,7 @@ pub fn move_bodies(evening: Evening, tick: int) {
 }
 
 -- Works out the walk to a point, if it isn't the one they are on. Gives whether it did.
-fn head_for(body: Walker, to: Vector3) -> bool {
+fn head_for(body: Program, to: Vector3) -> bool {
     if let goal = body.goal {
         if (goal - to).Magnitude < METRE {
             return false
@@ -257,22 +256,22 @@ fn head_for(body: Walker, to: Vector3) -> bool {
     }
 
     body.goal = to
-    body.legs = ways.walk(body.man.near.at, to)
+    body.legs = ways.walk(body.man.near.body.at, to)
     body.leg = 1
     true
 }
 
-fn turn(body: Walker, way: Vector3) {
-    let hands = body.man.hands
+fn turn(body: Program, way: Vector3) {
+    let hands = body.man.hands.legs
     let to = math.atan2(-way.X, -way.Z)
     let off = (to - hands.yaw + math.pi) % TAU - math.pi
     hands.yaw += math.clamp(off, -5 / RATE, 5 / RATE)
 }
 
 -- On along the legs. Gives whether they are there.
-fn walk_on(body: Walker, run: bool, tick: int) -> bool {
-    let near = body.man.near
-    let hands = body.man.hands
+fn walk_on(body: Program, run: bool, tick: int) -> bool {
+    let near = body.man.near.body
+    let hands = body.man.hands.legs
 
     if body.leg > body.legs.len() {
         return true
@@ -281,7 +280,7 @@ fn walk_on(body: Walker, run: bool, tick: int) -> bool {
     let leg = body.legs[body.leg]
     let off = Vector3(leg.at.X - near.at.X, 0, leg.at.Z - near.at.Z)
 
-    if off.Magnitude < 0.45 * METRE and near.doing == .Walking {
+    if off.Magnitude < 0.45 * METRE and near.climb == nil {
         body.leg += 1
         return body.leg > body.legs.len()
     }
@@ -295,8 +294,7 @@ fn walk_on(body: Walker, run: bool, tick: int) -> bool {
     }
 
     if ahead > 0 {
-        hands.ahead = ahead
-        hands.side = way.Dot(right_of(hands.yaw))
+        hands.walk = Vector2(way.Dot(right_of(hands.yaw)), ahead)
         hands.run = run and ahead > 0.8
     }
 

@@ -1,0 +1,121 @@
+-- A row's own button takes the row out of the list the rows are made from:
+-- the press comes once they are made. So does a function a row hands over,
+-- when only a press calls it.
+client input struct Keys {
+    @keys(.X, .ButtonX, touch: nil)
+    drop: bool
+
+    @keys(.C, .ButtonB, touch: nil)
+    close: bool
+
+    @keys(.V, .ButtonY, touch: nil)
+    sell: bool
+}
+
+player struct Seen {
+    screen: string = ""
+}
+
+server remote fn sees(player: Player, screen: string) {
+    let seen = Seen.of(player) ?? return
+    seen.screen = screen
+}
+
+client var things = ["Ring", "Sword", "Helm", "Cloak"]
+client var open = true
+
+client fn row(name: string) -> TextButton {
+    let button = TextButton(Text: name)
+
+    on button.Activated {
+        things.retain(|x| x != name)
+    }
+
+    on Keys.drop.Pressed {
+        if name == "Sword" {
+            things.retain(|x| x != name)
+        }
+    }
+
+    button
+}
+
+-- A button that does what it is given, through one more function.
+client fn pressed(button: TextButton, press: fn()) {
+    on button.Activated {
+        press()
+    }
+
+    on Keys.sell.Pressed {
+        press()
+    }
+}
+
+client fn button(text: string, press: fn()) -> TextButton {
+    let made = TextButton(Text: text)
+    pressed(made, press)
+    made
+}
+
+client fn sell_last() {
+    let _ = things.pop()
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    let bag = ScreenGui(Name: "Bag", ResetOnSpawn: false, Parent: gui) {
+        if open {
+            Frame(Name: "Things") {
+                for name in things {
+                    row(name)
+                }
+
+                if things.len() > 1 {
+                    button("Sell", sell_last)
+                    button("Sell all", || things.clear())
+                }
+            }
+
+            TextButton(Name: "Close") {
+                on Keys.close.Pressed {
+                    open = false
+                }
+            }
+        }
+    }
+
+    every(0.1) {
+        let frame = bag.FindFirstChild("Things")
+
+        if frame == nil {
+            sees("closed")
+        } else {
+            let texts = frame!.GetChildren().map(|x| if let b = x as? TextButton { b.Text } else { "?" })
+            sees(texts.join(" "))
+        }
+    }
+}
+
+fn screen(player: Player) -> string {
+    await task.wait(0.3)
+    Seen.of(player)!.screen
+}
+
+test("a row's button takes its own row away") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    expect(await screen(ana) == "Ring Sword Helm Cloak Sell Sell all")
+
+    press(ana, .X)
+    expect(await screen(ana) == "Ring Helm Cloak Sell Sell all")
+}
+
+test("what a block is given to do on a press may change what it follows") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    press(ana, .V)
+    expect(await screen(ana) == "")
+
+    press(ana, .C)
+    expect(await screen(ana) == "closed")
+}

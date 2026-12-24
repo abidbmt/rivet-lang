@@ -93,7 +93,7 @@ client fn seen_from(camera: Camera, dt: number) -> CFrame? {
     let (found, place, man) = mine() ?? return nil
 
     if place.job == .Gunner {
-        gaze.yaw = man.turn + math.clamp(between(man.turn, gaze.yaw), -AHEAD, AHEAD)
+        gaze.yaw = man.body.yaw + math.clamp(between(man.body.yaw, gaze.yaw), -AHEAD, AHEAD)
         let turret = found.vehicle.turret ?? return nil
         gaze.pitch = math.clamp(gaze.pitch, -math.rad(turret.down), math.rad(turret.up))
     }
@@ -107,7 +107,7 @@ client fn seen_from(camera: Camera, dt: number) -> CFrame? {
     if place.job == .Gunner {
         let turret = found.vehicle.turret ?? return nil
         camera.FieldOfView = if sighted { turret.narrow } else { WIDE }
-        wish = wished(camera, between(man.turn, gaze.yaw), gaze.pitch - man.lift)
+        wish = wished(camera, between(man.body.yaw, gaze.yaw), gaze.pitch - man.body.pitch)
         return found.gun() * CFrame(turret.sight * METRE)
     }
 

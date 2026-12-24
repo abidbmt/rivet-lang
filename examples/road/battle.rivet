@@ -189,7 +189,7 @@ fn splash(flying: Flying, at: Vector3, seen: [Seen]) {
         let man = man_of(mover.near) ?? continue
 
         if man.seat == nil {
-            let far = math.max((man.at + Vector3(0, 0.9, 0) - at).Magnitude, 0.5)
+            let far = math.max((man.body.at + Vector3(0, 0.9, 0) - at).Magnitude, 0.5)
             mover.kept().taken += flying.shell.bursts * FRAGMENTS / (far * far)
         }
     }

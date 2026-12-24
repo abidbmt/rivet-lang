@@ -6,6 +6,7 @@ use heron.{HERON}
 use measure.{Shakes}
 use numbers.{METRE}
 use pilot.{pilot}
+use rivet.walk.{Walker}
 use things.{Hands, Kept, Man, Near, Seat, Sight, car_of, man_of}
 
 -- One server and the screens of some players inside a program, with a network between them, at any number of frames a second.
@@ -117,7 +118,7 @@ fn driven(ana: Player, ben: Player, fps: number, way: number, seconds: number, f
     let mover = r.server.add(ana)
     mover.near.what = .Car(placed(ground, .Heron, from, ground.on_road(from).Z, ground.heading(from)))
     let gunner = r.server.add(ben)
-    gunner.near.what = .Man(Man(at: HERON.places[2].at - HERON.chassis.middle, seat: Seat(car: mover.id, place: 2)))
+    gunner.near.what = .Man(Man(body: Walker(at: HERON.places[2].at - HERON.chassis.middle), seat: Seat(car: mover.id, place: 2)))
     let path: [Vector3] = []
     let drives = Shakes()
     let rides = Shakes()
@@ -169,7 +170,7 @@ fn driven(ana: Player, ben: Player, fps: number, way: number, seconds: number, f
         }
 
         -- His turret on his own screen: a crank's pace and no faster.
-        let turn = man_of(his.near(his.at.thing(gunner.id) ?? continue))!.turn
+        let turn = man_of(his.near(his.at.thing(gunner.id) ?? continue))!.body.yaw
 
         if r.frames > fps * 2 {
             turret = math.max(turret, math.abs(math.deg(turn - points)) * fps)

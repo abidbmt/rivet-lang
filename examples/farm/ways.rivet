@@ -1,7 +1,6 @@
 use field.{Field, HALF, farm}
-use numbers.{METRE}
-use soldier.{Near}
-use walk.{climb_from}
+use numbers.{METRE, numbers}
+use rivet.walk.{Walker, climb_from}
 
 -- Where a bot can stand and walk: spots a few metres apart, on the ground and upstairs, joined where a soldier
 -- can walk straight from one to the other, and which of them have something to hide behind.
@@ -193,10 +192,10 @@ pub fn ways_of(field: Field) -> Ways {
     -- Over walls and through windows, from one side's cover to the other's.
     for (i, a) in spots.enumerate() {
         let cover = a.cover ?? continue
-        let (_, to) = climb_from(field, Near(at: a.at, yaw: math.atan2(-cover.X, -cover.Z))) ?? continue
+        let climb = climb_from(Walker(at: a.at, yaw: math.atan2(-cover.X, -cover.Z)), field, numbers.man.walking) ?? continue
 
         for (j, b) in spots.enumerate() {
-            if j != i and (b.at - to).Magnitude < 0.6 * METRE and (b.cover ?? Vector3.zero).Dot(cover) < -0.9 {
+            if j != i and (b.at - climb.to).Magnitude < 0.6 * METRE and (b.cover ?? Vector3.zero).Dot(cover) < -0.9 {
                 a.next.push(Way(to: j, far: 6 * METRE, climb: true))
             }
         }

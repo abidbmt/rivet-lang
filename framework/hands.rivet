@@ -1,0 +1,464 @@
+-- The rifle in a player's own hands, as they see and hear it: the hands' clips, the bolt, the magazine, the red dot and
+-- the flash. Nothing here decides anything. How to use it: docs/guides/soldier.md.
+--
+-- The model is a folder made of the parts `Carbine` names, and the clips move its 48 joints.
+
+use rivet.rifle.{Arms, Grip, Gun, Rifle, Shooting}
+use rivet.sheet.{Sheet}
+use rivet.spring.{eased}
+
+pub type Flash = BasePart {
+    Face: BillboardGui {
+        Picture: ImageLabel
+    }
+
+    Light: PointLight
+    Smoke: ParticleEmitter
+}
+
+pub type Carbine = Folder {
+    Hands: Model {
+        RootPart: BasePart {
+            root: Bone
+        }
+    }
+
+    Flash: Flash
+    Dot: BasePart
+    Tube: BasePart
+    Voice: Sound
+}
+
+-- 30 frames a second, seven 16-bit numbers for each joint, in base64.
+pub struct ClipData {
+    frames: int
+    data: string
+}
+
+-- What the hands do, each a clip of its own.
+pub struct Clips {
+    idle: ClipData
+    raise: ClipData
+    reload: ClipData
+    reload_empty: ClipData
+}
+
+client let JOINTS = [
+    "gun", "clip", "bullet", "bolt", "boltcatch", "handle", "handle2", "release", "trigger", "lid",
+    "L_arm", "L_elbow", "L_wrist", "L_thumb1", "L_thumb2", "L_thumb3", "L_point1", "L_point2", "L_point3",
+    "L_middle1", "L_middle2", "L_middle3", "L_palm", "L_ring1", "L_ring2", "L_ring3", "L_pink1", "L_pink2", "L_pink3",
+    "R_arm", "R_elbow", "R_wrist", "R_thumb1", "R_thumb2", "R_thumb3", "R_point1", "R_point2", "R_point3",
+    "R_middle1", "R_middle2", "R_middle3", "R_palm", "R_ring1", "R_ring2", "R_ring3", "R_pink1", "R_pink2", "R_pink3",
+]
+
+-- Frames a second, and numbers a joint has in each: its place, in 4096ths of a stud, and its turn.
+client let FRAMES = 30
+client let EACH = 7
+
+struct Clip {
+    frames: int
+    numbers: buffer
+}
+
+client let LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+client fn read(from: ClipData) -> Clip {
+    let letters = buffer.fromstring(LETTERS)
+    let worth: [int: int] = [:]
+
+    for i in 0..63 {
+        worth[buffer.readu8(letters, i)] = i
+    }
+
+    let text = buffer.fromstring(from.data)
+    let groups = buffer.len(text) // 4
+    let numbers = buffer.create(groups * 3)
+
+    for i in 0..groups - 1 {
+        let letter = |at: int| worth[buffer.readu8(text, i * 4 + at)] ?? 0
+        let bits = letter(0) * 262144 + letter(1) * 4096 + letter(2) * 64 + letter(3)
+        buffer.writeu8(numbers, i * 3, bits // 65536)
+        buffer.writeu8(numbers, i * 3 + 1, bits // 256 % 256)
+        buffer.writeu8(numbers, i * 3 + 2, bits % 256)
+    }
+
+    Clip(frames: from.frames, numbers: numbers)
+}
+
+client fn at(clip: Clip, frame: int, joint: int) -> CFrame {
+    let from = (frame * JOINTS.len() + joint - 1) * EACH * 2
+    let place = |i: int| buffer.readi16(clip.numbers, from + i * 2) / 4096
+    let turn = |i: int| buffer.readi16(clip.numbers, from + i * 2) / 32767
+    CFrame(place(0), place(1), place(2), turn(3), turn(4), turn(5), turn(6))
+}
+
+client fn pose(clip: Clip, time: number) -> [CFrame] {
+    let place = math.clamp(time * FRAMES, 0, clip.frames - 1)
+    let first = math.min(math.floor(place), clip.frames - 2)
+    let made: [CFrame] = []
+
+    for joint in 1..JOINTS.len() {
+        made.push(at(clip, first, joint).Lerp(at(clip, first + 1, joint), place - first))
+    }
+
+    made
+}
+
+client let GUN = 1
+client let MAGAZINE = 2
+client let BULLET = 3
+client let BOLT = 4
+client let TRIGGER = 9
+client let LEFT_ARM = 11
+client let FINGER = 36
+
+-- The red dot, in studs: twice the width of a hand at a hundred metres. The least that can still be seen.
+client let DOT = 0.002
+
+-- How far the hand holds a magazine up to look at it.
+client let LOOKED_AT = Vector3(-0.4, 0.3, -0.1)
+
+-- What a gun looks like by the rounds in it: a magazine shot empty shows none, and the bolt stays back after
+-- the last.
+pub enum Load {
+    Full
+    Last
+    Empty
+}
+
+pub fn load_of(rifle: Rifle) -> Load {
+    if rifle.rounds > 1 { .Full } else if rifle.rounds == 0 and not rifle.chambered { .Empty } else { .Last }
+}
+
+-- How far back the bolt is, 0 to 1, so long after a shot: back in 14 ms, home by 58.
+client fn bolt_back(since: number, stays: bool) -> number {
+    if since < 0.014 {
+        math.sin(math.max(since, 0) / 0.014 * math.pi / 2)
+    } else if since < 0.022 or stays {
+        1
+    } else {
+        let t = math.min((since - 0.022) / 0.036, 1)
+        1 - t * t
+    }
+}
+
+client fn name_of(grip: Grip) -> string {
+    match grip {
+        Ready => "Ready"
+        Raising => "Raising"
+        Reloading(empty) => if empty { "Empty" } else { "Reloading" }
+        Looking => "Looking"
+    }
+}
+
+-- A look at the magazine is the reload's own clip: out it comes, the hand holds it up, and in it goes.
+client let HELD = 0.66
+client let HELD_FOR = 1.2
+client let BACK_FROM = 1.62
+
+client fn looking(reload: Clip, age: number) -> [CFrame] {
+    let now = pose(reload, math.min(0.6 + age, HELD))
+    let then = pose(reload, BACK_FROM + math.max(age - HELD_FOR, 0))
+    let goes = eased((age - HELD_FOR + 0.2) / 0.2)
+
+    for (i, joint) in then.enumerate() {
+        now[i] = now[i].Lerp(joint, goes)
+    }
+
+    -- Up to where the eye can see the rounds in it.
+    let up = eased(age / 0.35) * (1 - goes)
+    let hand = CFrame(LOOKED_AT * up)
+    let gun = now[GUN]
+    now[LEFT_ARM] = hand * now[LEFT_ARM]
+
+    for part in [MAGAZINE, BULLET] {
+        now[part] = gun.Inverse() * hand * gun * now[part]
+    }
+
+    now
+}
+
+-- While the magazine is changed the gun comes up and tips over, so it can be seen: 0 to 1.
+client fn lifted(arms: Arms) -> number {
+    let age = arms.since.age()
+
+    match arms.grip {
+        Reloading(empty) => eased(age / 0.3) * (1 - eased((age - if empty { 2.2 } else { 1.8 }) / 0.35))
+        Looking => 1 - eased((age - 1.35) / 0.35)
+        _ => 0
+    }
+}
+
+-- The sounds of a change of magazine, and of the arms, as their moments pass.
+client let CUES = [
+    ("Reloading", [("gear", 0.0), ("magOut", 0.33), ("magIn", 1.80), ("cloth", 2.10), ("magTap", 2.15)]),
+    ("Empty", [("gear", 0.0), ("magOut", 0.46), ("magIn", 1.95), ("magTap", 2.32), ("boltHome", 2.55), ("cloth", 2.63)]),
+    ("Looking", [("cloth", 0.1), ("magIn", 1.38), ("cloth", 1.6), ("magTap", 1.72)]),
+    ("Raising", [("cloth", 0.0), ("gear", 0.23)]),
+]
+
+-- The gun in this player's hands, from `take_up`.
+pub struct Hand {
+    carbine: Carbine
+    sheet: Sheet
+    taken: number = os.clock()
+    root: BasePart
+    bones: [Bone] = []
+
+    -- What takes off each bone's own place, before a clip's goes on.
+    off: [CFrame] = []
+    flash: Flash
+    dot: BasePart
+    tube: BasePart
+    idle: Clip
+    raise: Clip
+    reload: Clip
+    reload_empty: Clip
+    rest: CFrame
+
+    -- What the clip that plays shows more than the pose before it, which fades.
+    was: [CFrame] = []
+    from: [CFrame] = []
+    plays: string = ""
+    changed: number = 0
+
+    -- When the last shot left, and how bright its flash is.
+    shot_at: number = -10
+    bright: number = 1
+
+    -- Which clip is heard, and how far.
+    heard: string = ""
+    heard_until: number = -1
+
+    fn clip_pose(self, arms: Arms) -> [CFrame] {
+        let age = arms.since.age()
+
+        match arms.grip {
+            Raising => pose(self.raise, age)
+            Ready => pose(self.idle, 0)
+            Reloading(empty) => pose(if empty { self.reload_empty } else { self.reload }, age)
+            Looking => looking(self.reload, age)
+        }
+    }
+
+    -- A new clip starts at once, and what the old pose was off by dies away, so nothing jumps.
+    fn posed(self, arms: Arms) -> [CFrame] {
+        let now = self.clip_pose(arms)
+
+        if name_of(arms.grip) != self.plays {
+            self.plays = name_of(arms.grip)
+            self.changed = os.clock()
+            self.from = []
+
+            for (i, was) in self.was.enumerate() {
+                self.from.push(now[i].Inverse() * was)
+            }
+        }
+
+        let t = (os.clock() - self.changed) * 17
+        let left = (1 + t) * math.exp(-t)
+
+        if left > 0.01 and self.from.len() > 0 {
+            for (i, from) in self.from.enumerate() {
+                now[i] *= CFrame.identity.Lerp(from, left)
+            }
+        }
+
+        self.was = now
+        now
+    }
+
+    -- The gun as these arms hold it at `gun`, in this frame: with the trigger pulled or not, and so many seconds
+    -- after its last shot.
+    fn hold_up(self, arms: Arms, gun: CFrame, how: Gun, load: Load, pulled: bool, since: number) {
+        let joints = self.posed(arms)
+        let back = bolt_back(since, load == .Empty)
+        joints[BOLT] *= CFrame(0, -0.3289 * back, 0)
+
+        -- A magazine shot empty shows no round.
+        if load != .Full and arms.grip == .Ready {
+            joints[BULLET] = joints[BOLT] * CFrame(0, -1.2, 0)
+        }
+
+        let pulls = if pulled and arms.grip == .Ready { 1 } else { 0 }
+        joints[TRIGGER] *= CFrame.Angles(math.rad(-14) * pulls, 0, 0)
+
+        for i in FINGER..FINGER + 2 {
+            joints[i] *= CFrame.Angles(math.rad(5) * pulls, 0, 0)
+        }
+
+        let up = lifted(arms)
+        let gun = gun * CFrame(Vector3(-0.12, 0.4, -0.1) * up) * CFrame.fromOrientation(math.rad(11 * up), math.rad(-5 * up), math.rad(-20 * up))
+        self.root.CFrame = gun
+
+        for (i, bone) in self.bones.enumerate() {
+            bone.Transform = self.off[i] * joints[i]
+        }
+
+        -- A red dot shows where the gun points, wherever the eye is: it is seen along the gun's own line.
+        let there = gun * joints[GUN] * self.rest
+        let eye = workspace.CurrentCamera!.CFrame.Position
+        let seen: Vector3 = (there * CFrame(how.lens)).PointToObjectSpace(eye)
+        let lit = Vector3(seen.X, seen.Y, 0).Magnitude < 0.047
+        self.dot.CFrame = if lit { there * CFrame(how.lens + Vector3(seen.X, seen.Y, 0.012)) } else { CFrame(0, -500, 0) }
+        self.tube.CFrame = there * CFrame(how.lens + Vector3(0, 0, -0.04))
+
+        -- The flash lives 45 ms.
+        let bright = if since < 0.045 { math.max(math.exp(-since / 0.016), 0.2) } else { 0 }
+        self.flash.CFrame = there * CFrame(how.muzzle + Vector3(0, 0, -0.1))
+        let loads = os.clock() - self.taken < 3
+        self.flash.Face.Enabled = bright > 0.05 or loads
+        self.flash.Face.Size = UDim2.fromScale(1.3 * self.bright, 1.3 * self.bright)
+        self.flash.Face.Picture.ImageTransparency = 1 - math.clamp(bright * 1.5, if loads { 0.02 } else { 0 }, 1)
+        self.flash.Light.Enabled = bright > 0.05
+        self.flash.Light.Brightness = 2.2 * bright * self.bright
+    }
+
+    fn put_away(self) {
+        self.root.CFrame = CFrame(0, -500, 0)
+        self.dot.CFrame = CFrame(0, -500, 0)
+        self.tube.CFrame = CFrame(0, -500, 0)
+
+        -- A flash that was lit goes out with the gun.
+        self.flash.Face.Enabled = false
+        self.flash.Light.Enabled = false
+    }
+
+    -- A shot leaves this gun, the player's so-manyth.
+    fn fires(self, number: int) {
+        self.shot_at = os.clock()
+        self.bright = 0.4 + 0.6 * math.random() ^ 3
+        self.sheet.play(self.sheet.one_of("shot", 6), 1)
+        self.sheet.play("tail", 0.6)
+        self.sheet.play("bolt", 0.9)
+        self.flash.Face.Picture.ImageRectOffset = Vector2(number % 3 * 256, number // 3 % 2 * 256)
+        self.flash.Face.Picture.Rotation = number * 77 % 360
+        self.flash.Smoke.Emit(1)
+    }
+
+    -- What the hands do is heard as its moments pass. Whether a look at the magazine began.
+    fn sounds(self, arms: Arms) -> bool {
+        let name = name_of(arms.grip)
+        let begins = name != self.heard
+
+        if begins {
+            self.heard = name
+            self.heard_until = -1
+        }
+
+        let now = arms.since.age()
+
+        for (of, cues) in CUES {
+            if of == name {
+                for (sound, at) in cues {
+                    if at > self.heard_until and at <= now {
+                        self.sheet.play(sound, 1)
+                    }
+                }
+            }
+        }
+
+        self.heard_until = now
+        begins and name == "Looking"
+    }
+
+    -- The flash of somebody else's gun, for a moment.
+    fn flash_at(self, there: CFrame) {
+        let flash = self.carbine.Flash.Clone() as? Flash ?? return
+        flash.CFrame = there
+        flash.Parent = workspace
+
+        after(0.05) {
+            flash.Destroy()
+        }
+    }
+
+    -- What a bullet does to stone, wood or steel: a mark, the dust that comes off, and the sound.
+    fn strikes(self, kind: string, at: Vector3, side: Vector3, number: int) {
+        self.sheet.play(self.sheet.one_of(kind, 3), 0.9, at: at, carries: if kind == "steel" { 150 } else { 60 })
+        let face = CFrame.lookAt(at, at + side, if math.abs(side.Y) > 0.9 { Vector3.xAxis } else { Vector3.yAxis })
+        let burst = (self.carbine.FindFirstChild("Hit-{kind}")!.Clone() as? BasePart)!
+        let hole = (self.carbine.FindFirstChild("Hole-{kind}")!.Clone() as? BasePart)!
+        burst.CFrame = face
+        burst.Parent = workspace
+        hole.CFrame = face * CFrame(0, 0, -0.004 - number % 30 * 0.0002) * CFrame.Angles(0, 0, number * 2.4)
+        hole.Parent = workspace
+
+        for child in burst.GetDescendants() {
+            if let dust = child as? ParticleEmitter {
+                dust.Emit(child.GetAttribute("Count") as? int ?? 5)
+            }
+        }
+
+        after(2) {
+            burst.Destroy()
+        }
+
+        after(40) {
+            hole.Destroy()
+        }
+    }
+}
+
+-- Takes the model up. `stretches` says where each sound lies in its `Voice`.
+pub client fn take_up(carbine: Carbine, clips: Clips, stretches: [string: (number, number)]) -> Hand? {
+    let root = carbine.Hands.RootPart
+    let base = root.root
+    let flash = carbine.Flash.Clone() as? Flash ?? return nil
+    let idle = read(clips.idle)
+
+    let made = Hand(
+        carbine: carbine,
+        sheet: Sheet(voice: carbine.Voice, stretches: stretches),
+        root: root,
+        flash: flash,
+        dot: carbine.Dot,
+        tube: carbine.Tube,
+        idle: idle,
+        raise: read(clips.raise),
+        reload: read(clips.reload),
+        reload_empty: read(clips.reload_empty),
+        rest: pose(idle, 0)[GUN].Inverse(),
+    )
+
+    carbine.Hands.Parent = workspace
+    flash.Parent = workspace
+    made.dot.Parent = workspace
+    made.tube.Parent = workspace
+
+    for name in JOINTS {
+        let bone = (base.FindFirstChild(name, true) as? Bone)!
+        made.bones.push(bone)
+        made.off.push(if name == "gun" or name == "L_arm" or name == "R_arm" { (base.CFrame * bone.CFrame).Inverse() } else { bone.CFrame.Inverse() })
+    }
+
+    made.dot.Size = Vector3.one * DOT
+
+    -- Heard and seen once by nobody: Roblox loads a picture or a sound only when it is first wanted, and the
+    -- first shot would come without its flash and late to the ear.
+    made.sheet.play("shot1", 0)
+    made
+}
+
+-- What a hand tells of the magazine it holds, and of the pouches.
+pub fn by_feel(rifle: Rifle, shooting: Shooting) -> string {
+    let (holds, more) = rifle.feels(shooting)
+
+    let much = if holds >= 0.97 {
+        "Full"
+    } else if holds > 0.75 {
+        "Nearly full"
+    } else if holds > 0.58 {
+        "More than half"
+    } else if holds > 0.42 {
+        "About half"
+    } else if holds > 0.2 {
+        "Less than half"
+    } else if holds > 0 {
+        "Nearly empty"
+    } else {
+        "Empty"
+    }
+
+    "{much}, and {if more == 0 { "no other" } else { "{more} more" }} on you"
+}

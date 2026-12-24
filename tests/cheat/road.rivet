@@ -58,7 +58,7 @@ client fn lay(number: int, behind: bool) {
         }
 
         let car = found.at.Rotation + found.at.Position / METRE
-        let (from, points) = muzzle(found.vehicle, car, man.turn, man.lift)
+        let (from, points) = muzzle(found.vehicle, car, man.body.yaw, man.body.pitch)
         let (_, takes) = laid(SOLID, (there.at - from).Magnitude)
         let way = there.at + (there.speed - found.car.motion.speed) * takes - from
         let (rise, _) = laid(SOLID, way.Magnitude)

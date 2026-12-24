@@ -20,7 +20,7 @@ client remote fn go(to: number, fastest: number) {
 client remote fn aim() {
     played = |hands| {
         let man = man_of((me() ?? return).near) ?? return
-        hands.turn = man.turn + 0.25
+        hands.turn = man.body.yaw + 0.25
         hands.lift = 0.1 * math.sin(time())
     }
 }
