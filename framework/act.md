@@ -265,7 +265,7 @@ What must go back together is one thing. Two cars that crash into each other are
 - `at.seen(other)`: a copy of another thing as the player's screen showed it when they acted, by the steps that screen was told of. Judge a hit by it: its `near` and the age of each `Since` are theirs. Change `other`, not the copy. The server's `other` may have died since: test that too, under `at.server`.
 - `at.place(thing)`: where it stood on that screen, to a part of a step, or where the step's own thing stands now. `nil` where `rules.place` gave none. Aim at this, not at a place read from `at.seen(other).near`, which is of a whole step.
 - `at.near(thing)`: its `near` as that screen drew it, a copy between two steps: how far it crouched and leaned when the shot met it.
-- `at.tell(event)`: everybody near hears it once: this player at once, the others from the server. The function given to `screen_of` plays it. The two sides' tellings are one event when they are within half a second and hold the same, places within 4 studs and numbers with a fraction within a tenth.
+- `at.tell(event)`: everybody near hears it once: this player at once, the others from the server. The function given to `screen_of` plays it. The two sides' tellings are one event when they are within half a second and hold the same, places within 4 studs and numbers with a fraction within a tenth. Where each of a quick row must be heard, such as shots, put their count in the event. An error in that function is reported, and stops nothing else.
 
 ## A blow from outside
 
@@ -319,7 +319,7 @@ What a player presses and holds: a struct of `Press`es, bools, numbers and Vecto
 - `press()` on the client, `take()` in the step: one press is taken once, and one never taken is gone after `keep` seconds. `waits()` looks without taking.
 - A press is answered in the very next frame, also between two steps: the step due next runs at once, and the frames after wait for it, so nothing runs more often. Sounds and cases are there in that frame, and places go on evenly.
 - When hands come late, the server repeats the last ones for 0.1 s, then takes none held. A press isn't lost with a message, unless it is older than `keep` by the time it comes. A press with no thing of the player's to do it is none.
-- Numbers come as the client sent them. Clamp them in the step.
+- Numbers come as the client sent them, but one that is none (`0 / 0`) or has no end is 0. Clamp them in the step.
 
 ## The server, outside a step
 
@@ -344,7 +344,7 @@ Draw in `screen.drawn = |dt| { ... }`, which runs once a frame after the library
 
 `screen.things()` holds every thing this player knows, `screen.own()` theirs. Set the pose from the state and its `age()`. Don't start an animation once and leave it: after going back the state may be another.
 
-**Others are shown a moment in the past, evenly** (a vehicle isn't, below)**:** who is there, what they do, their events and their places all belong to one moment, `screen.shown`, a step of the server with its part. It is as far back as this player's connection needs and no further: about 70 ms more than a message takes on a rough one. It goes with the player's hands, and `at.seen` and `at.place` on the server go by it.
+**Others are shown a moment in the past, evenly** (a vehicle isn't, below)**:** who is there, what they do, their events and their places all belong to one moment, `screen.shown`, a step of the server with its part. It is as far back as this player's connection needs and no further: about 70 ms more than a message takes on a rough one. It goes with the player's hands, and `at.seen` and `at.place` on the server go by it. A cheat's machine can claim an older moment, a second at most, and what it claims goes on at least three quarters as fast as time.
 
 **What a step moves itself,** say so and say where it is:
 

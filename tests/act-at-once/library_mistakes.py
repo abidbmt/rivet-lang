@@ -2,8 +2,9 @@
 
     python3 tests/act-at-once/library_mistakes.py [numbers]    # all of them: about 3 minutes
 
-Each is tried on the library's own tests (`edges`), the page's game (`dash`), the programs that must
-stop (`stops`), then the fight at 150 ms with 2% lost, until one finds it.
+Each is tried on the library's own tests (`edges`), the programs that must stop (`stops`), the faults it
+once had (`../act-attack/short`), the page's game (`dash`), then the fight at 150 ms with 2% lost, until
+one finds it.
 """
 import re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -12,7 +13,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LIBRARY = (HERE.parent.parent / 'framework/act.rivet').read_text()
 LATE = ['--ping', '150', '--loss', '2']
-GAMES = [('edges', []), ('stops', []), ('dash', []), ('fight', LATE)]
+GAMES = [('edges', []), ('stops', []), ('../act-attack/short', []), ('dash', []), ('fight', LATE)]
 
 # What it breaks, the library's line, and the wrong one.
 MISTAKES = [
@@ -22,8 +23,8 @@ MISTAKES = [
     ('own() not compared',' and self.own_near_enough(memory.own, track.own)',''),
     ('held not compared','(thing.player != self.me or differs(memory.held, track.held) == nil)','true'),
     ('steps not run again','            self.run_step(self.at.tick, true)','            self.mine.tick = self.at.tick'),
-    ('events told again','told.loose = told.loose or not told.claimed and told.tick > tick - SAME_EVENT or told.tick > tick','told.loose = false'),
-    ('server events never claimed','                told.claimed = true\n                return','                told.claimed = true'),
+    ('events told again','told.loose = told.loose or math.max(told.tick, told.was) > from','told.loose = false'),
+    ('server events never claimed','                told.was = tick\n                return','                told.was = tick'),
     ('view may go back','math.max(sample.view, viewer.view)','sample.view'),
     ('no cap on messages','if viewer.messages > 150 {','if viewer.messages > 1e9 {'),
     ('not finite let in','value == value and math.abs(value) < math.huge','true'),
@@ -34,7 +35,7 @@ MISTAKES = [
     ('own() told to all who meet it','                let row = row_of(thing, theirs, true, theirs)','                let row = row_of(thing, theirs, true, true)'),
     ('reach ignored','if (there - at).Magnitude <= reach','if 0 <= reach'),
     ('hands kept held for ever','let REPEAT = 6','let REPEAT = 100000'),
-    ('one hands a message','let AGAIN = 5','let AGAIN = 1'),
+    ('one hands a message','let AGAIN = 4','let AGAIN = 0'),
     ('gone things stay','        for id in packet.gone {','        for id in [0][1..0] {'),
     ('leave does nothing','        self.by_player.remove(player)\n','' ),
     ('newest makes things','if not makes or not row.near {','if not row.near {'),
@@ -54,7 +55,21 @@ MISTAKES = [
     ('presses kept on add','                    press.heard = sample.presses[i]','                    press.heard = press.heard'),
     ('clock never slowed','by = if self.least > 4 { 4 - self.least } else { 0 }','by = 0'),
     ('server place now','        } else if not self.server or me == nil {','        } else if true {'),
-    ('told between two steps, it goes back','            if thing.track.newest {\n                tick =','            if false {\n                tick ='),
+    ('told between two steps, it goes back','            if thing.track.newest {\n                tick','            if false {\n                tick'),
+    ('an older count is a press','if newer > 0 and newer < 128 {','if newer > 0 {'),
+    ('a screen may stand still','    viewer.view += PACE\n',''),
+    ('a long frame not made up for','margin - math.max(math.ceil(self.stride - 0.1) - 2, 0)','margin'),
+    ('a long frame not sent whole','math.min(due + AGAIN,','math.min(1 + AGAIN,'),
+    ('age of an earlier press unknown','sample.pressed.push(heard.tick - buffer.readu8(b, at + 1))','sample.pressed.push(heard.tick - i + 1)'),
+    ('a number that is none sent','if finite(sent) { sent } else { 0 }','sent'),
+    ('the step before a jump forgotten','math.min(math.abs(told.tick - tick), math.abs(told.was - tick))','math.abs(told.tick - tick)'),
+    ('an event claimed at the wrong step','                told.claimed = true\n                told.tick = tick\n                told.was = tick\n','                told.claimed = true\n'),
+    ('an error in a sound stops the message','        spawn { self.heard(what) }','        self.heard(what)'),
+    ('early hands of who has no thing left','            } else {\n                -- Nobody says any more how early her hands would come.\n                self.early = nil\n','            } else {\n'),
+    ('a car without a place stays','        track.drawn = if run.places[tick] == nil { nil } else { track.drawn }\n',''),
+    ('a late clock made up for in parts','by = 3 - self.least','by = math.min(12, 3 - self.least)'),
+    ('a sound before its step forgotten','            self.told.push(RivetTold(what: what, tick: tick, was: tick, loose: tick > self.at.tick, claimed: true))\n',''),
+    ('old margins believed','if tick < self.wait or tick + margin < self.first or tick + margin > self.at.tick {','if false {'),
     ('a press waits for its step','        if due == 0 and self.left >= 0 and self.has_new_press() {','        if false {'),
     ('a step more for each press','            due = 1\n            self.left -= 1\n','            due = 1\n'),
     ('an early step is a jump','                    here = from\n','                    here = here\n'),
@@ -74,7 +89,7 @@ def planted(name, right, wrong):
 def failed(game, network, library):
     """The tests of `game` that fail with this library: none when it passes."""
     with tempfile.TemporaryDirectory() as folder:
-        copy = Path(folder) / game
+        copy = Path(folder) / 'game'
         shutil.copytree(HERE / game, copy)
         for file in copy.glob('*.rivet'):
             file.write_text(file.read_text().replace('use rivet.act.', 'use act.'))
@@ -87,12 +102,12 @@ def failed(game, network, library):
     if not re.search(r'\d+ tests?:', said):
         sys.exit(f'{game} does not build:\n{said[-900:]}')
     if game == 'stops':
-        # Each of its tests must fail, and the third say that the other two things went on.
+        # Each of its tests must fail, and the last two say that the rest went on.
         return [line for line in STOPS if line not in said]
     return [line[6:].strip()[:60] for line in said.splitlines() if line.startswith('FAIL')]
 
 
-STOPS = ['another `near.x`', "which isn't theirs", 'the three did 59, 60 and 60 steps']
+STOPS = ['another `near.x`', "which isn't theirs", 'the three did 59, 60 and 60 steps', 'her screen has 1 of 1 things, and x is 5 of 5']
 
 
 def one(number):
