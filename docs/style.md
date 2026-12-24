@@ -1883,6 +1883,26 @@ client fn parried(at: Vector3) {
 }
 ```
 
+## The camera
+
+A camera of the game's own is `rivet.camera`: each view a function that says the `View` it wants now or `nil`, and one list that ranks them. Never set `camera.CFrame` in several places, and never by `if`s in one long function: that cuts, and ends in walls.
+
+```rivet
+use rivet.camera.{View, Views}
+
+client fn above_the_field(_: number) -> View? {
+    View(from: Vector3(0, 60, 40), way: CFrame.Angles(-1, 0, 0), through: true)
+}
+
+client let views = Views(rules: [("field", above_the_field)])
+
+client {
+    on RunService.PreRender |dt| {
+        views.draw(dt)
+    }
+}
+```
+
 ## A number with several causes
 
 A number that two causes or more meet in, and that one of them leaves again, is worked out from what holds now, with `rivet.causes`. Never change the field and change it back: that leaves a rest behind, and the tooltip needs a sum of its own. A number with one cause stays a plain field. [The guide](guides/causes.md) has the rest.
