@@ -1,5 +1,5 @@
 use rivet.act.{RATE}
-use field.{field}
+use field.{Box, field, meets}
 use numbers.{METRE, numbers}
 use soldier.{Near, Soldier, fallen}
 
@@ -21,6 +21,7 @@ let REMEMBERS = RATE
 let SHARES = [0, 1, -1, 0.5, -0.5]
 
 let TALL = Vector3(0, numbers.walking.eye_high * METRE, 0)
+let CHEST = TALL * 0.7
 let OVER = TALL + Vector3(0, 0.6 * METRE, 0)
 
 -- How far the steps of somebody who moves so are heard, in metres, and how loud they are.
@@ -52,6 +53,19 @@ fn climbs(near: Near) -> bool {
     }
 }
 
+-- Whether one place is hidden from another, and by what. What hid the last place mostly hides the next one too,
+-- so that is looked at first.
+fn hider(last: Box?, from: Vector3, to: Vector3) -> Box? {
+    if let box = last {
+        if meets(box.inward(from - box.at), box.inward(to - from), box.size / 2) != nil {
+            return box
+        }
+    }
+
+    let (box, _, _) = field.first(field.hides, from, to, true) ?? return nil
+    box
+}
+
 -- Whether one could see any of the other by then, wherever both go.
 fn may_see(me: Soldier, other: Soldier, tick: int) -> bool {
     let (from, my_way) = soon(me, OWN_WAY, tick)
@@ -64,16 +78,27 @@ fn may_see(me: Soldier, other: Soldier, tick: int) -> bool {
 
     let aside = off.Unit.Cross(Vector3.yAxis)
 
-    let me_up = climbs(me.near)
-    let other_up = climbs(other.near)
+    -- The eye and what it looks for: the chest, the head, and either of them up on a wall.
+    let lines = [(TALL, CHEST), (TALL, TALL)]
 
-    for mine in SHARES {
-        for theirs in SHARES {
-            let eye = from + aside * (mine * my_way)
-            let feet = at + aside * (theirs * their_way)
+    if climbs(me.near) {
+        lines.push((OVER, TALL))
+    }
 
-            if field.seen(eye + TALL, feet + TALL * 0.7, feet + TALL) != nil or me_up and field.sees(eye + OVER, feet + TALL) or other_up and field.sees(eye + TALL, feet + OVER) {
-                return true
+    if climbs(other.near) {
+        lines.push((TALL, OVER))
+    }
+
+    for (eye, part) in lines {
+        var hides: Box? = nil
+
+        for mine in SHARES {
+            for theirs in SHARES {
+                hides = hider(hides, from + aside * (mine * my_way) + eye, at + aside * (theirs * their_way) + part)
+
+                if hides == nil {
+                    return true
+                }
             }
         }
     }
