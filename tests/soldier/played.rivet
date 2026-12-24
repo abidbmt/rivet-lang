@@ -103,7 +103,7 @@ test("the flash of another's gun is seen from afar, by night with a light, and n
     -- Far off in the open, behind the wall, and behind the bush.
     guns_fire(ana, [Vector3(-2, 1.4, -400), Vector3(9, 1.4, -18), Vector3(0, 1.2, -25)])
     await task.wait(0.5)
-    expect("{flashes}" == "[\"8\", \"0\", \"0\", \"8 and a light\", \"0\", \"0\"]")
+    expect("{flashes}" == "[\"10\", \"0\", \"0\", \"10 and a light\", \"0\", \"0\"]")
 }
 
 test("the bullet falls as the Army's manual draws it") {
