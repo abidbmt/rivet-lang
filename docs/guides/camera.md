@@ -145,5 +145,21 @@ Give `view` what the keys say, as `Pan.move.GetState()`, and call `above.run()` 
 - **Whose view.** With `of: man.id`, another body is another view, though the rule is the same: after a new start the picture doesn't fly across the map.
 - **Your own ground.** Walls are Roblox's parts that collide and aren't seen through; characters never are. `except: [folder]` leaves out more. A game with its own ground gives `free: |from, to| ...`, how much of the way is free, from 0 to 1.
 - **A shake** goes on top: `views.draw(dt, shake: shaken())`, with [`rivet.effect`](hits.md).
-- **Close to a wall** the player's own body can fill the picture. `views.out` says how many studs away the camera is; hide the body below 2.
 - **Roblox's camera** is off from the first frame that a rule wants. When no rule wants one, the last picture stays.
+- **With a wall at the shoulder** there is no room beside the head, so the camera looks over it instead.
+- **Bodies in the way.** `in_the_way(at, eye, of)` says how much of a body to see through, from 0 to 1: one right before the camera, or one between it and the player. Set it as each part's `LocalTransparencyModifier`, the player's own body among them:
+
+```rivet
+use rivet.camera.{in_the_way}
+
+client fn see_past(body: Model, head: Vector3) {
+    let camera = workspace.CurrentCamera ?? return
+    let clear = in_the_way(body.GetPivot().Position, camera.CFrame.Position, head)
+
+    for thing in body.GetDescendants() {
+        if let part = thing as? BasePart {
+            part.LocalTransparencyModifier = clear
+        }
+    }
+}
+```

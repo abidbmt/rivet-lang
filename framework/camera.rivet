@@ -194,6 +194,21 @@ pub fn level(frame: CFrame) -> CFrame {
     CFrame.Angles(0, heading(frame), 0)
 }
 
+-- How much a body should be seen through, from 0 to 1: wholly right before the camera's `eye`, and mostly between it and
+-- `of`, the player's own head. `at` is the middle of the body.
+pub fn in_the_way(at: Vector3, eye: Vector3, of: Vector3) -> number {
+    let near = math.clamp((7 - (at - eye).Magnitude) / 3.5, 0, 1)
+    let way = of - eye
+    let along = (at - eye).Dot(way.Unit)
+
+    if way.Magnitude < 1 or along < 0 or along > way.Magnitude - 2 {
+        return near
+    }
+
+    let off = (at - eye - way.Unit * along).Magnitude
+    math.max(near, math.clamp((4 - off) / 2, 0, 1) * 0.75)
+}
+
 fn narrow(wide: number) -> number {
     math.log(math.tan(math.rad(wide / 2)))
 }
@@ -255,6 +270,8 @@ pub struct Views {
 
     view: View? = nil
     side: Arm = Arm(spread: 2)
+    over: Spring? = nil
+    from: Vector3 = Vector3.zero
     arm: Arm = Arm()
     rises: Follower = Follower(answer: 25)
     rides: CFrame? = nil
@@ -323,6 +340,7 @@ pub struct Views {
         if other {
             self.before = self.rule
             self.side.out = nil
+            self.over = nil
             self.arm.out = nil
             self.rises.at = nil
             self.rides = nil
@@ -349,6 +367,7 @@ pub struct Views {
     fn stand(self, view: View, dt: number) -> CFrame {
         let rides = self.ride(view, dt)
         let way = rides * view.way
+        let was = self.out
         self.out = 0
 
         if view.aside == 0 and view.back == 0 {
@@ -367,9 +386,42 @@ pub struct Views {
         -- First beside the head, as far as the wall there lets it, and from there back.
         let free = |a: Vector3, b: Vector3| self.free_way(a, b)
         let right = way.RightVector * math.sign(view.aside)
-        let head = if view.aside == 0 { from } else { from + right * self.side.reach(free, from, right, way.UpVector, math.abs(view.aside), dt) }
+        let aside = math.abs(view.aside)
+        let room = if aside == 0 { 0 } else { self.side.reach(free, from, right, way.UpVector, aside, dt) }
+        let beside = from + right * room
+        let head = beside + Vector3(0, self.rise(free, beside, way.LookVector * -was, aside, aside - room, dt), 0)
+        self.from = beside
         self.out = if view.back == 0 { 0 } else { self.arm.reach(free, head, -way.LookVector, way.UpVector, view.back, dt) }
         way + head - way.LookVector * self.out
+    }
+
+    -- Without room beside the head it looks over it, or the player's own back stands before all they look at. How far up:
+    -- as much as is missing beside it, slowly, and not where a door's beam is or soon will be.
+    fn rise(self, free: Free, from: Vector3, back: Vector3, most: number, misses: number, dt: number) -> number {
+        if misses < 0.01 and (self.over?.at.Y ?? 0) < 0.01 {
+            self.over = Spring()
+            return 0
+        }
+
+        let up = Vector3(0, most + OFF, 0)
+        let goes = if self.over == nil or dt == 0 { Vector3.zero } else { (from - self.from) / dt }
+        var clear = free(from, from + up) >= 1
+
+        for soon in SOON {
+            let there = from + goes * soon
+            clear = clear and (free(from, there) < 1 or free(there, there + up) >= 1)
+        }
+
+        -- Nor where the beam would come between it and the camera.
+        let over = from + Vector3(0, misses, 0)
+        clear = clear and free(over, over + back) >= 1
+
+        let to = Vector3(0, if clear { misses } else { 0 }, 0)
+        let next = settled(self.over ?? Spring(at: to), if clear { 5 } else { QUICK }, 1, to, dt)
+        self.over = next
+
+        -- Never into a roof.
+        if next.at.Y < 0.01 { 0 } else { math.clamp(free(from, from + up) * up.Y - OFF, 0, next.at.Y) }
     }
 
     -- What carries the player, or how far the picture is behind it.

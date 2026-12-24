@@ -1,5 +1,6 @@
-use rivet.camera.{Above, View, Views}
-use course.{courses, walk, world}
+use rivet.boxes.{Boxes}
+use rivet.camera.{Above, View, Views, in_the_way}
+use course.{METRE, courses, walk, world}
 use glide.{Evening, now_at}
 
 -- `rivet.camera` past a door, a corner, a post, stairs, a flick by a wall, in and out of a car and through a death, at 30, 60
@@ -137,6 +138,43 @@ test("what is aimed goes by the new eye at once") {
     views.move(1 / 60)
     expect((views.at.Position - (evening.car() * CFrame(-1, 2, 0)).Position).Magnitude < 1e-3)
     expect((views.shown!.Position - views.at.Position).Magnitude > 3)
+}
+
+fn near(found: number, wants: number) {
+    if math.abs(found - wants) > 0.05 {
+        error("{found}, and not {wants}")
+    }
+}
+
+test("with a wall at the shoulder it looks over the head, and not into a roof") {
+    let head = Vector3(0, 1.9, 0) * METRE
+
+    let above = |high: number| {
+        let w: Boxes[int] = Boxes(ground: 0, stops: |_| true)
+        w.wall(0.45, -30, 0.45, 30, 0, 5, 0.25, 1)
+        w.box(0, high, 0, 60, 0.3, 60, 1)
+        let views = Views(rules: [("behind", |_| View(from: head, way: CFrame.identity, aside: 0.75 * METRE, back: 3.4 * METRE))], free: |a, b| w.free(a, b))
+
+        for _ in 1..120 {
+            views.move(1 / 60)
+        }
+
+        views.at.Position - head
+    }
+
+    let open = above(4)
+    near(open.Y, 0.75 * METRE - open.X)
+    near(above(2.2).Y, 0)
+}
+
+test("one sees through whoever stands in the way, and through nobody else") {
+    let eye = Vector3(0, 5, 12)
+    let me = Vector3(0, 5, 0)
+    near(in_the_way(me, eye, me), 0)
+    near(in_the_way(Vector3(0, 5, 4.5), eye, me), 0.75)
+    near(in_the_way(Vector3(0, 5, -4), eye, me), 0)
+    near(in_the_way(Vector3(7, 5, 8), eye, me), 0)
+    near(in_the_way(me, Vector3(1, 5, 2), me), 1)
 }
 
 test("to a friend behind a wall, or far away, it goes dark and never through the wall") {
