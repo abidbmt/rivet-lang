@@ -1,3 +1,4 @@
+use rivet.car.{stand_on}
 use rivet.sound.{SteadySound, keep, play}
 use aboard.{Aboard, aboard, mine}
 use arena.{me, screen}
@@ -9,7 +10,6 @@ use sounds.{ENGINE, LOST}
 use things.{Man, Mover, Side, man_of}
 use vehicle.{Moves, Vehicle}
 use view.{behind}
-use wheels.{heading, lift}
 
 -- The vehicles and the men as grey boxes. The hull is where the library has it in this frame; the wheels stand on the
 -- ground under it, and the men on what carries them.
@@ -64,7 +64,7 @@ client fn made(vehicle: Vehicle, side: Side) -> Shown {
         shown.moves.push(piece.moves)
     }
 
-    for _ in vehicle.chassis.wheels {
+    for _ in 1..vehicle.chassis.axles.len() * 2 {
         let round = vehicle.chassis.round * 2 * METRE
         let part = Part(Shape: .Cylinder, Size: Vector3(0.28 * METRE, round, round), Color: Color3.fromRGB(44, 44, 44))
         plain(part, folder)
@@ -111,7 +111,7 @@ client fn put(shown: Shown, found: Aboard) {
     let car = found.car
 
     let runs = car.able.drive > 0 and not car.lost
-    shown.engine?.set(loud: if runs { 0.2 + 0.4 * math.clamp(car.revs / 2800, 0, 1) } else { 0 }, speed: math.max(car.revs, 400) / 1500)
+    shown.engine?.set(loud: if runs { 0.2 + 0.4 * math.clamp(car.motion.revs / 2800, 0, 1) } else { 0 }, speed: math.max(car.motion.revs, 400) / 1500)
 
     if car.lost != shown.lost {
         shown.lost = car.lost
@@ -125,14 +125,13 @@ client fn put(shown: Shown, found: Aboard) {
         }
     }
 
-    car.at = found.at.Rotation + found.at.Position / METRE
+    car.motion.at = found.at.Rotation + found.at.Position / METRE
 
-    for (i, wheel) in chassis.wheels.enumerate() {
-        let hangs = car.at * (wheel.at - chassis.middle)
-        let (high, _) = lift(my_ground, chassis, hangs, heading(car, wheel.steers))
-        let up = math.clamp(high - hangs.Y, 0, chassis.travel + 0.1)
-        let turned = CFrame.Angles(0, if wheel.steers { -car.steer } else { 0 }, 0) * CFrame.Angles(-car.rolled / chassis.round % (2 * math.pi), 0, 0)
-        let place = studs(car.at * CFrame(wheel.at - chassis.middle + Vector3(0, up, 0)) * turned)
+    let motion = car.motion
+    stand_on(motion, chassis, my_ground)
+
+    for i in 1..chassis.axles.len() * 2 {
+        let place = studs(motion.at * (motion.wheel(chassis, i) ?? continue))
         shown.wheels[i * 2 - 1].CFrame = place
         shown.wheels[i * 2].CFrame = place
     }

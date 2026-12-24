@@ -113,7 +113,7 @@ fn shoot(mover: Mover, man: Man, car: Car, turret: Turret, at: Now) {
     let there = at.place(at.thing(seat.car) ?? return) ?? return
     let shell = turret.shells[gun.shell]
     let (from, way) = muzzle(car.model.table(), there.Rotation + there.Position / METRE, man.body.yaw, man.body.pitch)
-    let velocity = way * shell.speed + car.speed
+    let velocity = way * shell.speed + car.motion.speed
     gun.wait = loading(turret, man, car, at)
     at.tell(.Shot(seat.car, from, velocity.Unit, velocity.Magnitude, gun.shell))
 
@@ -148,15 +148,15 @@ pub struct Afoot: Ground {
         for other in self.at.things() {
             let car = car_of(other.near) ?? continue
 
-            if (car.at.Position - to).Magnitude > 8 {
+            if (car.motion.at.Position - to).Magnitude > 8 {
                 continue
             }
 
             -- The server goes by where it is, since that is where it hits him.
-            let there = if self.at.server { studs(car.at) } else { self.at.place(other) ?? continue }
+            let there = if self.at.server { studs(car.motion.at) } else { self.at.place(other) ?? continue }
             let vehicle = car.model.table()
-            let hull = (there.Rotation + there.Position / METRE) * CFrame(vehicle.hull_at - vehicle.chassis.middle)
-            to += out_of(hull, vehicle.hull, to, round, low, high, aside: car.speed.Magnitude > 2)
+            let hull = (there.Rotation + there.Position / METRE) * CFrame(vehicle.chassis.hull_at - vehicle.chassis.middle)
+            to += out_of(hull, vehicle.chassis.hull, to, round, low, high, aside: car.motion.speed.Magnitude > 2)
         }
 
         (to, velocity)
@@ -198,7 +198,7 @@ pub fn seen_by(at: Now) -> [Seen] {
     for thing in at.things() {
         if car_of(thing.near) != nil {
             let car = car_of(at.near(thing)) ?? continue
-            found.push(Seen(number: car.number, at: car.at, turn: turns[car.number] ?? car.turn))
+            found.push(Seen(number: car.number, at: car.motion.at, turn: turns[car.number] ?? car.turn))
         }
     }
 

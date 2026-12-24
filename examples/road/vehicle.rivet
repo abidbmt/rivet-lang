@@ -1,3 +1,4 @@
+use rivet.car.{Chassis}
 use shells.{Shell}
 
 -- What a person writes of a vehicle: bodies made of flat plates, and the parts inside. Metres, on level ground: X to
@@ -64,40 +65,6 @@ pub struct Part {
     outside: bool = false
 }
 
--- A wheel: where its middle hangs when nothing holds it up.
-pub struct Wheel {
-    at: Vector3
-    steers: bool = false
-}
-
--- What makes it drive as it does. Kilograms, metres, newton metres and watts.
-pub struct Chassis {
-    weight: number
-
-    -- The middle of its weight, and the size of the box that turns as hard as it does.
-    middle: Vector3
-    heavy: Vector3
-    wheels: [Wheel]
-    round: number          -- of a wheel, from its middle to the ground
-    travel: number         -- of a wheel, up and down
-    sinks: number          -- how far the springs give under its own weight
-    damped: number = 0.3   -- of what lets it swing no more
-
-    -- The engine pulls hardest at `strong` turns a minute, and is at its most powerful at `fast`.
-    pull: number
-    strong: number = 1600
-    power: number
-    fast: number
-    gears: [number]        -- turns of the engine for one of the wheels, first gear first
-    spare: number = 0.86   -- of the engine's work that reaches the ground
-    heft: number = 0.35    -- how hard the engine itself is to spin
-
-    brakes: number         -- the most they hold, as a share of its weight
-    air: number            -- what the air holds: its front in square metres, by how blunt it is
-    turns: number          -- degrees, the front wheels at most
-    steered: number = 38   -- degrees a second
-}
-
 -- Where somebody sits or stands. The part with the same name is the man himself.
 pub struct Place {
     name: string
@@ -140,10 +107,6 @@ pub struct Vehicle {
     chassis: Chassis
     places: [Place]
     turret: Turret? = nil
-
-    -- What runs into things: a box, by its middle and its size.
-    hull_at: Vector3
-    hull: Vector3
 
     -- What the turret turns round.
     pivot: Vector3 = Vector3.zero

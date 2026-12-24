@@ -32,6 +32,7 @@ mod rich;
 mod show;
 mod slips;
 mod traits;
+mod walks;
 
 /// Checks a program: one file, or a project's files one after another in the
 /// order they run, as `parts` lays them out. Each file is a module, with names
@@ -123,6 +124,10 @@ pub fn check_names(
         defaulted: Vec::new(),
         show_fns: HashMap::new(),
         show_order: Vec::new(),
+        walk_fns: HashMap::new(),
+        walked: None,
+        walkers: Vec::new(),
+        walk_names: 0,
         prelude: Vec::new(),
         inner: Vec::new(),
         inner_locals: Vec::new(),
@@ -751,6 +756,13 @@ struct Checker<'a> {
     /// (`show.rs`), and the order they were made in.
     show_fns: HashMap<TypeId, FnId>,
     show_order: Vec<FnId>,
+    /// What `rivet.act` does to a value of a type, by what it does, and the
+    /// structs of framework/walks.rivet: the clock such a value runs on, and
+    /// those that hold the functions made for a type (`check/walks.rs`).
+    walk_fns: HashMap<(walks::Walk, TypeId), FnId>,
+    walked: Option<StructId>,
+    walkers: Vec<StructId>,
+    walk_names: u32,
     /// The `let`s a pattern's tuple adds at the start of its arm:
     /// `Ok((value, info))` binds the tuple, then takes it apart.
     prelude: Vec<TStmt>,
@@ -3414,6 +3426,13 @@ impl<'a> Checker<'a> {
                     }
                     if self.parts[m].name == crate::framework::SENDING {
                         self.p.sending = Some(sid);
+                    }
+                    if self.parts[m].name == crate::framework::WALKS {
+                        self.walkers.push(sid);
+                    } else if self.parts[m].name == crate::framework::ACT
+                        && name.text == "RivetClock"
+                    {
+                        self.walked = Some(sid);
                     }
                     self.p.types.struct_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
@@ -18881,13 +18900,20 @@ impl<'a> Checker<'a> {
         // Rivet's own to fill, now that its type is known.
         for (n, want, d) in &def.fields {
             if let &Ty::Struct(of, _) = self.p.types.get(*want)
-                && self.is_sending(of)
+                && (self.is_sending(of) || self.walkers.contains(&of))
                 && d.is_none()
                 && !given.iter().any(|(g, _)| g == n)
             {
                 let known = self.p.types.subst(*want, &found);
                 let made = match self.p.types.get(known) {
-                    Ty::Struct(_, ts) if !told => self.new_sending(of, ts[0], span),
+                    Ty::Struct(_, ts) if !told => {
+                        let held = ts[0];
+                        if self.is_sending(of) {
+                            self.new_sending(of, held, span)
+                        } else {
+                            self.new_walks(of, held, span)
+                        }
+                    }
                     _ => self.err_expr(span),
                 };
                 given.push((n.clone(), made));

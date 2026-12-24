@@ -37,7 +37,7 @@ pub enum Stuff {
 pub let LONG = 750 * METRE
 pub let WIDE = 300 * METRE
 
--- How far anybody can see, in metres: past it all is haze.
+-- How far anybody can see by day, in metres: past it all is haze.
 pub let SEEN = 450
 
 pub let FLOOR = 2.9     -- metres, from one floor to the next
@@ -115,13 +115,9 @@ pub fn build(field: Field, flats: [Flat]) -> Folder {
 
     world.Parent = workspace
 
-    -- An even grey evening: no blue in the shadows, so the two sides' colours can be told apart, and a haze in
-    -- which nobody is seen past half a kilometre.
+    -- An even grey light: no blue in the shadows, so the two sides' colours can be told apart. The hour does the rest.
     Lighting.EnvironmentDiffuseScale = 0.15
     Lighting.Ambient = Color3.fromRGB(150, 147, 141)
     Lighting.OutdoorAmbient = Color3.fromRGB(132, 130, 124)
-    Lighting.FogColor = Color3.fromRGB(176, 178, 180)
-    Lighting.FogStart = 60 * METRE
-    Lighting.FogEnd = SEEN * METRE
     world
 }
