@@ -4,15 +4,16 @@
 
 /// A list read or written outside it stops here, naming the caller's line.
 /// The `...` keeps Luau from inlining it at level 2, which would lose that line.
+/// `+ 0` shows `-0` as the `0` it is.
 pub const PAST_END: &str = r#"local function rivet_past_end(list: { any }, i: number, ...): never
-	error(`no place {i} in a list of {#list}`, 2)
+	error(`no place {i + 0} in a list of {#list}`, 2)
 end"#;
 
 /// `list.remove(i)`: the value at `i`, taken out with the rest moved down.
 /// Past either end it stops as a read there does, naming the caller's line.
 pub const LIST_REMOVE: &str = r#"local function rivet_list_remove(list: { any }, i: number, ...): any
 	if i < 1 or i > #list then
-		error(`no place {i} in a list of {#list}`, 2)
+		error(`no place {i + 0} in a list of {#list}`, 2)
 	end
 	return table.remove(list, i)
 end"#;
@@ -25,7 +26,7 @@ pub const SUB_LIST: &str = r#"local function rivet_sub_list(list: { any }, a: nu
 		return {}
 	end
 	if a < 1 or b > #list then
-		error(`no place {if a < 1 then a else b} in a list of {#list}`, 2)
+		error(`no place {if a < 1 then a + 0 else b} in a list of {#list}`, 2)
 	end
 	return table.move(list, a, b, 1, table.create(b - a + 1))
 end"#;
@@ -3633,17 +3634,13 @@ print("--rivet-story--")
 rivet_line(rivet_shown, 0)
 return nil"#;
 
-/// The end of the tests' module: with a test's number as its first value, it
-/// runs that test and says how it went after a line `--rivet--`; with none,
-/// it prints each test's name, one a line. The test runs as a thread, and
-/// while it waits the clock moves to the next thread due. A test ends when its
-/// own lines do; threads still waiting then never run.
-pub const TEST_RUNNER: &str = r#"local rivet_pick = tonumber((...))
-if rivet_pick == nil then
-	for _, t in rivet_tests do
-		print(t[1])
-	end
-else
+/// The end of the tests' module: it runs the test whose number is its first
+/// value, and says how it went after a line `--rivet--`. With none, the
+/// module's first lines print each test's name, one a line. The test runs as
+/// a thread, and while it waits the clock moves to the next thread due. A test
+/// ends when its own lines do; threads still waiting then never run.
+pub const TEST_RUNNER: &str = r#"local rivet_pick = tonumber((...)) :: number
+do
 	local test = coroutine.create(rivet_tests[rivet_pick][2])
 	rivet_resume(test)
 	while rivet_stop == nil and coroutine.status(test) ~= "dead" do

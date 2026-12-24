@@ -3,11 +3,12 @@
 //! run on a clock of the test's own (`runtime::TESTS`).
 //!
 //! A test is a function the game never calls. `rivet test` writes a module of
-//! the tests and only what they reach: the functions they call, and the
-//! top-level `let`s and `var`s those read, each with the value it is declared
-//! with. The game's other top-level lines never run there. Anything a test
-//! reaches that needs Roblox is a compile error at the test, naming the path
-//! to it, so a test that compiles runs the same off Roblox as in the game.
+//! the tests and only what they reach: the functions they call, the top-level
+//! `let`s and `var`s those read, and the game's own top lines that may change
+//! what they read (`top`), which run first. The other top lines never run
+//! there. A test that reaches anything that needs Roblox runs on a server
+//! instead, where the whole game starts first: so a test sees the same game
+//! wherever it runs.
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
@@ -16,12 +17,17 @@ use std::process::Command;
 use crate::source::{SourceFile, Span};
 use crate::typed::*;
 use crate::types::Ty;
+use crate::waits::{Waits, stmt_wait, waiting_fns};
+
+mod top;
 
 /// What the tests reach, by index: these go into the tests' module.
 #[derive(Default, Clone)]
 pub struct Reach {
     pub fns: Vec<bool>,
     pub locals: Vec<bool>,
+    /// The game's own top lines the tests run first, by where each starts.
+    pub lines: BTreeSet<u32>,
     /// The tests that reach something only Roblox has, which run on real
     /// Roblox instead, each with what it reaches first and where.
     pub roblox: Vec<(FnId, String)>,
@@ -80,6 +86,8 @@ pub fn reach(p: &Program, file: &SourceFile) -> Reach {
         locals: vec![false; p.locals.len()],
         ..Reach::default()
     };
+    let tops = top::lines(p);
+    let waits = waiting_fns(p);
     for (f, def) in p.fns.iter().enumerate() {
         if def.test.is_none() || p.stories.contains(&(f as FnId)) {
             continue;
@@ -91,9 +99,11 @@ pub fn reach(p: &Program, file: &SourceFile) -> Reach {
             seen_locals: vec![false; p.locals.len()],
             path: Vec::new(),
             found: None,
+            reads: top::Reads::default(),
         };
         w.seen_fns[f] = true;
         w.block(&def.body);
+        let (lines, needs) = w.top(&tops, &waits);
         if let Some((what, at, path)) = w.found {
             let through = match path.as_slice() {
                 [] => String::new(),
@@ -105,12 +115,22 @@ pub fn reach(p: &Program, file: &SourceFile) -> Reach {
             };
             let part = &file.parts[file.part_at(at.start)];
             let line = file.line(at.start);
-            r.roblox.push((
-                f as FnId,
-                format!("it reaches {what} at {}:{line}{through}", part.name),
-            ));
+            let at = format!("{what} at {}:{line}{through}", part.name);
+            let why = match needs {
+                None => format!("it reaches {at}"),
+                Some(l) => {
+                    let part = &file.parts[file.part_at(l)];
+                    let line = file.line(l);
+                    format!(
+                        "the game's line at {}:{line} changes what it reads, and reaches {at}",
+                        part.name
+                    )
+                }
+            };
+            r.roblox.push((f as FnId, why));
             continue;
         }
+        r.lines.extend(lines);
         r.fns[f] = true;
         for (i, seen) in w.seen_fns.iter().enumerate() {
             r.fns[i] |= seen;
@@ -155,6 +175,7 @@ pub fn testable(p: &Program, r: &mut Reach) {
             seen_locals: vec![false; p.locals.len()],
             path: Vec::new(),
             found: None,
+            reads: top::Reads::default(),
         };
         w.seen_fns[f] = true;
         w.block(&def.body);
@@ -179,9 +200,45 @@ struct Walk<'a> {
     path: Vec<String>,
     /// The first thing found that needs Roblox: what, where, and the path.
     found: Option<(String, Span, Vec<String>)>,
+    /// What it reads of the game's, for the top lines that may change it.
+    reads: top::Reads,
 }
 
 impl Walk<'_> {
+    /// The game's own top lines that may change what the test reads, by where
+    /// each starts, with what those reach in turn. Stops at one that needs
+    /// Roblox, and gives it: so does one after the game's first wait, since
+    /// only a server starts a test while the game's lines still run.
+    fn top(&mut self, lines: &[top::Line], waits: &Waits) -> (BTreeSet<u32>, Option<u32>) {
+        let mut out = BTreeSet::new();
+        let waited = lines
+            .iter()
+            .find_map(|l| Some((l.stmt.span().start, stmt_wait(self.p, waits, l.stmt)?)));
+        while self.found.is_none() {
+            let next = lines.iter().find(|l| {
+                let own = match l.stmt {
+                    TStmt::Let { local, .. } => self.seen_locals[*local as usize],
+                    _ => false,
+                };
+                !own && !out.contains(&l.stmt.span().start) && l.shows(&self.reads)
+            });
+            let Some(line) = next else { break };
+            let start = line.stmt.span().start;
+            out.insert(start);
+            match line.stmt {
+                TStmt::Let { local, span, .. } => self.local(*local, *span),
+                s => self.stmt(s),
+            }
+            if let Some((_, at)) = waited.filter(|w| w.0 <= start) {
+                self.stop("a wait".into(), at);
+            }
+            if self.found.is_some() {
+                return (out, Some(start));
+            }
+        }
+        (out, None)
+    }
+
     fn stop(&mut self, what: String, at: Span) {
         if self.found.is_none() {
             self.found = Some((what, at, self.path.clone()));
@@ -259,6 +316,7 @@ impl Walk<'_> {
             return;
         };
         self.seen_locals[l as usize] = true;
+        self.reads.local(self.p, l);
         self.path.push(self.p.locals[l as usize].name.clone());
         self.expr(value);
         self.path.pop();
@@ -377,6 +435,9 @@ impl Walk<'_> {
                     },
                     span,
                 );
+            }
+            TExprKind::Entities(s) | TExprKind::EntityLen(s) | TExprKind::EntityHas(s, _) => {
+                self.reads.entities(self.p, *s);
             }
             TExprKind::Local(l) => self.local(*l, span),
             TExprKind::Fn(g) => self.call(*g),

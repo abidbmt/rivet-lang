@@ -162,7 +162,8 @@ fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
         return match s {
             TStmt::Fn { f, .. } => r.fns[*f as usize],
             TStmt::Let { local, .. } => r.locals[*local as usize],
-            _ => false,
+            // The game's own lines that change what the tests read.
+            _ => r.lines.contains(&s.span().start),
         };
     }
     if let TStmt::Fn { f, .. } = s
@@ -776,6 +777,21 @@ fn write_with(
         program.each_expr_in_stmt(s, &mut |e| used.push(e));
     }
     if testing {
+        // With no test picked, their names, before any line of the game runs.
+        w.line("if (...) == nil then");
+        w.indent += 1;
+        for s in &body.stmts {
+            if let TStmt::Fn { f, .. } = s
+                && let Some(name) = &program.fns[*f as usize].test
+            {
+                let mut n = String::new();
+                string(&mut n, name);
+                w.line(&format!("print({n})"));
+            }
+        }
+        w.line("return nil");
+        w.indent -= 1;
+        w.line("end");
         if w.debug.is_some() {
             w.lines(crate::debug::HOOK);
         }
@@ -1663,8 +1679,8 @@ fn write_with(
         };
     }
     if testing {
-        // Run the test the first value names, or with none, list them.
-        // In the order they are written, file by file.
+        // Run the test the first value names, by its place in the order they
+        // are written, file by file.
         let tests: Vec<(&str, String, bool)> = body
             .stmts
             .iter()

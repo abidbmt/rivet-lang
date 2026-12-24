@@ -1,0 +1,6 @@
+ok    the game's lines have run
+ok    its timers run
+ok    a handler that no one calls changes nothing
+ok    a test of its own names alone
+ok    the same on a server
+5 tests: 5 passed, 0 failed

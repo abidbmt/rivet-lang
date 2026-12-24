@@ -2533,7 +2533,7 @@ fn shown_name(id: User) -> string {
 
 ### Tests
 
-`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test sees the functions it calls and each top-level `let` and `var` with the value it is declared with; the game's other lines don't run. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, runs on a Roblox server instead (below).
+`test("what it checks") { ... }` at the top level of a file is a test: the game never runs it, and `rivet test` runs each one off Roblox, on Luau's own runtime, in a fresh copy of the program. `expect(ok)` fails the test there when `ok` is false; for a comparison, the failure shows both sides. A test starts once the game's top lines have run, as on a server: `for i in 1..4 { bots.push(Bot()) }` at the top of a file gives each test four bots, and `every(1) { clock += 1 }` counts while a test waits. Those that change nothing the test reads are left out. A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's saved struct, itself or through one of those lines, runs on a Roblox server instead (below).
 
 ```rivet
 fn pick_side(red: int, blue: int) -> Tool {
