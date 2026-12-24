@@ -433,7 +433,7 @@ A fault is one of these:
 | the game's code stops | an error, on the server or on a player's side |
 | code that never ends | a loop that never waits |
 | code that takes too long | more than a quarter of a second in one go |
-| steps that take too long | a server's step longer than a frame, second after second |
+| steps that take too long | a server's step longer than three frames, second after second |
 | something grows without end | Instances, waiting threads, `on` blocks, a list or memory that each visit leaves more of, once everybody has left |
 | a save goes wrong | a value that can't be saved, or a save that didn't load |
 

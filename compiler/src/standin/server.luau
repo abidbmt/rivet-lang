@@ -2243,7 +2243,10 @@ class_methods.WorldRoot = {
 			local back = inverse(at)
 			local o, d = apply(back, origin), turn(back, direction)
 			local size: vector = get(i, r, "Size")
-			local shape = if r.class.name == "Part" then get(i, r, "Shape") else nil
+			-- These are Parts too, with a Shape of their own.
+			local named = r.class.name
+			local part = named == "Part" or named == "SpawnLocation" or named == "Seat"
+			local shape = if part then get(i, r, "Shape") else nil
 			local t, n
 			if shape == Enum.PartType.Ball then
 				t, n = ray_ball(o, d, math.min(size.x, size.y, size.z) / 2)
@@ -2251,7 +2254,7 @@ class_methods.WorldRoot = {
 				t, n = ray_box(o, d, size / 2)
 				if t ~= nil and shape ~= nil and shape ~= Enum.PartType.Block then
 					gap(`can't cast a ray at a part of shape {shape.Name}`)
-				elseif t ~= nil and r.class.name ~= "Part" then
+				elseif t ~= nil and not part and named ~= "VehicleSeat" then
 					gap(`can't cast a ray at a {r.class.name}`)
 				end
 			end

@@ -272,8 +272,10 @@ return function(S, args, load_script)
 			local sorted = table.clone(last)
 			table.sort(sorted)
 			worst = math.max(worst, sorted[30])
-			if sorted[30] > 1 / 60 then
-				fault("step", "a step of the server takes longer than a frame, second after second")
+			-- Reading a property here takes several times what it takes on
+			-- Roblox, so a frame's time here says little; three do.
+			if sorted[30] > 3 / 60 then
+				fault("step", "a step of the server takes longer than three frames, second after second")
 			end
 		end
 	end
