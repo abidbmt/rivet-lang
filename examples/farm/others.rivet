@@ -4,7 +4,7 @@ use far.{Body, Eye, draw_far, drawn_all, eye_now, goes_along, shares}
 use field.{my_field}
 use numbers.{METRE}
 use pose.{shot_by, struck_by}
-use soldier.{Noise, Side, Soldier}
+use soldier.{Near, Noise, Side, Soldier}
 use view.{away}
 use worn.{all_shown, has_room, show, take_away}
 
@@ -34,8 +34,7 @@ client fn body_of(id: int, feet: Vector3) -> Body {
 }
 
 -- One soldier in this frame, worked out by themselves.
-pub client fn draw_one(id: int, side: Side, stance: Stance, dt: number, eye: Eye? = nil) {
-    let eye = eye ?? eye_now()
+client fn draw_one(id: int, side: Side, stance: Stance, dt: number, eye: Eye) {
     let body = body_of(id, stance.feet)
     let size = eye.size(stance.feet)
     let seen = eye.sees(stance.feet)
@@ -46,7 +45,7 @@ pub client fn draw_one(id: int, side: Side, stance: Stance, dt: number, eye: Eye
 
 -- One who costs little in this frame, by a step that others share or because they wait, or `false` for one who needs
 -- working out.
-client fn draw_cheap(man: Soldier, dt: number, eye: Eye) -> bool {
+client fn draw_cheap(man: Soldier, moment: number, dt: number, eye: Eye) -> bool {
     if let body = bodies[man.id] {
         body.late += dt
 
@@ -56,7 +55,7 @@ client fn draw_cheap(man: Soldier, dt: number, eye: Eye) -> bool {
         }
     }
 
-    let glance = glanced(man, screen.shown, NEARER) ?? return false
+    let glance = glanced(man, moment, NEARER) ?? return false
     let body = body_of(man.id, glance.feet)
     let size = eye.size(glance.feet)
     let seen = eye.sees(glance.feet)
@@ -68,6 +67,13 @@ client fn draw_cheap(man: Soldier, dt: number, eye: Eye) -> bool {
     show(man.id, man.near.side, body, size, seen, body.late)
     body.late = 0
     true
+}
+
+-- A soldier as a screen has them at a moment. `near` is their look then, where that costs work.
+pub client fn draw_man(man: Soldier, moment: number, near: fn() -> Near, dt: number, eye: Eye) {
+    if has_room(man.id, eye.size(man.near.body.at)) and not draw_cheap(man, moment, dt, eye) {
+        draw_one(man.id, man.near.side, stood(man, moment, near()), dt, eye)
+    }
 }
 
 -- After everybody is drawn: whoever isn't among these is no longer.
@@ -88,8 +94,8 @@ pub client fn draw_others(dt: number) {
     let eye = eye_now()
 
     for man in screen.things() {
-        if man.id != me?.id and has_room(man.id, eye.size(man.near.body.at)) and not draw_cheap(man, dt, eye) {
-            draw_one(man.id, man.near.side, stance_of(man), dt, eye)
+        if man.id != me?.id {
+            draw_man(man, screen.shown, || screen.near(man), dt, eye)
         }
     }
 
@@ -99,6 +105,11 @@ pub client fn draw_others(dt: number) {
 -- The gun another soldier holds, as drawn, or `nil` for one who isn't there.
 pub client fn gun_of(id: int) -> CFrame? {
     bodies[id]?.gun()
+}
+
+-- Another soldier as drawn, or `nil` for one who isn't there.
+pub client fn body_seen(id: int) -> Body? {
+    bodies[id]
 }
 
 -- A shot, and a hit, as the bodies on the screen show them.

@@ -1,5 +1,6 @@
--- Motion as a value: springs, what follows a goal, and curves. Each is solved exactly, so it is the same at 30 frames a
--- second and at 240, and goes on without a jump when its goal changes on the way.
+-- Motion as a value: springs, what follows a goal, and curves, for a door that swings open or a thing that pops up,
+-- grows a little too big and settles. Each is solved exactly, so it is the same at 30 frames a second and at 240, and
+-- goes on without a jump when its goal changes on the way, which a tween of Roblox's doesn't.
 --
 --     use rivet.spring.{Glide, eased}
 --

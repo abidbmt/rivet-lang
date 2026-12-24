@@ -1,0 +1,149 @@
+use rivet.hands.{Load, load_of}
+use arena.{heard, screen}
+use numbers.{METRE}
+use shown.{hand}
+use soldier.{Near, Noise, fallen}
+use view.{away, gun, shoulders, shown}
+
+-- What this player's screen drew in the last seconds of a life, frame by frame. Whoever falls sees it again from
+-- here, so the gun jumps where it jumped and the eye is where it was.
+
+pub struct Seen {
+    -- When it was drawn, in seconds, the player's own step, and the step of the server that the others were shown at.
+    clock: number
+    step: number
+    shown: number
+
+    -- The last step that was told of by then: from there on the others were guessed.
+    known: number
+    eye: CFrame
+    view: number
+    gun: CFrame
+    shoulders: CFrame
+    near: Near
+    load: Load
+    pulled: bool
+
+    -- Seconds since the last shot.
+    since: number
+}
+
+-- Seconds kept.
+let KEPT = 5
+
+-- Nobody goes so far between two frames: they were put there.
+let JUMP = 3 * METRE
+
+client var seen: [Seen] = []
+
+-- What was heard, and when.
+struct Heard {
+    clock: number
+    noise: Noise
+}
+
+client let noises: [Heard] = []
+
+client {
+    heard.push(|noise| {
+        if not away {
+            let now = os.clock()
+            noises.retain(|one| one.clock > now - KEPT * 2)
+            noises.push(Heard(clock: now, noise: noise))
+        }
+    })
+}
+
+-- What was heard after one moment, up to another.
+pub client fn heard_then(from: number, till: number) -> [Noise] {
+    noises.filter(|one| one.clock > from and one.clock <= till).map(|one| one.noise)
+}
+
+-- Once a frame, when all of it is drawn.
+pub client fn remember() {
+    let me = screen.own() ?? return
+    let hand = hand ?? return
+    let camera = workspace.CurrentCamera ?? return
+
+    if away or fallen(shown) {
+        return
+    }
+
+    let now = os.clock()
+
+    if let last = seen.last() {
+        if now - last.clock > 1 or (camera.CFrame.Position - last.eye.Position).Magnitude > JUMP {
+            seen.clear()
+        }
+    }
+
+    var known = 0
+
+    for man in screen.things() {
+        known = math.max(known, man.track.tick)
+    }
+
+    seen.push(Seen(
+        clock: now,
+        step: screen.at.tick + screen.mine.part,
+        shown: screen.shown,
+        known: known,
+        eye: camera.CFrame,
+        view: camera.FieldOfView,
+        gun: gun,
+        shoulders: shoulders,
+        near: shown,
+        load: load_of(me.own().rifle),
+        pulled: screen.hands.gun.trigger,
+        since: now - hand.shot_at,
+    ))
+
+    while seen[1].clock < now - KEPT {
+        seen.remove(1)
+    }
+}
+
+-- The last seconds, the oldest frame first.
+pub client fn last_seconds() -> [Seen] {
+    seen.copy()
+}
+
+-- What was on the screen at a moment: between two frames, the way from the one to the next.
+pub client fn seen_at(all: [Seen], clock: number) -> Seen {
+    var low = 1
+    var high = all.len()
+
+    while low < high {
+        let middle = (low + high + 1) // 2
+
+        if all[middle].clock <= clock {
+            low = middle
+        } else {
+            high = middle - 1
+        }
+    }
+
+    let was = all[low]
+    let next = all[math.min(low + 1, all.len())]
+
+    if next.clock <= was.clock {
+        return was
+    }
+
+    let share = math.clamp((clock - was.clock) / (next.clock - was.clock), 0, 1)
+
+    Seen(
+        clock: clock,
+        step: math.lerp(was.step, next.step, share),
+        shown: math.lerp(was.shown, next.shown, share),
+        known: was.known,
+        eye: was.eye.Lerp(next.eye, share),
+        view: math.lerp(was.view, next.view, share),
+        gun: was.gun.Lerp(next.gun, share),
+        shoulders: was.shoulders.Lerp(next.shoulders, share),
+        near: was.near,
+        load: was.load,
+        pulled: was.pulled,
+        since: was.since + clock - was.clock,
+    )
+}
