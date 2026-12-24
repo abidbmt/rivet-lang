@@ -53,3 +53,20 @@ pub fn heal(player: Player) {
 saved player struct Purse {
     coins: int = 0
 }
+
+pub fn first(names: [string]) -> string {
+    names[1]!
+}
+
+enum Door {
+    Open
+    Ajar
+    Shut
+}
+
+pub fn passes(door: Door) -> bool {
+    match door {
+        Open, Ajar => true
+        Shut => false
+    }
+}

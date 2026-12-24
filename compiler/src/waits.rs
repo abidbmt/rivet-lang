@@ -454,7 +454,7 @@ impl Check<'_> {
                         x.span,
                         "a function value can't wait: it may run where nothing can",
                     )
-                    .help("write a named `fn`, or wait outside the `|...|`"),
+                    .help("lines that run on their own go in `spawn { ... }`, which can wait; else write a named `fn`, or wait outside the `|...|`"),
                 );
             } else if self.defer {
                 self.diags
@@ -505,7 +505,7 @@ impl Check<'_> {
                 )
             } else if in_closure {
                 d.help(
-                    "a function value can't wait: write a named `fn`, or wait outside the `|...|`",
+                    "a function value can't wait: lines that run on their own go in `spawn { ... }`, which can; else write a named `fn`, or wait outside the `|...|`",
                 )
             } else if self.defer {
                 Diagnostic::new(x.span, DEFER_WAITS).help(DEFER_WAITS_HELP)

@@ -1568,6 +1568,22 @@ impl<'a> Checker<'a> {
             }
             return;
         }
+        if stage == Stage::Values
+            && let [name] = module.as_slice()
+            && !self.parts.iter().any(|p| p.module == *name)
+            && let Some(c) = api().class(name)
+            && api().classes[c].service
+        {
+            let d = Diagnostic::new(
+                span,
+                format!("`{name}` is a Roblox service, which needs no `use`: every file has it"),
+            )
+            .help(format!(
+                "take the line away, and write `{name}` where it is used"
+            ));
+            self.diags.push(d);
+            return;
+        }
         // A Rivet package's own name for another Rivet package reads that
         // package's files, by its folder.
         let module = match self.parts[self.cur].scope.get(module[0]) {
@@ -10345,7 +10361,7 @@ impl<'a> Checker<'a> {
             let d = if matches!(self.p.types.get(ty), Ty::Optional(_)) {
                 d.help("it may be nil: name it first, as in `let arena = x ?? return`")
             } else {
-                d
+                self.until_event(d, u.owner, ty)
             };
             self.diags.push(d);
         }
@@ -11667,7 +11683,12 @@ impl<'a> Checker<'a> {
                 name.span,
                 format!("`{}` has no case `{}`", def.name, name.text),
             );
-            if let Some(near) = near {
+            if matches!(
+                name.text.as_str(),
+                "all" | "values" | "list" | "items" | "every"
+            ) {
+                d = d.help(format!("`{}.cases` is a list of every case", def.name));
+            } else if let Some(near) = near {
                 d = d.did_you_mean(&near);
             }
             self.diags.push(d);
@@ -12731,6 +12752,10 @@ impl<'a> Checker<'a> {
             }
             Ty::Error => self.err_expr(span),
             _ => {
+                if let Some(d) = self.went_on(obj, field) {
+                    self.diags.push(d);
+                    return self.err_expr(span);
+                }
                 let msg = format!("{} has no field `{}`", self.name_of(oty), field.text);
                 self.error(field.span, msg);
                 self.err_expr(span)
@@ -13072,6 +13097,7 @@ impl<'a> Checker<'a> {
                 self.compare(op, a, b, span)
             }
             B::Lt | B::Le | B::Gt | B::Ge => {
+                let (a_tree, b_tree) = (a, b);
                 let a = self.expr(a, None);
                 let b = self.expr(b, None);
                 let (aty, bty) = (self.p.expr(a).ty, self.p.expr(b).ty);
@@ -13083,6 +13109,7 @@ impl<'a> Checker<'a> {
                     return self.err_expr(span);
                 }
                 let num = |t: &Ty| matches!(t, Ty::Int | Ty::Number | Ty::Error);
+                let (aty0, bty0) = (aty, bty);
                 let (aty, bty) = (self.p.types.base(aty), self.p.types.base(bty));
                 let moment = |t: TypeId| t == MOMENT || t == ERROR;
                 let ok = (num(self.p.types.get(aty)) && num(self.p.types.get(bty)))
@@ -13105,7 +13132,9 @@ impl<'a> Checker<'a> {
                         self.name_of(aty),
                         self.name_of(bty)
                     );
-                    self.error(span, msg);
+                    let d = Diagnostic::new(span, msg);
+                    let d = self.compared_maybe(d, op.symbol(), (a_tree, aty0), (b_tree, bty0));
+                    self.diags.push(d);
                 }
                 let op = match op {
                     B::Lt => BinOp::Lt,
@@ -13292,6 +13321,11 @@ impl<'a> Checker<'a> {
             matches!(t.get(have), Ty::Distinct(_)),
         );
         if !dt && !dh {
+            if matches!(self.p.types.get(target), Ty::Class(_)) {
+                let d = self.as_class(value, target, span);
+                self.diags.push(d);
+                return self.err_expr(span);
+            }
             self.planned(span, "`as` between types that aren't a type of their own");
             return self.err_expr(span);
         }
@@ -16004,8 +16038,9 @@ impl<'a> Checker<'a> {
                 format!("no action is bound to `.{what}`")
             };
             self.diags.push(
-                Diagnostic::new(key.span, msg)
-                    .help("a test presses what the game's `input struct`s name in `@keys(...)`"),
+                Diagnostic::new(key.span, msg).help(
+                    "a test presses what the game's `input struct`s name in `@keys(...)`; it can't use a `ProximityPrompt` or a `ClickDetector`, so it calls the function their `on` calls",
+                ),
             );
             return self.err_expr(span);
         }
@@ -17146,7 +17181,9 @@ impl<'a> Checker<'a> {
                     return self.err_expr(span);
                 }
                 let msg = format!("{} has no method `{}`", self.name_of(oty), name.text);
-                self.error(name.span, msg);
+                let d = Diagnostic::new(name.span, msg);
+                let d = self.no_such_method(d, obj, oty, name, args);
+                self.diags.push(d);
                 self.err_expr(span)
             }
         }
@@ -17799,7 +17836,7 @@ impl<'a> Checker<'a> {
         span: Span,
     ) -> TExprId {
         let s = self.expr(scrutinee, None);
-        let sty = self.p.expr(s).ty;
+        let mut sty = self.p.expr(s).ty;
         let kind = self.p.types.get(self.p.types.base(sty)).clone();
         let ok = matches!(
             kind,
@@ -17827,9 +17864,11 @@ impl<'a> Checker<'a> {
             let at = self.p.expr(s).span;
             let mut d = Diagnostic::new(at, msg);
             if self.p.types.is_optional(sty) {
-                d = d.help("it may be nil: handle that with `??` or `if let` first");
+                d = d.help(self.match_maybe(scrutinee));
             }
             self.diags.push(d);
+            // Its arms say nothing more until it is one of those.
+            sty = ERROR;
         }
         let want = if as_value {
             Want::Value(hint)
@@ -18246,7 +18285,9 @@ impl<'a> Checker<'a> {
                     tree::Lit::String(t) => (TExprKind::String(t.clone()), STRING),
                     tree::Lit::Bool(b) => (TExprKind::Bool(*b), BOOL),
                     tree::Lit::Nil => {
-                        self.planned(span, "`nil` in a pattern");
+                        if sty != ERROR {
+                            self.planned(span, "`nil` in a pattern");
+                        }
                         return Pattern::Any;
                     }
                 };
