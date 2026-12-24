@@ -1429,7 +1429,7 @@ pub struct TExpr {
     pub span: Span,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Program {
     /// The types of what each struct and enum a remote carries holds
     /// (`Program::held`), by its type, noted once the program is checked
@@ -1561,6 +1561,10 @@ pub struct Program {
     /// In a play build, the game's numbers that `rivet dev` can change while
     /// a match runs; empty in any other (`crate::numbers`).
     pub numbers: Vec<crate::numbers::Number>,
+    /// In the program a client runs, where less stands (`crate::on_client`):
+    /// the bounds of each int field in the whole game, by which both sides
+    /// pack it (`crate::ranges::int_fields`).
+    pub bounds: Option<HashMap<(StructId, usize), crate::ranges::Bounds>>,
     /// Built for `rivet test --coverage`, which counts the lines that ran: a
     /// small function stays a call, or its own line would count as never run.
     pub counted: bool,

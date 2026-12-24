@@ -4,7 +4,8 @@ use arena.{arena, screen}
 use fleet.{Model}
 use keys.{Keys}
 use numbers.{METRE}
-use seats.{others, park}
+use front.{peace}
+use seats.{man_led_by, numbered, park}
 use things.{Car, Man, car_of, man_of}
 use vehicle.{Job}
 use view.{played, zoom}
@@ -183,9 +184,10 @@ test fn learn(player: Player, lesson: Lesson) {
 }
 
 test("whoever comes to the road learns each thing when it is needed, in any order, and is told of none twice") {
+    peace = true
     let luck = Random.new(3)
 
-    let truck = car_of(park(Model.Truck, -655, side: .East).near)!
+    let _ = park(Model.Truck, -655, side: .East)
     var camp: CFrame? = nil
 
     for name in ["Ana", "Bo", "Cy"] {
@@ -196,7 +198,7 @@ test("whoever comes to the road learns each thing when it is needed, in any orde
 
         for lesson in order {
             -- The program that drives while the player shoots takes the tank on, to the mines at last.
-            let tank = others(truck.number)[1]
+            let (_, tank) = numbered(man_led_by(player)!.seat!.car)!
             let start = camp ?? tank.motion.at
             camp = start
             tank.motion.at = start

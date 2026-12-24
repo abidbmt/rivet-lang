@@ -89,7 +89,7 @@ pub fn give_all() {
 }
 
 minds.fell = |foe| {
-    if body_of(foe.man.near).gives and not foe.rests {
+    if body_of(foe.man.near).gives and not foe.called_off {
         give_all()
     }
 }
@@ -241,7 +241,7 @@ pub fn go_on() {
             }
         }
         Lull(number) => {
-            if lasts > LULL_MOST or lasts > LULL and worst() < STRAIN_CALM {
+            if lasts > LULL_MOST or (lasts > LULL and worst() < STRAIN_CALM) {
                 call(number + 1)
             }
         }

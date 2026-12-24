@@ -70,7 +70,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     let reaches = (who.foe_at - body.at).Magnitude < fighting.fires * METRE
 
     -- Whoever has fallen is left alone.
-    let fell = who.foe_seen and not (evening.man(who.foe)?.up() ?? false)
+    let fell = who.foe_seen and not (evening.man(who.foe)?.on_foot() ?? false)
 
     if near.burden or not who.fights(clock) or not reaches or fell {
         aim.foe = 0
@@ -146,7 +146,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
 
     let turned = (to - aim.look.at).Magnitude
 
-    if rifle.rounds == 0 or rifle.rounds < 8 and hidden {
+    if rifle.rounds == 0 or (rifle.rounds < 8 and hidden) {
         if ready {
             hands.gun.reload.press()
         }

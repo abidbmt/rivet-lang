@@ -1050,7 +1050,7 @@ test("wherever the server stops, no thing is lost and none is there twice") {
             }
 
             if let moments = had[i] {
-                if not moments.contains(now) or not stopped and now != moments[moments.len()] {
+                if not moments.contains(now) or (not stopped and now != moments[moments.len()]) {
                     wrong.push("round {round}, stopped {stopped}: P{i} has {now}, and had {moments}")
                 }
             }

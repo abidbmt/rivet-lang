@@ -21,7 +21,7 @@
 -- nothing is seen, so a machine can be told no more than its player sees. All lengths in here are metres, but places,
 -- which are studs as everywhere in Roblox.
 
-let METRE = 1 / 0.28        -- studs
+use rivet.metre.{METRE}
 
 let DAY = 1e6               -- metres: by day the light sets no bound
 let TILT = 23.5             -- degrees of latitude at which Roblox's sun stands straight overhead at noon

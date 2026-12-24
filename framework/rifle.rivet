@@ -32,10 +32,10 @@
 
 use rivet.act.{Later, Press, RATE, Since}
 use rivet.bullet.{Cartridge, reach}
+use rivet.metre.{METRE}
 use rivet.spring.{Spring, eased, settled}
 use rivet.walk.{Limits, WalkHands, Walker, Walking, Walls, ahead_of, right_of}
 
-let METRE = 1 / 0.28        -- studs
 let DT = 1 / RATE
 let TAU = 2 * math.pi
 
@@ -431,7 +431,7 @@ pub fn handle[G: Walls](
                 if hands.fire.take() {
                     did = .Dry
                 }
-            } else if (hands.trigger and not rifle.single or hands.fire.waits()) and rifle.next <= 1e-6 and rifle.hold.carry.at.Y < 0.3 and free and may == .All {
+            } else if ((hands.trigger and not rifle.single) or hands.fire.waits()) and rifle.next <= 1e-6 and rifle.hold.carry.at.Y < 0.3 and free and may == .All {
                 let _ = hands.fire.take()
                 rifle.next += 60 / how.shooting.per_minute
                 let (from, way) = fire(rifle, ground, body, arms, how, limits.tired, seed)

@@ -48,6 +48,9 @@ pub struct Fighter {
     driver: Driver
     plan: Plan = .Drives
 
+    -- How far off he looks for somebody, in metres.
+    reach: number = FARTHEST
+
     -- Whom he looks at, how far he has made them out, 0 to 1, and when he last saw them.
     target: int = 0
     sure: number = 0
@@ -116,7 +119,7 @@ fn look(fighter: Fighter, car: Car, tick: int) {
     var found = there.find(|other| other.number == fighter.target and sees(car, other))
 
     if found == nil and (fighter.sure < 1 or tick - fighter.last > 2 * RATE) {
-        found = there.find(|other| (other.motion.at.Position - me).Magnitude < FARTHEST and sees(car, other))
+        found = there.find(|other| (other.motion.at.Position - me).Magnitude < fighter.reach and sees(car, other))
     }
 
     fighter.seen = found != nil
@@ -291,7 +294,7 @@ fn steer(fighter: Fighter, car: Car, hands: Hands, tick: int) {
                 fighter.waits = tick + WATCHES * RATE
             }
 
-            drive_to(driver, car, hands, driver.goal(), fastest: 9)
+            drive_to(driver, car, hands, driver.goal(), fastest: if fighter.helps { 13 } else { 9 })
         }
         Watches => {
             stand(driver, hands)
