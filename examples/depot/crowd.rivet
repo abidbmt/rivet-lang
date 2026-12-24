@@ -1,6 +1,6 @@
 use rivet.crowd.{Crowd}
 use ground.{dot}
-use units.{Unit, March, Field}
+use units.{Unit, Kind, March, Field}
 
 -- How units move together. Each heads for where it goes, then all of them are pushed apart, a little
 -- softly, so that a crowd flows through a gap like sand and never locks. Nobody is ever stopped by
@@ -12,7 +12,10 @@ let THERE = 0.3             -- studs from its place that count as there
 let LOOK_EVERY = 4          -- steps between two looks for a straight walk to its place
 let TRADE_EVERY = 8         -- steps between two looks for one to change places with
 let NEAR = 1.5              -- of its size from its place will do,
+let ARRIVES = 2             -- of its size from its place: so near it no longer turns
 let SETTLES = 8             -- after so many steps there
+let GIVES_WAY = 40          -- and after so many even inside another
+let TIGHT = 0.8             -- of the room two need: nearer than that they are inside each other
 let HANDS = 4               -- times that one who stood is sent on: without an end, some would never stand
 let GIVES_UP = 5            -- looks without getting anywhere
 let LOST = 12               -- studs from the end of the march
@@ -105,6 +108,19 @@ fn chase(unit: Unit, march: March, tick: int) -> Vector3 {
     way * unit.kind.pace()
 }
 
+-- Whoever is all but at their place faces as the march came: a step aside and back there turns nobody.
+fn facing(unit: Unit, wish: Vector3) -> Vector3 {
+    let near = unit.sees_place and (unit.place - unit.at).Magnitude < unit.round * ARRIVES
+
+    if near and unit.march?.front != nil {
+        unit.march!.front!
+    } else if wish.Magnitude > unit.kind.pace() / 3 {
+        wish.Unit
+    } else {
+        unit.way
+    }
+}
+
 fn head(tick: int) {
     for unit in Unit {
         if not unit.going {
@@ -113,12 +129,7 @@ fn head(tick: int) {
         }
 
         let wish = wish(unit, tick)
-
-        -- Its last steps to its place say nothing of where it goes.
-        if wish.Magnitude > unit.kind.pace() / 3 {
-            unit.way = wish.Unit
-        }
-
+        unit.way = facing(unit, wish)
         let turn = wish - unit.speed
         let most = GRIP * STEP
         unit.speed += if turn.Magnitude > most { turn.Unit * most } else { turn }
@@ -256,7 +267,10 @@ fn press_apart(field: Field) {
         people.put(unit, unit.at, radius: unit.round, weight: weight, was: unit.was)
     }
 
-    people.push_apart(field.ways, |unit, at| { unit.at = at })
+    -- A car's long side needs more room before a wall than others do.
+    people.push_apart(field.ways, |unit, at| {
+        unit.at = if unit.kind == .Car { field.wide.slide(unit.was, at) } else { at }
+    })
 }
 
 -- Who walks to a place in sight looks whether one beside them would rather have it.
@@ -289,6 +303,30 @@ pub fn step_crowd(field: Field, tick: int) {
     }
 }
 
+-- Who stands so near that the two are seen inside each other.
+fn who_is_inside(unit: Unit) -> Unit? {
+    people.nearest(unit.at, (unit.round + Kind.Car.round()) * TIGHT, |other| {
+        other != unit and not other.going and (other.at - unit.at).Magnitude < (unit.round + other.round) * TIGHT
+    })
+}
+
+-- Lets it stand where it is, or sends it on beside whoever it would stand inside of.
+fn rest(unit: Unit) {
+    unit.going = false
+    let march = unit.march ?? return
+
+    if unit.close >= GIVES_WAY {
+        return
+    }
+
+    let other = who_is_inside(unit) ?? return
+    let off = unit.at - other.at
+    let way = if off.Magnitude > 0.01 { off.Unit } else { unit.way }
+    unit.place = march.ways.slide(unit.at, other.at + way * (unit.round + other.round))
+    unit.close += 1
+    unit.going = true
+}
+
 -- What came of the step: the speed a unit really had, and whether it is there.
 fn settle(unit: Unit) {
     let moved = (unit.at - unit.was) / STEP
@@ -300,20 +338,20 @@ fn settle(unit: Unit) {
         unit.at = unit.place
 
         if unit.going {
-            unit.going = false
-            unit.close = 0
+            rest(unit)
         }
     } else if unit.going {
-        -- Two whose places are too near each other would push for ever: where they are is their place now.
         unit.close = if far < unit.round * NEAR { unit.close + 1 } else { 0 }
 
+        -- Two whose places are too near each other would push for ever: where they are is their place now.
         if unit.close >= SETTLES {
-            unit.close = SETTLES
             unit.place = unit.at
-            unit.going = false
+            rest(unit)
         }
-    } else {
+    } else if far >= if unit.close >= SETTLES { unit.round * NEAR } else { THERE } {
         -- Somebody pushed it: back it goes, once it is worth a walk.
-        unit.going = far >= if unit.close == SETTLES { unit.round * NEAR } else { THERE }
+        unit.going = true
+    } else if unit.at != unit.was {
+        rest(unit)
     }
 }

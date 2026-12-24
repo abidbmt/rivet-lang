@@ -140,6 +140,41 @@ fn base64_reads_back() {
 }
 
 /// The plugin's file is one Script holding the plugin, which compiles.
+/// Studio asks at `localhost`, which is 127.0.0.1 or ::1, and nobody else
+/// reaches `rivet dev`.
+#[test]
+fn dev_answers_at_localhost_and_nowhere_else() {
+    let dir = std::env::temp_dir().join(format!("rivet-localhost-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let server = rivet::sync::Server::start("check", &dir, |_| {}).unwrap();
+    let port = server.port;
+    let answers = |address: std::net::IpAddr| {
+        let Ok(mut stream) = TcpStream::connect((address, port)) else {
+            return false;
+        };
+        write!(
+            stream,
+            "GET /rivet HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"
+        )
+        .unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).unwrap();
+        answer.contains("\"game\":\"check\"")
+    };
+    assert!(answers(std::net::Ipv4Addr::LOCALHOST.into()));
+    // Not every computer has IPv6.
+    if std::net::TcpListener::bind((std::net::Ipv6Addr::LOCALHOST, 0)).is_ok() {
+        assert!(answers(std::net::Ipv6Addr::LOCALHOST.into()));
+    }
+    // This computer's address on its network: no packet is sent to find it.
+    let outside = std::net::UdpSocket::bind("0.0.0.0:0").unwrap();
+    if outside.connect("192.0.2.1:9").is_ok() {
+        let own = outside.local_addr().unwrap().ip();
+        assert!(own.is_loopback() || !answers(own), "answers at {own}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn the_plugin_is_one_script_that_compiles() {
     let model = Dom::read(&rivet::sync::plugin_model().unwrap()).unwrap();
@@ -152,6 +187,10 @@ fn the_plugin_is_one_script_that_compiles() {
     assert!(
         rivet::sync::PLUGIN_SOURCE.contains(&format!("local PROTOCOL = {}", rivet::sync::PROTOCOL))
     );
+    // Studio refuses 127.0.0.1 (platform/roblox.md).
+    for source in [rivet::sync::PLUGIN_SOURCE, rivet::sync::PANEL_SOURCE] {
+        assert!(!source.contains("http://127."), "{source}");
+    }
     let ports = rivet::sync::PORTS;
     assert!(rivet::sync::PLUGIN_SOURCE.contains(&format!("local FIRST_PORT = {}", ports.start())));
     assert!(rivet::sync::PLUGIN_SOURCE.contains(&format!("local LAST_PORT = {}", ports.end())));
@@ -649,7 +688,7 @@ fn play_opens_studio_and_names_rivet_lines_in_its_output() {
 /// each isn't on Roblox yet stays.
 #[test]
 fn dev_shows_files_not_uploaded_from_studios_content_folder() {
-    let _one = ONE.lock().unwrap();
+    let _one = ONE.lock().unwrap_or_else(|failed| failed.into_inner());
     let top = std::env::temp_dir().join(format!("rivet-dev-files-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&top);
     let tmp = top.join("Bell Tower");
@@ -709,7 +748,7 @@ fn dev_shows_files_not_uploaded_from_studios_content_folder() {
 /// of which changes; and two sets are kept to compare.
 #[test]
 fn dev_changes_numbers_in_a_match() {
-    let _one = ONE.lock().unwrap();
+    let _one = ONE.lock().unwrap_or_else(|failed| failed.into_inner());
     let top = std::env::temp_dir().join(format!("rivet-dev-numbers-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&top);
     let game = top.join("coins");
@@ -719,6 +758,9 @@ fn dev_changes_numbers_in_a_match() {
     let save = |from: &str, to: &str| {
         let text = read();
         assert!(text.contains(from), "{text}");
+        // Slowly: the file is empty for a moment, as on a busy computer.
+        std::fs::write(&main, "").unwrap();
+        std::thread::sleep(Duration::from_millis(300));
         std::fs::write(&main, text.replace(from, to)).unwrap();
     };
     std::fs::write(
@@ -748,6 +790,9 @@ for i in 1..COINS {
         .parse()
         .unwrap();
     out.wait_for("watching");
+    // Studio's own, while it has the place open.
+    let lock = game.join("build/place.rbxl.lock");
+    std::fs::write(&lock, "").unwrap();
 
     let version = std::cell::Cell::new(1);
     let starts = std::cell::Cell::new(0);
@@ -861,6 +906,7 @@ for i in 1..COINS {
     assert_eq!(a.at("other").write(), r#"{"1":8}"#);
     out.wait_for("FALL (main.rivet:2): 8 to 5");
     assert_eq!(sync(), "");
+    assert!(game.join("build/compare.json").is_file());
     assert_eq!(post("/compare", r#"{"one":true}"#.into()), 200);
     assert!(numbers(0, usize::MAX).get("other").is_none());
 
@@ -875,6 +921,7 @@ for i in 1..COINS {
     assert_eq!(post("/restart", "{}".into()), 200);
     assert_eq!(sync(), "again: you asked for it");
     assert!(read().contains("let COINS = 6\n"));
+    assert!(lock.is_file(), "a build took Studio's lock away");
     drop(child);
     let _ = std::fs::remove_dir_all(&top);
 }

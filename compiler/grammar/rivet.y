@@ -273,7 +273,7 @@ postfix: primary
 
 args_opt: %empty | args | args COMMA ;
 args: arg | args COMMA arg ;
-arg: expr | expr DOTDOTDOT | NAME COLON expr | NAME COLON expr DOTDOTDOT ;
+arg: expr | expr DOTDOTDOT | NAME COLON expr | NAME COLON expr DOTDOTDOT | UNTIL COLON expr ;
 
 primary: NUMBER | string | TRUE | FALSE | NIL | NAME | SELF
        | LPAREN expr RPAREN

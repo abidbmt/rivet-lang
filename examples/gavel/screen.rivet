@@ -74,12 +74,14 @@ client fn row_text(i: int) -> string {
 
 client fn lot_panel() -> Frame {
     Frame(
-        Position: UDim2(0.5, -230, 0, 12),
-        Size: UDim2(0, 460, 0, 132),
+        AnchorPoint: Vector2(0.5, 0),
+        Position: UDim2(0.5, 0, 0, 12),
+        Size: UDim2(1, -24, 0, 132),
         BackgroundColor3: PANEL,
         BackgroundTransparency: 0.2,
     ) {
         UICorner(CornerRadius: UDim(0, 10))
+        UISizeConstraint(MaxSize: Vector2(460, 132))
 
         TextLabel(
             Text: headline(),

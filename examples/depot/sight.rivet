@@ -1,6 +1,6 @@
 use ground.{CELL}
 use map.{ACROSS}
-use units.{Unit, add_unit, remove_unit, remove_everyone}
+use units.{Unit, add_unit, remove_unit}
 
 -- What each side sees. The map is cut into tiles, and each unit lights those round it: a tile counts how
 -- many light it, so a unit that steps from one tile to the next takes its light off one circle and puts it
@@ -108,9 +108,7 @@ pub fn forget_all() {
     }
 }
 
-test("light that goes along with a unit is the same as light put there") {
-    remove_everyone()
-    forget_all()
+test("light that goes along with a unit is the same as light put there", empty: true) {
     let unit = add_unit(1, .Rifleman, Vector3(200, 0, 200))
     look_round()
 

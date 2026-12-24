@@ -1,0 +1,28 @@
+ok    a helper's checks are the test's
+FAIL  one that fails names its line, and the test's
+      test-helper.rivet:18: expect(run.slowest <= at_most)
+        left:  1.7
+        right: 1.5
+        at test-helper.rivet:37, in the test
+FAIL  two helpers deep
+      test-helper.rivet:17: expect(run.left == 0)
+        left:  3
+        right: 0
+        at test-helper.rivet:22, in at_once
+        at test-helper.rivet:41, in the test
+FAIL  in a block of its own
+      test-helper.rivet:17: expect(run.left == 0)
+        left:  2
+        right: 0
+        in the `spawn` at test-helper.rivet:45
+ok    a helper that isn't reached checks nothing, but it checked nothing
+      it ended without running an `expect`: the first is at test-helper.rivet:17
+ok    a helper that plays a player
+FAIL  one that fails while it plays
+      test-helper.rivet:28: expect(Purse.of(player)!.coins == 5)
+        left:  4
+        right: 5
+        at test-helper.rivet:64, in the test
+FAIL  a stop in a helper
+      stopped with an error: test-helper.rivet:69: no place 1 in a list of 0
+8 tests: 3 passed (1 checked nothing), 5 failed

@@ -1,0 +1,28 @@
+save-held-errors.rivet:7:11: error[flow]: this value is not used
+  7 |     await Person.hold(player, until: body)
+    |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   help: it gives the save, or nil where this server can't have it: `let person = await ... ?? return`, or `let _ = await ...` where it is here already
+save-held-errors.rivet:8:19: error[save]: `Person.hold` takes a player, or a user id, and what it lasts until
+  8 |     let a = await Person.hold(player) ?? return
+    |                   ^^^^^^^^^^^^^^^^^^^
+   help: `await Person.hold(player, until: body)`: this server keeps the save until `body` is destroyed, with the player here or not; `until` can be a `Lifetime` too
+save-held-errors.rivet:9:19: error[save]: `Person.hold` takes a player, or a user id, and what it lasts until
+  9 |     let b = await Person.hold(player, body) ?? return
+    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+   help: `await Person.hold(player, until: body)`: this server keeps the save until `body` is destroyed, with the player here or not; `until` can be a `Lifetime` too
+save-held-errors.rivet:10:46: error[lifetime]: `until` needs an Instance, which ends it when destroyed, or a `Lifetime`, and this is int
+  10 |     let c = await Person.hold(player, until: seconds) ?? return
+     |                                              ^^^^^^^
+save-held-errors.rivet:11:31: error[wrong-type]: expected Player, and this is string
+  11 |     let d = await Person.hold(player.Name, until: body) ?? return
+     |                               ^^^^^^^^^^^
+save-held-errors.rivet:12:46: error[lifetime]: `until` needs an Instance, which ends it when destroyed, or a `Lifetime`, and this is Instance?
+  12 |     let e = await Person.hold(player, until: body.Parent) ?? return
+     |                                              ^^^^^^^^^^^
+    help: it may be nil: name it first, as in `let arena = x ?? return`
+save-held-errors.rivet:13:13: error[await]: this call can wait, and other code runs meanwhile: write `await` before the call
+  13 |     let f = Person.hold(player, until: body)
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+save-held-errors.rivet:14:23: error[wrong-type]: expected Player, and this is string
+  14 |     let g = Person.of(player.Name) ?? return
+     |                       ^^^^^^^^^^^

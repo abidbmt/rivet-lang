@@ -16,6 +16,9 @@ pub struct Owned {
 pub saved struct Pack {
     things: [Owned] = []
     made: int = 0
+
+    -- The visit they left the game in, by its name. It stays empty when the server stopped under them.
+    left: string = ""
 }
 
 pub fn item_named(name: string) -> int? {
@@ -66,6 +69,7 @@ pub fn wear(player: Player, number: int) {
     thing.worn = not was
 }
 
+@limit(per_second: 5)
 pub server remote fn ask_to_wear(player: Player, number: int) {
     wear(player, number)
 }

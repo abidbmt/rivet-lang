@@ -148,8 +148,8 @@ fn send(player: Player, death: Killed, after: int, place: int, count: int) {
 
 -- A player who lies there asks for their own death.
 @limit(per_second: 2)
-server remote fn again(player: Player) {
-    let man = arena.of(player)[1]
+pub server remote fn again(player: Player) {
+    let man = arena.of(player).find(|_| true) ?? return
 
     if not fallen(man.near) {
         return

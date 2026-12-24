@@ -200,15 +200,22 @@ fn next_save(seen: &mut Snapshot, dir: &Path) {
             continue;
         }
         // An editor may write a file in more than one go: wait until it is
-        // still for a moment.
+        // still for a moment. One it has just emptied is about to be written.
         let mut settled = now;
+        let mut still = 0;
         loop {
             std::thread::sleep(Duration::from_millis(60));
             let again = snapshot(dir);
-            if again == settled {
+            if again != settled {
+                settled = again;
+                still = 0;
+                continue;
+            }
+            still += 1;
+            let emptied = settled.iter().any(|f| f.2 == 0 && !seen.contains(f));
+            if !emptied || still > 16 {
                 break;
             }
-            settled = again;
         }
         *seen = settled;
         return;
@@ -291,7 +298,7 @@ pub fn run_with(dir: &Path, level: Level, luau: &Path, play: bool) -> ! {
     }
     match sync::install_plugin() {
         Ok(sync::Installed::Written(file)) => println!(
-            "put Rivet's Studio plugin in {}: if Studio is open, restart it, and if Studio asks to let Rivet reach 127.0.0.1, allow it",
+            "put Rivet's Studio plugin in {}: if Studio is open, restart it, and if Studio asks to let Rivet reach localhost, allow it",
             shown(&file)
         ),
         Ok(_) => {}

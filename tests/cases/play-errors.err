@@ -1,7 +1,7 @@
-play-errors.rivet:23:13: error[test]: `join` plays a test player, in a `test`
+play-errors.rivet:23:13: error[test]: `join` plays a test player, and goes in a `test`
   23 |     let p = join("Ana")
      |             ^^^^^^^^^^^
-    help: a test that plays players runs on real Roblox, with `rivet test --roblox`
+    help: if only tests call `helper`, make it a `test fn helper`
 play-errors.rivet:27:15: error[await]: `join` can wait, and other code runs meanwhile: write `await` before the call
   27 |     let ana = join("Ana")
      |               ^^^^^^^^^^^

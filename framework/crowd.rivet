@@ -31,6 +31,9 @@ pub struct Crowd[T] {
     next: [int] = []
     widest: number = 0
 
+    -- Between which corners they all stand, worked out once somebody asks.
+    corners: (Vector3, Vector3)? = nil
+
     -- Every two that may touch, and how hard they push each other.
     ones: [int] = []
     others: [int] = []
@@ -47,6 +50,7 @@ pub struct Crowd[T] {
         self.first.clear()
         self.next.clear()
         self.widest = 0
+        self.corners = nil
     }
 
     -- Puts a thing in, where it stands. For `push_apart` also its radius, how heavy it is, and where it was
@@ -63,6 +67,25 @@ pub struct Crowd[T] {
         self.next.push(self.first[square] ?? 0)
         self.first[square] = self.things.len()
         self.widest = math.max(self.widest, radius)
+        self.corners = nil
+    }
+
+    fn find_corners(self) -> (Vector3, Vector3) {
+        var left = math.huge
+        var right = -math.huge
+        var top = math.huge
+        var low = -math.huge
+
+        for at in self.at {
+            left = math.min(left, at.X)
+            right = math.max(right, at.X)
+            top = math.min(top, at.Z)
+            low = math.max(low, at.Z)
+        }
+
+        let corners = (Vector3(left, 0, top), Vector3(right, 0, low))
+        self.corners = corners
+        corners
     }
 
     -- Everything within so many studs of a place but `except`, in no set order.
@@ -90,11 +113,17 @@ pub struct Crowd[T] {
 
     -- The nearest thing within so many studs that `fits`, or `nil`.
     fn nearest(self, at: Vector3, reach: number, fits: fn(T) -> bool) -> T? {
-        if self.things.len() == 0 {
+        let (from, to) = self.corners ?? self.find_corners()
+
+        -- Often all of them are too far off, as before a fight.
+        if at.X + reach < from.X or at.X - reach > to.X or at.Z + reach < from.Z or at.Z - reach > to.Z {
             return nil
         }
 
         let middle = self.square_of(at)
+        let first = self.first
+        let next = self.next
+        let spots = self.at
         var best: T? = nil
         var least = reach
 
@@ -109,17 +138,17 @@ pub struct Crowd[T] {
                 var square = middle + row * ROW - ring
 
                 while square <= middle + row * ROW + ring {
-                    var i = self.first[square] ?? 0
+                    var i = first[square] ?? 0
 
                     while i != 0 {
-                        let far = (self.at[i] - at).Magnitude
+                        let far = (spots[i] - at).Magnitude
 
                         if far <= least and (far < least or best == nil) and fits(self.things[i]) {
                             best = self.things[i]
                             least = far
                         }
 
-                        i = self.next[i]
+                        i = next[i]
                     }
 
                     square += step

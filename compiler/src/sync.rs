@@ -1,12 +1,12 @@
 //! Rivet's sync with Studio. While `rivet dev` runs it serves each build on
-//! 127.0.0.1, and Rivet's own Studio plugin (`sync/plugin.luau`) finds it
+//! localhost, and Rivet's own Studio plugin (`sync/plugin.luau`) finds it
 //! there, by itself, and keeps the open place in step with it. Chosen over
 //! Studio's Script Sync, Studio's MCP server and Open Cloud's Instances API
 //! (decisions.md, 2026-12-15; research/sync.md).
 //!
 //! The plugin asks on HTTP, which a plugin may do whatever the place's "Allow
 //! HTTP Requests" says, once Studio has asked the owner, a single time, to let
-//! it reach 127.0.0.1 (platform/roblox.md):
+//! it reach localhost (platform/roblox.md):
 //!
 //! ```text
 //! GET  /rivet                     {"rivet":1,"protocol":1,"game":…,"dir":…,"version":…}
@@ -26,7 +26,7 @@
 //! POST /play                      `rivet play` or the editor asks for a
 //!                                 playtest: the next `/sync` answer carries
 //!                                 `play`, which one place takes
-//! POST /output                    `{"side":…,"lines":[{"text":…,"kind":…}]}`:
+//! POST /output                    `{"lines":[{"side":…,"text":…,"kind":…}]}`:
 //!                                 Studio's output in a playtest, which
 //!                                 `rivet dev` prints with Rivet's lines
 //! GET  /output?after=N            waits up to 15 s for the lines `rivet dev`
@@ -48,8 +48,8 @@
 //! and property Rivet's place files hold comes across as the place file would
 //! hold it.
 
-use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::io::{ErrorKind, Read, Write};
+use std::net::{Ipv4Addr, Ipv6Addr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
@@ -323,8 +323,9 @@ pub struct Server {
 }
 
 impl Server {
-    /// Listens on the first free port of `PORTS`, on 127.0.0.1 only, so
-    /// nothing but this computer reaches it.
+    /// Listens on the first free port of `PORTS`, on this computer's own two
+    /// addresses only, so nothing else reaches it: Studio asks at `localhost`,
+    /// which is 127.0.0.1 or, first on many computers, ::1.
     pub fn start(
         game: &str,
         dir: &Path,
@@ -345,16 +346,25 @@ impl Server {
             build,
         });
         for port in PORTS {
-            let Ok(listener) = TcpListener::bind(("127.0.0.1", port)) else {
+            let Ok(listener) = TcpListener::bind((Ipv4Addr::LOCALHOST, port)) else {
                 continue;
             };
-            let s = shared.clone();
-            std::thread::spawn(move || {
-                for stream in listener.incoming().flatten() {
-                    let s = s.clone();
-                    std::thread::spawn(move || serve(stream, &s));
-                }
-            });
+            let six = match TcpListener::bind((Ipv6Addr::LOCALHOST, port)) {
+                Ok(six) => Some(six),
+                // Another program would answer Studio there.
+                Err(e) if e.kind() == ErrorKind::AddrInUse => continue,
+                // A computer without IPv6.
+                Err(_) => None,
+            };
+            for listener in [Some(listener), six].into_iter().flatten() {
+                let s = shared.clone();
+                std::thread::spawn(move || {
+                    for stream in listener.incoming().flatten() {
+                        let s = s.clone();
+                        std::thread::spawn(move || serve(stream, &s));
+                    }
+                });
+            }
             let s = shared.clone();
             std::thread::spawn(move || write_numbers(&s));
             return Ok(Server { shared, port });
@@ -718,6 +728,7 @@ fn answer(shared: &Shared, request: &Request) -> (u16, String) {
             for line in sent.at("lines").arr() {
                 let text = line.get_str("text").unwrap_or("");
                 let kind = line.get_str("kind").unwrap_or("");
+                let side = line.get_str("side").unwrap_or(side);
                 for l in output_lines(side, kind, text, maps[0].as_ref(), maps[1].as_ref()) {
                     shared.tell(l);
                 }

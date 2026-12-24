@@ -37,7 +37,10 @@
 //! is given them), and `match plural(n)` names exactly the forms its language
 //! has (CLDR 48, `text/cldr.rs`). The checker does the rest: types, rich
 //! text, and a line shown where a `Rich` is wanted.
+//!
+//! One set of lines is Rivet's own to declare, `SentAway` (`text/away.rs`).
 
+pub mod away;
 pub mod cldr;
 
 use std::collections::{HashMap, HashSet};
@@ -78,6 +81,14 @@ fn languages_list() -> String {
     names.join(", ")
 }
 
+fn unknown_language(l: &Name) -> Diagnostic {
+    let d = Diagnostic::new(l.span, format!("Rivet has no language `{}`", l.text));
+    match crate::check::nearest_name(&l.text, cldr::LANGUAGES.iter().map(|x| x.name)) {
+        Some(c) => d.help(format!("did you mean `{c}`?")),
+        None => d.help(format!("the languages are Roblox's: {}", languages_list())),
+    }
+}
+
 /// One `text` block, as the tree has it.
 struct Found {
     /// Its index in `tree.top`.
@@ -93,9 +104,11 @@ struct Found {
 }
 
 /// The tree with each `text` block's enum and methods, or `None` when it has
-/// none; and what is wrong with the blocks.
-pub fn add(tree: &Tree, parts: &[Part]) -> (Option<Tree>, Vec<Diagnostic>) {
+/// none; what the game says itself to a player sent away over a save; and
+/// what is wrong with the blocks.
+pub fn add(tree: &Tree, parts: &[Part]) -> (Option<Tree>, Vec<away::Said>, Vec<Diagnostic>) {
     let mut found: Vec<Found> = Vec::new();
+    let mut away: Vec<Found> = Vec::new();
     let mut diags = Vec::new();
     for (at, &id) in tree.top.iter().enumerate() {
         let stmt = tree.stmt(id);
@@ -152,7 +165,13 @@ pub fn add(tree: &Tree, parts: &[Part]) -> (Option<Tree>, Vec<Diagnostic>) {
             .iter()
             .flat_map(|l| l.values.iter().flatten())
             .any(|(_, ty)| ty.is_some());
-        found.push(Found {
+        // Rivet declares these, and shows them itself.
+        let blocks = if name.text == away::NAME {
+            &mut away
+        } else {
+            &mut found
+        };
+        blocks.push(Found {
             at,
             id,
             name: name.clone(),
@@ -163,8 +182,9 @@ pub fn add(tree: &Tree, parts: &[Part]) -> (Option<Tree>, Vec<Diagnostic>) {
             typed,
         });
     }
+    let said = away::read(tree, &away, &mut diags);
     if found.is_empty() {
-        return (None, diags);
+        return (None, said, diags);
     }
 
     // The blocks of each set of lines, in the order the game runs them.
@@ -231,13 +251,7 @@ pub fn add(tree: &Tree, parts: &[Part]) -> (Option<Tree>, Vec<Diagnostic>) {
         for &b in blocks {
             let l = &found[b].language;
             let Some(lang) = language(&l.text) else {
-                let close =
-                    crate::check::nearest_name(&l.text, cldr::LANGUAGES.iter().map(|x| x.name));
-                let d = Diagnostic::new(l.span, format!("Rivet has no language `{}`", l.text));
-                diags.push(match close {
-                    Some(c) => d.help(format!("did you mean `{c}`?")),
-                    None => d.help(format!("the languages are Roblox's: {}", languages_list())),
-                });
+                diags.push(unknown_language(l));
                 continue;
             };
             if let Some(&first) = seen.get(lang.name) {
@@ -606,7 +620,7 @@ pub fn add(tree: &Tree, parts: &[Part]) -> (Option<Tree>, Vec<Diagnostic>) {
         top.push(id);
     }
     t.top = top;
-    (Some(t), diags)
+    (Some(t), said, diags)
 }
 
 fn name_at(text: &str, span: Span) -> Name {

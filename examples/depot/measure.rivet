@@ -1,4 +1,4 @@
-use battle.{muster, clear_battle, see_and_fire, walk, tick}
+use battle.{muster, see_and_fire, walk, tick}
 use map.{FIELD, base_of}
 use units.{Unit}
 use orders.{give}
@@ -13,9 +13,8 @@ fn at_most(times: [number], share: number) -> string {
     "{math.round(times[math.ceil(times.len() * share)] * 100000) / 100} ms"
 }
 
-test("the cost of a battle's step, on a real server") {
+test("the cost of a battle's step, on a real server", empty: true) {
     let server = workspace.DistributedGameTime
-    clear_battle()
 
     for side in 1..2 {
         let east = if side == 1 { 1 } else { -1 }

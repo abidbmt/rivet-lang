@@ -2,6 +2,8 @@
 //! while `tests/numbers/`'s match runs: on the server and on a player's side,
 //! at one step on both, on a perfect network and on a bad one. Its tests ask
 //! for a change as Rivet's plugin does, with the names this puts places for.
+//! Then the plugin itself plays it, in the server and in each client, with a
+//! made-up `rivet dev` (`studio/match.luau`).
 
 use std::path::{Path, PathBuf};
 
@@ -65,16 +67,27 @@ fn asked(module: &str, numbers: &[Number]) -> String {
 }
 
 fn plays(network: Network) {
-    let file = game();
-    let sides = rivet::compile_sides(&file, Level::O1)
-        .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, &file)));
+    match_of(&game(), network, 3, |_, _, _| {});
+}
+
+/// Plays a game's tests, each with its players' sides; `with` may first change
+/// the server's and the client's Luau.
+fn match_of(
+    file: &rivet::source::SourceFile,
+    network: Network,
+    tests: usize,
+    with: impl Fn(&mut String, &mut String, &[Number]),
+) {
+    let sides = rivet::compile_sides(file, Level::O1)
+        .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, file)));
     let mut client = sides.client.unwrap();
     client.text = client.text.replace(&sides.code, rivet::numbers::CODE);
-    let plan = rivet::plan_tests(&file, Level::O1, false)
-        .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, &file)))
+    let plan = rivet::plan_tests(file, Level::O1, false)
+        .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, file)))
         .unwrap();
     let (mut module, names) = plan.roblox.unwrap();
     module.text = asked(&module.text, &sides.numbers);
+    with(&mut module.text, &mut client.text, &sides.numbers);
     let sides = Sides {
         client: Some(&client),
         network,
@@ -82,7 +95,7 @@ fn plays(network: Network) {
     };
     let (outcomes, _) =
         rivet::standin::run_with(&module, Some(&sides), &names, &luau_binary()).unwrap();
-    assert_eq!(outcomes.len(), 3);
+    assert_eq!(outcomes.len(), tests);
     assert!(
         outcomes.iter().all(|o| o.passed && !o.skipped),
         "{}",
@@ -99,6 +112,51 @@ fn numbers_change_in_a_match() {
 fn numbers_change_at_one_step_on_a_bad_network() {
     for ping in [50.0, 150.0, 400.0] {
         plays(Network { ping, loss: 0.0 });
+    }
+}
+
+/// The same tests, and one more, with the numbers going the whole way:
+/// `rivet dev`, the plugin in the server, the match, and the plugin in the
+/// client with the panel on the player's screen.
+#[test]
+fn the_plugin_takes_numbers_to_a_match_and_back() {
+    let read = |path: &str| std::fs::read_to_string(repo().join(path)).unwrap();
+    let text = format!(
+        "{}\n{}",
+        read("tests/numbers/main.rivet"),
+        read("compiler/tests/studio/match.rivet")
+    );
+    let mut file = rivet::project::load_files(vec![("main.rivet".to_string(), text)])
+        .unwrap_or_else(|_| panic!("the game doesn't load"));
+    file.in_studio = Some("rivet/numbers".into());
+    let root = std::env::temp_dir();
+    for ping in [0.0, 150.0] {
+        match_of(
+            &file,
+            Network { ping, loss: 0.0 },
+            4,
+            |server, client, numbers| {
+                let mut tune = rivet::tune::Tune::new(&root, &root.join("rivet-no-build"));
+                tune.built(rivet::tune::Build {
+                    file: &file,
+                    numbers,
+                    code: rivet::numbers::CODE,
+                    rest: "",
+                    kept: "",
+                });
+                let studio = read("compiler/tests/studio/match.luau")
+                    .replace("RIVET_SAID", &tune.json(0).write())
+                    .replace("RIVET_PANEL", rivet::sync::PANEL_SOURCE);
+                let plugin = format!(
+                    "do (function()\n{studio}\n{}\nend)() end\n",
+                    rivet::sync::PLUGIN_SOURCE
+                );
+                let ask = "FindFirstChild(\"RivetNumbersAsk\")";
+                assert!(server.contains(ask), "`change` asks otherwise");
+                *server = format!("{plugin}{}", server.replace(ask, "FindFirstChild(\"Dev\")"));
+                *client = format!("{plugin}{client}");
+            },
+        );
     }
 }
 

@@ -1,13 +1,13 @@
 use rivet.act.{RATE}
 use aboard.{Aboard, mine, worker}
-use arena.{me, screen}
+use arena.{SLOW, me, screen}
 use numbers.{METRE}
 use pointing.{pointed, points_until}
 use shells.{laid}
 use sounds.{play}
 use things.{Gun, car_of, man_of}
 use vehicle.{Place, Turret}
-use view.{sighted, wish}
+use view.{back_at, sighted, wish}
 
 -- What the player reads from where he sits: the driver's instruments, or where the turret points. Under it, who is in
 -- which seat.
@@ -113,6 +113,8 @@ client fn state(found: Aboard) -> string {
         "The driver is out.     1: take the wheel"
     } else if car.able.drive == 0 {
         "It won't drive again.     R: leave it"
+    } else if os.clock() < back_at and car.speed.Magnitude < SLOW {
+        "Back on the road in {math.ceil(back_at - os.clock())} s"
     } else if car.able.shoot == 0 and found.vehicle.turret != nil {
         "The gun can't fire."
     } else {

@@ -1,0 +1,19 @@
+test fn come() {
+    let _ = await join("Bo")
+}
+
+test("no players", empty: true) {
+    let _ = await join("Ana")
+}
+
+test("nor through a helper", empty: true) {
+    await come()
+}
+
+test("said the other way", empty: false) {
+    await come()
+}
+
+test("another word", full: true) {
+    await come()
+}

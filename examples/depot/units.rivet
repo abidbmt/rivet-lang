@@ -45,6 +45,7 @@ pub struct March {
     free: [Vector3]
     count: int
     prey: Unit? = nil       -- whom it chases, instead of going to places
+    front: Vector3? = nil   -- the way it comes to its end, where everybody who stands there faces
 }
 
 -- In the order they stand at the end of a march, from the front.
@@ -124,7 +125,7 @@ pub entity struct Unit {
     at: Vector3
     was: Vector3
     speed: Vector3 = Vector3(0, 0, 0)
-    way: Vector3 = Vector3(0, 0, 0)     -- where it wants to walk, a stud long: others may push it elsewhere
+    way: Vector3            -- where it wants to walk, a stud long, and so faces: others may push it elsewhere
 
     -- Where it goes: to the end of its march, and once it sees that, to a place of its own there. Those
     -- of one march may change places among themselves.
@@ -154,6 +155,7 @@ pub entity struct Unit {
     -- What the clients know of how it walks, and since which step.
     told_at: Vector3 = Vector3(0, 0, 0)
     told_speed: Vector3 = Vector3(0, 0, 0)
+    told_way: Vector3 = Vector3(0, 0, 0)
     told: int = -1
     known: int = 0          -- which sides were told of it: 1, 2, or 3 for both
 }
@@ -174,6 +176,7 @@ pub fn add_unit(side: int, kind: Kind, at: Vector3) -> Unit {
         at: at,
         was: at,
         place: at,
+        way: if side == 1 { Vector3(1, 0, 0) } else { Vector3(-1, 0, 0) },
     )
 
     everyone[last_id] = unit

@@ -57,8 +57,9 @@ end
 
 local function lot_panel()
 	local frame = Instance.new("Frame")
-	frame.Position = UDim2.new(0.5, -230, 0, 12)
-	frame.Size = UDim2.new(0, 460, 0, 132)
+	frame.AnchorPoint = Vector2.new(0.5, 0)
+	frame.Position = UDim2.new(0.5, 0, 0, 12)
+	frame.Size = UDim2.new(0, 320, 0, 132)
 
 	do
 		do
@@ -117,7 +118,7 @@ end
 
 do
 	local function _9()
-		local gui = rivet_wait_kids(Players.LocalPlayer or error("`Players.LocalPlayer` is nil"), "PlayerGui", "PlayerGui", "story.rivet:49")
+		local gui = rivet_wait_kids(Players.LocalPlayer or error("`Players.LocalPlayer` is nil"), "PlayerGui", "PlayerGui", "story.rivet:50")
 
 		if gui == nil then
 			return
