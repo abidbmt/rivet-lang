@@ -1548,7 +1548,7 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
         ("", (i + 1).to_string(), None)
     };
     format!(
-        "{started}{head}local rivet_program = function(game, Instance, rivet_play) {body}end\n{}\n",
+        "{started}{head}local rivet_program = function(game, Instance, InstanceHandle, rivet_play) {body}end\n{}\n",
         play.as_deref()
             .unwrap_or(crate::runtime::PLAY)
             .replace("RIVET_PICK", &pick)

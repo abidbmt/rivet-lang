@@ -440,7 +440,7 @@ do
 		for i25 = 1, n27 do
 			local v26 = l24[i25]
 			xn += 1
-			x[xn] = v26
+			x[xn] = InstanceHandle.new(v26)
 		end
 
 		return taken(at), x

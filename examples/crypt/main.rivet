@@ -1,26 +1,67 @@
 use arena.{arena, screen}
 use bodies.{draw_bodies}
 use built.{build}
-use foes.{post_all, think}
-use fighter.{start}
+use fighter.{Fighter, start}
+use foes.{think}
+use friends.{add_companion, companions, help_along}
 use hud.{draw_hud}
 use map.{middle}
+use numbers.{GROUP}
 use person.{watched}
 use signs.{draw_signs}
+use strain.{feel, unstrained}
+use turns.{forget}
 use view.{draw_view}
+use visit.{begin, go_on}
 
 build()
-arena.before = think
 arena.run()
-post_all()
+begin()
+
+arena.before = |tick| {
+    go_on(tick)
+    think(tick)
+    help_along(tick)
+    feel()
+}
+
+-- Where each of the group comes down the steps.
+fn home(number: int) -> Vector3 {
+    middle(5 + number, 34)
+}
+
+fn leave(man: Fighter) {
+    arena.remove(man)
+    forget(man)
+    unstrained(man)
+}
+
+fn playing() -> int {
+    arena.at.things().filter(|man| man.player != nil).len()
+}
+
+-- Three go down, players or not.
+fn fill_up() {
+    let players = playing()
+
+    while companions.len() > 0 and players + companions.len() > GROUP {
+        leave(companions.pop()!.man)
+    }
+
+    while players > 0 and players + companions.len() < GROUP {
+        add_companion(home(players + companions.len()))
+    }
+}
 
 on Players.entered |player, stay| {
     let man = arena.add(player)
-    man.kept().home = middle(6, 34)
+    man.kept().home = home(playing() - 1)
     start(man)
+    fill_up()
 
     on stay.ended {
-        arena.remove(man)
+        leave(man)
+        fill_up()
     }
 }
 

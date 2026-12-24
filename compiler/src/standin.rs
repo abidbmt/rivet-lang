@@ -84,6 +84,7 @@ const GLOBALS: &[&str] = &[
     "PhysicalProperties",
     "Rect",
     "DateTime",
+    "InstanceHandle",
     "Random",
     "require",
     "Ray",

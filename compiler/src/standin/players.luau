@@ -119,14 +119,19 @@ return function(S, options)
 	-----------------------------------------------------------------------
 
 	-- An Instance, a player or a remote on the way: `to` its place on the
-	-- side it left.
+	-- side it left. An `InstanceHandle` is one too, `handle`, which lands as
+	-- a handle that finds the side's own once it is there. `new` is an
+	-- Instance the server made in the frame it sent it in: a real client gets
+	-- nil in its place (asked of one, 2026-12-24).
 	local AWAY = {}
+	local known = {} -- each of the server's Instances the sides were sent
+	local calling = false -- whether what leaves is the server's call
 
 	-- A copy of a value as it leaves, or of a buffer or table as it lands.
 	local function carry(v, deep: number?)
 		local t = type(v)
 		if t == "userdata" then
-			return if rec[v] ~= nil then setmetatable({ to = v }, AWAY) else nil
+			return if rec[v] ~= nil then setmetatable({ to = v, new = calling and not known[v] }, AWAY) else nil
 		elseif t == "table" then
 			if rawget(v, "rivet_root") ~= nil then
 				return setmetatable({ to = v.rivet_root }, AWAY)
@@ -134,6 +139,10 @@ return function(S, options)
 				return setmetatable({ to = v }, AWAY)
 			end
 			local meta = getmetatable(v)
+			if meta == I.handle_meta then
+				local i = if v.find ~= nil then v:Get() else v.instance
+				return setmetatable({ to = if type(i) == "table" then i.rivet_root else i, handle = true }, AWAY)
+			end
 			if type(meta) == "table" and type(rawget(meta, "__type")) == "string" then
 				return v -- a CFrame, a Color3, an enum's item: nothing changes one
 			end
@@ -174,7 +183,10 @@ return function(S, options)
 		if t == "table" then
 			local meta = getmetatable(v)
 			if meta == AWAY then
-				return find(v.to)
+				if v.handle then
+					return I.handle_of(v.to, find)
+				end
+				return if v.new then nil else find(v.to)
 			elseif meta ~= nil then
 				return v
 			end
@@ -210,7 +222,6 @@ return function(S, options)
 	-----------------------------------------------------------------------
 
 	local dirty = {} -- what changed since the last frame, in order
-	local known = {} -- each of the server's Instances the sides were sent
 	local shown = {} -- what holds them: the services shown, and each player
 	local remotes, waiting_remotes = {}, {}
 	-- What a test player's own fields say to every client.
@@ -246,10 +257,6 @@ return function(S, options)
 		return props, refs
 	end
 
-	local function attribute(v)
-		return if getmetatable(v) == I.handle_meta then setmetatable({ to = v.instance }, AWAY) else v
-	end
-
 	local function add(ops, i)
 		if known[i] then
 			return
@@ -259,7 +266,7 @@ return function(S, options)
 		local props, refs = told(i)
 		local attrs = {}
 		for name, v in r.attrs do
-			attrs[name] = attribute(v)
+			attrs[name] = carry(v)
 		end
 		table.insert(ops, {
 			kind = "new", i = i, class = r.class.name, parent = r.parent, props = props, refs = refs,
@@ -366,7 +373,7 @@ return function(S, options)
 						table.insert(ops, { kind = "move", i = i, parent = r.parent })
 					elseif first == "@" then
 						local name = string.sub(key, 2)
-						table.insert(ops, { kind = "attribute", i = i, name = name, value = attribute(r.attrs[name]) })
+						table.insert(ops, { kind = "attribute", i = i, name = name, value = carry(r.attrs[name]) })
 					elseif first == "#" then
 						local tag = string.sub(key, 2)
 						table.insert(ops, { kind = "tag", i = i, tag = tag, on = r.tags[tag] == true })
@@ -406,7 +413,7 @@ return function(S, options)
 			local props, refs = told(service)
 			table.insert(ops, { kind = "set", i = service, props = props, refs = refs })
 			for name, v in rec[service].attrs do
-				table.insert(ops, { kind = "attribute", i = service, name = name, value = attribute(v) })
+				table.insert(ops, { kind = "attribute", i = service, name = name, value = carry(v) })
 			end
 			for _, k in rec[service].kids do
 				add(ops, k)
@@ -458,7 +465,7 @@ return function(S, options)
 
 	local function set_attribute(side, i, name: string, v)
 		if getmetatable(v) == AWAY then
-			v = side.twin[v.to]
+			v = I.handle_of(v.to, finder(side))
 		end
 		methods.SetAttribute(i, name, v)
 	end
@@ -1137,7 +1144,9 @@ return function(S, options)
 		if #sides == 0 then
 			return
 		end
+		calling = true
 		local values = carry_all(...)
+		calling = false
 		for _, side in sides do
 			if p == nil or side.p == p then
 				local reliable = r.ClassName == "RemoteEvent"
