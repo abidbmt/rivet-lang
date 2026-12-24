@@ -1283,8 +1283,9 @@ impl Parser<'_> {
                 StmtKind::Loop(self.block()?)
             }
             Tok::Name(_) if matches!(self.peek2(), Tok::Colon) => {
-                let name_after = matches!(self.tok(2), Tok::Name(_));
-                if name_after && *self.tok(3) == Tok::LParen && !self.text.is_empty() {
+                // `part:Destroy()`, with no space: `outer: go()` is a name.
+                let called = matches!(self.tok(2), Tok::Name(_)) && *self.tok(3) == Tok::LParen;
+                if called && self.tok_touches(2) && !self.text.is_empty() {
                     self.bump();
                     return Err(self.habit().unwrap_or_else(|| self.expected("`.`")));
                 }
