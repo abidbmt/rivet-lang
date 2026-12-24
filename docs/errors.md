@@ -980,6 +980,77 @@ client {
 print(field.walls.len())
 ```
 
+### `launch` can't run on the client: `shots` lives on the server
+
+A step of [`rivet.act`](guides/at-once.md) runs on the player's machine too. What stands under `if at.server` runs on the server alone and is in no client's code, so there, and only there, it may name what the server alone has:
+
+```rivet,fails
+use rivet.act.{screen_of, Nothing, Press, Rules, Step, Thing}
+
+struct Hands {
+    fire: Press = Press()
+}
+
+type Gunner = Thing[Nothing, Nothing, Nothing, Hands]
+type Now = Step[Nothing, Nothing, Nothing, Hands, string]
+
+let shots: [int] = []
+
+fn launch(gunner: Gunner) {
+    shots.push(gunner.id)
+}
+
+fn step(gunner: Gunner, at: Now) {
+    if gunner.hands.fire.take() {
+        launch(gunner)
+    }
+}
+
+let rules = Rules(near: Nothing(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
+
+client let screen = screen_of(rules, Players.LocalPlayer!, |heard| {
+    print(heard)
+})
+```
+
+```text
+main.rivet:18:9: error[side]: `launch` can't run on the client: `shots` lives on the server
+  18 |         launch(gunner)
+     |         ^^^^^^
+    help: what only the server does goes under `if at.server { ... }`, which no client is sent
+```
+
+```rivet
+use rivet.act.{screen_of, Nothing, Press, Rules, Step, Thing}
+
+struct Hands {
+    fire: Press = Press()
+}
+
+type Gunner = Thing[Nothing, Nothing, Nothing, Hands]
+type Now = Step[Nothing, Nothing, Nothing, Hands, string]
+
+let shots: [int] = []
+
+fn launch(gunner: Gunner) {
+    shots.push(gunner.id)
+}
+
+fn step(gunner: Gunner, at: Now) {
+    if gunner.hands.fire.take() {
+        if at.server {
+            launch(gunner)
+        }
+    }
+}
+
+let rules = Rules(near: Nothing(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
+
+client let screen = screen_of(rules, Players.LocalPlayer!, |heard| {
+    print(heard)
+})
+```
+
 ### name the player first
 
 ```rivet,fails
@@ -1033,7 +1104,7 @@ let rules: Rules[Near, Nothing, Nothing, Nothing, string] = Rules(
 main.rivet:13:5: error[again]: `step` can go back and run this again, and `steps` doesn't go back with it
   13 |     steps += 1
      |     ^^^^^^^^^^
-    help: keep it in `runner`, which does
+    help: keep it in `runner`, which does; what only the server does goes under `if at.server`
 main.rivet:14:26: error[again]: `step` can go back and run this again, and `math.random()` is another number then
   14 |     runner.near.speed += math.random()
      |                          ^^^^^^^^^^^^^

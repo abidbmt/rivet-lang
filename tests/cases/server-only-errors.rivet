@@ -1,0 +1,102 @@
+-- A name of the server's in a step that a client runs too, and where each mistake is told.
+struct Lap {
+    @once
+    server: bool
+
+    tick: int = 0
+}
+
+struct Racing {
+    @again
+    step: fn(Car, Lap)
+}
+
+struct Car {
+    id: int
+    at: number = 0
+}
+
+saved struct Purse {
+    coins: int = 0
+}
+
+entity struct Mine {
+    at: number
+}
+
+client remote fn boom(at: number) {
+    print(at)
+}
+
+server fn pay(id: int) {
+    print(id)
+}
+
+let flying: [number] = []
+
+-- Told at the call in `step`, which knows where it runs.
+fn launch(at: number) {
+    lay(at)
+}
+
+fn lay(at: number) {
+    flying.push(at)
+}
+
+-- Told here: it knows itself.
+fn fly_on(lap: Lap) {
+    flying.clear()
+}
+
+fn sweep() -> int {
+    Mine.len()
+}
+
+fn step(car: Car, lap: Lap) {
+    launch(car.at)
+    fly_on(lap)
+    let _ = sweep()
+    pay(car.id)
+    boom.all(car.at)
+
+    if lap.server or car.at > 3 {
+        flying.push(car.at)
+    }
+
+    if lap.server {
+        launch(car.at)
+    } else {
+        launch(car.at)
+    }
+
+    given(car, lap.server)
+}
+
+-- A bool given to a function is any bool there.
+fn given(car: Car, server: bool) {
+    if server {
+        flying.push(car.at)
+    }
+}
+
+let racing = Racing(step: step)
+
+-- A step written in its place.
+let drifting = Racing(step: |car, at| {
+    flying.push(car.at)
+})
+
+-- Nothing here knows where it runs: as ever.
+fn count() -> int {
+    flying.len()
+}
+
+client {
+    let lap = Lap(server: true)
+    lap.server = lap.tick == 3
+    lap.server = false
+    racing.step(Car(id: 1), Lap(server: lap.server))
+    drifting.step(Car(id: 1), lap)
+    print(count())
+    print(Purse.mine.coins)
+}
