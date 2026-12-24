@@ -11427,6 +11427,7 @@ impl<'a> Checker<'a> {
             // run here, once, and each name it made is seen after it, as a
             // `let` written here is (`model.PrimaryPart = root` inside, then
             // `root` kept after).
+            self.p.named_blocks.push(block.span);
             rest.stmts.extend(body.stmts);
             for (n, l) in named {
                 if top {
