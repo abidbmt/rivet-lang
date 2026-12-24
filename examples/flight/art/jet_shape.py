@@ -458,13 +458,30 @@ def brakes(sheet):
             c = sheet.chart(f'brake{tag}{word}', .55, 1.10, 13.70, 14.80)
             s = Solid(f'Brake{word}{tag}', hinge=hinge((0, -.01, 13.77 - CG), (1, 0, 0)))
             rows = []
-            for at, w0, w1, h in ((13.77, .60, 1.07, .080), (14.2, .575, 1.065, .066), (14.72, .50, 1.05, .018)):
+            for at, w0, w1, h in ((13.77, .60, 1.07, .080), (14.2, .575, 1.065, .066), (14.72, .50, 1.05, .034)):
                 rows.append([(side * w0, h * 1.35), (side * (w0 + w1) / 2, h * 1.15), (side * w1, h * .92), (side * w1, 0), (side * w0, 0)])
             v = [(x, -.01 + up * y, at - CG) for r, at in zip(rows, (13.77, 14.2, 14.72)) for x, y in r]
             f = [(i * 5 + k, i * 5 + (k + 1) % 5, (i + 1) * 5 + (k + 1) % 5, (i + 1) * 5 + k) for i in range(2) for k in range(5)] + [(0, 1, 2, 3, 4), (14, 13, 12, 11, 10)]
             t = [[(c if fc in (0, 1, 5, 6) else 'brake_red', abs(v[i][0]) if fc in (0, 1, 5, 6) else .5, v[i][2] + CG if fc in (0, 1, 5, 6) else .5) for i in q] for fc, q in enumerate(f)]
             s.add(v, f, t)
             s.outward()
+
+            # Its inner face, which one sees when it opens: ribs and a rim.
+            def rib(x0, x1, s0, s1):
+                x0, x1 = sorted((side * x0, side * x1))
+                b, g = box(x0, x1, -.022, .004, s0, s1)
+                n = len(s.f)
+                s.flat([(x, -.01 + up * y, z) for x, y, z in b], g, 'brake_rib')
+                r = np.array(s.v)
+                mid = r[sorted({i for q in s.f[n:] for i in q})].mean(0)
+                for i in range(n, len(s.f)):
+                    q = r[list(s.f[i])]
+                    if np.cross(q[1] - q[0], q[2] - q[0]) @ (q.mean(0) - mid) < 0:
+                        s.f[i], s.t[i] = s.f[i][::-1], s.t[i][::-1]
+            for at in (13.84, 14.05, 14.26, 14.47, 14.66):
+                k = (at - 13.77) / .95
+                rib(.60 - .10 * k + .012, 1.05, at, at + .022)
+            rib(.62, .645, 13.84, 14.68); rib(.82, .845, 13.84, 14.68); rib(1.03, 1.055, 13.84, 14.68)
             out.append(s)
     return out
 
@@ -640,14 +657,6 @@ def glows(sheet):
         s.add(v, f, [[(None, 0, 0)] * 4 for _ in f])
         s.outward()
         out.append(s)
-    turned('Veil', [(0, .44), (.25, .47), (.7, .45), (1.3, .39), (2.1, .29), (3.0, .17), (3.8, .07), (4.4, .005)])
-    turned('Core', [(0, .34), (.3, .35), (.8, .28), (1.4, .18), (2.0, .08), (2.5, .005)])
-    # Where the jet's waves meet it is brighter: a row of lens shapes, each smaller than the one before.
-    prof = []
-    for k in range(6):
-        c, w = .55 + k * .60, .23 * .84 ** k
-        prof += [(c + .26 * x, max(.0005, w * (1 - abs(x) ** 1.6) ** .8)) for x in (-1, -.85, -.6, -.3, 0, .3, .6, .85, 1)]
-    turned('Diamonds', prof, 18)
     turned('Heat', [(-1.75, .005), (-1.74, .36), (-1.70, .40)], 24)
     for name, p, r in (('LampR', (.775, -.52, 5.62), .035), ('LampL', (-.775, -.52, 5.62), .035), ('TailLamp', (0, 1.12, 14.74), .035), ('Strobe', (0, 3.30, 15.40), .03)):
         s = Solid(name, 'Glow', hinge=hinge((p[0], p[1], p[2] - CG), (1, 0, 0)), crease=60)
@@ -743,7 +752,7 @@ def marks(sheet):
 
 SWATCHES = dict(paint_dark=((82, 89, 95), .55, 0), paint_mid=((134, 140, 144), .55, 0), paint_light=((160, 167, 172), .55, 0), white_duct=((196, 198, 196), .5, 0), duct_dark=((92, 94, 94), .7, 0),
                 black=((14, 15, 17), .85, 0), dark=((38, 40, 44), .6, 0), steel=((128, 124, 118), .38, .9), frame=((62, 67, 72), .5, 0), nozzle_in=((96, 88, 80), .6, .5), duct_soot=((40, 37, 35), .8, .2),
-                brake_red=((150, 52, 42), .6, 0), missile=((172, 176, 178), .5, 0), missile_nose=((214, 212, 204), .45, 0), band_yellow=((196, 160, 40), .5, 0), band_brown=((104, 70, 44), .5, 0),
+                brake_red=((132, 62, 52), .7, 0), brake_rib=((176, 176, 168), .6, 0), missile=((172, 176, 178), .5, 0), missile_nose=((214, 212, 204), .45, 0), band_yellow=((196, 160, 40), .5, 0), band_brown=((104, 70, 44), .5, 0),
                 cabin=((58, 64, 66), .8, 0), seat=((46, 50, 44), .85, 0), seat_red=((74, 66, 48), .85, 0), helmet=((168, 172, 172), .35, 0), visor=((16, 18, 22), .08, .6), suit=((78, 86, 66), .9, 0), vest=((52, 58, 46), .9, 0), glassy=((60, 92, 80), .1, .3))
 
 

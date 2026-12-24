@@ -1,5 +1,18 @@
 -- What a ray meets, and who is near: `ray(from, to, except: [body])`, `player_of(part)` and `players_near(at, reach)`,
 -- nearest first. How to use it: docs/guides/areas.md.
+--
+--     use rivet.hits.{players_near, ray}
+--
+--     fn blast(at: Vector3) {
+--         for player in players_near(at, 20) {
+--             player.Character?.Humanoid.TakeDamage(40)
+--         }
+--     }
+--
+--     if let hit = ray(Vector3(0, 50, 0), Vector3(0, -50, 0)) {
+--         print("the ground is at {hit.at}")
+--         blast(hit.at)
+--     }
 
 -- What a ray met: the part, the point, the way the face it met looks, and whose body it is.
 pub struct Hit {

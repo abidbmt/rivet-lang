@@ -258,7 +258,7 @@ fn stand_out(player: Player) {
 }
 
 -- They stand out again before another bot, with the wounds they have, until one has shot them.
-fn shot_soon(player: Player) {
+pub fn shot_soon(player: Player) {
     let man = arena.of(player).first() ?? return
     start(man)
 
@@ -1046,7 +1046,7 @@ test("two players are on two sides, and who dies is told where the shot came fro
     expect(not fallen(hers.near) and string.find(after, "Hit in") == nil)
 }
 
-client remote fn fight_on() {
+pub client remote fn fight_on() {
     fight()
 }
 
@@ -1222,7 +1222,6 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     await shot_soon(ana)
     await task.wait(1)
     let death = deaths[deaths.len()]
-    print(death)
     expect(death.victim == hers.id)
     expect((await what_shows(ana)).hint == "K: see it again")
     press(ana, .K)
@@ -1249,7 +1248,9 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     await task.wait((death.tick - 1 - mine.time) / RATE * 2 + 1)
     let ends = await what_shows(ana)
     print(ends)
-    expect(ends.time == death.tick - 1 and ends.line > 0 and ends.why.len() > 1)
+
+    -- On to where her own screen saw her fall, which is after the server's: the word of it was on its way.
+    expect(ends.time >= death.tick - 1 and ends.time < death.tick + RATE / 2 and ends.line > 0 and ends.why.len() > 1)
 
     await task.wait(3)
     let theirs = await what_shows(ana)

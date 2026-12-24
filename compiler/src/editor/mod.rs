@@ -6,7 +6,8 @@
 //! written; `complete.rs` says what fits at the cursor; `sides.rs` where each
 //! line runs; `sent.rs` what a remote and told state send, where state changes;
 //! `forms.rs` what the docs say of Rivet's own words; `cases.rs` who takes a
-//! case of an enum without naming it.
+//! case of an enum without naming it; `library.rs` the framework's files, for a
+//! jump into them.
 
 pub mod analysis;
 pub mod cases;
@@ -14,6 +15,7 @@ pub mod complete;
 pub mod fixes;
 pub mod forms;
 pub mod grammar;
+pub mod library;
 pub mod outline;
 pub mod repair;
 pub mod sent;
