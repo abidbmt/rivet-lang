@@ -1,0 +1,62 @@
+-- A pair given back by an `if`, a `match` or a call makes no table, and whether there is one is asked of its first part.
+fn between(at: number, by: number) -> (number, number) {
+    if math.abs(by) < 1e-9 {
+        return if at > 1 { (1, 0) } else { (0, 1) }
+    }
+
+    let one = -at / by
+
+    if by > 0 { (one, at) } else { (at, one) }
+}
+
+fn found(all: [string], name: string) -> (int, string)? {
+    for (i, one) in all.enumerate() {
+        if one == name {
+            return (i, one)
+        }
+    }
+
+    if name == "last" { (all.len(), all[1]) } else { nil }
+}
+
+fn place(all: [string], name: string) -> int {
+    let (at, _) = found(all, name) ?? return -1
+    at
+}
+
+fn word(all: [string], name: string) -> string {
+    let (_, word) = found(all, name) ?? return "none"
+    word
+}
+
+fn has(all: [string], name: string) -> bool {
+    found(all, name) != nil
+}
+
+fn lacks(all: [string], name: string) -> bool {
+    found(all, name) == nil and not has(all, name)
+}
+
+fn kind(n: int) -> (string, int) {
+    return match n {
+        1 => ("one", 1),
+        2 => ("two", 2),
+        _ => ("many", n),
+    }
+}
+
+fn sure(all: [string], name: string) -> int {
+    let (at, word) = found(all, name)!
+    if word == name { at * 10 } else { at }
+}
+
+let all = ["a", "b", "c"]
+let (low, high) = between(3, 2)
+let (low_2, high_2) = between(3, -2)
+let (low_3, high_3) = between(2, 0)
+let (low_4, high_4) = between(0.5, 0)
+print("{low} {high} {low_2} {high_2} {low_3} {high_3} {low_4} {high_4}")
+print("{place(all, "b")} {place(all, "z")} {word(all, "c")} {word(all, "z")} {word(all, "last")}")
+print("{has(all, "a")} {has(all, "z")} {lacks(all, "a")} {lacks(all, "z")}")
+let (many, n) = kind(7)
+print("{many} {n} {sure(all, "b")}")

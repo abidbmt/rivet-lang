@@ -7454,7 +7454,7 @@ impl Writer<'_> {
             then,
             els,
         } = &x.kind
-            && (self.needs_stmts(e) || !matches!(tail, Tail::Return))
+            && (self.needs_stmts(e) || !matches!(tail, Tail::Return) || self.gives_parts(e))
             && self.test_inside(e).is_none()
         {
             self.if_stmt(*cond, *bind, then, els.as_ref(), tail);
@@ -10324,6 +10324,16 @@ impl Writer<'_> {
                 before.push(format!("local {r} = {}", x.text));
                 self.returned_held(&r, v)
             }
+            TExprKind::Return(Some(v))
+                if self.gives_parts(*v)
+                    && matches!(
+                        self.p.expr(*v).kind,
+                        TExprKind::If { .. } | TExprKind::Match { .. }
+                    ) =>
+            {
+                self.tail(*v, &Tail::Return);
+                return;
+            }
             TExprKind::Return(Some(v)) => {
                 let v = self.returned(*v);
                 format!("return {v}")
@@ -11408,10 +11418,32 @@ impl Writer<'_> {
             return None;
         }
         self.at = self.file.text_line(span.start);
-        let names: Vec<String> = parts
+        let mut names: Vec<String> = parts
             .iter()
             .map(|l| l.map_or("_".to_string(), |l| self.typed_name(l)))
             .collect();
+        // `let (a, b) = f() ?? return`, and `f()!`: the first part says whether
+        // there are any.
+        if let TExprKind::Coalesce(from, other) = self.p.expr(*value).kind
+            && (self.p.expr(other).ty == NEVER || self.stops(other))
+            && self.first_tells(from)
+        {
+            let first = match parts[0] {
+                Some(l) => self.names[l as usize].clone(),
+                None => {
+                    names[0] = self.temp();
+                    names[0].clone()
+                }
+            };
+            let v = self.value_raw(from).text;
+            self.line(&format!("local {} = {v}", names.join(", ")));
+            self.line(&format!("if {first} == nil then"));
+            self.indent += 1;
+            self.tail(other, &Tail::Discard);
+            self.indent -= 1;
+            self.line("end");
+            return Some(k);
+        }
         let v = self.spread(*value, arity);
         self.line(&format!("local {} = {v}", names.join(", ")));
         Some(k)
@@ -11504,6 +11536,26 @@ impl Writer<'_> {
         } else {
             own
         }
+    }
+
+    /// Whether a value given back goes as Luau's several values, so that an `if`
+    /// is better as two `return`s: as one value it would make a table.
+    fn gives_parts(&self, e: TExprId) -> bool {
+        gives_many(self.p, self.given_back(e))
+    }
+
+    /// Whether the first of Luau's several values says if a call gave them or
+    /// one `nil`: a call that gives `(A, B)?`, where an `A` is never `nil`.
+    fn first_tells(&self, e: TExprId) -> bool {
+        let ty = self
+            .p
+            .types
+            .strip_optional(self.p.expr(unawaited(self.p, e)).ty);
+        is_call(self.p, e)
+            && self
+                .optional_tuple(self.p.expr(unawaited(self.p, e)).ty)
+                .is_some()
+            && matches!(self.p.types.get(ty), Ty::Tuple(ts) if crate::storage::never_nil(self.p, ts[0]))
     }
 
     /// What a function gives back, after `return`: a tuple as its values,
@@ -11903,6 +11955,16 @@ impl Writer<'_> {
                 let t = self.temp();
                 self.or_else(&format!("local {t}"), &t, a, b);
                 Val::atom(t)
+            }
+            TExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b)
+                if matches!(self.p.expr(*b).kind, TExprKind::Nil) && self.first_tells(*a) =>
+            {
+                let sym = if *op == BinOp::Eq { "==" } else { "~=" };
+                let first = self.value_raw(*a).at(P_CMP + 1);
+                Val {
+                    text: format!("{first} {sym} nil"),
+                    prec: P_CMP,
+                }
             }
             TExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b)
                 if let Some((o, f, name)) = self.flat_compare(*a, *b) =>
