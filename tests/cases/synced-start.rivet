@@ -1,0 +1,23 @@
+-- A client starts with a synced name as it is declared, so what that is
+-- worked out from is on the client too, read there or not.
+let SECONDS = 60
+let WAVES: [int] = [3, 4]
+
+struct Round {
+    waves: [int]
+    ends: Moment
+}
+
+synced var round = Round(waves: WAVES, ends: Moment.now() + SECONDS)
+synced var left = SECONDS + 1
+
+client {
+    print("{left} {round.waves} {round.ends - Moment.now() > 50}")
+}
+
+test("a client's start") {
+    let _ana = await join("Ana")
+    await task.wait(1)
+    left -= 1
+    await task.wait(1)
+}

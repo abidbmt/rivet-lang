@@ -182,6 +182,8 @@ every(1) {
 
 client {
     print("part MY: {stock_MY} here, {stock_BY} and {stock_FAR} there, {BasketMY.mine.coins} coins")
+    -- The test buys first, and is over by now.
+    await task.wait(60)
     buy_MY(1, .Rare(bonus: RATE_MY))
     trade_MY(NoteMY(text: "a note"), NoteFAR(text: "an old one"), .Plain)
 }

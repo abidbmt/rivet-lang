@@ -1,0 +1,9 @@
+-- A service's own file in `place/` sets the service, and what it holds goes in it.
+test("what the game keeps of a service") {
+    let skies = Lighting.FindFirstChild("Skies")
+    expect(not Players.CharacterAutoLoads)
+    expect(Lighting.ClockTime == 6.5)
+    expect(Lighting.Ambient == Color3(0.5, 0.25, 0))
+    expect(skies != nil)
+    expect(Lighting.FindFirstChild("Lighting") == nil)
+}

@@ -11,6 +11,7 @@
 | How far do delays differ from call to call on a usual connection? | By up to a fifth of the ping, each way |
 | Is `Player:GetNetworkPing()` one way, or there and back? | There and back, in seconds: `--ping` as given |
 | In which part of a frame does a client run a remote's handler, before or after `PreRender` and `Heartbeat`? | Before both |
+| Several handlers hear `PreRender`, or a remote (`OnClientEvent`, and `OnServerEvent` on the server, which takes a client to fire): which runs first? | A guess: the newest, as for every event a server alone could be asked about |
 | A RemoteEvent fires before the client connects: does the first handler get every call kept, or do all handlers? | The first to connect gets them |
 | A player leaves. Does a call they sent just before still run on the server, after `PlayerRemoving`? | No: what hasn't arrived is lost |
 
@@ -36,3 +37,10 @@
 | `CFrame:Lerp` between two CFrames that face apart, half a turn: which way round? | A gap: the side stops |
 
 Asked already, of Roblox 0.751 on a server (2026-12-24, `tests/standin/probe.luau`): `CFrame:Lerp` turns about one axis at an even speed, and the answers are in `probe.roblox`.
+
+Asked too, of Roblox 0.751.0.7511604 on a server of the test place (2026-12-24): **an event runs its handlers newest first**, the last one connected before the others. It is so for every event that could be asked about there:
+
+- a frame's own event, `Heartbeat`, whose handlers run at once;
+- the events a script causes, which run once the script waits or ends: a property's changed signal, `Changed`, an attribute's, `ChildAdded`, `ChildRemoved`, `AncestryChanged`, `Destroying`, a tag's added signal, an `IntValue`'s `Changed` and a tween's `Completed`. A BindableEvent fired twice runs them all for the first `Fire`, then all for the second. A `Wait` and a `Once` have their place among the others by when they began.
+
+A handler cut by one before it in the same frame doesn't run, and one connected while an event runs hears the next. `task.defer`, and `task.delay`s due in the same frame, run in the order they were asked for, oldest first; a frame runs what was deferred, then `Heartbeat`, then what waited. `PreSimulation`, `PostSimulation`, `Stepped` and `PreAnimation` never fire in a Luau execution task, so theirs is a guess as `PreRender`'s is.

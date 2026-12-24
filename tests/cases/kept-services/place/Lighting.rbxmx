@@ -1,0 +1,18 @@
+<roblox version="4">
+  <Item class="Lighting" referent="RBX0">
+    <Properties>
+      <string name="Name">Lighting</string>
+      <float name="ClockTime">6.5</float>
+      <Color3 name="Ambient">
+        <R>0.5</R>
+        <G>0.25</G>
+        <B>0</B>
+      </Color3>
+    </Properties>
+    <Item class="Folder" referent="RBX1">
+      <Properties>
+        <string name="Name">Skies</string>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

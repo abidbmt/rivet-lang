@@ -286,12 +286,22 @@ function connection_meta.Disconnect(c)
 	c.Connected = false
 end
 
+-- A signal's handlers in the order Roblox runs them: the newest first, for
+-- every event it was asked about (`tests/standin/probe.luau`, "handlers of").
+local function newest_first(s): { any }
+	local list = {}
+	for i = #s.list, 1, -1 do
+		table.insert(list, s.list[i])
+	end
+	return list
+end
+
 -- A signal: `fire` defers each handler, as Roblox does with deferred events;
 -- `now` runs them at once, as a frame's own events run.
 local function signal(name: string?)
 	local s = setmetatable({ list = {}, name = name or "Event" }, signal_meta)
 	function s.fire(...)
-		for _, c in table.clone(s.list) do
+		for _, c in newest_first(s) do
 			if c.Connected then
 				table.insert(deferred, { coroutine.create(function(...)
 					if c.Connected then
@@ -302,7 +312,7 @@ local function signal(name: string?)
 		end
 	end
 	function s.now(...)
-		for _, c in table.clone(s.list) do
+		for _, c in newest_first(s) do
 			if c.Connected then
 				resume_on(c.side, coroutine.create(c.f), ...)
 			end
@@ -2936,6 +2946,21 @@ S.kept = function(bytes: string)
 		end
 		for _, ref in refs do
 			ref[1].props[ref[2]] = n[ref[3]]
+		end
+		-- A service's own file: its settings are the service's now, and what
+		-- it holds is left in a Folder, for `tests::PUT_KEPT` to put in it.
+		if n[1] ~= nil and string.find(strings[key], "/", 1, true) == nil then
+			local own, r = rec[S.game:GetService(strings[key])], rec[n[1]]
+			for prop, v in r.props do
+				if prop ~= "Name" then
+					own.props[prop] = v
+				end
+			end
+			for name, v in r.attrs do
+				own.attrs[name] = v
+			end
+			r.class, r.props = class("Folder"), { Name = r.props.Name }
+			r.attrs = {}
 		end
 	end
 	return kept

@@ -19108,24 +19108,27 @@ impl<'a> Checker<'a> {
                 _ => {}
             }
         }
+        // Each client keeps its own copy of a synced name, which its remote sets.
+        for &(l, _) in &p.synced {
+            client_locals[l as usize] = true;
+        }
         // What each top-level name either side may read is worked out from: a
         // client that reads one works it out for itself, so all that takes
-        // comes with it. A synced one's comes from the server.
+        // comes with it. It starts with every synced one's, as declared,
+        // until the server sends what it holds.
         let shared: HashMap<LocalId, TExprId> = p
             .body
             .stmts
             .iter()
             .filter_map(|s| match s {
-                TStmt::Let { local, value, .. }
-                    if p.locals[*local as usize].side == Side::Both
-                        && !p.synced.iter().any(|(l, _)| l == local) =>
-                {
+                TStmt::Let { local, value, .. } if p.locals[*local as usize].side == Side::Both => {
                     Some((*local, *value))
                 }
                 _ => None,
             })
             .collect();
-        let mut read: Vec<TExprId> = Vec::new();
+        let synced = p.synced.iter().filter_map(|(l, _)| shared.get(l));
+        let mut read: Vec<TExprId> = synced.copied().collect();
         // The top level's own lines, each on its side.
         let mut tops: Vec<(Side, &TStmt)> = Vec::new();
         for s in &p.body.stmts {
@@ -19340,10 +19343,6 @@ impl<'a> Checker<'a> {
         }
         self.diags.extend(errors);
         self.mine_fields(mine_reads);
-        // Each client keeps its own copy of a synced name, which its remote sets.
-        for &(l, _) in &self.p.synced {
-            client_locals[l as usize] = true;
-        }
         // A given framework file's plain function that nothing on the server
         // reaches is left out there: `players.rivet`'s lives, where only
         // `Players.entered` is heard.
