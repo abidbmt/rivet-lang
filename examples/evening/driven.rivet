@@ -1,6 +1,7 @@
 use rivet.act.{RATE}
 use rivet.car.{CarMotion, Pedals, drive}
 use arena.{arena}
+use bags.{Row, ground, rows}
 use care.{get_off, take_wheel}
 use evening.{evening, plan, who_is}
 use north.{at_peace}
@@ -39,6 +40,25 @@ test("a program drives it over the bridge, turns round and comes back") {
     }
 
     expect(body.at.LookVector.X < -0.9)
+}
+
+test("a row of sandbags stops it") {
+    let start = the_road.along(Place.Ford.at()) - 40 * METRE
+    let body = CarMotion(at: on_road(start, 1))
+    let look = body.at.LookVector
+    let foot = body.at.Position + look * 15 * METRE
+    let row = Row(at: Vector3(foot.X, 0, foot.Z), yaw: math.atan2(-look.X, -look.Z))
+    await ground.loaded()
+    let _ = rows.put(row)
+    await task.wait(0.5)
+
+    for _ in 1..6 * RATE {
+        drive(body, TRUCK, Pedals(gas: 0.5), solid)
+    }
+
+    let left = (row.at - body.at.Position).Dot(look) / METRE
+    print("its middle stands {math.round(left * 10) / 10} metres before them")
+    expect(left > 3 and left < 4.2)
 }
 
 client remote fn floor_it(gas: number) {
