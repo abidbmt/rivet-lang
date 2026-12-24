@@ -1,5 +1,5 @@
 use arena.{screen}
-use body.{AHEAD, Limb, Stance, limbs, stood}
+use body.{Limb, Stance, limbs, stood}
 use soldier.{Side, Soldier}
 
 -- The other soldiers, as grey boxes.
@@ -34,7 +34,7 @@ client fn figure(limbs: [Limb], side: Side) -> Figure {
 
 -- How this screen shows a soldier in this frame.
 pub client fn stance_of(man: Soldier) -> Stance {
-    stood(man, screen.shown + AHEAD)
+    stood(man, screen.shown)
 }
 
 pub client fn draw_others() {

@@ -1,4 +1,4 @@
-use body.{AHEAD, Part, stood}
+use body.{Part, stood}
 use bullet.{Flight}
 use field.{field}
 use numbers.{numbers}
@@ -23,7 +23,7 @@ pub fn launch(man: Soldier, flight: Flight) {
 -- A shooter's bullets on by one step, in the shooter's own step: while they fly, the moment they are judged by
 -- goes on as the shooter's screen does.
 pub fn fly_on(man: Soldier, at: Now) {
-    let moment = math.max(math.min(at.view + AHEAD, at.tick - 1), at.tick - LATEST)
+    let moment = math.max(math.min(at.view, at.tick - 1), at.tick - LATEST)
 
     flying.retain(|round| {
         if round.of != man.id {
