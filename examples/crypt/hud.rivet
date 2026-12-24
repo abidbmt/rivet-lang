@@ -149,19 +149,45 @@ client fn wound() -> ScreenGui {
     }
 }
 
-client fn line(text: string, size: int) -> TextLabel {
-    TextLabel(
-        Text: text,
+-- On a dark ground that fades to both sides: the stone behind it may be bright.
+client fn line(text: string, size: int) -> Frame {
+    -- A phone has less room, and is read from nearer.
+    let size = if room().Y < 500 or room().X < 600 { size * 0.8 } else { size }
+
+    Frame(
         Visible: text != "",
         Size: UDim2(1, 0, 0, 0),
         AutomaticSize: .Y,
         BackgroundTransparency: 1,
-        TextWrapped: true,
-        TextColor3: Color3.fromRGB(233, 223, 201),
-        TextStrokeTransparency: 0.5,
-        TextSize: size,
-        Font: .Garamond,
-    )
+    ) {
+        Frame(
+            Size: UDim2(1, 0, 1, 0),
+            BackgroundColor3: Color3.fromRGB(12, 10, 8),
+            BackgroundTransparency: 0.25,
+            BorderSizePixel: 0,
+        ) {
+            UIGradient(Transparency: NumberSequence.new([
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.3, 0),
+                NumberSequenceKeypoint.new(0.7, 0),
+                NumberSequenceKeypoint.new(1, 1),
+            ]))
+        }
+
+        TextLabel(
+            Text: text,
+            Size: UDim2(1, 0, 0, 0),
+            AutomaticSize: .Y,
+            BackgroundTransparency: 1,
+            TextWrapped: true,
+            TextColor3: Color3.fromRGB(244, 236, 216),
+            TextStrokeTransparency: 0,
+            TextSize: size,
+            Font: .Merriweather,
+        ) {
+            UIPadding(PaddingTop: UDim(0, 4), PaddingBottom: UDim(0, 6))
+        }
+    }
 }
 
 client fn hud() -> ScreenGui {
@@ -183,8 +209,8 @@ client fn hud() -> ScreenGui {
             UIListLayout(Padding: UDim(0, 4))
 
             -- Whoever lies there reads what felled them in the task's place.
-            line(if words == "" { task() } else { "" }, 26)
-            line(found, 22)
+            line(if words == "" { task() } else { "" }, 28)
+            line(found, 21)
             line(words, 20)
         }
 

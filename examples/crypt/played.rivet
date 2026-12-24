@@ -5,7 +5,7 @@ use rivet.melee.{Fighting}
 use rivet.moves.{turn_from}
 use kinds.{KINDS, kind_named}
 use bodies.{head_of}
-use friends.{companions}
+use friends.{add_companion, companions, help_along}
 use items.{DRESSED, ITEMS}
 use pack.{Pack, find, settle_up, wear}
 use tooltip.{explain}
@@ -325,6 +325,44 @@ client remote fn watch_jumps() {
 
 client remote fn ask_jumped() {
     tell_jumped(most)
+}
+
+test("an enemy stands its ground, and a friend goes out of a player's way") {
+    clear()
+    arena.before = nil
+    let ana = await join("Ana")
+    let man = arena.of(ana)[1]
+    man.kept().home = middle(34, 23)
+    start(man)
+    let from = man.near.at
+    let by = puppet("Skeleton", from + Vector3(0, 0, -2) * METRE, math.pi)
+    let stood = by.near.at
+    hold(ana, .W)
+    await task.wait(2)
+    release(ana, .W)
+    expect((by.near.at - stood).Magnitude < 0.05 * METRE)
+    expect((man.near.at - by.near.at).Magnitude > 0.55 * METRE)
+
+    -- Running, with a friend right on the way.
+    clear()
+    start(man)
+    add_companion(from + Vector3(0.1, 0, -4) * METRE)
+    let friend = companions[1].man
+    arena.before = |_| help_along()
+    await task.wait(0.3)
+    hold(ana, .LeftShift)
+    hold(ana, .W)
+    var least = 100.0
+
+    for _ in 1..80 {
+        await task.wait(1 / RATE)
+        least = math.min(least, (man.near.at - friend.near.at).Magnitude / METRE)
+    }
+
+    release(ana, .W)
+    release(ana, .LeftShift)
+    expect(least > 0.9)
+    clear()
 }
 
 test("whoever is helped up gets up where they lie, without a jump") {
