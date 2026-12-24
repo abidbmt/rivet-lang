@@ -30,7 +30,7 @@ fn revive_all() {
 }
 
 fn fighting() -> int {
-    Players.playing().count(|p| Fighter.of(p)?.down == false)
+    Players.playing().filter(|p| Fighter.of(p)?.down == false).len()
 }
 
 -- The automatons of a wave come in through the doors, one a second.

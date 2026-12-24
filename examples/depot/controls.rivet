@@ -1,8 +1,9 @@
 use shown.{shown, ground, my_side, lead, stop_leading, paint, step_now, Shown}
 use view.{ground_at, height}
 use map.{HEIGHT, on_rock}
-use look.{CAN, CANNOT, AIM, PICKED}
+use look.{drawn, CAN, CANNOT, AIM, PICKED}
 use play.{command, Command}
+use rivet.window.{fit, larger, room}
 
 -- Picking units and telling them what to do. The mouse says beforehand what a click would do, and the units
 -- start on it at the click.
@@ -83,7 +84,7 @@ client fn unit_at(point: Vector3) -> Shown? {
     var best_far = 1.5
 
     for (_, unit) in shown {
-        let far = (drawn_at(unit) - point).Magnitude - unit.kind.round()
+        let far = (drawn_at(unit) - point).Magnitude - unit.kind.kit().round
 
         if far < best_far {
             best = unit
@@ -164,18 +165,10 @@ client fn send() {
 
 -- The ring at the mouse: green where they can go, orange to fight, red where they can't.
 client fn ring() -> Part {
-    Part(
-        Name: "Ring",
-        Shape: .Cylinder,
-        Material: .Neon,
-        Anchored: true,
-        CanCollide: false,
-        CanQuery: false,
-        CanTouch: false,
-        CastShadow: false,
-        Transparency: 1,
-        Parent: workspace,
-    )
+    let part = drawn("Ring", Vector3(0.2, 1, 1), CAN, workspace, material: .Neon)
+    part.Shape = .Cylinder
+    part.Transparency = 1
+    part
 }
 
 client let cursor = ring()
@@ -280,12 +273,120 @@ client {
         box_to = mouse_at
 
         -- Where nobody can go it lies above the rocks, so that it is seen.
-        let above = if aim is .NoWay { ground_at(mouse_at, HEIGHT + 0.2) } else { nil }
+        let above = if aim == .NoWay { ground_at(mouse_at, HEIGHT + 0.2) } else { nil }
         cursor.CFrame = flat(above ?? aim_at)
         cursor.Size = Vector3(0.2, height * 0.035, height * 0.035)
         cursor.Color = aim_color()
-        cursor.Transparency = if aim is .Nothing { 1 } else { 0.35 }
+        cursor.Transparency = if aim == .Nothing { 1 } else { 0.35 }
         mark.Transparency = math.min((os.clock() - marked) * 1.6, 1)
+    }
+}
+
+client let PAPER = Color3.fromRGB(24, 28, 22)
+client let STENCIL = Color3.fromRGB(222, 226, 206)
+
+client fn words(text: string, size: int) -> TextLabel {
+    TextLabel(
+        Text: text,
+        AutomaticSize: .XY,
+        BackgroundTransparency: 1,
+        TextColor3: STENCIL,
+        TextSize: size,
+        Font: .Sarpanch,
+    )
+}
+
+-- A key, as it is called on what the player holds, and what it does.
+client fn hint(key: InputAction, does: string) -> Frame {
+    Frame(AutomaticSize: .XY, BackgroundTransparency: 1) {
+        UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6), VerticalAlignment: .Center)
+        InputActionLabel(InputAction: key, Size: UDim2(0, 26, 0, 26), TextColor3: PICKED)
+        words(does, 18)
+    }
+}
+
+-- By touch the buttons say it themselves.
+client fn hints() -> Frame {
+    Frame(
+        Visible: UserInputService.PreferredInput != .Touch,
+        AnchorPoint: Vector2(0, 1),
+        Position: UDim2(0, 0, 1, 0),
+        Size: UDim2(1, 0, 0, 0),
+        AutomaticSize: .Y,
+        BackgroundColor3: PAPER,
+        BackgroundTransparency: 0.25,
+        BorderSizePixel: 0,
+    ) {
+        UIPadding(PaddingLeft: UDim(0, 16), PaddingRight: UDim(0, 16), PaddingTop: UDim(0, 6), PaddingBottom: UDim(0, 6))
+        UIListLayout(FillDirection: .Horizontal, Wraps: true, Padding: UDim(0, 22), VerticalAlignment: .Center)
+        hint(Hand.pick, "drag to pick")
+        hint(Hand.all, "all")
+        hint(Hand.send, "send")
+        hint(Hand.fight, "fight on the way")
+        hint(Hand.hold, "hold")
+        hint(Hand.stop, "stop")
+        hint(Hand.also, "one after another")
+    }
+}
+
+client fn beside_mouse() -> number {
+    let y = mouse_at.Y / larger()
+
+    if UserInputService.PreferredInput == .Touch { math.max(y - 70, 0) } else { math.min(y + 26, room().Y - 80) }
+}
+
+client fn hand() -> ScreenGui {
+    ScreenGui(Name: "Hand", IgnoreGuiInset: true, ResetOnSpawn: false) {
+        fit()
+
+        -- Under the mouse, over a finger. The nearer to an edge, the more of it lies on the other side.
+        TextLabel(
+            AnchorPoint: Vector2(math.clamp(mouse_at.X / larger() / room().X, 0, 1), 0),
+            Position: UDim2.fromOffset(mouse_at.X / larger(), beside_mouse()),
+            AutomaticSize: .XY,
+            BackgroundTransparency: 1,
+            Font: .Sarpanch,
+            TextSize: 18,
+            TextStrokeTransparency: 0.4,
+            TextColor3: aim_color(),
+            Text: aim_text(),
+        )
+
+        if let from = box_from {
+            Frame(
+                Position: UDim2.fromOffset(math.min(from.X, box_to.X) / larger(), math.min(from.Y, box_to.Y) / larger()),
+                Size: UDim2.fromOffset(math.abs(from.X - box_to.X) / larger(), math.abs(from.Y - box_to.Y) / larger()),
+                BackgroundTransparency: 0.85,
+                BackgroundColor3: PICKED,
+                BorderColor3: PICKED,
+            )
+        }
+
+        Frame(
+            AnchorPoint: Vector2(0, 1),
+            Position: UDim2(0, 0, 1, 0),
+            Size: UDim2(1, 0, 0, 0),
+            AutomaticSize: .Y,
+            BackgroundTransparency: 1,
+        ) {
+            UIListLayout(Padding: UDim(0, 0), VerticalAlignment: .Bottom)
+
+            TextLabel(
+                Text: "{picked.len()} picked",
+                Visible: picked.len() > 0,
+                AutomaticSize: .X,
+                Size: UDim2(0, 0, 0, 34),
+                BackgroundColor3: PICKED,
+                BorderSizePixel: 0,
+                TextColor3: PAPER,
+                TextSize: 20,
+                Font: .Sarpanch,
+            ) {
+                UIPadding(PaddingLeft: UDim(0, 16), PaddingRight: UDim(0, 16))
+            }
+
+            hints()
+        }
     }
 }
 
@@ -293,40 +394,14 @@ client {
     let me = Players.LocalPlayer ?? return
     let gui = await me.PlayerGui ?? return
 
-    ScreenGui(Name: "Hand", IgnoreGuiInset: true, ResetOnSpawn: false, Parent: gui) {
-        TextLabel(
-            Position: UDim2.fromOffset(mouse_at.X + 20, mouse_at.Y + 14),
-            Size: UDim2.fromOffset(180, 22),
-            BackgroundTransparency: 1,
-            Font: .GothamBold,
-            TextSize: 16,
-            TextStrokeTransparency: 0.4,
-            TextXAlignment: .Left,
-            TextColor3: aim_color(),
-            Text: aim_text(),
-        )
+    hand().Parent = gui
+}
 
-        if let from = box_from {
-            Frame(
-                Position: UDim2.fromOffset(math.min(from.X, box_to.X), math.min(from.Y, box_to.Y)),
-                Size: UDim2.fromOffset(math.abs(from.X - box_to.X), math.abs(from.Y - box_to.Y)),
-                BackgroundTransparency: 0.85,
-                BackgroundColor3: PICKED,
-                BorderColor3: PICKED,
-            )
-        }
-
-        TextLabel(
-            AnchorPoint: Vector2(0, 1),
-            Position: UDim2(0, 16, 1, -14),
-            Size: UDim2.fromOffset(620, 44),
-            BackgroundTransparency: 1,
-            Font: .Gotham,
-            TextSize: 15,
-            TextXAlignment: .Left,
-            TextStrokeTransparency: 0.6,
-            TextColor3: Color3(1, 1, 1),
-            Text: "{picked.len()} picked.  Drag to pick, G for all. Right click to send, F and click to fight on the way.\nH to hold, X to stop. Shift for one order after another. W A S D and the wheel move the view.",
-        )
-    }
+story("a click that can't be walked to") {
+    picked = [1, 2, 3]
+    aim = .NoWay
+    mouse_at = Vector2(200, 200)
+    box_from = Vector2(100, 100)
+    box_to = Vector2(200, 200)
+    hand()
 }

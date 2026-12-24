@@ -85,7 +85,10 @@ fn seat_of(player: Player) -> int? {
 }
 
 fn in_lobby() -> bool {
-    lobby.phase is .Lobby or lobby.phase is .Starting
+    lobby.phase == .Lobby or match lobby.phase {
+        Starting(_) => true
+        _ => false
+    }
 }
 
 pub fn joined(player: Player) {
@@ -314,14 +317,14 @@ fn keep_records(m: Match) {
 pub fn tick_lobby() {
     match lobby.phase {
         Lobby => {
-            if lobby.seats.any(|s| s.ready and not s.computer) {
+            if lobby.seats.find(|s| s.ready and not s.computer) != nil {
                 lobby.phase = .Starting(at: Moment.now() + START_AFTER)
             }
         }
         Starting(at) => {
-            if not lobby.seats.any(|s| not s.computer) {
+            if lobby.seats.find(|s| not s.computer) == nil {
                 lobby.phase = .Lobby
-            } else if Moment.now() >= at or not lobby.seats.any(|s| not s.ready) {
+            } else if Moment.now() >= at or lobby.seats.find(|s| not s.ready) == nil {
                 begin()
             }
         }
@@ -333,7 +336,7 @@ test("a player alone plays the computer, and their side gathers") {
     let ana = await join("Ana")
     set_ready(ana, true)
     await task.wait(1)
-    expect(lobby.phase is .Playing)
+    expect(lobby.phase == .Playing)
     expect(lobby.seats.len() == 2)
     expect(Commander.of(ana)?.side == 1)
     let m = current!
@@ -361,14 +364,14 @@ test("a match ends when a side resigns, and the record keeps it") {
     await task.wait(1)
     resign(ana)
     await task.wait(1)
-    expect(lobby.phase is .Over)
+    expect(lobby.phase == .Over)
     expect(outcome.standings.len() == 2)
     expect(not outcome.standings[1].won)
     expect(outcome.standings[2].won)
     expect(Record.of(ana)?.losses == 1)
     expect(Record.of(ana)?.rating == 984)
     await task.wait(21)
-    expect(lobby.phase is .Lobby)
+    expect(lobby.phase == .Lobby)
     expect(lobby.seats.len() == 1)
 }
 

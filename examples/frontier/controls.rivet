@@ -385,7 +385,7 @@ pub client fn acts() -> [Act] {
         return [.Resign]
     }
 
-    if units.any(|u| u.kind == .Worker) {
+    if units.find(|u| u.kind == .Worker) != nil {
         if page == 1 {
             return [.Place(.House), .Place(.LumberCamp), .Place(.MiningCamp), .Place(.Mill), .Place(.Farm), .Place(.Barracks), .Place(.Range), .Page(2)]
         }

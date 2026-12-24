@@ -27,6 +27,8 @@ python3 tools/roblox-api.py /tmp/API-Dump.json /tmp/creator-docs <version>   # n
 
 The version is left out when the dump is of the build the docs name. A member a game called that a build takes away then stops compiling, as `PlaceSettings.GetAvatarType()` did in 0.751, on the day the servers lose it.
 
+`tells.txt` lists the properties that change without their changed signal, and those that never change: a screen reads the first again every frame, and listens to every other (`src/follow/heard.rs`). It is written by hand. `python3 tools/roblox-tells.py` sets every property on a real server in a few seconds, and names each quiet one the list lacks.
+
 `rollouts.txt` comes from the same dump: every switch for a change Roblox rolls out, a service's property of type `Enum.RolloutState` that a place file holds, whether or not a script may read it. `rivet test --roblox --next` turns on each one the test place leaves at `Default` (`src/next.rs`).
 
 ## What it keeps, and how it types

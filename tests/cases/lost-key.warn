@@ -1,0 +1,28 @@
+lost-key.rivet:14:7: warning: a map finds a key only by the very one that was put in, and each `(int, int)` is a new one, so this is not found again
+  14 | times[(1, 2)] += 1
+     |       ^^^^^^
+    help: a `value struct` is found by its values: `value struct Cell { x: int, y: int }`, and `[Cell: ...]`
+lost-key.rivet:18:13: warning: a map finds a key only by the very one that was put in, and each `(int, int)` is a new one, so this is not found again
+  18 | board.taken[(3, 4)] = "Ana"
+     |             ^^^^^^
+    help: a `value struct` is found by its values: `value struct Cell { x: int, y: int }`, and `[Cell: ...]`
+lost-key.rivet:21:10: warning: a set finds a value only by the very one that was put in, and each `(int, int)` is a new one, so this is not found again
+  21 | been.add((1, 2))
+     |          ^^^^^^
+    help: a `value struct` is found by its values: `value struct Cell { x: int, y: int }`, and `Set[Cell]`
+lost-key.rivet:32:7: warning: this is a new `Spot`, and a map finds a key only by the very one that was put in, so there is never an entry
+  32 | spots[Spot(x: 1, z: 2)] += 1
+     |       ^^^^^^^^^^^^^^^^
+    help: make `Spot` a `value struct`, which a map finds by its values
+lost-key.rivet:36:6: warning: this is a new list, and a map finds a key only by the very one that was put in, so there is never an entry
+  36 | rows[[1, 2]] += 1
+     |      ^^^^^^
+    help: a `value struct` is found by its values: `value struct Cell { x: int, y: int }`
+lost-key.rivet:40:8: warning: this is a new case, and a map finds a key only by the very one that was put in, so there is never an entry
+  40 | shapes[Shape.Circle(radius: 1)] += 1
+     |        ^^^^^^^^^^^^^^^^^^^^^^^
+    help: a case that holds values is found only as the one it is: make the key what tells them apart, such as a number or a `value struct`
+lost-key.rivet:43:21: warning: a list finds a tuple only by the very one that was put in, so this is not found
+  43 | print(path.contains((1, 2)))
+     |                     ^^^^^^
+    help: ask for what it holds: `list.any(|(x, y)| x == 1 and y == 2)`, or make it a `value struct`

@@ -114,7 +114,7 @@ pub fn think(tick: int) {
     for foe in foes {
         let near = foe.man.near
 
-        if near.doing is not .Fallen {
+        if near.doing != .Fallen {
             want(foe, tick)
         } else if near.since.age() > LIES_FOR {
             remove(foe)
@@ -145,8 +145,9 @@ fn line_up() {
 }
 
 fn plan(foe: Foe, to: Plan, tick: int, least: number = 0, most: number = 0) {
-    if foe.plan is .Strike {
-        give_back(foe.man)
+    match foe.plan {
+        Strike(_, _) => give_back(foe.man)
+        _ => {}
     }
 
     foe.plan = to
@@ -164,7 +165,7 @@ fn call(foe: Foe, tick: int) {
     let player = arena.at.thing(foe.mind.of ?? return) ?? return
 
     for other in foes {
-        if other.mind.of == nil and other.man.near.doing is not .Fallen and (other.man.near.at - foe.man.near.at).Magnitude < CALLS {
+        if other.mind.of == nil and other.man.near.doing != .Fallen and (other.man.near.at - foe.man.near.at).Magnitude < CALLS {
             learn(other.mind, player, tick)
             plan(other, .Notice, tick, 0.2, 0.6)
         }
@@ -196,19 +197,20 @@ fn want(foe: Foe, tick: int) {
 
     let player = arena.at.thing(mind.of ?? 0)
 
-    if player == nil or player.near.doing is .Fallen {
+    if player == nil or player?.near.doing == .Fallen {
         mind.of = nil
         idle(foe, tick)
         return
     }
 
+    let player = player ?? return
     let way = player.near.at - man.near.at
     let far = way.Magnitude
     let reach = kind.arm + kind.blade
     hands.yaw = yaw_to(way)
 
     -- Struck too often, it strikes back at once, whoever's turn it is.
-    if man.near.flinched >= kind.patience and man.near.doing is .Ready {
+    if man.near.flinched >= kind.patience and man.near.doing == .Ready {
         plan(foe, .Strike(2, false), tick, 1, 1)
     }
 

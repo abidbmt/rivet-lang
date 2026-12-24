@@ -142,8 +142,10 @@ pub struct Trooper {
     task: Task = .Rest
     life: Life
 
-    -- What the evening last heard of the life: fit, wounded, dying, captured or dead.
+    -- What the evening last heard of the life: fit, wounded, dying, captured or dead. And whether it is a player's that
+    -- ended, which nobody is told of yet.
     word: string = "fit"
+    unsure: bool = false
 
     -- Whom a program goes to, and whom somebody is helping since when, standing where.
     goes_to: int = 0
@@ -376,7 +378,7 @@ pub struct Evening {
             player: player,
             paper: Paper(name: name, squad: squad, role: role),
             at: at,
-            life: life ?? Life(id: "{id}", name: name, squad: squad_name(squad)),
+            life: life ?? Life(id: "{id}", name: name),
         )
 
         man.word = man.life.hold.word()
@@ -389,7 +391,7 @@ pub struct Evening {
         for _ in 1..40 {
             let name = "{FIRST[self.luck.NextInteger(1, FIRST.len())]} {LAST[self.luck.NextInteger(1, LAST.len())]}"
 
-            if not self.men.any(|man| man.name == name) {
+            if self.men.find(|man| man.name == name) == nil {
                 return name
             }
         }
@@ -403,7 +405,7 @@ pub struct Evening {
             return (.Officer, 0)
         }
 
-        if not self.men.any(|man| man.role == .Doctor) {
+        if self.men.find(|man| man.role == .Doctor) == nil {
             return (.Doctor, 0)
         }
 
@@ -417,9 +419,9 @@ pub struct Evening {
 
         let men = self.of_squad(best)
 
-        if not men.any(|man| man.role == .Leader) {
+        if men.find(|man| man.role == .Leader) == nil {
             (.Leader, best)
-        } else if not men.any(|man| man.role == .Medic) {
+        } else if men.find(|man| man.role == .Medic) == nil {
             (.Medic, best)
         } else {
             (.Rifleman, best)

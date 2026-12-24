@@ -65,7 +65,7 @@ test("a shot's damage: more to the head, less far off, never under three tenths"
 
 test("the mission waits for its player, then counts down from three") {
     await join("Ana")
-    expect(stage is .Ready)
+    expect(stage == .Ready)
     await task.wait(5.5)
 
     expect(match stage {

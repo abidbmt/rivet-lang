@@ -54,7 +54,7 @@ client {
             AnchorPoint: Vector2(0.5, 0),
             Position: UDim2(0.5, 0, 0, 10),
             Size: UDim2(0, 440, 0, 36),
-            BackgroundColor3: if alarm is .Quiet { PANEL } else { ALERT },
+            BackgroundColor3: if alarm == .Quiet { PANEL } else { ALERT },
             BackgroundTransparency: 0.2,
             TextColor3: LIGHT,
             TextScaled: true,

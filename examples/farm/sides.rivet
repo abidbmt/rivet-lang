@@ -16,7 +16,7 @@ fn of_side(side: Side) -> [Soldier] {
 fn home(side: Side) -> Vector3 {
     let z = if side == .South { SOUTH } else { NORTH }
     let taken = of_side(side).map(|man| man.kept().home.X)
-    let x = ALONG.find(|x| not taken.any(|other| math.abs(other - x * METRE) < 0.1)) ?? 0
+    let x = ALONG.find(|x| taken.find(|other| math.abs(other - x * METRE) < 0.1) == nil) ?? 0
     Vector3(x, 0, z) * METRE
 }
 
@@ -37,7 +37,7 @@ pub fn fill() {
 
 -- A player takes a place on the side with fewer players.
 pub fn enlist(man: Soldier) {
-    let players = |side: Side| of_side(side).count(|other| other.player != nil and other.id != man.id)
+    let players = |side: Side| of_side(side).filter(|other| other.player != nil and other.id != man.id).len()
     let side: Side = if players(.North) < players(.South) { .North } else { .South }
     man.near.side = side
     man.kept().home = home(side)

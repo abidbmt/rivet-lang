@@ -81,7 +81,7 @@ every(1) {
 every(WAVE_SECONDS) {
     spawn_wave()
 
-    if result is not .Going {
+    if result != .Going {
         await task.wait(20)
         clear_bases()
         park_trucks()

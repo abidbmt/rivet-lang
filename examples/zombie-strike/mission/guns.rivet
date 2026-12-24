@@ -345,7 +345,7 @@ client fn aim_assist(toward: CFrame, range: number) -> BasePart? {
 
         let seen = ray(toward.Position, zombie.HumanoidRootPart.Position, except: [folder])
 
-        if distance < best_distance and (seen == nil or seen.part.IsDescendantOf(zombie)) {
+        if distance < best_distance and (seen == nil or (seen?.part.IsDescendantOf(zombie) ?? false)) {
             best = zombie
             best_distance = distance
         }

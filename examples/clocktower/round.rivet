@@ -12,7 +12,10 @@ pub enum Round {
 pub synced var round = Round.Waiting
 
 pub fn climbing() -> bool {
-    round is .Climbing
+    match round {
+        Climbing(_) => true
+        _ => false
+    }
 }
 
 -- Back to the foot of the tower, facing the stair.

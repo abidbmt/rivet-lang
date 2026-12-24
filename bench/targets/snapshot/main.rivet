@@ -23,8 +23,8 @@ enum Spell {
     Heal
 }
 
-let states = State.cases
-client let spells = Spell.cases
+let states = [State.Idle, State.Running, State.Attacking, State.Dead]
+client let spells = [Spell.Fire, Spell.Ice, Spell.Heal]
 let world: [Snap] = []
 
 fn tick(s: int) {

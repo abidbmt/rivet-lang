@@ -93,7 +93,9 @@ pub struct Near {
 }
 
 pub struct Own {
+    @sent(nearest: 0.01)
     tired: number = 0
+
     rifle: Rifle = Rifle()
 }
 
@@ -200,7 +202,7 @@ A hit here is a fall. A game with wounds writes them in the `Body` arm.
 
 ```rivet
 -- arena.rivet
-use rivet.act.{Packet, Rules, host, screen_of}
+use rivet.act.{Rules, host, screen_of}
 use rivet.bullet.{Round, shot}
 use rivet.rifle.{handle}
 use rivet.walk.{lie, walk}
@@ -245,7 +247,6 @@ fn rules() -> Rules[Near, Own, Kept, Hands, Sound] {
         hands: Hands(),
         step: step,
         place: |man| CFrame(man.near.body.at),
-        close: |mine, told| mine.doing == told.doing and mine.body.same(told.body),
     )
 }
 
@@ -258,16 +259,12 @@ pub client let screen = screen_of(rules(), Players.LocalPlayer!, |sound| {
     }
 })
 
-client remote fn show(packet: Packet[Near, Own, Sound]) {
-    screen.hear(packet)
-}
-
-pub let arena = host(rules(), |player, packet| show(player, packet))
+pub let arena = host(rules())
 ```
 
 Four lines do the work: `walk` for the legs, `lie` when they do nothing, `tired`, and `handle` for the rifle. `handle` says what the rifle did, and you say what comes of it: here a sound for everybody, and on the server a bullet.
 
-`close` says when the player's machine guessed well enough. Whatever it leaves out is never put right.
+How fine a body and a rifle are sent stands at their own fields, in `rivet.walk` and `rivet.rifle`. A field of yours says it the same way: `@sent(nearest: 0.01)` before `tired`. What the player's machine worked out is right as long as it is within four such steps of what the server has.
 
 ## The keys
 

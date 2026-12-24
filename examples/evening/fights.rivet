@@ -42,8 +42,8 @@ struct Count {
 }
 
 fn count(evening: Evening, side: Side) -> Count {
-    let of = |word: string| evening.men.count(|man| man.side == side and man.squad != 0 and man.word == word)
-    Count(dead: evening.graves.count(|grave| grave.side == side), down: of("dying"), hurt: of("wounded"), up: of("fit") + of("wounded"))
+    let of = |word: string| evening.men.filter(|man| man.side == side and man.squad != 0 and man.word == word).len()
+    Count(dead: evening.graves.filter(|grave| grave.side == side).len(), down: of("dying"), hurt: of("wounded"), up: of("fit") + of("wounded"))
 }
 
 test("thirty-six go at twelve in the ford, from cover to cover") {
@@ -90,7 +90,7 @@ test("their men are there before anybody can see them, places change hands, and 
             }
         }
 
-        most = math.max(most, evening.owned.count(|owned| owned.side == .South))
+        most = math.max(most, evening.owned.filter(|owned| owned.side == .South).len())
 
         if most >= 2 and fast.plan.returns > 0 {
             break

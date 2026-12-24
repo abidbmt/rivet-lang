@@ -25,7 +25,7 @@ pub fn pressed(evening: Evening, man: Trooper) -> bool {
 }
 
 pub fn contact(evening: Evening, men: [Trooper]) -> bool {
-    men.any(|man| pressed(evening, man))
+    men.find(|man| pressed(evening, man)) != nil
 }
 
 fn post_of(man: Trooper) -> Vector3 {
@@ -63,7 +63,7 @@ fn cover_for(evening: Evening, ways: Ways, man: Trooper, about: Vector3, within:
     for fit in fits {
         let spot = fit.spot
 
-        if evening.men.any(|other| other.id != man.id and other.side == man.side and (post_of(other) - spot.at).Magnitude < APART) {
+        if evening.men.find(|other| other.id != man.id and other.side == man.side and (post_of(other) - spot.at).Magnitude < APART) != nil {
             continue
         }
 
@@ -190,7 +190,7 @@ pub fn bounds(evening: Evening, ways: Ways, squad: Squad, men: [Trooper], goal: 
 
 -- Whether so few are left, against so many, that they had better go.
 pub fn too_few(evening: Evening, men: [Trooper], side: Side, at: Vector3, share: number) -> bool {
-    let up = men.count(|man| man.up())
-    let theirs = evening.men.count(|man| man.side != side and man.up() and (man.at - at).Magnitude < 130 * METRE)
+    let up = men.filter(|man| man.up()).len()
+    let theirs = evening.men.filter(|man| man.side != side and man.up() and (man.at - at).Magnitude < 130 * METRE).len()
     up <= share or theirs > up * 3
 }

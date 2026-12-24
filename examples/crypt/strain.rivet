@@ -35,7 +35,7 @@ pub fn feel() {
         var close = 0
 
         for other in arena.at.things() {
-            if other.near.side != 1 and other.near.doing is not .Fallen and (other.near.at - man.near.at).Magnitude < 4 * METRE {
+            if other.near.side != 1 and other.near.doing != .Fallen and (other.near.at - man.near.at).Magnitude < 4 * METRE {
                 close += 1
             }
         }

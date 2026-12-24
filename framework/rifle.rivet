@@ -159,31 +159,55 @@ pub struct Arms {
     }
 }
 
--- How the gun lies in the hands. A turn is (up, left, roll left) in degrees.
+-- How the gun lies in the hands. A turn is (up, left, roll left) in degrees. Both sides work the springs out,
+-- and what was apart comes together by itself, so nobody is told of them.
 pub struct Hold {
     -- X on the sight, Y lowered to run or climb, each 0 to 1; Z the degrees a wall ahead pushes it down.
     -- It follows `raise`, so that the arms never start all at once.
+    @sent(never)
     carry: Spring = Spring()
+
+    @sent(never)
     raise: Spring = Spring()
+
+    @sent(never)
     lag: Spring = Spring()
+
+    @sent(never)
     lean: Spring = Spring()
+
+    @sent(never)
     jar: Spring = Spring()
+
+    @sent(never)
     kick: Spring = Spring()
 
     -- What the shots did to the view: what comes back, and what stays, as (left, up).
+    @sent(never)
     climb: Spring = Spring()
+
+    @sent(nearest: 0.005)
     rest: Vector3 = Vector3.zero
 
     -- Where the hands looked in the last step, (yaw, pitch) in degrees, and how fast they turned.
+    @sent(never)
     looked: Vector3? = nil
+
+    @sent(never)
     turning: Vector3 = Vector3.zero
 
     -- How far on the breath and the arms are in their slow waves.
+    @sent(nearest: 0.002)
     breath: number = 0
+
+    @sent(nearest: 0.002)
     drift: number = 0
 
     -- Each from 0 to 1: how still the held breath made it, and the air left.
+    @sent(never)
     still: number = 0
+
+    @sent(nearest: 0.01)
     air: number = 1
 }
 

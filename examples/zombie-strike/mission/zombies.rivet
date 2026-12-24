@@ -136,7 +136,7 @@ pub fn wander(walker: Walker) {
     let humanoid = walker.body.Humanoid
 
     -- A zombie is made wandering; one that gave up a hunt starts again.
-    if walker.mind is not .Wander {
+    if walker.mind != .Wander {
         walker.mind = .Wander
     }
 
@@ -184,7 +184,7 @@ fn look(walker: Walker) {
 -- A zombie goes after someone: at its own speed, after its reaction time, walking to them each
 -- time it gets where they were, and swinging whenever they are in reach.
 pub fn hunt(walker: Walker, forced: Player?) {
-    if walker.mind is .Dead {
+    if walker.mind == .Dead {
         return
     }
 
@@ -195,7 +195,7 @@ pub fn hunt(walker: Walker, forced: Player?) {
         return
     }
 
-    let focus = picked
+    let focus = picked!
 
     let humanoid = walker.body.Humanoid
     walker.mind = .Hunt(focus)
@@ -257,7 +257,7 @@ fn attack(walker: Walker) {
 fn swing(walker: Walker) {
     await task.wait(SWING_TIME)
 
-    if walker.mind is .Dead {
+    if walker.mind == .Dead {
         return
     }
 
@@ -283,7 +283,7 @@ fn explode(walker: Walker) {
 
     await task.wait(stat(.Bomber, .Delay) ?? 1)
 
-    if walker.mind is .Dead {
+    if walker.mind == .Dead {
         return
     }
 
@@ -409,7 +409,7 @@ fn jump_now_and_then(walker: Walker) {
 
 -- A zombie shot by a player: hurt, and after them if it was only wandering.
 pub fn hurt_zombie(walker: Walker, damage: number, by: Player?) {
-    if walker.mind is .Dead {
+    if walker.mind == .Dead {
         return
     }
 
@@ -421,7 +421,7 @@ pub fn hurt_zombie(walker: Walker, damage: number, by: Player?) {
 
     walker.body.Humanoid.TakeDamage(taken)
 
-    if walker.mind is .Wander {
+    if walker.mind == .Wander {
         walker.attacker = by
         hunt(walker, by)
     }
@@ -432,7 +432,7 @@ pub fn walker_of(body: Instance) -> Walker? {
 }
 
 pub fn die(walker: Walker) {
-    if walker.mind is .Dead {
+    if walker.mind == .Dead {
         return
     }
 

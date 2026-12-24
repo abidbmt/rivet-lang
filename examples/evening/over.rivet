@@ -20,7 +20,7 @@ pub fn how_it_ended(evening: Evening) -> string? {
         return "The camp is lost."
     }
 
-    if not evening.owned.any(|owned| owned.side == .North) {
+    if evening.owned.find(|owned| owned.side == .North) == nil {
         return "The valley is ours."
     }
 

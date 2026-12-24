@@ -33,7 +33,7 @@ pub client fn draw_view(dt: number) {
     }
 
     let way = gaze.frame()
-    let fallen = if man.near.doing is .Fallen { eased(man.near.since.age() / 0.6) } else { 0 }
+    let fallen = if man.near.doing == .Fallen { eased(man.near.since.age() / 0.6) } else { 0 }
     let over = (screen.place(man) ?? return).Position + Vector3(0, OVER * (1 - 0.6 * fallen), 0)
 
     -- First beside the head, as far as the wall there lets it, and from there back.

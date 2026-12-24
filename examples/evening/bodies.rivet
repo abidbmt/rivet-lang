@@ -71,7 +71,7 @@ pub fn posture(who: Trooper) {
     near.medic = who.role == .Medic or who.role == .Doctor
 
     match near.doing {
-        Walking | Climbing(_, _, _) if to is .Walking => return
+        Walking | Climbing(_, _, _) if to == .Walking => return
         Riding(_) | Carried(_) => {
             near.at = who.at
             near.velocity = Vector3.zero
@@ -281,7 +281,7 @@ fn walk_on(body: Walker, run: bool, tick: int) -> bool {
     let leg = body.legs[body.leg]
     let off = Vector3(leg.at.X - near.at.X, 0, leg.at.Z - near.at.Z)
 
-    if off.Magnitude < 0.45 * METRE and near.doing is .Walking {
+    if off.Magnitude < 0.45 * METRE and near.doing == .Walking {
         body.leg += 1
         return body.leg > body.legs.len()
     }

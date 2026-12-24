@@ -37,7 +37,7 @@ pub fn carers_think(evening: Evening) {
 
 -- Somebody comes: a medic, or else a mate for whom can't walk.
 fn call(evening: Evening, man: Trooper) {
-    if evening.men.any(|other| other.goes_to == man.id or other.helps == man.id) {
+    if evening.men.find(|other| other.goes_to == man.id or other.helps == man.id) != nil {
         return
     }
 
@@ -251,9 +251,9 @@ fn at_front(evening: Evening, waiting: bool) {
         return
     }
 
-    let hurt = riders(evening).any(|man| man.down())
+    let hurt = riders(evening).find(|man| man.down()) != nil
 
-    if evening.clock - since > numbers.driving.turns_in and (hurt or waiting) {
+    if evening.clock - since! > numbers.driving.turns_in and (hurt or waiting) {
         truck.drive(.Camp, evening.clock)
     }
 }

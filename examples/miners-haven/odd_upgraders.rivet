@@ -2185,7 +2185,7 @@ fn strike(ore: Ore, item: Item, low: int, high: int, shine: number) -> bool {
         return true
     }
 
-    let struck = bolts
+    let struck = bolts!
     struck.Value += 1
 
     if math.random(1, math.floor(struck.Value) + 2) > 4 {

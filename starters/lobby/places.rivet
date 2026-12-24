@@ -29,9 +29,13 @@ pub fn send(players: [Player], to: Place) {
         return
     }
 
-    if let Err(message) = catch await TeleportService.TeleportAsync(id, players) {
-        for player in players {
-            tell(player, "Couldn't travel: {message}")
+    match catch await TeleportService.TeleportAsync(id, players) {
+        Ok(_) => {}
+
+        Err(message) => {
+            for player in players {
+                tell(player, "Couldn't travel: {message}")
+            }
         }
     }
 }

@@ -66,6 +66,10 @@ pub struct Window {
             keys.Enabled = false
         }
 
+        if let screen = self.screen {
+            screen.Enabled = true
+        }
+
         focus()
     }
 
@@ -81,6 +85,10 @@ pub struct Window {
 
         if let keys = self.keys {
             keys.Enabled = true
+        }
+
+        if let screen = self.screen {
+            screen.Enabled = false
         }
 
         GuiService.SelectedObject = nil
@@ -165,7 +173,26 @@ pub client fn window(name: string, of: Window) -> ScreenGui {
     on screen.GetPropertyChangedSignal("Enabled") {
         if screen.Enabled {
             rise(screen)
+            focus()
         }
+    }
+
+    on GuiService.GetPropertyChangedSignal("SelectedObject") until screen {
+        focus()
+    }
+
+    -- Roblox leaves a button that is destroyed picked, and says nothing. A frame later what is made in its place stands.
+    on screen.DescendantRemoving |gone| {
+        if let picked = GuiService.SelectedObject {
+            if gone == picked {
+                await task.wait()
+                focus()
+            }
+        }
+    }
+
+    on UserInputService.GetPropertyChangedSignal("PreferredInput") until screen {
+        focus()
     }
 
     screen
@@ -176,14 +203,6 @@ client {
         on camera.GetPropertyChangedSignal("ViewportSize") {
             seen = camera.ViewportSize
         }
-    }
-
-    on GuiService.GetPropertyChangedSignal("SelectedObject") {
-        focus()
-    }
-
-    on UserInputService.GetPropertyChangedSignal("PreferredInput") {
-        focus()
     }
 
     on RivetWindowKeys.back.Pressed {

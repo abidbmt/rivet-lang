@@ -70,7 +70,7 @@ on Net.chop.Pressed |player| {
     let body = player.Character ?? return
     let life = player.life() ?? return
 
-    if round.stage is not .Chopping or cutter.carrying != nil or not ready(cutter.swung, os.clock()) {
+    if round.stage != .Chopping or cutter.carrying != nil or not ready(cutter.swung, os.clock()) {
         return
     }
 
@@ -127,7 +127,7 @@ fn put_down(player: Player, cutter: Cutter, body: Character, log: Log) {
     let at = body.HumanoidRootPart.Position
     let away = Vector3(at.X - MILL_AT.X, 0, at.Z - MILL_AT.Z).Magnitude
 
-    if away > MILL_REACH or round.stage is not .Chopping {
+    if away > MILL_REACH or round.stage != .Chopping {
         let spot = body.HumanoidRootPart.CFrame * CFrame(0, 0, -3)
         cutter.carrying?.end()
         log.CFrame = CFrame(spot.Position.X, log.Size.Y / 2, spot.Position.Z) * CFrame.Angles(0, math.rad(90), 0)
@@ -151,7 +151,7 @@ on Net.lift.Pressed |player| {
 
     if let log = cutter.log {
         put_down(player, cutter, body, log)
-    } else if round.stage is .Chopping {
+    } else if round.stage == .Chopping {
         let log = nearest_log(body.HumanoidRootPart.Position, REACH) ?? return
         lift(cutter, body, life, log)
     }
@@ -230,7 +230,7 @@ test("three swings fell a small tree, each a chop, a swish and a thunk") {
     expect(tree.hits == 1)
     await task.wait(SWING)
     press(ana, .ButtonR2)
-    expect(body.GetChildren().count(|c| c.Name == "swish") == 2)
+    expect(body.GetChildren().filter(|c| c.Name == "swish").len() == 2)
     await task.wait(SWING)
     press(ana, "Chop")
     await task.wait(BITE + 0.05)
@@ -329,7 +329,7 @@ test("the round ends with the best sawyer, and puts down every log") {
     press(bo, .E)
     expect(not Heavy.animates(bo.Character!))
     await task.wait(REST + 1)
-    expect(round.stage is .Chopping)
+    expect(round.stage == .Chopping)
     expect(score_of("Ana") == 0)
     expect(log.Parent == nil)
 }

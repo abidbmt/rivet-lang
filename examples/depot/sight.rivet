@@ -1,5 +1,6 @@
 use ground.{CELL}
 use map.{ACROSS}
+use sides.{Side, Both}
 use units.{Unit, add_unit, remove_unit}
 
 -- What each side sees. The map is cut into tiles, and each unit lights those round it: a tile counts how
@@ -43,14 +44,14 @@ fn all_edges() -> [[Vector3]] {
 let EDGES = all_edges()
 
 -- Each side's tiles, with how many light each.
-let lit = [buffer.create(TILES * TILES * 2), buffer.create(TILES * TILES * 2)]
+let lit = Both(west: buffer.create(TILES * TILES * 2), east: buffer.create(TILES * TILES * 2))
 
 pub fn tile_of(at: Vector3) -> int {
     math.floor(at.Z / TILE) * TILES + math.floor(at.X / TILE)
 }
 
-fn light(side: int, tile: int, steps: [Vector3], by: int) {
-    let tiles = lit[side]
+fn light(side: Side, tile: int, steps: [Vector3], by: int) {
+    let tiles = lit.of(side)
     let x = tile % TILES
     let z = tile // TILES
 
@@ -65,8 +66,8 @@ fn light(side: int, tile: int, steps: [Vector3], by: int) {
     }
 }
 
-pub fn sees(side: int, at: Vector3) -> bool {
-    buffer.readu16(lit[side], tile_of(at) * 2) > 0
+pub fn sees(side: Side, at: Vector3) -> bool {
+    buffer.readu16(lit.of(side), tile_of(at) * 2) > 0
 }
 
 -- Moves everybody's light to where they stand now.
@@ -103,23 +104,22 @@ pub fn put_out(unit: Unit) {
 }
 
 pub fn forget_all() {
-    for tiles in lit {
-        buffer.fill(tiles, 0, 0)
-    }
+    buffer.fill(lit.west, 0, 0)
+    buffer.fill(lit.east, 0, 0)
 }
 
 test("light that goes along with a unit is the same as light put there", empty: true) {
-    let unit = add_unit(1, .Rifleman, Vector3(200, 0, 200))
+    let unit = add_unit(.West, .Rifleman, Vector3(200, 0, 200))
     look_round()
 
     for step in [Vector3(16, 0, 0), Vector3(16, 0, 16), Vector3(0, 0, -16), Vector3(-160, 0, 16), Vector3(-16, 0, -16)] {
         unit.at += step
         look_round()
-        let other = add_unit(2, .Rifleman, unit.at)
+        let other = add_unit(.East, .Rifleman, unit.at)
         look_round()
 
         for tile in 0..TILES * TILES - 1 {
-            expect(buffer.readu16(lit[1], tile * 2) == buffer.readu16(lit[2], tile * 2))
+            expect(buffer.readu16(lit.west, tile * 2) == buffer.readu16(lit.east, tile * 2))
         }
 
         put_out(other)

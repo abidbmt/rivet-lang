@@ -39,8 +39,12 @@ let SLOW_LESS = 3
 -- newest first, one where nothing broke. `put` is the one of them in which it was put elsewhere, and
 -- `more` whether it goes on by messages that may be lost.
 pub struct RivetMoves {
+    @sent(nearest: 1 / 16)
     speeds: [Vector3] = []
+
+    @sent(nearest: 1 / 64)
     turns: [Vector3] = []
+
     put: int = 0
     more: bool = false
 }

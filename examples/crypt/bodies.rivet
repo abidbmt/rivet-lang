@@ -125,9 +125,12 @@ client fn draw(man: Fighter, near: Near, place: CFrame, dt: number) {
     let jolt = ahead * (-0.16 * one * flinch(man.id))
     var bent = ahead * (0.04 * one) + toward_sword + jolt
 
-    if let Stagger(seconds, open) = near.doing {
-        let deep = eased(age / 0.1) * (1 - eased((age - seconds + 0.25) / 0.25))
-        bent += ahead * (deep * one * if open { 0.3 } else { -0.2 }) - up * (deep * one * if open { 0.22 } else { 0.05 })
+    match near.doing {
+        Stagger(seconds, open) => {
+            let deep = eased(age / 0.1) * (1 - eased((age - seconds + 0.25) / 0.25))
+            bent += ahead * (deep * one * if open { 0.3 } else { -0.2 }) - up * (deep * one * if open { 0.22 } else { 0.05 })
+        }
+        _ => {}
     }
 
     let hips = at + up * (0.92 * one)
@@ -158,7 +161,7 @@ client fn draw(man: Fighter, near: Near, place: CFrame, dt: number) {
     lay(parts[LEG], hips + right * (0.11 * one), foot(1, phase))
     lay(parts[OTHER_LEG], hips - right * (0.11 * one), foot(-1, phase + math.pi))
     lay(parts[SWORD], sword.hand, sword.tip)
-    parts[SHIELD].CFrame = CFrame.lookAt(shield, shield + ahead - right * if near.doing is .Guard { 0 } else { 0.8 })
+    parts[SHIELD].CFrame = CFrame.lookAt(shield, shield + ahead - right * if near.doing == .Guard { 0 } else { 0.8 })
     parts[SHIELD].Transparency = if kind.shield > 0 { 0 } else { 1 }
 
     let cutting = match near.doing {
@@ -180,7 +183,7 @@ client fn draw(man: Fighter, near: Near, place: CFrame, dt: number) {
     parts[CHEST].Color = Color3.fromRGB(grey, grey, grey)
     parts[HEAD].Color = parts[CHEST].Color
 
-    if near.doing is .Fallen {
+    if near.doing == .Fallen {
         lay_down(body, at, ahead, age)
     }
 }

@@ -488,14 +488,19 @@ test("every place can be walked to from the camp, and every spot in it") {
     let camp = Place.Camp.at()
 
     for (i, spot) in ways.spots.enumerate() {
+        -- Hundreds of long walks: Roblox stops a script that goes on for so long without a pause.
+        if i % 900 == 0 {
+            await task.wait()
+        }
+
         if i % 45 == 0 and ways.walk(camp, spot.at).len() == 0 {
             lost += 1
             print("cut off: {spot.at / METRE}")
         }
     }
 
-    let covers = ways.spots.count(|spot| spot.cover != nil)
-    let upstairs = ways.spots.count(|spot| spot.at.Y > 1)
+    let covers = ways.spots.filter(|spot| spot.cover != nil).len()
+    let upstairs = ways.spots.filter(|spot| spot.at.Y > 1).len()
     print("{field.boxes.len()} boxes; {ways.spots.len()} spots, {covers} with cover, {upstairs} upstairs")
     expect(lost <= 1)
 

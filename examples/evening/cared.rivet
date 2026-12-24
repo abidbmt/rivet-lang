@@ -40,9 +40,12 @@ fn go_on(evening: Evening, seconds: number) {
 
         for man in evening.men {
             if man.up() {
-                if let Go(to, run) = man.task {
-                    let off = to - man.at
-                    man.at += if off.Magnitude < 1 { off } else { off.Unit * math.min(off.Magnitude, if run { 2.7 } else { 1.4 } * METRE) }
+                match man.task {
+                    Go(to, run) => {
+                        let off = to - man.at
+                        man.at += if off.Magnitude < 1 { off } else { off.Unit * math.min(off.Magnitude, if run { 2.7 } else { 1.4 } * METRE) }
+                    }
+                    _ => {}
                 }
             }
 
@@ -83,7 +86,7 @@ test("the medic brings one back from death, and one nobody reaches dies for good
     go_on(evening, BLEEDING + 2)
     expect(mate.word == "dying")
     go_on(evening, DYING * 2 + 20)
-    expect(not evening.men.any(|man| man.name == name))
+    expect(evening.men.find(|man| man.name == name) == nil)
     expect(evening.graves.len() == 1)
     expect(evening.graves[1].cause == "a shot in the chest")
 }
@@ -98,7 +101,7 @@ test("the next in line leads at once, and knows no order until he asks") {
     expect(leader.role == .Rifleman)
     expect(next.paper.orders.len() == 0)
     go_on(evening, 7)
-    expect(evening.officer()!.paper.reports.any(|report| report.word == .Orders))
+    expect(evening.officer()!.paper.reports.find(|report| report.word == .Orders) != nil)
     expect(evening.graves.len() == 1)
 
     -- Without an officer, a leader becomes one.

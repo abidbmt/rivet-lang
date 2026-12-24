@@ -857,7 +857,7 @@ every(SPAWN_TURN) {
             crowd *= 1.5
         }
 
-        let living = brains.count(|brain| brain.region == region)
+        let living = brains.filter(|brain| brain.region == region).len()
 
         if living < math.ceil(region.count * crowd) {
             spawn_foe(region)

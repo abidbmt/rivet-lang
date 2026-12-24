@@ -276,7 +276,7 @@ test("a flight goes parked, taxiing, flying, landing and taxiing again") {
     }
 
     expect(moments.join(", ") == "took off, landed at 3, stopped")
-    expect(watch.phase is .Parked)
+    expect(watch.phase == .Parked)
 }
 
 test("a bounce counts against the landing") {

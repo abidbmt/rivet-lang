@@ -57,7 +57,7 @@ fn count(m: Match, side: int) -> Count {
         } else {
             seen.army.push(unit)
 
-            if unit.task is .Idle {
+            if unit.task == .Idle {
                 seen.idle_army.push(unit)
             }
         }
@@ -180,7 +180,7 @@ pub fn think(m: Match, log: Log, mind: Mind) {
     }
 
     -- A house before it runs out of room.
-    let builder = seen.idle_workers.first() ?? seen.workers.find(|u| u.carry == 0 and u.task is not .Idle) ?? seen.workers.first()
+    let builder = seen.idle_workers.find(|_| true) ?? seen.workers.find(|u| u.carry == 0 and u.task != .Idle) ?? seen.workers.find(|_| true)
 
     if let worker = builder {
         let houses_needed = side.room - side.pop <= 4 and side.room < POP_MOST

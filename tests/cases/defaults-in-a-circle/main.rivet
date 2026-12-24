@@ -1,0 +1,6 @@
+-- a.rivet and b.rivet use each other, and `Outer` in b holds an `Inner` of a.
+use a.{twice}
+use b.{Outer}
+
+let numbers = Outer()
+print("{twice(numbers)}")

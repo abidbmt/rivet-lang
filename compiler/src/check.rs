@@ -88,6 +88,7 @@ pub fn check_names(
         pkg_uses: vec![HashSet::new(); modules],
         game_names: HashMap::new(),
         in_defaults: false,
+        unmade: HashSet::new(),
         spread_taken: HashSet::new(),
         passing: None,
         callers_lives: HashSet::new(),
@@ -652,6 +653,8 @@ struct Checker<'a> {
     game_names: HashMap<String, usize>,
     /// Checking a struct's field defaults, which come before any `let`.
     in_defaults: bool,
+    /// The fields whose defaults aren't checked yet (`field_defaults`).
+    unmade: HashSet<(StructId, String)>,
     /// Each `list...` a call took as the values of a `T...` parameter.
     spread_taken: HashSet<ExprId>,
     /// What a call's line gives it besides its values, `until x` and the
@@ -922,6 +925,16 @@ fn declared_name(decl: &DeclKind, tree: &Tree) -> Option<(String, Span)> {
         },
         _ => None,
     }
+}
+
+/// A struct's field, with the default it is written with, if any.
+struct FieldDefault<'a> {
+    of: StructId,
+    field: usize,
+    name: &'a tree::Name,
+    attrs: &'a [tree::Attr],
+    value: Option<ExprId>,
+    module: usize,
 }
 
 /// When `use` brings a name in: types first, then functions, then values.
@@ -1332,6 +1345,79 @@ impl<'a> Checker<'a> {
             return name.text.starts_with(char::is_uppercase);
         }
         true
+    }
+
+    /// Every struct's defaults, once all fields have their types. One that
+    /// makes a struct, `inner: Inner = Inner()`, holds that one's defaults
+    /// too, so those come before it, wherever either struct is written.
+    fn field_defaults(&mut self, all: &[FieldDefault]) {
+        let mut of: HashMap<StructId, Vec<usize>> = HashMap::new();
+        for (i, f) in all.iter().enumerate() {
+            of.entry(f.of).or_default().push(i);
+            if f.value.is_some() {
+                self.unmade.insert((f.of, f.name.text.clone()));
+            }
+        }
+        let tree = self.tree;
+        let mut names: Vec<(u32, &str)> = tree
+            .exprs
+            .iter()
+            .filter_map(|e| match &e.kind {
+                ExprKind::Name(n) => Some((e.span.start, n.as_str())),
+                _ => None,
+            })
+            .collect();
+        names.sort_unstable();
+        // The defaults of each struct a default names.
+        let first = |c: &Self, i: usize| -> Vec<usize> {
+            let Some(value) = all[i].value else {
+                return Vec::new();
+            };
+            let span = tree.expr(value).span;
+            let from = names.partition_point(|n| n.0 < span.start);
+            names[from..]
+                .iter()
+                .take_while(|n| n.0 < span.end)
+                .filter_map(|n| match c.top_of(all[i].module).get(n.1) {
+                    Some(Binding::Struct(s)) => of.get(s),
+                    _ => None,
+                })
+                .flatten()
+                .copied()
+                .collect()
+        };
+        let mut begun = vec![false; all.len()];
+        for i in 0..all.len() {
+            let mut work = vec![(i, None)];
+            while let Some((i, before)) = work.pop() {
+                let mut before: Vec<usize> = match before {
+                    Some(b) => b,
+                    None if std::mem::replace(&mut begun[i], true) => continue,
+                    None => first(self, i),
+                };
+                if let Some(b) = before.pop() {
+                    work.push((i, Some(before)));
+                    work.push((b, None));
+                } else {
+                    self.field_default(&all[i]);
+                }
+            }
+        }
+    }
+
+    fn field_default(&mut self, f: &FieldDefault) {
+        self.enter(f.module);
+        let def = &self.p.structs[f.of as usize];
+        let ty = def.fields[f.field].1;
+        let params = def.params.clone();
+        self.type_params = self.named_params(&params);
+        self.in_defaults = true;
+        let d = f.value.map(|d| self.expr_to(d, ty));
+        self.in_defaults = false;
+        self.p.structs[f.of as usize].fields[f.field].2 = d;
+        self.unmade.remove(&(f.of, f.name.text.clone()));
+        self.sent_attr(f.of, f.attrs, ty, d, f.name);
+        self.type_params.clear();
     }
 
     /// Names apart, for the Luau, which is one module, the types several
@@ -2504,8 +2590,9 @@ impl<'a> Checker<'a> {
                 | TExprKind::Sort(o, _)
                 | TExprKind::ListRemove(o, _)
                 | TExprKind::Pop(o)
+                | TExprKind::Remove(o, _)
                 | TExprKind::SetAdd(o, _) => changed.extend(root(*o)),
-                _ => {}
+                _ => changed.extend(crate::effects::changes_given(p, e).and_then(root)),
             }
         }
         let mut blocks: Vec<&Block> = vec![&p.body];
@@ -3248,6 +3335,9 @@ impl<'a> Checker<'a> {
                     if asset {
                         self.moves_named(sid, supers);
                     }
+                    if self.parts[m].name == crate::framework::SENDING {
+                        self.p.sending = Some(sid);
+                    }
                     self.p.types.struct_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
                     self.names.defs.push((name.span, Sym::Struct(sid)));
@@ -3451,6 +3541,8 @@ impl<'a> Checker<'a> {
         let mut saved = Vec::new();
         let mut renamed = Vec::new();
         let mut methods = Vec::new();
+        let mut defaults = Vec::new();
+        let mut tags = Vec::new();
         for (sid, members, span, m) in structs {
             self.enter(m);
             let module = m;
@@ -3506,13 +3598,17 @@ impl<'a> Checker<'a> {
                                 "a list, map, set or struct whose fields change goes in a plain `struct`",
                             ));
                         }
-                        self.in_defaults = true;
-                        let d = default.map(|d| self.expr_to(d, t));
-                        self.in_defaults = false;
-                        fields.push((name.text.clone(), t, d));
+                        defaults.push(FieldDefault {
+                            of: sid,
+                            field: fields.len(),
+                            name,
+                            attrs,
+                            value: *default,
+                            module,
+                        });
+                        fields.push((name.text.clone(), t, None));
                         self.leaderboard_attr(sid, attrs, t, Some(*ty), name);
                         self.again_attr(sid, attrs, t, name);
-                        self.sent_attr(sid, attrs, t, d, name);
                         if let Some(u) = until
                             && self.field_until(sid, name, u)
                         {
@@ -3552,7 +3648,7 @@ impl<'a> Checker<'a> {
                 }
             }
             if let Some(base) = self.p.structs[sid as usize].tag {
-                self.tag_fields(base, &fields, members);
+                tags.push((sid, base, members, m));
             }
             if self.p.structs[sid as usize].saved || self.p.structs[sid as usize].per_player {
                 let spans: Vec<Span> = members
@@ -3569,6 +3665,12 @@ impl<'a> Checker<'a> {
             if self.p.structs[sid as usize].input.is_some() {
                 self.aims_of(sid, span);
             }
+        }
+        self.field_defaults(&defaults);
+        for (sid, base, members, m) in tags {
+            self.enter(m);
+            let fields = self.p.structs[sid as usize].fields.clone();
+            self.tag_fields(base, &fields, members);
         }
         for (sid, kids, m) in kid_types {
             self.enter(m);
@@ -18516,6 +18618,15 @@ impl<'a> Checker<'a> {
             }
             return self.err_expr(span);
         }
+        if self.is_sending(s) && args.is_empty() {
+            let of = hint.and_then(|h| match self.p.types.get(self.p.types.strip_optional(h)) {
+                Ty::Struct(hs, hargs) if *hs == s => Some(hargs[0]),
+                _ => None,
+            });
+            if let Some(of) = of {
+                return self.new_sending(s, of, span);
+            }
+        }
         let mut given: Vec<(String, TExprId)> = Vec::new();
         // A generic struct's types come from where it is made, or from its
         // values: `let e: Event[int] = Event()`, `Box(value: 5)`.
@@ -18612,6 +18723,35 @@ impl<'a> Checker<'a> {
                 self.expect(v, want);
             }
         }
+        // Rivet's own to fill, now that its type is known.
+        for (n, want, d) in &def.fields {
+            if let &Ty::Struct(of, _) = self.p.types.get(*want)
+                && self.is_sending(of)
+                && d.is_none()
+                && !given.iter().any(|(g, _)| g == n)
+            {
+                let known = self.p.types.subst(*want, &found);
+                let made = match self.p.types.get(known) {
+                    Ty::Struct(_, ts) if !told => self.new_sending(of, ts[0], span),
+                    _ => self.err_expr(span),
+                };
+                given.push((n.clone(), made));
+            }
+        }
+        // Its own default, still being checked, makes this one.
+        if !self.unmade.is_empty()
+            && let Some((n, t, _)) = def.fields.iter().find(|(n, _, d)| {
+                d.is_none()
+                    && !given.iter().any(|(g, _)| g == n)
+                    && self.unmade.contains(&(s, n.clone()))
+            })
+        {
+            let msg = format!("making `{}` here makes another, without end", def.name);
+            let t = self.p.types.strip_optional(*t);
+            let help = format!("let one have none: `{n}: {}? = nil`", self.name_of(t));
+            self.diags.push(Diagnostic::new(span, msg).help(help));
+            return self.err_expr(span);
+        }
         let missing: Vec<&str> = def
             .fields
             .iter()
@@ -18648,6 +18788,102 @@ impl<'a> Checker<'a> {
         };
         self.p.add(TExprKind::NewStruct(s, given), ty, span)
     }
+
+    /// Whether the struct is `rivet.sending`'s `Sending[T]`.
+    fn is_sending(&self, s: StructId) -> bool {
+        self.p.sending == Some(s)
+    }
+
+    /// `Sending[T]`: the functions the writer makes for the type.
+    fn new_sending(&mut self, s: StructId, of: TypeId, span: Span) -> TExprId {
+        if of == ERROR {
+            return self.err_expr(span);
+        }
+        if let Some((what, why)) = self.not_written(of, self.name_of(of), &mut Vec::new()) {
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!("`{}` can't be sent: {what} {why}", self.name_of(of)),
+                )
+                .help("send what it holds, or leave the field out with `@sent(never)`"),
+            );
+            return self.err_expr(span);
+        }
+        let known = self.p.sendings.iter().position(|&t| t == of);
+        let i = known.unwrap_or_else(|| {
+            self.p.sendings.push(of);
+            self.p.sendings.len() - 1
+        });
+        let i = self.p.add(TExprKind::Number((i + 1) as f64), INT, span);
+        let ty = self.p.types.add(Ty::Struct(s, vec![of]));
+        self.p
+            .add(TExprKind::Static("rivet_sends".into(), vec![i]), ty, span)
+    }
+
+    /// What in a type a `Sending` can't write into a buffer, and why.
+    fn not_written(
+        &mut self,
+        ty: TypeId,
+        what: String,
+        seen: &mut Vec<TypeId>,
+    ) -> Option<(String, String)> {
+        let no = |why: &str| Some((what.clone(), why.to_string()));
+        match self.p.types.get(self.p.types.base(ty)).clone() {
+            Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Rich | Ty::Bool | Ty::Error => {
+                None
+            }
+            Ty::Data(d, _) => match api().datatypes[d as usize].name.as_str() {
+                "Vector3" | "Vector2" | "Color3" | "CFrame" => None,
+                name => no(&format!("is a `{name}`, which goes in no buffer")),
+            },
+            Ty::Class(_) | Ty::Tag(_) => no("is an Instance, which goes in no buffer"),
+            Ty::Param(_) => no("is known only where this is used"),
+            Ty::Optional(t) | Ty::List(t) => self.not_written(t, what, seen),
+            Ty::Map(k, v) => {
+                let key = self.not_written(k, what.clone(), seen);
+                key.or_else(|| self.not_written(v, what, seen))
+            }
+            Ty::Struct(..) | Ty::OwnEnum(..) if self.p.holds_itself(ty, seen) => no("holds itself"),
+            Ty::Struct(s, _) => {
+                let def = &self.p.structs[s as usize];
+                if def.saved || def.per_player || def.children.is_some() || def.tag.is_some() {
+                    return no("is no plain struct");
+                }
+                let name = def.name.clone();
+                let fields: Vec<String> = def.fields.iter().map(|f| f.0.clone()).collect();
+                let left: Vec<bool> = fields.iter().map(|f| def.unsent(f)).collect();
+                seen.push(ty);
+                let held = self.p.held(ty);
+                let mut found = None;
+                for ((f, left), t) in fields.iter().zip(left).zip(held) {
+                    if !left && found.is_none() {
+                        found = self.not_written(t, format!("`{name}.{f}`"), seen);
+                    }
+                }
+                seen.pop();
+                found
+            }
+            Ty::OwnEnum(e, _) => {
+                let def = &self.p.enums[e as usize];
+                let cases = def.cases.iter();
+                let names: Vec<String> = cases
+                    .flat_map(|c| {
+                        c.fields
+                            .iter()
+                            .map(|_| format!("`{}.{}`", def.name, c.name))
+                    })
+                    .collect();
+                seen.push(ty);
+                let held = self.p.held(ty);
+                let mut each = names.into_iter().zip(held);
+                let found = each.find_map(|(name, t)| self.not_written(t, name, seen));
+                seen.pop();
+                found
+            }
+            _ => no("goes in no buffer"),
+        }
+    }
+
     // ---- Lists ----
 
     /// `[a, b, c]`, or `[]` where the place says the list's type.
@@ -20388,6 +20624,7 @@ impl<'a> Checker<'a> {
                     .contains_key(g.split('.').next().unwrap())
                     || g.starts_with("math.pi")
                     || g.starts_with("math.huge")
+                    || g == "rivet_sends"
             }
             TExprKind::Field(o, _) => matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Data(..)),
             _ => false,

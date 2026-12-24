@@ -255,7 +255,7 @@ Each press and release goes among them, an `Aim`'s with its point and part. A `n
 
 Rivet makes Roblox's own input actions from the struct on each client: `Controls` is the `InputContext`, and `Controls.swing` its `InputAction`. So `InputActionLabel(InputAction: Controls.swing)` draws the key, button or finger for the device in hand, and `Controls.Enabled = false` turns them all off.
 
-The touch buttons are Rivet's: a column at the right of the screen, shown only while the player plays by touch.
+The touch buttons are Rivet's: at the right of the screen above Roblox's jump button, three high and as many columns as they need, shown only while the player plays by touch and the struct is on (`Keys.Enabled`).
 
 ## Input for the screen alone
 

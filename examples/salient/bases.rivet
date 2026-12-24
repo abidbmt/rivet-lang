@@ -85,7 +85,7 @@ pub fn radio_refused(side: Side, at: Vector3, radios: [Vector3]) -> string? {
         return "Too near the main base."
     }
 
-    if radios.any(|r| (r - at).Magnitude < RADIO_APART) {
+    if radios.find(|r| (r - at).Magnitude < RADIO_APART) != nil {
         return "Too near another base."
     }
 

@@ -139,7 +139,7 @@ test("what a driver's screen costs") {
     let ana = await join("Ana")
 
     for (count, together) in [(1, true), (4, true), (8, true), (10, false), (40, false)] {
-        let server = host(rules(JEEP, Land.of([folder]), together), |_, _| {}, |_, _| {})
+        let server = host(rules(JEEP, Land.of([folder]), together))
         let screen = screen_of(rules(JEEP, Land.of([folder]), together), ana, |_| {})
         let wire = Wire(ping: 0.1, jitter: 0.02)
         connect(wire, server, screen)

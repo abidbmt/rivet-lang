@@ -1,0 +1,50 @@
+-- A map's key or a set's value that is never found again, since each one made
+-- is a new one: only the first of each map is told, and not a value struct.
+struct Spot { x: int, z: int }
+
+value struct Cell { x: int, z: int }
+
+enum Shape { Dot, Circle(radius: int) }
+
+struct Board {
+    taken: [(int, int): string]
+}
+
+let times: [(int, int): int] = [:]
+times[(1, 2)] += 1
+times[(1, 2)] += 1
+
+let board = Board(taken: [:])
+board.taken[(3, 4)] = "Ana"
+
+let been: Set[(int, int)] = Set([])
+been.add((1, 2))
+
+if been.has((1, 2)) {
+    print("been")
+}
+
+-- A plain struct, a list or a case with values is a key by itself: only one
+-- made where the map is read finds nothing.
+let first = Spot(x: 1, z: 2)
+let spots: [Spot: int] = [first: 1]
+spots[first] += 1
+spots[Spot(x: 1, z: 2)] += 1
+spots[Spot(x: 5, z: 5)] = 5
+
+let rows: [[int]: int] = [:]
+rows[[1, 2]] += 1
+
+let shapes: [Shape: int] = [:]
+shapes[Shape.Dot] += 1
+shapes[Shape.Circle(radius: 1)] += 1
+
+let path = [(1, 2), (3, 4)]
+print(path.contains((1, 2)))
+
+-- These are found by what they hold.
+let cells: [Cell: int] = [:]
+cells[Cell(x: 1, z: 2)] += 1
+cells[Cell(x: 1, z: 2)] += 1
+
+print("{times.len()} {spots.len()} {rows.len()} {shapes.len()} {cells.len()}")

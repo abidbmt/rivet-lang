@@ -599,25 +599,38 @@ return function(S, letters)
 				local cell, pad = layout.CellSize, layout.CellPadding
 				local cw, ch = udim(cell.X, w, scale), udim(cell.Y, h, scale)
 				local gw, gh = udim(pad.X, w, scale), udim(pad.Y, h, scale)
-				if layout.FillDirection ~= Enum.FillDirection.Horizontal or layout.StartCorner ~= Enum.StartCorner.TopLeft then
-					table.insert(unsure, "can't lay out a UIGridLayout that fills down or starts at another corner")
-				end
 				local n = #p.shown
-				local row = math.max(1, math.floor((w + gw + 0.5) / (cw + gw)))
+				local across = layout.FillDirection == Enum.FillDirection.Horizontal
+				local line = math.max(1, if across then math.floor((w + gw + 0.5) / (cw + gw)) else math.floor((h + gh + 0.5) / (ch + gh)))
 				if layout.FillDirectionMaxCells > 0 then
-					row = math.min(row, layout.FillDirectionMaxCells)
+					line = math.min(line, layout.FillDirectionMaxCells)
 				end
-				local wide = math.min(n, row) * (cw + gw) - gw
-				local high = math.ceil(n / row) * (ch + gh) - gh
+				local long, lines = math.min(n, line), math.ceil(n / line)
+				local wide = (if across then long else lines) * (cw + gw) - gw
+				local high = (if across then lines else long) * (ch + gh) - gh
+				local corner = layout.StartCorner
+				local from_right = corner == Enum.StartCorner.TopRight or corner == Enum.StartCorner.BottomRight
+				local from_bottom = corner == Enum.StartCorner.BottomLeft or corner == Enum.StartCorner.BottomRight
 				here.content = Vector2.new(math.max(wide, 0), math.max(high, 0))
 				for i, k in p.shown do
 					-- An object with a scale of its own grows from the middle of its cell.
 					local own = parts_of(k).UIScale
 					local by = if own then own.Scale else 1
+					local column, row = (i - 1) % line, (i - 1) // line
+					if not across then
+						column, row = row, column
+					end
+					local right, down = column * (cw + gw), row * (ch + gh)
+					if from_right then
+						right = wide - cw - right
+					end
+					if from_bottom then
+						down = high - ch - down
+					end
 					put(
 						k,
-						px + (w - wide) * side_x + (i - 1) % row * (cw + gw) + cw * (1 - by) / 2,
-						py + (h - high) * side_y + (i - 1) // row * (ch + gh) + ch * (1 - by) / 2,
+						px + (w - wide) * side_x + right + cw * (1 - by) / 2,
+						py + (h - high) * side_y + down + ch * (1 - by) / 2,
 						cw * by, ch * by, scale * by, here
 					)
 				end

@@ -65,7 +65,7 @@ pub fn take(held: int, nectar: int) -> int {
 test("quests go round, each worth more the more it asks") {
     expect(quest_at(0).describe() == "Gather 6 nectar")
     expect(quest_at(5).describe() == "Bring 12 nectar to the hive")
-    expect(quest_at(2) is .Jar)
+    expect(quest_at(2) == .Jar)
     expect(quest_at(1).reward() == 36)
     expect(Quest.Jar.goal() == 1)
 }

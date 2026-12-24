@@ -92,7 +92,7 @@ test("a squad of programs marches along the line drawn for it, and takes cover w
     expect(evening.leader(1)!.paper.orders[1].heard)
     await task.wait(55)
     print("metres from the goal: {there(1)}")
-    expect(there(1).count(|far| far > 32) == 0)
+    expect(there(1).filter(|far| far > 32).len() == 0)
 
     -- The others have heard nothing.
     expect(there(2)[1] == before[1])

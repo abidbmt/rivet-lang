@@ -85,7 +85,7 @@ fn try_act(f: Fighter, act: Act, now: Moment) -> bool {
 
     match act {
         Light | Heavy => {
-            let heavy = act is .Heavy
+            let heavy = act == .Heavy
 
             match f.stance {
                 Ready | Blocking(_) => {
@@ -97,7 +97,7 @@ fn try_act(f: Fighter, act: Act, now: Moment) -> bool {
                     true
                 }
                 Attacking(_, _, _, _) => {
-                    if phase is not .Recovering or f.stamina < 1 {
+                    if phase != .Recovering or f.stamina < 1 {
                         return false
                     }
 
@@ -117,7 +117,7 @@ fn try_act(f: Fighter, act: Act, now: Moment) -> bool {
                 }
                 Attacking(_, _, _, _) => {
                     -- Only a wind-up is taken back: a feint, for stamina.
-                    if phase is not .Winding or f.stamina < FEINT {
+                    if phase != .Winding or f.stamina < FEINT {
                         return false
                     }
 
@@ -140,7 +140,7 @@ fn try_act(f: Fighter, act: Act, now: Moment) -> bool {
         Dodge(way) => {
             match f.stance {
                 Ready | Blocking(_) => start_dodge(f, way, now)
-                Attacking(_, _, _, _) => phase is .Recovering and start_dodge(f, way, now)
+                Attacking(_, _, _, _) => phase == .Recovering and start_dodge(f, way, now)
                 Dodging(_, _) | Staggered(_) | Down => false
             }
         }
@@ -149,13 +149,13 @@ fn try_act(f: Fighter, act: Act, now: Moment) -> bool {
 
 -- A fighter asks to act: done now, or kept for a moment and done when they can.
 pub fn act(f: Fighter, act: Act, now: Moment) {
-    if f.stance is .Down {
+    if f.stance == .Down {
         return
     }
 
     if try_act(f, act, now) {
         f.queued = nil
-    } else if act is not .Block and act is not .Lower {
+    } else if act != .Block and act != .Lower {
         f.queued = act
         f.queued_at = now
     }
@@ -173,7 +173,7 @@ pub fn stagger(f: Fighter, seconds: number, now: Moment) {
         Ready | Attacking(_, _, _, _) | Blocking(_) | Dodging(_, _) | Down => {}
     }
 
-    if f.stance is not .Down {
+    if f.stance != .Down {
         set_stance(f, .Staggered(ends))
         f.queued = nil
     }
@@ -258,7 +258,7 @@ fn sweep(f: Fighter, m: Move, before: number, into: number, now: Moment) {
     near(f.at, m.reach + BODY + 4, found)
 
     for target in found {
-        if target.side == f.side or target.stance is .Down or f.struck.contains(target) {
+        if target.side == f.side or target.stance == .Down or f.struck.contains(target) {
             continue
         }
 
@@ -296,7 +296,7 @@ pub fn step_fighter(f: Fighter, dt: number, now: Moment) {
                 sweep(f, m, before, f.swept, now)
             }
 
-            if swing_phase(f, now) is .Done {
+            if swing_phase(f, now) == .Done {
                 f.combo_ended = now
                 set_stance(f, .Ready)
             }
@@ -326,7 +326,7 @@ pub fn step_fighter(f: Fighter, dt: number, now: Moment) {
         }
     }
 
-    if now > f.rested and f.stance is not .Down and shown(f.stance) != .Blocking {
+    if now > f.rested and f.stance != .Down and shown(f.stance) != .Blocking {
         f.stamina = math.min(STAMINA, f.stamina + STAMINA_BACK * dt)
     }
 

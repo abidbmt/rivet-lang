@@ -1,0 +1,129 @@
+use arena.{arena}
+use care.{hurt}
+use evening.{evening, plan, who_is}
+use life.{Person}
+use north.{at_peace}
+use numbers.{numbers}
+use voice.{real_players}
+
+-- What stays of a player's life when lines are lost, the store fails and servers end.
+
+fn begin() {
+    at_peace(evening, plan)
+    real_players = false
+    numbers.caring.one_wound = 0
+    numbers.evening.gathers = 60
+}
+
+-- Waits until they are somebody: up to 90 seconds when the server that had them stopped.
+fn arrives(player: Player) -> string {
+    while who_is(player) == nil {
+        await task.wait(1)
+    }
+
+    who_is(player)!.name
+}
+
+fn dead(name: string) -> bool {
+    evening.graves.find(|grave| grave.name == name) != nil
+}
+
+test("whoever leaves and comes back is in the same body, however hurt") {
+    begin()
+    let ana = await join("Ana")
+    let name = await arrives(ana)
+    let man = who_is(ana)!
+    hurt(evening, man, "a shot", false)
+    await task.wait(2)
+    await leave(ana)
+    await task.wait(5)
+    expect(evening.man(man.id) == man and man.word == "wounded")
+
+    let back = await join("Ana")
+    expect(await arrives(back) == name)
+    expect(who_is(back) == man and man.word == "wounded")
+    expect(arena.at.thing(man.id)!.player == back)
+}
+
+test("leaving is no way out: whoever is shot meanwhile is dead, and comes back as somebody else") {
+    begin()
+    let ana = await join("Ana")
+    let name = await arrives(ana)
+    let man = who_is(ana)!
+    hurt(evening, man, "a shot", false)
+    hurt(evening, man, "a shot", false)
+    await task.wait(1)
+    await leave(ana)
+    hurt(evening, man, "a shot in the head", true)
+    await task.wait(4)
+    expect(dead(name))
+    let back = await join("Ana")
+    expect(await arrives(back) != name)
+    expect(Person.of(back)!.lives.len() == 2)
+}
+
+test("a rested player's body goes, and a program comes for it") {
+    begin()
+    let ana = await join("Ana")
+    let name = await arrives(ana)
+    let men = evening.men.len()
+    await leave(ana)
+    await task.wait(25)
+    expect(evening.men.find(|man| man.name == name) != nil)
+    await task.wait(8 + numbers.caring.recruit_in)
+    expect(evening.men.find(|man| man.name == name) == nil and not dead(name))
+    expect(evening.men.len() == men)
+    expect(await arrives(await join("Ana")) == name)
+}
+
+test("the plug pulled at each write of a death: whoever was told is dead for good") {
+    begin()
+
+    for writes in 1..2 {
+        let ana = await join("Ana{writes}")
+        let name = await arrives(ana)
+        await task.wait(2)
+        crash(after_writes: writes)
+        hurt(evening, who_is(ana)!, "a shot in the head", true)
+        await task.wait(5)
+        let told = dead(name)
+        crash()
+        let back = await join("Ana{writes}")
+
+        while Person.of(back) == nil {
+            await task.wait(1)
+        }
+
+        let lives = Person.of(back)!.lives
+        let first = lives.find(|life| life.name == name)
+        print("after {writes} writes: told {told}, in the store {first?.hold?.word() ?? "nobody"}")
+        expect(not told or first!.dead())
+        await leave(back)
+    }
+}
+
+test("a server that ends hurts nobody") {
+    begin()
+    let ana = await join("Ana")
+    let name = await arrives(ana)
+    hurt(evening, who_is(ana)!, "a shot", false)
+    hurt(evening, who_is(ana)!, "a shot", false)
+    await task.wait(3)
+    crash()
+    let back = await join("Ana")
+    expect(await arrives(back) == name)
+    expect(who_is(back)!.word == "fit")
+}
+
+test("while the store fails nobody is told of a death, and then they are dead") {
+    begin()
+    let ana = await join("Ana")
+    let name = await arrives(ana)
+    await task.wait(2)
+    outage(seconds: 60)
+    hurt(evening, who_is(ana)!, "a shot in the head", true)
+    await task.wait(50)
+    expect(not dead(name) and who_is(ana)!.down())
+    await task.wait(30)
+    expect(dead(name))
+}

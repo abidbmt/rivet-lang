@@ -25,6 +25,7 @@ mod entities;
 pub mod exports;
 mod hides;
 pub mod limits;
+mod sending;
 mod top;
 pub(crate) mod wire;
 
@@ -714,6 +715,7 @@ fn write_with(
         row: None,
         patch_rows: false,
         order_rows: false,
+        listens: false,
         spilled: spill.inner.keys().copied().collect(),
         regions: Vec::new(),
         lets: Vec::new(),
@@ -751,6 +753,7 @@ fn write_with(
         native: native_fns(program),
         bounds: crate::ranges::int_fields(program),
         unsent: HashMap::new(),
+        sends: false,
         fuses: HashMap::new(),
         fuse: None,
         hears: HashMap::new(),
@@ -1011,13 +1014,29 @@ fn write_with(
             w.lines(text);
         }
     }
-    let made: BTreeSet<StructId> = used
+    let used_static = |name: &str| {
+        used.iter()
+            .any(|&e| matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name))
+    };
+    let mut made: BTreeSet<StructId> = used
         .iter()
         .filter_map(|&e| match program.expr(e).kind {
             TExprKind::NewStruct(s, _) if program.structs[s as usize].value => Some(s),
             _ => None,
         })
         .collect();
+    // A `Sending` makes those it reads: no remote carries one.
+    let reads: BTreeSet<StructId> = if used_static("rivet_sends") {
+        let carried = program.carried.keys();
+        let structs = carried.filter_map(|&ty| match *program.types.get(ty) {
+            Ty::Struct(s, _) if program.structs[s as usize].value => Some(s),
+            _ => None,
+        });
+        structs.collect()
+    } else {
+        BTreeSet::new()
+    };
+    made.extend(&reads);
     if !made.is_empty() {
         let used_set: HashSet<TExprId> = used.iter().copied().collect();
         let once: Vec<&(String, Vec<TExprId>)> = once
@@ -1030,11 +1049,12 @@ fn write_with(
         w.lines(crate::runtime::VALUE_POOL);
         for &s in &made {
             // Made where code runs often: native, as the code there is.
-            let native = used.iter().any(|&e| {
-                matches!(program.expr(e).kind, TExprKind::NewStruct(x, _) if x == s)
-                    && hot.contains(&e)
-                    && !made_once.contains(&e)
-            });
+            let native = reads.contains(&s)
+                || used.iter().any(|&e| {
+                    matches!(program.expr(e).kind, TExprKind::NewStruct(x, _) if x == s)
+                        && hot.contains(&e)
+                        && !made_once.contains(&e)
+                });
             w.lines(&value_pool(program, s, native));
         }
         for (name, es) in once {
@@ -1150,6 +1170,8 @@ fn write_with(
     w.clock_follows = followed
         .iter()
         .any(|&i| matches!(program.shows[i as usize], ShowKey::Clock));
+    let hears = (followed.iter()).any(|&i| matches!(program.shows[i as usize], ShowKey::Heard));
+    w.listens = hears;
     w.patch_rows = patch_rows;
     w.order_rows = order_rows;
     // A followed `var` of a function or block has a set of its own; the
@@ -1226,10 +1248,7 @@ fn write_with(
     }
     // `let glow = Highlight(...) until round`: an Instance tied, to a
     // `Lifetime` or to another Instance, in a table that destroys it.
-    let used_static = |name: &str| {
-        used.iter()
-            .any(|&e| matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name))
-    };
+    w.sends = used_static("rivet_sends");
     let until = uses_until(program, &body)
         || used_static("rivet_until")
         || !followed.is_empty()
@@ -1297,7 +1316,7 @@ fn write_with(
         w.lines(crate::runtime::TAGS);
     }
     if !followed.is_empty() {
-        w.lines(crate::runtime::FOLLOW);
+        w.lines(&crate::runtime::follow(hears));
         if followed
             .iter()
             .any(|&i| matches!(program.shows[i as usize], ShowKey::Given(_)))
@@ -1305,7 +1324,7 @@ fn write_with(
             w.lines(crate::runtime::GIVEN);
         }
         if keyed_rows {
-            w.lines(&crate::runtime::rows(patch_rows, order_rows));
+            w.lines(&crate::runtime::rows(patch_rows, order_rows, hears));
         }
         w.plan_ticks(&body);
         if !w.tick_order.is_empty() {
@@ -1351,8 +1370,11 @@ fn write_with(
                         format!("{}.{}", def.name, def.fields[*f as usize].0)
                     }
                     ShowKey::Tagged(s) => format!("every {}", program.structs[*s as usize].name),
-                    ShowKey::Prop(service, prop) => format!("{service}.{prop}"),
+                    ShowKey::Prop(class, prop) | ShowKey::Of(class, prop) => {
+                        format!("{class}.{prop}")
+                    }
                     ShowKey::Clock => "the clock".into(),
+                    ShowKey::Heard => "what Roblox changes".into(),
                     ShowKey::Input(s, f) => {
                         let def = &program.structs[*s as usize];
                         format!("{}.{}", def.name, def.fields[*f as usize].0)
@@ -1361,7 +1383,13 @@ fn write_with(
                     ShowKey::Given(_) => String::new(),
                 };
                 if followed.contains(&i) && !own_shows.contains(&i) {
-                    w.line(&format!("rivet_set(), -- {what}"));
+                    let hears = matches!(program.shows[i as usize], ShowKey::Heard);
+                    let set = if hears {
+                        "rivet_set(true)"
+                    } else {
+                        "rivet_set()"
+                    };
+                    w.line(&format!("{set}, -- {what}"));
                 } else {
                     w.line("false,");
                 }
@@ -1506,7 +1534,7 @@ fn write_with(
             }
         }
         if !kids.is_empty() || waits {
-            w.lines(crate::runtime::AS_KIDS);
+            w.lines(&crate::runtime::as_kids(hears));
         }
         if stops {
             w.lines(crate::runtime::AS_KIDS_SURE);
@@ -1594,12 +1622,15 @@ fn write_with(
         .inputs
         .iter()
         .any(|d| program.structs[d.sid as usize].input == Some(Side::Server));
-    if (!remotes.is_empty() || heard) && !testing && !story {
+    if (!remotes.is_empty() || heard) && !testing {
         w.note_unsent();
         w.fuses = w.plan_fuses(&remotes);
         w.hears = w.plan_hears(&remotes);
         w.remotes(&remotes);
         w.wire(&remotes);
+    } else if w.sends {
+        w.note_unsent();
+        w.wire(&[]);
     }
     if !program.inputs.is_empty() && !testing {
         w.inputs();
@@ -3721,6 +3752,8 @@ struct Writer<'a> {
     /// Some kept rows on this side are laid out by a list, which shows them
     /// by `LayoutOrder`.
     order_rows: bool,
+    /// A screen on this side listens to Roblox's own Instances (`rivet_see`).
+    listens: bool,
     /// Locals kept in a table of their function's, which are
     /// set, not declared.
     spilled: HashSet<LocalId>,
@@ -3765,6 +3798,8 @@ struct Writer<'a> {
     /// What each field that no remote sends holds on the other side: its
     /// default, by its struct and its name.
     unsent: HashMap<(StructId, String), String>,
+    /// Whether this side's code reads a `Sending`.
+    sends: bool,
     /// The client remotes whose own function reads the buffer
     /// (`wire::Fuse`), by function.
     fuses: HashMap<FnId, wire::Fuse>,
@@ -4262,12 +4297,7 @@ impl Writer<'_> {
         let vr = defs
             .iter()
             .any(|d| d.actions.iter().any(|a| a.vr.is_some()));
-        // A story's screen has its buttons, and no server hears them.
-        let posed = if self.story {
-            Vec::new()
-        } else {
-            self.pose_structs()
-        };
+        let posed = self.pose_structs();
         self.lines(&crate::runtime::input_client(vr, !posed.is_empty()));
         let aims = |d: &InputDef| d.actions.iter().any(|a| a.kind == ActionKind::Aim);
         if defs.iter().any(aims) {
@@ -4280,7 +4310,7 @@ impl Writer<'_> {
         for d in &defs {
             let def = &self.p.structs[d.sid as usize];
             let name = def.name.clone();
-            let server = def.input == Some(Side::Server) && !self.story;
+            let server = def.input == Some(Side::Server);
             let sends_poses = posed.contains(&name);
             // Its heads and hands first, so a press sends where they are.
             if poses(d) {
@@ -4802,6 +4832,9 @@ impl Writer<'_> {
             };
             self.line(&format!("if {test} then"));
             self.indent += 1;
+            if self.listens {
+                self.line("rivet_see(x, \"+\")");
+            }
             self.line(&format!("return {none}"));
             self.indent -= 1;
             self.line("end");
@@ -6255,17 +6288,18 @@ impl Writer<'_> {
         });
         self.line(&format!("for {name} = 1, {m} do"));
         self.indent += 1;
-        let cond = match body.tail {
-            _ if let Some(f) = &asked => format!("{f}({name})"),
-            Some(t) if body.stmts.is_empty() && !self.needs_stmts(t) => self.value(t).text,
+        match body.tail {
+            _ if let Some(f) = &asked => self.line(&format!("if {f}({name}) then")),
+            Some(t) if body.stmts.is_empty() && !self.needs_stmts(t) => {
+                self.written_there(t, |c| format!("if {c} then"));
+            }
             _ => {
                 let k = self.temp();
                 self.line(&format!("local {k}"));
                 self.fn_block(body, &Tail::Assign(k.clone()));
-                k
+                self.line(&format!("if {k} then"));
             }
-        };
-        self.line(&format!("if {cond} then"));
+        }
         self.indent += 1;
         self.line(&format!("{n} += 1"));
         for k in &keys {
@@ -10778,6 +10812,16 @@ impl Writer<'_> {
         v
     }
 
+    /// What a function written in place gives, in the line `text` makes
+    /// with it: a line of the function's, which a stop in it names.
+    fn written_there(&mut self, body: TExprId, text: impl FnOnce(&str) -> String) {
+        let outer = self.at;
+        self.at = self.rivet_line(body);
+        let v = self.value(body);
+        self.line(&text(&v.text));
+        self.at = outer;
+    }
+
     /// `list.retain(keep)`: the kept values move down in order, and the
     /// places left over are cleared. A function value written in place is
     /// written into the loop.
@@ -10821,8 +10865,7 @@ impl Writer<'_> {
             Some((param, body)) => {
                 let pn = self.names[param as usize].clone();
                 self.line(&format!("local {pn} = {l}[{i}]"));
-                let c = self.value(body);
-                self.line(&format!("if {} then", c.text));
+                self.written_there(body, |c| format!("if {c} then"));
                 pn
             }
             None => {
@@ -10907,8 +10950,12 @@ impl Writer<'_> {
         let skipped = w.which == ListFn::Least && matches!(self.p.expr(v).kind, TExprKind::Nil);
         let mut left = false;
         if !skipped {
+            // A stop in it names its own line, not the call's.
+            let outer = self.at;
+            self.at = self.rivet_line(v);
             let c = self.value(v);
             left = self.item_lines(&w, c, said, self.p.types.is_optional(ty));
+            self.at = outer;
         }
         self.walk = Some(w);
         left
@@ -11965,6 +12012,10 @@ impl Writer<'_> {
                 } else {
                     "workspace:GetServerTimeNow()".into()
                 })
+            }
+            // A function both sides call, on the side where no screen listens.
+            TExprKind::Static(path, args) if path == "rivet_see" && !self.listens => {
+                self.value(args[0])
             }
             TExprKind::Static(path, args) if path == "rivet_life" && args.is_empty() => {
                 Val::atom(crate::runtime::NEW_LIFE.into())

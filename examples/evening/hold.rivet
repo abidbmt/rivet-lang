@@ -59,7 +59,7 @@ pub fn carried(field: Field, near: Near, was: Hold, tired: number, hands: Hands,
     let aiming = numbers.aiming
     let shooting = numbers.shooting
     let hold = was.copy()
-    let climbing = near.doing is not .Walking
+    let climbing = near.doing != .Walking
     let lowered = runs(near, hands) or near.burden
 
     if step and hands.there {
@@ -74,7 +74,7 @@ pub fn carried(field: Field, near: Near, was: Hold, tired: number, hands: Hands,
     -- Near a wall the muzzle goes up until the gun fits in front of the shoulder.
     let fits = (3.95 - in_the_way(field, near)) / 3.57
     let wall = math.deg(math.acos(math.clamp(fits, 0, 1)))
-    let ready = near.grip is .Ready and not climbing and not lowered
+    let ready = near.grip == .Ready and not climbing and not lowered
     let aims = ready and hands.aim and wall < 14
     let answer = aiming.raise + 2 * near.crouch - aiming.raise_tired * tired
     let carry = Vector3(if aims { 1 } else { 0 }, if climbing or lowered { 1 } else { 0 }, wall)

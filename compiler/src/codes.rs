@@ -174,6 +174,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`turn` is how fine a CFrame's turn is sent*",
             "the other side fills in `*` with its default*",
             "`*` is never sent*",
+            "`*` can't be sent: *",
         ],
     ),
     ("files", &["Roblox's `OnInvoke`*"]),
@@ -494,7 +495,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "screen",
         &[
-            "this block reads the clock*",
+            "this block reads *, so it would be made again*",
+            "this reads *, so the block would be made again*",
             "* follows *, so it is worked out again*",
             "this block is made again each time*",
             "* follows `*`, so it is worked out again*",
@@ -748,6 +750,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`assert` takes *",
             "* takes one `*`",
             "* needs *, which * no default",
+            "making `*` here makes another, without end",
             "* holds no values",
             "* holds one value",
             "* takes its fields by name",

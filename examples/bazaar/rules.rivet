@@ -33,7 +33,7 @@ pub fn held(bag: [Gem: int], gem: Gem) -> int {
 }
 
 pub fn can_make(bag: [Gem: int]) -> bool {
-    not Gem.cases.any(|gem| held(bag, gem) < NECKLACE)
+    Gem.cases.find(|gem| held(bag, gem) < NECKLACE) == nil
 }
 
 -- The gem a newcomer digs: the one fewest players here dig, the first of them on a tie.
@@ -42,7 +42,7 @@ pub fn least_dug(digging: [Gem]) -> Gem {
     var fewest = digging.len() + 1
 
     for gem in Gem.cases {
-        let count = digging.count(|g| g == gem)
+        let count = digging.filter(|g| g == gem).len()
 
         if count < fewest {
             best = gem

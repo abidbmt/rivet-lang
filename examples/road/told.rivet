@@ -1,10 +1,11 @@
 use rivet.act.{RATE}
+use rivet.sound.{play}
 use aboard.{Aboard, mine, worker}
 use arena.{SLOW, me, screen}
 use numbers.{METRE}
 use pointing.{pointed, points_until}
 use shells.{laid}
-use sounds.{play}
+use sounds.{LOADED}
 use things.{Gun, car_of, man_of}
 use vehicle.{Place, Turret}
 use view.{back_at, sighted, wish}
@@ -56,7 +57,7 @@ client fn hear_loading(found: Aboard) {
     let gun = gun_of(found) ?? return
 
     if loading and gun.wait == 0 {
-        play("loaded", 1, found.at.Position / METRE, volume: 0.7, speed: 0.8, near: 4, carries: 15)
+        play(LOADED)
     }
 
     loading = gun.wait > 0
@@ -81,7 +82,7 @@ client fn seats(found: Aboard, place: Place) -> string {
 
     for (i, seat) in found.vehicle.places.enumerate() {
         let other = worker(found.car, i)
-        let who = if other == nil { "free" } else if man_of(other.near)?.out == true { "out" } else { other.player?.DisplayName ?? "program" }
+        let who = if other == nil { "free" } else if man_of(other!.near)?.out == true { "out" } else { other!.player?.DisplayName ?? "program" }
         names.push("{i} {seat.name}: {if seat.at == place.at { "you" } else { who }}")
     }
 
@@ -139,12 +140,12 @@ client fn show_point(camera: Camera) {
         return
     }
 
-    let (there, seen) = camera.WorldToViewportPoint(at * METRE)
+    let (there, seen) = camera.WorldToViewportPoint(at! * METRE)
     let size = camera.ViewportSize
-    let far = "{math.round((at - camera.CFrame.Position / METRE).Magnitude / 10) * 10} m"
+    let far = "{math.round((at! - camera.CFrame.Position / METRE).Magnitude / 10) * 10} m"
 
     -- Outside the picture: on which side of it.
-    let aside: Vector3 = camera.CFrame.PointToObjectSpace(at * METRE)
+    let aside: Vector3 = camera.CFrame.PointToObjectSpace(at! * METRE)
     let left = aside.X < 0
     points = if seen { Vector2(there.X / size.X, there.Y / size.Y) } else { Vector2(if left { 0.1 } else { 0.9 }, 0.5) }
     points_far = if seen { "▼ {far}" } else if left { "◄ {far}" } else { "{far} ►" }

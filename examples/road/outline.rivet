@@ -32,7 +32,7 @@ pub fn corners(body: Body) -> [Corner] {
                 if i < j and j < k {
                     let at = meet(first, second, third) ?? continue
 
-                    if not walls.any(|wall| facing(wall).Dot(at - point(wall)) > CLOSE) {
+                    if walls.find(|wall| facing(wall).Dot(at - point(wall)) > CLOSE) == nil {
                         let names = [first.name, second.name, third.name]
                         found.push(Corner(at: at, open: names.contains(""), plates: names))
                     }
@@ -69,7 +69,7 @@ fn deep(body: Body, at: Vector3) -> number {
 }
 
 fn elsewhere(vehicle: Vehicle, own: Body, at: Vector3) -> bool {
-    vehicle.bodies.any(|body| body.name != own.name and deep(body, at) > CLOSE)
+    vehicle.bodies.find(|body| body.name != own.name and deep(body, at) > CLOSE) != nil
 }
 
 fn sticks_out(vehicle: Vehicle, part: Part) -> bool {
@@ -78,7 +78,7 @@ fn sticks_out(vehicle: Vehicle, part: Part) -> bool {
             for z in [-0.5, 0.5] {
                 let corner = part.at + part.size * Vector3(x, y, z)
 
-                if not vehicle.bodies.any(|body| deep(body, corner) > -LOOSE) {
+                if vehicle.bodies.find(|body| deep(body, corner) > -LOOSE) == nil {
                     return true
                 }
             }
@@ -95,7 +95,7 @@ pub fn mistakes(vehicle: Vehicle) -> [string] {
     for body in vehicle.bodies {
         let found = corners(body)
 
-        if found.any(|corner| corner.open) {
+        if found.find(|corner| corner.open) != nil {
             wrong.push("The {body.name} is open: a plate is missing on one side.")
         }
 
@@ -104,14 +104,14 @@ pub fn mistakes(vehicle: Vehicle) -> [string] {
 
             if own.len() < 3 {
                 wrong.push("The {body.name}'s {plate.name} lies outside its other plates, so nothing can hit it: check its out and high.")
-            } else if not own.any(|corner| not elsewhere(vehicle, body, corner.at)) {
+            } else if own.find(|corner| not elsewhere(vehicle, body, corner.at)) == nil {
                 wrong.push("The {body.name}'s {plate.name} lies inside another body, so it isn't there: check its out, or move the body.")
             }
         }
     }
 
     for part in vehicle.parts {
-        let held = vehicle.bodies.any(|body| deep(body, part.at) > 0)
+        let held = vehicle.bodies.find(|body| deep(body, part.at) > 0) != nil
 
         if part.outside and held {
             wrong.push("The {part.name} says it is outside, and its middle is inside.")
@@ -123,7 +123,7 @@ pub fn mistakes(vehicle: Vehicle) -> [string] {
     }
 
     for job in [Job.Driver, Job.Engine] {
-        if not vehicle.parts.any(|part| part.job == job) {
+        if vehicle.parts.find(|part| part.job == job) == nil {
             wrong.push("Nobody has the job {job}, so the vehicle always drives.")
         }
     }

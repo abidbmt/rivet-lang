@@ -135,7 +135,7 @@ pub fn for_the_poor(ore: Ore, item: Item) {
         return
     }
 
-    let money = purse.Value
+    let money = purse!.Value
 
     let steps: [(number, number, number)] = [
         (1e3, 50000, 0),
@@ -411,7 +411,7 @@ pub fn hades_fang(item: Item) {
                 continue
             }
 
-            let fang = dropped
+            let fang = dropped!
 
             fang.CollisionGroup = "Default"
             parts.Drop.Thump?.Play()
@@ -481,7 +481,7 @@ pub fn autumn_breeze(item: Item) {
                 continue
             }
 
-            let ore = dropped
+            let ore = dropped!
 
             ore.CollisionGroup = "Default"
             parts.Drop.Thump?.Play()

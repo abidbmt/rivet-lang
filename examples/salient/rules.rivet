@@ -339,7 +339,7 @@ pub fn outcome(points: [Point], north: Tickets, south: Tickets, seconds_left: nu
     }
 
     for side in Side.cases {
-        if not points.any(|p| p.held == side) {
+        if points.find(|p| p.held == side) == nil {
             return .Won(by: side.other())
         }
     }
@@ -363,7 +363,7 @@ pub fn role_free(taken: [Role], role: Role) -> bool {
         return false
     }
 
-    taken.count(|r| r == role) < role.most()
+    taken.filter(|r| r == role).len() < role.most()
 }
 
 -- Experience for each thing a soldier does, and the rank it reaches.
@@ -459,7 +459,7 @@ test("a held point goes neutral, then to the side that pushes it") {
     for _ in 1..200 {
         let change = push_point(point, 3, 0, 1, true, true)
 
-        if change is not .Same {
+        if change != .Same {
             changes.push(change)
         }
     }
@@ -472,16 +472,16 @@ test("a held point goes neutral, then to the side that pushes it") {
 test("a side that may not push a point moves it not at all") {
     let point = Point(index: 3, held: nil, bar: 0)
     let change = push_point(point, 5, 0, 10, false, true)
-    expect(change is .Same)
+    expect(change == .Same)
     expect(point.bar == 0)
 }
 
 test("an army out of tickets or of points loses, and the time up goes to more tickets") {
     let points = start_points()
     expect(outcome(points, 10, 0, 100).winner() == .North)
-    expect(outcome(points, 10, 10, 100) is .Going)
+    expect(outcome(points, 10, 10, 100) == .Going)
     expect(outcome(points, 30, 10, 0).winner() == .North)
-    expect(outcome(points, 10, 10, 0) is .Draw)
+    expect(outcome(points, 10, 10, 0) == .Draw)
     points[POINTS].held = .North
     expect(outcome(points, 10, 10, 100).winner() == .North)
 }

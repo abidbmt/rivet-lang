@@ -43,7 +43,7 @@ on Players.PlayerRemoving |player| {
 }
 
 on Net.swing.Pressed |player| {
-    if round.stage is not .Catching {
+    if round.stage != .Catching {
         return
     }
 
@@ -157,6 +157,6 @@ test("the round ends with the best catcher, and nothing is caught while resting"
     press(bo, .MouseLeftButton)
     expect(caught_by("Bo") == 1)
     await task.wait(REST + 1)
-    expect(round.stage is .Catching)
+    expect(round.stage == .Catching)
     expect(caught_by("Ana") == 0)
 }

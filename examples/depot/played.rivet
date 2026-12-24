@@ -6,30 +6,30 @@ use play.{command, Seat}
 
 test("a player commands a side, and its men start in the next step") {
     let ana = await join("Ana")
-    expect(Seat.of(ana)!.side == 1)
+    expect(Seat.of(ana)!.side == .West)
     await task.wait(0.5)
     expect(Unit.len() == 1200)
     let men: [int] = []
 
     for unit in Unit {
-        if unit.side == 1 and men.len() < 100 {
+        if unit.side == .West and men.len() < 100 {
             men.push(unit.id)
         }
     }
 
-    command(ana, men, .Walk(base_of(1) + Vector3(0, 0, 150)), false)
+    command(ana, men, .Walk(base_of(.West) + Vector3(0, 0, 150)), false)
     await task.wait(0.15)
-    expect(men.count(|id| everyone[id]!.speed.Magnitude > 5) > 50)
+    expect(men.filter(|id| everyone[id]!.speed.Magnitude > 5).len() > 50)
 }
 
 test("nobody commands the other side's men, or sends any into a wall") {
     let ana = await join("Ana")
     let bo = await join("Bo")
-    expect(Seat.of(bo)!.side == 2)
+    expect(Seat.of(bo)!.side == .East)
     await task.wait(0.5)
     let man = everyone[1]!
-    expect(man.side == 1)
-    command(bo, [1], .Walk(base_of(2)), false)
+    expect(man.side == .West)
+    command(bo, [1], .Walk(base_of(.East)), false)
     command(ana, [1], .Walk(Vector3(252, 0, 20)), false)
     expect(man.task == nil)
 }
@@ -52,7 +52,7 @@ test("a player picks everybody and sends them, with the keys") {
     var walk = 0
 
     for unit in Unit {
-        if unit.side == 1 and unit.task != nil {
+        if unit.side == .West and unit.task != nil {
             walk += 1
         }
     }

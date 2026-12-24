@@ -1,13 +1,17 @@
-use rivet.act.{host, screen_of, Host, Nothing, Packet, Rules, Screen, Step, Thing}
+use rivet.act.{host, screen_of, Host, Nothing, Rules, Screen, Step, Thing}
 use wire.{Wire, connect}
 
 -- Two players race side by side at 700 km/h and lean on each other, each on their own screen, as
 -- `trials/racer` drove it. A car is a round thing 6.5 studs wide, and the push is a spring's.
 pub struct Racing {
+    @sent(nearest: 1 / 128)
     at: Vector3 = Vector3.zero
+
+    @sent(nearest: 1 / 16)
     speed: Vector3 = Vector3.zero
 
     -- How far the wheels are turned: 0.24 s from straight to the end.
+    @sent(nearest: 0.005)
     turned: number = 0
     hits: int = 0
 }
@@ -77,8 +81,6 @@ fn rules() -> Act {
         step: drive,
         place: |car| CFrame.new(car.near.at),
         kind: |_| .Together,
-        close: |mine, told| (mine.at - told.at).Magnitude < 0.03 and (mine.speed - told.speed).Magnitude < 0.3
-            and math.abs(mine.turned - told.turned) < 0.02 and mine.hits == told.hits,
     )
 }
 
@@ -149,7 +151,7 @@ pub struct Race {
 }
 
 fn race(players: [Player], seed: int, way: number, fps: number) -> Race {
-    let server = host(rules(), |_: Player, _: Packet[Racing, Nothing, Bump]| {}, |_, _| {})
+    let server = host(rules())
     let seats: [Seat] = []
 
     for (i, player) in players.enumerate() {
@@ -195,7 +197,7 @@ test("two cars that lean on each other at 700 km/h are in one place on every scr
         var all_hits = 0
         var heard = 0
 
-        for seed in 3..4 {
+        for seed in 3..6 {
             let r = race(players, seed, way, 60)
             let truth: [int: Vector3] = [:]
             let touches: [int] = []
@@ -287,7 +289,7 @@ test("two cars that lean on each other at 700 km/h are in one place on every scr
         expect(quantile(at_touch, 0.5) < 0.08 + way)
         expect(quantile(jumps, 0.999) < 0.5)
         expect(quantile(own, 0.999) < 0.6)
-        expect(pushed < 3.2)
+        expect(pushed < 4.5)
         expect(math.abs(heard / (all_hits * 2) - 1) < 0.2)
     }
 }

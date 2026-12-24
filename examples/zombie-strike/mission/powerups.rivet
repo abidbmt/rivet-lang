@@ -12,7 +12,10 @@ pub enum Powerup {
     Bulletstorm(ends: Moment) -> Nothing
 
     fn storming(self) -> bool {
-        self is .Bulletstorm
+        match self {
+            Bulletstorm(_) => true
+            _ => false
+        }
     }
 
     fn color(self) -> Color3 {
@@ -116,12 +119,15 @@ fn take(kind: Powerup) {
             light.Destroy()
         }
 
-        if kind is .Tank {
-            let field = ForceField(Parent: player.Character)
+        match kind {
+            Tank(_) => {
+                let field = ForceField(Parent: player.Character)
 
-            after(POWERUP_TIME) {
-                field.Destroy()
+                after(POWERUP_TIME) {
+                    field.Destroy()
+                }
             }
+            _ => {}
         }
     }
 
@@ -129,10 +135,13 @@ fn take(kind: Powerup) {
         powerup = .Nothing
     }
 
-    if powerup is .Tank {
-        every(TANK_EVERY) until powerup {
-            tank_pulse()
+    match powerup {
+        Tank(_) => {
+            every(TANK_EVERY) until powerup {
+                tank_pulse()
+            }
         }
+        _ => {}
     }
 }
 

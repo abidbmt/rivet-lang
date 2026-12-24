@@ -279,7 +279,7 @@ A stop in any of those threads fails the test, naming the thread. A wait that no
 
 A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's save, runs on a Roblox server instead, in the world as the place holds it, with the whole program run there first as the game does.
 
-`rivet test` runs those on Rivet's stand-in server: a Roblox server written in Luau, off Roblox. Its clock jumps as a test's does, its events are deferred as Roblox's are, and its random numbers start the same each run. It gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a property read before the game sets it, is listed as `skip`, with the line, and runs only on real Roblox. A test's world holds what the game keeps of its place in `place/`, as the place it builds does, so a test can read the map built in Studio. Its tags and attributes come too, so a `tag struct` hears what was tagged in Studio. A value the stand-in has no way to make, such as a `PhysicalProperties`, is kept as read: a test that reads it is `skip`, and runs on Roblox.
+`rivet test` runs those on Rivet's stand-in server: a Roblox server written in Luau, off Roblox. Its clock jumps as a test's does, a tween moves with it, its events are deferred as Roblox's are, and its random numbers start the same each run. It gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a property read before the game sets it, is listed as `skip`, with the line, and runs only on real Roblox. A test's world holds what the game keeps of its place in `place/`, as the place it builds does, so a test can read the map built in Studio. Its tags and attributes come too, so a `tag struct` hears what was tagged in Studio. A value the stand-in has no way to make, such as a `PhysicalProperties`, is kept as read: a test that reads it is `skip`, and runs on Roblox.
 
 A test that needs physics runs on real Roblox alone, as [below](#tests-that-need-physics).
 
@@ -491,6 +491,13 @@ FAIL  every crate bought is there
 
 Where the stand-in can't say what Roblox does, such as where a loose part falls, that player's side stops there and the test goes on. It then says `part` in place of `ok`, with where the side stopped under it, since what it checks may not have run. Roblox lets a client move its own character and sends the server where it is; here the test moves it, on the server. The first 8 players of a test have a side, and the rest are on the server alone. With `--verbose`, a line under each test says how many Instances and calls each player's side got, and what it sent and lost. `--roblox` runs no player's side, since a server started for a test has no real players.
 
+What a player's side asks of Roblox and the stand-in doesn't have is listed before the tests run, each with the first line that asks for it:
+
+```text
+a test player's side has no `UserInputService.GetStringForKeyCode` (shop.rivet:11): it stops there
+a test player's side never hears `Part.Touched` (pads.rivet:17): it goes on without
+```
+
 ## What no test ran
 
 `--coverage` lists the lines no test ran, among every function a test could call:
@@ -556,6 +563,7 @@ A fault is one of these:
 | steps that take too long | a server's step longer than three frames, second after second |
 | something grows without end | Instances, waiting threads, `on` blocks, a list or memory that each visit leaves more of, once everybody has left |
 | a save goes wrong | a value that can't be saved, or a save that didn't load |
+| a player's side differs from the server | a field of a `.mine`, or a `synced var`, that stood still on the server and is still something else on a player's side seconds later |
 
 A refused call or your own `warn` is no fault. After the faults come the lines of the game that no play ran, longest first: a fault there isn't found. Where the stand-in can't say what Roblox does, that thread stops and the report says so. It has no physics: a player who walks into a part touches it, but a loose part stays where the game put it.
 

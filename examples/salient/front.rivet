@@ -45,7 +45,7 @@ fn color_flag(i: int) {
 
 -- Half a second of every point: who is in it moves its bar, and it changes hands at the ends.
 pub fn push_points(dt: number) {
-    if result is not .Going {
+    if result != .Going {
         return
     }
 
@@ -94,7 +94,7 @@ pub fn push_points(dt: number) {
     let left = ends - Moment.now()
     let now = outcome(points, north_tickets, south_tickets, left)
 
-    if now is not .Going {
+    if now != .Going {
         finish(now)
     }
 }

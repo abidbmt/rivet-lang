@@ -30,7 +30,7 @@ fn trimmed(way: [Vector3]) -> [Vector3] {
 
 -- The officer sends an order. Gives whether it went out.
 pub fn send(evening: Evening, from: Trooper, squad: int, verb: Verb, way: [Vector3], by: int) -> bool {
-    if from.role != .Officer or way.len() == 0 or way.len() > POINTS or way.any(|at| not inside(at)) {
+    if from.role != .Officer or way.len() == 0 or way.len() > POINTS or way.find(|at| not inside(at)) != nil {
         return false
     }
 

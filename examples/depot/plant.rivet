@@ -1,4 +1,5 @@
 use ground.{CELL}
+use sides.{Side}
 use factory.{Factory, Machine, Works, Belt}
 
 -- Where each side's machines stand, and which belt goes where: 20 to a side, in two lines. It is written
@@ -56,8 +57,8 @@ let LINKS: [Link] = [
     Link(from: 8, to: 10),
 ]
 
-pub fn sites_of(side: int, across: int) -> [Site] {
-    if side == 1 {
+pub fn sites_of(side: Side, across: int) -> [Site] {
+    if side == .West {
         return SITES.copy()
     }
 
@@ -106,7 +107,7 @@ pub struct Plant {
     sites: [Site]
     paths: [[Vector3]]          -- of each belt
 
-    fn of(side: int, across: int) -> Plant {
+    fn of(side: Side, across: int) -> Plant {
         let factory = Factory()
         let sites = sites_of(side, across)
         let paths: [[Vector3]] = []
@@ -145,7 +146,7 @@ pub struct Plant {
 }
 
 test("both sides' plants make shells, and each gun gets some") {
-    for side in 1..2 {
+    for side in Side.cases {
         let plant = Plant.of(side, 128)
 
         for step in 1..1200 {

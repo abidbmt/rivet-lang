@@ -143,10 +143,10 @@ fn put(who: Mover, number: int, place: int) {
 
 -- Whether something stands where a man would.
 fn blocked(at: Vector3) -> bool {
-    ground.near(at.X, at.Z).any(|box| {
+    ground.near(at.X, at.Z).find(|box| {
         let there: Vector3 = box.frame().PointToObjectSpace(at)
         math.abs(there.X) < box.size.X / 2 + 0.3 and math.abs(there.Z) < box.size.Z / 2 + 0.3 and there.Y < box.size.Y / 2
-    })
+    }) != nil
 }
 
 -- Out, beside the vehicle, on the side of his seat, or on the other where something is in the way.

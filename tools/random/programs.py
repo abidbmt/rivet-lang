@@ -128,6 +128,17 @@ struct House {
     rooms: int = 1
 }
 let hall = House()
+struct Kit {
+    way: Way = Way()
+    p: P = P(a: 3)
+    gold: Box[int] = Box(item: 8)
+}
+struct Way {
+    at: V = V(x: 1, y: 2)
+    n: int = 6
+    legs: [int] = [3]
+}
+let kit = Kit()
 let tiles: [V: int] = [:]
 let seen: Set[int] = Set([3])
 let gp = P(a: 1, b: 2)
@@ -314,6 +325,40 @@ fn swaps(text: string, xs: [int]) -> int {
     })
     n
 }
+struct Bag[T] {
+    all: [T] = []
+    fn put(self, thing: T) -> int {
+        if self.all.len() < 30 { self.all.push(thing) }
+        self.all.len()
+    }
+    fn take(self) -> T? {
+        self.all.pop()
+    }
+}
+let bag: Bag[int] = Bag(all: [2, 3])
+let bytes = buffer.create(64)
+fn add_to[T](xs: [T], thing: T) {
+    if xs.len() < 30 { xs.push(thing) }
+}
+fn put_first[T](xs: [T], thing: T) {
+    if xs.len() < 30 { table.insert(xs, 1, thing) }
+}
+fn last_of[T](xs: [T]) -> T? {
+    xs.pop()
+}
+fn turn_over[T](xs: [T]) {
+    for i in 1..xs.len() // 2 {
+        let thing = xs[i]
+        xs[i] = xs[xs.len() - i + 1]
+        xs[xs.len() - i + 1] = thing
+    }
+}
+fn store[T](found: [int: T], at: int, thing: T) {
+    found[at] = thing
+}
+fn wire(n: int) -> int {
+    n % 16 * 4
+}
 """
 
 # What a program that runs on the stand-in server has besides.
@@ -375,6 +420,32 @@ fn hit(p: Player) -> int {
     stats.hits += 1
     stats.runs.push(g0)
     stats.hits
+}
+fn sent() -> string {
+    "{total_bid} {lot.bid} {lot.by.map(|n| "{n}").join(" ")} {lot.goal == .Idle}"
+}
+fn sent_to(p: Player) -> string {
+    let stats = Stats.of(p) ?? return ""
+    "{sent()} {stats.hits} {stats.runs.map(|n| "{n}").join(" ")}"
+}
+let saw: [string: string] = [:]
+server remote fn sees(player: Player, text: string) {
+    saw[player.Name] = text
+}
+client remote fn look() {
+    let stats = Stats.mine
+    sees("{sent()} {stats.hits} {stats.runs.map(|n| "{n}").join(" ")}")
+}
+fn compare(p: Player) {
+    let first_sent = sent_to(p)
+    await task.wait(1)
+    look(p)
+    await task.wait(1)
+    let last_sent = sent_to(p)
+    let shows = saw[p.Name] ?? return
+    if first_sent == last_sent and shows != last_sent {
+        print("WRONG: {p.Name} has {shows}, not {last_sent}")
+    }
 }
 server remote fn ask(player: Player, n: int, xs: [int]) {
     total_bid += n % 50
@@ -456,6 +527,7 @@ ALWAYS = {"leaf", "literal"}  # what every program can fall back on
 
 class Maker:
     table = "gm"  # the map there always is
+    lists = ("gl", "gp.xs", "kit.way.legs", "bag.all")  # and the lists
 
     def __init__(self, rng, off=(), world=False):
         self.rng = rng
@@ -656,9 +728,17 @@ class Maker:
             ("tile", 2, lambda: self.lazy("int", "(tiles[", v("V"), "] ?? ", v("int"), ")")),
             ("mate", 2, lambda: self.lazy("int", "(", self.base(s, d - 1), self.rng.choice([".mate?.item", ".mate?.count", ".mate?.swap(5)"]), " ?? ", v("int"), ")")),
             ("rooms", 1, lambda: c("hall.rooms")),
+            ("kit", 1, lambda: c(self.rng.choice(["kit.way.n", "kit.p.b", "kit.gold.item", "kit.way.legs.len()", "Kit().way.n", "Kit().p.a"]))),
             ("chief", 2, lambda: c("chief", self.rng.choice([".a", ".b", ".xs.len()", ".poke(2)", ".v.x"]))),
             ("crown", 2, lambda: c("crown(", v("int"), ")")),
             ("swaps", 1, lambda: c("swaps(", v("string"), ", ", v("[int]"), ")")),
+            ("put", 2, lambda: c("bag.put(", v("int"), ")")),
+            ("take-out", 2, lambda: self.lazy("int", "(", self.call("int?", "bag.take()"), " ?? ", v("int"), ")")),
+            ("last-of", 3, lambda: self.lazy("int", "(", self.call("int?", "last_of(", self.owned(s), ")"), " ?? ", v("int"), ")")),
+            ("table-remove", 3, lambda: self.lazy("int", "(", self.call("int?", "table.remove(", self.owned(s), ")"), " ?? ", v("int"), ")")),
+            ("pop-owned", 3, lambda: self.lazy("int", "(", self.call("int?", self.owned(s), ".pop()"), " ?? ", v("int"), ")")),
+            ("owned-len", 3, lambda: c(self.owned(s), ".len()", pure=True)),
+            ("read-byte", 1, lambda: c("buffer.readi32(bytes, wire(", v("int"), "))")),
             ("many", 2, lambda: c("sum_all(", v("int"), ", ", v("int"), ", ", v("int"), ")")),
             ("many-list", 2, lambda: c("sum_all(", v("int"), ", ", v("[int]"), "...)")),
             ("defaults", 2, lambda: c("spread(", v("int"), ")")),
@@ -1081,8 +1161,19 @@ class Maker:
             ("set-chief", 2, lambda: n("set", name("chief", "P"), r.choice([".a = ", ".b += ", ".a -= "]), self.small(s))),
             ("new-chief", 1, lambda: n("raw", "chief = ", v("P"))),
             ("set-rooms", 1, lambda: n("set", "hall.rooms += ", self.small(s))),
+            ("set-kit", 1, lambda: n("set", self.rng.choice(["kit.way.n", "kit.p.b", "kit.gold.count"]), " += ", self.small(s))),
             ("set-grown", 2, lambda: n("set", r.choice(["ups[", "downs["]), v("int", 1), r.choice(["] = ", "] += "]), self.small(s))),
             ("add-value", 1, lambda: n("set", self.base(s, 1), ".v += ", v("V"))),
+            ("insert", 4, lambda: self.insert(s)),
+            ("library", 3, lambda: n("do", "table.", r.choice(["clear", "sort"]), "(", self.owned(s), ")")),
+            ("library-remove", 2, lambda: self.remove_first(s)),
+            ("move", 2, lambda: self.moved(s)),
+            ("add-to", 4, lambda: n("do", r.choice(["add_to(", "put_first("]), self.owned(s), ", ", self.small(s), ")")),
+            ("add-other", 2, lambda: n("do", r.choice(["add_to(", "put_first("]), *r.choice([("team, ", v("P")), ("grid, ", v("[int]"), ".copy()"), ("foes, Foe(x: ", v("int"), ")")]), ")")),
+            ("turn-over", 2, lambda: n("do", "turn_over(", r.choice([self.owned(s), "team", "foes", "grid"]), ")")),
+            ("store", 2, lambda: n("do", *r.choice([("store(", self.map(s), ", ", v("int", 1), ", ", self.small(s)), ("store(kept, ", self.small(s, 1), ", ", v("P"))]), ")")),
+            ("write-byte", 2, lambda: n("do", "buffer.writei32(bytes, wire(", v("int"), "), ", self.small(s), ")")),
+            ("copy-bytes", 1, lambda: n("do", "buffer.", r.choice(["copy(bytes, 8, bytes, 0, 24)", "fill(bytes, 4, 1, 8)"]))),
             ("push-row", 2, lambda: n("raw", "if grid.len() < 9 ", block(n("do", "grid.push(", v("[int]"), ".copy())")))),
             ("set-cell", 2, lambda: n("set", f"grid[{r.choice([1, 2])}][1]", r.choice([" = ", " += "]), self.small(s))),
             ("keep-call", 2, lambda: n("raw", "if calls.len() < 9 ", block(n("do", "calls.push(", self.fn_value(s, 2), ")")))),
@@ -1115,6 +1206,7 @@ class Maker:
                 ("seen-bank", 1, lambda: n("do", v("Bank", 1), ".seen.add(", v("int", 1), ")")),
                 ("lot-bank", 1, lambda: n("do", v("Bank", 1), ".lots.push(Sold(bid: ", v("int"), ", by: ", v("[int]"), ".copy()))")),
                 ("set-stats", 2, lambda: n("set", "Stats.of(", v("Player", 1), ")!.hits += ", self.small(s))),
+                ("shuffle", 1, lambda: n("do", "Random.new(", self.number(1, 9), ").Shuffle(", self.owned(s), ")")),
                 ("set-lot", 2, lambda: n("set", "lot.bid", r.choice([" = ", " += "]), self.small(s))),
                 ("new-lot", 1, lambda: n("raw", "lot = Lot(bid: ", v("int"), ", goal: .Rest(", v("int"), "))")),
                 ("push-lot", 1, lambda: n("raw", "if lot.by.len() < 30 ", block(n("do", "lot.by.push(", v("int"), ")")))),
@@ -1136,6 +1228,8 @@ class Maker:
                 ("for-map", 1, lambda: self.entries(s)),
                 ("range", 4, lambda: self.count_up(s)),
                 ("while", 2, lambda: self.turns(s)),
+                ("until-long", 6, lambda: self.until_long(s)),
+                ("handed", 2, lambda: self.handed(s)),
                 ("tested", 5, lambda: self.tested(s)),
                 ("for-next", 2, lambda: self.walk(s)),
                 ("seat", 2, lambda: self.seated(s)),
@@ -1193,6 +1287,83 @@ class Maker:
         xs = self.list(s, 0)
         push = Node("do", [xs.copy(), ".push(", self.small(s), ")"])
         return [Node("if", ["if ", self.call("bool", "(", xs, ".len() < 40)"), " ", block([push])])]
+
+    def owned(self, s):
+        """A list the program keeps, whose name can be written again and again."""
+        kept = [*self.lists, *s.of("[int]")]
+        if self.world:
+            kept += ["lot.by", "lot.by", "lot.by"]
+        return name(self.rng.choice(kept), "[int]")
+
+    def insert(self, s):
+        """An item put at a place of a list, the first, the last or one between."""
+        xs = self.owned(s)
+        i = self.rng.choice(["1", f"{xs.text()}.len() + 1", self.call("int", "(", self.int(s, 1), " % (", xs, ".len() + 1) + 1)")])
+        put = Node("do", ["table.insert(", xs.copy(), ", ", i, ", ", self.leaf("int", s, self.number), ")"])
+        return [Node("if", ["if ", self.call("bool", "(", xs, ".len() < 30)"), " ", block([put])])]
+
+    def remove_first(self, s):
+        xs = self.owned(s)
+        i = self.rng.choice(["1", f"{xs.text()}.len()"])
+        gone = Node("print", ["print(", self.rng.choice([f"table.remove({xs.text()}, {i}) ?? 0", f"{xs.text()}.remove({i})"]), ")"])
+        return [Node("if", ["if ", self.call("bool", "(", xs, ".len() > 0)"), " ", block([gone])])]
+
+    def moved(self, s):
+        """Items of one list written into another, or further on in the same one."""
+        xs, to = self.owned(s), self.owned(s)
+        at = self.rng.choice(["1", f"{to.text()}.len() + 1"])
+        move = Node("raw", [f"table.move({xs.text()}, 1, {xs.text()}.len(), {at}, {to.text()})"])
+        return [Node("raw", [f"if {xs.text()}.len() < 12 and {to.text()}.len() < 20 ", block([move])])]
+
+    def until_long(self, s):
+        """A loop that ends once a list is long or short enough, whose lines make it so."""
+        r = self.rng
+        xs, turns = self.owned(s).text(), self.fresh("m")
+        inner = s.inner(loop=True)
+        inner.names[turns] = ("int", False)
+        if r.random() < 0.6:
+            test = f"{xs}.len() < {r.randint(3, 12)}"
+            one = lambda: self.leaf("int", inner, self.number)
+            change = r.choice([
+                lambda: ["table.insert(", xs, ", 1, ", one(), ")"],
+                lambda: ["add_to(", xs, ", ", one(), ")"],
+                lambda: ["put_first(", xs, ", ", one(), ")"],
+                lambda: [xs, ".push(", one(), ")"],
+                lambda: ["let _ = grow(", xs, ", ", one(), ")"],
+                lambda: ["table.move([7, 8], 1, 2, ", xs, ".len() + 1, ", xs, ")"],
+            ])()
+        else:
+            test = f"{xs}.len() > {r.randint(0, 3)}"
+            change = r.choice([
+                [f"table.remove({xs})"],
+                [f"table.remove({xs}, 1)"],
+                [f"table.clear({xs})"],
+                [f"let _ = last_of({xs})"],
+                [f"let _ = shrink({xs})"],
+                [f"{xs}.pop()"],
+            ])
+        lines = [Node("raw", [f"{turns} += 1"]), *self.lines(inner, r.randint(0, 1)), Node("raw", change)]
+        show = Node("print", [f'print("until {{{turns}}} {{{xs}.len()}}")'])
+        return [Node("raw", [f"var {turns} = 0"]), Node("raw", [f"while {test} and {turns} < 40 ", block(lines)]), show]
+
+    def handed(self, s):
+        """A function Luau's own code runs: `string.gsub`, a coroutine, or `task.spawn` with one held as `any`."""
+        r = self.rng
+        xs, f, turns = self.owned(s).text(), self.fresh("f"), self.fresh("m")
+        change = f"let _ = grow({xs}, {r.randint(1, 9)})"
+        made, run = r.choice([
+            (f"let {f}: any = || {{ {change} }}", f'let _ = string.gsub("a", "a", {f})'),
+            (f"let {f}: any = || {{ {change} }}", f"task.spawn({f})"),
+            (f"let {f} = coroutine.create(|| {{\n    loop {{\n        {change}\n        coroutine.yield()\n    }}\n}})", f"coroutine.resume({f})"),
+        ])
+        text = f"""{made}
+var {turns} = 0
+while {xs}.len() < {r.randint(3, 9)} and {turns} < 12 {{
+    {turns} += 1
+    {run}
+}}
+print("handed {{{turns}}} {{{xs}.len()}}")"""
+        return from_text(text)
 
     def item(self, s):
         xs = self.list(s, 0)
@@ -1598,7 +1769,7 @@ class Maker:
 
     def shown(self, more=()):
         """Lines that print what every top-level name holds."""
-        names = ("gl", "gp", "g0", "Spark.len()", "gb", "hall", "ups", "downs", "tiles", "seen", "team", "gm", "grid", "kept", *more)
+        names = ("gl", "gp", "g0", "Spark.len()", "gb", "hall", "kit", "ups", "downs", "tiles", "seen", "team", "gm", "grid", "kept", "bag", "string.len(buffer.tostring(bytes))", *more)
         return [Node("raw", [f"print({n})"]) for n in names] + from_text(END)
 
     def on_server(self):
@@ -1610,6 +1781,7 @@ class Maker:
         body += self.lines(s, self.rng.randint(1, 3))
         body += from_text('print("back {work(6, [3, 2], gp, bo, ana)}")\nawait task.wait(30)')
         body += self.shown(("total_bid", "lot", "Bank.of(ana)!", "Bank.of(bo)!", "Stats.of(ana)!", 'say.last(bo) ?? "-"'))
+        body += from_text("await compare(ana)\nawait compare(bo)")
         body += from_text('await leave(ana)\nlet back = await join("Ana")\nprint(Bank.of(back)!)')
         return [heard, Node("raw", ['test("random") ', block(body)])]
 
@@ -1653,6 +1825,7 @@ class Side(Maker):
     """Writes the lines a player's client runs, from the kinds of code that use no name of the server's."""
 
     table = "cm"
+    lists = ("cl", "cp.xs")
     KINDS = set(
         """
         leaf arithmetic rest minus max field deep-field value-field len at index-name total three three-same grow shrink score size best or-else
@@ -1663,6 +1836,7 @@ class Side(Maker):
         print-one set-field add-field set-list-field set-case set-plain set-value set-maybe push set-item set-map remove-map clear sort retain
         turn call new-mate add-value sort-by sub-list take add if-let match-lines for for-place for-map range while tested for-next while-let
         labelled local-fn spawn ticks defer leave else-leave return else-return wait paced lot-field
+        last-of table-remove pop-owned owned-len insert library library-remove move add-to until-long handed
         """.split()
     )
 

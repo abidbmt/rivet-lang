@@ -70,7 +70,7 @@ pub fn throw_from(at: Vector3) -> Vector3 {
 }
 
 test("one on the summit holds it, two or more fight for it") {
-    expect(summit_of([]) is .Empty)
+    expect(summit_of([]) == .Empty)
     expect(summit_of(["Ana"]).text() == "Ana holds the summit")
     expect(summit_of(["Ana", "Bo", "Cy"]).text() == "3 fight for the summit")
 }

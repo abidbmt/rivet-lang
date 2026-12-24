@@ -329,7 +329,7 @@ fn country(field: Field) {
 
     let empty = |x: number, z: number, room: number| {
         let here = Vector3(x, 0, z) * METRE
-        not Place.cases.any(|place| (place.at() - here).Magnitude < place.round() + room * METRE)
+        Place.cases.find(|place| (place.at() - here).Magnitude < place.round() + room * METRE) == nil
     }
 
     -- Walls, and hedges on banks of earth: every fifty metres something to get behind.

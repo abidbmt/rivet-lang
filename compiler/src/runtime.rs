@@ -244,7 +244,7 @@ end"#;
 /// of the class and holds each of those, the first child of that name as
 /// `FindFirstChild` finds it, and nil otherwise. `class` is false when `x` is
 /// known to be of the class.
-pub const AS_KIDS: &str = r#"local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+const AS_KIDS: &str = r#"local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
@@ -253,14 +253,22 @@ pub const AS_KIDS: &str = r#"local function rivet_as_kids(x: Instance?, kids: { 
 		local kind = kids[i + 1]
 		if type(kind) == "string" then
 			if c == nil or not c:IsA(kind) then
+@hear 				rivet_see(x, "+")
 				return nil
 			end
 		elseif rivet_as_kids(c, kind) == nil then
+@hear 			rivet_see(x, "+")
 			return nil
 		end
 	end
 	return x
 end"#;
+
+/// [`AS_KIDS`]; where a screen listens to Roblox's own Instances, a
+/// character that lacks a part yet is looked at again as its parts come.
+pub fn as_kids(hears: bool) -> String {
+    pick(AS_KIDS, hears)
+}
 
 /// `(found as? Chest)!`: `found` when `rivet_as_kids` gives it, or a stop at
 /// the line that wrote it. The stop names the first child that is missing
@@ -1527,7 +1535,7 @@ end
 -- How a CFrame is turned: which of its quaternion's four numbers is the
 -- largest, made positive, then the other three, `n` steps to 1. The largest
 -- is what is left of 1.
-@native local function turned(at: number, frame: CFrame, n: number): number
+@native local function turnsteps(frame: CFrame, n: number): (number, number, number, number)
 	local _, _, _, a, b, c, d, e, f, g, h, i = frame:GetComponents()
 	local w, x, y, z = 1 + a + e + i, 1 + a - e - i, 1 - a + e - i, 1 - a - e + i
 	local most, p, q, r = 0, h - f, c - g, d - b
@@ -1543,13 +1551,17 @@ end
 	end
 	-- One that has no turn goes as if not turned.
 	if (p + q + r + top) * 0 ~= 0 then
-		most, p, q, r, top = 0, 0, 0, 0, 1
+		return 0, 0, 0, 0
 	end
-	buffer.writeu8(out, at, most)
 	local s = n / (2 * math.sqrt(top))
-	at = int(at + 1, math.round(p * s))
-	at = int(at, math.round(q * s))
-	return int(at, math.round(r * s))
+	return most, math.round(p * s), math.round(q * s), math.round(r * s)
+end
+@native local function turned(at: number, frame: CFrame, n: number): number
+	local most, p, q, r = turnsteps(frame, n)
+	buffer.writeu8(out, at, most)
+	at = int(at + 1, p)
+	at = int(at, q)
+	return int(at, r)
 end
 @native local function readturned(b: buffer, at: number, len: number, n: number): (number?, number, number, number, number)
 	if at >= len then
@@ -1613,6 +1625,141 @@ fn part(text: &str, name: &str, keep: bool) -> String {
 pub fn wire(steps: bool, turns: bool) -> String {
     part(&part(WIRE, "steps", steps), "turns", turns)
 }
+
+/// What a library's `Sending[T]` writes and reads with (`luau/sending.rs`),
+/// after `wire`: numbers in steps told from what they were, and what agrees
+/// with what was told.
+pub const SENDING: &str = r#"-- A number in `n` steps to 1, from what it was: how many more. Where it was
+-- 2^22 steps or more, which a Vector3 can't hold to the step, it is told
+-- from 0.
+@native local function place(at: number, a: number, was: number, n: number): number
+	local k = math.round(was * n)
+	return int(at, math.round(a * n) - if math.abs(k) < 4194304 then k else 0)
+end
+@native local function readplace(b: buffer, at: number, len: number, was: number, n: number): (number, number)
+	local d, after = readsteps(b, at, len)
+	local k = math.round(was * n)
+	return (d :: number + if math.abs(k) < 4194304 then k else 0) / n, after
+end
+@native local function places(at: number, a: Vector3, was: Vector3, n: number): number
+	at = place(at, a.X, was.X, n)
+	at = place(at, a.Y, was.Y, n)
+	return place(at, a.Z, was.Z, n)
+end
+@native local function readplaces(b: buffer, at: number, len: number, was: Vector3, n: number): (Vector3, number)
+	local x, y, z
+	x, at = readplace(b, at, len, was.X, n)
+	y, at = readplace(b, at, len, was.Y, n)
+	z, at = readplace(b, at, len, was.Z, n)
+	return vector.create(x, y, z) :: any, at
+end
+@native local function apart(a: Vector3, b: Vector3, n: number): boolean
+	return a ~= b
+		and (
+			math.round(a.X * n) ~= math.round(b.X * n)
+			or math.round(a.Y * n) ~= math.round(b.Y * n)
+			or math.round(a.Z * n) ~= math.round(b.Z * n)
+		)
+end
+@native local function near(a: Vector3, b: Vector3, by: number): boolean
+	return not (math.abs(a.X - b.X) > by or math.abs(a.Y - b.Y) > by or math.abs(a.Z - b.Z) > by)
+end
+local function places2(at: number, a: Vector2, was: Vector2, n: number): number
+	at = place(at, a.X, was.X, n)
+	return place(at, a.Y, was.Y, n)
+end
+local function readplaces2(b: buffer, at: number, len: number, was: Vector2, n: number): (Vector2, number)
+	local x, y
+	x, at = readplace(b, at, len, was.X, n)
+	y, at = readplace(b, at, len, was.Y, n)
+	return Vector2.new(x, y), at
+end
+local function apart2(a: Vector2, b: Vector2, n: number): boolean
+	return math.round(a.X * n) ~= math.round(b.X * n) or math.round(a.Y * n) ~= math.round(b.Y * n)
+end
+local function near2(a: Vector2, b: Vector2, by: number): boolean
+	return not (math.abs(a.X - b.X) > by or math.abs(a.Y - b.Y) > by)
+end
+-- Whether two CFrames are turned differently, `n` steps to 1 of what
+-- `turnsteps` gives, or at all where `n` is 0.
+@native local function spun(a: CFrame, b: CFrame, n: number): boolean
+	if n == 0 then
+		return a.Rotation ~= b.Rotation
+	end
+	local k, x, y, z = turnsteps(a, n)
+	local k2, x2, y2, z2 = turnsteps(b, n)
+	return k ~= k2 or x ~= x2 or y ~= y2 or z ~= z2
+end
+-- A CFrame: whether its turn is sent too, its place as `places` sends it, or
+-- whole where `n` is -1, then the turn, or its nine numbers where `turns` is
+-- 0.
+@native local function frames(at: number, a: CFrame, was: CFrame, n: number, turns: number): number
+	local spins = spun(a, was, turns)
+	buffer.writeu8(out, at, if spins then 1 else 0)
+	at += 1
+	if n < 0 then
+		buffer.writef32(out, at, a.X)
+		buffer.writef32(out, at + 4, a.Y)
+		buffer.writef32(out, at + 8, a.Z)
+		at += 12
+	else
+		at = places(at, a.Position, was.Position, n)
+	end
+	if not spins then
+		return at
+	elseif turns > 0 then
+		return turned(at, a, turns)
+	end
+	for i, v in { select(4, a:GetComponents()) } do
+		buffer.writef32(out, at + i * 4 - 4, v)
+	end
+	return at + 36
+end
+@native local function readframes(b: buffer, at: number, len: number, was: CFrame, n: number, turns: number): (CFrame, number)
+	local spins = buffer.readu8(b, at) == 1
+	at += 1
+	local place: Vector3
+	if n < 0 then
+		place = Vector3.new(buffer.readf32(b, at), buffer.readf32(b, at + 4), buffer.readf32(b, at + 8))
+		at += 12
+	else
+		place, at = readplaces(b, at, len, was.Position, n)
+	end
+	if not spins then
+		return was.Rotation + place, at
+	elseif turns > 0 then
+		local x, y, z, w
+		x, y, z, w, at = readturned(b, at, len, turns)
+		return CFrame.new(place.X, place.Y, place.Z, x :: number, y, z, w), at
+	end
+	local r = table.create(9)
+	for i = 0, 8 do
+		r[i + 1] = buffer.readf32(b, at + i * 4)
+	end
+	return CFrame.new(place.X, place.Y, place.Z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]), at + 36
+end
+@native local function framed(a: CFrame, b: CFrame, n: number, turns: number): boolean
+	if a == b then
+		return false
+	end
+	local p, q = a.Position, b.Position
+	return (if n < 0 then p ~= q else apart(p, q, n)) or spun(a, b, turns)
+end
+-- The nine numbers of two turns are apart by 2 of the angle between them
+-- squared, together.
+@native local function nearframe(a: CFrame, b: CFrame, by: number, turn: number): boolean
+	if a == b then
+		return true
+	elseif not near(a.Position, b.Position, by) then
+		return false
+	end
+	local x, y, z = a.XVector - b.XVector, a.YVector - b.YVector, a.ZVector - b.ZVector
+	return not (vector.dot(x, x) + vector.dot(y, y) + vector.dot(z, z) > 2 * turn * turn)
+end
+-- A number sent whole, worked out on two machines.
+local function same(a: number, b: number): boolean
+	return a == b or math.abs(a - b) <= 1e-12 * math.max(math.abs(a), math.abs(b))
+end"#;
 
 /// The codec, with a set's lines only for a game that saves one, and those
 /// of an enum whose cases hold values only for one that saves such an enum.
@@ -3867,15 +4014,18 @@ end"#;
 /// then what it made goes too. A block joins before what it makes, so a
 /// change remakes it first: a row it takes away never runs on a list that
 /// no longer holds its item.
-pub const FOLLOW: &str = r##"local rivet_scope: { any }? = nil
+const FOLLOW: &str = r##"local rivet_scope: { any }? = nil
 type RivetSet = {
 	list: { (any?, string?) -> () },
 	live: { [(any?, string?) -> ()]: boolean },
 	dead: number,
 	one: ((any?, string?) -> ())?,
+@hear 	hears: boolean?,
 }
-local function rivet_set(): RivetSet
-	return { list = {}, live = {}, dead = 0, one = nil }
+@plain local function rivet_set(): RivetSet
+@plain 	return { list = {}, live = {}, dead = 0, one = nil }
+@hear local function rivet_set(hears: boolean?): RivetSet
+@hear 	return { list = {}, live = {}, dead = 0, one = nil, hears = hears }
 end
 local function rivet_show_each(set: RivetSet, item: any?, field: string?)
 	local list, live = set.list, set.live
@@ -3944,12 +4094,92 @@ local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 		end
 	end
 end
+@hear -- What is being worked out, where it reads what Roblox changes.
+@hear local rivet_hearing: any = nil
+@hear -- An Instance whose property is read next: what is being worked out is
+@hear -- worked out again when its changed signal comes. "+" is what goes in it.
+@hear local function rivet_see<T>(item: T, name: string): T
+@hear 	local h = rivet_hearing
+@hear 	if h ~= nil then
+@hear 		local links = h.links[item]
+@hear 		if links == nil then
+@hear 			links = {}
+@hear 			h.links[item] = links
+@hear 		end
+@hear 		local link = links[name]
+@hear 		if link == nil then
+@hear 			local one = item :: any
+@hear 			local signal = if name == "+" then one.DescendantAdded else one:GetPropertyChangedSignal(name)
+@hear 			link = { signal:Connect(h.again), 0 }
+@hear 			links[name] = link
+@hear 			h.count += 1
+@hear 		end
+@hear 		if link[2] ~= h.turn then
+@hear 			link[2] = h.turn
+@hear 			h.seen += 1
+@hear 		end
+@hear 	end
+@hear 	return item
+@hear end
+@hear -- `work`, listening to what it read last; and what ends that. When none of
+@hear -- the sets hears, as when a call gave a plain value, `work` itself.
+@hear local function rivet_hear(sets: { RivetSet }, work: () -> (), again: (() -> ())?): (() -> (), (() -> ())?)
+@hear 	local hears = false
+@hear 	for _, set in sets do
+@hear 		hears = hears or set.hears == true
+@hear 	end
+@hear 	if not hears then
+@hear 		return work, nil
+@hear 	end
+@hear 	local h = { links = {}, turn = 0, count = 0, seen = 0, again = nil :: any }
+@hear 	local function leave(all: boolean)
+@hear 		for item, links in h.links do
+@hear 			for name, link in links do
+@hear 				if all or link[2] ~= h.turn then
+@hear 					link[1]:Disconnect()
+@hear 					links[name] = nil
+@hear 					h.count -= 1
+@hear 				end
+@hear 			end
+@hear 			if next(links) == nil then
+@hear 				h.links[item] = nil
+@hear 			end
+@hear 		end
+@hear 	end
+@hear 	local function run()
+@hear 		h.turn += 1
+@hear 		h.seen = 0
+@hear 		local outer = rivet_hearing
+@hear 		rivet_hearing = h
+@hear 		local ok, err = pcall(work)
+@hear 		rivet_hearing = outer
+@hear 		if h.seen < h.count then
+@hear 			leave(false)
+@hear 		end
+@hear 		if not ok then
+@hear 			error(err, 0)
+@hear 		end
+@hear 	end
+@hear 	local more = again or run
+@hear 	h.again = function()
+@hear 		more()
+@hear 	end
+@hear 	return run, function()
+@hear 		leave(true)
+@hear 	end
+@hear end
 local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
-	show()
+@plain 	show()
 	local sets = { ... }
+@hear 	local quiet
+@hear 	show, quiet = rivet_hear(sets, show)
+@hear 	show()
 	rivet_join(sets, show)
 	local function stop()
 		rivet_leave(sets, show)
+@hear 		if quiet ~= nil then
+@hear 			quiet()
+@hear 		end
 	end
 	-- A block that takes its Instance away stops it at once: Destroying may
 	-- come later, after a change it can no longer read.
@@ -3994,8 +4224,13 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 		clear()
 		run()
 	end
+@hear 	local quiet
+@hear 	body, quiet = rivet_hear(sets, body, show)
 	local function stop()
 		rivet_leave(sets, show)
+@hear 		if quiet ~= nil then
+@hear 			quiet()
+@hear 		end
 		clear()
 	end
 	rivet_join(sets, show)
@@ -4005,6 +4240,25 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	end
 	rivet_until({ Disconnect = stop }, owner)
 end"##;
+
+/// [`FOLLOW`], with what listens to Roblox's own Instances (`rivet_see`)
+/// where a screen on this side reads one's property.
+pub fn follow(hears: bool) -> String {
+    pick(FOLLOW, hears)
+}
+
+/// A text's lines, those after `@hear ` where a screen listens to Roblox's
+/// own Instances, and those after `@plain ` where none does.
+fn pick(text: &str, hears: bool) -> String {
+    let (kept, left) = if hears {
+        ("@hear ", "@plain ")
+    } else {
+        ("@plain ", "@hear ")
+    };
+    let lines = text.lines().filter(|l| !l.starts_with(left));
+    let lines: Vec<&str> = lines.map(|l| l.strip_prefix(kept).unwrap_or(l)).collect();
+    lines.join("\n")
+}
 
 /// What a function's parameter a screen follows was given (`Program::lazy`):
 /// the sets a call gives beside the value, joined with those of where the
@@ -4304,8 +4558,13 @@ end
 			error(err, 0)
 		end
 	end
+@hear 	local quiet
+@hear 	body, quiet = rivet_hear(sets, body, run)
 	local function stop(gone: boolean?)
 		rivet_leave(sets, run)
+@hear 		if quiet ~= nil then
+@hear 			quiet()
+@hear 		end
 		for _, r in rows do
 			clear(r, gone)
 		end
@@ -4325,9 +4584,10 @@ end
 end"##;
 
 /// [`ROWS`], with the lines that set one item's field again (`rivet_field`,
-/// `rivet_show_item`) when some kept row on this side has them, and those
-/// that number the rows when a list lays some out.
-pub fn rows(fields: bool, order: bool) -> String {
+/// `rivet_show_item`) when some kept row on this side has them, those that
+/// number the rows when a list lays some out, and those that listen to what
+/// a list's head reads of Roblox's own Instances.
+pub fn rows(fields: bool, order: bool, hears: bool) -> String {
     let mut out = Vec::new();
     let mut keep = true;
     let mut params = String::new();
@@ -4347,6 +4607,9 @@ pub fn rows(fields: bool, order: bool) -> String {
             "@fields-end" | "@order-end" => keep = true,
             "@head" => out.push(head.as_str()),
             _ if !keep => {}
+            _ if line.starts_with("@hear ") => {
+                out.extend(line.strip_prefix("@hear ").filter(|_| hears));
+            }
             _ => match (line.strip_prefix("@fields "), line.strip_prefix("@plain ")) {
                 (Some(l), _) if fields => out.push(l),
                 (_, Some(l)) if !fields => out.push(l),
@@ -4914,6 +5177,16 @@ function rivet_stand.GetPlayerFromCharacter(_, body)
 	end
 	return nil
 end
+-- A test player's id is no account of Roblox's, so its name is said here.
+function rivet_stand.GetNameFromUserIdAsync(_, id)
+	task.wait()
+	for name, one in rivet_ids do
+		if one == id then
+			return name
+		end
+	end
+	return rivet_players_real:GetNameFromUserIdAsync(id)
+end
 setmetatable(rivet_stand, {
 	__index = function(_, k)
 		local v = rivet_players_real[k]
@@ -4926,6 +5199,15 @@ setmetatable(rivet_stand, {
 	end,
 })
 local rivet_remotes = {}
+-- The test's player, also where the code gave Roblox's own Instance of them.
+local function rivet_whose(p)
+	for _, q in rivet_list do
+		if q.rivet_root == p then
+			return q
+		end
+	end
+	return p
+end
 local function rivet_remote(class)
 	local r = { ClassName = class, Name = class, Parent = nil, handlers = {}, sent = {} }
 	table.insert(rivet_remotes, r)
@@ -4939,6 +5221,7 @@ local function rivet_remote(class)
 		end,
 	}
 	function r.FireClient(_, p, ...)
+		p = rivet_whose(p)
 		table.insert(r.sent, { p, table.pack(...) })
 		if rivet_sides ~= nil then
 			rivet_sides.call(r, p, ...)
@@ -5043,11 +5326,12 @@ local function rivet_person(name, id, locale)
 			return root[m](root, ...)
 		end
 	end
+	-- What a test player starts without, its character and team, tells when
+	-- it is set, as its Presence does.
+	local held, told = {}, { Presence = p.rivet_presence }
 	function p.GetPropertyChangedSignal(_, name)
-		if name == "Presence" then
-			return p.rivet_presence
-		end
-		return root:GetPropertyChangedSignal(name)
+		told[name] = told[name] or rivet_signal()
+		return told[name]
 	end
 	function p.IsA(_, class)
 		return class == "Player" or class == "Instance"
@@ -5065,6 +5349,11 @@ local function rivet_person(name, id, locale)
 	function p.Kick()
 		task.spawn(rivet_play.leave, p)
 	end
+	-- From the head, and 0 without a character, as on Roblox.
+	function p.DistanceFromCharacter(_, point)
+		local head = p.Character and p.Character:FindFirstChild("Head")
+		return if head ~= nil then (head.Position - point).Magnitude else 0
+	end
 	-- As on Roblox: the old body's `CharacterRemoving`, then it is
 	-- destroyed, then a new one where it stood, and `CharacterAdded`.
 	function p.LoadCharacterAsync()
@@ -5081,9 +5370,18 @@ local function rivet_person(name, id, locale)
 		p.Character = rivet_play_body(name, at)
 		p.CharacterAdded.fire(p.Character)
 	end
-	return setmetatable(p, { __tostring = function()
-		return name
-	end })
+	return setmetatable(p, {
+		__tostring = function()
+			return name
+		end,
+		__index = held,
+		__newindex = function(_, key, v)
+			held[key] = v
+			if told[key] ~= nil then
+				told[key].fire()
+			end
+		end,
+	})
 end
 function rivet_play.is_player(v)
 	return type(v) == "table" and v.rivet_root ~= nil
@@ -6168,7 +6466,7 @@ end
 		if text ~= nil then
 			task.spawn(function()
 				local holder = {}
-				rivet_touch_button(text, holder)
+				rivet_touch_button(text, holder, context)
 				aim.button = holder.UIButton
 
 				if aim.button ~= nil then
@@ -6207,12 +6505,12 @@ end"#;
 /// its RemoteEvent, and sends that: each press alone, each release alone,
 /// or each change, a `bool` at once and a `number` or `Vector2` at most 20
 /// times a second, the newest last.
-const INPUT_CLIENT: &str = r#"local rivet_touch_column: Frame? = nil
+const INPUT_CLIENT: &str = r#"local rivet_touch_place: Frame? = nil
 
-local function rivet_touch_button(text: string, binding: InputBinding)
-	local column = rivet_touch_column
+local function rivet_touch_button(text: string, binding: InputBinding, context: InputContext)
+	local place = rivet_touch_place
 
-	if column == nil then
+	if place == nil then
 		local input = game:GetService("UserInputService")
 		local player = game:GetService("Players").LocalPlayer
 		local gui = player and player:WaitForChild("PlayerGui", math.huge)
@@ -6230,38 +6528,42 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 			screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
 		end)
 
-		-- A column at the right, above Roblox's jump button, each button
-		-- a seventh of the screen's height across.
-		column = Instance.new("Frame")
-		column.Name = "Buttons"
-		column.AnchorPoint = Vector2.new(1, 1)
-		column.Position = UDim2.new(1, -16, 0.6, 0)
-		column.Size = UDim2.new(0.15, 0, 0.6, 0)
-		column.SizeConstraint = Enum.SizeConstraint.RelativeYY
-		column.BackgroundTransparency = 1
-		local list = Instance.new("UIListLayout")
-		list.VerticalAlignment = Enum.VerticalAlignment.Bottom
-		list.HorizontalAlignment = Enum.HorizontalAlignment.Right
-		list.SortOrder = Enum.SortOrder.LayoutOrder
-		list.Padding = UDim.new(0.03, 0)
-		list.Parent = column
-		column.Parent = screen
+		-- At the right, above Roblox's jump button: three high, the first
+		-- nearest the thumb, then the next column to the left.
+		place = Instance.new("Frame")
+		place.Name = "Buttons"
+		place.AnchorPoint = Vector2.new(1, 1)
+		place.Position = UDim2.new(1, -16, 0.6, 0)
+		place.Size = UDim2.new(0.6, 0, 0.6, 0)
+		place.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		place.BackgroundTransparency = 1
+		local most = Instance.new("UISizeConstraint")
+		most.MaxSize = Vector2.new(230, 230)
+		most.Parent = place
+		local grid = Instance.new("UIGridLayout")
+		grid.CellSize = UDim2.new(0.31, 0, 0.31, 0)
+		grid.CellPadding = UDim2.new(0.035, 0, 0.035, 0)
+		grid.FillDirection = Enum.FillDirection.Vertical
+		grid.FillDirectionMaxCells = 3
+		grid.StartCorner = Enum.StartCorner.BottomRight
+		grid.VerticalAlignment = Enum.VerticalAlignment.Bottom
+		grid.HorizontalAlignment = Enum.HorizontalAlignment.Right
+		grid.SortOrder = Enum.SortOrder.LayoutOrder
+		grid.Parent = place
+		place.Parent = screen
 		screen.Parent = gui
-		rivet_touch_column = column
+		rivet_touch_place = place
 	end
 
 	local button = Instance.new("TextButton")
 	button.Name = text
 	button.Text = text
-	button.LayoutOrder = -#column:GetChildren()
-	button.Size = UDim2.new(1, 0, 1, 0)
+	button.LayoutOrder = #place:GetChildren()
 	button.BackgroundColor3 = Color3.new(0, 0, 0)
 	button.BackgroundTransparency = 0.45
 	button.TextColor3 = Color3.new(1, 1, 1)
 	button.TextScaled = true
 	button.FontFace = Font.fromEnum(Enum.Font.GothamBold)
-	local square = Instance.new("UIAspectRatioConstraint")
-	square.Parent = button
 	local round = Instance.new("UICorner")
 	round.CornerRadius = UDim.new(0.5, 0)
 	round.Parent = button
@@ -6269,8 +6571,14 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	pad.PaddingLeft = UDim.new(0.15, 0)
 	pad.PaddingRight = UDim.new(0.15, 0)
 	pad.Parent = button
-	button.Parent = column
+	button.Visible = context.Enabled
+	button.Parent = place
 	binding.UIButton = button
+
+	-- A game's keys turned off take their buttons along.
+	context:GetPropertyChangedSignal("Enabled"):Connect(function()
+		button.Visible = context.Enabled
+	end)
 end
 
 @vr -- A headset's controllers report as a gamepad, so while one is worn an
@@ -6353,7 +6661,7 @@ end
 			local binding = Instance.new("InputBinding")
 			binding.Name = "Touch"
 			binding.Parent = action
-			task.spawn(rivet_touch_button, a[4], binding)
+			task.spawn(rivet_touch_button, a[4], binding, context)
 		end
 
 		action.Parent = context

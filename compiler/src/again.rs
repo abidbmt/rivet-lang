@@ -1198,23 +1198,11 @@ impl Walk<'_> {
                 self.tell(span, Kind::Later, &what, help);
             }
             "Instance.new" | "Instance.fromExisting" => self.makes("Instance", span, frame),
-            "table.insert" | "table.remove" | "table.sort" | "table.clear" | "buffer.fill"
-            | "buffer.copy" => {
-                if let Some(&to) = args.first() {
+            _ => {
+                if let Some(to) = crate::effects::library_changes(path, args) {
                     self.change(to, span, frame);
                 }
             }
-            "table.move" => {
-                if let Some(&to) = args.get(4).or(args.first()) {
-                    self.change(to, span, frame);
-                }
-            }
-            _ if path.starts_with("buffer.write") => {
-                if let Some(&to) = args.first() {
-                    self.change(to, span, frame);
-                }
-            }
-            _ => {}
         }
     }
 

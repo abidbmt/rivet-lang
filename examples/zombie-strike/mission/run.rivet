@@ -93,7 +93,7 @@ fn fill(room: Room) {
                 }
             } else if left < room.zombies / 2 {
                 for other in walkers {
-                    if other.mind is .Wander {
+                    if other.mind == .Wander {
                         hunt(other, nil)
                     }
                 }
@@ -187,23 +187,27 @@ fn begin() {
 }
 
 fn everyone_here() -> bool {
-    Players.playing().count(|player| player.Character != nil) >= MEMBERS
+    Players.playing().filter(|player| player.Character != nil).len() >= MEMBERS
 }
 
 on Players.spawned |_, _, _| {
-    if stage is .Joining {
-        if everyone_here() {
-            stage = .Ready
-            await task.wait(5)
-            await begin()
+    match stage {
+        Joining(_) => {
+            if everyone_here() {
+                stage = .Ready
+                await task.wait(5)
+                await begin()
+            }
         }
+        _ => {}
     }
 }
 
 after(30) {
-    if stage is .Joining {
-        spawn {
+    match stage {
+        Joining(_) => spawn {
             await begin()
         }
+        _ => {}
     }
 }

@@ -33,7 +33,7 @@ pub fn gun(field: Field, man: Soldier, at: Now, launch: Launch) {
     let hands = man.hands
     let stood = near.stride * 2
     own.next -= DT
-    near.low = near.doing is .Walking and runs(near, hands)
+    near.low = near.doing == .Walking and runs(near, hands)
     near.shaken = math.max(near.shaken - DT / numbers.aiming.calm_in, 0)
 
     for _ in own.blows.take(at.tick) {
@@ -78,7 +78,7 @@ pub fn gun(field: Field, man: Soldier, at: Now, launch: Launch) {
             }
 
             -- With a round in the chamber the magazine can always come out, if only to see what it holds.
-            if hands.reload.take() and (own.chambered or own.spare.len() > 0) and near.doing is .Walking {
+            if hands.reload.take() and (own.chambered or own.spare.len() > 0) and near.doing == .Walking {
                 grip(man, .Reloading(empty: not own.chambered))
             } else {
                 pull(field, man, at, launch)
@@ -106,7 +106,7 @@ fn pull(field: Field, man: Soldier, at: Now, launch: Launch) {
         if hands.fire.take() {
             at.tell(.Dry(man.id))
         }
-    } else if (hands.trigger and not own.single or hands.fire.waits()) and own.next <= 1e-6 and own.hold.carry.at.Y < 0.3 and man.near.doing is .Walking {
+    } else if (hands.trigger and not own.single or hands.fire.waits()) and own.next <= 1e-6 and own.hold.carry.at.Y < 0.3 and man.near.doing == .Walking {
         let _ = hands.fire.take()
         own.next += 60 / numbers.shooting.per_minute
         fire(field, man, at, launch)
@@ -150,7 +150,7 @@ pub fn by_feel(own: Own) -> string {
         "Empty"
     }
 
-    let more = own.spare.count(|rounds| rounds > 0)
+    let more = own.spare.filter(|rounds| rounds > 0).len()
     "{much}, and {if more == 0 { "no other" } else { "{more} more" }} on you"
 }
 

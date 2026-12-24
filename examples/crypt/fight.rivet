@@ -22,7 +22,7 @@ let LEEWAY = 2 / RATE
 let LOOKS_BACK = 3
 
 pub fn step(man: Fighter, at: Now) {
-    if man.near.doing is .Fallen {
+    if man.near.doing == .Fallen {
         if at.server {
             lie(man, at)
         }
@@ -40,7 +40,7 @@ pub fn step(man: Fighter, at: Now) {
         meet(man, at)
     }
 
-    if not man.near.since.frozen() and man.near.doing is not .Fallen {
+    if not man.near.since.frozen() and man.near.doing != .Fallen {
         walk(man, at)
     }
 }
@@ -53,7 +53,7 @@ fn lie(man: Fighter, at: Now) {
     for friend in at.things() {
         let near = friend.near
 
-        if near.side == man.near.side and friend.hands.help and near.doing is .Ready and (near.at - man.near.at).Magnitude < RAISE_NEAR {
+        if near.side == man.near.side and friend.hands.help and near.doing == .Ready and (near.at - man.near.at).Magnitude < RAISE_NEAR {
             helped = true
         }
     }
@@ -162,7 +162,7 @@ fn sweep(man: Fighter, at: Now, blow: Blow, met: [int]) {
 
         let there = stands(man, foe, at)?.Position ?? continue
 
-        if (there - near.at).Magnitude < reach and as_shown(man, foe, at).doing is not .Fallen {
+        if (there - near.at).Magnitude < reach and as_shown(man, foe, at).doing != .Fallen {
             foes.push((foe, there))
         }
     }
@@ -199,7 +199,7 @@ fn chest(at: Vector3) -> Vector3 {
 -- Whether a shield stopped the blow.
 fn strike(man: Fighter, at: Now, foe: Fighter, blow: Blow, met: [int]) -> bool {
     let shown = as_shown(man, foe, at)
-    let guarded = shown.doing is .Guard and covers(stands(man, foe, at) ?? return false, man.near.at)
+    let guarded = shown.doing == .Guard and covers(stands(man, foe, at) ?? return false, man.near.at)
 
     if guarded and not blow.breaks {
         at.tell(.Block(foe.id, man.id))
@@ -244,7 +244,7 @@ fn strike(man: Fighter, at: Now, foe: Fighter, blow: Blow, met: [int]) -> bool {
         man.own().answers.push(Answer(of: foe.id, tick: at.tick, harm: harm, doing: doing))
     }
 
-    if at.server and foe.near.doing is not .Fallen {
+    if at.server and foe.near.doing != .Fallen {
         foe.near.health -= harm
         foe.own().hurt.start()
 
@@ -348,7 +348,7 @@ fn meet(man: Fighter, at: Now) {
             }
         }
 
-        if near.doing is .Fallen {
+        if near.doing == .Fallen {
             return
         }
     }
@@ -368,14 +368,14 @@ fn remember(man: Fighter, of: int, blow: int) {
 fn take(man: Fighter, at: Now, foe: Fighter, blow: Blow, there: CFrame) {
     let near = man.near
     let own = man.own()
-    let guarded = near.doing is .Guard and covers(CFrame(near.at) * CFrame.fromOrientation(0, near.yaw, 0), there.Position)
+    let guarded = near.doing == .Guard and covers(CFrame(near.at) * CFrame.fromOrientation(0, near.yaw, 0), there.Position)
 
     if guarded and own.fresh and near.since.age() < kind_of(near).parry + LEEWAY {
         at.tell(.Parry(man.id, foe.id))
         own.rest.start()
         own.answers.push(Answer(of: foe.id, tick: at.tick, doing: .Stagger(PARRIED, true)))
 
-        if at.server and foe.near.doing is not .Fallen {
+        if at.server and foe.near.doing != .Fallen {
             stagger(foe, PARRIED, true, at)
         }
 
@@ -439,7 +439,7 @@ fn settle(man: Fighter, at: Now) {
 
     let most = kind.shield
 
-    if man.near.doing is not .Guard and own.shield < most and own.rest.age() > SHIELD_REST {
+    if man.near.doing != .Guard and own.shield < most and own.rest.age() > SHIELD_REST {
         own.shield = math.min(own.shield + kind.gains * DT, most)
     }
 }

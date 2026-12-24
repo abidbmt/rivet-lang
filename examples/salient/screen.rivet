@@ -551,10 +551,10 @@ client fn result_text(now: Outcome) -> string {
 
 client fn notice() -> TextLabel {
     TextLabel(
-        Text: if result is not .Going { result_text(result) } else { note },
+        Text: if result != .Going { result_text(result) } else { note },
         Position: UDim2(0.5, -300, 0.2, 0),
         Size: UDim2(0, 600, 0, 34),
-        Visible: result is not .Going or note != "",
+        Visible: result != .Going or note != "",
         BackgroundColor3: PANEL,
         BackgroundTransparency: 0.3,
         TextColor3: TEXT,

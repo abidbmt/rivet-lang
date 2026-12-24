@@ -234,11 +234,11 @@ pub client fn draw_gun() {
     joints[BOLT] *= CFrame(0, -0.3289 * back, 0)
 
     -- A magazine shot empty shows no round.
-    if own.rounds <= 1 and shown.grip is .Ready {
+    if own.rounds <= 1 and shown.grip == .Ready {
         joints[BULLET] = joints[BOLT] * CFrame(0, -1.2, 0)
     }
 
-    let pulls = if screen.hands.trigger and shown.grip is .Ready { 1 } else { 0 }
+    let pulls = if screen.hands.trigger and shown.grip == .Ready { 1 } else { 0 }
     joints[TRIGGER] *= CFrame.Angles(math.rad(-14) * pulls, 0, 0)
 
     for i in FINGER..FINGER + 2 {

@@ -42,7 +42,7 @@ fn reel(player: Player, angler: Angler, line: Line) {
     angler.landed += 1
     let record = angler.record
 
-    if record == nil or worth(caught, 100) > worth(record, 100) {
+    if record == nil or worth(caught, 100) > worth(record ?? caught, 100) {
         angler.record = caught
     }
 

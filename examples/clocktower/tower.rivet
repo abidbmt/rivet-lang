@@ -98,7 +98,7 @@ pub fn build_tower() -> Model {
     let stair = Folder(Name: "Stair", Parent: tower)
 
     for n in 1..STEPS {
-        if step_kind(n) is .Stone {
+        if step_kind(n) == .Stone {
             Part(
                 Name: "Step {n}",
                 Size: Vector3(7, 1, 6),
