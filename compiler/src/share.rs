@@ -841,8 +841,18 @@ impl Sharer {
     }
 
     fn nested_in_expr(&mut self, p: &mut Program, e: TExprId) {
+        let rows = match p.expr(e).kind {
+            TExprKind::Remake {
+                keyed: true, body, ..
+            } => Some(body),
+            _ => None,
+        };
         for c in p.children(e) {
-            self.nested_in_expr(p, c);
+            if Some(c) == rows {
+                self.rows(p, c);
+            } else {
+                self.nested_in_expr(p, c);
+            }
         }
         let mut kind = std::mem::replace(&mut p.exprs[e as usize].kind, TExprKind::Error);
         match &mut kind {
@@ -874,6 +884,18 @@ impl Sharer {
         self.there.extend(there);
         run(self);
         self.there.truncate(mark);
+    }
+
+    /// The function value that makes kept rows: its loop stays its only
+    /// line, which the writer knows rows by, so nothing moves up before it.
+    fn rows(&mut self, p: &mut Program, made: TExprId) {
+        let mut kind = std::mem::replace(&mut p.exprs[made as usize].kind, TExprKind::Error);
+        if let TExprKind::Closure { body, .. } = &mut kind {
+            let outer = std::mem::replace(&mut self.in_function, true);
+            self.nested_in_block(p, body);
+            self.in_function = outer;
+        }
+        p.exprs[made as usize].kind = kind;
     }
 
     /// The body of a function of its own in the Luau.

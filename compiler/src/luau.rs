@@ -5393,7 +5393,7 @@ impl Writer<'_> {
             return false;
         }
         let d = self.analysis().block(self.p, &func.body);
-        if d.roblox || d.yields || d.all || d.given || !d.calls.is_empty() {
+        if d.runs_others() {
             return false;
         }
         plain_luau(&self.text[self.fn_text..])
@@ -8151,7 +8151,7 @@ impl Writer<'_> {
         }
         let p = self.p;
         let d = self.analysis().block(p, body);
-        if d.roblox || d.yields || d.all || d.given || !d.calls.is_empty() {
+        if d.runs_others() {
             return Vec::new();
         }
         let mut fits = true;

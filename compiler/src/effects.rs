@@ -129,25 +129,20 @@ pub struct Effects {
     /// A run of a block given after a call, `await turn()`: what one of
     /// those blocks changes may change.
     pub given: bool,
+    /// Function values called, by their type: what any of the program's that
+    /// may be one of that type (`Types::may_run`) changes may change. And
+    /// [`FOLLOWS`], for what follows a change.
+    pub values: Ids<TypeId>,
 }
 
+/// In `Effects::values`, in a type's place: the function values that run
+/// again after a change they follow, a property's value among them, or a
+/// screen's lines.
+const FOLLOWS: TypeId = TypeId::MAX;
+
 impl Effects {
-    /// Adds `other`'s changes; whether anything was new.
-    pub fn add(&mut self, other: &Effects) -> bool {
-        let before = (
-            self.fields.len(),
-            self.resized.len(),
-            self.items.len(),
-            self.maps.len(),
-            self.key_removes.len(),
-            self.locals.len(),
-            self.calls.len(),
-            self.removed.len(),
-            self.looped.len(),
-            (self.roblox, self.yields, self.engine, self.all, self.given),
-        );
-        self.removed.extend(other.removed.iter().copied());
-        self.looped.extend(other.looped.iter().copied());
+    /// Adds `other`'s changes.
+    pub fn add(&mut self, other: &Effects) {
         self.fields.extend(other.fields.iter().cloned());
         self.resized.extend(other.resized.iter().copied());
         self.items.extend(other.items.iter().copied());
@@ -158,21 +153,36 @@ impl Effects {
         self.roblox |= other.roblox;
         self.yields |= other.yields;
         self.engine |= other.engine;
+        self.removed.extend(other.removed.iter().copied());
+        self.looped.extend(other.looped.iter().copied());
         self.all |= other.all;
         self.given |= other.given;
-        before
-            != (
-                self.fields.len(),
-                self.resized.len(),
-                self.items.len(),
-                self.maps.len(),
-                self.key_removes.len(),
-                self.locals.len(),
-                self.calls.len(),
-                self.removed.len(),
-                self.looped.len(),
-                (self.roblox, self.yields, self.engine, self.all, self.given),
-            )
+        self.values.extend(other.values.iter().copied());
+    }
+
+    /// Adds what a call changes. Where anything may change, the lists of
+    /// what does say nothing more, and stay as they are.
+    fn take(&mut self, called: &Effects) {
+        if self.all || called.all {
+            self.roblox |= called.roblox;
+            self.yields |= called.yields;
+            self.engine |= called.engine;
+            self.given |= called.given;
+            self.all = true;
+        } else {
+            self.add(called);
+        }
+    }
+
+    /// Whether the code runs any but its own lines: a function, a handler,
+    /// or whatever Roblox does.
+    pub fn runs_others(&self) -> bool {
+        self.roblox
+            || self.yields
+            || self.all
+            || self.given
+            || !self.values.is_empty()
+            || !self.calls.is_empty()
     }
 
     /// Whether some thing of this entity struct may be removed.
@@ -468,16 +478,21 @@ pub fn set_from_inside(p: &Program) -> HashSet<LocalId> {
 /// Every function's and every handler's changes, with what they call and
 /// what Roblox may run inside them.
 pub struct Analysis {
-    /// Each function's changes, everything it calls included, as its callers
-    /// see them: without names of its own, and without what it calls.
-    fns: Vec<Effects>,
+    /// Changes, everything called included, as a caller sees them: without
+    /// names of the code's own, and without what it calls. Code that reaches
+    /// one another has the same.
+    seen: Vec<Effects>,
+    /// Each function's in `seen`.
+    fns: Vec<usize>,
     /// What handlers that may run inside any call into Roblox can change.
-    inside_calls: Effects,
+    inside_calls: usize,
     /// What any handler at all can change, inside a call that yields.
-    any_handler: Effects,
+    any_handler: usize,
     /// What the blocks given after calls change, any of which a block's run
     /// may be.
-    given: Effects,
+    given: usize,
+    /// What a call of a function value of each type changes.
+    values: HashMap<TypeId, usize>,
 }
 
 /// A block of code an event runs: a handler, a timer, a remote.
@@ -489,40 +504,73 @@ struct Entry<'a> {
     between_steps: bool,
 }
 
-/// What grew in a round of working out who changes what.
-struct Grown {
-    fns: Vec<bool>,
-    inside_calls: bool,
-    any_handler: bool,
-    given: bool,
-    /// Before the first round: everything is new.
-    first: bool,
+/// Which group each node is in, where nodes that reach one another by the
+/// edges are one group, and the groups' number: each group's edges out of it
+/// lead to groups before it (Tarjan's).
+fn groups(edges: &[Vec<usize>]) -> (Vec<usize>, usize) {
+    const NONE: usize = usize::MAX;
+    let mut group = vec![NONE; edges.len()];
+    let mut met = vec![NONE; edges.len()];
+    // The first met of those a node reaches that are in no group yet.
+    let mut low = vec![NONE; edges.len()];
+    let mut open = Vec::new();
+    let (mut order, mut made) = (0, 0);
+    for start in 0..edges.len() {
+        if met[start] != NONE {
+            continue;
+        }
+        let mut path = vec![(start, 0)];
+        while let Some((n, next)) = path.last_mut() {
+            let n = *n;
+            if *next == 0 {
+                met[n] = order;
+                low[n] = order;
+                order += 1;
+                open.push(n);
+            }
+            if let Some(&to) = edges[n].get(*next) {
+                *next += 1;
+                if met[to] == NONE {
+                    path.push((to, 0));
+                } else if group[to] == NONE {
+                    low[n] = low[n].min(met[to]);
+                }
+                continue;
+            }
+            path.pop();
+            if let Some(&(from, _)) = path.last() {
+                low[from] = low[from].min(low[n]);
+            }
+            if low[n] == met[n] {
+                while let Some(m) = open.pop() {
+                    group[m] = made;
+                    if m == n {
+                        break;
+                    }
+                }
+                made += 1;
+            }
+        }
+    }
+    (group, made)
 }
 
-impl Grown {
-    fn first(fns: usize) -> Grown {
-        Grown {
-            fns: vec![true; fns],
-            inside_calls: true,
-            any_handler: true,
-            given: true,
-            first: true,
+/// Which nodes reach one that `is` says by the edges, or are one.
+fn reaching(edges: &[Vec<usize>], is: impl Fn(usize) -> bool) -> Vec<bool> {
+    let mut back: Vec<Vec<usize>> = vec![Vec::new(); edges.len()];
+    for (n, to) in edges.iter().enumerate() {
+        for &m in to {
+            back[m].push(n);
         }
     }
-
-    fn none(fns: usize) -> Grown {
-        Grown {
-            fns: vec![false; fns],
-            inside_calls: false,
-            any_handler: false,
-            given: false,
-            first: false,
+    let mut todo: Vec<usize> = (0..edges.len()).filter(|&n| is(n)).collect();
+    let mut found = vec![false; edges.len()];
+    while let Some(n) = todo.pop() {
+        if !std::mem::replace(&mut found[n], true) {
+            todo.extend(back[n].iter().copied());
         }
     }
-
-    fn any(&self) -> bool {
-        self.inside_calls || self.any_handler || self.given || self.fns.contains(&true)
-    }
+    found
 }
 
 impl Analysis {
@@ -642,116 +690,148 @@ impl Analysis {
         // Whoever calls a function needs neither its own names nor which
         // functions it calls: only what else it changes.
         let from_inside = set_from_inside(p);
-        let seen_from_outside = |direct: &[Effects]| -> Vec<Effects> {
-            let mut seen = direct.to_vec();
-            for e in &mut seen {
-                e.calls.clear();
-                e.locals.retain(|l| from_inside.contains(l));
-            }
-            seen
+        let seen_from_outside = |direct: &Effects| Effects {
+            calls: Ids::default(),
+            values: Ids::default(),
+            locals: (direct.locals.iter().copied())
+                .filter(|l| from_inside.contains(l))
+                .collect(),
+            ..direct.clone()
         };
+        let (closures, named) = function_values(p);
+        let (closure_types, closure_direct): (Vec<TypeId>, Vec<Effects>) =
+            closures.into_iter().unzip();
+        // Each type a function value is called by.
+        let codes = || direct.iter().chain(&entry_direct).chain(&closure_direct);
+        let mut called: Vec<TypeId> = codes().flat_map(|d| d.values.iter().copied()).collect();
+        called.sort_unstable();
+        called.dedup();
+        // What runs what: each function, handler and function value written
+        // in place, then each type called, and what Roblox and `given` run.
+        let entry_at = p.fns.len();
+        let closure_at = entry_at + entries.len();
+        let type_at = closure_at + closure_types.len();
+        let inside_calls = type_at + called.len();
+        let any_handler = inside_calls + 1;
+        let given = inside_calls + 2;
+        let mut nodes: Vec<Effects> = codes().map(seen_from_outside).collect();
+        nodes.resize(given + 1, Effects::default());
         // A function nobody can name may run whenever Roblox runs one.
-        let unknown = Effects {
-            all: p.exprs.iter().any(|x| hands_unknown(p, x)),
-            ..Effects::default()
-        };
-        let mut a = Analysis {
-            fns: seen_from_outside(&direct),
-            inside_calls: unknown.clone(),
-            any_handler: unknown,
-            given: Effects::default(),
-        };
-        // Each round takes in only what has grown since it was last taken in:
-        // a function reads its callees' changes, never gives any back, so
-        // what stood still has nothing new to add.
-        let mut entry_total = seen_from_outside(&entry_direct);
-        let mut grown = Grown::first(p.fns.len());
-        loop {
-            let mut next = Grown::none(p.fns.len());
-            for f in 0..p.fns.len() {
-                let mut t = std::mem::take(&mut a.fns[f]);
-                next.fns[f] = a.take_in(&direct[f], f, &grown, &next, &mut t);
-                a.fns[f] = t;
+        let unknown = p.exprs.iter().any(|x| hands_unknown(p, x));
+        nodes[inside_calls].all = unknown;
+        nodes[any_handler].all = unknown;
+        let type_node = |t: &TypeId| type_at + called.binary_search(t).unwrap();
+        let mut runs: Vec<Vec<usize>> = codes()
+            .map(|d| {
+                let mut to: Vec<usize> = d.calls.iter().map(|&f| f as usize).collect();
+                to.extend(d.values.iter().map(type_node));
+                to.extend(d.roblox.then_some(inside_calls));
+                to.extend(d.yields.then_some(any_handler));
+                to.extend(d.given.then_some(given));
+                to
+            })
+            .collect();
+        runs.resize(given + 1, Vec::new());
+        // A call of a function value runs those of the program that may be
+        // of its type, or another's that can change anything.
+        let put = put_in(p);
+        let others = unknown_values(p, &put);
+        let closure_types = closure_types.iter().enumerate();
+        let named = named.iter().map(|(t, f)| (*f as usize, t));
+        let values: Vec<(usize, &TypeId)> = (closure_types.map(|(i, t)| (closure_at + i, t)))
+            .chain(named)
+            .collect();
+        for t in &called {
+            let at = type_node(t);
+            nodes[at].all = others.may_be(p, &put, *t);
+            let may = |ty: &TypeId| {
+                ty == t || *ty != FOLLOWS && *t != FOLLOWS && p.types.may_run(*ty, *t, &put)
+            };
+            runs[at].extend(values.iter().filter(|(_, ty)| may(ty)).map(|(v, _)| *v));
+        }
+        runs[any_handler].extend(outside.iter().map(|&f| f as usize));
+        for (i, e) in entries.iter().enumerate().take(first_line) {
+            let at = entry_at + i;
+            runs[any_handler].push(at);
+            if !e.between_steps {
+                runs[inside_calls].push(at);
             }
-            for (i, e) in entries.iter().enumerate() {
-                let t = &mut entry_total[i];
-                let new = a.take_in(&entry_direct[i], usize::MAX, &grown, &next, t);
-                if !new && !grown.first {
-                    continue;
-                }
-                let t = &entry_total[i];
-                if i >= first_line && !t.yields {
-                    continue;
-                }
-                if !e.between_steps {
-                    next.inside_calls |= a.inside_calls.add(t);
-                }
-                next.any_handler |= a.any_handler.add(t);
-                // A call of the event runs every handler that hears it.
-                if let Some(f) = e.event {
-                    next.fns[f as usize] |= a.fns[f as usize].add(t);
-                }
-                if (first_given..first_line).contains(&i) {
-                    next.given |= a.given.add(t);
-                }
+            // A call of the event runs every handler that hears it.
+            if let Some(f) = e.event {
+                runs[f as usize].push(at);
             }
-            for &f in &outside {
-                if next.fns[f as usize] || grown.first {
-                    next.any_handler |= a.any_handler.add(&a.fns[f as usize]);
-                }
+            if i >= first_given {
+                runs[given].push(at);
             }
-            if !next.any() {
+        }
+        // The top level and the like go on after a wait only if they wait.
+        let mut lines: Vec<usize> = (first_line..entries.len()).collect();
+        while !lines.is_empty() {
+            let yields = reaching(&runs, |n| nodes[n].yields);
+            let (wait, rest): (Vec<usize>, Vec<usize>) =
+                lines.iter().partition(|&&i| yields[entry_at + i]);
+            if wait.is_empty() {
                 break;
             }
-            grown = next;
-        }
-        a
-    }
-
-    /// Adds to `out`, the changes of function `own` or of a handler, what has
-    /// grown in the last round or this one of all that its lines reach;
-    /// whether anything was new.
-    fn take_in(
-        &self,
-        direct: &Effects,
-        own: usize,
-        last: &Grown,
-        this: &Grown,
-        out: &mut Effects,
-    ) -> bool {
-        let mut new = false;
-        for &f in &direct.calls {
-            let f = f as usize;
-            if f != own && (last.fns[f] || this.fns[f]) {
-                new |= out.add(&self.fns[f]);
+            for i in wait {
+                runs[any_handler].push(entry_at + i);
+                if !entries[i].between_steps {
+                    runs[inside_calls].push(entry_at + i);
+                }
             }
+            lines = rest;
         }
-        if direct.roblox && (last.inside_calls || this.inside_calls) {
-            new |= out.add(&self.inside_calls);
+        let (group, made) = groups(&runs);
+        let mut inside: Vec<Vec<usize>> = vec![Vec::new(); made];
+        for (n, &g) in group.iter().enumerate() {
+            inside[g].push(n);
         }
-        if direct.yields && (last.any_handler || this.any_handler) {
-            new |= out.add(&self.any_handler);
+        let mut seen: Vec<Effects> = Vec::with_capacity(made);
+        for (g, inside) in inside.iter().enumerate() {
+            let mut out = Effects::default();
+            let mut to: Vec<usize> = Vec::new();
+            for &n in inside {
+                out.take(&nodes[n]);
+                to.extend(runs[n].iter().map(|&m| group[m]).filter(|&m| m != g));
+            }
+            to.sort_unstable();
+            to.dedup();
+            for m in to {
+                out.take(&seen[m]);
+            }
+            seen.push(out);
         }
-        if direct.given && (last.given || this.given) {
-            new |= out.add(&self.given);
+        Analysis {
+            seen,
+            fns: group[..entry_at].to_vec(),
+            inside_calls: group[inside_calls],
+            any_handler: group[any_handler],
+            given: group[given],
+            values: called.iter().map(|t| (*t, group[type_node(t)])).collect(),
         }
-        new
     }
 
     /// Direct changes, with what the calls among them change.
     fn resolve(&self, direct: &Effects) -> Effects {
         let mut out = direct.clone();
         for &f in &direct.calls {
-            out.add(&self.fns[f as usize]);
+            out.take(&self.seen[self.fns[f as usize]]);
         }
         if direct.roblox {
-            out.add(&self.inside_calls);
+            out.take(&self.seen[self.inside_calls]);
         }
         if direct.yields {
-            out.add(&self.any_handler);
+            out.take(&self.seen[self.any_handler]);
         }
         if direct.given {
-            out.add(&self.given);
+            out.take(&self.seen[self.given]);
+        }
+        for t in &direct.values {
+            match self.values.get(t) {
+                Some(&v) => out.take(&self.seen[v]),
+                // A call the passes wrote since.
+                None => out.all = true,
+            }
         }
         out
     }
@@ -800,7 +880,262 @@ pub fn anywhere(p: &Program) -> Effects {
     for b in all_blocks(p) {
         out.add(&direct_block(p, b));
     }
+    if !out.values.is_empty() {
+        let put = put_in(p);
+        let others = unknown_values(p, &put);
+        out.all |= out.values.iter().any(|&t| others.may_be(p, &put, t));
+    }
     out
+}
+
+/// A function value written in place: its type, and what it changes.
+type Written = (TypeId, Effects);
+
+/// The program's function values: those written in place, and its functions
+/// given by name, with their types. Those a list's `retain` and the like run
+/// where they are written are no values, and one that runs again after a
+/// change has [`FOLLOWS`] for a type.
+fn function_values(p: &Program) -> (Vec<Written>, Vec<(TypeId, FnId)>) {
+    let mut ran: HashSet<TExprId> = HashSet::new();
+    let mut follow: HashSet<TExprId> = HashSet::new();
+    for x in &p.exprs {
+        match &x.kind {
+            TExprKind::Follow(_, f)
+            | TExprKind::RowField(_, f)
+            | TExprKind::Given(_, f)
+            | TExprKind::Again(f) => {
+                follow.insert(*f);
+            }
+            TExprKind::Remake { body, part, .. } => {
+                follow.insert(*body);
+                follow.extend(part);
+            }
+            TExprKind::Call(f, _) => {
+                ran.insert(*f);
+            }
+            TExprKind::Retain(_, f) | TExprKind::Sort(_, f) | TExprKind::ListFn(_, _, f) => {
+                ran.insert(*f);
+            }
+            _ => {}
+        }
+    }
+    let mut closures = Vec::new();
+    let mut named = Vec::new();
+    for (e, x) in p.exprs.iter().enumerate() {
+        if ran.contains(&(e as TExprId)) {
+            continue;
+        }
+        let ty = if follow.contains(&(e as TExprId)) {
+            FOLLOWS
+        } else {
+            x.ty
+        };
+        match &x.kind {
+            // What runs a block given after a call is told by `given`.
+            TExprKind::Closure { .. } if matches!(p.types.get(x.ty), Ty::Block(_)) => {}
+            TExprKind::Closure { body, .. } => closures.push((ty, direct_block(p, body))),
+            // It sends a message; the other side runs it later.
+            TExprKind::Fn(f) if p.fns[*f as usize].remote != Remote::No => {
+                let sends = Effects {
+                    roblox: true,
+                    engine: true,
+                    ..Effects::default()
+                };
+                closures.push((ty, sends));
+            }
+            TExprKind::Fn(f) => named.push((ty, *f)),
+            _ => {}
+        }
+    }
+    (closures, named)
+}
+
+/// Function values that may be another's than the program's own
+/// ([`function_values`]) and can change anything, by their types.
+#[derive(Default)]
+struct Others {
+    /// Any may be.
+    any: bool,
+    types: HashSet<TypeId>,
+}
+
+impl Others {
+    /// Whether a call of a function value of this type may run one.
+    fn may_be(&self, p: &Program, put: &HashSet<TypeId>, called: TypeId) -> bool {
+        self.any || called != FOLLOWS && self.types.iter().any(|&t| p.types.may_run(t, called, put))
+    }
+}
+
+/// Those that come from a Luau package, from Luau code that calls a `pub`
+/// function of the game's, from Roblox, or out of an `any`. All others are
+/// the program's own.
+fn unknown_values(p: &Program, put: &HashSet<TypeId>) -> Others {
+    let mut out = Others::default();
+    let api = api();
+    out.any = api.libraries.iter().any(|l| l.package) || api.datatypes.iter().any(|d| d.package);
+    if out.any {
+        return out;
+    }
+    for x in &p.exports {
+        let methods = x.methods.iter().flat_map(|(_, m)| m);
+        for (_, f) in x.fns.iter().chain(methods) {
+            let f = &p.fns[*f as usize];
+            let takes = f.params.iter().map(|&l| p.locals[l as usize].ty);
+            // What it gives back, Luau can put one in.
+            for ty in takes.chain([f.ret]) {
+                Holds::new(p, true, &mut out.types).of(ty);
+            }
+        }
+    }
+    let mut hidden = false;
+    for ty in p.types.any_as() {
+        Holds::new(p, false, &mut out.types).of(ty);
+        hidden |= p.types.has_param(ty);
+    }
+    // An `any` used as a `T` comes out as what was put in the `T`'s place.
+    if hidden {
+        for &ty in put {
+            Holds::new(p, false, &mut out.types).of(ty);
+        }
+    }
+    for x in &p.exprs {
+        let own = match &x.kind {
+            // Luau's `table` gives back what it was given.
+            TExprKind::Static(path, _) => path.starts_with("table.") || path.starts_with("rivet_"),
+            TExprKind::Method(..) => false,
+            TExprKind::Field(o, _) => {
+                let o = p.types.strip_optional(p.expr(*o).ty);
+                matches!(p.types.get(o), Ty::Struct(..) | Ty::Entity(_))
+            }
+            _ => true,
+        };
+        if !own {
+            Holds::new(p, false, &mut out.types).of(x.ty);
+        }
+    }
+    out
+}
+
+/// The types put in the place of a type parameter anywhere: `int` in
+/// `Signal[int]`, and in a call of a generic function with an int. Another
+/// type parameter there has its own.
+fn put_in(p: &Program) -> HashSet<TypeId> {
+    fn learn(p: &Program, want: TypeId, have: TypeId, out: &mut HashSet<TypeId>) {
+        let mut all = |a: &[TypeId], b: &[TypeId]| {
+            for (&a, &b) in a.iter().zip(b) {
+                learn(p, a, b, out);
+            }
+        };
+        match (p.types.get(want), p.types.get(have)) {
+            (Ty::Param(_), _) => {
+                out.insert(have);
+            }
+            (Ty::Optional(a), Ty::Optional(b))
+            | (Ty::List(a), Ty::List(b))
+            | (Ty::Set(a), Ty::Set(b)) => all(&[*a], &[*b]),
+            // `T?` with a `T` that can be nil is that `T`.
+            (Ty::Optional(a), _) => all(&[*a], &[have]),
+            (Ty::Map(a, c), Ty::Map(b, d)) | (Ty::Result(a, c), Ty::Result(b, d)) => {
+                all(&[*a, *c], &[*b, *d]);
+            }
+            (Ty::Tuple(a), Ty::Tuple(b))
+            | (Ty::Block(a), Ty::Block(b))
+            | (Ty::Signal(a, _), Ty::Signal(b, _)) => all(a, b),
+            (Ty::Fn(a, r), Ty::Fn(b, q)) => {
+                all(a, b);
+                all(&[*r], &[*q]);
+            }
+            _ => {}
+        }
+    }
+    let mut out: HashSet<TypeId> = p.types.given_to_params().collect();
+    for x in &p.exprs {
+        if let TExprKind::Call(f, _) = &x.kind
+            && let TExprKind::Fn(g) = p.expr(*f).kind
+            && let Ty::Fn(ps, r) = p.types.get(p.expr(*f).ty)
+        {
+            let g = &p.fns[g as usize];
+            for (&l, &have) in g.params.iter().zip(ps) {
+                learn(p, p.locals[l as usize].ty, have, &mut out);
+            }
+            learn(p, g.ret, *r, &mut out);
+        }
+    }
+    out.retain(|&t| !matches!(p.types.get(p.types.strip_optional(t)), Ty::Param(_)));
+    out
+}
+
+/// Finds the types of the function values a value of a type may hold.
+struct Holds<'a> {
+    p: &'a Program,
+    found: &'a mut HashSet<TypeId>,
+    /// Only what Luau code can make from what the game's files give it:
+    /// functions, and the structs and enums that are `pub`.
+    luau: bool,
+    seen: HashSet<TypeId>,
+}
+
+impl<'a> Holds<'a> {
+    fn new(p: &'a Program, luau: bool, found: &'a mut HashSet<TypeId>) -> Holds<'a> {
+        let seen = HashSet::new();
+        Holds {
+            p,
+            found,
+            luau,
+            seen,
+        }
+    }
+
+    fn of(&mut self, ty: TypeId) {
+        if !self.seen.insert(ty) {
+            return;
+        }
+        let p = self.p;
+        match p.types.get(ty) {
+            Ty::Fn(_, r) => {
+                self.found.insert(ty);
+                self.of(*r);
+            }
+            Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => self.of(*t),
+            Ty::Map(k, v) | Ty::Result(k, v) => self.all(&[*k, *v]),
+            Ty::Tuple(ts) => self.all(ts),
+            Ty::Struct(s, ts) => {
+                self.all(ts);
+                if !self.luau || p.exports.iter().any(|x| x.structs.contains(s)) {
+                    for (_, t, _) in &p.structs[*s as usize].fields {
+                        self.of(*t);
+                    }
+                }
+            }
+            Ty::OwnEnum(e, ts) => {
+                self.all(ts);
+                if !self.luau || p.exports.iter().any(|x| x.enums.contains(e)) {
+                    for (_, t) in p.enums[*e as usize].cases.iter().flat_map(|c| &c.fields) {
+                        self.of(*t);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn all(&mut self, ts: &[TypeId]) {
+        for &t in ts {
+            self.of(t);
+        }
+    }
+}
+
+/// A call of a function value: one of the program's own, or anything when
+/// its type doesn't say it is a function.
+fn runs_value(p: &Program, f: TExprId, d: &mut Effects) {
+    let ty = p.types.strip_optional(p.expr(f).ty);
+    match p.types.get(ty) {
+        Ty::Fn(..) => {
+            d.values.insert(ty);
+        }
+        _ => d.all = true,
+    }
 }
 
 /// Every block of the program, function bodies, handlers and the blocks
@@ -958,7 +1293,7 @@ fn on_the_clock(p: &Program, body: &Block) -> bool {
         let mut d = Effects::default();
         node(p, e, &mut d);
         let timer = matches!(&p.expr(e).kind, TExprKind::Static(path, _) if path == "task.wait");
-        if d.all || (d.yields && !timer) || !d.calls.is_empty() {
+        if d.all || !d.values.is_empty() || (d.yields && !timer) || !d.calls.is_empty() {
             clock = false;
         }
     });
@@ -1244,7 +1579,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             TExprKind::Fn(g) => {
                 d.calls.insert(*g);
             }
-            _ => d.all = true,
+            _ => runs_value(p, f, d),
         }
     }
     let api = api();
@@ -1263,7 +1598,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
                 d.roblox = true;
                 d.engine = true;
             }
-            _ => d.all = true,
+            _ => runs_value(p, *f, d),
         },
         // A Luau package's code can do anything, calling back into the game's
         // own functions included.
@@ -1392,9 +1727,12 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             d.roblox = true;
             d.engine = true;
         }
-        // Runs what follows a change: properties, and blocks that may do
-        // anything.
-        TExprKind::Show(_) | TExprKind::ShowItem(..) => d.all = true,
+        // Runs what follows a change: it sets properties, and makes Instances.
+        TExprKind::Show(_) | TExprKind::ShowItem(..) => {
+            d.roblox = true;
+            d.engine = true;
+            d.values.insert(FOLLOWS);
+        }
         TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..) | Ty::Set(_)) => {
             d.maps.extend(known_by(p, *m));
         }
@@ -1409,7 +1747,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             TExprKind::Fn(g) => {
                 d.calls.insert(*g);
             }
-            _ => d.all = true,
+            _ => runs_value(p, *f, d),
         },
         TExprKind::Retain(l, keep) | TExprKind::Sort(l, keep) => {
             d.resized.extend(known_by(p, *l));
@@ -1421,7 +1759,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
                 TExprKind::Fn(g) => {
                     d.calls.insert(*g);
                 }
-                _ => d.all = true,
+                _ => runs_value(p, *keep, d),
             }
         }
         TExprKind::Remove(m, k) if matches!(p.expr(*k).kind, TExprKind::Local(_)) => {
