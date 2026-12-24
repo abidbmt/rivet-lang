@@ -131,7 +131,7 @@ fn marches_to(field: Field, units: [Unit], goal: Vector3) -> [Kind: March] {
         let free = places(ways, taken, end, heart, front, kind, count)
         behind += if behind == 0 { deep } else { deep * 2 }
         farthest_first(ways, free, bend, end)
-        marches[kind] = March(ways: ways, goal: end, free: free, count: count)
+        marches[kind] = March(ways: ways, goal: end, free: free, count: count, front: front)
     }
 
     marches

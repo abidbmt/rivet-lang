@@ -71,7 +71,7 @@ local function rivet_value_find(pool: any, made: any, ...: any): any
 		local found = row[key]
 
 		if found == nil then
-			found = if i == n then made else setmetatable({}, rivet_value_weak)
+			found = if i == n then table.freeze(made) else setmetatable({}, rivet_value_weak)
 			row[key] = found
 
 			if row ~= pool then

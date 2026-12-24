@@ -1,7 +1,8 @@
 use rivet.act.{Nothing, Packet, Rules, host, repacked, screen_of}
+use rivet.skyline.{Skyline}
 use crew.{crew}
 use drive.{drive, placed}
-use ground.{Valley, WEST, ground, my_ground}
+use ground.{SIDE, Valley, WEST, ground, my_ground}
 use numbers.{METRE, studs}
 use things.{Car, Hands, Kept, Man, Mover, Near, Now, Sight, What, car_of, kind_of, man_of, same_seat}
 use touch.{Other, seen_as}
@@ -95,7 +96,25 @@ fn close_man(a: Man, b: Man) -> bool {
         and a.gun.shell == b.gun.shell and a.gun.wait == b.gun.wait and a.out == b.out
 }
 
-pub fn rules(land: Valley, me: Player? = nil) -> Rules[Near, Nothing, Kept, Hands, Sight] {
+-- What the ground hides from a player isn't told to him. A vehicle this near he hears, also behind a hill.
+let HEARS = 80           -- metres
+let HATCH = 2.2
+
+let skyline = Skyline.of(
+    Vector3(WEST, 0, -SIDE) * METRE,
+    Vector3(-WEST, 0, SIDE) * METRE,
+    |x, z| ground.earth(x / METRE, z / METRE) * METRE,
+    cell: 14,
+)
+
+fn sees(player: Player, from: Vector3, mover: Mover) -> bool {
+    let at = place(mover).Position
+
+    (at - from).Magnitude < HEARS * METRE
+        or skyline.knows(player.UserId, from + Vector3(0, HATCH, 0) * METRE, mover.id, at, tall: 9, wide: 18)
+}
+
+pub fn rules(land: Valley, me: Player? = nil, sees: (fn(Player, Vector3, Mover) -> bool)? = nil) -> Rules[Near, Nothing, Kept, Hands, Sight] {
     Rules(
         near: Near(),
         own: Nothing(),
@@ -105,6 +124,7 @@ pub fn rules(land: Valley, me: Player? = nil) -> Rules[Near, Nothing, Kept, Hand
         place: place,
         kind: kind_of,
         close: close,
+        sees: sees,
     )
 }
 
@@ -120,7 +140,7 @@ client remote fn show_newest(packet: Packet[NearSent, Nothing, Sight]) {
 }
 
 pub let arena = host(
-    rules(ground),
+    rules(ground, sees: sees),
     |player, packet| show(player, repacked(packet, near_sent, |own| own)),
     |player, packet| show_newest(player, repacked(packet, near_sent, |own| own)),
 )

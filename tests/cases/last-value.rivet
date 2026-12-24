@@ -1,11 +1,11 @@
--- A property follows a `var`. One that the code sets again before anything
--- waits leaves every Instance made with it at the last value.
+-- A screen's property follows a `var`. One that the code sets again before
+-- anything waits leaves every Instance made with it at the last value.
 
-fn block(name: string, at: Vector3, long: number) -> Part {
-    Part(Name: name, Position: at, Size: Vector3(long, 8, 4), Anchored: true, Parent: workspace)
+fn block(name: string, at: UDim2, long: int) -> Frame {
+    Frame(Name: name, Position: at, Size: UDim2.fromOffset(long, 8), Parent: workspace)
 }
 
--- The crypt's walls, one for each run of stone.
+-- A bar on the map for each run of stone.
 fn walls(row: [bool]) {
     var from = -1
 
@@ -13,7 +13,7 @@ fn walls(row: [bool]) {
         if stone and from < 0 {
             from = column
         } else if not stone and from >= 0 {
-            let _ = block("Wall", Vector3(from * 4, 4, 0), (column - from) * 4)
+            let _ = block("Wall", UDim2.fromOffset(from * 4, 0), (column - from) * 4)
             from = -1
         }
     }
@@ -22,9 +22,9 @@ fn walls(row: [bool]) {
 -- Straight on, with no loop.
 fn steps() {
     var up = 0
-    Part(Name: "Step", Position: Vector3(0, up, 0), Anchored: true, Parent: workspace)
+    Frame(Name: "Step", Position: UDim2.fromOffset(0, up), Parent: workspace)
     up += 2
-    Part(Name: "Step", Position: Vector3(4, up, 0), Anchored: true, Parent: workspace)
+    Frame(Name: "Step", Position: UDim2.fromOffset(4, up), Parent: workspace)
 }
 
 -- Two of a loop's own, and a change through the name.
@@ -36,13 +36,21 @@ fn sea() {
         var z = 0
 
         while z < 8 {
-            Part(Name: "Sea", Position: Vector3(x, 0, z), Anchored: true, Parent: workspace)
+            Frame(Name: "Sea", Position: UDim2.fromOffset(x, z), Parent: workspace)
             z += 4
         }
 
         spots.push(x)
         x += 4
     }
+}
+
+-- A Part follows a `var` at the top of a file.
+var post = 0
+
+while post < 3 {
+    Part(Name: "Post", Position: Vector3(post, 0, 0), Anchored: true, Parent: workspace)
+    post += 1
 }
 
 -- A `let` doesn't keep it in a function that gives an Instance.
@@ -81,8 +89,8 @@ fn kept() {
     var x = 0
 
     while x < 8 {
-        let at = Vector3(x, 0, 0)
-        Part(Name: "Kept", Position: at, Anchored: true, Parent: workspace)
+        let at = UDim2.fromOffset(x, 0)
+        Frame(Name: "Kept", Position: at, Parent: workspace)
         x += 4
     }
 }
@@ -143,18 +151,18 @@ fn cells() {
             wide = 4
         }
 
-        Part(Name: "Cell", Size: Vector3(wide, 1, 1), Anchored: true, Parent: workspace)
+        Frame(Name: "Cell", Size: UDim2.fromOffset(wide, 1), Parent: workspace)
     }
 }
 
--- The places of the Parts of this name in `into`, west to east and north to south.
+-- The places of the Frames of this name in `into`.
 fn places(into: Instance, name: string) -> string {
     let seen: [string] = []
 
     for one in into.GetChildren() {
-        if let part = one as? Part {
-            if part.Name == name {
-                seen.push("{part.Position.X},{part.Position.Z}")
+        if let bar = one as? Frame {
+            if bar.Name == name {
+                seen.push("{bar.Position.X.Offset},{bar.Position.Y.Offset}")
             }
         }
     }
@@ -168,11 +176,17 @@ test("each ends at the last value") {
     sea()
     stars([1, 2])
     expect(places(workspace, "Wall") == "-4,0 -4,0")
-    expect(places(workspace, "Step") == "0,0 4,0")
+    expect(places(workspace, "Step") == "0,2 4,2")
     expect(places(workspace, "Sea") == "8,8 8,8 8,8 8,8")
 
     for one in rows(["Ana", "Bo"]).GetChildren() {
         expect((one as? TextLabel)!.Position.Y.Offset == 60)
+    }
+
+    for one in workspace.GetChildren() {
+        if let part = one as? Part {
+            expect(part.Position.X == 3)
+        }
     }
 }
 

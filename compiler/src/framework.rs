@@ -71,12 +71,32 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/skyline.rivet"),
     ),
     (
+        "rivet/spring.rivet",
+        include_str!("../../framework/spring.rivet"),
+    ),
+    (
         "rivet/text.rivet",
         include_str!("../../framework/text.rivet"),
     ),
     (
         "rivet/time.rivet",
         include_str!("../../framework/time.rivet"),
+    ),
+    (
+        "rivet/boxes.rivet",
+        include_str!("../../framework/boxes.rivet"),
+    ),
+    (
+        "rivet/bullet.rivet",
+        include_str!("../../framework/bullet.rivet"),
+    ),
+    (
+        "rivet/rifle.rivet",
+        include_str!("../../framework/rifle.rivet"),
+    ),
+    (
+        "rivet/walk.rivet",
+        include_str!("../../framework/walk.rivet"),
     ),
     (
         "rivet/ways.rivet",

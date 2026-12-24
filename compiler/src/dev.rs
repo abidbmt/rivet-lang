@@ -291,7 +291,7 @@ pub fn run_with(dir: &Path, level: Level, luau: &Path, play: bool) -> ! {
     }
     match sync::install_plugin() {
         Ok(sync::Installed::Written(file)) => println!(
-            "put Rivet's Studio plugin in {}: if Studio is open, restart it, and if Studio asks to let Rivet reach 127.0.0.1, allow it",
+            "put Rivet's Studio plugin in {}: if Studio is open, restart it, and if Studio asks to let Rivet reach localhost, allow it",
             shown(&file)
         ),
         Ok(_) => {}

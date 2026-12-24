@@ -223,60 +223,63 @@ impl Writer<'_> {
         self.listed(mode, &all)
     }
 
-    fn vector(&self, mode: &mut Mode) -> Option<String> {
-        self.one_of(
-            mode,
-            vec![
-                // Near whoever sends it.
-                Box::new(|m| {
-                    let (x, y, z) = (whole(m, -12, 12), whole(m, -4, 4), whole(m, -12, 12));
-                    Some(format!("(rivet_at(rivet_p) + Vector3({x}, {y}, {z}))"))
-                }),
-                // Straight at somebody, and where they are.
-                Box::new(|m| {
-                    let n = whole(m, 1, 1000);
-                    Some(format!(
-                        "(rivet_at(rivet_player({n})) - rivet_at(rivet_p) + Vector3(0, 0, -0.01)).Unit"
-                    ))
-                }),
-                Box::new(|m| {
-                    let n = whole(m, 1, 1000);
-                    Some(format!("rivet_at(rivet_player({n}))"))
-                }),
-                Box::new(|m| {
-                    let n = whole(m, 1, 1000);
-                    let y = whole(m, 0, 4);
-                    Some(format!("(rivet_part({n}) + Vector3(0, {y}, 0))"))
-                }),
-                Box::new(|m| {
-                    self.listed(
-                        m,
-                        &[
-                            "Vector3(0, 0, -1)".to_string(),
-                            "Vector3(1, 0, 0)".to_string(),
-                            "Vector3(0, 1, 0)".to_string(),
-                            "Vector3(0.6, 0, 0.8)".to_string(),
-                            "Vector3(0, 0, 0)".to_string(),
-                        ],
-                    )
-                }),
-                Box::new(|m| {
-                    let (x, y, z) = (whole(m, -300, 300), whole(m, -50, 100), whole(m, -300, 300));
-                    Some(format!("Vector3({x}, {y}, {z})"))
-                }),
-                Box::new(|m| {
-                    self.listed(
-                        m,
-                        &[
-                            "Vector3(1000000, 1000000, 1000000)".to_string(),
-                            "Vector3(0, -1000000, 0)".to_string(),
-                            "Vector3(math.huge, 0, 0)".to_string(),
-                            "Vector3(math.sqrt(-1), 0, 0)".to_string(),
-                        ],
-                    )
-                }),
-            ],
-        )
+    /// A point or a way. With `real`, one that a player's own screen gives:
+    /// a cheat's comes by `cheat`.
+    fn vector(&self, mode: &mut Mode, real: bool) -> Option<String> {
+        let mut alts: Vec<Alt> = vec![
+            // Near whoever sends it.
+            Box::new(|m| {
+                let (x, y, z) = (whole(m, -12, 12), whole(m, -4, 4), whole(m, -12, 12));
+                Some(format!("(rivet_at(rivet_p) + Vector3({x}, {y}, {z}))"))
+            }),
+            // Straight at somebody, and where they are.
+            Box::new(|m| {
+                let n = whole(m, 1, 1000);
+                Some(format!(
+                    "(rivet_at(rivet_player({n})) - rivet_at(rivet_p) + Vector3(0, 0, -0.01)).Unit"
+                ))
+            }),
+            Box::new(|m| {
+                let n = whole(m, 1, 1000);
+                Some(format!("rivet_at(rivet_player({n}))"))
+            }),
+            Box::new(|m| {
+                let n = whole(m, 1, 1000);
+                let y = whole(m, 0, 4);
+                Some(format!("(rivet_part({n}) + Vector3(0, {y}, 0))"))
+            }),
+            Box::new(|m| {
+                self.listed(
+                    m,
+                    &[
+                        "Vector3(0, 0, -1)".to_string(),
+                        "Vector3(1, 0, 0)".to_string(),
+                        "Vector3(0, 1, 0)".to_string(),
+                        "Vector3(0.6, 0, 0.8)".to_string(),
+                        "Vector3(0, 0, 0)".to_string(),
+                    ],
+                )
+            }),
+            Box::new(|m| {
+                let (x, y, z) = (whole(m, -300, 300), whole(m, -50, 100), whole(m, -300, 300));
+                Some(format!("Vector3({x}, {y}, {z})"))
+            }),
+            Box::new(|m| {
+                self.listed(
+                    m,
+                    &[
+                        "Vector3(1000000, 1000000, 1000000)".to_string(),
+                        "Vector3(0, -1000000, 0)".to_string(),
+                        "Vector3(math.huge, 0, 0)".to_string(),
+                        "Vector3(math.sqrt(-1), 0, 0)".to_string(),
+                    ],
+                )
+            }),
+        ];
+        if real {
+            alts.pop();
+        }
+        self.one_of(mode, alts)
     }
 
     /// A value of a type, or `None` for one no client sends or that can't be
@@ -417,7 +420,7 @@ impl Writer<'_> {
                 Some(format!("(rivet_pick_{}({n}) ?? return)", types.name(ty)))
             }
             Ty::Data(d, _) => match api().datatypes[*d as usize].name.as_str() {
-                "Vector3" => self.vector(mode),
+                "Vector3" => self.vector(mode, false),
                 "Vector2" => self.listed(
                     mode,
                     &texts(&[
@@ -430,7 +433,7 @@ impl Writer<'_> {
                         "Vector2(math.sqrt(-1), 0)",
                     ]),
                 ),
-                "CFrame" => Some(format!("CFrame({})", self.vector(mode)?)),
+                "CFrame" => Some(format!("CFrame({})", self.vector(mode, false)?)),
                 "Color3" => self.listed(
                     mode,
                     &texts(&["Color3(1, 0, 0)", "Color3(0, 0, 0)", "Color3(9, -1, 0)"]),
@@ -479,7 +482,7 @@ impl Writer<'_> {
             Does::Key(verb, key, after) => {
                 let rest = match after {
                     After::Nothing => String::new(),
-                    After::Aim => format!(", at: {}", self.vector(mode)?),
+                    After::Aim => format!(", at: {}", self.vector(mode, true)?),
                     After::Trigger => {
                         let all: Vec<String> = ["1", "0.5", "0", "-1", "-0.3"]
                             .iter()
@@ -501,7 +504,7 @@ impl Writer<'_> {
                         .collect();
                         format!(", {}", self.listed(mode, &all)?)
                     }
-                    After::Pose => format!(", CFrame({})", self.vector(mode)?),
+                    After::Pose => format!(", CFrame({})", self.vector(mode, true)?),
                 };
                 Some(format!("{verb}({who}, {key}{rest})"))
             }
@@ -730,6 +733,8 @@ struct Played {
     players: u64,
     /// How many of them had a side of their own.
     sides: u64,
+    /// Where the game's own dice began. A test's begin at 1.
+    luck: u64,
     /// It never got to its end: what it printed instead.
     broke: Option<String>,
 }
@@ -808,6 +813,7 @@ fn read(text: &str) -> Played {
                 p.loss = num(4);
                 p.players = num(5) as u64;
                 p.sides = num(7) as u64;
+                p.luck = num(8) as u64;
             }
             _ => {}
         }
@@ -1041,8 +1047,9 @@ fn playing(task: &str) -> Result<String, String> {
 }
 
 /// A list of things done, as `random.luau` reads it.
-fn script(ops: &[Op], ping: f64, loss: f64, sides: u64, repeats: Option<u32>) -> String {
-    let mut out = format!("return {{ ping = {ping}, loss = {loss}, sides = {sides}, ");
+fn script(ops: &[Op], ping: f64, loss: f64, sides: u64, luck: u64, repeats: Option<u32>) -> String {
+    let mut out =
+        format!("return {{ ping = {ping}, loss = {loss}, sides = {sides}, luck = {luck}, ");
     if let Some(n) = repeats {
         out.push_str(&format!("repeats = {n}, "));
     }
@@ -1531,6 +1538,7 @@ fn growing(built: &Built, run: &Run, played: &mut Played, tried: &Tried) {
         played.ping,
         played.loss,
         played.sides,
+        played.luck,
         Some(rounds(&what)),
     );
     let plain = Run {
@@ -1659,12 +1667,13 @@ const CUTTING: f64 = 60.0;
 fn cut(built: &Built, run: &Run, f: &Fault) -> Short {
     let began = Instant::now();
     let (mut ping, mut loss) = (f.first.ping, f.first.loss);
+    let luck = std::cell::Cell::new(f.first.luck);
     let repeats = (f.kind == "grows").then(|| rounds(&f.message));
     let mut ops = f.first.ops.clone();
     ops.truncate(f.op.max(1));
     let mut message = f.message.clone();
     let shows = |ops: &[Op], ping: f64, loss: f64| -> Option<String> {
-        let text = script(ops, ping, loss, f.first.sides, repeats);
+        let text = script(ops, ping, loss, f.first.sides, luck.get(), repeats);
         let plain = Run {
             ping: None,
             loss: None,
@@ -1704,6 +1713,14 @@ fn cut(built: &Built, run: &Run, f: &Fault) -> Short {
         && let Some(m) = shows(&ops, 0.0, 0.0)
     {
         (ping, loss, message) = (0.0, 0.0, m);
+    }
+    // With a test's dice.
+    if luck.get() != 1 {
+        let own = luck.replace(1);
+        match shows(&ops, ping, loss) {
+            Some(m) => message = m,
+            None => luck.set(own),
+        }
     }
     // Without each player in turn.
     let names: BTreeSet<String> = ops.iter().filter_map(|o| who(o).cloned()).collect();
@@ -1952,6 +1969,10 @@ fn as_test(w: &Writer, all: &[Action], short: &Short, id: &str) -> (String, bool
                     "StarterPack.FindFirstChild(\"{}\")!.Clone().Parent = {v}.Character!",
                     op[2]
                 ));
+            }
+            "look" => {
+                runs = false;
+                lines.push(format!("-- {name} moves the mouse by {}, {}", op[2], op[3]));
             }
             "swing" => {
                 runs = false;

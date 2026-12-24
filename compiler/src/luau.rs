@@ -1340,7 +1340,9 @@ fn write_with(
             for i in 0..=last {
                 let what = match &program.shows[i as usize] {
                     ShowKey::Local(l) => program.locals[*l as usize].name.clone(),
-                    ShowKey::Field(s, f) => format!("{}.{f}", program.structs[*s as usize].name),
+                    ShowKey::Field(s, f) => {
+                        format!("{}.{f}", program.types.struct_names[*s as usize])
+                    }
                     ShowKey::List(t) => format!("the items of every {}", program.types.name(*t)),
                     ShowKey::Map(t) => format!("the entries of every {}", program.types.name(*t)),
                     ShowKey::Attr(s, f) => {
@@ -5644,11 +5646,13 @@ impl Writer<'_> {
     fn entity_table(&mut self, s: StructId) {
         let def = &self.p.structs[s as usize];
         let name = def.name.clone();
+        // What a stop says: "this Crate was removed".
+        let written = &self.p.types.struct_names[s as usize];
         let own = self.struct_names[s as usize].clone();
         let keys: Vec<String> = def.fields.iter().map(|(n, _, _)| n.clone()).collect();
         let quoted: Vec<String> = keys.iter().map(|k| format!("\"{k}\"")).collect();
         self.line(&format!(
-            "local {own} = rivet_entity(\"{name}\", {{{}}})",
+            "local {own} = rivet_entity(\"{written}\", {{{}}})",
             quoted.join(", ")
         ));
         let mut cols = Vec::new();

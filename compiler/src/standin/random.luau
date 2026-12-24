@@ -73,6 +73,8 @@ return function(S, args, load_script)
 	if script ~= nil then
 		out.ping, out.loss, out.sides = script.ping or 0, script.loss or 0, script.sides or 8
 	end
+	-- The game's own dice begin elsewhere in each play.
+	S.luck = if script then script.luck or 1 else (tonumber(names[1]) or 1) * 48271 % 2147483647
 	if fixed_ping ~= nil then
 		out.ping = fixed_ping
 	end
@@ -169,6 +171,10 @@ return function(S, args, load_script)
 				fault("save", text)
 				return
 			end
+		end
+		-- Rivet says each call it refuses.
+		if string.find(text, "^the server dropped ") then
+			return
 		end
 		local kind = string.gsub(text, "%d+", "#")
 		warned[kind] = (warned[kind] or 0) + 1
@@ -554,6 +560,46 @@ return function(S, args, load_script)
 		end
 	end
 
+	-- A player's mouse, where their screen hears it move.
+	local function mouse_of(p)
+		for _, side in S.sides.sides do
+			if side.p == p and side.started then
+				local input = rec[methods.GetService(side.game, "UserInputService")]
+				local s = input.signals.InputChanged
+				if s ~= nil and #s.list > 0 then
+					return side, s
+				end
+			end
+		end
+		return nil
+	end
+	function run.look(_, name: string, x: number, y: number)
+		local p = player(name)
+		local side, s = nil, nil
+		if p ~= nil then
+			side, s = mouse_of(p)
+		end
+		if side == nil then
+			return
+		end
+		local moved = setmetatable({
+			Position = vector.create(640 + x, 360 + y, 0), Delta = vector.create(x, y, 0),
+		}, { __type = "InputObject", __index = function(_, k)
+			if k == "UserInputType" then
+				return S.Enum.UserInputType.MouseMovement
+			elseif k == "UserInputState" then
+				return S.Enum.UserInputState.Change
+			elseif k == "KeyCode" then
+				return S.Enum.KeyCode.Unknown
+			end
+			return I.gap(`has no \`InputObject.{k}\``)
+		end })
+		I.on(side, function()
+			s.now(moved, false)
+			I.run_deferred()
+		end)
+	end
+
 	-- What a player at it uses: a ProximityPrompt, a ClickDetector.
 	local function usable()
 		local found = {}
@@ -847,6 +893,8 @@ return function(S, args, load_script)
 			end
 			local at, kind, up = a_place(p)
 			return { "go", p.Name, at.x, at.y, at.z, kind, up }
+		elseif chance(0.08) and mouse_of(p) ~= nil then
+			return { "look", p.Name, int(1200) - 600, int(300) - 150 }
 		elseif p.Character ~= nil and dead[p.Name] == nil and chance(0.1) then
 			local all, held = tools_of(p)
 			if #all > 0 and (held == nil or chance(0.3)) then
@@ -1227,7 +1275,7 @@ return function(S, args, load_script)
 		for text, n in warned do
 			say("warned", n, text)
 		end
-		say("end", I.frame(), math.floor(worst * 1e6), out.ping, out.loss, crowd, #ops, out.sides)
+		say("end", I.frame(), math.floor(worst * 1e6), out.ping, out.loss, crowd, #ops, out.sides, S.luck)
 		print(table.concat(lines, "\n"))
 	end
 

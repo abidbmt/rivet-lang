@@ -1416,7 +1416,9 @@ pub struct Host[N, O, K, H, E] {
         }
 
         thing.player = player
-        thing.led = self.at.tick
+
+        -- Given on twice in one step, it is told by this that it was.
+        thing.led = math.max(self.at.tick, thing.led + 1)
         thing.hands = copy_of(self.rules.hands)
         thing.presses = presses_of(thing.hands, self.layout)
         self.take_over(thing)
@@ -2154,7 +2156,7 @@ pub fn host[N, O, K, H, E](
 ------------------------------------------------------------------------
 
 -- An event this side told: at which step, and at which before this side's clock jumped, whether a step
--- that runs again may be the one that told it, and whether the server has told it since.
+-- that runs again may be the one that told it, whether the server has told it since, and whether it never did.
 struct RivetTold[E] {
     from: int
     what: E
@@ -2162,6 +2164,7 @@ struct RivetTold[E] {
     was: int
     loose: bool = false
     claimed: bool = false
+    undone: bool = false
 }
 
 -- What came ahead of the moment that is drawn: a thing, another's event, or that a thing is gone.
@@ -2224,6 +2227,10 @@ pub struct Screen[N, O, K, H, E] {
 
     -- Called after a thing of the player's own was put right, with its `near` as it was before.
     moved: (fn(Thing[N, O, K, H], N))? = nil
+
+    -- Called with an event this side heard at once and the server never told, as soon as that is known:
+    -- what it left on the screen goes here.
+    undone: (fn(E))? = nil
 
     -- Called at the end of each frame with its length: what a game draws of the things goes here,
     -- since Roblox may run its own `PreRender` handlers before this one's.
@@ -2668,6 +2675,7 @@ pub struct Screen[N, O, K, H, E] {
             thing.presses = presses_of(thing.hands, self.layout)
 
             -- It may run some steps before it is put right for the first time.
+            track.own = own
             thing.own_part = copy_if(own)
             wind(thing.own_part, self.mine, tick)
             self.meet(thing)
@@ -3012,6 +3020,7 @@ pub struct Screen[N, O, K, H, E] {
             }
         }
 
+        self.look_for_undone()
         self.told.retain(|told| math.max(told.tick, told.was) > math.min(self.at.tick - REMEMBERED, self.view - SAME_EVENT))
 
         self.mine.part = self.left
@@ -3075,8 +3084,13 @@ pub struct Screen[N, O, K, H, E] {
         let expected = self.server_now.at + dt * RATE
         self.server_now.follow(math.max(goal, self.shown, self.view), dt * RATE)
 
+        -- What is told is ahead of it, after both machines stood still.
+        if self.view > self.server_now.at + 2 {
+            self.server_now.at = self.view
+        }
+
         -- The clock jumped, and nobody moved.
-        if math.abs(self.server_now.at - expected) > PUT {
+        if math.abs(self.server_now.at - expected) > 1 {
             for (_, run) in self.runs {
                 run.news = true
             }
@@ -3780,6 +3794,19 @@ pub struct Screen[N, O, K, H, E] {
             self.play(what)
         } else {
             self.ahead.push(RivetAhead(tick: tick, what: what))
+        }
+    }
+
+    -- The server's step tells an event at the same step as this side's, or one beside it. Once all is known of
+    -- those, one it hasn't told it never will.
+    fn look_for_undone(self) {
+        let undone = self.undone ?? return
+
+        for told in self.told {
+            if not told.claimed and not told.undone and self.view > math.max(told.tick, told.was) + 1 {
+                told.undone = true
+                spawn { undone(told.what) }
+            }
         }
     }
 

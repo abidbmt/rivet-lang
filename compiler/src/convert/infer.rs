@@ -1150,6 +1150,12 @@ impl Types {
             t => self.api_value(t, (expr, 0)),
         };
         match &sig.ret {
+            t if sig.each => {
+                for (i, r) in rets.iter().enumerate() {
+                    let ty = self.api_value(t, (expr, i));
+                    self.add(*r, ty);
+                }
+            }
             ApiType::Tuple(ts) => {
                 for (i, (r, t)) in rets.iter().zip(ts.iter()).enumerate() {
                     let ty = self.api_value(t, (expr, i));

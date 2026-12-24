@@ -54,19 +54,27 @@ local function source(script: LuaSourceContainer): string
 	return (script :: any).Source
 end
 
-local function setSource(script: LuaSourceContainer, text: string)
+-- Roblox takes no `Source` or `Value` this long, from a plugin either. An
+-- instance that is made, cloned or read from a model may hold longer ones.
+local TOO_LONG = 200000
+
+-- Puts a text into a script: through the script editor when it is open there
+-- or the text is long. Gives whether Studio took it.
+local function setSource(script: LuaSourceContainer, text: string): boolean
 	if editor then
 		local ok, document = pcall(editor.FindScriptDocument, editor, script)
-		if ok and document then
+		if #text >= TOO_LONG or ok and document then
 			local done = pcall(editor.UpdateSourceAsync, editor, script, function()
 				return text
 			end)
 			if done then
-				return
+				return true
 			end
 		end
 	end
-	(script :: any).Source = text
+	return (pcall(function()
+		(script :: any).Source = text
+	end))
 end
 
 -- The instance at a path of names: a service, then its children. A child that
@@ -110,8 +118,14 @@ end
 -- Makes `old`, in the place, hold what `new`, from the build, holds. A script
 -- or a value keeps its instance and takes the new text, so an open script
 -- stays open; a child is matched by name and class; a model or anything else
--- Rivet doesn't write itself is put in whole when the build's copy changed.
+-- Rivet doesn't write itself is put in whole when the build's copy changed. A
+-- text Studio doesn't take comes in with the build's own instance.
 local function same(old: Instance, new: Instance, key: string, build, state, counts)
+	local function swap()
+		remember(new, key, build, state)
+		new.Parent = old.Parent
+		old:Destroy()
+	end
 	if old:IsA("LuaSourceContainer") then
 		local text = (new :: any).Source
 		local was = source(old :: LuaSourceContainer)
@@ -119,17 +133,25 @@ local function same(old: Instance, new: Instance, key: string, build, state, cou
 			if state.sent[key] ~= nil and state.sent[key] ~= was then
 				table.insert(counts.edited, old:GetFullName())
 			end
-			setSource(old :: LuaSourceContainer, text)
 			counts.scripts += 1
+			if not setSource(old :: LuaSourceContainer, text) then
+				swap()
+				return
+			end
 		end
 		state.sent[key] = text
 		if old:IsA("Script") and (old :: any).RunContext ~= (new :: any).RunContext then
 			(old :: any).RunContext = (new :: any).RunContext
 		end
 	elseif old.ClassName == "StringValue" then
-		if (old :: any).Value ~= (new :: any).Value then
-			(old :: any).Value = (new :: any).Value
+		local value = (new :: any).Value
+		if (old :: any).Value ~= value then
 			counts.values += 1
+			if #value >= TOO_LONG then
+				swap()
+				return
+			end
+			(old :: any).Value = value
 		end
 	end
 	for name, value in new:GetAttributes() do
@@ -380,13 +402,17 @@ local function placeGame(): string?
 	return folder and folder:GetAttribute("RivetGame")
 end
 
--- Studio may ask the owner, once, to let this plugin reach 127.0.0.1. Said
--- once if they said no.
-local refused = false
+-- What `RequestAsync` fails with when nobody listens at the port, or whoever
+-- did is gone. Any other failure is Studio's, and is said once.
+local GONE = { "ConnectFail", "ConnectionClosed", "NetFail", "Aborted" }
+local failed: { [string]: boolean } = {}
 
+-- To `rivet dev`, by the name `localhost`: since December 2026 Studio refuses
+-- the address 127.0.0.1. It may ask the owner, once, to let this plugin reach
+-- it.
 local function request(port: number, method: string, path: string, body: string?)
 	local ok, response = pcall(HttpService.RequestAsync, HttpService, {
-		Url = `http://127.0.0.1:{port}{path}`,
+		Url = `http://localhost:{port}{path}`,
 		Method = method,
 		Headers = if body then { ["Content-Type"] = "application/json" } else nil,
 		Body = body,
@@ -394,9 +420,19 @@ local function request(port: number, method: string, path: string, body: string?
 	if ok then
 		return response
 	end
-	if not refused and string.find(string.lower(tostring(response)), "permission") then
-		refused = true
-		warn("[Rivet] Studio doesn't let Rivet's plugin reach rivet dev on 127.0.0.1: allow it in Plugins, Manage Plugins, Rivet")
+	local err = tostring(response)
+	for _, gone in GONE do
+		if string.find(err, gone, 1, true) then
+			return nil
+		end
+	end
+	if not failed[err] then
+		failed[err] = true
+		if string.find(string.lower(err), "permission") then
+			warn("[Rivet] Studio doesn't let Rivet's plugin reach rivet dev on localhost: allow it in Plugins, Manage Plugins, Rivet")
+		else
+			warn(`[Rivet] Studio couldn't ask rivet dev on localhost: {err}`)
+		end
 	end
 	return nil
 end

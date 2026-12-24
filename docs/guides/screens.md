@@ -148,26 +148,26 @@ client fn pay_all() {
 }
 ```
 
-A loop that makes an Instance each turn meets this too. Every Part below follows `x`, so all of them would end where the last one is; Rivet warns, and shows the line that keeps each turn's value:
+A loop that makes a label each turn meets this too. Every label below follows `y`, so all of them would end where the last one is; Rivet warns, and shows the line that keeps each turn's value:
 
 ```rivet,warns
-fn sea() {
-    var x = 0
+fn rows(names: [string], into: Frame) {
+    var y = 0
 
-    while x < 1024 {
-        Part(Name: "Sea", Position: Vector3(x, 0, 0), Anchored: true, Parent: workspace)
-        x += 64
+    for name in names {
+        TextLabel(Text: name, Position: UDim2.fromOffset(0, y), Parent: into)
+        y += 30
     }
 }
 
-sea()
+rows(["Ana", "Bo"], Frame(Parent: workspace))
 ```
 
 ```text
-main.rivet:5:37: warning: each `Part` made here follows `x`, which line 6 sets again before anything waits, so all of them end with the last value
-  5 |         Part(Name: "Sea", Position: Vector3(x, 0, 0), Anchored: true, Parent: workspace)
-    |                                     ^^^^^^^^^^^^^^^^
-   help: keep the value as it is now, on the line before: `let position = Vector3(x, 0, 0)`
+main.rivet:5:41: warning: each `TextLabel` made here follows `y`, which line 6 sets again before anything waits, so all of them end with the last value
+  5 |         TextLabel(Text: name, Position: UDim2.fromOffset(0, y), Parent: into)
+    |                                         ^^^^^^^^^^^^^^^^^^^^^^
+   help: keep the value as it is now, on the line before: `let position = UDim2.fromOffset(0, y)`
 ```
 
 What a property can follow:
@@ -180,6 +180,43 @@ What a property can follow:
 - a property of a service: `UserInputService.PreferredInput` and `GuiService.ViewportDisplaySize`
 - who can play, `"{Players.playing().len()} here"`, and whether a player lives, `me.life() == nil`
 - the clock, `Moment.now()`, [every frame](#a-countdown-everyone-sees)
+
+### What is built in the world stays
+
+A Part, a light or a sound isn't a screen: it stays as it was built. Each Part of this sea stays where the loop put it, and a wall given `Vector3(from * 4, 0, z)` stays there when `from` goes on:
+
+```rivet
+fn sea() {
+    var x = 0
+
+    while x < 1024 {
+        Part(Name: "Sea", Position: Vector3(x, 0, 0), Anchored: true, Parent: workspace)
+        x += 64
+    }
+}
+
+sea()
+```
+
+What is there to change it later still moves it: a `var` at the top of a file, a `var` a handler sets, `Purse.mine`, a [tag's](tags.md) field, a service's property and the clock. This door opens and closes:
+
+```rivet
+fn door(at: Vector3) {
+    var is_open = false
+    let door = Part(Position: at, Transparency: if is_open { 0.8 } else { 0 }, Anchored: true, Parent: workspace)
+    let prompt = ProximityPrompt(ActionText: if is_open { "Close" } else { "Open" }, Parent: door)
+
+    on prompt.Triggered {
+        is_open = not is_open
+    }
+}
+
+door(Vector3(0, 4, 0))
+```
+
+A Gui on a Part, a `ProximityPrompt` and a value on the leaderboard show something, so they follow all they read, as a screen does.
+
+### A client's copy of a save
 
 A client can read its copy of a save, not change it. In Luau the copy changes, the server's doesn't, and the screen shows gears the player doesn't have until the next send:
 

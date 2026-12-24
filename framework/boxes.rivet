@@ -1,0 +1,421 @@
+-- A ground made of boxes: what people walk on and into, what a bullet strikes and what hides somebody. The same
+-- list makes the parts players see, so what is seen is what is met. How to use it: docs/guides/soldier.md.
+--
+-- It is built in metres and asked in studs. `S` is what a box is made of, an enum of the game's.
+
+use rivet.walk.{Cover, Ground}
+
+let METRE = 1 / 0.28        -- studs
+let CELL = 4 * METRE
+
+-- The widest anything that looks something up may be, so that one cell holds all it can touch.
+let REACH = 0.6 * METRE
+
+-- In studs. `turn` is about its middle, in radians.
+pub struct Box[S] {
+    at: Vector3
+    size: Vector3
+    bottom: number
+    top: number
+    turn: number = 0
+    cos: number = 1
+    sin: number = 0
+    stuff: S
+
+    -- How a circle must move to come free of it, seen from above, or `nil` where they don't touch.
+    fn push(self, x: number, z: number, round: number) -> Vector3? {
+        let far_x = x - self.at.X
+        let far_z = z - self.at.Z
+        let in_x = far_x * self.cos - far_z * self.sin
+        let in_z = far_x * self.sin + far_z * self.cos
+        let half_x = self.size.X / 2
+        let half_z = self.size.Z / 2
+        let off_x = in_x - math.clamp(in_x, -half_x, half_x)
+        let off_z = in_z - math.clamp(in_z, -half_z, half_z)
+        let off = math.sqrt(off_x * off_x + off_z * off_z)
+
+        if off >= round {
+            return nil
+        }
+
+        var by_x = 0.0
+        var by_z = 0.0
+
+        if off > 1e-6 {
+            by_x = off_x / off * (round - off)
+            by_z = off_z / off * (round - off)
+        } else if half_x - math.abs(in_x) < half_z - math.abs(in_z) {
+            by_x = (half_x - math.abs(in_x) + round) * if in_x < 0 { -1 } else { 1 }
+        } else {
+            by_z = (half_z - math.abs(in_z) + round) * if in_z < 0 { -1 } else { 1 }
+        }
+
+        Vector3(by_x * self.cos + by_z * self.sin, 0, by_z * self.cos - by_x * self.sin)
+    }
+
+    -- `v` as the box sees it, and back.
+    fn inward(self, v: Vector3) -> Vector3 {
+        Vector3(v.X * self.cos - v.Z * self.sin, v.Y, v.X * self.sin + v.Z * self.cos)
+    }
+
+    fn outward(self, v: Vector3) -> Vector3 {
+        Vector3(v.X * self.cos + v.Z * self.sin, v.Y, v.Z * self.cos - v.X * self.sin)
+    }
+
+    fn touches(self, x: number, z: number, round: number) -> bool {
+        self.push(x, z, round) != nil
+    }
+}
+
+-- Where a line meets a box that lies along the axes round (0, 0, 0): how far along, 0 to 1, and the side it
+-- comes in by, or `nil`.
+pub fn meets(start: Vector3, way: Vector3, half: Vector3) -> (number, Vector3)? {
+    var first = 0.0
+    var last = 1.0
+    var side = Vector3.zero
+
+    -- One axis after the other, written out: thousands of times in a step, a list of three is too much.
+    if math.abs(way.X) < 1e-9 {
+        if math.abs(start.X) > half.X {
+            return nil
+        }
+    } else {
+        let over = 1 / way.X
+        let far = half.X * math.abs(over)
+        let enters = -start.X * over - far
+        last = math.min(last, -start.X * over + far)
+
+        if enters > first {
+            first = enters
+            side = Vector3.xAxis * -math.sign(way.X)
+        }
+
+        if first > last {
+            return nil
+        }
+    }
+
+    if math.abs(way.Z) < 1e-9 {
+        if math.abs(start.Z) > half.Z {
+            return nil
+        }
+    } else {
+        let over = 1 / way.Z
+        let far = half.Z * math.abs(over)
+        let enters = -start.Z * over - far
+        last = math.min(last, -start.Z * over + far)
+
+        if enters > first {
+            first = enters
+            side = Vector3.zAxis * -math.sign(way.Z)
+        }
+
+        if first > last {
+            return nil
+        }
+    }
+
+    if math.abs(way.Y) < 1e-9 {
+        if math.abs(start.Y) > half.Y {
+            return nil
+        }
+    } else {
+        let over = 1 / way.Y
+        let far = half.Y * math.abs(over)
+        let enters = -start.Y * over - far
+        last = math.min(last, -start.Y * over + far)
+
+        if enters > first {
+            first = enters
+            side = Vector3.yAxis * -math.sign(way.Y)
+        }
+
+        if first > last {
+            return nil
+        }
+    }
+
+    (first, side)
+}
+
+-- What a line struck, the way out of it, and how far along, 0 to 1.
+pub struct Struck[S] {
+    stuff: S
+    at: Vector3
+    side: Vector3
+    share: number
+}
+
+-- A door or a window in a wall: how far along its middle is, how wide, and from what height to what.
+pub struct Hole {
+    along: number
+    wide: number
+    from: number = 0
+    to: number = 2.1
+}
+
+pub struct Boxes[S]: Ground + Cover {
+    -- What the ground itself is, at a height of 0, and whether a stuff stops a body and a bullet, or only hides.
+    ground: S
+    stops: fn(S) -> bool
+
+    boxes: [Box[S]] = []
+    cells: [int: [Box[S]]] = [:]
+
+    -- The same with what only hides among them, for who sees whom.
+    hides: [int: [Box[S]]] = [:]
+    none: [Box[S]] = []
+
+    -- Ways through walls, each a place on one side and one on the other, and from the foot of stairs to their top.
+    doors: [(Vector3, Vector3)] = []
+    flights: [(Vector3, Vector3)] = []
+
+    -- Where what is built now has its middle, in metres.
+    east: number = 0
+    south: number = 0
+
+    -- What is built next is measured from here, in metres.
+    fn from(self, east: number, south: number) {
+        self.east = east
+        self.south = south
+    }
+
+    -- A box by its middle and size in metres, standing on `y`.
+    fn box(self, x: number, y: number, z: number, wide: number, high: number, deep: number, stuff: S, turn: number = 0) {
+        let made = Box(
+            at: Vector3(self.east + x, y + high / 2, self.south + z) * METRE,
+            size: Vector3(wide, high, deep) * METRE,
+            bottom: y * METRE,
+            top: (y + high) * METRE,
+            turn: math.rad(turn),
+            cos: math.cos(math.rad(turn)),
+            sin: math.sin(math.rad(turn)),
+            stuff: stuff,
+        )
+
+        self.boxes.push(made)
+        self.place(made, self.hides)
+        let stops = self.stops
+
+        if stops(stuff) {
+            self.place(made, self.cells)
+        }
+    }
+
+    -- Into every cell it may be touched from.
+    fn place(self, box: Box[S], cells: [int: [Box[S]]]) {
+        let c = math.abs(box.cos)
+        let s = math.abs(box.sin)
+        let x = (box.size.X * c + box.size.Z * s) / 2 + REACH
+        let z = (box.size.X * s + box.size.Z * c) / 2 + REACH
+
+        for i in math.floor((box.at.X - x) / CELL)..math.floor((box.at.X + x) / CELL) {
+            for j in math.floor((box.at.Z - z) / CELL)..math.floor((box.at.Z + z) / CELL) {
+                let cell = i * 1000 + j
+
+                if let list = cells[cell] {
+                    list.push(box)
+                } else {
+                    cells[cell] = [box]
+                }
+            }
+        }
+    }
+
+    -- What may touch somebody who stands here.
+    fn near(self, x: number, z: number) -> [Box[S]] {
+        self.cells[math.floor(x / CELL) * 1000 + math.floor(z / CELL)] ?? self.none
+    }
+
+    -- Whether anything stands in a round column from `low` to `high`.
+    fn blocked(self, at: Vector3, round: number, low: number, high: number) -> bool {
+        for box in self.near(at.X, at.Z) {
+            if box.top > low and box.bottom < high and box.touches(at.X, at.Z, round) {
+                return true
+            }
+        }
+
+        false
+    }
+
+    -- The highest thing to stand on that isn't above `most`.
+    fn floor(self, at: Vector3, round: number, most: number) -> number {
+        var best = 0.0
+
+        for box in self.near(at.X, at.Z) {
+            let top = box.top
+
+            if top > best and top <= most and box.touches(at.X, at.Z, round) {
+                best = top
+            }
+        }
+
+        best
+    }
+
+    -- Where a round column from `low` to `high` comes free of what is in its way, and the speed it keeps.
+    fn freed(self, at: Vector3, velocity: Vector3, round: number, low: number, high: number) -> (Vector3, Vector3) {
+        var at = at
+        var velocity = velocity
+
+        for box in self.near(at.X, at.Z) {
+            if box.top <= low or box.bottom >= high {
+                continue
+            }
+
+            if let push = box.push(at.X, at.Z, round) {
+                at += push
+
+                if push.Magnitude > 0 {
+                    velocity -= push.Unit * math.min(velocity.Dot(push.Unit), 0)
+                }
+            }
+        }
+
+        (at, velocity)
+    }
+
+    -- The first box in the cells on a straight way that it meets, how far along and by which side, or `nil`.
+    -- With `any`, one of those it meets, and not always the first.
+    fn first(self, cells: [int: [Box[S]]], from: Vector3, to: Vector3, any: bool) -> (Box[S], number, Vector3)? {
+        let way = to - from
+        let low = math.min(from.Y, to.Y)
+        let high = math.max(from.Y, to.Y)
+        var x = math.floor(from.X / CELL)
+        var z = math.floor(from.Z / CELL)
+
+        -- From one edge of the cells to the next, in shares of the way.
+        let each_x = CELL / math.max(math.abs(way.X), 1e-9)
+        let each_z = CELL / math.max(math.abs(way.Z), 1e-9)
+        var edge_x = (if way.X > 0 { x + 1 - from.X / CELL } else { from.X / CELL - x }) * each_x
+        var edge_z = (if way.Z > 0 { z + 1 - from.Z / CELL } else { from.Z / CELL - z }) * each_z
+        var best: (Box[S], number, Vector3)? = nil
+        var least = 1.0
+        var edge = 0.0
+
+        while edge < least {
+            for box in cells[x * 1000 + z] ?? self.none {
+                if box.top < low or box.bottom > high {
+                    continue
+                }
+
+                if let (share, side) = meets(box.inward(from - box.at), box.inward(way), box.size / 2) {
+                    if share < least {
+                        best = (box, share, side)
+                        least = share
+
+                        if any {
+                            return best
+                        }
+                    }
+                }
+            }
+
+            edge = math.min(edge_x, edge_z)
+
+            if edge_x < edge_z {
+                x += math.sign(way.X)
+                edge_x += each_x
+            } else {
+                z += math.sign(way.Z)
+                edge_z += each_z
+            }
+        }
+
+        best
+    }
+
+    -- The first thing a bullet meets on a straight way, or `nil`.
+    fn struck(self, from: Vector3, to: Vector3) -> Struck[S]? {
+        let way = to - from
+        let ground = if from.Y > 0 and to.Y <= 0 { from.Y / (from.Y - to.Y) } else { 2 }
+
+        if let (box, share, side) = self.first(self.cells, from, to, false) {
+            if share < ground {
+                return Struck(stuff: box.stuff, at: from + way * share, side: box.outward(side), share: share)
+            }
+        }
+
+        if ground > 1 { nil } else { Struck(stuff: self.ground, at: from + way * ground, side: Vector3.yAxis, share: ground) }
+    }
+
+    -- How much of a straight way is free of what stops a bullet, the ground left out: 1 for all of it.
+    fn free(self, from: Vector3, to: Vector3) -> number {
+        if let (_, share, _) = self.first(self.cells, from, to, false) { share } else { 1 }
+    }
+
+    -- Whether somebody at one place can see another: neither walls nor leaves between them.
+    fn sees(self, from: Vector3, to: Vector3) -> bool {
+        self.first(self.hides, from, to, true) == nil
+    }
+
+    -- What of somebody can be seen from a place, the chest before the head, or `nil`.
+    fn seen(self, from: Vector3, chest: Vector3, head: Vector3) -> Vector3? {
+        let (box, _, _) = self.first(self.hides, from, chest, true) ?? return chest
+
+        -- What is as high as both of them hides the head too.
+        let hides = box.top > math.max(from.Y, head.Y) and box.bottom < math.min(from.Y, chest.Y)
+        if not hides and self.sees(from, head) { head } else { nil }
+    }
+
+    -- A wall along X or Z from one point to another, in metres, with its holes left out.
+    fn wall(self, x: number, z: number, to_x: number, to_z: number, y: number, high: number, thick: number, stuff: S, holes: [Hole] = []) {
+        let long = math.abs(to_x - x) + math.abs(to_z - z)
+        let way_x = (to_x - x) / long
+        let way_z = (to_z - z) / long
+
+        let piece = |from: number, to: number, low: number, up: number| {
+            if to - from < 0.01 or up - low < 0.01 {
+                return
+            }
+
+            let middle = (from + to) / 2
+            let wide = math.abs(way_x) * (to - from) + math.abs(way_z) * thick
+            let deep = math.abs(way_z) * (to - from) + math.abs(way_x) * thick
+            self.box(x + way_x * middle, y + low, z + way_z * middle, wide, up - low, deep, stuff)
+        }
+
+        var from = 0.0
+
+        for hole in holes {
+            let left = hole.along - hole.wide / 2
+            let right = hole.along + hole.wide / 2
+            piece(from, left, 0, high)
+            piece(left, right, 0, hole.from)
+            piece(left, right, hole.to, high)
+
+            if hole.from == 0 and hole.wide >= 1 {
+                let middle = Vector3(self.east + x + way_x * hole.along, y, self.south + z + way_z * hole.along) * METRE
+                let through = Vector3(way_z, 0, way_x) * (0.95 * METRE)
+                self.doors.push((middle - through, middle + through))
+            }
+
+            from = right
+        }
+
+        piece(from, long, 0, high)
+    }
+
+    -- Steps up along Z, each as high as the next, from `y` up by `high`.
+    fn stairs(self, x: number, z: number, y: number, wide: number, long: number, high: number, steps: int, stuff: S) {
+        let each = long / steps
+        let one = math.abs(each)
+
+        let here = Vector3(self.east + x, y, self.south + z)
+        let foot = here - Vector3(0, 0, 0.55 * math.sign(long))
+        self.flights.push((foot * METRE, (here + Vector3(0, high, long + 0.45 * math.sign(long))) * METRE))
+
+        for i in 1..steps {
+            self.box(x, y, z + each * (i - 0.5), wide, high * i / steps, one, stuff)
+        }
+    }
+}
+
+-- A window a man can shoot from, and a door.
+pub fn window(along: number, wide: number = 1.1) -> Hole {
+    Hole(along: along, wide: wide, from: 0.95, to: 2.15)
+}
+
+pub fn door(along: number, wide: number = 1.05) -> Hole {
+    Hole(along: along, wide: wide)
+}
