@@ -426,12 +426,15 @@ fn hit(p: Player) -> int {
     stats.runs.push(g0)
     stats.hits
 }
+fn in_text(n: int) -> string {
+    if n == 0 { "0" } else { "{n}" }
+}
 fn lot_text() -> string {
-    "{total_bid} {lot.bid} {lot.by.map(|n| "{n}").join(" ")} {lot.goal == .Idle} {math.round(lot.weight * 8)}"
+    "{in_text(total_bid)} {in_text(lot.bid)} {lot.by.map(|n| in_text(n)).join(" ")} {lot.goal == .Idle} {math.round(lot.weight * 8)}"
 }
 fn all_text(p: Player) -> string {
     let stats = Stats.of(p) ?? return ""
-    "{lot_text()} {stats.hits} {stats.runs.map(|n| "{n}").join(" ")}"
+    "{lot_text()} {in_text(stats.hits)} {stats.runs.map(|n| in_text(n)).join(" ")}"
 }
 let saw: [string: string] = [:]
 server remote fn sees(player: Player, text: string) {
@@ -440,7 +443,7 @@ server remote fn sees(player: Player, text: string) {
 client remote fn look() {
     let stats = Stats.mine
     let told = if lot.secret == 7 { "" } else { " and the secret" }
-    sees("{lot_text()} {stats.hits} {stats.runs.map(|n| "{n}").join(" ")}{told}")
+    sees("{lot_text()} {in_text(stats.hits)} {stats.runs.map(|n| in_text(n)).join(" ")}{told}")
 }
 fn compare(p: Player) {
     let first_sent = all_text(p)

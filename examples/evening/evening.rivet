@@ -6,7 +6,7 @@ use care.{care_passes, gone, heals, help, hurt, lift, load, lower, settle, sit, 
 use carers.{carers_think, truck_thinks}
 use eyes.{eyes_look}
 use evening_clock.{HOME, drives, seconds, truck_run}
-use harm.{strikes}
+use harm.{own_hit, strikes}
 use kept.{News, enlist, kept_deed, kept_passes, rescue, told}
 use life.{Life, Person}
 use north.{Plan, deploy, north_thinks}
@@ -177,19 +177,36 @@ pub fn who_is(player: Player) -> Trooper? {
 ------------------------------------------------------------------------
 
 -- What the player's screen does with these, set by the files that draw it.
-pub client var begin_as: fn(string, string, Role, string, bool) = |_, _, _, _, _| {}
+pub client var begin_as: fn(string, string, Role, string, Start) = |_, _, _, _, _| {}
 pub client var end_as: fn(string, string, int, string, string) = |_, _, _, _, _| {}
 pub client var tell_why: fn(string) = |_| {}
 
--- `leader` leads their squad, and `far` is whether it has gone without them.
-client remote fn you_are(name: string, squad: string, role: Role, leader: string, far: bool) {
-    begin_as(name, squad, role, leader, far)
+-- Where a player's squad is when they come: in the camp until a program sends it, or until a player does, or gone.
+pub enum Start {
+    Waits
+    WaitsForOrders
+    Goes
+    Gone
+}
+
+client remote fn you_are(name: string, squad: string, role: Role, leader: string, start: Start) {
+    begin_as(name, squad, role, leader, start)
 }
 
 fn say_who(player: Player, man: Trooper) {
     let leader = evening.leader(man.squad)
-    let far = leader != nil and (leader!.at - man.at).Magnitude > 100 * METRE
-    you_are(player, man.name, squad_name(man.squad), man.role, leader?.name ?? "", far)
+
+    let start: Start = if ((leader ?? man).at - man.at).Magnitude > 100 * METRE {
+        .Gone
+    } else if leader?.paper.orders.find(|order| order.squad == man.squad) != nil {
+        .Goes
+    } else if evening.officer()?.player != nil {
+        .WaitsForOrders
+    } else {
+        .Waits
+    }
+
+    you_are(player, man.name, squad_name(man.squad), man.role, leader?.name ?? "", start)
 }
 
 client remote fn you_died(name: string, squad: string, minute: int, at: Vector3, of: string) {
@@ -198,6 +215,10 @@ client remote fn you_died(name: string, squad: string, minute: int, at: Vector3,
 
 client remote fn hears(name: string, text: string) {
     say("{name}: {text}", 5)
+}
+
+client remote fn shot_own(name: string, spared: bool) {
+    say(if spared { "Careful: {name} is one of ours. In the camp your shots do no harm, out there they do." } else { "You shot {name}, one of ours!" }, 5)
 }
 
 client remote fn wait_for(why: string) {
@@ -398,6 +419,12 @@ strikes = |id, part, _| {
     }
 
     hurt(evening, man, where, part == .Head)
+}
+
+own_hit = |by, id, spared| {
+    let player = evening.man(by)?.player ?? return
+    let man = evening.man(id) ?? return
+    shot_own(player, man.name, spared)
 }
 
 -- Magazines come with the truck, and lie at the camp and at every place that is held. Whoever stands there with nobody
