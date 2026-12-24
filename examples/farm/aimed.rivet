@@ -1,0 +1,105 @@
+use rivet.act.{RATE}
+use arena.{arena}
+
+-- Which way everybody looked and how their gun lay, step by step: with the eyes of whoever shot, a tenth of a second
+-- between two looks would be a turn cut short.
+
+pub struct Aim {
+    yaw: number
+    pitch: number
+
+    -- The gun between hip and sight, lowered, and held up at a wall, as in rivet.rifle.
+    carry: Vector3
+
+    -- How far on they are in their breath and in the slow drift of their arms, and how tired: 0 to 1.
+    breath: number
+    drift: number
+    tired: number
+}
+
+-- Steps kept of everybody, and the bytes of one.
+let STEPS = 5 * RATE + 10
+let SIZE = 20
+
+-- What one is in each number.
+let TURN = 32767 / math.pi
+let SHARE = 8000
+let DEGREE = 200
+
+let rings: [int: buffer] = [:]
+
+fn whole(value: number) -> int {
+    math.round(math.clamp(value, -32767, 32767))
+}
+
+-- An angle within half a turn of 0.
+fn short(angle: number) -> number {
+    (angle + math.pi) % (2 * math.pi) - math.pi
+}
+
+arena.after.push(|tick| {
+    let at = tick % STEPS * SIZE
+
+    for man in arena.at.all {
+        let ring = rings[man.id] ?? buffer.create(STEPS * SIZE)
+        rings[man.id] = ring
+        let body = man.near.body
+        let hold = man.own().rifle.hold
+        let carry = hold.carry.at
+        buffer.writei16(ring, at, whole(short(body.yaw) * TURN))
+        buffer.writei16(ring, at + 2, whole(body.pitch * TURN))
+        buffer.writei16(ring, at + 4, whole(carry.X * SHARE))
+        buffer.writei16(ring, at + 6, whole(carry.Y * SHARE))
+        buffer.writei16(ring, at + 8, whole(carry.Z * DEGREE))
+        buffer.writei16(ring, at + 10, whole(short(hold.breath) * TURN))
+        buffer.writef32(ring, at + 12, hold.drift)
+        buffer.writef32(ring, at + 16, man.own().tired)
+    }
+
+    if tick % (10 * RATE) == 0 {
+        for (id, _) in rings {
+            if arena.at.thing(id) == nil {
+                rings.remove(id)
+            }
+        }
+    }
+})
+
+-- The last seconds of somebody up to this step, the oldest first.
+pub fn last_aims(id: int) -> string {
+    let ring = rings[id] ?? return ""
+    let next = (arena.at.tick + 1) % STEPS * SIZE
+    let all = buffer.tostring(ring)
+    string.sub(all, next + 1) + string.sub(all, 1, next)
+}
+
+-- How somebody aimed at a moment, from what was kept up to the step `till`.
+pub fn aim_at(aims: buffer, till: int, tick: number) -> Aim {
+    let along = math.clamp(tick - till + STEPS - 1, 0, STEPS - 1)
+    let first = math.floor(along)
+    let was = aim_of(aims, first)
+    let next = aim_of(aims, math.min(first + 1, STEPS - 1))
+    let share = along - first
+
+    Aim(
+        yaw: was.yaw + short(next.yaw - was.yaw) * share,
+        pitch: math.lerp(was.pitch, next.pitch, share),
+        carry: was.carry.Lerp(next.carry, share),
+        breath: was.breath + short(next.breath - was.breath) * share,
+        drift: math.lerp(was.drift, next.drift, share),
+        tired: math.lerp(was.tired, next.tired, share),
+    )
+}
+
+fn aim_of(aims: buffer, i: int) -> Aim {
+    let read = |n: int| buffer.readi16(aims, i * SIZE + n * 2)
+
+    Aim(
+        yaw: read(0) / TURN,
+        pitch: read(1) / TURN,
+        carry: Vector3(read(2) / SHARE, read(3) / SHARE, read(4) / DEGREE),
+        breath: read(5) / TURN,
+        drift: buffer.readf32(aims, i * SIZE + 12),
+        tired: buffer.readf32(aims, i * SIZE + 16),
+    )
+}

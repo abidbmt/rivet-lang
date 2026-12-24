@@ -1693,6 +1693,7 @@ pub struct Scene[N, O, K, H, E] {
         let thing: Thing[N, O, K, H] = Thing(id: id, near: self.rules.near, hands: self.rules.hands, track: track)
 
         self.fill(reel, thing, tick, tick + BLOCK)
+        let guessed = not own and view.known < tick
         let vehicle = self.rules.is_vehicle(thing) and not own
         let moment = if vehicle { view.present } else { tick }
 
@@ -1700,16 +1701,18 @@ pub struct Scene[N, O, K, H, E] {
             self.fill(reel, thing, moment, moment + BLOCK)
         }
 
-        self.step.tick = math.floor(moment)
-        self.step.view = moment
-        thing.near = self.step.near(thing)
+        -- What wasn't told yet is guessed, as it was on that screen: there `near` was so many steps older, and always
+        -- between two words.
+        let seen = if guessed and not vehicle { tick - self.rules.nearer } else { moment }
+        self.step.tick = math.floor(seen)
+        self.step.view = seen
+        let near = self.step.near(thing)
 
-        -- What wasn't told yet is guessed, as it was on that screen.
-        if not own and not vehicle and view.known < moment {
-            let near = thing.near
+        if guessed and not vehicle {
             self.fill(reel, thing, tick, view.known)
-            thing.near = near
         }
+
+        thing.near = near
 
         thing
     }
@@ -1722,7 +1725,9 @@ pub struct Scene[N, O, K, H, E] {
         track.evens = []
         let at = math.max(last_by(reel.ticks, math.min(tick, known)), 1)
 
-        for i in math.max(at - 1, 1)..math.min(at + 2, reel.ticks.len()) {
+        let older = math.max(last_by(reel.ticks, tick - self.rules.nearer), 1)
+
+        for i in math.max(math.min(at - 1, older), 1)..math.min(at + 2, reel.ticks.len()) {
             if i <= at or reel.ticks[i] <= known {
                 track.ticks.push(reel.ticks[i])
                 track.nears.push(reel.nears[i])

@@ -1,0 +1,288 @@
+use again.{moment_again}
+use arena.{arena, screen}
+use far.{eye_now}
+use measure.{looks}
+use numbers.{METRE, numbers}
+use others.{body_seen}
+use played.{fight_on, shot_soon}
+use rivet.act.{RATE}
+use shown.{hand}
+use soldier.{fallen}
+use view.{away}
+
+-- Whether a replay shows what a screen showed: every frame of the last seconds before a death, on the screen of
+-- whoever fell and of whoever shot, against the same moment of the replay.
+
+pub struct Frame {
+    -- The step of whose eye it is, with its part.
+    moment: number
+    eye: CFrame
+    view: number
+
+    -- Seen from the eye: where in the picture it is.
+    gun: CFrame
+
+    -- Everybody else in the picture: where their chest is, and which way their gun points.
+    others: [Other]
+}
+
+struct Other {
+    id: int
+    at: CFrame
+}
+
+-- How far the frames of a replay were from the fight: in metres, in degrees.
+struct Off {
+    eye: [number] = []
+    eye_turned: [number] = []
+    gun: [number] = []
+    gun_turned: [number] = []
+    others: [number] = []
+    others_turned: [number] = []
+}
+
+-- What a screen drew in the fight, and what it drew of the replay with the eyes of one and of the other.
+client let live: [Frame] = []
+client let mine: [Frame] = []
+client let theirs: [Frame] = []
+
+-- The moment of the frame before. Once it stands still, at the end, the eye turns away.
+client var last_moment = -1.0
+
+client fn frame(moment: number) -> Frame {
+    let camera = workspace.CurrentCamera!
+    let eye = eye_now()
+    let others: [Other] = []
+
+    for man in screen.things() {
+        if let body = body_seen(man.id) {
+            if (away or not fallen(man.near)) and eye.sees(body.chest()) {
+                others.push(Other(id: man.id, at: body.gun().Rotation + body.chest()))
+            }
+        }
+    }
+
+    Frame(moment: moment, eye: camera.CFrame, view: camera.FieldOfView, gun: camera.CFrame.ToObjectSpace(hand!.root.CFrame), others: others)
+}
+
+client {
+    looks.push(|| {
+        let me = screen.own() ?? return
+
+        if hand == nil {
+            return
+        }
+
+        if let (id, moment) = moment_again() {
+            if moment != last_moment and id != 0 {
+                (if id == me.id { mine } else { theirs }).push(frame(moment))
+            }
+
+            last_moment = moment
+        } else if not away and not fallen(me.near) {
+            live.push(frame(screen.at.tick + screen.mine.part))
+        }
+    })
+}
+
+-- So many frames go in one answer.
+let PAGE = 100
+
+enum Kept {
+    Live
+    Mine
+    Theirs
+}
+
+client remote fn frames(kept: Kept, page: int) -> [Frame] {
+    let all = match kept {
+        Live => live
+        Mine => mine
+        Theirs => theirs
+    }
+
+    let part: [Frame] = []
+
+    for i in page * PAGE + 1..math.min((page + 1) * PAGE, all.len()) {
+        part.push(all[i])
+    }
+
+    part
+}
+
+test fn all_frames(player: Player, kept: Kept) -> [Frame] {
+    let all: [Frame] = []
+
+    for page in 0..1000 {
+        let part = await frames(player, kept, page)
+
+        for one in part {
+            all.push(one)
+        }
+
+        if part.len() < PAGE {
+            break
+        }
+    }
+
+    all
+}
+
+fn between(a: CFrame, b: CFrame) -> (number, number) {
+    let (_, turned) = a.ToObjectSpace(b).ToAxisAngle()
+    ((a.Position - b.Position).Magnitude / METRE, math.deg(math.abs(turned)))
+}
+
+-- Each frame of the replay against the two frames of the fight it lies between.
+fn held_against(replay: [Frame], fight: [Frame]) -> Off {
+    let off = Off()
+    let starts: [int: int] = [:]
+
+    for (i, one) in fight.enumerate() {
+        starts[math.floor(one.moment)] = i
+    }
+
+    for now in replay {
+        var i = starts[math.floor(now.moment)] ?? starts[math.floor(now.moment) - 1] ?? continue
+
+        while i > 1 and fight[i].moment > now.moment {
+            i -= 1
+        }
+
+        while i < fight.len() and fight[i + 1].moment <= now.moment {
+            i += 1
+        }
+
+        if i == fight.len() {
+            continue
+        }
+
+        let was = fight[i]
+        let next = fight[i + 1]
+
+        -- Between the two the player was put elsewhere.
+        if next.moment - was.moment > RATE or (was.eye.Position - next.eye.Position).Magnitude > METRE {
+            continue
+        }
+
+        let share = (now.moment - was.moment) / (next.moment - was.moment)
+
+        let note = |now: CFrame, was: CFrame, next: CFrame, far: [number], turned: [number]| {
+            let (metres, degrees) = between(now, was.Lerp(next, share))
+            far.push(metres)
+            turned.push(degrees)
+        }
+
+        note(now.eye, was.eye, next.eye, off.eye, off.eye_turned)
+        note(now.gun, was.gun, next.gun, off.gun, off.gun_turned)
+
+        for one in now.others {
+            if let before = was.others.find(|other| other.id == one.id) {
+                let after = next.others.find(|other| other.id == one.id) ?? before
+                note(one.at, before.at, after.at, off.others, off.others_turned)
+            }
+        }
+    }
+
+    off
+}
+
+-- The worst of so many in a hundred.
+fn of_100(all: [number], share: number) -> number {
+    if all.len() == 0 {
+        return -1
+    }
+
+    let sorted = all.copy()
+    sorted.sort(|a, b| a < b)
+    sorted[math.max(math.ceil(sorted.len() * share / 100), 1)]
+}
+
+fn told(off: Off) -> string {
+    let both = |far: [number], turned: [number]| {
+        string.format("%.3f %.3f m, %.2f %.2f degrees", of_100(far, 50), of_100(far, 99), of_100(turned, 50), of_100(turned, 99))
+    }
+
+    "{off.eye.len()} frames; middle and 99 in 100: the eye {both(off.eye, off.eye_turned)}; the gun {both(off.gun, off.gun_turned)}; the others {both(off.others, off.others_turned)}"
+}
+
+-- 95 of 100 frames as they were: the eye within 3 cm and so many degrees, the gun within 1.5 cm and half a degree, the
+-- others within a hand's width.
+fn is_exact(off: Off, turned: number) -> bool {
+    of_100(off.eye, 95) < 0.03 and of_100(off.eye_turned, 95) < turned and of_100(off.gun, 95) < 0.015 and of_100(off.gun_turned, 95) < 0.5 and of_100(off.others, 95) < 0.085
+}
+
+-- How many deaths each test looks at.
+let DEATHS = 2
+
+test("a replay shows what the screen showed") {
+    let ana = await join("Ana")
+    await task.wait(1.5)
+
+    for _ in 1..DEATHS {
+        fight_on(ana)
+        await task.wait(8)
+        await shot_soon(ana)
+        await task.wait(1)
+        press(ana, .K)
+        await task.wait(26)
+    }
+
+    let off = held_against(await all_frames(ana, .Mine), await all_frames(ana, .Live))
+    print(told(off))
+    expect(off.eye.len() > 200 and is_exact(off, 0.1))
+}
+
+-- Two players fight each other, and whoever falls sees the other's eyes too.
+test("the eyes of the one who shot show what their screen showed") {
+    numbers.fighting.a_side = 0
+    let players = [await join("Ana"), await join("Ben")]
+    await task.wait(1.5)
+    let men = players.map(|player| arena.of(player)[1])
+    var deaths = 0
+
+    for round in 1..DEATHS {
+        -- In the yard, twenty metres apart.
+        for (i, man) in men.enumerate() {
+            if fallen(man.near) {
+                await task.wait(6)
+            }
+
+            man.near.body.at = Vector3(-10 + 20 * (i - 1), 0, 14 + round) * METRE
+            man.near.body.velocity = Vector3.zero
+        }
+
+        for player in players {
+            fight_on(player)
+        }
+
+        var left = 20.0
+
+        while left > 0 and not men.any(|man| fallen(man.near)) {
+            left -= await task.wait(0.1)
+        }
+
+        for (i, man) in men.enumerate() {
+            if fallen(man.near) {
+                deaths += 1
+                await task.wait(1)
+                press(players[i], .K)
+                await task.wait(27)
+                break
+            }
+        }
+    }
+
+    expect(deaths == DEATHS)
+
+    for (i, player) in players.enumerate() {
+        let theirs = held_against(await all_frames(player, .Theirs), await all_frames(players[3 - i], .Live))
+        print("the other's eyes: {told(theirs)}")
+
+        -- These turn 200 degrees in a second, and a frame isn't a step: that is a fraction of a degree.
+        expect(theirs.eye.len() == 0 or is_exact(theirs, 0.7))
+        let mine = held_against(await all_frames(player, .Mine), await all_frames(player, .Live))
+        print("one's own: {told(mine)}")
+        expect(mine.eye.len() == 0 or is_exact(mine, 0.1))
+    }
+}

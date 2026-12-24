@@ -8,11 +8,11 @@ use numbers.{METRE, numbers}
 use others.{gun_of, stance_of}
 use rivet.bullet.{Round, flies, shot}
 use rivet.daylight.{flash_far}
-use rivet.effect.{Moments}
+use rivet.effect.{Moments, show}
 use rivet.hands.{Carbine, Clips, Hand, by_feel, flash, load_of, take_up}
 use rivet.sound.{Recording, play, play_shot}
 use shapes.{limbs_met}
-use soldier.{Soldier, fallen}
+use soldier.{Near, Noise, Soldier, fallen}
 use sounds.{ON_GRASS, ON_STONE, ON_WOOD, SOUNDS}
 use told.{say}
 use view.{away, gun, shown}
@@ -55,6 +55,16 @@ client var flying: [Flying] = []
 -- What each bullet did, by where it left its gun: no two leave from the same spot to the last digit.
 client let moments: Moments[Vector3] = Moments()
 
+-- Where bullets struck in the last seconds, for a death that is shown again.
+struct Dust {
+    clock: number
+    kind: string
+    at: Vector3
+    side: Vector3
+}
+
+client let dust: [Dust] = []
+
 client fn strike(stuff: Stuff, at: Vector3, side: Vector3) {
     let kind = match stuff {
         Steel => "steel"
@@ -63,6 +73,22 @@ client fn strike(stuff: Stuff, at: Vector3, side: Vector3) {
     }
 
     hand?.strikes(kind, at, side)
+    let now = os.clock()
+    dust.retain(|one| one.clock > now - 12)
+    dust.push(Dust(clock: now, kind: kind, at: at, side: side))
+}
+
+-- The dust that rose between two moments, once more. Its marks are on the walls already.
+pub client fn dust_again(from: number, till: number) {
+    let hand = hand ?? return
+
+    for one in dust {
+        if one.clock > from and one.clock <= till {
+            let blow = hand.struck[one.kind]!.copy()
+            blow.scar = nil
+            show(blow, one.at, one.side)
+        }
+    }
 }
 
 client fn strike_man(round: Round, man: Soldier, at: Vector3) {
@@ -86,32 +112,38 @@ client fn ground_under(feet: Vector3) -> Recording {
     }
 }
 
--- A foot that comes down is heard: a run over the yard, a crouched step hardly over a room.
+-- A foot that comes down is heard: a run over the yard, a crouched step hardly over a room. `ear` is where the
+-- player's own soldier stands.
+pub client fn hear_step(id: int, near: Near, mine: bool, ear: Vector3) {
+    let body = near.body
+    let gone = math.floor(body.stride * 2)
+    let before = paces[id] ?? gone
+    paces[id] = gone
+
+    if gone == before or fallen(near) {
+        return
+    }
+
+    let (carries, loud) = heard_as(body)
+
+    if mine {
+        play(ground_under(body.at), loud: 0.08 * loud)
+    } else if (body.at - ear).Magnitude < carries * METRE {
+        play(ground_under(body.at), body.at, loud: loud, by: id)
+    }
+}
+
+-- The next step of everybody is the first: they are elsewhere now.
+pub client fn forget_steps() {
+    paces.clear()
+}
+
 client fn hear_steps() {
     let me = screen.own()
 
     for man in screen.things() {
         let mine = man.id == me?.id
-        let near = if mine { shown } else { stance_of(man).near }
-        let body = near.body
-        let gone = math.floor(body.stride * 2)
-
-        if gone == (paces[man.id] ?? gone) or fallen(near) {
-            paces[man.id] = gone
-            continue
-        }
-
-        paces[man.id] = gone
-        let (carries, loud) = heard_as(body)
-
-        if mine {
-            play(ground_under(body.at), loud: 0.08 * loud)
-            continue
-        }
-
-        if (man.near.body.at - shown.body.at).Magnitude < carries * METRE {
-            play(ground_under(man.near.body.at), man.near.body.at, loud: loud, by: man.id)
-        }
+        hear_step(man.id, if mine { shown } else { stance_of(man).near }, mine, shown.body.at)
     }
 
     for (id, _) in paces {
@@ -160,23 +192,37 @@ pub client fn draw_shots(dt: number) {
 -- How far a bullet's crack is followed, in metres.
 client let HEARD = 600
 
-client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
-    if let hand = hand {
-        if of == screen.own()?.id {
-            hand.fires(number)
-            answered()
-        } else {
-            if let gun = gun_of(of) {
-                let _ = flash(gun * CFrame(numbers.man.gun.muzzle), |from, to| my_field.sees(from, to))
-            } else if my_field.sees(workspace.CurrentCamera!.CFrame.Position, from) {
-                flash_far(from)
-            }
+-- What a soldier did as it is seen and heard. `me` is whose eyes and ears it reaches.
+pub client fn play_noise(noise: Noise, me: int?) {
+    match noise {
+        Shot(of, number, from, way) => show_shot(of, of == me, number, from, way)
+        Dry(of) if of == me => play(SOUNDS.dry)
+        Climb(of) if of == me => play(SOUNDS.cloth, loud: 2)
+        Switch(of) if of == me => play(SOUNDS.dry, loud: 0.6)
+        _ => {}
+    }
+}
 
-            let end = my_field.struck(from, from + way * (HEARD * METRE))
-            play_shot(SOUNDS.shot, from, way, flies: (end?.share ?? 1) * HEARD, by: of)
-        }
+-- A shot: from one's own gun, or from another's.
+client fn show_shot(of: int, mine: bool, number: int, from: Vector3, way: Vector3) {
+    let hand = hand ?? return
+
+    if mine {
+        hand.fires(number)
+        return
     }
 
+    if let gun = gun_of(of) {
+        let _ = flash(gun * CFrame(numbers.man.gun.muzzle), |from, to| my_field.sees(from, to))
+    } else if my_field.sees(workspace.CurrentCamera!.CFrame.Position, from) {
+        flash_far(from)
+    }
+
+    let end = my_field.struck(from, from + way * (HEARD * METRE))
+    play_shot(SOUNDS.shot, from, way, flies: (end?.share ?? 1) * HEARD, by: of)
+}
+
+client fn fly_off(of: int, number: int, from: Vector3, way: Vector3) {
     flying.push(Flying(round: Round(of: of, number: number, flight: shot(from, way, numbers.man.shooting.cartridge), came: from)))
 }
 
@@ -188,14 +234,17 @@ client {
 
         let me = screen.own()?.id
 
+        play_noise(sound, me)
+
         match sound {
-            Shot(of, number, from, way) => hear_shot(of, number, from, way)
-            Dry(of) if of == me => play(SOUNDS.dry)
-            Climb(of) if of == me => {
-                answered()
-                play(SOUNDS.cloth, loud: 2)
+            Shot(of, number, from, way) => {
+                if of == me {
+                    answered()
+                }
+
+                fly_off(of, number, from, way)
             }
-            Switch(of) if of == me => play(SOUNDS.dry, loud: 0.6)
+            Climb(of) if of == me => answered()
             _ => {}
         }
     })
