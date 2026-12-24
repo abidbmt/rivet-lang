@@ -1019,7 +1019,7 @@ RN.__index = function(_, k)
 end
 Random = {
 	new = function(seed: number?)
-		return setmetatable({ state = math.floor(seed or 1) % 2147483648 }, RN)
+		return setmetatable({ state = math.floor(seed or S.luck or 1) % 2147483648 }, RN)
 	end,
 	NextNumber = function(r, a, b)
 		local x = next_state(r)
@@ -2712,7 +2712,7 @@ end
 -- reached a gap, after a line `--rivet-gap--`. The players' sides, when the
 -- task has any, hear and run each frame after the server.
 function S.run(main: () -> ())
-	math.randomseed(1)
+	math.randomseed(S.luck or 1) -- random play's begin elsewhere in each play
 	local thread = coroutine.create(main)
 	resume(thread)
 	run_deferred()
