@@ -129,6 +129,25 @@ fn who_to_help(men: [Man]) -> Man? {
     }
 
     best
+}
+```
+
+```rivet,new
+struct Man {
+    name: string
+    away: number
+    down: bool = false
+}
+
+fn who_to_help(men: [Man]) -> Man? {
+    if not men.any(|man| man.down) {
+        return nil
+    }
+
+    print("{men.count(|man| man.down)} are down")
+    men.least(|man| if man.down and man.away < 60 { man.away } else { nil })
+}
+```
 
 ### A save is changed wherever its player is
 
@@ -160,20 +179,6 @@ fn strike(user: int, why: string) -> int? {
 ```
 
 ```rivet,new
-struct Man {
-    name: string
-    away: number
-    down: bool = false
-}
-
-fn who_to_help(men: [Man]) -> Man? {
-    if not men.any(|man| man.down) {
-        return nil
-    }
-
-    print("{men.count(|man| man.down)} are down")
-    men.least(|man| if man.down and man.away < 60 { man.away } else { nil })
-
 saved struct Soldier {
     lives: int = 3
     rulings: [string] = []
