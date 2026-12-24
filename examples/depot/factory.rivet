@@ -77,6 +77,7 @@ pub enum Why {
 pub let SPEED = 0.9         -- studs a belt moves in a step
 pub let APART = 2.6         -- studs between two things on a belt
 let GAP = 3                 -- steps from one thing to the next
+let CALM = 70               -- steps without a thing coming or going until a machine says why
 
 pub struct Belt {
     number: int
@@ -128,6 +129,7 @@ pub struct Works {
     done: int = 0               -- the step in which its work is done, 0 when it does none
     wakes: int = 0              -- the next step it wakes in, 0 for none
     why: Why = .Works
+    moved: int = -1000          -- the last step in which something came or went
 }
 
 pub struct Factory {
@@ -249,6 +251,7 @@ pub struct Factory {
             belt.put.push(self.step)
             self.puts.push(belt.number)
             works.made -= 1
+            works.moved = self.step
 
             if belt.put.len() == 1 {
                 self.wake(belt.to, belt.ready())
@@ -271,6 +274,7 @@ pub struct Factory {
                 belt.taken = self.step
                 self.takes.push(belt.number)
                 works.held += 1
+                works.moved = self.step
                 self.wake(belt.from, self.step + 1)
             }
 
@@ -297,12 +301,25 @@ pub struct Factory {
         } else if works.made > 0 {
             if works.out.find(|belt| not belt.is_full()) == nil { Why.Full } else { Why.Works }
         } else if let item = works.recipe.takes {
-            if works.held > 0 { Why.Works } else { Why.Waits(item) }
+            if works.held == 0 {
+                Why.Waits(item)
+            } else if works.why == .NoFoe {
+                Why.NoFoe
+            } else {
+                Why.Works
+            }
         } else {
             Why.Works
         }
 
-        self.say(works, why)
+        let speaks = works.moved + CALM
+
+        if why != .Works and why != .NoFoe and speaks > self.step {
+            self.wake(works, speaks)
+            self.say(works, .Works)
+        } else {
+            self.say(works, why)
+        }
     }
 
     fn say(self, works: Works, why: Why) {
