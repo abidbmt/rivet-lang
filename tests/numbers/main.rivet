@@ -1,0 +1,149 @@
+use rivet.act.{host, screen_of, Nothing, Packet, Rules, Step, Thing}
+
+-- Read where they are written, also when worked out of one another.
+let SPEED = 10
+let TWICE = SPEED * 2
+let UP = Vector3(0, SPEED, 0)
+
+-- Used up as the game starts.
+let COINS = 3
+
+-- In what the game makes from then on.
+struct Coin {
+    worth: int = 5
+}
+
+struct Gun {
+    name: string
+    damage: int
+    spread: number = 0.5
+}
+
+struct Handling {
+    lean: number = 11
+    back: number = -0.25
+}
+
+struct Numbers {
+    handling: Handling = Handling()
+}
+
+let GUNS = [Gun(name: "rifle", damage: 45), Gun(name: "pistol", damage: 20)]
+let BY_NAME = ["rifle": Gun(name: "rifle", damage: 7)]
+synced var numbers = Numbers()
+var health = 100
+
+-- The game changes these itself, so they are the server's.
+let STOCK = [Gun(name: "rifle", damage: 45), Gun(name: "pistol", damage: 20)]
+
+for i in 1..COINS {
+    Part(Name: "Coin{i}", Anchored: true, Parent: workspace)
+}
+
+fn values() -> string {
+    let coin = Coin()
+    "{SPEED} {TWICE} {UP.Y} {coin.worth} {GUNS[1].damage} {GUNS[2].damage} {GUNS[2].spread} {numbers.handling.lean} {numbers.handling.back}"
+}
+
+-- A walker whose step is the same on both sides only while both have the same speed.
+struct Near {
+    at: number = 0
+}
+
+struct Hands {
+    ahead: bool = true
+}
+
+fn step(walker: Thing[Near, Nothing, Nothing, Hands], _: Step[Near, Nothing, Nothing, Hands, int]) {
+    walker.near.at += SPEED / 60
+}
+
+fn rules() -> Rules[Near, Nothing, Nothing, Hands, int] {
+    Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
+}
+
+client let screen = screen_of(rules(), Players.LocalPlayer!, |_| {})
+
+client remote fn show(packet: Packet, near: [Near], own: [Nothing], heard: [int]) {
+    screen.hear(packet, near, own, heard)
+}
+
+let walkers = host(rules(), |player, packet, near, own, heard| show(player, packet, near, own, heard))
+
+walkers.run()
+
+on Players.PlayerAdded |player| {
+    walkers.add(player)
+}
+
+client {
+    screen.run()
+}
+
+client remote fn ask() {
+    tell(values(), screen.backs)
+}
+
+var told = ("", 0)
+
+@limit(per_second: 60)
+server remote fn tell(_: Player, values: string, backs: int) {
+    told = (values, backs)
+}
+
+-- What Rivet's plugin does when the panel, or a save, changes a number.
+fn change(said: string) {
+    ReplicatedStorage.SetAttribute("RivetNumbersAsk", said)
+}
+
+test("numbers change in the match, at one step on both sides") {
+    let ana = await join("Ana")
+    await task.wait(3)
+    let before = "10 20 10 5 45 20 0.5 11 -0.25"
+    expect(values() == before)
+    ask(ana)
+    await task.wait(1)
+    let (theirs, went_back) = told
+    expect(theirs == before)
+
+    -- One a time, as a slider goes, faster than a change takes to come in.
+    change("SPEED=12")
+    await task.wait(0.1)
+    change("SPEED=16;Coin.worth=6;GUNS[1].damage=50;Gun.spread=0.75")
+    await task.wait(0.1)
+    change("SPEED=30;Coin.worth=6;GUNS[1].damage=50;Gun.spread=0.75;Handling.lean=22;Handling.back=-0.5")
+    await task.wait(1)
+    let after = "30 60 30 6 50 20 0.75 22 -0.5"
+    expect(values() == after)
+    ask(ana)
+    await task.wait(1)
+    let (now, backs) = told
+    expect(now == after)
+
+    -- The walker's side never had to be put right.
+    expect(backs == went_back)
+    expect(walkers.of(ana)[1].near.at > 40)
+}
+
+test("a player who joins later has the changed numbers") {
+    change("SPEED=16;Handling.lean=5")
+    await task.wait(1)
+    let bo = await join("Bo")
+    await task.wait(2)
+    ask(bo)
+    await task.wait(1)
+    let (theirs, _) = told
+    expect(theirs == "16 32 16 5 45 20 0.5 5 -0.25")
+    expect(theirs == values())
+}
+
+test("what the game has put in a value stays") {
+    health = 60
+    STOCK[1].damage = 1
+    change("health=90;STOCK[1].damage=50;STOCK[2].damage=25;BY_NAME[\"rifle\"].damage=9")
+    await task.wait(1)
+    expect(health == 60)
+    expect(STOCK[1].damage == 1)
+    expect(STOCK[2].damage == 25)
+    expect(BY_NAME["rifle"]!.damage == 9)
+}

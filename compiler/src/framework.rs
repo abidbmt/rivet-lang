@@ -43,6 +43,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/note.rivet"),
     ),
     (
+        "rivet/numbers.rivet",
+        include_str!("../../framework/numbers.rivet"),
+    ),
+    (
         "rivet/random.rivet",
         include_str!("../../framework/random.rivet"),
     ),
@@ -86,6 +90,10 @@ pub const PLAYERS_MEMBERS: &[&str] = &["entered", "playing"];
 /// part of a game that names one, `on Players.spawned |player, body, life|`.
 pub const LIVES: &str = "rivet/lives.rivet";
 
+/// The file with which the framework tells a play build's numbers which step
+/// runs (`crate::numbers`); no game reads it.
+pub const NUMBERS: &str = "rivet/numbers.rivet";
+
 /// The files a game reads without `use`, each part of a game that names
 /// what it gives. They run before the game's own files, in this order.
 pub const GIVEN: &[&str] = &[PRELUDE, PLAYERS, LIVES, PARTS];
@@ -110,7 +118,7 @@ pub fn file(path: &[String]) -> String {
 pub fn missing(file: &str) -> String {
     let have: Vec<String> = FILES
         .iter()
-        .filter(|(f, _)| !GIVEN.contains(f))
+        .filter(|(f, _)| !GIVEN.contains(f) && *f != NUMBERS)
         .map(|(f, _)| format!("`{}`", crate::source::module_of(f)))
         .collect();
     format!(

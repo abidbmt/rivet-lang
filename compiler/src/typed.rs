@@ -824,6 +824,7 @@ impl TStmt {
 macro_rules! gives_kinds {
     () => {
         TExprKind::Number(_)
+            | TExprKind::Tuned(..)
             | TExprKind::String(_)
             | TExprKind::Bool(_)
             | TExprKind::Nil
@@ -1190,6 +1191,11 @@ pub enum TExprKind {
     /// are the player's name and where their body stands, for `Join`; the
     /// player, then the remote's values, for the rest.
     Play(Play, Vec<TExprId>),
+    /// In a play build, a number of the game's that `rivet dev` can change
+    /// while a match runs, by its place in `Program::numbers`, from 1; with
+    /// `true`, as it was before the change being made. Made by
+    /// `crate::numbers`.
+    Tuned(u32, bool),
     /// Where the checker found a mistake. Never reaches the optimizer.
     Error,
 }
@@ -1383,6 +1389,9 @@ pub struct Program {
     /// Each Luau module of the place a `use "@game/..."` with no name runs,
     /// in the order written: the server requires each as the game starts.
     pub runs: Vec<String>,
+    /// In a play build, the game's numbers that `rivet dev` can change while
+    /// a match runs; empty in any other (`crate::numbers`).
+    pub numbers: Vec<crate::numbers::Number>,
 }
 
 /// A file of the game as Luau code sees it: the module Rivet writes beside
@@ -1599,6 +1608,7 @@ impl Program {
     pub fn children(&self, id: TExprId) -> Vec<TExprId> {
         match &self.expr(id).kind {
             TExprKind::Number(_)
+            | TExprKind::Tuned(..)
             | TExprKind::String(_)
             | TExprKind::Bool(_)
             | TExprKind::Nil
