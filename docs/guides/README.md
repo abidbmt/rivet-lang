@@ -16,6 +16,7 @@ Each guide takes one job a Roblox game does, and shows the Rivet for it, start t
 | [Screens](screens.md) | a screen that shows the game's state and keeps up with it | `Instance.new` chains, React or Fusion |
 | [Text for players](text.md) | names, prices, counts and places, in rich text that can't break | `gsub` of `<` and `&`, `addCommas`, `if n == 1 then` for plurals |
 | [Input](input.md) | controls for keyboard, gamepad and touch, written once | `UserInputService` per device, ContextActionService |
+| [The first minutes](first-minutes.md) | the one key a new player doesn't find, shown when they need it and never again | a flag for each hint in the save, a picture of the key for each device, an analytics call at each step |
 | [Animations and sounds](assets.md) | named once by id, played by name | `"rbxassetid://..."` strings, LoadAnimation by hand |
 | [Sounds from a place](sounds.md) | a shot, a step or an engine a player can point at with eyes shut, and which of forty sounds play | a `Sound` cloned into a part, `RollOffMode`, a pool and a delay by hand |
 | [Tags and attributes](tags.md) | things placed in Studio, with fields of their own | CollectionService, attributes by string |
