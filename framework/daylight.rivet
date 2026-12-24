@@ -20,25 +20,38 @@ let FALLS = 8.0             -- metres a second a drop falls
 let POUR = 60               -- drops a second from a square in a cloudburst
 let LOOKS = 4               -- squares looked at anew in a frame
 
-let HULL = 3000.0          -- studs from the camera to the walls that carry the fog's colour
+let BEHIND = 3000.0         -- studs from the camera to the veil before the sky
+let WIDE = 8.0              -- times as wide as it is far
 
 let DROP = "rbxasset://textures/particles/sparkles_main.dds"
 
 -- What far things fade into, under a clear sky, a grey one, with the sun low, after it has set, under the moon and
--- without it. Roblox shows these as they are.
+-- without it, and what the sky is overhead. A screen shows dark colours darker than these.
 client let DAY_AIR = Color3.fromRGB(176, 198, 218)
-client let GREY_AIR = Color3.fromRGB(170, 176, 181)
-client let LOW_AIR = Color3.fromRGB(224, 178, 142)
-client let DUSK_AIR = Color3.fromRGB(92, 98, 126)
-client let MOON_AIR = Color3.fromRGB(36, 46, 68)
-client let NIGHT_AIR = Color3.fromRGB(21, 26, 37)
+client let GREY_AIR = Color3.fromRGB(178, 183, 188)
+client let LOW_AIR = Color3.fromRGB(226, 182, 146)
+client let DUSK_AIR = Color3.fromRGB(104, 108, 134)
+client let MOON_AIR = Color3.fromRGB(52, 60, 82)
+client let NIGHT_AIR = Color3.fromRGB(38, 44, 57)
+
+client let DAY_HIGH = Color3.fromRGB(86, 138, 206)
+client let LOW_HIGH = Color3.fromRGB(122, 142, 178)
+client let DUSK_HIGH = Color3.fromRGB(62, 72, 108)
+client let MOON_HIGH = Color3.fromRGB(34, 41, 60)
 
 -- What lights the shadows when the sky does not: Roblox's own goes dark as soon as the sun is down.
-client let GREY_LIGHT = Color3.fromRGB(168, 172, 178)
-client let DUSK_LIGHT = Color3.fromRGB(168, 172, 200)
-client let MOON_LIGHT = Color3.fromRGB(116, 134, 176)
-client let NIGHT_LIGHT = Color3.fromRGB(82, 94, 122)
+client let GREY_LIGHT = Color3.fromRGB(204, 208, 214)
+client let DUSK_LIGHT = Color3.fromRGB(178, 182, 208)
+client let MOON_LIGHT = Color3.fromRGB(128, 146, 188)
+client let NIGHT_LIGHT = Color3.fromRGB(120, 134, 168)
 client let FLARE_LIGHT = Color3.fromRGB(214, 192, 160)
+
+-- How much brighter eyes that are used to the dark make a night, and how much color it loses to them.
+let WIDENS = 0.5
+let PALES = 0.4
+
+-- Roblox lights a night by its moon from here on, in degrees of the sun below the horizon, and not at all before.
+let MOON_UP = 17.5
 
 client let LOW_SUN = Color3.fromRGB(122, 46, 6)
 
@@ -67,6 +80,9 @@ struct RivetNoon {
     bright: number
     diffuse: number
     specular: number
+    contrast: number
+    saturation: number
+    exposure: number
 }
 
 -- One of four by how high the sun stands: by day, with it on the horizon, 6 degrees below, and from 12 degrees on.
@@ -80,56 +96,81 @@ client fn by_sun(sun: number, day: Color3, low: Color3, dusk: Color3, night: Col
     }
 }
 
-client fn draw_light(noon: RivetNoon, air: SkyAir, lit: number, clouds: Clouds, walls: [Part]) {
+client fn draw_light(noon: RivetNoon, air: SkyAir, lit: number, clouds: Clouds, veil: RivetVeil, grade: ColorCorrectionEffect) {
     let moon = sky.moon * (1 - air.cloud)
     let pours = math.clamp(air.rain / 25, 0, 1) ^ 0.5
-    let dull = 1 - 0.4 * pours
+    let dull = 1 - 0.3 * pours
     let dark = eased(-air.sun / 6)
     let flared = lit * dark
+    let risen = eased((-air.sun - MOON_UP) / 8)
 
     Lighting.ClockTime = air.clock
     Lighting.GeographicLatitude = sky.latitude
 
     -- The sun loses strength and turns red on its way down, and the moon takes over.
-    Lighting.Brightness = if air.sun > 0 { noon.bright * math.min(air.sun / 25, 1) ^ 0.6 * (1 - 0.92 * air.cloud ^ 2) } else { noon.bright * moon * eased(-air.sun / 10) }
+    Lighting.Brightness = if air.sun > 0 { noon.bright * math.min(air.sun / 25, 1) ^ 0.8 * (1 - 0.92 * air.cloud ^ 2) } else { math.min(noon.bright * 2.5 * moon, 10) * risen }
     Lighting.ColorShift_Top = if air.sun > 0 { mixed(LOW_SUN, noon.shift, air.sun / 25) } else { Color3(0, 0, 0) }
+
+    Lighting.ExposureCompensation = noon.exposure + WIDENS * dark
 
     -- Under cloud the light comes evenly from all sides, and is grey.
     Lighting.EnvironmentDiffuseScale = noon.diffuse * (1 - 0.8 * air.cloud)
     Lighting.EnvironmentSpecularScale = noon.specular * (1 - 0.6 * air.cloud)
 
-    let night = mixed(NIGHT_LIGHT, MOON_LIGHT, moon)
+    -- Until the moon is up, the last of the dusk stands in for it.
+    let night = mixed(NIGHT_LIGHT, mixed(DUSK_LIGHT, MOON_LIGHT, 0.4 + 0.6 * risen), moon)
     let day = mixed(noon.outdoor, dimmed(GREY_LIGHT, dull), air.cloud)
     let dusk = dimmed(DUSK_LIGHT, 1 - 0.3 * air.cloud)
-    let outdoor = mixed(by_sun(air.sun, day, mixed(day, dusk, 0.5), dusk, night), FLARE_LIGHT, flared)
+    let outdoor = mixed(by_sun(air.sun, day, dusk, dusk, night), FLARE_LIGHT, flared)
     Lighting.OutdoorAmbient = outdoor
     Lighting.Ambient = mixed(dimmed(noon.ambient, 1 - 0.3 * air.cloud), dimmed(outdoor, 0.45), dark)
 
     -- Far things fade into the air, and are gone where the rules say that one sees no farther.
     let clear_air = by_sun(air.sun, DAY_AIR, LOW_AIR, DUSK_AIR, MOON_AIR)
-    let grey_air = by_sun(air.sun, dimmed(GREY_AIR, dull), dimmed(GREY_AIR, 0.8 * dull), dimmed(DUSK_AIR, 0.7), NIGHT_AIR)
+    let grey_air = by_sun(air.sun, dimmed(GREY_AIR, dull), dimmed(GREY_AIR, 0.8 * dull), dimmed(DUSK_AIR, 0.75), NIGHT_AIR)
     let color = mixed(mixed(clear_air, grey_air, math.max(air.cloud, dark * (1 - sky.moon))), FLARE_LIGHT, flared * 0.25)
     let sees = air.sees(lit)
     Lighting.FogColor = color
     Lighting.FogStart = 0
     Lighting.FogEnd = sees * METRE
 
-    -- Fog leaves the sky as it is, so walls round everything take its colour: all of it in fog, much of it under cloud
-    -- and at dusk, and at night so little that the stars show.
-    let fogged = eased(1.6 - math.log10(sees / 100))
-    let veiled = math.max(0.6 * air.cloud, 0.65 * eased((4 - air.sun) / 6) * (1 - 0.5 * eased((-air.sun - 6) / 6)))
-    let shade = math.max(fogged, veiled)
+    -- Fog leaves the sky as it is, so a veil before it takes the fog's colour: all of it in fog, most of it under cloud,
+    -- and under a clear sky the more the nearer to the horizon. At night nothing far stands out against it, but the stars
+    -- show through higher up.
+    let fogged = eased(1.6 - math.log10(air.fog / 100))
+    let gone = eased(1.6 - math.log10(sees / 100))
+    let low = eased((8 - air.sun) / 8)
+    let clear_high = by_sun(air.sun, DAY_HIGH, LOW_HIGH, DUSK_HIGH, MOON_HIGH)
+    let high = mixed(mixed(clear_high, dimmed(color, 0.92), air.cloud), color, fogged)
+    let far = math.max(gone, 0.9 * air.cloud, 0.5 + 0.45 * low)
+    let over = math.max(fogged, 0.85 * air.cloud, 0.3 + 0.25 * low)
+    let half = mixed(color, high, 0.6)
 
-    for wall in walls {
-        wall.Color = color
-        wall.Transparency = 1 - shade
-    }
+    veil.gradient.Color = ColorSequence([
+        ColorSequenceKeypoint(0, high),
+        ColorSequenceKeypoint(slope(50), high),
+        ColorSequenceKeypoint(slope(18), half),
+        ColorSequenceKeypoint(slope(7), color),
+        ColorSequenceKeypoint(1, color),
+    ])
+
+    veil.gradient.Transparency = NumberSequence([
+        NumberSequenceKeypoint(0, 1 - over),
+        NumberSequenceKeypoint(slope(50), 1 - over),
+        NumberSequenceKeypoint(slope(18), 1 - math.lerp(far, over, 0.6)),
+        NumberSequenceKeypoint(slope(7), 1 - far),
+        NumberSequenceKeypoint(1, 1 - far),
+    ])
+
+    -- More contrast makes a day brighter and a night black.
+    grade.Contrast = noon.contrast * (1 - dark)
+    grade.Saturation = noon.saturation - PALES * dark * (1 - 0.7 * flared)
 
     workspace.GlobalWind = air.wind * METRE
 
     clouds.Cover = 0.4 + 0.6 * air.cloud
     clouds.Density = (0.05 + 0.75 * air.cloud * math.min(0.6 + air.rain / 12, 1)) * (1 - fogged)
-    clouds.Color = mixed(dimmed(Color3(1, 1, 1), dull), dimmed(color, 1.3), dark)
+    clouds.Color = mixed(dimmed(Color3(1, 1, 1), dull), color, dark)
 }
 
 ------------------------------------------------------------------------
@@ -167,7 +208,7 @@ client fn shower(within: Folder) -> RivetShower {
             Rate: 0,
             EmissionDirection: .Bottom,
             Orientation: .VelocityParallel,
-            Size: NumberSequence(0.5),
+            Size: NumberSequence(0.36),
             Squash: NumberSequence(-2.4),
             Transparency: NumberSequence(0.62),
             LightEmission: 0,
@@ -218,10 +259,13 @@ client fn look_down(shower: RivetShower, way: Vector3, except: RaycastParams) {
     shower.ground.CFrame = CFrame(from + way * (highest - 0.1))
 }
 
-client fn pour(shower: RivetShower, rain: number, speed: number) {
+client fn pour(shower: RivetShower, rain: number, speed: number, eye: Vector3) {
     let falls = shower.falls > 2
-    shower.drops.Rate = if falls { POUR * math.min(rain / 25, 1) ^ 0.6 } else { 0 }
-    shower.splash.Rate = if falls and shower.flat { shower.drops.Rate * 0.5 } else { 0 }
+
+    -- A drop right before the eye would be as wide as a beam.
+    let near = math.abs(shower.x * CELL - eye.X) < CELL / 2 and math.abs(shower.z * CELL - eye.Z) < CELL / 2
+    shower.drops.Rate = if falls and not near { POUR * math.min(rain / 25, 1) ^ 0.6 } else { 0 }
+    shower.splash.Rate = if falls and shower.flat { POUR * math.min(rain / 25, 1) ^ 0.6 * 0.5 } else { 0 }
     shower.drops.Speed = NumberRange(speed)
     shower.drops.Lifetime = NumberRange(math.max(shower.falls, 0.1) / speed)
 }
@@ -253,7 +297,7 @@ client fn rain_round(camera: Camera, showers: [RivetShower], except: RaycastPara
 
         if moved or (i - 1) // LOOKS == first {
             look_down(one, way, except)
-            pour(one, air.rain, velocity.Magnitude)
+            pour(one, air.rain, velocity.Magnitude, eye)
         }
     }
 }
@@ -336,7 +380,8 @@ client fn show_flares(shown: [RivetFlareShown], when: Moment) {
         one.part.Position = one.flare.at(when)
         one.light.Brightness = 8 * glow
 
-        if when - one.flare.since > one.flare.lasts {
+        -- Burnt out, or no longer in the sky.
+        if when - one.flare.since > one.flare.lasts or not sky.flares.any(|flare| flare.since == one.flare.since and flare.from == one.flare.from) {
             one.part.Destroy()
             return false
         }
@@ -345,35 +390,72 @@ client fn show_flares(shown: [RivetFlareShown], when: Moment) {
     })
 }
 
--- Six walls round the camera, so far away that nothing of the place stands behind them.
-client fn walls_round() -> [Part] {
-    let within = Folder(Name: "RivetHaze", Parent: workspace)
-    let walls: [Part] = []
+-- What stands before the sky, behind everything else: one flat picture as wide as anybody sees. A part so far off isn't
+-- drawn at the lowest graphics level.
+struct RivetVeil {
+    at: Part
+    gradient: UIGradient
+}
 
-    for way in [Vector3.xAxis, -Vector3.xAxis, Vector3.yAxis, -Vector3.yAxis, Vector3.zAxis, -Vector3.zAxis] {
-        let wall = Part(
-            Anchored: true,
-            CanCollide: false,
-            CanQuery: false,
-            CanTouch: false,
-            CastShadow: false,
-            Size: Vector3(4, 4, 4),
-            Material: .Neon,
-            Transparency: 1,
-            Parent: within,
-        ) {
-            SpecialMesh(MeshType: .Brick, Scale: Vector3.one * (HULL / 2) - way.Abs() * (HULL / 2 - 1), Offset: way * HULL)
-        }
+-- Where in it a height above the horizon is, in degrees.
+client fn slope(up: number) -> number {
+    0.5 - math.tan(math.rad(up)) / WIDE
+}
 
-        walls.push(wall)
+client fn hang_veil() -> RivetVeil {
+    let at = Part(Name: "RivetHaze", Anchored: true, CanCollide: false, CanQuery: false, CanTouch: false, CastShadow: false, Transparency: 1, Size: Vector3.one, Parent: workspace)
+    let gradient = UIGradient(Rotation: 90)
+
+    BillboardGui(Adornee: at, Size: UDim2.fromScale(BEHIND * WIDE, BEHIND * WIDE), LightInfluence: 0, MaxDistance: math.huge, Parent: at) {
+        let sheet = Frame(Size: UDim2.fromScale(1, 1), BackgroundColor3: Color3(1, 1, 1), BorderSizePixel: 0)
     }
 
-    walls
+    gradient.Parent = sheet
+    RivetVeil(at: at, gradient: gradient)
+}
+
+client fn move_veil(veil: RivetVeil, camera: CFrame) {
+    veil.at.Position = camera.Position + camera.LookVector * BEHIND
+    let up = math.clamp(math.asin(camera.LookVector.Y), -1.4, 1.4)
+    veil.gradient.Offset = Vector2(0, math.tan(up) / WIDE)
+}
+
+-- The flash of a gun whose owner nobody can make out: fog and night on the screen would swallow it, so it is drawn nearer
+-- and as much smaller, in the same place and as big to the eye. What stands between hides it.
+pub client fn flash_far(from: Vector3, size: number = 1.2) {
+    let camera = workspace.CurrentCamera ?? return
+    let eye = camera.CFrame.Position
+    let off = from - eye
+    let share = math.min(sky.air().sees(sky.lit(eye)) * METRE * 0.3 / off.Magnitude, 1)
+
+    if workspace.Raycast(eye, off * 0.98) != nil {
+        return
+    }
+
+    let flash = Part(
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+        Shape: .Ball,
+        Size: Vector3.one * (size * share),
+        Position: eye + off * share,
+        Material: .Neon,
+        Color: Color3.fromRGB(255, 226, 170),
+        Parent: workspace,
+    )
+
+    after(0.05) {
+        flash.Destroy()
+    }
 }
 
 -- Draws the sky from now on. What lies under the open sky in one of `soaks` gets wet; `ignores` is what rain falls
 -- through, such as players and the gun in their hands.
 pub client fn show_sky(soaks: [Instance] = [], ignores: [Instance] = []) until life {
+    let grade = Lighting.FindFirstChildOfClass("ColorCorrectionEffect") as? ColorCorrectionEffect ?? ColorCorrectionEffect(Parent: Lighting)
+
     let noon = RivetNoon(
         ambient: Lighting.Ambient,
         outdoor: Lighting.OutdoorAmbient,
@@ -381,6 +463,9 @@ pub client fn show_sky(soaks: [Instance] = [], ignores: [Instance] = []) until l
         bright: Lighting.Brightness,
         diffuse: Lighting.EnvironmentDiffuseScale,
         specular: Lighting.EnvironmentSpecularScale,
+        contrast: grade.Contrast,
+        saturation: grade.Saturation,
+        exposure: Lighting.ExposureCompensation,
     )
 
     -- A painted sky has one hour, and Roblox's own has all. An atmosphere would take the place of the fog: it fades by
@@ -392,7 +477,7 @@ pub client fn show_sky(soaks: [Instance] = [], ignores: [Instance] = []) until l
     let ground = workspace.Terrain
     let clouds = ground?.FindFirstChildOfClass("Clouds") as? Clouds ?? Clouds(Parent: ground)
     let falls = Folder(Name: "RivetRain")
-    let walls = walls_round()
+    let veil = hang_veil()
     let showers: [RivetShower] = []
     let except = RaycastParams()
     let flares: [RivetFlareShown] = []
@@ -425,12 +510,10 @@ pub client fn show_sky(soaks: [Instance] = [], ignores: [Instance] = []) until l
         if now - turned > TURNS {
             turned = now
             air = sky.air(when)
-            draw_light(noon, air, sky.lit(camera.CFrame.Position, when), clouds, walls)
+            draw_light(noon, air, sky.lit(camera.CFrame.Position, when), clouds, veil, grade)
         }
 
-        for wall in walls {
-            wall.Position = camera.CFrame.Position
-        }
+        move_veil(veil, camera.CFrame)
 
         show_flares(flares, when)
 

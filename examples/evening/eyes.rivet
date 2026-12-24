@@ -1,6 +1,7 @@
-use field.{Field}
+use field.{Field, SEEN}
 use numbers.{METRE, numbers}
 use people.{Evening, Trooper, View}
+use weather.{light}
 
 -- What programs make out of the other side, each once a second and a few of them in each step: whom they see, whom they
 -- only know of from their mates, and whom they mind.
@@ -42,15 +43,18 @@ fn view_of(field: Field, man: Trooper, eye: Vector3, other: Trooper) -> number? 
     up
 }
 
--- How surely somebody that far off is made out in one look, in the open.
-fn notices(far: number, other: Trooper, clock: number) -> number {
+-- How surely somebody that far off is made out in one look, in the open. In the dusk a man is made out as one by day is
+-- from as much farther off, but the flash of his gun is seen as ever.
+fn notices(off: number, other: Trooper, clock: number, light: number) -> number {
+    let far = off / light
+
     let moves = match other.task {
         Go(_, _) => true
         _ => other.player != nil
     }
 
     if clock - other.fired < 2 {
-        if far < 150 { 0.7 } else { 0.35 }
+        if off < 150 { 0.7 } else { 0.35 }
     } else if moves {
         math.clamp(1.25 - far / 130, 0.04, 1)
     } else {
@@ -79,6 +83,9 @@ pub fn eyes_look(evening: Evening, field: Field, part: int, of: int) {
 
 fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int: int]) {
     let near: [Seen] = []
+    let clock = evening.clock
+    let light = light(clock)
+    let dusk = light * SEEN * METRE
 
     for other in evening.men {
         if other.side == man.side or not other.up() {
@@ -86,8 +93,9 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
         }
 
         let far = (other.at - man.at).Magnitude
+        let flashes = clock - other.fired < 2
 
-        if far > most {
+        if far > most or far > dusk and not flashes {
             continue
         }
 
@@ -97,7 +105,6 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
         near.push(Seen(man: other, far: worth))
     }
 
-    let clock = evening.clock
     let was = man.foe
     let eye = man.at + Vector3(0, EYE, 0)
     man.foe_seen = false
@@ -108,7 +115,7 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
         let other = seen.man
         let far = (other.at - man.at).Magnitude / METRE
 
-        if other.id != was and evening.luck.NextNumber() > notices(far, other, clock) {
+        if other.id != was and evening.luck.NextNumber() > notices(far, other, clock, light) {
             continue
         }
 
