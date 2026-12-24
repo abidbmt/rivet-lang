@@ -250,6 +250,8 @@ A **thing** is what a step changes. `arena.add(player)` makes one, led by that p
 
 Put in them plain values: numbers, strings, bools, Vector3s, CFrames, Color3s, structs, enums, lists and maps. Name another thing by its `id`, never by the thing itself or its Player. Change them in place, or put in new ones. The library sends what changed. What a step changes in `near` and `own()` arrives together.
 
+Another player can take a thing over: `arena.lead(car, ben)`, or `arena.lead(car)` for nobody. It goes on from where it is, at its speed, with the same `id`, `near` and `own()`, and whoever sits in it stays there. From then on Ben's hands lead it, and his machine answers them at once. A key he pressed before is no press in it. No screen shows a jump: each eases over, in a second or two, from the moment at which it drew the car to the one at which it draws it now. Call it on the server, outside or inside a step; when two want the wheel in one step, the last call counts, so ask first whether `car.player` is nil.
+
 What must go back together is one thing. Two cars that crash into each other are one thing with two bodies in its `near`.
 
 ## The step
@@ -327,7 +329,8 @@ Remotes, blows from traps, rounds: read and change any thing straight, at any ti
 
 | Call | Does |
 |---|---|
-| `arena.of(player)` | the player's things |
+| `arena.of(player)` | the player's things, the one they have led longest first |
+| `arena.lead(thing, player)` | another player leads it from now on, or with none the server does |
 | `arena.at.things()`, `arena.at.thing(id)` | all of them, or one, `nil` when it is gone |
 | `arena.now()` | the time in seconds, of the last step, for cooldowns |
 | `arena.tell(thing, event)` | everybody near the thing hears it |
@@ -579,7 +582,7 @@ Say in `rules.close` when a guess was near enough, `|mine, told| -> bool`, or ea
 
 ## Limits
 
-- Each player has one screen for each host, and a step runs only for their own things, and for others' vehicles. A pet that a player leads is theirs too: `arena.add(player)` twice.
+- Each player has one screen for each host, and a step runs only for their own things, and for others' vehicles. A pet that a player leads is theirs too: `arena.add(player)` twice. `screen.own()` is the one they have led longest: their person, not the car they took over.
 - A thing remembers 1 second for `seen`. Someone further behind than that is judged by what they saw 1 second ago. The player's own machine says how far behind it is, and may not say less than before: a cheat can play as somebody a second behind, no more.
 - An error in one thing's step doesn't stop the others', nor the screen of its player. That thing stands still until its step runs through again.
 - When the server or a player's machine stands still for half a second or more, that player's hands count again within about a second.

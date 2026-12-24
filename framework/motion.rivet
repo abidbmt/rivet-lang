@@ -29,6 +29,9 @@ pub let FADE = 0.1
 pub let FADE_LONG = 0.2
 let FAR = 12
 
+-- Somebody else leads it: the correction takes so many times as long.
+pub let SLOW_TURN = 4
+
 -- What a message says of a thing's way beside its place: its speeds and turns in the last steps, the
 -- newest first, one where nothing broke. `put` is the one of them in which it was put elsewhere, and
 -- `more` whether it goes on by messages that may be lost.
@@ -206,10 +209,15 @@ pub struct RivetEase {
     turn: Vector3 = Vector3.zero
     turning: Vector3 = Vector3.zero
 
+    -- How many times as long this one takes: somebody else leads the thing now, and it was drawn at another
+    -- moment until then, so it may be a second's way off.
+    slow: number = 1
+
     -- So far from where it was drawn to where it belongs, and so much faster it went than it should.
     fn add(self, off: Vector3, speed: Vector3, turn: Vector3, turning: Vector3, going: number) {
         if not self.easing {
             if off.Magnitude + turn.Magnitude < 1e-6 {
+                self.slow = 1
                 return
             }
 
@@ -224,13 +232,14 @@ pub struct RivetEase {
         let sum = (self.off + self.speed + self.turn + self.turning).Magnitude
 
         -- Too far, or from a place that is no number.
-        if self.off.Magnitude > math.max(FAR, going / 4) or not (sum < math.huge) {
+        if self.off.Magnitude > math.max(FAR, going / 4 * self.slow) or not (sum < math.huge) {
             self.cut()
         }
     }
 
     fn cut(self) {
         self.easing = false
+        self.slow = 1
         self.off = Vector3.zero
         self.speed = Vector3.zero
         self.turn = Vector3.zero
@@ -243,8 +252,8 @@ pub struct RivetEase {
             return at
         }
 
-        let (off, speed) = faded(self.off, self.speed, dt, self.time)
-        let (turn, turning) = faded(self.turn, self.turning, dt, self.time)
+        let (off, speed) = faded(self.off, self.speed, dt, self.time * self.slow)
+        let (turn, turning) = faded(self.turn, self.turning, dt, self.time * self.slow)
         self.off = off
         self.speed = speed
         self.turn = turn
@@ -460,8 +469,17 @@ pub struct RivetPath {
         self.from = a
         self.to = nil
 
-        -- Before all that is known, or nobody said that it went on.
-        if since < 0 or i == points.len() and not self.more and known > a.step {
+        -- Before all that is known: it came from there, and not further back than a guess goes on.
+        if since < 0 {
+            let far = math.max(since, -self.guess) / RATE
+            self.place = turned(a.turn_before * far) * a.at.Rotation + (a.at.Position + a.before * far)
+            self.speed = if since < -self.guess { Vector3.zero } else { a.before }
+            self.left = 0
+            return
+        }
+
+        -- Nobody said that it went on.
+        if i == points.len() and not self.more and known > a.step {
             self.place = a.at
             self.speed = Vector3.zero
             self.left = 0
