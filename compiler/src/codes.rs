@@ -280,6 +280,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
         &[
             "* lives on *, and this runs on *",
             "* runs on *, and this runs on *",
+            "* can't run on the client: *",
+            "* is true on the server alone, and this runs on the client",
             "* is heard on *, and this runs on *",
             "* is saved on the server, and this runs on *",
             "* changes a save, which a server asks for*",

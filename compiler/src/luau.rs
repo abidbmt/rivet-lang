@@ -775,7 +775,10 @@ fn write_with(
         set_from_inside: crate::effects::set_from_inside(program),
         functions: Vec::new(),
         native,
-        bounds: crate::ranges::int_fields(program),
+        bounds: match &program.bounds {
+            Some(whole) => whole.clone(),
+            None => crate::ranges::int_fields(program),
+        },
         unsent: HashMap::new(),
         sends: false,
         fuses: HashMap::new(),

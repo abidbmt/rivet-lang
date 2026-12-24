@@ -169,9 +169,14 @@ impl Checker<'_> {
         }
         let changes = Changes::new(p);
         let all = changes.all(p);
-        // What the code of a side changes of each, and where first.
+        // What the code of a side changes of each, and where first. What
+        // stands under `if at.server` is none of a client's.
+        let less = crate::on_client::left_out(p);
         let on = |side: Side| {
-            let runs = runs_on(p, side);
+            let runs = match &less {
+                Some(less) if side == Side::Client => runs_on(less, side),
+                _ => runs_on(p, side),
+            };
             let mut out: HashMap<LocalId, BTreeMap<Part, String>> = HashMap::new();
             for (e, to, f) in &changes.hands {
                 if !runs.contains(e) {

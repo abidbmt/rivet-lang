@@ -94,6 +94,7 @@ pub enum Ty {
     Distinct(u32),
 }
 
+#[derive(Clone)]
 pub struct Types {
     list: Vec<Ty>,
     ids: HashMap<Ty, TypeId>,
