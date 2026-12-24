@@ -5,6 +5,59 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### A list shows its children in the order written
+
+Roblox sorts what a `UIListLayout` or `UIGridLayout` lays out by name unless it is told otherwise, so every Frame came above every TextLabel, and ten of our games showed a title below its rows. `SortOrder` is `.LayoutOrder` now where the code says none; `SortOrder: .Name` sorts by name. [Lists and choices](guides/screens.md#lists-and-choices-for-if-and-match-in-the-tree)
+
+```rivet,before
+fn board() -> Frame {
+    Frame() {
+        UIListLayout(SortOrder: .LayoutOrder)  -- without it, the bar shows above the title
+        TextLabel(Text: "Best times")
+        Frame(Name: "Bar")
+    }
+}
+```
+
+```rivet,new
+fn board() -> Frame {
+    Frame() {
+        UIListLayout()
+        TextLabel(Text: "Best times")
+        Frame(Name: "Bar")
+    }
+}
+```
+
+### A loop's Instances that all follow one `var` warn
+
+A property follows a `var`, so when a loop sets it again before anything waits, every Instance the loop made moves to the last value. A map's walls, a sea and a river's water were each drawn in one place, and nothing said so. The warning shows the line that keeps the value. [Screens](guides/screens.md#properties-that-follow)
+
+```rivet,before
+fn sea() {
+    var x = 0
+
+    while x < 1024 {
+        Part(Name: "Sea", Position: Vector3(x, 0, 0), Anchored: true, Parent: workspace)
+        x += 64
+    }
+}
+```
+
+```rivet,new
+fn sea() {
+    var x = 0
+
+    while x < 1024 {
+        let position = Vector3(x, 0, 0)
+        Part(Name: "Sea", Position: position, Anchored: true, Parent: workspace)
+        x += 64
+    }
+}
+
+sea()
+```
+
 ### A Roblox call that gives two values gives both
 
 `camera.WorldToViewportPoint` gives a place and whether it is on the screen, and it was `any`, so the second was lost, and taking both apart stopped in the game. It and nineteen more, such as `Players.GetUserThumbnailAsync` and `part.CanSetNetworkOwnership`, give a tuple now. [Types](../language.md#types)
@@ -82,6 +135,62 @@ client remote fn show(packet: Packet[Near, Nothing, Sound]) {
 }
 
 let runners = host(rules, |player, packet| show(player, packet))
+```
+
+### Save at once, and know it worked
+
+A save is written once a minute, and a game couldn't ask for one or hear that it was written. So a death that is for good, or a prize, was told up to a minute before it was kept, and a server that stopped in that minute took it back. `await Soldier.save(player)` gives `true` once the store has it. [Saving at once](guides/saving.md#saving-at-once)
+
+```rivet,before
+saved struct Soldier {
+    dead: bool = false
+}
+
+fn fall(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+    soldier.dead = true
+    print("{player.Name} is dead, for good")
+}
+```
+
+```rivet,new
+saved struct Soldier {
+    dead: bool = false
+}
+
+fn fall(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+    soldier.dead = true
+
+    if await Soldier.save(player) {
+        print("{player.Name} is dead, for good")
+    }
+}
+```
+
+### A save that doesn't load is never a new player's
+
+When the data store failed as a player joined, `Soldier.of(player)` gave them a fresh soldier that was never saved, and the game couldn't tell. Now it stays `nil` while Rivet keeps asking, and after a minute the player is asked to join again. A game that wants to tell them itself hears `not_loaded`, and keeps them. In a test, `outage` makes the store fail. [When a save doesn't load](guides/saving.md#when-a-save-doesnt-load)
+
+```rivet,new
+saved struct Soldier {
+    kills: int = 0
+}
+
+on Soldier.not_loaded |player, why| {
+    print("{player.Name} waits for their soldier: {why}")
+}
+
+test("a soldier is there after an outage") {
+    let ana = await join("Ana")
+    Soldier.of(ana)!.kills = 3
+    await leave(ana)
+    outage(seconds: 30)
+    let back = await join("Ana")
+    expect(Soldier.of(back) == nil)
+    await task.wait(45)
+    expect(Soldier.of(back)!.kills == 3)
+}
 ```
 
 ### A `let` that holds a function is on both sides

@@ -1,0 +1,111 @@
+use far.{size_of}
+use pose.{Drawn}
+use soldier.{Side}
+
+-- A soldier on the screen: one mesh of the four, the gun and its magazine, on bones that a pose is written to.
+
+type Body = Model {
+    RootPart: BasePart {
+        root: Bone
+    }
+
+    MeshBody1: BasePart
+    MeshBody2: BasePart
+    MeshBody3: BasePart
+    MeshBody4: BasePart
+}
+
+type Bodies = ReplicatedStorage {
+    Soldier: Body?
+}
+
+pub struct Worn {
+    model: Model
+    root: BasePart
+    sizes: [BasePart]
+    size: int = 0
+    bones: [Bone] = []
+
+    -- What takes off each bone's own place.
+    off: [CFrame] = []
+}
+
+client let NAMES = ["Hips", "Belly", "Chest", "Neck", "Head", "LCollar", "LArm", "LFore", "LHand", "RCollar", "RArm", "RFore", "RHand", "LThigh", "LShin", "LFoot", "LToe", "RThigh", "RShin", "RFoot", "RToe", "Gun", "Magazine"]
+client var worn: [int: Worn] = [:]
+
+-- What each side's cloth is dyed with, over the same pattern.
+client fn dye(side: Side) -> Color3 {
+    if side == .South { Color3.fromRGB(120, 175, 215) } else { Color3.fromRGB(255, 205, 130) }
+}
+
+client fn dress(side: Side) -> Worn? {
+    let store = ReplicatedStorage as? Bodies ?? return nil
+    let body = store.Soldier?.Clone() as? Body ?? return nil
+    let made = Worn(model: body, root: body.RootPart, sizes: [body.MeshBody1, body.MeshBody2, body.MeshBody3, body.MeshBody4])
+
+    for name in NAMES {
+        let bone = (body.RootPart.root.FindFirstChild(name) as? Bone)!
+        made.bones.push(bone)
+        made.off.push(bone.CFrame.Inverse())
+    }
+
+    for size in made.sizes {
+        size.Transparency = 1
+
+        if let skin = size.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance {
+            skin.Color = dye(side)
+        }
+    }
+
+    body.Parent = workspace
+    made
+}
+
+-- One soldier as worked out for this frame, at so many pixels a metre.
+pub client fn show(id: int, side: Side, figure: Drawn, pixels: number) {
+    if worn[id] == nil {
+        worn[id] = dress(side) ?? return
+    }
+
+    let man = worn[id] ?? return
+    let size = size_of(pixels)
+
+    if size != man.size {
+        if man.size > 0 {
+            man.sizes[man.size].Transparency = 1
+        }
+
+        man.size = size
+        man.sizes[size].Transparency = 0
+    }
+
+    -- The place goes on in every frame. The bones wait until they are worked out again.
+    let pose = figure.pose
+    let from = CFrame(pose.joints[1].Position)
+    man.root.CFrame = from + figure.moved
+
+    if figure.waits > 0 {
+        return
+    }
+
+    let back = CFrame(-from.Position)
+
+    for (i, joint) in pose.joints.enumerate() {
+        man.bones[i].Transform = man.off[i] * back * joint
+    }
+
+    man.bones[22].Transform = man.off[22] * back * pose.gun
+    man.bones[23].Transform = man.off[23] * back * pose.magazine
+}
+
+-- The Model of somebody who is on the screen.
+pub client fn model_of(id: int) -> Model? {
+    worn[id]?.model
+}
+
+pub client fn take_away(id: int) {
+    if let man = worn[id] {
+        man.model.Destroy()
+        worn.remove(id)
+    }
+}

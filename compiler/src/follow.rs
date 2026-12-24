@@ -971,7 +971,7 @@ fn changes(written: &BTreeSet<ShowKey>, k: &ShowKey) -> bool {
     matches!(k, ShowKey::Prop(..) | ShowKey::Input(..) | ShowKey::Clock) || written.contains(k)
 }
 
-fn holds_instance(p: &Program, ty: TypeId) -> bool {
+pub(crate) fn holds_instance(p: &Program, ty: TypeId) -> bool {
     match p.types.get(ty) {
         Ty::Class(..) => true,
         Ty::Optional(t) => holds_instance(p, *t),
@@ -1303,6 +1303,7 @@ fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
         | TExprKind::AssetOf(..)
         | TExprKind::Animate(..)
         | TExprKind::SavedTrade(..)
+        | TExprKind::SavedSave(..)
         | TExprKind::AttrWait(..)
         | TExprKind::AsKidsWait(..)
         | TExprKind::ChildWait(..)

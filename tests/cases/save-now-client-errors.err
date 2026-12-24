@@ -1,0 +1,8 @@
+save-now-client-errors.rivet:7:22: error[side]: `Soldier` is saved on the server, and this runs on the client
+  7 |     let kept = await Soldier.save(Players.LocalPlayer!)
+    |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   help: a client reads its own player's as `Soldier.mine`
+save-now-client-errors.rivet:9:8: error[side]: `Soldier` is saved on the server, and this runs on the client
+  9 |     on Soldier.not_loaded |player, why| {
+    |        ^^^^^^^^^^^^^^^^^^
+   help: a client reads its own player's as `Soldier.mine`

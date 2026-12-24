@@ -51,7 +51,10 @@ pub struct Near {
     grip: Grip = .Raising
     grip_since: Since = Since()
 
-    -- The ground walked so far, in studs: the feet and the gun go by it.
+    -- The gun is carried low, for a run.
+    low: bool = false
+
+    -- The strides made so far, two steps each: the feet and the gun go by it.
     stride: number = 0
 }
 
@@ -111,6 +114,9 @@ pub struct Kept {
     -- Where a new life begins, and which way it looks.
     home: Vector3 = Vector3.zero
     facing: number = 0
+
+    -- The step until which a new life waits, for a player who watches their death again.
+    watches: int = 0
 }
 
 -- What a player, or a bot, wants. Without `there` nothing came, and the soldier looks where they looked.

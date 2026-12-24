@@ -65,6 +65,7 @@ pub fn foe_at(kind: int, at: Vector3, facing: number = 0) -> Foe {
     man.near.side = 2
     man.kept().home = at
     man.kept().facing = facing
+    man.hands.yaw = facing
     start(man)
     let made = Foe(man: man)
     foes.push(made)

@@ -156,6 +156,7 @@ const RIVET_WORDS: &[&str] = &[
     "tilt",
     "pose",
     "crash",
+    "outage",
     "time",
     "require",
     "workspace",

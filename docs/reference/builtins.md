@@ -4,7 +4,7 @@ Every name a game has without making it, as Rivet checks it: Rivet's own functio
 
 Roblox's classes and enums are too many for a page: `rivet doc Part`, `rivet doc Part.Touched` or `rivet doc Enum.Material` shows one, with what Rivet makes of its types.
 
-Rivet knows 978 classes, 682 enums, 46 data types and 11 libraries, from Roblox 0.751.0.7511598 (version-f4c79f07a7ec40d0).
+Rivet knows 977 classes, 682 enums, 46 data types and 11 libraries, from Roblox 0.751.0.7511598 (version-f4c79f07a7ec40d0).
 
 ## Rivet's functions
 
@@ -118,6 +118,14 @@ a_client_remote.last(player: Player) -> T?
 crash(after_writes?: int)
 
     In a `test`: the server's saves stop at once, as if Roblox lost the server, or just after its next so many writes to a data store.
+```
+
+### `outage`
+
+```text
+outage(seconds: number)
+
+    In a `test`: the data stores fail every request of a saved struct for that long, from now.
 ```
 
 ### `time`

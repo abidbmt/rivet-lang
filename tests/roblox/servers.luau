@@ -162,6 +162,11 @@ local function server()
 		function p.FindFirstChild(_, n)
 			return root:FindFirstChild(n)
 		end
+		-- Rivet lets a player go when their save can't be had; the check
+		-- calls `leave` itself.
+		function p.Kick(self, why)
+			self.kicked = why
+		end
 		p.Destroying = {
 			Connect = function(_, f)
 				p.gone[f] = true

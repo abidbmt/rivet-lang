@@ -55,7 +55,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CHECKS = {
-    "saving": ("tests/cases/saved.rivet", "Garden", ["one", "two"]),
+    "saving": ("tests/cases/saved.rivet", "Garden", ["one", "two", "three"]),
     "garden": ("examples/garden/main.rivet", "Garden", ["one"]),
     "screens": ("tests/cases/screens.rivet", "Progress", ["one"]),
     "workshop": ("examples/workshop/main.rivet", "Workshop", ["one"]),

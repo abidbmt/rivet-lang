@@ -1,0 +1,153 @@
+saved struct Soldier {
+    name: string = ""
+    kills: int = 0
+    dead: bool = false
+}
+
+var told: [string] = []
+
+-- His death is told once the store has it.
+fn die(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+    soldier.dead = true
+
+    if await Soldier.save(player) {
+        told.push(player.Name)
+    }
+}
+
+-- Ana, whose soldier Karl is saved.
+fn karl(ana: Player) {
+    Soldier.of(ana)!.name = "Karl"
+}
+
+test("a save asked for now is written now") {
+    let ana = await join("Ana")
+    Soldier.of(ana)!.name = "Karl"
+    expect(await Soldier.save(ana))
+    crash()
+    expect(Soldier.of(await join("Ana"))!.name == "Karl")
+}
+
+test("a server that stops before a death is written tells nobody, and he lives") {
+    var ana = await join("Ana")
+    karl(ana)
+    await leave(ana)
+    ana = await join("Ana")
+    crash()
+
+    spawn {
+        await die(ana)
+    }
+
+    await task.wait(5)
+    let back = Soldier.of(await join("Ana"))!
+    expect(back.name == "Karl" and not back.dead)
+    expect(told.len() == 0)
+}
+
+test("a server that stops as a death is written tells nobody, and he is dead") {
+    var ana = await join("Ana")
+    karl(ana)
+    await leave(ana)
+    ana = await join("Ana")
+    crash(after_writes: 1)
+
+    spawn {
+        await die(ana)
+    }
+
+    await task.wait(5)
+    let back = Soldier.of(await join("Ana"))!
+    expect(back.name == "Karl" and back.dead)
+    expect(told.len() == 0)
+}
+
+test("a server that stops after a death was told: he is dead") {
+    var ana = await join("Ana")
+    karl(ana)
+    await leave(ana)
+    ana = await join("Ana")
+    await die(ana)
+    expect(told.len() == 1)
+    crash()
+    expect(Soldier.of(await join("Ana"))!.dead)
+}
+
+test("while the store fails a death is not told, and it is once the store is back") {
+    let ana = await join("Ana")
+    karl(ana)
+    outage(seconds: 90)
+
+    spawn {
+        await die(ana)
+    }
+
+    await task.wait(85)
+    expect(told.len() == 0)
+    await task.wait(30)
+    expect(told.len() == 1)
+    crash()
+    expect(Soldier.of(await join("Ana"))!.dead)
+}
+
+test("leaving while the store fails doesn't undo a death") {
+    let ana = await join("Ana")
+    karl(ana)
+    outage(seconds: 90)
+
+    spawn {
+        await die(ana)
+    }
+
+    await task.wait(1)
+    await leave(ana)
+    expect(told.len() == 0)
+    let back = await join("Ana")
+    expect(Soldier.of(back) == nil)
+    await task.wait(120)
+    expect(told.len() == 1)
+}
+
+test("many ask at once, and a few writes answer them all") {
+    let ana = await join("Ana")
+    var saved = 0
+
+    for _ in 1..100 {
+        Soldier.of(ana)!.kills += 1
+
+        spawn {
+            if await Soldier.save(ana) {
+                saved += 1
+            }
+        }
+
+        await task.wait(0.1)
+    }
+
+    await task.wait(10)
+    expect(saved == 100)
+    crash()
+    expect(Soldier.of(await join("Ana"))!.kills == 100)
+}
+
+test("a player who left has no save to write") {
+    let ana = await join("Ana")
+    await leave(ana)
+    expect(not await Soldier.save(ana))
+}
+
+test("a save asked for as its player leaves is in the last one") {
+    let ana = await join("Ana")
+    Soldier.of(ana)!.kills = 7
+    var saved = false
+
+    spawn {
+        saved = await Soldier.save(ana)
+    }
+
+    await leave(ana)
+    await task.wait(1)
+    expect(saved)
+    expect(Soldier.of(await join("Ana"))!.kills == 7)
+}

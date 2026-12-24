@@ -14,6 +14,7 @@ local function panel(name: string)
 	do
 		do
 			local _2 = Instance.new("UIListLayout")
+			_2.SortOrder = Enum.SortOrder.LayoutOrder
 			_2.Parent = frame
 		end
 	end

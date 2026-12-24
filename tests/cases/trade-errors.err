@@ -5,7 +5,7 @@ trade-errors.rivet:6:11: error[flow]: this value is not used
 trade-errors.rivet:12:9: error[await]: a function value can't wait: it may run where nothing can
   12 |         await task.wait(1)
      |         ^^^^^^^^^^^^^^^^^^
-    help: write a named `fn`, or wait outside the `|...|`
+    help: lines that run on their own go in `spawn { ... }`, which can wait; else write a named `fn`, or wait outside the `|...|`
 trade-errors.rivet:16:45: error[wrong-type]: this place wants a function of 2 values, and this takes 1
   16 |     let one = await Purse.trade(player, to, |a| {
      |                                             ^^^^^

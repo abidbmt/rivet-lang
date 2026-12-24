@@ -1,0 +1,177 @@
+-- A front of three towns, two sides, and supplies that move between them. Any number of servers play it
+-- at once, and it is there again the next evening.
+
+use rivet.note.{tell}
+use rivet.sector.{At, Front}
+
+enum Side {
+    Red
+    Blue
+}
+
+struct Town {
+    side: Side
+    supplies: int = 200
+    hold: int = 100
+}
+
+enum Order {
+    Convoy(side: Side, n: int, to: string)
+    Arrive(side: Side, n: int)
+    Home(n: int)
+    Attack(by: Side, strength: int)
+}
+
+-- What each order does to a town. `false` refuses it, and nothing has changed.
+fn obey(town: Town, order: Order, at: At[Order]) -> bool {
+    match order {
+        Convoy(side, n, to) => {
+            if town.side != side or town.supplies < n {
+                return false
+            }
+
+            town.supplies -= n
+            at.send(to, .Arrive(side, n), back: .Home(n))
+        }
+        -- A convoy to a town that fell on the way turns round.
+        Arrive(side, n) => {
+            if town.side != side {
+                return false
+            }
+
+            town.supplies += n
+        }
+        Home(n) => town.supplies += n
+        Attack(by, strength) => {
+            town.hold = math.min(town.hold + (if town.side == by { strength } else { -strength }), 100)
+
+            if town.hold <= 0 {
+                town.side = by
+                town.hold = 50
+            }
+        }
+    }
+
+    true
+}
+
+let front = Front(
+    name: "Valley",
+    sectors: ["Mill": Town(side: .Red), "Ford": Town(side: .Red, supplies: 50), "Hill": Town(side: .Blue)],
+    obey: obey,
+)
+
+let evening = Lifetime()
+let MASTER = 1
+
+player struct Soldier {
+    side: Side = .Red
+    town: string = "Ford"
+}
+
+fn stands(player: Player, side: Side, town: string) -> bool {
+    let soldier = Soldier.of(player) ?? return false
+    soldier.side == side and soldier.town == town
+}
+
+synced var towns: [string: Town] = [:]
+
+for name in ["Mill", "Ford", "Hill"] {
+    spawn {
+        let town = await front.open(name)
+
+        town.changed() until evening |now| {
+            towns[name] = now
+        }
+
+        -- One server at a time fights over a town: every 5 seconds, whoever stands there counts.
+        town.run() until evening |turn, life| {
+            every(5) until life {
+                for side in Side.cases {
+                    let men = Players.playing().filter(|player| stands(player, side, name)).len()
+
+                    if men > 0 {
+                        await turn.order(.Attack(by: side, strength: men * 5))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@limit(per_second: 1)
+server remote fn send_convoy(player: Player, from: string, to: string) {
+    let soldier = Soldier.of(player) ?? return
+
+    if towns[from] == nil or towns[to] == nil or from == to {
+        return
+    }
+
+    let left = await (await front.open(from)).order(.Convoy(soldier.side, n: 50, to: to))
+    tell(player, if left { "50 supplies are on their way to {to}" } else { "{from} can't send any" })
+}
+
+-- The game master gives a town to a side, and its log says so.
+server remote fn give_town(player: Player, name: string, side: Side) {
+    if player.UserId != MASTER or towns[name] == nil {
+        return
+    }
+
+    let town = await front.open(name)
+
+    await town.set("{player.Name} ({player.UserId})", "gave {name} to {side}", |now| {
+        now.side = side
+        now.hold = 100
+    })
+}
+
+client {
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Front", Parent: gui) {
+        UIListLayout()
+
+        for (name, town) in towns {
+            let line = TextButton(
+                Text: "{name}: {town.side}, {town.supplies} supplies, holds {town.hold}",
+                Size: UDim2(0, 320, 0, 32),
+            )
+
+            on line.Activated {
+                send_convoy(name, "Ford")
+            }
+
+            on line.MouseButton2Click {
+                give_town(name, if town.side == .Red { .Blue } else { .Red })
+            }
+        }
+    }
+}
+
+test("a convoy arrives, and one to a town that fell comes home") {
+    let ana = await join("Ana")
+    Soldier.of(ana)!.town = "Mill"
+    await task.wait(3)
+    send_convoy(ana, "Mill", "Ford")
+    await task.wait(10)
+    expect(tell.last(ana) == "50 supplies are on their way to Ford")
+    expect(towns["Mill"]!.supplies == 150)
+    expect(towns["Ford"]!.supplies == 100)
+
+    send_convoy(ana, "Mill", "Hill")
+    await task.wait(20)
+    expect(towns["Mill"]!.supplies == 150)
+    expect(towns["Hill"]!.supplies == 200)
+}
+
+test("men who stand in a town take it, and the master gives it back") {
+    let ana = await join("Ana")
+    Soldier.of(ana)!.town = "Hill"
+    await task.wait(120)
+    expect(towns["Hill"]!.side == .Red)
+
+    let hill = await front.open("Hill")
+    expect(await hill.set("Ana", "gave it back", |now| { now.side = .Blue }))
+    expect(hill.log[1].by == "Ana" and hill.log[1].text == "gave it back")
+}

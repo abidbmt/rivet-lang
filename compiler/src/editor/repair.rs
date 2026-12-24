@@ -242,6 +242,24 @@ fn declaration(text: &str, first: Diagnostic) -> (String, Vec<Diagnostic>, Vec<S
         let at = (error.span.start as usize).min(text.len());
         let opener = at_opener(&now, error.clone()).span.start as usize;
         let lexed = crate::syntax::lexer::lex(&now).is_ok();
+        // A `match` arm keeps its block when only its cases can't be read:
+        // blanked, the lines of the block would each seem an arm. An `on`
+        // among values goes with its block, for the same reason.
+        if let Some((tried, gone)) = any_arm(&now, at).or_else(|| on_block(&now, &error)) {
+            let next = crate::syntax::parse(&tried).err();
+            if next.as_ref().is_none_or(|d| d.span.start > gone.end) {
+                now = tried;
+                blanked.push(gone);
+                match next {
+                    None => return (now, diags, blanked),
+                    Some(d) => {
+                        diags.push(d.clone());
+                        error = d;
+                        continue;
+                    }
+                }
+            }
+        }
         // The stretch after which the declaration parses, else one that
         // leaves every bracket closed, else the one that gets furthest.
         let mut best: Option<Try> = None;
@@ -300,6 +318,46 @@ fn declaration(text: &str, first: Diagnostic) -> (String, Vec<Diagnostic>, Vec<S
         vec![first],
         vec![Span::new(0, text.len())],
     )
+}
+
+/// The `match` arm a byte is in, `Red, Blue => {`, with `_` for its cases,
+/// and where they were.
+fn any_arm(text: &str, at: usize) -> Option<(String, Span)> {
+    let from = text[..at].rfind('\n').map_or(0, |i| i + 1);
+    let line = text[from..].lines().next()?;
+    let arrow = line.trim_end().strip_suffix('{')?.trim_end();
+    let to = from + arrow.strip_suffix("=>")?.trim_end().len();
+    let from = from + line.len() - line.trim_start().len();
+    if at > to || from >= to {
+        return None;
+    }
+    let mut out = blank(text, from, to);
+    out.replace_range(from..from + 1, "_");
+    Some((out, Span::new(from, to)))
+}
+
+/// The text without an `on Activated { ... }` written among a call's values,
+/// and where it was.
+fn on_block(text: &str, error: &Diagnostic) -> Option<(String, Span)> {
+    if !error.message.starts_with("`on` starts a line of its own") {
+        return None;
+    }
+    let from = error.span.start as usize;
+    let mut open = 0;
+    for t in lex_partial(&text[from..]) {
+        match t.tok {
+            Tok::LBrace => open += 1,
+            Tok::RBrace => {
+                open -= 1;
+                if open == 0 {
+                    let to = from + t.span.end as usize;
+                    return Some((blank(text, from, to), Span::new(from, to)));
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 /// Between a declaration's first `{` that ends a line and its last `}`.

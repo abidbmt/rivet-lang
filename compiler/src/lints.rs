@@ -23,6 +23,7 @@ use crate::typed::*;
 use crate::types::Ty;
 
 mod older;
+mod silent;
 
 /// Every lint, each with its own name, which the editor shows beside the
 /// warning.
@@ -150,6 +151,11 @@ pub enum Lint {
     /// value given to a function that can't be given it again
     /// (`crate::follow`).
     SetOnce,
+    // Slips that said nothing (`silent.rs`).
+    /// `Part(Position: Vector3(x, 0, 0))` in a loop that sets `x` again
+    /// before anything waits: each Part follows `x`, so all of them end
+    /// where the last one is.
+    LastValue,
 }
 
 impl Lint {
@@ -201,6 +207,7 @@ impl Lint {
             Lint::TagsInString => "tags_in_string",
             Lint::UntilBody => "until_body",
             Lint::SetOnce => "set_once",
+            Lint::LastValue => "last_value",
         }
     }
 
@@ -1535,6 +1542,7 @@ impl<'a> Linter<'a> {
             | TExprKind::Method(..)
             | TExprKind::NewInstance(..)
             | TExprKind::Builtin(..)
+            | TExprKind::Play(..)
             | TExprKind::TagAdd(..)
             | TExprKind::EntityAdd(..) => any = true,
             TExprKind::Static(path, _) if !pure(path) => any = true,
@@ -1620,6 +1628,7 @@ impl<'a> Linter<'a> {
     fn typed_lints(&mut self) {
         self.uncalled();
         self.not_uploaded();
+        self.last_value();
         let p = self.p;
         for b in self.blocks() {
             for s in &b.stmts {

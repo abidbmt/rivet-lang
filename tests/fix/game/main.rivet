@@ -50,6 +50,14 @@ fn halfway(low: number, high: number) -> number {
 
 print(halfway(2, 4))
 
+fn closer(goal: number) -> number {
+    var at = 0.0
+    at += (goal - at) * 0.5
+    at
+}
+
+print(closer(4))
+
 for step in Step.all() {
     print(step)
 }

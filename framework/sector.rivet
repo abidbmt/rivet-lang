@@ -1,0 +1,1211 @@
+-- One front over several servers and evenings. Each sector is one key of a data store, which holds what
+-- the sector is, who runs it, and the last order taken from each server.
+-- How to use it: framework/sector.md.
+
+-- In seconds. How long a turn lasts, how often its runner renews it, and how much longer the others wait,
+-- since servers' clocks differ.
+let LEASE = 30
+let RENEW = 10
+let MARGIN = 2
+
+-- In seconds, for each sector on each server: from one write to the next, from one message to the next,
+-- and how old what a server knows may be before it reads the key.
+let WRITES = 2
+let NEWS = 6
+let READS = 30
+
+-- In seconds: how long a server that saw an order leave has to bring it, before the others do; how long
+-- one brought may stay in its old sector's key; and the longest wait after a request that failed.
+let BRINGING = 10
+let TIDY = 10
+let PATIENCE = 30
+
+-- A server that ordered nothing for a day is forgotten.
+let FORGOTTEN = 86400
+
+-- Orders in one write, lines in the log, and characters in a message, which holds 1,000,
+-- in a key's name and in a topic's.
+let BATCH = 100
+let LINES = 100
+let MESSAGE = 900
+let NAME = 50
+let TOPIC = 80
+
+-- A server has 30 seconds to close.
+let CLOSING = 25
+
+-- The place of the server that `rivet test` plays on, off Roblox: one server, which has no messages.
+let TESTED = 1
+
+-- This server, by a name no other has.
+let SERVER = HttpService.GenerateGUID(false)
+
+-- What a data store keeps of a value. A map whose keys aren't all text, a `Vector3`, a `CFrame` and a
+-- `Color3` go in a table with one key, which starts with `#` and says what it is. What would come back as
+-- something else stops here, with its place.
+fn packed(value: any, place: string) -> any {
+    if let text = value as? string {
+        let length: any = utf8.len(text)
+
+        if length == nil {
+            error("{place} is text that isn't UTF-8, which a data store can't keep")
+        }
+
+        return text
+    }
+
+    if let n = value as? number {
+        if n != n or math.abs(n) == math.huge {
+            error("{place} is {n}, which a data store can't keep")
+        }
+
+        return n
+    }
+
+    if value is bool {
+        return value
+    }
+
+    if let v = value as? Vector3 {
+        return ["#v": [v.X, v.Y, v.Z]]
+    }
+
+    if let v = value as? Color3 {
+        return ["#c": [v.R, v.G, v.B]]
+    }
+
+    if let v = value as? CFrame {
+        let parts = [v.Position, v.XVector, v.YVector, v.ZVector]
+        return ["#f": parts.map(|part| packed(part, place))]
+    }
+
+    let items = value as? [string: any] ?? error("{place} holds something that a data store can't keep")
+
+    if table.isfrozen(items) {
+        error("{place} holds an enum's case that has no values, of an enum whose other cases have some: from a data store, `==` wouldn't know it again. Give it a value, or keep it as an enum of its own")
+    }
+
+    var count = 0
+    var places = 0
+    var last = 0
+    var texts = 0
+
+    for (key, _) in items {
+        let k: any = key
+        count += 1
+
+        if let at = k as? int {
+            if at >= 1 {
+                places += 1
+                last = math.max(last, at)
+            }
+        } else if let text = k as? string {
+            packed(text, "a key of {place}")
+
+            if string.sub(text, 1, 1) != "#" {
+                texts += 1
+            }
+        }
+    }
+
+    if texts == count {
+        let out: [string: any] = [:]
+
+        for (key, item) in items {
+            out[key] = packed(item, "{place}.{key}")
+        }
+
+        return out
+    }
+
+    -- A list, or a map by whole numbers that looks like one, and comes back as the same.
+    if places == count and last == count {
+        let out: [any] = []
+
+        for (at, item) in (value as? [any])!.enumerate() {
+            out.push(packed(item, "{place}[{at}]"))
+        }
+
+        return out
+    }
+
+    let pairs: [any] = []
+
+    for (key, item) in items {
+        let k: any = key
+
+        if not (k is string or k is number) {
+            error("{place} has a key that a data store can't keep")
+        }
+
+        pairs.push(packed(k, place))
+        pairs.push(packed(item, "{place}[{key}]"))
+    }
+
+    ["#m": pairs]
+}
+
+-- An order, whose own case may have no values: a game reads it with `match`.
+fn packed_order(order: any) -> any {
+    if let parts = order as? [any] {
+        if table.isfrozen(parts) {
+            return parts.copy()
+        }
+    }
+
+    packed(order, "an order")
+}
+
+-- The value again, a new one each time. What a game only reads is frozen, so that a change to it stops
+-- instead of being lost.
+fn unpacked(value: any, frozen: bool = false) -> any {
+    let items = value as? [string: any] ?? return value
+
+    if let v = items["#v"] as? [any] {
+        return Vector3(v[1] as? number ?? 0, v[2] as? number ?? 0, v[3] as? number ?? 0)
+    }
+
+    if let v = items["#c"] as? [any] {
+        return Color3(v[1] as? number ?? 0, v[2] as? number ?? 0, v[3] as? number ?? 0)
+    }
+
+    if let v = items["#f"] as? [any] {
+        let parts = v.map(|part| unpacked(part) as? Vector3 ?? Vector3.zero)
+        return CFrame.fromMatrix(parts[1], parts[2], parts[3], parts[4])
+    }
+
+    let out: [any: any] = [:]
+
+    if let pairs = items["#m"] as? [any] {
+        for i in 1..pairs.len() // 2 {
+            out[pairs[2 * i - 1]] = unpacked(pairs[2 * i], frozen)
+        }
+    } else {
+        for (key, item) in items {
+            out[key] = unpacked(item, frozen)
+        }
+    }
+
+    if frozen { table.freeze(out) } else { out }
+}
+
+-- The number after `last`, and never one from before now: a key deleted or put back to an older version
+-- in Roblox's own tools doesn't give the same ones out again.
+fn number_after(last: int, now: Moment) -> int {
+    let seconds: any = now
+    math.max(last + 1, math.floor(seconds as? number ?? 0))
+}
+
+-- A line of a sector's log: who set it, and why.
+pub struct SectorLine {
+    at: Moment
+    by: string
+    text: string
+}
+
+-- The last order taken from a server or a sector, and which of its last ones were refused.
+struct RivetSectorTaken {
+    n: int = 0
+    at: Moment
+    refused: [int] = []
+}
+
+-- An order on its way to another sector, and the one that comes back if it is refused there.
+struct RivetSectorSent {
+    n: int
+    to: string
+    at: Moment
+    order: any
+    back: any = nil
+}
+
+-- What a sector's key holds.
+struct RivetSectorKey {
+    -- Up by one with each change that others should know.
+    version: int = 0
+
+    -- What the game keeps there, the version that changed it last, and the fields it has had.
+    state: any
+    changed: int = 0
+    fields: [string: bool] = [:]
+
+    -- Who runs it, until when unless they renew it, and the number of the turn.
+    runner: string = ""
+    turn: int = 0
+    till: Moment = Moment.now() - LEASE
+
+    taken: [string: RivetSectorTaken] = [:]
+
+    -- What it sends to other sectors, with numbers of its own, by a name that no other key ever had.
+    born: string
+
+    -- The newest rules a server wrote it with.
+    rules: int = 0
+
+    sent: int = 0
+    out: [RivetSectorSent] = []
+
+    log: [SectorLine] = []
+}
+
+-- What an order sends on, before its sector's key has it.
+struct RivetSectorGoing[O] {
+    to: string
+    order: O
+    back: O
+}
+
+-- What an order may ask and do besides changing the sector.
+pub struct At[O] {
+    -- The sector's name, and the time.
+    sector: string
+    now: Moment
+
+    sectors: [string: bool]
+    sending: [RivetSectorGoing[O]] = []
+
+    -- Sends an order on to another sector, once this one is done. It arrives exactly once, whatever
+    -- server stops on the way. If it is refused there, `back` comes back here, once.
+    fn send(self, to: string, order: O, back: O) {
+        if self.sectors[to] == nil {
+            error("the front has no sector `{to}`")
+        }
+
+        self.sending.push(RivetSectorGoing(to: to, order: order, back: back))
+    }
+}
+
+-- An order that waits for its answer.
+struct RivetSectorOrder[T] {
+    -- The server or the sector it comes from, and its number there.
+    from: string
+    n: int
+
+    -- The turn it was given in, or 0.
+    turn: int = 0
+
+    order: any = nil
+    back: any = nil
+
+    -- What a game master does, in place of an order, and the line for the log.
+    @again
+    edit: (fn(T))? = nil
+
+    by: string = ""
+    why: string = ""
+
+    answer: bool? = nil
+}
+
+-- What one write did.
+struct RivetSectorWrite {
+    key: RivetSectorKey
+    writes: bool = false
+    news: bool = false
+    took: bool = false
+    lost: bool = false
+
+    -- A newer game wrote the key, so this server changes nothing in it.
+    outdated: bool = false
+}
+
+-- What runs a sector now, on this server.
+pub struct Turn[T, O] {
+    n: int
+    sector: Sector[T, O]
+    life: Lifetime
+    till: Moment
+    over: bool = false
+
+    -- An order that counts only while this turn lasts. A server that stood still and comes back is refused.
+    fn order(self, order: O) -> bool {
+        if self.over or Moment.now() >= self.till {
+            return false
+        }
+
+        await self.sector.give(packed_order(order), self.n)
+    }
+}
+
+struct RivetSectorHeard[T] {
+    lines: block(T)
+    life: Lifetime
+}
+
+pub struct Sector[T, O] {
+    name: string
+
+    -- The sector as this server last knew it. Only an order changes it.
+    now: T
+
+    log: [SectorLine] = []
+
+    front: Front[T, O]
+    first: any
+    key: RivetSectorKey
+    heard: [RivetSectorHeard[T]] = []
+
+    waiting: [RivetSectorOrder[T]] = []
+    given: int = 0
+    writing: bool = false
+    write_at: Moment = Moment.now()
+    failed: int = 0
+    outdated: bool = false
+
+    -- Sectors that sent orders here, by the number of the last one taken up on this server.
+    carried: [string: int] = [:]
+
+    -- Orders of this sector that arrived, by the sector they went to, and since when its key could say so.
+    arrived: [string: int] = [:]
+    arrived_at: Moment? = nil
+
+    open: bool = false
+    known: bool = false
+    reading: bool = false
+    read_at: Moment = Moment.now()
+
+    untold: bool = false
+    telling: bool = false
+    unheard: int = 0
+    tell_at: Moment = Moment.now()
+
+    ready: (block(Turn[T, O], Lifetime))? = nil
+    ready_life: Lifetime? = nil
+    turn: Turn[T, O]? = nil
+    claim_at: Moment = Moment.now()
+    renew_at: Moment = Moment.now()
+
+    -- A turn that is given back, or 0.
+    leaving: int = 0
+
+    -- Asks for a change, and waits until the sector's key holds it or it is refused. It counts once,
+    -- however often it had to be sent.
+    fn order(self, order: O) -> bool {
+        await self.give(packed_order(order), 0)
+    }
+
+    -- A game master's change, whoever runs the sector. The log says who, and why.
+    fn set(self, by: string, why: string, edit: fn(T)) -> bool {
+        await self.wait_for(RivetSectorOrder(from: SERVER, n: 0, edit: edit, by: packed(by, "`by`"), why: packed(why, "`why`")))
+    }
+
+    -- Runs these lines with the sector as it is, and again after each change.
+    fn changed(self, heard: block(T)) until life {
+        let one: RivetSectorHeard[T] = RivetSectorHeard(lines: heard, life: life)
+        self.heard.push(one)
+
+        on life.ended {
+            self.heard.retain(|other| other != one)
+        }
+
+        spawn until life {
+            await heard(self.now)
+        }
+    }
+
+    -- Stands ready to run the sector. One server does at a time: these lines run there, each time its
+    -- turn comes, with the turn and a life that ends with it.
+    fn run(self, ready: block(Turn[T, O], Lifetime)) until life {
+        if self.ready != nil {
+            error("this server stands ready to run {self.name} already")
+        }
+
+        self.ready = ready
+        self.ready_life = life
+
+        on life.ended {
+            self.ready = nil
+            self.ready_life = nil
+            self.leave()
+        }
+
+        self.wake()
+    }
+
+    fn give(self, order: any, turn: int) -> bool {
+        await self.wait_for(RivetSectorOrder(from: SERVER, n: 0, turn: turn, order: order))
+    }
+
+    fn wait_for(self, order: RivetSectorOrder[T]) -> bool {
+        self.given += 1
+        order.n = self.given
+        self.waiting.push(order)
+        self.wake()
+
+        while order.answer == nil {
+            await task.wait()
+        }
+
+        order.answer == true
+    }
+
+    -- Whether the key has to be written now.
+    fn due(self) -> bool {
+        let now = Moment.now()
+
+        if self.waiting.len() > 0 or self.leaving != 0 {
+            return true
+        }
+
+        if let since = self.arrived_at {
+            if now >= since + TIDY or self.front.closing {
+                return true
+            }
+        }
+
+        if self.front.closing {
+            return false
+        }
+
+        if self.turn != nil {
+            return now >= self.renew_at
+        }
+
+        self.ready != nil and self.known and now >= self.claim_at
+    }
+
+    -- Writes until nothing is due. One write at a time.
+    fn wake(self) {
+        if self.writing or not self.due() {
+            return
+        }
+
+        self.writing = true
+
+        spawn {
+            while self.due() {
+                let wait = self.write_at - Moment.now()
+
+                if wait > 0 {
+                    await task.wait(math.min(wait, 0.25))
+                    continue
+                }
+
+                await self.write()
+            }
+
+            self.writing = false
+        }
+    }
+
+    fn write(self) {
+        self.write_at = Moment.now() + (if self.front.closing { 0.2 } else { WRITES })
+        let batch = self.waiting[1..math.min(self.waiting.len(), BATCH)]
+        let arrived = self.arrived.copy()
+        let leaving = self.leaving
+        let turn = self.turn?.n ?? 0
+        let takes = turn == 0 and leaving == 0 and self.ready != nil and not self.front.closing
+        var write: RivetSectorWrite? = nil
+
+        -- Roblox runs this again when another server wrote first, so it starts over each time.
+        let message = await self.front.update(self.name, |old| {
+            let done = self.worked(old, batch, arrived, turn, leaving, takes)
+            write = done
+            if done.writes { done.key } else { nil }
+        })
+
+        -- It may be in the key all the same. The numbers tell, the next time.
+        if message != "" {
+            self.failed += 1
+            let wait = math.min(2 ^ (self.failed - 1), PATIENCE) * (0.75 + math.random() / 2)
+            self.write_at = Moment.now() + wait
+
+            if self.failed == 3 {
+                warn("the sector {self.name} can't be written, trying on: {message}")
+            }
+
+            return
+        }
+
+        self.failed = 0
+        let done = write ?? return
+
+        for order in batch {
+            if order.from == SERVER {
+                let taken = done.key.taken[SERVER] ?? RivetSectorTaken(at: Moment.now())
+                order.answer = taken.n >= order.n and not taken.refused.contains(order.n)
+            }
+        }
+
+        self.waiting = self.waiting[batch.len() + 1..self.waiting.len()]
+
+        for (to, n) in arrived {
+            if self.arrived[to] == n {
+                self.arrived.remove(to)
+            }
+        }
+
+        if self.arrived.len() == 0 {
+            self.arrived_at = nil
+        }
+
+        if leaving != 0 and self.leaving == leaving {
+            self.leaving = 0
+        }
+
+        for order in batch {
+            if order.from != SERVER and not done.outdated {
+                self.front.sector(order.by).has_arrived(self.name, order.n)
+            }
+        }
+
+        self.take(done.key)
+
+        if done.outdated {
+            self.claim_at = Moment.now() + LEASE
+
+            if not self.outdated {
+                self.outdated = true
+                warn("the sector {self.name} is played by a newer version of the game: this server can't change it")
+            }
+        }
+
+        if done.lost {
+            self.stop_turn()
+        }
+
+        if done.took {
+            self.start_turn(done.key)
+        } else if let now = self.turn {
+            if now.n == turn {
+                now.till = done.key.till
+                self.renew_at = done.key.till - LEASE + RENEW
+            }
+        }
+
+        self.bring(0)
+
+        if done.news {
+            self.untold = true
+
+            if done.took or leaving != 0 {
+                self.tell_at = Moment.now()
+            }
+
+            spawn {
+                await self.tell()
+            }
+        }
+    }
+
+    -- What a write makes of the key. It changes nothing else, since it may run again.
+    fn worked(self, old: any, batch: [RivetSectorOrder[T]], arrived: [string: int], turn: int, leaving: int, takes: bool) -> RivetSectorWrite {
+        let now = Moment.now()
+        let key = self.key_from(old)
+        let done = RivetSectorWrite(key: key)
+
+        if key.rules > self.front.rules {
+            done.outdated = true
+            done.lost = turn != 0
+            return done
+        }
+
+        key.rules = self.front.rules
+
+        for (to, n) in arrived {
+            let before = key.out.len()
+            key.out.retain(|sent| sent.to != to or sent.n > n)
+
+            if key.out.len() < before {
+                done.writes = true
+            }
+        }
+
+        if takes and (key.runner == SERVER or key.till + MARGIN < now) {
+            key.runner = SERVER
+            key.turn += 1
+            key.till = now + LEASE
+            done.took = true
+            done.news = true
+        } else if turn != 0 {
+            if key.runner == SERVER and key.turn == turn {
+                key.till = now + LEASE
+                done.writes = true
+            } else {
+                done.lost = true
+            }
+        }
+
+        let version = number_after(key.version, now)
+        let oldest = batch.find(|order| order.from == SERVER)?.n ?? 0
+
+        for order in batch {
+            let taken = key.taken[order.from] ?? RivetSectorTaken(at: now)
+
+            if order.n <= taken.n {
+                continue
+            }
+
+            -- Only the last write's answers may still be asked for.
+            taken.refused.retain(|n| n >= oldest)
+            let state = if order.turn != 0 and order.turn != key.turn { nil } else { self.obeyed(key, order, now) }
+
+            if state == nil {
+                if order.from == SERVER {
+                    taken.refused.push(order.n)
+                } else if order.back != nil {
+                    key.sent = number_after(key.sent, now)
+                    key.out.push(RivetSectorSent(n: key.sent, to: order.by, at: now, order: order.back))
+                    done.news = true
+                } else {
+                    key.log.push(SectorLine(at: now, by: order.by, text: "sent back an order that was refused here: it is lost"))
+                }
+            } else {
+                key.state = state
+                key.changed = version
+                done.news = true
+            }
+
+            taken.n = order.n
+            taken.at = now
+            key.taken[order.from] = taken
+            done.writes = true
+        }
+
+        if leaving != 0 and key.runner == SERVER and key.turn == leaving {
+            key.runner = ""
+            key.till = now - LEASE
+            done.news = true
+        }
+
+        if done.news {
+            key.version = version
+            done.writes = true
+        }
+
+        if done.writes {
+            for (from, taken) in key.taken {
+                if string.sub(from, 1, 1) != "@" and taken.at + FORGOTTEN < now {
+                    key.taken.remove(from)
+                }
+            }
+
+            if key.log.len() > LINES {
+                key.log = key.log[key.log.len() - LINES + 1..key.log.len()]
+            }
+        }
+
+        done
+    }
+
+    -- What an order makes of the sector, or `nil` when the game refuses it. A stop in the game's lines
+    -- refuses it too, and is shown as any stop is.
+    fn obeyed(self, key: RivetSectorKey, order: RivetSectorOrder[T], now: Moment) -> any {
+        var made: any = nil
+        var leaves: [RivetSectorSent] = []
+        let at: At[O] = At(sector: self.name, now: now, sectors: self.front.names())
+
+        spawn {
+            let state: T = unpacked(key.state)
+
+            if let edit = order.edit {
+                edit(state)
+            } else if not self.front.obey(state, unpacked(order.order), at) {
+                return
+            }
+
+            leaves = at.sending.map(|one| RivetSectorSent(n: 0, to: one.to, at: now, order: packed_order(one.order), back: packed_order(one.back)))
+            made = packed(state, self.name)
+        }
+
+        if made == nil {
+            return nil
+        }
+
+        for sent in leaves {
+            key.sent = number_after(key.sent, now)
+            sent.n = key.sent
+            key.out.push(sent)
+        }
+
+        if order.edit != nil {
+            key.log.push(SectorLine(at: now, by: order.by, text: order.why))
+        }
+
+        made
+    }
+
+    -- The key as it is, or a new one. A field the game has only now starts as it does in a new sector.
+    fn key_from(self, old: any) -> RivetSectorKey {
+        let key: RivetSectorKey = if old == nil { RivetSectorKey(state: self.first, born: HttpService.GenerateGUID(false)) } else { old }
+
+        if let fields = self.first as? [string: any] {
+            if let state = key.state as? [string: any] {
+                for (field, value) in fields {
+                    if key.fields[field] == nil {
+                        key.fields[field] = true
+
+                        if state[field] == nil {
+                            state[field] = value
+                        }
+                    }
+                }
+            }
+        }
+
+        key
+    }
+
+    -- Knows the key as a write, a read or a message had it. An older one says nothing new.
+    fn take(self, key: RivetSectorKey) {
+        let was = self.key
+
+        self.read_at = Moment.now() + READS * (0.9 + math.random() / 5)
+
+        if self.known and key.version < was.version {
+            return
+        }
+
+        if self.known and key.version == was.version and key.till < was.till {
+            key.till = was.till
+        }
+
+        let first = not self.known
+        self.key = key
+        self.known = true
+        self.claim_at = key.till + MARGIN + math.random()
+
+        if first or key.changed > was.changed {
+            self.now = unpacked(key.state, frozen: true)
+
+            if not first {
+                self.say()
+            }
+        }
+
+        self.log = key.log
+    }
+
+    fn say(self) {
+        for one in self.heard.copy() {
+            spawn until one.life {
+                let lines = one.lines
+                await lines(self.now)
+            }
+        }
+    }
+
+    fn read(self) {
+        if self.reading {
+            return
+        }
+
+        self.reading = true
+
+        match await self.front.get(self.name) {
+            Ok(old) => {
+                self.take(self.key_from(old))
+                self.bring(BRINGING)
+                self.wake()
+            }
+            Err(_) => {
+                self.read_at = Moment.now() + 5 + 5 * math.random()
+            }
+        }
+
+        self.reading = false
+    }
+
+    -- Takes this sector's orders to the sectors they are for, those that left so many seconds ago. Two
+    -- servers may bring the same one: its number counts once.
+    fn bring(self, seconds: number) {
+        if self.key.rules > self.front.rules {
+            return
+        }
+
+        let from = "@{self.name} {self.key.born}"
+        let later: Set[string] = Set([])
+
+        for sent in self.key.out {
+            -- They arrive in the order they left, since a number says that all before it did. One for a
+            -- sector that the game no longer has stays until it has it again.
+            if later.has(sent.to) or sent.at + seconds > Moment.now() or self.front.sectors[sent.to] == nil {
+                later.add(sent.to)
+                continue
+            }
+
+            let to = self.front.sector(sent.to)
+
+            if sent.n > (to.carried[from] ?? 0) {
+                to.carried[from] = sent.n
+                to.waiting.push(RivetSectorOrder(from: from, n: sent.n, order: sent.order, back: sent.back, by: self.name))
+                to.wake()
+            }
+        }
+    }
+
+    fn has_arrived(self, to: string, n: int) {
+        self.arrived[to] = math.max(self.arrived[to] ?? 0, n)
+        self.arrived_at = self.arrived_at ?? Moment.now()
+    }
+
+    fn start_turn(self, key: RivetSectorKey) {
+        -- The write took longer than the turn lasts: nobody runs it yet.
+        if Moment.now() >= key.till {
+            return
+        }
+
+        if self.ready == nil or self.ready_life == nil {
+            self.give_back(key.turn)
+            return
+        }
+
+        let ready = self.ready!
+        let within = self.ready_life!
+
+        let turn = Turn(n: key.turn, sector: self, life: Lifetime(within: within), till: key.till)
+        self.turn = turn
+        self.renew_at = key.till - LEASE + RENEW
+
+        spawn until turn.life {
+            await ready(turn, turn.life)
+        }
+    }
+
+    fn give_back(self, turn: int) {
+        self.leaving = turn
+        self.wake()
+    }
+
+    fn stop_turn(self) {
+        let turn = self.turn ?? return
+        turn.over = true
+        self.turn = nil
+        turn.life.end()
+    }
+
+    -- Gives the turn back. What its lines order as they end still counts.
+    fn leave(self) {
+        let turn = self.turn ?? return
+        turn.life.end()
+        turn.over = true
+        self.turn = nil
+        self.give_back(turn.n)
+    }
+
+    -- Tells the other servers what the sector is now.
+    fn tell(self) {
+        if self.telling or not self.untold or Moment.now() < self.tell_at or game.PlaceId == TESTED {
+            return
+        }
+
+        self.telling = true
+        self.untold = false
+        self.tell_at = Moment.now() + NEWS
+        let key = self.key
+        let news: [string: any] = ["version": key.version]
+
+        let whole: [string: any] = [
+            "version": key.version,
+            "state": key.state,
+            "changed": key.changed,
+            "fields": key.fields,
+            "runner": key.runner,
+            "turn": key.turn,
+            "till": key.till,
+        ]
+
+        let fits = string.len(HttpService.JSONEncode(whole)) <= MESSAGE
+
+        match catch await MessagingService.PublishAsync(self.front.topic_of(self.name), if fits { whole } else { news }) {
+            Ok(_) => {
+                self.unheard = 0
+            }
+            -- Too many messages, most likely. Reads bring the news until then.
+            Err(_) => {
+                self.unheard = math.min(self.unheard + 1, 4)
+                self.untold = true
+                self.tell_at = Moment.now() + NEWS * 2 ^ self.unheard * (0.75 + math.random() / 2)
+            }
+        }
+
+        self.telling = false
+    }
+
+    fn hear(self, message: any) {
+        let whole = message as? [string: any] ?? return
+        let news = whole["Data"] as? [string: any] ?? return
+
+        if not self.known or (news["version"] as? int ?? 0) <= self.key.version {
+            return
+        }
+
+        if news["state"] == nil {
+            self.read_at = Moment.now() + math.random()
+            return
+        }
+
+        let key = self.key_from(news)
+        key.born = self.key.born
+        key.log = self.key.log
+        key.rules = self.key.rules
+        key.taken = [:]
+        key.out = []
+        self.take(key)
+    }
+
+    fn listen(self) {
+        if game.PlaceId == TESTED {
+            return
+        }
+
+        var wait = 1.0
+
+        loop {
+            match catch await MessagingService.SubscribeAsync(self.front.topic_of(self.name), |message: any| { self.hear(message) }) {
+                Ok(_) => {
+                    break
+                }
+                Err(_) => {}
+            }
+
+            await task.wait(wait * (0.75 + math.random() / 2))
+            wait = math.min(wait * 2, PATIENCE)
+        }
+
+        -- What changed before it heard.
+        self.read_at = Moment.now()
+    }
+
+    -- What the clock brings.
+    fn tick(self) {
+        let now = Moment.now()
+
+        if let turn = self.turn {
+            if now >= turn.till {
+                self.stop_turn()
+            }
+        }
+
+        if self.open and now >= self.read_at {
+            spawn {
+                await self.read()
+            }
+        }
+
+        if self.untold {
+            spawn {
+                await self.tell()
+            }
+        }
+
+        self.wake()
+    }
+}
+
+-- The fronts of this server.
+let started: Set[string] = Set([])
+
+-- A front: its name, which its evenings share, each sector as it starts, and what each order does.
+pub struct Front[T, O] {
+    name: string
+    sectors: [string: T]
+
+    -- Does an order to a sector, or gives `false` to refuse it, and then what it changed is dropped. It
+    -- may run again on a fresher sector, so it changes only what it is given.
+    @again
+    obey: fn(T, O, At[O]) -> bool
+
+    -- Up by one in each update that changes what is kept or what an order does. A server still on older
+    -- rules leaves the sectors alone from then on.
+    rules: int = 1
+
+    live: [string: Sector[T, O]] = [:]
+    started: bool = false
+    closing: bool = false
+
+    -- In a Studio without access to data stores: the keys, for this playtest alone.
+    alone: [string: any]? = nil
+
+    -- A sector as it is now, and from now on: `now` follows it until the server ends.
+    fn open(self, name: string) -> Sector[T, O] {
+        let sector = self.sector(name)
+
+        if not sector.open {
+            sector.open = true
+            sector.known = false
+            sector.read_at = Moment.now()
+
+            spawn {
+                await sector.listen()
+            }
+        }
+
+        while not sector.known {
+            await task.wait()
+        }
+
+        sector
+    }
+
+    fn sector(self, name: string) -> Sector[T, O] {
+        if let sector = self.live[name] {
+            return sector
+        }
+
+        let start = self.sectors[name] ?? error("the front {self.name} has no sector `{name}`")
+
+        if string.len(name) > NAME or string.len(self.name) > NAME - 6 or string.len(self.topic_of(name)) > TOPIC {
+            error("names on Roblox are short: `{name}` may have {NAME} characters, `{self.name}` {NAME - 6}, and both together {TOPIC - 1}")
+        }
+
+        let first = packed(start, name)
+        let sector = Sector(name: name, now: unpacked(first, frozen: true), front: self, first: first, key: RivetSectorKey(state: first, born: ""))
+        self.live[name] = sector
+        self.start()
+        sector
+    }
+
+    fn start(self) {
+        if self.started {
+            return
+        }
+
+        if started.has(self.name) {
+            error("this server has a front {self.name} already: make it once, and use that one")
+        }
+
+        started.add(self.name)
+        self.started = true
+
+        spawn {
+            loop {
+                for (_, sector) in self.live {
+                    sector.tick()
+                }
+
+                await task.wait(0.25)
+            }
+        }
+
+        at_close() {
+            await self.close()
+        }
+    }
+
+    -- The server closes: every turn is given back, and every order gets its answer, if it can.
+    fn close(self) {
+        self.closing = true
+        let ends = Moment.now() + CLOSING
+
+        for (_, sector) in self.live {
+            sector.ready = nil
+            sector.leave()
+            sector.write_at = Moment.now()
+            sector.wake()
+        }
+
+        loop {
+            var busy = false
+
+            for (_, sector) in self.live {
+                busy = busy or sector.writing or sector.due() or sector.telling or sector.untold
+            }
+
+            if not busy or Moment.now() >= ends {
+                return
+            }
+
+            await task.wait(0.1)
+        }
+    }
+
+    fn names(self) -> [string: bool] {
+        let names: [string: bool] = [:]
+
+        for (name, _) in self.sectors {
+            names[name] = true
+        }
+
+        names
+    }
+
+    fn store(self) -> DataStore {
+        DataStoreService.GetDataStore("Front {self.name}", if RunService.IsStudio() { "studio" } else { "global" })!
+    }
+
+    fn topic_of(self, sector: string) -> string {
+        "{self.name}/{sector}"
+    }
+
+    -- Writes what `work` makes of a sector's key, unless it gives `nil`, and gives what went wrong, or "".
+    fn update(self, sector: string, work: fn(any) -> any) -> string {
+        if let keys = self.alone {
+            let made = work(copied(keys[sector]))
+
+            if made != nil {
+                keys[sector] = copied(made)
+            }
+
+            return ""
+        }
+
+        match catch await self.store().UpdateAsync(sector, |old, _info| {
+            let made = work(old)
+
+            if made == nil {
+                return nil
+            }
+
+            (made, [], [:])
+        }) {
+            Ok(_) => ""
+            Err(message) => {
+                if not self.no_access(message) {
+                    return message
+                }
+
+                await self.update(sector, work)
+            }
+        }
+    }
+
+    fn get(self, sector: string) -> Result[any, string] {
+        if let keys = self.alone {
+            return Ok(copied(keys[sector]))
+        }
+
+        match catch await self.store().GetAsync(sector, DataStoreGetOptions(UseCache: false)) {
+            Ok((old, _)) => Ok(old)
+            Err(message) => {
+                if not self.no_access(message) {
+                    return Err(message)
+                }
+
+                await self.get(sector)
+            }
+        }
+    }
+
+    fn no_access(self, message: string) -> bool {
+        if not RunService.IsStudio() or not (string.find(message, "403") != nil or string.find(message, "publish") != nil) {
+            return false
+        }
+
+        if self.alone == nil {
+            let keys: [string: any] = [:]
+            self.alone = keys
+            warn("Studio has no access to data stores (File, Experience Settings, Security), so the front {self.name} starts fresh and is not kept")
+        }
+
+        true
+    }
+}
+
+fn copied(value: any) -> any {
+    let items = value as? [string: any] ?? return value
+    let out: [string: any] = [:]
+
+    for (key, item) in items {
+        out[key] = copied(item)
+    }
+
+    out
+}
+
+-- Runs lines that wait as the server closes, which Roblox waits for.
+fn at_close(last: block()) {
+    let plain: any = last
+    let call: fn() = plain
+    game.BindToClose(call)
+}

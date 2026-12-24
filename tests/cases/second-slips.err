@@ -1,0 +1,83 @@
+second-slips.rivet:2:1: error[no-member]: `Lighting` is a Roblox service, which needs no `use`: every file has it
+  2 | use Lighting
+    | ^^^^^^^^^^^^
+   help: take the line away, and write `Lighting` where it is used
+second-slips.rivet:20:9: error[syntax]: two names in a `for` go in `( )` in Rivet
+  20 |     for runner, i in runners {
+     |         ^^^^^^^^^
+    help: a list's items, each after its place: `for (i, runner) in runners.enumerate() {`; a map's keys and values: `for (runner, i) in runners {`
+second-slips.rivet:28:9: error[syntax]: cases that do the same go with `|` between them in Rivet
+  28 |         Hiding, Seeking => {
+     |         ^^^^^^^^^^^^^^^
+    help: `Hiding | Seeking => ...`
+second-slips.rivet:38:11: error[syntax]: `until` is a word of Rivet's own, so nothing else can be named it
+  38 |     Lying(until: Moment)
+     |           ^^^^^
+    help: choose another name
+second-slips.rivet:44:15: error[syntax]: `until` is a word of Rivet's own, so nothing else can be named it
+  44 |         Lying(until) => {
+     |               ^^^^^
+    help: choose another name
+second-slips.rivet:55:13: error[syntax]: `on` starts a line of its own, not a value among others
+  55 |             on Activated {
+     |             ^^
+    help: name what it hears first, `let button = TextButton(...)`, and on a line after that one `on button.Activated { ... }`
+second-slips.rivet:65:7: error[lifetime]: `until` goes before the block, not after it
+  65 |     } until lamp
+     |       ^^^^^
+    help: write `every(1) until lamp { ... }`, as `after(5) until arena { ... }` is written
+second-slips.rivet:69:17: error[lifetime]: `until` needs an Instance, which ends it when destroyed, or a `Lifetime`, and this is an event giving ()
+  69 |     spawn until life.ended {
+     |                 ^^^^^^^^^^
+    help: write `until life`
+second-slips.rivet:78:6: error[no-member]: a line that begins with `.` goes on with the line above it
+  78 |     .Hiding
+     |      ^^^^^^
+    help: write `Phase.Hiding`
+second-slips.rivet:82:22: error[no-member]: `Flag` has no case `all`
+  82 |     for flag in Flag.all {
+     |                      ^^^
+    help: `Flag.cases` is a list of every case
+second-slips.rivet:88:17: error[maybe-nil]: `!` is for a value that may be nil, and this Runner never is
+  88 |     let first = runners[1]!
+     |                 ^^^^^^^^^^
+    help: write `runners[1]`, with no `!`
+second-slips.rivet:89:15: error[maybe-nil]: `??` is for a value that may be nil, and this Runner never is
+  89 |     let one = runners[math.random(1, runners.len())] ?? return
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: a list's `[ ]` counts from 1 and stops past the end: ask first how many it holds, with `list.len()`
+second-slips.rivet:94:5: error[wrong-type]: `<` compares two numbers or two strings; these are number? and number?
+  94 |     a.best < b.best
+     |     ^^^^^^^^^^^^^^^
+    help: one that may be nil needs a number in its place first: `(a.best ?? 0) < (b.best ?? 0)`
+second-slips.rivet:98:11: error[wrong-type]: `match` goes over an enum, a Result, a number, a string or a bool, and this is Phase?
+  98 |     match asked {
+     |           ^^^^^
+    help: it may be nil: `if let asked = asked { match asked { ... } } else { ... }`
+second-slips.rivet:107:20: error[no-member]: whether an Instance is a `BasePart` is asked with `as?`, not `as`
+  107 |         let part = thing as BasePart
+      |                    ^^^^^^^^^^^^^^^^^
+     help: `let thing = thing as? BasePart ?? continue`
+second-slips.rivet:113:10: error[no-member]: string has no method `contains`
+  113 |     line.contains("on the ground")
+      |          ^^^^^^^^
+     help: `string.find(text, "word") != nil` asks whether a word is in it
+second-slips.rivet:119:13: error[await]: a function value can't wait: it may run where nothing can
+  119 |             await task.wait(1)
+      |             ^^^^^^^^^^^^^^^^^^
+     help: lines that run on their own go in `spawn { ... }`, which can wait; else write a named `fn`, or wait outside the `|...|`
+second-slips.rivet:130:9: error[no-member]: fn(Player) has no method `from`
+  130 |     buy.from(ana)
+      |         ^^^^
+     help: a function is called by its name alone, the player who asks first: `buy(ana)`
+second-slips.rivet:142:5: error[syntax]: a line that begins with `.` goes on with the line above it
+  142 |     .Hiding
+      |     ^
+     help: write the enum's name first, as in `Goal.Hiding`
+second-slips.rivet:146:11: error[no-name]: no type `Press`
+  146 |     jump: Press = .Space
+      |           ^^^^^
+second-slips.rivet:151:16: error[input]: no action is bound to `.E`
+  151 |     press(ana, .E)
+      |                ^^
+     help: a test presses what the game's `input struct`s name in `@keys(...)`; it can't use a `ProximityPrompt` or a `ClickDetector`, so it calls the function their `on` calls
