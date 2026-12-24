@@ -52,7 +52,7 @@ Two and a half men of theirs for each seat of ours hold the five places. They gi
 | 95 of 100 steps under | 3.3 ms |
 | The longest of 600 | 4.3 ms |
 
-A step has 16.7 ms. Sending to forty players isn't in it, since a test on Roblox has none. Off Roblox each player is sent 7 KB a second at the camp and 52 KB in a fight of 76 men.
+A step has 16.7 ms. Sending to forty players isn't in it, since a test on Roblox has none. Off Roblox each player is sent about 2 KB a second at the camp. In a fight of 76 men it was 52 KB while every change was sent whole, and it is not counted again yet.
 
 An evening can also be played in fast time ([fast.rivet](fast.rivet)): the same rules, walls and minds with dice for the bullets, ninety minutes in some fifteen seconds. The dice are set so that an attack and a defence come out as they do with real bullets.
 
@@ -104,7 +104,7 @@ A rifleman's ninety minutes, on average: 55 fighting, 22 waiting, 9 walking, 1 r
 | [arms.rivet](arms.rivet) | The gun of whoever has no player, without the springs only a screen shows |
 | [played.rivet](played.rivet), [cared.rivet](cared.rivet), [fights.rivet](fights.rivet) | The tests |
 
-The rest is the farm's, copied: the soldier and how he walks, the gun, the bullets, the view, the sounds. What both keep goes to the framework later: `wire`, `walk`, `hold`, `body`, `rounds`, `field`'s boxes, `sounds`.
+The rest is the farm's, copied: the soldier and how he walks, the gun, the bullets, the view, the sounds. What both keep goes to the framework later: `walk`, `hold`, `body`, `rounds`, `field`'s boxes, `sounds`.
 
 ## Whose work is in it
 

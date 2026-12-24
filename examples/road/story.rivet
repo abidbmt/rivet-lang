@@ -10,10 +10,6 @@ pub struct Able {
     shoot: number = 1
     aim: number = 1
     steers: bool = true
-
-    fn same(self, other: Able) -> bool {
-        self.drive == other.drive and self.shoot == other.shoot and self.aim == other.aim and self.steers == other.steers
-    }
 }
 
 -- How well a job is still done. A gun and its barrel are both needed, and of the rest the best part that has the job will

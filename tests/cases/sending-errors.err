@@ -1,0 +1,4 @@
+sending-errors.rivet:16:29: error[remote]: `Owned` can't be sent: `Bodied.body` is an Instance, which goes in no buffer
+  16 | let owned: Sending[Owned] = Sending()
+     |                             ^^^^^^^^^
+    help: send what it holds, or leave the field out with `@sent(never)`

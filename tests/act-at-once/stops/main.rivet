@@ -27,11 +27,11 @@ fn rules(step: fn(One, Now)) -> Act {
 
 -- One server and one screen with nothing between them, and three things of hers, for `steps` steps.
 fn play(player: Player, act: Act, steps: int = 60) -> [One] {
-    let server = host(act, |_, _| {})
+    let server = host(act)
     let screen = screen_of(act, player, |_| {})
     server.join(player)
-    server.show = |_, packet| screen.hear(packet)
-    server.beat = |_, _, tick, count, margin| screen.beat(tick, count, margin)
+    server.show = |_, data| screen.hear(data)
+    server.newest = |_, data| screen.hear_newest(data)
     screen.send = |text| server.hear(player, text)
     let all = [server.add(player), server.add(player), server.add(player)]
 
@@ -66,11 +66,11 @@ test("`careful` stops a step on a player's side that changes another's thing") {
         }
     })
 
-    let server = host(act, |_, _| {})
+    let server = host(act)
     let screen = screen_of(act, ana, |_| {})
     server.join(ana)
-    server.show = |_, packet| screen.hear(packet)
-    server.beat = |_, _, tick, count, margin| screen.beat(tick, count, margin)
+    server.show = |_, data| screen.hear(data)
+    server.newest = |_, data| screen.hear_newest(data)
     server.add(ana)
     server.add(ben)
 
@@ -105,11 +105,11 @@ test("an error in a player's own step doesn't stop their screen") {
         one.near.x += 1
     })
 
-    let server = host(act, |_, _| {})
+    let server = host(act)
     let screen = screen_of(act, ana, |_| {})
     server.join(ana)
-    server.show = |_, packet| screen.hear(packet)
-    server.beat = |_, _, tick, count, margin| screen.beat(tick, count, margin)
+    server.show = |_, data| screen.hear(data)
+    server.newest = |_, data| screen.hear_newest(data)
     server.add(ana)
     server.add(ana)
     server.add()
@@ -126,11 +126,11 @@ test("an error in a player's own step doesn't stop their screen") {
 test("an error in the game's own sound ends that sound alone") {
     let ana = await join("Ana")
     let act = rules(|_, _| {})
-    let server = host(act, |_, _| {})
+    let server = host(act)
     let screen = screen_of(act, ana, |_| error("no such sound"))
     server.join(ana)
-    server.show = |_, packet| screen.hear(packet)
-    server.beat = |_, _, tick, count, margin| screen.beat(tick, count, margin)
+    server.show = |_, data| screen.hear(data)
+    server.newest = |_, data| screen.hear_newest(data)
     let hers = server.add(ana)
     let gone = server.add(ana)
 

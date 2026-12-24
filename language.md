@@ -1357,7 +1357,7 @@ client {
 }
 ```
 
-`@sent(nearest: 1 / 256)` before a field says how fine it is sent: to the nearest 256th. The side that sends keeps its own value as it is; only the copy on the other side is rounded. A number then takes one to four bytes, by how large it is, instead of eight, so a small number that is sent often costs little. It goes before a `number`, a `Vector3`, a `Vector2` or a `CFrame`, and before a list, a map or an optional of them. A CFrame says how fine its turn is too, within so many radians: `turn: 1 / 1000`; without it the turn goes whole. How fine is a number written out, or a `let` of the file that is. An int needs no word: it is sent whole, in the fewest bytes. `@sent(never)` leaves a field out: the other side has its default, written out, whatever the sender's holds. Both words hold in every remote and `synced var` that carries the struct. What a server remote gives back isn't packed, so it goes with every number whole, and it can't hold a field that is never sent.
+`@sent(nearest: 1 / 256)` before a field says how fine it is sent: to the nearest 256th. The side that sends keeps its own value as it is; only the copy on the other side is rounded. A number then takes one to four bytes, by how large it is, instead of eight, so a small number that is sent often costs little. It goes before a `number`, a `Vector3`, a `Vector2` or a `CFrame`, and before a list, a map or an optional of them. A CFrame says how fine its turn is too, within so many radians: `turn: 1 / 1000`; without it the turn goes whole. How fine is a number written out, or a `let` of the file that is. An int needs no word: it is sent whole, in the fewest bytes. `@sent(never)` leaves a field out: the other side has its default, written out, whatever the sender's holds. Both words hold in every remote and `synced var` that carries the struct, and in all that [`rivet.act`](framework/act.md#what-is-sent) sends, where a player's own machine keeps what its steps made of a field that is never sent. What a server remote gives back isn't packed, so it goes with every number whole, and it can't hold a field that is never sent.
 
 ```rivet
 let FINE = 1 / 256
@@ -2555,6 +2555,31 @@ A function given to such a field, and each function it calls by name, changes on
 A `for` over a map or a set comes in no set order, so there it may do what is the same in any order: change each item by itself, add up, keep the most or the least, fill a list that is sorted after. It is an error when the order matters: the last one stays, the first one is taken, or what one item left is read for the next.
 
 The rule doesn't look into a function value that comes from outside, a trait's method or a Luau package.
+
+A library that sends its own messages holds a `Sending[T]` for each type it sends. Rivet writes its functions by the type's fields and what `@sent` says of them. `write` puts a value into a buffer as what differs in it from another that both sides hold, or whole where they hold none; `read` turns the bytes back into the value; `agrees` says whether a value worked out here may be the one that was told. In a struct whose field is a `Sending`, the field is left out where the struct is made: Rivet fills it in. `rivet.act` sends all it sends with it, so a game never writes one.
+
+```rivet
+use rivet.sending.{Sending}
+
+struct Kite {
+    @sent(nearest: 1 / 64)
+    at: Vector3 = Vector3(0, 0, 0)
+
+    colour: string = "red"
+}
+
+let kites: Sending[Kite] = Sending()
+
+-- `held` is the kite as the other side has it.
+fn packed(kite: Kite, held: Kite?) -> buffer {
+    kites.taken(kites.write(0, kite, held))
+}
+
+fn unpacked(data: buffer, held: Kite?) -> Kite {
+    let (kite, _) = kites.read(data, 0, held)
+    kite
+}
+```
 
 ### Studio plugins
 

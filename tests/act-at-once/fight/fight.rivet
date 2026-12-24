@@ -1,4 +1,4 @@
-use rivet.act.{Rules, Thing, Step, Since, Press, Packet, host, screen_of}
+use rivet.act.{Rules, Thing, Step, Since, Press, host, screen_of}
 use world.{place_of, place_seen, pose, play, WALK, REACH}
 
 pub struct Move {
@@ -356,11 +356,7 @@ pub client let screen = screen_of(rules(place_seen), Players.LocalPlayer!, |soun
     }
 })
 
-client remote fn show(packet: Packet[Near, Own, Sound]) {
-    screen.hear(packet)
-}
-
-pub let arena = host(rules(place_of), |player, packet| show(player, packet))
+pub let arena = host(rules(place_of))
 
 arena.run()
 
