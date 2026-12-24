@@ -23,6 +23,36 @@ return function(S, letters)
 		others[tonumber(at) :: number] = tonumber(wide) :: number
 	end
 
+	-- The signs no font of Roblox's has, which it shows as an empty box.
+	local gone: { { number } } = {}
+
+	for from, to in string.gmatch(letters.lacks, "(%d+)-(%d+)") do
+		table.insert(gone, { tonumber(from) :: number, tonumber(to) :: number })
+	end
+
+	local function lacks(code: number): boolean
+		if code >= 0x2000 then
+			for _, range in gone do
+				if code >= range[1] and code <= range[2] then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	-- Adds the signs of a text that Roblox can't show, each once.
+	local function lacking(text: string, out: { string })
+		if utf8.len(text) ~= nil then
+			for _, code in utf8.codes(text) do
+				local sign = utf8.char(code)
+				if lacks(code) and not table.find(out, sign) then
+					table.insert(out, sign)
+				end
+			end
+		end
+	end
+
 	local function font_of(name: string): { number }
 		local font = fonts[name]
 		if font == nil then
@@ -37,7 +67,7 @@ return function(S, letters)
 
 	-- Roblox gives each letter whole pixels, rounded up.
 	local function letter_wide(font: { number }, code: number, size: number): number
-		local share = if code >= 32 and code <= 126 then font[code - 31] else (others[code] or if code > 0x2E80 then 10000 else 5600)
+		local share = if code >= 32 and code <= 126 then font[code - 31] else (others[code] or if lacks(code) then 4750 elseif code > 0x2E80 then 10000 else 5600)
 		return math.ceil(share * size / 10000 - 0.03)
 	end
 
@@ -270,6 +300,13 @@ return function(S, letters)
 				text = x.PlaceholderText
 			end
 			local runs = runs_of(text, x.RichText)
+			local boxes = {}
+			for _, run in runs do
+				lacking(run.text, boxes)
+				for _, sign in boxes do
+					run.text = string.gsub(run.text, sign, "□")
+				end
+			end
 			if more_words > 0 then
 				for _, run in runs do
 					run.text = longer(run.text, more_words)
@@ -297,7 +334,7 @@ return function(S, letters)
 				if best_lines == nil then
 					best_lines, best_wide = broken(runs, font, best, w)
 				end
-				return { size = best, lines = best_lines, wide = best_wide, high = high_of(best_lines, best), font = font, step = best * line_high }
+				return { size = best, lines = best_lines, wide = best_wide, high = high_of(best_lines, best), font = font, step = best * line_high, boxes = boxes }
 			end
 			local size = math.max(1, math.floor(math.clamp(x.TextSize + more_text, least, math.max(least, most)) * scale + 0.01))
 			local lines, wide = broken(runs, font, size, if x.TextWrapped and w < math.huge then w else nil)
@@ -311,7 +348,7 @@ return function(S, letters)
 					high = high_of(lines, size)
 				end
 			end
-			return { size = size, lines = lines, wide = wide, high = high, font = font, step = size * line_high, left_out = left_out }
+			return { size = size, lines = lines, wide = wide, high = high, font = font, step = size * line_high, left_out = left_out, boxes = boxes }
 		end
 
 		local content_of, size_of

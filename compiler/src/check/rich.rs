@@ -717,7 +717,12 @@ impl Checker<'_> {
                 "a `{{value}}` in a string is never nil, and this is {}",
                 self.name_of(ty)
             );
-            if let Some((_, help)) = self.nil_note(v, Some(e), None, false) {
+            if let Some((_, mut help)) = self.nil_note(v, Some(e), None, false) {
+                // In a test `!` would stop it just when there is nothing to
+                // show, which is often what the line looks for.
+                if matches!(self.leave_here(), Leave::Stop) {
+                    help = format!("`print({})` by itself shows it, nil too", self.text_of(e));
+                }
                 self.diags.push(Diagnostic::new(at, msg).help(help));
             }
         } else if ty == MOMENT {

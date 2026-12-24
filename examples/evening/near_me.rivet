@@ -27,7 +27,7 @@ client fn someone(me: Soldier) -> Soldier? {
             _ => false
         }
 
-        let far = (man.near.at - me.near.at).Magnitude + if lies { 0 } else { METRE }
+        let far = (man.near.body.at - me.near.body.at).Magnitude + if lies { 0 } else { METRE }
 
         if (lies or man.near.hurt) and far < least {
             least = far
@@ -40,7 +40,7 @@ client fn someone(me: Soldier) -> Soldier? {
 
 -- Whether the truck stands with this place of it, in metres, in reach.
 client fn at_truck(me: Soldier, x: number, z: number, near: number) -> bool {
-    truck_stands() and ((truck_now() * CFrame(x * METRE, 0, z * METRE)).Position - me.near.at).Magnitude < near * METRE
+    truck_stands() and ((truck_now() * CFrame(x * METRE, 0, z * METRE)).Position - me.near.body.at).Magnitude < near * METRE
 }
 
 client fn at_tail(me: Soldier) -> bool {
@@ -77,7 +77,7 @@ pub client fn look_near() {
             hint = if truck_stands() { "{hand_key()}  get off" } else { "" }
             return
         }
-        Walking => {}
+        Up if me.near.body.climb == nil => {}
         _ => return
     }
 

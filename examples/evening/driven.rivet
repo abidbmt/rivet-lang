@@ -70,7 +70,7 @@ test("a player drives it, gets off, and it stands where they left it") {
     await task.wait(2)
     let man = who_is(ana)!
     let from = evening.truck.place(evening.clock).Position
-    arena.at.thing(man.id)!.near.at = evening.truck.door(evening.clock)
+    arena.at.thing(man.id)!.near.body.at = evening.truck.door(evening.clock)
     await task.wait(0.5)
     expect(take_wheel(evening, man))
     expect(evening.truck.seats[WHEEL] == man.id)

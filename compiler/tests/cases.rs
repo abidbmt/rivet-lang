@@ -32,7 +32,8 @@
 //! - `x.warn`: the warnings it gives, where it gives any. An example gives
 //!   none.
 //!
-//! Every level must print the same: hard limit 1 in plan.md.
+//! Every level must print the same, and -O1 the same in native code: hard
+//! limit 1 in plan.md.
 //!
 //! The cases run on every core. The tests in `LONG` run only with
 //! RIVET_LONG=1, as main's checks do, or with their game's folder in it.
@@ -307,6 +308,8 @@ struct Outcome {
     /// What it printed, or `None` for a program that runs only on Roblox,
     /// which is only compiled.
     printed: Option<String>,
+    /// What it printed at -O1 in native code, as Roblox's servers run it.
+    native: Option<String>,
     luau: String,
     /// The client's module, for a program with a client part. It is only
     /// compiled.
@@ -371,6 +374,7 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
         compiles(&script, &luau.text, "Luau")?;
         return Ok(Outcome {
             printed: None,
+            native: None,
             luau: luau.text,
             client,
             warnings,
@@ -397,22 +401,20 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
         compiles(&script, &luau.text, "Luau")?;
         script
     };
-    let run = Command::new(luau_binary())
-        .args(stand_in.then_some("-O2"))
-        .arg(&script)
-        .output()
-        .unwrap();
     let chunk = script.to_string_lossy();
-    let mut printed = luau
-        .map
-        .translate(&String::from_utf8_lossy(&run.stdout), &chunk);
-    printed.push_str(
-        &luau
-            .map
-            .translate(&String::from_utf8_lossy(&run.stderr), &chunk),
-    );
+    let run = |native: Option<&str>| {
+        let ran = Command::new(luau_binary())
+            .args(stand_in.then_some("-O2"))
+            .args(native)
+            .arg(&script)
+            .output()
+            .unwrap();
+        let said = |out: &[u8]| luau.map.translate(&String::from_utf8_lossy(out), &chunk);
+        said(&ran.stdout) + &said(&ran.stderr)
+    };
     Ok(Outcome {
-        printed: Some(printed),
+        printed: Some(run(None)),
+        native: (level == Level::O1).then(|| run(Some("--codegen"))),
         luau: luau.text,
         client,
         warnings,
@@ -621,6 +623,7 @@ fn cases_print_what_they_should_at_every_level() {
                 )),
                 Ok(Outcome {
                     printed,
+                    native,
                     luau,
                     client,
                     warnings,
@@ -667,6 +670,12 @@ fn cases_print_what_they_should_at_every_level() {
                         failures,
                         &format!("output at {}", level.name()),
                     );
+                    if native.as_ref().is_some_and(|n| n != printed) {
+                        failures.push(format!(
+                            "{}: prints differently in native code (hard limit 1)",
+                            path.display()
+                        ));
+                    }
                     match &first {
                         None => first = Some(printed.clone()),
                         Some(f) if f != printed => failures.push(format!(

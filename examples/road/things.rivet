@@ -1,6 +1,7 @@
 use rivet.car.{CarMotion}
 use rivet.act.{Nothing, Press, Step, Thing, ThingKind}
 use fleet.{Model}
+use rivet.walk.{Walker}
 use story.{Able}
 
 -- What there is on the road, on the server and on every screen. Places are in metres, and turns in radians, to the left.
@@ -52,20 +53,9 @@ pub fn same_seat(a: Seat?, b: Seat?) -> bool {
 }
 
 pub struct Man {
-    -- His feet: in the valley, or in the space of the vehicle he is in, from the middle of its weight.
-    @sent(nearest: 1 / 400)
-    at: Vector3 = Vector3.zero
-
-    @sent(nearest: 1 / 80)
-    speed: Vector3 = Vector3.zero
-
-    -- Where he looks, from north or from the vehicle's front. The gunner's turret and gun are where he looks.
-    @sent(nearest: 1 / 4000)
-    turn: number = 0
-
-    @sent(nearest: 1 / 4000)
-    lift: number = 0
-
+    -- In the valley, or in the space of the vehicle he is in: from the middle of its weight, and turned from its front.
+    -- The gunner's turret and gun are where he looks.
+    body: Walker = Walker()
     seat: Seat? = nil
 
     -- The gun he sits at.

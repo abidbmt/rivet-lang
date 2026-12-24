@@ -71,7 +71,7 @@ fn others(mover: Mover, car: Car, at: Now) -> [CarOther] {
 fn place(mover: Mover) -> CFrame {
     match mover.near.what {
         Car(car) => studs(car.motion.at)
-        Man(man) => CFrame(man.at * METRE) * CFrame.Angles(0, man.turn, 0) * CFrame.Angles(if man.seat == nil { 0 } else { man.lift }, 0, 0)
+        Man(man) => CFrame(man.body.at * METRE) * CFrame.Angles(0, man.body.yaw, 0) * CFrame.Angles(if man.seat == nil { 0 } else { man.body.pitch }, 0, 0)
     }
 }
 

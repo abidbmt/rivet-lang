@@ -1,6 +1,7 @@
 use farm.{farm, roof}
-use field.{Field, Hole, LONG, Stuff, WIDE, door, window}
+use field.{Field, Flat, LONG, Stuff, WIDE, strip}
 use numbers.{METRE}
+use rivet.boxes.{Boxes, Hole, door, window}
 
 -- The valley: the camp in the west and five places along one road, about 280 metres from one to the next.
 
@@ -109,23 +110,26 @@ pub fn words_for(at: Vector3) -> string {
     "{math.round(far / 10) * 10} metres {way} of {place.word()}"
 }
 
-pub fn valley() -> Field {
-    let field = Field()
+-- The road, and the stream that comes down from the north, under the bridge at the ford.
+pub fn flats() -> [Flat] {
+    let road = road()
 
-    field.road = road()
+    let made = [
+        strip(-440, -300, -404, -170, 9, .Water),
+        strip(-404, -170, -400, -20, 9, .Water),
+        strip(-400, -20, -430, 130, 9, .Water),
+        strip(-430, 130, -420, 300, 9, .Water),
+    ]
 
-    for i in 2..field.road.len() {
-        let from = field.road[i - 1]
-        let to = field.road[i]
-        field.strip(from.X, from.Z, to.X, to.Z, 5, .Road)
+    for i in 2..road.len() {
+        made.push(strip(road[i - 1].X, road[i - 1].Z, road[i].X, road[i].Z, 5, .Road))
     }
 
-    -- The stream comes down from the north, under the bridge at the ford.
-    field.strip(-440, -300, -404, -170, 9, .Water)
-    field.strip(-404, -170, -400, -20, 9, .Water)
-    field.strip(-400, -20, -430, 130, 9, .Water)
-    field.strip(-430, 130, -420, 300, 9, .Water)
+    made
+}
 
+pub fn valley() -> Field {
+    let field: Field = Boxes(ground: .Ground, stops: |stuff| stuff.stops())
     at(field, .Camp)
     camp(field)
     at(field, .Ford)
@@ -326,6 +330,7 @@ fn from_road(road: [Vector3], x: number, z: number) -> number {
 -- Between the places: hedges and low walls that cut the open ground into fields, and woods to come through unseen.
 fn country(field: Field) {
     let luck = Random.new(1944)
+    let way = road()
 
     let empty = |x: number, z: number, room: number| {
         let here = Vector3(x, 0, z) * METRE
@@ -342,7 +347,7 @@ fn country(field: Field) {
             let stone = luck.NextNumber() < 0.4
             let half = long / 2
 
-            if not empty(x, z, 28) or from_road(field.road, x, z) < if along { 9 } else { half + 5 } {
+            if not empty(x, z, 28) or from_road(way, x, z) < if along { 9 } else { half + 5 } {
                 continue
             }
 
@@ -377,7 +382,7 @@ fn country(field: Field) {
             let tree_x = x + math.cos(angle) * far
             let tree_z = z + math.sin(angle) * far
 
-            if from_road(field.road, tree_x, tree_z) > 6 and empty(tree_x, tree_z, 10) {
+            if from_road(way, tree_x, tree_z) > 6 and empty(tree_x, tree_z, 10) {
                 tree(field, tree_x, tree_z)
 
                 if luck.NextNumber() < 0.5 {

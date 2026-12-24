@@ -238,19 +238,22 @@ fn slow_near(all: [Vector3], at: Vector3, reach: number) -> [int] {
 test("who is near is who looking at everybody finds") {
     let dice = Random.new(6)
 
-    for _ in 1..GROUNDS {
+    for ground in 1..GROUNDS {
         let crowd: Crowd[int] = Crowd(cell: dice.NextNumber(2, 30))
         let all: [Vector3] = []
 
+        -- Some stand so far apart that the crowd's grid has started again between them.
+        let wide = [80, 600, 3000][ground % 3 + 1]
+
         for i in 1..200 {
-            let at = Vector3(dice.NextNumber(-80, 80), dice.NextNumber(0, 10), dice.NextNumber(-80, 80))
+            let at = Vector3(dice.NextNumber(-wide, wide), dice.NextNumber(0, 10), dice.NextNumber(-wide, wide))
             all.push(at)
             crowd.put(i, at)
         }
 
         for _ in 1..20 {
-            let at = Vector3(dice.NextNumber(-90, 90), 0, dice.NextNumber(-90, 90))
-            let reach = dice.NextNumber(0, 60)
+            let at = Vector3(dice.NextNumber(-wide, wide), 0, dice.NextNumber(-wide, wide)) * 1.1
+            let reach = dice.NextNumber(0, wide * 0.75)
             let slow = slow_near(all, at, reach)
             let quick = crowd.within(at, reach)
             quick.sort(|a, b| a < b)
@@ -274,7 +277,13 @@ test("every two who may touch are found once, however few of them move") {
         let moves: [bool] = []
 
         for i in 1..150 {
-            let at = Vector3(dice.NextNumber(-30, 30), 0, dice.NextNumber(-30, 30))
+            var at = Vector3(dice.NextNumber(-30, 30), 0, dice.NextNumber(-30, 30))
+
+            -- Half of them the crowd's whole grid away, on the same squares as the others.
+            if ground % 3 == 0 and i % 2 == 0 {
+                at += Vector3(0, 0, 128 * crowd.cell)
+            }
+
             let size = if dice.NextNumber() < 0.1 { dice.NextNumber(3, 8) } else { dice.NextNumber(0.5, 2) }
             all.push(at)
             sizes.push(size)
