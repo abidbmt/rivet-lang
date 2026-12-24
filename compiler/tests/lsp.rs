@@ -1026,6 +1026,34 @@ fn an_enums_cases_are_offered_and_shown() {
 }
 
 #[test]
+fn completion_leaves_out_what_only_another_file_may_name() {
+    let dir = std::env::temp_dir().join(format!("rivet-lsp-private-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let tank = "pub struct Tank {\n    @private\n    litres: int = 0\n\n    name: string = \"\"\n\n    fn fill(self) {\n        self.\n    }\n}\n";
+    std::fs::write(dir.join("tank.rivet"), tank).unwrap();
+    let main = "use tank.{Tank}\n\nlet tank = Tank(name: \"red\")\ntank.\n";
+    std::fs::write(dir.join("main.rivet"), main).unwrap();
+    let mut e = Editor::start(dir);
+    e.open("tank.rivet");
+    e.open("main.rivet");
+    let mut at = |file: &str, line: u32, col: u32| {
+        labels(&e.request("textDocument/completion", &e.at(file, line, col)))
+    };
+
+    // After the `.`, and among the values it is made with.
+    for got in [at("main.rivet", 3, 5), at("main.rivet", 2, 16)] {
+        assert!(got.iter().any(|l| l == "name"), "{got:?}");
+        assert!(!got.iter().any(|l| l == "litres"), "{got:?}");
+    }
+
+    // Its own file has it.
+    let got = at("tank.rivet", 7, 13);
+    assert!(got.iter().any(|l| l == "litres"), "{got:?}");
+    e.close();
+}
+
+#[test]
 fn hover_shows_what_a_name_is() {
     let mut e = Editor::on("tests/editor/game", "hover");
     e.open("rules.rivet");

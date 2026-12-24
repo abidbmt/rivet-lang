@@ -1,0 +1,53 @@
+-- How far something has gone. What it counts with is its own.
+pub struct Meter {
+    @private
+    gone: number = 0
+
+    @private
+    heard: (fn(number))? = nil
+
+    name: string = "way"
+
+    fn go(self, far: number) {
+        self.gone += math.max(far, 0)
+
+        if let heard = self.heard {
+            heard(self.gone)
+        }
+    }
+
+    fn total(self) -> number {
+        self.gone
+    }
+}
+
+-- Only this file makes one: its key has no default.
+pub struct Lock {
+    @private
+    key: int
+
+    fn opens(self, key: int) -> bool {
+        self.key == key
+    }
+}
+
+pub fn lock(key: int) -> Lock {
+    Lock(key: key)
+}
+
+pub fn meter(from: number) -> Meter {
+    let Meter(gone, name) = Meter(gone: from)
+    Meter(gone: gone, name: name)
+}
+
+pub entity struct Mote {
+    at: number
+
+    @private
+    speed: number = 1
+}
+
+pub struct Plain {
+    @private(2)
+    left: int = 0
+}

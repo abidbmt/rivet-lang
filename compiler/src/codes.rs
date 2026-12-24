@@ -50,6 +50,7 @@ pub const CODES: &[(&str, &str)] = &[
         "again",
         "a function that runs again, which keeps or reads what doesn't go back",
     ),
+    ("private", "a field only its own file reads and sets"),
     ("remote", "what a remote sends and takes"),
     ("synced", "a synced var changed where it can't be"),
     ("save", "what a saved struct can keep"),
@@ -93,6 +94,13 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`*` can go back and run this again, and *",
             "`@again` goes before a field *",
             "`@once` goes before a bool",
+        ],
+    ),
+    (
+        "private",
+        &[
+            "`*` of `*` is private: only *",
+            "`*` is made in `*` alone: *",
         ],
     ),
     (

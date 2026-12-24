@@ -98,6 +98,14 @@ pub fn package_of(name: &str) -> Option<&str> {
     Some(rest.split('/').next().unwrap_or(rest))
 }
 
+/// Whether two files, by their paths in the game, share what is `@private`:
+/// a file and itself, two of the framework, two of one package.
+pub fn together(a: &str, b: &str) -> bool {
+    a == b
+        || crate::framework::owns(a) && crate::framework::owns(b)
+        || package_of(a).is_some() && package_of(a) == package_of(b)
+}
+
 /// A file's name after `use`, by its path in the game.
 pub fn module_of(name: &str) -> String {
     let plain = name.trim_end_matches(".rivet");
