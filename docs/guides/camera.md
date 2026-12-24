@@ -82,7 +82,7 @@ That is all of it. Nobody pushes a view or takes it away again, so none is ever 
 - **From one to the next it glides.** `comes` is about how many seconds that takes. A new view takes over from where the picture is now, also in the middle of another glide.
 - **The hand always wins.** What the mouse turns is seen in the same frame, on the way too.
 - **It is never in a wall.** It draws in before a wall is in the way, and goes back out slowly. A post that passes between doesn't move it.
-- **Too far to glide**, over 40 studs, or behind a wall, the picture goes dark for a third of a second instead.
+- **Too far to glide**, over 40 studs, behind a wall, or into and out of a view with `inside: true`, as a seat in a car, the picture goes dark for a third of a second instead.
 
 `views.explain()` shows, in Studio and never to a player, which rule has the picture, what it asks for and what it gets:
 
@@ -108,7 +108,7 @@ client remote fn sit_in(seat: Model?) {
 
 client fn from_seat(_: number) -> View? {
     let at = (car ?? return nil).GetPivot()
-    View(from: (at * CFrame(-1.5, 2, 0)).Position, way: gaze.frame(), rides: at.Rotation)
+    View(from: (at * CFrame(-1.5, 2, 0)).Position, way: gaze.frame(), rides: at.Rotation, inside: true)
 }
 
 client fn from_behind(_: number) -> View? {
@@ -117,7 +117,7 @@ client fn from_behind(_: number) -> View? {
 }
 ```
 
-`level(at)` is the way the car points, without how it leans.
+`level(at)` is the way the car points, without how it leans. With `inside: true` the picture doesn't fly through the car's sides when one gets in or out: it goes dark for a blink.
 
 ## 5. From above
 

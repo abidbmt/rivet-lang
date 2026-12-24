@@ -33,10 +33,15 @@ pub struct View {
 
     -- Walls don't matter to it, as from high above.
     through: bool = false
+
+    -- It is inside something, as in a car: the picture goes dark for a blink on its way in or out, and doesn't fly through
+    -- the sides.
+    inside: bool = false
 }
 
 let OFF = 0.9            -- studs the camera keeps from a wall
 let HIDES = 40           -- studs: farther away than this the picture goes dark for a blink, and doesn't fly
+let STEP = 1.5           -- studs: so far one leans inside a car without going through its sides
 let DARKENS = 0.08
 let CLEARS = 0.28
 
@@ -273,6 +278,10 @@ pub struct Views {
     zoom: number = 0
     comes: number = 0
     before: string = ""
+    was_inside: bool = false
+
+    -- How fast the picture moves.
+    goes: Vector3 = Vector3.zero
 
     view: View? = nil
     side: Arm = Arm(spread: 2)
@@ -413,12 +422,19 @@ pub struct Views {
         }
 
         self.clear(dt)
+        let was = self.shown
 
         if self.darkens {
+            -- Until it is dark the picture goes on as it went, or a car drives out from around it.
+            self.shown = (was ?? self.at) + self.goes * dt
             return
         }
 
         self.glide(view, dt)
+
+        if not other and dt > 0 {
+            self.goes = ((self.shown ?? self.at).Position - (was ?? self.at).Position) / dt
+        }
     }
 
     -- Where the camera of a view stands now.
@@ -501,6 +517,8 @@ pub struct Views {
 
     -- From what is shown now to another view.
     fn leave(self, view: View) {
+        let shut = view.inside or self.was_inside
+        self.was_inside = view.inside
         let shown = self.shown ?? return
         self.left = Spring()
 
@@ -511,7 +529,7 @@ pub struct Views {
         self.place = shown.Position - self.at.Position
         let far = self.place.Magnitude
 
-        if far > HIDES or not view.through and self.free_way(view.from, shown.Position) < 0.999 {
+        if far > HIDES or shut and far > STEP or not view.through and self.free_way(view.from, shown.Position) < 0.999 {
             self.darkens = true
             return
         }
@@ -599,7 +617,7 @@ pub struct Views {
         }
 
         if self.dark > 0 {
-            lines.push("dark: {self.before} was too far away, or behind a wall")
+            lines.push("dark: {self.before} was too far away, behind a wall, or in or out of something")
         } else if self.left.at.X > 0 {
             lines.push("from {self.before}: {math.round(self.left.at.X * 100)}% of the way to go")
         }
