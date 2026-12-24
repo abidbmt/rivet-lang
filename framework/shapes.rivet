@@ -1,0 +1,150 @@
+-- What a bullet meets of a soldier: a head, a chest and legs, the same body as the one that is drawn, however they stand,
+-- lie, sit or hang. How to use it: docs/guides/soldier.md.
+--
+--     use rivet.boxes.{Boxes}
+--     use rivet.person.{Person, Stance}
+--     use rivet.rifle.{Handling}
+--     use rivet.shapes.{shapes}
+--
+--     let ground = Boxes(ground: "grass", stops: |_| true)
+--     let stance = Stance(feet: Vector3.zero, near: Person(), how: Handling())
+--
+--     for limb in shapes(stance, ground) {
+--         print("the {limb.part.called()} is at {limb.at.Position}")
+--     }
+
+use rivet.metre.{METRE}
+use rivet.bullet.{Limb}
+use rivet.spring.{eased}
+use rivet.person.{Stance, flat_speed}
+use rivet.feet.{Feet, HIPS, down_for, hips_go, standing, way_of}
+use rivet.fall.{resting}
+use rivet.figure.{Goals, follow, hung, lower, smooth, under, upper}
+use rivet.walk.{Ground}
+use rivet.skeleton.{BELLY_AT, CHEST_AT, SHIN, THIGH, THIGH_AT, bent, limb, mirrored}
+
+-- What a bullet meets: the same body as the one drawn. The head and the chest come from the same lines as the
+-- picture's. The legs are where a walk has them; a screen's own feet may be a little ahead or behind.
+
+pub enum Part {
+    Head
+    Body
+    Leg
+
+    fn called(self) -> string {
+        match self {
+            Head => "head"
+            Body => "chest"
+            Leg => "leg"
+        }
+    }
+}
+
+fn block(part: Part, from: Vector3, to: Vector3, right: Vector3, wide: number, deep: number, more: number) -> Limb[Part] {
+    let long = (to - from).Magnitude + more * METRE
+    Limb(part: part, at: limb((from + to) / 2, from - to, right), size: Vector3(wide * METRE, long, deep * METRE))
+}
+
+pub fn shapes[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
+    match body.near.posture {
+        Stands | Sits => upright(body)
+        Lies(way, _) => {
+            -- Until they are nearly down a bullet meets them as they stood.
+            if body.near.since.age() < 0.45 { upright(body) } else { lying(body, ground, way) }
+        }
+        Slung => slung(body)
+    }
+}
+
+-- The same for a bullet, which none of the dead stops.
+pub fn limbs_met[G: Ground](body: Stance, ground: G) -> [Limb[Part]]? {
+    match body.near.posture {
+        Lies(_, lives) if not lives => nil
+        _ => shapes(body, ground)
+    }
+}
+
+fn lying[G: Ground](body: Stance, ground: G, way: Vector3) -> [Limb[Part]] {
+    let at = resting(ground, body.feet, way, body.near.body.yaw, body.near.body.crouch > 0.6)
+    let hips = (at[1] + at[2]) / 2
+    let chest = (at[3] + at[4]) / 2
+    let right = at[4] - at[3]
+    let middle = (hips + chest) / 2
+
+    [
+        block(.Head, at[5] + (at[5] - chest).Unit * 0.35, at[5] - (at[5] - chest).Unit * 0.35, right, 0.18, 0.23, 0),
+        block(.Body, chest, middle, right, 0.42, 0.27, 0.04),
+        block(.Body, middle, hips, right, 0.36, 0.25, 0.1),
+        block(.Leg, at[1], at[10], right, 0.17, 0.17, 0),
+        block(.Leg, at[10], at[12], right, 0.13, 0.13, 0.12),
+        block(.Leg, at[2], at[11], right, 0.17, 0.17, 0),
+        block(.Leg, at[11], at[13], right, 0.13, 0.13, 0.12),
+    ]
+}
+
+fn slung(body: Stance) -> [Limb[Part]] {
+    let joints = hung(body.feet, body.near.body.yaw).joints
+    let at = |i: int| joints[i].Position
+    let right = joints[1].RightVector
+
+    [
+        Limb(part: Part.Head, at: joints[5] * CFrame(0, 0.37, -0.05), size: Vector3(0.18, 0.26, 0.23) * METRE),
+        block(.Body, at(4), at(3), joints[3].RightVector, 0.42, 0.27, 0.02),
+        block(.Body, at(3), at(1), right, 0.36, 0.25, 0.1),
+        block(.Leg, at(14), at(15), right, 0.17, 0.17, 0),
+        block(.Leg, at(15), at(16), right, 0.13, 0.13, 0.12),
+        block(.Leg, at(18), at(19), right, 0.17, 0.17, 0),
+        block(.Leg, at(19), at(20), right, 0.13, 0.13, 0.12),
+    ]
+}
+
+fn upright(body: Stance) -> [Limb[Part]] {
+    let near = body.near
+    let down = eased(near.body.crouch)
+    let flat = Vector3(near.body.velocity.X, 0, near.body.velocity.Z)
+    let speed = flat_speed(near)
+    let goals = Goals(creeps: smooth(0.1, 0.6, speed / body.how.walking.walk_speed))
+    let way = way_of(near.body)
+    let yaw = near.body.yaw + if speed > 0.3 { hips_go(way, math.abs(way) > 1.95) } else { HIPS }
+
+    upper(body, goals, if near.arms.low { 1 } else { 0 }, if near.arms.aims { 1 } else { 0 })
+    follow(goals, yaw - near.body.yaw)
+    lower(body, goals, Feet(hips: yaw))
+    let (neck, chest) = under(goals)
+    let hips_turn = goals.hips.Rotation
+    let belly_turn = hips_turn.Lerp(chest.Rotation, 0.5)
+    let belly = chest.Position - belly_turn * CHEST_AT
+    let hips = hips_turn + (belly - hips_turn * BELLY_AT)
+    let head = goals.head
+
+    let made = [
+        Limb(part: Part.Head, at: head * CFrame(0, 0.37, -0.05), size: Vector3(0.18, 0.26, 0.23) * METRE),
+        block(.Body, neck.Position, chest.Position, chest.RightVector, 0.42, 0.27, 0.02),
+        block(.Body, chest.Position, hips.Position, hips.RightVector, 0.36, 0.25, 0.1),
+    ]
+
+    let turn = CFrame.Angles(0, yaw, 0)
+
+    for side in [-1, 1] {
+        let hip = hips * mirrored(THIGH_AT, side)
+        let (stand, _) = standing(side, down)
+        var ankle = body.feet + turn * stand + Vector3(0, if side > 0 { 0.4 + 0.25 * down } else { 0.4 }, 0)
+
+        if speed > 0.3 {
+            let phase = (near.body.stride + if side < 0 { 0 } else { 0.5 }) % 1
+            let share = down_for(speed, near.body.aside())
+            let long = share * body.how.walking.pace(near.body) * METRE
+            let swings = phase > share
+            let t = if swings { (phase - share) / (1 - share) } else { phase / share }
+            let ahead = if swings { math.lerp(-0.55, 0.45, eased(t)) } else { 0.45 - t }
+            let lift = if swings { math.sin(t * math.pi) * 0.25 * math.clamp(speed / 2.6, 0.55, 1.5) } else { 0 }
+            ankle = body.feet + flat.Unit * (ahead * long) + turn * Vector3(side * 0.32, 0, 0.35) + Vector3(0, 0.4 + lift * METRE, 0)
+        }
+
+        let (knee, foot) = bent(hip, ankle, THIGH, SHIN, turn * Vector3(side * 0.1, 0.1, -1))
+        made.push(block(.Leg, hip, knee, hips.RightVector, 0.17, 0.17, 0))
+        made.push(block(.Leg, knee, foot, hips.RightVector, 0.13, 0.13, 0.12))
+    }
+
+    made
+}

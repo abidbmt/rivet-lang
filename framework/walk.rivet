@@ -94,15 +94,18 @@ pub struct Walking {
     tired_slow: number = 0.3
 
     -- Metres of ground for two steps: these, and so many more for each metre a second. No walk is slower than
-    -- `pace_from`, and a crouched one is shorter by a share.
+    -- `pace_from`. Crouched they are shorter by a share, and so they are sideways and backwards.
     pace_least: number = 0.75
     pace_more: number = 0.5
     pace_from: number = 0.6
     pace_crouched: number = 0.2
+    pace_aside: number = 0.2
 
-    -- At a speed in metres a second.
-    fn pace(self, speed: number, crouch: number) -> number {
-        (self.pace_least + self.pace_more * math.max(speed, self.pace_from)) * (1 - self.pace_crouched * crouch)
+    -- As this body goes now.
+    fn pace(self, body: Walker) -> number {
+        let speed = Vector3(body.velocity.X, 0, body.velocity.Z).Magnitude / self.metre
+        let long = self.pace_least + self.pace_more * math.max(speed, self.pace_from)
+        long * (1 - self.pace_crouched * body.crouch) * (1 - self.pace_aside * body.aside())
     }
 
     -- How tired somebody is a step later, 0 rested to 1 spent, who works hard or rests.
@@ -188,6 +191,12 @@ pub struct Walker {
     -- Whether the hands ask for a run and the body can.
     fn runs(self, hands: WalkHands, limits: Limits) -> bool {
         limits.limp == nil and hands.run and hands.walk.Y > 0.5 and not hands.aim and not hands.crouch and self.crouch < 0.5
+    }
+
+    -- How much it goes sideways or backwards, 0 not at all to 1.
+    fn aside(self) -> number {
+        let flat = Vector3(self.velocity.X, 0, self.velocity.Z)
+        if flat.Magnitude < 1e-3 { 0 } else { 1 - math.clamp(ahead_of(self.yaw).Dot(flat.Unit) / 0.7, 0, 1) }
     }
 
     -- Where the feet are: on the way over while they climb.
@@ -344,9 +353,9 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
     }
 
     let gone = Vector3(at.X - body.at.X, 0, at.Z - body.at.Z).Magnitude / metre
-    body.stride += gone / how.pace(velocity.Magnitude / metre, body.crouch)
     body.at = Vector3(at.X, y, at.Z)
     body.velocity = Vector3(velocity.X, fall, velocity.Z)
+    body.stride += gone / how.pace(body)
 }
 
 -- The climb from here: onto the edge ahead, and down behind it, or up on top where it is wide. `nil` where there

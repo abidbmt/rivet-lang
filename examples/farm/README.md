@@ -11,8 +11,6 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [numbers.rivet](numbers.rivet) | Every number that tunes the feel, under its name. They change while the game runs |
 | [field.rivet](field.rivet) | The farm, 120 by 120 metres, as one list of boxes: the parts you see and the walls you walk into come from it |
 | [soldier.rivet](soldier.rivet) | What a soldier is here, and who knows what of them |
-| [body.rivet](body.rivet) | How a soldier stood at one moment, for the picture and for a bullet |
-| [shapes.rivet](shapes.rivet) | What a bullet meets of them |
 | [look_over.rivet](look_over.rivet) | A low wall stops a soldier a little before it, so that it stays in the picture |
 | [harm.rivet](harm.rivet) | What a hit does, and a bullet that passes |
 | [known.rivet](known.rivet) | Whom a player's machine is told of: enemies they see, hear, or may see in a moment |
@@ -28,12 +26,7 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [arena.rivet](arena.rivet) | One step of a soldier, from the library's parts: [rivet.walk](../../framework/walk.rivet) walks, [rivet.rifle](../../framework/rifle.rivet) holds and fires, [rivet.bullet](../../framework/bullet.rivet) flies. [The guide](../../docs/guides/soldier.md) makes one from nothing |
 | [keys.rivet](keys.rivet) | The controls |
 | [view.rivet](view.rivet) | The camera at the soldier's eye, and what the hands ask for |
-| [others.rivet](others.rivet), [far.rivet](far.rivet) | The other soldiers on the screen. Who is near is worked out by themselves, in at most 1.5 ms a frame. Whoever is far away waits until a move could be seen |
-| [steps.rivet](steps.rivet) | Who is far away takes a step from a row that all share: each way of going is walked once, by the same rules as a near soldier, and kept as 32 poses |
-| [pose.rivet](pose.rivet), [skeleton.rivet](skeleton.rivet) | How a soldier's body stands, from what everybody is told of them: across him in a run, at the ready with the muzzle down, or on the sight in a combat stance |
-| [feet.rivet](feet.rivet), [arms.rivet](arms.rivet), [fall.rivet](fall.rivet) | Where the feet step, what the left hand does in a reload, and how a body falls |
-| [swings.rivet](swings.rivet) | How a foot goes in the steps a walk doesn't have, measured from recordings: a stop, down on the knee, a quick step and stairs. Where it lands is worked out, never recorded |
-| [worn.rivet](worn.rivet) | The body that wears the pose, in its side's uniform |
+| [others.rivet](others.rivet), [uniforms.rivet](uniforms.rivet) | The other soldiers on the screen, and what each side wears. The library draws them: [rivet.others](../../framework/others.rivet) says who is worked out by themselves and who takes a shared step, [rivet.figure](../../framework/figure.rivet) how a body stands, [rivet.feet](../../framework/feet.rivet) where the feet go, and [rivet.shapes](../../framework/shapes.rivet) what a bullet meets of it |
 | [shown.rivet](shown.rivet) | The gun in your hands, the flash, the marks |
 | [sounds.rivet](sounds.rivet), [takes.rivet](takes.rivet) | Every sound, how loud it is and what gives way to it, and where each lies in the one uploaded file |
 | [bodies.rivet](bodies.rivet) | What you hear of the soldiers: steps by the ground and by walk or run, gear, breath after a run, cries, and a friend who calls that they reload |
@@ -49,4 +42,4 @@ W, A, S and D walk, Shift runs, C crouches, Q and E lean, Space climbs what is u
 
 ## Whose work is in it
 
-[credits.toml](credits.toml) says who made each file in `art/` and what lets the game use it; a build stops at one without its line. The heights of a foot in one step of the walk and the run, in feet.rivet, are from Microsoft Rocketbox too, [MIT](ROCKETBOX-LICENSE.txt), and the clips in clips.rivet from DJMaesen's carbine. The recorded steps in swings.rivet are from Ohio State's and Carnegie Mellon's recordings, both named in credits.toml.
+[credits.toml](credits.toml) says who made each file in `art/` and what lets the game use it; a build stops at one without its line. The heights of a foot in one step of the walk and the run, in [rivet.feet](../../framework/feet.rivet), are from Microsoft Rocketbox too, [MIT](ROCKETBOX-LICENSE.txt), and the clips in clips.rivet from DJMaesen's carbine. The recorded steps in [rivet.swings](../../framework/swings.rivet) are from Ohio State's and Carnegie Mellon's recordings, both named in credits.toml.

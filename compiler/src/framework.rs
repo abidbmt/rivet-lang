@@ -162,6 +162,54 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/scope.rivet"),
     ),
     (
+        "rivet/person.rivet",
+        include_str!("../../framework/person.rivet"),
+    ),
+    (
+        "rivet/skeleton.rivet",
+        include_str!("../../framework/skeleton.rivet"),
+    ),
+    (
+        "rivet/swings.rivet",
+        include_str!("../../framework/swings.rivet"),
+    ),
+    (
+        "rivet/feet.rivet",
+        include_str!("../../framework/feet.rivet"),
+    ),
+    (
+        "rivet/reload.rivet",
+        include_str!("../../framework/reload.rivet"),
+    ),
+    (
+        "rivet/fall.rivet",
+        include_str!("../../framework/fall.rivet"),
+    ),
+    (
+        "rivet/figure.rivet",
+        include_str!("../../framework/figure.rivet"),
+    ),
+    (
+        "rivet/shapes.rivet",
+        include_str!("../../framework/shapes.rivet"),
+    ),
+    (
+        "rivet/gaits.rivet",
+        include_str!("../../framework/gaits.rivet"),
+    ),
+    (
+        "rivet/figures.rivet",
+        include_str!("../../framework/figures.rivet"),
+    ),
+    (
+        "rivet/worn.rivet",
+        include_str!("../../framework/worn.rivet"),
+    ),
+    (
+        "rivet/others.rivet",
+        include_str!("../../framework/others.rivet"),
+    ),
+    (
         "rivet/walk.rivet",
         include_str!("../../framework/walk.rivet"),
     ),

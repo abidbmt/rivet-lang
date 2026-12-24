@@ -1,0 +1,155 @@
+-- The other soldiers on a screen, drawn as people: they step, crouch, aim, reload, fall, lie, sit and get up again. A
+-- hundred cost about as much as twenty. How to use it: docs/guides/soldier.md.
+--
+-- It goes on from the lines at the top of `rivet.person`.
+--
+--     use rivet.act.{Thing}
+--     use rivet.boxes.{Boxes}
+--     use rivet.figures.{eye_now}
+--     use rivet.others.{Drawing, draw_man, draw_only}
+--     use rivet.person.{stood}
+--     use rivet.rifle.{Handling}
+--
+--     let ground = Boxes(ground: "grass", stops: |_| true)
+--     let how = Handling()
+--
+--     -- In every frame: everybody but the player's own, from their model and the moment the screen shows.
+--     pub client fn draw_others(men: [Thing[Near, int, int, int]], model: Model, moment: number, dt: number) {
+--         let now = Drawing(
+--             ground: ground,
+--             how: how,
+--             dress: |_: Near| model.Clone() ?? model,
+--             moment: moment,
+--             nearer: 6,
+--             dt: dt,
+--             eye: eye_now(),
+--         )
+--
+--         for man in men {
+--             draw_man(man, now, || stood(man, how, moment, man.near_at(moment).person()))
+--         }
+--
+--         draw_only(how, |id| men.any(|man| man.id == id))
+--     }
+
+use rivet.act.{Thing}
+use rivet.figure.{shot_by, struck_by}
+use rivet.figures.{Body, Eye, draw_far, drawn_all, goes_along, shares}
+use rivet.person.{Seen, Stance, glanced}
+use rivet.rifle.{Handling}
+use rivet.walk.{Ground, Walls}
+use rivet.worn.{all_shown, has_room, show, take_away, wear, wears}
+
+client var bodies: [int: Body] = [:]
+
+-- Further than anybody runs between two frames, in studs.
+client let JUMP = 3 / 0.28
+
+-- What a frame draws them by.
+pub struct Drawing[G, N] {
+    ground: G
+    how: Handling
+
+    -- A new model for somebody to wear: see `rivet.worn`.
+    dress: fn(N) -> Model
+
+    -- The moment that is drawn, in steps of the server, and how many steps older the look is than the place.
+    moment: number
+    nearer: int
+    dt: number
+    eye: Eye
+}
+
+client fn body_of(id: int, feet: Vector3) -> Body {
+    -- Whoever is suddenly elsewhere stands there on new feet: the old ones are where they were put down.
+    if let last = bodies[id] {
+        if (feet - last.at.Position).Magnitude < JUMP {
+            return last
+        }
+    }
+
+    let body = Body()
+    bodies[id] = body
+    body
+}
+
+-- One who costs little in this frame, by a step that others share or because they wait, or `false` for one who needs
+-- working out.
+client fn draw_cheap[N: Seen, O, K, H, G](man: Thing[N, O, K, H], now: Drawing[G, N]) -> bool {
+    if let body = bodies[man.id] {
+        body.late += now.dt
+
+        if body.rests > 0 {
+            body.rests -= 1
+            return true
+        }
+    }
+
+    let glance = glanced(man, now.how, now.moment, now.nearer) ?? return false
+    let body = body_of(man.id, glance.feet)
+    let size = now.eye.size(glance.feet)
+    let seen = now.eye.sees(glance.feet)
+
+    if not shares(body, glance, size, seen, now.dt, now.how) and not goes_along(body, glance, now.dt) {
+        return false
+    }
+
+    show(man.id, body, size, seen, body.late)
+    body.late = 0
+    true
+}
+
+-- One soldier in this frame. `stance` works out how they stand, and is asked only where that shows.
+pub client fn draw_man[N: Seen, O, K, H, G: Ground + Walls](man: Thing[N, O, K, H], now: Drawing[G, N], stance: fn() -> Stance) {
+    if not has_room(man.id, now.eye.size(man.near.person().body.at)) {
+        return
+    }
+
+    if not wears(man.id) {
+        wear(man.id, now.dress(man.near))
+    }
+
+    if draw_cheap(man, now) {
+        return
+    }
+
+    let stance = stance()
+    let body = body_of(man.id, stance.feet)
+    let size = now.eye.size(stance.feet)
+    let seen = now.eye.sees(stance.feet)
+    draw_far(body, stance, now.ground, now.dt, size, seen)
+    show(man.id, body, size, seen, now.dt)
+    body.late = 0
+}
+
+-- After everybody is drawn: whoever isn't among these is no longer.
+pub client fn draw_only(how: Handling, there: fn(int) -> bool) {
+    for (id, _) in bodies {
+        if not there(id) {
+            bodies.remove(id)
+            take_away(id)
+        }
+    }
+
+    all_shown()
+    drawn_all(how)
+}
+
+-- One of them as drawn, or `nil` for one who isn't there.
+pub client fn body_seen(id: int) -> Body? {
+    bodies[id]
+}
+
+-- Somebody fired along `way`: their gun jumps, on the bullet's line.
+pub client fn show_shot(of: int, way: Vector3) {
+    if let body = bodies[of] {
+        shot_by(body.drawn, way)
+    }
+}
+
+-- Somebody was hit, by a bullet from there: it throws them.
+pub client fn show_hit(of: int, from: Vector3, number: int) {
+    if let body = bodies[of] {
+        struck_by(body.drawn, body.chest() - from, number)
+    }
+}

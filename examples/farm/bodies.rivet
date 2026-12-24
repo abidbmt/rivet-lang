@@ -3,8 +3,9 @@ use field.{my_field}
 use known.{heard_as}
 use numbers.{METRE}
 use others.{stance_of}
+use rivet.person.{Person}
 use rivet.sound.{play}
-use soldier.{Near, Soldier, fallen}
+use soldier.{Soldier, fallen}
 use sounds.{BREATH, Boots, DEATH, GEAR_RUN, GEAR_WALK, MAG_IN, MAG_OUT, ON_GRASS, ON_STONE, ON_WOOD, PAIN, RELOADING}
 use view.{away, shown}
 
@@ -41,13 +42,13 @@ client fn voice_of(id: int) -> number {
 
 -- A foot that comes down is heard: a run over the yard, a crouched step hardly over a room. `ear` is where the
 -- player's own soldier stands.
-pub client fn hear_step(id: int, near: Near, mine: bool, ear: Vector3) {
+pub client fn hear_step(id: int, near: Person, mine: bool, ear: Vector3) {
     let body = near.body
     let gone = math.floor(body.stride * 2)
     let before = paces[id] ?? gone
     paces[id] = gone
 
-    if gone == before or fallen(near) {
+    if gone == before or near.posture is .Lies {
         return
     }
 
@@ -82,7 +83,7 @@ pub client fn forget_steps() {
 client fn hear_steps(me: Soldier?) {
     for man in screen.things() {
         let mine = man.id == me?.id
-        hear_step(man.id, if mine { shown } else { stance_of(man).near }, mine, shown.body.at)
+        hear_step(man.id, if mine { shown.person() } else { stance_of(man).near }, mine, shown.body.at)
     }
 
     for (id, _) in paces {
