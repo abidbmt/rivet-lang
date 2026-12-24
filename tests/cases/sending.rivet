@@ -113,6 +113,40 @@ test("only what changed is written") {
     expect(bytes_now == 2 + 4 + 1 + 1)
 }
 
+test("an int takes a byte for each seven bits of it and its sign") {
+    let was = start()
+    let c = start()
+
+    let edges: [(int, int)] = [
+        (63, 1), (64, 2), (-64, 1), (-65, 2), (127, 2), (300, 2), (8191, 2), (8192, 3), (-8192, 2), (-8193, 3),
+        (1048575, 3), (1048576, 4), (4503599627370495, 8), (4503599627370496, 16), (-4503599627370496, 16),
+    ]
+
+    for (lap, size) in edges {
+        c.lap = lap
+        let (back, bytes) = there(c, was)
+        expect(back.lap == lap and bytes == 2 + size)
+    }
+}
+
+test("a number within the same step is not told, and one past it is") {
+    let was = start()
+    let c = start()
+    was.front.turn = 1
+    c.front.turn = 1 + 1 / 200
+    c.at = Vector3(10.5 + 1 / 600, 3, -200.25)
+    let (_, none) = there(c, was)
+    expect(none == 2)
+
+    -- 1 of its 64ths on, and 200 of them back.
+    c.front.turn = 1 + 1 / 64
+    let (further, one) = there(c, was)
+    expect(further.front.turn == c.front.turn and one == 2 + 1 + 1)
+    c.front.turn = 1 - 200 / 64
+    let (back, two) = there(c, was)
+    expect(back.front.turn == c.front.turn and two == 2 + 1 + 2)
+}
+
 test("a case that holds values is told from itself, or whole") {
     var was = start()
     was.doing = .Running(4)

@@ -527,6 +527,28 @@ let token = Token.gold()
 print(token.worth(2))
 ```
 
+`@private` before a field keeps it to the file the struct is in: no other file reads it, sets it or gives it where one is made. What others may know or do is a method. A library's is open to all of that library's files, a package's or `rivet`'s own. It is saved, sent and copied as any other.
+
+```rivet
+struct Fuel {
+    @private
+    litres: number = 0
+
+    fn fill(self, litres: number) {
+        self.litres = math.min(self.litres + litres, 50)
+    }
+
+    fn burn(self, litres: number) -> bool {
+        self.litres = math.max(self.litres - litres, 0)
+        self.litres > 0
+    }
+}
+
+let tank = Fuel()
+tank.fill(80)
+print(tank.burn(12))
+```
+
 A struct or enum names what an operator does to it with a method named by the operator: `fn +(self, other: Money) -> Money` makes `a + b`, and `a += b` with it. `+ - * / // % ^` take `self` and the value on their right, of any type; `fn -(self)` makes `-a`. The struct comes first: `wage * 2`, never `2 * wage`. `==` is a value struct's own, and `<` and the rest of the comparisons are planned.
 
 ```rivet

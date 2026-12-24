@@ -1,320 +1,97 @@
-use ground.{Ground, CELL, middle}
-use units.{Unit, Kind, Field, add_unit, remove_everyone}
-use crowd.{step_crowd, STEP}
+use map.{FIELD, base_of}
+use sides.{Side}
+use squads.{Squad, squads_of, men_of}
+use battle.{muster_side, step_battle, clear_battle, tick}
 use orders.{give}
+use foe.{think, forget_plans, guns_fire}
+use camp.{loser}
+use places.{Place, places_of}
 
--- Courses that a crowd has to get through, off Roblox: a gap, a corner, two groups that meet, one man
--- in the way. An average hides the one who got stuck, so each course looks at the last of them.
+-- Whole wars between two programs, off Roblox: a side with a plan has to beat whoever does one simple thing. WARS
+-- makes it more than a look.
 
-let MAPS = 12           -- random maps in a test: raise it to look for the rare one
-let ACROSS = 64
-let GAP = 4             -- squares: four men side by side
-let WALL = 34           -- the wall's first column
-let CLEAR = 6           -- squares between two things, so that the gap stays the only narrow place
+let WARS = 1                -- of each pair, and as many with the sides changed
+let MINUTES = 10
 
-struct Course {
-    field: Field
-    through: Vector3?       -- the narrow place that everybody has to pass, where there is one
+enum Way {
+    HasPlan                 -- foe.rivet
+    SitsAtHome
+    SitsInTheMiddle         -- everybody at the crossroads
+    AllAtOnce               -- everybody at the other base, again and again
 }
 
-fn course_of(ground: Ground, through: Vector3?) -> Course {
-    Course(field: Field.of(ground), through: through)
-}
-
-struct Box {
-    x: int
-    z: int
-    wide: int
-    deep: int
-
-    fn near(self, other: Box, by: int) -> bool {
-        self.x < other.x + other.wide + by
-            and other.x < self.x + self.wide + by
-            and self.z < other.z + other.deep + by
-            and other.z < self.z + self.deep + by
-    }
-}
-
--- A wall down the middle with one gap, and things to walk round on both sides.
-fn gap_course(dice: Random) -> Course {
-    let ground = Ground.bare(ACROSS)
-    let gap = dice.NextInteger(4, ACROSS - 4 - GAP)
-    let deep = dice.NextInteger(1, 4)
-    ground.close(WALL, 0, wide: deep, deep: ACROSS)
-    ground.close(WALL, gap, wide: deep, deep: GAP, open: true)
-    let boxes = [Box(x: WALL, z: 0, wide: deep, deep: ACROSS), Box(x: 0, z: 14, wide: 14, deep: 36)]
-
-    for _ in 1..dice.NextInteger(0, 40) {
-        let box = Box(
-            x: dice.NextInteger(0, 60),
-            z: dice.NextInteger(0, 60),
-            wide: dice.NextInteger(1, 8),
-            deep: dice.NextInteger(1, 8),
-        )
-
-        if not boxes.any(|other| other.near(box, CLEAR)) {
-            boxes.push(box)
-            ground.close(box.x, box.z, wide: box.wide, deep: box.deep)
-        }
+fn act(way: Way, side: Side) {
+    if way == .HasPlan {
+        think(side, tick)
+        return
     }
 
-    course_of(ground, Vector3((WALL + deep / 2) * CELL, 0, (gap + GAP / 2) * CELL))
-}
-
--- The same wall with its gap in the middle, and nothing else.
-fn plain_gap() -> Course {
-    let ground = Ground.bare(ACROSS)
-    ground.close(WALL, 0, wide: 2, deep: ACROSS)
-    ground.close(WALL, 30, wide: 2, deep: GAP, open: true)
-    course_of(ground, Vector3((WALL + 1) * CELL, 0, 32 * CELL))
-}
-
--- A long wall with one end open: the way leads round it, back to the other side.
-fn round_the_end() -> Course {
-    let ground = Ground.bare(ACROSS)
-    ground.close(0, 31, wide: 44, deep: 2)
-    course_of(ground, Vector3(44 * CELL, 0, 32 * CELL))
-}
-
-struct Group {
-    units: [Unit]
-    ideal: number = 0
-}
-
--- A block of men, ten abreast, sent to a place.
-fn group(course: Course, count: int, from: Vector3, goal: Vector3, kind: Kind = .Rifleman) -> Group {
-    let apart = kind.kit().radius * 2.3
-    let units: [Unit] = []
-
-    for i in 0..count - 1 {
-        units.push(add_unit(.West, kind, from + Vector3(i % 10 * apart, 0, i // 10 * apart)))
+    if tick % 30 == 0 {
+        guns_fire(side)
     }
 
-    give(course.field, units, .Walk(goal))
-    Group(units: units, ideal: ideal(units, course.through))
-}
+    let men = squads_of(side).filter(|squad| squad.kind != .Gun)
 
--- What nobody could beat: everybody straight there at full pace, and where there is a gap, four
--- abreast through it, a man's width behind each other.
-fn ideal(units: [Unit], through: Vector3?) -> number {
-    let pace = units[1].kit.pace
-    let goal = units[1].march!.goal
-    let gap = through ?? goal
-    let abreast = if through == nil { units.len() } else { GAP }
-    let to_gap = units.map(|unit| (unit.at - gap).Magnitude)
-    to_gap.sort(|a, b| a < b)
-    var passes = 0.0
-
-    for far in to_gap {
-        passes = math.max(passes + CELL / pace / abreast, far / pace)
-    }
-
-    passes + (goal - gap).Magnitude / pace
-}
-
--- How a course went, for the worst of its groups.
-struct Run {
-    slowest: number = 0         -- how many times the ideal, until the last one stood
-    left: int = 0               -- who never stood
-    settled: number = 0         -- seconds from the last one coming within a man's width of their place until all of them stood
-    tightest: number = 0        -- of a man's width: how near two were, but for one look in twenty
-}
-
--- What a player would complain of.
-test fn check(run: Run, at_most: number) {
-    print("run {run.slowest} of the ideal, {run.left} left, settled in {run.settled}, tight {run.tightest}")
-    expect(run.left == 0)
-    expect(run.slowest <= at_most)
-    expect(run.settled <= 1.05)
-}
-
-fn run(course: Course, groups: [Group], each_step: (fn(int))? = nil) -> Run {
-    let result = Run()
-    let near: [number] = []
-    var came = 0
-    let stood = groups.map(|_| 0)
-    var longest = 0.0
-
-    for group in groups {
-        longest = math.max(longest, group.ideal)
-    }
-
-    var tick = 0
-    var going = 1
-
-    while going > 0 and tick * STEP < longest * 3 {
-        tick += 1
-
-        if let step = each_step {
-            step(tick)
-        }
-
-        step_crowd(course.field, tick)
-        going = 0
-
-        for (i, group) in groups.enumerate() {
-            for unit in group.units {
-                if unit.going {
-                    going += 1
-                    stood[i] = tick
-                }
-
-                if (unit.at - unit.place).Magnitude > CELL {
-                    came = tick
-                }
+    match way {
+        HasPlan => return
+        SitsAtHome => {
+            if tick == 10 {
+                give(FIELD, men, .Hold)
             }
         }
-
-        if tick % 25 == 0 {
-            look_how_near(near)
-        }
-    }
-
-    for (i, group) in groups.enumerate() {
-        result.slowest = math.max(result.slowest, stood[i] * STEP / group.ideal)
-    }
-
-    near.sort(|a, b| a < b)
-    result.left = going
-    result.settled = (tick - 1 - came) * STEP
-    result.tightest = near[near.len() // 20 + 1]
-
-    remove_everyone()
-
-    result
-}
-
-fn look_how_near(near: [number]) {
-    for unit in Unit {
-        var nearest = math.huge
-
-        for other in Unit {
-            if other != unit {
-                nearest = math.min(nearest, (unit.at - other.at).Magnitude / (unit.kit.radius + other.kit.radius))
+        SitsInTheMiddle => {
+            if tick % 100 == 10 {
+                give(FIELD, men.filter(|squad| squad.task == nil), .Fight(Place.Crossroads.at() - Vector3(side.ahead() * 60, 0, 0)))
             }
         }
-
-        near.push(nearest)
-    }
-}
-
-let WEST = Vector3(8, 0, 80)
-let EAST = middle(52, 32)
-let HEART = middle(32, 32)
-let BLOCK = Vector3(20, 0, 20)       -- from the first of a hundred men to their middle
-
-test("200 men go through a gap four wide", empty: true) {
-    for seed in 1..MAPS {
-        let dice = Random.new(seed)
-        let course = gap_course(dice)
-        let men = group(course, 200, WEST, middle(ACROSS - 11, dice.NextInteger(16, ACROSS - 16)))
-        check(run(course, [men]), 1.5)
-    }
-}
-
-test("200 men go round the end of a wall and back", empty: true) {
-    let course = round_the_end()
-    let men = group(course, 200, Vector3(20, 0, 30), middle(12, 48))
-    check(run(course, [men]), 1.5)
-}
-
-test("200 men walk over open ground", empty: true) {
-    let course = course_of(Ground.bare(ACROSS), nil)
-    let men = group(course, 200, WEST, EAST)
-    check(run(course, [men]), 1.5)
-}
-
-test("two groups cross on open ground, at any angle", empty: true) {
-    let course = course_of(Ground.bare(ACROSS), nil)
-
-    for i in 1..MAPS {
-        let first = Vector3(80, 0, 0)
-        let second = CFrame.Angles(0, math.pi * i / MAPS, 0) * first
-        let one = group(course, 100, HEART - first - BLOCK, HEART + first)
-        let other = group(course, 100, HEART - second - BLOCK, HEART + second)
-        check(run(course, [one, other]), 1.5)
-    }
-}
-
-test("two groups go opposite ways through one gap", empty: true) {
-    let course = plain_gap()
-    let east = group(course, 100, WEST, EAST)
-    let west = group(course, 100, Vector3(200, 0, 100), middle(8, 32))
-    check(run(course, [east, west]), 2.5)
-}
-
-test("men who stand in a gap let the others through, and go back", empty: true) {
-    let course = plain_gap()
-    let guards: [Unit] = []
-
-    for i in 0..3 {
-        guards.push(add_unit(.West, .Rifleman, Vector3(35 * CELL, 0, 30 * CELL + 2 + i * 4)))
-    }
-
-    let men = group(course, 100, WEST, EAST)
-    let went = run(course, [men, Group(units: guards, ideal: men.ideal)])
-    check(went, 1.5)
-}
-
-test("a new order ten times a second never stops them", empty: true) {
-    let course = course_of(Ground.bare(ACROSS), nil)
-    let men = group(course, 100, WEST, EAST)
-
-    let went = run(course, [men], |tick| {
-        if tick <= 60 {
-            give(course.field, men.units, .Walk(EAST + Vector3(tick % 7, 0, tick % 5)))
-        }
-    })
-
-    check(went, 1.5)
-}
-
-test("men who were given one and the same place come to rest beside each other", empty: true) {
-    let course = course_of(Ground.bare(ACROSS), nil)
-    let men = group(course, 40, WEST, EAST)
-
-    var given = false
-
-    let went = run(course, [men], |_| {
-        if not given and not men.units.any(|man| not man.leg.has_place()) {
-            given = true
-
-            for i in 2..3 {
-                men.units[i].place = men.units[1].place
+        AllAtOnce => {
+            if tick % 300 == 10 {
+                give(FIELD, men, .Fight(base_of(side.other())))
             }
         }
-    })
-
-    expect(given)
-    expect(went.left == 0)
+    }
 }
 
-test("cars and men go through a gap together", empty: true) {
-    let course = plain_gap()
-    let men = group(course, 60, WEST, EAST)
-    let guns = group(course, 20, Vector3(8, 0, 160), EAST + Vector3(0, 0, 40), kind: .Gunners)
-    let cars = group(course, 6, Vector3(60, 0, 100), EAST - Vector3(0, 0, 60), kind: .Car)
-    check(run(course, [men, guns, cars]), 2)
+-- Who is ahead at the end: who won, or else who has clearly more men and places.
+fn war(west: Way, east: Way) -> Side? {
+    clear_battle()
+    forget_plans()
+
+    for side in Side.cases {
+        muster_side(side)
+    }
+
+    for _ in 1..MINUTES * 600 {
+        step_battle()
+        act(west, .West)
+        act(east, .East)
+
+        if let side = loser() {
+            return side.other()
+        }
+    }
+
+    for side in Side.cases {
+        if places_of(side) > places_of(side.other()) and men_of(side) > men_of(side.other()) {
+            return side
+        }
+    }
+
+    nil
 }
 
-bench("a step of 1,200 men on two marches that meet", empty: true) {
-    let course = course_of(Ground.bare(ACROSS), nil)
-    let one = group(course, 600, Vector3(8, 0, 0), EAST).units
-    let other = group(course, 600, Vector3(200, 0, 0), middle(12, 32)).units
-    var tick = 0
+test("a side with a plan beats one that sits at home, one that sits in the middle, and one that sends everybody at once", empty: true) {
+    for way in [Way.SitsAtHome, .SitsInTheMiddle, .AllAtOnce] {
+        var won = 0
 
-    measure {
-        tick += 1
-
-        -- Back again, before the first ones stand.
-        if tick % 200 == 100 {
-            give(course.field, one, .Walk(middle(12, 32)))
-            give(course.field, other, .Walk(EAST))
-        } else if tick % 200 == 0 {
-            give(course.field, one, .Walk(EAST))
-            give(course.field, other, .Walk(middle(12, 32)))
+        for _ in 1..WARS {
+            won += if war(.HasPlan, way) == .West { 1 } else { 0 }
+            won += if war(way, .HasPlan) == .East { 1 } else { 0 }
         }
 
-        step_crowd(course.field, tick)
+        print("against {way}: ahead in {won} of {WARS * 2}")
+        expect(won * 2 > WARS * 2)
     }
+
+    expect(Squad.len() > 0)
 }

@@ -246,6 +246,9 @@ pub client fn jet(hunted: bool) -> Jet {
         let part = thing as? BasePart ?? continue
         let moves = moves_of(part.Name)
         part.CastShadow = part.Name != "Glass" and moves is .Fixed
+        part.CanCollide = false
+        part.CanTouch = false
+        part.CanQuery = false
 
         if string.match(part.Name, "^Nozzle") != nil {
             made.nozzles.push(part)

@@ -1,7 +1,7 @@
 use rivet.walk.{ahead_of}
 use arena.{arena}
 use bags.{dig, digging, ground, laid, rows}
-use evening.{evening, plan, who_is}
+use evening.{evening, ninety, plan, who_is}
 use north.{at_peace}
 use numbers.{METRE, numbers}
 use orders.{send}
@@ -28,6 +28,7 @@ server remote fn say_shot(_player: Player, stopped: bool) {
 }
 
 test("a row of sandbags stops a bullet, and lies there the next evening") {
+    ninety()
     at_peace(evening, plan)
     let ana = await join("Ana")
     await ground.loaded()
@@ -56,6 +57,7 @@ test("a row of sandbags stops a bullet, and lies there the next evening") {
 }
 
 test("whoever steps away has filled nothing") {
+    ninety()
     at_peace(evening, plan)
     let ana = await join("Ana")
     await ground.loaded()
@@ -68,6 +70,7 @@ test("whoever steps away has filled nothing") {
 }
 
 test("a squad of programs digs in where it stops, and lays no more than its rows") {
+    ninety()
     at_peace(evening, plan)
     numbers.evening.gathers = 60
     await ground.loaded()

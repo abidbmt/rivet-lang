@@ -1,4 +1,5 @@
 use arena.{screen}
+use bags.{room_for}
 use evening.{Mine, fill_bags, lend_hand, shoulder}
 use keys.{Keys, bags_key, hand_key, reading, shoulder_key}
 use numbers.{METRE, numbers}
@@ -6,12 +7,15 @@ use rivet.window.{fit, room}
 use soldier.{Soldier}
 use told.{middle, width}
 use truck_seen.{truck_now, truck_stands}
+use twenty.{now}
+use valley.{Place, my_field, road}
 
 -- What a player can do for whoever lies near, and how they are themselves: a line for each, and two keys.
 
 client var hint = ""
 client var state = ""
 client var whom = 0
+client let my_road = road()
 
 -- Whoever lies or limps in reach, those who lie first.
 client fn someone(me: Soldier) -> Soldier? {
@@ -31,6 +35,19 @@ client fn at_truck(me: Soldier, x: number, z: number, near: number) -> bool {
 
 client fn at_tail(me: Soldier) -> bool {
     at_truck(me, 0, 4, 4.3)
+}
+
+-- What the truck does with whoever gets on.
+client fn truck_goes() -> string {
+    if in_camp() {
+        if now.alone and now.part == .Boards { "get on: it leaves when you sit" } else { "get on: it goes to your squad" }
+    } else {
+        "get on: it takes the wounded to the camp"
+    }
+}
+
+client fn in_camp() -> bool {
+    (truck_now().Position - Place.Camp.at()).Magnitude < Place.Camp.round()
 }
 
 client fn time_left(left: int) -> string {
@@ -60,11 +77,16 @@ pub client fn look_near() {
 
     match me.near.doing {
         Riding(_) => {
-            hint = if truck_stands() { "{hand_key()}  get off" } else { "" }
+            hint = if truck_stands() and (not now.alone or now.part != .Boards or now.waits > 0) { "{hand_key()}  get off" } else { "" }
             return
         }
         Up if me.near.body.climb == nil => {}
         _ => return
+    }
+
+    if mine.digs > 0 {
+        hint = "Sandbags: {mine.digs} seconds. Stand still.      {bags_key()}  stop"
+        return
     }
 
     if mine.helps {
@@ -88,11 +110,11 @@ pub client fn look_near() {
         return
     }
 
-    if at_truck(me, -2, -2, 1.9) {
+    if not now.alone and at_truck(me, -2, -2, 1.9) {
         hint = "{hand_key()}  drive"
     } else if at_tail(me) {
-        hint = "{hand_key()}  get on"
-    } else if me.near.body.crouch > 0.5 {
+        hint = "{hand_key()}  {truck_goes()}"
+    } else if (me.near.body.crouch > 0.5 or (now.alone and now.part == .Quiet)) and room_for(my_field, my_road, me.near.body.at, me.near.body.yaw) != nil {
         hint = "{bags_key()}  lay sandbags here"
     }
 }

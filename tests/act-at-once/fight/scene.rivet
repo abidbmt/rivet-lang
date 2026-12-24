@@ -273,7 +273,7 @@ fn turn_all() {
         rig.screen.frame(1 / 60)
 
         for f in rig.screen.things() {
-            rig.eyes.pose(f.id, clip_of(f), f.near.since.age(), f.near.since.clock?.tick ?? 0)
+            rig.eyes.pose(f.id, clip_of(f), f.near.since.age(), f.near.since.tick())
         }
     }
 

@@ -1,14 +1,15 @@
 -- The ground: squares a unit can stand on, and squares it can't. The server and every player hold the
 -- same, so a player's own machine can say where nobody can go before the click.
 
-pub let CELL = 4        -- studs
+pub let CELL = 8        -- studs
 
 pub struct Ground {
     across: int
     solid: buffer
+    woods: buffer
 
     fn bare(across: int) -> Ground {
-        Ground(across: across, solid: buffer.create(across * across))
+        Ground(across: across, solid: buffer.create(across * across), woods: buffer.create(across * across))
     }
 
     -- Squares are counted from 0. Past the edge nothing is open.
@@ -20,24 +21,28 @@ pub struct Ground {
             and buffer.readu8(self.solid, z * self.across + x) == 0
     }
 
-    -- Whether everything is open round a square too, so many squares far: what is wide needs one.
-    fn open_round(self, x: int, z: int, far: int) -> bool {
-        for near_z in z - far..z + far {
-            for near_x in x - far..x + far {
-                if not self.open(near_x, near_z) {
-                    return false
-                }
-            }
-        }
-
-        true
+    -- Men walk through a wood and are hard to see there. Cars can't.
+    fn wood(self, x: int, z: int) -> bool {
+        x >= 0
+            and z >= 0
+            and x < self.across
+            and z < self.across
+            and buffer.readu8(self.woods, z * self.across + x) == 1
     }
 
     -- Closes the squares from one corner to the other, or opens them again.
     fn close(self, x: int, z: int, wide: int = 1, deep: int = 1, open: bool = false) {
+        self.fill(self.solid, x, z, wide, deep, if open { 0 } else { 1 })
+    }
+
+    fn plant(self, x: int, z: int, wide: int, deep: int) {
+        self.fill(self.woods, x, z, wide, deep, 1)
+    }
+
+    fn fill(self, into: buffer, x: int, z: int, wide: int, deep: int, with: int) {
         for row in math.max(z, 0)..math.min(z + deep, self.across) - 1 {
             for column in math.max(x, 0)..math.min(x + wide, self.across) - 1 {
-                buffer.writeu8(self.solid, row * self.across + column, if open { 0 } else { 1 })
+                buffer.writeu8(into, row * self.across + column, with)
             }
         }
     }

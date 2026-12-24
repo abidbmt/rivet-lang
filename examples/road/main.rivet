@@ -1,4 +1,5 @@
 use arena.{arena, screen}
+use dashboard.{read_dials}
 use drawn.{draw_all}
 use front.{new_car, run_front}
 use ground.{my_ground}
@@ -60,12 +61,13 @@ on Players.entered |player, stay| {
 client {
     screen.drawn = |dt| {
         note(dt)
-        draw_all()
+        draw_all(dt)
         draw_shots(dt)
         look(dt)
         hear(dt)
         draw_picture(dt)
         tell()
+        read_dials()
     }
 
     screen.heard = see

@@ -317,6 +317,8 @@ fn slow(boxer: Boxer) {
 }
 ```
 
+What it counts with is its own: no game reads or sets it.
+
 A game that draws or strikes a thing at a moment of its own asks the thing: `thing.near_at(moment)` is a copy of what was told of it by then, and each `Since` in it is as old as it was at that moment. In `thing.track.nears`, the words themselves, a `Since` has no age, and asking for it stops with an error.
 
 ```rivet

@@ -36,6 +36,10 @@ pub const FILES: &[(&str, &str)] = &[
     ),
     ("rivet/act.rivet", include_str!("../../framework/act.rivet")),
     (
+        "rivet/dials.rivet",
+        include_str!("../../framework/dials.rivet"),
+    ),
+    (
         "rivet/effect.rivet",
         include_str!("../../framework/effect.rivet"),
     ),
@@ -54,6 +58,11 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "rivet/causes.rivet",
         include_str!("../../framework/causes.rivet"),
+    ),
+    // Before `car`, which steps it.
+    (
+        "rivet/engine.rivet",
+        include_str!("../../framework/engine.rivet"),
     ),
     ("rivet/car.rivet", include_str!("../../framework/car.rivet")),
     (
@@ -147,6 +156,10 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "rivet/rifle.rivet",
         include_str!("../../framework/rifle.rivet"),
+    ),
+    (
+        "rivet/scope.rivet",
+        include_str!("../../framework/scope.rivet"),
     ),
     (
         "rivet/walk.rivet",

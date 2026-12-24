@@ -18,8 +18,6 @@ pub struct Looking {
     -- Degrees for each point the mouse moves.
     mouse: number = 0.12
     stick: number = 150
-    view: number = 70
-    sight_view: number = 62
 
     -- When a death turns the view to where the shot came from.
     death_view: number = 34

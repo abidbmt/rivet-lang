@@ -1,35 +1,382 @@
-use map.{FIELD, base_of}
-use ground.{middle}
+use map.{FIELD, base_of, ACROSS}
+use ground.{CELL}
 use sides.{Side}
-use units.{Unit, units_of}
+use squads.{Squad, Kind, squads_of, living, right_of, breaks, walks}
 use orders.{give}
+use places.{Place, held, holder}
+use fight.{sees, stands_by}
+use guns.{in_reach, RANGE}
 
--- A side that no player commands. It sends a wave through one of the three gaps now and then, and the men
--- of a wave that are left stay where it ended.
+-- The side that no player commands. It has one plan at a time, and one can see it coming: it gathers before a
+-- place, some of it keep the heads down there while the guns fire and the others go round, and then all of them
+-- go in. When it has lost too many it goes home and gathers new ones.
 
-let WAVE = 90               -- men
-let BETWEEN = 250           -- steps
-let GAPS = [middle(64, 26), middle(64, 64), middle(64, 101)]
+pub enum Phase {
+    Gather
+    GoRound
+    GoIn
+    Rest
+}
 
-pub fn think(side: Side, tick: int) {
-    if tick % BETWEEN != 200 {
+struct Plan {
+    goal: Vector3
+    from: Vector3               -- the way it comes, a stud long
+    round: int                  -- on which side the others go round: 1 or -1
+    front: [Squad]              -- who keep their heads down,
+    others: [Squad]             -- who go round
+    guns: [Squad]
+    men: int                    -- when it began
+    phase: Phase = .Gather
+    since: int
+}
+
+pub var plans: [Side: Plan] = [:]
+
+-- The step from which it calls everybody home again.
+let alarm: [Side: int] = [:]
+
+let dice = Random.new()
+
+let THINKS = 10                 -- steps
+let RIFLES = 9                  -- squads in an attack,
+let ALL = 14                    -- and in one on the other's base, or on many
+let STRENGTH = 230              -- studs round a place that count for how strong they are there
+let STRONG = 60                 -- men
+let GATHERS = 230               -- studs before the goal
+let NEAR = 115                  -- studs: where the front lies down
+let ASIDE = 210                 -- studs to the side that the others go
+let GATHERING = 300             -- steps at most
+let ROUND = 260
+let IN = 400
+let RESTS = 120
+let TOO_FEW = 0.45              -- of the men it began with
+let DANGER = 285                -- studs from its base:
+let MANY = 3                    -- so many squads there, and everybody comes home
+let FLOOD = 90                  -- men there: so many, and their own base must be all but empty
+let GUARDS = 2                  -- squads that never leave the base
+let BEFORE = 100                -- studs before the base
+let STRIKES = 200               -- steps after the last alarm in which it strikes back
+let STAYS = 170                 -- studs
+let AGAIN = 80                  -- steps between two orders to those who defend
+let CROWD = 60                  -- studs
+let TOO_NEAR = 45               -- studs: where its own men stand it doesn't fire
+let GARRISON = 2                -- squads that stay at a place it took
+
+fn strikes_back(side: Side, tick: int) -> bool {
+    tick < (alarm[side] ?? -STRIKES) + STRIKES
+}
+
+-- What it wants next: a place that isn't its own, and once all are, the other's base.
+fn goal_of(side: Side, tick: int) -> Vector3 {
+    let wants = held.filter(|one| one.by != side)
+
+    if wants.len() == 0 {
+        return base_of(side.other())
+    }
+
+    -- An attack on its base has just failed: now they are few, and the crossroads is where new men would come to them.
+    if strikes_back(side, tick) and holder(.Crossroads) != side {
+        return Place.Crossroads.at()
+    }
+
+    -- Where the fewest of them are seen, and among those one or another.
+    let one = wants.least(|one| strength_at(side, one.place.at()) + dice.NextNumber() * 15)
+    (one ?? wants[1]).place.at()
+}
+
+-- How many men of the other side are seen round a place. A car counts for a squad.
+fn strength_at(side: Side, at: Vector3) -> int {
+    var men = 0
+
+    for squad in squads_of(side.other()) {
+        if squad.kind != .Gun and (squad.at - at).Magnitude < STRENGTH and sees(side, squad) {
+            men += if squad.kind == .Car { 10 } else { squad.men.len() }
+        }
+    }
+
+    men
+}
+
+fn inside(at: Vector3) -> Vector3 {
+    let most = ACROSS * CELL - 40
+    FIELD.ways.nearest_open(Vector3(math.clamp(at.X, 40, most), 0, math.clamp(at.Z, 40, most)))
+}
+
+-- Those of a kind who aren't bound to a place, the nearest first.
+fn free(side: Side, kind: Kind, to: Vector3, tick: int) -> [Squad] {
+    let those = squads_of(side).filter(|squad| {
+        squad.kind == kind and squad.task?.order is not .Hold and not breaks(squad, tick) and squad.men.len() * 2 >= squad.kit.men
+    })
+
+    those.sort(|a, b| (a.at - to).Magnitude < (b.at - to).Magnitude)
+    those
+}
+
+fn new_plan(side: Side, tick: int) {
+    let goal = goal_of(side, tick)
+    let rifles = free(side, .Rifles, goal, tick)
+    let gunners = free(side, .Gunners, goal, tick)
+
+    if rifles.len() < 5 {
         return
     }
 
-    let idle = units_of(side).filter(|unit| unit.task == nil)
+    let coming = goal - base_of(side)
+    let round = if goal.Z < 300 { 1 } else if goal.Z > 700 { -1 } else if dice.NextNumber() < 0.5 { 1 } else { -1 }
+    let most = if goal == base_of(side.other()) or strikes_back(side, tick) or strength_at(side, goal) > STRONG { ALL } else { RIFLES }
+    let front: [Squad] = []
+    let others: [Squad] = free(side, .Car, goal, tick)
 
-    if idle.len() > 0 {
-        -- One out of so many, so that a few of each kind go along.
-        let each = math.ceil(idle.len() / WAVE)
-        let wave: [Unit] = []
+    for (i, squad) in rifles.enumerate() {
+        if i <= most // 2 {
+            front.push(squad)
+        } else if i <= most {
+            others.push(squad)
+        }
+    }
 
-        for (i, unit) in idle.enumerate() {
-            if i % each == 0 {
-                wave.push(unit)
+    for (i, squad) in gunners.enumerate() {
+        if i <= 4 {
+            front.push(squad)
+        }
+    }
+
+    -- Along the way across, so that both fight at the same end of the map.
+    let from = Vector3(side.ahead(), 0, coming.Z / 900).Unit
+
+    let plan = Plan(
+        goal: goal,
+        from: from,
+        round: round * side.ahead(),
+        front: front,
+        others: others,
+        guns: free(side, .Gun, goal, tick),
+        men: count_men(front) + count_men(others),
+        since: tick,
+    )
+
+    plans[side] = plan
+    give(FIELD, front, .Fight(inside(goal - from * GATHERS)))
+    give(FIELD, others, .Fight(inside(goal - from * (GATHERS + 50) + aside(plan) * 0.5)))
+    give(FIELD, plan.guns, .Walk(inside(goal - from * (RANGE * 0.85))))
+    guard_home(side, plan, tick)
+}
+
+-- Whoever doesn't go along lies before the base, in a front.
+fn guard_home(side: Side, plan: Plan, tick: int) {
+    let front = base_of(side) + Vector3(side.ahead() * BEFORE, 0, 0)
+    let stay: [Squad] = []
+
+    for kind in [Kind.Rifles, .Gunners] {
+        for squad in free(side, kind, front, tick) {
+            let goes = plan.front.contains(squad) or plan.others.contains(squad)
+
+            if not goes and (squad.at - front).Magnitude > STAYS {
+                stay.push(squad)
             }
         }
-
-        give(FIELD, wave, .Fight(GAPS[tick // BETWEEN % 3 + 1]))
-        give(FIELD, wave, .Fight(base_of(side.other())), queued: true)
     }
+
+    give(FIELD, stay, .Fight(front))
+}
+
+fn aside(plan: Plan) -> Vector3 {
+    right_of(plan.from) * (plan.round * ASIDE)
+}
+
+fn count_men(squads: [Squad]) -> int {
+    var men = 0
+
+    for squad in living(squads) {
+        men += squad.men.len()
+    }
+
+    men
+}
+
+fn go(plan: Plan, phase: Phase, tick: int) {
+    plan.phase = phase
+    plan.since = tick
+}
+
+fn all_stand(squads: [Squad]) -> bool {
+    not living(squads).any(|squad| squad.going)
+}
+
+-- Where a shell hurts most of those it sees: many near each other, who don't walk.
+fn best_target(side: Side, gun: Squad) -> Vector3? {
+    let foes = squads_of(side.other()).filter(|foe| in_reach(gun.at, foe.at) and sees(side, foe))
+
+    foes.least(|foe| {
+        let near = foes.count(|other| (other.at - foe.at).Magnitude < CROWD)
+        let friends = stands_by(side, foe.at, TOO_NEAR) != nil
+        if walks(foe) or friends { nil } else { -near }
+    })?.at
+}
+
+pub fn guns_fire(side: Side) {
+    for gun in squads_of(side) {
+        if gun.kind == .Gun and gun.task == nil and gun.shells > 2 {
+            give(FIELD, [gun], .Shell(best_target(side, gun) ?? continue))
+        }
+    }
+}
+
+fn follow(side: Side, plan: Plan, tick: int) {
+    let waited = tick - plan.since
+    let front = living(plan.front)
+    let others = living(plan.others)
+
+    if plan.phase != .Rest and count_men(front) + count_men(others) < plan.men * TOO_FEW {
+        go_home(side, plan, tick)
+        return
+    }
+
+    match plan.phase {
+        Gather => {
+            if waited > GATHERING or (all_stand(plan.front) and all_stand(plan.others)) {
+                go(plan, .GoRound, tick)
+                give(FIELD, front, .Fight(inside(plan.goal - plan.from * NEAR)))
+                give(FIELD, others, .Fight(inside(plan.goal + aside(plan) - plan.from * 60)))
+            }
+        }
+        GoRound => {
+            if waited > ROUND or (waited > 50 and all_stand(plan.others)) {
+                go(plan, .GoIn, tick)
+                give(FIELD, others, .Fight(plan.goal))
+                give(FIELD, front, .Fight(plan.goal), queued: true)
+            }
+        }
+        GoIn => {
+            let taken = held.any(|one| one.by == side and one.place.at() == plan.goal)
+
+            if taken {
+                leave_garrison(plan)
+                go(plan, .Rest, tick)
+            } else if waited > IN {
+                go_home(side, plan, tick)
+            }
+        }
+        Rest => {
+            if waited > RESTS {
+                plans.remove(side)
+            }
+        }
+    }
+}
+
+fn leave_garrison(plan: Plan) {
+    let rifles = living(plan.front).filter(|squad| squad.kind == .Rifles)
+
+    for (i, squad) in rifles.enumerate() {
+        if i <= GARRISON {
+            give(FIELD, [squad], .Hold)
+        }
+    }
+}
+
+fn go_home(side: Side, plan: Plan, tick: int) {
+    go(plan, .Rest, tick)
+    let home = if holder(.Crossroads) == side { Place.Crossroads.at() } else { base_of(side) }
+    let all = living(plan.front)
+
+    for squad in living(plan.others) {
+        all.push(squad)
+    }
+
+    for gun in living(plan.guns) {
+        all.push(gun)
+    }
+
+    give(FIELD, all, .Walk(home + Vector3(side.ahead() * -40, 0, 0)))
+}
+
+-- Where the others come at its base, once enough of them are seen there.
+fn threat_to(side: Side) -> Vector3? {
+    let base = base_of(side)
+    let near = squads_of(side.other()).filter(|squad| (squad.at - base).Magnitude < DANGER and sees(side, squad))
+
+    if near.len() < MANY {
+        return nil
+    }
+
+    var middle = Vector3(0, 0, 0)
+
+    for squad in near {
+        middle += squad.at / near.len()
+    }
+
+    middle
+}
+
+-- Whoever is free and nearer to the base stands between them and it, where new men come. The others come at
+-- them from behind.
+fn defend(side: Side, threat: Vector3, tick: int) {
+    if tick < (alarm[side] ?? 0) {
+        return
+    }
+
+    alarm[side] = tick + AGAIN
+    plans.remove(side)
+    let base = base_of(side)
+    let to = base + (threat - base) * 0.4
+    let before: [Squad] = []
+    let behind: [Squad] = []
+
+    for kind in Kind.cases {
+        for squad in free(side, kind, to, tick) {
+            -- Who stands there already has dug in by now.
+            let is_there = not walks(squad) and kind != .Car and (squad.at - to).Magnitude < STAYS
+
+            if kind == .Gun or squad.foe != nil or is_there {
+                continue
+            }
+
+            let past_them = (squad.at - base).Magnitude > (threat - base).Magnitude
+            if kind == .Car or past_them { behind.push(squad) } else { before.push(squad) }
+        }
+    }
+
+    -- Whoever comes with everybody left nobody at home: then the others go there instead.
+    let nobody_home = strength_at(side, threat) > FLOOD
+    give(FIELD, before, .Fight(inside(to)))
+    give(FIELD, behind, .Fight(if nobody_home { base_of(side.other()) } else { inside(threat) }))
+}
+
+pub fn think(side: Side, tick: int) {
+    if tick % THINKS != 0 {
+        return
+    }
+
+    if tick % (THINKS * 3) == 0 {
+        guns_fire(side)
+    }
+
+    if tick <= THINKS {
+        let base = base_of(side)
+        let guards = free(side, .Rifles, base, tick)
+
+        for (i, squad) in guards.enumerate() {
+            if i <= GUARDS {
+                give(FIELD, [squad], .Fight(base + Vector3(side.ahead() * 30, 0, (i - 1.5) * 120)))
+                give(FIELD, [squad], .Hold, queued: true)
+            }
+        }
+    }
+
+    if let threat = threat_to(side) {
+        defend(side, threat, tick)
+        return
+    }
+
+    if let plan = plans[side] {
+        follow(side, plan, tick)
+    } else {
+        new_plan(side, tick)
+    }
+}
+
+pub fn forget_plans() {
+    plans.clear()
+    alarm.clear()
 }

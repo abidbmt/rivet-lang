@@ -1,13 +1,21 @@
 # The first evening
 
-The smallest version of the big game (step 5 of the plan), in grey boxes: 38 people of one community, one side of them, in a valley of 1,500 by 600 metres. One officer, four squads of nine, each with a leader and a medic. Programs fill every seat a player doesn't take.
+**Twenty minutes of one squad**, in grey boxes: eight people of one community ride out, take a farm and hold it. Programs fill every seat a player doesn't take. This is what one plays now ([twenty.rivet](twenty.rivet)).
 
-It is built in parts, and each is played before the next:
+| Minute | What a rifleman lives |
+|---|---|
+| 0 | He stands behind the truck. The leader calls him by name: "We take the farm, six hundred metres down the road. Get on!" It leaves as soon as every player sits |
+| 1 | They ride. The leader says what is there, and what each will do |
+| 2 | Off, behind the last hedge, 180 metres before the farm. Eight of theirs hold it |
+| then | Once it is theirs: wounded, magazines from the truck, sandbags |
+| after that | They come back for it from the east, eight of them, and once more, eleven. It can be lost |
 
-1. **The order.** Here now.
-2. **A man down.** Here now: wounded, carried, treated, or dead for good.
-3. **Forty against a hundred.** Here now: programs on the other side that hold, fall back and come again.
-4. **A whole evening.** Here now: ninety minutes, played by programs a hundred times.
+- **Three things stand on the screen:** what to do now, a sign over the place it means, and the name of the leader and of whichever mate one looks at.
+- **Whoever dies** goes on eight seconds later as one of the programs of the squad, where that one stands. If none is left, they come from the camp by truck, as the programs' recruits do.
+- **No key without an answer:** a row of sandbags that can't lie here says why, and one that is being filled counts its seconds.
+- When it is over, everybody reads how it ended for forty seconds, and it begins again.
+
+**The long evening** came before it and rests until these twenty minutes are good: 38 people, one side of them, in a valley of 1,500 by 600 metres, for ninety minutes. One officer, four squads of nine, each with a leader and a medic. Its tests begin with `ninety()`, and all that follows here is about it.
 
 ## The order
 
@@ -95,6 +103,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [officer.rivet](officer.rivet), [squads.rivet](squads.rivet) | What programs do as the officer, as a leader, and behind one |
 | [evening.rivet](evening.rivet) | The evening as it is played, and what a player may ask of it |
 | [care.rivet](care.rivet) | What becomes of somebody who is hit, and what others may do for them |
+| [twenty.rivet](twenty.rivet), [goal_seen.rivet](goal_seen.rivet), [ridden.rivet](ridden.rivet) | The twenty minutes of one squad, what the screen shows of them, and their tests |
 | [first.rivet](first.rivet), [begun.rivet](begun.rivet) | The first words of a life, and the tests of the first minute |
 | [leader_seen.rivet](leader_seen.rivet) | The name over the head of whoever leads the player |
 | [known.rivet](known.rivet) | Which enemies a player's machine is told of: none behind a house |

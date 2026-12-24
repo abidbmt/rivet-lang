@@ -1,8 +1,8 @@
 use map.{base_of}
 use play.{command}
 use sides.{Side}
-use sight.{sees}
-use units.{Unit, everyone}
+use fight.{sees}
+use squads.{Squad, everyone}
 
 -- What a player gains in the depot whose machine lies, beside an honest one.
 
@@ -12,9 +12,9 @@ let RUN = 1
 fn men_of(side: Side) -> [int] {
     let men: [int] = []
 
-    for unit in Unit {
-        if unit.side == side {
-            men.push(unit.id)
+    for squad in Squad {
+        if squad.side == side {
+            men.push(squad.id)
         }
     }
 
@@ -25,14 +25,14 @@ fn men_of(side: Side) -> [int] {
 -- What isn't hers
 ------------------------------------------------------------------------
 
-test("orders: another's units, and somebody she doesn't see") {
+test("orders: another's squads, and one she doesn't see") {
     let ana = await join("Ana")
     let _ = await join("Bo")
     await task.wait(0.5)
     let his = men_of(.East)
     let mine = men_of(.West)
-    let to = base_of(.West) + Vector3(0, 0, 150)
-    command(ana, his, .Walk(to), false)
+    let to = base_of(.West) + Vector3(180, 0, 0)
+    command(ana, his, .Walk(to, nil), false)
     command(ana, his, .Stop, true)
     var obey = 0
 
@@ -47,7 +47,7 @@ test("orders: another's units, and somebody she doesn't see") {
     var asked = 0
 
     for id in his {
-        if sees(.West, everyone[id]!.at) or asked == 40 {
+        if sees(.West, everyone[id]!) or asked == 40 {
             continue
         }
 
@@ -65,7 +65,8 @@ test("orders: another's units, and somebody she doesn't see") {
     var astray = 0
 
     for at in [Vector3(1e9, 0, 0), Vector3(200, 50, 200), Vector3(0 / 0, 0, 100), Vector3(math.huge, 0, math.huge)] {
-        command(ana, [mine[2]], .Walk(at), false)
+        command(ana, [mine[2]], .Walk(at, nil), false)
+        command(ana, [mine[2]], .Shell(at), false)
 
         if everyone[mine[2]]!.task != nil {
             astray += 1
@@ -86,7 +87,7 @@ test("orders: another's units, and somebody she doesn't see") {
 client remote fn flood(units: [int], each: number, queued: bool, seconds: number) {
     for turn in 1..math.round(seconds / each) {
         let to = if turn % 2 == 0 { Vector3(200, 0, 200) } else { Vector3(820, 0, 820) }
-        command(units, .Walk(to), queued)
+        command(units, .Walk(to, nil), queued)
         await task.wait(each)
     }
 }
@@ -102,7 +103,9 @@ test fn heavy(ana: Player, name: string, each: number, queued: bool, seconds: nu
     }
 
     print("+ {name}: seconds {seconds}, waiting {waits}")
-    expect(waits <= mine.len() * 10)
+
+    -- Each squad remembers 20 orders and no more.
+    expect(waits <= mine.len() * 20)
 }
 
 test("flood: an honest player gives two orders a second") {
