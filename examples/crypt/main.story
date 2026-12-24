@@ -24,7 +24,7 @@ the bag of someone who has everything
       UIPadding
       Frame  size {1, -52}, {0, 44}
         TextLabel  text "What you carry"  size {1, 0}, {0, 0}
-      TextButton  text "✕"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
+      TextButton  text "×"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
       ScrollingFrame  at {0, 0}, {0, 52}  size {0.45, -10}, {1, -52}
         UIListLayout
         UIPadding
@@ -72,11 +72,11 @@ an empty bag
       UIPadding
       Frame  size {1, -52}, {0, 44}
         TextLabel  text "What you carry"  size {1, 0}, {0, 0}
-      TextButton  text "✕"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
+      TextButton  text "×"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
       ScrollingFrame  at {0, 0}, {0, 52}  size {0.45, -10}, {1, -52}
         UIListLayout
         UIPadding
       ScrollingFrame  at {0.45, 10}, {0, 52}  size {0.55, -10}, {1, -52}
         UIListLayout
         UIPadding
-        TextLabel  text "Pick a thing to see what it does"  size {1, 0}, {0, 0}
+        TextLabel  text "You carry nothing yet. A chest at the end of a crypt mends that."  size {1, 0}, {0, 0}

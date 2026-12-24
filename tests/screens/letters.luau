@@ -31,9 +31,11 @@ local function wide(letter: string, font: Enum.Font): number
 	local low, high = 0, 10
 
 	for _, size in SIZES do
-		-- Several, and what one more adds, so that the space at a text's end counts too.
-		local w = (TextService:GetTextSize("|" .. string.rep(letter, 20) .. "|", size, font, ANY).X
+		-- A space at a text's end doesn't count, so it is asked between two bars. A letter alone: Garamond joins two of `a`
+		-- into one narrower sign.
+		local w = if letter == " " then (TextService:GetTextSize("|" .. string.rep(letter, 20) .. "|", size, font, ANY).X
 			- TextService:GetTextSize("||", size, font, ANY).X) / 20
+			else TextService:GetTextSize(letter, size, font, ANY).X
 		local whole = math.round(w)
 		low = math.max(low, (whole - 1) / size)
 		high = math.min(high, whole / size)
@@ -59,7 +61,15 @@ end
 
 local out = {}
 
+-- A server hasn't the fonts of Chinese, Japanese and Korean, which a player's Roblox fetches: there a letter of theirs is
+-- an empty box, as wide as a letter that nobody has given a meaning yet.
+local box = wide("\u{378}", Enum.Font.BuilderSans)
+
 for _, letter in more do
+	if wide(letter, Enum.Font.BuilderSans) == box then
+		continue
+	end
+
 	table.insert(out, `{utf8.codepoint(letter)}:{wide(letter, Enum.Font.BuilderSans)}`)
 end
 
