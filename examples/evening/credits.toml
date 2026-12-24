@@ -8,8 +8,8 @@ taken = "2026-12-24"
 
 [[credit]]
 files = ["art/carbine.rbxm"]
-name = "The sounds in it, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2020"
-maker = "Coll Anderson, 3maze, Audiobeast, Levan Nadashvili, Pole Position Production, Double Trouble Audio, Gamemaster Audio, Soundrangers, BlueZone, Olivier Girardot, SculpTunes"
+name = "The sounds in it and in sounds.rivet, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2020"
+maker = "Coll Anderson, 3maze, Audiobeast, Levan Nadashvili, Pole Position Production, Double Trouble Audio, Gamemaster Audio, Soundrangers, BlueZone, Olivier Girardot, SculpTunes, Pole Position, Tovusound, The Sound Pack Tree"
 source = "https://sonniss.com/gameaudiogdc"
 license = "Sonniss GameAudioGDC, free in games"
 taken = "2026-12-24"
