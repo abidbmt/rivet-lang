@@ -578,7 +578,7 @@ client fn start(next: RivetWaiting, now: number) {
     -- Alone it is as loud as any shot. In a full fight it has to be louder to be the one that is heard.
     if given.says == .Danger {
         hushed_until = math.max(hushed_until, next.due + HUSH_FOR)
-        cue.lift = 1 + LIFT * voices.filter(|voice| now < voice.slot.ends).len() / voices.len()
+        cue.lift = 1 + LIFT * voices.count(|voice| now < voice.slot.ends) / voices.len()
     }
 
     let recording = given.recording
