@@ -1,6 +1,6 @@
 use arena.{screen}
-use evening.{Mine, lend_hand, shoulder}
-use keys.{Keys, hand_key, reading, shoulder_key}
+use evening.{Mine, fill_bags, lend_hand, shoulder}
+use keys.{Keys, bags_key, hand_key, reading, shoulder_key}
 use numbers.{METRE, numbers}
 use people.{Role}
 use rivet.window.{fit, room}
@@ -111,6 +111,8 @@ pub client fn look_near() {
         hint = "{hand_key()}  drive"
     } else if at_tail(me) {
         hint = "{hand_key()}  get on"
+    } else if me.near.body.crouch > 0.5 {
+        hint = "{bags_key()}  lay sandbags here"
     }
 }
 
@@ -156,6 +158,10 @@ client {
 
     on Keys.hand.Pressed {
         lend_hand(whom)
+    }
+
+    on Keys.bags.Pressed {
+        fill_bags()
     }
 
     on Keys.shoulder.Pressed {

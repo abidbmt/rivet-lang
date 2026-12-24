@@ -60,13 +60,17 @@ fn rules(land: Land) -> Rules[CarMotion, Nothing, Trying, Pedals, Nothing] {
     )
 }
 
--- What the truck drives on and into.
-pub tag struct Solid: Folder {}
+-- What the truck drives on and into: the valley, and the sandbags that players lay.
+pub tag struct Solid: Instance {}
 
 pub let solid = Land.of([])
 pub client let my_solid = Land.of([])
 pub client let truck_screen = screen_of(rules(my_solid), Players.LocalPlayer!, |_| {})
 pub let trucks = host(rules(solid))
+
+on Solid.added |thing| {
+    solid.add(thing)
+}
 
 pub fn on_road(along: number, way: number) -> CFrame {
     let at = the_road.at(along)
@@ -74,7 +78,6 @@ pub fn on_road(along: number, way: number) -> CFrame {
 }
 
 pub fn park(evening: Evening, valley: Folder) {
-    solid.add(valley)
     let _ = Solid.add(valley)
 
     let wheels = trucks.add()
@@ -213,8 +216,8 @@ client {
     truck_screen.run()
 
     -- What stands in the valley comes to a player's machine a moment after the game.
-    on Solid.added |folder| {
-        my_solid.add(folder)
+    on Solid.added |thing| {
+        my_solid.add(thing)
     }
 }
 
