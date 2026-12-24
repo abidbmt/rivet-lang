@@ -10,6 +10,7 @@ use person.{played, plays}
 let FAR = 3.4 * METRE
 let OVER = 1.9 * METRE
 let ASIDE = 0.75 * METRE
+let WALL_OFF = 0.25 * METRE       -- the camera stays so far from stone
 let MOUSE = 0.25        -- degrees for each point the mouse moves
 let STICK = 170         -- degrees a second
 
@@ -64,9 +65,13 @@ pub client fn draw_view(dt: number) {
 
     let look = CFrame.fromOrientation(pitch + shake * 0.03, yaw, shake * 0.02)
     let fallen = if man.near.doing == .Fallen { eased(man.near.since.age() / 0.6) } else { 0 }
-    let head = (screen.place(man) ?? return).Position + Vector3(0, OVER * (1 - 0.6 * fallen), 0) + look.RightVector * ASIDE
-    let back = look.LookVector * -FAR
-    let free = math.clamp(struck(head, head + back) - 0.08, 0.1, 1)
+    let over = (screen.place(man) ?? return).Position + Vector3(0, OVER * (1 - 0.6 * fallen), 0)
+
+    -- First beside the head, as far as the wall there lets it, and from there back.
+    let aside = look.RightVector * (ASIDE + WALL_OFF)
+    let head = over + aside * math.clamp(struck(over, over + aside) - WALL_OFF / aside.Magnitude, 0, 1 - WALL_OFF / aside.Magnitude)
+    let back = look.LookVector * -(FAR + WALL_OFF)
+    let free = math.clamp(struck(head, head + back) - WALL_OFF / back.Magnitude, 0, 1 - WALL_OFF / back.Magnitude)
     camera.CameraType = .Scriptable
     camera.FieldOfView = 72
     camera.CFrame = look + head + back * free
