@@ -144,16 +144,6 @@ test("from the camp to the farm") {
     expect(car.at.X >= 700)
 }
 
-bench("a step of a car on the road") {
-    let car = placed(ground, HERON, -500, ground.on_road(-500).Z, ground.heading(-500))
-    let hands = Hands()
-
-    measure {
-        pilot(ground, HERON, car, hands, 720)
-        drive(ground, HERON, car, hands)
-    }
-}
-
 test("a hard turn at speed straightens once the key is let go") {
     for cover in [Cover.Gravel, Cover.Grass, Cover.Mud] {
         for (gear, speed) in [(5, 55), (-3, -27)] {
