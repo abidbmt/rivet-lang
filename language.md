@@ -2469,6 +2469,8 @@ struct Racing[T] {
 
 A function given to such a field, and each function it calls by name, changes only what it is given. It is an error to change anything else there, to read a clock, `math.random()` or an Instance, to make, change or send something, and to start `after`, `on` or `spawn`. Under an `if` on the `@once` bool, all of that is fine. It may read a `let`, a `Random` made from a seed it is given, what a ray meets, a player's `UserId` and `Name`, `Players.LocalPlayer` and `workspace.Gravity`.
 
+A `for` over a map or a set comes in no set order, so there it may do what is the same in any order: change each item by itself, add up, keep the most or the least, fill a list that is sorted after. It is an error when the order matters: the last one stays, the first one is taken, or what one item left is read for the next.
+
 The rule doesn't look into a function value that comes from outside, a trait's method or a Luau package.
 
 ### Studio plugins
