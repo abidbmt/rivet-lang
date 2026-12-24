@@ -67,13 +67,12 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/sector.rivet"),
     ),
     (
-<<<<<<< HEAD
-        "rivet/sound.rivet",
-        include_str!("../../framework/sound.rivet"),
-=======
         "rivet/skyline.rivet",
         include_str!("../../framework/skyline.rivet"),
->>>>>>> origin/main
+    ),
+    (
+        "rivet/sound.rivet",
+        include_str!("../../framework/sound.rivet"),
     ),
     (
         "rivet/text.rivet",
