@@ -1,3 +1,8 @@
+where a shell went in
+  ScreenGui  "Picture"
+    UIScale
+    Frame  "Hit"  at {1, -16}, {0, 60}  size {0.34, 0}, {0.36, 0}
+      TextLabel  text "Through the side of the hull, 60 mm at 34 degrees. The driver is out, and the gun can't fire."  at {0, 0}, {1, 0}  size {1, 0}, {0, 0}
 the driver's dials, and an engine that boils
   ScreenGui  "Dashboard"
     UIScale
@@ -155,11 +160,6 @@ the driver's dials, and an engine that boils
         UIStroke
         Frame  at {0.5, 0}, {0.5, 0}  size {1.8, 0}, {1.8, 0}
           UICorner
-where a shell went in
-  ScreenGui  "Picture"
-    UIScale
-    Frame  "Hit"  at {1, -16}, {0, 60}  size {0.34, 0}, {0.36, 0}
-      TextLabel  text "Through the side of the hull, 60 mm at 34 degrees. The driver is out, and the gun can't fire."  at {0, 0}, {1, 0}  size {1, 0}, {0, 0}
 a gunner's sight
   ScreenGui  "Told"
     UIScale
