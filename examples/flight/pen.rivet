@@ -1,0 +1,136 @@
+-- Draws light on a flat part of the cockpit: lines and words, set anew each frame, cut off at its edges.
+
+pub struct Pen {
+    part: Part
+    gui: SurfaceGui
+
+    -- Dots across and down.
+    size: Vector2
+    color: Color3
+    lines: [Frame] = []
+    words: [TextLabel] = []
+    drawn: int = 0
+    said: int = 0
+
+    fn begin(self) {
+        self.drawn = 0
+        self.said = 0
+    }
+
+    -- What wasn't drawn again goes.
+    fn finish(self) {
+        for (i, line) in self.lines.enumerate() {
+            line.Visible = i <= self.drawn
+        }
+
+        for (i, word) in self.words.enumerate() {
+            word.Visible = i <= self.said
+        }
+    }
+
+    fn line(self, a: Vector2, b: Vector2, thick: number, color: Color3? = nil) {
+        let (from, to) = cut(a, b, self.size) ?? return
+        self.drawn += 1
+
+        if self.drawn > self.lines.len() {
+            self.lines.push(Frame(AnchorPoint: Vector2(0.5, 0.5), BorderSizePixel: 0, Parent: self.gui))
+        }
+
+        let frame = self.lines[self.drawn]
+        let along = to - from
+        let middle = (from + to) / 2
+        frame.Position = UDim2(0, middle.X, 0, middle.Y)
+        frame.Size = UDim2(0, along.Magnitude + thick * 0.5, 0, thick)
+        frame.Rotation = math.deg(math.atan2(along.Y, along.X))
+        frame.BackgroundColor3 = color ?? self.color
+    }
+
+    fn path(self, points: [Vector2], thick: number, color: Color3? = nil) {
+        for i in 2..points.len() {
+            self.line(points[i - 1], points[i], thick, color)
+        }
+    }
+
+    fn ring(self, middle: Vector2, wide: number, thick: number, color: Color3? = nil, sides: int = 12) {
+        var last = middle + Vector2(wide, 0)
+
+        for i in 1..sides {
+            let turn = i / sides * 2 * math.pi
+            let next = middle + Vector2(math.cos(turn), math.sin(turn)) * wide
+            self.line(last, next, thick, color)
+            last = next
+        }
+    }
+
+    -- `at` is the middle of its left end, its right end, or itself.
+    fn say(self, text: string, at: Vector2, high: number, side: Enum.TextXAlignment = .Center, color: Color3? = nil) {
+        if at.X < 0 or at.Y < high / 2 or at.X > self.size.X or at.Y > self.size.Y - high / 2 {
+            return
+        }
+
+        self.said += 1
+
+        if self.said > self.words.len() {
+            self.words.push(TextLabel(BackgroundTransparency: 1, Font: .RobotoMono, TextStrokeTransparency: 0.55, Size: UDim2(0, 600, 0, 80), Parent: self.gui))
+        }
+
+        let word = self.words[self.said]
+        word.Text = text
+        word.TextSize = high
+        word.TextColor3 = color ?? self.color
+        word.TextXAlignment = side
+        word.AnchorPoint = Vector2(if side == .Right { 1 } else if side == .Center { 0.5 } else { 0 }, 0.5)
+        word.Position = UDim2(0, at.X, 0, at.Y)
+    }
+}
+
+-- A part `wide` and `high` in studs that faces the pilot, with so many dots a stud.
+pub client fn pen(name: string, wide: number, high: number, dots: number, color: Color3, bright: number, back: number) -> Pen {
+    let size = Vector2(wide * dots, high * dots)
+
+    let part = Part(
+        Name: name,
+        Size: Vector3(wide, high, 0.01),
+        Color: Color3.fromRGB(5, 8, 7),
+        Material: .SmoothPlastic,
+        Transparency: back,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+    )
+
+    let gui = SurfaceGui(Face: .Back, CanvasSize: size, LightInfluence: 0, Brightness: bright, ClipsDescendants: true, Parent: part)
+    Pen(part: part, gui: gui, size: size, color: color)
+}
+
+-- The piece of a line that lies on the sheet.
+fn cut(a: Vector2, b: Vector2, size: Vector2) -> (Vector2, Vector2)? {
+    let along = b - a
+    var from = 0.0
+    var to = 1.0
+
+    for (step, room) in [(-along.X, a.X), (along.X, size.X - a.X), (-along.Y, a.Y), (along.Y, size.Y - a.Y)] {
+        if step == 0 {
+            if room < 0 {
+                return nil
+            }
+        } else if step < 0 {
+            from = math.max(from, room / step)
+        } else {
+            to = math.min(to, room / step)
+        }
+    }
+
+    if from >= to { nil } else { (a + along * from, a + along * to) }
+}
+
+test("a line is cut at the sheet's edges") {
+    let size = Vector2(100, 50)
+    let (a, b) = cut(Vector2(-50, 25), Vector2(150, 25), size)!
+    expect(a == Vector2(0, 25) and b == Vector2(100, 25))
+    expect(cut(Vector2(-10, -10), Vector2(110, -5), size) == nil)
+    let (c, d) = cut(Vector2(10, 10), Vector2(20, 20), size)!
+    expect(c == Vector2(10, 10) and d == Vector2(20, 20))
+}
