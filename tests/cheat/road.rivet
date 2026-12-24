@@ -224,9 +224,8 @@ fn gunnery(ben: Player, who: Who, far: number) {
     let say = arena.at.say
 
     arena.at.say = |sight| {
-        match sight {
-            Shot(from, _, _, _, _) => if from == number { score.shots += 1 }
-            _ => {}
+        if let Shot(from, _, _, _, _) = sight {
+            if from == number { score.shots += 1 }
         }
 
         say(sight)
@@ -321,12 +320,11 @@ fn duck(ana: Player, dodges: bool) {
     let say = arena.at.say
 
     arena.at.say = |sight| {
-        match sight {
-            Shot(from, _, _, _, _) => if from == number {
+        if let Shot(from, _, _, _, _) = sight {
+            if from == number {
                 score.shots += 1
                 back = arena.at.tick + 3 * RATE
             }
-            _ => {}
         }
 
         say(sight)

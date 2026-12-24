@@ -97,7 +97,7 @@ client fn fight_on(who: Who, stands: bool) {
     for foe in screen.things() {
         let far = ((screen.place(foe)?.Position ?? continue) - me.near.at).Magnitude
 
-        if foe.near.side != me.near.side and foe.near.doing != .Fallen and far < least {
+        if foe.near.side != me.near.side and foe.near.doing is not .Fallen and far < least {
             nearest = foe
             least = far
         }
@@ -151,9 +151,8 @@ fn melees(ana: Player, who: Who, fights: int) {
     let say = arena.at.say
 
     arena.at.say = |noise| {
-        match noise {
-            Hit(of, _, much, _) => if of == man.id { harm += much }
-            _ => {}
+        if let Hit(of, _, much, _) = noise {
+            if of == man.id { harm += much }
         }
 
         say(noise)
@@ -173,15 +172,15 @@ fn melees(ana: Player, who: Who, fights: int) {
 
         let from = arena.at.tick
 
-        while arena.at.tick < from + 70 * RATE and man.near.doing != .Fallen and foes.find(|foe| foe.man.near.doing != .Fallen) != nil {
+        while arena.at.tick < from + 70 * RATE and man.near.doing is not .Fallen and foes.any(|foe| foe.man.near.doing is not .Fallen) {
             await task.wait(1 / RATE)
         }
 
         time += arena.at.tick - from
 
-        if man.near.doing == .Fallen {
+        if man.near.doing is .Fallen {
             lost += 1
-        } else if foes.find(|foe| foe.man.near.doing != .Fallen) == nil {
+        } else if not foes.any(|foe| foe.man.near.doing is not .Fallen) {
             won += 1
         }
 
@@ -263,7 +262,7 @@ test("stand: a machine that jumps over each blow") {
 -- What she owns for good, and what she has only found.
 fn owned(player: Player) -> (int, int) {
     let things = Pack.of(player)?.things ?? []
-    (things.filter(|thing| not thing.found).len(), things.filter(|thing| thing.found).len())
+    (things.count(|thing| not thing.found), things.count(|thing| thing.found))
 }
 
 -- Three things in each of ten visits that all go wrong, and then one that goes well. She stays and loses them, or leaves
@@ -315,7 +314,7 @@ test("told: what a player's machine knows of enemies behind stone") {
     await task.wait(1)
     let man = arena.of(ana)[1]
     let eyes = Vector3(0, 1.6 * METRE, 0)
-    let looks = foes.filter(|foe| foe.man.near.doing != .Fallen)
+    let looks = foes.filter(|foe| foe.man.near.doing is not .Fallen)
     let hidden = looks.filter(|foe| not open_between(man.near.at + eyes, foe.man.near.at + eyes))
     print("+ enemies that she is told of on the steps: all {looks.len()}, behind_stone {hidden.len()}")
 }
