@@ -39,7 +39,7 @@ fn go_on(evening: Evening, seconds: number) {
         care_passes(evening, 0.5)
 
         for man in evening.men {
-            if man.up() {
+            if man.on_foot() {
                 if let Go(to, run) = man.task {
                     let off = to - man.at
                     man.at += if off.Magnitude < 1 { off } else { off.Unit * math.min(off.Magnitude, if run { 2.7 } else { 1.4 } * METRE) }
@@ -71,9 +71,9 @@ test("the medic brings one back from death, and one nobody reaches dies for good
     let evening = small(6)
     let (medic, mate) = (evening.men[3], evening.men[5])
     hurt(evening, mate, "a shot", false)
-    expect(mate.state == .Wounded and mate.up())
+    expect(mate.state == .Wounded and mate.on_foot())
     hurt(evening, mate, "a shot", false)
-    expect(mate.state == .Dying and not mate.up())
+    expect(mate.state == .Dying and not mate.on_foot())
     go_on(evening, 40)
     expect(mate.state == .Fit)
 
@@ -108,7 +108,7 @@ test("the next in line leads at once, and knows no order until he asks") {
     hurt(evening, evening.officer()!, "a shot in the head", true)
     go_on(evening, 1)
     expect(evening.officer()!.id == next.id)
-    expect(evening.leader(1)!.up())
+    expect(evening.leader(1)!.on_foot())
 }
 
 test("somebody carried bleeds half as fast, and the truck takes them to the doctor") {

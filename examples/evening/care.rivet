@@ -55,11 +55,12 @@ pub fn settle(evening: Evening, man: Trooper) {
         lower(evening, man)
     }
 
-    if man.up() or man.carried_by != 0 and state != .Dying {
-        put_down(evening, man)
+    -- Whoever carries a dying man goes on with him. Anybody else is set down.
+    if state != .Dying {
+        carrier_sets_down(evening, man)
     }
 
-    evening.turned(man)
+    evening.state_changed(man)
 
     if state == .Dead {
         bury(evening, man)
@@ -95,7 +96,7 @@ fn bury(evening: Evening, man: Trooper) {
 -- Out of the evening. Whoever carried them has free hands again.
 pub fn gone(evening: Evening, man: Trooper) {
     lower(evening, man)
-    put_down(evening, man)
+    carrier_sets_down(evening, man)
 
     if man.seat != 0 {
         evening.truck.seats[man.seat] = 0
@@ -110,8 +111,8 @@ pub fn gone(evening: Evening, man: Trooper) {
 pub fn succeed(evening: Evening) {
     let officer = evening.officer()
 
-    if not evening.alone and not (officer?.up() ?? false) {
-        if let next = evening.men.find(|man| man.leads() and man.side == .South and man.up()) {
+    if not evening.alone and not (officer?.on_foot() ?? false) {
+        if let next = evening.men.find(|man| man.leads() and man.side == .South and man.on_foot()) {
             -- They trade places: whoever was the officer is one of that squad, should he live.
             if let down = officer {
                 evening.promote(down, .Rifleman)
@@ -128,11 +129,11 @@ pub fn succeed(evening: Evening) {
     for squad in evening.squads {
         let leader = evening.leader(squad.number)
 
-        if leader?.up() ?? false {
+        if leader?.on_foot() ?? false {
             continue
         }
 
-        let all = evening.of_squad(squad.number).filter(|man| man.up())
+        let all = evening.of_squad(squad.number).filter(|man| man.on_foot())
         let programs = all.filter(|man| man.player == nil)
 
         -- In the twenty minutes a player follows as long as there is somebody to follow.
@@ -145,8 +146,8 @@ pub fn succeed(evening: Evening) {
 
         evening.promote(next, .Leader)
         squad.order = 0
-        squad.there = false
-        squad.stands = evening.clock
+        squad.arrived = false
+        squad.stands_since = evening.clock
         squad.trail = []
         squad.asks = evening.clock + 5
     }
@@ -161,7 +162,7 @@ fn near(a: Trooper, b: Trooper) -> bool {
 }
 
 pub fn free_hands(man: Trooper) -> bool {
-    man.up() and man.helps == 0 and man.carries == 0
+    man.on_foot() and man.helps == 0 and man.carries == 0
 }
 
 -- A medic begins with somebody. It goes on while both stay where they are.
@@ -189,15 +190,12 @@ pub fn work(man: Trooper) -> number {
 }
 
 fn go_on_helping(evening: Evening, medic: Trooper) {
-    let whom = medic.helps
-    medic.helps = 0
-    let man = evening.man(whom) ?? return
+    let man = evening.man(medic.helps)
 
-    if man.fit() or not near(medic, man) or (medic.at - medic.stood).Magnitude > 0.8 * METRE {
+    if man == nil or man.fit() or not near(medic, man) or (medic.at - medic.stood).Magnitude > 0.8 * METRE {
+        medic.helps = 0
         return
     }
-
-    medic.helps = whom
 
     if evening.clock - medic.helped >= work(man) {
         medic.helps = 0
@@ -215,8 +213,8 @@ pub fn lift(evening: Evening, by: Trooper, man: Trooper) -> bool {
     by.goes_to = 0
     by.carries = man.id
     man.carried_by = by.id
-    evening.turned(man)
-    evening.turned(by)
+    evening.state_changed(man)
+    evening.state_changed(by)
     true
 }
 
@@ -228,17 +226,17 @@ pub fn lower(evening: Evening, by: Trooper) {
 
     let man = evening.man(by.carries)
     by.carries = 0
-    evening.turned(by)
+    evening.state_changed(by)
 
     if let man = man {
         man.carried_by = 0
         man.at = by.at
-        evening.turned(man)
+        evening.state_changed(man)
     }
 }
 
--- The other way round: whoever carries this one lets go.
-fn put_down(evening: Evening, man: Trooper) {
+-- The other way round: whoever carries this one, if anybody does, lets go.
+fn carrier_sets_down(evening: Evening, man: Trooper) {
     if man.carried_by != 0 {
         if let by = evening.man(man.carried_by) {
             lower(evening, by)
@@ -275,7 +273,7 @@ fn take_seat(evening: Evening, man: Trooper, seat: int?) -> bool {
     evening.truck.seats[seat] = man.id
     man.seat = seat
     man.boards = false
-    evening.turned(man)
+    evening.state_changed(man)
     true
 }
 
@@ -304,7 +302,7 @@ pub fn get_off(evening: Evening, man: Trooper, to: Vector3? = nil) -> bool {
     evening.truck.seats[man.seat] = 0
     man.seat = 0
     man.at = to ?? beside
-    evening.turned(man)
+    evening.state_changed(man)
     true
 }
 

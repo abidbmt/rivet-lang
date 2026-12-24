@@ -19,13 +19,15 @@ pub enum Lesson {
     Map
     Follow
     Breath
+    Closely
     Truck
 }
 
 pub text Taught in English {
     Map => "Your map"
     Follow(name: string, way: string, metres: int) => "Follow {name}: {metres} metres, {way}"
-    Breath => "Hold your breath"
+    Breath => "Look closely, breath held"
+    Closely => "Look closely without the sight"
     Truck(way: string) => "Walk to your truck, {way}"
     Board(key: string) => "Get on at its back: {key}"
 }
@@ -69,7 +71,7 @@ every(1) {
         led.by = 0
         let leader = evening.leader(man.squad) ?? continue
 
-        if leader == man or not leader.up() {
+        if leader == man or not leader.on_foot() {
             continue
         }
 
@@ -172,6 +174,18 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             done: || (screen.own()?.own().rifle.hold.still ?? 0) > 0.5,
             wait: 0.5,
         )
+
+        -- Out there, where somebody far away is worth a look.
+        Closely => Ask(
+            text: Taught.Closely,
+            key: Keys.closely,
+            needed: || {
+                let me = free() ?? return false
+                not in_camp(me.near.body.at) and me.near.body.velocity.Magnitude < METRE / 2 and not in_danger(me)
+            },
+            done: || Keys.closely.GetState(),
+            wait: 2,
+        )
         Truck => Ask(
             text: if (to_truck()?.Magnitude ?? 0) < BESIDE * METRE { Taught.Board(key: hand_key()) } else { Taught.Truck(way: way(to_truck() ?? Vector3.zero)) },
             needed: || {
@@ -257,6 +271,16 @@ test fn learn(player: Player, lesson: Lesson) {
             await task.wait(1.5)
             release(player, .LeftShift)
             release(player, .MouseRightButton)
+        }
+        Closely => {
+            put(man.id, camp + Vector3(0, 0, 80) * METRE)
+            put(leader.id, camp + Vector3(6, 0, 80) * METRE)
+            await comes_to(player, lesson)
+            hold(player, .Z)
+            await task.wait(0.5)
+            release(player, .Z)
+            put(leader.id, home + Vector3(6, 0, 0) * METRE)
+            put(man.id, home)
         }
         Truck => {
             put(man.id, home)

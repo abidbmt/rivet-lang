@@ -156,7 +156,7 @@ test("asks: help, lift and order from where she can't") {
     choose(ana, .Medic)
     await task.wait(1.2)
     let me = who_is(ana)!
-    let far = evening.men.filter(|man| (man.at - me.at).Magnitude > 10 * METRE and man.up())
+    let far = evening.men.filter(|man| (man.at - me.at).Magnitude > 10 * METRE and man.on_foot())
     var helped = 0
     var lifted = 0
     var ordered = 0

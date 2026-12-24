@@ -102,7 +102,7 @@ client fn due(man: Soldier, camera: Camera) -> bool {
     -- A bit more than the picture, so that nobody comes into it late.
     let wide = math.rad(camera.FieldOfView) * math.max(camera.ViewportSize.X / math.max(camera.ViewportSize.Y, 1), 1) / 2 + 0.25
     let seen = camera.CFrame.LookVector.Dot(off.Unit) > math.cos(math.min(wide, math.pi))
-    let looks = far * camera.FieldOfView / numbers.looking.view
+    let looks = far * camera.FieldOfView / numbers.man.sight.view
     let every = if seen { math.clamp(math.ceil(looks / EVERY), 1, SELDOM) } else { UNSEEN }
     (frame + man.id) % every == 0
 }

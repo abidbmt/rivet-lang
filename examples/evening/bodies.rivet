@@ -204,7 +204,7 @@ pub fn move_bodies(evening: Evening, tick: int) {
         hands.walk = Vector2.zero
         hands.run = false
 
-        if not body.who.up() {
+        if not body.who.on_foot() {
             continue
         }
 

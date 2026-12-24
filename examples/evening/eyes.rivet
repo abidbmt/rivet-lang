@@ -1,7 +1,7 @@
 use field.{Field, SEEN}
 use numbers.{METRE, numbers}
 use people.{Evening, Trooper, View}
-use weather.{light}
+use weather.{daylight}
 
 -- What programs make out of the other side, each once a second and a few of them in each step: whom they see, whom they
 -- only know of from their mates, and whom they mind.
@@ -43,10 +43,10 @@ fn view_of(field: Field, man: Trooper, eye: Vector3, other: Trooper) -> number? 
     up
 }
 
--- How surely somebody that far off is made out in one look, in the open. In the dusk a man is made out as one by day is
--- from as much farther off, but the flash of his gun is seen as ever.
+-- How surely somebody `off` metres away is made out in one look, in the open. In the dusk a man is made out as one by day
+-- is from as much farther off, but the flash of his gun is seen as ever.
 fn notices(off: number, other: Trooper, clock: number, light: number) -> number {
-    let far = off / light
+    let as_by_day = off / light
 
     let moves = match other.task {
         Go(_, _) => true
@@ -56,9 +56,9 @@ fn notices(off: number, other: Trooper, clock: number, light: number) -> number 
     if clock - other.fired < 2 {
         if off < 150 { 0.7 } else { 0.35 }
     } else if moves {
-        math.clamp(1.25 - far / 130, 0.04, 1)
+        math.clamp(1.25 - as_by_day / 130, 0.04, 1)
     } else {
-        math.clamp(0.9 - far / 70, 0.012, 1)
+        math.clamp(0.9 - as_by_day / 70, 0.012, 1)
     }
 }
 
@@ -73,7 +73,7 @@ pub fn eyes_look(evening: Evening, field: Field, part: int, of: int) {
     }
 
     for man in evening.men {
-        if man.player != nil or man.id % of != part or not man.up() {
+        if man.player != nil or man.id % of != part or not man.on_foot() {
             continue
         }
 
@@ -84,18 +84,20 @@ pub fn eyes_look(evening: Evening, field: Field, part: int, of: int) {
 fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int: int]) {
     let near: [Seen] = []
     let clock = evening.clock
-    let light = light(clock)
-    let dusk = light * SEEN * METRE
+
+    -- How light it is, 0 to 1, and how far one sees by it. For the players `sees_from` in known.rivet says it.
+    let light = daylight(clock)
+    let sight = light * SEEN * METRE
 
     for other in evening.men {
-        if other.side == man.side or not other.up() {
+        if other.side == man.side or not other.on_foot() {
             continue
         }
 
         let far = (other.at - man.at).Magnitude
         let flashes = clock - other.fired < 2
 
-        if far > most or far > dusk and not flashes {
+        if far > most or (far > sight and not flashes) {
             continue
         }
 
@@ -145,7 +147,7 @@ fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int:
         }
     }
 
-    if man.foe != 0 and (clock - man.foe_last > numbers.fighting.remember_for or not (evening.man(man.foe)?.up() ?? false)) {
+    if man.foe != 0 and (clock - man.foe_last > numbers.fighting.remember_for or not (evening.man(man.foe)?.on_foot() ?? false)) {
         man.foe = 0
     }
 }

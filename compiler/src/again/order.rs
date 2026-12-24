@@ -538,6 +538,9 @@ impl Order<'_, '_> {
                 for arm in arms {
                     if let Some(g) = arm.guard {
                         self.expr(g, frame);
+                        if self.w.once(g, frame).0 {
+                            continue;
+                        }
                     }
                     self.block(&arm.body, frame);
                 }

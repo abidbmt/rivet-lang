@@ -1,4 +1,4 @@
-use carers.{front}
+use carers.{front_line}
 use fighters.{contact, stand_and_fire, too_few}
 use numbers.{METRE, numbers}
 use people.{Band, Evening, Owned, SPACING, Squad, Task, Trooper}
@@ -66,7 +66,7 @@ pub fn owner(evening: Evening, place: Place) -> Owned {
 }
 
 fn men_of(evening: Evening, band: Band) -> int {
-    if band.real { evening.of_squad(band.squad.number).count(|man| man.up()) } else { band.count + evening.of_squad(band.squad.number).len() }
+    if band.real { evening.of_squad(band.squad.number).count(|man| man.on_foot()) } else { band.count + evening.of_squad(band.squad.number).len() }
 }
 
 fn next_east(place: Place) -> Place {
@@ -93,7 +93,7 @@ fn nearest_of_ours(evening: Evening, at: Vector3) -> number {
 fn raise(evening: Evening, band: Band, ways: Ways) {
     let squad = band.squad
     let men = evening.of_squad(squad.number)
-    let marches = band.want != .Hold and not squad.there
+    let marches = band.want != .Hold and not squad.arrived
     let places: [Task] = if marches { [] } else { posts(ways, band.at, ahead_of_side(squad), band.strength) }
 
     for i in 1..math.min(band.count, 6) {
@@ -108,7 +108,7 @@ fn raise(evening: Evening, band: Band, ways: Ways) {
 
         let man = evening.enlist(evening.body(.North), if n == 1 { .Leader } else { .Rifleman }, squad.number, at, side: .North)
         man.task = task
-        evening.turned(man)
+        evening.state_changed(man)
     }
 
     band.count = math.max(band.count - 6, 0)
@@ -120,7 +120,7 @@ fn raise(evening: Evening, band: Band, ways: Ways) {
 
 fn dissolve(evening: Evening, band: Band) {
     let men = evening.of_squad(band.squad.number)
-    band.count = men.count(|man| man.up())
+    band.count = men.count(|man| man.on_foot())
     band.real = false
 
     for man in men {
@@ -134,7 +134,7 @@ fn dissolve(evening: Evening, band: Band) {
 ------------------------------------------------------------------------
 
 fn lead_of(men: [Trooper]) -> Trooper? {
-    let up = men.filter(|man| man.up())
+    let up = men.filter(|man| man.on_foot())
 
     if let leader = up.find(|man| man.role == .Leader) {
         return leader
@@ -187,7 +187,7 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
 
     let men = evening.of_squad(squad.number)
     let leader = lead_of(men) ?? return
-    let up = men.filter(|man| man.up())
+    let up = men.filter(|man| man.on_foot())
     var middle = Vector3.zero
 
     for man in up {
@@ -201,12 +201,14 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
         band.since = evening.clock
     }
 
-    -- An attack that gets nowhere is given up too.
-    -- And whoever holds a place under fire for that long has nothing left to fire.
+    -- Who gets nowhere with an attack gives it up, who has held a place under fire for so long has nothing left to fire, and
+    -- who has lost too many goes back.
     let fought = evening.clock - band.since
-    let stuck = band.want == .Attack and fought > 60 * numbers.war.tries_for or band.want == .Hold and band.place != .Depot and fought > 60 * numbers.war.holds_for
+    let stuck = band.want == .Attack and fought > 60 * numbers.war.tries_for
+    let spent = band.want == .Hold and band.place != .Depot and fought > 60 * numbers.war.holds_for
+    let beaten = band.want != .Back and band.place != .Depot and fights and too_few(evening, up, .North, band.at, band.strength * numbers.war.gives_up)
 
-    if stuck or band.want != .Back and fights and band.place != .Depot and too_few(evening, up, .North, band.at, band.strength * numbers.war.gives_up) {
+    if stuck or spent or beaten {
         go(evening, band, next_east(band.place), true, ways)
 
         for man in up {
@@ -224,7 +226,7 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
                 follow(evening, squad, leader, ways)
             }
 
-            if squad.there {
+            if squad.arrived {
                 settle_in(evening, band)
             }
         }
@@ -244,14 +246,14 @@ fn run_back(evening: Evening, squad: Squad, men: [Trooper], leader: Trooper) {
         man.task = .Go(squad.way[squad.leg] + if squad.leg < squad.way.len() { aside } else { Vector3.zero }, evening.clock - man.foe_last < 40)
     }
 
-    squad.there = (goal - leader.at).Magnitude < 9 * METRE
+    squad.arrived = (goal - leader.at).Magnitude < 9 * METRE
 }
 
 -- As a number, along its way.
 fn glide(band: Band, seconds: number) {
     let squad = band.squad
 
-    if band.want == .Hold or squad.there {
+    if band.want == .Hold or squad.arrived {
         return
     }
 
@@ -270,14 +272,14 @@ fn glide(band: Band, seconds: number) {
         squad.leg += 1
     }
 
-    squad.there = true
+    squad.arrived = true
     band.want = .Hold
 }
 
 -- There: one group with whoever holds the place already.
 fn settle_in(evening: Evening, band: Band) {
     band.want = .Hold
-    band.squad.there = true
+    band.squad.arrived = true
 
     if let other = evening.bands.find(|other| other != band and other.place == band.place and other.want == .Hold and other.real) {
         for man in evening.of_squad(band.squad.number) {
@@ -297,7 +299,7 @@ fn settle_in(evening: Evening, band: Band) {
 -- Whose each place is: whoever is there alone for a while.
 fn own(evening: Evening) {
     for owned in evening.owned {
-        let near = |man: Trooper| man.up() and man.seat == 0 and (man.at - owned.place.at()).Magnitude < owned.place.round() + 5 * METRE
+        let near = |man: Trooper| man.on_foot() and man.seat == 0 and (man.at - owned.place.at()).Magnitude < owned.place.round() + 5 * METRE
         let ours = evening.men.any(|man| man.side == .South and near(man))
         let men = evening.men.any(|man| man.side == .North and near(man))
         let theirs = men or evening.bands.any(|band| not band.real and band.count > 0 and (band.at - owned.place.at()).Magnitude < owned.place.round())
@@ -321,7 +323,7 @@ fn own(evening: Evening) {
 
 -- Of the places they hold, the one nearest to us that isn't full.
 fn weakest(evening: Evening) -> Place {
-    var place = next_east(front(evening))
+    var place = next_east(front_line(evening))
 
     while place != .Depot {
         var there = 0
@@ -418,7 +420,7 @@ fn comes_again(evening: Evening, band: Band, target: Place, ways: Ways) {
     var moved = 0
 
     for man in evening.of_squad(band.squad.number) {
-        if man.up() and man.role != .Leader and moved < count {
+        if man.on_foot() and man.role != .Leader and moved < count {
             man.squad = new.squad.number
             man.task = .Rest
             moved += 1

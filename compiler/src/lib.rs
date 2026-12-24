@@ -39,6 +39,7 @@ pub mod names;
 pub mod native;
 pub mod next;
 pub mod numbers;
+pub mod on_client;
 pub mod opening;
 pub mod optimize;
 pub mod order;
@@ -151,6 +152,21 @@ pub fn deep<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     })
 }
 
+/// Runs two parts of the work side by side, and waits for both.
+fn both<A: Send, B: Send>(a: impl FnOnce() -> A + Send, b: impl FnOnce() -> B + Send) -> (A, B) {
+    #[cfg(target_arch = "wasm32")]
+    return (a(), b());
+    #[cfg(not(target_arch = "wasm32"))]
+    std::thread::scope(|scope| {
+        let other = scope.spawn(|| deep(b));
+        let a = a();
+        match other.join() {
+            Ok(b) => (a, b),
+            Err(e) => std::panic::resume_unwind(e),
+        }
+    })
+}
+
 fn compile_sides_now(
     file: &SourceFile,
     level: Level,
@@ -160,13 +176,35 @@ fn compile_sides_now(
     if live {
         tests::leave_out_remotes(&mut program);
     }
-    let program = optimize::optimize(program, level);
+    let theirs = luau::has_client(&program)
+        .then(|| on_client::left_out(&program))
+        .flatten();
     // Where values live: one list per field, enum values in their struct's
     // fields. `-O0` keeps a table each, so the tests compare the two.
-    let storage = match level {
-        Level::O0 => storage::Storage::default(),
-        Level::O1 => storage::storage(&program),
+    let made = |p: typed::Program| {
+        let p = optimize::optimize(p, level);
+        let storage = match level {
+            Level::O0 => storage::Storage::default(),
+            Level::O1 => storage::storage(&p),
+        };
+        (p, storage)
     };
+    let api = file.api();
+    // What a client runs where the server alone does more, optimized by
+    // itself: no read of the server's is moved out of its block.
+    let ((program, storage), mut theirs) = match theirs {
+        Some(theirs) => {
+            let (all, theirs) = both(
+                || made(program),
+                || roblox::with(api.as_deref(), || made(theirs)),
+            );
+            (all, Some(theirs))
+        }
+        None => (made(program), None),
+    };
+    if let Some((p, _)) = &mut theirs {
+        p.bounds = Some(ranges::int_fields(&program));
+    }
     let header = |side: &str| {
         format!(
             "-- Written by Rivet from {}{side} at {}. Edit the Rivet file, not this one.",
@@ -174,16 +212,20 @@ fn compile_sides_now(
             level.name()
         )
     };
-    let mut server = luau::write_side(&program, &storage, file, &header(""), luau::Side::Server);
-    let mut client = luau::has_client(&program).then(|| {
-        luau::write_side(
-            &program,
-            &storage,
-            file,
-            &header(", the client's part,"),
-            luau::Side::Client,
-        )
-    });
+    let (mut server, mut client) = both(
+        || luau::write_side(&program, &storage, file, &header(""), luau::Side::Server),
+        || {
+            let (p, storage) = theirs
+                .as_ref()
+                .map_or((&program, &storage), |(p, s)| (p, s));
+            let header = header(", the client's part,");
+            luau::has_client(&program).then(|| {
+                roblox::with(api.as_deref(), || {
+                    luau::write_side(p, storage, file, &header, luau::Side::Client)
+                })
+            })
+        },
+    );
     past_limits(std::iter::once(&mut server).chain(client.as_mut()))?;
     let code = (!program.numbers.is_empty()).then(|| {
         let texts: Vec<&str> = std::iter::once(&server)
@@ -220,6 +262,7 @@ pub fn compile_stories(
             if program.stories.is_empty() {
                 return Ok(None);
             }
+            let program = on_client::left_out(&program).unwrap_or(program);
             let program = optimize::optimize(program, level);
             let storage = match level {
                 Level::O0 => storage::Storage::default(),

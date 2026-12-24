@@ -197,8 +197,8 @@ pub struct Trooper {
         self.state == .Fit
     }
 
-    -- On their feet, wounded or not.
-    fn up(self) -> bool {
+    -- On their own feet, wounded or not: nobody carries them, and they don't sit on the truck.
+    fn on_foot(self) -> bool {
         (self.state == .Fit or self.state == .Wounded) and self.carried_by == 0 and self.seat == 0
     }
 
@@ -220,7 +220,7 @@ pub struct Trooper {
 
     -- A program that does something else than follow its leader.
     fn busy(self) -> bool {
-        self.goes_to != 0 or self.helps != 0 or self.carries != 0 or self.boards or not self.up()
+        self.goes_to != 0 or self.helps != 0 or self.carries != 0 or self.boards or not self.on_foot()
     }
 }
 
@@ -243,7 +243,9 @@ pub struct Squad {
     -- The order its program leader follows.
     order: int = 0
     leg: int = 1
-    there: bool = false
+
+    -- Whether a program that leads it has come to the way's end. Under a player it means nothing.
+    arrived: bool = false
 
     -- When a leader who knows no order asks for one, on the evening's clock.
     asks: number? = nil
@@ -259,10 +261,10 @@ pub struct Squad {
     bounds: number = 0
 
     -- Where it falls back to, when too few of it are left.
-    back: Vector3? = nil
+    falls_back_to: Vector3? = nil
 
     -- Since when its leader stands, on the evening's clock.
-    stands: number = 0
+    stands_since: number = 0
 }
 
 -- What changes a life. For a player's it goes into the records first.
@@ -337,9 +339,9 @@ pub struct Evening {
     plans: number = 0
     sent: int = 0
 
-    -- Which squad it keeps back, and since when.
-    rests: int = 0
-    went: number = 0
+    -- Which squad holds the front while the others go on, 0 for none, and when they were last sent.
+    holds_front: int = 0
+    pushed_at: number = 0
     ids: int = 0
 
     -- Rounds fired by programs, and bullets that hit somebody, of ours and of theirs.
@@ -353,7 +355,7 @@ pub struct Evening {
     wrote: fn(Trooper) = |_| {}
 
     -- Somebody was hit, went down, got up, died, was lifted or sat down: their body follows.
-    turned: fn(Trooper) = |_| {}
+    state_changed: fn(Trooper) = |_| {}
 
     -- A deed done to a player's life. Gives whether the records' rules allow it.
     kept: fn(Trooper, Deed) -> bool = |_, _| false
