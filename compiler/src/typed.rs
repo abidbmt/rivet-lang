@@ -1458,11 +1458,13 @@ pub struct Program {
     /// out (`crate::proofs`); empty at `-O0`.
     pub proven: Proven,
     pub types: Types,
-    /// The Luau's name for each struct and enum that isn't `pub` and is
-    /// named as another file's: the second `Body` is `Body_2` there, and
-    /// `Body` in every message (`Program::name_apart`).
+    /// The Luau's name for each struct and enum named as another file's:
+    /// the `Body` of road.rivet is `Body_road` there, and `Body` in every
+    /// message (`Program::name_apart`).
     pub struct_again: HashMap<StructId, String>,
     pub enum_again: HashMap<EnumId, String>,
+    /// And for each remote of the framework's named as one of the game's.
+    pub fn_again: HashMap<FnId, String>,
     /// What properties and blocks follow, each a set the writer names:
     /// what changes it, and so runs them again. Made by `crate::follow`.
     pub shows: Vec<ShowKey>,
@@ -1844,6 +1846,9 @@ impl Program {
         }
         for (e, name) in std::mem::take(&mut self.enum_again) {
             self.enums[e as usize].name = name;
+        }
+        for (f, name) in std::mem::take(&mut self.fn_again) {
+            self.fns[f as usize].name = name;
         }
     }
 

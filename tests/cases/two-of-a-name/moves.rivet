@@ -1,0 +1,88 @@
+-- Each type here has the name of one in plans.rivet, and both are `pub`.
+
+pub struct Way: Shown {
+    x: int
+    lift: number = 2
+
+    fn shown(self) -> string {
+        "moves {self.x}"
+    }
+}
+
+pub enum Doing {
+    Standing
+    Going(way: Way)
+
+    fn shown(self) -> string {
+        match self {
+            Standing => "stands"
+            Going(way) => "goes {way.shown()}"
+        }
+    }
+}
+
+pub trait Shown {
+    fn shown(self) -> string
+}
+
+pub type Paces: int
+
+pub value struct Spot {
+    x: int
+}
+
+pub entity struct Crate {
+    size: int
+}
+
+pub type Chest = Model {
+    Lid: Part
+}
+
+pub player struct Kept {
+    ways: int = 0
+}
+
+pub struct Box[T] {
+    held: T
+}
+
+pub let RATE = 3
+
+pub fn way(x: int) -> Way {
+    Way(x: x)
+}
+
+pub fn far(way: Way, paces: Paces) -> int {
+    way.x + (paces as int)
+}
+
+pub fn told[T: Shown](x: T) -> string {
+    x.shown()
+}
+
+pub saved struct Pack {
+    ways: [Way] = []
+    doing: Doing = .Standing
+}
+
+server remote fn carry(player: Player, doing: Doing) {
+    let pack = Pack.of(player) ?? return
+
+    match doing {
+        Going(way) => pack.ways.push(way)
+        Standing => {}
+    }
+
+    pack.doing = doing
+    let kept = Kept.of(player) ?? return
+    kept.ways += 1
+}
+
+test("what moves.rivet sends and saves") {
+    let ana = await join("Ana")
+    carry(ana, .Going(way: Way(x: 4)))
+    expect(Pack.of(ana)!.doing.shown() == "goes moves 4")
+    expect(Pack.of(ana)!.ways.len() == 1)
+    expect(Kept.of(ana)!.ways == 1)
+}

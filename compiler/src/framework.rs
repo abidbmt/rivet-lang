@@ -217,6 +217,9 @@ pub const ACT: &str = "rivet/act.rivet";
 /// each type (`check/walks.rs`).
 pub const WALKS: &str = "rivet/walks.rivet";
 
+/// The file whose `Language` a game's lines are read in (`crate::text`).
+pub const LANGUAGE: &str = "rivet/language.rivet";
+
 /// The files a game reads without `use`, each part of a game that names
 /// what it gives. They run before the game's own files, in this order.
 pub const GIVEN: &[&str] = &[PRELUDE, PLAYERS, LIVES, PARTS];

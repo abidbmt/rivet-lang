@@ -26,7 +26,7 @@
 //! file's `declare`), so the types travel in a module of their own, which
 //! costs one table read when it is required and nothing after.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::typed::{EnumId, Export, FnId, Program, Side, StructId};
 use crate::types::{Ty, TypeId};
@@ -73,7 +73,7 @@ pub fn exported(p: &Program, side: Side) -> Vec<Exported<'_>> {
             };
             let mut owners = Vec::new();
             for &s in &e.structs {
-                let name = p.structs[s as usize].name.as_str();
+                let name = p.types.struct_names[s as usize].as_str();
                 owners.push(Owner {
                     name,
                     cases: Vec::new(),
@@ -82,15 +82,16 @@ pub fn exported(p: &Program, side: Side) -> Vec<Exported<'_>> {
             }
             for &en in &e.enums {
                 let def = &p.enums[en as usize];
+                let name = p.types.enum_names[en as usize].as_str();
                 let cases = if def.has_data() {
                     Vec::new()
                 } else {
                     def.cases.iter().map(|c| c.name.as_str()).collect()
                 };
                 owners.push(Owner {
-                    name: def.name.as_str(),
+                    name,
                     cases,
-                    methods: methods(&def.name),
+                    methods: methods(name),
                 });
             }
             owners.retain(|o| !o.cases.is_empty() || !o.methods.is_empty());
@@ -119,6 +120,53 @@ pub fn modules(p: &Program, side: Side, module: &str) -> Vec<(String, String)> {
         .into_iter()
         .map(|x| (x.export.path.clone(), typed_module(p, &x, module)))
         .collect()
+}
+
+/// What one file's typed module calls each type it names: the file's own by
+/// their names, and another file's of the same name by the Luau's.
+struct Names {
+    structs: HashMap<StructId, String>,
+    enums: HashMap<EnumId, String>,
+}
+
+fn names(p: &Program, e: &Export, structs: &[StructId], enums: &[EnumId]) -> Names {
+    let mut out = Names {
+        structs: HashMap::new(),
+        enums: HashMap::new(),
+    };
+    let mut taken: HashSet<String> = HashSet::new();
+    for &s in &e.structs {
+        let name = p.types.struct_names[s as usize].clone();
+        taken.insert(name.clone());
+        out.structs.insert(s, name);
+    }
+    for &en in &e.enums {
+        let name = p.types.enum_names[en as usize].clone();
+        taken.insert(name.clone());
+        out.enums.insert(en, name);
+    }
+    // Another file's `Way` beside its own is `Way_moves`.
+    let mut free = |name: &str, home: Option<&Export>| {
+        let file = home.map_or("2".to_string(), |h| h.path.replace(['/', '-'], "_"));
+        std::iter::once(name.to_string())
+            .chain(std::iter::once(format!("{name}_{file}")))
+            .chain((2..).map(|n| format!("{name}_{file}_{n}")))
+            .find(|n| taken.insert(n.clone()))
+            .unwrap()
+    };
+    for &s in structs {
+        out.structs.entry(s).or_insert_with(|| {
+            let home = p.exports.iter().find(|x| x.structs.contains(&s));
+            free(&p.structs[s as usize].name, home)
+        });
+    }
+    for &en in enums {
+        out.enums.entry(en).or_insert_with(|| {
+            let home = p.exports.iter().find(|x| x.enums.contains(&en));
+            free(&p.enums[en as usize].name, home)
+        });
+    }
+    out
 }
 
 fn typed_module(p: &Program, x: &Exported, module: &str) -> String {
@@ -161,7 +209,9 @@ fn typed_module(p: &Program, x: &Exported, module: &str) -> String {
         }
         i += 1;
     }
+    let names = names(p, e, &structs, &enums);
     for &s in &structs {
+        let name = &names.structs[&s];
         let def = &p.structs[s as usize];
         let export = if e.structs.contains(&s) {
             "export "
@@ -170,12 +220,13 @@ fn typed_module(p: &Program, x: &Exported, module: &str) -> String {
         };
         out.push('\n');
         if def.fields.is_empty() {
-            out.push_str(&format!("{export}type {} = {{}}\n", def.name));
+            out.push_str(&format!("{export}type {name} = {{}}\n"));
             continue;
         }
-        out.push_str(&format!("{export}type {} = {{\n", def.name));
-        for (name, ty, _) in &def.fields {
-            out.push_str(&format!("\t{}: {},\n", key(name), luau_type(p, *ty)));
+        out.push_str(&format!("{export}type {name} = {{\n"));
+        for (field, ty, _) in &def.fields {
+            let ty = luau_type(p, &names, *ty);
+            out.push_str(&format!("\t{}: {ty},\n", key(field)));
         }
         out.push_str("}\n");
     }
@@ -186,7 +237,7 @@ fn typed_module(p: &Program, x: &Exported, module: &str) -> String {
         // no case has values; otherwise each case is a table, its name first
         // and its values after.
         let ty = if def.has_data() { "{ any }" } else { "number" };
-        out.push_str(&format!("\n{export}type {} = {ty}\n", def.name));
+        out.push_str(&format!("\n{export}type {} = {ty}\n", names.enums[&en]));
     }
     let name = e.path.rsplit('/').next().unwrap_or(&e.path);
     let up = "../".repeat(e.path.matches('/').count());
@@ -197,7 +248,7 @@ fn typed_module(p: &Program, x: &Exported, module: &str) -> String {
     };
     out.push_str(&format!("\nlocal {}: {{\n", local_name(name)));
     for &(n, f) in &x.fns {
-        out.push_str(&format!("\t{}: {},\n", key(n), signature(p, f)));
+        out.push_str(&format!("\t{}: {},\n", key(n), signature(p, &names, f)));
     }
     for o in &x.owners {
         out.push_str(&format!("\t{}: {{\n", key(o.name)));
@@ -205,7 +256,7 @@ fn typed_module(p: &Program, x: &Exported, module: &str) -> String {
             out.push_str(&format!("\t\t{}: {},\n", key(c), o.name));
         }
         for &(n, f) in &o.methods {
-            out.push_str(&format!("\t\t{}: {},\n", key(n), signature(p, f)));
+            out.push_str(&format!("\t\t{}: {},\n", key(n), signature(p, &names, f)));
         }
         out.push_str("\t},\n");
     }
@@ -219,35 +270,39 @@ fn typed_module(p: &Program, x: &Exported, module: &str) -> String {
 }
 
 /// A function's type, its parameters named: `(bag: Bag, n: number) -> boolean`.
-fn signature(p: &Program, f: FnId) -> String {
+fn signature(p: &Program, names: &Names, f: FnId) -> String {
     let def = &p.fns[f as usize];
     let params: Vec<String> = def
         .params
         .iter()
         .map(|&l| {
             let local = &p.locals[l as usize];
-            format!("{}: {}", local_name(&local.name), luau_type(p, local.ty))
+            format!(
+                "{}: {}",
+                local_name(&local.name),
+                luau_type(p, names, local.ty)
+            )
         })
         .collect();
-    format!("({}) -> {}", params.join(", "), result(p, def.ret))
+    format!("({}) -> {}", params.join(", "), result(p, names, def.ret))
 }
 
 /// A function's result as Luau writes it after `->`: `()` for none, a
 /// tuple's values in brackets.
-fn result(p: &Program, ty: TypeId) -> String {
+fn result(p: &Program, names: &Names, ty: TypeId) -> String {
     match p.types.get(ty) {
         Ty::Unit | Ty::Never => "()".into(),
         Ty::Tuple(ts) => {
-            let ts: Vec<String> = ts.iter().map(|&t| luau_type(p, t)).collect();
+            let ts: Vec<String> = ts.iter().map(|&t| luau_type(p, names, t)).collect();
             format!("({})", ts.join(", "))
         }
-        _ => luau_type(p, ty),
+        _ => luau_type(p, names, ty),
     }
 }
 
 /// The Luau type of a Rivet type, as the value is in Rivet's Luau; `any`
 /// where Luau has no name for it.
-pub fn luau_type(p: &Program, ty: TypeId) -> String {
+fn luau_type(p: &Program, names: &Names, ty: TypeId) -> String {
     let api = crate::roblox::api();
     match p.types.get(ty) {
         Ty::Int | Ty::Number | Ty::Moment | Ty::Entity(_) => "number".into(),
@@ -256,7 +311,7 @@ pub fn luau_type(p: &Program, ty: TypeId) -> String {
         Ty::Buffer => "buffer".into(),
         Ty::Unit | Ty::Nil => "nil".into(),
         Ty::Optional(t) => {
-            let inner = luau_type(p, *t);
+            let inner = luau_type(p, names, *t);
             if inner == "any" || inner == "nil" || inner.ends_with('?') {
                 inner
             } else if inner.starts_with('(') {
@@ -265,17 +320,19 @@ pub fn luau_type(p: &Program, ty: TypeId) -> String {
                 format!("{inner}?")
             }
         }
-        Ty::List(t) => format!("{{ {} }}", luau_type(p, *t)),
-        Ty::Map(k, v) => format!("{{ [{}]: {} }}", luau_type(p, *k), luau_type(p, *v)),
-        Ty::Set(t) => format!("{{ [{}]: true }}", luau_type(p, *t)),
+        Ty::List(t) => format!("{{ {} }}", luau_type(p, names, *t)),
+        Ty::Map(k, v) => format!(
+            "{{ [{}]: {} }}",
+            luau_type(p, names, *k),
+            luau_type(p, names, *v)
+        ),
+        Ty::Set(t) => format!("{{ [{}]: true }}", luau_type(p, names, *t)),
         Ty::Fn(params, ret) => {
-            let ps: Vec<String> = params.iter().map(|&t| luau_type(p, t)).collect();
-            format!("({}) -> {}", ps.join(", "), result(p, *ret))
+            let ps: Vec<String> = params.iter().map(|&t| luau_type(p, names, t)).collect();
+            format!("({}) -> {}", ps.join(", "), result(p, names, *ret))
         }
-        Ty::Struct(s, args) if args.is_empty() && plain(p, *s) => {
-            p.structs[*s as usize].name.clone()
-        }
-        Ty::OwnEnum(e, args) if args.is_empty() => p.enums[*e as usize].name.clone(),
+        Ty::Struct(s, args) if args.is_empty() && plain(p, *s) => names.structs[s].clone(),
+        Ty::OwnEnum(e, args) if args.is_empty() => names.enums[e].clone(),
         Ty::Class(k) => api.classes[*k as usize].name.clone(),
         Ty::Tag(_) | Ty::Kids(_) => "Instance".into(),
         Ty::Data(d, _) => {

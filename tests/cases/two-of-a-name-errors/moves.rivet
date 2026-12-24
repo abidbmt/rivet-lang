@@ -1,0 +1,28 @@
+pub struct Way {
+    x: int
+}
+
+pub enum Doing {
+    Standing
+    Going(way: Way)
+}
+
+pub type Paces: int
+
+pub fn way() -> Way {
+    Way(x: 1)
+}
+
+pub fn walk(way: Way, doing: Doing, paces: Paces) {
+    print("{way} {doing} {paces}")
+}
+
+pub saved struct Pack {
+    ways: [Way] = []
+}
+
+pub fn price() -> int {
+    3
+}
+
+pub let RATE = 3

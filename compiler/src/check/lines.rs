@@ -117,9 +117,10 @@ impl Checker<'_> {
 
     /// The reader of a language's lines: that case of `Language`.
     pub(super) fn language_case(&self, name: &str) -> Option<Reader> {
-        let e = self.p.enums.iter().position(|e| e.name == "Language")?;
-        let case = self.p.enums[e].cases.iter().position(|c| c.name == name)?;
-        Some(Reader::In(e as EnumId, case as u32))
+        let e = self.language?;
+        let cases = &self.p.enums[e as usize].cases;
+        let case = cases.iter().position(|c| c.name == name)?;
+        Some(Reader::In(e, case as u32))
     }
 
     /// Whose language a client remote's lines are shown in: the player it
