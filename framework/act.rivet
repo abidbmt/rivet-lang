@@ -759,7 +759,7 @@ fn differs(a: any, b: any, apart: number = 0) -> string? {
     if let x = a as? number {
         let y = b as? number ?? return ""
 
-        if x != x and y != y or x % 1 + y % 1 != 0 and math.abs(x - y) <= apart * math.max(1, math.abs(x)) {
+        if x != x and y != y or x % 1 + y % 1 != 0 and math.abs(x - y) <= apart * math.max(1, math.min(math.abs(x), math.abs(y))) {
             return nil
         }
 
