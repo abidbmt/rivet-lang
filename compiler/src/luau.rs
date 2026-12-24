@@ -5583,6 +5583,7 @@ impl Writer<'_> {
             if used.contains(k) {
                 let col = free_name(&format!("{own}_{k}"), &self.taken, &HashSet::new());
                 locals.push(col.clone());
+                self.taken.insert(col.clone());
                 reads.push(format!("{own}{}", field_access(k)));
                 cols.insert(k.clone(), col);
             }
@@ -5609,11 +5610,14 @@ impl Writer<'_> {
         self.indent += 1;
         if let Some(v) = var {
             self.fresh.extend(fresh);
-            self.rows.insert(v, (row.clone(), row, cols));
+            self.rows.insert(v, (row.clone(), row, cols.clone()));
         }
         self.loop_block(body, &Tail::Discard);
         if let Some(v) = var {
             self.rows.remove(&v);
+        }
+        for col in cols.values() {
+            self.taken.remove(col);
         }
         self.indent -= 1;
         self.line("end");

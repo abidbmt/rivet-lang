@@ -5,6 +5,57 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### A remote sends a generic struct
+
+A generic struct or enum goes through a remote when what it holds there does. Before, a library's struct with the game's own type inside had to be sent in pieces, or written once for each type. [Remotes](guides/remotes.md#what-a-remote-can-carry)
+
+```rivet,before
+struct SwordOffer {
+    item: Sword
+    price: int
+}
+
+struct PetOffer {
+    item: Pet
+    price: int
+}
+
+client remote fn show_offers(swords: [SwordOffer], pets: [PetOffer]) {
+    print("{swords.len()} swords and {pets.len()} pets")
+}
+```
+
+```rivet,new
+struct Sword {
+    damage: int
+}
+
+struct Pet {
+    speed: number
+}
+
+struct Offer[T] {
+    item: T
+    price: int
+}
+
+client remote fn show_offers(swords: [Offer[Sword]], pets: [Offer[Pet]]) {
+    print("{swords.len()} swords and {pets.len()} pets")
+}
+```
+
+### What `task.delay` gives is a `thread`
+
+It was `any`, which fits every type, so `let n: int = task.delay(1, spin)` compiled and stopped inside Luau. `after(1) { ... }` stays the form to write. [Types](../language.md#types)
+
+```rivet,before
+let spinning: any = coroutine.running()
+```
+
+```rivet,new
+let spinning: thread = coroutine.running()
+```
+
 ### A step that keeps something outside its thing is an error
 
 A `step` of `rivet.act` can go back and run again. What it changes outside its thing isn't put back, so the count below grew by itself, and `math.random()` and `os.clock()` gave each side another number. Studio's check found some of these while the game ran. Now the compiler finds them, and says what to write instead. [Acting at once](guides/at-once.md#the-usual-slip)

@@ -108,13 +108,13 @@ do
 
 		if a then
 			do
-				local _9, Spark_at_ = Spark[5], Spark.at
+				local _9, Spark_at__ = Spark[5], Spark.at
 
 				for _10 = 1, Spark[1] do
 					local b = _9[_10]
 
 					if b then
-						if a ~= b and math.abs(Spark_at_[_8] - Spark_at_[_10]) < 150 then
+						if a ~= b and math.abs(Spark_at_[_8] - Spark_at__[_10]) < 150 then
 							close += 1
 						end
 					end

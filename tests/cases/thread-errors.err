@@ -1,0 +1,12 @@
+thread-errors.rivet:3:14: error[wrong-type]: expected int, and this is thread
+  3 | let n: int = task.delay(1, || {})
+    |              ^^^^^^^^^^^^^^^^^^^^
+thread-errors.rivet:4:20: error[wrong-type]: expected string, and this is thread
+  4 | let name: string = coroutine.running()
+    |                    ^^^^^^^^^^^^^^^^^^^
+thread-errors.rivet:5:13: error[wrong-type]: expected thread, and this is int
+  5 | task.cancel(5)
+    |             ^
+thread-errors.rivet:8:7: error[wrong-type]: `+` does not work on thread and int
+  8 | print(timer + 1)
+    |       ^^^^^^^^^

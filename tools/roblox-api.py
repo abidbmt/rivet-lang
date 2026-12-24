@@ -49,6 +49,7 @@ PRIMITIVES = {
     "number": "number",
     "string": "string",
     "buffer": "buffer",
+    "thread": "thread",
     "null": "()",
     "()": "()",
     "void": "()",
@@ -617,6 +618,7 @@ def main():
                 b = docs_type(m["type_b"]) or "any"
                 r = docs_type(m["return_type"]) or "any"
                 w(f"  op {a} {m['operation']} {b} -> {r}")
+    w("datatype thread")
     w("")
 
     for name in sorted(doc_libraries):

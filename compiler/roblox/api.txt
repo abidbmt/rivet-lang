@@ -10915,6 +10915,7 @@ datatype Vector3int16
   op Vector3int16 / Vector3int16 -> Vector3int16
   op Vector3int16 * number -> Vector3int16
   op Vector3int16 / number -> Vector3int16
+datatype thread
 
 library bit32
   static arshift(x: number, disp: number) -> int
@@ -10964,21 +10965,21 @@ library buffer
   static copy(target: buffer, targetOffset: number, source: buffer, sourceOffset: number? = default, count: number? = default) -> ()
   static fill(b: buffer, offset: number, value: number, count: number? = default) -> ()
 library coroutine
-  static close(co: any) -> (bool, any)
-  static create(f: any) -> any
-  static finally(co: any, callback: any) -> ()
+  static close(co: thread) -> (bool, any)
+  static create(f: any) -> thread
+  static finally(co: thread, callback: any) -> ()
   static isyieldable() -> bool
-  static resume(co: any, ...: any) -> (bool, any)
-  static running() -> any
-  static status(co: any) -> string
+  static resume(co: thread, ...: any) -> (bool, any)
+  static running() -> thread
+  static status(co: thread) -> string
   static wrap(f: any) -> any
   static yield(...: any) -> any
 library debug
   static traceback(message: string = default, level: number = default) -> string
-  static traceback(thread: any, message: string = default, level: number = default) -> string
+  static traceback(thread: thread, message: string = default, level: number = default) -> string
   static info(level: number, options: string) -> any
   static info(function: any, options: string) -> any
-  static info(thread: any, level: number, options: string) -> any
+  static info(thread: thread, level: number, options: string) -> any
   static profilebegin(label: string) -> ()
   static profileend() -> ()
   static getmemorycategory() -> string
@@ -11073,13 +11074,13 @@ library table
   static sort[V](t: [V], comp: (fn(V, V) -> bool)? = default) -> ()
   static unpack(list: any, i: number = default, j: number = default) -> any
 library task
-  static spawn(functionOrThread: any, ...: any) -> any
-  static defer(functionOrThread: any, ...: any) -> any
-  static delay(duration: number, functionOrThread: any, ...: any) -> any
+  static spawn(functionOrThread: any, ...: any) -> thread
+  static defer(functionOrThread: any, ...: any) -> thread
+  static delay(duration: number, functionOrThread: any, ...: any) -> thread
   static desynchronize() -> ()
   static synchronize() -> ()
   static wait(duration: number = default) -> number yields
-  static cancel(thread: any) -> ()
+  static cancel(thread: thread) -> ()
 library utf8
   const charpattern: string
   static char(codepoints: any) -> string
