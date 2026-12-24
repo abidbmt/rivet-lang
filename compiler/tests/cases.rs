@@ -39,7 +39,8 @@
 //! RIVET_LONG=1, as main's checks do, or with their game's folder in it, and
 //! then at -O1 alone: at every level with RIVET_LONG=every, once a day. With
 //! RIVET_QUICK=1, as in a pull request, a game RIVET_LONG doesn't name runs
-//! at -O1 alone too.
+//! at -O1 alone too. With RIVET_GAMES=farm,crypt no other game runs at all,
+//! as in a pull request that changes only those (tools/needed.sh).
 //!
 //! Run with `cargo test` in compiler/. Luau comes from $RIVET_LUAU, else from
 //! the build `tools/build-luau.sh` leaves in ~/.cache/rivet-luau. To write the
@@ -108,6 +109,10 @@ fn cases() -> Vec<PathBuf> {
                 }
             }
         }
+    }
+    // RIVET_GAMES=farm,crypt leaves the other games out.
+    if let Ok(only) = std::env::var("RIVET_GAMES") {
+        all.retain(|p| game_of(p).is_none_or(|game| only.split(',').any(|g| g == game)));
     }
     all.sort();
     // RIVET_CASES=children runs only the cases whose path holds that text.
@@ -295,6 +300,12 @@ const LONG: [(&str, &str, &str); 18] = [
     ),
 ];
 
+/// The game in `examples/` that the program in `path` belongs to.
+fn game_of(path: &Path) -> Option<String> {
+    let inside = path.strip_prefix(repo().join("examples")).ok()?;
+    Some(inside.iter().next()?.to_string_lossy().into_owned())
+}
+
 /// Whether the long tests of `game` run: RIVET_LONG=1 runs every game's, and
 /// `RIVET_LONG=farm,crypt` those two's.
 fn runs_long(game: &str) -> bool {
@@ -307,11 +318,7 @@ fn runs_long(game: &str) -> bool {
 /// plays its tests anew at each level.
 fn runs_at(path: &Path, level: Level) -> Option<bool> {
     let set = |name: &str, to: &str| std::env::var(name).is_ok_and(|v| v == to);
-    let game = path
-        .strip_prefix(repo().join("examples"))
-        .ok()
-        .and_then(|p| Some(p.iter().next()?.to_string_lossy().into_owned()));
-    let Some(game) = game else {
+    let Some(game) = game_of(path) else {
         return Some(false);
     };
     let long = runs_long(&game);

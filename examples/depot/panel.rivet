@@ -2,8 +2,11 @@ use sides.{Side}
 use squads.{Kind}
 use places.{Place}
 use shown.{shown, my_side, step_now, Shown}
-use news.{standing, last_news, owner_of}
-use look.{side_color, PICKED, STENCIL, AIM, GRASS, ROCK, WOOD}
+use news.{standing, last_news}
+use marks.{color_of}
+use calls.{last, Call}
+use wire.{Plight}
+use look.{side_color, PICKED, PAPER, STENCIL, AIM, CAN, CANNOT, GRASS, ROCK, WOOD}
 use view.{eye}
 use map.{ACROSS, Block, all_rocks, all_woods}
 use ground.{CELL}
@@ -15,7 +18,6 @@ use rivet.window.{fit}
 let HIGH = 14               -- studs over a squad where its sign hangs
 let SIGN = Vector2(46, 20)
 let TOP = 62                -- pixels: below Roblox's own buttons
-let NOBODY = Color3.fromRGB(170, 170, 160)
 let MAP = 210               -- pixels across the small map
 let ACROSS_STUDS = ACROSS * CELL
 
@@ -36,11 +38,15 @@ client fn text_of(squad: Shown) -> string {
     }
 }
 
+-- By touch the buttons lie at the bottom.
+client let by_touch = UserInputService.PreferredInput == .Touch
+
 struct Sign {
     frame: Frame
     edge: UIStroke
     text: TextLabel
     bar: Frame
+    plight: TextLabel
 }
 
 client let signs = ScreenGui(Name: "Signs over squads", IgnoreGuiInset: true, ResetOnSpawn: false, DisplayOrder: -2)
@@ -61,7 +67,34 @@ client fn new_sign() -> Sign {
     )
 
     let bar = Frame(Position: UDim2(0, 0, 1, -3), BorderSizePixel: 0, Parent: frame)
-    Sign(frame: frame, edge: edge, text: text, bar: bar)
+
+    let plight = TextLabel(
+        Position: UDim2(0.5, 0, 1, 1),
+        AnchorPoint: Vector2(0.5, 0),
+        Size: UDim2(0, 80, 0, 13),
+        BackgroundTransparency: 1,
+        TextStrokeTransparency: 0.3,
+        TextSize: 13,
+        Font: .Sarpanch,
+        Parent: frame,
+    )
+
+    Sign(frame: frame, edge: edge, text: text, bar: bar, plight: plight)
+}
+
+-- What to know of a squad now, and whether that is good for it.
+pub client fn plight_of(squad: Shown) -> (string, Color3) {
+    match squad.plight {
+        Runs => ("RUNS", CANNOT)
+        Flanked => ("FLANKED", CANNOT)
+        None | DugIn => if squad.pinned >= 3 {
+            ("PINNED", AIM)
+        } else if squad.plight == .DugIn {
+            ("DUG IN", CAN)
+        } else {
+            ("", STENCIL)
+        }
+    }
 }
 
 -- Fire on it fills the bar, and a car's own bar is how whole it is.
@@ -73,6 +106,9 @@ client fn draw_sign(sign: Sign, squad: Shown, at: Vector3, picked: bool) {
     sign.text.Text = text_of(squad)
     let wheels = squad.kind.on_wheels()
     sign.bar.Size = UDim2(if wheels { squad.whole / 15 } else { squad.pinned / 3 }, 0, 0, 3)
+    let (words, color) = plight_of(squad)
+    sign.plight.Text = words
+    sign.plight.TextColor3 = color
     sign.bar.BackgroundColor3 = if wheels { STENCIL } else { AIM }
 }
 
@@ -113,10 +149,6 @@ pub client fn draw_signs(picked: Set[int]) {
 -- The places, and the small map
 ------------------------------------------------------------------------
 
-client fn color_of(place: Place) -> Color3 {
-    if let owner = owner_of(place) { side_color(owner) } else { NOBODY }
-}
-
 client let dots: [Frame] = []
 
 client let view = Frame(BackgroundTransparency: 1, AnchorPoint: Vector2(0.5, 0.5), ZIndex: 4) {
@@ -135,9 +167,6 @@ client fn blocks(all: [Block], color: Color3) -> [Frame] {
         BorderSizePixel: 0,
     ))
 }
-
--- By touch the buttons lie at the bottom.
-client let by_touch = UserInputService.PreferredInput == .Touch
 
 client let small_map = TextButton(
     Name: "Map",
@@ -201,12 +230,47 @@ client fn place_sign(place: Place) -> Frame {
     }
 }
 
+-- What to do next, in one line, from how the war stands.
+client fn goal() -> string {
+    let ours = Place.cases.count(|place| standing.owners[place] == my_side)
+    let theirs = Place.cases.count(|place| standing.owners[place] == my_side.other())
+
+    if standing.falling[my_side] != nil {
+        "Throw them out of our base"
+    } else if ours == Place.cases.len() {
+        "They get no new men. Take their base"
+    } else if theirs == Place.cases.len() {
+        "No new men reach us. Take a place"
+    } else if ours > theirs {
+        "Hold on, and push at their base"
+    } else {
+        "Take a place: each brings men"
+    }
+}
+
+client fn count() -> string {
+    let we_lost = standing.fallen[my_side] ?? 0
+    let they_lost = standing.fallen[my_side.other()] ?? 0
+    "Men a minute: {standing.comes} to us, {standing.others} to them.  Fallen: {we_lost} of ours, {they_lost} of theirs"
+}
+
+-- Somebody calls from where the player isn't looking, and the key that looks there.
+client fn call(text: string) -> Frame {
+    Frame(AutomaticSize: .XY, BackgroundColor3: CANNOT.Lerp(PAPER, 0.5), BorderSizePixel: 0, LayoutOrder: 5) {
+        UIPadding(PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10), PaddingTop: UDim(0, 3), PaddingBottom: UDim(0, 3))
+        UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6), VerticalAlignment: .Center)
+        words(text, 18)
+        InputActionLabel(InputAction: Call.look, Size: UDim2(0, 24, 0, 24), TextColor3: PICKED)
+        words("look", 16)
+    }
+}
+
 -- Below Roblox's own buttons, as wide as the screen lets it be.
 pub client fn war() -> ScreenGui {
     ScreenGui(Name: "War", IgnoreGuiInset: true, ResetOnSpawn: false) {
         fit()
 
-        Frame(Position: UDim2(0, 0, 0, TOP), Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
+        Frame(Position: UDim2(0, 0, 0, TOP), Size: UDim2(1, if by_touch { -160 } else { 0 }, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
             UIPadding(PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10))
             UIListLayout(HorizontalAlignment: .Center, Padding: UDim(0, 6))
 
@@ -217,10 +281,18 @@ pub client fn war() -> ScreenGui {
                 place_sign(.OreField)
             }
 
-            line("New men a minute: {standing.comes} to us, {standing.others} to them", 15, STENCIL, 2)
+            line(goal(), 18, STENCIL, 2)
+
+            if not by_touch {
+                line(count(), 14, STENCIL, 3)
+            }
 
             if let news = last_news {
-                line(news.text(), 20, if news.is_good() { PICKED } else { AIM }, 4)
+                line(news.text(), if news is .Won or news is .Lost { 44 } else { 20 }, if news.is_good() { PICKED } else { AIM }, 4)
+            }
+
+            if let shout = last {
+                call(shout.text)
             }
         }
     }

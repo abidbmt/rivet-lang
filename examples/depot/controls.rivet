@@ -16,6 +16,7 @@ use rivet.window.{fit, larger, room}
 
 let DRAG = 6                -- pixels that a press moves before it draws a box
 let FRONT = 30              -- studs that it moves before it draws a front
+let LINES_STAY = 2.5        -- seconds that the lines to where they go are seen
 let REACH = 34              -- pixels from a squad's sign that still pick it
 
 pub client input struct Hand {
@@ -53,6 +54,8 @@ enum Mode {
 
 pub client var picked: [int] = []
 client var mode = Mode.Send
+client var marked = 0.0          -- when the lines were last asked for
+client var sent = 0.0            -- and an order given
 client var box_from: Vector2? = nil
 client var box_to = Vector2(0, 0)
 client var front_from: Vector3? = nil   -- where the press began that sends them
@@ -79,6 +82,7 @@ client fn pick(ids: [int]) {
 
     picked = ids
     mode = .Send
+    marked = math.max(marked, os.clock() - 1)
 
     for id in picked {
         paint(id, true)
@@ -250,10 +254,10 @@ client fn ring() -> Part {
 
 client let cursor = ring()
 client let mark = ring()
-client var marked = 0.0
 
 client fn show_mark() {
     marked = os.clock()
+    sent = marked
     mark.Color = aim_color()
     mark.CFrame = flat(aim_at)
     mark.Size = Vector3(0.2, eye.height * 0.05, eye.height * 0.05)
@@ -287,7 +291,7 @@ client fn aim_text() -> string {
 -- Lines on the ground: where each squad will stand while a front is drawn, and where those picked are going.
 client let lines: [Part] = []
 
-client fn line(i: int, a: Vector3, b: Vector3, color: Color3, wide: number) {
+client fn line(i: int, a: Vector3, b: Vector3, color: Color3, wide: number, clear: number = 0.35) {
     while lines.len() < i {
         lines.push(drawn("Line", Vector3(1, 0.1, 1), CAN, workspace, material: .Neon))
     }
@@ -295,7 +299,7 @@ client fn line(i: int, a: Vector3, b: Vector3, color: Color3, wide: number) {
     let part = lines[i]
     let way = b - a
     part.Color = color
-    part.Transparency = 0.35
+    part.Transparency = clear
     part.Size = Vector3(wide, 0.1, math.max(way.Magnitude, 0.1))
     part.CFrame = if way.Magnitude > 0.1 { CFrame.lookAt(a + way / 2, b) } else { CFrame(a) }
 }
@@ -303,7 +307,8 @@ client fn line(i: int, a: Vector3, b: Vector3, color: Color3, wide: number) {
 client fn draw_lines() {
     var i = 0
     let up = Vector3(0, 0.2, 0)
-    let wide = eye.height * 0.006
+    let wide = eye.height * 0.004
+    let clear = 0.5 + math.max(os.clock() - marked - LINES_STAY + 1, 0) * 0.5
 
     if front_from != nil and aim is not .Attack {
         for (_, stand) in stands() {
@@ -311,7 +316,7 @@ client fn draw_lines() {
             let half = right_of(stand.front) * 18
             line(i, stand.place - half + up, stand.place + half + up, aim_color(), wide * 2)
         }
-    } else {
+    } else if clear < 1 or Hand.also.GetState() {
         let now = step_now()
 
         for id in picked {
@@ -325,7 +330,7 @@ client fn draw_lines() {
             }
 
             i += 1
-            line(i, at + up, goal + up, PICKED, wide)
+            line(i, at + up, goal + up, PICKED, wide, clear: if Hand.also.GetState() { 0.5 } else { clear })
         }
     }
 
@@ -444,7 +449,7 @@ client {
         cursor.Size = Vector3(0.2, size, size)
         cursor.Color = aim_color()
         cursor.Transparency = if aim is .Nothing { 1 } else { 0.45 }
-        mark.Transparency = math.min((os.clock() - marked) * 1.6, 1)
+        mark.Transparency = math.min((os.clock() - sent) * 1.6, 1)
     }
 }
 
