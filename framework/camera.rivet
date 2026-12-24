@@ -342,22 +342,28 @@ pub struct Views {
     -- For a game with Roblox's own camera: that has the picture whenever no rule wants it, as after two seconds that show
     -- who caught the player. The picture goes dark for a blink on its way back, and the player looks where they did before.
     borrows: bool = false
-    lent: Lent? = nil
 
-    -- The eye that has the picture now, without any glide or shake: for all that is aimed.
+    -- To read, from here to `dark`. The eye that has the picture now, without any glide or shake: for all that is aimed.
     at: CFrame = CFrame.identity
     rule: string = ""
 
     -- How far the camera is behind it now, in studs. Up close a game may hide the player's own body.
     out: number = 0
 
-    -- How far it has climbed with a wall behind, from 0 to 1.
-    climbed: number = 0
-    shuns: Spring? = nil
-
     -- What the frame before showed, without the shake.
     shown: CFrame? = nil
     wide: number = 70
+
+    -- How dark the picture is, from 0 to 1.
+    dark: number = 0
+
+    -- Its own from here on: no game sets these.
+
+    lent: Lent? = nil
+
+    -- How far it has climbed with a wall behind, from 0 to 1.
+    climbed: number = 0
+    shuns: Spring? = nil
 
     -- How far off the view before was, and how much of that is left, from 1 to 0: the place, the heading, what else it was
     -- turned, and how narrow it was.
@@ -383,8 +389,7 @@ pub struct Views {
     cleared: [BasePart: number] = [:]
     reads: number = 0
 
-    -- 0 is clear and 1 dark, and whether it is on its way to dark.
-    dark: number = 0
+    -- Whether it is on its way to dark.
     darkens: bool = false
     shade: Frame? = nil
     board: TextLabel? = nil
@@ -435,6 +440,55 @@ pub struct Views {
         camera.CameraType = .Scriptable
         camera.FieldOfView = self.wide
         camera.CFrame = shown * shake
+    }
+
+    -- Dark first, then the camera as it was, and clear again.
+    fn give_back(self, camera: Camera, dt: number) {
+        if let lent = self.lent {
+            self.darkens = true
+            self.clear(dt)
+
+            if not self.darkens {
+                camera.CameraType = lent.kind
+                camera.FieldOfView = lent.wide
+                camera.CFrame = lent.at.Rotation + camera.CFrame.Position
+                self.lent = nil
+                self.rule = ""
+                self.view = nil
+
+                for (part, _) in self.cleared {
+                    part.LocalTransparencyModifier = 0
+                }
+
+                self.cleared.clear()
+            }
+        } else {
+            self.clear(dt)
+        }
+    }
+
+    -- What `draw` shows, without a screen, and whether a rule wants the picture.
+    fn move(self, dt: number) -> bool {
+        if self.free == nil {
+            let bodies = self.except.copy()
+
+            for player in Players.playing() {
+                if let body = player.Character {
+                    bodies.push(body)
+                }
+            }
+
+            params.ExcludeInstances = bodies
+        }
+
+        for (name, rule) in self.rules {
+            if let view = rule(dt) {
+                self.take(name, view, dt)
+                return true
+            }
+        }
+
+        false
     }
 
     -- What stands before the player's head, sides or legs turns see-through, and solid again after.
@@ -490,57 +544,46 @@ pub struct Views {
         }
     }
 
+    -- For whoever builds the game, in Studio alone: shows which rule has the picture, what it asks for and what it gets.
+    -- The next call hides it.
+    fn explain(self) {
+        self.explains = not self.explains and RunService.IsStudio()
+    }
+
+    -- What `explain` shows.
+    fn told(self) -> string {
+        let view = self.view ?? return "no rule wants the picture"
+        let lines: [string] = []
+        var asked = true
+
+        for (name, _) in self.rules {
+            lines.push(if name == self.rule { "> {name}" } else if asked { "  {name}: wants nothing" } else { "  {name}: not asked" })
+
+            if name == self.rule {
+                asked = false
+            }
+        }
+
+        lines.push("")
+        lines.push("wants: {tenth(view.back)} back, {tenth(view.aside)} aside, {tenth(view.wide)} degrees")
+
+        if (self.arm.held and view.back > 0) or (self.side.held and view.aside != 0) {
+            lines.push("a wall: {tenth(self.out)} back, {tenth(self.side.out?.at.X ?? 0)} aside")
+        }
+
+        if self.dark > 0 {
+            lines.push("dark: {self.before} was too far away, behind a wall, or in or out of something")
+        } else if self.left.at.X > 0 {
+            lines.push("from {self.before}: {math.round(self.left.at.X * 100)}% of the way to go")
+        }
+
+        lines.join("\n")
+    }
+
+    -- Its own from here on, for the functions above.
+
     fn free_way(self, from: Vector3, to: Vector3) -> number {
         if let free = self.free { free(from, to) } else { free_of_parts(from, to) }
-    }
-
-    -- Dark first, then the camera as it was, and clear again.
-    fn give_back(self, camera: Camera, dt: number) {
-        if let lent = self.lent {
-            self.darkens = true
-            self.clear(dt)
-
-            if not self.darkens {
-                camera.CameraType = lent.kind
-                camera.FieldOfView = lent.wide
-                camera.CFrame = lent.at.Rotation + camera.CFrame.Position
-                self.lent = nil
-                self.rule = ""
-                self.view = nil
-
-                for (part, _) in self.cleared {
-                    part.LocalTransparencyModifier = 0
-                }
-
-                self.cleared.clear()
-            }
-        } else {
-            self.clear(dt)
-        }
-    }
-
-    -- What `draw` shows, without a screen, and whether a rule wants the picture.
-    fn move(self, dt: number) -> bool {
-        if self.free == nil {
-            let bodies = self.except.copy()
-
-            for player in Players.playing() {
-                if let body = player.Character {
-                    bodies.push(body)
-                }
-            }
-
-            params.ExcludeInstances = bodies
-        }
-
-        for (name, rule) in self.rules {
-            if let view = rule(dt) {
-                self.take(name, view, dt)
-                return true
-            }
-        }
-
-        false
     }
 
     fn take(self, name: string, view: View, dt: number) {
@@ -766,42 +809,6 @@ pub struct Views {
         let shade = self.shade ?? make_shade() ?? return
         self.shade = shade
         shade.BackgroundTransparency = math.max(1 - self.dark, 0)
-    }
-
-    -- For whoever builds the game, in Studio alone: shows which rule has the picture, what it asks for and what it gets.
-    -- The next call hides it.
-    fn explain(self) {
-        self.explains = not self.explains and RunService.IsStudio()
-    }
-
-    -- What `explain` shows.
-    fn told(self) -> string {
-        let view = self.view ?? return "no rule wants the picture"
-        let lines: [string] = []
-        var asked = true
-
-        for (name, _) in self.rules {
-            lines.push(if name == self.rule { "> {name}" } else if asked { "  {name}: wants nothing" } else { "  {name}: not asked" })
-
-            if name == self.rule {
-                asked = false
-            }
-        }
-
-        lines.push("")
-        lines.push("wants: {tenth(view.back)} back, {tenth(view.aside)} aside, {tenth(view.wide)} degrees")
-
-        if (self.arm.held and view.back > 0) or (self.side.held and view.aside != 0) {
-            lines.push("a wall: {tenth(self.out)} back, {tenth(self.side.out?.at.X ?? 0)} aside")
-        }
-
-        if self.dark > 0 {
-            lines.push("dark: {self.before} was too far away, behind a wall, or in or out of something")
-        } else if self.left.at.X > 0 {
-            lines.push("from {self.before}: {math.round(self.left.at.X * 100)}% of the way to go")
-        }
-
-        lines.join("\n")
     }
 }
 

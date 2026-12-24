@@ -43,6 +43,11 @@ fn five_cars_alone() {
     passes(&["test", "tests/car/alone"]);
 }
 
+#[test]
+fn engines_against_their_papers() {
+    passes(&["test", "tests/car/engine"]);
+}
+
 /// The guide's game, 100 ms away, with 2 of 100 messages lost.
 #[test]
 fn a_game_of_cars() {
