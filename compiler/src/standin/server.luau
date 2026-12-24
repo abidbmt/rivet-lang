@@ -2237,6 +2237,10 @@ local function owned_part(i)
 	end
 	return r
 end
+-- As `AssemblyLinearVelocity`, of an anchored part: what a game gives it.
+function methods.GetVelocityAtPosition(i, _at: vector): vector
+	return get(i, rec[i], "AssemblyLinearVelocity")
+end
 function methods.SetNetworkOwner(i, player)
 	owned_part(i).owner = player
 end
@@ -2337,7 +2341,8 @@ class_methods.AnimationTrack = {
 -- through it, and one that ends on a face misses it, while one that starts the
 -- least bit outside meets it at once (probe.luau, checked on 0.751). A Block is
 -- its box and a Ball its sphere; a ray that meets the box of any other shape is
--- a gap. Terrain is never met.
+-- a gap. Terrain is never met. A ball and a box let along a line, `Spherecast` and
+-- `Blockcast`, go by the same rules.
 local RaycastResult = record_type("RaycastResult", { "Instance", "Position", "Normal", "Distance", "Material" })
 local function ray_box(o: vector, d: vector, half: vector): (number?, vector)
 	local near, far, normal = -math.huge, math.huge, vector.zero
@@ -2384,86 +2389,242 @@ local function ray_ball(o: vector, d: vector, r: number): (number?, vector)
 	end
 	return t, vector.normalize(o + d * t)
 end
+-- The first part a cast meets: `test` gives how far along it is, from 0 to 1,
+-- the way out of the part and where they touch, for a part's place, size and
+-- shape. `reach` is how far from its line the cast can touch.
+local function first_met(world, origin: vector, direction: vector, reach: number, params, test)
+	local filter = if params then params.FilterDescendantsInstances else {}
+	local include = params ~= nil and params.FilterType == Enum.RaycastFilterType.Include
+	local respect = params ~= nil and params.RespectCanCollide == true
+	local function within(i, list)
+		for _, f in list do
+			if i == f or methods.IsDescendantOf(i, f) then
+				return true
+			end
+		end
+		return false
+	end
+	local function skipped(i)
+		local exclude = if params then rawget(params, "ExcludeInstances") else nil
+		local only = if params then rawget(params, "IncludeInstances") else nil
+		if exclude ~= nil and within(i, exclude) then
+			return true
+		elseif only ~= nil and not within(i, only) then
+			return true
+		end
+		return within(i, filter) ~= include
+	end
+	local best, best_t, best_n, best_p = nil, math.huge, vector.zero, nil
+	local long = vector.dot(direction, direction)
+	each_below(world, function(i)
+		local r = rec[i]
+		if not r.class.is.BasePart or r.class.name == "Terrain" then
+			return
+		end
+		-- An anchored part whose middle is further from the line than half
+		-- its size corner to corner can't be met.
+		local props = r.props
+		local c, s = props.CFrame, props.Size
+		if c ~= nil and s ~= nil and props.Anchored == true then
+			local to = vector.create(c[1], c[2], c[3]) - origin
+			local off = to - direction * (if long > 0 then math.clamp(vector.dot(to, direction) / long, 0, 1) else 0)
+			local near = vector.magnitude(s) * 0.5001 + reach
+			if vector.dot(off, off) > near * near + 0.01 then
+				return
+			end
+		end
+		local collides = get(i, r, "CanCollide")
+		if (not collides and not get(i, r, "CanQuery")) or (respect and not collides) or skipped(i) then
+			return
+		end
+		-- These are Parts too, with a Shape of their own.
+		local named = r.class.name
+		local part = named == "Part" or named == "SpawnLocation" or named == "Seat"
+		local shape = if part then get(i, r, "Shape") else nil
+		local t, n, p = test(where_part(i, r, "CFrame"), get(i, r, "Size"), shape)
+		if t ~= nil and S.random_fires == nil then
+			-- Random play takes any other shape for its box.
+			if shape ~= nil and shape ~= Enum.PartType.Block and shape ~= Enum.PartType.Ball then
+				gap(`can't cast at a part of shape {shape.Name}`)
+			elseif not part and named ~= "VehicleSeat" then
+				gap(`can't cast at a {named}`)
+			end
+		end
+		if t ~= nil and t < best_t then
+			best, best_t, best_n, best_p = i, t, n, p
+		end
+	end)
+	if best == nil then
+		return nil
+	end
+	return RaycastResult.new(
+		best,
+		best_p or origin + direction * best_t,
+		best_n,
+		vector.magnitude(direction) * best_t,
+		get(best, rec[best], "Material")
+	)
+end
+-- A ball let along a line, against a box: goes on by as much as is still
+-- between them until nothing is. One that starts in the box passes through it.
+local function sphere_box(o: vector, d: vector, r: number, half: vector): (number?, vector, vector)
+	local long = vector.magnitude(d)
+	local gone = 0
+	for _ = 1, 200 do
+		local at = o + d * (if long > 0 then gone / long else 0)
+		local near = vector.clamp(at, -half, half)
+		local off = at - near
+		local apart = vector.magnitude(off) - r
+		if apart <= 1e-6 then
+			if gone == 0 then
+				return nil, vector.zero, vector.zero
+			end
+			return gone / long, vector.normalize(off), near
+		end
+		-- Not coming nearer.
+		if vector.dot(off, d) >= 0 then
+			return nil, vector.zero, vector.zero
+		end
+		gone += apart
+		if gone >= long then
+			return nil, vector.zero, vector.zero
+		end
+	end
+	return nil, vector.zero, vector.zero
+end
+local function sides(at): { vector }
+	return { turn(at, vector.create(1, 0, 0)), turn(at, vector.create(0, 1, 0)), turn(at, vector.create(0, 0, 1)) }
+end
+local function reach_of(axes: { vector }, half: vector, way: vector): number
+	return half.x * math.abs(vector.dot(axes[1], way)) + half.y * math.abs(vector.dot(axes[2], way)) + half.z * math.abs(vector.dot(axes[3], way))
+end
+-- The corners of a box that lie farthest along a way.
+local function foremost(at, half: vector, way: vector): { vector }
+	local all, most = {}, -math.huge
+	for x = -1, 1, 2 do
+		for y = -1, 1, 2 do
+			for z = -1, 1, 2 do
+				local corner = apply(at, half * vector.create(x, y, z))
+				local far = vector.dot(corner, way)
+				table.insert(all, { corner, far } :: any)
+				most = math.max(most, far)
+			end
+		end
+	end
+	local found = {}
+	for _, one in all do
+		if one[2] > most - 1e-3 then
+			table.insert(found, one[1])
+		end
+	end
+	return found
+end
+-- A box let along a line, growing by `grows` of its size on the way, against
+-- another: on each of 15 ways, from when to when they overlap. The way that
+-- comes last says when they touch. Where two faces lie on each other, Roblox
+-- gives some place on both; this gives the middle of the corners in reach.
+local function box_box(frame, half: vector, d: vector, grows: number, at, other: vector): (number?, vector, vector)
+	local a, b = sides(frame), sides(at)
+	local gap = vector.create(frame[1] - at[1], frame[2] - at[2], frame[3] - at[3])
+	local ways = { a[1], a[2], a[3], b[1], b[2], b[3] }
+	for _, p in a do
+		for _, q in b do
+			local cross = vector.cross(p, q)
+			if vector.magnitude(cross) > 1e-4 then
+				table.insert(ways, vector.normalize(cross))
+			end
+		end
+	end
+	local enter, leave, normal = -math.huge, math.huge, vector.zero
+	for _, way in ways do
+		local own, room = reach_of(a, half, way), reach_of(b, other, way)
+		for _, out in { way, -way } do
+			-- Apart while gap + d t > room + own (1 + grows t).
+			local over = vector.dot(gap, out) - room - own
+			local closes = own * grows - vector.dot(d, out)
+			if math.abs(closes) < 1e-12 then
+				if over > 0 then
+					return nil, vector.zero, vector.zero
+				end
+			elseif closes > 0 then
+				if over / closes > enter + 1e-6 then
+					enter, normal = over / closes, out
+				end
+			else
+				leave = math.min(leave, over / closes)
+			end
+		end
+	end
+	if enter <= 0 or enter > 1 or enter > leave then
+		return nil, vector.zero, vector.zero
+	end
+	local now = table.clone(frame)
+	now[1] += d.x * enter
+	now[2] += d.y * enter
+	now[3] += d.z * enter
+	local size = half * (1 + grows * enter)
+	local sum, count = vector.zero, 0
+	local function add(from, room, corners)
+		local back = inverse(from)
+		for _, corner in corners do
+			local inside = vector.abs(apply(back, corner)) - room
+			if math.max(inside.x, inside.y, inside.z) < 2e-3 then
+				sum += corner
+				count += 1
+			end
+		end
+	end
+	local mine, theirs = foremost(now, size, -normal), foremost(at, other, normal)
+	add(at, other, mine)
+	add(now, size, theirs)
+	if count == 0 then
+		local near = vector.clamp(apply(inverse(at), vector.create(now[1], now[2], now[3])), -other, other)
+		return enter, normal, apply(at, near)
+	end
+	return enter, normal, sum / count
+end
 class_methods.WorldRoot = {
 	Raycast = function(world, origin: vector, direction: vector, params)
-		local filter = if params then params.FilterDescendantsInstances else {}
-		local include = params ~= nil and params.FilterType == Enum.RaycastFilterType.Include
-		local respect = params ~= nil and params.RespectCanCollide == true
-		local function within(i, list)
-			for _, f in list do
-				if i == f or methods.IsDescendantOf(i, f) then
-					return true
-				end
-			end
-			return false
-		end
-		local function skipped(i)
-			local exclude = if params then rawget(params, "ExcludeInstances") else nil
-			local only = if params then rawget(params, "IncludeInstances") else nil
-			if exclude ~= nil and within(i, exclude) then
-				return true
-			elseif only ~= nil and not within(i, only) then
-				return true
-			end
-			return within(i, filter) ~= include
-		end
-		local best, best_t, best_n = nil, math.huge, vector.zero
-		local long = vector.dot(direction, direction)
-		each_below(world, function(i)
-			local r = rec[i]
-			if not r.class.is.BasePart or r.class.name == "Terrain" then
-				return
-			end
-			-- An anchored part whose middle is further from the ray than half
-			-- its size corner to corner can't be met.
-			local props = r.props
-			local c, s = props.CFrame, props.Size
-			if c ~= nil and s ~= nil and props.Anchored == true then
-				local to = vector.create(c[1], c[2], c[3]) - origin
-				local off = to - direction * (if long > 0 then math.clamp(vector.dot(to, direction) / long, 0, 1) else 0)
-				if vector.dot(off, off) > vector.dot(s, s) * 0.2501 + 0.01 then
-					return
-				end
-			end
-			local collides = get(i, r, "CanCollide")
-			if (not collides and not get(i, r, "CanQuery")) or (respect and not collides) or skipped(i) then
-				return
-			end
-			local at = where_part(i, r, "CFrame")
+		return first_met(world, origin, direction, 0, params, function(at, size: vector, shape)
 			local back = inverse(at)
 			local o, d = apply(back, origin), turn(back, direction)
-			local size: vector = get(i, r, "Size")
-			-- These are Parts too, with a Shape of their own.
-			local named = r.class.name
-			local part = named == "Part" or named == "SpawnLocation" or named == "Seat"
-			local shape = if part then get(i, r, "Shape") else nil
 			local t, n
 			if shape == Enum.PartType.Ball then
 				t, n = ray_ball(o, d, math.min(size.x, size.y, size.z) / 2)
 			else
 				t, n = ray_box(o, d, size / 2)
-				if S.random_fires ~= nil then
-					-- Random play takes any other shape for its box.
-				elseif t ~= nil and shape ~= nil and shape ~= Enum.PartType.Block then
-					gap(`can't cast a ray at a part of shape {shape.Name}`)
-				elseif t ~= nil and not part and named ~= "VehicleSeat" then
-					gap(`can't cast a ray at a {r.class.name}`)
-				end
 			end
-			if t ~= nil and t < best_t then
-				best, best_t, best_n = i, t, turn(at, n)
-			end
+			return t, if t ~= nil then turn(at, n) else n, nil
 		end)
-		if best == nil then
-			return nil
-		end
-		return RaycastResult.new(
-			best,
-			origin + direction * best_t,
-			best_n,
-			vector.magnitude(direction) * best_t,
-			get(best, rec[best], "Material")
-		)
+	end,
+	Spherecast = function(world, origin: vector, radius: number, direction: vector, params)
+		return first_met(world, origin, direction, radius, params, function(at, size: vector, shape)
+			local back = inverse(at)
+			local o, d = apply(back, origin), turn(back, direction)
+			local t, n, p
+			if shape == Enum.PartType.Ball then
+				local ball = math.min(size.x, size.y, size.z) / 2
+				t, n = ray_ball(o, d, ball + radius)
+				p = n * ball
+			else
+				t, n, p = sphere_box(o, d, radius, size / 2)
+			end
+			if t == nil then
+				return nil
+			end
+			return t, turn(at, n), apply(at, p)
+		end)
+	end,
+	Blockcast = function(world, frame, size: vector, direction: vector, params)
+		local grows = if params then params.SizeGradient or 0 else 0
+		local reach = vector.magnitude(size) / 2 * math.max(1, 1 + grows)
+		return first_met(world, vector.create(frame[1], frame[2], frame[3]), direction, reach, params, function(at, other: vector, shape)
+			local t, n, p = box_box(frame, size / 2, direction, grows, at, other / 2)
+			if t ~= nil and shape == Enum.PartType.Ball and S.random_fires == nil then
+				gap("can't cast a box at a ball")
+			end
+			return t, n, p
+		end)
 	end,
 }
 local function nothing() end
@@ -3104,6 +3265,8 @@ S.RaycastParams = record_type("RaycastParams", {}, function()
 		IgnoreWater = false,
 		RespectCanCollide = false,
 		CollisionGroup = "Default",
+		Margin = 0,
+		SizeGradient = 0,
 	}
 end)
 S.require = function()

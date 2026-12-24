@@ -437,6 +437,59 @@ wallA:Destroy()
 ghost:Destroy()
 ball:Destroy()
 
+-- Spherecast and Blockcast: a ball and a box let along a line, and a box that
+-- grows on the spot. A place is said where only one can be: at a corner or edge.
+local slab = Instance.new("Part")
+slab.Name = "CastSlab"
+slab.Anchored = true
+slab.Size = Vector3.new(40, 2, 40)
+slab.CFrame = CFrame.new(700, 99, 0)
+slab.Parent = workspace
+local kerb = slab:Clone()
+kerb.Name = "CastKerb"
+kerb.Size = Vector3.new(40, 1, 6)
+kerb.CFrame = CFrame.new(700, 100, -10)
+kerb.Parent = workspace
+local function near(v)
+	return string.format("%.3f %.3f %.3f", v.X + 0, v.Y + 0, v.Z + 0):gsub("%-0%.000", "0.000")
+end
+local function told(h, place)
+	return h and `{h.Instance.Name} {string.format("%.3f", h.Distance)} n {near(h.Normal)}{if place then " at " .. near(h.Position) else ""}`
+end
+local function sphere(x, y, z, r, d, place)
+	return told(workspace:Spherecast(Vector3.new(x, y, z), r, d), place)
+end
+local DOWN = Vector3.new(0, -10, 0)
+say("Spherecast down on a slab", sphere(700, 106, 5, 1.8, DOWN, true))
+say("Spherecast down on an edge", sphere(700, 106, -6, 1.8, DOWN, true))
+say("Spherecast level at an edge", sphere(700, 101.5, 5, 1.8, Vector3.new(0, 0, -20), true))
+say("Spherecast that starts in it", sphere(700, 101, 5, 1.8, DOWN))
+say("Spherecast that ends short", sphere(700, 106, 5, 1.8, Vector3.new(0, -4, 0)))
+local HULL = Vector3.new(8, 3, 14)
+local grow = RaycastParams.new()
+say("RaycastParams.SizeGradient", grow.SizeGradient)
+grow.SizeGradient = 9
+local function box(frame, size, d, params, place)
+	return told(workspace:Blockcast(frame, size, d, params), place)
+end
+local STILL = Vector3.new(0, -0.001, 0)
+local function grown(frame, place)
+	local h = workspace:Blockcast(frame, HULL * 0.1, STILL, grow)
+	return h and `{h.Instance.Name} {string.format("%.4f", h.Distance / 0.001)} n {near(h.Normal)}{if place then " at " .. near(h.Position) else ""}`
+end
+say("Blockcast down on a slab", box(CFrame.new(700, 106, 5), Vector3.new(4, 2, 4), DOWN))
+say("Blockcast ahead at a kerb", box(CFrame.new(700, 101.9, 5), HULL, Vector3.new(0, 0, -20)))
+say("Blockcast that starts in it", box(CFrame.new(700, 101, 5), HULL, Vector3.new(0, 0, -20)))
+say("Blockcast, turned, at its corner", box(CFrame.new(700, 101.4, 5) * CFrame.Angles(0, 0.3, 0), Vector3.new(4, 2, 6), Vector3.new(0, 0, -20)))
+say("Blockcast that grows in free air", grown(CFrame.new(700, 104, 8)))
+say("Blockcast that grows into a slab", grown(CFrame.new(700, 101.2, 10)))
+say("Blockcast that grows into a slab, one corner down", grown(CFrame.new(700, 102.2, 10) * CFrame.Angles(0.2, 0, 0.3), true))
+slab.CFrame = CFrame.new(700, 105, -20.5) * CFrame.Angles(math.rad(90), 0, 0)
+say("Blockcast that grows into a wall", grown(CFrame.new(700, 104, -12.6)))
+say("Blockcast that grows into a wall, turned", grown(CFrame.new(700, 104, -12) * CFrame.Angles(0, math.rad(20), 0.1), true))
+slab:Destroy()
+kerb:Destroy()
+
 -- The server time moves within a frame: two reads with work between differ,
 -- by under a millisecond, and no read goes back. Two reads with nothing between
 -- them differ about one time in five, so the probe doesn't ask that.
