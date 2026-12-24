@@ -556,7 +556,7 @@ test("what stood at no number for a while is drawn where it is again") {
             r.run(30)
             foe.near.x = 5
             r.run(120)
-            let there = r.screen.place(r.screen.at.thing(foe.id)!)?.Position?.X ?? 0 / 0
+            let there = r.screen.place(r.screen.at.thing(foe.id)!)?.Position?.X ?? (0 / 0)
 
             if not (math.abs(there - foe.near.x) < 3) {
                 wrong.push("{kind} after {bad}: {there}")

@@ -1,0 +1,18 @@
+fn take(left: int?, size: int, open: bool?, shut: bool) {
+    print(left ?? size - 2)
+    print(left ?? size * 2 + 1)
+    print(left ?? (size + 1) * 2)
+    print(open ?? shut and size > 2)
+    print(open ?? size == 2)
+    print(left ?? left ?? size // 2)
+
+    -- One value, with brackets or without an operator, says it.
+    print(left ?? (size - 2))
+    print((left ?? size) - 2)
+    print(left ?? -size)
+    print(open ?? not shut)
+    print(left ?? left ?? size)
+    print(left ?? math.max(size - 2, 0))
+}
+
+take(nil, 3, nil, true)

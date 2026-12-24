@@ -1,0 +1,17 @@
+struct Spot {
+    x: number
+}
+
+entity struct Unit {
+    x: number
+}
+
+type Place = Spot
+type One = Unit
+type Ids = [int]
+
+let a = Place(y: 1)
+let b = Place.near()
+let c = Place
+let d = One(x: 1)
+let e = Ids()

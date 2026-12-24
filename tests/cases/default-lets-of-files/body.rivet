@@ -1,0 +1,14 @@
+use numbers.{METRE, PACE as WALK}
+
+-- `STUD` here is another than the one `METRE` is worked out from.
+let STUD = "a stud"
+
+pub struct Arm {
+    long: number = 0.56 * METRE
+    word: string = STUD
+    asked: fn() -> number = || WALK * 2
+}
+
+pub fn reach(far: number = METRE * 0.28) -> number {
+    far
+}

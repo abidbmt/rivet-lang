@@ -2101,7 +2101,7 @@ pub struct Host[N, O, K, H, E] {
 
         for one in all {
             let id = one.row.id
-            let knows = knows_all or holds >= (viewer.knows[id] ?? holds + 1)
+            let knows = knows_all or holds >= (viewer.knows[id] ?? (holds + 1))
             let its = if knows and (not one.row.own or one.track.past_own.at(holds) != nil) { known } else { whole }
 
             if one.number == 0 or its.lasts[one.number] != last {
@@ -2281,7 +2281,7 @@ fn gone_on(before: number, says: number?, tick: int, oldest: int) -> number {
     }
 
     let before = math.max(before, tick - BACK)
-    math.max(math.clamp(math.min(says ?? before + 1, tick - 1), before + PACE, before + LEAP), least)
+    math.max(math.clamp(math.min(says ?? (before + 1), tick - 1), before + PACE, before + LEAP), least)
 }
 
 -- The hands of this step: those that came, the last ones again for a tenth of a second, then none.

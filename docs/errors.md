@@ -96,6 +96,25 @@ main.rivet:8:8: error[syntax]: `!` before a value is `not` in Rivet
 
 `!`, `&&`, `||`, `~=`, `#list`, `elseif`, `function`, `then` and `end`, `part:Destroy()`, `'text'` and a table's `{ }` each name what Rivet writes. Where there is only one way to write it, `rivet fix` does.
 
+### `??` with more than one value after it
+
+```rivet,fails
+fn cut(left: int?, size: int) -> int {
+    left ?? size - 2
+}
+
+print(cut(nil, 8))
+```
+
+```text
+main.rivet:2:5: error[syntax]: `??` takes all of `size - 2`, so write its brackets: `left ?? (size - 2)`
+  2 |     left ?? size - 2
+    |     ^^^^^^^^^^^^^^^^
+   help: or `(left ?? size) - 2`, if that is what is meant
+```
+
+`??` takes all of what follows it, so `left ?? size - 2` gives `left` whole and never takes 2 from it. It could be read the other way too, so the brackets say which is meant. `rivet fix` writes what the line did.
+
 ### a word of Rivet's own as a name
 
 ```rivet,fails
@@ -1691,6 +1710,7 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | a `loop` that waits and never ends, straight in a file | no line after it runs, and the game's tests never begin | `every(5) { ... }`, or `spawn { loop { ... } }` |
 | `if n >= 1 { } else if n >= 5 { }` | the first test takes all of the second's numbers, so that branch never runs | put the narrower test first |
 | `list.remove(i)` in a `for` over the same list, itself or in a function it calls | the rest move down a place, so the loop passes over the next one | `list.retain(\|item\| ...)`, or walk a copy, `for item in list.copy()` |
+| `spare.paint.shine = 1`, where `let spare = gold.copy()` | `copy()` copies one level, so the paint is still the one `gold` holds, and both change | `spare.paint = spare.paint.copy()` on the line before; where both are meant to change, `gold.paint.shine = 1` |
 | `part.Color = red` then `part.Color = orange`; `Part(Position: p, CFrame: c)` | the first is lost | remove it, or set what it was meant for |
 | a function's `ScreenGui(Parent: gui)` made as a line of another Instance's block | the block puts it in that Instance, so its own `Parent` is lost | make it on a line of its own, before the block |
 | `buyer.coins -= cost` then `seller.coins += cost`, two players' saves | a server that stops between the two saves loses the coins or doubles them | `Purse.trade(a, b, \|x, y\| { ... })`, which saves both or neither |
