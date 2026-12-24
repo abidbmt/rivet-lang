@@ -5,7 +5,7 @@ use surface.{Face, Look, Surface, surface}
 -- The valley in greys, made by each player's machine for itself: the server needs none of it.
 
 -- How long a stretch of ground is made at a time, in metres.
-let STRETCH = 25
+let STRETCH = 15
 
 client fn grey(cover: Cover) -> Color3 {
     match cover {
@@ -21,7 +21,15 @@ client fn grey(cover: Cover) -> Color3 {
 client fn draw(world: Folder, made: Surface) {
     let options: [string: any] = [:]
     let mesh = AssetService.CreateEditableMesh(options) ?? return
-    let middle = made.points[made.points.len() // 2]
+    var least = made.points[1]
+    var most = made.points[1]
+
+    for at in made.points {
+        least = least.Min(at)
+        most = most.Max(at)
+    }
+
+    let middle = (least + most) / 2
     let corners = mesh.BatchAdd(.Vertex, made.points.map(|at| (at - middle) * METRE)) as? [any] ?? return
     let ups = mesh.BatchAdd(.Normal, made.ups) as? [any] ?? return
     let shades: [Look: any] = [:]
