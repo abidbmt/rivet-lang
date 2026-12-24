@@ -126,11 +126,11 @@ test("who is put somewhere else is never drawn between") {
             let r = rig(ana, |walker, at| {
                 let x = at.tick * 18 / 60
                 walker.near.at = CFrame(if at.tick < 300 + seed { x } else { x + far }, 0, 0)
-            }, wire: Wire(random: Random.new(seed)))
+            }, wire: Wire(random: Random.new(seed)), fps: 144)
 
             let other = r.server.add()
 
-            for _ in 1..60 * 8 {
+            for _ in 1..144 * 8 {
                 r.frame()
                 let x = r.drawn(other.id)?.X ?? continue
                 let off = x - r.screen.shown * 18 / 60
@@ -173,6 +173,7 @@ test("a message that is late, and a long silence") {
         } else {
             -- Too far to slide: there at once.
             r.run(0.3)
+            expect(math.abs(r.drawn(other.id)!.X - r.screen.shown * 18 / 60) < 0.02)
         }
 
         r.run(1)
@@ -228,6 +229,29 @@ test("who stands still stands, and starts and stops at the right moment") {
         r.frame()
         let x = r.drawn(other.id)?.X ?? continue
         expect(math.abs(x - where(r.screen.shown)) < 0.12)
+    }
+}
+
+test("a nudge of a few steps ends where it ended") {
+    let ana = await join("Ana")
+
+    for steps in [1, 2, 3, 4, 5, 20] {
+        let far = steps * 0.3
+
+        let r = rig(ana, |walker, at| {
+            if at.tick >= 200 and at.tick < 200 + steps {
+                walker.near.at += Vector3(0.3, 0, 0)
+            }
+        }, wire: calm())
+
+        let other = r.server.add()
+
+        for _ in 1..60 * 5 {
+            r.frame()
+            expect((r.drawn(other.id)?.X ?? 0) < far + 0.02)
+        }
+
+        expect(math.abs(r.drawn(other.id)!.X - far) < 1e-3)
     }
 }
 
