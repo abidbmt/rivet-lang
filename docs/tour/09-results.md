@@ -185,6 +185,8 @@ local function shownName(id: number): string
 end
 ```
 
+Both take in the calls that give it its object and its values: `catch await DataStoreService.GetDataStore("coins")!.GetAsync(key)` catches a stop in `GetDataStore` too.
+
 `await` is there because the call waits for Roblox's answer; [chapter 11](11-events.md) is about waiting.
 
 Next: [instances](10-instances.md).

@@ -258,7 +258,7 @@ fn at_tail(evening: Evening, man: Trooper) -> bool {
 }
 
 pub fn sit(evening: Evening, man: Trooper) -> bool {
-    free_hands(man) and at_tail(evening, man) and take_seat(evening, man, evening.truck.free())
+    free_hands(man) and at_tail(evening, man) and take_seat(evening, man, evening.truck.free(player: man.player != nil))
 }
 
 -- A player at the cab's door drives it from then on.

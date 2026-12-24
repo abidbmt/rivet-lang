@@ -1,13 +1,11 @@
+use country.{Country, home}
+use fields.{Field, laid_out}
+use numbers.{ROAD, SIDE, WEST}
 use rivet.car.{CarGround, CarTouch, Chassis, Foot, meet_box}
+use stands.{Stood, stands}
 
 -- The valley, 1,500 by 400 metres: one rule gives the height of the ground everywhere, so the server, every screen and
 -- the slabs that are drawn agree. X runs east along the road, Z south, and all is in metres.
-
-pub let WEST = -750
-pub let SIDE = 200
-
--- The road out of the camp is straight until here: whoever drives for the first time has no bend to look out for yet.
-let BENDS = -581
 
 -- What the wheels stand on.
 pub enum Cover {
@@ -32,20 +30,60 @@ pub enum Cover {
 
 let CELL = 5
 let ACROSS = 81         -- places in the grid from north to south
-let ROAD = 2.8          -- from the middle of the road to its edge
 let SHOULDER = 9        -- and to where the ground is its own again
+let DITCH = 5.2         -- to where the ditch begins, which ends at the shoulder
+let BOTTOM = 7          -- and to its bottom
 let RUT = 0.98          -- to the middle of a rut, where wheels go
-let FORD = -260
 let FINE = 4            -- bumps to a metre
+
+-- What a box is, for whoever asks what goes through it. All of it hides what is behind it.
+pub enum Kind {
+    -- Walls of a house, or round a yard, and what lies across the road.
+    Stone
+
+    -- The bank of a hedge, as high as a man's hips.
+    Earth
+    Trunk
+    Iron
+    Wood
+    Cloth
+
+    -- Bushes. A car goes through them, slower, and a man doesn't.
+    Hedge
+
+    fn stops_cars(self) -> bool {
+        self != .Hedge
+    }
+
+    fn stops_shells(self) -> bool {
+        match self {
+            Stone => true
+            Earth => true
+            Trunk => true
+            Iron => true
+            Wood => false
+            Cloth => false
+            Hedge => false
+        }
+    }
+}
+
+-- How hard a hedge holds a car back that is in it, in newtons for each metre a second.
+let HOLDS = 2600
 
 pub struct Box {
     at: Vector3
     size: Vector3
+    kind: Kind = .Stone
     cos: number = 1
     sin: number = 0
 
     fn top(self) -> number {
         self.at.Y + self.size.Y / 2
+    }
+
+    fn bottom(self) -> number {
+        self.at.Y - self.size.Y / 2
     }
 
     fn frame(self) -> CFrame {
@@ -63,41 +101,39 @@ pub struct Box {
 }
 
 -- A stretch of the road, from one place on: how deep its ruts are, and how rough it is, in metres.
-struct Stretch {
+pub struct Stretch {
     from: number
     cover: Cover = .Gravel
     ruts: number
     rough: number
+    ditch: number = 0
 }
-
-let STRETCHES = [
-    Stretch(from: -750, cover: .Paved, ruts: 0, rough: 0.002),
-    Stretch(from: -690, ruts: 0.06, rough: 0.03),
-    Stretch(from: -430, ruts: 0.03, rough: 0.012),
-    Stretch(from: -180, ruts: 0.08, rough: 0.035),
-    Stretch(from: 40, ruts: 0.05, rough: 0.02),
-    Stretch(from: 260, cover: .Mud, ruts: 0.16, rough: 0.03),
-    Stretch(from: 335, ruts: 0.04, rough: 0.015),
-    Stretch(from: 500, ruts: 0.09, rough: 0.045),
-    Stretch(from: 650, cover: .Paved, ruts: 0, rough: 0.002),
-]
 
 let NONE: [Box] = []
 let WIDE = 20
 
 pub struct Valley: CarGround {
+    country: Country
     base: [number] = []
 
     -- The road for each metre from the west: its middle, how high it is, its slant to the X axis, and how worn.
     middle: [number] = []
     high: [number] = []
     slant: [number] = []
+
+    -- And how far it is there along the road.
+    length: [number] = []
     ruts: [number] = []
+    ditch: [number] = []
     left: [number] = []
     right: [number] = []
     water: number = 0
     boxes: [Box] = []
     cells: [int: [Box]] = [:]
+
+    -- Whose land is what, and what of the kit stands where, for whoever draws it.
+    fields: [[Field]] = []
+    stood: [Stood] = []
 
     -- For a test: all of it is this.
     all: Cover? = nil
@@ -158,7 +194,8 @@ pub struct Valley: CarGround {
 
         let s = (far - ROAD) / (SHOULDER - ROAD)
         let ease = s * s * (3 - 2 * s)
-        high * (1 - ease) + self.wild(x, z) * ease
+        let dug = math.max(math.min((far - DITCH) / (BOTTOM - DITCH), (SHOULDER - far) / (SHOULDER - BOTTOM)), 0)
+        high * (1 - ease) + self.wild(x, z) * ease - self.ditch[i] * dug
     }
 
     -- What a wheel stands on whose middle is at `most`: the ground, or a kerb.
@@ -168,7 +205,7 @@ pub struct Valley: CarGround {
         for box in self.near(x, z) {
             let top = box.top()
 
-            if top > best and top < most and box.covers(x, z) {
+            if top > best and top < most and box.kind.stops_cars() and box.covers(x, z) {
                 best = top
             }
         }
@@ -188,13 +225,20 @@ pub struct Valley: CarGround {
         } else if math.abs(self.off(x, z)) > ROAD + 0.4 {
             .Grass
         } else {
-            stretch(x).cover
+            self.stretch(x).cover
         }
     }
 
     -- How deep the water stands over a place this high.
     fn deep(self, x: number, high: number) -> number {
-        if math.abs(x - FORD) < 60 { math.max(self.water - high, 0) } else { 0 }
+        if math.abs(x - self.country.ford) < 60 { math.max(self.water - high, 0) } else { 0 }
+    }
+
+    -- How far it is along the road from the west to there.
+    fn length_to(self, x: number) -> number {
+        let along = math.clamp(x - WEST, 0, 1500)
+        let i = math.floor(along) + 1
+        self.length[i] + (along - i + 1) / self.slant[i]
     }
 
     fn slant_at(self, x: number) -> number {
@@ -214,12 +258,37 @@ pub struct Valley: CarGround {
         math.abs(middle[i + 4] - 2 * middle[i] + middle[i - 4]) / 16 * self.slant[i] ^ 3
     }
 
+    -- The piece of road that begins there or before it.
+    fn stretch(self, x: number) -> Stretch {
+        let stretches = self.country.stretches
+        var found = stretches[1]
+
+        for one in stretches {
+            if one.from <= x {
+                found = one
+            }
+        }
+
+        found
+    }
+
+    -- A number of the road's stretches, that goes over from one to the next within 8 metres.
+    fn eased(self, x: number, of: fn(Stretch) -> number) -> number {
+        var sum = 0.0
+
+        for k in 0..4 {
+            sum += of(self.stretch(x + k * 2 - 4))
+        }
+
+        sum / 5
+    }
+
     fn road_cover(self, x: number) -> Cover {
-        stretch(x).cover
+        self.stretch(x).cover
     }
 
     fn ford(self, x: number) -> bool {
-        math.abs(x - FORD) < 60 and self.water > self.on_road(x).Y
+        math.abs(x - self.country.ford) < 60 and self.water > self.on_road(x).Y
     }
 
     -- Which way it goes east there, as a turn from north, in radians.
@@ -229,10 +298,10 @@ pub struct Valley: CarGround {
     }
 
     -- A box that stands on `y`, turned by degrees.
-    fn put(self, x: number, y: number, z: number, wide: number, high: number, deep: number, turn: number = 0) {
+    fn put(self, x: number, y: number, z: number, wide: number, high: number, deep: number, turn: number = 0, kind: Kind = .Stone) {
         let c = math.cos(math.rad(turn))
         let s = math.sin(math.rad(turn))
-        let box = Box(at: Vector3(x, y + high / 2, z), size: Vector3(wide, high, deep), cos: c, sin: s)
+        let box = Box(at: Vector3(x, y + high / 2, z), size: Vector3(wide, high, deep), cos: c, sin: s, kind: kind)
         self.boxes.push(box)
 
         -- Into every cell from where a car may touch it.
@@ -252,8 +321,8 @@ pub struct Valley: CarGround {
         }
     }
 
-    fn stand(self, x: number, z: number, wide: number, high: number, deep: number, turn: number = 0) {
-        self.put(x, self.earth(x, z) - 0.6, z, wide, high + 0.6, deep, turn: turn)
+    fn stand(self, x: number, z: number, wide: number, high: number, deep: number, turn: number = 0, kind: Kind = .Stone) {
+        self.put(x, self.earth(x, z) - 0.6, z, wide, high + 0.6, deep, turn: turn, kind: kind)
     }
 
     fn metre(self) -> number {
@@ -304,49 +373,23 @@ pub struct Valley: CarGround {
         }
 
         for box in self.near(hull.X, hull.Z) {
-            if (box.at - hull.Position).Magnitude < (box.size.Magnitude + size.Magnitude) / 2 {
+            if box.kind.stops_cars() and (box.at - hull.Position).Magnitude < (box.size.Magnitude + size.Magnitude) / 2 {
                 meet_box(hull, size, box.frame(), box.size, found)
             }
         }
     }
 
-    -- The ford pushes back against what is under water.
+    -- The ford pushes back against what is under water, and a hedge against what is in it.
     fn slows(self, chassis: Chassis, at: CFrame, speed: Vector3) -> Vector3 {
         let deep = math.clamp(self.deep(at.X, at.Y - chassis.middle.Y), 0, 1.5)
-        if deep > 0 { speed * (-0.5 * 1000 * 0.8 * 2.2 * deep * speed.Magnitude) } else { Vector3.zero }
-    }
-}
+        var back = if deep > 0 { 0.5 * 1000 * 0.8 * 2.2 * deep * speed.Magnitude } else { 0 }
 
-fn stretch(x: number) -> Stretch {
-    var found = STRETCHES[1]
-
-    for one in STRETCHES {
-        if one.from <= x {
-            found = one
+        if self.near(at.X, at.Z).any(|box| box.kind == .Hedge and box.covers(at.X, at.Z) and box.bottom() < at.Y) {
+            back += HOLDS
         }
+
+        if back > 0 { speed * -back } else { Vector3.zero }
     }
-
-    found
-}
-
--- The land before anybody built a road: a hill across it, a dip where the stream runs, and sides that rise.
-fn land(x: number, z: number) -> number {
-    let rolls = 5 * math.sin(x / 170 + 0.5) + 4 * math.sin(z / 110 + x / 400) + 1.6 * math.sin(x / 53) * math.sin(z / 61)
-    let hill = 21 * math.exp(-(((x - 150) / 82) ^ 2))
-    let dip = -7 * math.exp(-(((x - FORD) / 65) ^ 2)) - 1.6 * math.exp(-(((x - FORD - 6 * math.sin(z / 30)) / 8) ^ 2))
-    30 + rolls + hill + dip + 0.0006 * z * z
-}
-
-fn road_at(x: number) -> number {
-    if x < BENDS {
-        return bent(BENDS) + (x - BENDS) * (bent(BENDS + 1) - bent(BENDS))
-    }
-
-    bent(x)
-}
-
-fn bent(x: number) -> number {
-    45 * math.sin(x / 190) + 10 * math.sin(x / 37) + 13 * math.tanh((x - 420) / 13)
 }
 
 -- How far a rut is up or down here, against `rough`: some waves of no common length, and now and then a hole.
@@ -356,8 +399,9 @@ fn bump(along: number, side: number) -> number {
     waves - hole * 2.5
 }
 
-pub fn valley() -> Valley {
-    let made = Valley()
+pub fn valley(country: Country) -> Valley {
+    let made = Valley(country: country)
+    let Country(land, way) = country
 
     for i in 0..300 {
         for j in 0..ACROSS - 1 {
@@ -367,14 +411,16 @@ pub fn valley() -> Valley {
 
     for i in 0..1500 {
         let x = WEST + i
-        let slope = road_at(x + 0.5) - road_at(x - 0.5)
-        made.middle.push(road_at(x))
+        let slope = way(x + 0.5) - way(x - 0.5)
+        made.middle.push(way(x))
+        made.length.push(if i == 0 { 0 } else { made.length_to(x - 0.0001) })
         made.slant.push(1 / math.sqrt(1 + slope * slope))
-        made.ruts.push(eased(x, |one| one.ruts))
+        made.ruts.push(made.eased(x, |one| one.ruts))
+        made.ditch.push(made.eased(x, |one| one.ditch))
         var sum = 0.0
 
         for k in -5..5 {
-            sum += land(x + k * 2, road_at(x + k * 2))
+            sum += land(x + k * 2, way(x + k * 2))
         }
 
         made.high.push(sum / 11)
@@ -382,19 +428,20 @@ pub fn valley() -> Valley {
 
     for i in 0..1500 * FINE {
         let along = i / FINE
-        let rough = eased(WEST + along, |one| one.rough)
+        let rough = made.eased(WEST + along, |one| one.rough)
         made.left.push(bump(along, -1) * rough)
         made.right.push(bump(along, 1) * rough)
     }
 
-    made.water = made.high[FORD - WEST + 1] + 0.55
-    build(made)
+    made.water = made.high[country.ford - WEST + 1] + 0.55
+    made.fields = laid_out(country)
+    stands(made)
     made
 }
 
 -- Bare ground that rises to the east, by so many degrees, for a test.
 pub fn slope(degrees: number, cover: Cover) -> Valley {
-    let made = Valley(all: cover, water: -100)
+    let made = Valley(country: home(), all: cover, water: -100)
     let rise = math.tan(math.rad(degrees))
 
     for i in 0..300 {
@@ -411,83 +458,6 @@ pub fn slope(degrees: number, cover: Cover) -> Valley {
     made
 }
 
--- A number of the road's stretches, that goes over from one to the next within 8 metres.
-fn eased(x: number, of: fn(Stretch) -> number) -> number {
-    var sum = 0.0
-
-    for k in 0..4 {
-        sum += of(stretch(x + k * 2 - 4))
-    }
-
-    sum / 5
-}
-
--- What stands in the valley.
-fn build(valley: Valley) {
-    -- A kerb across the road at each end, 12 centimetres high.
-    for x in [-700, 680] {
-        let there = valley.on_road(x)
-        let way = valley.on_road(x + 1) - there
-        valley.put(x, there.Y - 1, there.Z, 6, 1.12, ROAD * 2, turn: -math.deg(math.atan2(way.Z, way.X)))
-    }
-
-    -- The camp in the west, and the farm in the east.
-    for (x, off, wide, high, deep, turn) in [
-        (-735, -14, 12, 4, 7, 8),
-        (-712, 15, 8, 3, 6, -5),
-        (690, -16, 14, 6, 9, 12),
-        (704, 17, 18, 5, 8, 4),
-        (728, -13, 6, 3, 6, 30),
-        (640, 22, 2, 1, 18, 80),
-        (-120, 19, 9, 5, 7, 20),
-        (330, -21, 7, 4, 7, 45),
-    ] {
-        valley.stand(x, valley.on_road(x).Z + off, wide, high, deep, turn: turn)
-    }
-
-    -- A wall round it all.
-    for i in 0..149 {
-        for side in [-1, 1] {
-            wall(valley, WEST + 5 + i * 10, side * (SIDE - 4), 10.1, 0.6)
-        }
-    }
-
-    for i in 0..38 {
-        for side in [-1, 1] {
-            wall(valley, side * (WEST + 4), i * 10 - 190, 0.6, 10.1)
-        }
-    }
-
-    -- Trees: a wood in the north, a line of them in the south-east, and a few along the road.
-    let chance = Random(4)
-
-    for _ in 1..150 {
-        let x = chance.NextNumber(-80, 560)
-        tree(valley, x, chance.NextNumber(-190, -95), chance)
-    }
-
-    for i in 0..40 {
-        tree(valley, 180 + i * 11, 120 + 9 * math.sin(i * 1.7), chance)
-    }
-
-    for i in 0..45 {
-        let x = -660 + i * 29
-        let side = if i % 2 == 0 { 1 } else { -1 }
-        tree(valley, x, valley.on_road(x).Z + side * chance.NextNumber(9, 16), chance)
-    }
-}
-
-fn wall(valley: Valley, x: number, z: number, wide: number, deep: number) {
-    valley.put(x, valley.earth(x, z) - 1.6, z, wide, 3.6, deep)
-}
-
-fn tree(valley: Valley, x: number, z: number, chance: Random) {
-    if math.abs(valley.off(x, z)) > 7 and math.abs(x - FORD) > 14 {
-        let thick = chance.NextNumber(0.3, 0.6)
-        valley.stand(x, z, thick, chance.NextNumber(5, 9), thick, turn: chance.NextNumber(0, 90))
-    }
-}
-
 -- The valley, worked out on each side from the same rule.
-pub let ground = valley()
-pub client let my_ground = valley()
+pub let ground = valley(home())
+pub client let my_ground = valley(home())
