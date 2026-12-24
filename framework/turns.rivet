@@ -4,7 +4,7 @@
 
 use rivet.act.{Host, RATE, Thing}
 use rivet.melee.{Fight, FightHands}
-use rivet.moves.{turn_from, yaw_of, yaw_to}
+use rivet.moves.{turn_from, yaw_to}
 use rivet.walk.{ahead_of}
 
 let METRE = 1 / 0.28
@@ -235,7 +235,7 @@ pub struct Minds[N, O, K, H, E] {
                 continue
             }
 
-            let comes = self.fight.comes(by, here, 0.3, self.arena.at) ?? continue
+            let comes = self.fight.comes(by, here, 0.3) ?? continue
             let name = "{by.id} {comes.number} {comes.thrown}"
 
             if mind.read != name {
@@ -302,11 +302,11 @@ pub struct Minds[N, O, K, H, E] {
     }
 
     fn place(self, man: Thing[N, O, K, H]) -> Vector3 {
-        self.arena.rules.place_of(man)?.Position ?? Vector3.zero
+        self.fight.at(man.near)
     }
 
     fn yaw(self, man: Thing[N, O, K, H]) -> number {
-        yaw_of(self.arena.rules.place_of(man) ?? return 0)
+        self.fight.faces(man.near)
     }
 
     -- Who stands in which ring round the player they are after.

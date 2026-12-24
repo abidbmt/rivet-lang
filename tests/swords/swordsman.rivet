@@ -68,6 +68,8 @@ pub let fight: Fight[Near, Own, Nothing, Hands, Clash] = Fight(
     guarding: |own| own.guard,
     hands: |hands| hands.fight,
     kit: |near| near.kind.kit(),
+    at: |near| near.at,
+    faces: |near| near.yaw,
     foes: |near, other| near.kind == .Knight or other.kind == .Knight,
     told: |clash| clash,
 )

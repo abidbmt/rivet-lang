@@ -30,6 +30,9 @@ let REMEMBERED = 8
 
 -- How far beyond the tip's reach somebody is still looked at.
 let ROOM = 1 * METRE
+
+-- No body is wider than this from its middle.
+let WIDEST = 3 * METRE
 let CHEST = Vector3(0, 1.2 * METRE, 0)
 
 pub enum Doing {
@@ -269,6 +272,12 @@ pub enum Legs {
     None
 }
 
+-- Where a body's feet are, and which way it faces.
+struct Stand {
+    at: Vector3
+    yaw: number
+}
+
 -- What the judge says of a blow.
 enum Verdict {
     Parried
@@ -301,6 +310,10 @@ pub struct Fight[N, O, K, H, E] {
     guarding: fn(O) -> Guarding
     hands: fn(H) -> FightHands
     kit: fn(N) -> Kit
+
+    -- Where somebody's feet are, and which way they face, in radians.
+    at: fn(N) -> Vector3
+    faces: fn(N) -> number
     foes: fn(N, N) -> bool
 
     -- How the game tells everybody near of a clash.
@@ -323,13 +336,14 @@ pub struct Fight[N, O, K, H, E] {
             return nil
         }
 
-        self.settle(man, at)
+        let kit = self.kit(man.near)
+        self.settle(man, kit, at)
 
         if not mine.since.frozen() {
-            self.act(man, at, able)
+            self.act(man, kit, at, able)
         }
 
-        if man.player != nil { self.meet(man, at) } else { nil }
+        if man.player != nil { self.meet(man, kit, at) } else { nil }
     }
 
     -- A new life, or up again with a share of their health.
@@ -420,12 +434,17 @@ pub struct Fight[N, O, K, H, E] {
                 continue
             }
 
-            let there = (self.place(man, other, at) ?? continue).Position
-            let room = round + self.kit(other.near).round
+            let there = if man.player == nil { self.at(other.near) } else { at.place(other)?.Position ?? continue }
             let off = Vector3(spot.X - there.X, 0, spot.Z - there.Z)
             let far = off.Magnitude
 
-            if far < room and far > 0.01 and self.shown(man, other, at).up() {
+            if far > round + WIDEST or far < 0.01 {
+                continue
+            }
+
+            let room = round + self.kit(other.near).round
+
+            if far < room and self.shown(man, other, at).up() {
                 -- Half of the way in each step, so that a crowd gives way softly.
                 spot += off * ((room - far) / far / 2)
             }
@@ -441,8 +460,17 @@ pub struct Fight[N, O, K, H, E] {
     }
 
     -- Where another stands: for a player where their screen shows it, and for whom the server leads where it is.
-    fn place(self, man: Thing[N, O, K, H], other: Thing[N, O, K, H], at: Step[N, O, K, H, E]) -> CFrame? {
-        if man.player == nil or man.id == other.id { at.rules.place_of(other) } else { at.place(other) }
+    fn stand(self, man: Thing[N, O, K, H], other: Thing[N, O, K, H], at: Step[N, O, K, H, E]) -> Stand? {
+        if man.player == nil or man.id == other.id {
+            return self.stands(other)
+        }
+
+        let place = at.place(other) ?? return nil
+        Stand(at: place.Position, yaw: yaw_of(place))
+    }
+
+    fn stands(self, man: Thing[N, O, K, H]) -> Stand {
+        Stand(at: self.at(man.near), yaw: self.faces(man.near))
     }
 
     -- The same on a player's screen, in the frame that is drawn.
@@ -474,8 +502,8 @@ pub struct Fight[N, O, K, H, E] {
 
     -- Whether a blow, or something thrown, is about to reach somebody who stands at `at`, and from where. `soon` is
     -- in seconds. For whoever the game plays: they see what is there, not what a screen shows.
-    fn comes(self, by: Thing[N, O, K, H], at: Vector3, soon: number, rules: Step[N, O, K, H, E]) -> Coming? {
-        let there = rules.rules.place_of(by) ?? return nil
+    fn comes(self, by: Thing[N, O, K, H], at: Vector3, soon: number) -> Coming? {
+        let there = self.at(by.near)
         let fighting = self.fighting(by.near)
         let kit = self.kit(by.near)
 
@@ -493,15 +521,15 @@ pub struct Fight[N, O, K, H, E] {
         let move = kit.move(fighting.move() ?? return nil)
         let age = fighting.since.age()
 
-        if move.throws != nil or age > move.winds + move.cuts or (there.Position - at).Magnitude > kit.reach() + 0.6 * METRE {
+        if move.throws != nil or age > move.winds + move.cuts or (there - at).Magnitude > kit.reach() + 0.6 * METRE {
             return nil
         }
 
-        Coming(from: there.Position, number: fighting.moves, thrown: false, soon: age > move.winds - soon)
+        Coming(from: there, number: fighting.moves, thrown: false, soon: age > move.winds - soon)
     }
 
     -- What time does by itself.
-    fn settle(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E]) {
+    fn settle(self, man: Thing[N, O, K, H], kit: Kit, at: Step[N, O, K, H, E]) {
         let mine = self.fighting(man.near)
         let own = self.guarding(man.own())
         let how = self.how
@@ -516,8 +544,6 @@ pub struct Fight[N, O, K, H, E] {
             own.answers.retain(|answer| at.view < answer.tick + 2)
         }
 
-        let kit = self.kit(man.near)
-
         if kit.mends > 0 and own.hurt.age() > how.mends_after {
             mine.health = math.min(mine.health + kit.mends * DT, kit.health)
         }
@@ -527,15 +553,13 @@ pub struct Fight[N, O, K, H, E] {
         }
     }
 
-    fn act(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E], able: bool) {
+    fn act(self, man: Thing[N, O, K, H], kit: Kit, at: Step[N, O, K, H, E], able: bool) {
         let mine = self.fighting(man.near)
         let hands = self.hands(man.hands)
         let guards = able and hands.guard
 
         match mine.doing {
             Ready => {
-                let kit = self.kit(man.near)
-
                 if guards and kit.shield > 0 {
                     self.raise(man)
                 } else if able and kit.heavy.len() > 0 and hands.heavy.take() {
@@ -544,7 +568,7 @@ pub struct Fight[N, O, K, H, E] {
                     self.begin(man, at, 1)
                 }
             }
-            Move(place) => self.go_on(man, at, place, able)
+            Move(place) => self.go_on(man, kit, at, place, able)
             Guard(_) => {
                 if not guards {
                     mine.go(.Ready)
@@ -577,10 +601,9 @@ pub struct Fight[N, O, K, H, E] {
         self.fighting(man.near).go(.Guard(own.parries and own.down.age() >= self.how.parry_rest))
     }
 
-    fn go_on(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E], place: int, able: bool) {
+    fn go_on(self, man: Thing[N, O, K, H], kit: Kit, at: Step[N, O, K, H, E], place: int, able: bool) {
         let mine = self.fighting(man.near)
         let hands = self.hands(man.hands)
-        let kit = self.kit(man.near)
         let move = kit.move(place)
         let since = mine.since
         let guards = able and hands.guard and kit.shield > 0
@@ -600,7 +623,7 @@ pub struct Fight[N, O, K, H, E] {
                 if move.throws == nil {
                     self.sweep(man, at, kit, place)
                 } else if began {
-                    self.let_go(man, at, kit, place)
+                    self.let_go(man, kit, place)
                 }
             }
             3 => {
@@ -624,13 +647,13 @@ pub struct Fight[N, O, K, H, E] {
     fn sweep(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E], kit: Kit, place: int) {
         let mine = self.fighting(man.near)
         let struck = self.guarding(man.own()).struck
-        let here = self.place(man, man, at) ?? return
-        let blow = Blow(move: kit.move(place), number: mine.moves, from: here.Position)
-        let foes = self.near_by(man, at, here.Position, kit.reach() + ROOM, struck)
+        let here = self.stands(man)
+        let blow = Blow(move: kit.move(place), number: mine.moves, from: here.at)
+        let foes = self.near_by(man, at, here.at, kit.reach() + ROOM, struck)
 
         for look in 1..LOOKS {
             let age = mine.since.age() + DT * look / LOOKS
-            let blade = blade_at(kit, way_in(kit, place, age, self.how.poses.rest), here.Position, yaw_of(here))
+            let blade = blade_at(kit, way_in(kit, place, age, self.how.poses.rest), here.at, here.yaw)
 
             if self.free(blade.hand, blade.tip) < self.how.cut_short {
                 at.tell(self.told(.Clanks(man.id, blade.tip)))
@@ -639,7 +662,7 @@ pub struct Fight[N, O, K, H, E] {
             }
 
             for (foe, there) in foes {
-                if struck.contains(foe.id) or not touches(blade, self.kit(foe.near), there.Position) or not self.open(here.Position, there.Position) {
+                if struck.contains(foe.id) or not touches(blade, self.kit(foe.near), there.at) or not self.open(here.at, there.at) {
                     continue
                 }
 
@@ -663,17 +686,17 @@ pub struct Fight[N, O, K, H, E] {
     }
 
     -- Whom this one may strike, and where they stand. A player judges what comes at them, so only the others are here.
-    fn near_by(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E], from: Vector3, reach: number, but: [int]) -> [(Thing[N, O, K, H], CFrame)] {
-        let found: [(Thing[N, O, K, H], CFrame)] = []
+    fn near_by(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E], from: Vector3, reach: number, but: [int]) -> [(Thing[N, O, K, H], Stand)] {
+        let found: [(Thing[N, O, K, H], Stand)] = []
 
         for foe in at.things() {
             if foe.id == man.id or foe.player != nil or not self.foes(man.near, foe.near) or but.contains(foe.id) {
                 continue
             }
 
-            let there = self.place(man, foe, at) ?? continue
+            let there = self.stand(man, foe, at) ?? continue
 
-            if (there.Position - from).Magnitude < reach and self.shown(man, foe, at).up() {
+            if (there.at - from).Magnitude < reach and self.shown(man, foe, at).up() {
                 found.push((foe, there))
             }
         }
@@ -682,7 +705,7 @@ pub struct Fight[N, O, K, H, E] {
     }
 
     -- One blow at somebody who isn't a player.
-    fn strike(self, man: Thing[N, O, K, H], foe: Thing[N, O, K, H], there: CFrame, blow: Blow, at: Step[N, O, K, H, E]) -> Verdict {
+    fn strike(self, man: Thing[N, O, K, H], foe: Thing[N, O, K, H], there: Stand, blow: Blow, at: Step[N, O, K, H, E]) -> Verdict {
         let verdict = self.judge(blow, self.kit(foe.near), self.shown(man, foe, at), there, nil)
         let _ = self.land(verdict, man, foe, man, blow, at)
         verdict
@@ -692,16 +715,16 @@ pub struct Fight[N, O, K, H, E] {
         self.free(from + CHEST, to + CHEST) >= 1
     }
 
-    fn let_go(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E], kit: Kit, place: int) {
+    fn let_go(self, man: Thing[N, O, K, H], kit: Kit, place: int) {
         let mine = self.fighting(man.near)
         let throw = kit.move(place).throws ?? return
-        let here = self.place(man, man, at) ?? return
+        let here = self.stands(man)
 
         mine.flying = Flying(
             place: place,
             move: mine.moves,
-            from: here.Position + Vector3(0, throw.from, 0),
-            yaw: yaw_of(here),
+            from: here.at + Vector3(0, throw.from, 0),
+            yaw: here.yaw,
         )
     }
 
@@ -732,7 +755,7 @@ pub struct Fight[N, O, K, H, E] {
         let blow = Blow(move: move, number: flying.move, from: from, thrown: true)
 
         for (foe, there) in self.near_by(man, at, to, kit.high + throw.fast * DT + ROOM, []) {
-            if touches(Blade(hand: from, tip: to), self.kit(foe.near), there.Position, throw.round) {
+            if touches(Blade(hand: from, tip: to), self.kit(foe.near), there.at, throw.round) {
                 let _ = self.strike(man, foe, there, blow, at)
                 mine.flying = nil
                 return
@@ -741,11 +764,10 @@ pub struct Fight[N, O, K, H, E] {
     }
 
     -- What comes at a player, by where their screen shows it. How fast it throws them back, or `nil`.
-    fn meet(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E]) -> Vector3? {
+    fn meet(self, man: Thing[N, O, K, H], body: Kit, at: Step[N, O, K, H, E]) -> Vector3? {
         let mine = self.fighting(man.near)
         let own = self.guarding(man.own())
-        let here = self.place(man, man, at) ?? return nil
-        let body = self.kit(man.near)
+        let here = self.stands(man)
         var push: Vector3? = nil
 
         for foe in at.things() {
@@ -753,9 +775,9 @@ pub struct Fight[N, O, K, H, E] {
                 continue
             }
 
-            let there = at.place(foe) ?? continue
+            let there = self.stand(man, foe, at) ?? continue
             let kit = self.kit(foe.near)
-            let near = (there.Position - here.Position).Magnitude <= kit.reach() + ROOM
+            let near = (there.at - here.at).Magnitude <= kit.reach() + ROOM
 
             if not near and not kit.throws() {
                 continue
@@ -764,14 +786,14 @@ pub struct Fight[N, O, K, H, E] {
             let shown = self.shown(man, foe, at)
 
             if near {
-                if let blow = self.cuts_at(shown, kit, there, here.Position, body, own.met, foe.id) {
-                    push = self.take(man, foe, blow, at) ?? push
+                if let blow = self.cuts_at(shown, kit, there, here.at, body, own.met, foe.id) {
+                    push = self.take(man, body, foe, blow, at) ?? push
                 }
             }
 
             if mine.up() {
-                if let blow = self.flies_at(shown, kit, here.Position, body, own.met, foe.id) {
-                    push = self.take(man, foe, blow, at) ?? push
+                if let blow = self.flies_at(shown, kit, here.at, body, own.met, foe.id) {
+                    push = self.take(man, body, foe, blow, at) ?? push
                 }
             }
 
@@ -784,7 +806,7 @@ pub struct Fight[N, O, K, H, E] {
     }
 
     -- The blow of `by` whose blade reaches a body at `at` in what a screen shows, unless it was met already.
-    fn cuts_at(self, shown: Fighting, kit: Kit, there: CFrame, at: Vector3, body: Kit, met: [Met], by: int) -> Blow? {
+    fn cuts_at(self, shown: Fighting, kit: Kit, there: Stand, at: Vector3, body: Kit, met: [Met], by: int) -> Blow? {
         let place = shown.move() ?? return nil
         let move = kit.move(place)
 
@@ -799,10 +821,10 @@ pub struct Fight[N, O, K, H, E] {
                 continue
             }
 
-            let blade = blade_at(kit, way_in(kit, place, age, self.how.poses.rest), there.Position, yaw_of(there))
+            let blade = blade_at(kit, way_in(kit, place, age, self.how.poses.rest), there.at, there.yaw)
 
-            if touches(blade, body, at) and self.open(there.Position, at) {
-                return Blow(move: move, number: shown.moves, from: there.Position)
+            if touches(blade, body, at) and self.open(there.at, at) {
+                return Blow(move: move, number: shown.moves, from: there.at)
             }
         }
 
@@ -838,7 +860,7 @@ pub struct Fight[N, O, K, H, E] {
     }
 
     -- A blow has reached a player.
-    fn take(self, man: Thing[N, O, K, H], foe: Thing[N, O, K, H], blow: Blow, at: Step[N, O, K, H, E]) -> Vector3? {
+    fn take(self, man: Thing[N, O, K, H], kit: Kit, foe: Thing[N, O, K, H], blow: Blow, at: Step[N, O, K, H, E]) -> Vector3? {
         let own = self.guarding(man.own())
         own.met = own.met.filter(|met| met.of != foe.id or met.thrown != blow.thrown)
         own.met.push(Met(of: foe.id, move: blow.number, thrown: blow.thrown))
@@ -847,8 +869,7 @@ pub struct Fight[N, O, K, H, E] {
             let _ = own.met.remove(1)
         }
 
-        let here = self.place(man, man, at) ?? return nil
-        let verdict = self.judge(blow, self.kit(man.near), self.fighting(man.near), here, own.shield)
+        let verdict = self.judge(blow, kit, self.fighting(man.near), self.stands(man), own.shield)
 
         if blow.thrown and at.server {
             -- It is spent, unless another flies by now.
@@ -862,12 +883,12 @@ pub struct Fight[N, O, K, H, E] {
         self.land(verdict, foe, man, man, blow, at)
     }
 
-    -- What a blow does to somebody who stands at `place`, whoever they are, by what the judging screen shows of them.
+    -- What a blow does to somebody who stands there, whoever they are, by what the judging screen shows of them.
     -- What is left of a shield only its bearer's side knows: `nil` anywhere else.
-    fn judge(self, blow: Blow, kit: Kit, shown: Fighting, place: CFrame, shield: number?) -> Verdict {
+    fn judge(self, blow: Blow, kit: Kit, shown: Fighting, stand: Stand, shield: number?) -> Verdict {
         let how = self.how
         let move = blow.move
-        let off = turn_from(yaw_of(place), yaw_to(blow.from - place.Position))
+        let off = turn_from(stand.yaw, yaw_to(blow.from - stand.at))
         let guarded = shown.guards() and math.abs(math.deg(off)) <= how.front
 
         if guarded {
@@ -935,7 +956,7 @@ pub struct Fight[N, O, K, H, E] {
                     }
                 }
 
-                if of.id == me.id { self.away(me, blow, at) * (how.pushed_back * METRE) } else { nil }
+                if of.id == me.id { self.away(me, blow) * (how.pushed_back * METRE) } else { nil }
             }
             Hurt(harm, through, staggers) => {
                 let then: Doing? = if through {
@@ -960,7 +981,7 @@ pub struct Fight[N, O, K, H, E] {
                 if of.id != me.id {
                     nil
                 } else if self.fighting(me.near).up() {
-                    self.away(me, blow, at) * (how.thrown_back * METRE)
+                    self.away(me, blow) * (how.thrown_back * METRE)
                 } else {
                     Vector3.zero
                 }
@@ -1044,10 +1065,10 @@ pub struct Fight[N, O, K, H, E] {
     }
 
     -- Straight away from a blow, level.
-    fn away(self, me: Thing[N, O, K, H], blow: Blow, at: Step[N, O, K, H, E]) -> Vector3 {
-        let here = self.place(me, me, at) ?? return Vector3.zero
-        let way = here.Position - blow.from
-        if way.Magnitude > 0.01 { Vector3(way.X, 0, way.Z).Unit } else { -ahead_of(yaw_of(here)) }
+    fn away(self, me: Thing[N, O, K, H], blow: Blow) -> Vector3 {
+        let here = self.stands(me)
+        let way = here.at - blow.from
+        if way.Magnitude > 0.01 { Vector3(way.X, 0, way.Z).Unit } else { -ahead_of(here.yaw) }
     }
 }
 
