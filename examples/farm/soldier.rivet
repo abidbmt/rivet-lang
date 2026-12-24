@@ -1,0 +1,75 @@
+use rivet.act.{Press, Since, Step, Thing}
+
+-- What a soldier is, on the server and on every screen.
+
+pub enum Doing {
+    Walking
+    Climbing(from: Vector3, over: Vector3, to: Vector3)
+}
+
+-- What everybody is told. `at` is where the feet are; yaw and pitch are radians.
+pub struct Near {
+    at: Vector3 = Vector3(0, 0, 0)
+    velocity: Vector3 = Vector3(0, 0, 0)
+    yaw: number = 0
+    pitch: number = 0
+
+    -- 0 standing to 1 down, and -1 left to 1 right.
+    crouch: number = 0
+    lean: number = 0
+    doing: Doing = .Walking
+    since: Since = Since()
+}
+
+-- What only the soldier's own player knows.
+pub struct Own {
+    -- 0 rested to 1 spent.
+    tired: number = 0
+}
+
+pub struct Kept {}
+
+-- What a player, or a bot, wants. Without `there` nothing came, and the soldier looks where they looked.
+pub struct Hands {
+    there: bool = false
+    ahead: number = 0
+    side: number = 0
+    yaw: number = 0
+    pitch: number = 0
+    lean: number = 0
+    run: bool = false
+    crouch: bool = false
+    aim: bool = false
+    climb: Press = Press()
+}
+
+pub enum Sound {
+    Climb(of: int)
+}
+
+pub type Soldier = Thing[Near, Own, Kept, Hands]
+pub type Now = Step[Near, Own, Kept, Hands, Sound]
+
+pub fn go(man: Soldier, to: Doing) {
+    man.near.doing = to
+    man.near.since.start()
+}
+
+pub fn ahead_of(yaw: number) -> Vector3 {
+    Vector3(-math.sin(yaw), 0, -math.cos(yaw))
+}
+
+pub fn right_of(yaw: number) -> Vector3 {
+    Vector3(math.cos(yaw), 0, -math.sin(yaw))
+}
+
+-- `t` from 0 to 1, starting and ending slowly.
+pub fn eased(t: number) -> number {
+    let t = math.clamp(t, 0, 1)
+    t * t * (3 - 2 * t)
+}
+
+-- `from` moved towards `to`, by no more than `by`.
+pub fn toward(from: number, to: number, by: number) -> number {
+    from + math.clamp(to - from, -by, by)
+}

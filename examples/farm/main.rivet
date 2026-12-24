@@ -1,0 +1,46 @@
+use arena.{arena, field, screen}
+use field.{build}
+use measure.{drawn}
+use view.{ask, draw, shown}
+
+let _ = build(field)
+arena.run()
+
+on Players.entered |player, stay| {
+    let man = arena.add(player)
+    man.near.at = Vector3(-10, 0, 146)
+
+    on stay.ended {
+        arena.remove(man)
+    }
+}
+
+-- Roblox runs an event's handlers newest first, so whichever of these two comes second in a frame draws,
+-- once `screen` has run its steps between them.
+client var asked = false
+
+client fn frame(dt: number) {
+    if asked {
+        draw()
+        drawn(dt, shown.doing != .Walking)
+    } else {
+        ask(dt)
+    }
+
+    asked = not asked
+}
+
+client {
+    on RunService.PreRender |dt| {
+        frame(dt)
+    }
+
+    screen.run()
+
+    on RunService.PreRender |dt| {
+        frame(dt)
+    }
+
+    UserInputService.MouseBehavior = .LockCenter
+    UserInputService.MouseIconEnabled = false
+}

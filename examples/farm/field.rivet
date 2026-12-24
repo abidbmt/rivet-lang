@@ -1,0 +1,417 @@
+use numbers.{METRE}
+
+-- The farm as a list of boxes, 120 by 120 metres. The parts players see are made from it, and so are the
+-- walls they walk into, so the server and every player walk through exactly the same place.
+
+pub enum Stuff {
+    Ground
+    Stone
+    Wood
+    Steel
+    Leaves
+
+    -- A bullet and a body pass what only hides.
+    fn stops(self) -> bool {
+        self != .Leaves
+    }
+
+    fn grey(self) -> Color3 {
+        match self {
+            Ground => Color3.fromRGB(112, 114, 110)
+            Stone => Color3.fromRGB(150, 150, 150)
+            Wood => Color3.fromRGB(128, 124, 119)
+            Steel => Color3.fromRGB(186, 190, 196)
+            Leaves => Color3.fromRGB(92, 100, 91)
+        }
+    }
+}
+
+-- In studs. `turn` is about its middle, in radians.
+pub struct Box {
+    at: Vector3
+    size: Vector3
+    turn: number = 0
+    cos: number = 1
+    sin: number = 0
+    stuff: Stuff = .Stone
+
+    fn top(self) -> number {
+        self.at.Y + self.size.Y / 2
+    }
+
+    fn bottom(self) -> number {
+        self.at.Y - self.size.Y / 2
+    }
+
+    -- How a circle must move to come free of it, seen from above, or `nil` where they don't touch.
+    fn push(self, x: number, z: number, round: number) -> Vector3? {
+        let far_x = x - self.at.X
+        let far_z = z - self.at.Z
+        let in_x = far_x * self.cos - far_z * self.sin
+        let in_z = far_x * self.sin + far_z * self.cos
+        let half_x = self.size.X / 2
+        let half_z = self.size.Z / 2
+        let off_x = in_x - math.clamp(in_x, -half_x, half_x)
+        let off_z = in_z - math.clamp(in_z, -half_z, half_z)
+        let off = math.sqrt(off_x * off_x + off_z * off_z)
+
+        if off >= round {
+            return nil
+        }
+
+        var by_x = 0.0
+        var by_z = 0.0
+
+        if off > 1e-6 {
+            by_x = off_x / off * (round - off)
+            by_z = off_z / off * (round - off)
+        } else if half_x - math.abs(in_x) < half_z - math.abs(in_z) {
+            by_x = (half_x - math.abs(in_x) + round) * if in_x < 0 { -1 } else { 1 }
+        } else {
+            by_z = (half_z - math.abs(in_z) + round) * if in_z < 0 { -1 } else { 1 }
+        }
+
+        Vector3(by_x * self.cos + by_z * self.sin, 0, by_z * self.cos - by_x * self.sin)
+    }
+
+    fn touches(self, x: number, z: number, round: number) -> bool {
+        self.push(x, z, round) != nil
+    }
+}
+
+-- A door or a window in a wall: how far along its middle is, how wide, and from what height to what.
+struct Hole {
+    along: number
+    wide: number
+    from: number = 0
+    to: number = 2.1
+}
+
+pub let HALF = 60 * METRE
+let CELL = 4 * METRE
+
+-- The widest anything that looks something up may be, so that one cell holds all it can touch.
+let REACH = 0.6 * METRE
+
+let FLOOR = 2.9     -- metres, from one floor to the next
+let SLAB = 0.25
+let NONE: [Box] = []
+
+pub struct Field {
+    boxes: [Box] = []
+    cells: [int: [Box]] = [:]
+
+    -- A box by its middle and size in metres, standing on `y`.
+    fn box(self, x: number, y: number, z: number, wide: number, high: number, deep: number, stuff: Stuff, turn: number = 0) {
+        let made = Box(
+            at: Vector3(x, y + high / 2, z) * METRE,
+            size: Vector3(wide, high, deep) * METRE,
+            turn: math.rad(turn),
+            cos: math.cos(math.rad(turn)),
+            sin: math.sin(math.rad(turn)),
+            stuff: stuff,
+        )
+
+        self.boxes.push(made)
+
+        if stuff.stops() {
+            self.place(made)
+        }
+    }
+
+    -- Into every cell it may be touched from.
+    fn place(self, box: Box) {
+        let c = math.abs(box.cos)
+        let s = math.abs(box.sin)
+        let x = (box.size.X * c + box.size.Z * s) / 2 + REACH
+        let z = (box.size.X * s + box.size.Z * c) / 2 + REACH
+
+        for i in math.floor((box.at.X - x) / CELL)..math.floor((box.at.X + x) / CELL) {
+            for j in math.floor((box.at.Z - z) / CELL)..math.floor((box.at.Z + z) / CELL) {
+                let cell = i * 1000 + j
+
+                if let list = self.cells[cell] {
+                    list.push(box)
+                } else {
+                    self.cells[cell] = [box]
+                }
+            }
+        }
+    }
+
+    -- What may touch somebody who stands here.
+    fn near(self, x: number, z: number) -> [Box] {
+        self.cells[math.floor(x / CELL) * 1000 + math.floor(z / CELL)] ?? NONE
+    }
+
+    -- Whether anything stands in a round column from `low` to `high`.
+    fn blocked(self, at: Vector3, round: number, low: number, high: number) -> bool {
+        for box in self.near(at.X, at.Z) {
+            if box.top() > low and box.bottom() < high and box.touches(at.X, at.Z, round) {
+                return true
+            }
+        }
+
+        false
+    }
+
+    -- The highest thing to stand on that isn't above `most`.
+    fn floor(self, at: Vector3, round: number, most: number) -> number {
+        var best = 0.0
+
+        for box in self.near(at.X, at.Z) {
+            let top = box.top()
+
+            if top > best and top <= most and box.touches(at.X, at.Z, round) {
+                best = top
+            }
+        }
+
+        best
+    }
+
+    -- A wall along X or Z from one point to another, in metres, with its holes left out.
+    fn wall(self, x: number, z: number, to_x: number, to_z: number, y: number, high: number, thick: number, stuff: Stuff, holes: [Hole] = []) {
+        let long = math.abs(to_x - x) + math.abs(to_z - z)
+        let way_x = (to_x - x) / long
+        let way_z = (to_z - z) / long
+
+        let piece = |from: number, to: number, low: number, up: number| {
+            if to - from < 0.01 or up - low < 0.01 {
+                return
+            }
+
+            let middle = (from + to) / 2
+            let wide = math.abs(way_x) * (to - from) + math.abs(way_z) * thick
+            let deep = math.abs(way_z) * (to - from) + math.abs(way_x) * thick
+            self.box(x + way_x * middle, y + low, z + way_z * middle, wide, up - low, deep, stuff)
+        }
+
+        var from = 0.0
+
+        for hole in holes {
+            let left = hole.along - hole.wide / 2
+            let right = hole.along + hole.wide / 2
+            piece(from, left, 0, high)
+            piece(left, right, 0, hole.from)
+            piece(left, right, hole.to, high)
+            from = right
+        }
+
+        piece(from, long, 0, high)
+    }
+
+    -- Steps up along Z, each as high as the next, from `y` up by `high`.
+    fn stairs(self, x: number, z: number, y: number, wide: number, long: number, high: number, steps: int) {
+        let each = long / steps
+        let one = math.abs(each)
+
+        for i in 1..steps {
+            self.box(x, y, z + each * (i - 0.5), wide, high * i / steps, one, .Wood)
+        }
+    }
+}
+
+fn window(along: number, wide: number = 1.1) -> Hole {
+    Hole(along: along, wide: wide, from: 0.95, to: 2.15)
+}
+
+fn door(along: number, wide: number = 1.05) -> Hole {
+    Hole(along: along, wide: wide)
+}
+
+pub fn farm() -> Field {
+    let field = Field()
+    farmhouse(field)
+    barn(field)
+    yard(field)
+    lane(field)
+    fields(field)
+    field
+}
+
+-- 12 by 8 metres. Below: the hall with the stairs, the kitchen and the living room. Above: two bedrooms.
+fn farmhouse(field: Field) {
+    let west = 4.0
+    let east = 16.0
+    let north = -10.0
+    let south = -2.0
+    let thick = 0.4
+
+    for level in 0..1 {
+        let y = level * FLOOR
+        let below = level == 0
+        let front = if below { [window(2), door(6), window(10)] } else { [window(2), window(6), window(10)] }
+        let back = if below { [window(2.2), window(5.9, wide: 0.8), door(10)] } else { [window(2.2), window(9.8)] }
+        field.wall(west, south, east, south, y, FLOOR, thick, .Stone, front)
+        field.wall(west, north, east, north, y, FLOOR, thick, .Stone, back)
+        field.wall(west, north + 0.2, west, south - 0.2, y, FLOOR, thick, .Stone, [window(2), window(5.6)])
+        field.wall(east, north + 0.2, east, south - 0.2, y, FLOOR, thick, .Stone, [window(2), window(5.6)])
+    }
+
+    -- The hall runs from front to back between the kitchen, in the west, and the living room.
+    field.wall(8.6, north + 0.2, 8.6, south - 0.2, 0, FLOOR - SLAB, 0.15, .Wood, [door(5.6)])
+    field.wall(11.4, north + 0.2, 11.4, south - 0.2, 0, FLOOR - SLAB, 0.15, .Wood, [door(5.9)])
+    field.stairs(9.25, -4.6, 0, 1.15, -4.4, FLOOR, 15)
+
+    -- The floor above, open over the stairs.
+    field.box(6.3, FLOOR - SLAB, -6, 4.6, SLAB, 8, .Wood)
+    field.box(12.9, FLOOR - SLAB, -6, 6.1, SLAB, 8, .Wood)
+    field.box(9.25, FLOOR - SLAB, -3.3, 1.3, SLAB, 2.6, .Wood)
+    field.box(9.25, FLOOR - SLAB, -9.45, 1.3, SLAB, 1.1, .Wood)
+
+    -- Above, the landing has a bedroom on each side.
+    field.wall(8.5, north + 0.2, 8.5, south - 0.2, FLOOR, FLOOR - SLAB, 0.15, .Wood, [door(0.75), door(6.2)])
+    field.wall(11.4, north + 0.2, 11.4, south - 0.2, FLOOR, FLOOR - SLAB, 0.15, .Wood, [door(2)])
+    field.wall(9.95, -8.7, 9.95, -4.8, FLOOR, 0.95, 0.1, .Wood)
+    field.box(10, FLOOR * 2, -6, 12.8, 0.25, 8.8, .Wood)
+    roof(field, 10, FLOOR * 2 + 0.25, -6, 12.8, 8.8)
+
+    -- Something to stand behind in each room.
+    field.box(5.6, 0, -8.9, 2.2, 0.92, 0.7, .Wood)
+    field.box(6.3, 0, -5.4, 1.6, 0.76, 0.9, .Wood)
+    field.box(13.6, 0, -7.4, 2.1, 0.8, 0.9, .Wood)
+    field.box(15.4, 0, -3.8, 0.5, 1.9, 1.2, .Wood)
+    field.box(5.4, FLOOR, -7.2, 1.6, 0.6, 2.1, .Wood)
+    field.box(14.6, FLOOR, -4.4, 2.1, 0.6, 1.6, .Wood)
+    field.box(12.1, FLOOR, -9.2, 1.2, 1.9, 0.6, .Wood)
+}
+
+-- Three slabs, each narrower, stand for a pitched roof.
+fn roof(field: Field, x: number, y: number, z: number, wide: number, deep: number) {
+    for i in 0..2 {
+        field.box(x, y + i * 0.6, z, wide, 0.6, deep * (1 - i * 0.3), .Stone)
+    }
+}
+
+-- 10 by 17 metres, north-west of the house: doors at both ends, a loft over half of it, bales below.
+fn barn(field: Field) {
+    let west = -20.0
+    let east = -10.0
+    let north = -27.0
+    let south = -10.0
+    let big = Hole(along: 5, wide: 3.4, to: 3.3)
+
+    field.wall(west, south, east, south, 0, 5.4, 0.3, .Wood, [big])
+    field.wall(west, north, east, north, 0, 5.4, 0.3, .Wood, [big])
+    field.wall(west, north + 0.15, west, south - 0.15, 0, 5.4, 0.3, .Wood, [window(4), window(13)])
+    field.wall(east, north + 0.15, east, south - 0.15, 0, 5.4, 0.3, .Wood, [window(4), door(9.5), window(14)])
+    field.box(-15, 5.4, -18.5, 10.8, 0.25, 17.8, .Wood)
+    roof(field, -15, 5.65, -18.5, 10.8, 17.8)
+
+    -- The loft, with its stairs against the west wall and an opening to shoot from in the south.
+    field.box(-15, 2.75, -23.4, 9.7, 0.25, 6.6, .Wood)
+    field.stairs(-19.2, -15.1, 0, 1.2, -5, 3, 16)
+    field.wall(-18.4, -20.1, -10.2, -20.1, 3, 0.9, 0.12, .Wood)
+
+    for (i, bale) in [(-12.2, -13.2), (-12.2, -14.5), (-17.4, -12.4), (-14.6, -18.2), (-13.3, -18.2), (-17.6, -22.8), (-11.6, -24.6)].enumerate() {
+        let (x, z) = bale
+        field.box(x, 0, z, 1.25, if i % 3 == 0 { 1.7 } else { 0.85 }, 1.25, .Wood)
+    }
+
+    field.box(-12.5, 3, -22.4, 1.25, 0.85, 1.25, .Wood)
+    field.box(-16.2, 3, -21.2, 1.25, 0.85, 1.25, .Wood)
+}
+
+-- Between the house and the barn, inside a stone wall you can fire over and climb.
+fn yard(field: Field) {
+    let high = 1.15
+    let thick = 0.45
+
+    field.wall(-9.8, -26, 22, -26, 0, high, thick, .Stone, [Hole(along: 14, wide: 3.2, to: high)])
+    field.wall(22, -25.8, 22, 9.8, 0, high, thick, .Stone, [Hole(along: 20, wide: 3, to: high)])
+    field.wall(-20, 10, 22.2, 10, 0, high, thick, .Stone, [Hole(along: 12, wide: 4, to: high), Hole(along: 33, wide: 1.4, to: high)])
+    field.wall(-20, -9.8, -20, 9.8, 0, high, thick, .Stone, [Hole(along: 10, wide: 4, to: high)])
+
+    -- A cart, a trough, a well, a heap of wood and a shed.
+    field.box(-3.4, 0.55, 2.2, 3.6, 0.75, 1.7, .Wood, turn: 24)
+    field.box(-3.4, 0, 2.2, 2.4, 0.55, 0.3, .Wood, turn: 24)
+    field.box(-9.6, 0, -4.4, 2.6, 0.7, 0.8, .Stone)
+    field.box(2.2, 0, -14.6, 1.9, 1, 1.9, .Stone, turn: 45)
+    field.box(12.6, 0, 1.4, 3.2, 1.35, 0.9, .Wood)
+    field.box(-14.6, 0, 4.4, 1.3, 0.85, 1.3, .Wood, turn: 12)
+    field.box(18.8, 0, -13.4, 2.4, 0.9, 1.1, .Stone, turn: 70)
+    field.box(6.4, 0, -20.5, 2.6, 1.3, 1, .Wood, turn: 8)
+    field.wall(16.6, -24, 21, -24, 0, 2.4, 0.15, .Wood)
+    field.wall(16.6, -20, 21, -20, 0, 2.4, 0.15, .Wood, [door(1.2)])
+    field.wall(21, -23.9, 21, -20.1, 0, 2.4, 0.15, .Wood, [window(2)])
+    field.wall(16.6, -23.9, 16.6, -20.1, 0, 2.4, 0.15, .Wood)
+    field.box(18.8, 2.4, -22, 4.8, 0.15, 4.4, .Wood)
+}
+
+-- In from the west to the yard's gate, a hedge on both sides that hides you and stops nothing.
+fn lane(field: Field) {
+    field.wall(-58, 2.8, -21, 2.8, 0, 1.9, 1.1, .Leaves, [Hole(along: 15, wide: 2.2, to: 1.9)])
+    field.wall(-58, -2.8, -21, -2.8, 0, 1.9, 1.1, .Leaves, [Hole(along: 24, wide: 2.2, to: 1.9)])
+    field.box(-31, 0, 1.6, 1.9, 1.05, 0.9, .Stone, turn: 6)
+    field.box(-46, 0, -1.5, 1.7, 0.95, 0.9, .Wood, turn: -12)
+}
+
+-- Around the farm: walls to lie behind, hedges, trees, and the edge nobody walks past.
+fn fields(field: Field) {
+    -- The south field, with the wall you wake at.
+    field.wall(-16, 38, 14, 38, 0, 1.15, 0.45, .Stone, [Hole(along: 11, wide: 1.8, to: 1.15)])
+    field.wall(20, 24, 44, 24, 0, 1.15, 0.45, .Stone)
+    field.wall(-44, 22, -26, 22, 0, 1.15, 0.45, .Stone)
+    field.wall(-6, 24.5, 12, 24.5, 0, 1.7, 1.1, .Leaves, [Hole(along: 9, wide: 2, to: 1.7)])
+    field.wall(36, -12, 36, 14, 0, 1.8, 1.1, .Leaves, [Hole(along: 12, wide: 2.4, to: 1.8)])
+
+    -- The north field, with the other side's wall.
+    field.wall(-14, -48, 18, -48, 0, 1.15, 0.45, .Stone, [Hole(along: 19, wide: 1.8, to: 1.15)])
+    field.wall(-46, -30, -30, -30, 0, 1.15, 0.45, .Stone)
+    field.wall(28, -32, 46, -32, 0, 1.15, 0.45, .Stone)
+    field.wall(-8, -37, 14, -37, 0, 1.7, 1.1, .Leaves, [Hole(along: 12, wide: 2, to: 1.7)])
+    field.wall(-34, -24, -34, -8, 0, 1.8, 1.1, .Leaves)
+
+    for tree in [(-50, 34), (-38, 44), (-24, 30), (28, 40), (40, 34), (52, 20), (46, 4), (30, -4), (50, -16), (36, -44), (24, -52), (-22, -42), (-38, -50), (-52, -38), (-44, -16), (-52, 14), (4, 46), (-30, 12), (30, 12), (8, -56)] {
+        let (x, z) = tree
+        field.box(x, 0, z, 0.55, 3.2, 0.55, .Wood, turn: x * 7)
+        field.box(x, 2.6, z, 3.4, 3, 3.4, .Leaves, turn: x * 7)
+    }
+
+    for bale in [(-10, 31, 20), (24, 32, 70), (-34, 34, 40), (6, 17, 10), (-12, 17, 80), (30, -20, 35), (-24, -36, 15), (10, -32, 60), (42, -24, 5), (-42, -4, 45), (28, 2, 25), (-2, -42, 30)] {
+        let (x, z, turn) = bale
+        field.box(x, 0, z, 1.3, 1.2, 1.3, .Wood, turn: turn)
+    }
+
+    let edge = 60.5
+    field.wall(-61, -edge, 61, -edge, 0, 2.6, 1, .Stone)
+    field.wall(-61, edge, 61, edge, 0, 2.6, 1, .Stone)
+    field.wall(-edge, -60, -edge, 60, 0, 2.6, 1, .Stone)
+    field.wall(edge, -60, edge, 60, 0, 2.6, 1, .Stone)
+}
+
+-- The parts players see and bullets meet: what stops one is in `Solid`, what only hides is in `Leaves`.
+pub fn build(field: Field) -> Folder {
+    workspace.FindFirstChild("Baseplate")?.Destroy()
+
+    let world = Folder(Name: "Farm") {
+        let solid = Folder(Name: "Solid")
+        let leaves = Folder(Name: "Leaves")
+    }
+
+    Part(
+        Name: "Ground",
+        Size: Vector3(HALF * 2.6, 4, HALF * 2.6),
+        CFrame: CFrame(0, -2, 0),
+        Anchored: true,
+        Color: Stuff.Ground.grey(),
+        Material: .SmoothPlastic,
+        Parent: solid,
+    )
+
+    for box in field.boxes {
+        Part(
+            Name: "{box.stuff}",
+            Size: box.size,
+            CFrame: CFrame(box.at) * CFrame.Angles(0, box.turn, 0),
+            Anchored: true,
+            Color: box.stuff.grey(),
+            Material: .SmoothPlastic,
+            Parent: if box.stuff.stops() { solid } else { leaves },
+        )
+    }
+
+    world.Parent = workspace
+    world
+}

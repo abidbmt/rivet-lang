@@ -1,0 +1,53 @@
+use rivet.act.{host, screen_of, Packet, Rules}
+use field.{Field, farm}
+use soldier.{Near, Own, Kept, Hands, Sound, Soldier, Now}
+use walk.{walk}
+
+-- The soldiers: one step for each, 60 times a second, on the server and on their own player's machine.
+
+-- The place, worked out on each side from the same list.
+pub let field = farm()
+pub client let my_field = farm()
+
+fn step(field: Field, man: Soldier, at: Now) {
+    if walk(field, man) {
+        at.tell(.Climb(man.id))
+    }
+}
+
+-- Whether what a player's machine worked out is near enough to what the server did.
+fn close(mine: Near, told: Near) -> bool {
+    (mine.at - told.at).Magnitude < 0.03
+        and (mine.velocity - told.velocity).Magnitude < 0.3
+        and math.abs(mine.crouch - told.crouch) < 0.02
+        and math.abs(mine.lean - told.lean) < 0.02
+        and "{mine.doing}" == "{told.doing}"
+}
+
+pub fn rules(field: Field) -> Rules[Near, Own, Kept, Hands, Sound] {
+    Rules(near: Near(), own: Own(), kept: Kept(), hands: Hands(), step: |man, at| step(field, man, at), close: close)
+}
+
+-- What a soldier's doings sound like, one function for each file that plays some.
+pub client let heard: [fn(Sound)] = []
+
+pub client let screen = screen_of(rules(my_field), Players.LocalPlayer!, |sound| {
+    for play in heard {
+        play(sound)
+    }
+})
+
+client remote fn show(packet: Packet, near: [Near], own: [Own], sounds: [Sound]) {
+    screen.hear(packet, near, own, sounds)
+}
+
+@latest
+client remote fn show_newest(packet: Packet, near: [Near], own: [Own]) {
+    screen.hear_newest(packet, near, own)
+}
+
+pub let arena = host(
+    rules(field),
+    |player, packet, near, own, sounds| show(player, packet, near, own, sounds),
+    |player, packet, near, own| show_newest(player, packet, near, own),
+)
