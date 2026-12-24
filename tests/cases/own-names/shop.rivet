@@ -1,0 +1,110 @@
+-- Each type here has the name of another in main.rivet: a type that isn't
+-- `pub` is its file's own.
+
+struct Body: Shown {
+    weight: int
+    side: Side = .Left
+
+    fn show(self) -> string {
+        "shop body {self.weight}"
+    }
+
+    fn shown(self) -> string {
+        "shown {self.weight}"
+    }
+
+    fn +(self, other: Body) -> Body {
+        Body(weight: self.weight + other.weight)
+    }
+}
+
+value struct Spot {
+    at: int
+}
+
+enum Side {
+    Left
+    Right(far: int)
+
+    fn show(self) -> string {
+        match self {
+            Left => "shop left"
+            Right(far) => "shop right {far}"
+        }
+    }
+}
+
+struct Box[T] {
+    held: T
+}
+
+trait Shown {
+    fn shown(self) -> string
+}
+
+entity struct Crate {
+    size: int
+}
+
+type Chest = Model {
+    Lid: Model {
+        Lock: Part
+    }
+}
+
+saved struct Bag {
+    bodies: [Body] = []
+}
+
+-- main.rivet has a `Coin` that is `pub`, and this one is still its own.
+struct Coin {
+    side: Side
+}
+
+fn show[T: Shown](x: T) -> string {
+    x.shown()
+}
+
+server remote fn carry(player: Player, body: Body) {
+    let bag = Bag.of(player) ?? return
+    bag.bodies.push(body)
+}
+
+pub fn opened(model: Model) -> string {
+    if let chest = model as? Chest {
+        "lock {chest.Lid.Lock.Name}"
+    } else {
+        "no chest"
+    }
+}
+
+pub fn shop() -> [string] {
+    let bodies = [Body(weight: 1), Body(weight: 2)]
+    let lines = bodies.map(|b| b.show())
+    lines.push((bodies[1] + bodies[2]).show())
+    lines.push(show(bodies[2]))
+
+    let spots: [Spot: int] = [:]
+    spots[Spot(at: 1)] = 1
+    spots[Spot(at: 1)] = 2
+    lines.push("{spots.len()} spot, {Spot(at: 3) == Spot(at: 3)}")
+
+    lines.push("{Side.Left.show()}, {Coin(side: .Right(far: 4)).side.show()}")
+    lines.push("box {Box(held: 3).held}")
+
+    Crate.add(size: 2)
+
+    for crate in Crate {
+        lines.push("shop crate {crate.size}")
+    }
+
+    lines
+}
+
+test("the other file's body, sent and saved") {
+    let ann = await join("Ann")
+    carry(ann, Body(weight: 7, side: .Right(far: 9)))
+    let body = Bag.of(ann)!.bodies[1]
+    expect(body.show() == "shop body 7")
+    expect(body.side.show() == "shop right 9")
+}
