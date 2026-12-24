@@ -347,8 +347,8 @@ client fn hand() -> ScreenGui {
             AutomaticSize: .XY,
             BackgroundTransparency: 1,
             Font: .Sarpanch,
-            TextSize: 18,
-            TextStrokeTransparency: 0.4,
+            TextSize: 22,
+            TextStrokeTransparency: 0,
             TextColor3: aim_color(),
             Text: aim_text(),
         )

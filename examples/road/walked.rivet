@@ -158,22 +158,23 @@ test("out of the car, a walk round it and into it again") {
     press_seat(ana)
     await task.wait(0.5)
     expect(man(ana).seat == nil)
-    let from = man(ana).at
+    let from = man(ana).body.at
 
     -- Straight at the car's side: it holds him.
     let car = car_of(car_led(number).near)!
     let way = car.at.Position - from
     hold(ana, 1, 0, math.atan2(-way.X, -way.Z))
     await task.wait(1.5)
-    let there: Vector3 = car.at.PointToObjectSpace(man(ana).at)
+    let there: Vector3 = car.at.PointToObjectSpace(man(ana).body.at)
     print("stands at {there} from the car's middle")
     expect(math.abs(there.X) > 1.3 or math.abs(there.Z) > 2.2)
 
     -- And away from it.
+    let stood = man(ana).body.at
     hold(ana, 1, 0, math.atan2(way.X, way.Z))
     await task.wait(2)
-    print("{(man(ana).at - from).Magnitude} m from where he got out, at {man(ana).at}")
-    expect((man(ana).at - from).Magnitude > 3)
+    print("{(man(ana).body.at - stood).Magnitude} m from where it held him, at {man(ana).body.at}")
+    expect((man(ana).body.at - stood).Magnitude > 3)
     hold(ana, 1, 0, math.atan2(-way.X, -way.Z))
     await task.wait(2)
     press_seat(ana)
@@ -224,7 +225,7 @@ test("a man in the road is thrown aside") {
     press_seat(ben)
     await task.wait(0.5)
     let (_, car) = numbered(man(ana).seat!.car)!
-    man(ben).at = ground.on_road(car.at.X + 12)
+    man(ben).body.at = ground.on_road(car.at.X + 12)
     hold(ben, 0, 0, 0)
     hold(ana, 1, 0, 0)
     var most = 0.0
@@ -232,14 +233,14 @@ test("a man in the road is thrown aside") {
     for _ in 1..240 {
         await task.wait()
         let (_, car) = numbered(man(ana).seat!.car)!
-        let there: Vector3 = car.at.PointToObjectSpace(man(ben).at)
+        let there: Vector3 = car.at.PointToObjectSpace(man(ben).body.at)
 
         if math.abs(there.X) < 0.9 and math.abs(there.Z) < 1.7 {
             most += 1
         }
     }
 
-    print("inside the car for {most} frames; he ends {man(ben).at}")
+    print("inside the car for {most} frames; he ends {man(ben).body.at}")
     expect(most < 10)
 }
 

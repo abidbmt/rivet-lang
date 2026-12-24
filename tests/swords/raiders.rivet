@@ -1,0 +1,19 @@
+use rivet.turns.{Minds}
+use arena.{arena}
+use swordsman.{Kind, fight, stand}
+use swords.{METRE}
+
+-- Those whom the game leads. They come, stand round a player, and strike two at a time.
+pub let raiders = Minds(
+    arena: arena,
+    fight: fight,
+    habits: |near| near.kind.habits(),
+    senses: |raider, player| (raider.near.at - player.near.at).Magnitude < 15 * METRE,
+)
+
+pub fn raider(kind: Kind, at: Vector3) {
+    let man = arena.add()
+    man.near.kind = kind
+    stand(man, at)
+    raiders.add(man, home: man.near.at)
+}

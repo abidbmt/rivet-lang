@@ -136,12 +136,12 @@ pub client fn look(dt: number) {
     let turret = aimed()
 
     if let turret = turret {
-        gaze.yaw = man.turn + math.clamp(between(man.turn, gaze.yaw), -AHEAD, AHEAD)
+        gaze.yaw = man.body.yaw + math.clamp(between(man.body.yaw, gaze.yaw), -AHEAD, AHEAD)
         gaze.pitch = math.clamp(gaze.pitch, -math.rad(turret.down), math.rad(turret.up))
     }
 
     views.draw(dt, shake: shaken())
-    wish = if turret != nil and not behind { wished(between(man.turn, gaze.yaw), gaze.pitch - man.lift) } else { nil }
+    wish = if turret != nil and not behind { wished(between(man.body.yaw, gaze.yaw), gaze.pitch - man.body.pitch) } else { nil }
 }
 
 client fn wished(turn: number, lift: number) -> Vector2? {

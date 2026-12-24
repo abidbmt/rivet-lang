@@ -21,7 +21,7 @@ pub fn seen_from(field: Field, from: Vector3, to: Trooper) -> number? {
     for up in [CHEST, HEAD] {
         let there = to.at + Vector3(0, up * METRE, 0)
 
-        if field.first(field.cells, from, there - from, 1) == nil and not field.hidden(from, there) {
+        if field.sees(from, there) {
             return up
         }
     }
