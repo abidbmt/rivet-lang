@@ -1,6 +1,38 @@
 -- Whoever the game leads in a fight of `rivet.melee`: enemies who notice, come, stand round a player and wait their
 -- turn, throw from where they stand, search and go home; and friends who fight beside one. They press the same hands as
 -- a player. How to use it: docs/guides/swords.md.
+--
+-- It goes on from the lines at the top of `rivet.melee`:
+--
+--     use rivet.act.{Rules, host}
+--     use rivet.turns.{Habits, Minds}
+--
+--     let arena = host(Rules(
+--         near: Near(),
+--         own: Guarding(),
+--         kept: Nothing(),
+--         hands: FightHands(),
+--         step: step,
+--         place: |man| CFrame(man.near.at) * CFrame.Angles(0, man.near.yaw, 0),
+--         kind: |_| .Person,
+--     ))
+--
+--     let raiders = Minds(
+--         arena: arena,
+--         fight: fight,
+--         habits: |_| Habits(links: 2),
+--         senses: |raider, player| (raider.near.at - player.near.at).Magnitude < 50,
+--     )
+--
+--     arena.before = |_| raiders.think()
+--
+--     let raider = arena.add()
+--     fight.start(raider)
+--     let _ = raiders.add(raider, home: Vector3(20, 0, 0))
+--     arena.run()
+--
+-- Change first: In `Habits`, what one kind does: `links`, `guards`, `reads`, and for one who throws `throws_from` and
+-- `backs_from`. In `Manners`, how many strike `at_once`, and the `gap` between two.
 
 use rivet.act.{Host, RATE, Thing}
 use rivet.melee.{Fight, FightHands}

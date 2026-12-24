@@ -21672,6 +21672,7 @@ impl<'a> Checker<'a> {
             | TExprKind::Interp(_)
             | TExprKind::NewStruct(..)
             | TExprKind::NewList(_)
+            | TExprKind::Tuple(_)
             | TExprKind::NewMap(_)
             | TExprKind::NewSet(_)
             | TExprKind::Nil => true,

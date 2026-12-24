@@ -261,6 +261,7 @@ pub fn left_out(p: &Program) -> Option<Program> {
     for f in 0..out.p.fns.len() {
         let mut body = std::mem::take(&mut out.p.fns[f].body);
         out.block(&mut body);
+        out.ends(&mut body);
         out.p.fns[f].body = body;
     }
     Some(out.p)
@@ -383,6 +384,36 @@ impl Without<'_> {
                 | TStmt::Defer { body, .. } => self.block(body),
                 _ => {}
             }
+        }
+    }
+
+    /// A function's last line `if not at.server { return }`, with nothing
+    /// after it on a client, is no line there.
+    fn ends(&self, body: &mut Block) {
+        let Some(TStmt::Expr { expr, .. }) = body.stmts.last().filter(|_| body.tail.is_none())
+        else {
+            return;
+        };
+        let p = &self.p;
+        let leaves = |b: &Block| {
+            let last = match (b.stmts.as_slice(), b.tail) {
+                ([], Some(t)) => t,
+                ([TStmt::Expr { expr, .. }], None) => *expr,
+                _ => return false,
+            };
+            matches!(p.expr(last).kind, TExprKind::Return(None))
+        };
+        if let TExprKind::If {
+            cond,
+            bind: None,
+            then,
+            els: None,
+        } = &p.expr(*expr).kind
+            && self.there.get(cond) == Some(&true)
+            && leaves(then)
+            && only_asks(p, *cond)
+        {
+            body.stmts.pop();
         }
     }
 

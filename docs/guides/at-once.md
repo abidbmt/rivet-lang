@@ -39,7 +39,7 @@ type Now = Step[Near, Nothing, Nothing, Hands, Sound]
 ```
 
 - `Near` is what every player near is told. The server sends what changed in it, so there is no remote per change.
-- `Since` counts how long something has gone on. `since.start()` starts it, `since.age()` is the seconds since.
+- `Since` counts how long something has gone on. `since.start()` starts it, `since.age()` is the seconds since. It counts wherever `Near` holds it, on every side.
 - `Press` is a key pressed once.
 - The two `Nothing`s are for what only the runner's own player knows, and what only the server knows. This dash has neither.
 

@@ -1565,6 +1565,9 @@ pub struct Program {
     /// the bounds of each int field in the whole game, by which both sides
     /// pack it (`crate::ranges::int_fields`).
     pub bounds: Option<HashMap<(StructId, usize), crate::ranges::Bounds>>,
+    /// Built for `rivet test --coverage`, which counts the lines that ran: a
+    /// small function stays a call, or its own line would count as never run.
+    pub counted: bool,
 }
 
 /// A file of the game as Luau code sees it: the module Rivet writes beside

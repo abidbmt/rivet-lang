@@ -1,16 +1,11 @@
 use ground.{Box, Cover, SIDE, Valley, WEST}
 use numbers.{METRE}
+use surface.{Face, Look, Surface, surface}
 
--- The valley as grey slabs, made by each player's machine for itself: the server needs none of it. Each slab lies along
--- the ground under it, small on the road, where every rut counts, and large far from it.
+-- The valley in greys, made by each player's machine for itself: the server needs none of it.
 
-let THICK = 0.4
-
--- Where the road's slabs begin and end, from its middle: close where the ruts are, and one of grass on each side. The next
--- ones are longer, so in a bend they have to reach under those.
-let ACROSS = [-5.5, -3.6, -2.8, -1.9, -1.45, -1.22, -0.98, -0.74, -0.5, 0, 0.5, 0.74, 0.98, 1.22, 1.45, 1.9, 2.8, 3.6, 5.5]
-let ROAD_STEP = 1.5
-let BESIDE = [5.4, 7.5, 9.5]
+-- How long a stretch of ground is made at a time, in metres.
+let STRETCH = 15
 
 client fn grey(cover: Cover) -> Color3 {
     match cover {
@@ -22,117 +17,60 @@ client fn grey(cover: Cover) -> Color3 {
     }
 }
 
--- A slab whose top goes through the middle of four corners and leans as they do.
-client fn slab(world: Folder, a: Vector3, b: Vector3, c: Vector3, d: Vector3, shade: Color3) {
-    let along = ((b - a) + (d - c)) / 2
-    let across = ((c - a) + (d - b)) / 2
-    let up = across.Cross(along).Unit
-    let up = if up.Y < 0 { -up } else { up }
-    let ahead = along.Unit
-    let right = if ahead.Cross(up).Dot(across) < 0 { -ahead.Cross(up) } else { ahead.Cross(up) }
+-- A stretch of ground as one part.
+client fn draw(world: Folder, made: Surface) {
+    let options: [string: any] = [:]
+    let mesh = AssetService.CreateEditableMesh(options) ?? return
+    var least = made.points[1]
+    var most = made.points[1]
 
-    -- The four corners are not quite square: a part that is has to reach over all of them, or the dark shows through.
-    let skew = math.abs(ahead.Dot(across))
-    let middle = (a + b + c + d) / 4 - up * (THICK / 2)
-
-    Part(
-        Size: Vector3(right.Dot(across) + 0.04, THICK, along.Magnitude + skew + 0.04) * METRE,
-        CFrame: CFrame.fromMatrix(middle * METRE, ahead.Cross(up), up),
-        Anchored: true,
-        CanCollide: false,
-        CanTouch: false,
-        CanQuery: false,
-        CastShadow: false,
-        Color: shade,
-        Material: .SmoothPlastic,
-        Parent: world,
-    )
-}
-
-client fn shaded(cover: Cover, x: number, z: number) -> Color3 {
-    -- A little different from slab to slab, so that the speed can be seen.
-    let odd = math.noise(x * 0.31, z * 0.29) * 0.12
-    grey(cover).Lerp(if odd > 0 { Color3.new(1, 1, 1) } else { Color3.new(0, 0, 0) }, math.abs(odd))
-}
-
-client fn road(world: Folder, land: Valley, from: number, to: number) {
-    let place = |x: number, off: number| {
-        let z = land.on_road(x).Z + off / land.slant_at(x)
-        Vector3(x, land.earth(x, z), z)
+    for at in made.points {
+        least = least.Min(at)
+        most = most.Max(at)
     }
 
-    var x = from
+    let middle = (least + most) / 2
+    let corners = mesh.BatchAdd(.Vertex, made.points.map(|at| (at - middle) * METRE)) as? [any] ?? return
+    let ups = mesh.BatchAdd(.Normal, made.ups) as? [any] ?? return
+    let shades: [Look: any] = [:]
+    let faces: [[any]] = []
+    let face_ups: [[any]] = []
+    let face_shades: [[any]] = []
 
-    while x < to {
-        let next = x + ROAD_STEP
-
-        for i in 1..ACROSS.len() - 1 {
-            let (from, to) = (ACROSS[i], ACROSS[i + 1])
-            let middle = place(x, (from + to) / 2)
-            slab(world, place(x, from), place(next, from), place(x, to), place(next, to), shaded(land.cover(x, middle.Z), x, middle.Z))
-        }
-
-        x = next
+    for Face(a, b, c, look) in made.faces {
+        let shade = shades[look] ?? mesh.AddColor(shaded(look), 1)
+        shades[look] = shade
+        faces.push([corners[a], corners[b], corners[c]])
+        face_ups.push([ups[a], ups[b], ups[c]])
+        face_shades.push([shade, shade, shade])
     }
 
-    x = from
+    let added = mesh.BatchAdd(.Face, faces)
+    mesh.BatchSetFaceAttributes(added, face_ups)
+    mesh.BatchSetFaceAttributes(added, face_shades)
 
-    while x < to {
-        for side in [-1, 1] {
-            for i in 1..BESIDE.len() - 1 {
-                let a = place(x, side * BESIDE[i])
-                slab(world, a, place(x + 4.5, side * BESIDE[i]), place(x, side * BESIDE[i + 1]), place(x + 4.5, side * BESIDE[i + 1]), shaded(.Grass, x, a.Z))
-            }
-        }
+    -- It never changes again, so the copy that can be changed is let go: a phone has room for few.
+    let (_, kept) = await AssetService.CreateDataModelContentAsync(Content.fromObject(mesh), options)
+    let exact: [string: any] = ["CollisionFidelity": Enum.CollisionFidelity.Box, "RenderFidelity": Enum.RenderFidelity.Precise]
+    let part = await AssetService.CreateMeshPartAsync(kept ?? return, exact) ?? return
+    mesh.Destroy()
+    part.Name = "Ground"
 
-        x += 4.5
-    }
+    -- A hair wider than its corners, or the sky shows as single dots where two stretches meet.
+    part.Size *= Vector3(1.0006, 1, 1)
+    part.Anchored = true
+    part.CanCollide = false
+    part.CanTouch = false
+    part.CanQuery = false
+    part.CastShadow = false
+    part.Color = Color3(1, 1, 1)
+    part.Material = .SmoothPlastic
+    part.CFrame = CFrame(middle * METRE)
+    part.Parent = world
 }
 
--- Whether one slab does for a square: its middle and the middles of its sides lie where the corners say.
-client fn even(land: Valley, x: number, z: number, size: number) -> bool {
-    let half = size / 2
-    let a = land.earth(x, z)
-    let b = land.earth(x + size, z)
-    let c = land.earth(x, z + size)
-    let d = land.earth(x + size, z + size)
-
-    math.abs(land.earth(x + half, z + half) - (a + b + c + d) / 4) < 0.08
-        and math.abs(land.earth(x + half, z) - (a + b) / 2) < 0.08
-        and math.abs(land.earth(x, z + half) - (a + c) / 2) < 0.08
-        and math.abs(a + d - b - c) < 0.3
-}
-
--- The fields, in squares of so many metres, left out where the road lies.
-client fn fields(world: Folder, land: Valley, from: number, to: number, size: number) {
-    let place = |x: number, z: number| Vector3(x, land.earth(x, z), z)
-    var x = from
-
-    while x < to {
-        var z: number = -SIDE
-
-        while z < SIDE {
-            let far = math.abs(land.off(x + size / 2, z + size / 2))
-
-            if far > 40 and even(land, x, z, size) {
-                slab(world, place(x, z), place(x + size, z), place(x, z + size), place(x + size, z + size), shaded(.Grass, x, z))
-            } else {
-                for i in 0..3 {
-                    let a = x + i % 2 * size / 2
-                    let b = z + i // 2 * size / 2
-                    let half = size / 2
-
-                    if math.abs(land.off(a + half / 2, b + half / 2)) > 9.5 - half / 2 {
-                        slab(world, place(a, b), place(a + half, b), place(a, b + half), place(a + half, b + half), shaded(.Grass, a, b))
-                    }
-                }
-            }
-
-            z += size
-        }
-
-        x += size
-    }
+client fn shaded(look: Look) -> Color3 {
+    grey(look.cover).Lerp(if look.odd > 0 { Color3(1, 1, 1) } else { Color3(0, 0, 0) }, math.abs(look.odd) * 0.024)
 }
 
 -- A trunk or a post, a kerb across the road, or a wall.
@@ -207,9 +145,8 @@ pub client fn build(land: Valley) {
     var x = WEST
 
     while x < -WEST {
-        road(world, land, x, x + 30)
-        fields(world, land, x, x + 30, 10)
-        x += 30
+        await draw(world, surface(land, x, x + STRETCH))
+        x += STRETCH
         await task.wait()
     }
 }

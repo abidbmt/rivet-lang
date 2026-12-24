@@ -14,7 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LIBRARY = (HERE.parent.parent / 'framework/act.rivet').read_text()
 LATE = ['--ping', '150', '--loss', '2']
-GAMES = [('edges', []), ('stops', []), ('../act-attack/short', []), ('dash', []), ('fight', LATE), ('../act-attack/games', [])]
+GAMES = [('edges', []), ('since', []), ('stops', []), ('../act-attack/short', []), ('dash', []), ('fight', LATE), ('../act-attack/games', [])]
 
 # What it breaks, the library's line, and the wrong one.
 MISTAKES = [
@@ -49,7 +49,7 @@ MISTAKES = [
     ('small changes untold','let near = rules.near_sends.differs(thing.near, track.near)','let near = not rules.near_sends.agrees(thing.near, track.near)'),
     ('told too early lost','            } else if viewer.fresh {','            } else if false {'),
     ('no steady','if track.streak >= 4','if false and track.streak >= 4'),
-    ('freeze: the last wins','} else if thaws > self.thaws {','} else {'),
+    ('freeze: the last wins','if thaws <= runs_from {','if false {'),
     ('beat in a freeze','steps > 0 and not self.frozen() and','steps > 0 and'),
     ('careful does nothing','if self.careful and not again {','if false {'),
     ('error in a step stops the rest','    while next <= all.len() {\n        var over','    if next <= all.len() {\n        var over'),
@@ -86,6 +86,7 @@ MISTAKES = [
     ('a press that comes late is lost','            } else if i == 1 {\n','            } else if false {\n'),
     ('one known much later is waited for',' and thing.track.tick < tick + 5 {',' {'),
     ('one known later is waited for when the clock jumped','if self.at.tick != self.first {','if true {'),
+    ('put right to a step that is not known yet','if self.at.tick != self.first {','if false {'),
     ('one known later never joins','                if thing.track.tick == self.at.tick {','                if false {'),
     ('who gets into a car far off is alone','self.is_told(viewer, under, stays[under.id] != nil)','self.is_told(viewer, under, known)'),
     ('a sound forgotten by the step it moved to','math.max(told.tick, told.was) > math.min','told.tick > math.min'),
@@ -125,6 +126,15 @@ MISTAKES = [
     ('frames as uneven as the clock is read','let SLACK = 0.1','let SLACK = 0'),
     ('who stopped at the first look is never seen','(asks or self.stopped.len() > 0) and','asks and'),
     ('told of before its row is made','            if near and not known {\n','            if near and not known {\n                viewer.knows[thing.id] = self.at.tick\n'),
+    ('the others read in the middle of a step', 'if self.server { of.track.near } else { of.track.memories[self.tick - 1]?.near ?? of.near }', 'of.near'),
+    ('a rider a frame behind the car of all', 'self.sits(thing) ?? thing.track.drawn', 'thing.track.drawn'),
+    ('a crash heard twice', 'thing?.player == self.me or thing?.track?.together == true {', 'thing?.player == self.me {'),
+    ('the step to come finds the others where they stood long ago','            self.stand_all(self.at.tick + 1)\n',''),
+    ('begun earlier, in a freeze from now','self.began = math.max(tick, self.thaws) - steps','self.began = tick - steps'),
+    ('a freeze that is over counts for what began before it','if self.thaws <= tick and self.began < self.thaws {','if false {'),
+    ('an age before a freeze leaves it out','now + self.thaws - self.froze','math.max(now, self.thaws)'),
+    ('one in no thing yet has no age','let now = if self.began < NO_STEP { UNPUT } else { moment }','let now = moment'),
+    ('what was told of it, itself and no copy','walks.copy(near_at(self.track, tick) ?? self.near)','near_at(self.track, tick) ?? self.near'),
 ]
 
 

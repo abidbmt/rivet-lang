@@ -1,0 +1,133 @@
+use carriage.{Carriage, build_of, standing, strap}
+use feet.{Feet, Goes, print_of, step}
+use kinds.{Kind}
+use numbers.{METRE}
+use pose.{Build, Elbows, Hold, LEFT_ARM, RIGHT_ARM, RIGHT_GRIP, Row, Wants, hand_of, lowered, posed, print_in}
+use rivet.melee.{Fighting}
+
+-- One fighter's figure from frame to frame: the bones, the sword and the shield, worked out from what they do and how
+-- they go. Nothing here is an Instance, so a test can look at it.
+
+pub struct Figure {
+    build: Build
+    carriage: Carriage
+    feet: Feet = Feet()
+    at: Vector3
+    speed: Vector3 = Vector3.zero
+
+    -- How far the hips are down for the feet to reach the ground.
+    low: number = 0
+    elbows: Elbows = Elbows()
+
+    -- Seconds they have been there. No two breathe together.
+    clock: number
+
+    -- One frame. `jolt` is how a blow turns them now, about an axis and by so much; `raised` how far a friend has them up.
+    fn frame(self, kind: Kind, fighting: Fighting, place: CFrame, jolt: Vector3, raised: number, dt: number) -> Drawn {
+        let gone = place.Position - self.at
+
+        if gone.Magnitude < 1 * METRE and dt > 0 {
+            self.speed = self.speed.Lerp(Vector3(gone.X, 0, gone.Z) / dt, math.min(dt * 14, 1))
+        }
+
+        self.at = place.Position
+        self.clock += dt
+        let build = self.build
+        let footing = self.carriage.carry(build, kind, fighting, raised, dt)
+
+        step(
+            self.feet,
+            Goes(
+                place: place,
+                velocity: self.speed,
+                size: build.size,
+                stance: footing.stance,
+                carried: place.LookVector * footing.carried,
+                hurry: footing.hurry,
+            ),
+            dt,
+        )
+
+        -- Whoever goes leans that way.
+        let lean = place.VectorToObjectSpace(jolt + Vector3.yAxis.Cross(self.speed) * (0.022 / METRE))
+        let shield = self.carriage.shield_at(build)
+        let row = self.carriage.row.copy()
+        let sword = self.carriage.sword.copy()
+        self.sway(row, sword)
+
+        let other = if build.haft > 0 {
+            Hold(at: sword.at - sword.way * build.haft, way: sword.way)
+        } else if kind.kit.shield > 0 {
+            strap(shield)
+        } else {
+            Hold(at: hand_of(build, row, 10, self.carriage.lies), way: Vector3.yAxis)
+        }
+
+        var left = print_of(self.feet.left, place)
+        var right = print_of(self.feet.right, place)
+
+        if footing.laid {
+            left = print_in(build, row, -1)
+            right = print_in(build, row, 1)
+            self.feet.there = false
+        }
+
+        self.low = math.lerp(lowered(build, row, left, right), self.low, math.exp(-16 * dt))
+
+        let pose = posed(
+            build,
+            Wants(
+                row: row,
+                sword: sword,
+                other: other,
+                left: left,
+                right: right,
+                jolt: lean,
+                low: self.low,
+                lies: self.carriage.lies,
+                elbows: self.elbows,
+            ),
+        )
+
+        -- Up a limb is its Y, so an elbow is the other way.
+        self.elbows.left = pose.joints[LEFT_ARM].UpVector * -1
+        self.elbows.right = pose.joints[RIGHT_ARM].UpVector * -1
+        self.elbows.stays = math.exp(-28 * dt)
+        let fist = pose.joints[RIGHT_GRIP]
+        Drawn(joints: pose.joints, sword: CFrame.lookAt(sword.at, sword.at + sword.way, fist.UpVector), shield: shield)
+    }
+
+    -- The chest breathes and the weight goes from foot to foot; with each step the shoulders go against the hips, and all
+    -- of it up and down.
+    fn sway(self, row: Row, sword: Hold) {
+        let breath = math.sin(self.clock * 1.9)
+        row[7] += 1.6 * breath
+        row[1] += 1.6 * math.sin(self.clock * 0.55)
+        row[9] += 1.5 * math.sin(self.clock * 0.55 + 0.7)
+
+        if not self.feet.walks {
+            return
+        }
+
+        let much = math.min(self.speed.Magnitude / (3 * METRE), 1.4)
+        let turn = math.cos(self.feet.cycle * 2 * math.pi) * much
+        let bob = math.cos(self.feet.cycle * 4 * math.pi + 0.6) * much
+        row[5] -= 9 * turn
+        row[8] += 11 * turn
+        row[2] -= 2.2 * bob + 2 * much
+        sword.at += Vector3(-0.02 * turn, -0.018 * bob, -0.05 * turn) * (METRE * self.build.size)
+    }
+}
+
+-- Everything as the fighter's own place sees it.
+pub struct Drawn {
+    joints: [CFrame]
+    sword: CFrame
+    shield: CFrame
+}
+
+-- `own` is any number of the fighter's own, by which they stand and breathe unlike the others.
+pub fn figure(kind: Kind, at: Vector3, own: int = 1) -> Figure {
+    let build = build_of(kind)
+    Figure(build: build, carriage: standing(build, kind, own), at: at, clock: own * 1.7)
+}

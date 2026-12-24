@@ -1,6 +1,6 @@
 # The F-16
 
-One F-16 that flies by published figures, and a grey one to hunt. The goal is an aircraft as real as DCS's that one can fly on the first day: a turn costs speed, height is money, and how hard it pulls is in the hand. The aircraft, the cockpit and the world are grey models until they have better ones.
+One F-16 that flies by published figures, and a grey one to hunt. The goal is an aircraft as real as DCS's that one can fly on the first day: a turn costs speed, height is money, and how hard it pulls is in the hand. The world is a grey model until it has a better one.
 
 The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies it, 60 times a second, on the server and at once on the pilot's own machine. After each step every number is rounded as it is sent, so both go on from the very same ones.
 
@@ -17,8 +17,13 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [chase.rivet](chase.rivet) | Another's aircraft, flown on to this moment |
 | [main.rivet](main.rivet) | The keys, the camera, and each frame |
 | [dials.rivet](dials.rivet) | The green lines and numbers on the glass, and the frames round the others |
-| [jet.rivet](jet.rivet) | How an F-16 looks from outside |
-| [cockpit.rivet](cockpit.rivet) | What the pilot has around |
+| [jet.rivet](jet.rivet) | How an F-16 looks from outside: its moving parts, its burner, and the mist of a hard turn |
+| [mist.rivet](mist.rivet) | How wet the air is, and when a turn makes a cloud of it |
+| [art/](art/jet.py) | The F-16's and the cockpit's shape and paint, made by scripts |
+| [cockpit.rivet](cockpit.rivet) | What the pilot has around: panel, seat, stick and throttle |
+| [glass.rivet](glass.rivet) | The numbers and lines on the glass in front, which lie on the world |
+| [screens.rivet](screens.rivet) | The two screens on the panel, and the lamps over them |
+| [pen.rivet](pen.rivet) | Lines and words of light on a flat part, which the glass and the screens draw with |
 | [world.rivet](world.rivet) | The sea, the islands and the specks in the air, kept near the player |
 | [voice.rivet](voice.rivet) | What the aircraft sounds like at a moment, in the seat and from outside: only numbers |
 | [hear.rivet](hear.rivet) | Plays that round the pilot's head, and the others from where they are heard |
@@ -26,7 +31,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [boxes.rivet](boxes.rivet) | What the grey models are made of |
 | [envelope.rivet](envelope.rivet) | The model against published figures |
 
-Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 10 to 15 degrees that is all it has. M makes the mouse the stick itself: back pulls and stays pulled, sideways rolls and springs back. S pulls, W pushes, A and D roll, Q and E are the rudder. Left Shift gives power and Z takes it away, since Ctrl with A, S or W is a command of Studio's. Space is the brake, C turns the head to the other aircraft until C again or until it is behind the seat, the right mouse button brings it nearer, V goes behind the aircraft, R starts anew behind the grey one, and T beside another player.
+Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 10 to 15 degrees that is all it has. To the side a little only leans it: 4 degrees give some 27 of bank. M makes the mouse the stick itself: back pulls and stays pulled, sideways rolls and springs back. S pulls, W pushes, A and D roll, Q and E are the rudder. Left Shift gives power and Z takes it away, since Ctrl with A, S or W is a command of Studio's. Space is the brake, C turns the head to the other aircraft until C again or until it is behind the seat, the right mouse button brings it nearer, V goes behind the aircraft, R starts anew behind the grey one, and T beside another player.
 
 The grey one flies wide turns before somebody new until they steer. Then it turns hard, and comes back when it gets too far from everybody.
 
@@ -71,4 +76,12 @@ The published turns are pilots' readings of their own charts, on f-16.net's foru
 
 ## Whose work is in it
 
-The sounds are cut and layered from free recordings of the Sonniss GameAudioGDC bundles: [credits.toml](credits.toml) has their makers. The hiss of the air, the horn and the two other warnings are made by a script. Nothing else is anybody's.
+The sounds are cut and layered from free recordings of the Sonniss GameAudioGDC bundles: [credits.toml](credits.toml) has their makers. The hiss of the air, the horn and the two other warnings are made by a script.
+
+The mist's picture is Roblox's own `smoke_main`. The aircraft and its cockpit are ours, measured from the three-view in NASA TP-1538 (figure 2); [credits.toml](credits.toml) has its line. It has no maker's emblem and no air force's. Made again with Python, NumPy, SciPy and Pillow, then uploaded:
+
+```sh
+python3 examples/flight/art/jet.py examples/flight/art/jet.glb 4096
+python3 examples/flight/art/cockpit.py examples/flight/art/cockpit.glb 2048
+rivet assets examples/flight 126266032320624
+```

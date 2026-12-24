@@ -2,6 +2,33 @@
 -- first needed, goes once it was done, and is never said again to whoever has done it. What is done is saved with the
 -- player, and how many come to each goal and how many get through it is counted in Roblox's own analytics. How to use it:
 -- docs/guides/first-minutes.md.
+--
+--     use rivet.goals.{Ask, goals, teach}
+--
+--     client input struct Keys {
+--         @keys(.F, .ButtonL1, touch: "Shield")
+--         guard: bool
+--     }
+--
+--     enum Lesson {
+--         Shield
+--         Chest
+--     }
+--
+--     let lessons = goals(Lesson.cases, |lesson| "{lesson}")
+--
+--     client {
+--         teach(Lesson.cases, |lesson| match lesson {
+--             Shield => Ask(text: "Shield up", key: Keys.guard)
+--             Chest => Ask(text: "Find the chest", after: .Shield)
+--         })
+--     }
+--
+--     fn opened_chest(player: Player) {
+--         lessons.finish(player, .Chest)
+--     }
+--
+-- Change first: `wait`, the seconds a goal is needed before it is said, and `needed`, when that is.
 
 use rivet.keycap.{keycap}
 use rivet.seen.{seen}

@@ -1,16 +1,16 @@
 -- What `rivet.act` does to all that a thing holds: copies it, gives the clocks in it the one they run
 -- on, and finds what it was between two steps. Rivet writes these functions by the type's fields
 -- (compiler/src/check/walks.rs), so a field that a game adds is in all of them. The functions below say
--- what becomes of one value, and of one whose type nobody wrote, `any`. A game doesn't read this itself.
+-- what becomes of one value, and of one whose type nobody wrote, `any`. A game doesn't read it itself.
 
-use rivet.act.{RivetClock}
+use rivet.act.{RivetClock, Since, put}
 
 -- A struct's field of this type that isn't given is Rivet's own to fill, as a `Sending`.
 pub struct RivetWalks[T] {
     -- A copy that shares nothing a step may change. A clock isn't copied: it is its thing's.
     copy: fn(T) -> T
 
-    -- Gives each `Since` in it the clock it runs on; one just made begins now, at `tick`.
+    -- Gives each `Since` in it the clock it runs on. One that is new here is put at `tick`.
     wind: fn(T, RivetClock, int)
 }
 
@@ -89,10 +89,8 @@ pub fn wound(value: any, clock: RivetClock, tick: int) {
     if fields["thaws"] != nil and fields["froze"] != nil {
         fields["clock"] = clock
 
-        if (fields["began"] as? int ?? 0) < 0 {
-            fields["began"] = tick
-        }
-
+        let since: any = value
+        put(since, tick)
         return
     }
 

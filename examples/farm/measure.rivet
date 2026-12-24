@@ -41,7 +41,14 @@ pub client fn answered() {
     answers = true
 }
 
+-- What the tests look at once a frame is drawn.
+pub client let looks: [fn()] = []
+
 pub client fn drawn(dt: number) {
+    for look in looks {
+        look()
+    }
+
     measured.frames += 1
     measured.slowest = math.max(measured.slowest, dt)
 

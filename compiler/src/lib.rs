@@ -28,6 +28,7 @@ pub mod fix;
 pub mod follow;
 pub mod framework;
 pub mod goes;
+pub mod inline;
 pub mod json;
 pub mod linemap;
 pub mod lints;
@@ -504,6 +505,7 @@ fn plan_tests_now(
         return Ok(None);
     }
     tests::guard_lines(&mut program);
+    program.counted = coverage;
     let program = optimize::optimize(program, level);
     let storage = match level {
         Level::O0 => storage::Storage::default(),

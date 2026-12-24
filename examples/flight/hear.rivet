@@ -122,7 +122,7 @@ client fn set(list: [Played], loud: number) {
     }
 }
 
-client fn seat_of(near: Near) -> Seat {
+pub client fn seat_of(near: Near) -> Seat {
     let body = near.body
     let inside = near.inside
     let (_, _, back) = axes(body)

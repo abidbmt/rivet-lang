@@ -1,8 +1,5 @@
 -- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local function fly_on(car: {any}, lap: {any})
-	if not lap.server then
-		return
-	end
 end
 
 @native local function step(car: {any}, lap: {any})
@@ -49,10 +46,6 @@ end
 	end
 
 	fly_on(car, lap)
-
-	if car.at < 0 or not lap_server then
-		return
-	end
 end
 
 local racing: {any} = {step = step}

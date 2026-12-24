@@ -34,7 +34,7 @@ client fn shoulder(dt: number) -> View? {
 
     low = math.clamp(low + if man.near.fight.up() { -dt } else { dt } / 0.6, 0, 1)
     let over = Vector3(0, 1.9 - 1.1 * eased(low), 0) * METRE
-    View(from: at.Position + over, way: gaze.frame(), aside: 0.75 * METRE, back: 3.4 * METRE, climbs: 4, wide: 72, of: man.id)
+    View(from: at.Position + over, way: gaze.frame(), aside: 0.75 * METRE, back: 3.4 * METRE, climbs: true, wide: 72, of: man.id)
 }
 
 client let views = Views(rules: [("shoulder", shoulder)], free: struck, clears: "SeeThrough")
