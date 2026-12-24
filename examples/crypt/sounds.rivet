@@ -60,6 +60,8 @@ client {
             Hit(of, _, _, _) => play(.Struck, place_of(of) ?? return, 0.9)
             Block(of, _) => play(.Stopped, place_of(of) ?? return, 0.8)
             Parry(of, _) => play(.Stopped, place_of(of) ?? return, 1.35)
+            Wind(of, _) => play(.Swish, place_of(of) ?? return, 0.55)
+            Notice(of) => play(.Stopped, place_of(of) ?? return, 0.5)
             Clank(_, at) => play(.Stopped, at, 0.95)
         }
     })

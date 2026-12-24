@@ -1,0 +1,57 @@
+use rivet.act.{RATE}
+use fighter.{Fighter, ahead_of, kind_of}
+use numbers.{AT_ONCE, TURN_GAP, TURN_GAP_MORE, UNSEEN_WAITS}
+
+-- Who may strike a player now. The others wait their turn, however many they are.
+
+struct Turns {
+    strikers: [Fighter] = []
+
+    -- The step from which the next one may start.
+    next: int = 0
+}
+
+let turns: [int: Turns] = [:]
+
+-- Whether somebody stands where the player looks.
+pub fn before_eyes(player: Fighter, man: Fighter) -> bool {
+    let way = man.near.at - player.near.at
+    way.Magnitude < 0.1 or way.Unit.Dot(ahead_of(player.near.yaw)) > 0.6
+}
+
+-- Asks for a turn at a player. `waited` is how many steps this one has waited: whoever the player doesn't
+-- see waits longer.
+pub fn may_strike(player: Fighter, man: Fighter, waited: int, tick: int, luck: number) -> bool {
+    let all = turns[player.id] ?? Turns()
+    turns[player.id] = all
+
+    let down = match player.near.doing {
+        Stagger(_, _) => true
+        Fallen => true
+        _ => false
+    }
+
+    if down or tick < all.next or not before_eyes(player, man) and waited < UNSEEN_WAITS * RATE {
+        return false
+    }
+
+    var weight = kind_of(man.near).weight
+
+    for other in all.strikers {
+        weight += kind_of(other.near).weight
+    }
+
+    if weight > AT_ONCE {
+        return false
+    }
+
+    all.strikers.push(man)
+    all.next = tick + math.round((TURN_GAP + luck * TURN_GAP_MORE) * RATE)
+    true
+}
+
+pub fn give_back(man: Fighter) {
+    for (_, all) in turns {
+        all.strikers.retain(|other| other.id != man.id)
+    }
+}

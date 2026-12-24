@@ -1,15 +1,17 @@
 # The crypt
 
-The slice of the plan with swords (step 7): three friends, a crypt under a chapel, and a rush of forty. Everything is in grey boxes until the fight feels right. Now it holds its first part, one against one.
+The slice of the plan with swords (step 7): three friends, a crypt under a chapel, and a rush of forty. Everything is in grey boxes until the fight feels right. Now it holds its first two parts: one against one, and one against three kinds of enemy.
 
 You are not a Roblox character. A fighter is a thing of [rivet.act](../../framework/act.md): one step moves it, 60 times a second, on the server and at once on your own machine. An enemy is the same thing, whose keys the server presses.
 
 **Your screen is right.** A player's blow is judged by where their screen showed the enemy, and an enemy's blow by where the player's screen showed the sword. So a shield raised in time counts, however long the way to the server. What you did to somebody shows at once, and the server dates it from the moment you saw.
 
+**The enemies are fair.** They see by the light you carry and hear your steps, so with the shield up you creep past their backs. Two strike at you at a time at most, and a brute strikes alone. Whoever you don't see waits longer, and a mark at the edge of sight shows their blow half a second or more before it lands.
+
 | File | What it holds |
 |---|---|
 | [numbers.rivet](numbers.rivet) | Every number that tunes the fight, under its name |
-| [kinds.rivet](kinds.rivet) | Who fights here: a kind of fighter is one entry, with its blows |
+| [kinds.rivet](kinds.rivet) | Who fights here: a kind of fighter, player or enemy, is one entry with its blows and its letter on the map |
 | [map.rivet](map.rivet) | The crypt, 90 by 60 metres, a letter for each metre and a half: walls for bodies, blades and looks |
 | [built.rivet](built.rivet) | The grey parts made from it |
 | [fighter.rivet](fighter.rivet) | What a fighter is, and who knows what of them |
@@ -17,9 +19,12 @@ You are not a Roblox character. A fighter is a thing of [rivet.act](../../framew
 | [fight.rivet](fight.rivet) | The step: blows, the shield, the parry, and who is struck |
 | [answers.rivet](answers.rivet) | What your blows did, shown before the server's word is here |
 | [walk.rivet](walk.rivet) | Turning, walking, and what a blow carries you |
-| [foes.rivet](foes.rivet) | What the enemies want |
+| [foes.rivet](foes.rivet) | What the enemies want: rest, come, circle, strike, search, go home |
+| [senses.rivet](senses.rivet) | Whom they see and hear |
+| [turns.rivet](turns.rivet) | Who may strike now |
+| [ways.rivet](ways.rivet) | The ways round the walls, one field for all who go to the same place |
 | [arena.rivet](arena.rivet) | The fighters on the server and on each screen |
-| [keys.rivet](keys.rivet), [view.rivet](view.rivet), [hud.rivet](hud.rivet) | The controls, the camera, two bars |
+| [keys.rivet](keys.rivet), [view.rivet](view.rivet), [hud.rivet](hud.rivet), [signs.rivet](signs.rivet) | The controls, the camera, two bars, the marks at the edge of sight |
 | [bodies.rivet](bodies.rivet), [sounds.rivet](sounds.rivet) | The fighters as boxes, sparks, sounds |
 | [person.rivet](person.rivet) | Somebody at the keys who sees the screen a fifth to a quarter of a second late, for tests and films |
 | [played.rivet](played.rivet) | The tests |

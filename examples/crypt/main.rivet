@@ -1,21 +1,22 @@
 use arena.{arena, screen}
 use bodies.{draw_bodies}
 use built.{build}
-use foes.{foe, think}
+use foes.{post_all, think}
 use fighter.{start}
 use hud.{draw_hud}
 use map.{middle}
 use person.{watched}
+use signs.{draw_signs}
 use view.{draw_view}
 
 build()
 arena.before = think
 arena.run()
-let _ = foe("Swordsman", 8, 10, facing: 2.9)
+post_all()
 
 on Players.entered |player, stay| {
     let man = arena.add(player)
-    man.kept().home = middle(8, 16)
+    man.kept().home = middle(6, 34)
     start(man)
 
     on stay.ended {
@@ -28,7 +29,8 @@ client {
         draw_view(dt)
         draw_bodies(dt)
         draw_hud()
-        watched()
+        draw_signs()
+        watched(dt)
     }
 
     screen.run()

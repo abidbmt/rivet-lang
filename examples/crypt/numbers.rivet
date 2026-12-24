@@ -32,3 +32,22 @@ pub let SHIELD_REST = 0.9       -- after a blow, until the arm gains strength ag
 pub let SHIELD_GAIN = 45        -- a second
 
 pub let RISES_AFTER = 3
+
+-- What the enemies see and hear, and for how long they look
+pub let SEES = 17 * METRE           -- by the light a player carries
+pub let SEES_BESIDE = 2.5 * METRE   -- behind and beside them
+pub let HEARS_RUN = 13 * METRE
+pub let HEARS_WALK = 6 * METRE
+pub let HEARS_CREEP = 1.5 * METRE
+pub let HEARS_STEEL = 18 * METRE
+pub let NOTICES_IN = 0.6
+pub let CALLS = 14 * METRE
+pub let FORGETS_AFTER = 5
+pub let SEARCHES = 4
+
+-- Whose turn it is
+pub let AT_ONCE = 2                 -- the weight of those who strike one player at a time
+pub let TURN_GAP = 0.6              -- between two who start, and up to so much more
+pub let TURN_GAP_MORE = 0.9
+pub let SIGN_NEAR = 7 * METRE        -- a mark shows who winds up unseen within this
+pub let UNSEEN_WAITS = 1.5          -- somebody the player doesn't look at waits so much longer

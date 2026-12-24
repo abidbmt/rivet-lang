@@ -53,9 +53,9 @@ fn act(man: Fighter, at: Now) {
             if hands.guard and kind_of(man.near).shield > 0 {
                 raise(man)
             } else if hands.heavy.take() {
-                begin(man, kind_of(man.near).heavy)
+                begin(man, at, kind_of(man.near).heavy)
             } else if hands.cut.take() {
-                begin(man, 1)
+                begin(man, at, 1)
             }
         }
         Cut(n, met) => cut(man, at, n, met)
@@ -74,7 +74,11 @@ fn act(man: Fighter, at: Now) {
     }
 }
 
-fn begin(man: Fighter, blow: int) {
+fn begin(man: Fighter, at: Now, blow: int) {
+    if man.player == nil {
+        at.tell(.Wind(man.id, blow))
+    }
+
     man.near.blows = (man.near.blows + 1) % 256
     go(man, .Cut(blow, []))
 }
@@ -110,9 +114,9 @@ fn cut(man: Fighter, at: Now, n: int, met: [int]) {
             let recovered = since.age() - blow.wind - blow.live >= blow.recover * RECOVERED
 
             if hands.heavy.take() {
-                begin(man, kind.heavy)
+                begin(man, at, kind.heavy)
             } else if blow.next > 0 and hands.cut.take() {
-                begin(man, blow.next)
+                begin(man, at, blow.next)
             } else if recovered and hands.guard and kind.shield > 0 {
                 raise(man)
             }

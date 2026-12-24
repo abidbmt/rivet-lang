@@ -1,10 +1,9 @@
 use arena.{heard, screen}
-use fighter.{Fighter, Noise, eased}
+use fighter.{Noise, eased}
 use keys.{Keys}
 use map.{struck}
 use numbers.{METRE}
 use person.{played, plays}
-use rivet.act.{RATE}
 
 -- The camera behind the player's shoulder, and what their hands ask for.
 
@@ -17,9 +16,8 @@ let STICK = 170         -- degrees a second
 client var yaw = 0.0
 client var pitch = -0.2
 
--- How far a hit throws the camera, and how far a correction moved the player, which it takes back softly.
+-- How far a hit throws the camera.
 client var shake = 0.0
-client var shift = Vector3.zero
 client var mine = 0
 client var stick = Vector3.zero
 
@@ -44,18 +42,10 @@ client fn ask() {
     hands.yaw = yaw
 }
 
--- Where the player's own fighter is in this frame: the last step, and as far on as the next has come.
-pub client fn own_place(man: Fighter) -> CFrame {
-    let place = screen.place(man) ?? CFrame()
-    let further = if man.near.since.frozen() { Vector3.zero } else { man.near.velocity * (screen.left / RATE) }
-    place + further + shift
-}
-
 pub client fn draw_view(dt: number) {
     let man = screen.own() ?? return
     let camera = workspace.CurrentCamera ?? return
     shake *= math.exp(-14 * dt)
-    shift *= math.exp(-12 * dt)
 
     if man.id != mine {
         mine = man.id
@@ -73,7 +63,7 @@ pub client fn draw_view(dt: number) {
 
     let look = CFrame.fromOrientation(pitch + shake * 0.03, yaw, shake * 0.02)
     let fallen = if man.near.doing == .Fallen { eased(man.near.since.age() / 0.6) } else { 0 }
-    let head = own_place(man).Position + Vector3(0, OVER * (1 - 0.6 * fallen), 0) + look.RightVector * ASIDE
+    let head = (screen.place(man) ?? return).Position + Vector3(0, OVER * (1 - 0.6 * fallen), 0) + look.RightVector * ASIDE
     let back = look.LookVector * -FAR
     let free = math.clamp(struck(head, head + back) - 0.08, 0.1, 1)
     camera.CameraType = .Scriptable
@@ -83,11 +73,6 @@ pub client fn draw_view(dt: number) {
 
 client {
     screen.read = |_| ask()
-
-    screen.moved = |man, was| {
-        let off = was.at - man.near.at
-        shift = if off.Magnitude < 2 * METRE { shift + off } else { Vector3.zero }
-    }
 
     heard.push(|noise: Noise| {
         let me = screen.own()?.id ?? return

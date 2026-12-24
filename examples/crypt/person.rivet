@@ -1,8 +1,9 @@
+use answers.{answered}
 use arena.{heard, screen}
 use blade.{blade, blow_of, touches, way_of}
-use answers.{answered}
-use fighter.{Fighter, Near, Noise, kind_of, turned, yaw_to}
-use numbers.{METRE, PARRY}
+use fighter.{Fighter, Near, Noise, ahead_of, kind_of, turned, yaw_to}
+use kinds.{KINDS}
+use numbers.{METRE, PARRY, SIGN_NEAR}
 use rivet.act.{RATE}
 use walk.{facing}
 
@@ -11,20 +12,19 @@ use walk.{facing}
 
 let SLOWEST = 0.25      -- seconds from the eye to the hand
 let FASTEST = 0.2
-let SPREAD = 0.045      -- how far off the hand is, one sigma
 let AIMS = 0.09         -- how long before the sword arrives they mean to raise the shield
+let GUESS = 0.6         -- how long a blow winds up, for somebody who has never seen it
 
--- The nearest enemy as the screen showed them at one step, with no `id` where there was none.
+-- An enemy as the screen showed them at one step.
 struct Glimpse {
-    id: int = 0
-    kind: int = 1
-    at: Vector3 = Vector3(0, 0, 0)
-    way: Vector3 = Vector3(0, 0, 0)
+    id: int
+    kind: int
+    at: Vector3
     blow: int = 0
     age: number = 0
     blows: int = 0
     open: bool = false
-    ready: bool = false
+    guards: bool = false
 }
 
 -- What the screen showed of the player's own fight, for a test.
@@ -39,19 +39,28 @@ pub struct Seen {
     backs: int = 0
     cuts: int = 0
     hits: int = 0
-    presses: int = 0
+
+    -- The shortest time from the first sign of a blow, on the screen, to the sword's touch.
+    warned: number = 9
 }
 
 pub client var seen = Seen()
 
 struct Person {
     luck: Random
-    past: [Glimpse] = []
+
+    -- How far off the hand is, one sigma, in seconds.
+    spread: number
+    past: [[Glimpse]] = []
     delay: int = 14
     step: int = 0
 
-    -- The blow they answered last, and when the shield goes up and down.
-    answered: int = -1
+    -- What they know by now of how long each blow winds up: by kind and blow.
+    learned: [int: number] = [:]
+
+    -- The blow of each enemy that they answered last, whom they face for it, and when the shield goes up and down.
+    answered: [int: int] = [:]
+    facing: int = 0
     raise: int = 0
     lower: int = 0
 
@@ -60,58 +69,62 @@ struct Person {
     left: int = 0
     heavy: bool = false
     side: number = 1
-
-    -- Whether the enemy already stood open at the last look.
-    opened: bool = false
+    opened: int = 0
 }
 
 client var person: Person? = nil
 
--- An enemy as this screen shows them in this frame, and where.
+-- An enemy as this screen shows them in this frame.
 pub client fn shown_near(foe: Fighter) -> Near {
     let me = screen.own() ?? return foe.near
     if me.own().answers.len() == 0 { foe.near } else { answered(me, foe.id, foe.near.copy(), screen.shown) }
 }
 
-client fn glimpse(me: Fighter) -> Glimpse {
-    var best = Glimpse()
-    var least = math.huge
+-- Whether the camera behind a player who looks `yaw` has a place in view.
+fn in_view(me: Vector3, yaw: number, at: Vector3) -> bool {
+    math.abs(turned(yaw, yaw_to(at - me + ahead_of(yaw) * (3.4 * METRE)))) < math.rad(48)
+}
+
+client fn look(me: Fighter) -> [Glimpse] {
+    let all: [Glimpse] = []
 
     for foe in screen.things() {
-        let place = screen.place(foe) ?? continue
+        let at = screen.place(foe)?.Position ?? continue
         let near = shown_near(foe)
-        let far = (place.Position - me.near.at).Magnitude
+        let far = (at - me.near.at).Magnitude
 
-        if near.side == me.near.side or near.doing == .Fallen or far >= least {
+        if near.side == me.near.side or near.doing == .Fallen {
             continue
         }
 
-        least = far
         let (_, blow) = blow_of(near) ?? (kind_of(near).blows[1], 0)
 
-        best = Glimpse(
+        -- Whoever is out of view shows by the mark at the edge, and only while they strike.
+        if not in_view(me.near.at, screen.hands.yaw, at) and (blow == 0 or far > SIGN_NEAR) {
+            continue
+        }
+
+        all.push(Glimpse(
             id: foe.id,
             kind: near.kind,
-            at: place.Position,
-            way: place.LookVector,
+            at: at,
             blow: blow,
             age: near.since.age(),
             blows: near.blows,
-            ready: near.doing == .Ready,
+            guards: near.doing == .Guard,
             open: match near.doing {
                 Stagger(_, open) => open
                 _ => false
             },
-        )
+        ))
     }
 
-    best
+    all
 }
 
-client fn let_go() {
-    screen.hands.guard = false
-    screen.hands.ahead = 0
-    screen.hands.side = 0
+-- A number off by a normal spread of 1.
+client fn off(luck: Random) -> number {
+    math.sqrt(-2 * math.log(math.max(luck.NextNumber(), 1e-6))) * math.cos(2 * math.pi * luck.NextNumber())
 }
 
 client fn think(person: Person) {
@@ -119,61 +132,112 @@ client fn think(person: Person) {
     let hands = screen.hands
     person.step += 1
     let now = person.step
-    person.past.push(glimpse(me))
+    person.past.push(look(me))
 
     if person.past.len() > 30 {
         let _ = person.past.remove(1)
     }
 
+    let mine = kind_of(me.near)
+    let reach = mine.arm + mine.blade
     hands.there = true
     hands.ahead = 0
     hands.side = 0
+    hands.run = false
     hands.guard = now >= person.raise and now < person.lower
+    let all = person.past[math.max(person.past.len() - person.delay, 1)]
+    var nearest: Glimpse? = nil
+    var threat: Glimpse? = nil
+    var least = math.huge
+    var close = 0
+    var danger = false
 
-    let foe = person.past[math.max(person.past.len() - person.delay, 1)]
+    for foe in all {
+        let kind = KINDS[foe.kind]
+        let far = (foe.at - me.near.at).Magnitude
 
-    if foe.id == 0 {
-        return
-    }
+        if far < least {
+            nearest = foe
+            least = far
+        }
 
-    let kind = kind_of(Near(kind: foe.kind))
-    let mine = kind_of(me.near)
-    let way = foe.at - me.near.at
-    let far = way.Magnitude
-    hands.yaw = yaw_to(way)
-    let reach = mine.arm + mine.blade
+        if far < 3.2 * METRE {
+            close += 1
+        }
 
-    if foe.blow > 0 and foe.blows != person.answered and far < kind.arm + kind.blade + 1.6 * METRE {
+        if foe.blow == 0 or far > kind.arm + kind.blade + 1.3 * METRE {
+            continue
+        }
+
         let blow = kind.blows[foe.blow]
-        person.answered = foe.blows
 
-        -- When the sword will arrive, as well as they know this blow.
-        let u = math.max(person.luck.NextNumber(), 1e-6)
-        let miss = math.sqrt(-2 * math.log(u)) * math.cos(2 * math.pi * person.luck.NextNumber()) * SPREAD
-        let left = blow.wind + 0.06 - foe.age - person.delay / RATE - AIMS + miss
-        person.raise = now + math.max(math.round(left * RATE), 0)
-        person.lower = person.raise + math.round(0.32 * RATE)
+        if foe.age >= blow.wind {
+            person.learned[foe.kind * 10 + foe.blow] = blow.wind
+            continue
+        }
+
+        danger = true
+
+        if foe.id == person.facing {
+            threat = foe
+        }
+
+        if person.answered[foe.id] == foe.blows {
+            continue
+        }
+
+        -- When the sword will arrive, as well as they know this blow. Whoever comes first is faced.
+        person.answered[foe.id] = foe.blows
+        let known = person.learned[foe.kind * 10 + foe.blow] ?? GUESS
+        let left = known + 0.06 - foe.age - person.delay / RATE - AIMS + off(person.luck) * person.spread
+        let raise = now + math.max(math.round(left * RATE), 0)
+        let lower = raise + math.round(0.32 * RATE)
+
+        if now >= person.lower {
+            person.raise = raise
+            person.lower = lower
+            person.facing = foe.id
+        } else {
+            -- Two at once: the shield stays up for both.
+            person.raise = math.min(person.raise, raise)
+            person.lower = math.max(person.lower, lower)
+        }
+
         person.left = 0
         person.delay = math.round(person.luck.NextNumber(FASTEST, SLOWEST) * RATE)
     }
 
-    let safe = foe.blow == 0 or foe.age > kind.blows[foe.blow].wind + kind.blows[foe.blow].live
-    let want = if person.left > 0 { reach * 0.8 } else { kind.arm + kind.blade + 0.6 * METRE }
-    hands.ahead = math.clamp((far - want) / METRE * 2, -1, 1)
-    hands.side = person.side * 0.5
+    let target = threat ?? nearest
 
-    if foe.open and not person.opened {
+    -- With nobody in view they look round.
+    if target == nil {
+        hands.yaw += 1.5 / RATE
+        return
+    }
+
+    let target = target ?? return
+    let kind = KINDS[target.kind]
+    let way = target.at - me.near.at
+    let far = way.Magnitude
+    hands.yaw = yaw_to(way)
+    let want = if person.left > 0 { reach * 0.8 } else { kind.arm + kind.blade + 0.6 * METRE }
+    hands.ahead = if close > 2 { -1 } else { math.clamp((far - want) / METRE * 2, -1, 1) }
+    hands.side = person.side * 0.5
+    hands.run = far > 6 * METRE and hands.ahead > 0.5
+
+    if target.open and person.opened != target.id {
         person.left = 1
         person.heavy = true
         person.strike = now
-    } else if safe and person.left == 0 and now >= person.strike and now > person.lower {
-        person.left = person.luck.NextInteger(1, 3)
-        person.heavy = false
+    } else if not danger and person.left == 0 and now >= person.strike and now > person.lower {
+        -- A shield that stays up is beaten aside, or left alone until it comes down.
+        person.heavy = target.guards
+        person.left = if target.guards { 1 } else { person.luck.NextInteger(1, 3) }
         person.side = -person.side
         person.strike = now
     }
 
-    person.opened = foe.open
+    person.opened = if target.open { target.id } else { 0 }
 
     if person.left > 0 and now >= person.strike and far < reach + 0.35 * METRE {
         if person.heavy {
@@ -182,21 +246,30 @@ client fn think(person: Person) {
             hands.cut.press()
         }
 
-        seen.presses += 1
         person.left -= 1
         person.strike = now + math.round(0.4 * RATE)
 
         if person.left == 0 {
-            person.strike = now + math.round(person.luck.NextNumber(0.6, 1.6) * RATE)
+            person.strike = now + math.round(person.luck.NextNumber(0.6, 1.4) * RATE)
         }
     }
 }
 
--- The blow of each enemy whose sword was drawn on the player's body.
+-- The blow of each enemy whose sword was drawn on the player's body, and the frame time at which the sign of
+-- their last blow was first on the screen.
 client let touched: [int: int] = [:]
 
+struct Sign {
+    blow: int
+    at: number
+}
+
+client let signs: [int: Sign] = [:]
+client var clock = 0.0
+
 -- What a player would see for themselves in this frame: a sword on their body, and their shield.
-client fn watch() {
+client fn watch(dt: number) {
+    clock += dt
     let me = screen.own() ?? return
     let at = screen.place(me)?.Position ?? return
 
@@ -211,15 +284,20 @@ client fn watch() {
         let (blow, _) = blow_of(near) ?? continue
         let age = near.since.age()
 
+        if signs[foe.id]?.blow != near.blows {
+            signs[foe.id] = Sign(blow: near.blows, at: clock)
+        }
+
         if age < blow.wind or age > blow.wind + blow.live or touched[foe.id] == near.blows {
             continue
         }
 
         let sword = blade(kind_of(near), way_of(near), place.Position, facing(place))
 
-        if touches(sword, kind_of(me.near), at) {
+        if me.near.doing != .Fallen and touches(sword, kind_of(me.near), at) {
             touched[foe.id] = near.blows
             seen.touched += 1
+            seen.warned = math.min(seen.warned, clock - (signs[foe.id]?.at ?? 0))
 
             if me.near.doing == .Guard and me.own().fresh and me.near.since.age() < PARRY and math.abs(turned(me.near.yaw, yaw_to(place.Position - at))) < 1.2 {
                 seen.in_time += 1
@@ -228,15 +306,28 @@ client fn watch() {
     }
 }
 
--- Hands the keys to a person, or back with `nil`: they let go, and what was seen stays.
-pub client fn play_as(number: int?) {
+-- Hands the keys to a person, or back with `nil`: they let go, and what was seen stays. A new one has never
+-- seen a blow here; the other knows them all.
+pub client fn play_as(number: int?, new: bool = false) {
     person = nil
 
     if let number = number {
+        let made = Person(luck: Random.new(number), spread: if new { 0.07 } else { 0.045 })
         seen = Seen(backs: -screen.backs)
-        person = Person(luck: Random.new(number))
+
+        if not new {
+            for (i, kind) in KINDS.enumerate() {
+                for (j, blow) in kind.blows.enumerate() {
+                    made.learned[i * 10 + j] = blow.wind
+                }
+            }
+        }
+
+        person = made
     } else {
-        let_go()
+        screen.hands.guard = false
+        screen.hands.ahead = 0
+        screen.hands.side = 0
     }
 }
 
@@ -250,9 +341,9 @@ pub client fn played() {
     }
 }
 
-pub client fn watched() {
+pub client fn watched(dt: number) {
     if person != nil {
-        watch()
+        watch(dt)
     }
 }
 
@@ -279,7 +370,7 @@ client {
                 }
             }
             Swish(of, _) => if of == me { seen.cuts += 1 }
-            Clank(_, _) => {}
+            _ => {}
         }
     })
 }
