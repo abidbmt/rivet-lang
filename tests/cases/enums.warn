@@ -1,4 +1,4 @@
-enums.rivet:74:5: warning: `maybe` is never read
-  74 | let maybe: [string: int] = ["a": 1]
+enums.rivet:73:5: warning: `maybe` is never read
+  73 | let maybe: [string: int] = ["a": 1]
      |     ^^^^^
     help: remove it

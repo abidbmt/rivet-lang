@@ -556,7 +556,9 @@ impl Walk<'_> {
             | TExprKind::ListRemove(o, _)
             | TExprKind::Remove(o, _)
             | TExprKind::Pop(o)
-            | TExprKind::ListFn(ListFn::Find, o, _) => self.from(*o, &into(Step::Item), frame),
+            | TExprKind::ListFn(ListFn::Find | ListFn::Last | ListFn::Least, o, _) => {
+                self.from(*o, &into(Step::Item), frame)
+            }
             TExprKind::TupleGet(o, i) => self.from(*o, &into(Step::Part(*i)), frame),
             TExprKind::Entities(s) | TExprKind::Tagged(s) => {
                 (path.first() == Some(&Step::Item)).then_some(Outside::Struct(*s))
@@ -975,6 +977,7 @@ impl Walk<'_> {
             | TExprKind::NewList(_)
             | TExprKind::ListIndex(..)
             | TExprKind::ListLen(_)
+            | TExprKind::IsCase(..)
             | TExprKind::Join(..)
             | TExprKind::ListFn(..)
             | TExprKind::Contains(..)

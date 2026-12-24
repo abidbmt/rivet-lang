@@ -250,7 +250,7 @@ test("a game's own weather") {
 }
 
 client remote fn count_lights() {
-    say_lights(workspace.GetDescendants().filter(|one| one as? PointLight != nil).len())
+    say_lights(workspace.GetDescendants().count(|one| one as? PointLight != nil))
 }
 
 var lights = -1

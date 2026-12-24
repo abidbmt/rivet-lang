@@ -88,7 +88,7 @@ for name in ["Mill", "Ford", "Hill"] {
         town.run() until evening |turn, life| {
             every(5) until life {
                 for side in Side.cases {
-                    let men = Players.playing().filter(|player| stands(player, side, name)).len()
+                    let men = Players.playing().count(|player| stands(player, side, name))
 
                     if men > 0 {
                         await turn.order(.Attack(by: side, strength: men * 5))

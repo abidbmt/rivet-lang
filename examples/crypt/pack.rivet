@@ -90,7 +90,7 @@ pub fn dress() {
             }
         }
 
-        if man.near.fight.doing == .Ready and "{wears}" != "{man.near.wears}" {
+        if man.near.fight.doing is .Ready and "{wears}" != "{man.near.wears}" {
             man.near.wears = wears
             man.near.fight.health = math.min(man.near.fight.health, kind_of(man.near).kit.health)
         }

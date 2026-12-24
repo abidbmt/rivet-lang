@@ -65,7 +65,7 @@ test("a shot's damage: more to the head, less far off, never under three tenths"
 
 test("the mission waits for its player, then counts down from three") {
     await join("Ana")
-    expect(stage == .Ready)
+    expect(stage is .Ready)
     await task.wait(5.5)
 
     expect(match stage {
@@ -91,7 +91,7 @@ test("a shot hurts a hunting zombie in range, and costs a bullet") {
 test("a fast zombie wanders while nobody is alive") {
     let walker = spawn_zombie(.Fast, 1, Vector3(0, 3, 0), false)
     await task.wait(1)
-    expect(walker.mind == .Wander)
+    expect(walker.mind is .Wander)
 }
 
 test("a first mission's end gives an epic rifle and the difficulty's gold") {

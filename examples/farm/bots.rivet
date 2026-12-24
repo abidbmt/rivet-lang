@@ -306,7 +306,7 @@ fn go_to(bot: Bot, plan: Plan, goal: int, why: string, seconds: number) {
 }
 
 fn taken(bot: Bot, spot: int) -> bool {
-    bots.find(|other| other.goal == spot and mates(bot, other)) != nil
+    bots.any(|other| other.goal == spot and mates(bot, other))
 }
 
 -- The best spot with something between it and an enemy: `side` asks for one from which the enemy is seen from
@@ -394,7 +394,7 @@ fn go_on(bot: Bot, ways: Ways, there: bool, tick: int) {
         go_to(bot, .Advance, next_place(bot, ways), "nobody about", 14)
     } else if there and tick > bot.ends or tired {
         let mate = partner(bot)
-        let moves = mate != nil and mate!.plan == .Advance and mate!.pair == bot.pair and (ways.spots[mate!.goal].at - mate!.man.near.body.at).Magnitude > 1.5 * METRE
+        let moves = mate != nil and mate.plan == .Advance and mate.pair == bot.pair and (ways.spots[mate.goal].at - mate.man.near.body.at).Magnitude > 1.5 * METRE
 
         if moves and not tired {
             bot.why = "watches while the other moves"
@@ -418,7 +418,7 @@ fn decide(bot: Bot, ways: Ways, tick: int) {
     let knee = bot.man.near.body.at + Vector3(0, 0.9 * METRE, 0)
     bot.low = known.seen and (enemy - knee).Magnitude > 15 * METRE and field.sees(knee, known.mark)
     let cover = ways.spots[bot.goal].cover
-    let covered = there and cover != nil and (enemy - bot.man.near.body.at).Unit.Dot(cover!) > 0.5
+    let covered = there and cover != nil and (enemy - bot.man.near.body.at).Unit.Dot(cover) > 0.5
 
     -- Hit or without a round, first out of sight.
     if own.rifle.rounds == 0 and not covered and bot.plan != .Hide {
@@ -450,7 +450,7 @@ fn decide(bot: Bot, ways: Ways, tick: int) {
 
             -- While one of a pair fires, the other goes round.
             let mate = partner(bot)
-            let fires = mate != nil and mate!.plan == .Hold and mate!.target != 0
+            let fires = mate != nil and mate.plan == .Hold and mate.target != 0
 
             if fires or not known.seen {
                 if let spot = cover_from(bot, ways, enemy, 7, 34, side: (mate?.man ?? bot.man).near.body.at) {
@@ -482,7 +482,7 @@ fn others_firing(bot: Bot) -> int {
 fn mate_ahead(man: Soldier, from: Vector3, to: Vector3) -> bool {
     let way = to - from
 
-    standing[man.near.side]!.find(|other| {
+    standing[man.near.side]!.any(|other| {
         if other.id == man.id {
             return false
         }
@@ -490,7 +490,7 @@ fn mate_ahead(man: Soldier, from: Vector3, to: Vector3) -> bool {
         let middle = other.near.body.at + Vector3(0, 1.1 * METRE, 0)
         let along = math.clamp((middle - from).Dot(way) / way.Dot(way), 0, 1)
         along > 0 and (from + way * along - middle).Magnitude < 0.9 * METRE
-    }) != nil
+    })
 }
 
 -- From a soldier to another over the ground, for two who stand on the same floor.
@@ -584,7 +584,7 @@ fn act(bot: Bot, ways: Ways, tick: int) {
         there: (goal.at - bot.man.near.body.at).Magnitude < 0.5 * METRE,
         looks: known == nil and tick - bot.glimpsed < RATE // 2,
         fights: known?.seen == true,
-        fresh: known != nil and tick - known!.last < RATE * 4,
+        fresh: known != nil and tick - known.last < RATE * 4,
     )
 
     bot.man.hands.legs.there = true
@@ -620,7 +620,7 @@ fn find_way(bot: Bot, now: Now, ways: Ways) {
     let to = if bot.from == bot.goal { now.goal.at } else { ways.spots[next].at }
     let off = Vector3(to.X - body.at.X, 0, to.Z - body.at.Z)
 
-    if off.Magnitude < 0.45 * METRE and bot.man.near.doing == .Up and body.climb == nil {
+    if off.Magnitude < 0.45 * METRE and bot.man.near.doing is .Up and body.climb == nil {
         bot.from = next
     } else if ways.climbs(bot.from, next) and (ways.spots[bot.from].at - body.at).Magnitude < 0.7 * METRE {
         now.over = off
@@ -746,7 +746,7 @@ fn take_cover(bot: Bot, now: Now) {
         bot.down = false
     }
 
-    now.hidden = now.covered and (bot.down or near.arms.grip != .Ready or bot.man.own().rifle.rounds == 0)
+    now.hidden = now.covered and (bot.down or near.arms.grip is not .Ready or bot.man.own().rifle.rounds == 0)
 }
 
 fn walk_on(bot: Bot, now: Now) {
@@ -778,7 +778,7 @@ fn load(bot: Bot, now: Now) {
     let rifle = bot.man.own().rifle
     let quiet = not now.fights and now.tick - (now.known?.last ?? 0) > RATE
 
-    if (rifle.rounds == 0 or rifle.rounds < 12 and quiet) and bot.man.near.arms.grip == .Ready and rifle.spare.len() > 0 {
+    if (rifle.rounds == 0 or rifle.rounds < 12 and quiet) and bot.man.near.arms.grip is .Ready and rifle.spare.len() > 0 {
         bot.man.hands.gun.reload.press()
     }
 }

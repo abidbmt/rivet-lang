@@ -1,0 +1,149 @@
+struct Man {
+    name: string
+    mate: Man? = nil
+
+    fn up(self) -> bool {
+        true
+    }
+}
+
+let map: [int: Man] = [:]
+let first = map[1]
+
+if first == nil {
+    error("no first")
+}
+
+print(first.name)
+
+fn a_var() {
+    var best = map[1]
+
+    if best != nil {
+        print(best.name)
+    }
+}
+
+fn a_field(man: Man) {
+    if man.mate != nil {
+        print(man.mate.name)
+    }
+}
+
+fn after_or(x1: Man?) -> bool {
+    x1 != nil or x1.up()
+}
+
+fn wrong_and(x2: Man?) -> bool {
+    x2 == nil and x2.up()
+}
+
+fn past_the_if(x3: Man?) {
+    if x3 != nil {
+        print("there")
+    }
+
+    print(x3.name)
+}
+
+fn comes_back(x4: Man?) {
+    if x4 == nil {
+        print("none")
+    }
+
+    print(x4.name)
+}
+
+fn one_of_two(x5: Man?, y5: Man?) {
+    if x5 != nil or y5 != nil {
+        print(x5.name)
+    }
+}
+
+fn not_both(x6: Man?, y: bool) {
+    if not (x6 != nil and y) {
+        print(x6.name)
+    }
+}
+
+fn not_once(x7: Man?, n: int) {
+    for _ in 1..n {
+        if x7 == nil {
+            return
+        }
+    }
+
+    print(x7.name)
+}
+
+fn other_arm(x8: Man?, k: int) {
+    match k {
+        1 => {
+            if x8 == nil {
+                return
+            }
+        }
+        _ => {}
+    }
+
+    print(x8.name)
+}
+
+fn on_top() -> string {
+    first.name
+}
+
+fn in_another_name(x9: Man?) {
+    let there = x9 != nil
+
+    if there {
+        print(x9.name)
+    }
+}
+
+fn if_ends(x10: Man?, y: bool) {
+    if y {
+        if x10 == nil {
+            return
+        }
+
+        print(x10.name)
+    }
+
+    print(x10.name)
+}
+
+fn in_a_function(x11: Man?) {
+    let ask = || {
+        if x11 == nil {
+            return
+        }
+
+        print(x11.name)
+    }
+
+    ask()
+    print(x11.name)
+}
+
+fn breaks_out(x12: Man?) {
+    loop {
+        if x12 == nil {
+            break
+        }
+
+        print(x12.name)
+    }
+
+    print(x12.name)
+}
+
+test("expect goes on") {
+    let x13 = map[2]
+    expect(x13 != nil)
+    print(x13.name)
+}
+
+test("a test may begin before the top's lines") {
+    print(first.name)
+}

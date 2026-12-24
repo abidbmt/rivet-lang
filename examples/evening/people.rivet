@@ -391,7 +391,7 @@ pub struct Evening {
         for _ in 1..40 {
             let name = "{FIRST[self.luck.NextInteger(1, FIRST.len())]} {LAST[self.luck.NextInteger(1, LAST.len())]}"
 
-            if self.men.find(|man| man.name == name) == nil {
+            if not self.men.any(|man| man.name == name) {
                 return name
             }
         }
@@ -405,7 +405,7 @@ pub struct Evening {
             return (.Officer, 0)
         }
 
-        if self.men.find(|man| man.role == .Doctor) == nil {
+        if not self.men.any(|man| man.role == .Doctor) {
             return (.Doctor, 0)
         }
 
@@ -419,9 +419,9 @@ pub struct Evening {
 
         let men = self.of_squad(best)
 
-        if men.find(|man| man.role == .Leader) == nil {
+        if not men.any(|man| man.role == .Leader) {
             (.Leader, best)
-        } else if men.find(|man| man.role == .Medic) == nil {
+        } else if not men.any(|man| man.role == .Medic) {
             (.Medic, best)
         } else {
             (.Rifleman, best)

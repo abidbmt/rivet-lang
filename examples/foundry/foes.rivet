@@ -123,7 +123,7 @@ on RunService.Heartbeat |dt| {
 -- A blow or shot that reaches it, at a point, from a point: a shield bearer takes one from the
 -- front on its shield, and the head takes more. Gives whether it hurt.
 pub fn hurt_foe(a: Automaton, damage: number, by: Player?, at: Vector3, from: Vector3) -> bool {
-    if a.mind == .Broken or damage <= 0 {
+    if a.mind is .Broken or damage <= 0 {
         return false
     }
 
@@ -314,7 +314,7 @@ fn step(a: Automaton, dt: number, now: number) {
 
     -- Each keeps a body's width from the others.
     for other in automatons {
-        if other == a or other.mind == .Broken {
+        if other == a or other.mind is .Broken {
             continue
         }
 
@@ -371,7 +371,7 @@ fn fly(bolt: Bolt, dt: number) -> bool {
         for a in automatons {
             let (low, high) = body_of(a)
 
-            if a.mind != .Broken and segment_gap(low, high, bolt.at, to) <= BODY_RADIUS {
+            if a.mind is not .Broken and segment_gap(low, high, bolt.at, to) <= BODY_RADIUS {
                 hurt_foe(a, 40, by: bolt.back_by, at: to, from: bolt.at)
                 return false
             }
@@ -403,12 +403,12 @@ on RunService.Heartbeat |dt| {
     let now = os.clock()
 
     for a in automatons {
-        if a.mind != .Broken {
+        if a.mind is not .Broken {
             step(a, dt, now)
         }
     }
 
-    automatons.retain(|a| a.mind != .Broken)
+    automatons.retain(|a| a.mind is not .Broken)
 
     for bolt in bolts {
         if not fly(bolt, dt) {
@@ -460,7 +460,7 @@ test("a gunner's bolt knocked back by a blade breaks the gunner, at its head") {
     await task.wait(0.2)
     let gunner = spawn_foe(.Gunner, Vector3(0, 0, -20))
     await task.wait(2.5)
-    expect(gunner.mind == .Broken)
+    expect(gunner.mind is .Broken)
     expect(Smith.of(flo)!.coins == 7)
     expect(Fighter.of(flo)!.health == 100)
 }

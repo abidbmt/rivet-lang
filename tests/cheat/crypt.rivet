@@ -150,12 +150,10 @@ fn melees(ana: Player, who: Who, fights: int) {
     let say = arena.at.say
 
     arena.at.say = |noise| {
-        match noise {
-            Fight(clash) => match clash {
-                Hits(of, _, much, _) => if of == man.id { harm += much }
-                _ => {}
+        if let Fight(clash) = noise {
+            if let Hits(of, _, much, _) = clash {
+                if of == man.id { harm += much }
             }
-            _ => {}
         }
 
         say(noise)
@@ -175,7 +173,7 @@ fn melees(ana: Player, who: Who, fights: int) {
 
         let from = arena.at.tick
 
-        while arena.at.tick < from + 70 * RATE and man.near.fight.up() and minds.all.find(|foe| foe.man.near.fight.up()) != nil {
+        while arena.at.tick < from + 70 * RATE and man.near.fight.up() and minds.all.any(|foe| foe.man.near.fight.up()) {
             await task.wait(1 / RATE)
         }
 
@@ -183,7 +181,7 @@ fn melees(ana: Player, who: Who, fights: int) {
 
         if not man.near.fight.up() {
             lost += 1
-        } else if minds.all.find(|foe| foe.man.near.fight.up()) == nil {
+        } else if not minds.all.any(|foe| foe.man.near.fight.up()) {
             won += 1
         }
 
@@ -221,8 +219,8 @@ fn stand(ana: Player, who: Who) -> number {
     let say = arena.at.say
 
     arena.at.say = |noise| {
-        match noise {
-            Fight(clash) => match clash {
+        if let Fight(clash) = noise {
+            match clash {
                 Hits(of, _, much, _) => {
                     if of == man.id {
                         harm += much
@@ -232,7 +230,6 @@ fn stand(ana: Player, who: Who) -> number {
                 Winds(_, _) => blows += 1
                 _ => {}
             }
-            _ => {}
         }
 
         say(noise)
@@ -269,7 +266,7 @@ test("stand: a machine that jumps over each blow") {
 -- What she owns for good, and what she has only found.
 fn owned(player: Player) -> (int, int) {
     let things = Pack.of(player)?.things ?? []
-    (things.filter(|thing| not thing.found).len(), things.filter(|thing| thing.found).len())
+    (things.count(|thing| not thing.found), things.count(|thing| thing.found))
 }
 
 -- Three things in each of ten visits that all go wrong, and then one that goes well. She stays and loses them, or leaves

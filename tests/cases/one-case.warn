@@ -1,0 +1,27 @@
+one-case.rivet:20:12: warning: this `match` only asks which case it is: `man.doing is .Down`
+  20 | let down = match man.doing {
+     |            ^^^^^^^^^^^^^^^^^
+one-case.rivet:25:10: warning: this `match` only asks which case it is: `man.doing is not .Down`
+  25 | let up = match man.doing {
+     |          ^^^^^^^^^^^^^^^^^
+one-case.rivet:30:13: warning: this `match` only asks which case it is: `man.side == .South`
+  30 | let south = match man.side {
+     |             ^^^^^^^^^^^^^^^^
+one-case.rivet:39:1: warning: this `match` asks for one case alone: `if let Down(ends) = man.doing { ... }`
+  39 | match man.doing {
+     | ^^^^^^^^^^^^^^^^^
+one-case.rivet:47:1: warning: this `match` asks for one case alone: `if let Down(ends) = man.doing { ... }`
+  47 | match man.doing {
+     | ^^^^^^^^^^^^^^^^^
+one-case.rivet:52:1: warning: this `match` asks for one case alone: `if man.doing is .Walking { ... }`
+  52 | match man.doing {
+     | ^^^^^^^^^^^^^^^^^
+one-case.rivet:57:1: warning: this `match` asks for one case alone: `if let Err(why) = may(3) { ... }`
+  57 | match may(3) {
+     | ^^^^^^^^^^^^^^
+one-case.rivet:62:1: warning: this `match` asks for one case alone: `if let Ok(n) = may(3) { ... }`
+  62 | match may(3) {
+     | ^^^^^^^^^^^^^^
+one-case.rivet:67:1: warning: this `match` asks for one case alone: `if man.doing is .Walking { ... }`
+  67 | match man.doing {
+     | ^^^^^^^^^^^^^^^^^
