@@ -15,6 +15,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 
 use crate::linemap::LineMap;
+use crate::native::Native;
 use crate::source::SourceFile;
 use crate::storage::Storage;
 use crate::tests::Reach;
@@ -57,6 +58,8 @@ pub struct Luau {
     /// Where the Luau still passes one of Luau's limits after writing around
     /// them, at the Rivet line: each is a compile error.
     pub past: Vec<crate::diag::Diagnostic>,
+    /// Each function's name in the Luau.
+    pub fn_names: Vec<String>,
     /// In the tests' module `rivet debug` runs, each place it can stop, in
     /// the order of their ids (`crate::debug`).
     pub stops: Vec<crate::debug::Stop>,
@@ -297,10 +300,11 @@ fn write_module(
         top: names as u32 > ROOM.locals,
         ..Spill::default()
     };
+    let mut native = Native::of(program, |s| belongs(program, s, side, tests));
     let mut sure = false;
     let mut round = 0;
     loop {
-        let mut out = write_with(program, storage, file, header, side, &spill, tests);
+        let mut out = write_with(program, storage, file, header, side, &spill, &native, tests);
         if !out.surprises.is_empty() {
             // What was written before such a value may run after it, so it
             // is written again, knowing.
@@ -322,6 +326,12 @@ fn write_module(
                 continue;
             }
             out.past = past_limits(&out, &read.report(limits::LUAU), file);
+        }
+        let (sizes, all) = crate::native::sizes(&out.text, &report.functions);
+        if all > crate::native::MOST
+            && native.trim(&sizes, &out.fn_names, all - crate::native::MOST)
+        {
+            continue;
         }
         if spill.top {
             out.text = top::write(&out.text, &read);
@@ -529,6 +539,7 @@ impl Spill {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn write_with(
     program: &Program,
     storage: &Storage,
@@ -536,6 +547,7 @@ fn write_with(
     header: &str,
     side: Side,
     spill: &Spill,
+    native: &Native,
     tests: Option<&Reach>,
 ) -> Luau {
     let testing = tests.is_some_and(|r| !r.on_roblox && !r.stories);
@@ -762,7 +774,7 @@ fn write_with(
         surprises: HashSet::new(),
         set_from_inside: crate::effects::set_from_inside(program),
         functions: Vec::new(),
-        native: native_fns(program),
+        native,
         bounds: crate::ranges::int_fields(program),
         unsent: HashMap::new(),
         sends: false,
@@ -1063,7 +1075,7 @@ fn write_with(
             .collect();
         let made_once: HashSet<TExprId> =
             once.iter().flat_map(|(_, es)| es.iter().copied()).collect();
-        let hot = hot_exprs(program, &w.native);
+        let hot = hot_exprs(program, w.native);
         w.lines(crate::runtime::VALUE_POOL);
         for &s in &made {
             // Made where code runs often: native, as the code there is.
@@ -1828,6 +1840,7 @@ fn write_with(
             packages: None,
             kept: Vec::new(),
             past: Vec::new(),
+            fn_names: w.fn_names,
             stops: Vec::new(),
             regions: w.regions,
             surprises: w.surprises,
@@ -1885,6 +1898,7 @@ fn write_with(
             packages: None,
             kept: Vec::new(),
             past: Vec::new(),
+            fn_names: w.fn_names,
             stops: w.stops,
             regions: w.regions,
             surprises: w.surprises,
@@ -2037,6 +2051,7 @@ fn write_with(
         packages: None,
         kept: Vec::new(),
         past: Vec::new(),
+        fn_names: w.fn_names,
         stops: Vec::new(),
         regions: w.regions,
         surprises: w.surprises,
@@ -2546,7 +2561,7 @@ fn loops_there(p: &Program, e: TExprId) -> bool {
     }
 }
 
-fn has_loop(p: &Program, b: &Block) -> bool {
+pub(crate) fn has_loop(p: &Program, b: &Block) -> bool {
     let mut found = false;
     walk_own(p, b, &mut |s| {
         found |= matches!(
@@ -2802,87 +2817,6 @@ fn walk_own(p: &Program, b: &Block, f: &mut dyn FnMut(&TStmt)) {
     }
     if let Some(t) = b.tail {
         exprs(p, t, f);
-    }
-}
-
-/// The functions written `@native`, so Roblox runs them as native code on
-/// its servers, where it runs only what is marked (platform/luau.md): each
-/// function with a loop of its own, and each function called inside such a
-/// loop, to a fixed point. Code that runs once or rarely stays bytecode,
-/// which keeps a big game's native code small.
-fn native_fns(p: &Program) -> HashSet<FnId> {
-    let mut native: HashSet<FnId> = (0..p.fns.len() as FnId)
-        .filter(|&f| has_loop(p, &p.fns[f as usize].body))
-        .collect();
-    // What a property that follows the clock calls runs every frame, and so
-    // does all that calls in turn.
-    let mut frame: Vec<FnId> = Vec::new();
-    let calls = |e: TExprId, out: &mut Vec<FnId>| {
-        p.each_expr(e, &mut |x| {
-            if let TExprKind::Call(c, _) = &p.expr(x).kind
-                && let TExprKind::Fn(g) = p.expr(*c).kind
-            {
-                out.push(g);
-            }
-        });
-    };
-    if let Some(clock) = p.shows.iter().position(|k| matches!(k, ShowKey::Clock)) {
-        for x in &p.exprs {
-            if let TExprKind::Follow(shows, f) = &x.kind
-                && shows.contains(&(clock as u32))
-            {
-                calls(*f, &mut frame);
-            }
-        }
-    }
-    let mut seen: HashSet<FnId> = HashSet::new();
-    while let Some(g) = frame.pop() {
-        if seen.insert(g) {
-            let mut more = Vec::new();
-            p.each_expr_in_block(&p.fns[g as usize].body, &mut |x| {
-                if let TExprKind::Call(c, _) = &p.expr(x).kind
-                    && let TExprKind::Fn(h) = p.expr(*c).kind
-                {
-                    more.push(h);
-                }
-            });
-            frame.extend(more);
-        }
-    }
-    native.extend(seen);
-    loop {
-        let mut more = Vec::new();
-        for &f in &native {
-            let mut called = |body: &Block| {
-                p.each_expr_in_block(body, &mut |e| {
-                    if let TExprKind::Call(c, _) = &p.expr(e).kind
-                        && let TExprKind::Fn(g) = p.expr(*c).kind
-                        && !native.contains(&g)
-                    {
-                        more.push(g);
-                    }
-                });
-            };
-            for b in crate::effects::blocks_within(p, &p.fns[f as usize].body) {
-                for s in &b.stmts {
-                    match s {
-                        TStmt::While { body, .. }
-                        | TStmt::Range { body, .. }
-                        | TStmt::Each { body, .. } => called(body),
-                        _ => {}
-                    }
-                }
-            }
-            p.each_expr_in_block(&p.fns[f as usize].body, &mut |e| {
-                if let Some(body) = p.in_place_fn(e) {
-                    called(body);
-                }
-            });
-        }
-        if more.is_empty() {
-            return native;
-        }
-        native.extend(more);
     }
 }
 
@@ -3411,15 +3345,21 @@ fn reserved_names(p: &Program) -> HashSet<String> {
     r
 }
 
-/// `name`, or `name_`, `name__`... until it is neither reserved nor another
-/// Rivet name, nor the shape of a temporary.
+/// `name`, or `name_`, `name__`, `name___`, then `name___4`, `name___5`... until
+/// it is neither reserved nor another Rivet name, nor the shape of a temporary.
 fn free_name(name: &str, reserved: &HashSet<String>, rivet: &HashSet<&str>) -> String {
     if !reserved.contains(name) && !is_temp(name) {
         return name.to_string();
     }
     let mut n = format!("{name}_");
+    let mut tried = 1;
     while reserved.contains(&n) || rivet.contains(n.as_str()) {
-        n.push('_');
+        tried += 1;
+        if tried <= 3 {
+            n.push('_');
+        } else {
+            n = format!("{name}___{tried}");
+        }
     }
     n
 }
@@ -3856,8 +3796,8 @@ struct Writer<'a> {
     covered: HashSet<TExprId>,
     /// What the function being written gives back: a tuple as several values.
     gives: crate::types::TypeId,
-    /// The functions written `@native` (`native_fns`).
-    native: HashSet<FnId>,
+    /// The functions written `@native`.
+    native: &'a Native,
     /// The bounds of each struct's int field whose every value the program
     /// bounds (`ranges::int_fields`): a remote packs it in the bytes they
     /// need, alone or with the fields beside it.
@@ -7514,7 +7454,7 @@ impl Writer<'_> {
             then,
             els,
         } = &x.kind
-            && (self.needs_stmts(e) || !matches!(tail, Tail::Return))
+            && (self.needs_stmts(e) || !matches!(tail, Tail::Return) || self.gives_parts(e))
             && self.test_inside(e).is_none()
         {
             self.if_stmt(*cond, *bind, then, els.as_ref(), tail);
@@ -7780,11 +7720,7 @@ impl Writer<'_> {
                 }
                 let head = format!(
                     "{}{}function {}({})",
-                    if self.native.contains(f) {
-                        "@native "
-                    } else {
-                        ""
-                    },
+                    if self.native.runs(*f) { "@native " } else { "" },
                     if self.early.contains(f) || self.fn_names[*f as usize].contains('.') {
                         ""
                     } else {
@@ -7856,9 +7792,7 @@ impl Writer<'_> {
                 let s = vs.pop().unwrap();
                 let params: Vec<String> = params.iter().map(|&l| self.typed_name(l)).collect();
                 let started = self.started("`on`");
-                let frame = matches!(&self.p.expr(*signal).kind,
-                    TExprKind::Field(o, name) if matches!(&self.p.expr(*o).kind, TExprKind::Service(svc) if svc == "RunService")
-                        && matches!(name.as_str(), "Heartbeat" | "Stepped" | "RenderStepped" | "PreSimulation" | "PostSimulation" | "PreAnimation" | "PreRender"));
+                let frame = crate::native::each_frame(self.p, *signal);
                 let native = self.native_head(body, frame);
                 // A handler of the game's own event runs inside the call,
                 // which is timed itself, unless it can wait or holds a
@@ -8056,11 +7990,7 @@ impl Writer<'_> {
         let func = &self.p.fns[f as usize];
         let head = format!(
             "{}{}function {}(rivet_b: buffer, rivet_x)",
-            if self.native.contains(&f) {
-                "@native "
-            } else {
-                ""
-            },
+            if self.native.runs(f) { "@native " } else { "" },
             if self.early.contains(&f) || self.fn_names[f as usize].contains('.') {
                 ""
             } else {
@@ -8104,11 +8034,7 @@ impl Writer<'_> {
         };
         let head = format!(
             "{}{}function {}({player}, {raw})",
-            if self.native.contains(&f) {
-                "@native "
-            } else {
-                ""
-            },
+            if self.native.runs(f) { "@native " } else { "" },
             if self.early.contains(&f) || self.fn_names[f as usize].contains('.') {
                 ""
             } else {
@@ -9006,11 +8932,7 @@ impl Writer<'_> {
             return;
         }
         let ps: Vec<String> = params.iter().map(|&l| self.typed_name(l)).collect();
-        let native = if has_loop(self.p, body) {
-            "@native "
-        } else {
-            ""
-        };
+        let native = if self.native.value(e) { "@native " } else { "" };
         self.line(&format!("{native}local function {name}({})", ps.join(", ")));
         self.indent += 1;
         self.rebind(e);
@@ -10207,7 +10129,7 @@ impl Writer<'_> {
     }
 
     /// `@native ` before a handler's, timer's or thread's function that has a
-    /// loop of its own or runs every frame, else nothing (`native_fns`).
+    /// loop of its own or runs every frame, else nothing (`crate::native`).
     fn native_head(&self, body: &Block, every_frame: bool) -> &'static str {
         if every_frame || has_loop(self.p, body) {
             "@native "
@@ -10401,6 +10323,16 @@ impl Writer<'_> {
                 let r = self.temp();
                 before.push(format!("local {r} = {}", x.text));
                 self.returned_held(&r, v)
+            }
+            TExprKind::Return(Some(v))
+                if self.gives_parts(*v)
+                    && matches!(
+                        self.p.expr(*v).kind,
+                        TExprKind::If { .. } | TExprKind::Match { .. }
+                    ) =>
+            {
+                self.tail(*v, &Tail::Return);
+                return;
             }
             TExprKind::Return(Some(v)) => {
                 let v = self.returned(*v);
@@ -11486,10 +11418,32 @@ impl Writer<'_> {
             return None;
         }
         self.at = self.file.text_line(span.start);
-        let names: Vec<String> = parts
+        let mut names: Vec<String> = parts
             .iter()
             .map(|l| l.map_or("_".to_string(), |l| self.typed_name(l)))
             .collect();
+        // `let (a, b) = f() ?? return`, and `f()!`: the first part says whether
+        // there are any.
+        if let TExprKind::Coalesce(from, other) = self.p.expr(*value).kind
+            && (self.p.expr(other).ty == NEVER || self.stops(other))
+            && self.first_tells(from)
+        {
+            let first = match parts[0] {
+                Some(l) => self.names[l as usize].clone(),
+                None => {
+                    names[0] = self.temp();
+                    names[0].clone()
+                }
+            };
+            let v = self.value_raw(from).text;
+            self.line(&format!("local {} = {v}", names.join(", ")));
+            self.line(&format!("if {first} == nil then"));
+            self.indent += 1;
+            self.tail(other, &Tail::Discard);
+            self.indent -= 1;
+            self.line("end");
+            return Some(k);
+        }
         let v = self.spread(*value, arity);
         self.line(&format!("local {} = {v}", names.join(", ")));
         Some(k)
@@ -11582,6 +11536,26 @@ impl Writer<'_> {
         } else {
             own
         }
+    }
+
+    /// Whether a value given back goes as Luau's several values, so that an `if`
+    /// is better as two `return`s: as one value it would make a table.
+    fn gives_parts(&self, e: TExprId) -> bool {
+        gives_many(self.p, self.given_back(e))
+    }
+
+    /// Whether the first of Luau's several values says if a call gave them or
+    /// one `nil`: a call that gives `(A, B)?`, where an `A` is never `nil`.
+    fn first_tells(&self, e: TExprId) -> bool {
+        let ty = self
+            .p
+            .types
+            .strip_optional(self.p.expr(unawaited(self.p, e)).ty);
+        is_call(self.p, e)
+            && self
+                .optional_tuple(self.p.expr(unawaited(self.p, e)).ty)
+                .is_some()
+            && matches!(self.p.types.get(ty), Ty::Tuple(ts) if crate::storage::never_nil(self.p, ts[0]))
     }
 
     /// What a function gives back, after `return`: a tuple as its values,
@@ -11981,6 +11955,16 @@ impl Writer<'_> {
                 let t = self.temp();
                 self.or_else(&format!("local {t}"), &t, a, b);
                 Val::atom(t)
+            }
+            TExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b)
+                if matches!(self.p.expr(*b).kind, TExprKind::Nil) && self.first_tells(*a) =>
+            {
+                let sym = if *op == BinOp::Eq { "==" } else { "~=" };
+                let first = self.value_raw(*a).at(P_CMP + 1);
+                Val {
+                    text: format!("{first} {sym} nil"),
+                    prec: P_CMP,
+                }
             }
             TExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b)
                 if let Some((o, f, name)) = self.flat_compare(*a, *b) =>
@@ -13445,9 +13429,9 @@ fn value_pool(p: &Program, s: StructId, native: bool) -> String {
 
 /// The expressions that run often: those of a function written `@native`,
 /// and those inside a loop, a loop's test or a list's function anywhere.
-fn hot_exprs(p: &Program, native: &HashSet<FnId>) -> HashSet<TExprId> {
+fn hot_exprs(p: &Program, native: &Native) -> HashSet<TExprId> {
     let mut out = HashSet::new();
-    for &f in native {
+    for f in native.fns() {
         p.each_expr_in_block(&p.fns[f as usize].body, &mut |e| {
             out.insert(e);
         });

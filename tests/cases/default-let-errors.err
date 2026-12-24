@@ -1,16 +1,16 @@
-default-let-errors.rivet:10:20: error[no-name]: a default can't read `START`, whose value isn't written out
-  10 |     items: [int] = START
-     |                    ^^^^^
-    help: a default reads a `let` of this file whose value is written out, or worked out from such `let`s: write the value here, or give it where the struct is made
-default-let-errors.rivet:11:17: error[no-name]: a default can't read `ROLL`, whose value isn't written out
-  11 |     roll: int = ROLL
-     |                 ^^^^
-    help: a default reads a `let` of this file whose value is written out, or worked out from such `let`s: write the value here, or give it where the struct is made
-default-let-errors.rivet:12:18: error[no-name]: a default can't read `LIVES`, a `var`, which changes
-  12 |     lives: int = LIVES
+default-let-errors.rivet:8:20: error[no-name]: a default can't read `START`, whose value isn't written out
+  8 |     items: [int] = START
+    |                    ^^^^^
+   help: a default reads a `let` whose value is written out, or worked out from such `let`s: write the value here, or give it where the struct is made
+default-let-errors.rivet:9:17: error[no-name]: a default can't read `ROLL`, whose value isn't written out
+  9 |     roll: int = ROLL
+    |                 ^^^^
+   help: a default reads a `let` whose value is written out, or worked out from such `let`s: write the value here, or give it where the struct is made
+default-let-errors.rivet:10:18: error[no-name]: a default can't read `LIVES`, a `var`, which changes
+  10 |     lives: int = LIVES
      |                  ^^^^^
-    help: a default reads a `let` of this file whose value is written out, or worked out from such `let`s: write the value here, or give it where the struct is made
-default-let-errors.rivet:13:17: error[no-name]: a default can't read `TANK`, whose value isn't written out
-  13 |     fuel: int = TANK
+    help: a default reads a `let` whose value is written out, or worked out from such `let`s: write the value here, or give it where the struct is made
+default-let-errors.rivet:11:17: error[no-name]: a default can't read `TANK`, whose value isn't written out
+  11 |     fuel: int = TANK
      |                 ^^^^
-    help: `RATE` in it isn't. A default reads a `let` of this file whose value is a number, a string or a bool written out, or worked out from such `let`s: write the value here, or give it where the struct is made
+    help: `ROLL` in it isn't. A default reads a `let` whose value is a number, a string or a bool written out, or worked out from such `let`s: write the value here, or give it where the struct is made

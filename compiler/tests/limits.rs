@@ -240,3 +240,79 @@ fn the_research_shapes_are_past_where_luau_refuses_them() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
+
+/// Luau keeps a script's native code in one block of 4 MB, and past about 3.6
+/// MB drops all of it without a word. A step that needs far more stays below
+/// it, and what runs most often is what is kept.
+#[test]
+fn a_step_too_large_for_native_code_keeps_what_runs_most() {
+    let mut text =
+        String::from("struct Thing {\n    at: number = 0\n}\n\nlet things: [Thing] = []\n");
+    let part = |name: &str| {
+        let line = "    thing.at = math.clamp(thing.at * 1.5 + thing.at / 3, thing.at - 2, 90)\n";
+        format!("\nfn {name}(thing: Thing) {{\n{}}}\n", line.repeat(24))
+    };
+    let mut once = String::new();
+    let mut each = String::new();
+    for i in 0..100 {
+        text += &part(&format!("rare_{i}"));
+        text += &part(&format!("often_{i}"));
+        once += &format!("    rare_{i}(first)\n");
+        each += &format!("        often_{i}(thing)\n");
+    }
+    text += &format!(
+        "\nlet first = Thing()\n\non RunService.Heartbeat {{\n{once}\n    for thing in things {{\n{each}    }}\n}}\n"
+    );
+    let file = rivet::source::SourceFile::new("large-step.rivet", text);
+    let luau = rivet::compile_sides(&file, rivet::optimize::Level::O1)
+        .map_err(|d| rivet::diag::render_all(&d, &file))
+        .unwrap()
+        .server
+        .text;
+    let kept = |name: &str| {
+        let native = |l: &&str| l.starts_with("@native ") && l.contains(name);
+        luau.lines().filter(native).count()
+    };
+    let (often, rare) = (kept("often_"), kept("rare_"));
+    assert_eq!(often, 100, "all that runs for each thing is native");
+    assert!(
+        (1..200).contains(&rare),
+        "{rare} of 200 that run once a step"
+    );
+
+    let dir = scratch("native");
+    let (script, stats) = (dir.join("large.luau"), dir.join("large.json"));
+    std::fs::write(&script, luau).unwrap();
+    let out = Command::new(luau_compile())
+        .args([
+            "--codegennull",
+            "--target=x64",
+            "-O2",
+            "--record-stats=total",
+        ])
+        .arg(format!("--stats-file={}", stats.display()))
+        .arg(&script)
+        .output()
+        .expect("luau-compile runs; set $RIVET_LUAU");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let said = std::fs::read_to_string(&stats).unwrap();
+    let size = said
+        .split("\"codegen\":")
+        .nth(1)
+        .expect("the size of the native code");
+    let size: usize = size
+        .trim_start()
+        .split(|c: char| !c.is_ascii_digit())
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(
+        (2_500_000..3_600_000).contains(&size),
+        "{size} bytes of native code"
+    );
+}

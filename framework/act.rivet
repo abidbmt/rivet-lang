@@ -104,7 +104,7 @@ pub struct RivetFrames {
     wrong: number = 0
 
     fn length(self, told: number, now: number) -> number {
-        self.wrong += now - (self.last ?? now - told) - told
+        self.wrong += now - (self.last ?? (now - told)) - told
         self.last = now
         let part = math.max(self.wrong - math.clamp(self.wrong, -SLACK, SLACK), -told)
         self.wrong -= part
@@ -2119,7 +2119,7 @@ pub struct Host[N, O, K, H, E] {
 
         for one in all {
             let id = one.row.id
-            let knows = knows_all or holds >= (viewer.knows[id] ?? holds + 1)
+            let knows = knows_all or holds >= (viewer.knows[id] ?? (holds + 1))
             let its = if knows and (not one.row.own or one.track.past_own.at(holds) != nil) { known } else { whole }
 
             if one.number == 0 or its.lasts[one.number] != last {
@@ -2301,7 +2301,7 @@ fn gone_on(before: number, says: number?, tick: int, oldest: int) -> number {
     }
 
     let before = math.max(before, tick - BACK)
-    math.max(math.clamp(math.min(says ?? before + 1, tick - 1), before + PACE, before + LEAP), least)
+    math.max(math.clamp(math.min(says ?? (before + 1), tick - 1), before + PACE, before + LEAP), least)
 }
 
 -- The hands of this step: those that came, the last ones again for a tenth of a second, then none.
@@ -4155,10 +4155,14 @@ pub struct Screen[N, O, K, H, E] {
             }
         }
 
-        -- One is known a few steps later than all the rest: that step's word is still on its way.
-        for thing in things {
-            if thing.track.tick > tick and thing.track.tick < tick + 5 {
-                return
+        -- One is known a few steps later than all the rest: that step's word is still on its way. Not waited for
+        -- where her clock just jumped back: her things are as they were at a later step, and one more step from
+        -- there would tell what comes much later.
+        if self.at.tick != self.first {
+            for thing in things {
+                if thing.track.tick > tick and thing.track.tick < tick + 5 {
+                    return
+                }
             }
         }
 

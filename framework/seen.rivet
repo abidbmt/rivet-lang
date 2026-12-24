@@ -1,0 +1,29 @@
+-- How long a player has had the game before them. Words count their time by it, so none are over before their screen is
+-- there: what Roblox still loads and a frame that froze don't count.
+
+-- A frame longer than this shows nothing new for the rest of it, in seconds.
+let FROZE = 0.1
+
+client var so_far = 0.0
+
+client {
+    on RunService.RenderStepped |dt| {
+        if game.IsLoaded() {
+            so_far += math.min(dt, FROZE)
+        }
+    }
+}
+
+-- The seconds this player has seen the game so far.
+pub client fn seen() -> number {
+    so_far
+}
+
+-- Waits until they have seen it for so many seconds more.
+pub client fn seen_for(seconds: number) {
+    let till = so_far + seconds
+
+    while so_far < till {
+        await task.wait(till - so_far)
+    }
+}

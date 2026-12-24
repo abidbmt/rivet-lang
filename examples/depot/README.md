@@ -57,6 +57,7 @@ machine that stands still says why.
 | [shown.rivet](shown.rivet), [fog.rivet](fog.rivet), [view.rivet](view.rivet), [look.rivet](look.rivet) | What a player sees of the units and the ground |
 | [plant_shown.rivet](plant_shown.rivet) | What a player sees of the belts, and the shells in the air |
 | [controls.rivet](controls.rivet) | Picking and sending |
+| [taught.rivet](taught.rivet) | What the depot teaches, a key and a few words once: to pick, to send, to fight on the way |
 | [courses.rivet](courses.rivet), [played.rivet](played.rivet), [measure.rivet](measure.rivet), [meter.rivet](meter.rivet) | The tests of the crowd, of the game, and what it costs |
 
 ## How well they walk

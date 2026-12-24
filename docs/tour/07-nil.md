@@ -45,6 +45,8 @@ print((age ?? 0) + 1)
 print((age or 0) + 1)
 ```
 
+The brackets say what the 1 is added to. Without them `??` would take all of `0 + 1`, which few would guess, so Rivet asks for brackets there too: `age ?? (0 + 1)`.
+
 `??` can also leave instead of giving a value: `?? return` leaves the function, `?? continue` and `?? break` the loop, and `?? error("...")` stops with a message. After the line, the name is plain `int`:
 
 ```rivet

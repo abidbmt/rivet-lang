@@ -217,3 +217,68 @@ test("an error in one thing's `place` or `kind` leaves out that thing alone, and
 
     print("the others were {worst} steps behind at most, and {wrong} are wrong once it is over")
 }
+
+test("a player's other things are put right while one stops with an error") {
+    let ana = await join("Ana")
+    var worst = 0
+
+    for of_kind in [false, true] {
+        var broken = 0
+        var n = 0
+
+        let act = rules(|one, at| {
+            one.near.x += 1
+
+            -- Only the server knows of it.
+            if at.server and one.id == 1 and n == 60 {
+                one.near.x += 100
+            }
+        })
+
+        act.place = |one| {
+            if one.id == broken and not of_kind {
+                error("no such place")
+            }
+
+            CFrame(one.near.x, 0, 0)
+        }
+
+        act.kind = |one| {
+            if one.id == broken and of_kind {
+                error("no such kind")
+            }
+
+            if one.id == 1 { .Person } else { .Vehicle }
+        }
+
+        let server = host(act)
+        let screen = screen_of(act, ana, |_| {})
+        server.join(ana)
+        server.show = |_, data| screen.hear(data)
+        server.newest = |_, data| screen.hear_newest(data)
+        let hers = server.add(ana)
+        let _ = server.add(ana)
+        var behind = 0
+
+        while n < 200 {
+            n += 1
+
+            if n == 30 {
+                broken = 2
+            } else if n == 90 {
+                broken = 0
+            }
+
+            screen.frame(1 / 60)
+            server.turn()
+
+            if n >= 60 and math.abs((screen.own()?.near.x ?? 0) - hers.near.x) > 50 {
+                behind += 1
+            }
+        }
+
+        worst = math.max(worst, behind)
+    }
+
+    print("what the server alone knew was wrong for {worst} step")
+}
