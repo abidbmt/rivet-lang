@@ -118,6 +118,11 @@ fn each_number_says_when_it_shows() {
     assert_eq!(when("Coin.worth"), When::New);
     assert_eq!(when("GUNS[1].damage"), When::Now);
     assert_eq!(when("Handling.back"), When::Now);
+    // `Press()` is made of the framework's own defaults, which aren't the game's.
+    for n in &numbers {
+        let part = &file.parts[file.part_at(n.span.start)].name;
+        assert_eq!(part, "main.rivet", "{}", n.name);
+    }
     // Written as in the file, and in its order.
     let back = numbers.iter().find(|n| n.name == "Handling.back").unwrap();
     assert_eq!(

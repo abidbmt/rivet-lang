@@ -29,6 +29,8 @@ async function start(context) {
     { command, args: ["lsp"] },
     {
       documentSelector: [{ scheme: "file", language: "rivet" }],
+      // After a value's name, `size: `, VS Code asks what fits there.
+      initializationOptions: { asksAgain: true },
       synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher("**/*.rivet") },
     },
   );

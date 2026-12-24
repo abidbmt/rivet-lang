@@ -9,6 +9,7 @@ local ChangeHistoryService = game:GetService("ChangeHistoryService")
 local EncodingService = game:GetService("EncodingService")
 local HttpService = game:GetService("HttpService")
 local LogService = game:GetService("LogService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SerializationService = game:GetService("SerializationService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -441,6 +442,110 @@ local function find(all: boolean)
 	return found
 end
 
+-- `rivet dev`'s answers about the game's numbers, each as soon as something
+-- changed, for as long as `on()` says so: `heard(answer)`, and `heard(nil)`
+-- once `rivet dev` is gone. `list` asks for what a slider needs of each;
+-- without it, this is the match that has just begun.
+local function hear(port: number, list: boolean, on: () -> boolean, heard: (any) -> ())
+	local seq, have = 0, if list then 0 else 1e9
+	local began = if list then "" else "&began=1"
+	while on() do
+		local response = request(port, "GET", string.format("/numbers?after=%d&have=%d%s", seq, have, began))
+		if response and response.StatusCode == 200 then
+			local answer = HttpService:JSONDecode(response.Body)
+			seq = answer.seq
+			began = ""
+			if answer.list then
+				have = answer.listed
+			end
+			if on() then
+				heard(answer)
+			end
+		elseif response and response.StatusCode ~= 204 then
+			-- An older `rivet dev`, which has no numbers.
+			break
+		elseif not response then
+			if not request(port, "GET", "/rivet") then
+				break
+			end
+			-- A `rivet dev` started again counts from the beginning.
+			seq, have = 0, if list then 0 else 1e9
+		end
+		-- Studio lets a plugin make 500 requests a minute.
+		task.wait(if list then 0.3 else 0.1)
+	end
+	heard(nil)
+end
+
+-- The keys that can play the other set of numbers, F4 at first.
+local KEYS = { "F4", "B", "K", "P", "BackSlash", "RightBracket" }
+
+local function compareKey(plugin: Plugin, other: boolean?): string
+	local key = plugin:GetSetting("RivetCompareKey")
+	local at = table.find(KEYS, key) or 1
+	if other then
+		at = at % #KEYS + 1
+		plugin:SetSetting("RivetCompareKey", KEYS[at])
+	end
+	return KEYS[at]
+end
+
+-- The panel with the game's numbers (panel.luau), in a widget of its own.
+-- Studio shows the widget of what it shows: the place, or a playtest's
+-- server or client, each of which runs this plugin; `port()` is where that
+-- one's `rivet dev` is.
+local function numbers(plugin: Plugin, toolbar: PluginToolbar, port: () -> number?)
+	local Panel = require((script :: any).Panel) :: any
+	local button = toolbar:CreateButton(
+		"RivetNumbers",
+		"The game's numbers, to change while you play. They go into the match and into your files.",
+		"",
+		"Numbers"
+	)
+	button.ClickableWhenViewportHidden = true
+	local widget = plugin:CreateDockWidgetPluginGuiAsync(
+		"RivetNumbers",
+		DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 420, 600, 300, 200)
+	)
+	widget.Title = "Rivet numbers"
+	widget.Name = "RivetNumbers"
+	local heard = Panel.draw(widget, {
+		ask = function(path: string, body: any)
+			local at = port()
+			if at then
+				request(at, "POST", path, HttpService:JSONEncode(body))
+			end
+		end,
+		mouse = function(): number
+			return widget:GetRelativeMousePosition().X
+		end,
+		key = function(other: boolean?): string
+			return compareKey(plugin, other)
+		end,
+	})
+	local function shown(): boolean
+		return widget.Enabled
+	end
+	button.Click:Connect(function()
+		widget.Enabled = not widget.Enabled
+	end)
+	widget:GetPropertyChangedSignal("Enabled"):Connect(function()
+		button:SetActive(widget.Enabled)
+	end)
+	button:SetActive(widget.Enabled)
+	while true do
+		local at = if shown() then port() else nil
+		if at then
+			hear(at, true, function()
+				return shown() and port() == at
+			end, heard)
+		elseif shown() then
+			heard(nil)
+		end
+		task.wait(1)
+	end
+end
+
 local function start(plugin: Plugin)
 	local toolbar = plugin:CreateToolbar("Rivet")
 	local button = toolbar:CreateButton(
@@ -460,6 +565,9 @@ local function start(plugin: Plugin)
 	keepButton.ClickableWhenViewportHidden = true
 
 	local connected = nil -- the `rivet dev` this place syncs with
+	task.spawn(numbers, plugin, toolbar, function()
+		return connected and connected.port
+	end)
 	local current = nil -- what this place got from it
 	local paused = false
 	local adopt = nil -- a game the owner asked to sync here
@@ -624,7 +732,45 @@ local function start(plugin: Plugin)
 	end
 end
 
--- In a playtest's server: each build `rivet dev` makes restarts the game.
+-- Puts the game's numbers into the running match, and again each time one
+-- changes: the game's own server script takes them from the attribute, says
+-- from which step they hold, and tells every client (compiler/src/runtime.rs).
+-- It takes them only for the code it runs, so newer ones wait for its restart.
+function Sync.turn(answer)
+	local ask = `{answer.code}\n{answer.values}`
+	if ReplicatedStorage:GetAttribute("RivetCode") == answer.code
+		and ReplicatedStorage:GetAttribute("RivetNumbersAsk") ~= ask
+	then
+		ReplicatedStorage:SetAttribute("RivetNumbersAsk", ask)
+	end
+end
+
+-- Keeps the match's numbers those `rivet dev` has, for as long as it runs.
+local function keepNumbers(port: number)
+	local newest = nil
+	local function put()
+		if newest then
+			Sync.turn(newest)
+		end
+	end
+	-- A match that starts again forgets what it was asked.
+	local again = {
+		ReplicatedStorage:GetAttributeChangedSignal("RivetCode"):Connect(put),
+		ReplicatedStorage:GetAttributeChangedSignal("RivetNumbersAsk"):Connect(put),
+	}
+	hear(port, false, function()
+		return true
+	end, function(answer)
+		newest = answer
+		put()
+	end)
+	for _, c in again do
+		c:Disconnect()
+	end
+end
+
+-- In a playtest's server: a build that changes only numbers leaves the match
+-- running, and every other one starts it again.
 local function live()
 	local mine = placeGame()
 	if not mine then
@@ -642,11 +788,18 @@ local function live()
 		if info then
 			if not told then
 				told = true
-				print(`[Rivet] this playtest restarts {mine} with each build rivet dev makes`)
+				print(`[Rivet] in this playtest a save that changes only numbers goes in as you play; any other restarts {mine}`)
 			end
-			local version = info.version
+			-- Where each client's copy of this plugin finds the same `rivet dev`.
+			ReplicatedStorage:SetAttribute("RivetPort", info.port)
+			task.spawn(keepNumbers, info.port)
+			local version, starts = info.version, info.starts or 0
 			while true do
-				local response = request(info.port, "GET", `/sync?after={version}&good=0&playtest=1&place={HttpService:UrlEncode(place)}`)
+				local response = request(
+					info.port,
+					"GET",
+					`/sync?after={version}&good=0&playtest=1&starts={starts}&place={HttpService:UrlEncode(place)}`
+				)
 				if not response then
 					if request(info.port, "GET", "/rivet") then
 						continue
@@ -663,9 +816,16 @@ local function live()
 								root:Destroy()
 							end
 						end
-					elseif build.roots then
-						local ms = Sync.restart(build)
-						local said = "the game restarted, players kept"
+					elseif build.roots or (build.said or "") ~= "" then
+						local ms, said = 0, build.said
+						if build.roots then
+							ms = Sync.restart(build)
+							said = "the game restarted, players kept"
+							if build.why then
+								said ..= `: {build.why}`
+							end
+							starts = build.starts
+						end
 						print(`[Rivet] build {build.good}: {said} ({ms} ms)`)
 						request(info.port, "POST", "/synced", HttpService:JSONEncode({
 							version = build.good,
@@ -687,7 +847,6 @@ end
 -- In a playtest's client: when the server's game starts again, the client's
 -- part starts again too, from the client's folder the build put in.
 function Sync.follow(player: Player)
-	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local seen = ReplicatedStorage:GetAttribute("RivetRun") or 0
 	ReplicatedStorage:GetAttributeChangedSignal("RivetRun"):Connect(function()
 		local run = ReplicatedStorage:GetAttribute("RivetRun") or 0
@@ -708,6 +867,71 @@ function Sync.follow(player: Player)
 		end
 		new:Clone().Parent = scripts
 	end)
+end
+
+-- In a playtest's client: the key that plays the other set of numbers, and
+-- what changed, said on the player's screen for a moment.
+local function screen(plugin: Plugin, port: number)
+	local Panel = require((script :: any).Panel) :: any
+	game:GetService("UserInputService").InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Keyboard
+			and input.KeyCode.Name == compareKey(plugin)
+			and game:GetService("UserInputService"):GetFocusedTextBox() == nil
+		then
+			request(port, "POST", "/compare", "{}")
+		end
+	end)
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "RivetNumbers"
+	gui.DisplayOrder = 1000
+	gui.IgnoreGuiInset = true
+	local text = Instance.new("TextLabel")
+	text.AnchorPoint = Vector2.new(0.5, 0)
+	text.Position = UDim2.new(0.5, 0, 0, 64)
+	text.AutomaticSize = Enum.AutomaticSize.XY
+	text.BackgroundColor3 = Color3.new(0, 0, 0)
+	text.BackgroundTransparency = 0.4
+	text.BorderSizePixel = 0
+	text.Font = Enum.Font.SourceSansBold
+	text.TextSize = 22
+	text.TextColor3 = Color3.new(1, 1, 1)
+	text.Visible = false
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 6), UDim.new(0, 6)
+	pad.Parent = text
+	text.Parent = gui
+	if not pcall(function()
+		gui.Parent = game:GetService("CoreGui")
+	end) then
+		gui.ResetOnSpawn = false
+		gui.Parent = (game:GetService("Players").LocalPlayer :: any):WaitForChild("PlayerGui")
+	end
+
+	local state: any = { list = {}, values = {} }
+	local shown = 0
+	hear(port, true, function()
+		return true
+	end, function(answer)
+		if answer == nil then
+			return
+		end
+		local before = { playing = state.playing, code = state.code, values = state.values }
+		Panel.take(state, answer)
+		local said = before.code and Panel.said(before, state)
+		if said then
+			shown += 1
+			local mine = shown
+			text.Text = said
+			text.Visible = true
+			task.delay(1.5, function()
+				if shown == mine then
+					text.Visible = false
+				end
+			end)
+		end
+	end)
+	gui:Destroy()
 end
 
 -- In a playtest, Studio runs this plugin again in the playtest's server and
@@ -764,12 +988,23 @@ if plugin then
 		task.spawn(start, plugin)
 	elseif RunService:IsRunning() then
 		local player = game:GetService("Players").LocalPlayer
+		task.spawn(forward)
 		if player then
 			Sync.follow(player)
+			task.spawn(function()
+				while not ReplicatedStorage:GetAttribute("RivetPort") do
+					ReplicatedStorage:GetAttributeChangedSignal("RivetPort"):Wait()
+				end
+				screen(plugin, ReplicatedStorage:GetAttribute("RivetPort"))
+			end)
 		elseif RunService:IsServer() then
 			task.spawn(live)
 		end
-		task.spawn(forward)
+		task.spawn(function()
+			numbers(plugin, plugin:CreateToolbar("Rivet"), function()
+				return ReplicatedStorage:GetAttribute("RivetPort")
+			end)
+		end)
 	end
 end
 

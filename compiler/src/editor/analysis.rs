@@ -6,6 +6,8 @@
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 
+use super::repair::{self, Repaired};
+use super::spot::MODIFIERS;
 use crate::diag::Diagnostic;
 use crate::names::{Names, Recv, Sym, Want};
 use crate::roblox::{ApiType, Member, Sig, api};
@@ -20,9 +22,12 @@ pub struct Analysis {
     pub program: Program,
     pub diags: Vec<Diagnostic>,
     pub names: Names,
-    /// Whether the text parsed. When it didn't, `program` and `names` are
-    /// empty, and the editor falls back on the last analysis that did.
+    /// Whether the text parsed, or did once `broken` was left out. When it
+    /// didn't, `program` and `names` are empty, and the editor falls back on
+    /// the last analysis that did.
     pub parsed: bool,
+    /// What was left out so the rest parses (`repair.rs`).
+    pub broken: Vec<Span>,
     /// `names` by where each name starts, made on first use.
     index: OnceCell<Index>,
     /// Each name's colour by its text, made on first use.
@@ -35,6 +40,67 @@ struct Index {
     defs: HashMap<u32, (Span, Sym)>,
     uses: HashMap<u32, (Span, Sym)>,
     members: HashMap<u32, (Span, Recv)>,
+}
+
+/// `analyze`, for a program with files that don't parse: `file` holds them
+/// repaired, and `repairs` says how, each by its part. The program is what
+/// the checker makes of the rest, and `Analysis::file` holds the text as it
+/// was written.
+pub fn analyze_broken(
+    file: SourceFile,
+    repairs: &[(usize, String, Repaired)],
+    at: Option<u32>,
+) -> Analysis {
+    let mut a = analyze(file, at);
+    if repairs.is_empty() || !a.parsed {
+        return a;
+    }
+    let mut names = HashSet::new();
+    let mut decls = Vec::new();
+    let mut shaky: Vec<Span> = Vec::new();
+    let mut unnamed: Vec<Span> = Vec::new();
+    let mut told = Vec::new();
+    for (part, text, r) in repairs {
+        let base = a.file.parts[*part].start;
+        let by = |s: &Span| Span {
+            start: s.start + base,
+            end: s.end + base,
+        };
+        a.broken.extend(r.blanked.iter().map(by));
+        decls.extend(r.decls.iter().map(by));
+        shaky.extend(r.shaky.iter().map(by));
+        unnamed.extend(r.unnamed.iter().map(by));
+        names.extend(r.names.iter().cloned());
+        told.extend(r.diags.iter().cloned().map(|d| repair::moved(d, base)));
+        let from = base as usize;
+        a.file.text.replace_range(from..from + text.len(), text);
+    }
+    // A warning is about code that is done.
+    // What a line says of a name that isn't there goes with that name.
+    let mut lines = HashSet::new();
+    let line = |d: &Diagnostic| a.file.text_line(d.span.start);
+    let within = |all: &[Span], d: &Diagnostic| {
+        all.iter()
+            .any(|s| s.start <= d.span.start && d.span.start < s.end)
+    };
+    for d in &a.diags {
+        if within(&shaky, d)
+            || (within(&unnamed, d) && d.message.starts_with("no name `"))
+            || repair::doubtful(d, &names, within(&decls, d))
+        {
+            lines.insert(line(d));
+        }
+    }
+    let kept = a
+        .diags
+        .iter()
+        .filter(|d| !d.is_warning() && !lines.contains(&line(d)))
+        .cloned()
+        .collect();
+    a.diags = kept;
+    a.diags.extend(told);
+    a.diags.sort_by_key(|d| d.span.start);
+    a
 }
 
 /// Checks a program as `rivet build` would, all but the mistakes that show
@@ -67,6 +133,7 @@ pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
         diags,
         names,
         parsed: true,
+        broken: Vec::new(),
         index: OnceCell::new(),
         by_text: OnceCell::new(),
     }
@@ -149,12 +216,6 @@ pub enum Meaning {
     Roblox(Kind, String),
 }
 
-/// The words before a declaration that are names to the parser.
-const MODIFIERS: &[&str] = &[
-    "pub", "saved", "tag", "entity", "server", "client", "remote", "synced", "input", "asset",
-    "event", "player", "value",
-];
-
 /// Whether the name at `i` is `text` in `text Say in Spanish`, or `pub`
 /// before it.
 fn lines_head(tokens: &[crate::syntax::lexer::Token], i: usize) -> bool {
@@ -171,7 +232,7 @@ fn lines_head(tokens: &[crate::syntax::lexer::Token], i: usize) -> bool {
 }
 
 /// Names Rivet itself gives a meaning, besides Roblox's.
-const BUILTINS: &[&str] = &[
+pub const BUILTINS: &[&str] = &[
     "print", "warn", "error", "expect", "assert", "join", "leave", "press", "hold", "release",
     "tilt", "pose", "crash", "spawn", "after", "defer", "test", "bench", "measure", "story",
     "client", "Ok", "Err", "time", "require", "Lifetime", "Moment", "Rich",
@@ -186,6 +247,7 @@ impl Analysis {
             diags: Vec::new(),
             names: Names::default(),
             parsed: false,
+            broken: Vec::new(),
             index: OnceCell::new(),
             by_text: OnceCell::new(),
         }
@@ -824,7 +886,7 @@ impl Analysis {
                     {
                         // A Roblox enum named as a type, `m: Enum.Material`.
                         Some((Kind::Enum, LIBRARY))
-                    } else if !self.parsed {
+                    } else if !self.parsed || self.is_broken(at) {
                         fallback
                             .get(name)
                             .copied()
@@ -922,6 +984,11 @@ impl Analysis {
         }
         out.sort_by_key(|c| c.start);
         out
+    }
+
+    /// Whether a byte is in what was left out so the rest parses.
+    pub fn is_broken(&self, at: u32) -> bool {
+        self.broken.iter().any(|s| s.start <= at && at < s.end)
     }
 
     /// Each name's colour by its text, for `colours`' fallback.
