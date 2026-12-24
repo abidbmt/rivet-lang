@@ -2,7 +2,7 @@ use rivet.act.{RATE}
 use arena.{arena}
 use fighter.{Fighter, ahead_of}
 use map.{CELL, open_between}
-use numbers.{METRE, SEES, SEES_BESIDE, HEARS_RUN, HEARS_WALK, HEARS_CREEP, HEARS_STEEL, FORGETS_AFTER}
+use numbers.{METRE, SEES, SEES_BESIDE, HEARS_RUN, HEARS_WALK, HEARS_CREEP, HEARS_STEEL, FORGETS_AFTER, CROWDED}
 use ways.{walk_between}
 
 -- What an enemy knows of the players: whom it sees by the light they carry, and hears by their steps. Walls
@@ -13,7 +13,13 @@ pub struct Mind {
     of: int? = nil
     last: Vector3 = Vector3.zero
     at: int = -10000
+
+    -- One of a rush knows where the players are, seen or not.
+    hunts: bool = false
 }
+
+-- How many are after each player: a crowd spreads.
+pub let after: [int: int] = [:]
 
 let EYES = Vector3(0, 1.6 * METRE, 0)
 
@@ -28,7 +34,7 @@ fn hears(man: Fighter, player: Fighter, tick: int) -> bool {
     let speed = player.near.velocity.Magnitude / METRE
 
     let strikes = match player.near.doing {
-        Cut(_, _) => true
+        Cut(_) => true
         _ => false
     }
 
@@ -58,9 +64,10 @@ pub fn sense(man: Fighter, mind: Mind, tick: int) -> bool {
         }
 
         -- Whom it is after stays more interesting than one a little nearer.
-        let far = (player.near.at - man.near.at).Magnitude * if player.id == mind.of { 0.7 } else { 1 }
+        let kept = if player.id == mind.of { 0.7 } else { 1 + (after[player.id] ?? 0) * CROWDED }
+        let far = ((player.near.at - man.near.at).Magnitude + 2 * METRE) * kept
 
-        if far < least and (sees(man, player) or hears(man, player, tick)) {
+        if far < least and (mind.hunts or sees(man, player) or hears(man, player, tick)) {
             best = player
             least = far
         }

@@ -1,4 +1,4 @@
-use arena.{heard, screen}
+use arena.{screen, shows}
 use fighter.{Noise, eased}
 use keys.{Keys}
 use map.{struck}
@@ -39,6 +39,7 @@ client fn ask() {
     hands.side = walk.X
     hands.run = Keys.run.GetState()
     hands.guard = Keys.guard.GetState()
+    hands.help = Keys.help.GetState()
     hands.yaw = yaw
 }
 
@@ -74,7 +75,7 @@ pub client fn draw_view(dt: number) {
 client {
     screen.read = |_| ask()
 
-    heard.push(|noise: Noise| {
+    shows.push(|noise: Noise| {
         let me = screen.own()?.id ?? return
 
         match noise {

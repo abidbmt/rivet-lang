@@ -1,0 +1,164 @@
+use rivet.act.{RATE}
+use arena.{arena}
+use blade.{blow_of}
+use fighter.{Fighter, kind_of, start, yaw_to}
+use foes.{head_for}
+use kinds.{kind_named}
+use map.{open_between}
+use numbers.{METRE, FRIEND_READS, FRIEND_RESTS, FRIEND_RESTS_MORE, FRIEND_SEES, KEEPS_BY, RAISE_NEAR}
+
+-- The friends the game plays for whoever is missing. They walk with a player, fight, and raise the fallen.
+
+pub struct Companion {
+    man: Fighter
+
+    -- The step from which they strike again, and how many blows are left in this row.
+    strike: int = 0
+    left: int = 0
+    side: number = 1
+
+    -- The blow they made up their mind about last, and whether they meet it with the shield.
+    read: string = ""
+    meets: bool = false
+}
+
+pub let companions: [Companion] = []
+let luck = Random.new()
+
+pub fn add_companion(home: Vector3) {
+    let man = arena.add()
+    man.near.kind = kind_named("Friend")
+    man.kept().home = home
+    start(man)
+    companions.push(Companion(man: man))
+}
+
+pub fn help_along(tick: int) {
+    for one in companions {
+        want(one, tick)
+    }
+}
+
+-- The nearest somebody of a kind to a place, and how far away they are.
+fn nearest(to: Vector3, fits: fn(Fighter) -> bool) -> (Fighter?, number) {
+    var best: Fighter? = nil
+    var least = math.huge
+
+    for man in arena.at.things() {
+        let far = (man.near.at - to).Magnitude
+
+        if far < least and fits(man) {
+            best = man
+            least = far
+        }
+    }
+
+    (best, least)
+}
+
+fn want(one: Companion, tick: int) {
+    let man = one.man
+    let hands = man.hands
+    let at = man.near.at
+    hands.there = true
+    hands.ahead = 0
+    hands.side = 0
+    hands.run = false
+    hands.guard = false
+    hands.help = false
+
+    if man.near.doing == .Fallen {
+        return
+    }
+
+    let (foe, far) = nearest(at, |other| other.near.side != man.near.side and other.near.doing != .Fallen)
+    let (leader, behind) = nearest(at, |other| other.player != nil and other.near.doing != .Fallen)
+    let (lying, away) = nearest(at, |other| other.near.side == man.near.side and other.near.doing == .Fallen)
+
+    if let lying = lying {
+        if away < 16 * METRE and far > 2.2 * METRE {
+            if away > RAISE_NEAR * 0.7 {
+                head_for(man, lying.near.at, true, tick)
+            }
+
+            hands.help = away < RAISE_NEAR
+            return
+        }
+    }
+
+    if let foe = foe {
+        if far < FRIEND_SEES and (leader == nil or behind < 9 * METRE) and open_between(at + Vector3.yAxis, foe.near.at + Vector3.yAxis) {
+            fight(one, foe, far, tick)
+            return
+        }
+    }
+
+    if let leader = leader {
+        if behind > KEEPS_BY {
+            head_for(man, leader.near.at, behind > KEEPS_BY * 2, tick)
+        }
+    }
+}
+
+fn fight(one: Companion, foe: Fighter, far: number, tick: int) {
+    let man = one.man
+    let hands = man.hands
+    let mine = kind_of(man.near)
+    let theirs = kind_of(foe.near)
+    let reach = mine.arm + mine.blade
+    hands.yaw = yaw_to(foe.near.at - man.near.at)
+
+    -- A sword that comes is met with the shield, more often than not.
+    for other in arena.at.things() {
+        let kind = kind_of(other.near)
+
+        if other.near.side == man.near.side or (other.near.at - man.near.at).Magnitude > kind.arm + kind.blade + 0.6 * METRE {
+            continue
+        }
+
+        let (blow, _) = blow_of(other.near) ?? continue
+        let age = other.near.since.age()
+        let name = "{other.id} {other.near.blows}"
+
+        if age > blow.wind + blow.live {
+            continue
+        }
+
+        if one.read != name {
+            one.read = name
+            one.meets = luck.NextNumber() < FRIEND_READS
+        }
+
+        if one.meets and age > blow.wind - 0.3 {
+            hands.guard = true
+            hands.yaw = yaw_to(other.near.at - man.near.at)
+            one.left = 0
+        }
+    }
+
+    let want = if one.left > 0 { reach * 0.8 } else { theirs.arm + theirs.blade + 0.4 * METRE }
+    hands.ahead = math.clamp((far - want) / METRE * 2, -1, 1)
+    hands.side = one.side * 0.4
+
+    if hands.guard or tick < one.strike {
+        return
+    }
+
+    if one.left == 0 {
+        one.left = luck.NextInteger(1, 3)
+        one.side = -one.side
+    }
+
+    if far < reach + 0.3 * METRE {
+        if foe.near.doing == .Guard {
+            hands.heavy.press()
+            one.left = 1
+        } else {
+            hands.cut.press()
+        }
+
+        one.left -= 1
+
+        one.strike = tick + math.round(RATE * if one.left > 0 { 0.4 } else { luck.NextNumber(FRIEND_RESTS, FRIEND_RESTS + FRIEND_RESTS_MORE) })
+    }
+}

@@ -1,0 +1,57 @@
+use rivet.act.{RATE}
+use arena.{arena}
+use fighter.{Fighter, kind_of}
+use numbers.{METRE, STRAIN_CLOSE, STRAIN_EASES, STRAIN_HARM, STRAIN_STRUCK_AT}
+use turns.{strikers_at}
+
+-- How hard it is for each player now, from 0 to 1. The rush waits for it to fall.
+
+let strains: [int: number] = [:]
+let healths: [int: number] = [:]
+
+pub fn strain_of(man: Fighter) -> number {
+    strains[man.id] ?? 0
+}
+
+-- The most that any of them bears.
+pub fn worst() -> number {
+    var most = 0.0
+
+    for (_, strain) in strains {
+        most = math.max(most, strain)
+    }
+
+    most
+}
+
+pub fn feel() {
+    for man in arena.at.things() {
+        if man.near.side != 1 {
+            continue
+        }
+
+        let harm = math.max((healths[man.id] ?? 0) - man.near.health, 0) / kind_of(man.near).health
+        healths[man.id] = man.near.health
+        var close = 0
+
+        for other in arena.at.things() {
+            if other.near.side != 1 and other.near.doing != .Fallen and (other.near.at - man.near.at).Magnitude < 4 * METRE {
+                close += 1
+            }
+        }
+
+        let more = harm * STRAIN_HARM + (strikers_at(man) * STRAIN_STRUCK_AT + close * STRAIN_CLOSE) / RATE
+        let less = if close == 0 { STRAIN_EASES / RATE } else { 0 }
+        strains[man.id] = math.clamp(strain_of(man) + more - less, 0, 1)
+    }
+}
+
+pub fn relax() {
+    strains.clear()
+    healths.clear()
+}
+
+pub fn unstrained(man: Fighter) {
+    strains.remove(man.id)
+    healths.remove(man.id)
+}

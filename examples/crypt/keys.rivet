@@ -13,4 +13,8 @@ pub client input struct Keys {
 
     @keys(.MouseRightButton, .ButtonL1, touch: "Shield")
     guard: bool
+
+    -- Raises a friend, and opens the chest.
+    @keys(.E, .ButtonX, touch: "Help")
+    help: bool
 }
