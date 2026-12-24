@@ -3,7 +3,7 @@
 --
 -- It is built in metres and asked in studs. `S` is what a box is made of, an enum of the game's.
 
-use rivet.walk.{Cover, Ground}
+use rivet.walk.{Ground, Walls}
 
 let METRE = 1 / 0.28        -- studs
 let CELL = 4 * METRE
@@ -154,7 +154,7 @@ pub struct Hole {
     to: number = 2.1
 }
 
-pub struct Boxes[S]: Ground + Cover {
+pub struct Boxes[S]: Ground + Walls {
     -- What the ground itself is, at a height of 0, and whether a stuff stops a body and a bullet, or only hides.
     ground: S
     stops: fn(S) -> bool

@@ -1,0 +1,46 @@
+-- Put into a copy of a game by tools/places.py: what a new player reads in the first half minute.
+
+client fn words_in(node: Instance, list: [string]) {
+    for child in node.GetChildren() {
+        if let layer = child as? LayerCollector {
+            if not layer.Enabled {
+                continue
+            }
+        }
+
+        if let shape = child as? GuiObject {
+            if not shape.Visible {
+                continue
+            }
+        }
+
+        if let label = child as? TextLabel {
+            if label.Text != "" and label.TextTransparency < 1 {
+                list.push(label.Text)
+            }
+        } else if let button = child as? TextButton {
+            if button.Text != "" and button.TextTransparency < 1 {
+                list.push(button.Text)
+            }
+        }
+
+        words_in(child, list)
+    }
+}
+
+client {
+    let from = os.clock()
+
+    every(1) {
+        if let gui = Players.LocalPlayer?.FindFirstChild("PlayerGui") {
+            let list: [string] = []
+            words_in(gui, list)
+            print("LOOK {math.round(os.clock() - from)} {list.join(" | ")}")
+        }
+    }
+}
+
+test("LOOK: a new player's first half minute") {
+    let _ = await join("Ana")
+    await task.wait(31)
+}

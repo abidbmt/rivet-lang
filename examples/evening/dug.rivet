@@ -1,10 +1,10 @@
+use rivet.walk.{ahead_of}
 use arena.{arena}
 use bags.{dig, digging, ground, laid, rows}
 use evening.{evening, plan, who_is}
 use north.{at_peace}
 use numbers.{METRE, numbers}
 use orders.{send}
-use soldier.{ahead_of}
 use valley.{field, my_field}
 use ways.{ways}
 
@@ -62,7 +62,7 @@ test("whoever steps away has filled nothing") {
     await task.wait(3)
     let man = who_is(ana)!
     expect(dig(evening, man))
-    arena.at.thing(man.id)!.near.at += Vector3(METRE, 0, 0)
+    arena.at.thing(man.id)!.near.body.at += Vector3(METRE, 0, 0)
     await task.wait(1)
     expect(not digging(man) and rows.len() == 0)
 }

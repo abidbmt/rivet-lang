@@ -108,7 +108,7 @@ struct Lamp {
 main.rivet:2:5: error[syntax]: `on` is a word of Rivet's own, so nothing else can be named it
   2 |     on: bool = false
     |     ^^
-   help: choose another name, such as `is_on`
+   help: choose another name, such as `is_on`, or `how_many` for a count
 ```
 
 `on` starts a handler, so a field, a `let` or a function needs another name. The same goes for `type`, `match`, `in`, `use` and the rest of [Rivet's words](reference/README.md).
@@ -1395,6 +1395,24 @@ main.rivet:7:17: error[screen]: this block is made again each time `names` chang
 
 A screen's block follows the values it reads and is made again when they change, long after the function that first made it has returned. So it gives the screen and changes nothing else ([screens](guides/screens.md)).
 
+What a handler in it does comes later, so a row's own button may take the row out of the list:
+
+```rivet
+client var things = ["Ring", "Sword"]
+
+client fn bag() -> Frame {
+    Frame() {
+        for name in things {
+            let button = TextButton(Text: name)
+
+            on button.Activated {
+                things.retain(|thing| thing != name)
+            }
+        }
+    }
+}
+```
+
 A block that reads the clock, or a property that Roblox changes without telling, such as a Part's `Position`, would be made again every frame. Read it in a property, which is set again instead: `Visible: part.Position.Y < 0`.
 
 ## `rich`: rich text's tags, and a `Rich` where a string goes
@@ -1590,6 +1608,7 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | a function's `ScreenGui(Parent: gui)` made as a line of another Instance's block | the block puts it in that Instance, so its own `Parent` is lost | make it on a line of its own, before the block |
 | `buyer.coins -= cost` then `seller.coins += cost`, two players' saves | a server that stops between the two saves loses the coins or doubles them | `Purse.trade(a, b, \|x, y\| { ... })`, which saves both or neither |
 | `Players.CharacterAutoLoads = false` in a game whose server makes the world | Roblox sends a player with no character only what is near the world's middle | the player's `ReplicationFocus`, or scenery each client makes |
+| two actions of one `input struct` with the same key or button | one press does both at once | another key for one, or an `input struct` of its own for each when they are never wanted at once, a driver's and a gunner's |
 | `Moment.now() < (gift ?? Moment.now())` | `Moment.now()` read on both sides: on Roblox the two reads may differ or not | `let now = Moment.now()`, then `now < (gift ?? now)` |
 | `hits[(1, 2)] += 1`; a Vector2, a Color3 or a CFrame as a key; `spots[Spot(x: 1)]`, a struct made there | a map finds a key, and a set a value, only by the very one that was put in, and each of these is a new one: two hits leave two entries of 1 | a `value struct`, found by its values: `hits[Cell(x: 1, y: 2)] += 1` |
 | a sort's function that is one `>=` or `<=` | it puts a tie both ways, so the sort turns tied items around | `>` or `<`, which `rivet fix` writes |

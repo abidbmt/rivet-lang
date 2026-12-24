@@ -1,7 +1,7 @@
 use arena.{heard, screen}
 use numbers.{METRE}
 use places.{place_name}
-use soldier.{eased}
+use rivet.spring.{eased}
 use told.{say, silent}
 
 -- What a player sees and is told when they die: where the shot came from.
@@ -43,7 +43,7 @@ client {
                 }
 
                 death = Death(from: from, at: os.clock())
-                let far = math.round((from - me.near.at).Magnitude / METRE)
+                let far = math.round((from - me.near.body.at).Magnitude / METRE)
 
                 after(0.7) {
                     say("Hit in the {part.called()}, from {place_name(from)}, {far} metres away", 3.4)

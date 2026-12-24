@@ -33,9 +33,9 @@ pub fn add_companion(home: Vector3) {
     companions.push(Companion(man: man))
 }
 
-pub fn help_along(tick: int) {
+pub fn help_along() {
     for one in companions {
-        want(one, tick)
+        want(one)
     }
 }
 
@@ -56,7 +56,7 @@ fn nearest(to: Vector3, fits: fn(Fighter) -> bool) -> (Fighter?, number) {
     (best, least)
 }
 
-fn want(one: Companion, tick: int) {
+fn want(one: Companion) {
     let man = one.man
     let hands = man.hands
     let at = man.near.at
@@ -87,7 +87,7 @@ fn want(one: Companion, tick: int) {
 
     if let foe = foe {
         if far < FRIEND_SEES and (leader == nil or behind < 9 * METRE) and open_between(at + Vector3.yAxis, foe.near.at + Vector3.yAxis) {
-            fight(one, foe, far, tick)
+            fight(one, foe, far)
             return
         }
     }
@@ -99,7 +99,7 @@ fn want(one: Companion, tick: int) {
     }
 }
 
-fn fight(one: Companion, foe: Fighter, far: number, tick: int) {
+fn fight(one: Companion, foe: Fighter, far: number) {
     let man = one.man
     let hands = man.hands
     let mine = kind_of(man.near)
@@ -138,7 +138,7 @@ fn fight(one: Companion, foe: Fighter, far: number, tick: int) {
     let want = if one.left > 0 { reach * 0.8 } else { theirs.arm + theirs.blade + 0.4 * METRE }
     hands.walk = Vector2(one.side * 0.4, math.clamp((far - want) / METRE * 2, -1, 1))
 
-    if hands.guard or tick < one.strike {
+    if hands.guard or arena.at.tick < one.strike {
         return
     }
 
@@ -157,6 +157,6 @@ fn fight(one: Companion, foe: Fighter, far: number, tick: int) {
 
         one.left -= 1
 
-        one.strike = tick + math.round(RATE * if one.left > 0 { 0.4 } else { luck.NextNumber(FRIEND_RESTS, FRIEND_RESTS + FRIEND_RESTS_MORE) })
+        one.strike = arena.at.tick + math.round(RATE * if one.left > 0 { 0.4 } else { luck.NextNumber(FRIEND_RESTS, FRIEND_RESTS + FRIEND_RESTS_MORE) })
     }
 }

@@ -85,9 +85,10 @@ usage:
                                     (ServerScriptService/Modules/Shop); a place file's
                                     world is kept there too
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
-  rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox [--next]] [--verbose]
-             [--ping <ms>] [--loss <%>]
-                                    run the program's tests off Roblox, each on its own,
+  rivet test <project|file.rivet> [-O0|-O1] [--only <words|file.rivet>] [--verbose]
+             [--coverage|--roblox [--next]] [--ping <ms>] [--loss <%>]
+                                    run the program's tests off Roblox, or those with the
+                                    words in their name, or of one file, each on its own,
                                     those that reach Roblox on Rivet's stand-in server;
                                     each player who joins has their client's program run
                                     for them, --ping <ms> away with --loss <%> of what is
@@ -117,7 +118,7 @@ usage:
                                     show the program's stories, or the one named, on Rivet's
                                     stand-in server: each Instance of its screen a line,
                                     with its text, place and size
-  rivet bench <project|file.rivet> [-O0|-O1] [--seconds <n>]
+  rivet bench <project|file.rivet> [-O0|-O1] [--only <words|file.rivet>] [--seconds <n>]
                                     time the program's benches off Roblox, each on Luau's
                                     interpreter and with native code, as a Roblox server
                                     runs @native functions: <n> seconds each way, 1 unless
@@ -143,6 +144,10 @@ usage:
                                     comments; with a name, that one whole: the game's, Roblox's
                                     (`Part`, `Part.Touched`, `math.floor`, `Enum.Material`) or
                                     Rivet's (`list.sort`)
+  rivet uses [<project>] <name>     every place the game uses a name, `spawn_wave` or
+                                    `Unit.health`, one a line; for a case, `Verb.Hold`, also
+                                    each `_` and `else` that takes it without its name; for
+                                    an enum, `Verb`, those that would take a new case
   rivet explain [<code>]            what an error's code means, the code that gives it, and
                                     the fix: `rivet explain no-name`; with none, every code
   rivet lsp                         Rivet's language server, for an editor, on stdin and stdout
@@ -313,6 +318,8 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         ["doc", x] if Path::new(x).join("main.rivet").is_file() => return doc(Path::new(x), None),
         ["doc", name] => return doc(Path::new("."), Some(name)),
         ["doc", dir, name] => return doc(Path::new(dir), Some(name)),
+        ["uses", name] => uses(Path::new("."), name),
+        ["uses", dir, name] => uses(Path::new(dir), name),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
         ["fix", paths @ ..] if !paths.is_empty() => return fix(paths),
         ["profile", path] => return profile(Path::new(path), None, level),
@@ -331,11 +338,24 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             };
             return story(Path::new(path), only, pictures, level);
         }
-        ["bench", path] => return bench(Path::new(path), level, 1.0),
-        ["bench", path, "--seconds", n] => match n.parse::<f64>() {
-            Ok(n) if n > 0.0 && n.is_finite() => return bench(Path::new(path), level, n),
-            _ => Err(USAGE.to_string()),
-        },
+        ["bench", path, rest @ ..] => {
+            let mut seconds = Some(1.0);
+            let mut only = None;
+            let mut known = true;
+            for pair in rest.chunks(2) {
+                match *pair {
+                    ["--seconds", n] => {
+                        seconds = n.parse().ok().filter(|n: &f64| *n > 0.0 && n.is_finite());
+                    }
+                    ["--only", name] => only = Some(name),
+                    _ => known = false,
+                }
+            }
+            match seconds.filter(|_| known) {
+                Some(n) => return bench(Path::new(path), level, n, only),
+                None => Err(USAGE.to_string()),
+            }
+        }
         ["test", rest @ ..] if rest.contains(&"--random") => return random(rest, level),
         ["test", path] => return test(Path::new(path), level, TestRun::default()),
         ["test", rest @ ..] if !rest.is_empty() => {
@@ -365,6 +385,16 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
                             run.network.loss = n;
                         }
                     }
+                    "--only" => match rest.next() {
+                        Some(name) => run.only = Some((*name).to_string()),
+                        None => {
+                            eprintln!(
+                                "--only takes words of a test's name, or a file: \
+                                 `--only \"a cart\"`, `--only battle.rivet`"
+                            );
+                            return ExitCode::FAILURE;
+                        }
+                    },
                     "--coverage" => run.coverage = true,
                     "--roblox" => run.roblox = true,
                     "--next" => run.next = true,
@@ -786,6 +816,45 @@ fn doc(dir: &Path, name: Option<&str>) -> ExitCode {
     }
 }
 
+/// `rivet uses`: every place a game, or each place of one, uses a name.
+fn uses(path: &Path, name: &str) -> Result<(), String> {
+    let one = |path: &Path| -> Result<String, String> {
+        let file = if path.is_dir() {
+            let root = rivet::project::root_of(path)?;
+            rivet::packages::install(&root, &mut log)?;
+            rivet::project::load(path)?
+        } else {
+            read(path)?
+        };
+        let packages = file.api();
+        rivet::deep(|| {
+            rivet::roblox::with(packages.as_deref(), || {
+                rivet::uses::uses(&rivet::editor::analysis::analyze(file, None), name)
+            })
+        })
+    };
+    let Some(places) = rivet::project::places(path)? else {
+        print!("{}", one(path)?);
+        return Ok(());
+    };
+    // A name may be in some of a game's places only.
+    let mut missing = None;
+    let mut found = false;
+    for place in places {
+        match one(&path.join(&place)) {
+            Ok(said) => {
+                println!("{}{place}:\n\n{said}", if found { "\n" } else { "" });
+                found = true;
+            }
+            Err(e) => missing = Some(e),
+        }
+    }
+    match missing {
+        Some(e) if !found => Err(e),
+        _ => Ok(()),
+    }
+}
+
 /// `rivet check`: all that would stop a build, or else the game's warnings, and
 /// a failure on either, for CI.
 fn check(path: &Path, level: Level) -> ExitCode {
@@ -973,8 +1042,10 @@ fn profile(path: &Path, dump: Option<&Path>, level: Level) -> ExitCode {
 
 /// How `rivet test` runs: `--coverage`, `--roblox`, `--next`, `--verbose`,
 /// and the network to each player's side, `--ping` and `--loss`.
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone)]
 struct TestRun {
+    /// The tests to run: those with this in their name, or of this file.
+    only: Option<String>,
     coverage: bool,
     roblox: bool,
     next: bool,
@@ -1003,6 +1074,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                 Some((module, names)) => {
                     rivet::standin::stories(&module, &names, &luau_binary(), false)?
                         .into_iter()
+                        .filter(|s| run.only.as_ref().is_none_or(|o| s.name.contains(o)))
                         .map(|s| rivet::tests::Outcome {
                             name: format!("story \"{}\"", s.name),
                             passed: s.passed,
@@ -1016,9 +1088,17 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                 }
                 None => Vec::new(),
             };
-        let Some(mut plan) =
-            rivet::plan_tests(&f, level, coverage).map_err(|d| rivet::diag::render_all(&d, &f))?
+        let Some(mut plan) = rivet::plan_tests_of(&f, level, coverage, run.only.as_deref())
+            .map_err(|d| rivet::diag::render_all(&d, &f))?
         else {
+            if stories.is_empty()
+                && let Some(only) = &run.only
+            {
+                return Err(format!(
+                    "no test of {} has \"{only}\" in its name, and none is in a file `{only}`",
+                    path.display()
+                ));
+            }
             if stories.is_empty() {
                 return Err(format!(
                     "{} has no tests: write one as `test(\"what it checks\") {{ ... }}`",
@@ -1067,7 +1147,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
         let on = match &plan.roblox {
             Some((module, names)) => {
                 // Each player who joins has the client's program running too.
-                let client = rivet::compile_sides(&f, level)
+                let client = rivet::compile_test_sides(&f, level)
                     .map_err(|d| rivet::diag::render_all(&d, &f))?
                     .client;
                 let sides = rivet::standin::Sides {
@@ -1450,21 +1530,25 @@ fn story(path: &Path, only: Option<&str>, pictures: Option<&Path>, level: Level)
     }
 }
 
-fn bench(path: &Path, level: Level, budget: f64) -> ExitCode {
+fn bench(path: &Path, level: Level, budget: f64, only: Option<&str>) -> ExitCode {
     let file = if path.is_dir() {
         rivet::packages::install(path, &mut log).and_then(|_| rivet::project::load(path))
     } else {
         read(path)
     };
     let out = file.and_then(|f| {
-        let plan = rivet::plan_tests(&f, level, false)
+        let plan = rivet::plan_tests_of(&f, level, false, only)
             .map_err(|d| rivet::diag::render_all(&d, &f))?
             .filter(|p| !p.program.benches.is_empty())
-            .ok_or_else(|| {
-                format!(
+            .ok_or_else(|| match only {
+                Some(only) => format!(
+                    "no bench of {} has \"{only}\" in its name, and none is in a file `{only}`",
+                    path.display()
+                ),
+                None => format!(
                     "{} has no benches: write one as `bench(\"what it times\") {{ ... }}`",
                     path.display()
-                )
+                ),
             })?;
         eprint!("{}", rivet::diag::render_all(&plan.warnings, &f));
         let p = &plan.program;

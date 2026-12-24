@@ -46,6 +46,10 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/language.rivet",
         include_str!("../../framework/language.rivet"),
     ),
+    (
+        "rivet/causes.rivet",
+        include_str!("../../framework/causes.rivet"),
+    ),
     ("rivet/car.rivet", include_str!("../../framework/car.rivet")),
     (
         "rivet/crowd.rivet",
@@ -109,12 +113,32 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/bullet.rivet"),
     ),
     (
+        "rivet/hands.rivet",
+        include_str!("../../framework/hands.rivet"),
+    ),
+    (
         "rivet/rifle.rivet",
         include_str!("../../framework/rifle.rivet"),
     ),
     (
+        "rivet/sheet.rivet",
+        include_str!("../../framework/sheet.rivet"),
+    ),
+    (
         "rivet/walk.rivet",
         include_str!("../../framework/walk.rivet"),
+    ),
+    (
+        "rivet/moves.rivet",
+        include_str!("../../framework/moves.rivet"),
+    ),
+    (
+        "rivet/melee.rivet",
+        include_str!("../../framework/melee.rivet"),
+    ),
+    (
+        "rivet/turns.rivet",
+        include_str!("../../framework/turns.rivet"),
     ),
     (
         "rivet/ways.rivet",

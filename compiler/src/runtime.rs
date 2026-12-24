@@ -231,6 +231,27 @@ pub const NONZERO: &str = r#"local function rivet_nonzero(n: number, op: string,
 	return n
 end"#;
 
+/// `math.lerp` and `vector.lerp`, as Luau's bytecode works them out. Its
+/// native code multiplies and adds in one rounding
+/// (`CodeGen/src/IrTranslateBuiltins.cpp`, Luau 0.751), where bytecode rounds
+/// twice, so a server and a player's screen would differ in the last digit.
+pub const LERPS: &[(&str, &str, &str)] = &[
+    (
+        "math.lerp",
+        "rivet_lerp",
+        r#"local function rivet_lerp(a: number, b: number, t: number): number
+	return if t == 1 then b else a + (b - a) * t
+end"#,
+    ),
+    (
+        "vector.lerp",
+        "rivet_lerp_vector",
+        r#"local function rivet_lerp_vector(a: vector, b: vector, t: number): vector
+	return if t == 1 then b else a + (b - a) * t
+end"#,
+    ),
+];
+
 /// `math.floor`, `ceil` and `round` give an int, so an infinity or NaN
 /// stops where it would become one. The writer tests the value in place and
 /// calls this only to stop.
@@ -4789,6 +4810,33 @@ pub const TESTS: &str = r#"local Vector3 = {
 	new = function(x: number?, y: number?, z: number?): vector
 		return vector.create(x or 0, y or 0, z or 0)
 	end,
+	zero = vector.zero,
+	one = vector.one,
+	xAxis = vector.create(1, 0, 0),
+	yAxis = vector.create(0, 1, 0),
+	zAxis = vector.create(0, 0, 1),
+	-- What `a.Lerp(b, t)`, `a.Min(b)` and `a.Max(b)` are written as here.
+	Lerp = function(a: vector, b: vector, t: number): vector
+		return a + (b - a) * t
+	end,
+	Min = function(a: vector, ...: vector): vector
+		local x, y, z = a.x, a.y, a.z
+		for _, b in { ... } do
+			x = if x < b.x then x else b.x
+			y = if y < b.y then y else b.y
+			z = if z < b.z then z else b.z
+		end
+		return vector.create(x, y, z)
+	end,
+	Max = function(a: vector, ...: vector): vector
+		local x, y, z = a.x, a.y, a.z
+		for _, b in { ... } do
+			x = if x > b.x then x else b.x
+			y = if y > b.y then y else b.y
+			z = if z > b.z then z else b.z
+		end
+		return vector.create(x, y, z)
+	end,
 }
 local function warn(...: any)
 	print("warning:", ...)
@@ -5013,9 +5061,25 @@ local function rivet_line(x: Instance, depth: number)
 		end
 	end
 	print(table.concat(parts, "  "))
-	for _, child in x:GetChildren() do
-		rivet_line(child, depth + 1)
+	-- Of a long run of bare Frames, as a map is drawn with, the first few.
+	local bare = 0
+	local function rest()
+		if bare > 8 then
+			print(`{string.rep("  ", depth + 1)}and {bare - 8} more like it`)
+		end
+		bare = 0
 	end
+	for _, child in x:GetChildren() do
+		if child.ClassName == "Frame" and child.Name == "Frame" and #child:GetChildren() == 0 then
+			bare += 1
+		else
+			rest()
+		end
+		if bare <= 8 then
+			rivet_line(child, depth + 1)
+		end
+	end
+	rest()
 end
 print("--rivet-story--")
 rivet_line(rivet_shown, 0)
@@ -5199,6 +5263,27 @@ setmetatable(rivet_stand, {
 	end,
 })
 local rivet_remotes = {}
+-- A call a remote sent, `to` a player or, `false`, to all. A test reads the
+-- newest to each player (`rivet_play_sent`), so the ones before are let go now
+-- and then, except while a call waits for its answer.
+local function rivet_keep_sent(r, to, values)
+	table.insert(r.sent, { to, values, if RIVET_WEIGH and not to then table.clone(rivet_list) else nil })
+	if #r.sent < r.room or r.asks > 0 or RIVET_WEIGH then
+		return
+	end
+	local kept, seen = {}, {}
+	for i = #r.sent, 1, -1 do
+		local s = r.sent[i]
+		if s[1] == false or not seen[s[1]] then
+			table.insert(kept, 1, s)
+			seen[s[1]] = true
+		end
+		if s[1] == false then
+			break
+		end
+	end
+	r.sent, r.room = kept, math.max(64, #kept * 2)
+end
 -- The test's player, also where the code gave Roblox's own Instance of them.
 local function rivet_whose(p)
 	for _, q in rivet_list do
@@ -5209,7 +5294,7 @@ local function rivet_whose(p)
 	return p
 end
 local function rivet_remote(class)
-	local r = { ClassName = class, Name = class, Parent = nil, handlers = {}, sent = {} }
+	local r = { ClassName = class, Name = class, Parent = nil, handlers = {}, sent = {}, room = 64, asks = 0 }
 	table.insert(rivet_remotes, r)
 	if rivet_sides ~= nil then
 		rivet_sides.remote(r)
@@ -5222,13 +5307,13 @@ local function rivet_remote(class)
 	}
 	function r.FireClient(_, p, ...)
 		p = rivet_whose(p)
-		table.insert(r.sent, { p, table.pack(...) })
+		rivet_keep_sent(r, p, table.pack(...))
 		if rivet_sides ~= nil then
 			rivet_sides.call(r, p, ...)
 		end
 	end
 	function r.FireAllClients(_, ...)
-		table.insert(r.sent, { false, table.pack(...), if RIVET_WEIGH then table.clone(rivet_list) else nil })
+		rivet_keep_sent(r, false, table.pack(...))
 		if rivet_sides ~= nil then
 			rivet_sides.call(r, nil, ...)
 		end
@@ -5515,12 +5600,14 @@ function rivet_play.ask(p, r, reply, name, ...)
 	rivet_asks += 1
 	local n = rivet_asks
 	local from = #reply.sent
+	reply.asks += 1
 	rivet_play.from(p, r, true):FireServer(n, ...)
 	local started = os.clock()
 	while true do
 		for i = from + 1, #reply.sent do
 			local s = reply.sent[i]
 			if s[1] == p and s[2][1] == n then
+				reply.asks -= 1
 				if rivet_sides ~= nil and rivet_sides.back(p) > 0 then
 					task.wait(rivet_sides.back(p))
 				end
@@ -5533,6 +5620,7 @@ function rivet_play.ask(p, r, reply, name, ...)
 			end
 		end
 		if os.clock() - started > 60 then
+			reply.asks -= 1
 			error(`the server did not answer \`{name}\` in 60 s`, 2)
 		end
 		task.wait()
@@ -5907,10 +5995,10 @@ const INPUT_HEARD: &str = r#"@!pose local function rivet_heard(actions: { any })
 @!aim	local rest = { Bool = false, Direction1D = 0, Direction2D = Vector2.zero }
 @aim	local rest = { Bool = false, Aim = false, Direction1D = 0, Direction2D = Vector2.zero }
 @aim
-@aim	-- Where a client says its player aimed: a finite point, and a part or
+@aim	-- Where a client says its player aimed: a point with a length, and a part or
 @aim	-- nothing; the press is dropped otherwise.
 @aim	local function aimed(at, part)
-@aim		if typeof(at) ~= "Vector3" or (at.X + at.Y + at.Z) * 0 ~= 0 then
+@aim		if typeof(at) ~= "Vector3" or vector.dot(at, at) * 0 ~= 0 then
 @aim			return nil
 @aim		elseif part ~= nil and not (typeof(part) == "Instance" and part:IsA("BasePart")) then
 @aim			return nil
@@ -6169,7 +6257,10 @@ const INPUT_HEARD: &str = r#"@!pose local function rivet_heard(actions: { any })
 @pose
 @pose			local x, y, z, a, b, c, d, e, f, g, h, k = v:GetComponents()
 @pose
-@pose			if (x + y + z + a + b + c + d + e + f + g + h + k) * 0 ~= 0 then
+@pose			-- Roblox's vectors are 32 bits: the length of a longer one is infinite.
+@pose			local squares = x * x + y * y + z * z + a * a + b * b + c * c + d * d + e * e + f * f + g * g + h * h + k * k
+@pose
+@pose			if not (squares < 3.4e38) then
 @pose				return
 @pose			end
 @pose		end
