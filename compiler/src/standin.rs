@@ -731,6 +731,7 @@ pub fn compare(roblox: Vec<Outcome>, stand_in: &[Outcome]) -> Vec<Outcome> {
         .map(|mut o| {
             if let Some(s) = stand_in.iter().find(|s| s.name == o.name)
                 && !s.skipped
+                && !o.skipped
                 && s.passed != o.passed
             {
                 o.passed = false;

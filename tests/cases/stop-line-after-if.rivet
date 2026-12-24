@@ -1,0 +1,19 @@
+-- A stop names the line its statement starts on, also when a block inside the
+-- statement was written before the part that stops.
+
+let ups: [int] = [4]
+
+fn five(a: [int], b: [int]) -> int {
+    a.len() + b.len() + 5
+}
+
+test("past the end") {
+    let xs = [1]
+
+    ups[2] = (if xs.len() == 0 {
+        0
+    } else {
+        let more = [xs.len()]
+        five(more, xs)
+    })
+}

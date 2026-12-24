@@ -1,0 +1,119 @@
+use rivet.act.{RATE}
+use engine.{engine}
+use ground.{Valley}
+use touch.{touches, untangle}
+use things.{Car, Hands}
+use vehicle.{Chassis, Vehicle}
+use wheels.{GRAVITY, wheels}
+
+-- One step of a car: the engine, the springs and tyres, the water, and what it runs into. The same on the server and on
+-- every screen, from what `Car` and the driver's hands hold alone.
+
+-- A step is worked out in two halves, or a wheel at speed would jump over the bumps.
+let PARTS = 2
+let DT = 1 / RATE / PARTS
+
+pub fn drive(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands) {
+    for _ in 1..PARTS {
+        part(ground, vehicle, car, hands)
+    }
+}
+
+-- A car that stands on the ground at a place, looking the way `yaw` says, in radians.
+pub fn placed(ground: Valley, vehicle: Vehicle, x: number, z: number, yaw: number) -> Car {
+    let chassis = vehicle.chassis
+    let up = Vector3(ground.earth(x - 2, z) - ground.earth(x + 2, z), 4, ground.earth(x, z - 2) - ground.earth(x, z + 2)).Unit
+    let ahead = Vector3(-math.sin(yaw), 0, -math.cos(yaw))
+    let right = ahead.Cross(up).Unit
+    let on_ground = CFrame.fromMatrix(Vector3(x, ground.earth(x, z), z), right, up)
+    let car = Car(at: on_ground * CFrame(chassis.middle))
+
+    for _ in chassis.wheels {
+        car.bent.push(Vector3.zero)
+    }
+
+    car
+}
+
+-- How far the front wheels turn at most: as far as they go when slow, and at speed what the tyres hold.
+fn most_steer(chassis: Chassis, speed: number, holds: number) -> number {
+    let base = math.abs(chassis.wheels[1].at.Z) * 2
+
+    -- Backwards the axle that steers comes last, and less of it swings the car round.
+    let holds = if speed < 0 { holds * 0.5 } else { holds }
+    math.min(math.rad(chassis.turns), math.atan(base * holds * GRAVITY / math.max(speed * speed, 1)))
+}
+
+fn part(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands) {
+    let chassis = vehicle.chassis
+
+    let look = car.at.LookVector
+    let along = car.speed.Dot(look)
+    let gas = math.clamp(hands.gas, -1, 1)
+    let (most, _, rolls) = ground.cover(car.at.X, car.at.Z).grip()
+    let wish = math.clamp(hands.steer, -1, 1) * most_steer(chassis, along, most)
+    let rate = math.rad(chassis.steered) * DT * if math.abs(wish) < math.abs(car.steer) { 1.6 } else { 1 }
+    car.steer += math.clamp(wish - car.steer, -rate, rate)
+
+    -- The pedal against the way it rolls is the brake, and a car that stands is held.
+    let (push, drags, spins) = engine(chassis, car, gas, along, rolls, DT)
+    let against = gas * along < 0 and math.abs(along) > 0.3
+    let stands = gas == 0 and math.abs(along) < 0.4
+
+    let brakes = if hands.brake or stands or car.change > 0 and math.abs(along) < 0.4 {
+        1
+    } else if against {
+        math.abs(gas)
+    } else {
+        0
+    }
+
+    let holds = brakes * chassis.brakes * chassis.weight * GRAVITY + drags
+    let (force, turn) = wheels(ground, chassis, car, if brakes > 0 { 0 } else { push }, holds, DT)
+    let fast = car.speed.Magnitude
+    let air = car.speed * (-0.6 * chassis.air * fast)
+    let gained = (force + air + water(ground, chassis, car)) / chassis.weight - Vector3(0, GRAVITY, 0)
+
+    -- To gain speed the engine has to spin up too, unless the brakes hold the car against it.
+    let spins = if brakes > 0 { 0 } else { spins }
+    car.speed += (gained - look * (gained.Dot(look) * spins / (chassis.weight + spins))) * DT
+    car.spin += spun(chassis, car, turn) * DT
+
+    let found = touches(ground, vehicle, car)
+
+    if found.len() > 0 {
+        untangle(chassis, car, found)
+    }
+
+    car.rolled += along * DT
+    let turned = car.spin.Magnitude * DT
+    let to = car.at.Position + car.speed * DT
+    let at = if turned > 1e-7 { CFrame.fromAxisAngle(car.spin.Unit, turned) * car.at.Rotation } else { car.at }
+
+    -- Square again, since each turn leaves it a hair skewed.
+    let ahead = at.LookVector.Unit
+    let right = ahead.Cross(at.UpVector).Unit
+    car.at = CFrame.fromMatrix(to, right, right.Cross(ahead))
+}
+
+-- What a turning push does to the spin, in radians a second, each second.
+pub fn spun(chassis: Chassis, car: Car, turn: Vector3) -> Vector3 {
+    let size = chassis.heavy
+    let inside: Vector3 = car.at.VectorToObjectSpace(turn)
+    let light = 12 / chassis.weight
+
+    car.at.VectorToWorldSpace(
+        Vector3(
+            inside.X * light / (size.Y * size.Y + size.Z * size.Z),
+            inside.Y * light / (size.X * size.X + size.Z * size.Z),
+            inside.Z * light / (size.X * size.X + size.Y * size.Y),
+        ),
+    )
+}
+
+-- The ford pushes back against what is under water.
+fn water(ground: Valley, chassis: Chassis, car: Car) -> Vector3 {
+    let at = car.at.Position
+    let deep = math.clamp(ground.deep(at.X, at.Y - chassis.middle.Y), 0, 1.5)
+    if deep > 0 { car.speed * (-0.5 * 1000 * 0.8 * 2.2 * deep * car.speed.Magnitude) } else { Vector3.zero }
+}

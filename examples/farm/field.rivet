@@ -34,14 +34,8 @@ pub struct Box {
     cos: number = 1
     sin: number = 0
     stuff: Stuff = .Stone
-
-    fn top(self) -> number {
-        self.at.Y + self.size.Y / 2
-    }
-
-    fn bottom(self) -> number {
-        self.at.Y - self.size.Y / 2
-    }
+    bottom: number
+    top: number
 
     -- How a circle must move to come free of it, seen from above, or `nil` where they don't touch.
     fn push(self, x: number, z: number, round: number) -> Vector3? {
@@ -88,37 +82,37 @@ pub struct Box {
     }
 }
 
+-- From where to where a line lies between -far and far on one axis, in shares of its way.
+fn between(at: number, by: number, far: number) -> (number, number) {
+    if math.abs(by) < 1e-9 {
+        return if math.abs(at) > far { (1, 0) } else { (0, 1) }
+    }
+
+    let one = (-far - at) / by
+    let other = (far - at) / by
+    if by > 0 { (one, other) } else { (other, one) }
+}
+
 -- Where a line meets a box that lies along the axes round (0, 0, 0): how far along, 0 to 1, and the side it
 -- comes in by, or `nil`.
 pub fn meets(start: Vector3, way: Vector3, half: Vector3) -> (number, Vector3)? {
-    var first = 0.0
-    var last = 1.0
-    var side = Vector3.zero
+    let (in_x, out_x) = between(start.X, way.X, half.X)
+    let (in_y, out_y) = between(start.Y, way.Y, half.Y)
+    let (in_z, out_z) = between(start.Z, way.Z, half.Z)
+    let first = math.max(in_x, in_y, in_z, 0)
 
-    for (at, by, far, axis) in [
-        (start.X, way.X, half.X, Vector3.xAxis),
-        (start.Y, way.Y, half.Y, Vector3.yAxis),
-        (start.Z, way.Z, half.Z, Vector3.zAxis),
-    ] {
-        if math.abs(by) < 1e-9 {
-            if math.abs(at) > far {
-                return nil
-            }
+    if first > math.min(out_x, out_y, out_z, 1) {
+        return nil
+    }
 
-            continue
-        }
-
-        let enters = (-far * math.sign(by) - at) / by
-        last = math.min(last, (far * math.sign(by) - at) / by)
-
-        if enters > first {
-            first = enters
-            side = axis * -math.sign(by)
-        }
-
-        if first > last {
-            return nil
-        }
+    let side = if first == 0 {
+        Vector3.zero
+    } else if first == in_x {
+        Vector3(-math.sign(way.X), 0, 0)
+    } else if first == in_y {
+        Vector3(0, -math.sign(way.Y), 0)
+    } else {
+        Vector3(0, 0, -math.sign(way.Z))
     }
 
     (first, side)
@@ -153,7 +147,9 @@ let NONE: [Box] = []
 pub struct Field {
     boxes: [Box] = []
     cells: [int: [Box]] = [:]
-    leaves: [Box] = []
+
+    -- The same with the leaves among them, for who sees whom.
+    hides: [int: [Box]] = [:]
 
     -- Ways through walls, each a place on one side and one on the other, and from the foot of stairs to their top.
     doors: [(Vector3, Vector3)] = []
@@ -168,19 +164,21 @@ pub struct Field {
             cos: math.cos(math.rad(turn)),
             sin: math.sin(math.rad(turn)),
             stuff: stuff,
+            bottom: y * METRE,
+            top: (y + high) * METRE,
         )
 
         self.boxes.push(made)
 
+        self.place(made, self.hides)
+
         if stuff.stops() {
-            self.place(made)
-        } else {
-            self.leaves.push(made)
+            self.place(made, self.cells)
         }
     }
 
     -- Into every cell it may be touched from.
-    fn place(self, box: Box) {
+    fn place(self, box: Box, cells: [int: [Box]]) {
         let c = math.abs(box.cos)
         let s = math.abs(box.sin)
         let x = (box.size.X * c + box.size.Z * s) / 2 + REACH
@@ -190,10 +188,10 @@ pub struct Field {
             for j in math.floor((box.at.Z - z) / CELL)..math.floor((box.at.Z + z) / CELL) {
                 let cell = i * 1000 + j
 
-                if let list = self.cells[cell] {
+                if let list = cells[cell] {
                     list.push(box)
                 } else {
-                    self.cells[cell] = [box]
+                    cells[cell] = [box]
                 }
             }
         }
@@ -207,7 +205,7 @@ pub struct Field {
     -- Whether anything stands in a round column from `low` to `high`.
     fn blocked(self, at: Vector3, round: number, low: number, high: number) -> bool {
         for box in self.near(at.X, at.Z) {
-            if box.top() > low and box.bottom() < high and box.touches(at.X, at.Z, round) {
+            if box.top > low and box.bottom < high and box.touches(at.X, at.Z, round) {
                 return true
             }
         }
@@ -220,7 +218,7 @@ pub struct Field {
         var best = 0.0
 
         for box in self.near(at.X, at.Z) {
-            let top = box.top()
+            let top = box.top
 
             if top > best and top <= most and box.touches(at.X, at.Z, round) {
                 best = top
@@ -230,47 +228,82 @@ pub struct Field {
         best
     }
 
-    -- The first thing a bullet meets on a straight way, or `nil`.
-    fn struck(self, from: Vector3, to: Vector3) -> Struck? {
+    -- The first box in the cells on a straight way that it meets, how far along and by which side, or `nil`.
+    -- With `any`, one of those it meets, and not always the first.
+    fn first(self, cells: [int: [Box]], from: Vector3, to: Vector3, any: bool) -> (Box, number, Vector3)? {
         let way = to - from
-        var best = 1.0
-        var found: Struck? = nil
+        let low = math.min(from.Y, to.Y)
+        let high = math.max(from.Y, to.Y)
+        var x = math.floor(from.X / CELL)
+        var z = math.floor(from.Z / CELL)
 
-        if from.Y > 0 and to.Y <= 0 {
-            best = from.Y / (from.Y - to.Y)
-            found = Struck(stuff: .Ground, at: from + way * best, side: Vector3.yAxis, share: best)
-        }
+        -- From one edge of the cells to the next, in shares of the way.
+        let each_x = CELL / math.max(math.abs(way.X), 1e-9)
+        let each_z = CELL / math.max(math.abs(way.Z), 1e-9)
+        var edge_x = (if way.X > 0 { x + 1 - from.X / CELL } else { from.X / CELL - x }) * each_x
+        var edge_z = (if way.Z > 0 { z + 1 - from.Z / CELL } else { from.Z / CELL - z }) * each_z
+        var best: (Box, number, Vector3)? = nil
+        var least = 1.0
+        var edge = 0.0
 
-        -- A look into the cells on the way, near enough to one another that none is passed over.
-        let looks = math.ceil(way.Magnitude / REACH)
-        var last = -1
+        while edge < least {
+            for box in cells[x * 1000 + z] ?? NONE {
+                if box.top < low or box.bottom > high {
+                    continue
+                }
 
-        for i in 0..looks {
-            let at = from + way * (i / math.max(looks, 1))
-            let cell = math.floor(at.X / CELL) * 1000 + math.floor(at.Z / CELL)
-
-            if cell == last {
-                continue
-            }
-
-            last = cell
-
-            for box in self.near(at.X, at.Z) {
                 if let (share, side) = meets(box.inward(from - box.at), box.inward(way), box.size / 2) {
-                    if share < best {
-                        best = share
-                        found = Struck(stuff: box.stuff, at: from + way * share, side: box.outward(side), share: share)
+                    if share < least {
+                        best = (box, share, side)
+                        least = share
+
+                        if any {
+                            return best
+                        }
                     }
                 }
             }
+
+            edge = math.min(edge_x, edge_z)
+
+            if edge_x < edge_z {
+                x += math.sign(way.X)
+                edge_x += each_x
+            } else {
+                z += math.sign(way.Z)
+                edge_z += each_z
+            }
         }
 
-        found
+        best
     }
 
-    -- Whether leaves hide one place from another.
-    fn hidden(self, from: Vector3, to: Vector3) -> bool {
-        self.leaves.find(|box| meets(box.inward(from - box.at), box.inward(to - from), box.size / 2) != nil) != nil
+    -- The first thing a bullet meets on a straight way, or `nil`.
+    fn struck(self, from: Vector3, to: Vector3) -> Struck? {
+        let way = to - from
+        let ground = if from.Y > 0 and to.Y <= 0 { from.Y / (from.Y - to.Y) } else { 2 }
+
+        if let (box, share, side) = self.first(self.cells, from, to, false) {
+            if share < ground {
+                return Struck(stuff: box.stuff, at: from + way * share, side: box.outward(side), share: share)
+            }
+        }
+
+        if ground > 1 { nil } else { Struck(stuff: .Ground, at: from + way * ground, side: Vector3.yAxis, share: ground) }
+    }
+
+    -- Whether somebody at one place can see another: neither walls nor leaves between them.
+    fn sees(self, from: Vector3, to: Vector3) -> bool {
+        self.first(self.hides, from, to, true) == nil
+    }
+
+    -- What of somebody can be seen from a place, the chest before the head, or `nil`.
+    fn seen(self, from: Vector3, chest: Vector3, head: Vector3) -> Vector3? {
+        let (box, _, _) = self.first(self.hides, from, chest, true) ?? return chest
+
+        -- What is as high as both of them hides the head too.
+        let hides = box.top > math.max(from.Y, head.Y) and box.bottom < math.min(from.Y, chest.Y)
+        if not hides and self.sees(from, head) { head } else { nil }
     }
 
     -- A wall along X or Z from one point to another, in metres, with its holes left out.

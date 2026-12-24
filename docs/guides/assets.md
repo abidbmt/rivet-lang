@@ -93,7 +93,7 @@ A sound is a `.mp3`, `.ogg`, `.wav` or `.flac` file, up to 7 minutes; an image a
 
 ## Each id, checked on Roblox
 
-An id can be gone from Roblox, or be another kind than its field: an animation's id given to a sound plays nothing, and so does a decal's id given to an image, since a decal holds its image under another id. `rivet test --roblox` asks Roblox about every id the game's asset structs name, `@id`s and the ids in `assets.lock`, on the first test's server, and adds one line to the report:
+An id can be gone from Roblox, or be another kind than its field: an animation's id given to a sound plays nothing, and so does a decal's id given to an image, since a decal holds its image under another id. `rivet test --roblox` asks Roblox about every id the game's asset structs name, `@id`s and the ids in `assets.lock`, on the tests' server, and adds one line to the report:
 
 ```text
 FAIL  4 asset ids, each one Roblox has, of its field's kind, on Roblox

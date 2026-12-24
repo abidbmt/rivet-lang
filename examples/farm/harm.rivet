@@ -11,25 +11,29 @@ use soldier.{Now, Soldier, fallen, go, grip}
 -- has reached cover is safe a fifth of a second later.
 let LATEST = 12
 
-var flying: [Round] = []
+-- By whose they are.
+let flying: [int: [Round]] = [:]
 
 -- Every bullet that struck somebody, for the tests.
 pub var hits: [Hit] = []
 
 pub fn launch(man: Soldier, flight: Flight) {
-    flying.push(Round(of: man.id, number: man.own().shots, flight: flight, came: flight.at))
+    let round = Round(of: man.id, number: man.own().shots, flight: flight, came: flight.at)
+
+    if let mine = flying[man.id] {
+        mine.push(round)
+    } else {
+        flying[man.id] = [round]
+    }
 }
 
 -- A shooter's bullets on by one step, in the shooter's own step: while they fly, the moment they are judged by
 -- goes on as the shooter's screen does.
 pub fn fly_on(man: Soldier, at: Now) {
+    let mine = flying[man.id] ?? return
     let moment = math.max(math.min(at.view, at.tick - 1), at.tick - LATEST)
 
-    flying.retain(|round| {
-        if round.of != man.id {
-            return at.thing(round.of) != nil
-        }
-
+    mine.retain(|round| {
         match flies(field, round, at.all, |other| stood(other, moment), |other| shake(other, at.tick)) ?? return flies_on(round) {
             Man(other, part, _) => hurt(other, part, round, at)
             _ => {}
@@ -37,6 +41,10 @@ pub fn fly_on(man: Soldier, at: Now) {
 
         false
     })
+
+    if mine.len() == 0 {
+        flying.remove(man.id)
+    }
 }
 
 fn hurt(man: Soldier, part: Part, round: Round, at: Now) {

@@ -10452,7 +10452,11 @@ impl Writer<'_> {
             return Val::atom(name.clone());
         }
         let before = self.lines;
+        // A block inside it writes lines of its own; what follows is the
+        // statement's again.
+        let line = self.at;
         let v = self.value_as_it_comes(e);
+        self.at = line;
         if self.lines != before && !self.needs_stmts(e) {
             self.surprises.insert(e);
         }

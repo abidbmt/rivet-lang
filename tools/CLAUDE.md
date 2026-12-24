@@ -15,3 +15,12 @@
 | `roblox-watch.py` | The daily watch's run on today's server: `api.txt` moved to its build, every game's checks there |
 | `platform-age.py` | The log's age, at session start |
 | `cldr.py` | `framework/language.rivet` and `compiler/src/text/cldr.rs`, each language's plurals, numbers, lists and ordinals, from CLDR |
+
+## Sharing Roblox's limits
+
+Every thread's runs share the key's limits, so use the cheapest way to the answer:
+
+- **A game's tests:** `rivet test <game> --roblox` runs them all on one server, one after another. It counts as one run, not one a test, and works for a game of more than 1 MB. The tests take real seconds, so a game with long waits takes minutes.
+- **A place holds five such servers,** for all threads together. A run waits up to 15 minutes for its turn and says so; `RIVET_PATIENCE=60` makes that a minute. Don't start two runs of one game at once.
+- **`roblox-run.py` and `tests/roblox/run.py`** each take one of 5 Luau execution tasks a minute.
+- **A test that passes only after another:** `RIVET_ORDER=1`, `2` or any number shuffles them, and `RIVET_ORDER=alone` gives each a server of its own, which is one start a test: use it for one test's trouble, not for a whole game.

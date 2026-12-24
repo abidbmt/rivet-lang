@@ -52,8 +52,12 @@ pub struct Kind {
     poise: number = 0
     patience: int = 99
 
-    -- Whether its wounds close by themselves.
-    mends: bool = false
+    -- How much of its health comes back in a second once nobody hurts it, and of its shield's strength.
+    mends: number = 0
+    gains: number = 0
+
+    -- A shield raised no longer ago than this parries.
+    parry: number = 0
 
     -- What the enemies of this kind do: how often, of one, they hold their shield up while they wait and choose
     -- the heavy blow, how many light ones they link at most, and how much of a player one of them takes up.
@@ -61,6 +65,9 @@ pub struct Kind {
     heavies: number = 0
     row: int = 1
     weight: int = 1
+
+    -- Whether something falls to each player when it does.
+    gives: bool = false
 
     -- Its letter on the map, where one stands at its post.
     mark: string = ""
@@ -82,7 +89,9 @@ pub let KINDS = [
         arm: 0.5 * METRE,
         blade: 1 * METRE,
         shield: 100,
-        mends: true,
+        mends: 6,
+        gains: 45,
+        parry: 0.2,
         grey: 190,
         heavy: 4,
         blows: [
@@ -124,6 +133,7 @@ pub let KINDS = [
         arm: 0.5 * METRE,
         blade: 1 * METRE,
         shield: 80,
+        gains: 45,
         patience: 2,
         guards: 0.8,
         heavies: 0.3,
@@ -150,6 +160,7 @@ pub let KINDS = [
         poise: 50,
         heavies: 0.5,
         weight: 2,
+        gives: true,
         grey: 80,
         heavy: 2,
         blows: [

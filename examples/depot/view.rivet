@@ -20,8 +20,8 @@ pub client fn look_at(at: Vector3) {
     focus = Vector3(at.X, 0, at.Z)
 }
 
--- Where a point of the screen lies on the ground.
-pub client fn ground_at(at: Vector2) -> Vector3? {
+-- Where a point of the screen lies on the ground, or so high above it.
+pub client fn ground_at(at: Vector2, high: number = 0) -> Vector3? {
     let camera = workspace.CurrentCamera ?? return nil
     let ray = camera.ViewportPointToRay(at.X, at.Y)
 
@@ -29,16 +29,27 @@ pub client fn ground_at(at: Vector2) -> Vector3? {
         return nil
     }
 
-    let point = ray.Origin - ray.Direction * (ray.Origin.Y / ray.Direction.Y)
-    Vector3(point.X, 0, point.Z)
+    let point = ray.Origin - ray.Direction * ((ray.Origin.Y - high) / ray.Direction.Y)
+    Vector3(point.X, high, point.Z)
 }
 
 client fn edge(at: number, size: number) -> number {
     if at < EDGE { -1 } else if at > size - EDGE { 1 } else { 0 }
 }
 
+-- Whether the mouse has been in the window: until then Roblox says it is in the corner.
+client var mouse_is_here = false
+
 client {
+    on UserInputService.WindowFocusReleased {
+        mouse_is_here = false
+    }
+
     on UserInputService.InputChanged |input| {
+        if input.UserInputType == .MouseMovement {
+            mouse_is_here = true
+        }
+
         if input.UserInputType == .MouseWheel {
             height = math.clamp(height * (1 - input.Position.Z * 0.12), LOWEST, HIGHEST)
         }
@@ -51,7 +62,7 @@ client {
         let size = camera.ViewportSize
         var pan = Camera.pan.GetState()
 
-        if UserInputService.PreferredInput == .KeyboardAndMouse and UserInputService.MouseIconEnabled {
+        if mouse_is_here {
             let mouse = UserInputService.GetMouseLocation()
             pan += Vector2(edge(mouse.X, size.X), -edge(mouse.Y, size.Y))
         }

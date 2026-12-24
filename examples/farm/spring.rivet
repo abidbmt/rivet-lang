@@ -11,6 +11,11 @@ pub fn settled(spring: Spring, answer: number, damping: number, to: Vector3, dt:
     let off = spring.at - to
     let speed = spring.speed
 
+    -- At rest.
+    if off.Magnitude < 1e-5 and speed.Magnitude < 1e-5 {
+        return Spring(at: to)
+    }
+
     if damping < 0.9999 {
         let swing = answer * math.sqrt(1 - damping * damping)
         let pull = damping * answer

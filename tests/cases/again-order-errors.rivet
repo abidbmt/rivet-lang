@@ -1,0 +1,124 @@
+-- What depends on the order a map or a set comes in, which is another on each side.
+struct Foe {
+    hp: int = 100
+    level: int = 1
+    speed: number = 1
+}
+
+struct Car {
+    id: int
+    hp: int = 100
+    last: int = 0
+    name: string = ""
+    foes: [int: Foe] = [:]
+    keys: Set[int] = Set([])
+    order: [int] = []
+}
+
+struct Run {
+    @once
+    server: bool
+
+    tick: int = 0
+}
+
+struct Drive {
+    @again
+    step: fn(Car, Run)
+}
+
+fn share(car: Car) {
+    -- Who comes first takes most of it.
+    var left = 40
+
+    for (_, foe) in car.foes {
+        let hit = math.min(left, foe.level * 10)
+        foe.hp -= hit
+        left -= hit
+    }
+}
+
+fn keep(car: Car) {
+    -- The last one stays.
+    for (id, _) in car.foes {
+        car.last = id
+    }
+
+    -- A list keeps the order it was filled in.
+    for id in car.keys {
+        car.order.push(id)
+    }
+
+    for id in car.keys {
+        car.name += "{id}"
+    }
+}
+
+fn stop(car: Car) {
+    -- The first one it comes to.
+    for (_, foe) in car.foes {
+        if foe.level > 3 {
+            foe.hp -= 5
+            break
+        }
+    }
+
+    car.last = first(car)
+}
+
+fn first(car: Car) -> int {
+    for id in car.keys {
+        if id > 3 {
+            return id
+        }
+    }
+
+    0
+}
+
+fn chance(car: Car, run: Run) {
+    let random = Random(run.tick)
+
+    for (_, foe) in car.foes {
+        foe.speed = random.NextNumber()
+    }
+}
+
+fn weakest(car: Car) {
+    var least = 1000
+
+    -- Two often have as much health.
+    for (id, foe) in car.foes {
+        if foe.hp < least {
+            least = foe.hp
+            car.last = id
+        }
+    }
+}
+
+fn note(car: Car, id: int) {
+    car.last = id
+}
+
+fn far(car: Car) {
+    for id in car.keys {
+        note(car, id)
+    }
+
+    for (_, foe) in car.foes {
+        if foe.hp < 0 {
+            car.name = "down"
+        } else {
+            car.name = "up"
+        }
+    }
+}
+
+let _ = Drive(step: |car, run| {
+    share(car)
+    keep(car)
+    stop(car)
+    chance(car, run)
+    weakest(car)
+    far(car)
+})
