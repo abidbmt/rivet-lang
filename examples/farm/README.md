@@ -14,6 +14,7 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [body.rivet](body.rivet) | How a soldier stood at one moment, for the picture and for a bullet |
 | [shapes.rivet](shapes.rivet) | What a bullet meets of them |
 | [harm.rivet](harm.rivet) | What a hit does, and a bullet that passes |
+| [known.rivet](known.rivet) | Whom a player's machine is told of: enemies they see, hear, or may see in a moment |
 | [bots.rivet](bots.rivet) | The bots: what they see and hear, what they plan, what their hands do |
 | [ways.rivet](ways.rivet) | Where a bot can stand, walk, climb and hide, worked out from the field |
 | [sides.rivet](sides.rivet) | Who stands on which side |
