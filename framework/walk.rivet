@@ -1,0 +1,448 @@
+-- How a person walks, runs, crouches, leans, climbs and falls: one step of it, the same on every side of a
+-- `rivet.act` game. How to use it: docs/guides/soldier.md.
+--
+-- A `Walker` is what is told of a body. A game holds one in its own struct, beside its own states, and calls
+-- `walk` in those in which the legs are the player's. How it feels is all in `Walking`, which the game keeps.
+
+use rivet.act.{Press, RATE, Since}
+
+let DT = 1 / RATE
+let FALL = 9.81
+let SINKS = 0.3             -- studs that a body on the ground sinks in a step, at most
+let TWICE = 2               -- times it is moved out of what is in its way, since a corner has two walls
+
+-- What there is to walk on and into. `rivet.boxes` is one.
+pub trait Ground {
+    -- Whether anything stands in a round column from `low` to `high`.
+    fn blocked(self, at: Vector3, round: number, low: number, high: number) -> bool
+
+    -- The highest thing to stand on that isn't above `most`.
+    fn floor(self, at: Vector3, round: number, most: number) -> number
+
+    -- Where a round column from `low` to `high` comes free of what is in its way, and the speed it keeps.
+    fn freed(self, at: Vector3, velocity: Vector3, round: number, low: number, high: number) -> (Vector3, Vector3)
+}
+
+-- What a gun knocks against. `rivet.boxes` is one.
+pub trait Cover {
+    -- How much of a straight way is free of what stops a bullet, the ground left out: 1 for all of it.
+    fn free(self, from: Vector3, to: Vector3) -> number
+}
+
+-- Every number that tunes a walk. Lengths are metres, times seconds, turns degrees.
+pub struct Walking {
+    -- How many of the game's units a metre is. Roblox's stud is 0.28 metres.
+    metre: number = 1 / 0.28
+
+    walk_speed: number = 2.8
+    run_speed: number = 5.4
+    crouch_speed: number = 1.4
+    aim_speed: number = 1.7
+
+    -- Backwards and sideways, against forwards.
+    back_share: number = 0.75
+    side_share: number = 0.85
+
+    full_speed_in: number = 0.28
+    full_run_in: number = 0.7
+    stop_in: number = 0.2
+
+    crouch_in: number = 0.35
+    lean_in: number = 0.22
+    lean_far: number = 0.38
+    lean_tilt: number = 11
+
+    -- The highest step taken without climbing, and how fast the body rises and sinks on stairs.
+    step_high: number = 0.35
+    stairs_speed: number = 3.2
+
+    climb_low: number = 0.45
+    climb_high: number = 1.35
+    climb_up_in: number = 0.65
+    climb_over_in: number = 0.5
+
+    -- Seen from above the body is a circle this wide from its middle, and its feet are half that.
+    round: number = 0.27
+    high: number = 1.78
+    eye_high: number = 1.62
+    crouch_down: number = 0.7
+
+    -- Running until spent, and standing until rested. Spent, the run is slower by this share.
+    tired_in: number = 30
+    rested_in: number = 25
+    tired_slow: number = 0.3
+
+    -- Metres of ground for two steps: these, and so many more for each metre a second. No walk is slower than
+    -- `pace_from`, and a crouched one is shorter by a share.
+    pace_least: number = 0.75
+    pace_more: number = 0.5
+    pace_from: number = 0.6
+    pace_crouched: number = 0.2
+
+    -- At a speed in metres a second.
+    fn pace(self, speed: number, crouch: number) -> number {
+        (self.pace_least + self.pace_more * math.max(speed, self.pace_from)) * (1 - self.pace_crouched * crouch)
+    }
+
+    -- How tired somebody is a step later, 0 rested to 1 spent, who works hard or rests.
+    fn tired(self, was: number, hard: bool) -> number {
+        if hard { math.min(was + DT / self.tired_in, 1) } else { math.max(was - DT / self.rested_in, 0) }
+    }
+}
+
+-- What the state somebody is in leaves their hands.
+pub enum May {
+    All
+
+    -- The gun hangs low, and only its magazine can be changed: with somebody on their shoulders.
+    Carry
+    Nothing
+}
+
+-- What holds a body back in this step, which its game says: how tired it is, 0 rested to 1 spent, and what its hands
+-- may. With `limp` it neither runs nor climbs, and goes no faster than so many metres a second.
+pub struct Limits {
+    tired: number = 0
+    limp: number? = nil
+    may: May = .All
+}
+
+-- What the hands ask of the legs. Without `there` nothing came, and the body looks where it looked.
+pub struct WalkHands {
+    there: bool = false
+
+    -- Up is ahead, and right to the right: as the keys and the stick give it.
+    walk: Vector2 = Vector2.zero
+    yaw: number = 0
+    pitch: number = 0
+    lean: number = 0
+    run: bool = false
+    crouch: bool = false
+    aim: bool = false
+    climb: Press = Press()
+}
+
+-- On the way over something: from where, onto its edge, and to where.
+pub struct Climb {
+    from: Vector3
+    over: Vector3
+    to: Vector3
+    since: Since = Since()
+}
+
+-- What everybody is told of a body. `at` is where the feet are; yaw and pitch are radians.
+pub struct Walker {
+    @sent(nearest: 1 / 256)
+    at: Vector3 = Vector3(0, 0, 0)
+
+    @sent(nearest: 1 / 32)
+    velocity: Vector3 = Vector3(0, 0, 0)
+
+    @sent(nearest: 1 / 2600)
+    yaw: number = 0
+
+    @sent(nearest: 1 / 2600)
+    pitch: number = 0
+
+    -- 0 standing to 1 down, and -1 left to 1 right.
+    @sent(nearest: 0.01)
+    crouch: number = 0
+
+    @sent(nearest: 0.01)
+    lean: number = 0
+
+    -- The strides made so far, two steps each: the feet and the hands go by it.
+    @sent(nearest: 1 / 64)
+    stride: number = 0
+
+    climb: Climb? = nil
+
+    -- Where the hands look, if anything came of them.
+    fn look(self, hands: WalkHands) {
+        if hands.there {
+            self.yaw = hands.yaw
+        }
+    }
+
+    -- Whether the hands ask for a run and the body can.
+    fn runs(self, hands: WalkHands, limits: Limits) -> bool {
+        limits.limp == nil and hands.run and hands.walk.Y > 0.5 and not hands.aim and not hands.crouch and self.crouch < 0.5
+    }
+
+    -- Where the feet are: on the way over while they climb.
+    fn feet(self, how: Walking) -> Vector3 {
+        let climb = self.climb ?? return self.at
+        let age = climb.since.age()
+
+        if age < how.climb_up_in {
+            let t = age / how.climb_up_in
+            let flat = climb.from.Lerp(climb.over, eased(t * t))
+            Vector3(flat.X, math.lerp(climb.from.Y, climb.over.Y, eased(t)), flat.Z)
+        } else {
+            let t = math.min((age - how.climb_up_in) / how.climb_over_in, 1)
+            let flat = climb.over.Lerp(climb.to, t * (1.6 - 0.6 * t))
+            Vector3(flat.X, math.lerp(climb.over.Y, climb.to.Y, t * t), flat.Z)
+        }
+    }
+
+    -- The eye of somebody whose feet are at `feet`, and who leans by `lean`.
+    fn eye(self, feet: Vector3, lean: number, how: Walking) -> Vector3 {
+        let high = how.eye_high - how.crouch_down * eased(self.crouch) - 0.07 * lean * lean
+        feet + Vector3(0, high * how.metre, 0) + right_of(self.yaw) * (lean * how.lean_far * how.metre)
+    }
+
+    -- Units a second over the ground, up and down left out.
+    fn flat_speed(self) -> number {
+        Vector3(self.velocity.X, 0, self.velocity.Z).Magnitude
+    }
+
+    -- Whether two sides have the same body, near enough that nobody sees one put right.
+    fn same(self, other: Walker) -> bool {
+        (self.at - other.at).Magnitude < 0.03
+            and (self.velocity - other.velocity).Magnitude < 0.3
+            and math.abs(self.crouch - other.crouch) < 0.02
+            and math.abs(self.lean - other.lean) < 0.02
+            and (self.climb == nil) == (other.climb == nil)
+            and ((self.climb?.to ?? Vector3.zero) - (other.climb?.to ?? Vector3.zero)).Magnitude < 0.03
+    }
+}
+
+-- One step. Whether a climb began.
+pub fn walk[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, limits: Limits) -> bool {
+    body.look(hands)
+
+    if let climb = body.climb {
+        body.crouch = toward(body.crouch, 0.8, DT / how.crouch_in)
+        body.lean = toward(body.lean, 0, DT / how.lean_in)
+
+        if climb.since.age() >= how.climb_up_in + how.climb_over_in {
+            body.at = climb.to
+            body.velocity = ahead_of(body.yaw) * (how.walk_speed * how.metre / 2)
+            body.climb = nil
+        }
+
+        return false
+    }
+
+    if hands.climb.take() and limits.limp == nil {
+        if let climb = climb_from(body, ground, how) {
+            body.velocity = Vector3(0, 0, 0)
+            body.climb = climb
+            return true
+        }
+    }
+
+    stand(body, ground, hands, how, limits, DT)
+    move(body, ground, hands, how, limits, DT)
+    false
+}
+
+-- One step of a body whose legs do nothing: it lies, off any climb, and sinks to what is under it.
+pub fn lie[G: Ground](body: Walker, ground: G) {
+    body.climb = nil
+    body.velocity = Vector3.zero
+    body.at -= Vector3(0, math.min(body.at.Y - ground.floor(body.at, 0.1, body.at.Y + 0.1), SINKS), 0)
+}
+
+-- Down, up and to the sides, for `dt` seconds.
+pub fn stand[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, limits: Limits, dt: number) {
+    let metre = how.metre
+    let low = body.at.Y + how.step_high * metre
+    let up = body.at.Y + how.high * metre
+
+    -- Nobody rises into a ceiling.
+    let down = hands.crouch or body.crouch > 0.3 and ground.blocked(body.at, how.round * metre * 0.8, low, up)
+    body.crouch = toward(body.crouch, if down { 1 } else { 0 }, dt / how.crouch_in)
+
+    -- The head goes out only as far as nothing is in its way.
+    var lean = if body.runs(hands, limits) { 0.0 } else { math.clamp(hands.lean, -1, 1) }
+    let eye = body.eye(body.at, 0, how)
+
+    while math.abs(lean) > 0.1 and ground.blocked(eye + right_of(body.yaw) * (lean * how.lean_far * metre), 0.16 * metre, eye.Y - 0.1 * metre, eye.Y + 0.1 * metre) {
+        lean *= 0.7
+    }
+
+    body.lean = toward(body.lean, if math.abs(lean) > 0.1 { lean } else { 0 }, dt / how.lean_in)
+}
+
+-- Over the ground, for `dt` seconds.
+pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, limits: Limits, dt: number) {
+    let metre = how.metre
+
+    -- What the hands ask for, and how fast this body gives it.
+    let ahead = math.clamp(hands.walk.Y, -1, 1)
+    let side = math.clamp(hands.walk.X, -1, 1)
+    let share = if ahead < 0 { how.back_share } else { 1 }
+    var wish = ahead_of(body.yaw) * (ahead * share) + right_of(body.yaw) * (side * how.side_share)
+
+    if wish.Magnitude > 1 {
+        wish = wish.Unit
+    }
+
+    let running = body.runs(hands, limits)
+
+    let speed = if running {
+        how.run_speed * (1 - how.tired_slow * limits.tired)
+    } else {
+        math.lerp(if hands.aim { how.aim_speed } else { how.walk_speed }, how.crouch_speed, body.crouch)
+    }
+
+    wish *= math.min(speed, limits.limp ?? speed) * metre
+
+    var velocity = Vector3(body.velocity.X, 0, body.velocity.Z)
+    var fall = body.velocity.Y
+    let gains = wish.Magnitude > 0 and wish.Dot(velocity) >= velocity.Magnitude * velocity.Magnitude * 0.7
+
+    let change = if gains and running {
+        how.run_speed / how.full_run_in
+    } else if gains {
+        how.walk_speed / how.full_speed_in
+    } else {
+        how.walk_speed / how.stop_in
+    }
+
+    let off = wish - velocity
+    let most = change * metre * dt
+    velocity = if off.Magnitude <= most { wish } else { velocity + off.Unit * most }
+
+    var at = body.at + velocity * dt
+    let low = body.at.Y + how.step_high * metre
+    let up = body.at.Y + math.lerp(how.high, how.high - how.crouch_down, body.crouch) * metre
+
+    for _ in 1..TWICE {
+        let (free, keeps) = ground.freed(at, velocity, how.round * metre, low, up)
+        at = free
+        velocity = keeps
+    }
+
+    -- Up and down stairs the feet keep to a pace of their own; past an edge the body falls.
+    let floor = ground.floor(at, how.round * metre * 0.5, low)
+    let most_up = how.stairs_speed * metre * dt
+    var y = body.at.Y
+
+    if fall == 0 and y - floor <= how.step_high * metre {
+        y = toward(y, floor, most_up)
+    } else {
+        fall -= FALL * metre * dt
+        y += fall * dt
+
+        if y <= floor {
+            y = floor
+            fall = 0
+        }
+    }
+
+    let gone = Vector3(at.X - body.at.X, 0, at.Z - body.at.Z).Magnitude / metre
+    body.stride += gone / how.pace(velocity.Magnitude / metre, body.crouch)
+    body.at = Vector3(at.X, y, at.Z)
+    body.velocity = Vector3(velocity.X, fall, velocity.Z)
+}
+
+-- The climb from here: onto the edge ahead, and down behind it, or up on top where it is wide. `nil` where there
+-- is nothing to climb.
+pub fn climb_from[G: Ground](body: Walker, ground: G, how: Walking) -> Climb? {
+    let metre = how.metre
+    let feet = body.at.Y
+    let ahead = ahead_of(body.yaw)
+    let round = how.round * metre
+    let room = 1.05 * metre
+    var far = 0.0
+    var edge = feet
+
+    -- The first thing in reach that is high enough.
+    while far <= 1 * metre and edge < feet + how.climb_low * metre {
+        far += 0.1 * metre
+        edge = ground.floor(body.at + ahead * far, 0.05 * metre, feet + how.climb_high * metre)
+    }
+
+    if edge < feet + how.climb_low * metre {
+        return nil
+    }
+
+    let over = body.at + ahead * (far + 0.1 * metre)
+
+    if ground.blocked(over, round * 0.8, edge + 0.05 * metre, edge + room) {
+        return nil
+    }
+
+    let onto = Vector3(over.X, edge, over.Z)
+
+    for tenth in 2..15 {
+        let past = body.at + ahead * (far + tenth * 0.1 * metre)
+
+        if ground.blocked(past, round * 0.8, edge + 0.05 * metre, edge + room) {
+            break
+        }
+
+        if not ground.blocked(past, round, edge - 0.25 * metre, edge) {
+            -- A little further, where there is room, so that the hips clear the edge too.
+            let clear = past + ahead * (0.45 * metre)
+            let past = if ground.blocked(clear, round, edge - 0.25 * metre, edge + room) { past } else { clear }
+            let floor = ground.floor(past, round, edge - 0.25 * metre)
+            return Climb(from: body.at, over: onto, to: Vector3(past.X, math.max(floor, edge - 1.4 * metre), past.Z))
+        }
+    }
+
+    let top = body.at + ahead * (far + 0.45 * metre)
+    Climb(from: body.at, over: onto, to: Vector3(top.X, edge, top.Z))
+}
+
+-- How a player's own view takes it when the server puts them right: it goes there little by little, and at once where
+-- they are put somewhere else altogether. One for each player's screen.
+pub struct Settle {
+    off: Vector3 = Vector3.zero
+
+    -- For `screen.moved`. How far it was, in metres, or `nil` for somewhere else altogether.
+    fn moved(self, was: Walker, body: Walker, how: Walking) -> number? {
+        let off = was.feet(how) - body.feet(how)
+
+        if off.Magnitude > 2 * how.metre {
+            self.off = Vector3.zero
+            return nil
+        }
+
+        self.off += off
+        off.Magnitude / how.metre
+    }
+
+    -- Where a body is drawn in this frame, for `own_eye`.
+    fn place(self, body: Walker, dt: number) -> Vector3 {
+        self.off *= math.exp(-12 * dt)
+        body.at + self.off
+    }
+}
+
+-- How a round column from `low` to `high` must move, level, to come free of a box that may be tilted and on the move:
+-- a vehicle's hull, a lift, a gate. For a `Ground` that isn't all `rivet.boxes`. With `aside` only by its left or
+-- right, so that what drives at somebody doesn't push them along in front.
+pub fn out_of(box: CFrame, size: Vector3, at: Vector3, round: number, low: number, high: number, aside: bool = false) -> Vector3 {
+    let there: Vector3 = box.PointToObjectSpace(Vector3(at.X, low, at.Z))
+    let x = size.X / 2 + round - math.abs(there.X)
+    let z = size.Z / 2 + round - math.abs(there.Z)
+
+    if x <= 0 or z <= 0 or there.Y > size.Y / 2 or there.Y + high - low < -size.Y / 2 {
+        return Vector3.zero
+    }
+
+    let way = if x < z or aside { Vector3(x * math.sign(there.X), 0, 0) } else { Vector3(0, 0, z * math.sign(there.Z)) }
+    box.VectorToWorldSpace(way) * Vector3(1, 0, 1)
+}
+
+pub fn ahead_of(yaw: number) -> Vector3 {
+    Vector3(-math.sin(yaw), 0, -math.cos(yaw))
+}
+
+pub fn right_of(yaw: number) -> Vector3 {
+    Vector3(math.cos(yaw), 0, -math.sin(yaw))
+}
+
+-- `t` from 0 to 1, starting and ending slowly.
+pub fn eased(t: number) -> number {
+    let t = math.clamp(t, 0, 1)
+    t * t * (3 - 2 * t)
+}
+
+-- `from` moved towards `to`, by no more than `by`.
+pub fn toward(from: number, to: number, by: number) -> number {
+    from + math.clamp(to - from, -by, by)
+}

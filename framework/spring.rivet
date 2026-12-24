@@ -1,0 +1,40 @@
+-- A damped spring, solved exactly, so that its motion doesn't depend on how often it is asked.
+
+pub struct Spring {
+    at: Vector3 = Vector3.zero
+    speed: Vector3 = Vector3.zero
+}
+
+-- The spring `dt` seconds on. `answer` is how fast it answers, in radians a second; `damping` is 1 for no
+-- swing past `to`, and less for some.
+pub fn settled(spring: Spring, answer: number, damping: number, to: Vector3, dt: number) -> Spring {
+    let off = spring.at - to
+    let speed = spring.speed
+
+    -- At rest.
+    if off.Magnitude < 1e-5 and speed.Magnitude < 1e-5 {
+        return Spring(at: to)
+    }
+
+    if damping < 0.9999 {
+        let swing = answer * math.sqrt(1 - damping * damping)
+        let pull = damping * answer
+        let decay = math.exp(-pull * dt)
+        let c = math.cos(swing * dt)
+        let s = math.sin(swing * dt)
+        let side = (speed + off * pull) / swing
+
+        Spring(
+            at: to + (off * c + side * s) * decay,
+            speed: (side * swing - off * pull) * (c * decay) - (off * swing + side * pull) * (s * decay),
+        )
+    } else {
+        let decay = math.exp(-answer * dt)
+        let side = speed + off * answer
+
+        Spring(
+            at: to + (off + side * dt) * decay,
+            speed: (side - (off + side * dt) * answer) * decay,
+        )
+    }
+}

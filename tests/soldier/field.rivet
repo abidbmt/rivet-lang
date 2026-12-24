@@ -1,0 +1,38 @@
+use rivet.boxes.{Boxes}
+
+-- What the field is made of. In metres: what is built here is what players walk on, and what stops a bullet.
+
+pub enum Stuff {
+    Grass
+    Wall
+    Leaves
+
+    fn color(self) -> Color3 {
+        match self {
+            Grass => Color3.fromRGB(104, 122, 82)
+            Wall => Color3.fromRGB(168, 160, 146)
+            Leaves => Color3.fromRGB(74, 96, 58)
+        }
+    }
+}
+
+pub let METRE = 1 / 0.28        -- studs
+
+pub let field: Boxes[Stuff] = Boxes(ground: .Grass, stops: |stuff| stuff != .Leaves)
+
+-- By its middle, the ground under it, and its size: a wall to lean on, one to climb over, and a bush.
+field.box(6, 0, -12, wide: 4, high: 2.4, deep: 0.3, stuff: .Wall)
+field.box(-5, 0, -10, wide: 6, high: 0.9, deep: 0.4, stuff: .Wall)
+field.box(0, 0, -20, wide: 3, high: 1.5, deep: 2, stuff: .Leaves)
+
+client fn part(at: CFrame, size: Vector3, stuff: Stuff) {
+    Part(Anchored: true, CFrame: at, Size: size, Color: stuff.color(), Parent: workspace)
+}
+
+client {
+    part(CFrame(0, -0.5, 0), Vector3(600, 1, 600), .Grass)
+
+    for box in field.boxes {
+        part(CFrame(box.at) * CFrame.Angles(0, box.turn, 0), box.size, box.stuff)
+    }
+}

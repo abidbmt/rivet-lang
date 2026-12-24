@@ -1,0 +1,27 @@
+use rivet.bullet.{Limb, flies}
+use field.{field}
+use soldier.{Now, Place, Soldier, limbs}
+
+-- Their bullets on by one step, on the server. Each is judged by what its shooter's screen showed.
+pub fn fly(man: Soldier, at: Now) {
+    man.kept().flying.retain(|round| {
+        let feet = |other: Soldier| other.near.body.at
+
+        let boxes = |other: Soldier| -> [Limb[Place]]? {
+            let seen = at.near(other)
+            if seen.doing == .Up { limbs(seen) } else { nil }
+        }
+
+        -- Until it meets something, it stays in the list for a second and a half.
+        match flies(round, field, at.things(), feet, boxes) ?? return round.flies_on() {
+            Body(other, _, there) => {
+                other.near.doing = .Fallen
+                other.near.since.start()
+                at.tell(.Struck(there))
+            }
+            Wall(struck) => at.tell(.Struck(struck.at))
+        }
+
+        false
+    })
+}
