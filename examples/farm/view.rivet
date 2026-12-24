@@ -86,7 +86,7 @@ pub client fn looking() -> CFrame {
 pub client fn draw(dt: number) {
     let man = screen.now(screen.own() ?? return)
 
-    if man.id != mine or down and not fallen(man.near) {
+    if man.id != mine or (down and not fallen(man.near)) {
         mine = man.id
         alive_again()
         gaze.yaw = facing(man.near.side)
