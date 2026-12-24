@@ -1,7 +1,7 @@
 use rivet.act.{RATE}
 use engine.{engine}
 use ground.{Valley}
-use touch.{touches, untangle}
+use touch.{Other, touches, untangle}
 use things.{Car, Hands}
 use vehicle.{Chassis, Vehicle}
 use wheels.{GRAVITY, wheels}
@@ -13,10 +13,38 @@ use wheels.{GRAVITY, wheels}
 let PARTS = 2
 let DT = 1 / RATE / PARTS
 
-pub fn drive(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands) {
-    for _ in 1..PARTS {
-        part(ground, vehicle, car, hands)
+pub fn drive(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands, others: [Other] = []) {
+    if rests(car, hands, others) {
+        return
     }
+
+    for _ in 1..PARTS {
+        part(ground, vehicle, car, hands, others)
+    }
+}
+
+-- A car that has stood still for a moment stays so until something moves it: nothing of it is worked out, or sent.
+fn rests(car: Car, hands: Hands, others: [Other]) -> bool {
+    let moves = car.speed.Magnitude > 0.02 or car.spin.Magnitude > 0.02 or hands.gas != 0 or math.abs(car.steer) > 0.001 or hands.steer != 0
+    let pushed = others.find(|other| other.speed.Magnitude > 0.1) != nil
+
+    if moves or pushed {
+        car.still = 0
+        return false
+    }
+
+    if car.still == RATE {
+        return true
+    }
+
+    car.still += 1
+
+    if car.still == RATE {
+        car.speed = Vector3.zero
+        car.spin = Vector3.zero
+    }
+
+    false
 }
 
 -- A car that stands on the ground at a place, looking the way `yaw` says, in radians.
@@ -44,7 +72,7 @@ fn most_steer(chassis: Chassis, speed: number, holds: number) -> number {
     math.min(math.rad(chassis.turns), math.atan(base * holds * GRAVITY / math.max(speed * speed, 1)))
 }
 
-fn part(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands) {
+fn part(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands, others: [Other]) {
     let chassis = vehicle.chassis
 
     let look = car.at.LookVector
@@ -79,7 +107,7 @@ fn part(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands) {
     car.speed += (gained - look * (gained.Dot(look) * spins / (chassis.weight + spins))) * DT
     car.spin += spun(chassis, car, turn) * DT
 
-    let found = touches(ground, vehicle, car)
+    let found = touches(ground, vehicle, car, others)
 
     if found.len() > 0 {
         untangle(chassis, car, found)

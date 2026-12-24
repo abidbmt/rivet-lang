@@ -1,28 +1,35 @@
 # The road
 
-The third slice of the plan (step 6): an armoured car on a rutted road, in grey boxes until it is good to crew. Built in parts, each played before the next. Built so far: one drives.
+The third slice of the plan (step 6): an armoured car on a rutted road, in grey boxes until it is good to crew. Built in parts, each played before the next. Built so far: one drives, a gunner and a commander ride along, and men stand in the bed of a truck.
 
-The car is a thing of [rivet.act](../../framework/act.md). One step moves it, 60 times a second, on the server and at once on the driver's own machine. It isn't on Roblox's physics: the step works out the engine, the springs, the tyres and what the hull runs into.
+The car is a thing of [rivet.act](../../framework/act.md), and so is each man. One step moves it, 60 times a second, on the server and at once on the driver's own machine. It isn't on Roblox's physics: the step works out the engine, the springs, the tyres and what the hull runs into. The turret points where its gunner looks, so it answers him at once whoever drives.
 
 The valley is 1,500 by 400 metres. From the camp in the west the road goes over a kerb, ruts, a ford, a hill of 14 degrees, mud, a sharp bend and the roughest stretch, to the farm in the east.
 
 | File | What it holds |
 |---|---|
 | [ground.rivet](ground.rivet) | The valley: how high the ground is anywhere, what covers it, and the boxes that stand on it |
-| [vehicle.rivet](vehicle.rivet), [heron.rivet](heron.rivet) | What makes a vehicle, and the armoured car as one table |
+| [vehicle.rivet](vehicle.rivet), [heron.rivet](heron.rivet), [truck.rivet](truck.rivet) | What makes a vehicle; the armoured car and the truck, a table each |
+| [fleet.rivet](fleet.rivet) | The list of them: a new vehicle is a table and a line here |
 | [engine.rivet](engine.rivet) | The engine, the fluid flywheel and the gearbox |
 | [wheels.rivet](wheels.rivet) | The springs and the tyres |
-| [touch.rivet](touch.rivet) | What the hull runs into |
+| [touch.rivet](touch.rivet) | What the hull runs into: the ground, walls, trees and other vehicles |
 | [drive.rivet](drive.rivet) | One step of a car, from all of those |
-| [things.rivet](things.rivet), [arena.rivet](arena.rivet) | What is told of a car, and the cars on the server and on each screen |
+| [crew.rivet](crew.rivet) | One step of a man: on foot, standing in a vehicle, or at the turret's cranks |
+| [things.rivet](things.rivet), [arena.rivet](arena.rivet) | What a car and a man are, and all of them on the server and on each screen |
+| [wire.rivet](wire.rivet) | The same as they are sent |
+| [seats.rivet](seats.rivet) | Who sits where: in, out, and from seat to seat |
 | [outline.rivet](outline.rivet), [shape.rivet](shape.rivet) | The corners of the armour, and the grey body cut from them |
-| [world.rivet](world.rivet), [drawn.rivet](drawn.rivet) | The valley and the cars as grey boxes |
-| [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what the driver sees, and the instruments |
-| [pilot.rivet](pilot.rivet) | A program that drives along the road |
+| [aboard.rivet](aboard.rivet) | A vehicle and its crew as this screen draws them |
+| [world.rivet](world.rivet), [drawn.rivet](drawn.rivet) | The valley, the vehicles and the men as grey boxes |
+| [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
+| [pilot.rivet](pilot.rivet), [programs.rivet](programs.rivet) | A program that drives along the road, and the truck it drives |
 | [proof.rivet](proof.rivet) | The car against its figures |
-| [rough.rivet](rough.rivet), [played.rivet](played.rivet), [measure.rivet](measure.rivet) | The car over a bad connection, at other frame rates, and at a player's own keys |
+| [rough.rivet](rough.rivet), [played.rivet](played.rivet), [walked.rivet](walked.rivet), [measure.rivet](measure.rivet) | The crew over a bad connection, at other frame rates, at their own keys, and getting in and out |
 
-W and S are the pedal: against the way it rolls, it brakes. A and D steer, Space is the brake, the mouse looks round, V goes behind the car, and R puts it back on the road.
+E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret; left Shift looks through the sight; V goes behind the car.
+
+The driver: W and S are the pedal, and against the way it rolls, it brakes. A and D steer, Space is the brake, and R puts the car back on the road. On foot, the same keys walk.
 
 ## Whose numbers
 
@@ -31,9 +38,14 @@ W and S are the pedal: against the way it rolls, it brakes. A and D steer, Space
 | Weight, crew, length | 7.6 t, 3, 4 m | Daimler Armoured Car, [tank data](https://www.wwiitanks.co.uk/FORM-Tank_Data.php?I=376) |
 | Engine, gears | 95 hp, 5 gears with a fluid flywheel | [Wikipedia](https://en.wikipedia.org/wiki/Daimler_armoured_car) |
 | Fastest, steepest | 80 km/h, 1 in 2 | the same |
+| The gun's sight | 21 degrees wide | [2-pounder](https://en.wikipedia.org/wiki/Ordnance_QF_2-pounder) |
+| The gun up and down | 25 and 15 degrees | [War Thunder's wiki](https://wiki.warthunder.com/Daimler_Mk_II), a game: no better was found |
+| The truck: loaded weight, engine, fastest | 4.0 to 7.4 t (ours 5.5), 91 hp at 2,750 turns, 72 km/h | GMC CCKW, [Wikipedia](https://en.wikipedia.org/wiki/GMC_CCKW_2%C2%BD-ton_6%C3%976_truck) |
 | A wheel's way up and down | 41 cm | Commercial Motor, 4 February 1944 |
 | Grip and rolling | gravel 0.6 and 0.55, dry earth 0.68 and 0.65, wet earth 0.55 and 0.4 to 0.5 | [a table of the 1970s and 1980s](https://hpwizard.com/tire-friction-coefficient.html) |
 
-Worked out from those: the gears' ratios, so that first climbs 1 in 2 and fifth reaches 80 km/h. Guessed: how hard the engine pulls below its best, how far the springs give, the brakes, and the grip of grass and mud. No test of the real car's braking was found, so the braking is held against its grip.
+Worked out from those: the gears' ratios, so that first climbs 1 in 2 and fifth reaches 80 km/h. Guessed: how hard the engine pulls below its best, how far the springs give, the brakes, the grip of grass and mud, and how fast the turret's cranks turn it, 18 degrees a second. No test of the real car's braking was found, so the braking is held against its grip.
 
 What the tests say: 82 km/h at most, 50 km/h after 23 seconds, 11.6 metres from side to side in its tightest circle, up 1 in 2 at 5 km/h, and less than a millimetre in a minute on 20 degrees. On a Roblox server a step of the car takes 28 microseconds of its 16,667.
+
+At 100 ms with 2 of 100 messages lost, driver, gunner and commander go over the ruts and through the ford: the car is never drawn more than 0.02 studs from where its speed takes it, for any of the three, and men in the truck's bed stay within 0.004 studs of where they stand. Pushing another car along, it is 0.1 studs. When another takes the wheel at speed, the car jumps by about a metre for one frame: that isn't solved.

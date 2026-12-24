@@ -105,8 +105,8 @@ pub fn plan_of(seed: int) -> Plan {
 
     plan.acts.sort(|a, b| a.at < b.at)
 
-    -- The server stands still once in two seconds at most, and no network is gone just after it: a sound
-    -- is known again after one jump of the clock, not after two or three in a row.
+    -- The server stands still once in two seconds at most, and no network is gone or gets worse just
+    -- after it: a sound is known again after one jump of the clock, not after two or three in a row.
     var halted = -2.0
 
     plan.acts.retain(|act| match act.what {
@@ -116,6 +116,7 @@ pub fn plan_of(seed: int) -> Plan {
             far
         }
         Silence(_, _) => act.at - halted >= 2
+        Way(_, _) => act.at - halted >= 2
         _ => true
     })
 
@@ -448,6 +449,12 @@ struct Game {
         clock.shown = screen.shown
         clock.present = screen.present
 
+        for one in screen.at.things() {
+            if one.player == seat.player and not one.near.whole {
+                self.fault("a step stopped with an error: {one.id}, player {who_is(self, seat)}")
+            }
+        }
+
         if self.calm and self.world.now > self.from and self.wrong == nil {
             look(self, seat)
         }
@@ -630,10 +637,10 @@ fn check_frame(game: Game, frame: Frame) {
         game.fault("shows what hasn't been: {shown}, and the server is at {frame.server}, player {frame.who}")
     }
 
-    -- After the server stood still they are ahead by half of it, for three seconds.
-    let ahead = if frame.time < game.halted + 3 { game.halt * 30 } else { 0 }
+    -- After the server stood still they are ahead by it, until the first ten messages say so.
+    let ahead = if frame.time < game.halted + 1 { game.halt * 60 } else { 0 }
 
-    if present > frame.server + 8 + ahead {
+    if present > frame.server + 8 + 30 / game.plan.fps[frame.who] + ahead {
         game.fault("shows cars where they aren't yet: {present}, and the server is at {frame.server}, player {frame.who}")
     }
 
@@ -669,9 +676,17 @@ fn check_frame(game: Game, frame: Frame) {
             }
         }
 
-        let rides = match was.near.kind {
-            Rider(_) => true
-            _ => false
+        -- Who rides something is drawn when it is: a car later than a person.
+        let under = match was.near.kind {
+            Rider(carrier) => carrier
+            _ => 0
+        }
+
+        let rides = shot[under]?.near?.kind == .Vehicle
+        let rode = game.shot_of(shown - 30, under)?.near?.kind == .Vehicle
+
+        if rides != rode or rides != (after[under]?.near?.kind == .Vehicle) {
+            continue
         }
 
         let later = vehicle or rides

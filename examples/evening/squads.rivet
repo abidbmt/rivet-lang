@@ -24,7 +24,17 @@ pub fn squads_think(evening: Evening, ways: Ways) {
 
 -- The way from where he stands to the order's end, one point after the other.
 fn lead(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
-    let order = leader.paper.orders.find(|order| order.squad == squad.number) ?? return
+    let known = leader.paper.orders.find(|order| order.squad == squad.number)
+
+    -- Who leads since a moment ago knows of no order, and asks for one.
+    if known == nil {
+        if evening.clock >= (squad.asks ?? math.huge) {
+            squad.asks = nil
+            let _ = report(evening, leader, .Orders, leader.at)
+        }
+    }
+
+    let order = known ?? return
 
     if order.id != squad.order {
         let _ = understood(evening, leader)
@@ -84,7 +94,7 @@ fn follow(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
         }
     }
 
-    let others = evening.of_squad(squad.number).filter(|man| man.id != leader.id and man.player == nil)
+    let others = evening.of_squad(squad.number).filter(|man| man.id != leader.id and man.player == nil and not man.busy())
 
     if evening.clock - squad.stands > 4 and squad.stands > 0 and (leader.at - Place.Camp.at()).Magnitude > Place.Camp.round() {
         -- He stopped: round him, each behind something.

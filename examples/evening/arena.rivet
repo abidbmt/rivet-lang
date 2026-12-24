@@ -5,7 +5,7 @@ use numbers.{METRE}
 use valley.{field, my_field}
 use gun.{Launch, gun}
 use harm.{fly_on, launch}
-use soldier.{Doing, Near, Own, Kept, Hands, Noise, Soldier, Now}
+use soldier.{Doing, Near, Own, Kept, Hands, Noise, Soldier, Now, still_legs}
 use walk.{walk}
 use wire.{NearSent, OwnSent, near_heard, near_sent, own_heard, own_sent, surprised}
 
@@ -23,10 +23,6 @@ pub struct Work {
 
 fn step(field: Field, man: Soldier, at: Now, work: Work) {
     work.fly(man, at)
-
-    if at.server and man.player != nil {
-        man.kept().lead = at.tick - math.floor(at.view) + 4
-    }
 
     if man.player == nil {
         if not still(man) {
@@ -49,6 +45,12 @@ fn still(man: Soldier) -> bool {
     let near = man.near
     let hands = man.hands
 
+    match near.doing {
+        Carried(_) | Riding(_) => return true
+        Down(_) | Fallen(_) => return near.since.age() > 2
+        _ => {}
+    }
+
     hands.ahead == 0 and hands.side == 0 and not hands.climb.waits() and near.doing == .Walking and near.velocity == Vector3.zero
         and near.crouch == if hands.crouch { 1 } else { 0 }
 }
@@ -64,18 +66,37 @@ fn same(mine: Doing, told: Doing) -> bool {
             Fallen(_) => true
             _ => false
         }
+        Down(_) => match told {
+            Down(_) => true
+            _ => false
+        }
+        Carried(by) => match told {
+            Carried(there) => there == by
+            _ => false
+        }
+        Riding(seat) => match told {
+            Riding(there) => there == seat
+            _ => false
+        }
     }
 }
 
 -- Whether what a player's machine worked out is near enough to what the server did.
 fn close(mine: Near, told: Near) -> bool {
+    if mine.hurt != told.hurt or mine.burden != told.burden or not same(mine.doing, told.doing) {
+        return false
+    }
+
+    -- Where the truck or somebody's shoulders take them is not theirs to know.
+    if still_legs(mine) {
+        return true
+    }
+
     (mine.at - told.at).Magnitude < 0.03
         and (mine.velocity - told.velocity).Magnitude < 0.3
         and math.abs(mine.crouch - told.crouch) < 0.02
         and math.abs(mine.lean - told.lean) < 0.02
-        and mine.blows == told.blows and (told.blows == 0 or mine.blow == told.blow)
         and math.abs(mine.shaken - told.shaken) < 0.03
-        and same(mine.doing, told.doing)
 }
 
 pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands, Noise] {

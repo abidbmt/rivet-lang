@@ -21,14 +21,15 @@ python3 tests/act-attack/hunt.py --seed 7010                  # one game again, 
 
 - One to three players at 10 to 360 frames a second, foes and cars. They dash, shoot, drive, get in and out, are stunned, turn into cars, die and come back.
 - 20 to 400 ms there and back and up to 100 ms more by chance. Up to 15% of what may be lost is lost, and up to 10% comes twice.
-- Second-long silences, and machines, the server's too, that stand still for as long. The server does once in two seconds at most.
+- Second-long silences, and machines, the server's too, that stand still for as long. The server does once in two seconds at most, and no network gets worse just after.
 
 After the last of it nothing more is lost. A second and twice the way there and back later, this must be so:
 
 - Her own things are what the server has, and don't go back any more.
-- Others are drawn where the server had them at the step the screen shows. Cars may be a tenth of a second off, and half as long ahead as the server stood still, for three seconds after it did.
+- Others are drawn where the server had them at the step the screen shows. Cars may be a tenth of a second off, and for a second after the server stood still as far ahead as it did.
 - No thing is there that the server doesn't have, and none is missing.
 - Each event of others was heard once, and each of her own once. No press did two acts.
+- No step of hers stopped with an error, at any time.
 - Nothing grows.
 
 ## When it finds something

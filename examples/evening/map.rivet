@@ -1,5 +1,6 @@
 use arena.{screen}
-use evening.{Mine, began, choose, draw_mark, heard_it, order, rub, tell_officer}
+use evening.{Mine, choose, draw_mark, heard_it, order, rub, tell_officer}
+use evening_clock.{began}
 use field.{LONG, WIDE}
 use keys.{Keys, reading}
 use numbers.{METRE, numbers}
@@ -295,7 +296,7 @@ client {
                     tool = .Rub
                 }
 
-                for role in Role.cases {
+                for role in [Role.Officer, .Leader, .Medic, .Rifleman] {
                     let pick = button("Be {role.word()}", Mine.mine.paper.role == role, wide: 140)
 
                     on pick.Activated {

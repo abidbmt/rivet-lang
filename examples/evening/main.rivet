@@ -1,10 +1,12 @@
 use arena.{arena, screen}
-use evening.{gather, pass, sit_in, walk_out}
+use evening.{gather, pass, sit_in}
 use field.{build}
 use map.{draw_map}
 use measure.{drawn}
+use near_me.{look_near}
 use others.{draw_others}
 use shown.{draw_gun, draw_shots}
+use truck_seen.{draw_truck}
 use valley.{field}
 use view.{draw}
 
@@ -13,21 +15,19 @@ gather()
 arena.run()
 arena.before = |tick| pass(tick)
 
-on Players.entered |player, stay| {
-    sit_in(player, .Rifleman)
-
-    on stay.ended {
-        walk_out(player)
-    }
+on Players.entered |player, _| {
+    await sit_in(player)
 }
 
 client {
     screen.drawn = |dt| {
+        draw_truck()
         draw_others()
         draw(dt)
         draw_gun()
         draw_shots(dt)
         draw_map()
+        look_near()
         drawn(dt)
     }
 

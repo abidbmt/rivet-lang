@@ -1,54 +1,77 @@
-use arena.{screen}
+use aboard.{mine}
 use numbers.{METRE}
+use arena.{screen}
 
--- What a drive is like on the screen: how far the drawn car jumps, how often the server put it right.
+-- What a ride is like on the screen of whoever sits in a vehicle: how far it jumps, how much the way they look shakes,
+-- and how often the server put them right.
 
-pub struct Drive {
+pub struct Ride {
     frames: int = 0
 
-    -- The farthest the drawn car was from where its speed would have brought it since the last frame, in metres: in
-    -- all, and in 99 of 100 frames.
+    -- The farthest the vehicle was drawn from where its speed would have brought it since the last frame, in metres:
+    -- in all, and in 99 of 100 frames. And how far it was turned from where its spin would have, in degrees.
     jump: number = 0
     usual: number = 0
+    turned: number = 0
+    turned_usual: number = 0
     backs: int = 0
-    slowest: number = 0
 }
 
-client var jumps: [number] = []
-client var last: Vector3? = nil
-client var before = Vector3.zero
-client var slowest = 0.0
+pub struct Shakes {
+    jumps: [number] = []
+    turns: [number] = []
+    last: CFrame? = nil
+    speed: Vector3 = Vector3.zero
+    spin: Vector3 = Vector3.zero
+
+    -- A frame later: where it is drawn, in metres, and how fast it goes and turns there.
+    fn note(self, at: CFrame, speed: Vector3, spin: Vector3, dt: number) {
+        if let last = self.last {
+            self.jumps.push((at.Position - last.Position - (speed + self.speed) / 2 * dt).Magnitude)
+            let turn = (spin + self.spin) / 2 * dt
+            let wants = if turn.Magnitude > 1e-6 { CFrame.fromAxisAngle(turn.Unit, turn.Magnitude) * last.Rotation } else { last.Rotation }
+            let off = (at.LookVector - wants.LookVector).Magnitude + (at.UpVector - wants.UpVector).Magnitude
+            self.turns.push(math.deg(off))
+        }
+
+        self.last = at
+        self.speed = speed
+        self.spin = spin
+    }
+
+    fn ride(self, backs: int) -> Ride {
+        Ride(
+            frames: self.jumps.len(),
+            jump: worst(self.jumps, 1),
+            usual: worst(self.jumps, 0.99),
+            turned: worst(self.turns, 1),
+            turned_usual: worst(self.turns, 0.99),
+            backs: backs,
+        )
+    }
+}
+
+fn worst(all: [number], share: number) -> number {
+    if all.len() == 0 {
+        return 0
+    }
+
+    all.sort(|a, b| a < b)
+    all[math.max(math.ceil(all.len() * share), 1)]
+}
+
+client var shakes = Shakes()
 client var backs = 0
 
 pub client fn note(dt: number) {
-    let mover = screen.own() ?? return
-    let at = (screen.place(mover) ?? return).Position / METRE
-    let speed = screen.near(mover).car.speed
-    slowest = math.max(slowest, dt)
-
-    if let from = last {
-        jumps.push((at - from - (speed + before) / 2 * dt).Magnitude)
-    }
-
-    last = at
-    before = speed
+    let (found, _, _) = mine() ?? return
+    shakes.note(found.at.Rotation + found.at.Position / METRE, found.car.speed, found.car.spin, dt)
 }
 
 -- What there was since it was last asked.
-pub client fn driven() -> Drive {
-    jumps.sort(|a, b| a < b)
-    let count = jumps.len()
-
-    let drive = Drive(
-        frames: count,
-        jump: if count > 0 { jumps[count] } else { 0 },
-        usual: if count > 0 { jumps[math.ceil(count * 0.99)] } else { 0 },
-        backs: screen.backs - backs,
-        slowest: slowest,
-    )
-
-    jumps = []
-    slowest = 0
+pub client fn ridden() -> Ride {
+    let ride = shakes.ride(screen.backs - backs)
+    shakes = Shakes()
     backs = screen.backs
-    drive
+    ride
 }
