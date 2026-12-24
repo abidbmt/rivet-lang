@@ -21,6 +21,7 @@ pub struct Near {
     whole: bool = true
     hums: bool = false
     hum: Since = Since()
+    warm: Since = Since()
     dashes: int = 0
     shots: int = 0
     hits: int = 0
@@ -128,8 +129,8 @@ fn act(one: One, at: Now) {
                 near.dashes += 1
                 go(one, .Dash([]))
 
-                -- What hums is half as old again from now on.
-                near.hum.start(ago: near.hum.age() * 1.5)
+                -- Half as old again from now on. No sound goes by it: one told more than half a second earlier is another.
+                near.warm.start(ago: near.warm.age() * 1.5)
                 at.tell(.Swish(one.id, press_of(one, one.hands.dash)))
             } else if one.hands.fire.take() {
                 shoot(one, at)

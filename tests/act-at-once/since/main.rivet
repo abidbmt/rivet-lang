@@ -312,8 +312,29 @@ struct Counted {
     ran: int = 0
     still: int = 0
 
-    -- How far it had run at each step since it last started.
+    -- How far it had run at each step since it last started, or since the last freeze but one: that is as far back
+    -- as it knows.
     history: [int: int] = [:]
+    thawed: int = 0
+
+    fn start(self, tick: int, ago: int) {
+        self.ran = ago
+        self.history.clear()
+        self.history[tick] = ago
+    }
+
+    fn freeze(self, tick: int, still: int) {
+        if self.still == 0 and still > 0 {
+            for (at, _) in self.history.copy() {
+                if at < self.thawed {
+                    self.history.remove(at)
+                }
+            }
+        }
+
+        self.still = math.max(self.still, still)
+        self.thawed = tick + self.still
+    }
 }
 
 test("however it is started and frozen, it has run as many steps as were counted by hand") {
@@ -337,21 +358,23 @@ test("however it is started and frozen, it has run as many steps as were counted
             match luck.NextInteger(1, 24) {
                 1 => {
                     one.near.since.start()
-                    by_hand.ran = 0
-                    by_hand.history.clear()
-                    by_hand.history[tick] = 0
+                    by_hand.start(tick, 0)
                 }
                 2 => {
                     let ago = luck.NextInteger(0, 400)
                     one.near.since.start(ago: ago / RATE)
-                    by_hand.ran = ago
-                    by_hand.history.clear()
-                    by_hand.history[tick] = ago
+                    by_hand.start(tick, ago)
+
+                    if by_hand.still == 0 {
+                        for back in 1..30 {
+                            expect(math.abs(one.near.since.age_at(tick - back) - math.max(ago - back, 0) / RATE) < 1e-6)
+                        }
+                    }
                 }
                 3 | 4 | 5 => {
                     let still = luck.NextInteger(0, 12)
                     one.near.since.freeze(still / RATE)
-                    by_hand.still = math.max(by_hand.still, still)
+                    by_hand.freeze(tick, still)
                 }
                 6 => {
                     -- The same one put into another place goes on from where it is.
@@ -372,6 +395,10 @@ test("however it is started and frozen, it has run as many steps as were counted
             expect(one.near.since.steps() == by_hand.ran)
             expect(one.near.since.frozen() == still)
             expect(math.abs(one.near.since.age() - by_hand.ran / RATE) < 1e-6)
+
+            for (at, ran) in by_hand.history {
+                expect(math.abs(one.near.since.age_at(at) - ran / RATE) < 1e-6)
+            }
         }
 
         r.run(60)

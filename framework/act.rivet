@@ -131,7 +131,7 @@ pub struct Since {
         self.began = math.max(tick, self.thaws) - steps_of(math.clamp(ago, 0, AGES))
 
         -- A freeze of what was before is none of this.
-        if self.thaws <= tick and self.began <= self.froze {
+        if self.thaws <= tick and self.began < self.thaws {
             self.froze = self.thaws
         }
     }
@@ -191,15 +191,16 @@ pub struct Since {
     fn freeze(self, seconds: number) {
         let tick = self.tick()
         let thaws = tick + steps_of(seconds)
+        let runs_from = math.max(tick, self.thaws)
 
-        if tick > self.thaws {
+        if thaws <= runs_from {
+            return
+        } else if tick > self.thaws {
             self.froze = tick
-            self.began += thaws - tick
-            self.thaws = thaws
-        } else if thaws > self.thaws {
-            self.began += thaws - self.thaws
-            self.thaws = thaws
         }
+
+        self.began += thaws - runs_from
+        self.thaws = thaws
     }
 
     -- Whether it stands still in this step.
