@@ -24,7 +24,7 @@ pub enum Lesson {
 pub text Taught in English {
     Map => "Your map"
     Follow(name: string, way: string, metres: int) => "Follow {name}: {metres} metres, {way}"
-    Breath => "Hold your breath"
+    Breath => "Look closely, breath held"
     Truck(way: string) => "Walk to your truck, {way}"
     Board(key: string) => "Get on at its back: {key}"
 }
