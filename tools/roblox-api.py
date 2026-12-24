@@ -342,6 +342,27 @@ OVERRIDES = {
     ("Camera", "WorldToViewportPoint"): [
         "WorldToViewportPoint(worldPoint: Vector3) -> (Vector3, bool)",
     ],
+    # Each gives one value for each it is given (`-> ...T`): the docs call what
+    # they take and give a `Tuple`, "One or more CFrame objects" (or Vector3s).
+    # Asked of Roblox on 2026-12-24 with one value and with two.
+    ("CFrame", "ToWorldSpace"): [
+        "ToWorldSpace(...: CFrame) -> ...CFrame",
+    ],
+    ("CFrame", "ToObjectSpace"): [
+        "ToObjectSpace(...: CFrame) -> ...CFrame",
+    ],
+    ("CFrame", "PointToWorldSpace"): [
+        "PointToWorldSpace(...: Vector3) -> ...Vector3",
+    ],
+    ("CFrame", "PointToObjectSpace"): [
+        "PointToObjectSpace(...: Vector3) -> ...Vector3",
+    ],
+    ("CFrame", "VectorToWorldSpace"): [
+        "VectorToWorldSpace(...: Vector3) -> ...Vector3",
+    ],
+    ("CFrame", "VectorToObjectSpace"): [
+        "VectorToObjectSpace(...: Vector3) -> ...Vector3",
+    ],
     # "A tuple of two Vector2 values describing the current specified GUI inset."
     ("GuiService", "GetGuiInset"): [
         "GetGuiInset() -> (Vector2, Vector2)",

@@ -1,0 +1,163 @@
+use rivet.spring.{Curve, Ease, Follower, Spring, Glide, eased, settled}
+
+-- Motion as a value: the same at any frame rate, without a jump, and all of it on another screen from one message.
+
+let SLOW = 1 / 30
+let FAST = 1 / 240
+
+-- What a spring does, as its law says, in steps far too small to matter.
+fn by_law(spring: Spring, answer: number, damping: number, to: Vector3, seconds: number) -> Spring {
+    let dt = 1e-5
+    var (at, speed) = (spring.at, spring.speed)
+
+    for _ in 1..math.round(seconds / dt) {
+        speed += ((to - at) * (answer * answer) - speed * (2 * damping * answer)) * dt
+        at += speed * dt
+    }
+
+    Spring(at: at, speed: speed)
+}
+
+test("a spring goes as its law says, with a swing and without") {
+    let start = Spring(at: Vector3(1, -2, 0.5), speed: Vector3(-30, 4, 0))
+
+    for (answer, damping) in [(17, 0.6), (45, 1), (10, 0.7), (38, 0.2)] {
+        for seconds in [0.03, 0.2] {
+            let ours = settled(start, answer, damping, Vector3.one, seconds)
+            let real = by_law(start, answer, damping, Vector3.one, seconds)
+            expect((ours.at - real.at).Magnitude < 0.003)
+            expect((ours.speed - real.speed).Magnitude < 0.1)
+        }
+    }
+}
+
+-- A goal that a hand might draw: it goes to and fro, stops, and jumps once.
+fn goal_at(t: number) -> Vector3 {
+    let along = math.sin(t * 3) + 0.4 * math.sin(t * 7)
+    Vector3(along, math.min(t, 1) * 2, if t < 1.5 { 0 } else { 3 })
+}
+
+-- Where it is every 30th of a second.
+fn followed(damping: number, dt: number) -> [Vector3] {
+    let one = Follower(answer: 12, damping: damping)
+    let each = math.round(SLOW / dt)
+    let places = [one.frame(goal_at(0), 0)]
+
+    for i in 1..90 * each {
+        let at = one.frame(goal_at(i * dt), dt)
+
+        if i % each == 0 {
+            places.push(at)
+        }
+    }
+
+    places
+}
+
+fn apart(a: [Vector3], b: [Vector3], seconds: number) -> number {
+    var most = 0.0
+
+    for (i, at) in a.enumerate() {
+        if i * SLOW < seconds {
+            most = math.max(most, (at - b[i]).Magnitude)
+        }
+    }
+
+    most
+}
+
+test("a follower goes the same way at 30 frames a second and at 240, within 1 of 100") {
+    for damping in [1, 0.6] {
+        -- Up to the jump: a goal that jumps does so within a frame, and nobody knows when.
+        let off = apart(followed(damping, SLOW), followed(damping, FAST), 1.45)
+        print("off by {off} of a way of 2.8")
+        expect(off < 0.028)
+    }
+}
+
+test("a glide is the same however often it is asked, and doesn't jump when its goal changes") {
+    let began = Moment.now()
+
+    let run = |dt: number| -> number {
+        let door = Glide(answer: 9, damping: 0.5, since: began)
+        door.go(1, began)
+
+        for i in 1..math.round(0.2 / dt) {
+            let _ = door.now(began + i * dt)
+        }
+
+        door.go(-1, began + 0.2)
+        door.push(5, began + 0.3)
+        door.now(began + 0.4)
+    }
+
+    expect(run(SLOW) == run(FAST))
+    let door = Glide(answer: 9, damping: 0.5, since: began)
+    door.go(1, began)
+    let (at, speed) = (door.now(began + 0.15), door.speed_now(began + 0.15))
+    door.go(-1, began + 0.15)
+    expect(math.abs(door.now(began + 0.15) - at) < 1e-9 and math.abs(door.speed_now(began + 0.15) - speed) < 1e-9)
+    expect(math.abs(door.now(began + 0.151) - at) < 0.02)
+    expect(math.abs(door.now(began + 5) + 1) < 1e-3)
+}
+
+test("a curve goes through its keys, and stands before and after") {
+    let bolt = Curve(keys: [(0, 0), (0.014, 1), (0.022, 1), (0.058, 0)])
+    expect(bolt.at(-1) == 0 and bolt.at(0.014) == 1 and bolt.at(0.018) == 1 and bolt.at(9) == 0)
+    expect(math.abs(bolt.at(0.007) - 0.5) < 1e-9 and bolt.lasts() == 0.058)
+
+    for ease in Ease.cases {
+        expect(eased(-1, ease) == 0 and eased(0, ease) == 0 and eased(1, ease) == 1 and eased(2, ease) == 1)
+    }
+
+    let light = Curve(keys: [(0, 1), (0.1, 0), (0.2, 1)], ease: .Hold)
+    expect(light.at(0.05) == 1 and light.at(0.15) == 0 and light.at(0.2) == 1)
+}
+
+------------------------------------------------------------------------
+-- A door on two screens
+------------------------------------------------------------------------
+
+synced var door = Glide(answer: 6, damping: 0.4)
+
+client let leaf = Part(Name: "Leaf", Anchored: true, Parent: workspace, CFrame: CFrame.Angles(0, door.now(), 0))
+
+client remote fn tell_leaf() {
+    let (_, turn, _) = leaf.CFrame.ToOrientation()
+    told(turn, Moment.now())
+}
+
+let heard: [(number, Moment)] = []
+
+server remote fn told(_: Player, turn: number, when: Moment) {
+    heard.push((turn, when))
+}
+
+test("one message, and another screen shows all of the way") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    door.go(1)
+    heard.clear()
+
+    for _ in 1..12 {
+        await task.wait(0.05)
+        tell_leaf(ana)
+    }
+
+    await task.wait(0.5)
+    expect(heard.len() == 12)
+
+    for (turn, when) in heard {
+        -- A frame's way at the most, since the screen drew it in the frame before.
+        expect(math.abs(turn - door.now(when)) < 0.1)
+    }
+
+    var most = 0.0
+
+    for (turn, _) in heard {
+        most = math.max(most, turn)
+    }
+
+    let (first, _) = heard[1]
+    expect(first < 0.3 and most > 1.05)
+}

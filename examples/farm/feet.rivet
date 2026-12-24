@@ -36,8 +36,10 @@ pub struct Foot {
     -- How far its knee is down on the ground, 0 to 1.
     kneels: number = 0
 
-    -- How much further the heel is up because the leg is too short, and whether that is not enough.
+    -- How much further the heel is up because the leg is too short, whether that is not enough, and whether it is so
+    -- far behind that it has to go on.
     heel: number = 0
+    short: bool = false
     far: bool = false
 }
 
@@ -58,6 +60,10 @@ pub struct Feet {
     kneels: bool = false
     speed: number = 0
     known: bool = false
+
+    -- The way it goes, and how that changes, in studs a second and in studs a second in a second.
+    way: Vector3 = Vector3.zero
+    gains: Vector3 = Vector3.zero
 
     -- How far the hips were from over the body's place, when last drawn.
     under: Vector3 = Vector3.zero
@@ -98,6 +104,17 @@ fn floor_at(field: Field, at: Vector3, high: number) -> number {
     field.floor(at, 0.05, high + numbers.walking.step_high * METRE)
 }
 
+-- How high somebody who stands at `from` finds the ground over there, a step at a time, as up a stair.
+fn ground(field: Field, from: Vector3, at: Vector3) -> number {
+    var high = from.Y
+
+    for share in [0.33, 0.67, 1] {
+        high = floor_at(field, from.Lerp(at, share), high)
+    }
+
+    high
+}
+
 -- A print there, moved along until heel and ball stand on one height, as on a stair.
 fn placed(field: Field, at: Vector3, turn: CFrame, high: number, way: Vector3) -> CFrame {
     var best = floor_at(field, at, high)
@@ -127,7 +144,10 @@ fn over_edges(field: Field, from: CFrame, to: CFrame) -> number {
         return most
     }
 
-    for share in [0.2, 0.35, 0.5, 0.65, 0.8] {
+    -- The way up starts right under the next edge.
+    let first = if to.Y > from.Y { 0.1 } else { 0.2 }
+
+    for share in [first, 0.2, 0.35, 0.5, 0.65, 0.8] {
         let at = from.Position.Lerp(to.Position, share)
         let toes = to * Vector3(0, 0, -0.3) - to.Position
         let floor = math.max(field.floor(at, 0.05, high + 0.1), field.floor(at + toes, 0.05, high + 0.1))
@@ -145,6 +165,19 @@ pub fn standing(side: number, down: number) -> (Vector3, number) {
     } else {
         (Vector3(0.45, 0, 0.55).Lerp(Vector3(0.32, 0, 2.42), down), -0.25)
     }
+}
+
+-- How far the body goes in some seconds, when it slows down or gathers speed as it does now. It doesn't turn back.
+fn goes_on(feet: Feet, seconds: number) -> Vector3 {
+    let against = -feet.way.Dot(feet.gains)
+
+    if against <= 0 {
+        return feet.way * seconds
+    }
+
+    -- Only what slows it down counts: `against` is that, times the speed.
+    let time = math.min(seconds, feet.way.Dot(feet.way) / against)
+    feet.way * (time - against / feet.way.Dot(feet.way) * time * time / 2)
 }
 
 pub fn walk_feet(feet: Feet, body: Stance, field: Field, dt: number) {
@@ -183,6 +216,12 @@ pub fn walk_feet(feet: Feet, body: Stance, field: Field, dt: number) {
     }
 
     feet.flies = if feet.left.step >= 0 and feet.right.step >= 0 { feet.flies + dt } else { 0 }
+
+    if feet.known {
+        feet.gains = feet.gains.Lerp((flat - feet.way) / dt, 1 - math.exp(-30 * dt))
+    }
+
+    feet.way = flat
     let stops = speed < 0.3 or feet.kneels and speed < 1.25 and speed < feet.speed - 0.2 * dt
 
     for foot in [feet.left, feet.right] {
@@ -236,8 +275,8 @@ fn one_foot(feet: Feet, foot: Foot, other: Foot, body: Stance, field: Field, spe
         let left = (1 - phase) * each / (speed * METRE)
         let way = velocity.Unit
 
-        -- In its swing, or lifted a little before it, as a leg that ends early is.
-        let swings = phase >= share * 0.6
+        -- In its swing, or lifted a little before it, as a leg that ends early is: much earlier on stairs.
+        let swings = phase >= share * if math.abs(foot.from.Y - other.to.Y) > 0.3 { 0.2 } else { 0.6 }
 
         let runs = math.clamp((speed - 1.9) / 0.9, 0, 1)
 
@@ -275,8 +314,8 @@ fn one_foot(feet: Feet, foot: Foot, other: Foot, body: Stance, field: Field, spe
             if foot.step < 0.7 or not foot.looked {
                 foot.looked = foot.step >= 0.7
                 let beside = turn * Vector3(foot.side * math.lerp(0.3, 0.42, down), 0, 0.05)
-                let ahead = body.feet + feet.under * (1 - 0.6 * down) + velocity * math.min(in_time - lands_at, 0.5) + way * (share * each * 0.45)
-                foot.to = placed(field, ahead + beside, turn * CFrame.Angles(0, out * 0.3, 0), body.feet.Y, way)
+                let ahead = body.feet + feet.under * (1 - 0.6 * down) + goes_on(feet, math.min(in_time - lands_at, 0.5)) + way * (share * each * 0.45)
+                foot.to = placed(field, ahead + beside, turn * CFrame.Angles(0, out * 0.3, 0), ground(field, body.feet, ahead + beside), way)
                 foot.over = over_edges(field, foot.from, foot.to)
             }
         }
@@ -285,8 +324,11 @@ fn one_foot(feet: Feet, foot: Foot, other: Foot, body: Stance, field: Field, spe
 
         if foot.step >= 0 {
             let t = foot.step
-            turn_foot(foot, math.rad(math.lerp(curve(WALK_UP, t), curve(RUN_UP, t), runs)) * toward, 60, dt)
-            let lift = math.lerp(curve(WALK_LIFT, t), curve(RUN_LIFT, t), runs) * METRE * math.clamp(speed / 2.6, 0.55, 1.1) * (1 - 0.5 * down)
+
+            -- Down a stair the boot stays low behind.
+            let low = 1 - 0.65 * math.clamp(foot.from.Y - foot.to.Y, 0, 1)
+            turn_foot(foot, math.rad(math.lerp(curve(WALK_UP, t), curve(RUN_UP, t), runs)) * toward * low, 60, dt)
+            let lift = math.lerp(curve(WALK_LIFT, t), curve(RUN_LIFT, t), runs) * METRE * math.clamp(speed / 2.6, 0.55, 1.1) * (1 - 0.5 * down) * low
             let bend = foot.over * 4 * forth(t) * (1 - forth(t))
             foot.lift = math.lerp(math.max(lift, bend), foot.lift, math.exp(-60 * dt))
         } else {
@@ -301,9 +343,9 @@ fn one_foot(feet: Feet, foot: Foot, other: Foot, body: Stance, field: Field, spe
         let turned = math.abs(short(feet.hips + out - math.atan2(-print.LookVector.X, -print.LookVector.Z)))
 
         -- On the way down the right foot goes first, or as soon as the left one is nearly there.
-        let waits = if feet.kneels { other.step >= 0 and (foot.side < 0 or other.step < 0.6) } else { other.step >= 0 }
+        let waits = if feet.kneels { other.step >= 0 and (foot.side < 0 or other.step < 0.6) } else { other.step >= 0 or other.short and not foot.short }
 
-        if foot.step < 0 and not waits and (off > (if feet.kneels { 0.5 } else { 0.95 }) or turned > 0.5) {
+        if foot.step < 0 and not waits and (off > (if feet.kneels { 0.5 } else if foot.short { 0.3 } else { 0.95 }) or turned > 0.5) {
             foot.step = 0
             foot.from = print
             foot.pitch += foot.heel

@@ -55,7 +55,7 @@ print(Shop.price("Shield"))
 
 `markup` has no `pub`, so it stays inside `shop.rivet`. A file in a folder is named by its path: `use shared.look.{GOLD}` reads `shared/look.rivet`.
 
-There is no `require` and no load order to manage. A file runs after the files it uses, every file is part of the game, and `main.rivet` runs last. Functions, structs and enums can be used both ways around a circle of `use`s. Structs, enums and remotes have one name in the whole game.
+There is no `require` and no load order to manage. A file runs after the files it uses, every file is part of the game, and `main.rivet` runs last. Functions, structs and enums can be used both ways around a circle of `use`s. A struct or enum that isn't `pub` is its file's own, so two files can each have a `Body`; `pub` types, saved and player structs, and remotes have one name in the whole game.
 
 A big game splits by what each part does: `rules.rivet` for the numbers and the logic its tests check, `round.rivet` for the round, `shop.rivet`, `screens.rivet`. Game 7, [the keep](../../examples/keep), is seven files. [A big game's files](../guides/big-games.md) shows how thirty fit together.
 

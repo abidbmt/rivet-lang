@@ -1,0 +1,81 @@
+use rivet.bullet.{Cartridge, reach}
+use arena.{arena, screen}
+use field.{METRE}
+use soldier.{Hands, numbers, stand}
+use view.{gaze}
+
+-- The page's soldier, played at a player's own keys. The page doesn't show this file.
+
+-- What a player's hands do from now on, instead of the keys.
+client remote fn play(walk: Vector2, run: bool, aim: bool, yaw: number, fires: bool, climbs: bool) {
+    gaze.yaw = yaw
+
+    screen.read = |_| {
+        let hands: Hands = screen.hands
+        hands.legs.there = true
+        hands.legs.walk = walk
+        hands.legs.run = run
+        hands.legs.aim = aim
+        hands.legs.yaw = yaw
+    }
+
+    if fires {
+        screen.hands.gun.fire.press()
+    }
+
+    if climbs {
+        screen.hands.legs.climb.press()
+    }
+}
+
+test("a player walks, runs, is stopped by a wall and climbs over the low one") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    let man = arena.of(ana)[1]
+    let body = man.near.body
+    stand(man, Vector3(-20, 0, 0))
+    play(ana, Vector2(0, 1), false, false, 0, false, false)
+    await task.wait(2)
+    let from = body.at
+    await task.wait(1)
+    expect(math.abs((body.at - from).Magnitude / METRE - 2.8) < 0.1)
+    play(ana, Vector2(0, 1), true, false, 0, false, false)
+    await task.wait(1.5)
+    let from = body.at
+    await task.wait(1)
+    expect((body.at - from).Magnitude / METRE > 4.8)
+
+    -- The low wall is 10 metres north, and 0.4 thick.
+    stand(man, Vector3(-5, 0, -7))
+    play(ana, Vector2(0, 1), false, false, 0, false, false)
+    await task.wait(3)
+    expect(math.abs(body.at.Z / METRE + 9.8 - numbers.walking.round) < 0.02)
+    play(ana, Vector2(0, 1), false, false, 0, false, true)
+    await task.wait(3)
+    expect(body.at.Z / METRE < -11 and body.at.Y == 0)
+}
+
+test("a shot down the sight strikes who stands 25 metres off, who falls and stands again") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    let man = arena.of(ana)[1]
+    let target = arena.at.things()[1]
+    stand(man, target.near.body.at / METRE + Vector3(0, 0, 25))
+    play(ana, Vector2.zero, false, true, 0, false, false)
+    await task.wait(2)
+    play(ana, Vector2.zero, false, true, 0, true, false)
+    await task.wait(0.6)
+    expect(man.own().rifle.rounds == 30)
+    expect(target.near.doing == .Fallen)
+    await task.wait(6)
+    expect(target.near.doing == .Up)
+}
+
+test("the bullet falls as the Army's manual draws it") {
+    -- FM 3-22.9, figure 2-47: about 3 inches at 100 metres and 14 at 200 under the barrel's line.
+    let (time, near) = reach(100, Cartridge())
+    let (_, far) = reach(200, Cartridge())
+    expect(math.abs(near - 0.069) < 0.006)
+    expect(math.abs(far - 0.302) < 0.02)
+    expect(math.abs(time - 0.12) < 0.004)
+}

@@ -1725,6 +1725,32 @@ fn carry(body: Character, log: Part) {
 }
 ```
 
+## What a hit shows
+
+A hit is said once, as an `Effect`, and `show` lets its particles, its light, its sound and its shake happen in one frame. Nothing is made, timed and destroyed by hand where it happens.
+
+```rivet
+use rivet.effect.{Effect, Flare, show, sparks}
+
+client let PARRIED = Effect(matters: .Much, bursts: [sparks(40)], flare: Flare(lasts: 0.12), shake: 0.8)
+
+client fn parried(at: Vector3) {
+    show(PARRIED, at)
+}
+```
+
+```rivet,avoid
+client fn parried(at: Vector3) {
+    let flash = Part(Position: at, Transparency: 1, Anchored: true, CanCollide: false, Parent: workspace)
+    PointLight(Brightness: 4, Parent: flash)
+    ParticleEmitter(Rate: 0, Parent: flash).Emit(40)
+
+    after(0.6) {
+        flash.Destroy()
+    }
+}
+```
+
 ## Screens
 
 A screen is written once, as a tree of Instances whose properties read the game's state; when a `var` they read changes, they are set again. A `for` or `if` in the tree is made again when what it reads changes. Write the tree, never a handler that sets `.Text`.

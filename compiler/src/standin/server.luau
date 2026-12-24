@@ -623,29 +623,36 @@ setmetatable(CFrame, {
 	end,
 })
 
+-- One value for each it is given, as Roblox gives.
+local function each(f)
+	local function go(c, v, ...)
+		if select("#", ...) == 0 then
+			return f(c, v)
+		end
+		return f(c, v), go(c, ...)
+	end
+	return go
+end
+
 local cf_methods = {
 	Inverse = inverse,
 	GetComponents = function(c)
 		return table.unpack(c, 1, 12)
 	end,
-	ToWorldSpace = function(c, o)
+	ToWorldSpace = each(function(c, o)
 		return c * o
-	end,
-	ToObjectSpace = function(c, o)
+	end),
+	ToObjectSpace = each(function(c, o)
 		return inverse(c) * o
-	end,
-	PointToWorldSpace = function(c, v)
-		return apply(c, v)
-	end,
-	PointToObjectSpace = function(c, v)
+	end),
+	PointToWorldSpace = each(apply),
+	PointToObjectSpace = each(function(c, v)
 		return apply(inverse(c), v)
-	end,
-	VectorToWorldSpace = function(c, v)
-		return turn(c, v)
-	end,
-	VectorToObjectSpace = function(c, v)
+	end),
+	VectorToWorldSpace = each(turn),
+	VectorToObjectSpace = each(function(c, v)
 		return turn(inverse(c), v)
-	end,
+	end),
 	ToOrientation = function(c)
 		return math.asin(math.clamp(-c[9], -1, 1)), math.atan2(c[6], c[12]), math.atan2(c[7], c[8])
 	end,
@@ -1019,7 +1026,7 @@ RN.__index = function(_, k)
 end
 Random = {
 	new = function(seed: number?)
-		return setmetatable({ state = math.floor(seed or 1) % 2147483648 }, RN)
+		return setmetatable({ state = math.floor(seed or S.luck or 1) % 2147483648 }, RN)
 	end,
 	NextNumber = function(r, a, b)
 		local x = next_state(r)
@@ -2732,7 +2739,7 @@ end
 -- reached a gap, after a line `--rivet-gap--`. The players' sides, when the
 -- task has any, hear and run each frame after the server.
 function S.run(main: () -> ())
-	math.randomseed(1)
+	math.randomseed(S.luck or 1) -- random play's begin elsewhere in each play
 	local thread = coroutine.create(main)
 	resume(thread)
 	run_deferred()

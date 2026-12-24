@@ -184,11 +184,13 @@ pub fn signatures(a: &Analysis, callee: Option<u32>, call: &Call) -> Vec<Sig> {
             out.push(s);
         }
     }
-    if call.receiver.is_none()
-        && let Some(s) = p.structs.iter().position(|s| s.name == call.name)
-        && let Some(sig) = own(a, Sym::Struct(s as u32), call)
-    {
-        out.push(sig);
+    if call.receiver.is_none() {
+        let named = a.structs_named(&call.name, None);
+        out.extend(
+            named
+                .into_iter()
+                .filter_map(|s| own(a, Sym::Struct(s), call)),
+        );
     }
     out
 }
