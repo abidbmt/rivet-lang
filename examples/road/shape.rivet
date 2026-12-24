@@ -1,6 +1,6 @@
 use numbers.{METRE}
 use outline.{corners}
-use vehicle.{Plate, Vehicle, facing}
+use vehicle.{Moves, Plate, Vehicle, facing}
 
 -- A vehicle's grey body, cut from the same table as its armour: each plate is there, where a shell meets it. Pieces are
 -- in studs, around the point on the ground under the vehicle's middle.
@@ -9,7 +9,7 @@ pub struct Piece {
     at: CFrame
     size: Vector3
     wedge: bool = false
-    turns: bool = false
+    moves: Moves = .Hull
     shade: Color3
 }
 
@@ -22,8 +22,13 @@ pub fn pieces(vehicle: Vehicle) -> [Piece] {
 
     for body in vehicle.bodies {
         let found = corners(body)
+        let moves: Moves = if body.turns { .Turret } else { .Hull }
 
         for (i, plate) in body.plates.enumerate() {
+            if plate.open {
+                continue
+            }
+
             let shade = GREEN.Lerp(Color3.new(0, 0, 0), i % 4 * 0.05)
             let edge: [Vector3] = []
 
@@ -36,14 +41,14 @@ pub fn pieces(vehicle: Vehicle) -> [Piece] {
             let edge = round(edge, plate)
 
             for k in 2..edge.len() - 1 {
-                triangle(made, edge[1] * METRE, edge[k] * METRE, edge[k + 1] * METRE, body.turns, shade)
+                triangle(made, edge[1] * METRE, edge[k] * METRE, edge[k + 1] * METRE, moves, shade)
             }
         }
     }
 
     for part in vehicle.parts {
         if part.outside and part.job != .Wheel {
-            made.push(Piece(at: CFrame(part.at * METRE), size: part.size * METRE, turns: part.turns, shade: DARK))
+            made.push(Piece(at: CFrame(part.at * METRE), size: part.size * METRE, moves: if part.job == .Gun { .Gun } else if part.turns { .Turret } else { .Hull }, shade: DARK))
         }
     }
 
@@ -68,17 +73,17 @@ fn round(corners: [Vector3], plate: Plate) -> [Vector3] {
 }
 
 -- A triangle is two wedges, back to back along the line from its widest corner.
-fn triangle(made: [Piece], a: Vector3, b: Vector3, c: Vector3, turns: bool, shade: Color3) {
+fn triangle(made: [Piece], a: Vector3, b: Vector3, c: Vector3, moves: Moves, shade: Color3) {
     let ab = (b - a).Magnitude
     let bc = (c - b).Magnitude
     let ca = (a - c).Magnitude
 
     -- Turned until the longest side is from b to c.
     if ab > bc and ab >= ca {
-        triangle(made, c, a, b, turns, shade)
+        triangle(made, c, a, b, moves, shade)
         return
     } else if ca > bc and ca > ab {
-        triangle(made, b, c, a, turns, shade)
+        triangle(made, b, c, a, moves, shade)
         return
     }
 
@@ -97,7 +102,7 @@ fn triangle(made: [Piece], a: Vector3, b: Vector3, c: Vector3, turns: bool, shad
         if wide > 0.01 {
             let middle = (corner + a) / 2
             let at = CFrame.fromMatrix(middle, look.Cross(up), up)
-            made.push(Piece(at: at, size: Vector3(THIN, high, wide), wedge: true, turns: turns, shade: shade))
+            made.push(Piece(at: at, size: Vector3(THIN, high, wide), wedge: true, moves: moves, shade: shade))
         }
     }
 }

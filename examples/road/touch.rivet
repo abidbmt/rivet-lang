@@ -1,19 +1,45 @@
 use drive.{spun}
-use ground.{Box, Valley}
+use ground.{Valley}
 use things.{Car}
 use vehicle.{Chassis, Vehicle}
 
--- What a car's hull runs into: the ground, and boxes that stand. Each touch pushes at one place until nothing goes
+-- What a car's hull runs into: the ground, boxes that stand, and other vehicles. Each touch pushes at one place until nothing goes
 -- farther in.
 
 let RUBS = 0.45
 let ROUNDS = 5
+
+-- Another vehicle that is near enough to touch.
+pub struct Other {
+    frame: CFrame          -- of its hull
+    size: Vector3
+    middle: Vector3        -- of its weight
+    speed: Vector3
+    spin: Vector3
+    weight: number
+}
+
+pub fn seen_as(car: Car) -> Other {
+    let vehicle = car.model.table()
+
+    Other(
+        frame: car.at * CFrame(vehicle.hull_at - vehicle.chassis.middle),
+        size: vehicle.hull,
+        middle: car.at.Position,
+        speed: car.speed,
+        spin: car.spin,
+        weight: vehicle.chassis.weight,
+    )
+}
 
 pub struct Touch {
     -- From the middle of the car's weight.
     arm: Vector3
     normal: Vector3
     deep: number
+
+    -- How fast the place it touches goes on.
+    goes: Vector3 = Vector3.zero
     push: number = 0
     rub: Vector3 = Vector3.zero
 }
@@ -23,7 +49,7 @@ fn half(vehicle: Vehicle) -> Vector3 {
     vehicle.hull / 2
 }
 
-pub fn touches(ground: Valley, vehicle: Vehicle, car: Car) -> [Touch] {
+pub fn touches(ground: Valley, vehicle: Vehicle, car: Car, others: [Other]) -> [Touch] {
     let found: [Touch] = []
     let half = half(vehicle)
     let middle = car.at * (vehicle.hull_at - vehicle.chassis.middle)
@@ -45,7 +71,22 @@ pub fn touches(ground: Valley, vehicle: Vehicle, car: Car) -> [Touch] {
 
     for box in boxes {
         if (box.at - middle).Magnitude < (box.size.Magnitude + vehicle.hull.Magnitude) / 2 {
-            meet(vehicle, car, middle, box, found)
+            meet(vehicle, car, middle, box.frame(), box.size, found)
+        }
+    }
+
+    for other in others {
+        let first = found.len() + 1
+        meet(vehicle, car, middle, other.frame, other.size, found)
+
+        -- Each gives way by its weight: together they go on as one would that weighs as much as both.
+        for i in first..found.len() {
+            let touch = found[i]
+            let at = car.at.Position + touch.arm
+            let mine = car.speed + car.spin.Cross(touch.arm)
+            let its = other.speed + other.spin.Cross(at - other.middle)
+            let share = other.weight / (other.weight + vehicle.chassis.weight)
+            touch.goes = mine.Lerp(its, share)
         }
     }
 
@@ -58,12 +99,11 @@ fn reach(sides: [Vector3], half: Vector3, way: Vector3) -> number {
 }
 
 -- The shallowest way out of a box, and the corners of each that are in the other.
-fn meet(vehicle: Vehicle, car: Car, middle: Vector3, box: Box, found: [Touch]) {
+fn meet(vehicle: Vehicle, car: Car, middle: Vector3, frame: CFrame, size: Vector3, found: [Touch]) {
     let half = half(vehicle)
-    let other = box.size / 2
-    let frame = box.frame()
+    let other = size / 2
     let mine = car.at.Rotation + middle
-    let apart = middle - box.at
+    let apart = middle - frame.Position
     let a = [mine.RightVector, mine.UpVector, mine.LookVector]
     let b = [frame.RightVector, frame.UpVector, frame.LookVector]
     var normal = Vector3.zero
@@ -130,7 +170,7 @@ pub fn untangle(chassis: Chassis, car: Car, found: [Touch]) {
 
     for _ in 1..ROUNDS {
         for (i, touch) in found.enumerate() {
-            let speed = car.speed + car.spin.Cross(touch.arm)
+            let speed = car.speed + car.spin.Cross(touch.arm) - touch.goes
             let into = speed.Dot(touch.normal)
             let before = touch.push
             touch.push = math.max(before - into * hefts[i], 0)

@@ -1,28 +1,56 @@
-use arena.{arena, park, screen}
-use drawn.{draw_cars}
+use arena.{arena, screen}
+use drawn.{draw_all}
 use ground.{my_ground}
 use measure.{note}
+use programs.{convoy, drive_convoys}
+use seats.{get_out, numbered, park, sit, sits_in}
+use things.{Mover, car_of}
 use told.{tell}
 use view.{look}
 use world.{build}
 
+-- Three to a car, and a truck that a program drives to the farm and back.
+
+arena.before = |_| drive_convoys()
 arena.run()
-var spot = 0
+let herons: [int] = []
+
+-- Where cars stand in the camp and on the road out of it, metres east.
+let CAMP = [-712, -720, -728, -670, -660, -650, -640, -630]
+let _ = convoy(-690, 11)
+
+-- The first free seat, in a new car when all are full.
+fn seat(who: Mover) {
+    for number in herons {
+        let (car, _) = numbered(number) ?? continue
+
+        for place in 1..3 {
+            if sits_in(car, place) == nil {
+                sit(who, number, place)
+                return
+            }
+        }
+    }
+
+    let number = (car_of(park(.Heron, CAMP[herons.len() % CAMP.len() + 1]).near) ?? return).number
+    herons.push(number)
+    sit(who, number, 1)
+}
 
 on Players.entered |player, stay| {
-    let car = arena.add(player)
-    park(car, spot % 4)
-    spot += 1
+    let man = arena.add(player)
+    seat(man)
 
     on stay.ended {
-        arena.remove(car)
+        get_out(man)
+        arena.remove(man)
     }
 }
 
 client {
     screen.drawn = |dt| {
         note(dt)
-        draw_cars()
+        draw_all()
         look(dt)
         tell()
     }
