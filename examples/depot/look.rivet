@@ -1,4 +1,5 @@
 use units.{Kind}
+use factory.{Item, Machine}
 
 -- How things look: grey boxes.
 
@@ -6,6 +7,7 @@ pub let PICKED = Color3.fromRGB(250, 236, 130)
 pub let SHOT = Color3.fromRGB(255, 214, 120)
 pub let GRASS = Color3.fromRGB(112, 118, 104)
 pub let ROCK = Color3.fromRGB(150, 148, 142)
+pub let BELT = Color3.fromRGB(62, 64, 66)
 pub let CAN = Color3.fromRGB(130, 220, 140)
 pub let CANNOT = Color3.fromRGB(230, 80, 70)
 pub let AIM = Color3.fromRGB(240, 150, 60)
@@ -36,4 +38,34 @@ pub client fn body_of(kind: Kind, side: int, into: Folder) -> Part {
         CastShadow: kind == .Car,
         Parent: into,
     )
+}
+
+pub fn item_color(item: Item) -> Color3 {
+    match item {
+        Ore => Color3.fromRGB(150, 96, 60)
+        Plate => Color3.fromRGB(196, 204, 214)
+        Shell => Color3.fromRGB(226, 178, 66)
+    }
+}
+
+pub fn machine_color(kind: Machine) -> Color3 {
+    match kind {
+        Mine => Color3.fromRGB(120, 92, 74)
+        Smelter => Color3.fromRGB(150, 92, 66)
+        Press => Color3.fromRGB(108, 122, 138)
+        Store => Color3.fromRGB(134, 128, 104)
+        Splitter => Color3.fromRGB(100, 100, 108)
+        Gun => Color3.fromRGB(70, 78, 72)
+    }
+}
+
+pub fn machine_height(kind: Machine) -> number {
+    match kind {
+        Mine => 5
+        Smelter => 9
+        Press => 7
+        Store => 6
+        Splitter => 3
+        Gun => 4
+    }
 }

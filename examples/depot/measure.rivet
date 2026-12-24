@@ -3,6 +3,8 @@ use map.{FIELD, base_of}
 use units.{Unit}
 use orders.{give}
 use wire.{compare}
+use factory.{Factory}
+use guns.{plants}
 
 -- What a step costs the server, measured where it counts: `rivet test --roblox` runs this on a real one.
 
@@ -67,4 +69,32 @@ test("the cost of a battle's step, on a real server") {
     print("compare: half under {at_most(tells, 0.5)}, 95 of 100 under {at_most(tells, 0.95)}")
     print("all of a step: half under {at_most(steps, 0.5)}, 95 of 100 under {at_most(steps, 0.95)}")
     print("{told / 500} units told of in a step, {Unit.len()} left, {server >= 0}")
+}
+
+test("what 20,000 machines that stand still cost, on a real server") {
+    let server = workspace.DistributedGameTime
+    let idle = Factory()
+
+    for _ in 1..20000 {
+        idle.add(.Smelter)
+    }
+
+    let still: [number] = []
+    let works: [number] = []
+
+    for step in 1..1000 {
+        let start = os.clock()
+        idle.run(step)
+        let between = os.clock()
+
+        for plant in plants {
+            plant.factory.run(step)
+        }
+
+        still.push(between - start)
+        works.push(os.clock() - between)
+    }
+
+    print("20,000 machines that stand still: under {at_most(still, 0.95)} in 95 of 100, all of 1,000 steps under {at_most(still, 1)}")
+    print("two plants of 20 at work: under {at_most(works, 0.95)} in 95 of 100, {server >= 0}")
 }

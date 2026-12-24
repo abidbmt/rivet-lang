@@ -118,6 +118,8 @@ fn stops(unit: Unit) -> bool {
     }
 }
 
+let dying: [Unit] = []
+
 pub fn fire(tick: int) {
     shots.clear()
     fallen.clear()
@@ -125,8 +127,6 @@ pub fn fire(tick: int) {
     if tick % LOOK_EVERY == 1 {
         sort_by_plot()
     }
-
-    let dying: [Unit] = []
 
     for unit in Unit {
         if let foe = unit.foe {
@@ -148,16 +148,25 @@ pub fn fire(tick: int) {
 
         unit.ready = tick + unit.kind.reload()
         shots.push(Shot(from: unit.id, at: foe.id, from_known: unit.known, at_known: foe.known))
-        foe.health -= unit.kind.damage()
-
-        if foe.health <= 0 and foe.health + unit.kind.damage() > 0 {
-            dying.push(foe)
-        }
+        hurt(foe, unit.kind.damage())
     }
+}
 
+pub fn hurt(unit: Unit, by: int) {
+    unit.health -= by
+
+    if unit.health <= 0 and unit.health + by > 0 {
+        dying.push(unit)
+    }
+}
+
+-- Takes out the fallen, once all of a step's shots are fired: whoever falls still fires in that step.
+pub fn bury() {
     for unit in dying {
         fallen.push(Loss(id: unit.id, known: unit.known))
         put_out(unit)
         remove_unit(unit)
     }
+
+    dying.clear()
 }

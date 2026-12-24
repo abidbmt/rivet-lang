@@ -1,7 +1,8 @@
 # Depot: hundreds of units that do as they are told
 
-The grey boxes of a war game: two sides of 600 units, the orders a player gives them, and the fog between
-them. Built in parts, each played before the next (plan step 7). The factory that feeds the guns comes next.
+The grey boxes of a war game: two sides of 600 units, the orders a player gives them, the fog between them,
+and the machines that feed each side's four big guns. Built in parts, each played before the next (plan
+step 7).
 
 One player commands a side, two play each other, and a side without a player sends waves by itself.
 
@@ -29,6 +30,12 @@ the server says a third of a second later. The server starts them in its next st
 **Few bytes.** A client moves each unit straight on at the pace it was last told, and the server does the
 same sum: it speaks only of those who are no longer there. A side is never told of a unit it doesn't see.
 
+**Machines that sleep.** Mines dig ore, smelters make plates, presses make shells, and a store and a splitter
+hand them to the guns, all on belts. A machine sleeps until the step in which it has something to do, and a
+belt is only a list of when each thing was put on it: where it lies follows from that, on the server and on
+the clients. So what stands still costs nothing, and a client hears only what goes on a belt or comes off. A
+machine that stands still says why.
+
 | File | What it holds |
 |---|---|
 | [ground.rivet](ground.rivet) | The squares of the map, open and closed, and whether a straight line is clear |
@@ -39,10 +46,13 @@ same sum: it speaks only of those who are no longer there. A side is never told 
 | [press.rivet](press.rivet) | Pushing apart, and keeping out of walls |
 | [orders.rivet](orders.rivet) | What an order does, and what comes after it |
 | [sight.rivet](sight.rivet), [fight.rivet](fight.rivet) | What a side sees, and who fires at whom |
+| [factory.rivet](factory.rivet), [plant.rivet](plant.rivet) | Machines and belts, and where each side's stand |
+| [guns.rivet](guns.rivet) | The big guns, and what a shell does |
 | [battle.rivet](battle.rivet) | A step of all of it, with the tests of orders |
 | [play.rivet](play.rivet), [foe.rivet](foe.rivet) | The game on the server, and the side nobody commands |
 | [wire.rivet](wire.rivet) | What a client is told |
-| [shown.rivet](shown.rivet), [fog.rivet](fog.rivet), [view.rivet](view.rivet), [look.rivet](look.rivet) | What a player sees |
+| [shown.rivet](shown.rivet), [fog.rivet](fog.rivet), [view.rivet](view.rivet), [look.rivet](look.rivet) | What a player sees of the units and the ground |
+| [plant_shown.rivet](plant_shown.rivet) | What a player sees of the belts, and the shells in the air |
 | [controls.rivet](controls.rivet) | Picking and sending |
 | [courses.rivet](courses.rivet), [played.rivet](played.rivet), [measure.rivet](measure.rivet), [meter.rivet](meter.rivet) | The tests of the crowd, of the game, and what it costs |
 
@@ -57,7 +67,9 @@ They squeeze in a gap: there, two men may come within half a man's width of each
 
 ## What it costs
 
-On a real Roblox server (24 December 2026, `rivet test --roblox`), with 600 a side in one battle and nobody
-falling: a step takes 5.5 ms, and under 7.6 ms in 95 of 100. It is spread over three frames, ten times a
-second. In a step about 300 of the 1,200 units need a word, 6 bytes each: 18 KB a second to a player who
-sees them all.
+On a real Roblox server (24 December 2026, `rivet test --roblox`), with 600 a side in one battle, nobody
+falling, and all 40 machines at work: a step takes 5.7 ms, and under 7.6 ms in 95 of 100. It is spread over
+three frames, ten times a second. An order to 600 takes 4.4 ms. In a step about 310 of the 1,200 units need a
+word, 6 bytes each: 19 KB a second to a player who sees them all. A side's belts are about 90 bytes a second.
+
+The 40 machines take 0.01 ms of a step, and 20,000 more that stand still 0.02 ms.
