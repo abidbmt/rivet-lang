@@ -1,0 +1,4 @@
+main.rivet:224:18: warning: a list's own method does `table.clone` in Rivet
+  224 |     let copied = table.clone(rows)
+      |                  ^^^^^^^^^^^^^^^^^
+     help: write `rows.copy()`

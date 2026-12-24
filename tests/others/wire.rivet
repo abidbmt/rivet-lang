@@ -1,4 +1,4 @@
-use rivet.act.{Host, Screen, Packet}
+use rivet.act.{Host, Screen}
 
 -- A network inside one program, both ways between a server's things and one player's screen, drawn from
 -- a seed: a way that takes so long, more by chance as the motion test had it, and messages lost in runs.
@@ -8,28 +8,9 @@ struct Due {
     run: fn()
 }
 
--- What the other side gets is a copy, so neither sees the other's tables.
-fn apart(value: any) -> any {
-    let from = value as? [string: any] ?? return value
-
-    if table.isfrozen(from) or value is CFrame or from["UserId"] != nil {
-        return value
-    }
-
-    let to: [string: any] = [:]
-
-    for (key, item) in from {
-        to[key] = apart(item)
-    }
-
-    to
-}
-
--- One of the ways that messages go: how many went, the newest that came, whether it is losing them.
+-- One of the ways that messages go: when the last one comes, and whether it is losing them.
 pub struct Way {
     last: number = 0
-    sent: int = 0
-    heard: int = 0
     losing: bool = false
     at: number = -1
     comes: number = 0
@@ -96,8 +77,6 @@ pub struct Wire {
 pub fn connect[N, O, K, H, E](wire: Wire, server: Host[N, O, K, H, E], screen: Screen[N, O, K, H, E]) {
     let me = screen.me
     let all = Way()
-    let newest = Way()
-    let beats = Way()
     let down = Way()
     let up = Way()
     server.leave(me)
@@ -105,12 +84,11 @@ pub fn connect[N, O, K, H, E](wire: Wire, server: Host[N, O, K, H, E], screen: S
 
     -- Each player's messages go over their own network.
     let show_others = server.show
-    let newest_others = server.newest!
-    let beat_others = server.beat
+    let newest_others = server.newest
 
-    server.show = |player, packet| {
+    server.show = |player, data| {
         if player != me {
-            show_others(player, packet)
+            show_others(player, data)
             return
         }
 
@@ -123,43 +101,15 @@ pub fn connect[N, O, K, H, E](wire: Wire, server: Host[N, O, K, H, E], screen: S
 
         at = math.max(at, all.last)
         all.last = at
-        let its: Packet[N, O, E] = apart(packet)
-        wire.put(at, || screen.hear(its))
+        wire.put(at, || screen.hear(data))
     }
 
-    server.newest = |player, packet| {
-        if player != me {
-            newest_others(player, packet)
-            return
+    server.newest = |player, data| {
+        if player == me {
+            wire.loose(down, || screen.hear_newest(data))
+        } else {
+            newest_others(player, data)
         }
-
-        newest.sent += 1
-        let number = newest.sent
-        let its: Packet[N, O, E] = apart(packet)
-
-        wire.loose(down, || {
-            if number > newest.heard {
-                newest.heard = number
-                screen.hear_newest(its)
-            }
-        })
-    }
-
-    server.beat = |player, name, tick, count, margin| {
-        if player != me {
-            beat_others(player, name, tick, count, margin)
-            return
-        }
-
-        beats.sent += 1
-        let number = beats.sent
-
-        wire.loose(down, || {
-            if number > beats.heard {
-                beats.heard = number
-                screen.beat(tick, count, margin)
-            }
-        })
     }
 
     screen.send = |text| wire.loose(up, || server.hear(me, text))

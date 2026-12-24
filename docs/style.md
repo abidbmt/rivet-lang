@@ -1102,6 +1102,34 @@ on coin.Touched |hit| {
 }
 ```
 
+## Sounds
+
+A sound a player should be able to point at is a `Recording`, in a table of its own file, and one line where it happens: `play(STEP, at)`, `play(STEP, follow: || body.Position)`, `play_shot(RIFLE, muzzle, way)`. How far it carries and how much it says belong to the recording, never to the call. A click of a menu is an asset struct's `Sound`, played by name.
+
+```rivet
+use rivet.sound.{Recording, play}
+
+asset struct Doors {
+    @id(9120811299)
+    slam: Sound
+}
+
+client let SLAM = Recording(file: Doors.slam, loud: 0.8, carries: 40)
+
+client fn slammed(door: BasePart) {
+    play(SLAM, door.Position)
+}
+```
+
+```rivet,avoid
+client fn slammed(door: BasePart) {
+    let sound = Doors.slam.Clone()
+    sound.RollOffMaxDistance = 140
+    sound.Parent = door
+    sound.Play()
+}
+```
+
 ## Areas and hits
 
 A player coming into a part is `on part.entered |player, stay|`, and what lasts while they are in it is tied to `stay`; `part.players()` is who is in it now. A part that only marks an area is `CanCollide: false` and `CanQuery: false`, so rays pass it. A shot that lands at once, a laser or a gun, is `rivet.hits`' `ray`, skipping the shooter's body; who is around a point is `players_near`; and the player whose character holds a part is `player_of(part)`, never `Players.GetPlayerFromCharacter` of the part's `Parent`, which an accessory's handle doesn't have as its character.
@@ -1457,7 +1485,7 @@ fn start_race() {
 }
 ```
 
-A field sent many times a second says how fine it goes, `@sent(nearest: 1 / 256)`, and one the other side can do without says `@sent(never)`. No second struct of whole numbers, and no pair of functions that turn one into the other.
+A field sent many times a second says how fine it goes, `@sent(nearest: 1 / 256)`, and one the other side can do without says `@sent(never)`. No second struct of whole numbers, and no pair of functions that turn one into the other. What `rivet.act` moves needs no remote at all: the words stand at the fields of its `near` and `own`.
 
 `rivet.note`'s `tell(player, text)` and `tell.all(text)` put a line on a player's screen; `rivet.round`'s `wait_for_players` and `count_down` run a round's start.
 

@@ -72,8 +72,16 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/sector.rivet"),
     ),
     (
+        "rivet/sending.rivet",
+        include_str!("../../framework/sending.rivet"),
+    ),
+    (
         "rivet/skyline.rivet",
         include_str!("../../framework/skyline.rivet"),
+    ),
+    (
+        "rivet/sound.rivet",
+        include_str!("../../framework/sound.rivet"),
     ),
     (
         "rivet/spring.rivet",
@@ -151,6 +159,10 @@ pub const LIVES: &str = "rivet/lives.rivet";
 /// The file with which the framework tells a play build's numbers which step
 /// runs (`crate::numbers`); no game reads it.
 pub const NUMBERS: &str = "rivet/numbers.rivet";
+
+/// The file whose `Sending[T]` Rivet itself makes for each type
+/// (`luau/sending.rs`).
+pub const SENDING: &str = "rivet/sending.rivet";
 
 /// The files a game reads without `use`, each part of a game that names
 /// what it gives. They run before the game's own files, in this order.

@@ -1,0 +1,205 @@
+-- A change made where its value is used, by Luau's own `table` calls or by a
+-- generic function is told as any other: a `synced` list goes to each player,
+-- and what a screen shows follows a client's own.
+struct Lot {
+    bids: [int] = []
+    owners: [string: int] = [:]
+}
+
+synced var line: [int] = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+synced var lot = Lot()
+
+client var own: [int] = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+player struct Seen {
+    screen: string = ""
+    wrong: string = ""
+}
+
+server remote fn sees(player: Player, screen: string) {
+    let seen = Seen.of(player) ?? return
+    seen.screen = screen
+}
+
+server remote fn was_wrong(player: Player, what: string) {
+    let seen = Seen.of(player) ?? return
+    seen.wrong = "{seen.wrong} {what}"
+}
+
+fn text(xs: [int]) -> string {
+    xs.map(|x| "{x}").join(" ")
+}
+
+fn add[T](xs: [T], x: T) {
+    xs.push(x)
+}
+
+fn set[T](found: [string: T], name: string, x: T) {
+    found[name] = x
+}
+
+fn small(n: int?) -> int? {
+    let some = n ?? return nil
+    if some < 5 { some } else { nil }
+}
+
+fn given_back() -> int? {
+    return line.pop()
+}
+
+fn at_the_end() -> int? {
+    line.remove(1)
+}
+
+fn in_an_if() -> int {
+    if let x = line.pop() {
+        return x
+    }
+
+    0
+}
+
+fn before_leaving() -> int {
+    small(line.pop()) ?? return 0
+}
+
+fn shuffled(xs: [int]) -> int {
+    let random = Random.new(1)
+    var rounds = 0
+
+    while xs[1] == 1 and rounds < 100 {
+        random.Shuffle(xs)
+        rounds += 1
+    }
+
+    xs[1]
+}
+
+client fn own_in_an_if() -> int {
+    if let x = own.pop() {
+        return x
+    }
+
+    0
+}
+
+client fn own_before_leaving() -> int {
+    small(own.pop()) ?? return 0
+}
+
+client fn own_in_a_loop() -> int {
+    while (own.pop() ?? 0) > 1 {
+        return own.len()
+    }
+
+    0
+}
+
+client fn own_in_a_list() -> int {
+    for x in [own.pop() ?? 0] {
+        return x
+    }
+
+    0
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    let screen = ScreenGui(Name: "Lines", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(Name: "Sent", Text: "{text(line)}, {text(lot.bids)}, {lot.owners.len()}")
+        TextLabel(Name: "Own", Text: text(own))
+    }
+
+    let sent = screen.FindFirstChild("Sent") as? TextLabel ?? return
+    let shown = screen.FindFirstChild("Own") as? TextLabel ?? return
+
+    fn check(what: string) {
+        if shown.Text != text(own) {
+            was_wrong(what)
+        }
+    }
+
+    let last = own.pop()
+    check("let")
+    own_in_an_if()
+    check("if")
+    own_before_leaving()
+    check("leaving")
+    own_in_a_loop()
+    check("loop")
+    own_in_a_list()
+    check("list")
+    add(own, last ?? 0)
+    check("generic")
+    table.insert(own, 1, 8)
+    check("insert")
+
+    every(0.1) {
+        sees(sent.Text)
+    }
+}
+
+fn sent(player: Player) -> string {
+    await task.wait(0.3)
+    Seen.of(player)!.screen
+}
+
+test("each change of a synced list reaches the player") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    expect(await sent(ana) == "1 2 3 4 5 6 7 8 9, , 0")
+
+    let last = line.pop()
+    expect(last == 9)
+    expect(await sent(ana) == "1 2 3 4 5 6 7 8, , 0")
+
+    given_back()
+    expect(await sent(ana) == "1 2 3 4 5 6 7, , 0")
+
+    at_the_end()
+    expect(await sent(ana) == "2 3 4 5 6 7, , 0")
+
+    in_an_if()
+    expect(await sent(ana) == "2 3 4 5 6, , 0")
+
+    before_leaving()
+    expect(await sent(ana) == "2 3 4 5, , 0")
+
+    if line.pop() == nil {
+        return
+    }
+
+    expect(await sent(ana) == "2 3 4, , 0")
+
+    print("{line.pop() ?? 0}")
+    expect(await sent(ana) == "2 3, , 0")
+
+    table.insert(line, 1, 7)
+    expect(await sent(ana) == "7 2 3, , 0")
+
+    add(line, 1)
+    expect(await sent(ana) == "7 2 3 1, , 0")
+
+    add(lot.bids, 5)
+    set(lot.owners, "Bo", 1)
+    expect(await sent(ana) == "7 2 3 1, 5, 1")
+
+    table.insert(lot.bids, 1, 6)
+    expect(await sent(ana) == "7 2 3 1, 6 5, 1")
+}
+
+test("a list Roblox shuffles is read again, and reaches the player") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    line = [1, 2, 3, 4]
+    expect(shuffled(line) != 1)
+    expect(await sent(ana) == "{text(line)}, , 0")
+    Random.new(2).Shuffle(line)
+    expect(await sent(ana) == "{text(line)}, , 0")
+}
+
+test("each change of a client's own list shows") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    await task.wait(0.5)
+    expect(Seen.of(ana)!.wrong == "")
+}

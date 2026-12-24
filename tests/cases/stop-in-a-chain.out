@@ -1,0 +1,15 @@
+error: stop-in-a-chain.rivet:14: no place 6 in a list of 1
+  at stop-in-a-chain.rivet:14
+  in the `spawn` at stop-in-a-chain.rivet:10
+error: stop-in-a-chain.rivet:23: no place 5 in a list of 1
+  at stop-in-a-chain.rivet:23
+  in the `spawn` at stop-in-a-chain.rivet:20
+error: stop-in-a-chain.rivet:32: no place 5 in a list of 1
+  at stop-in-a-chain.rivet:32
+  in the `spawn` at stop-in-a-chain.rivet:29
+error: stop-in-a-chain.rivet:41: no place 5 in a list of 1
+  at stop-in-a-chain.rivet:41
+  in the `spawn` at stop-in-a-chain.rivet:38
+error: stop-in-a-chain.rivet:50: no place 2 in a list of 1
+  at stop-in-a-chain.rivet:50
+  in the `spawn` at stop-in-a-chain.rivet:45

@@ -76,10 +76,9 @@ fn rig(
     ping: number = 0.1,
     jitter: number = 0,
     seed: int = 1,
-    newest: bool = false,
 ) -> Rig {
     let heard: [Sound] = []
-    let server = if newest { host(make(), |_, _| {}, |_, _| {}) } else { host(make(), |_, _| {}) }
+    let server = host(make())
     let screen = screen_of(make(), player, |sound| heard.push(sound))
     let wire = Wire(ping: ping, jitter: jitter, random: Random.new(seed))
     connect(wire, server, screen)
@@ -218,7 +217,7 @@ test("her car is put right at 30 frames a second, whatever others do") {
         one.near.x += 1
     })
 
-    let r = rig(ana, make, newest: true)
+    let r = rig(ana, make)
     let car = r.server.add(ana)
     let _ = r.server.add()
     r.run(201)
@@ -298,36 +297,41 @@ test("a press in the first moment of the server's standing still sounds once") {
     expect(wrong.len() == 0)
 }
 
-test("what her step tells by the clock is heard once, also when the server stood still for a second") {
+test("what her step tells by the clock is heard once, also when the server stood still for a second, twice") {
     let ana = await join("Ana")
 
-    let r = rig(ana, || rules(|one, at| {
-        if at.tick % 30 == 0 {
-            at.tell(.Tick(at.tick))
+    for ping in [0.1, 0.3] {
+        let r = rig(ana, || rules(|one, at| {
+            if at.tick % 30 == 0 {
+                at.tell(.Tick(at.tick))
+            }
+        }), ping: ping)
+
+        let _ = r.server.add(ana)
+        r.run(120)
+
+        for then in [30, 300] {
+            for _ in 1..60 {
+                r.screen.frame(1 / 60)
+                r.wire.now += 1 / 60
+            }
+
+            r.run(then)
         }
-    }))
 
-    let _ = r.server.add(ana)
-    r.run(100)
+        let times: [int: int] = [:]
 
-    for _ in 1..60 {
-        r.screen.frame(1 / 60)
-        r.wire.now += 1 / 60
-    }
-
-    r.run(300)
-    let times: [int: int] = [:]
-
-    for sound in r.heard {
-        match sound {
-            Tick(n) => { times[n] += 1 }
-            _ => {}
+        for sound in r.heard {
+            match sound {
+                Tick(n) => { times[n] += 1 }
+                _ => {}
+            }
         }
-    }
 
-    let ticks = times.len()
-    print("{r.heard.len()} sounds of {ticks} ticks")
-    expect(ticks > 10 and r.heard.len() == ticks)
+        let ticks = times.len()
+        print("{r.heard.len()} sounds of {ticks} ticks")
+        expect(ticks > 10 and r.heard.len() == ticks)
+    }
 }
 
 test("a press right after her machine stood still sounds once, also while she goes on at every step") {
@@ -336,7 +340,7 @@ test("a press right after her machine stood still sounds once, also while she go
 
     for each in 1..3 {
         for long in 6..40 {
-            let r = rig(ana, ping: 0.02, newest: true)
+            let r = rig(ana, ping: 0.02)
             let _ = r.server.add(ana)
             r.run(200)
             r.screen.hands.lean = 1
@@ -452,7 +456,7 @@ test("a thing that every screen runs now and then stops no step") {
     }
 
     for seed in 1..12 {
-        let r = rig(ana, make, jitter: 0.08, seed: seed, newest: true)
+        let r = rig(ana, make, jitter: 0.08, seed: seed)
         let _ = r.server.add(ana)
         let his = r.server.add(bo)
         r.run(60)
@@ -614,7 +618,7 @@ test("a sound that comes before her own step tells it is heard once") {
         one.near.x += 1
     })
 
-    let r = rig(ana, make, newest: true)
+    let r = rig(ana, make)
     let _ = r.server.add(ana)
     r.run(240)
     let newest = r.server.newest
@@ -770,7 +774,7 @@ test("a new body has its `own()` from its first step, whatever message comes fir
             one.near.out = true
             one.own().apart += 1
             one.near.out = false
-        }), jitter: 0.08, seed: seed, newest: true)
+        }), jitter: 0.08, seed: seed)
 
         let _ = r.server.add(ana)
         let _ = r.server.add()
@@ -876,7 +880,7 @@ test("a new car that every screen runs sounds once, also after two seconds witho
     }
 
     for after in 1..40 {
-        let r = rig(ana, make, ping: 0.2, newest: true)
+        let r = rig(ana, make, ping: 0.2)
         let _ = r.server.add(ana)
         r.run(150)
         r.wire.loss = 90
@@ -922,23 +926,26 @@ test("who gets into a car that wasn't near enough yet is still seen, and the car
         made
     }
 
-    let r = rig(ana, make)
-    let _ = r.server.add(ana)
-    let other = r.server.add()
-    let car = r.server.add()
-    other.near.x = 55
-    car.near.x = 63
-    car.near.out = true
-    r.run(120)
-    let before = r.screen.things().len()
-    other.near.acts = car.id
-    other.near.x = 0
-    r.run(120)
-    let its = r.screen.at.thing(other.id)
-    let place = if let its = its { r.screen.place(its) } else { nil }
-    print("{before} things, then {r.screen.things().len()}, and who got in is at {place?.Position ?? Vector3.zero}")
-    expect(before == 2 and r.screen.things().len() == 3)
-    expect(place?.Position?.X == 63)
+    for car_first in [true, false] {
+        let r = rig(ana, make)
+        let _ = r.server.add(ana)
+        let first = r.server.add()
+        let second = r.server.add()
+        let (car, other) = if car_first { (first, second) } else { (second, first) }
+        other.near.x = 55
+        car.near.x = 63
+        car.near.out = true
+        r.run(120)
+        let before = r.screen.things().len()
+        other.near.acts = car.id
+        other.near.x = 0
+        r.run(120)
+        let its = r.screen.at.thing(other.id)
+        let place = if let its = its { r.screen.place(its) } else { nil }
+        print("{before} things, then {r.screen.things().len()}, and who got in is at {place?.Position ?? Vector3.zero}")
+        expect(before == 2 and r.screen.things().len() == 3)
+        expect(place?.Position?.X == 63)
+    }
 }
 
 test("who takes a thing over runs its first steps whole, and hears its sounds once") {
@@ -966,7 +973,7 @@ test("who takes a thing over runs its first steps whole, and hears its sounds on
     }
 
     for seed in 1..40 {
-        let r = rig(ana, make, ping: 0.4, jitter: 0.08, seed: seed, newest: true)
+        let r = rig(ana, make, ping: 0.4, jitter: 0.08, seed: seed)
         r.wire.loss = 15
         let _ = r.server.add(ana)
         let one = r.server.add()
@@ -1088,25 +1095,45 @@ test("who is out of reach for a quarter of a second isn't seen standing there") 
         made
     }
 
-    let r = rig(ana, make, jitter: 1)
-    let _ = r.server.add(ana)
-    let one = r.server.add()
-    one.near.x = 50
-    r.run(300)
-
-    -- The messages came so unevenly that she sees all half a second later, and now they come at once.
-    r.wire.jitter = 0
+    var frames = 0
     var seen = 0
 
-    for n in 1..100 {
-        one.near.x = if n <= 15 { 80 } else { 50 }
-        r.run(1)
-        seen += r.screen.things().len() - 1
+    for seed in 1..5 {
+        let r = rig(ana, make, jitter: 1, seed: seed)
+        let _ = r.server.add(ana)
+        let one = r.server.add()
+        one.near.x = 50
+        r.run(300)
+
+        -- The messages came so unevenly that she sees all half a second later, and now they come at once.
+        r.wire.jitter = 0
+        let show = r.server.show
+        var gone = 0
+
+        r.server.show = |player, data| {
+            if let ids = r.server.viewer_of(player)?.gone {
+                gone = if ids.len() > 0 { r.server.at.tick } else { gone }
+            }
+
+            show(player, data)
+        }
+
+        for n in 1..100 {
+            one.near.x = if n <= 15 { 80 } else { 50 }
+            r.run(1)
+
+            -- The server looks who is near four times a second, and her moment may jump on in between.
+            if gone > 0 and r.screen.shown > gone and r.screen.shown < gone + 14 {
+                frames += 1
+                seen += r.screen.things().len() - 1
+            }
+        }
+
+        expect(r.screen.things().len() == 2)
     }
 
-    print("seen in {seen} of 100 frames, and it was gone for 15 steps")
-    expect(seen <= 86)
-    expect(r.screen.things().len() == 2)
+    print("seen in {seen} of the {frames} frames that show when it was gone")
+    expect(seen == 0 and frames > 10)
 }
 
 test("what is given to her and on to nobody in one step isn't hers") {

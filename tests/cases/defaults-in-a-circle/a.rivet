@@ -1,0 +1,9 @@
+use b.{Outer}
+
+pub struct Inner {
+    speed: number = 880
+}
+
+pub fn twice(of: Outer) -> number {
+    of.inner.speed * 2
+}
