@@ -1,4 +1,4 @@
-use rivet.act.{RATE, Packet, Since}
+use rivet.act.{Later, RATE, Packet, Since}
 use soldier.{Doing, Grip, Hold, Near, Noise, Own, Side, fallen}
 
 -- What a soldier is as the server sends it, thirty times a second for each: the same as `Near` and `Own`, in
@@ -23,8 +23,6 @@ pub struct NearSent {
     crouch: int
     lean: int
     shaken: int
-    blows: int
-    blow: int
     side: Side
     stride: int
     since: int
@@ -48,8 +46,6 @@ pub fn near_sent(near: Near) -> NearSent {
         crouch: math.clamp(math.round(near.crouch * SHARES), 0, SHARES),
         lean: math.clamp(math.round(near.lean * SHARES), -SHARES, SHARES),
         shaken: math.clamp(math.round(near.shaken * SHARES), 0, SHARES),
-        blows: math.clamp(near.blows, 0, 3),
-        blow: if near.blows > 0 { near.blow } else { 0 },
         side: near.side,
         stride: math.clamp(math.round(near.stride * STRIDES), 0, 1048575),
         since: near.since.began,
@@ -68,8 +64,6 @@ pub fn near_heard(sent: NearSent) -> Near {
         crouch: sent.crouch / SHARES,
         lean: sent.lean / SHARES,
         shaken: sent.shaken / SHARES,
-        blows: sent.blows,
-        blow: sent.blow,
         side: sent.side,
         stride: sent.stride / STRIDES,
         since: Since(began: sent.since),
@@ -95,6 +89,9 @@ pub struct OwnSent {
     -- Where the slow waves of the breath and the arms are, in thousandths.
     breath: int
     drift: int
+
+    -- The steps at which a blow will be felt.
+    blows: [int]
 }
 
 pub fn own_sent(own: Own, whole: bool) -> OwnSent {
@@ -113,6 +110,7 @@ pub fn own_sent(own: Own, whole: bool) -> OwnSent {
         up: math.clamp(math.round(turned.Y * 200), -200000, 200000),
         breath: math.round(own.hold.breath * 1000),
         drift: math.round(own.hold.drift * 1000),
+        blows: own.blows.waits.map(|blow| blow.tick),
     )
 }
 
@@ -125,6 +123,18 @@ fn agree(sent: OwnSent, mine: Own) -> bool {
         or math.abs(sent.left / 200 - turned.X) > 0.02 or math.abs(sent.up / 200 - turned.Y) > 0.02 {
             return false
         }
+
+    let waits = mine.blows.waits
+
+    if sent.blows.len() != waits.len() {
+        return false
+    }
+
+    for (i, tick) in sent.blows.enumerate() {
+        if waits[i].tick != tick {
+            return false
+        }
+    }
 
     let hold = sent.hold ?? return true
 
@@ -152,6 +162,12 @@ pub fn own_heard(sent: OwnSent, mine: Own?) -> Own {
         hold.drift = sent.drift / 1000
     }
 
+    let blows: Later[int] = Later()
+
+    for tick in sent.blows {
+        blows.add(1, tick)
+    }
+
     Own(
         tired: sent.tired / 250,
         hold: hold,
@@ -161,6 +177,7 @@ pub fn own_heard(sent: OwnSent, mine: Own?) -> Own {
         spare: sent.spare,
         shots: sent.shots,
         next: sent.next / 1000,
+        blows: blows,
     )
 }
 

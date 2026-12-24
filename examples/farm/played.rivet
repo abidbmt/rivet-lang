@@ -12,7 +12,7 @@ use numbers.{METRE, numbers}
 use rounds.{Hit}
 use others.{stance_of}
 use soldier.{Hands, Near, Soldier, eased, facing, fallen, start}
-use view.{at_once, gun, held, played, shown}
+use view.{gun, held, played, shown}
 use walk.{eye_of, feet_of}
 
 -- The farm played by a script, for its tests: the keys come from a list, and every number is taken where
@@ -206,7 +206,6 @@ client fn fight() {
         if enemy != nil and wait <= 0 and held.carry.at.X > 0.95 and math.abs(left) < 0.008 and math.abs(up) < 0.008 {
             wait = 0.3
             hands.fire.press()
-            at_once()
             pressed()
         }
 
@@ -482,7 +481,6 @@ client remote fn shoot_at(id: int, count: int, aim: bool) {
             shots += 1
             wait = 0.2
             hands.fire.press()
-            at_once()
         }
     }
 }
