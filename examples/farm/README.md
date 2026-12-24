@@ -4,6 +4,8 @@ The first slice of the plan (step 4): a rifle fight around a farmhouse, everythi
 
 You are not a Roblox character. A soldier is a thing of [rivet.act](../../framework/act.md): one step moves it, 60 times a second, on the server and at once on your own machine. The same step moves a bot.
 
+Two sides of four, each with a wall to wake at: blue in the south, sand in the north. Players join the smaller side, and bots fill what is left. Whoever dies sees where the shot came from, and wakes at the wall four seconds later.
+
 | File | What it holds |
 |---|---|
 | [numbers.rivet](numbers.rivet) | Every number that tunes the feel, under its name. They change while the game runs |
@@ -15,16 +17,21 @@ You are not a Roblox character. A soldier is a thing of [rivet.act](../../framew
 | [spring.rivet](spring.rivet), [bullet.rivet](bullet.rivet) | A damped spring, and a bullet's flight |
 | [rounds.rivet](rounds.rivet) | The bullets in the air, and what they meet |
 | [body.rivet](body.rivet) | A soldier as boxes: what others see, and what a bullet can hit |
-| [harm.rivet](harm.rivet) | What a hit does |
-| [bots.rivet](bots.rivet) | Two to shoot at |
+| [harm.rivet](harm.rivet) | What a hit does, and a bullet that passes |
+| [bots.rivet](bots.rivet) | The bots: what they see and hear, what they plan, what their hands do |
+| [ways.rivet](ways.rivet) | Where a bot can stand, walk, climb and hide, worked out from the field |
+| [sides.rivet](sides.rivet) | Who stands on which side |
+| [death.rivet](death.rivet), [places.rivet](places.rivet) | What a player is told of their death, and what each part of the farm is called |
 | [arena.rivet](arena.rivet) | The soldiers on the server and on each screen |
+| [wire.rivet](wire.rivet) | A soldier as the server sends it, in few bytes |
 | [keys.rivet](keys.rivet) | The controls |
 | [view.rivet](view.rivet) | The camera at the soldier's eye, and what the hands ask for |
 | [others.rivet](others.rivet) | The other soldiers on the screen |
 | [shown.rivet](shown.rivet), [sounds.rivet](sounds.rivet) | The gun in your hands, the flash, the marks, the sounds |
 | [clip.rivet](clip.rivet), [clips.rivet](clips.rivet) | The hands' clips |
 | [measure.rivet](measure.rivet) | What a playtest in Studio logs |
-| [played.rivet](played.rivet) | The farm played by a script, for its tests |
+| [played.rivet](played.rivet) | The farm played by a script, for its tests. In Studio the 2 key plays a tour and the 3 key fights |
+| [battle.rivet](battle.rivet) | The bots fight each other, and the numbers say what kind of fight it is |
 
 W, A, S and D walk, Shift runs, C crouches, Q and E lean, Space climbs what is up to your chest. The left button fires, the right one brings the sight up, and Shift then holds your breath. R changes the magazine.
 

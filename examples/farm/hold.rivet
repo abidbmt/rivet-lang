@@ -46,7 +46,7 @@ fn wander(near: Near, hold: Hold, tired: number) -> (number, number) {
     let moves = math.min(hold.lean.at.Magnitude, 1)
     let stance = math.lerp(1, aiming.crouched, near.crouch) * math.lerp(1, aiming.walking, moves)
     let chest = (1 + more) * (1 - hold.still)
-    let arms = (1 + more * 0.6 + aiming.shaken * hold.shaken) * math.lerp(1, aiming.held, hold.still)
+    let arms = (1 + more * 0.6 + aiming.shaken * near.shaken) * math.lerp(1, aiming.held, hold.still)
     (chest * stance, arms * stance)
 }
 
@@ -74,7 +74,8 @@ pub fn carried(field: Field, near: Near, was: Hold, tired: number, hands: Hands,
     let aims = ready and hands.aim and wall < 14
     let answer = aiming.raise + 2 * near.crouch - aiming.raise_tired * tired
     let carry = Vector3(if aims { 1 } else { 0 }, if climbing or running { 1 } else { 0 }, wall)
-    hold.carry = settled(was.carry, answer, 0.94, carry, dt)
+    hold.raise = settled(was.raise, 45, 1, carry, dt)
+    hold.carry = settled(was.carry, answer, 0.94, hold.raise.at, dt)
 
     let behind = Vector3(
         -soft(hold.turning.Y * 0.02, 4),
@@ -109,7 +110,6 @@ pub fn carried(field: Field, near: Near, was: Hold, tired: number, hands: Hands,
     hold.still = math.lerp(still, hold.still, math.exp(-dt * if holds { 1.6 } else { 4 }))
     hold.breath = (hold.breath + dt * (1.5 + 2.3 * tired) * (1 - hold.still)) % (TAU * 100)
     hold.drift += dt
-    hold.shaken = math.max(hold.shaken - dt / aiming.calm_in, 0)
     hold
 }
 

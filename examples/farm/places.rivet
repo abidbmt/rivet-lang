@@ -1,0 +1,50 @@
+use numbers.{METRE}
+
+-- What the parts of the farm are called, for whoever has to say where something came from.
+
+struct Named {
+    name: string
+
+    -- In metres: west and north, east and south, and from what height up.
+    from: (number, number)
+    to: (number, number)
+    above: number = -1
+}
+
+pub fn place_name(at: Vector3) -> string {
+    -- The first one that holds a place is its name.
+    let places = [
+        Named(name: "the house, upstairs", from: (3.8, -10.2), to: (16.2, -1.8), above: 2),
+        Named(name: "the house", from: (3.8, -10.2), to: (16.2, -1.8)),
+        Named(name: "the barn's loft", from: (-20.2, -27.2), to: (-9.8, -9.8), above: 2),
+        Named(name: "the barn", from: (-20.2, -27.2), to: (-9.8, -9.8)),
+        Named(name: "the shed", from: (16.6, -24), to: (21, -20)),
+        Named(name: "the yard", from: (-20, -26), to: (22, 10)),
+        Named(name: "the lane", from: (-60, -3.4), to: (-20, 3.4)),
+        Named(name: "the south wall", from: (-16.5, 37), to: (14.5, 45)),
+        Named(name: "the north wall", from: (-14.5, -55), to: (18.5, -47)),
+        Named(name: "the south field", from: (-60, 10), to: (60, 60)),
+        Named(name: "the north field", from: (-60, -60), to: (60, -26)),
+        Named(name: "the west field", from: (-60, -26), to: (-20, 10)),
+    ]
+
+    let x = at.X / METRE
+    let z = at.Z / METRE
+
+    for place in places {
+        let (west, north) = place.from
+        let (east, south) = place.to
+
+        if x >= west and x <= east and z >= north and z <= south and at.Y / METRE > place.above {
+            return place.name
+        }
+    }
+
+    "the east field"
+}
+
+test("every part has its name") {
+    expect(place_name(Vector3(-15, 3, -22) * METRE) == "the barn's loft")
+    expect(place_name(Vector3(6, 0, -5) * METRE) == "the house")
+    expect(place_name(Vector3(50, 0, 0) * METRE) == "the east field")
+}

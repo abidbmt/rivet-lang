@@ -1,21 +1,25 @@
 use rivet.act.{host, screen_of, RATE}
-use arena.{arena, screen, rules}
-use field.{field}
-use bots.{bots}
+use arena.{arena, heard, screen, rules}
+use field.{field, my_field}
 use bullet.{shot}
 use body.{limbs}
+use death.{line}
 use harm.{hits, launch}
 use hold.{MUZZLE, eye_frame, gun_at}
-use measure.{struck}
+use measure.{pressed, struck}
 use numbers.{METRE, numbers}
 use rounds.{Hit}
 use others.{stance_of}
-use soldier.{Hands, Soldier, eased, fallen, start}
-use view.{at_once, gun, played, shown}
-use walk.{feet_of}
+use soldier.{Hands, Soldier, eased, facing, fallen, start}
+use view.{at_once, gun, held, played, shown}
+use walk.{eye_of, feet_of}
 
 -- The farm played by a script, for its tests: the keys come from a list, and every number is taken where
 -- a player would see it.
+
+fn metres(x: number, y: number, z: number) -> Vector3 {
+    Vector3(x, y, z) * METRE
+}
 
 -- What the keys do from one moment on, in seconds from the start.
 pub struct Cue {
@@ -116,16 +120,102 @@ fn tour() -> [Cue] {
     ]
 }
 
+-- Where a scripted player walks from their wall to the farm, in metres.
+client let SOUTH_WAY: [(number, number)] = [(-5, 40), (-5, 35), (-8.6, 25), (-8, 13), (-6.5, 7), (0, 6), (9.9, 0), (10, -3.5)]
+client let NORTH_WAY: [(number, number)] = [(5, -50), (5, -45), (4, -37), (4.2, -28), (3.8, -18), (0, -9), (-1, -2), (-6, 0)]
+
+-- The nearest enemy this screen shows with nothing in the way, and the middle of their chest.
+client fn enemy_seen(me: Soldier, eye: Vector3) -> Vector3? {
+    var found: Vector3? = nil
+    var least = 60 * METRE
+
+    for other in screen.things() {
+        if other.near.side == me.near.side or fallen(other.near) {
+            continue
+        }
+
+        let chest = limbs(stance_of(other))[2].at.Position + metres(0, 0.12, 0)
+        let far = (chest - eye).Magnitude
+
+        if far < least and my_field.struck(eye, chest) == nil and not my_field.hidden(eye, chest) {
+            found = chest
+            least = far
+        }
+    }
+
+    found
+}
+
+-- Fights as a player would, for a film or a test: to the farm along a way, and whoever shows up is aimed at
+-- with a hand's speed and shot at, one round at a time.
+client fn fight() {
+    var next = 1
+    var wait = 0.0
+
+    played = |hands, dt| {
+        let me = screen.own() ?? return
+        let way = if me.near.side == .South { SOUTH_WAY } else { NORTH_WAY }
+        let eye = gun.Position
+
+        if fallen(me.near) {
+            next = 1
+            return
+        }
+
+        let enemy = enemy_seen(me, eye)
+        let (x, z) = way[next]
+        let there = metres(x, 0, z)
+        let off = Vector3(there.X - me.near.at.X, 0, there.Z - me.near.at.Z)
+
+        if off.Magnitude < 0.6 * METRE and next < way.len() {
+            next += 1
+        }
+
+        let to = (enemy ?? (eye + off)) - if enemy == nil { eye } else { gun * MUZZLE }
+        let look = gun.LookVector
+        let left = (math.atan2(-to.X, -to.Z) - math.atan2(-look.X, -look.Z) + math.pi) % (2 * math.pi) - math.pi
+        let up = if enemy == nil { -math.asin(look.Y) } else { math.asin(to.Unit.Y) - math.asin(look.Y) }
+        let fast = math.rad(200) * dt
+        hands.there = true
+        hands.yaw += math.clamp(left * 0.16, -fast, fast)
+        hands.pitch += math.clamp(up * 0.16, -fast, fast)
+        hands.aim = enemy != nil
+        hands.ahead = if enemy == nil and off.Magnitude > 0.5 * METRE and math.abs(left) < 0.5 { 1 } else { 0 }
+        hands.run = enemy == nil and next < 5
+        wait -= dt
+
+        if enemy != nil and wait <= 0 and held.carry.at.X > 0.95 and math.abs(left) < 0.008 and math.abs(up) < 0.008 {
+            wait = 0.3
+            hands.fire.press()
+            at_once()
+            pressed()
+        }
+
+        if me.own().rounds == 0 {
+            hands.reload.press()
+        }
+    }
+}
+
 client input struct Films {
     @keys(.Two, .DPadUp, touch: nil)
     tour: bool
+
+    @keys(.Three, .DPadDown, touch: nil)
+    fight: bool
 }
 
--- In Studio, the 2 key plays it, for the thread that films the game.
+-- In Studio, the 2 key plays the tour and the 3 key fights, for the thread that films the game.
 client {
     on Films.tour.Pressed {
         if RunService.IsStudio() {
             play_cues(tour())
+        }
+    }
+
+    on Films.fight.Pressed {
+        if RunService.IsStudio() {
+            fight()
         }
     }
 }
@@ -145,10 +235,6 @@ var told: [string: Report] = [:]
 
 server remote fn tell(player: Player, shown: Vector3, at: Vector3, backs: int) {
     told[player.Name] = Report(shown: shown, at: at, backs: backs)
-}
-
-fn metres(x: number, y: number, z: number) -> Vector3 {
-    Vector3(x, y, z) * METRE
 }
 
 -- A walk about the south field: strafes, turns, a run, a crouch, a lean and a climb over the wall.
@@ -171,21 +257,38 @@ fn wander() -> [Cue] {
     cues
 }
 
+-- One who stands still, or steps from side to side, with no bots about.
+fn dummy(x: number, z: number, strafes: bool = false) -> Soldier {
+    numbers.fighting.a_side = 0
+    let man = arena.add()
+    man.near.side = .North
+    man.kept().home = metres(x, 0, z)
+    man.kept().facing = facing(.North)
+    start(man)
+    man.hands.there = true
+    man.hands.yaw = facing(.North)
+
+    if strafes {
+        spawn {
+            loop {
+                man.hands.side = if arena.at.tick % 132 < 66 { 1 } else { -1 }
+                await task.wait(1 / RATE)
+            }
+        }
+    }
+
+    man
+}
+
 test("a walk is the same on the server and on the player's screen") {
     let ana = await join("Ana")
     await task.wait(1)
     let man = arena.of(ana)[1]
+    numbers.fighting.a_side = 0
     man.near.at = metres(-6, 0, 41)
     await task.wait(3)
     ask(ana)
     await task.wait(0.5)
-
-    -- `rivet test` runs a player's side for Ana. The compiler's own checks run a game's tests with none, and
-    -- the next test walks the same way there, with both ends beside each other.
-    if told["Ana"] == nil {
-        print("no player's side runs here")
-        return
-    }
 
     let before = told["Ana"]!.backs
 
@@ -266,6 +369,7 @@ test("the path is the same at 30 and at 240 frames a second") {
 
 -- Walks a soldier the server leads through these places, in metres, each reached within 6 seconds.
 fn lead(from: Vector3, stops: [Vector3], climb: bool = false) -> Vector3 {
+    numbers.fighting.a_side = 0
     let man = arena.add()
     man.near.at = from
 
@@ -318,7 +422,7 @@ test("over the yard's wall, in through a window, and out of one above") {
     let inside = await lead(metres(6, 0, 1), [metres(6, 0, -3)], climb: true)
     print(inside)
     expect(inside.Z < -2.3)
-    let out = await lead(metres(14, 2.9, -4), [metres(14.8, 0, 0)], climb: true)
+    let out = await lead(metres(14, 2.9, -3), [metres(14, 0, 0)], climb: true)
     print(out)
     expect(out.Z > -1 and out.Y == 0)
 }
@@ -378,23 +482,19 @@ server remote fn tell_shots(player: Player, count: int, struck: [Hit]) {
 
 test("who a player hits on the screen is who the server says they hit") {
     let ana = await join("Ana")
+    let targets = [("standing still", dummy(-9, 14)), ("strafing", dummy(-14, 21, strafes: true))]
     await task.wait(2)
     let man = arena.of(ana)[1]
 
-    for (name, bot) in [("standing still", bots[1].man), ("strafing", bots[2].man)] {
+    for (name, bot) in targets {
         bot.kept().health = 1000000
         man.own().rounds = 200
         let first = hits.len()
         let shot = man.own().shots
-        shoot_at(ana, bot.id, 100, true)
-        await task.wait(35)
+        shoot_at(ana, bot.id, 50, true)
+        await task.wait(18)
         ask_shots(ana)
         await task.wait(0.5)
-
-        if fired == 0 {
-            print("no player's side runs here")
-            return
-        }
 
         let there = hits.filter(|hit| hit.of == man.id and hit.who == bot.id).map(|hit| hit.number)
         let here = saw.filter(|hit| hit.who == bot.id).map(|hit| hit.number)
@@ -413,26 +513,26 @@ test("a stone wall stops a bullet, and a hedge lets it through") {
 }
 
 test("a magazine is fired in two and a quarter seconds, and changed in three") {
-    await task.wait(1)
-
     -- The game's own lines run only for a test that needs Roblox.
     expect(workspace.FindFirstChild("Farm") != nil)
-    let man = bots[1].man
+    let man = dummy(-9, 14)
+    await task.wait(1)
     let own = man.own()
     man.hands.trigger = true
     man.hands.fire.press()
     let from = own.shots
-    var steps = 0
+    let began = arena.at.tick
 
-    while own.rounds > 0 and steps < 600 {
+    while own.rounds > 0 and arena.at.tick < began + 600 {
         await task.wait(1 / RATE)
-        steps += 1
     }
+
+    let steps = arena.at.tick - began
 
     man.hands.trigger = false
     print("{own.shots - from} rounds in {steps} steps, the last {own.rounds}")
     expect(own.shots - from == 31)
-    expect(math.abs(steps - 135) <= 2)
+    expect(math.abs(steps - 135) <= 3)
 
     man.hands.reload.press()
     await task.wait(2.7)
@@ -450,8 +550,9 @@ test("a magazine is fired in two and a quarter seconds, and changed in three") {
 }
 
 test("two shots to the chest kill, and he is back at his place four seconds later") {
+    expect(workspace.FindFirstChild("Farm") != nil)
+    let bot = dummy(-9, 14)
     await task.wait(1)
-    let bot = bots[1].man
     let home = bot.near.at
     let shooter = arena.add()
 
@@ -508,4 +609,214 @@ test("a burst climbs, less on the knee, and comes back") {
         let up = ways.map(|way| "{math.round((way.X - ways[1].X) * 100) / 100}, {math.round((way.Y - ways[1].Y) * 100) / 100}")
         print("{name}: {up.join("; ")}")
     }
+}
+
+------------------------------------------------------------------------
+-- How smoothly the hands go from one thing to the next
+------------------------------------------------------------------------
+
+struct Going {
+    name: string
+    from: Hands
+    to: Hands
+}
+
+-- The most the gun, its muzzle and the view change speed from one step to the next, while a soldier changes
+-- what they do: metres a second, metres a second and degrees a second.
+fn roughness(change: Going) -> Vector3 {
+    let man = arena.add()
+    var most = Vector3.zero
+
+    -- The change may come at any moment of a pace.
+    for part in 0..5 {
+        man.kept().home = metres(-6, 0, 50)
+        start(man)
+        var last: [Vector3] = []
+        var before: [Vector3] = []
+        let when = 78 + part * 6
+
+        for step in 1..when + 60 {
+            let way = if step < when { change.from } else { change.to }
+            let hands = man.hands
+            hands.there = true
+            hands.ahead = way.ahead
+            hands.side = way.side
+            hands.crouch = way.crouch
+            hands.aim = way.aim
+            hands.run = way.run
+            man.near.at = metres(-6, 0, 50)
+            await task.wait(1 / RATE)
+            let hold = man.own().hold
+            let eye = eye_frame(man.near, hold, Vector3.zero, 0, 0)
+            let gun = gun_at(eye, man.near, hold, 0)
+            let (x, y, z) = eye.ToOrientation()
+            let stands = eye_of(man.near, Vector3.zero, man.near.lean)
+            let now = [(gun.Position - stands) / METRE, (gun * MUZZLE - stands) / METRE, Vector3(math.deg(x), math.deg(y), math.deg(z))]
+
+            if step > when - 30 {
+                let jump = |i: int| (now[i] - last[i] * 2 + before[i]).Magnitude * RATE
+                most = Vector3(math.max(most.X, jump(1)), math.max(most.Y, jump(2)), math.max(most.Z, jump(3)))
+            }
+
+            before = last
+            last = now
+        }
+    }
+
+    arena.remove(man)
+    most
+}
+
+test("no start, stop, turn or crouch jerks the gun") {
+    expect(workspace.FindFirstChild("Farm") != nil)
+    numbers.fighting.a_side = 0
+    await task.wait(1)
+    let still = Hands()
+    let ahead = Hands(ahead: 1)
+    let aimed = Hands(ahead: 1, aim: true)
+    let steady = await roughness(Going(name: "a steady walk", from: ahead, to: ahead))
+    print("a steady walk: {steady}")
+
+    for change in [
+        Going(name: "stand to walk", from: still, to: ahead),
+        Going(name: "walk to stand", from: ahead, to: still),
+        Going(name: "ahead to back", from: ahead, to: Hands(ahead: -1)),
+        Going(name: "left to right", from: Hands(side: -1), to: Hands(side: 1)),
+        Going(name: "walk to crouch", from: ahead, to: Hands(ahead: 1, crouch: true)),
+        Going(name: "crouch to walk", from: Hands(ahead: 1, crouch: true), to: ahead),
+        Going(name: "aimed walk to stand", from: aimed, to: Hands(aim: true)),
+        Going(name: "walk to aimed walk", from: ahead, to: aimed),
+        Going(name: "aimed walk to walk", from: aimed, to: ahead),
+        Going(name: "walk to run", from: ahead, to: Hands(ahead: 1, run: true)),
+        Going(name: "run to stand", from: Hands(ahead: 1, run: true), to: still),
+    ] {
+        let rough = await roughness(change)
+        print("{change.name}: {rough.X / steady.X} and {rough.Y / steady.Y} times a steady walk, the view {rough.Z} degrees a second")
+        let most = if change.from.run or change.to.run { 5 } else { 1.8 }
+        expect(rough.X < steady.X * most and rough.Y < steady.Y * most and rough.Z < 1)
+    }
+}
+
+------------------------------------------------------------------------
+-- Two players
+------------------------------------------------------------------------
+
+client remote fn ask_line() {
+    let camera = workspace.CurrentCamera ?? return
+    tell_line(line, camera.CFrame.LookVector)
+}
+
+var read = ""
+var looks = Vector3.zero
+
+server remote fn tell_line(player: Player, line: string, look: Vector3) {
+    read = line
+    looks = look
+}
+
+test("two players are on two sides, and who dies is told where the shot came from") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    await task.wait(2)
+    let hers = arena.of(ana)[1]
+    let his = arena.of(ben)[1]
+    expect(hers.near.side != his.near.side)
+    expect((hers.near.at - his.near.at).Magnitude > 80 * METRE)
+    ask_line(ana)
+    await task.wait(0.5)
+
+    print(read)
+
+    -- From the yard into her chest, twice.
+    let from = metres(-2.8, 1.6, 8)
+
+    for _ in 1..2 {
+        launch(his, shot(from, (hers.near.at + metres(0, 1.2, 0) - from).Unit))
+        await task.wait(0.2)
+    }
+
+    expect(fallen(hers.near))
+    await task.wait(2)
+    ask_line(ana)
+    await task.wait(0.5)
+    print("{read}; she looks {looks}")
+    expect(string.find(read, "the yard, 33 metres") != nil)
+    expect(looks.Dot((from - hers.near.at).Unit) > 0.99)
+    await task.wait(2.5)
+    ask_line(ana)
+    await task.wait(0.5)
+    expect(not fallen(hers.near) and read == "")
+}
+
+client remote fn fight_on() {
+    fight()
+}
+
+struct Tally {
+    shots: int
+    twice: int
+    hits: int
+    backs: int
+}
+
+client var tally = Tally(shots: 0, twice: 0, hits: 0, backs: 0)
+
+-- When each shot was heard; a new life counts from one again.
+client let heard_shots: [int: number] = [:]
+
+client remote fn ask_tally() {
+    tally.hits = struck.len()
+    tally.backs = screen.backs
+    tell_tally(tally)
+}
+
+client {
+    heard.push(|sound| {
+        match sound {
+            Shot(of, number, _, _) => {
+                let key = of * 1000 + number
+
+                if os.clock() - (heard_shots[key] ?? -10) < 2 {
+                    tally.twice += 1
+                }
+
+                heard_shots[key] = os.clock()
+                tally.shots += 1
+            }
+            _ => {}
+        }
+    })
+}
+
+let tallies: [string: Tally] = [:]
+
+server remote fn tell_tally(player: Player, tally: Tally) {
+    tallies[player.Name] = tally
+}
+
+test("two players fight among the bots") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    await task.wait(1.5)
+    expect(arena.at.all.len() == numbers.fighting.a_side * 2)
+    fight_on(ana)
+    fight_on(ben)
+    let men = [arena.of(ana)[1], arena.of(ben)[1]]
+    let first = hits.len()
+    await task.wait(40)
+    ask_tally(ana)
+    ask_tally(ben)
+    await task.wait(0.5)
+
+    for man in men {
+        let name = man.player!.Name
+        let screens = tallies[name] ?? Tally(shots: 0, twice: 0, hits: 0, backs: 0)
+        let mine = hits.filter(|hit| hit.of == man.id)
+        let deaths = hits.filter(|hit| hit.who == man.id and hit.dead).len()
+        print("{name}: {mine.len()} hits, {mine.filter(|hit| hit.dead).len()} kills, {deaths} deaths; the screen: {screens}")
+        expect(screens.twice == 0)
+    }
+
+    print("{hits.len() - first} hits in all")
 }

@@ -2,8 +2,9 @@ use rivet.act.{host, screen_of, Packet, Rules}
 use field.{Field, field, my_field}
 use gun.{Launch, gun}
 use harm.{fly_on, launch}
-use soldier.{Near, Own, Kept, Hands, Noise, Soldier, Now, fallen, start}
-use walk.{feet_of, walk}
+use soldier.{Doing, Near, Own, Kept, Hands, Noise, Soldier, Now, fallen, start}
+use walk.{walk}
+use wire.{NearSent, OwnSent, near_heard, near_sent, own_heard, own_sent, surprised}
 
 -- The soldiers: one step for each, 60 times a second, on the server and on their own player's machine.
 
@@ -15,6 +16,10 @@ pub struct Work {
 
 fn step(field: Field, man: Soldier, at: Now, work: Work) {
     work.fly(man, at)
+
+    if at.server and man.player != nil {
+        man.kept().lead = at.tick - math.floor(at.view) + 4
+    }
 
     if at.server and fallen(man.near) and man.near.since.age() > 4 {
         start(man)
@@ -28,13 +33,29 @@ fn step(field: Field, man: Soldier, at: Now, work: Work) {
     gun(field, man, at, work.launch)
 }
 
+fn same(mine: Doing, told: Doing) -> bool {
+    match mine {
+        Walking => told == .Walking
+        Climbing(_, _, to) => match told {
+            Climbing(_, _, there) => (to - there).Magnitude < 0.03
+            _ => false
+        }
+        Fallen(_) => match told {
+            Fallen(_) => true
+            _ => false
+        }
+    }
+}
+
 -- Whether what a player's machine worked out is near enough to what the server did.
 fn close(mine: Near, told: Near) -> bool {
     (mine.at - told.at).Magnitude < 0.03
         and (mine.velocity - told.velocity).Magnitude < 0.3
         and math.abs(mine.crouch - told.crouch) < 0.02
         and math.abs(mine.lean - told.lean) < 0.02
-        and "{mine.doing}" == "{told.doing}"
+        and mine.blows == told.blows and (told.blows == 0 or mine.blow == told.blow)
+        and math.abs(mine.shaken - told.shaken) < 0.03
+        and same(mine.doing, told.doing)
 }
 
 pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands, Noise] {
@@ -44,8 +65,6 @@ pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands,
         kept: Kept(),
         hands: Hands(),
         step: |man, at| step(field, man, at, work),
-        place: |man| CFrame(feet_of(man.near)),
-        kind: |_| .Person,
         close: close,
     )
 }
@@ -59,17 +78,26 @@ pub client let screen = screen_of(rules(my_field), Players.LocalPlayer!, |sound|
     }
 })
 
-client remote fn show(packet: Packet, near: [Near], own: [Own], sounds: [Noise]) {
-    screen.hear(packet, near, own, sounds)
+-- What this machine worked out for its own soldier in a step.
+client fn mine(tick: int) -> Own? {
+    screen.own()?.track.memories[tick]?.own
+}
+
+client remote fn show(packet: Packet, near: [NearSent], own: [OwnSent], sounds: [Noise]) {
+    screen.hear(packet, near.map(near_heard), own.map(|one| own_heard(one, mine(packet.tick))), sounds)
 }
 
 @latest
-client remote fn show_newest(packet: Packet, near: [Near], own: [Own]) {
-    screen.hear_newest(packet, near, own)
+client remote fn show_newest(packet: Packet, near: [NearSent], own: [OwnSent]) {
+    screen.hear_newest(packet, near.map(near_heard), own.map(|one| own_heard(one, mine(packet.tick))))
 }
 
 pub let arena = host(
     rules(field, Work(launch: launch, fly: fly_on)),
-    |player, packet, near, own, sounds| show(player, packet, near, own, sounds),
-    |player, packet, near, own| show_newest(player, packet, near, own),
+    |player, packet, near, own, sounds| {
+        show(player, packet, near.map(near_sent), own.map(|one| own_sent(one, true)), sounds)
+    },
+    |player, packet, near, own| {
+        show_newest(player, packet, near.map(near_sent), own.map(|one| own_sent(one, surprised(packet, near))))
+    },
 )

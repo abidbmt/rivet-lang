@@ -31,6 +31,12 @@ pub fn gun(field: Field, man: Soldier, at: Now, launch: Launch) {
     let stood = near.stride
     let pace = numbers.aiming.pace * METRE / 2
     own.next -= DT
+    near.shaken = math.max(near.shaken - DT / numbers.aiming.calm_in, 0)
+
+    if near.blows > 0 and at.tick >= near.blow {
+        shaken(man)
+    }
+
     own.hold = carried(field, near, own.hold, own.tired, hands, DT, step: true)
 
     -- The body behind the gun is pushed round and up, and the look with it.
@@ -67,6 +73,16 @@ pub fn gun(field: Field, man: Soldier, at: Now, launch: Launch) {
     }
 
     own.next = math.max(own.next, 0)
+}
+
+-- The arms take the blows that were to come.
+fn shaken(man: Soldier) {
+    let near = man.near
+    let aiming = numbers.aiming
+    let side = if man.own().hold.drift % 2 < 1 { 1 } else { -1 }
+    near.shaken = math.min(near.shaken + aiming.shaken_by * near.blows, 1)
+    jar(man, Vector3(1, 0.6 * side, side) * (aiming.flinch * near.blows))
+    near.blows = 0
 }
 
 fn pull(field: Field, man: Soldier, at: Now, launch: Launch) {

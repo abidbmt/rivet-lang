@@ -5,7 +5,8 @@ use keys.{Keys}
 use measure.{pressed}
 use hold.{carried, eye_frame, gun_at}
 use numbers.{METRE, numbers}
-use soldier.{Near, Hands, Hold}
+use soldier.{Near, Hands, Hold, facing, fallen}
+use death.{alive_again, dying}
 use walk.{stand, move, feet_of}
 
 -- What a player sees through their soldier's eyes, and what their hands ask for.
@@ -21,6 +22,7 @@ pub client var played: (fn(Hands, number))? = nil
 
 -- The soldier the view belongs to now.
 client var mine = 0
+client var down = false
 
 -- The soldier as drawn: a copy, moved on from the last step to this frame.
 pub client var shown = Near()
@@ -90,14 +92,16 @@ pub client fn draw(dt: number) {
     shift *= math.exp(-12 * dt)
     let man = screen.own() ?? return
 
-    if man.id != mine {
+    if man.id != mine or down and not fallen(man.near) {
         mine = man.id
-        yaw = man.near.yaw
+        alive_again()
+        yaw = facing(man.near.side)
         pitch = 0
         crouched = false
         shift = Vector3.zero
     }
 
+    down = fallen(man.near)
     let since = screen.left - early
     let hands = screen.hands
     shown = if since < 0 { before.copy() } else { man.near.copy() }
@@ -118,6 +122,12 @@ pub client fn draw(dt: number) {
     camera.CameraType = .Scriptable
     camera.FieldOfView = math.lerp(numbers.looking.view, numbers.looking.sight_view, math.clamp(held.carry.at.X, 0, 1))
     camera.CFrame = eye
+
+    if down {
+        let (falls, turned) = dying(eye)
+        camera.CFrame = falls
+        camera.FieldOfView = math.lerp(numbers.looking.view, numbers.looking.death_view, turned)
+    }
 }
 
 client {
@@ -137,7 +147,6 @@ client {
         if off.Magnitude < 2 * METRE {
             shift += off
         } else {
-            yaw = man.near.yaw
             pitch = 0
         }
     }

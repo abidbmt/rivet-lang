@@ -1,0 +1,45 @@
+use arena.{arena}
+use bots.{add_bot, remove_bot}
+use numbers.{METRE, numbers}
+use soldier.{Side, Soldier, facing}
+
+-- Two sides, each with its own wall to wake at. A player joins the smaller one, and bots fill what is left.
+
+let SOUTH = 40.9    -- metres
+let NORTH = -50.6
+let ALONG = [-2.8, 0.2, -7.5, 3.2, -10, 6.2, -12.5, 9.2, 12.2, -15]
+
+fn of_side(side: Side) -> [Soldier] {
+    arena.at.all.filter(|man| man.near.side == side)
+}
+
+fn home(side: Side) -> Vector3 {
+    let z = if side == .South { SOUTH } else { NORTH }
+    let taken = of_side(side).map(|man| man.kept().home.X)
+    let x = ALONG.find(|x| taken.find(|other| math.abs(other - x * METRE) < 0.1) == nil) ?? 0
+    Vector3(x, 0, z) * METRE
+}
+
+-- Bots come and go until each side is full.
+pub fn fill() {
+    for side in Side.cases {
+        while of_side(side).len() < numbers.fighting.a_side {
+            let _ = add_bot(side, home(side), facing(side))
+        }
+
+        var full = of_side(side).len() > numbers.fighting.a_side
+
+        while full {
+            full = remove_bot(side) and of_side(side).len() > numbers.fighting.a_side
+        }
+    }
+}
+
+-- A player takes a place on the side with fewer players.
+pub fn enlist(man: Soldier) {
+    let players = |side: Side| of_side(side).filter(|other| other.player != nil and other.id != man.id).len()
+    let side: Side = if players(.North) < players(.South) { .North } else { .South }
+    man.near.side = side
+    man.kept().home = home(side)
+    man.kept().facing = facing(side)
+}

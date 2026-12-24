@@ -120,12 +120,50 @@ pub struct Looking {
     stick: number = 150
     view: number = 70
     sight_view: number = 62
+
+    -- When a death turns the view to where the shot came from.
+    death_view: number = 34
+}
+
+-- The two sides and their bots.
+pub struct Fighting {
+    -- Bots fill the places that players leave.
+    a_side: int = 4
+    back_in: number = 4
+
+    -- Seconds until a bot notices who stands in the open 10 metres away, and at 80 metres.
+    notice_near: number = 0.25
+    notice_far: number = 4
+
+    -- They go on toward whoever is farther than this, in metres, and fire at nobody there.
+    fights_within: number = 42
+
+    -- How far off the first shot is meant, in degrees, how far the later ones, and how long that takes.
+    first_off: number = 3
+    later_off: number = 0.45
+    settles_in: number = 2.4
+
+    -- How fast the hands follow the eyes, in radians a second for a spring.
+    follow: number = 9
+
+    -- Seconds they stand and fire when they see somebody first, before they look for cover.
+    fires_first: number = 1.8
+
+    -- So many bots fire at one enemy at once; the others move.
+    at_once: int = 2
+
+    -- How long they stay behind something, how long they shoot from it, and how long they fire at where
+    -- somebody was.
+    hide_for: number = 1.1
+    show_for: number = 3.2
+    remember_for: number = 12
 }
 
 pub struct Numbers {
     walking: Walking = Walking()
     aiming: Aiming = Aiming()
     shooting: Shooting = Shooting()
+    fighting: Fighting = Fighting()
     looking: Looking = Looking()
 }
 

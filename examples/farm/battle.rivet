@@ -1,0 +1,140 @@
+use rivet.act.{RATE}
+use arena.{arena}
+use bots.{bots}
+use harm.{hits}
+use numbers.{METRE, numbers}
+use soldier.{fallen, start}
+
+-- The bots fight each other for some minutes, and the numbers say what kind of fight it is.
+
+fn middle(list: [number]) -> number {
+    list.sort(|a, b| a < b)
+    if list.len() == 0 { 0 } else { list[(list.len() + 1) // 2] }
+}
+
+fn short(value: number) -> number {
+    math.round(value * 10) / 10
+}
+
+test("four fight four") {
+    expect(workspace.FindFirstChild("Farm") != nil)
+    let minutes = 1
+    await task.wait(3)
+    expect(bots.len() == numbers.fighting.a_side * 2)
+    let plans: [string: int] = [:]
+    let lives: [number] = []
+    let born: [int: int] = [:]
+    var shots = 0
+    let last: [int: int] = [:]
+    let still: [int: int] = [:]
+    let was: [int: Vector3] = [:]
+    var stuck = 0
+    var walked = 0.0
+
+    for second in 1..minutes * 60 {
+        await task.wait(1)
+
+        for bot in bots {
+            let man = bot.man
+            let id = man.id
+            let now = man.own().shots
+            shots += math.max(now - (last[id] ?? 0), 0)
+            last[id] = now
+
+            if fallen(man.near) {
+                if let from = born[id] {
+                    lives.push(second - from)
+                    born.remove(id)
+                }
+
+                continue
+            }
+
+            born[id] = born[id] ?? second
+            let gone = (man.near.at - (was[id] ?? man.near.at)).Magnitude / METRE
+            was[id] = man.near.at
+            walked += math.min(gone, 6)
+            plans[bot.why] += 1
+            still[id] = if gone < 0.2 { (still[id] ?? 0) + 1 } else { 0 }
+
+            if still[id] == 25 {
+                stuck += 1
+                print("still for 25 seconds at {man.near.at / METRE}: {bot.why}")
+            }
+        }
+    }
+
+    let kills = hits.filter(|hit| hit.dead)
+    let far = kills.map(|hit| hit.far / METRE)
+    let mates = hits.filter(|hit| arena.at.thing(hit.of)?.near.side == arena.at.thing(hit.who)?.near.side).len()
+    let south = kills.filter(|hit| arena.at.thing(hit.of)?.near.side == .South).len()
+    print("{shots} shots, {hits.len()} hits ({mates} on their own side), {kills.len()} kills ({south} by the south) in {minutes} minutes")
+    print("a life lasts {middle(lives)} seconds in the middle; kills from {short(middle(far))} metres in the middle, {far.filter(|one| one > 40).len()} from past 40, {far.filter(|one| one < 12).len()} within 12")
+    print("walked {short(walked / minutes / 60 / bots.len())} metres a second; {stuck} stuck")
+
+    for (why, count) in plans {
+        print("  {math.round(count / (minutes * 0.6 * bots.len()))}% {why}")
+    }
+}
+
+let TRIES = 5
+
+-- How long one bot takes to kill somebody in the open who doesn't fire back, and how many rounds.
+fn hunted(strafes: bool, crouch: bool) {
+    numbers.fighting.a_side = 1
+    let target = arena.add()
+    target.near.side = .South
+    target.kept().home = Vector3(17, 0, 57) * METRE
+    start(target)
+    await task.wait(1.5)
+    let bot = bots[1]
+
+    for far in [12, 25, 40] {
+        let times: [number] = []
+        let rounds: [number] = []
+        var firsts = 0
+
+        for _ in 1..TRIES {
+            start(target)
+            start(bot.man)
+            bot.alive = false
+            bot.man.near.at = Vector3(17, 0, 57 - far) * METRE
+            bot.man.near.yaw = math.pi
+            target.hands.there = true
+            target.hands.crouch = crouch
+            let shots = bot.man.own().shots
+            let from = arena.at.tick
+            let hit = hits.len()
+
+            while not fallen(target.near) and arena.at.tick < from + 7 * RATE {
+                target.hands.side = if not strafes { 0 } else if arena.at.tick % 90 < 45 { 1 } else { -1 }
+                await task.wait(1 / RATE)
+            }
+
+            times.push((arena.at.tick - from) / RATE)
+            rounds.push(bot.man.own().shots - shots)
+
+            if hits.len() > hit and hits[hit + 1].number == shots + 1 {
+                firsts += 1
+            }
+        }
+
+        let half = middle(times)
+        print("at {far} metres: dead after {short(half)} seconds and {middle(rounds)} rounds in the middle, from {short(times[1])} to {short(times[TRIES])} seconds; the first round hit {firsts} of {TRIES} times")
+    }
+}
+
+test("one bot against somebody who stands in the open") {
+    expect(workspace.FindFirstChild("Farm") != nil)
+    await hunted(false, false)
+}
+
+test("one bot against somebody on the knee") {
+    expect(workspace.FindFirstChild("Farm") != nil)
+    await hunted(false, true)
+}
+
+test("one bot against somebody who strafes") {
+    expect(workspace.FindFirstChild("Farm") != nil)
+    await hunted(true, false)
+}
