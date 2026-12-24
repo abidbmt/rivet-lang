@@ -33,7 +33,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [rough.rivet](rough.rivet), [played.rivet](played.rivet), [walked.rivet](walked.rivet), [measure.rivet](measure.rivet) | The crew over a bad connection, at other frame rates, at their own keys, and getting in and out |
 | [friends.rivet](friends.rivet) | Programs in the seats that no player has |
 
-E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret; left Shift looks through the sight, or the commander's glasses; V goes behind the car.
+A new player begins at the wheel, on a straight road of 150 metres, and with W alone stays on it for 230. E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret; left Shift looks through the sight, or the commander's glasses; V goes behind the car.
 
 The driver: W and S are the pedal, and against the way it rolls, it brakes. A and D steer: half a second from the middle all the way, so that a tap is a small correction. Space is the brake, and R puts a car that stands still back on the road, after 3 seconds, so that it is no way to dodge a shell. On foot, the same keys walk.
 

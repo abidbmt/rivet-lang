@@ -79,7 +79,7 @@ client fn seats(found: Aboard, place: Place) -> string {
         names.push("{i} {seat.name}: {if seat.at == place.at { "you" } else { who }}")
     }
 
-    names.join("     ")
+    "{names.join("     ")}     E: get out"
 }
 
 client fn near_by() -> string {
