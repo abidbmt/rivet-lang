@@ -6,12 +6,14 @@ pub enum Item {
     Ore
     Plate
     Shell
+    Car
 
     fn name(self) -> string {
         match self {
             Ore => "ore"
             Plate => "plates"
             Shell => "shells"
+            Car => "cars"
         }
     }
 }
@@ -31,8 +33,8 @@ pub enum Machine {
     Smelter
     Press
     Store
-    Splitter
-    Gun
+    Garage
+    Siding                  -- where ore from the field comes in
 
     fn name(self) -> string {
         match self {
@@ -40,8 +42,8 @@ pub enum Machine {
             Smelter => "Smelter"
             Press => "Press"
             Store => "Store"
-            Splitter => "Splitter"
-            Gun => "Gun"
+            Garage => "Garage"
+            Siding => "Siding"
         }
     }
 
@@ -49,10 +51,10 @@ pub enum Machine {
         match self {
             Mine => Recipe(gives: .Ore, made: 1, steps: 15)
             Smelter => Recipe(takes: .Ore, count: 2, holds: 6, gives: .Plate, made: 1, steps: 20)
-            Press => Recipe(takes: .Plate, count: 1, holds: 4, gives: .Shell, made: 2, steps: 30)
-            Store => Recipe(takes: .Shell, count: 1, holds: 40, gives: .Shell, made: 1)
-            Splitter => Recipe(takes: .Shell, count: 1, holds: 1, gives: .Shell, made: 1)
-            Gun => Recipe(takes: .Shell, count: 1, holds: 5)
+            Press => Recipe(takes: .Plate, count: 1, holds: 4, gives: .Shell, made: 1, steps: 60)
+            Store => Recipe(takes: .Shell, count: 1, holds: 24)
+            Garage => Recipe(takes: .Plate, count: 12, holds: 24, gives: .Car, made: 1, steps: 100)
+            Siding => Recipe(gives: .Ore, made: 1, steps: 8)
         }
     }
 }
@@ -62,14 +64,12 @@ pub enum Why {
     Works
     Waits(item: Item)
     Full
-    NoFoe
 
     fn text(self) -> string {
         match self {
             Works => ""
             Waits(item) => "No {item.name()}"
             Full => "The belt is full"
-            NoFoe => "Nobody in range"
         }
     }
 }
@@ -133,6 +133,7 @@ pub struct Works {
     done: int = 0               -- the step in which its work is done, 0 when it does none
     wakes: int = 0              -- the next step it wakes in, 0 for none
     why: Why = .Works
+    shut: bool = false          -- a siding while its side doesn't hold the field
     last_moved: int = -1000     -- the last step in which something came or went
 }
 
@@ -221,7 +222,7 @@ pub struct Factory {
     fn start(self, works: Works) {
         let recipe = works.recipe
 
-        if works.kind == .Gun or works.done != 0 or works.made > 0 or works.held < recipe.count {
+        if recipe.gives == nil or works.shut or works.done != 0 or works.made > 0 or works.held < recipe.count {
             return
         }
 
@@ -290,39 +291,50 @@ pub struct Factory {
         }
     }
 
-    -- A gun uses one of its shells: whether it had any.
-    fn use_shell(self, gun: Works) -> bool {
-        if gun.held == 0 {
+    fn shut_down(self, works: Works, shut: bool) {
+        works.shut = shut
+        self.wake(works, self.step + 1)
+    }
+
+    -- Takes one car out of a garage: whether there was any.
+    fn drive_out(self, garage: Works) -> bool {
+        if garage.made == 0 {
             return false
         }
 
-        gun.held -= 1
-        self.wake(gun, self.step + 1)
+        garage.made -= 1
+        self.wake(garage, self.step + 1)
+        true
+    }
+
+    -- Takes one thing out of a store: whether it had any.
+    fn take_from(self, store: Works) -> bool {
+        if store.held == 0 {
+            return false
+        }
+
+        store.held -= 1
+        self.wake(store, self.step + 1)
         true
     }
 
     fn explain(self, works: Works) {
-        let why = if works.done != 0 {
+        let why = if works.shut {
+            Why.Waits(.Ore)
+        } else if works.done != 0 {
             Why.Works
         } else if works.made > 0 {
-            if not works.out.any(|belt| not belt.is_full()) { Why.Full } else { Why.Works }
+            if works.out.len() > 0 and not works.out.any(|belt| not belt.is_full()) { Why.Full } else { Why.Works }
         } else if let item = works.recipe.takes {
-            if works.held == 0 {
-                Why.Waits(item)
-            } else if works.why is .NoFoe {
-                Why.NoFoe
-            } else {
-                Why.Works
-            }
+            if works.held == 0 { Why.Waits(item) } else { Why.Works }
         } else {
             Why.Works
         }
 
         -- It may be over in a moment: only after a while of calm does a machine say why it stands.
         let calm_from = works.last_moved + CALM
-        let waits = why is not .Works and why is not .NoFoe
 
-        if waits and calm_from > self.step {
+        if why is not .Works and calm_from > self.step {
             self.wake(works, calm_from)
             self.say_nothing(works)
         } else {
@@ -345,53 +357,49 @@ pub struct Factory {
 
 fn line() -> (Factory, [Works]) {
     let factory = Factory()
-    let works = [Machine.Mine, .Mine, .Smelter, .Press, .Store, .Gun].map(|kind| factory.add(kind))
+    let works = [Machine.Mine, .Mine, .Smelter, .Press, .Store].map(|kind| factory.add(kind))
     factory.join(works[1], works[3], 20)
     factory.join(works[2], works[3], 30)
-
-    for i in 3..5 {
-        factory.join(works[i], works[i + 1], 24)
-    }
-
+    factory.join(works[3], works[4], 24)
+    factory.join(works[4], works[5], 24)
     (factory, works)
 }
 
-test("ore becomes shells about as fast as the press can make them") {
+test("ore becomes shells as fast as the press can make them") {
     let (factory, works) = line()
-    var used = 0
+    var taken = 0
 
     for step in 1..3000 {
         factory.run(step)
 
-        if step % 10 == 0 and factory.use_shell(works[6]) {
-            used += 1
+        if step % 10 == 0 and factory.take_from(works[5]) {
+            taken += 1
         }
     }
 
-    -- The press is the slowest of them: two shells in 30 steps at best.
-    expect(used > 120)
-    print("{used} shells in 3,000 steps")
+    -- The press is the slowest of them: a shell in 60 steps at best.
+    expect(taken > 42)
+    print("{taken} shells in 3,000 steps")
 }
 
-test("a gun that doesn't fire fills everything behind it, and each says why it stands") {
+test("a full store fills everything behind it, and each says why it stands") {
     let (factory, works) = line()
 
-    for step in 1..4000 {
+    for step in 1..8000 {
         factory.run(step)
     }
 
-    expect(works[6].held == 5)
-    expect(works[5].held == 40)
+    expect(works[5].held == 24)
     expect(works[4].why is .Full)
     expect(works[1].why is .Full)
     expect(factory.rota.len() == 0)
-    expect(factory.use_shell(works[6]))
+    expect(factory.take_from(works[5]))
 
-    for step in 4001..4100 {
+    for step in 8001..8100 {
         factory.run(step)
     }
 
-    expect(works[6].held == 5)
+    expect(works[5].held == 24)
 }
 
 test("a machine without ore says so") {
@@ -415,7 +423,7 @@ test("things on a belt never lie on each other") {
     }
 }
 
-bench("a step of 20,000 machines that stand still, and 40 that work") {
+bench("a step of 20,000 machines that stand still, and 35 that work") {
     let factory = Factory()
 
     for _ in 1..20000 {
@@ -423,9 +431,9 @@ bench("a step of 20,000 machines that stand still, and 40 that work") {
     }
 
     for _ in 1..7 {
-        let works = [Machine.Mine, .Mine, .Smelter, .Press, .Store, .Gun].map(|kind| factory.add(kind))
+        let works = [Machine.Mine, .Mine, .Smelter, .Press, .Store].map(|kind| factory.add(kind))
 
-        for i in 1..5 {
+        for i in 1..4 {
             factory.join(works[i], works[i + 1], 24)
         }
     }
