@@ -5,6 +5,7 @@ for n in [0, 999, 1_000, 1_234, 12_500, 999_999, 1_234_567, 45_600_000, 789_000_
 }
 
 print(short(1e40))
+print("{short(1_234, places: 1)} {short(45_600_000, places: 1)} {short(12_345, places: 0)} {short(1_000, places: 1)}")
 print(grouped(1234.5, places: 2))
 print(grouped(-0.001, places: 2))
 print(grouped(-1234567.891, places: 1))

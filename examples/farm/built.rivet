@@ -1,0 +1,141 @@
+use field.{Stuff}
+use numbers.{METRE}
+use pieces.{Stood, chance, near_to, one_of}
+use rivet.boxes.{Box}
+
+-- What people made: walls of boards, the barn, and each thing that fills a box of its own.
+
+-- A size of box, and the shapes that stand in it.
+struct Fit {
+    box: Vector3
+    names: [string]
+
+    -- How large the shapes are by themselves, in metres.
+    own: Vector3
+
+    -- How far above the shapes' foot the box begins.
+    up: number = 0
+
+    -- So many on top of each other.
+    layers: int = 1
+}
+
+let BALE = Vector3(1.3, 1.2, 1.3)
+
+let FITS = [
+    Fit(box: BALE, names: ["Bale"], own: BALE),
+    Fit(box: Vector3(1.25, 0.85, 1.25), names: ["Bale"], own: BALE),
+    Fit(box: Vector3(1.25, 1.7, 1.25), names: ["Bale"], own: BALE, layers: 2),
+    Fit(box: Vector3(3.6, 0.75, 1.7), names: ["Trailer", "Muck"], own: Vector3(3.6, 0.75, 1.7), up: 0.55),
+    Fit(box: Vector3(2.4, 0.55, 0.3), names: ["Sleepers"], own: Vector3(2.4, 0.55, 0.3)),
+    Fit(box: Vector3(2.6, 0.7, 0.8), names: ["Trough"], own: Vector3(2.6, 0.7, 0.8)),
+    Fit(box: Vector3(1.9, 1, 1.9), names: ["Well", "WellLid"], own: Vector3(1.9, 1, 1.9)),
+    Fit(box: Vector3(1.3, 0.85, 1.3), names: ["Pallet", "Sacks"], own: Vector3(1.3, 0.85, 1.3)),
+    Fit(box: Vector3(2.4, 0.9, 1.1), names: ["Stones"], own: Vector3(2.4, 0.9, 1.1)),
+    Fit(box: Vector3(1.9, 1.05, 0.9), names: ["Stones"], own: Vector3(2.4, 0.9, 1.1)),
+    Fit(box: Vector3(2.6, 1.3, 1), names: ["StackEnds", "StackBark", "StackRoof"], own: Vector3(3.3, 1.44, 1)),
+    Fit(box: Vector3(1.7, 0.95, 0.9), names: ["StackEnds", "StackBark"], own: Vector3(3.3, 1.38, 1)),
+    Fit(box: Vector3(4.8, 0.15, 4.4), names: ["ShedRoof"], own: Vector3(4.8, 0.15, 4.4)),
+    Fit(box: Vector3(0.5, 0.7, 0.03), names: ["TargetPlate"], own: Vector3(0.5, 0.7, 0.03)),
+]
+
+pub fn fit_of(box: Box[Stuff]) -> Fit? {
+    let size = box.size / METRE
+
+    if near_to(size.X, 0.12) and near_to(size.Z, 0.12) {
+        return Fit(box: size, names: ["TargetPost"], own: Vector3(0.12, 1, 0.12))
+    }
+
+    FITS.find(|fit| near_to(fit.box.X, size.X) and near_to(fit.box.Y, size.Y) and near_to(fit.box.Z, size.Z))
+}
+
+-- A shape of boards lies along X, as its grain does. This stands it up, its face looking `out`.
+fn upright(foot: Vector3, out: Vector3) -> CFrame {
+    CFrame.fromMatrix(foot, Vector3.yAxis, out)
+}
+
+pub fn fitted(all: [Stood], box: Box[Stuff]) {
+    let fit = fit_of(box) ?? return
+    let foot = Vector3(box.at.X, box.bottom, box.at.Z) / METRE - Vector3.yAxis * fit.up
+    let turned = CFrame.Angles(0, box.turn, 0)
+    let size = fit.box / fit.own / Vector3(1, fit.layers, 1)
+
+    for name in fit.names {
+        for layer in 1..fit.layers {
+            let at = foot + Vector3.yAxis * (fit.box.Y / fit.layers * (layer - 1))
+
+            let one = match name {
+                -- No two bales beside each other are the same side up.
+                "Bale" => {
+                    let roll = chance(at.X, at.Z, 30 + layer)
+                    let way = CFrame.Angles(0, math.pi / 2 * math.floor(roll * 4), 0)
+                    Stood(name: one_of(["Bale0", "Bale1"], chance(at.X, at.Z, 40 + layer)), at: turned * way + at, size: size)
+                }
+                "TargetPost" => Stood(name: name, at: upright(at, Vector3.zAxis), size: Vector3(size.Y, 1, 1))
+                _ => Stood(name: name, at: turned + at, size: size)
+            }
+
+            all.push(one)
+        }
+    }
+}
+
+let PANEL = Vector3(2.7, 0.3, 2)       -- how high, how thick and how wide a shape of boards is
+
+pub fn boards(all: [Stood], box: Box[Stuff]) {
+    let size = box.size / METRE
+    let foot = Vector3(box.at.X, box.bottom, box.at.Z) / METRE
+    let along = size.X > size.Z
+    let long = math.max(size.X, size.Z)
+    let across = math.max(math.round(long / PANEL.Z), 1)
+    let rows = math.max(math.round(size.Y / PANEL.X), 1)
+    let wide = long / across
+
+    for i in 1..across {
+        for row in 1..rows {
+            let off = wide * (i - 0.5) - long / 2
+            let at = foot + Vector3(if along { off } else { 0 }, size.Y / rows * (row - 1), if along { 0 } else { off })
+            let roll = chance(at.X + at.Y, at.Z, 50)
+            let out = (if along { Vector3.zAxis } else { Vector3.xAxis }) * if roll < 0.5 { 1 } else { -1 }
+            let name = one_of(["Boards0", "Boards1", "Boards2"], chance(at.X + at.Y, at.Z, 51))
+            all.push(Stood(name: name, at: upright(at, out), size: Vector3(size.Y / rows / PANEL.X, math.min(size.X, size.Z) / PANEL.Y, wide / PANEL.Z)))
+        }
+    }
+}
+
+-- The barn's roof, its loft, its stairs and its doors, which stand open. In metres, as field.rivet has it.
+let MIDDLE = Vector3(-15, 0, -18.5)
+let EAVE = 5.4
+let BAYS = 6
+let ROOF_LONG = 17.8
+
+-- Where a frame holds the roof: between the windows and the doors.
+let FRAMES = [-24.4, -21.4, -18.5, -15.6, -11.9]
+
+pub fn barn(all: [Stood]) {
+    let eave = MIDDLE + Vector3.yAxis * EAVE
+
+    for i in 1..BAYS {
+        let at = eave + Vector3.zAxis * (ROOF_LONG / BAYS * (i - 0.5) - ROOF_LONG / 2)
+        all.push(Stood(name: "RoofBay", at: CFrame(at)))
+        all.push(Stood(name: "Purlins", at: CFrame(at)))
+    }
+
+    for z in FRAMES {
+        all.push(Stood(name: "Truss", at: CFrame(eave.X, EAVE, z)))
+    }
+
+    for side in [-1, 1] {
+        let out = Vector3.zAxis * side
+        let end = MIDDLE + out * 8.5
+        all.push(Stood(name: "Gable", at: upright(end + Vector3.yAxis * EAVE + out * 0.03, out)))
+        all.push(Stood(name: "DoorRail", at: CFrame.fromMatrix(end + out * 0.13, Vector3.yAxis.Cross(out), Vector3.yAxis)))
+
+        for leaf in [-2.6, 2.6] {
+            all.push(Stood(name: "BarnDoor", at: upright(end + Vector3.xAxis * leaf + out * 0.12, out)))
+        }
+    }
+
+    all.push(Stood(name: "Loft", at: CFrame(-15, 2.75, -23.4)))
+    all.push(Stood(name: "BarnStairs", at: CFrame(-19.2, 0, -15.1)))
+}
