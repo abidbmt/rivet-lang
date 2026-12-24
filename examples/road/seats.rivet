@@ -1,4 +1,5 @@
 use arena.{arena}
+use crew.{AFOOT, Afoot}
 use drive.{placed}
 use fleet.{Model}
 use ground.{ground}
@@ -78,8 +79,8 @@ fn rise(man: Man) {
     man.seat = nil
 
     if job == .Gunner {
-        car.turn = man.turn
-        car.lift = man.lift
+        car.turn = man.body.yaw
+        car.lift = man.body.pitch
         car.gun = man.gun
         man.gun = Gun()
     } else if job == .Driver {
@@ -130,10 +131,10 @@ fn put(who: Mover, number: int, place: int) {
     let seat = vehicle.places[place]
     let gunner = seat.job == .Gunner
     man.seat = Seat(car: number, place: place)
-    man.at = seat.at - vehicle.chassis.middle
-    man.speed = Vector3.zero
-    man.turn = if gunner { car.turn } else { 0 }
-    man.lift = if gunner { car.lift } else { 0 }
+    man.body.at = seat.at - vehicle.chassis.middle
+    man.body.velocity = Vector3.zero
+    man.body.yaw = if gunner { car.turn } else { 0 }
+    man.body.pitch = if gunner { car.lift } else { 0 }
     man.gun = if gunner { Gun(shell: car.gun.shell, wait: car.gun.wait) } else { Gun() }
 
     if seat.job == .Driver {
@@ -143,10 +144,7 @@ fn put(who: Mover, number: int, place: int) {
 
 -- Whether something stands where a man would.
 fn blocked(at: Vector3) -> bool {
-    ground.near(at.X, at.Z).find(|box| {
-        let there: Vector3 = box.frame().PointToObjectSpace(at)
-        math.abs(there.X) < box.size.X / 2 + 0.3 and math.abs(there.Z) < box.size.Z / 2 + 0.3 and there.Y < box.size.Y / 2
-    }) != nil
+    Afoot(land: ground, at: arena.at).blocked(at, AFOOT.round, at.Y + AFOOT.step_high, at.Y + AFOOT.high)
 }
 
 -- Out, beside the vehicle, on the side of his seat, or on the other where something is in the way.
@@ -166,9 +164,9 @@ pub fn get_out(who: Mover) {
 
     let look = car.at.LookVector
     rise(man)
-    man.at = Vector3(to.X, math.max(ground.earth(to.X, to.Z), to.Y), to.Z)
-    man.speed = Vector3.zero
-    man.turn = math.atan2(-look.X, -look.Z)
+    man.body.at = Vector3(to.X, math.max(ground.earth(to.X, to.Z), to.Y), to.Z)
+    man.body.velocity = Vector3.zero
+    man.body.yaw = math.atan2(-look.X, -look.Z)
 }
 
 -- A place in a vehicle that somebody can take.
@@ -210,7 +208,7 @@ fn change(who: Mover) {
 
     for mover in arena.at.things() {
         let car = car_of(mover.near) ?? continue
-        let far = (car.at.Position - man.at).Magnitude
+        let far = (car.at.Position - man.body.at).Magnitude
         let place = free(mover, car.model.table()) ?? continue
 
         if far < nearest {

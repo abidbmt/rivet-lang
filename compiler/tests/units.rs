@@ -518,3 +518,23 @@ fn the_framework_is_read_where_a_game_uses_it() {
         "{taken}"
     );
 }
+
+/// A remote only tests call is in neither side of the live game, nor what
+/// alone calls it; one the game calls too stays.
+#[test]
+fn a_remote_only_tests_call_is_not_in_the_live_game() {
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/cases/test-remotes.rivet");
+    let file = SourceFile::new("test-remotes.rivet", std::fs::read_to_string(path).unwrap());
+    for level in [Level::O0, Level::O1] {
+        let sides = rivet::compile_sides(&file, level).unwrap();
+        for text in [&sides.server.text, &sides.client.unwrap().text] {
+            assert!(text.contains("remote_buy") && text.contains("remote_show_coins"));
+            for gone in ["ask_told", "ask_all", "remote_tell", "answer("] {
+                assert!(!text.contains(gone), "`{gone}` at {}", level.name());
+            }
+        }
+        let tested = rivet::compile_test_sides(&file, level).unwrap();
+        assert!(tested.client.unwrap().text.contains("ask_told"));
+    }
+}

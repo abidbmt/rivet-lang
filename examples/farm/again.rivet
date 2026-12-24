@@ -1,21 +1,19 @@
+use rivet.act.{RATE}
+use rivet.bullet.{Round, fly, shot}
+use rivet.rifle.{Hold, eye_frame, gun_at}
+use rivet.spring.{eased}
+use rivet.witness.{ScenePiece, SceneView, scene_of, witness_of}
 use arena.{arena, screen}
 use body.{Stance, stood}
-use bullet.{shot}
 use field.{my_field}
-use hold.{eye_frame, gun_at}
 use keys.{Keys}
 use numbers.{METRE, numbers}
-use others.{act_out, draw_one, draw_only}
-use rivet.act.{RATE}
-use rivet.witness.{scene_of, witness_of, ScenePiece, SceneView}
-use rounds.{Round, flies, flies_on}
+use others.{gun_of, act_out, draw_one, draw_only}
 use shapes.{shapes}
-use shown.{flash_of, hold_up, put_away}
-use soldier.{Hold, Near, Noise, Side, Soldier, eased, fallen}
-use sounds.{one_of, play}
+use shown.{hand}
+use soldier.{Near, Noise, Side, Soldier, fallen}
 use told.{line, silent}
 use view.{away}
-use walk.{eye_of}
 use worn.{model_of}
 
 -- A death again: its last five seconds as whoever fell saw them, then as whoever shot did, at half speed, with
@@ -65,7 +63,7 @@ pub struct Killed {
 
 -- Beside each soldier: where the gun is between hip and sight, lowered, and held up at a wall.
 fn beside(man: Soldier) -> [number] {
-    let carry = man.own().hold.carry.at
+    let carry = man.own().rifle.hold.carry.at
     [carry.X, carry.Y, carry.Z]
 }
 
@@ -105,7 +103,7 @@ arena.overheard.push(|_, noise| {
                     number: number,
                     from: from,
                     part: part.called(),
-                    at: man.near.at,
+                    at: man.near.body.at,
                     hurt: tick,
                     hurt_part: where,
                     hurt_by: whose,
@@ -124,7 +122,7 @@ fn cast(death: Killed) -> [int] {
     let ids = [death.victim, death.shooter]
     let others = arena.at.all.filter(|man| not ids.contains(man.id))
 
-    let far = |man: Soldier| math.min((man.near.at - death.at).Magnitude, (man.near.at - death.from).Magnitude)
+    let far = |man: Soldier| math.min((man.near.body.at - death.at).Magnitude, (man.near.body.at - death.from).Magnitude)
     others.sort(|a, b| far(a) < far(b))
 
     for man in others {
@@ -288,7 +286,7 @@ client fn body_in(id: int, view: SceneView) -> Stance? {
 }
 
 client fn head_of(body: Stance) -> Vector3 {
-    eye_of(body.near, body.feet, body.near.lean)
+    body.near.body.eye(body.feet, body.near.body.lean, numbers.man.walking)
 }
 
 client fn chest_of(body: Stance) -> Vector3 {
@@ -366,7 +364,7 @@ client fn look_at(me: int, other: int, tick: int) -> Look? {
     let mine = body_in(me, view) ?? return nil
     let theirs = body_in(other, view) ?? return nil
     let eye = head_of(mine)
-    let way = CFrame.fromOrientation(mine.near.pitch, mine.near.yaw, 0).Inverse() * (chest_of(theirs) - eye)
+    let way = CFrame.fromOrientation(mine.near.body.pitch, mine.near.body.yaw, 0).Inverse() * (chest_of(theirs) - eye)
     let half = math.tan(math.rad(numbers.looking.view / 2))
     let inside = way.Z < 0 and math.abs(way.Y / way.Z) < half and math.abs(way.X / way.Z) < half * 16 / 9
     Look(inside: inside, sight: sight(eye, theirs), way: way)
@@ -479,12 +477,12 @@ client fn why_mine(now: Showing) -> [string] {
     }
 
     if let body = body_in(death.victim, scene.eyes(death.victim, death.tick - 1)) {
-        match body.near.grip {
+        match body.near.arms.grip {
             Reloading(_) => lines.push("You were changing the magazine.")
             Looking => lines.push("You were looking at the magazine.")
             Raising => lines.push("Your gun wasn't up yet.")
             Ready => {
-                if body.near.velocity.Magnitude > 4 * METRE {
+                if body.near.body.velocity.Magnitude > 4 * METRE {
                     lines.push("You were running.")
                 }
             }
@@ -568,7 +566,7 @@ client fn way_of(now: Showing) -> [Vector3] {
         match heard.what {
             Shot(of, number, from, along) if of == death.shooter and number == death.number => {
                 now.fired = heard.tick
-                round = Round(of: of, number: number, flight: shot(from, along), came: from)
+                round = Round(of: of, number: number, flight: shot(from, along, numbers.man.shooting.cartridge), came: from)
             }
             _ => {}
         }
@@ -580,9 +578,10 @@ client fn way_of(now: Showing) -> [Vector3] {
     let far = (there - death.from).Magnitude
 
     if let round = round {
-        while flies_on(round) and (round.flight.at - death.from).Magnitude < far - 2 * METRE {
+        while round.flies_on() and (round.flight.at - death.from).Magnitude < far - 2 * METRE {
             let before = way[way.len()]
-            let _ = flies(my_field, round, [], |man| stood(man, 0, man.near), |_| {})
+            fly(round.flight)
+            round.age += 1
 
             if (round.flight.at - death.from).Magnitude < far - METRE {
                 way.push(round.flight.at)
@@ -730,10 +729,15 @@ client fn hear_again(me: int, was: SceneView, now: SceneView) {
 
                 if heard.tick > before and heard.tick <= after {
                     act_out(heard.what)
-                    play(one_of("shot", 6), 1, at: from, carries: 400, speed: 0.7, near: 8)
 
-                    if of != me {
-                        flash_of(of)
+                    if let hand = hand {
+                        hand.sheet.play(hand.sheet.one_of("shot", 6), 1, at: from, carries: 400, speed: 0.7, near: 8)
+
+                        if of != me {
+                            if let gun = gun_of(of) {
+                                hand.flash_at(gun * CFrame(numbers.man.gun.muzzle))
+                            }
+                        }
                     }
                 }
             }
@@ -819,24 +823,25 @@ client fn look_through(id: int, body: Stance, tick: number, held: number) {
     let kept = scene.also(id, tick)
 
     if fallen(body.near) or kept.len() < 3 {
-        camera.CFrame = CFrame(body.feet + Vector3(0, 0.4 * METRE, 0)) * CFrame.fromOrientation(near.pitch, near.yaw, math.rad(16))
+        camera.CFrame = CFrame(body.feet + Vector3(0, 0.4 * METRE, 0)) * CFrame.fromOrientation(near.body.pitch, near.body.yaw, math.rad(16))
         camera.FieldOfView = numbers.looking.view
-        put_away()
+        hand?.put_away()
         return
     }
 
     let hold = Hold()
     hold.carry.at = Vector3(kept[1], kept[2], kept[3])
-    let eye = eye_frame(near, hold, body.feet, near.yaw, near.pitch)
+    let eye = eye_frame(near.body, hold, body.feet, near.body.yaw, near.body.pitch, numbers.man.walking)
     camera.CFrame = eye
     camera.FieldOfView = math.lerp(numbers.looking.view, numbers.looking.sight_view, math.clamp(kept[1], 0, 1))
 
     -- At the end the rifle goes down out of the picture, and then the eye turns.
     if held < LOWERS {
         let low = CFrame(Vector3(0, -0.5 * METRE, 0) * (held / LOWERS) ^ 2)
-        hold_up(near, eye * low * eye.Inverse() * gun_at(eye, near, hold, 0), since_shot(id, tick) + held, false, .Full)
+        let gun = eye * low * eye.Inverse() * gun_at(eye, near.body, near.arms, hold, 0, numbers.man)
+        hand?.hold_up(near.arms, gun, numbers.man.gun, .Full, false, since_shot(id, tick) + held)
     } else {
-        put_away()
+        hand?.put_away()
     }
 }
 
@@ -861,7 +866,7 @@ client fn from_above(now: Showing) {
     let side = Vector3(way.Z, 0, -way.X).Unit
     camera.FieldOfView = 50
     camera.CFrame = CFrame.lookAt(middle + Vector3(0, far * 0.9, 0) + side * (far * 0.6), middle)
-    put_away()
+    hand?.put_away()
 }
 
 client fn draw_scene(now: Showing, dt: number) {

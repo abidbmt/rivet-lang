@@ -7,10 +7,10 @@ local function lerped(range: {any}, start: number, goal: number, t: number)
 	local range_low: number = range.low
 	local range_high: number = range.high
 	print(range_low + (range_high - range_low) * t)
-	print(math.lerp(range_low, range_high, t))
+	print(rivet_lerp(range_low, range_high, t))
 	print(start + t * (goal - start))
 	print(((goal - start) * t + start) * 10)
-	print(math.lerp(start, goal, t))
+	print(rivet_lerp(start, goal, t))
 end
 
 lerped({low = 0.2, high = 0.9}, -0.1, 0.3, 1)

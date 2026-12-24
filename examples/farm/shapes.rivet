@@ -1,39 +1,35 @@
+use soldier.{fallen}
+use rivet.bullet.{Limb}
+use rivet.spring.{eased}
 use body.{Part, Stance, flat_speed}
 use feet.{Feet, down_for, standing}
 use numbers.{METRE, numbers}
 use pose.{Goals, lower, under, upper}
 use skeleton.{BELLY_AT, CHEST_AT, SHIN, THIGH, THIGH_AT, bent, limb, mirrored}
-use soldier.{eased}
 
 -- What a bullet meets: the same body as the one drawn. The head and the chest come from the same lines as the
 -- picture's. The legs are where a walk has them; a screen's own feet may be a little ahead or behind.
 
-pub struct Limb {
-    part: Part
-    at: CFrame
-    size: Vector3
-}
-
-fn block(part: Part, from: Vector3, to: Vector3, right: Vector3, wide: number, deep: number, more: number) -> Limb {
+fn block(part: Part, from: Vector3, to: Vector3, right: Vector3, wide: number, deep: number, more: number) -> Limb[Part] {
     let long = (to - from).Magnitude + more * METRE
     Limb(part: part, at: limb((from + to) / 2, from - to, right), size: Vector3(wide * METRE, long, deep * METRE))
 }
 
-pub fn shapes(body: Stance) -> [Limb] {
+pub fn shapes(body: Stance) -> [Limb[Part]] {
     let near = body.near
     let goals = Goals()
-    let down = eased(near.crouch)
-    let flat = Vector3(near.velocity.X, 0, near.velocity.Z)
+    let down = eased(near.body.crouch)
+    let flat = Vector3(near.body.velocity.X, 0, near.body.velocity.Z)
     let speed = flat_speed(near)
-    var yaw = near.yaw - 0.35
+    var yaw = near.body.yaw - 0.35
 
     if speed > 0.3 {
-        let way = (math.atan2(-flat.X, -flat.Z) - near.yaw + math.pi) % (2 * math.pi) - math.pi
+        let way = (math.atan2(-flat.X, -flat.Z) - near.body.yaw + math.pi) % (2 * math.pi) - math.pi
         let to = if math.abs(way) > 1.95 { (way + 2 * math.pi) % (2 * math.pi) - math.pi } else { way }
-        yaw = near.yaw + math.clamp(to, -1.05, 0.75)
+        yaw = near.body.yaw + math.clamp(to, -1.05, 0.75)
     }
 
-    upper(body, goals, if near.low { 1 } else { 0 })
+    upper(body, goals, if near.arms.low { 1 } else { 0 })
     lower(body, goals, Feet(hips: yaw))
     let (neck, chest) = under(goals)
     let hips_turn = goals.hips.Rotation
@@ -43,7 +39,7 @@ pub fn shapes(body: Stance) -> [Limb] {
     let head = goals.head
 
     let made = [
-        Limb(part: .Head, at: head * CFrame(0, 0.37, -0.05), size: Vector3(0.18, 0.26, 0.23) * METRE),
+        Limb(part: Part.Head, at: head * CFrame(0, 0.37, -0.05), size: Vector3(0.18, 0.26, 0.23) * METRE),
         block(.Body, neck.Position, chest.Position, chest.RightVector, 0.42, 0.27, 0.02),
         block(.Body, chest.Position, hips.Position, hips.RightVector, 0.36, 0.25, 0.1),
     ]
@@ -56,9 +52,9 @@ pub fn shapes(body: Stance) -> [Limb] {
         var ankle = body.feet + turn * stand + Vector3(0, if side > 0 { 0.4 + 0.25 * down } else { 0.4 }, 0)
 
         if speed > 0.3 {
-            let phase = (near.stride + if side < 0 { 0 } else { 0.5 }) % 1
+            let phase = (near.body.stride + if side < 0 { 0 } else { 0.5 }) % 1
             let share = down_for(speed)
-            let long = share * numbers.walking.pace(speed, near.crouch) * METRE
+            let long = share * numbers.man.walking.pace(speed, near.body.crouch) * METRE
             let swings = phase > share
             let t = if swings { (phase - share) / (1 - share) } else { phase / share }
             let ahead = if swings { math.lerp(-0.55, 0.45, eased(t)) } else { 0.45 - t }
@@ -72,4 +68,9 @@ pub fn shapes(body: Stance) -> [Limb] {
     }
 
     made
+}
+
+-- The same for a bullet, which nobody who has fallen stops.
+pub fn limbs_met(body: Stance) -> [Limb[Part]]? {
+    if fallen(body.near) { nil } else { shapes(body) }
 }
