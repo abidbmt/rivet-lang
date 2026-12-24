@@ -1,0 +1,22 @@
+-- How each room looks. A room of the map gets its look in rooms.rivet.
+
+pub struct Look {
+    name: string
+    wall: string = "Wall"
+    floor: string = "Flags"
+    floors: int = 3
+    pillar: string = "Pillar"
+
+    -- What lies in its walls, in turn.
+    graves: [string] = []
+    banners: bool = false
+    water: bool = false
+    tint: Color3
+}
+
+pub let STAIR = Look(name: "The stair", graves: ["Beds1"], tint: Color3.fromRGB(222, 232, 250))
+pub let HALL = Look(name: "The nobles' hall", graves: ["Grave"], banners: true, tint: Color3.fromRGB(255, 246, 232))
+pub let BONES = Look(name: "The bone house", wall: "Rough", floor: "Earth", floors: 2, pillar: "Drum", graves: ["Dead", "Beds2"], tint: Color3.fromRGB(240, 220, 188))
+pub let CHAPEL = Look(name: "The drowned chapel", pillar: "Drum", graves: ["Grave", "Beds1"], water: true, tint: Color3.fromRGB(176, 206, 192))
+pub let TREASURY = Look(name: "The treasury", floor: "Tiles", floors: 2, graves: [], banners: true, tint: Color3.fromRGB(255, 240, 208))
+pub let PASSAGE = Look(name: "A passage", wall: "Rough", tint: Color3.fromRGB(206, 206, 210))

@@ -377,7 +377,7 @@ fn roam(brain: Brain) -> bool {
     let up = Vector3(0, brain.body.Size.Y / 2, 0)
     let way = goal - from - up
     let hit = ray(brain.body.Position + up, brain.body.Position + up + way, except: see_through())
-    let end = hit?.at ?? brain.body.Position + up + way
+    let end = hit?.at ?? (brain.body.Position + up + way)
     let size = brain.body.Size.X
 
     if (end - brain.body.Position).Magnitude < size {

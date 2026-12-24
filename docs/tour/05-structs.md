@@ -79,6 +79,28 @@ spare.value = 1
 print(`{gold.value} and {spare.value}`)
 ```
 
+It copies one level: a list, map or struct in a field is still the one both hold. Writing to it through the copy would change the first one too, so Rivet warns, and the copy gets one of its own first:
+
+```rivet
+struct Chest {
+    coins: [int] = [1, 5]
+}
+
+let old = Chest()
+let new = old.copy()
+new.coins = new.coins.copy()
+new.coins.push(25)
+print("{old.coins.len()} and {new.coins.len()}")
+```
+
+```luau,beside
+local old = { coins = { 1, 5 } }
+local new = table.clone(old)
+new.coins = table.clone(new.coins)
+table.insert(new.coins, 25)
+print(`{#old.coins} and {#new.coins}`)
+```
+
 ## Methods
 
 A struct's functions go inside it. One whose first value is `self` is a method, called on a struct with `.`. One without is called on the struct's name.
@@ -181,6 +203,8 @@ names:push("Ana")
 names:push("Bo")
 print(names:size())
 ```
+
+`type` gives one of them a name, which makes it and calls its functions as the struct's own name does: `type Names = Stack[string]`, then `let names = Names()`.
 
 ## Traits
 
@@ -457,6 +481,7 @@ $ rivet run tour/main.rivet
 5
 6
 6 and 1
+2 and 3
 12
 0
 2

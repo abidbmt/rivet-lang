@@ -1,0 +1,382 @@
+use looks.{Look, PASSAGE, STAIR, TREASURY}
+use map.{CELL, DEEP, WIDE, is_stone, marked, middle, square}
+use numbers.{METRE}
+use rooms.{AROUND, Bay, Room, Wall, Way, far_seen, find_rooms, foot, is_niche, is_passage, is_pillar, span, walls}
+
+-- Which cut stone goes where, worked out from the map's letters. Nothing here is drawn yet: built.rivet does that.
+
+pub struct Piece {
+    -- The shape's name in art/place/kit.glb.
+    name: string
+    at: CFrame
+    stretch: Vector3 = Vector3.one
+    tint: Color3
+}
+
+pub let SPRING = 3.2 * METRE    -- how high the vaults begin at the walls
+pub let TOP = 6.4 * METRE       -- and how high the walls go behind them
+let WIDE_BAY = 9 * METRE
+
+pub struct Plan {
+    rooms: [Room]
+    pieces: [Piece] = []
+
+    -- The stone squares that something is let into.
+    hollow: Set[string] = Set([])
+
+    -- Of those, the ones that are stone again above what is let in.
+    closed: Set[string] = Set([])
+
+    -- The foot of the steps and of the shrine, from the middle of the two walls they take.
+    steps: CFrame? = nil
+    shrine: CFrame? = nil
+
+    -- The foot of the wall each torch hangs on.
+    torches: [CFrame] = []
+
+    -- The floor under each ring of candles.
+    rings: [CFrame] = []
+    lit: Set[string] = Set([])
+
+    -- The walls that something else than plain stone stands before.
+    taken: Set[string] = Set([])
+
+    fn put(self, name: string, at: CFrame, tint: Color3, stretch: Vector3 = Vector3.one) {
+        self.pieces.push(Piece(name: name, at: at, stretch: stretch, tint: tint))
+    }
+
+    -- Something two squares wide in a wall, `deep` squares into the stone.
+    fn let_in(self, name: string, one: Wall, two: Wall, tint: Color3, deep: int = 1) -> CFrame {
+        let at = between(one, two)
+        self.put(name, at, tint)
+
+        for wall in [one, two] {
+            self.taken.add(key(wall))
+
+            for i in 1..deep {
+                let square = square_key(wall.column + wall.over * i, wall.row + wall.down * i)
+                self.hollow.add(square)
+
+                if deep == 1 {
+                    self.closed.add(square)
+                }
+            }
+        }
+
+        at
+    }
+
+    fn look_at(self, column: int, row: int) -> Look {
+        self.rooms.find(|room| room.has(column, row))?.look ?? PASSAGE
+    }
+
+    -- Whether something may be let into a wall: no torch hangs there, and the stone is thick enough.
+    fn soft(self, wall: Wall) -> bool {
+        self.free(wall)
+            and not self.lit.has(key(wall))
+            and is_stone(wall.column + wall.over, wall.row + wall.down)
+            and is_stone(wall.column + 2 * wall.over, wall.row + 2 * wall.down)
+            and not self.hollow.has(square_key(wall.column + wall.over, wall.row + wall.down))
+    }
+
+    fn free(self, wall: Wall) -> bool {
+        not self.taken.has(key(wall))
+    }
+}
+
+fn key(wall: Wall) -> string {
+    "{wall.column} {wall.row} {wall.over} {wall.down}"
+}
+
+pub fn square_key(column: int, row: int) -> string {
+    "{column} {row}"
+}
+
+fn between(one: Wall, two: Wall) -> CFrame {
+    let at = foot(one)
+    at + (foot(two).Position - at.Position) / 2
+}
+
+-- The same number for the same square each time, from 1 to `most`.
+fn chance(column: int, row: int, most: int) -> int {
+    (column * 7 + row * 13 + column * row * 5) % most + 1
+}
+
+-- A quarter turn or more, for a floor or a barrel.
+fn turned(quarters: int) -> CFrame {
+    CFrame.Angles(0, quarters * math.pi / 2, 0)
+}
+
+fn point(column: number, row: number) -> CFrame {
+    CFrame(column * CELL, 0, row * CELL)
+}
+
+fn lay_floors(plan: Plan) {
+    for row in 0..DEEP - 1 {
+        for column in 0..WIDE - 1 {
+            if is_stone(column, row) {
+                continue
+            }
+
+            let look = plan.look_at(column, row)
+            let which = if look.floor == "Tiles" { (column + row) % 2 + 1 } else { chance(column, row, look.floors) }
+            plan.put("{look.floor}{which}", CFrame(middle(column, row)) * turned(chance(row, column, 4)), look.tint)
+        }
+    }
+}
+
+-- Where a passage opens, seen from a room: its cut arch and the wall over it.
+fn open_mouths(plan: Plan, room: Room) {
+    let look = room.look
+
+    for row in room.top..room.bottom {
+        for column in room.left..room.right {
+            for Way(over, down) in AROUND {
+                if room.has(column + over, row + down) or not is_passage(column + over, row + down) {
+                    continue
+                }
+
+                let (first, wide) = span(column + over, row + down, math.abs(down), math.abs(over))
+
+                if first == if over != 0 { row } else { column } {
+                    let along = Vector3(math.abs(down), 0, math.abs(over)) * (wide - 1) / 2 * CELL
+                    plan.put("Mouth", foot(Wall(column: column, row: row, over: over, down: down)) + along, look.tint, stretch: Vector3(wide / 2, 1, 1))
+                }
+            }
+        }
+    }
+}
+
+-- Whether a pillar's arch comes down on this wall, which then stays plain.
+fn bears(room: Room, wall: Wall) -> bool {
+    room.bays.any(|bay| if wall.over != 0 {
+        math.floor(bay.top) == wall.row and bay.top != room.top
+    } else {
+        math.floor(bay.left) == wall.column and bay.left != room.left
+    })
+}
+
+fn build_walls(plan: Plan, room: Room) {
+    let look = room.look
+
+    for run in walls(room) {
+        var i = 2
+        var turn = 1
+
+        while look.graves.len() > 0 and i < run.len() - 1 {
+            let one = run[i]
+            let two = run[i + 1]
+
+            if [one, two].all(|wall| plan.soft(wall) and not bears(room, wall)) {
+                let _ = plan.let_in(look.graves[turn], one, two, look.tint)
+                turn = turn % look.graves.len() + 1
+                i += 4
+            } else {
+                i += 1
+            }
+        }
+
+        for (place, wall) in run.enumerate() {
+            let at = foot(wall)
+            let which = chance(wall.column, wall.row, 4)
+            plan.put("Upper{which % 2 + 1}", at, look.tint)
+
+            if bears(room, wall) {
+                plan.put("Corbel", at, look.tint)
+            }
+
+            if plan.free(wall) {
+                plan.put("{look.wall}{which}", at, look.tint)
+
+                if look.banners and place > 1 and place < run.len() and place % 3 == 0 and not bears(room, wall) {
+                    plan.put("Banner", at, Color3.new(1, 1, 1))
+                }
+            }
+        }
+    }
+}
+
+-- A ring of candles in every third bay, and in the middle of a room with one; the moon is enough for the stair.
+fn hang_rings(plan: Plan, room: Room) {
+    for (i, bay) in room.bays.enumerate() {
+        if room.look.name != STAIR.name and (i % 3 == 2 or room.bays.len() == 1) {
+            let at = point((bay.left + bay.right) / 2, (bay.top + bay.bottom) / 2)
+            plan.rings.push(at)
+            plan.put("Ring", at, Color3.new(1, 1, 1))
+        }
+    }
+}
+
+fn vault(plan: Plan, room: Room) {
+    let look = room.look
+
+    for Bay(left, right, top, bottom) in room.bays {
+        let at = point((left + right) / 2, (top + bottom) / 2)
+        let size = Vector3(right - left, 0, bottom - top) * CELL
+        let far = math.max(size.X, size.Z) > WIDE_BAY
+        let made = (if far { 13 } else { 6 }) * METRE
+        let more = if far { "Wide" } else { "" }
+        let stretch = Vector3(size.X / made, 1, size.Z / made)
+        plan.put("Vault{more}", at, look.tint, stretch: stretch)
+        plan.put("Groin{more}", at, look.tint, stretch: stretch)
+
+        if right <= room.right {
+            plan.put("Rib{if size.Z > WIDE_BAY { "Wide" } else { "" }}", point(right, (top + bottom) / 2) * turned(1), look.tint, stretch: Vector3(size.Z / (if size.Z > WIDE_BAY { 13 } else { 6 }) / METRE, 1, 1))
+        }
+
+        if bottom <= room.bottom {
+            plan.put("Rib{if size.X > WIDE_BAY { "Wide" } else { "" }}", point((left + right) / 2, bottom), look.tint, stretch: Vector3(size.X / (if size.X > WIDE_BAY { 13 } else { 6 }) / METRE, 1, 1))
+        }
+    }
+
+    for row in room.top..room.bottom {
+        for column in room.left..room.right {
+            if is_pillar(column, row) {
+                plan.put(look.pillar, CFrame(middle(column, row)), look.tint)
+            }
+        }
+    }
+}
+
+-- A passage: rough walls with beds in them here and there, and a barrel over it.
+fn dig_passages(plan: Plan) {
+    let tint = PASSAGE.tint
+
+    for row in 0..DEEP - 1 {
+        for column in 0..WIDE - 1 {
+            if not is_passage(column, row) {
+                continue
+            }
+
+            if not is_niche(column, row) {
+                let (left, wide) = span(column, row, 1, 0)
+                let (top, deep) = span(column, row, 0, 1)
+
+                if wide <= deep and left == column {
+                    let at = point(left + wide / 2, row + 0.5)
+                    plan.put("Barrel{row % 2 + 1}", at, tint, stretch: Vector3(wide / 2, 1, 1))
+
+                    if row % 3 == 0 {
+                        plan.put("RibLow", at, tint, stretch: Vector3(wide / 2, 1, 1))
+                    }
+                } else if deep < wide and top == row {
+                    let at = point(column + 0.5, top + deep / 2) * turned(1)
+                    plan.put("Barrel{column % 2 + 1}", at, tint, stretch: Vector3(deep / 2, 1, 1))
+
+                    if column % 3 == 0 {
+                        plan.put("RibLow", at, tint, stretch: Vector3(deep / 2, 1, 1))
+                    }
+                }
+            }
+
+            for Way(over, down) in AROUND {
+                let wall = Wall(column: column, row: row, over: over, down: down)
+                let next = Wall(column: column + math.abs(down), row: row + math.abs(over), over: over, down: down)
+
+                if not is_stone(column + over, row + down) or not plan.free(wall) {
+                    continue
+                }
+
+                let both = is_passage(next.column, next.row)
+                    and not is_niche(column, row)
+                    and not is_niche(next.column, next.row)
+                    and plan.soft(wall)
+                    and plan.soft(next)
+                    and is_stone(next.column + 2 * over, next.row + 2 * down)
+
+                if both and (column * math.abs(down) + row * math.abs(over) + over + down) % 6 == 1 {
+                    let _ = plan.let_in("Beds{chance(column, row, 2)}", wall, next, tint)
+                } else {
+                    plan.put("Rough{chance(column, row, 4)}", foot(wall), tint)
+                }
+            }
+        }
+    }
+}
+
+-- The cut stones on every corner that goes into the open.
+fn turn_corners(plan: Plan) {
+    for row in 1..DEEP - 1 {
+        for column in 1..WIDE - 1 {
+            for quarter in 0..3 {
+                let way = turned(quarter)
+                let out = way.RightVector + way.ZVector
+                let stone = (math.floor(column - 0.5 - out.X / 2), math.floor(row - 0.5 - out.Z / 2))
+                let (x, z) = stone
+
+                if not is_stone(x, z) or is_pillar(x, z) {
+                    continue
+                }
+
+                let over = math.round(out.X)
+                let down = math.round(out.Z)
+
+                if is_stone(x + over, z) or is_stone(x, z + down) or is_stone(x + over, z + down) {
+                    continue
+                }
+
+                let look = plan.look_at(x + over, z + down)
+                plan.put("Corner", point(column, row) * way, look.tint)
+            }
+        }
+    }
+}
+
+-- A torch hangs on the wall beside its letter.
+fn hang_torches(plan: Plan) {
+    for at in marked("*") {
+        let column = square(at.X)
+        let row = square(at.Z)
+
+        for Way(over, down) in AROUND {
+            if is_stone(column + over, row + down) {
+                let wall = Wall(column: column, row: row, over: over, down: down)
+                plan.lit.add(key(wall))
+                plan.torches.push(foot(wall))
+                plan.put("Torch", foot(wall), Color3.new(1, 1, 1))
+                break
+            }
+        }
+    }
+}
+
+pub fn plan_crypt() -> Plan {
+    let plan = Plan(rooms: find_rooms())
+    hang_torches(plan)
+
+    for room in plan.rooms {
+        let look = room.look
+        let seen = far_seen(room, by: if look.name == TREASURY.name { marked("c").first() } else { nil })
+
+        if seen != nil {
+            let (one, two) = seen
+
+            if look.name == STAIR.name {
+                plan.steps = plan.let_in("Steps", one, two, look.tint, deep: 3)
+            }
+
+            if look.name == TREASURY.name {
+                plan.shrine = plan.let_in("Shrine", one, two, look.tint)
+            }
+        }
+    }
+
+    lay_floors(plan)
+    dig_passages(plan)
+
+    for room in plan.rooms {
+        open_mouths(plan, room)
+        build_walls(plan, room)
+        vault(plan, room)
+        hang_rings(plan, room)
+    }
+
+    turn_corners(plan)
+
+    if let shrine = plan.shrine {
+        plan.put("Candles", shrine * CFrame(Vector3(-0.62, 0.56, -0.3) * METRE), Color3.new(1, 1, 1))
+        plan.put("Candles", shrine * CFrame(Vector3(0.62, 0.56, -0.3) * METRE), Color3.new(1, 1, 1))
+    }
+
+    plan
+}

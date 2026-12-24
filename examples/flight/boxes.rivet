@@ -1,0 +1,19 @@
+-- What the grey models are made of until they have better ones.
+
+pub client fn slab(size: Vector3, color: Color3, clear: number = 0) -> Part {
+    Part(
+        Size: size,
+        Color: color,
+        Transparency: clear,
+        Material: .SmoothPlastic,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+    )
+}
+
+pub fn grey(light: int) -> Color3 {
+    Color3.fromRGB(light, light, light + 4)
+}

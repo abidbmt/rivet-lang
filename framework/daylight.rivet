@@ -99,7 +99,7 @@ client fn by_sun(sun: number, day: Color3, low: Color3, dusk: Color3, night: Col
 client fn draw_light(noon: RivetNoon, air: SkyAir, lit: number, clouds: Clouds, veil: RivetVeil, grade: ColorCorrectionEffect) {
     let moon = sky.moon * (1 - air.cloud)
     let pours = math.clamp(air.rain / 25, 0, 1) ^ 0.5
-    let dull = 1 - 0.3 * pours
+    let dull = 1 - 0.22 * pours
     let dark = eased(-air.sun / 6)
     let flared = lit * dark
     let risen = eased((-air.sun - MOON_UP) / 8)
@@ -115,7 +115,7 @@ client fn draw_light(noon: RivetNoon, air: SkyAir, lit: number, clouds: Clouds, 
 
     -- Under cloud the light comes evenly from all sides, and is grey.
     Lighting.EnvironmentDiffuseScale = noon.diffuse * (1 - 0.8 * air.cloud)
-    Lighting.EnvironmentSpecularScale = noon.specular * (1 - 0.6 * air.cloud)
+    Lighting.EnvironmentSpecularScale = noon.specular * (1 - 0.9 * air.cloud)
 
     -- Until the moon is up, the last of the dusk stands in for it.
     let night = mixed(NIGHT_LIGHT, mixed(DUSK_LIGHT, MOON_LIGHT, 0.4 + 0.6 * risen), moon)
@@ -253,7 +253,7 @@ client fn look_down(shower: RivetShower, way: Vector3, except: RaycastParams) {
 
     for (x, z) in [(0, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
         let corner = leans.PointToWorldSpace(Vector3(x, 0, z) * (CELL * WIDER / 2))
-        let far = workspace.Raycast(corner, reach, except)?.Distance ?? HIGH * 3
+        let far = workspace.Raycast(corner, reach, except)?.Distance ?? (HIGH * 3)
         highest = math.min(highest, far)
         lowest = math.max(lowest, far)
     }
@@ -333,7 +333,9 @@ client fn keep_ground(parts: [RivetSoaked], one: Instance) {
 }
 
 client fn soak(one: RivetSoaked, wet: number) {
-    let color = dimmed(one.color, 1 - 0.38 * wet)
+    -- Water soaks into stone and soil, and runs off a leaf, whose picture has holes.
+    let drinks = if one.skin?.AlphaMode == .Transparency { 0.08 } else { 0.32 }
+    let color = dimmed(one.color, 1 - drinks * wet)
 
     if let skin = one.skin {
         skin.Color = color

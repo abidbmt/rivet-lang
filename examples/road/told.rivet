@@ -84,7 +84,8 @@ client fn seats(found: Aboard, place: Place) -> string {
 }
 
 client fn near_by() -> string {
-    let man = man_of((me() ?? return "").near) ?? return ""
+    let my_mover = me() ?? return ""
+    let man = man_of(my_mover.near) ?? return ""
 
     for mover in screen.things() {
         if let car = car_of(mover.near) {
@@ -301,6 +302,8 @@ client fn told() -> ScreenGui {
 client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
+    -- Upright, a phone's touch buttons would cover the gun's sight.
+    gui.ScreenOrientation = .LandscapeSensor
     told().Parent = gui
 }
 

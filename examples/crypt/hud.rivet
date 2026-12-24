@@ -93,8 +93,8 @@ client fn task() -> string {
     match visit.stage {
         Explore => "Find the chest at the end of the crypt"
         Coming => "Something heard you. Stay together"
-        Wave(_) => "{visit.left} are left"
-        Lull(_) => "Quiet, for now. {visit.left} are left"
+        Wave(_) => "{visit.left} enemies are left"
+        Lull(_) => "Quiet, for now. {visit.left} enemies are left"
         Free => "It is over. Go back up the steps"
         Over(_) => match finds() {
             Yours => "You got out. What you found is yours"

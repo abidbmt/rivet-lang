@@ -11,7 +11,8 @@ use view.{played}
 
 client remote fn go(to: number, fastest: number) {
     played = |hands| {
-        let seat = man_of((me() ?? return).near)?.seat ?? return
+        let my_mover = me() ?? return
+        let seat = man_of(my_mover.near)?.seat ?? return
         let car = car_in(seat, screen.at) ?? return
         pilot(my_ground, car.model.table(), car, hands, to, fastest: fastest)
     }
@@ -20,7 +21,8 @@ client remote fn go(to: number, fastest: number) {
 -- Round and round with the turret, up and down with the gun.
 client remote fn aim() {
     played = |hands| {
-        let man = man_of((me() ?? return).near) ?? return
+        let my_mover = me() ?? return
+        let man = man_of(my_mover.near) ?? return
         hands.turn = man.body.yaw + 0.25
         hands.lift = 0.1 * math.sin(time())
     }

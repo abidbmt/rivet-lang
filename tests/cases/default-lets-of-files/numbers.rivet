@@ -1,0 +1,5 @@
+let STUD = 0.28
+
+pub let METRE = 1 / STUD
+pub let PACE: number = 16
+pub let NAME = "arm"

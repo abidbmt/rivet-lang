@@ -1,0 +1,102 @@
+use built.{Masonry}
+use map.{CELL, DEEP, WIDE, is_stone, square}
+use masonry.{Piece, plan_crypt}
+use numbers.{METRE}
+use rooms.{AROUND, Wall, Way, foot, is_pillar}
+
+-- What one sees is what stops one: the crypt's stones against its map.
+
+let HAND = 0.1 * METRE
+let OVERHEAD = 2 * METRE
+
+-- The corners of a shape as it is placed, along the map.
+fn box_of(piece: Piece, shape: MeshPart) -> (Vector3, Vector3) {
+    let place = piece.at * CFrame(shape.Position * piece.stretch) * shape.CFrame.Rotation
+    let half = shape.Size * piece.stretch / 2
+    let x = place.RightVector * half.X
+    let y = place.UpVector * half.Y
+    let z = place.ZVector * half.Z
+    let far = Vector3(math.abs(x.X) + math.abs(y.X) + math.abs(z.X), math.abs(x.Y) + math.abs(y.Y) + math.abs(z.Y), math.abs(x.Z) + math.abs(y.Z) + math.abs(z.Z))
+    (place.Position - far, place.Position + far)
+}
+
+-- Whether a piece is one of these, whatever its number.
+fn is_one(piece: Piece, names: [string]) -> bool {
+    names.contains(string.match(piece.name, "^%a+") ?? "")
+}
+
+test("nothing drawn stands more than a hand into the open floor") {
+    let stands: [string] = []
+
+    for piece in plan_crypt().pieces {
+        for more in ["", "Bones", "Linen"] {
+            let shape = Masonry.kit.FindFirstChild(piece.name + more) as? MeshPart ?? continue
+            let (low, high) = box_of(piece, shape)
+
+            if high.Y < HAND or low.Y > OVERHEAD {
+                continue
+            }
+
+            for row in square(low.Z + HAND)..square(high.Z - HAND) {
+                for column in square(low.X + HAND)..square(high.X - HAND) {
+                    if not is_stone(column, row) {
+                        stands.push("{piece.name}{more} at {column} {row}")
+                    }
+                }
+            }
+        }
+    }
+
+    expect(stands.join(", ") == "")
+}
+
+test("every wall of the map has its stone, and every open square its floor") {
+    let plan = plan_crypt()
+    let bare: [string] = []
+    let floors: [int: int] = [:]
+
+    for piece in plan.pieces {
+        if is_one(piece, ["Flags", "Earth", "Tiles"]) {
+            floors[square(piece.at.X) + square(piece.at.Z) * WIDE] += 1
+        }
+    }
+
+    for row in 0..DEEP - 1 {
+        for column in 0..WIDE - 1 {
+            if is_stone(column, row) {
+                continue
+            }
+
+            if floors[column + row * WIDE] != 1 {
+                bare.push("the floor at {column} {row}")
+            }
+
+            for Way(over, down) in AROUND {
+                if not is_stone(column + over, row + down) or is_pillar(column + over, row + down) {
+                    continue
+                }
+
+                let at = foot(Wall(column: column, row: row, over: over, down: down))
+
+                let covers = plan.pieces.any(|piece| {
+                    let off = piece.at.PointToObjectSpace(at.Position)
+                    let wide = if is_one(piece, ["Beds", "Dead", "Grave", "Shrine", "Steps"]) { CELL } else { CELL / 2 }
+                    let wall = wide == CELL or is_one(piece, ["Wall", "Rough"])
+                    wall and math.abs(off.Z) < 0.01 and math.abs(off.X) < wide and piece.at.ZVector.Dot(at.ZVector) > 0.99
+                })
+
+                if not covers {
+                    bare.push("the wall at {column} {row}, {over} {down}")
+                }
+            }
+        }
+    }
+
+    expect(bare.join(", ") == "")
+}
+
+test("the steps and the shrine are seen from afar") {
+    let plan = plan_crypt()
+    expect(plan.steps != nil)
+    expect(plan.shrine != nil)
+}
