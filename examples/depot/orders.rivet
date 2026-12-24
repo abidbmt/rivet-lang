@@ -196,13 +196,17 @@ fn marches_after(field: Field, units: [Unit], prey: Unit) -> [Kind: March] {
     marches
 }
 
+let WAITING = 20        -- orders one after another that a unit remembers: more are left out
+
 -- Gives units an order: they start on it now, or after what they were told before.
 pub fn give(field: Field, units: [Unit], order: Order, queued: bool = false) {
     let task = Task(order: order, units: units)
 
     for unit in units {
         if queued and unit.task != nil {
-            unit.later.push(task)
+            if unit.later.len() < WAITING {
+                unit.later.push(task)
+            }
         } else {
             unit.later.clear()
             start(field, unit, task)

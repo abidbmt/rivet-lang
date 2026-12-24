@@ -88,7 +88,7 @@ pub enum Command {
     Stop
 }
 
-@limit(per_second: 20, units: 700)
+@limit(per_second: 10, units: 700)
 pub server remote fn command(player: Player, units: [int], to: Command, queued: bool) {
     let side = Seat.of(player)?.side ?? return
     let told: [Unit] = []

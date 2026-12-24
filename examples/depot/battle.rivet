@@ -114,6 +114,16 @@ test("orders given one after another are done in turn", empty: true) {
     }
 }
 
+test("orders without end are not remembered without end", empty: true) {
+    let men = muster(.West, .Rifleman, 1, WEST)
+
+    for _ in 1..1000 {
+        give(FIELD, men, .Walk(AHEAD), queued: true)
+    }
+
+    expect(men[1].later.len() == 20)
+}
+
 test("whoever attacks goes after them, and stands to fire", empty: true) {
     let men = muster(.West, .Rifleman, 20, WEST)
     let foes = muster(.East, .Rifleman, 1, WEST + Vector3(120, 0, 0))
