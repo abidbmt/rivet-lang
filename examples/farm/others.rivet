@@ -1,0 +1,77 @@
+use arena.{screen}
+use body.{Limb, limbs, stood}
+
+-- The other soldiers, as grey boxes.
+
+-- STAND-IN for the framework's own drawing of others, which is being built. They are shown so many steps past
+-- the even clock of the server's words, and so about two past the last one: a body this heavy changes its way
+-- by two centimetres in that time, and a shot is judged by a moment that lies no further back than it must.
+let AHEAD = 3
+
+-- The moment they were last drawn at, in steps of the server.
+pub client var drawn_at = 0.0
+
+struct Figure {
+    parts: [Part]
+    limbs: [Limb]
+}
+
+client var figures: [int: Figure] = [:]
+
+client fn figure(limbs: [Limb]) -> Figure {
+    let parts = limbs.map(|limb| Part(
+        Name: "{limb.part}",
+        Size: limb.size,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        Color: match limb.part {
+            Head => Color3.fromRGB(198, 190, 182)
+            Body => Color3.fromRGB(86, 90, 84)
+            Leg => Color3.fromRGB(70, 73, 70)
+            Gun => Color3.fromRGB(48, 48, 50)
+        },
+        Material: .SmoothPlastic,
+        Parent: workspace,
+    ))
+
+    Figure(parts: parts, limbs: limbs)
+}
+
+pub client fn draw_others() {
+    drawn_at = screen.shown + AHEAD
+    let me = screen.own()
+
+    for man in screen.things() {
+        if man.id == me?.id {
+            continue
+        }
+
+        let now = limbs(stood(man, drawn_at))
+        let shown = figures[man.id] ?? figure(now)
+        figures[man.id] = shown
+        shown.limbs = now
+
+        for (i, limb) in now.enumerate() {
+            shown.parts[i].CFrame = limb.at
+            shown.parts[i].Size = limb.size
+        }
+    }
+
+    for (id, gone) in figures {
+        if screen.at.thing(id) == nil {
+            for part in gone.parts {
+                part.Destroy()
+            }
+
+            figures.remove(id)
+        }
+    }
+}
+
+-- The gun another soldier holds, as drawn, or `nil` for one who isn't there.
+pub client fn gun_of(id: int) -> CFrame? {
+    let figure = figures[id] ?? return nil
+    figure.limbs.find(|limb| limb.part == .Gun and limb.size.Z > limb.size.Y)?.at
+}

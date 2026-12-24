@@ -1,0 +1,55 @@
+use arena.{arena, field}
+use body.{Part}
+use bots.{think}
+use hold.{jar}
+use numbers.{numbers}
+use rounds.{Hit, Met, Round, fly_all}
+use soldier.{Soldier, go, grip}
+
+-- What a bullet does to who it hits, or only passes. The server alone decides it.
+
+-- Every bullet that struck somebody, for the tests.
+pub var hits: [Hit] = []
+
+fn hurt(man: Soldier, part: Part, round: Round) {
+    let shooting = numbers.shooting
+    let kept = man.kept()
+    hits.push(Hit(of: round.of, number: round.number, who: man.id))
+
+    kept.health -= match part {
+        Head => shooting.head
+        Body => shooting.body
+        Leg | Gun => shooting.leg
+    }
+
+    arena.tell(man, .Struck(of: man.id, by: round.of, number: round.number))
+
+    if kept.health <= 0 {
+        man.near.velocity = Vector3.zero
+        go(man, .Fallen(round.flight.velocity.Unit))
+        grip(man, .Raising)
+    } else {
+        shake(man)
+    }
+}
+
+fn shake(man: Soldier) {
+    let aiming = numbers.aiming
+    let hold = man.own().hold
+    let side = if hold.drift % 2 < 1 { 1 } else { -1 }
+    hold.shaken = math.min(hold.shaken + aiming.shaken_by, 1)
+    jar(man, Vector3(aiming.flinch, aiming.flinch * 0.6 * side, aiming.flinch * side))
+}
+
+pub fn watch() {
+    arena.before = |tick| {
+        think(tick)
+
+        fly_all(field, arena.at.all, tick - 1, |round, met| {
+            match met {
+                Man(man, part, _) => hurt(man, part, round)
+                _ => {}
+            }
+        }, |man, _| shake(man))
+    }
+}

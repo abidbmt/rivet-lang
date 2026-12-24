@@ -1,14 +1,24 @@
 use arena.{arena, field, screen}
 use field.{build}
 use measure.{drawn}
-use view.{ask, draw, shown}
+use harm.{watch}
+use bots.{bot}
+use numbers.{METRE}
+use soldier.{start}
+use others.{draw_others}
+use shown.{draw_gun, draw_shots}
+use view.{ask, draw}
 
 let _ = build(field)
+watch()
 arena.run()
+bot(-9, 14, math.pi)
+bot(-14, 21, math.pi, strafes: true)
 
 on Players.entered |player, stay| {
     let man = arena.add(player)
-    man.near.at = Vector3(-10, 0, 146)
+    man.kept().home = Vector3(-2.8, 0, 40.9) * METRE
+    start(man)
 
     on stay.ended {
         arena.remove(man)
@@ -21,8 +31,11 @@ client var asked = false
 
 client fn frame(dt: number) {
     if asked {
+        draw_others()
         draw()
-        drawn(dt, shown.doing != .Walking)
+        draw_gun()
+        draw_shots(dt)
+        drawn(dt)
     } else {
         ask(dt)
     }

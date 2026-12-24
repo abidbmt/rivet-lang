@@ -1,0 +1,128 @@
+use body.{Part, limbs, stood}
+use bullet.{Flight, fly}
+use field.{Field, Stuff, meets}
+use numbers.{METRE, numbers}
+use soldier.{Soldier}
+
+-- The bullets in the air. The server's decide; a player's machine flies its own shots the same way, to show
+-- what they strike at once.
+
+pub struct Round {
+    -- Whose it is, and which of theirs.
+    of: int
+    number: int
+    flight: Flight
+
+    -- The steps between the shooter's own moment and the one their screen showed the others at.
+    behind: number = 0
+    age: int = 0
+
+    -- Who it has flown past closely.
+    passed: [int] = []
+}
+
+-- That a bullet struck somebody: whose, which of theirs, and whom.
+pub struct Hit {
+    of: int
+    number: int
+    who: int
+}
+
+pub enum Met {
+    Wall(stuff: Stuff, at: Vector3, side: Vector3)
+    Man(man: Soldier, part: Part, at: Vector3)
+}
+
+let FARTHEST = 90    -- steps in the air
+let LATEST = 12      -- steps back in time, at the most: a fifth of a second
+
+-- Flies a bullet on by one step, among these soldiers as they stood at `moment`, and says what it met.
+pub fn flies(field: Field, round: Round, men: [Soldier], moment: number, passes: fn(Soldier, Vector3)) -> Met? {
+    let from = round.flight.at
+    fly(round.flight)
+    round.age += 1
+    var to = round.flight.at
+    var met: Met? = nil
+
+    if let wall = field.struck(from, to) {
+        met = .Wall(wall.stuff, wall.at, wall.side)
+        to = wall.at
+    }
+
+    let way = to - from
+    let long = way.Magnitude
+
+    if long < 1e-6 {
+        return met
+    }
+
+    var nearest = 1.0
+
+    for man in men {
+        if man.id == round.of {
+            continue
+        }
+
+        -- How near it comes to the middle of them, before anything finer.
+        let middle = man.near.at + Vector3(0, 0.9 * METRE, 0)
+        let along = math.clamp((middle - from).Dot(way) / (long * long), 0, 1)
+
+        if (from + way * along - middle).Magnitude > 4 * METRE {
+            continue
+        }
+
+        let body = stood(man, moment + along * long / (round.flight.velocity.Magnitude / 60))
+
+        if body.fallen != nil {
+            continue
+        }
+
+        let all = limbs(body)
+
+        for limb in all {
+            if limb.part != .Gun {
+                let start: Vector3 = limb.at.PointToObjectSpace(from)
+                let end: Vector3 = limb.at.PointToObjectSpace(to)
+
+                if let (at, _) = meets(start, end - start, limb.size / 2) {
+                    if at < nearest {
+                        nearest = at
+                        met = .Man(man, limb.part, from + way * at)
+                    }
+                }
+            }
+        }
+
+        let head = all[1].at.Position
+        let past = math.clamp((head - from).Dot(way) / (long * long), 0, 1)
+
+        if (from + way * past - head).Magnitude < numbers.aiming.passes_within * METRE and not round.passed.contains(man.id) {
+            round.passed.push(man.id)
+            passes(man, way.Unit)
+        }
+    }
+
+    met
+}
+
+-- What a step does with a bullet that leaves a gun. Only the server's flies on.
+pub type Launch = fn(Soldier, Flight)
+
+var flying: [Round] = []
+
+pub fn launch(man: Soldier, flight: Flight) {
+    let behind = math.clamp(man.hands.behind, 0, LATEST)
+    flying.push(Round(of: man.id, number: man.own().shots, flight: flight, behind: behind))
+}
+
+-- Every bullet on by the step that is over.
+pub fn fly_all(field: Field, men: [Soldier], tick: int, met: fn(Round, Met), passes: fn(Soldier, Vector3)) {
+    flying.retain(|round| {
+        if let what = flies(field, round, men, tick - round.behind, passes) {
+            met(round, what)
+            false
+        } else {
+            round.age < FARTHEST
+        }
+    })
+}

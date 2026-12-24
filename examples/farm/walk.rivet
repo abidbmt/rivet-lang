@@ -1,7 +1,7 @@
 use rivet.act.{RATE}
 use field.{Field}
 use numbers.{METRE, numbers}
-use soldier.{Near, Hands, Soldier, go, ahead_of, right_of, eased, toward}
+use soldier.{Near, Hands, Soldier, go, grip, ahead_of, right_of, eased, toward}
 
 -- How a soldier walks, crouches, leans and climbs: one step, the same on the server and on their own
 -- player's machine.
@@ -17,7 +17,6 @@ pub fn walk(field: Field, man: Soldier) -> bool {
 
     if hands.there {
         near.yaw = hands.yaw
-        near.pitch = math.clamp(hands.pitch, -1.4, 1.4)
     }
 
     match near.doing {
@@ -31,12 +30,17 @@ pub fn walk(field: Field, man: Soldier) -> bool {
                 go(man, .Walking)
             }
         }
+        Fallen(_) => {
+            near.velocity = Vector3.zero
+            near.at -= Vector3(0, math.min(near.at.Y - field.floor(near.at, 0.1, near.at.Y + 0.1), 0.3), 0)
+        }
         Walking => {
             if hands.climb.take() {
                 if let climb = climb_from(field, near) {
                     let (over, to) = climb
                     near.velocity = Vector3(0, 0, 0)
                     go(man, .Climbing(near.at, over, to))
+                    grip(man, .Raising)
                     return true
                 }
             }
@@ -165,6 +169,7 @@ pub fn move(field: Field, near: Near, hands: Hands, tired: number, dt: number) {
         }
     }
 
+    near.stride += Vector3(at.X - near.at.X, 0, at.Z - near.at.Z).Magnitude
     near.at = Vector3(at.X, y, at.Z)
     near.velocity = Vector3(velocity.X, fall, velocity.Z)
 }
@@ -217,6 +222,7 @@ fn climb_from(field: Field, near: Near) -> (Vector3, Vector3)? {
 pub fn feet_of(near: Near) -> Vector3 {
     match near.doing {
         Walking => near.at
+        Fallen(_) => near.at
         Climbing(from, over, to) => {
             let walking = numbers.walking
             let age = near.since.age()
