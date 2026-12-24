@@ -51,7 +51,18 @@ files = ["strokes.rivet"]
 name = "Universal Animation Library 2: the cut and the back cut measured from it, changed"
 maker = "Quaternius"
 source = "https://quaternius.com/packs/universalanimationlibrary2.html"
+license = "CC0"
+taken = "2026-12-24"
 
+[[credit]]
+files = ["strokes.rivet"]
+name = "Graphics Lab Motion Capture Database, created with funding from NSF EIA-0196217: two people chopping wood and one with a bat measured from it, changed"
+maker = "Carnegie Mellon University"
+source = "http://mocap.cs.cmu.edu"
+license = "Free to change and use, also in what is sold; the recordings themselves may not be resold"
+taken = "2026-12-24"
+
+[[credit]]
 files = ["art/place/kit.glb"]
 name = "The crypt's stones, vaults, graves and bones"
 maker = "Rivet"
@@ -68,12 +79,6 @@ license = "CC0"
 taken = "2026-12-24"
 
 [[credit]]
-files = ["strokes.rivet"]
-name = "Graphics Lab Motion Capture Database, created with funding from NSF EIA-0196217: two people chopping wood and one with a bat measured from it, changed"
-maker = "Carnegie Mellon University"
-source = "http://mocap.cs.cmu.edu"
-license = "Free to change and use, also in what is sold; the recordings themselves may not be resold"
-
 files = ["art/place/grain/earth-color.jpg", "art/place/grain/earth-normal.jpg", "art/place/grain/earth-rough.jpg"]
 name = "sandstone_cracks, changed"
 maker = "Rob Tuytel"

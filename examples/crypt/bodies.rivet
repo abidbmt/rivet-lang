@@ -1,6 +1,6 @@
 use arena.{screen}
 use fighter.{Fighter, Near, fight, kind_of}
-use figure.{Figure, figure}
+use figure.{Drawn, Figure, figure}
 use kinds.{Kind}
 use map.{struck}
 use numbers.{METRE}
@@ -45,6 +45,11 @@ struct Body {
     -- The light they carry.
     lamp: Attachment
     figure: Figure
+
+    -- What was worked out last, how many frames ago, and how many seconds have gone since.
+    drawn: Drawn? = nil
+    frames: int = 0
+    owed: number = 0
     at: Vector3
 
     -- Where the chest and the board are, in the world.
@@ -67,6 +72,9 @@ struct Body {
 
 client let bodies: [int: Body] = [:]
 
+-- Told whose foot has just come down.
+pub client let lands: [fn(int)] = []
+
 -- The bodies that move in this frame, and where to: all in one call.
 client let moved: [Instance] = []
 client let places: [CFrame] = []
@@ -79,6 +87,9 @@ let GLOWS = 0.25
 -- Within how many metres the skin is the finest, and the middle one.
 let FINE = 7
 let MIDDLE = 18
+
+-- Within how many metres of the camera each frame works them out anew.
+let NEAR_BY = 11
 
 client fn model_for(kind: Kind) -> Model {
     match kind.name {
@@ -97,10 +108,13 @@ client fn made(near: Near) -> Body {
     let bones: [Bone] = []
     let off: [CFrame] = []
 
+    -- Roblox turns a skeleton half round as a whole, at the bone that all hang from.
+    let turned = (root.FindFirstChild("root") as? Bone)!.CFrame
+
     for name in BONES {
         let bone = (root.FindFirstChild(name, true) as? Bone)!
         bones.push(bone)
-        off.push(bone.CFrame.Inverse())
+        off.push((turned * bone.CFrame).Inverse())
     }
 
     let sword = part("Sword")!
@@ -164,34 +178,67 @@ client fn go_to(part: Instance, place: CFrame) {
     places.push(place)
 }
 
-client fn draw(man: Fighter, place: CFrame, eye: Vector3, dt: number) {
+-- In how many frames somebody is worked out anew once: near, in each; far away and behind the camera, in fewer.
+client fn waits_for(at: Vector3, eye: CFrame) -> int {
+    let way = at - eye.Position
+    let metres = way.Magnitude / METRE
+
+    if metres < NEAR_BY {
+        1
+    } else if way.Dot(eye.LookVector) < 0 {
+        4
+    } else if metres < MIDDLE {
+        2
+    } else {
+        3
+    }
+}
+
+client fn draw(man: Fighter, place: CFrame, eye: CFrame, dt: number) {
     let near = man.near
     let fighting = fight.drawn(screen, man)
     let body = bodies[man.id] ?? made(near)
     bodies[man.id] = body
     let kind = kind_of(near)
-    let build = body.figure.build
-    let one = METRE * build.size
+    let one = METRE * body.figure.build.size
     let at = place.Position
     let up = Vector3.yAxis
-    body.figure.carriage.gives = body.gives * math.exp(-11 * (Moment.now() - body.met))
-    let drawn = body.figure.frame(kind, fighting, place, body.jolt * flinch(man.id, 7), near.raised / 100, dt)
+    body.at = at
+    body.owed += dt
+    body.frames += 1
+    var drawn = body.drawn
 
-    for (i, joint) in drawn.joints.enumerate() {
-        body.bones[i].Transform = body.off[i] * joint
+    if drawn == nil or body.frames >= waits_for(at, eye) {
+        body.figure.carriage.gives = body.gives * math.exp(-11 * (Moment.now() - body.met))
+        let now = body.figure.frame(kind, fighting, place, body.jolt * flinch(man.id, 7), near.raised / 100, body.owed)
+
+        for (i, joint) in now.joints.enumerate() {
+            body.bones[i].Transform = body.off[i] * joint
+        }
+
+        if body.figure.feet.lands != 0 {
+            for told in lands {
+                told(man.id)
+            }
+        }
+
+        body.owed = 0
+        body.frames = 0
+        body.drawn = now
+        drawn = now
     }
 
+    let shown = drawn ?? return
     go_to(body.root, place)
-    go_to(body.sword, place * drawn.sword)
+    go_to(body.sword, place * shown.sword)
 
     if let shield = body.shield {
-        go_to(shield, place * drawn.shield)
+        go_to(shield, place * shown.shield)
     }
 
-    body.at = at
-    body.chest = place * drawn.joints[CHEST].Position + up * (0.2 * one)
-    body.board = place * drawn.shield.Position
-    show_skin(body, (at - eye).Magnitude / one)
+    body.chest = place * shown.joints[CHEST].Position + up * (0.2 * one)
+    body.board = place * shown.shield.Position
+    show_skin(body, (at - eye.Position).Magnitude / one)
     body.trail.Enabled = fighting.cuts(kind.kit, soon: 0.03)
 
     -- For a moment white where a blow went in. You yourself go red; a friend in red would look like an enemy. Pale
@@ -239,7 +286,7 @@ client fn outlined(body: Body) -> Highlight {
 
 pub client fn draw_bodies(dt: number) {
     let me = screen.own()
-    let eye = workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero
+    let eye = workspace.CurrentCamera?.CFrame ?? CFrame()
     var near = 0
 
     for man in screen.things() {
@@ -251,7 +298,7 @@ pub client fn draw_bodies(dt: number) {
         let chest = Vector3(0, 1.1 * METRE, 0)
         let wide = kind_of(man.near).kit.high * 0.31
         let mine = (screen.place(me ?? man) ?? place).Position
-        let clear = if own { 0 } else { in_the_way(place.Position + chest, eye, mine + chest, wide: wide) }
+        let clear = if own { 0 } else { in_the_way(place.Position + chest, eye.Position, mine + chest, wide: wide) }
         let body = bodies[man.id] ?? continue
 
         if own {
@@ -331,4 +378,25 @@ pub client fn shield_of(id: int) -> Vector3? {
 
 pub client fn chest_of(id: int) -> Vector3? {
     bodies[id]?.chest
+}
+
+test("every body has its bones, its three skins and its sword") {
+    let models: [Model] = [Models.knight.Clone(), Models.skeleton.Clone(), Models.bearer.Clone(), Models.brute.Clone()]
+
+    for model in models {
+        for name in ["RootPart", "Near", "Middle", "Far", "Sword"] {
+            expect(model.FindFirstChild(name) is BasePart)
+        }
+
+        for name in BONES {
+            expect(model.FindFirstChild(name, true) is Bone)
+        }
+
+        -- The toes are ahead of the ankle, as they lie in the file: so the face looks ahead too.
+        let root = model.FindFirstChild("root", true) as? Bone
+        let ankle = model.FindFirstChild("RFoot", true) as? Bone
+        let toe = model.FindFirstChild("RToe", true) as? Bone
+        expect(toe!.CFrame.Z < ankle!.CFrame.Z)
+        expect(root!.CFrame.LookVector.Z > 0.9)
+    }
 }
