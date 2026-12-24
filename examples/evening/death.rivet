@@ -2,7 +2,8 @@ use arena.{heard, screen}
 use evening.{begin_as, end_as, tell_why}
 use evening_clock.{o_clock}
 use numbers.{METRE}
-use soldier.{Near, eased}
+use rivet.spring.{eased}
+use soldier.{Near}
 use told.{say}
 
 -- What a player sees when they are hit, and when their character ends: black, the name, and where and of what. Then
@@ -32,7 +33,7 @@ pub client fn low_eye(near: Near, feet: Vector3, yaw: number, pitch: number) -> 
 
 -- From which side something came, as somebody would say it who looks along `yaw`.
 client fn side_of(from: Vector3, near: Near) -> string {
-    let off = CFrame.Angles(0, -near.yaw, 0) * (from - near.at)
+    let off = CFrame.Angles(0, -near.body.yaw, 0) * (from - near.body.at)
 
     if math.abs(off.X) > math.abs(off.Z) {
         if off.X > 0 { "from the right" } else { "from the left" }

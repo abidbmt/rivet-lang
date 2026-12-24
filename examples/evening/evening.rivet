@@ -391,13 +391,13 @@ fn fill_pouches() {
 
     for man in evening.men {
         let body = arena.at.thing(man.id) ?? continue
-        let own = body.own()
-        let lacks = man.up() and man.seat == 0 and own.spare.len() < numbers.shooting.spare
+        let rifle = body.own().rifle
+        let lacks = man.up() and man.seat == 0 and rifle.spare.len() < numbers.man.shooting.spare
         let by_truck = man.side == .South and stands and (evening.truck.tail(evening.clock) - man.at).Magnitude < 6 * METRE
         let fills = lacks and not man.fights(evening.clock) and (by_truck or holds_here(man))
 
         if fills {
-            own.spare.push(numbers.shooting.rounds)
+            rifle.spare.push(numbers.man.shooting.rounds)
         }
 
         if let mine = Mine.of(man.player ?? continue) {
@@ -537,9 +537,9 @@ fn trade(man: Trooper, other: Trooper) {
         posture(who)
 
         if let body = arena.at.thing(who.id) {
-            body.near.at = to
-            body.near.velocity = Vector3.zero
-            go(body, .Walking)
+            body.near.body.at = to
+            body.near.body.velocity = Vector3.zero
+            go(body, .Up)
         }
 
         if new_role == .Leader {
