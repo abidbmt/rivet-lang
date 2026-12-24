@@ -1,0 +1,28 @@
+meant-names.rivet:11:10: error[syntax]: `on` is a word of Rivet's own, so nothing else can be named it
+  11 | fn first(on: Ground) -> number {
+     |          ^^
+    help: choose another name, such as `ground`
+meant-names.rivet:20:5: error[syntax]: `type` is a word of Rivet's own, so nothing else can be named it
+  20 |     type: string
+     |     ^^^^
+    help: choose another name, such as `kind`
+meant-names.rivet:21:5: error[syntax]: `use` is a word of Rivet's own, so nothing else can be named it
+  21 |     use: int = 0
+     |     ^^^
+    help: choose another name, such as `used`
+meant-names.rivet:27:4: error[syntax]: `match` is a word of Rivet's own, so nothing else can be named it
+  27 | fn match(a: int, b: int) -> bool {
+     |    ^^^^^
+    help: choose another name, such as `matches`
+meant-names.rivet:33:12: error[syntax]: `until` is a word of Rivet's own, so nothing else can be named it
+  33 | fn counted(until: int) -> int {
+     |            ^^^^^
+    help: choose another name, such as `ends`
+meant-names.rivet:34:9: error[syntax]: `in` is a word of Rivet's own, so nothing else can be named it
+  34 |     var in = 0
+     |         ^^
+    help: choose another name, such as `inside`
+meant-names.rivet:46:14: error[syntax]: `loop` is a word of Rivet's own, so no name here can be it
+  46 | print(Ground(loop: 3).size)
+     |              ^^^^
+    help: give it another name where it is made, and write that here
