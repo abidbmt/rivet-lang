@@ -2,7 +2,6 @@ use meter.{note_here}
 use map.{make_field}
 use crowd.{STEP}
 use units.{Kind}
-use ways.{Route}
 use wire.{Move, Fresh, Flash}
 use view.{focus, height, look_at}
 use look.{side_color, body_of, PICKED, SHOT}
@@ -191,20 +190,17 @@ client fn draw_shot(from: Vector3, to: Vector3) {
 -- Starts units on their way before the server has heard of it, so that an order is obeyed at once.
 pub client fn lead(ids: [int], goal: Vector3) {
     let now = step_now()
-    let routes: [Kind: Route] = [:]
 
     for id in ids {
         let unit = shown[id] ?? continue
         let at = unit.should_be(now) + unit.off
         let ways = ground.ways_for(unit.kind)
 
-        if ways.area_at(at) == 0 {
+        if not ways.open_at(at) {
             continue
         }
 
-        let route = routes[unit.kind] ?? Route.to(ways, ways.nearest_open(goal))
-        routes[unit.kind] = route
-        unit.lead = route.heading(at) * unit.kind.pace()
+        unit.lead = ways.heading(at, goal) * unit.kind.pace()
         unit.lead_from = at
         unit.lead_step = now
         unit.off = Vector3(0, 0, 0)

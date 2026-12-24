@@ -1,0 +1,1169 @@
+-- The ways through a game's ground, for many who walk at once: which way to go from here, how far it is,
+-- and whether any leads there. How to use it: docs/guides/crowds.md.
+--
+-- The ground is squares, open and closed, in blocks of 16 by 16. Two blocks are joined by doors: the open
+-- stretches of the line between them. The way to a place is looked for from door to door, once for
+-- everybody who goes there, and how far each square of a block is from it, once somebody stands in that
+-- block. No answer depends on what was asked before, so it is the same on every side.
+
+let SIDE = 16               -- squares across a block
+let RIM = SIDE + 2          -- and one more on each side
+let FAR = 1e6               -- as far as nowhere
+let BESIDE = [1, -1, RIM, -RIM]
+let STRAIGHT = 8            -- squares: so near, whoever sees the goal walks straight there
+let BY_WALL = 0.3           -- squares: how much longer a square beside a closed one is, so that nobody hugs corners
+let KEPT = 128              -- goals whose ways are kept
+let UP = 0.4                -- of the way to the next floor: so far below it one stands on it already
+let EDGE = 0.1              -- studs from the edge of an open square, for whoever was pushed out of a closed one
+
+-- One storey. Its squares come after those of the storey before.
+struct RivetFloor {
+    high: number
+    open: fn(int, int) -> bool
+}
+
+-- An open stretch of the line between block `a` and block `b`, or a join of two squares anywhere.
+struct RivetDoor {
+    a: int
+    b: int
+    x: int                  -- its first square, on `a`'s side
+    z: int
+    to_x: int               -- and on `b`'s
+    to_z: int
+    along_x: bool
+    long: int
+    mid_a: Vector3          -- where one leaves `a`, and comes into `b`: for a stretch both are on the line
+    mid_b: Vector3
+    joins: bool
+    far: number             -- squares from one side to the other
+    number: int = 0         -- 0 for a join with an end that is closed
+    legs: [RivetLeg] = []   -- through each of its two blocks to every other door
+
+    fn mid(self, block: int) -> Vector3 {
+        if block == self.a { self.mid_a } else { self.mid_b }
+    }
+
+    fn same(self, other: RivetDoor) -> bool {
+        self.x == other.x and self.z == other.z and self.long == other.long
+    }
+}
+
+struct RivetLeg {
+    to: RivetDoor
+    through: int
+    far: number
+}
+
+-- The way to one square from everywhere.
+struct RivetWalk {
+    goal: Vector3
+    square: int
+    block: int
+    used: int = 0
+
+    -- For each door: how far the goal is, the door after it, 0 for the goal itself, and the block
+    -- between the two.
+    far: [number]
+    after: [int]
+    through: [int]
+
+    -- For each block somebody stood in: how far each square is, its rim too.
+    blocks: [int: buffer] = [:]
+}
+
+pub struct Ways {
+    square: number                      -- studs
+    corner: Vector3
+    wide: int                           -- squares, made up to whole blocks
+    deep: int
+    real_wide: int
+    real_deep: int
+    floors: [RivetFloor] = []
+    row: int                            -- blocks in a row, and on a floor
+    blocks: int
+
+    solid: buffer = buffer.create(0)
+    room: buffer = buffer.create(0)     -- 1 where the squares all round are open too
+    parts: buffer = buffer.create(0)    -- which of its block's open parts each square is in, 0 when closed
+    parts_in: [int] = []                -- for each block: how many parts it has
+    part_from: [int] = []               -- and the number they count from
+    roots: [int] = []                   -- for each part: one that all it hangs together with share
+
+    borders: [[RivetDoor]] = []         -- for each block: its doors to the right, then down
+    joins: [RivetDoor] = []
+    doors: [RivetDoor] = []
+    doors_of: [[RivetDoor]] = []
+    torn: [int] = []                    -- blocks to read again
+
+    walks: [int: RivetWalk] = [:]
+    asked: int = 0
+
+    -- What was worked out is kept, and only here: a step that may run again asks through these two, and
+    -- since no answer depends on what was asked before, it may.
+    look: fn(int, int) -> buffer? = |_, _| nil      -- to a square, in a block: how far each of its squares is
+    renew: fn() = || {}
+
+    -- One block laid out to be worked on, its rim closed.
+    shut: buffer = buffer.create(RIM * RIM)
+    free: buffer = buffer.create(RIM * RIM)
+    away: buffer = buffer.create(RIM * RIM * 4)
+    queue: [int] = []
+
+    -- The ways over a ground of so many squares, `square` studs each. `open` says which of them one can
+    -- walk on, counted from 0 at `corner`.
+    fn of(wide: int, deep: int, square: number, open: fn(int, int) -> bool, corner: Vector3 = Vector3(0, 0, 0)) -> Ways {
+        let row = (wide + SIDE - 1) // SIDE
+        let rows = (deep + SIDE - 1) // SIDE
+
+        let ways = Ways(
+            square: square,
+            corner: corner,
+            wide: row * SIDE,
+            deep: rows * SIDE,
+            real_wide: wide,
+            real_deep: deep,
+            row: row,
+            blocks: row * rows,
+        )
+
+        ways.renew = || ways.mend()
+
+        ways.look = |goal, block| -> buffer? {
+            let walk = ways.walk_to(goal) ?? return nil
+            walk.blocks[block] ?? ways.work_out(walk, block)
+        }
+
+        ways.add_floor(corner.Y, open)
+        ways
+    }
+
+    -- One more floor, higher than those there are. What leads up to it is a `join`.
+    fn add_floor(self, high: number, open: fn(int, int) -> bool) {
+        self.floors.push(RivetFloor(high: high, open: open))
+        let size = self.floors.len() * self.wide * self.deep
+        let solid = buffer.create(size)
+        let room = buffer.create(size)
+        let parts = buffer.create(size)
+        buffer.fill(solid, 0, 1)
+        buffer.copy(solid, 0, self.solid)
+        buffer.copy(parts, 0, self.parts)
+        buffer.copy(room, 0, self.room)
+        self.solid = solid
+        self.room = room
+        self.parts = parts
+
+        for _ in 1..self.blocks {
+            self.doors_of.push([])
+            self.borders.push([])
+            self.borders.push([])
+            self.parts_in.push(0)
+            self.torn.push(self.doors_of.len())
+        }
+
+        self.mend()
+    }
+
+    -- A way between two places that aren't beside each other, there and back: from the last square of a
+    -- stair to the first upstairs, or over a wall. `long` is what it is worth, in studs.
+    fn join(self, from: Vector3, to: Vector3, long: number? = nil) {
+        let a = self.square_at(from)
+        let b = self.square_at(to)
+        let far = (long ?? (to - from).Magnitude) / self.square
+
+        self.joins.push(RivetDoor(
+            a: self.block_of(a),
+            b: self.block_of(b),
+            x: self.x_of(a),
+            z: self.z_of(a),
+            to_x: self.x_of(b),
+            to_z: self.z_of(b),
+            along_x: false,
+            long: 1,
+            mid_a: self.middle(a),
+            mid_b: self.middle(b),
+            joins: true,
+            far: far,
+        ))
+
+        self.link([self.block_of(a), self.block_of(b)])
+    }
+
+    -- The ground is no longer as it was between two corners: a wall stands there, or a door is open.
+    fn changed(self, from: Vector3, to: Vector3) {
+        let first = self.block_of(self.flat_square(Vector3(math.min(from.X, to.X), 0, math.min(from.Z, to.Z))))
+        let last = self.block_of(self.flat_square(Vector3(math.max(from.X, to.X), 0, math.max(from.Z, to.Z))))
+
+        for start in first..last {
+            -- Of the blocks counted from the first to the last, those between the two along the row as well.
+            if (start - 1) % self.row < (first - 1) % self.row or (start - 1) % self.row > (last - 1) % self.row {
+                continue
+            }
+
+            for floor in 0..self.floors.len() - 1 {
+                let block = floor * self.blocks + start
+
+                if not self.torn.contains(block) {
+                    self.torn.push(block)
+                }
+            }
+        }
+    }
+
+    -- Which way to walk now to get from one place to another: a stud long and level, or no length at all
+    -- when one is there, or no way leads there. Straight, once the other is near and in sight.
+    fn heading(self, from: Vector3, to: Vector3) -> Vector3 {
+        self.fresh()
+        let way = Vector3(to.X - from.X, 0, to.Z - from.Z)
+        let long = way.Magnitude
+
+        if long < STRAIGHT * self.square and self.sees(from, to) {
+            return if long < 0.01 { Vector3(0, 0, 0) } else { way / long }
+        }
+
+        -- Everybody asks this in every step, so the square and its block are worked out here, at once.
+        let square = self.square
+        let wide = self.wide
+        let x = math.clamp(math.floor((from.X - self.corner.X) / square), 0, wide - 1)
+        let z = math.clamp(math.floor((from.Z - self.corner.Z) / square), 0, self.deep - 1)
+        let floor = if self.floors.len() == 1 { 0 } else { self.floor_under(from, z * wide + x) }
+        let block = floor * self.blocks + z // SIDE * self.row + x // SIDE + 1
+        let laid = (z % SIDE + 1) * RIM + x % SIDE + 1
+        let look = self.look
+        let far = look(self.square_at(to), block) ?? return Vector3(0, 0, 0)
+        let heading = downhill(far, laid)
+
+        if heading.X != 0 or heading.Z != 0 {
+            return heading
+        }
+
+        let here = (floor * self.deep + z) * wide + x
+
+        if buffer.readf32(far, laid * 4) < FAR {
+            self.over_join(here, block)
+        } else if buffer.readu8(self.solid, here) != 0 {
+            back_out(far, laid)
+        } else {
+            heading
+        }
+    }
+
+    -- How long the walk from one place to another is, in studs, or `nil` when no way leads there.
+    fn far(self, from: Vector3, to: Vector3) -> number? {
+        self.fresh()
+        let here = self.standing(self.square_at(from))
+        let there = self.square_at(to)
+
+        if self.sees(from, to) {
+            return Vector3(to.X - from.X, 0, to.Z - from.Z).Magnitude
+        }
+
+        let look = self.look
+        let far = buffer.readf32(look(there, self.block_of(here)) ?? return nil, self.laid(here) * 4)
+        if far < FAR { far * self.square } else { nil }
+    }
+
+    -- Whether any way leads from one place to another. It costs next to nothing.
+    fn leads(self, from: Vector3, to: Vector3) -> bool {
+        self.fresh()
+        let here = self.root_of(self.standing(self.square_at(from)))
+        here != 0 and here == self.root_of(self.square_at(to))
+    }
+
+    -- Whether one can stand there.
+    fn open_at(self, at: Vector3) -> bool {
+        self.fresh()
+        let off = at - self.corner
+        let x = math.floor(off.X / self.square)
+        let z = math.floor(off.Z / self.square)
+        x >= 0 and z >= 0 and x < self.wide and z < self.deep and buffer.readu8(self.solid, self.square_at(at)) == 0
+    }
+
+    -- The place itself when one can stand there, or else the middle of the nearest open square of its floor.
+    fn nearest_open(self, at: Vector3) -> Vector3 {
+        if self.open_at(at) { at } else { self.middle(self.nearest(self.square_at(at)) ?? return at) }
+    }
+
+    -- Whether nothing closed lies on the straight line between two places. Nobody sees through a floor.
+    fn sees(self, from: Vector3, to: Vector3) -> bool {
+        self.fresh()
+        let square = self.square
+        let a = from - self.corner
+        let b = to - self.corner
+        let x = math.floor(a.X / square)
+        let z = math.floor(a.Z / square)
+        let end_x = math.floor(b.X / square)
+        let end_z = math.floor(b.Z / square)
+        let low = math.min(x, z, end_x, end_z)
+
+        if low < 0 or math.max(x, end_x) >= self.wide or math.max(z, end_z) >= self.deep {
+            return false
+        }
+
+        let way = b - a
+        let step_x = if way.X > 0 { 1 } else { -1 }
+        let step_z = if way.Z > 0 { 1 } else { -1 }
+        let each_x = if way.X == 0 { math.huge } else { math.abs(square / way.X) }
+        let each_z = if way.Z == 0 { math.huge } else { math.abs(square / way.Z) }
+        let edge_x = (if way.X > 0 { x + 1 } else { x }) * square
+        let edge_z = (if way.Z > 0 { z + 1 } else { z }) * square
+        var next_x = if way.X == 0 { math.huge } else { (edge_x - a.X) / way.X }
+        var next_z = if way.Z == 0 { math.huge } else { (edge_z - a.Z) / way.Z }
+        let solid = self.solid
+        let wide = self.wide
+        var at = z * wide + x
+
+        if self.floors.len() > 1 {
+            let floor = self.floor_under(from, at)
+
+            if floor != self.floor_under(to, end_z * wide + end_x) {
+                return false
+            }
+
+            at += floor * wide * self.deep
+        }
+
+        for _ in 0..math.abs(end_x - x) + math.abs(end_z - z) {
+            if buffer.readu8(solid, at) != 0 {
+                return false
+            }
+
+            if next_x < next_z {
+                at += step_x
+                next_x += each_x
+            } else {
+                at += step_z * wide
+                next_z += each_z
+            }
+        }
+
+        true
+    }
+
+    -- Where one comes who was at `from` and wants to be at `to`: there, or along the wall that is in the way.
+    -- `round` is how near their middle gets to a wall. A step no longer than a square never goes through one.
+    fn slide(self, from: Vector3, to: Vector3, round: number = 1) -> Vector3 {
+        self.fresh()
+        let square = self.square
+
+        let x = to.X - self.corner.X
+        let z = to.Z - self.corner.Z
+
+        -- Everybody asks this several times in every step, and mostly no wall is near.
+        if round <= square and self.floors.len() == 1 {
+            let column = math.floor(x / square)
+            let row = math.floor(z / square)
+            let wide = self.wide
+
+            if column >= 0 and column < wide and row >= 0 and row < self.deep and buffer.readu8(self.room, row * wide + column) == 1 {
+                return to
+            }
+        }
+
+        let floor = self.floor_of(self.square_at(to))
+        let left = math.floor((x - round) / square)
+        let right = math.floor((x + round) / square)
+        let top = math.floor((z - round) / square)
+        let low = math.floor((z + round) / square)
+        var free = true
+
+        for row in top..low {
+            for column in left..right {
+                free = free and self.open(column, row, floor)
+            }
+        }
+
+        if free {
+            return to
+        }
+
+        if self.open_on(to, floor) {
+            return self.kept_out(to, round, floor)
+        }
+
+        -- One who already stood in a wall comes out by the shortest way.
+        if not self.open_on(from, floor) {
+            return self.kept_out(self.out_of(to), round, floor)
+        }
+
+        let along_x = Vector3(to.X, to.Y, from.Z)
+        let along_z = Vector3(from.X, to.Y, to.Z)
+
+        let along = if self.open_on(along_x, floor) {
+            along_x
+        } else if self.open_on(along_z, floor) {
+            along_z
+        } else {
+            from
+        }
+
+        self.kept_out(along, round, floor)
+    }
+
+    -- Everything from here on is for the questions above.
+
+    fn fresh(self) {
+        if self.torn.len() > 0 {
+            let renew = self.renew
+            renew()
+        }
+    }
+
+    fn open(self, x: int, z: int, floor: int) -> bool {
+        x >= 0
+            and z >= 0
+            and x < self.wide
+            and z < self.deep
+            and buffer.readu8(self.solid, (floor * self.deep + z) * self.wide + x) == 0
+    }
+
+    fn open_on(self, at: Vector3, floor: int) -> bool {
+        self.open(math.floor((at.X - self.corner.X) / self.square), math.floor((at.Z - self.corner.Z) / self.square), floor)
+    }
+
+    -- One who stands in an open square, moved out of the closed ones round it.
+    fn kept_out(self, at: Vector3, round: number, floor: int) -> Vector3 {
+        let square = self.square
+        var x = at.X - self.corner.X
+        var z = at.Z - self.corner.Z
+
+        -- The sides first, then the corners: along a wall no corner between two squares may catch.
+        for corners in 0..1 {
+            for row in math.floor((z - round) / square)..math.floor((z + round) / square) {
+                for column in math.floor((x - round) / square)..math.floor((x + round) / square) {
+                    if self.open(column, row, floor) {
+                        continue
+                    }
+
+                    let off_x = x - math.clamp(x, column * square, (column + 1) * square)
+                    let off_z = z - math.clamp(z, row * square, (row + 1) * square)
+                    let off = math.sqrt(off_x * off_x + off_z * off_z)
+
+                    if (off_x != 0 and off_z != 0) == (corners == 1) and off < round and off > 0 {
+                        x += off_x / off * (round - off)
+                        z += off_z / off * (round - off)
+                    }
+                }
+            }
+        }
+
+        Vector3(self.corner.X + x, at.Y, self.corner.Z + z)
+    }
+
+    -- The nearest point of an open square near one that is closed.
+    fn out_of(self, at: Vector3) -> Vector3 {
+        let out = self.nearest(self.square_at(at)) ?? return at
+        let middle = self.middle(out)
+        let half = self.square / 2 - EDGE
+
+        Vector3(
+            math.clamp(at.X, middle.X - half, middle.X + half),
+            at.Y,
+            math.clamp(at.Z, middle.Z - half, middle.Z + half),
+        )
+    }
+
+    -- A square's number: along the row, then down, then up. Outside the ground it is the nearest one.
+    fn square_at(self, at: Vector3) -> int {
+        let flat = self.flat_square(at)
+        if self.floors.len() == 1 { flat } else { self.floor_under(at, flat) * self.wide * self.deep + flat }
+    }
+
+    -- The highest floor under one's feet that is open there. On a stair no floor above is.
+    fn floor_under(self, at: Vector3, flat: int) -> int {
+        let size = self.wide * self.deep
+        var under = 0
+        var last = 0.0
+
+        for (i, floor) in self.floors.enumerate() {
+            if i > 1 {
+                if at.Y < math.lerp(floor.high, last, UP) {
+                    break
+                }
+
+                if buffer.readu8(self.solid, (i - 1) * size + flat) == 0 {
+                    under = i - 1
+                }
+            }
+
+            last = floor.high
+        }
+
+        under
+    }
+
+    -- The same on the lowest floor, whatever its height.
+    fn flat_square(self, at: Vector3) -> int {
+        let x = math.clamp(math.floor((at.X - self.corner.X) / self.square), 0, self.wide - 1)
+        let z = math.clamp(math.floor((at.Z - self.corner.Z) / self.square), 0, self.deep - 1)
+        z * self.wide + x
+    }
+
+    fn floor_of(self, square: int) -> int {
+        square // (self.wide * self.deep)
+    }
+
+    fn x_of(self, square: int) -> int {
+        square % self.wide
+    }
+
+    -- Down the floor, not over all of them.
+    fn z_of(self, square: int) -> int {
+        square // self.wide % self.deep
+    }
+
+    fn block_of(self, square: int) -> int {
+        self.floor_of(square) * self.blocks + self.z_of(square) // SIDE * self.row + self.x_of(square) // SIDE + 1
+    }
+
+    -- The first square of a block.
+    fn first_of(self, block: int) -> int {
+        let floor = (block - 1) // self.blocks
+        let flat = (block - 1) % self.blocks
+        (floor * self.deep + flat // self.row * SIDE) * self.wide + flat % self.row * SIDE
+    }
+
+    -- Where a square is on its own block laid out.
+    fn laid(self, square: int) -> int {
+        (self.z_of(square) % SIDE + 1) * RIM + self.x_of(square) % SIDE + 1
+    }
+
+    fn middle(self, square: int) -> Vector3 {
+        let x = (self.x_of(square) + 0.5) * self.square
+        let z = (self.z_of(square) + 0.5) * self.square
+        Vector3(self.corner.X + x, self.floors[self.floor_of(square) + 1].high, self.corner.Z + z)
+    }
+
+    -- The square itself, or an open one beside it when one was pushed onto a closed one.
+    fn standing(self, square: int) -> int {
+        if buffer.readu8(self.solid, square) == 0 { square } else { self.nearest(square, 1) ?? square }
+    }
+
+    -- The nearest open square of the same floor, at most so many away.
+    fn nearest(self, square: int, most: int = 1000000) -> int? {
+        let from_x = self.x_of(square)
+        let from_z = self.z_of(square)
+        let start = square - from_z * self.wide - from_x
+        var best: int? = nil
+        var least = math.huge
+
+        for ring in 0..math.min(most, math.max(self.wide, self.deep)) {
+            -- One in the corner of a nearer ring may be farther than one on the next.
+            if ring > least {
+                break
+            }
+
+            for z in math.max(from_z - ring, 0)..math.min(from_z + ring, self.deep - 1) {
+                let whole = math.abs(z - from_z) == ring
+                var x = from_x - ring
+
+                while x <= from_x + ring {
+                    let far = math.sqrt((x - from_x) * (x - from_x) + (z - from_z) * (z - from_z))
+
+                    if x >= 0 and x < self.wide and far < least {
+                        if buffer.readu8(self.solid, start + z * self.wide + x) == 0 {
+                            best = start + z * self.wide + x
+                            least = far
+                        }
+                    }
+
+                    x += if whole or ring == 0 { 1 } else { ring * 2 }
+                }
+            }
+        }
+
+        best
+    }
+
+    fn root_of(self, square: int) -> int {
+        let part = buffer.readu8(self.parts, square)
+        if part == 0 { 0 } else { self.roots[self.part_from[self.block_of(square)] + part] }
+    }
+
+    -- Reads the torn blocks again, and works out anew only what hangs on those that are another.
+    fn mend(self) {
+        let torn = self.torn
+        self.torn = []
+        let others: [int] = []
+
+        for block in torn {
+            if self.read(block) {
+                self.find_parts(block)
+                others.push(block)
+            }
+        }
+
+        if others.len() == 0 {
+            return
+        }
+
+        for block in others {
+            self.find_room(block)
+        }
+
+        let touched = others.copy()
+
+        for block in others {
+            let flat = (block - 1) % self.blocks
+            let x = flat % self.row
+            let z = flat // self.row
+
+            for (there, a, down) in [
+                (x < self.row - 1, block, false),
+                (x > 0, block - 1, false),
+                (z < self.blocks // self.row - 1, block, true),
+                (z > 0, block - self.row, true),
+            ] {
+                if there and self.find_doors(a, down) {
+                    touched.push(a)
+                    touched.push(if down { a + self.row } else { a + 1 })
+                }
+            }
+        }
+
+        self.link(touched)
+    }
+
+    -- Whether a block is another than it was.
+    fn read(self, block: int) -> bool {
+        let first = self.first_of(block)
+        let from_x = self.x_of(first)
+        let from_z = self.z_of(first)
+        let floor = self.floors[self.floor_of(first) + 1]
+        var other = false
+
+        for z in 0..SIDE - 1 {
+            for x in 0..SIDE - 1 {
+                let real = from_x + x < self.real_wide and from_z + z < self.real_deep
+                let value = if real and floor.open(from_x + x, from_z + z) { 0 } else { 1 }
+                let square = first + z * self.wide + x
+
+                if buffer.readu8(self.solid, square) != value {
+                    buffer.writeu8(self.solid, square, value)
+                    other = true
+                }
+            }
+        }
+
+        other
+    }
+
+    -- Where in a block, and one square round it, nothing closed is near.
+    fn find_room(self, block: int) {
+        let first = self.first_of(block)
+        let floor = self.floor_of(first)
+        let from_x = self.x_of(first)
+        let from_z = self.z_of(first)
+
+        for z in math.max(from_z - 1, 0)..math.min(from_z + SIDE, self.deep - 1) {
+            for x in math.max(from_x - 1, 0)..math.min(from_x + SIDE, self.wide - 1) {
+                var free = true
+
+                for near_z in z - 1..z + 1 {
+                    for near_x in x - 1..x + 1 {
+                        free = free and self.open(near_x, near_z, floor)
+                    }
+                }
+
+                buffer.writeu8(self.room, (floor * self.deep + z) * self.wide + x, if free { 1 } else { 0 })
+            }
+        }
+    }
+
+    -- Numbers the parts of a block that hang together inside it.
+    fn find_parts(self, block: int) {
+        self.lay(block)
+        let first = self.first_of(block)
+        let queue = self.queue
+        var part = 0
+
+        for start in RIM + 1..RIM * (RIM - 1) - 2 {
+            if buffer.readu8(self.shut, start) != 0 {
+                continue
+            }
+
+            part += 1
+            queue.push(start)
+            buffer.writeu8(self.shut, start, 1)
+
+            while let square = queue.pop() {
+                buffer.writeu8(self.parts, first + (square // RIM - 1) * self.wide + square % RIM - 1, part)
+
+                for step in BESIDE {
+                    if buffer.readu8(self.shut, square + step) == 0 {
+                        buffer.writeu8(self.shut, square + step, 1)
+                        queue.push(square + step)
+                    }
+                }
+            }
+        }
+
+        self.parts_in[block] = part
+    }
+
+    -- The doors from block `a` to the one right of it, or down from it. Whether they are others now.
+    fn find_doors(self, a: int, down: bool) -> bool {
+        let border = if down { a * 2 } else { a * 2 - 1 }
+        let first = self.first_of(a) + (if down { (SIDE - 1) * self.wide } else { SIDE - 1 })
+        let along = if down { 1 } else { self.wide }
+        let over = if down { self.wide } else { 1 }
+        let found: [RivetDoor] = []
+        var long = 0
+
+        for i in 0..SIDE {
+            let square = first + i * along
+
+            if i < SIDE and buffer.readu8(self.solid, square) == 0 and buffer.readu8(self.solid, square + over) == 0 {
+                long += 1
+                continue
+            }
+
+            if long > 0 {
+                let start = square - long * along
+                let end = square - along + over
+                let mid = (self.middle(start) + self.middle(end)) / 2
+
+                found.push(RivetDoor(
+                    a: a,
+                    b: if down { a + self.row } else { a + 1 },
+                    x: self.x_of(start),
+                    z: self.z_of(start),
+                    to_x: self.x_of(start + over),
+                    to_z: self.z_of(start + over),
+                    along_x: down,
+                    long: long,
+                    mid_a: mid,
+                    mid_b: mid,
+                    joins: false,
+                    far: 0,
+                ))
+
+                long = 0
+            }
+        }
+
+        let were = self.borders[border]
+        var same = were.len() == found.len()
+
+        for (i, door) in found.enumerate() {
+            same = same and door.same(were[i])
+        }
+
+        if not same {
+            self.borders[border] = found
+        }
+
+        not same
+    }
+
+    -- Joins doors again: `touched` are the blocks in which a square or a door is another.
+    fn link(self, touched: [int]) {
+        self.walks.clear()
+        self.doors.clear()
+
+        for doors in self.doors_of {
+            doors.clear()
+        }
+
+        for doors in self.borders {
+            for door in doors {
+                self.enter(door)
+            }
+        }
+
+        let again: Set[int] = Set(touched)
+
+        for door in self.joins {
+            let open = self.both_open(door)
+
+            if open != (door.number != 0) {
+                again.add(door.a)
+                again.add(door.b)
+            }
+
+            door.number = 0
+
+            if open {
+                self.enter(door)
+            }
+        }
+
+        for door in self.doors {
+            door.legs.retain(|leg| not again.has(leg.through))
+        }
+
+        for block in 1..self.doors_of.len() {
+            if again.has(block) {
+                self.measure_legs(block)
+            }
+        }
+
+        self.find_roots()
+    }
+
+    fn enter(self, door: RivetDoor) {
+        self.doors.push(door)
+        door.number = self.doors.len()
+        self.doors_of[door.a].push(door)
+
+        if door.b != door.a {
+            self.doors_of[door.b].push(door)
+        }
+    }
+
+    -- Whether both ends of a join are open.
+    fn both_open(self, door: RivetDoor) -> bool {
+        buffer.readu8(self.solid, self.end_of(door, true)) == 0 and buffer.readu8(self.solid, self.end_of(door, false)) == 0
+    }
+
+    -- A door's first square on `a`'s side, or on `b`'s.
+    fn end_of(self, door: RivetDoor, on_a: bool) -> int {
+        let block = if on_a { door.a } else { door.b }
+        let floor = (block - 1) // self.blocks
+        let x = if on_a { door.x } else { door.to_x }
+        let z = if on_a { door.z } else { door.to_z }
+        (floor * self.deep + z) * self.wide + x
+    }
+
+    -- Which parts hang together over all blocks: each part points to another of its own, the last to itself.
+    fn find_roots(self) {
+        let roots = self.roots
+        roots.clear()
+        self.part_from.clear()
+
+        for block in 1..self.doors_of.len() {
+            self.part_from.push(roots.len())
+
+            for _ in 1..self.parts_in[block] {
+                roots.push(roots.len() + 1)
+            }
+        }
+
+        fn root(part: int) -> int {
+            var at = part
+
+            while roots[at] != at {
+                roots[at] = roots[roots[at]]
+                at = roots[at]
+            }
+
+            at
+        }
+
+        for door in self.doors {
+            let a = self.end_of(door, true)
+            let b = self.end_of(door, false)
+            let one = root(self.part_from[door.a] + buffer.readu8(self.parts, a))
+            let two = root(self.part_from[door.b] + buffer.readu8(self.parts, b))
+            roots[math.max(one, two)] = math.min(one, two)
+        }
+
+        for part in 1..roots.len() {
+            roots[part] = root(part)
+        }
+    }
+
+    fn measure_legs(self, block: int) {
+        for door in self.doors_of[block] {
+            self.lay(block)
+            self.put_door(block, door, 0, nil)
+            self.spread()
+
+            for other in self.doors_of[block] {
+                let far = self.far_at_door(block, other)
+
+                if other != door and far < FAR {
+                    door.legs.push(RivetLeg(to: other, through: block, far: far + door.far / 2))
+                }
+            }
+        }
+    }
+
+    -- Lays a block out to be worked on: closed all round, nothing reached.
+    fn lay(self, block: int) {
+        let first = self.first_of(block)
+        buffer.fill(self.shut, 0, 1)
+
+        for i in 0..RIM * RIM - 1 {
+            buffer.writef32(self.away, i * 4, FAR)
+        }
+
+        for z in 0..SIDE - 1 {
+            buffer.copy(self.shut, (z + 1) * RIM + 1, self.solid, first + z * self.wide, SIDE)
+            buffer.copy(self.free, (z + 1) * RIM + 1, self.room, first + z * self.wide, SIDE)
+        }
+    }
+
+    fn put(self, laid: int, value: number) {
+        if value < buffer.readf32(self.away, laid * 4) {
+            buffer.writef32(self.away, laid * 4, value)
+            self.queue.push(laid)
+        }
+    }
+
+    -- Puts a door's squares, those just outside the block, `value` from where the walk goes. Off its
+    -- middle a square is as much nearer or farther as its line to what comes `after` is.
+    fn put_door(self, block: int, door: RivetDoor, value: number, after: Vector3?) {
+        if door.joins {
+            self.put(self.laid(self.end_of(door, block == door.a)), value + door.far / 2)
+            return
+        }
+
+        let first = self.end_of(door, block != door.a)
+        let along = if door.along_x { 1 } else { self.wide }
+
+        -- Seen from this block, that square lies on the rim.
+        let inside = self.laid(self.end_of(door, block == door.a))
+        let out = (if door.along_x { RIM } else { 1 }) * (if block == door.a { 1 } else { -1 })
+        let mid = door.mid_a
+
+        for i in 0..door.long - 1 {
+            let here = self.middle(first + i * along)
+
+            let more = if let next = after {
+                ((here - next).Magnitude - (mid - next).Magnitude) / self.square
+            } else {
+                (here - mid).Magnitude / self.square - 0.5
+            }
+
+            self.put(inside + out + i * (if door.along_x { 1 } else { RIM }), value + more)
+        }
+    }
+
+    -- How far the middle of a door is, seen from inside the block just spread over.
+    fn far_at_door(self, block: int, door: RivetDoor) -> number {
+        let end = self.laid(self.end_of(door, block == door.a))
+
+        if door.joins {
+            return buffer.readf32(self.away, end * 4) + door.far / 2
+        }
+
+        let half = (door.long - 1) // 2
+        buffer.readf32(self.away, (end + half * (if door.along_x { 1 } else { RIM })) * 4) + 0.5
+    }
+
+    -- Spreads from the squares already put until every open one has its distance: as the crow flies, not
+    -- along the squares, so that nobody walks in stairs.
+    fn spread(self) {
+        let far = self.away
+        let shut = self.shut
+        let free = self.free
+        let queue = self.queue
+        var at = 1
+
+        while at <= queue.len() {
+            let from = queue[at]
+            at += 1
+
+            for step in BESIDE {
+                let square = from + step
+
+                if square < 0 or square >= RIM * RIM or buffer.readu8(shut, square) != 0 {
+                    continue
+                }
+
+                let across = math.min(buffer.readf32(far, square * 4 - 4), buffer.readf32(far, square * 4 + 4))
+                let down = math.min(buffer.readf32(far, (square - RIM) * 4), buffer.readf32(far, (square + RIM) * 4))
+                let apart = across - down
+
+                let long = if buffer.readu8(free, square) == 1 { 1.0 } else { 1 + BY_WALL }
+
+                let value = if math.abs(apart) >= long {
+                    math.min(across, down) + long
+                } else {
+                    (across + down + math.sqrt(2 * long * long - apart * apart)) / 2
+                }
+
+                if value < buffer.readf32(far, square * 4) - 0.01 {
+                    buffer.writef32(far, square * 4, value)
+                    queue.push(square)
+                }
+            }
+        }
+
+        queue.clear()
+    }
+
+    -- The way to a square, shared by all who go there, or `nil` where nothing is open.
+    fn walk_to(self, square: int) -> RivetWalk? {
+        self.asked += 1
+
+        if let walk = self.walks[square] {
+            walk.used = self.asked
+            return walk
+        }
+
+        if self.walks.len() >= KEPT {
+            var oldest = 0
+            var least = math.huge
+
+            for (goal, walk) in self.walks {
+                if walk.used < least {
+                    oldest = goal
+                    least = walk.used
+                }
+            }
+
+            self.walks.remove(oldest)
+        }
+
+        let open = self.nearest(square) ?? return nil
+        let walk = self.search(open)
+        walk.used = self.asked
+        self.walks[square] = walk
+        walk
+    }
+
+    -- From the goal outward, door by door, the nearest first.
+    fn search(self, goal: int) -> RivetWalk {
+        let block = self.block_of(goal)
+        let doors = self.doors.len()
+
+        let walk = RivetWalk(
+            goal: self.middle(goal),
+            square: goal,
+            block: block,
+            far: table.create(doors, FAR),
+            after: table.create(doors, 0),
+            through: table.create(doors, 0),
+        )
+
+        let rings: [[RivetDoor]] = [[]]
+        self.lay(block)
+        self.put(self.laid(goal), 0)
+        self.spread()
+
+        fn reach(door: RivetDoor, far: number, after: int, through: int) {
+            if far >= walk.far[door.number] {
+                return
+            }
+
+            walk.far[door.number] = far
+            walk.through[door.number] = through
+            walk.after[door.number] = after
+            let ring = math.floor(far / 4) + 1
+
+            while rings.len() < ring {
+                rings.push([])
+            }
+
+            rings[ring].push(door)
+        }
+
+        for door in self.doors_of[block] {
+            let far = self.far_at_door(block, door)
+
+            if far < FAR {
+                reach(door, far, 0, block)
+            }
+        }
+
+        var ring = 1
+
+        while ring <= rings.len() {
+            while let door = rings[ring].pop() {
+                let far = walk.far[door.number]
+
+                if far >= ring * 4 or far < ring * 4 - 4 {
+                    continue
+                }
+
+                for leg in door.legs {
+                    reach(leg.to, far + leg.far, door.number, leg.through)
+                }
+            }
+
+            ring += 1
+        }
+
+        walk
+    }
+
+    -- How far each square of a block is from the goal.
+    fn work_out(self, walk: RivetWalk, block: int) -> buffer {
+        self.lay(block)
+
+        if block == walk.block {
+            self.put(self.laid(walk.square), 0)
+        }
+
+        for door in self.doors_of[block] {
+            let far = walk.far[door.number]
+            let through = walk.through[door.number]
+
+            if far < FAR and (through != block or door.joins and door.a == door.b) {
+                let next = walk.after[door.number]
+                let after = if next == 0 { walk.goal } else { self.doors[next].mid(through) }
+                self.put_door(block, door, far, after)
+            }
+        }
+
+        self.spread()
+        let kept = buffer.create(RIM * RIM * 4)
+        buffer.copy(kept, 0, self.away)
+        walk.blocks[block] = kept
+        kept
+    }
+
+    -- At the end of a join: over it.
+    fn over_join(self, square: int, block: int) -> Vector3 {
+        for door in self.doors_of[block] {
+            if door.joins {
+                for on_a in [true, false] {
+                    if self.end_of(door, on_a) == square {
+                        let way = if on_a { door.mid_b - door.mid_a } else { door.mid_a - door.mid_b }
+                        let flat = Vector3(way.X, 0, way.Z)
+                        return if flat.Magnitude > 0 { flat.Unit } else { flat }
+                    }
+                }
+            }
+        }
+
+        Vector3(0, 0, 0)
+    }
+}
+
+-- The heading that brings a square of a block nearer fastest, or none where nothing beside it is nearer.
+fn downhill(far: buffer, laid: int) -> Vector3 {
+    let here = buffer.readf32(far, laid * 4)
+
+    if here >= FAR {
+        return Vector3(0, 0, 0)
+    }
+
+    let right = buffer.readf32(far, laid * 4 + 4)
+    let left = buffer.readf32(far, laid * 4 - 4)
+    let below = buffer.readf32(far, (laid + RIM) * 4)
+    let above = buffer.readf32(far, (laid - RIM) * 4)
+    var x = if left < right { left - here } else { here - right }
+    var z = if above < below { above - here } else { here - below }
+
+    if (x > 0) == (left < right) {
+        x = 0
+    }
+
+    if (z > 0) == (above < below) {
+        z = 0
+    }
+
+    let long = math.sqrt(x * x + z * z)
+    if long > 0 { Vector3(x / long, 0, z / long) } else { Vector3(0, 0, 0) }
+}
+
+-- From a closed square onto which one was pushed: to the nearest open one beside it.
+fn back_out(far: buffer, laid: int) -> Vector3 {
+    var best = FAR
+    var way = Vector3(0, 0, 0)
+
+    for z in -1..1 {
+        for x in -1..1 {
+            let near = buffer.readf32(far, (laid + z * RIM + x) * 4)
+
+            if near < best {
+                best = near
+                way = Vector3(x, 0, z)
+            }
+        }
+    }
+
+    if best < FAR { way.Unit } else { way }
+}

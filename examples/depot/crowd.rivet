@@ -1,7 +1,6 @@
+use rivet.near.{Near}
 use ground.{dot}
 use units.{Unit, March, Field}
-use press.{press_apart, people_near}
-use ways.{Route}
 
 -- How units move together. Each heads for where it goes, then all of them are pushed apart, a little
 -- softly, so that a crowd flows through a gap like sand and never locks. Nobody is ever stopped by
@@ -17,17 +16,21 @@ let HANDS = 4               -- times that one who stood is sent on: without an e
 let GIVES_UP = 5            -- looks without getting anywhere
 let LOST = 12               -- studs from the end of the march
 let LOOK_FAR = 160          -- studs
+let FIRM = 4                -- times as hard to push, when told to hold
+
+-- Everybody, by where they stood when this step pushed them apart.
+let people: Near[Unit] = Near(cell: 5)
 
 fn look(unit: Unit, march: March) {
-    let ways = march.route.ways
+    let ways = march.ways
 
     -- The first to come takes the farthest place, so that nobody stands in the way of the next.
-    if not unit.placed and ways.clear(unit.at, march.route.goal) {
-        unit.place = if march.free.len() > 0 { march.free.remove(1) } else { march.route.goal }
+    if not unit.placed and ways.sees(unit.at, march.goal) {
+        unit.place = if march.free.len() > 0 { march.free.remove(1) } else { march.goal }
         unit.placed = true
     }
 
-    unit.sees_place = unit.placed and ways.clear(unit.at, unit.place)
+    unit.sees_place = unit.placed and ways.sees(unit.at, unit.place)
 
     if not unit.placed or unit.sees_place {
         return
@@ -41,15 +44,12 @@ fn look(unit: Unit, march: March) {
     if unit.stuck >= GIVES_UP {
         unit.place = unit.at
         unit.sees_place = true
-        unit.way = nil
+        unit.alone = false
         return
     }
 
-    if unit.way == nil and (slow or (unit.at - march.route.goal).Magnitude < LOST) {
-        unit.way = Route.to(ways, unit.place)
-    }
-
-    hand_on(unit)
+    unit.alone = unit.alone or slow or (unit.at - march.goal).Magnitude < LOST
+    hand_on(unit, march)
 }
 
 -- Where a unit wants to go in this step, in studs a second.
@@ -79,7 +79,7 @@ fn wish(unit: Unit, tick: int) -> Vector3 {
         }
 
         if not unit.sees_place {
-            return (unit.way ?? march.route).heading(unit.at) * pace
+            return heading(unit, march) * pace
         }
     }
 
@@ -87,16 +87,20 @@ fn wish(unit: Unit, tick: int) -> Vector3 {
     way / far * math.min(pace, far * 4)
 }
 
+fn heading(unit: Unit, march: March) -> Vector3 {
+    march.ways.heading(unit.at, if unit.alone { unit.place } else { march.goal })
+}
+
 -- After somebody: straight to them once they are in sight.
 fn chase(unit: Unit, march: March, tick: int) -> Vector3 {
-    let prey = march.route.goal
+    let prey = march.goal
     unit.place = prey
 
     if (tick + unit.id) % LOOK_EVERY == 0 {
-        unit.sees_place = march.route.ways.clear(unit.at, prey)
+        unit.sees_place = march.ways.sees(unit.at, prey)
     }
 
-    let way = if unit.sees_place { (prey - unit.at).Unit } else { march.route.heading(unit.at) }
+    let way = if unit.sees_place { (prey - unit.at).Unit } else { march.ways.heading(unit.at, prey) }
     way * unit.kind.pace()
 }
 
@@ -122,16 +126,12 @@ fn gain(unit: Unit, other: Unit) -> number {
 -- Whether each would see the other's place: never one behind a wall.
 fn both_see(unit: Unit, other: Unit) -> bool {
     let march = unit.march ?? return false
-    march.route.ways.clear(unit.at, other.place) and march.route.ways.clear(other.at, unit.place)
+    march.ways.sees(unit.at, other.place) and march.ways.sees(other.at, unit.place)
 }
 
 -- Two of one order who touch change places when that brings both nearer.
 fn touch(unit: Unit, other: Unit) {
-    if unit.march != other.march or unit.kind != other.kind {
-        return
-    }
-
-    if not unit.sees_place or not other.sees_place {
+    if not unit.sees_place or not other.sees_place or unit.kind != other.kind {
         return
     }
 
@@ -153,24 +153,26 @@ fn touch(unit: Unit, other: Unit) {
 
 -- One with a way of its own to go, and somebody stands in it: who stands there goes on in its stead, and
 -- the next, so that each of them only moves up by one.
-fn hand_on(first: Unit) {
-    let way = first.way ?? return
+fn hand_on(first: Unit, march: March) {
+    if not first.alone {
+        return
+    }
+
     var unit = first
 
     for _ in 1..60 {
-        let next = who_stands(unit, way.heading(unit.at)) ?? return
+        let next = who_stands(unit, heading(unit, march)) ?? return
         let mine = unit.place
         unit.place = next.place
-        unit.way = nil
+        unit.alone = false
         unit.sees_place = true
         next.place = mine
-        next.way = way
-        next.sees_place = way.ways.clear(next.at, mine)
+        next.sees_place = march.ways.sees(next.at, mine)
+        next.alone = not next.sees_place
         next.going = true
         next.handed += 1
 
         if next.sees_place {
-            next.way = nil
             move_up(next)
             return
         }
@@ -184,8 +186,8 @@ fn who_stands(unit: Unit, heading: Vector3) -> Unit? {
     var best: Unit? = nil
     var best_ahead = 0.6
 
-    for other in people_near(unit.at) {
-        if other == unit or other.march != unit.march or other.going or other.kind != unit.kind or other.handed == HANDS {
+    for other in people.within(unit.at, 8) {
+        if other == unit or not Unit.has(other) or other.march != unit.march or other.going or other.kind != unit.kind or other.handed == HANDS {
             continue
         }
 
@@ -193,7 +195,7 @@ fn who_stands(unit: Unit, heading: Vector3) -> Unit? {
 
         let ahead = dot(way, heading) / way.Magnitude
 
-        if way.Magnitude < 8 and ahead > best_ahead {
+        if ahead > best_ahead {
             best = other
             best_ahead = ahead
         }
@@ -220,21 +222,43 @@ fn next_in_line(unit: Unit) -> Unit? {
     var best: Unit? = nil
     var best_gain = 0.5
 
-    for other in people_near(unit.at) {
-        if other == unit or other.march != unit.march or other.going or other.kind != unit.kind {
+    for other in people.within(unit.at, 8) {
+        if other == unit or not Unit.has(other) or other.march != unit.march or other.going or other.kind != unit.kind {
             continue
         }
 
         let far = (other.at - unit.at).Magnitude
         let worth = gain(unit, other) / far
 
-        if far < 8 and worth > best_gain and both_see(unit, other) {
+        if worth > best_gain and both_see(unit, other) {
             best = other
             best_gain = worth
         }
     }
 
     best
+}
+
+-- Everybody pushed apart, a little softly, and out of walls.
+fn press_apart(field: Field, tick: int) {
+    people.clear()
+
+    for unit in Unit {
+        let weight = if unit.holds { unit.weight * FIRM } else { unit.weight }
+        people.put(unit, unit.at, round: unit.round, weight: weight, from: unit.was, moves: unit.going)
+    }
+
+    people.push_apart(field.ways, |unit, at| { unit.at = at }, together: |one, other| {
+        if one.march != other.march {
+            return false
+        }
+
+        if tick % 2 == 0 {
+            touch(one, other)
+        }
+
+        true
+    })
 }
 
 -- A step of everybody.
@@ -244,7 +268,7 @@ pub fn step_crowd(field: Field, tick: int) {
     }
 
     head(tick)
-    press_apart(field, touch)
+    press_apart(field, tick)
 
     for unit in Unit {
         settle(unit)

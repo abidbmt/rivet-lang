@@ -1,9 +1,8 @@
 use arena.{arena, screen}
-use map.{middle, open_between}
-use numbers.{METRE}
+use map.{CELL, middle}
 use person.{head, play_as, plays}
 use visit.{chest_at, visit}
-use ways.{next_on}
+use ways.{WAYS}
 
 -- Shows a script that plays the way through a whole visit, for tests and films.
 
@@ -32,8 +31,8 @@ pub fn lead(player: Player) {
         _ => middle(33, 32)
     }
 
-    let straight = (goal - man.near.at).Magnitude < 6 * METRE and open_between(man.near.at + Vector3.yAxis, goal + Vector3.yAxis)
-    go(player, if straight { goal } else { next_on(man.near.at, goal, arena.at.tick) })
+    let far = (goal - man.near.at).Magnitude
+    go(player, man.near.at + WAYS.heading(man.near.at, goal) * math.min(far, 2 * CELL))
 }
 
 -- Pressing 2 in Studio lets the script play a visit, and prints how smoothly it ran.

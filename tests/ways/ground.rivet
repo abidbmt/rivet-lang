@@ -1,0 +1,70 @@
+-- Grounds made of chance: boxes strewn over one floor or two, with stairs between.
+
+pub let CELL = 4            -- studs
+pub let HIGH = 14           -- the floor upstairs
+let STAIR = 5               -- squares long
+
+pub struct Ground {
+    across: int
+    shut: [[bool]] = []         -- each floor's closed squares
+    stairs: [(Vector3, Vector3)] = []
+
+    fn open(self, x: int, z: int, floor: int = 1) -> bool {
+        not self.shut[floor][z * self.across + x + 1]
+    }
+
+    fn close(self, x: int, z: int, wide: int, deep: int, floor: int = 1, open: bool = false) {
+        for row in math.max(z, 0)..math.min(z + deep, self.across) - 1 {
+            for column in math.max(x, 0)..math.min(x + wide, self.across) - 1 {
+                self.shut[floor][row * self.across + column + 1] = not open
+            }
+        }
+    }
+}
+
+pub fn middle(x: int, z: int, floor: int = 1) -> Vector3 {
+    Vector3((x + 0.5) * CELL, if floor == 1 { 0 } else { HIGH }, (z + 0.5) * CELL)
+}
+
+pub fn strewn(dice: Random, across: int, boxes: int, floors: int = 1) -> Ground {
+    let ground = Ground(across: across)
+
+    for floor in 1..floors {
+        let shut: [bool] = []
+
+        for _ in 1..across * across {
+            shut.push(false)
+        }
+
+        ground.shut.push(shut)
+
+        for _ in 1..boxes {
+            ground.close(
+                dice.NextInteger(0, across - 1),
+                dice.NextInteger(0, across - 1),
+                dice.NextInteger(1, 9),
+                dice.NextInteger(1, 9),
+                floor,
+            )
+        }
+    }
+
+    if floors == 2 {
+        for _ in 1..3 {
+            add_stair(ground, dice)
+        }
+    }
+
+    ground
+}
+
+-- A stair climbs along X between two walls, under a hole in the floor above, and ends beside a landing.
+fn add_stair(ground: Ground, dice: Random) {
+    let x = dice.NextInteger(1, ground.across - STAIR - 3)
+    let z = dice.NextInteger(1, ground.across - 3)
+    ground.close(x, z - 1, STAIR + 1, 3)
+    ground.close(x, z, STAIR, 1, open: true)
+    ground.close(x, z, STAIR, 1, floor: 2)
+    ground.close(x + STAIR, z, 1, 1, floor: 2, open: true)
+    ground.stairs.push((middle(x + STAIR - 1, z), middle(x + STAIR, z, 2)))
+}
