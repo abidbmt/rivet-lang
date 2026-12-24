@@ -291,7 +291,7 @@ pub client let screen = screen_of(rules(), Players.LocalPlayer!, |clash| {
 pub let arena = host(rules())
 ```
 
-`fight.step` does the hands, the blade and whatever comes at this one. Everything a fighter does goes on in it, so it runs for whoever has fallen too. With `able: false` the hands hold nothing, for somebody who opens a door. It gives back how fast a blow throws them back. The rest is the legs: `faced` turns the body, slower in a blow; `stride` is its speed, which a move or a raised shield holds back; `apart` keeps bodies out of each other. On a ground with walls, the last line goes through whatever keeps your bodies out of them.
+`fight.step` does the hands, the blade and whatever comes at this one. Everything a fighter does goes on in it, so it runs for whoever has fallen too. With `able: false` the hands hold nothing, for somebody who opens a door. It gives back how fast a blow throws them back. The rest is the legs: `faced` turns the body, slower in a blow; `stride` is its speed, which a move or a raised shield holds back; `apart` keeps bodies out of each other. Nobody moves a player: whoever walks into a foe stops there, players walk through their friends, and whom the game leads steps out of a player's way. Only a blow that lands moves a player, the way it came. On a ground with walls, the last line goes through whatever keeps your bodies out of them.
 
 ## Raiders who take turns
 
@@ -546,7 +546,7 @@ use rivet.melee.{Fencing}
 let how = Fencing(hit_stop: 0.09, parried: 1.8, front: 60)
 ```
 
-`hit_stop` holds blade and body still where a blow lands, `feint` is how much of winding up the shield may still break off, `parried` how long a parried striker stands open, `open_more` what a blow on them does, and `heavy_again` lets the heavy blow follow itself without a rest.
+`hit_stop` holds blade and body still where a blow lands, `thrown_back` and `foes_back` are how fast it throws them, `arms` how near a move carries anybody to a foe, `feint` is how much of winding up the shield may still break off, `parried` how long a parried striker stands open, `open_more` what a blow on them does, and `heavy_again` lets the heavy blow follow itself without a rest.
 
 ## Add a move of your own
 

@@ -29,6 +29,7 @@ pub value struct Pace {
     pitch: number
     crouch: number
     low: bool
+    aims: bool
 }
 
 -- The one who walks a pace to make its poses, and how far that is.
@@ -81,6 +82,7 @@ pub fn pace_of(near: Near, raised: number) -> Pace? {
         pitch: math.clamp(math.round(near.body.pitch / PITCH), -4, 4) * PITCH,
         crouch: if near.body.crouch > 0.5 { 1 } else { 0 },
         low: near.arms.low,
+        aims: near.arms.aims,
     )
 }
 
@@ -129,6 +131,7 @@ fn make(gait: Gait) {
     near.body.pitch = pace.pitch
     near.body.crouch = pace.crouch
     near.arms.low = pace.low
+    near.arms.aims = pace.aims
     near.arms.grip = .Ready
 
     -- Coming into it, the legs may turn as fast as it takes.
