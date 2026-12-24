@@ -1,0 +1,19 @@
+pub client input struct Keys {
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    walk: Vector2
+
+    @keys((.Q, .E), (.DPadLeft, .DPadRight), touch: nil)
+    lean: number
+
+    @keys(.LeftShift, .ButtonL3, touch: "Run")
+    run: bool
+
+    @keys(.C, .ButtonB, touch: "Crouch")
+    crouch: bool
+
+    @keys(.Space, .ButtonA, touch: "Climb")
+    climb: bool
+
+    @keys(.MouseRightButton, .ButtonL2, touch: "Aim")
+    aim: bool
+}

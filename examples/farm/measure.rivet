@@ -1,0 +1,55 @@
+use arena.{screen}
+
+-- What a playtest in Studio measures, printed on the server every five seconds: how many frames pass
+-- from a press to the frame that shows it, how often the server put this player right, and the frames.
+
+struct Measured {
+    pressed: number? = nil
+    answers: [int] = []
+    frames: int = 0
+    slowest: number = 0
+}
+
+client var measured = Measured()
+client var waited = 0
+
+-- The player pressed something that a frame has to answer.
+pub client fn pressed() {
+    measured.pressed = os.clock()
+    waited = 0
+}
+
+-- A frame was drawn. `answered` says whether it showed what the press asked for.
+pub client fn drawn(dt: number, answered: bool) {
+    measured.frames += 1
+    measured.slowest = math.max(measured.slowest, dt)
+
+    if measured.pressed != nil {
+        if answered {
+            measured.answers.push(waited)
+            measured.pressed = nil
+        }
+
+        waited += 1
+
+        if waited > 60 {
+            measured.pressed = nil
+        }
+    }
+}
+
+@limit(per_second: 1)
+server remote fn log(player: Player, line: string) {
+    if RunService.IsStudio() {
+        print("{player.Name}: {line}")
+    }
+}
+
+client {
+    if RunService.IsStudio() {
+        every(5) {
+            log("{measured.frames} frames, the slowest {math.round(measured.slowest * 1000)} ms; frames until shown: {measured.answers.map(|n| "{n}").join(" ")}; put right {screen.backs} times; {screen.at.tick - screen.view} steps ahead")
+            measured = Measured()
+        }
+    }
+}

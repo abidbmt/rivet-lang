@@ -1,0 +1,233 @@
+use rivet.act.{host, screen_of, RATE}
+use arena.{arena, field, screen, rules}
+use numbers.{METRE}
+use soldier.{Hands}
+use view.{played, shown}
+use walk.{feet_of}
+
+-- The farm played by a script, for its tests: the keys come from a list, and every number is taken where
+-- a player would see it.
+
+-- What the keys do from one moment on, in seconds from the start.
+pub struct Cue {
+    at: number
+    ahead: number = 0
+    side: number = 0
+    yaw: number = 0
+    lean: number = 0
+    run: bool = false
+    crouch: bool = false
+    climb: bool = false
+}
+
+fn follow(cues: [Cue], time: number, last: number, hands: Hands) {
+    for cue in cues {
+        if cue.at <= time {
+            hands.there = true
+            hands.ahead = cue.ahead
+            hands.side = cue.side
+            hands.yaw = cue.yaw
+            hands.lean = cue.lean
+            hands.run = cue.run
+            hands.crouch = cue.crouch
+
+            if cue.climb and cue.at > last {
+                hands.climb.press()
+            }
+        }
+    }
+}
+
+client remote fn play(cues: [Cue]) {
+    var time = 0.0
+
+    played = |hands, dt| {
+        follow(cues, time + dt, time, hands)
+        time += dt
+    }
+}
+
+client remote fn ask() {
+    let man = screen.own() ?? return
+    tell(shown.at, man.near.at, screen.backs)
+}
+
+struct Report {
+    shown: Vector3
+    at: Vector3
+    backs: int
+}
+
+var told: [string: Report] = [:]
+
+server remote fn tell(player: Player, shown: Vector3, at: Vector3, backs: int) {
+    told[player.Name] = Report(shown: shown, at: at, backs: backs)
+}
+
+fn metres(x: number, y: number, z: number) -> Vector3 {
+    Vector3(x, y, z) * METRE
+}
+
+-- A walk about the south field: strafes, turns, a run, a crouch, a lean and a climb over the wall.
+fn wander() -> [Cue] {
+    let cues = [
+        Cue(at: 0, ahead: 1),
+        Cue(at: 1, ahead: 1, climb: true),
+        Cue(at: 3, ahead: 1, run: true, yaw: 0.4),
+    ]
+
+    for i in 0..19 {
+        cues.push(Cue(at: 5 + i * 0.5, side: if i % 2 == 0 { 1 } else { -1 }, yaw: i * 0.3, crouch: i % 4 == 1))
+    }
+
+    for i in 0..9 {
+        cues.push(Cue(at: 15 + i, ahead: 1, side: 0.5, yaw: i * 0.7, lean: if i % 3 == 0 { 1 } else { 0 }, run: i % 2 == 0))
+    }
+
+    cues.push(Cue(at: 25))
+    cues
+}
+
+test("a walk is the same on the server and on the player's screen") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    let man = arena.of(ana)[1]
+    man.near.at = metres(-6, 0, 41)
+    await task.wait(3)
+    ask(ana)
+    await task.wait(0.5)
+    let before = told["Ana"]!.backs
+    play(ana, wander())
+    await task.wait(26.5)
+    ask(ana)
+    await task.wait(0.5)
+    let hers = told["Ana"]!
+    print("went back {hers.backs - before} times in 27 seconds, ended at {man.near.at / METRE}")
+    expect((hers.at - man.near.at).Magnitude < 0.03)
+    expect((hers.shown - man.near.at).Magnitude < 0.03)
+    expect(man.near.at.Z < 38 * METRE)
+}
+
+-- Where the server has a soldier after each step, for a player whose screen draws so many frames a second.
+fn path(player: Player, frames: int) -> [Vector3] {
+    let server = host(rules(field), |_, _, _, _, _| {}, |_, _, _, _| {})
+    let screen = screen_of(rules(field), player, |_| {})
+    server.show = |_, packet, near, own, heard| screen.hear(packet, near, own, heard)
+    server.newest = |_, packet, near, own| screen.hear_newest(packet, near, own)
+    server.beat = |_, _, tick, count, margin| screen.beat(tick, count, margin)
+    screen.send = |text| server.hear(player, text)
+    server.join(player)
+    let man = server.add(player)
+    man.near.at = metres(-6, 0, 41)
+    let cues = wander()
+    var began = -1
+    let places: [Vector3] = []
+    var time = 0.0
+
+    screen.read = |tick| {
+        if began < 0 and server.at.tick > 120 {
+            began = tick
+        }
+
+        if began >= 0 {
+            follow(cues, (tick - began) / RATE, (tick - began - 1) / RATE, screen.hands)
+        }
+    }
+
+    while places.len() < 1500 {
+        time += 1 / frames
+
+        while server.at.tick < math.floor(time * RATE + 1e-6) {
+            server.turn()
+
+            if began >= 0 and server.at.tick >= began {
+                places.push(feet_of(man.near))
+            }
+        }
+
+        screen.frame(1 / frames)
+    }
+
+    places
+}
+
+test("the path is the same at 30 and at 240 frames a second") {
+    let ana = await join("Ana")
+    let slow = path(ana, 30)
+    let fast = path(ana, 240)
+    var most = 0.0
+
+    for (i, at) in slow.enumerate() {
+        most = math.max(most, (at - fast[i]).Magnitude)
+    }
+
+    print("{slow.len()} steps, at most {most} studs apart")
+    expect(most < 0.001)
+}
+
+-- Walks a soldier the server leads through these places, in metres, each reached within 6 seconds.
+fn lead(from: Vector3, stops: [Vector3], climb: bool = false) -> Vector3 {
+    let man = arena.add()
+    man.near.at = from
+
+    for stop in stops {
+        for step in 1..360 {
+            let far = stop - feet_of(man.near)
+            man.hands.there = true
+            man.hands.yaw = math.atan2(-far.X, -far.Z)
+            man.hands.ahead = if Vector3(far.X, 0, far.Z).Magnitude < 0.6 { 0 } else { 1 }
+
+            if man.hands.ahead == 0 {
+                break
+            }
+
+            if climb and step % 30 == 0 {
+                man.hands.climb.press()
+            }
+
+            await task.wait(1 / 60)
+        }
+    }
+
+    man.hands.ahead = 0
+    await task.wait(0.5)
+    let at = feet_of(man.near) / METRE
+    arena.remove(man)
+    at
+}
+
+test("the front door, the stairs and a bedroom") {
+    let up = await lead(metres(10, 0, 0), [metres(10, 0, -3), metres(9.25, 0, -3.8), metres(9.25, 2.9, -9.4), metres(6.5, 2.9, -9)])
+    print(up)
+    expect(math.abs(up.Y - 2.9) < 0.01)
+    expect(up.X < 7)
+    let down = await lead(up * METRE, [metres(9.25, 2.9, -9.3), metres(9.25, 0, -3.8)])
+    print(down)
+    expect(down.Y == 0)
+}
+
+test("the barn's loft") {
+    let up = await lead(metres(-15, 0, -8), [metres(-15, 0, -14), metres(-19.2, 0, -14.4), metres(-19.2, 3, -20.8), metres(-14, 3, -24)])
+    print(up)
+    expect(math.abs(up.Y - 3) < 0.01)
+}
+
+test("over the yard's wall, in through a window, and out of one above") {
+    let over = await lead(metres(4, 0, 13), [metres(4, 0, 8)], climb: true)
+    print(over)
+    expect(over.Z < 9 and over.Y == 0)
+    let inside = await lead(metres(6, 0, 1), [metres(6, 0, -3)], climb: true)
+    print(inside)
+    expect(inside.Z < -2.3)
+    let out = await lead(metres(14, 2.9, -4), [metres(14.8, 0, 0)], climb: true)
+    print(out)
+    expect(out.Z > -1 and out.Y == 0)
+}
+
+test("a hedge lets a body through, and a high wall doesn't") {
+    let through = await lead(metres(-50, 0, 5), [metres(-50, 0, 0)])
+    expect(through.Z < 0.5)
+    let stopped = await lead(metres(0, 0, 58), [metres(0, 0, 64)], climb: true)
+    print(stopped)
+    expect(stopped.Z < 60)
+}
