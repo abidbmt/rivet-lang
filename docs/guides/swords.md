@@ -325,7 +325,7 @@ Two strike at a time, four stand close, and the others wait behind them. One who
 | `links`, `heavies` | how many moves they link, and how often they strike the heavy one |
 | `guards`, `reads` | how often they circle behind the shield, and how often they meet a blow with it |
 | `weight` | how much of `at_once` one of them takes up |
-| `throws_from`, `backs_from` | for one who throws: how far, and how near is too near |
+| `throws_from`, `backs_from` | for one who throws, in studs between the two: how near they come before they throw, and how near is too near |
 
 In a game with walls, `heading` says which way leads round them: `|from, to| WAYS.heading(from, to)` with [`rivet.ways`](crowds.md).
 
