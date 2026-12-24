@@ -2,22 +2,31 @@ name: release
 
 # Rivet for Windows, macOS and Linux: `cargo test` on each, then rivet, luau
 # and the VS Code extension in one zip a system, rivet-<os>.zip, where
-# `rivet setup` installs all three. Every merge to main is a numbered release,
-# 0.2.<run>, with notes from the pull requests since the last one:
+# `rivet setup` installs all three. Once a day, when main has changed, and by
+# hand: a numbered release, 0.2.<run>, with notes from the pull requests since
+# the last one:
 # https://github.com/abidbmt/rivet-lang/releases/latest
-# A pull request builds and checks all of it, and publishes nothing.
+# A pull request that changes how Rivet is built or installed builds and checks
+# all of it, and publishes nothing.
 
 on:
   pull_request:
-  push:
-    branches: [main]
+    paths:
+      - .github/workflows/release.yml
+      - compiler/src/setup.rs
+      - compiler/src/update.rs
+      - install.ps1
+      - install.sh
+      - rust-toolchain.toml
+      - tools/luau-version
+  schedule:
+    - cron: "20 4 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
 
-# A push to a pull request ends its run still going; on main, a newer merge
-# ends an older one's run, so the release is always the newest main.
+# A newer run ends an older one still going.
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: true
@@ -27,7 +36,26 @@ env:
   RIVET_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
+  # Nothing to release when main is what the last release was built from.
+  changed:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.last.outputs.go }}
+    steps:
+      - id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          go=yes
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            last=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .target_commitish || true)
+            [ "$last" != "$GITHUB_SHA" ] || go=no
+          fi
+          echo "go=$go" | tee -a "$GITHUB_OUTPUT"
+
   build:
+    needs: changed
+    if: needs.changed.outputs.go == 'yes'
     strategy:
       fail-fast: false
       matrix:
@@ -54,8 +82,7 @@ jobs:
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
       # Files keep their LF line ends on Windows, as the expected files have them.
-      # A pull request is built merged with main, as it would land; one that
-      # conflicts with main is built alone, and the lander merges it.
+      # A pull request is built merged with main, as it would land.
       - name: Check out the branch, merged with main
         env:
           TOKEN: ${{ github.token }}
@@ -66,11 +93,8 @@ jobs:
           git config --global core.autocrlf false
           git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
           if [ -n "$PR" ]; then
-            if git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"; then
-              git checkout --quiet FETCH_HEAD
-            else
-              echo "::notice::This branch conflicts with main, which the lander settles as it lands (tools/land.py): the branch alone is tested."
-            fi
+            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"
+            git checkout --quiet FETCH_HEAD
             git log -1 --format='Testing %h: %s'
           fi
 
@@ -86,11 +110,9 @@ jobs:
           chmod +x "$RUNNER_TEMP"/luau/* || true
           echo "RIVET_LUAU=$RUNNER_TEMP/luau/luau${{ matrix.exe }}" >> "$GITHUB_ENV"
 
-      # All but the grammar test, which `tests.yml` runs in three shards: the
-      # grammar is the same on every system, and on Windows it alone took 11 minutes.
       - name: Tests
         working-directory: compiler
-        run: cargo test -- --skip grammar_has_no_conflict_and_agrees_with_the_parser
+        run: cargo test
 
       - name: rivet, numbered, without debug info
         working-directory: compiler

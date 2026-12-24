@@ -1,0 +1,63 @@
+name: grammar
+
+# The grammar and the parser read every program one token away the same: the
+# longest test, so three jobs, each a third of the programs. It runs when the
+# grammar or the parser changes, and once a day for the programs written since.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/grammar.yml
+      - compiler/grammar/**
+      - compiler/src/syntax/**
+      - compiler/tests/syntax.rs
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/grammar.yml
+      - compiler/grammar/**
+      - compiler/src/syntax/**
+      - compiler/tests/syntax.rs
+  schedule:
+    - cron: "40 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: grammar-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  grammar:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
+      # A pull request is tested merged with main, as it would land.
+      - name: Check out the branch, merged with main
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          if [ -n "$PR" ]; then
+            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"
+            git checkout --quiet FETCH_HEAD
+            git log -1 --format='Testing %h: %s'
+          fi
+
+      - name: Rust, at the release in rust-toolchain.toml
+        run: rustup toolchain install
+
+      - name: Bison
+        run: |
+          command -v bison || { sudo apt-get update -q && sudo apt-get install -y -q bison; }
+          bison --version | head -1
+
+      - name: The grammar test
+        working-directory: compiler
+        env:
+          RIVET_GRAMMAR_SHARD: ${{ matrix.shard }}/3
+        run: cargo test --test syntax -- --ignored
