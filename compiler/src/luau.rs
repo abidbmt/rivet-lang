@@ -12073,6 +12073,7 @@ impl Writer<'_> {
                         args.first().cloned().unwrap_or_else(|| "0".into())
                     ),
                     Play::Outage => format!("rivet_play.outage({})", args[0]),
+                    Play::Screen => format!("rivet_play.screen({})", args.join(", ")),
                     // Each action the key is bound to gets what that
                     // player's client would send for it. One the server
                     // hears nothing of goes to that client by its name.

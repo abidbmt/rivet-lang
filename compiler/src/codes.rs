@@ -385,6 +385,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* is a `number`, from -1 to 1*",
             "an action *",
             "no action has a touch button*",
+            "no player sees a button: *",
             "no action is bound to*",
             "no action the game reads*",
             "* is a name the `InputContext` has already*",

@@ -249,6 +249,34 @@ test("Roblox's parts are walls, but not those one sees through") {
     wall.Destroy()
 }
 
+test("in and out of a car that drives it goes dark, and is never seen between") {
+    var now = "foot"
+    var car = Vector3.zero
+
+    let views = Views(
+        rules: [
+            ("seat", |_| if now == "seat" { View(from: car, way: CFrame.identity, inside: true) } else { nil }),
+            ("behind", |_| if now == "behind" { View(from: car, way: CFrame.identity, back: 20) } else { nil }),
+            ("foot", |_| View(from: Vector3(-9, 0, 0), way: CFrame.identity)),
+        ],
+        free: |_, _| 1,
+    )
+
+    for (next, frames) in [("foot", 30), ("seat", 60), ("behind", 60), ("seat", 60)] {
+        now = next
+
+        for _ in 1..frames {
+            car += Vector3(0, 0, -40 / 60)
+            views.move(1 / 60)
+
+            -- Either beside the car, in it or behind it.
+            let at = views.shown!.Position
+            let near = [Vector3(-9, 0, 0), car, car + Vector3(0, 0, 20)].map(|place| (at - place).Magnitude)
+            expect(views.dark > 0.9 or math.min(near[1], near[2], near[3]) < 1.5)
+        }
+    }
+}
+
 test("a pillar between the camera and the player turns see-through, and solid again after") {
     let pillar = Part(Size: Vector3(4, 20, 4), Position: Vector3(600, 5, 6), Anchored: true, Parent: workspace)
     pillar.AddTag("Pillar")

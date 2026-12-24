@@ -62,6 +62,37 @@ test("the cost of a battle's step, on a real server", empty: true) {
     print("{told / 500} units told of in a step, {Unit.len()} left, {server >= 0}")
 }
 
+test("the slowest step of a battle for the middle, on a real server", empty: true) {
+    let server = workspace.DistributedGameTime
+
+    for side in Side.cases {
+        muster_side(side)
+    }
+
+    var slowest = 0.0
+    var slowest_at = 0
+
+    for step in 1..600 {
+        if step == 20 or step == 60 {
+            for side in Side.cases {
+                give(FIELD, units_of(side), .Walk(Vector3(256, 0, 256 + step)))
+            }
+        }
+
+        let start = os.clock()
+        see_and_fire()
+        walk()
+        let took = os.clock() - start
+
+        if took > slowest {
+            slowest = took
+            slowest_at = step
+        }
+    }
+
+    print("the slowest step: {at_most([slowest], 1)}, step {slowest_at}, {Unit.len()} left, {server >= 0}")
+}
+
 test("what 20,000 machines that stand still cost, on a real server") {
     let server = workspace.DistributedGameTime
     let idle = Factory()
