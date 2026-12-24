@@ -1,7 +1,7 @@
 //! `rivet fix` rewrites each form Rivet changed as Rivet writes it now, and
 //! once the game checks, each warning whose fix is sure: tests/fix/game
-//! holds every old form that has a fix and every such warning, across two
-//! files, and tests/fix/fixed what `rivet fix` makes of it, which checks
+//! holds every old form that has a fix, every such warning, and in
+//! habits.rivet what other languages write and Rivet writes in one way, and tests/fix/fixed what `rivet fix` makes of it, which checks
 //! with no error and no warning; game.out is what it prints.
 //! `RIVET_ACCEPT=1` writes fixed/ and game.out again.
 
@@ -17,7 +17,7 @@ fn copy(tag: &str) -> PathBuf {
     let base = std::env::temp_dir().join(format!("rivet-fix-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(base.join("game")).unwrap();
-    for name in ["main.rivet", "moves.rivet"] {
+    for name in ["habits.rivet", "main.rivet", "moves.rivet"] {
         std::fs::copy(here().join("game").join(name), base.join("game").join(name)).unwrap();
     }
     base
@@ -65,7 +65,7 @@ fn every_old_form_is_rewritten() {
     let (ok, out) = rivet(&base, &["fix", "game"]);
     assert!(ok, "{out}");
     expect(&here().join("game.out"), &out);
-    for name in ["main.rivet", "moves.rivet"] {
+    for name in ["habits.rivet", "main.rivet", "moves.rivet"] {
         expect(
             &here().join("fixed").join(name),
             &read(&base.join("game").join(name)),
@@ -89,6 +89,12 @@ fn every_old_form_is_rewritten() {
 #[test]
 fn one_file_of_a_game() {
     let base = copy("one");
+    // A file that can't be read is told before what is wrong in the rest.
+    std::fs::copy(
+        here().join("fixed/habits.rivet"),
+        base.join("game/habits.rivet"),
+    )
+    .unwrap();
     let (ok, out) = rivet(&base, &["fix", "game/main.rivet"]);
     assert!(!ok, "{out}");
     assert!(

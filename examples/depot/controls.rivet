@@ -101,7 +101,7 @@ client fn in_box(a: Vector2, b: Vector2) -> [int] {
     let ids: [int] = []
 
     for unit in mine() {
-        let point: Vector3 = camera.WorldToViewportPoint(drawn_at(unit) + Vector3(0, 2, 0))
+        let (point, _) = camera.WorldToViewportPoint(drawn_at(unit) + Vector3(0, 2, 0))
 
         if point.Z > 0 and point.X >= low.X and point.Y >= low.Y and point.X <= high.X and point.Y <= high.Y {
             ids.push(unit.id)

@@ -66,7 +66,7 @@ let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(),
 
 ## The two sides
 
-The client has a `screen`, and the server a `host`. Between them is one remote, `show`, which each game writes the same way:
+The client has a `screen`, and the server a `host`. Between them is one remote, `show`, which each game writes the same way. A `Packet` is all one player is told at once: each `Near` that changed, and what they hear.
 
 ```rivet
 client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
@@ -317,7 +317,7 @@ It refuses the rest of what would come out different the second time, and says w
 | `math.random()` | `Random(at.tick).NextNumber()` |
 | `runner.player?.Character` | `at.place(runner)`, or a value the server put in `kept` or `near` |
 | a sound, a remote, a new Part | `at.tell(...)`, and make it where the screen hears it |
-| `for (id, foe) in near.foes`, a map, where the first one counts | its keys in a list, sorted: a map comes in another order on each side |
+| `for (id, foe) in near.foes`, when it matters who comes first | its keys in a list, sorted: a map has another order on each side |
 | what only the server does: damage, a coin | the same line, under `if at.server` |
 
 The compiler can't look into a function value the step gets from elsewhere, such as one kept in a struct, nor into a Luau package. So in Studio and in `rivet test` each step on a player's machine also runs twice from the same start, and stops when the two come out different:
@@ -333,22 +333,17 @@ One slip neither finds: another thing's `near` read straight, where `at.seen(oth
 Without a delay, the server's answer is there before anyone sees a difference. So the test runs with one:
 
 ```rivet
--- A test can't press a `client input`: this stands for the key.
-client remote fn press_dash() {
-    screen.hands.dash.press()
-}
-
 test("a dash uses one up, and with none left there is no dash") {
     let ana = await join("Ana")
     await task.wait(2)
     let runner = runners.of(ana)[1]
 
-    press_dash(ana)
+    press(ana, .Q)
     await task.wait(1)
     expect(runner.near.left == 2)
 
     -- The server takes the rest while her press is on its way: she dashes, and goes back.
-    press_dash(ana)
+    press(ana, .Q)
     await task.wait(0.1)
     runner.near.left = 0
     await task.wait(1)

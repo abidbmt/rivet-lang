@@ -1,0 +1,104 @@
+use field.{LONG, WIDE}
+use numbers.{METRE}
+use people.{Evening, Mark, Order, Report, Sign, Trooper, Verb, Word}
+
+-- Who tells whom what. An order goes from the officer to one squad's leader, a report from a leader to the officer, and
+-- a mark to nobody. Whoever is told gets a copy, so that a paper never changes by another's hand.
+
+let POINTS = 60     -- of one way
+let REPORTS = 24
+let MARKS = 40
+
+fn inside(at: Vector3) -> bool {
+    math.abs(at.X) <= LONG and math.abs(at.Z) <= WIDE
+}
+
+-- Without points nearer to each other than a few metres.
+fn trimmed(way: [Vector3]) -> [Vector3] {
+    let out: [Vector3] = []
+
+    for (i, point) in way.enumerate() {
+        let at = Vector3(point.X, 0, point.Z)
+
+        if i == way.len() or out.len() == 0 or (at - out[out.len()]).Magnitude > 5 * METRE {
+            out.push(at)
+        }
+    }
+
+    out
+}
+
+-- The officer sends an order. Gives whether it went out.
+pub fn send(evening: Evening, from: Trooper, squad: int, verb: Verb, way: [Vector3], by: int) -> bool {
+    if from.role != .Officer or way.len() == 0 or way.len() > POINTS or way.find(|at| not inside(at)) != nil {
+        return false
+    }
+
+    let leader = evening.leader(squad) ?? return false
+    let order = Order(id: evening.new_id(), squad: squad, verb: verb, way: trimmed(way), by: by)
+
+    for man in [from, leader] {
+        let copy = order.copy()
+        copy.way = order.way.copy()
+        man.paper.orders.retain(|old| old.squad != squad)
+        man.paper.orders.push(copy)
+        evening.wrote(man)
+    }
+
+    true
+}
+
+-- The leader says that they understood.
+pub fn understood(evening: Evening, leader: Trooper) -> bool {
+    let order = leader.paper.orders.find(|order| not order.heard) ?? return false
+    order.heard = true
+    evening.wrote(leader)
+    let officer = evening.officer() ?? return true
+
+    if let theirs = officer.paper.orders.find(|other| other.id == order.id) {
+        theirs.heard = true
+        evening.wrote(officer)
+    }
+
+    true
+}
+
+pub fn report(evening: Evening, from: Trooper, word: Word, at: Vector3) -> bool {
+    let officer = evening.officer() ?? return false
+
+    if not from.leads() or not inside(at) {
+        return false
+    }
+
+    let reports = officer.paper.reports
+
+    -- A squad is in one place at a time.
+    if word == .Here {
+        reports.retain(|old| old.squad != from.squad or old.word != .Here)
+    }
+
+    reports.push(Report(squad: from.squad, word: word, at: at, clock: math.floor(evening.clock)))
+
+    if reports.len() > REPORTS {
+        let _ = reports.remove(1)
+    }
+
+    evening.wrote(officer)
+    true
+}
+
+pub fn mark(evening: Evening, man: Trooper, sign: Sign, at: Vector3) -> bool {
+    if not inside(at) or man.paper.marks.len() >= MARKS {
+        return false
+    }
+
+    man.paper.marks.push(Mark(at: at, sign: sign))
+    evening.wrote(man)
+    true
+}
+
+-- Takes the mark at a point off somebody's own map.
+pub fn rub_out(evening: Evening, man: Trooper, at: Vector3) {
+    man.paper.marks.retain(|mark| (mark.at - at).Magnitude > 12 * METRE)
+    evening.wrote(man)
+}

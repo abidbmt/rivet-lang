@@ -154,7 +154,7 @@ pub fn ways_of(field: Field) -> Ways {
             for i in 1..count {
                 let place = along * (long * ((i - 0.5) / count - 0.5)) + side * (math.abs(side.Dot(half)) + 0.42 * METRE)
                 let at = box.at + box.outward(place)
-                add(Vector3(at.X, box.bottom(), at.Z), box.outward(-side), 1.2)
+                add(Vector3(at.X, box.bottom, at.Z), box.outward(-side), 1.2)
             }
         }
     }

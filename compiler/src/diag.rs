@@ -128,12 +128,22 @@ impl Diagnostic {
         self
     }
 
+    /// This, with every place it names moved by `to`.
+    pub fn moved(mut self, to: impl Fn(Span) -> Span + Copy) -> Diagnostic {
+        self.span = to(self.span);
+        for f in &mut self.fixes {
+            *f = crate::editor::fixes::moved(f, to);
+        }
+        self
+    }
+
     /// The fixes the editor offers, the first the one `help` names.
     pub fn fixes(&self) -> &[Fix] {
         &self.fixes
     }
 
-    /// An error for a form Rivet changed, with the fix that writes the form
+    /// An error for a form Rivet changed, or one another language writes and
+    /// Rivet writes in just one way (`!ready`), with the fix that writes the form
     /// that replaced it: the editor offers it first, and `rivet fix` makes
     /// it in every file of a game.
     pub fn old_form(mut self, fix: Fix) -> Diagnostic {

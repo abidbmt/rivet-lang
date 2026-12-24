@@ -1,0 +1,403 @@
+use arena.{screen}
+use evening.{Mine, began, choose, draw_mark, heard_it, order, rub, tell_officer}
+use field.{LONG, WIDE}
+use keys.{Keys, reading}
+use numbers.{METRE, numbers}
+use people.{Mark, Order, Report, Role, Sign, Verb, Word, squad_name}
+use valley.{Place, my_field, words_for}
+
+-- The map in a player's hands. It holds what their character knows: the officer draws orders on it, a leader finds his
+-- own order there, and whatever anybody else marks on theirs stays with them.
+
+-- What the mouse does on the map.
+enum Tool {
+    Look
+    Draw
+    Put(sign: Sign)
+    Rub
+    Say(word: Word)
+}
+
+client let INK = Color3.fromRGB(38, 42, 46)
+client let PAPER = Color3.fromRGB(222, 215, 198)
+client let RED = Color3.fromRGB(176, 40, 32)
+client let BLUE = Color3.fromRGB(32, 78, 160)
+
+client var tool = Tool.Look
+client var squad = 1
+client var verb = Verb.Go
+client var minutes = 15
+
+client fn putting(which: Sign) -> bool {
+    match tool {
+        Put(sign) => sign == which
+        _ => false
+    }
+}
+
+client fn saying(which: Word) -> bool {
+    match tool {
+        Say(word) => word == which
+        _ => false
+    }
+}
+
+-- The way being drawn, in studs.
+client var way: [Vector3] = []
+client var drawing = false
+client var here = ""
+
+client fn at(point: Vector3) -> UDim2 {
+    UDim2.fromScale((point.X + LONG) / (LONG * 2), (point.Z + WIDE) / (WIDE * 2))
+}
+
+-- What the clock on the wall says, `seconds` into the evening.
+pub client fn o_clock(seconds: number) -> string {
+    let all = math.floor(seconds / 60)
+    let hour = numbers.evening.begins + all // 60
+    let minute = all % 60
+    "{hour}:{if minute < 10 { "0" } else { "" }}{minute}"
+}
+
+client fn stroke(from: Vector3, to: Vector3, color: Color3, thick: int) -> Frame {
+    let off = to - from
+
+    Frame(
+        Name: "Stroke",
+        AnchorPoint: Vector2(0.5, 0.5),
+        Position: at((from + to) / 2),
+        Size: UDim2(off.Magnitude / (LONG * 2), thick, 0, thick),
+        Rotation: math.deg(math.atan2(off.Z, off.X)),
+        BackgroundColor3: color,
+        BorderSizePixel: 0,
+        ZIndex: 3,
+    )
+}
+
+client fn words(text: string, point: Vector3, color: Color3, size: int, above: number = 0) -> TextLabel {
+    TextLabel(
+        Text: text,
+        AnchorPoint: Vector2(0.5, 0.5),
+        Position: at(point) - UDim2(0, 0, 0, above),
+        Size: UDim2(0, 220, 0, size + 4),
+        BackgroundTransparency: 1,
+        TextColor3: color,
+        TextSize: size,
+        Font: .BuilderSansBold,
+        ZIndex: 4,
+    )
+}
+
+-- A way with its points, and what it asks at its end.
+client fn drawn_way(points: [Vector3], text: string, color: Color3) -> Frame {
+    Frame(Name: "Way", Size: UDim2.fromScale(1, 1), BackgroundTransparency: 1, ZIndex: 3) {
+        for i in 2..points.len() {
+            stroke(points[i - 1], points[i], color, 3)
+        }
+
+        if points.len() > 0 {
+            Frame(
+                Name: "End",
+                AnchorPoint: Vector2(0.5, 0.5),
+                Position: at(points[points.len()]),
+                Size: UDim2(0, 12, 0, 12),
+                Rotation: 45,
+                BackgroundColor3: color,
+                BorderSizePixel: 0,
+                ZIndex: 3,
+            )
+
+            words(text, points[points.len()], color, 17, above: 18)
+        }
+    }
+}
+
+client fn asks(order: Order) -> string {
+    let what = match order.verb {
+        Go => "{squad_name(order.squad)}: there by"
+        Hold => "{squad_name(order.squad)}: hold until"
+    }
+
+    "{what} {o_clock(order.by)}{if order.heard { "" } else { " ?" }}"
+}
+
+client fn mark_of(mark: Mark) -> TextLabel {
+    match mark.sign {
+        Enemy => words("✕ enemy", mark.at, RED, 16)
+        Meet => words("○ meet", mark.at, BLUE, 16)
+        Danger => words("! danger", mark.at, RED, 16)
+    }
+}
+
+client fn told(report: Report) -> TextLabel {
+    words(
+        "{squad_name(report.squad)} {o_clock(report.clock)}: {report.word.text()}",
+        report.at,
+        if report.word == .Here or report.word == .Taken { BLUE } else { RED },
+        14,
+    )
+}
+
+client fn button(text: string, picked: bool, wide: int = 96) -> TextButton {
+    TextButton(
+        Text: text,
+        Size: UDim2(0, wide, 1, 0),
+        BackgroundColor3: if picked { INK } else { PAPER },
+        TextColor3: if picked { PAPER } else { INK },
+        TextSize: 17,
+        Font: .BuilderSansBold,
+        AutoButtonColor: true,
+    ) {
+        UICorner(CornerRadius: UDim(0, 4))
+    }
+}
+
+client fn row(y: int) -> Frame {
+    Frame(Size: UDim2(1, 0, 0, 32), Position: UDim2(0, 0, 1, y), BackgroundTransparency: 1) {
+        UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6), SortOrder: .LayoutOrder, HorizontalAlignment: .Center)
+    }
+}
+
+-- The ground: every wall and house that shows at this size, the road, the stream and the woods.
+client fn ground() -> Frame {
+    Frame(Name: "Ground", Size: UDim2.fromScale(1, 1), BackgroundTransparency: 1) {
+        for flat in my_field.flats {
+            Frame(
+                AnchorPoint: Vector2(0.5, 0.5),
+                Position: at(flat.at),
+                Size: UDim2.fromScale(flat.size.X / (LONG * 2), flat.size.Z / (WIDE * 2)),
+                Rotation: -math.deg(flat.turn),
+                BackgroundColor3: if flat.stuff == .Road { Color3.fromRGB(196, 182, 150) } else { Color3.fromRGB(142, 168, 186) },
+                BorderSizePixel: 0,
+            )
+        }
+
+        for box in my_field.boxes {
+            if math.max(box.size.X, box.size.Z) > 3 * METRE {
+                Frame(
+                    AnchorPoint: Vector2(0.5, 0.5),
+                    Position: at(box.at),
+                    Size: UDim2.fromScale(math.max(box.size.X / (LONG * 2), 0.0009), math.max(box.size.Z / (WIDE * 2), 0.0022)),
+                    Rotation: -math.deg(box.turn),
+                    BackgroundColor3: if box.stuff == .Leaves { Color3.fromRGB(140, 158, 122) } else { Color3.fromRGB(104, 98, 90) },
+                    BorderSizePixel: 0,
+                )
+            }
+        }
+
+        for place in Place.cases {
+            words(string.upper(string.sub(place.word(), 5)), place.at() - Vector3(0, 0, place.round() + 14 * METRE), INK, 18)
+        }
+    }
+}
+
+------------------------------------------------------------------------
+-- The mouse on it
+------------------------------------------------------------------------
+
+client var sheet: Frame? = nil
+
+client fn point_of(input: InputObject) -> Vector3? {
+    let sheet = sheet ?? return nil
+    let x = (input.Position.X - sheet.AbsolutePosition.X) / sheet.AbsoluteSize.X
+    let y = (input.Position.Y - sheet.AbsolutePosition.Y) / sheet.AbsoluteSize.Y
+
+    if x < 0 or x > 1 or y < 0 or y > 1 {
+        return nil
+    }
+
+    Vector3((x * 2 - 1) * LONG, 0, (y * 2 - 1) * WIDE)
+}
+
+client fn press(point: Vector3) {
+    match tool {
+        Look => {}
+        Draw => {
+            way = [point]
+            drawing = true
+        }
+        Put(sign) => draw_mark(sign, point)
+        Rub => rub(point)
+        Say(word) => {
+            tell_officer(word, point)
+            tool = .Look
+        }
+    }
+}
+
+client fn drag(point: Vector3) {
+    if drawing and way.len() < 60 and (point - way[way.len()]).Magnitude > 14 * METRE {
+        way.push(point)
+    }
+}
+
+client fn send_it() {
+    if way.len() > 0 {
+        order(squad, verb, way, minutes)
+        way = []
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "Map", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 5, Enabled: reading, Parent: gui) {
+        let board = Frame(
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromScale(0.5, 0.47),
+            Size: UDim2.fromScale(0.94, 0.94),
+            BackgroundColor3: PAPER,
+            ClipsDescendants: false,
+        ) {
+            UIAspectRatioConstraint(AspectRatio: LONG / WIDE)
+            UIStroke(Color: INK, Thickness: 2)
+            ground()
+
+            for order in Mine.mine.paper.orders {
+                drawn_way(order.way, asks(order), if order.verb == .Go { BLUE } else { RED })
+            }
+
+            for mark in Mine.mine.paper.marks {
+                mark_of(mark)
+            }
+
+            for report in Mine.mine.paper.reports {
+                told(report)
+            }
+
+            drawn_way(way, "{squad_name(squad)}: {if verb == .Go { "there" } else { "hold" }}", INK)
+
+            TextLabel(
+                Name: "Whose",
+                Text: "{Mine.mine.paper.name}, {Mine.mine.paper.role.word()}, {squad_name(Mine.mine.paper.squad)}. It is {o_clock(Moment.now() - began)}. By what you see, you stand at {here}.",
+                Position: UDim2(0, 0, 0, -30),
+                Size: UDim2(1, 0, 0, 26),
+                BackgroundTransparency: 1,
+                TextColor3: PAPER,
+                TextStrokeTransparency: 0.4,
+                TextXAlignment: .Left,
+                TextSize: 19,
+                Font: .BuilderSansBold,
+            )
+
+            row(8) {
+                for (sign, text) in [(Sign.Enemy, "Mark enemy"), (Sign.Meet, "Mark meeting"), (Sign.Danger, "Mark danger")] {
+                    let pick = button(text, putting(sign), wide: 120)
+
+                    on pick.Activated {
+                        tool = .Put(sign)
+                    }
+                }
+
+                let clean = button("Rub out", tool == .Rub)
+
+                on clean.Activated {
+                    tool = .Rub
+                }
+
+                for role in Role.cases {
+                    let pick = button("Be {role.word()}", Mine.mine.paper.role == role, wide: 140)
+
+                    on pick.Activated {
+                        choose(role)
+                    }
+                }
+            }
+
+            if Mine.mine.paper.role == .Officer {
+                row(46) {
+                    for number in 1..4 {
+                        let pick = button(squad_name(number), squad == number, wide: 76)
+
+                        on pick.Activated {
+                            squad = number
+                            tool = .Draw
+                        }
+                    }
+
+                    let go = button("Go there", verb == .Go)
+
+                    on go.Activated {
+                        verb = .Go
+                        tool = .Draw
+                    }
+
+                    let hold = button("Hold this", verb == .Hold)
+
+                    on hold.Activated {
+                        verb = .Hold
+                        tool = .Draw
+                    }
+
+                    for time in [5, 10, 15, 30] {
+                        let pick = button("{time} min", minutes == time, wide: 70)
+
+                        on pick.Activated {
+                            minutes = time
+                        }
+                    }
+
+                    let out = button("Send", way.len() > 0)
+
+                    on out.Activated {
+                        send_it()
+                    }
+                }
+            }
+
+            if Mine.mine.paper.role == .Leader {
+                row(46) {
+                    let yes = button("Understood", Mine.mine.paper.orders.find(|order| not order.heard) != nil, wide: 110)
+
+                    on yes.Activated {
+                        heard_it()
+                    }
+
+                    for word in Word.cases {
+                        let pick = button("Radio: {word.text()}", saying(word), wide: 210)
+
+                        on pick.Activated {
+                            tool = .Say(word)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    sheet = board
+
+    on board.InputBegan |input| {
+        if input.UserInputType == .MouseButton1 or input.UserInputType == .Touch {
+            press(point_of(input) ?? return)
+        }
+    }
+
+    on board.InputChanged |input| {
+        drag(point_of(input) ?? return)
+    }
+
+    on board.InputEnded |input| {
+        if input.UserInputType == .MouseButton1 or input.UserInputType == .Touch {
+            drawing = false
+        }
+    }
+
+    on Keys.map.Pressed {
+        reading = not reading
+        tool = if Mine.mine.paper.role == .Officer { .Draw } else { .Look }
+        way = []
+    }
+}
+
+-- In each frame: whose the mouse is, and where the player stands by what they see.
+pub client fn draw_map() {
+    UserInputService.MouseBehavior = if reading { .Default } else { .LockCenter }
+    UserInputService.MouseIconEnabled = reading
+
+    if reading {
+        if let me = screen.own() {
+            here = words_for(me.near.at)
+        }
+    }
+}

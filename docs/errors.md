@@ -65,6 +65,54 @@ main.rivet:1:8: error[syntax]: this `(` is never closed
 
 A bracket left open, a word Rivet doesn't have, a string with no closing quote. The mark points at where reading stopped making sense, which may be a little before the real slip. `rivet fmt` and the editor's colours show where the text stops reading as you meant.
 
+The rest of the file is still checked, so one line that can't be read doesn't hide the mistakes in the others. What may only follow from that line isn't told.
+
+### what Luau or another language writes
+
+```rivet,fails
+let names = ["Ana", "Bo"]
+
+fn greet(asleep: bool) {
+    for i, name in names {
+        print("{i}. {name}")
+    }
+
+    if !asleep {
+        print("Good morning")
+    }
+}
+```
+
+```text
+main.rivet:4:9: error[syntax]: two names in a `for` go in `( )` in Rivet
+  4 |     for i, name in names {
+    |         ^^^^^^^
+   help: a list's items with their places: `for (i, name) in names.enumerate() {`; a map's keys and values: `for (i, name) in names {`
+main.rivet:8:8: error[syntax]: `!` before a value is `not` in Rivet
+  8 |     if !asleep {
+    |        ^
+   help: write `not asleep`
+```
+
+`!`, `&&`, `||`, `~=`, `#list`, `elseif`, `function`, `then` and `end`, `part:Destroy()`, `'text'` and a table's `{ }` each name what Rivet writes. Where there is only one way to write it, `rivet fix` does.
+
+### a word of Rivet's own as a name
+
+```rivet,fails
+struct Lamp {
+    on: bool = false
+}
+```
+
+```text
+main.rivet:2:5: error[syntax]: `on` is a word of Rivet's own, so nothing else can be named it
+  2 |     on: bool = false
+    |     ^^
+   help: choose another name, such as `is_on`
+```
+
+`on` starts a handler, so a field, a `let` or a function needs another name. The same goes for `type`, `match`, `in`, `use` and the rest of [Rivet's words](reference/README.md).
+
 ## `no-name`: a name that isn't there
 
 ```rivet,fails
@@ -902,7 +950,7 @@ main.rivet:1:18: error[remote]: a server remote's first value is the player who 
    help: `server remote fn buy(player: Player, ...)`
 ```
 
-Roblox says which player called, so the server always knows, and a client can't claim to be another player. A client calls `buy("sword")`, and the server's function takes `(player: Player, item: string)`. The same code covers what a remote can send: values a client can't fake into something else, and `@limit` on how often it may be called ([remotes](guides/remotes.md)). A remote gives back an Instance alone, `-> Part`, which its `await` waits for, and not in a list or a struct, where nothing would ([an Instance the player may not have yet](guides/remotes.md#an-instance-the-player-may-not-have-yet)).
+Roblox says which player called, so the server always knows, and a client can't claim to be another player. A client calls `buy("sword")`, and the server's function takes `(player: Player, item: string)`. The same code covers what a remote can send: values a client can't fake into something else, and `@limit` on how often it may be called ([remotes](guides/remotes.md)). A remote can give back an Instance by itself, `-> Part`: its `await` waits until the client has it. Inside a list or a struct nothing would wait for it, so that is an error ([an Instance the player may not have yet](guides/remotes.md#an-instance-the-player-may-not-have-yet)).
 
 ## `synced`: a synced var changed where it can't be
 

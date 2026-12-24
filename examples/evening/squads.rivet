@@ -1,0 +1,147 @@
+use numbers.{METRE}
+use orders.{report, understood}
+use people.{Evening, Order, SPACING, Squad, Task, Trooper}
+use valley.{Place}
+use ways.{Spot, Ways}
+
+-- What a squad of programs does. Its leader reads nothing but his own paper, and the others go by what the leader does:
+-- behind him on the way, and round him where he stops. So they follow a player who leads them too.
+
+let THERE = 6 * METRE
+let SPREAD = 26         -- metres about a goal in which they take cover
+
+pub fn squads_think(evening: Evening, ways: Ways) {
+    for squad in evening.squads {
+        let leader = evening.leader(squad.number) ?? continue
+
+        if leader.player == nil {
+            lead(evening, squad, leader, ways)
+        }
+
+        follow(evening, squad, leader, ways)
+    }
+}
+
+-- The way from where he stands to the order's end, one point after the other.
+fn lead(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
+    let order = leader.paper.orders.find(|order| order.squad == squad.number) ?? return
+
+    if order.id != squad.order {
+        let _ = understood(evening, leader)
+        squad.order = order.id
+        squad.leg = nearest_leg(order, leader.at)
+        squad.there = false
+    }
+
+    if squad.there {
+        return
+    }
+
+    let next = order.way[squad.leg]
+
+    if (next - leader.at).Magnitude > THERE {
+        leader.task = .Go(next, false)
+        return
+    }
+
+    if squad.leg < order.way.len() {
+        squad.leg += 1
+        leader.task = .Go(order.way[squad.leg], false)
+        return
+    }
+
+    squad.there = true
+    let _ = report(evening, leader, .Here, leader.at)
+    leader.task = posts(ways, order.goal(), Vector3.xAxis, 1)[1]
+}
+
+-- The first point of the way that isn't behind him.
+fn nearest_leg(order: Order, at: Vector3) -> int {
+    var best = 1
+    var least = math.huge
+
+    for (i, point) in order.way.enumerate() {
+        let far = (point - at).Magnitude
+
+        if far < least {
+            best = i
+            least = far
+        }
+    }
+
+    best
+}
+
+fn follow(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
+    let trail = squad.trail
+
+    if trail.len() == 0 or (leader.at - trail[trail.len()]).Magnitude > 2 * METRE {
+        trail.push(leader.at)
+        squad.stands = evening.clock
+
+        if trail.len() > 60 {
+            let _ = trail.remove(1)
+        }
+    }
+
+    let others = evening.of_squad(squad.number).filter(|man| man.id != leader.id and man.player == nil)
+
+    if evening.clock - squad.stands > 4 and squad.stands > 0 and (leader.at - Place.Camp.at()).Magnitude > Place.Camp.round() {
+        -- He stopped: round him, each behind something.
+        if others.find(|man| not posted(man)) != nil {
+            let spots = posts(ways, leader.at, Vector3.xAxis, others.len(), taken: [leader.at])
+
+            for (i, man) in others.enumerate() {
+                man.task = spots[i]
+            }
+        }
+
+        return
+    }
+
+    if trail.len() < 2 {
+        return
+    }
+
+    for (i, man) in others.enumerate() {
+        -- One behind the other, now left and now right of his steps.
+        let behind = trail[math.max(trail.len() - math.floor(i * SPACING / (2 * METRE)), 1)]
+        let before = trail[math.max(trail.len() - math.floor(i * SPACING / (2 * METRE)) - 1, 1)]
+        let way = behind - before
+        let side = if way.Magnitude > 0.1 { way.Unit.Cross(Vector3.yAxis) * (if i % 2 == 0 { 1.6 } else { -1.6 }) * METRE } else { Vector3.zero }
+        let to = if ways.field.blocked(behind + side, METRE / 2, 1, 5) { behind } else { behind + side }
+        let far = (to - man.at).Magnitude
+        man.task = if far < 1.5 * METRE { .Rest } else { .Go(to, far > 14 * METRE) }
+    }
+}
+
+fn posted(man: Trooper) -> bool {
+    match man.task {
+        Post(_, _) => true
+        _ => false
+    }
+}
+
+-- So many posts about a point, behind something against whoever comes from `ahead`, no two within three metres.
+pub fn posts(ways: Ways, at: Vector3, ahead: Vector3, count: int, taken: [Vector3] = []) -> [Task] {
+    let spots = ways.covers(at, SPREAD).filter(|spot| (spot.cover ?? Vector3.zero).Dot(ahead) > 0.5)
+    let near = |spot: Spot| (spot.at - at).Magnitude - (spot.at - at).Dot(ahead) * 0.4
+    spots.sort(|a, b| near(a) < near(b))
+    let found: [Vector3] = []
+
+    for spot in spots {
+        let near_it = |other: Vector3| (other - spot.at).Magnitude < 3 * METRE
+
+        if found.len() < count and found.find(near_it) == nil and taken.find(near_it) == nil {
+            found.push(spot.at)
+        }
+    }
+
+    -- What is left lies in a ring in the open.
+    for i in found.len() + 1..count {
+        let turn = CFrame.Angles(0, i * 2.4, 0) * Vector3(0, 0, (4 + i) * METRE)
+        found.push(ways.spots[ways.nearest(at + turn)].at)
+    }
+
+    found.map(|spot| Task.Post(spot, ahead))
+}
