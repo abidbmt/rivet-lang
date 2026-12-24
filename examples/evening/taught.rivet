@@ -55,6 +55,10 @@ pub player struct Led {
     far: bool = false
 }
 
+fn in_camp(at: Vector3) -> bool {
+    (at - Place.Camp.at()).Magnitude < Place.Camp.round()
+}
+
 every(1) {
     for man in evening.men {
         let led = Led.of(man.player ?? continue) ?? continue
@@ -86,10 +90,6 @@ client fn free() -> Soldier? {
     if busy or reading or played != nil or not on_foot { nil } else { me }
 }
 
-fn in_camp(at: Vector3) -> bool {
-    (at - Place.Camp.at()).Magnitude < Place.Camp.round()
-}
-
 client fn in_danger(me: Soldier) -> bool {
     let camera = workspace.CurrentCamera ?? return true
 
@@ -108,6 +108,19 @@ client fn to_leader() -> Vector3? {
     let me = screen.own() ?? return nil
     let leader = screen.at.thing(Led.mine.by) ?? return nil
     if Led.mine.goes { leader.near.body.at - me.near.body.at } else { nil }
+}
+
+-- Whether they fell behind: whoever only stands by as their leader sets out hasn't followed yet.
+client var behind = false
+
+client fn follows() -> bool {
+    let off = to_leader() ?? return false
+
+    if off.Magnitude > WITH * METRE {
+        behind = true
+    }
+
+    behind and off.Magnitude < WITH * METRE
 }
 
 -- From the player's feet to the truck, while it waits in the camp.
@@ -167,7 +180,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
                 not Led.mine.far and off.Magnitude > WITH * METRE and not in_danger(me)
             },
 
-            done: || (to_leader()?.Magnitude ?? math.huge) < WITH * METRE,
+            done: follows,
         )
         Breath => Ask(
             text: Taught.Breath,
