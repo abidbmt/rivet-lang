@@ -33,6 +33,9 @@
 //!
 //! Every level must print the same: hard limit 1 in plan.md.
 //!
+//! The cases run on every core. The tests in `LONG` run only with
+//! RIVET_LONG=1, as main's checks do.
+//!
 //! Run with `cargo test` in compiler/. Luau comes from $RIVET_LUAU, else from
 //! the build `tools/build-luau.sh` leaves in ~/.cache/rivet-luau. To write the
 //! expected files from what the compiler does now, run with RIVET_ACCEPT=1 and
@@ -41,6 +44,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rivet::luau::limits;
 use rivet::optimize::Level;
@@ -141,6 +146,102 @@ fn analyzed(dir: &Path) -> String {
     said
 }
 
+/// Runs `each` on every case, on every core. `each` says whether the case
+/// had something to run, and adds what went wrong; those that had are
+/// counted, and what went wrong comes in the cases' order.
+fn on_all(
+    cases: &[PathBuf],
+    each: impl Fn(&Path, &mut Vec<String>) -> bool + Sync,
+) -> (usize, Vec<String>) {
+    let next = AtomicUsize::new(0);
+    let ran = AtomicUsize::new(0);
+    let wrong = Mutex::new(Vec::new());
+    std::thread::scope(|s| {
+        for _ in 0..std::thread::available_parallelism().map_or(1, |n| n.get()) {
+            s.spawn(|| {
+                while let Some((i, path)) = {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    cases.get(i).map(|p| (i, p))
+                } {
+                    let mut failures = Vec::new();
+                    if each(path, &mut failures) {
+                        ran.fetch_add(1, Ordering::Relaxed);
+                    }
+                    wrong.lock().unwrap().push((i, failures));
+                }
+            });
+        }
+    });
+    let mut wrong = wrong.into_inner().unwrap();
+    wrong.sort_by_key(|(i, _)| *i);
+    (
+        ran.into_inner(),
+        wrong.into_iter().flat_map(|(_, f)| f).collect(),
+    )
+}
+
+/// A case or a game: `main.rivet` is a project, it and the files it uses.
+fn loaded(path: &Path) -> Result<SourceFile, String> {
+    let name = path.file_name().unwrap().to_string_lossy().into_owned();
+    if name == "main.rivet" {
+        return Ok(rivet::project::load(path.parent().unwrap())?);
+    }
+    Ok(SourceFile::alone(
+        name,
+        std::fs::read_to_string(path).unwrap(),
+    ))
+}
+
+/// The tests that run for half a minute or more, which only main runs, with
+/// RIVET_LONG=1: each game's folder, the file, and the test's name.
+const LONG: [(&str, &str, &str); 3] = [
+    (
+        "salient",
+        "played.rivet",
+        "a full server of 200 fights over every point",
+    ),
+    (
+        "salient",
+        "played.rivet",
+        "a leader drives supply out, builds a base, and the army spawns there",
+    ),
+    (
+        "frontier",
+        "scale.rivet",
+        "each player is sent what they see of 1,600 units at war, by Rivet and by hand",
+    ),
+];
+
+/// `loaded`, without the long tests: their lines are left empty, so every
+/// other line keeps its number.
+fn loaded_for_tests(path: &Path) -> SourceFile {
+    let dir = path.parent().unwrap();
+    let mut given: std::collections::HashMap<String, String> = Default::default();
+    if path.ends_with("main.rivet") && std::env::var_os("RIVET_LONG").is_none() {
+        for (game, file, test) in LONG {
+            if dir != repo().join("examples").join(game) {
+                continue;
+            }
+            let text = given
+                .remove(file)
+                .unwrap_or_else(|| std::fs::read_to_string(dir.join(file)).unwrap());
+            let start = text
+                .find(&format!("\ntest(\"{test}\") {{\n"))
+                .unwrap_or_else(|| panic!("{game}/{file} has no test \"{test}\""));
+            let end = start + text[start..].find("\n}\n").unwrap() + 2;
+            let lines = "\n".repeat(text[start..end].matches('\n').count());
+            given.insert(
+                file.to_string(),
+                format!("{}{lines}{}", &text[..start], &text[end..]),
+            );
+        }
+    }
+    if given.is_empty() {
+        return loaded(path).unwrap();
+    }
+    rivet::project::load_with(dir, &given).unwrap_or_else(|e| panic!("{}", e.render()))
+}
+
 /// What one file did at one level.
 struct Outcome {
     /// What it printed, or `None` for a program that runs only on Roblox,
@@ -159,13 +260,7 @@ struct Outcome {
 /// Compiles and runs one file at one level, or gives its errors. A program
 /// that uses Roblox is not run, but its Luau must compile in Luau's compiler.
 fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String> {
-    let name = path.file_name().unwrap().to_string_lossy().into_owned();
-    // `main.rivet` is a project: it and the files it uses.
-    let file = if name == "main.rivet" {
-        rivet::project::load(path.parent().unwrap())?
-    } else {
-        SourceFile::alone(name, std::fs::read_to_string(path).unwrap())
-    };
+    let file = loaded(path)?;
     let sides =
         rivet::compile_sides(&file, level).map_err(|d| rivet::diag::render_all(&d, &file))?;
     let warnings = rivet::diag::render_all(&sides.warnings, &file);
@@ -430,10 +525,9 @@ fn cases_print_what_they_should_at_every_level() {
     let scratch = std::env::temp_dir().join(format!("rivet-cases-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).unwrap();
     let runtime = Runtime::read();
-    let mut failures = Vec::new();
     let all = cases();
     assert!(!all.is_empty());
-    for path in &all {
+    let (_, mut failures) = on_all(&all, |path, failures| {
         let err_file = path.with_extension("err");
         let results: Vec<_> = Level::ALL
             .iter()
@@ -445,7 +539,7 @@ fn cases_print_what_they_should_at_every_level() {
                     Err(errors) => expect(
                         &err_file,
                         errors,
-                        &mut failures,
+                        failures,
                         &format!("errors at {}", level.name()),
                     ),
                     Ok(_) => failures.push(format!(
@@ -455,7 +549,7 @@ fn cases_print_what_they_should_at_every_level() {
                     )),
                 }
             }
-            continue;
+            return true;
         }
         let mut first: Option<String> = None;
         for (level, r) in &results {
@@ -485,7 +579,7 @@ fn cases_print_what_they_should_at_every_level() {
                             if warnings.is_empty() && std::env::var_os("RIVET_ACCEPT").is_some() {
                                 std::fs::remove_file(&warn_file).unwrap();
                             } else {
-                                expect(&warn_file, warnings, &mut failures, "warnings");
+                                expect(&warn_file, warnings, failures, "warnings");
                             }
                         }
                     }
@@ -495,7 +589,7 @@ fn cases_print_what_they_should_at_every_level() {
                             [("luau", Some(luau)), ("client.luau", client.as_ref())]
                         {
                             let luau = luau.map(String::as_str);
-                            expect_own_part(path, ending, luau, runs, &runtime, &mut failures);
+                            expect_own_part(path, ending, luau, runs, &runtime, failures);
                         }
                     }
                     let Some(printed) = printed else {
@@ -510,7 +604,7 @@ fn cases_print_what_they_should_at_every_level() {
                     expect(
                         &path.with_extension("out"),
                         printed,
-                        &mut failures,
+                        failures,
                         &format!("output at {}", level.name()),
                     );
                     match &first {
@@ -525,7 +619,8 @@ fn cases_print_what_they_should_at_every_level() {
                 }
             }
         }
-    }
+        true
+    });
     let said = analyzed(&scratch);
     if !said.is_empty() {
         failures.push(format!(
@@ -544,18 +639,11 @@ fn cases_print_what_they_should_at_every_level() {
 
 #[test]
 fn tests_written_in_rivet_report_the_same_at_every_level() {
-    let mut failures = Vec::new();
-    let mut ran = 0;
-    for path in cases() {
+    let (ran, failures) = on_all(&cases(), |path, failures| {
         if path.with_extension("err").exists() {
-            continue;
+            return false;
         }
-        let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        let file = if name == "main.rivet" {
-            rivet::project::load(path.parent().unwrap()).unwrap()
-        } else {
-            SourceFile::alone(name, std::fs::read_to_string(&path).unwrap())
-        };
+        let file = loaded_for_tests(path);
         let mut first: Option<String> = None;
         for &level in &Level::ALL {
             let mut plan = match rivet::plan_tests(&file, level, false) {
@@ -571,7 +659,6 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                     break;
                 }
             };
-            ran += 1;
             if path.ends_with("main.rivet") {
                 plan.keep(path.parent().unwrap()).unwrap();
             }
@@ -579,9 +666,9 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
             // task's Luau must compile for a real one.
             if let Some((module, _)) = &plan.roblox {
                 let script = std::env::temp_dir().join(format!(
-                    "rivet-roblox-tests-{}-{}.luau",
+                    "rivet-roblox-tests-{}-{:?}.luau",
                     std::process::id(),
-                    ran
+                    std::thread::current().id()
                 ));
                 std::fs::write(&script, rivet::tests::task_script(module, 0, true)).unwrap();
                 let check = Command::new(luau_compile())
@@ -621,7 +708,7 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 expect(
                     &path.with_extension("tests"),
                     &report,
-                    &mut failures,
+                    failures,
                     &format!("test report at {}", level.name()),
                 );
             }
@@ -635,7 +722,8 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 _ => {}
             }
         }
-    }
+        first.is_some()
+    });
     assert!(ran > 0, "no case has tests");
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
@@ -644,27 +732,20 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
 /// `x.coverage` beside it: the report must be the same.
 #[test]
 fn coverage_names_the_rivet_lines_no_test_ran() {
-    let mut failures = Vec::new();
-    let mut ran = 0;
-    for path in cases() {
+    let (ran, failures) = on_all(&cases(), |path, failures| {
         let expected = path.with_extension("coverage");
         if !expected.exists() {
-            continue;
+            return false;
         }
-        let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        let file = if name == "main.rivet" {
-            rivet::project::load(path.parent().unwrap()).unwrap()
-        } else {
-            SourceFile::alone(name, std::fs::read_to_string(&path).unwrap())
-        };
+        let file = loaded(path).unwrap();
         let Ok(Some(module)) = rivet::compile_tests_with(&file, Level::O1, true) else {
-            continue;
+            return false;
         };
         let (_, lines) = rivet::tests::run_counting(&module, &luau_binary(), true).unwrap();
         let report = rivet::tests::coverage_report(&lines.unwrap(), &file, &module.map);
-        ran += 1;
-        expect(&expected, &report, &mut failures, "coverage report");
-    }
+        expect(&expected, &report, failures, "coverage report");
+        true
+    });
     assert!(ran >= 2, "no case reports coverage");
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
@@ -680,12 +761,7 @@ fn benches_report_their_timings() {
         if path.with_extension("err").exists() {
             continue;
         }
-        let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        let file = if name == "main.rivet" {
-            rivet::project::load(path.parent().unwrap()).unwrap()
-        } else {
-            SourceFile::alone(name, std::fs::read_to_string(&path).unwrap())
-        };
+        let file = loaded(&path).unwrap();
         let Ok(Some(plan)) = rivet::plan_tests(&file, Level::O1, false) else {
             continue;
         };
@@ -738,18 +814,11 @@ fn benches_report_their_timings() {
 /// the report is the case's `x.story`.
 #[test]
 fn stories_show_their_screens() {
-    let mut failures = Vec::new();
-    let mut ran = 0;
-    for path in cases() {
+    let (ran, failures) = on_all(&cases(), |path, failures| {
         if path.with_extension("err").exists() {
-            continue;
+            return false;
         }
-        let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        let file = if name == "main.rivet" {
-            rivet::project::load(path.parent().unwrap()).unwrap()
-        } else {
-            SourceFile::alone(name, std::fs::read_to_string(&path).unwrap())
-        };
+        let file = loaded(path).unwrap();
         let mut reports = Vec::new();
         for level in [Level::O0, Level::O1] {
             let Ok(Some((module, names))) = rivet::compile_stories(&file, level) else {
@@ -766,9 +835,8 @@ fn stories_show_their_screens() {
             reports.push(rivet::standin::stories_report(&shown));
         }
         let Some(first) = reports.first() else {
-            continue;
+            return false;
         };
-        ran += 1;
         if reports.iter().any(|r| r != first) {
             failures.push(format!(
                 "{}: the stories show differently at -O0 and -O1:\n{}\n{}",
@@ -777,13 +845,9 @@ fn stories_show_their_screens() {
                 reports[1]
             ));
         }
-        expect(
-            &path.with_extension("story"),
-            first,
-            &mut failures,
-            "stories",
-        );
-    }
+        expect(&path.with_extension("story"), first, failures, "stories");
+        true
+    });
     assert!(ran >= 1, "no case has a story");
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }

@@ -1,7 +1,9 @@
 name: tests
 
-# Free while the repository is public. A thread also runs every check in its
-# own container first, with `sh tools/check.sh`.
+# A pull request merges once these pass (tools/land.py), so they stay under
+# three minutes: what takes longer runs on main alone (RIVET_LONG), in
+# grammar.yml when the grammar or the parser changes, or in release.yml once a
+# day. Free while the repository is public.
 on:
   pull_request:
   push:
@@ -19,8 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
-      # A pull request is tested merged with main, as it would land; one that
-      # conflicts with main is tested alone, and the lander merges it.
+      # A pull request is tested merged with main, as it would land.
       - name: Check out the branch, merged with main
         env:
           TOKEN: ${{ github.token }}
@@ -30,13 +31,52 @@ jobs:
         run: |
           git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
           if [ -n "$PR" ]; then
-            if git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"; then
-              git checkout --quiet FETCH_HEAD
-            else
-              echo "::notice::This branch conflicts with main, which the lander settles as it lands (tools/land.py): the branch alone is tested."
-            fi
-            git log -1 --format='Testing %h: %s'
-          fi
+            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"
+            git checkout --quiet FETCH_HEAD
+
+      - name: Rust, at the release in rust-toolchain.toml
+        run: rustup toolchain install
+
+      - name: Keep the Luau build between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/rivet-luau
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh') }}
+
+      - name: Luau, at the release in tools/luau-version
+        run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
+
+      # On main, the tests that take half a minute or more run too.
+      - name: Tests
+        working-directory: compiler
+        env:
+          RIVET_LONG: ${{ github.event_name != 'pull_request' && '1' || '' }}
+        run: |
+          [ -n "$RIVET_LONG" ] || unset RIVET_LONG
+          cargo test
+
+      - name: Every example builds into a place and a model
+        run: |
+          cd compiler && cargo build -q && cd ..
+          printf '%s\n' examples/*/ | xargs -P 4 -I {} compiler/target/debug/rivet place {}
+          compiler/target/debug/rivet place examples/hello --archive
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
+      # A pull request is tested merged with main, as it would land.
+      - name: Check out the branch, merged with main
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+          if [ -n "$PR" ]; then
+            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"
+            git checkout --quiet FETCH_HEAD
 
       - name: Rust, at the release in rust-toolchain.toml
         run: rustup toolchain install
@@ -54,74 +94,18 @@ jobs:
         working-directory: compiler
         run: cargo fmt --check && cargo clippy --all-targets -- -D warnings
 
-      # All but the grammar test, which the job `grammar` runs beside this one.
-      - name: Tests
-        working-directory: compiler
-        run: cargo test -- --skip grammar_has_no_conflict_and_agrees_with_the_parser
+      - name: The playground builds against the compiler
+        working-directory: site/playground
+        run: cargo check
 
-      - name: Every example's tests, off Roblox
-        run: |
-          for p in examples/*/; do
-            if grep -qs '^test(' "$p"*.rivet; then
-              cargo run -q --manifest-path compiler/Cargo.toml -- test "$p"
-            fi
-          done
-
-      - name: Every example builds into a place and a model
-        run: |
-          for p in examples/*/; do
-            cargo run -q --manifest-path compiler/Cargo.toml -- place "$p"
-          done
-          cargo run -q --manifest-path compiler/Cargo.toml -- place examples/hello --archive
-
-  # The grammar and the parser read every program one token away the same:
-  # the longest test, so three jobs of its own, each a third of the programs.
-  grammar:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        shard: [1, 2, 3]
-    steps:
-      # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
-      # A pull request is tested merged with main, as it would land; one that
-      # conflicts with main is tested alone, and the lander merges it.
-      - name: Check out the branch, merged with main
-        env:
-          TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
-          if [ -n "$PR" ]; then
-            if git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"; then
-              git checkout --quiet FETCH_HEAD
-            else
-              echo "::notice::This branch conflicts with main, which the lander settles as it lands (tools/land.py): the branch alone is tested."
-            fi
-            git log -1 --format='Testing %h: %s'
-          fi
-
-      - name: Rust, at the release in rust-toolchain.toml
-        run: rustup toolchain install
-
-      - name: Bison
-        run: |
-          command -v bison || { sudo apt-get update -q && sudo apt-get install -y -q bison; }
-          bison --version | head -1
-
-      - name: The grammar test
-        working-directory: compiler
-        env:
-          RIVET_GRAMMAR_SHARD: ${{ matrix.shard }}/3
-        run: cargo test --test syntax grammar_has_no_conflict_and_agrees_with_the_parser
+      - name: Each starting point's workflow, as GitHub runs it, with this rivet
+        run: sh tools/check.sh --starters
 
   editor:
     runs-on: ubuntu-latest
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
-      # A pull request is tested merged with main, as it would land; one that
-      # conflicts with main is tested alone, and the lander merges it.
+      # A pull request is tested merged with main, as it would land.
       - name: Check out the branch, merged with main
         env:
           TOKEN: ${{ github.token }}
@@ -131,11 +115,8 @@ jobs:
         run: |
           git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
           if [ -n "$PR" ]; then
-            if git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"; then
-              git checkout --quiet FETCH_HEAD
-            else
-              echo "::notice::This branch conflicts with main, which the lander settles as it lands (tools/land.py): the branch alone is tested."
-            fi
+            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"
+            git checkout --quiet FETCH_HEAD
             git log -1 --format='Testing %h: %s'
           fi
 
@@ -177,8 +158,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
-      # A pull request is tested merged with main, as it would land; one that
-      # conflicts with main is tested alone, and the lander merges it.
+      # A pull request is tested merged with main, as it would land.
       - name: Check out the branch, merged with main
         env:
           TOKEN: ${{ github.token }}
@@ -188,11 +168,8 @@ jobs:
         run: |
           git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
           if [ -n "$PR" ]; then
-            if git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"; then
-              git checkout --quiet FETCH_HEAD
-            else
-              echo "::notice::This branch conflicts with main, which the lander settles as it lands (tools/land.py): the branch alone is tested."
-            fi
+            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"
+            git checkout --quiet FETCH_HEAD
             git log -1 --format='Testing %h: %s'
           fi
 

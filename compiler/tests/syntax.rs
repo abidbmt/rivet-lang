@@ -8,7 +8,11 @@
 //! - Every form inside every other, printed and read back, gives the same
 //!   tree.
 //!
-//! The grammar test needs bison 3.8 and a C compiler on the path.
+//! The grammar test takes minutes on every core, so `cargo test` leaves it out:
+//! `cargo test --test syntax -- --ignored` runs it, which a change to the
+//! grammar, the lexer or the parser needs. It wants bison 3.8 and a C compiler
+//! on the path. `.github/workflows/grammar.yml` runs it for such a change, and
+//! once a day.
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -545,6 +549,7 @@ fn neighbours(toks: &[Token]) -> impl Iterator<Item = Vec<Token>> + '_ {
 /// on every program, and every program one token away, the two accept the
 /// same ones and stop at the same token on the rest.
 #[test]
+#[ignore = "minutes long: for a change to the grammar or the parser, with -- --ignored"]
 fn grammar_has_no_conflict_and_agrees_with_the_parser() {
     let bin = recognizer();
     let mut programs = corpus();
@@ -552,15 +557,6 @@ fn grammar_has_no_conflict_and_agrees_with_the_parser() {
     // limits: their lists one token away would add a fifth to this test's
     // time, and no form the other files lack.
     programs.retain(|p| !p.label.contains("tests/cases/limits-"));
-    // tools/check.sh names the programs a change touched, when it touched
-    // neither the grammar nor the parser: the others read as they did on main.
-    if let Ok(only) = std::env::var("RIVET_GRAMMAR_ONLY") {
-        let touched: Vec<&str> = only.lines().filter(|l| !l.is_empty()).collect();
-        programs.retain(|p| {
-            touched.contains(&p.label.as_str())
-                || (p.label.starts_with("language.md:") && touched.contains(&"language.md"))
-        });
-    }
     // A program's lists one token away grow with the square of its length: a
     // 2,800-line file took 45 minutes and all a runner's memory. A long one is
     // read in pieces of whole top-level parts, each a program of its own.
