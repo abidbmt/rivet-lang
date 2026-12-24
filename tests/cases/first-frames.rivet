@@ -1,0 +1,57 @@
+-- A player's frames may be 0 seconds long, up to three in a row, as Roblox gives them: a speed that divides by one is none.
+
+client var frames: [number] = []
+client var speed: number = 0
+client var was: number = 0
+var none = 0
+
+client {
+    on RunService.PreRender |dt| {
+        frames.push(dt)
+        let now = os.clock()
+        speed = math.lerp(speed, (now - was) / dt, 0.5)
+        was = now
+    }
+}
+
+on RunService.Heartbeat |dt| {
+    if dt == 0 {
+        none += 1
+    }
+}
+
+client remote fn no_length(first: int, last: int) -> int {
+    var count = 0
+
+    for (i, dt) in frames.enumerate() {
+        if i >= first and i <= last and dt == 0 {
+            count += 1
+        }
+    }
+
+    count
+}
+
+client remote fn has_speed() -> bool {
+    speed == speed
+}
+
+test("the first three frames, and three more half a second on") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    expect((await no_length(ana, 1, 3)) == 3)
+    expect((await no_length(ana, 4, 30)) == 0)
+    expect((await no_length(ana, 31, 33)) == 3)
+    expect((await no_length(ana, 34, 60)) == 0)
+}
+
+test("the server's frames all have a length") {
+    await task.wait(1)
+    expect(none == 0)
+}
+
+test("a speed that divides by a frame's length") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    expect(await has_speed(ana))
+}

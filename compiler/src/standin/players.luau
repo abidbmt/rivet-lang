@@ -1050,8 +1050,12 @@ return function(S, options)
 		end
 		run_deferred()
 		follow(side)
+		-- Roblox tells a game's first frames as 0 seconds long, up to three in a row, on the owner's PC (2026-12-24):
+		-- here a side's first three, and three more when what it drew first stands there. A server's aren't (Open Cloud).
+		side.frames = (side.frames or 0) + 1
+		local dt = if side.frames <= 3 or side.frames > 30 and side.frames <= 33 then 0 else FRAME
 		for _, b in table.clone(side.bound) do
-			I.resume_on(side, coroutine.create(b.f), FRAME)
+			I.resume_on(side, coroutine.create(b.f), dt)
 		end
 		local signals = rec[side.services.RunService].signals
 		local function now(name: string, ...)
@@ -1061,15 +1065,15 @@ return function(S, options)
 				run_deferred()
 			end
 		end
-		now("PreRender", FRAME)
-		now("RenderStepped", FRAME)
-		now("PreAnimation", FRAME)
-		now("Stepped", (I.frame() - side.began) * FRAME, FRAME)
-		now("PreSimulation", FRAME)
-		now("PostSimulation", FRAME)
+		now("PreRender", dt)
+		now("RenderStepped", dt)
+		now("PreAnimation", dt)
+		now("Stepped", (I.frame() - side.began) * FRAME, dt)
+		now("PreSimulation", dt)
+		now("PostSimulation", dt)
 		I.run_due(side)
 		I.on(side, S.tween, side)
-		now("Heartbeat", FRAME)
+		now("Heartbeat", dt)
 	end
 
 	local sides_api = {}
