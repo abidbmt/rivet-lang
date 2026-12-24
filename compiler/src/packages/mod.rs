@@ -194,7 +194,7 @@ pub fn read_manifest(dir: &Path) -> Result<Vec<Want>, String> {
                     });
                 }
             }
-            "" | "package" | "place" | "plugin" | "registry" if !t.array => {}
+            "" | "limits" | "package" | "place" | "plugin" | "registry" if !t.array => {}
             other => {
                 return Err(at(format!(
                     "line {}: `[{other}]` is not a table rivet.toml has",

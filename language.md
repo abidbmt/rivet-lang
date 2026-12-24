@@ -2129,9 +2129,11 @@ client {
 
 ### Assets
 
-An `asset struct` names a game's animations, sounds and images once, each by its id on Roblox: a number, or a `"rbxasset://..."` path for one of Roblox's own files. `@id` takes options after it. An `Animation` takes `priority:` (`.Core`, `.Idle`, `.Movement`, `.Action` to `.Action4`) and `looped:`. A `Sound` takes `volume:` (0 to 10), `looped:`, `speed:` (0.01 to 20) and `range:`, how far away it is heard in studs. A field without `@id`, an id written `"rbxassetid://..."`, or an option out of range is a compile error. A sound or an image the game has as a file is `@file("sounds/chime.wav")`, its path in the game's folder, with the same options; `rivet assets <game> <place id>` uploads it and keeps its id in `assets.lock`, and until then it warns; in `rivet dev` and `rivet play` alone, Studio shows it from a copy in Studio's content folder, `rbxasset://rivet/<game>/<path>`, which no place built to publish holds. An `Image` field is the image's id, a `string`: `Bell.coin`. `rivet test --roblox` asks Roblox about every id an asset struct names, and fails on one Roblox doesn't have, or has as another kind than its field's.
+An `asset struct` names a game's animations, sounds and images once, each by its id on Roblox: a number, or a `"rbxasset://..."` path for one of Roblox's own files. `@id` takes options after it. An `Animation` takes `priority:` (`.Core`, `.Idle`, `.Movement`, `.Action` to `.Action4`) and `looped:`. A `Sound` takes `volume:` (0 to 10), `looped:`, `speed:` (0.01 to 20) and `range:`, how far away it is heard in studs. A field without `@id`, an id written `"rbxassetid://..."`, or an option out of range is a compile error. A sound, an image, an animation or a model the game has as a file is `@file("sounds/chime.wav")`, its path in the game's folder, with the same options; `rivet assets <game> <place id>` uploads it and keeps its id in `assets.lock`, and until then it warns; in `rivet dev` and `rivet play` alone, Studio shows it from a copy in Studio's content folder, `rbxasset://rivet/<game>/<path>`, which no place built to publish holds. An `Image` field is the image's id, a `string`: `Bell.coin`. `rivet test --roblox` asks Roblox about every id an asset struct names, and fails on one Roblox doesn't have, or has as another kind than its field's.
 
 `Axe.of(x).chop` is the animation loaded on a character or rig, an `AnimationTrack`, the first time it is read and the same track after: it finds the rig's `Animator`, and the server makes one when there is none. A sound is put inside `x`, any Instance, once, so it plays from there and goes when `x` goes: `Wood.of(tree).thunk` is a `Sound`. Played again while it still plays, it is heard twice: a copy of it as it is now plays beside it, and goes when it ends, so quick swings, steps or shots overlap. `Stop()` ends its copies too; a looped sound starts over. `Axe.chop` is the `Animation` or `Sound` itself, made once, never loaded.
+
+A `Model`, `MeshPart` or `Folder` field is what a `.glb` or `.rbxm` file holds, with the file's names and classes: `Carbine.gun.Body.Muzzle` is an `Attachment`, and a name the file hasn't is an error. `Carbine.gun` is the one kept in ReplicatedStorage, `Carbine.gun.Clone()` a copy, and as a type `Carbine.gun` is such a copy and `Carbine.gun.Body` that part of one. `Carbine.reload.moments.mag_out` is the second a moment of an animation comes at, as its file says, `Carbine.reload.moments` a list of each name and second, `Carbine.reload.length` when it ends, and `on Carbine.of(hands).reload.moments.mag_out` runs as it comes. Each file has a line in the game's `credits.toml`: maker, source, license, the day it was taken. A build for players stops at a file without one, one changed since its upload, or one past `[limits]` in `rivet.toml`; `use rivet.credits.{credits}` is the list to show.
 
 A character's moves are Roblox's own: its `Animate` script walks, runs and idles with the animations it holds. An asset struct that says it is `Moves`, `asset struct Heavy: Moves`, holds a character's moves, each an `Animation` named as `Animate` names it (`idle`, `walk`, `run`, `jump`, `fall`, `climb`, `swim`, `swim_idle`, `sit`); any other field is an error. It gives them to a character: `Heavy.animate(body) until log` swaps them into the character's `Animate`, and puts its own back when `log` is destroyed or a `Lifetime` ends; without `until`, they last as long as the character. Several at once take turns: the newest given wins each move, and the next shows when it ends. `Heavy.animates(body)` asks whether they are given now. Both run on the server, since every player sees a character's moves.
 
@@ -2164,6 +2166,21 @@ asset struct Bell {
 
     @file("images/coin.png")
     coin: Image
+}
+
+asset struct Carbine {
+    @file("art/carbine.glb")
+    gun: Model
+
+    @file("art/carbine.glb")
+    reload: Animation
+}
+
+fn draw_carbine(at: CFrame) -> Carbine.gun {
+    let gun = Carbine.gun.Clone()
+
+    gun.PivotTo(at)
+    return gun
 }
 
 fn swing(body: Character) {

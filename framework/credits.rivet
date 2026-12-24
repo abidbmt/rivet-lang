@@ -1,0 +1,10 @@
+-- Whose the game's models, moves, sounds and images are. The list is the
+-- game's own credits.toml, written in here as the game builds.
+pub struct Credit {
+    name: string
+    maker: string
+    source: string
+    license: string
+}
+
+pub let credits: [Credit] = []

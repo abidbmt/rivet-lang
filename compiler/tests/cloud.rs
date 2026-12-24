@@ -630,7 +630,12 @@ fn assets_upload_once_and_their_ids_go_in() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let game = root().join("tests/roblox/assets");
-    for f in ["main.rivet", "sounds/chime.wav", "images/coin.png"] {
+    for f in [
+        "main.rivet",
+        "credits.toml",
+        "sounds/chime.wav",
+        "images/coin.png",
+    ] {
         std::fs::create_dir_all(dir.join(f).parent().unwrap()).unwrap();
         std::fs::copy(game.join(f), dir.join(f)).unwrap();
     }
