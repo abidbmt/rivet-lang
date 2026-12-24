@@ -4,7 +4,7 @@ use field.{Stuff, my_field}
 use harm.{Hit}
 use known.{heard_as}
 use measure.{answered, struck}
-use numbers.{METRE}
+use numbers.{METRE, numbers}
 use others.{gun_of, stance_of}
 use rivet.bullet.{Round, flies, shot}
 use rivet.hands.{Carbine, Clips, Hand, by_feel, load_of, take_up}

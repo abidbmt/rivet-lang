@@ -76,7 +76,7 @@ pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands,
         kept: Kept(),
         hands: Hands(),
         step: |man, at| step(field, man, at, work),
-        place: |man| CFrame(man.near.at),
+        place: |man| CFrame(man.near.body.at),
         nearer: NEARER,
     )
 }

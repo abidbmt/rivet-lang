@@ -1,7 +1,9 @@
 use rivet.act.{RATE}
-use field.{Box, field, meets}
+use field.{Stuff, field}
 use numbers.{METRE, numbers}
-use soldier.{Near, Soldier, fallen}
+use rivet.boxes.{Box, meets}
+use rivet.walk.{Walker}
+use soldier.{Soldier, fallen}
 
 -- Whom a player's machine is told of: whoever they see or hear, and whoever they may see in a moment. The rest
 -- isn't on that machine at all, so no cheat can show them.
@@ -20,14 +22,14 @@ let REMEMBERS = RATE
 -- Which places between the two sides are looked from, and at.
 let SHARES = [0, 1, -1, 0.5, -0.5]
 
-let TALL = Vector3(0, numbers.walking.eye_high * METRE, 0)
+let TALL = Vector3(0, numbers.man.walking.eye_high * METRE, 0)
 let CHEST = TALL * 0.7
 let OVER = TALL + Vector3(0, 0.6 * METRE, 0)
 
 -- How far the steps of somebody who moves so are heard, in metres, and how loud they are.
-pub fn heard_as(near: Near) -> (number, number) {
-    let speed = near.velocity.Magnitude / METRE
-    let loud = math.clamp(speed / numbers.walking.run_speed, 0.1, 1) * if near.crouch > 0.5 { 0.4 } else { 1 }
+pub fn heard_as(body: Walker) -> (number, number) {
+    let speed = body.velocity.Magnitude / METRE
+    let loud = math.clamp(speed / numbers.man.walking.run_speed, 0.1, 1) * if body.crouch > 0.5 { 0.4 } else { 1 }
     (8 + 42 * loud, loud)
 }
 
@@ -41,21 +43,13 @@ fn soon(man: Soldier, time: number, tick: int) -> (Vector3, number) {
         return (man.kept().home, aside)
     }
 
-    let gone = near.velocity * (time / 2)
-    (near.at + gone, gone.Magnitude + aside)
-}
-
--- Whether somebody is on their way over a wall.
-fn climbs(near: Near) -> bool {
-    match near.doing {
-        Climbing(_, _, _) => true
-        _ => false
-    }
+    let gone = near.body.velocity * (time / 2)
+    (near.body.at + gone, gone.Magnitude + aside)
 }
 
 -- Whether one place is hidden from another, and by what. What hid the last place mostly hides the next one too,
 -- so that is looked at first.
-fn hider(last: Box?, from: Vector3, to: Vector3) -> Box? {
+fn hider(last: Box[Stuff]?, from: Vector3, to: Vector3) -> Box[Stuff]? {
     if let box = last {
         if meets(box.inward(from - box.at), box.inward(to - from), box.size / 2) != nil {
             return box
@@ -81,16 +75,16 @@ fn may_see(me: Soldier, other: Soldier, tick: int) -> bool {
     -- The eye and what it looks for: the chest, the head, and either of them up on a wall.
     let lines = [(TALL, CHEST), (TALL, TALL)]
 
-    if climbs(me.near) {
+    if me.near.body.climb != nil {
         lines.push((OVER, TALL))
     }
 
-    if climbs(other.near) {
+    if other.near.body.climb != nil {
         lines.push((TALL, OVER))
     }
 
     for (eye, part) in lines {
-        var hides: Box? = nil
+        var hides: Box[Stuff]? = nil
 
         for mine in SHARES {
             for theirs in SHARES {
@@ -112,8 +106,8 @@ pub fn knows_of(me: Soldier, other: Soldier, tick: int) -> bool {
     }
 
     let kept = me.kept()
-    let (carries, _) = heard_as(other.near)
-    let far = (other.near.at - me.near.at).Magnitude / METRE
+    let (carries, _) = heard_as(other.near.body)
+    let far = (other.near.body.at - me.near.body.at).Magnitude / METRE
 
     if far < carries or may_see(me, other, tick) {
         kept.knew[other.id] = tick

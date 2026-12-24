@@ -7,7 +7,6 @@ use bots.{bots}
 use harm.{hits}
 use known.{knows_of}
 use numbers.{METRE, numbers}
-use rivet.walk.{Climbs, eye_of, feet_of}
 use soldier.{fallen, start}
 
 -- The bots fight each other for some minutes, and the numbers say what kind of fight it is.
@@ -212,8 +211,9 @@ test("nobody shows up whom the machine wasn't told of") {
             mine.remove(tick - ago - 1)
 
             if not fallen(man.near) {
-                let feet = feet_of(man.near)
-                let eye = eye_of(man.near, feet, man.near.lean)
+                let body = man.near.body
+                let feet = body.feet(numbers.man.walking)
+                let eye = body.eye(feet, body.lean, numbers.man.walking)
                 mine[tick] = Stood(chest: feet.Lerp(eye, 0.74), eye: eye)
             }
         }
