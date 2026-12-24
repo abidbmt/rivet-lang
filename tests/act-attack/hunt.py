@@ -7,9 +7,9 @@
     python3 tests/act-attack/hunt.py --first 1 --games 6000       these games, whatever it takes
     python3 tests/act-attack/hunt.py --all                        with the kinds that are left out while open
 
-It plays them with the library as this checkout has it, without a rebuild: `framework/act.rivet` and
-`motion.rivet` are copied beside the games. The first game of each kind of fault is cut down to what it takes,
-and the run fails. Seeds go in batches of 40.
+It plays them with the library as this checkout has it, without a rebuild: $RIVET_FRAMEWORK gives Rivet the
+files of `framework/`. The first game of each kind of fault is cut down to what it takes, and the run fails.
+Seeds go in batches of 40.
 
 It needs `cargo build --release` in compiler/, or the rivet in $RIVET, and the Luau that
 `sh tools/build-luau.sh` builds, or the one in $RIVET_LUAU.
@@ -48,21 +48,23 @@ def play(first, count, cut=False, every_kind=False):
     with tempfile.TemporaryDirectory() as folder:
         copy = Path(folder) / "games"
         shutil.copytree(HERE / "games", copy)
-        for name in ("act", "motion"):
-            shutil.copy(ROOT / f"framework/{name}.rivet", copy)
-        for file in copy.glob("*.rivet"):
-            text = re.sub(r"^use rivet\.(act|motion)\.", r"use \1.", file.read_text(), flags=re.M)
-            if file.name == "act.rivet" and first // BATCH % 2 == 1:
-                assert CUT_WHERE in text, "act.rivet cuts its messages elsewhere now"
-                text = text.replace(CUT_WHERE, CUT_WHERE.replace("MOST_BYTES", "60"))
-            if file.name == "main.rivet":
-                text = re.sub(r"^let FIRST = .*", f"let FIRST = {first}", text, flags=re.M)
-                text = re.sub(r"^let COUNT = .*", f"let COUNT = {count}", text, flags=re.M)
-                text = re.sub(r"^let CUT = .*", f"let CUT = {str(cut).lower()}", text, flags=re.M)
-                if every_kind:
-                    text = re.sub(r"^let KNOWN.*?^\]", "let KNOWN: [string] = []", text, flags=re.M | re.S)
-            file.write_text(text)
-        env = dict(os.environ, RIVET_LUAU=LUAU)
+        library = Path(folder) / "framework"
+        shutil.copytree(ROOT / "framework", library)
+
+        if first // BATCH % 2 == 1:
+            act = (library / "act.rivet").read_text()
+            assert CUT_WHERE in act, "act.rivet cuts its messages elsewhere now"
+            (library / "act.rivet").write_text(act.replace(CUT_WHERE, CUT_WHERE.replace("MOST_BYTES", "60")))
+
+        text = (copy / "main.rivet").read_text()
+        text = re.sub(r"^let FIRST = .*", f"let FIRST = {first}", text, flags=re.M)
+        text = re.sub(r"^let COUNT = .*", f"let COUNT = {count}", text, flags=re.M)
+        text = re.sub(r"^let CUT = .*", f"let CUT = {str(cut).lower()}", text, flags=re.M)
+        if every_kind:
+            text = re.sub(r"^let KNOWN.*?^\]", "let KNOWN: [string] = []", text, flags=re.M | re.S)
+        (copy / "main.rivet").write_text(text)
+
+        env = dict(os.environ, RIVET_LUAU=LUAU, RIVET_FRAMEWORK=str(library))
         run = subprocess.run([RIVET, "test", "--verbose", str(copy)], capture_output=True, text=True, env=env)
         said = run.stdout + run.stderr
     if not re.search(r"^ *\d+ of \d+ wrong", said, flags=re.M):
