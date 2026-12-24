@@ -1,29 +1,71 @@
-use boxes.{grey, slab}
+use clouds.{build_clouds, move_clouds}
+use field.{FIELD, build_field}
 use flight.{Body, axes}
 use units.{STUD}
 
--- The grey world: a sea with lines on it, a kilometre and a fifth of one apart, blocks of known size
--- and specks in the air. All of it stays near the player: Roblox keeps places in 32 bits,
--- which is too rough for a cockpit 10 km from the middle, so what is drawn counts from `origin`.
+-- A sea with nine islands in it, which comes again every 72 km: art/land.py makes their shapes and pictures. All of it
+-- stays near the player: Roblox keeps places in 32 bits, which is too rough for a cockpit 10 km from the middle, so what
+-- is drawn counts from `origin`.
 client var origin = Vector3.zero
 client var here_cell = Vector3(1e9, 0, 1e9)
 
+asset struct Land {
+    @file("art/land.glb")
+    shapes: Model
+
+    @file("art/land-1.jpg")
+    first: Image
+
+    @file("art/land-2.jpg")
+    second: Image
+
+    @file("art/land-3.jpg")
+    third: Image
+
+    @file("art/glitter.png")
+    glitter: Image
+
+    -- What place/MaterialService/Sea.rbxmx is made of.
+    @file("art/sea-color.jpg")
+    color: Image
+
+    @file("art/sea-normal.jpg")
+    normal: Image
+
+    @file("art/sea-rough.jpg")
+    rough: Image
+}
+
 let FAR = 16384
 let CELL = 4096
-let WIDE = 15
-let LINE = 1000 / STUD
-let FINE = 200 / STUD
-let SPECKS = 90
+let WAVE = 2048
+let AROUND = 72000 / STUD
+let SPECKS = 70
 let ROOM = 420
 
+-- How far one sees: there the sea is as light as the sky over it.
+pub let SEES = 34000 / STUD
+
+let SEA = Color3.fromRGB(22, 58, 82)
+let HAZE = Color3.fromRGB(190, 212, 218)
+let CLOUD = Color3.fromRGB(226, 232, 238)
+
+-- Roblox takes a mesh of 2,048 studs at most. Haven is 53,000 long, so the file has them all a hundred times smaller.
+let LARGER = 100
+
+struct Isle {
+    part: Part
+    middle: Vector3
+}
+
 client let world = Folder(Name: "World", Parent: workspace)
-client let tiles: [Instance] = []
-client let blocks: [Instance] = []
-client let block_at: [Vector3] = []
-client let block_cell: [Vector3] = []
+client let isles: [Isle] = []
+client let waves: [Instance] = []
+client var waves_at = Vector3(1e9, 0, 1e9)
 client let specks: [Instance] = []
 client let speck_at: [Vector3] = []
 client var sea: Part? = nil
+client var shine: Beam? = nil
 client var long = 0.35
 
 -- From the model's place to the drawn one.
@@ -36,74 +78,126 @@ pub client fn place_of(body: Body) -> CFrame {
     CFrame.fromMatrix(body.at - origin, right, up, back)
 }
 
-pub client fn build_world() {
-    Lighting.ClockTime = 14
-    Lighting.Brightness = 2.2
-    Lighting.Ambient = grey(110)
-    Lighting.OutdoorAmbient = grey(140)
-    Lighting.GlobalShadows = false
-    Lighting.EnvironmentDiffuseScale = 0.4
-    Atmosphere(Density: 0.22, Offset: 0.1, Haze: 1.2, Color: grey(200), Decay: grey(150), Parent: Lighting)
+-- Which picture an island is on, and where its middle lies, in metres from where one starts.
+fn about(name: string) -> (string, Vector3) {
+    match name {
+        "Haven" => (Land.first, Vector3(6200, 0, -10500))
+        "Cone" => (Land.second, Vector3(-7600, 0, -7200))
+        "Spine" => (Land.second, Vector3(-3500, 0, -18500))
+        "Ring" => (Land.third, Vector3(-10500, 0, 5200))
+        "Flat" => (Land.third, Vector3(5200, 0, 5600))
+        "Twins" => (Land.second, Vector3(15800, 0, 5200))
+        "Teeth" => (Land.third, Vector3(-1700, 0, -4300))
+        "Moor" => (Land.second, Vector3(-19500, 0, -13500))
+        _ => (Land.third, Vector3(-3000, 0, 14500))
+    }
+}
 
-    let water = slab(Vector3(2000, 1, 2000), Color3.fromRGB(74, 86, 96))
-    BlockMesh(Scale: Vector3(100, 1, 100), Parent: water)
-    water.Parent = world
+client fn plain(size: Vector3, color: Color3) -> Part {
+    Part(
+        Size: size,
+        Color: color,
+        Material: .SmoothPlastic,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+        Parent: world,
+    )
+}
+
+client fn build_light() {
+    -- Two hours after sunrise: slopes have a bright and a dark side, and the sun lies on the sea ahead.
+    Lighting.ClockTime = 8.2
+    Lighting.GeographicLatitude = 35
+    Lighting.Brightness = 3
+    Lighting.Ambient = Color3.fromRGB(96, 108, 124)
+    Lighting.OutdoorAmbient = Color3.fromRGB(140, 152, 168)
+    Lighting.EnvironmentDiffuseScale = 0.8
+    Lighting.EnvironmentSpecularScale = 1
+    Lighting.GlobalShadows = true
+    Lighting.FindFirstChildOfClass("Atmosphere")?.Destroy()
+    Lighting.FogStart = 0
+    Lighting.FogEnd = SEES
+    Lighting.FogColor = HAZE
+    let _ = BloomEffect(Intensity: 0.35, Size: 30, Threshold: 1.6, Parent: Lighting)
+    let _ = SunRaysEffect(Intensity: 0.06, Spread: 0.5, Parent: Lighting)
+}
+
+client fn build_isles() {
+    for thing in Land.shapes.GetChildren() {
+        let shape = thing as? MeshPart ?? continue
+        let (picture, at) = about(shape.Name)
+        let part = plain(Vector3.one, Color3(1, 1, 1))
+        part.Name = shape.Name
+        SpecialMesh(MeshType: .FileMesh, MeshId: shape.MeshId, TextureId: picture, Scale: Vector3.one * LARGER, Parent: part)
+        isles.push(Isle(part: part, middle: at / STUD + shape.PivotOffset.Inverse().Position * LARGER))
+    }
+}
+
+client fn build_sea() {
+    -- One plate to the end of sight, and near the player waves with light on them.
+    let water = plain(Vector3(2000, 1, 2000), SEA)
+    water.Reflectance = 0.06
+    BlockMesh(Scale: Vector3(600, 1, 600), Parent: water)
     sea = water
 
-    for _ in -20..20 {
-        for across in [true, false] {
-            let line = slab(if across { Vector3(2000, 1, 9) } else { Vector3(9, 1, 2000) }, grey(150), clear: 0.35)
-            BlockMesh(Scale: if across { Vector3(70, 1, 1) } else { Vector3(1, 1, 70) }, Parent: line)
-            line.Parent = world
-            tiles.push(line)
-        }
+    for k in 0..120 {
+        let wave = plain(Vector3(WAVE, 1, WAVE), Color3(1, 1, 1))
+        wave.Material = .Sand
+        wave.MaterialVariant = "Sea"
+
+        -- They end softly.
+        let out = math.max(math.abs(k % 11 - 5), math.abs(k // 11 - 5))
+        wave.Transparency = math.clamp((out - 2) * 0.25, 0, 1)
+        waves.push(wave)
     }
 
-    for _ in -12..12 {
-        for across in [true, false] {
-            let line = slab(if across { Vector3(2000, 1, 2.5) } else { Vector3(2.5, 1, 2000) }, grey(130), clear: 0.5)
-            BlockMesh(Scale: if across { Vector3(9, 1, 1) } else { Vector3(1, 1, 9) }, Parent: line)
-            line.Parent = world
-            tiles.push(line)
-        }
-    }
+    -- The sun on the water: Roblox's sea is flat, so its glitter is laid on it, towards the sun.
+    let bed = plain(Vector3.one, SEA)
+    bed.Name = "Shine"
+    bed.Transparency = 1
+    let near = Attachment(Name: "Near", Parent: bed)
+    let away = Attachment(Name: "Away", Parent: bed)
 
-    -- Some cells hold an island: a slab, a few houses of 10 m and a tower of 60 to 150 m.
+    shine = Beam(
+        Attachment0: near,
+        Attachment1: away,
+        Texture: Land.glitter,
+        TextureMode: .Stretch,
+        TextureSpeed: 0,
+        LightEmission: 1,
+        LightInfluence: 0,
+        Segments: 1,
+        FaceCamera: false,
+        Color: ColorSequence(Color3.fromRGB(255, 238, 208)),
+        Transparency: NumberSequence([
+            NumberSequenceKeypoint(0, 1),
+            NumberSequenceKeypoint(0.3, 0.45),
+            NumberSequenceKeypoint(0.6, 0.35),
+            NumberSequenceKeypoint(1, 1),
+        ]),
+        Parent: bed,
+    )
+}
+
+pub client fn build_world() {
+    build_light()
+    build_isles()
+    build_sea()
+    build_clouds(world)
+
     let dice = Random.new(11)
 
-    for x in 0..WIDE - 1 {
-        for z in 0..WIDE - 1 {
-            if dice.NextNumber() > 0.45 {
-                continue
-            }
-
-            let middle = Vector3(dice.NextNumber() * 2600 + 700, 0, dice.NextNumber() * 2600 + 700)
-            let wide = 500 + dice.NextNumber() * 900
-            let long = 500 + dice.NextNumber() * 900
-
-            fn put(size: Vector3, off: Vector3, light: int) {
-                let block = slab(size, grey(light))
-                block.Parent = world
-                blocks.push(block)
-                block_at.push(middle + off + Vector3(0, size.Y / 2, 0))
-                block_cell.push(Vector3(x, 0, z))
-            }
-
-            put(Vector3(wide, 24, long), Vector3.zero, 118)
-            put(Vector3(wide * 0.6, 60, long * 0.6), Vector3(0, 0, 0), 108)
-
-            for _ in 1..7 {
-                put(Vector3(40, 36, 60), Vector3((dice.NextNumber() - 0.5) * wide * 0.9, 24, (dice.NextNumber() - 0.5) * long * 0.9), 160)
-            }
-
-            let tall = (60 + dice.NextNumber() * 90) / STUD
-            put(Vector3(60, tall, 60), Vector3((dice.NextNumber() - 0.5) * wide * 0.7, 24, (dice.NextNumber() - 0.5) * long * 0.7), 185)
-        }
+    for part in build_field() {
+        part.part.Parent = world
+        isles.push(Isle(part: part.part, middle: (Vector3(6200, 0, -10500) + FIELD + part.at) / STUD))
     }
 
     for _ in 1..SPECKS {
-        let speck = slab(Vector3(0.35, 0.35, 0.35), grey(235), clear: 0.45)
-        speck.Parent = world
+        let speck = plain(Vector3(0.35, 0.35, 0.35), Color3(0.93, 0.95, 0.97))
+        speck.Transparency = 0.55
         specks.push(speck)
         speck_at.push(Vector3(dice.NextNumber(), dice.NextNumber(), dice.NextNumber()) * ROOM)
     }
@@ -113,58 +207,73 @@ fn snapped(value: number, by: number) -> number {
     math.floor(value / by + 0.5) * by
 }
 
--- Which of the cells that share a slot is the nearest.
-fn nearest(slot: number, cell: number) -> number {
-    slot + WIDE * math.floor((cell - slot) / WIDE + 0.5)
+-- Where the sun is in the water: as far below the horizon as it stands over it.
+client fn move_shine(at: Vector3) {
+    let beam = shine ?? return
+    let from = beam.Attachment0 ?? return
+    let to = beam.Attachment1 ?? return
+    let sun = Lighting.GetSunDirection()
+    let flat = Vector3(sun.X, 0, sun.Z)
+    let high = math.max(at.Y, 30 / STUD)
+    let steep = math.asin(math.clamp(sun.Y, 0.05, 1))
+    let along = if flat.Magnitude > 0.01 { flat.Unit } else { Vector3.zAxis }
+    let near = high / math.tan(math.min(steep + 0.45, 1.45))
+    let away = math.min(high / math.tan(math.max(steep - 0.3, 0.03)), SEES * 0.8)
+    let turned = CFrame.fromMatrix(Vector3.zero, along, along.Cross(Vector3.yAxis) * -1, Vector3.yAxis * -1)
+    let foot = Vector3(at.X, 3, at.Z) - origin
+    from.WorldCFrame = turned + (foot + along * near)
+    to.WorldCFrame = turned + (foot + along * away)
+    beam.Width0 = Vector2(near, high).Magnitude * 0.8
+    beam.Width1 = Vector2(away, high).Magnitude * 0.8
 }
 
 -- Before anything else of a frame: where the world is around `at`.
 -- Gives whether the middle that all is drawn from moved.
 pub client fn move_world(at: Vector3, speed: Vector3) -> bool {
     let cell = Vector3(math.floor(at.X / CELL), 0, math.floor(at.Z / CELL))
-    let from = Vector3(snapped(at.X, FAR), snapped(at.Y, FAR), snapped(at.Z, FAR))
-
     let far = (at - origin).Magnitude > FAR
 
     if far {
-        origin = from
+        origin = Vector3(snapped(at.X, FAR), snapped(at.Y, FAR), snapped(at.Z, FAR))
         here_cell = Vector3(1e9, 0, 1e9)
     }
 
     if cell != here_cell {
         here_cell = cell
-        let places: [CFrame] = []
 
-        for (i, spot) in block_at.enumerate() {
-            let slot = block_cell[i]
-            let x = nearest(slot.X, cell.X)
-            let z = nearest(slot.Z, cell.Z)
-            places.push(CFrame(spot + Vector3(x * CELL, 0, z * CELL) - origin))
+        -- Of all the places where an island comes again, the nearest.
+        for isle in isles {
+            let off = at - isle.middle
+            isle.part.CFrame = CFrame(isle.middle + Vector3(snapped(off.X, AROUND), 0, snapped(off.Z, AROUND)) - origin)
         }
 
-        workspace.BulkMoveTo(blocks, places, .FireCFrameChanged)
+        move_clouds(at, origin)
     }
 
     if let water = sea {
-        water.CFrame = CFrame(Vector3(at.X, -2, at.Z) - origin)
+        water.CFrame = CFrame(Vector3(at.X, -0.5, at.Z) - origin)
     }
 
-    let lines: [CFrame] = []
+    let under = Vector3(snapped(at.X, WAVE), -0.2, snapped(at.Z, WAVE)) - origin
 
-    for (step, half, high) in [(LINE, 20, 3.0), (FINE, 12, 2.0)] {
-        for k in -half..half {
-            lines.push(CFrame(Vector3(snapped(at.X, step), high, snapped(at.Z, step) + k * step) - origin))
-            lines.push(CFrame(Vector3(snapped(at.X, step) + k * step, high, snapped(at.Z, step)) - origin))
+    if under != waves_at {
+        waves_at = under
+        let places: [CFrame] = []
+
+        for k in 0..120 {
+            places.push(CFrame(under + Vector3(k % 11 - 5, 0, k // 11 - 5) * WAVE))
         }
+
+        workspace.BulkMoveTo(waves, places, .FireCFrameChanged)
     }
 
-    workspace.BulkMoveTo(tiles, lines, .FireCFrameChanged)
+    move_shine(at)
 
     -- The specks stand in the air; one that is left behind comes again in front. Each is drawn as long
     -- as it moves in a frame of a sixtieth, as an eye would see it.
     let shown: [CFrame] = []
     let along = if speed.Magnitude > 1 { CFrame.lookAt(Vector3.zero, speed.Unit) } else { CFrame() }
-    let size = Vector3(0.12, 0.12, math.clamp(speed.Magnitude / STUD / 60, 0.3, 24))
+    let size = Vector3(0.08, 0.08, math.clamp(speed.Magnitude / STUD / 60, 0.3, 24))
 
     for spot in speck_at {
         let off = spot - at
@@ -184,4 +293,10 @@ pub client fn move_world(at: Vector3, speed: Vector3) -> bool {
 
     workspace.BulkMoveTo(specks, shown, .FireCFrameChanged)
     far
+}
+
+-- How thick the air is: `misty` 0 is a clear day, 1 the middle of a cloud.
+pub client fn show_air(misty: number) {
+    Lighting.FogEnd = math.exp(math.lerp(math.log(SEES), math.log(700), math.min(misty * 1.3, 1)))
+    Lighting.FogColor = HAZE.Lerp(CLOUD, misty)
 }

@@ -42,8 +42,14 @@ local function rest()
 end
 local a_task = table.clone(task)
 a_task.wait = function(n) rest(); local r = task.wait(n); begin(); return r end
+-- As Roblox's own is: with methods, and not a table.
+local function a_thing(methods)
+	local thing = newproxy(true)
+	getmetatable(thing).__index = methods
+	return thing
+end
 local function counted(store)
-	return {
+	return a_thing({
 		GetAsync = function(_, ...)
 			count.read += 1
 			rest()
@@ -75,7 +81,7 @@ local function counted(store)
 			if math.random() < FAULTS and not workspace:GetAttribute("Quiet") then count.told += 1; error("504: made up, after it was written", 0) end
 			return table.unpack(got, 2, got.n)
 		end,
-	}
+	})
 end
 local lines, began = {}, os.clock()
 local frames = {}

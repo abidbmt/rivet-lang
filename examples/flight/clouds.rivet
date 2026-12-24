@@ -1,0 +1,155 @@
+use units.{STUD}
+
+-- Clouds one flies beside and through: each is a heap of soft pictures that always face the eye. art/puffs.py makes them,
+-- lit from above. They come again every 24 km.
+
+asset struct Puffs {
+    @file("art/puffs.png")
+    lumps: Image
+}
+
+let CLOUDS = 52
+let AROUND = 24000 / STUD
+
+-- How far one sees them, and how near they are when they begin to open.
+let LAST = 30000 / STUD
+let OPENS = 420 / STUD
+let NEAR = 3500 / STUD
+
+struct Puff {
+    -- From the cloud's foot.
+    off: Vector3
+    label: ImageLabel
+    size: number
+}
+
+struct Cloud {
+    foot: Part
+    middle: Vector3
+    puffs: [Puff] = []
+
+    -- Where it is drawn, and how clear all of it is while the eye is far away.
+    drawn: Vector3 = Vector3.zero
+    clear: number = -1
+}
+
+client let clouds: [Cloud] = []
+client var leans = 0.0
+
+client fn heap(dice: Random, middle: Vector3, into: Instance) -> Cloud {
+    -- Few are large. A large one is wide first, and then high.
+    let large = dice.NextNumber() ^ 2
+    let wide = math.lerp(600, 2700, large)
+    let turned = dice.NextNumber() * math.pi
+    let along = Vector3(math.cos(turned), 0, math.sin(turned))
+    let across = Vector3(-along.Z, 0, along.X)
+
+    let cloud = Cloud(
+        foot: Part(Name: "Cloud", Anchored: true, CanCollide: false, CanQuery: false, CanTouch: false, CastShadow: false, Transparency: 1, Size: Vector3.one, Parent: into),
+        middle: middle,
+    )
+
+    for k in 0..math.round(math.lerp(2, 11, large)) {
+        let x = (dice.NextNumber() + dice.NextNumber() - 1) * wide * 0.42
+        let z = (dice.NextNumber() + dice.NextNumber() - 1) * wide * 0.3
+        let heaped = 1 - math.min(math.abs(x) / wide * 2, 1)
+
+        -- Two of three lie on the foot, which is flat; the rest are heaped on them. A picture's own foot is a fifth of it
+        -- below its middle.
+        let rises = k % 3 == 2
+        let size = if rises { math.lerp(450, 800, dice.NextNumber()) } else { math.lerp(620, 1000, dice.NextNumber()) * math.lerp(0.8, 1.35, large) }
+        let high = size * 0.21 + (if rises { (0.1 + dice.NextNumber() * 0.22) * heaped * wide } else { dice.NextNumber() * 40 })
+        let held = Attachment(Position: (along * x + across * z + Vector3(0, high, 0)) / STUD, Parent: cloud.foot)
+        let light = math.lerp(0.93, 1, math.min(high / 600, 1))
+        let gui = BillboardGui(Adornee: held, Size: UDim2.fromScale(size / STUD, size / STUD), LightInfluence: 0, MaxDistance: math.huge, Parent: held)
+
+        let label = ImageLabel(
+            BackgroundTransparency: 1,
+            Size: UDim2.fromScale(1, 1),
+            Image: Puffs.lumps,
+            ImageRectSize: Vector2(512, 512),
+            ImageRectOffset: Vector2(dice.NextInteger(0, 1), dice.NextInteger(0, 1)) * 512,
+            ImageColor3: Color3(light, light, math.lerp(light, 1, 0.4)),
+            Parent: gui,
+        )
+
+        cloud.puffs.push(Puff(off: held.Position, label: label, size: size / STUD))
+    }
+
+    cloud
+}
+
+pub client fn build_clouds(into: Instance) {
+    let dice = Random.new(23)
+    let spots: [Vector3] = []
+
+    -- None too near another, so that there is blue between them.
+    for _ in 1..600 {
+        let spot = Vector3(dice.NextNumber(), 0, dice.NextNumber()) * AROUND
+        let free = spots.all(|other| (other - spot).Magnitude > 2300 / STUD)
+
+        if free and spots.len() < CLOUDS {
+            spots.push(spot)
+            clouds.push(heap(dice, spot + Vector3(0, (1500 + dice.NextNumber() * 350) / STUD, 0), into))
+        }
+    }
+}
+
+fn nearest(value: number, to: number) -> number {
+    value + math.floor((to - value) / AROUND + 0.5) * AROUND
+}
+
+pub client fn move_clouds(at: Vector3, origin: Vector3) {
+    for cloud in clouds {
+        cloud.drawn = Vector3(nearest(cloud.middle.X, at.X), cloud.middle.Y, nearest(cloud.middle.Z, at.Z)) - origin
+        cloud.foot.CFrame = CFrame(cloud.drawn)
+    }
+}
+
+-- After the camera has its place. Gives how deep in a cloud the eye is, 0 to 1.
+pub client fn show_clouds(eye: CFrame) -> number {
+    let here = eye.Position
+    var deep = 0.0
+
+    for cloud in clouds {
+        let away = (cloud.drawn - here).Magnitude
+
+        if away > NEAR {
+            let clear = 1 - math.clamp((LAST - away) / (LAST * 0.25), 0, 1)
+
+            if math.abs(clear - cloud.clear) > 0.01 {
+                cloud.clear = clear
+
+                for puff in cloud.puffs {
+                    puff.label.ImageTransparency = clear
+                }
+            }
+
+            continue
+        }
+
+        cloud.clear = -1
+
+        for puff in cloud.puffs {
+            let far = (cloud.drawn + puff.off - here).Magnitude
+            deep = math.max(deep, 1 - far / (puff.size * 0.3))
+
+            -- One that is near is looked through, so that it doesn't end at the glass.
+            puff.label.ImageTransparency = 1 - math.clamp((far - 30) / OPENS, 0, 1)
+        }
+    }
+
+    let leaned = math.deg(math.atan2(eye.RightVector.Y, eye.UpVector.Y))
+
+    if math.abs(leaned - leans) > 0.2 {
+        leans = leaned
+
+        for cloud in clouds {
+            for puff in cloud.puffs {
+                puff.label.Rotation = leaned
+            }
+        }
+    }
+
+    math.min(deep * 1.6, 1)
+}
