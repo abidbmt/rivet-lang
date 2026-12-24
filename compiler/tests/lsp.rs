@@ -829,6 +829,29 @@ fn what_fits_comes_first() {
 
 /// A name of another file: its `use` is a quick fix, and comes with the name
 /// when it is completed.
+/// What two people new to Rivet looked for in the list and didn't find.
+#[test]
+fn what_rivet_gives_every_file_is_listed() {
+    let mut e = Editor::on("../examples/hello", "given");
+    e.open("main.rivet");
+    for (line, wanted) in [
+        ("eve", "every"),
+        ("let x = Moment.", "now"),
+        ("let x: Mom", "Moment"),
+        ("Players.", "playing"),
+        ("@l", "limit"),
+    ] {
+        e.change("main.rivet", line);
+        let r = e.request(
+            "textDocument/completion",
+            &e.at("main.rivet", 0, line.len() as u32),
+        );
+        let names = labels(&r);
+        assert!(names.iter().any(|n| n == wanted), "{line}: {names:?}");
+    }
+    e.close();
+}
+
 #[test]
 fn a_missing_use_is_added() {
     let mut e = Editor::on("tests/editor/game", "missing-use");
@@ -1520,14 +1543,11 @@ fn a_hover_says_what_is_sent_and_where_state_changes() {
     );
     assert_eq!(show("close(x: number)", 0), "Runs on the client.");
     assert!(show("synced var", 0).ends_with("docs/guides/synced.md#state-every-client-sees)"));
-    let (line, col) = e.find("main.rivet", "heard = 0.0", 0);
-    let r = e.request("rivet/changes", &e.at("main.rivet", line, col));
-    let lines: Vec<f64> = r
-        .arr()
-        .iter()
-        .map(|l| l.at("range.start.line").num().unwrap() + 1.0)
-        .collect();
-    assert_eq!(lines, [19.0, 23.0, 24.0, 28.0, 29.0]);
+    assert_eq!(
+        show("heard = 0.0", 0),
+        "Changed at:\n- [main.rivet:19](#L19)\n- [main.rivet:23](#L23)\n- [main.rivet:24](#L24)\n\
+         - [main.rivet:28](#L28)\n- [main.rivet:29](#L29)"
+    );
     e.close();
 }
 

@@ -167,7 +167,6 @@ A mistake builds nothing: the terminal shows the error, Studio's output says the
 - a mark in the margin for where each line runs: `S` the server, `C` each player's client, `SC` both
 - go to definition, find every use, and rename across files
 - hover for a name's type; for a remote, how many bytes a call sends and when; for state, where it changes; for a word such as `until`, what these docs say of it
-- "Rivet: Go to Where It Changes or Is Sent", in the menu of a right click
 - `rivet fmt`'s layout on every save
 
 The setting `rivet.marks` turns the marks off.
