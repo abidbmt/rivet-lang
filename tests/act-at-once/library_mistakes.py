@@ -105,7 +105,7 @@ MISTAKES = [
     ('an early step, by its old case','rules.near_blends.blend(thing.near, before, -self.left)','rules.near_blends.blend(before, thing.near, 1 + self.left)'),
     ('a blow in their past','        self.tick + of.track.lag\n','        self.tick\n'),
     ('others as they are now','        while i > 1 and track.ticks[i] > tick {','        while false {'),
-    ('told from what the screen never had','let knows = knows_all or holds >= (viewer.knows[id] ?? holds + 1)','let knows = true'),
+    ('told from what the screen never had','let knows = knows_all or holds >= (viewer.knows[id] ?? (holds + 1))','let knows = true'),
     ('all of a step held too early','if self.tallied == self.moving_all and self.tally_count == self.count {','if self.tally_count == self.count {'),
     ('the second message of a step goes on from the first','self.write_news(its, one, 0)','self.write_news(its, one, last)'),
     ('gone, and there again','if not thing.gone and self.at.by_id[thing.id] == nil {','if self.at.by_id[thing.id] == nil {'),
