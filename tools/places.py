@@ -176,6 +176,9 @@ def build_one(name, version, template, known, wanted):
     folder = copy_of(name)
     run(rivet, "build", folder)
     luau = digest(folder)
+    if os.path.isabs(GAMES[name]):
+        # A trial's own code changes without a pull request, so the hour tells its builds apart.
+        version = f"{version}-{datetime.datetime.now(datetime.timezone.utc):%H%M}"
     if not wanted and any(one["luau"] == luau for one in known.get(name, {}).values()):
         return None
     with open(os.path.join(folder, "version.rivet"), "w") as f:
@@ -301,7 +304,7 @@ def passed(names):
     for name in names:
         new = known.get(name, {}).get("new") or sys.exit(f"{name}: nothing new is built")
         for file in os.listdir(PLACES):
-            if re.fullmatch(rf"{name}(-\d+)?\.rbxl", file) and file != new["file"]:
+            if re.fullmatch(rf"{name}(-\d+)*\.rbxl", file) and file != new["file"]:
                 shutil.move(os.path.join(PLACES, file), os.path.join(old, file))
         known[name] = {"owner": new}
         write("places.json", known)
