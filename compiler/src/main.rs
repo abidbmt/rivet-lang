@@ -113,7 +113,7 @@ usage:
                                     run with those kept before it, on Rivet's stand-in
                                     server; a value on its own is shown with its type.
                                     :list, :drop, :clear, :save <file>, :quit
-  rivet story <project|file.rivet> [<name>] [-O0|-O1]
+  rivet story <project|file.rivet> [<name>] [--pictures <folder>] [-O0|-O1]
                                     show the program's stories, or the one named, on Rivet's
                                     stand-in server: each Instance of its screen a line,
                                     with its text, place and size
@@ -324,8 +324,19 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         ["profile", path] => return profile(Path::new(path), None, level),
         ["profile", path, dump] => return profile(Path::new(path), Some(Path::new(dump)), level),
         ["repl"] => return repl(),
-        ["story", path] => return story(Path::new(path), None, level),
-        ["story", path, name] => return story(Path::new(path), Some(name), level),
+        ["story", path, more @ ..] if more.len() < 4 => {
+            let (only, pictures) = match more {
+                [] => (None, None),
+                [name] => (Some(*name), None),
+                ["--pictures", folder] => (None, Some(Path::new(*folder))),
+                [name, "--pictures", folder] => (Some(*name), Some(Path::new(*folder))),
+                _ => {
+                    eprint!("{USAGE}");
+                    return ExitCode::from(2);
+                }
+            };
+            return story(Path::new(path), only, pictures, level);
+        }
         ["bench", path] => return bench(Path::new(path), level, 1.0),
         ["bench", path, "--seconds", n] => match n.parse::<f64>() {
             Ok(n) if n > 0.0 && n.is_finite() => return bench(Path::new(path), level, n),
@@ -1034,18 +1045,20 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
         // Each story is shown once, so one that stops fails like a test.
         let stories =
             match rivet::compile_stories(&f, level).map_err(|d| rivet::diag::render_all(&d, &f))? {
-                Some((module, names)) => rivet::standin::stories(&module, &names, &luau_binary())?
-                    .into_iter()
-                    .map(|s| rivet::tests::Outcome {
-                        name: format!("story \"{}\"", s.name),
-                        passed: s.passed,
-                        detail: if s.passed { String::new() } else { s.detail },
-                        on_roblox: false,
-                        skipped: false,
-                        unchecked: false,
-                        part: false,
-                    })
-                    .collect(),
+                Some((module, names)) => {
+                    rivet::standin::stories(&module, &names, &luau_binary(), false)?
+                        .into_iter()
+                        .map(|s| rivet::tests::Outcome {
+                            name: format!("story \"{}\"", s.name),
+                            passed: s.passed,
+                            detail: if s.passed { String::new() } else { s.fails() },
+                            on_roblox: false,
+                            skipped: false,
+                            unchecked: false,
+                            part: false,
+                        })
+                        .collect()
+                }
                 None => Vec::new(),
             };
         let Some(mut plan) =
@@ -1427,8 +1440,10 @@ fn repl() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// `rivet story`: each story's screen, as the stand-in server made it.
-fn story(path: &Path, only: Option<&str>, level: Level) -> ExitCode {
+/// `rivet story`: each story's screen, as the stand-in server made it, and
+/// what is wrong with it on a phone, a tablet, a computer and a TV; with
+/// `--pictures`, a picture of each in that folder.
+fn story(path: &Path, only: Option<&str>, pictures: Option<&Path>, level: Level) -> ExitCode {
     let file = if path.is_dir() {
         rivet::packages::install(path, &mut log).and_then(|_| rivet::project::load(path))
     } else {
@@ -1443,7 +1458,8 @@ fn story(path: &Path, only: Option<&str>, level: Level) -> ExitCode {
                     path.display()
                 )
             })?;
-        let mut shown = rivet::standin::stories(&module, &names, &luau_binary())?;
+        let mut shown =
+            rivet::standin::stories(&module, &names, &luau_binary(), pictures.is_some())?;
         if let Some(name) = only {
             shown.retain(|s| s.name == name);
             if shown.is_empty() {
@@ -1454,6 +1470,10 @@ fn story(path: &Path, only: Option<&str>, level: Level) -> ExitCode {
             }
         }
         print!("{}", rivet::standin::stories_report(&shown));
+        if let Some(folder) = pictures {
+            rivet::standin::write_pictures(&shown, folder)?;
+            println!("pictures: {}", folder.join("index.html").display());
+        }
         Ok(shown.iter().all(|s| s.passed))
     });
     match out {

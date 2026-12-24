@@ -1,12 +1,12 @@
 use arena.{NEARER, heard, screen}
 use body.{Stance, glanced, stood}
-use far.{Body, Eye, draw_far, drawn_all, eye_now, shares}
+use far.{Body, Eye, draw_far, drawn_all, eye_now, goes_along, shares}
 use field.{my_field}
 use numbers.{METRE}
 use pose.{shot_by, struck_by}
 use soldier.{Noise, Side, Soldier}
 use view.{away}
-use worn.{show, take_away}
+use worn.{all_shown, show, take_away}
 
 -- The other soldiers on the screen.
 
@@ -41,20 +41,32 @@ pub client fn draw_one(id: int, side: Side, stance: Stance, dt: number, eye: Eye
     let seen = eye.sees(stance.feet)
     draw_far(body, stance, my_field, dt, size, seen)
     show(id, side, body, size, seen, dt)
+    body.late = 0
 }
 
--- One far away, by a step that others share, or `false` for one who needs working out.
-client fn draw_shared(man: Soldier, dt: number, eye: Eye) -> bool {
+-- One who costs little in this frame, by a step that others share or because they wait, or `false` for one who needs
+-- working out.
+client fn draw_cheap(man: Soldier, dt: number, eye: Eye) -> bool {
+    if let body = bodies[man.id] {
+        body.late += dt
+
+        if body.rests > 0 {
+            body.rests -= 1
+            return true
+        }
+    }
+
     let glance = glanced(man, screen.shown, NEARER) ?? return false
     let body = body_of(man.id, glance.feet)
     let size = eye.size(glance.feet)
     let seen = eye.sees(glance.feet)
 
-    if not shares(body, glance, size, seen) {
+    if not shares(body, glance, size, seen, dt) and not goes_along(body, glance, dt) {
         return false
     }
 
-    show(man.id, man.near.side, body, size, seen, dt)
+    show(man.id, man.near.side, body, size, seen, body.late)
+    body.late = 0
     true
 }
 
@@ -67,6 +79,7 @@ pub client fn draw_only(there: fn(int) -> bool) {
         }
     }
 
+    all_shown()
     drawn_all()
 }
 
@@ -75,7 +88,7 @@ pub client fn draw_others(dt: number) {
     let eye = eye_now()
 
     for man in screen.things() {
-        if man.id != me?.id and not draw_shared(man, dt, eye) {
+        if man.id != me?.id and not draw_cheap(man, dt, eye) {
             draw_one(man.id, man.near.side, stance_of(man), dt, eye)
         }
     }

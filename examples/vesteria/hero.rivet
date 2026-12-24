@@ -436,7 +436,7 @@ on Players.spawned |player, character, life| {
             return
         }
 
-        fell(player, character.HumanoidRootPart.CFrame)
+        fell(player, character.GetPivot())
     }
 }
 
@@ -559,4 +559,15 @@ test("a fallen hero goes home poorer") {
     expect(hero.gold == 90)
     expect(hero.exp == 10 - 16 * 0.2)
     expect(not Vitals.of(ana)!.fallen)
+}
+
+test("a hero who falls out of the world goes home too") {
+    let ana = await join("Ana")
+    let character = ana.Character!
+    character.Humanoid.Health = 0
+    character.HumanoidRootPart.Destroy()
+    await task.wait(0.1)
+    expect(Vitals.of(ana)!.fallen)
+    await task.wait(FALLEN_WAIT + 1)
+    expect(ana.Character!.Humanoid.Health > 0)
 }

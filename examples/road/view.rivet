@@ -1,11 +1,12 @@
 use aboard.{Aboard, eye, mine}
-use arena.{me, screen}
+use arena.{PUTS_BACK, me, screen}
 use crew.{between}
 use ground.{my_ground}
 use keys.{Keys}
 use numbers.{METRE}
 use pointing.{point_at}
 use rays.{meets}
+use rivet.effect.{shaken}
 use rivet.gaze.{Gaze}
 use seats.{in_or_out, take_seat}
 use things.{Hands, Man, Seat, car_of, man_of, same_seat}
@@ -31,6 +32,12 @@ pub client var behind = false
 pub client var wish: Vector2? = nil
 pub client var sighted = false
 
+-- When the car is put back onto the road, if it stands still until then.
+pub client var back_at = 0.0
+
+-- Where his eye is, for all that is aimed. The picture shakes about it.
+client var eyes = CFrame.identity
+
 -- Where the mouse has turned him: from north on foot, from the front of what he is in.
 client let gaze = Gaze(mouse: 0.2, view: WIDE)
 client var sat: Seat? = nil
@@ -51,7 +58,7 @@ client fn settle(man: Man) {
     }
 
     if man.seat == nil {
-        gaze.yaw = heading_of((workspace.CurrentCamera ?? return).CFrame)
+        gaze.yaw = heading_of(eyes)
         gaze.pitch = 0
     } else {
         let (found, place, _) = mine() ?? return
@@ -66,44 +73,46 @@ client fn settle(man: Man) {
 
 pub client fn look(dt: number) {
     let camera = workspace.CurrentCamera ?? return
-    let mover = me() ?? return
-    let man = man_of(screen.near(mover)) ?? return
+    eyes = seen_from(camera, dt) ?? return
+    camera.CFrame = eyes * shaken()
+}
+
+client fn seen_from(camera: Camera, dt: number) -> CFrame? {
+    let mover = me() ?? return nil
+    let man = man_of(screen.near(mover)) ?? return nil
     camera.CameraType = .Scriptable
     wish = nil
     settle(man)
 
     if man.seat == nil {
-        let at = screen.place(mover) ?? return
+        let at = screen.place(mover) ?? return nil
         camera.FieldOfView = WIDE
-        camera.CFrame = CFrame(at.Position + Vector3(0, HIGH * METRE, 0)) * gaze.frame()
-        return
+        return CFrame(at.Position + Vector3(0, HIGH * METRE, 0)) * gaze.frame()
     }
 
-    let (found, place, man) = mine() ?? return
+    let (found, place, man) = mine() ?? return nil
 
     if place.job == .Gunner {
         gaze.yaw = man.turn + math.clamp(between(man.turn, gaze.yaw), -AHEAD, AHEAD)
-        let turret = found.vehicle.turret ?? return
+        let turret = found.vehicle.turret ?? return nil
         gaze.pitch = math.clamp(gaze.pitch, -math.rad(turret.down), math.rad(turret.up))
     }
 
     if behind {
-        from_behind(camera, found, dt)
-        return
+        return from_behind(camera, found, dt)
     }
 
     chase = heading_of(found.at)
 
     if place.job == .Gunner {
-        let turret = found.vehicle.turret ?? return
+        let turret = found.vehicle.turret ?? return nil
         camera.FieldOfView = if sighted { turret.narrow } else { WIDE }
-        camera.CFrame = found.gun() * CFrame(turret.sight * METRE)
         wish = wished(camera, between(man.turn, gaze.yaw), gaze.pitch - man.lift)
-        return
+        return found.gun() * CFrame(turret.sight * METRE)
     }
 
     camera.FieldOfView = if sighted and place.job != .Driver { GLASSES } else { WIDE }
-    camera.CFrame = from_seat(found, place, man)
+    from_seat(found, place, man)
 }
 
 client fn wished(camera: Camera, turn: number, lift: number) -> Vector2? {
@@ -123,21 +132,20 @@ client fn from_seat(found: Aboard, place: Place, man: Man) -> CFrame {
     (head + eye(found, place, man)) * gaze.frame()
 }
 
-client fn from_behind(camera: Camera, found: Aboard, dt: number) {
+client fn from_behind(camera: Camera, found: Aboard, dt: number) -> CFrame {
     chase += between(chase, heading_of(found.at)) * (1 - math.exp(-5 * dt))
     let far = found.vehicle.hull.Z + 5
     let round = CFrame(found.at.Position + Vector3(0, 1.4, 0) * METRE) * CFrame.Angles(0, chase + gaze.yaw, 0) * CFrame.Angles(gaze.pitch - 0.16, 0, 0)
     let from = (round * CFrame(0, 0, far * METRE)).Position
     let floor = (my_ground.earth(from.X / METRE, from.Z / METRE) + 0.5) * METRE
     camera.FieldOfView = 65
-    camera.CFrame = round.Rotation + Vector3(from.X, math.max(from.Y, floor), from.Z)
+    round.Rotation + Vector3(from.X, math.max(from.Y, floor), from.Z)
 }
 
 -- Shows the crew what is in the middle of the picture, or a vehicle close to it.
 client fn point() {
-    let camera = workspace.CurrentCamera ?? return
-    let from = camera.CFrame.Position / METRE
-    let way = camera.CFrame.LookVector
+    let from = eyes.Position / METRE
+    let way = eyes.LookVector
     var at = from + way * (meets(my_ground, from, from + way * 1500, fine: 3) ?? 1500)
     var nearest = NEARLY
 
@@ -184,9 +192,11 @@ client {
     }
 
     on Keys.back.Pressed {
-        if let (found, _, _) = mine() {
+        if let (found, place, _) = mine() {
             if found.car.able.drive == 0 {
                 give_it_up()
+            } else if place.job == .Driver {
+                back_at = os.clock() + PUTS_BACK
             }
         }
     }

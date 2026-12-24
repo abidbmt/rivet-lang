@@ -192,15 +192,14 @@ if row.fish > 0 and (top == nil or row.fish > top!.fish) {
 One `??` a line: a line that may leave from two places is two lines, each with a name for what it found.
 
 ```rivet
-struct Seat {
-    car: int
+player struct Seat {
+    car: int = 0
 }
 
-let seats: [Player: Seat] = [:]
 let cars: [int: string] = [:]
 
 fn car_of(player: Player) -> string? {
-    let seat = seats[player] ?? return nil
+    let seat = Seat.of(player) ?? return nil
     cars[seat.car]
 }
 
@@ -211,7 +210,7 @@ for player in Players.playing() {
 
 ```rivet,avoid
 fn car_of(player: Player) -> string? {
-    cars[(seats[player] ?? return nil).car] ?? return nil
+    cars[(Seat.of(player) ?? return nil).car] ?? return nil
 }
 ```
 
@@ -2002,6 +2001,20 @@ test("a finish pays ten coins") {
 test("the top catch is the biggest") {
     let top = top_catch([Catch(who: "Ana", fish: 2), Catch(who: "Bo", fish: 5)])
     expect(top!.who == "Bo")
+}
+```
+
+A check that several tests share is a `test fn` with its `expect`s in it, never a function that gives back a string or a bool for each test to compare: a failure then names the line and both values. A test of the rules alone begins with `empty: true`, never with lines that clear away what the game made.
+
+```rivet
+test fn all_weigh(catches: [Catch], at_least: int) {
+    for one in catches {
+        expect(one.fish >= at_least)
+    }
+}
+
+test("the top catches weigh most", empty: true) {
+    all_weigh([Catch(who: "Bo", fish: 5), Catch(who: "Cy", fish: 4)], 4)
 }
 ```
 

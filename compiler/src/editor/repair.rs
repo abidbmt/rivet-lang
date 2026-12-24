@@ -112,7 +112,7 @@ pub fn repair(text: &str) -> Option<Repaired> {
 
 /// `var on = 0` names a value with a word of Rivet's own, and each line that
 /// reads it then is a mistake too, `on += 1`, `{on}`: only the names are
-/// told.
+/// told. A mistake with a message of its own about the word is still told.
 fn only_the_name(text: &str, diags: &mut Vec<Diagnostic>) {
     let names = |d: &Diagnostic| d.message.contains("` is a word of Rivet's own, so nothing");
     let at = |s: Span| text.get(s.start as usize..s.end as usize).unwrap_or("");
@@ -121,12 +121,18 @@ fn only_the_name(text: &str, diags: &mut Vec<Diagnostic>) {
         .filter(|d| names(d))
         .map(|d| at(d.span))
         .collect();
+    let reads = |d: &Diagnostic| {
+        d.message.starts_with("expected ") || d.message.contains("` starts a line of its own")
+    };
     diags.retain(|d| {
+        if !reads(d) {
+            return true;
+        }
         let before = text[..d.span.start as usize].trim_end();
         let last = before
             .rfind(|c: char| !c.is_ascii_alphanumeric() && c != '_')
             .map_or(before, |i| &before[i + 1..]);
-        names(d) || !(words.contains(at(d.span)) || words.contains(last))
+        !(words.contains(at(d.span)) || words.contains(last))
     });
 }
 

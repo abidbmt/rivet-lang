@@ -1,0 +1,4 @@
+sent-away-nothing-errors.rivet:2:6: error[text]: `SentAway` is what a player reads when their save can't be kept here, and this game saves nothing
+  2 | text SentAway in English {
+    |      ^^^^^^^^
+   help: it needs a `saved struct`, whose players it is for

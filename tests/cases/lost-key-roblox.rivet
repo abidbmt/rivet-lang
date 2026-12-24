@@ -1,0 +1,11 @@
+-- Of Roblox's kinds of values, a map finds only a Vector3 again.
+let colors: [Color3: string] = [Color3(1, 0, 0): "red"]
+print(colors[Color3(1, 0, 0)] ?? "no name")
+
+let lit: Set[Vector2] = Set([Vector2(1, 2)])
+print(lit.has(Vector2(1, 2)))
+
+let places: [Vector3: int] = [:]
+places[Vector3(1, 2, 3)] += 1
+places[Vector3(1, 2, 3)] += 1
+print(places.len())

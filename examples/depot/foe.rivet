@@ -1,6 +1,7 @@
 use map.{FIELD, base_of}
 use ground.{middle}
-use units.{Unit}
+use sides.{Side}
+use units.{units_of}
 use orders.{give}
 
 -- A side that no player commands. It sends a wave through one of the three gaps now and then, and the men
@@ -10,21 +11,16 @@ let WAVE = 90               -- men
 let BETWEEN = 250           -- steps
 let GAPS = [middle(64, 26), middle(64, 64), middle(64, 101)]
 
-pub fn think(side: int, tick: int) {
+pub fn think(side: Side, tick: int) {
     if tick % BETWEEN != 200 {
         return
     }
 
-    let idle: [Unit] = []
-
-    for unit in Unit {
-        if unit.side == side and unit.task == nil and idle.len() < WAVE {
-            idle.push(unit)
-        }
-    }
+    let idle = units_of(side).filter(|unit| unit.task == nil)
 
     if idle.len() > 0 {
-        give(FIELD, idle, .Fight(GAPS[tick // BETWEEN % 3 + 1]))
-        give(FIELD, idle, .Fight(base_of(3 - side)), queued: true)
+        let wave = idle[1..math.min(idle.len(), WAVE)]
+        give(FIELD, wave, .Fight(GAPS[tick // BETWEEN % 3 + 1]))
+        give(FIELD, wave, .Fight(base_of(side.other())), queued: true)
     }
 }

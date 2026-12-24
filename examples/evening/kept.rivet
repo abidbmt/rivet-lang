@@ -1,3 +1,4 @@
+use arena.{arena}
 use keeper.{Keeper, News}
 use shelf.{Drawer, Line, Shelf}
 use people.{Deed, Trooper}
@@ -31,6 +32,12 @@ pub fn kept_deed(man: Trooper, deed: Deed) -> bool {
 pub fn kept_passes(men: [Trooper]) {
     for man in men {
         if let player = man.player {
+            -- Whoever still moves his man is there, whatever his machine says of itself: else it falls silent, plays on, and
+            -- no shot can kill him.
+            if arena.at.thing(man.id)?.hands?.there == true {
+                keeper.heard_from(player.UserId)
+            }
+
             if let body = keeper.bodies[player.UserId] {
                 body.carried = man.carried_by != 0
             }

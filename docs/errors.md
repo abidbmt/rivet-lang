@@ -1395,6 +1395,8 @@ main.rivet:7:17: error[screen]: this block is made again each time `names` chang
 
 A screen's block follows the values it reads and is made again when they change, long after the function that first made it has returned. So it gives the screen and changes nothing else ([screens](guides/screens.md)).
 
+A block that reads the clock, or a property that Roblox changes without telling, such as a Part's `Position`, would be made again every frame. Read it in a property, which is set again instead: `Visible: part.Position.Y < 0`.
+
 ## `rich`: rich text's tags, and a `Rich` where a string goes
 
 ```rivet,fails
@@ -1469,10 +1471,10 @@ expect(1 + 1 == 2)
 main.rivet:1:1: error[test]: `expect` goes in a `test`
   1 | expect(1 + 1 == 2)
     | ^^^^^^^^^^^^^^^^^^
-   help: to stop the game when something is wrong, use `error("...")`
+   help: or in a helper that tests call: `test fn check(run: Run) { ... }`; to stop the game when something is wrong, use `error("...")`
 ```
 
-`expect` says what a test wants to be true, and `rivet test` reports each one that isn't ([testing](guides/testing.md)). The same code covers `bench` blocks, which are written like tests.
+`expect` says what a test wants to be true, and `rivet test` reports each one that isn't ([testing](guides/testing.md)). A check that several tests share goes in a [`test fn`](guides/testing.md#a-check-that-several-tests-share), which the game may not call, since it is built without it. The same code covers `bench` blocks, which are written like tests.
 
 ## `plugin`: a Studio plugin's names used in a game, or a game's in a plugin
 
@@ -1590,6 +1592,7 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | `Players.CharacterAutoLoads = false` in a game whose server makes the world | Roblox sends a player with no character only what is near the world's middle | the player's `ReplicationFocus`, or scenery each client makes |
 | two actions of one `input struct` with the same key or button | one press does both at once | another key for one, or an `input struct` of its own for each when they are never wanted at once, a driver's and a gunner's |
 | `Moment.now() < (gift ?? Moment.now())` | `Moment.now()` read on both sides: on Roblox the two reads may differ or not | `let now = Moment.now()`, then `now < (gift ?? now)` |
+| `hits[(1, 2)] += 1`; a Vector2, a Color3 or a CFrame as a key; `spots[Spot(x: 1)]`, a struct made there | a map finds a key, and a set a value, only by the very one that was put in, and each of these is a new one: two hits leave two entries of 1 | a `value struct`, found by its values: `hits[Cell(x: 1, y: 2)] += 1` |
 | a sort's function that is one `>=` or `<=` | it puts a tie both ways, so the sort turns tied items around | `>` or `<`, which `rivet fix` writes |
 | `"<b>{name}</b> won"` | a rich text tag in a string shows as written: a string's tags are plain text | a `Rich`: `let line: Rich = "..."`, `fn line() -> Rich`, or a label's `Text` with `RichText: true` |
 | `type PlayerId = int` | another name for an int, which any int passes for | a type of its own: `type PlayerId: int` |

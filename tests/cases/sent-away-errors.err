@@ -1,0 +1,36 @@
+sent-away-errors.rivet:6:1: error[text]: `pub` goes where lines are declared, and Rivet declares `SentAway`'s
+  6 | pub text SentAway in English {
+    | ^^^
+   help: write `text SentAway in English { ... }`
+sent-away-errors.rivet:12:18: error[text]: the Spanish lines `SentAway` have no lines for `OldServer` and `Unreachable`
+  12 | text SentAway in Spanish {
+     |                  ^^^^^^^
+    help: `OldServer` is for when this server runs an older version of the game than their save; `Unreachable` is for when Roblox can't load their save
+sent-away-errors.rivet:13:15: error[text]: the line `Elsewhere` has no value `minutes`
+  13 |     Elsewhere(minutes: int) => "Tu jardín está abierto en otro servidor."
+     |               ^^^^^^^
+    help: write `Elsewhere => "..."`
+sent-away-errors.rivet:14:5: error[text]: the lines `SentAway` have no line `Olderserver`: Rivet declares them
+  14 |     Olderserver => "Este servidor es más viejo que tu jardín."
+     |     ^^^^^^^^^^^
+    help: did you mean `OldServer`?
+sent-away-errors.rivet:18:18: error[text]: a line of `SentAway` is text alone, with nothing worked out in it
+  18 |     Elsewhere => "Twój ogród jest otwarty na innym serwerze, {1 + 1} minuty."
+     |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: Roblox shows it in its own window once the player is out of the game
+sent-away-errors.rivet:21:5: error[text]: the line `Unreachable` is written twice in Polish
+  21 |     Unreachable => "Nie można teraz otworzyć ogrodu."
+     |     ^^^^^^^^^^^
+    help: name each line once
+sent-away-errors.rivet:24:18: error[text]: the lines `SentAway` are in Polish twice
+  24 | text SentAway in Polish {
+     |                  ^^^^^^
+    help: write each language's lines in one block
+sent-away-errors.rivet:30:18: error[text]: Rivet has no language `Germn`
+  30 | text SentAway in Germn {
+     |                  ^^^^^
+    help: did you mean `German`?
+sent-away-errors.rivet:37:18: error[text]: a line of `SentAway` is at most 500 bytes, and this one is 521
+  37 |     Elsewhere => "Ο κήπος σου είναι ανοιχτός σε άλλον διακομιστή. Ο κήπος σου είναι ανοιχτός σε άλλον διακομιστή. Ο κήπος σου είναι ανοιχτός σε άλλον διακομιστή. Ο κήπος σου είναι ανοιχτός σε άλλον διακομιστή. Ο κήπος σου είναι ανοιχτός σε άλλον διακομιστή. Ο κήπος σου είναι ανοιχτός σε άλλον διακομιστή."
+     |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: Roblox shows its own message in place of a longer one

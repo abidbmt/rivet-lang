@@ -1,0 +1,35 @@
+-- What a player does in Studio, and what is then on their screen: the panel or
+-- what is said over the game, and the first of the panel's numbers. It is said
+-- in Studio's output, which comes to `rivet dev`.
+fn does(what: string) -> string {
+    let pressed = (ReplicatedStorage.FindFirstChild("Pressed") as? StringValue)!
+    let output = (ServerStorage.FindFirstChild("Output") as? StringValue)!
+    output.Value = ""
+    pressed.Value = what
+    await task.wait(4)
+    string.split(output.Value, " TWICE")[1]
+}
+
+test("a player turns numbers on their own screen") {
+    let ana = await join("Ana")
+    await task.wait(3)
+    let before = "10 20 10 5 45 20 0.5 11 -0.25"
+    let after = "30 60 30 5 45 20 0.5 11 -0.25"
+    expect(await does("look") == "[client] game: SPEED=10")
+    expect(await does("F4 Shift") == "[client] panel: SPEED=10")
+
+    -- To the slider's right end, with the match going on.
+    expect(await does("drag SPEED") == "[client] panel: SPEED=30")
+    expect(values() == after)
+
+    -- The other set, and this one again.
+    expect(await does("F4") == "[client] panel: SPEED=10")
+    expect(values() == before)
+    expect(await does("F4 Shift") == "[client] game: SPEED=10")
+    expect(await does("F4") == "[client] A: SPEED=30")
+    expect(values() == after)
+    ask(ana)
+    await task.wait(1)
+    let (theirs, _) = told
+    expect(theirs == after)
+}

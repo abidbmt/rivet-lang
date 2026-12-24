@@ -730,7 +730,7 @@ impl<'a> Linter<'a> {
         let mut runs: Vec<&Block> = vec![&p.body];
         let mut met: BTreeSet<FnId> = BTreeSet::new();
         for (i, f) in p.fns.iter().enumerate() {
-            if f.remote == Remote::Server && f.test.is_none() {
+            if f.remote == Remote::Server && !f.tests() {
                 met.insert(i as FnId);
                 runs.push(&f.body);
             }
@@ -748,7 +748,7 @@ impl<'a> Linter<'a> {
                     At::Expr(e) => match &p.expr(e).kind {
                         TExprKind::Fn(g) => {
                             let f = &p.fns[*g as usize];
-                            if f.side != Side::Client && f.test.is_none() && met.insert(*g) {
+                            if f.side != Side::Client && !f.tests() && met.insert(*g) {
                                 more.push(&f.body);
                             }
                         }

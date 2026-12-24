@@ -507,9 +507,10 @@ impl<'a> Cases<'a> {
         let name = &def.cases[case as usize].name;
         (n > 0).then(|| {
             format!(
-                "{n} place{} `{name}` without naming it, and `rivet uses {}.{name}` lists them",
+                "{n} place{} `{name}` without naming it, and `rivet uses {}.{name}` lists {}",
                 if n == 1 { " takes" } else { "s take" },
-                def.name
+                def.name,
+                if n == 1 { "it" } else { "them" }
             )
         })
     }

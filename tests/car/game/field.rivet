@@ -1,0 +1,28 @@
+-- The guide's field, without its crates, which only a real server moves.
+
+pub let METRE = 1 / 0.28        -- studs
+
+-- What cars drive on, run into and push. Any folder may be one: tag it in Studio.
+pub tag struct Ground: Folder {}
+
+let field = Folder(Name: "Field", Parent: workspace)
+
+let put = |size: Vector3, at: CFrame, material: Enum.Material| {
+    Part(Anchored: true, Size: size * METRE, CFrame: at.Rotation + at.Position * METRE, Material: material, Color: Color3.fromRGB(106, 127, 63), Parent: field)
+}
+
+let _ = put(Vector3(500, 2, 500), CFrame(0, -1, 0), .Grass)
+let _ = put(Vector3(6, 0.5, 12), CFrame(8, 0.9, -30) * CFrame.Angles(math.rad(10), 0, 0), .Wood)
+let _ = put(Vector3(20, 0.15, 4), CFrame(-20, 0.07, -20), .Concrete)
+
+if let terrain = workspace.Terrain {
+    let chance = Random.new(4)
+
+    for _ in 1..40 {
+        let wide = chance.NextNumber(20, 45)
+        let there = CFrame.Angles(0, chance.NextNumber(0, 6.28), 0) * Vector3(0, 0, chance.NextNumber(60, 220))
+        terrain.FillBall((there - Vector3(0, wide * 0.9, 0)) * METRE, wide * METRE, .Grass)
+    }
+}
+
+let _ = Ground.add(field)

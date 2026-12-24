@@ -1,5 +1,6 @@
 use map.{FIELD, base_of}
-use units.{Unit, Kind, add_unit, remove_everyone}
+use sides.{Side}
+use units.{Unit, Kind, add_unit, living, remove_everyone, units_of}
 use crowd.{step_crowd, STEP}
 use orders.{give, carry_on}
 use sight.{look_round, sees, forget_all}
@@ -8,6 +9,10 @@ use guns.{run_plants, new_plants}
 
 -- The battle, ten steps a second: who sees whom, who fires, who goes on to the next order, and everybody
 -- a step on.
+
+let MEN = 480
+let GUNNERS = 100
+let CARS = 20
 
 pub var tick = 0
 
@@ -30,20 +35,36 @@ pub fn walk() {
     step_crowd(FIELD, tick)
 }
 
--- Puts `count` of a kind in a block round `heart`, twice as long from north to south as it is wide.
-pub fn muster(side: int, kind: Kind, count: int, heart: Vector3) -> [Unit] {
-    let apart = kind.round() * 2.5
+-- Puts `count` of a kind in a block round `heart`, twice as long from north to south as it is wide. Nobody
+-- starts in stone: whoever would, stands behind the last row instead.
+pub fn muster(side: Side, kind: Kind, count: int, heart: Vector3) -> [Unit] {
+    let apart = kind.kit().round * 2.5
     let wide = math.ceil(math.sqrt(count / 2))
     let deep = math.ceil(count / wide)
     let units: [Unit] = []
+    var i = 0
 
-    for i in 0..count - 1 {
+    while units.len() < count {
         let across = i % wide - (wide - 1) / 2
         let down = i // wide - (deep - 1) / 2
-        units.push(add_unit(side, kind, heart + Vector3(across * apart, 0, down * apart)))
+        let at = heart + Vector3(across * apart, 0, down * apart)
+        i += 1
+
+        if FIELD.ways_for(kind).open_at(at) {
+            units.push(add_unit(side, kind, at))
+        }
     }
 
     units
+}
+
+-- A whole side where it starts, the riflemen in front and the cars behind.
+pub fn muster_side(side: Side) {
+    let base = base_of(side)
+    let ahead = Vector3(side.ahead(), 0, 0)
+    muster(side, .Rifleman, MEN, base + ahead * 62)
+    muster(side, .Gunners, GUNNERS, base + ahead * 8)
+    muster(side, .Car, CARS, base - ahead * 26)
 }
 
 pub fn clear_battle() {
@@ -59,21 +80,19 @@ fn run(seconds: number) {
     }
 }
 
-let WEST = base_of(1)
+let WEST = base_of(.West)
 let AHEAD = WEST + Vector3(60, 0, 0)
 
-test("an order moves the first of them in the next step") {
-    clear_battle()
-    let men = muster(1, .Rifleman, 200, WEST)
+test("an order moves the first of them in the next step", empty: true) {
+    let men = muster(.West, .Rifleman, 200, WEST)
     run(1)
-    give(FIELD, men, .Walk(base_of(2)))
+    give(FIELD, men, .Walk(base_of(.East)))
     step_battle()
     expect(men.find(|unit| unit.speed.Magnitude > 5) != nil)
 }
 
-test("orders given one after another are done in turn") {
-    clear_battle()
-    let men = muster(1, .Rifleman, 40, WEST)
+test("orders given one after another are done in turn", empty: true) {
+    let men = muster(.West, .Rifleman, 40, WEST)
     let north = WEST + Vector3(40, 0, -120)
     give(FIELD, men, .Walk(north))
     give(FIELD, men, .Walk(AHEAD), queued: true)
@@ -95,10 +114,19 @@ test("orders given one after another are done in turn") {
     }
 }
 
-test("whoever attacks goes after them, and stands to fire") {
-    clear_battle()
-    let men = muster(1, .Rifleman, 20, WEST)
-    let foes = muster(2, .Rifleman, 1, WEST + Vector3(120, 0, 0))
+test("orders without end are not remembered without end", empty: true) {
+    let men = muster(.West, .Rifleman, 1, WEST)
+
+    for _ in 1..1000 {
+        give(FIELD, men, .Walk(AHEAD), queued: true)
+    }
+
+    expect(men[1].later.len() == 20)
+}
+
+test("whoever attacks goes after them, and stands to fire", empty: true) {
+    let men = muster(.West, .Rifleman, 20, WEST)
+    let foes = muster(.East, .Rifleman, 1, WEST + Vector3(120, 0, 0))
     give(FIELD, men, .Attack(foes[1]))
     run(3)
     expect(Unit.has(foes[1]))
@@ -114,10 +142,9 @@ test("whoever attacks goes after them, and stands to fire") {
     expect(men.find(|unit| unit.going) == nil)
 }
 
-test("who is told to fight on the way stands while there is a foe, and who walks does not") {
-    clear_battle()
-    let men = muster(1, .Rifleman, 20, WEST)
-    let foes = muster(2, .Car, 1, WEST + Vector3(90, 0, 0))
+test("who is told to fight on the way stands while there is a foe, and who walks does not", empty: true) {
+    let men = muster(.West, .Rifleman, 20, WEST)
+    let foes = muster(.East, .Car, 1, WEST + Vector3(90, 0, 0))
     foes[1].health = 100000
     foes[1].ready = 100000
     give(FIELD, men, .Fight(AHEAD + Vector3(100, 0, 0)))
@@ -128,12 +155,11 @@ test("who is told to fight on the way stands while there is a foe, and who walks
     expect(men.find(|unit| unit.at.X < foes[1].at.X) == nil)
 }
 
-test("men told to hold stay there when others walk through them") {
-    clear_battle()
-    let guards = muster(1, .Rifleman, 5, AHEAD)
+test("men told to hold stay there when others walk through them", empty: true) {
+    let guards = muster(.West, .Rifleman, 5, AHEAD)
     let stood = guards.map(|unit| unit.at)
     give(FIELD, guards, .Hold)
-    let men = muster(1, .Rifleman, 60, WEST)
+    let men = muster(.West, .Rifleman, 60, WEST)
     give(FIELD, men, .Walk(AHEAD + Vector3(60, 0, 0)))
 
     for _ in 1..150 {
@@ -147,40 +173,59 @@ test("men told to hold stay there when others walk through them") {
     expect(men.find(|unit| unit.at.X < AHEAD.X) == nil)
 }
 
-test("a gun fires at whoever its side sees, and its shells strike") {
-    clear_battle()
-    let foes = muster(2, .Rifleman, 40, Vector3(330, 0, 256))
-    muster(1, .Rifleman, 1, Vector3(270, 0, 256))[1].health = 1000000
+test("a gun fires at whoever its side sees, and its shells strike", empty: true) {
+    let foes = muster(.East, .Rifleman, 40, Vector3(330, 0, 256))
+    muster(.West, .Rifleman, 1, Vector3(270, 0, 256))[1].health = 1000000
     run(90)
-    expect(foes.filter(|unit| Unit.has(unit)).len() < 40)
+    expect(living(foes).len() < 40)
 }
 
-bench("a step of a battle, 600 a side") {
-    clear_battle()
-
-    for side in 1..2 {
-        let east = if side == 1 { 1 } else { -1 }
-        let base = base_of(side)
-        muster(side, .Rifleman, 480, base + Vector3(east * 60, 0, 0))
-        muster(side, .Gunners, 100, base)
-        muster(side, .Car, 20, base - Vector3(east * 30, 0, 0))
+bench("a step of a battle, 600 a side", empty: true) {
+    for side in Side.cases {
+        muster_side(side)
     }
 
-    for side in 1..2 {
-        let units: [Unit] = []
+    for unit in Unit {
+        unit.health = 1000000
+    }
 
-        for unit in Unit {
-            unit.health = 1000000
-
-            if unit.side == side {
-                units.push(unit)
-            }
-        }
-
-        give(FIELD, units, .Fight(base_of(3 - side)))
+    for side in Side.cases {
+        give(FIELD, units_of(side), .Fight(base_of(side.other())))
     }
 
     measure {
         step_battle()
+    }
+}
+
+test("cars keep out of the stone, and all come to rest beside each other", empty: true) {
+    muster(.West, .Rifleman, 480, base_of(.West) + Vector3(62, 0, 0))
+    muster(.West, .Gunners, 100, base_of(.West) + Vector3(8, 0, 0))
+    let cars = muster(.West, .Car, 20, base_of(.West) - Vector3(26, 0, 0))
+    let everybody: [Unit] = []
+
+    -- Nobody starts in stone either: from there they would never get out.
+    for unit in Unit {
+        expect(FIELD.ways_for(unit.kind).open_at(unit.at))
+        everybody.push(unit)
+    }
+
+    give(FIELD, everybody, .Fight(Vector3(330, 0, 256)))
+
+    for _ in 1..450 {
+        step_battle()
+
+        for car in cars {
+            -- A car is ten studs long, so its middle stays about half of that from any stone.
+            expect(FIELD.ways.slide(car.at, car.at, radius: 4) == car.at)
+        }
+    }
+
+    for unit in everybody {
+        expect(not unit.going)
+
+        for other in everybody {
+            expect(other == unit or (other.at - unit.at).Magnitude > (unit.kit.round + other.kit.round) * 0.75)
+        }
     }
 }

@@ -111,6 +111,9 @@ pub struct Kept {
 
     -- A program that a player finds in the seat he wants makes room.
     makes_room: bool = false
+
+    -- The step at which a car is put back onto the road, 0 for none.
+    put_back: int = 0
 }
 
 pub enum What {

@@ -171,9 +171,9 @@ Puts `.rivet` files, or every one in a folder, in Rivet's one layout: four space
 
 Runs the program's tests off Roblox, each on its own: those that need only Luau on Luau, and those that reach Roblox on Rivet's stand-in server. Each player who joins a test has the client's program run for them; `--ping 150 --loss 2` puts them 150 ms from the server, there and back, with 2% of what is sent lost. With `--coverage`, it lists the lines no test ran. With `--roblox`, the tests that reach Roblox run on a real server of the test place too, through Open Cloud, and fail where the stand-in and Roblox disagree; the last line names the Roblox they ran on. With `--verbose`, each test shows what it printed, and a test with players a second long or more the bytes the server sent each player; with `--roblox` it also lists the place's switches for changes Roblox rolls out. With `--next`, they run on the Roblox that is coming: every switch the test place leaves at `Default` turned on, and a test that fails there is run again with each switch on alone, to name the one it needs. It fails if any test fails. See [Testing](../guides/testing.md).
 
-### `rivet story <project|file.rivet> [<name>] [-O0|-O1]`
+### `rivet story <project|file.rivet> [<name>] [--pictures <folder>] [-O0|-O1]`
 
-Shows the program's `story` blocks on Rivet's stand-in server, or only the one named: each screen an Instance a line, with its name, text or image, place, size, and whether it is hidden. It fails if a story stops. `rivet test` shows each once too. See [language.md](../../language.md#stories).
+Shows the program's `story` blocks on Rivet's stand-in server, or only the one named: each screen an Instance a line, with its name, text or image, place, size, and whether it is hidden. Then it says what is wrong with it on a phone held either way, a tablet, a computer and a TV, as it is and with the largest text and longer words: words cut off, a button too small for a finger, or one a gamepad can't get to. With `--pictures`, it draws each on every one into that folder, and `index.html` there shows them all. It fails if a story stops or a screen is wrong. `rivet test` shows each once too. See [language.md](../../language.md#stories).
 
 ### `rivet bench <project|file.rivet> [-O0|-O1] [--seconds <n>]`
 

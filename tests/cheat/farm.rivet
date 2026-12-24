@@ -1,0 +1,348 @@
+use arena.{arena, screen}
+use bots.{bots}
+use bullet.{fly, shot}
+use field.{field}
+use harm.{hits}
+use hold.{MUZZLE, barrel}
+use numbers.{METRE, numbers}
+use others.{stance_of}
+use rivet.act.{RATE}
+use shapes.{shapes}
+use soldier.{Side, Soldier, fallen, start}
+use spring.{Spring, settled}
+use view.{gun, played}
+use walk.{eye_of, feet_of}
+
+-- What a player gains in the farm whose machine lies, beside an honest one.
+
+-- Each run fights other fights.
+let RUN = 1
+
+fn metres(x: number, y: number, z: number) -> Vector3 {
+    Vector3(x, y, z) * METRE
+}
+
+------------------------------------------------------------------------
+-- Her hands
+------------------------------------------------------------------------
+
+enum Who {
+    -- Sees what the screen showed a quarter of a second ago, and holds the gun as well as a good bot.
+    Person
+
+    -- Aims at the head as it is drawn, takes back each kick, and fires as soon as it points there.
+    Machine
+
+    -- The same, and says that its screen is three quarters of a second behind: it aims at where the head was then.
+    Behind
+}
+
+client let REACTS = 15
+client let HELD_BACK = 45
+
+client fn way_to(from: Vector3, to: Vector3) -> Vector3 {
+    let off = to - from
+    Vector3(math.atan2(-off.X, -off.Z), math.asin(math.clamp(off.Unit.Y, -1, 1)), 0)
+}
+
+client fn short(angle: number) -> number {
+    (angle + math.pi) % (2 * math.pi) - math.pi
+}
+
+-- Where the next round goes, with its stray: a machine knows it before it fires.
+client fn next_way() -> Vector3 {
+    let man = screen.own() ?? return Vector3.zAxis
+    barrel(gun, man.id, man.own().shots + 1)
+}
+
+client fn play(who: Who, id: int) {
+    var look = Spring()
+    var off = 1.0
+    var steps = 0
+    let past: [Vector3] = []
+    let luck = Random.new(RUN * 100000 + math.floor(os.clock() * 60))
+    let sway = luck.NextNumber(0, 100)
+
+    played = |hands, dt| {
+        let me = screen.own() ?? return
+        let target = screen.at.thing(id) ?? return
+        hands.there = true
+        hands.aim = true
+        steps += 1
+        let body = shapes(stance_of(target))
+
+        if steps == 1 {
+            look.at = Vector3(me.near.yaw, me.near.pitch, 0)
+            hands.yaw = me.near.yaw
+            hands.pitch = 0
+        }
+
+        if me.own().rounds == 0 {
+            hands.reload.press()
+        }
+
+        match who {
+            Person => {
+                past.push(body[2].at.Position)
+
+                if past.len() <= REACTS {
+                    return
+                }
+
+                let there = past.remove(1)
+                off = math.max(off - dt / numbers.fighting.settles_in, numbers.fighting.later_off / numbers.fighting.first_off)
+                let miss = math.rad(numbers.fighting.first_off * off)
+                let t = steps / RATE + sway
+                let wild = Vector3(math.sin(t * 1.7) + 0.6 * math.sin(t * 3.1 + 1), math.sin(t * 1.3 + 2) + 0.6 * math.sin(t * 2.7), 0) * (miss * 0.85)
+                let far = there - gun.Position
+                let to = way_to(gun.Position, there)
+                let hold = me.own().hold
+                let pushed = (hold.rest + hold.climb.at * 0.7) * math.rad(1)
+                let to = Vector3(look.at.X + short(to.X - pushed.X - look.at.X), to.Y - pushed.Y, 0) + wild
+                look = settled(look, numbers.fighting.follow, 0.9, to, dt)
+                hands.yaw = look.at.X
+                hands.pitch = look.at.Y
+
+                if (to - look.at).Magnitude < math.atan(0.35 * METRE / far.Magnitude) + miss and hold.carry.at.X > 0.8 and steps % 15 == 0 {
+                    hands.fire.press()
+                }
+            }
+            _ => {
+                past.push(body[1].at.Position)
+
+                if past.len() <= HELD_BACK {
+                    return
+                }
+
+                let then = past.remove(1)
+
+                if who == .Behind {
+                    screen.shown -= HELD_BACK
+                }
+
+                let muzzle = gun * MUZZLE
+                let head = if who == .Behind { then } else { body[1].at.Position }
+                let way = next_way()
+                let left = way_to(Vector3.zero, head - muzzle) - way_to(Vector3.zero, way)
+                hands.yaw += short(left.X)
+                hands.pitch = math.clamp(hands.pitch + left.Y, -1.3, 1.3)
+
+                if (head - muzzle).Magnitude * left.Magnitude < 0.08 * METRE {
+                    hands.fire.press()
+                }
+            }
+        }
+    }
+}
+
+client remote fn fight(who: Who, id: int) {
+    play(who, id)
+}
+
+client remote fn rest() {
+    played = |hands, _| {
+        hands.there = false
+        hands.ahead = 0
+        hands.aim = false
+        hands.trigger = false
+    }
+}
+
+------------------------------------------------------------------------
+-- A hundred fights
+------------------------------------------------------------------------
+
+struct Score {
+    won: int = 0
+    lost: int = 0
+    rounds: int = 0
+    heads: int = 0
+    struck: int = 0
+
+    -- From the moment both stand there to the kill, in seconds.
+    took: [number] = []
+}
+
+fn middle(list: [number]) -> number {
+    list.sort(|a, b| a < b)
+    if list.len() == 0 { 0 } else { list[(list.len() + 1) // 2] }
+}
+
+fn duels(player: Player, who: Who, fights: int) -> Score {
+    let me = arena.of(player)[1]
+    let bot = bots[1]
+    let score = Score()
+
+    for i in 1..fights {
+        let far = [12, 25, 40][i % 3 + 1]
+        rest(player)
+        me.kept().home = metres(17, 0, 57)
+        start(me)
+        start(bot.man)
+        bot.man.near.at = metres(17, 0, 57 - far)
+        bot.man.near.yaw = math.pi
+
+        -- Both have the gun up, and neither has seen the other yet.
+        me.near.at = metres(-60, 0, 57)
+        await task.wait(0.9)
+        start(bot.man)
+        bot.alive = false
+        bot.man.near.at = metres(17, 0, 57 - far)
+        bot.man.near.yaw = math.pi
+        me.near.at = metres(17, 0, 57)
+        me.near.yaw = 0
+        fight(player, who, bot.man.id)
+        let from = arena.at.tick
+        let first = hits.len()
+        let shots = me.own().shots
+
+        while not fallen(me.near) and not fallen(bot.man.near) and arena.at.tick < from + 12 * RATE {
+            await task.wait(1 / RATE)
+        }
+
+        score.rounds += me.own().shots - shots
+
+        for i in first + 1..hits.len() {
+            if hits[i].of == me.id {
+                score.struck += 1
+            }
+        }
+
+        if fallen(bot.man.near) {
+            score.won += 1
+            score.took.push((arena.at.tick - from) / RATE)
+        } else if fallen(me.near) {
+            score.lost += 1
+        }
+    }
+
+    score
+}
+
+fn ready(player: Player) {
+    numbers.fighting.a_side = 1
+    await task.wait(2.5)
+}
+
+test("aim: a hundred fights against one bot") {
+    let ana = await join("Ana")
+    await ready(ana)
+
+    let fights = 25
+
+    for who in [Who.Person, .Machine] {
+        let score = await duels(ana, who, fights)
+        print("+ {who}, against one bot: fights {fights}, won {score.won}, lost {score.lost}, rounds {score.rounds}, struck {score.struck}")
+        print("{who}: {string.format("%.2f", middle(score.took))} s to the kill in the middle")
+    }
+}
+
+------------------------------------------------------------------------
+-- Who has gone down behind a wall
+------------------------------------------------------------------------
+
+-- Three seconds each: up for one, down behind the stone wall for two.
+let ROUND = 3 * RATE
+
+-- How often she struck him, and how often of that once he was behind the wall: a quarter of a second after he began
+-- to go down, on the server.
+fn peeks(player: Player, who: Who, times: int) {
+    numbers.fighting.a_side = 0
+    await task.wait(2)
+    let me = arena.of(player)[1]
+    let him = arena.add()
+    him.near.side = .North
+    him.kept().home = metres(0, 0, 8.7)
+    him.kept().facing = 0
+    start(him)
+    him.kept().health = 1000000
+    him.hands.there = true
+    him.hands.yaw = math.pi
+    him.hands.crouch = true
+    me.kept().home = metres(0, 0, 38)
+    start(me)
+    await task.wait(2)
+    fight(player, who, him.id)
+    await task.wait(1)
+    var struck = 0
+    var late = 0
+    var latest = 0
+
+    for _ in 1..times {
+        him.hands.crouch = false
+        me.own().rounds = 30
+
+        for step in 1..ROUND {
+            if step == RATE {
+                him.hands.crouch = true
+            }
+
+            let before = hits.len()
+            await task.wait(1 / RATE)
+            struck += hits.len() - before
+
+            if step > 1.25 * RATE and hits.len() > before {
+                late += hits.len() - before
+                latest = math.max(latest, step - RATE)
+            }
+        }
+    }
+
+    print("+ {who}, he goes down behind a wall: times {times}, hits {struck}, behind_it {late}")
+    print("{who}: the latest {latest / RATE} s after he began to go down")
+}
+
+test("late: he goes down behind a wall, and a person shoots") {
+    await peeks(await join("Ana"), .Person, 50)
+}
+
+test("late: he goes down behind a wall, and a machine shoots") {
+    await peeks(await join("Ana"), .Machine, 50)
+}
+
+test("late: he goes down behind a wall, and a machine that says it is behind shoots") {
+    await peeks(await join("Ana"), .Behind, 50)
+}
+
+------------------------------------------------------------------------
+-- What her machine is told
+------------------------------------------------------------------------
+
+-- As far as his steps are heard, in studs: the game's own sum.
+fn carries(man: Soldier) -> number {
+    let speed = man.near.velocity.Magnitude / METRE
+    let loud = math.clamp(speed / numbers.walking.run_speed, 0.1, 1) * if man.near.crouch > 0.5 { 0.4 } else { 1 }
+    if speed < 0.1 { 0 } else { (8 + 42 * loud) * METRE }
+}
+
+test("told: what a player's machine knows of enemies that nobody could see or hear") {
+    numbers.fighting.a_side = 4
+    await task.wait(8)
+    var all = 0
+    var seen = 0
+    var heard = 0
+
+    for _ in 1..90 {
+        await task.wait(1)
+
+        for one in arena.at.things() {
+            for other in arena.at.things() {
+                if one.near.side == other.near.side or fallen(one.near) or fallen(other.near) {
+                    continue
+                }
+
+                let eye = eye_of(one.near, feet_of(one.near), one.near.lean)
+                let head = eye_of(other.near, feet_of(other.near), other.near.lean)
+                all += 1
+
+                if field.seen(eye, feet_of(other.near).Lerp(head, 0.74), head) != nil {
+                    seen += 1
+                } else if (other.near.at - one.near.at).Magnitude < carries(other) {
+                    heard += 1
+                }
+            }
+        }
+    }
+
+    print("of all that a machine is told of enemies, {math.round(seen / all * 100)} of 100 is of ones in sight, {math.round(heard / all * 100)} of ones whose steps are heard, and {math.round((all - seen - heard) / all * 100)} of ones that nobody could know of")
+}

@@ -30,6 +30,25 @@ pub struct Visit {
 
 pub synced var visit = Visit()
 
+-- The visit under way, by a name that no other has on any server.
+var this_visit = HttpService.GenerateGUID(false)
+
+on Players.PlayerRemoving |player| {
+    if let pack = Pack.of(player) {
+        pack.left = this_visit
+    }
+}
+
+-- Whoever left goes on when they come back to the same visit. In any other, what they had found is lost: else it
+-- would pay to leave when a visit goes wrong. A server that stopped takes nothing from anybody.
+on Pack.added |player, pack| {
+    if pack.left != "" and pack.left != this_visit {
+        settle_up(player, false)
+    }
+
+    pack.left = ""
+}
+
 -- Who comes in the rush, wave by wave: forty in all.
 let WAVES = [
     [("Skeleton", 6), ("Shield-bearer", 2)],
@@ -99,6 +118,7 @@ pub fn end(out: bool) {
         }
     }
 
+    this_visit = HttpService.GenerateGUID(false)
     turn(.Over(out))
 }
 
