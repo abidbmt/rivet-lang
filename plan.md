@@ -120,6 +120,16 @@ It also gets what nearly every excellent Roblox game builds for itself: weapons 
 
 These are first guesses. A measurement may correct them, never a wish to pass.
 
+## Documentation
+
+The owner learned Rivet from the docs and from [their page](https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5), with the docs, the playground and Rivet beside Luau. Great documentation is part of Rivet, not something written about it.
+
+- **Nothing you can learn there goes away.** Text is cut only where the same thing is said twice, and only once its better place is there.
+- **A form isn't finished until the docs show it,** with code that `cargo test` runs, the Luau it replaces, and what the compiler says to the usual slip. The same goes for each part of the framework, with something to play.
+- **The page is never behind.** It is published again when a page of the docs or a form changes.
+- **What changed** is a page of its own: every change to how Rivet looks, newest first, before and after, with the reason in one line.
+- **To come,** once the farm has settled the code they show: Rivet in 15 minutes, and guides for a big game's files, bad connections, who is told what, speed, finding a bug, several places, and working in a team.
+
 ## What is not proven
 
 - A strafing player is drawn 1.1 pixels off on a real server, against 8.9 with the usual way. It still has 0.8 hitches a second, and the bar is 0.5. Nobody has seen it on a screen yet.
