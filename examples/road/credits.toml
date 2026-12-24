@@ -1,7 +1,15 @@
 [[credit]]
-files = ["sounds/engine.ogg"]
-name = "The engine"
-maker = "Rivet"
-source = "worked out by a program: six cylinders at 1,500 turns, no recording"
-license = "ours"
+files = ["sounds.rivet"]
+name = "The road's sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2016 to 2024"
+maker = "3maze, BlueZone, Charlie Atanasyan, DavidDumais, Digital Rain Lab, Eneas Mentzel, FLYSOUND, Fascinated Sound, Gamemaster Audio, Hzandbits, Ivo Vicic, Justsoundeffects, Pole Position, Pole Position Production, RZ Post, Raconteur Sound, Sound Spark, SoundHolder, Soundrangers"
+source = "https://sonniss.com/gameaudiogdc"
+license = "Sonniss GameAudioGDC, free in games"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["sounds.rivet"]
+name = "The crew's words, said by Kokoro-82M with its stock voices: a program's, and no real person's"
+maker = "hexgrad"
+source = "https://huggingface.co/hexgrad/Kokoro-82M"
+license = "Apache 2.0"
 taken = "2026-12-24"
