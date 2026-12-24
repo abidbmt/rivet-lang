@@ -22194,10 +22194,14 @@ impl<'a> Checker<'a> {
                                         "`{how}` changes the server's alone. Make it whole in a function, and give the client its own: `client let mine = made()`"
                                     ),
                                 });
-                            } else {
+                            }
+                            let plain = wrong.help.clone();
+                            let wrong = told(wrong);
+                            // A step says how it is mended itself.
+                            if wrong.help == plain && !self.one_side.contains_key(l) {
                                 other_side.push((errors.len(), *l, side));
                             }
-                            errors.push(told(wrong));
+                            errors.push(wrong);
                         } else if side == Side::Client
                             && !std::mem::replace(&mut client_locals[*l as usize], true)
                             && let Some(&value) = shared.get(l)

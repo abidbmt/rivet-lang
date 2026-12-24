@@ -49,7 +49,7 @@ string-words.rivet:14:12: error[no-member]: string has no method `substring`
 string-words.rivet:15:12: error[no-member]: string has no method `isEmpty`
   15 | print(text.isEmpty())
      |            ^^^^^^^
-    help: Luau's functions take the string first: `text == ""`
+    help: `text == ""` asks whether it is empty
 string-words.rivet:16:12: error[no-member]: string has no method `toString`
   16 | print(text.toString())
      |            ^^^^^^^^
