@@ -21,7 +21,7 @@ match-errors.rivet:24:9: error[values]: `Stunned` holds 1 value, and is given 2:
 match-errors.rivet:25:12: error[match]: two Goal values are compared with `match`
   25 | let same = Goal.Stunned(ends: 1) == Goal.Stunned(ends: 1)
      |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    help: `==` tests a case that holds no values, such as `goal == .Walking`
+    help: `is` asks which case one is, `goal is .Walking`, and `==` whether it is one written there, `goal == .Hitting(tree)`
 match-errors.rivet:26:26: error[values]: this value of `Stunned` is `ends`, not `at`
   26 | let named = Goal.Stunned(at: 1)
      |                          ^^

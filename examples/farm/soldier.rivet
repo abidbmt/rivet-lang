@@ -83,15 +83,12 @@ pub fn go(man: Soldier, to: Doing) {
 }
 
 pub fn fallen(near: Near) -> bool {
-    match near.doing {
-        Fallen(_) => true
-        _ => false
-    }
+    near.doing is .Fallen
 }
 
 -- Whoever has fallen neither walks nor shoots.
 pub fn limits(near: Near, tired: number) -> Limits {
-    Limits(tired: tired, may: if near.doing == .Up { .All } else { .Nothing })
+    Limits(tired: tired, may: if near.doing is .Up { .All } else { .Nothing })
 }
 
 -- A new life, at a place and looking a way.

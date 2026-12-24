@@ -91,7 +91,7 @@ pub fn stood(man: Soldier, moment: number) -> Stance {
     if i == track.ticks.len() {
         let body = old.near.body
 
-        if old.near.doing == .Up and body.climb == nil {
+        if old.near.doing is .Up and body.climb == nil {
             let gone = old.near.body.velocity * (math.min(moment - track.ticks[i], FARTHEST) / RATE)
             old.feet += gone
             body.stride += Vector3(gone.X, 0, gone.Z).Magnitude / METRE / numbers.man.walking.pace_least
@@ -152,7 +152,7 @@ fn leg(hip: Vector3, foot: Vector3, ahead: Vector3, side: Vector3) -> [Piece] {
 pub fn limbs(body: Stance) -> [Piece] {
     let near = body.near.body
 
-    if body.pose == .Sits {
+    if body.pose is .Sits {
         near.crouch = 0.55
     }
 

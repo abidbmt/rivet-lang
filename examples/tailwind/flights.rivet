@@ -104,7 +104,7 @@ pub server remote fn park(player: Player) {
     let pilot = Pilot.of(player) ?? return
     let sortie = pilot.sortie ?? return
 
-    if sortie.watch.phase == .Parked {
+    if sortie.watch.phase is .Parked {
         put_away(pilot)
     } else {
         tell(player, "Stop first: park with the brakes on.")

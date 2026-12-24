@@ -196,7 +196,7 @@ pub fn inside(at: Vector3, box: Cover) -> bool {
 }
 
 pub fn blocked(at: Vector3, boxes: [Cover]) -> bool {
-    at.Y < 0 or boxes.find(|box| inside(at, box)) != nil
+    at.Y < 0 or boxes.any(|box| inside(at, box))
 }
 
 -- Who joins which side: the side picked, unless it already has more; else the smaller side, Red when even.

@@ -66,7 +66,7 @@ pub fn owner(evening: Evening, place: Place) -> Owned {
 }
 
 fn men_of(evening: Evening, band: Band) -> int {
-    if band.real { evening.of_squad(band.squad.number).filter(|man| man.up()).len() } else { band.count + evening.of_squad(band.squad.number).len() }
+    if band.real { evening.of_squad(band.squad.number).count(|man| man.up()) } else { band.count + evening.of_squad(band.squad.number).len() }
 }
 
 fn next_east(place: Place) -> Place {
@@ -120,7 +120,7 @@ fn raise(evening: Evening, band: Band, ways: Ways) {
 
 fn dissolve(evening: Evening, band: Band) {
     let men = evening.of_squad(band.squad.number)
-    band.count = men.filter(|man| man.up()).len()
+    band.count = men.count(|man| man.up())
     band.real = false
 
     for man in men {
@@ -140,7 +140,7 @@ fn lead_of(men: [Trooper]) -> Trooper? {
         return leader
     }
 
-    let next = up.find(|_| true) ?? return nil
+    let next = up.first() ?? return nil
 
     for man in men {
         man.role = .Rifleman
@@ -298,9 +298,9 @@ fn settle_in(evening: Evening, band: Band) {
 fn own(evening: Evening) {
     for owned in evening.owned {
         let near = |man: Trooper| man.up() and man.seat == 0 and (man.at - owned.place.at()).Magnitude < owned.place.round() + 5 * METRE
-        let ours = evening.men.find(|man| man.side == .South and near(man)) != nil
-        let men = evening.men.find(|man| man.side == .North and near(man)) != nil
-        let theirs = men or evening.bands.find(|band| not band.real and band.count > 0 and (band.at - owned.place.at()).Magnitude < owned.place.round()) != nil
+        let ours = evening.men.any(|man| man.side == .South and near(man))
+        let men = evening.men.any(|man| man.side == .North and near(man))
+        let theirs = men or evening.bands.any(|band| not band.real and band.count > 0 and (band.at - owned.place.at()).Magnitude < owned.place.round())
         let taken = if owned.side == .South { theirs and not ours } else { ours and not theirs }
 
         if not taken {
@@ -387,7 +387,7 @@ pub fn north_thinks(evening: Evening, plan: Plan, seconds: number, ways: Ways) {
     loop {
         let there = evening.bands.filter(|band| band.place == from and band.want == .Hold and men_of(evening, band) >= 10)
 
-        if let band = there.find(|_| true) {
+        if let band = there.first() {
             comes_again(evening, band, target.place, ways)
             plan.returns += 1
             return

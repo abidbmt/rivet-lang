@@ -1,0 +1,46 @@
+if-let-case-errors.rivet:27:8: error[match]: `Walking` holds nothing to take out: ask for it with `man.doing is .Walking`
+  27 | if let Walking = man.doing {
+     |        ^^^^^^^
+if-let-case-errors.rivet:31:8: error[match]: `South` holds nothing to take out: ask for it with `man.side == .South`
+  31 | if let South = man.side {
+     |        ^^^^^
+if-let-case-errors.rivet:35:8: error[match]: this takes nothing out of `Down`: ask for it with `man.doing is .Down`
+  35 | if let Down(_) = man.doing {
+     |        ^^^^^^^
+if-let-case-errors.rivet:39:8: error[no-member]: `Doing` has no case `Fallen`
+  39 | if let Fallen(x) = man.doing {
+     |        ^^^^^^
+if-let-case-errors.rivet:40:11: error[no-name]: no name `x` here
+  40 |     print(x)
+     |           ^
+    help: did you mean `n`?
+if-let-case-errors.rivet:43:8: error[values]: `Down` holds 1 value, and this names 2
+  43 | if let Down(a, b) = man.doing {
+     |        ^^^^^^^^^^
+if-let-case-errors.rivet:47:8: error[wrong-type]: this is a case of an enum, and the value is int
+  47 | if let Down(x) = n {
+     |        ^^^^^^^
+if-let-case-errors.rivet:51:8: error[wrong-type]: this is a case of an enum, and the value is Result[int, string]?
+  51 | if let Err(why) = may(3) {
+     |        ^^^^^^^^
+if-let-case-errors.rivet:55:16: error[values]: `next` stands where `Hitting` holds `what`: values without names are taken in order, so `next` would be its `what`
+  55 | if let Hitting(next, what) = man.mate?.doing {
+     |                ^^^^
+    help: write them in order, `Hitting(what, next)`, or take one by its name, `next: next`
+if-let-case-errors.rivet:59:8: error[match]: this takes nothing out of `Down`: ask for it with `man.doing is .Down`
+  59 | if let Down = man.doing {
+     |        ^^^^
+if-let-case-errors.rivet:63:16: error[maybe-nil]: `if let` needs a value that may be nil, and this is Doing
+  63 | if let doing = man.doing {
+     |                ^^^^^^^^^
+    help: use `let` and `if`
+if-let-case-errors.rivet:67:11: error[match]: `Walking` holds nothing to take out: ask for it with `man.doing is .Walking`
+  67 | while let Walking = man.doing {
+     |           ^^^^^^^
+if-let-case-errors.rivet:71:12: error[flow]: an `if` that gives a value needs an `else`
+  71 | let gone = if let Down(ends) = man.doing { ends }
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+if-let-case-errors.rivet:78:5: error[planned]: this pattern after `for` is planned, not built yet
+  78 | for Down(x) in [man.doing] {
+     |     ^^^^^^^
+    help: language.md lists what is built and what is planned

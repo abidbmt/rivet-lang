@@ -31,7 +31,8 @@ Rivet compiles to Luau and runs on Roblox's own engine, so everything you know a
 | `tostring(x)` | `"{x}"`, which shows a list, map or struct too |
 | `tonumber(text)` | `int.parse(text)` or `number.parse(text)`, each an optional |
 | `table.insert(list, x)`, `table.concat(list, ", ")` | `list.push(x)`, `list.join(", ")`; the `table` call works, typed, and warns |
-| `table.find(list, x)`, a loop to find one | `list.contains(x)`, `list.find(\|x\| ...)` |
+| `table.find(list, x)`, a loop to find one | `list.contains(x)`, `list.find(\|x\| ...)`, `list.any(\|x\| ...)` |
+| a loop that keeps the nearest so far | `list.least(\|x\| ...)`, the item with the least number |
 | `table.remove(list)` | `list.pop()`, which gives `nil` on an empty list |
 | `table.insert(conns, e:Connect(f))`, then each `c:Disconnect()` | `let conns = Lifetime()`, `on e until conns { ... }`, then `conns.end()` |
 | `table.move(list, a, b, 1, {})` | `list[a..b]`, a new list of the items at `a` to `b` |
@@ -72,7 +73,7 @@ fn heal(player: Player, amount: number) {
 }
 ```
 
-A type without `?` is never `nil`, and using a `T?` as a `T` is a compile error that says where to handle it. `?? return` leaves; `?.` reads through a `nil`; `if let` runs a block when a value is there. Roblox's own children, a character's `Humanoid` and `HumanoidRootPart`, are typed, so there is no `FindFirstChild` and `IsA` to reach them. [Tour, chapter 7](tour/07-nil.md).
+A type without `?` is never `nil`, and using a `T?` as a `T` is a compile error that says where to handle it. `?? return` leaves; `?.` reads through a `nil`; `if let` runs a block when a value is there. As in Luau, a local you tested is there: past `if character == nil { return }`, `character` is a `Model`. A field isn't, since something may set it in between. Roblox's own children, a character's `Humanoid` and `HumanoidRootPart`, are typed, so there is no `FindFirstChild` and `IsA` to reach them. [Tour, chapter 7](tour/07-nil.md).
 
 ## Tables: lists, maps and structs
 
