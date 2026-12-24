@@ -3,19 +3,23 @@ use ground.{dot}
 use units.{Unit, Kind, March, Field}
 
 -- How units move together. Each heads for where it goes, then all of them are pushed apart, a little
--- softly, so that a crowd flows through a gap like sand and never locks. Nobody is ever stopped by
--- waiting: a step only moves.
+-- softly, so that a crowd flows through a gap like sand and never locks. Only in a fight does anybody
+-- wait: behind those who fire.
 
 pub let STEP = 0.1          -- seconds
 let GRIP = 140              -- studs a second, each second: how fast a unit gets going and turns
 let THERE = 0.3             -- studs from its place that count as there
 let LOOK_EVERY = 4          -- steps between two looks for a straight walk to its place
 let TRADE_EVERY = 8         -- steps between two looks for one to change places with
+let LINE_EVERY = 5          -- steps between two looks whether others fire or wait in front,
+let ROOM_EVERY = 12         -- and whether one who fires stands inside another
 let NEAR = 1.5              -- of its size from its place will do,
 let ARRIVES = 2             -- of its size from its place: so near it no longer turns
 let SETTLES = 8             -- after so many steps there
 let GIVES_WAY = 100         -- and after so many even inside another
+let BEHIND = 1.2            -- times the room two need: so near somebody waits behind another
 let TIGHT = 0.8             -- of the room two need: nearer than that they are inside each other
+let INSIDE = 0.6            -- and this near, those who fire make room: their bodies touch
 let PASSES = 8              -- through all of them in a step at most: a car pushed away may come upon the next
 let TOUCH = 0.3             -- studs: two cars no nearer than this are left as they are
 let BODY = 0.7              -- studs from the middle of a man to their side
@@ -27,7 +31,7 @@ let WAITS = 20              -- and as many for whoever sees their place
 let LOST = 12               -- studs from the end of the march
 let LONERS = 100            -- at most so many at once: `rivet.ways` keeps the ways to 128 places, and works out all others again
 let LOOK_FAR = 160          -- studs
-let FIRM = 4                -- times as hard to push, when told to hold
+let FIRM = 4                -- times as hard to push, who holds or stands to fire
 
 -- Everybody, by where they stood when this step pushed them apart.
 let people: Crowd[Unit] = Crowd(cell: 5)
@@ -80,8 +84,8 @@ fn wish(unit: Unit, tick: int) -> Vector3 {
         return way / STEP
     }
 
-    if unit.stands {
-        return Vector3(0, 0, 0)
+    if unit.stands or unit.waits {
+        return unit.aside
     }
 
     let pace = math.min(unit.kit.pace, unit.march?.pace ?? math.huge)
@@ -132,8 +136,8 @@ fn chase(unit: Unit, march: March, tick: int) -> Vector3 {
 fn facing(unit: Unit, wish: Vector3) -> Vector3 {
     let near = unit.leg == .Straight and (unit.place - unit.at).Magnitude < unit.kit.round * ARRIVES
 
-    if near and unit.march?.front != nil {
-        unit.march!.front!
+    if near {
+        unit.march?.front ?? unit.way
     } else if wish.Magnitude > unit.kit.pace / 3 {
         wish.Unit
     } else {
@@ -274,7 +278,7 @@ fn press_apart(field: Field) {
     people.clear()
 
     for unit in Unit {
-        let weight = if unit.holds { unit.kit.weight * FIRM } else { unit.kit.weight }
+        let weight = if unit.holds or unit.stands { unit.kit.weight * FIRM } else { unit.kit.weight }
         people.put(unit, unit.at, radius: unit.kit.round, weight: weight, was: unit.was)
     }
 
@@ -390,36 +394,73 @@ pub fn step_crowd(field: Field, tick: int) {
     trade(tick)
 
     for unit in Unit {
-        settle(unit)
+        if unit.going and (tick + unit.id) % (if unit.stands { ROOM_EVERY } else { LINE_EVERY }) == 0 {
+            line_up(field, unit)
+        }
+
+        settle(field, unit)
     }
 }
 
+-- In a fight, whoever comes up behind those who fire waits there, and stands beside others, not inside them. Nobody
+-- waits in a narrow way.
+fn line_up(field: Field, unit: Unit) {
+    let fights = unit.task != nil and unit.task!.order is not .Walk
+    unit.waits = fights and not unit.stands and stands_ahead(unit) and field.has_room(unit.at)
+
+    let still = unit.stands or unit.waits
+    unit.aside = if still { way_out(unit) } else { Vector3(0, 0, 0) }
+}
+
+-- Away from whom it stands inside of, but never nearer to the foe: a crowd makes room to the sides and the back.
+fn way_out(unit: Unit) -> Vector3 {
+    let other = who_is_inside(unit, INSIDE) ?? return Vector3(0, 0, 0)
+    let off = unit.at - other.at
+    let far = off.Magnitude
+    let out = if far < 0.01 { Vector3(-unit.way.Z, 0, unit.way.X) } else { off / far }
+    let short = (unit.kit.round + other.kit.round) * TIGHT - far
+
+    -- So fast that it is there at the next look.
+    (out - unit.way * math.max(dot(out, unit.way), 0)) * (short / ROOM_EVERY / STEP)
+}
+
+-- Whether one of its side and kind who goes the same way fires or waits right in front of it.
+fn stands_ahead(unit: Unit) -> bool {
+    people.nearest(unit.at, unit.kit.round * 2 * BEHIND, |other| {
+        other != unit
+            and (other.stands or other.waits)
+            and other.kind == unit.kind
+            and other.side == unit.side
+            and dot(other.way, unit.way) > 0.5
+            and dot(other.at - unit.at, unit.way) > (other.at - unit.at).Magnitude * 0.6
+    }) != nil
+}
+
 -- Who stands so near that the two are seen inside each other.
-fn who_is_inside(unit: Unit) -> Unit? {
-    people.nearest(unit.at, (unit.kit.round + Kind.Car.kit().round) * TIGHT, |other| {
-        other != unit and not other.going and (other.at - unit.at).Magnitude < (unit.kit.round + other.kit.round) * TIGHT
+fn who_is_inside(unit: Unit, tight: number = TIGHT) -> Unit? {
+    people.nearest(unit.at, (unit.kit.round + Kind.Car.kit().round) * tight, |other| {
+        other != unit and (other.stands or other.waits or not other.going) and (other.at - unit.at).Magnitude < (unit.kit.round + other.kit.round) * tight
     })
 }
 
 -- Lets it stand where it is, or sends it on beside whoever it would stand inside of.
-fn rest(unit: Unit) {
+fn rest(field: Field, unit: Unit) {
     unit.going = false
-    let march = unit.march ?? return
 
-    if unit.close >= GIVES_WAY {
+    if unit.holds or unit.close >= GIVES_WAY {
         return
     }
 
     let other = who_is_inside(unit) ?? return
     let off = unit.at - other.at
     let way = if off.Magnitude > 0.01 { off.Unit } else { unit.way }
-    unit.place = march.ways.slide(unit.at, other.at + way * (unit.kit.round + other.kit.round))
+    unit.place = field.ways_for(unit.kind).slide(unit.at, other.at + way * (unit.kit.round + other.kit.round))
     unit.close += 1
     unit.going = true
 }
 
 -- What came of the step: the speed a unit really had, and whether it is there.
-fn settle(unit: Unit) {
+fn settle(field: Field, unit: Unit) {
     let moved = (unit.at - unit.was) / STEP
     let pace = unit.kit.pace
     unit.speed = if moved.Magnitude > pace { moved.Unit * pace } else { moved }
@@ -429,20 +470,21 @@ fn settle(unit: Unit) {
         unit.at = unit.place
 
         if unit.going {
-            rest(unit)
+            rest(field, unit)
         }
     } else if unit.going {
         unit.close = if far < unit.kit.round * NEAR { unit.close + 1 } else { 0 }
 
         -- Two whose places are too near each other would push for ever: where they are is their place now.
-        if unit.close >= SETTLES {
+        -- After a chase it tries for longer to get out of a narrow way.
+        if unit.close >= if unit.march != nil or field.has_room(unit.at) { SETTLES } else { GIVES_WAY } {
             unit.place = unit.at
-            rest(unit)
+            rest(field, unit)
         }
     } else if far >= if unit.close >= SETTLES { unit.kit.round * NEAR } else { THERE } {
         -- Somebody pushed it: back it goes, once it is worth a walk.
         unit.going = true
     } else if unit.at != unit.was {
-        rest(unit)
+        rest(field, unit)
     }
 }

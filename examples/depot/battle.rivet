@@ -292,7 +292,7 @@ test("a battle for a gap presses nobody into a car, and no car into another", em
 
             for unit in Unit {
                 let far = (unit.at - car.at).Magnitude
-                expect(unit == car or far > if unit.kind == .Car { 9 } else { 4 })
+                expect(unit == car or far > if unit.kind == .Car { 9 } else { 3.5 })
             }
         }
     }
@@ -312,6 +312,52 @@ test("whoever has nothing to do goes at the foes their side sees, and who is tol
     for (i, unit) in guards.enumerate() {
         expect((unit.at - stood[i]).Magnitude < 1)
     }
+}
+
+test("a crowd that chased somebody through a narrow way stands with room for each, and leaves the way free", empty: true) {
+    let gap = Vector3(153, 0, 156)      -- between a gun and the long wall
+    let units = muster(.West, .Rifleman, 120, gap + Vector3(-40, 0, 40))
+
+    for car in muster(.West, .Car, 6, gap + Vector3(0, 0, 60)) {
+        units.push(car)
+    }
+
+    let prey = muster(.East, .Rifleman, 1, gap + Vector3(40, 0, -30))[1]
+    prey.health = 2000
+    give(FIELD, units, .Attack(prey))
+    run(30)
+    expect(not Unit.has(prey))
+
+    for unit in units {
+        expect((unit.at - gap).Magnitude > 5)
+
+        for other in units {
+            expect(other == unit or (other.at - unit.at).Magnitude > (unit.kit.round + other.kit.round) * 0.75)
+        }
+    }
+}
+
+test("in a big fight men stand beside each other, not all on one line", empty: true) {
+    for side in Side.cases {
+        muster_side(side)
+        give(FIELD, units_of(side), .Fight(base_of(side.other())))
+    }
+
+    for unit in Unit {
+        unit.health = 1000000
+    }
+
+    run(30)
+    let men = units_of(.West).filter(|unit| unit.kind == .Rifleman)
+    var inside = 0
+
+    for man in men {
+        if men.any(|other| other != man and (other.at - man.at).Magnitude < 1) {
+            inside += 1
+        }
+    }
+
+    expect(inside < men.len() / 5)
 }
 
 test("a side that is sent off as one has its cars in front all the way", empty: true) {

@@ -6,18 +6,34 @@ use sides.{Side}
 pub struct Field {
     ways: Ways
     wide: Ways
+    ground: Ground
+    roomy: buffer           -- each square: 1 when nobody who stands there is in the way of others
 
     fn of(ground: Ground) -> Field {
         let across = ground.across
+        let roomy = buffer.create(across * across)
+
+        for i in 0..across * across - 1 {
+            buffer.writeu8(roomy, i, if ground.open_round(i % across, i // across, 2) { 1 } else { 0 })
+        }
 
         Field(
+            ground: ground,
+            roomy: roomy,
             ways: Ways.of(across, across, CELL, |x, z| ground.open(x, z)),
-            wide: Ways.of(across, across, CELL, |x, z| ground.open_wide(x, z)),
+            wide: Ways.of(across, across, CELL, |x, z| ground.open_round(x, z, 1)),
         )
     }
 
     fn ways_for(self, kind: Kind) -> Ways {
         if kind == .Car { self.wide } else { self.ways }
+    }
+
+    -- Whether no wall is so near that somebody who stands there would be in the way of others.
+    fn has_room(self, at: Vector3) -> bool {
+        let x = math.floor(at.X / CELL)
+        let z = math.floor(at.Z / CELL)
+        self.ground.open(x, z) and buffer.readu8(self.roomy, z * self.ground.across + x) == 1
     }
 }
 
@@ -130,6 +146,8 @@ pub entity struct Unit {
     foe: Unit? = nil        -- whom it fires at
     ready: int = 0          -- the step from which it can fire again
     stands: bool = false    -- to fire
+    waits: bool = false     -- behind one of its kind who fires, or who waits too
+    aside: Vector3 = Vector3(0, 0, 0)   -- studs a second: out of another whom it stands inside of
     holds: bool = false
     lights: int = -1        -- the tile it lights the fog from
 
