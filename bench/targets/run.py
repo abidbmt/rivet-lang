@@ -2,7 +2,7 @@
 """Times every form of one job: Rivet's, the target, and each library in the collection.
 
     eval "$(sh tools/build-luau.sh)"                 # Luau 0.750
-    sh research/pains/clone.sh /tmp/rc/repos         # the collection (once)
+    sh bench/targets/clone.sh /tmp/rc/repos         # the collection (once)
     python3 bench/targets/run.py swarm               # off Roblox: nine runs each, taking turns
     python3 bench/targets/run.py swarm --roblox 3    # and three Luau execution tasks on Roblox
     python3 bench/targets/run.py swarm jecs target   # only these forms
@@ -13,7 +13,7 @@ client's part, the server's and the client's run in one Luau, the server's first
 hand. `prelude.luau`, when there, goes before each Luau form (never before Rivet's); `stand-in.luau`
 (the job's, or this folder's) goes before everything off Roblox only, so on Roblox every name is
 Roblox's own. A form's lines `--!mount Name=repo/path` mount that library from the clones, at the
-commit research/pains/out/code.json names, through research/bench/bundle.py (required as
+commit repos/commits.json names, through bundle.py (required as
 `require(Packages.Name)`), or at another commit, `repo/path@commit`, when the census's is broken;
 `--!mount Name=npm/pkg/path` reads the npm packages fetch-npm.sh fetched, and `Name=./path` a file
 of the job's own, such as code a library wrote for it. `--!alias name=repo/path` gives the mounted
@@ -40,22 +40,22 @@ import subprocess
 import sys
 import time
 
+import bundle  # beside this file
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 REPOS = os.environ.get("REPOS", "/tmp/rc/repos")
 NPM = os.environ.get("NPM", "/tmp/rc/npm")
 OUT = os.path.join(os.environ.get("TMPDIR", "/tmp"), "rivet-targets")
 LUAU = os.environ.get("RIVET_LUAU", "luau")
-sys.path.insert(0, os.path.join(ROOT, "research", "bench"))
-import bundle  # noqa: E402  research/bench/bundle.py, read only
 
 LINE = re.compile(r"^([\d.]+) (\S+(?: a \w+)?), ([\w.-]+): (.*)$")
 BYTES = re.compile(r"^(\d+) bytes a (\w+), (\d+) as sent$")
 
 
 def heads():
-    with open(os.path.join(ROOT, "research", "pains", "out", "code.json"), encoding="utf-8") as f:
-        return {name: entry["head"] for name, entry in json.load(f).items()}
+    with open(os.path.join(HERE, "repos", "commits.json"), encoding="utf-8") as f:
+        return json.load(f)
 
 
 def at_census_commit(repo, wanted):
@@ -134,7 +134,7 @@ def build(job, form, roblox):
 
 def stand_in_text(path):
     """A stand-in's text; one that is a single line `--!use path` is that file, from the repository's
-    root, so a job can run on the Instances research/bench timed its libraries on."""
+    root, so jobs share the Instances of instances.luau."""
     text = open(path, encoding="utf-8").read()
     use = re.fullmatch(r"--!use (\S+)\s*", text)
     return open(os.path.join(ROOT, use.group(1)), encoding="utf-8").read() if use else text
@@ -165,7 +165,7 @@ def native(text):
 
 
 def bundle_without_stand_in(bench, mounts, aliases):
-    """research/bench/bundle.py's bundle, with this job's stand-in in place of research's, and the
+    """bundle.py's bundle, with this job's stand-in in place of the one it looks for, and the
     form's own aliases beside each .luaurc's."""
     empty = os.path.join(OUT, "empty-stand-in")
     os.makedirs(empty, exist_ok=True)

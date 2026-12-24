@@ -1,6 +1,6 @@
 # Luau's pains: what Rivet has to answer
 
-The list every Rivet feature is judged against. Each game should make some of these go away. Luau facts are from the old project's platform notes, which cover Luau 0.750 and Roblox release 750. Add any pain you hit. How much code each pain takes and how many bug fixes it caused, per kind of project, is in `research/pains/ranking.md` at the tag `before-overhaul`.
+The list every Rivet feature is judged against. Each game should make some of these go away. Luau facts are from the old project's platform notes, which cover Luau 0.750 and Roblox release 750. Add any pain you hit. How much code each pain takes and how many bug fixes it caused, per kind of project, is in [research/pains/ranking.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/pains/ranking.md).
 
 **Writing code**
 
@@ -118,7 +118,7 @@ Pains 41 to 67 were found on 14 December, after the first 40, in DevForum's most
 
 **What the large games' makers struggled with**
 
-Found on 15 December by the large games' studies of their kinds (step 22), each in [research/large-games/](research/large-games/README.md).
+Found on 15 December by the large games' studies of their kinds (step 22), each in [research/large-games/](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/large-games/README.md).
 
 68. The server can't see the world as a shooter saw it: Roblox keeps no history to rewind, so hits are judged by hand-tuned distances against where players are now.
 69. Code run every frame that forgets the frame's length plays differently at each frame rate.

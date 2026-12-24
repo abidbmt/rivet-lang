@@ -67,6 +67,22 @@ digging.rivet:7: the body is gone
 
 On Roblox the error is the first line alone, so the Error Report counts each stop's repeats together; the rest is in the warning just before it.
 
+A server that crashed, or ran out of memory, leaves no error. `rivet errors` lists it before the errors, from the status Roblox gives each server of the version, with how long it ran and when it ended:
+
+```text
+$ rivet errors my-game
+place 126266032320624, version 12: 1 error on 4 servers, 3 play sessions, 1 crash
+
+the server ran out of memory after 26 h 3 min
+  at 2026-12-15T17:43:00+00:00, engine 0.751.0.7511598, job 3f2c…
+  crash dump 9b1e…
+
+main.rivet:14: the server stops
+  1 time on the server, last at 2026-12-15T10:40:05Z
+```
+
+The crash dump comes from Open Cloud's crash dumps, which need `universe.crash-dump:read` on the key. Without it, crashed servers still show, without their dumps, and one line at the end says what the key lacks.
+
 ## Live prints and warnings, grouped
 
 On Roblox, a `print` or `warn` of a string with values keeps the string and the values apart, as Roblox's structured logging does. The text is the same; the Error Report counts a warning once however its values change, and the server logs keep the values, each under its text as written:

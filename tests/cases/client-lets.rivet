@@ -1,0 +1,15 @@
+-- A client that reads a `let` works it out for itself, with all it is worked out from.
+
+let BASE_AT = Vector3(1, 2, 3)
+let LIFT = Vector3(0, 9, -9)
+let DIAL_AT = BASE_AT + LIFT
+let FAR = 40
+let SEEN = FAR * 2
+let SERVER_ONLY = FAR * 3
+
+print(SERVER_ONLY)
+
+client {
+    print(DIAL_AT)
+    print(SEEN)
+}

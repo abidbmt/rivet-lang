@@ -1,4 +1,0 @@
-@limit(per_second: 4)
-server remote fn hit(player: Player) {
-    print(player.Name)
-}

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Writes Server.luau, Client.luau and Types.luau from snapshot.idl with NetRay's own compiler, which is Luau and
 # needs nothing else, run by the Luau command line.
-#   sh bench/targets/snapshot/netray/generate.sh      (after research/pains/clone.sh and tools/build-luau.sh)
+#   sh bench/targets/snapshot/netray/generate.sh      (after bench/targets/clone.sh and tools/build-luau.sh)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPOS=${REPOS:-/tmp/rc/repos}

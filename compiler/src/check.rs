@@ -19004,6 +19004,24 @@ impl<'a> Checker<'a> {
                 _ => {}
             }
         }
+        // What each top-level name either side may read is worked out from: a
+        // client that reads one works it out for itself, so all that takes
+        // comes with it. A synced one's comes from the server.
+        let shared: HashMap<LocalId, TExprId> = p
+            .body
+            .stmts
+            .iter()
+            .filter_map(|s| match s {
+                TStmt::Let { local, value, .. }
+                    if p.locals[*local as usize].side == Side::Both
+                        && !p.synced.iter().any(|(l, _)| l == local) =>
+                {
+                    Some((*local, *value))
+                }
+                _ => None,
+            })
+            .collect();
+        let mut read: Vec<TExprId> = Vec::new();
         // The top level's own lines, each on its side.
         let mut tops: Vec<(Side, &TStmt)> = Vec::new();
         for s in &p.body.stmts {
@@ -19022,6 +19040,9 @@ impl<'a> Checker<'a> {
         loop {
             for (side, b) in work.drain(..) {
                 p.each_expr_in_block(b, &mut |e| exprs.push((side, e)));
+            }
+            for value in read.drain(..) {
+                p.each_expr(value, &mut |e| exprs.push((Side::Client, e)));
             }
             if exprs.is_empty() {
                 break;
@@ -19078,8 +19099,11 @@ impl<'a> Checker<'a> {
                         let local = &p.locals[*l as usize];
                         if local.side != Side::Both && local.side != side {
                             errors.push(wrong_side(&local.name, local.side, side, x.span));
-                        } else if side == Side::Client {
-                            client_locals[*l as usize] = true;
+                        } else if side == Side::Client
+                            && !std::mem::replace(&mut client_locals[*l as usize], true)
+                            && let Some(&value) = shared.get(l)
+                        {
+                            read.push(value);
                         }
                     }
                     TExprKind::Fn(f) => {

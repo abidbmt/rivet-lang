@@ -31,6 +31,10 @@ struct World {
     uploads: Vec<String>,
     /// The server's log, when not the stops `rivet errors` reads.
     server_log: Option<String>,
+    /// The servers that ran version 7, when not one that is running.
+    servers: Option<String>,
+    /// The place's crash dumps, when the key may read them.
+    dumps: Option<String>,
 }
 
 /// The text parts of a multipart body, by name.
@@ -157,12 +161,23 @@ fn answer(
         ("GET", "/assets/v1/operations/abc") => json(format!(
             "{{\"path\":\"operations/abc\",\"done\":true,\"response\":{{\"path\":\"assets/{PLACE}\",\"revisionId\":\"7\",\"isPublished\":true}}}}"
         )),
-        ("GET", p) if p.starts_with(&format!("{servers}?")) => {
-            json("{\"gameServers\":[{\"jobId\":\"job-1\"}]}".into())
-        }
+        ("GET", p) if p.starts_with(&format!("{servers}?")) => json(
+            w.servers
+                .clone()
+                .unwrap_or_else(|| "{\"gameServers\":[{\"jobId\":\"job-1\",\"status\":\"active\"}]}".into()),
+        ),
         ("GET", p) if p.starts_with(&format!("{servers}/job-1/logs?")) && w.server_log.is_some() => {
             json(w.server_log.clone().unwrap())
         }
+        // A crashed server's log: nothing it could write.
+        ("GET", p) if p.starts_with(&format!("{servers}/job-")) && !p.starts_with(&format!("{servers}/job-1/")) => {
+            json("{\"gameServerLogs\":[]}".into())
+        }
+        // As Roblox answered our key on 2026-12-22, which lacks the scope.
+        ("GET", p) if p.starts_with("/gameserver-datamodel-dumps/v1/crash-dumps?") => match &w.dumps {
+            Some(d) => json(d.clone()),
+            None => (403, br#"{"errors":[{"code":0,"message":"Scope not authorized."}]}"#.to_vec()),
+        },
         ("GET", p) if p.starts_with(&format!("{servers}/job-1/logs?")) => json(
             r#"{"gameServerLogs":[
               {"messageTimestampMs":"2026-12-14T15:40:00Z","severity":3,"message":"ServerScriptService.Rivet.main:LINE: the server stops","stackTrace":"Script 'ServerScriptService.Rivet.main', Line LINE\nScript 'ServerScriptService.Rivet.start', Line 1"},
@@ -354,7 +369,10 @@ fn publish_then_read_errors() {
            2 times on the server, last at 2026-12-14T15:40:03Z\n  \
            stack:\n    \
              rules.rivet:2\n\
-         \n"
+         \n\
+         Crash dumps were not read: the Open Cloud key lacks `universe.crash-dump:read` \
+         (add it on Creator Hub, under the key's Access Permissions), so crashed servers \
+         show without their dumps.\n"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -414,6 +432,89 @@ fn logs_grouped_by_template() {
                      on the server, last at 2026-12-15T10:00:04Z\n            \
                      ms = \"5.1\"\n\
          \n"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn crashed_servers_beside_errors() {
+    let dir = std::env::temp_dir().join(format!("rivet-crashes-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for f in ["main.rivet", "rules.rivet"] {
+        std::fs::copy(root().join("tests/roblox/oops").join(f), dir.join(f)).unwrap();
+    }
+    let d = dir.to_str().unwrap();
+    let (ok, out) = rivet("http://127.0.0.1:9", &["build", d]);
+    assert!(ok, "{out}");
+    let luau = std::fs::read_to_string(dir.join("build/luau/client.luau")).unwrap();
+    let client_line = luau
+        .lines()
+        .position(|l| l.contains("client stops"))
+        .unwrap()
+        + 1;
+    // Four servers ran version 7, as Roblox lists them: one still running,
+    // one that crashed, one that ran out of memory past a day, and one
+    // restarted, which is no crash. Their fields as Roblox wrote them on
+    // 2026-12-22.
+    let servers = r#"{"gameServers":[
+      {"placeId":"77","placeVersion":"7","jobId":"job-1","engineVersion":"0.751.0.7511598","createTime":"2026-12-14T15:30:00+00:00","uptime":"00:20:00","shutDown":false,"status":"active","terminationTime":null},
+      {"placeId":"77","placeVersion":"7","jobId":"job-2","engineVersion":"0.751.0.7511598","createTime":"2026-12-14T15:40:07+00:00","uptime":"00:12:03.5000000","shutDown":true,"status":"crashed","terminationTime":"2026-12-14T15:52:10.5+00:00"},
+      {"placeId":"77","placeVersion":"7","jobId":"job-3","engineVersion":"0.751.0.7511598","createTime":"2026-12-14T15:39:56+00:00","uptime":"1.02:03:04.2500000","shutDown":true,"status":"out_of_memory","terminationTime":"2026-12-15T17:43:00+00:00"},
+      {"placeId":"77","placeVersion":"7","jobId":"job-4","engineVersion":"0.751.0.7511598","createTime":"2026-12-14T15:00:00+00:00","uptime":"00:00:09.2590000","shutDown":true,"status":"restarted","terminationTime":"2026-12-14T15:00:09+00:00"}
+    ],"nextPageToken":null,"totalCount":4}"#;
+    // Three dumps of the place: one 50 seconds after job-2's end, which is
+    // its; one of version 7 no listed server took; one of version 6.
+    let dumps = r#"{"data":[
+      {"dump_id":"d-1","engine_version":"0.751.0.7511598","place_id":77,"place_version":7,"server_uptime":773,"timestamp":"2026-12-14T15:53:00Z"},
+      {"dump_id":"d-2","engine_version":"0.750.0.7502040","place_id":77,"place_version":7,"server_uptime":60,"timestamp":"2026-12-14T09:00:00Z"},
+      {"dump_id":"d-3","engine_version":"0.750.0.7502040","place_id":77,"place_version":6,"server_uptime":5,"timestamp":"2026-12-13T09:00:00Z"}
+    ],"total":3}"#;
+    let world = Arc::new(Mutex::new(World {
+        place: rivet::project::baseplate().write().unwrap(),
+        client_line,
+        server_log: Some("{\"gameServerLogs\":[]}".into()),
+        servers: Some(servers.into()),
+        dumps: Some(dumps.into()),
+        ..World::default()
+    }));
+    let base = stand_in(world.clone());
+    let (ok, out) = rivet(&base, &["publish", d, "77"]);
+    assert!(ok, "{out}");
+
+    let report = "place 77, version 7: 1 error on 4 servers, 1 play session, 3 crashes\n\
+         \n\
+         the server ran out of memory after 26 h 3 min\n  \
+           at 2026-12-15T17:43:00+00:00, engine 0.751.0.7511598, job job-3\n\
+         \n\
+         the server crashed after 12 min 3 s\n  \
+           at 2026-12-14T15:52:10.5+00:00, engine 0.751.0.7511598, job job-2\n  \
+           crash dump d-1\n\
+         \n\
+         a server crashed, by crash dump d-2\n  \
+           at 2026-12-14T09:00:00Z, engine 0.750.0.7502040\n\
+         \n\
+         main.rivet:14: Ana's client stops\n  \
+           1 time on the client, last at 2026-12-14T15:40:05Z\n\
+         \n";
+    let (ok, out) = rivet(&base, &["errors", d]);
+    assert!(ok, "{out}");
+    assert_eq!(out, report);
+
+    // A key without `universe.crash-dump:read` still lists the crashed
+    // servers, and says once what it lacks.
+    world.lock().unwrap().dumps = None;
+    let (ok, out) = rivet(&base, &["errors", d]);
+    assert!(ok, "{out}");
+    assert_eq!(
+        out,
+        report.replace("  crash dump d-1\n", "").replace(
+            "a server crashed, by crash dump d-2\n  at 2026-12-14T09:00:00Z, engine 0.750.0.7502040\n\n",
+            ""
+        ).replace("3 crashes", "2 crashes")
+            + "Crash dumps were not read: the Open Cloud key lacks `universe.crash-dump:read` \
+               (add it on Creator Hub, under the key's Access Permissions), so crashed servers \
+               show without their dumps.\n"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -5,7 +5,7 @@ map of 2,048 by 2,048 studs, up to 200 players in one server. It grows in stages
 game hands it the part it built (the flight simulator its aircraft, for one).
 
 What its makers struggled with is in
-[research/large-games/combined-arms.md](../../research/large-games/combined-arms.md). This list was
+[research/large-games/combined-arms.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/large-games/combined-arms.md). This list was
 written from what Squad, Arma, Battlefield, Foxhole, Hell Let Loose and Blackhawk Rescue Mission 5
 do, before any Rivet.
 

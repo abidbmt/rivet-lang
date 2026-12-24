@@ -19,7 +19,7 @@ Every form prints the same world after its steps, so they do the same work.
 
 Game 12's check, after entity structs. The step uses none, and its Luau is byte for byte what game
 11's compiler wrote, so its timings stand. Game 12's own speed check is the
-[50,000-mote step](../mote-step/README.md).
+[50,000-mote step](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/bench/mote-step/README.md).
 
 ## Results, 2026-12-14, game 10
 

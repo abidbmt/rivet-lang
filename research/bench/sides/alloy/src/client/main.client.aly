@@ -1,6 +1,0 @@
-import { Buy } from '@shared/net'
-import { can_afford } from '@shared/shop'
-
-if can_afford(40, 'Bow') then
-  Buy.fire('Bow')
-end
