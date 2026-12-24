@@ -150,6 +150,18 @@ pub enum ListFn {
     Filter,
     /// A new list of what the function gives for each item, in order.
     Map,
+    /// Whether one fits.
+    Any,
+    /// Whether each fits: yes for an empty list.
+    All,
+    /// How many fit.
+    Count,
+    /// `list.last()`: the last item, or nil. Its function is `|_| true`, as
+    /// is the `Find` that `list.first()` is.
+    Last,
+    /// The item its function gives the least number for, the first of equals;
+    /// one it gives nil for doesn't count.
+    Least,
 }
 
 impl ListFn {
@@ -158,6 +170,11 @@ impl ListFn {
             ListFn::Find => "find",
             ListFn::Filter => "filter",
             ListFn::Map => "map",
+            ListFn::Any => "any",
+            ListFn::All => "all",
+            ListFn::Count => "count",
+            ListFn::Last => "last",
+            ListFn::Least => "least",
         }
     }
 }

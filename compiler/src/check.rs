@@ -18047,6 +18047,28 @@ impl<'a> Checker<'a> {
                         self.p
                             .add(TExprKind::ListFn(ListFn::Filter, o, f), oty, span)
                     }
+                    "any" | "all" | "count"
+                        if arity(self, 1, &format!("list.{}(|item| test)", name.text)) =>
+                    {
+                        let test = self.p.types.add(Ty::Fn(vec![t], BOOL));
+                        let f = self.expr_to(args[0].value, test);
+                        let (which, ty) = match name.text.as_str() {
+                            "any" => (ListFn::Any, BOOL),
+                            "all" => (ListFn::All, BOOL),
+                            _ => (ListFn::Count, INT),
+                        };
+                        self.p.add(TExprKind::ListFn(which, o, f), ty, span)
+                    }
+                    "first" | "last" if arity(self, 0, &format!("list.{}()", name.text)) => {
+                        let which = match name.text.as_str() {
+                            "first" => ListFn::Find,
+                            _ => ListFn::Last,
+                        };
+                        self.list_end(o, t, which, span)
+                    }
+                    "least" if arity(self, 1, "list.least(|item| number)") => {
+                        self.list_least(o, t, args[0].value, span)
+                    }
                     "map" if arity(self, 1, "list.map(|item| value)") => {
                         self.list_map(o, t, args[0].value, span)
                     }
@@ -18077,7 +18099,8 @@ impl<'a> Checker<'a> {
                         self.p.add(TExprKind::Join(o, sep), STRING, span)
                     }
                     "len" | "push" | "clear" | "retain" | "sort" | "remove" | "join" | "copy"
-                    | "find" | "filter" | "map" | "contains" | "pop" => self.err_expr(span),
+                    | "find" | "filter" | "map" | "contains" | "pop" | "any" | "all" | "count"
+                    | "first" | "last" | "least" => self.err_expr(span),
                     // A walk, not a list: it is only a `for`'s head.
                     "enumerate" => {
                         self.diags.push(
@@ -18104,6 +18127,12 @@ impl<'a> Checker<'a> {
                                 "find",
                                 "filter",
                                 "map",
+                                "any",
+                                "all",
+                                "count",
+                                "first",
+                                "last",
+                                "least",
                                 "contains",
                                 "pop",
                                 "enumerate",
@@ -18185,28 +18214,69 @@ impl<'a> Checker<'a> {
 
     /// `list.map(|item| value)`: a new list of what the function gives for
     /// each item, its type learned from the function.
-    fn list_map(&mut self, o: TExprId, t: TypeId, arg: ExprId, span: Span) -> TExprId {
-        let f = match &self.tree.expr(arg).kind {
-            ExprKind::Closure { params, ret, body } => {
-                let aspan = self.tree.expr(arg).span;
-                self.closure_with(params, *ret, body, Some(vec![t]), None, aspan)
-            }
-            _ => self.expr(arg, None),
+    /// `list.first()` and `list.last()`: the item at that end, or nil. Every
+    /// item fits, so each is what a `find` from its end gives.
+    fn list_end(&mut self, o: TExprId, t: TypeId, which: ListFn, span: Span) -> TExprId {
+        let item = self.p.locals.len() as LocalId;
+        self.p.locals.push(Local {
+            name: "item".into(),
+            ty: t,
+            mutable: false,
+            span,
+            side: Side::Both,
+            made: Made::Read,
+        });
+        let yes = self.p.add(TExprKind::Bool(true), BOOL, span);
+        let test = self.p.types.add(Ty::Fn(vec![t], BOOL));
+        let f = TExprKind::Closure {
+            params: vec![item],
+            body: Block {
+                stmts: Vec::new(),
+                tail: Some(yes),
+            },
         };
+        let f = self.p.add(f, test, span);
+        let ty = self.p.types.optional(t);
+        self.p.add(TExprKind::ListFn(which, o, f), ty, span)
+    }
+
+    /// `list.least(|item| number)`: the item with the least number, the
+    /// first of equals; one whose function gives nil doesn't count.
+    fn list_least(&mut self, o: TExprId, t: TypeId, arg: ExprId, span: Span) -> TExprId {
+        let f = self.item_fn("least", t, arg);
         let fty = self.p.expr(f).ty;
-        let made = match self.p.types.get(fty).clone() {
-            Ty::Fn(ps, r) if ps.len() == 1 && self.p.types.fits(t, ps[0]) => r,
-            Ty::Error => return self.err_expr(span),
-            _ => {
-                let at = self.p.expr(f).span;
-                let msg = format!(
-                    "`map` takes a function of one {}, and this is {}",
-                    self.name_of(t),
-                    self.name_of(fty)
-                );
-                self.error(at, msg);
-                return self.err_expr(span);
-            }
+        let Ty::Fn(_, given) = self.p.types.get(fty).clone() else {
+            return self.err_expr(span);
+        };
+        let kind = self.p.types.base(self.p.types.strip_optional(given));
+        if !matches!(
+            self.p.types.get(kind),
+            Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Error
+        ) {
+            let at = match &self.p.expr(f).kind {
+                TExprKind::Closure { body, .. } if body.tail.is_some() => {
+                    self.p.expr(body.tail.unwrap()).span
+                }
+                _ => self.p.expr(f).span,
+            };
+            let msg = format!(
+                "`least` looks for the item with the least number, and this gives {}",
+                self.name_of(given)
+            );
+            self.diags.push(Diagnostic::new(at, msg).help(
+                "give the number: `men.least(|man| (man.pos - at).Magnitude)`, and `nil` for one that doesn't count",
+            ));
+            return self.err_expr(span);
+        }
+        let ty = self.p.types.optional(t);
+        self.p.add(TExprKind::ListFn(ListFn::Least, o, f), ty, span)
+    }
+
+    fn list_map(&mut self, o: TExprId, t: TypeId, arg: ExprId, span: Span) -> TExprId {
+        let f = self.item_fn("map", t, arg);
+        let fty = self.p.expr(f).ty;
+        let Ty::Fn(_, made) = self.p.types.get(fty).clone() else {
+            return self.err_expr(span);
         };
         let at = self.p.expr(f).span;
         if !self.list_item_ok(made, at) {
@@ -18214,6 +18284,41 @@ impl<'a> Checker<'a> {
         }
         let ty = self.p.types.add(Ty::List(made));
         self.p.add(TExprKind::ListFn(ListFn::Map, o, f), ty, span)
+    }
+
+    /// A list's function of one item, whatever it gives; one of anything else
+    /// is told of, and is an error.
+    fn item_fn(&mut self, what: &str, t: TypeId, arg: ExprId) -> TExprId {
+        let f = match &self.tree.expr(arg).kind {
+            ExprKind::Closure { params, ret, body } => {
+                let aspan = self.tree.expr(arg).span;
+                // Lines that end in `return` say what they give when told;
+                // `least`'s give a number, or nil.
+                let gives = match body {
+                    tree::ClosureBody::Block(_) if what == "least" => {
+                        Some(self.p.types.optional(NUMBER))
+                    }
+                    _ => None,
+                };
+                self.closure_with(params, *ret, body, Some(vec![t]), gives, aspan)
+            }
+            _ => self.expr(arg, None),
+        };
+        let fty = self.p.expr(f).ty;
+        let at = self.p.expr(f).span;
+        match self.p.types.get(fty).clone() {
+            Ty::Fn(ps, _) if ps.len() == 1 && self.p.types.fits(t, ps[0]) => f,
+            Ty::Error => f,
+            _ => {
+                let msg = format!(
+                    "`{what}` takes a function of one {}, and this is {}",
+                    self.name_of(t),
+                    self.name_of(fty)
+                );
+                self.error(at, msg);
+                self.err_expr(at)
+            }
+        }
     }
 
     /// `Part(Name: "Coin", Parent: workspace)`.

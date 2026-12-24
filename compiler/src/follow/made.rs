@@ -146,7 +146,7 @@ impl Made {
             TExprKind::Index(o, _)
             | TExprKind::ListIndex(o, _)
             | TExprKind::ListRemove(o, _)
-            | TExprKind::ListFn(ListFn::Find, o, _)
+            | TExprKind::ListFn(ListFn::Find | ListFn::Last | ListFn::Least, o, _)
             | TExprKind::Pop(o)
             | TExprKind::TupleGet(o, _)
             | TExprKind::Await(o) => self.goes(p, *o, to),
