@@ -32,7 +32,8 @@ Whoever is within 60 metres hears a player's own voice from that character's mou
 | Dead | nothing | for good |
 
 - **F** is the hand's key: a medic treats whoever lies near (10 to 12 seconds, both stay where they are), and anybody gets on the truck or off it. **G** lifts somebody who can't walk onto the shoulders, lays them down, or puts them on the truck. Whoever is carried bleeds half as fast.
-- **The truck** waits at the camp. It leaves 45 seconds after the first got in, or full, drives along the road to where the squad is, and comes back for the next, or with the wounded for the doctor.
+- **The truck** waits at the camp. It leaves 45 seconds after the first got in, or full, drives along the road to where the squad is, and comes back for the next, or with the wounded for the doctor. It is a real truck, on [rivet.car](../../docs/guides/cars.md): a program steers it by the pedals a player has, slows for bends, turns round where there is room, and goes round nothing: what stands in its way stops it.
+- **F at the cab's door** takes the wheel: W and S drive, A and D steer, Space brakes. While a player drives, no program does; where they get off it stands, and is sent on from there.
 - **The next in line** leads at once, and knows none of the orders. They ask the officer for them.
 - **The dead player** sees black, a name, a place, a cause and from where the shot came, and is a recruit at the camp 8 seconds later, with another name and an empty map.
 - Whoever leaves the game leaves their body in it until its clock has ended, and is in it again when they come back. A life is saved by Rivet, on one server at a time, and nobody is told of a death before the store has it.
@@ -87,7 +88,8 @@ A rifleman's ninety minutes, on average: 55 fighting, 22 waiting, 9 walking, 1 r
 | [evening.rivet](evening.rivet) | The evening as it is played, and what a player may ask of it |
 | [care.rivet](care.rivet) | What becomes of somebody who is hit, and what others may do for them |
 | [carers.rivet](carers.rivet) | What programs do for them, and when the truck drives |
-| [truck.rivet](truck.rivet), [evening_clock.rivet](evening_clock.rivet) | Where the truck is, which follows from when it left: nobody has to be told of it as it drives |
+| [truck.rivet](truck.rivet), [evening_clock.rivet](evening_clock.rivet) | Who sits on the truck, where it stops, and in fast time where it is, which follows from when it left |
+| [wheels.rivet](wheels.rivet), [truck_seen.rivet](truck_seen.rivet) | The truck as it drives: its numbers, the program at the wheel, the player's keys, and what a screen draws |
 | [near_me.rivet](near_me.rivet), [death.rivet](death.rivet) | What a player can do for whoever lies near, and what they see at the end |
 | [kept.rivet](kept.rivet), [life.rivet](life.rivet) | How a player's life is kept: `saved struct Person`, and a body that stays when its player leaves. A life's own rules |
 | [lived.rivet](lived.rivet) | What stays of a life when lines are lost, the store fails and servers end, as tests |
@@ -101,7 +103,7 @@ A rifleman's ninety minutes, on average: 55 fighting, 22 waiting, 9 walking, 1 r
 | [ways.rivet](ways.rivet) | Where a man can stand, walk and hide, and the way from anywhere to anywhere |
 | [map.rivet](map.rivet) | The map in a player's hands |
 | [arms.rivet](arms.rivet) | The gun of whoever has no player, without the springs only a screen shows |
-| [played.rivet](played.rivet), [cared.rivet](cared.rivet), [fights.rivet](fights.rivet) | The tests |
+| [played.rivet](played.rivet), [cared.rivet](cared.rivet), [driven.rivet](driven.rivet), [fights.rivet](fights.rivet) | The tests |
 
 The rest is the farm's, copied: the soldier and how he walks, the gun, the bullets, the view, the sounds. What both keep goes to the framework later: `walk`, `hold`, `body`, `rounds`, `field`'s boxes, `sounds`.
 

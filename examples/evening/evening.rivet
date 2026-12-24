@@ -2,10 +2,10 @@ use rivet.act.{RATE}
 use arena.{arena}
 use body.{Part}
 use bodies.{bodies, embody, look_where, move_bodies, posture}
-use care.{care_passes, gone, heals, help, hurt, lift, load, lower, settle, sit, get_off, succeed}
+use care.{care_passes, gone, heals, help, hurt, lift, load, lower, settle, sit, take_wheel, get_off, succeed}
 use carers.{carers_think, truck_thinks}
 use eyes.{eyes_look}
-use evening_clock.{HOME, drives, seconds, truck_run}
+use evening_clock.{HOME, seconds}
 use harm.{strikes}
 use kept.{News, enlist, kept_deed, kept_passes, rescue, told}
 use life.{Life, Person}
@@ -465,10 +465,6 @@ pub fn pass(tick: int) {
         18 => {
             carers_think(evening)
             truck_thinks(evening)
-
-            if evening.truck.run != truck_run {
-                drives(evening.truck.run)
-            }
         }
         24 => {
             if tick % RATE == 24 {
@@ -551,7 +547,7 @@ fn trade(man: Trooper, other: Trooper) {
     }
 }
 
--- The hand's key: off the truck, onto it, or a medic's work on somebody.
+-- The hand's key: off the truck, onto it or to its wheel, or a medic's work on somebody.
 @limit(per_second: 4)
 pub server remote fn lend_hand(player: Player, whom: int) {
     let man = who_is(player) ?? return
@@ -567,7 +563,7 @@ pub server remote fn lend_hand(player: Player, whom: int) {
         }
     }
 
-    let _ = sit(evening, man)
+    let _ = take_wheel(evening, man) or sit(evening, man)
 }
 
 -- The key of the shoulders: lifts somebody, lays them down, or puts them on the truck.

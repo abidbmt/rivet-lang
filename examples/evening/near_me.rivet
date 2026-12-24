@@ -1,11 +1,10 @@
 use arena.{screen}
 use evening.{Mine, lend_hand, shoulder}
-use evening_clock.{seconds, truck_run}
 use keys.{Keys, hand_key, reading, shoulder_key}
 use numbers.{METRE, numbers}
 use people.{Role}
 use soldier.{Soldier}
-use truck.{my_road, truck_place}
+use truck_seen.{truck_now, truck_stands}
 
 -- What a player can do for whoever lies near, and how they are themselves: a line for each, and two keys.
 
@@ -39,10 +38,13 @@ client fn someone(me: Soldier) -> Soldier? {
     best
 }
 
-client fn at_truck(me: Soldier) -> bool {
-    let place = truck_place(my_road, truck_run, seconds())
-    let stands = seconds() >= truck_run.began + truck_run.takes()
-    stands and ((place * CFrame(0, 0, 4 * METRE)).Position - me.near.at).Magnitude < 4.3 * METRE
+-- Whether the truck stands with this place of it, in metres, in reach.
+client fn at_truck(me: Soldier, x: number, z: number, near: number) -> bool {
+    truck_stands() and ((truck_now() * CFrame(x * METRE, 0, z * METRE)).Position - me.near.at).Magnitude < near * METRE
+}
+
+client fn at_tail(me: Soldier) -> bool {
+    at_truck(me, 0, 4, 4.3)
 }
 
 client fn time_left(left: int) -> string {
@@ -72,7 +74,7 @@ pub client fn look_near() {
 
     match me.near.doing {
         Riding(_) => {
-            hint = "{hand_key()}  get off"
+            hint = if truck_stands() { "{hand_key()}  get off" } else { "" }
             return
         }
         Walking => {}
@@ -85,7 +87,7 @@ pub client fn look_near() {
     }
 
     if mine.carries {
-        hint = "{shoulder_key()}  {if at_truck(me) { "lay them on the truck" } else { "lay them down" }}"
+        hint = "{shoulder_key()}  {if at_tail(me) { "lay them on the truck" } else { "lay them down" }}"
         return
     }
 
@@ -103,7 +105,9 @@ pub client fn look_near() {
         return
     }
 
-    if at_truck(me) {
+    if at_truck(me, -2, -2, 1.9) {
+        hint = "{hand_key()}  drive"
+    } else if at_tail(me) {
         hint = "{hand_key()}  get on"
     }
 }
