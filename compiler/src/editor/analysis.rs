@@ -51,14 +51,18 @@ struct Index {
 /// the checker makes of the rest, and `Analysis::file` holds the text as it
 /// was written.
 pub fn analyze_broken(file: SourceFile, repairs: &[repair::InPart], at: Option<u32>) -> Analysis {
-    let mut a = analyze(file, at);
-    if repairs.is_empty() || !a.parsed {
+    if repairs.is_empty() {
+        return analyze(file, at);
+    }
+    let mut a = analyzed(file, at, crate::syntax::parse_mended);
+    if !a.parsed {
         return a;
     }
     let mut names = HashSet::new();
     let mut decls = Vec::new();
     let mut shaky: Vec<Span> = Vec::new();
     let mut unnamed: Vec<Span> = Vec::new();
+    let mut guesses: Vec<Span> = Vec::new();
     let mut told = Vec::new();
     for (part, text, r) in repairs {
         let base = a.file.parts[*part].start;
@@ -67,14 +71,16 @@ pub fn analyze_broken(file: SourceFile, repairs: &[repair::InPart], at: Option<u
             end: s.end + base,
         };
         a.broken.extend(r.blanked.iter().map(by));
+        a.broken.extend(r.guesses.iter().map(by));
+        guesses.extend(r.guesses.iter().map(by));
         decls.extend(r.decls.iter().map(by));
         shaky.extend(r.shaky.iter().map(by));
         unnamed.extend(r.unnamed.iter().map(by));
         names.extend(r.names.iter().cloned());
         told.extend(r.diags.iter().cloned().map(|d| repair::moved(d, base)));
-        let from = base as usize;
-        a.file.text.replace_range(from..from + text.len(), text);
+        a.file.as_written(*part, r.text.len(), text);
     }
+    repair::only_the_name(&mut told);
     // A warning is about code that is done.
     // What a line says of a name that isn't there goes with that name.
     let mut lines = HashSet::new();
@@ -83,8 +89,19 @@ pub fn analyze_broken(file: SourceFile, repairs: &[repair::InPart], at: Option<u
         all.iter()
             .any(|s| s.start <= d.span.start && d.span.start < s.end)
     };
+    // A guess the checker has something to say of may not be what was meant,
+    // so what its lines name isn't sure.
+    let wrong = |g: &&Span| a.diags.iter().any(|d| within(&[**g], d));
+    for g in guesses.iter().filter(wrong) {
+        for t in lexer::lex_partial(a.text(*g)) {
+            if let Tok::Name(n) = t.tok {
+                names.insert(n);
+            }
+        }
+    }
     for d in &a.diags {
         if within(&shaky, d)
+            || within(&guesses, d)
             || (within(&unnamed, d) && d.message.starts_with("no name `"))
             || repair::doubtful(d, &names, within(&decls, d))
         {
@@ -95,6 +112,7 @@ pub fn analyze_broken(file: SourceFile, repairs: &[repair::InPart], at: Option<u
         .diags
         .iter()
         .filter(|d| !d.is_warning() && !lines.contains(&line(d)))
+        .filter(|d| told.iter().all(|t| t.span != d.span))
         .cloned()
         .collect();
     a.diags = kept;
@@ -108,7 +126,15 @@ pub fn analyze_broken(file: SourceFile, repairs: &[repair::InPart], at: Option<u
 /// it found even when it finds mistakes. With `at`, notes the names in scope
 /// at that byte.
 pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
-    let tree = match crate::syntax::parse(&file.text) {
+    analyzed(file, at, crate::syntax::parse)
+}
+
+fn analyzed(
+    file: SourceFile,
+    at: Option<u32>,
+    parse: fn(&str) -> Result<Tree, Diagnostic>,
+) -> Analysis {
+    let tree = match parse(&file.text) {
         Ok(t) => t,
         Err(d) => {
             let mut a = Analysis::unread(file);
@@ -1508,16 +1534,21 @@ impl Analysis {
 /// A file's tokens, up to its first mistake when it has one: a string left
 /// open colours what came before it.
 pub fn lex_lenient(text: &str) -> Vec<lexer::Token> {
-    match lexer::lex(text) {
-        Ok(t) => t,
-        Err(d) => {
-            let cut = (d.span.start as usize).min(text.len());
-            let mut cut = cut;
-            while !text.is_char_boundary(cut) {
-                cut -= 1;
-            }
-            lexer::lex(&text[..cut]).unwrap_or_default()
+    // Each bracket left open takes a cut of its own, the innermost first.
+    let mut text = text;
+    loop {
+        let d = match lexer::lex(text) {
+            Ok(tokens) => return tokens,
+            Err(d) => d,
+        };
+        let mut cut = d.span.start as usize;
+        if cut >= text.len() {
+            return Vec::new();
         }
+        while !text.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        text = &text[..cut];
     }
 }
 

@@ -15,6 +15,9 @@ pub struct Near {
     stick: Stick = Stick()
     pilot: Pilot = Pilot()
     life: int = 0
+
+    -- Whether the key for a new start is still down: one press is one start.
+    asked: bool = false
 }
 
 pub struct Hands {
@@ -124,7 +127,11 @@ pub fn step(plane: Aircraft, at: Step[Near, Nothing, Nothing, Hands, Nothing]) {
     }
 
     -- Into the sea, or asked for: a new start. Where the others are, the server knows.
-    if near.body.at.Y < 4 or at.server and (hands.again or hands.meet) {
+    let asks = hands.again or hands.meet
+    let anew = asks and not near.asked
+    near.asked = asks
+
+    if near.body.at.Y < 4 or at.server and anew {
         if at.server {
             begin(plane, at.things(), hands.meet)
         } else {

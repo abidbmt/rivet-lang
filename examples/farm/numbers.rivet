@@ -181,10 +181,10 @@ pub synced var numbers = Numbers(
             kick_sight: 52,
         ),
 
-        -- In a run and over a wall the rifle is across the chest.
+        -- In a run and over a wall the rifle is across the chest, below where one looks for people.
         gun: Gun(
-            low_turn: Vector3(40, 35, -9),
-            low_move: Vector3(0.65, -1.35, -0.85),
+            low_turn: Vector3(22, 48, -14),
+            low_move: Vector3(1.15, -1.15, -0.95),
         ),
     ),
 )

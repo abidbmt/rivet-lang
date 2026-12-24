@@ -53,3 +53,67 @@ maker = "Benny Weimer"
 source = "https://polyhaven.com/a/gothic_statue"
 license = "CC0"
 taken = "2026-12-24"
+
+[[credit]]
+files = ["art/knight.glb", "art/skeleton.glb", "art/bearer.glb"]
+name = "Knight, changed: a coat with a skirt, closed fists and bones"
+maker = "Blueprint Games (Vahil)"
+source = "https://sketchfab.com/3d-models/cfb5bf837527435dabfa43a0361e3770"
+license = "CC BY 4.0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/knight.glb"]
+name = "Knight with spear and shield: the shield, changed"
+maker = "mykola (fedotov2002nikolai)"
+source = "https://sketchfab.com/3d-models/f38944bdd22b45b5aad63ea553b2d8f2"
+license = "CC BY 4.0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/skeleton.glb"]
+name = "Skeleton, changed: thicker bones, closed fists, rags and joints"
+maker = "soidev"
+source = "https://sketchfab.com/3d-models/b8e05af2837d483190d196928b2bd9dc"
+license = "CC BY 4.0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/bearer.glb"]
+name = "Strong Knight, changed: a red robe, closed fists"
+maker = "DJMaesen (bumstrum)"
+source = "https://sketchfab.com/3d-models/9d912e0fedb44b619fbd2a083bbf174f"
+license = "CC BY 4.0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/bearer.glb"]
+name = "Viking/Medieval Game Character: the round shield, changed"
+maker = "CGenesis"
+source = "https://sketchfab.com/3d-models/a9e99a47d2a24957ab6c08c9e57ad48c"
+license = "CC BY 4.0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/brute.glb"]
+name = "Troll, changed: other colours, closed fists"
+maker = "SJunior3d"
+source = "https://sketchfab.com/3d-models/bceb1cb47186457c8571a23e6aff1b8e"
+license = "CC BY 4.0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["strokes.rivet"]
+name = "Universal Animation Library 2: the cut and the back cut measured from it, changed"
+maker = "Quaternius"
+source = "https://quaternius.com/packs/universalanimationlibrary2.html"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["strokes.rivet"]
+name = "Graphics Lab Motion Capture Database, created with funding from NSF EIA-0196217: two people chopping wood and one with a bat measured from it, changed"
+maker = "Carnegie Mellon University"
+source = "http://mocap.cs.cmu.edu"
+license = "Free to change and use, also in what is sold; the recordings themselves may not be resold"
+taken = "2026-12-24"

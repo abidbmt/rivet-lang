@@ -1,5 +1,22 @@
 -- What a round waits for: `count_down(seconds, shown)`, a second at a time to 0, each shown on the whole second from
 -- its start, and `wait_for_players(count)`.
+--
+--     use rivet.round.{count_down, wait_for_players}
+--
+--     synced var left = 0
+--
+--     client {
+--         ScreenGui(Parent: Players.LocalPlayer!.PlayerGui) {
+--             TextLabel(Text: "{left}")
+--         }
+--     }
+--
+--     spawn {
+--         loop {
+--             await wait_for_players(2)
+--             await count_down(60, |seconds| { left = seconds })
+--         }
+--     }
 
 pub fn count_down(seconds: int, shown: fn(int)) {
     let ends = os.clock() + seconds

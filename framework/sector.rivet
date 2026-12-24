@@ -1,6 +1,39 @@
 -- One front over several servers and evenings. Each sector is one key of a data store, which holds what
 -- the sector is, who runs it, and the last order taken from each server.
 -- How to use it: framework/sector.md.
+--
+--     use rivet.sector.{At, Front}
+--
+--     struct Town {
+--         red: bool
+--         hold: int = 100
+--     }
+--
+--     enum Order {
+--         Attack(strength: int)
+--     }
+--
+--     -- What an order does to a town. `false` refuses it.
+--     fn obey(town: Town, order: Order, _: At[Order]) -> bool {
+--         match order {
+--             Attack(strength) => town.hold -= strength
+--         }
+--
+--         true
+--     }
+--
+--     let front = Front(
+--         name: "Valley",
+--         sectors: ["Mill": Town(red: true), "Hill": Town(red: false)],
+--         obey: obey,
+--     )
+--
+--     let mill = await front.open("Mill")
+--     let _ = await mill.order(.Attack(5))
+--     print("the mill holds with {mill.now.hold}")
+--
+-- Change first: None. `sectors` is how each one starts, once for all evenings, and `rules` goes up by one when `obey`
+-- does otherwise.
 
 use rivet.stored.{RivetStore, at_close, packed, unpacked}
 

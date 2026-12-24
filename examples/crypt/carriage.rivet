@@ -1,0 +1,314 @@
+use builds.{BEARER, BRUTE, KNIGHT, SKELETON}
+use fighter.{fight}
+use kinds.{Kind}
+use numbers.{METRE}
+use pose.{Build, Hold, Row, hand_of, hold_between, row_at, row_between, row_on, turned}
+use rivet.melee.{Fighting}
+use rivet.moves.{Move}
+use rivet.spring.{eased}
+use strokes.{BACK, CHOP, CUT, DOWN, FALL, RISE, SWEEP}
+
+-- How a fighter carries their body, from what they do and since when: the row of numbers for the hips, the chest and the
+-- feet, and what the two hands hold. While a blade cuts, the sword that is drawn is the one that the fight judges by.
+
+-- Standing ready, behind the shield, beaten back, and open to more.
+let READY: Row = [0, -5, 4, -4, -25, 1, -12, -30, -2, -26, -44, -30, 29, -46, -12, -20, 0, -20, -10, 0, 20, 0, 20, -36, 0]
+let GUARD: Row = [0, -14, 4, -8, -30, 0, -24, -40, 0, -6, -16, -46, 32, -34, -5, -20, 0, -26, -5, 0, 22, 0, 24, -60, 10]
+let HIT: Row = [0, -8, 14, 14, -10, 4, 26, 16, 6, -44, -30, -5, 40, -30, 20, -22, 0, -14, -5, 0, 22, 0, 34, -50, 10]
+let OPEN: Row = [0, -24, 18, -20, 20, 0, -62, 45, 10, -58, -22, 12, 55, -35, 25, -26, 0, -30, 10, 0, 26, 0, 36, -50, 25]
+
+-- Seconds in which a body goes over from one thing to the next.
+let MIX = 0.11
+
+-- Seconds in which somebody of 1.8 m falls, and comes up again.
+let FALLS = 0.75
+let RISES = 0.95
+
+-- The row of `RISE` in which they sit, held up by a friend.
+let SITS = 5.5
+
+-- The sword before a fighter who stands ready, and beside the shield.
+let AT_REST = Hold(at: Vector3(0.3, 1.02, -0.36), way: Vector3(-0.16, 0.74, -0.65).Unit)
+let TWO_HANDS = Hold(at: Vector3(0.16, 0.98, -0.36), way: Vector3(-0.42, 0.72, -0.5).Unit)
+let BY_SHIELD = Hold(at: Vector3(0.36, 1.12, -0.12), way: Vector3(-0.1, 0.5, -0.86).Unit)
+
+-- How each stands when nothing happens: a knight upright, a skeleton stooped and crooked, a shield-bearer low behind his
+-- board, a brute broad; and no two of a kind alike. `own` is any number of the fighter's own.
+fn ready(kind: Kind, own: int) -> Row {
+    let row = READY.copy()
+    let luck = Random.new(own)
+
+    match kind.name {
+        "Skeleton" => {
+            row[2] -= 5
+            row[7] -= 14
+            row[9] += 12
+            row[21] -= 5
+        }
+        "Shield-bearer" => {
+            row[2] -= 7
+            row[7] -= 6
+            row[8] -= 10
+            row[18] -= 6
+            row[23] += 8
+        }
+        "Brute" => {
+            row[2] -= 5
+            row[7] -= 10
+            row[16] -= 9
+            row[21] += 9
+        }
+        _ => {}
+    }
+
+    for (at, most) in [(2, 3), (4, 3), (5, 9), (7, 4), (8, 8), (9, 4), (16, 5), (18, 6), (19, 12), (21, 5), (23, 6), (24, 14)] {
+        row[at] += luck.NextNumber(-most, most)
+    }
+
+    row
+}
+
+-- What the feet should do in a blow: the stance they go to, how far the cut carries the body yet, and how fast a foot is.
+pub struct Footing {
+    stance: Row
+    carried: number = 0
+    hurry: number = 0
+
+    -- As they fall, lie and come up the feet are where the row has them.
+    laid: bool = false
+}
+
+-- `Carriage.doing` of whoever lies there.
+let LIES = -4
+
+fn sized(hold: Hold, size: number) -> Hold {
+    Hold(at: hold.at * (METRE * size), way: hold.way)
+}
+
+fn doing_of(fighting: Fighting) -> int {
+    match fighting.doing {
+        Ready => 0
+        Move(place) => fighting.moves * 10 + place
+        Guard(_) => -1
+        Stagger(_, open) => if open { -3 } else { -2 }
+        Fallen => LIES
+    }
+}
+
+-- How far along a blow is, 0 to 3. A slow one winds up nearly as soon as a quick one, and then goes on by a little, so
+-- that it says early what it is. The body goes ahead of the blade a little: the hips lead.
+fn along(move: Move, age: number) -> number {
+    if age < move.winds {
+        let left = 1 - age / move.winds
+        return 1 - left ^ math.max(3, 5 * move.winds)
+    }
+
+    let cut = (age - move.winds) / move.cuts
+    if cut < 1 { 1 + math.min(cut * 1.15, 1) } else { 2 + math.min((age - move.winds - move.cuts) / move.recovers, 1) }
+}
+
+-- How much the drawn sword is the judge's, 0 to 1: wholly long before it cuts, and until it has cut.
+fn judged(move: Move, age: number) -> number {
+    if age < move.winds {
+        return eased(age / math.min(move.winds * 0.55, 0.3))
+    }
+
+    1 - eased((age - move.winds - move.cuts) / move.recovers * 1.3 - 0.25)
+}
+
+-- By the names that kinds.rivet gives the moves.
+fn stroke_of(move: Move) -> Row {
+    match move.name {
+        "back cut" => BACK
+        "downward cut" => DOWN
+        "heavy blow" => CHOP
+        "sweep" => SWEEP
+        _ => CUT
+    }
+}
+
+pub struct Carriage {
+    -- How they stand when nothing happens.
+    ready: Row
+    row: Row
+    sword: Hold
+
+    -- How much the board faces ahead: 1 behind the shield.
+    faces: number = 0
+
+    -- How much they lie, 0 to 1.
+    lies: number = 0
+
+    -- How a shield that met a blow gives way, or beats it aside below 0: 1 is a palm's width.
+    gives: number = 0
+
+    -- What it goes over from, and how far that is, 0 to 1.
+    was_row: Row
+    was_sword: Hold
+    was_faces: number = 0
+    mixed: number = 1
+
+    -- Whether they come up from the ground.
+    rises: bool = false
+
+    -- How far a friend has them up, and at which row of `RISE` they began to stand.
+    helped: number = 0
+    risen: number = 0
+
+    -- What was drawn last, and how old that was.
+    doing: int = 0
+    age: number = 0
+
+    -- One frame of it. `age` is how long they have done what they do.
+    fn carry(self, build: Build, kind: Kind, fighting: Fighting, raised: number, dt: number) -> Footing {
+        let kit = kind.kit
+        let age = fighting.since.age()
+        let doing = doing_of(fighting)
+
+        if doing != self.doing or age < self.age - 0.05 {
+            self.rises = self.doing == LIES and doing == 0
+            self.risen = self.helped * SITS
+            self.was_row = self.row
+            self.was_sword = self.sword
+            self.was_faces = self.faces
+            self.mixed = 0
+            self.doing = doing
+        }
+
+        self.age = age
+        self.helped = raised
+        self.mixed = math.min(self.mixed + dt / MIX, 1)
+        let rest = sized(if build.haft > 0 { TWO_HANDS } else { AT_REST }, build.size)
+        let blade = fight.blade(kit, fighting, CFrame())
+        let judge = Hold(at: blade.hand, way: (blade.tip - blade.hand).Unit)
+        let footing = Footing(stance: self.ready)
+        var row = self.ready
+        var sword = rest
+        var faces = 0.0
+        var lies = 0.0
+
+        match fighting.doing {
+            Ready => {
+                let up = age / (RISES * math.sqrt(build.size))
+                self.rises = self.rises and up < 1
+
+                if self.rises {
+                    row = row_on(RISE, math.lerp(self.risen, 14, up))
+                    footing.laid = up < 0.75
+                    footing.stance = row
+                    lies = (1 - eased(up * 1.8)) * (1 - self.risen / SITS * 0.5)
+                    self.lies = lies
+                    sword = hold_between(self.lying(build, row, sword), sword, eased(up * 1.4 - 0.3))
+                }
+            }
+            Move(place) => {
+                let move = kit.move(place)
+                let stroke = stroke_of(move)
+                let sets_out = move.winds - 0.1
+                row = row_at(stroke, along(move, age))
+                sword = hold_between(rest, judge, judged(move, age))
+
+                if age < sets_out {
+                    footing.stance = row_at(stroke, 1)
+                    footing.hurry = math.clamp(move.winds * 0.45, 0.13, 0.3)
+                } else if age < move.winds + move.cuts + move.recovers * 0.45 {
+                    let done = math.clamp((age - move.winds + 0.12) / (move.cuts + 0.12), 0, 1)
+                    footing.stance = row_at(stroke, 2)
+                    footing.carried = move.carries * (1 - done)
+                    footing.hurry = 0.16
+                }
+            }
+            Guard(_) => {
+                row = GUARD
+                sword = sized(BY_SHIELD, build.size)
+                footing.stance = GUARD
+                faces = 1
+            }
+            Stagger(seconds, open) => {
+                let deep = eased((seconds - age) / 0.25)
+                row = row_between(self.ready, if open { OPEN } else { HIT }, deep)
+                sword = hold_between(rest, judge, deep)
+                footing.stance = row
+            }
+            Fallen => {
+                -- On the way down, and then helped up a little at a time.
+                let down = age / (FALLS * math.sqrt(build.size))
+                row = if down < 1.2 { row_on(FALL, down * 14) } else { row_between(row_on(FALL, 14), row_on(RISE, SITS), raised) }
+                footing.laid = true
+                lies = eased(down) * (1 - raised * 0.5)
+                self.lies = lies
+                sword = self.lying(build, row, rest)
+            }
+        }
+
+        let share = eased(self.mixed)
+        self.row = row_between(self.was_row, row, share)
+        self.sword = hold_between(self.was_sword, sword, share)
+        self.faces = math.lerp(self.was_faces, faces, share)
+        self.lies = lies
+        footing
+    }
+
+    -- The sword in the hand of somebody who falls: it comes to lie beside them.
+    fn lying(self, build: Build, row: Row, rest: Hold) -> Hold {
+        let size = build.size * METRE
+        let hand = hand_of(build, row, 13, self.lies)
+        let low = 1 - math.clamp((hand.Y / size - 0.15) * 1.6, 0, 1)
+
+        Hold(
+            at: Vector3(hand.X, math.max(hand.Y, 0.07 * size), hand.Z),
+            way: rest.way.Lerp(Vector3(0.6, 0.01, -0.8), low).Unit,
+        )
+    }
+
+    -- Where the board of the shield is, as the fighter's place sees it, its strap at its middle and its face along -Z.
+    fn shield_at(self, build: Build) -> CFrame {
+        let size = build.size * METRE
+        let row = self.row
+        let turn = turned(0, row[8] / 160, 0)
+        let middle = Vector3(row[1] / 100 * size, 0, row[3] / 100 * size)
+        let hand = turn.VectorToObjectSpace(hand_of(build, row, 10) - middle)
+
+        -- Before the chest or out beside it, never through it. Out there it looks aside.
+        let out = math.clamp((-hand.X / size - 0.38) / 0.24, 0, 1)
+
+        let clear = Vector3(
+            math.clamp(hand.X, -0.66 * size, 0.02 * size),
+            math.min(hand.Y, 1.35 * size),
+            math.min(hand.Z, math.lerp(-0.24, 0.2, out) * size),
+        )
+
+        let aside = turn.VectorToWorldSpace(Vector3(-0.62, 0.05, -0.78).Lerp(Vector3(-0.92, 0.1, -0.25), out))
+        let face = aside.Lerp(Vector3(0, 0.02, -1), self.faces)
+        let at = middle + turn.VectorToWorldSpace(clear) - face * (0.09 * self.gives * size)
+
+        if self.lies < 0.02 {
+            return CFrame.lookAt(at, at + face, Vector3(0.12, 1, 0))
+        }
+
+        -- Beside whoever lies, its face up.
+        let down = hand_of(build, row, 10, self.lies)
+        let there = at.Lerp(Vector3(down.X - 0.12 * size, math.max(down.Y, 0.16 * size), down.Z), self.lies)
+        CFrame.lookAt(there, there + face.Lerp(Vector3(-0.35, 0.9, 0.1), self.lies), Vector3(0.12, 1, 0).Lerp(Vector3(0.1, 0.1, -1), self.lies))
+    }
+}
+
+pub fn standing(build: Build, kind: Kind, own: int) -> Carriage {
+    let rest = sized(if build.haft > 0 { TWO_HANDS } else { AT_REST }, build.size)
+    let row = ready(kind, own)
+    Carriage(ready: row, row: row, sword: rest, was_row: row, was_sword: rest)
+}
+
+-- What the other hand holds: the strap of a shield.
+pub fn strap(shield: CFrame) -> Hold {
+    Hold(at: shield.Position, way: shield.UpVector)
+}
+
+pub fn build_of(kind: Kind) -> Build {
+    match kind.name {
+        "Skeleton" => SKELETON
+        "Shield-bearer" => BEARER
+        "Brute" => BRUTE
+        _ => KNIGHT
+    }
+}

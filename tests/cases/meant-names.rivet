@@ -1,0 +1,46 @@
+-- A word of Rivet's own as a name: told once, where the name is given, and
+-- read as that name wherever it is read.
+struct Ground {
+    size: number = 1
+
+    fn struck(self, x: number) -> number? {
+        if x > self.size { x } else { nil }
+    }
+}
+
+fn first(on: Ground) -> number {
+    if let hit = on.struck(2) {
+        hit
+    } else {
+        0
+    }
+}
+
+struct Lamp {
+    type: string
+    use: int = 0
+}
+
+let lamp = Lamp(type: "oil", use: 3)
+print("{lamp.type} {lamp.use}")
+
+fn match(a: int, b: int) -> bool {
+    a == b
+}
+
+print(match(1, 2) or match(2, 2))
+
+fn counted(until: int) -> int {
+    var in = 0
+
+    while in < until {
+        in += 1
+    }
+
+    in
+}
+
+print(counted(3) + first(Ground()))
+
+-- Nothing here gives it that name, so the one place that reads it says so.
+print(Ground(loop: 3).size)

@@ -1,6 +1,21 @@
 # Written by rivet: each file an asset struct names, and its id on Roblox. Keep it beside rivet.toml.
 
 [[asset]]
+file = "art/bearer.glb"
+hash = "28a20200ebc8f756438fdec9b171ab83928d420b8c3f72c7ab4d6604efca5e8d"
+id = 125573888100085
+
+[[asset]]
+file = "art/brute.glb"
+hash = "243a07b5a7080bc2dd8621acd85ceabee40a5cdb75a8eb8577d9401abf5a5610"
+id = 135727978095370
+
+[[asset]]
+file = "art/knight.glb"
+hash = "1dddd8e35efb12bb91e65e7bb78db6e5224ff6f1226262425cf3e978069361c7"
+id = 128170562888253
+
+[[asset]]
 file = "art/place/grain/bone-color.jpg"
 hash = "ac48510be455a545177b587e89e4f494d40dd9f9be448759c08258d730500fdc"
 id = 83746340422206
@@ -64,6 +79,19 @@ id = 132014236191052
 file = "art/place/things.glb"
 hash = "6a5e1086c8d5410c13feec8a00d23fdb51b699b3432ed33382c879f7ae6cafbd"
 id = 137032351589670
+
+[[asset]]
+file = "art/skeleton.glb"
+hash = "8e117b6a3f2bb49b9a51eb0f735dec77a971591f9cfa39ccbcc778723d626291"
+id = 96140616153902
+
+[[mesh]]
+id = 70781684391199
+triangles = 9049
+
+[[mesh]]
+id = 70906457706843
+triangles = 292
 
 [[mesh]]
 id = 71463271530076
@@ -154,6 +182,10 @@ id = 86204793631853
 triangles = 580
 
 [[mesh]]
+id = 87044053311688
+triangles = 7327
+
+[[mesh]]
 id = 88495352717146
 triangles = 600
 
@@ -164,6 +196,10 @@ triangles = 1317
 [[mesh]]
 id = 89260112659515
 triangles = 742
+
+[[mesh]]
+id = 90291359220478
+triangles = 1537
 
 [[mesh]]
 id = 90836419901177
@@ -194,12 +230,20 @@ id = 94307525081150
 triangles = 1348
 
 [[mesh]]
+id = 94497719529120
+triangles = 1997
+
+[[mesh]]
 id = 94747135059551
 triangles = 600
 
 [[mesh]]
 id = 95255244517940
 triangles = 1348
+
+[[mesh]]
+id = 95676895579656
+triangles = 2836
 
 [[mesh]]
 id = 96191408406691
@@ -236,6 +280,10 @@ triangles = 600
 [[mesh]]
 id = 98130251560167
 triangles = 1201
+
+[[mesh]]
+id = 98321299621135
+triangles = 10686
 
 [[mesh]]
 id = 98717755959977
@@ -294,6 +342,10 @@ id = 106260136243029
 triangles = 644
 
 [[mesh]]
+id = 107913249849526
+triangles = 4523
+
+[[mesh]]
 id = 109058302640480
 triangles = 1180
 
@@ -304,6 +356,10 @@ triangles = 598
 [[mesh]]
 id = 110651938004768
 triangles = 1180
+
+[[mesh]]
+id = 111505361711253
+triangles = 1996
 
 [[mesh]]
 id = 111525709004079
@@ -326,6 +382,14 @@ id = 113442876473566
 triangles = 198
 
 [[mesh]]
+id = 113668171584382
+triangles = 5765
+
+[[mesh]]
+id = 113719920566599
+triangles = 13306
+
+[[mesh]]
 id = 115225027228705
 triangles = 580
 
@@ -340,6 +404,14 @@ triangles = 372
 [[mesh]]
 id = 116658733258843
 triangles = 598
+
+[[mesh]]
+id = 117024577352146
+triangles = 1997
+
+[[mesh]]
+id = 117422041502610
+triangles = 646
 
 [[mesh]]
 id = 117985870733731
@@ -370,8 +442,16 @@ id = 119931849220582
 triangles = 120
 
 [[mesh]]
+id = 121535776664259
+triangles = 7327
+
+[[mesh]]
 id = 121795819138703
 triangles = 580
+
+[[mesh]]
+id = 122755467407374
+triangles = 17763
 
 [[mesh]]
 id = 123776457279374
@@ -386,6 +466,10 @@ id = 124697627509311
 triangles = 598
 
 [[mesh]]
+id = 125750260365912
+triangles = 2892
+
+[[mesh]]
 id = 126830603239495
 triangles = 7480
 
@@ -396,6 +480,14 @@ triangles = 96
 [[mesh]]
 id = 127718100898535
 triangles = 396
+
+[[mesh]]
+id = 127931618095818
+triangles = 13306
+
+[[mesh]]
+id = 129265089767768
+triangles = 1601
 
 [[mesh]]
 id = 129301013934200
@@ -414,8 +506,20 @@ id = 131636459670663
 triangles = 7448
 
 [[mesh]]
+id = 132025356547970
+triangles = 292
+
+[[mesh]]
 id = 132523916641268
 triangles = 598
+
+[[mesh]]
+id = 132622408804897
+triangles = 5343
+
+[[mesh]]
+id = 133235296146517
+triangles = 1996
 
 [[mesh]]
 id = 133480731634062
@@ -430,8 +534,16 @@ id = 133813943432570
 triangles = 598
 
 [[mesh]]
+id = 135253127187471
+triangles = 17763
+
+[[mesh]]
 id = 135814816394391
 triangles = 96
+
+[[mesh]]
+id = 135928767065736
+triangles = 5765
 
 [[mesh]]
 id = 136532841657912
@@ -456,6 +568,14 @@ triangles = 600
 [[mesh]]
 id = 138749718592475
 triangles = 420
+
+[[mesh]]
+id = 139615954244512
+triangles = 292
+
+[[mesh]]
+id = 139713039120791
+triangles = 9603
 
 [[mesh]]
 id = 140200174374064

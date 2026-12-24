@@ -1,5 +1,13 @@
 -- Whose the game's models, moves, sounds and images are. The list is the
 -- game's own credits.toml, written in here as the game builds.
+--
+--     use rivet.credits.{credits}
+--
+--     for credit in credits {
+--         print("{credit.name}, by {credit.maker}")
+--     }
+
+-- One of them: what it is, who made it, where it comes from, and what allows its use.
 pub struct Credit {
     name: string
     maker: string
