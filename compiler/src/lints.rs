@@ -2210,7 +2210,7 @@ impl<'a> Linter<'a> {
                     called.insert(*f);
                 }
             }
-            TExprKind::Play(Play::Call(f) | Play::Last(f), _) => {
+            TExprKind::Play(Play::Call(f) | Play::Ask(f) | Play::Last(f), _) => {
                 called.insert(*f);
             }
             _ => {}

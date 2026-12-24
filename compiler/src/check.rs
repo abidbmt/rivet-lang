@@ -7388,6 +7388,11 @@ impl<'a> Checker<'a> {
                 );
             }
         }
+        if let Some(a) = attrs.iter().find(|a| a.name.text == "latest")
+            && self.p.fns[fid as usize].ret != UNIT
+        {
+            self.error(a.span, "a remote that gives back a value can't be `@latest`: its answer would come from a call that may be lost");
+        }
         self.p.fns[fid as usize].latest = seen;
     }
 
@@ -7668,15 +7673,10 @@ impl<'a> Checker<'a> {
     ) {
         if ret != UNIT {
             let at = f.ret.map_or(f.name.span, |r| self.tree.ty(r).span);
-            if remote == Remote::Client {
-                self.diags.push(
-                    Diagnostic::new(
-                        at,
-                        "a client remote gives back nothing: the server would wait on a client, which could keep it waiting forever",
-                    )
-                    .help("the client answers with a `server remote fn` of its own"),
-                );
-            } else if !self.answer_parts(ret).iter().all(|&t| {
+            // What a client remote gives back only a test may wait for
+            // (`remote_call`): the test server brings it as it is.
+            let to_test = remote == Remote::Client;
+            if !self.answer_parts(ret).iter().all(|&t| {
                 !matches!(self.p.types.get(t), Ty::Tuple(_))
                     && self.sendable_to_client(t, &mut Vec::new())
             }) {
@@ -7708,10 +7708,11 @@ impl<'a> Checker<'a> {
                     Diagnostic::new(at, msg)
                         .help("give the case a value that is never `nil`, or give back a struct, whose fields may be"),
                 );
-            } else if let Some(field) = self
-                .answer_parts(ret)
-                .into_iter()
-                .find_map(|t| self.never_sent(t, &mut Vec::new()))
+            } else if !to_test
+                && let Some(field) = self
+                    .answer_parts(ret)
+                    .into_iter()
+                    .find_map(|t| self.never_sent(t, &mut Vec::new()))
             {
                 let msg = format!(
                     "`{field}` is never sent, and what a remote gives back goes with every field"
@@ -7719,7 +7720,8 @@ impl<'a> Checker<'a> {
                 self.diags.push(Diagnostic::new(at, msg).help(
                     "give back a struct without it, or send this one with a client remote, which leaves it out",
                 ));
-            } else if !self.is_instance(ret)
+            } else if !to_test
+                && !self.is_instance(ret)
                 && let Some(ty) = self.needs_instance(ret, &mut Vec::new())
             {
                 let msg = format!(
@@ -8598,6 +8600,7 @@ impl<'a> Checker<'a> {
                 Play::Join
                 | Play::Leave
                 | Play::Call(_)
+                | Play::Ask(_)
                 | Play::Input(..)
                 | Play::Screen
                 | Play::Crash
@@ -15903,6 +15906,13 @@ impl<'a> Checker<'a> {
                         );
                         return self.err_expr(span);
                     }
+                    if self.p.fns[f as usize].ret != UNIT {
+                        let msg = format!(
+                            "`{n}` gives back a value, so a test asks one player for it, `await {n}(ana)`"
+                        );
+                        self.error(method.span, msg);
+                        return self.err_expr(span);
+                    }
                     let params: Vec<TypeId> = self.p.fns[f as usize]
                         .params
                         .iter()
@@ -17427,12 +17437,15 @@ impl<'a> Checker<'a> {
             }
             _ => {}
         }
-        // A server remote that gives back a value is waited on by its client.
-        let ret = if func.remote == Remote::Server {
-            func.ret
-        } else {
-            UNIT
-        };
+        // A server remote that gives back a value is waited on by its client,
+        // and a client remote that does by a test alone.
+        let ret = func.ret;
+        let told = func.remote == Remote::Client && ret != UNIT;
+        if told && !self.in_test {
+            let name = func.name.clone();
+            self.client_answers(&name, span);
+            return self.err_expr(span);
+        }
         let player = self
             .p
             .types
@@ -17490,10 +17503,24 @@ impl<'a> Checker<'a> {
             let mut values = vec![to];
             values.extend(self.args_to(&params[1..], &args[1..], span));
             self.line_reader = was;
+            if told {
+                return self.p.add(TExprKind::Play(Play::Ask(f), values), ret, span);
+            }
             return self.p.add(TExprKind::Call(fe, values), ret, span);
         }
         let values = self.args_to(&params, args, span);
         self.p.add(TExprKind::Call(fe, values), ret, span)
+    }
+
+    /// The game's own code never waits for what a client gives back: the
+    /// client could keep it waiting forever.
+    fn client_answers(&mut self, name: &str, span: Span) {
+        let msg = format!(
+            "only a test waits for a client: `{name}` gives back a value, and a client could keep the server waiting forever"
+        );
+        self.diags.push(Diagnostic::new(span, msg).help(
+            "the client answers with a `server remote fn` of its own, and a function that only tests call is a `test fn`",
+        ));
     }
 
     /// A player in scope to name in a help: `player` if there is one.

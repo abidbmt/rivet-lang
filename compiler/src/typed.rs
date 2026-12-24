@@ -1330,6 +1330,9 @@ pub enum Play {
     Leave,
     /// `sell(ana, 3)`: a server remote, called from that player's client.
     Call(FnId),
+    /// `await ridden(ana)`: a client remote that gives back a value, which
+    /// that player's side sends the test.
+    Ask(FnId),
     /// `tell.last(ana)`: the value a client remote last sent that player.
     Last(FnId),
     /// `press(ana, .ButtonR2)`, `hold`, `release` or `tilt`: what that

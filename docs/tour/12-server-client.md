@@ -253,7 +253,7 @@ local function showPrice(item: string)
 end
 ```
 
-A `client remote fn` gives back nothing: the server never waits on a client.
+A `client remote fn` gives back nothing to the game: the server never waits on a client. Only [a test](../guides/testing.md#players) asks one for a value.
 
 ## State every client sees
 

@@ -352,6 +352,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a client sends *",
             "a client remote *",
             "a remote *",
+            "only a test waits for a client*",
+            "`*` gives back a value, so a test asks one player for it*",
             "this holds a *, which the player may not have yet*",
             "a server remote's first value*",
             "Roblox's `OnServerInvoke`*",

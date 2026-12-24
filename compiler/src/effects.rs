@@ -1418,7 +1418,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         // A player who joins, leaves or calls a remote runs the game's
         // handlers, which may change anything; joining and leaving wait.
         TExprKind::Play(what, _) => match what {
-            Play::Join | Play::Leave => {
+            Play::Join | Play::Leave | Play::Ask(_) => {
                 d.all = true;
                 d.yields = true;
             }

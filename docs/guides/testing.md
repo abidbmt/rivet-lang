@@ -352,6 +352,7 @@ Only in a test:
 | `say.last(ana)` | the last value the client remote `say` sent Ana, or `nil` |
 | `press(ana, .ButtonR2)` | Ana presses and lets go of a key or button, of a `client input struct` too: her own client runs in the test |
 | `await open_chest(ana)` | a server remote that answers: its answer, as Ana's client would get it |
+| `await her_bag(ana)` | a client remote that gives back a value: what Ana's side holds. Only a test can call one |
 | `press(ana, "Swing")` | Ana presses the touch button an `input struct` gives her, by its text |
 | `press(ana, "Buy")` | Ana moves her mouse to the button on her screen that says so, itself or with a label on it, and clicks. The test fails when none does, or two do |
 | `press(ana, "Open")` | Ana uses the nearest `ProximityPrompt` with that `ActionText`, held for its `HoldDuration`. The test fails when she stands too far from it |
@@ -457,7 +458,31 @@ FAIL  a player sees the map
 1 test: 0 passed, 1 failed
 ```
 
-What a client changes stays on its side, as on Roblox. A test's own lines are the server's: to check a player's side, have the client send what it has, or read what it printed. A remote only tests call is not in the live game, so no player can. To see what a screen shows in each of its states, write a [story](screens.md#seeing-a-screen-without-playing).
+What a client changes stays on its side, as on Roblox, and a test's own lines are the server's. To check a player's side, ask it: a `client remote fn` that gives back a value runs there, and `await` waits for its answer.
+
+```rivet
+client var bag: [string] = []
+
+client remote fn found(what: string) {
+    bag.push(what)
+}
+
+client remote fn her_bag() -> [string] {
+    bag
+}
+
+test("what Ana finds is in her bag, and in nobody else's") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    found(ana, "a key")
+    let hers = await her_bag(ana)
+    let his = await her_bag(ben)
+    expect(hers.len() == 1 and hers[1] == "a key")
+    expect(his.len() == 0)
+}
+```
+
+It gives back what a remote can: numbers, texts, structs, lists, or several values, `-> (int, string)`. The game itself never waits on a client, so only a test calls one, and it is not in the live game, nor is any other remote that only tests call. To see what a screen shows in each of its states, write a [story](screens.md#seeing-a-screen-without-playing).
 
 A player is next to the server, unless a run says how far:
 

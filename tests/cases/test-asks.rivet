@@ -1,0 +1,99 @@
+-- A test asks a player's side for a value: a client remote that gives one back.
+
+enum Mood {
+    Calm
+    Angry(at: string)
+}
+
+struct Seen {
+    coins: int
+    where: Vector3
+    names: [string]
+    mood: Mood
+}
+
+client var coins = 0
+
+client remote fn pay(amount: int) {
+    coins += amount
+}
+
+client remote fn seen() -> Seen {
+    Seen(coins: coins, where: Vector3(coins, 0.1, 0), names: ["a", "b"], mood: .Angry(at: "Ben"))
+}
+
+client remote fn split(by: int) -> (int, int) {
+    (coins // by, coins % by)
+}
+
+server remote fn halves(player: Player, of: int) -> (int, int) {
+    (of // 2, of - of // 2)
+}
+
+-- Two asked at once: the second's answer comes first.
+client remote fn slowly(seconds: number) -> number {
+    await task.wait(seconds)
+    seconds
+}
+
+client remote fn named(name: string) -> Part? {
+    workspace.FindFirstChild(name) as? Part
+}
+
+client remote fn sure(name: string) -> Part {
+    (workspace.FindFirstChild(name) as? Part) ?? Part(Name: "only hers")
+}
+
+client remote fn stops() -> int {
+    let none: [int] = []
+    none[1]
+}
+
+test("a test reads what a player's side holds") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    pay(ana, 7)
+    let hers = await seen(ana)
+    expect(hers.coins == 7)
+    expect(hers.where == Vector3(7, 0.1, 0))
+    expect(hers.names.len() == 2 and hers.names[2] == "b")
+    expect(hers.mood == .Angry(at: "Ben"))
+    expect((await seen(ben)).coins == 0)
+    let (each, left) = await split(ana, 2)
+    expect(each == 3 and left == 1)
+    let (low, high) = await halves(ana, 7)
+    expect(low == 3 and high == 4)
+}
+
+test("each answer goes to the call it belongs to") {
+    let ana = await join("Ana")
+    let first: [number] = []
+
+    spawn {
+        first.push(await slowly(ana, 2))
+    }
+
+    expect((await slowly(ana, 0.5)) == 0.5)
+    expect(first.len() == 0)
+    await task.wait(2)
+    expect(first.len() == 1 and first[1] == 2)
+}
+
+test("an Instance is the server's own") {
+    let ana = await join("Ana")
+    let part = Part(Name: "Door", Anchored: true, Parent: workspace)
+    await task.wait(0.5)
+    expect((await named(ana, "Door")) == part)
+    expect((await sure(ana, "Door")) == part)
+    expect((await named(ana, "Window")) == nil)
+}
+
+test("an Instance only her side has") {
+    let ana = await join("Ana")
+    expect((await sure(ana, "Door")).Name == "Door")
+}
+
+test("her side stops") {
+    let ana = await join("Ana")
+    expect((await stops(ana)) == 1)
+}
