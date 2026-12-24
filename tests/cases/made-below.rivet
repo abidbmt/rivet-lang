@@ -21,6 +21,6 @@ client fn show() {
 print(later)
 let coins = 40
 let bonus = 2
-let scores: [Player: int] = [:]
+var scores: [Player: int] = [:]
 let later = 1
 client let feed = TextLabel(Text: "")

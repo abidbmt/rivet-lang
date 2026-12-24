@@ -35,10 +35,9 @@ fn made() -> Field {
 }
 
 let field = made()
-client let mine = made()
 
 client {
-    print(mine.walls.len())
+    print(field.walls.len())
 }
 
 print(field.walls.len())

@@ -1,0 +1,76 @@
+-- What each side would make another of stays the server's, and says why.
+struct Field {
+    walls: [int] = []
+    seen: [int: int] = [:]
+}
+
+var score = 3
+let made: [int] = []
+let spots = workspace.GetChildren()
+
+client let mine = 4
+
+fn rolled() -> Field {
+    Field(walls: [math.random(1, 6)])
+}
+
+fn timed() -> number {
+    os.clock() + 1
+}
+
+fn scored() -> Field {
+    Field(walls: [score])
+}
+
+fn counted() -> int {
+    made.push(1)
+    made.len()
+}
+
+fn first(field: Field) -> int {
+    for (key, _) in field.seen {
+        return key
+    }
+
+    0
+}
+
+fn parted() -> int {
+    let _ = Part(Parent: workspace)
+    1
+}
+
+fn plain() -> Field {
+    Field(walls: [1, 2])
+}
+
+-- A seed gives each side the same: no mistake.
+fn again() -> Field {
+    Field(walls: [Random(7).NextInteger(1, 6)])
+}
+
+let dice = rolled()
+let ends = timed()
+let board = scored()
+let count = counted()
+let one = first(plain())
+let parts = parted()
+let children = spots.len()
+let changed = plain()
+let seeded = again()
+let names = ["ann": 1]
+changed.walls.push(4)
+names["bob"] = 2
+
+client {
+    print(dice.walls.len())
+    print(ends)
+    print(board.walls.len())
+    print(count)
+    print(one)
+    print(parts)
+    print(children)
+    print(changed.walls.len())
+    print(names.len())
+    print(seeded.walls.len())
+}
