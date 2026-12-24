@@ -84,6 +84,73 @@ pub fn stood(man: Soldier, moment: number, body: Near) -> Stance {
     there
 }
 
+-- What one far away needs of a stance: where the feet are, the look and the stride, and the last word of them.
+pub struct Glance {
+    feet: Vector3
+    yaw: number
+    stride: number
+    near: Near
+
+    -- Seconds since the hands began what they do.
+    raised: number
+}
+
+-- The same as `stood` tells, for far less work, or `nil` for who doesn't walk or stand. `older` is how many steps
+-- the look is behind the place.
+pub fn glanced(man: Soldier, moment: number, older: number) -> Glance? {
+    let track = man.track
+    let last = track.ticks.len()
+    var i = last
+
+    while i > 1 and track.ticks[i] > moment {
+        i -= 1
+    }
+
+    if i == 0 or track.nears[i].doing != .Walking {
+        return nil
+    }
+
+    let near = track.nears[i]
+    var feet = near.at
+    var stride = near.stride
+
+    if i == last {
+        let seconds = math.clamp(moment - track.ticks[i], 0, FARTHEST) / RATE
+        let speed = flat_speed(near)
+        feet += near.velocity * seconds
+        stride += speed * seconds / numbers.walking.pace(speed, near.crouch)
+    } else {
+        let next = track.nears[i + 1]
+        let to = track.ticks[i + 1]
+        let from = math.max(track.ticks[i], to - 2)
+
+        if next.doing == .Walking and moment > from and (next.at - feet).Magnitude < METRE {
+            let t = (moment - from) / (to - from)
+            stride = math.lerp(stride, next.stride, t)
+            feet = feet.Lerp(next.at, t)
+        }
+    }
+
+    -- The look, some steps older.
+    let then = moment - older
+    var k = i
+
+    while k > 1 and track.ticks[k] > then {
+        k -= 1
+    }
+
+    var yaw = track.nears[k].yaw
+
+    if k < last {
+        let to = track.ticks[k + 1]
+        let from = math.max(track.ticks[k], to - 2)
+        let turn = (track.nears[k + 1].yaw - yaw + math.pi) % (2 * math.pi) - math.pi
+        yaw += turn * math.clamp((then - from) / (to - from), 0, 1)
+    }
+
+    Glance(feet: feet, yaw: yaw, stride: stride, near: near, raised: (moment - near.grip_since.began) / RATE)
+}
+
 fn turned(there: Stance, body: Near) {
     let near = there.near
     near.yaw = body.yaw
