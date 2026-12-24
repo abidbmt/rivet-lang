@@ -5,8 +5,7 @@ pub let METRE = 1 / 0.28
 pub let WEST = -750
 pub let SIDE = 200
 
--- Where the road goes through the stream, and how far it is from its middle to its edge.
-pub let FORD = -260
+-- How far it is from the road's middle to its edge.
 pub let ROAD = 2.8
 
 pub fn studs(at: CFrame) -> CFrame {

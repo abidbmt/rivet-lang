@@ -1,0 +1,225 @@
+use fields.{Field, Land}
+use ground.{Stretch}
+use numbers.{WEST}
+
+-- What makes one valley another than the next: its land before anybody came, the line of its road, where its stream runs
+-- and where people settled. All the rest follows by the rules of `ground`, `fields` and `stands`.
+pub struct Country {
+    seed: int
+
+    -- How high the land is at a place, and how far south the road runs, metres from the middle.
+    land: fn(number, number) -> number
+    way: fn(number) -> number
+
+    -- Metres east: the stream and its mill, the cottage near it, the chapel, the cross at the sharpest bend.
+    ford: int
+    cottage: int
+    chapel: int
+    cross: int
+
+    stretches: [Stretch]
+
+    -- Whose land is known. The others' fields are laid by chance.
+    known: [Field]
+
+    -- Low hedges beside the road: from, to, and how far south of its middle.
+    lows: [(number, number, number)]
+
+    -- From where on a row of poplars stands in the south, against the wind.
+    row: number
+}
+
+-- The road out of the camp is straight until here: whoever drives for the first time has no bend to look out for yet.
+let BENDS = -581
+
+fn straight_first(bent: fn(number) -> number) -> fn(number) -> number {
+    |x| if x < BENDS { bent(BENDS) + (x - BENDS) * (bent(BENDS + 1) - bent(BENDS)) } else { bent(x) }
+}
+
+-- The sides of every valley rise, and a stream has dug itself in.
+fn dug(ford: number, x: number, z: number) -> number {
+    let wide = -7 * math.exp(-(((x - ford) / 65) ^ 2))
+    let deep = -1.6 * math.exp(-(((x - ford - 6 * math.sin(z / 30)) / 8) ^ 2))
+    wide + deep + 0.0006 * z * z
+}
+
+fn hill(x: number, at: number, high: number, wide: number) -> number {
+    high * math.exp(-(((x - at) / wide) ^ 2))
+}
+
+-- And the camp in the west and the farm in the east, where every road of ours begins and ends.
+fn with_ends(known: [Field]) -> [Field] {
+    let ends = [
+        Field(from: WEST, to: -665, side: -1, far: false, land: .Yard),
+        Field(from: WEST, to: -665, side: 1, far: false, land: .Yard),
+        Field(from: 595, to: 665, side: 1, far: false, land: .Orchard),
+        Field(from: 665, to: -WEST, side: -1, far: false, land: .Yard),
+        Field(from: 665, to: -WEST, side: 1, far: false, land: .Yard),
+    ]
+
+    for one in ends {
+        known.push(one)
+    }
+
+    known
+}
+
+-- The valley the game is played in.
+pub fn home() -> Country {
+    let ford = -260
+
+    Country(
+        seed: 11,
+        land: |x, z| {
+            let rolls = 5 * math.sin(x / 170 + 0.5) + 4 * math.sin(z / 110 + x / 400) + 1.6 * math.sin(x / 53) * math.sin(z / 61)
+            30 + rolls + hill(x, 150, 21, 82) + dug(ford, x, z)
+        },
+        way: straight_first(|x| 45 * math.sin(x / 190) + 10 * math.sin(x / 37) + 13 * math.tanh((x - 420) / 13)),
+        ford: ford,
+        cottage: -120,
+        chapel: 150,
+        cross: 406,
+        stretches: [
+            Stretch(from: -750, cover: .Paved, ruts: 0, rough: 0.002),
+            Stretch(from: -690, ruts: 0.06, rough: 0.03, ditch: 0.3),
+            Stretch(from: -430, ruts: 0.03, rough: 0.012, ditch: 0.4),
+            Stretch(from: ford - 34, ruts: 0.03, rough: 0.012),
+            Stretch(from: ford + 34, ruts: 0.03, rough: 0.012, ditch: 0.4),
+            Stretch(from: -180, ruts: 0.08, rough: 0.035, ditch: 0.45),
+            Stretch(from: 40, ruts: 0.05, rough: 0.02, ditch: 0.3),
+            Stretch(from: 260, cover: .Mud, ruts: 0.16, rough: 0.03),
+            Stretch(from: 335, ruts: 0.04, rough: 0.015, ditch: 0.4),
+            Stretch(from: 500, ruts: 0.09, rough: 0.045, ditch: 0.4),
+            Stretch(from: 650, cover: .Paved, ruts: 0, rough: 0.002),
+        ],
+        known: with_ends([
+            Field(from: -205, to: -145, side: 1, far: false, land: .Pasture),
+            Field(from: -145, to: -85, side: 1, far: false, land: .Orchard),
+            Field(from: -85, to: 0, side: 1, far: false, land: .Stubble),
+            Field(from: -170, to: -65, side: -1, far: false, land: .Meadow),
+            Field(from: -65, to: -5, side: -1, far: false, land: .Wood),
+            Field(from: -5, to: 85, side: -1, far: false, land: .Stubble),
+            Field(from: 115, to: 185, side: -1, far: false, land: .Meadow),
+            Field(from: -80, to: 560, side: -1, far: true, land: .Wood),
+        ]),
+        lows: [(-205, -146, 11), (-78, -4, 11.5), (190, 250, -11.5)],
+        row: 180,
+    )
+}
+
+struct Away {
+    at: int
+    far: int
+}
+
+-- Of the places from one end to the other, every five metres, the one that is best and that nothing else is near.
+fn best(from: int, to: int, away: [Away], worth: fn(int) -> number) -> int {
+    var found = from
+    var most = -math.huge
+
+    for i in 0.. (to - from) // 5 {
+        let x = from + i * 5
+
+        if away.any(|one| math.abs(x - one.at) < one.far) {
+            continue
+        }
+
+        let its = worth(x)
+
+        if its > most {
+            most = its
+            found = x
+        }
+    }
+
+    found
+}
+
+-- A valley of its own for each number. People settled where they do: the mill at the stream, the cottage on flat ground
+-- near water, the chapel where everybody sees it, and the wood where it is too steep to plough.
+pub fn found(seed: int) -> Country {
+    let chance = Random(seed)
+    let ford = chance.NextInteger(-76, 50) * 5
+    let east = ford + chance.NextInteger(180, 420)
+    let west = ford - chance.NextInteger(180, 420)
+    let (high, low) = (chance.NextNumber(13, 22), chance.NextNumber(4, 13))
+    let (a, b, c) = (chance.NextNumber(0, 6), chance.NextNumber(0, 6), chance.NextNumber(0, 6))
+    let turns_at = ford + (if ford < 0 { 1 } else { -1 }) * chance.NextInteger(120, 400)
+    let turns = if chance.NextNumber() < 0.5 { 13 } else { -13 }
+
+    -- Level at both ends, where the camp and the farm are.
+    let land = |east_of: number, z: number| {
+        let x = math.clamp(east_of, -650, 640)
+        let rolls = 5 * math.sin(x / 170 + a) + 4 * math.sin(z / 110 + x / 400) + 1.6 * math.sin(x / 53 + b) * math.sin(z / 61)
+        30 + rolls + hill(x, east, high, 86) + hill(x, west, low, 90) + dug(ford, x, z)
+    }
+
+    let way = straight_first(|x| 40 * math.sin(x / 190 + c) + 10 * math.sin(x / 37 + b) + turns * math.tanh((x - turns_at) / 13))
+    let on_road = |x: number| land(x, way(x))
+    let steep = |x: number, z: number| math.abs(land(x + 10, z) - land(x - 10, z)) + math.abs(land(x, z + 10) - land(x, z - 10))
+
+    let chapel = best(-480, 460, [Away(at: ford, far: 100)], |x| on_road(x))
+    let cottage = best(math.max(ford - 260, -480), math.min(ford + 260, 460), [Away(at: ford, far: 110), Away(at: chapel, far: 130)], |x| -steep(x, way(x) + 20))
+    let cross = best(-450, 470, [Away(at: ford, far: 50), Away(at: chapel, far: 40), Away(at: cottage, far: 60)], |x| math.abs(way(x + 6) - 2 * way(x) + way(x - 6)))
+    let mud = best(-480, 440, [Away(at: ford, far: 90), Away(at: chapel, far: 60)], |x| -on_road(x))
+
+    -- The wood lies on the steeper side, over the steepest 400 metres, with a piece of it down to the road.
+    let steepness = |x: int, side: int| {
+        var sum = 0.0
+
+        for i in 0..8 {
+            sum += steep(x + i * 50, side * 150)
+        }
+
+        sum
+    }
+
+    let north = best(-600, 160, [], |x| steepness(x, -1))
+    let south = best(-600, 160, [], |x| steepness(x, 1))
+    let side = if steepness(north, -1) >= steepness(south, 1) { -1 } else { 1 }
+    let wood = if side < 0 { north } else { south }
+
+    let known = with_ends([])
+    known.push(Field(from: cottage - 85, to: cottage - 25, side: 1, far: false, land: .Pasture))
+    known.push(Field(from: cottage - 25, to: cottage + 35, side: 1, far: false, land: .Orchard))
+    known.push(Field(from: chapel - 35, to: chapel + 35, side: -1, far: false, land: .Meadow))
+    known.push(Field(from: wood, to: wood + 400, side: side, far: true, land: Land.Wood))
+    let near = best(wood, wood + 340, [Away(at: ford - 30, far: 80), Away(at: chapel - 30, far: 80), Away(at: cottage - 60, far: 140)], |x| steep(x + 30, way(x + 30) + side * 50))
+    known.push(Field(from: near, to: near + 60, side: side, far: false, land: .Wood))
+
+    let stretches = [Stretch(from: -750, cover: .Paved, ruts: 0, rough: 0.002)]
+
+    for x in [-690, -480, -300, -120, 60, 240, 430] {
+        let worn = chance.NextNumber(0.03, 0.09)
+        stretches.push(Stretch(from: x, ruts: worn, rough: worn * 0.45, ditch: chance.NextNumber(0.3, 0.45)))
+    }
+
+    stretches.push(Stretch(from: 650, cover: .Paved, ruts: 0, rough: 0.002))
+    lay_over(stretches, Stretch(from: mud - 35, cover: .Mud, ruts: 0.16, rough: 0.03), mud + 35)
+    lay_over(stretches, Stretch(from: ford - 34, ruts: 0.03, rough: 0.012), ford + 34)
+
+    Country(
+        seed: seed,
+        land: land,
+        way: way,
+        ford: ford,
+        cottage: cottage,
+        chapel: chapel,
+        cross: cross,
+        stretches: stretches,
+        known: known,
+        lows: [(cottage - 85, cottage - 26, 11), (chapel + 40, chapel + 100, -11.5)],
+        row: chance.NextInteger(-600, 200),
+    )
+}
+
+-- Puts a piece of road over what was there, up to `to`, from where the old one goes on.
+fn lay_over(stretches: [Stretch], piece: Stretch, to: number) {
+    let after = stretches.filter(|one| one.from <= to).least(|one| -one.from) ?? return
+    let Stretch(cover, ruts, rough, ditch) = after
+    let rest = Stretch(from: to, cover: cover, ruts: ruts, rough: rough, ditch: ditch)
+    stretches.retain(|one| one.from < piece.from or one.from > to)
+    stretches.push(piece)
+    stretches.push(rest)
+    stretches.sort(|a, b| a.from < b.from)
+}

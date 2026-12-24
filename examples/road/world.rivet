@@ -4,7 +4,7 @@ use fields.{Land, Skin}
 use grass.{draw_grass}
 use ground.{Valley}
 use kit.{copied, copies, far_shape, skin_of}
-use numbers.{FORD, METRE, SIDE, WEST}
+use numbers.{METRE, SIDE, WEST}
 use stands.{Stood}
 use surface.{Face, Surface, patches, surface}
 
@@ -211,7 +211,7 @@ pub client fn build(land: Valley) {
     Part(
         Name: "Water",
         Size: Vector3(100, 0.1, SIDE * 2) * METRE,
-        CFrame: CFrame(Vector3(FORD, land.water - 0.05, 0) * METRE),
+        CFrame: CFrame(Vector3(land.country.ford, land.water - 0.05, 0) * METRE),
         Anchored: true,
         CanCollide: false,
         CanTouch: false,
@@ -239,14 +239,14 @@ pub client fn build(land: Valley) {
     }
 
     await plant(world, land.stood)
-    let country = beyond()
+    let country = beyond(land.country)
 
     for skin in Skin.cases {
         await draw(world, country, skin)
         await task.wait()
     }
 
-    for (i, one) in trees_beyond().enumerate() {
+    for (i, one) in trees_beyond(land.country).enumerate() {
         if i % (AT_ONCE * 3) == 0 {
             await task.wait()
         }

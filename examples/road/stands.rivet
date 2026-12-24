@@ -1,6 +1,6 @@
 use fields.{FAR_NORTH, FAR_SOUTH, Field, Land, VERGE, land_at}
 use ground.{Kind, Valley}
-use numbers.{FORD, ROAD, SIDE, WEST}
+use numbers.{ROAD, SIDE, WEST}
 
 -- What stands in the valley: for each thing the box that stops a car, a man or a shell, and the shape of the kit that
 -- shows it. The server works it out as every screen does, from the same numbers.
@@ -143,7 +143,7 @@ fn hedges(valley: Valley, chance: Random) {
             -- Between this one and the next to the east. A wood, a yard and the ford end without one.
             let next = if i < row.len() { row[i + 1] } else { nil }
 
-            if next != nil and math.abs(to - FORD) > 30 and next.land != .Wood and land != .Wood {
+            if next != nil and math.abs(to - valley.country.ford) > 30 and next.land != .Wood and land != .Wood {
                 let near = beside(valley, to, side * VERGE)
                 let middle = Vector3(to, 0, mid)
 
@@ -179,12 +179,10 @@ fn along(valley: Valley, from: number, to: number, off: number, step: number, pu
 }
 
 fn roadside(valley: Valley, chance: Random) {
-    -- Hedges beside the road where they hide nothing the road's fights need: east of the ford, and before the farm.
-    along(valley, -205, -146, 11, 12, |a, b| hedge(valley, a, b, chance))
-
-    along(valley, -78, -4, 11.5, 12, |a, b| hedge(valley, a, b, chance))
-
-    along(valley, 190, 250, -11.5, 12, |a, b| hedge(valley, a, b, chance))
+    -- Hedges beside the road where they hide nothing the road's fights need.
+    for (from, to, off) in valley.country.lows {
+        along(valley, from, to, off, 12, |a, b| hedge(valley, a, b, chance))
+    }
 
     -- The last stretch to the farm is an avenue.
     for i in 0..13 {
@@ -199,7 +197,7 @@ fn roadside(valley: Valley, chance: Random) {
         let x = -660 + i * 29
         let at = beside(valley, x, (if i % 2 == 0 { 1 } else { -1 }) * chance.NextNumber(10, 16))
 
-        if x < 500 and math.abs(x - FORD) > 34 and math.abs(x + 118) > 24 and math.abs(x - 150) > 22 {
+        if x < 500 and math.abs(x - valley.country.ford) > 34 and math.abs(x - valley.country.cottage - 2) > 24 and math.abs(x - valley.country.chapel) > 22 {
             let name = if chance.NextNumber() < 0.2 { "Apple{chance.NextInteger(1, 2)}" } else { "Oak{chance.NextInteger(1, 3)}" }
             tree(valley, name, at.X, at.Z, chance.NextNumber(0.6, 1), chance)
         }
@@ -211,7 +209,7 @@ fn roadside(valley: Valley, chance: Random) {
     while x < 640 {
         let at = beside(valley, x, 9.6)
 
-        if math.abs(x - FORD) > 14 {
+        if math.abs(x - valley.country.ford) > 14 {
             let heading = 90 + math.deg(valley.heading(x))
             valley.stand(at.X, at.Z, 0.26, 7.4, 0.26, turn: heading, kind: .Wood)
             show(valley, "Pole", at.X, at.Z, turn: heading)
@@ -223,7 +221,11 @@ fn roadside(valley: Valley, chance: Random) {
 
 -- Where a wood begins, seen from the road.
 fn edge_of(valley: Valley, field: Field, x: number) -> number {
-    if field.far { FAR_NORTH } else { valley.on_road(x).Z - VERGE - 1 }
+    if field.far {
+        if field.side < 0 { FAR_NORTH } else { FAR_SOUTH }
+    } else {
+        valley.on_road(x).Z + field.side * (VERGE + 1)
+    }
 }
 
 fn woods(valley: Valley, chance: Random) {
@@ -233,12 +235,12 @@ fn woods(valley: Valley, chance: Random) {
                 continue
             }
 
-            let far = if field.far { -SIDE + 8 } else { FAR_NORTH }
+            let ends = if field.far { SIDE - 8 } else if field.side < 0 { -FAR_NORTH } else { FAR_SOUTH }
 
             -- Its edge is brushwood, which a car breaks through and hides behind.
             for i in 0..math.floor((field.to - field.from) / 2.7) - 1 {
                 let x = field.from + 1.5 + i * 2.7
-                let z = edge_of(valley, field, x) - chance.NextNumber(0.5, 3)
+                let z = edge_of(valley, field, x) + field.side * chance.NextNumber(0.5, 3)
 
                 if chance.NextNumber() < 0.88 {
                     bush(valley, x, z, chance.NextNumber(1, 1.5), chance)
@@ -250,9 +252,10 @@ fn woods(valley: Valley, chance: Random) {
 
             while x < field.to - 2 {
                 let near = edge_of(valley, field, x)
-                var z = near - 6
+                var deep = 6
 
-                while z > far {
+                while field.side * near + deep < ends {
+                    let z = near + field.side * deep
                     let at_x = x + chance.NextNumber(-2.6, 2.6)
                     let at_z = z + chance.NextNumber(-2.6, 2.6)
 
@@ -264,7 +267,7 @@ fn woods(valley: Valley, chance: Random) {
                         }
                     }
 
-                    z -= if near - z < 14 { 7 } else { 13 }
+                    deep += if deep < 14 { 7 } else { 13 }
                 }
 
                 x += 7.5
@@ -274,7 +277,7 @@ fn woods(valley: Valley, chance: Random) {
 
     -- The row in the south-east that was planted against the wind.
     for i in 0..40 {
-        tree(valley, "Poplar{chance.NextInteger(1, 2)}", 180 + i * 11, 120 + 9 * math.sin(i * 1.7), chance.NextNumber(0.7, 1), chance)
+        tree(valley, "Poplar{chance.NextInteger(1, 2)}", valley.country.row + i * 11, 120 + 9 * math.sin(i * 1.7), chance.NextNumber(0.7, 1), chance)
     }
 }
 
@@ -333,21 +336,22 @@ fn house(valley: Valley, name: string, x: number, off: number, walls: Vector3, t
 }
 
 fn houses(valley: Valley, chance: Random) {
-    -- The cottage east of the ford: a yard wall to the road with its gate open, and a haystack.
-    house(valley, "Cottage", -120, 20, Vector3(9, 5, 7), 6)
-    stone_wall(valley, beside(valley, -141, 11), beside(valley, -127, 11), chance)
-    stone_wall(valley, beside(valley, -121, 11), beside(valley, -100, 11), chance)
-    stone_wall(valley, beside(valley, -100, 11), beside(valley, -100, 27), chance)
-    let gate = beside(valley, -122, 12.6)
+    -- The cottage: a yard wall to the road with its gate open, and a haystack.
+    let home = valley.country.cottage
+    house(valley, "Cottage", home, 20, Vector3(9, 5, 7), 6)
+    stone_wall(valley, beside(valley, home - 21, 11), beside(valley, home - 7, 11), chance)
+    stone_wall(valley, beside(valley, home - 1, 11), beside(valley, home + 20, 11), chance)
+    stone_wall(valley, beside(valley, home + 20, 11), beside(valley, home + 20, 27), chance)
+    let gate = beside(valley, home - 2, 12.6)
     show(valley, "Gate", gate.X, gate.Z, turn: 70)
-    let hay = beside(valley, -106, 21)
+    let hay = beside(valley, home + 14, 21)
     valley.stand(hay.X, hay.Z, 3.6, 2.8, 3.6, kind: .Cloth)
     show(valley, "Haystack", hay.X, hay.Z, turn: 40)
-    let old = beside(valley, -134, 19)
+    let old = beside(valley, home - 14, 19)
     tree(valley, "Oak3", old.X, old.Z, 0.95, chance)
 
-    -- The chapel on the hill, which is seen from both ends of the road.
-    house(valley, "Chapel", 150, -24, Vector3(14, 6, 6.4), 0)
+    -- The chapel, which is seen from far along the road.
+    house(valley, "Chapel", valley.country.chapel, -24, Vector3(14, 6, 6.4), 0)
 
     -- The farm.
     house(valley, "Farmhouse", 690, -17, Vector3(14, 6, 9), 6)
@@ -370,7 +374,7 @@ fn houses(valley: Valley, chance: Random) {
     show(valley, "Gate", cart.X, cart.Z, turn: 62)
 
     -- A cross at the sharp bend, where the road turns away before the avenue.
-    let cross = beside(valley, 406, -9)
+    let cross = beside(valley, valley.country.cross, -9)
     valley.stand(cross.X, cross.Z, 1.6, 4, 1.6)
     show(valley, "Cross", cross.X, cross.Z)
 }
@@ -458,16 +462,17 @@ pub fn stands(valley: Valley) {
     harvest(valley, chance)
 
     -- The mill at the ford, the bridge that was blown up, and what grows on a wet bank.
-    house(valley, "Mill", FORD - 17, -17, Vector3(8, 7, 7), 90)
-    let bridge = beside(valley, FORD - 14, 15)
+    let ford = valley.country.ford
+    house(valley, "Mill", ford - 17, -17, Vector3(8, 7, 7), 90)
+    let bridge = beside(valley, ford - 14, 15)
     valley.put(bridge.X - 4, valley.water - 3, bridge.Z, 17, 6, 3.8)
     valley.stood.push(Stood(name: "Bridge", at: CFrame(bridge.X, valley.water - 0.4, bridge.Z)))
 
     for i in 0..30 {
         let z = -185 + i * 12.5
-        let x = FORD + 6 * math.sin(z / 30) + (if i % 2 == 0 { 9 } else { -9 }) + chance.NextNumber(-2, 2)
+        let x = ford + 6 * math.sin(z / 30) + (if i % 2 == 0 { 9 } else { -9 }) + chance.NextNumber(-2, 2)
 
-        if math.abs(valley.off(x, z)) > (if x < FORD { 22 } else { 16 }) and valley.deep(x, valley.earth(x, z)) < 0.15 {
+        if math.abs(valley.off(x, z)) > (if x < ford { 22 } else { 16 }) and valley.deep(x, valley.earth(x, z)) < 0.15 {
             tree(valley, "Willow{chance.NextInteger(1, 2)}", x, z, chance.NextNumber(0.7, 1.05), chance)
         }
     }

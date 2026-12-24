@@ -1,8 +1,9 @@
+use country.{Country}
 use ground.{Valley}
-use numbers.{FORD, SIDE, WEST}
+use numbers.{SIDE, WEST}
 
 -- Whose land it is: what grows in each field of the valley, and where one ends. One rule lays fields of all sizes along
--- the road, and a few places are said by hand.
+-- the road, round those that the country says.
 
 -- What a man sees from his own feet: so far from the road's middle its verge ends and a field begins.
 pub let VERGE = 13
@@ -78,40 +79,23 @@ pub struct Field {
     }
 }
 
--- What is so by hand: the camp, the cottage's orchard, the churchyard, the wood and the farm.
-let KNOWN = [
-    Field(from: WEST, to: -665, side: -1, far: false, land: .Yard),
-    Field(from: WEST, to: -665, side: 1, far: false, land: .Yard),
-    Field(from: -205, to: -145, side: 1, far: false, land: .Pasture),
-    Field(from: -145, to: -85, side: 1, far: false, land: .Orchard),
-    Field(from: -85, to: 0, side: 1, far: false, land: .Stubble),
-    Field(from: -170, to: -65, side: -1, far: false, land: .Meadow),
-    Field(from: -65, to: -5, side: -1, far: false, land: .Wood),
-    Field(from: -5, to: 85, side: -1, far: false, land: .Stubble),
-    Field(from: 115, to: 185, side: -1, far: false, land: .Meadow),
-    Field(from: -80, to: 560, side: -1, far: true, land: .Wood),
-    Field(from: 595, to: 665, side: 1, far: false, land: .Orchard),
-    Field(from: 665, to: -WEST, side: -1, far: false, land: .Yard),
-    Field(from: 665, to: -WEST, side: 1, far: false, land: .Yard),
-]
-
 let GROWN = [Land.Meadow, .Pasture, .Stubble, .Plough, .Stubble, .Meadow]
 
 -- The fields of one row, from west to east.
-fn row(side: int, far: bool, chance: Random) -> [Field] {
+fn row(known: [Field], side: int, far: bool, chance: Random) -> [Field] {
     let made: [Field] = []
     var x = WEST
     var last = Land.Yard
 
     while x < -WEST {
-        if let known = KNOWN.find(|one| one.holds(x, side, far)) {
-            made.push(known)
-            last = known.land
-            x = known.to
+        if let its = known.find(|one| one.holds(x, side, far)) {
+            made.push(its)
+            last = its.land
+            x = its.to
             continue
         }
 
-        let next = KNOWN.filter(|one| one.side == side and one.far == far and one.from > x).least(|one| one.from)?.from ?? -WEST
+        let next = known.filter(|one| one.side == side and one.far == far and one.from > x).least(|one| one.from)?.from ?? -WEST
         var to = x + chance.NextInteger(14, if far { 34 } else { 24 }) * CELL
 
         -- No field so narrow that nobody would have made it.
@@ -129,9 +113,10 @@ fn row(side: int, far: bool, chance: Random) -> [Field] {
 }
 
 -- Four rows: the nearer and the farther one north of the road, and the same south of it.
-pub fn laid_out() -> [[Field]] {
-    let chance = Random(11)
-    [row(-1, false, chance), row(-1, true, chance), row(1, false, chance), row(1, true, chance)]
+pub fn laid_out(country: Country) -> [[Field]] {
+    let chance = Random(country.seed)
+    let known = country.known
+    [row(known, -1, false, chance), row(known, -1, true, chance), row(known, 1, false, chance), row(known, 1, true, chance)]
 }
 
 pub fn field_at(valley: Valley, x: number, z: number) -> Field? {
@@ -149,7 +134,7 @@ pub fn land_at(valley: Valley, x: number, z: number) -> Land {
     let field = field_at(valley, x, z) ?? return .Meadow
     let off = math.abs(valley.off(x, z))
 
-    if off < VERGE and field.land != .Yard or math.abs(x - FORD) < 26 {
+    if off < VERGE and field.land != .Yard or math.abs(x - valley.country.ford) < 26 {
         .Verge
     } else {
         field.land
