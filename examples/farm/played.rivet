@@ -924,6 +924,47 @@ test("no start, stop, turn or crouch jerks the gun") {
     }
 }
 
+client remote fn sees() -> number {
+    workspace.CurrentCamera!.FieldOfView
+}
+
+-- How many times nearer everything seems than over the gun.
+test fn nearer(player: Player) -> number {
+    math.tan(math.rad(numbers.man.sight.view / 2)) / math.tan(math.rad(await sees(player) / 2))
+}
+
+test("a held key looks closely, with the sight and without it, but not in a run") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    await task.wait(4)
+    let closer = numbers.man.sight.closer
+    expect(math.abs(await nearer(ana) - 1) < 0.01)
+
+    hold(ana, .Z)
+    await task.wait(0.5)
+    expect(math.abs(await nearer(ana) - closer) < 0.02)
+
+    hold(ana, .W)
+    hold(ana, .LeftShift)
+    await task.wait(1.5)
+    expect(math.abs(await nearer(ana) - 1) < 0.01)
+    release(ana, .W)
+    release(ana, .LeftShift)
+    release(ana, .Z)
+
+    hold(ana, .MouseRightButton)
+    await task.wait(1)
+    let on_sight = await nearer(ana)
+    hold(ana, .LeftShift)
+    await task.wait(0.5)
+    let closely = await nearer(ana)
+    print("on the sight {on_sight}, closely {closely}")
+    expect(math.abs(closely / on_sight - closer) < 0.02)
+    release(ana, .LeftShift)
+    await task.wait(0.5)
+    expect(math.abs(await nearer(ana) - on_sight) < 0.02)
+}
+
 ------------------------------------------------------------------------
 -- Two players
 ------------------------------------------------------------------------
@@ -1058,7 +1099,7 @@ client remote fn what_shows() -> Shows {
 test("nobody walks through a low wall, and it stays in the picture") {
     numbers.fighting.a_side = 0
     let man = arena.add()
-    let looking = math.tan(math.rad(numbers.looking.view / 2))
+    let looking = math.tan(math.rad(numbers.man.sight.view / 2))
     var walks = 0
 
     for wall in field.boxes {

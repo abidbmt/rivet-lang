@@ -369,7 +369,7 @@ client fn look_at(me: int, other: int, tick: int) -> Look? {
     let theirs = body_in(other, view) ?? return nil
     let eye = head_of(mine)
     let way = CFrame.fromOrientation(mine.near.body.pitch, mine.near.body.yaw, 0).Inverse() * (chest_of(theirs) - eye)
-    let half = math.tan(math.rad(numbers.looking.view / 2))
+    let half = math.tan(math.rad(numbers.man.sight.view / 2))
     let inside = way.Z < 0 and math.abs(way.Y / way.Z) < half and math.abs(way.X / way.Z) < half * 16 / 9
     Look(inside: inside, sight: sight(eye, theirs), way: way)
 }
@@ -826,7 +826,7 @@ client fn look_through(id: int, body: Stance, tick: number, held: number) {
 
     if fallen(body.near) or kept.len() < 3 {
         camera.CFrame = CFrame(body.feet + Vector3(0, 0.4 * METRE, 0)) * CFrame.fromOrientation(near.body.pitch, near.body.yaw, math.rad(16))
-        camera.FieldOfView = numbers.looking.view
+        camera.FieldOfView = numbers.man.sight.view
         hand?.put_away()
         return
     }
@@ -835,7 +835,7 @@ client fn look_through(id: int, body: Stance, tick: number, held: number) {
     hold.carry.at = Vector3(kept[1], kept[2], kept[3])
     let eye = eye_frame(near.body, hold, body.feet, near.body.yaw, near.body.pitch, numbers.man.walking)
     camera.CFrame = eye
-    camera.FieldOfView = math.lerp(numbers.looking.view, numbers.looking.sight_view, math.clamp(kept[1], 0, 1))
+    camera.FieldOfView = math.lerp(numbers.man.sight.view, numbers.man.sight.on_sight, math.clamp(kept[1], 0, 1))
 
     -- At the end the rifle goes down out of the picture, and then the eye turns.
     if held < LOWERS {

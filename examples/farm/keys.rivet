@@ -5,9 +5,13 @@ pub client input struct Keys {
     @keys((.Q, .E), (.DPadLeft, .DPadRight), touch: nil)
     lean: number
 
-    -- On the sight it holds the breath.
+    -- On the sight it holds the breath and looks closely.
     @keys(.LeftShift, .ButtonL3, touch: "Run")
     run: bool
+
+    -- Looks closely without the sight too, for as long as it is held.
+    @keys(.Z, .ButtonR3, touch: nil)
+    closely: bool
 
     @keys(.C, .ButtonB, touch: "Crouch")
     crouch: bool

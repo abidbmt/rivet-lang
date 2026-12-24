@@ -127,12 +127,23 @@ pub struct Gun {
     look_in: number = 1.9
 }
 
+-- How wide one sees, in degrees from the picture's lower edge to its upper.
+pub struct Sight {
+    -- Over the gun, and with the eye behind the glass.
+    view: number = 70
+    on_sight: number = 62
+
+    -- How many times nearer everything seems while one looks closely, on the sight or off it.
+    closer: number = 1.8
+}
+
 -- All that a game sets of a soldier's body and rifle.
 pub struct Handling {
     walking: Walking = Walking()
     aiming: Aiming = Aiming()
     shooting: Shooting = Shooting()
     gun: Gun = Gun()
+    sight: Sight = Sight()
 }
 
 -- What the hands do with the gun.
@@ -757,6 +768,21 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
 pub fn shoulders_at(eye: CFrame, hold: Hold, gun: Gun) -> CFrame {
     let hip = turned(gun.hip_turn) * CFrame(-gun.hip)
     eye * hip.Lerp(CFrame(-gun.lens - Vector3(0, 0, gun.behind_lens)), math.clamp(hold.carry.at.X, 0, 1))
+}
+
+-- What a player sees who looks closely while a key is held: the view narrows in a fifth of a second and widens again.
+-- Nobody else is told of it, and no bullet goes elsewhere by it.
+pub struct Focus {
+    way: Spring = Spring()
+
+    -- The camera's `FieldOfView` in this frame. A lowered gun, in a run or a climb, leaves no eye for it.
+    fn view(self, sight: Sight, arms: Arms, hold: Hold, closely: bool, dt: number) -> number {
+        let to = if closely and not arms.low { 1 } else { 0 }
+        self.way = settled(self.way, 16, 1, Vector3(to, 0, 0), dt)
+        let view = math.lerp(sight.view, sight.on_sight, math.clamp(hold.carry.at.X, 0, 1))
+        let nearer = math.lerp(1, sight.closer, self.way.at.X)
+        math.deg(2 * math.atan(math.tan(math.rad(view / 2)) / nearer))
+    }
 }
 
 -- A number from -1 to 1 for a shot, the same on every machine.

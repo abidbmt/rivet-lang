@@ -1,6 +1,6 @@
 use rivet.act.{RATE}
 use rivet.gaze.{Gaze}
-use rivet.rifle.{Hold, STEEP, gun_at, own_eye, shoulders_at}
+use rivet.rifle.{Focus, Hold, STEEP, gun_at, own_eye, shoulders_at}
 use rivet.walk.{Settle}
 use arena.{screen}
 use death.{alive_again, dying}
@@ -27,6 +27,7 @@ pub client var away = false
 client var mine = 0
 client var down = false
 client let settle = Settle()
+client let focus = Focus()
 
 -- The soldier and their hold of the gun as drawn, at this very moment.
 pub client var shown = Near()
@@ -107,19 +108,20 @@ pub client fn draw(dt: number) {
 
     let kick = math.rad(held.rest.Y)
     gaze.mouse = if away { 0 } else { numbers.looking.mouse }
-    gaze.view = numbers.looking.view
+    gaze.view = how.sight.view
     gaze.low = -STEEP - kick
     gaze.high = STEEP - kick
 
     let camera = workspace.CurrentCamera ?? return
     camera.CameraType = .Scriptable
-    camera.FieldOfView = math.lerp(numbers.looking.view, numbers.looking.sight_view, math.clamp(held.carry.at.X, 0, 1))
+    let closely = not away and (Keys.closely.GetState() or shown.arms.aims and Keys.run.GetState())
+    camera.FieldOfView = focus.view(how.sight, shown.arms, held, closely, dt)
     camera.CFrame = eye
 
     if down {
         let (falls, turned) = dying(eye)
         camera.CFrame = falls
-        camera.FieldOfView = math.lerp(numbers.looking.view, numbers.looking.death_view, turned)
+        camera.FieldOfView = math.lerp(numbers.man.sight.view, numbers.looking.death_view, turned)
     }
 }
 
