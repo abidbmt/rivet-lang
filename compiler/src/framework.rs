@@ -139,6 +139,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/walk.rivet"),
     ),
     (
+        "rivet/walks.rivet",
+        include_str!("../../framework/walks.rivet"),
+    ),
+    (
         "rivet/moves.rivet",
         include_str!("../../framework/moves.rivet"),
     ),
@@ -201,6 +205,13 @@ pub const NUMBERS: &str = "rivet/numbers.rivet";
 /// The file whose `Sending[T]` Rivet itself makes for each type
 /// (`luau/sending.rs`).
 pub const SENDING: &str = "rivet/sending.rivet";
+
+/// The file whose `RivetClock` a `Since` runs on.
+pub const ACT: &str = "rivet/act.rivet";
+
+/// The file whose `RivetWalks[T]` and `RivetBlends[T]` the checker makes for
+/// each type (`check/walks.rs`).
+pub const WALKS: &str = "rivet/walks.rivet";
 
 /// The files a game reads without `use`, each part of a game that names
 /// what it gives. They run before the game's own files, in this order.

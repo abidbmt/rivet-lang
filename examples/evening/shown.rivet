@@ -7,8 +7,10 @@ use measure.{answered, struck}
 use numbers.{METRE, numbers}
 use others.{gun_of, stance_of}
 use rivet.bullet.{Round, flies, shot}
+use rivet.daylight.{flash_far}
 use rivet.effect.{Moments}
 use rivet.hands.{Carbine, Clips, Hand, by_feel, flash, load_of, take_up}
+use rivet.sky.{sky}
 use rivet.sound.{Recording, play, play_shot}
 use soldier.{Soldier, fallen}
 use sounds.{ON_GRASS, ON_STONE, ON_WOOD, SOUNDS}
@@ -160,7 +162,9 @@ client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
             answered()
         } else {
             if let gun = gun_of(of) {
-                let _ = flash(gun * CFrame(0, 0, -0.6 * METRE), |from, to| my_field.sees(from, to))
+                let _ = flash(gun * CFrame(0, 0, -0.6 * METRE), |from, to| my_field.sees(from, to), night: sky.air().sun < 0)
+            } else if my_field.sees(workspace.CurrentCamera!.CFrame.Position, from) {
+                flash_far(from)
             }
 
             let end = my_field.struck(from, from + way * (HEARD * METRE))

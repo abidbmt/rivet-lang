@@ -99,7 +99,7 @@ client fn from_behind(_: number) -> View? {
         way: gaze.frame() * CFrame.Angles(-0.16, 0, 0),
         rides: level(found.at),
         lags: 5,
-        back: (found.vehicle.hull.Z + 5) * METRE,
+        back: (found.vehicle.chassis.hull.Z + 5) * METRE,
         wide: 65,
     )
 }
@@ -164,13 +164,13 @@ client fn point() {
 
     for mover in screen.things() {
         let car = car_of(mover.near) ?? continue
-        let toward = car.at.Position - from
+        let toward = car.motion.at.Position - from
         let off = math.max(way.Angle(toward) - 2 / toward.Magnitude, 0)
-        let seen = meets(my_ground, from, car.at.Position + Vector3(0, 1, 0), fine: 3) == nil
+        let seen = meets(my_ground, from, car.motion.at.Position + Vector3(0, 1, 0), fine: 3) == nil
 
         if toward.Magnitude > 8 and off < nearest and seen {
             nearest = off
-            at = car.at.Position
+            at = car.motion.at.Position
         }
     }
 

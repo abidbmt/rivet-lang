@@ -17,7 +17,9 @@ pub struct Kind {
 
     -- Its letter on the map, where one stands at its post.
     mark: string = ""
-    grey: int
+
+    -- Their coat: blue for the players' side, rust for the others. A wall is grey, and tan by a torch.
+    coat: Color3
     kit: Kit
 }
 
@@ -26,7 +28,7 @@ pub let KINDS = [
         name: "Friend",
         paces: Paces(walk: 2.9 * METRE, run: 5.2 * METRE),
         habits: Habits(reads: 0.7, links: 3, rests: 1.1, rests_more: 1.6),
-        grey: 190,
+        coat: Color3.fromRGB(70, 140, 240),
         kit: Kit(
             health: 100,
             round: 0.3 * METRE,
@@ -50,7 +52,7 @@ pub let KINDS = [
         mark: "k",
         paces: Paces(walk: 2 * METRE, run: 4 * METRE),
         habits: Habits(heavies: 0.25, links: 2),
-        grey: 165,
+        coat: Color3.fromRGB(225, 135, 50),
         kit: Kit(
             health: 60,
             round: 0.28 * METRE,
@@ -70,7 +72,7 @@ pub let KINDS = [
         mark: "h",
         paces: Paces(walk: 1.8 * METRE, run: 3.4 * METRE),
         habits: Habits(guards: 0.8, heavies: 0.3, links: 3),
-        grey: 110,
+        coat: Color3.fromRGB(190, 75, 40),
         kit: Kit(
             health: 100,
             round: 0.32 * METRE,
@@ -94,7 +96,7 @@ pub let KINDS = [
         paces: Paces(walk: 1.7 * METRE, run: 3 * METRE),
         gives: true,
         habits: Habits(heavies: 0.5, weight: 2),
-        grey: 80,
+        coat: Color3.fromRGB(130, 20, 40),
         kit: Kit(
             health: 240,
             round: 0.5 * METRE,

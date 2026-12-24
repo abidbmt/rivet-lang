@@ -167,7 +167,7 @@ pub client fn show_picture(picture: Picture) {
     let level = Vector3(ahead.X, 0, ahead.Z)
     let level = if level.Magnitude > 0.1 { level.Unit } else { Vector3(0, 0, -1) }
     let middle = Vector3(0, 1.2, 0)
-    let eye = middle + (level.Cross(Vector3.yAxis) * 0.8 - level * 0.5 + Vector3(0, 0.55, 0)).Unit * (vehicle.hull.Z * 2.3 + 1)
+    let eye = middle + (level.Cross(Vector3.yAxis) * 0.8 - level * 0.5 + Vector3(0, 0.55, 0)).Unit * (vehicle.chassis.hull.Z * 2.3 + 1)
     camera.CFrame = CFrame.lookAt(eye * METRE, middle * METRE)
     said = picture.text
     age = 0
