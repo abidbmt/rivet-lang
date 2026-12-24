@@ -326,10 +326,7 @@ pub struct Drawn {
 }
 
 fn does(near: Near) -> string {
-    let grip = match near.arms.grip {
-        Reloading(_) => "reloads"
-        _ => ""
-    }
+    let grip = if near.arms.grip is .Reloading { "reloads" } else { "" }
 
     match near.doing {
         Up => if near.body.climb == nil { grip } else { "climbs" }

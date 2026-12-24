@@ -228,20 +228,11 @@ fn who_stand_by(unit: Unit) -> [Unit] {
 
 -- Who of the same march stands in a unit's way, within two men's width.
 fn who_stands(unit: Unit, heading: Vector3) -> Unit? {
-    var best: Unit? = nil
-    var best_ahead = 0.6
-
-    for other in who_stand_by(unit) {
+    who_stand_by(unit).least(|other| {
         let way = other.at - unit.at
         let ahead = dot(way, heading) / way.Magnitude
-
-        if ahead > best_ahead and other.handed != HANDS {
-            best = other
-            best_ahead = ahead
-        }
-    }
-
-    best
+        if ahead > 0.6 and other.handed != HANDS { -ahead } else { nil }
+    })
 }
 
 fn move_up(first: Unit) {
