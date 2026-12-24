@@ -1,0 +1,211 @@
+use rivet.walk.{ahead_of}
+use rivet.worlds.{World, things}
+use arena.{arena}
+use field.{Field, LONG, WIDE}
+use numbers.{METRE, numbers}
+use people.{Evening, Squad, Trooper}
+use valley.{field, from_road, my_field, road}
+use ways.{Ways, clear, ways}
+
+-- Sandbags. A man fills a row where he stands and lays it before him. It stops bullets and bodies, programs take
+-- cover behind it, and it is there again the next evening.
+
+pub struct Row {
+    at: Vector3
+    yaw: number
+    by: string = ""
+}
+
+-- By squares of 200 metres.
+pub let ground = World(name: "The valley", square: 720)
+pub let rows = things(ground, "row", Row(at: Vector3.zero, yaw: 0), |row| row.at, ends: .Most(80))
+let evening_long = Lifetime()
+
+-- All that lie. Each is a part too, from which a player's machine makes its own wall.
+pub let laid: [Row] = []
+
+tag struct Sandbags: Part {}
+
+-- Who is at it: where he stood when he began, and when.
+struct Dig {
+    at: Vector3
+    clock: number
+}
+
+let digs: [int: Dig] = [:]
+let the_road = road()
+
+-- Whether a row came that nobody has looked past yet.
+var fresh = false
+let STILL = 0.3 * METRE
+
+-- A player's machine walks into them and fires over them as the server does.
+fn wall(field: Field, foot: Vector3, yaw: number) {
+    let at = foot / METRE
+    field.from(0, 0)
+    field.box(at.X, at.Y, at.Z, numbers.bags.wide, numbers.bags.high, numbers.bags.deep, .Ground, turn: math.deg(yaw))
+}
+
+-- Behind it a program can kneel and fire over it.
+fn cover(ways: Ways, row: Row) {
+    let look = ahead_of(row.yaw)
+    let at = row.at - look * (numbers.bags.deep / 2 + 0.42) * METRE
+    let first = ways.spots.len() + 1
+    ways.add(at, look, 0.8, nil)
+
+    if ways.spots.len() < first {
+        return
+    }
+
+    for near in ways.near(at, 1) {
+        let spot = ways.spots[near]
+        let far = (spot.at - at).Magnitude
+
+        if near != first and far < 9 * METRE and math.abs(spot.at.Y - at.Y) < 0.1 and clear(ways.field, at, spot.at) {
+            ways.join(first, near, far)
+        }
+    }
+}
+
+-- The ways that it lies across are ways no more.
+fn block(ways: Ways, row: Row) {
+    for near in ways.near(row.at, 3) {
+        let spot = ways.spots[near]
+
+        spot.next.retain(|way| {
+            let to = ways.spots[way.to].at
+            let along = to - spot.at
+            let share = math.clamp((row.at - spot.at).Dot(along) / math.max(along.Dot(along), 0.01), 0, 1)
+            (spot.at + along * share - row.at).Magnitude > numbers.bags.wide * METRE or clear(ways.field, spot.at, to)
+        })
+    }
+}
+
+rows.added() until evening_long |row| {
+    let row = row.now
+
+    -- Only a test lets the ground go and reads it again.
+    if laid.find(|old| (old.at - row.at).Magnitude < 0.01) != nil {
+        return
+    }
+
+    wall(field, row.at, row.yaw)
+    block(ways, row)
+    cover(ways, row)
+    laid.push(row)
+    fresh = true
+
+    let part = Part(
+        Name: "Sandbags",
+        Size: Vector3(numbers.bags.wide, numbers.bags.high, numbers.bags.deep) * METRE,
+        CFrame: CFrame(row.at + Vector3(0, numbers.bags.high / 2 * METRE, 0)) * CFrame.Angles(0, row.yaw, 0),
+        Anchored: true,
+        Color: Color3.fromRGB(168, 160, 140),
+        Material: .SmoothPlastic,
+        Parent: workspace,
+    )
+
+    part.AddTag("Sandbags")
+}
+
+ground.hold(Vector3(-LONG, 0, -WIDE), Vector3(LONG, 0, WIDE)) until evening_long
+
+client {
+    on Sandbags.added |part| {
+        let (_, yaw, _) = part.CFrame.ToEulerAnglesYXZ()
+        wall(my_field, part.Position - Vector3(0, part.Size.Y / 2, 0), yaw)
+    }
+}
+
+-- Where a row would lie before a man, or `nil` where there is no room for it on open ground.
+pub fn room_for(field: Field, at: Vector3, yaw: number) -> Vector3? {
+    let there = at + ahead_of(yaw) * numbers.bags.ahead * METRE
+    let on_road = from_road(the_road, there.X / METRE, there.Z / METRE) < 4
+
+    if at.Y > 0.1 or on_road or field.blocked(there, numbers.bags.wide / 2 * METRE, 0, numbers.bags.high * METRE) {
+        return nil
+    }
+
+    Vector3(there.X, 0, there.Z)
+}
+
+fn before(man: Trooper) -> Vector3? {
+    room_for(field, man.at, arena.at.thing(man.id)?.near?.body?.yaw ?? return nil)
+}
+
+-- Whether somebody has their hands full of it.
+pub fn digging(man: Trooper) -> bool {
+    digs[man.id] != nil
+}
+
+-- Begins a row, or leaves the one he is at.
+pub fn dig(evening: Evening, man: Trooper) -> bool {
+    if digging(man) {
+        digs.remove(man.id)
+        return false
+    }
+
+    if man.busy() or before(man) == nil or not ground.has(man.at) {
+        return false
+    }
+
+    digs[man.id] = Dig(at: man.at, clock: evening.clock)
+    true
+}
+
+fn lay(man: Trooper) {
+    let at = before(man) ?? return
+    let _ = rows.put(Row(at: at, yaw: arena.at.thing(man.id)!.near.body.yaw, by: man.name))
+}
+
+-- Twice a second. Whoever steps away, or is hit, has filled nothing.
+pub fn bags_pass(evening: Evening) {
+    -- What a program remembers seeing may lie behind the new row.
+    if fresh {
+        fresh = false
+
+        for man in evening.men {
+            man.views.clear()
+        }
+    }
+
+    for (id, at_it) in digs {
+        digs.remove(id)
+        let man = evening.man(id) ?? continue
+
+        if man.busy() or man.struck > at_it.clock or (man.at - at_it.at).Magnitude > STILL {
+            continue
+        }
+
+        if evening.clock - at_it.clock >= numbers.bags.takes {
+            lay(man)
+        } else {
+            digs[id] = at_it
+        }
+    }
+
+    if math.floor(evening.clock * 2) % 10 == 0 {
+        for squad in evening.squads {
+            dig_in(evening, squad)
+        }
+    }
+}
+
+-- A squad of programs that has stopped and sees no enemy digs in, one man at a time.
+fn dig_in(evening: Evening, squad: Squad) {
+    if not squad.there or evening.clock - squad.called < 60 {
+        return
+    }
+
+    let men = evening.of_squad(squad.number).filter(|man| man.up())
+    let quiet = men.find(|man| digging(man) or man.fights(evening.clock)) == nil
+    let leader = evening.leader(squad.number) ?? return
+    let near = rows.all().filter(|row| (row.now.at - leader.at).Magnitude < 45 * METRE).len()
+
+    if not quiet or near >= numbers.bags.a_squad {
+        return
+    }
+
+    let man = men.find(|man| man.player == nil and not man.leads() and before(man) != nil) ?? return
+    let _ = dig(evening, man)
+}
