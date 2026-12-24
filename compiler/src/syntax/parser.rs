@@ -8,13 +8,18 @@
 //! first: `??`, `or`, `and`, `not`, comparisons and `is`, `..`, `+ -`,
 //! `* / // %`, `as`, unary `- await try`, `^`, then postfix.
 
-use super::lexer::{Tok, Token, lex};
+use super::lexer::{Tok, Token, lex, lex_mended};
 use super::tree::*;
 use crate::diag::{Diagnostic, Fix};
 use crate::source::Span;
 
 pub fn parse(text: &str) -> Result<Tree, Diagnostic> {
     parse_with(lex(text)?, text)
+}
+
+/// `parse`, for a text `editor::repair` mended.
+pub fn parse_mended(text: &str) -> Result<Tree, Diagnostic> {
+    parse_with(lex_mended(text)?, text)
 }
 
 /// Parses tokens as `lex` gives them, ending with `Tok::Eof`. The grammar
@@ -66,6 +71,21 @@ type R<T> = Result<T, Diagnostic>;
 /// come from the program, so its code is given.
 fn slip(span: Span, says: impl Into<String>) -> Diagnostic {
     Diagnostic::new(span, says).coded("syntax")
+}
+
+/// What an error says of a word of Rivet's own where a name is given, after
+/// the word, and where one is read. `editor::repair` knows them by these.
+pub const OWN_WORD: &str = "is a word of Rivet's own, so nothing else can be named it";
+pub const OWN_WORD_READ: &str = "is a word of Rivet's own, so no name here can be it";
+
+/// Which of Rivet's own words a token is.
+pub fn own_word(t: &Tok) -> Option<&'static str> {
+    let found = super::lexer::KEYWORDS.iter().find(|(_, k)| k == t);
+    found.map(|(w, _)| *w)
+}
+
+fn own_word_named(name: &str) -> Option<&'static str> {
+    super::lexer::keywords().find(|w| *w == name)
 }
 
 fn starts_expr(t: &Tok) -> bool {
@@ -584,28 +604,68 @@ impl Parser<'_> {
         self.write(d, whole, text, false)
     }
 
-    /// A word of Rivet's own where a name goes.
+    /// A word of Rivet's own where a name is given.
     fn own_word(&self) -> Option<Diagnostic> {
-        let word = super::lexer::KEYWORDS
-            .iter()
-            .find(|(_, t)| t == self.peek())
-            .map(|(w, _)| *w)?;
+        let word = own_word(self.peek())?;
+        let d = slip(self.span(), format!("`{word}` {OWN_WORD}"));
+        Some(match self.other_name(word) {
+            Some(other) => d.help(format!("choose another name, such as `{other}`")),
+            None if word == "on" => {
+                d.help("choose another name, such as `is_on`, or `how_many` for a count")
+            }
+            None => d.help("choose another name"),
+        })
+    }
+
+    /// The same where a name is read: it had to be given somewhere else.
+    fn own_word_read(&self) -> Option<Diagnostic> {
+        let word = own_word(self.peek())?;
+        Some(
+            slip(self.span(), format!("`{word}` {OWN_WORD_READ}"))
+                .help("give it another name where it is made, and write that here"),
+        )
+    }
+
+    /// A name for what `word` was to name, by the type written after it:
+    /// `ground` for `on: Ground`, `is_on` for `on: bool`.
+    fn other_name(&self, word: &str) -> Option<String> {
+        if *self.peek2() == Tok::Colon {
+            let many = *self.tok(2) == Tok::LBracket;
+            match self.tok(if many { 3 } else { 2 }) {
+                Tok::Name(t) if t == "bool" && !many => return Some(format!("is_{word}")),
+                Tok::Name(t) if t.starts_with(|c: char| c.is_ascii_uppercase()) => {
+                    let mut name = String::new();
+                    for c in t.chars() {
+                        if c.is_ascii_uppercase() && !name.is_empty() {
+                            name.push('_');
+                        }
+                        name.extend(c.to_lowercase());
+                    }
+                    if many {
+                        name.push('s');
+                    }
+                    if own_word_named(&name).is_none() {
+                        return Some(name);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let a_function = self.pos > 0 && self.tokens[self.pos - 1].tok == Tok::Fn;
         let other = match word {
             "type" => "kind",
+            "match" if a_function => "matches",
             "match" => "game",
-            _ => "",
+            "until" => "ends",
+            "loop" => "round",
+            "in" => "inside",
+            "use" => "used",
+            "nil" => "none",
+            "try" => "tries",
+            "for" => "whose",
+            _ => return None,
         };
-        let d = slip(
-            self.span(),
-            format!("`{word}` is a word of Rivet's own, so nothing else can be named it"),
-        );
-        Some(if word == "on" {
-            d.help("choose another name, such as `is_on`, or `how_many` for a count")
-        } else if other.is_empty() {
-            d.help("choose another name")
-        } else {
-            d.help(format!("choose another name, such as `{other}`"))
-        })
+        Some(other.to_string())
     }
 
     fn name(&mut self, what: &str) -> R<Name> {
@@ -2200,7 +2260,7 @@ impl Parser<'_> {
             }
             Tok::Bang => return Err(self.bang()),
             Tok::LBrace => return Err(self.brace_value()),
-            Tok::On => {
+            Tok::On if *self.peek2() != Tok::Colon => {
                 return Err(slip(
                     self.span(),
                     "`on` starts a line of its own, not a value among others",
@@ -2212,7 +2272,7 @@ impl Parser<'_> {
             _ => {
                 let named = *self.peek() == Tok::Until || *self.peek2() == Tok::Colon;
                 return Err(self
-                    .own_word()
+                    .own_word_read()
                     .filter(|_| named)
                     .unwrap_or_else(|| self.expected("a value")));
             }

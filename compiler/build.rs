@@ -31,24 +31,26 @@ fn files(folder: &Path, ending: &str) -> Vec<PathBuf> {
     out
 }
 
-/// pages.rs: each guide and each page of the framework, by its path in the
-/// repository.
+/// pages.rs: each form of Rivet, how to write it well, each guide and each
+/// page of the framework, by its path in the repository.
 fn pages(out: &Path) {
-    let mut list = String::from("&[\n");
+    let mut all = vec!["language.md".to_string(), "docs/style.md".to_string()];
     for folder in ["docs/guides", "framework"] {
         for page in files(&Path::new("..").join(folder), "md") {
             let name = page.file_name().unwrap().to_str().unwrap();
-            if matches!(name, "README.md" | "CLAUDE.md") {
-                continue;
+            if !matches!(name, "README.md" | "CLAUDE.md") {
+                all.push(format!("{folder}/{name}"));
             }
-            let copy = out.join(format!("{}-{name}", folder.replace('/', "-")));
-            std::fs::copy(&page, &copy).unwrap();
-            list.push_str(&format!(
-                "    ({:?}, include_str!({:?})),\n",
-                format!("{folder}/{name}"),
-                copy.to_str().unwrap()
-            ));
         }
+    }
+    let mut list = String::from("&[\n");
+    for path in all {
+        let copy = out.join(path.replace('/', "-"));
+        std::fs::copy(Path::new("..").join(&path), &copy).unwrap();
+        list.push_str(&format!(
+            "    ({path:?}, include_str!({:?})),\n",
+            copy.to_str().unwrap()
+        ));
     }
     list.push_str("]\n");
     std::fs::write(out.join("pages.rs"), list).unwrap();

@@ -141,7 +141,7 @@ pub fn doc(
             let near = [&game, &ours]
                 .iter()
                 .find_map(|files| written::nearest(files, &one))
-                .filter(|_| !one.contains(' '));
+                .filter(|_| !one.contains(' ') && !written::in_the_forms(&one));
             match near {
                 Some(near) => named(a, &game, &ours, &near, source).map(|said| {
                     format!("Nothing is named `{one}`. The nearest is `{near}`:\n\n{said}")
