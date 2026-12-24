@@ -59,11 +59,12 @@ fn doing_of(fighting: Fighting) -> int {
     }
 }
 
--- How far along a blow is, 0 to 3. The body goes ahead of the blade a little: the hips lead.
+-- How far along a blow is, 0 to 3. A slow one winds up nearly as soon as a quick one, and then goes on by a little, so
+-- that it says early what it is. The body goes ahead of the blade a little: the hips lead.
 fn along(move: Move, age: number) -> number {
     if age < move.winds {
         let left = 1 - age / move.winds
-        return 1 - left * left * left
+        return 1 - left ^ math.max(3, 5 * move.winds)
     }
 
     let cut = (age - move.winds) / move.cuts
@@ -73,7 +74,7 @@ fn along(move: Move, age: number) -> number {
 -- How much the drawn sword is the judge's, 0 to 1: wholly long before it cuts, and until it has cut.
 fn judged(move: Move, age: number) -> number {
     if age < move.winds {
-        return eased(age / (move.winds * 0.55))
+        return eased(age / math.min(move.winds * 0.55, 0.3))
     }
 
     1 - eased((age - move.winds - move.cuts) / move.recovers * 1.3 - 0.25)

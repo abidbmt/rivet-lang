@@ -66,11 +66,15 @@ def settle(r,trunk=1.0):
 def hand(r,keys):
     """The other hand by our own, at places of the blow: those two people held their tool with both."""
     k=np.array(sorted(keys)); return np.stack([np.interp(P,k,[keys[q][i] for q in k]) for i in range(3)],1)
-OURS=dict(DOWN={0:(-.26,-.44,-.3),.75:(-.16,-.5,-.4),1.1:(-.14,-.5,-.42),2:(-.56,-.4,-.05),2.3:(-.56,-.4,-.05),3:(-.26,-.44,-.3)},CHOP={0:(-.26,-.44,-.3),.6:(-.66,-.16,.1),1:(-.68,-.12,.14),2:(-.5,-.42,.05),2.3:(-.5,-.42,.05),3:(-.26,-.44,-.3)})
+OURS=dict(DOWN={0:(-.26,-.44,-.3),.75:(-.16,-.5,-.4),1.1:(-.14,-.5,-.42),2:(-.56,-.4,-.05),2.3:(-.56,-.4,-.05),3:(-.26,-.44,-.3)},CHOP={0:(-.26,-.44,-.3),.4:(-.56,-.06,-.2),1:(-.6,-.02,-.16),2:(-.5,-.42,.05),2.3:(-.5,-.42,.05),3:(-.26,-.44,-.3)})
 def ours(n,r):
     r=settle(r)
     if n in OURS: r[:,9:12]=hand(r,OURS[n])
     if n=='CHOP': r[:5,6]=[0,.14,.24,.26,.2]; r[:5,3]=[0,.02,.05,.05,0]
+    if n=='CHOP':
+        # Those who recorded it stood still at a block of wood. Ours stride out, lean back under the blade and come down with it.
+        for keys,cols in (({0:(-.17,-.12,.0),.4:(-.21,-.36,.1),1:(-.22,-.4,.35),1.3:(-.21,-.5,0),2.1:(-.21,-.5,0),3:(-.2,-.2,0)},(15,17,19)),({0:(.19,.12,-.3),.4:(.23,.34,-.6),1:(.23,.36,-.6),1.3:(.22,.36,-.5),2.1:(.22,.36,-.5),3:(.2,.2,-.5)},(20,22,23)),({0:(-.03,.02),.5:(-.07,.13),1:(-.05,.15),1.5:(-.17,-.12),2.1:(-.17,-.12),3:(-.04,0)},(1,2)),({1.5:(.55,),2.1:(.55,),1:(.05,),0:(0,),3:(.1,)},(24,))):
+            k=np.array(sorted(keys)); r[:,list(cols)]=np.stack([np.interp(P,k,[keys[q][i] for q in k]) for i in range(len(cols))],1)
     return r
 def whole(src,a,b,base=None,at=None,rise=0):
     d,fps=src; t=np.linspace(a,b,15); r=rows(d,fps,t,base=base,at=at if at is not None else O,soles=None if at is not None else 0)

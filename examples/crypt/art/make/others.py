@@ -111,6 +111,7 @@ def brute():
     hands={}; out=None; P=[]
     for node,sp in(('Object_9',(0,0)),('Object_11',(0,0)),('Object_13',(0,0)),('Object_15',(0,0)),('Object_7',(1024,0))):
         q=raw(g,node); b=dict(v=q['v']*k*FLIP,t=q['t'],uv=spot(inside(q['uv'],q['t']),sp,1024,2048),w=ours(q,to))
+        if node=='Object_7': b=add(b,dict(b,t=b['t'][:,::-1]))  # The cloth has an inside.
         if node=='Object_9':
             for S in 'RL':
                 f=lambda n:at(S+'ArmDigit'+n); kn=np.mean([f(a+'1') for a in '234'],0); tip=np.mean([f(a+'3') for a in '234'],0); d=unit(tip-kn); a=unit(f('21')-f('41')); a=unit(a-d*(a@d)); n=np.cross(d,a); inn=np.array([-np.sign(kn[0]),-.3,0]); n=n if n@inn>0 else -n; w=sum(q['w'][:,i] for i,x in enumerate(q['names']) if any(S+'ArmDigit'+c in x for c in '234')); mask=w>.5; base=kn; h=(b['v'][mask]-base)@n; R=.055; print(S,'palm',h.min().round(3),h.max().round(3),d.round(2),a.round(2),n.round(2)); fist(b,mask,base,d,n,R,2.4); J[S+'Grip']=base+n*R*1.1+d*.03; hands[S]=a

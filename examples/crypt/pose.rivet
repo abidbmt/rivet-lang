@@ -91,6 +91,7 @@ pub let BONES = [
 ]
 
 pub let CHEST = 3
+pub let HEAD = 5
 pub let LEFT_ARM = 7
 pub let RIGHT_ARM = 12
 pub let RIGHT_GRIP = 15

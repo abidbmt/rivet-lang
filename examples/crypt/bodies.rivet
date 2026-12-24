@@ -4,7 +4,7 @@ use figure.{Drawn, Figure, figure}
 use kinds.{Kind}
 use map.{struck}
 use numbers.{METRE}
-use pose.{BONES, CHEST}
+use pose.{BONES, CHEST, HEAD}
 use rivet.camera.{in_the_way}
 use rivet.effect.{flinch}
 use rivet.moves.{yaw_of}
@@ -52,7 +52,8 @@ struct Body {
     owed: number = 0
     at: Vector3
 
-    -- Where the chest and the board are, in the world.
+    -- Where the head, the chest and the board are, in the world.
+    head: Vector3
     chest: Vector3
     board: Vector3
 
@@ -167,6 +168,7 @@ client fn made(near: Near) -> Body {
         lamp: lamp,
         figure: figure(kind, near.at),
         at: near.at,
+        head: near.at,
         chest: near.at,
         board: near.at,
         glow: Highlight(FillTransparency: 1, OutlineTransparency: 1, DepthMode: .Occluded, Enabled: false, Parent: model),
@@ -236,6 +238,7 @@ client fn draw(man: Fighter, place: CFrame, eye: CFrame, dt: number) {
         go_to(shield, place * shown.shield)
     }
 
+    body.head = place * shown.joints[HEAD].Position
     body.chest = place * shown.joints[CHEST].Position + up * (0.2 * one)
     body.board = place * shown.shield.Position
     show_skin(body, (at - eye.Position).Magnitude / one)
@@ -365,6 +368,10 @@ pub client fn meet(id: int, aside: bool) {
 -- Where the body of somebody is on the screen.
 pub client fn place_of(id: int) -> Vector3? {
     bodies[id]?.at
+}
+
+pub client fn head_of(id: int) -> Vector3? {
+    bodies[id]?.head
 }
 
 -- Where the sword of somebody is on the screen, in its middle, and their shield and chest.
