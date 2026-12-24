@@ -1,0 +1,28 @@
+copy-shares.rivet:24:1: warning: `one.body` is still the one `near` holds, since `copy()` copies one level, so this changes both
+  24 | one.body.lean = 2
+     | ^^^^^^^^
+    help: `one.body = one.body.copy()` on a line before; where both are meant to change, write to `near.body`
+copy-shares.rivet:26:1: warning: `one.names` is still the one `near` holds, since `copy()` copies one level, so this changes both
+  26 | one.names["a"] = 1
+     | ^^^^^^^^^
+    help: `one.names = one.names.copy()` on a line before; where both are meant to change, write to `near.names`
+copy-shares.rivet:33:1: warning: `two.body.arms` is still the one `near` holds, since `copy()` copies one level, so this changes both
+  33 | two.body.arms.push(3)
+     | ^^^^^^^^^^^^^
+    help: `two.body.arms = two.body.arms.copy()` on a line before; where both are meant to change, write to `near.body.arms`
+copy-shares.rivet:39:1: warning: `three.body` is still the one `near` holds, since `copy()` copies one level, so this changes both
+  39 | three.body.rest()
+     | ^^^^^^^^^^
+    help: `three.body = three.body.copy()` on a line before; where both are meant to change, write to `near.body`
+copy-shares.rivet:40:1: warning: `three.spare` is still the one `near` holds, since `copy()` copies one level, so this changes both
+  40 | three.spare!.lean = 4
+     | ^^^^^^^^^^^^
+    help: give `three.spare` one of its own first; where both are meant to change, write to `near.spare`
+copy-shares.rivet:43:5: warning: `three.names` is still the one `near` holds, since `copy()` copies one level, so this changes both
+  43 |     three.names.clear()
+     |     ^^^^^^^^^^^
+    help: `three.names = three.names.copy()` on a line before; where both are meant to change, write to `near.names`
+copy-shares.rivet:64:5: warning: `near.body` is still the one the first `near` holds, since `copy()` copies one level, so this changes both
+  64 |     near.body.lean = 1
+     |     ^^^^^^^^^
+    help: `near.body = near.body.copy()` on a line before

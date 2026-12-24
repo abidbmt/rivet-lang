@@ -299,7 +299,11 @@ fn leg(joints: [CFrame], hips: CFrame, foot: Foot, way: Vector3, climbs: bool, d
     foot.shin = end - knee
     foot.hinge = hinge
     foot.ankle = end - hip
-    foot.knee = hips.VectorToObjectSpace(knee - (hip + along * (knee - hip).Dot(along)))
+
+    -- Only the knee's direction, or on a straight leg it would go round in one frame.
+    let line = (end - hip).Unit
+    let bend = knee - hip - line * (knee - hip).Dot(line)
+    foot.knee = if bend.Magnitude > 1e-3 { hips.VectorToObjectSpace(bend.Unit) } else { foot.knee }
     joints.push(limb(hip, hip - knee, hinge))
     joints.push(limb(knee, knee - end, hinge))
     joints.push(there.Rotation + end)

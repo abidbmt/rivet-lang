@@ -101,6 +101,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [truck.rivet](truck.rivet), [evening_clock.rivet](evening_clock.rivet) | Who sits on the truck, where it stops, and in fast time where it is, which follows from when it left |
 | [wheels.rivet](wheels.rivet), [truck_seen.rivet](truck_seen.rivet) | The truck as it drives: its numbers, the program at the wheel, the player's keys, and what a screen draws |
 | [near_me.rivet](near_me.rivet), [death.rivet](death.rivet) | What a player can do for whoever lies near, and what they see at the end |
+| [taught.rivet](taught.rivet) | What the evening teaches, a key and a few words once: the map, whom to go with, the breath, and the truck |
 | [kept.rivet](kept.rivet), [life.rivet](life.rivet) | How a player's life is kept: `saved struct Person`, and a body that stays when its player leaves. A life's own rules |
 | [lived.rivet](lived.rivet) | What stays of a life when lines are lost, the store fails and servers end, as tests |
 | [north.rivet](north.rivet) | The other side: where it is, when it gives up, and when it comes again |

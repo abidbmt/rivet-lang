@@ -1,5 +1,5 @@
 -- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
-local function row(i: number)
+@native local function row(i: number)
 	local _1 = Instance.new("TextLabel")
 	_1.Name = `Row{i}`
 	_1.Text = `row {i}`

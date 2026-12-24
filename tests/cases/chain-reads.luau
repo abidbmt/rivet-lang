@@ -26,10 +26,10 @@ print((if nobody ~= nil then nobody.stats.hits[2] or rivet_past_end(nobody.stats
 print((if some ~= nil then Stats_total(some.stats) else nil) or 0)
 print((if nobody ~= nil then Stats_total(nobody.stats) else nil) or 0)
 local _2
-local it______: {any}? = if some ~= nil then some.best else nil
+local it___6: {any}? = if some ~= nil then some.best else nil
 
-if it______ ~= nil then
-	_2 = #it______.hits
+if it___6 ~= nil then
+	_2 = #it___6.hits
 else
 	_2 = nil
 end
@@ -43,10 +43,10 @@ end
 print(_1)
 ana.best = {hits = {7}, perks = {}}
 local _4
-local it________: {any}? = if some ~= nil then some.best else nil
+local it___8: {any}? = if some ~= nil then some.best else nil
 
-if it________ ~= nil then
-	_4 = #it________.hits
+if it___8 ~= nil then
+	_4 = #it___8.hits
 else
 	_4 = nil
 end

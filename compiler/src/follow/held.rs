@@ -25,6 +25,7 @@ use super::{
     Sent, Through, Touch, changed, closure_body, fresh, jump_out, making, merge, parts,
     reads_block, reads_expr, type_keys, waits,
 };
+use crate::effects::runs_on;
 use crate::luau::limits::FRAME_EVENTS;
 use crate::typed::{At, Remote, Side};
 use crate::typed::{Block, Builtin, FnId, ListFn, LocalId, Place, Program};
@@ -301,40 +302,6 @@ fn changes_itself(
         }
         let itself = whats.intersection(&changes).cloned();
         out.entry(*l).or_default().extend(itself);
-    }
-    out
-}
-
-/// Every expression that may run on this side: those of its own names and of
-/// both sides', and those of the functions they reach.
-fn runs_on(p: &Program, side: Side) -> HashSet<TExprId> {
-    let here = |s: Side| s == Side::Both || s == side;
-    let mut todo: Vec<TExprId> = Vec::new();
-    for s in &p.body.stmts {
-        let own = match s {
-            TStmt::Client { .. } => Side::Client,
-            TStmt::Let { local, .. } => p.locals[*local as usize].side,
-            TStmt::Fn { f, .. } => match p.fns[*f as usize].side {
-                // Where it is called.
-                Side::Both => continue,
-                own => own,
-            },
-            _ => Side::Server,
-        };
-        if here(own) {
-            p.each_expr_in_stmt(s, &mut |e| todo.push(e));
-        }
-    }
-    let mut out: HashSet<TExprId> = HashSet::new();
-    let mut fns: HashSet<FnId> = HashSet::new();
-    while let Some(e) = todo.pop() {
-        out.insert(e);
-        if let TExprKind::Fn(g) = p.expr(e).kind
-            && here(p.fns[g as usize].side)
-            && fns.insert(g)
-        {
-            p.each_expr_in_block(&p.fns[g as usize].body, &mut |e| todo.push(e));
-        }
     }
     out
 }

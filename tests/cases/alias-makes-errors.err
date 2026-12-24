@@ -1,0 +1,16 @@
+alias-makes-errors.rivet:13:15: error[no-member]: `Spot` has no field `y`
+  13 | let a = Place(y: 1)
+     |               ^
+    help: did you mean `x`?
+alias-makes-errors.rivet:14:15: error[no-member]: `Spot` has no function `near`
+  14 | let b = Place.near()
+     |               ^^^^
+alias-makes-errors.rivet:15:9: error[no-member]: `Place` is another name for the type Spot, not a value
+  15 | let c = Place
+     |         ^^^^^
+alias-makes-errors.rivet:16:9: error[no-member]: `One` is another name for the type Unit, not a value
+  16 | let d = One(x: 1)
+     |         ^^^
+alias-makes-errors.rivet:17:9: error[no-member]: `Ids` is another name for the type [int], not a value
+  17 | let e = Ids()
+     |         ^^^

@@ -20,7 +20,7 @@ pub fn fastest() -> Row? {
     for row in board {
         let best = row.best ?? continue
 
-        if best < (top?.best ?? best + 1) {
+        if best < (top?.best ?? (best + 1)) {
             top = row
         }
     }

@@ -17,7 +17,8 @@ fn repo() -> PathBuf {
 
 fn plays(game: &str, always: bool) {
     let long = std::env::var("RIVET_LONG").unwrap_or_default();
-    if !always && long != "1" && !long.split([',', ' ', '\n']).any(|g| g == game) {
+    if !always && long != "1" && long != "every" && !long.split([',', ' ', '\n']).any(|g| g == game)
+    {
         return;
     }
     let out = Command::new("python3")

@@ -54,7 +54,7 @@ MISTAKES = [
     ('act', 'a body judged at another moment than its place', 'if self.rules.is_vehicle(of) { self.present } else { self.view - self.rules.nearer }', 'self.view'),
     ('act', 'hands to come untold', 'let COMING = 12', 'let COMING = 0'),
     ('act', 'the others read in the middle of a step', 'if self.server { of.track.near } else { of.track.memories[self.tick - 1]?.near ?? of.near }', 'of.near'),
-    ('act', 'put right to a step that is not known yet', '            if thing.track.tick > tick and thing.track.tick < tick + 5 {\n                return\n', '            if thing.track.tick > tick and thing.track.tick < tick + 5 {\n                break\n'),
+    ('act', 'put right to a step that is not known yet', '                if thing.track.tick > tick and thing.track.tick < tick + 5 {\n                    return\n', '                if thing.track.tick > tick and thing.track.tick < tick + 5 {\n                    break\n'),
     ('act', "another's new hands unheeded", '?? track.last_hands!, HARDLY) {\n                self.must = true', '?? track.last_hands!, HARDLY) {\n                self.must = self.must'),
     ('act', 'a car of all put elsewhere eased', 'run.put = run.put or track.put', 'run.put = run.put'),
     ('act', 'a rider a frame behind the car of all', 'self.sits(thing) ?? thing.track.drawn', 'thing.track.drawn'),
