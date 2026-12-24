@@ -4,12 +4,12 @@
 
 Each is tried on the tests of `kinds.rivet` alone, then of `touch.rivet`, `edges.rivet`, `lead.rivet`, `own.rivet` and `small.rivet`, then on the whole folder.
 """
-import re, shutil, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LIBRARY = {name: (HERE.parent.parent / f'framework/{name}.rivet').read_text() for name in ('act', 'motion')}
+LIBRARY = {name: (HERE.parent.parent / f'framework/{name}.rivet').read_text() for name in ('act', 'motion', 'walks')}
 MISTAKES = [
     ('motion', 'breaks untold', '            if (speeds[i] - speeds[i + 1]).Magnitude > SHARP', '            if false and (speeds[i] - speeds[i + 1]).Magnitude > SHARP'),
     ('motion', 'being put elsewhere untold', '            return i\n        }\n    }\n\n    0\n', '            return 0\n        }\n    }\n\n    0\n'),
@@ -48,9 +48,9 @@ MISTAKES = [
     ('act', "a state judged that no screen was told", 'if told or track.untold and (not track.steady or self.rules.is_vehicle(thing)) {', 'if told or track.untold {'),
     ('act', "a car's clock jumps without an ease", 'if math.abs(self.server_now.at - expected) > 1 {', 'if false {'),
     ('act', 'silence taken for agreement', 'track.newest = not makes or row.goes_on', 'track.newest = not makes'),
-    ('act', 'a jet put elsewhere at each step', 'step.Magnitude > PUT and (step - last).Magnitude > PUT', 'step.Magnitude > PUT'),
-    ('act', 'an angle the long way round', 'if math.abs(math.abs(y - x) - turn) < turn / 8 {', 'if false {'),
-    ('act', 'a body a step at a time', 'to[key] = if after == nil { copied(item) } else', 'to[key] = if true { copied(item) } else'),
+    ('act', 'a jet put elsewhere at each step', 'is_put(step) and is_put(step - last)', 'is_put(step)'),
+    ('walks', 'an angle the long way round', 'if math.abs(far - 2 * math.pi) < 2 * math.pi / 8 {', 'if false {'),
+    ('act', 'a body a step at a time', 'let near = rules.near_blends.blend(old, track.nears[i + 1], math.max(moment - from, 0) / (to - from))', 'let near = rules.near_walks.copy(old)'),
     ('act', 'a body judged at another moment than its place', 'if self.rules.is_vehicle(of) { self.present } else { self.view - self.rules.nearer }', 'self.view'),
     ('act', 'hands to come untold', 'let COMING = 12', 'let COMING = 0'),
     ('act', 'the others read in the middle of a step', 'if self.server { of.track.near } else { of.track.memories[self.tick - 1]?.near ?? of.near }', 'of.near'),
@@ -70,8 +70,8 @@ MISTAKES = [
     ('act', 'the oldest of her things first', 'if a.led == b.led { a.id < b.id } else { a.led < b.led }', 'a.id < b.id'),
     ('act', 'a truck from afar heard of late', '        if let viewer = self.viewer_of(player) {\n            viewer.fresh = true', '        if let viewer = self.viewer_of(player) {\n            viewer.fresh = viewer.fresh'),
     ('motion', 'a new driver slid as fast as any', 'let SLOW_TURN = 4', 'let SLOW_TURN = 1'),
-    ('act', 'her own numbers stand between two steps', 'now.own_part = at_moment(blend_of(own, run?.ghost?.own_part ?? own, self.left), tick, self.left)', 'now.own_part = own'),
-    ('act', 'her own numbers at once after a press', 'now.own_part = at_moment(blend_of(own, before, -self.left), tick, self.left)', 'now.own_part = own'),
+    ('act', 'her own numbers stand between two steps', 'now.own_part = at_moment(walks, blends.blend(own, run.ghost.own_part ?? own, self.left), tick, self.left)', 'now.own_part = own'),
+    ('act', 'her own numbers at once after a press', 'now.own_part = at_moment(walks, blends.blend(own, before, -self.left), tick, self.left)', 'now.own_part = own'),
     ('motion', 'put in a silence', 'if way > FAR + 3 * speed', 'if false and way > FAR + 3 * speed'),
     ('motion', 'the past after a freeze', 'if steps > 15 or self.time - last > SILENT {', 'if self.time - last > SILENT {'),
     ('motion', 'back in one frame after a stall', '> JUMPED {', '> JUMPED * 1000 {'),
@@ -92,8 +92,6 @@ MISTAKES = [
     ('act', 'the first way too short', 'let looks = LOOKS + if begins { thing.id % LOOKS } else { 0 }', 'let looks = if begins { 1 } else { LOOKS }'),
     ('act', 'a small one asked for stays small', 'whole(of)\n', 'let _ = whole\n'),
     ('act', 'asked for once, whole for good', 'let ASKED = 60', 'let ASKED = 60000'),
-    ('act', 'a copy shares what is inside', 'to[key] = copied(item)', 'to[key] = item'),
-    ('act', 'a clock inside left unwound', 'if item as? [string: any] != nil {\n            wind(', 'if false {\n            wind('),
     ('motion', 'the lateness of the quickest', 'let SURE = 0.95', 'let SURE = 0.05'),
     ('motion', 'old lateness kept', 'let LOOK_BACK = 3 * RATE', 'let LOOK_BACK = 300 * RATE'),
 ]
@@ -107,11 +105,10 @@ def failed(library, alone):
         if alone:
             (copy / f'{alone}.rivet').replace(copy / 'main.rivet')
         for name, text in library.items():
-            (copy / f'{name}.rivet').write_text(text)
-        for file in copy.glob('*.rivet'):
-            file.write_text(re.sub(r'use rivet\.(act|motion)\.', r'use \1.', file.read_text()))
+            (Path(folder) / f'{name}.rivet').write_text(text)
         try:
-            ran = subprocess.run(['rivet', 'test', str(copy)], capture_output=True, text=True, timeout=300)
+            ran = subprocess.run(['rivet', 'test', str(copy)], capture_output=True, text=True, timeout=300,
+                                 env=dict(os.environ, RIVET_FRAMEWORK=folder))
         except subprocess.TimeoutExpired:
             return 'no end'
     said = ran.stdout + ran.stderr

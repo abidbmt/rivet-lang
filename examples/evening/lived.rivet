@@ -37,11 +37,11 @@ test("whoever leaves and comes back is in the same body, however hurt") {
     await task.wait(2)
     await leave(ana)
     await task.wait(5)
-    expect(evening.man(man.id) == man and man.word == "wounded")
+    expect(evening.man(man.id) == man and man.state == .Wounded)
 
     let back = await join("Ana")
     expect(await arrives(back) == name)
-    expect(who_is(back) == man and man.word == "wounded")
+    expect(who_is(back) == man and man.state == .Wounded)
     expect(arena.at.thing(man.id)!.player == back)
 }
 
@@ -96,7 +96,7 @@ test("the plug pulled at each write of a death: whoever was told is dead for goo
 
         let lives = Person.of(back)!.lives
         let first = lives.find(|life| life.name == name)
-        print("after {writes} writes: told {told}, in the store {first?.hold?.word() ?? "nobody"}")
+        print("after {writes} writes: told {told}, in the store {if let life = first { "{life.hold.state()}" } else { "nobody" }}")
         expect(not told or first!.dead())
         await leave(back)
     }
@@ -112,7 +112,7 @@ test("a server that ends hurts nobody") {
     crash()
     let back = await join("Ana")
     expect(await arrives(back) == name)
-    expect(who_is(back)!.word == "fit")
+    expect(who_is(back)!.state == .Fit)
 }
 
 test("while the store fails nobody is told of a death, and then they are dead") {

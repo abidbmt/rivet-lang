@@ -1,4 +1,4 @@
-use care.{AID, free_hands, get_off, heals, help, lift, load, lower, sit}
+use care.{AID, free_hands, get_off, help, lift, load, lower, sit}
 use numbers.{METRE, numbers}
 use people.{Evening, Trooper}
 use valley.{Place, place_at}
@@ -13,7 +13,7 @@ let RIDES = 200 * METRE         -- who is farther than this from their leader wa
 
 pub fn carers_think(evening: Evening) {
     for man in evening.men {
-        if man.side == .South and (man.word == "dying" or man.word == "wounded") and man.carried_by == 0 and man.seat == 0 {
+        if man.side == .South and (man.state == .Dying or man.state == .Wounded) and man.carried_by == 0 and man.seat == 0 {
             call(evening, man)
         }
     }
@@ -44,7 +44,7 @@ fn call(evening: Evening, man: Trooper) {
     let camp = (man.at - Place.Camp.at()).Magnitude < Place.Camp.round()
 
     let medic = nearest(evening, man, CALLS, |other| {
-        heals(other.role) and (other.role != .Doctor or camp)
+        other.role.heals() and (other.role != .Doctor or camp)
     })
 
     if let medic = medic {
@@ -95,7 +95,7 @@ fn go_to(evening: Evening, man: Trooper) {
     }
 
     man.task = .Rest
-    let begun = if heals(man.role) { help(evening, man, other) } else { lift(evening, man, other) }
+    let begun = if man.role.heals() { help(evening, man, other) } else { lift(evening, man, other) }
 
     if not begun {
         man.goes_to = 0
@@ -104,7 +104,7 @@ fn go_to(evening: Evening, man: Trooper) {
 
 -- With somebody on the shoulders: to a medic near enough, to the truck, or all the way to the camp.
 fn bring(evening: Evening, man: Trooper) {
-    let medic = evening.men.find(|other| heals(other.role) and other.side == man.side and other.up() and (other.at - man.at).Magnitude < CALLS)
+    let medic = evening.men.find(|other| other.role.heals() and other.side == man.side and other.up() and (other.at - man.at).Magnitude < CALLS)
 
     if let medic = medic {
         if (medic.at - man.at).Magnitude < 5 * METRE {
@@ -243,7 +243,7 @@ fn at_front(evening: Evening, waiting: bool) {
         truck.waits = evening.clock
 
         for man in riders(evening) {
-            if man.word != "dying" {
+            if man.state != .Dying {
                 let _ = get_off(evening, man)
             }
         }
