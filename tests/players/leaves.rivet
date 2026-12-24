@@ -1,0 +1,23 @@
+-- A round pays out when the client answers, and the client may be gone.
+var paid = 0
+
+server fn end_round() {
+    claim.all()
+}
+
+client remote fn claim() {
+    take_prize()
+}
+
+server remote fn take_prize(player: Player) {
+    paid += 50
+}
+
+test("a player who leaves as the round ends is paid") {
+    let ana = await join("Ana")
+    end_round()
+    await task.wait(0.1)
+    await leave(ana)
+    await task.wait(1)
+    expect(paid == 50)
+}

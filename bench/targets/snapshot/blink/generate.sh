@@ -1,7 +1,7 @@
 #!/bin/sh
 # Writes server.luau and client.luau from snapshot.blink with Blink's own compiler, which is Luau,
 # run by the Luau command line with stand-ins for the three Lune libraries it reaches for.
-#   sh bench/targets/snapshot/blink/generate.sh      (after research/pains/clone.sh and tools/build-luau.sh)
+#   sh bench/targets/snapshot/blink/generate.sh      (after bench/targets/clone.sh and tools/build-luau.sh)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPOS=${REPOS:-/tmp/rc/repos}

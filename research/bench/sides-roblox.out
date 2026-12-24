@@ -1,4 +1,0 @@
-2026-12-14, a Luau execution task on the test place, through tools/roblox-run.py
-RunService:IsServer() true, IsClient() false
-Players.LocalPlayer nil
-Players.LocalPlayer.Name: ok false, TaskScript:9: attempt to index nil with 'Name'

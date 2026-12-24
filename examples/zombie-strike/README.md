@@ -1,6 +1,6 @@
 # Zombie Strike
 
-A large game (plan.md, step 22: survival and co-op): Kampfkarren and Megahammer's co-op zombie shooter, [Kampfkarren/zombie-strike](https://github.com/Kampfkarren/zombie-strike) at `9a3497e`, MPL-2.0, ported whole into Rivet. The original is 45,582 lines of Lua and 8,245 of TypeScript in two places: the hub (lobbies, inventory, shops, trading) and the mission (rooms of zombies, bosses, loot). What its makers struggled with, and the feature list, are in [research/large-games/zombie-strike.md](../../research/large-games/zombie-strike.md).
+A large game (plan.md, step 22: survival and co-op): Kampfkarren and Megahammer's co-op zombie shooter, [Kampfkarren/zombie-strike](https://github.com/Kampfkarren/zombie-strike) at `9a3497e`, MPL-2.0, ported whole into Rivet. The original is 45,582 lines of Lua and 8,245 of TypeScript in two places: the hub (lobbies, inventory, shops, trading) and the mission (rooms of zombies, bosses, loot). What its makers struggled with, and the feature list, are in [research/large-games/zombie-strike.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/large-games/zombie-strike.md).
 
 The port is under way. Files ported so far, each from the original's:
 

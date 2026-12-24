@@ -1,9 +1,0 @@
-use alpha.{alpha_ready}
-
-pub fn bravo_ready() -> bool {
-    true
-}
-
-if alpha_ready() {
-    print("init bravo")
-}

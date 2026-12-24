@@ -1,0 +1,23 @@
+-- A client that reads its player's struct in a line, and shows nothing of it.
+player struct Stats {
+    hits: int = 0
+}
+
+var told = -1
+
+server remote fn tell_hits(player: Player, hits: int) {
+    told = hits
+}
+
+client remote fn ask_hits() {
+    tell_hits(Stats.mine.hits)
+}
+
+test("a client reads what the server changed") {
+    let ana = await join("Ana")
+    Stats.of(ana)!.hits += 1
+    await task.wait(1)
+    ask_hits(ana)
+    await task.wait(1)
+    expect(told == 1)
+}

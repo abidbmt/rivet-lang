@@ -1,6 +1,0 @@
-use shared.enemy.{Enemy}
-
--- shows each enemy's health above its model
-pub fn show(enemy: Enemy) {
-    enemy.model.SetAttribute("health", enemy.health)
-}

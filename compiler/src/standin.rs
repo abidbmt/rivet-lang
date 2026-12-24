@@ -15,6 +15,43 @@ use crate::tests::Outcome;
 /// The stand-in server.
 pub const SERVER: &str = include_str!("standin/server.luau");
 
+/// Each player's side of a test, and the network to it.
+pub const PLAYERS: &str = include_str!("standin/players.luau");
+
+/// The network between the server and each player's side in a test
+/// (`rivet test --ping 150 --loss 2`). The default is a perfect one.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Network {
+    /// There and back, in milliseconds.
+    pub ping: f64,
+    /// Of every hundred sends, how many are lost.
+    pub loss: f64,
+}
+
+/// What runs on each player's side of a test: the client's module, when the
+/// game has one, over a network. With no `Sides`, only the server runs.
+#[derive(Default)]
+pub struct Sides<'a> {
+    pub client: Option<&'a crate::luau::Luau>,
+    pub network: Network,
+    /// Count each line of the client's module that runs.
+    pub coverage: bool,
+}
+
+/// The most players of one test whose side runs; the report says how many
+/// more played without. Each side is a whole client, and a test that fills a
+/// server with 200 players would run 200 of them on one thread.
+const MOST_SIDES: usize = 8;
+
+/// What only a player's side uses of Roblox's API, whatever the game says.
+const ON_A_SIDE: &str = "\"Camera\" \"PlayerScripts\" \"UserInputService\" \"VRService\" \"GuiService\" \
+    \"RemoteEvent\" \"UnreliableRemoteEvent\" \"InputContext\" \"InputAction\" \
+    Enum.CameraType Enum.DisplaySize Enum.InputActionType Enum.MouseBehavior Enum.PreferredInput ";
+
+/// Luau's own libraries and tables a player's side has its own of, besides
+/// `GLOBALS`.
+const SIDE_GLOBALS: &[&str] = &["math", "_G", "shared"];
+
 /// The names the task's first line takes from the stand-in, in place of
 /// Roblox's globals.
 const GLOBALS: &[&str] = &[
@@ -30,6 +67,7 @@ const GLOBALS: &[&str] = &[
     "tick",
     "time",
     "Vector3",
+    "rivet_lerp",
     "Vector2",
     "CFrame",
     "Color3",
@@ -123,15 +161,172 @@ const ENUMS: &[&str] = &[
 /// and starts the task in it, so every line after keeps its number. Luau's
 /// own `require` stays as `rivet_require`, for the game's packages: the
 /// stand-in's `require` is a gap, for a script's require of a ModuleScript.
-pub fn task_file(module: &crate::luau::Luau, i: usize) -> String {
+pub fn task_file(module: &crate::luau::Luau, i: usize, sides: Option<&Sides>) -> String {
     let names = GLOBALS.join(", ");
     let values: Vec<String> = GLOBALS.iter().map(|g| format!("rivet_s.{g}")).collect();
+    let with = match sides {
+        None => String::new(),
+        Some(s) => format!(
+            "local rivet_sides = require(\"./players\")(rivet_s, {{ ping = {}, loss = {}, most = {MOST_SIDES}, verbose = {}, client = {}, packages = {} }}) ",
+            s.network.ping / 1000.0,
+            s.network.loss / 100.0,
+            crate::tests::WEIGH.load(std::sync::atomic::Ordering::Relaxed),
+            if s.client.is_some() {
+                "require(\"./client\")"
+            } else {
+                "nil"
+            },
+            if module.beside.is_empty() {
+                "nil"
+            } else {
+                "require(\"./packages\")"
+            },
+        ),
+    };
     format!(
-        "local rivet_require = require local rivet_s = require(\"./server\") local {names} = {} return rivet_s.run(function() {}end)\n",
+        "local rivet_require = require local rivet_s = require(\"./server\") {with}local {names} = {} return rivet_s.run(function() {}end)\n",
         values.join(", "),
-        crate::tests::task_script(module, i, false)
+        with_lerp(&crate::tests::task_script(module, i, false))
     )
 }
+
+/// `a:Lerp(b, t)` as `rivet_lerp(a, b, t)`, since a Luau vector has no
+/// methods and `a` may be one. Lines and what runs first stay as they were.
+fn with_lerp(text: &str) -> String {
+    const CALL: &str = ":Lerp(";
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(CALL) {
+        out.push_str(&rest[..at]);
+        rest = &rest[at + CALL.len()..];
+        match value_before(&out) {
+            Some(start) => {
+                out.insert_str(start, "rivet_lerp(");
+                out.push_str(", ");
+            }
+            None => out.push_str(CALL),
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Where the value that ends `text` starts: a name with its fields, calls and
+/// places, or a value in brackets.
+fn value_before(text: &str) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let mut at = bytes.len();
+    let mut depth = 0;
+    while at > 0 {
+        match bytes[at - 1] {
+            b')' | b']' => depth += 1,
+            b'(' | b'[' if depth == 0 => break,
+            b'(' | b'[' => depth -= 1,
+            b'\n' => return None,
+            b'"' | b'}' if depth == 0 => return None,
+            _ if depth > 0 => {}
+            b if b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b':') => {}
+            _ => break,
+        }
+        at -= 1;
+    }
+    (depth == 0 && at < bytes.len()).then_some(at)
+}
+
+/// The client's module as each player's side runs it: a function of what it
+/// sees in place of Roblox's globals, so each side has its own of every
+/// variable. The module starts on the first line, and keeps its lines.
+fn client_file(client: &crate::luau::Luau) -> String {
+    let all: Vec<&str> = GLOBALS.iter().chain(SIDE_GLOBALS).copied().collect();
+    let values: Vec<String> = all.iter().map(|g| format!("rivet_s.{g}")).collect();
+    format!(
+        "return function(rivet_s) local rivet_require = rivet_s.rivet_require local {} = {} return (function() {}\nend)() end\n",
+        all.join(", "),
+        values.join(", "),
+        with_lerp(&crate::tests::stand_in_requires(&client.text)),
+    )
+}
+
+/// The game's Luau packages for the players' sides: each file a function of
+/// its `require`, and `packages.luau`, which gives a side its own copy of
+/// each module it asks for, since Luau's own `require` gives everyone one.
+fn side_packages(beside: &[(String, String)]) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut list = String::new();
+    for (n, (rel, text)) in beside.iter().enumerate() {
+        let Some(path) = rel.strip_suffix(".luau").or(rel.strip_suffix(".lua")) else {
+            continue;
+        };
+        // A folder's own module goes by the folder's name.
+        let path = path.strip_suffix("/init").unwrap_or(path);
+        // A type can be exported only from a file, and here it is none's.
+        let text: String = text
+            .split_inclusive('\n')
+            .map(|l| match l.strip_prefix("export type ") {
+                Some(rest) => format!("type {rest}"),
+                None => l.to_string(),
+            })
+            .collect();
+        out.push((
+            format!("side/{n}.luau"),
+            format!("return function(require) {text}\nend\n"),
+        ));
+        list.push_str(&format!("\t[\"{path}\"] = \"./side/{n}\",\n"));
+    }
+    out.push((
+        "packages.luau".into(),
+        format!("local files = {{\n{list}}}\n{SIDE_REQUIRE}"),
+    ));
+    out
+}
+
+/// How a side finds a package's module, by the path Luau's `require` takes:
+/// from the module that asks, `./` beside it, `../` above, `@self/` in it.
+const SIDE_REQUIRE: &str = r#"local rivet_require = require
+return function(globals)
+	local made = {}
+	local load
+	local function from(at: string)
+		return function(name: string)
+			local parts = string.split(at, "/")
+			if string.sub(name, 1, 6) == "@self/" then
+				name = string.sub(name, 7)
+			elseif string.sub(name, 1, 1) == "@" then
+				-- The one alias there is, `@rivet_roblox`, is their folder.
+				parts, name = { "Packages" }, string.gsub(name, "^@[^/]+/", "")
+			else
+				table.remove(parts)
+			end
+			for _, part in string.split(name, "/") do
+				if part == ".." then
+					table.remove(parts)
+				elseif part ~= "." and part ~= "" then
+					table.insert(parts, part)
+				end
+			end
+			return load(table.concat(parts, "/"))
+		end
+	end
+	function load(path: string)
+		local m = made[path]
+		if m == nil then
+			local file = files[path]
+			if file == nil then
+				error(`no package module {path}`, 0)
+			end
+			m = { rivet_require(file)(from(path)) }
+			made[path] = m
+			if path == "Packages/rivet_roblox" then
+				for k in m[1] do
+					m[1][k] = globals[k]
+				end
+			end
+		end
+		return m[1]
+	end
+	return from("task")
+end
+"#;
 
 /// The classes and enums of Roblox's API that the module could use, as
 /// `data.luau`: each class with its superclass and its own members, and each
@@ -284,33 +479,62 @@ pub fn run(
     names: &[String],
     luau: &Path,
 ) -> Result<Vec<Outcome>, String> {
+    run_with(module, None, names, luau).map(|(outcomes, _)| outcomes)
+}
+
+/// `run`, with each player's side beside the server, and with
+/// `Sides::coverage`, the lines of the client's module that ran over all.
+pub fn run_with(
+    module: &crate::luau::Luau,
+    sides: Option<&Sides>,
+    names: &[String],
+    luau: &Path,
+) -> Result<(Vec<Outcome>, Option<crate::tests::Coverage>), String> {
     let dir = std::env::temp_dir().join(format!(
         "rivet-standin-{}-{}",
         std::process::id(),
         RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let result = run_in(module, names, luau, &dir);
+    let result = run_in(module, sides, names, luau, &dir);
     let _ = std::fs::remove_dir_all(&dir);
     result
 }
 
 fn run_in(
     module: &crate::luau::Luau,
+    sides: Option<&Sides>,
     names: &[String],
     luau: &Path,
     dir: &Path,
-) -> Result<Vec<Outcome>, String> {
+) -> Result<(Vec<Outcome>, Option<crate::tests::Coverage>), String> {
     let write =
         |name: &str, text: &str| std::fs::write(dir.join(name), text).map_err(|e| e.to_string());
     write("server.luau", SERVER)?;
-    if module.kept.is_empty() {
-        write("data.luau", &data(&module.text))?;
-    } else {
+    // The module's text, and what else says which of Roblox's API it uses.
+    let mut uses = String::new();
+    if !module.kept.is_empty() {
         let (kept, names) = kept_luau(&module.kept);
-        write("data.luau", &data(&format!("{}\n{names}", module.text)))?;
+        uses.push('\n');
+        uses.push_str(&names);
         write("kept.luau", &kept)?;
     }
+    if let Some(sides) = sides {
+        write("players.luau", PLAYERS)?;
+        uses.push('\n');
+        uses.push_str(ON_A_SIDE);
+        if let Some(client) = sides.client {
+            uses.push_str(&client.text);
+            write("client.luau", &client_file(client))?;
+        }
+        if !module.beside.is_empty() {
+            std::fs::create_dir_all(dir.join("side")).map_err(|e| e.to_string())?;
+            for (rel, text) in side_packages(&module.beside) {
+                write(&rel, &text)?;
+            }
+        }
+    }
+    write("data.luau", &data(&format!("{}{uses}", module.text)))?;
     // The game's packages, as the tests off Roblox have them.
     for (rel, text) in &module.beside {
         let path = dir.join(rel);
@@ -318,22 +542,95 @@ fn run_in(
         std::fs::write(&path, text).map_err(|e| e.to_string())?;
     }
     let mut outcomes = Vec::new();
+    let counting = sides.filter(|s| s.coverage).and_then(|s| s.client);
+    let mut hits = std::collections::HashMap::new();
     for (i, name) in names.iter().enumerate() {
         let file = dir.join(format!("task{}.luau", i + 1));
-        std::fs::write(&file, task_file(module, i)).map_err(|e| e.to_string())?;
+        std::fs::write(&file, task_file(module, i, sides)).map_err(|e| e.to_string())?;
         // By its bare name from its own folder, as `tests::run` does.
         let bare = format!("./task{}.luau", i + 1);
-        let out = Command::new(crate::tests::absolute(luau))
+        let mut command = Command::new(crate::tests::absolute(luau));
+        if counting.is_some() {
+            command.arg("--coverage");
+        }
+        let out = command
             .arg(&bare)
             .current_dir(dir)
             .output()
             .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
-        let text = crate::tests::printed(&out);
-        let chunk = bare.as_str();
-        let text = module.map.translate(&text, chunk);
-        outcomes.push(outcome(name, &text));
+        let mut text = crate::tests::printed(&out);
+        if counting.is_some() {
+            text = crate::tests::count_lines(&text, dir, Some("client"), &mut hits)?;
+        }
+        let mut text = module.map.translate(&text, &bare);
+        if let Some(client) = sides.and_then(|s| s.client) {
+            text = client.map.translate(&text, "./client.luau");
+        }
+        let (text, notes) = take_notes(&text);
+        let mut outcome = outcome(name, &text);
+        if !outcome.skipped {
+            for note in notes {
+                if !outcome.detail.is_empty() {
+                    outcome.detail.push('\n');
+                }
+                outcome.detail.push_str(&note);
+            }
+        }
+        outcomes.push(outcome);
     }
-    Ok(outcomes)
+    Ok((
+        outcomes,
+        counting.map(|client| crate::tests::covered(client, &hits)),
+    ))
+}
+
+/// Takes what the players' sides say of themselves out of what a task
+/// printed, each as the report's line: a side that stopped where the stand-in
+/// can't say what Roblox does, how many players had none, and with
+/// `--verbose`, what each heard and sent.
+fn take_notes(text: &str) -> (String, Vec<String>) {
+    let mut rest = String::new();
+    let mut notes = Vec::new();
+    // Players whose sides stopped for one reason share a line.
+    let mut stopped: Vec<(String, Vec<&str>)> = Vec::new();
+    for line in text.lines() {
+        let Some(note) = line.strip_prefix("--rivet-side-- ") else {
+            rest.push_str(line);
+            rest.push('\n');
+            continue;
+        };
+        let parts: Vec<&str> = note.split('\t').collect();
+        match parts[..] {
+            ["stopped", who, what, at] => {
+                let why = match at {
+                    "" => format!("the stand-in {what}"),
+                    at => format!("at {at} the stand-in {what}"),
+                };
+                match stopped.iter_mut().find(|(w, _)| *w == why) {
+                    Some((_, players)) => players.push(who),
+                    None => stopped.push((why, vec![who])),
+                }
+            }
+            ["moved", who] => notes.push(format!(
+                "{who}'s side moved {who}'s own character: Roblox sends that to the server, the stand-in doesn't"
+            )),
+            ["without", n] => notes.push(format!(
+                "{n} more player{} without their side: a test runs the first {MOST_SIDES}",
+                if n == "1" { " played" } else { "s played" }
+            )),
+            ["heard", who, things, heard, sent, lost] => notes.push(format!(
+                "{who}'s side: {things} Instances, {heard} calls heard, {sent} sent, {lost} lost"
+            )),
+            _ => {}
+        }
+    }
+    for (why, players) in stopped {
+        notes.push(match players[..] {
+            [who] => format!("{who}'s side stopped early: {why}"),
+            _ => format!("the sides of {} stopped early: {why}", players.join(", ")),
+        });
+    }
+    (rest, notes)
 }
 
 /// How a test went, from what its task printed.

@@ -1,5 +1,0 @@
-use alpha.{alpha_ready}
-
-if alpha_ready() {
-    print("init bravo")
-}

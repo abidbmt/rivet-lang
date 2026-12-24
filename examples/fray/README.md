@@ -9,7 +9,7 @@ reinforcements: each fall costs one. A side with none left and nobody standing l
 minutes, more left wins. Fallen players come back in waves every 8 seconds.
 
 Written, not ported: no licensed melee game is in the collection. What its makers struggled with
-and its features came first, in [research/melee.md](../../research/melee.md), before any Rivet.
+and its features came first, in [research/melee.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/melee.md), before any Rivet.
 
 | What | Keyboard and mouse | Gamepad | Touch |
 |---|---|---|---|

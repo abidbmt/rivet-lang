@@ -7,8 +7,8 @@ touch, the same game.
 
 ## Its features, written before any Rivet
 
-From what the VR games in [research/large-games.md](../../research/large-games.md) do, and what
-their makers struggled with ([research/large-games/vr.md](../../research/large-games/vr.md), whose
+From what the VR games in [research/large-games.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/large-games.md) do, and what
+their makers struggled with ([research/large-games/vr.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/large-games/vr.md), whose
 numbers are in brackets). The game isn't picked to fit Rivet's forms.
 
 **The body**

@@ -1,0 +1,14 @@
+$ rivet test tests/players/two-players.rivet
+FAIL  both players are ready
+      two-players.rivet:18: expect(told == 2)
+        left:  1
+        right: 2
+1 test: 0 passed, 1 failed
+
+$ rivet test --ping 150 --loss 2 tests/players/two-players.rivet
+FAIL  both players are ready
+      two-players.rivet:18: expect(told == 2)
+        left:  1
+        right: 2
+1 test: 0 passed, 1 failed
+

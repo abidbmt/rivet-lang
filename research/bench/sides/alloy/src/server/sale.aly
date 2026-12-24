@@ -1,9 +1,0 @@
-local factor = 1
-
-export function sale_factor() -> number
-  return factor
-end
-
-export function start_sale(f: number)
-  factor = f
-end

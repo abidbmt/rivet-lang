@@ -1,0 +1,19 @@
+-- Each client counts who is ready in a variable of its own.
+client var ready = 0
+var told = 0
+
+server remote fn all_ready(player: Player, count: int) {
+    told = count
+}
+
+client {
+    ready += 1
+    all_ready(ready)
+}
+
+test("both players are ready") {
+    await join("Ana")
+    await join("Bo")
+    await task.wait(1)
+    expect(told == 2)
+}

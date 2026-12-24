@@ -1,7 +1,7 @@
 # Large game: Tailwind
 
 The vehicle simulation of plan.md's step 22, flight first. Its study and feature list, written before
-any Rivet, are [research/large-games/vehicle-simulation.md](../../research/large-games/vehicle-simulation.md).
+any Rivet, are [research/large-games/vehicle-simulation.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/large-games/vehicle-simulation.md).
 
 Three islands in a warm sea, each with an airport: Gull Bay (GUL, 2,400 m of runway), Pine Ridge
 (PNR, 1,900 m, up a hill) and Coral Key (CRK, 1,400 m). Open the menu (M), pick an aircraft and
@@ -203,22 +203,14 @@ controls.roll = toward(controls.roll, stick.X, dt * 4)
 - A seat welded to a pilot pulls the aircraft to the pilot when the pilot's body is the heavier
   root, so the aircraft sank into the ground and the flight model called it a crash. The pilot is
   moved to the seat first, and the aircraft's root has the highest `RootPriority`.
-- **A screen made by a helper doesn't follow what it is given.** `label("PWR {power_text(readout)}", ...)`
-  set its text once: a property follows what it reads itself, not a value passed in. The owner
-  saw every instrument stuck at 0. Each changing text now reads `readout` where it is shown:
+- **A screen made by a helper didn't follow what it was given.** `label("PWR {power_text(readout)}", ...)`
+  set its text once, and the owner saw every instrument stuck at 0. Rivet now follows what a
+  function that gives an Instance is given (decisions/2026-12-15-1808), so the HUD writes each
+  instrument with `label` again, and its stories show them change once the plane climbs out:
 
 ```rivet
-TextLabel(
-    Text: status_text(),
-    Position: UDim2(0, 0, 0, 0),
-    Size: UDim2(1, 0, 1, 0),
-    BackgroundTransparency: 1,
-    TextColor3: INK,
-    TextScaled: true,
-    Font: .RobotoMono,
-)
+label(status_text(), UDim2(0, 0, 0, 0), UDim2(1, 0, 1, 0), INK)
 ```
 
-  Nothing warned. Under "Start now" in the state file for the compiler.
 - An Instance kept in a tag's field did not work in tests: the stand-in server had no
   `InstanceHandle`, and a test player is a table. Both are fixed beside this game.

@@ -1,0 +1,14 @@
+$ rivet test tests/players/late.rivet
+FAIL  everyone knows the map
+      late.rivet:25: expect(heard == "Ana: Harbor. Bo: Harbor. ")
+        left:  "Ana: Harbor. Bo: nothing. "
+        right: "Ana: Harbor. Bo: Harbor. "
+1 test: 0 passed, 1 failed
+
+$ rivet test --ping 150 --loss 2 tests/players/late.rivet
+FAIL  everyone knows the map
+      late.rivet:25: expect(heard == "Ana: Harbor. Bo: Harbor. ")
+        left:  "Ana: Harbor. Bo: nothing. "
+        right: "Ana: Harbor. Bo: Harbor. "
+1 test: 0 passed, 1 failed
+
