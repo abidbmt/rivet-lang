@@ -35,6 +35,7 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [shown.rivet](shown.rivet), [sounds.rivet](sounds.rivet) | The gun in your hands, the flash, the marks, the sounds |
 | [clips.rivet](clips.rivet) | The hands' clips |
 | [measure.rivet](measure.rivet) | What a playtest in Studio logs |
+| [morning.rivet](morning.rivet) | A foggy morning that the sun clears in a quarter of an hour, for players and programs alike. The farm starts at noon; in Studio the 5 key makes it morning |
 | [played.rivet](played.rivet) | The farm played by a script, for its tests. In Studio the 2 key plays a tour, the 3 key fights, and the 4 key brings a death within seconds |
 | [battle.rivet](battle.rivet) | The bots fight each other, and the numbers say what kind of fight it is |
 
