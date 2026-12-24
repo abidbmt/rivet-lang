@@ -10,6 +10,7 @@ use field.{field, my_field}
 use bots.{bots}
 use body.{Stance}
 use told.{line}
+use look_over.{wall_here}
 use harm.{Hit, hits, launch}
 use measure.{pressed, struck}
 use numbers.{METRE, numbers}
@@ -1012,6 +1013,56 @@ fn what_shows(player: Player) -> Shows {
     }
 
     showed!
+}
+
+-- The same step moves a player and a bot, so one body stands for both.
+test("nobody walks through a low wall, and it stays in the picture") {
+    numbers.fighting.a_side = 0
+    let man = arena.add()
+    let looking = math.tan(math.rad(numbers.looking.view / 2))
+    var walks = 0
+
+    for wall in field.boxes {
+        let along_x = wall.size.X > wall.size.Z
+        let half = math.min(wall.size.X, wall.size.Z) / 2
+
+        for side in [-1, 1] {
+            let way = wall.outward(if along_x { Vector3(0, 0, side) } else { Vector3(side, 0, 0) })
+            let foot = Vector3(wall.at.X, wall.bottom, wall.at.Z)
+            let from = foot + way * (half + 1.6 * METRE)
+
+            -- The steps of a stair are as thin, and no wall.
+            let short = math.max(wall.size.X, wall.size.Z) < 2 * METRE
+
+            if short or wall_here(wall, foot) < 1 or field.blocked(from, 0.4 * METRE, foot.Y + 0.4 * METRE, foot.Y + 1.7 * METRE) or field.floor(from, 0.1, foot.Y + 0.1) < foot.Y - 0.1 {
+                continue
+            }
+
+            man.near.body.at = from
+            man.near.body.velocity = Vector3.zero
+
+            for _ in 1..120 {
+                man.hands.legs.there = true
+                man.hands.legs.yaw = math.atan2(way.X, way.Z)
+                man.hands.legs.walk = Vector2(0, 1)
+                await task.wait(1 / 60)
+            }
+
+            -- From the eye down to the far edge of its top, against the picture's lower edge.
+            let off = (man.near.body.at - foot).Dot(way) - half
+            let down = numbers.man.walking.eye_high * METRE - (wall.top - foot.Y)
+            walks += 1
+
+            if off < 0.5 * METRE or down / (off + half * 2) > looking * 0.8 {
+                print("{foot / METRE} from {way}: {off / METRE} m before it, the edge at {down / (off + half * 2) / looking} of the picture")
+            }
+
+            expect(off > 0.5 * METRE and down / (off + half * 2) < looking * 0.8)
+        }
+    }
+
+    print("{walks} walks")
+    expect(walks > 20)
 }
 
 test("the key that brings a death does so within seconds, wherever the fight is") {

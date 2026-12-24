@@ -13,6 +13,7 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [soldier.rivet](soldier.rivet) | What a soldier is here, and who knows what of them |
 | [body.rivet](body.rivet) | How a soldier stood at one moment, for the picture and for a bullet |
 | [shapes.rivet](shapes.rivet) | What a bullet meets of them |
+| [look_over.rivet](look_over.rivet) | A low wall stops a soldier a little before it, so that it stays in the picture |
 | [harm.rivet](harm.rivet) | What a hit does, and a bullet that passes |
 | [known.rivet](known.rivet) | Whom a player's machine is told of: enemies they see, hear, or may see in a moment |
 | [bots.rivet](bots.rivet) | The bots: what they see and hear, what they plan, what their hands do |

@@ -1,6 +1,7 @@
 use field.{Field, field, my_field}
 use harm.{fly_on, launch}
 use known.{knows_of}
+use look_over.{stand_off}
 use numbers.{numbers}
 use rivet.act.{Rules, host, screen_of}
 use rivet.bullet.{Flight, shot}
@@ -59,6 +60,10 @@ fn legs(field: Field, man: Soldier) -> bool {
     if near.doing == .Up {
         if walk(body, field, hands, numbers.man.walking, can) {
             return true
+        }
+
+        if body.climb == nil {
+            stand_off(field, body)
         }
     } else {
         body.look(hands)
