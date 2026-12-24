@@ -1,0 +1,167 @@
+use rivet.sound.{heard}
+use arena.{arena, screen, shows}
+use fighter.{Fighter, fight, kind_of}
+use foes.{foe_at, minds}
+use friends.{companions}
+use kinds.{kind_named}
+use map.{middle}
+use numbers.{METRE}
+use sounds.{voice_of}
+
+-- The crypt played by a script, for the tests of what a player hears.
+
+-- What reached the player, a line for each blow: what it was, and what warned of it.
+client let reached: [string] = []
+client let moves: [int: int] = [:]
+
+-- How a warning goes that was given of somebody last.
+client fn warned_of(id: int) -> string {
+    let voice = voice_of((screen.at.thing(id) ?? return "gone").near)
+
+    for i in 0..heard.len() - 1 {
+        let it = heard[heard.len() - i]
+
+        if it.by != id {
+            continue
+        }
+
+        if it.recording == voice.light.at_me {
+            return "light"
+        } else if it.recording == voice.heavy.at_me {
+            return "heavy"
+        } else if it.recording == voice.light.at_another or it.recording == voice.heavy.at_another {
+            return "as if at another"
+        }
+    }
+
+    "never"
+}
+
+client {
+    on RunService.PreRender {
+        for man in screen.things() {
+            moves[man.id] = fight.drawn(screen, man).move() ?? continue
+        }
+    }
+
+    shows.push(|noise| {
+        let clash = match noise {
+            Fight(clash) => clash
+            _ => return
+        }
+
+        let (of, by) = match clash {
+            Hits(of, by, _, _) => (of, by)
+            Blocks(of, by) => (of, by)
+            Parries(of, by) => (of, by)
+            _ => return
+        }
+
+        let striker = screen.at.thing(by) ?? return
+
+        if of == screen.own()?.id {
+            let place = moves[by] ?? return
+            let blow = if place >= kind_of(striker.near).kit.first_heavy() { "heavy" } else { "light" }
+            reached.push("{blow}, warned {warned_of(by)}")
+        }
+    })
+}
+
+var told: [string] = []
+
+server remote fn tell_heard(player: Player, lines: [string]) {
+    told = lines
+}
+
+client remote fn ask_reached() {
+    tell_heard(reached)
+}
+
+client remote fn ask_heard() {
+    tell_heard(heard.map(|it| {
+        let voice = voice_of((screen.at.thing(it.by) ?? return "other").near)
+
+        if it.recording == voice.light.at_me or it.recording == voice.heavy.at_me {
+            if not it.played { "left out" } else if it.stopped { "broken off" } else { "warning" }
+        } else {
+            "other"
+        }
+    }))
+}
+
+test fn alone(name: string) -> (Player, Fighter) {
+    let player = await join(name)
+    await task.wait(1)
+    arena.before = |_| minds.think()
+
+    for foe in minds.all.copy() {
+        minds.remove(foe)
+    }
+
+    while companions.len() > 0 {
+        arena.remove(companions.pop()!.man)
+    }
+
+    let man = arena.of(player)[1]
+    man.near.at = middle(34, 14)
+    (player, man)
+}
+
+fn surround(man: Fighter) {
+    for (i, kind) in ["Skeleton", "Shield-bearer", "Brute"].enumerate() {
+        let way = i * 2.1
+        let _ = foe_at(kind_named(kind), man.near.at + Vector3(math.sin(way), 0, math.cos(way)) * (2.5 * METRE), way, hunts: true)
+    }
+}
+
+test("every blow that reaches the player was heard to come, a light one as light and a heavy one as heavy") {
+    minds.luck = Random.new(3)
+    let (ana, man) = await alone("Ana")
+    surround(man)
+
+    for _ in 1..50 * 10 {
+        await task.wait(0.1)
+        man.near.fight.health = 100
+    }
+
+    ask_reached(ana)
+    await task.wait(0.5)
+
+    -- In a run on Roblox no screen answers.
+    if told.len() == 0 {
+        return
+    }
+
+    expect(told.contains("light, warned light") and told.contains("heavy, warned heavy"))
+
+    for line in told {
+        expect(line == "light, warned light" or line == "heavy, warned heavy")
+    }
+
+    ask_heard(ana)
+    await task.wait(0.5)
+    expect(told.contains("warning") and not told.contains("left out"))
+}
+
+test("a warning breaks off when whoever gives it is struck") {
+    minds.luck = Random.new(3)
+    let (ana, man) = await alone("Ana")
+    let foe = foe_at(kind_named("Skeleton"), man.near.at + Vector3(0, 0, -1.6 * METRE), 0, hunts: true).man
+
+    for _ in 1..20 * 60 {
+        await task.wait(1 / 60)
+
+        if foe.near.fight.move() != nil and foe.near.fight.since.age() > 0.2 {
+            break
+        }
+    }
+
+    foe.near.fight.go(.Stagger(0.6, false))
+    await task.wait(0.4)
+    ask_heard(ana)
+    await task.wait(0.4)
+
+    if told.len() > 0 {
+        expect(told.contains("broken off"))
+    }
+}
