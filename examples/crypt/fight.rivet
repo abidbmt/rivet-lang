@@ -34,7 +34,7 @@ fn lie(man: Fighter, at: Now) {
 
     let helped = at.things().find(|friend| {
         let near = friend.near
-        near.side == man.near.side and friend.hands.help and near.fight.doing == .Ready and (near.at - man.near.at).Magnitude < RAISE_NEAR
+        near.side == man.near.side and friend.hands.help and near.fight.doing is .Ready and (near.at - man.near.at).Magnitude < RAISE_NEAR
     })
 
     kept.helped = math.max(kept.helped + if helped == nil { -1 } else { 1 } * DT, 0)

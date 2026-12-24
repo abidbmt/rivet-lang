@@ -1494,8 +1494,10 @@ impl Parser<'_> {
     }
 
     fn cond(&mut self) -> R<Cond> {
+        let word = self.span();
         if self.eat(&Tok::Let) {
             let pat = self.pattern_after("let")?;
+            self.tree.lets.insert(pat, word);
             self.expect(&Tok::Eq, "`=`")?;
             Ok(Cond::Let(pat, self.expr()?))
         } else {
@@ -1873,7 +1875,7 @@ impl Parser<'_> {
                     };
                     ExprKind::Binary(BinOp::Coalesce, left, right)
                 }
-                Tok::Is => ExprKind::Is(left, self.ty()?),
+                Tok::Is => self.is_what(left)?,
                 Tok::As => ExprKind::As(left, self.ty()?),
                 Tok::AsOpt => ExprKind::AsOpt(left, self.ty()?),
                 _ => {
@@ -1942,6 +1944,39 @@ impl Parser<'_> {
             let span = self.from(start);
             e = self.tree.add(kind, span);
         }
+    }
+
+    /// What follows `is`: a type, or `.` and a case's name, each after a `not`
+    /// or alone.
+    fn is_what(&mut self, left: ExprId) -> R<ExprKind> {
+        let word = self.tokens[self.pos.saturating_sub(1)].span;
+        let not = self.eat(&Tok::Not);
+        let word = word.to(self.prev_end());
+        if !self.eat(&Tok::Dot) {
+            return Ok(ExprKind::Is(left, not, self.ty()?));
+        }
+        let case = self.name("a case's name after `.`")?;
+        // `is` asks only which case it is, whatever that case holds.
+        if self.at(&Tok::LParen) {
+            let op = if not { "!=" } else { "==" };
+            return Err(Diagnostic::new(
+                self.span(),
+                format!(
+                    "`is` asks only which case it is, and `.{}(` says what it holds too",
+                    case.text
+                ),
+            )
+            .help(format!(
+                "ask for the whole value with `{op}`: `{op} .{}(...)`",
+                case.text
+            ))
+            .old_form(Fix::Replace {
+                title: format!("Write `{op}`"),
+                span: word,
+                text: op.to_string(),
+            }));
+        }
+        Ok(ExprKind::IsCase(left, not, case))
     }
 
     /// Arguments up to `end`, each a value or `name: value`.

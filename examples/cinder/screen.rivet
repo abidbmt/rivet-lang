@@ -9,7 +9,7 @@ client fn me() -> string {
 }
 
 client fn holding() -> bool {
-    round.stage == .Burning and round.holder == me()
+    round.stage is .Burning and round.holder == me()
 }
 
 client fn playing() -> bool {
@@ -25,7 +25,7 @@ client fn banner_color() -> Color3 {
         RED
     } else if holding() {
         EMBER
-    } else if round.stage == .Burning {
+    } else if round.stage is .Burning {
         GOLD
     } else {
         LIGHT
@@ -37,7 +37,7 @@ client fn under_banner() -> string {
         return "Pass it! Press E or the button, with someone within {REACH} studs"
     }
 
-    if round.stage == .Waiting or round.stage == .Starting {
+    if round.stage is .Waiting or round.stage is .Starting {
         return "Ready: {names_of(round.ready)}"
     }
 

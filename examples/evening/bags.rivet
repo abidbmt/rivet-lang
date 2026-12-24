@@ -85,7 +85,7 @@ rows.added() until evening_long |row| {
     let row = row.now
 
     -- Only a test lets the ground go and reads it again.
-    if laid.find(|old| (old.at - row.at).Magnitude < 0.01) != nil {
+    if laid.any(|old| (old.at - row.at).Magnitude < 0.01) {
         return
     }
 
@@ -198,9 +198,9 @@ fn dig_in(evening: Evening, squad: Squad) {
     }
 
     let men = evening.of_squad(squad.number).filter(|man| man.up())
-    let quiet = men.find(|man| digging(man) or man.fights(evening.clock)) == nil
+    let quiet = not men.any(|man| digging(man) or man.fights(evening.clock))
     let leader = evening.leader(squad.number) ?? return
-    let near = rows.all().filter(|row| (row.now.at - leader.at).Magnitude < 45 * METRE).len()
+    let near = rows.all().count(|row| (row.now.at - leader.at).Magnitude < 45 * METRE)
 
     if not quiet or near >= numbers.bags.a_squad {
         return

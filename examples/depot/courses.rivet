@@ -52,7 +52,7 @@ fn gap_course(dice: Random) -> Course {
             deep: dice.NextInteger(1, 8),
         )
 
-        if boxes.find(|other| other.near(box, CLEAR)) == nil {
+        if not boxes.any(|other| other.near(box, CLEAR)) {
             boxes.push(box)
             ground.close(box.x, box.z, wide: box.wide, deep: box.deep)
         }
@@ -276,7 +276,7 @@ test("men who were given one and the same place come to rest beside each other",
     var given = false
 
     let run = run(course, [men], |_| {
-        if not given and men.units.find(|man| not man.leg.has_place()) == nil {
+        if not given and not men.units.any(|man| not man.leg.has_place()) {
             given = true
 
             for i in 2..3 {

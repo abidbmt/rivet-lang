@@ -32,7 +32,7 @@ pub client fn draw_gun() {
     let hand = hand ?? return
     let rifle = screen.own()?.own()?.rifle ?? return
 
-    if shown.doing != .Up {
+    if shown.doing is not .Up {
         hand.put_away()
         return
     }
@@ -193,12 +193,9 @@ client {
 
     -- A shot this screen fired at once and the server never did: its bullet stops, and its mark goes.
     screen.undone = |sound| {
-        match sound {
-            Shot(_, _, from, _) => {
-                flying.retain(|one| one.round.came != from)
-                moments.take_back(from)
-            }
-            _ => {}
+        if let Shot(_, _, from, _) = sound {
+            flying.retain(|one| one.round.came != from)
+            moments.take_back(from)
         }
     }
 

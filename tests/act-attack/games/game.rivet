@@ -94,7 +94,7 @@ pub fn step(one: One, at: Now) {
 }
 
 fn step_together(one: One, at: Now) {
-    if one.near.kind == .Vehicle {
+    if one.near.kind is .Vehicle {
         touch(one, at)
     }
 
@@ -104,7 +104,7 @@ fn step_together(one: One, at: Now) {
 fn act(one: One, at: Now) {
     let near = one.near
 
-    if near.kind == .Vehicle {
+    if near.kind is .Vehicle {
         drive(one, at)
         return
     }
@@ -172,7 +172,7 @@ fn touch(one: One, at: Now) {
     var push = Vector3.zero
 
     for other in at.things() {
-        if other.id != one.id and at.near(other).kind == .Vehicle {
+        if other.id != one.id and at.near(other).kind is .Vehicle {
             let off = here - (at.place(other)?.Position ?? continue)
             let deep = 6 - off.Magnitude
 
@@ -206,7 +206,7 @@ fn harm(other: One, at: Now) {
         other.kept().struck += 1
         other.near.hits += 1
 
-        if other.near.kind != .Vehicle {
+        if other.near.kind is not .Vehicle {
             other.near.since.freeze(0.1)
 
             if other.near.hits % 3 == 0 {
@@ -222,7 +222,7 @@ fn shoot(one: One, at: Now) {
     at.tell(.Shot(one.id, press_of(one, one.hands.fire)))
 
     for other in at.things() {
-        if other.id != one.id and (far(one, other, at) ?? 1000) < 12 and at.seen(other).near.doing != .Stunned {
+        if other.id != one.id and (far(one, other, at) ?? 1000) < 12 and at.seen(other).near.doing is not .Stunned {
             near.bag.push(other.id)
             one.own().counts[other.id] += 1
 
@@ -262,9 +262,9 @@ fn walk(one: One, at: Now) {
         return
     }
 
-    if hands.ride and near.kind == .Person {
+    if hands.ride and near.kind is .Person {
         for other in at.things() {
-            if other.near.kind == .Vehicle and (far(one, other, at) ?? 1000) < 10 {
+            if other.near.kind is .Vehicle and (far(one, other, at) ?? 1000) < 10 {
                 near.kind = .Rider(other.id)
                 near.at = CFrame(0, 1.5, 0)
                 return
@@ -297,7 +297,7 @@ pub fn rules(reach: number, nearer: int, careful: bool, together: bool) -> Ways 
         hands: Hands(),
         step: if together { step_together } else { step },
         place: |one| if one.near.hidden { nil } else { one.near.at },
-        kind: |one| if together and one.near.kind == .Vehicle { .Together } else { one.near.kind },
+        kind: |one| if together and one.near.kind is .Vehicle { .Together } else { one.near.kind },
         reach: reach,
         nearer: nearer,
         careful: careful,

@@ -214,7 +214,11 @@ pub enum ExprKind {
     Continue(Option<Name>),
     Binary(BinOp, ExprId, ExprId),
     Prefix(PrefixOp, ExprId),
-    Is(ExprId, TypeId),
+    /// `x is Part`, and with `true`, `x is not Part`.
+    Is(ExprId, bool, TypeId),
+    /// `x is .Down`, and with `true`, `x is not .Down`: which case it is,
+    /// whatever that case holds.
+    IsCase(ExprId, bool, Name),
     As(ExprId, TypeId),
     AsOpt(ExprId, TypeId),
     Call(ExprId, Vec<Arg>),
@@ -516,6 +520,8 @@ pub struct Tree {
     pub pats: Vec<Pat>,
     /// The file's statements, in order.
     pub top: Vec<StmtId>,
+    /// Where the `let` of each `if let` and `while let` is, by its pattern.
+    pub lets: std::collections::HashMap<PatId, Span>,
 }
 
 impl Tree {
@@ -757,9 +763,15 @@ impl Tree {
                 self.sx_expr(out, *a);
                 out.push(')');
             }
-            ExprKind::Is(a, t) | ExprKind::As(a, t) | ExprKind::AsOpt(a, t) => {
+            ExprKind::IsCase(a, not, case) => {
+                let _ = write!(out, "({} ", if *not { "is-not" } else { "is" });
+                self.sx_expr(out, *a);
+                let _ = write!(out, " .{})", case.text);
+            }
+            ExprKind::Is(a, _, t) | ExprKind::As(a, t) | ExprKind::AsOpt(a, t) => {
                 let word = match &self.expr(e).kind {
-                    ExprKind::Is(..) => "is",
+                    ExprKind::Is(_, false, _) => "is",
+                    ExprKind::Is(..) => "is-not",
                     ExprKind::As(..) => "as",
                     _ => "as?",
                 };

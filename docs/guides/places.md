@@ -78,13 +78,9 @@ pub fn send(players: [Player], to: Place) {
         return
     }
 
-    match catch await TeleportService.TeleportAsync(id, players) {
-        Ok(_) => {}
-
-        Err(message) => {
-            for player in players {
-                tell(player, "Couldn't travel: {message}")
-            }
+    if let Err(message) = catch await TeleportService.TeleportAsync(id, players) {
+        for player in players {
+            tell(player, "Couldn't travel: {message}")
         }
     }
 }
@@ -260,9 +256,8 @@ pub fn send_to_map(players: [Player], id: int, map: string) {
     let options = TeleportOptions()
     options.SetTeleportData(["map": map])
 
-    match catch await TeleportService.TeleportAsync(id, players, options) {
-        Ok(_) => {}
-        Err(message) => { warn(message) }
+    if let Err(message) = catch await TeleportService.TeleportAsync(id, players, options) {
+        warn(message)
     }
 }
 

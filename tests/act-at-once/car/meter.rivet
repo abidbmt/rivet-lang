@@ -63,7 +63,7 @@ pub struct Meter {
     fn report(self) {
         for name in ["drive", "crash", "shove"] {
             let k = self.kinds[name] ?? continue
-            let far = k.offs.filter(|off| off > 0.5).len() / 30
+            let far = k.offs.count(|off| off > 0.5) / 30
             print("{name}: jump p99 {part(k.jumps, 0.99)} most {part(k.jumps, 1)}, at impacts {part(k.hard, 1)}; put right {k.fixes} times in {math.round(k.frames * STEP)} s, by {part(k.sizes, 1)} at most, apart {part(k.offs, 1)} at most, over half a stud for {thousandths(far)} s; replay {part(k.replays, 1)} ms at most")
         }
 

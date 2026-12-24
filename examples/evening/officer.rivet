@@ -48,7 +48,7 @@ pub fn officer_thinks(evening: Evening, ways: Ways) {
     -- A squad that isn't there by its time is not waited for.
     let away = evening.squads.filter(|squad| {
         let order = officer.paper.orders.find(|order| order.squad == squad.number)
-        not squad.there and order != nil and order!.by > evening.clock
+        not squad.there and order != nil and order.by > evening.clock
     })
 
     let held = front == .Camp or evening.clock - last > REST
@@ -81,7 +81,7 @@ pub fn officer_thinks(evening: Evening, ways: Ways) {
     }
 
     for squad in evening.squads {
-        if front != .Camp and officer.paper.orders.find(|order| order.squad == squad.number) == nil {
+        if front != .Camp and not officer.paper.orders.any(|order| order.squad == squad.number) {
             sends(evening, officer, squad, front, ways)
         }
     }
@@ -92,7 +92,7 @@ fn sends(evening: Evening, officer: Trooper, squad: Squad, place: Place, ways: W
     let leader = evening.leader(squad.number) ?? return
     let (x, z) = SIDES[(squad.number + evening.sent) % SIDES.len() + 1]
     let goal = place.at() + Vector3(x, 0, z) * METRE
-    let has_it = officer.paper.orders.find(|order| order.squad == squad.number and (order.goal() - goal).Magnitude <= 30 * METRE) != nil
+    let has_it = officer.paper.orders.any(|order| order.squad == squad.number and (order.goal() - goal).Magnitude <= 30 * METRE)
 
     if not has_it {
         let _ = send(evening, officer, squad.number, .Hold, way_to(ways, leader, goal), math.floor(evening.clock) + 15 * 60)
@@ -133,7 +133,7 @@ fn go_forward(officer: Trooper, front: Place, ways: Ways) {
 
 fn strong(evening: Evening, squad: Squad) -> int {
     let leader = evening.leader(squad.number) ?? return 0
-    evening.of_squad(squad.number).filter(|man| man.up() and (man.at - leader.at).Magnitude < 120 * METRE).len()
+    evening.of_squad(squad.number).count(|man| man.up() and (man.at - leader.at).Magnitude < 120 * METRE)
 }
 
 -- A line as somebody draws it on a map: a point where the way turns.
