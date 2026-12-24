@@ -1,0 +1,144 @@
+use field.{Field}
+use numbers.{METRE, numbers}
+use people.{Evening, Trooper}
+
+-- What programs make out of the other side, each once a second and a few of them in each step: whom they see, whom they
+-- only know of from their mates, and whom they mind.
+
+let EYE = 1.6 * METRE
+let CHEST = 1.15
+let HEAD = 1.58
+let LOOKS = 3       -- so many may be looked for in one look
+let SHOUTS = 50 * METRE
+
+struct Seen {
+    man: Trooper
+    far: number
+}
+
+-- What of somebody can be seen from a place, as metres above their feet, or `nil`.
+pub fn seen_from(field: Field, from: Vector3, to: Trooper) -> number? {
+    for up in [CHEST, HEAD] {
+        let there = to.at + Vector3(0, up * METRE, 0)
+
+        if field.first(field.cells, from, there - from, 1) == nil and not field.hidden(from, there) {
+            return up
+        }
+    }
+
+    nil
+}
+
+-- How surely somebody that far off is made out in one look, in the open.
+fn notices(far: number, other: Trooper, clock: number) -> number {
+    let moves = match other.task {
+        Go(_, _) => true
+        _ => other.player != nil
+    }
+
+    if clock - other.fired < 2 {
+        if far < 150 { 0.7 } else { 0.35 }
+    } else if moves {
+        math.clamp(1.25 - far / 130, 0.04, 1)
+    } else {
+        math.clamp(0.9 - far / 70, 0.012, 1)
+    }
+}
+
+pub fn eyes_look(evening: Evening, field: Field, part: int, of: int) {
+    let most = numbers.fighting.sees * METRE
+    let aimed: [int: int] = [:]
+
+    for man in evening.men {
+        if man.foe != 0 {
+            aimed[man.foe] += 1
+        }
+    }
+
+    for man in evening.men {
+        if man.player != nil or man.id % of != part or not man.up() {
+            continue
+        }
+
+        look(evening, field, man, most, aimed)
+    }
+}
+
+fn look(evening: Evening, field: Field, man: Trooper, most: number, aimed: [int: int]) {
+    let near: [Seen] = []
+
+    for other in evening.men {
+        if other.side == man.side or not other.up() {
+            continue
+        }
+
+        let far = (other.at - man.at).Magnitude
+
+        if far > most {
+            continue
+        }
+
+        -- Whom they mind already first, then the nearest, and nobody whom enough others fire at.
+        let crowd = if (aimed[other.id] ?? 0) >= numbers.fighting.at_once and other.id != man.foe { 40 * METRE } else { 0 }
+        let worth = far + crowd - if other.id == man.foe { 15 * METRE } else { 0 }
+        near.push(Seen(man: other, far: worth))
+    }
+
+    let clock = evening.clock
+    let was = man.foe
+    let eye = man.at + Vector3(0, EYE, 0)
+    man.foe_seen = false
+    near.sort(|a, b| a.far < b.far)
+    var looked = 0
+
+    for seen in near {
+        let other = seen.man
+        let far = (other.at - man.at).Magnitude / METRE
+
+        if other.id != was and evening.luck.NextNumber() > notices(far, other, clock) {
+            continue
+        }
+
+        looked += 1
+
+        if let up = seen_from(field, eye, other) {
+            if other.id != was or clock - man.foe_last > 4 {
+                man.foe_since = clock
+                aimed[other.id] += 1
+            }
+
+            man.foe = other.id
+            man.foe_at = other.at
+            man.foe_up = up
+            man.foe_seen = true
+            man.foe_last = clock
+
+            if other.id != was {
+                shout(evening, man)
+            }
+
+            return
+        }
+
+        if looked >= LOOKS {
+            break
+        }
+    }
+
+    if man.foe != 0 and (clock - man.foe_last > numbers.fighting.remember_for or not (evening.man(man.foe)?.up() ?? false)) {
+        man.foe = 0
+    }
+}
+
+-- The mates near by hear where.
+fn shout(evening: Evening, man: Trooper) {
+    for mate in evening.men {
+        if mate.squad == man.squad and mate.id != man.id and mate.player == nil and not mate.fights(evening.clock) and (mate.at - man.at).Magnitude < SHOUTS {
+            mate.foe = man.foe
+            mate.foe_at = man.foe_at
+            mate.foe_up = man.foe_up
+            mate.foe_last = evening.clock
+            mate.foe_since = evening.clock
+        }
+    }
+}

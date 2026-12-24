@@ -1,0 +1,242 @@
+use care.{care_passes, hurt}
+use carers.{carers_think, truck_thinks}
+use eyes.{eyes_look}
+use evening_clock.{HOME}
+use north.{Plan, deploy, north_thinks}
+use numbers.{METRE, numbers}
+use officer.{officer_thinks}
+use people.{Evening, Role, Squad, Trooper}
+use soldier.{Side}
+use squads.{squads_think}
+use truck.{Run, Truck}
+use valley.{Place}
+use ways.{Leg, ways}
+
+-- An evening without bodies: the same rules, minds, walls and ways, and dice for the bullets. A step is a second.
+
+pub struct Walk {
+    to: Vector3
+    legs: [Leg]
+    leg: int = 1
+}
+
+pub struct Fast {
+    evening: Evening
+    plan: Plan
+    walks: [int: Walk] = [:]
+    shots: int = 0
+
+    -- Who was hit, how far off the one who fired stood, and whether they died of it at once.
+    hits: [(Side, number, bool)] = []
+}
+
+let STEP = 1.0
+
+pub fn new_evening(seed: int) -> Evening {
+    let evening = Evening(truck: Truck(run: Run(from: HOME, to: HOME, began: -1000)), luck: Random.new(seed))
+    evening.body = |_| evening.new_id()
+
+    evening.arrives = |_| {
+        let (role, squad) = evening.vacancy()
+        let _ = evening.enlist(evening.new_id(), role, squad, berth(evening))
+    }
+
+    evening
+}
+
+fn berth(evening: Evening) -> Vector3 {
+    Place.Camp.at() + Vector3(evening.luck.NextNumber(-14, 14), 0, evening.luck.NextNumber(2, 12)) * METRE
+}
+
+pub fn begin(seed: int) -> Fast {
+    let evening = new_evening(seed)
+    let _ = evening.enlist(evening.new_id(), .Officer, 0, berth(evening))
+    let _ = evening.enlist(evening.new_id(), .Doctor, 0, berth(evening))
+
+    for number in 1..numbers.evening.squads {
+        evening.squads.push(Squad(number: number))
+
+        for i in 1..numbers.evening.a_squad {
+            let _ = evening.enlist(evening.new_id(), if i == 1 { Role.Leader } else if i == 2 { .Medic } else { .Rifleman }, number, berth(evening))
+        }
+    }
+
+    let fast = Fast(evening: evening, plan: Plan())
+    deploy(evening, fast.plan, evening.men.len())
+    fast
+}
+
+-- Metres a second.
+fn pace(man: Trooper, run: bool) -> number {
+    let walking = numbers.walking
+
+    if man.carries != 0 {
+        numbers.caring.carry
+    } else if man.word == "wounded" {
+        numbers.caring.limp
+    } else if run {
+        walking.run_speed * 0.8
+    } else {
+        walking.walk_speed
+    }
+}
+
+-- On by a step's way. Whoever comes near a corner goes round it, since the way is the ways' own.
+fn walk_on(fast: Fast, man: Trooper, to: Vector3, run: bool) {
+    let known = fast.walks[man.id]
+    let far = (to - man.at).Magnitude
+
+    if far < 0.5 * METRE {
+        return
+    }
+
+    let off = (known?.to ?? Vector3.one * math.huge - to).Magnitude
+    let fresh = if off < math.max(METRE, far * 0.06) { known } else { nil }
+    let walk = fresh ?? Walk(to: to, legs: ways.walk(man.at, to))
+    fast.walks[man.id] = walk
+    var left = pace(man, run) * METRE * STEP
+
+    while left > 0 and walk.leg <= walk.legs.len() {
+        let off = walk.legs[walk.leg].at - man.at
+
+        if off.Magnitude > left {
+            man.at += off.Unit * left
+            return
+        }
+
+        man.at = walk.legs[walk.leg].at
+        left -= off.Magnitude
+        walk.leg += 1
+    }
+}
+
+fn moves(fast: Fast) {
+    let evening = fast.evening
+
+    for man in evening.men {
+        if not man.up() {
+            continue
+        }
+
+        match man.task {
+            Go(to, run) => walk_on(fast, man, to, run)
+            Post(at, _, _) => {
+                if man.scared < evening.clock or (at - man.at).Magnitude > 3 * METRE {
+                    walk_on(fast, man, at, man.fights(evening.clock))
+                }
+            }
+            _ => {}
+        }
+
+        if let other = evening.man(man.carries) {
+            other.at = man.at
+        }
+    }
+
+    let truck = evening.truck.place(evening.clock).Position
+
+    for man in evening.men {
+        if man.seat != 0 {
+            man.at = truck
+        }
+    }
+}
+
+-- How much of somebody a bullet can meet, in square metres, and whether it would mostly be the head.
+fn shows(man: Trooper, from: Vector3, clock: number) -> (number, bool) {
+    match man.task {
+        Post(at, look, behind) if (at - man.at).Magnitude < METRE => {
+            let covered = behind and (from - man.at).Unit.Dot(look) > 0.45
+
+            if man.scared > clock {
+                (if covered { 0 } else { 0.3 }, false)
+            } else {
+                (if covered { 0.065 } else { 0.75 }, covered)
+            }
+        }
+        _ => (1.25, false)
+    }
+}
+
+fn moving(man: Trooper) -> bool {
+    match man.task {
+        Go(_, _) => true
+        Post(at, _, _) => (at - man.at).Magnitude > 2 * METRE
+        _ => false
+    }
+}
+
+fn shoots(fast: Fast) {
+    let evening = fast.evening
+    let clock = evening.clock
+    let fighting = numbers.fighting
+
+    for man in evening.men.copy() {
+        if man.foe == 0 or not man.foe_seen or not man.up() or man.carries != 0 or man.helps != 0 or man.scared > clock {
+            continue
+        }
+
+        let other = evening.man(man.foe) ?? continue
+        let off = other.at - man.at
+        let far = off.Magnitude / METRE
+
+        if far > fighting.fires {
+            continue
+        }
+
+        if moving(man) {
+            continue
+        }
+
+        -- Up over the wall two thirds of the time, a burst or two in three seconds.
+        let rate = if far < 14 { 2.4 } else if far < 60 { 1.1 } else { 0.42 }
+        let settled = math.clamp((clock - man.foe_since) / fighting.settles_in, 0, 1)
+        let off_by = math.rad(math.lerp(fighting.first_off, fighting.later_off, settled) + if man.word == "wounded" { 0.3 } else { 0 })
+        let spread = far * math.max(off_by, if moving(other) { math.rad(fighting.running_off) } else { 0.003 })
+        let (area, head) = shows(other, man.at, clock)
+
+        for _ in 1..2 {
+            if evening.luck.NextNumber() > rate / 2 {
+                continue
+            }
+
+            man.fired = clock
+            fast.shots += 1
+            evening.fired[if man.side == .South { 1 } else { 2 }] += 1
+            let hits = 1 - math.exp(-area / (2 * math.pi * spread * spread))
+
+            if evening.luck.NextNumber() < hits {
+                let deadly = evening.luck.NextNumber() < if head { 0.35 } else { 0.12 }
+                let place = if deadly { "a shot in the head" } else if evening.luck.NextNumber() < 0.6 { "a shot in the chest" } else { "a shot in the leg" }
+                fast.hits.push((other.side, far, deadly))
+                hurt(evening, other, place, deadly)
+                break
+            } else if evening.luck.NextNumber() < math.exp(-spread / 2) * 0.15 {
+                other.scared = clock + numbers.fighting.down_for * evening.luck.NextNumber(0.5, 1.2)
+            }
+        }
+    }
+}
+
+pub fn step(fast: Fast) {
+    let evening = fast.evening
+    evening.clock += STEP
+    let tick = math.round(evening.clock / STEP)
+    eyes_look(evening, ways.field, 0, 1)
+    officer_thinks(evening, ways)
+    squads_think(evening, ways)
+    north_thinks(evening, fast.plan, STEP, ways)
+    carers_think(evening)
+    truck_thinks(evening)
+    moves(fast)
+    shoots(fast)
+    care_passes(evening, STEP)
+
+    if tick % 60 == 0 {
+        for (id, _) in fast.walks {
+            if evening.man(id) == nil {
+                fast.walks.remove(id)
+            }
+        }
+    }
+}
