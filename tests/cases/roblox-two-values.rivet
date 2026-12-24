@@ -1,0 +1,16 @@
+-- A Roblox call that gives two values gives a tuple, each with its type.
+
+client {
+    let camera = workspace.CurrentCamera!
+    let (point, in_front) = camera.WorldToViewportPoint(camera.CFrame.Position + camera.CFrame.LookVector * 10)
+    print("{point.Z > 9} {in_front}")
+
+    let (_, behind) = camera.WorldToScreenPoint(camera.CFrame.Position - camera.CFrame.LookVector * 10)
+    print("{behind}")
+}
+
+test("where a place is on the screen") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    expect(ana.Name == "Ana")
+}

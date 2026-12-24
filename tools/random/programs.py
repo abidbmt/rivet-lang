@@ -142,6 +142,30 @@ fn unhook() {
 fn same[T](x: T) -> T {
     x
 }
+fn any_int(x: any) -> int {
+    x
+}
+fn any_maybe(x: any) -> int? {
+    x
+}
+fn any_bool(x: any) -> bool {
+    x
+}
+fn any_text(x: any) -> string {
+    x
+}
+fn any_list(x: any) -> [int] {
+    x
+}
+fn any_p(x: any) -> P {
+    x
+}
+fn any_two(x: any) -> (int, int) {
+    x
+}
+fn two_as_any(n: int) -> any {
+    both(n)
+}
 fn pick[T](first: T, second: T, yes: bool) -> T {
     if yes { first } else { second }
 }
