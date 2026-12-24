@@ -1,4 +1,4 @@
-use aboard.{Aboard, eye, mine}
+use aboard.{eye, mine}
 use arena.{PUTS_BACK, me, screen}
 use crew.{between}
 use ground.{my_ground}
@@ -7,12 +7,13 @@ use numbers.{METRE}
 use pointing.{point_at}
 use rays.{meets}
 use rivet.act.{RATE}
+use rivet.camera.{View, Views, heading, level}
 use rivet.effect.{shaken}
 use rivet.gaze.{Gaze}
 use seats.{in_or_out, take_seat}
 use things.{Hands, Man, Seat, car_of, man_of}
 use umpire.{give_it_up}
-use vehicle.{Place}
+use vehicle.{Turret}
 
 -- What the player sees from his seat, through the gun's sight, on foot or from behind; and what his hands ask for.
 
@@ -40,21 +41,17 @@ pub client var sighted = false
 -- When the car is put back onto the road, if it stands still until then.
 pub client var back_at = 0.0
 
--- Where his eye is, for all that is aimed. The picture shakes about it.
-client var eyes = CFrame.identity
-
 -- Where the mouse has turned him: from north on foot, from the front of what he is in.
 client let gaze = Gaze(mouse: 0.2, view: WIDE)
 client var sat: Seat? = nil
-client var chase = 0.0
 client var wheel = 0.0
 
 -- What drives instead of the player's own keys, in a test or a film.
 pub client var played: (fn(Hands))? = nil
 
-client fn heading_of(at: CFrame) -> number {
-    let ahead = at.LookVector
-    math.atan2(-ahead.X, -ahead.Z)
+client fn free_way(from: Vector3, to: Vector3) -> number {
+    let far = meets(my_ground, from / METRE, to / METRE, fine: 1) ?? return 1
+    far * METRE / (to - from).Magnitude
 }
 
 -- A key is all or nothing, but a driver's arms take a moment: a tap is a small correction.
@@ -71,6 +68,68 @@ client fn turn_wheel(hands: Hands) {
     hands.steer = wheel
 }
 
+client fn on_foot(_: number) -> View? {
+    let man = me() ?? return nil
+    let at = screen.place(man) ?? return nil
+    View(from: at.Position + Vector3(0, HIGH * METRE, 0), way: gaze.frame(), wide: WIDE, of: man.id)
+}
+
+-- The turret whose gun is in his hands.
+client fn aimed() -> Turret? {
+    let (found, place, _) = mine() ?? return nil
+    if place.job == .Gunner { found.vehicle.turret } else { nil }
+}
+
+client fn from_seat(_: number) -> View? {
+    let (found, place, man) = mine() ?? return nil
+    let seat = found.car.number * 10 + man.seat!.place
+
+    -- The gunner looks where the gun does.
+    if let turret = aimed() {
+        let sight = found.gun() * CFrame(turret.sight * METRE)
+        return View(from: sight.Position, way: sight.Rotation, wide: WIDE, of: seat, inside: true)
+    }
+
+    let head = found.at.Rotation.Lerp(level(found.at), STEADY)
+    View(from: eye(found, place, man), way: gaze.frame(), rides: head, wide: WIDE, of: seat, inside: true)
+}
+
+client fn through_sight(dt: number) -> View? {
+    let (_, place, _) = mine() ?? return nil
+
+    if not sighted or place.job == .Driver {
+        return nil
+    }
+
+    let view = from_seat(dt) ?? return nil
+    view.wide = aimed()?.narrow ?? GLASSES
+    view.comes = 0.12
+    view
+}
+
+client fn from_behind(_: number) -> View? {
+    if not behind {
+        return nil
+    }
+
+    let (found, _, _) = mine() ?? return nil
+
+    View(
+        from: found.at.Position + Vector3(0, 1.4, 0) * METRE,
+        way: gaze.frame() * CFrame.Angles(-0.16, 0, 0),
+        rides: level(found.at),
+        lags: 5,
+        back: (found.vehicle.chassis.hull.Z + 5) * METRE,
+        wide: 65,
+    )
+}
+
+-- The first that wants the picture has it.
+client let views = Views(
+    rules: [("behind", from_behind), ("sight", through_sight), ("seat", from_seat), ("foot", on_foot)],
+    free: free_way,
+)
+
 -- In another seat, or out of one, he looks the way that seat does.
 client fn settle(man: Man) {
     if man.seat == sat {
@@ -78,7 +137,7 @@ client fn settle(man: Man) {
     }
 
     if man.seat == nil {
-        gaze.yaw = heading_of(eyes)
+        gaze.yaw = heading(views.at)
         gaze.pitch = 0
     } else {
         let (found, place, _) = mine() ?? return
@@ -92,92 +151,46 @@ client fn settle(man: Man) {
 }
 
 pub client fn look(dt: number) {
-    let camera = workspace.CurrentCamera ?? return
-    eyes = seen_from(camera, dt) ?? return
-    camera.CFrame = eyes * shaken()
-}
-
-client fn seen_from(camera: Camera, dt: number) -> CFrame? {
-    let mover = me() ?? return nil
-    let man = man_of(screen.near(mover)) ?? return nil
-    camera.CameraType = .Scriptable
-    wish = nil
+    let man = man_of(screen.near(me() ?? return)) ?? return
     settle(man)
+    let turret = aimed()
 
-    if man.seat == nil {
-        let at = screen.place(mover) ?? return nil
-        camera.FieldOfView = WIDE
-        return CFrame(at.Position + Vector3(0, HIGH * METRE, 0)) * gaze.frame()
-    }
-
-    let (found, place, man) = mine() ?? return nil
-
-    if place.job == .Gunner {
+    if let turret = turret {
         gaze.yaw = man.body.yaw + math.clamp(between(man.body.yaw, gaze.yaw), -AHEAD, AHEAD)
-        let turret = found.vehicle.turret ?? return nil
         gaze.pitch = math.clamp(gaze.pitch, -math.rad(turret.down), math.rad(turret.up))
     }
 
-    if behind {
-        return from_behind(camera, found, dt)
-    }
-
-    chase = heading_of(found.at)
-
-    if place.job == .Gunner {
-        let turret = found.vehicle.turret ?? return nil
-        camera.FieldOfView = if sighted { turret.narrow } else { WIDE }
-        wish = wished(camera, between(man.body.yaw, gaze.yaw), gaze.pitch - man.body.pitch)
-        return found.gun() * CFrame(turret.sight * METRE)
-    }
-
-    camera.FieldOfView = if sighted and place.job != .Driver { GLASSES } else { WIDE }
-    from_seat(found, place, man)
+    views.draw(dt, shake: shaken())
+    wish = if turret != nil and not behind { wished(between(man.body.yaw, gaze.yaw), gaze.pitch - man.body.pitch) } else { nil }
 }
 
-client fn wished(camera: Camera, turn: number, lift: number) -> Vector2? {
+client fn wished(turn: number, lift: number) -> Vector2? {
     if math.abs(turn) + math.abs(lift) < 0.004 {
         return nil
     }
 
-    let high = math.tan(math.rad(camera.FieldOfView) / 2) * 2
-    let size = camera.ViewportSize
+    let high = math.tan(math.rad(views.wide) / 2) * 2
+    let size = (workspace.CurrentCamera ?? return nil).ViewportSize
     let wide = high * size.X / math.max(size.Y, 1)
     Vector2(math.clamp(-math.tan(turn) / wide, -0.49, 0.49), math.clamp(-math.tan(lift) / high, -0.49, 0.49))
 }
 
-client fn from_seat(found: Aboard, place: Place, man: Man) -> CFrame {
-    let level = CFrame.Angles(0, heading_of(found.at), 0)
-    let head = found.at.Rotation.Lerp(level, STEADY)
-    (head + eye(found, place, man)) * gaze.frame()
-}
-
-client fn from_behind(camera: Camera, found: Aboard, dt: number) -> CFrame {
-    chase += between(chase, heading_of(found.at)) * (1 - math.exp(-5 * dt))
-    let far = found.vehicle.hull.Z + 5
-    let round = CFrame(found.at.Position + Vector3(0, 1.4, 0) * METRE) * CFrame.Angles(0, chase + gaze.yaw, 0) * CFrame.Angles(gaze.pitch - 0.16, 0, 0)
-    let from = (round * CFrame(0, 0, far * METRE)).Position
-    let floor = (my_ground.earth(from.X / METRE, from.Z / METRE) + 0.5) * METRE
-    camera.FieldOfView = 65
-    round.Rotation + Vector3(from.X, math.max(from.Y, floor), from.Z)
-}
-
 -- Shows the crew what is in the middle of the picture, or a vehicle close to it.
 client fn point() {
-    let from = eyes.Position / METRE
-    let way = eyes.LookVector
+    let from = views.at.Position / METRE
+    let way = views.at.LookVector
     var at = from + way * (meets(my_ground, from, from + way * 1500, fine: 3) ?? 1500)
     var nearest = NEARLY
 
     for mover in screen.things() {
         let car = car_of(mover.near) ?? continue
-        let toward = car.at.Position - from
+        let toward = car.motion.at.Position - from
         let off = math.max(way.Angle(toward) - 2 / toward.Magnitude, 0)
-        let seen = meets(my_ground, from, car.at.Position + Vector3(0, 1, 0), fine: 3) == nil
+        let seen = meets(my_ground, from, car.motion.at.Position + Vector3(0, 1, 0), fine: 3) == nil
 
         if toward.Magnitude > 8 and off < nearest and seen {
             nearest = off
-            at = car.at.Position
+            at = car.motion.at.Position
         }
     }
 

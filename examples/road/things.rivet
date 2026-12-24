@@ -1,3 +1,4 @@
+use rivet.car.{CarMotion}
 use rivet.act.{Nothing, Press, Step, Thing, ThingKind}
 use fleet.{Model}
 use rivet.walk.{Walker}
@@ -16,7 +17,7 @@ pub struct Gun {
     wait: int = 0
 }
 
--- A vehicle on its way. `at` is the middle of its weight.
+-- A vehicle on its way. `motion.at` is the middle of its weight.
 pub struct Car {
     model: Model = .Heron
 
@@ -24,42 +25,7 @@ pub struct Car {
     number: int = 0
     side: Side = .West
 
-    @sent(nearest: 1 / 400, turn: 1 / 2000)
-    at: CFrame = CFrame()
-
-    @sent(nearest: 1 / 80)
-    speed: Vector3 = Vector3.zero
-
-    @sent(nearest: 1 / 200)
-    spin: Vector3 = Vector3.zero
-
-    -- To the right.
-    @sent(nearest: 1 / 1500)
-    steer: number = 0
-
-    -- Below 0 is backwards. While it changes, the seconds left.
-    gear: int = 1
-
-    @sent(nearest: 1 / 120)
-    change: number = 0
-
-    @sent(nearest: 1)
-    revs: number = 600
-
-    -- How steep the way has been, 1 for straight up: the gearbox goes by it.
-    @sent(nearest: 0.01)
-    climb: number = 0
-
-    -- How far the ground has pulled each tyre out of shape, forwards and to the right.
-    @sent(nearest: 1 / 2000)
-    bent: [Vector3] = []
-
-    -- For how many steps it has stood still.
-    still: int = 0
-
-    -- Metres rolled, for the wheels that are drawn.
-    @sent(nearest: 0.02)
-    rolled: number = 0
+    motion: CarMotion = CarMotion()
 
     -- As the last gunner left the turret and the gun.
     @sent(nearest: 1 / 4000)

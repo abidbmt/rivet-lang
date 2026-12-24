@@ -32,7 +32,7 @@ shapes = "../shapes"
 authority = "server"
 ```
 
-`[packages]` names each package by the name the code gives it; `rivet add` and `rivet remove` write it. `[registry]` `rivet = "..."` names the Rivet registry, a git address or a folder, that `rivet:` packages come from. A Rivet package's own `rivet.toml` has `[package]`, its `name = "scope/name"` and `version`, for `rivet publish`. `[place]` `authority = "server"` runs the game under Roblox's Server Authority ([shipping](../guides/shipping.md#server-authority)). A game with neither needs no `rivet.toml`. A folder whose `rivet.toml` has `[plugin]`, with nothing in it, is a Studio plugin, not a game ([Studio plugins](../../language.md#studio-plugins)).
+`[packages]` names each package by the name the code gives it; `rivet add` and `rivet remove` write it. `[registry]` `rivet = "..."` names the Rivet registry, a git address or a folder, that `rivet:` packages come from. A Rivet package's own `rivet.toml` has `[package]`, its `name = "scope/name"` and `version`, for `rivet publish`. `[place]` `authority = "server"` runs the game under Roblox's Server Authority ([shipping](../guides/shipping.md#server-authority)). `[limits]` holds the game to what a phone can draw: `model_triangles` for each model, `view_triangles` for the fullest view of the place and `picture_megabytes` for the pictures together; past one, no build for players is made ([what it costs](../guides/assets.md#whose-it-is-and-what-it-costs)). A game with none of these needs no `rivet.toml`. A folder whose `rivet.toml` has `[plugin]`, with nothing in it, is a Studio plugin, not a game ([Studio plugins](../../language.md#studio-plugins)).
 
 ## place/
 
@@ -61,6 +61,14 @@ hill/
 ## rivet.lock and packages/
 
 `rivet.lock` holds the exact version of each package, and a hash of its files, so the same lock always builds the same game. `packages/` holds the files, so a build needs no network. Keep both beside `rivet.toml`, in version control too.
+
+## credits.toml
+
+Whose each file an asset struct names is: `[[credit]]` tables, each with its `files` (a name that ends in `/` is a folder), its `maker`, `source`, `license` and the day it was `taken`, and a `name` for the credits players read. A file without one stops every build for players and its upload ([whose it is](../guides/assets.md#whose-it-is-and-what-it-costs)).
+
+## assets.lock
+
+`rivet assets` and `rivet publish` write it: each file's hash and its id on Roblox, and the triangles of each mesh. Every build reads it. Keep it in version control, and the `.glb.rbxm` beside each model with it.
 
 ## products.lock
 

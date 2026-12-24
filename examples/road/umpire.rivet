@@ -192,7 +192,7 @@ fn free_from(post: Post) -> number {
 
         if arena.at.things().find(|mover| {
             let car = car_of(mover.near) ?? return false
-            car.number != post.number and (car.at.Position - at).Magnitude < APART
+            car.number != post.number and (car.motion.at.Position - at).Magnitude < APART
         }) == nil {
             return x
         }

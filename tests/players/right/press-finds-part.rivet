@@ -1,0 +1,30 @@
+-- A key a test presses: what the player's own code finds and sends for it reaches the server as
+-- the server's own Part.
+let lamp = Part(Name: "Lamp", Anchored: true, Parent: workspace)
+var lit = false
+
+client input struct Keys {
+    @keys(.F, .ButtonX, touch: nil)
+    light: bool
+}
+
+@limit(per_second: 10)
+server remote fn light(_: Player, part: Part) {
+    lit = part == lamp
+}
+
+client {
+    on Keys.light.Pressed {
+        if let part = workspace.FindFirstChild("Lamp") as? Part {
+            light(part)
+        }
+    }
+}
+
+test("F lights the lamp a player finds") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    press(ana, .F)
+    await task.wait(1)
+    expect(lit)
+}

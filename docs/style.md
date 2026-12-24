@@ -1808,6 +1808,39 @@ let coin = ImageLabel(Image: "rbxassetid://86471768414552", Parent: hud)
 
 A sound or an image the game has as a file is named by that file, `@file("sounds/ding.ogg")`, and `rivet assets` uploads it; nobody uploads it by hand and copies its number.
 
+A model is a field too, and its parts and points are read by the names its file gives them. The muzzle is an empty in Blender, not a `Vector3` typed into the code, and when the magazine clicks is a moment of the animation, not a number copied from it.
+
+```rivet,piece
+asset struct Armory {
+    @file("art/carbine.glb")
+    gun: Model
+
+    @file("art/carbine.glb")
+    reload: Animation
+}
+
+fn muzzle_of(gun: Armory.gun) -> Vector3 {
+    gun.Body.Muzzle.WorldPosition
+}
+
+fn is_mag_out(since: number) -> bool {
+    since >= Armory.reload.moments.mag_out
+}
+```
+
+```rivet,avoid
+let MUZZLE = Vector3(0, 0.5, -3.5)
+let MAG_OUT = 0.33
+
+fn muzzle_of(gun: Carbine) -> Vector3 {
+    gun.Body.CFrame * MUZZLE
+}
+
+fn is_mag_out(since: number) -> bool {
+    since >= MAG_OUT
+}
+```
+
 A character's own walk, run and idle are an `asset struct` that says it is `Moves`, given with `Heavy.animate(body) until log`, not a fork of Roblox's `Animate` script or its values changed by hand.
 
 ```rivet
@@ -1846,6 +1879,26 @@ client fn parried(at: Vector3) {
 
     after(0.6) {
         flash.Destroy()
+    }
+}
+```
+
+## The camera
+
+A camera of the game's own is `rivet.camera`: each view a function that says the `View` it wants now or `nil`, and one list that ranks them. Never set `camera.CFrame` in several places, and never by `if`s in one long function: that cuts, and ends in walls.
+
+```rivet
+use rivet.camera.{View, Views}
+
+client fn above_the_field(_: number) -> View? {
+    View(from: Vector3(0, 60, 40), way: CFrame.Angles(-1, 0, 0), through: true)
+}
+
+client let views = Views(rules: [("field", above_the_field)])
+
+client {
+    on RunService.PreRender |dt| {
+        views.draw(dt)
     }
 }
 ```

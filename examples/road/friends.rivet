@@ -62,18 +62,18 @@ test("programs take the seats that are left, and make room for players") {
 
     -- Where she points, the program drives.
     let (_, car) = numbered(number)!
-    let from = car.at.X
+    let from = car.motion.at.X
     try_point(ana, Vector3(from + 40, 0, 0))
     await task.wait(12)
     let (_, car) = numbered(number)!
-    print("from {from} to {car.at.X}")
-    expect(math.abs(car.at.X - from - 40) < 8)
+    print("from {from} to {car.motion.at.X}")
+    expect(math.abs(car.motion.at.X - from - 40) < 8)
 
     -- With nobody to drive, it stands.
     try_door(ana)
     await task.wait(5)
     let (_, car) = numbered(number)!
-    expect(car.speed.Magnitude < 0.1)
+    expect(car.motion.speed.Magnitude < 0.1)
 }
 
 test("the car stops for the driver who gets out at speed, and waits until the crew drives on") {
@@ -85,22 +85,22 @@ test("the car stops for the driver who gets out at speed, and waits until the cr
     drive_on(ana)
     await task.wait(6)
     let (_, car) = numbered(number)!
-    print("{car.speed.Magnitude * 3.6} km/h when she gets out")
-    expect(car.speed.Magnitude > 6)
+    print("{car.motion.speed.Magnitude * 3.6} km/h when she gets out")
+    expect(car.motion.speed.Magnitude > 6)
     try_door(ana)
     await task.wait(5)
     let (_, car) = numbered(number)!
-    let far = (car.at.Position - man_led_by(ana)!.body.at).Magnitude
+    let far = (car.motion.at.Position - man_led_by(ana)!.body.at).Magnitude
     print("it stands {far} m from her")
-    expect(car.speed.Magnitude < 0.1 and far < 20)
+    expect(car.motion.speed.Magnitude < 0.1 and far < 20)
 
     -- What was ordered before she got out doesn't count.
     await task.wait(5)
     let (_, car) = numbered(number)!
-    expect(car.speed.Magnitude < 0.1)
-    let from = car.at.X
+    expect(car.motion.speed.Magnitude < 0.1)
+    let from = car.motion.at.X
     try_point(ben, Vector3(from + 40, 0, 0))
     await task.wait(12)
     let (_, car) = numbered(number)!
-    expect(math.abs(car.at.X - from - 40) < 8)
+    expect(math.abs(car.motion.at.X - from - 40) < 8)
 }

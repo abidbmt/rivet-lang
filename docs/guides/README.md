@@ -18,7 +18,7 @@ Each guide takes one job a Roblox game does, and shows the Rivet for it, start t
 | [Screens](screens.md) | a screen that shows the game's state and keeps up with it | `Instance.new` chains, React or Fusion |
 | [Text for players](text.md) | names, prices, counts and places, in rich text that can't break | `gsub` of `<` and `&`, `addCommas`, `if n == 1 then` for plurals |
 | [Input](input.md) | controls for keyboard, gamepad and touch, written once | `UserInputService` per device, ContextActionService |
-| [Animations and sounds](assets.md) | named once by id, played by name | `"rbxassetid://..."` strings, LoadAnimation by hand |
+| [Models, animations and sounds](assets.md) | named once by file or id, used by name | `"rbxassetid://..."` strings, LoadAnimation by hand |
 | [Sounds from a place](sounds.md) | a shot, a step or an engine a player can point at with eyes shut, and which of forty sounds play | a `Sound` cloned into a part, `RollOffMode`, a pool and a delay by hand |
 | [Tags and attributes](tags.md) | things placed in Studio, with fields of their own | CollectionService, attributes by string |
 | [Areas and hits](areas.md) | lava, a hill to hold, a ray or a swing that hits a player | `Touched` and `GetPlayerFromCharacter`, ZonePlus, `RaycastParams` by hand |
@@ -26,6 +26,7 @@ Each guide takes one job a Roblox game does, and shows the Rivet for it, start t
 | [Lifetimes and cleanup](lifetimes.md) | handlers, timers and parts that end with a round | Maid, Janitor, Trove |
 | [A number with several causes](causes.md) | harm, speed or health made of things worn, wounds and mud: the fight, the tooltip and the reason somebody fell from one place | `WalkSpeed *= 1.1` and later `/= 1.1`, and a tooltip with a sum of its own |
 | [Many things at once](entities.md) | thousands of bullets, motes or enemies | one table per field by hand, pools |
+| [A camera](camera.md) | behind the shoulder, through a sight, in a car, from above: ranked rules, no cut between them, and never in a wall | one long `RenderStepped` function of `if`s, or the PlayerModule forked |
 | [A crowd that finds its way](crowds.md) | a hundred enemies who come through two doors, round walls, and don't stand in each other | a `Path` of PathfindingService for each enemy, computed again as players move, and bodies that jam |
 | [What a hill hides](seeing.md) | each player told only of what they can see, over a large ground | a ray for each pair of players, or every position sent to everyone |
 | [Hour, light and weather](sky.md) | dusk, fog and rain that every screen shows at the same moment, and that the rules know when they say who sees whom | a loop that sets `ClockTime`, fog on the client, and guards who see through it |

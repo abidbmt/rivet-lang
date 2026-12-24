@@ -22,7 +22,7 @@ pub struct Driver {
 
     -- Whether he is there. From then on the other end is his goal.
     fn arrives(self, car: Car, near: number) -> bool {
-        let there = math.abs(self.goal() - car.at.X) < near
+        let there = math.abs(self.goal() - car.motion.at.X) < near
         self.returns = self.returns != there
         there
     }
@@ -30,17 +30,23 @@ pub struct Driver {
 
 -- `to` is where they are going, as metres east. With `backs` they go there backwards when it is behind them.
 pub fn pilot(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands, to: number, fastest: number = 22, backs: bool = false, others: [Car] = []) {
-    let at = car.at.Position
-    let speed = car.speed.Magnitude
+    let at = car.motion.at.Position
+    let speed = car.motion.speed.Magnitude
     let way = math.sign(to - at.X)
     let ahead = at.X + way * (5 + speed * 0.7) * ground.slant_at(at.X)
-    let there: Vector3 = car.at.PointToObjectSpace(ground.on_road(ahead) + Vector3(0, 1, past(ground, car, others, way)))
+    let there: Vector3 = car.motion.at.PointToObjectSpace(ground.on_road(ahead) + Vector3(0, 1, past(ground, car, others, way)))
 
     -- The bend that takes the car through that place, and the wheel that bends so.
     let bend = 2 * there.X / math.max(there.X * there.X + there.Z * there.Z, 1)
     let turns = there.Z > 0 and not backs
-    let base = math.abs(vehicle.chassis.wheels[1].at.Z) * 2
-    let most = math.min(math.rad(vehicle.chassis.turns), math.atan(base * 7.5 / math.max(speed * speed, 1)))
+    let base = math.abs(vehicle.chassis.axles[1].at.Z) * 2
+
+    let turns_to = match vehicle.chassis.turning {
+        Wheels(most, _) => math.rad(most)
+        Tracks(_) => 1
+    }
+
+    let most = math.min(turns_to, math.atan(base * 7.5 / math.max(speed * speed, 1)))
     hands.steer = math.clamp(math.atan(bend * base) / most, -1, 1)
 
     -- What is right behind him needs no bend, but he has to turn round.
@@ -58,7 +64,7 @@ pub fn pilot(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands, to: numbe
         safe = math.min(safe, math.sqrt(slow * slow + 2 * 1.8 * math.max(far - 3, 0)))
     }
 
-    let behind = backs and (to - at.X) * car.at.LookVector.X < 0
+    let behind = backs and (to - at.X) * car.motion.at.LookVector.X < 0
     hands.gas = math.clamp((safe - speed) * 0.7, -1, 1) * if behind { -1 } else { 1 }
     hands.brake = false
 }
@@ -69,8 +75,8 @@ fn past(ground: Valley, car: Car, others: [Car], way: number) -> number {
     var aside = 0.0
 
     for other in others {
-        let at = other.at.Position
-        let ahead = (at.X - car.at.X) * way
+        let at = other.motion.at.Position
+        let ahead = (at.X - car.motion.at.X) * way
         let off = at.Z - ground.on_road(at.X).Z
 
         if ahead < 0 or ahead > nearest or math.abs(off) > 5 {
@@ -78,7 +84,7 @@ fn past(ground: Valley, car: Car, others: [Car], way: number) -> number {
         }
 
         nearest = ahead
-        let right = other.speed.X * way < -1 or off * way < 0.5
+        let right = other.motion.speed.X * way < -1 or off * way < 0.5
         aside = if right { math.max(off * way + 3.5, 1.8) * way } else { (off * way - 3.5) * way }
         aside = math.clamp(aside, -5, 5)
     }
@@ -90,7 +96,7 @@ fn past(ground: Valley, car: Car, others: [Car], way: number) -> number {
 pub fn drive_to(driver: Driver, car: Car, hands: Hands, to: number, fastest: number, backs: bool = false) {
     pilot(ground, car.model.table(), car, hands, to, fastest: fastest, backs: backs, others: others(car.number))
 
-    if math.abs(hands.gas) < 0.2 or car.speed.Magnitude > 0.4 or car.able.drive == 0 or not car.able.steers {
+    if math.abs(hands.gas) < 0.2 or car.motion.speed.Magnitude > 0.4 or car.able.drive == 0 or not car.able.steers {
         driver.stuck = 0
     } else {
         driver.stuck += 1

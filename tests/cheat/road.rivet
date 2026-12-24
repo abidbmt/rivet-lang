@@ -44,7 +44,7 @@ client fn lay(number: int, behind: bool) {
         let (found, _, man) = mine() ?? return
         let other = aboard(screen.at.thing(number) ?? return) ?? return
         let vehicle = other.vehicle
-        past.push(Then(at: (other.at.Rotation + other.at.Position / METRE) * (vehicle.hull_at - vehicle.chassis.middle), speed: other.car.speed))
+        past.push(Then(at: (other.at.Rotation + other.at.Position / METRE) * (vehicle.chassis.hull_at - vehicle.chassis.middle), speed: other.car.motion.speed))
 
         if past.len() <= HELD_BACK {
             return
@@ -61,7 +61,7 @@ client fn lay(number: int, behind: bool) {
         let car = found.at.Rotation + found.at.Position / METRE
         let (from, points) = muzzle(found.vehicle, car, man.body.yaw, man.body.pitch)
         let (_, takes) = laid(SOLID, (there.at - from).Magnitude)
-        let way = there.at + (there.speed - found.car.speed) * takes - from
+        let way = there.at + (there.speed - found.car.motion.speed) * takes - from
         let (rise, _) = laid(SOLID, way.Magnitude)
         let wants = CFrame.Angles(0, math.atan2(-way.X, -way.Z), 0) * CFrame.Angles(math.asin(way.Unit.Y) + rise, 0, 0) * Vector3(0, 0, -1)
         let inside: Vector3 = car.VectorToObjectSpace(wants)
@@ -106,8 +106,7 @@ fn mover_of(player: Player) -> Mover {
 
 fn put(number: int, x: number, z: number, yaw: number) {
     let (mover, car) = numbered(number)!
-    let there = placed(ground, car.model.table(), x, z, yaw)
-    there.model = car.model
+    let there = placed(ground, car.model, x, z, yaw)
     there.number = car.number
     there.side = car.side
     mover.near.what = .Car(there)
@@ -193,7 +192,7 @@ fn gunnery(ben: Player, who: Who, far: number) -> number {
     arena.before = |tick| {
         old(tick)
         let (mover, car) = numbered(target)!
-        let x = car.at.Position.X
+        let x = car.motion.at.Position.X
 
         if x < FROM {
             way[1] = 1
@@ -210,7 +209,7 @@ fn gunnery(ben: Player, who: Who, far: number) -> number {
         for one in hits {
             if one.number == target and one.from == number {
                 score.hits += 1
-                let there: Vector3 = car.at.PointToObjectSpace(one.at)
+                let there: Vector3 = car.motion.at.PointToObjectSpace(one.at)
                 score.behind = math.max(score.behind, there.Z)
                 mend(target)
             }
@@ -237,7 +236,7 @@ fn gunnery(ben: Player, who: Who, far: number) -> number {
 
     await task.wait(60)
     print("+ {who} at {far} m: seconds 60, shots {score.shots}, hits {score.hits}")
-    print("{who}: the farthest hit was {math.round(score.behind * 10) / 10} m behind the middle of the car, which is {HERON.hull.Z} m long")
+    print("{who}: the farthest hit was {math.round(score.behind * 10) / 10} m behind the middle of the car, which is {HERON.chassis.hull.Z} m long")
     score.behind
 }
 
@@ -374,7 +373,7 @@ test("asks: the gunner is shown the end of the world") {
 
         let (_, car) = numbered(seat.car)!
 
-        if not (car.at.Position.Magnitude < 1e6) {
+        if not (car.motion.at.Position.Magnitude < 1e6) {
             odd += 1
         }
     }
@@ -428,7 +427,7 @@ test("told: what a player's machine knows of enemies behind a hill or a wall") {
             of_them += 1
             let up = Vector3(0, 1.5, 0)
 
-            if meets(ground, car.at.Position + up, other.at.Position + up, fine: 4) != nil and meets(ground, car.at.Position + up, other.at.Position, fine: 4) != nil {
+            if meets(ground, car.motion.at.Position + up, other.motion.at.Position + up, fine: 4) != nil and meets(ground, car.motion.at.Position + up, other.motion.at.Position, fine: 4) != nil {
                 hidden += 1
             }
         }

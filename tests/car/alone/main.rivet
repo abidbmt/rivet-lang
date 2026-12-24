@@ -209,10 +209,9 @@ test("a car into another: both go on, by their weights") {
             var fastest = 0.0
             let rest = math.max(at(mine).Y, at(its).Y)
 
-            for _ in 1..RATE * 4 {
-                let (a, b) = (seen_as(one, mine), seen_as(other, its))
-                drive(mine, one, Pedals(), land, others: [b])
-                drive(its, other, Pedals(), land, others: [a])
+            for tick in 1..RATE * 4 {
+                drive(mine, one, Pedals(), land, [seen_as(other, its, tick)], tick)
+                drive(its, other, Pedals(), land, [seen_as(one, mine, tick)], tick)
                 highest = math.max(highest, math.max(at(mine).Y, at(its).Y) - rest)
                 fastest = math.max(fastest, kmh(its))
             }
@@ -239,4 +238,34 @@ test("a wheel shot off, half an engine, no hand on the wheel") {
     whole.steers = false
     go(HERON, whole, land, Pedals(gas: 1), 5)
     expect(kmh(whole) < fast - 5)
+}
+
+-- What is sent of a car leaves out how its tyres are bent.
+fn told_of(car: CarMotion) -> CarMotion {
+    let told = car.copy()
+    told.bent = []
+    told
+}
+
+test("a car that a screen has just heard of leans as the server's does") {
+    for one in garage() {
+        for (pedals, kind) in [(Pedals(), "stands"), (Pedals(gas: 0.3), "drives"), (Pedals(gas: 0.3, steer: 0.3), "turns")] {
+            let track = field(degrees: 5)
+            let car = standing(one.chassis, track.land(), yaw: 90, degrees: 5)
+            go(one.chassis, car, track.land(), pedals, 4)
+            let seen = told_of(car)
+            var worst = 0.0
+
+            for _ in 1..15 {
+                go(one.chassis, car, track.land(), pedals, 1 / RATE)
+                go(one.chassis, seen, track.land(), pedals, 1 / RATE)
+                worst = math.max(worst, math.deg(math.acos(math.min(car.at.RightVector.Dot(seen.at.RightVector), 1))))
+            }
+
+            print("{one.name} {kind}: {tidy(worst, 3)} degrees")
+
+            -- Tracks that turn are dragged sideways, front and back against each other: that takes a few steps to come.
+            expect(worst < if one.name == "tank" and kind == "turns" { 0.5 } else { 0.1 })
+        }
+    }
 }
