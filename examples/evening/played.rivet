@@ -1,9 +1,11 @@
+use care.{hurt}
 use evening.{Mine, choose, draw_mark, evening, heard_it, order, plan, tell_officer, who_is}
 use north.{at_peace}
 use numbers.{METRE, numbers}
 use orders.{send}
 use over.{how_it_ended}
 use valley.{Place}
+use voice.{speak}
 
 -- The evening played by a script, for its tests.
 
@@ -115,4 +117,27 @@ test("an evening ends when the valley is ours, the camp is lost, or it is late")
 
     numbers.evening.lasts = 0
     expect(how_it_ended(evening) != nil)
+}
+
+test("a radio is heard by whoever has one, and by nobody else") {
+    at_peace(evening, plan)
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    let cy = await join("Cy")
+    await task.wait(1)
+    choose(ana, .Officer)
+    choose(bo, .Leader)
+    await task.wait(1.2)
+    speak(bo, true)
+    speak(cy, true)
+    let heard = Mine.of(ana)!.on_air
+    expect(heard.len() == 1 and heard[1] == bo.UserId)
+    expect(Mine.of(cy)!.on_air.len() == 0 and Mine.of(bo)!.on_air.len() == 0)
+
+    -- Whoever can't get up works no radio.
+    let boris = who_is(bo)!
+    hurt(evening, boris, "a shot", false)
+    hurt(evening, boris, "a shot", false)
+    await task.wait(1)
+    expect(Mine.of(ana)!.on_air.len() == 0)
 }
