@@ -7,7 +7,7 @@ use things.{Car, Hands}
 pub fn roll(ground: Valley, car: Car, hands: Hands, others: [CarOther] = [], tick: int = 0) {
     car.motion.pull = car.able.drive
     car.motion.steers = car.able.steers
-    drive(car.motion, car.model.table().chassis, Pedals(gas: hands.gas, steer: hands.steer, brake: hands.brake), ground, others: others, tick: tick)
+    drive(car.motion, car.model.table().chassis, Pedals(gas: hands.gas, steer: hands.steer, brake: hands.brake, gear: hands.gear), ground, others: others, tick: tick)
 }
 
 pub fn met(car: Car, tick: int) -> CarOther {

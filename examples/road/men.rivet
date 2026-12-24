@@ -1,5 +1,5 @@
 use rivet.spring.{eased}
-use crewman.{Does, Joints, pose}
+use crewman.{AtWheel, Does, Joints, pose}
 use numbers.{METRE}
 use things.{Side}
 
@@ -20,6 +20,12 @@ pub struct Seen {
     high: number
     speed: Vector3 = Vector3.zero    -- metres a second, in the world
     look: Vector2 = Vector2.zero
+    aboard: bool = false
+
+    -- For who drives: the wheel, how far it is turned, and whether it is he himself who looks.
+    wheel: AtWheel? = nil
+    turn: number = 0
+    looks_out: bool = false
 }
 
 pub struct Figure {
@@ -39,6 +45,12 @@ pub struct Figure {
     now: Joints = []
     was: Joints = []
     mixed: number = 1
+
+    -- Where he was drawn last, and his leap: from where, and how far it is, 0 to 1.
+    aboard: bool = false
+    stood: CFrame = CFrame.identity
+    leaps_from: CFrame = CFrame.identity
+    leaps: number = 1
 }
 
 client let NAMES = ["Hips", "Belly", "Chest", "Neck", "Head", "LCollar", "LArm", "LFore", "LHand", "RCollar", "RArm", "RFore", "RHand", "LThigh", "LShin", "LFoot", "LToe", "RThigh", "RShin", "RFoot", "RToe", "Gun", "Magazine"]
@@ -46,6 +58,9 @@ client let NAMES = ["Hips", "Belly", "Chest", "Neck", "Head", "LCollar", "LArm",
 -- Metres from the eye at which the next plainer body is enough, at a view of 70 degrees.
 client let ENOUGH = [18, 45, 110]
 let MIX = 0.35           -- seconds from one thing he does to the next
+let LEAPS = 0.7          -- seconds from a hatch to the ground
+let HOPS = 0.7           -- metres, over the way between them
+let NEAR_BY = 7          -- metres: from farther he didn't leap, he was put there
 let STILL = 60           -- metres from which his breath and his steps on the spot aren't seen
 let GONE = 900           -- and from which he isn't
 
@@ -90,6 +105,28 @@ pub client fn hide(man: Figure) {
     }
 }
 
+-- Into a vehicle, or out of it: over in a short leap, instead of here in one frame and there in the next.
+client fn leapt(man: Figure, seen: Seen, dt: number) -> CFrame {
+    let goes = man.aboard != seen.aboard and man.now.len() > 0
+
+    if goes and (man.stood.Position - seen.at.Position).Magnitude < NEAR_BY * METRE {
+        man.leaps_from = man.stood
+        man.leaps = 0
+    }
+
+    man.aboard = seen.aboard
+    man.leaps = math.min(man.leaps + dt / LEAPS, 1)
+
+    if man.leaps < 1 {
+        let share = eased(man.leaps)
+        man.stood = man.leaps_from.Lerp(seen.at, share) + Vector3(0, math.sin(math.pi * man.leaps) * HOPS * METRE, 0)
+    } else {
+        man.stood = seen.at
+    }
+
+    man.stood
+}
+
 pub client fn stand(man: Figure, seen: Seen, dt: number) {
     let camera = workspace.CurrentCamera ?? return
 
@@ -116,7 +153,7 @@ pub client fn stand(man: Figure, seen: Seen, dt: number) {
         man.model.Parent = workspace
     }
 
-    man.root.CFrame = seen.at
+    man.root.CFrame = leapt(man, seen, dt)
     let fast = Vector3(seen.speed.X, 0, seen.speed.Z).Magnitude
     let changes = seen.does != man.does
 
@@ -131,7 +168,18 @@ pub client fn stand(man: Figure, seen: Seen, dt: number) {
     man.gone += fast * dt
     man.mixed = math.min(man.mixed + dt / MIX, 1)
     let way = if fast > 0.1 { seen.at.VectorToObjectSpace(Vector3(seen.speed.X, 0, seen.speed.Z)).Unit } else { Vector3(0, 0, -1) }
-    let goal = pose(seen.does, seen.high, gone: man.gone, fast: fast, way: way, look: seen.look, breath: math.sin(os.clock() * 1.6 + man.gone))
+    let goal = pose(seen.does, seen.high, gone: man.gone, fast: fast, way: way, look: seen.look, breath: math.sin(os.clock() * 1.6 + man.gone), wheel: seen.wheel, turn: seen.turn)
+
+    -- His own head would be before his eyes: it is in his chest.
+    if seen.looks_out {
+        goal[5] = goal[4] * CFrame(0, -1.1, 0.25)
+
+        -- His eyes are before his collar.
+        if seen.does != .Drives {
+            man.root.CFrame *= CFrame(0, 0, 0.5)
+        }
+    }
+
     let share = eased(man.mixed)
 
     man.now = goal

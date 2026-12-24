@@ -68,15 +68,15 @@ def clamps(part, at, turn, places):
 def hull(plates, skin):
     drivers = plates["driver's plate"]
 
-    # The driver's flap: a heavy lid in a frame, a slit in it, and what holds it.
+    # The driver's flap: a heavy lid in a frame, a slit in it, and what holds it. A part of its own: the driver looks out there.
     at = frame(drivers.on(0, 0.06), drivers.normal)
-    add("Hull", "paint", box((0.44, 0.30, 0.012), (0, 0, 0.004)), at, bevel=0.004)
-    add("Hull", "paint", box((0.36, 0.215, 0.03), (0, 0, 0.018)), at, bevel=0.007, steps=2)
-    add("Hull", "black", box((0.17, 0.018, 0.004), (0, 0.035, 0.0335)), at)
-    add("Hull", "paint", box((0.23, 0.02, 0.018), (0, 0.062, 0.036)), at, bevel=0.004)
+    add("Flap", "paint", box((0.44, 0.30, 0.012), (0, 0, 0.004)), at, bevel=0.004)
+    add("Flap", "paint", box((0.36, 0.215, 0.03), (0, 0, 0.018)), at, bevel=0.007, steps=2)
+    add("Flap", "black", box((0.17, 0.018, 0.004), (0, 0.035, 0.0335)), at)
+    add("Flap", "paint", box((0.23, 0.02, 0.018), (0, 0.062, 0.036)), at, bevel=0.004)
     for x in (-0.12, 0.12):
-        add("Hull", "paint", pipe([(x - 0.045, 0.118, 0.026), (x + 0.045, 0.118, 0.026)], 0.014, 8), at)
-    bolts("Hull", [at @ V((x, y, 0.009)) for x in (-0.2, 0.2) for y in (-0.12, 0, 0.12)], drivers.normal, 0.011)
+        add("Flap", "paint", pipe([(x - 0.045, 0.118, 0.026), (x + 0.045, 0.118, 0.026)], 0.014, 8), at)
+    bolts("Flap", [at @ V((x, y, 0.009)) for x in (-0.2, 0.2) for y in (-0.12, 0, 0.12)], drivers.normal, 0.011)
 
     # The nose: a row of bolts, towing eyes, a bin on its shelf, two hooks.
     nose, under, deck = plates["nose"], plates["nose underside"], plates["nose deck"]
@@ -318,7 +318,7 @@ def main():
     gun()
     wheel()
     made = joined()
-    save(made, ["Hull", "Turret", "Gun", "Wheel"], [armour_points], said, "heron", HUB)
+    save(made, ["Hull", "Flap", "Turret", "Gun", "Wheel"], [armour_points], said, "heron", HUB)
 
 
 if __name__ == "__main__":

@@ -1,20 +1,32 @@
-use map.{ACROSS}
+use map.{ACROSS, FIELD}
 use sides.{Side, Both}
-use units.{Unit}
-use factory.{Works}
+use squads.{Squad, walks, spot, in_line}
 use plant.{Plant}
-use sight.{sees}
-use fight.{hurt}
-use crowd.{STEP}
+use sight.{lit_for}
+use places.{is_supplied, holder}
+use fight.{fall, hurt, pin, in_cover}
 
--- The big guns, fed by the belts. One fires when it has a shell and its side sees somebody in range, and the
--- shell lands where they will be by then.
+-- The field guns. One fires only where it is told to, while somebody of its side sees that place. Its first
+-- shells fall wide and warn whoever stands there, and each lands nearer than the one before. It has few of them,
+-- and gets more where the stores are.
 
-let RANGE = 320             -- studs
+pub let RANGE = 420         -- studs: less than half of the map
+pub let NEAREST = 100
 let RELOAD = 30             -- steps
-let FLIES = 13              -- studs a step
-let REACH = 11              -- studs round where it lands
-let DAMAGE = 70             -- in the middle of it, and a third of that at its rim
+let FLIES = 16              -- studs a step
+let REACH = 26              -- studs round where a shell lands
+let KILLS = 0.8             -- how likely it kills a man right there, down to nothing at its reach,
+let IN_COVER = 0.45         -- and of that, one who has dug in or is in a wood
+let ON_WHEELS = 160         -- what it takes from a car or a gun right there
+let FRIGHT = 60             -- studs round it where heads go down,
+let FRIGHTENS = 0.3         -- by so much right there
+let WIDE = 55               -- studs that the first may miss by
+let NARROWS = 0.72          -- of that for each after it
+let TIGHT = 12
+let HEARD = 40              -- steps after a shot in which all see the gun
+let SET_UP = 20             -- steps that a gun stands until it can fire
+pub let FULL = 8            -- shells that a gun carries
+let LOADS = 12              -- steps for each that it gets
 
 pub struct Shell {
     side: Side
@@ -34,70 +46,89 @@ pub var plants = both_plants()
 pub let fired: [Shell] = []
 var flying: [Shell] = []
 
--- The step in which each gun can fire again.
-let ready: [Works: int] = [:]
+let dice = Random.new()
 
-fn nearest_foe(side: Side, at: Vector3) -> Unit? {
-    var best: Unit? = nil
-    var best_far: number = RANGE
-
-    for unit in Unit {
-        if unit.side != side {
-            let far = (unit.at - at).Magnitude
-
-            if far < best_far and sees(side, unit.at) {
-                best = unit
-                best_far = far
-            }
-        }
-    }
-
-    best
+-- Where one of its men stands.
+fn spot_of(squad: Squad, number: int) -> Vector3 {
+    let (ahead, right) = spot(squad.kind, squad.shape, number)
+    in_line(FIELD.ways, squad.at, squad.front, ahead, right)
 }
 
-fn aim(side: Side, plant: Plant, gun: Works, tick: int) {
-    if gun.held == 0 or tick < (ready[gun] ?? 0) {
+-- Whether a gun that stands at `from` reaches a place.
+pub fn in_reach(from: Vector3, at: Vector3) -> bool {
+    let far = (at - from).Magnitude
+    far <= RANGE and far >= NEAREST
+}
+
+fn aim(gun: Squad, at: Vector3, tick: int) {
+    let can = gun.shells > 0 and gun.stood > SET_UP and tick >= gun.ready
+
+    if not can or not in_reach(gun.at, at) or not lit_for(gun.side, at) {
         return
     }
 
-    let at = plant.at(gun)
-
-    if let foe = nearest_foe(side, at) {
-        shoot(side, plant, gun, foe, tick)
-    } else {
-        plant.factory.say(gun, .NoFoe)
-        ready[gun] = tick + 5
-    }
-}
-
-fn shoot(side: Side, plant: Plant, gun: Works, foe: Unit, tick: int) {
-    let at = plant.at(gun)
-    let steps = math.ceil((foe.at - at).Magnitude / FLIES)
-    let to = foe.at + foe.speed * (steps * STEP)
-    let shell = Shell(side: side, from: at, to: to, fired: tick, lands: tick + steps)
-    plant.factory.use_shell(gun)
-    plant.factory.say(gun, .Works)
-    ready[gun] = tick + RELOAD
+    let wide = math.max(WIDE * math.pow(NARROWS, gun.ranged), TIGHT)
+    let angle = dice.NextNumber() * math.pi * 2
+    let miss = wide * (0.4 + dice.NextNumber() * 0.6)
+    let to = at + Vector3(math.cos(angle), 0, math.sin(angle)) * miss
+    let steps = math.ceil((to - gun.at).Magnitude / FLIES)
+    let shell = Shell(side: gun.side, from: gun.at, to: to, fired: tick, lands: tick + steps)
+    gun.shells -= 1
+    gun.ranged += 1
+    gun.ready = tick + RELOAD
+    gun.seen_until = tick + HEARD
+    gun.front = (at - gun.at).Unit
     fired.push(shell)
     flying.push(shell)
 }
 
-fn land(shell: Shell) {
-    for unit in Unit {
-        let far = (unit.at - shell.to).Magnitude - unit.kit.radius
+fn land(shell: Shell, tick: int) {
+    for squad in Squad {
+        let middle = (squad.at - shell.to).Magnitude
 
-        if unit.side != shell.side and far < REACH {
-            hurt(unit, math.round(DAMAGE * (1 - math.max(far, 0) / REACH * 2 / 3)))
+        if squad.side == shell.side or middle > FRIGHT + 60 {
+            continue
+        }
+
+        pin(squad, math.max(1 - middle / FRIGHT, 0) * FRIGHTENS)
+
+        if squad.kind.on_wheels() {
+            hurt(squad, math.max(1 - middle / REACH, 0) * ON_WHEELS, tick)
+            continue
+        }
+
+        let kills = if in_cover(squad) { KILLS * IN_COVER } else { KILLS }
+
+        for number in squad.men.copy() {
+            let near = 1 - (spot_of(squad, number) - shell.to).Magnitude / REACH
+
+            if near > 0 and dice.NextNumber() < near * kills {
+                fall(squad, number, tick)
+                squad.fired_at = tick
+            }
         }
     }
 }
 
-pub fn run_plants(tick: int) {
+-- A gun by its stores gets a shell now and then, if the press made any, and so does one at the crossroads.
+fn load(gun: Squad, tick: int) {
+    if gun.shells >= FULL or walks(gun) or (tick + gun.id) % LOADS != 0 or not is_supplied(gun.side, gun.at) {
+        return
+    }
+
+    let plant = plants.of(gun.side)
+
+    if plant.factory.take_from(plant.the(.Store)) {
+        gun.shells += 1
+    }
+}
+
+pub fn run_guns(tick: int) {
     fired.clear()
 
     for shell in flying {
         if tick >= shell.lands {
-            land(shell)
+            land(shell, tick)
         }
     }
 
@@ -105,12 +136,25 @@ pub fn run_plants(tick: int) {
 
     for side in Side.cases {
         let plant = plants.of(side)
-        plant.factory.run(tick)
+        let siding = plant.the(.Siding)
+        let shut = holder(.OreField) != side
 
-        for works in plant.factory.works {
-            if works.kind == .Gun {
-                aim(side, plant, works, tick)
-            }
+        if siding.shut != shut {
+            plant.factory.shut_down(siding, shut)
+        }
+
+        plant.factory.run(tick)
+    }
+
+    for squad in Squad {
+        if squad.kind != .Gun {
+            continue
+        }
+
+        load(squad, tick)
+
+        if let Shell(at) = squad.task?.order {
+            aim(squad, at, tick)
         }
     }
 }
@@ -118,5 +162,4 @@ pub fn run_plants(tick: int) {
 pub fn new_plants() {
     plants = both_plants()
     flying.clear()
-    ready.clear()
 }

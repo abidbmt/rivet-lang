@@ -1,0 +1,87 @@
+use arena.{arena}
+use evening.{evening, lend_hand, plan, who_is}
+use north.{at_peace}
+use numbers.{METRE, numbers}
+use goal_seen.{goal_words}
+use twenty.{Part, now}
+use valley.{Place}
+use voice.{real_players}
+
+-- The twenty minutes of one squad, with a player who does nothing but get on.
+
+client remote fn gets_on() {
+    lend_hand(0)
+}
+
+-- What stands at the top of the player's screen.
+client remote fn goal_seen() -> string {
+    goal_words()
+}
+
+-- Puts the player on the truck and rides out.
+test fn ride_out(ana: Player) -> int {
+    let man = who_is(ana)!
+    arena.at.thing(man.id)!.near.body.at = evening.truck.tail(evening.clock)
+    await task.wait(0.5)
+    gets_on(ana)
+    await reach(.Takes, 140)
+}
+
+-- Waits for a part, at most so many seconds. Gives how long it took.
+test fn reach(part: Part, most: int) -> int {
+    var waited = 0
+
+    while now.part != part and waited < most {
+        await task.wait(1)
+        waited += 1
+    }
+
+    expect(now.part == part)
+    waited
+}
+
+test("the truck waits for the player, and leaves when they sit") {
+    real_players = false
+    let ana = await join("Ana")
+    await task.wait(30)
+    let man = who_is(ana)!
+    expect(now.part == .Boards and now.waits == 1)
+    expect(string.find(await goal_seen(ana), "Get on the truck") != nil)
+    expect(evening.of_squad(1).count(|man| man.seat != 0) == 6)
+
+    -- She is seven metres behind it, and has to go there.
+    let rode = await ride_out(ana)
+    print("{rode} seconds on the road, off {math.round((man.at - Place.Farm.at()).Magnitude / METRE)} metres before the farm's middle")
+    expect(rode > 40 and man.seat == 0)
+    expect(evening.of_squad(1).all(|man| man.seat == 0))
+    await task.wait(1)
+    expect(string.find(await goal_seen(ana), "Take the farm. Go with ") != nil)
+}
+
+test("the farm is taken and held, they come back for it twice, and then it all begins again") {
+    real_players = false
+    numbers.twenty.quiet = 5
+    numbers.twenty.ends = 10
+    let ana = await join("Ana")
+    await task.wait(12)
+    let _ = await ride_out(ana)
+
+    -- Theirs are no match for a test.
+    at_peace(evening, plan)
+    let took = await reach(.Quiet, 100)
+    print("the farm after {took} seconds")
+
+    for wave in 1..2 {
+        await task.wait(8)
+        expect(now.waves == wave and evening.bands.len() == 1)
+        at_peace(evening, plan)
+        await task.wait(2)
+        expect(now.part == .Quiet or wave == 2)
+    }
+
+    let _ = await reach(.Boards, 60)
+    await task.wait(2)
+    expect(now.waves == 0 and evening.of_squad(1).len() == 8)
+    expect(who_is(ana)!.seat == 0)
+    expect((who_is(ana)!.at - evening.truck.tail(evening.clock)).Magnitude < 15 * METRE)
+}

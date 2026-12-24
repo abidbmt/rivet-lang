@@ -3,6 +3,7 @@ use arena.{PUTS_BACK, me, screen}
 use crew.{angles, between, muzzle}
 use ground.{my_ground}
 use keys.{Keys}
+use lever.{let_go, lever}
 use numbers.{METRE}
 use pointing.{point_at}
 use rays.{meets}
@@ -68,8 +69,11 @@ client fn free_way(from: Vector3, to: Vector3) -> number {
 client fn turn_wheel(hands: Hands) {
     let drives = if let (_, place, _) = mine() { place.job == .Driver } else { false }
 
+    hands.gear = lever
+
     if not drives {
         wheel = 0
+        let_go()
         return
     }
 

@@ -1,0 +1,299 @@
+use rivet.ways.{Ways}
+use ground.{Ground, CELL}
+use sides.{Side}
+
+-- What a side fights with: squads of men, cars and guns. A squad is one thing, that is told what to do, walks and
+-- fires as one. Its men stand where its shape puts them, on the server and on every screen alike.
+
+-- The ground as each walks it: a car can't go into a wood.
+pub struct Field {
+    ways: Ways
+    wide: Ways
+    ground: Ground
+
+    fn of(ground: Ground) -> Field {
+        let across = ground.across
+
+        Field(
+            ground: ground,
+            ways: Ways.of(across, across, CELL, |x, z| ground.open(x, z)),
+            wide: Ways.of(across, across, CELL, |x, z| ground.open(x, z) and not ground.wood(x, z)),
+        )
+    }
+
+    fn ways_for(self, kind: Kind) -> Ways {
+        if kind.on_wheels() { self.wide } else { self.ways }
+    }
+
+    fn in_wood(self, at: Vector3) -> bool {
+        self.ground.wood(math.floor(at.X / CELL), math.floor(at.Z / CELL))
+    }
+}
+
+-- What a kind of squad is like. A new kind is a line in `Kind` and one of these.
+pub struct Kit {
+    men: int
+    health: int             -- of each
+    pace: number            -- studs a second
+    apart: number           -- studs from one man of a line to the next
+    room: number            -- studs from its middle, where no other squad walks
+    range: number           -- studs
+    power: number           -- what one man's fire takes from men in a second, seen in the open and near
+    on_cars: number         -- times that much from a car
+    pins: number = 1        -- how much more its fire keeps heads down than it kills
+    on_the_move: number = 0 -- the share of its fire while it walks
+}
+
+let RIFLES = Kit(men: 10, health: 100, pace: 17, apart: 11, room: 15, range: 125, power: 11, on_cars: 0.12, on_the_move: 0.25)
+let GUNNERS = Kit(men: 5, health: 100, pace: 14, apart: 13, room: 13, range: 170, power: 20, on_cars: 0.25, pins: 2.5)
+let CAR = Kit(men: 1, health: 900, pace: 34, apart: 0, room: 17, range: 135, power: 75, on_cars: 0.9, on_the_move: 0.8)
+let GUN = Kit(men: 1, health: 300, pace: 12, apart: 0, room: 16, range: 0, power: 0, on_cars: 0)
+
+-- In the order they stand from the front, when several kinds are sent to one place.
+pub enum Kind {
+    Rifles
+    Gunners
+    Car
+    Gun
+
+    fn kit(self) -> Kit {
+        match self {
+            Rifles => RIFLES
+            Gunners => GUNNERS
+            Car => CAR
+            Gun => GUN
+        }
+    }
+
+    fn on_wheels(self) -> bool {
+        match self {
+            Rifles | Gunners => false
+            Car | Gun => true
+        }
+    }
+
+    fn name(self) -> string {
+        match self {
+            Rifles => "Rifles"
+            Gunners => "Machine guns"
+            Car => "Armoured car"
+            Gun => "Field gun"
+        }
+    }
+}
+
+pub enum Shape {
+    Column                  -- two files behind each other, along the way it came
+    Line                    -- beside each other, their front to the foe
+}
+
+let FILES = 5               -- studs from the middle of a column to each file
+let RANKS = 9               -- studs from one pair to the next
+let STAGGER = 6             -- studs that every second man of a line stands behind the others
+
+-- Where man `number` of a squad stands: studs ahead of its middle, and studs to its right.
+pub fn spot(kind: Kind, shape: Shape, number: int) -> (number, number) {
+    let kit = kind.kit()
+
+    if kit.men == 1 {
+        return (0, 0)
+    }
+
+    let pair = (number + 1) // 2
+    let side = if number % 2 == 0 { 1 } else { -1 }
+
+    match shape {
+        Column => (-(pair - 1) * RANKS, side * FILES)
+        Line => (-(pair % 2) * STAGGER, side * (pair - 0.5) * kit.apart)
+    }
+}
+
+pub fn right_of(way: Vector3) -> Vector3 {
+    Vector3(-way.Z, 0, way.X)
+}
+
+let SECOND_RANK = 13        -- studs behind the others
+
+-- A spot of a line on the ground. Whose spot lies in a rock or behind it stands in a second rank, behind the men
+-- at the other end.
+pub fn in_line(ways: Ways, at: Vector3, front: Vector3, ahead: number, right: number) -> Vector3 {
+    let beside = right_of(front) * right
+    let first = at + front * ahead + beside
+
+    if ways.straight(at, first) {
+        return first
+    }
+
+    let second = at + front * (ahead - SECOND_RANK) - beside
+    if ways.straight(at, second) { second } else { ways.slide(at, at + front * ahead + beside * 0.2) }
+}
+
+-- How wide a squad's line is.
+pub fn width(kind: Kind) -> number {
+    let kit = kind.kit()
+    if kit.men == 1 { kit.room * 2 } else { kit.men * kit.apart }
+}
+
+-- What squads can be told to do.
+pub enum Order {
+    Fight(to: Vector3)      -- there, and stop to fight whoever they meet
+    Walk(to: Vector3)       -- straight there, whoever fires at them
+    Attack(prey: Squad)
+    Shell(at: Vector3)      -- the guns: fire at that place as long as somebody sees it
+    Hold                    -- stay here to the last man
+    Stop
+}
+
+pub struct Task {
+    order: Order
+    place: Vector3?         -- where this one goes
+    front: Vector3?         -- and where it faces there
+    pace: number = math.huge -- studs a second at most: cars sent along with men don't leave them behind
+}
+
+pub entity struct Squad {
+    id: int                 -- what a client knows it by
+    side: Side
+    kind: Kind
+    kit: Kit
+
+    -- Where its middle is, or the first pair of a column.
+    at: Vector3
+    was: Vector3
+    speed: Vector3 = Vector3(0, 0, 0)
+    front: Vector3          -- where it faces, a stud long
+    stands_to: Vector3?     -- and where it was told to face, once it stands
+    shape: Shape = .Line
+    going: bool = false     -- to its place
+    halts: bool = false     -- on the way, to fire
+    stuck: int = 0          -- looks since it last got anywhere
+    stood: int = 0          -- steps since it last walked
+
+    task: Task? = nil
+    later: [Task] = []
+
+    men: [int]              -- the numbers of those who stand
+    hurt: number = 0        -- what the next of them to fall has taken
+    foe: Squad? = nil       -- whom it fires at
+    pinned: number = 0      -- how much fire keeps their heads down, 0 to 1
+    fired_at: int = -1000   -- the last step in which somebody fired at it
+    breaks_until: int = 0   -- the step until which it runs home, and hears no order
+
+    -- A gun's.
+    shells: int = 0
+    ready: int = 0          -- the step from which it can fire again
+    ranged: int = 0         -- shells it sent to the place it fires at now: each lands nearer than the one before
+
+    lights: int = -1        -- the tile it lights the fog from
+    seen_until: int = 0     -- a gun that fired is seen by all until this step
+
+    -- What the clients know of how it walks, and since which step.
+    told_at: Vector3 = Vector3(0, 0, 0)
+    told_speed: Vector3 = Vector3(0, 0, 0)
+    told_front: Vector3 = Vector3(0, 0, 0)
+    told_state: int = -1
+    told: int = -1
+    known: int = 0          -- which sides were told of it (`Side.is_in`)
+}
+
+pub fn walks(squad: Squad) -> bool {
+    squad.going and not squad.halts
+}
+
+-- Whether it runs home, and hears no order.
+pub fn breaks(squad: Squad, tick: int) -> bool {
+    tick < squad.breaks_until
+}
+
+pub let everyone: [int: Squad] = [:]
+var last_id = 0
+
+pub fn add_squad(side: Side, kind: Kind, at: Vector3, shells: int = 0) -> Squad {
+    last_id += 1
+    let kit = kind.kit()
+
+    let squad = Squad.add(
+        id: last_id,
+        side: side,
+        kind: kind,
+        kit: kit,
+        men: range(kit.men),
+        at: at,
+        was: at,
+        front: Vector3(side.ahead(), 0, 0),
+        stands_to: Vector3(side.ahead(), 0, 0),
+        shells: shells,
+    )
+
+    everyone[last_id] = squad
+    squad
+}
+
+fn range(count: int) -> [int] {
+    let numbers: [int] = []
+
+    for number in 1..count {
+        numbers.push(number)
+    }
+
+    numbers
+}
+
+pub fn squads_of(side: Side) -> [Squad] {
+    let squads: [Squad] = []
+
+    for squad in Squad {
+        if squad.side == side {
+            squads.push(squad)
+        }
+    }
+
+    squads
+}
+
+pub fn men_of(side: Side) -> int {
+    var men = 0
+
+    for squad in Squad {
+        if squad.side == side {
+            men += squad.men.len()
+        }
+    }
+
+    men
+}
+
+-- Those who haven't fallen.
+pub fn living(squads: [Squad]) -> [Squad] {
+    squads.filter(|squad| Squad.has(squad))
+}
+
+pub fn remove_squad(squad: Squad) {
+    everyone.remove(squad.id)
+    Squad.remove(squad)
+}
+
+pub fn remove_everyone() {
+    for squad in Squad {
+        Squad.remove(squad)
+    }
+
+    everyone.clear()
+    last_id = 0
+}
+
+test("no two men of a squad stand nearer than three metres, in either shape") {
+    for kind in Kind.cases {
+        for shape in Shape.cases {
+            let men = range(kind.kit().men)
+
+            for one in men {
+                for other in men {
+                    let (x, z) = spot(kind, shape, one)
+                    let (other_x, other_z) = spot(kind, shape, other)
+                    expect(one == other or Vector3(x - other_x, 0, z - other_z).Magnitude >= 9)
+                }
+            }
+        }
+    }
+}
