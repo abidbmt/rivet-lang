@@ -82,7 +82,6 @@ MISTAKES = [
     ('how early hands come is learnt slowly','if math.abs(now - early) > MOST_SLOWLY { now } else {','if false { now } else {'),
     ('what every screen begins to run is as it was shown','            thing.near = self.rules.near_walks.copy(track.near)\n            self.rules.near_walks.wind(thing.near, self.mine, tick)\n        }\n','        }\n'),
     ('what every screen ran looks changed','                        track.showing = known.near\n',''),
-    ('a guess stays when a car is none','        if track.runs_on and not self.rules.is_vehicle(thing) {\n            track.shows = -1\n        }\n\n',''),
     ('a press that comes late is lost','            } else if i == 1 {\n','            } else if false {\n'),
     ('one known much later is waited for',' and thing.track.tick < tick + 5 {',' {'),
     ('one known later never joins','                if thing.track.tick == self.at.tick {','                if false {'),

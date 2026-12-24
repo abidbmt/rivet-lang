@@ -3077,11 +3077,6 @@ pub struct Screen[N, O, K, H, E] {
         thing.near = track.near
         track.more = moves.more
 
-        -- It was shown as guessed, further on than what is told of it.
-        if track.runs_on and not self.rules.is_vehicle(thing) {
-            track.shows = -1
-        }
-
         track.runs_on = self.rules.is_vehicle(thing)
         track.moves = true
 

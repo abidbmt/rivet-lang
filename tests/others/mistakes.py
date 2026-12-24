@@ -70,7 +70,7 @@ MISTAKES = [
     ('act', 'the oldest of her things first', 'if a.led == b.led { a.id < b.id } else { a.led < b.led }', 'a.id < b.id'),
     ('act', 'a truck from afar heard of late', '        if let viewer = self.viewer_of(player) {\n            viewer.fresh = true', '        if let viewer = self.viewer_of(player) {\n            viewer.fresh = viewer.fresh'),
     ('motion', 'a new driver slid as fast as any', 'let SLOW_TURN = 4', 'let SLOW_TURN = 1'),
-    ('act', 'her own numbers stand between two steps', 'now.own_part = at_moment(walks, blends.blend(own, run?.ghost?.own_part ?? own, self.left), tick, self.left)', 'now.own_part = own'),
+    ('act', 'her own numbers stand between two steps', 'now.own_part = at_moment(walks, blends.blend(own, run.ghost.own_part ?? own, self.left), tick, self.left)', 'now.own_part = own'),
     ('act', 'her own numbers at once after a press', 'now.own_part = at_moment(walks, blends.blend(own, before, -self.left), tick, self.left)', 'now.own_part = own'),
     ('motion', 'put in a silence', 'if way > FAR + 3 * speed', 'if false and way > FAR + 3 * speed'),
     ('motion', 'the past after a freeze', 'if steps > 15 or self.time - last > SILENT {', 'if self.time - last > SILENT {'),
