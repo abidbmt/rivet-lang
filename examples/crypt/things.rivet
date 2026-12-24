@@ -1,0 +1,130 @@
+use arena.{screen}
+use items.{ITEMS, Item}
+use keys.{Keys}
+use pack.{Owned, Pack, ask_to_wear, item_named}
+use tooltip.{Line, explain}
+
+-- The screen of what the player owns: what this visit gave, what is in the stash, and why a thing is worth wearing.
+-- C opens and closes it.
+
+client var shows = false
+client var over: Owned? = nil
+
+pub client fn reads() -> bool {
+    shows
+}
+
+let PALE = Color3.fromRGB(240, 240, 240)
+let DIM = Color3.fromRGB(165, 170, 178)
+
+client fn item_of(thing: Owned) -> Item? {
+    ITEMS[item_named(thing.name) ?? return nil]
+}
+
+client fn lines_for(thing: Owned?) -> [Line] {
+    let thing = thing ?? return []
+    let item = item_of(thing) ?? return []
+    let near = screen.own()?.near ?? return []
+    let others: [Item] = []
+
+    for other in Pack.mine.things {
+        let worn = item_of(other) ?? continue
+
+        if other.worn and other.number != thing.number and worn.spot != item.spot {
+            others.push(worn)
+        }
+    }
+
+    explain(item, others, near)
+}
+
+client fn words(text: string, size: int, color: Color3) -> TextLabel {
+    TextLabel(
+        Text: text,
+        Size: UDim2(1, 0, 0, size + 8),
+        BackgroundTransparency: 1,
+        TextXAlignment: .Left,
+        TextColor3: color,
+        TextSize: size,
+        Font: .GothamMedium,
+    )
+}
+
+client fn row(thing: Owned) -> TextButton {
+    let button = TextButton(
+        Text: "  {thing.name}{if thing.worn { "   worn" } else { "" }}",
+        Size: UDim2(1, 0, 0, 32),
+        BackgroundColor3: if thing.worn { Color3.fromRGB(52, 78, 112) } else { Color3.fromRGB(44, 46, 50) },
+        BorderSizePixel: 0,
+        TextXAlignment: .Left,
+        TextColor3: PALE,
+        TextSize: 16,
+        Font: .GothamMedium,
+    )
+
+    on button.Activated {
+        over = thing
+        ask_to_wear(thing.number)
+    }
+
+    on button.MouseEnter {
+        over = thing
+    }
+
+    button
+}
+
+client fn column(title: string, across: number, found: bool) -> Frame {
+    Frame(Size: UDim2(0, 230, 1, 0), Position: UDim2(0, across, 0, 0), BackgroundTransparency: 1) {
+        UIListLayout(Padding: UDim(0, 6), SortOrder: .LayoutOrder)
+        words(title, 16, DIM)
+
+        for thing in Pack.mine.things {
+            if thing.found == found {
+                row(thing)
+            }
+        }
+    }
+}
+
+client fn tooltip() -> Frame {
+    Frame(Size: UDim2(0, 330, 1, 0), Position: UDim2(0, 500, 0, 0), BackgroundTransparency: 1) {
+        UIListLayout(Padding: UDim(0, 2), SortOrder: .LayoutOrder)
+        words(over?.name ?? "Point at a thing to see what it does", 18, PALE)
+
+        for line in lines_for(over) {
+            words("{line.what}: {line.before} → {line.after}", 16, PALE)
+
+            for part in line.parts {
+                words("      {part}", 14, DIM)
+            }
+        }
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "Things", ResetOnSpawn: false, Enabled: shows, Parent: gui) {
+        Frame(
+            Size: UDim2(0, 870, 0, 440),
+            Position: UDim2(0.5, 0, 0.5, 0),
+            AnchorPoint: Vector2(0.5, 0.5),
+            BackgroundColor3: Color3.fromRGB(24, 25, 28),
+            BackgroundTransparency: 0.1,
+            BorderSizePixel: 0,
+        ) {
+            UIPadding(PaddingLeft: UDim(0, 20), PaddingTop: UDim(0, 16), PaddingBottom: UDim(0, 16))
+            column("Found in this visit", 0, true)
+            column("Yours", 245, false)
+            tooltip()
+        }
+    }
+
+    on Keys.things.Pressed {
+        shows = not shows
+        over = nil
+        UserInputService.MouseBehavior = if shows { .Default } else { .LockCenter }
+        UserInputService.MouseIconEnabled = shows
+    }
+}

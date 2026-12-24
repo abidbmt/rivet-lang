@@ -1,0 +1,94 @@
+use arena.{arena}
+use fighter.{kind_of}
+use items.{ITEMS, Spot}
+
+-- What a player owns. A thing never moves from a bag to a stash: it is one entry, marked as found in this visit until
+-- they get out with it. So wherever the server stops, it is there once.
+
+pub struct Owned {
+    -- Counts up for each player, so no two are the same.
+    number: int = 0
+    name: string = ""
+    found: bool = false
+    worn: bool = false
+}
+
+pub saved struct Pack {
+    things: [Owned] = []
+    made: int = 0
+}
+
+pub fn item_named(name: string) -> int? {
+    for (i, item) in ITEMS.enumerate() {
+        if item.name == name {
+            return i
+        }
+    }
+
+    nil
+}
+
+pub fn find(player: Player, name: string) {
+    let pack = Pack.of(player) ?? return
+    pack.made += 1
+    pack.things.push(Owned(number: pack.made, name: name, found: true))
+}
+
+-- Whoever gets out keeps what they found, and whoever doesn't has lost it.
+pub fn settle_up(player: Player, out: bool) {
+    let pack = Pack.of(player) ?? return
+
+    if out {
+        for thing in pack.things {
+            thing.found = false
+        }
+    } else {
+        pack.things = pack.things.filter(|thing| not thing.found)
+    }
+}
+
+fn spot_of(thing: Owned) -> Spot? {
+    ITEMS[item_named(thing.name) ?? return nil].spot
+}
+
+-- Puts a thing on, in place of what is there, or takes it off.
+pub fn wear(player: Player, number: int) {
+    let pack = Pack.of(player) ?? return
+    let thing = pack.things.find(|one| one.number == number) ?? return
+    let was = thing.worn
+
+    for other in pack.things {
+        if spot_of(other) == spot_of(thing) {
+            other.worn = false
+        }
+    }
+
+    thing.worn = not was
+}
+
+pub server remote fn ask_to_wear(player: Player, number: int) {
+    wear(player, number)
+}
+
+-- What a pack says is worn is worn in the fight, from the next time its owner stands ready.
+pub fn dress(tick: int) {
+    if tick % 10 != 0 {
+        return
+    }
+
+    for man in arena.at.things() {
+        let pack = Pack.of(man.player ?? continue) ?? continue
+        let wears: [int] = []
+
+        for thing in pack.things {
+            if thing.worn {
+                wears.push(item_named(thing.name) ?? continue)
+            }
+        }
+
+        if man.near.doing == .Ready and "{wears}" != "{man.near.wears}" {
+            man.near.wears = wears
+            man.near.health = math.min(man.near.health, kind_of(man.near).health)
+        }
+    }
+}

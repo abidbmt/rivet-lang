@@ -1,7 +1,7 @@
 use arena.{screen}
 use fighter.{Fighter, Near, kind_of}
 use numbers.{OPEN_NEAR, RAISE_NEAR}
-use visit.{chest_at, visit}
+use visit.{chest_at, last_found, visit}
 
 -- What the player is told: their health and what the shield still takes, the two friends' health, what to do, and
 -- what the key does here.
@@ -13,6 +13,11 @@ client var shield = 1.0
 client var first = -1.0
 client var second = -1.0
 client var prompt = ""
+
+-- What fell to them last, for a few seconds.
+client var found = ""
+client var founds = 0
+client var clock = 0.0
 
 client fn share(near: Near) -> number {
     math.clamp(near.health / kind_of(near).health, 0, 1)
@@ -44,6 +49,15 @@ pub client fn draw_hud() {
     first = if friends.len() > 0 { share(friends[1].near) } else { -1 }
     second = if friends.len() > 1 { share(friends[2].near) } else { -1 }
     prompt = prompt_for(me, friends)
+    let (name, times) = last_found()
+
+    if times != founds {
+        founds = times
+        clock = os.clock()
+        found = "You found: {name}. C shows what it does"
+    } else if found != "" and os.clock() - clock > 6 {
+        found = ""
+    }
 }
 
 client fn task() -> string {
@@ -53,7 +67,7 @@ client fn task() -> string {
         Wave(_) => "{visit.left} are left"
         Lull(_) => "Quiet, for now. {visit.left} are left"
         Free => "It is over. Go back up the steps"
-        Over(out) => if out { "You got out" } else { "The crypt keeps you" }
+        Over(out) => if out { "You got out. What you found is yours" } else { "The crypt keeps you, and what you found" }
     }
 }
 
@@ -97,6 +111,7 @@ client {
         bar(first, -92, 130, Color3.fromRGB(120, 160, 210))
         bar(second, -76, 130, Color3.fromRGB(120, 160, 210))
         line(task(), 0.07, 22)
+        line(found, 0.12, 18)
         line(prompt, 0.72, 20)
     }
 }

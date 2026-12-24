@@ -41,3 +41,26 @@ test("a battle goes on by itself for half a minute, watched by one who came late
     await task.wait(20)
     expect(Unit.len() > 0)
 }
+
+test("a player picks everybody and sends them, with the keys") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    press(ana, .G)
+    await task.wait(0.2)
+    press(ana, .MouseRightButton)
+    await task.wait(0.5)
+    var walk = 0
+
+    for unit in Unit {
+        if unit.side == 1 and unit.task != nil {
+            walk += 1
+        }
+    }
+
+    expect(walk == 600)
+    hold(ana, .MouseLeftButton)
+    await task.wait(0.2)
+    release(ana, .MouseLeftButton)
+    press(ana, .H)
+    await task.wait(0.5)
+}

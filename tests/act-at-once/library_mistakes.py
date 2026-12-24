@@ -71,6 +71,11 @@ MISTAKES = [
     ('a sound before its step forgotten','            self.told.push(RivetTold(what: what, tick: tick, was: tick, loose: tick > self.at.tick, claimed: true))\n',''),
     ('old margins believed','if tick < self.wait or tick + margin < self.first or tick + margin > self.at.tick + 4 {','if false {'),
     ('a margin of the last frame not believed','self.at.tick + 4 {','self.at.tick {'),
+    ('a press waits for its step','        if due == 0 and self.left >= 0 and self.has_new_press() {','        if false {'),
+    ('a step more for each press','            due = 1\n            self.left -= 1\n','            due = 1\n'),
+    ('an early step is a jump','                    here = from\n','                    here = here\n'),
+    ('an early step, by its old case','return at_moment(blend_of(thing.near, before, -self.left)','return at_moment(blend_of(before, thing.near, 1 + self.left)'),
+    ('a blow in their past','        self.tick + of.track.lag\n','        self.tick\n'),
     ('others as they are now','        while i > 1 and track.ticks[i] > tick {','        while false {'),
 ]
 

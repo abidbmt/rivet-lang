@@ -1,0 +1,103 @@
+use numbers.{METRE}
+use outline.{corners}
+use vehicle.{Plate, Vehicle, facing}
+
+-- A vehicle's grey body, cut from the same table as its armour: each plate is there, where a shell meets it. Pieces are
+-- in studs, around the point on the ground under the vehicle's middle.
+
+pub struct Piece {
+    at: CFrame
+    size: Vector3
+    wedge: bool = false
+    turns: bool = false
+    shade: Color3
+}
+
+let THIN = 0.03 * METRE
+let GREEN = Color3.fromRGB(96, 104, 92)
+let DARK = Color3.fromRGB(58, 60, 58)
+
+pub fn pieces(vehicle: Vehicle) -> [Piece] {
+    let made: [Piece] = []
+
+    for body in vehicle.bodies {
+        let found = corners(body)
+
+        for (i, plate) in body.plates.enumerate() {
+            let shade = GREEN.Lerp(Color3.new(0, 0, 0), i % 4 * 0.05)
+            let edge: [Vector3] = []
+
+            for corner in found.filter(|corner| corner.plates.contains(plate.name)) {
+                if edge.find(|at| (at - corner.at).Magnitude < 0.01) == nil {
+                    edge.push(corner.at)
+                }
+            }
+
+            let edge = round(edge, plate)
+
+            for k in 2..edge.len() - 1 {
+                triangle(made, edge[1] * METRE, edge[k] * METRE, edge[k + 1] * METRE, body.turns, shade)
+            }
+        }
+    }
+
+    for part in vehicle.parts {
+        if part.outside and part.job != .Wheel {
+            made.push(Piece(at: CFrame(part.at * METRE), size: part.size * METRE, turns: part.turns, shade: DARK))
+        }
+    }
+
+    made
+}
+
+-- The corners of a plate, one after the other around it.
+fn round(corners: [Vector3], plate: Plate) -> [Vector3] {
+    var middle = Vector3.zero
+
+    for at in corners {
+        middle += at / corners.len()
+    }
+
+    let normal = facing(plate)
+    let first = (corners[1] - middle).Unit
+    let second = normal.Cross(first)
+    let angle = |at: Vector3| math.atan2((at - middle).Dot(second), (at - middle).Dot(first))
+    let sorted = corners.copy()
+    sorted.sort(|a, b| angle(a) < angle(b))
+    sorted
+}
+
+-- A triangle is two wedges, back to back along the line from its widest corner.
+fn triangle(made: [Piece], a: Vector3, b: Vector3, c: Vector3, turns: bool, shade: Color3) {
+    let ab = (b - a).Magnitude
+    let bc = (c - b).Magnitude
+    let ca = (a - c).Magnitude
+
+    -- Turned until the longest side is from b to c.
+    if ab > bc and ab >= ca {
+        triangle(made, c, a, b, turns, shade)
+        return
+    } else if ca > bc and ca > ab {
+        triangle(made, b, c, a, turns, shade)
+        return
+    }
+
+    let along = (c - b).Unit
+    let foot = b + along * (a - b).Dot(along)
+    let up = (a - foot).Unit
+    let high = (a - foot).Magnitude
+
+    if high < 0.01 {
+        return
+    }
+
+    for (corner, look) in [(b, -along), (c, along)] {
+        let wide = (corner - foot).Magnitude
+
+        if wide > 0.01 {
+            let middle = (corner + a) / 2
+            let at = CFrame.fromMatrix(middle, look.Cross(up), up)
+            made.push(Piece(at: at, size: Vector3(THIN, high, wide), wedge: true, turns: turns, shade: shade))
+        }
+    }
+}
