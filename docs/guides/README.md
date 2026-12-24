@@ -24,6 +24,7 @@ Each guide takes one job a Roblox game does, and shows the Rivet for it, start t
 | [Areas and hits](areas.md) | lava, a hill to hold, a ray or a swing that hits a player | `Touched` and `GetPlayerFromCharacter`, ZonePlus, `RaycastParams` by hand |
 | [A hammer hits a stone](hits.md) | what a hit looks, sounds and feels like, said once and shown in one frame | `ParticleEmitter`, `PointLight`, `Sound` and a camera shake, each started and cleaned up by hand |
 | [Lifetimes and cleanup](lifetimes.md) | handlers, timers and parts that end with a round | Maid, Janitor, Trove |
+| [A number with several causes](causes.md) | harm, speed or health made of things worn, wounds and mud: the fight, the tooltip and the reason somebody fell from one place | `WalkSpeed *= 1.1` and later `/= 1.1`, and a tooltip with a sum of its own |
 | [Many things at once](entities.md) | thousands of bullets, motes or enemies | one table per field by hand, pools |
 | [A crowd that finds its way](crowds.md) | a hundred enemies who come through two doors, round walls, and don't stand in each other | a `Path` of PathfindingService for each enemy, computed again as players move, and bodies that jam |
 | [What a hill hides](seeing.md) | each player told only of what they can see, over a large ground | a ray for each pair of players, or every position sent to everyone |
