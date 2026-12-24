@@ -1,0 +1,4 @@
+save-held-until-errors.rivet:7:44: error[syntax]: expected the end of the line, found `until`
+  7 |     let person = await Person.hold(player) until body ?? return
+    |                                            ^^^^^
+   help: a call that keeps something for a while takes it as a value: `Person.hold(player, until: body)`

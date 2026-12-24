@@ -760,6 +760,8 @@ fn write_again(p: &mut Program, kept: Vec<Kept>) {
                 latest: false,
                 event: false,
                 test: None,
+                helper: None,
+                empty: false,
             });
             p.client_fns.resize(f as usize, false);
             p.client_fns.push(client);
@@ -895,7 +897,7 @@ impl Uses {
             match s {
                 // What a kept value is made of is read by its readers.
                 TStmt::Let { value, .. } => w.kept(*value),
-                TStmt::Fn { f, .. } if p.fns[*f as usize].test.is_some() => {}
+                TStmt::Fn { f, .. } if p.fns[*f as usize].tests() => {}
                 TStmt::Fn { f, .. } if p.fns[*f as usize].remote != Remote::No => {
                     w.call(*f, true);
                 }

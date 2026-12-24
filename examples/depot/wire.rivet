@@ -3,7 +3,7 @@ use ground.{dot}
 
 use units.{Unit, Kind}
 use map.{FIELD, base_of}
-use battle.{clear_battle, muster, step_battle}
+use battle.{muster, step_battle}
 use orders.{give}
 
 -- What a client is told of units. It moves every unit on by itself, straight ahead at the pace it was last
@@ -113,8 +113,7 @@ pub fn fresh_of(unit: Unit, tick: int) -> Fresh {
     )
 }
 
-test("a client that only moves units on is never far from the truth") {
-    clear_battle()
+test("a client that only moves units on is never far from the truth", empty: true) {
     let men = muster(1, .Rifleman, 100, base_of(1))
     give(FIELD, men, .Walk(base_of(2)))
     var told = 0

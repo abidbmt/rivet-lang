@@ -5,6 +5,139 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### `test fn`: a check that several tests share
+
+`expect`, `join` and `press` went only straight in a `test`. So a check that nine tests of the depot share gave back a string, and each test compared it with an empty one. A `test fn` holds them itself, and a failure names its line, both values and the test's line. The game is built without it. [A check that several tests share](guides/testing.md#a-check-that-several-tests-share)
+
+```rivet,before
+struct Run {
+    left: int
+    slowest: number
+
+    fn wrong(self, at_most: number) -> string {
+        if self.left > 0 {
+            return "{self.left} were left behind"
+        }
+
+        if self.slowest > at_most {
+            return "took {self.slowest} times the ideal"
+        }
+
+        ""
+    }
+}
+
+test("200 men walk over open ground") {
+    expect(Run(left: 0, slowest: 1.2).wrong(1.5) == "")
+}
+```
+
+```rivet,new
+struct Run {
+    left: int
+    slowest: number
+}
+
+test fn check(run: Run, at_most: number) {
+    expect(run.left == 0)
+    expect(run.slowest <= at_most)
+}
+
+test("200 men walk over open ground") {
+    check(Run(left: 0, slowest: 1.2), 1.5)
+}
+```
+
+### `empty: true`: a test that begins with an empty game
+
+A test begins once the game's top lines have run, so a test of twenty men found the game's 1,200 there, and each began by clearing them away. Now it says so in its first line, and none of those lines has run: nothing is made, and no timer goes on. A test without it begins as before. [An empty game](guides/testing.md#an-empty-game)
+
+```rivet,before
+entity struct Man {
+    at: number
+}
+
+for i in 1..600 {
+    Man.add(at: i)
+}
+
+test("one man") {
+    for man in Man {
+        Man.remove(man)
+    }
+
+    Man.add(at: 0)
+    expect(Man.len() == 1)
+}
+```
+
+```rivet,new
+entity struct Man {
+    at: number
+}
+
+for i in 1..600 {
+    Man.add(at: i)
+}
+
+test("one man", empty: true) {
+    Man.add(at: 0)
+    expect(Man.len() == 1)
+}
+```
+
+### A save held with its player gone
+
+A save went the moment its player left. So a body that stays after a lost connection had none, and nobody could change the save of a player who wasn't there. The permadeath trial put every body away at once, and kept a game master's rulings in a store made by hand until the player joined. Now a server holds the save for as long as the body stands, or a ruling takes, and every other server waits. `Person.of` and `Person.save` take a user id too. [A body that stays](guides/saving.md#a-body-that-stays-when-its-player-leaves)
+
+```rivet,before
+struct Ruling {
+    life: string
+    why: string
+}
+
+saved struct Person {
+    lives: [string] = []
+}
+
+-- For a player who isn't here: kept until they join, on whatever server.
+fn rule(user: int, ruling: Ruling) -> bool {
+    let store = DataStoreService.GetDataStore("Rulings")
+
+    if let text = await HttpService.JSONEncode(["life": ruling.life, "why": ruling.why]) else error {
+        warn(error)
+        return false
+    } else {
+        await store.SetAsync("player_{user}", text)
+        true
+    }
+}
+```
+
+```rivet,new
+saved struct Person {
+    lives: [string] = []
+}
+
+fn rule(user: int, life: string) -> bool {
+    let ruling = Lifetime()
+
+    defer {
+        ruling.end()
+    }
+
+    let person = await Person.hold(user, until: ruling) ?? return false
+    person.lives.push(life)
+    await Person.save(user)
+}
+
+-- A body keeps its player's save here after they left.
+fn stay(player: Player, body: Model) {
+    let person = await Person.hold(player, until: body) ?? return
+    print("{player.Name} has {person.lives.len()} lives, and one lies here")
+}
+```
+
 ### A struct that isn't `pub` is its file's own
 
 Two files of a game could not both have a `struct Body`, though neither showed it to anybody, so one of them became `RoadBody`. Now a struct, an enum, a trait or a `type` that isn't `pub` belongs to its file, as a function always did. `pub` types, `saved` and `player` structs, and remotes still have one name in the whole game: Roblox and saved data know them by it. [Files](tour/13-files.md)

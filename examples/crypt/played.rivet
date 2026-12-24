@@ -1,6 +1,6 @@
 use rivet.act.{Host, RATE, host}
 use arena.{arena, rules, screen}
-use fighter.{Fighter, Hands, Kept, Near, Noise, Own, kind_of, rise, start, turned}
+use fighter.{Fighter, Hands, Kept, Near, Noise, Own, go, kind_of, rise, start, turned}
 use kinds.{KINDS, kind_named}
 use friends.{companions}
 use items.{ITEMS, Measure, base_of, dressed, sum_of}
@@ -662,6 +662,28 @@ fn rummage(player: Player, luck: Random, moments: [string]) {
         moments.push(owned(player))
         await task.wait(luck.NextNumber(0, 1))
     }
+}
+
+test("a brute gives once, whether it knew of anybody or not") {
+    clear()
+    let ana = await join("Ana")
+    await task.wait(1)
+    let had = Pack.of(ana)!.things.len()
+
+    -- Struck down at its post, before it notices.
+    let sleeper = foe("Brute", 38, 11)
+    expect(sleeper.plan == .Rest)
+    go(sleeper.man, .Fallen)
+    await task.wait(1)
+    expect(Pack.of(ana)?.things.len() == had + 1)
+
+    let awake = hunter("Brute", middle(38, 11))
+    await task.wait(0.5)
+    expect(awake.plan != .Rest)
+    go(awake.man, .Fallen)
+    await task.wait(1)
+    expect(Pack.of(ana)?.things.len() == had + 2)
+    clear()
 }
 
 test("what the screen says is yours is there when the server stops that moment") {

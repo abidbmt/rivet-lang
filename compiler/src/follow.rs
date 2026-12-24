@@ -1363,6 +1363,7 @@ fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
         | TExprKind::Animate(..)
         | TExprKind::SavedTrade(..)
         | TExprKind::SavedSave(..)
+        | TExprKind::SavedHold(..)
         | TExprKind::AttrWait(..)
         | TExprKind::AsKidsWait(..)
         | TExprKind::ChildWait(..)
@@ -2079,7 +2080,7 @@ fn through(
         screen_fn(f)
             && func.remote == Remote::No
             && !func.event
-            && func.test.is_none()
+            && !func.tests()
             && !(func.many && last)
             && !(func.until && last)
             && !matches!(

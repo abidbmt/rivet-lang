@@ -1275,7 +1275,7 @@ end)
 
 ## Players
 
-What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. What lasts one life ends `until life`, not a `Died` handler that sets it back by hand. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`. A saved struct renamed says `@was(Racer)` above it and keeps its saves where they are, not a new data store and a copy of every save into it. What can't be taken back, such as a prize or a death for good, is told once `await Racer.save(player)` says it is kept, not before.
+What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. What lasts one life ends `until life`, not a `Died` handler that sets it back by hand. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`. A saved struct renamed says `@was(Racer)` above it and keeps its saves where they are, not a new data store and a copy of every save into it. What can't be taken back, such as a prize or a death for good, is told once `await Racer.save(player)` says it is kept, not before. A body that stays after its player left holds their save, `await Racer.hold(player, until: body)`, not a copy of it in a table.
 
 ```rivet
 player struct Runner {
@@ -1975,6 +1975,20 @@ test("a finish pays ten coins") {
 test("the top catch is the biggest") {
     let top = top_catch([Catch(who: "Ana", fish: 2), Catch(who: "Bo", fish: 5)])
     expect(top!.who == "Bo")
+}
+```
+
+A check that several tests share is a `test fn` with its `expect`s in it, never a function that gives back a string or a bool for each test to compare: a failure then names the line and both values. A test of the rules alone begins with `empty: true`, never with lines that clear away what the game made.
+
+```rivet
+test fn all_weigh(catches: [Catch], at_least: int) {
+    for one in catches {
+        expect(one.fish >= at_least)
+    }
+}
+
+test("the top catches weigh most", empty: true) {
+    all_weigh([Catch(who: "Bo", fish: 5), Catch(who: "Cy", fish: 4)], 4)
 }
 ```
 
