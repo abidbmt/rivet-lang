@@ -6,8 +6,13 @@
     python3 tools/places.py news                  what is new in each since the one the owner has
     python3 tools/places.py pass farm             the newest farm was played and is fit: it is the owner's now
     python3 tools/places.py list                  what lies there
+    python3 tools/places.py try my-game out.rbxl  a place for a film or a test: any game's folder, built
+                                                  with this checkout into the owner's template
 
-A place is named by the newest pull request in it, farm-489.rbxl, and says so in play too:
+A place that anybody looks at is built with `build` or `try`, never without the template: a bare place
+has no sky, and a floor of its own in the plane of the game's.
+
+`build` takes main's newest commit whose checks passed. A place is named by the newest pull request in it, farm-489.rbxl, and says so in play too:
 workspace:GetAttribute("Version"). A new one lies beside the owner's until `pass`, which moves the
 older ones to old/. The owner's settings come fresh from the test place each time.
 
@@ -88,6 +93,17 @@ def main_checkout(commit):
     return commit
 
 
+def newest_green():
+    """Main's newest commit whose checks all passed."""
+    run("git", "fetch", "-q", "origin", "main")
+    for commit in run("git", "log", "-30", "--format=%H", "origin/main").split():
+        path = f"repos/abidbmt/rivet-lang/commits/{commit}/check-runs?per_page=100"
+        ends = [one["conclusion"] for one in json.loads(run("gh", "api", path))["check_runs"]]
+        if ends and all(end in ("success", "skipped", "neutral") for end in ends):
+            return commit
+    raise RuntimeError("none of main's last 30 commits passed its checks")
+
+
 def pull_request(commit):
     """The newest pull request in `commit`."""
     for line in run("git", "log", "-50", "--format=%s", commit).splitlines():
@@ -162,11 +178,17 @@ def build_one(name, version, template, known, wanted):
             "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
 
 
-def build(names, commit):
-    commit = main_checkout(commit)
-    version = pull_request(commit)
+def fresh_template():
     template = os.path.join(CACHE, "template")
     run(sys.executable, os.path.join(ROOT, "tools/roblox-template.py"), template)
+    return template
+
+
+def build(names, commit):
+    commit = main_checkout(commit or newest_green())
+    version = pull_request(commit)
+    print(f"from main at #{version}")
+    template = fresh_template()
     known, failed = read("places.json"), []
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         jobs = {name: pool.submit(build_one, name, version, template, known, bool(names)) for name in names or GAMES}
@@ -183,6 +205,17 @@ def build(names, commit):
     write("places.json", known)
     if failed:
         sys.exit(f"not built: {', '.join(failed)}")
+
+
+def try_out(folder, out):
+    """Any game's folder as a place, with this checkout's compiler."""
+    subprocess.run(["cargo", "build", "-q", "--release"], cwd=os.path.join(ROOT, "compiler"), check=True)
+    copy = os.path.join(CACHE, "try", os.path.basename(os.path.abspath(folder)))
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(folder, copy, ignore=shutil.ignore_patterns("build"))
+    run(os.path.join(ROOT, "compiler/target/release/rivet"), "place", copy, "--template", fresh_template())
+    shutil.copyfile(os.path.join(copy, "build/place.rbxl"), out)
+    print(out)
 
 
 def news(names):
@@ -225,10 +258,14 @@ def passed(names):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", choices=["build", "news", "pass", "list"])
+    parser.add_argument("what", choices=["build", "news", "pass", "list", "try"])
     parser.add_argument("names", nargs="*", metavar="place")
-    parser.add_argument("--from", dest="commit", default="origin/main", help="another commit than main's newest")
+    parser.add_argument("--from", dest="commit", help="another commit than main's newest that passed its checks")
     args = parser.parse_args()
+    if args.what == "try":
+        if len(args.names) != 2 or not args.names[1].endswith(".rbxl"):
+            parser.error("try takes a game's folder and the file to write: try my-game out.rbxl")
+        return try_out(*args.names)
     if wrong := [name for name in args.names if name not in GAMES]:
         parser.error(f"no place {', '.join(wrong)}; there are {', '.join(GAMES)}")
     if args.what == "build":
