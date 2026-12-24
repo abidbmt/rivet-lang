@@ -9,15 +9,15 @@
 
 ```sh
 python3 site/page.py              # what changed since it was last published; it exits 1 when the page is behind
-python3 site/page.py build        # site/build/, every file it is published from: about a minute and a half
+python3 site/page.py build        # site/build/, every file of it, and which differ from what is published: a minute and a half
 node site/check.js                # every link lands, every sample and small game compiles, a search finds: under a minute
 ```
 
 Then publish it, from main:
 
 1. `get_artifact` with the slug gives the version that is live.
-2. `publish_files` with that as `base_version`, `mode` "replace", and every file of `site/build/`, each at its path there (`docs/docs-tour.json`, `games/keep.json`).
-3. `python3 site/page.py published` writes down what the published page is made from, in `/mnt/project-files/rivet/page.json`, which the first command reads.
+2. `publish_files` with that as `base_version`: the files the build lists under "to publish", each at its path in `site/build/` (`docs/docs-tour.json`), and in `remove` those under "to remove".
+3. `python3 site/page.py published` writes down what the published page is made from, in `/mnt/project-files/rivet/page.json`, which the first two commands read.
 
 ## The page
 

@@ -17,6 +17,9 @@
 //! - ```` ```rivet,warns ```` is a program of its own that compiles with
 //!   warnings; the ```` ```text ```` block after it is the warnings, exactly.
 //! - ```` ```rivet,starter ```` is the game `rivet new` writes, exactly.
+//! - ```` ```rivet,before ```` and ```` ```luau,before ```` are what docs/changed.md's next block
+//!   replaced: Rivet may no longer read it. ```` ```rivet,piece ```` needs a file or a package the
+//!   page doesn't show, so it is only laid out.
 //! - ```` ```rivet,kits ```` gives the program tests/cases/kits' packages,
 //!   `use signal` among them.
 //! - A ```` ```text ```` block right after a ```` ```rivet ```` block that
@@ -529,7 +532,7 @@ fn every_sample_in_the_docs_is_true() {
                 continue;
             }
             rivet_blocks += 1;
-            if rivet::syntax::parse(&b.text).is_ok() {
+            if !flags.contains(&"before") && rivet::syntax::parse(&b.text).is_ok() {
                 match format(&b.text) {
                     Ok(laid) if laid != b.text => wrong.push(format!(
                         "{}: not in rivet fmt's layout; it would be:\n{laid}",
@@ -537,6 +540,11 @@ fn every_sample_in_the_docs_is_true() {
                     )),
                     _ => {}
                 }
+            }
+            // What a change replaced, which Rivet may no longer read, or a line
+            // that needs a file or a package the page doesn't show.
+            if flags.iter().any(|f| matches!(*f, "before" | "piece")) {
+                continue;
             }
             let alone = flags.iter().any(|f| matches!(*f, "fails" | "warns"));
             if alone {

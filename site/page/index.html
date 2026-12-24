@@ -128,7 +128,7 @@ pre.code{margin:0;flex:1;background:var(--code);border-radius:6px;padding:12px 1
 pre.code{white-space:pre-wrap;overflow-wrap:anywhere}pre.code div{padding-left:var(--in);text-indent:calc(-1*var(--in))}
 .pair .snip{margin:0;display:flex;flex-direction:column}.pair pre.code{max-height:560px;overflow:auto}
 .pair .snip-head{align-items:center;min-height:36px}.pair .snip-head span{font-weight:600}
-.pair .snip:first-child .snip-head span{color:var(--accent)}.pair .snip:first-child pre.code{border-color:var(--accent)}
+.pair .snip:first-child:not(.before) .snip-head span,.before+.snip .snip-head span{color:var(--accent)}.pair .snip:first-child:not(.before) pre.code,.before+.snip pre.code{border-color:var(--accent)}
 @media(max-width:1100px){.pair{grid-template-columns:minmax(0,1fr);gap:8px}.pair .snip:last-child pre.code{max-height:320px}}
 .snip-head{display:flex;justify-content:space-between;align-items:end;gap:10px;font-size:13px;color:var(--soft);margin-bottom:4px;min-height:22px}
 .snip-head b{color:var(--ink);font-family:"JetBrains Mono",monospace;font-weight:600}
@@ -607,7 +607,7 @@ function programs(page) {
   return (info, text) => {
     const [lang, ...flags] = info.split(',');
     if (lang === 'luau' && /^-- place\/\S+\.luau\n/.test(text)) placed = true;
-    if (lang !== 'rivet' || flags.includes('avoid')) return null;
+    if (lang !== 'rivet' || flags.some(f => ['avoid', 'before', 'piece'].includes(f))) return null;
     if (flags.includes('fails') && flags.includes('kits')) return null;   // the playground doesn't have its packages
     if (alone || flags.includes('fails') || flags.includes('warns')) return {files: {'main.rivet': text}, open: 'main.rivet', line: 1};
     if (flags.includes('new') || flags.includes('starter')) { files = {}; playable = true; }
@@ -632,7 +632,7 @@ function render(page, text) {
   const samples = [];
   const seen = {};
   let html = '', i = 0, after = '';
-  let last = null, waiting = '';   // the sample just shown, or the Luau whose Rivet comes next
+  let last = null, waiting = '', old = '';   // the sample just shown, or the Luau whose Rivet comes next
   const isBlock = l => /^(```|~~~|#{1,6}\s|\||\s*([-*]|\d+\.)\s)/.test(l);
   while (i < lines.length) {
     const l = lines[i];
@@ -650,6 +650,12 @@ function render(page, text) {
         let run = program(info, text);
         // language.md's forms are pieces: one that isn't a program alone stays on the page.
         if (run && page.path === 'language.md' && (!wasm || !compile(Object.entries(run.files)).ok)) run = null;
+        // A change: what was written before stands beside what follows it.
+        if (flags.includes('before')) {
+          waiting = '';
+          old = `<div class="snip before"><div class="snip-head"><span>Before${lang === 'luau' ? ', in Luau' : ''}</span></div>${hl(text, lang === 'luau' ? 'lua' : 'rivet')}</div>`;
+          continue;
+        }
         // The Luau beside a sample goes into one row with it, the Rivet first.
         if (flags.includes('beside')) {
           const luau = `<div class="snip"><div class="snip-head"><span>Luau</span></div>${hl(text, 'lua')}</div>`;
@@ -662,6 +668,7 @@ function render(page, text) {
         const button = run ? `<button data-sample="${samples.push(run) - 1}" title="Open this sample, with the page's samples before it, in the playground">Try it</button>` : '';
         const snip = `<div class="snip ${esc(flags.join(' '))}"><div class="snip-head"><span>${head ? `<b>${esc(head)}</b>` : esc(label)}</span>${button}</div>`
           + hl(text, lang === 'luau' ? 'lua' : lang) + '</div>';
+        if (old) { html += `<div class="pair">${old}${snip.replace('<span></span>', '<span>After</span>')}</div>`; old = ''; continue; }
         last = lang === 'rivet' && !waiting ? {at: html.length, rivet: snip.replace('<span></span>', '<span>Rivet</span>')} : null;
         html += waiting && lang === 'rivet' ? `<div class="pair">${snip.replace('<span></span>', '<span>Rivet</span>')}${waiting}</div>` : snip;
         waiting = '';
