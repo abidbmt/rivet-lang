@@ -1097,4 +1097,43 @@ mod tests {
             .collect();
         assert_eq!(tags, [b"y".to_vec(), b"x".to_vec(), b"x".to_vec()]);
     }
+
+    #[test]
+    fn one_name_for_an_asset() {
+        // An older model's MeshPart holds `MeshId`, a newer one's
+        // `MeshContent`, and Studio opens no file whose two differ.
+        let link = |s: &str| Value::Content(crate::place::Content::Uri(s.into()));
+        let mut dom = Dom::default();
+        let mut old = Instance::new("MeshPart", "Old");
+        old.set("MeshId", Value::String(b"rbxassetid://1".to_vec()));
+        old.set("TextureID", Value::String(Vec::new()));
+        let mut new = Instance::new("MeshPart", "New");
+        new.set("MeshContent", link("rbxassetid://2"));
+        new.set("TextureContent", link("rbxassetid://3"));
+        // One that holds both keeps the one that says something.
+        let mut both = Instance::new("MeshPart", "Both");
+        both.set("MeshId", Value::String(b"rbxassetid://4".to_vec()));
+        both.set("MeshContent", Value::Content(crate::place::Content::None));
+        // A class that holds the older name alone keeps it.
+        let mut sound = Instance::new("Sound", "Sound");
+        sound.set("SoundId", Value::String(b"rbxassetid://5".to_vec()));
+        for i in [old, new, both, sound] {
+            dom.add(i, None);
+        }
+        let back = Dom::read(&dom.write().unwrap()).unwrap();
+        let get = |k: usize, n: &str| back.instances[k].get(n).cloned();
+        for (k, mesh) in ["1", "2", "4"].iter().enumerate() {
+            assert_eq!(
+                get(k, "MeshContent"),
+                Some(link(&format!("rbxassetid://{mesh}")))
+            );
+            assert_eq!(get(k, "MeshId"), None);
+            assert_eq!(get(k, "TextureID"), None);
+        }
+        assert_eq!(get(1, "TextureContent"), Some(link("rbxassetid://3")));
+        assert_eq!(
+            get(3, "SoundId"),
+            Some(Value::String(b"rbxassetid://5".to_vec()))
+        );
+    }
 }

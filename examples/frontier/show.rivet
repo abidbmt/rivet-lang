@@ -115,6 +115,38 @@ client fn cell_part(cell: int, land: int, into: Folder) -> Part? {
     }
 }
 
+-- A row's water: one part for each stretch of it.
+fn draw_water(made: Ground, z: int, into: Folder) {
+    var run = 0
+
+    for x in 0..SIZE {
+        let wet = x < SIZE and made.land_at(z * SIZE + x) == WATER
+
+        if wet {
+            run += 1
+            continue
+        }
+
+        if run > 0 {
+            let size = Vector3(run * CELL_STUDS, 0.4, CELL_STUDS)
+            let middle = CFrame((x - run / 2) * CELL_STUDS, 0.1, z * CELL_STUDS + CELL_STUDS / 2)
+
+            Part(
+                Name: "Water",
+                Size: size,
+                CFrame: middle,
+                Color: WATER_COLOR,
+                Material: .Glass,
+                Transparency: 0.2,
+                Anchored: true,
+                Parent: into,
+            )
+
+            run = 0
+        }
+    }
+}
+
 -- Draws the map from its seed: the same map the server made.
 client fn draw_map(seed: int, sides: int) {
     let made = Ground.make(seed, sides)
@@ -135,31 +167,7 @@ client fn draw_map(seed: int, sides: int) {
     )
 
     for z in 0..SIZE - 1 {
-        var run = 0
-
-        for x in 0..SIZE {
-            let wet = x < SIZE and made.land_at(z * SIZE + x) == WATER
-
-            if wet {
-                run += 1
-                continue
-            }
-
-            if run > 0 {
-                Part(
-                    Name: "Water",
-                    Size: Vector3(run * CELL_STUDS, 0.4, CELL_STUDS),
-                    CFrame: CFrame((x - run / 2) * CELL_STUDS, 0.1, z * CELL_STUDS + CELL_STUDS / 2),
-                    Color: WATER_COLOR,
-                    Material: .Glass,
-                    Transparency: 0.2,
-                    Anchored: true,
-                    Parent: into,
-                )
-
-                run = 0
-            }
-        }
+        draw_water(made, z, into)
 
         for x in 0..SIZE - 1 {
             let cell = z * SIZE + x
@@ -475,4 +483,30 @@ client {
     every(0.25) {
         update_fog()
     }
+}
+
+test("the water drawn covers the map's water") {
+    let made = Ground.make(7, 2)
+    let into = Folder()
+    var cells = 0
+    var drawn = 0.0
+
+    for z in 0..SIZE - 1 {
+        draw_water(made, z, into)
+
+        for x in 0..SIZE - 1 {
+            if made.land_at(z * SIZE + x) == WATER {
+                cells += 1
+            }
+        }
+    }
+
+    for one in into.GetChildren() {
+        if let part = one as? Part {
+            drawn += part.Size.X * part.Size.Z
+        }
+    }
+
+    expect(cells > 0)
+    expect(drawn == cells * CELL_STUDS * CELL_STUDS)
 }

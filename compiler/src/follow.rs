@@ -971,7 +971,7 @@ fn changes(written: &BTreeSet<ShowKey>, k: &ShowKey) -> bool {
     matches!(k, ShowKey::Prop(..) | ShowKey::Input(..) | ShowKey::Clock) || written.contains(k)
 }
 
-fn holds_instance(p: &Program, ty: TypeId) -> bool {
+pub(crate) fn holds_instance(p: &Program, ty: TypeId) -> bool {
     match p.types.get(ty) {
         Ty::Class(..) => true,
         Ty::Optional(t) => holds_instance(p, *t),

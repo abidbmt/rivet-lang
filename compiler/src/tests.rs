@@ -479,15 +479,14 @@ pub struct Outcome {
     pub on_roblox: bool,
     /// It runs on Roblox, and was not run.
     pub skipped: bool,
-    /// It was not run because it needs physics, which neither the stand-in
-    /// server nor a Luau execution task runs: only a playtest or a live
-    /// server does.
-    pub physics: bool,
+    /// It ended without running one of the `expect`s it holds, as a test
+    /// that returns early can: it passed, and checked nothing.
+    pub unchecked: bool,
 }
 
 /// Each test that presses what only a player's own client hears, by name,
 /// and the first such action: `Keys.reload`. It runs on the stand-in alone,
-/// where that client's program runs: a Luau execution task has no client.
+/// where that client's program runs: a test server has no client.
 pub fn on_clients(p: &Program) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for def in &p.fns {
@@ -579,7 +578,7 @@ pub fn merge(
             ),
             on_roblox: true,
             skipped: true,
-            physics: false,
+            unchecked: false,
         }));
     }
     out
@@ -727,18 +726,10 @@ fn run_each(
             Some((p, r)) => (p.to_string(), r.trim_end().to_string()),
             None => (String::new(), format!("error\n{}", out.trim_end())),
         };
-        let (passed, why) = match result.split_once('\n') {
-            None if result == "ok" => (true, String::new()),
-            // A warning Roblox printed after the outcome, such as a data
-            // store's queue, doesn't change it.
-            Some(("ok", _)) => (true, String::new()),
-            Some(("expect", why)) => (false, why.to_string()),
-            Some(("error", why)) => (false, stopped(why)),
-            _ => (false, result.clone()),
-        };
+        let (passed, unchecked, why) = went(&result);
         let mut detail = why;
         if (!passed || WEIGH.load(std::sync::atomic::Ordering::Relaxed)) && !printed.is_empty() {
-            detail.push_str(if passed {
+            detail.push_str(if detail.is_empty() {
                 "it printed:\n"
             } else {
                 "\nit printed:\n"
@@ -751,7 +742,7 @@ fn run_each(
             detail,
             on_roblox: false,
             skipped: false,
-            physics: false,
+            unchecked,
         });
     }
     Ok((outcomes, hits))
@@ -891,6 +882,9 @@ pub fn report(outcomes: &[Outcome]) -> String {
         if o.on_roblox && !o.skipped {
             out.push_str(", on Roblox");
         }
+        if o.passed && o.unchecked {
+            out.push_str(", but it checked nothing");
+        }
         out.push('\n');
         for line in o.detail.lines() {
             out.push_str("      ");
@@ -901,20 +895,19 @@ pub fn report(outcomes: &[Outcome]) -> String {
     // A test Roblox's limit kept from running neither passed nor failed.
     let failed = outcomes.iter().filter(|o| !o.passed && !o.skipped).count();
     let skipped = outcomes.iter().filter(|o| o.skipped).count();
-    let physics = outcomes.iter().filter(|o| o.skipped && o.physics).count();
     let n = outcomes.len();
     let mut not_run = String::new();
-    if skipped > physics {
-        not_run.push_str(&format!(", {} on Roblox not run", skipped - physics));
+    if skipped > 0 {
+        not_run.push_str(&format!(", {skipped} on Roblox not run"));
     }
-    if physics > 0 {
-        not_run.push_str(&format!(
-            ", {physics} need{} physics",
-            if physics == 1 { "s" } else { "" }
-        ));
-    }
+    let unchecked = outcomes.iter().filter(|o| o.passed && o.unchecked).count();
+    let empty = if unchecked > 0 {
+        format!(" ({unchecked} checked nothing)")
+    } else {
+        String::new()
+    };
     out.push_str(&format!(
-        "{n} test{}: {} passed, {failed} failed{not_run}\n",
+        "{n} test{}: {} passed{empty}, {failed} failed{not_run}\n",
         if n == 1 { "" } else { "s" },
         n - failed - skipped
     ));
@@ -1151,7 +1144,7 @@ pub fn asset_outcome(ids: &[AssetId], said: &[(u64, String)]) -> Outcome {
         detail: wrong.join("\n"),
         on_roblox: true,
         skipped: false,
-        physics: false,
+        unchecked: false,
     }
 }
 
@@ -1601,7 +1594,7 @@ pub fn run_picked(
                 detail: format!("not run: {stopped}"),
                 on_roblox: true,
                 skipped: true,
-                physics: false,
+                unchecked: false,
             },
         })
         .collect();
@@ -1770,6 +1763,28 @@ pub fn stand_in_requires(body: &str) -> String {
     out
 }
 
+/// How a test went, from what its run says after `--rivet--`: whether it
+/// passed, whether it checked nothing, and why.
+pub fn went(result: &str) -> (bool, bool, String) {
+    match result.split_once('\n') {
+        None if result == "ok" => (true, false, String::new()),
+        // A warning Roblox printed after the outcome, such as a data
+        // store's queue, doesn't change it.
+        Some(("ok", _)) => (true, false, String::new()),
+        Some(("unchecked", at)) => (
+            true,
+            true,
+            format!(
+                "it ended without running an `expect`: the first is at {}",
+                at.lines().next().unwrap_or("")
+            ),
+        ),
+        Some(("expect", why)) => (false, false, why.to_string()),
+        Some(("error", why)) => (false, false, stopped(why)),
+        _ => (false, false, result.to_string()),
+    }
+}
+
 /// How a test went on Roblox, from what the driver heard of it.
 fn outcome(module: &crate::luau::Luau, name: &str, said: &str) -> Outcome {
     let printed = module.map.translate(said, "ServerScriptService.RivetTest");
@@ -1780,20 +1795,12 @@ fn outcome(module: &crate::luau::Luau, name: &str, said: &str) -> Outcome {
             "error\nthe test ended without a result".to_string(),
         ),
     };
-    let (passed, why) = match result.split_once('\n') {
-        None if result == "ok" => (true, String::new()),
-        // A warning Roblox printed after the outcome, such as a data
-        // store's queue, doesn't change it.
-        Some(("ok", _)) => (true, String::new()),
-        Some(("expect", why)) => (false, why.to_string()),
-        Some(("error", why)) => (false, stopped(why)),
-        _ => (false, result.clone()),
-    };
+    let (passed, unchecked, why) = went(&result);
     let mut detail = why;
     // What the game and the test printed, without the errors already named.
     let before: Vec<&str> = before.lines().filter(|l| !l.trim().is_empty()).collect();
     if (!passed || WEIGH.load(std::sync::atomic::Ordering::Relaxed)) && !before.is_empty() {
-        detail.push_str(if passed {
+        detail.push_str(if detail.is_empty() {
             "it printed:\n"
         } else {
             "\nit printed:\n"
@@ -1806,7 +1813,7 @@ fn outcome(module: &crate::luau::Luau, name: &str, said: &str) -> Outcome {
         detail,
         on_roblox: true,
         skipped: false,
-        physics: false,
+        unchecked,
     }
 }
 

@@ -10,3 +10,11 @@ lerp-by-hand.rivet:18:11: warning: a lerp written out can miss its end by the la
   18 |     print(((goal - start) * t + start) * 10)
      |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     help: write `math.lerp(start, goal, t)`: exact at both ends, at the same cost
+lerp-by-hand.rivet:40:5: warning: a lerp written out can miss its end by the last digit
+  40 |     x += (goal - x) * t
+     |     ^^^^^^^^^^^^^^^^^^^
+    help: write `x = math.lerp(x, goal, t)`: exact at both ends, at the same cost
+lerp-by-hand.rivet:42:5: warning: a lerp written out can miss its end by the last digit
+  42 |     hand.at += t * (goal - hand.at)
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: write `hand.at = math.lerp(hand.at, goal, t)`: exact at both ends, at the same cost

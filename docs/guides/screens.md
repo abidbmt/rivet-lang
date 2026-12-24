@@ -119,6 +119,28 @@ end
 
 When `got_coins` sets `coins`, the first label's text is set again; the second label reads nothing that changed, so nothing is done to it. Changes one after another, `first = top` then `last = bottom`, set what follows them once, after both.
 
+A loop that makes an Instance each turn meets this too. Every Part below follows `x`, so all of them would end where the last one is; Rivet warns, and shows the line that keeps each turn's value:
+
+```rivet,warns
+fn sea() {
+    var x = 0
+
+    while x < 1024 {
+        Part(Name: "Sea", Position: Vector3(x, 0, 0), Anchored: true, Parent: workspace)
+        x += 64
+    }
+}
+
+sea()
+```
+
+```text
+main.rivet:5:37: warning: each `Part` made here follows `x`, which line 6 sets again before anything waits, so all of them end with the last value
+  5 |         Part(Name: "Sea", Position: Vector3(x, 0, 0), Anchored: true, Parent: workspace)
+    |                                     ^^^^^^^^^^^^^^^^
+   help: keep the value as it is now, on the line before: `let position = Vector3(x, 0, 0)`
+```
+
 What a property can follow:
 
 - a `var` or `client var`

@@ -651,26 +651,13 @@ fn outcome(name: &str, text: &str) -> Outcome {
         } else {
             format!(", at {at}")
         };
-        if let Some(doing) = what.strip_prefix("needs physics to ") {
-            return Outcome {
-                name: name.to_string(),
-                passed: true,
-                detail: format!(
-                    "needs physics{at}: neither the stand-in nor a Luau execution task can {doing}; \
-                     a playtest or a live server can"
-                ),
-                on_roblox: false,
-                skipped: true,
-                physics: true,
-            };
-        }
         return Outcome {
             name: name.to_string(),
             passed: true,
             detail: format!("runs on Roblox, with --roblox: the stand-in server {what}{at}"),
             on_roblox: true,
             skipped: true,
-            physics: false,
+            unchecked: false,
         };
     }
     // A Roblox method of a vector, which a Luau vector has none of.
@@ -685,28 +672,20 @@ fn outcome(name: &str, text: &str) -> Outcome {
             ),
             on_roblox: true,
             skipped: true,
-            physics: false,
+            unchecked: false,
         };
     }
     let (printed, result) = match text.rsplit_once("--rivet--\n") {
         Some((p, r)) => (p.to_string(), r.trim_end().to_string()),
         None => (String::new(), format!("error\n{}", text.trim_end())),
     };
-    let (passed, why) = match result.split_once('\n') {
-        None if result == "ok" => (true, String::new()),
-        // A warning Roblox printed after the outcome, such as a data
-        // store's queue, doesn't change it.
-        Some(("ok", _)) => (true, String::new()),
-        Some(("expect", why)) => (false, why.to_string()),
-        Some(("error", why)) => (false, crate::tests::stopped(why)),
-        _ => (false, result.clone()),
-    };
+    let (passed, unchecked, why) = crate::tests::went(&result);
     let mut detail = why;
     let printed: Vec<&str> = printed.lines().filter(|l| !l.trim().is_empty()).collect();
     if (!passed || crate::tests::WEIGH.load(std::sync::atomic::Ordering::Relaxed))
         && !printed.is_empty()
     {
-        detail.push_str(if passed {
+        detail.push_str(if detail.is_empty() {
             "it printed:\n"
         } else {
             "\nit printed:\n"
@@ -719,7 +698,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
         detail,
         on_roblox: false,
         skipped: false,
-        physics: false,
+        unchecked,
     }
 }
 

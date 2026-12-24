@@ -3613,45 +3613,45 @@ class PinShortcutService Instance service
 class PitchShiftSoundEffect SoundEffect creatable
   prop Octave: number
 class PlaceAssetIdsService Instance service
-class PlaceSettings Instance service
-  fn GetActiveRollouts() -> any
-  fn GetCustomBodyTypeScale() -> NumberRange
-  fn GetCustomHeadScale() -> NumberRange
-  fn GetCustomHeight() -> NumberRange
-  fn GetCustomHeightScale() -> NumberRange
-  fn GetCustomProportionsScale() -> NumberRange
-  fn GetCustomWidthScale() -> NumberRange
-  fn GetEnableClimbing() -> bool
-  fn GetEnableCrouching() -> bool
-  fn GetEnableFallingDown() -> bool
-  fn GetEnableGettingUp() -> bool
-  fn GetEnableJumping() -> bool
-  fn GetEnableRunning() -> bool
-  fn GetEnableSitting() -> bool
-  fn GetEnableSprinting() -> bool
-  fn GetEnableSwimming() -> bool
-  fn GetEnableTurning() -> bool
-  fn GetHitAndTouchDetectionMode() -> Enum.AvatarSettingsHitAndTouchDetectionMode
-  fn GetRolloutState(rolloutName: string) -> any
-  fn PublishToExperience() -> ()
-  fn SetCustomBodyTypeScale(value: NumberRange) -> ()
-  fn SetCustomHeadScale(value: NumberRange) -> ()
-  fn SetCustomHeight(value: NumberRange) -> ()
-  fn SetCustomHeightScale(value: NumberRange) -> ()
-  fn SetCustomProportionsScale(value: NumberRange) -> ()
-  fn SetCustomWidthScale(value: NumberRange) -> ()
-  fn SetEnableClimbing(enabled: bool) -> ()
-  fn SetEnableCrouching(enabled: bool) -> ()
-  fn SetEnableFallingDown(enabled: bool) -> ()
-  fn SetEnableGettingUp(enabled: bool) -> ()
-  fn SetEnableJumping(enabled: bool) -> ()
-  fn SetEnableRunning(enabled: bool) -> ()
-  fn SetEnableSitting(enabled: bool) -> ()
-  fn SetEnableSprinting(enabled: bool) -> ()
-  fn SetEnableSwimming(enabled: bool) -> ()
-  fn SetEnableTurning(enabled: bool) -> ()
-  fn SetHitAndTouchDetectionMode(hitAndTouchDetectionMode: Enum.AvatarSettingsHitAndTouchDetectionMode) -> ()
-  fn SetRolloutState(rolloutName: string, state: any) -> ()
+class PlaceSettings Instance service plugin
+  fn GetActiveRollouts() -> any plugin
+  fn GetCustomBodyTypeScale() -> NumberRange plugin
+  fn GetCustomHeadScale() -> NumberRange plugin
+  fn GetCustomHeight() -> NumberRange plugin
+  fn GetCustomHeightScale() -> NumberRange plugin
+  fn GetCustomProportionsScale() -> NumberRange plugin
+  fn GetCustomWidthScale() -> NumberRange plugin
+  fn GetEnableClimbing() -> bool plugin
+  fn GetEnableCrouching() -> bool plugin
+  fn GetEnableFallingDown() -> bool plugin
+  fn GetEnableGettingUp() -> bool plugin
+  fn GetEnableJumping() -> bool plugin
+  fn GetEnableRunning() -> bool plugin
+  fn GetEnableSitting() -> bool plugin
+  fn GetEnableSprinting() -> bool plugin
+  fn GetEnableSwimming() -> bool plugin
+  fn GetEnableTurning() -> bool plugin
+  fn GetHitAndTouchDetectionMode() -> Enum.AvatarSettingsHitAndTouchDetectionMode plugin
+  fn GetRolloutState(rolloutName: string) -> any plugin
+  fn PublishToExperience() -> () plugin
+  fn SetCustomBodyTypeScale(value: NumberRange) -> () plugin
+  fn SetCustomHeadScale(value: NumberRange) -> () plugin
+  fn SetCustomHeight(value: NumberRange) -> () plugin
+  fn SetCustomHeightScale(value: NumberRange) -> () plugin
+  fn SetCustomProportionsScale(value: NumberRange) -> () plugin
+  fn SetCustomWidthScale(value: NumberRange) -> () plugin
+  fn SetEnableClimbing(enabled: bool) -> () plugin
+  fn SetEnableCrouching(enabled: bool) -> () plugin
+  fn SetEnableFallingDown(enabled: bool) -> () plugin
+  fn SetEnableGettingUp(enabled: bool) -> () plugin
+  fn SetEnableJumping(enabled: bool) -> () plugin
+  fn SetEnableRunning(enabled: bool) -> () plugin
+  fn SetEnableSitting(enabled: bool) -> () plugin
+  fn SetEnableSprinting(enabled: bool) -> () plugin
+  fn SetEnableSwimming(enabled: bool) -> () plugin
+  fn SetEnableTurning(enabled: bool) -> () plugin
+  fn SetHitAndTouchDetectionMode(hitAndTouchDetectionMode: Enum.AvatarSettingsHitAndTouchDetectionMode) -> () plugin
+  fn SetRolloutState(rolloutName: string, state: any) -> () plugin
 class PlaceStatsService Instance service
 class PlacesService Instance service
 class Plane PlaneConstraint creatable deprecated
