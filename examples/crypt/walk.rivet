@@ -23,7 +23,7 @@ pub fn walk(man: Fighter, at: Now) {
     match near.doing {
         Ready => {
             turn = TURN
-            pace = if hands.run and hands.ahead > 0.5 { kind.run } else { kind.walk }
+            pace = if hands.run and hands.walk.Y > 0.5 { kind.run } else { kind.walk }
         }
         Guard => {
             turn = TURN
@@ -56,8 +56,8 @@ pub fn walk(man: Fighter, at: Now) {
     if let speed = carried {
         near.velocity = ahead * speed
     } else {
-        let forward = math.clamp(hands.ahead, -1, 1)
-        let side = math.clamp(hands.side, -1, 1)
+        let forward = math.clamp(hands.walk.Y, -1, 1)
+        let side = math.clamp(hands.walk.X, -1, 1)
         var wish = ahead * (forward * if forward < 0 { BACK_SHARE } else { 1 }) + right_of(near.yaw) * (side * BACK_SHARE)
 
         if wish.Magnitude > 1 {

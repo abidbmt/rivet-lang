@@ -182,15 +182,8 @@ fn pace(runner: Runner) -> number {
 }
 
 client {
+    screen.follow(Keys)
     screen.run()
-
-    on Keys.dash.Pressed {
-        screen.hands.dash.press()
-    }
-
-    on Keys.brake.StateChanged |held| {
-        screen.hands.brake = held
-    }
 
     on Keys.heal.Pressed {
         heal()
