@@ -305,9 +305,8 @@ test("however many there are, two strike at a time, and a brute strikes alone") 
         var weight = 0
 
         for foe in minds.all {
-            weight += match foe.plan {
-                Strike(_, _) => KINDS[foe.man.near.kind].habits.weight
-                _ => 0
+            if foe.plan is .Strike {
+                weight += KINDS[foe.man.near.kind].habits.weight
             }
 
             if last[foe.man.id] != foe.man.near.fight.moves {

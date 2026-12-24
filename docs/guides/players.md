@@ -1,5 +1,10 @@
 # Players
 
+<!-- guide 10
+job: what each player has, keeps and sees: their own state, the leaderboard, messages
+luau: tables keyed by player, `leaderstats` folders, a remote per message
+-->
+
 What a player has while they are here, what they keep between visits, what the leaderboard shows, and a line on their screen. In Luau, that is a table keyed by player, cleared by hand in `PlayerRemoving`, a `leaderstats` folder of `IntValue`s kept in step by hand, and a remote and a label for messages.
 
 ## What a player has while here: player struct

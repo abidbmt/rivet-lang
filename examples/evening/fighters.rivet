@@ -44,10 +44,8 @@ fn cover_for(evening: Evening, ways: Ways, man: Trooper, about: Vector3, within:
         let cover = spot.cover ?? continue
 
         -- On the way somewhere a place counts only when it is nearer to there.
-        if let goal = goal {
-            if (spot.at - goal).Magnitude > (man.at - goal).Magnitude - gains {
-                continue
-            }
+        if goal != nil and (spot.at - goal).Magnitude > (man.at - goal).Magnitude - gains {
+            continue
         }
 
         if off.Magnitude < 9 * METRE or off.Unit.Dot(cover) < 0.62 {
@@ -104,10 +102,7 @@ fn take_post(evening: Evening, ways: Ways, man: Trooper, about: Vector3, within:
 
 -- Whether somebody's post is of any use against whom they mind.
 fn posted_well(man: Trooper) -> bool {
-    match man.task {
-        Post(at, look, behind) => behind and toward(at, man.foe_at).Dot(look) > 0.35
-        _ => false
-    }
+    if let Post(at, look, behind) = man.task { behind and toward(at, man.foe_at).Dot(look) > 0.35 } else { false }
 }
 
 -- Each man of a squad for himself, near its leader or in his place. The leader himself too, when a program leads.
@@ -117,10 +112,10 @@ pub fn stand_and_fire(evening: Evening, ways: Ways, men: [Trooper], about: Vecto
             continue
         }
 
-        let strays = if let about = about { (post_of(man) - about).Magnitude > (within + 12) * METRE } else { false }
-
-        if strays or not posted_well(man) {
-            take_post(evening, ways, man, if strays { about! } else { man.at }, if strays { within } else { 16 }, goal)
+        if about != nil and (post_of(man) - about).Magnitude > (within + 12) * METRE {
+            take_post(evening, ways, man, about, within, goal)
+        } else if not posted_well(man) {
+            take_post(evening, ways, man, man.at, 16, goal)
         }
     }
 }

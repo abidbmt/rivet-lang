@@ -1,5 +1,10 @@
 # Change a number while you play
 
+<!-- guide 250
+job: how fast, how far, how hard: tried in the match, and kept in the file
+luau: attributes read again everywhere, and copied back by hand
+-->
+
 How a game feels is found by many small tries. With `rivet dev` running, a number you change goes into the match you are playing, on the server and on every player's screen, and into its `.rivet` file. The game's code says nothing of it.
 
 ```rivet

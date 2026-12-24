@@ -29,4 +29,7 @@ pub struct Sending[T] {
 
     -- A buffer of the bytes written so far, up to a place.
     taken: fn(int) -> buffer
+
+    -- Copies them into a buffer of the library's own, at a place that has room for them.
+    put: fn(int, buffer, int)
 }

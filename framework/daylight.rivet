@@ -1,5 +1,5 @@
 -- How a sky looks on a player's screen: the light of the hour, fog, clouds, rain that stops at a roof, and ground that
--- gets wet. How to use it: docs/guides/sky.md.
+-- gets wet; and `flash_far`, the flash of a gun that fog or dark hides. How to use it: docs/guides/sky.md.
 --
 -- It draws what `rivet.sky` says, and fades to nothing where that says one sees no farther, on a strong machine and on a
 -- weak one. The light the place was made with is what it looks like at noon under a clear sky.

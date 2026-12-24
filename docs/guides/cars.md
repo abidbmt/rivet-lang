@@ -1,5 +1,10 @@
 # A car on a hilly field
 
+<!-- guide 70
+job: springs, tyres, gears and tracks, over parts, meshes and terrain: at once for its driver, and the server decides
+luau: springs, hinges and a VehicleSeat tuned by hand, and the car given to the player's machine
+-->
+
 It has springs, tyres and a motor, climbs a hill, jumps off a ramp, and pushes a crate by its weight. Its driver feels each key at once, and the server decides. In Luau you either tune Roblox's own springs and hinges, and give the car to the player's machine, or write all of this twice.
 
 `rivet.car` has the car ready. This guide puts it on a field, from an empty folder, in about 15 minutes. It assumes [Acting at once](at-once.md): a thing, its `near` and `hands`, and the two sides.
