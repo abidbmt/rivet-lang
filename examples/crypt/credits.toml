@@ -1,4 +1,60 @@
 [[credit]]
+files = ["sounds.rivet"]
+name = "The sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2026"
+maker = "344 Audio, BluezoneCorp, Bottle Rocket Fx, Coll Anderson, Conor Bradley, Double Trouble Audio, Eiravaein Works, Epic Stock Media, Game Audio Factory, Gamemaster Audio, Glitchedtones, Hzandbits, InMotionAudio, InspectorJ, Jake Fielding, Joshua Reinhardt, Justsoundeffects, L.A. Sounds, Levan Nadashvili, Matt Script, Olivier Girardot, Phase 4 Libraries, Pole Position Production, RDGSFX002, Red Libraries, Robert Cordova, Rock The Speakerbox, Shapeforms, ShapingWaves, SmartSoundFX, SoundBits, SoundFxwizard, Soundopolis, Soundrangers, Sounds Great, Studio 23, The AudioVille, The Chris Alan, The Sound Keeper, TheLibrarybyEmptySea, Timothy McHugh, Tovusound"
+source = "https://sonniss.com/gameaudiogdc"
+license = "Sonniss GameAudioGDC, free in games"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/kit.glb"]
+name = "The crypt's stones, vaults, graves and bones"
+maker = "Rivet"
+source = "art/place/src"
+license = "ours"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/grain/stone-color.jpg", "art/place/grain/stone-normal.jpg", "art/place/grain/stone-rough.jpg", "art/place/grain/floor-normal.jpg", "art/place/grain/floor-rough.jpg"]
+name = "rock_08, changed"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/rock_08"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/grain/earth-color.jpg", "art/place/grain/earth-normal.jpg", "art/place/grain/earth-rough.jpg"]
+name = "sandstone_cracks, changed"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/sandstone_cracks"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/grain/bone-color.jpg", "art/place/grain/bone-normal.jpg", "art/place/grain/bone-rough.jpg"]
+name = "plastered_stone_wall, changed"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/plastered_stone_wall"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/things.glb"]
+name = "treasure_chest, changed"
+maker = "Rico Cilliers"
+source = "https://polyhaven.com/a/treasure_chest"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/things.glb"]
+name = "gothic_statue, changed"
+maker = "Benny Weimer"
+source = "https://polyhaven.com/a/gothic_statue"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
 files = ["art/knight.glb", "art/skeleton.glb", "art/bearer.glb"]
 name = "Knight, changed: a coat with a skirt, closed fists and bones"
 maker = "Blueprint Games (Vahil)"
@@ -60,52 +116,4 @@ name = "Graphics Lab Motion Capture Database, created with funding from NSF EIA-
 maker = "Carnegie Mellon University"
 source = "http://mocap.cs.cmu.edu"
 license = "Free to change and use, also in what is sold; the recordings themselves may not be resold"
-taken = "2026-12-24"
-
-[[credit]]
-files = ["art/place/kit.glb"]
-name = "The crypt's stones, vaults, graves and bones"
-maker = "Rivet"
-source = "art/place/src"
-license = "ours"
-taken = "2026-12-24"
-
-[[credit]]
-files = ["art/place/grain/stone-color.jpg", "art/place/grain/stone-normal.jpg", "art/place/grain/stone-rough.jpg", "art/place/grain/floor-normal.jpg", "art/place/grain/floor-rough.jpg"]
-name = "rock_08, changed"
-maker = "Rob Tuytel"
-source = "https://polyhaven.com/a/rock_08"
-license = "CC0"
-taken = "2026-12-24"
-
-[[credit]]
-files = ["art/place/grain/earth-color.jpg", "art/place/grain/earth-normal.jpg", "art/place/grain/earth-rough.jpg"]
-name = "sandstone_cracks, changed"
-maker = "Rob Tuytel"
-source = "https://polyhaven.com/a/sandstone_cracks"
-license = "CC0"
-taken = "2026-12-24"
-
-[[credit]]
-files = ["art/place/grain/bone-color.jpg", "art/place/grain/bone-normal.jpg", "art/place/grain/bone-rough.jpg"]
-name = "plastered_stone_wall, changed"
-maker = "Rob Tuytel"
-source = "https://polyhaven.com/a/plastered_stone_wall"
-license = "CC0"
-taken = "2026-12-24"
-
-[[credit]]
-files = ["art/place/things.glb"]
-name = "treasure_chest, changed"
-maker = "Rico Cilliers"
-source = "https://polyhaven.com/a/treasure_chest"
-license = "CC0"
-taken = "2026-12-24"
-
-[[credit]]
-files = ["art/place/things.glb"]
-name = "gothic_statue, changed"
-maker = "Benny Weimer"
-source = "https://polyhaven.com/a/gothic_statue"
-license = "CC0"
 taken = "2026-12-24"

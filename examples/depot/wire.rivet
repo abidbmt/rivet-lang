@@ -82,14 +82,16 @@ pub fn compare(tick: int) -> [Astray] {
         let walks = unit.told_speed.Magnitude > 0
         let turned = dot(unit.told_way, unit.way) < ALIKE
 
+        let stands = not walks and not unit.going and not turned
+
         -- One who stands may still be pushed.
-        if unit.told >= 0 and not (walks or unit.going or turned) and unit.at == unit.was {
+        if unit.told >= 0 and stands and unit.at == unit.was {
             continue
         }
 
         let off = (unit.at - thought(unit, tick)).Magnitude
 
-        if off > SLACK or unit.told < 0 or walks and not unit.going or turned {
+        if off > SLACK or unit.told < 0 or (walks and not unit.going) or turned {
             -- What others push it by is over in a step: clients are told how it gets on along its own way,
             -- so it faces there too.
             let pace = if unit.going { math.max(dot(unit.speed, unit.way), 0) } else { 0 }
