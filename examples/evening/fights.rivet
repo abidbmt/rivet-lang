@@ -48,7 +48,7 @@ fn count(evening: Evening, side: Side) -> Count {
 
 test("thirty-six go at twelve in the ford, from cover to cover") {
     attack(evening, 4, 12, |man, at| {
-        arena.at.thing(man.id)!.near.at = at
+        arena.at.thing(man.id)!.near.body.at = at
         man.at = at
     })
 

@@ -28,7 +28,7 @@ client fn someone(me: Soldier) -> Soldier? {
             _ => false
         }
 
-        let far = (man.near.at - me.near.at).Magnitude + if lies { 0 } else { METRE }
+        let far = (man.near.body.at - me.near.body.at).Magnitude + if lies { 0 } else { METRE }
 
         if (lies or man.near.hurt) and far < least {
             least = far
@@ -42,7 +42,7 @@ client fn someone(me: Soldier) -> Soldier? {
 client fn at_truck(me: Soldier) -> bool {
     let place = truck_place(my_road, truck_run, seconds())
     let stands = seconds() >= truck_run.began + truck_run.takes()
-    stands and ((place * CFrame(0, 0, 4 * METRE)).Position - me.near.at).Magnitude < 4.3 * METRE
+    stands and ((place * CFrame(0, 0, 4 * METRE)).Position - me.near.body.at).Magnitude < 4.3 * METRE
 }
 
 client fn time_left(left: int) -> string {
@@ -68,7 +68,7 @@ pub client fn look_near() {
             hint = "F  get off"
             return
         }
-        Walking => {}
+        Up => {}
         _ => return
     }
 

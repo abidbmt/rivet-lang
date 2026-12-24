@@ -1,0 +1,183 @@
+-- A bullet in the air, which slows as the real one does and falls, and whom and what it meets on its way. How to
+-- use it: docs/guides/soldier.md.
+--
+-- The server's bullets decide. A player's machine flies its own shots the same way, to show at once what they strike.
+
+use rivet.act.{Thing}
+use rivet.boxes.{Boxes, Struck, meets}
+
+let METRE = 1 / 0.28        -- studs
+let FALL = 9.80665
+let SOUND = 340.3
+let AIR = 1.225
+let SLICE = 1 / 240
+
+-- The G7 shell's drag against the speed of sound.
+let MACH = [0, 0.70, 0.80, 0.85, 0.90, 0.95, 0.975, 1.00, 1.025, 1.05, 1.10, 1.20, 1.30, 1.40, 1.50, 1.60, 1.80, 2.00, 2.20, 2.50, 3.00]
+let DRAG = [0.120, 0.119, 0.124, 0.131, 0.146, 0.205, 0.299, 0.380, 0.402, 0.404, 0.401, 0.388, 0.373, 0.358, 0.344, 0.332, 0.312, 0.298, 0.286, 0.270, 0.242]
+
+fn drag(speed: number) -> number {
+    let mach = speed / SOUND
+
+    for i in 2..MACH.len() {
+        if mach < MACH[i] {
+            return math.lerp(DRAG[i - 1], DRAG[i], (mach - MACH[i - 1]) / (MACH[i] - MACH[i - 1]))
+        }
+    }
+
+    DRAG[DRAG.len()]
+}
+
+-- What is fired: metres a second as it leaves, and the G7 drag its box names, in pounds a square inch.
+pub struct Cartridge {
+    speed: number = 880
+    drag_g7: number = 0.151
+}
+
+pub struct Flight {
+    at: Vector3
+    velocity: Vector3
+    drag_g7: number
+}
+
+-- What the air and the ground do to it, in metres a second each second.
+fn pull(velocity: Vector3, drag_g7: number) -> Vector3 {
+    let speed = velocity.Magnitude
+    let hold = AIR * math.pi / 8 / (drag_g7 * 703.07)
+    velocity * (-hold * speed * drag(speed)) - Vector3(0, FALL, 0)
+}
+
+pub fn shot(from: Vector3, way: Vector3, of: Cartridge) -> Flight {
+    Flight(at: from, velocity: way * (of.speed * METRE), drag_g7: of.drag_g7)
+}
+
+-- Moves it on by one step of the game, a sixtieth of a second.
+pub fn fly(flight: Flight) {
+    for _ in 1..4 {
+        let velocity = flight.velocity / METRE
+        let middle = velocity + pull(velocity, flight.drag_g7) * (SLICE / 2)
+        flight.at += middle * (SLICE * METRE)
+        flight.velocity += pull(middle, flight.drag_g7) * (SLICE * METRE)
+    }
+}
+
+-- How long it takes to go `far` metres, and how far it falls on the way.
+pub fn reach(far: number, of: Cartridge) -> (number, number) {
+    let flight = shot(Vector3.zero, Vector3(0, 0, -1), of)
+    var time = 0.0
+    var last = Vector3.zero
+
+    while -flight.at.Z < far * METRE and time < 3 {
+        last = flight.at
+        fly(flight)
+        time += SLICE * 4
+    }
+
+    let share = (far * METRE + last.Z) / (last.Z - flight.at.Z)
+    (time - SLICE * 4 * (1 - share), -math.lerp(last.Y, flight.at.Y, share) / METRE)
+}
+
+let FARTHEST = 90
+
+-- One in the air: whose it is and which of theirs, and where it left the gun.
+pub struct Round {
+    of: int
+    number: int
+    flight: Flight
+    came: Vector3
+
+    -- Steps in the air, and whom it has flown past closely.
+    age: int = 0
+    passed: [int] = []
+
+    -- Whether it is still worth flying: for a second and a half.
+    fn flies_on(self) -> bool {
+        self.age < FARTHEST
+    }
+}
+
+-- A box of somebody's body. `part` is an enum of the game's.
+pub struct Limb[P] {
+    part: P
+    at: CFrame
+    size: Vector3
+}
+
+pub enum Met[T, S, P] {
+    Wall(struck: Struck[S])
+    Body(who: T, part: P, at: Vector3)
+}
+
+-- How near a bullet has to come to somebody's middle for their limbs to be asked, in metres; the middle is so high.
+let ASKED = 4
+let MIDDLE = 0.9
+
+-- Flies a round on by one step, among things whose feet are at `feet` and whose bodies are these `limbs`, the head
+-- first; `nil` for one that no bullet stops at. Whoever's head it passes within `near` metres hears of it once.
+pub fn flies[S, P, N, O, K, H](
+    round: Round,
+    ground: Boxes[S],
+    things: [Thing[N, O, K, H]],
+    feet: fn(Thing[N, O, K, H]) -> Vector3,
+    limbs: fn(Thing[N, O, K, H]) -> [Limb[P]]?,
+    passes: fn(Thing[N, O, K, H]),
+    near: number,
+) -> Met[Thing[N, O, K, H], S, P]? {
+    let from = round.flight.at
+    fly(round.flight)
+    round.age += 1
+    var to = round.flight.at
+    var met: Met[Thing[N, O, K, H], S, P]? = nil
+
+    if let wall = ground.struck(from, to) {
+        met = .Wall(wall)
+        to = wall.at
+    }
+
+    let way = to - from
+    let long = way.Magnitude
+
+    if long < 1e-6 {
+        return met
+    }
+
+    var nearest = 1.0
+
+    for thing in things {
+        if thing.id == round.of {
+            continue
+        }
+
+        -- How near it comes to the middle of them, before anything finer.
+        let middle = feet(thing) + Vector3(0, MIDDLE * METRE, 0)
+        let along = math.clamp((middle - from).Dot(way) / (long * long), 0, 1)
+
+        if (from + way * along - middle).Magnitude > ASKED * METRE {
+            continue
+        }
+
+        let body = limbs(thing) ?? continue
+
+        for limb in body {
+            let start: Vector3 = limb.at.PointToObjectSpace(from)
+            let end: Vector3 = limb.at.PointToObjectSpace(to)
+
+            if let (at, _) = meets(start, end - start, limb.size / 2) {
+                if at < nearest {
+                    nearest = at
+                    met = .Body(thing, limb.part, from + way * at)
+                }
+            }
+        }
+
+        let head = body[1].at.Position
+        let past = math.clamp((head - from).Dot(way) / (long * long), 0, 1)
+
+        if (from + way * past - head).Magnitude < near * METRE and not round.passed.contains(thing.id) {
+            round.passed.push(thing.id)
+            passes(thing)
+        }
+    }
+
+    met
+}

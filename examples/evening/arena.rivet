@@ -1,13 +1,12 @@
-use rivet.act.{host, repacked, screen_of, Packet, Rules}
-use arms.{arms}
 use field.{Field, SEEN}
-use numbers.{METRE}
-use valley.{field, my_field}
-use gun.{Launch, gun}
 use harm.{fly_on, launch}
-use soldier.{Doing, Near, Own, Kept, Hands, Noise, Soldier, Now, still_legs}
-use walk.{walk}
-use wire.{NearSent, OwnSent, near_heard, near_sent, own_heard, own_sent, surprised}
+use numbers.{METRE, numbers}
+use rivet.act.{host, screen_of, Packet, Rules}
+use rivet.bullet.{Flight, shot}
+use rivet.rifle.{handle, handle_plainly}
+use rivet.walk.{lie, walk}
+use soldier.{Near, Own, Kept, Hands, Noise, Soldier, Now, able}
+use valley.{field, my_field}
 
 -- The soldiers: one step for each, 60 times a second, on the server and on their own player's machine.
 
@@ -17,86 +16,88 @@ let NEARER = 6
 
 -- What only the server does in a step: a bullet that leaves a gun, and those in the air.
 pub struct Work {
-    launch: Launch = |_, _| {}
+    launch: fn(Soldier, Flight) = |_, _| {}
     fly: fn(Soldier, Now) = |_, _| {}
 }
 
 fn step(field: Field, man: Soldier, at: Now, work: Work) {
     work.fly(man, at)
 
-    if man.player == nil {
-        if not still(man) {
-            let _ = walk(field, man)
-        }
-
-        arms(field, man, at, work.launch)
-        return
-    }
-
-    if walk(field, man) {
+    if (man.player != nil or not still(man)) and legs(field, man) and man.player != nil {
         at.tell(.Climb(man.id))
     }
 
-    gun(field, man, at, work.launch)
+    let near = man.near
+    let hands = man.hands
+    let rifle = man.own().rifle
+    let can = able(near, man.own().tired)
+
+    -- Only a player looks along the gun itself.
+    let did = if man.player != nil {
+        handle(rifle, field, near.body, near.arms, hands.walk, hands.gun, numbers.man, can, man.id, at.tick)
+    } else {
+        handle_plainly(rifle, field, near.body, near.arms, hands.walk, hands.gun, numbers.man, can, man.id, at.tick)
+    }
+
+    match did {
+        Fired(from, way) => {
+            at.tell(.Shot(man.id, rifle.shots, from, way))
+            work.launch(man, shot(from, way, numbers.man.shooting.cartridge))
+        }
+        Dry => at.tell(.Dry(man.id))
+        Switched => at.tell(.Switch(man.id))
+        Nothing => {}
+    }
+}
+
+-- One step of the legs, whatever they are on. Whether a climb began.
+fn legs(field: Field, man: Soldier) -> bool {
+    let near = man.near
+    let hands = man.hands
+    let own = man.own()
+    let body = near.body
+    let how = numbers.man.walking
+    let can = able(near, own.tired)
+    body.look(hands.walk)
+
+    match near.doing {
+        Up => {
+            if walk(body, field, hands.walk, how, can) {
+                near.arms.go(.Raising)
+                return true
+            }
+        }
+        Down(_) | Fallen(_) => lie(body, field)
+        Carried(_) | Riding(_) => body.velocity = Vector3.zero
+    }
+
+    own.tired = how.tired(own.tired, near.doing != .Up or body.climb != nil or body.runs(hands.walk, can))
+    false
 }
 
 -- Whether a program's body stands as it is to stand: then there is nothing to work out.
 fn still(man: Soldier) -> bool {
-    let near = man.near
-    let hands = man.hands
+    let body = man.near.body
+    let hands = man.hands.walk
 
-    match near.doing {
+    match man.near.doing {
         Carried(_) | Riding(_) => return true
-        Down(_) | Fallen(_) => return near.since.age() > 2
-        _ => {}
+        Down(_) | Fallen(_) => return man.near.since.age() > 2
+        Up => {}
     }
 
-    hands.ahead == 0 and hands.side == 0 and not hands.climb.waits() and near.doing == .Walking and near.velocity == Vector3.zero
-        and near.crouch == if hands.crouch { 1 } else { 0 }
-}
-
-fn same(mine: Doing, told: Doing) -> bool {
-    match mine {
-        Walking => told == .Walking
-        Climbing(_, _, to) => match told {
-            Climbing(_, _, there) => (to - there).Magnitude < 0.03
-            _ => false
-        }
-        Fallen(_) => match told {
-            Fallen(_) => true
-            _ => false
-        }
-        Down(_) => match told {
-            Down(_) => true
-            _ => false
-        }
-        Carried(by) => match told {
-            Carried(there) => there == by
-            _ => false
-        }
-        Riding(seat) => match told {
-            Riding(there) => there == seat
-            _ => false
-        }
-    }
+    hands.ahead == 0 and hands.side == 0 and not hands.climb.waits() and body.climb == nil and body.velocity == Vector3.zero
+        and body.crouch == if hands.crouch { 1 } else { 0 }
 }
 
 -- Whether what a player's machine worked out is near enough to what the server did.
 fn close(mine: Near, told: Near) -> bool {
-    if mine.hurt != told.hurt or mine.burden != told.burden or not same(mine.doing, told.doing) {
+    if mine.hurt != told.hurt or mine.burden != told.burden or "{mine.doing}" != "{told.doing}" {
         return false
     }
 
     -- Where the truck or somebody's shoulders take them is not theirs to know.
-    if still_legs(mine) {
-        return true
-    }
-
-    (mine.at - told.at).Magnitude < 0.03
-        and (mine.velocity - told.velocity).Magnitude < 0.3
-        and math.abs(mine.crouch - told.crouch) < 0.02
-        and math.abs(mine.lean - told.lean) < 0.02
-        and math.abs(mine.shaken - told.shaken) < 0.03
+    mine.doing != .Up or mine.body.same(told.body) and math.abs(mine.arms.shaken - told.arms.shaken) < 0.03
 }
 
 pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands, Noise] {
@@ -110,7 +111,7 @@ pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands,
         nearer: NEARER,
 
         -- Nobody is told of who stands past the haze.
-        place: |man| CFrame(man.near.at),
+        place: |man| CFrame(man.near.body.at),
         reach: (SEEN + 20) * METRE,
     )
 }
@@ -124,22 +125,17 @@ pub client let screen = screen_of(rules(my_field), Players.LocalPlayer!, |sound|
     }
 })
 
--- What this machine worked out for its own soldier in a step.
-client fn mine(tick: int) -> Own? {
-    screen.own()?.track.memories[tick]?.own
-}
-
-client remote fn show(packet: Packet[NearSent, OwnSent, Noise]) {
-    screen.hear(repacked(packet, near_heard, |own| own_heard(own, mine(packet.tick))))
+client remote fn show(packet: Packet[Near, Own, Noise]) {
+    screen.hear(packet)
 }
 
 @latest
-client remote fn show_newest(packet: Packet[NearSent, OwnSent, Noise]) {
-    screen.hear_newest(repacked(packet, near_heard, |own| own_heard(own, mine(packet.tick))))
+client remote fn show_newest(packet: Packet[Near, Own, Noise]) {
+    screen.hear_newest(packet)
 }
 
 pub let arena = host(
     rules(field, Work(launch: launch, fly: fly_on)),
-    |player, packet| show(player, repacked(packet, near_sent, |own| own_sent(own, true))),
-    |player, packet| show_newest(player, repacked(packet, near_sent, |own| own_sent(own, surprised(packet)))),
+    |player, packet| show(player, packet),
+    |player, packet| show_newest(player, packet),
 )

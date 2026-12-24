@@ -5,8 +5,7 @@ use field.{Field}
 use numbers.{METRE, numbers}
 use people.{Evening, Trooper}
 use soldier.{Soldier}
-use spring.{Spring, settled}
-use walk.{eye_of, feet_of}
+use rivet.spring.{Spring, settled}
 
 -- What the hands of a program do with an enemy: up over the wall and down behind it, the gun on him, and bursts. Whom
 -- they mind is the rules' to say (eyes.rivet), where they stand too (fighters.rivet).
@@ -60,20 +59,23 @@ fn mate_ahead(evening: Evening, who: Trooper, from: Vector3, to: Vector3) -> boo
 pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: Aim, cover: Vector3?, tick: int) -> bool {
     let hands = man.hands
     let near = man.near
-    let own = man.own()
+    let body = near.body
+    let rifle = man.own().rifle
+    let ready = near.arms.grip == .Ready
     let fighting = numbers.fighting
+    let walking = numbers.man.walking
     let clock = seconds()
-    hands.aim = false
+    hands.walk.aim = false
 
-    let reaches = (who.foe_at - near.at).Magnitude < fighting.fires * METRE
+    let reaches = (who.foe_at - body.at).Magnitude < fighting.fires * METRE
 
     if near.burden or not who.fights(clock) or not reaches {
         aim.foe = 0
         aim.burst = 0
 
         -- The magazine, when nobody looks.
-        if own.rounds < 12 and near.grip == .Ready {
-            hands.reload.press()
+        if rifle.rounds < 12 and ready {
+            hands.gun.reload.press()
         }
 
         return false
@@ -83,24 +85,24 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
         aim.foe = who.foe
         aim.off = 1
         aim.burst = 0
-        aim.look.at = Vector3(near.yaw, near.pitch, 0)
+        aim.look.at = Vector3(body.yaw, body.pitch, 0)
         aim.look.speed = Vector3.zero
     }
 
-    let from = eye_of(near, feet_of(near), near.lean)
+    let from = body.eye(body.feet(walking), body.lean, walking)
 
     -- Between two looks the eyes stay on whoever they see.
-    let seen = if who.foe_seen { arena.at.thing(who.foe)?.near } else { nil }
-    let feet = if let seen = seen { feet_of(seen) } else { who.foe_at }
+    let seen = if who.foe_seen { arena.at.thing(who.foe)?.near.body } else { nil }
+    let feet = if let seen = seen { seen.feet(walking) } else { who.foe_at }
     let speed = seen?.velocity ?? Vector3.zero
     let off = feet + Vector3(0, who.foe_up * METRE, 0) - from
     let far = off.Magnitude / METRE
     let mark = off + speed * (far / 850 + 0.1)
 
     -- Up and down.
-    let covered = cover != nil and (feet - near.at).Unit.Dot(cover!) > 0.4
-    let changes = near.grip != .Ready
-    let scared = near.shaken > 0.45 or who.scared > clock
+    let covered = cover != nil and (feet - body.at).Unit.Dot(cover!) > 0.4
+    let changes = not ready
+    let scared = near.arms.shaken > 0.45 or who.scared > clock
 
     if covered {
         if scared {
@@ -116,13 +118,13 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
         aim.down = true
     }
 
-    let hidden = covered and (aim.down or changes or own.rounds == 0)
-    hands.crouch = hidden or not covered
-    hands.aim = not hidden and not hands.run
+    let hidden = covered and (aim.down or changes or rifle.rounds == 0)
+    hands.walk.crouch = hidden or not covered
+    hands.walk.aim = not hidden and not hands.walk.run
 
     let settles = 1 / (fighting.settles_in * RATE)
     let least = if speed.Magnitude > METRE { fighting.running_off } else { fighting.later_off } / fighting.first_off
-    aim.off = if who.foe_seen { math.clamp(aim.off - settles + near.shaken * settles * 1.5, least, 1.2) } else { math.min(aim.off + settles, 1) }
+    aim.off = if who.foe_seen { math.clamp(aim.off - settles + near.arms.shaken * settles * 1.5, least, 1.2) } else { math.min(aim.off + settles, 1) }
 
     -- Nobody holds still on a point: the aim goes about it, less with every moment they look.
     let t = tick / RATE + aim.sway * 7
@@ -134,16 +136,16 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     let to = Vector3(now.X + ((yaw - now.X + math.pi) % TAU - math.pi), math.asin(math.clamp(way.Y, -1, 1)) + wild.Y, 0)
     aim.look = settled(aim.look, fighting.follow, 0.9, to, 1 / RATE)
 
-    if aim.burst > 0 or (aim.look.at - Vector3(hands.yaw, hands.pitch, 0)).Magnitude > miss * STILL {
-        hands.yaw = aim.look.at.X
-        hands.pitch = math.clamp(aim.look.at.Y, -1.3, 1.3)
+    if aim.burst > 0 or (aim.look.at - Vector3(hands.walk.yaw, hands.walk.pitch, 0)).Magnitude > miss * STILL {
+        hands.walk.yaw = aim.look.at.X
+        hands.walk.pitch = math.clamp(aim.look.at.Y, -1.3, 1.3)
     }
 
     let turned = (to - aim.look.at).Magnitude
 
-    if own.rounds == 0 or own.rounds < 8 and hidden {
-        if near.grip == .Ready {
-            hands.reload.press()
+    if rifle.rounds == 0 or rifle.rounds < 8 and hidden {
+        if ready {
+            hands.gun.reload.press()
         }
     }
 
@@ -154,7 +156,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
 
     let recent = who.foe_seen or clock - who.foe_last < 3
 
-    if hidden or not recent or changes or own.hold.carry.at.X < 0.9 or far > fighting.fires or own.rounds == 0 {
+    if hidden or not recent or changes or rifle.hold.carry.at.X < 0.9 or far > fighting.fires or rifle.rounds == 0 {
         aim.burst = 0
         return true
     }
@@ -176,8 +178,8 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
         return true
     }
 
-    if own.next <= 0 and turned < wide * 2 {
-        hands.fire.press()
+    if rifle.next <= 0 and turned < wide * 2 {
+        hands.gun.fire.press()
         aim.burst -= 1
 
         if aim.burst == 0 {

@@ -7,10 +7,10 @@ use near_me.{look_near}
 use others.{draw_others}
 use shown.{draw_gun, draw_shots}
 use truck_seen.{draw_truck}
-use valley.{field}
+use valley.{field, flats}
 use view.{draw}
 
-let _ = build(field)
+let _ = build(field, flats())
 gather()
 arena.run()
 arena.before = |tick| pass(tick)

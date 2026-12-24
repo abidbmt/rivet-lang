@@ -3,14 +3,14 @@ use arena.{screen}
 use valley.{my_field}
 use keys.{Keys, reading}
 use measure.{pressed, put_right}
-use hold.{carried, eye_frame, gun_at}
 use numbers.{METRE, numbers}
-use soldier.{Near, Hands, Hold, facing, still_legs}
+use rivet.rifle.{Hold, carried, eye_frame, gun_at}
+use rivet.walk.{move, stand}
+use soldier.{Hands, Near, able, facing}
 use death.{low_eye}
 use others.{shoulders, shoulders_yaw, stance_of}
 use truck.{seat_at}
 use truck_seen.{truck_now}
-use walk.{stand, move, feet_of}
 
 -- What a player sees through their soldier's eyes, and what their hands ask for.
 
@@ -52,27 +52,27 @@ client fn turn(by: Vector2) {
 client fn ask() {
     let hands = screen.hands
     let walk = Keys.walk.GetState()
-    hands.there = true
+    hands.walk.there = true
 
     if let play = played {
         play(hands, 1 / RATE)
-        yaw = hands.yaw
-        pitch = hands.pitch
+        yaw = hands.walk.yaw
+        pitch = hands.walk.pitch
         return
     }
 
-    hands.ahead = walk.Y
-    hands.side = walk.X
-    hands.lean = Keys.lean.GetState()
-    hands.run = Keys.run.GetState()
-    hands.aim = Keys.aim.GetState() and not reading
-    hands.crouch = crouched
-    hands.trigger = Keys.fire.GetState() and not reading
-    hands.look = Keys.reload.GetState()
-    hands.yaw = yaw
-    hands.pitch = pitch
+    hands.walk.ahead = walk.Y
+    hands.walk.side = walk.X
+    hands.walk.lean = Keys.lean.GetState()
+    hands.walk.run = Keys.run.GetState()
+    hands.walk.aim = Keys.aim.GetState() and not reading
+    hands.walk.crouch = crouched
+    hands.gun.trigger = Keys.fire.GetState() and not reading
+    hands.gun.look = Keys.reload.GetState()
+    hands.walk.yaw = yaw
+    hands.walk.pitch = pitch
 
-    if hands.run and hands.ahead > 0.5 {
+    if hands.walk.run and hands.walk.ahead > 0.5 {
         crouched = false
     }
 }
@@ -94,19 +94,22 @@ pub client fn draw(dt: number) {
     let since = screen.left
     let hands = screen.hands
     shown = if since < 0 { before.copy() } else { man.near.copy() }
+    shown.body = shown.body.copy()
+    let body = shown.body
     let more = (if since < 0 { 1 + since } else { since }) / RATE
+    let can = able(shown, man.own().tired)
+    let how = numbers.man
 
-    if shown.doing == .Walking {
-        stand(my_field, shown, hands, more)
-        move(my_field, shown, hands, man.own().tired, more)
+    if shown.doing == .Up and body.climb == nil {
+        stand(body, my_field, hands.walk, how.walking, can, more)
+        move(body, my_field, hands.walk, how.walking, can, more)
     }
 
-    let tired = man.own().tired
-    held = carried(my_field, shown, if since < 0 { held_before } else { man.own().hold }, tired, hands, more)
+    held = carried(my_field, body, shown.arms, if since < 0 { held_before } else { man.own().rifle.hold }, hands.walk, how, can, more)
     let pushed = held.climb.at + held.rest
-    let feet = feet_of(shown) + shift
-    let eye = eye_frame(shown, held, feet, yaw + math.rad(pushed.X), math.clamp(pitch + math.rad(pushed.Y), -1.4, 1.4))
-    gun = gun_at(eye, shown, held, tired)
+    let feet = body.feet(how.walking) + shift
+    let eye = eye_frame(body, held, feet, yaw + math.rad(pushed.X), math.clamp(pitch + math.rad(pushed.Y), -1.4, 1.4), how.walking)
+    gun = gun_at(eye, body, shown.arms, held, can.tired, how)
     let camera = workspace.CurrentCamera ?? return
     camera.CameraType = .Scriptable
     camera.FieldOfView = math.lerp(numbers.looking.view, numbers.looking.sight_view, math.clamp(held.carry.at.X, 0, 1))
@@ -115,7 +118,7 @@ pub client fn draw(dt: number) {
     shoulders = feet
     shoulders_yaw = yaw
 
-    if still_legs(man.near) {
+    if man.near.doing != .Up {
         let at = match man.near.doing {
             Riding(seat) => (truck_now() * seat_at(seat)).Position
             Carried(by) => if let who = screen.at.thing(by) { stance_of(who).feet } else { feet }
@@ -133,13 +136,14 @@ client {
 
         if let man = screen.own() {
             before = man.near.copy()
-            held_before = man.own().hold.copy()
+            before.body = before.body.copy()
+            held_before = man.own().rifle.hold.copy()
         }
     }
 
     -- Put right, the view goes there little by little; a new life begins where it begins.
     screen.moved = |man, was| {
-        let off = feet_of(was) - feet_of(man.near)
+        let off = was.body.feet(numbers.man.walking) - man.near.body.feet(numbers.man.walking)
 
         if off.Magnitude < 2 * METRE {
             shift += off
@@ -160,7 +164,7 @@ client {
     }
 
     on Keys.climb.Pressed {
-        screen.hands.climb.press()
+        screen.hands.walk.climb.press()
         pressed()
     }
 
@@ -171,15 +175,15 @@ client {
 
         -- Whoever clicks plays: a script that a stray key started stops.
         played = nil
-        screen.hands.fire.press()
+        screen.hands.gun.fire.press()
         pressed()
     }
 
     on Keys.switch.Pressed {
-        screen.hands.switch.press()
+        screen.hands.gun.switch.press()
     }
 
     on Keys.reload.Pressed {
-        screen.hands.reload.press()
+        screen.hands.gun.reload.press()
     }
 }

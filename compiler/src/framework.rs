@@ -71,6 +71,34 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/time.rivet"),
     ),
     (
+        "rivet/boxes.rivet",
+        include_str!("../../framework/boxes.rivet"),
+    ),
+    (
+        "rivet/bullet.rivet",
+        include_str!("../../framework/bullet.rivet"),
+    ),
+    (
+        "rivet/hands.rivet",
+        include_str!("../../framework/hands.rivet"),
+    ),
+    (
+        "rivet/rifle.rivet",
+        include_str!("../../framework/rifle.rivet"),
+    ),
+    (
+        "rivet/sheet.rivet",
+        include_str!("../../framework/sheet.rivet"),
+    ),
+    (
+        "rivet/spring.rivet",
+        include_str!("../../framework/spring.rivet"),
+    ),
+    (
+        "rivet/walk.rivet",
+        include_str!("../../framework/walk.rivet"),
+    ),
+    (
         "rivet/ways.rivet",
         include_str!("../../framework/ways.rivet"),
     ),
