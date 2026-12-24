@@ -8,10 +8,10 @@ use carers.{carers_think, truck_thinks}
 use eyes.{eyes_look}
 use evening_clock.{HOME, seconds}
 use harm.{own_hit, strikes}
-use kept.{News, carried_off, enlist, kept_deed, kept_passes, rescue, told}
+use kept.{News, carried_off, enlist, let_go, kept_deed, kept_passes, rescue, told}
 use life.{Life, Person, State}
 use north.{Plan, add_band, deploy, north_thinks}
-use numbers.{Driving, METRE, Wars, numbers}
+use numbers.{Caring, Driving, METRE, Wars, numbers}
 use officer.{officer_thinks}
 use over.{Lived, ends_soon, how_it_ended, it_begins, it_ends_soon, it_is_over}
 use orders.{mark, report, rub_out, send, understood}
@@ -177,7 +177,8 @@ var tale = Tale()
 pub fn gather() {
     evening.alone = true
     now.alone = true
-    numbers.driving.speed = 9
+    numbers.driving.speed = 12
+    numbers.caring.recruit_in = 3
     numbers.driving.waits = 6
     numbers.driving.turns_in = 12
     numbers.war.owned_after = 8
@@ -270,6 +271,7 @@ pub fn ninety() {
     evening.alone = false
     now.alone = false
     numbers.driving = Driving()
+    numbers.caring = Caring()
     numbers.war = Wars()
     evening.truck.ahead = nil
     evening.truck.hired = false
@@ -765,6 +767,12 @@ fn trade(man: Trooper, other: Trooper) {
 @limit(per_second: 4)
 pub server remote fn lend_hand(player: Player, whom: int) {
     let man = who_is(player) ?? return
+
+    -- In the twenty minutes nobody has to lie there for minutes: he goes on as another of the squad.
+    if evening.alone and man.state == .Dying {
+        let_go(player.UserId)
+        return
+    }
 
     if man.seat != 0 {
         let _ = get_off(evening, man)

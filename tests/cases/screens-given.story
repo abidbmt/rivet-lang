@@ -19,3 +19,10 @@ the hud after a round and a purchase
 
   small  every device: "R o u n d 2" is 1 high, too small to read there (1 more like it)
 
+pairs that follow a number
+  ScreenGui  "Story"
+    Frame  "Dials"  size {1, 0}, {1, 0}
+      UIListLayout
+      TextLabel  text "rpm x1, x2: red from 2 to 9"  size {0.9, 0}, {0, 40}
+      TextLabel  text "km/h x3, x6: red from 2 to 8"  size {0.9, 0}, {0, 40}
+      TextLabel  text "turns x20"  size {0.9, 0}, {0, 40}

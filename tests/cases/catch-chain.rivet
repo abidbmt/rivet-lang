@@ -1,0 +1,33 @@
+-- `catch` and `try` take in each Roblox call of a chain: the one its object comes from, and one it is given.
+fn kept(name: string, key: string) -> string {
+    match catch await DataStoreService.GetDataStore(name)!.GetAsync(key) {
+        Ok(_) => "loaded"
+        Err(_) => "stopped"
+    }
+}
+
+fn sent(value: any) -> Result[string, string] {
+    let store = DataStoreService.GetDataStore("RivetCatch") ?? return Err("no store")
+    try await store.SetAsync("k2", HttpService.JSONEncode(value))
+    Ok("kept")
+}
+
+fn named(store: string) -> Result[string, string] {
+    let _ = try await DataStoreService.GetDataStore(store)!.GetAsync("k1")
+    Ok("named")
+}
+
+test("each call of a chain is caught") {
+    expect(await kept("RivetCatch", "k1") == "loaded")
+    print(await kept(string.rep("x", 60), "k1"))
+    expect(await kept(string.rep("x", 60), "k1") == "stopped")
+    expect((await named("RivetCatch") ?? "stopped") == "named")
+    expect((await named(string.rep("x", 60)) ?? "stopped") == "stopped")
+}
+
+test("and one it is given") {
+    let endless: [string: any] = [:]
+    endless["itself"] = endless
+    expect((await sent([1, 2]) ?? "stopped") == "kept")
+    expect((await sent(endless) ?? "stopped") == "stopped")
+}

@@ -2241,7 +2241,8 @@ pub struct Host[N, O, K, H, E] {
             var end = its.ends[one.number]!
 
             if size + to - from + end - start > most and size + to - from > head {
-                self.newest(viewer.player, first(self.message, self.put(size, sheet, from, to)))
+                let full = self.put(size, sheet, from, to)
+                self.newest(viewer.player, first(self.message, full))
                 size = head
                 from = 0
                 to = 0

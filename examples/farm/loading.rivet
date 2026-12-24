@@ -1,3 +1,5 @@
+use dressed.{put_up}
+use kit.{Shapes, finished}
 use worn.{both_dressed}
 
 -- Black, until the pictures of the soldiers and the gun are there. Roblox shows a body plain white before, can't
@@ -11,6 +13,26 @@ client let SEEN_FOR = 7
 
 client var bodies: [Model] = []
 
+-- One of each shape of the farm, small, so that its pictures are there when the black goes.
+client let samples: [BasePart] = []
+
+client fn show_samples() {
+    let known: Set[string] = Set([])
+
+    for model in [Shapes.kit, Shapes.house, Shapes.land] {
+        for shape in model.GetDescendants() {
+            if shape is BasePart and not known.has(shape.Name) {
+                known.add(shape.Name)
+                let part = shape.Clone() as? BasePart ?? continue
+                finished(part)
+                part.Size *= 2 / math.max(part.Size.X, part.Size.Y, part.Size.Z)
+                part.Parent = workspace
+                samples.push(part)
+            }
+        }
+    }
+}
+
 client {
     on RunService.RenderStepped {
         let eye = workspace.CurrentCamera?.CFrame ?? return
@@ -18,6 +40,10 @@ client {
         if loading {
             for (i, body) in bodies.enumerate() {
                 body.PivotTo(eye * CFrame(i * 6 - 3, -3, -12))
+            }
+
+            for (i, part) in samples.enumerate() {
+                part.CFrame = eye * CFrame((i % 14 - 6.5) * 2.4, (i // 14 - 4) * 2.4, -24)
             }
         }
     }
@@ -38,9 +64,17 @@ client {
     -- The rest of the game begins meanwhile.
     spawn {
         bodies = both_dressed()
+        show_samples()
+        await put_up()
         await task.wait(SEEN_FOR)
         loading = false
         shade.Destroy()
+
+        for part in samples {
+            part.Destroy()
+        }
+
+        samples.clear()
 
         -- They stay, far below the ground, so that nothing is thrown out again.
         for body in bodies {

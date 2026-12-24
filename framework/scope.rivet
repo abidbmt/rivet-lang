@@ -110,10 +110,13 @@ pub struct Scope {
 
         let camera = workspace.CurrentCamera!
         let out = CFrame(HINGE) * CFrame.Angles(0, 0, math.rad(-100) * (1 - self.fold.at.X)) * CFrame(-HINGE)
-        let lies = there * CFrame(gun.lens + Vector3(0, 0, BEHIND)) * out
+
+        -- Folded out it goes down beside the gun and away: it would stand in the picture as large as the sight.
+        let away = Vector3(0.25, -0.7, 0.2) * (1 - math.clamp(self.fold.at.X * 1.6, 0, 1))
+        let lies = there * CFrame(gun.lens + Vector3(0, 0, BEHIND) + away) * out
 
         for (part, at) in self.parts {
-            part.CFrame = if through >= 1 { CFrame(0, -500, 0) } else { lies * at }
+            part.CFrame = if through >= 1 or self.fold.at.X < 0.04 { CFrame(0, -500, 0) } else { lies * at }
         }
 
         black = through
