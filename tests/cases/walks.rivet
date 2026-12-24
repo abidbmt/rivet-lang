@@ -155,12 +155,9 @@ test("a copy holds the same, and shares nothing that a step may change") {
             spring.at = Vector3(9, 9, 9)
         }
 
-        match copy.plan {
-            Path(stops, since) => {
-                stops.push(Vector3.zero)
-                since.began = 77
-            }
-            _ => {}
+        if let Path(stops, since) = copy.plan {
+            stops.push(Vector3.zero)
+            since.began = 77
         }
 
         expect(told(man.walks.copy(one)) == told(copied(one)))
