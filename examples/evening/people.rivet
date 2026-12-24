@@ -207,6 +207,13 @@ pub struct Trooper {
         self.foe != 0 and clock - self.foe_last < numbers.fighting.remember_for
     }
 
+    -- Whether a fight is where they are. An enemy whom they only see far off isn't one.
+    fn in_fight(self, clock: number) -> bool {
+        let near = self.foe != 0 and (self.foe_at - self.at).Magnitude < numbers.fighting.fires * METRE
+
+        near or clock - self.fired < 10 or self.scared > clock
+    }
+
     fn down(self) -> bool {
         self.state == .Dying
     }

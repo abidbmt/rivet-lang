@@ -1,7 +1,7 @@
 use arena.{screen}
-use evening.{Mine, lend_hand, shoulder}
+use evening.{Mine, fill_bags, lend_hand, shoulder}
 use evening_clock.{seconds, truck_run}
-use keys.{Keys, hand_key, reading, shoulder_key}
+use keys.{Keys, bags_key, hand_key, reading, shoulder_key}
 use numbers.{METRE, numbers}
 use rivet.window.{fit, room}
 use soldier.{Soldier}
@@ -106,6 +106,8 @@ pub client fn look_near() {
 
     if at_truck(me) {
         hint = "{hand_key()}  get on"
+    } else if me.near.body.crouch > 0.5 {
+        hint = "{bags_key()}  lay sandbags here"
     }
 }
 
@@ -151,6 +153,10 @@ client {
 
     on Keys.hand.Pressed {
         lend_hand(whom)
+    }
+
+    on Keys.bags.Pressed {
+        fill_bags()
     }
 
     on Keys.shoulder.Pressed {

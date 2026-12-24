@@ -257,7 +257,7 @@ pub fn move_bodies(evening: Evening, tick: int) {
 
         if (tick + id) % 6 == 0 {
             look_beside(evening, body)
-            let to = if body.who.fights(evening.clock) { 0 } else { 1 }
+            let to = if body.who.in_fight(evening.clock) { 0 } else { 1 }
             man.near.ease = math.clamp(to, man.near.ease - 0.5, man.near.ease + 0.25)
         }
 

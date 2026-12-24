@@ -1,5 +1,7 @@
 use rivet.causes.{Answers, Cause, Causes, Change}
 use kinds.{KINDS, Kind}
+use rivet.melee.{Paces}
+use rivet.moves.{Move}
 
 -- What can be carried out of the crypt. A new item is one entry of `ITEMS`: where it is worn, and which numbers it
 -- changes by how much.
@@ -51,24 +53,27 @@ pub let WORN: Causes[Measure] = Causes(all: || ITEMS.map(|item| Cause(name: item
 fn dress(kind: Kind, worn: [int]) -> Kind {
     let of = |measure: Measure, base: number| WORN.total(worn, measure, base)
     let made = kind.copy()
-    made.health = of(.Health, kind.health)
-    made.mends = of(.Mends, kind.mends)
-    made.shield = of(.Shield, kind.shield)
-    made.gains = of(.Gains, kind.gains)
-    made.parry = of(.Parry, kind.parry)
-    made.run = of(.Pace, kind.run)
-    made.walk = of(.Pace, kind.walk)
-    made.blade = of(.Reach, kind.arm + kind.blade) - kind.arm
+    let kit = kind.kit.copy()
+    made.kit = kit
+    kit.health = of(.Health, kit.health)
+    kit.mends = of(.Mends, kit.mends)
+    kit.shield = of(.Shield, kit.shield)
+    kit.gains = of(.Gains, kit.gains)
+    kit.parry = of(.Parry, kit.parry)
+    kit.blade = of(.Reach, kit.reach()) - kit.arm
+    made.paces = Paces(walk: of(.Pace, kind.paces.walk), run: of(.Pace, kind.paces.run))
 
-    made.blows = kind.blows.map(|blow| {
-        let made = blow.copy()
-        made.damage = of(.Harm, blow.damage)
-        made.wind = of(.Time, blow.wind)
-        made.live = of(.Time, blow.live)
-        made.recover = of(.Time, blow.recover)
+    let changed = |move: Move| {
+        let made = move.copy()
+        made.harm = of(.Harm, move.harm)
+        made.winds = of(.Time, move.winds)
+        made.cuts = of(.Time, move.cuts)
+        made.recovers = of(.Time, move.recovers)
         made
-    })
+    }
 
+    kit.row = kit.row.map(changed)
+    kit.heavy = kit.heavy.map(changed)
     made
 }
 

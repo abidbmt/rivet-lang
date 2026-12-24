@@ -1,28 +1,11 @@
-use rivet.act.{RATE}
-use arena.{arena}
-use fighter.{Fighter, ahead_of}
+use rivet.walk.{ahead_of}
+use fighter.{Fighter}
 use map.{open_between}
-use numbers.{METRE, SEES, SEES_BESIDE, HEARS_RUN, HEARS_WALK, HEARS_CREEP, HEARS_STEEL, FORGETS_AFTER, CROWDED}
+use numbers.{METRE, SEES, SEES_BESIDE, HEARS_RUN, HEARS_WALK, HEARS_CREEP, HEARS_STEEL}
 use ways.{WAYS}
 
--- What an enemy knows of the players: whom it sees by the light they carry, and hears by their steps. Walls
--- muffle a step by the way round them.
-
-pub struct Mind {
-    -- Whom it is after, where it last knew them, and when.
-    of: int? = nil
-    last: Vector3 = Vector3.zero
-    at: int = -10000
-
-    -- One of a rush knows where the players are, seen or not.
-    hunts: bool = false
-
-    -- The visit is over: it looks for nobody any more.
-    rests: bool = false
-}
-
--- How many are after each player: a crowd spreads.
-pub let after: [int: int] = [:]
+-- Whether an enemy sees a player by the light they carry, or hears their steps. Walls muffle a step by the way round
+-- them.
 
 let EYES = Vector3(0, 1.6 * METRE, 0)
 
@@ -36,8 +19,8 @@ fn sees(man: Fighter, player: Fighter) -> bool {
 fn hears(man: Fighter, player: Fighter) -> bool {
     let speed = player.near.velocity.Magnitude / METRE
 
-    let strikes = match player.near.doing {
-        Cut(_) => true
+    let strikes = match player.near.fight.doing {
+        Move(_) => true
         _ => false
     }
 
@@ -57,41 +40,6 @@ fn hears(man: Fighter, player: Fighter) -> bool {
         and (WAYS.far(man.near.at, player.near.at) ?? math.huge) < carries * 1.5
 }
 
--- Looks and listens. Whether there is somebody new to go after.
-pub fn sense(man: Fighter, mind: Mind) -> bool {
-    var best: Fighter? = nil
-    var least = math.huge
-
-    for player in arena.at.things() {
-        if player.near.side == man.near.side or player.near.doing == .Fallen {
-            continue
-        }
-
-        -- Whom it is after stays more interesting than one a little nearer.
-        let kept = if player.id == mind.of { 0.7 } else { 1 + (after[player.id] ?? 0) * CROWDED }
-        let far = ((player.near.at - man.near.at).Magnitude + 2 * METRE) * kept
-
-        if far < least and (mind.hunts or sees(man, player) or hears(man, player)) {
-            best = player
-            least = far
-        }
-    }
-
-    if let player = best {
-        let new = mind.of == nil
-        learn(mind, player)
-        return new
-    }
-
-    if mind.of != nil and arena.at.tick - mind.at > FORGETS_AFTER * RATE {
-        mind.of = nil
-    }
-
-    false
-}
-
-pub fn learn(mind: Mind, player: Fighter) {
-    mind.of = player.id
-    mind.last = player.near.at
-    mind.at = arena.at.tick
+pub fn senses(man: Fighter, player: Fighter) -> bool {
+    sees(man, player) or hears(man, player)
 }
