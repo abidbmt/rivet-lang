@@ -413,7 +413,7 @@ return function(S, options)
 			local props, refs = told(service)
 			table.insert(ops, { kind = "set", i = service, props = props, refs = refs })
 			for name, v in rec[service].attrs do
-				table.insert(ops, { kind = "attribute", i = service, name = name, value = attribute(v) })
+				table.insert(ops, { kind = "attribute", i = service, name = name, value = carry(v) })
 			end
 			for _, k in rec[service].kids do
 				add(ops, k)
