@@ -407,13 +407,9 @@ fn mutates(name: &str) -> bool {
     )
 }
 
-/// Where a remote or an event is called, or each place a name's or a field's
-/// state changes: it, or something it holds, is set, or a list, map or set in
+/// Each place a name's or a field's state changes: it, or something it holds, is set, or a list, map or set in
 /// it is changed by a call.
-pub fn changes(a: &Analysis, sym: Sym) -> Vec<Span> {
-    if let Sym::Fn(_) = sym {
-        return calls(a, sym);
-    }
+fn changes(a: &Analysis, sym: Sym) -> Vec<Span> {
     let named: HashMap<u32, Span> = a.references(sym).iter().map(|s| (s.start, *s)).collect();
     let mut set: Vec<ExprId> = Vec::new();
     for s in &a.tree.stmts {

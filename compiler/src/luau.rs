@@ -23,6 +23,7 @@ use crate::types::{NEVER, Ty, TypeId};
 
 mod entities;
 pub mod exports;
+mod hides;
 pub mod limits;
 mod top;
 mod wire;
@@ -162,7 +163,8 @@ fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
         return match s {
             TStmt::Fn { f, .. } => r.fns[*f as usize],
             TStmt::Let { local, .. } => r.locals[*local as usize],
-            _ => false,
+            // The game's own lines that change what the tests read.
+            _ => r.lines.contains(&s.span().start),
         };
     }
     if let TStmt::Fn { f, .. } = s
@@ -673,6 +675,7 @@ fn write_with(
     let mut w = Writer {
         p: program,
         logs: uses_roblox(program) || side == Side::Client,
+        hides: hides::hides(program, &names),
         names,
         fn_names,
         early: HashSet::new(),
@@ -776,6 +779,21 @@ fn write_with(
         program.each_expr_in_stmt(s, &mut |e| used.push(e));
     }
     if testing {
+        // With no test picked, their names, before any line of the game runs.
+        w.line("if (...) == nil then");
+        w.indent += 1;
+        for s in &body.stmts {
+            if let TStmt::Fn { f, .. } = s
+                && let Some(name) = &program.fns[*f as usize].test
+            {
+                let mut n = String::new();
+                string(&mut n, name);
+                w.line(&format!("print({n})"));
+            }
+        }
+        w.line("return nil");
+        w.indent -= 1;
+        w.line("end");
         if w.debug.is_some() {
             w.lines(crate::debug::HOOK);
         }
@@ -783,6 +801,7 @@ fn write_with(
         if !program.benches.is_empty() {
             w.lines(crate::runtime::BENCH);
         }
+        w.lines(crate::runtime::WHERE);
         w.lines(crate::runtime::TESTS);
     } else if w.play {
         w.lines(crate::runtime::EXPECT);
@@ -1672,8 +1691,8 @@ fn write_with(
         };
     }
     if testing {
-        // Run the test the first value names, or with none, list them.
-        // In the order they are written, file by file.
+        // Run the test the first value names, by its place in the order they
+        // are written, file by file.
         let tests: Vec<(&str, String, bool)> = body
             .stmts
             .iter()
@@ -3450,6 +3469,8 @@ struct Writer<'a> {
     /// with values is a structured line (`log_line`).
     logs: bool,
     names: Vec<String>,
+    /// The `if let`s whose name would hide another (`hides`).
+    hides: HashSet<LocalId>,
     fn_names: Vec<String>,
     /// Top-level functions named above the line that declares them.
     early: HashSet<FnId>,
@@ -8202,32 +8223,14 @@ impl Writer<'_> {
             && self.p.inner_blocks(e).iter().all(|b| self.quiet_block(b))
     }
 
-    /// Whether `b` reads a local made before `own` whose Luau name is
-    /// `name`. Locals are numbered as they are made, so one made inside `b`
-    /// comes after `own`.
-    fn block_mentions(&self, b: &Block, name: &str, own: LocalId) -> bool {
-        let mut found = false;
-        self.p.each_expr_in_block(b, &mut |x| {
-            if let TExprKind::Local(l) = self.p.expr(x).kind
-                && l < own
-                && self.names[l as usize] == name
-            {
-                found = true;
-            }
-        });
-        found
-    }
-
-    /// Whether `e` reads a local other than `own` whose Luau name is `name`.
+    /// Whether `e` reads or sets a local other than `own` whose Luau name is
+    /// `name`.
     fn mentions(&self, e: TExprId, name: &str, own: LocalId) -> bool {
         let mut found = false;
-        self.p.each_expr(e, &mut |x| {
-            if let TExprKind::Local(l) = self.p.expr(x).kind
-                && l != own
-                && self.names[l as usize] == name
-            {
-                found = true;
-            }
+        self.p.walk_expr(e, &mut |at| {
+            found |= hides::local_at(self.p, at)
+                .is_some_and(|l| l != own && self.names[l as usize] == name);
+            !found
         });
         found
     }
@@ -9695,6 +9698,7 @@ impl Writer<'_> {
             return;
         }
         if let Some(l) = bind
+            && !self.hides.contains(&l)
             && let Some(skip) = self.parts_if(l, cond, then)
         {
             let rest = Block {
@@ -9706,43 +9710,38 @@ impl Writer<'_> {
         }
         match bind {
             Some(l) => {
-                // The name holds the value before it is tested for nil.
+                // The name holds the value before it is tested for nil. One
+                // that would hide another there is made inside: the value
+                // waits in a temporary.
                 let name = self.names[l as usize].clone();
-                let typed = match self.luau_type(self.p.expr(cond).ty) {
-                    Some(t) if !name.contains('.') => format!("{name}: {t}"),
-                    _ => name.clone(),
+                let inside = self.hides.contains(&l);
+                let held = if inside { self.temp() } else { name.clone() };
+                let typed = |n: &str| match self.luau_type(self.p.expr(cond).ty) {
+                    Some(t) if !n.contains('.') => format!("{n}: {t}"),
+                    _ => n.to_string(),
                 };
+                let (typed_name, typed_held) = (typed(&name), typed(&held));
                 // A column that holds `false` for `nil` is tested as it is.
                 if let TExprKind::Field(o, f) = &self.p.expr(cond).kind
                     && self.false_column(*o, f)
                 {
                     let ov = self.value(*o).at_atom();
                     let read = self.field_at(*o, &ov, f);
-                    self.line(&format!("local {typed} = {read}"));
-                    self.line(&format!("if {name} then"));
-                } else if let Some(b) = els
-                    && !name.contains('.')
-                    && !self.spilled.contains(&l)
-                    && !self.storage.columns.contains_key(&l)
-                    && self.block_mentions(b, &name, l)
-                {
-                    // The `else` reads an outer name the new one would hide
-                    // there: the value waits in a temporary, and the name
-                    // is made inside.
-                    let t = self.temp();
-                    let typed_t = match self.luau_type(self.p.expr(cond).ty) {
-                        Some(ty) => format!("{t}: {ty}"),
-                        None => t.clone(),
-                    };
-                    let v = self.value(cond);
-                    self.line(&format!("local {typed_t} = {}", v.text));
-                    self.line(&format!("if {t} ~= nil then"));
-                    self.indent += 1;
-                    self.line(&format!("local {typed} = {t}"));
-                    self.indent -= 1;
+                    self.line(&format!("local {typed_held} = {read}"));
+                    self.line(&format!("if {held} then"));
                 } else {
-                    self.let_as(l, cond, typed);
-                    self.line(&format!("if {name} ~= nil then"));
+                    if inside {
+                        let v = self.value(cond);
+                        self.line(&format!("local {typed_held} = {}", v.text));
+                    } else {
+                        self.let_as(l, cond, typed_name.clone());
+                    }
+                    self.line(&format!("if {held} ~= nil then"));
+                }
+                if inside {
+                    self.indent += 1;
+                    self.line(&format!("local {typed_name} = {held}"));
+                    self.indent -= 1;
                 }
             }
             None => {
@@ -11509,16 +11508,23 @@ impl Writer<'_> {
                         args.first().cloned().unwrap_or_else(|| "0".into())
                     ),
                     // Each action the key is bound to gets what that
-                    // player's client would send for it.
+                    // player's client would send for it. One the server
+                    // hears nothing of goes to that client by its name.
                     Play::Input(verb, k) => {
                         let moves: Vec<String> = self.p.input_plays[*k as usize]
                             .iter()
                             .map(|&(sid, i, part)| {
-                                format!(
-                                    "{{input_{}, {}, \"{part}\"}}",
-                                    self.p.structs[sid as usize].name,
-                                    i + 1
-                                )
+                                let name = &self.p.structs[sid as usize].name;
+                                let a = self.action_def(sid, i);
+                                if a.hears == Hears::Nothing {
+                                    format!(
+                                        "{{\"{name}.{}\", \"{}\", \"{part}\"}}",
+                                        a.name,
+                                        a.kind.name()
+                                    )
+                                } else {
+                                    format!("{{input_{name}, {}, \"{part}\"}}", i + 1)
+                                }
                             })
                             .collect();
                         let verb = match verb {

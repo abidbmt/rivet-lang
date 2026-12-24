@@ -4,15 +4,16 @@
 
 /// A list read or written outside it stops here, naming the caller's line.
 /// The `...` keeps Luau from inlining it at level 2, which would lose that line.
+/// `+ 0` shows `-0` as the `0` it is.
 pub const PAST_END: &str = r#"local function rivet_past_end(list: { any }, i: number, ...): never
-	error(`no place {i} in a list of {#list}`, 2)
+	error(`no place {i + 0} in a list of {#list}`, 2)
 end"#;
 
 /// `list.remove(i)`: the value at `i`, taken out with the rest moved down.
 /// Past either end it stops as a read there does, naming the caller's line.
 pub const LIST_REMOVE: &str = r#"local function rivet_list_remove(list: { any }, i: number, ...): any
 	if i < 1 or i > #list then
-		error(`no place {i} in a list of {#list}`, 2)
+		error(`no place {i + 0} in a list of {#list}`, 2)
 	end
 	return table.remove(list, i)
 end"#;
@@ -25,7 +26,7 @@ pub const SUB_LIST: &str = r#"local function rivet_sub_list(list: { any }, a: nu
 		return {}
 	end
 	if a < 1 or b > #list then
-		error(`no place {if a < 1 then a else b} in a list of {#list}`, 2)
+		error(`no place {if a < 1 then a + 0 else b} in a list of {#list}`, 2)
 	end
 	return table.move(list, a, b, 1, table.create(b - a + 1))
 end"#;
@@ -501,14 +502,17 @@ do
 		local first = nil
 		local level = 2
 		while true do
-			local s, l, name = debug.info(level, "sln")
+			local s, l, name, f = debug.info(level, "slnf")
 			if s == nil then
 				break
 			end
 			local at = s == source and place(l)
 			if at and not framework(at) then
 				first = first or at
-				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+				-- Luau wrote a small function into the one that calls it when
+				-- the line comes before the function named.
+				local how = if l < debug.info(f, "l") then "called in" else "in"
+				table.insert(out, if name ~= "" then `  at {at}, {how} {name}` else `  at {at}`)
 			end
 			level += 1
 		end
@@ -3441,6 +3445,38 @@ local function rivet_expect(at: string, what: string, l: any?, r: any?, lhow: st
 	error({ rivet_expect = text }, 0)
 end"#;
 
+/// The places a test's stop passed through, a line each below its message,
+/// which `tests::stopped` names in Rivet: of the thread that stopped, or of
+/// the running one, called by `xpcall`'s handler, down to the function
+/// `last`. A stop `rivet_thread` reported names them already.
+pub const WHERE: &str = r#"local function rivet_where(message: any, thread: thread?, last: any): any
+	if type(message) ~= "string" or string.find(message, "\n  in the ", 1, true) then
+		return message
+	end
+	local out = { message }
+	local level = if thread == nil then 3 else 0
+	while true do
+		local s, l, name, f
+		if thread == nil then
+			s, l, name, f = debug.info(level, "slnf")
+		else
+			s, l, name, f = debug.info(thread, level, "slnf")
+		end
+		if s == nil then
+			break
+		end
+		if l > 0 then
+			local how = if l < debug.info(f, "l") then "called in" else "in"
+			table.insert(out, if name ~= "" then `  at {s}:{l}, {how} {name}` else `  at {s}:{l}`)
+		end
+		if f == last then
+			break
+		end
+		level += 1
+	end
+	return table.concat(out, "\n")
+end"#;
+
 /// The tests' own stand-ins off Roblox: a Vector3 made by Luau's vector, a
 /// `warn` that prints, and a clock of their own. A test that waits moves the clock to the next thread
 /// due, in frames of 1/60 s, and runs nothing in between, so a minute of game
@@ -3463,7 +3499,7 @@ local rivet_epoch = os.time()
 local function rivet_resume(thread: thread, ...: any)
 	local ok, message = coroutine.resume(thread, ...)
 	if not ok and rivet_stop == nil then
-		rivet_stop = { message }
+		rivet_stop = { rivet_where(message, thread, nil) }
 	end
 end
 local function rivet_later(frames: number, thread: thread, ...: any)
@@ -3683,17 +3719,13 @@ print("--rivet-story--")
 rivet_line(rivet_shown, 0)
 return nil"#;
 
-/// The end of the tests' module: with a test's number as its first value, it
-/// runs that test and says how it went after a line `--rivet--`; with none,
-/// it prints each test's name, one a line. The test runs as a thread, and
-/// while it waits the clock moves to the next thread due. A test ends when its
-/// own lines do; threads still waiting then never run.
-pub const TEST_RUNNER: &str = r#"local rivet_pick = tonumber((...))
-if rivet_pick == nil then
-	for _, t in rivet_tests do
-		print(t[1])
-	end
-else
+/// The end of the tests' module: it runs the test whose number is its first
+/// value, and says how it went after a line `--rivet--`. With none, the
+/// module's first lines print each test's name, one a line. The test runs as
+/// a thread, and while it waits the clock moves to the next thread due. A test
+/// ends when its own lines do; threads still waiting then never run.
+pub const TEST_RUNNER: &str = r#"local rivet_pick = tonumber((...)) :: number
+do
 	local test = coroutine.create(rivet_tests[rivet_pick][2])
 	rivet_resume(test)
 	while rivet_stop == nil and coroutine.status(test) ~= "dead" do
@@ -4215,7 +4247,7 @@ end
 local rivet_held = {}
 local rivet_states = {}
 -- Where a test's press of an `Aim` aims: a point, or a part, at its position.
-local function rivet_play_aim(v)
+local function rivet_play_aim(v): (any, any)
 	if typeof(v) == "Instance" then
 		return v.Position, v
 	end
@@ -4250,12 +4282,18 @@ function rivet_play.input(p, verb, moves, value)
 	end
 	for _, m in moves do
 		local heard, i, part = m[1], m[2], m[3]
-		local key = tostring(heard) .. "/" .. i
+		-- An action the player's own client alone reads comes as its name
+		-- and its kind.
+		local own = type(heard) == "string"
+		local key = if own then heard else tostring(heard) .. "/" .. i
 		rivet_held[p] = rivet_held[p] or {}
 		rivet_states[p] = rivet_states[p] or {}
 		local held = rivet_held[p][key] or {}
 		rivet_held[p][key] = held
-		local kind, hears, remote = heard.actions[i][2], heard.actions[i][3], heard.actions[i][4]
+		local kind, hears, remote = i, nil, nil
+		if not own then
+			kind, hears, remote = heard.actions[i][2], heard.actions[i][3], heard.actions[i][4]
+		end
 		local function state()
 			if kind == "Bool" or kind == "Aim" then
 				for k, v in held do
@@ -4291,7 +4329,10 @@ function rivet_play.input(p, verb, moves, value)
 			end
 			rivet_states[p][key] = now
 			if rivet_sides ~= nil then
-				rivet_sides.input(p, remote.Name, now)
+				rivet_sides.input(p, if own then heard else string.sub(remote.Name, 7), now, (rivet_play_aim(value)))
+			end
+			if own then
+				return
 			end
 			if kind == "Bool" or kind == "Aim" then
 				rivet_play_poses(p, heard)
@@ -4346,7 +4387,9 @@ if not rivet_ok then
 else
 	local test = rivet_tests[RIVET_PICK]
 	task.spawn(function()
-		local ok, message = pcall(test[2])
+		local ok, message = xpcall(test[2], function(message)
+			return rivet_where(message, nil, test[2])
+		end)
 		if ok then
 			rivet_result = "ok"
 		elseif type(message) == "table" and message.rivet_expect then

@@ -551,6 +551,10 @@ impl Completer<'_> {
                     }
                     None => {}
                 }
+                if self.items.is_empty() && self.before() == Some("Moment") {
+                    let line = "Moment.now() -> Moment".to_string();
+                    self.items.push(Item::new("now", Kind::Function, line));
+                }
                 // An input struct's action, or a struct's own function, half
                 // written: `Keys.fire` with no `.GetState()`.
                 if self.items.is_empty()
@@ -807,12 +811,17 @@ impl Completer<'_> {
 
     /// The struct whose name is before the dot.
     fn struct_named(&self, a: &Analysis) -> Option<u32> {
-        let i = self.toks.len().checked_sub(2)?;
-        let Tok::Name(n) = &self.toks[i].tok else {
-            return None;
-        };
-        let i = a.program.structs.iter().position(|s| s.name == *n)?;
+        let n = self.before()?;
+        let i = a.program.structs.iter().position(|s| s.name == n)?;
         Some(i as u32)
+    }
+
+    /// The name before the `.` the cursor is after.
+    fn before(&self) -> Option<&str> {
+        match &self.toks[self.toks.len().checked_sub(2)?].tok {
+            Tok::Name(n) => Some(n),
+            _ => None,
+        }
     }
 
     /// The name before the open `(`.
@@ -872,6 +881,17 @@ impl Completer<'_> {
     /// The names other files of the game give, each with the `use` it needs.
     fn elsewhere(&mut self, a: &Analysis) {
         let have: HashSet<String> = self.items.iter().map(|i| i.label.clone()).collect();
+        // The framework's names that need no `use`, `every` among them: their
+        // file is part of the program only once the game says one.
+        for f in crate::framework::GIVEN {
+            for (name, kind, line, doc) in public(a, &crate::source::module_of(f)) {
+                if !have.contains(&name) {
+                    let mut it = Item::new(name, kind, line);
+                    it.doc = doc;
+                    self.items.push(it);
+                }
+            }
+        }
         for part in &a.file.parts {
             if part.module == "main"
                 || crate::framework::owns(&part.name)
@@ -989,6 +1009,7 @@ fn utf16_part(s: &str, from: u32, to: u32) -> String {
 /// comment.
 fn public(a: &Analysis, module: &str) -> Vec<(String, Kind, String, Option<String>)> {
     let mut out = Vec::new();
+    let module_file = &format!("{}.rivet", module.replace('.', "/"));
     let text = match a.file.parts.iter().position(|p| p.module == module) {
         Some(i) => a.part_text(i),
         // A file of the framework nothing uses yet.
@@ -1013,7 +1034,10 @@ fn public(a: &Analysis, module: &str) -> Vec<(String, Kind, String, Option<Strin
                     Tok::Type | Tok::Trait => Kind::Type,
                     _ => continue,
                 };
-                if let Tok::Name(n) = &w[1].tok {
+                // What the framework's files share only among themselves.
+                if let Tok::Name(n) = &w[1].tok
+                    && !(n.starts_with("Rivet") && crate::framework::owns(module_file))
+                {
                     let line = line.trim_end().trim_end_matches('{').trim_end();
                     let line = line.strip_prefix("pub ").unwrap_or(line);
                     let doc = crate::doc::comment_at(text, at + w[1].span.start as usize);

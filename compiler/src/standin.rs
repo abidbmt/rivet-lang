@@ -528,7 +528,10 @@ fn run_in(
         uses.push_str(ON_A_SIDE);
         if let Some(client) = sides.client {
             uses.push_str(&client.text);
-            write("client.luau", &client_file(client))?;
+            write(
+                "client.luau",
+                &crate::tests::uninlined(&client_file(client)),
+            )?;
         }
         if !module.beside.is_empty() {
             std::fs::create_dir_all(dir.join("side")).map_err(|e| e.to_string())?;
@@ -549,7 +552,8 @@ fn run_in(
     let mut hits = std::collections::HashMap::new();
     for (i, name) in names.iter().enumerate() {
         let file = dir.join(format!("task{}.luau", i + 1));
-        std::fs::write(&file, task_file(module, i, sides)).map_err(|e| e.to_string())?;
+        std::fs::write(&file, crate::tests::uninlined(&task_file(module, i, sides)))
+            .map_err(|e| e.to_string())?;
         // By its bare name from its own folder, as `tests::run` does.
         let bare = format!("./task{}.luau", i + 1);
         let mut command = Command::new(crate::tests::absolute(luau));
@@ -694,7 +698,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
         // store's queue, doesn't change it.
         Some(("ok", _)) => (true, String::new()),
         Some(("expect", why)) => (false, why.to_string()),
-        Some(("error", why)) => (false, format!("stopped with an error: {why}")),
+        Some(("error", why)) => (false, crate::tests::stopped(why)),
         _ => (false, result.clone()),
     };
     let mut detail = why;

@@ -1059,11 +1059,24 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                     };
                     let place = place()?;
                     // A test that needs physics needs it there too, since a
-                    // Luau execution task runs none: it stays skipped.
-                    let (physics, stand_in): (Vec<_>, Vec<_>) =
-                        stand_in.into_iter().partition(|s| s.physics);
+                    // Luau execution task runs none: it stays skipped. One
+                    // that presses what only a client hears has run already:
+                    // a task has no client.
+                    let clients = rivet::tests::on_clients(&plan.program);
+                    let (mut here, stand_in): (Vec<_>, Vec<_>) = stand_in
+                        .into_iter()
+                        .partition(|s| s.physics || clients.contains_key(&s.name));
+                    for s in &mut here {
+                        if let (Some(action), false) = (clients.get(&s.name), s.skipped) {
+                            s.detail.push_str(&format!(
+                                "{}on the stand-in server alone: only the player's own client hears \
+                                 `{action}`, and a Luau execution task has none",
+                                if s.detail.is_empty() { "" } else { "\n" }
+                            ));
+                        }
+                    }
                     let picks: Vec<usize> = (0..names.len())
-                        .filter(|&i| !physics.iter().any(|s| s.name == names[i]))
+                        .filter(|&i| !here.iter().any(|s| s.name == names[i]))
                         .collect();
                     let mut real = if run.next {
                         let scratch = rivet::tests::scratch_place(dir)
@@ -1078,13 +1091,13 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                         let (real, met) =
                             rivet::tests::run_picked(module, names, &picks, place, None, &asks)?;
                         server = met;
-                        // With every test needing physics, no task asked.
+                        // With no test to run there, no task asked.
                         if picks.is_empty() && !asks.is_empty() {
                             server = rivet::tests::ask_assets(&asks, place)?;
                         }
                         rivet::standin::compare(real, &stand_in)
                     };
-                    real.extend(physics);
+                    real.extend(here);
                     Some(real)
                 } else {
                     Some(stand_in)

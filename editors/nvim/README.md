@@ -15,10 +15,8 @@ Rivet's own language server, `rivet lsp`, in Neovim 0.11 or newer: errors as you
 
 In the sign column, `S` starts code the server runs, `C` code each player's client runs, and `SC` code both run; `vim.g.rivet_marks = false` in `init.lua` leaves them out.
 
-`:RivetChanges` lists each line that changes the state under the cursor, or sends the remote there, in the quickfix list.
-
 With [nvim-dap](https://github.com/mfussenegger/nvim-dap), breakpoints on Rivet lines work: the plugin makes `rivet debug` the debugger for `.rivet` files, so `:DapToggleBreakpoint` on a line and `:DapContinue` run the current file's game's tests and stop there, with each name's value. The tests run off Roblox, as `rivet test` runs them.
 
 Quick fixes are Neovim's own code actions (`gra` in 0.11), hover is `K`, the outline `gO`, signature help `<C-s>` in insert mode.
 
-`test/run.sh` runs Neovim headless with this plugin on a copy of `compiler/tests/editor/game` and checks errors, a quick fix, hover, signature help, the outline, type hints, colours, the marks, `:RivetChanges`, `:RivetPlay` with a stand-in Studio and that nvim-dap gets `rivet debug`; CI runs it on Neovim's newest release.
+`test/run.sh` runs Neovim headless with this plugin on a copy of `compiler/tests/editor/game` and checks errors, a quick fix, hover, signature help, the outline, type hints, colours, the marks, `:RivetPlay` with a stand-in Studio and that nvim-dap gets `rivet debug`; CI runs it on Neovim's newest release.
