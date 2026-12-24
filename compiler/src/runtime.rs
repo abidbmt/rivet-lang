@@ -1401,7 +1401,7 @@ end"#;
 /// the block that holds them: one buffer each call packs into, grown when a
 /// call needs more and copied out at the length it reached; counts and ints
 /// written 7 bits a byte; and their readers, which give nil past the end.
-pub const WIRE: &str = r#"local out, room = buffer.create(256), 256
+const WIRE: &str = r#"local out, room = buffer.create(256), 256
 @native local function grow(need: number)
 	while room < need do
 		room *= 2
@@ -1496,7 +1496,73 @@ end
 		end
 	end
 	return nil, at
-end"#;
+end
+--rivet:steps
+-- A number sent in steps: how many, as an int, or an f64 that has none.
+@native local function readsteps(b: buffer, at: number, len: number): (number?, number)
+	local n, after = readint(b, at, len)
+	if n == nil and at + 16 <= len and buffer.readu32(b, at) == 0x80808080 and buffer.readu32(b, at + 4) == 0x80808080 then
+		return buffer.readf64(b, at + 8), at + 16
+	end
+	return n, after
+end
+--rivet:end steps
+--rivet:turns
+-- How a CFrame is turned: which of its quaternion's four numbers is the
+-- largest, made positive, then the other three, `n` steps to 1. The largest
+-- is what is left of 1.
+@native local function turned(at: number, frame: CFrame, n: number): number
+	local _, _, _, a, b, c, d, e, f, g, h, i = frame:GetComponents()
+	local w, x, y, z = 1 + a + e + i, 1 + a - e - i, 1 - a + e - i, 1 - a - e + i
+	local most, p, q, r = 0, h - f, c - g, d - b
+	local top = w
+	if x > top then
+		most, p, q, r, top = 1, h - f, b + d, c + g, x
+	end
+	if y > top then
+		most, p, q, r, top = 2, c - g, b + d, f + h, y
+	end
+	if z > top then
+		most, p, q, r, top = 3, d - b, c + g, f + h, z
+	end
+	-- One that has no turn goes as if not turned.
+	if (p + q + r + top) * 0 ~= 0 then
+		most, p, q, r, top = 0, 0, 0, 0, 1
+	end
+	buffer.writeu8(out, at, most)
+	local s = n / (2 * math.sqrt(top))
+	at = int(at + 1, math.round(p * s))
+	at = int(at, math.round(q * s))
+	return int(at, math.round(r * s))
+end
+@native local function readturned(b: buffer, at: number, len: number, n: number): (number?, number, number, number, number)
+	if at >= len then
+		return nil, 0, 0, 0, at
+	end
+	local most = buffer.readu8(b, at)
+	local p, q, r
+	p, at = readint(b, at + 1, len)
+	q, at = readint(b, at, len)
+	r, at = readint(b, at, len)
+	if most > 3 or p == nil or q == nil or r == nil then
+		return nil, 0, 0, 0, at
+	end
+	p, q, r = p / n, q / n, r / n
+	local top = 1 - p * p - q * q - r * r
+	if top < 0 then
+		return nil, 0, 0, 0, at
+	end
+	top = math.sqrt(top)
+	if most == 0 then
+		return p, q, r, top, at
+	elseif most == 1 then
+		return top, q, r, p, at
+	elseif most == 2 then
+		return q, top, r, p, at
+	end
+	return q, r, top, p, at
+end
+--rivet:end turns"#;
 
 /// `text` with the lines of a part only some games need: those between
 /// `--rivet:<part>` and `--rivet:else <part>` or `--rivet:end <part>` when
@@ -1523,6 +1589,13 @@ fn part(text: &str, name: &str, keep: bool) -> String {
     }
     out.pop();
     out
+}
+
+/// How a remote's values are packed and read (`luau/wire.rs`), with what
+/// reads numbers sent in steps, and a CFrame's turn, only for a game that
+/// sends some.
+pub fn wire(steps: bool, turns: bool) -> String {
+    part(&part(WIRE, "steps", steps), "turns", turns)
 }
 
 /// The codec, with a set's lines only for a game that saves one.

@@ -220,6 +220,29 @@ pub enum Made {
     Parts,
 }
 
+/// How a remote sends a field, from the `@sent(...)` before it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Sent {
+    /// `@sent(nearest: 1 / 256)`: rounded to the nearest such step. A
+    /// CFrame's turn is sent within `turn` radians when it says so, and whole
+    /// when not.
+    Nearest { step: f64, turn: Option<f64> },
+    /// `@sent(never)`: the other side has the field's default.
+    Never,
+}
+
+impl StructDef {
+    /// What the `@sent(...)` before a field says.
+    pub fn sent(&self, field: &str) -> Option<Sent> {
+        self.sent.iter().find(|(n, _)| n == field).map(|(_, s)| *s)
+    }
+
+    /// Whether a remote leaves the field out.
+    pub fn unsent(&self, field: &str) -> bool {
+        self.sent(field) == Some(Sent::Never)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct StructDef {
     pub name: String,
@@ -251,6 +274,8 @@ pub struct StructDef {
     /// The bool fields marked `@once`: where one is true, the function an
     /// `@again` field holds never runs again.
     pub once: Vec<String>,
+    /// The fields with an `@sent(...)` before them, and what it says.
+    pub sent: Vec<(String, Sent)>,
     /// For a saved or tag struct renamed, `@was(Garden)` before it: its old
     /// name, which stays the name of its data store or its tag, so the
     /// saves and the Instances tagged before the rename are still its own;
@@ -1610,26 +1635,92 @@ impl Program {
         held.iter().map(|&t| self.types.subst(t, &found)).collect()
     }
 
+    /// Whether a type found inside those `seen` goes on for ever: it is one
+    /// of them, or a generic one that holds itself with another type each
+    /// time, `struct Node[T] { next: Node[[T]]? }`.
+    pub fn holds_itself(&self, ty: TypeId, seen: &[TypeId]) -> bool {
+        let generic = |t: TypeId| match self.types.get(t) {
+            Ty::Struct(_, args) | Ty::OwnEnum(_, args) => !args.is_empty(),
+            _ => false,
+        };
+        seen.contains(&ty) || seen.iter().filter(|&&t| generic(t)).count() > 12
+    }
+
+    /// The types of what a remote sends of a struct or an enum: `held`,
+    /// without the fields that are never sent.
+    pub fn held_sent(&mut self, ty: TypeId) -> Vec<TypeId> {
+        let held = self.held(ty);
+        let Ty::Struct(s, _) = self.types.get(ty) else {
+            return held;
+        };
+        let def = &self.structs[*s as usize];
+        held.into_iter()
+            .zip(&def.fields)
+            .filter(|(_, (name, _, _))| !def.unsent(name))
+            .map(|(t, _)| t)
+            .collect()
+    }
+
     /// Notes what each struct and enum a remote carries holds, at any
     /// depth, in `carried`.
     pub fn carry(&mut self) {
-        let mut work: Vec<TypeId> = self
+        // How deep a type is in what the remote carries: one that holds
+        // itself with another type each time is a mistake the checker told.
+        const DEEPEST: u32 = 64;
+        let mut work: Vec<(TypeId, u32)> = self
             .fns
             .iter()
             .filter(|f| f.remote != Remote::No)
-            .flat_map(|f| f.params.iter().map(|&l| self.locals[l as usize].ty))
+            .flat_map(|f| f.params.iter().map(|&l| (self.locals[l as usize].ty, 0)))
             .collect();
-        while let Some(ty) = work.pop() {
+        while let Some((ty, deep)) = work.pop() {
+            if deep > DEEPEST {
+                continue;
+            }
             match self.types.get(ty) {
-                Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => work.push(*t),
-                Ty::Map(k, v) => work.extend([*k, *v]),
+                Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => work.push((*t, deep + 1)),
+                Ty::Map(k, v) => work.extend([(*k, deep + 1), (*v, deep + 1)]),
                 Ty::Struct(..) | Ty::OwnEnum(..) if !self.carried.contains_key(&ty) => {
+                    let sent = self.held_sent(ty);
+                    work.extend(sent.into_iter().map(|t| (t, deep + 1)));
                     let held = self.held(ty);
-                    work.extend(&held);
                     self.carried.insert(ty, held);
                 }
                 _ => {}
             }
+        }
+    }
+
+    /// Whether a value is written out whole, with no name in it and nothing
+    /// to work out: `0`, `[]`, `Vector3(0, 1, 0)`, `Spot(at: 2)`.
+    pub fn written_out(&self, e: TExprId) -> bool {
+        let all = |es: &[TExprId]| es.iter().all(|&e| self.written_out(e));
+        match &self.expr(e).kind {
+            TExprKind::Number(_)
+            | TExprKind::String(_)
+            | TExprKind::Bool(_)
+            | TExprKind::Nil
+            | TExprKind::EnumItem(..) => true,
+            TExprKind::Neg(a) => self.written_out(*a),
+            TExprKind::Binary(_, a, b) => self.written_out(*a) && self.written_out(*b),
+            TExprKind::NewList(es) | TExprKind::NewCase(_, _, es) => all(es),
+            TExprKind::Static(made, es) => {
+                matches!(
+                    made.as_str(),
+                    "Vector3.new"
+                        | "Vector2.new"
+                        | "CFrame.new"
+                        | "Color3.new"
+                        | "Color3.fromRGB"
+                        | "UDim.new"
+                        | "UDim2.new"
+                ) && all(es)
+            }
+            TExprKind::NewMap(es) => es
+                .iter()
+                .all(|(k, v)| self.written_out(*k) && self.written_out(*v)),
+            TExprKind::NewStruct(_, fields) => fields.iter().all(|(_, v)| self.written_out(*v)),
+            _ => false,
         }
     }
 

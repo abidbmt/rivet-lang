@@ -12,4 +12,4 @@ again-marks-errors.rivet:9:5: error[values]: `@again` takes no values
 again-marks-errors.rivet:12:5: error[no-member]: a field has no `@twice`
   12 |     @twice
      |     ^^^^^^
-    help: a saved field can say its old name, `@was(coins)`, and a player's field can be on the leaderboard, `@leaderboard`
+    help: a saved field can say its old name, `@was(coins)`, a player's field can be on the leaderboard, `@leaderboard`, and a sent one can say how fine it goes, `@sent(nearest: 1 / 256)`
