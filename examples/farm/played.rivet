@@ -2,7 +2,7 @@ use rivet.act.{host, screen_of, RATE}
 use arena.{arena, heard, screen, rules}
 use field.{field, my_field}
 use bullet.{shot}
-use body.{limbs}
+use body.{Stance, limbs}
 use told.{line}
 use gun.{by_feel}
 use harm.{hits, launch}
@@ -11,7 +11,7 @@ use measure.{pressed, struck}
 use numbers.{METRE, numbers}
 use rounds.{Hit}
 use others.{stance_of}
-use soldier.{Hands, Soldier, eased, facing, fallen, start}
+use soldier.{Hands, Near, Soldier, eased, facing, fallen, start}
 use view.{at_once, gun, held, played, shown}
 use walk.{eye_of, feet_of}
 
@@ -520,6 +520,21 @@ test("a stone wall stops a bullet, and a hedge lets it through") {
     expect(field.struck(metres(-3.4, 1.4, 41), metres(-3.4, 1.4, 25))?.stuff == .Steel)
 }
 
+test("whoever crouches behind a stone wall is hidden by it") {
+    let near = Near(crouch: 1)
+
+    for look in [-0.6, 0, 0.6] {
+        near.pitch = look
+
+        for limb in limbs(Stance(feet: Vector3.zero, near: near)) {
+            let turn = limb.at
+            let half = limb.size / 2
+            let top = turn.Y + math.abs(turn.RightVector.Y) * half.X + math.abs(turn.UpVector.Y) * half.Y + math.abs(turn.LookVector.Y) * half.Z
+            expect(limb.part == .Gun or top < 1.15 * METRE)
+        }
+    }
+}
+
 test("a magazine is fired in two and a quarter seconds, and changed in three") {
     -- The game's own lines run only for a test that needs Roblox.
     expect(workspace.FindFirstChild("Farm") != nil)
@@ -579,9 +594,13 @@ test("two shots to the chest kill, and he is back at his place four seconds late
     expect(fallen(bot.near))
     await task.wait(4)
     expect(not fallen(bot.near) and bot.kept().health == 100 and (bot.near.at - home).Magnitude < 0.01)
+
+    -- Two at once in the head: he falls once.
+    fire(home + metres(0, 1.66, 0))
     fire(home + metres(0, 1.66, 0))
     await task.wait(0.3)
-    expect(fallen(bot.near))
+    expect(fallen(bot.near) and hits.len() == 4)
+    expect(hits.filter(|hit| hit.dead).len() == 2)
 }
 
 test("the magazine comes out to be looked at, and goes back in with what it held") {
