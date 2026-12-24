@@ -1,11 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from proofs.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
-	error(`no place {i} in a list of {#list}`, 2)
-end
-
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local function needs(fruit: number)
 	if fruit == 0 then
 		return 3
@@ -130,5 +123,3 @@ for i = 1, #short do
 
 	print(seen)
 end
-
-return nil

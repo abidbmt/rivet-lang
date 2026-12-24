@@ -50,7 +50,7 @@ MADE_FILES = {"site/pages.json", "editors/vscode/syntaxes/rivet.tmLanguage.json"
 # The tests that write expected files under RIVET_ACCEPT=1.
 WRITERS = ["cases", "site", "lsp", "docs", "ports", "convert", "requires", "fix"]
 # Where they write, for `git add`.
-MADE_DIRS = ["tests/cases", "tests/convert", "tests/fix", "tests/requires", "examples", "ports", "docs", "site/pages.json",
+MADE_DIRS = ["tests/cases", "tests/convert", "tests/fix", "tests/requires", "examples", "ports", "docs",
              "editors/vscode/syntaxes", "decisions", "decisions.md"]
 
 
@@ -94,7 +94,9 @@ def settle(path):
     """Settles one conflicted path, or says it needs a person."""
     if made(path):
         side = "--theirs" if stage(3, path) else "--ours"
-        if not stage(3, path) and not stage(2, path):
+        # Gone on main (a game's Luau since 2026-12-24), it stays gone: what
+        # is still kept is written again.
+        if not stage(3, path) and (stage(1, path) or not stage(2, path)):
             git("rm", "-q", "--", path)
         else:
             git("checkout", side, "--", path)

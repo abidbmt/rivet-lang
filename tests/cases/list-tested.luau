@@ -1,11 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from list-tested.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
-	error(`no place {i} in a list of {#list}`, 2)
-end
-
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local xs: {any} = {}
 local ys: {any} = {}
 local names: {any} = {}
@@ -57,4 +50,3 @@ j = 9
 print(a)
 print(twice(1))
 print(twice(2))
-return nil
