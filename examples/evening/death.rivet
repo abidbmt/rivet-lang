@@ -73,11 +73,11 @@ client fn the_end() -> ScreenGui {
 }
 
 client {
-    begin_as = |name, squad, role, leader, start| {
+    begin_as = |name, squad, role, leader, by, start| {
         end = nil
         shot = ""
 
-        begin("You are {name}, {role.word()} of {squad}.", role, leader, start)
+        begin("You are {name}, {role.word()} of {squad}.", role, leader, by, start)
     }
 
     end_as = |name, squad, clock, where, of| {

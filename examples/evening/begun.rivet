@@ -2,6 +2,7 @@ use arena.{arena}
 use evening.{evening, plan, who_is}
 use first.{first_words}
 use harm.{launch}
+use life.{State}
 use north.{at_peace}
 use numbers.{METRE, numbers}
 use rivet.bullet.{shot}
@@ -76,7 +77,7 @@ test("the first words say when the squad leaves, and stay until they were seen")
     -- She hasn't stirred, and so they still stand there when the others are on their way.
     await task.wait(numbers.evening.gathers * 60)
     expect((leader.at - began).Magnitude > 10 * METRE)
-    expect(await words_of(ana) != "")
+    expect(string.find(await words_of(ana), "metres, ") != nil)
     go_ahead(ana, 0, false, 2)
     await task.wait(3)
     expect(await words_of(ana) == "")
@@ -89,15 +90,24 @@ test("a shot at one of ours does no harm in the camp, and does out there") {
     let ana = await join("Ana")
     await task.wait(1)
 
-    for (at, word) in [(Place.Camp.at() + metres(10, 6), "fit"), (metres(-560, 40), "wounded")] {
+    for (at, state) in [(Place.Camp.at() + metres(10, 6), State.Fit), (metres(-560, 40), .Wounded)] {
         let mate = face(ana, at)
         await task.wait(0.5)
         let me = arena.of(ana)[1]
         let from = me.near.body.at + Vector3(0, 1.2 * METRE, 0)
         launch(me, shot(from, (mate.near.body.at - me.near.body.at).Unit, numbers.man.shooting.cartridge))
         await task.wait(0.5)
-        expect(evening.man(mate.id)!.word == word)
+        expect(evening.man(mate.id)!.state == state)
     }
+}
+
+test("the men in the camp carry their guns low") {
+    real_players = false
+    let _ = await join("Ana")
+    await task.wait(4)
+
+    let high = evening.men.filter(|man| man.side == .South and man.player == nil and (arena.at.thing(man.id)?.near.ease ?? 0) < 1)
+    expect(high.len() == 0)
 }
 
 test("a program steps out of the way of a player who walks or runs at it") {

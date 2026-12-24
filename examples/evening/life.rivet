@@ -5,6 +5,15 @@ pub let BLEEDING = 300      -- seconds a wounded man has before he goes down
 pub let DYING = 180         -- seconds a man who is down has before he is dead
 pub let CARRIED = 0.5       -- how fast his clock runs while somebody carries him
 
+-- How somebody is, without what is left of their time.
+pub enum State {
+    Fit
+    Wounded
+    Dying
+    Captured
+    Dead
+}
+
 -- Only `Dying` leads to `Dead`, and `Dead` leads nowhere: the compiler refuses every line that brings a man back.
 pub enum Health {
     Fit -> Wounded | Dying | Captured
@@ -13,13 +22,13 @@ pub enum Health {
     Captured -> Fit | Wounded
     Dead(cause: string)
 
-    fn word(self) -> string {
+    fn state(self) -> State {
         match self {
-            Fit => "fit"
-            Wounded(_) => "wounded"
-            Dying(_, _) => "dying"
-            Captured => "captured"
-            Dead(_) => "dead"
+            Fit => .Fit
+            Wounded(_) => .Wounded
+            Dying(_, _) => .Dying
+            Captured => .Captured
+            Dead(_) => .Dead
         }
     }
 }
@@ -126,7 +135,7 @@ pub struct Life {
 
     -- Nobody is at the controls any more: what had begun goes on to its end at once.
     fn abandon(self) {
-        while self.hold.word() == "wounded" or self.hold.word() == "dying" {
+        while self.hold.state() == .Wounded or self.hold.state() == .Dying {
             if self.pass(BLEEDING + DYING, false, false) {
                 self.die()
             }
