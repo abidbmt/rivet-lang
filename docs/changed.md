@@ -5,6 +5,184 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### A field says how fine it is sent
+
+Four games packed what they send by hand: a second struct of whole numbers beside the real one, and two functions that turn one into the other. Now the field says it, and the second struct and both functions go. The server keeps its own value whole; only the copy that is sent is rounded. `@sent(never)` leaves a field out. [How fine a number goes](guides/remotes.md#how-fine-a-number-goes)
+
+```rivet,before
+struct Sled {
+    at: Vector3
+    heat: number
+    pushed: Vector3
+}
+
+struct SledSent {
+    x: int
+    y: int
+    z: int
+    heat: int
+}
+
+fn sled_sent(sled: Sled) -> SledSent {
+    SledSent(
+        x: math.round(sled.at.X * 256),
+        y: math.round(sled.at.Y * 256),
+        z: math.round(sled.at.Z * 256),
+        heat: math.round(sled.heat * 100),
+    )
+}
+
+fn sled_heard(sent: SledSent) -> Sled {
+    Sled(at: Vector3(sent.x, sent.y, sent.z) / 256, heat: sent.heat / 100, pushed: Vector3(0, 0, 0))
+}
+
+client remote fn show_sled(sent: SledSent) {
+    let sled = sled_heard(sent)
+    print("at {sled.at}")
+}
+```
+
+```rivet,new
+struct Sled {
+    @sent(nearest: 1 / 256)
+    at: Vector3
+
+    @sent(nearest: 0.01)
+    heat: number
+
+    @sent(never)
+    pushed: Vector3 = Vector3(0, 0, 0)
+}
+
+client remote fn show_sled(sled: Sled) {
+    print("at {sled.at}")
+}
+```
+
+### A screen shows a change made through another name
+
+A property or a block follows a `var` it reads. It was told of `rows[1].coins += 1`, which says the name `rows`, and never of the same change made through a loop's name, a `let`'s, or a function given the row: the screen went on showing the old coins, and nothing warned. Now it shows the change, whatever name makes it. A counter kept only so that a screen would follow can go: Frontier had one. [Properties that follow](guides/screens.md#properties-that-follow)
+
+```rivet,before
+struct Row {
+    name: string
+    coins: int = 0
+}
+
+var rows = [Row(name: "Ana"), Row(name: "Bo")]
+var changes = 0
+
+fn first_text() -> string {
+    let _ = changes  -- read only so that the label follows
+    "{rows[1].name}: {rows[1].coins} coins"
+}
+
+fn first_label() -> TextLabel {
+    TextLabel(Text: first_text())
+}
+
+fn pay_all() {
+    for row in rows {
+        row.coins += 5
+    }
+
+    changes += 1
+}
+```
+
+```rivet,new
+struct Row {
+    name: string
+    coins: int = 0
+}
+
+var rows = [Row(name: "Ana"), Row(name: "Bo")]
+
+fn first_label() -> TextLabel {
+    TextLabel(Text: "{rows[1].name}: {rows[1].coins} coins")
+}
+
+fn pay_all() {
+    for row in rows {
+        row.coins += 5
+    }
+}
+```
+
+### More slips warn
+
+Each of these ran and did something else than it says, and somebody met it in a game that passed its tests. No form changes. [All warnings](errors.md#warnings)
+
+```rivet,before
+struct Coin {
+    left: int = 3
+}
+
+let coins: [Coin] = []
+
+-- Moves the rest down as it goes, so the coin after one it removes waits a turn.
+fn tick() {
+    for (i, coin) in coins.enumerate() {
+        coin.left -= 1
+
+        if coin.left == 0 {
+            coins.remove(i)
+        }
+    }
+}
+
+-- Everybody with 10 or more is bronze.
+fn rank(points: int) -> string {
+    if points >= 10 {
+        "bronze"
+    } else if points >= 50 {
+        "silver"
+    } else {
+        "none"
+    }
+}
+
+-- Never ends, so no line after it runs, and no test begins.
+loop {
+    await task.wait(1)
+    tick()
+    print(rank(coins.len()))
+}
+```
+
+```rivet,new
+struct Coin {
+    left: int = 3
+}
+
+let coins: [Coin] = []
+
+fn tick() {
+    for coin in coins {
+        coin.left -= 1
+    }
+
+    coins.retain(|coin| coin.left > 0)
+}
+
+fn rank(points: int) -> string {
+    if points >= 50 {
+        "silver"
+    } else if points >= 10 {
+        "bronze"
+    } else {
+        "none"
+    }
+}
+
+every(1) {
+    tick()
+    print(rank(coins.len()))
+}
+```
+
+Five more: two players' saves changed one after the other, which `Purse.trade` saves both or neither of; a property set on two lines in a row; a function's ScreenGui with a `Parent` of its own, made inside another Instance's block; `CharacterAutoLoads = false` where the server makes the world, which a player with no character is hardly sent; and a screen that calls a function value, or is made in one, which is set once.
+
 ### Rows stay in their list's order
 
 A list that went from Ana, Bo, Cy to Cy, Ana, Bo kept its three rows, and kept them where they were: a leaderboard could show 4, 1, 2, 3. A line an `if` made again came back last. Now every child of a `UIListLayout` or `UIGridLayout` stays in the order written, with no change to your code. Rivet gives them their `LayoutOrder`; where you give one yourself, the order is yours. [Lists and choices](guides/screens.md#lists-and-choices-for-if-and-match-in-the-tree)

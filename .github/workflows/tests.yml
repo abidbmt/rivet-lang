@@ -1,9 +1,9 @@
 name: tests
 
 # A pull request merges once these pass (tools/land.py), so they stay under
-# three minutes: what takes longer runs on main alone (RIVET_LONG), in
-# grammar.yml when the grammar or the parser changes, or in release.yml once a
-# day. Free while the repository is public.
+# three minutes: what takes longer runs on main and for the games a pull
+# request changes (RIVET_LONG), in grammar.yml when the grammar or the parser
+# changes, or in release.yml once a day. Free while the repository is public.
 on:
   pull_request:
   push:
@@ -22,14 +22,14 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
-  # The case tests on one machine and every other test on a second, since most
-  # of the time is compiling.
+  # Four machines side by side: the cases, the tests written in Rivet (every
+  # game's), the framework's, and all others. Each compiles for a minute.
   tests:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        part: [cases, others]
+        part: [cases, games, framework, others]
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
       # A pull request is tested merged with main, as it would land.
@@ -42,7 +42,7 @@ jobs:
         run: |
           git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
           if [ -n "$PR" ]; then
-            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"
+            git fetch --quiet --depth 2 origin "refs/pull/$PR/merge"
             git checkout --quiet FETCH_HEAD
             git log -1 --format='Testing %h: %s'
           fi
@@ -59,21 +59,42 @@ jobs:
       - name: Luau, at the release in tools/luau-version
         run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
 
-      # On main, the tests that take half a minute or more run too.
+      # The longest tests (LONG in tests/cases.rs) run on main, and in a pull
+      # request for the games it changes: its merge has main as first parent.
+      - name: The tests written in Rivet, every game's too
+        if: matrix.part == 'games'
+        working-directory: compiler
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          RIVET_LONG=1
+          if [ -n "$PR" ]; then
+            RIVET_LONG=$(git diff --name-only HEAD^1 HEAD -- ../examples | cut -d/ -f2 | sort -u | paste -sd, -)
+            echo "The longest tests of: ${RIVET_LONG:-no game}"
+          fi
+          export RIVET_LONG
+          cargo test --test cases tests_written_in_rivet
+
       - name: The case tests
         if: matrix.part == 'cases'
         working-directory: compiler
-        env:
-          RIVET_LONG: ${{ github.event_name != 'pull_request' && '1' || '' }}
+        run: cargo test --test cases -- --skip tests_written_in_rivet
+
+      # `servers` mostly waits, so it runs beside the rest.
+      - name: The framework's tests, and those of a run on Roblox's servers
+        if: matrix.part == 'framework'
+        working-directory: compiler
         run: |
-          [ -n "$RIVET_LONG" ] || unset RIVET_LONG
-          cargo test --test cases
+          cargo test --no-run --test act_at_once --test random --test sector --test servers --test ways
+          cargo test --test servers &
+          cargo test --test act_at_once --test random --test sector --test ways
+          wait $!
 
       - name: Every other test
         if: matrix.part == 'others'
         working-directory: compiler
         run: |
-          others=$(ls tests/*.rs | sed 's|tests/\(.*\)\.rs|--test \1|' | grep -v -x -e '--test cases')
+          others=$(ls tests/*.rs | sed 's|tests/\(.*\)\.rs|\1|' | grep -v -x -E 'cases|act_at_once|random|sector|servers|ways' | sed 's|^|--test |')
           cargo test --lib --bins $others
           cargo test --doc
 

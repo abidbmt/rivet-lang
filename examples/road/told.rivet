@@ -4,9 +4,9 @@ use arena.{me, screen}
 use numbers.{METRE}
 use pointing.{pointed, points_until}
 use shells.{laid}
+use sounds.{play}
 use things.{Gun, car_of, man_of}
 use vehicle.{Place, Turret}
-use umpire.{stories}
 use view.{sighted, wish}
 
 -- What the player reads from where he sits: the driver's instruments, or where the turret points. Under it, who is in
@@ -25,6 +25,10 @@ client var points_far = ""
 client var dark = 0.0
 client var broken = ""
 client var hit_at = 0.0
+
+-- The first moments, while the valley is built, are dark.
+client let began = os.clock()
+client var loading = false
 
 client fn degrees(turn: number) -> string {
     let whole = math.round(math.deg(turn))
@@ -46,6 +50,16 @@ client fn gun_of(found: Aboard) -> Gun? {
     }
 
     nil
+}
+
+client fn hear_loading(found: Aboard) {
+    let gun = gun_of(found) ?? return
+
+    if loading and gun.wait == 0 {
+        play("loaded", 1, found.at.Position / METRE, volume: 0.7, speed: 0.8, near: 4, carries: 15)
+    }
+
+    loading = gun.wait > 0
 }
 
 client fn reads(found: Aboard, place: Place) -> string {
@@ -137,20 +151,21 @@ client fn show_point(camera: Camera) {
 pub client fn tell() {
     let camera = workspace.CurrentCamera ?? return
     marks = []
-    dark = 0
+    dark = if os.clock() - began < 1.5 { 1 } else { 0 }
     broken = ""
     show_point(camera)
 
     if let (found, place, man) = mine() {
         broken = state(found)
-        dark = if man.out { 0.75 } else { 0 }
+        hear_loading(found)
+        dark = if man.out { math.max(dark, 0.6) } else { dark }
 
         if place.job == .Gunner and sighted {
             in_sight(camera, found.vehicle.turret ?? return, man.gun)
         }
 
         hit_at = if man.out { hit_at } else { os.clock() }
-        line = if man.out { "You were hit. You come round in {math.max(math.ceil(12 - os.clock() + hit_at), 0)} s" } else { reads(found, place) }
+        line = if found.car.lost { "" } else if man.out { "You were hit. You come round in {math.max(math.ceil(12 - os.clock() + hit_at), 0)} s" } else { reads(found, place) }
         crew = seats(found, place)
     } else {
         line = near_by()
@@ -158,14 +173,12 @@ pub client fn tell() {
     }
 }
 
-client fn text(words: string, down: number, size: int, lines: int = 1) -> TextLabel {
+client fn text(words: string, down: number, size: int) -> TextLabel {
     TextLabel(
         Text: words,
         AnchorPoint: Vector2(0.5, 1),
         Position: UDim2.fromScale(0.5, down),
-        Size: UDim2(0, 1100, 0, size * lines + 10),
-        TextWrapped: true,
-        TextYAlignment: .Bottom,
+        Size: UDim2(0, 1100, 0, size + 10),
         BackgroundTransparency: 1,
         TextColor3: Color3.fromRGB(235, 235, 230),
         TextStrokeTransparency: 0.2,
@@ -180,7 +193,6 @@ client {
     ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
         Frame(Size: UDim2.fromScale(1, 1), BackgroundColor3: Color3.new(0, 0, 0), BackgroundTransparency: 1 - dark)
 
-        text(stories.join("\n"), 0.24, 20, lines: 8)
         text(broken, 0.9, 24)
         text(line, 0.95, 24)
         text(crew, 0.985, 16)

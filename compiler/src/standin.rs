@@ -624,17 +624,18 @@ fn run_in(
     dir: &Path,
 ) -> Result<(Vec<Outcome>, Option<crate::tests::Coverage>), String> {
     write_files(module, sides, dir)?;
-    let mut outcomes = Vec::new();
     let counting = sides.filter(|s| s.coverage).and_then(|s| s.client);
-    let mut hits = std::collections::HashMap::new();
-    for (i, name) in names.iter().enumerate() {
+    // Lines are counted into one file, so then one test runs at a time.
+    let one = std::sync::Mutex::new(std::collections::HashMap::new());
+    let outcomes = crate::cores::on_each(names.len(), |i| {
         let file = dir.join(format!("task{}.luau", i + 1));
         std::fs::write(&file, crate::tests::uninlined(&task_file(module, i, sides)))
             .map_err(|e| e.to_string())?;
         // By its bare name from its own folder, as `tests::run` does.
         let bare = format!("./task{}.luau", i + 1);
         let mut command = Command::new(crate::tests::absolute(luau));
-        if counting.is_some() {
+        let mut hits = counting.map(|_| one.lock().unwrap());
+        if hits.is_some() {
             command.arg("--coverage");
         }
         let out = command
@@ -643,15 +644,16 @@ fn run_in(
             .output()
             .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
         let mut text = crate::tests::printed(&out);
-        if counting.is_some() {
-            text = crate::tests::count_lines(&text, dir, Some("client"), &mut hits)?;
+        if let Some(hits) = &mut hits {
+            text = crate::tests::count_lines(&text, dir, Some("client"), hits)?;
         }
+        drop(hits);
         let mut text = module.map.translate(&text, &bare);
         if let Some(client) = sides.and_then(|s| s.client) {
             text = client.map.translate(&text, "./client.luau");
         }
         let (text, notes, stopped) = take_notes(&text);
-        let mut outcome = outcome(name, &text);
+        let mut outcome = outcome(&names[i], &text);
         if !outcome.skipped {
             outcome.part = stopped && outcome.passed;
             for note in notes {
@@ -661,8 +663,10 @@ fn run_in(
                 outcome.detail.push_str(&note);
             }
         }
-        outcomes.push(outcome);
-    }
+        Ok(outcome)
+    });
+    let outcomes = outcomes.into_iter().collect::<Result<_, String>>()?;
+    let hits = one.into_inner().unwrap();
     Ok((
         outcomes,
         counting.map(|client| crate::tests::covered(client, &hits)),
@@ -847,8 +851,8 @@ pub fn stories(
     names: &[String],
     luau: &Path,
 ) -> Result<Vec<Shown>, String> {
-    let mut out = Vec::new();
-    for (i, name) in names.iter().enumerate() {
+    let shown = crate::cores::on_each(names.len(), |i| {
+        let name = &names[i];
         // A stop is said, on the first line, so the line map holds.
         let text = format!(
             "game:GetService(\"ScriptContext\").Error:Connect(function(m) print(\"--rivet-stop--\") print(m) end) {}",
@@ -860,7 +864,7 @@ pub fn stories(
         );
         let printed = run_file(&text, luau)?;
         let printed = module.map.translate(&printed, "./task.luau");
-        let shown = match printed.split_once("--rivet-story--\n") {
+        Ok(match printed.split_once("--rivet-story--\n") {
             Some((said, screen))
                 if !printed.contains("--rivet-gap--") && !printed.contains("--rivet-stop--") =>
             {
@@ -896,10 +900,9 @@ pub fn stories(
                     detail: why,
                 }
             }
-        };
-        out.push(shown);
-    }
-    Ok(out)
+        })
+    });
+    shown.into_iter().collect()
 }
 
 /// `rivet story`'s report: each story's name, then its screen indented.

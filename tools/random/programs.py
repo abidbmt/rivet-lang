@@ -581,12 +581,19 @@ class Maker:
         return "guard-on-field" not in self.off or not value.text().endswith(".e")
 
     def lamb(self, s, params, type, d, info=None):
-        """`|n| ...`, given to a call."""
+        """`|n| ...`, given to a call, one value or lines that may `return` theirs early."""
         inner = s.value()
         names = [(self.fresh("z"), t) for t in params]
         for n, t in names:
             inner.names[n] = (t, False)
         head = "|" + ", ".join(n for n, _ in names) + "| "
+        if s.depth < 4 and "lines-in-lambda" not in self.off and self.rng.random() < 0.2:
+            inner.result = type
+            early = Node("raw", ["if ", self.bool(inner, 1), " ", block([Node("return", ["return ", self.value(type, inner, d)])])])
+            lines = self.lines(inner, self.rng.randint(0, 2))
+            lines.insert(self.rng.randint(0, len(lines)), early)
+            lines.append(Node("tail", [self.value(type, inner, d)]))
+            return Node("lambda", [head, block(lines)], None, params=names, result=type)
         return Node("lambda", [head, self.value(type, inner, d)], None, params=names, result=type)
 
     def int(self, s, d):
@@ -1022,8 +1029,9 @@ class Maker:
             ("new-mate", 1, lambda: n("set", self.base(s, 1), ".mate = Box(item: ", v("int"), ")")),
             ("push-foe", 2, lambda: n("raw", "if foes.len() < 30 ", block(n("do", "foes.push(Foe(x: ", v("int"), ", hp: ", v("int", 0 if "call-in-pushed-foe" in self.off else 2), "))")))),
             ("retain-foes", 2, lambda: n("raw", "foes.retain(|f| f.hp > ", self.number(), ")")),
+            ("retain-foes-early", 2, lambda: n("raw", "foes.retain(|f| ", block([Node("raw", ["if f.hp > ", self.number(), " ", block([Node("return", ["return ", self.bool(s.value(), 0)])])]), Node("tail", ["f.hp > ", self.number()])]), ")")),
             ("clear-foes", 1, lambda: n("raw", "foes.clear()")),
-            ("set-tile", 2, lambda: n("set", "tiles[", v("V"), "] ", r.choice(["= ", "+= "]), self.small(s))),
+            ("set-tile", 2, lambda: n("set", "tiles[", v("V"), "]", r.choice([" = ", " += "]), self.small(s))),
             ("see", 2, lambda: n("do", r.choice(["seen.add(", "seen.remove("]), v("int"), ")")),
             ("open", 2, lambda: n("raw", "if hall.door == .Shut ", block(n("raw", "hall.door = .Open(", v("int"), ")")))),
             ("shut", 3, lambda: n("raw", "if hall.door != .Shut ", block(n("raw", "hall.door = .Shut")))),

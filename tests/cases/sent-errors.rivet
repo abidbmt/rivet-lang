@@ -1,0 +1,72 @@
+-- `@sent` before a field says how fine a remote sends it, or that it never does.
+let FINE = 1 / 256
+var changes = 2.0
+
+struct Spot {
+    x: number = 0
+}
+
+struct Car {
+    @sent
+    a: number = 0
+
+    @sent(within: 1 / 256)
+    b: number = 0
+
+    @sent(1 / 256)
+    c: number = 0
+
+    @sent(nearest: changes)
+    d: number = 0
+
+    @sent(nearest: 0)
+    e: number = 0
+
+    @sent(nearest: FINE)
+    f: int = 0
+
+    @sent(nearest: FINE)
+    g: Spot = Spot()
+
+    @sent(nearest: FINE)
+    h: string = ""
+
+    @sent(nearest: FINE, turn: FINE)
+    i: Vector3 = Vector3(0, 0, 0)
+
+    @sent(turn: FINE)
+    j: CFrame = CFrame()
+
+    @sent(never)
+    k: number
+
+    @sent(never)
+    l: number = math.pi
+
+    @sent(never)
+    @sent(nearest: FINE)
+    m: number = 0
+
+    @sent(never, nearest: 1)
+    n: number = 0
+}
+
+saved struct Progress {
+    @sent(nearest: FINE)
+    coins: number = 0
+}
+
+struct Secret {
+    @sent(never)
+    word: string = ""
+}
+
+-- An answer isn't packed: it goes with every field.
+server remote fn ask(player: Player) -> Secret {
+    Secret(word: player.Name)
+}
+
+struct Held {
+    @sent(never)
+    run: fn() = || {}
+}

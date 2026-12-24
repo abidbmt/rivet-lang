@@ -2,7 +2,7 @@ use arena.{arena}
 use seats.{crew_of}
 use things.{man_of}
 
--- One of the crew shows the others a place.
+-- One of the crew shows the others a place. A program among them does something about it.
 
 -- In metres, and until when.
 pub client var pointed: Vector3? = nil
@@ -13,12 +13,19 @@ client remote fn hear_point(at: Vector3) {
     points_until = Moment.now() + 8
 }
 
+-- What the players have shown the programs, by the number of their vehicle, until those have seen it.
+pub let asked: [int: Vector3] = [:]
+
+pub fn show_crew(number: int, at: Vector3) {
+    for (mate, _) in crew_of(number) {
+        hear_point(mate.player ?? continue, at)
+    }
+}
+
 @limit(per_second: 3)
 pub server remote fn point_at(player: Player, at: Vector3) {
     let who = arena.of(player).find(|mover| man_of(mover.near) != nil) ?? return
     let seat = man_of(who.near)?.seat ?? return
-
-    for (mate, _) in crew_of(seat.number) {
-        hear_point(mate.player ?? continue, at)
-    }
+    asked[seat.number] = at
+    show_crew(seat.number, at)
 }

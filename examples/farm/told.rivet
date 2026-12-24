@@ -1,4 +1,5 @@
 use arena.{screen}
+use loading.{loading}
 
 -- The one line of words on the screen. Everything else a player has to see or hear for themselves.
 
@@ -36,11 +37,13 @@ client {
         )
     }
 
-    while screen.own() == nil {
-        await task.wait(0.2)
-    }
+    spawn {
+        while loading or screen.own() == nil {
+            await task.wait(0.2)
+        }
 
-    let colour = if screen.own()!.near.side == .South { "blue" } else { "sand" }
-    let theirs = if colour == "blue" { "sand" } else { "blue" }
-    say("Your side wears {colour}. Shoot who wears {theirs}.", 7)
+        let colour = if screen.own()!.near.side == .South { "blue" } else { "sand" }
+        let theirs = if colour == "blue" { "sand" } else { "blue" }
+        say("Your side wears {colour}. Shoot who wears {theirs}.", 7)
+    }
 }

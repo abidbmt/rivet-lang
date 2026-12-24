@@ -366,7 +366,8 @@ def named(root, uid, rng):
     n = f"w{f.uid}"
     params = ", ".join(f"{p}: {t}" for p, t in f.info["params"])
     swap_in((between or [line])[-1], f, Node("lit", [n]))
-    before(home, line, [Node("raw", [f"fn {n}({params}) -> {f.info['result']} ", block([Node("tail", f.kids)])])])
+    body = f.kids[0] if f.kids[0].kind == "block" else block([Node("tail", f.kids)])
+    before(home, line, [Node("raw", [f"fn {n}({params}) -> {f.info['result']} ", body])])
     return True
 
 
@@ -399,7 +400,7 @@ Scored_twice Box_swap xs_item gl_len rivet_sort rivet_slot rivet_past_end rivet_
 rivet_value_up rivet_make_V rivet_add_Spark rivet_err rivet_top RivetSet rivet_
 """.split()
 # Names that a trait, a test or a printed line holds to.
-KEEP = {"work", "ana", "next", "score", "twice", "bell", "deal", "trade", "foe", "tested", "back", "lot", "hits", "bid", "lamp", "seen", "best", "rang", "hear", "ask", "shown", "side"}
+KEEP = {"work", "ana", "next", "score", "twice", "bell", "deal", "trade", "foe", "hall", "tested", "back", "lot", "hits", "bid", "lamp", "seen", "best", "rang", "hear", "ask", "shown", "side"}
 
 
 def renamed(root, uid, rng):

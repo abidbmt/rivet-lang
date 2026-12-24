@@ -699,11 +699,14 @@ fn run_each(
         file.file_name().unwrap_or_default().to_string_lossy()
     );
     let luau = &absolute(luau);
-    let mut hits: Option<HashMap<u32, u64>> = counting.map(|_| HashMap::new());
-    let mut go = |args: &[String], count: bool| -> Result<String, String> {
+    // Lines are counted into one file, so then one test runs at a time.
+    let hits = std::sync::Mutex::new(HashMap::new());
+    let go = |args: &[String], count: bool| -> Result<String, String> {
+        let counting = counting.filter(|_| count);
+        let mut hits = counting.map(|dir| (dir, hits.lock().unwrap()));
         let mut command = Command::new(luau);
         command.current_dir(here);
-        if counting.is_some() && count {
+        if hits.is_some() {
             command.arg("--coverage");
         }
         let out = command
@@ -713,15 +716,14 @@ fn run_each(
             .output()
             .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
         let mut text = printed(&out);
-        if let (Some(dir), Some(hits)) = (counting.filter(|_| count), hits.as_mut()) {
+        if let Some((dir, hits)) = &mut hits {
             text = count_lines(&text, dir, None, hits)?;
         }
         Ok(module.map.translate(&text, &chunk))
     };
     let list = go(&[], false)?;
     let names: Vec<&str> = list.lines().collect();
-    let mut outcomes = Vec::new();
-    for (i, name) in names.iter().enumerate() {
+    let outcomes = crate::cores::on_each(names.len(), |i| {
         if stop.is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed)) {
             return Err("stopped".into());
         }
@@ -740,17 +742,18 @@ fn run_each(
             });
             detail.push_str(printed.trim_end());
         }
-        outcomes.push(Outcome {
-            name: name.to_string(),
+        Ok(Outcome {
+            name: names[i].to_string(),
             passed,
             detail,
             on_roblox: false,
             skipped: false,
             unchecked,
             part: false,
-        });
-    }
-    Ok((outcomes, hits))
+        })
+    });
+    let outcomes = outcomes.into_iter().collect::<Result<_, String>>()?;
+    Ok((outcomes, counting.map(|_| hits.into_inner().unwrap())))
 }
 
 /// Luau's counts turned into Rivet lines, leaving out the tests' own lines

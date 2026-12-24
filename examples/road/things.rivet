@@ -109,6 +109,9 @@ pub struct Kept {
     fired: [Fired] = []
     seen: [Seen] = []
     waits: bool = false
+
+    -- A program that a player finds in the seat he wants makes room.
+    makes_room: bool = false
 }
 
 pub enum What {

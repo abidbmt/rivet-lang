@@ -931,6 +931,24 @@ client remote fn show_wind(wind: Vector3) {
 }
 ```
 
+### `@sent`
+
+How fine a field is sent, or that it never is. The sender's own value stays whole. [How fine a number goes](guides/remotes.md#how-fine-a-number-goes)
+
+```rivet,new
+struct Kite {
+    @sent(nearest: 1 / 256)
+    at: Vector3
+
+    @sent(never)
+    pulled: Vector3 = Vector3(0, 0, 0)
+}
+
+client remote fn show_kite(kite: Kite) {
+    print(kite.at)
+}
+```
+
 ## Players
 
 Every rule: [Players](../language.md#players), [Saved data](../language.md#saved-data).
