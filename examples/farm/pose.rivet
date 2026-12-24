@@ -266,10 +266,8 @@ fn leg(joints: [CFrame], hips: CFrame, foot: Foot, way: Vector3, climbs: bool, d
 
     -- A foot in the air goes no faster than the leg can turn, and comes down later.
     let most = TURNS * dt
-    let still = math.cos(most)
-    let turns = (knee - hip).Dot(foot.thigh) < THIGH * THIGH * still or (end - knee).Dot(foot.shin) < SHIN * SHIN * still or hinge.Dot(foot.hinge) < hinge.Magnitude * foot.hinge.Magnitude * still
 
-    if turns and (foot.step >= 0 or foot.lands) and foot.thigh.Magnitude > 0 {
+    if (foot.step >= 0 or foot.lands) and foot.thigh != Vector3.zero {
         let turn = math.max((knee - hip).Angle(foot.thigh), (end - knee).Angle(foot.shin), hinge.Angle(foot.hinge))
 
         if turn > most {

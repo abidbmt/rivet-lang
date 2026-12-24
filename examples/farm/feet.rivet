@@ -535,7 +535,8 @@ fn one_foot(feet: Feet, foot: Foot, other: Foot, body: Stance, rest: Vector3, fi
             }
 
             turn_foot(foot, math.rad(pitch) * toward, 60, dt)
-            let bend = foot.over * 4 * along(foot, t) * (1 - along(foot, t))
+            let gone = if foot.over > 0 { along(foot, t) } else { 0 }
+            let bend = foot.over * 4 * gone * (1 - gone)
             foot.lift = math.lerp(math.max(lift, bend), foot.lift, math.exp(-60 * dt))
         } else {
             let t = math.min(phase / share, 1)
@@ -550,8 +551,8 @@ fn one_foot(feet: Feet, foot: Foot, other: Foot, body: Stance, rest: Vector3, fi
     if foot.step >= 0 {
         -- On from where it is, so that a new place to land never makes it jump.
         let t = foot.step
-        let left = 1 - along(foot, was)
-        let share = if left > 0.005 { (along(foot, t) - along(foot, was)) / left } else { 1 }
+        let gone = along(foot, was)
+        let share = if gone < 0.995 { (along(foot, t) - gone) / (1 - gone) } else { 1 }
 
         -- No faster than a leg swings, or turns: then it lands later.
         let far = Vector3(foot.to.X - foot.print.X, 0, foot.to.Z - foot.print.Z).Magnitude
