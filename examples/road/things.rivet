@@ -43,13 +43,9 @@ pub struct Car {
 }
 
 -- `car` is the number of the thing that carries him.
-pub struct Seat {
+pub value struct Seat {
     car: int
     place: int
-}
-
-pub fn same_seat(a: Seat?, b: Seat?) -> bool {
-    a?.car == b?.car and a?.place == b?.place
 }
 
 pub struct Man {
@@ -92,6 +88,9 @@ pub struct Kept {
 
     -- A program that a player finds in the seat he wants makes room.
     makes_room: bool = false
+
+    -- The car that a player got out of. It waits for him.
+    left: int = 0
 
     -- The step at which a car is put back onto the road, 0 for none.
     put_back: int = 0
@@ -153,6 +152,11 @@ pub fn car_of(near: Near) -> Car? {
 
 pub fn man_of(near: Near) -> Man? {
     if let Man(man) = near.what { man } else { nil }
+}
+
+-- The vehicle of a seat, on the server, in a step or on a screen.
+pub fn car_in(seat: Seat, at: Now) -> Car? {
+    car_of((at.thing(seat.car) ?? return nil).near)
 }
 
 pub fn kind_of(mover: Mover) -> ThingKind {

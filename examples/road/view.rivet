@@ -6,11 +6,12 @@ use keys.{Keys}
 use numbers.{METRE}
 use pointing.{point_at}
 use rays.{meets}
+use rivet.act.{RATE}
 use rivet.camera.{View, Views, heading, level}
 use rivet.effect.{shaken}
 use rivet.gaze.{Gaze}
 use seats.{in_or_out, take_seat}
-use things.{Hands, Man, Seat, car_of, man_of, same_seat}
+use things.{Hands, Man, Seat, car_of, man_of}
 use umpire.{give_it_up}
 use vehicle.{Turret}
 
@@ -27,6 +28,10 @@ let WIDE = 70            -- degrees from the top of the picture to the bottom
 let NEARLY = 0.03        -- radians beside a vehicle that still point at it
 let GLASSES = 8          -- and in the commander's glasses
 
+-- How far the steering wheel turns in a step, of all the way.
+let INTO = 1 / 0.55 / RATE
+let BACK = 1 / 0.2 / RATE
+
 pub client var behind = false
 
 -- Where the gunner wants the gun, as a share of the picture from its middle. `nil` when it is there, or for the others.
@@ -39,6 +44,7 @@ pub client var back_at = 0.0
 -- Where the mouse has turned him: from north on foot, from the front of what he is in.
 client let gaze = Gaze(mouse: 0.2, view: WIDE)
 client var sat: Seat? = nil
+client var wheel = 0.0
 
 -- What drives instead of the player's own keys, in a test or a film.
 pub client var played: (fn(Hands))? = nil
@@ -46,6 +52,20 @@ pub client var played: (fn(Hands))? = nil
 client fn free_way(from: Vector3, to: Vector3) -> number {
     let far = meets(my_ground, from / METRE, to / METRE, fine: 1) ?? return 1
     far * METRE / (to - from).Magnitude
+}
+
+-- A key is all or nothing, but a driver's arms take a moment: a tap is a small correction.
+client fn turn_wheel(hands: Hands) {
+    let drives = if let (_, place, _) = mine() { place.job == .Driver } else { false }
+
+    if not drives {
+        wheel = 0
+        return
+    }
+
+    let rate = if math.abs(hands.steer) > math.abs(wheel) and hands.steer * wheel >= 0 { INTO } else { BACK }
+    wheel += math.clamp(hands.steer - wheel, -rate, rate)
+    hands.steer = wheel
 }
 
 client fn on_foot(_: number) -> View? {
@@ -112,7 +132,7 @@ client let views = Views(
 
 -- In another seat, or out of one, he looks the way that seat does.
 client fn settle(man: Man) {
-    if same_seat(man.seat, sat) {
+    if man.seat == sat {
         return
     }
 
@@ -186,6 +206,7 @@ client {
         hands.place = sat?.place ?? 0
         hands.turn = gaze.yaw
         hands.lift = gaze.pitch
+        turn_wheel(hands)
 
         if let play = played {
             play(hands)

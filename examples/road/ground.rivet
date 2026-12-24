@@ -6,6 +6,9 @@ use rivet.car.{CarGround, CarTouch, Chassis, Foot, meet_box}
 pub let WEST = -750
 pub let SIDE = 200
 
+-- The road out of the camp is straight until here: whoever drives for the first time has no bend to look out for yet.
+let BENDS = -581
+
 -- What the wheels stand on.
 pub enum Cover {
     Grass
@@ -335,6 +338,14 @@ fn land(x: number, z: number) -> number {
 }
 
 fn road_at(x: number) -> number {
+    if x < BENDS {
+        return bent(BENDS) + (x - BENDS) * (bent(BENDS + 1) - bent(BENDS))
+    }
+
+    bent(x)
+}
+
+fn bent(x: number) -> number {
     45 * math.sin(x / 190) + 10 * math.sin(x / 37) + 13 * math.tanh((x - 420) / 13)
 }
 
@@ -416,7 +427,8 @@ fn build(valley: Valley) {
     -- A kerb across the road at each end, 12 centimetres high.
     for x in [-700, 680] {
         let there = valley.on_road(x)
-        valley.put(x, there.Y - 1, there.Z, 6, 1.12, ROAD * 2)
+        let way = valley.on_road(x + 1) - there
+        valley.put(x, there.Y - 1, there.Z, 6, 1.12, ROAD * 2, turn: -math.deg(math.atan2(way.Z, way.X)))
     }
 
     -- The camp in the west, and the farm in the east.

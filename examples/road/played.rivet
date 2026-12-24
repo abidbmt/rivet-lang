@@ -2,7 +2,8 @@ use arena.{arena, me, screen}
 use ground.{my_ground}
 use measure.{Ride, ridden}
 use pilot.{pilot}
-use things.{Man, car_of, man_of}
+use seats.{man_led_by}
+use things.{car_in, man_of}
 use view.{played}
 
 -- The road driven, and the turret turned, by a program at each player's own keys, for the tests: every number is taken
@@ -11,7 +12,7 @@ use view.{played}
 client remote fn go(to: number, fastest: number) {
     played = |hands| {
         let seat = man_of((me() ?? return).near)?.seat ?? return
-        let car = car_of((screen.at.thing(seat.car) ?? return).near) ?? return
+        let car = car_in(seat, screen.at) ?? return
         pilot(my_ground, car.model.table(), car, hands, to, fastest: fastest)
     }
 }
@@ -33,16 +34,6 @@ let rides: [string: Ride] = [:]
 
 server remote fn tell(player: Player, ride: Ride) {
     rides[player.Name] = ride
-}
-
-fn man(player: Player) -> Man? {
-    for mover in arena.of(player) {
-        if let man = man_of(mover.near) {
-            return man
-        }
-    }
-
-    nil
 }
 
 test("Ana drives, Ben turns the turret and Cleo looks out, over the ruts and through the ford") {
@@ -67,12 +58,12 @@ test("Ana drives, Ben turns the turret and Cleo looks out, over the ruts and thr
         }
 
         await task.wait(0.3)
-        let seat = man(ana)!.seat!
-        let car = car_of(arena.at.thing(seat.car)!.near)!
+        let seat = man_led_by(ana)!.seat!
+        let car = car_in(seat, arena.at)!
         print("{math.round(car.motion.at.X)}: Ana {rides["Ana"]!}, Ben {rides["Ben"]!}, Cleo {rides["Cleo"]!}")
 
         for player in all {
-            expect(man(player)!.seat!.car == seat.car)
+            expect(man_led_by(player)!.seat!.car == seat.car)
             expect(rides[player.Name]!.jump * (1 / 0.28) < 0.2)
             expect(rides[player.Name]!.backs < 150)
         }
