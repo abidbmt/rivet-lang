@@ -1,0 +1,25 @@
+use count
+
+-- A hit counted on the server, which the client looks for in its own copy of
+-- the package.
+var heard = -1.0
+
+server remote fn hit(player: Player) {
+    count.add(1)
+    show_total(player)
+}
+
+server remote fn total_is(player: Player, total: number) {
+    heard = total
+}
+
+client remote fn show_total() {
+    total_is(count.add(0))
+}
+
+test("the client shows the hits") {
+    let ana = await join("Ana")
+    hit(ana)
+    await task.wait(1)
+    expect(heard == 1)
+}

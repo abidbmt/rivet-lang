@@ -505,6 +505,21 @@ say("Shuffle of a list with a hole", try(function()
 	Random.new(1):Shuffle({ 1, nil, 3 })
 end))
 
+local function near(c)
+	local parts = { c:GetComponents() }
+	for i, n in parts do
+		parts[i] = string.format("%.4f", n + 0.00000001)
+	end
+	return table.concat(parts, ", ")
+end
+local lerp_from = CFrame.new(1, 2, 3) * CFrame.Angles(0.3, 1.1, -0.4)
+local lerp_to = CFrame.new(-4, 8, 0) * CFrame.Angles(-1.2, 2.9, 0.7)
+for _, t in { 0, 0.25, 0.5, 1, 1.5 } do
+	say(`CFrame:Lerp at {t}`, near(lerp_from:Lerp(lerp_to, t)))
+end
+say("CFrame:Lerp of a turn past half", near(CFrame.Angles(0, 3, 0):Lerp(CFrame.Angles(0, -3, 0), 0.25)))
+say("CFrame:Lerp with no turn", near(lerp_from:Lerp(lerp_from + Vector3.new(0, 4, 0), 0.25)))
+
 local starter = game:GetService("StarterPlayer")
 for _, name in { "StarterPlayerScripts", "StarterCharacterScripts" } do
 	local folder = starter:FindFirstChild(name)

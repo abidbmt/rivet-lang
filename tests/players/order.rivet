@@ -1,0 +1,28 @@
+-- The server makes a crate, then says so; the client takes it to be there.
+var opened: [string] = []
+
+server remote fn buy(player: Player, name: string) {
+    Part(Name: name, Anchored: true, Parent: workspace)
+    bought(player, name)
+}
+
+client remote fn bought(name: string) {
+    let crate = workspace.FindFirstChild(name)!
+    open(crate.Name)
+}
+
+server remote fn open(player: Player, name: string) {
+    opened.push(name)
+}
+
+test("every crate bought opens") {
+    let ana = await join("Ana")
+
+    for i in 1..20 {
+        buy(ana, "Crate {i}")
+        await task.wait(0.1)
+    }
+
+    await task.wait(2)
+    expect(opened.len() == 20)
+}

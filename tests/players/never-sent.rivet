@@ -1,0 +1,16 @@
+-- A client reads a map the server keeps where no client sees it.
+Folder(Name: "Map", Parent: ServerStorage)
+
+server remote fn arrived(player: Player, name: string) {
+    print("{player.Name} plays on {name}")
+}
+
+client {
+    let map = ServerStorage.FindFirstChild("Map")!
+    arrived(map.Name)
+}
+
+test("a player learns the map") {
+    await join("Ana")
+    await task.wait(1)
+}

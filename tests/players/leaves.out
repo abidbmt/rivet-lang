@@ -1,0 +1,11 @@
+$ rivet test tests/players/leaves.rivet
+ok    a player who leaves as the round ends is paid
+1 test: 1 passed, 0 failed
+
+$ rivet test --ping 150 --loss 2 tests/players/leaves.rivet
+FAIL  a player who leaves as the round ends is paid
+      leaves.rivet:22: expect(paid == 50)
+        left:  0
+        right: 50
+1 test: 0 passed, 1 failed
+

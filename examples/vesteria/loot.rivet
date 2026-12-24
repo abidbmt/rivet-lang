@@ -120,7 +120,10 @@ fn take(player: Player, pile: Pile) -> bool {
     true
 }
 
-client remote fn yours(loot: Loot) {
+-- `loot` is `nil` when it was taken before the call got here.
+client remote fn yours(loot: Loot?) {
+    let loot = loot ?? return
+
     if shown.has(loot) {
         return
     }

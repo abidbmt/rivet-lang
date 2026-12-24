@@ -1,0 +1,16 @@
+-- A score the client would read as if it were the server's.
+var score = 0
+
+server remote fn hit(player: Player) {
+    score += 1
+}
+
+client remote fn show_score() {
+    print("score {score}")
+}
+
+test("a hit scores") {
+    let ana = await join("Ana")
+    hit(ana)
+    show_score(ana)
+}

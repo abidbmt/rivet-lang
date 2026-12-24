@@ -1,0 +1,17 @@
+-- The server counts, since only it hears every player.
+var ready = 0
+
+server remote fn call_ready(player: Player) {
+    ready += 1
+}
+
+client {
+    call_ready()
+}
+
+test("both players are ready") {
+    await join("Ana")
+    await join("Bo")
+    await task.wait(1)
+    expect(ready == 2)
+}

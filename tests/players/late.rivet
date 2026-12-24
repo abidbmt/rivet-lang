@@ -1,0 +1,26 @@
+-- The map's name is told once, to whoever is there.
+client var shown = "nothing"
+var heard = ""
+
+client remote fn tell_map(name: string) {
+    shown = name
+}
+
+server remote fn say_map(player: Player, name: string) {
+    heard += "{player.Name}: {name}. "
+}
+
+client remote fn ask_map() {
+    say_map(shown)
+}
+
+test("everyone knows the map") {
+    let ana = await join("Ana")
+    tell_map.all("Harbor")
+    let bo = await join("Bo")
+    await task.wait(1)
+    ask_map(ana)
+    ask_map(bo)
+    await task.wait(1)
+    expect(heard == "Ana: Harbor. Bo: Harbor. ")
+}

@@ -1,0 +1,22 @@
+-- The map's name is a `synced var`, which a player who joins gets too.
+synced var map = ""
+var heard = ""
+
+server remote fn say_map(player: Player, name: string) {
+    heard += "{player.Name}: {name}. "
+}
+
+client remote fn ask_map() {
+    say_map(map)
+}
+
+test("everyone knows the map") {
+    let ana = await join("Ana")
+    map = "Harbor"
+    let bo = await join("Bo")
+    await task.wait(1)
+    ask_map(ana)
+    ask_map(bo)
+    await task.wait(1)
+    expect(heard == "Ana: Harbor. Bo: Harbor. ")
+}
