@@ -449,10 +449,10 @@ end)
 Games change, and old saves must still load.
 
 - **A new field** loads as its default for a save that doesn't have it.
-- **A value that no longer fits** its field, after the type changed, loads as the default.
+- **A value that no longer fits** its field, after the type changed, loads as the default, and stays in the data store as it was until the game sets the field. An item of a list, a map or a set that no longer fits is left out of what the game reads, and stays in the data store too. So a mistake in an update can be taken back: publish the game as it was, and players have what they had.
 - **A map to `bool` that became a set** loads as a set of the keys that were `true`, and **a list that became a set** as a set of its items. A set is saved as the map it is in Luau, each value a key to `true`.
 - **An enum's case** is kept by its name, and its values by theirs, so cases can be added and put in another order. A value a case gains is `nil` for an older save when it may be, `by: string?`; else that case no longer fits, and neither does one that is gone or renamed.
-- **A field the struct no longer has** is kept in the save, so taking it out and putting it back loses nothing.
+- **A field the struct no longer has** is kept in the save, so taking it out and putting it back loses nothing. The same goes for a struct inside the save, and for a value a case no longer has.
 - **A renamed field** loads from its old name with `@was(old)`, and **a renamed struct** keeps its saves with `@was(old)` above it:
 
 ```rivet,new
@@ -484,6 +484,32 @@ A saved struct's saves are in the data store of its name, and a renamed one's st
 Each build writes the game's saves.lock, which names every saved struct's data store. A store an earlier build had that no saved struct keeps now is an error, so a rename without `@was` is caught before the game runs, not after every player starts fresh. To let a store's saves go, take its line out of saves.lock ([the file](../reference/project.md#saveslock)).
 
 The editor's rename adds `@was` for you when you rename a saved field or a saved struct.
+
+### While an update goes round
+
+After an update, servers of the version before run on until their players leave. A player can earn something on a new server and then join an old one, which has never heard of it. Say the update adds `Legend`:
+
+```rivet
+enum Rank {
+    Rookie
+    Veteran
+    Legend
+}
+
+saved struct Hero {
+    rank: Rank = .Rookie
+}
+```
+
+An old server can't read `Legend`. If it let the player in as a `Rookie`, the game there could make them a `Veteran`, and save it. So a server takes a save from a newer version only when it can read all of it. Otherwise it leaves the save alone, and lets the player go with this message:
+
+```text
+This server runs an older version of the game than your progress. None of it is lost. Please join again.
+```
+
+What an update only adds, such as a new field, keeps nobody out: the old server doesn't see it, and keeps it. A game that hears `on Hero.not_loaded` lets nobody go by itself, here too. It is told once, and can send the player to another server.
+
+Rivet knows a newer save by the place's version, which each save holds. Versions of two places say nothing about each other, so in a game of several places, publish them together. A place that meets a value only another place knows does as it does with one that no longer fits: the game has the default, and the value stays saved until the game sets the field.
 
 ## Robux purchases
 
