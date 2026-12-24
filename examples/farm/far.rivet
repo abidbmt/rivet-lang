@@ -9,7 +9,7 @@ use steps.{Stride, gait_of, make_steps, on_from, step_of}
 -- does something of their own, is worked out by themselves, as often as the eye can tell.
 
 -- Metres that a hand or a foot moves against its body in a frame: of one who stands, and more for each metre a second
--- they go.
+-- they go. Going down on the knee, and up, counts as two.
 let MOVES = 0.02
 let MOVES_GOING = 0.02
 
@@ -161,7 +161,8 @@ pub client fn draw_far(body: Body, stance: Stance, field: Field, dt: number, pix
         body.row = nil
     }
 
-    let moves = MOVES + MOVES_GOING * flat_speed(near)
+    let kneels = near.crouch > 0.02 and near.crouch < 0.98
+    let moves = MOVES + MOVES_GOING * (flat_speed(near) + if kneels { 2 } else { 0 })
     body.every = if seen { math.clamp(math.floor(OFF / (moves * pixels)), 1, 4) } else { UNSEEN }
 
     let begun = os.clock()
