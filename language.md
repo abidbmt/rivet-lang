@@ -2868,7 +2868,7 @@ bench("ten motes made") {
 }
 ```
 
-`rivet bench` runs each in a Luau of its own, twice: on Luau's interpreter, and with native code, as a Roblox server runs a function Rivet marks `@native`. Each way takes a second, or `--seconds`: the timed lines run in batches long enough for the clock, and the time a run is the middle batch's, `±` half the spread of the middle half. A bench that reaches Roblox runs once in `rivet test`, on the stand-in server, and is not timed.
+`rivet bench` runs each in a Luau of its own, twice: on Luau's interpreter, and with native code, as a Roblox server runs a function Rivet marks `@native`. Each way takes a second, or `--seconds`: the timed lines run in batches long enough for the clock, and the time a run is the middle batch's, `±` half the spread of the middle half. A bench that reaches Roblox runs once in `rivet test`, on the stand-in server, and is not timed. Vector3 and its math are Luau's own and are timed; a CFrame is Roblox's. The game may listen to what it likes: no time passes and nobody comes while a bench runs, so its `on` blocks and timers have no turn, unless the bench itself waits.
 
 ```text
 $ rivet bench examples/hedge
