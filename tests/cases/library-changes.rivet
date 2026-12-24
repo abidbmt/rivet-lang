@@ -1,0 +1,137 @@
+-- What changes a list under a loop that asks for its length, its items or its
+-- entries each time round: Luau's own `table` calls, a generic function, a
+-- coroutine, and a function handed to Luau.
+struct Late {
+    order: [int] = []
+    all: [int] = [3, 1, 2]
+
+    fn sort_in(self) {
+        while self.order.len() < self.all.len() {
+            table.insert(self.order, 1, self.all[self.order.len() + 1])
+        }
+    }
+}
+
+fn text(xs: [int]) -> string {
+    xs.map(|x| "{x}").join(" ")
+}
+
+fn add[T](xs: [T], x: T) {
+    xs.push(x)
+}
+
+fn set[T](found: [string: T], name: string, x: T) {
+    found[name] = x
+}
+
+fn sort_in(late: Late) {
+    late.sort_in()
+    print("insert: {text(late.order)}")
+}
+
+fn shorten(xs: [int]) {
+    while xs.len() > 2 {
+        table.remove(xs)
+    }
+
+    print("remove: {text(xs)}")
+}
+
+fn shorten_all(all: [[int]]) {
+    while all[1].len() > 2 {
+        table.remove(all[1], 1)
+    }
+
+    print("remove in: {text(all[1])}")
+}
+
+fn empty(xs: [int]) {
+    var rounds = 0
+
+    while xs.len() > 0 {
+        table.clear(xs)
+        rounds += 1
+    }
+
+    print("clear: {rounds}")
+}
+
+fn empty_map(found: [string: int]) {
+    var rounds = 0
+
+    while found.len() > 0 {
+        table.clear(found)
+        rounds += 1
+    }
+
+    print("clear a map: {rounds}")
+}
+
+fn first_of(xs: [int]) {
+    while xs[1] != 1 {
+        table.sort(xs)
+    }
+
+    print("sort: {text(xs)}")
+}
+
+fn copied(from: [int], into: [int]) {
+    while into.len() < 6 {
+        table.move(from, 1, 2, into.len() + 1, into)
+    }
+
+    print("move: {text(into)}")
+}
+
+fn grown(xs: [int]) {
+    while xs.len() < 5 {
+        add(xs, xs.len())
+    }
+
+    print("generic: {text(xs)}")
+}
+
+fn set_all(found: [string: int]) {
+    while found.len() < 3 {
+        set(found, "{found.len()}", 1)
+    }
+
+    print("generic map: {found.len()}")
+}
+
+fn resumed(xs: [int]) {
+    let more = coroutine.create(|| {
+        loop {
+            xs.push(0)
+            coroutine.yield()
+        }
+    })
+
+    while xs.len() < 5 {
+        coroutine.resume(more)
+    }
+
+    print("coroutine: {text(xs)}")
+}
+
+fn handed(xs: [int]) {
+    let more: any = || xs.push(7)
+
+    while xs.len() < 5 {
+        string.gsub("a", "a", more)
+    }
+
+    print("handed: {text(xs)}")
+}
+
+sort_in(Late())
+shorten([1, 2, 3, 4])
+shorten_all([[1, 2, 3, 4]])
+empty([1, 2, 3])
+empty_map(["a": 1])
+first_of([3, 1, 2])
+copied([8, 9], [1])
+grown([1, 2])
+set_all(["a": 1])
+resumed([1, 2])
+handed([1, 2])

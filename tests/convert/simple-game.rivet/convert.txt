@@ -38,4 +38,3 @@ by hand game_logic.rivet:62: this repeat waits after each turn, so it falls behi
 by hand game_logic.rivet:66: `Players.GetPlayers()` counts players still loading, or watching a pre-roll ad, who can't play yet: write `Players.playing()`, who can play now; `on Players.entered` runs as each one can
 by hand game_logic.rivet:74: a leaderboard made by hand: write `@leaderboard` before each saved or player struct field it shows; its column follows the field
 by hand music_player.rivet:32: a Sound's id written where it plays: name it once in an `asset struct`, `@id(...) name: Sound`, and play it by name
-by hand main.rivet:84: `rank` reads `top_data[rank]` and is used on its own: `top_data.enumerate()` gives both: write `for (rank, item) in top_data.enumerate()`, with `item` for each `top_data[rank]`

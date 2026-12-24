@@ -1,0 +1,147 @@
+use rivet.sound.{Gunshot, Recording, heard, keep, play, play_shot}
+
+asset struct Recorded {
+    @id(1)
+    sheet: Sound
+}
+
+let METRE = 1 / 0.28
+
+client let STEP = Recording(file: Recorded.sheet, takes: [(1, 1.2), (2, 2.3)], loud: 0.5, near: 2, carries: 40, warns: 10)
+client let LID = Recording(file: Recorded.sheet, takes: [(3, 3.4)])
+
+client let RIFLE = Gunshot(
+    near: Recording(file: Recorded.sheet, takes: [(4, 4.3)], near: 12, carries: 900),
+    mid: Recording(file: Recorded.sheet, takes: [(5, 6)], near: 12, carries: 900),
+    crack: Recording(file: Recorded.sheet, takes: [(7, 7.1)], carries: 60),
+)
+
+client fn name_of(recording: Recording) -> string {
+    if recording == STEP {
+        "step"
+    } else if recording == LID {
+        "lid"
+    } else if recording == RIFLE.near {
+        "near"
+    } else if recording == RIFLE.crack {
+        "crack"
+    } else {
+        "mid"
+    }
+}
+
+client fn rounded(n: number) -> number {
+    math.round(n * 100) / 100
+}
+
+var lines: [string] = []
+
+server remote fn told(player: Player, given: [string]) {
+    lines = given
+}
+
+client remote fn listen() {
+    let ear = workspace.CurrentCamera!.CFrame.Position
+
+    fn off(x: number, z: number) -> Vector3 {
+        ear + Vector3(x, 0, z) * METRE
+    }
+
+    play(LID)
+    play(STEP, off(5, 0))
+    play(STEP, off(20, 0))
+    play(STEP, off(50, 0))
+    play_shot(RIFLE, off(100, 1), Vector3(-1, 0, 0), by: 1)
+    play_shot(RIFLE, off(0, 15), Vector3(0, 0, 1), by: 2)
+
+    -- Behind a wall of stone, and then behind one of wood.
+    let wall = Part(
+        Size: Vector3(60, 30, 2),
+        Position: ear + Vector3(0, 0, -20),
+        Anchored: true,
+        Material: .Concrete,
+        Parent: workspace,
+    )
+
+    play(STEP, off(0, -15))
+    wall.Material = .WoodPlanks
+    play(STEP, off(0, -15))
+
+    -- Through a hedge, and on the ground a foot stands on, neither of which is a wall.
+    wall.Material = .LeafyGrass
+    play(STEP, off(0, -15))
+
+    let ground = Part(
+        Size: Vector3(60, 2, 60),
+        Position: ear + Vector3(60, -7, 0),
+        Anchored: true,
+        Material: .Grass,
+        Parent: workspace,
+    )
+
+    play(STEP, ground.Position + Vector3(0, 1, 0))
+    let engine = keep(LID, || off(3, 0), loud: 0.5)
+    await task.wait(1)
+    engine.end()
+
+    told(heard.map(|it| {
+        let place = if it.at == nil { "own head" } else { "{rounded(it.late)} s late" }
+        "{name_of(it.recording)}: {place}, loud {rounded(it.loud)}, walls {rounded(it.walls)}, says {it.says}, by {it.by}"
+    }))
+}
+
+test("what reaches a player, how late and how loud") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen(ana)
+    await task.wait(3)
+
+    -- The step at 50 metres carries 40, so it isn't there.
+    expect(lines.len() == 10)
+    expect(lines[1] == "lid: own head, loud 1, walls 0, says Little, by 0")
+    expect(lines[2] == "step: 0.01 s late, loud 0.29, walls 0, says Much, by 0")
+    expect(lines[3] == "step: 0.06 s late, loud 0.13, walls 0, says Little, by 0")
+
+    -- A bullet at the player: its crack, and then the gun as it sounds from 100 metres.
+    expect(lines[4] == "crack: 0.12 s late, loud 1, walls 0, says Danger, by 1")
+    expect(lines[5] == "mid: 0.29 s late, loud 0.28, walls 0, says Danger, by 1")
+
+    -- One that goes away from them has no crack, and is heard beside the gun.
+    expect(lines[6] == "near: 0.04 s late, loud 0.88, walls 0, says Some, by 2")
+
+    -- Through stone, then through wood.
+    expect(lines[7] == "step: 0.04 s late, loud 0.11, walls 1, says Little, by 0")
+    expect(lines[8] == "step: 0.04 s late, loud 0.12, walls 0.6, says Little, by 0")
+
+    -- Through a hedge, and on the ground.
+    expect(lines[9] == "step: 0.04 s late, loud 0.15, walls 0, says Little, by 0")
+    expect(lines[10] == "step: 0.05 s late, loud 0.14, walls 0, says Little, by 0")
+}
+
+client remote fn listen_for_the_hush() {
+    let ear = workspace.CurrentCamera!.CFrame.Position
+    let step = ear + Vector3(5, 0, 0) * METRE
+    play(STEP, step)
+    await task.wait(1)
+
+    play_shot(RIFLE, ear + Vector3(20, 0, 1) * METRE, Vector3(-1, 0, 0), by: 1)
+    await task.wait(0.1)
+    play(STEP, step)
+    await task.wait(1)
+
+    play(STEP, step)
+    await task.wait(0.2)
+    told(heard.map(|it| "{name_of(it.recording)}: played {it.played}, hushed {it.hushed}"))
+}
+
+test("the others hush for a shot at the player, and no longer") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_for_the_hush(ana)
+    await task.wait(4)
+
+    expect(lines[1] == "step: played true, hushed false")
+    expect(lines[2] == "crack: played true, hushed false")
+    expect(lines[lines.len() - 1] == "step: played true, hushed true")
+    expect(lines[lines.len()] == "step: played true, hushed false")
+}

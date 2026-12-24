@@ -2849,8 +2849,8 @@ pub struct Screen[N, O, K, H, E] {
             let by = 3 - margin
             self.jump(self.at.tick + by)
 
+            -- What her hands did goes along. What her step does by the clock stays where it `was`.
             for told in self.told {
-                told.was = told.tick
                 told.tick += by
             }
 
