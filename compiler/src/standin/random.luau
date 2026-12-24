@@ -188,6 +188,7 @@ return function(S, args, load_script)
 	-----------------------------------------------------------------------
 
 	local depth, since = 0, 0
+	local own = 0 -- what of this frame's time went to the stand-in and to this file
 	local turns = 0
 	local slow = nil -- where the code was when it had run for too long
 	function S.on_resume()
@@ -244,8 +245,21 @@ return function(S, args, load_script)
 		end
 	end
 
+	-- A ray looks at every part here, and at a few on Roblox: its time is not
+	-- the game's.
+	local world = I.class_methods.WorldRoot
+	local cast = world.Raycast
+	function world.Raycast(...)
+		local from = real_clock()
+		local met = cast(...)
+		local took = real_clock() - from
+		own += took
+		since += took
+		return met
+	end
+
 	-- A step of the server: its last 60 frames, less what is done here.
-	local step_began, own = 0, 0
+	local step_began = 0
 	local last, last_at = table.create(60, 0), 0
 	local worst = 0
 	function S.on_frame()

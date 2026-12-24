@@ -3038,6 +3038,7 @@ end
 -- What the players' sides are built on (`players.luau`).
 S.inside = {
 	FRAME = FRAME, NIL = NIL, server = server, rec = rec, own_sources = own_sources, methods = methods,
+	class_methods = class_methods,
 	class = class, is_a = is_a, make = make, get = get, set = set, set_parent = set_parent, changed = changed,
 	event = event, fire = fire, signal = signal, in_game = in_game, new_game = new_game, gap = gap, fail = fail,
 	handle_of = handle_of, handle_meta = handle_meta, add_tag = add_tag, remove_tag = remove_tag,
