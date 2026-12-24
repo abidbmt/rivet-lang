@@ -2170,9 +2170,9 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			memory = true
 			stores, trades = {}, nil
 			if string.find(text, "publish", 1, true) then
-				warn("This place is not published, so it has no data stores: saves start fresh and are not kept")
+				warn("This place is not published, so it has no data stores, and this playtest's saves go when it ends")
 			else
-				warn("Studio has no access to data stores (File, Experience Settings, Security), so saves start fresh and are not kept")
+				warn("Studio has no access to data stores (File, Experience Settings, Security), so this playtest's saves go when it ends")
 			end
 		end
 		return true

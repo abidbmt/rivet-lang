@@ -15063,7 +15063,12 @@ impl<'a> Checker<'a> {
             name.span,
             format!("`{}` has no method `{}`", def.name, name.text),
         );
-        if let Some(near) = near {
+        if def.saved && name.text == "save" {
+            d = d.help(format!(
+                "a save is written for its player: `await {}.save(player)`",
+                def.name
+            ));
+        } else if let Some(near) = near {
             d = d.did_you_mean(&near);
         }
         self.diags.push(d);

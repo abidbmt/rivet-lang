@@ -1,0 +1,12 @@
+-- A client has no save to write, and hears of none.
+saved struct Soldier {
+    kills: int = 0
+}
+
+client {
+    let kept = await Soldier.save(Players.LocalPlayer!)
+
+    on Soldier.not_loaded |player, why| {
+        print("{player.Name}: {why}")
+    }
+}

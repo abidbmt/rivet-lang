@@ -5,6 +5,62 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### Save at once, and know it worked
+
+A save is written once a minute, and a game couldn't ask for one or hear that it was written. So a death that is for good, or a prize, was told up to a minute before it was kept, and a server that stopped in that minute took it back. `await Soldier.save(player)` gives `true` once the store has it. [Saving at once](guides/saving.md#saving-at-once)
+
+```rivet,before
+saved struct Soldier {
+    dead: bool = false
+}
+
+fn fall(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+    soldier.dead = true
+    print("{player.Name} is dead, for good")
+}
+```
+
+```rivet,new
+saved struct Soldier {
+    dead: bool = false
+}
+
+fn fall(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+    soldier.dead = true
+
+    if await Soldier.save(player) {
+        print("{player.Name} is dead, for good")
+    }
+}
+```
+
+### A save that doesn't load is never a new player's
+
+When the data store failed as a player joined, `Soldier.of(player)` gave them a fresh soldier that was never saved, and the game couldn't tell. Now it stays `nil` while Rivet keeps asking, and after a minute the player is asked to join again. A game that wants to tell them itself hears `not_loaded`, and keeps them. In a test, `outage` makes the store fail. [When a save doesn't load](guides/saving.md#when-a-save-doesnt-load)
+
+```rivet,new
+saved struct Soldier {
+    kills: int = 0
+}
+
+on Soldier.not_loaded |player, why| {
+    print("{player.Name} waits for their soldier: {why}")
+}
+
+test("a soldier is there after an outage") {
+    let ana = await join("Ana")
+    Soldier.of(ana)!.kills = 3
+    await leave(ana)
+    outage(seconds: 30)
+    let back = await join("Ana")
+    expect(Soldier.of(back) == nil)
+    await task.wait(45)
+    expect(Soldier.of(back)!.kills == 3)
+}
+```
+
 ### `rivet.act` sends one packet
 
 One `rules` serves both sides, and the server sends one `Packet`, which holds all it says. A game took a message apart into four values, passed each through its remote by hand, and named the types of its rules a second time. The setup below was 12 lines and is 10. [Acting at once](guides/at-once.md#the-two-sides)

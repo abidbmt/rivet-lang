@@ -15,7 +15,7 @@
            end
 
            -- without access, once:
-           Studio has no access to data stores (File, Experience Settings, Security), so saves start fresh and are not kept
+           Studio has no access to data stores (File, Experience Settings, Security), so this playtest's saves go when it ends
 
            $ rivet data my-game 126266032320624 Garden 9101 --studio
            player 9101 has no saved Garden in Studio: the game gives them a fresh one when they join
@@ -25,7 +25,8 @@
            memory in Studio, which runs code a live server never runs; only geode, and the game price-point by
            hand, keep the real stores under a scope of their own. Rivet does that: every saved struct and the
            trades store open under the scope "studio" in Studio, and the code is otherwise the one live servers
-           run, locks and retries included. The brief named "Game Settings"; Roblox's page today says File,
+           run, locks and retries included. Without access the
+           same code runs over a store in memory, so a playtest can still leave, join again and trade. The brief named "Game Settings"; Roblox's page today says File,
            Experience Settings, Security, so the line says that. A place never published says once too. Saves made
            in Studio before this are not loaded after it. `rivet data --studio` reads and changes that scope;
            tests/roblox/data.py checks it on real Roblox beside the live one.
