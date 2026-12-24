@@ -926,7 +926,7 @@ Every rule: [Players](../language.md#players), [Saved data](../language.md#saved
 
 ```rivet,new
 on Players.entered |player, stay| {
-    print("{player.Name}, one of {Players.playing.len()}")
+    print("{player.Name}, one of {Players.playing().len()}")
 
     on stay.ended {
         print("{player.Name} left")
@@ -1084,7 +1084,7 @@ on pad.entered |player, stay| {
 }
 
 fn crowd() -> int {
-    pad.players.len()
+    pad.players().len()
 }
 ```
 
