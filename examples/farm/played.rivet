@@ -843,28 +843,51 @@ server remote fn tell_tally(player: Player, tally: Tally) {
     tallies[player.Name] = tally
 }
 
-test("two players fight among the bots") {
-    let ana = await join("Ana")
-    let ben = await join("Ben")
-    await task.wait(1.5)
-    expect(arena.at.all.len() == numbers.fighting.a_side * 2)
-    fight_on(ana)
-    fight_on(ben)
-    let men = [arena.of(ana)[1], arena.of(ben)[1]]
-    let first = hits.len()
-    await task.wait(40)
-    ask_tally(ana)
-    ask_tally(ben)
-    await task.wait(0.5)
+-- These players fight for so many seconds, and each one's screen is held against the server. Gives how many
+-- shots were heard twice.
+fn all_fight(players: [Player], seconds: number) -> int {
+    var twice = 0
 
-    for man in men {
-        let name = man.player!.Name
-        let screens = tallies[name] ?? Tally(shots: 0, twice: 0, hits: 0, backs: 0)
-        let mine = hits.filter(|hit| hit.of == man.id)
-        let deaths = hits.filter(|hit| hit.who == man.id and hit.dead).len()
-        print("{name}: {mine.len()} hits, {mine.filter(|hit| hit.dead).len()} kills, {deaths} deaths; the screen: {screens}")
-        expect(screens.twice == 0)
+    for player in players {
+        fight_on(player)
     }
 
-    print("{hits.len() - first} hits in all")
+    await task.wait(seconds)
+
+    for player in players {
+        ask_tally(player)
+    }
+
+    await task.wait(0.5)
+
+    for player in players {
+        let screens = tallies[player.Name]!
+        let id = arena.of(player)[1].id
+        let mine = hits.filter(|hit| hit.of == id)
+        let deaths = hits.filter(|hit| hit.who == id and hit.dead).len()
+        print("{player.Name}: {mine.len()} hits, {mine.filter(|hit| hit.dead).len()} kills, {deaths} deaths; the screen: {screens}")
+        twice += screens.twice
+    }
+
+    twice
+}
+
+test("two players fight among the bots") {
+    let players = [await join("Ana"), await join("Ben")]
+    await task.wait(1.5)
+    expect(arena.at.all.len() == numbers.fighting.a_side * 2)
+    expect(await all_fight(players, 40) == 0)
+}
+
+test("eight players fight among twelve bots") {
+    numbers.fighting.a_side = 10
+    let players: [Player] = []
+
+    for name in ["Ana", "Ben", "Cem", "Dee", "Eli", "Fay", "Gus", "Hal"] {
+        players.push(await join(name))
+    }
+
+    await task.wait(1.5)
+    expect(arena.at.all.len() == 20)
+    expect(await all_fight(players, 8) == 0)
 }

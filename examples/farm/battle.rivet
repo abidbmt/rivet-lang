@@ -138,3 +138,39 @@ test("one bot against somebody who strafes") {
     expect(workspace.FindFirstChild("Farm") != nil)
     await hunted(true, false)
 }
+
+-- What one step of the server costs while twenty fight, in milliseconds: the bots' thoughts, the soldiers and
+-- the bullets. Only real Roblox has a clock to say it.
+test("twenty fight") {
+    numbers.fighting.a_side = 10
+    await task.wait(3)
+    expect(arena.at.all.len() == 20)
+    let usual = arena.before!
+    let steps: [number] = []
+    let thoughts: [number] = []
+
+    arena.before = |tick| {
+        let from = os.clock()
+        usual(tick)
+        thoughts.push((os.clock() - from) * 1000)
+    }
+
+    -- The first forty seconds they walk to each other; the next forty are weighed.
+    for frame in 1..160 {
+        for _ in 1..30 {
+            let from = os.clock()
+            arena.frame(1 / RATE)
+
+            if frame > 80 {
+                steps.push((os.clock() - from) * 1000)
+            }
+        }
+
+        await task.wait()
+    }
+
+    arena.before = usual
+    steps.sort(|a, b| a < b)
+    print("a step: {steps[steps.len() // 2]} ms in the middle, {steps[steps.len() * 99 // 100]} at most in 99 of 100, {steps[steps.len()]} at worst; the bots' thoughts {middle(thoughts)}")
+    print("{hits.len()} hits, {hits.filter(|hit| hit.dead).len()} kills")
+}
