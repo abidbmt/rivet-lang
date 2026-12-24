@@ -1380,6 +1380,14 @@ pub fn run(
         let (text, runs) = crate::roblox::with(played_file.api().as_deref(), || {
             as_test(&w, &all, short, &f.id)
         });
+        // A test nobody would read is no help.
+        let lines = text.trim().lines().count();
+        if lines > 80 {
+            out.push_str(&format!(
+                "  the shortest way there found has {lines} lines, too many for a test\n"
+            ));
+            continue;
+        }
         let checked = runs && fails_too(file, game, level, luau, &all, short, &text);
         let how = if short.ping > 0.0 || short.loss > 0.0 {
             format!(", with --ping {} --loss {}", short.ping, short.loss)
@@ -1499,7 +1507,7 @@ fn growing(built: &Built, run: &Run, played: &mut Played, tried: &Tried) {
         .faults
         .into_iter()
         .filter(|(kind, ..)| kind == "grows")
-        .map(|(kind, _, frame, message)| (kind, played.ops.len(), frame, message))
+        .map(|(kind, _, frame, message)| (kind, ops.len(), frame, message))
         .collect();
     played.frames += again.frames;
     played.faults.extend(grew);
@@ -1617,9 +1625,7 @@ fn cut(built: &Built, run: &Run, f: &Fault) -> Short {
     let (mut ping, mut loss) = (f.first.ping, f.first.loss);
     let repeats = (f.kind == "grows").then(|| rounds(&f.message));
     let mut ops = f.first.ops.clone();
-    if repeats.is_none() {
-        ops.truncate(f.op.max(1));
-    }
+    ops.truncate(f.op.max(1));
     let mut message = f.message.clone();
     let shows = |ops: &[Op], ping: f64, loss: f64| -> Option<String> {
         let text = script(ops, ping, loss, f.first.sides, repeats);
@@ -1628,7 +1634,8 @@ fn cut(built: &Built, run: &Run, f: &Fault) -> Short {
             loss: None,
             ..run.clone()
         };
-        let played = built.play("1", &plain, 60.0, Some(&text), false).0;
+        let limit = if repeats.is_some() { 20.0 } else { 1.0 };
+        let played = built.play("1", &plain, limit, Some(&text), false).0;
         played
             .faults
             .iter()
@@ -1689,6 +1696,23 @@ fn cut(built: &Built, run: &Run, f: &Fault) -> Short {
             break;
         }
         size = size.div_ceil(2);
+    }
+    // One wait for each run of them.
+    let mut less: Vec<Op> = Vec::new();
+    for op in &ops {
+        match less.last_mut() {
+            Some(last) if op[0] == "wait" && last[0] == "wait" => {
+                let n = |op: &Op| op[1].parse::<u64>().unwrap_or(1);
+                last[1] = (n(last) + n(op)).to_string();
+            }
+            _ => less.push(op.clone()),
+        }
+    }
+    if less.len() < ops.len()
+        && !late()
+        && let Some(m) = shows(&less, ping, loss)
+    {
+        (ops, message) = (less, m);
     }
     // Without runs of what was done, the longest first.
     let mut size = (ops.len() / 2).max(1);

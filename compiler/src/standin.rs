@@ -46,7 +46,7 @@ const MOST_SIDES: usize = 8;
 /// What only a player's side uses of Roblox's API, whatever the game says.
 const ON_A_SIDE: &str = "\"Camera\" \"PlayerScripts\" \"UserInputService\" \"VRService\" \"GuiService\" \
     \"RemoteEvent\" \"UnreliableRemoteEvent\" \"InputContext\" \"InputAction\" \
-    Enum.CameraType Enum.DisplaySize Enum.InputActionType Enum.MouseBehavior Enum.PreferredInput ";
+    Enum.CameraMode Enum.CameraType Enum.DisplaySize Enum.InputActionType Enum.MouseBehavior Enum.PreferredInput ";
 
 /// Luau's own libraries and tables a player's side has its own of, besides
 /// `GLOBALS`.

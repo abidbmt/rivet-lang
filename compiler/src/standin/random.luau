@@ -981,7 +981,9 @@ return function(S, args, load_script)
 				fault("grows", `{name}: each visit leaves {by} more in it, though nobody is here`)
 			end
 		end
-		local memory = n >= 12 and grew("memory", 2)
+		-- Tables that fill up grow in jumps, so only 128 bytes for each thing
+		-- done count.
+		local memory = n >= 12 and grew("memory", math.max(24, #script / 8))
 		if memory and not more and not named then
 			fault("grows", "memory: each visit leaves more behind, though nobody is here")
 		end
