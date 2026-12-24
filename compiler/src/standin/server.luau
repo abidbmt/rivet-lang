@@ -1832,6 +1832,15 @@ for name, value in {
 		return Color3.new(0, 0, 0)
 	end,
 	["UIStroke.ApplyStrokeMode"] = item("ApplyStrokeMode", "Contextual"),
+	["UIGradient.Color"] = function()
+		return ColorSequence.new(Color3.new(1, 1, 1))
+	end,
+	["UIGradient.Transparency"] = function()
+		return NumberSequence.new(0)
+	end,
+	["UIGradient.Offset"] = function()
+		return Vector2.new(0, 0)
+	end,
 } do
 	defaults[name] = value
 end

@@ -141,7 +141,7 @@ client fn edge(side: Vector2, turn: number) -> Frame {
 
 -- Below everything else, and to the very edges of the screen.
 client fn wound() -> ScreenGui {
-    ScreenGui(Name: "Wound", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: -1) {
+    ScreenGui(Name: "Wound", ResetOnSpawn: false, ScreenInsets: .None, DisplayOrder: -1) {
         edge(Vector2(-1, 0), 0)
         edge(Vector2(0, 1), 90)
         edge(Vector2(1, 0), 180)

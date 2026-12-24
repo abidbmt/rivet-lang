@@ -125,10 +125,12 @@ def one(number):
     return bool(found)
 
 
-numbers = [int(n) for n in sys.argv[1:]] or range(len(MISTAKES))
+numbers = [int(n) for n in sys.argv[1:] if n != '--lines'] or range(len(MISTAKES))
 for number in numbers:
     if MISTAKES[number][2] not in LIBRARY[MISTAKES[number][0]]:
-        sys.exit(f'the library no longer has the line of {MISTAKES[number][1]}')
+        sys.exit(f'the framework no longer has the line of the mistake `{MISTAKES[number][1]}`: point {__file__} to where it is now')
+if '--lines' in sys.argv:
+    sys.exit()
 with ThreadPoolExecutor(3) as pool:
     found = list(pool.map(one, numbers))
 print(f'{sum(found)} of {len(found)} found')
