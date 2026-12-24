@@ -1,5 +1,6 @@
 use ground.{Ground, middle, CELL}
 use units.{Field}
+use sides.{Side}
 use plant.{sites_of, SIZE}
 
 -- The one map, the same for both sides: half of it is written here, and the other half is that half turned
@@ -63,7 +64,7 @@ pub fn make_field() -> Field {
         ground.close(block.x, block.z, wide: block.wide, deep: block.deep)
     }
 
-    for side in 1..2 {
+    for side in Side.cases {
         for site in sites_of(side, ACROSS) {
             ground.close(site.x, site.z, wide: SIZE, deep: SIZE)
         }
@@ -75,15 +76,15 @@ pub fn make_field() -> Field {
 -- The server's. A client makes its own.
 pub let FIELD = make_field()
 
--- Where a side starts: 1 in the west, 2 in the east.
-pub fn base_of(side: int) -> Vector3 {
-    if side == 1 { middle(14, 64) } else { middle(ACROSS - 15, 63) }
+-- Where a side starts.
+pub fn base_of(side: Side) -> Vector3 {
+    if side == .West { middle(14, 64) } else { middle(ACROSS - 15, 63) }
 }
 
 test("a way leads from base to base, through each gap of the ridge") {
-    let from = base_of(1)
+    let from = base_of(.West)
 
-    for goal in [base_of(2), middle(64, 26), middle(64, 64), middle(64, 101)] {
+    for goal in [base_of(.East), middle(64, 26), middle(64, 64), middle(64, 101)] {
         expect(FIELD.ways.leads(from, goal))
         expect(FIELD.wide.leads(from, goal))
     }

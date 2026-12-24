@@ -1,6 +1,7 @@
-use battle.{muster, see_and_fire, walk, tick}
+use sides.{Side}
+use battle.{muster_side, see_and_fire, walk, tick}
 use map.{FIELD, base_of}
-use units.{Unit}
+use units.{Unit, units_of}
 use orders.{give}
 use wire.{compare}
 use factory.{Factory}
@@ -16,29 +17,20 @@ fn at_most(times: [number], share: number) -> string {
 test("the cost of a battle's step, on a real server", empty: true) {
     let server = workspace.DistributedGameTime
 
-    for side in 1..2 {
-        let east = if side == 1 { 1 } else { -1 }
-        let base = base_of(side)
-        muster(side, .Rifleman, 480, base + Vector3(east * 62, 0, 0))
-        muster(side, .Gunners, 100, base + Vector3(east * 8, 0, 0))
-        muster(side, .Car, 20, base - Vector3(east * 26, 0, 0))
+    for side in Side.cases {
+        muster_side(side)
+    }
+
+    for unit in Unit {
+        unit.health = 1000000
     }
 
     let clicks: [number] = []
 
-    for side in 1..2 {
-        let units: [Unit] = []
-
-        for unit in Unit {
-            unit.health = 1000000
-
-            if unit.side == side {
-                units.push(unit)
-            }
-        }
-
+    for side in Side.cases {
+        let units = units_of(side)
         let start = os.clock()
-        give(FIELD, units, .Fight(base_of(3 - side)))
+        give(FIELD, units, .Fight(base_of(side.other())))
         clicks.push(os.clock() - start)
     }
 
@@ -86,8 +78,8 @@ test("what 20,000 machines that stand still cost, on a real server") {
         idle.run(step)
         let between = os.clock()
 
-        for plant in plants {
-            plant.factory.run(step)
+        for side in Side.cases {
+            plants.of(side).factory.run(step)
         }
 
         still.push(between - start)
