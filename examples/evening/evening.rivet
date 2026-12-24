@@ -15,6 +15,7 @@ use numbers.{METRE, numbers}
 use officer.{officer_thinks}
 use over.{Lived, ends_soon, how_it_ended, it_ends_soon, it_is_over}
 use orders.{mark, report, rub_out, send, understood}
+use plans.{scouts_look}
 use people.{Due, Evening, Paper, Role, Sign, Squad, Trooper, Verb, Word, squad_name}
 use soldier.{Side, Soldier, go}
 use squads.{squads_think}
@@ -415,6 +416,15 @@ strikes = |id, part, _| {
     hurt(evening, man, where, part == .Head)
 }
 
+-- Who did it, for the mates to know whom to thank.
+arena.overheard.push(|_, noise| {
+    if let Struck(of, by, _, _, _) = noise {
+        if let man = evening.man(of) {
+            man.hit_by = by
+        }
+    }
+})
+
 own_hit = |by, id, spared| {
     let player = evening.man(by)?.player ?? return
     let man = evening.man(id) ?? return
@@ -473,6 +483,7 @@ pub fn pass(tick: int) {
     }
 
     eyes_look(evening, field, tick % RATE, RATE)
+    scouts_look(evening, 12)
 
     -- The rest twice a second, and no two heavy things in the same step.
     match tick % (RATE // 2) {

@@ -5,6 +5,7 @@ use evening_clock.{HOME}
 use north.{Plan, deploy, north_thinks}
 use numbers.{METRE, numbers}
 use officer.{officer_thinks}
+use plans.{scouts_look}
 use people.{Evening, Role, Squad, Trooper}
 use soldier.{Side}
 use squads.{squads_think}
@@ -120,6 +121,7 @@ fn moves(fast: Fast) {
 
         match man.task {
             Go(to, run) => walk_on(fast, man, to, run)
+            Along(way) => walk_on(fast, man, way[way.len()].at, true)
             Post(at, _, _) => {
                 if man.scared < evening.clock or (at - man.at).Magnitude > 3 * METRE {
                     walk_on(fast, man, at, man.fights(evening.clock))
@@ -160,7 +162,7 @@ fn shows(man: Trooper, from: Vector3, clock: number) -> (number, bool) {
 
 fn moving(man: Trooper) -> bool {
     match man.task {
-        Go(_, _) => true
+        Go(_, _) | Along(_) => true
         Post(at, _, _) => (at - man.at).Magnitude > 2 * METRE
         _ => false
     }
@@ -191,7 +193,8 @@ fn shoots(fast: Fast) {
         -- Up over the wall two thirds of the time, a burst or two in three seconds.
         let rate = if far < 14 { 2.4 } else if far < 60 { 1.1 } else { 0.42 }
         let settled = math.clamp((clock - man.foe_since) / fighting.settles_in, 0, 1)
-        let off_by = math.rad(math.lerp(fighting.first_off, fighting.later_off, settled) + if man.state == .Wounded { 0.3 } else { 0 })
+        let worse = if man.side == .North { fighting.theirs_off } else { 1 }
+        let off_by = worse * math.rad(math.lerp(fighting.first_off, fighting.later_off, settled) + if man.state == .Wounded { 0.3 } else { 0 })
         let spread = far * math.max(off_by, if moving(other) { math.rad(fighting.running_off) } else { 0.003 })
         let (area, head) = shows(other, man.at, clock)
 
@@ -225,6 +228,7 @@ pub fn step(fast: Fast) {
     eyes_look(evening, ways.field, 0, 1)
     officer_thinks(evening, ways)
     squads_think(evening, ways)
+    scouts_look(evening, 1000)
     north_thinks(evening, fast.plan, STEP, ways)
     carers_think(evening)
     truck_thinks(evening)

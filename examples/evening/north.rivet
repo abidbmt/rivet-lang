@@ -1,8 +1,9 @@
 use carers.{front}
-use fighters.{contact, stand_and_fire, too_few}
 use numbers.{METRE, numbers}
 use people.{Band, Evening, Owned, SPACING, Squad, Task, Trooper}
-use squads.{ahead_of_side, follow, march, posts, set_out}
+use plans.{ahead_of_side, contact, fall_back, fight, too_few}
+use places.{posts}
+use squads.{follow, march, set_out}
 use valley.{Place, along_road}
 use ways.{Ways}
 
@@ -94,7 +95,7 @@ fn raise(evening: Evening, band: Band, ways: Ways) {
     let squad = band.squad
     let men = evening.of_squad(squad.number)
     let marches = band.want != .Hold and not squad.there
-    let places: [Task] = if marches { [] } else { posts(ways, band.at, ahead_of_side(squad), band.strength) }
+    let places: [Task] = if marches { [] } else { posts(ways, band.at, ahead_of_side(squad.side), band.strength) }
 
     for i in 1..math.min(band.count, 6) {
         let n = men.len() + i
@@ -158,12 +159,12 @@ pub fn go(evening: Evening, band: Band, place: Place, back: bool, ways: Ways) {
     let way: [Vector3] = []
 
     -- By the road, and off it for the last hundred metres.
-    for point in along_road(from, place.at() - ahead_of_side(band.squad) * if back { 0 } else { 90 * METRE }) {
+    for point in along_road(from, place.at() - ahead_of_side(band.squad.side) * if back { 0 } else { 90 * METRE }) {
         way.push(point)
     }
 
     way.push(ways.spots[ways.nearest(place.at())].at)
-    set_out(band.squad, way, from)
+    set_out(band.squad, way, from, ways, not back)
     band.squad.leg = 1
 }
 
@@ -215,13 +216,23 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
     }
 
     match band.want {
-        Hold => stand_and_fire(evening, ways, up, nil, 20)
+        Hold => {
+            squad.scheme = .Hold
+            let _ = fight(evening, ways, squad, leader, up, band.at)
+        }
         Attack | Back => {
             if band.want == .Back {
-                run_back(evening, squad, up, leader)
-            } else {
-                march(evening, squad, leader, up, ways)
+                -- Half of them at a time while there is somebody to fire at, and then away.
+                if fought < numbers.war.backs_for and fights {
+                    fall_back(evening, ways, squad, up, squad.way[squad.way.len()])
+                } else {
+                    run_back(evening, squad, up, leader)
+                }
+            } else if not fight(evening, ways, squad, leader, up, squad.way[squad.way.len()]) {
+                march(evening, squad, leader, ways)
                 follow(evening, squad, leader, ways)
+            } else if squad.scheme is .Hold {
+                squad.there = true
             }
 
             if squad.there {

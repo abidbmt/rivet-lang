@@ -1,8 +1,10 @@
 use life.{Life, State}
 use numbers.{METRE, numbers}
+use scouts.{Scout}
 use soldier.{Side}
 use truck.{Truck}
 use valley.{Place}
+use ways.{Leg}
 
 -- Everybody of an evening, as the evening's rules know them. The same rules run in the game, where each has a body in the
 -- arena, and in an evening played in fast time, where nobody has one.
@@ -17,6 +19,9 @@ let LAST = [
     "Aldan", "Brenner", "Cassel", "Dorn", "Eskil", "Faber", "Grell", "Holt", "Ivers", "Janke", "Korba", "Lund", "Marek", "Novak", "Orlen",
     "Pask", "Rehn", "Sorge", "Tarn", "Ulven", "Varga", "Weiss", "Ystad", "Zeller",
 ]
+
+-- Half of them are like most.
+let NATURES: [Nature] = [.Steady, .Careful, .Steady, .Bold, .Loud, .Steady]
 
 -- From one man to the next on the way, in studs.
 pub let SPACING = 4 * METRE
@@ -127,11 +132,52 @@ pub enum Task {
     -- By the ways to a point.
     Go(to: Vector3, run: bool)
 
+    -- Along just this way, and at a run.
+    Along(way: [Leg])
+
     -- Down on the knee over somebody.
     Kneel(look: Vector3)
 
     -- There, looking a way: behind what is there, or on the knee in the open.
     Post(at: Vector3, look: Vector3, behind: bool)
+}
+
+-- What somebody does in his squad's fight: keeps them down, or goes round them.
+pub enum Job {
+    Base
+    Round
+}
+
+-- Why somebody leaves a place he has. Who has no reason stays.
+pub enum Why {
+    -- What he is to do is done somewhere else.
+    Order
+
+    -- Somebody fires at him from where nothing covers him.
+    Flanked
+
+    -- There is something to get behind.
+    Open
+
+    -- For long he saw nobody from there.
+    Blind
+
+    -- His turn to go on.
+    Turn
+}
+
+-- How somebody is, which shows in how he fights.
+pub enum Nature {
+    Steady
+
+    -- Looks twice before he goes, and stays down longer.
+    Careful
+
+    -- Goes first.
+    Bold
+
+    -- Says what others only think.
+    Loud
 }
 
 -- What somebody saw of another when both stood where they stood then.
@@ -152,6 +198,16 @@ pub struct Trooper {
     at: Vector3
     task: Task = .Rest
     life: Life
+    nature: Nature = .Steady
+
+    -- In a fight: what he does in it, why he last left a place, and whether he fires at where they were too, so that
+    -- they stay down while others move.
+    job: Job = .Base
+    why: Why? = nil
+    keeps: bool = false
+
+    -- Not before this does he set out along his way: one after the other, and not all in a heap.
+    starts: number = 0
 
     -- What the evening last heard of the life. And whether it is a player's that
     -- ended, which nobody is told of yet.
@@ -181,6 +237,9 @@ pub struct Trooper {
     views: [int: View] = [:]
     foe_last: number = -1000
 
+    -- When he last saw anybody of theirs himself.
+    saw: number = -1000
+
     -- Until when a bullet that passed keeps them down, when they last fired, when a bullet last hit them, and when they
     -- last looked for a place to fire from.
     scared: number = -1000
@@ -188,6 +247,10 @@ pub struct Trooper {
     struck: number = -1000
     shots: int = 0
     placed: number = -1000
+
+    -- Who hit them last, and what their mates last knew of how they are.
+    hit_by: int = 0
+    known_as: State = .Fit
 
     fn leads(self) -> bool {
         self.role == .Leader
@@ -218,6 +281,28 @@ pub struct Trooper {
         self.state == .Dying
     }
 
+    -- Where he is, or will be once he is there.
+    fn place(self) -> Vector3 {
+        match self.task {
+            Post(at, _, _) => at
+            _ => self.at
+        }
+    }
+
+    -- Whether he is on his way to a place, or along a way.
+    fn moves(self) -> bool {
+        match self.task {
+            Post(at, _, _) => (at - self.at).Magnitude > 1.5 * METRE
+            Go(to, _) => (to - self.at).Magnitude > 1.5 * METRE
+            Along(way) => way.len() > 0 and (way[way.len()].at - self.at).Magnitude > 1.5 * METRE
+            _ => false
+        }
+    }
+
+    fn last_name(self) -> string {
+        string.split(self.name, " ").last() ?? self.name
+    }
+
     -- A program that does something else than follow its leader.
     fn busy(self) -> bool {
         self.goes_to != 0 or self.helps != 0 or self.carries != 0 or self.boards or not self.up()
@@ -230,12 +315,46 @@ pub fn squad_name(number: int) -> string {
     if number >= 1 and number <= SQUADS.len() { SQUADS[number] } else { "Command" }
 }
 
+-- What a squad does about an enemy. It holds until something breaks it, never until a clock runs out.
+pub enum Scheme {
+    -- There is nobody: on along the way, or where they are.
+    March
+
+    -- Behind something in sight of where they go, for a look before anybody is in the open.
+    Look
+
+    -- Behind something, and firing back.
+    Cover
+
+    -- Some keep them down, and the others go round them by this way.
+    Round(way: [Leg])
+
+    -- At them, from cover to cover.
+    In
+
+    -- Here, against whoever comes.
+    Hold
+}
+
+-- What a squad knows of one enemy: where he was last seen, what of him, when, and when he was last seen to fire.
+pub struct Known {
+    id: int
+    at: Vector3
+    up: number
+    seen: number
+    fired: number
+
+    -- Whether somebody has called him out.
+    called: bool = false
+}
+
 pub struct Squad {
     number: int
     side: Side = .South
 
-    -- The way it goes, and which point of it is next.
+    -- The way it goes, and which point of it is next. At `look` it stops for a look first.
     way: [Vector3] = []
+    look: int = 0
 
     -- Where its leader went, a point every two metres, the newest last.
     trail: [Vector3] = []
@@ -248,15 +367,23 @@ pub struct Squad {
     -- When a leader who knows no order asks for one, on the evening's clock.
     asks: number? = nil
 
-    -- When a half of it last went on under fire.
-    moved: number = 0
+    -- What it does about the enemy, since when, where it fires from, and whom it knows of.
+    scheme: Scheme = .March
+    since: number = 0
+    line: Vector3 = Vector3.zero
+    known: [int: Known] = [:]
 
-    -- When its leader last called out that there is somebody.
+    -- Who looks for a way round them, from the moment there is somebody to go round.
+    scout: Scout? = nil
+
+    -- When it last knew of an enemy near, and when somebody last said something.
     called: number = -1000
+    said: number = -1000
 
-    -- In a fight: which half goes next, and when.
-    half: int = 0
-    bounds: number = 0
+    -- An answer that waits until the last one has spoken: whose, and what. And whether those who went round have said
+    -- that they are there.
+    says_next: (int, string)? = nil
+    told_there: bool = false
 
     -- Where it falls back to, when too few of it are left.
     back: Vector3? = nil
@@ -375,6 +502,15 @@ pub struct Evening {
         self.men.filter(|man| man.squad == number)
     }
 
+    -- The squad somebody is in, on either side.
+    fn squad_of(self, man: Trooper) -> Squad? {
+        if man.side == .South {
+            self.squads.find(|squad| squad.number == man.squad)
+        } else {
+            self.bands.find(|band| band.squad.number == man.squad)?.squad
+        }
+    }
+
     fn leader(self, number: int) -> Trooper? {
         self.men.find(|man| man.squad == number and man.role == .Leader)
     }
@@ -385,7 +521,7 @@ pub struct Evening {
 
     -- Somebody new, who knows their name, their squad and what they are, and nothing else.
     fn enlist(self, id: int, role: Role, squad: int, at: Vector3, player: Player? = nil, life: Life? = nil, side: Side = .South) -> Trooper {
-        let name = life?.name ?? self.new_name()
+        let name = life?.name ?? self.new_name(squad)
 
         let man = Trooper(
             id: id,
@@ -400,16 +536,19 @@ pub struct Evening {
         )
 
         man.state = man.life.hold.state()
+        man.nature = NATURES[id % NATURES.len() + 1]
         self.men.push(man)
         self.wrote(man)
         man
     }
 
-    fn new_name(self) -> string {
+    -- Nobody in a squad has another's last name, since that is what they shout.
+    fn new_name(self, squad: int = -1) -> string {
         for _ in 1..40 {
-            let name = "{FIRST[self.luck.NextInteger(1, FIRST.len())]} {LAST[self.luck.NextInteger(1, LAST.len())]}"
+            let last = LAST[self.luck.NextInteger(1, LAST.len())]
+            let name = "{FIRST[self.luck.NextInteger(1, FIRST.len())]} {last}"
 
-            if not self.men.any(|man| man.name == name) {
+            if not self.men.any(|man| man.name == name or man.squad == squad and man.last_name() == last) {
                 return name
             }
         }
