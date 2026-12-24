@@ -21,7 +21,7 @@ on Players.entered |player, _| {
 
 client {
     screen.drawn = |dt| {
-        draw_truck()
+        draw_truck(dt)
         draw_others()
         draw()
         draw_gun()

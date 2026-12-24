@@ -46,7 +46,7 @@ const MOST_SIDES: usize = 8;
 /// What only a player's side uses of Roblox's API, whatever the game says.
 const ON_A_SIDE: &str = "\"Camera\" \"PlayerScripts\" \"UserInputService\" \"VRService\" \"GuiService\" \
     \"RemoteEvent\" \"UnreliableRemoteEvent\" \"InputContext\" \"InputAction\" \
-    Enum.CameraType Enum.DisplaySize Enum.InputActionType Enum.MouseBehavior Enum.PreferredInput ";
+    Enum.CameraMode Enum.CameraType Enum.DisplaySize Enum.InputActionType Enum.MouseBehavior Enum.PreferredInput ";
 
 /// Luau's own libraries and tables a player's side has its own of, besides
 /// `GLOBALS`.
@@ -163,12 +163,33 @@ const ENUMS: &[&str] = &[
 /// own `require` stays as `rivet_require`, for the game's packages: the
 /// stand-in's `require` is a gap, for a script's require of a ModuleScript.
 pub fn task_file(module: &crate::luau::Luau, i: usize, sides: Option<&Sides>) -> String {
+    task_file_with(module, i, sides, "")
+}
+
+/// `task_file`, with Luau of its own on the first line, right after the
+/// stand-in: what plays a game at random (`crate::random`).
+pub fn task_file_with(
+    module: &crate::luau::Luau,
+    i: usize,
+    sides: Option<&Sides>,
+    head: &str,
+) -> String {
     let names = GLOBALS.join(", ");
     let values: Vec<String> = GLOBALS.iter().map(|g| format!("rivet_s.{g}")).collect();
+    // A random play says for itself how far its players are, and how many of
+    // them have a side.
+    let (to, lost, most) = match head {
+        "" => ("", "", MOST_SIDES.to_string()),
+        _ => (
+            " + rivet_random.ping / 1000",
+            " + rivet_random.loss / 100",
+            "rivet_random.sides".to_string(),
+        ),
+    };
     let with = match sides {
         None => String::new(),
         Some(s) => format!(
-            "local rivet_sides = require(\"./players\")(rivet_s, {{ ping = {}, loss = {}, most = {MOST_SIDES}, verbose = {}, client = {}, packages = {} }}) ",
+            "local rivet_sides = require(\"./players\")(rivet_s, {{ ping = {}{to}, loss = {}{lost}, most = {most}, verbose = {}, client = {}, packages = {} }}) ",
             s.network.ping / 1000.0,
             s.network.loss / 100.0,
             crate::tests::WEIGH.load(std::sync::atomic::Ordering::Relaxed),
@@ -185,9 +206,24 @@ pub fn task_file(module: &crate::luau::Luau, i: usize, sides: Option<&Sides>) ->
         ),
     };
     format!(
-        "local rivet_require = require local rivet_s = require(\"./server\") {with}local {names} = {} return rivet_s.run(function() {}end)\n",
+        "local rivet_require = require local rivet_s = require(\"./server\") {head}{with}local {names} = {} return rivet_s.run(function() {}end)\n",
         values.join(", "),
-        with_lerp(&crate::tests::task_script(module, i, false))
+        with_lerp(&starting(&crate::tests::task_script(module, i, false)))
+    )
+}
+
+/// The task saying when the game's top lines start and when they have ended,
+/// so the stand-in can say which never end.
+fn starting(task: &str) -> String {
+    task.replacen(
+        "local rivet_ok, rivet_tests = ",
+        "rivet_s.starting = true local rivet_ok, rivet_tests = ",
+        1,
+    )
+    .replacen(
+        "\nif not rivet_ok then",
+        "\nrivet_s.starting = false if not rivet_ok then",
+        1,
     )
 }
 
@@ -504,13 +540,43 @@ pub fn run_with(
     result
 }
 
-fn run_in(
+/// Runs the `i`th test alone.
+pub fn run_one(
     module: &crate::luau::Luau,
     sides: Option<&Sides>,
-    names: &[String],
+    i: usize,
     luau: &Path,
+) -> Result<Outcome, String> {
+    let dir = std::env::temp_dir().join(format!(
+        "rivet-standin-{}-{}",
+        std::process::id(),
+        RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let out = write_files(module, sides, &dir).and_then(|()| {
+        let text = crate::tests::uninlined(&task_file(module, i, sides));
+        std::fs::write(dir.join("task.luau"), text).map_err(|e| e.to_string())?;
+        Command::new(crate::tests::absolute(luau))
+            .arg("./task.luau")
+            .current_dir(&dir)
+            .output()
+            .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+    let text = module
+        .map
+        .translate(&crate::tests::printed(&out?), "./task.luau");
+    Ok(outcome("", &take_notes(&text).0))
+}
+
+/// Writes what a test's task needs beside it in `dir`: the stand-in, its
+/// data, each player's side, the game's packages and what it keeps of its
+/// place.
+pub fn write_files(
+    module: &crate::luau::Luau,
+    sides: Option<&Sides>,
     dir: &Path,
-) -> Result<(Vec<Outcome>, Option<crate::tests::Coverage>), String> {
+) -> Result<(), String> {
     let write =
         |name: &str, text: &str| std::fs::write(dir.join(name), text).map_err(|e| e.to_string());
     write("server.luau", SERVER)?;
@@ -547,6 +613,17 @@ fn run_in(
         std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
         std::fs::write(&path, text).map_err(|e| e.to_string())?;
     }
+    Ok(())
+}
+
+fn run_in(
+    module: &crate::luau::Luau,
+    sides: Option<&Sides>,
+    names: &[String],
+    luau: &Path,
+    dir: &Path,
+) -> Result<(Vec<Outcome>, Option<crate::tests::Coverage>), String> {
+    write_files(module, sides, dir)?;
     let counting = sides.filter(|s| s.coverage).and_then(|s| s.client);
     // Lines are counted into one file, so then one test runs at a time.
     let one = std::sync::Mutex::new(std::collections::HashMap::new());
@@ -575,9 +652,10 @@ fn run_in(
         if let Some(client) = sides.and_then(|s| s.client) {
             text = client.map.translate(&text, "./client.luau");
         }
-        let (text, notes) = take_notes(&text);
+        let (text, notes, stopped) = take_notes(&text);
         let mut outcome = outcome(&names[i], &text);
         if !outcome.skipped {
+            outcome.part = stopped && outcome.passed;
             for note in notes {
                 if !outcome.detail.is_empty() {
                     outcome.detail.push('\n');
@@ -598,8 +676,8 @@ fn run_in(
 /// Takes what the players' sides say of themselves out of what a task
 /// printed, each as the report's line: a side that stopped where the stand-in
 /// can't say what Roblox does, how many players had none, and with
-/// `--verbose`, what each heard and sent.
-fn take_notes(text: &str) -> (String, Vec<String>) {
+/// `--verbose`, what each heard and sent. Gives too whether a side stopped.
+fn take_notes(text: &str) -> (String, Vec<String>, bool) {
     let mut rest = String::new();
     let mut notes = Vec::new();
     // Players whose sides stopped for one reason share a line.
@@ -635,14 +713,32 @@ fn take_notes(text: &str) -> (String, Vec<String>) {
             _ => {}
         }
     }
+    let any = !stopped.is_empty();
     for (why, players) in stopped {
         notes.push(match players[..] {
             [who] => format!("{who}'s side stopped early: {why}"),
             _ => format!("the sides of {} stopped early: {why}", players.join(", ")),
         });
     }
-    (rest, notes)
+    (rest, notes, any)
 }
+
+/// What a Roblox `Vector3` has (`server.luau`, `VECTOR`).
+const VECTOR: &[&str] = &[
+    "Magnitude",
+    "Unit",
+    "Abs",
+    "Ceil",
+    "Floor",
+    "Sign",
+    "Cross",
+    "Angle",
+    "Dot",
+    "FuzzyEq",
+    "Lerp",
+    "Max",
+    "Min",
+];
 
 /// How a test went, from what its task printed.
 fn outcome(name: &str, text: &str) -> Outcome {
@@ -662,22 +758,27 @@ fn outcome(name: &str, text: &str) -> Outcome {
             on_roblox: true,
             skipped: true,
             unchecked: false,
+            part: false,
         };
     }
-    // A Roblox method of a vector, which a Luau vector has none of.
+    // A Roblox method of a vector, which a Luau vector has none of; any other
+    // name stops on Roblox too.
     if let Some(at) = text.find("attempt to index vector with '") {
         let rest = &text[at + "attempt to index vector with '".len()..];
         let method = rest.split('\'').next().unwrap_or("");
-        return Outcome {
-            name: name.to_string(),
-            passed: true,
-            detail: format!(
-                "runs on Roblox, with --roblox: the stand-in server has no `Vector3.{method}`"
-            ),
-            on_roblox: true,
-            skipped: true,
-            unchecked: false,
-        };
+        if VECTOR.contains(&method) {
+            return Outcome {
+                name: name.to_string(),
+                passed: true,
+                detail: format!(
+                    "runs on Roblox, with --roblox: the stand-in server has no `Vector3.{method}`"
+                ),
+                on_roblox: true,
+                skipped: true,
+                unchecked: false,
+                part: false,
+            };
+        }
     }
     let (printed, result) = match text.rsplit_once("--rivet--\n") {
         Some((p, r)) => (p.to_string(), r.trim_end().to_string()),
@@ -703,6 +804,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
         on_roblox: false,
         skipped: false,
         unchecked,
+        part: false,
     }
 }
 

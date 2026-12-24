@@ -511,7 +511,9 @@ return function(S, options)
 				if key == "Health" and I.is_a(r.class, "Humanoid") then
 					fire(i, "HealthChanged", said)
 					local died = r.signals.Died
-					if said <= 0 and died ~= nil and #died.list > 0 then
+					if said <= 0 and died ~= nil and #died.list > 0 and S.on_gap ~= nil then
+						fire(i, "Died")
+					elseif said <= 0 and died ~= nil and #died.list > 0 then
 						side.gap = side.gap or { "runs no physics, so it can't fire `Humanoid.Died`", "" }
 					end
 				end
@@ -956,7 +958,8 @@ return function(S, options)
 	end
 
 	-- Roblox's own camera, while the game leaves it to Roblox: behind the
-	-- player's head and over it, looking where their body does.
+	-- player's head and over it, looking where their body does, or from their
+	-- eyes in a game that locks it there.
 	local function follow(side)
 		local camera = rec[side.camera].props
 		if camera.CameraType ~= S.Enum.CameraType.Custom then
@@ -968,10 +971,16 @@ return function(S, options)
 		end
 		local root = methods.FindFirstChild(body, "HumanoidRootPart")
 		local at = root and rec[root].props.CFrame
-		if at ~= nil and at ~= side.followed then
-			side.followed = at
-			local to = at * CFrame.new(0, 4, 12.5)
-			set(side.camera, rec[side.camera], "CFrame", CFrame.lookAt(to.Position, at.Position + vector.create(0, 1.5, 0)))
+		local first = rec[side.player].props.CameraMode == S.Enum.CameraMode.LockFirstPerson
+		if at ~= nil and (at ~= side.followed or first ~= side.at_eyes) then
+			side.followed, side.at_eyes = at, first
+			local eyes = at * CFrame.new(0, 1.5, 0)
+			if first then
+				set(side.camera, rec[side.camera], "CFrame", eyes)
+			else
+				local to = at * CFrame.new(0, 4, 12.5)
+				set(side.camera, rec[side.camera], "CFrame", CFrame.lookAt(to.Position, at.Position + vector.create(0, 1.5, 0)))
+			end
 		end
 	end
 
@@ -987,6 +996,7 @@ return function(S, options)
 		side.started = true
 		if options.client ~= nil then
 			follow(side)
+			I.loading = true
 			I.resume_on(side, coroutine.create(options.client), globals(side))
 		end
 	end
@@ -1300,6 +1310,8 @@ return function(S, options)
 		end
 	end
 
+	-- What random play presses on a screen, and reads of the network.
+	sides_api.sides = sides
 	S.sides = sides_api
 	return sides_api
 end

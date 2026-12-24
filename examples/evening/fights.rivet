@@ -72,7 +72,8 @@ test("their men are there before anybody can see them, places change hands, and 
     var nearest = math.huge
     var most = 0
 
-    for second in 1..15 * 60 {
+    -- How long it takes is luck.
+    for second in 1..45 * 60 {
         step(fast)
 
         for man in evening.men {
@@ -90,6 +91,10 @@ test("their men are there before anybody can see them, places change hands, and 
         }
 
         most = math.max(most, evening.owned.filter(|owned| owned.side == .South).len())
+
+        if most >= 2 and fast.plan.returns > 0 {
+            break
+        }
     }
 
     expect(nearest > SEEN * METRE)

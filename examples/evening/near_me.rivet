@@ -46,7 +46,13 @@ client fn at_truck(me: Soldier) -> bool {
 }
 
 client fn time_left(left: int) -> string {
-    if left > 90 { "{math.ceil(left / 60)} minutes" } else { "{left} seconds" }
+    if left > 90 {
+        " You have {math.ceil(left / 60)} minutes."
+    } else if left > 0 {
+        " You have {left} seconds."
+    } else {
+        ""
+    }
 }
 
 pub client fn look_near() {
@@ -55,8 +61,8 @@ pub client fn look_near() {
     let heals = mine.paper.role == .Medic or mine.paper.role == .Doctor
 
     state = match mine.word {
-        "wounded" => "You are wounded, and limp. You have {time_left(mine.left)}. Find a medic."
-        "dying" => "You can't get up. You have {time_left(mine.left)}. Call for a medic."
+        "wounded" => "You are wounded, and limp.{time_left(mine.left)} Find a medic."
+        "dying" => "You can't get up.{time_left(mine.left)} Call for a medic."
         _ => if mine.fills { "You fill your pouches." } else { "" }
     }
 
@@ -103,17 +109,17 @@ client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
     ScreenGui(Name: "Near", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
-        for (text, y) in [(state, 0.9), (hint, 0.74)] {
+        for (text, y) in [(state, 0.2), (hint, 0.62)] {
             TextLabel(
                 Text: text,
                 Visible: text != "" and not reading,
                 AnchorPoint: Vector2(0.5, 0.5),
                 Position: UDim2.fromScale(0.5, y),
-                Size: UDim2(0, 760, 0, 30),
+                Size: UDim2.fromScale(0.8, 0.036),
                 BackgroundTransparency: 1,
                 TextColor3: Color3.fromRGB(235, 235, 230),
                 TextStrokeTransparency: 0.2,
-                TextSize: 22,
+                TextScaled: true,
                 Font: .BuilderSansBold,
             )
         }

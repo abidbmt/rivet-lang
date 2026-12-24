@@ -1,0 +1,5 @@
+ok    what a trade takes is gone at once, and what it gives comes when it is done
+ok    a trade that can't be written goes back as it was
+ok    one that is undone takes back only its own change
+ok    a save asked for while a trade is under way is answered once it has ended
+4 tests: 4 passed, 0 failed

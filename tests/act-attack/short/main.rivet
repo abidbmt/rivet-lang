@@ -497,6 +497,43 @@ test("who sits in a car goes with it when it drives out of reach") {
     expect(alone == 0 and r.screen.at.thing(who.id) == nil)
 }
 
+test("a game says who is in sight: a car behind a hill is told to nobody, nor who sits in it") {
+    let ana = await join("Ana")
+    let asked: [int: int] = [:]
+
+    -- `acts` is the car that one sits in. The hill hides what is between 30 and 90 studs along.
+    let make = || {
+        let made = rules(|one, _| { one.near.x += if one.player == nil and one.near.acts == 0 { 0.5 } else { 0 } })
+        made.kind = |one| if one.near.acts > 0 { .Rider(one.near.acts) } else { .Together }
+        made.place = |one| if one.near.acts > 0 { CFrame(0, 2, 0) } else { CFrame(one.near.x, 0, 0) }
+
+        made.sees = |_, eye, one| {
+            asked[one.id] += 1
+            eye.X == 0 and (one.near.x < 30 or one.near.x > 90)
+        }
+
+        made
+    }
+
+    let r = rig(ana, make)
+    let hers = r.server.add(ana)
+    let who = r.server.add()
+    let car = r.server.add()
+    who.near.acts = car.id
+    let there: [string] = []
+
+    for _ in 1..5 {
+        r.run(45)
+        let sees_car = r.screen.at.thing(car.id) != nil
+        expect(sees_car == (r.screen.at.thing(who.id) != nil))
+        there.push("{math.round(car.near.x)} {if sees_car { "seen" } else { "hidden" }}")
+    }
+
+    expect(there.join(", ") == "23 seen, 45 hidden, 68 hidden, 90 hidden, 113 seen")
+    expect(asked[hers.id] == nil and asked[who.id] == nil and (asked[car.id] ?? 0) <= 225 // 15 + 1)
+    expect(hers.near.x == 0)
+}
+
 test("what stood at no number for a while is drawn where it is again") {
     let ana = await join("Ana")
     let wrong: [string] = []
@@ -887,4 +924,118 @@ test("who gets into a car that wasn't near enough yet is still seen, and the car
     print("{before} things, then {r.screen.things().len()}, and who got in is at {place?.Position ?? Vector3.zero}")
     expect(before == 2 and r.screen.things().len() == 3)
     expect(place?.Position?.X == 63)
+}
+
+test("who takes a thing over runs its first steps whole, and hears its sounds once") {
+    let ana = await join("Ana")
+    var stopped = 0
+    var more = 0
+    var read = 0.0
+
+    -- It uses `own()`, and sounds by the clock. What draws her hearts reads `own()` in each frame.
+    let make = || {
+        let made = rules(|one, at| {
+            one.near.out = true
+            one.own().apart += 1
+            one.near.out = false
+            one.near.acts += 1
+
+            if one.near.acts % 30 == 0 {
+                at.tell(.Did(one.id, one.near.acts))
+            }
+        })
+
+        made.kind = |_| .Person
+        made.place = |one| CFrame(one.near.x, 0, 0)
+        made
+    }
+
+    for seed in 1..40 {
+        let r = rig(ana, make, ping: 0.4, jitter: 0.08, seed: seed, newest: true)
+        r.wire.loss = 5
+        let _ = r.server.add(ana)
+        let one = r.server.add()
+        r.run(100 + seed)
+        r.server.lead(one, ana)
+
+        for _ in 1..120 {
+            r.run(1)
+            stopped += r.screen.at.things().filter(|other| other.near.out).len()
+
+            if let hers = r.screen.at.thing(one.id) {
+                if hers.player == ana {
+                    read += hers.own().apart
+                }
+            }
+        }
+
+        r.wire.loss = 0
+        r.run(200)
+        let times: [int: int] = [:]
+
+        for sound in r.heard {
+            match sound {
+                Did(of, n) if of == one.id => { times[n] += 1 }
+                _ => {}
+            }
+        }
+
+        for (_, count) in times {
+            more += count - 1
+        }
+
+        expect(times.len() >= 8)
+    }
+
+    print("{stopped} steps stopped with an error, {more} sounds came twice")
+    expect(stopped == 0 and more == 0 and read > 0)
+}
+
+test("a car that was given on is drawn where it is, also when its new driver turns all the time") {
+    let ana = await join("Ana")
+    let random = Random.new(1)
+
+    let make = || {
+        let made = rules(|one, _| {
+            one.near.acts += math.round(one.hands.lean * 4)
+            one.near.x += one.near.acts / 60
+        })
+
+        made.kind = |one| if one.near.out { .Vehicle } else { .Person }
+        made.place = |one| CFrame(one.near.x, 0, 0)
+        made
+    }
+
+    let r = rig(ana, make)
+    let _ = r.server.add(ana)
+    let car = r.server.add(ana)
+    car.near.out = true
+    car.near.acts = 40
+    r.run(100)
+    r.server.lead(car)
+    let places: [int: number] = [:]
+    let shown: [int: number] = [:]
+
+    for n in 1..300 {
+        if n % 8 == 0 {
+            car.hands.lean = random.NextNumber() * 2 - 1
+        }
+
+        r.run(1)
+        places[r.server.at.tick] = car.near.x
+
+        if n > 80 {
+            shown[math.round(r.screen.present)] = r.screen.place(r.screen.at.thing(car.id)!)!.Position.X
+        }
+    }
+
+    let off: [number] = []
+
+    for (tick, x) in shown {
+        off.push(math.abs(x - (places[tick] ?? continue)))
+    }
+
+    off.sort(|a, b| a < b)
+    print("half the frames within {string.format("%.2f", off[off.len() // 2])} studs, the furthest {string.format("%.2f", off[off.len()])}")
+    expect(off[off.len()] < 2)
 }

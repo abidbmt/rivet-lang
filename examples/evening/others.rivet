@@ -94,6 +94,12 @@ pub client fn draw_others() {
     }
 }
 
+-- Another soldier's head, as drawn, or `nil` for one who isn't there.
+pub client fn head_of(id: int) -> Part? {
+    let figure = figures[id] ?? return nil
+    figure.parts[1]
+}
+
 -- The gun another soldier holds, as drawn, or `nil` for one who isn't there.
 pub client fn gun_of(id: int) -> CFrame? {
     let figure = figures[id] ?? return nil

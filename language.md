@@ -1513,7 +1513,7 @@ client {
 }
 ```
 
-`Garden.trade(a, b, |x, y| { ... })` changes two players' saves together: the function runs with both, and the trade waits until both are written, so wherever the server stops, both saves hold it or neither does. It is marked "pending" in the `RivetTrades` data store, each save is written holding it with what it changed as it was before, then it is marked "done" and the mark removed; a save holding a trade not done loads as it was before it, and a server that loads one while its trade is pending marks it "undone" first. The function runs once neither save is in another trade, with both as they are then, and can't wait; a function that changes nothing refuses the trade. It gives `true` once both saves are written, and `false` when it was refused, a player left, or a save couldn't be written, and then what it changed is put back. It is the server's.
+`Garden.trade(a, b, |x, y| { ... })` changes two players' saves together: the function runs with both, and the trade waits until both are written, so wherever the server stops, both saves hold it or neither does. It is marked "pending" in the `RivetTrades` data store, each save is written holding it with what it changed as it was before, then it is marked "done" and the mark removed; a save holding a trade not done loads as it was before it, and a server that loads one while its trade is pending marks it "undone" first. The function runs once neither save is in another trade, with both as they are then, and can't wait; a function that changes nothing refuses the trade. It gives `true` once both saves are written, and `false` when it was refused, a player left, or a save couldn't be written. What it takes is gone at once; what it gives (more of a number, an item, an entry, a value where there was none) comes once it is done, so nothing is used that may have to go back. A trade that isn't done gives back what it took, and leaves what else the game did meanwhile. A save asked for while a trade is under way is answered once it has ended. It is the server's.
 
 ```rivet
 fn sell_garden(seller: Player, buyer: Player, price: int) -> bool {
@@ -2714,6 +2714,12 @@ $ rivet test examples/beacons --coverage
 coverage: 103 of 163 lines ran
   rules.rivet:57-59     match side {
   rules.rivet:64-68     match weapon {
+```
+
+`--random` lets the game play itself: players join, act and leave at random, send every remote with good and bad values and press every key, for a minute or as long as it says (`10m`, `8h`). It prints each fault with the shortest test that shows it, and `--play 12` plays number 12 again ([the guide](docs/guides/testing.md)):
+
+```text
+rivet test --random 10m examples/bazaar
 ```
 
 ### Benches

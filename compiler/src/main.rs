@@ -103,6 +103,12 @@ usage:
                                     shows what each test printed and the bytes the server
                                     sent each player, and with --roblox the place's
                                     switches for changes Roblox rolls out
+  rivet test --random [<time>] <project|file.rivet> [--play <n>|--from <n>] [--players <n>]
+             [--ping <ms>] [--loss <%>] [--at-once <n>]
+                                    the game plays itself for a minute, or 10m or 8h:
+                                    players join, act and leave at random, up to 200 or
+                                    --players, and each fault found is cut down to a test
+                                    that shows it; --play <n> plays one again by its number
   rivet repl                        type Rivet, see what it gives: each entry is checked and
                                     run with those kept before it, on Rivet's stand-in
                                     server; a value on its own is shown with its type.
@@ -319,6 +325,7 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             Ok(n) if n > 0.0 && n.is_finite() => return bench(Path::new(path), level, n),
             _ => Err(USAGE.to_string()),
         },
+        ["test", rest @ ..] if rest.contains(&"--random") => return random(rest, level),
         ["test", path] => return test(Path::new(path), level, TestRun::default()),
         ["test", rest @ ..] if !rest.is_empty() => {
             let mut run = TestRun::default();
@@ -991,6 +998,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                         on_roblox: false,
                         skipped: false,
                         unchecked: false,
+                        part: false,
                     })
                     .collect(),
                 None => Vec::new(),
@@ -1143,6 +1151,89 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// `rivet test --random 10m <game>`: the game plays itself (`rivet::random`).
+fn random(args: &[&str], level: Level) -> ExitCode {
+    let mut run = rivet::random::Run::default();
+    let mut path = None;
+    let mut args = args.iter().peekable();
+    let wrong = |what: &str| {
+        eprintln!("{what}, as in `rivet test --random 10m my-game`");
+        ExitCode::FAILURE
+    };
+    while let Some(a) = args.next() {
+        let mut number = |what: &str| {
+            args.next()
+                .and_then(|n| n.parse::<f64>().ok())
+                .filter(|n| *n >= 0.0 && n.is_finite())
+                .ok_or(format!("{a} takes {what}"))
+        };
+        let got = match *a {
+            "--random" => {
+                // A time may follow: 90, 90s, 10m, 8h.
+                if let Some(s) = args.peek().and_then(|t| seconds(t)) {
+                    run.seconds = s;
+                    args.next();
+                }
+                Ok(())
+            }
+            "--play" => args
+                .next()
+                .filter(|n| n.split('.').all(|n| n.parse::<u64>().is_ok()))
+                .map(|n| run.only = Some(n.to_string()))
+                .ok_or("--play takes a play's number".to_string()),
+            "--from" => number("the first play's number").map(|n| run.from = n as u64),
+            "--players" => number("how many players at most").map(|n| run.players = n as u32),
+            "--ping" => number("milliseconds there and back").map(|n| run.ping = Some(n)),
+            "--loss" => number("how many of a hundred sends are lost").map(|n| run.loss = Some(n)),
+            "--at-once" => number("how many plays at once").map(|n| run.at_once = n as usize),
+            a if !a.starts_with("--") && path.is_none() => {
+                path = Some(Path::new(a));
+                Ok(())
+            }
+            a => Err(format!("random play has no {a}")),
+        };
+        if let Err(what) = got {
+            return wrong(&what);
+        }
+    }
+    let Some(path) = path else {
+        return wrong("random play needs a game");
+    };
+    let file = if path.is_dir() {
+        rivet::project::root_of(path)
+            .and_then(|root| rivet::packages::install(&root, &mut log))
+            .and_then(|_| rivet::project::load(path))
+    } else {
+        read(path)
+    };
+    let game = path.is_dir().then_some(path);
+    match file.and_then(|f| rivet::random::run(&f, game, level, &luau_binary(), &run)) {
+        Ok((report, clean)) => {
+            print!("{report}");
+            if clean {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        Err(e) => {
+            eprintln!("{}", e.trim_end());
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// A length of time as it is typed: `90`, `90s`, `10m`, `8h`.
+fn seconds(text: &str) -> Option<f64> {
+    let (n, by) = match text.char_indices().last()? {
+        (i, 's') => (&text[..i], 1.0),
+        (i, 'm') => (&text[..i], 60.0),
+        (i, 'h') => (&text[..i], 3600.0),
+        _ => (text, 1.0),
+    };
+    n.parse::<f64>().ok().filter(|n| *n > 0.0).map(|n| n * by)
 }
 
 /// `rivet test --roblox --next`: the tests on Roblox with every switch the
