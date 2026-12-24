@@ -425,5 +425,7 @@ test("told: what a player's machine knows of enemies that nobody could see or he
         }
     }
 
-    print("a machine is told of {math.round(told / all * 100)} of 100 enemies: {math.round(seen / all * 100)} in sight, {math.round(heard / all * 100)} whose steps are heard, and {math.round((told - seen - heard) / all * 100)} that it can't know of yet")
+    let guessed = math.round((told - seen - heard) / all * 100)
+    print("+ of 100 enemies a machine is told of: in_sight {math.round(seen / all * 100)}, steps_heard {math.round(heard / all * 100)}, known_too_early {guessed}")
+    expect(guessed < 40)
 }
