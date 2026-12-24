@@ -1,5 +1,5 @@
 use numbers.{METRE}
-use rivet.boxes.{Boxes, Hole, door, window}
+use rivet.boxes.{Box, Boxes, Hole, door, window}
 
 -- The farm as a list of boxes, 120 by 120 metres. The parts players see are made from it, and so are the
 -- walls they walk into, so the server and every player walk through exactly the same place.
@@ -7,7 +7,6 @@ use rivet.boxes.{Boxes, Hole, door, window}
 pub enum Stuff {
     Ground
     Stone
-    Roof
     Wood
     Steel
     Leaves
@@ -17,26 +16,13 @@ pub enum Stuff {
         self != .Leaves
     }
 
-    -- Dull enough that both sides' colours stand out before it.
-    fn colour(self) -> Color3 {
+    fn grey(self) -> Color3 {
         match self {
-            Ground => Color3.fromRGB(96, 108, 72)
-            Stone => Color3.fromRGB(138, 135, 130)
-            Roof => Color3.fromRGB(78, 80, 88)
-            Wood => Color3.fromRGB(112, 88, 66)
+            Ground => Color3.fromRGB(112, 114, 110)
+            Stone => Color3.fromRGB(150, 150, 150)
+            Wood => Color3.fromRGB(128, 124, 119)
             Steel => Color3.fromRGB(186, 190, 196)
-            Leaves => Color3.fromRGB(62, 82, 48)
-        }
-    }
-
-    fn made_of(self) -> Enum.Material {
-        match self {
-            Ground => .Grass
-            Stone => .Cobblestone
-            Roof => .Slate
-            Wood => .WoodPlanks
-            Steel => .Metal
-            Leaves => .LeafyGrass
+            Leaves => Color3.fromRGB(92, 100, 91)
         }
     }
 }
@@ -104,10 +90,11 @@ fn farmhouse(field: Field) {
     field.box(12.1, FLOOR, -9.2, 1.2, 1.9, 0.6, .Wood)
 }
 
--- Three slabs, each narrower, stand for a pitched roof.
+-- Three slabs, each narrower, stand for a roof whose ridge runs the longer way.
 fn roof(field: Field, x: number, y: number, z: number, wide: number, deep: number) {
     for i in 0..2 {
-        field.box(x, y + i * 0.6, z, wide, 0.6, deep * (1 - i * 0.3), .Roof)
+        let share = 1 - i * 0.3
+        field.box(x, y + i * 0.6, z, if wide < deep { wide * share } else { wide }, 0.6, if wide < deep { deep } else { deep * share }, .Stone)
     }
 }
 
@@ -150,7 +137,7 @@ fn yard(field: Field) {
     field.wall(-20, 10, 22.2, 10, 0, high, thick, .Stone, [Hole(along: 12, wide: 4, to: high), Hole(along: 33, wide: 1.4, to: high)])
     field.wall(-20, -9.8, -20, 9.8, 0, high, thick, .Stone, [Hole(along: 10, wide: 4, to: high)])
 
-    -- A cart, a trough, a well, a heap of wood and a shed.
+    -- A cart, a trough, a well, a stack of bales and a shed.
     field.box(-3.4, 0.55, 2.2, 3.6, 0.75, 1.7, .Wood, turn: 24)
     field.box(-3.4, 0, 2.2, 2.4, 0.55, 0.3, .Wood, turn: 24)
     field.box(-9.6, 0, -4.4, 2.6, 0.7, 0.8, .Stone)
@@ -222,8 +209,9 @@ fn fields(field: Field) {
     field.wall(edge, -60, edge, 60, 0, 2.6, 1, .Stone)
 }
 
--- The parts players see and bullets meet: what stops one is in `Solid`, what only hides is in `Leaves`.
-pub fn build(field: Field) -> Folder {
+-- The parts bullets meet: what stops one is in `Solid`, what only hides is in `Leaves`. Players see those that `seen` says
+-- yes to, and of the others the shapes that stand over them (dressed.rivet).
+pub fn build(field: Field, seen: fn(Box[Stuff]) -> bool) -> Folder {
     workspace.FindFirstChild("Baseplate")?.Destroy()
     workspace.FindFirstChildOfClass("SpawnLocation")?.Destroy()
 
@@ -237,31 +225,31 @@ pub fn build(field: Field) -> Folder {
         Size: Vector3(HALF * 2.6, 4, HALF * 2.6),
         CFrame: CFrame(0, -2, 0),
         Anchored: true,
-        Color: Stuff.Ground.colour(),
-        Material: Stuff.Ground.made_of(),
+        Color: Stuff.Ground.grey(),
+        Material: .SmoothPlastic,
+        Transparency: 1,
+        CastShadow: false,
         Parent: solid,
     )
 
     for box in field.boxes {
+        let shown = seen(box)
+
         Part(
             Name: "{box.stuff}",
             Size: box.size,
             CFrame: CFrame(box.at) * CFrame.Angles(0, box.turn, 0),
             Anchored: true,
-            Color: box.stuff.colour(),
-            Material: box.stuff.made_of(),
+            Color: box.stuff.grey(),
+            Material: .SmoothPlastic,
+            Transparency: if shown { 0 } else { 1 },
+            CastShadow: shown,
             CanCollide: box.stuff.stops(),
             Parent: if box.stuff.stops() { solid } else { leaves },
         )
     }
 
     world.Parent = workspace
-
-    -- An even grey day: without the sky's blue in every shadow, so the two sides' colours can be told apart,
-    -- and light enough in the house to see who stands there.
-    Lighting.EnvironmentDiffuseScale = 0.15
-    Lighting.Ambient = Color3.fromRGB(150, 147, 141)
-    Lighting.OutdoorAmbient = Color3.fromRGB(132, 130, 124)
     world
 }
 

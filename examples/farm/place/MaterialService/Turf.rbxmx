@@ -1,0 +1,13 @@
+<roblox version="4">
+  <Item class="MaterialVariant" referent="RBX9">
+    <Properties>
+      <string name="Name">Turf</string>
+      <token name="BaseMaterial">1284</token>
+      <float name="StudsPerTile">8</float>
+      <token name="MaterialPattern">1</token>
+      <Content name="ColorMap"><url>rbxassetid://83880542285834</url></Content>
+      <Content name="NormalMap"><url>rbxassetid://117797005468358</url></Content>
+      <Content name="RoughnessMap"><url>rbxassetid://124555455555814</url></Content>
+    </Properties>
+  </Item>
+</roblox>

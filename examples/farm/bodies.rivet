@@ -26,7 +26,7 @@ client fn ground_under(feet: Vector3) -> Boots {
     let up = Vector3.yAxis * (0.1 * METRE)
 
     match my_field.struck(feet + up, feet - up)?.stuff ?? .Ground {
-        Stone | Roof | Steel => ON_STONE
+        Stone | Steel => ON_STONE
         Wood => ON_WOOD
 
         -- Under a roof the ground is a floor.

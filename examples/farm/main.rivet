@@ -5,14 +5,17 @@ use field.{build, field}
 use holding.{hold_farm}
 use measure.{drawn}
 use bots.{think}
+use dressed.{draw_tufts, lay_ground}
 use sides.{enlist, fill}
+use stands.{shown_as}
 use soldier.{start}
 use others.{draw_others}
 use remember.{remember}
 use shown.{draw_gun, draw_shots}
 use view.{draw}
 
-let _ = build(field)
+let _ = build(field, |box| shown_as(box) == .Grey)
+lay_ground()
 arena.run()
 
 -- Before each step: the bots think, and once a second the sides are filled.
@@ -39,6 +42,7 @@ on Players.entered |player, stay| {
 client {
     screen.drawn = |dt| {
         draw(dt)
+        draw_tufts()
 
         if not draw_again(dt) {
             draw_others(dt)
