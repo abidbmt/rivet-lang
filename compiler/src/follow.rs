@@ -19,6 +19,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+mod built;
 mod held;
 mod made;
 
@@ -130,13 +131,6 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
             break;
         }
     }
-    let resolve = |t: &Touch, by_fn: &[Touch]| -> Touch {
-        let mut out = t.clone();
-        for &g in &t.calls {
-            merge(&mut out, &by_fn[g as usize]);
-        }
-        out
-    };
 
     // Everything any code changes; a mirrored struct is changed by the server.
     let mut written: BTreeSet<ShowKey> = writes_block(p, mk, &p.body).keys;
@@ -158,10 +152,11 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
     // what each follows; through a `let` it reads, and into a function
     // that is given a value that follows something. What a `var` holds may
     // change through another name too (`held`).
+    let built = built::Built::new(p, mk, &top);
     let by_name = written.clone();
     let holds = held::holders(p);
     written.extend(holds.keys().map(|&l| ShowKey::Local(l)));
-    let mut found = through(p, mk, &written, &fn_reads, &fn_writes);
+    let mut found = through(p, mk, &written, &fn_reads, &fn_writes, &built);
     let others = found
         .follows(|k| matches!(k, ShowKey::Local(l) if holds.contains_key(l)))
         .then(|| Held::new(p, &holds, &top, &found));
@@ -172,7 +167,7 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
     if !found.warnings.is_empty()
         || found.follows(|k| matches!(k, ShowKey::Local(_)) && !written.contains(k))
     {
-        found = through(p, mk, &written, &fn_reads, &fn_writes);
+        found = through(p, mk, &written, &fn_reads, &fn_writes, &built);
     }
     let props = found.props;
     let remakes = found.remakes;
@@ -1053,6 +1048,15 @@ fn names(p: &Program, keys: &BTreeSet<ShowKey>) -> String {
     }
 }
 
+/// What a piece of code touches, with what the functions it calls do.
+fn resolve(t: &Touch, by_fn: &[Touch]) -> Touch {
+    let mut out = t.clone();
+    for &g in &t.calls {
+        merge(&mut out, &by_fn[g as usize]);
+    }
+    out
+}
+
 /// The key a name, field, list or map read gives, if a write can change it.
 fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> {
     let k = match &p.expr(e).kind {
@@ -1092,31 +1096,39 @@ fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> 
     mk.contains(&k).then_some(k)
 }
 
+/// Whether a read counts: the key it gives, and where.
+type Counts<'a> = &'a dyn Fn(&ShowKey, TExprId) -> bool;
+
 fn reads_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
-    if let Some(k) = read_key(p, mk, e) {
+    reads_of(p, mk, &|_, _| true, e, t);
+}
+
+fn reads_of(p: &Program, mk: &BTreeSet<ShowKey>, counts: Counts, e: TExprId, t: &mut Touch) {
+    if let Some(k) = read_key(p, mk, e)
+        && counts(&k, e)
+    {
         t.keys.insert(k);
     }
     if let TExprKind::Fn(g) = p.expr(e).kind {
         t.calls.insert(g);
     }
     for c in p.children(e) {
-        reads_expr(p, mk, c, t);
+        reads_of(p, mk, counts, c, t);
     }
     if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
         for a in arms {
             for pat in &a.pats {
                 if let Pattern::Value(v) = pat {
-                    reads_expr(p, mk, *v, t);
+                    reads_of(p, mk, counts, *v, t);
                 }
             }
             if let Some(g) = a.guard {
-                reads_expr(p, mk, g, t);
+                reads_of(p, mk, counts, g, t);
             }
         }
     }
     for b in p.inner_blocks(e) {
-        let r = reads_block(p, mk, b);
-        merge(t, &r);
+        reads_in(p, mk, counts, b, t);
     }
 }
 
@@ -1131,25 +1143,28 @@ fn each_key(p: &Program, list: TExprId) -> ShowKey {
 
 fn reads_block(p: &Program, mk: &BTreeSet<ShowKey>, b: &Block) -> Touch {
     let mut t = Touch::default();
+    reads_in(p, mk, &|_, _| true, b, &mut t);
+    t
+}
+
+fn reads_in(p: &Program, mk: &BTreeSet<ShowKey>, counts: Counts, b: &Block, t: &mut Touch) {
     for s in &b.stmts {
         for e in crate::effects::stmt_roots(s) {
-            reads_expr(p, mk, e, &mut t);
+            reads_of(p, mk, counts, e, t);
         }
         if let TStmt::Each { list, .. } = s {
             let k = each_key(p, *list);
-            if mk.contains(&k) {
+            if mk.contains(&k) && counts(&k, *list) {
                 t.keys.insert(k);
             }
         }
         for inner in stmt_blocks(s) {
-            let r = reads_block(p, mk, inner);
-            merge(&mut t, &r);
+            reads_in(p, mk, counts, inner, t);
         }
     }
     if let Some(e) = b.tail {
-        reads_expr(p, mk, e, &mut t);
+        reads_of(p, mk, counts, e, t);
     }
-    t
 }
 
 /// The blocks a statement holds, but not a declared function's body.
@@ -1856,6 +1871,7 @@ impl Through {
 fn through_values(
     p: &Program,
     spots: &[(Spot, Seen)],
+    built: &built::Built,
     see: &dyn Fn(TExprId) -> Seen,
     spot_prop: &dyn Fn(Spot) -> String,
 ) -> Vec<Diagnostic> {
@@ -1887,6 +1903,9 @@ fn through_values(
     // Each name a property or a head reads, with which.
     let mut read: HashMap<LocalId, String> = HashMap::new();
     for (spot, _) in spots {
+        if matches!(spot, Spot::Prop(e, _) | Spot::Remake(e) if built.has(*e)) {
+            continue;
+        }
         let values = match *spot {
             Spot::Prop(e, j) => match &p.expr(e).kind {
                 TExprKind::NewInstance(_, list) => vec![list[j].1],
@@ -1999,14 +2018,8 @@ fn through(
     written: &BTreeSet<ShowKey>,
     fn_reads: &[Touch],
     fn_writes: &[Touch],
+    built: &built::Built,
 ) -> Through {
-    let resolve = |t: &Touch, by_fn: &[Touch]| -> Touch {
-        let mut out = t.clone();
-        for &g in &t.calls {
-            merge(&mut out, &by_fn[g as usize]);
-        }
-        out
-    };
     // Every parameter, by its function and place.
     let mut param_of: HashMap<LocalId, (FnId, usize)> = HashMap::new();
     for (f, func) in p.fns.iter().enumerate() {
@@ -2197,6 +2210,14 @@ fn through(
         able.insert(l, pure(v));
     }
 
+    // What is built in the world stays as it was built.
+    let see_built = |values: &[TExprId]| -> Seen {
+        let keys = values.iter().flat_map(|&v| built.reads(v));
+        Seen {
+            keys: keys.filter(|k| changes(written, k)).collect(),
+            names: Vec::new(),
+        }
+    };
     // Each place a screen works a value out again, with what it reads.
     let mut spots: Vec<(Spot, Seen)> = Vec::new();
     for i in 0..p.exprs.len() {
@@ -2204,10 +2225,14 @@ fn through(
         match &p.exprs[i].kind {
             TExprKind::NewInstance(_, list) => {
                 for (j, (name, v)) in list.iter().enumerate() {
+                    if name == "Parent" && matches!(p.expr(*v).kind, TExprKind::Local(_)) {
+                        continue;
+                    }
+                    if built.has(id) {
+                        spots.push((Spot::Prop(id, j), see_built(&[*v])));
+                        continue;
+                    }
                     if name == "Parent" {
-                        if matches!(p.expr(*v).kind, TExprKind::Local(_)) {
-                            continue;
-                        }
                         // What an Instance goes in follows what it reads
                         // itself, never through a name.
                         let mut s = see(*v);
@@ -2217,6 +2242,10 @@ fn through(
                     }
                     spots.push((Spot::Prop(id, j), see(*v)));
                 }
+            }
+            TExprKind::Remake { body, .. } if built.has(id) => {
+                let heads = remake_heads(p, *body);
+                spots.push((Spot::Remake(id), see_built(&heads)));
             }
             TExprKind::Remake { body, .. } => {
                 let mut s = Seen::default();
@@ -2406,7 +2435,7 @@ fn through(
         let_full(l, &lazy, &let_seen, &all, &mut m)
     };
     let mut warnings: Vec<Diagnostic> = Vec::new();
-    warnings.extend(through_values(p, &spots, &see, &spot_prop));
+    warnings.extend(through_values(p, &spots, built, &see, &spot_prop));
     for (spot, s) in &spots {
         let mut keys = full(s, &lazy, &let_seen, &able, &mut memo);
         let value = match *spot {

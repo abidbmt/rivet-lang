@@ -1,0 +1,179 @@
+-- What is built in the world stays as it was built: it follows a `var` at the
+-- top of a file, or one a handler sets, and keeps the rest as it was then.
+-- What shows on a screen follows all it reads.
+
+fn block(name: string, at: Vector3, long: number) -> Part {
+    Part(Name: name, Position: at, Size: Vector3(long, 8, 4), Anchored: true, Parent: workspace)
+}
+
+-- The crypt's walls, one for each run of stone.
+fn walls(row: [bool]) {
+    var from = -1
+
+    for (column, stone) in row.enumerate() {
+        if stone and from < 0 {
+            from = column
+        } else if not stone and from >= 0 {
+            let _ = block("Wall", Vector3(from * 4, 4, 0), (column - from) * 4)
+            from = -1
+        }
+    }
+}
+
+-- Tailwind's sea.
+fn sea() {
+    var x = 0
+
+    while x < 8 {
+        var z = 0
+
+        while z < 8 {
+            Part(Name: "Sea", Position: Vector3(x, 0, z), Anchored: true, Parent: workspace)
+            z += 4
+        }
+
+        x += 4
+    }
+}
+
+-- A `let` keeps what a `var` at the top of a file is now.
+var made = 0
+
+fn rock() -> Part {
+    made += 1
+    let number = made
+    Part(Name: "Rock {number}", Parent: workspace)
+}
+
+-- Salient's crate stays where the soldier stood.
+player struct Soldier {
+    at: Vector3 = Vector3(1, 2, 3)
+    crates: int = 0
+}
+
+fn drop_crate(soldier: Soldier) -> Part {
+    soldier.crates += 1
+
+    Part(Name: "Crate", Position: soldier.at, Anchored: true, Parent: workspace) {
+        BillboardGui() {
+            TextLabel(Text: "{soldier.crates} dropped")
+        }
+    }
+}
+
+-- What changes it later moves it: the game's own state, through a function
+-- too, and a `var` a handler sets.
+var is_night = false
+var sky = Sky(glow: 1)
+
+struct Sky {
+    glow: number
+}
+
+fn brightness() -> number {
+    if is_night { 2 } else { 0 }
+}
+
+fn lamp() -> PointLight {
+    PointLight(Brightness: brightness(), Range: sky.glow, Enabled: is_night, Parent: workspace)
+}
+
+event fn knock()
+
+fn door() -> Part {
+    var is_open = false
+    let part = Part(Transparency: if is_open { 0.8 } else { 0 }, Parent: workspace)
+
+    on knock until part {
+        is_open = not is_open
+    }
+
+    part
+}
+
+-- A prompt and the leaderboard's values show, so they follow what they were
+-- given.
+struct Loot {
+    count: int
+}
+
+var loot = Loot(count: 1)
+
+fn prompt(of: Loot) -> ProximityPrompt {
+    ProximityPrompt(ObjectText: "Gold x{of.count}", Parent: workspace)
+}
+
+fn column(count: int) -> IntValue {
+    IntValue(Name: "Gold", Value: count, Parent: workspace)
+}
+
+-- So does a Part on a screen.
+fn preview(count: int) -> ViewportFrame {
+    ViewportFrame(Parent: workspace) {
+        Model() {
+            Part(Name: "Coin", Position: Vector3(count, 0, 0), Anchored: true)
+        }
+    }
+}
+
+fn places(name: string) -> string {
+    let seen: [string] = []
+
+    for one in workspace.GetChildren() {
+        if let part = one as? Part {
+            if part.Name == name {
+                seen.push("{part.Position.X},{part.Position.Z}")
+            }
+        }
+    }
+
+    seen.join(" ")
+}
+
+test("walls and the sea stay where they were built") {
+    walls([false, true, true, false, true, false])
+    sea()
+    expect(places("Wall") == "8,0 20,0")
+    expect(places("Sea") == "0,0 0,4 4,0 4,4")
+}
+
+test("a let keeps a value as it is now") {
+    let first = rock()
+    let second = rock()
+    expect(first.Name == "Rock 1")
+    expect(second.Name == "Rock 2")
+}
+
+test("a crate stays where it was dropped, and its label follows") {
+    let soldier = Soldier.of(await join("Ana"))!
+    let crate = drop_crate(soldier)
+    soldier.at = Vector3(9, 9, 9)
+    let _ = drop_crate(soldier)
+    expect(crate.Position == Vector3(1, 2, 3))
+    let label = crate.FindFirstChildWhichIsA("BillboardGui")!.FindFirstChildWhichIsA("TextLabel")!
+    expect((label as? TextLabel)!.Text == "2 dropped")
+}
+
+test("the night turns a lamp on, and a handler opens a door") {
+    let light = lamp()
+    let part = door()
+    expect(light.Brightness == 0)
+    expect(part.Transparency == 0)
+    is_night = true
+    sky.glow = 8
+    knock()
+    expect(light.Brightness == 2)
+    expect(light.Enabled)
+    expect(light.Range == 8)
+    expect(part.Transparency > 0.7)
+}
+
+test("what shows follows what it was given") {
+    let shown = prompt(loot)
+    let value = column(loot.count)
+    let view = preview(loot.count)
+    loot.count = 3
+    expect(shown.ObjectText == "Gold x3")
+    expect(value.Value == 3)
+    expect((view.FindFirstChild("Coin", true) as? Part)!.Position.X == 3)
+}
