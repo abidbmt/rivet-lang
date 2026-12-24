@@ -100,7 +100,7 @@ MISTAKES = [
     ]),
     ('what a refused or broken order sent goes out all the same', [
         ('} else if not self.front.obey(state, unpacked(order.order), at) {\n                return\n            }\n',
-         '} else if not self.front.obey(state, unpacked(order.order), at) {\n                leaves = at.sending.map(|one| RivetSent(n: 0, to: one.to, at: now, order: packed_order(one.order), back: packed_order(one.back)))\n                return\n            }\n'),
+         '} else if not self.front.obey(state, unpacked(order.order), at) {\n                leaves = at.sending.map(|one| RivetSectorSent(n: 0, to: one.to, at: now, order: packed_order(one.order), back: packed_order(one.back)))\n                return\n            }\n'),
         ('        if made == nil {\n            return nil\n        }\n\n        for sent in leaves {\n            key.sent = number_after(key.sent, now)\n            sent.n = key.sent\n            key.out.push(sent)\n        }\n',
          '        for sent in leaves {\n            key.sent = number_after(key.sent, now)\n            sent.n = key.sent\n            key.out.push(sent)\n        }\n\n        if made == nil {\n            return nil\n        }\n'),
     ]),
@@ -130,7 +130,7 @@ MISTAKES = [
     ]),
     ('a message without the fields it knows', [
         ('let key = self.key_from(news)',
-         'let plain: any = news\n        let key: RivetKey = plain'),
+         'let plain: any = news\n        let key: RivetSectorKey = plain'),
     ]),
     ('the last look at the key long ago', [
         ('let READS = 30',

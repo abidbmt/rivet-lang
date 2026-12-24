@@ -48,7 +48,7 @@ client {
                 let where = match part {
                     Head => "in the head"
                     Body => "in the chest"
-                    Leg | Gun => "in the leg"
+                    Leg => "in the leg"
                 }
 
                 after(0.7) {

@@ -2290,6 +2290,7 @@ impl<'a> Checker<'a> {
             .fix(Fix::Use(name.to_string()));
         } else if roblox::plugin_base().globals.contains_key(name)
             && !api.globals.contains_key(name)
+            || roblox::plugin_base().class(name).is_some() && api.class(name).is_none()
         {
             d = Diagnostic::new(span, format!("`{name}` is there only in a Studio plugin"))
                 .help(PLUGIN_HELP);
@@ -17292,6 +17293,17 @@ impl<'a> Checker<'a> {
                 let off = self.p.add(TExprKind::Bool(false), BOOL, span);
                 props.insert(at, ("AutoLocalize".to_string(), off));
             }
+        }
+        // A list or grid shows its children as written. Roblox sorts them by
+        // name unless told, which puts every Frame above every TextLabel.
+        if !props.iter().any(|(n, _)| n == "SortOrder")
+            && (api.class("UIGridStyleLayout")).is_some_and(|l| api.is_a(class, l))
+            && let Some((_, Member::Prop { ty, .. })) = api.member(class, "SortOrder")
+        {
+            let ty = self.p.types.from_api(ty);
+            let item = TExprKind::EnumItem("SortOrder".to_string(), "LayoutOrder".to_string());
+            let item = self.p.add(item, ty, span);
+            props.push(("SortOrder".to_string(), item));
         }
         let ty = self.p.types.add(Ty::Class(class as u32));
         self.p

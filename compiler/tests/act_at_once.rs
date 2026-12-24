@@ -95,6 +95,14 @@ fn others_move_smoothly() {
     assert!(passed, "{said}");
 }
 
+/// `tests/witness`, the last minutes played again: what a scene shows against
+/// what was there, and against what a screen drew.
+#[test]
+fn the_last_minutes_play_again() {
+    let (passed, said) = play_at(PERFECT, "tests/witness");
+    assert!(passed, "{said}");
+}
+
 /// `tests/act-attack/short`: the faults that were found by attacking it.
 #[test]
 fn faults_it_once_had() {

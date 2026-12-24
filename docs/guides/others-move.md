@@ -1,6 +1,6 @@
 # What others move, on your screen
 
-A player's machine hears of the others a few times a second, late, and not always. Drawn as the messages come, they stutter. So `rivet.act` draws them between the messages, and all a game says is what each thing is: `.Person`, `.Vehicle` or `.Rider`.
+A player's machine hears of the others a few times a second, late, and not always. Drawn as the messages come, they stutter. So `rivet.act` draws them between the messages, and all a game says is what each thing is: `.Person`, `.Vehicle`, `.Together` or `.Rider`.
 
 This guide makes a small game of it: everyone walks with their own feet and has a car. **W A S D** walks and drives, **E** gets in and out. Play it with a friend, or with two players in Studio's test server.
 
@@ -111,6 +111,7 @@ let rules = Rules(
 |---|---|
 | `.Person` | Where it was a moment ago, about 190 ms on a rough connection, on a smooth curve |
 | `.Vehicle` | Where the server has it now: their machines run its step on from the last word of it |
+| `.Together` | Beside their own car, at the same moment: for cars that touch, every machine runs all of them ([more](../../framework/act.md#drawing)) |
 | `.Rider(car.id)` | In the car, wherever that is drawn |
 
 ## The two sides

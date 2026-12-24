@@ -66,6 +66,10 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/time.rivet",
         include_str!("../../framework/time.rivet"),
     ),
+    (
+        "rivet/witness.rivet",
+        include_str!("../../framework/witness.rivet"),
+    ),
 ];
 
 /// The prelude: the file whose `pub` functions every file of a game sees

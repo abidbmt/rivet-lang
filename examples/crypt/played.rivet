@@ -1,6 +1,6 @@
 use rivet.act.{Host, RATE, host}
 use arena.{arena, rules, screen}
-use fighter.{Fighter, Hands, Kept, Near, Noise, Own, kind_of, rise, start}
+use fighter.{Fighter, Hands, Kept, Near, Noise, Own, kind_of, rise, start, turned}
 use kinds.{KINDS, kind_named}
 use friends.{companions}
 use items.{ITEMS, Measure, base_of, dressed, sum_of}
@@ -237,6 +237,14 @@ fn walker(at: Vector3) -> Fighter {
     man.kept().home = at
     start(man)
     man
+}
+
+test("an enemy at its post looks the way it was placed") {
+    clear()
+    let man = foe("Skeleton", 30, 13, facing: 2.9).man
+    await task.wait(1)
+    expect(math.abs(turned(man.near.yaw, 2.9)) < 0.01)
+    clear()
 }
 
 test("enemies hear a run and not a creep, see by the light, and lose who hides") {

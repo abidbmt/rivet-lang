@@ -1,0 +1,45 @@
+fn found(name: string) -> int? {
+    if name == "coin" { 3 } else { nil }
+}
+
+test("a test that returns early checks nothing") {
+    let count = found("gem") ?? return
+    expect(count > 0)
+}
+
+test("one that goes on checks") {
+    let count = found("coin") ?? return
+    expect(count > 0)
+}
+
+test("an `expect` in a branch not taken") {
+    if found("gem") != nil {
+        expect(found("gem") == 3)
+    }
+}
+
+test("a handler that never runs") {
+    let part = Part(Parent: workspace)
+    print("made")
+
+    on part.GetPropertyChangedSignal("Transparency") {
+        expect(part.Transparency == 1)
+    }
+
+    await task.wait(1)
+}
+
+test("a handler that runs") {
+    let part = Part(Parent: workspace)
+
+    on part.GetPropertyChangedSignal("Transparency") {
+        expect(part.Transparency == 1)
+    }
+
+    part.Transparency = 1
+    await task.wait(1)
+}
+
+test("one with no `expect` checks that nothing stops") {
+    let _ = found("gem")
+}

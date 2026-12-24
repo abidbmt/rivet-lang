@@ -78,11 +78,10 @@ local function gap(what: string): never
 	}), 0)
 end
 
--- A gap a Luau execution task has too: it runs no physics (`RunState` is
--- `Stopped`), so `rivet test --roblox` doesn't run the test there either.
--- `doing` is what physics would do, as "fire `Part.Touched`".
+-- `doing` is what physics would do, as "fire `Part.Touched`": the server
+-- `rivet test --roblox` runs a test on has physics.
 local function needs_physics(doing: string): never
-	gap(`needs physics to {doing}`)
+	gap(`runs no physics, so it can't {doing}`)
 end
 
 -- An error Roblox gives, at the line of the test's task that caused it.
@@ -1269,14 +1268,12 @@ local driven = {
 	TriggerEnded = true, PromptButtonHoldBegan = true, PromptButtonHoldEnded = true,
 	PlayerAdded = true, PlayerRemoving = true, Stopped = true, HealthChanged = true,
 }
--- Events only Roblox's physics fires, by class: neither this server nor a
--- Luau execution task, whose `RunState` is `Stopped`, ever does. On a task
--- (Roblox 0.751, 2026-12-15, research/bench/studio-skips.luau): parts moved
--- into each other touch nothing, a Humanoid set to 0 health or damaged past
--- it neither dies nor changes state, `MoveTo` moves nothing, an Explosion
--- hits nothing, a track neither loops nor ends, and only `Heartbeat` of
--- RunService's frame events fires. A Humanoid's `HealthChanged` and a
--- track's `Stopped` do fire there.
+-- Events only Roblox's physics fires, by class: this server never does, and
+-- the one `rivet test --roblox` starts does. There (Roblox 0.751, 2026-12-24)
+-- a falling part touched the floor, a Humanoid walked where `MoveTo` said and
+-- died at 0 health, an Explosion hit a part, a track looped and ended, and
+-- each of RunService's frame events fired. A Humanoid's `HealthChanged` and a
+-- track's `Stopped` fire without physics.
 local physics_events = {
 	BasePart = { Touched = true, TouchEnded = true },
 	Humanoid = {

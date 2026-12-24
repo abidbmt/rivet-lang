@@ -80,7 +80,13 @@ return function()
 end
 ```
 
-In a test, write `!` where the game writes `?? return`: `Wallet.of(ana)!.coins`. A `nil` there is a failure, and a test that returns early passes without checking anything.
+In a test, write `!` where the game writes `?? return`: `Wallet.of(ana)!.coins`. A `nil` there is a failure. A test that returns early passes, and when it ran none of its `expect`s, its line says so:
+
+```text
+ok    a purse opens, but it checked nothing
+      it ended without running an `expect`: the first is at main.rivet:12
+1 test: 1 passed (1 checked nothing), 0 failed
+```
 
 The game never runs a test, and its Luau leaves them out. Each test runs on its own, in a fresh copy of the program, once the game's top lines have run: bots made at the top of a file are there, and a timer started there goes on while the test waits. To start from nothing, clear it in the test's first line: `bots.clear()`.
 
@@ -155,7 +161,7 @@ A test that reaches anything only Roblox has, such as `workspace`, a new Instanc
 
 `rivet test` runs those on Rivet's stand-in server: a Roblox server written in Luau, off Roblox. Its clock jumps as a test's does, its events are deferred as Roblox's are, and its random numbers start the same each run. It gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a property read before the game sets it, is listed as `skip`, with the line, and runs only on real Roblox. A test's world holds what the game keeps of its place in `place/`, as the place it builds does, so a test can read the map built in Studio. Its tags and attributes come too, so a `tag struct` hears what was tagged in Studio. A value the stand-in has no way to make, such as a `PhysicalProperties`, is kept as read: a test that reads it is `skip`, and runs on Roblox.
 
-A test that needs physics is listed as `skip` both ways, as [below](#tests-that-need-physics).
+A test that needs physics runs on real Roblox alone, as [below](#tests-that-need-physics).
 
 `rivet test --roblox` runs them on real servers of the test place too, through Open Cloud, and fails a test where the two disagree. It needs an Open Cloud key with Luau execution, in `$ROBLOX_API_KEY`, and the test place: `tools/roblox-test-place.json`, or `$RIVET_UNIVERSE_ID` and `$RIVET_PLACE_ID`. Its last line names the Roblox the servers ran, which is often a build ahead of Studio:
 
@@ -381,13 +387,14 @@ The players' sides are counted on their own, after it: `on the players' sides, c
 
 ## Tests that need physics
 
-A test that needs physics is listed as `skip` both ways, with `rivet test` and with `--roblox`, since the stand-in runs no physics and Rivet doesn't yet run such a test on the real server. Only a playtest in Studio or a live server does. Physics is a touch (`Touched`, `TouchEnded`), where a loose part is, a Humanoid's deaths and states (`Died`, `StateChanged`, `Running`, `MoveToFinished` and the rest), an Explosion's `Hit`, an animation track's `Ended`, `DidLoop` and `KeyframeReached`, and RunService's `Stepped`, `PreSimulation` and `PostSimulation`:
+The stand-in runs no physics, so `rivet test` lists a test that needs it as `skip`, and `rivet test --roblox` runs it, on a server where parts fall and touch. Physics is a touch (`Touched`, `TouchEnded`), where a loose part is, a Humanoid's deaths and states (`Died`, `StateChanged`, `Running`, `MoveToFinished` and the rest), an Explosion's `Hit`, an animation track's `Ended`, `DidLoop` and `KeyframeReached`, and RunService's `Stepped`, `PreSimulation` and `PostSimulation`:
 
 ```rivet,new
 test("a ball falls onto the floor") {
     let floor = Part(
         Anchored: true,
         Size: Vector3(40, 1, 40),
+        Position: Vector3(0, 500, 0),
         Parent: workspace,
     )
 
@@ -398,7 +405,7 @@ test("a ball falls onto the floor") {
     }
 
     let _ball = Part(
-        Position: Vector3(0, 20, 0),
+        Position: Vector3(0, 520, 0),
         Parent: workspace,
     )
 
@@ -410,11 +417,20 @@ test("a ball falls onto the floor") {
 ```text
 $ rivet test my-game
 skip  a ball falls onto the floor
-      needs physics, at main.rivet:10: neither the stand-in nor a Luau execution task can fire `Part.Touched`; a playtest or a live server can
-1 test: 0 passed, 0 failed, 1 needs physics
+      runs on Roblox, with --roblox: the stand-in server runs no physics, so it can't fire `Part.Touched`, at main.rivet:11
+1 test: 0 passed, 0 failed, 1 on Roblox not run
 ```
 
-To test who stands where, use `part.entered` and `part.players()` ([areas](areas.md)), which Rivet works out without physics, so those tests run both ways.
+With `--roblox`:
+
+```text
+ok    a ball falls onto the floor, on Roblox
+1 test: 1 passed, 0 failed, 1 on Roblox 0.751.0.7511604
+```
+
+The floor stands high up, since the test runs in the test place's own world, where a ball at 20 studs may land on something else.
+
+To test who stands where, use `part.entered` and `part.players()` ([areas](areas.md)), which Rivet works out without physics, so those tests run off Roblox too.
 
 ## Every save, and in CI
 

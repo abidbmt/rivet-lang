@@ -1,0 +1,4 @@
+place-settings.rivet:1:14: error[plugin]: `PlaceSettings` is there only in a Studio plugin
+  1 | let avatar = PlaceSettings.GetAvatarType()
+    |              ^^^^^^^^^^^^^
+   help: a Studio plugin is a folder whose rivet.toml has `[plugin]`

@@ -204,14 +204,14 @@ pub struct SectorLine {
 }
 
 -- The last order taken from a server or a sector, and which of its last ones were refused.
-struct RivetTaken {
+struct RivetSectorTaken {
     n: int = 0
     at: Moment
     refused: [int] = []
 }
 
 -- An order on its way to another sector, and the one that comes back if it is refused there.
-struct RivetSent {
+struct RivetSectorSent {
     n: int
     to: string
     at: Moment
@@ -220,7 +220,7 @@ struct RivetSent {
 }
 
 -- What a sector's key holds.
-struct RivetKey {
+struct RivetSectorKey {
     -- Up by one with each change that others should know.
     version: int = 0
 
@@ -234,7 +234,7 @@ struct RivetKey {
     turn: int = 0
     till: Moment = Moment.now() - LEASE
 
-    taken: [string: RivetTaken] = [:]
+    taken: [string: RivetSectorTaken] = [:]
 
     -- What it sends to other sectors, with numbers of its own, by a name that no other key ever had.
     born: string
@@ -243,13 +243,13 @@ struct RivetKey {
     rules: int = 0
 
     sent: int = 0
-    out: [RivetSent] = []
+    out: [RivetSectorSent] = []
 
     log: [SectorLine] = []
 }
 
 -- What an order sends on, before its sector's key has it.
-struct RivetGoing[O] {
+struct RivetSectorGoing[O] {
     to: string
     order: O
     back: O
@@ -262,7 +262,7 @@ pub struct At[O] {
     now: Moment
 
     sectors: [string: bool]
-    sending: [RivetGoing[O]] = []
+    sending: [RivetSectorGoing[O]] = []
 
     -- Sends an order on to another sector, once this one is done. It arrives exactly once, whatever
     -- server stops on the way. If it is refused there, `back` comes back here, once.
@@ -271,12 +271,12 @@ pub struct At[O] {
             error("the front has no sector `{to}`")
         }
 
-        self.sending.push(RivetGoing(to: to, order: order, back: back))
+        self.sending.push(RivetSectorGoing(to: to, order: order, back: back))
     }
 }
 
 -- An order that waits for its answer.
-struct RivetOrder[T] {
+struct RivetSectorOrder[T] {
     -- The server or the sector it comes from, and its number there.
     from: string
     n: int
@@ -298,8 +298,8 @@ struct RivetOrder[T] {
 }
 
 -- What one write did.
-struct RivetWrite {
-    key: RivetKey
+struct RivetSectorWrite {
+    key: RivetSectorKey
     writes: bool = false
     news: bool = false
     took: bool = false
@@ -327,7 +327,7 @@ pub struct Turn[T, O] {
     }
 }
 
-struct RivetHeard[T] {
+struct RivetSectorHeard[T] {
     lines: block(T)
     life: Lifetime
 }
@@ -342,10 +342,10 @@ pub struct Sector[T, O] {
 
     front: Front[T, O]
     first: any
-    key: RivetKey
-    heard: [RivetHeard[T]] = []
+    key: RivetSectorKey
+    heard: [RivetSectorHeard[T]] = []
 
-    waiting: [RivetOrder[T]] = []
+    waiting: [RivetSectorOrder[T]] = []
     given: int = 0
     writing: bool = false
     write_at: Moment = Moment.now()
@@ -386,12 +386,12 @@ pub struct Sector[T, O] {
 
     -- A game master's change, whoever runs the sector. The log says who, and why.
     fn set(self, by: string, why: string, edit: fn(T)) -> bool {
-        await self.wait_for(RivetOrder(from: SERVER, n: 0, edit: edit, by: packed(by, "`by`"), why: packed(why, "`why`")))
+        await self.wait_for(RivetSectorOrder(from: SERVER, n: 0, edit: edit, by: packed(by, "`by`"), why: packed(why, "`why`")))
     }
 
     -- Runs these lines with the sector as it is, and again after each change.
     fn changed(self, heard: block(T)) until life {
-        let one: RivetHeard[T] = RivetHeard(lines: heard, life: life)
+        let one: RivetSectorHeard[T] = RivetSectorHeard(lines: heard, life: life)
         self.heard.push(one)
 
         on life.ended {
@@ -423,10 +423,10 @@ pub struct Sector[T, O] {
     }
 
     fn give(self, order: any, turn: int) -> bool {
-        await self.wait_for(RivetOrder(from: SERVER, n: 0, turn: turn, order: order))
+        await self.wait_for(RivetSectorOrder(from: SERVER, n: 0, turn: turn, order: order))
     }
 
-    fn wait_for(self, order: RivetOrder[T]) -> bool {
+    fn wait_for(self, order: RivetSectorOrder[T]) -> bool {
         self.given += 1
         order.n = self.given
         self.waiting.push(order)
@@ -495,7 +495,7 @@ pub struct Sector[T, O] {
         let leaving = self.leaving
         let turn = self.turn?.n ?? 0
         let takes = turn == 0 and leaving == 0 and self.ready != nil and not self.front.closing
-        var write: RivetWrite? = nil
+        var write: RivetSectorWrite? = nil
 
         -- Roblox runs this again when another server wrote first, so it starts over each time.
         let message = await self.front.update(self.name, |old| {
@@ -522,7 +522,7 @@ pub struct Sector[T, O] {
 
         for order in batch {
             if order.from == SERVER {
-                let taken = done.key.taken[SERVER] ?? RivetTaken(at: Moment.now())
+                let taken = done.key.taken[SERVER] ?? RivetSectorTaken(at: Moment.now())
                 order.answer = taken.n >= order.n and not taken.refused.contains(order.n)
             }
         }
@@ -589,10 +589,10 @@ pub struct Sector[T, O] {
     }
 
     -- What a write makes of the key. It changes nothing else, since it may run again.
-    fn worked(self, old: any, batch: [RivetOrder[T]], arrived: [string: int], turn: int, leaving: int, takes: bool) -> RivetWrite {
+    fn worked(self, old: any, batch: [RivetSectorOrder[T]], arrived: [string: int], turn: int, leaving: int, takes: bool) -> RivetSectorWrite {
         let now = Moment.now()
         let key = self.key_from(old)
-        let done = RivetWrite(key: key)
+        let done = RivetSectorWrite(key: key)
 
         if key.rules > self.front.rules {
             done.outdated = true
@@ -630,7 +630,7 @@ pub struct Sector[T, O] {
         let oldest = batch.find(|order| order.from == SERVER)?.n ?? 0
 
         for order in batch {
-            let taken = key.taken[order.from] ?? RivetTaken(at: now)
+            let taken = key.taken[order.from] ?? RivetSectorTaken(at: now)
 
             if order.n <= taken.n {
                 continue
@@ -645,7 +645,7 @@ pub struct Sector[T, O] {
                     taken.refused.push(order.n)
                 } else if order.back != nil {
                     key.sent = number_after(key.sent, now)
-                    key.out.push(RivetSent(n: key.sent, to: order.by, at: now, order: order.back))
+                    key.out.push(RivetSectorSent(n: key.sent, to: order.by, at: now, order: order.back))
                     done.news = true
                 } else {
                     key.log.push(SectorLine(at: now, by: order.by, text: "sent back an order that was refused here: it is lost"))
@@ -690,9 +690,9 @@ pub struct Sector[T, O] {
 
     -- What an order makes of the sector, or `nil` when the game refuses it. A stop in the game's lines
     -- refuses it too, and is shown as any stop is.
-    fn obeyed(self, key: RivetKey, order: RivetOrder[T], now: Moment) -> any {
+    fn obeyed(self, key: RivetSectorKey, order: RivetSectorOrder[T], now: Moment) -> any {
         var made: any = nil
-        var leaves: [RivetSent] = []
+        var leaves: [RivetSectorSent] = []
         let at: At[O] = At(sector: self.name, now: now, sectors: self.front.names())
 
         spawn {
@@ -704,7 +704,7 @@ pub struct Sector[T, O] {
                 return
             }
 
-            leaves = at.sending.map(|one| RivetSent(n: 0, to: one.to, at: now, order: packed_order(one.order), back: packed_order(one.back)))
+            leaves = at.sending.map(|one| RivetSectorSent(n: 0, to: one.to, at: now, order: packed_order(one.order), back: packed_order(one.back)))
             made = packed(state, self.name)
         }
 
@@ -726,8 +726,8 @@ pub struct Sector[T, O] {
     }
 
     -- The key as it is, or a new one. A field the game has only now starts as it does in a new sector.
-    fn key_from(self, old: any) -> RivetKey {
-        let key: RivetKey = if old == nil { RivetKey(state: self.first, born: HttpService.GenerateGUID(false)) } else { old }
+    fn key_from(self, old: any) -> RivetSectorKey {
+        let key: RivetSectorKey = if old == nil { RivetSectorKey(state: self.first, born: HttpService.GenerateGUID(false)) } else { old }
 
         if let fields = self.first as? [string: any] {
             if let state = key.state as? [string: any] {
@@ -747,7 +747,7 @@ pub struct Sector[T, O] {
     }
 
     -- Knows the key as a write, a read or a message had it. An older one says nothing new.
-    fn take(self, key: RivetKey) {
+    fn take(self, key: RivetSectorKey) {
         let was = self.key
 
         self.read_at = Moment.now() + READS * (0.9 + math.random() / 5)
@@ -828,7 +828,7 @@ pub struct Sector[T, O] {
 
             if sent.n > (to.carried[from] ?? 0) {
                 to.carried[from] = sent.n
-                to.waiting.push(RivetOrder(from: from, n: sent.n, order: sent.order, back: sent.back, by: self.name))
+                to.waiting.push(RivetSectorOrder(from: from, n: sent.n, order: sent.order, back: sent.back, by: self.name))
                 to.wake()
             }
         }
@@ -839,7 +839,7 @@ pub struct Sector[T, O] {
         self.arrived_at = self.arrived_at ?? Moment.now()
     }
 
-    fn start_turn(self, key: RivetKey) {
+    fn start_turn(self, key: RivetSectorKey) {
         -- The write took longer than the turn lasts: nobody runs it yet.
         if Moment.now() >= key.till {
             return
@@ -1050,7 +1050,7 @@ pub struct Front[T, O] {
         }
 
         let first = packed(start, name)
-        let sector = Sector(name: name, now: unpacked(first, frozen: true), front: self, first: first, key: RivetKey(state: first, born: ""))
+        let sector = Sector(name: name, now: unpacked(first, frozen: true), front: self, first: first, key: RivetSectorKey(state: first, born: ""))
         self.live[name] = sector
         self.start()
         sector
