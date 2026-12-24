@@ -4,7 +4,7 @@
     python3 tools/land.py 217
 
 Waits for the checks of its newest commit, merges it (squash), then waits for
-main's own checks on the merge. It stops, and says why, when a check fails or
+main's own checks on the merge, or says that a newer merge's speak for it. It stops, and says why, when a check fails or
 the pull request conflicts with main: merge main in (`git fetch origin main &&
 git merge origin/main`), settle it, push, and run this again. Expected files
 that conflict are written again, not merged by hand:
@@ -22,7 +22,7 @@ import time
 
 PASSED = ("success", "skipped", "neutral")
 # How long to wait for the checks to end.
-WAIT = 20 * 60
+WAIT = 30 * 60
 # The hunt with random programs takes an hour, on whatever main's newest commit is, and says nothing of that commit.
 NO_CHECK = "random"
 
@@ -67,8 +67,8 @@ def wait_for_checks(sha, what):
         left = sorted(r["name"] for r in runs if r["status"] != "completed")
         if failed:
             return failed
-        # The checks appear one after another once the commit is pushed.
-        if runs and not left and time.time() - began > 20:
+        # The checks appear one after another once the commit is pushed, the tests after `needed`.
+        if any(r["name"].startswith("tests") for r in runs) and not left and time.time() - began > 20:
             return []
         if left != said:
             print(f"Waiting for {what}: {', '.join(left) or 'its checks to start'}", flush=True)
@@ -123,7 +123,12 @@ def main():
     failed = wait_for_checks(done["sha"], "main's checks on it")
     if failed:
         sys.exit("Main's checks fail on your merge. Fix forward now:\n" + "\n".join(failed))
-    print("Main's checks pass on it.")
+    tests = [r for r in get(f"repos/{REPO}/commits/{done['sha']}/check-runs?per_page=100")["check_runs"]
+             if r["name"].startswith("tests")]
+    if all(r["conclusion"] == "skipped" for r in tests):
+        print("Merged. A newer merge is on main already, and its checks speak for yours too.")
+    else:
+        print("Main's checks pass on it.")
 
 
 if __name__ == "__main__":
