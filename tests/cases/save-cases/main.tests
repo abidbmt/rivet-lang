@@ -1,0 +1,10 @@
+ok    a case comes back with what it holds
+ok    a case that holds nothing is still the same case after a save
+ok    it is kept by its name, and what it holds by theirs
+ok    a client's copy follows it, and what it holds
+ok    a case saved before it held values loads, when they may be nil
+ok    a case saved with values loads after they went
+ok    a value the case doesn't know is left out, and one that may be nil is nil
+ok    a case the enum doesn't have, or one that lacks a value, loads as the default
+ok    a trade that is undone puts a case back
+9 tests: 9 passed, 0 failed

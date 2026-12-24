@@ -1,6 +1,6 @@
 -- How a unit walks, fights and pushes others aside, a step at a time.
 
-use numbers.{FINE, apart, root, cell_of, facing}
+use numbers.{FINE, apart, cell_of, facing}
 use rules.{Kind, ARROW_SPEED, TOWER_REACH, TOWER_RELOAD, blow, blow_to_building, tower_blow}
 use state.{Match, Unit, Arrow, Building, Mark, Task, Shot, BUCKETS, BUCKET, STILL, WALK, STRIKE, LOADED}
 use paths.{next_stop, toward, slide, building_goal}
@@ -72,40 +72,25 @@ fn after_fight(unit: Unit) {
 -- The nearest enemy within `cells` of a point that a unit of `side` may fight: a unit first, then a building.
 pub fn enemy_near(m: Match, side: int, x: int, z: int, cells: int, units: bool, buildings: bool) -> Mark? {
     let reach = cells * FINE
-    let low_x = math.max((x - reach) // BUCKET, 0)
-    let high_x = math.min((x + reach) // BUCKET, BUCKETS - 1)
-    let low_z = math.max((z - reach) // BUCKET, 0)
-    let high_z = math.min((z + reach) // BUCKET, BUCKETS - 1)
-    var best: Unit? = nil
-    var best_far = reach + 1
 
     if units {
-        for bz in low_z..high_z {
-            for bx in low_x..high_x {
-                for other in m.buckets[bz * BUCKETS + bx + 1] {
-                    if not Unit.has(other) or other.hp <= 0 or m.allied(side, other.side) {
-                        continue
-                    }
+        let found = m.crowd.nearest(Vector3(x, 0, z), reach, |other| {
+            Unit.has(other) and other.hp > 0 and not m.allied(side, other.side)
+        })
 
-                    let far = apart(x, z, other.x, other.z)
-
-                    if far < best_far or (far == best_far and other.id < (best?.id ?? 0)) {
-                        best = other
-                        best_far = far
-                    }
-                }
-            }
+        if let unit = found {
+            return Mark.Troop(id: unit.id)
         }
-    }
-
-    if let found = best {
-        return Mark.Troop(id: found.id)
     }
 
     if not buildings {
         return nil
     }
 
+    let low_x = math.max((x - reach) // BUCKET, 0)
+    let high_x = math.min((x + reach) // BUCKET, BUCKETS - 1)
+    let low_z = math.max((z - reach) // BUCKET, 0)
+    let high_z = math.min((z + reach) // BUCKET, BUCKETS - 1)
     var hall: Building? = nil
     var hall_far = reach + 1
 
@@ -375,62 +360,12 @@ pub fn act(m: Match, unit: Unit) {
     }
 }
 
--- Units standing in each other step apart, each half the way, never into what no unit may stand on.
+-- Units standing in each other step apart, never into what no unit may stand on.
 pub fn spread(m: Match) {
-    for b in m.filled {
-        let bx = (b - 1) % BUCKETS
-        let bz = (b - 1) // BUCKETS
-
-        for unit in m.buckets[b] {
-            if unit.hp <= 0 {
-                continue
-            }
-
-            var push_x = 0
-            var push_z = 0
-
-            for nz in math.max(bz - 1, 0)..math.min(bz + 1, BUCKETS - 1) {
-                for nx in math.max(bx - 1, 0)..math.min(bx + 1, BUCKETS - 1) {
-                    for other in m.buckets[nz * BUCKETS + nx + 1] {
-                        if other.id == unit.id or other.hp <= 0 {
-                            continue
-                        }
-
-                        let room = unit.kind.radius() + other.kind.radius()
-                        let dx = unit.x - other.x
-                        let dz = unit.z - other.z
-
-                        if math.abs(dx) >= room or math.abs(dz) >= room {
-                            continue
-                        }
-
-                        let far = root(dx * dx + dz * dz)
-
-                        if far >= room {
-                            continue
-                        }
-
-                        let over = (room - far) // 2 + 1
-
-                        if far == 0 {
-                            push_x += if unit.id < other.id { -over } else { over }
-                        } else {
-                            push_x += dx * over // far
-                            push_z += dz * over // far
-                        }
-                    }
-                }
-            }
-
-            if push_x == 0 and push_z == 0 {
-                continue
-            }
-
-            -- A unit at work is pushed less, so it holds its place at a tree.
-            let most = if unit.act == STILL or unit.act == WALK { 24 } else { 8 }
-            let (sx, sz) = slide(m, unit.x, unit.z, unit.x + math.clamp(push_x, -most, most), unit.z + math.clamp(push_z, -most, most))
-            unit.x = sx
-            unit.z = sz
+    m.crowd.push_apart(m.ways, |unit, at| {
+        if unit.hp > 0 {
+            unit.x = math.round(at.X)
+            unit.z = math.round(at.Z)
         }
-    }
+    })
 }

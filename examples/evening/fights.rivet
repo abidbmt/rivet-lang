@@ -1,0 +1,98 @@
+use bodies.{look_where}
+use arena.{arena}
+use evening.{evening, plan}
+use fast.{begin, step}
+use field.{SEEN}
+use north.{add_band, at_peace}
+use numbers.{METRE, numbers}
+use orders.{send}
+use people.{Evening, Trooper}
+use soldier.{Side}
+use valley.{Place}
+
+-- A small fight with bodies and bullets, and an evening with dice.
+
+fn metres(x: number, z: number) -> Vector3 {
+    Vector3(x, 0, z) * METRE
+}
+
+-- Nobody but these: so many squads of ours before the ford, and a group of theirs in it.
+fn attack(evening: Evening, squads: int, theirs: int, puts: fn(Trooper, Vector3)) {
+    at_peace(evening, plan)
+    numbers.evening.gathers = 600
+    let officer = evening.officer()!
+
+    for number in 1..squads {
+        for (i, man) in evening.of_squad(number).enumerate() {
+            puts(man, metres(-560 - i * 2, -30 + number * 12))
+        }
+
+        let goal = Place.Ford.at() + metres(-10, number * 12 - 30)
+        let _ = send(evening, officer, number, .Hold, [metres(-500, -36 + number * 8), goal], 900)
+    }
+
+    let _ = add_band(evening, .Ford, Place.Ford.at(), theirs)
+}
+
+struct Count {
+    dead: int
+    down: int
+    hurt: int
+    up: int
+}
+
+fn count(evening: Evening, side: Side) -> Count {
+    let of = |word: string| evening.men.filter(|man| man.side == side and man.squad != 0 and man.word == word).len()
+    Count(dead: evening.graves.filter(|grave| grave.side == side).len(), down: of("dying"), hurt: of("wounded"), up: of("fit") + of("wounded"))
+}
+
+test("thirty-six go at twelve in the ford, from cover to cover") {
+    attack(evening, 4, 12, |man, at| {
+        arena.at.thing(man.id)!.near.at = at
+        man.at = at
+    })
+
+    look_where(evening)
+    await task.wait(60)
+    let (ours, theirs) = (count(evening, .South), count(evening, .North))
+
+    -- Luck says who is hit, so only what no luck explains: both sides fire, nobody is mown down, and some get near.
+    let near = evening.men.filter(|man| man.side == .South and man.up() and (man.at - Place.Ford.at()).Magnitude < 150 * METRE)
+    expect(evening.fired[1] > 50 and evening.fired[2] > 5)
+    expect(ours.dead + ours.down < 20 and theirs.dead < 12)
+    expect(near.len() > 0)
+}
+
+test("their men are there before anybody can see them, places change hands, and they come again") {
+    numbers.war.again_least = 2
+    numbers.war.again_most = 3
+    let fast = begin(3)
+    let evening = fast.evening
+    let known: [int: bool] = [:]
+    var nearest = math.huge
+    var most = 0
+
+    for second in 1..15 * 60 {
+        step(fast)
+
+        for man in evening.men {
+            if man.side == .North and known[man.id] == nil {
+                known[man.id] = true
+
+                if second > 60 {
+                    for other in evening.men {
+                        if other.side == .South {
+                            nearest = math.min(nearest, (other.at - man.at).Magnitude)
+                        }
+                    }
+                }
+            }
+        }
+
+        most = math.max(most, evening.owned.filter(|owned| owned.side == .South).len())
+    }
+
+    expect(nearest > SEEN * METRE)
+    expect(most >= 2)
+    expect(fast.plan.returns > 0)
+}
