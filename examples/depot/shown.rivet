@@ -3,9 +3,10 @@ use map.{make_field, base_of}
 use march.{STEP}
 use sides.{Side}
 use squads.{Kind, spot, right_of, in_line}
-use wire.{Word, Fresh}
+use wire.{Word, Fresh, Plight}
 use view.{eye}
-use look.{side_color, body_of, barrel, drawn, PICKED, SHOT}
+use look.{side_color, picked_color, body_of, barrel}
+use shots.{draw_shot}
 
 -- What a player sees of the squads. The server says where a squad is, what shape it has and who of it still stands;
 -- its men are this client's own work: each walks to his spot at a man's pace, round the rocks, lies down when
@@ -13,7 +14,7 @@ use look.{side_color, body_of, barrel, drawn, PICKED, SHOT}
 
 let SLIDES = 6              -- how fast a squad slides over to where it should be: the larger the faster
 let TURNS = 9               -- and a man turns
-let HURRY = 1.35            -- of his squad's pace: how fast a man walks who isn't on his spot yet
+let HURRY = 1.2             -- of his squad's pace: how fast a man walks who isn't on his spot yet
 let STRIDE = 0.5            -- how far through a step of the legs each stud takes him
 let LEADS = 0.4             -- seconds that a squad follows a click before the server has spoken
 let TRAIL = 4               -- studs between two points of the way a squad came
@@ -49,6 +50,7 @@ pub struct Shown {
     pinned: int
     whole: int
     shells: int
+    plight: Plight
     men: [Man] = []
     trail: [Vector3] = []   -- the way it came, the newest first
 
@@ -152,7 +154,7 @@ client fn add_man(squad: Shown, number: int, at: Vector3) {
     let part = body_of(squad.kind, squad.side, bodies)
 
     if picked.has(squad.id) {
-        part.Color = PICKED
+        part.Color = picked_color(squad.side)
     }
 
     squad.men.push(Man(
@@ -189,6 +191,7 @@ pub client remote fn see_fresh(tick: int, fresh: [Fresh]) {
             pinned: word.pinned,
             whole: word.whole,
             shells: word.shells,
+            plight: word.plight,
         )
 
         shown[word.id] = squad
@@ -224,6 +227,7 @@ pub client remote fn see_words(tick: int, words: [Word]) {
         squad.pinned = word.pinned
         squad.whole = word.whole
         squad.shells = word.shells
+        squad.plight = word.plight
         squad.off = drawn - squad.should_be(now)
 
         for man in squad.men.copy() {
@@ -272,27 +276,6 @@ pub client remote fn see_gone(ids: [int]) {
     }
 }
 
--- Shots are drawn with the same few parts again and again.
-let TRACERS = 120
-client let tracers: [Part] = []
-client let tracer_until: [number] = []
-client var next_tracer = 1
-
-client fn draw_shot(from: Vector3, to: Vector3) {
-    if tracers.len() < TRACERS {
-        tracers.push(drawn("Shot", Vector3(0.25, 0.25, 18), SHOT, bodies, material: .Neon))
-        tracer_until.push(0)
-    }
-
-    let i = next_tracer
-    next_tracer = i % TRACERS + 1
-    let way = to - from
-    let part = tracers[i]
-    part.Size = Vector3(0.25, 0.25, math.min(way.Magnitude, 18))
-    part.CFrame = CFrame.lookAt(from + way * (0.15 + math.random() * 0.7), to)
-    tracer_until[i] = os.clock() + 0.06
-}
-
 -- Shots that a man of each kind is seen to fire in a second.
 fn shots(kind: Kind) -> number {
     match kind {
@@ -335,7 +318,7 @@ pub client fn lead(ids: [int], goals: [int: Vector3]) {
             continue
         }
 
-        squad.lead = (ground.ways_for(squad.kind).heading(at, goal) ?? continue) * squad.kind.kit().pace
+        squad.lead = (ground.ways_for(squad.kind).heading(at, goal) ?? continue) * squad.kind.kit().in_column()
         squad.lead_from = at
         squad.lead_step = now
         squad.off = Vector3(0, 0, 0)
@@ -361,7 +344,7 @@ pub client fn paint(id: int, is_picked: bool) {
 
     if let squad = shown[id] {
         for man in squad.men {
-            man.part.Color = if is_picked { PICKED } else { side_color(squad.side) }
+            man.part.Color = if is_picked { picked_color(squad.side) } else { side_color(squad.side) }
         }
     }
 }
@@ -398,7 +381,7 @@ client fn step_man(squad: Shown, man: Man, spot: Vector3, dt: number) {
     let left = spot - man.at
     let far = left.Magnitude
     let wheels = squad.kind.on_wheels()
-    let pace = squad.kind.kit().pace * HURRY * (1 + math.max(far - 25, 0) / 40)
+    let pace = squad.kind.kit().in_column() * HURRY * (1 + math.max(far - 25, 0) / 40)
     let step = if wheels { far } else { math.min(pace * dt, far) }
     let walks = step > pace * dt * 0.3 and far > 0.3
 
@@ -491,15 +474,6 @@ client {
 
         if parts.len() > 0 {
             workspace.BulkMoveTo(parts, frames, .FireCFrameChanged)
-        }
-
-        let clock = os.clock()
-
-        for (i, ends) in tracer_until.enumerate() {
-            if ends != 0 and clock > ends {
-                tracers[i].CFrame = CFrame(0, -200, 0)
-                tracer_until[i] = 0
-            }
         }
 
         note_here("draw", start)

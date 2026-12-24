@@ -1,0 +1,127 @@
+use places.{Place}
+use map.{base_of}
+use squads.{Kind}
+use shown.{shown, my_side, step_now, Shown}
+use wire.{Plight}
+use view.{eye}
+
+-- What happens where the player isn't looking: a squad under fire, in the flank or on the run calls, and a key looks
+-- there. A side has 32 squads on a kilometre of ground, and nobody can watch them all.
+
+let QUIET = 14              -- seconds until the same stretch of ground calls again,
+let AROUND = 170            -- studs across it
+let GAP = 3                 -- seconds between two calls
+let STAYS = 7               -- and how long one is up
+
+pub client input struct Call {
+    @keys(.Space, .DPadUp, touch: "Look")
+    look: bool
+}
+
+pub struct Shout {
+    text: string
+    at: Vector3
+    since: number
+}
+
+pub client var last: Shout? = nil
+client var shouts: [Shout] = []
+
+-- How each of ours fared when last looked at.
+client let fared: [int: Plight] = [:]
+client let hot: Set[int] = Set([])
+
+fn name_of(kind: Kind) -> string {
+    match kind {
+        Rifles => "Rifles"
+        Gunners => "Machine gunners"
+        Car => "A car"
+        Gun => "A field gun"
+    }
+}
+
+pub client fn where_is(at: Vector3) -> string {
+    var best = "at our base"
+    var best_far = (at - base_of(my_side)).Magnitude
+    let theirs = (at - base_of(my_side.other())).Magnitude
+
+    if theirs < best_far {
+        best = "at their base"
+        best_far = theirs
+    }
+
+    for place in Place.cases {
+        let far = (at - place.at()).Magnitude
+
+        if far < best_far {
+            best = "by the {place.name()}"
+            best_far = far
+        }
+    }
+
+    best
+}
+
+client fn is_in_view(at: Vector3) -> bool {
+    (at - eye.focus).Magnitude < eye.height * 0.8
+}
+
+pub client fn shout(text: string, at: Vector3) {
+    let now = os.clock()
+    shouts = shouts.filter(|one| now - one.since < QUIET)
+
+    let was_heard = shouts.any(|one| (one.at - at).Magnitude < AROUND or now - one.since < GAP)
+
+    if was_heard or is_in_view(at) {
+        return
+    }
+
+    let one = Shout(text: "{text} {where_is(at)}", at: at, since: now)
+    shouts.push(one)
+    last = one
+}
+
+client fn listen(squad: Shown, at: Vector3) {
+    let name = name_of(squad.kind)
+    let was = fared[squad.id] ?? .None
+    fared[squad.id] = squad.plight
+
+    if squad.plight != was {
+        if squad.plight == .Flanked {
+            shout("{name} flanked", at)
+        } else if squad.plight == .Runs {
+            shout("{name} broke, and run home", at)
+        }
+    }
+
+    if squad.pinned == 0 {
+        hot.remove(squad.id)
+    } else if not hot.has(squad.id) {
+        hot.add(squad.id)
+        shout("{name} under fire", at)
+    }
+}
+
+client {
+    every(0.25) {
+        let now = step_now()
+
+        for (_, squad) in shown {
+            if squad.side == my_side {
+                listen(squad, squad.drawn_at(now))
+            }
+        }
+
+        if let one = last {
+            if os.clock() - one.since > STAYS {
+                last = nil
+            }
+        }
+    }
+
+    on Call.look.Pressed {
+        if let one = last {
+            eye.focus = one.at
+        }
+    }
+}

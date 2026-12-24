@@ -3,8 +3,17 @@ use places.{Place}
 
 -- What a client is told of the war as a whole: who holds which place, what comes to its side, and what happened.
 
+-- How far a side is with taking a place, of 100.
+pub struct Taking {
+    by: Side
+    share: int
+}
+
 pub struct Standing {
     owners: [Place: Side]
+    taken: [Place: Taking]
+    falling: [Side: Taking]     -- the bases
+    fallen: [Side: int]         -- men
     comes: int                  -- men in a minute
     others: int                 -- to the other side in a minute
 }
@@ -36,11 +45,12 @@ pub enum News {
     }
 }
 
-pub client var standing = Standing(owners: [:], comes: 0, others: 0)
+pub client var standing = Standing(owners: [:], taken: [:], falling: [:], fallen: [:], comes: 0, others: 0)
 pub client var last_news: News? = nil
 client var told_at = 0.0
 
-let STAYS = 6               -- seconds that a line of news is up
+let STAYS = 6               -- seconds that a line of news is up,
+let END_STAYS = 10          -- and who won, until the next war begins
 
 pub client remote fn see_standing(now: Standing) {
     standing = now
@@ -57,7 +67,9 @@ pub client fn owner_of(place: Place) -> Side? {
 
 client {
     every(0.5) {
-        if os.clock() - told_at > STAYS {
+        let stays = if last_news is .Won or last_news is .Lost { END_STAYS } else { STAYS }
+
+        if os.clock() - told_at > stays {
             last_news = nil
         }
     }

@@ -6,6 +6,7 @@ use factory.{Item, Machine}
 
 pub let PICKED = Color3.fromRGB(250, 236, 130)
 pub let SHOT = Color3.fromRGB(255, 214, 120)
+pub let DUST = Color3.fromRGB(186, 172, 146)
 pub let GRASS = Color3.fromRGB(112, 118, 104)
 pub let BEYOND = Color3.fromRGB(38, 42, 44)
 pub let ROCK = Color3.fromRGB(150, 148, 142)
@@ -21,6 +22,11 @@ pub let AIM = Color3.fromRGB(240, 150, 60)
 
 pub fn side_color(side: Side) -> Color3 {
     if side == .West { Color3.fromRGB(84, 122, 168) } else { Color3.fromRGB(168, 88, 76) }
+}
+
+-- Picked men are bright, and still theirs to see.
+pub fn picked_color(side: Side) -> Color3 {
+    side_color(side).Lerp(Color3(1, 1, 1), 0.6)
 }
 
 -- Long from back to front along x, the way a unit faces.
