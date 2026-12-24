@@ -1,4 +1,5 @@
 use crowd.{STEP}
+use ground.{dot}
 
 use units.{Unit, Kind}
 use map.{FIELD, base_of}
@@ -10,6 +11,7 @@ use orders.{give}
 -- think. So a crowd that marches costs little, and one that jostles costs more.
 
 let SLACK = 0.5             -- studs that a unit may be from where the clients think
+let ALIKE = 0.7             -- how much its way may be like the one they were told, from 1 for the same: 45 degrees
 let SPOTS = 8               -- places to a stud
 let FARTHEST = 4095         -- the last place of the map
 let TURNS = 64              -- ways to walk
@@ -80,8 +82,14 @@ pub fn compare(tick: int) -> [Astray] {
 
         let off = (unit.at - thought(unit, tick)).Magnitude
 
-        if off > SLACK or unit.told < 0 or walks and not unit.going {
-            let move = move_of(unit, unit.at, if unit.going { unit.speed } else { Vector3(0, 0, 0) })
+        -- Or who faces elsewhere than one would think.
+        let turned = walks and dot(unit.told_speed.Unit, unit.way) < ALIKE
+
+        if off > SLACK or unit.told < 0 or walks and not unit.going or turned {
+            -- What others push it by is over in a step: clients are told how it gets on along its own way,
+            -- so it faces there too.
+            let pace = if unit.going { math.max(dot(unit.speed, unit.way), 1) } else { 0 }
+            let move = move_of(unit, unit.at, unit.way * pace)
             unit.told_at = move.at()
             unit.told_speed = move.speed()
             unit.told = tick
@@ -113,6 +121,11 @@ test("a client that only moves units on is never far from the truth") {
 
         for unit in men {
             expect((thought(unit, step) - unit.at).Magnitude < SLACK + 0.2)
+
+            -- And each is drawn facing where he goes, not where the others push him.
+            if unit.going and unit.told_speed.Magnitude > 0 {
+                expect(dot(unit.told_speed.Unit, unit.way) > ALIKE - 0.1)
+            }
         }
     }
 

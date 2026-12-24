@@ -263,6 +263,49 @@ test("who is near is who looking at everybody finds") {
     }
 }
 
+test("every two who may touch are found once, however few of them move") {
+    let dice = Random.new(9)
+
+    for ground in 1..GROUNDS {
+        let crowd: Crowd[int] = Crowd(cell: dice.NextNumber(4, 12))
+        let moving = [0.02, 0.2, 0.6, 1][ground % 4 + 1]
+        let sizes: [number] = []
+        let all: [Vector3] = []
+        let moves: [bool] = []
+
+        for i in 1..150 {
+            let at = Vector3(dice.NextNumber(-30, 30), 0, dice.NextNumber(-30, 30))
+            let size = if dice.NextNumber() < 0.1 { dice.NextNumber(3, 8) } else { dice.NextNumber(0.5, 2) }
+            all.push(at)
+            sizes.push(size)
+            moves.push(dice.NextNumber() < moving)
+            crowd.put(i, at, radius: size, was: if moves[i] { at + Vector3(1, 0, 0) } else { at })
+        }
+
+        crowd.meet()
+        let found: Set[string] = Set([])
+
+        for (n, i) in crowd.ones.enumerate() {
+            let pair = "{math.min(i, crowd.others[n])} {math.max(i, crowd.others[n])}"
+            expect(not found.has(pair))
+            found.add(pair)
+        }
+
+        var touch = 0
+
+        for (i, at) in all.enumerate() {
+            for other in i + 1..all.len() {
+                if (moves[i] or moves[other]) and (at - all[other]).Magnitude < sizes[i] + sizes[other] + 0.5 {
+                    touch += 1
+                    expect(found.has("{i} {other}"))
+                }
+            }
+        }
+
+        expect(touch == found.len())
+    }
+}
+
 test("whoever stands too close is pushed apart, big and small alike, and whoever stands still by nobody") {
     let dice = Random.new(7)
     let ways = Ways.of(64, 64, CELL, |_, _| true)
