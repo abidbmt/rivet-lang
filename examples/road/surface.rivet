@@ -1,0 +1,149 @@
+use ground.{Cover, SIDE, Valley}
+
+-- The ground as one surface of triangles that share their corners, from the numbers the wheels use: a stretch at a time,
+-- from the wall in the north to the one in the south. Along the road the corners lie in rows across it, close where the
+-- ruts are. The fields have the corners the valley is worked out from.
+
+-- The fields' corners lie so many metres apart, as the valley's do.
+let CELL = 5
+
+-- Where the road's corners lie, from its middle, on each side.
+let ACROSS = [-9, -7, -5.2, -3.6, -2.8, -1.9, -1.45, -1.22, -0.98, -0.74, -0.5, 0, 0.5, 0.74, 0.98, 1.22, 1.45, 1.9, 2.8, 3.6, 5.2, 7, 9]
+
+-- No corner of a field lies closer to the road's last ones than this.
+let APART = 1
+
+pub value struct Look {
+    cover: Cover
+
+    -- A little darker or lighter than its neighbors, from -4 to 4, so that the speed can be seen.
+    odd: int
+}
+
+pub struct Face {
+    a: int
+    b: int
+    c: int
+    look: Look
+}
+
+pub struct Surface {
+    points: [Vector3] = []
+    ups: [Vector3] = []
+    faces: [Face] = []
+
+    -- A corner on the ground. How the ground leans there is looked up so far to each side.
+    fn corner(self, land: Valley, x: number, z: number, reach: number) -> int {
+        let along = land.earth(x + 0.5, z) - land.earth(x - 0.5, z)
+        let over = (land.earth(x, z + reach) - land.earth(x, z - reach)) / (reach * 2)
+        self.points.push(Vector3(x, land.earth(x, z), z))
+        self.ups.push(Vector3(-along, 1, -over).Unit)
+        self.points.len()
+    }
+
+    -- Seen from above, whichever way round the corners are given.
+    fn face(self, a: int, b: int, c: int, look: Look) {
+        let up = (self.points[b] - self.points[a]).Cross(self.points[c] - self.points[a]).Y
+        let (b, c) = if up > 0 { (b, c) } else { (c, b) }
+        self.faces.push(Face(a: a, b: b, c: c, look: look))
+    }
+
+    fn three(self, land: Valley, a: int, b: int, c: int) {
+        let look = looks(land, (self.points[a] + self.points[b] + self.points[c]) / 3)
+        self.face(a, b, c, look)
+    }
+
+    fn four(self, land: Valley, a: int, b: int, c: int, d: int) {
+        let look = looks(land, (self.points[a] + self.points[c]) / 2)
+        self.face(a, b, c, look)
+        self.face(a, c, d, look)
+    }
+}
+
+fn looks(land: Valley, at: Vector3) -> Look {
+    Look(cover: land.cover(at.X, at.Z), odd: math.round(math.clamp(math.noise(at.X * 0.31, at.Z * 0.29) * 5, -4, 4)))
+}
+
+-- What lies between two places from west to east, both a multiple of `CELL` from the valley's end.
+pub fn surface(land: Valley, from: int, to: int) -> Surface {
+    let made = Surface()
+    var before = across(made, land, from)
+
+    -- For each side of the road, from the wall to it.
+    var fields = [-1, 1].map(|side| field(made, land, from, side))
+
+    for step in 1.. (to - from) // CELL {
+        let x = from + step * CELL
+        let edges: [[int]] = [[before[1]], [before[ACROSS.len()]]]
+
+        for k in 1..CELL {
+            let now = across(made, land, x - CELL + k)
+
+            for i in 1..ACROSS.len() - 1 {
+                made.four(land, before[i], before[i + 1], now[i + 1], now[i])
+            }
+
+            edges[1].push(now[1])
+            edges[2].push(now[ACROSS.len()])
+            before = now
+        }
+
+        let next = [-1, 1].map(|side| field(made, land, x, side))
+
+        for (i, edge) in edges.enumerate() {
+            sew(made, land, fields[i], next[i], edge)
+        }
+
+        fields = next
+    }
+
+    made
+}
+
+-- A row of corners across the road, one each metre, as the valley's own numbers for it.
+fn across(made: Surface, land: Valley, x: number) -> [int] {
+    let middle = land.on_road(x).Z
+    let slant = land.slant_at(x)
+    ACROSS.map(|off| made.corner(land, x, middle + off / slant, if math.abs(off) < 2 { 0.12 } else { 0.5 }))
+}
+
+-- A row of a field's corners, from the wall to the road.
+fn field(made: Surface, land: Valley, x: number, side: int) -> [int] {
+    let edge = land.on_road(x).Z + side * ACROSS[ACROSS.len()] / land.slant_at(x)
+    let row: [int] = []
+    var z: number = side * SIDE
+
+    while (z - edge) * side > APART {
+        row.push(made.corner(land, x, z, 2.5))
+        z -= side * CELL
+    }
+
+    row
+}
+
+-- Fills what lies between two rows of a field and the road's edge.
+fn sew(made: Surface, land: Valley, west: [int], east: [int], edge: [int]) {
+    let both = math.min(west.len(), east.len())
+
+    for i in 1..both - 1 {
+        made.four(land, west[i], west[i + 1], east[i + 1], east[i])
+    }
+
+    -- One row reaches closer to the road than the other.
+    for i in both..west.len() - 1 {
+        made.three(land, west[i], west[i + 1], east[both])
+    }
+
+    for i in both..east.len() - 1 {
+        made.three(land, east[i], east[i + 1], west[both])
+    }
+
+    let (a, b) = (west[west.len()], east[east.len()])
+    let half = (edge.len() + 1) // 2
+
+    for i in 1..edge.len() - 1 {
+        made.three(land, edge[i], edge[i + 1], if i < half { a } else { b })
+    }
+
+    made.three(land, a, b, edge[half])
+}
