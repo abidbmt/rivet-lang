@@ -39,7 +39,7 @@ type Now = Step[Near, Nothing, Nothing, Hands, Sound]
 ```
 
 - `Near` is what every player near is told. The server sends what changed in it, so there is no remote per change.
-- `Since` counts how long something has gone on. `since.start()` starts it, `since.age()` is the seconds since.
+- `Since` counts how long something has gone on. `since.start()` starts it, `since.age()` is the seconds since. It counts wherever `Near` holds it, on every side.
 - `Press` is a key pressed once.
 - The two `Nothing`s are for what only the runner's own player knows, and what only the server knows. This dash has neither.
 
@@ -304,7 +304,7 @@ client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
 main.rivet:32:9: error[again]: `step` can go back and run this again, and `dashes` doesn't go back with it
   32 |         dashes += 1
      |         ^^^^^^^^^^^
-    help: keep it in `runner`, which does
+    help: keep it in `runner`, which does; what only the server does goes under `if at.server`
 ```
 
 It refuses the rest of what would come out different the second time, and says what to write:
@@ -316,7 +316,7 @@ It refuses the rest of what would come out different the second time, and says w
 | `runner.player?.Character` | `at.place(runner)`, or a value the server put in `kept` or `near` |
 | a sound, a remote, a new Part | `at.tell(...)`, and make it where the screen hears it |
 | `for (id, foe) in near.foes`, when it matters who comes first | its keys in a list, sorted: a map has another order on each side |
-| what only the server does: damage, a coin | the same line, under `if at.server` |
+| what only the server does: damage, a coin, a shot in its list | the same line, under `if at.server`: no client is sent it, so it may name what the server alone has |
 
 The compiler can't look into a function value the step gets from elsewhere, such as one kept in a struct, nor into a Luau package. So in Studio and in `rivet test` each step on a player's machine also runs twice from the same start, and stops when the two come out different:
 

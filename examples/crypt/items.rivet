@@ -1,6 +1,5 @@
 use rivet.causes.{Answers, Cause, Causes, Change}
 use kinds.{KINDS, Kind}
-use rivet.melee.{Paces}
 use rivet.moves.{Move}
 
 -- What can be carried out of the crypt. A new item is one entry of `ITEMS`: where it is worn, and which numbers it
@@ -61,7 +60,9 @@ fn dress(kind: Kind, worn: [int]) -> Kind {
     kit.gains = of(.Gains, kit.gains)
     kit.parry = of(.Parry, kit.parry)
     kit.blade = of(.Reach, kit.reach()) - kit.arm
-    made.paces = Paces(walk: of(.Pace, kind.paces.walk), run: of(.Pace, kind.paces.run))
+    made.paces = kind.paces.copy()
+    made.paces.walk = of(.Pace, kind.paces.walk)
+    made.paces.run = of(.Pace, kind.paces.run)
 
     let changed = |move: Move| {
         let made = move.copy()

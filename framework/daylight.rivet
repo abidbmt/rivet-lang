@@ -1,12 +1,24 @@
 -- How a sky looks on a player's screen: the light of the hour, fog, clouds, rain that stops at a roof, and ground that
 -- gets wet; and `flash_far`, the flash of a gun that fog or dark hides. How to use it: docs/guides/sky.md.
 --
+--     use rivet.daylight.{show_sky}
+--     use rivet.sky.{RAIN, sky}
+--
+--     sky.go(hour: 18.5, pace: 4)
+--     sky.turn(RAIN, over: 60)
+--
+--     client {
+--         show_sky(soaks: [workspace])
+--     }
+--
+-- Change first: None here: hour and weather are `rivet.sky`'s. `soaks` is what gets wet, `ignores` what rain falls
+-- through.
+--
 -- It draws what `rivet.sky` says, and fades to nothing where that says one sees no farther, on a strong machine and on a
 -- weak one. The light the place was made with is what it looks like at noon under a clear sky.
 
+use rivet.metre.{METRE}
 use rivet.sky.{SkyAir, SkyFlare, sky}
-
-let METRE = 1 / 0.28        -- studs
 
 let TURNS = 0.1             -- seconds between two changes of the light
 let WETS = 80               -- parts made wetter or drier in a frame
@@ -546,7 +558,7 @@ pub client fn show_sky(soaks: [Instance] = [], ignores: [Instance] = []) until l
                 break
             }
 
-            if math.abs(one.wet - air.wet) > 0.03 or air.wet == 0 and one.wet > 0 {
+            if math.abs(one.wet - air.wet) > 0.03 or (air.wet == 0 and one.wet > 0) {
                 soak(one, if outdoors(one.part, except) { air.wet } else { 0 })
                 one.wet = air.wet
             }

@@ -1,6 +1,21 @@
 -- What a player hears: a sound from where it is, as late as sound comes, for two ears on a head, duller behind a
 -- wall and ringing in a room. When more sounds come at once than anyone can tell apart, those that matter play.
 -- How to use it: docs/guides/sounds.md.
+--
+--     use rivet.sound.{Recording, play}
+--
+--     asset struct Recorded {
+--         @id(9120811299)
+--         lid: Sound
+--     }
+--
+--     client let LID = Recording(file: Recorded.lid, loud: 0.8, carries: 40)
+--
+--     client {
+--         play(LID, Vector3(0, 5, 0))
+--     }
+--
+-- Change first: `loud`, `near` and `carries`, in metres, and `says`, which decides what plays when there is too much.
 
 let STUDS = 1 / 0.28        -- in a metre
 let GOES = 340.3            -- metres a second, in air
@@ -28,6 +43,9 @@ let DRY = 0.15              -- of itself, for the ring of the room meanwhile, an
 let DRY_FOR = 0.6           -- what comes to it straight, and a ring comes from everywhere
 let LIFT = 1.8              -- and that much more than itself such a shot is, when all the other places are taken
 let COMES_BACK = 0.3        -- seconds until what gave way to a loud sound is back by two thirds
+let MOUTH = 4               -- metres within which words are as loud as they get
+let SHOUT = 120             -- and at which they are gone
+let WORDS = 8               -- decibels by which all else gives way to words
 
 -- How much a sound says. When not all can play, those that say more do.
 pub enum Says {
@@ -76,6 +94,9 @@ pub struct Recording {
     -- What plays instead between walls under the sky, and in a room. A shot rings another way in each.
     between_walls: Recording? = nil
     in_room: Recording? = nil
+
+    -- It is in what the player is shut in, as the engine of their own tank is, so `shut_in` leaves it as it is.
+    aboard: bool = false
 }
 
 -- A gun: what is heard beside it, at some 50 metres and at some 300, what rings after it, and the crack of its
@@ -279,6 +300,9 @@ client fn head_of(listener: AudioListener) -> AudioChannelMixer {
 -- The world round the player
 ------------------------------------------------------------------------
 
+-- How many walls are round the player's own head.
+client var shut = 0.0
+
 -- What stands between: 1 for a wall of stone, 0.6 for one of wood. What moves, what is smaller than a person and a hedge
 -- let sound through or round.
 client fn walls_between(from: Vector3, to: Vector3) -> number {
@@ -349,7 +373,7 @@ client fn under_roof(at: Vector3) -> bool {
 
 -- How closed the room round a point is, from 0 under the sky to 1, and how many metres to its walls.
 client fn room_round(at: Vector3) -> (number, number) {
-    if under_roof(at) { walls_round(at) } else { (0, 14) }
+    if shut >= 1 { (0.55, 1) } else if under_roof(at) { walls_round(at) } else { (0, 14) }
 }
 
 -- The recording as it sounds from there.
@@ -424,6 +448,9 @@ client var hushed_until = -math.huge
 client var gives_way = 0.0
 client var gave_way_at = -math.huge
 
+-- Until when somebody speaks, to whom all else gives way.
+client var speaks_until = -math.huge
+
 client var dry_until = -math.huge
 
 -- Of how far sounds carry in still, dry air.
@@ -471,6 +498,12 @@ pub client fn sounds_carry(share: number) {
     carried = math.clamp(share, 0, 1)
 }
 
+-- How many walls are round the player's own head from now on: 0 under the sky, 2 in a tank with its hatches shut. All that
+-- isn't `aboard` with them gets as dull and quiet as behind so many walls.
+pub client fn shut_in(walls: number) {
+    shut = math.max(walls, 0)
+}
+
 -- Loads recordings before they are needed. One that isn't loaded is late the first time.
 pub client fn load_sounds(recordings: [Recording]) {
     for recording in recordings {
@@ -488,6 +521,10 @@ pub client fn hear_from(place: fn() -> CFrame?) {
 
 client fn ear_place() -> Vector3 {
     ear_at.WorldPosition
+}
+
+client fn shut_from(recording: Recording) -> number {
+    if recording.aboard { 0 } else { shut }
 }
 
 client fn hear(recording: Recording, at: Vector3?, late: number, loud: number, says: Says, by: int, place: (fn() -> Vector3?)?, cuts: bool, speed: number) {
@@ -510,7 +547,7 @@ client fn hear(recording: Recording, at: Vector3?, late: number, loud: number, s
             return
         }
 
-        walls = walls_between(ear_place(), from)
+        walls = walls_between(ear_place(), from) + shut_from(recording)
         share *= 10 ^ (-WALL_TAKES * walls / 20)
     }
 
@@ -592,6 +629,41 @@ pub client fn keep(recording: Recording, place: (fn() -> Vector3?)? = nil, loud:
     voice.player.Play(nil)
     going.push(RivetSteady(kept: kept, voice: voice))
     kept
+}
+
+-- Says words aloud in one of Roblox's own voices, from where `place` says a mouth is, or in the player's own head. All else
+-- gives way until they are said. The voices' numbers: https://create.roblox.com/docs/audio/objects#list-of-artificial-voices.
+-- Roblox makes them on its servers, for each player some six a minute, so what matters is on the screen as well.
+pub client fn say_aloud(words: string, voice: int = 1, place: (fn() -> Vector3?)? = nil, loud: number = 1, speed: number = 1) {
+    let mouth = Attachment(Name: "RivetMouth", Parent: workspace.Terrain)
+    let speech = AudioTextToSpeech(Text: words, VoiceId: "{voice}", Speed: speed, Volume: loud, Parent: mouth)
+
+    if place == nil {
+        wire(speech, own)
+    } else {
+        let emitter = AudioEmitter(AcousticSimulationEnabled: false, AudioInteractionGroup: "Rivet", Parent: mouth)
+        emitter.SetDistanceAttenuation([0: 1, 10000: 1])
+        wire(speech, emitter)
+    }
+
+    spawn {
+        if await speech.LoadAsync() == .Success {
+            speech.Play()
+            let ends = SoundService.GetMixerTime() + speech.TimeLength / speed
+            speaks_until = math.max(speaks_until, ends)
+
+            while SoundService.GetMixerTime() < ends {
+                if let place = place {
+                    mouth.WorldPosition = place() ?? break
+                    speech.Volume = loud * after_metres((mouth.WorldPosition - ear_place()).Magnitude / STUDS, MOUTH, SHOUT)
+                }
+
+                await task.wait()
+            }
+        }
+
+        mouth.Destroy()
+    }
 }
 
 -- Ends what plays of a recording for one `by`: a growl breaks off when its owner is struck.
@@ -721,7 +793,8 @@ client fn make_way(given: HeardSound, due: number) {
 
 -- By how many decibels all else gives way at this moment.
 client fn still_gives(now: number) -> number {
-    gives_way * math.exp(-math.max(now - gave_way_at, 0) / COMES_BACK)
+    let words = WORDS * math.exp(-math.max(now - speaks_until, 0) / COMES_BACK)
+    math.max(gives_way * math.exp(-math.max(now - gave_way_at, 0) / COMES_BACK), words)
 }
 
 -- What is left of a sound beside a louder one. What hushes others gives way to none.
@@ -785,7 +858,7 @@ client fn go_on_kept(it: RivetSteady, now: number) -> bool {
 
     if place == nil {
         voice.player.PlaybackSpeed = recording.speed * kept.speed
-        voice.player.Volume = recording.loud * kept.loud * left_of(recording, now)
+        voice.player.Volume = recording.loud * kept.loud * left_of(recording, now) * 10 ^ (-WALL_TAKES * shut_from(recording) / 20)
         return true
     }
 
@@ -811,10 +884,11 @@ client fn go_on_kept(it: RivetSteady, now: number) -> bool {
 
     -- It goes behind a corner little by little.
     it.walls += ((it.seen ?? 0) - it.walls) * 0.1
-    voice.wall!.Gain = -WALL_DULLS * it.walls
+    let walls = it.walls + shut_from(recording)
+    voice.wall!.Gain = -WALL_DULLS * walls
     voice.place!.WorldPosition = at
     voice.player.PlaybackSpeed = recording.speed * kept.speed
-    voice.player.Volume = loud * left_of(recording, now) * 10 ^ (-WALL_TAKES * it.walls / 20)
+    voice.player.Volume = loud * left_of(recording, now) * 10 ^ (-WALL_TAKES * walls / 20)
     true
 }
 

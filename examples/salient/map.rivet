@@ -398,11 +398,11 @@ pub fn ground_under(at: Vector3, rays: RaycastParams) -> Vector3? {
 }
 
 test("the road crosses the river at the middle bridge") {
-    let bridges = bridges()
-    expect(bridges.len() == 3)
-    expect(bridge_near(bridges[2]) != nil)
-    expect(in_river(Vector3(bridges[1] + 50, 0, RIVER_Z)))
-    expect(not in_river(Vector3(bridges[2], 0, RIVER_Z)))
+    let xs = bridges()
+    expect(xs.len() == 3)
+    expect(bridge_near(xs[2]) != nil)
+    expect(in_river(Vector3(xs[1] + 50, 0, RIVER_Z)))
+    expect(not in_river(Vector3(xs[2], 0, RIVER_Z)))
 }
 
 test("each main base holds its own end") {

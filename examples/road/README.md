@@ -2,6 +2,8 @@
 
 The third slice of the plan (step 6): an armoured car on a rutted road, in grey boxes until it is good to crew. Built in parts, each played before the next. Built so far: one drives, a gunner and a commander ride along, men stand in the bed of a truck, the gun fires two kinds of shell, and a car that programs crew fires back. After each hit both crews see it: through which plate, at what angle, and into what. Programs take the seats that no player has.
 
+The farm in the east is cut off. The other side holds eight places along the road, each with one to three vehicles that come out when a car of ours is near. The players clear one after another, and a truck with supplies comes behind them. When it reaches the farm, the other side closes the road again with one more at each place, and the truck has to get back to the camp. Whoever loses a car gets the next one 60 metres before the last place that was taken.
+
 The car is a thing of [rivet.act](../../framework/act.md), and so is each man. One step moves it, 60 times a second, on the server and at once on the driver's own machine. It isn't on Roblox's physics: the step is [rivet.car](../../docs/guides/cars.md)'s, which works out the engine, the springs, the tyres and what the hull runs into. The valley answers it what is under a wheel and what a hull is in. The turret points where its gunner looks, so it answers him at once whoever drives.
 
 The valley is 1,500 by 400 metres. From the camp in the west the road goes over a kerb, ruts, a ford, a hill of 14 degrees, mud, a sharp bend and the roughest stretch, to the farm in the east.
@@ -25,29 +27,45 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [seats.rivet](seats.rivet) | Who sits where: in, out, and from seat to seat |
 | [outline.rivet](outline.rivet), [shape.rivet](shape.rivet) | The corners of the armour, and the grey body cut from them |
 | [aboard.rivet](aboard.rivet) | A vehicle and its crew as this screen draws them |
+| [surface.rivet](surface.rivet) | The ground as one surface of triangles, from the numbers the wheels use |
 | [world.rivet](world.rivet), [drawn.rivet](drawn.rivet) | The valley, the vehicles and the men as grey boxes |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
 | [taught.rivet](taught.rivet) | What the road teaches, a key and a few words once: to drive, to show the crew an enemy, the gun, its sight and its other shell |
-| [shots.rivet](shots.rivet), [sounds.rivet](sounds.rivet) | What is seen and heard of a shot |
+| [shots.rivet](shots.rivet) | What is seen of a shot |
+| [sounds.rivet](sounds.rivet), [voice.rivet](voice.rivet), [hear.rivet](hear.rivet) | Every sound and its place in the file; how loud each is at a moment, in numbers; and what plays them |
+| [said.rivet](said.rivet) | What the crew says, and when |
 | [pilot.rivet](pilot.rivet), [fighter.rivet](fighter.rivet), [programs.rivet](programs.rivet) | A program that drives along the road, one that sees, aims and misses as a man does, and the vehicles they crew |
 | [proof.rivet](proof.rivet), [shot.rivet](shot.rivet) | The car and the gun against their figures |
 | [rough.rivet](rough.rivet), [played.rivet](played.rivet), [walked.rivet](walked.rivet), [measure.rivet](measure.rivet) | The crew over a bad connection, at other frame rates, at their own keys, and getting in and out |
+| [front.rivet](front.rivet) | What the game is about: the places on the road, who holds them, how far it is cleared, and the truck |
+| [cleared.rivet](cleared.rivet) | The whole road cleared, and the way back |
 | [friends.rivet](friends.rivet) | Programs in the seats that no player has |
+| [seen.rivet](seen.rivet) | The ground one sees against the ground one drives on |
 | [steady.rivet](steady.rivet) | The gun and the picture, while the car drives over the ruts |
 
-A new player begins at the wheel, on a straight road of 150 metres, and with W alone stays on it for 230. E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret. The right mouse button looks through the sight, or the commander's glasses: held, or a tap for each of their two steps, and the wheel goes between them. V goes behind the car, and the gunner aims from there too, at the middle of the picture; the ring is where the gun points.
+A new player begins at the gun, with a truck of the other side 200 to 400 metres before them and a program at the wheel; whoever comes second gets the wheel. From the camp the road is straight for 110 metres. The line at the top says which place is next and how many hold it, and a mark in the picture where it is. E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret. The right mouse button looks through the sight, or the commander's glasses: held, or a tap for each of their two steps, and the wheel goes between them. V goes behind the car, and the gunner aims from there too, at the middle of the picture; the ring is where the gun points.
 
 The driver: W and S are the pedal, and against the way it rolls, it brakes. A and D steer: half a second from the middle all the way, so that a tap is a small correction. Space is the brake, and R puts a car that stands still back on the road, after 3 seconds, so that it is no way to dodge a shell. On foot, the same keys walk.
 
-The gunner: what he aims at is a way in the valley, not in the car, so it stays when the driver turns. A gyroscope takes 95% of the car's rocking off the gun (`steadied` in the turret's table), and his picture stays level: at 38 km/h over the ruts the gun stays within a tenth of a degree. The faster the car, the more is left, so the best shot is still fired from a halt. A turret that was hit isn't steadied. The left button fires, and F puts the other shell in. The sight's lines say where a shell comes down at 400, 600, 800 and 1,000 metres. The solid shell goes through armour. The explosive one bursts on it, and is for trucks, wheels and men. The commander loads, so without him it takes 6 seconds instead of 2.7. Q shows the crew what is in the middle of the picture, and how far it is.
+The gunner: what he aims at is a way in the valley, not in the car, so it stays when the driver turns. A gyroscope takes 95% of the car's rocking off the gun (`steadied` in the turret's table), and his picture stays level: at 38 km/h over the ruts the gun stays within a tenth of a degree. The faster the car, the more is left, so the best shot is still fired from a halt. A turret that was hit isn't steadied. The left button fires, and F puts the other shell in. The sight's lines say where a shell comes down at 400, 600, 800 and 1,000 metres. The solid shell goes through armour. The explosive one bursts on it, and is for trucks, wheels and men: with it in the gun and an armoured car in the sight, a line says so. The commander loads, so without him it takes 6 seconds instead of 2.7. Q shows the crew what is in the middle of the picture, and how far it is.
 
-A program among them does what Q says: at an enemy's car, the driver stops and the gunner fires at it; at a place, the driver goes there along the road and waits there for half a minute. Left alone, they drive to the farm and back, and fight whom they meet. A program changes places with whoever wants its seat. When no player is in the car, it stays where it is. When a player gets out, it stops and waits for them, until somebody in it says with Q where to go.
+A program among them does what Q says: at an enemy's car, the driver stops and the gunner fires at it; at a place, the driver goes there along the road and waits there for half a minute. Left alone, they drive to the next place, and fight whom they meet. A program changes places with whoever wants its seat. When no player is in the car, it stays where it is. When a player gets out, it stops and waits for them, until somebody in it says with Q where to go.
 
 What a shell goes through, the car loses: its engine, its gearbox, a wheel, the turret's ring, the gun. A man who is hit is out for 12 seconds, and another can take his seat meanwhile. A car is lost when more than half of its crew is out at once, when its ammunition is hit, or 14 seconds after its fuel is. Its crew has a new one 8 seconds later, also those who jumped out. R leaves a car that won't drive again, which is for its driver to say when that is a player.
 
+Each player's machine makes the ground when the game starts, with Roblox's `EditableMesh`. Studio needs nothing for it. Before the game is published, turn on "Allow Mesh / Image APIs" for it, in the Creator Hub under Experience Settings, Security: without it there is no ground to see.
+
 ## Whose work is in it
 
-The sounds of shots and steel are the farm's file, slowed down: see [its list](../farm/README.md#whose-work-is-in-it). The engine's, [engine.ogg](sounds/engine.ogg), is worked out by a program: six cylinders at 1,500 turns, no recording.
+The sounds are cut and layered from free recordings, most of the engine from an armoured car of 1943, a petrol six on the road and out of gear. The crew's words are made by a program with voices of its own, and copy no real person. [credits.toml](credits.toml) names the makers.
+
+## What is heard
+
+Inside, the car: its engine under load and off the gas, the gear changes, the wheels' blows through the hull and all that is loose. With the head out of the commander's hatch, or from behind the car, the country: wind, birds, the engine in the open, gravel, mud or water under the wheels. What comes from outside is dull inside, as behind two walls of stone.
+
+A gunner knows by ear when he can fire: the shell slides in, the breech shuts, and the commander says "Loaded." A shell that glances off whines away, one that sticks is a single deep blow, and one that comes in tears, rings in the ears and lets pieces fall. The crew says the same words for the same thing, one at a time, and whoever is out says nothing.
+
+Of all engines, the player's own is heard and the three nearest of the others.
 
 ## Whose numbers
 

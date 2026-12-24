@@ -4,9 +4,11 @@
 //! warnings as you type, colours, going to where a name is made, renaming,
 //! completing, hovering and formatting.
 
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::Mutex;
 
 use rivet::json::{self, Json};
 
@@ -42,6 +44,9 @@ impl Editor {
     fn start(dir: PathBuf) -> Editor {
         let mut child = Command::new(env!("CARGO_BIN_EXE_rivet"))
             .arg("lsp")
+            // Rivet's framework is written out for a jump: into a folder of
+            // the tests' own, not the user's cache.
+            .env("RIVET_CACHE", std::env::temp_dir().join("rivet-lsp-cache"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -497,6 +502,72 @@ fn go_to_definition_and_references_cross_files() {
         )
         .is_null()
     );
+    e.close();
+}
+
+/// A jump into Rivet's framework opens its file, which reads as any other
+/// and which nobody writes in.
+#[test]
+fn go_to_definition_into_the_framework() {
+    let dir = std::env::temp_dir().join(format!("rivet-lsp-framework-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let main = "use rivet.melee.{Paces}\n\nlet slow = Paces(walk: 3, run: 4)\nprint(slow.back)\n";
+    std::fs::write(dir.join("main.rivet"), main).unwrap();
+    let mut e = Editor::start(dir);
+    e.open("main.rivet");
+    let to = |e: &mut Editor, uri: &str, line: usize, character: usize| {
+        let at = format!(
+            r#"{{"textDocument":{{"uri":"{uri}"}},"position":{{"line":{line},"character":{character}}}}}"#
+        );
+        e.request("textDocument/definition", &at)
+    };
+    let main = e.uri("main.rivet");
+    let place = |d: &Json| {
+        let uri = d.at("uri").str().unwrap().to_string();
+        let path = rivet::editor::server::uri_to_path(&uri).unwrap();
+        assert!(std::fs::metadata(&path).unwrap().permissions().readonly());
+        let text = std::fs::read_to_string(&path).unwrap();
+        let line = d.at("range.start.line").num().unwrap() as usize;
+        (uri, text.lines().nth(line).unwrap().to_string(), text)
+    };
+    // A struct, a field of it, and the file by its name after `use`.
+    let (uri, line, text) = place(&to(&mut e, &main, 2, 13));
+    assert!(uri.ends_with("/rivet/melee.rivet"), "{uri}");
+    assert_eq!(line, "pub struct Paces {");
+    let (_, line, _) = place(&to(&mut e, &main, 3, 12));
+    assert_eq!(line, "    back: number = 0.8");
+    let first = to(&mut e, &main, 0, 12);
+    assert_eq!(first.at("uri").str(), Some(uri.as_str()));
+    assert_eq!(first.at("range.start.line").num(), Some(0.0));
+
+    // From there on into another of its files, without an error to see.
+    e.notify(
+        "textDocument/didOpen",
+        &format!(
+            r#"{{"textDocument":{{"uri":"{uri}","languageId":"rivet","version":1,"text":{}}}}}"#,
+            Json::from(text.as_str())
+        ),
+    );
+    let at = text
+        .lines()
+        .position(|l| l.starts_with("use rivet.moves.{Blade"))
+        .unwrap();
+    let (next, line, _) = place(&to(&mut e, &uri, at, 18));
+    assert!(next.ends_with("/rivet/moves.rivet"), "{next}");
+    assert_eq!(line, "pub struct Blade {");
+    for n in e
+        .notes
+        .iter()
+        .filter(|n| n.at("params.uri").str() == Some(uri.as_str()))
+    {
+        assert!(n.at("params.diagnostics").arr().is_empty(), "{n}");
+    }
+    let refused = format!(
+        r#"{{"textDocument":{{"uri":"{main}"}},"position":{{"line":2,"character":13}},"newName":"Speeds"}}"#
+    );
+    let said = e.ask("textDocument/rename", &refused).unwrap_err();
+    assert!(said.contains("is of Rivet's framework"), "{said}");
     e.close();
 }
 
@@ -1075,12 +1146,6 @@ fn format_puts_a_file_in_rivets_layout() {
 fn every_program_reads_in_the_editor() {
     // A test's thread has 2 MB; the language server runs with room for the
     // deep sums of the limits cases (`rivet::deep`).
-    rivet::deep(every_program_reads);
-}
-
-fn every_program_reads() {
-    use rivet::editor::analysis::{Kind, Meaning, analyze};
-    use rivet::syntax::lexer::{Tok, lex};
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut units = Vec::new();
     for dir in ["tests/cases", "examples"] {
@@ -1097,52 +1162,80 @@ fn every_program_reads() {
             }
         }
     }
-    let mut missing = Vec::new();
-    for file in units {
-        let name = file.name.clone();
-        let a = analyze(file, None);
-        if !a.parsed {
-            continue;
-        }
-        let none = std::collections::HashMap::new();
-        for part in 0..a.file.parts.len() {
-            let text = a.part_text(part);
-            let base = a.file.parts[part].start;
-            let colours = a.colours(part, &none);
-            let mut end = 0;
-            for c in &colours {
-                assert!(
-                    c.start >= end && c.end > c.start && c.end as usize <= text.len(),
-                    "{name}: {c:?}"
-                );
-                end = c.end;
+    // On every core, the largest first: a game takes far longer than a case.
+    units.sort_by_key(|f| f.text.len());
+    let units = Mutex::new(units);
+    let missing: Vec<String> = std::thread::scope(|s| {
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let each = || {
+            let mut missing = Vec::new();
+            loop {
+                let file = units.lock().unwrap().pop();
+                let Some(file) = file else { return missing };
+                missing.extend(rivet::deep(|| names_without_colour(file)));
             }
-            for t in lex(text).unwrap() {
-                let Tok::Name(n) = &t.tok else { continue };
-                let coloured = colours.iter().any(|c| c.start == t.span.start);
-                if let Some((_, m)) = a.meaning_at(base + t.span.start) {
-                    let _ = a.describe(&m);
-                    if let Meaning::Own(sym) = m {
-                        let refs = a.references(sym);
-                        assert!(
-                            refs.iter().any(|r| r.start == base + t.span.start),
-                            "{name}: `{n}` is not among its own references"
-                        );
-                    }
-                }
-                if !coloured && n != "_" && a.diags.is_empty() {
-                    let line = text[..t.span.start as usize].matches('\n').count() + 1;
-                    missing.push(format!("{}:{line} `{n}`", a.file.parts[part].name));
-                }
-            }
-            let _ = Kind::Keyword;
-        }
-    }
+        };
+        let parts: Vec<_> = (0..cores).map(|_| s.spawn(each)).collect();
+        parts.into_iter().flat_map(|p| p.join().unwrap()).collect()
+    });
     assert!(
         missing.is_empty(),
         "names with no colour:\n{}",
         missing.join("\n")
     );
+}
+
+/// Reads one program as an editor does, and gives its names without a colour.
+fn names_without_colour(file: rivet::source::SourceFile) -> Vec<String> {
+    use rivet::editor::analysis::{Meaning, analyze};
+    use rivet::syntax::lexer::{Tok, lex};
+    let mut missing = Vec::new();
+    let name = file.name.clone();
+    let a = analyze(file, None);
+    if !a.parsed {
+        return missing;
+    }
+    let none = HashMap::new();
+    // Where each name is used, asked for once.
+    let mut uses = HashMap::new();
+    for part in 0..a.file.parts.len() {
+        let text = a.part_text(part);
+        let base = a.file.parts[part].start;
+        let colours = a.colours(part, &none);
+        let mut end = 0;
+        for c in &colours {
+            assert!(
+                c.start >= end && c.end > c.start && c.end as usize <= text.len(),
+                "{name}: {c:?}"
+            );
+            end = c.end;
+        }
+        for t in lex(text).unwrap() {
+            let Tok::Name(n) = &t.tok else { continue };
+            let at = base + t.span.start;
+            if let Some((_, m)) = a.meaning_at(at) {
+                let _ = a.describe(&m);
+                if let Meaning::Own(sym) = m {
+                    let starts: &HashSet<u32> = uses
+                        .entry(sym)
+                        .or_insert_with(|| a.references(sym).iter().map(|r| r.start).collect());
+                    assert!(
+                        starts.contains(&at),
+                        "{name}: `{n}` is not among its own references"
+                    );
+                }
+            }
+            // The colours come in the text's order.
+            let coloured = colours
+                .binary_search_by_key(&t.span.start, |c| c.start)
+                .is_ok();
+            if !coloured && n != "_" && a.diags.is_empty() {
+                let line = text[..t.span.start as usize].matches('\n').count() + 1;
+                missing.push(format!("{}:{line} `{n}`", a.file.parts[part].name));
+            }
+        }
+    }
+    missing
 }
 
 /// The extension's TextMate grammar is the one the compiler writes from its

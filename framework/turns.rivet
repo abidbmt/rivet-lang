@@ -1,13 +1,44 @@
 -- Whoever the game leads in a fight of `rivet.melee`: enemies who notice, come, stand round a player and wait their
 -- turn, throw from where they stand, search and go home; and friends who fight beside one. They press the same hands as
 -- a player. How to use it: docs/guides/swords.md.
+--
+-- It goes on from the lines at the top of `rivet.melee`:
+--
+--     use rivet.act.{Rules, host}
+--     use rivet.turns.{Habits, Minds}
+--
+--     let arena = host(Rules(
+--         near: Near(),
+--         own: Guarding(),
+--         kept: Nothing(),
+--         hands: FightHands(),
+--         step: step,
+--         place: |man| CFrame(man.near.at) * CFrame.Angles(0, man.near.yaw, 0),
+--         kind: |_| .Person,
+--     ))
+--
+--     let raiders = Minds(
+--         arena: arena,
+--         fight: fight,
+--         habits: |_| Habits(links: 2),
+--         senses: |raider, player| (raider.near.at - player.near.at).Magnitude < 50,
+--     )
+--
+--     arena.before = |_| raiders.think()
+--
+--     let raider = arena.add()
+--     fight.start(raider)
+--     let _ = raiders.add(raider, home: Vector3(20, 0, 0))
+--     arena.run()
+--
+-- Change first: In `Habits`, what one kind does: `links`, `guards`, `reads`, and for one who throws `throws_from` and
+-- `backs_from`. In `Manners`, how many strike `at_once`, and the `gap` between two.
 
 use rivet.act.{Host, RATE, Thing}
 use rivet.melee.{Fight, FightHands}
+use rivet.metre.{METRE}
 use rivet.moves.{turn_from, yaw_to}
 use rivet.walk.{ahead_of}
-
-let METRE = 1 / 0.28
 
 -- What one kind does by habit.
 pub struct Habits {
@@ -98,8 +129,8 @@ pub struct Mind[N, O, K, H] {
     -- One who hunts knows where the players are, seen or not.
     hunts: bool = false
 
-    -- Called off: they look for nobody any more.
-    rests: bool = false
+    -- By `call_off`: they look for nobody any more, and walk home.
+    called_off: bool = false
 
     -- Whom they are after, by id, where they last knew them, and at which step.
     of: int? = nil
@@ -180,7 +211,7 @@ pub struct Minds[N, O, K, H, E] {
     -- The fight is over: all of them let go of everybody and walk home.
     fn call_off(self) {
         for mind in self.all {
-            mind.rests = true
+            mind.called_off = true
             mind.hunts = false
             mind.of = nil
             self.turn_to(mind, .Return)
@@ -433,7 +464,7 @@ pub struct Minds[N, O, K, H, E] {
         self.let_go(man)
 
         -- Eyes and ears a few times a second, each in its own step.
-        if (self.arena.at.tick + man.id) % 8 == 0 and not mind.rests and self.sense(mind) {
+        if (self.arena.at.tick + man.id) % 8 == 0 and not mind.called_off and self.sense(mind) {
             self.noticed(man)
             self.turn_to(mind, .Notice, how.notices_in, how.notices_in)
         }
@@ -641,7 +672,7 @@ pub struct Minds[N, O, K, H, E] {
         let fighting = self.fight.fighting(player.near)
         let down = fighting.staggered() != nil or not fighting.up()
 
-        if down or self.arena.at.tick < all.next or not self.before_eyes(player, mind.man) and self.arena.at.tick - mind.till < how.unseen_waits * RATE {
+        if down or self.arena.at.tick < all.next or (not self.before_eyes(player, mind.man) and self.arena.at.tick - mind.till < how.unseen_waits * RATE) {
             return false
         }
 

@@ -149,6 +149,67 @@ pub(super) const KEYWORDS: &[(&str, Tok)] = &[
     ("catch", Tok::Catch),
 ];
 
+/// What `editor::repair` writes over a byte of a text that doesn't parse, so
+/// that it reads as it was meant and every other byte stays where it was. No
+/// text of a person's reads as these: only `lex_mended` knows them.
+///
+/// A word of Rivet's own used as a name is this byte, one that says which
+/// word, and `MEND_FILL` to its end.
+const MEND_NAME: u8 = 0x0e;
+const MEND_FILL: u8 = 0x0f;
+
+/// Each stands for its token and the end of the line, in place of the `\n`.
+const MEND_ENDS: &[(u8, u8)] = &[
+    (0x10, b')'),
+    (0x11, b']'),
+    (0x12, b'}'),
+    (0x13, b'{'),
+    (0x14, b','),
+];
+
+/// Each stands for a closer left out and the byte after it: `max(1, 2` before
+/// a `,`.
+const MEND_PAIRS: &[(u8, u8, u8)] = &[
+    (0x01, b')', b','),
+    (0x02, b')', b')'),
+    (0x03, b')', b']'),
+    (0x04, b')', b'}'),
+    (0x05, b']', b','),
+    (0x06, b']', b')'),
+    (0x07, b']', b']'),
+    (0x08, b']', b'}'),
+    (0x15, b'}', b','),
+    (0x16, b'}', b')'),
+    (0x17, b'}', b']'),
+    (0x18, b'}', b'}'),
+];
+
+/// The byte that is `with` and `then`.
+pub fn mend_pair(with: u8, then: u8) -> Option<char> {
+    let (b, ..) = MEND_PAIRS.iter().find(|m| m.1 == with && m.2 == then)?;
+    Some(*b as char)
+}
+
+/// Whether a byte ends a line, mended or not.
+pub fn ends_line(b: u8) -> bool {
+    b == b'\n' || MEND_ENDS.iter().any(|m| m.0 == b)
+}
+
+/// The byte that is `with` and the end of its line.
+pub fn mend_end(with: u8) -> Option<char> {
+    let (b, _) = MEND_ENDS.iter().find(|m| m.1 == with)?;
+    Some(*b as char)
+}
+
+/// `word`, one of Rivet's own, as the name it was meant to be.
+pub fn mend_name(word: &str) -> Option<String> {
+    let i = KEYWORDS.iter().position(|(w, _)| *w == word)?;
+    let mut out = String::from(MEND_NAME as char);
+    out.push((b' ' + i as u8) as char);
+    out.extend((2..word.len()).map(|_| MEND_FILL as char));
+    Some(out)
+}
+
 /// Rivet's reserved words, which no name may be.
 pub fn keywords() -> impl Iterator<Item = &'static str> {
     KEYWORDS.iter().map(|(w, _)| *w)
@@ -308,7 +369,7 @@ impl Tok {
         }
     }
 
-    fn can_end_statement(&self) -> bool {
+    pub fn can_end_statement(&self) -> bool {
         matches!(
             self,
             Tok::Name(_)
@@ -418,16 +479,32 @@ struct Lexer<'a> {
     i: usize,
     out: Vec<Token>,
     open: Vec<Open>,
+    /// Whether the text was mended (`MEND_NAME`).
+    mended: bool,
+}
+
+impl Lexer<'_> {
+    fn new(text: &str, mended: bool) -> Lexer<'_> {
+        Lexer {
+            text,
+            bytes: text.as_bytes(),
+            i: 0,
+            out: Vec::with_capacity(text.len() / 3 + 1),
+            open: Vec::new(),
+            mended,
+        }
+    }
 }
 
 pub fn lex(text: &str) -> Result<Vec<Token>, Diagnostic> {
-    let mut l = Lexer {
-        text,
-        bytes: text.as_bytes(),
-        i: 0,
-        out: Vec::with_capacity(text.len() / 3 + 1),
-        open: Vec::new(),
-    };
+    let mut l = Lexer::new(text, false);
+    l.run()?;
+    Ok(l.out)
+}
+
+/// `lex`, for a text `editor::repair` mended.
+pub fn lex_mended(text: &str) -> Result<Vec<Token>, Diagnostic> {
+    let mut l = Lexer::new(text, true);
     l.run()?;
     Ok(l.out)
 }
@@ -435,13 +512,7 @@ pub fn lex(text: &str) -> Result<Vec<Token>, Diagnostic> {
 /// The tokens of a text cut anywhere, as before the cursor: as far as it
 /// lexes, with brackets left open.
 pub fn lex_partial(text: &str) -> Vec<Token> {
-    let mut l = Lexer {
-        text,
-        bytes: text.as_bytes(),
-        i: 0,
-        out: Vec::with_capacity(text.len() / 3 + 1),
-        open: Vec::new(),
-    };
+    let mut l = Lexer::new(text, true);
     let _ = l.run();
     l.out
 }
@@ -473,6 +544,9 @@ impl Lexer<'_> {
                 b'\n' => self.newline(),
                 b'-' if self.peek(1) == b'-' => self.newline(),
                 0 if self.i >= self.bytes.len() => break,
+                b if self.mended && b != b'\n' && ends_line(b) => self.mended_end(b)?,
+                MEND_NAME if self.mended => self.mended_name(),
+                b if self.mended && MEND_PAIRS.iter().any(|m| m.0 == b) => self.mended_pair(b)?,
                 _ => self.token()?,
             }
         }
@@ -493,6 +567,46 @@ impl Lexer<'_> {
         Ok(())
     }
 
+    /// A line's end that is the token left out there too.
+    fn mended_end(&mut self, b: u8) -> Result<(), Diagnostic> {
+        let start = self.i;
+        match MEND_ENDS.iter().find(|m| m.0 == b).map(|m| m.1) {
+            Some(b'{') => {
+                self.open.push(Open::Brace(start));
+                self.push(Tok::LBrace, start);
+            }
+            Some(b',') => self.push(Tok::Comma, start),
+            Some(with) => self.close(with)?,
+            None => {}
+        }
+        self.i = start;
+        self.newline();
+        Ok(())
+    }
+
+    /// A closer left out, and the byte that is there.
+    fn mended_pair(&mut self, b: u8) -> Result<(), Diagnostic> {
+        let start = self.i;
+        let pair = MEND_PAIRS.iter().find(|m| m.0 == b);
+        for ch in pair.map(|m| [m.1, m.2]).into_iter().flatten() {
+            self.i = start;
+            if ch == b',' {
+                self.i += 1;
+                self.push(Tok::Comma, start);
+            } else {
+                self.close(ch)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn mended_name(&mut self) {
+        let start = self.i;
+        let (word, _) = KEYWORDS[(self.peek(1) - b' ') as usize % KEYWORDS.len()];
+        self.i += word.len();
+        self.push(Tok::Name(word.to_string()), start);
+    }
+
     /// Skips a run of newlines, blanks and comments, then emits one `Newline`
     /// if the line really ends a statement.
     fn newline(&mut self) {
@@ -506,9 +620,14 @@ impl Lexer<'_> {
                     self.i += 1;
                 }
                 b'-' if self.peek(1) == b'-' => {
-                    while self.i < self.bytes.len() && self.bytes[self.i] != b'\n' {
+                    let ends = |b| b == b'\n' || (self.mended && ends_line(b));
+                    while self.i < self.bytes.len() && !ends(self.bytes[self.i]) {
                         self.i += 1;
                     }
+                }
+                b if self.mended && self.i == start && ends_line(b) => {
+                    saw_newline = true;
+                    self.i += 1;
                 }
                 _ => break,
             }

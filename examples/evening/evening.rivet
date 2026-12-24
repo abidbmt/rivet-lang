@@ -90,7 +90,7 @@ fn follows(who: Trooper) {
 
 pub let plan = Plan()
 
-pub let evening = Evening(truck: Truck(run: Run(from: HOME, to: HOME, began: -1000)), luck: Random.new(), wrote: |man| hand_over(man), turned: |man| follows(man), kept: kept_deed)
+pub let evening = Evening(truck: Truck(run: Run(from: HOME, to: HOME, began: -1000)), luck: Random.new(), wrote: |man| hand_over(man), state_changed: |man| follows(man), kept: kept_deed)
 
 -- Where somebody new stands in the camp: beside the road, and where nobody stands yet. A player stands before their
 -- squad, with nobody's back in their eyes.
@@ -114,7 +114,6 @@ fn berth(squad: int, player: bool) -> Vector3 {
 fn leave_body(man: Soldier) {
     let left = arena.add()
     left.near = man.near.copy()
-    left.near.since = man.near.since.copy()
     corpses.push(Corpse(man: left, clock: evening.clock))
     arena.remove(man)
 }
@@ -181,6 +180,7 @@ pub fn who_is(player: Player) -> Trooper? {
 pub client var begin_as: fn(string, string, Role, string, int, Start) = |_, _, _, _, _, _| {}
 pub client var end_as: fn(string, string, int, string, string) = |_, _, _, _, _| {}
 pub client var tell_why: fn(string) = |_| {}
+pub client var speaks: fn(int, string) = |_, _| {}
 
 -- Where a player's squad is when they come: in the camp until a program sends it, or until a player does, or gone.
 pub enum Start {
@@ -214,8 +214,9 @@ client remote fn you_died(name: string, squad: string, minute: int, at: Vector3,
     end_as(name, squad, minute, words_for(at), of)
 }
 
-client remote fn hears(name: string, text: string) {
+client remote fn hears(who: int, name: string, text: string) {
     say("{name}: {text}", 5)
+    speaks(who, text)
 }
 
 client remote fn shot_own(name: string, spared: bool) {
@@ -244,7 +245,7 @@ fn seat_for() -> (Role, int) {
     let free = evening.men.least(|man| {
         let here = (man.at - Place.Camp.at()).Magnitude < Place.Camp.round()
 
-        if man.player == nil and man.role == .Rifleman and man.side == .South and man.up() and here {
+        if man.player == nil and man.role == .Rifleman and man.side == .South and man.on_foot() and here {
             -evening.of_squad(man.squad).count(|other| other.player != nil)
         } else {
             nil
@@ -372,7 +373,7 @@ evening.body = |side| {
 evening.says = |who, text| {
     for man in evening.men {
         if man.squad == who.squad and man.side == who.side and not man.down() and (man.at - who.at).Magnitude < HEARD {
-            hears(man.player ?? continue, who.name, text)
+            hears(man.player ?? continue, who.id, who.name, text)
         }
     }
 }
@@ -430,7 +431,7 @@ fn fill_pouches() {
     for man in evening.men {
         let body = arena.at.thing(man.id) ?? continue
         let rifle = body.own().rifle
-        let lacks = man.up() and man.seat == 0 and rifle.spare.len() < numbers.man.shooting.spare
+        let lacks = man.on_foot() and man.seat == 0 and rifle.spare.len() < numbers.man.shooting.spare
         let by_truck = man.side == .South and stands and (evening.truck.tail(evening.clock) - man.at).Magnitude < 6 * METRE
         let fills = lacks and not man.fights(evening.clock) and (by_truck or holds_here(man))
 
@@ -533,9 +534,9 @@ pub fn pass(tick: int) {
 @limit(per_second: 1)
 pub server remote fn choose(player: Player, role: Role) {
     let man = who_is(player) ?? return
-    let other = evening.men.find(|other| other.role == role and other.player == nil and other.up() and other.side == .South) ?? return
+    let other = evening.men.find(|other| other.role == role and other.player == nil and other.on_foot() and other.side == .South) ?? return
 
-    if man.role == role or not man.up() {
+    if man.role == role or not man.on_foot() {
         return
     }
 
@@ -564,7 +565,7 @@ fn trade(man: Trooper, other: Trooper) {
         if new_role == .Leader {
             let led = evening.squads[new_squad]
             led.order = 0
-            led.there = false
+            led.arrived = false
             led.trail = []
         }
     }

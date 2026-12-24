@@ -1,6 +1,6 @@
 use rivet.act.{RATE}
 use rivet.gaze.{Gaze}
-use rivet.rifle.{Hold, STEEP, gun_at, own_eye}
+use rivet.rifle.{Focus, Hold, STEEP, gun_at, own_eye}
 use rivet.walk.{Settle}
 use arena.{screen}
 use death.{low_eye}
@@ -25,6 +25,7 @@ pub client var played: (fn(Hands, number))? = nil
 -- The soldier the view belongs to now.
 client var mine = 0
 client let settle = Settle()
+client let focus = Focus()
 
 -- The soldier and their hold of the gun as drawn, at this very moment.
 pub client var shown = Near()
@@ -85,13 +86,14 @@ pub client fn draw(dt: number) {
 
     let kick = math.rad(held.rest.Y)
     gaze.mouse = if reading() { 0 } else { numbers.looking.mouse }
-    gaze.view = numbers.looking.view
+    gaze.view = how.sight.view
     gaze.low = -STEEP - kick
     gaze.high = STEEP - kick
 
     let camera = workspace.CurrentCamera ?? return
     camera.CameraType = .Scriptable
-    camera.FieldOfView = math.lerp(numbers.looking.view, numbers.looking.sight_view, math.clamp(held.carry.at.X, 0, 1))
+    let closely = not reading() and (if shown.arms.aims { Keys.run.GetState() } else { Keys.closely.GetState() })
+    camera.FieldOfView = focus.view(how.sight, shown.arms, held, closely, dt, man.own().rifle.scope)
     camera.CFrame = eye
     shoulders = body.feet(how.walking) + at - body.at
     shoulders_yaw = gaze.yaw
@@ -104,7 +106,7 @@ pub client fn draw(dt: number) {
         }
 
         camera.CFrame = low_eye(man.near, at, gaze.yaw, gaze.pitch)
-        camera.FieldOfView = numbers.looking.view
+        camera.FieldOfView = numbers.man.sight.view
     }
 }
 
@@ -123,6 +125,12 @@ client {
 
     on Keys.crouch.Pressed {
         crouched = not crouched
+    }
+
+    on Keys.closely.Pressed {
+        if shown.arms.aims {
+            screen.hands.gun.scope.press()
+        }
     }
 
     on Keys.climb.Pressed {

@@ -24,6 +24,8 @@ struct Post {
     number: int
     x: number
     side: Side
+    way: number            -- the way it looks: 1 east, -1 west
+    once: bool             -- it doesn't come back
     blows: int = 0
     again: int = 0
     crew: [(Mover, int)] = []
@@ -35,18 +37,42 @@ client remote fn hear_picture(picture: Picture) {
     show_picture(picture)
 }
 
--- A vehicle that comes back when it is lost. Gives its number.
-pub fn station(model: Model, x: number, side: Side = .West) -> int {
-    let number = car_of(park(model, x, side: side).near)!.number
-    posts.push(Post(model: model, number: number, x: x, side: side))
+-- A vehicle that comes back when it is lost, or with `once` is gone then. It looks at the other side, when nobody says.
+-- Gives its number.
+pub fn station(model: Model, x: number, side: Side = .West, way: number? = nil, once: bool = false) -> int {
+    let way = way ?? if side == .West { 1 } else { -1 }
+    let number = car_of(park(model, free_from(x, way), side: side, way: way).near)!.number
+    posts.push(Post(model: model, number: number, x: x, side: side, way: way, once: once))
     number
+}
+
+-- From now on it begins again there.
+pub fn begins_at(number: int, x: number, way: number) {
+    let post = posts.find(|one| one.number == number) ?? return
+    post.x = x
+    post.way = way
+}
+
+-- It is taken off the road, with the programs in it.
+pub fn clear_away(number: int) {
+    let (mover, _) = numbered(number) ?? return
+
+    for (man, _) in crew_of(number) {
+        if man.player == nil {
+            arena.remove(man)
+        }
+    }
+
+    mend(number)
+    arena.remove(mover)
 }
 
 fn mark(report: Report) -> Mark {
     match report.stages[1].event {
         Met(_, _, _, how) => match how {
             Through(_) => .Hole
-            Glanced(_) | Stopped(_) | Broke(_) => .Spark
+            Glanced(_) => .Spark
+            Stopped(_) | Broke(_) => .Stuck
             Burst => .Blast
         }
         Burst => .Blast
@@ -149,13 +175,17 @@ fn mind(post: Post, tick: int) {
     }
 
     if post.again > 0 and tick >= post.again {
-        begin_again(post, mover)
+        if post.once {
+            clear_away(post.number)
+        } else {
+            begin_again(post, mover)
+        }
     }
 }
 
 fn begin_again(post: Post, mover: Mover) {
     mend(post.number)
-    mover.near.what = .Car(fresh(post.model, post.number, free_from(post), post.side))
+    mover.near.what = .Car(fresh(post.model, post.number, free_from(post.x, post.way, but: post.number), post.side, post.way))
 
     let back = post.crew.filter(|one| {
         let (man, _) = one
@@ -183,24 +213,24 @@ fn begin_again(post: Post, mover: Mover) {
     post.crew = []
 }
 
--- Where nothing else stands on the road, from its own place on.
-fn free_from(post: Post) -> number {
-    var x = post.x
+-- Where nothing else stands on the road, from a place back.
+fn free_from(from: number, way: number, but: int = 0) -> number {
+    var x = from
 
-    for _ in 1..10 {
+    for _ in 1..8 {
         let at = ground.on_road(x)
 
         if not arena.at.things().any(|mover| {
             let car = car_of(mover.near) ?? return false
-            car.number != post.number and (car.motion.at.Position - at).Magnitude < APART
+            car.number != but and (car.motion.at.Position - at).Magnitude < APART
         }) {
             return x
         }
 
-        x += if post.side == .West { APART } else { -APART }
+        x -= way * APART
     }
 
-    post.x
+    from
 }
 
 fn mind_man(mover: Mover, tick: int) {
@@ -229,6 +259,8 @@ pub fn umpire(tick: int) {
     for post in posts {
         mind(post, tick)
     }
+
+    posts.retain(|post| numbered(post.number) != nil)
 
     for mover in arena.at.things() {
         mind_man(mover, tick)

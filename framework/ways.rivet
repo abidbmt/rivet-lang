@@ -1,6 +1,20 @@
 -- The ways through a game's ground, for many who walk at once: which way to go from here, how far it is,
 -- and whether any leads there. How to use it: docs/guides/crowds.md.
 --
+--     use rivet.ways.{Ways}
+--
+--     -- 100 by 100 squares of 4 studs, with a wall across that leaves one gap.
+--     let ways = Ways.of(100, 100, 4, |x, z| z != 50 or x == 20)
+--
+--     let here = Vector3(200, 0, 100)
+--     let there = Vector3(200, 0, 300)
+--
+--     if let way = ways.heading(here, there) {
+--         print("walk along {way}")
+--     }
+--
+-- Change first: `cell`, how many studs a square is. `ways.changed(from, to)` after a wall was built or a door opened.
+--
 -- The ground is squares, open and closed, in blocks of 16 by 16. Two blocks are joined by doors: the open
 -- stretches of the line between them. The way to a place is looked for from door to door, once for
 -- everybody who goes there, and how far each square of a block is from it, once somebody stands in that
@@ -277,7 +291,7 @@ pub struct Ways {
     fn join_at(self, at: Vector3, to: Vector3) -> Vector3? {
         self.fresh()
 
-        if not self.inside(at) or (to - at).Magnitude < STRAIGHT * self.cell and self.straight(at, to) {
+        if not self.inside(at) or ((to - at).Magnitude < STRAIGHT * self.cell and self.straight(at, to)) {
             return nil
         }
 
@@ -390,7 +404,7 @@ pub struct Ways {
                 return false
             }
 
-            if left_z == 0 or left_x > 0 and next_x < next_z {
+            if left_z == 0 or (left_x > 0 and next_x < next_z) {
                 at += step_x
                 next_x += each_x
                 left_x -= 1
@@ -1252,7 +1266,7 @@ pub struct Ways {
             let least = walk.far[door.number]
 
             -- Of two ways as long as each other always the same one, whichever was found first.
-            if far > least or far == least and after >= walk.after[door.number] {
+            if far > least or (far == least and after >= walk.after[door.number]) {
                 return
             }
 

@@ -1,12 +1,24 @@
 -- A bullet in the air, which slows as the real one does and falls, and whom and what it meets on its way. How to
 -- use it: docs/guides/soldier.md.
 --
+--     use rivet.bullet.{Cartridge, fly, shot}
+--
+--     let flight = shot(Vector3(0, 5, 0), Vector3(0, 0, -1), Cartridge(speed: 880))
+--
+--     for _ in 1..60 {
+--         fly(flight)
+--     }
+--
+--     print("after a second it is at {flight.at}")
+--
+-- Change first: `Cartridge.speed` and `drag_g7`. `flies` is the step that also says whom it meets.
+--
 -- The server's bullets decide. A player's machine flies its own shots the same way, to show at once what they strike.
 
 use rivet.act.{Thing}
 use rivet.boxes.{Boxes, Struck, meets}
+use rivet.metre.{METRE}
 
-let METRE = 1 / 0.28        -- studs
 let FALL = 9.80665
 let SOUND = 340.3
 let AIR = 1.225

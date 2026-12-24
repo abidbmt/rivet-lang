@@ -1,5 +1,20 @@
 -- What something looks, sounds and feels like, said once: its particles, its light, the mark it leaves, its sound, how
 -- far it throws the picture, and how much it matters. `show` lets all of it happen in the same frame.
+--
+--     use rivet.effect.{Effect, Flare, show, smoke, sparks}
+--
+--     client let BURST = Effect(
+--         matters: .Much,
+--         bursts: [sparks(20), smoke(6)],
+--         flare: Flare(bright: 6, reach: 30, lasts: 0.15),
+--         shake: 1,
+--     )
+--
+--     client {
+--         show(BURST, Vector3(0, 5, 0))
+--     }
+--
+-- Change first: `matters`, then how many sparks, how wide the smoke, `Flare.lasts`, and `shake`.
 
 -- What goes first when there is too much to show. A warning never goes.
 pub enum Matters {

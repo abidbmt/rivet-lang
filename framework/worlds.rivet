@@ -1,6 +1,26 @@
 -- Worlds that stay: what people build, leave and fill is there the next evening. The ground is cut into
 -- squares. Each square is one key of a data store, and one server at a time may write it.
 -- How to use it: docs/guides/worlds.md.
+--
+--     use rivet.worlds.{World, things}
+--
+--     struct Wall {
+--         at: Vector3
+--         health: int = 100
+--     }
+--
+--     let valley = World(name: "Valley", square: 128)
+--     let walls = things(valley, "wall", Wall(at: Vector3.zero), |wall| wall.at, ends: .Most(300))
+--     let evening = Lifetime()
+--
+--     walls.added() until evening |wall, life| {
+--         Part(Position: wall.now.at, Size: Vector3(8, 4, 2), Anchored: true, Parent: workspace) until life
+--     }
+--
+--     valley.hold(Vector3(-256, 0, -256), Vector3(255, 0, 255)) until evening
+--
+-- Change first: `square`, in studs, before the first evening: another one is another world. Then how a kind of thing
+-- `ends`.
 
 use rivet.stored.{RivetStore, at_close, packed, unpacked}
 
@@ -385,7 +405,7 @@ pub struct Placed[T] {
             return
         }
 
-        if deal.comes and not done or deal.goes and done {
+        if (deal.comes and not done) or (deal.goes and done) {
             self.drop()
             return
         }
@@ -1502,7 +1522,7 @@ pub struct World {
         -- A player who left has no bag here any more, and it was this one that was written.
         let now = of(player)
 
-        if not saving.kept or now != nil and now != bag {
+        if not saving.kept or (now != nil and now != bag) {
             return false
         }
 

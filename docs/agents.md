@@ -20,7 +20,10 @@ A game is done when `rivet check` and `rivet test` both pass. A warning is not a
 | `rivet check <folder>` | find every mistake, as a build would |
 | `rivet test <folder>` | run the tests; `--only "words"` those with the words in their name; `--coverage` lists the lines no test ran |
 | `rivet doc <folder>` | list what the game declares, with each doc comment |
-| `rivet doc <folder> <name>` | see one name whole: the game's (`Purse`, `pay`), Roblox's as Rivet types it (`Part`, `Part.Touched`, `Humanoid.MoveTo`, `math.floor`, `Enum.Material`) or Rivet's (`list.sort`) |
+| `rivet doc <folder> <name>` | see one name as it was written, with defaults and comments: the game's (`Purse`, `pay`), the framework's (`rivet.melee`, `rivet.melee.Paces`), Roblox's as Rivet types it (`Part`, `Part.Touched`, `Humanoid.MoveTo`, `math.floor`, `Enum.Material`) or Rivet's (`list.sort`) |
+| `rivet doc <folder> rivet` | see every part of the framework, a line each: look here before you write what games share |
+| `rivet doc <folder> "throw a stone"` | find the part of the framework that does something |
+| `rivet doc <folder> --source <name>` | read the code of a name or of a file of the framework |
 | `rivet uses <folder> <name>` | list every place that uses a name; for a case, `Verb.Hold`, also each `_` and `else` that takes it unnamed; for an enum, `Verb`, those that would take a new case. Run it before you add a case |
 | `rivet fmt <folder>` | lay the files out |
 | `rivet run <file.rivet>` | run a file that needs no Roblox and see what it prints |

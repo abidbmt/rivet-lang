@@ -1,11 +1,27 @@
 -- One sky for everybody: the hour, cloud, fog, rain and wind as one value of the server's, which every screen works out
 -- for itself from one message, and the rules ask too. How to use it: docs/guides/sky.md.
 --
+--     use rivet.sky.{STORM, Weather, shows, sky}
+--
+--     sky.go(hour: 18.5, pace: 4)
+--     sky.turn(STORM, over: 300)
+--
+--     fn guard_sees(guard: Vector3, thief: Vector3) -> bool {
+--         shows(guard, thief)
+--     }
+--
+--     fn sandstorm() {
+--         sky.turn(Weather(cloud: 0.8, sees: 60, wind: Vector3(16, 0, 4)), over: 45)
+--     }
+--
+-- Change first: `Weather.sees`, how many metres one sees by day, then `rain`, and `pace`, the hours of the sky that
+-- pass in one.
+--
 -- How far one sees is one number for fog and dark together. The picture fades to nothing where the rules say that
 -- nothing is seen, so a machine can be told no more than its player sees. All lengths in here are metres, but places,
 -- which are studs as everywhere in Roblox.
 
-let METRE = 1 / 0.28        -- studs
+use rivet.metre.{METRE}
 
 let DAY = 1e6               -- metres: by day the light sets no bound
 let TILT = 23.5             -- degrees of latitude at which Roblox's sun stands straight overhead at noon

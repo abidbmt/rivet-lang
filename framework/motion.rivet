@@ -1,5 +1,5 @@
 -- How a thing that another machine moves is drawn: from a few messages a second, along a curve that
--- keeps its speed. `rivet.act` uses it, so a game needn't. Pure: no clock and no Instance in it.
+-- keeps its speed. `rivet.act` uses it. A game doesn't read it itself. Pure: no clock and no Instance in it.
 -- Time is in steps, 60 a second; speeds are a second's.
 
 let RATE = 60
@@ -437,7 +437,7 @@ pub struct RivetPath {
             let after = if i == 0 { 1 } else { i }
             let ago = i + 1
             let came = moves.put == ago
-            self.cut = self.cut or came and step - i <= self.moment
+            self.cut = self.cut or (came and step - i <= self.moment)
 
             self.put(RivetPoint(
                 step: step - i,

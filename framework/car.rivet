@@ -1,16 +1,39 @@
--- Cars, trucks and tanks that drive on their own numbers over Roblox's real world, the same on the server and on every
--- screen. A game writes a `Chassis`, keeps a `CarMotion` in its thing's `near`, and calls `drive` in its step.
+-- Vehicles that drive on their own numbers over Roblox's real world: cars, trucks and tanks, the same on the server and
+-- on every screen. A game writes a `Chassis`, keeps a `CarMotion` in its thing's `near`, and calls `drive` in its step.
 -- How to use it: docs/guides/cars.md.
+--
+--     use rivet.car.{Axle, CarMotion, Chassis, Land, Pedals, drive}
+--
+--     let JEEP = Chassis(
+--         weight: 1100,
+--         hull_at: Vector3(0, 0.75, 0),
+--         hull: Vector3(1.6, 0.8, 3.4),
+--         middle: Vector3(0, 0.6, 0),
+--         axles: [Axle(at: Vector3(0.65, 0.35, -1.05), steers: true), Axle(at: Vector3(0.65, 0.35, 1.05))],
+--         round: 0.36,
+--         motor: .Straight(pull: 6000, power: 60000),
+--     )
+--
+--     let floor = Part(Parent: workspace, Anchored: true, Size: Vector3(500, 1, 500))
+--     let land = Land.of([floor])
+--     let car = CarMotion(at: CFrame(0, 5, 0))
+--
+--     on RunService.Heartbeat {
+--         drive(car, JEEP, Pedals(gas: 1), land)
+--     }
+--
+-- Change first: A `Chassis`'s `motor` for how it pulls, `grip` and `brakes`. `CarMotion.pull`, from 0 to 1, is what
+-- an engine that is hurt or has no fuel still gives.
 --
 -- All that a game writes of a car is in kilograms, metres, newtons and watts, since that is how real cars are written
 -- of. Where a car is and how fast it goes is in studs, or in what its ground counts in.
 
 use rivet.act.{RATE}
+use rivet.metre.{METRE}
 
 -- A step is worked out in two halves, or a wheel at speed would jump over the bumps.
 let DT = 1 / RATE / 2
 
-let METRE = 1 / 0.28         -- studs
 let MASS = 21.952            -- kilograms, one of Roblox's
 
 let ROLLS_OFF = 0.4          -- metres rolled until a bent tyre has let go
@@ -413,7 +436,7 @@ fn half[G: CarGround](motion: CarMotion, chassis: Chassis, pedals: Pedals, groun
     let against = gas * along < 0 and math.abs(along) > 0.3
     let stands = gas == 0 and math.abs(along) < 0.4
 
-    let brakes = if pedals.brake or stands or motion.change > 0 and math.abs(along) < 0.4 {
+    let brakes = if pedals.brake or stands or (motion.change > 0 and math.abs(along) < 0.4) {
         1
     } else if against {
         math.abs(gas)
@@ -733,7 +756,7 @@ let STEEP = 0.18             -- what the way has to take for first gear, as a sh
 fn motor(chassis: Chassis, motion: CarMotion, pedal: number, speed: number, soft: number) -> (number, number, number) {
     match chassis.motor {
         Straight(pull, power) => {
-            motion.gear = if speed < -0.3 or pedal < 0 and speed < 0.3 { -1 } else { 1 }
+            motion.gear = if speed < -0.3 or (pedal < 0 and speed < 0.3) { -1 } else { 1 }
             motion.revs = math.min(math.abs(speed), 9999)
             let most = math.min(pull, power / math.max(math.abs(speed), 0.1))
             (pedal * most * if pedal < 0 { 0.5 } else { 1 }, if pedal == 0 { pull * 0.06 } else { 0 }, 0)
@@ -815,7 +838,7 @@ fn change_gear(chassis: Chassis, box: Gearbox, motion: CarMotion, pressed: numbe
         return
     }
 
-    if gear > 2 and turns < down_at or gear == 2 and turns < LOW and pressed > 0.5 and takes > STEEP {
+    if (gear > 2 and turns < down_at) or (gear == 2 and turns < LOW and pressed > 0.5 and takes > STEEP) {
         shift(motion, (gear - 1) * way)
     }
 }

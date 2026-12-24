@@ -1,4 +1,4 @@
-use flight.{Body, Stick, axes, fly, PARTS}
+use flight.{Body, Stick, axes, bank, fly, PARTS}
 use plane.{Aircraft, Near, ahead_of, put}
 use units.{GRAVITY, STUD, studs}
 
@@ -15,6 +15,9 @@ let ROLL_FROM = 0.4
 let PUSH = 2.0
 let NEAR_DOWN = 0.35
 let FEET = 8.0
+
+-- What of that it does for the smallest bit to the side, where a real pilot leans a wing a little and waits.
+let GENTLY = 0.5
 
 -- What it takes for a hand's miss: a change of less than half a g it follows slowly, and one over six g at once
 -- (parts of the way in each step). Sideways it also asks how long it lasts: a turn is one from 2 g on that stays,
@@ -58,10 +61,18 @@ pub fn fly_to(near: Near, aim: Vector3, stick: Stick, helper: Helper? = nil) {
     let off = math.atan2(side.Magnitude, ahead)
     let to = if side.Magnitude > 1e-5 { side.Unit } else { up }
 
+    -- Up and to the side, seen against the horizon. Straight up or down there is none.
+    let steep = Vector3.yAxis - nose * nose.Y
+    let level = math.clamp(steep.Magnitude * 4 - 1, 0, 1)
+    let high = if level > 0 { steep.Unit } else { up }
+    let wide = nose.Cross(high)
+
     -- The turn: so much for each degree it is off, and near the end no more than can still be stopped in time.
     let quick = math.min(off * QUICK, math.sqrt(2 * STOP * off))
+    let turns = to * quick
+    let gently = turns.Dot(wide) * (1 - GENTLY) * math.clamp(1 - off / 0.2, 0, 1) * level
     let rate = if let hand = helper { turning(hand, aim) } else { Vector3.zero }
-    var asked = (to * quick + rate - nose * rate.Dot(nose)) * (pace / GRAVITY)
+    var asked = (turns - wide * gently + rate - nose * rate.Dot(nose)) * (pace / GRAVITY)
 
     if let hand = helper {
         let more = asked - hand.asked
@@ -71,13 +82,8 @@ pub fn fly_to(near: Near, aim: Vector3, stick: Stick, helper: Helper? = nil) {
     }
 
     -- What the lift has to give, in g, against the horizon: to the side and up. A little down is pushed, as far
-    -- as a pilot likes to hang in the straps; more is rolled over and pulled. Straight up or down there is no
-    -- horizon.
+    -- as a pilot likes to hang in the straps; more is rolled over and pulled.
     let push = asked + Vector3.yAxis
-    let steep = Vector3.yAxis - nose * nose.Y
-    let level = math.clamp(steep.Magnitude * 4 - 1, 0, 1)
-    let high = if level > 0 { steep.Unit } else { up }
-    let wide = nose.Cross(high)
     let small = math.clamp(2 - off / NEAR_DOWN, 0, 1) * level
     let x = push.Dot(wide)
     let y = math.max(push.Dot(high), -PUSH - 20 * (1 - small))
@@ -352,6 +358,29 @@ fn rocks(turn: number, miss: number) -> number {
     }
 
     sum
+}
+
+-- How far the wings lean at most when the circle goes so many degrees to the side.
+fn leans(degrees: number) -> number {
+    let near = Near(body: Body(at: Vector3(0, 2500 / STUD, 0), speed: Vector3(0, 0, -230), power: 60))
+    let stick = Stick(throttle: 0.77)
+    let helper = Helper()
+    var most = 0.0
+
+    for tick in 1..420 {
+        fly_to(near, aim_at(degrees * math.clamp((tick - 60) / 10, 0, 1), 0), stick, helper)
+        fly(near.body, near.inside, stick, 1 / 60, PARTS)
+        most = math.max(most, math.abs(math.deg(bank(near.body))))
+    }
+
+    most
+}
+
+test("a small move to the side leans the wings a little") {
+    let small = leans(4)
+    print("4 degrees to the side: {one(small)} of bank, 8: {one(leans(8))}, 20: {one(leans(20))}")
+    expect(small < 32)
+    expect(leans(20) > 75)
 }
 
 test("a hand's small misses don't rock the wings") {

@@ -2,6 +2,20 @@
 -- into. A game tells a player only of what they can see, so that no machine can show more. How to use it:
 -- docs/guides/seeing.md.
 --
+--     use rivet.skyline.{Skyline}
+--
+--     fn height(x: number, z: number) -> number {
+--         math.noise(x / 900, z / 900, 7) * 160
+--     }
+--
+--     let skyline = Skyline.of(Vector3(-3000, 0, -3000), Vector3(3000, 0, 3000), height)
+--
+--     let eye = Vector3(-900, height(-900, 0) + 5, 0)
+--     let tank = Vector3(1200, height(1200, 0), 0)
+--     print(if skyline.sees(eye, tank, tall: 9, wide: 18) { "there is a tank" } else { "a hill hides it" })
+--
+-- Change first: `cell`, the studs of a square, and `wood`, how high trees stand at a place.
+--
 -- The ground is kept as heights, one for each square. A look goes along the line from the eye to a thing's
 -- upper edge, square by square, and over eight at a time where the line passes above everything. Lower parts
 -- of a thing need no look: what hides its top hides them too. Of what is hidden the place that hides it is
@@ -215,7 +229,7 @@ pub struct Skyline {
                 let share = glance.share(eye, to)
 
                 if share > 0 and share < 1 {
-                    if not glance.wood and self.depth(eye, to, share) > 0 or self.hides(eye, to, share - part, share + part) != 0 {
+                    if (not glance.wood and self.depth(eye, to, share) > 0) or self.hides(eye, to, share - part, share + part) != 0 {
                         continue
                     }
                 }
