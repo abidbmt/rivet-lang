@@ -137,6 +137,152 @@ impl Effects {
     }
 }
 
+/// What one node does itself, its values aside, whatever it changes: the one
+/// table for every pass that asks whether a value can move, be left out, or be
+/// read again after it. [`Effects`] says which things change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Does {
+    /// Changes something, or runs or lets run code that may: a call, a push,
+    /// a new Instance, a wait.
+    pub changes: bool,
+    /// Can stop with an error.
+    pub stops: bool,
+    /// Leaves the lines it is in: a `return`, a `break`, a `try`.
+    pub leaves: bool,
+    /// Asks Roblox or the runtime for something, and changes nothing.
+    pub asks: bool,
+}
+
+impl Does {
+    pub const NOTHING: Does = Does {
+        changes: false,
+        stops: false,
+        leaves: false,
+        asks: false,
+    };
+    const CHANGES: Does = Does {
+        changes: true,
+        ..Does::NOTHING
+    };
+    const STOPS: Does = Does {
+        stops: true,
+        ..Does::NOTHING
+    };
+    const LEAVES: Does = Does {
+        leaves: true,
+        ..Does::NOTHING
+    };
+    const ASKS: Does = Does {
+        asks: true,
+        ..Does::NOTHING
+    };
+
+    /// Whether its place among the lines around it counts: what can stop
+    /// must not move over it, nor it over what can stop.
+    pub fn in_order(self) -> bool {
+        self.changes || self.stops || self.leaves
+    }
+}
+
+/// What the node does itself. Every kind is named, with no `_`: a kind this
+/// left out would count as doing nothing, and run in another order.
+pub fn does(p: &Program, e: TExprId) -> Does {
+    let stops_if = |stops: bool| if stops { Does::STOPS } else { Does::NOTHING };
+    // Luau stops at a key that is NaN.
+    let nan = |key: TypeId| matches!(p.types.get(key), Ty::Number | Ty::Any);
+    match &p.expr(e).kind {
+        gives_kinds!() => Does::NOTHING,
+        asks_kinds!() => Does::ASKS,
+        TExprKind::NewMap(_) | TExprKind::NewSet(_) => match p.types.get(p.expr(e).ty) {
+            Ty::Map(k, _) | Ty::Set(k) => stops_if(nan(*k)),
+            _ => Does::NOTHING,
+        },
+        // Reading a property can run engine code and stop; a struct's field
+        // is only read, but an entity's stops when it is gone.
+        TExprKind::Field(o, _) => match p.types.get(p.expr(*o).ty) {
+            Ty::Struct(..) | Ty::Data(..) => Does::ASKS,
+            Ty::Entity(s) if p.grouped.contains(s) => Does::ASKS,
+            _ => Does::STOPS,
+        },
+        // An int's division by 0 stops, unless it is known never to be.
+        TExprKind::Binary(BinOp::FloorDiv | BinOp::Mod, _, b)
+            if p.expr(e).ty == crate::types::INT =>
+        {
+            let sure = matches!(p.expr(*b).kind, TExprKind::Number(n) if n != 0.0)
+                || p.proven.nonzero.contains(&e);
+            stops_if(!sure)
+        }
+        // Arithmetic on numbers only gives its value; on Roblox data types it
+        // calls the engine, and a mistake stops.
+        TExprKind::Binary(..) | TExprKind::Neg(_) => stops_if(!matches!(
+            p.types.get(p.expr(e).ty),
+            Ty::Int | Ty::Number | Ty::Moment | Ty::Bool | Ty::String | Ty::Rich
+        )),
+        TExprKind::ListIndex(..) => Does::STOPS,
+        TExprKind::Child(_, s, i) => {
+            let ty = p.structs[*s as usize].fields[*i as usize].1;
+            if p.types.is_optional(ty) {
+                Does::ASKS
+            } else {
+                Does::STOPS
+            }
+        }
+        TExprKind::AsKidsSure(..) => Does::STOPS,
+        TExprKind::Return(_)
+        | TExprKind::Try(_)
+        | TExprKind::TryCall(_)
+        | TExprKind::Break(_)
+        | TExprKind::Continue => Does::LEAVES,
+        // Any call may change something, `math.floor` included: which ones
+        // don't is for `Effects`.
+        TExprKind::Call(..)
+        | TExprKind::Method(..)
+        | TExprKind::Static(..)
+        | TExprKind::Builtin(..)
+        | TExprKind::FireAll(..)
+        | TExprKind::Catch(_)
+        | TExprKind::ListFn(..) => Does::CHANGES,
+        TExprKind::Remove(..)
+        | TExprKind::Push(..)
+        | TExprKind::Clear(_)
+        | TExprKind::Retain(..)
+        | TExprKind::Sort(..)
+        | TExprKind::ListRemove(..)
+        | TExprKind::Pop(_)
+        | TExprKind::SetAdd(..) => Does::CHANGES,
+        TExprKind::NewInstance(..)
+        | TExprKind::SetAttr(..)
+        | TExprKind::TagAdd(..)
+        | TExprKind::TagRemove(..)
+        | TExprKind::EntityAdd(..)
+        | TExprKind::EntityRemove(..)
+        | TExprKind::AssetOf(..)
+        | TExprKind::Animate(..)
+        | TExprKind::SavedTrade(..)
+        | TExprKind::PlayerReset(_)
+        | TExprKind::PlayerLifeReset(..)
+        | TExprKind::Dirty(..)
+        | TExprKind::Synced(_) => Does::CHANGES,
+        // Any handler may run while they wait.
+        TExprKind::AsKidsWait(..)
+        | TExprKind::ChildWait(..)
+        | TExprKind::AttrWait(..)
+        | TExprKind::EventWait(_)
+        | TExprKind::Play(..) => Does::CHANGES,
+        // They run a function value now.
+        TExprKind::Follow(..)
+        | TExprKind::RowField(..)
+        | TExprKind::Given(..)
+        | TExprKind::Again(_)
+        | TExprKind::Show(_)
+        | TExprKind::ShowItem(..)
+        | TExprKind::Remake { .. } => Does::CHANGES,
+        // Only the head of a `for`, which walks what is there as it starts.
+        TExprKind::Entities(_) => Does::NOTHING,
+        TExprKind::Error => Does::CHANGES,
+    }
+}
+
 /// Every function's and every handler's changes, with what they call and
 /// what Roblox may run inside them.
 pub struct Analysis {
@@ -190,6 +336,19 @@ impl Analysis {
                         between_steps: on_the_clock(p, body),
                     }),
                     _ => {}
+                }
+            }
+        }
+        // What ends a thread, `life.end()`, runs its `defer`s before it is
+        // done: they run inside a call, wherever the lines around them do.
+        for b in all_blocks(p) {
+            for s in &b.stmts {
+                if let TStmt::Defer { body, .. } = s {
+                    entries.push(Entry {
+                        body,
+                        event: None,
+                        between_steps: false,
+                    });
                 }
             }
         }
@@ -297,9 +456,6 @@ impl Analysis {
     pub fn node(&self, p: &Program, e: TExprId) -> Effects {
         let mut d = Effects::default();
         node(p, e, &mut d);
-        if let Some(body) = p.in_place_fn(e) {
-            d.add(&direct_block(p, body));
-        }
         self.resolve(&d)
     }
 
@@ -466,6 +622,21 @@ fn between_steps(p: &Program, signal: TExprId) -> bool {
     }
 }
 
+/// Whether an `on` only begins to listen: to Roblox's own event, the game's
+/// own, an input struct's action, `part.entered`, which is tested each frame,
+/// or a save's loading. The rest are Rivet's, and run the block at once for
+/// what is there already.
+fn only_listens(p: &Program, signal: TExprId) -> bool {
+    match &p.expr(signal).kind {
+        TExprKind::Field(o, _) => p.types.class_of(p.expr(*o).ty).is_some(),
+        TExprKind::Fn(f) => p.fns[*f as usize].event,
+        TExprKind::InputSignal(..) => true,
+        TExprKind::SavedLoaded(_) | TExprKind::PlayerLife(_) => true,
+        TExprKind::Static(path, _) => path == "rivet_entered",
+        _ => false,
+    }
+}
+
 fn direct_block(p: &Program, b: &Block) -> Effects {
     let mut d = Effects::default();
     for s in &b.stmts {
@@ -495,8 +666,17 @@ fn direct_stmt(p: &Program, s: &TStmt, d: &mut Effects) {
             d.roblox = true;
             d.add(&direct_block(p, body));
         }
-        // A handler or a timer runs later, not here; a function runs when
-        // called; a client block runs on another machine.
+        // So does a handler of what is there already: `on life.ended` of a
+        // life that has ended, `on Rock.added` for each Rock there is. Each
+        // runs on its own thread, so a wait in it holds up nothing here.
+        TStmt::On { signal, body, .. } if !only_listens(p, *signal) => {
+            let mut run = direct_block(p, body);
+            run.yields = false;
+            run.roblox = true;
+            d.add(&run);
+        }
+        // Any other handler or a timer runs later, not here; a function runs
+        // when called; a client block runs on another machine.
         TStmt::On { .. }
         | TStmt::After { .. }
         | TStmt::Fn { .. }
@@ -551,11 +731,16 @@ fn direct_expr(p: &Program, e: TExprId, d: &mut Effects) {
             }
         }
     }
+}
+
+/// What one node does itself, and the function value it runs there and then.
+/// Every kind is named, with no `_`, as in [`does`].
+fn node(p: &Program, e: TExprId, d: &mut Effects) {
+    // A list's function written in place, `retain`'s; a following property's
+    // value, a remade block, and a value given or kept to be worked out again.
     if let Some(body) = p.in_place_fn(e) {
         d.add(&direct_block(p, body));
     }
-    // A following property's value, a remade block, and a value given or
-    // kept to be worked out again, run now too.
     if let TExprKind::Follow(_, f)
     | TExprKind::RowField(_, f)
     | TExprKind::Remake { body: f, .. }
@@ -565,10 +750,6 @@ fn direct_expr(p: &Program, e: TExprId, d: &mut Effects) {
     {
         d.add(&direct_block(p, body));
     }
-}
-
-/// What one node does itself.
-fn node(p: &Program, e: TExprId, d: &mut Effects) {
     let api = api();
     match &p.expr(e).kind {
         // A block's run, `await turn()`, runs one of the blocks given after
@@ -625,10 +806,44 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
                 d.yields |= matches!(lib, "task" | "coroutine");
             }
         }
-        // Printing fires LogService.MessageOut.
-        TExprKind::Builtin(Builtin::Print | Builtin::Warn, _)
-        | TExprKind::NewInstance(..)
-        | TExprKind::FireAll(..) => {
+        TExprKind::Builtin(b, args) => match b {
+            // Printing fires LogService.MessageOut.
+            Builtin::Print | Builtin::Warn => {
+                d.roblox = true;
+                d.engine = true;
+            }
+            // What was tied to a state's case ends, and its `defer`s run: for
+            // an enum some `until` names, the only ones it is written for.
+            Builtin::Went => {
+                let lived = |&a: &TExprId| match p.expr(a).kind {
+                    TExprKind::Number(n) => p.lived.contains(&(n as EnumId)),
+                    _ => true,
+                };
+                if args.first().is_none_or(lived) {
+                    d.roblox = true;
+                    d.engine = true;
+                }
+            }
+            Builtin::Error
+            | Builtin::Expect
+            | Builtin::ExpectCmp(_)
+            | Builtin::ParseInt
+            | Builtin::ParseNumber
+            | Builtin::Quote
+            | Builtin::Measuring
+            | Builtin::SubList
+            | Builtin::Go
+            | Builtin::StateLife
+            | Builtin::Escape
+            | Builtin::Hex => {}
+        },
+        TExprKind::NewInstance(..) | TExprKind::FireAll(..) => {
+            d.roblox = true;
+            d.engine = true;
+        }
+        // An animation loaded makes a track, a sound goes into the body, and
+        // the moves change what its Animate script holds.
+        TExprKind::AssetOf(..) | TExprKind::Animate(..) => {
             d.roblox = true;
             d.engine = true;
         }
@@ -639,12 +854,30 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         }
         // Reading an attribute, a tag or a child fires nothing: `GetAttribute`,
         // `HasTag`, `GetTagged`, `IsA` and `FindFirstChild` only look.
-        TExprKind::Attr(..)
-        | TExprKind::Tagged(_)
-        | TExprKind::AsTag(..)
-        | TExprKind::AsKids(..)
+        gives_kinds!()
+        | asks_kinds!()
+        | TExprKind::Field(..)
+        | TExprKind::Child(..)
         | TExprKind::AsKidsSure(..)
-        | TExprKind::Child(..) => {}
+        | TExprKind::NewMap(_)
+        | TExprKind::NewSet(_)
+        | TExprKind::Binary(..)
+        | TExprKind::Neg(_)
+        | TExprKind::ListIndex(..) => {}
+        // They leave, or the call inside does what is done.
+        TExprKind::Return(_)
+        | TExprKind::Try(_)
+        | TExprKind::TryCall(_)
+        | TExprKind::Catch(_)
+        | TExprKind::Break(_)
+        | TExprKind::Continue => {}
+        // The function value it runs is counted above.
+        TExprKind::Given(..) | TExprKind::Again(_) => {}
+        // Nothing keeps an entity struct's count, and a new thing is none
+        // that is there already.
+        TExprKind::EntityAdd(..) => {}
+        // They note what to send once the code running now is done.
+        TExprKind::Dirty(..) | TExprKind::Synced(_) => {}
         // Waits for an Instance, so any handler may run meanwhile.
         TExprKind::AttrWait(..) | TExprKind::AsKidsWait(..) | TExprKind::ChildWait(..) => {
             d.roblox = true;
@@ -728,6 +961,6 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             d.all = true;
             d.yields = true;
         }
-        _ => {}
+        TExprKind::Error => d.all = true,
     }
 }
