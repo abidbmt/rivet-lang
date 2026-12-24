@@ -277,6 +277,12 @@ struct Game {
         self.players[who] = self.players[who + 3]
         self.players[who + 3] = before
         let player = self.players[who]
+
+        -- Nobody is the same `Player` again. Here they are, the second time they come back.
+        for one in self.world.server.of(player) {
+            self.give(one, [0])
+        }
+
         let heard: [Sound] = []
         let ticks: [int] = []
         var steps = || 0

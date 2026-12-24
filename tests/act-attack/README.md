@@ -6,6 +6,7 @@
 |---|---|
 | `games/` | Random small games on random networks: `game.rivet` has the step, `net.rivet` the network and its machines, `hunt.rivet` plays, judges and cuts down |
 | `hunt.py` | Plays new ones, side by side |
+| `values/` | Random values of every kind, sent as what changed since a random earlier step: each must arrive as it does whole |
 | `short/` | A short game for each fault that was found and repaired |
 | `lies/` | A player whose machine lies: what each lie gains, and what it costs the server (that on Roblox alone: `rivet test tests/act-attack/lies --verbose --roblox`) |
 
@@ -15,7 +16,7 @@ python3 tests/act-attack/hunt.py --seconds 3600 --keep /tmp/found
 python3 tests/act-attack/hunt.py --seed 7010                  # one game again, cut down
 ```
 
-`cargo test --test act_at_once` runs `short/`, `lies/` and the first 60 random games. Each night `.github/workflows/act.yml` plays new ones for fifty minutes.
+`cargo test --test act_at_once` runs `short/`, `lies/`, `values/` and the first 60 random games. Each night `.github/workflows/act.yml` plays new ones for fifty minutes.
 
 ## What a random game has
 

@@ -4,7 +4,7 @@
     python3 tests/act-attack/hunt.py                              a minute of new games
     python3 tests/act-attack/hunt.py --seconds 3600 --keep /tmp/found
     python3 tests/act-attack/hunt.py --seed 7010                  one game again, cut down
-    python3 tests/act-attack/hunt.py --first 0 --games 6000       these games, whatever it takes
+    python3 tests/act-attack/hunt.py --first 1 --games 6000       these games, whatever it takes
     python3 tests/act-attack/hunt.py --all                        with the kinds that are left out while open
 
 It plays them with the library as this checkout has it, without a rebuild: `framework/act.rivet` and
@@ -104,7 +104,7 @@ def main():
         sys.exit("seed " in said)
 
     first = args.first if args.first is not None else random.randrange(10**9)
-    first -= first % BATCH
+    aligned = first - first % BATCH
     start = time.time()
     found = collections.defaultdict(list)
     played = 0
@@ -112,12 +112,14 @@ def main():
     def batch(n):
         if not args.games and time.time() - start > args.seconds:
             return 0
-        count = min(BATCH, args.games - n * BATCH) if args.games else BATCH
-        for seed, fault in faults_in(first + n * BATCH, count, args.all):
+        begin = max(first, aligned + n * BATCH)
+        end = aligned + (n + 1) * BATCH
+        count = (min(end, first + args.games) if args.games else end) - begin
+        for seed, fault in faults_in(begin, count, args.all):
             found[kind_of(fault)].append((seed, fault))
         return count
 
-    batches = -(-args.games // BATCH) if args.games else 10**6
+    batches = -(-(first - aligned + args.games) // BATCH) if args.games else 10**6
     with ThreadPoolExecutor(args.jobs) as pool:
         for step in range(0, batches, args.jobs):
             done = sum(pool.map(batch, range(step, min(step + args.jobs, batches))))
