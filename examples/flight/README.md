@@ -1,6 +1,6 @@
 # The F-16
 
-One F-16 that flies by published figures, and a grey one to hunt. The goal is an aircraft as real as DCS's that one can fly on the first day: a turn costs speed, height is money, and how hard it pulls is in the hand. The cockpit and the world are grey models until they have better ones.
+One F-16 that flies by published figures, and a grey one to hunt. The goal is an aircraft as real as DCS's that one can fly on the first day: a turn costs speed, height is money, and how hard it pulls is in the hand. The world is a grey model until it has a better one.
 
 The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies it, 60 times a second, on the server and at once on the pilot's own machine. After each step every number is rounded as it is sent, so both go on from the very same ones.
 
@@ -19,8 +19,11 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [dials.rivet](dials.rivet) | The green lines and numbers on the glass, and the frames round the others |
 | [jet.rivet](jet.rivet) | How an F-16 looks from outside: its moving parts, its burner, and the mist of a hard turn |
 | [mist.rivet](mist.rivet) | How wet the air is, and when a turn makes a cloud of it |
-| [art/](art/jet.py) | The F-16's shape and paint, made by a script |
-| [cockpit.rivet](cockpit.rivet) | What the pilot has around |
+| [art/](art/jet.py) | The F-16's and the cockpit's shape and paint, made by scripts |
+| [cockpit.rivet](cockpit.rivet) | What the pilot has around: panel, seat, stick and throttle |
+| [glass.rivet](glass.rivet) | The numbers and lines on the glass in front, which lie on the world |
+| [screens.rivet](screens.rivet) | The two screens on the panel, and the lamps over them |
+| [pen.rivet](pen.rivet) | Lines and words of light on a flat part, which the glass and the screens draw with |
 | [world.rivet](world.rivet) | The sea, the islands and the specks in the air, kept near the player |
 | [voice.rivet](voice.rivet) | What the aircraft sounds like at a moment, in the seat and from outside: only numbers |
 | [hear.rivet](hear.rivet) | Plays that round the pilot's head, and the others from where they are heard |
@@ -75,9 +78,10 @@ The published turns are pilots' readings of their own charts, on f-16.net's foru
 
 The sounds are cut and layered from free recordings of the Sonniss GameAudioGDC bundles: [credits.toml](credits.toml) has their makers. The hiss of the air, the horn and the two other warnings are made by a script.
 
-The mist's picture is Roblox's own `smoke_main`. The aircraft is ours, measured from the three-view in NASA TP-1538 (figure 2); [credits.toml](credits.toml) has its line. It has no maker's emblem and no air force's. Made again with Python, NumPy, SciPy and Pillow, then uploaded:
+The mist's picture is Roblox's own `smoke_main`. The aircraft and its cockpit are ours, measured from the three-view in NASA TP-1538 (figure 2); [credits.toml](credits.toml) has its line. It has no maker's emblem and no air force's. Made again with Python, NumPy, SciPy and Pillow, then uploaded:
 
 ```sh
 python3 examples/flight/art/jet.py examples/flight/art/jet.glb 4096
+python3 examples/flight/art/cockpit.py examples/flight/art/cockpit.glb 2048
 rivet assets examples/flight 126266032320624
 ```

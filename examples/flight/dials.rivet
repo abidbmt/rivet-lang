@@ -7,6 +7,14 @@ use units.{STUD, air_at, dial, feet, knots}
 let GREEN = Color3.fromRGB(150, 255, 180)
 let DIM = Color3.fromRGB(70, 190, 110)
 
+-- Where the numbers are now: on the screen when the aircraft is seen from outside, on the cockpit's glass, or, when the
+-- pilot looks past the glass, in the helmet: only the numbers.
+pub enum Shown {
+    Outside
+    Glass
+    Helmet
+}
+
 -- One of the others: which way, how far, and the name of the player who flies it.
 pub struct Seen {
     id: int
@@ -316,7 +324,7 @@ fn whole(value: number) -> string {
     "{math.round(value)}"
 }
 
-pub client fn show_dials(camera: Camera, body: Body, inside: Inside, throttle: number, aim: Vector3?, grip: Vector2?, others: [Seen], help: string, dt: number) {
+pub client fn show_dials(on_what: Shown, camera: Camera, body: Body, inside: Inside, throttle: number, aim: Vector3?, grip: Vector2?, others: [Seen], help: string, dt: number) {
     let (_, _, back) = axes(body)
     let nose = back * -1
     mark("nose", camera, nose)
@@ -324,10 +332,10 @@ pub client fn show_dials(camera: Camera, body: Body, inside: Inside, throttle: n
     -- While the head looks elsewhere, the nose's cross waits at the edge on the side where the nose is.
     if let cross = dials.marks["nose"] {
         let at = edge(camera, nose)
-        cross.Visible = true
+        cross.Visible = on_what != .Glass
         cross.Position = UDim2(0, at.X, 0, at.Y)
         let (_, seen) = on_screen(camera, nose)
-        let away = not seen
+        let away = not seen and on_what != .Glass
         say("ahead", if away { "nose" } else { "" })
 
         if let label = dials.words["ahead"] {
@@ -345,7 +353,8 @@ pub client fn show_dials(camera: Camera, body: Body, inside: Inside, throttle: n
         hand.Position = UDim2(0.5 + at.X * 0.42, 0, 0.5 + at.Y * 0.42, 0)
     }
 
-    mark("path", camera, if body.speed.Magnitude > 1 { body.speed.Unit } else { nil })
+    let outside = on_what == .Outside
+    mark("path", camera, if outside and body.speed.Magnitude > 1 { body.speed.Unit } else { nil })
     mark("aim", camera, aim)
     show_others(camera, others, dt)
 
@@ -359,7 +368,7 @@ pub client fn show_dials(camera: Camera, body: Body, inside: Inside, throttle: n
         let steep = math.rad((k - 9) * 10)
         let (at, seen) = on_screen(camera, ahead * math.cos(steep) + Vector3.yAxis * math.sin(steep))
         let from_nose = math.abs(math.asin(math.clamp(nose.Y, -1, 1)) - steep)
-        rung.Visible = seen and (k == 9 or from_nose < 0.35)
+        rung.Visible = outside and seen and (k == 9 or from_nose < 0.35)
         rung.Position = UDim2(0, at.X, 0, at.Y)
         rung.Rotation = tilt
     }
@@ -370,7 +379,13 @@ pub client fn show_dials(camera: Camera, body: Body, inside: Inside, throttle: n
     say("left", "M {string.format("%.2f", speed / air_at(height).sound)}   {string.format("%.1f", inside.load)} g   {whole(inside.alpha)}°")
     say("height", "{whole(feet(height) / 10)}0")
     say("right", "{whole(feet(body.speed.Y) * 60 / 100)}00 ft/min   {whole((math.deg(math.atan2(nose.X, -nose.Z)) + 360) % 360)}°")
-    say("power", "{whole(throttle * 100)}%{if body.power > 78 { "  BURNER" } else { "" }}   {whole(inside.fuel)} kg")
+    say("power", "{whole(throttle * 100)}%{if body.power > 50 { "  BURNER" } else { "" }}   {whole(inside.fuel)} kg")
 
     say("help", help)
+
+    for name in ["speed", "left", "height", "right", "power"] {
+        if let label = dials.words[name] {
+            label.Visible = outside or on_what == .Helmet and name != "right" and name != "power"
+        }
+    }
 }
