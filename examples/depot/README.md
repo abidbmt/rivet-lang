@@ -13,6 +13,7 @@ One player commands a side, two play each other, and a side without a player sen
 | Fight on the way | F, then click: they stand while there is somebody to fire at |
 | Attack | right click on one of the others |
 | Hold, stop | H, X |
+| Nothing | whoever has nothing to do goes at the foes their side sees within 120 studs, unless told to hold |
 | One after another | hold Shift while sending |
 | Look | W A S D or the screen's edge, and the wheel |
 
@@ -23,6 +24,9 @@ The ring at the mouse is red, with "Can't get there", where a click would do not
 **One way for all.** An order finds the way once, for everybody it is for. Near its end each takes a place
 of their own, the first to come the farthest, so that nobody stands in the way of the next. Nobody ever
 waits: whoever is too near is pushed apart, a little softly, so a crowd flows through a gap like sand.
+
+**Cars in front.** Sent off together, the cars lead, a little faster than the men, and the guns come last.
+Where two crowds meet, men slip past each other, and cars never drive into each other.
 
 **At once.** A client starts the units it sends at the click, by its own map, and slides them over to where
 the server says a third of a second later. The server starts them in its next step.
@@ -44,7 +48,7 @@ machine that stands still says why.
 | [units.rivet](units.rivet) | A unit, its kinds, what it can be told, and a march |
 | [crowd.rivet](crowd.rivet) | Where each goes in a step, who takes which place, and who stands. [rivet.crowd](../../framework/crowd.rivet) pushes them apart |
 | [orders.rivet](orders.rivet) | What an order does, and what comes after it |
-| [sight.rivet](sight.rivet), [fight.rivet](fight.rivet) | What a side sees, and who fires at whom |
+| [sight.rivet](sight.rivet), [fight.rivet](fight.rivet), [guard.rivet](guard.rivet) | What a side sees, who fires at whom, and who goes at them without being told |
 | [factory.rivet](factory.rivet), [plant.rivet](plant.rivet) | Machines and belts, and where each side's stand |
 | [guns.rivet](guns.rivet) | The big guns, and what a shell does |
 | [battle.rivet](battle.rivet) | A step of all of it, with the tests of orders |
@@ -69,7 +73,8 @@ They squeeze in a gap, and so beat the ideal: there, two men may come within a t
 
 On a real Roblox server (24 December 2026, `rivet test --roblox`), with 600 a side in one battle, nobody
 falling: a step takes 4.1 ms, and under 6.5 ms in 95 of 100; 6.8 ms on the slowest of six servers. It is
-spread over three frames, ten times a second. An order to 600 takes 6.5 ms. In a step about 310 of the 1,200 units need a
+spread over three frames, ten times a second. An order to 600 takes about 8 ms.
+In a whole battle for the middle the slowest of 600 steps takes 15 ms, and a step's two long parts lie in two frames. In a step about 310 of the 1,200 units need a
 word, 6 bytes each: 19 KB a second to a player who sees them all. A side's belts are about 90 bytes a second.
 
 The 40 machines take 0.01 ms of a step, and 20,000 more that stand still 0.02 ms.

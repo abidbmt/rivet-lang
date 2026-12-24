@@ -1,0 +1,91 @@
+-- A test presses what a player's screen shows, by its words: a button's own, a label's on it, and the prompt of the
+-- thing they stand by.
+
+var bought: [string] = []
+var opened = 0
+
+@limit(per_second: 20)
+server remote fn buy(player: Player, what: string) {
+    bought.push("{player.Name} {what}")
+}
+
+client var over = ""
+
+client fn row(text: string) -> TextButton {
+    let pick = TextButton(Text: text)
+
+    on pick.MouseEnter {
+        over = text
+    }
+
+    on pick.MouseLeave {
+        print("left {text}")
+    }
+
+    on pick.Activated {
+        if over == text {
+            buy(text)
+        }
+    }
+
+    pick
+}
+
+client {
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.PlayerGui ?? return
+    let shop = ScreenGui(Name: "Shop", Parent: gui)
+    row("Sword").Parent = shop
+    row("Shield").Parent = shop
+
+    let hidden = Frame(Visible: false, Parent: shop)
+    row("Crown").Parent = hidden
+
+    let close = ImageButton(Parent: shop) {
+        TextLabel(Text: "Close")
+    }
+
+    on close.Activated {
+        shop.Enabled = false
+    }
+}
+
+let chest = Part(Name: "Chest", Position: Vector3(0, 3, 0), Anchored: true, Parent: workspace)
+let lid = ProximityPrompt(ActionText: "Open", HoldDuration: 1, Parent: chest)
+
+on lid.Triggered |player| {
+    opened += 1
+    print("{player.Name} opens it")
+}
+
+test("a click buys what it is on") {
+    let ana = await join("Ana")
+
+    press(ana, "Sword")
+    press(ana, "Shield")
+    expect(bought.join(", ") == "Ana Sword, Ana Shield")
+
+    press(ana, "Close")
+}
+
+test("a prompt is held for as long as it asks") {
+    let ana = await join("Ana", at: Vector3(6, 3, 0))
+
+    press(ana, "Open")
+    expect(opened == 0)
+    await task.wait(1.1)
+    expect(opened == 1)
+}
+
+test("a button that is not there") {
+    let ana = await join("Ana", at: Vector3(6, 3, 0))
+
+    press(ana, "Crown")
+}
+
+test("too far for the prompt") {
+    let ana = await join("Ana", at: Vector3(60, 3, 0))
+
+    press(ana, "Close")
+    press(ana, "Open")
+}

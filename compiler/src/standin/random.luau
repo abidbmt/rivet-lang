@@ -396,6 +396,16 @@ return function(S, args, load_script)
 	-- the server from one look to the next, twice, and is something else on the
 	-- player's side at both, never got there.
 	local side, looks, seen, off = nil, 0, {}, {}
+	-- What was behind at the last look, watched each frame until the next: what
+	-- goes up and down on the server is as it was again now and then.
+	local watched = {}
+	local function watch()
+		for k, w in watched do
+			if not same(w.record[w.field], seen[k]) then
+				off[k], watched[k] = nil, nil
+			end
+		end
+	end
 	local behind = {} -- how many looks in a row a `synced var` wasn't sent
 	local function compare()
 		for _, s in synced do
@@ -408,10 +418,11 @@ return function(S, args, load_script)
 		end
 		if side == nil or looks == 3 or side.gone or side.gap ~= nil then
 			local all = if S.sides then S.sides.sides else {}
+			watched = {}
 			side, looks, seen, off = if #all > 0 then all[int(#all)] else nil, 0, {}, {}
 		end
 		if side == nil or mines[side] == nil or side.gone or side.gap ~= nil or side.p.Parent == nil then
-			side = nil
+			side, watched = nil, {}
 			return
 		end
 		looks += 1
@@ -428,6 +439,7 @@ return function(S, args, load_script)
 						fault("differs", `{k} is {short(there)} on {side.p.Name}'s side, and has been {short(now)} on the server for {CALM / 60 * 2} s`)
 					end
 					seen[k] = copy(now)
+					watched[k] = if off[k] then { record = record, field = field[1] } else nil
 				end
 			end
 		end
@@ -452,6 +464,9 @@ return function(S, args, load_script)
 			if sorted[30] > 3 / 60 then
 				fault("step", "a step of the server takes longer than three frames, second after second")
 			end
+		end
+		if next(watched) ~= nil then
+			watch()
 		end
 		if began and I.frame() % CALM == 0 then
 			compare()

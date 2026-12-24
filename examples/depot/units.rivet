@@ -36,6 +36,7 @@ pub struct Task {
     order: Order
     units: [Unit]
     marches: [Kind: March]? = nil
+    on_guard: bool = false  -- nobody told them: they stop for any foe on the way
     looked: int = 0         -- the step in which the way to a prey that moves was last worked out
 }
 
@@ -45,6 +46,7 @@ pub struct March {
     goal: Vector3
     free: [Vector3]
     count: int
+    pace: number = math.huge -- studs a second at most: cars sent along with men don't leave them behind
     prey: Unit? = nil       -- whom it chases, instead of going to places
     front: Vector3? = nil   -- the way it comes to its end, where everybody who stands there faces
 }
@@ -62,19 +64,19 @@ pub struct Kit {
 
 let RIFLEMAN = Kit(round: 2, pace: 14, weight: 1, health: 100, range: 56, damage: 4, reload: 12)
 let GUNNERS = Kit(round: 2.4, pace: 11, weight: 1.5, health: 140, range: 72, damage: 2, reload: 3)
-let CAR = Kit(round: 5, pace: 26, weight: 12, health: 700, range: 64, damage: 25, reload: 25)
+let CAR = Kit(round: 5, pace: 26, weight: 12, health: 1500, range: 64, damage: 25, reload: 25)
 
 -- In the order they stand at the end of a march, from the front.
 pub enum Kind {
+    Car
     Rifleman
     Gunners
-    Car
 
     fn kit(self) -> Kit {
         match self {
+            Car => CAR
             Rifleman => RIFLEMAN
             Gunners => GUNNERS
-            Car => CAR
         }
     }
 }

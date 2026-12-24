@@ -87,7 +87,7 @@ client fn free() -> Soldier? {
     let busy = mine.word != "fit" or mine.helps or mine.carries or first_words() != "" or line != ""
     let on_foot = me.near.doing == .Up and me.near.body.climb == nil
 
-    if busy or reading or played != nil or not on_foot { nil } else { me }
+    if busy or reading() or played != nil or not on_foot { nil } else { me }
 }
 
 client fn in_danger(me: Soldier) -> bool {
@@ -169,7 +169,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
                 let me = free() ?? return false
                 me.near.body.velocity.Magnitude < METRE / 2 and not in_danger(me)
             },
-            done: || reading,
+            done: reading,
             wait: 5,
         )
         Follow => Ask(
