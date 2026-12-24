@@ -1,0 +1,10 @@
+ok    a test that returns early checks nothing, but it checked nothing
+      it ended without running an `expect`: the first is at checks-nothing.rivet:7
+ok    one that goes on checks
+ok    an `expect` in a branch not taken, but it checked nothing
+      it ended without running an `expect`: the first is at checks-nothing.rivet:17
+ok    a handler that never runs, but it checked nothing
+      it ended without running an `expect`: the first is at checks-nothing.rivet:26
+ok    a handler that runs
+ok    one with no `expect` checks that nothing stops
+6 tests: 6 passed (3 checked nothing), 0 failed
