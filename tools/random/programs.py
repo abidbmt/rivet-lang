@@ -49,7 +49,7 @@ value struct V: Scored {
     }
 }
 var truth = true
-var never = false
+var never_so = false
 var g0 = 3
 let gl: [int] = [5, 1, 4]
 let gm: [int: int] = [2: 7]
@@ -148,7 +148,7 @@ var hook: fn() -> int = || 0
 fn unhook() {
     hook = || 1
     truth = not truth
-    never = not never
+    never_so = not never_so
 }
 fn same[T](x: T) -> T {
     x
