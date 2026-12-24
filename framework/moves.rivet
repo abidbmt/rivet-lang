@@ -85,27 +85,31 @@ pub struct Kit {
     -- How much health comes back in a second, once nobody has hurt them for a while.
     mends: number = 0
 
-    -- In a row, each press as one ends links the next. A heavy one may follow any.
+    -- In a row, each press as one ends links the next. A heavy one may follow any, and so may those with a button of
+    -- their own: a kick, a throw.
     row: [Move]
     heavy: [Move] = []
+    also: [Move] = []
 
     -- How far the tip reaches from the shoulder.
     fn reach(self) -> number {
         self.arm + self.blade
     }
 
-    fn count(self) -> int {
-        self.row.len() + self.heavy.len()
+    -- A move has a place: those of the row first, then the heavy ones, then the others.
+    fn move(self, place: int) -> Move {
+        let heavy = place - self.row.len()
+        let also = heavy - self.heavy.len()
+        if heavy <= 0 { self.row[place] } else if also <= 0 { self.heavy[heavy] } else { self.also[also] }
     }
 
-    -- By its place: those of the row first, then the heavy ones.
-    fn move(self, place: int) -> Move {
-        let past = place - self.row.len()
-        if past <= 0 { self.row[place] } else { self.heavy[past] }
+    fn count(self) -> int {
+        self.row.len() + self.heavy.len() + self.also.len()
     }
 
     fn throws(self) -> bool {
-        self.row.find(|move| move.throws != nil) != nil or self.heavy.find(|move| move.throws != nil) != nil
+        let does = |move: Move| move.throws != nil
+        self.row.find(does) != nil or self.heavy.find(does) != nil or self.also.find(does) != nil
     }
 
     fn first_heavy(self) -> int {
@@ -114,13 +118,14 @@ pub struct Kit {
 
     -- The move that another press links to this one, or `nil` at the end of a row.
     fn next(self, place: int) -> int? {
-        let ends = place == self.row.len() or place == self.row.len() + self.heavy.len()
-        if ends { nil } else { place + 1 }
+        let heavies = self.row.len() + self.heavy.len()
+        if place == self.row.len() or place >= heavies { nil } else { place + 1 }
     }
 
     -- The move that this one follows, or `nil` for the first of a row.
     fn before(self, place: int) -> int? {
-        if place == 1 or place == self.first_heavy() { nil } else { place - 1 }
+        let heavies = self.row.len() + self.heavy.len()
+        if place == 1 or place == self.first_heavy() or place > heavies { nil } else { place - 1 }
     }
 }
 

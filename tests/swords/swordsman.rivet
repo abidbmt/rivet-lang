@@ -1,4 +1,4 @@
-use rivet.act.{Nothing, Step, Thing}
+use rivet.act.{Nothing, Press, Step, Thing}
 use rivet.melee.{Clash, Fight, FightHands, Fighting, Guarding, Paces}
 use rivet.moves.{Kit}
 use rivet.turns.{Habits}
@@ -57,6 +57,7 @@ pub struct Own {
 
 pub struct Hands {
     fight: FightHands = FightHands()
+    throw: Press = Press(keep: 0.35)
 }
 
 pub type Swordsman = Thing[Near, Own, Nothing, Hands]

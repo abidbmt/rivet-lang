@@ -327,8 +327,9 @@ pub struct Fight[N, O, K, H, E] {
     fell: fn(Thing[N, O, K, H], Thing[N, O, K, H]) = |_, _| {}
 
     -- One step, before the legs'. How fast a blow throws them back, or `nil`. With `able: false` the hands hold
-    -- nothing: no move begins, and the shield comes down.
-    fn step(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E], able: bool = true) -> Vector3? {
+    -- nothing: no move begins, and the shield comes down. `also` are the presses of the game's own hands that begin the
+    -- moves of `Kit.also`, in the same order.
+    fn step(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E], able: bool = true, also: [Press] = []) -> Vector3? {
         let mine = self.fighting(man.near)
         self.fly(man, at)
 
@@ -340,7 +341,7 @@ pub struct Fight[N, O, K, H, E] {
         self.settle(man, kit, at)
 
         if not mine.since.frozen() {
-            self.act(man, kit, at, able)
+            self.act(man, kit, at, able, also)
         }
 
         if man.player != nil { self.meet(man, kit, at) } else { nil }
@@ -553,7 +554,7 @@ pub struct Fight[N, O, K, H, E] {
         }
     }
 
-    fn act(self, man: Thing[N, O, K, H], kit: Kit, at: Step[N, O, K, H, E], able: bool) {
+    fn act(self, man: Thing[N, O, K, H], kit: Kit, at: Step[N, O, K, H, E], able: bool, also: [Press]) {
         let mine = self.fighting(man.near)
         let hands = self.hands(man.hands)
         let guards = able and hands.guard
@@ -564,11 +565,13 @@ pub struct Fight[N, O, K, H, E] {
                     self.raise(man)
                 } else if able and kit.heavy.len() > 0 and hands.heavy.take() {
                     self.begin(man, at, kit.first_heavy())
+                } else if let other = if able { asked(kit, also) } else { nil } {
+                    self.begin(man, at, other)
                 } else if able and hands.cut.take() {
                     self.begin(man, at, 1)
                 }
             }
-            Move(place) => self.go_on(man, kit, at, place, able)
+            Move(place) => self.go_on(man, kit, at, place, able, also)
             Guard(_) => {
                 if not guards {
                     mine.go(.Ready)
@@ -601,7 +604,7 @@ pub struct Fight[N, O, K, H, E] {
         self.fighting(man.near).go(.Guard(own.parries and own.down.age() >= self.how.parry_rest))
     }
 
-    fn go_on(self, man: Thing[N, O, K, H], kit: Kit, at: Step[N, O, K, H, E], place: int, able: bool) {
+    fn go_on(self, man: Thing[N, O, K, H], kit: Kit, at: Step[N, O, K, H, E], place: int, able: bool, also: [Press]) {
         let mine = self.fighting(man.near)
         let hands = self.hands(man.hands)
         let move = kit.move(place)
@@ -633,6 +636,8 @@ pub struct Fight[N, O, K, H, E] {
 
                 if able and kit.heavy.len() > 0 and hands.heavy.take() {
                     self.begin(man, at, if place > kit.row.len() { next ?? kit.first_heavy() } else { kit.first_heavy() })
+                } else if let other = if able { asked(kit, also) } else { nil } {
+                    self.begin(man, at, other)
                 } else if able and next != nil and place < kit.row.len() and hands.cut.take() {
                     self.begin(man, at, place + 1)
                 } else if over and guards {
@@ -1070,6 +1075,17 @@ pub struct Fight[N, O, K, H, E] {
         let way = here.at - blow.from
         if way.Magnitude > 0.01 { Vector3(way.X, 0, way.Z).Unit } else { -ahead_of(here.yaw) }
     }
+}
+
+-- The place of the first move with a button of its own that is pressed.
+fn asked(kit: Kit, also: [Press]) -> int? {
+    for (i, press) in also.enumerate() {
+        if i <= kit.also.len() and press.take() {
+            return kit.row.len() + kit.heavy.len() + i
+        }
+    }
+
+    nil
 }
 
 fn has_met(met: [Met], of: int, move: int, thrown: bool) -> bool {

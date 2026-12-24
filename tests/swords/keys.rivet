@@ -13,4 +13,7 @@ pub client input struct Keys {
 
     @keys(.MouseRightButton, .ButtonL1, touch: "Shield")
     guard: bool
+
+    @keys(.Q, .ButtonY, touch: "Knife")
+    throw: bool
 }

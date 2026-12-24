@@ -46,6 +46,21 @@ pub let SWORD = Kit(
             carries: 0.9 * METRE,
         ),
     ],
+
+    -- With a button of its own: a knife, in a low arc.
+    also: [
+        Move(
+            winds: 0.35,
+            cuts: 0.1,
+            recovers: 0.7,
+            from: Way(left: -40, up: 110),
+            to: Way(left: 10, up: 0),
+            harm: 15,
+            force: 20,
+            staggers: 0.3,
+            throws: Throw(fast: 18 * METRE, far: 12 * METRE, lift: 1 * METRE, drop: 4 * METRE),
+        ),
+    ],
 )
 
 pub let CLUB = Kit(

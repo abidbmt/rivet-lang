@@ -169,6 +169,23 @@ test("a stone flies, strikes the first on its way once, and a shield stops it") 
     expect(slinger.near.fight.flying == nil)
 }
 
+test("a button of its own begins its own move, from a stand or after a cut") {
+    let quiet = quiet()
+    let man = quiet.put(.Knight, Vector3.zero)
+    let raider = quiet.put(.Raider, Vector3(0, 0, -7))
+    man.hands.throw.press()
+    quiet.run(1.1)
+    expect(raider.near.fight.health == 45 and man.near.fight.moves == 1)
+    quiet.run(1)
+    man.hands.fight.cut.press()
+    quiet.run(0.3)
+    man.hands.throw.press()
+    quiet.run(0.2)
+    expect(man.near.fight.moves == 3 and man.near.fight.move() == SWORD.count())
+    quiet.run(2)
+    expect(raider.near.fight.health == 30 and man.near.fight.doing == .Ready)
+}
+
 test("whatever is pressed, nobody is stuck") {
     let quiet = quiet()
     let luck = Random.new(3)
@@ -187,6 +204,7 @@ test("whatever is pressed, nobody is stuck") {
                 match luck.NextInteger(1, 40) {
                     1 | 2 | 3 | 4 => hands.cut.press()
                     5 | 6 => hands.heavy.press()
+                    12 | 13 => man.hands.throw.press()
                     7 | 8 | 9 => hands.guard = not hands.guard
                     10 | 11 => {
                         hands.walk = Vector2(luck.NextNumber(-1, 1), luck.NextNumber(-1, 1))

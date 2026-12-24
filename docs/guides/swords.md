@@ -64,6 +64,21 @@ pub let SWORD = Kit(
             carries: 0.9 * METRE,
         ),
     ],
+
+    -- With a button of its own: a knife, in a low arc.
+    also: [
+        Move(
+            winds: 0.35,
+            cuts: 0.1,
+            recovers: 0.7,
+            from: Way(left: -40, up: 110),
+            to: Way(left: 10, up: 0),
+            harm: 15,
+            force: 20,
+            staggers: 0.3,
+            throws: Throw(fast: 18 * METRE, far: 12 * METRE, lift: 1 * METRE, drop: 4 * METRE),
+        ),
+    ],
 )
 
 pub let CLUB = Kit(
@@ -108,6 +123,7 @@ A move winds up to `from`, cuts on its way to `to`, and recovers. Everything tak
 |---|---|
 | `row` | One press begins the first. Another press, as one ends, links the next. |
 | `heavy` | The heavy button's, from a stand or after any move of the row. More than one is a row of its own. |
+| `also` | Each has a button of its own: a throw, a kick. The game holds the presses in its own hands and gives them to `fight.step` in the same order. |
 | `force` | What it takes from a shield. |
 | `breaks` | It beats a shield aside whatever is left of it, and a third of its harm comes through. |
 | `staggers` | How long whoever it finds stands. |
@@ -123,7 +139,7 @@ The parts are plain structs. You hold them in your own, beside your own fields, 
 
 ```rivet
 -- swordsman.rivet
-use rivet.act.{Nothing, Step, Thing}
+use rivet.act.{Nothing, Press, Step, Thing}
 use rivet.melee.{Clash, Fight, FightHands, Fighting, Guarding, Paces}
 use rivet.moves.{Kit}
 use rivet.turns.{Habits}
@@ -182,6 +198,7 @@ pub struct Own {
 
 pub struct Hands {
     fight: FightHands = FightHands()
+    throw: Press = Press(keep: 0.35)
 }
 
 pub type Swordsman = Thing[Near, Own, Nothing, Hands]
@@ -193,6 +210,8 @@ pub let fight: Fight[Near, Own, Nothing, Hands, Clash] = Fight(
     guarding: |own| own.guard,
     hands: |hands| hands.fight,
     kit: |near| near.kind.kit(),
+    at: |near| near.at,
+    faces: |near| near.yaw,
     foes: |near, other| near.kind == .Knight or other.kind == .Knight,
     told: |clash| clash,
 )
@@ -205,7 +224,7 @@ pub fn stand(man: Swordsman, at: Vector3) {
 }
 ```
 
-`Fighting` is what everybody is told of a fighter, `Guarding` what only their own player knows, and `FightHands` what their hands ask. `foes` is the whole rule of who strikes whom.
+`Fighting` is what everybody is told of a fighter, `Guarding` what only their own player knows, and `FightHands` what their hands ask. `foes` is the whole rule of who strikes whom. All of these are asked several times a step, so they only look something up: a kit that is worked out, for somebody with rings on, is kept until what they wear changes.
 
 A game with walls gives `free: |from, to| ...` too, how much of a straight way is free, 1 for all of it. Then a wall stops a blade and what is thrown. `fell: |man, by| ...` runs on the server when somebody falls.
 
@@ -222,7 +241,7 @@ fn step(man: Swordsman, at: Now) {
     let near = man.near
     let hands = man.hands.fight
 
-    if let push = fight.step(man, at) {
+    if let push = fight.step(man, at, also: [man.hands.throw]) {
         near.velocity = push
     }
 
@@ -256,7 +275,7 @@ pub client let screen = screen_of(rules(), Players.LocalPlayer!, |clash| {
 pub let arena = host(rules())
 ```
 
-`fight.step` does the hands, the blade and whatever comes at this one. It gives back how fast a blow throws them back. The rest is the legs: `faced` turns the body, slower in a blow; `stride` is its speed, which a move or a raised shield holds back; `apart` keeps bodies out of each other. On a ground with walls, the last line goes through whatever keeps your bodies out of them.
+`fight.step` does the hands, the blade and whatever comes at this one. Everything a fighter does goes on in it, so it runs for whoever has fallen too. With `able: false` the hands hold nothing, for somebody who opens a door. It gives back how fast a blow throws them back. The rest is the legs: `faced` turns the body, slower in a blow; `stride` is its speed, which a move or a raised shield holds back; `apart` keeps bodies out of each other. On a ground with walls, the last line goes through whatever keeps your bodies out of them.
 
 ## Raiders who take turns
 
@@ -315,10 +334,13 @@ pub client input struct Keys {
 
     @keys(.MouseRightButton, .ButtonL1, touch: "Shield")
     guard: bool
+
+    @keys(.Q, .ButtonY, touch: "Knife")
+    throw: bool
 }
 ```
 
-Each key goes to the hand of its own name in `FightHands`.
+Each key goes to the hand of its own name, in `FightHands` or in your own `Hands`.
 
 ## What the player sees
 
@@ -422,7 +444,7 @@ client {
 }
 ```
 
-`fight.drawn` is what somebody does as this screen shows it, with what this player's own blows did to them already. `fight.blade` is where the blade is, the same one that strikes, and `fight.thrown` where a stone flies.
+`fight.drawn` is what somebody does as this screen shows it, with what this player's own blows did to them already. `fight.blade` is where the blade is, the same one that strikes, and `fight.thrown` where a stone flies. Whoever threw it is its `man`, and each has one in the air at a time.
 
 What a blow sounds and looks like comes as a `Clash`:
 
@@ -476,7 +498,7 @@ arena.before = |tick| {
 arena.run()
 ```
 
-Run `rivet dev`, and walk north. The left button cuts, R strikes heavily, and the right button holds the shield.
+Run `rivet dev`, and walk north. The left button cuts, R strikes heavily, Q throws a knife, and the right button holds the shield.
 
 ## Who is right
 
@@ -504,7 +526,7 @@ let how = Fencing(hit_stop: 0.09, parried: 1.8, front: 60)
 
 ## Add a move of your own
 
-A third cut is one more `Move` in `row`, and an axe is another `Kit`. No file of the library changes, and the raiders use it as soon as their kit holds it.
+A third cut is one more `Move` in `row`, and an axe is another `Kit`. A kick goes in `also`, with a `Press` in your `Hands` and a key. No file of the library changes, and the raiders use what is in the `row` and `heavy` of their kit.
 
 A new kind of raider is a kit and its habits. The slinger above is all of one: a kit with one move, and one line of habits.
 

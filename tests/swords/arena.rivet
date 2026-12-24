@@ -7,7 +7,7 @@ fn step(man: Swordsman, at: Now) {
     let near = man.near
     let hands = man.hands.fight
 
-    if let push = fight.step(man, at) {
+    if let push = fight.step(man, at, also: [man.hands.throw]) {
         near.velocity = push
     }
 
