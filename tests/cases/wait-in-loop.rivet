@@ -1,0 +1,67 @@
+-- While a loop waits, any other code may run: the top level after a wait of
+-- its own, a function given to `task.delay`. What it read before, it reads
+-- again.
+struct Foe {
+    hp: int
+    names: [string]
+}
+
+let foes: [int] = [5, 1, 4]
+let foe = Foe(hp: 3, names: [])
+var wave = 0
+event fn next_wave(n: int)
+
+fn grow() {
+    foes.push(1)
+    foe.hp += 1
+    foe.names.push("x")
+    wave += 1
+}
+
+spawn {
+    for _ in 1..4 {
+        print("each second: {foes.len()} {foe.hp} {foe.names.len()} {wave}")
+        await task.wait(1)
+    }
+}
+
+spawn {
+    for _ in 1..2 {
+        print("each wave: {foes.len()} {foe.hp} {foe.names.len()} {wave}")
+        await next_wave
+    }
+}
+
+await task.wait(0.5)
+foes.push(1)
+foe.hp += 1
+foe.names.push("x")
+wave += 1
+next_wave(1)
+task.delay(1, grow)
+await task.wait(1)
+task.delay(1, || foes.push(1))
+await task.wait(1.5)
+
+-- A function given to a Luau call runs inside it.
+let hits: [string] = []
+
+fn note(m: string) -> string {
+    hits.push(m)
+    "b"
+}
+
+fn count(s: string) -> int {
+    let before = hits.len()
+
+    let (_, first) = string.gsub(s, "a", |m: string| {
+        hits.push(m)
+        "b"
+    })
+
+    print("{before} {hits.len()} {first}")
+    let (_, second) = string.gsub(s, "a", note)
+    hits.len() + second
+}
+
+print(count("aaa"))

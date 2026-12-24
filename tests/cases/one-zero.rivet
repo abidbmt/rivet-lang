@@ -1,0 +1,38 @@
+-- `math.round`, `math.ceil` and `-n` give an int `0`, never Luau's `-0`,
+-- which equals it and shows as `-0`: a timer's last second, a level cockpit.
+struct Dial {
+    turned: int
+    pitch: number
+}
+
+fn degrees(x: number) -> int {
+    math.round(x)
+}
+
+fn back(n: int) -> int {
+    -n
+}
+
+let dial = Dial(turned: 0, pitch: -0.02)
+let left = dial.pitch * 10
+print("{math.ceil(left)} {math.round(left)} {degrees(left)} {back(dial.turned)} {-dial.turned} {-0}")
+print("{math.max(math.ceil(left), 0)} {math.round(left * 2) / 10} {math.round(left / 4) * 4}")
+print([0.2, -0.2, -0.6, -1.5].map(|x| math.round(x)))
+print([0, 2, -3].map(|n| -n))
+
+-- Where the two zeros can't be told apart, it is written as Luau's own.
+print("{math.round(left) + 3} {3 - math.ceil(left)} {-dial.turned + 2} {(math.round(left) + 360) % 360}")
+print("{math.round(left) == 0} {-dial.turned < 1} {math.round(left) % 7}")
+
+var n = 0
+n += math.round(left)
+n -= math.round(left)
+n = -n
+print(n)
+
+for i in -dial.turned..math.ceil(1.5) {
+    print(i)
+}
+
+-- A product keeps the sign Luau gives it, as a `number` does.
+print("{dial.turned * -3} {dial.turned * -3 == 0} {-(dial.pitch * 0)}")

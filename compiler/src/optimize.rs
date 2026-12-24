@@ -210,6 +210,10 @@ fn fold(p: &mut Program, e: TExprId, let_value: &[Option<TExprId>], done: &mut [
             None => None,
         },
         TExprKind::Neg(a) => match p.exprs[*a as usize].kind {
+            // An int has no `-0` of its own (`-n` is written `0 - n`).
+            TExprKind::Number(n) if n == 0.0 && p.exprs[e as usize].ty == crate::types::INT => {
+                finite(0.0)
+            }
             TExprKind::Number(n) => finite(-n),
             _ => None,
         },

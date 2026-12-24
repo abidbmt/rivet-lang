@@ -1,0 +1,8 @@
+wait-in-loop.rivet:41:1: warning: `task.delay` runs a function value, which can't wait, and a stop in it names no Rivet line
+  41 | task.delay(1, grow)
+     | ^^^^^^^^^^^^^^^^^^^
+    help: write `after(seconds) { ... }`: its block can wait, ends with `until`, and its stops name their lines
+wait-in-loop.rivet:43:1: warning: `task.delay` runs a function value, which can't wait, and a stop in it names no Rivet line
+  43 | task.delay(1, || foes.push(1))
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: write `after(seconds) { ... }`: its block can wait, ends with `until`, and its stops name their lines

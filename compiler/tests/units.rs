@@ -33,7 +33,8 @@ fn numbers_are_written_back_exactly() {
     for (rivet, luau) in [
         ("print(0.1)", "print(0.1)"),
         ("print(1_000_000)", "print(1000000)"),
-        ("print(-0)", "print(-0)"),
+        ("print(-0)", "print(0)"),
+        ("print(-0.0)", "print(-0)"),
         ("print(10000000000000000000000)", "print(1e22)"),
         ("print(- -5)", "print(5)"),
         ("print(1 / 0)", "print(1 / 0)"),
@@ -47,7 +48,7 @@ fn numbers_are_written_back_exactly() {
 
 #[test]
 fn nested_negation_never_writes_a_comment() {
-    let file = SourceFile::new("t.rivet", "let a = 5\nprint(- -a)\n");
+    let file = SourceFile::new("t.rivet", "let a = 5.5\nprint(- -a)\n");
     let out = rivet::compile(&file, Level::O0).unwrap().text;
     assert!(out.contains("print(- -a)"), "{out}");
 }

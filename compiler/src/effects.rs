@@ -507,12 +507,55 @@ impl Analysis {
                 });
             }
         }
+        // A function given to Roblox runs whenever Roblox says, `task.delay`'s
+        // between steps.
+        for x in &p.exprs {
+            let between_steps = matches!(x.kind, TExprKind::Static(..));
+            for f in handed(p, x) {
+                let body = match &p.expr(f).kind {
+                    TExprKind::Closure { body, .. } => body,
+                    TExprKind::Fn(g) => &p.fns[*g as usize].body,
+                    _ => continue,
+                };
+                entries.push(Entry {
+                    body,
+                    event: None,
+                    between_steps,
+                });
+            }
+        }
+        // The top level, a `client` block and a test go on after a wait of
+        // their own as a `spawn` block does: `await task.wait(1)`, then
+        // `foes.push(foe)`, while another thread's loop waits too.
+        let first_line = entries.len();
+        let heard = p.exprs.iter().any(|x| match x.kind {
+            TExprKind::EventWait(signal) => !between_steps(p, signal),
+            _ => false,
+        });
+        let clients = all_blocks(p).into_iter().flat_map(|b| &b.stmts);
+        let clients = clients.filter_map(|s| match s {
+            TStmt::Client { body, .. } => Some(body),
+            _ => None,
+        });
+        let tests = p.fns.iter().filter(|f| f.test.is_some()).map(|f| &f.body);
+        for body in std::iter::once(&p.body).chain(clients).chain(tests) {
+            entries.push(Entry {
+                body,
+                event: None,
+                between_steps: !heard,
+            });
+        }
         let entry_direct: Vec<Effects> = entries.iter().map(|e| direct_block(p, e.body)).collect();
         // Remote functions run when a message arrives, between steps; they are
         // in `fns` already, and named here as entries too.
-        let remotes: Vec<FnId> = (0..p.fns.len() as FnId)
+        // So does a `pub` function that Luau code in the place calls.
+        let mut outside: Vec<FnId> = (0..p.fns.len() as FnId)
             .filter(|&f| p.fns[f as usize].remote != Remote::No)
             .collect();
+        for x in &p.exports {
+            let methods = x.methods.iter().flat_map(|(_, m)| m);
+            outside.extend(x.fns.iter().chain(methods).map(|(_, f)| *f));
+        }
         let mut a = Analysis {
             fns: direct.clone(),
             inside_calls: Effects::default(),
@@ -529,6 +572,9 @@ impl Analysis {
             for (i, e) in entries.iter().enumerate() {
                 let t = a.resolve(&entry_direct[i]);
                 changed |= entry_total[i].add(&t);
+                if i >= first_line && !entry_total[i].yields {
+                    continue;
+                }
                 if !e.between_steps {
                     let t = entry_total[i].clone();
                     changed |= a.inside_calls.add(&t);
@@ -539,11 +585,11 @@ impl Analysis {
                 if let Some(f) = e.event {
                     changed |= a.fns[f as usize].add(&t);
                 }
-                if i >= first_given {
+                if (first_given..first_line).contains(&i) {
                     changed |= a.given.add(&t);
                 }
             }
-            for &f in &remotes {
+            for &f in &outside {
                 let t = a.fns[f as usize].clone();
                 changed |= a.any_handler.add(&t);
             }
@@ -699,6 +745,19 @@ pub fn stmt_roots(s: &TStmt) -> Vec<TExprId> {
         TStmt::Spawn { until, .. } => until.iter().copied().collect(),
         TStmt::Fn { .. } | TStmt::Client { .. } | TStmt::Defer { .. } => vec![],
     }
+}
+
+/// The functions a call gives to code that isn't Rivet's: `string.gsub`'s,
+/// `task.delay`'s, `UpdateAsync`'s.
+fn handed<'a>(p: &'a Program, x: &'a TExpr) -> impl Iterator<Item = TExprId> + 'a {
+    let args: &[TExprId] = match &x.kind {
+        TExprKind::Static(_, args) | TExprKind::Method(_, _, args) => args,
+        _ => &[],
+    };
+    args.iter().copied().filter(|&a| {
+        let ty = p.types.strip_optional(p.expr(a).ty);
+        matches!(p.types.get(ty), Ty::Fn(..))
+    })
 }
 
 /// Whether a `spawn` block waits only on the clock, `task.wait`, and on the
@@ -891,6 +950,19 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         && let TExprKind::Closure { body, .. } = &p.expr(*f).kind
     {
         d.add(&direct_block(p, body));
+    }
+    // Code that isn't Rivet's runs the function it is given: now, as
+    // `string.gsub` does, or later, which `Analysis::new` counts.
+    for f in handed(p, p.expr(e)) {
+        match &p.expr(f).kind {
+            TExprKind::Closure { body, .. } => {
+                d.add(&direct_block(p, body));
+            }
+            TExprKind::Fn(g) => {
+                d.calls.insert(*g);
+            }
+            _ => d.all = true,
+        }
     }
     let api = api();
     match &p.expr(e).kind {
