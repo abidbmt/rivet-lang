@@ -8,8 +8,9 @@ Rivet answers part of this for every game. Five questions are left that only you
 
 | The machine | What comes of it |
 |---|---|
-| sends a value of another type, a NaN, a case there isn't, a text of over 200 characters or a list of over 200 items | the call is dropped before your first line runs |
+| sends a value of another type, a NaN, a `Vector3` too long to measure, a case there isn't, a text of over 200 characters or a list of over 200 items | the call is dropped before your first line runs |
 | calls more often than `@limit(per_second: 4)` says | the calls past it are dropped |
+| calls a `server remote fn` that only your tests call | the live game doesn't have it |
 | calls in another player's name | it can't: Roblox tells the server who called |
 | changes a save or a `synced var` | it changes its own copy, and nobody else's |
 | says where its player stands, how much life is left or who was hit, in a game with [`rivet.act`](at-once.md) | it can't: it sends keys, and the server works out the rest |
@@ -136,8 +137,6 @@ $ rivet test my-game
 ok    nobody orders another's units
 1 test: 1 passed, 0 failed
 ```
-
-**Is it a place at all?** `Vector3(1e30, 0, 0)` is one of real numbers, and its length is infinite, since Roblox measures it in 32 bits. In one of our games a player could point at a place for the others in their car, and with this one all their screens stopped. A line about the map's edge, as above, keeps it out.
 
 **How near are they?** Where a Roblox character stands is no proof. Its physics run on its player's machine, [which says where it is](https://create.roblox.com/docs/physics/network-ownership), so a check of the distance stops only honest players. What moves by `rivet.act` stands where the server worked it out.
 
@@ -271,7 +270,7 @@ What helps is to let it know less (question 3), and to have the rules ask for mo
 
 ## Keys for trying things
 
-A remote made for yourself, such as one that gives you a sword, is in the live game too, and so is a `server remote fn` that only your tests call. Let it do nothing outside Studio:
+A remote made for yourself, such as one that gives you a sword, is in the live game too. (One that only your tests call isn't: Rivet leaves it out.) Let it do nothing outside Studio:
 
 ```rivet
 @limit(per_second: 2)
