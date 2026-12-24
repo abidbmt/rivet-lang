@@ -83,6 +83,7 @@ ways.torn.push(3)
 ways.torn.push(4)
 ways.fresh()
 print("{ways.count} {ways.torn.len()}")
+
 for i in 3..5 {
     print("{ways.inside(i)} {ways.part(i)} {short(i * 2.5)}")
 }
@@ -106,9 +107,11 @@ fox.mood = .Angry("Ana")
 print("{fox.angry()} {fox.ways.inside(2)}")
 
 let pile: Pile[string] = Pile()
+
 for name in ["a", "b", "c"] {
     pile.put(name)
 }
+
 print("{pile.full()} {pile.items.join(" ")}")
 
 let tests = [|x: int| ways.inside(x), |x: int| ways.inside(x + 2)]
