@@ -1039,6 +1039,10 @@ pub enum TExprKind {
     /// `Progress.save(player)`: the player's save is written now. Waits;
     /// gives whether the store has it.
     SavedSave(StructId, TExprId),
+    /// `Progress.hold(user, until: body)`: this server keeps the save, with
+    /// the player here or not, until the last says. Waits while it loads;
+    /// gives it, or nil where this server can't have it.
+    SavedHold(StructId, TExprId, TExprId),
     /// `Progress.added`: fires when a player's saved struct has loaded.
     SavedLoaded(StructId),
     /// `Progress.not_loaded`: fires when a player's saved struct did not
@@ -1893,6 +1897,7 @@ impl Program {
             | TExprKind::AssetOf(_, _, a)
             | TExprKind::Animates(_, a) => vec![*a],
             TExprKind::Animate(_, a, b) => std::iter::once(*a).chain(*b).collect(),
+            TExprKind::SavedHold(_, a, b) => vec![*a, *b],
             TExprKind::SavedTrade(_, a, b, f) => vec![*a, *b, *f],
             TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
             TExprKind::NewList(items)

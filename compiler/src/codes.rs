@@ -309,6 +309,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a saved struct's handler is *",
             "`*.trade` takes two players*",
             "`*.save` takes the player*",
+            "`*.hold` takes a player, or a user id*",
             "saving a value struct is planned*",
         ],
     ),

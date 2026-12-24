@@ -1513,6 +1513,22 @@ client {
 }
 ```
 
+`await Garden.hold(user, until: body)` keeps a save on this server until `body`, an Instance or a `Lifetime`, ends, with its player here or not, and gives it. It takes the player or a user id, as `of` and `save` do, and loads a save nobody has. It gives `nil` when this server can't have it now: another server has it, or the store doesn't answer. A player who comes back to this server has the same garden, and `on Garden.added` runs again. A server they join meanwhile waits until the hold ends, or until this one has written nothing for 90 seconds; there `on Garden.not_loaded` runs at once, and a game that doesn't hear it lets them go after two minutes.
+
+```rivet
+fn weed(user: int) -> bool {
+    let visit = Lifetime()
+
+    defer {
+        visit.end()
+    }
+
+    let garden = await Garden.hold(user, until: visit) ?? return false
+    garden.coins += 5
+    await Garden.save(user)
+}
+```
+
 `Garden.trade(a, b, |x, y| { ... })` changes two players' saves together: the function runs with both, and the trade waits until both are written, so wherever the server stops, both saves hold it or neither does. It is marked "pending" in the `RivetTrades` data store, each save is written holding it with what it changed as it was before, then it is marked "done" and the mark removed; a save holding a trade not done loads as it was before it, and a server that loads one while its trade is pending marks it "undone" first. The function runs once neither save is in another trade, with both as they are then, and can't wait; a function that changes nothing refuses the trade. It gives `true` once both saves are written, and `false` when it was refused, a player left, or a save couldn't be written. What it takes is gone at once; what it gives (more of a number, an item, an entry, a value where there was none) comes once it is done, so nothing is used that may have to go back. A trade that isn't done gives back what it took, and leaves what else the game did meanwhile. A save asked for while a trade is under way is answered once it has ended. It is the server's.
 
 ```rivet
