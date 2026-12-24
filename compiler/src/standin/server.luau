@@ -3653,6 +3653,15 @@ S.story_pressed = function(root)
 				fire(x, "MouseLeave", at.X, at.Y)
 			end
 			S.task.wait()
+			-- Roblox leaves a destroyed button picked and tells nobody (measured in Studio, 2026-12-24), so a gamepad is
+			-- stuck there until the game picks another.
+			if device.input == "Gamepad" and gui.SelectedObject == x and not methods.IsDescendantOf(x, game) then
+				for _, k in methods.GetDescendants(root) do
+					if is_a(rec[k].class, "GuiButton") and k.Visible and k.Selectable then
+						error("the button is gone and a gamepad is still on it: pick another as `GuiService.SelectedObject`, or open the screen as a `window`, which does", 0)
+					end
+				end
+			end
 		end
 	end
 end
