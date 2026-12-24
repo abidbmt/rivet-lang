@@ -14,8 +14,14 @@
 //! laps: int = 0    -- laps run this round
 //! ```
 
-use crate::editor::analysis::{Analysis, Kind, Meaning, class_member};
-use crate::names::{Recv, Sym};
+use crate::editor::analysis::{Analysis, Kind, class_member};
+use crate::names::Recv;
+
+pub mod ask;
+mod made;
+pub mod written;
+
+use written::{File, Found};
 
 /// The doc comment of the declaration whose name starts at byte `at` of
 /// `text`, one file's text: its lines with `-- ` taken off, a line of `--`
@@ -99,81 +105,165 @@ fn paragraphs(lines: &[&str]) -> String {
 /// The first sentence of a doc, for a list.
 pub fn summary(doc: &str) -> &str {
     let first = doc.split("\n\n").next().unwrap_or("");
-    match first.find(". ") {
-        Some(i) => &first[..=i],
-        None => first,
+    let mut code = false;
+    for (i, c) in first.char_indices() {
+        code ^= c == '`';
+        if !code && first[i..].starts_with(". ") {
+            return &first[..=i];
+        }
     }
+    first
 }
 
 /// `rivet doc`: with no name, the game's own declarations, file by file,
-/// each with the first sentence of its doc; with a name, that one whole, from
-/// the game, Roblox's API as Rivet types it, or Rivet's lists, maps and sets.
-pub fn doc(a: &Analysis, name: Option<&str>) -> Result<String, String> {
-    match name {
-        None => Ok(list(a)),
-        Some(name) => one(a, name).ok_or_else(|| {
-            format!("no `{name}` in the game, among Rivet's own names or in Roblox's API")
-        }),
-    }
-}
-
-/// What a game declares, in its own files: structs and enums with their
-/// methods, then functions, in the order the file has them.
-fn list(a: &Analysis) -> String {
-    let p = &a.program;
-    let mut by_file: Vec<(usize, u32, Sym)> = Vec::new();
-    for (i, s) in p.structs.iter().enumerate() {
-        if let Some(sp) = a.def_span(Sym::Struct(i as u32)) {
-            let _ = s;
-            by_file.push((a.part_of(sp.start), sp.start, Sym::Struct(i as u32)));
-        }
-    }
-    for i in 0..p.enums.len() {
-        if let Some(sp) = a.def_span(Sym::Enum(i as u32)) {
-            by_file.push((a.part_of(sp.start), sp.start, Sym::Enum(i as u32)));
-        }
-    }
-    for (i, f) in p.fns.iter().enumerate() {
-        if f.tests() || f.name.contains('.') || f.span.start == f.span.end {
-            continue;
-        }
-        by_file.push((a.part_of(f.span.start), f.span.start, Sym::Fn(i as u32)));
-    }
-    by_file.sort_by_key(|&(part, at, _)| (part, at));
-    let mut out = String::new();
-    let mut last = usize::MAX;
-    for (part, _, sym) in by_file {
-        let file = &a.file.parts[part].name;
-        // Rivet's framework is documented on its own pages.
-        if file.starts_with("rivet/") || file.starts_with("packages/") {
-            continue;
-        }
-        if part != last {
-            if last != usize::MAX {
-                out.push('\n');
+/// each with the first sentence of its doc; with a name, that one as it was
+/// written, from the game or Rivet's framework, or as Rivet types it, from
+/// Roblox's API or Rivet's lists, maps and sets. Words that name nothing are
+/// a question. `game` is the game's files, and `source` asks for the code.
+pub fn doc(
+    a: &Analysis,
+    game: Vec<(String, String)>,
+    name: Option<&str>,
+    source: bool,
+) -> Result<String, String> {
+    let read = |all: Vec<(String, String)>| -> Vec<File> {
+        all.into_iter().map(|(n, t)| File::new(n, t)).collect()
+    };
+    let game = read(game);
+    let Some(name) = name else {
+        return Ok(written::list(&game));
+    };
+    let ours = read(crate::framework::texts());
+    let mut said = Vec::new();
+    for one in names(name) {
+        let answer = named(a, &game, &ours, &one, source).or_else(|| {
+            // One word that is nearly a name is that name, misspelt.
+            let near = [&game, &ours]
+                .iter()
+                .find_map(|files| written::nearest(files, &one))
+                .filter(|_| !one.contains(' '));
+            match near {
+                Some(near) => named(a, &game, &ours, &near, source).map(|said| {
+                    format!("Nothing is named `{one}`. The nearest is `{near}`:\n\n{said}")
+                }),
+                None => ask::ask(&ours, &one)
+                    .filter(|_| !source)
+                    .map(|found| format!("Nothing is named `{one}`. {found}")),
             }
-            out.push_str(&format!("{file}\n"));
-            last = part;
-        }
-        let head = a.describe(&Meaning::Own(sym));
-        let head = head.lines().next().unwrap_or("").trim_end_matches(" {");
-        out.push_str(&format!("    {head}\n"));
-        if let Some(d) = a.doc(sym) {
-            out.push_str(&format!("        {}\n", summary(&d)));
-        }
+        });
+        said.push(answer.ok_or_else(|| {
+            format!(
+                "no `{one}` in the game, in Rivet's framework, among Rivet's own names or in Roblox's API: `rivet doc rivet` lists the framework's parts"
+            )
+        })?);
     }
-    if out.is_empty() {
-        out.push_str("the game declares no struct, enum or function\n");
-    }
-    out
+    Ok(said.join("\n"))
 }
 
-/// One name, whole: the game's, then Roblox's, then Rivet's own.
-fn one(a: &Analysis, name: &str) -> Option<String> {
-    own(a, name)
-        .or_else(|| rivets(name))
-        .or_else(|| roblox(a, name))
-        .or_else(|| builtin(name))
+/// The names asked for, as a game may write them: `use rivet.melee.{Fight,
+/// Paces}` is two, and a path, `../framework/melee.rivet`, is `rivet.melee`.
+fn names(asked: &str) -> Vec<String> {
+    let asked = asked.trim();
+    let asked = asked.strip_prefix("use ").unwrap_or(asked).trim();
+    if asked.contains(".md") {
+        return vec![asked.trim_start_matches("../").to_string()];
+    }
+    if let Some((from, list)) = asked.split_once(".{") {
+        let each = list.trim_end_matches('}').split(',');
+        return each
+            .map(|n| n.split(" as ").next().unwrap_or(n).trim())
+            .filter(|n| !n.is_empty())
+            .map(|n| format!("{from}.{n}"))
+            .collect();
+    }
+    let one = asked.trim_end_matches("()");
+    let one = match one.strip_suffix(".rivet") {
+        Some(path) => {
+            let path = path.trim_start_matches("../").trim_start_matches("./");
+            match path.strip_prefix("framework/") {
+                Some(part) => format!("rivet.{part}"),
+                None => path.replace('/', "."),
+            }
+        }
+        None => one.to_string(),
+    };
+    vec![one]
+}
+
+/// One name: the game's, then Rivet's own, the framework's and Roblox's. What
+/// else has the name is said below it.
+fn named(a: &Analysis, game: &[File], ours: &[File], name: &str, source: bool) -> Option<String> {
+    if name == crate::framework::NAME {
+        return Some(written::parts(ours));
+    }
+    if let Some(page) = written::page(name, source) {
+        return Some(page);
+    }
+    let show = |f: &Found| written::show(f, game, source);
+    // Each file's own, when several have one of this name.
+    let own = written::find(game, name, true);
+    let part = written::files_named(ours, name);
+    let theirs = written::find(ours, name, false);
+    let known = rivets(name)
+        .map(|said| (said, "Rivet's own"))
+        .or_else(|| roblox(a, name).map(|said| (said, "Roblox's")))
+        .or_else(|| builtin(name).map(|said| (said, "Rivet's own")));
+    let all = |found: &[Found]| found.iter().map(show).collect::<Vec<_>>().join("\n");
+    if !own.is_empty() {
+        return Some(all(&own));
+    }
+    if let Some(f) = written::files_named(game, name).first() {
+        return Some(written::show_file(f, source));
+    }
+    let mut also: Vec<String> = theirs.iter().map(Found::name).collect();
+    also.extend(part.iter().map(|f| crate::source::module_of(&f.name)));
+    let more = |also: &[String]| match also {
+        [] => String::new(),
+        names => {
+            let names: Vec<String> = names.iter().map(|n| format!("`rivet doc {n}`")).collect();
+            format!(
+                "\nRivet's framework has the name too: {}\n",
+                names.join(", ")
+            )
+        }
+    };
+    if let Some((said, _)) = known.filter(|_| !source || theirs.is_empty() && part.is_empty()) {
+        return Some(said + &more(&also));
+    }
+    if !theirs.is_empty() {
+        return Some(all(&theirs) + &more(&also[theirs.len()..]));
+    }
+    if let Some(f) = part.first() {
+        return Some(written::show_file(f, source));
+    }
+    let hidden = written::find(ours, name, true);
+    if !hidden.is_empty() {
+        return Some(all(&hidden));
+    }
+    // A member alone, or one that several have.
+    if !name.contains('.') {
+        let mut members = written::members(game, name);
+        members.extend(written::members(ours, name));
+        return match &members[..] {
+            [] => None,
+            [one] => Some(show(one)),
+            many => {
+                let each: Vec<String> = many
+                    .iter()
+                    .map(|f| {
+                        let i = f.way[1];
+                        format!(
+                            "{}  {}\n",
+                            f.name(),
+                            written::line(&f.file.head(i), f.file.doc(i))
+                        )
+                    })
+                    .collect();
+                Some(format!("Several have a `{name}`:\n\n{}", each.concat()))
+            }
+        };
+    }
+    None
 }
 
 /// Rivet's own functions, which every file has: name, form, what it does.
@@ -354,82 +444,6 @@ pub fn reference(a: &Analysis) -> String {
         out.push_str(&block(roblox(a, d).unwrap()));
     }
     out.trim_end().to_string() + "\n"
-}
-
-fn own(a: &Analysis, name: &str) -> Option<String> {
-    let p = &a.program;
-    let found = |sym: Sym| -> Option<String> {
-        let sp = a.def_span(sym)?;
-        let part = a.part_of(sp.start);
-        let (line, _) = a.file.line_col(sp.start);
-        let mut out = format!(
-            "{}:{line}\n{}\n",
-            a.file.parts[part].name,
-            a.describe(&Meaning::Own(sym))
-        );
-        if let Some(d) = a.doc(sym) {
-            out.push('\n');
-            for l in d.lines() {
-                out.push_str(format!("    {l}").trim_end());
-                out.push('\n');
-            }
-        }
-        Some(out)
-    };
-    if let Some(i) = p
-        .fns
-        .iter()
-        .position(|f| f.name == name && f.test.is_none())
-    {
-        let mut out = found(Sym::Fn(i as u32))?;
-        let _ = &mut out;
-        return Some(out);
-    }
-    // Each file's own, when several have a type of this name.
-    let mut all = Vec::new();
-    for i in a.structs_named(name, None) {
-        let mut out = found(Sym::Struct(i))?;
-        let methods: Vec<String> = p.structs[i as usize]
-            .methods
-            .iter()
-            .map(|&(_, f)| {
-                let d = a.describe(&Meaning::Own(Sym::Fn(f)));
-                match a.doc(Sym::Fn(f)) {
-                    Some(doc) => format!("    {d}\n        {}\n", summary(&doc)),
-                    None => format!("    {d}\n"),
-                }
-            })
-            .collect();
-        if !methods.is_empty() {
-            out.push_str("\nmethods\n");
-            out.push_str(&methods.concat());
-        }
-        all.push(out);
-    }
-    for i in (0..p.enums.len()).filter(|&e| p.enums[e].name == name) {
-        all.push(found(Sym::Enum(i as u32))?);
-    }
-    if !all.is_empty() {
-        return Some(all.join("\n"));
-    }
-    // A member, of each file's own type of the name that has it.
-    let (owner, member) = name.rsplit_once('.')?;
-    for (s, def) in p
-        .structs
-        .iter()
-        .enumerate()
-        .filter(|(_, d)| d.name == owner)
-    {
-        if let Some(f) = def.fields.iter().position(|(n, _, _)| n == member) {
-            all.push(found(Sym::Field(s as u32, f as u32))?);
-        }
-    }
-    for (e, def) in p.enums.iter().enumerate().filter(|(_, d)| d.name == owner) {
-        if let Some(c) = def.cases.iter().position(|c| c.name == member) {
-            all.push(found(Sym::Case(e as u32, c as u32))?);
-        }
-    }
-    (!all.is_empty()).then(|| all.join("\n"))
 }
 
 fn roblox(a: &Analysis, name: &str) -> Option<String> {

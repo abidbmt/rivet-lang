@@ -1,5 +1,12 @@
 -- A line of text on a player's screen for 4 seconds: `tell(player, text)`, `tell.all(text)` for everyone, and
 -- `note`, the client's line now, a `Rich`.
+--
+--     use rivet.note.{tell}
+--
+--     on Players.entered |player| {
+--         tell(player, "Welcome, {player.DisplayName}")
+--         tell.all("{player.DisplayName} is here")
+--     }
 
 use rivet.seen.{seen_for}
 

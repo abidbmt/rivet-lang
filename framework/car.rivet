@@ -1,6 +1,29 @@
--- Cars, trucks and tanks that drive on their own numbers over Roblox's real world, the same on the server and on every
--- screen. A game writes a `Chassis`, keeps a `CarMotion` in its thing's `near`, and calls `drive` in its step.
+-- Vehicles that drive on their own numbers over Roblox's real world: cars, trucks and tanks, the same on the server and
+-- on every screen. A game writes a `Chassis`, keeps a `CarMotion` in its thing's `near`, and calls `drive` in its step.
 -- How to use it: docs/guides/cars.md.
+--
+--     use rivet.car.{Axle, CarMotion, Chassis, Land, Pedals, drive}
+--
+--     let JEEP = Chassis(
+--         weight: 1100,
+--         hull_at: Vector3(0, 0.75, 0),
+--         hull: Vector3(1.6, 0.8, 3.4),
+--         middle: Vector3(0, 0.6, 0),
+--         axles: [Axle(at: Vector3(0.65, 0.35, -1.05), steers: true), Axle(at: Vector3(0.65, 0.35, 1.05))],
+--         round: 0.36,
+--         motor: .Straight(pull: 6000, power: 60000),
+--     )
+--
+--     let floor = Part(Parent: workspace, Anchored: true, Size: Vector3(500, 1, 500))
+--     let land = Land.of([floor])
+--     let car = CarMotion(at: CFrame(0, 5, 0))
+--
+--     on RunService.Heartbeat {
+--         drive(car, JEEP, Pedals(gas: 1), land)
+--     }
+--
+-- Change first: A `Chassis`'s `motor` for how it pulls, `grip` and `brakes`. `CarMotion.pull`, from 0 to 1, is what
+-- an engine that is hurt or has no fuel still gives.
 --
 -- All that a game writes of a car is in kilograms, metres, newtons and watts, since that is how real cars are written
 -- of. Where a car is and how fast it goes is in studs, or in what its ground counts in.

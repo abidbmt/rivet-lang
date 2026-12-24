@@ -143,10 +143,15 @@ usage:
   rivet check <project|file.rivet>  check the game as a build does, writing nothing, and list
                                     its errors, or else its warnings: code that checks and
                                     is likely a mistake. Fails on either, for CI
-  rivet doc [<project>] [<name>]    the game's structs, enums and functions with their doc
-                                    comments; with a name, that one whole: the game's, Roblox's
-                                    (`Part`, `Part.Touched`, `math.floor`, `Enum.Material`) or
-                                    Rivet's (`list.sort`)
+  rivet doc [<project>] [--source] [<name>|<question>]
+                                    the game's structs, enums and functions with their doc
+                                    comments; with a name, that one as it was written: the
+                                    game's, Rivet's framework's (`rivet.melee`, `Paces`,
+                                    `Fight.step`), Roblox's (`Part`, `Part.Touched`,
+                                    `math.floor`, `Enum.Material`) or Rivet's (`list.sort`);
+                                    --source shows its code; `rivet doc rivet` lists the
+                                    framework, and `rivet doc throw a stone` finds what
+                                    does that
   rivet uses [<project>] <name>     every place the game uses a name, `spawn_wave` or
                                     `Unit.health`, one a line; for a case, `Verb.Hold`, also
                                     each `_` and `else` that takes it without its name; for
@@ -318,10 +323,7 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         ["check", path] => return check(Path::new(path), level),
         ["explain"] => rivet::codes::explain(None).map(|r| print!("{r}")),
         ["explain", code] => rivet::codes::explain(Some(code)).map(|r| print!("{r}")),
-        ["doc"] => return doc(Path::new("."), None),
-        ["doc", x] if Path::new(x).join("main.rivet").is_file() => return doc(Path::new(x), None),
-        ["doc", name] => return doc(Path::new("."), Some(name)),
-        ["doc", dir, name] => return doc(Path::new(dir), Some(name)),
+        ["doc", words @ ..] => return doc(words),
         ["uses", name] => uses(Path::new("."), name),
         ["uses", dir, name] => uses(Path::new(dir), name),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
@@ -783,29 +785,49 @@ fn read(path: &Path) -> Result<SourceFile, String> {
 }
 
 /// `rivet doc`: a game's own declarations, or one name, as `rivet::doc`
-/// says. With no game in the folder, a name is looked up in Roblox's API
-/// and Rivet's own alone.
-fn doc(dir: &Path, name: Option<&str>) -> ExitCode {
-    let file = if dir.join("main.rivet").is_file() {
-        match rivet::packages::install(dir, &mut log).and_then(|_| rivet::project::load(dir)) {
-            Ok(f) => f,
-            Err(e) => {
-                eprint!("{e}");
-                return ExitCode::FAILURE;
-            }
+/// says. With no game in the folder, a name is looked up in Rivet's framework,
+/// Roblox's API and Rivet's own alone. Several words are one question.
+fn doc(words: &[&str]) -> ExitCode {
+    let mut words = words.to_vec();
+    let asked = words.len();
+    words.retain(|w| *w != "--source");
+    let source = words.len() < asked;
+    if let Some(flag) = words.iter().find(|w| w.starts_with("--")) {
+        eprintln!("rivet doc has no `{flag}`, only `--source`");
+        return ExitCode::from(2);
+    }
+    let has_game = |d: &Path| d.join("main.rivet").is_file();
+    let dir = match words.first() {
+        Some(x) if has_game(Path::new(x)) || (words.len() > 1 && Path::new(x).is_dir()) => {
+            Path::new(words.remove(0))
         }
-    } else if name.is_some() {
-        SourceFile::new("main.rivet", String::new())
-    } else {
+        _ => Path::new("."),
+    };
+    let name = (!words.is_empty()).then(|| words.join(" "));
+    if name.is_none() && !has_game(dir) {
         eprintln!("{}: no main.rivet here", dir.display());
         return ExitCode::FAILURE;
-    };
-    // Its packages and the Luau modules it reads are part of the API it names.
-    let packages = file.api();
+    }
+    let mut game = Vec::new();
+    // Its packages and the Luau modules it reads are part of the API it
+    // names. A game with a mistake in it has its own names still.
+    let mut packages = None;
+    if has_game(dir) {
+        let _ = rivet::packages::install(dir, &mut log);
+        game = match rivet::project::texts(dir) {
+            Ok(files) => files,
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::FAILURE;
+            }
+        };
+        packages = rivet::project::load(dir).ok().and_then(|f| f.api());
+    }
     let said = rivet::deep(|| {
         rivet::roblox::with(packages.as_deref(), || {
+            let file = SourceFile::new("main.rivet", String::new());
             let a = rivet::editor::analysis::analyze(file, None);
-            rivet::doc::doc(&a, name)
+            rivet::doc::doc(&a, game, name.as_deref(), source)
         })
     });
     match said {
