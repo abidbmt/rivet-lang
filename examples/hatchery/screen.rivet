@@ -4,34 +4,62 @@ use flock.{Flock, feed, board}
 use meadow.{Hands, Board}
 use say.{Say}
 use rivet.note.{note}
+use rivet.window.{fit, room}
 
 -- A phone shows Rivet's touch buttons, so it needs no hints.
 client fn by_touch() -> bool {
     UserInputService.PreferredInput == .Touch
 }
 
-client fn label(text: Rich, colour: Color3, high: int) -> TextLabel {
+-- A phone has room for what is the player's own, and not for what others hatched.
+client fn small() -> bool {
+    room().X < 900 or room().Y < 500
+}
+
+client fn label(text: Rich, colour: Color3) -> TextLabel {
     TextLabel(
         Text: text,
-        Size: UDim2(1, 0, 0, high),
+        Size: UDim2(1, 0, 0, 0),
+        AutomaticSize: .Y,
         BackgroundTransparency: 1,
         TextColor3: colour,
-        TextScaled: true,
+        TextSize: 18,
+        TextWrapped: true,
         TextXAlignment: .Left,
+        Font: .FredokaOne,
     )
 }
 
-client fn panel(at: UDim2, anchor: Vector2, size: UDim2) -> Frame {
+client fn panel(at: UDim2, anchor: Vector2, wide: int) -> Frame {
     Frame(
         AnchorPoint: anchor,
         Position: at,
-        Size: size,
+        Size: UDim2(0, wide, 0, 0),
+        AutomaticSize: .Y,
         BackgroundColor3: PANEL,
-        BackgroundTransparency: 0.35,
+        BackgroundTransparency: 0.25,
     ) {
-        UICorner(CornerRadius: UDim(0, 10))
-        UIPadding(PaddingTop: UDim(0, 8), PaddingLeft: UDim(0, 12), PaddingRight: UDim(0, 12))
+        UICorner(CornerRadius: UDim(0, 14))
+        UIPadding(PaddingTop: UDim(0, 8), PaddingBottom: UDim(0, 10), PaddingLeft: UDim(0, 14), PaddingRight: UDim(0, 12))
         UIListLayout(Padding: UDim(0, 4))
+    }
+}
+
+-- A line at the top, in the middle.
+client fn told(text: Rich, size: int, colour: Color3, shows: bool = true) -> TextLabel {
+    TextLabel(
+        Text: text,
+        Visible: shows,
+        AutomaticSize: .XY,
+        BackgroundColor3: PANEL,
+        BackgroundTransparency: 0.25,
+        TextColor3: colour,
+        TextSize: size,
+        TextWrapped: true,
+        Font: .FredokaOne,
+    ) {
+        UICorner(CornerRadius: UDim(0, 14))
+        UIPadding(PaddingTop: UDim(0, 4), PaddingBottom: UDim(0, 4), PaddingLeft: UDim(0, 14), PaddingRight: UDim(0, 14))
     }
 }
 
@@ -55,89 +83,79 @@ client fn prices_line() -> Say {
     Say.Prices(basket: basket_price(flock.basket), warmth: warmth_price(flock.warmth))
 }
 
-client {
-    let me = Players.LocalPlayer!
-    let gui = await me.PlayerGui ?? return
+client fn hatchery() -> ScreenGui {
+    ScreenGui(Name: "Hatchery", ResetOnSpawn: false) {
+        fit()
 
-    ScreenGui(Name: "Hatchery", ResetOnSpawn: false, Parent: gui) {
-        TextLabel(
-            Text: coins_line(),
-            AnchorPoint: Vector2(0.5, 0),
-            Position: UDim2(0.5, 0, 0, 10),
-            Size: UDim2(0, 360, 0, 40),
-            BackgroundColor3: PANEL,
-            BackgroundTransparency: 0.3,
-            TextColor3: GOLD,
-            TextScaled: true,
-        ) {
-            UICorner(CornerRadius: UDim(0, 8))
-        }
-
-        TextLabel(
-            Text: basket_line(),
-            AnchorPoint: Vector2(0.5, 0),
-            Position: UDim2(0.5, 0, 0, 56),
-            Size: UDim2(0, 260, 0, 26),
+        Frame(
+            AnchorPoint: Vector2(1, 0),
+            Position: if small() { UDim2(1, -8, 0, 6) } else { UDim2(1, -340, 0, 6) },
+            Size: if room().X < 600 { UDim2(1, -16, 0, 0) } else if small() { UDim2(1, -280, 0, 0) } else { UDim2(1, -680, 0, 0) },
+            AutomaticSize: .Y,
             BackgroundTransparency: 1,
-            TextColor3: LIGHT,
-            TextStrokeTransparency: 0.4,
-            TextScaled: true,
-        )
-
-        TextLabel(
-            Text: note,
-            Visible: note != "",
-            AnchorPoint: Vector2(0.5, 0),
-            Position: UDim2(0.5, 0, 0, 90),
-            Size: UDim2(0, 440, 0, 30),
-            BackgroundColor3: PANEL,
-            BackgroundTransparency: 0.3,
-            TextColor3: LIGHT,
-            TextScaled: true,
         ) {
-            UICorner(CornerRadius: UDim(0, 8))
+            UIListLayout(Padding: UDim(0, 6), HorizontalAlignment: .Center)
+            told(coins_line(), 24, GOLD)
+            told(basket_line(), 20, LIGHT)
+            told(note, 20, LIGHT, shows: note != "")
         }
 
-        panel(UDim2(0, 16, 1, -16), Vector2(0, 1), UDim2(0, 300, 0, 196)) {
-            label(Say.YourFlock, DIM, 22)
-
-            for bird in Bird.cases {
-                label(bird_line(bird), LIGHT, 22)
+        panel(UDim2(0, 12, 1, -12), Vector2(0, 1), if small() { 250 } else { 320 }) {
+            if not small() {
+                label(Say.YourFlock, DIM)
             }
 
-            label(prices_line(), GOLD, 22)
+            for bird in Bird.cases {
+                label(bird_line(bird), LIGHT)
+            }
 
-            Frame(Visible: not by_touch(), Size: UDim2(1, 0, 0, 22), BackgroundTransparency: 1) {
-                InputActionLabel(InputAction: Hands.work, Size: UDim2(0, 22, 0, 22), TextColor3: LIGHT)
+            if not small() {
+                label(prices_line(), GOLD)
+            }
+
+            Frame(Visible: not by_touch(), Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
+                UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6), VerticalAlignment: .Center)
+                InputActionLabel(InputAction: Hands.work, Size: UDim2(0, 26, 0, 26), TextColor3: LIGHT)
 
                 TextLabel(
                     Text: Say.HowTo,
-                    Position: UDim2(0, 28, 0, 0),
-                    Size: UDim2(1, -28, 1, 0),
+                    Size: UDim2(1, -32, 0, 0),
+                    AutomaticSize: .Y,
                     BackgroundTransparency: 1,
                     TextColor3: DIM,
-                    TextScaled: true,
+                    TextSize: 18,
+                    TextWrapped: true,
                     TextXAlignment: .Left,
+                    Font: .FredokaOne,
                 )
             }
         }
 
-        panel(UDim2(1, -16, 0, 10), Vector2(1, 0), UDim2(0, 300, 0, 160)) {
-            label(Say.RareHatches, DIM, 22)
+        if not small() {
+            panel(UDim2(1, -12, 0, 6), Vector2(1, 0), 320) {
+                label(Say.RareHatches, DIM)
 
-            for line in feed {
-                label(line, LIGHT, 22)
+                for line in feed {
+                    label(line, LIGHT)
+                }
             }
-        }
 
-        panel(UDim2(1, -16, 0, 180), Vector2(1, 0), UDim2(0, 300, 0, 150)) {
-            label(Say.Richest, DIM, 22)
+            panel(UDim2(1, -12, 1, -12), Vector2(1, 1), 320) {
+                label(Say.Richest, DIM)
 
-            for (place, row) in board.enumerate() {
-                label(Say.Place(place: place, name: row.name, coins: row.coins), GOLD, 22)
+                for (place, row) in board.enumerate() {
+                    label(Say.Place(place: place, name: row.name, coins: row.coins), GOLD)
+                }
             }
         }
     }
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    hatchery().Parent = gui
 
     -- Each board's sign, in this player's language.
     on Board.added |board| {
@@ -152,4 +170,10 @@ client {
             )
         }
     }
+}
+
+story("an evening's flock") {
+    Flock.mine.coins = 1250000
+    Flock.mine.birds = [.Sparrow: 12, .Goose: 7, .Owl: 3, .Peacock: 2, .Phoenix: 1]
+    hatchery()
 }

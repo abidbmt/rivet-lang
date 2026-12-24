@@ -24,7 +24,7 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [arena.rivet](arena.rivet) | One step of a soldier, from the library's parts: [rivet.walk](../../framework/walk.rivet) walks, [rivet.rifle](../../framework/rifle.rivet) holds and fires, [rivet.bullet](../../framework/bullet.rivet) flies. [The guide](../../docs/guides/soldier.md) makes one from nothing |
 | [keys.rivet](keys.rivet) | The controls |
 | [view.rivet](view.rivet) | The camera at the soldier's eye, and what the hands ask for |
-| [others.rivet](others.rivet), [far.rivet](far.rivet) | The other soldiers on the screen. Who is near is worked out by themselves, in at most 1.5 ms a frame |
+| [others.rivet](others.rivet), [far.rivet](far.rivet) | The other soldiers on the screen. Who is near is worked out by themselves, in at most 1.5 ms a frame. Whoever is far away waits until a move could be seen |
 | [steps.rivet](steps.rivet) | Who is far away takes a step from a row that all share: each way of going is walked once, by the same rules as a near soldier, and kept as 32 poses |
 | [pose.rivet](pose.rivet), [skeleton.rivet](skeleton.rivet) | How a soldier's body stands, from what everybody is told of them |
 | [feet.rivet](feet.rivet), [arms.rivet](arms.rivet), [fall.rivet](fall.rivet) | Where the feet step, what the left hand does in a reload, and how a body falls. No recorded movement plays |

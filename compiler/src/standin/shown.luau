@@ -396,8 +396,9 @@ return function(S, heard)
 		{ "SourceSans", "'Source Sans 3','Source Sans Pro',sans-serif" }, { "Roboto", "'Roboto',sans-serif" },
 		{ "Garamond", "'EB Garamond',serif" }, { "Merriweather", "'Merriweather',serif" }, { "Fondamento", "'Fondamento',serif" },
 		{ "GrenzeGotisch", "'Grenze Gotisch',serif" }, { "Fantasy", "'Balthazar','EB Garamond',serif" }, { "SpecialElite", "'Special Elite',monospace" },
-		{ "Oswald", "'Oswald',sans-serif" }, { "Code", "'Inconsolata',monospace" }, { "Michroma", "'Michroma',sans-serif" },
+		{ "Oswald", "'Oswald',sans-serif" }, { "Code", "'Inconsolata',monospace" },
 		{ "Sarpanch", "'Sarpanch',sans-serif" }, { "TitilliumWeb", "'Titillium Web',sans-serif" }, { "Jura", "'Jura',sans-serif" },
+		{ "Fredoka", "'Fredoka',sans-serif" }, { "Michroma", "'Michroma',sans-serif" },
 	}
 	local function family(font: string): (string, number)
 		local weight = if string.find(font, "Black") or string.find(font, "ExtraBold") then 800 elseif string.find(font, "Semibold") then 600 elseif string.find(font, "Bold") then 700 elseif string.find(font, "Medium") then 500 else 400
