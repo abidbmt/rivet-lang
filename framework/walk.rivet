@@ -123,7 +123,7 @@ pub struct WalkHands {
 }
 
 -- On the way over something: from where, onto its edge, and to where.
-pub struct Climb {
+pub struct Climbing {
     from: Vector3
     over: Vector3
     to: Vector3
@@ -155,7 +155,7 @@ pub struct Walker {
     @sent(nearest: 1 / 64)
     stride: number = 0
 
-    climb: Climb? = nil
+    climb: Climbing? = nil
 
     -- Where the hands look, if anything came of them.
     fn look(self, hands: WalkHands) {
@@ -340,7 +340,7 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
 
 -- The climb from here: onto the edge ahead, and down behind it, or up on top where it is wide. `nil` where there
 -- is nothing to climb.
-pub fn climb_from[G: Ground](body: Walker, ground: G, how: Walking) -> Climb? {
+pub fn climb_from[G: Ground](body: Walker, ground: G, how: Walking) -> Climbing? {
     let metre = how.metre
     let feet = body.at.Y
     let ahead = ahead_of(body.yaw)
@@ -379,12 +379,12 @@ pub fn climb_from[G: Ground](body: Walker, ground: G, how: Walking) -> Climb? {
             let clear = past + ahead * (0.45 * metre)
             let past = if ground.blocked(clear, round, edge - 0.25 * metre, edge + room) { past } else { clear }
             let floor = ground.floor(past, round, edge - 0.25 * metre)
-            return Climb(from: body.at, over: onto, to: Vector3(past.X, math.max(floor, edge - 1.4 * metre), past.Z))
+            return Climbing(from: body.at, over: onto, to: Vector3(past.X, math.max(floor, edge - 1.4 * metre), past.Z))
         }
     }
 
     let top = body.at + ahead * (far + 0.45 * metre)
-    Climb(from: body.at, over: onto, to: Vector3(top.X, edge, top.Z))
+    Climbing(from: body.at, over: onto, to: Vector3(top.X, edge, top.Z))
 }
 
 -- How a player's own view takes it when the server puts them right: it goes there little by little, and at once where
