@@ -1,7 +1,7 @@
 match-errors.rivet:8:5: error[match]: this `match` misses `Hitting`, `Stunned`
   8 |     match goal {
     |     ^^^^^^^^^^^^
-   help: add `Hitting => ...`, or `_ => ...` for the rest
+   help: add `Hitting => ...`, or `_ => ...` for the rest. 1 place takes `Stunned` without naming it, and `rivet uses Goal.Stunned` lists it
 match-errors.rivet:16:9: error[no-member]: `Goal` has no case `Walkng`
   16 |         Walkng => 1
      |         ^^^^^^

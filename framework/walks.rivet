@@ -64,12 +64,16 @@ pub fn copied(value: any) -> any {
         return value
     }
 
-    let to: [string: any] = [:]
+    let to = from.copy()
 
     for (key, item) in from {
-        if key != "clock" or from["thaws"] == nil {
+        if item as? [string: any] != nil {
             to[key] = copied(item)
         }
+    }
+
+    if from["thaws"] != nil {
+        to.remove("clock")
     }
 
     to
@@ -89,7 +93,9 @@ pub fn wound(value: any, clock: RivetClock, tick: int) {
     }
 
     for (_, item) in fields {
-        wound(item, clock, tick)
+        if item as? [string: any] != nil {
+            wound(item, clock, tick)
+        }
     }
 }
 

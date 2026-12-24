@@ -38,11 +38,19 @@ nil-help.rivet:55:7: error[maybe-nil]: `found` may be nil (Part?), so it has no 
   55 | print(found.Name)
      |       ^^^^^
     help: handle the nil where `found` is made: `if let found = workspace.FindFirstChild("Start") as? Part { ... }`
-nil-help.rivet:60:12: error[maybe-nil]: `grower` may be nil (Grower?), so it has no `coins`
-  60 |     expect(grower.coins == 0)
+nil-help.rivet:62:13: error[wrong-type]: a `{value}` in a string is never nil, and this is Tool?
+  62 |     "holds {hand.tool}"
+     |             ^^^^^^^^^
+    help: handle the nil first: `let tool = hand.tool ?? return ""`
+nil-help.rivet:68:12: error[maybe-nil]: `grower` may be nil (Grower?), so it has no `coins`
+  68 |     expect(grower.coins == 0)
      |            ^^^^^^
     help: handle the nil where `grower` is made: `let grower = Grower.of(ana)!`
-nil-help.rivet:61:12: error[maybe-nil]: `Grower.of(ana)` may be nil (Grower?), so it has no `coins`
-  61 |     expect(Grower.of(ana).coins == 0)
+nil-help.rivet:69:12: error[maybe-nil]: `Grower.of(ana)` may be nil (Grower?), so it has no `coins`
+  69 |     expect(Grower.of(ana).coins == 0)
      |            ^^^^^^^^^^^^^^
     help: a test stops on a nil with `!`: `Grower.of(ana)!.coins`
+nil-help.rivet:75:28: error[wrong-type]: a `{value}` in a string is never nil, and this is Tool?
+  75 |     print("{holds(hand)}, {hand.tool}")
+     |                            ^^^^^^^^^
+    help: `print(hand.tool)` by itself shows it, nil too
