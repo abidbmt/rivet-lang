@@ -285,13 +285,7 @@ pub fn carry_on(field: Field, tick: int, seen: fn(Side, Vector3) -> bool) {
     for unit in Unit {
         let task = unit.task ?? continue
 
-        -- Once for the whole order: the first of its units looks for all of them.
-        if tick >= task.looked + AGAIN {
-            if let prey = prey_of(unit) {
-                task.looked = tick
-                follow(task, prey, seen(unit.side, prey.at))
-            }
-        }
+        look_for_prey(unit, task, tick, seen)
 
         if not is_done(unit, task, seen) {
             continue
@@ -376,6 +370,17 @@ fn place_near(field: Field, taken: Crowd[Spot], unit: Unit) -> Vector3 {
     unit.at
 }
 
+-- One unit looks for all who hunt with it, once in `AGAIN` steps. An order without a prey has nothing to look for.
+fn look_for_prey(unit: Unit, task: Task, tick: int, seen: fn(Side, Vector3) -> bool) {
+    if tick < task.looked + AGAIN {
+        return
+    }
+
+    let prey = prey_of(unit) ?? return
+    task.looked = tick
+    follow(task, prey, seen(unit.side, prey.at))
+}
+
 -- A prey that nobody sees any more is looked for where it was last.
 fn follow(task: Task, prey: Unit, seen: bool) {
     let marches = task.marches ?? return
@@ -389,15 +394,15 @@ fn follow(task: Task, prey: Unit, seen: bool) {
 
 fn is_done(unit: Unit, task: Task, seen: fn(Side, Vector3) -> bool) -> bool {
     let march = unit.march ?? return task.order is not .Hold
-    let near = (unit.at - march.goal).Magnitude
+    let to_goal = (unit.at - march.goal).Magnitude
 
     if march.prey != nil {
         let prey = prey_of(unit) ?? return true
-        return near < STRAYS and not seen(unit.side, prey.at)
+        return to_goal < STRAYS and not seen(unit.side, prey.at)
     }
 
     -- On the way to somewhere else nobody walks up to a place: all go on once they come by.
     let stands = not unit.going
-    let comes_by = unit.later.len() > 0 and near < 10 + math.sqrt(march.count) * 2.5
+    let comes_by = unit.later.len() > 0 and to_goal < 10 + math.sqrt(march.count) * 2.5
     unit.leg.has_place() and (stands or comes_by)
 }

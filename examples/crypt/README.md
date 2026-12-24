@@ -53,6 +53,7 @@ The fight itself is every game's: [rivet.moves](../../framework/moves.rivet) is 
 | [why.rivet](why.rivet) | What felled you: the last blows, and what each cause did to them |
 | [person.rivet](person.rivet) | Somebody at the keys who sees the screen a fifth to a quarter of a second late, for tests and films |
 | [guide.rivet](guide.rivet) | Shows that script the way through a whole visit |
+| [viewed.rivet](viewed.rivet) | The test that the camera runs through every passage without a lurch |
 | [played.rivet](played.rivet), [sound_played.rivet](sound_played.rivet) | The tests, and those of what a player hears |
 
 **One finds the way by looking.** The moon shines down the steps at the end of the long passage, and the shrine with the chest glows gold at the end of the other. The hall has red cloth, one room is full of bones, one lies under water.

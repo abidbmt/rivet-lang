@@ -2,7 +2,8 @@ use arena.{arena}
 use battle.{machine_of, with_crew}
 use heron.{HERON}
 use hit.{Machine, new_machine, state}
-use programs.{convoy, enemy}
+use front.{peace}
+use programs.{holder}
 use seats.{crew_of, man_led_by, numbered, take_seat}
 use things.{Car, Man, car_of, man_of}
 use vehicle.{Job}
@@ -57,8 +58,8 @@ fn tells(number: int) -> string {
 }
 
 test("a car with a holed radiator, a flat tyre and a wounded gunner comes home and is mended by its crew") {
-    let fighter = enemy(-300, -180)
-    let number = fighter.number
+    peace = true
+    let number = holder(.Heron, -300, -180)
     await task.wait(9)
     let machine = with_crew(car_now(number))
     machine.taken[part(machine, .Radiator)] = 1
@@ -84,7 +85,8 @@ test("a car with a holed radiator, a flat tyre and a wounded gunner comes home a
 }
 
 test("a small fire is put out in time, and nobody puts out burning powder: they jump, and the wreck stays") {
-    let number = enemy(-300, -290).number
+    peace = true
+    let number = holder(.Heron, -300, -290)
     await task.wait(3)
     with_crew(car_now(number)).fire = 0.15
     await task.wait(8)
@@ -99,9 +101,8 @@ test("a small fire is put out in time, and nobody puts out burning powder: they 
     expect(car_now(number).lost)
     await task.wait(8)
 
-    -- They have a new one, and the old one lies where it blew.
-    print(tells(number))
-    expect(not car_now(number).lost and crew_of(number).len() == 3)
+    -- Whoever held the road has no new one, and the old one lies where it blew.
+    expect(numbered(number) == nil)
 
     expect(arena.at.things().any(|mover| {
         let car = car_of(mover.near) ?? return false
@@ -131,7 +132,8 @@ test("an engine without water seizes in minutes, and sooner with the pedal down"
 }
 
 test("when the driver of a truck falls, a soldier takes the wheel") {
-    let number = convoy(-300, -100, 7)
+    peace = true
+    let number = holder(.Truck, -300, -100)
     await task.wait(5)
     let machine = with_crew(car_now(number))
     machine.men[part(machine, .Driver)]!.take(.Head, 6)

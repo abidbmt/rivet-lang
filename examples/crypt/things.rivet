@@ -85,11 +85,13 @@ client fn row(thing: Owned) -> TextButton {
     }
 
     on pick.Activated {
-        if over == thing.number {
+        -- A mouse is over it before it clicks, so its first click wears. A finger's first tap only explains.
+        let explained = over == thing.number
+        over = thing.number
+
+        if explained {
             ask_to_wear(thing.number)
         }
-
-        over = thing.number
     }
 
     pick

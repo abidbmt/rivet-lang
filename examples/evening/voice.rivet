@@ -17,7 +17,7 @@ client let CLOSE = 2
 let on_air: [int: bool] = [:]
 
 pub fn has_radio(man: Trooper) -> bool {
-    (man.role == .Officer or man.leads()) and man.up()
+    (man.role == .Officer or man.leads()) and man.on_foot()
 }
 
 @limit(per_second: 8)

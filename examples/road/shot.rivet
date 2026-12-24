@@ -15,7 +15,8 @@ use outline.{mistakes}
 use pilot.{Driver, pilot}
 use plate.{limit}
 use rounds.{EXPLOSIVE, SOLID}
-use seats.{get_out, led_by, man_led_by, numbered, sit}
+use front.{peace}
+use seats.{get_out, led_by, man_led_by, numbered, sit, take_seat}
 use shells.{fly, laid, speed_at}
 use story.{able, story}
 use things.{Car}
@@ -189,7 +190,10 @@ fn put(number: int, x: number, z: number, yaw: number) {
 }
 
 test("who jumped out of a burning car comes back to its next one, and the driver's key leaves a dead one") {
+    peace = true
     let ana = await join("Ana")
+    take_seat(ana, 1)
+    await task.wait(0.4)
     let ben = await join("Ben")
     await task.wait(1)
     let number = man_led_by(ana)!.seat!.car
@@ -230,7 +234,10 @@ test("who jumped out of a burning car comes back to its next one, and the driver
 }
 
 test("at 100 ms a shell hits what the gunner's screen had in its way, while both drive") {
+    peace = true
     let ana = await join("Ana")
+    take_seat(ana, 1)
+    await task.wait(0.4)
     let ben = await join("Ben")
     await task.wait(1)
 

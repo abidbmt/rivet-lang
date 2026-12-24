@@ -17,6 +17,9 @@ use umpire.{hits, station}
 let LOOKS = 15           -- steps from one look at a crew to the next
 let SHAKEN = 12          -- seconds after a hit until its crew gets out to mend it
 
+-- Metres. The next place that they hold is farther from the last one than that, so a player fights one place at a time.
+let HOLDERS_SEE = 330
+
 struct Trip {
     number: int
     driver: Driver
@@ -27,8 +30,8 @@ let trips: [Trip] = []
 let fighters: [Fighter] = []
 let friends: [Fighter] = []
 
-fn manned_by_programs(model: Model, x: number, side: Side, places: [int]) -> int {
-    let number = station(model, x, side: side)
+fn manned_by_programs(model: Model, x: number, way: number, places: [int], side: Side = .East, once: bool = true) -> int {
+    let number = station(model, x, side: side, way: way, once: once)
 
     for place in places {
         sit(arena.add(), number, place)
@@ -37,28 +40,44 @@ fn manned_by_programs(model: Model, x: number, side: Side, places: [int]) -> int
     number
 }
 
--- Gives its number.
-pub fn convoy(x: number, to: number, fastest: number, side: Side = .West) -> int {
-    let number = manned_by_programs(.Truck, x, side, [1, 2, 5])
-    trips.push(Trip(number: number, driver: Driver(home: x, ahead: to), fastest: fastest))
+-- The truck with the supplies. It waits for `send` to tell it where to go. Gives its number.
+pub fn supplies(x: number) -> int {
+    let number = manned_by_programs(.Truck, x, 1, [1, 2, 5], side: .West, once: false)
+    trips.push(Trip(number: number, driver: Driver(home: x, ahead: x), fastest: 11))
     number
 }
 
--- An armoured car that comes along the road from `x`, watches at `ahead` for a while, and drives back.
-pub fn enemy(x: number, ahead: number) -> Fighter {
-    let number = manned_by_programs(.Heron, x, .East, [1, 2, 3])
-    let fighter = Fighter(number: number, driver: Driver(home: x, ahead: ahead), errs: 2.5)
-    fighters.push(fighter)
-    fighter
+-- A vehicle of the other side, which comes along the road from `x` to hold the place `to`. An armoured car fights from
+-- there, a truck goes up and down before it.
+pub fn holder(model: Model, x: number, to: number) -> int {
+    let way = math.sign(to - x)
+
+    if model == .Truck {
+        let number = manned_by_programs(model, x, way, [1, 2, 5])
+        trips.push(Trip(number: number, driver: Driver(home: to, ahead: to - way * 30, returns: true), fastest: 5))
+        return number
+    }
+
+    let number = manned_by_programs(model, x, way, [1, 2, 3])
+    fighters.push(Fighter(number: number, driver: Driver(home: to - way * 25, ahead: to), errs: 2.5, reach: HOLDERS_SEE))
+    number
 }
 
--- An armoured car for players, which programs drive to `ahead` and back as long as nobody says otherwise.
-pub fn friend(x: number, ahead: number) -> int {
-    let number = station(.Heron, x)
-    let fighter = Fighter(number: number, driver: Driver(home: x, ahead: ahead), helps: true)
+-- An armoured car for players, which programs drive where `send` says as long as nobody aboard says otherwise.
+pub fn friend(x: number, way: number) -> int {
+    let number = station(.Heron, x, way: way)
+    let fighter = Fighter(number: number, driver: Driver(home: x, ahead: x), helps: true)
     fighters.push(fighter)
     friends.push(fighter)
     number
+}
+
+-- One of ours drives there, and up and down between there and `back`.
+pub fn send(number: int, to: number, back: number) {
+    let driver = trips.find(|trip| trip.number == number)?.driver ?? friends.find(|one| one.number == number)?.driver ?? return
+    driver.ahead = to
+    driver.home = back
+    driver.returns = false
 }
 
 -- The step it is, and until when a car that was hit isn't left alone.
@@ -132,6 +151,9 @@ pub fn run_programs(tick: int) {
         shaken[hit.number] = tick + SHAKEN * RATE
     }
 
+    trips.retain(|trip| numbered(trip.number) != nil)
+    fighters.retain(|fighter| numbered(fighter.number) != nil)
+
     for friend in friends {
         let walkers = walkers_of(friend.number)
 
@@ -149,8 +171,8 @@ pub fn run_programs(tick: int) {
         let waits = walkers.len() > 0
         friend.stays = waits or not rides
 
-        -- Programs take the free seats once a second, and at once when somebody got out: he may have been the driver, and
-        -- the car has to brake.
+        -- Programs take the free seats once a second, and in every step while somebody is on foot: he may have been the
+        -- driver, and the car has to brake at once.
         if waits or (rides and tick % RATE == 0) {
             fill_seats(friend.number)
         }

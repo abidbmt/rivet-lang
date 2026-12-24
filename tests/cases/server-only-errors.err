@@ -1,0 +1,40 @@
+server-only-errors.rivet:48:5: error[again]: `step` can go back and run this again, and `flying` doesn't go back with it
+  48 |     flying.clear()
+     |     ^^^^^^^^^^^^^^
+    help: keep it in `car`, which does; what only the server does goes under `if lap.server`
+server-only-errors.rivet:56:5: error[side]: `launch` can't run on the client: `flying` lives on the server
+  56 |     launch(car.at)
+     |     ^^^^^^
+    help: what only the server does goes under `if lap.server { ... }`, which no client is sent
+server-only-errors.rivet:58:13: error[side]: `sweep` can't run on the client: `Mine`s live on the server
+  58 |     let _ = sweep()
+     |             ^^^^^
+    help: what only the server does goes under `if lap.server { ... }`, which no client is sent
+server-only-errors.rivet:59:5: error[side]: `pay` runs on the server, and this runs on the client
+  59 |     pay(car.id)
+     |     ^^^
+    help: what only the server does goes under `if lap.server { ... }`, which no client is sent
+server-only-errors.rivet:60:5: error[side]: `boom.all` is the server's call to every client; this runs on the client
+  60 |     boom.all(car.at)
+     |     ^^^^^^^^^^^^^^^^
+    help: what only the server does goes under `if lap.server { ... }`, which no client is sent
+server-only-errors.rivet:63:9: error[again]: `step` can go back and run this again, and `flying` doesn't go back with it
+  63 |         flying.push(car.at)
+     |         ^^^^^^^^^^^^^^^^^^^
+    help: keep it in `car`, which does; what only the server does goes under `if lap.server`
+server-only-errors.rivet:72:5: error[side]: `given` can't run on the client: `flying` lives on the server
+  72 |     given(car, lap.server)
+     |     ^^^^^
+    help: what only the server does goes under `if lap.server { ... }`, which no client is sent
+server-only-errors.rivet:86:5: error[again]: `step` can go back and run this again, and `flying` doesn't go back with it
+  86 |     flying.push(car.at)
+     |     ^^^^^^^^^^^^^^^^^^^
+    help: keep it in `car`, which does; what only the server does goes under `if at.server`
+server-only-errors.rivet:95:27: error[side]: `server` is true on the server alone, and this runs on the client
+  95 |     let lap = Lap(server: true)
+     |                           ^^^^
+    help: `server: false`: `@once` marks it, so a client leaves out what stands under it
+server-only-errors.rivet:96:18: error[side]: `server` is true on the server alone, and this runs on the client
+  96 |     lap.server = lap.tick == 3
+     |                  ^^^^^^^^^^^^^
+    help: `server: false`: `@once` marks it, so a client leaves out what stands under it
