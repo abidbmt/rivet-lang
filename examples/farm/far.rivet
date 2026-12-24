@@ -1,10 +1,12 @@
 use numbers.{METRE}
-use pose.{Drawn, Pose, draw_body}
-use body.{Stance}
+use pose.{Drawn, draw_body}
+use body.{Glance, Stance}
 use field.{Field}
 use soldier.{fallen}
+use steps.{Stride, gait_of, make_steps, on_from, step_of}
 
--- Soldiers far away are worked out less often. The place goes on in every frame, and the limbs wait.
+-- Soldiers far away cost little. They take their steps from rows that all of them share, and only who is near, or
+-- does something of their own, is worked out by themselves, as often as the eye can tell.
 
 -- Metres that a hand or a foot moves against its body in a frame of a run.
 let MOVES = 0.13
@@ -12,21 +14,75 @@ let MOVES = 0.13
 -- How far off a limb may be on the screen, in pixels.
 let OFF = 1.5
 
--- Pixels for each metre of what is so many studs away.
-pub client fn pixels(away: number) -> number {
-    let camera = workspace.CurrentCamera ?? return 1000
-    camera.ViewportSize.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2) * math.max(away / METRE, 1))
+-- Under so many pixels a metre a soldier takes the shared steps.
+let SHARED = 14.0
+
+-- Seconds of a frame that soldiers worked out by themselves may take. Past that, the ones from further away take
+-- the shared steps too.
+let MOST = 0.0015
+
+-- Frames between two times that somebody off the screen is worked out.
+let UNSEEN = 4
+
+-- One soldier as this screen draws them.
+pub struct Body {
+    drawn: Drawn = Drawn()
+
+    -- The shared step they are at and the row it is from, or `nil` for one worked out by themselves.
+    step: Stride? = nil
+    row: int? = nil
+
+    -- Where the feet were and which way the look was, for the pose that is shown.
+    at: CFrame = CFrame()
+
+    fn gun(self) -> CFrame {
+        if let step = self.step { self.at * step.pose.gun } else { self.drawn.pose.gun }
+    }
+
+    fn chest(self) -> Vector3 {
+        if let step = self.step { self.at * step.pose.joints[3].Position } else { self.drawn.pose.joints[3].Position }
+    }
 }
 
--- Whether a place may be on the screen, or so near that its shadow is.
-pub client fn in_view(at: Vector3) -> bool {
-    let camera = workspace.CurrentCamera ?? return true
-    let to = at - camera.CFrame.Position
-    let far = to.Magnitude
+client var shared: number = SHARED
+client var spent = 0.0
+
+-- What the camera sees in this frame.
+pub struct Eye {
+    from: Vector3
+    ahead: Vector3
+
+    -- Pixels for a metre that is a metre away.
+    pixels: number
+
+    -- How far a corner of the screen is off its middle, as a cosine.
+    corner: number
+
+    -- Pixels for each metre of what stands there.
+    fn size(self, at: Vector3) -> number {
+        self.pixels / math.max((at - self.from).Magnitude / METRE, 1)
+    }
+
+    -- Whether a place may be on the screen, or so near that its shadow is.
+    fn sees(self, at: Vector3) -> bool {
+        let to = at - self.from
+        let far = to.Magnitude
+        far < 12 * METRE or to.Dot(self.ahead) > far * self.corner - 2 * METRE
+    }
+}
+
+pub client fn eye_now() -> Eye {
+    let camera = workspace.CurrentCamera ?? return Eye(from: Vector3.zero, ahead: Vector3.zAxis, pixels: 1000, corner: -1)
     let size = camera.ViewportSize
     let up = math.tan(math.rad(camera.FieldOfView) / 2)
     let corner = math.sqrt(1 + (size.X / size.Y) ^ 2) * up
-    far < 12 * METRE or to.Dot(camera.CFrame.LookVector) > far / math.sqrt(1 + corner * corner) - 2 * METRE
+
+    Eye(
+        from: camera.CFrame.Position,
+        ahead: camera.CFrame.LookVector,
+        pixels: size.Y / (2 * up),
+        corner: 1 / math.sqrt(1 + corner * corner),
+    )
 }
 
 -- Which of the four meshes to show, from the largest.
@@ -42,9 +98,49 @@ pub fn size_of(pixels: number) -> int {
     }
 }
 
--- One body, at so many pixels a metre, seen or not: worked out anew, or moved along as it was.
-pub fn draw_far(figure: Drawn, stance: Stance, field: Field, dt: number, pixels: number, seen: bool) -> Pose {
-    let every = if seen { math.clamp(math.floor(OFF / (MOVES * pixels)), 1, 4) } else { 4 }
+-- Once a frame, after everybody is drawn: what it took says from how far away the shared steps begin.
+pub client fn drawn_all() {
+    shared = math.clamp(shared * if spent > MOST { 1.1 } else { 0.98 }, SHARED, 200)
+    spent = 0
+    make_steps(6)
+}
+
+-- Gives one far away their shared step, and says whether there is one for what they do.
+pub client fn shares(body: Body, glance: Glance, pixels: number, seen: bool) -> bool {
+    if seen and pixels > shared * if body.step == nil { 1 } else { 1.15 } {
+        return false
+    }
+
+    let row = gait_of(glance.near, glance.raised) ?? return false
+    let fine = if not seen { 8 } else if pixels > 7 { 1 } else if pixels > 3.5 { 2 } else { 4 }
+    body.step = step_of(row, glance.stride, fine) ?? return false
+    body.row = row
+    body.at = CFrame(glance.feet) * CFrame.Angles(0, glance.yaw, 0)
+    true
+}
+
+-- One soldier worked out by themselves, at so many pixels a metre, seen or not.
+pub client fn draw_far(body: Body, stance: Stance, field: Field, dt: number, pixels: number, seen: bool) {
+    let near = stance.near
+
+    if let step = body.step {
+        body.drawn = on_from(step, body.at, near.yaw)
+        body.step = nil
+        body.row = nil
+    }
+
+    let begun = os.clock()
+    draw_often(body.drawn, stance, field, dt, if seen { math.clamp(math.floor(OFF / (MOVES * pixels)), 1, 4) } else { UNSEEN })
+
+    if body.drawn.waits == 0 {
+        body.at = CFrame(stance.feet) * CFrame.Angles(0, near.yaw, 0)
+    }
+
+    spent += os.clock() - begun
+}
+
+-- Worked out anew each so many frames, and moved along as it was between them.
+fn draw_often(figure: Drawn, stance: Stance, field: Field, dt: number, every: int) {
     figure.waits += 1
     figure.late += dt
 
@@ -53,7 +149,7 @@ pub fn draw_far(figure: Drawn, stance: Stance, field: Field, dt: number, pixels:
 
     if figure.waits < every and figure.known and not now {
         figure.moved = stance.feet - figure.at
-        return figure.pose
+        return
     }
 
     let late = figure.late
@@ -61,5 +157,5 @@ pub fn draw_far(figure: Drawn, stance: Stance, field: Field, dt: number, pixels:
     figure.late = 0
     figure.at = stance.feet
     figure.moved = Vector3.zero
-    draw_body(figure, stance, field, late)
+    let _ = draw_body(figure, stance, field, late)
 }
