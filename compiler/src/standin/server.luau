@@ -789,11 +789,12 @@ function CFrame.new(...)
 	if n == 0 then
 		return cf(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1)
 	elseif n == 1 then
-		return cf(a.x, a.y, a.z, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+		return setmetatable({ a.x, a.y, a.z, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, CF)
 	elseif n == 2 then
 		return look_at(a, b)
 	elseif n == 3 then
-		return cf(a, b, c, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+		local p = create(a, b, c)
+		return setmetatable({ p.x, p.y, p.z, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, CF)
 	elseif n == 7 then
 		local x, y, z, qx, qy, qz, qw = ...
 		return from_mat(x, y, z, quat_mat({ f32(qx), f32(qy), f32(qz), f32(qw) }))
