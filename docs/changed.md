@@ -5,6 +5,55 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### Who is playing, who is in a part, a player's life: calls now
+
+Each works its answer out when asked, and a call says so. They are Rivet code in the framework now, not the compiler's, so their source can be read. `on pad.entered`, `on Players.entered` and `on Players.spawned` read as they did. [Players](guides/players.md) and [Areas](guides/areas.md)
+
+```rivet,before
+let here = Players.playing
+let inside = crown.players
+let life = player.life ?? return
+```
+
+```rivet,new
+let crown = Part(Parent: workspace, Anchored: true, CanCollide: false)
+
+fn brace(player: Player) {
+    let life = player.life() ?? return
+    let inside = crown.players()
+    print("{inside.len()} of {Players.playing().len()} are on the crown")
+
+    on life.ended {
+        print("{player.Name} is down")
+    }
+}
+
+on Players.spawned |player, character, life| {
+    brace(player)
+}
+```
+
+### Your own methods on Roblox's classes
+
+Only the compiler could add to a Roblox class. Now `impl` does, for the class and every class that is one, in every file of the game.
+
+```rivet,before
+fn top_of(part: BasePart) -> Vector3 {
+    part.Position + Vector3(0, part.Size.Y / 2, 0)
+}
+```
+
+```rivet,new
+impl BasePart {
+    fn top(self) -> Vector3 {
+        self.Position + Vector3(0, self.Size.Y / 2, 0)
+    }
+}
+
+let stand = Part(Parent: workspace, Anchored: true)
+print(stand.top())
+```
+
 ### A pair compares with `nil`
 
 To ask only whether a call that may give a pair gave one, compare it.
@@ -574,7 +623,7 @@ on Fishing.cast.Pressed |player, aim| {
 
 ### `Players.entered`: play starts when a player can play
 
-Roblox names a player before their save has loaded, so a round began with someone who couldn't play yet. `Players.entered` comes once they can, and `Players.playing` lists them. [Waiting for players](guides/players.md#waiting-for-players)
+Roblox names a player before their save has loaded, so a round began with someone who couldn't play yet. `Players.entered` comes once they can, and `Players.playing()` lists them. [Waiting for players](guides/players.md#waiting-for-players)
 
 ```rivet,before
 on Players.PlayerAdded |player| {
@@ -584,7 +633,7 @@ on Players.PlayerAdded |player| {
 
 ```rivet,new
 on Players.entered |player| {
-    print("{player.Name} joins {Players.playing.len() - 1} others")
+    print("{player.Name} joins {Players.playing().len() - 1} others")
 }
 ```
 
@@ -941,7 +990,7 @@ fn give(from: Player, to: Player) {
 }
 
 on Players.entered |player| {
-    let other = Players.playing.find(|p| p != player) ?? return
+    let other = Players.playing().find(|p| p != player) ?? return
     await give(player, other)
 }
 ```
