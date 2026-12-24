@@ -1,0 +1,8 @@
+<roblox version="4">
+  <Item class="Players" referent="RBX0">
+    <Properties>
+      <string name="Name">Players</string>
+      <bool name="CharacterAutoLoads">false</bool>
+    </Properties>
+  </Item>
+</roblox>

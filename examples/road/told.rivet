@@ -1,30 +1,106 @@
-use arena.{screen}
+use aboard.{Aboard, mine, worker}
+use arena.{me, screen}
+use things.{car_of, man_of}
+use vehicle.{Place}
+use view.{wish}
 
--- What the driver's instruments say, in one line.
+-- What the player reads from where he sits: the driver's instruments, or where the turret points. Under it, who is in
+-- which seat.
 
 client var line = ""
+client var crew = ""
+
+client fn degrees(turn: number) -> string {
+    let whole = math.round(math.deg(turn))
+    if whole == 0 { "ahead" } else if whole > 0 { "{whole} left" } else { "{-whole} right" }
+}
+
+client fn reads(found: Aboard, place: Place) -> string {
+    let car = found.car
+    let speed = "{math.round(math.abs(car.speed.Dot(car.at.LookVector)) * 3.6)} km/h"
+
+    if place.job == .Driver {
+        let gear = if car.change > 0 { "-" } else if car.gear < 0 { "R{-car.gear}" } else { "{car.gear}" }
+        return "{speed}     gear {gear}     {math.round(car.revs / 100) * 100} turns"
+    }
+
+    if found.vehicle.turret == nil { speed } else { "turret {degrees(found.turn)}     {speed}" }
+}
+
+client fn seats(found: Aboard, place: Place) -> string {
+    let names: [string] = []
+
+    for (i, seat) in found.vehicle.places.enumerate() {
+        let who = if let other = worker(found.car, i) { other.player?.DisplayName ?? "program" } else { "free" }
+        names.push("{i} {seat.name}: {if seat.at == place.at { "you" } else { who }}")
+    }
+
+    names.join("     ")
+}
+
+client fn near_by() -> string {
+    let man = man_of((me() ?? return "").near) ?? return ""
+
+    for mover in screen.things() {
+        if let car = car_of(mover.near) {
+            if (car.at.Position - man.at).Magnitude < 5 {
+                return "E: get in the {car.model.table().name}"
+            }
+        }
+    }
+
+    ""
+}
 
 pub client fn tell() {
-    let car = (screen.own() ?? return).near.car
-    let speed = math.round(math.abs(car.speed.Dot(car.at.LookVector)) * 3.6)
-    let gear = if car.change > 0 { "-" } else if car.gear < 0 { "R{-car.gear}" } else { "{car.gear}" }
-    line = "{speed} km/h     gear {gear}     {math.round(car.revs / 100) * 100} turns"
+    if let (found, place, _) = mine() {
+        line = reads(found, place)
+        crew = seats(found, place)
+    } else {
+        line = near_by()
+        crew = ""
+    }
+}
+
+client fn text(words: string, down: number, size: int) -> TextLabel {
+    TextLabel(
+        Text: words,
+        AnchorPoint: Vector2(0.5, 1),
+        Position: UDim2.fromScale(0.5, down),
+        Size: UDim2(0, 1100, 0, size + 10),
+        BackgroundTransparency: 1,
+        TextColor3: Color3.fromRGB(235, 235, 230),
+        TextStrokeTransparency: 0.2,
+        TextSize: size,
+        Font: .BuilderSansBold,
+    )
 }
 
 client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
     ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
-        TextLabel(
-            Text: line,
-            AnchorPoint: Vector2(0.5, 1),
-            Position: UDim2.fromScale(0.5, 0.97),
-            Size: UDim2(0, 760, 0, 36),
-            BackgroundTransparency: 1,
-            TextColor3: Color3.fromRGB(235, 235, 230),
-            TextStrokeTransparency: 0.2,
-            TextSize: 24,
-            Font: .BuilderSansBold,
+        text(line, 0.95, 24)
+        text(crew, 0.985, 16)
+
+        Frame(
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromScale(0.5, 0.5),
+            Size: UDim2(0, 4, 0, 4),
+            BackgroundColor3: Color3.fromRGB(235, 235, 230),
+            BorderSizePixel: 0,
         )
+
+        -- Where the gunner's hands want the gun, until the cranks have brought it there.
+        Frame(
+            Visible: wish != nil,
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromScale(0.5 + (wish?.X ?? 0), 0.5 + (wish?.Y ?? 0)),
+            Size: UDim2(0, 18, 0, 18),
+            BackgroundTransparency: 1,
+        ) {
+            UICorner(CornerRadius: UDim(0.5, 0))
+            UIStroke(Color: Color3.fromRGB(235, 235, 230), Thickness: 2)
+        }
     }
 }

@@ -1,0 +1,253 @@
+use rivet.act.{Host, Packet, Screen}
+
+-- What is on its way to a machine.
+struct Letter {
+    at: number
+    order: int
+    open: fn()
+}
+
+-- One computer, the server's or a player's: so many times a second it opens what came, then does its
+-- work. When it stands still, all of that waits.
+pub struct Machine {
+    fps: number
+
+    -- By how much of itself a frame may be longer or shorter.
+    uneven: number = 0
+    work: fn(number)
+    next: number = 0
+    last: number = 0
+    sent: int = 0
+    letters: [Letter] = []
+
+    fn post(self, at: number, open: fn()) {
+        self.sent += 1
+        let letters = self.letters
+        var i = letters.len()
+
+        while i > 0 and letters[i].at > at {
+            i -= 1
+        }
+
+        table.insert(letters, i + 1, Letter(at: at, order: self.sent, open: open))
+    }
+
+    fn turn(self, random: Random) {
+        let now = self.next
+
+        while self.letters.len() > 0 and self.letters[1].at <= now {
+            let letter = self.letters.remove(1)
+            letter.open()
+        }
+
+        self.work(now - self.last)
+        self.last = now
+        self.next = now + (1 + self.uneven * (random.NextNumber() * 2 - 1)) / self.fps
+    }
+
+    fn stand_still(self, seconds: number) {
+        self.next += seconds
+    }
+}
+
+-- The way between the server and one player: there and back, what a message takes on top at most, both in
+-- seconds, how many of a hundred are lost, and how many come twice.
+pub struct Net {
+    ping: number = 0.1
+    jitter: number = 0
+    loss: number = 0
+    twice: number = 0
+
+    -- Until then nothing that may be lost comes through.
+    silent: number = -1
+}
+
+-- What was sent on one remote, and the newest of it that came.
+struct Lane {
+    sent: int = 0
+    came: int = 0
+    last: number = 0
+}
+
+pub struct Told[E] {
+    tick: int
+    what: E
+}
+
+pub struct Seat[N, O, K, H, E] {
+    player: Player
+    screen: Screen[N, O, K, H, E]
+    machine: Machine
+    net: Net
+    all: Lane = Lane()
+    newest: Lane = Lane()
+    beats: Lane = Lane()
+
+    -- What is sent at one moment goes together: that moment, and how much longer it takes.
+    sent_at: number = -1
+    longer: number = 0
+
+    -- The events that were sent to it, those of its player's own things apart, and all that it heard.
+    told: [Told[E]] = []
+    told_own: [Told[E]] = []
+    heard: [E]
+    here: bool = true
+}
+
+-- A server and its players.
+pub struct Table[N, O, K, H, E] {
+    server: Host[N, O, K, H, E]
+    machine: Machine
+    random: Random
+    seats: [Seat[N, O, K, H, E]] = []
+    now: number = 0
+
+    -- Called after each frame of a player's machine.
+    drawn: fn(Seat[N, O, K, H, E]) = |_| {}
+
+    fn chance(self, of_100: number) -> bool {
+        of_100 > 0 and self.random.NextNumber() * 100 < of_100
+    }
+
+    fn arrives(self, seat: Seat[N, O, K, H, E]) -> number {
+        if seat.sent_at != self.now {
+            seat.sent_at = self.now
+            seat.longer = self.random.NextNumber()
+        }
+
+        self.now + seat.net.ping / 2 + seat.longer * seat.net.jitter
+    }
+
+    -- Never lost, and in order: a lost one is sent again, and those after it wait.
+    fn send_all(self, seat: Seat[N, O, K, H, E], open: fn()) {
+        var at = self.arrives(seat)
+
+        while self.chance(seat.net.loss) {
+            at += math.max(seat.net.ping, 0.05)
+        }
+
+        at = math.max(at, seat.all.last, seat.net.silent)
+        seat.all.last = at
+        seat.machine.post(at, open)
+    }
+
+    -- Only the newest: an older one that comes after it isn't opened.
+    fn send_newest(self, seat: Seat[N, O, K, H, E], lane: Lane, open: fn()) {
+        lane.sent += 1
+        let number = lane.sent
+
+        self.send_loose(seat, seat.machine, || {
+            if number > lane.came {
+                lane.came = number
+                open()
+            }
+        })
+    }
+
+    -- Lost, late, before an earlier one or twice, as it happens.
+    fn send_loose(self, seat: Seat[N, O, K, H, E], to: Machine, open: fn()) {
+        let net = seat.net
+        let copies = if self.chance(net.twice) { 2 } else { 1 }
+
+        for _ in 1..copies {
+            -- The second one comes by a way of its own.
+            let at = if copies == 2 { self.now + net.ping / 2 + self.random.NextNumber() * net.jitter } else { self.arrives(seat) }
+
+            if not self.chance(net.loss) and self.now >= net.silent {
+                to.post(at, open)
+            }
+        }
+    }
+
+    fn sit(self, seat: Seat[N, O, K, H, E]) {
+        self.seats.push(seat)
+        self.server.join(seat.player)
+
+        seat.screen.send = |text| self.send_loose(seat, self.machine, || {
+            if seat.here {
+                self.server.hear(seat.player, text)
+            }
+        })
+    }
+
+    fn leave(self, seat: Seat[N, O, K, H, E]) {
+        seat.here = false
+        self.seats.retain(|other| other.player != seat.player)
+        self.server.leave(seat.player)
+    }
+
+    fn seat_of(self, player: Player) -> Seat[N, O, K, H, E]? {
+        self.seats.find(|seat| seat.player == player)
+    }
+
+    -- The server's sending goes over the net from here on.
+    fn wire(self) {
+        self.server.show = |player, packet| {
+            let seat = self.seat_of(player) ?? return
+
+            for said in packet.said {
+                let its = self.server.at.thing(said.from)?.player == player
+                (if its { seat.told_own } else { seat.told }).push(Told(tick: packet.tick, what: said.what))
+            }
+
+            let copy: Packet[N, O, E] = apart(packet)
+            self.send_all(seat, || seat.screen.hear(copy))
+        }
+
+        if self.server.newest != nil {
+            self.server.newest = |player, packet| {
+                let seat = self.seat_of(player) ?? return
+                let copy: Packet[N, O, E] = apart(packet)
+                self.send_newest(seat, seat.newest, || seat.screen.hear_newest(copy))
+            }
+        }
+
+        self.server.beat = |player, _, tick, count, margin| {
+            let seat = self.seat_of(player) ?? return
+            self.send_newest(seat, seat.beats, || seat.screen.beat(tick, count, margin))
+        }
+    }
+
+    -- The machine whose turn comes next takes it.
+    fn turn(self) {
+        var first = self.machine
+        var seat: Seat[N, O, K, H, E]? = nil
+
+        for other in self.seats {
+            if other.machine.next < first.next {
+                first = other.machine
+                seat = other
+            }
+        }
+
+        self.now = first.next
+        first.turn(self.random)
+
+        if let seat = seat {
+            self.drawn(seat)
+        }
+    }
+
+    fn run(self, till: number) {
+        while self.now < till {
+            self.turn()
+        }
+    }
+}
+
+-- What the other side gets is a copy, so neither sees the other's tables.
+fn apart(value: any) -> any {
+    let from = value as? [string: any] ?? return value
+
+    if table.isfrozen(from) or value is CFrame or from["UserId"] != nil {
+        return value
+    }
+
+    let to: [string: any] = [:]
+
+    for (key, item) in from {
+        to[key] = apart(item)
+    }
+
+    to
+}

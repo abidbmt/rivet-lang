@@ -1,0 +1,240 @@
+use rivet.act.{Press, Rules, Since, Step, Thing, ThingKind}
+
+-- A game with a bit of everything that a step can do, and a random game has some of it.
+pub enum Doing {
+    Ready
+    Dash(bumped: [int])
+    Stunned
+}
+
+pub struct Near {
+    kind: ThingKind = .Person
+    at: CFrame = CFrame()
+    speed: number = 0
+
+    -- With no place for a while, as a character that hasn't come yet.
+    hidden: bool = false
+    doing: Doing = .Ready
+    since: Since = Since()
+    hums: bool = false
+    hum: Since = Since()
+    dashes: int = 0
+    shots: int = 0
+    hits: int = 0
+    beats: int = 0
+    bag: [int] = []
+}
+
+pub struct Own {
+    charges: int = 3
+    filling: Since = Since()
+    counts: [int: int] = [:]
+}
+
+pub struct Kept {
+    struck: int = 0
+    calm: Since = Since()
+}
+
+pub struct Hands {
+    dash: Press = Press(keep: 0.3)
+    fire: Press = Press(keep: 0.15)
+    ride: bool = false
+    throttle: number = 0
+    steer: number = 0
+    aim: Vector3 = Vector3(0, 0, -1)
+}
+
+-- Each has its number, a press's own where a press made it, so that one heard twice is known from two.
+pub enum Sound {
+    Swish(of: int, n: int)
+    Shot(of: int, n: int)
+    Hum(of: int, n: int)
+    Struck(of: int, n: int)
+}
+
+pub type One = Thing[Near, Own, Kept, Hands]
+pub type Now = Step[Near, Own, Kept, Hands, Sound]
+pub type Ways = Rules[Near, Own, Kept, Hands, Sound]
+
+fn go(one: One, to: Doing) {
+    one.near.doing = to
+    one.near.since.start()
+}
+
+pub fn step(one: One, at: Now) {
+    let near = one.near
+
+    if near.kind == .Vehicle {
+        drive(one)
+        return
+    }
+
+    fill(one)
+
+    if near.since.frozen() {
+        return
+    }
+
+    if near.hums and near.hum.beat(0.5) {
+        near.beats += 1
+        at.tell(.Hum(one.id, near.beats))
+    }
+
+    match near.doing {
+        Ready => {
+            if one.own().charges > 0 and one.hands.dash.take() {
+                one.own().charges -= 1
+                near.dashes += 1
+                go(one, .Dash([]))
+                at.tell(.Swish(one.id, one.hands.dash.heard))
+            } else if one.hands.fire.take() {
+                shoot(one, at)
+            }
+        }
+        Dash(bumped) => {
+            bump(one, at, bumped)
+
+            if near.since.age() >= 0.25 {
+                go(one, .Ready)
+            }
+        }
+        Stunned => {
+            if near.since.age() >= 0.6 {
+                go(one, .Ready)
+            }
+        }
+    }
+
+    walk(one, at)
+}
+
+fn drive(one: One) {
+    let near = one.near
+    let hands = one.hands
+
+    if hands.dash.take() {
+        near.speed += 20
+    }
+
+    near.speed = (near.speed + math.clamp(hands.throttle, -1, 1)) * 0.98
+    near.at *= CFrame.Angles(0, -math.clamp(hands.steer, -1, 1) * near.speed / 2000, 0) * CFrame(0, 0, -near.speed / 60)
+}
+
+fn fill(one: One) {
+    let own = one.own()
+
+    if own.charges >= 3 {
+        own.filling.start()
+    } else if own.filling.beat(1.5) {
+        own.charges += 1
+    }
+}
+
+fn far(one: One, other: One, at: Now) -> number? {
+    let here = at.place(one) ?? return nil
+    let there = at.place(other) ?? return nil
+    (there.Position - here.Position).Magnitude
+}
+
+fn harm(other: One, at: Now) {
+    if at.server {
+        other.kept().struck += 1
+        other.near.hits += 1
+
+        if other.near.kind != .Vehicle {
+            other.near.since.freeze(0.1)
+
+            if other.near.hits % 3 == 0 {
+                go(other, .Stunned)
+            }
+        }
+    }
+}
+
+fn shoot(one: One, at: Now) {
+    let near = one.near
+    near.shots += 1
+    at.tell(.Shot(one.id, one.hands.fire.heard))
+
+    for other in at.things() {
+        if other.id != one.id and (far(one, other, at) ?? 1000) < 12 and at.seen(other).near.doing != .Stunned {
+            near.bag.push(other.id)
+            one.own().counts[other.id] += 1
+
+            if near.bag.len() > 3 {
+                let _ = near.bag.remove(1)
+            }
+
+            harm(other, at)
+            return
+        }
+    }
+}
+
+fn bump(one: One, at: Now, bumped: [int]) {
+    for other in at.things() {
+        if other.id == one.id or bumped.contains(other.id) or (far(one, other, at) ?? 1000) > 6 {
+            continue
+        }
+
+        bumped.push(other.id)
+        one.near.since.freeze(0.05)
+        harm(other, at)
+    }
+}
+
+-- On foot, and in and out of what drives by.
+fn walk(one: One, at: Now) {
+    let near = one.near
+    let hands = one.hands
+
+    if let ride = ridden(one) {
+        if not hands.ride or at.thing(ride) == nil {
+            near.at = at.place(one) ?? CFrame()
+            near.kind = .Person
+        }
+
+        return
+    }
+
+    if hands.ride and near.kind == .Person {
+        for other in at.things() {
+            if other.near.kind == .Vehicle and (far(one, other, at) ?? 1000) < 10 {
+                near.kind = .Rider(other.id)
+                near.at = CFrame(0, 1.5, 0)
+                return
+            }
+        }
+    }
+
+    let pace = match near.doing {
+        Ready => 16
+        Dash(_) => 60
+        Stunned => 0
+    }
+
+    near.at += Vector3(math.clamp(hands.steer, -1, 1), 0, math.clamp(hands.throttle, -1, 1)) * (pace / 60)
+}
+
+pub fn ridden(one: One) -> int? {
+    match one.near.kind {
+        Rider(id) => id
+        _ => nil
+    }
+}
+
+pub fn rules(reach: number, nearer: int, careful: bool) -> Ways {
+    Rules(
+        near: Near(),
+        own: Own(),
+        kept: Kept(),
+        hands: Hands(),
+        step: step,
+        place: |one| if one.near.hidden { nil } else { one.near.at },
+        kind: |one| one.near.kind,
+        reach: reach,
+        nearer: nearer,
+        careful: careful,
+    )
+}

@@ -34,7 +34,7 @@ pub fn fly_on(man: Soldier, at: Now) {
     let moment = math.max(math.min(at.view, at.tick - 1), at.tick - LATEST)
 
     mine.retain(|round| {
-        match flies(field, round, at.all, |other| stood(other, moment), |other| shake(other, at.tick)) ?? return flies_on(round) {
+        match flies(field, round, at.all, |other| stood(other, moment), |other| shake(other, at)) ?? return flies_on(round) {
             Man(other, part, _) => hurt(other, part, round, at)
             _ => {}
         }
@@ -73,17 +73,11 @@ fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
         go(man, .Fallen(round.flight.velocity.Unit))
         grip(man, .Raising)
     } else {
-        shake(man, at.tick)
+        shake(man, at)
     }
 }
 
--- A bullet that hit or passed shakes the arms, once their player can know of it.
-fn shake(man: Soldier, tick: int) {
-    let near = man.near
-
-    if near.blows == 0 {
-        near.blow = tick + man.kept().lead
-    }
-
-    near.blows = math.min(near.blows + 1, 3)
+-- A bullet that hit or passed shakes the arms, as soon as their player can know of it.
+fn shake(man: Soldier, at: Now) {
+    man.own().blows.add(1, at.reach(man))
 }

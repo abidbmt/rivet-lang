@@ -1,0 +1,4 @@
+saved-player-errors.rivet:1:1: error[player]: a `saved struct` is each player's own already, so it has no `player`
+  1 | saved player struct Wallet {
+    | ^^^^^^^^^^^^
+   help: write `saved struct`

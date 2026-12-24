@@ -1,0 +1,247 @@
+use care.{AID, free_hands, get_off, heals, help, lift, load, lower, sit}
+use numbers.{METRE, numbers}
+use people.{Evening, Trooper}
+use valley.{Place, place_at}
+
+-- What programs do for somebody who is hit: the medic runs to them, and where no medic can come, a mate carries them to
+-- one. And when the truck drives, and who waits for it.
+
+let CALLS = 250 * METRE         -- how far a medic goes
+let CARRIES = 120 * METRE       -- how far a mate comes to lift somebody
+let RIDES = 200 * METRE         -- who is farther than this from their leader waits for the truck
+
+pub fn carers_think(evening: Evening) {
+    for man in evening.men {
+        if man.side == .South and (man.word == "dying" or man.word == "wounded") and man.carried_by == 0 and man.seat == 0 {
+            call(evening, man)
+        }
+    }
+
+    for man in evening.men {
+        if man.player != nil or not man.up() {
+            continue
+        }
+
+        if man.goes_to != 0 {
+            go_to(evening, man)
+        } else if man.helps != 0 {
+            if let other = evening.man(man.helps) {
+                man.task = .Kneel(other.at - man.at)
+            }
+        } else if man.carries != 0 {
+            bring(evening, man)
+        }
+    }
+}
+
+-- Somebody comes: a medic, or else a mate for whom can't walk.
+fn call(evening: Evening, man: Trooper) {
+    if evening.men.find(|other| other.goes_to == man.id or other.helps == man.id) != nil {
+        return
+    }
+
+    let camp = (man.at - Place.Camp.at()).Magnitude < Place.Camp.round()
+
+    let medic = nearest(evening, man, CALLS, |other| {
+        heals(other.role) and (other.role != .Doctor or camp)
+    })
+
+    if let medic = medic {
+        medic.goes_to = man.id
+    } else if man.down() {
+        if let mate = nearest(evening, man, CARRIES, |other| other.fit() and not other.leads() and other.squad != 0) {
+            mate.goes_to = man.id
+        }
+    }
+}
+
+fn nearest(evening: Evening, man: Trooper, within: number, fits: fn(Trooper) -> bool) -> Trooper? {
+    var best: Trooper? = nil
+    var least = within
+
+    for other in evening.men {
+        if other.side != man.side or other.id == man.id or other.player != nil or other.goes_to != 0 or not free_hands(other) or not fits(other) {
+            continue
+        }
+
+        let far = (other.at - man.at).Magnitude
+
+        if far < least {
+            least = far
+            best = other
+        }
+    }
+
+    best
+}
+
+fn go_to(evening: Evening, man: Trooper) {
+    let other = evening.men.find(|other| other.id == man.goes_to and not other.fit() and other.carried_by == 0 and other.seat == 0)
+
+    if other == nil {
+        man.goes_to = 0
+    }
+
+    let other = other ?? return
+
+    if (other.at - man.at).Magnitude > numbers.caring.reach * 0.8 * METRE {
+        man.task = .Go(other.at, true)
+        return
+    }
+
+    man.task = .Rest
+    let begun = if heals(man.role) { help(evening, man, other) } else { lift(evening, man, other) }
+
+    if not begun {
+        man.goes_to = 0
+    }
+}
+
+-- With somebody on the shoulders: to a medic near enough, to the truck, or all the way to the camp.
+fn bring(evening: Evening, man: Trooper) {
+    let medic = evening.men.find(|other| heals(other.role) and other.side == man.side and other.up() and (other.at - man.at).Magnitude < CALLS)
+
+    if let medic = medic {
+        if (medic.at - man.at).Magnitude < 5 * METRE {
+            lower(evening, man)
+            man.task = .Rest
+        } else {
+            man.task = .Go(medic.at, false)
+        }
+
+        return
+    }
+
+    let truck = evening.truck
+    let tail = truck.tail(evening.clock)
+
+    if truck.stands(evening.clock) and truck.stop != .Camp and truck.free() != nil and (tail - man.at).Magnitude < 400 * METRE {
+        if not load(evening, man) {
+            man.task = .Go(tail, false)
+        }
+
+        return
+    }
+
+    man.task = .Go(AID, false)
+}
+
+------------------------------------------------------------------------
+-- The truck
+------------------------------------------------------------------------
+
+-- Whether our side has a place to itself.
+pub fn held(evening: Evening, place: Place) -> bool {
+    let there = evening.men.filter(|man| man.up() and (man.at - place.at()).Magnitude < place.round() + 10 * METRE)
+    there.len() > 0 and there.find(|man| man.side == .North) == nil
+}
+
+-- The place farthest from the camp that is ours.
+pub fn front(evening: Evening) -> Place {
+    var best = Place.Camp
+
+    for place in Place.cases {
+        if place != .Camp and held(evening, place) {
+            best = place
+        }
+    }
+
+    best
+}
+
+fn far_from_squad(evening: Evening, man: Trooper) -> bool {
+    let leader = evening.leader(man.squad) ?? return false
+    leader.id != man.id and (leader.at - man.at).Magnitude > RIDES
+}
+
+pub fn truck_thinks(evening: Evening) {
+    let truck = evening.truck
+    let front = front(evening)
+    let waiting: [Trooper] = []
+
+    for man in evening.men {
+        let here = man.side == .South and man.squad != 0 and man.up() and (man.at - Place.Camp.at()).Magnitude < Place.Camp.round()
+        man.boards = here and man.player == nil and man.fit() and front != .Camp and man.helps == 0 and man.goes_to == 0 and far_from_squad(evening, man)
+
+        if here and far_from_squad(evening, man) {
+            waiting.push(man)
+        }
+    }
+
+    let stands = truck.stands(evening.clock)
+    let tail = truck.tail(evening.clock)
+
+    for man in waiting {
+        if man.boards {
+            if not stands or truck.stop != .Camp {
+                man.task = .Rest
+            } else if not sit(evening, man) {
+                man.task = .Go(tail, false)
+            }
+        }
+    }
+
+    if not stands {
+        return
+    }
+
+    if truck.stop == .Camp {
+        at_camp(evening, front)
+    } else {
+        at_front(evening, waiting.len() > 0)
+    }
+}
+
+fn riders(evening: Evening) -> [Trooper] {
+    evening.men.filter(|man| man.seat != 0)
+}
+
+fn at_camp(evening: Evening, front: Place) {
+    let truck = evening.truck
+
+    -- Whoever is hurt goes to the doctor.
+    for (i, man) in riders(evening).enumerate() {
+        if not man.fit() {
+            let _ = get_off(evening, man, AID + Vector3(i % 4 * 1.2, 0, i // 4 * 2) * METRE)
+        }
+    }
+
+    let sits = riders(evening)
+
+    if sits.len() == 0 {
+        truck.waits = nil
+        return
+    }
+
+    let since = truck.waits ?? evening.clock
+    truck.waits = since
+
+    if front != .Camp and (evening.clock - since >= numbers.driving.waits or truck.free() == nil) {
+        let leader = evening.leader(sits[1].squad)
+        let theirs = if let leader = leader { place_at(leader.at) } else { front }
+        truck.drive(if held(evening, theirs) and theirs != .Camp { theirs } else { front }, evening.clock)
+    }
+}
+
+fn at_front(evening: Evening, waiting: bool) {
+    let truck = evening.truck
+    let since = truck.waits
+
+    if since == nil {
+        truck.waits = evening.clock
+
+        for man in riders(evening) {
+            if man.word != "dying" {
+                let _ = get_off(evening, man)
+            }
+        }
+
+        return
+    }
+
+    let hurt = riders(evening).find(|man| man.down()) != nil
+
+    if evening.clock - since! > numbers.driving.turns_in and (hurt or waiting) {
+        truck.drive(.Camp, evening.clock)
+    }
+}

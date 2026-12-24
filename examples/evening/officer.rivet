@@ -1,0 +1,51 @@
+use numbers.{METRE, numbers}
+use orders.{send}
+use people.{Evening, Trooper}
+use valley.{Place}
+use ways.{Ways}
+
+-- What a program does as the officer: it draws the same orders a player would.
+
+pub fn officer_thinks(evening: Evening, ways: Ways) {
+    let officer = evening.officer() ?? return
+
+    if officer.player != nil or evening.clock < numbers.evening.gathers * 60 {
+        return
+    }
+
+    -- Whoever asks for orders has never heard any: the same once more.
+    for report in officer.paper.reports.copy() {
+        if report.word == .Orders and evening.clock - report.clock > 8 {
+            officer.paper.reports.retain(|other| other != report)
+
+            if let order = officer.paper.orders.find(|order| order.squad == report.squad) {
+                let _ = send(evening, officer, order.squad, order.verb, order.way, order.by)
+            }
+        }
+    }
+
+    for squad in evening.squads {
+        let leader = evening.leader(squad.number) ?? continue
+
+        -- The first two take the ford, the others go past it to the farm.
+        if officer.paper.orders.find(|order| order.squad == squad.number) == nil {
+            let place = if squad.number <= 2 { Place.Ford } else { Place.Farm }
+            let beside = Vector3(-10, 0, if squad.number % 2 == 0 { 14 } else { -14 }) * METRE
+            let _ = send(evening, officer, squad.number, .Hold, way_to(ways, leader, place.at() + beside), math.floor(evening.clock) + 15 * 60)
+        }
+    }
+}
+
+-- A line as somebody draws it on a map: a point where the way turns.
+fn way_to(ways: Ways, leader: Trooper, to: Vector3) -> [Vector3] {
+    let legs = ways.walk(leader.at, to).filter(|leg| not leg.climb).map(|leg| leg.at)
+    let way: [Vector3] = []
+
+    for (i, at) in legs.enumerate() {
+        if i == legs.len() or way.len() == 0 or (at - way[way.len()]).Magnitude > 30 * METRE {
+            way.push(at)
+        }
+    }
+
+    way
+}

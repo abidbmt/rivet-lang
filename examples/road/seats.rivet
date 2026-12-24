@@ -1,0 +1,192 @@
+use arena.{arena}
+use drive.{placed}
+use fleet.{Model}
+use ground.{ground}
+use things.{Car, Man, Mover, Seat, car_of, man_of}
+use vehicle.{Vehicle}
+
+-- Who sits where, which the server decides: getting in and out, and from one seat to another.
+
+let REACH = 5            -- metres to the middle of a vehicle
+
+var made = 0
+
+-- A vehicle on the road, at a place, looking east or west.
+pub fn park(model: Model, x: number, west: bool = false) -> Mover {
+    made += 1
+    let mover = arena.add()
+    let car = placed(ground, model.table(), x, ground.on_road(x).Z, ground.heading(x) + if west { math.pi } else { 0 })
+    car.model = model
+    car.number = made
+    mover.near.what = .Car(car)
+    mover
+}
+
+-- The vehicle with a number, whoever leads it now.
+pub fn numbered(number: int) -> (Mover, Car)? {
+    for mover in arena.at.things() {
+        if let car = car_of(mover.near) {
+            if car.number == number {
+                return (mover, car)
+            }
+        }
+    }
+
+    nil
+}
+
+fn is_in(mover: Mover, car: Mover, place: int) -> bool {
+    let seat = man_of(mover.near)?.seat ?? return false
+    seat.car == car.id and seat.place == place
+}
+
+pub fn sits_in(car: Mover, place: int) -> Mover? {
+    arena.at.things().find(|mover| is_in(mover, car, place))
+}
+
+-- Only the machine of the player who leads a thing answers at once, and who leads it is fixed when it is made. So a new
+-- driver gets a new thing with the same car in it, and those inside go over to it.
+fn hand_over(from: Mover, player: Player?) -> Mover {
+    if from.player == player {
+        return from
+    }
+
+    let to = arena.add(player)
+    to.near.what = from.near.what
+
+    for mover in arena.at.things() {
+        if let man = man_of(mover.near) {
+            if man.seat?.car == from.id {
+                man.seat = Seat(car: to.id, number: man.seat!.number, place: man.seat!.place)
+            }
+        }
+    }
+
+    arena.remove(from)
+    to
+}
+
+-- Up from his seat. The turret stays as it is, and a car without a driver rolls on by itself.
+fn rise(man: Man) {
+    let seat = man.seat ?? return
+    let mover = arena.at.thing(seat.car) ?? return
+    let car = car_of(mover.near) ?? return
+    let job = car.model.table().places[seat.place].job
+    man.seat = nil
+
+    if job == .Gunner {
+        car.turn = man.turn
+        car.lift = man.lift
+    } else if job == .Driver {
+        hand_over(mover, nil)
+    }
+}
+
+-- Into a seat that is free.
+pub fn sit(who: Mover, number: int, place: int) {
+    let man = man_of(who.near) ?? return
+    let (mover, car) = numbered(number) ?? return
+    let vehicle = car.model.table()
+
+    if place < 1 or place > vehicle.places.len() or sits_in(mover, place) != nil {
+        return
+    }
+
+    rise(man)
+    let (mover, car) = numbered(number) ?? return
+    let seat = vehicle.places[place]
+    let gunner = seat.job == .Gunner
+    man.seat = Seat(car: mover.id, number: number, place: place)
+    man.at = seat.at - vehicle.chassis.middle
+    man.speed = Vector3.zero
+    man.turn = if gunner { car.turn } else { 0 }
+    man.lift = if gunner { car.lift } else { 0 }
+
+    if seat.job == .Driver {
+        hand_over(mover, who.player)
+    }
+}
+
+-- Whether something stands where a man would.
+fn blocked(at: Vector3) -> bool {
+    ground.near(at.X, at.Z).find(|box| {
+        let there: Vector3 = box.frame().PointToObjectSpace(at)
+        math.abs(there.X) < box.size.X / 2 + 0.3 and math.abs(there.Z) < box.size.Z / 2 + 0.3 and there.Y < box.size.Y / 2
+    }) != nil
+}
+
+-- Out, beside the vehicle, on the side of his seat, or on the other where something is in the way.
+pub fn get_out(who: Mover) {
+    let man = man_of(who.near) ?? return
+    let seat = man.seat ?? return
+    let car = car_of((arena.at.thing(seat.car) ?? return).near) ?? return
+    let vehicle = car.model.table()
+    let place = vehicle.places[seat.place]
+    let side = if place.at.X < 0 { -1 } else { 1 }
+    let beside = |side: number| car.at * (Vector3(side * (vehicle.hull.X / 2 + 0.6), 0, place.at.Z) - vehicle.chassis.middle)
+    let to = if blocked(beside(side)) { beside(-side) } else { beside(side) }
+
+    if blocked(to) {
+        return
+    }
+
+    let look = car.at.LookVector
+    rise(man)
+    man.at = Vector3(to.X, math.max(ground.earth(to.X, to.Z), to.Y), to.Z)
+    man.speed = Vector3.zero
+    man.turn = math.atan2(-look.X, -look.Z)
+}
+
+fn free(mover: Mover, vehicle: Vehicle) -> int? {
+    for place in 1..vehicle.places.len() {
+        if sits_in(mover, place) == nil {
+            return place
+        }
+    }
+
+    nil
+}
+
+-- Into the nearest vehicle with a seat free, or out of the one he is in.
+fn change(who: Mover) {
+    let man = man_of(who.near) ?? return
+
+    if man.seat != nil {
+        get_out(who)
+        return
+    }
+
+    var nearest: number = REACH
+    var found: (int, int)? = nil
+
+    for mover in arena.at.things() {
+        let car = car_of(mover.near) ?? continue
+        let far = (car.at.Position - man.at).Magnitude
+        let place = free(mover, car.model.table()) ?? continue
+
+        if far < nearest {
+            nearest = far
+            found = (car.number, place)
+        }
+    }
+
+    let (number, place) = found ?? return
+    sit(who, number, place)
+}
+
+fn man_led_by(player: Player) -> Mover? {
+    arena.of(player).find(|mover| man_of(mover.near) != nil)
+}
+
+@limit(per_second: 3)
+pub server remote fn in_or_out(player: Player) {
+    change(man_led_by(player) ?? return)
+}
+
+@limit(per_second: 3)
+pub server remote fn take_seat(player: Player, place: int) {
+    let who = man_led_by(player) ?? return
+    let seat = man_of(who.near)?.seat ?? return
+    let car = car_of((arena.at.thing(seat.car) ?? return).near) ?? return
+    sit(who, car.number, place)
+}

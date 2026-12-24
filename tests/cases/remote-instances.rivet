@@ -86,6 +86,20 @@ client remote fn look() {
     answer("goal {goal.what} {goal.at?.Name ?? "nothing"} {flag?.Name ?? "nothing"}")
 }
 
+-- A player in a synced list: what differs is found by who it is, not by what is under them.
+struct Auction {
+    seller: Player? = nil
+    price: int = 0
+}
+
+synced var auctions: [Auction] = []
+
+client remote fn bids() {
+    for auction in auctions {
+        answer("{auction.seller?.Name ?? "nobody"} {auction.price}")
+    }
+}
+
 fn part(name: string, parent: Instance) -> Part {
     Part(Name: name, Parent: parent)
 }
@@ -161,4 +175,24 @@ test("an answer is waited for, and a synced name holds what may be nil") {
     look(ana)
     await task.wait(1)
     expect(heard.join(", ") == "goal north Flag Flag")
+}
+
+test("a synced list may hold players") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    heard = []
+
+    auctions = [Auction(seller: ana, price: 3), Auction(price: 4)]
+    await task.wait(1)
+    bids(ben)
+    await task.wait(1)
+    expect(heard.join(", ") == "Ana 3, nobody 4")
+
+    -- Another player and nothing else is a change too.
+    heard = []
+    auctions[1].seller = ben
+    await task.wait(1)
+    bids(ana)
+    await task.wait(1)
+    expect(heard.join(", ") == "Ben 3, nobody 4")
 }
