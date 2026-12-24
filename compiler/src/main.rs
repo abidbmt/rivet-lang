@@ -1029,10 +1029,10 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
             return Ok(stories.iter().all(|o| o.passed));
         };
         eprint!("{}", rivet::diag::render_all(&plan.warnings, &f));
-        // What the test server lacks is said first: a player's side that
-        // stops there would leave every test passing.
-        if plan.roblox.is_some() {
-            let lacks = rivet::standin::lacks(&plan.program, &plan.reach, &f, &luau_binary())?;
+        // What a player's side lacks here is said first: one that stops there
+        // could leave every test passing.
+        if let Some((module, _)) = &plan.roblox {
+            let lacks = rivet::standin::lacks(&plan.program, module, &f, &luau_binary())?;
             eprint!("{lacks}");
         }
         // What the game keeps of its place is in the world its tests on

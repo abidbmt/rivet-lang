@@ -1317,8 +1317,8 @@ return function(S, options)
 		end
 	end
 
-	-- Which of what a program asks of Roblox (`standin/uses.rs`) isn't here:
-	-- the places in the list, from what a side or the server would reach.
+	-- Which of what a player's side asks of Roblox (`standin/uses.rs`) isn't
+	-- here, by its place in the list.
 	function sides_api.lacks(asks: { { any } }): { number }
 		local out = {}
 		local ON_SIDES = { Ray = Ray, Font = Font }
@@ -1337,9 +1337,9 @@ return function(S, options)
 			end)
 			return not ok and type(message) == "table" and message.rivet_gap ~= nil
 		end
-		local function lacking(kind: string, of: string, name: string, on_side: boolean): boolean
+		local function lacking(kind: string, of: string, name: string): boolean
 			if kind == "static" then
-				local from = on_side and ON_SIDES[of] or S[of]
+				local from = ON_SIDES[of] or S[of]
 				return from ~= nil and gone(from, name)
 			elseif kind == "of" then
 				local v = values[of]
@@ -1354,21 +1354,21 @@ return function(S, options)
 			end
 			for _, n in c.chain do
 				if kind == "method" then
-					local own, all = on_side and CLASS_METHODS[n], I.class_methods[n]
+					local own, all = CLASS_METHODS[n], I.class_methods[n]
 					if own and own[name] or all and all[name] then
 						return false
 					end
-				elseif I.physics_events[n] and I.physics_events[n][name] and not (on_side and DRIVEN[name]) then
+				elseif I.physics_events[n] and I.physics_events[n][name] and not DRIVEN[name] then
 					return true
 				end
 			end
 			if kind == "method" then
 				return methods[name] == nil
 			end
-			return not (I.driven[name] or on_side and DRIVEN[name] or name == "Ended" and I.ends[of])
+			return not (I.driven[name] or DRIVEN[name] or name == "Ended" and I.ends[of])
 		end
 		for n, ask in asks do
-			if lacking(ask[1], ask[2], ask[3], ask[4]) then
+			if lacking(ask[1], ask[2], ask[3]) then
 				table.insert(out, n)
 			end
 		end

@@ -1,13 +1,13 @@
-//! What a program asks of Roblox, by name: each method, event, function and
-//! value with where it stands, so the stand-in can say which it lacks before
-//! any test runs (`S.lacks` in players.luau).
+//! What a player's side of a game asks of Roblox, by name: each method, event,
+//! function and value with where it stands, so the stand-in can say which it
+//! lacks before any test runs (`sides_api.lacks` in players.luau). What the
+//! server asks and the stand-in lacks sets its test aside, with the line.
 
 use std::collections::BTreeMap;
 
 use crate::roblox::{Member, api};
 use crate::source::Span;
-use crate::tests::Reach;
-use crate::typed::{Program, Side, TExprId, TExprKind, TStmt};
+use crate::typed::{Program, TExprId, TExprKind, TStmt};
 use crate::types::Ty;
 
 /// One thing asked of Roblox.
@@ -45,62 +45,24 @@ impl std::fmt::Display for Ask {
     }
 }
 
-/// Where a thing is asked first, on the server and on a player's side.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Asked {
-    pub server: Option<Span>,
-    pub side: Option<Span>,
-}
-
-/// Everything the game and its tests on Roblox ask of it, where `written`
-/// says the game's own code is: Rivet's framework knows what it runs on.
-pub fn uses(p: &Program, reach: &Reach, written: &dyn Fn(Span) -> bool) -> BTreeMap<Ask, Asked> {
-    let mut out: BTreeMap<Ask, Asked> = BTreeMap::new();
-    let mut add = |e: TExprId, server: bool, side: bool| {
-        let span = p.expr(e).span;
-        let Some(ask) = ask_of(p, e).filter(|_| written(span)) else {
-            return;
-        };
-        let at = out.entry(ask).or_default();
-        if server {
-            at.server.get_or_insert(span);
-        }
-        if side {
-            at.side.get_or_insert(span);
-        }
-    };
-    let on = |list: &[bool], f: u32| list.get(f as usize).copied().unwrap_or(false);
+/// Everything a player's side asks of Roblox, with where it is asked first,
+/// where `written` says the game's own code is: Rivet's framework knows what
+/// it runs on.
+pub fn uses(p: &Program, written: &dyn Fn(Span) -> bool) -> BTreeMap<Ask, Span> {
+    let mut out = BTreeMap::new();
     for s in &p.body.stmts {
-        let (server, side) = match s {
-            TStmt::Fn { f, .. } if p.fns[*f as usize].test.is_some() => {
-                (reach.roblox.iter().any(|(g, _)| g == f), false)
-            }
-            // What both may run is asked on a player's side, which has all the
-            // server has and an input's events besides.
-            TStmt::Fn { f, .. } if on(&p.client_fns, *f) => (false, true),
-            TStmt::Fn { f, .. } => (
-                p.fns[*f as usize].side != Side::Client && !on(&p.server_skips, *f),
-                false,
-            ),
-            TStmt::Client { .. } => (false, true),
-            _ => (true, false),
+        let runs = match s {
+            TStmt::Fn { f, .. } => p.client_fns.get(*f as usize).copied().unwrap_or(false),
+            TStmt::Client { .. } => true,
+            _ => false,
         };
-        if server || side {
-            p.each_expr_in_stmt(s, &mut |e| add(e, server, side));
-        }
-    }
-    // What a test's own players, remotes and stores answer themselves.
-    for (ask, at) in &mut out {
-        let (_, of, name) = ask.parts();
-        if matches!(
-            of,
-            "Player" | "Players" | "RemoteEvent" | "UnreliableRemoteEvent"
-        ) && crate::runtime::PLAY.contains(name)
-            || of == "DataStore"
-            // `FilterStringAsync` gives none to a test's player on Roblox either.
-            || of == "TextFilterResult"
-        {
-            at.server = None;
+        if runs {
+            p.each_expr_in_stmt(s, &mut |e| {
+                let span = p.expr(e).span;
+                if let Some(ask) = ask_of(p, e).filter(|_| written(span)) {
+                    out.entry(ask).or_insert(span);
+                }
+            });
         }
     }
     out

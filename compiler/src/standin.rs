@@ -743,47 +743,42 @@ fn run_in(
     ))
 }
 
-/// What the game or a test asks of Roblox that the stand-in lacks, each with
-/// where it is asked first, said before the tests run: a test that reaches
-/// one is set aside, a player's side stops there, and one that only listens
-/// hears nothing.
+/// What a player's side of the game asks of Roblox that the stand-in lacks,
+/// each with where it is asked first, said before the tests run: the side
+/// stops there, or listens and hears nothing, and either could leave every
+/// test passing. Empty when no test in `module` has a player.
 pub fn lacks(
     p: &crate::typed::Program,
-    reach: &crate::tests::Reach,
+    module: &crate::luau::Luau,
     file: &crate::source::SourceFile,
     luau: &Path,
 ) -> Result<String, String> {
-    let uses = uses::uses(p, reach, &|span| {
+    if !module.text.contains("rivet_play.join(") {
+        return Ok(String::new());
+    }
+    let uses: Vec<_> = uses::uses(p, &|span| {
         !file.parts[file.part_at(span.start)]
             .name
             .starts_with("rivet/")
-    });
-    let mut asks = Vec::new();
-    // Every class asked of, quoted as `data` finds them.
-    let mut classes = ON_A_SIDE.to_string();
-    for (ask, at) in &uses {
-        let (_, of, _) = ask.parts();
-        for (span, on_side) in [(at.server, false), (at.side, true)] {
-            let Some(span) = span else { continue };
-            asks.push((ask, span, on_side));
-            classes.push_str(&format!(" \"{of}\""));
-        }
-    }
-    if asks.is_empty() {
+    })
+    .into_iter()
+    .collect();
+    if uses.is_empty() {
         return Ok(String::new());
     }
-    let list: Vec<String> = asks
-        .iter()
-        .map(|(ask, _, on_side)| {
-            let (kind, of, name) = ask.parts();
-            format!("{{ \"{kind}\", \"{of}\", \"{name}\", {on_side} }}")
-        })
-        .collect();
+    // Every class asked of, quoted as `data` finds them.
+    let mut classes = ON_A_SIDE.to_string();
+    let mut asks = Vec::new();
+    for (ask, _) in &uses {
+        let (kind, of, name) = ask.parts();
+        classes.push_str(&format!(" \"{of}\""));
+        asks.push(format!("{{ \"{kind}\", \"{of}\", \"{name}\" }}"));
+    }
     let task = format!(
         "local s = require(\"./server\")\n\
          local sides = require(\"./players\")(s, {{ ping = 0, loss = 0, most = 1 }})\n\
          for _, n in sides.lacks({{ {} }}) do\n\tprint(n)\nend\n",
-        list.join(", ")
+        asks.join(", ")
     );
     let dir = std::env::temp_dir().join(format!(
         "rivet-lacks-{}-{}",
@@ -809,35 +804,25 @@ pub fn lacks(
     });
     let _ = std::fs::remove_dir_all(&dir);
     let said = crate::tests::printed(&out?);
-    let (mut server, mut side, mut unheard) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut side, mut unheard) = (Vec::new(), Vec::new());
     for l in said.lines() {
         let n: usize = l
             .parse()
             .map_err(|_| format!("the stand-in could not say what it lacks:\n{said}"))?;
-        let (ask, span, on_side) = asks[n - 1];
+        let (ask, span) = &uses[n - 1];
         let part = &file.parts[file.part_at(span.start)];
         let line = format!("{ask} ({}:{})", part.name, file.line(span.start));
-        match (on_side, ask) {
-            (false, _) => server.push(line),
-            (true, uses::Ask::Event(..)) => unheard.push(line),
-            (true, _) => side.push(line),
+        match ask {
+            uses::Ask::Event(..) => unheard.push(line),
+            _ => side.push(line),
         }
     }
     let mut out = String::new();
     for (what, then, list) in [
+        ("a test player's side has no", "it stops there", side),
         (
-            "the test server has no",
-            "a test that gets there runs only with --roblox",
-            server,
-        ),
-        (
-            "a test's player has no",
-            "their side stops where it gets there",
-            side,
-        ),
-        (
-            "a test's player never hears",
-            "their side goes on without it",
+            "a test player's side never hears",
+            "it goes on without",
             unheard,
         ),
     ] {
@@ -1573,7 +1558,7 @@ impl KeptWriter {
                     self.u8(tag::STRING);
                     self.string(&s.clone());
                 }
-                None => self.unknown("a `SharedString`"),
+                None => self.unknown("`SharedString`"),
             },
             Value::Bool(b) => self.u8(if *b { tag::TRUE } else { tag::FALSE }),
             Value::Int32(v) => {
@@ -1662,13 +1647,13 @@ impl KeptWriter {
             }
             Value::Ref(Some(_)) => self.unknown("an Instance outside the file it was kept in"),
             Value::Ref(None) | Value::OptionalCFrame(None) => self.unknown("nil"),
-            Value::Content(_) => self.unknown("a `Content` other than a URI"),
-            Value::Ray(_) => self.unknown("a `Ray`"),
-            Value::Faces(_) => self.unknown("a `Faces`"),
-            Value::Axes(_) => self.unknown("an `Axes`"),
-            Value::Vector3int16(_) => self.unknown("a `Vector3int16`"),
-            Value::PhysicalProperties { .. } => self.unknown("a `PhysicalProperties`"),
-            Value::Font { .. } => self.unknown("a `Font`"),
+            Value::Content(_) => self.unknown("`Content` other than a URI"),
+            Value::Ray(_) => self.unknown("`Ray`"),
+            Value::Faces(_) => self.unknown("`Faces`"),
+            Value::Axes(_) => self.unknown("`Axes`"),
+            Value::Vector3int16(_) => self.unknown("`Vector3int16`"),
+            Value::PhysicalProperties { .. } => self.unknown("`PhysicalProperties`"),
+            Value::Font { .. } => self.unknown("`Font`"),
             Value::UniqueId(_)
             | Value::Bytecode(_)
             | Value::SecurityCapabilities(_)

@@ -746,7 +746,12 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 ran.unwrap().0
             });
             let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
-            let report = rivet::tests::report(&outcomes);
+            // What a player's side lacks there is said first.
+            let lacks = plan.roblox.as_ref().map(|(module, _)| {
+                rivet::standin::lacks(&plan.program, module, &file, &luau_binary()).unwrap()
+            });
+            let lacks = lacks.unwrap_or_default();
+            let report = format!("{lacks}{}", rivet::tests::report(&outcomes));
             let is_example = path.starts_with(repo().join("examples"));
             if is_example && outcomes.iter().any(|o| !o.passed) {
                 failures.push(format!(
