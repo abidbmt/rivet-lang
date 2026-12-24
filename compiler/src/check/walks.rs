@@ -58,7 +58,7 @@ const WRITTEN_THERE: usize = 24;
 const MUCH: usize = 80;
 
 /// A `Since` that began before this step isn't in a thing yet: `NO_STEP` in
-/// `framework/walks.rivet`.
+/// `framework/act.rivet`.
 const NO_STEP: f64 = -549_755_813_888.0;
 
 impl Checker<'_> {
@@ -359,14 +359,14 @@ impl Checker<'_> {
 
     /// The function of `walks.rivet` by its name.
     fn walks_own(&self, name: &str) -> FnId {
-        let file = |f: &Function| {
-            self.parts[self.module_of(f.span)].name == crate::framework::WALKS && f.name == name
-        };
-        self.p
-            .fns
-            .iter()
-            .position(file)
-            .expect("walks.rivet has it") as FnId
+        self.framework_fn(crate::framework::WALKS, name)
+    }
+
+    fn framework_fn(&self, file: &str, name: &str) -> FnId {
+        let there =
+            |f: &Function| f.name == name && self.parts[self.module_of(f.span)].name == file;
+        let found = self.p.fns.iter().position(there);
+        found.expect("the framework has it") as FnId
     }
 
     /// A name no other in the function has: many are read past the next one.
@@ -704,7 +704,7 @@ impl Checker<'_> {
                         .p
                         .add(TExprKind::Binary(BinOp::Lt, began, never), BOOL, span);
                     let (of, tick) = (self.read(me, span), self.read(g.tick, span));
-                    let put = self.walks_own("put");
+                    let put = self.framework_fn(crate::framework::ACT, "put");
                     let expr = self.walk_call(put, vec![of, tick], UNIT, span);
                     let begin = TStmt::Expr { expr, span };
                     self.p.add(

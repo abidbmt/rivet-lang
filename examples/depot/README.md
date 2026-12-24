@@ -22,11 +22,15 @@ The ring at the mouse is red, with "Can't get there", where a click would do not
 ## How it works
 
 **One way for all.** An order finds the way once, for everybody it is for. Near its end each takes a place
-of their own, the first to come the farthest, so that nobody stands in the way of the next. Nobody ever
+of their own, the first to come the farthest, so that nobody stands in the way of the next. On a walk nobody
 waits: whoever is too near is pushed apart, a little softly, so a crowd flows through a gap like sand.
 
+**Room in a fight.** Whoever fires stands still and is hard to push, and whoever comes up behind waits there, so both
+sides keep a front. By a wall they walk on a while before they stand, so that others get through behind them. After a
+chase each finds a free place near where they are, out of narrow ways.
+
 **Cars in front.** Sent off together, the cars lead, a little faster than the men, and the guns come last.
-Where two crowds meet, men slip past each other, and cars never drive into each other, and nobody is pressed into a car.
+Where two crowds meet, men slip past each other, cars never drive into each other, and nobody is pressed into a car.
 
 **At once.** A client starts the units it sends at the click, by its own map, and slides them over to where
 the server says a third of a second later. The server starts them in its next step.

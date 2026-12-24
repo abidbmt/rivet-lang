@@ -1,0 +1,5 @@
+ok    the first three frames, and three more half a second on
+ok    the server's frames all have a length
+FAIL  a speed that divides by a frame's length
+      first-frames.rivet:56: expect(await has_speed(ana))
+3 tests: 2 passed, 1 failed

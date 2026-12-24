@@ -1,0 +1,109 @@
+-- What a call of a function value changes is what those of the program that may be the one called change: a
+-- unit's slot is kept through a call when none of them removes a unit, and asked for again when one may.
+entity struct Unit {
+    id: int
+    hp: int
+}
+
+struct Rules {
+    worth: fn(int) -> int
+    struck: fn(Unit)
+    after: fn()
+}
+
+fn each[T](items: [T], run: fn(T)) {
+    for item in items {
+        run(item)
+    }
+}
+
+fn fall(unit: Unit) {
+    Unit.remove(unit)
+}
+
+-- None that takes an int and gives one removes a unit.
+fn price(unit: Unit, rules: Rules) -> int {
+    let first = rules.worth(unit.hp)
+    unit.hp += 1
+    first + rules.worth(unit.hp) + unit.id
+}
+
+-- `fall` may be the one called.
+fn strike(unit: Unit, rules: Rules) {
+    print("{unit.id} is struck")
+    rules.struck(unit)
+    print("{unit.id} stands")
+}
+
+-- One given for a type parameter.
+fn clear(unit: Unit, all: [Unit]) {
+    print("{unit.id} is cleared")
+    each(all, |one| Unit.remove(one))
+    print("{unit.id} is left")
+}
+
+-- One that gives back a value where none is wanted.
+fn rest(unit: Unit, rules: Rules) {
+    print("{unit.id} rests")
+    rules.after()
+    print("{unit.id} is awake")
+}
+
+-- One that takes any number, given an int.
+fn count(unit: Unit, by: fn(int)) {
+    print("{unit.id} counts")
+    by(unit.hp)
+    print("{unit.id} has counted")
+}
+
+let rules = Rules(worth: |n| n * 2, struck: fall, after: || {})
+let units = [1, 2, 3, 4, 5, 6].map(|i| Unit.add(id: i, hp: 3))
+print(price(units[1], rules))
+
+spawn {
+    strike(units[1], rules)
+}
+
+spawn {
+    clear(units[2], [units[2]])
+}
+
+let ended: fn() -> int = || {
+    Unit.remove(units[3])
+    3
+}
+
+rules.after = ended
+
+spawn {
+    rest(units[3], rules)
+}
+
+let any_number: fn(number) = |n| {
+    if n > 2.5 {
+        Unit.remove(units[4])
+    }
+}
+
+spawn {
+    count(units[4], any_number)
+}
+
+-- One out of an `any`.
+let hidden: any = |unit: Unit, n: int| {
+    for _ in 1..n {
+        Unit.remove(unit)
+    }
+}
+
+fn told(unit: Unit, run: fn(Unit, int)) {
+    print("{unit.id} is told")
+    run(unit, 1)
+    print("{unit.id} heard")
+}
+
+spawn {
+    told(units[5], hidden)
+}
+
+print(Unit.len())

@@ -7,7 +7,7 @@ use rivet.motion.{RivetEven, RivetMoment, RivetMoves, RivetPace, RivetPath, Rive
 use rivet.motion.{FADE, FADE_LONG, GUESS, SLOW_TURN}
 use rivet.numbers.{numbers_at}
 use rivet.sending.{Sending}
-use rivet.walks.{NO_STEP, RivetBlends, RivetWalks, UNPUT, fields_of, is_put}
+use rivet.walks.{RivetBlends, RivetWalks, fields_of, is_put}
 
 -- Steps a second, on the server and on every client.
 pub let RATE = 60
@@ -111,6 +111,10 @@ pub struct RivetFrames {
         told + part
     }
 }
+
+-- The step at which a `Since` stands that isn't in a thing yet. No server comes to it, nor to any below `NO_STEP`.
+let UNPUT = -1099511627776
+let NO_STEP = -549755813888
 
 -- What began more seconds ago than this, 115 days, began this many ago.
 let AGES = 10000000
@@ -219,6 +223,18 @@ pub struct Since {
             error("this `Since` was told of at one step, and counts to none by itself: `thing.near_at(moment)` gives all of it at a moment, `since.age_at(moment)` only its age")
         }
     }
+}
+
+-- One that was only just made stood at `UNPUT`: what was done to it there goes on from `tick`.
+pub fn put(since: Since, tick: int) {
+    if since.began > NO_STEP {
+        return
+    }
+
+    let by = tick - UNPUT
+    since.began += by
+    since.froze = if since.froze < UNPUT { -1 } else { since.froze + by }
+    since.thaws = if since.thaws < UNPUT { -1 } else { since.thaws + by }
 }
 
 -- A press, kept for so many seconds until a step takes it. One press is taken once.
@@ -3585,8 +3601,10 @@ pub struct Screen[N, O, K, H, E] {
         self.guess.all = self.at.all
         self.guess.by_id = self.at.by_id
 
-        -- The step to come reads where the others are now.
-        each(self.stopped, self.led(), |thing| thing.id, |thing| stand(thing.track, self.at.tick + 1, self.place_now(thing)))
+        -- The step to come, which draws her on her way there, reads where all are now.
+        if self.led().len() > 0 {
+            self.stand_all(self.at.tick + 1)
+        }
 
         self.run_vehicles(dt)
 

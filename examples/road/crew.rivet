@@ -1,7 +1,7 @@
 use rivet.act.{RATE}
 use ground.{Valley}
 use numbers.{METRE, studs}
-use rivet.walk.{Ground, Limits, WalkHands, Walking, out_of, walk}
+use rivet.walk.{Ground, Limits, WalkHands, Walker, Walking, out_of, walk}
 use things.{Car, Fired, Hands, Man, Mover, Now, Seat, Seen, car_in, car_of, man_of}
 use vehicle.{Place, Turret, Vehicle}
 
@@ -33,7 +33,7 @@ pub fn crew(land: Valley, mover: Mover, man: Man, at: Now) {
         if place.job == .Gunner {
             if let turret = vehicle.turret {
                 if hands.place == seat.place {
-                    crank(turret, man, hands, car.able.aim)
+                    crank(turret, man, hands, car)
                 }
 
                 shoot(mover, man, car, turret, at)
@@ -67,13 +67,55 @@ pub fn between(from: number, to: number) -> number {
     (to - from + math.pi) % (2 * math.pi) - math.pi
 }
 
--- `able` is how well the turret still turns.
-fn crank(turret: Turret, man: Man, hands: Hands, able: number) {
+-- The vehicle turns and rocks under the gun, and takes along what the gyroscope doesn't hold. The cranks bring the gun
+-- back to where he wants it.
+fn crank(turret: Turret, man: Man, hands: Hands, car: Car) {
+    let body = man.body
+    let able = car.able.aim
+    let taken = car.motion.spin * (DT * (1 - if able < 1 { 0 } else { turret.steadied }))
+
+    if taken.Magnitude > 1e-6 {
+        aim(body, CFrame.fromAxisAngle(taken.Unit, taken.Magnitude) * way_of(body.yaw, body.pitch))
+    }
+
     let turns = math.rad(turret.turns) * DT * able
     let lifts = math.rad(turret.lifts) * DT * able
-    let wish = math.clamp(hands.lift, -math.rad(turret.down), math.rad(turret.up))
-    man.body.yaw = between(0, man.body.yaw + math.clamp(between(man.body.yaw, math.clamp(hands.turn, -100, 100)) * CRANK * DT, -turns, turns))
-    man.body.pitch += math.clamp((wish - man.body.pitch) * CRANK * DT, -lifts, lifts)
+    body.yaw += math.clamp(between(body.yaw, math.clamp(hands.turn, -100, 100)) * CRANK * DT, -turns, turns)
+    body.pitch += math.clamp((math.clamp(hands.lift, -1.4, 1.4) - body.pitch) * CRANK * DT, -lifts, lifts)
+
+    -- It goes only so far up and down in the turret.
+    let (turn, lift) = in_turret(car.motion.at, body.yaw, body.pitch)
+    let held = math.clamp(lift, -math.rad(turret.down), math.rad(turret.up))
+
+    if held != lift {
+        aim(body, car.motion.at.VectorToWorldSpace(way_of(turn, held)))
+    }
+}
+
+pub fn way_of(yaw: number, pitch: number) -> Vector3 {
+    CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0) * Vector3(0, 0, -1)
+}
+
+-- The yaw and the pitch that look along `way`.
+pub fn angles(way: Vector3) -> (number, number) {
+    (math.atan2(-way.X, -way.Z), math.asin(math.clamp(way.Y, -1, 1)))
+}
+
+-- The yaw isn't kept within one turn: a screen that draws him between two steps would swing him all the way round.
+fn aim(body: Walker, way: Vector3) {
+    let (yaw, pitch) = angles(way)
+    body.yaw += between(body.yaw, yaw)
+    body.pitch = pitch
+}
+
+-- How the turret and the gun are turned in a vehicle that is at `car`, for a gun that points so in the valley.
+pub fn in_turret(car: CFrame, yaw: number, pitch: number) -> (number, number) {
+    angles(car.VectorToObjectSpace(way_of(yaw, pitch)))
+}
+
+-- And the other way round.
+pub fn in_valley(car: CFrame, turn: number, lift: number) -> (number, number) {
+    angles(car.VectorToWorldSpace(way_of(turn, lift)))
 }
 
 -- How many steps it takes to load: longer without somebody to do it, and with a gun that was hit.
@@ -168,9 +210,10 @@ pub fn gun_at(vehicle: Vehicle, turn: number, lift: number) -> CFrame {
     turret_at(vehicle, turn) * CFrame(hinge) * CFrame.Angles(lift, 0, 0) * CFrame(-hinge)
 }
 
--- Where a gun's muzzle is, in the world, and which way it points. `car` is where its vehicle is.
-pub fn muzzle(vehicle: Vehicle, car: CFrame, turn: number, lift: number) -> (Vector3, Vector3) {
+-- Where a gun's muzzle is, in the valley, and which way it points. `car` is where its vehicle is.
+pub fn muzzle(vehicle: Vehicle, car: CFrame, yaw: number, pitch: number) -> (Vector3, Vector3) {
     let turret = vehicle.turret ?? return (car.Position, car.LookVector)
+    let (turn, lift) = in_turret(car, yaw, pitch)
     let gun = car * gun_at(vehicle, turn, lift) * CFrame(turret.gun)
     ((gun * CFrame(0, 0, -turret.long)).Position, gun.LookVector)
 }
@@ -185,7 +228,10 @@ pub fn seen_by(at: Now) -> [Seen] {
         let car = car_in(seat, at) ?? continue
 
         if car.model.table().places[seat.place].job == .Gunner {
-            turns[seat.car] = man_of(at.near(thing))?.body.yaw ?? 0
+            let body = (man_of(at.near(thing)) ?? continue).body
+            let there = (car_of(at.near(at.thing(seat.car) ?? continue)) ?? continue).motion.at
+            let (turn, _) = in_turret(there, body.yaw, body.pitch)
+            turns[seat.car] = turn
         }
     }
 

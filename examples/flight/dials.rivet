@@ -26,6 +26,10 @@ struct Dials {
     rungs: [Frame] = []
     marks: [string: GuiObject] = [:]
     words: [string: TextLabel] = [:]
+
+    -- What darkens the sight: four sides, and all of it.
+    rim: [UIGradient] = []
+    middle: Frame? = nil
 }
 
 client let dials = Dials()
@@ -96,6 +100,13 @@ pub client fn build_dials() {
 
     dials.marks["nose"] = nose
 
+    -- The stick, when the mouse is one: how far it is pulled and to which side.
+    let grip = ring("grip", 110, false, DIM)
+    grip.Position = UDim2(0.5, 0, 1, -140)
+    grip.Parent = screen
+    let hand = bar(UDim2(0, 12, 0, 12), GREEN)
+    hand.Parent = grip
+    dials.marks["hand"] = hand
     ring("path", 16, true, GREEN).Parent = screen
     ring("aim", 34, true, Color3.fromRGB(255, 255, 255)).Parent = screen
 
@@ -103,12 +114,44 @@ pub client fn build_dials() {
     words("left", UDim2(0.5, -300, 0.5, 38), .Right, 24).Parent = screen
     words("height", UDim2(0.5, 300, 0.5, -6), .Left, 40).Parent = screen
     words("right", UDim2(0.5, 300, 0.5, 38), .Left, 24).Parent = screen
+    words("ahead", UDim2(), .Center, 20).Parent = screen
     words("power", UDim2(0.5, -300, 0.5, 72), .Right, 24).Parent = screen
     let help = words("help", UDim2(0.5, 0, 1, -36), .Center, 20)
     help.Size = UDim2(0, 0, 0, 50)
     help.TextColor3 = Color3.fromRGB(230, 230, 230)
     help.Parent = screen
     dials.screen = screen
+    build_dark(gui)
+}
+
+-- The sight that goes: black from each side to the middle, over all else.
+client fn build_dark(gui: PlayerGui) {
+    let screen = ScreenGui(Name: "Dark", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 5, Parent: gui)
+
+    for turned in [0, 90, 180, 270] {
+        let side = Frame(Size: UDim2(1, 0, 1, 0), BackgroundColor3: Color3.new(0, 0, 0), BorderSizePixel: 0, Parent: screen)
+        let fade = UIGradient(Rotation: turned, Transparency: NumberSequence(1), Parent: side)
+        dials.rim.push(fade)
+    }
+
+    dials.middle = Frame(Size: UDim2(1, 0, 1, 0), BackgroundColor3: Color3.new(0, 0, 0), BackgroundTransparency: 1, BorderSizePixel: 0, Parent: screen)
+}
+
+-- How dark the rim and the middle are, 0 to 1.
+pub client fn show_dark(rim: number, middle: number) {
+    let wide = 0.02 + rim * 0.46
+
+    for fade in dials.rim {
+        fade.Transparency = NumberSequence([
+            NumberSequenceKeypoint(0, 1 - rim),
+            NumberSequenceKeypoint(wide, 1),
+            NumberSequenceKeypoint(1, 1),
+        ])
+    }
+
+    if let all = dials.middle {
+        all.BackgroundTransparency = 1 - middle
+    }
 }
 
 -- Where a direction in the world lies on the screen.
@@ -273,10 +316,35 @@ fn whole(value: number) -> string {
     "{math.round(value)}"
 }
 
-pub client fn show_dials(camera: Camera, body: Body, inside: Inside, throttle: number, aim: Vector3?, others: [Seen], help: string, dt: number) {
+pub client fn show_dials(camera: Camera, body: Body, inside: Inside, throttle: number, aim: Vector3?, grip: Vector2?, others: [Seen], help: string, dt: number) {
     let (_, _, back) = axes(body)
     let nose = back * -1
     mark("nose", camera, nose)
+
+    -- While the head looks elsewhere, the nose's cross waits at the edge on the side where the nose is.
+    if let cross = dials.marks["nose"] {
+        let at = edge(camera, nose)
+        cross.Visible = true
+        cross.Position = UDim2(0, at.X, 0, at.Y)
+        let (_, seen) = on_screen(camera, nose)
+        let away = not seen
+        say("ahead", if away { "nose" } else { "" })
+
+        if let label = dials.words["ahead"] {
+            label.Visible = away
+            label.Position = UDim2(0, at.X, 0, at.Y + 28)
+        }
+    }
+
+    if let box = dials.marks["grip"] {
+        box.Visible = grip != nil
+    }
+
+    if let hand = dials.marks["hand"] {
+        let at = grip ?? Vector2.zero
+        hand.Position = UDim2(0.5 + at.X * 0.42, 0, 0.5 + at.Y * 0.42, 0)
+    }
+
     mark("path", camera, if body.speed.Magnitude > 1 { body.speed.Unit } else { nil })
     mark("aim", camera, aim)
     show_others(camera, others, dt)

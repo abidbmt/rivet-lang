@@ -1,0 +1,160 @@
+use air.{rough_at}
+use flight.{Body, Inside}
+use units.{GRAVITY, STUD, air_at, studs}
+
+-- What the pilot feels and sees of it all: the air tearing off the wing, a long pull, another's wake.
+
+-- How hard the wing shakes the seat, in g: figure 67 of NASA TP-1538. It begins at 6 degrees, at 15 one can't miss it.
+pub fn buffet(angle: number) -> number {
+    if angle < 6 {
+        0
+    } else if angle < 15 {
+        (angle - 6) / 9 * 0.02
+    } else if angle < 23 {
+        0.02 + (angle - 15) / 8 * 0.033
+    } else {
+        math.min(0.053 + (angle - 23) / 13 * 0.047, 0.1)
+    }
+}
+
+-- A long pull, as NASA TP-1538 has it (appendix C): over 5 g the sight goes, after 300 seconds at 5 g and after
+-- 10 at 9, on a straight line between their logarithms. 0 is fresh, and at 1 all is black.
+let GREYS_AT = 5.0
+let POWER = 5.786        -- log(300 / 10) / log(9 / 5)
+
+-- Who pulls on in the black faints: the FAA's circular 91-61 has 4.7 g for the sight and 5.4 for the mind.
+pub let FAINTS = 1.149
+
+-- Steps until one wakes. In the centrifuge it was 15 seconds: too long to look at a black screen.
+let OUT = 300
+
+pub struct Pilot {
+    @sent(nearest: 1 / 1000000)
+    tired: number = 0
+
+    out: int = 0
+}
+
+-- A step of a pilot who feels `load`. How fast the sight comes back the report doesn't say: here in 8 seconds.
+pub fn bear(pilot: Pilot, load: number, dt: number) {
+    if pilot.out > 0 {
+        pilot.out -= 1
+    }
+
+    let tired = if load > GREYS_AT { pilot.tired + dt / (300 * (GREYS_AT / load) ^ POWER) } else { pilot.tired - dt / 8 }
+    pilot.tired = math.round(math.max(tired, 0) * 1000000) / 1000000
+
+    if pilot.tired >= FAINTS and pilot.out == 0 {
+        pilot.out = OUT
+        pilot.tired = 1
+    }
+}
+
+-- How dark it is, 0 to 1: at the rim first, and in the middle last.
+pub fn dark(pilot: Pilot) -> (number, number) {
+    if pilot.out > 0 {
+        return (1, 1)
+    }
+
+    (math.clamp((pilot.tired - 0.15) / 0.5, 0, 1), math.clamp((pilot.tired - 0.6) / 0.4, 0, 1))
+}
+
+-- What an aircraft leaves behind: two rolls of air, turning against each other.
+struct Left {
+    at: Vector3
+    when: number
+    turning: number
+}
+
+pub struct Wake {
+    left: [Left] = []
+}
+
+let SPAN = 9.144
+let APART = SPAN * math.pi / 4
+
+-- Every tenth of a second a point, for 20 seconds. The air it had to push down says how fast the rolls turn.
+pub fn leave(wake: Wake, body: Body, now: number) {
+    if wake.left.len() > 0 and now - wake.left[wake.left.len()].when < 0.1 {
+        return
+    }
+
+    let load = (body.pull / GRAVITY + Vector3.yAxis).Magnitude
+    let air = air_at(body.at.Y * STUD).density
+    let turning = 9299 * GRAVITY * load / (air * math.max(body.speed.Magnitude, 60) * APART)
+    wake.left.push(Left(at: body.at, when: now, turning: turning))
+
+    if wake.left.len() > 200 {
+        wake.left.remove(1)
+    }
+}
+
+-- How fast the air of a wake moves at a place, in m/s. The two rolls carry each other down.
+pub fn felt(wake: Wake, at: Vector3, now: number) -> number {
+    var most = 0.0
+
+    for i in 1..wake.left.len() - 1 {
+        let one = wake.left[i]
+        let next = wake.left[i + 1]
+        let sinks = one.turning / (2 * math.pi * APART) * (now - one.when)
+        let from = one.at - Vector3(0, studs(sinks), 0)
+        let along = next.at - one.at
+        let to = at - from
+        let part = math.clamp(to.Dot(along) / math.max(along.Dot(along), 0.01), 0, 1)
+        let off = (to - along * part).Magnitude * STUD
+
+        if off < 40 {
+            most = math.max(most, one.turning * APART / (2 * math.pi * (off * off + APART * APART / 4)))
+        }
+    }
+
+    most
+}
+
+-- How much the head trembles, in radians, from all of it.
+pub fn tremble(body: Body, inside: Inside, wake: number) -> number {
+    let burner = if body.power > 78 { 0.0004 } else { 0.0 }
+    buffet(inside.alpha) * 0.12 + math.min(wake, 24) * 0.0008 + rough_at(body.at) * 0.0006 + burner
+}
+
+test("the sight goes when NASA's report says") {
+    for (load, seconds) in [(9.0, 10.0), (8.0, 19.8), (7.0, 42.8)] {
+        let pilot = Pilot()
+        var steps = 0
+
+        while pilot.tired < 1 {
+            bear(pilot, load, 1 / 60)
+            steps += 1
+        }
+
+        print("{load} g: black after {string.format("%.1f", steps / 60)} s")
+        expect(math.abs(steps / 60 - seconds) < seconds * 0.03)
+
+        while pilot.out == 0 {
+            bear(pilot, load, 1 / 60)
+            steps += 1
+        }
+
+        print("{load} g: gone after {string.format("%.1f", steps / 60)} s")
+
+        while pilot.out > 0 or pilot.tired > 0 {
+            bear(pilot, 1, 1 / 60)
+        }
+    }
+}
+
+test("another's wake is felt behind it, a little lower") {
+    let wake = Wake()
+
+    for i in 0..60 {
+        let turned = Body(at: Vector3(0, studs(2000), studs(-i * 25)), speed: Vector3(0, 0, -250))
+        leave(wake, turned, i / 10)
+    }
+
+    for (behind, below) in [(300, 0), (300, 2), (300, 10), (300, 30), (1000, 5)] {
+        print("{behind} m behind, {below} m lower: {string.format("%.1f", felt(wake, Vector3(0, studs(2000 - below), studs(behind - 1500)), 6))} m/s")
+    }
+
+    expect(felt(wake, Vector3(0, studs(1999), studs(-1200)), 6) > 3)
+    expect(felt(wake, Vector3(studs(60), studs(1999), studs(-1200)), 6) == 0)
+}

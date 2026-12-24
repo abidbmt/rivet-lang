@@ -13,6 +13,7 @@ pub struct Piece {
     tint: Color3
 }
 
+pub let SPRING = 3.2 * METRE    -- how high the vaults begin at the walls
 pub let TOP = 6.4 * METRE       -- and how high the walls go behind them
 let WIDE_BAY = 9 * METRE
 
@@ -22,6 +23,9 @@ pub struct Plan {
 
     -- The stone squares that something is let into.
     hollow: Set[string] = Set([])
+
+    -- Of those, the ones that are stone again above what is let in.
+    closed: Set[string] = Set([])
 
     -- The foot of the steps and of the shrine, from the middle of the two walls they take.
     steps: CFrame? = nil
@@ -50,7 +54,12 @@ pub struct Plan {
             self.taken.add(key(wall))
 
             for i in 1..deep {
-                self.hollow.add(square_key(wall.column + wall.over * i, wall.row + wall.down * i))
+                let square = square_key(wall.column + wall.over * i, wall.row + wall.down * i)
+                self.hollow.add(square)
+
+                if deep == 1 {
+                    self.closed.add(square)
+                }
             }
         }
 

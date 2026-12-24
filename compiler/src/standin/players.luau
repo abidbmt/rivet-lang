@@ -833,6 +833,16 @@ return function(S, options)
 			end,
 		},
 		StarterGui = { SetCoreGuiEnabled = nothing, SetCore = nothing },
+		-- A shape or a picture the game makes itself: `nil`, as on a device whose memory for them is used up, which every
+		-- game has to be ready for. Nothing here would draw it, and a cast can't tell where its corners are.
+		AssetService = {
+			CreateEditableMesh = function()
+				return nil
+			end,
+			CreateEditableImage = function()
+				return nil
+			end,
+		},
 		InputAction = {
 			GetState = state_of,
 			Fire = act,
@@ -1050,8 +1060,15 @@ return function(S, options)
 		end
 		run_deferred()
 		follow(side)
+		-- Roblox may tell a player's frame as 0 seconds long (platform/roblox.md). How often isn't known, so here it is
+		-- a side's first three frames, and three more when what it drew first stands there. All lengths add up to the
+		-- time that passed, as Roblox's do, so the next frame has theirs. A server's aren't 0.
+		side.frames = (side.frames or 0) + 1
+		side.untold = (side.untold or 0) + FRAME
+		local dt = if side.frames <= 3 or side.frames > 30 and side.frames <= 33 then 0 else side.untold
+		side.untold -= dt
 		for _, b in table.clone(side.bound) do
-			I.resume_on(side, coroutine.create(b.f), FRAME)
+			I.resume_on(side, coroutine.create(b.f), dt)
 		end
 		local signals = rec[side.services.RunService].signals
 		local function now(name: string, ...)
@@ -1061,15 +1078,15 @@ return function(S, options)
 				run_deferred()
 			end
 		end
-		now("PreRender", FRAME)
-		now("RenderStepped", FRAME)
-		now("PreAnimation", FRAME)
-		now("Stepped", (I.frame() - side.began) * FRAME, FRAME)
-		now("PreSimulation", FRAME)
-		now("PostSimulation", FRAME)
+		now("PreRender", dt)
+		now("RenderStepped", dt)
+		now("PreAnimation", dt)
+		now("Stepped", (I.frame() - side.began) * FRAME, dt)
+		now("PreSimulation", dt)
+		now("PostSimulation", dt)
 		I.run_due(side)
 		I.on(side, S.tween, side)
-		now("Heartbeat", FRAME)
+		now("Heartbeat", dt)
 	end
 
 	local sides_api = {}
@@ -1526,6 +1543,9 @@ return function(S, options)
 	function sides_api.lacks(asks: { { any } }): { number }
 		local out = {}
 		local ON_SIDES = { Ray = Ray, Font = Font }
+		local MADE = {
+			EditableMesh = true, EditableImage = true, CreateMeshPartAsync = true, CreateDataModelContentAsync = true,
+		}
 		local values = {
 			CFrame = CFrame.identity, Vector2 = Vector2.new(), Color3 = S.Color3.new(), UDim = S.UDim.new(0, 0),
 			UDim2 = S.UDim2.new(0, 0, 0, 0), Random = S.Random.new(1), DateTime = S.DateTime.now(),
@@ -1544,7 +1564,7 @@ return function(S, options)
 		local function lacking(kind: string, of: string, name: string): boolean
 			if kind == "static" then
 				local from = ON_SIDES[of] or S[of]
-				return from ~= nil and gone(from, name)
+				return from ~= nil and not (of == "Content" and name == "fromObject") and gone(from, name)
 			elseif kind == "of" then
 				local v = values[of]
 				if of == "Vector3" then
@@ -1553,7 +1573,8 @@ return function(S, options)
 				return v ~= nil and gone(v, name)
 			end
 			local c = I.class(of)
-			if c == nil then
+			-- What is done with a shape of the game's own is never reached: there is none (`AssetService`, above).
+			if c == nil or MADE[of] or of == "AssetService" and MADE[name] then
 				return false
 			end
 			for _, n in c.chain do
