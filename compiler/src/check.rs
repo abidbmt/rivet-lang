@@ -10827,6 +10827,7 @@ impl<'a> Checker<'a> {
             return self.p.add(x.kind, x.ty, x.span);
         }
         self.saw(id);
+        self.names.wanted(self.tree.expr(id).span, hint);
         if let Some(q) = self.opt_below(id) {
             let span = self.tree.expr(id).span;
             return self.opt_chain(id, q, hint, span);
