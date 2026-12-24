@@ -245,6 +245,13 @@ return function(S, args, load_script)
 		end
 	end
 
+	-- Roblox's own window over the screen: nobody buys.
+	local market = I.class_methods.MarketplaceService or {}
+	I.class_methods.MarketplaceService = market
+	for _, k in { "PromptProductPurchase", "PromptPurchase", "PromptGamePassPurchase", "PromptBulkPurchase", "PromptPremiumPurchase", "PromptSubscriptionPurchase" } do
+		market[k] = market[k] or function() end
+	end
+
 	-- A ray looks at every part here, and at a few on Roblox: its time is not
 	-- the game's.
 	local world = I.class_methods.WorldRoot
@@ -586,6 +593,74 @@ return function(S, args, load_script)
 		end
 	end
 
+	-- The tools a player has: in hand, in their Backpack, and those Roblox
+	-- gives each new character from the StarterPack.
+	local function tools_of(p)
+		local all, held = {}, nil
+		if p.Character ~= nil then
+			held = p.Character:FindFirstChildOfClass("Tool")
+		end
+		local pack = p:FindFirstChild("Backpack")
+		for _, from in { pack or S.game:GetService("StarterPack"), S.game:GetService("StarterPack") } do
+			for _, t in from:GetChildren() do
+				if t:IsA("Tool") and not (held and held.Name == t.Name) then
+					table.insert(all, t.Name)
+				end
+			end
+		end
+		return all, held
+	end
+	-- What Roblox fires for a tool, on the server and on its player's screen.
+	local function tool_fires(p, held, what: string)
+		I.fire(held, what)
+		for _, side in S.sides.sides do
+			local body = side.p == p and side.started and rec[side.player].props.Character
+			local theirs = body and body ~= I.NIL and methods.FindFirstChildOfClass(body, "Tool")
+			if theirs then
+				I.on(side, function()
+					I.fire(theirs, what)
+					I.run_deferred()
+				end)
+			end
+		end
+	end
+	function run.hold(_, name: string, tool: string)
+		local p = player(name)
+		if p == nil or p.Character == nil then
+			return
+		end
+		local pack = p:FindFirstChild("Backpack")
+		local _, held = tools_of(p)
+		local new = pack and pack:FindFirstChild(tool)
+		if new == nil then
+			local one = S.game:GetService("StarterPack"):FindFirstChild(tool)
+			new = one and one:Clone()
+		end
+		if new == nil then
+			return
+		end
+		if held ~= nil then
+			if pack ~= nil then
+				held.Parent = pack
+			else
+				held:Destroy()
+			end
+			I.fire(held, "Unequipped")
+		end
+		new.Parent = p.Character
+		tool_fires(p, new, "Equipped")
+	end
+	function run.swing(_, name: string)
+		local p = player(name)
+		if p == nil then
+			return
+		end
+		local _, held = tools_of(p)
+		if held ~= nil then
+			tool_fires(p, held, "Activated")
+		end
+	end
+
 	-- A cheat's call: what was last sent to a remote, with something wrong.
 	local function spoilt(v, turn)
 		local t = type(v)
@@ -771,6 +846,13 @@ return function(S, args, load_script)
 			end
 			local at, kind, up = a_place(p)
 			return { "go", p.Name, at.x, at.y, at.z, kind, up }
+		elseif p.Character ~= nil and dead[p.Name] == nil and chance(0.1) then
+			local all, held = tools_of(p)
+			if #all > 0 and (held == nil or chance(0.3)) then
+				return { "hold", p.Name, pick(all) }
+			elseif held ~= nil then
+				return { "swing", p.Name }
+			end
 		elseif chance(screens) then
 			local found = buttons(p)
 			if #found > 0 then

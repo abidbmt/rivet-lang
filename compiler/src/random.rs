@@ -1942,6 +1942,18 @@ fn as_test(w: &Writer, all: &[Action], short: &Short, id: &str) -> (String, bool
                     op[2]
                 ));
             }
+            // Roblox gives each new character a copy of what is there.
+            "hold" => {
+                let v = known.unwrap();
+                lines.push(format!(
+                    "StarterPack.FindFirstChild(\"{}\")!.Clone().Parent = {v}.Character!",
+                    op[2]
+                ));
+            }
+            "swing" => {
+                runs = false;
+                lines.push(format!("-- {name} clicks with the tool in hand"));
+            }
             "use" => {
                 runs = false;
                 lines.push(format!("-- {name} goes to {} and uses it", op[2]));
@@ -2034,12 +2046,13 @@ fn totals(
     let mut out = String::from("\n");
     let count = |k: &str| total.ops.get(k).copied().unwrap_or(0);
     out.push_str(&format!(
-        "did: {} joins, {} remotes and keys, {} screen buttons, {} walks, {} prompts, {} cheats' calls\n",
+        "did: {} joins, {} remotes and keys, {} screen buttons, {} walks, {} prompts, {} tools, {} cheats' calls\n",
         total.joins,
         count("act"),
         count("click"),
         count("go"),
         count("use"),
+        count("hold") + count("swing"),
         count("cheat"),
     ));
     if total.worst > 0 {

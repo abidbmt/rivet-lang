@@ -1484,9 +1484,10 @@ local function rotation_of(c)
 	return from_mat(0, 0, 0, rot_of(c))
 end
 
--- Where a part is, when Roblox's physics can't have moved it.
+-- Where a part is, when Roblox's physics can't have moved it. In random play
+-- a loose part stays where the game put it, so the game goes on.
 local function where_part(i, r, prop: string)
-	if r.props.Anchored ~= true and in_game(i) and not (r.side ~= server and r.side.own_body(i)) then
+	if S.random_fires == nil and r.props.Anchored ~= true and in_game(i) and not (r.side ~= server and r.side.own_body(i)) then
 		local p = i
 		while p ~= nil and not rec[p].top do
 			if rec[p].class.name == "Workspace" then
@@ -2252,7 +2253,9 @@ class_methods.WorldRoot = {
 				t, n = ray_ball(o, d, math.min(size.x, size.y, size.z) / 2)
 			else
 				t, n = ray_box(o, d, size / 2)
-				if t ~= nil and shape ~= nil and shape ~= Enum.PartType.Block then
+				if S.random_fires ~= nil then
+					-- Random play takes any other shape for its box.
+				elseif t ~= nil and shape ~= nil and shape ~= Enum.PartType.Block then
 					gap(`can't cast a ray at a part of shape {shape.Name}`)
 				elseif t ~= nil and not part and named ~= "VehicleSeat" then
 					gap(`can't cast a ray at a {r.class.name}`)
