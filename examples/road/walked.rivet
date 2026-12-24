@@ -3,7 +3,7 @@ use arena.{arena, screen}
 use drawn.{men}
 use fleet.{Model}
 use ground.{ground}
-use measure.{Ride, ridden}
+use measure.{ridden}
 use numbers.{METRE}
 use seats.{in_or_out, led_by, man_led_by, numbered, sit, sits_in, take_seat}
 use things.{Mover, car_of, man_of}
@@ -22,16 +22,6 @@ client remote fn hold(gas: number, steer: number, turn: number) {
 
 client remote fn press_seat() {
     in_or_out()
-}
-
-let rides: [string: Ride] = [:]
-
-client remote fn ask_ride() {
-    tell_ride(ridden())
-}
-
-server remote fn tell_ride(player: Player, ride: Ride) {
-    rides[player.Name] = ride
 }
 
 client remote fn press_place(place: int) {
@@ -80,14 +70,8 @@ struct Slip {
     looks: int
 }
 
-let slipped: [string: Slip] = [:]
-
-client remote fn ask_slips() {
-    tell_slips(slips, looks)
-}
-
-server remote fn tell_slips(player: Player, slip: number, looks: int) {
-    slipped[player.Name] = Slip(far: slip, looks: looks)
+client remote fn slipped() -> Slip {
+    Slip(far: slips, looks: looks)
 }
 
 fn car_led(number: int) -> Mover {
@@ -107,12 +91,11 @@ test("two men stand still in the bed of a truck on a rough road, for whoever loo
     watch(ana)
     watch(ben)
     await task.wait(25)
-    ask_slips(ana)
-    ask_slips(ben)
-    await task.wait(0.5)
-    print("the truck at {car_of(truck.near)!.motion.at.X}, {car_of(truck.near)!.motion.speed.Magnitude * 3.6} km/h; off by {slipped["Ana"]!.far * METRE} studs for Ana in {slipped["Ana"]!.looks} looks, {slipped["Ben"]!.far * METRE} for Ben")
-    expect(slipped["Ana"]!.looks > 1000 and slipped["Ana"]!.far * METRE < 0.05)
-    expect(slipped["Ben"]!.far * METRE < 0.05)
+    let anas = await slipped(ana)
+    let bens = await slipped(ben)
+    print("the truck at {car_of(truck.near)!.motion.at.X}, {car_of(truck.near)!.motion.speed.Magnitude * 3.6} km/h; off by {anas.far * METRE} studs for Ana in {anas.looks} looks, {bens.far * METRE} for Ben")
+    expect(anas.looks > 1000 and anas.far * METRE < 0.05)
+    expect(bens.far * METRE < 0.05)
 }
 
 test("the driver leaves the wheel at speed, another takes it, and nobody is thrown out") {
@@ -123,8 +106,8 @@ test("the driver leaves the wheel at speed, another takes it, and nobody is thro
     await task.wait(6)
     let number = man_led_by(ana)!.seat!.car
     let speed = car_of(car_led(number).near)!.motion.speed.Magnitude
-    ask_ride(ana)
-    ask_ride(ben)
+    await ridden(ana)
+    await ridden(ben)
     press_place(ana, 3)
     await task.wait(0.5)
     expect(man_led_by(ana)!.seat!.place == 3 and man_led_by(ben)!.seat!.place == 2)
@@ -133,10 +116,7 @@ test("the driver leaves the wheel at speed, another takes it, and nobody is thro
     hold(ben, 1, 0, 0)
     press_place(ben, 1)
     await task.wait(3)
-    ask_ride(ana)
-    ask_ride(ben)
-    await task.wait(0.3)
-    print("Ana: {rides["Ana"]!}, Ben: {rides["Ben"]!}")
+    print("Ana: {await ridden(ana)}, Ben: {await ridden(ben)}")
     let (mover, car) = numbered(number)!
     print("{speed * 3.6} km/h under Ana, {car.motion.speed.Magnitude * 3.6} under Ben 3.5 seconds later")
     expect(mover.player == ben)
@@ -174,20 +154,10 @@ test("out of the car, a walk round it and into it again") {
     expect(man_led_by(ana)!.seat != nil)
 }
 
-client var points = 0.0
-
-client remote fn look_at_turret() {
-    if let (found, _, _) = mine() {
-        points = math.deg(found.turn)
-    }
-
-    tell_turret(points)
-}
-
-let turrets: [string: number] = [:]
-
-server remote fn tell_turret(player: Player, turn: number) {
-    turrets[player.Name] = turn
+-- In degrees, as a player's screen has it.
+client remote fn turret_seen() -> number {
+    let (car, _, _) = mine()!
+    math.deg(car.turn)
 }
 
 test("the turret stays as its gunner left it, on every screen") {
@@ -204,10 +174,9 @@ test("the turret stays as its gunner left it, on every screen") {
     await task.wait(5)
     press_seat(ben)
     await task.wait(1)
-    look_at_turret(ana)
-    await task.wait(0.3)
-    print("Ana sees it {turrets["Ana"]!} degrees round")
-    expect(math.abs(turrets["Ana"]! - math.deg(1)) < 1)
+    let seen = await turret_seen(ana)
+    print("Ana sees it {seen} degrees round")
+    expect(math.abs(seen - math.deg(1)) < 1)
 }
 
 test("a man in the road is thrown aside") {
@@ -236,32 +205,23 @@ test("a man in the road is thrown aside") {
     expect(most < 10)
 }
 
-let known: [string: int] = [:]
-
-client remote fn count_cars() {
-    tell_known(screen.things().count(|mover| car_of(mover.near) != nil))
-}
-
-server remote fn tell_known(player: Player, cars: int) {
-    known[player.Name] = cars
+client remote fn cars_known() -> int {
+    screen.things().count(|mover| car_of(mover.near) != nil)
 }
 
 test("a car behind a hill isn't known, and is once it stands in front of it") {
     let ana = await join("Ana")
     let number = station(.Heron, 420, side: .East)
     await task.wait(2)
-    count_cars(ana)
-    await task.wait(0.3)
-    let before = known["Ana"]!
+    let before = await cars_known(ana)
     let there = arena.at.things().count(|mover| car_of(mover.near) != nil)
 
     let (_, car) = numbered(number)!
     car.motion.at = car.motion.at.Rotation + ground.on_road(-600) + Vector3(0, 1, 0)
     await task.wait(1)
-    count_cars(ana)
-    await task.wait(0.3)
-    print("in the camp she knows {before} of {there}, and then {known["Ana"]!}")
-    expect(before < there and known["Ana"]! == before + 1)
+    let after = await cars_known(ana)
+    print("in the camp she knows {before} of {there}, and then {after}")
+    expect(before < there and after == before + 1)
 }
 
 client remote fn press_back() {

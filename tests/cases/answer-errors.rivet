@@ -7,6 +7,15 @@ client remote fn ask_name(text: string) -> string {
     text
 }
 
+server remote fn hello(player: Player) {
+    print(await ask_name(player, "hi"))
+}
+
+@latest
+client remote fn how_far() -> number {
+    1
+}
+
 server remote fn where_to(player: Player) -> Step {
     Step.Stay
 }

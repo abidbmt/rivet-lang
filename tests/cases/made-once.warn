@@ -1,0 +1,16 @@
+made-once.rivet:36:9: warning: this block reads what the code of each frame changes in `rat`, so it is made once and won't follow that
+  36 |         if let health = worst() {
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: ask it in a plain `if`, which is made again only when its answer changes, or keep what it shows in a `var`
+made-once.rivet:44:9: warning: this block reads what the code of each frame changes in `foes`, so it is made once and won't follow that
+  44 |         for foe in foes.filter(|foe| foe.health > 0) {
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: keep the rows it shows in a `var`, and set that when they change
+made-once.rivet:49:25: warning: `Text` reads `lines`, made once since code changes what is in it, so it won't follow `foes`
+  49 |         TextLabel(Text: lines.join(" "))
+     |                         ^^^^^
+    help: read what changes here, not through `lines`, or set it in `lines` when it changes
+made-once.rivet:54:6: warning: this reads what the code of each frame changes in `rat`, and `mark` makes a block from it, so the block is made once and won't follow that
+  54 | mark(worst()).Parent = workspace
+     |      ^^^^^^^
+    help: ask it in a plain `if`, which is made again only when its answer changes, or keep what it shows in a `var`

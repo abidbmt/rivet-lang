@@ -1,4 +1,0 @@
-played.rivet:2:18: error[files]: `tell` is a remote of Rivet's own rivet/note.rivet too, which this game uses, and a game names each `pub` type, saved struct and remote once
-  2 | client remote fn tell(text: string) {
-    |                  ^^^^
-   help: give this one another name

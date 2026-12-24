@@ -10,7 +10,7 @@ own-type-errors.rivet:12:6: error[twice]: `Lifetime` is already a type of Rivet'
   12 | type Lifetime = Model {
      |      ^^^^^^^^
     help: give this one another name
-own-type-errors.rivet:36:10: error[wrong-type]: expected Vector3, and this is another Vector3
+own-type-errors.rivet:36:10: error[wrong-type]: expected Vector3, and this is Roblox's Vector3
   36 |     lane(part.Position)
      |          ^^^^^^^^^^^^^
-    help: two types have this name: give one of the game's another
+    help: `Vector3` here is this file's own, and hides Roblox's: give it another name

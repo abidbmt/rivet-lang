@@ -1,0 +1,27 @@
+use moves.{walk, way as step, Way as Step}
+use plans.{Way, way, Part}
+
+enum Doing {
+    Standing
+}
+
+type Paces: int
+
+walk(way(), Doing.Standing, 3 as Paces)
+walk(step(), .Standing, 3)
+
+fn mine(way: Way, ways: [Way]?, step: fn(Way) -> Way) {
+    print("{way} {ways} {step}")
+}
+
+mine(step(), [step()], |s| step())
+let other: Step = way()
+print(step().y)
+print(way().x)
+step().go()
+let part: Part = workspace.FindFirstChildOfClass("Part")!
+print(Lane(1))
+
+fn heard(way: Way) -> Step {
+    way
+}

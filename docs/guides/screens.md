@@ -124,7 +124,7 @@ end
 
 When `got_coins` sets `coins`, the first label's text is set again; the second label reads nothing that changed, so nothing is done to it. Changes one after another, `first = top` then `last = bottom`, set what follows them once, after both.
 
-A `var` that holds a struct, list or map is followed into it, and the change may be made through any name: the `var`'s own, a loop's, a `let`'s, or that of a function given one of the rows. Every label below shows the new coins after `pay_all`, and after `pay`:
+What is in a struct, list or map is followed too, and the change may be made through any name: a `var`'s, a `let`'s, a loop's, or that of a function given one of the rows. Every label below shows the new coins after `pay_all`, and after `pay`:
 
 ```rivet
 struct Row {
@@ -152,6 +152,91 @@ client fn pay_all() {
     }
 }
 ```
+
+The screen may read it through any name as well. `tag` below is given one foe, and its label shows that foe's health for as long as it stands:
+
+```rivet
+struct Foe {
+    name: string
+    body: Part
+    health: number = 100
+}
+
+let foes: [Foe] = []
+
+fn tag(foe: Foe) {
+    BillboardGui(Size: UDim2.fromOffset(120, 40), Parent: foe.body) {
+        TextLabel(Text: "{foe.name}: {math.ceil(foe.health)}", Size: UDim2.fromScale(1, 1))
+
+        if foe.health < 20 {
+            TextLabel(Text: "Weak", Size: UDim2.fromScale(1, 1), Position: UDim2.fromScale(0, 1))
+        }
+    }
+}
+
+fn add_foe(name: string) {
+    let foe = Foe(name: name, body: Part(Name: name, Anchored: true, Parent: workspace))
+    foes.push(foe)
+    tag(foe)
+}
+
+fn poison(dt: number) {
+    for foe in foes {
+        foe.health -= dt
+    }
+}
+
+add_foe("Rat")
+
+on RunService.Heartbeat |dt| {
+    poison(dt)
+}
+```
+
+```luau,beside
+local function tag(foe: Foe)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(120, 40)
+
+	local health = Instance.new("TextLabel")
+	health.Size = UDim2.fromScale(1, 1)
+	health.Parent = gui
+
+	local weak: TextLabel? = nil
+	gui.Parent = foe.body
+
+	local shown = ""
+	local connection
+
+	connection = RunService.Heartbeat:Connect(function()
+		if not gui.Parent then
+			connection:Disconnect() -- or it runs for every foe there ever was
+			return
+		end
+
+		local text = `{foe.name}: {math.ceil(foe.health)}`
+
+		if text ~= shown then
+			shown = text
+			health.Text = text
+		end
+
+		if foe.health < 20 and not weak then
+			local label = Instance.new("TextLabel")
+			label.Text = "Weak"
+			label.Size = UDim2.fromScale(1, 1)
+			label.Position = UDim2.fromScale(0, 1)
+			label.Parent = gui
+			weak = label
+		elseif foe.health >= 20 and weak then
+			weak:Destroy()
+			weak = nil
+		end
+	end)
+end
+```
+
+A change is shown at once, but for two: what the game's code of each frame changes, as `poison` does, and what a parameter or a loop's name holds. Those are read once a frame, and set only where they differ, so a foe hit a hundred times in a frame has its label set once.
 
 A loop that makes a label each turn meets this too. Every label below follows `y`, so all of them would end where the last one is; Rivet warns, and shows the line that keeps each turn's value:
 
@@ -243,9 +328,9 @@ SurfaceGui(Parent: lift) {
 }
 ```
 
-A `for`, `if` or `match` that reads one would be made again every frame, so it is an error. Read it in a property:
+An `if` or `match` that reads one asks every frame, and is made again only when its answer changes:
 
-```rivet,fails
+```rivet
 let lift = Part(Name: "Lift", Anchored: true, Parent: workspace)
 
 SurfaceGui(Parent: lift) {
@@ -255,11 +340,27 @@ SurfaceGui(Parent: lift) {
 }
 ```
 
+One that gives what it read a name would be made again every frame, so it is an error, and so is a `for` that skips some of its rows:
+
+```rivet,fails
+let lift = Part(Name: "Lift", Anchored: true, Parent: workspace)
+
+fn floor() -> number? {
+    if lift.Position.Y > 0 { lift.Position.Y // 12 } else { nil }
+}
+
+SurfaceGui(Parent: lift) {
+    if let floor = floor() {
+        TextLabel(Text: "Floor {floor}", Size: UDim2.fromScale(1, 1))
+    }
+}
+```
+
 ```text
-main.rivet:4:5: error[screen]: this block reads `Part.Position`, which Roblox changes without telling, so it would be made again every frame
-  4 |     if lift.Position.Y > 50 {
-    |     ^^^^^^^^^^^^^^^^^^^^^^^^^
-   help: read it in a property, which is set again every frame: `Visible: part.Position.Y < 0`
+main.rivet:8:5: error[screen]: this block reads `Part.Position`, which Roblox changes without telling, so it would be made again every frame
+  8 |     if let floor = floor() {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^
+   help: ask it in a plain `if`, which is made again only when its answer changes: `if part.Position.Y < 0 { ... }`
 ```
 
 Roblox says of no property which of the two it is, so all of them were tried on a real server: 1,552 told, and [the others are listed](../../compiler/roblox/tells.txt).
@@ -281,7 +382,7 @@ fn sea() {
 sea()
 ```
 
-What is there to change it later still moves it: a `var` at the top of a file, a `var` a handler sets, `Purse.mine`, a [tag's](tags.md) field, a service's property and the clock. This door opens and closes:
+What is there to change it later still moves it: a name at the top of a file, a `var` a handler sets, `Purse.mine`, a [tag's](tags.md) field, a service's property and the clock. This door opens and closes:
 
 ```rivet
 fn door(at: Vector3) {
@@ -297,7 +398,7 @@ fn door(at: Vector3) {
 door(Vector3(0, 4, 0))
 ```
 
-A Gui on a Part, a `ProximityPrompt` and a value on the leaderboard show something, so they follow all they read, as a screen does.
+A Gui on a Part, a `ProximityPrompt` and a value on the leaderboard show something, so they follow all they read, as a screen does. A value made with what a function was given, `IntValue(Name: "Worth", Value: ore.worth)`, keeps the worth the ore had then.
 
 ### A client's copy of a save
 
@@ -630,7 +731,7 @@ local got = ReplicatedStorage:WaitForChild("Got") :: RemoteEvent
 got.OnClientEvent:Connect(update)
 ```
 
-A `let` anywhere else keeps the value it was given, and so does a `Moment`: `let opened = Moment.now()` stays when the screen opened. A value that changes something as it is worked out is worked out once, and the property that reads it [warns](../errors.md#warnings), naming what it won't follow.
+A `let` anywhere else keeps the value it was given, and so does a `Moment`: `let opened = Moment.now()` stays when the screen opened. What changes in a struct, list or map a `let` holds is followed. A value that changes something as it is worked out is worked out once, and the property that reads it [warns](../errors.md#warnings), naming what it won't follow.
 
 ## Seeing a screen without playing
 
@@ -908,7 +1009,21 @@ RunService.PreRender:Connect(function()
 end)
 ```
 
-Only a property follows the clock. A `for`, `if` or `match` among children that reads it would be made again every frame, which is an error: read the clock in a property, such as `Visible`, instead.
+An `if` that reads the clock is made again when its answer changes, not every frame, so what shows only for a while can be a block of its own:
+
+```rivet
+synced var storm_starts = Moment.now()
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "Storm", ResetOnSpawn: false, Parent: gui) {
+        if Moment.now() < storm_starts and Moment.now() > storm_starts - 10 {
+            TextLabel(Text: "The storm is coming")
+        }
+    }
+}
+```
 
 A moment shown as it is would read "1797302940.2 left", as it does in Luau. Rivet asks what you meant:
 

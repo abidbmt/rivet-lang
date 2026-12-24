@@ -632,6 +632,56 @@ fn rename_changes_every_use_and_keeps_saves() {
     e.close();
 }
 
+/// A name a file calls another way, `use rivet.moves.{Way as BladeWay}`: a
+/// rename of that way stays in the file, and a rename of the name itself
+/// leaves the way. Two files' names of one spelling are two.
+#[test]
+fn rename_keeps_to_whose_name_it_is() {
+    let mut e = Editor::on("../tests/names", "whose");
+    e.open("yard.rivet");
+    let edit = rename(&mut e, "yard.rivet", "BladeWay(left", 0, "Blade").unwrap();
+    let files = applied(&e, &edit);
+    assert_eq!(files.len(), 1, "{files:?}");
+    let (_, yard) = &files[0];
+    assert!(yard.contains("way_in, Way as Blade}"), "{yard}");
+    assert!(yard.contains("-> Blade {"), "{yard}");
+    assert!(!yard.contains("BladeWay"), "{yard}");
+    assert!(yard.contains("pub struct Way {"), "{yard}");
+
+    let edit = rename(&mut e, "yard.rivet", "Doing {", 0, "Work").unwrap();
+    let files = applied(&e, &edit);
+    let main = &files.iter().find(|(f, _)| f == "main.rivet").unwrap().1;
+    let yard = &files.iter().find(|(f, _)| f == "yard.rivet").unwrap().1;
+    assert!(main.contains("fn show(doing: Work,"), "{main}");
+    assert!(yard.contains("Doing as FightDoing}"), "{yard}");
+    assert!(yard.contains("let last: FightDoing"), "{yard}");
+    let err = rename(&mut e, "yard.rivet", "BladeWay(left", 0, "Way").unwrap_err();
+    assert!(
+        err.contains("already a name") || err.contains("would not check"),
+        "{err}"
+    );
+    e.close();
+}
+
+/// Two `use`s of one name: the fix calls the second another way.
+#[test]
+fn a_name_two_files_give_is_called_another_way() {
+    let mut e = Editor::on("../tests/names", "two-uses");
+    e.open("yard.rivet");
+    let text = e
+        .text("yard.rivet")
+        .replacen("Doing as FightDoing", "Doing", 1);
+    e.change("yard.rivet", &text);
+    let at = position_of(&text, "Doing}");
+    let fixes = e.fixes("yard.rivet", at, at);
+    let fixed = fix_applied(&text, &e.uri("yard.rivet"), &fixes[0]);
+    assert!(
+        fixed.contains("use rivet.melee.{Fighting, Doing as MeleeDoing}"),
+        "{fixed}"
+    );
+    e.close();
+}
+
 #[test]
 fn rename_in_a_tag_struct_keeps_studio_attributes() {
     let mut e = Editor::on("tests/editor/game", "tags");

@@ -197,7 +197,8 @@ luau_items: luau_item | luau_items NEWLINE luau_item ;
 luau_item: fn_decl | LET NAME COLON type ;
 path: NAME | path DOT NAME ;
 names: name_list | name_list COMMA ;
-name_list: NAME | name_list COMMA NAME ;
+name_list: used | name_list COMMA used ;
+used: NAME | NAME AS NAME ;
 
 /* ---- Types ---- */
 

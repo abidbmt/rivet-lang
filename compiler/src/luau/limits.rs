@@ -762,7 +762,7 @@ struct Parser {
 }
 
 /// Roblox's events that come every frame, or every step of its simulation.
-const FRAME_EVENTS: &[&str] = &[
+pub(crate) const FRAME_EVENTS: &[&str] = &[
     "Heartbeat",
     "Stepped",
     "RenderStepped",

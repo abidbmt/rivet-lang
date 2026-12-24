@@ -2,6 +2,7 @@ use rivet.act.{RATE}
 use field.{Stuff, field}
 use numbers.{METRE, numbers}
 use rivet.boxes.{Box, meets}
+use rivet.sky.{sees_from}
 use rivet.walk.{Walker}
 use soldier.{Soldier, fallen}
 
@@ -15,6 +16,9 @@ let THEIR_WAY = 0.35
 
 -- After so long, in steps, who has fallen may stand up again before the next look.
 let LIES = 3.5 * RATE
+
+-- So much nearer, in metres, may who stands just past the fog come before the next look.
+let AHEAD = 10
 
 -- In steps, for how long nobody is forgotten who was just there.
 let REMEMBERS = RATE
@@ -65,6 +69,10 @@ fn may_see(me: Soldier, other: Soldier, tick: int) -> bool {
     let (from, my_way) = soon(me, OWN_WAY, tick)
     let (at, their_way) = soon(other, THEIR_WAY, tick)
     let off = Vector3(at.X - from.X, 0, at.Z - from.Z)
+
+    if off.Magnitude > sees_from(from) + AHEAD * METRE {
+        return false
+    }
 
     if off.Magnitude < METRE {
         return true

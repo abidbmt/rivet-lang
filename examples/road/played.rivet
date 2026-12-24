@@ -26,16 +26,6 @@ client remote fn aim() {
     }
 }
 
-client remote fn ask() {
-    tell(ridden())
-}
-
-let rides: [string: Ride] = [:]
-
-server remote fn tell(player: Player, ride: Ride) {
-    rides[player.Name] = ride
-}
-
 test("Ana drives, Ben turns the turret and Cleo looks out, over the ruts and through the ford") {
     let ana = await join("Ana")
     let ben = await join("Ben")
@@ -47,17 +37,17 @@ test("Ana drives, Ben turns the turret and Cleo looks out, over the ruts and thr
     await task.wait(1)
 
     for player in all {
-        ask(player)
+        await ridden(player)
     }
 
     for _ in 1..7 {
         await task.wait(8)
+        let rides: [string: Ride] = [:]
 
         for player in all {
-            ask(player)
+            rides[player.Name] = await ridden(player)
         }
 
-        await task.wait(0.3)
         let seat = man_led_by(ana)!.seat!
         let car = car_in(seat, arena.at)!
         print("{math.round(car.motion.at.X)}: Ana {rides["Ana"]!}, Ben {rides["Ben"]!}, Cleo {rides["Cleo"]!}")

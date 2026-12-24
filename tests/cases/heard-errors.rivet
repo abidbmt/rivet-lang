@@ -1,21 +1,25 @@
+-- What the clock, or a property Roblox changes without telling, can't make
+-- again: a block that gives a name to what it reads.
 let part = Part(Anchored: true, Parent: workspace)
 let ends = Moment.now() + 60
 
-SurfaceGui(Parent: part) {
-    if part.Position.Y > 50 {
-        TextLabel(Text: "High")
-    }
-
-    TextLabel(Text: "Up", Visible: part.Position.Y > 50)
+fn high(at: Vector3) -> number? {
+    if at.Y > 50 { at.Y } else { nil }
 }
 
-fn mark(is_high: bool) -> Frame {
+SurfaceGui(Parent: part) {
+    if let y = high(part.Position) {
+        TextLabel(Text: "High: {y}")
+    }
+}
+
+fn mark(height: number?) -> Frame {
     Frame() {
-        if is_high {
-            TextLabel(Text: "High")
+        if let height = height {
+            TextLabel(Text: "High: {height}")
         }
     }
 }
 
-mark(part.Position.Y > 5).Parent = workspace
-mark(Moment.now() < ends).Parent = workspace
+mark(high(part.Position)).Parent = workspace
+mark(if Moment.now() < ends { 1 } else { nil }).Parent = workspace

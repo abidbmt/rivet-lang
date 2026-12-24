@@ -333,7 +333,35 @@ pub struct TextLine {
 pub enum UseKind {
     Plain,
     As(Name),
-    Names(Vec<Name>),
+    Names(Vec<Used>),
+}
+
+/// A name in a `use`'s braces: `Way`, or `Way as MoveWay` where this file
+/// calls it another way.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Used {
+    pub name: Name,
+    pub called: Option<Name>,
+}
+
+impl Used {
+    /// What this file calls it.
+    pub fn here(&self) -> &Name {
+        self.called.as_ref().unwrap_or(&self.name)
+    }
+
+    /// All that is written of it.
+    pub fn span(&self) -> Span {
+        self.name.span.to(self.here().span)
+    }
+
+    /// As it is written.
+    pub fn text(&self) -> String {
+        match &self.called {
+            Some(called) => format!("{} as {}", self.name.text, called.text),
+            None => self.name.text.clone(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1127,7 +1155,7 @@ impl Tree {
                         let _ = write!(out, " as {}", n.text);
                     }
                     UseKind::Names(ns) => {
-                        let ns: Vec<&str> = ns.iter().map(|n| n.text.as_str()).collect();
+                        let ns: Vec<String> = ns.iter().map(Used::text).collect();
                         let _ = write!(out, " {{{}}}", ns.join(" "));
                     }
                 }

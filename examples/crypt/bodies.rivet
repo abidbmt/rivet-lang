@@ -34,6 +34,11 @@ struct Body {
 
 client let bodies: [int: Body] = [:]
 
+let CROWD = 4 * METRE
+
+-- How white the player gets there: their own colours still show.
+let GLOWS = 0.25
+
 let HEAD = 1
 let CHEST = 2
 let ARM = 3
@@ -212,8 +217,9 @@ client fn outlined(body: Body) -> Highlight {
     }
 
     Highlight(
+        FillColor: Color3.new(1, 1, 1),
         FillTransparency: 1,
-        OutlineColor: Color3.fromRGB(150, 195, 255),
+        OutlineColor: Color3.new(1, 1, 1),
         OutlineTransparency: 1,
         DepthMode: .AlwaysOnTop,
         Adornee: me,
@@ -224,23 +230,24 @@ client fn outlined(body: Body) -> Highlight {
 pub client fn draw_bodies(dt: number) {
     let me = screen.own()
     let eye = workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero
-    var crowded = 0.0
+    var near = 0
 
     for man in screen.things() {
         let place = screen.place(man) ?? continue
         draw(man, place, dt)
 
-        -- Whoever stands between the camera and the player is seen through, and the player only up close.
+        -- Whoever stands between the camera and the player is seen through, and never the player.
         let own = man.id == me?.id
         let chest = Vector3(0, 1.1 * METRE, 0)
         let wide = kind_of(man.near).kit.high * 0.31
-        let covers = in_the_way(place.Position + chest, eye, (screen.place(me ?? man) ?? place).Position + chest, wide: wide)
-        let clear = if own { math.min(covers, 0.5) } else { covers }
+        let mine = (screen.place(me ?? man) ?? place).Position
+        let clear = if own { 0 } else { in_the_way(place.Position + chest, eye, mine + chest, wide: wide) }
         let body = bodies[man.id] ?? continue
-        crowded = math.max(crowded, covers)
 
         if own {
             body.outline = body.outline ?? outlined(body)
+        } else if (place.Position - mine).Magnitude < CROWD {
+            near += 1
         }
 
         if math.abs(body.clear - clear) > 0.03 {
@@ -252,9 +259,12 @@ pub client fn draw_bodies(dt: number) {
         }
     }
 
-    -- With anyone in the way the player's own outline shows, so they find themselves in a crowd.
+    -- With two others or more around them the player has a white line and a little light on them, so they find themselves.
+    -- It comes and goes slowly.
     if let outline = bodies[me?.id ?? 0]?.outline {
-        outline.OutlineTransparency = 1 - math.min(crowded * 2, 1)
+        let to = if near >= 2 { 0 } else { 1 }
+        outline.OutlineTransparency = math.lerp(to, outline.OutlineTransparency, math.exp(-4 * dt))
+        outline.FillTransparency = 1 - GLOWS * (1 - outline.OutlineTransparency)
     }
 
     for (id, gone) in bodies {

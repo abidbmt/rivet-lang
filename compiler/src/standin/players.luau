@@ -1233,6 +1233,12 @@ return function(S, options)
 		end
 	end
 
+	-- Whether a player's program runs, or will once it has loaded.
+	function sides_api.runs(p): boolean
+		local side = side_of[p]
+		return side ~= nil and not stopped(side)
+	end
+
 	-- A key a test presses, for the player's own program: what it does to
 	-- an action, `Keys.reload`, and where a press of an `Aim` aims.
 	function sides_api.input(p, named: string, value, aimed: vector?)

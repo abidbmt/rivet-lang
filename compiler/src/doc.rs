@@ -412,17 +412,24 @@ fn own(a: &Analysis, name: &str) -> Option<String> {
     if !all.is_empty() {
         return Some(all.join("\n"));
     }
+    // A member, of each file's own type of the name that has it.
     let (owner, member) = name.rsplit_once('.')?;
-    if let Some(s) = p.structs.iter().position(|s| s.name == owner) {
-        let f = p.structs[s]
-            .fields
-            .iter()
-            .position(|(n, _, _)| n == member)?;
-        return found(Sym::Field(s as u32, f as u32));
+    for (s, def) in p
+        .structs
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| d.name == owner)
+    {
+        if let Some(f) = def.fields.iter().position(|(n, _, _)| n == member) {
+            all.push(found(Sym::Field(s as u32, f as u32))?);
+        }
     }
-    let e = p.enums.iter().position(|e| e.name == owner)?;
-    let c = p.enums[e].cases.iter().position(|c| c.name == member)?;
-    found(Sym::Case(e as u32, c as u32))
+    for (e, def) in p.enums.iter().enumerate().filter(|(_, d)| d.name == owner) {
+        if let Some(c) = def.cases.iter().position(|c| c.name == member) {
+            all.push(found(Sym::Case(e as u32, c as u32))?);
+        }
+    }
+    (!all.is_empty()).then(|| all.join("\n"))
 }
 
 fn roblox(a: &Analysis, name: &str) -> Option<String> {

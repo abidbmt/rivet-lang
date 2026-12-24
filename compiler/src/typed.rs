@@ -1260,6 +1260,11 @@ pub enum TExprKind {
         owner: TExprId,
         shows: Vec<u32>,
         body: TExprId,
+        /// Of an `if` or `match` whose head is worked out every frame, as it
+        /// reads the clock: that head, a function value that gives the number
+        /// of the part to make, which `body` then takes. The children are
+        /// made again only when it gives another.
+        part: Option<TExprId>,
         /// A `for x in list` whose rows depend only on `x`: a row whose item
         /// is the same as before is kept rather than made again.
         keyed: bool,
@@ -1330,6 +1335,9 @@ pub enum Play {
     Leave,
     /// `sell(ana, 3)`: a server remote, called from that player's client.
     Call(FnId),
+    /// `await ridden(ana)`: a client remote that gives back a value, which
+    /// that player's side sends the test.
+    Ask(FnId),
     /// `tell.last(ana)`: the value a client remote last sent that player.
     Last(FnId),
     /// `press(ana, .ButtonR2)`, `hold`, `release` or `tilt`: what that
@@ -1406,6 +1414,9 @@ pub enum ShowKey {
     /// The clock, read by `Moment.now()`: what follows it is worked out
     /// again every frame.
     Clock,
+    /// What a `let` holds that the code of each frame changes: read again
+    /// every frame, as the clock is.
+    Often(LocalId),
     /// What a function's parameter was given to follow: the sets its call
     /// gives beside its value, none when the value follows nothing.
     Given(LocalId),
@@ -1458,11 +1469,13 @@ pub struct Program {
     /// out (`crate::proofs`); empty at `-O0`.
     pub proven: Proven,
     pub types: Types,
-    /// The Luau's name for each struct and enum that isn't `pub` and is
-    /// named as another file's: the second `Body` is `Body_2` there, and
-    /// `Body` in every message (`Program::name_apart`).
+    /// The Luau's name for each struct and enum named as another file's:
+    /// the `Body` of road.rivet is `Body_road` there, and `Body` in every
+    /// message (`Program::name_apart`).
     pub struct_again: HashMap<StructId, String>,
     pub enum_again: HashMap<EnumId, String>,
+    /// And for each remote of the framework's named as one of the game's.
+    pub fn_again: HashMap<FnId, String>,
     /// What properties and blocks follow, each a set the writer names:
     /// what changes it, and so runs them again. Made by `crate::follow`.
     pub shows: Vec<ShowKey>,
@@ -1484,6 +1497,9 @@ pub struct Program {
     /// The warnings of what a screen reads that it can't follow, for the
     /// lints (`crate::follow`).
     pub follow_warnings: Vec<crate::diag::Diagnostic>,
+    /// The fields code changes in what a screen follows through a name that
+    /// holds it, `foe.health`: a row of a frame's loop reads them again.
+    pub changing: HashSet<(StructId, String)>,
     /// For each player struct a client reads with `.mine`, the fields its
     /// code there reads, in the struct's order: only these are sent.
     pub mine_fields: Vec<(StructId, Vec<String>)>,
@@ -1845,6 +1861,9 @@ impl Program {
         for (e, name) in std::mem::take(&mut self.enum_again) {
             self.enums[e as usize].name = name;
         }
+        for (f, name) in std::mem::take(&mut self.fn_again) {
+            self.fns[f as usize].name = name;
+        }
     }
 
     /// Notes what each struct and enum a remote carries holds, at any
@@ -2103,8 +2122,15 @@ impl Program {
             | TExprKind::Again(v) => vec![*v],
             TExprKind::ShowItem(_, l, i, _) => vec![*l, *i],
             TExprKind::Remake {
-                owner, body, order, ..
-            } => [*owner, *body].into_iter().chain(*order).collect(),
+                owner,
+                body,
+                part,
+                order,
+                ..
+            } => {
+                let more = part.iter().chain(order).copied();
+                [*owner, *body].into_iter().chain(more).collect()
+            }
             TExprKind::Dirty(_, r) => r.iter().copied().collect(),
             TExprKind::PlayerLifeReset(_, r) => vec![*r],
         }

@@ -60,11 +60,13 @@ pub(super) fn silent(k: &ShowKey) -> bool {
 }
 
 /// The sets that follow these keys: what tells is listened to, and with
-/// something that doesn't, all is worked out again every frame.
+/// something that doesn't, or that changes many times a frame, all is worked
+/// out again every frame.
 pub(super) fn sets(keys: &BTreeSet<ShowKey>) -> BTreeSet<ShowKey> {
     let mut out: BTreeSet<ShowKey> = BTreeSet::new();
     for k in keys {
         out.insert(match k {
+            ShowKey::Often(_) => ShowKey::Clock,
             k if silent(k) => ShowKey::Clock,
             ShowKey::Of(..) => ShowKey::Heard,
             k => k.clone(),

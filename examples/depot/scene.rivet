@@ -9,13 +9,13 @@ use plant.{Plant, SIZE}
 
 let across = ACROSS * CELL
 
-client fn box(name: string, at: Vector3, size: Vector3, color: Color3) -> Part {
+client fn box(name: string, at: Vector3, size: Vector3, color: Color3, material: Enum.Material = .SmoothPlastic) -> Part {
     Part(
         Name: name,
         Size: size,
         Position: at,
         Color: color,
-        Material: .SmoothPlastic,
+        Material: material,
         Anchored: true,
         Parent: workspace,
     )
@@ -23,8 +23,9 @@ client fn box(name: string, at: Vector3, size: Vector3, color: Color3) -> Part {
 
 client {
     -- Beyond the map's edge the land goes on in the dark, so that nobody looks into nothing.
-    box("Beyond", Vector3(across / 2, -1.6, across / 2), Vector3(2000, 1, 2000), BEYOND)
-    box("Ground", Vector3(across / 2, -0.5, across / 2), Vector3(across, 1, across), GRASS)
+    -- Neon because no sun shines on it, and the ground is concrete because plastic that large mirrors the sun.
+    box("Beyond", Vector3(across / 2, -1.6, across / 2), Vector3(2000, 1, 2000), BEYOND, material: .Neon)
+    box("Ground", Vector3(across / 2, -0.5, across / 2), Vector3(across, 1, across), GRASS, material: .Concrete)
 
     for block in all_blocks() {
         let size = Vector3(block.wide * CELL, HEIGHT, block.deep * CELL)
