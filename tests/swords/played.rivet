@@ -199,6 +199,37 @@ test("the heavy blow recovers whole, however long its button is held") {
     expect(man.near.fight.moves == math.ceil(4 / (heavy.winds + heavy.cuts + heavy.recovers)))
 }
 
+test("heavy blows link in a row of their own") {
+    let kit = SWORD.copy()
+    kit.heavy = [SWORD.heavy[1], SWORD.heavy[1]]
+    let twice = fight.copy()
+    twice.kit = |_| kit
+    let made = rules()
+
+    made.step = |man, at| {
+        let _ = twice.step(man, at)
+    }
+
+    let server = host(made)
+    let man = server.add()
+    stand(man, Vector3.zero)
+    man.hands.fight.heavy.press()
+
+    for step in 1..2 * RATE {
+        server.turn()
+
+        if step == 48 {
+            man.hands.fight.heavy.press()
+        }
+
+        if step == 60 {
+            expect(man.near.fight.move() == 4)
+        }
+    }
+
+    expect(man.near.fight.moves == 2)
+}
+
 test("two on one spot go apart, and one can strike the other there") {
     let quiet = quiet()
     let men = [quiet.put(.Knight, Vector3.zero), quiet.put(.Knight, Vector3.zero)]
