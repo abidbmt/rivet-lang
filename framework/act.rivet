@@ -854,12 +854,26 @@ fn wind(value: any, clock: RivetClock, tick: int) {
 -- Hands: what a player presses and holds, a sample a step
 ------------------------------------------------------------------------
 
--- The names of a game's hands by what they hold, in the order both sides find them.
+-- A field of a game's hands, or of a struct that they hold, whose field is `of`.
+struct RivetHeld {
+    of: string? = nil
+    name: string
+
+    fn at(self, fields: [string: any]) -> [string: any] {
+        fields_of(fields[self.of ?? return fields]) ?? fields
+    }
+
+    fn read(self, fields: [string: any]) -> any {
+        self.at(fields)[self.name]
+    }
+}
+
+-- The fields of a game's hands by what they hold, in the order both sides find them.
 struct RivetLayout {
-    presses: [string] = []
-    flags: [string] = []
-    numbers: [string] = []
-    vectors: [string] = []
+    presses: [RivetHeld] = []
+    flags: [RivetHeld] = []
+    numbers: [RivetHeld] = []
+    vectors: [RivetHeld] = []
 
     -- How many bytes the hands of one step take.
     fn size(self) -> int {
@@ -887,6 +901,12 @@ fn is_press(value: any) -> bool {
 
 fn layout_of(hands: any) -> RivetLayout {
     let layout = RivetLayout()
+    lay_out(layout, hands, nil)
+    layout
+}
+
+-- Adds the fields of the hands, or of the struct in their field `of`.
+fn lay_out(layout: RivetLayout, hands: any, of: string?) {
     let fields = fields_of(hands) ?? [:]
     let names: [string] = []
 
@@ -900,26 +920,26 @@ fn layout_of(hands: any) -> RivetLayout {
         let value = fields[name]
 
         if value as? bool != nil {
-            layout.flags.push(name)
+            layout.flags.push(RivetHeld(of: of, name: name))
         } else if value as? number != nil {
-            layout.numbers.push(name)
+            layout.numbers.push(RivetHeld(of: of, name: name))
         } else if value as? Vector3 != nil {
-            layout.vectors.push(name)
+            layout.vectors.push(RivetHeld(of: of, name: name))
         } else if is_press(value) {
-            layout.presses.push(name)
+            layout.presses.push(RivetHeld(of: of, name: name))
+        } else if of == nil and fields_of(value) != nil {
+            lay_out(layout, value, name)
         } else {
-            error("hands hold a `Press`, a bool, a number or a Vector3, and `{name}` is none of them")
+            error("hands hold a `Press`, a bool, a number or a Vector3, or a struct of them, and `{name}` is none of these")
         }
     }
-
-    layout
 }
 
 fn presses_of(hands: any, layout: RivetLayout) -> [Press] {
     let fields = fields_of(hands) ?? [:]
 
-    layout.presses.map(|name| {
-        let press: Press = fields[name]
+    layout.presses.map(|held| {
+        let press: Press = held.read(fields)
         press
     })
 }
@@ -957,9 +977,9 @@ fn sample_of(
         present: present,
         presses: presses,
         pressed: pressed,
-        flags: layout.flags.map(|name| fields[name] as? bool ?? false),
-        numbers: layout.numbers.map(|name| as_sent(fields[name] as? number ?? 0)),
-        vectors: layout.vectors.map(|name| vector_sent(fields[name] as? Vector3 ?? Vector3.zero)),
+        flags: layout.flags.map(|held| held.read(fields) as? bool ?? false),
+        numbers: layout.numbers.map(|held| as_sent(held.read(fields) as? number ?? 0)),
+        vectors: layout.vectors.map(|held| vector_sent(held.read(fields) as? Vector3 ?? Vector3.zero)),
     )
 }
 
@@ -969,9 +989,9 @@ fn hands_of(hands: any, layout: RivetLayout, held: [int]) -> RivetHands {
 
     RivetHands(
         held: held,
-        flags: layout.flags.map(|name| fields[name] as? bool ?? false),
-        numbers: layout.numbers.map(|name| fields[name] as? number ?? 0),
-        vectors: layout.vectors.map(|name| fields[name] as? Vector3 ?? Vector3(0, 0, 0)),
+        flags: layout.flags.map(|held| held.read(fields) as? bool ?? false),
+        numbers: layout.numbers.map(|held| held.read(fields) as? number ?? 0),
+        vectors: layout.vectors.map(|held| held.read(fields) as? Vector3 ?? Vector3(0, 0, 0)),
     )
 }
 
@@ -1008,32 +1028,32 @@ fn wear(hands: any, presses: [Press], layout: RivetLayout, sample: RivetSample?,
             hear_press(press, sample.presses[i], math.min(sample.pressed[i], tick), tick)
         }
 
-        for (i, name) in layout.flags.enumerate() {
-            fields[name] = sample.flags[i]
+        for (i, held) in layout.flags.enumerate() {
+            held.at(fields)[held.name] = sample.flags[i]
         }
 
-        for (i, name) in layout.numbers.enumerate() {
-            fields[name] = sample.numbers[i]
+        for (i, held) in layout.numbers.enumerate() {
+            held.at(fields)[held.name] = sample.numbers[i]
         }
 
-        for (i, name) in layout.vectors.enumerate() {
-            fields[name] = sample.vectors[i]
+        for (i, held) in layout.vectors.enumerate() {
+            held.at(fields)[held.name] = sample.vectors[i]
         }
     } else {
         for press in presses {
             hear_press(press, press.heard, tick, tick)
         }
 
-        for name in layout.flags {
-            fields[name] = false
+        for held in layout.flags {
+            held.at(fields)[held.name] = false
         }
 
-        for name in layout.numbers {
-            fields[name] = 0
+        for held in layout.numbers {
+            held.at(fields)[held.name] = 0
         }
 
-        for name in layout.vectors {
-            fields[name] = Vector3(0, 0, 0)
+        for held in layout.vectors {
+            held.at(fields)[held.name] = Vector3(0, 0, 0)
         }
     }
 }
