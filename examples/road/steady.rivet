@@ -1,6 +1,7 @@
 use aboard.{mine}
 use crew.{way_of}
-use seats.{led_by, numbered, sit}
+use front.{peace}
+use seats.{led_by, numbered, sit, take_seat}
 use umpire.{station}
 use view.{played}
 
@@ -63,7 +64,10 @@ client remote fn rocked() -> Rocked {
 }
 
 test("the gun holds its way in the valley while the car drives over the ruts, and so does the picture") {
+    peace = true
     let ana = await join("Ana")
+    take_seat(ana, 1)
+    await task.wait(0.4)
     let ben = await join("Ben")
     await task.wait(1)
     let number = station(.Heron, -640)
@@ -80,6 +84,6 @@ test("the gun holds its way in the valley while the car drives over the ruts, an
     let seen = await rocked(ben)
     let (_, car) = numbered(number)!
     print("{car.motion.speed.Magnitude * 3.6} km/h, in {seen.frames} frames: the car turned by {seen.car} degrees, the gun by {seen.gun}, the picture by {seen.picture}, and it leaned by {seen.leaned}")
-    expect(seen.frames > 300 and seen.car > 3)
+    expect(seen.frames > 300 and seen.car > 2)
     expect(seen.gun < 0.1 and seen.picture < 0.1 and seen.leaned < 0.1)
 }

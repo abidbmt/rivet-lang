@@ -60,6 +60,8 @@ fn right_of(way: Vector3) -> Vector3 {
 pub struct Crowd[T] {
     cell: number = 8            -- studs: about as far as is mostly asked for
 
+    -- Its own from here on: no game sets these.
+
     things: [T] = []
     at: [Vector3] = []
     radius: [number] = []
@@ -111,24 +113,6 @@ pub struct Crowd[T] {
         buffer.writeu32(self.grid, square % GRID * 4, self.things.len())
         self.widest = math.max(self.widest, radius)
         self.corners = nil
-    }
-
-    fn find_corners(self) -> (Vector3, Vector3) {
-        var left = math.huge
-        var right = -math.huge
-        var top = math.huge
-        var low = -math.huge
-
-        for at in self.at {
-            left = math.min(left, at.X)
-            right = math.max(right, at.X)
-            top = math.min(top, at.Z)
-            low = math.max(low, at.Z)
-        }
-
-        let corners = (Vector3(left, 0, top), Vector3(right, 0, low))
-        self.corners = corners
-        corners
     }
 
     -- Everything within so many studs of a place but `except`, in no set order.
@@ -347,6 +331,26 @@ pub struct Crowd[T] {
         }
     }
 
+    -- Its own from here on, for the questions above.
+
+    fn find_corners(self) -> (Vector3, Vector3) {
+        var left = math.huge
+        var right = -math.huge
+        var top = math.huge
+        var low = -math.huge
+
+        for at in self.at {
+            left = math.min(left, at.X)
+            right = math.max(right, at.X)
+            top = math.min(top, at.Z)
+            low = math.max(low, at.Z)
+        }
+
+        let corners = (Vector3(left, 0, top), Vector3(right, 0, low))
+        self.corners = corners
+        corners
+    }
+
     fn meet_far(self, i: int, square: int, small: number) {
         let at = self.at[i]
         let goes = self.moves[i]
@@ -375,7 +379,7 @@ pub struct Crowd[T] {
                 }
 
                 var other = first_in(grid, square + row * ROW + column)
-                let forward = row > 0 or row == 0 and column > 0
+                let forward = row > 0 or (row == 0 and column > 0)
 
                 while other != 0 {
                     if (forward or sizes[other] <= small) and (goes or moves[other]) and (at - spots[other]).Magnitude < reach + sizes[other] {

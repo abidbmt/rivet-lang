@@ -21,9 +21,10 @@ pub fn box_on(middle: Vector3, size: Vector3, at: Vector3, way: Vector3) -> numb
     if enter < leave { enter } else { nil }
 }
 
--- How many metres it is to the ground, or to what stands on it, if either is between two places. `fine` is how often it
+-- How many metres a shell flies to the ground, or to what stands on it and stops it, if either is between two places;
+-- or with `looks` how far a man sees, whom a hedge stops as well. `fine` is how often it
 -- looks at the ground, in metres: 4 at most, or it could miss a box.
-pub fn meets(land: Valley, from: Vector3, to: Vector3, fine: number = 1.5) -> number? {
+pub fn meets(land: Valley, from: Vector3, to: Vector3, fine: number = 1.5, looks: bool = false) -> number? {
     let length = (to - from).Magnitude
     let way = (to - from).Unit
     let steps = math.ceil(length / fine)
@@ -34,6 +35,10 @@ pub fn meets(land: Valley, from: Vector3, to: Vector3, fine: number = 1.5) -> nu
         let at = from + way * (i * pace)
 
         for box in land.near(at.X, at.Z) {
+            if not looks and not box.kind.stops_shells() {
+                continue
+            }
+
             let off = from - box.at
             let there = Vector3(off.X * box.cos - off.Z * box.sin, off.Y, off.X * box.sin + off.Z * box.cos)
             let goes = Vector3(way.X * box.cos - way.Z * box.sin, way.Y, way.X * box.sin + way.Z * box.cos)

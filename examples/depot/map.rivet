@@ -1,67 +1,87 @@
 use ground.{Ground, middle, CELL}
-use units.{Field}
+use squads.{Field}
 use sides.{Side}
 use plant.{sites_of, SIZE}
 
--- The one map, the same for both sides: half of it is written here, and the other half is that half turned
--- round. The server and every client work it out alike.
+-- The one map, the same for both sides: the western half is written here, and the eastern is its mirror. The
+-- server and every client work it out alike.
 
 pub let ACROSS = 128        -- squares
 
-struct Block {
+pub struct Block {
     x: int
     z: int
     wide: int
     deep: int
+
+    fn mirrored(self) -> Block {
+        Block(x: ACROSS - self.x - self.wide, z: self.z, wide: self.wide, deep: self.deep)
+    }
 }
 
--- The ridge down the middle has three ways through: four squares wide in the north and the south, and
--- twelve in the middle. In front of it stand rocks and ruins.
-pub let BLOCKS: [Block] = [
-    Block(x: 62, z: 0, wide: 4, deep: 24),
-    Block(x: 62, z: 28, wide: 4, deep: 30),
-    Block(x: 44, z: 14, wide: 6, deep: 8),
-    Block(x: 40, z: 40, wide: 3, deep: 16),
-    Block(x: 46, z: 54, wide: 6, deep: 3),
-    Block(x: 50, z: 78, wide: 4, deep: 10),
-    Block(x: 36, z: 92, wide: 10, deep: 4),
-    Block(x: 46, z: 108, wide: 5, deep: 8),
-    Block(x: 30, z: 20, wide: 4, deep: 6),
-    Block(x: 28, z: 68, wide: 4, deep: 4),
+-- Three ways lead across: the northern one between rocks, the middle one open and seen from all over, and the
+-- southern one through woods. Two long ridges part them, each with a pass that lets a squad or two change over.
+let ROCKS: [Block] = [
+    Block(x: 40, z: 38, wide: 14, deep: 4),
+    Block(x: 60, z: 38, wide: 4, deep: 4),
+    Block(x: 38, z: 84, wide: 10, deep: 4),
+    Block(x: 54, z: 84, wide: 10, deep: 4),
+    Block(x: 30, z: 12, wide: 5, deep: 6),
+    Block(x: 46, z: 22, wide: 5, deep: 4),
+    Block(x: 48, z: 6, wide: 3, deep: 6),
+    Block(x: 36, z: 58, wide: 3, deep: 5),
+    Block(x: 47, z: 68, wide: 4, deep: 3),
+    Block(x: 52, z: 54, wide: 3, deep: 3),
+    Block(x: 32, z: 106, wide: 4, deep: 5),
+    Block(x: 56, z: 114, wide: 4, deep: 4),
 ]
 
-fn turned(block: Block) -> Block {
-    Block(
-        x: ACROSS - block.x - block.wide,
-        z: ACROSS - block.z - block.deep,
-        wide: block.wide,
-        deep: block.deep,
-    )
-}
+let WOODS: [Block] = [
+    Block(x: 36, z: 26, wide: 7, deep: 8),
+    Block(x: 56, z: 28, wide: 8, deep: 6),
+    Block(x: 28, z: 46, wide: 6, deep: 7),
+    Block(x: 42, z: 74, wide: 7, deep: 7),
+    Block(x: 38, z: 92, wide: 10, deep: 12),
+    Block(x: 52, z: 96, wide: 6, deep: 10),
+    Block(x: 44, z: 112, wide: 7, deep: 8),
+    Block(x: 24, z: 90, wide: 6, deep: 8),
+]
 
-pub fn all_blocks() -> [Block] {
-    let all = BLOCKS.copy()
+fn both_halves(half: [Block]) -> [Block] {
+    let all = half.copy()
 
-    for block in BLOCKS {
-        all.push(turned(block))
+    for block in half {
+        all.push(block.mirrored())
     }
 
     all
 }
 
-pub let HEIGHT = 9          -- studs: rocks and the ridge
+pub fn all_rocks() -> [Block] {
+    both_halves(ROCKS)
+}
+
+pub fn all_woods() -> [Block] {
+    both_halves(WOODS)
+}
+
+pub let HEIGHT = 12         -- studs: rocks and the ridges
 
 pub fn on_rock(at: Vector3) -> bool {
     let x = at.X / CELL
     let z = at.Z / CELL
-    all_blocks().any(|block| x >= block.x and z >= block.z and x < block.x + block.wide and z < block.z + block.deep)
+    all_rocks().any(|block| x >= block.x and z >= block.z and x < block.x + block.wide and z < block.z + block.deep)
 }
 
 pub fn make_field() -> Field {
     let ground = Ground.bare(ACROSS)
 
-    for block in all_blocks() {
+    for block in all_rocks() {
         ground.close(block.x, block.z, wide: block.wide, deep: block.deep)
+    }
+
+    for block in all_woods() {
+        ground.plant(block.x, block.z, block.wide, block.deep)
     }
 
     for side in Side.cases {
@@ -76,16 +96,25 @@ pub fn make_field() -> Field {
 -- The server's. A client makes its own.
 pub let FIELD = make_field()
 
--- Where a side starts.
+-- Where a side starts, and where its stores are.
 pub fn base_of(side: Side) -> Vector3 {
-    if side == .West { middle(14, 64) } else { middle(ACROSS - 15, 63) }
+    middle(if side == .West { 20 } else { ACROSS - 21 }, 64)
 }
 
-test("a way leads from base to base, through each gap of the ridge") {
+test("a way leads from base to base, over each of the three ways, for men and for cars") {
     let from = base_of(.West)
 
-    for goal in [base_of(.East), middle(64, 26), middle(64, 64), middle(64, 101)] {
+    for goal in [base_of(.East), middle(64, 18), middle(64, 64), middle(64, 108)] {
         expect(FIELD.ways.leads(from, goal))
         expect(FIELD.wide.leads(from, goal))
+    }
+}
+
+test("the map is the same for both sides") {
+    for z in 0..ACROSS - 1 {
+        for x in 0..ACROSS - 1 {
+            expect(FIELD.ground.open(x, z) == FIELD.ground.open(ACROSS - 1 - x, z))
+            expect(FIELD.ground.wood(x, z) == FIELD.ground.wood(ACROSS - 1 - x, z))
+        }
     }
 }

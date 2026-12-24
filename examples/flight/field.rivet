@@ -1,0 +1,76 @@
+use units.{STUD}
+
+-- The airfield on Haven: 3 km of runway, 60 m wide, which art/land.py has painted on the island too. All in metres.
+
+-- Its middle, from the island's.
+pub let FIELD = Vector3(-4300, 9, 1500)
+
+-- A part of it, and where its middle lies from the runway's.
+pub struct Built {
+    part: Part
+    at: Vector3
+}
+
+let ASPHALT = Color3.fromRGB(74, 76, 79)
+let WHITE = Color3.fromRGB(226, 226, 220)
+let CONCRETE = Color3.fromRGB(140, 140, 136)
+
+pub client fn build_field() -> [Built] {
+    let built: [Built] = []
+
+    fn put(size: Vector3, at: Vector3, color: Color3, material: Enum.Material) -> Part {
+        let part = Part(
+            Size: size / STUD,
+            Color: color,
+            Material: material,
+            Anchored: true,
+            CanCollide: false,
+            CanQuery: false,
+            CanTouch: false,
+            CastShadow: false,
+        )
+
+        built.push(Built(part: part, at: at))
+        part
+    }
+
+    -- A part is 570 m long at most.
+    for k in 0..5 {
+        put(Vector3(500, 1, 60), Vector3(-1250 + k * 500, -0.3, 0), ASPHALT, .Asphalt)
+    }
+
+    for k in -23..23 {
+        put(Vector3(30, 0.3, 0.9), Vector3(k * 60, 0.12, 0), WHITE, .SmoothPlastic)
+    }
+
+    for side in [-1, 1] {
+        for k in 0..5 {
+            put(Vector3(500, 0.3, 0.9), Vector3(-1250 + k * 500, 0.12, side * 28.5), WHITE, .SmoothPlastic)
+        }
+
+        -- The threshold's stripes, and the two broad marks one aims for.
+        for k in 0..5 {
+            for half in [-1, 1] {
+                put(Vector3(45, 0.3, 1.8), Vector3(side * 1465, 0.12, half * (4 + k * 3.6)), WHITE, .SmoothPlastic)
+            }
+        }
+
+        for half in [-1, 1] {
+            put(Vector3(50, 0.3, 8), Vector3(side * 1100, 0.12, half * 13), WHITE, .SmoothPlastic)
+        }
+    }
+
+    -- Sheds along the apron, and the tower.
+    for k in 0..4 {
+        let x = -300 + k * 120
+        put(Vector3(70, 14, 50), Vector3(x, 7, 285), Color3.fromRGB(122, 128, 122), .Metal)
+        put(Vector3(74, 1.5, 54), Vector3(x, 14.5, 285), Color3.fromRGB(90, 98, 92), .Metal)
+        put(Vector3(56, 11, 1), Vector3(x, 5.5, 259.8), Color3.fromRGB(44, 48, 50), .Metal)
+    }
+
+    put(Vector3(9, 26, 9), Vector3(420, 13, 275), CONCRETE, .Concrete)
+    put(Vector3(15, 5, 15), Vector3(420, 28.5, 275), Color3.fromRGB(40, 60, 66), .Glass)
+    put(Vector3(17, 1.2, 17), Vector3(420, 31.6, 275), CONCRETE, .Concrete)
+    put(Vector3(60, 9, 24), Vector3(480, 4.5, 290), CONCRETE, .Concrete)
+    built
+}

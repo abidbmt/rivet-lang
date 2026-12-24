@@ -950,7 +950,7 @@ client {
 main.rivet:13:11: error[side]: `field` lives on the server, and this runs on the client
   13 |     print(field.walls.len())
      |           ^^^^^
-    help: `field.wall(...)` changes the server's alone. Make it whole in a function, and give the client its own: `client let mine = made()`
+    help: `field.wall(...)` changes the server's alone. Make it whole in a function, `let field = made()`, and each side has its own
 ```
 
 Make it whole in a function, and each side has its own, with the walls in it:
@@ -971,13 +971,106 @@ fn made() -> Field {
 }
 
 let field = made()
-client let mine = made()
 
 client {
-    print(mine.walls.len())
+    print(field.walls.len())
 }
 
 print(field.walls.len())
+```
+
+What a function makes is on both sides only where each side would make the same. One that rolls a number, reads a clock, an Instance or a `var`, or changes something is the server's:
+
+```rivet,fails
+fn rolled() -> [int] {
+    [1, 2, 3].map(|_| math.random(1, 6))
+}
+
+let dice = rolled()
+
+client {
+    print(dice[1])
+}
+```
+
+```text
+main.rivet:8:11: error[side]: `dice` lives on the server, and this runs on the client
+  8 |     print(dice[1])
+    |           ^^^^
+   help: working it out rolls a number, so a client can't make the same: send it in a client remote, or give the client its own with `client let`
+```
+
+With a `Random` and a seed, `Random(7).NextInteger(1, 6)`, both roll the same.
+
+### `launch` can't run on the client: `shots` lives on the server
+
+A step of [`rivet.act`](guides/at-once.md) runs on the player's machine too. What stands under `if at.server` runs on the server alone and is in no client's code, so there, and only there, it may name what the server alone has:
+
+```rivet,fails
+use rivet.act.{screen_of, Nothing, Press, Rules, Step, Thing}
+
+struct Hands {
+    fire: Press = Press()
+}
+
+type Gunner = Thing[Nothing, Nothing, Nothing, Hands]
+type Now = Step[Nothing, Nothing, Nothing, Hands, string]
+
+let shots: [int] = []
+
+fn launch(gunner: Gunner) {
+    shots.push(gunner.id)
+}
+
+fn step(gunner: Gunner, at: Now) {
+    if gunner.hands.fire.take() {
+        launch(gunner)
+    }
+}
+
+let rules = Rules(near: Nothing(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
+
+client let screen = screen_of(rules, Players.LocalPlayer!, |heard| {
+    print(heard)
+})
+```
+
+```text
+main.rivet:18:9: error[side]: `launch` can't run on the client: `shots` lives on the server
+  18 |         launch(gunner)
+     |         ^^^^^^
+    help: what only the server does goes under `if at.server { ... }`, which no client is sent
+```
+
+```rivet
+use rivet.act.{screen_of, Nothing, Press, Rules, Step, Thing}
+
+struct Hands {
+    fire: Press = Press()
+}
+
+type Gunner = Thing[Nothing, Nothing, Nothing, Hands]
+type Now = Step[Nothing, Nothing, Nothing, Hands, string]
+
+let shots: [int] = []
+
+fn launch(gunner: Gunner) {
+    shots.push(gunner.id)
+}
+
+fn step(gunner: Gunner, at: Now) {
+    if gunner.hands.fire.take() {
+        if at.server {
+            launch(gunner)
+        }
+    }
+}
+
+let rules = Rules(near: Nothing(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
+
+client let screen = screen_of(rules, Players.LocalPlayer!, |heard| {
+    print(heard)
+})
 ```
 
 ### name the player first
@@ -1033,7 +1126,7 @@ let rules: Rules[Near, Nothing, Nothing, Nothing, string] = Rules(
 main.rivet:13:5: error[again]: `step` can go back and run this again, and `steps` doesn't go back with it
   13 |     steps += 1
      |     ^^^^^^^^^^
-    help: keep it in `runner`, which does
+    help: keep it in `runner`, which does; what only the server does goes under `if at.server`
 main.rivet:14:26: error[again]: `step` can go back and run this again, and `math.random()` is another number then
   14 |     runner.near.speed += math.random()
      |                          ^^^^^^^^^^^^^
@@ -1108,6 +1201,24 @@ fn shoot(tower: Tower) {
 ```
 
 The error is told in the function that has the line, also when the step calls that function. A library of your own marks its function with [`@again`](../language.md#functions-that-run-again).
+
+## `private`: a field only its own file reads and sets
+
+```rivet,fails
+use rivet.act.{Since}
+
+let reload = Since()
+reload.began = 40
+```
+
+```text
+main.rivet:4:8: error[private]: `began` of `Since` is private: only `rivet.act` reads and sets it
+  4 | reload.began = 40
+    |        ^^^^^
+   help: it has `start()`, `steps()`, `age()`, `age_at()`, `phase()`, `beat()`, `freeze()`, `frozen()`, `tick()`
+```
+
+A field marked `@private` is how a struct does its work, not what it is for: the file it is in keeps it right, and any other file asks a method. The help names the fields and methods that are open. In your own struct, give the method that is missing, or take the `@private` away.
 
 ## `remote`: what a remote sends and takes
 

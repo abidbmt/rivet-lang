@@ -1,0 +1,223 @@
+use rivet.act.{RATE}
+use fleet.{Model}
+use ground.{ground}
+use programs.{friend, holder, send, supplies}
+use rays.{meets}
+use seats.{numbered}
+use things.{Car}
+use umpire.{begins_at}
+
+-- What the game is about: the other side holds the road, and the truck with the supplies has to get through. The players
+-- clear one place after another, the truck comes after them, and then it all goes the other way, against more of them.
+
+struct Place {
+    name: string
+    at: number             -- metres east
+    held_by: [Model]
+}
+
+let CAMP = Place(name: "the camp", at: -690, held_by: [.Heron, .Heron, .Truck])
+
+let PLACES = [
+    Place(name: "the first bend", at: -480, held_by: [.Truck]),
+    Place(name: "the second bend", at: -345, held_by: [.Heron]),
+    Place(name: "the ford", at: -205, held_by: Model.cases),
+    Place(name: "the white house", at: -70, held_by: [.Heron]),
+    Place(name: "the hill", at: 125, held_by: [.Heron, .Heron]),
+    Place(name: "the mud", at: 320, held_by: Model.cases),
+    Place(name: "the ruts", at: 490, held_by: [.Heron]),
+]
+
+let FARM = Place(name: "the farm", at: 650, held_by: [.Heron, .Heron, .Truck])
+
+let NEAR = 260           -- metres: they come when one of ours is this near to the place
+let COMES = [20, 240]    -- how far behind it they come from, the nearest that nobody of ours sees
+let APART = 14           -- between two of them
+let BEHIND = 60          -- and how far before a place that was taken a new car of ours begins
+let FOLLOWS = 70         -- metres behind the last of our cars the truck stays
+let RESTS = 12           -- seconds at the end of the road, before it goes back
+
+-- What the players are told: which place is next, where it is, how many still hold it, and the last thing that happened.
+pub struct Orders {
+    name: string = ""
+    at: number = 0
+    left: int = 0
+    word: string = ""
+}
+
+pub synced var orders = Orders()
+
+-- On whose way: 1 east, to the farm, -1 back to the camp.
+var way = 1
+var ahead: [Place] = []
+var held: [int]? = nil     -- who holds the first of those, `nil` before they come
+var front = CAMP.at        -- where a new car of ours begins
+var trips = 0
+var rests_until = 0
+let ours: [int] = []
+let truck = supplies(CAMP.at - 40)
+
+fn goal() -> Place {
+    if way > 0 { FARM } else { CAMP }
+}
+
+fn cars() -> [Car] {
+    let found: [Car] = []
+
+    for number in ours {
+        let (_, car) = numbered(number) ?? continue
+        found.push(car)
+    }
+
+    found
+}
+
+fn seen(x: number) -> bool {
+    let there = ground.on_road(x) + Vector3(0, 1.5, 0)
+    cars().any(|car| meets(ground, car.motion.at.Position + Vector3(0, 1.5, 0), there, fine: 3) == nil)
+}
+
+fn holders(place: Place) -> [Model] {
+    -- From the first way back on, one more at each place.
+    let models = place.held_by.copy()
+
+    if trips > 1 {
+        models.push(.Heron)
+    }
+
+    models
+}
+
+fn occupy(place: Place) -> [int] {
+    var far = COMES[1]
+
+    while far < COMES[2] and seen(place.at + way * far) {
+        far += 10
+    }
+
+    let numbers: [int] = []
+
+    for (i, model) in holders(place).enumerate() {
+        let to = place.at + way * (i - 1) * APART
+        numbers.push(holder(model, math.clamp(to + way * far, -735, 735), to))
+    }
+
+    numbers
+}
+
+fn holds(number: int) -> bool {
+    let (_, car) = numbered(number) ?? return false
+    not car.lost
+}
+
+fn left() -> int {
+    if ahead.len() == 0 {
+        0
+    } else if let numbers = held {
+        numbers.count(holds)
+    } else {
+        holders(ahead[1]).len()
+    }
+}
+
+fn say(word: string) {
+    let next = if ahead.len() > 0 { ahead[1] } else { goal() }
+    orders = Orders(name: next.name, at: next.at, left: left(), word: word)
+}
+
+-- Our cars go for the next place.
+fn drive_on() {
+    let to = if ahead.len() > 0 { ahead[1].at } else { goal().at }
+
+    for number in ours {
+        send(number, to, to - way * BEHIND)
+        begins_at(number, front, way)
+    }
+
+    begins_at(truck, front - way * 40, way)
+}
+
+-- The truck comes behind the last of our cars, and at the end goes past them.
+fn lead_truck() {
+    var to = if ahead.len() > 0 { front } else { goal().at }
+
+    if ahead.len() > 0 {
+        for car in cars() {
+            let x = car.motion.at.X - way * FOLLOWS
+            to = if x * way < to * way { x } else { to }
+        }
+    }
+
+    send(truck, to, to)
+}
+
+fn set_out(word: string) {
+    trips += 1
+    ahead = PLACES.copy()
+    ahead.sort(|a, b| a.at * way < b.at * way)
+    ahead.push(goal())
+    held = nil
+    say(word)
+    drive_on()
+}
+
+fn taken() {
+    let place = ahead.remove(1)
+    held = nil
+    front = place.at - way * BEHIND
+
+    if ahead.len() > 0 {
+        say("We have {place.name}. Now {ahead[1].name}.")
+    } else {
+        say("We have {place.name}. Here comes the truck.")
+    }
+
+    drive_on()
+}
+
+-- One more car of ours. Gives its number.
+pub fn new_car() -> int {
+    let number = friend(front, way)
+    ours.push(number)
+    drive_on()
+    number
+}
+
+set_out("The farm is cut off. Clear the road for the truck with the supplies.")
+
+-- For a test that needs the road to itself.
+pub var peace = false
+
+pub fn run_front(tick: int) {
+    if tick % 20 != 0 or peace {
+        return
+    }
+
+    lead_truck()
+
+    if ahead.len() > 0 {
+        let place = ahead[1]
+
+        if held == nil and cars().any(|car| (place.at - car.motion.at.X) * way < NEAR) {
+            held = occupy(place)
+        } else if left() == 0 {
+            taken()
+        } else if left() != orders.left {
+            say(orders.word)
+        }
+
+        return
+    }
+
+    let (_, car) = numbered(truck) ?? return
+
+    if rests_until == 0 and math.abs(car.motion.at.X - goal().at) < 30 {
+        rests_until = tick + RESTS * RATE
+        say("The truck is through.")
+    } else if rests_until > 0 and tick > rests_until {
+        rests_until = 0
+        front = goal().at
+        way = -way
+        set_out("They hold the road again, and there are more of them. Bring the truck back.")
+    }
+}

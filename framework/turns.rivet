@@ -36,10 +36,9 @@
 
 use rivet.act.{Host, RATE, Thing}
 use rivet.melee.{Fight, FightHands}
+use rivet.metre.{METRE}
 use rivet.moves.{turn_from, yaw_to}
 use rivet.walk.{ahead_of, right_of}
-
-let METRE = 1 / 0.28
 
 -- A friend stands so far from a player, middle to middle, and looks so many seconds ahead for where the player goes.
 let KEEPS_OFF = 1.6 * METRE
@@ -57,10 +56,11 @@ pub struct Habits {
     links: int = 1
     weight: int = 1
 
-    -- One who throws does so from this far, in studs. 0 for whoever strikes by hand.
+    -- How near one who throws comes to whom they fight, in studs, middle to middle: from there on they stop and throw,
+    -- and from farther off they walk nearer first. 0 for whoever strikes by hand.
     throws_from: number = 0
 
-    -- They back away from whoever is nearer than this.
+    -- Who throws backs away from whoever is nearer than this, in studs.
     backs_from: number = 0
 
     -- Seconds between two throws, and between two rows of a friend's, and up to how many more, by luck.
@@ -134,8 +134,8 @@ pub struct Mind[N, O, K, H] {
     -- One who hunts knows where the players are, seen or not.
     hunts: bool = false
 
-    -- Called off: they look for nobody any more.
-    rests: bool = false
+    -- By `call_off`: they look for nobody any more, and walk home.
+    called_off: bool = false
 
     -- Whom they are after, by id, where they last knew them, and at which step.
     of: int? = nil
@@ -216,7 +216,7 @@ pub struct Minds[N, O, K, H, E] {
     -- The fight is over: all of them let go of everybody and walk home.
     fn call_off(self) {
         for mind in self.all {
-            mind.rests = true
+            mind.called_off = true
             mind.hunts = false
             mind.of = nil
             self.turn_to(mind, .Return)
@@ -524,7 +524,7 @@ pub struct Minds[N, O, K, H, E] {
         self.let_go(man)
 
         -- Eyes and ears a few times a second, each in its own step.
-        if (self.arena.at.tick + man.id) % 8 == 0 and not mind.rests and self.sense(mind) {
+        if (self.arena.at.tick + man.id) % 8 == 0 and not mind.called_off and self.sense(mind) {
             self.noticed(man)
             self.turn_to(mind, .Notice, how.notices_in, how.notices_in)
         }
@@ -732,7 +732,7 @@ pub struct Minds[N, O, K, H, E] {
         let fighting = self.fight.fighting(player.near)
         let down = fighting.staggered() != nil or not fighting.up()
 
-        if down or self.arena.at.tick < all.next or not self.before_eyes(player, mind.man) and self.arena.at.tick - mind.till < how.unseen_waits * RATE {
+        if down or self.arena.at.tick < all.next or (not self.before_eyes(player, mind.man) and self.arena.at.tick - mind.till < how.unseen_waits * RATE) {
             return false
         }
 

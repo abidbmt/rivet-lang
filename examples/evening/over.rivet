@@ -54,6 +54,10 @@ pub client remote fn it_is_over(how: string, ours: int, theirs: int, lives: [Liv
     last = Last(how: how, dead: "{ours} of ours are dead, and {theirs} of theirs.", lives: lives)
 }
 
+pub client remote fn it_begins() {
+    last = nil
+}
+
 pub client remote fn it_ends_soon() {
     say("Five more minutes. Then it is over for tonight.", 8)
 }

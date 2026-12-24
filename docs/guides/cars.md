@@ -262,10 +262,12 @@ All of these are lines in your own files. Nothing else changes:
 |---|---|
 | tyres that hold better | `grip: 1.3` in the chassis |
 | softer springs | `sinks: 0.25, travel: 0.4`: how far they give under its own weight, and at most |
-| gears you can hear | `motor: .Geared(Gearbox(pull: 245, power: 71000, fast: 3600, gears: [14, 8, 5, 3.6]))`, then draw the sound from `car.near.revs` |
+| an engine and gears | `motor: .Geared(Gearbox(...))`: [an engine to feel](#an-engine-to-feel) |
 | a tank | `turning: .Tracks(fast: 35)`: one side goes faster than the other |
 | front wheels that only steer | `Axle(at: ..., steers: true, drives: false)` |
 | a wheel shot off | `car.near.lose_wheel(1)` on the server: 1 is the right front one, 2 the left |
+| a flat tyre | `car.near.burst_tyre(1)`: it pulls to that side, and holds the car back |
+| a gearbox stuck in its gear | `car.near.stuck = true` |
 | a damaged engine | `car.near.pull = 0.5` |
 | a dead driver | `car.near.steers = false`: nobody holds the wheel, and it rolls out |
 | ice, or mud of your own | `Land.of(folders, |material| (0.1, 0.08, 0.01))`: how hard a tyre holds, how hard once it slides, and what it takes to roll |
@@ -287,6 +289,7 @@ These need Roblox's own physics, or a step of your own:
 - A trailer, a crane, a chain: two bodies held together.
 - Things that ride on the car: a crate on its bed. Draw it as part of the car instead.
 - A person who stands on a moving car. Seat them: `.Rider(car.id)`.
+- A wheel that spins faster than the ground under it: it slides when it is asked too much, but the engine doesn't race.
 - A floor that moves under a parked car. Say `car.near.still = 0` to wake it.
 
 ## Test it
@@ -314,3 +317,134 @@ $ rivet test cars --ping 100 --loss 2
 ok    Ana drives off, and over the kerb
 1 test: 1 passed, 0 failed
 ```
+
+## An engine to feel
+
+`.Straight` pulls as an electric car does. A `Gearbox` has an engine of its own in front of it, and holding **W** drives it just as easily. A farm truck takes three lines, off any page about its engine:
+
+```rivet
+-- farm_truck.rivet
+use rivet.car.{Axle, Chassis, Gearbox}
+use rivet.engine.{Engine}
+
+pub let FARM_TRUCK = Chassis(
+    weight: 3500,
+    hull_at: Vector3(0, 1.1, 0),
+    hull: Vector3(2, 1.2, 5.5),
+    middle: Vector3(0, 0.9, 0),
+    axles: [Axle(at: Vector3(0.8, 0.45, -1.7), steers: true, drives: false), Axle(at: Vector3(0.8, 0.45, 1.5))],
+    round: 0.45,
+
+    -- Turns a minute, and the newton metres it pulls with: a few points of its curve, up to its fastest turns.
+    motor: .Geared(Gearbox(
+        engine: Engine(curve: [(600, 254), (1200, 290), (2000, 276), (2750, 236)]),
+        gears: [40, 22, 12, 7],
+    )),
+)
+```
+
+`gears` are the turns of the engine for one of the wheels. That is all it needs to idle, to rise through its turns, to sit back when it pulls and nod at each change, and to hold the car back in a low gear.
+
+Every further line gives it more to live with. What you leave out, it doesn't have:
+
+```rivet
+-- engines.rivet
+use rivet.car.{Gearbox}
+use rivet.engine.{Engine, LivesOn, Turbo}
+
+-- An old armoured car's: it needs water, oil and fuel, and a fluid coupling starts it off without a jerk.
+pub let OLD = Gearbox(
+    engine: Engine(
+        curve: [(800, 214), (1200, 237), (1600, 245), (2600, 231), (3600, 188)],
+        lives_on: LivesOn(water: 20, oil: 9, fuel: 110),
+    ),
+    gears: [70, 39, 22, 13, 8],
+    joined: .Fluid(stalls: 1400),
+)
+
+-- A small, light one, whose turbo comes late.
+pub let QUICK = Gearbox(
+    engine: Engine(
+        curve: [(1000, 200), (1500, 350), (4600, 350), (6200, 260)],
+        idle: 750,
+        heft: 0.16,
+        cylinders: 4,
+        turbo: Turbo(),
+    ),
+    gears: [12.2, 6.8, 4.8, 3.5, 2.9, 2.4],
+    changes: 0.2,
+)
+```
+
+| You write | What the driver feels |
+|---|---|
+| `heft: 2.5` | a heavy engine: it gains turns late, and keeps them |
+| `idle`, `drags`, `answers` | how fast it turns by itself, how hard it holds the car back, how late it follows the pedal |
+| `turbo: Turbo()` | nearly half of its pull comes only once the turbo spins |
+| `joined: .Clutch`, `.Fluid(...)`, `.Converter(...)` | a plate, oil that always slips a little, or the automatic of a large truck |
+| `lives_on: LivesOn(...)` | long in first uphill it gets hot, wind cools it, and without its water or oil it seizes after some minutes |
+
+**By hand.** `Pedals.gear` is the driver's hand on the lever: `nil` lets the gearbox change by itself, 1 and up are the gears, 0 is none and -1 backwards. Too high a gear at a stand stalls the engine, and the pedal starts it again.
+
+**What damages it.** On the server, in litres a minute and in cylinders:
+
+```rivet
+-- hurt.rivet
+use rivet.car.{CarMotion}
+
+pub fn hole_the_radiator(near: CarMotion) {
+    near.engine.water_leak = 20
+}
+
+pub fn lose_a_cylinder(near: CarMotion) {
+    near.engine.lost += 1
+}
+```
+
+`oil_leak` and `fuel_leak` are the same for the others. `water`, `oil` and `fuel` are shares, 1 when full, `heat` is in degrees, and `state` is `.Runs`, `.Stopped`, `.Starts` or `.Seized`.
+
+**What the driver sees.** `rivet.dials` has round dials with a needle, and a lamp. What they show is on every screen, so it is a `var` that follows the car:
+
+```rivet
+-- dashboard.rivet
+use rivet.car.{Chassis, engine_in}
+use rivet.dials.{dial, lamp}
+use cars.{screen}
+
+client var speed = 0.0
+client var turns = 0.0
+client var heat = 0.0
+client var warns = false
+
+-- Call it once a frame, from `screen.drawn`.
+pub client fn read_dials(chassis: Chassis) {
+    let near = (screen.own() ?? return).near
+    let engine = engine_in(chassis) ?? return
+    speed = near.speed.Magnitude * 0.28 * 3.6
+    turns = near.revs
+    heat = near.engine.heat
+    warns = near.engine.warns(engine)
+}
+
+client fn dashboard() -> ScreenGui {
+    ScreenGui(Name: "Dashboard") {
+        Frame(AnchorPoint: Vector2(0.5, 1), Position: UDim2(0.5, 0, 1, -20), AutomaticSize: .XY, BackgroundTransparency: 1) {
+            UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 10), VerticalAlignment: .Bottom, SortOrder: .LayoutOrder)
+
+            dial("km/h", speed, 0, 100, says: "{math.round(speed)}")
+            dial("turns", turns, 0, 4000, red_over: 3600)
+            dial("water", heat, 40, 140, red_over: 105)
+            lamp(warns)
+        }
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+    dashboard().Parent = gui
+}
+```
+
+`shakes(chassis, car.near, time)` is how the engine rocks the body at this moment, more at idle and without a cylinder: draw the body at `at * shakes(...)`.
+
+**What one hears.** Every screen has the same numbers of every car, so the sound can go by them: `revs`, `engine.load` from 0 to 1, `gear` and `change`, `engine.misses(engine)` and `engine.knocks(engine, revs)`.

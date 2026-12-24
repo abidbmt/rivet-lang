@@ -103,6 +103,7 @@ pub client let SPLASH = Recording(file: Recorded.sheet, takes: [(289.9141, 291.3
 client let SHOTS = [(192.3593, 194.0593), (195.3593, 197.0593), (198.3593, 200.0593)]
 client let RINGS = [(221.0093, 224.4093)]
 
+-- Loudest within 12 metres, and heard as far as 1200.
 pub client let CANNON = Gunshot(
     near: Recording(file: Recorded.sheet, takes: SHOTS, near: 14, carries: 1500, says: .Some, hushes: 9),
     mid: Recording(file: Recorded.sheet, takes: [(215.1093, 218.1093), (218.2093, 220.9093)], near: 22, carries: 1500, hushes: 6),

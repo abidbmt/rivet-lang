@@ -100,7 +100,7 @@ pub fn words_for(at: Vector3) -> string {
 
 -- The road, and the stream that comes down from the north, under the bridge at the ford.
 pub fn flats() -> [Flat] {
-    let road = road()
+    let points = road()
 
     let made = [
         strip(-440, -300, -404, -170, 9, .Water),
@@ -109,8 +109,8 @@ pub fn flats() -> [Flat] {
         strip(-430, 130, -420, 300, 9, .Water),
     ]
 
-    for i in 2..road.len() {
-        made.push(strip(road[i - 1].X, road[i - 1].Z, road[i].X, road[i].Z, 5, .Road))
+    for i in 2..points.len() {
+        made.push(strip(points[i - 1].X, points[i - 1].Z, points[i].X, points[i].Z, 5, .Road))
     }
 
     made
@@ -180,7 +180,7 @@ fn ford(field: Field) {
     field.wall(14, -20, 32, -20, 0, 1.15, 0.45, .Stone, [Hole(along: 8, wide: 1.6, to: 1.15)])
     field.wall(26, 12, 26, 18, 0, 1.15, 0.45, .Stone)
     field.wall(12, 32, 34, 32, 0, 1.7, 1.1, .Leaves)
-    scatter(field, 31, 34, 10)
+    scatter(field, .Ford, 31, 34, 10)
 }
 
 -- Two long open sheds, and logs in stacks as high as a chest.
@@ -202,7 +202,7 @@ fn sawmill(field: Field) {
     }
 
     cottage(field, 30, -26, 8, 6)
-    scatter(field, 47, 36, 8)
+    scatter(field, .Sawmill, 47, 36, 8)
 }
 
 -- Six houses about a green, and a chapel with its wall.
@@ -231,7 +231,7 @@ fn hamlet(field: Field) {
     field.wall(-16, -5, -2, -5, 0, 1.15, 0.45, .Stone, [Hole(along: 7, wide: 1.6, to: 1.15)])
     field.wall(4, -5, 18, -5, 0, 1.15, 0.45, .Stone, [Hole(along: 7, wide: 1.6, to: 1.15)])
     field.wall(-30, -22, 20, -22, 0, 1.7, 1.1, .Leaves, [Hole(along: 24, wide: 2, to: 1.7)])
-    scatter(field, 71, 36, 9)
+    scatter(field, .Hamlet, 71, 36, 9)
 }
 
 -- A yard inside a high wall with three gates, two halls, containers.
@@ -282,20 +282,28 @@ fn tree(field: Field, x: number, z: number) {
     field.box(x, 2.6, z, 3.4, 3, 3.4, .Leaves, turn: x * 7)
 }
 
--- Trees and bales on a ring about a place, for whoever comes to it.
-fn scatter(field: Field, seed: int, round: number, count: int) {
+-- Trees and bales on a ring about a place, for whoever comes to it. None on the road, where the truck drives.
+fn scatter(field: Field, place: Place, seed: int, round: number, count: int) {
     let luck = Random.new(seed)
+    let middle = place.at() / METRE
 
     for i in 1..count {
         let angle = (i + luck.NextNumber(-0.3, 0.3)) / count * 2 * math.pi
         let far = round + luck.NextNumber(0, 14)
         let x = math.cos(angle) * far
         let z = math.sin(angle) * far
+        let clear = from_road(road(), middle.X + x, middle.Z + z) > 5
 
         if i % 2 == 0 {
-            tree(field, x, z)
+            if clear {
+                tree(field, x, z)
+            }
         } else {
-            field.box(x, 0, z, 1.6, 1.15, 1.1, .Wood, turn: luck.NextNumber(0, 180))
+            let turn = luck.NextNumber(0, 180)
+
+            if clear {
+                field.box(x, 0, z, 1.6, 1.15, 1.1, .Wood, turn: turn)
+            }
         }
     }
 }

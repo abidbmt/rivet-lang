@@ -1,5 +1,5 @@
 use sides.{Side}
-use units.{Kind}
+use squads.{Kind}
 use factory.{Item, Machine}
 
 -- How things look: grey boxes.
@@ -9,6 +9,11 @@ pub let SHOT = Color3.fromRGB(255, 214, 120)
 pub let GRASS = Color3.fromRGB(112, 118, 104)
 pub let BEYOND = Color3.fromRGB(38, 42, 44)
 pub let ROCK = Color3.fromRGB(150, 148, 142)
+pub let WOOD = Color3.fromRGB(74, 98, 66)
+pub let TRUNK = Color3.fromRGB(92, 80, 66)
+pub let FLOOR = Color3.fromRGB(86, 98, 78)
+pub let PAPER = Color3.fromRGB(24, 28, 22)
+pub let STENCIL = Color3.fromRGB(222, 226, 206)
 pub let BELT = Color3.fromRGB(62, 64, 66)
 pub let CAN = Color3.fromRGB(130, 220, 140)
 pub let CANNOT = Color3.fromRGB(230, 80, 70)
@@ -21,9 +26,10 @@ pub fn side_color(side: Side) -> Color3 {
 -- Long from back to front along x, the way a unit faces.
 fn size_of(kind: Kind) -> Vector3 {
     match kind {
-        Rifleman => Vector3(1.4, 4.8, 2.2)
-        Gunners => Vector3(3.6, 3.2, 2.6)
-        Car => Vector3(9, 4.6, 5.6)
+        Rifles => Vector3(1.6, 5, 2.4)
+        Gunners => Vector3(3.8, 3.2, 2.6)
+        Car => Vector3(12, 6, 7)
+        Gun => Vector3(9, 4, 5)
     }
 }
 
@@ -43,9 +49,22 @@ pub client fn drawn(name: string, size: Vector3, color: Color3, into: Instance, 
     )
 }
 
+fn barrel_of(kind: Kind) -> Vector3 {
+    match kind {
+        Rifles | Gunners => Vector3(0, 0, 0)
+        Car => Vector3(9, 1, 1)
+        Gun => Vector3(13, 1.6, 1.6)
+    }
+}
+
+-- The barrel of a car or a field gun, that turns to whom it fires at.
+pub client fn barrel(kind: Kind, side: Side, into: Folder) -> Part? {
+    if kind.on_wheels() { drawn("Barrel", barrel_of(kind), side_color(side).Lerp(Color3(0, 0, 0), 0.35), into) } else { nil }
+}
+
 pub client fn body_of(kind: Kind, side: Side, into: Folder) -> Part {
     let body = drawn("Unit", size_of(kind), side_color(side), into)
-    body.CastShadow = kind == .Car
+    body.CastShadow = kind.on_wheels()
     body
 }
 
@@ -53,6 +72,7 @@ pub fn item_color(item: Item) -> Color3 {
     match item {
         Ore => Color3.fromRGB(150, 96, 60)
         Plate => Color3.fromRGB(196, 204, 214)
+        Car => Color3.fromRGB(110, 118, 110)
         Shell => Color3.fromRGB(226, 178, 66)
     }
 }
@@ -63,8 +83,8 @@ pub fn machine_color(kind: Machine) -> Color3 {
         Smelter => Color3.fromRGB(150, 92, 66)
         Press => Color3.fromRGB(108, 122, 138)
         Store => Color3.fromRGB(134, 128, 104)
-        Splitter => Color3.fromRGB(100, 100, 108)
-        Gun => Color3.fromRGB(70, 78, 72)
+        Garage => Color3.fromRGB(96, 108, 92)
+        Siding => Color3.fromRGB(104, 84, 70)
     }
 }
 
@@ -74,7 +94,7 @@ pub fn machine_height(kind: Machine) -> number {
         Smelter => 9
         Press => 7
         Store => 6
-        Splitter => 3
-        Gun => 6.5              -- a car passes under its barrel
+        Garage => 9
+        Siding => 4
     }
 }

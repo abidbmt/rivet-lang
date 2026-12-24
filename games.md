@@ -225,6 +225,14 @@ Also of this kind, listed elsewhere: VR Hands, Heartopia.
 
 > A realistic racing game but using Speed Racer (the movie) cars just like the Asseto Corsa mod but preferably better obviously.
 
+After driving ours, the same day:
+
+> The car still seems to be guided through the track, i often dont even need to press and buttons and the game keeps me on the track unless its a corner. The game should feel more realistic and simulated and less fake.
+
+> I basically want it to feel like a racing simulator like iRacing, Assetto Corsa, Le Mans Ultimate, Forza Horizon, etc. but with speed racer cars just like the Speed Racer mod for Assetto Corsa that i had sent but improved.
+
+So the car is simulated down to its four tyres. A computer in it may turn its wheels and share out its power, never push it, and never know where the road goes. Every help is a setting with a name, off or on. The film's Thunderhead track is built for the owner alone, to compare with the mod, bend by bend.
+
 The mod is [Assetto T-180](https://github.com/ohyeah2389/Assetto-T-180). What makes its cars drive like the film's, read from its code:
 
 - **Every wheel turns all the way round.** The driver sets how far the car slides, and a computer turns the four wheels to hold that slide. So the car goes sideways at full speed and still goes where it is steered.

@@ -29,6 +29,16 @@ That is all of it: half past six in the evening, in fog, and four hours of the s
 
 `sky.go(hour: 23)` jumps to an hour, and `sky.go(pace: 24)` makes a day last an hour. A pace of 0 stands still, which is how a sky begins, at noon.
 
+With `over`, the hour glides there in so many seconds, as the weather does. Later light with each wave of enemies:
+
+```rivet
+fn wave_begins(wave: int) {
+    sky.go(hour: 16 + wave, over: 20)
+}
+```
+
+It only goes forwards: from 18 to 6 it is through the night. The pace counts again once it is there.
+
 | Field | What it is | Unless said |
 |---|---|---|
 | `rises`, `sets` | the hours of the sun | 6, 18 |

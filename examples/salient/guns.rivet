@@ -299,7 +299,7 @@ pub client fn pull_trigger() {
     let spec = me.role.gun().spec()
     let now = Moment.now()
 
-    if now < next_shot or not (Hands.fire.GetState() and spec.auto or pressed) {
+    if now < next_shot or not ((Hands.fire.GetState() and spec.auto) or pressed) {
         return
     }
 

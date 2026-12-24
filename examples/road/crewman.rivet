@@ -1,0 +1,264 @@
+use rivet.spring.{eased}
+use numbers.{METRE}
+use skeleton.{ANKLE_AT, ARM_AT, BELLY_AT, CHEST_AT, COLLAR_AT, EYE_AT, FOREARM, HEAD_AT, NECK_AT, SHIN, THIGH, THIGH_AT, UPPER_ARM, bent, limb, mirrored}
+
+-- How the road's men stand, sit and hang. A pose is worked out around the place he stands or sits on, in studs, with
+-- ahead at -Z: from where his hips, chest and head are, and what his hands and feet are at.
+
+pub enum Does {
+    -- On foot or in a truck's bed, his rifle across his chest.
+    Stands
+
+    -- In a hatch: his hands on its rim.
+    Looks_out
+
+    -- At a truck's wheel.
+    Drives
+
+    -- Hit: he hangs where he was, or lies on the ground.
+    Hangs
+    Lies
+}
+
+-- What the bones are set to, against the place he is at: his joints in the order of the skeleton, then his rifle and its
+-- magazine.
+pub type Joints = [CFrame]
+
+-- A driver's place, in studs from where he sits: the steering wheel, whose Z looks at him, and what else holds him.
+pub struct AtWheel {
+    middle: CFrame
+    round: number
+    hips: CFrame
+    feet: Vector3
+}
+
+-- What the limbs reach for.
+struct Goals {
+    hips: CFrame
+    chest: CFrame          -- only its turn: it hangs from the hips
+    head: CFrame           -- the same, on the chest
+    left: Vector3
+    right: Vector3
+    left_foot: Vector3
+    right_foot: Vector3
+    knees: Vector3 = Vector3(0, 0.3, -1)
+    elbows: Vector3 = Vector3(0, -1.2, 0.35)
+    gun: CFrame? = nil
+}
+
+let STANDS = 1.62        -- metres from his soles to his eyes
+let STRIDE = 1.45        -- metres that two steps take him
+
+-- Where his hands are on the rifle, and where it is on his chest when he carries it.
+let GRIP = Vector3(0.1, 0.23, 0.5)
+let FRONT = Vector3(-0.28, 0.3, -0.6)
+
+fn turned(up: number, left: number, roll: number = 0) -> CFrame {
+    CFrame.fromOrientation(math.rad(up), math.rad(left), math.rad(roll))
+}
+
+-- `high` is how far his eyes are over the place, in metres. `gone` is how far he has walked, `way` where to against his
+-- front, and `fast` how fast, in metres a second. `look` is how far his head is up and to the left, in radians. Who
+-- drives has his `wheel`, turned to the left by `turn`.
+pub fn pose(does: Does, high: number, gone: number = 0, fast: number = 0, way: Vector3 = Vector3(0, 0, -1), look: Vector2 = Vector2.zero, breath: number = 0, wheel: AtWheel? = nil, turn: number = 0) -> Joints {
+    let goals = match does {
+        Stands => stands(high, gone, fast, way, breath)
+        Looks_out => looks_out(high, breath)
+        Drives => if let wheel = wheel { drives(wheel, turn) } else { hangs(high) }
+        Hangs => hangs(high)
+        Lies => lies()
+    }
+
+    if does == .Stands or does == .Looks_out {
+        goals.head *= CFrame.fromOrientation(math.clamp(look.Y, -0.7, 0.7), math.clamp(look.X, -1.2, 1.2), 0)
+    }
+
+    let joints = solve(goals)
+
+    if does != .Lies {
+        return joints
+    }
+
+    let on_his_back = CFrame(0, 0.5, 0) * CFrame.Angles(math.rad(86), 0, 0) * CFrame(0, -3.2, 0)
+    joints.map(|joint| on_his_back * joint)
+}
+
+fn stands(high: number, gone: number, fast: number, way: Vector3, breath: number) -> Goals {
+    let moves = math.min(fast / 1.4, 1)
+    let phase = gone / STRIDE % 1
+    let low = (STANDS - high) * METRE
+    let bob = -0.05 - 0.07 * moves * (1 + math.cos(4 * math.pi * phase))
+    let swing = math.sin(2 * math.pi * phase) * moves
+
+    let foot = |side: number| {
+        let at = (phase + if side > 0 { 0.5 } else { 0 }) % 1
+        let half = STRIDE * METRE / 4 * moves
+
+        -- On the ground it goes back under him, and through the air it comes forward again.
+        let down = at < 0.55
+        let along = if down { math.lerp(half, -half, at / 0.55) } else { math.lerp(-half, half, eased((at - 0.55) / 0.45)) }
+        let up = if down { 0 } else { 0.45 * moves * math.sin(math.pi * (at - 0.55) / 0.45) }
+        Vector3(0.38 * side, up, if side > 0 { 0.12 } else { -0.12 }) + way * along
+    }
+
+    let chest = turned(-6 - 5 * moves + 0.6 * breath, -14 + 5 * swing)
+
+    -- Across the chest, its muzzle down to the left.
+    let gun = CFrame(0.05, -low + 4.05 + bob + 0.02 * breath, -0.95) * turned(-32, 48 + 3 * swing, 8)
+
+    Goals(
+        hips: CFrame(0, 3.12 - low + bob, 0.05) * turned(-3, -5 * swing),
+        chest: chest,
+        head: turned(0, 0),
+        left: gun * FRONT,
+        right: gun * GRIP,
+        left_foot: foot(-1),
+        right_foot: foot(1),
+        gun: gun,
+    )
+}
+
+fn looks_out(high: number, breath: number) -> Goals {
+    let up = (high - STANDS) * METRE
+    let rim = high * METRE - 1.42
+
+    Goals(
+        hips: CFrame(0, 3.12 + up, 0.12) * turned(-2, 0),
+        chest: turned(-9 + 0.8 * breath, 0),
+        head: turned(0, 0),
+        left: Vector3(-0.85, rim, -0.85),
+        right: Vector3(0.85, rim, -0.85),
+        left_foot: Vector3(-0.38, up, 0),
+        right_foot: Vector3(0.38, up, 0),
+        elbows: Vector3(0, 0.25, 0.9),
+    )
+}
+
+-- Hands on the wheel, a little above its middle. They go round with it as far as arms do, and slide on from there.
+fn drives(wheel: AtWheel, turn: number) -> Goals {
+    let round = math.clamp(turn, -0.9, 0.9)
+
+    let hand = |side: number| {
+        let angle = 0.2 + side * round
+        wheel.middle * Vector3(math.cos(angle) * wheel.round * side, math.sin(angle) * wheel.round, 0.28)
+    }
+
+    Goals(
+        hips: wheel.hips * turned(8, 0),
+        chest: turned(3, 0),
+        head: turned(-2, 0),
+        left: hand(-1),
+        right: hand(1),
+        left_foot: wheel.feet + Vector3(-0.45, 0, 0.1),
+        right_foot: wheel.feet + Vector3(0.45, 0, -0.1),
+        knees: Vector3(0, 1, -0.4),
+        elbows: Vector3(0, -1, 0.1),
+    )
+}
+
+-- Fallen in on himself: what holds him is what he stood or sat in.
+fn hangs(high: number) -> Goals {
+    let hips = math.max(high * METRE - 3.3, 0.3)
+
+    Goals(
+        hips: CFrame(0, hips, 0.35) * turned(-18, 8),
+        chest: turned(-62, 14, 10),
+        head: turned(-96, 30, 16),
+        left: Vector3(-0.75, hips - 0.35, -1.5),
+        right: Vector3(0.95, hips - 0.15, -1.2),
+        left_foot: Vector3(-0.5, math.max(hips - 2.6, 0), -1.3),
+        right_foot: Vector3(0.7, math.max(hips - 2.6, 0), -0.9),
+        knees: Vector3(0, 1, -0.6),
+        elbows: Vector3(0, -0.6, -0.2),
+    )
+}
+
+-- Worked out standing, and laid on his back afterwards.
+fn lies() -> Goals {
+    Goals(
+        hips: CFrame(0, 3.1, 0.05) * turned(0, 10),
+        chest: turned(4, -6, 4),
+        head: turned(8, -50, 8),
+        left: Vector3(-1.75, 3.7, 0.25),
+        right: Vector3(1.35, 2.9, 0.1),
+        left_foot: Vector3(-0.75, 0.25, -0.5),
+        right_foot: Vector3(0.6, 0, 0.1),
+        knees: Vector3(-1, 0, -0.6),
+        elbows: Vector3(0, -0.4, 0.2),
+        gun: CFrame(2, 3.3, 0.3) * turned(82, 0, 90),
+    )
+}
+
+fn solve(goals: Goals) -> Joints {
+    let hips = goals.hips
+    let chest_turn = goals.chest
+    let belly = hips.Rotation.Lerp(chest_turn, 0.5) + hips * BELLY_AT
+    let chest = chest_turn + belly * CHEST_AT
+    let neck = chest_turn.Lerp(goals.head, 0.5) + chest * NECK_AT
+    let head = goals.head + neck * HEAD_AT
+    let joints = [hips, belly, chest, neck, head]
+    arm(joints, chest, goals.left, goals.elbows, -1)
+    arm(joints, chest, goals.right, goals.elbows, 1)
+    leg(joints, hips, goals.left_foot, goals.knees, -1)
+    leg(joints, hips, goals.right_foot, goals.knees, 1)
+
+    -- One who has no hand free has it on his back, or beside him.
+    let gun = goals.gun ?? (chest * CFrame(0.15, -0.1, 0.62) * turned(82, 0, 90))
+    joints.push(gun)
+    joints.push(gun)
+    joints
+}
+
+fn arm(joints: Joints, chest: CFrame, hand: Vector3, pole: Vector3, side: number) {
+    let collar = chest * mirrored(COLLAR_AT, side)
+    let rest = chest * mirrored(COLLAR_AT + ARM_AT, side)
+    let reach = hand - rest
+    let far = math.max(reach.Magnitude - (UPPER_ARM + FOREARM) * 0.86, 0)
+    let shoulder = rest + reach.Unit * math.min(far, 0.35)
+    let (elbow, wrist) = bent(shoulder, hand, UPPER_ARM, FOREARM, chest.VectorToWorldSpace(pole + Vector3(0.5 * side, 0, 0)))
+    let hinge = (shoulder - wrist).Cross(elbow - (shoulder + wrist) / 2)
+    joints.push(limb(collar, chest.UpVector, shoulder * side - collar * side))
+    joints.push(limb(shoulder, shoulder - elbow, hinge))
+    let fore = limb(elbow, elbow - wrist, hinge)
+    joints.push(fore)
+
+    -- The hand goes on from the forearm, as it hangs.
+    joints.push(fore.Rotation * CFrame.Angles(0, -1.82 * side, 0) + wrist)
+}
+
+fn leg(joints: Joints, hips: CFrame, sole: Vector3, pole: Vector3, side: number) {
+    let hip = hips * mirrored(THIGH_AT, side)
+    let foot = CFrame(sole) * CFrame.Angles(0, -0.14 * side, 0)
+    let ankle = foot * mirrored(ANKLE_AT, side)
+    let (knee, end) = bent(hip, ankle, THIGH, SHIN, pole + Vector3(0.18 * side, 0, 0))
+    let hinge = (knee - (hip + end) / 2).Cross(hip - end)
+    joints.push(limb(hip, hip - knee, hinge))
+    joints.push(limb(knee, knee - end, hinge))
+    joints.push(foot.Rotation + end)
+    joints.push(foot + (end - ankle))
+}
+
+test("no limb is torn off, whatever he does") {
+    for (does, high) in [(Does.Stands, 1.62), (.Stands, 1.3), (.Looks_out, 1.35), (.Hangs, 1.62), (.Hangs, 1.35), (.Hangs, 0.8), (.Lies, 1.62)] {
+        for gone in [0, 0.2, 0.5, 0.9, 1.3] {
+            let joints = pose(does, high, gone: gone, fast: 2.8)
+            expect(joints.len() == 23)
+
+            for joint in joints {
+                expect(joint.Position.Magnitude < 9 and joint.X == joint.X)
+            }
+
+            -- Upper arms, forearms, thighs and shins are as long as they are.
+            for (upper, lower, long) in [(7, 8, UPPER_ARM), (8, 9, FOREARM), (11, 12, UPPER_ARM), (12, 13, FOREARM), (14, 15, THIGH), (15, 16, SHIN), (18, 19, THIGH), (19, 20, SHIN)] {
+                expect(math.abs((joints[upper].Position - joints[lower].Position).Magnitude - long) < 0.01)
+            }
+        }
+
+        -- His eyes are where the game has them, but for one who fell.
+        if does == .Stands or does == .Looks_out {
+            let eye = pose(does, high)[5] * EYE_AT
+            print("{does}: the eyes at {eye / METRE}, wanted {high}")
+            expect(math.abs(eye.Y / METRE - high) < 0.08)
+        }
+    }
+}

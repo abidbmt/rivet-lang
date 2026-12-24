@@ -527,6 +527,28 @@ let token = Token.gold()
 print(token.worth(2))
 ```
 
+`@private` before a field keeps it to the file the struct is in: no other file reads it, sets it or gives it where one is made. What others may know or do is a method. A library's is open to all of that library's files, a package's or `rivet`'s own. It is saved, sent and copied as any other.
+
+```rivet
+struct Fuel {
+    @private
+    litres: number = 0
+
+    fn fill(self, litres: number) {
+        self.litres = math.min(self.litres + litres, 50)
+    }
+
+    fn burn(self, litres: number) -> bool {
+        self.litres = math.max(self.litres - litres, 0)
+        self.litres > 0
+    }
+}
+
+let tank = Fuel()
+tank.fill(80)
+print(tank.burn(12))
+```
+
 A struct or enum names what an operator does to it with a method named by the operator: `fn +(self, other: Money) -> Money` makes `a + b`, and `a += b` with it. `+ - * / // % ^` take `self` and the value on their right, of any type; `fn -(self)` makes `-a`. The struct comes first: `wage * 2`, never `2 * wage`. `==` is a value struct's own, and `<` and the rest of the comparisons are planned.
 
 ```rivet
@@ -1338,7 +1360,7 @@ fn took(started: Moment) -> string {
 
 ### Server and client
 
-The top level runs on the server. `client { }` runs on each player's client, and `client let`, `client var` and `client fn` live there; `server fn` stays on the server. A `let` of a plain value, such as a number, a string or an enum, is on both sides, and so is a `let` of a list or struct written out of plain values, such as a game's moves, or out of functions too, each side its own copy, while no code changes it: one that code pushes to or sets a field of is the server's, and so is one that a function or method changes in the server's code alone, `field.box(6)`; one that the client's changes that way alone is the client's. What both sides' code changes the same way, such as a shell that works out how far it falls when it is first asked, each keeps for itself. Any other name is the server's. A function with neither mark runs on the side that calls it. Using a name on the wrong side is an error.
+The top level runs on the server. `client { }` runs on each player's client, and `client let`, `client var` and `client fn` live there; `server fn` stays on the server. A `let` of a plain value, such as a number, a string or an enum, is on both sides, and so is a `let` of a list, map, set or struct written out of plain values, such as a game's moves, or out of functions too, or made by a function, `let field = farm()`, each side its own copy, while no code changes it: one that code pushes to or sets a field of is the server's, and so is one that a function or method changes in the server's code alone, `field.box(6)`; one that the client's changes that way alone is the client's. What both sides' code changes the same way, such as a shell that works out how far it falls when it is first asked, each keeps for itself. What a function makes is on both sides only where each would make the same: one that reads a clock, an Instance or a `var`, rolls a number without a seed, or changes what was there before, is the server's. Any other name is the server's. A function with neither mark runs on the side that calls it. Using a name on the wrong side is an error.
 
 A game can run under Roblox's Server Authority: the server runs every character, and a client only predicts its own, so a client that moves faster or further than the server lets it is put back, with no game code. It changes how a game must be written (streaming, prediction and rollback, deferred signals), so a game asks for it in its `rivet.toml`, beside its packages:
 
@@ -2621,7 +2643,7 @@ What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.
 | `rivet.goals.{Ask, goals, teach}` | What a game asks in the first minutes, one goal for each case of its own `enum`. `let lessons = goals(Lesson.cases, \|lesson\| "{lesson}")` keeps who has done what, saved with the player; `lessons.finish(player, .Chest)` ends one on the server, and `lessons.knows(player, .Chest)` asks. In `client`, `teach(Lesson.cases, ask)` takes a function from each to its `Ask(text: Taught.Shield, key: Keys.guard, needed: strikes_near)`: the key and the words show when it is first needed and go when it was used, or when `done:` is true. `after:` puts one behind another, `wait:` is how long it is needed before it is said, 3 seconds, and with `stays: true` it stays until it is done. How many come to each and how many do it is counted in Roblox's analytics |
 | `rivet.camera.{View, Views, Above, ground_at, level, heading, in_the_way}` | One camera that several rules can ask. A rule is a function that gives the `View` it wants now or `nil`: `View(from: head, way: gaze.frame(), aside: 2.5, back: 11)`, or an eye without `aside` and `back`. `Views(rules: [("dead", dead), ("foot", foot)])` ranks them, and with `views.draw(dt)` once a frame the first that wants the picture has it. From one to the next it glides, in about `comes` seconds; the hand's turn is seen in the same frame; and it is never in a wall. Parts with the tag `clears: "Pillar"` turn see-through while they stand before the player. `rides` is what turns the player without their hand, a car, and `lags` lets the picture come after it. `views.at` is the eye to aim along, and `views.explain()` shows in Studio which rule has the picture. `Above` is the view from above, `ground_at(point)` the ground under a point of the screen |
 | `rivet.effect.{Effect, Burst, Flare, Scar, Matters, show, sparks, smoke, fire, flinch, shaken, Moments, budget}` | What a hit is, said once: `Effect(matters: .Much, bursts: [sparks(40)], flare: Flare(), scar: Scar(picture: id), sound: play_it, shake: 0.8)`. `show(PARRIED, at, way, who: id, shake: 1.6)` lets all of it happen in one frame, and gives a `Happening`, which `take_back()` ends at once. `flinch(id)` is 1 in the frame of a hit on `id` and fades; `camera.CFrame = eye * shaken()` shakes the picture alone, and not for a player who asked Roblox for less motion. `budget` is the most particles, lights and marks at once: `.Little` goes first and a `.Warning` never. With `no_smaller: 100` an effect looks no smaller from farther than 100 studs. `Moments[E]` keeps what was shown for each of `rivet.act`'s events, for `screen.undone` to take back |
-| `rivet.text.{grouped, short, count, ordinal, listed, plural, language_of, language_here}` | `grouped(n)` is `"12,345"`, and `grouped(n, places: 2)` `"1,234.50"`; `short(n)` is three digits and a suffix, `"999"`, `"1.23K"`, `"45.6M"`, `"789B"`, then `T`, `Qd`, `Qn`, `Sx`, `Sp`, `Oc`, `No`, `Dc`, rounded down so it never shows more than there is; `count(n, "egg")` is `"1 egg"`, `"0 eggs"` or `"1,200 eggs"`, and `count(n, "goose", "geese")` names a plural that isn't `s` added; `ordinal(n)` is `"1st"`, `"12th"`, `"22nd"`; `listed(names)` is `"Ana"`, `"Ana and Bo"` or `"Ana, Bo and Cy"`; each takes `language: .Spanish` and writes as it does, `"1.234,50"`, `"2.º"`, `"Ana, Bo y Cy"`; `plural(n, .Polish)` is the form `n` takes, `.Few` for 3; `language_of(player)` is the language their Roblox is set to, `.English` for one Rivet has no rules for, and `language_here()` a client's own player's |
+| `rivet.text.{grouped, short, count, ordinal, listed, plural, language_of, language_here}` | `grouped(n)` is `"12,345"`, and `grouped(n, places: 2)` `"1,234.50"`; `short(n)` is three digits and a suffix, `"999"`, `"1.23K"`, `"45.6M"`, `"789B"`, then `T`, `Qd`, `Qn`, `Sx`, `Sp`, `Oc`, `No`, `Dc`, rounded down so it never shows more than there is, and `short(n, places: 1)` `"1.2K"`; `count(n, "egg")` is `"1 egg"`, `"0 eggs"` or `"1,200 eggs"`, and `count(n, "goose", "geese")` names a plural that isn't `s` added; `ordinal(n)` is `"1st"`, `"12th"`, `"22nd"`; `listed(names)` is `"Ana"`, `"Ana and Bo"` or `"Ana, Bo and Cy"`; each takes `language: .Spanish` and writes as it does, `"1.234,50"`, `"2.º"`, `"Ana, Bo y Cy"`; `plural(n, .Polish)` is the form `n` takes, `.Few` for 3; `language_of(player)` is the language their Roblox is set to, `.English` for one Rivet has no rules for, and `language_here()` a client's own player's |
 | `rivet.language.{Language, Plural, language_of_locale, plural_of}` | `Language`, Roblox's 46 languages, `.English` to `.Vietnamese`; `Plural`, CLDR's forms, `.Zero`, `.One`, `.Two`, `.Few`, `.Many`, `.Other`; `language_of_locale("es-mx")` is `.Spanish`, or `nil`; the rules are CLDR 48's, written by `tools/cldr.py` |
 | `rivet.time.{clock, clock_to, clock_since}` | `clock(seconds)` is `"2:05"`, or `"1:02:05"` past an hour, and `clock(seconds, places: 1)` is `"2:05.3"`; `clock_to(ends)` counts down to a `Moment`, rounding up, so it shows `"0:00"` only once `ends` is here; `clock_since(start)` counts up from one |
 
@@ -2662,6 +2684,25 @@ struct Racing[T] {
 ```
 
 A function given to such a field, and each function it calls by name, changes only what it is given. It is an error to change anything else there, to read a clock, `math.random()` or an Instance, to make, change or send something, and to start `after`, `on` or `spawn`. Under an `if` on the `@once` bool, all of that is fine. It may read a `let`, a `Random` made from a seed it is given, what a ray meets, a player's `UserId` and `Name`, `Players.LocalPlayer` and `workspace.Gravity`.
+
+The bool is true on the server alone, so what stands under `if lap.server` is in no client's code, and may name what only the server has: its lists, a `server fn`, a remote to every client. So is what comes after `if not lap.server { return }`, and what stands behind `lap.server and`. A client makes the bool `false`, and it is an error to give it anything else there. Naming the server's things outside such an `if` is an error at the line that needs one.
+
+```rivet
+struct Car {
+    at: number = 0
+    speed: number = 0
+}
+
+let marks: [number] = []
+
+fn drive(car: Car, lap: Lap) {
+    car.at += car.speed / 60
+
+    if lap.server {
+        marks.push(car.at)
+    }
+}
+```
 
 A `for` over a map or a set comes in no set order, so there it may do what is the same in any order: change each item by itself, add up, keep the most or the least, fill a list that is sorted after. It is an error when the order matters: the last one stays, the first one is taken, or what one item left is read for the next.
 
@@ -2762,7 +2803,7 @@ fn name_of(id: User) -> Result[string, string] {
 }
 ```
 
-`catch` before a Roblox call gives its error where the call is made, as a `Result[T, string]`, where `try` would pass it up. A call that gives several values gives them as a tuple. `warn` prints a warning.
+`catch` before a Roblox call gives its error where the call is made, as a `Result[T, string]`, where `try` would pass it up. Both take in the Roblox calls that give it its object and its values: `catch await DataStoreService.GetDataStore("coins")!.GetAsync(key)` catches a stop in `GetDataStore` too. A call that gives several values gives them as a tuple. `warn` prints a warning.
 
 ```rivet
 fn save_coins(store: DataStore, key: string, coins: int) {

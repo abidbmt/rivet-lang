@@ -3,6 +3,163 @@ where a shell went in
     UIScale
     Frame  "Hit"  at {1, -16}, {0, 60}  size {0.34, 0}, {0.36, 0}
       TextLabel  text "Through the side of the hull, 60 mm at 34 degrees. The driver is out, and the gun can't fire."  at {0, 0}, {1, 0}  size {1, 0}, {0, 0}
+the driver's dials, and an engine that boils
+  ScreenGui  "Dashboard"
+    UIScale
+    Frame  at {0.5, 0}, {1, -100}  size {0, 0}, {0, 0}
+      UIListLayout
+      Frame  "km/h"  size {0, 128}, {0, 128}
+        UICorner
+        UIStroke
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        TextLabel  text "12"  at {0.5, 0}, {0.68, 0}  size {0.6, 0}, {0.2, 0}
+        TextLabel  text "km/h"  at {0.5, 0}, {0.86, 0}  size {0.56, 0}, {0.17, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.57, 0}  size {0.03, 0}, {0.46, 0}
+        Frame  at {0.5, 0}, {0.5, 0}  size {0.11, 0}, {0.11, 0}
+          UICorner
+      Frame  "turns"  size {0, 128}, {0, 128}
+        UICorner
+        UIStroke
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        TextLabel  text "1"  at {0.5, 0}, {0.68, 0}  size {0.6, 0}, {0.2, 0}
+        TextLabel  text "turns"  at {0.5, 0}, {0.86, 0}  size {0.56, 0}, {0.17, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.57, 0}  size {0.03, 0}, {0.46, 0}
+        Frame  at {0.5, 0}, {0.5, 0}  size {0.11, 0}, {0.11, 0}
+          UICorner
+      Frame  "water"  size {0, 112}, {0, 112}
+        UICorner
+        UIStroke
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        TextLabel  text ""  at {0.5, 0}, {0.68, 0}  size {0.6, 0}, {0.2, 0}
+        TextLabel  text "water"  at {0.5, 0}, {0.86, 0}  size {0.56, 0}, {0.17, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.57, 0}  size {0.03, 0}, {0.46, 0}
+        Frame  at {0.5, 0}, {0.5, 0}  size {0.11, 0}, {0.11, 0}
+          UICorner
+      Frame  "oil"  size {0, 112}, {0, 112}
+        UICorner
+        UIStroke
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        TextLabel  text ""  at {0.5, 0}, {0.68, 0}  size {0.6, 0}, {0.2, 0}
+        TextLabel  text "oil"  at {0.5, 0}, {0.86, 0}  size {0.56, 0}, {0.17, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.57, 0}  size {0.03, 0}, {0.46, 0}
+        Frame  at {0.5, 0}, {0.5, 0}  size {0.11, 0}, {0.11, 0}
+          UICorner
+      Frame  "fuel"  size {0, 112}, {0, 112}
+        UICorner
+        UIStroke
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.016, 0}, {0.07, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.05, 0}  size {0.028, 0}, {0.12, 0}
+        TextLabel  text ""  at {0.5, 0}, {0.68, 0}  size {0.6, 0}, {0.2, 0}
+        TextLabel  text "fuel"  at {0.5, 0}, {0.86, 0}  size {0.56, 0}, {0.17, 0}
+        Frame  size {1, 0}, {1, 0}
+          Frame  at {0.5, 0}, {0.57, 0}  size {0.03, 0}, {0.46, 0}
+        Frame  at {0.5, 0}, {0.5, 0}  size {0.11, 0}, {0.11, 0}
+          UICorner
+      Frame  "Lamp"  size {0, 26}, {0, 26}
+        UICorner
+        UIStroke
+        Frame  at {0.5, 0}, {0.5, 0}  size {1.8, 0}, {1.8, 0}
+          UICorner
 a gunner's sight
   ScreenGui  "Told"
     UIScale
@@ -11,6 +168,10 @@ a gunner's sight
       UICorner
       UIStroke
     Frame  size {1, 0}, {1, 0}
+    Frame  at {0.5, 0}, {0, 20}  size {1, -300}, {0, 0}
+      UIListLayout
+      TextLabel  text "Take the ford: 1 left"  size {1, 0}, {0, 0}
+      TextLabel  text "We have the bend. Now the ford."  size {1, 0}, {0, 0}
     Frame  at {0.5, 0}, {1, -16}  size {1, -300}, {0, 0}
       UIListLayout
       TextLabel  text "The driver is out.     1: take the wheel"  size {1, 0}, {0, 0}
@@ -25,6 +186,7 @@ a gunner's sight
     TextLabel  text "800"  at {0.5, -84}, {0.57, 0}  size {0, 0}, {0, 0}
     Frame  at {0.5, 0}, {0.61, 0}  size {0, 60}, {0, 1}
     TextLabel  text "1000"  at {0.5, 84}, {0.61, 0}  size {0, 0}, {0, 0}
+    TextLabel  text ""  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}  hidden
     TextLabel  text "1200 m ►"  at {0.9, 0}, {0.5, 0}  size {0, 0}, {0, 0}
     Frame  at {0.5, 0}, {0.5, 0}  size {0, 18}, {0, 18}  hidden
       UICorner

@@ -49,19 +49,7 @@ pub fn check(p: &Program, parts: &[Part]) -> (Vec<Diagnostic>, HashSet<LocalId>)
         let mut roots = Vec::new();
         known.functions(p, value, &mut HashSet::new(), &mut roots);
         for root in roots {
-            let mut w = Walk {
-                p,
-                parts,
-                known: &known,
-                field: &field,
-                root,
-                seen: HashSet::new(),
-                calls: Vec::new(),
-                line: Span::default(),
-                fuel: Cell::new(0),
-                found: Vec::new(),
-                names: HashSet::new(),
-            };
+            let mut w = Walk::new(p, parts, &known, &field, root);
             let frame = Frame::new(p, root, None, None);
             w.body(root, &frame);
             names.extend(w.names);
@@ -74,6 +62,46 @@ pub fn check(p: &Program, parts: &[Part]) -> (Vec<Diagnostic>, HashSet<LocalId>)
         }
     }
     (out, names)
+}
+
+/// Asks of a value whether it comes out the same when it is worked out again
+/// in another place, and working it out changes nothing but what it makes:
+/// so each side can make its own (`crate::check::both`).
+pub struct SameAgain<'a> {
+    p: &'a Program,
+    parts: &'a [Part],
+    known: Known,
+}
+
+impl<'a> SameAgain<'a> {
+    pub fn new(p: &'a Program, parts: &'a [Part]) -> Self {
+        let known = Known::new(p);
+        SameAgain { p, parts, known }
+    }
+
+    /// `Err` where it doesn't, with what it does, where that is short to say.
+    pub fn ask(&self, value: TExprId) -> Result<(), Option<String>> {
+        let mut w = Walk::new(self.p, self.parts, &self.known, "", Code::Value(value));
+        let frame = Rc::new(Frame {
+            names: HashMap::new(),
+            given: None,
+            around: None,
+            depth: 0,
+        });
+        w.expr(value, &frame);
+        let changed = || {
+            let l = w.names.iter().min()?;
+            Some(format!("changes `{}`", self.p.locals[*l as usize].name))
+        };
+        match w.told {
+            None => Ok(()),
+            Some(Kind::Clock) => Err(Some("reads a clock".to_string())),
+            Some(Kind::Chance) => Err(Some("rolls a number".to_string())),
+            Some(Kind::Order) => Err(Some("goes by a map's order".to_string())),
+            Some(Kind::Change) => Err(changed()),
+            Some(_) => Err(None),
+        }
+    }
 }
 
 /// Each value given to a marked field, with the field's name: where the
@@ -507,11 +535,37 @@ struct Walk<'a> {
     /// How much `from` has looked at for one question.
     fuel: Cell<u32>,
     found: Vec<((Span, Kind), Diagnostic)>,
+    /// The first mistake there was, also one with no call of the game's to
+    /// tell it at.
+    told: Option<Kind>,
     /// The names from outside it changes.
     names: HashSet<LocalId>,
 }
 
-impl Walk<'_> {
+impl<'a> Walk<'a> {
+    fn new(
+        p: &'a Program,
+        parts: &'a [Part],
+        known: &'a Known,
+        field: &'a str,
+        root: Code,
+    ) -> Walk<'a> {
+        Walk {
+            p,
+            parts,
+            known,
+            field,
+            root,
+            seen: HashSet::new(),
+            calls: Vec::new(),
+            line: Span::default(),
+            fuel: Cell::new(0),
+            found: Vec::new(),
+            told: None,
+            names: HashSet::new(),
+        }
+    }
+
     fn body(&mut self, code: Code, frame: &Rc<Frame>) {
         self.block(code.body(self.p), frame);
     }
@@ -704,7 +758,7 @@ impl Walk<'_> {
                     els: None,
                 } = &self.p.expr(*expr).kind
                 && self.once(*cond, frame).1
-                && self.leaves(then)
+                && crate::on_client::leaves(self.p, then)
             {
                 self.line = line;
                 return;
@@ -715,21 +769,6 @@ impl Walk<'_> {
             self.expr(t, frame);
         }
         self.line = line;
-    }
-
-    fn leaves(&self, b: &Block) -> bool {
-        let last = match (b.tail, b.stmts.last()) {
-            (Some(t), _) => t,
-            (None, Some(TStmt::Expr { expr, .. })) => *expr,
-            _ => return false,
-        };
-        matches!(
-            self.p.expr(last).kind,
-            TExprKind::Return(_)
-                | TExprKind::Break(_)
-                | TExprKind::Continue
-                | TExprKind::Builtin(Builtin::Error, _)
-        )
     }
 
     fn stmt(&mut self, s: &TStmt, frame: &Rc<Frame>) {
@@ -846,6 +885,10 @@ impl Walk<'_> {
                 for arm in arms {
                     if let Some(g) = arm.guard {
                         self.expr(g, frame);
+                        // `Fired if at.server => ...`
+                        if self.once(g, frame).0 {
+                            continue;
+                        }
                     }
                     self.block(&arm.body, frame);
                 }
@@ -1227,7 +1270,10 @@ impl Walk<'_> {
             Outside::Struct(s) => &self.p.structs[s as usize].name,
         };
         let what = format!("`{name}` doesn't go back with it");
-        let help = self.keep_it(frame);
+        let mut help = self.keep_it(frame);
+        if let Some(once) = self.once_field(frame) {
+            help += &format!("; what only the server does goes under {once}");
+        }
         self.tell(span, Kind::Change, &what, help);
     }
 
@@ -1299,6 +1345,7 @@ impl Walk<'_> {
     /// The mistake, at the game's own line: in the framework or a package, at
     /// the call that led there.
     fn tell(&mut self, span: Span, kind: Kind, what: &str, help: String) {
+        self.told.get_or_insert(kind);
         let (at, line) = if self.own(&span) {
             (span, self.line)
         } else {

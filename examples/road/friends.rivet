@@ -1,4 +1,5 @@
 use arena.{me, screen}
+use front.{peace}
 use pointing.{point_at}
 use view.{played}
 use seats.{crew_of, in_or_out, man_led_by, numbered, take_seat}
@@ -30,7 +31,10 @@ fn who(number: int) -> string {
 }
 
 test("programs take the seats that are left, and make room for players") {
+    peace = true
     let ana = await join("Ana")
+    take_seat(ana, 1)
+    await task.wait(0.4)
     await task.wait(3.5)
     let number = man_led_by(ana)!.seat!.car
     expect(who(number) == "Ana program program")
@@ -73,7 +77,10 @@ test("programs take the seats that are left, and make room for players") {
 }
 
 test("the car stops for the driver who gets out at speed, and waits until the crew drives on") {
+    peace = true
     let ana = await join("Ana")
+    take_seat(ana, 1)
+    await task.wait(0.4)
     let ben = await join("Ben")
     await task.wait(1)
     let number = man_led_by(ana)!.seat!.car

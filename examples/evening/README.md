@@ -1,13 +1,21 @@
 # The first evening
 
-The smallest version of the big game (step 5 of the plan), in grey boxes: 38 people of one community, one side of them, in a valley of 1,500 by 600 metres. One officer, four squads of nine, each with a leader and a medic. Programs fill every seat a player doesn't take.
+**Twenty minutes of one squad**, in grey boxes: eight people of one community ride out, take a farm and hold it. Programs fill every seat a player doesn't take. This is what one plays now ([twenty.rivet](twenty.rivet)).
 
-It is built in parts, and each is played before the next:
+| Minute | What a rifleman lives |
+|---|---|
+| 0 | He stands behind the truck. The leader calls him by name: "We take the farm, six hundred metres down the road. Get on!" It leaves as soon as every player sits |
+| 1 | They ride. The leader says what is there, and what each will do |
+| 2 | Off, behind the last hedge, 180 metres before the farm. Eight of theirs hold it |
+| then | Once it is theirs: wounded, magazines from the truck, sandbags |
+| after that | They come back for it from the east, eight of them, and once more, eleven. It can be lost |
 
-1. **The order.** Here now.
-2. **A man down.** Here now: wounded, carried, treated, or dead for good.
-3. **Forty against a hundred.** Here now: programs on the other side that hold, fall back and come again.
-4. **A whole evening.** Here now: ninety minutes, played by programs a hundred times.
+- **Three things stand on the screen:** what to do now, a sign over the place it means, and the name of the leader and of whichever mate one looks at.
+- **Whoever dies** goes on eight seconds later as one of the programs of the squad, where that one stands. If none is left, they come from the camp by truck, as the programs' recruits do.
+- **No key without an answer:** a row of sandbags that can't lie here says why, and one that is being filled counts its seconds.
+- When it is over, everybody reads how it ended for forty seconds, and it begins again.
+
+**The long evening** came before it and rests until these twenty minutes are good: 38 people, one side of them, in a valley of 1,500 by 600 metres, for ninety minutes. One officer, four squads of nine, each with a leader and a medic. Its tests begin with `ninety()`, and all that follows here is about it.
 
 ## The order
 
@@ -42,7 +50,7 @@ Whoever is within 60 metres hears a player's own voice from that character's mou
 
 Two and a half men of theirs for each seat of ours hold the five places. They give one up when four in ten are left of them, or when they are three to one, and six to ten minutes later fourteen come for it again. A truck brings them nine more every nine minutes, until all have come.
 
-- **Far away they are numbers.** A group is a count that moves on the map, and becomes men 495 metres from the nearest of ours. The haze ends sight at 450.
+- **Far away they are numbers.** A group is a count that moves on the map, and becomes men 495 metres from the nearest of ours. Nobody is told of who stands past 450.
 - **Both sides fight alike.** Once a second each looks for whom he can see, a squad tells its men where, and everybody goes behind the nearest thing that stops a bullet and still lets him fire. One half goes 32 metres on while the other half fires.
 - **Fire keeps heads down.** Whoever hears bullets pass stays down as long as they do. So numbers count for more than aim: programs miss 99 of 100 shots at 100 metres.
 - **The officer's program** sends three squads for the next place once it has held the last for four minutes and they are full, and leaves one to hold.
@@ -61,7 +69,7 @@ An evening can also be played in fast time ([fast.rivet](fast.rivet)): the same 
 
 The clock on the wall says 19:00 when it begins and 20:30 when it ends. The sun is down by twenty to eight, and at the end it is night: one sees 450 metres at first and some 80 at last, players and programs alike. An enemy the dark hides isn't told to a player's machine, but his shot is heard and its flash seen. It ends sooner when all five places are ours, or when the camp is lost. Everybody hears of the last five minutes, and then sees how it went, how many died, and each person they were.
 
-- **A leader calls out** what he does and what he sees, and only his own squad hears it, within 60 metres.
+- **A leader calls out** what he does and what he sees, and only his own squad hears it, within 60 metres. One of Roblox's voices says it from his mouth, and every other sound gives way until it is said.
 - **Pouches fill** at the camp, behind the truck and at every place that is held, a magazine every three seconds, while there is nobody to shoot at.
 - **The first words** say who one is and what comes next, with the seconds until the squad leaves. They stay until the picture is smooth, the squad has left and the player has walked.
 - **In the camp** a shot at one of ours does no harm, and whoever fired it is told so. Out in the valley it does.
@@ -95,6 +103,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [officer.rivet](officer.rivet), [squads.rivet](squads.rivet) | What programs do as the officer, as a leader, and behind one |
 | [evening.rivet](evening.rivet) | The evening as it is played, and what a player may ask of it |
 | [care.rivet](care.rivet) | What becomes of somebody who is hit, and what others may do for them |
+| [twenty.rivet](twenty.rivet), [goal_seen.rivet](goal_seen.rivet), [ridden.rivet](ridden.rivet) | The twenty minutes of one squad, what the screen shows of them, and their tests |
 | [first.rivet](first.rivet), [begun.rivet](begun.rivet) | The first words of a life, and the tests of the first minute |
 | [leader_seen.rivet](leader_seen.rivet) | The name over the head of whoever leads the player |
 | [known.rivet](known.rivet) | Which enemies a player's machine is told of: none behind a house |
@@ -122,4 +131,4 @@ A soldier who walks, holds a rifle and fires is the library's, the same as the f
 
 ## Whose work is in it
 
-The carbine, the hands, their clips and the sounds are the farm's: see [its list](../farm/README.md#whose-work-is-in-it). The truck's engine is the [road's](../road/README.md), worked out by a program.
+The carbine, the hands and their clips are the farm's: see [its list](../farm/README.md#whose-work-is-in-it). The sounds are the farm's recordings, set louder from far off, since the evening fights at 200 metres ([sounds.rivet](sounds.rivet)); their makers are in [credits.toml](credits.toml). The truck's engine is the [road's](../road/README.md), worked out by a program.

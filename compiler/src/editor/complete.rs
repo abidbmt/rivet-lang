@@ -191,6 +191,7 @@ const AT: &[(&str, &str)] = &[
         "product",
         "@product(\"250 coins\", robux: 25): a developer product",
     ),
+    ("private", "@private: a field only this file reads and sets"),
     ("native", "@native: compiled to machine code"),
     (
         "keys",
@@ -540,7 +541,10 @@ impl Completer<'_> {
         match self.spot {
             Spot::Dot | Spot::Case => {
                 match recv {
-                    Some(r) => self.members(a, r),
+                    Some(r) => {
+                        self.members(a, r);
+                        self.open(a, r, at);
+                    }
                     // `@keys(.W)`
                     None if self.callee() == Some("keys") => {
                         if let Some(&e) = api().enum_index.get("KeyCode") {
@@ -712,6 +716,14 @@ impl Completer<'_> {
         }
     }
 
+    /// Leaves out the fields only another file may name.
+    fn open(&mut self, a: &Analysis, r: Recv, at: Option<u32>) {
+        self.items.retain(|it| match a.member_sym(r, &it.label) {
+            Some(Sym::Field(s, i)) => a.open_field(s, i, at),
+            _ => true,
+        });
+    }
+
     /// The names of the values the open call takes, those still to be given
     /// first. Whether nothing but a name goes here.
     fn call(&mut self, a: &Analysis, at: Option<u32>) -> bool {
@@ -752,7 +764,7 @@ impl Completer<'_> {
             Some(Meaning::Own(Sym::Struct(s))) => {
                 let d = &a.program.structs[s as usize];
                 for (i, (n, t, default)) in d.fields.iter().enumerate() {
-                    if given.contains(n.as_str()) {
+                    if given.contains(n.as_str()) || !a.open_field(s, i as u32, at) {
                         continue;
                     }
                     let ty = a.program.types.name(*t);

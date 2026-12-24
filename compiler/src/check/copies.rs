@@ -237,7 +237,7 @@ impl Checker<'_> {
             .filter(|&l| {
                 let local = &p.locals[l as usize];
                 let ty = p.types.get(p.types.base(local.ty));
-                let table = matches!(ty, Ty::List(_) | Ty::Struct(..));
+                let table = matches!(ty, Ty::List(_) | Ty::Map(..) | Ty::Set(_) | Ty::Struct(..));
                 !local.mutable && local.side == Side::Both && table
             })
             .collect();
@@ -248,9 +248,15 @@ impl Checker<'_> {
         let held = changes.held(p);
         let all = changes.all(p, &changes.own);
         let read = changes.all(p, &changes.reads);
+        // What stands under `if at.server` is none of a client's.
+        let less = crate::on_client::left_out(p);
+        let runs = |side: Side| match &less {
+            Some(less) if side == Side::Client => runs_on(less, side),
+            _ => runs_on(p, side),
+        };
         // What the code of a side reads of each.
         let reads = |side: Side| {
-            let runs = runs_on(p, side);
+            let runs = runs(side);
             let mut out: HashMap<LocalId, BTreeSet<Part>> = HashMap::new();
             for (e, l, part) in &changes.reads {
                 if runs.contains(e) {
@@ -268,7 +274,7 @@ impl Checker<'_> {
         };
         // What the code of a side changes of each, and where first.
         let on = |side: Side| {
-            let runs = runs_on(p, side);
+            let runs = runs(side);
             let mut out: HashMap<LocalId, BTreeMap<Part, String>> = HashMap::new();
             for (e, to, f) in &changes.hands {
                 if !runs.contains(e) {
