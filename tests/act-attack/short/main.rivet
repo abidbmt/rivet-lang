@@ -952,14 +952,22 @@ test("who takes a thing over runs its first steps whole, and hears its sounds on
 
     for seed in 1..40 {
         let r = rig(ana, make, ping: 0.4, jitter: 0.08, seed: seed, newest: true)
-        r.wire.loss = 5
+        r.wire.loss = 15
         let _ = r.server.add(ana)
         let one = r.server.add()
         r.run(100 + seed)
         r.server.lead(one, ana)
 
-        for _ in 1..120 {
+        for n in 1..120 {
             r.run(1)
+
+            -- Away and back at once.
+            if n == 6 {
+                r.server.lead(one)
+            } else if n == 12 {
+                r.server.lead(one, ana)
+            }
+
             stopped += r.screen.at.things().filter(|other| other.near.out).len()
 
             if let hers = r.screen.at.thing(one.id) {
@@ -1070,4 +1078,34 @@ test("who is out of reach for a quarter of a second isn't seen standing there") 
     print("seen in {seen} of 100 frames, and it was gone for 15 steps")
     expect(seen <= 86)
     expect(r.screen.things().len() == 2)
+}
+
+test("what is given to her and on to nobody in one step isn't hers") {
+    let ana = await join("Ana")
+    var give = |_: One| {}
+
+    let r = rig(ana, || rules(|one, at| {
+        if at.server {
+            give(one)
+        }
+    }))
+
+    let _ = r.server.add(ana)
+    let car = r.server.add()
+    r.run(100)
+
+    -- To her in the middle of the step, and on when it is over and told.
+    give = |one| {
+        if one.id == car.id and one.led < r.server.at.tick - 50 {
+            r.server.lead(one, ana)
+        }
+    }
+
+    r.run(1)
+    expect(car.player == ana)
+    r.server.lead(car)
+    r.run(40)
+    let its = r.screen.at.thing(car.id)!.player
+    print("on her screen it is {its?.Name ?? "nobody"}'s")
+    expect(its == nil)
 }
