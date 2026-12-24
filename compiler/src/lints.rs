@@ -1747,7 +1747,8 @@ impl<'a> Linter<'a> {
             };
             let part = self.file.part_at(self.tree.stmt(s).span.start);
             for n in names {
-                let Some(&(_, sym)) = self.names.uses.iter().find(|(sp, _)| *sp == n.span) else {
+                let Some(&(_, sym)) = self.names.uses.iter().find(|(sp, _)| *sp == n.name.span)
+                else {
                     continue;
                 };
                 let used = self
@@ -1755,10 +1756,14 @@ impl<'a> Linter<'a> {
                     .get(&sym)
                     .into_iter()
                     .flatten()
-                    .any(|u| *u != n.span && self.file.part_at(u.start) == part)
+                    .any(|u| {
+                        *u != n.name.span
+                            && *u != n.here().span
+                            && self.file.part_at(u.start) == part
+                    })
                     || self.used_beyond_names(sym, part);
                 if !used {
-                    found.push((n.span, n.text.clone()));
+                    found.push((n.span(), n.text()));
                 }
             }
         }

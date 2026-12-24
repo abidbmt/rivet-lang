@@ -113,6 +113,19 @@ pub struct Types {
     /// Each distinct type's name and base, `int`, `number` or `string`.
     pub distinct_names: Vec<String>,
     pub distinct_bases: Vec<TypeId>,
+    /// For each of the game's files, what its messages call a type whose
+    /// name alone would not say which is meant there (`check/whose.rs`).
+    pub called: Vec<HashMap<Named, String>>,
+}
+
+/// A type by what it is, for `Types::called`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Named {
+    Struct(StructId),
+    Enum(u32),
+    Distinct(u32),
+    /// One of Roblox's or of Rivet's own, by its name.
+    Theirs(String),
 }
 
 pub const ERROR: TypeId = 0;
@@ -142,6 +155,7 @@ impl Default for Types {
             tag_bases: HashMap::new(),
             distinct_names: Vec::new(),
             distinct_bases: Vec::new(),
+            called: Vec::new(),
         };
         for ty in [
             Ty::Error,
@@ -347,9 +361,31 @@ impl Types {
         }
     }
 
-    /// The type as Rivet writes it, for messages.
+    /// The type as Rivet writes it.
     pub fn name(&self, id: TypeId) -> String {
+        self.written(id, &HashMap::new())
+    }
+
+    /// The type as the code of one of the game's files calls it, for a
+    /// message there: another file's `Way` is `rivet.moves.Way` in a file
+    /// that has a `Way` of its own.
+    pub fn name_in(&self, id: TypeId, part: usize) -> String {
+        match self.called.get(part) {
+            Some(called) => self.written(id, called),
+            None => self.name(id),
+        }
+    }
+
+    fn written(&self, id: TypeId, called: &HashMap<Named, String>) -> String {
         let api = api();
+        let of = |named: Named, name: &str| match called.get(&named) {
+            Some(called) => called.clone(),
+            None => name.to_string(),
+        };
+        let theirs = |name: &str| match called.get(&Named::Theirs(name.to_string())) {
+            Some(called) if !called.is_empty() => called.clone(),
+            _ => name.to_string(),
+        };
         match self.get(id) {
             Ty::Error => "an error".into(),
             Ty::Never => "no value".into(),
@@ -361,49 +397,57 @@ impl Types {
             Ty::Nil => "nil".into(),
             Ty::Any => "any".into(),
             Ty::Buffer => "buffer".into(),
-            Ty::Lifetime => "Lifetime".into(),
-            Ty::Moment => "Moment".into(),
-            Ty::Rich => "Rich".into(),
+            Ty::Lifetime => theirs("Lifetime"),
+            Ty::Moment => theirs("Moment"),
+            Ty::Rich => theirs("Rich"),
             Ty::Optional(t) => match self.get(*t) {
-                Ty::Fn(..) | Ty::Block(_) => format!("({})?", self.name(*t)),
-                _ => format!("{}?", self.name(*t)),
+                Ty::Fn(..) | Ty::Block(_) => format!("({})?", self.written(*t, called)),
+                _ => format!("{}?", self.written(*t, called)),
             },
-            Ty::List(t) => format!("[{}]", self.name(*t)),
-            Ty::Set(t) => format!("Set[{}]", self.name(*t)),
-            Ty::Map(k, v) => format!("[{}: {}]", self.name(*k), self.name(*v)),
+            Ty::List(t) => format!("[{}]", self.written(*t, called)),
+            Ty::Set(t) => format!("Set[{}]", self.written(*t, called)),
+            Ty::Map(k, v) => format!("[{}: {}]", self.written(*k, called), self.written(*v, called)),
             Ty::Tuple(ts) => format!(
                 "({})",
                 ts.iter()
-                    .map(|t| self.name(*t))
+                    .map(|t| self.written(*t, called))
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
             Ty::Fn(ps, r) => {
-                let ps: Vec<String> = ps.iter().map(|t| self.name(*t)).collect();
+                let ps: Vec<String> = ps.iter().map(|t| self.written(*t, called)).collect();
                 if *r == UNIT {
                     format!("fn({})", ps.join(", "))
                 } else {
-                    format!("fn({}) -> {}", ps.join(", "), self.name(*r))
+                    format!("fn({}) -> {}", ps.join(", "), self.written(*r, called))
                 }
             }
             Ty::Block(ps) if ps.is_empty() => "block".into(),
             Ty::Block(ps) => {
-                let ps: Vec<String> = ps.iter().map(|t| self.name(*t)).collect();
+                let ps: Vec<String> = ps.iter().map(|t| self.written(*t, called)).collect();
                 format!("block({})", ps.join(", "))
             }
-            Ty::Struct(s, args) => self.with_args(&self.struct_names[*s as usize], args),
-            Ty::OwnEnum(e, args) => self.with_args(&self.enum_names[*e as usize], args),
-            Ty::Class(c) => api.classes[*c as usize].name.clone(),
-            Ty::Tag(s) | Ty::Kids(s) | Ty::Entity(s) => self.struct_names[*s as usize].clone(),
-            Ty::Data(d, args) => self.with_args(&api.datatypes[*d as usize].name, args),
+            Ty::Struct(s, args) => {
+                self.with_args(&of(Named::Struct(*s), &self.struct_names[*s as usize]), args, called)
+            }
+            Ty::OwnEnum(e, args) => {
+                self.with_args(&of(Named::Enum(*e), &self.enum_names[*e as usize]), args, called)
+            }
+            Ty::Class(c) => theirs(&api.classes[*c as usize].name),
+            Ty::Tag(s) | Ty::Kids(s) | Ty::Entity(s) => {
+                of(Named::Struct(*s), &self.struct_names[*s as usize])
+            }
+            Ty::Data(d, args) => {
+                self.with_args(&theirs(&api.datatypes[*d as usize].name), args, called)
+            }
             Ty::Enum(e) => format!("Enum.{}", api.enums[*e as usize].name),
-            Ty::Result(t, e) => format!("Result[{}, {}]", self.name(*t), self.name(*e)),
+            Ty::Result(t, e) => format!("Result[{}, {}]", self.written(*t, called), self.written(*e, called)),
             Ty::Param(i) => self.param_names[*i as usize].clone(),
-            Ty::Distinct(d) => self.distinct_names[*d as usize].clone(),
+            Ty::Distinct(d) => of(Named::Distinct(*d), &self.distinct_names[*d as usize]),
             Ty::Signal(ps, many) => format!(
                 "an event giving ({})",
                 ps.iter()
-                    .map(|t| self.name(*t))
+                    .map(|t| self.written(*t, called))
                     .chain(many.then(|| "...".to_string()))
                     .collect::<Vec<_>>()
                     .join(", ")
@@ -412,11 +456,16 @@ impl Types {
     }
 
     /// `Signal[int]`: a name with the types in its parameters' places.
-    fn with_args(&self, name: &str, args: &[TypeId]) -> String {
+    fn with_args(
+        &self,
+        name: &str,
+        args: &[TypeId],
+        called: &HashMap<Named, String>,
+    ) -> String {
         if args.is_empty() {
             return name.to_string();
         }
-        let args: Vec<String> = args.iter().map(|&t| self.name(t)).collect();
+        let args: Vec<String> = args.iter().map(|&t| self.written(t, called)).collect();
         format!("{name}[{}]", args.join(", "))
     }
 

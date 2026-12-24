@@ -1,0 +1,7 @@
+-- Names two files have, and this one brings in neither.
+fn lost() {
+    print(price())
+    let a = Way(x: 1)
+}
+
+fn typed(way: Way) {}

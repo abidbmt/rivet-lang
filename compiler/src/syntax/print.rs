@@ -446,7 +446,7 @@ impl Printer<'_> {
                         let _ = write!(self.out, " as {}", n.text);
                     }
                     UseKind::Names(ns) => {
-                        let ns: Vec<&str> = ns.iter().map(|n| n.text.as_str()).collect();
+                        let ns: Vec<String> = ns.iter().map(Used::text).collect();
                         let _ = write!(self.out, ".{{{}}}", ns.join(", "));
                     }
                 }

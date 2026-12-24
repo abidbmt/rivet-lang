@@ -790,10 +790,10 @@ fn in_language(t: &mut Tree, lang: &str, arms: Vec<Arm>, at: &Name, span: Span) 
 }
 
 /// The names `rivet.text` gives the file a block is in that take
-/// `language:`.
-fn speakers_in(tree: &Tree, parts: &[Part], at: Span) -> HashSet<String> {
+/// `language:`, each by what the file calls it.
+fn speakers_in(tree: &Tree, parts: &[Part], at: Span) -> HashMap<String, String> {
     let file = module_of(parts, at);
-    let mut out = HashSet::new();
+    let mut out = HashMap::new();
     for &id in &tree.top {
         let stmt = tree.stmt(id);
         if module_of(parts, stmt.span) != file {
@@ -812,8 +812,8 @@ fn speakers_in(tree: &Tree, parts: &[Part], at: Span) -> HashSet<String> {
             && path[1].text == "text"
         {
             for n in names {
-                if SPEAKERS.contains(&n.text.as_str()) {
-                    out.insert(n.text.clone());
+                if SPEAKERS.contains(&n.name.text.as_str()) {
+                    out.insert(n.here().text.clone(), n.name.text.clone());
                 }
             }
         }
@@ -837,7 +837,7 @@ fn speak(
     t: &mut Tree,
     body: StmtId,
     lang: &cldr::Lang,
-    speakers: &HashSet<String>,
+    speakers: &HashMap<String, String>,
     at: &Name,
     diags: &mut Vec<Diagnostic>,
 ) {
@@ -849,10 +849,9 @@ fn speak(
                 let ExprKind::Name(callee) = &t.expr(f).kind else {
                     continue;
                 };
-                if !speakers.contains(callee) {
+                let Some(callee) = speakers.get(callee) else {
                     continue;
-                }
-                let callee = callee.clone();
+                };
                 let span = t.expr(e).span;
                 if callee == "count" && lang.name != "English" {
                     let forms: Vec<&str> = lang.plurals.to_vec();
@@ -910,7 +909,7 @@ fn speak(
             }
             ExprKind::Match { scrutinee, arms } => {
                 let is_plural = matches!(&t.expr(scrutinee).kind, ExprKind::Call(f, _)
-                    if matches!(&t.expr(*f).kind, ExprKind::Name(n) if n == "plural" && speakers.contains("plural")));
+                    if matches!(&t.expr(*f).kind, ExprKind::Name(n) if speakers.get(n).is_some_and(|s| s == "plural")));
                 if !is_plural {
                     continue;
                 }

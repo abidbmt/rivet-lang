@@ -1,0 +1,114 @@
+use moves.{Way as MoveWay, Doing as MoveDoing, way as move_way, RATE as MOVE_RATE, Paces as MovePaces, far}
+use moves.{told as moves_told, Shown as MoveShown, Kept as MoveKept, Spot as MoveSpot, Crate as MoveCrate}
+
+pub struct Way: Shown + MoveShown {
+    y: string
+    from: MoveWay? = nil
+
+    fn told(self) -> string {
+        "plans {self.y}"
+    }
+
+    fn shown(self) -> string {
+        "shown {self.y}"
+    }
+}
+
+pub enum Doing {
+    Standing
+    Sitting(way: Way)
+
+    fn shown(self) -> string {
+        match self {
+            Doing.Standing => "waits"
+            Sitting(way) => "sits {way.told()}"
+        }
+    }
+}
+
+pub trait Shown {
+    fn told(self) -> string
+}
+
+pub type Paces: int
+
+pub value struct Spot {
+    name: string
+}
+
+pub entity struct Crate {
+    lid: bool
+}
+
+pub type Chest = Model {
+    Lock: Part
+}
+
+pub player struct Kept {
+    plans: [Way] = []
+}
+
+pub struct Box[T] {
+    held: [T]
+}
+
+let RATE = 5
+
+pub saved struct Bag {
+    ways: [Way] = []
+}
+
+pub fn way(y: string) -> Way {
+    Way(y: y)
+}
+
+pub fn both() -> [string] {
+    let a = move_way(4)
+    let b = way("b")
+    let doing: MoveDoing = .Going(way: MoveWay(x: 7))
+
+    let what = match doing {
+        MoveDoing.Standing => "nothing"
+        Going(w) => w.shown()
+    }
+
+    MoveCrate.add(size: 2)
+    Crate.add(lid: true)
+    var crates = 0
+
+    for crate in MoveCrate {
+        crates += crate.size
+    }
+
+    for crate in Crate {
+        crates += if crate.lid { 10 } else { 0 }
+    }
+
+    [
+        "{a} {b}",
+        what,
+        Doing.Sitting(way: b).shown(),
+        "{RATE} {MOVE_RATE} {far(a, 3 as MovePaces)}",
+        moves_told(b),
+        "{MoveSpot(x: 1) == MoveSpot(x: 1)} {Spot(name: "a") == Spot(name: "b")}",
+        "{crates}",
+    ]
+}
+
+server remote fn plan(player: Player, way: Way) {
+    let bag = Bag.of(player) ?? return
+    bag.ways.push(way)
+    let kept = Kept.of(player) ?? return
+    kept.plans.push(way)
+    let moved = MoveKept.of(player) ?? return
+    moved.ways += 100
+}
+
+test("what plans.rivet sends and saves") {
+    let bo = await join("Bo")
+    plan(bo, Way(y: "p", from: MoveWay(x: 9)))
+    expect(Bag.of(bo)!.ways[1].told() == "plans p")
+    expect(Bag.of(bo)!.ways[1].from!.shown() == "moves 9")
+    expect(Kept.of(bo)!.plans.len() == 1)
+    expect(MoveKept.of(bo)!.ways == 100)
+}

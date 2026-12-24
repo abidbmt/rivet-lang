@@ -1,0 +1,53 @@
+use moves.{Chest, Box as Hold}
+use plans.{both, Way, Chest as Locked, Box}
+use rivet.note.{tell as say}
+
+-- This game's own `tell`, beside Rivet's.
+client remote fn tell(text: string) {
+    print("[own] {text}")
+}
+
+pub struct Kept {
+    n: int = 1
+}
+
+fn kind_of(model: Model) -> string {
+    if model is Chest {
+        "a chest"
+    } else if model is Locked {
+        "a locked one"
+    } else {
+        "a model"
+    }
+}
+
+test("two files' types of one name, side by side") {
+    let lines = both()
+    expect(lines[1] == "Way(x: 4, lift: 2) Way(y: \"b\", from: nil)")
+    expect(lines[2] == "moves 7")
+    expect(lines[3] == "sits plans b")
+    expect(lines[4] == "5 3 7")
+    expect(lines[5] == "shown b")
+    expect(lines[6] == "true false")
+    expect(lines[7] == "12")
+    expect(Way(y: "main").told() == "plans main")
+    expect(Kept().n == 1)
+    expect(Hold(held: 3).held == 3)
+    expect(Box(held: [3]).held.len() == 1)
+}
+
+test("two shapes of a model of one name") {
+    let one = Model()
+    Part(Name: "Lid", Parent: one)
+    let two = Model()
+    Part(Name: "Lock", Parent: two)
+    expect(kind_of(one) == "a chest")
+    expect(kind_of(two) == "a locked one")
+    expect(kind_of(Model()) == "a model")
+}
+
+test("the game's `tell` and Rivet's") {
+    let cy = await join("Cy")
+    tell(cy, "one")
+    say(cy, "two")
+}

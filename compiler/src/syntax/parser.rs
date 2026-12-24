@@ -618,6 +618,17 @@ impl Parser<'_> {
         }
     }
 
+    /// A name in a `use`'s braces, and what this file calls it.
+    fn used(&mut self) -> R<Used> {
+        let name = self.name("a name")?;
+        let called = if self.eat(&Tok::As) {
+            Some(self.name("a name after `as`")?)
+        } else {
+            None
+        };
+        Ok(Used { name, called })
+    }
+
     fn from(&self, start: Span) -> Span {
         start.to(self.prev_end())
     }
@@ -1077,12 +1088,12 @@ impl Parser<'_> {
                     if *self.peek2() == Tok::LBrace {
                         self.bump();
                         self.bump();
-                        let mut names = vec![self.name("a name")?];
+                        let mut names = vec![self.used()?];
                         while self.eat(&Tok::Comma) {
                             if self.at(&Tok::RBrace) {
                                 break;
                             }
-                            names.push(self.name("a name")?);
+                            names.push(self.used()?);
                         }
                         self.expect(&Tok::RBrace, "`}` or `,`")?;
                         return Ok(DeclKind::Use {
