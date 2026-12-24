@@ -1,4 +1,4 @@
-use rivet.act.{host, screen_of, Packet, Press, Rules, Since, Step, Thing}
+use rivet.act.{host, screen_of, Press, Rules, Since, Step, Thing}
 
 let DASH = 0.25
 let STUN = 0.8
@@ -136,11 +136,7 @@ pub client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
     }
 })
 
-client remote fn show(packet: Packet[Near, Own, Sound]) {
-    screen.hear(packet)
-}
-
-pub let runners = host(rules, |player, packet| show(player, packet))
+pub let runners = host(rules)
 
 runners.run()
 

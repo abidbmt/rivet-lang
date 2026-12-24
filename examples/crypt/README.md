@@ -36,7 +36,6 @@ You are not a Roblox character. A fighter is a thing of [rivet.act](../../framew
 | [tooltip.rivet](tooltip.rivet), [things.rivet](things.rivet) | What a thing says of itself, and the screen of what you own |
 | [friends.rivet](friends.rivet) | The friends the game plays for whoever is missing |
 | [arena.rivet](arena.rivet) | The fighters on the server and on each screen |
-| [wire.rivet](wire.rivet) | A fighter as the server sends it, in few bytes |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [hud.rivet](hud.rivet), [signs.rivet](signs.rivet) | The controls, the camera, what you are told, the marks at the edge of sight |
 | [bodies.rivet](bodies.rivet), [sounds.rivet](sounds.rivet) | The fighters as boxes, sparks, sounds |
 | [person.rivet](person.rivet) | Somebody at the keys who sees the screen a fifth to a quarter of a second late, for tests and films |

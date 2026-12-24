@@ -76,10 +76,9 @@ fn rig(
     ping: number = 0.1,
     jitter: number = 0,
     seed: int = 1,
-    newest: bool = false,
 ) -> Rig {
     let heard: [Sound] = []
-    let server = if newest { host(make(), |_, _| {}, |_, _| {}) } else { host(make(), |_, _| {}) }
+    let server = host(make())
     let screen = screen_of(make(), player, |sound| heard.push(sound))
     let wire = Wire(ping: ping, jitter: jitter, random: Random.new(seed))
     connect(wire, server, screen)
@@ -218,7 +217,7 @@ test("her car is put right at 30 frames a second, whatever others do") {
         one.near.x += 1
     })
 
-    let r = rig(ana, make, newest: true)
+    let r = rig(ana, make)
     let car = r.server.add(ana)
     let _ = r.server.add()
     r.run(201)
@@ -336,7 +335,7 @@ test("a press right after her machine stood still sounds once, also while she go
 
     for each in 1..3 {
         for long in 6..40 {
-            let r = rig(ana, ping: 0.02, newest: true)
+            let r = rig(ana, ping: 0.02)
             let _ = r.server.add(ana)
             r.run(200)
             r.screen.hands.lean = 1
@@ -452,7 +451,7 @@ test("a thing that every screen runs now and then stops no step") {
     }
 
     for seed in 1..12 {
-        let r = rig(ana, make, jitter: 0.08, seed: seed, newest: true)
+        let r = rig(ana, make, jitter: 0.08, seed: seed)
         let _ = r.server.add(ana)
         let his = r.server.add(bo)
         r.run(60)
@@ -577,7 +576,7 @@ test("a sound that comes before her own step tells it is heard once") {
         one.near.x += 1
     })
 
-    let r = rig(ana, make, newest: true)
+    let r = rig(ana, make)
     let _ = r.server.add(ana)
     r.run(240)
     let newest = r.server.newest
@@ -733,7 +732,7 @@ test("a new body has its `own()` from its first step, whatever message comes fir
             one.near.out = true
             one.own().apart += 1
             one.near.out = false
-        }), jitter: 0.08, seed: seed, newest: true)
+        }), jitter: 0.08, seed: seed)
 
         let _ = r.server.add(ana)
         let _ = r.server.add()

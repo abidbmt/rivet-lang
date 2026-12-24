@@ -75,7 +75,7 @@ An evening can also be played in fast time ([fast.rivet](fast.rivet)): the same 
 | [arms.rivet](arms.rivet) | The gun of whoever has no player, without the springs only a screen shows |
 | [played.rivet](played.rivet), [cared.rivet](cared.rivet), [fights.rivet](fights.rivet) | The tests |
 
-The rest is the farm's, copied: the soldier and how he walks, the gun, the bullets, the view, the sounds. What both keep goes to the framework later: `wire`, `walk`, `hold`, `body`, `rounds`, `field`'s boxes, `sounds`.
+The rest is the farm's, copied: the soldier and how he walks, the gun, the bullets, the view, the sounds. What both keep goes to the framework later: `walk`, `hold`, `body`, `rounds`, `field`'s boxes, `sounds`.
 
 ## Whose work is in it
 

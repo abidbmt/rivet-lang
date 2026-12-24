@@ -1805,6 +1805,10 @@ pub fn scene_of[N, O, K, H, E](rules: Rules[N, O, K, H, E]) -> Scene[N, O, K, H,
         hands: rules.hands,
         step: rules.step,
         careful: false,
+        near_sends: rules.near_sends,
+        own_sends: rules.own_sends,
+        head_sends: rules.head_sends,
+        row_sends: rules.row_sends,
     )
 
     Scene(rules: rules, step: Step(rules: plain, server: false, say: |_| {}))

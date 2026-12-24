@@ -1,0 +1,25 @@
+-- How one type's values are written into a buffer and read back, for a library that sends its own
+-- messages: `rivet.act` holds one for each kind of a game's things. Rivet writes these functions
+-- by the type's fields and what `@sent` says of each, as it packs a remote's values, so nobody
+-- packs by hand. Each value is written as what differs in it from another that both sides hold,
+-- `since`, or whole where there is none.
+--
+-- A struct's field of this type that isn't given is Rivet's own to fill, where the struct is made
+-- and the type is known: `struct Rules[N] { near: Sending[N] }`, `Rules()`.
+pub struct Sending[T] {
+    -- Writes a value at a place, and gives the place after it.
+    write: fn(int, T, T?) -> int
+    -- Reads what `write` wrote, given the same `since`. What isn't such bytes is an error.
+    read: fn(buffer, int, T?) -> (T, int)
+    -- Whether two values would arrive as different ones.
+    differs: fn(T, T) -> bool
+    -- Whether a value worked out here may be the one the other side told: each number within four
+    -- steps of it, as `@sent` says how fine they are.
+    agrees: fn(T, T) -> bool
+    -- A copy as the other side would have it: what is never sent has its default.
+    copy: fn(T) -> T
+    -- A copy of what was told, with what is never sent as it is in this side's own value.
+    filled: fn(T, T) -> T
+    -- A buffer of the bytes written so far, up to a place.
+    taken: fn(int) -> buffer
+}

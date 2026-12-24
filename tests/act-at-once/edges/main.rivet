@@ -1,4 +1,4 @@
-use rivet.act.{host, repacked, screen_of, Host, Later, Screen, Packet, Press, Rules, Since, Step, Thing}
+use rivet.act.{host, screen_of, Host, Later, Nothing, Screen, Press, Rules, Since, Step, Thing}
 use wire.{Wire, connect}
 
 -- The library's edges, each on one server and one screen with a network between them: late and lost
@@ -105,10 +105,9 @@ struct Rig {
     }
 }
 
-fn rig(player: Player, server_rules: Act = rules(), her_rules: Act = rules(), ping: number = 0.1, newest: bool = false) -> Rig {
+fn rig(player: Player, server_rules: Act = rules(), her_rules: Act = rules(), ping: number = 0.1) -> Rig {
     let heard: [Sound] = []
-    let all = |_: Player, _: Packet[Near, Own, Sound]| {}
-    let server = if newest { host(server_rules, all, |_, _| {}) } else { host(server_rules, all) }
+    let server = host(server_rules)
     let screen = screen_of(her_rules, player, |sound| heard.push(sound))
     let wire = Wire(ping: ping)
     connect(wire, server, screen)
@@ -264,15 +263,15 @@ test("hands that don't come go on for a tenth of a second") {
 
 test("what changes at every step goes away, though its last messages come late") {
     let ana = await join("Ana")
-    let r = rig(ana, rules(drives), rules(drives), newest: true)
+    let r = rig(ana, rules(drives), rules(drives))
     let one = r.server.add(ana)
     let car = r.server.add()
     r.run(200)
     expect(one.track.steady)
-    let newest = r.server.newest!
+    let newest = r.server.newest
 
-    r.server.newest = |player, packet| {
-        r.wire.put(r.wire.now + 0.03, || newest(player, packet))
+    r.server.newest = |player, data| {
+        r.wire.put(r.wire.now + 0.03, || newest(player, data))
     }
 
     r.run(20)
@@ -293,7 +292,7 @@ test("what changes at every step doesn't go back for the events between its mess
         one.near.x += 1
     }
 
-    let r = rig(ana, rules(step), rules(step), newest: true)
+    let r = rig(ana, rules(step), rules(step))
     let one = r.server.add(ana)
     r.run(200)
     expect(one.track.steady)
@@ -570,15 +569,13 @@ test("a message tells its player's things, and nothing of another's") {
     let show = r.server.show
     var messages = 0
 
-    r.server.show = |player, packet| {
-        show(player, packet)
+    r.server.show = |player, data| {
+        show(player, data)
         messages += 1
         let mine = if player == ana { hers.id } else { his.id }
-        expect(packet.own.len() == packet.rows.filter(|row| row.own).len())
-        expect(packet.near.len() == packet.rows.filter(|row| row.near).len())
 
-        for row in packet.rows {
-            expect(row.id == mine or not row.own and row.held.len() == 0)
+        for one in r.server.viewer_of(player)!.news {
+            expect(one.row.id == mine or not one.row.own and one.row.held.len() == 0)
         }
     }
 
@@ -614,9 +611,9 @@ test("whatever a client sends, the game goes on") {
         }
 
         -- A step the server would take, so that the rest is read.
-        if size >= 5 {
-            buffer.writeu32(bytes, 0, r.server.at.tick + 3)
-            buffer.writeu8(bytes, 4, size % 6)
+        if size >= 6 {
+            buffer.writeu32(bytes, 1, r.server.at.tick + 3)
+            buffer.writeu8(bytes, 5, size % 6)
         }
 
         good.push(buffer.readstring(bytes, 0, size))
@@ -638,8 +635,8 @@ test("whatever a client sends, the game goes on") {
     for lean in [0 / 0, math.huge] {
         r.run(2)
         let bytes = buffer.fromstring(real[1])
-        buffer.writeu32(bytes, 0, r.server.at.tick + 1)
-        buffer.writef32(bytes, 10, lean)
+        buffer.writeu32(bytes, 1, r.server.at.tick + 1)
+        buffer.writef32(bytes, 11, lean)
         r.server.hear(ana, buffer.readstring(bytes, 0, buffer.len(bytes)))
         r.server.turn()
         expect(one.hands.lean == 0)
@@ -725,7 +722,7 @@ test("who sends too much isn't read, and steps far ahead aren't kept") {
 
     for ahead in 1..100 {
         let bytes = buffer.fromstring(real[1])
-        buffer.writeu32(bytes, 0, r.server.at.tick + ahead * 1000)
+        buffer.writeu32(bytes, 1, r.server.at.tick + ahead * 1000)
         r.server.hear(ana, buffer.readstring(bytes, 0, buffer.len(bytes)))
     }
 
@@ -746,46 +743,59 @@ test("who sends too much isn't read, and steps far ahead aren't kept") {
     expect(one.near.x > 60)
 }
 
-test("an `own` that a message rounds doesn't go back where `close_own` says it is near enough") {
+-- What a message rounds: her own machine counts on with what its own steps made.
+pub struct Slow {
+    @sent(nearest: 0.01)
+    tired: number = 0
+
+    @sent(never)
+    slack: number = 0
+}
+
+test("what a message rounds, or leaves out, sends nobody back") {
     let ana = await join("Ana")
 
-    for close in [true, false] {
-        let act = || {
-            let act = rules(|one, _| { one.own().tired += 1 / 7 })
+    let act = || Rules(
+        near: Near(),
+        own: Slow(),
+        kept: Nothing(),
+        hands: Hands(),
+        step: |one: Thing[Near, Slow, Nothing, Hands], at: Step[Near, Slow, Nothing, Hands, Sound]| {
+            one.own().tired += 1 / 7
 
-            if close {
-                act.close_own = |mine, told| mine.left == told.left and math.abs(mine.tired - told.tired) < 0.01
+            if not at.server {
+                one.own().slack += 1
             }
+        },
+    )
 
-            act
+    let server = host(act())
+    let screen = screen_of(act(), ana, |_| {})
+    let wire = Wire(ping: 0.1)
+    connect(wire, server, screen)
+    let one = server.add(ana)
+
+    let run = |steps: int| {
+        for _ in 1..steps {
+            screen.frame(1 / 60)
+            wire.deliver(wire.now + 1 / 60)
+            server.turn()
         }
-
-        let r = rig(ana, act(), act())
-        let show = r.server.show
-
-        r.server.show = |player, packet| {
-            show(player, repacked(packet, |near| near, |own| Own(left: own.left, tired: math.round(own.tired * 100) / 100)))
-        }
-
-        let one = r.server.add(ana)
-        r.run(60)
-        let backs = r.screen.backs
-        r.run(60)
-
-        if not close {
-            expect(r.screen.backs > backs + 30)
-            continue
-        }
-
-        expect(r.screen.backs == backs)
-
-        -- Sent back for something else, it keeps its own and not the rounded one.
-        let was = r.screen.own()!.own().tired * 7 - r.screen.at.tick
-        one.near.x += 5
-        r.run(30)
-        expect(r.screen.backs == backs + 1)
-        expect(math.abs(r.screen.own()!.own().tired * 7 - r.screen.at.tick - was) < 1e-6)
     }
+
+    run(60)
+    let backs = screen.backs
+    run(60)
+    expect(screen.backs == backs)
+
+    -- Sent back for something else, it keeps its own and not the rounded one.
+    let was = screen.own()!.own().tired * 7 - screen.at.tick
+    let slack = screen.own()!.own().slack
+    one.near.x += 5
+    run(30)
+    expect(screen.backs == backs + 1)
+    expect(math.abs(screen.own()!.own().tired * 7 - screen.at.tick - was) < 1e-6)
+    expect(screen.own()!.own().slack >= slack + 30)
 }
 
 -- She walks a stud a step, and is drawn by the library.

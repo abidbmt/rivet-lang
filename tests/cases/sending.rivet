@@ -1,0 +1,191 @@
+-- `Sending[T]`: a library writes a value as what differs in it from one that both sides hold,
+-- by the type's fields and what `@sent` says of them, and reads it back.
+
+use rivet.sending.{Sending}
+
+enum Way { Left, Right, Up }
+
+enum Doing {
+    Idle
+    Running(number)
+    Holding(string, int?)
+}
+
+struct Wheel {
+    @sent(nearest: 1 / 64)
+    turn: number
+    grips: bool
+}
+
+struct Car {
+    @sent(nearest: 1 / 256)
+    at: Vector3
+    @sent(nearest: 1 / 64, turn: 1 / 1000)
+    frame: CFrame
+    @sent(nearest: 0.01)
+    aim: Vector2 = Vector2(0, 0)
+    exact: number = 0
+    way: Way = .Left
+    doing: Doing = .Idle
+    lap: int = 0
+    lit: bool = false
+    name: string = ""
+    wheels: [Wheel] = []
+    hits: [int: int] = [:]
+    front: Wheel = Wheel(turn: 0, grips: true)
+    spare: Wheel? = nil
+    tint: Color3 = Color3(1, 0, 0)
+    @sent(never)
+    seen: [string] = []
+}
+
+struct Kind[T] {
+    of: Sending[T]
+}
+
+let car: Sending[Car] = Sending()
+
+-- What arrives, and the bytes it took.
+fn there(c: Car, was: Car?) -> (Car, int) {
+    let bytes = car.write(0, c, was)
+    car.read(car.taken(bytes), 0, was)
+}
+
+fn start() -> Car {
+    Car(at: Vector3(10.5, 3, -200.25), frame: CFrame(1, 2, 3))
+}
+
+test("a value arrives as it was, whole") {
+    var c = start()
+    c.aim = Vector2(0.25, -4)
+    c.exact = 0.1
+    c.way = .Up
+    c.doing = .Holding("a cup", 4)
+    c.lap = -300
+    c.lit = true
+    c.name = "Ana"
+    c.wheels = [Wheel(turn: 1.5, grips: true), Wheel(turn: -2, grips: false)]
+    c.hits = [4: 1, 9: 2]
+    c.front = Wheel(turn: 3, grips: false)
+    c.spare = Wheel(turn: 0, grips: false)
+    c.tint = Color3(0, 1, 0)
+    c.seen = ["here only"]
+
+    let (back, _) = there(c, nil)
+
+    expect(not car.differs(c, back))
+    expect(back.at == c.at and back.aim == c.aim and back.exact == 0.1)
+    expect(back.way == .Up and back.lap == -300 and back.lit and back.name == "Ana")
+    expect(back.wheels.len() == 2 and back.wheels[1].turn == 1.5 and not back.wheels[2].grips)
+    expect(back.hits[9] == 2)
+    expect(back.front.turn == 3 and not back.front.grips)
+    expect(back.tint == Color3(0, 1, 0))
+    expect(back.seen.len() == 0)
+
+    match back.doing {
+        Holding(what, since) => expect(what == "a cup" and since == 4)
+        _ => expect(false)
+    }
+}
+
+test("only what changed is written") {
+    let was = start()
+
+    -- Two bytes say which of its fourteen fields differ: none.
+    let (_, none) = there(was, was)
+    expect(none == 2)
+
+    var c = start()
+    c.at = Vector3(10.5, 3.25, -200.25)
+    let (moved, bytes) = there(c, was)
+    expect(moved.at == c.at)
+    expect(bytes == 2 + 4)
+
+    c.front.grips = false
+    c.lap = 1
+    let (more, bytes_now) = there(c, was)
+    expect(not more.front.grips and more.lap == 1)
+    expect(bytes_now == 2 + 4 + 1 + 1)
+}
+
+test("a case that holds values is told from itself, or whole") {
+    var was = start()
+    was.doing = .Running(4)
+    var c = start()
+    c.doing = .Running(5)
+
+    let (back, bytes) = there(c, was)
+    expect(not car.differs(back, c))
+    expect(bytes == 2 + 2 + 8)
+
+    c.doing = .Holding("x", nil)
+    let (held, _) = there(c, was)
+    expect(not car.differs(held, c))
+    c.doing = .Idle
+    let (idle, one) = there(c, was)
+    expect(idle.doing == .Idle)
+    expect(one == 2 + 1)
+}
+
+test("a number is rounded once, and stays there") {
+    var c = start()
+    c.at = Vector3(1 / 3, 0, 5000.1)
+    let (first, _) = there(c, nil)
+    expect(math.abs(first.at.X - 1 / 3) <= 1 / 512)
+
+    -- Told again from what arrived, which is what the other side holds.
+    c.lap = 1
+    let bytes = car.write(0, c, start())
+    let (whole, _) = car.read(car.taken(bytes), 0, start())
+    expect(whole.at == first.at)
+    let next = car.write(0, c, c)
+    let (kept, _) = car.read(car.taken(next), 0, whole)
+    expect(kept.at == whole.at)
+}
+
+test("what this side worked out agrees within a step") {
+    var mine = start()
+    var told = start()
+    mine.at = Vector3(10.5 + 1 / 300, 3, -200.25)
+    expect(car.agrees(mine, told))
+    mine.at = Vector3(10.5 + 1 / 200, 3, -200.25)
+    expect(not car.agrees(mine, told))
+
+    mine = start()
+    mine.exact = 1e-15
+    told.exact = 0
+    expect(not car.agrees(mine, told))
+    mine.exact = 0.1 + 0.2
+    told.exact = 0.3
+    expect(car.agrees(mine, told))
+
+    mine = start()
+    told = start()
+    mine.seen = ["only here"]
+    expect(car.agrees(mine, told) and not car.differs(mine, told))
+    mine.doing = .Running(1)
+    expect(not car.agrees(mine, told))
+}
+
+test("a struct that holds one is given it for its type") {
+    let way: Kind[Way] = Kind()
+    let ways = way.of
+    let bytes = ways.write(0, .Right, nil)
+    expect(bytes == 1)
+    let (right, _) = ways.read(ways.taken(bytes), 0, nil)
+    expect(right == .Right)
+
+    let spots: Kind[[string: [Vector3]]] = Kind()
+    let of = spots.of
+    let n = of.write(0, ["a": [Vector3(1, 2, 3)]], nil)
+    let (back, _) = of.read(of.taken(n), 0, nil)
+    expect(back["a"]![1] == Vector3(1, 2, 3))
+}
+
+test("a copy shares nothing") {
+    let c = start()
+    c.wheels.push(Wheel(turn: 1, grips: true))
+    let other = car.copy(c)
+    c.wheels[1].turn = 9
+    expect(other.wheels[1].turn == 1)
+}

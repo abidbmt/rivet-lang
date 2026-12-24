@@ -1,6 +1,7 @@
-use rivet.act.{host, screen_of, Host, Nothing, Packet, Rules, Since, Step, Thing}
-use rivet.witness.{scene_of, witness_of, Scene, Witness}
-use wire.{Wire, apart, connect}
+use rivet.act.{host, screen_of, Host, Nothing, Rules, Since, Step, Thing}
+use rivet.witness.{scene_of, witness_of, Scene, ScenePiece, Witness}
+use rivet.sending.{Sending}
+use wire.{Wire, connect}
 
 pub enum Doing {
     Up
@@ -65,10 +66,13 @@ struct Stage {
 fn stage(step: fn(Man, Now), minutes: number = 5, most: int = 64000000, also: (fn(Man) -> [number])? = nil) -> Stage {
     let act = rules(step)
     let scene = scene_of(rules(step))
-    let server = host(act, |_: Player, _: Packet[Near, Nothing, Sound]| {}, |_, _| {})
+    let server = host(act)
+
+    -- Neither side sees the other's tables.
+    let way: Sending[ScenePiece[Near, Sound]] = Sending()
 
     let witness = witness_of(server, |_, piece| {
-        scene.hear(apart(piece))
+        scene.hear(way.copy(piece))
     }, also: also, minutes: minutes, most: most)
 
     Stage(server: server, witness: witness, scene: scene)

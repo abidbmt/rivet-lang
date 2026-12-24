@@ -1,4 +1,4 @@
-use rivet.act.{host, screen_of, Nothing, Packet, Press, Rules, Step, Thing}
+use rivet.act.{host, screen_of, Nothing, Press, Rules, Step, Thing}
 
 -- Read where they are written, also when worked out of one another.
 let SPEED = 10
@@ -63,11 +63,7 @@ let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(),
 
 client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
 
-client remote fn show(packet: Packet[Near, Nothing, int]) {
-    screen.hear(packet)
-}
-
-let walkers = host(rules, |player, packet| show(player, packet))
+let walkers = host(rules)
 
 walkers.run()
 

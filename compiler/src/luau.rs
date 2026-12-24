@@ -26,6 +26,7 @@ pub mod exports;
 mod hides;
 pub mod limits;
 mod top;
+mod sending;
 pub(crate) mod wire;
 
 pub use crate::typed::Side;
@@ -745,6 +746,7 @@ fn write_with(
         native: native_fns(program),
         bounds: crate::ranges::int_fields(program),
         unsent: HashMap::new(),
+        sends: false,
         fuses: HashMap::new(),
         fuse: None,
         hears: HashMap::new(),
@@ -1196,6 +1198,7 @@ fn write_with(
         used.iter()
             .any(|&e| matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name))
     };
+    w.sends = used_static("rivet_sends");
     let until = uses_until(program, &body)
         || used_static("rivet_until")
         || !followed.is_empty()
@@ -1563,6 +1566,9 @@ fn write_with(
         w.hears = w.plan_hears(&remotes);
         w.remotes(&remotes);
         w.wire(&remotes);
+    } else if w.sends {
+        w.note_unsent();
+        w.wire(&[]);
     }
     if !program.inputs.is_empty() && !testing && !story {
         w.inputs();
@@ -3675,6 +3681,8 @@ struct Writer<'a> {
     /// What each field that no remote sends holds on the other side: its
     /// default, by its struct and its name.
     unsent: HashMap<(StructId, String), String>,
+    /// Whether this side's code reads a `Sending`.
+    sends: bool,
     /// The client remotes whose own function reads the buffer
     /// (`wire::Fuse`), by function.
     fuses: HashMap<FnId, wire::Fuse>,
