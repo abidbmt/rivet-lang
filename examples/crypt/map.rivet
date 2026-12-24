@@ -1,0 +1,170 @@
+use numbers.{METRE}
+
+-- The crypt: 90 by 60 metres, all on one floor, a letter for each metre and a half. The parts players see
+-- are made from it, and so are the walls that bodies, blades and looks meet. `*` is a torch.
+
+let MAP = """
+    ############################################################
+    ############################################################
+    ############################################################
+    ############################################################
+    ############################################################
+    ############################################################
+    ############################################################
+    ##*...........*########*..........*.........*###############
+    ##.............########......................###############
+    ##.............########......................###############
+    ##..#.......#..########......................###############
+    ##..........................#.....#.....#....###*........*##
+    ##...........................................###..........##
+    ##.............########......................###..........##
+    ##..#.......#..########......................###..........##
+    ##.............########*..................................##
+    ##.............########.....#.....#.....#.................##
+    ##*...........*########......................###..........##
+    #####..################......................###..........##
+    #####..################......................###..........##
+    #####..################......................###.........*##
+    #####..################.....#.....#.....#....###############
+    #####..################......................###############
+    ####*..################......................###############
+    #####..################*....................*###############
+    #####..#########################..##########################
+    #####..#########################..##########################
+    #####..#########################..##########################
+    #####..####################*...........*####################
+    ##*.......*################.............####################
+    ##.........################.............####################
+    ##.........################.............####################
+    ##................*...........#.....#...####################
+    ##......................................####################
+    ##.........################.............####################
+    ##.........################.............####################
+    ##.........################*...........*####################
+    ############################################################
+    ############################################################
+    ############################################################
+    """
+
+pub let CELL = 1.5 * METRE
+pub let HIGH = 4 * METRE
+
+-- What `struck` gives for a line that nothing stops.
+pub let FREE = 2.0
+
+pub let WIDE = 60
+pub let DEEP = 40
+let STONE = 35     -- the letter # as a byte
+
+-- The square a place is in, counted from 0.
+pub fn square(at: number) -> int {
+    math.floor(at / CELL)
+}
+
+pub fn is_stone(column: int, row: int) -> bool {
+    column < 0 or row < 0 or column >= WIDE or row >= DEEP or letter(column, row) == STONE
+}
+
+-- Each row of the map ends with a line break.
+fn letter(column: int, row: int) -> int {
+    string.byte(MAP, row * (WIDE + 1) + column + 1)
+}
+
+-- Every square marked with a letter.
+pub fn marked(mark: string) -> [Vector3] {
+    let byte = string.byte(mark)
+    let found: [Vector3] = []
+
+    for row in 0..DEEP - 1 {
+        for column in 0..WIDE - 1 {
+            if letter(column, row) == byte {
+                found.push(middle(column, row))
+            }
+        }
+    }
+
+    found
+}
+
+pub fn middle(column: int, row: int) -> Vector3 {
+    Vector3((column + 0.5) * CELL, 0, (row + 0.5) * CELL)
+}
+
+-- A circle moved out of the stone it is in, seen from above. No body is wider than a square.
+pub fn free(at: Vector3, round: number) -> Vector3 {
+    var x = at.X
+    var z = at.Z
+
+    -- The sides first, then the corners: along a wall no corner between two stones may catch.
+    for corners in 0..1 {
+        for row in square(z - round)..square(z + round) {
+            for column in square(x - round)..square(x + round) {
+                if not is_stone(column, row) {
+                    continue
+                }
+
+                let off_x = x - math.clamp(x, column * CELL, (column + 1) * CELL)
+                let off_z = z - math.clamp(z, row * CELL, (row + 1) * CELL)
+
+                if (off_x != 0 and off_z != 0) != (corners == 1) {
+                    continue
+                }
+
+                let off = math.sqrt(off_x * off_x + off_z * off_z)
+
+                if off < round and off > 0 {
+                    x += off_x / off * (round - off)
+                    z += off_z / off * (round - off)
+                }
+            }
+        }
+    }
+
+    Vector3(x, 0, z)
+}
+
+-- How far along the way from one place to another the first stone, the floor or the roof is, from 0 to 1, or
+-- `FREE`.
+pub fn struck(from: Vector3, to: Vector3) -> number {
+    let way = to - from
+    var column = square(from.X)
+    var row = square(from.Z)
+    let right = if way.X < 0 { -1 } else { 1 }
+    let down = if way.Z < 0 { -1 } else { 1 }
+    let each_x = if way.X == 0 { math.huge } else { CELL / math.abs(way.X) }
+    let each_z = if way.Z == 0 { math.huge } else { CELL / math.abs(way.Z) }
+    var next_x = if way.X == 0 { math.huge } else { ((column + if right > 0 { 1 } else { 0 }) * CELL - from.X) / way.X }
+    var next_z = if way.Z == 0 { math.huge } else { ((row + if down > 0 { 1 } else { 0 }) * CELL - from.Z) / way.Z }
+    var share = 0.0
+
+    let level = if to.Y < 0 {
+        from.Y / (from.Y - to.Y)
+    } else if to.Y > HIGH {
+        (HIGH - from.Y) / way.Y
+    } else {
+        FREE
+    }
+
+    while share <= 1 {
+        if is_stone(column, row) {
+            return math.min(share, level)
+        }
+
+        if next_x < next_z {
+            share = next_x
+            next_x += each_x
+            column += right
+        } else {
+            share = next_z
+            next_z += each_z
+            row += down
+        }
+    }
+
+    level
+}
+
+-- Whether one place can be seen from another.
+pub fn open_between(from: Vector3, to: Vector3) -> bool {
+    struck(from, to) > 1
+}

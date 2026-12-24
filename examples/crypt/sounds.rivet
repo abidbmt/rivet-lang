@@ -1,0 +1,66 @@
+use arena.{heard, screen}
+use fighter.{Noise}
+
+-- STAND-IN sounds from Roblox's own library, until the crypt has its own.
+
+asset struct Steel {
+    @id(9120972444, volume: 0.4, range: 125)
+    swish: Sound
+
+    @id(9120811299, volume: 0.8, range: 140)
+    stopped: Sound
+
+    @id(9120871244, volume: 0.7, range: 140)
+    struck: Sound
+}
+
+enum Voice {
+    Swish
+    Stopped
+    Struck
+}
+
+client let luck = Random.new()
+
+client fn play(voice: Voice, at: Vector3, speed: number) {
+    let from = Part(
+        Size: Vector3(0.1, 0.1, 0.1),
+        CFrame: CFrame(at),
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        Transparency: 1,
+        Parent: workspace,
+    )
+
+    let sound = match voice {
+        Swish => Steel.of(from).swish
+        Stopped => Steel.of(from).stopped
+        Struck => Steel.of(from).struck
+    }
+
+    sound.PlaybackSpeed = speed * luck.NextNumber(0.93, 1.07)
+    sound.Play()
+
+    after(2) {
+        from.Destroy()
+    }
+}
+
+client fn place_of(id: int) -> Vector3? {
+    let man = screen.at.thing(id) ?? return nil
+    screen.place(man)?.Position
+}
+
+client {
+    heard.push(|noise: Noise| {
+        match noise {
+            Swish(of, blow) => play(.Swish, place_of(of) ?? return, if blow >= 4 { 0.75 } else { 1 })
+            Hit(of, _, _, _) => play(.Struck, place_of(of) ?? return, 0.9)
+            Block(of, _) => play(.Stopped, place_of(of) ?? return, 0.8)
+            Parry(of, _) => play(.Stopped, place_of(of) ?? return, 1.35)
+            Clank(_, at) => play(.Stopped, at, 0.95)
+        }
+    })
+}

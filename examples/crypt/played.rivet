@@ -1,0 +1,284 @@
+use rivet.act.{Host, RATE, host}
+use arena.{arena, rules, screen}
+use fighter.{Fighter, Hands, Kept, Near, Noise, Own, start}
+use kinds.{kind_named}
+use foes.{foe, foes, remove, seed}
+use map.{free, middle, open_between, struck, CELL, is_stone, square}
+use numbers.{METRE}
+use person.{Seen, play_as, seen}
+
+-- The crypt played by a script, for its tests.
+
+test("walls keep a body out and stop a look, and a doorway lets both through") {
+    -- Into the hall's wall, and along it past the joints between stones.
+    let pushed = free(middle(2, 12) + Vector3(-CELL * 0.4, 0, 0), 0.3 * METRE)
+    expect(pushed.X >= 2 * CELL + 0.3 * METRE - 0.001)
+    var at = middle(20, 11)
+
+    for _ in 1..200 {
+        at = free(at + Vector3(0.05, 0, -0.1), 0.3 * METRE)
+    }
+
+    expect(math.abs(at.Z - 11 * CELL - 0.3 * METRE) < 0.001)
+    expect(at.X > middle(20, 11).X + 9.9)
+    let eye = Vector3(0, 1.6 * METRE, 0)
+    expect(open_between(middle(8, 12) + eye, middle(30, 12) + eye))
+    expect(not open_between(middle(8, 16) + eye, middle(30, 16) + eye))
+    expect(math.abs(struck(middle(8, 11), middle(8, 1)) - 0.45) < 0.001)
+    expect(struck(eye, Vector3(0, -1.6 * METRE, 0)) == 0)
+    expect(math.abs(struck(middle(8, 12) + eye, middle(8, 12) - eye) - 0.5) < 0.001)
+}
+
+-- A server of the test's own, whose steps run as fast as they go.
+fn quiet() -> Host[Near, Own, Kept, Hands, Noise] {
+    let server = host(rules(), |_, _, _, _, _| {})
+    server.rules.careful = false
+    server
+}
+
+fn put(server: Host[Near, Own, Kept, Hands, Noise], kind: string, side: int, at: Vector3, facing: number = 0) -> Fighter {
+    let man = server.add()
+    man.near.kind = kind_named(kind)
+    man.near.side = side
+    man.kept().home = at
+    man.kept().facing = facing
+    start(man)
+    man
+}
+
+fn turns(server: Host[Near, Own, Kept, Hands, Noise], seconds: number) {
+    for _ in 1..math.round(seconds * RATE) {
+        server.turn()
+    }
+}
+
+test("a blade meets every body on its way once") {
+    let server = quiet()
+    let from = middle(34, 14)
+    let man = put(server, "Friend", 1, from)
+    let row: [Fighter] = []
+
+    for i in -2..2 {
+        let way = math.rad(i * 34)
+        row.push(put(server, "Swordsman", 2, from + Vector3(math.sin(way) * 1.4, 0, -math.cos(way) * 1.4 - 0.4) * METRE))
+    }
+
+    let behind = put(server, "Swordsman", 2, from + Vector3(0, 0, 1.5 * METRE))
+    server.turn()
+    man.hands.cut.press()
+    turns(server, 1)
+
+    for foe in row {
+        expect(foe.near.health == 140)
+    }
+
+    expect(behind.near.health == 160)
+    expect(man.near.doing == .Ready)
+}
+
+test("a wall stops a blade, and a shield does from the front alone") {
+    let server = quiet()
+
+    -- The wall to the right, where the first blow begins.
+    let man = put(server, "Friend", 1, middle(23, 14) + Vector3(-0.35 * CELL, 0, 0), 3)
+    let foe = put(server, "Swordsman", 2, man.near.at + Vector3(0, 0, 1.3 * METRE), 0)
+    server.turn()
+    man.hands.cut.press()
+    turns(server, 0.4)
+    expect("{man.near.doing}" == "Stagger(seconds: 0.45, open: false)")
+    expect(foe.near.health == 160)
+
+    let open = put(server, "Friend", 1, middle(34, 14))
+    let shield = put(server, "Swordsman", 2, open.near.at + Vector3(0, 0, -1.5 * METRE), 3)
+    shield.hands.guard = true
+    turns(server, 0.5)
+    open.hands.cut.press()
+    turns(server, 0.4)
+    expect(shield.near.health == 160 and shield.own().shield == 55)
+    expect("{open.near.doing}" == "Stagger(seconds: 0.45, open: false)")
+    turns(server, 1)
+
+    -- A heavy one beats the shield aside.
+    open.hands.heavy.press()
+    turns(server, 0.7)
+    expect(math.abs(shield.near.health - 160 + 55 / 3) < 0.01)
+    expect("{shield.near.doing}" == "Stagger(seconds: 1.1, open: true)")
+
+    -- From behind there is no shield.
+    turns(server, 2)
+    shield.near.yaw = 0
+    let before = shield.near.health
+    open.hands.cut.press()
+    turns(server, 0.4)
+    expect(shield.near.health == before - 20)
+}
+
+-- Four who press everything at random, so many steps. Now and then they let go; who is stuck then, or in a
+-- wall, comes back.
+fn mash(steps: int) -> [string] {
+    let stuck: [string] = []
+    let server = quiet()
+    let luck = Random.new(3)
+    let men: [Fighter] = []
+
+    for i in 1..4 {
+        men.push(put(server, if i % 2 == 0 { "Friend" } else { "Swordsman" }, i, middle(32 + i, 14)))
+    }
+
+    for step in 1..steps {
+        for man in men {
+            let hands = man.hands
+            hands.there = true
+
+            if luck.NextInteger(1, 6) == 1 {
+                hands.cut.press()
+            }
+
+            if luck.NextInteger(1, 20) == 1 {
+                hands.heavy.press()
+            }
+
+            if luck.NextInteger(1, 10) == 1 {
+                hands.guard = not hands.guard
+            }
+
+            if luck.NextInteger(1, 15) == 1 {
+                hands.ahead = luck.NextNumber(-1, 1)
+                hands.side = luck.NextNumber(-1, 1)
+                hands.yaw = luck.NextNumber(-3, 3)
+            }
+
+            if man.near.doing == .Fallen {
+                start(man)
+            }
+        }
+
+        server.turn()
+
+        if step % 3000 == 0 {
+            await task.wait()
+
+            for man in men {
+                man.hands.guard = false
+                man.hands.ahead = 0
+                man.hands.side = 0
+            }
+
+            turns(server, 6)
+
+            for man in men {
+                let still = man.near.velocity.Magnitude == 0 and (man.near.doing == .Ready or man.near.doing == .Fallen)
+
+                if not still or is_stone(square(man.near.at.X), square(man.near.at.Z)) {
+                    stuck.push("step {step}: {man.near}")
+                }
+            }
+        }
+    }
+
+    stuck
+}
+
+test("whatever is pressed, nobody is stuck") {
+    expect((await mash(9000)).join("; ") == "")
+}
+
+client remote fn play(number: int?) {
+    play_as(number)
+}
+
+client remote fn ask() {
+    seen.backs += screen.backs
+    tell(seen)
+}
+
+let told: [string: Seen] = [:]
+
+server remote fn tell(player: Player, seen: Seen) {
+    told[player.Name] = seen
+}
+
+-- What the server decided, by name.
+let counts: [string: int] = [:]
+
+fn count_noises(of: int) {
+    let say = arena.at.say
+
+    arena.at.say = |noise| {
+        match noise {
+            Parry(who, _) => if who == of { counts["parried"] += 1 }
+            Hit(who, _, _, _) => counts[if who == of { "struck" } else { "hits" }] += 1
+            Block(who, _) => counts[if who == of { "blocked" } else { "stopped" }] += 1
+            _ => {}
+        }
+
+        say(noise)
+    }
+}
+
+-- A person fights the one enemy for so long; both rise again where they began.
+test("one against one: a parry that is in time on the player's screen counts") {
+    seed(4)
+    let ana = await join("Ana")
+    await task.wait(1)
+    let man = arena.of(ana)[1]
+    count_noises(man.id)
+    play(ana, 7)
+    var fell = 0
+    var won = 0
+
+    for _ in 1..60 * 60 {
+        await task.wait(1 / 60)
+
+        if foes[1].man.near.doing == .Fallen and foes[1].man.near.since.age() > 1.5 {
+            won += 1
+            remove(foes[1])
+            let _ = foe("Swordsman", 8, 10, facing: 2.9)
+        }
+
+        if man.near.doing == .Fallen and man.near.since.age() == 1 {
+            fell += 1
+        }
+    }
+
+    play(ana, nil)
+    await task.wait(1)
+    ask(ana)
+    await task.wait(0.5)
+    let hers = told["Ana"] ?? return
+    print("won {won}, fell {fell}; {hers}; the server {counts}")
+    expect(won > 0)
+    expect(hers.parried >= hers.in_time)
+    expect(hers.parried == counts["parried"])
+}
+
+-- Two players against each other. Whoever is struck at judges, on their own screen.
+test("a duel: a parry in time on the defender's screen counts") {
+    seed(1)
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    await task.wait(1)
+    remove(foes[1])
+    let one = arena.of(ana)[1]
+    let two = arena.of(bo)[1]
+    two.near.side = 2
+    two.kept().home = middle(8, 10)
+    two.kept().facing = 2.9
+    start(two)
+    play(ana, 5)
+    play(bo, 6)
+    count_noises(one.id)
+    await task.wait(60)
+    play(ana, nil)
+    play(bo, nil)
+    await task.wait(1)
+    ask(ana)
+    ask(bo)
+    await task.wait(0.5)
+    let hers = told["Ana"] ?? return
+    let his = told["Bo"] ?? return
+    print("hers {hers}; his {his}; the server of hers {counts}")
+    expect(hers.parried >= hers.in_time)
+    expect(his.parried >= his.in_time)
+    expect(hers.parried == counts["parried"])
+}
