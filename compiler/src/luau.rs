@@ -712,6 +712,7 @@ fn write_with(
         lets: Vec::new(),
         tables,
         testing,
+        marked: HashSet::new(),
         voices: false,
         story,
         play: tests.is_some_and(|r| r.on_roblox),
@@ -808,6 +809,27 @@ fn write_with(
         if !program.benches.is_empty() {
             w.lines(crate::runtime::BENCH_ONCE);
         }
+    }
+    // The tests that can end without checking anything: what each says of
+    // it, after its function in the tests' list.
+    let mut unsure: HashMap<&str, String> = HashMap::new();
+    if testing || w.play {
+        for s in &body.stmts {
+            if let TStmt::Fn { f, .. } = s
+                && !program.benches.contains(f)
+                && let Some(name) = &program.fns[*f as usize].test
+                && let Some(checks) = unsure_checks(program, &program.fns[*f as usize].body)
+            {
+                let first = checks.iter().map(|&e| program.expr(e).span);
+                let first = first.min_by_key(|s| s.start).unwrap();
+                let at = w.place_of(first);
+                unsure.insert(name, format!(", false, {at}, rivet_checked"));
+                w.marked.extend(checks);
+            }
+        }
+    }
+    if !unsure.is_empty() {
+        w.line("local rivet_checked = { false }");
     }
     for s in services(program, &used) {
         w.line(&format!("local {s} = game:GetService(\"{s}\")"));
@@ -1715,7 +1737,8 @@ fn write_with(
             if bench {
                 w.line(&format!("{{{n}, {f}, true}},"));
             } else {
-                w.line(&format!("{{{n}, {f}}},"));
+                let checks = unsure.get(name).map_or("", |s| s.as_str());
+                w.line(&format!("{{{n}, {f}{checks}}},"));
             }
         }
         w.indent -= 1;
@@ -1815,7 +1838,8 @@ fn write_with(
         for (name, f) in tests {
             let mut n = String::new();
             string(&mut n, name);
-            w.line(&format!("{{{n}, {f}}},"));
+            let checks = unsure.get(name).map_or("", |s| s.as_str());
+            w.line(&format!("{{{n}, {f}{checks}}},"));
         }
         w.indent -= 1;
         w.line("}");
@@ -2192,6 +2216,55 @@ fn saves_set(p: &Program, kept: &[bool]) -> bool {
         .iter()
         .zip(kept)
         .any(|(s, &k)| k && s.fields.iter().any(|(_, ty, _)| has(p, *ty)))
+}
+
+/// The `expect`s of a test that can end without running one: none of them
+/// is a line of the test's own that every way through it reaches, as when it
+/// may `return` first or holds them all in an `if`. Nothing for a test that
+/// always checks something, or that holds no `expect`: that one checks that
+/// nothing stops.
+fn unsure_checks(p: &Program, body: &Block) -> Option<Vec<TExprId>> {
+    let is = |e: TExprId| {
+        matches!(
+            p.expr(e).kind,
+            TExprKind::Builtin(Builtin::Expect | Builtin::ExpectCmp(_), _)
+        )
+    };
+    let mut checks = Vec::new();
+    p.each_expr_in_block(body, &mut |e| {
+        if is(e) {
+            checks.push(e);
+        }
+    });
+    let leaves = std::cell::Cell::new(false);
+    let mut look = |e: TExprId| {
+        if matches!(
+            p.expr(e).kind,
+            TExprKind::Return(_) | TExprKind::Try(_) | TExprKind::TryCall(_)
+        ) {
+            leaves.set(true);
+        }
+    };
+    for s in &body.stmts {
+        p.each_expr_in_stmt(s, &mut look);
+        if leaves.get() {
+            break;
+        }
+        if let TStmt::Expr { expr, .. } = s
+            && is(*expr)
+        {
+            return None;
+        }
+    }
+    if let Some(e) = body.tail
+        && is(e)
+    {
+        p.each_expr(e, &mut look);
+        if !leaves.get() {
+            return None;
+        }
+    }
+    (!checks.is_empty()).then_some(checks)
 }
 
 /// Whether the program needs Roblox to run: an Instance, a service, an
@@ -3552,6 +3625,9 @@ struct Writer<'a> {
     tables: HashMap<usize, String>,
     /// Writing the tests' module, which runs off Roblox.
     testing: bool,
+    /// Each `expect` that says it ran, of the tests that can end without
+    /// one (`unsure_checks`).
+    marked: HashSet<TExprId>,
     /// This side reads an asset struct's sound, so `Play` and `Stop` on a
     /// `Sound` go through `rivet_sound_play` and `rivet_sound_stop`
     /// (`runtime::VOICES`).
@@ -9234,6 +9310,9 @@ impl Writer<'_> {
                 let at = self.place_of(x.span);
                 let what = self.source_of(x.span);
                 let v = self.value(args[0]);
+                if self.marked.contains(&e) {
+                    self.line("rivet_checked[1] = true");
+                }
                 self.line(&format!(
                     "if not {} then rivet_expect({at}, {what}) end",
                     v.at(P_UNARY)
@@ -9263,6 +9342,9 @@ impl Writer<'_> {
                     let (sym, _) = op_info(op);
                     format!("{l} {sym} {r}")
                 };
+                if self.marked.contains(&e) {
+                    self.line("rivet_checked[1] = true");
+                }
                 self.line(&format!(
                     "if not ({test}) then rivet_expect({at}, {what}, {l}, {r}, \"{a}\", \"{b}\") end"
                 ));
@@ -10193,7 +10275,16 @@ impl Writer<'_> {
         self.line("do");
         self.indent += 1;
         let lv = self.value(list);
-        let l = self.held(list, lv);
+        let mut l = self.held(list, lv);
+        // `names.retain(|names| ...)`: the loop reads the list by its name,
+        // which the item would hide.
+        if let Some((item, _)) = inline
+            && self.names[item as usize] == l
+        {
+            let whole = self.temp();
+            self.line(&format!("local {whole} = {l}"));
+            l = whole;
+        }
         let f = match inline {
             Some(_) => String::new(),
             None => {

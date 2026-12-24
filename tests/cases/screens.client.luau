@@ -169,6 +169,7 @@ do
 		do
 			do
 				local _8 = Instance.new("UIListLayout")
+				_8.SortOrder = Enum.SortOrder.LayoutOrder
 				_8.Parent = frame_
 			end
 

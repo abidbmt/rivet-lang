@@ -3751,7 +3751,10 @@ do
 		rivet_resume(w[3], table.unpack(w[4], 1, w[4].n))
 	end
 	local stop = rivet_stop and rivet_stop[1]
-	if stop == nil then
+	local checked = rivet_tests[rivet_pick][5]
+	if stop == nil and checked ~= nil and not checked[1] then
+		print("--rivet--\nunchecked\n" .. rivet_tests[rivet_pick][4])
+	elseif stop == nil then
 		print(if rivet_tests[rivet_pick][3] then rivet_benched() else "--rivet--\nok")
 	elseif type(stop) == "table" and stop.rivet_expect then
 		print("--rivet--\nexpect\n" .. stop.rivet_expect)
@@ -4411,6 +4414,9 @@ else
 		rivet_result = "error\n" .. rivet_failed
 	elseif rivet_result == nil then
 		rivet_result = "error\nthe test still ran after RIVET_LIMIT s"
+	elseif rivet_result == "ok" and test[5] ~= nil and not test[5][1] then
+		-- It ran none of the `expect`s it holds: the first is there.
+		rivet_result = "unchecked\n" .. test[4]
 	end
 end
 -- With `rivet test --verbose`: the bytes the server sent each player, weighed

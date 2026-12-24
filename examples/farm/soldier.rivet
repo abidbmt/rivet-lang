@@ -51,7 +51,10 @@ pub struct Near {
     grip: Grip = .Raising
     grip_since: Since = Since()
 
-    -- The ground walked so far, in studs: the feet and the gun go by it.
+    -- The gun is carried low, for a run.
+    low: bool = false
+
+    -- The strides made so far, two steps each: the feet and the gun go by it.
     stride: number = 0
 }
 

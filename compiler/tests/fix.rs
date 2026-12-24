@@ -101,7 +101,7 @@ fn one_file_of_a_game() {
         out.starts_with(
             "game/main.rivet:7:11: Write `on Garden.added`\n\
              game/main.rivet:30:22: Write `coin_pack.buy()`\n\
-             game/main.rivet:53:13: Write `Step.cases`\n"
+             game/main.rivet:61:13: Write `Step.cases`\n"
         ),
         "{out}"
     );
@@ -117,6 +117,7 @@ fn one_file_of_a_game() {
         read(&here().join("fixed/main.rivet"))
             .replace("a > b", "a >= b")
             .replace("math.lerp(low, high, 0.5)", "low + (high - low) * 0.5")
+            .replace("at = math.lerp(at, goal, 0.5)", "at += (goal - at) * 0.5")
             .replace("[Step] = Step.cases", "[Step] = [.Walk, .Run, .Leap]")
     );
     assert_eq!(

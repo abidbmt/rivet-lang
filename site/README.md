@@ -23,7 +23,7 @@ Then publish it, from main:
 
 One file, `page/index.html`, which `page.py` gives the list of pages and games. It reads the docs' markdown itself, a page at a time: `docs/<page>.json`, and all of them, `docs.json`, for the search. The compiler and the playground's editor load behind the page being read, so its text never waits for them.
 
-Its addresses are plain names, which the artifact's address keeps: `#docs` (the start), `#docs-tour-01-first-script` (a page of the docs, its path without `.md`, `/` as `-`; a folder's README is the folder), `#docs-guides-players--the-leaderboard` (a heading on it, named as GitHub names it), `#docs-forms` (language.md), `#docs-reference-act` (framework/act.md), `#playground`, `#games`, `#fray` (a large game), `#fray-beside`, `#fray-mistakes`.
+Its addresses are plain names, which the artifact's address keeps: `#docs` (the start), `#docs-tour-01-first-script` (a page of the docs, its path without `.md`, `/` as `-`; a folder's README is the folder), `#docs-guides-players--the-leaderboard` (a heading on it, named as GitHub names it), `#docs-forms` (language.md), `#docs-reference-act` (framework/act.md), `#docs-reference-witness` (framework/witness.md), `#playground`, `#games`, `#fray` (a large game), `#fray-beside`, `#fray-mistakes`.
 
 - **A `rivet` sample has "Try it"**, which opens the program the page has built up to that sample, by the rules `compiler/tests/docs.rs` builds it with, with the cursor on the sample. A sample that needs a package or a Luau module stays on the page, and so does a piece of language.md that isn't a program alone.
 - **A `luau,beside` block stands beside its Rivet**, and under it on a phone.

@@ -25,13 +25,13 @@ git -C /tmp/creator-docs sparse-checkout set content/en-us/reference/engine
 python3 tools/roblox-api.py /tmp/API-Dump.json /tmp/creator-docs <version>   # needs PyYAML
 ```
 
-The version is left out when the dump is of the build the docs name. A member a game called that a build takes away then stops compiling, as `PlaceSettings.GetAvatarType()` did in 0.751 (`tests/cases/gone-member.rivet`), on the day the servers lose it.
+The version is left out when the dump is of the build the docs name. A member a game called that a build takes away then stops compiling, as `PlaceSettings.GetAvatarType()` did in 0.751, on the day the servers lose it.
 
 `rollouts.txt` comes from the same dump: every switch for a change Roblox rolls out, a service's property of type `Enum.RolloutState` that a place file holds, whether or not a script may read it. `rivet test --roblox --next` turns on each one the test place leaves at `Default` (`src/next.rs`).
 
 ## What it keeps, and how it types
 
-- What a game script may use, and what only a Studio plugin may (PluginSecurity), its line ending in ` plugin`: the compiler reads those only for a plugin (`roblox::plugin_base`). A property a game may read and a plugin may also set ends in ` plugin-set`. No member that needs Roblox's own security, nothing deprecated, nothing not scriptable.
+- What a game script may use, and what only a Studio plugin may (PluginSecurity), its line ending in ` plugin`: the compiler reads those only for a plugin (`roblox::plugin_base`). A property a game may read and a plugin may also set ends in ` plugin-set`. No member that needs Roblox's own security, nothing deprecated, nothing not scriptable. `PlaceSettings` is marked ` plugin` whole, though the dump lets any script use it: its docs ask for `PluginOrOpenCloud`, and a Script on a server gets nil (`NOT_A_GAMES` in the tool; Roblox 0.751.0.7511604, 2026-12-24).
 - A property whose type is a class is optional (`Parent: Instance?`), since any of them can be nil. So is what a method gives back when its type is a class (`GetPlayerFromCharacter(...) -> Player?`), except `GetService` and `Animator.LoadAnimation`, whose docs say they always give one (`NEVER_NIL` in the tool).
 - Event parameters and method parameters are as the dump says, not optional, unless the docs mark them `?`.
 - Where the docs' prose says more than their types, the tool lists the signature Rivet uses, with the sentence it comes from (`OVERRIDES` in the tool, for a library's function, a class's method or a data type's method): `math.random(m: int, n: int) -> int`, `Random.NextInteger(...) -> int`. Two types are there for these alone: `Self`, the class a method is called on (`Clone() -> Self?`, so `part.Clone()` gives a `Part?`), and `event(...)`, an event a method gives with the values it fires (`GetPropertyChangedSignal(property: string) -> event()`, which `on` takes). A method with several forms is listed once for each, and a call takes the one whose count of values fits: `WaitForChild(childName: string) -> Instance`, since its docs say it waits until the child is there, and `WaitForChild(childName: string, timeOut: number) -> Instance?`.
