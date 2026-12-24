@@ -49,7 +49,7 @@ What a shell goes through, the car loses: its engine, its gearbox, a wheel, the 
 
 ## Whose work is in it
 
-The sounds are the farm's file, slowed down: see [its list](../farm/README.md#whose-work-is-in-it).
+The sounds of shots and steel are the farm's file, slowed down: see [its list](../farm/README.md#whose-work-is-in-it). The engine's, [engine.ogg](sounds/engine.ogg), is worked out by a program: six cylinders at 1,500 turns, no recording.
 
 ## Whose numbers
 

@@ -131,6 +131,7 @@ client fn fields(world: Folder, land: Valley, from: number, to: number, size: nu
 
 pub client fn build(land: Valley) {
     workspace.FindFirstChild("Baseplate")?.Destroy()
+    workspace.FindFirstChildOfClass("SpawnLocation")?.Destroy()
     let world = Folder(Name: "Valley")
     world.Parent = workspace
 
@@ -172,6 +173,12 @@ pub client fn build(land: Valley) {
         Material: .SmoothPlastic,
         Parent: world,
     )
+
+    -- Thin air: what is 500 metres away has to be seen.
+    if let air = Lighting.FindFirstChildOfClass("Atmosphere") as? Atmosphere {
+        air.Density = 0.12
+        air.Haze = 0
+    }
 
     Lighting.EnvironmentDiffuseScale = 0.15
     Lighting.Ambient = Color3.fromRGB(150, 147, 141)

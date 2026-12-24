@@ -1,10 +1,13 @@
 use numbers.{METRE}
 
--- Every sound lies in one uploaded file, and each plays its own stretch of it, in seconds.
+-- The engine, which goes round, and all the others in one file: each plays its own stretch of it, in seconds.
 
 asset struct Recorded {
     @id(89584015883763)
     sheet: Sound
+
+    @file("sounds/engine.ogg", looped: true)
+    engine: Sound
 }
 
 client let SHEET = [
@@ -52,4 +55,23 @@ pub client fn play(name: string, count: int, at: Vector3, volume: number, speed:
     after(late + (to - from) / sound.PlaybackSpeed + 0.3) {
         there.Destroy()
     }
+}
+
+let RECORDED = 1500      -- turns a minute, in the engine's file
+
+-- The engine of a vehicle, in one of its parts.
+pub client fn engine_in(part: BasePart) -> Sound? {
+    let sound = Recorded.engine.Clone() ?? return nil
+    sound.RollOffMode = .InverseTapered
+    sound.RollOffMinDistance = 4 * METRE
+    sound.RollOffMaxDistance = 250 * METRE
+    sound.Volume = 0
+    sound.Parent = part
+    sound.Play()
+    sound
+}
+
+pub client fn turn_engine(sound: Sound, revs: number, runs: bool) {
+    sound.PlaybackSpeed = math.max(revs, 400) / RECORDED
+    sound.Volume = if runs { 0.2 + 0.4 * math.clamp(revs / 2800, 0, 1) } else { 0 }
 }

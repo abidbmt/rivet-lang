@@ -1,11 +1,13 @@
-use aboard.{Aboard, aboard, carrier}
+use aboard.{Aboard, aboard, carrier, mine}
 use arena.{me, screen}
 use crew.{turret_at}
 use ground.{my_ground}
 use numbers.{METRE, studs}
 use shape.{pieces}
+use sounds.{engine_in, turn_engine}
 use things.{Man, Mover, Side, man_of}
 use vehicle.{Moves, Vehicle}
+use view.{behind}
 use wheels.{heading, lift}
 
 -- The vehicles and the men as grey boxes. The hull is where the library has it in this frame; the wheels stand on the
@@ -19,6 +21,7 @@ struct Shown {
     offs: [CFrame]
     moves: [Moves]
     wheels: [BasePart]
+    engine: Sound?
 }
 
 struct Figure {
@@ -47,7 +50,7 @@ client fn plain(part: BasePart, folder: Folder) {
 
 client fn made(vehicle: Vehicle, side: Side) -> Shown {
     let folder = Folder(Name: vehicle.name, Parent: workspace)
-    let shown = Shown(folder: folder, parts: [], shades: [], offs: [], moves: [], wheels: [])
+    let shown = Shown(folder: folder, parts: [], shades: [], offs: [], moves: [], wheels: [], engine: nil)
 
     for piece in pieces(vehicle) {
         let part: BasePart = if piece.wedge { WedgePart() } else { Part() }
@@ -72,7 +75,14 @@ client fn made(vehicle: Vehicle, side: Side) -> Shown {
         shown.wheels.push(bar)
     }
 
+    shown.engine = engine_in(shown.parts[1])
+
     shown
+}
+
+client fn drives_it(found: Aboard) -> bool {
+    let (its, place, _) = mine() ?? return false
+    its.car.number == found.car.number and place.job == .Driver and not behind
 }
 
 client fn put(shown: Shown, found: Aboard) {
@@ -81,6 +91,7 @@ client fn put(shown: Shown, found: Aboard) {
     let hull = found.world(CFrame(-chassis.middle))
     let turret = found.world(turret_at(vehicle, found.turn))
     let gun = found.gun()
+    let drives = drives_it(found)
 
     for (i, part) in shown.parts.enumerate() {
         let on_it = match shown.moves[i] {
@@ -90,9 +101,14 @@ client fn put(shown: Shown, found: Aboard) {
         }
 
         part.CFrame = on_it * shown.offs[i]
+
+        -- The barrel would swing through the driver's view.
+        part.LocalTransparencyModifier = if drives and shown.moves[i] == .Gun { 1 } else { 0 }
     }
 
     let car = found.car
+
+    turn_engine(shown.engine!, car.revs, runs: car.able.drive > 0 and not car.lost)
 
     if car.lost != shown.lost {
         shown.lost = car.lost

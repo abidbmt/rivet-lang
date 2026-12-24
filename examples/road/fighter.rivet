@@ -27,6 +27,7 @@ let SPEED_OFF = 0.35
 let HOLDS = 0.0016
 let LEARNS = 0.5         -- what is left of a mistake after a shot he saw land
 let SHOWS_EVERY = 8      -- seconds
+let SETTLES = 0.75       -- and how much steadier a bad hand is with each
 let HOLDS_FOR = 0.9      -- seconds on the target before he fires
 
 pub enum Plan {
@@ -59,6 +60,7 @@ pub struct Fighter {
     -- His mistakes, as shares and radians. They are new with each target. And how much greater they are than those of a
     -- good crew, and how much slower he sees.
     errs: number = 1
+    loose: number = 1
     far_off: number = 0
     speed_off: number = 0
     aside: number = 0
@@ -151,6 +153,7 @@ fn look(fighter: Fighter, car: Car, tick: int) {
 pub fn meet(fighter: Fighter, number: int) {
     fighter.target = number
     fighter.sure = 0
+    fighter.loose = fighter.errs
     fighter.far_off = bell(luck) * FAR_OFF * fighter.errs
     fighter.speed_off = bell(luck) * SPEED_OFF * fighter.errs
     hold(fighter)
@@ -207,12 +210,13 @@ pub fn wants(fighter: Fighter, car: Car, other: Car, shell: Shell, from: Vector3
 pub fn learn(fighter: Fighter) {
     fighter.far_off = fighter.far_off * LEARNS + bell(luck) * 0.05
     fighter.speed_off = fighter.speed_off * LEARNS + bell(luck) * 0.1
+    fighter.loose = math.max(fighter.loose * SETTLES, 1)
 }
 
 -- No two shots are held alike.
 fn hold(fighter: Fighter) {
-    fighter.aside = bell(luck) * HOLDS
-    fighter.high = bell(luck) * HOLDS
+    fighter.aside = bell(luck) * HOLDS * fighter.loose
+    fighter.high = bell(luck) * HOLDS * fighter.loose
 }
 
 -- Whether the gun, lower than his eye, has nothing before it. If not he aims higher, or gets nearer to going elsewhere.
