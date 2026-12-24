@@ -101,7 +101,7 @@ In Studio, `rivet play my-game` starts a playtest and shows its output in your t
 
 ## Make it a test
 
-Players say: "Sometimes I have one round too few after a reload." Here is the reload. It is close to [the farm](../../examples/farm/gun.rivet)'s, where a carbine holds 30 rounds in its magazine and one more in the chamber:
+Players say: "Sometimes I have one round too few after a reload." Here is the reload. It is close to [the library's own](../../framework/rifle.rivet), where a carbine holds 30 rounds in its magazine and one more in the chamber:
 
 ```rivet,new
 struct Gun {

@@ -1,8 +1,6 @@
-use numbers.{METRE}
-
 -- Every sound lies in one uploaded file, and each plays its own stretch of it, in seconds.
 
-client let SHEET = [
+pub client let SHEET = [
     "bolt": (0.2500, 0.3783),
     "boltHome": (1.1957, 1.4730),
     "cloth": (7.4317, 8.0399),
@@ -32,75 +30,3 @@ client let SHEET = [
     "wood2": (38.2986, 38.8703),
     "wood3": (39.0703, 39.7703),
 ]
-
--- A shot is far louder than all else, and two at once must fit in what the speakers can give.
-let LOUD = 0.62
-
--- How much of a sound from the side the other ear gets.
-let BOTH = 0.3
-
--- How far a sound goes, in metres: a rifle over the whole farm, a step over a room.
-let CARRIES = 45
-
-client var template: Sound? = nil
-client var last: [string: int] = [:]
-client let luck = Random.new()
-
-pub client fn load_sounds(voice: Sound) {
-    template = voice
-}
-
--- One of `count` of its kind, never the same twice running.
-pub client fn one_of(name: string, count: int) -> string {
-    var number = luck.NextInteger(1, count)
-
-    if number == last[name] {
-        number = number % count + 1
-    }
-
-    last[name] = number
-    "{name}{number}"
-}
-
--- Heard in the player's own head without `at`, and from a place with it, as far as `carries` metres and as
--- late as sound takes to come. Within `near` metres it is as loud as it gets.
-pub client fn play(name: string, volume: number, at: Vector3? = nil, carries: number = CARRIES, speed: number = 1, near: number = 2.5) {
-    let made = template?.Clone() ?? return
-    let (from, to) = SHEET[name]!
-    made.PlaybackRegion = NumberRange.new(from, to)
-    made.PlaybackRegionsEnabled = true
-    made.PlaybackSpeed = speed + luck.NextNumber(-0.05, 0.05)
-    made.Volume = volume * LOUD
-    made.RollOffMode = .InverseTapered
-    made.RollOffMinDistance = near * METRE
-    made.RollOffMaxDistance = carries * METRE
-    let long = (to - from) / made.PlaybackSpeed + 0.2
-
-    if let place = at {
-        let there = Attachment(Parent: workspace.Terrain, WorldPosition: place)
-        let far = (workspace.CurrentCamera!.CFrame.Position - place).Magnitude / METRE
-        made.Parent = there
-
-        -- Roblox gives a sound from the side to one ear alone, and no real one does that: some of it is in both.
-        let both = made.Clone() ?? return
-        both.Volume = made.Volume * BOTH * math.min(near / math.max(far, 0.1), 1)
-        both.Parent = SoundService
-
-        after(far / 340) {
-            made.Play()
-            both.Play()
-        }
-
-        after(far / 340 + long) {
-            there.Destroy()
-            both.Destroy()
-        }
-    } else {
-        made.Parent = SoundService
-        made.Play()
-
-        after(long) {
-            made.Destroy()
-        }
-    }
-}
