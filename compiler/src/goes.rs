@@ -494,12 +494,27 @@ impl Goes<'_> {
     /// `if guard.watch == .Patrol`: what each branch knows.
     fn narrow(&self, cond: TExprId, k: &Know) -> (Know, Know) {
         let (mut yes, mut no) = (k.clone(), k.clone());
-        if let TExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b) = self.p.expr(cond).kind {
-            let (place, case) = match (&self.p.expr(a).kind, &self.p.expr(b).kind) {
-                (_, TExprKind::NewCase(_, ci, _)) => (a, *ci),
-                (TExprKind::NewCase(_, ci, _), _) => (b, *ci),
-                _ => return (yes, no),
-            };
+        if let TExprKind::Not(c) = self.p.expr(cond).kind {
+            let (yes, no) = self.narrow(c, k);
+            return (no, yes);
+        }
+        // `tool == .Put(which)` that fails may still be a `Put`.
+        let mut whole = true;
+        let asked = match self.p.expr(cond).kind {
+            TExprKind::IsCase(place, case, ref values) => {
+                whole = values.is_empty();
+                Some((BinOp::Eq, place, case))
+            }
+            TExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b) => {
+                match (&self.p.expr(a).kind, &self.p.expr(b).kind) {
+                    (_, TExprKind::NewCase(_, ci, _)) => Some((op, a, *ci)),
+                    (TExprKind::NewCase(_, ci, _), _) => Some((op, b, *ci)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        if let Some((op, place, case)) = asked {
             if let Some(eid) = self.machine(self.p.expr(place).ty)
                 && let Some(path) = self.path_of(place)
                 && case < 64
@@ -511,7 +526,7 @@ impl Goes<'_> {
                 };
                 let isnt = Fact {
                     eid,
-                    cases: now & !(1u64 << case),
+                    cases: if whole { now & !(1u64 << case) } else { now },
                 };
                 let (t, f) = if op == BinOp::Eq {
                     (is, isnt)

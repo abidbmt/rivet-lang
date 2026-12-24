@@ -207,7 +207,8 @@ impl<'a> Linter<'a> {
             | ExprKind::Field(a, _)
             | ExprKind::OptField(a, _)
             | ExprKind::Unwrap(a)
-            | ExprKind::Is(a, _)
+            | ExprKind::Is(a, _, _)
+            | ExprKind::IsCase(a, _, _)
             | ExprKind::As(a, _)
             | ExprKind::AsOpt(a, _)
             | ExprKind::Return(Some(a)) => self.own_expr(*a, f),

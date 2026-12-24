@@ -1627,6 +1627,7 @@ fn one_item(p: &Program, s: &TStmt) -> Option<(TExprId, TExprId, String)> {
                 | TExprKind::Index(..)
                 | TExprKind::ListIndex(..)
                 | TExprKind::ListLen(_)
+                | TExprKind::IsCase(..)
                 | TExprKind::Interp(_)
         );
     });

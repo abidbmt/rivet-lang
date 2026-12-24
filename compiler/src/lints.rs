@@ -812,7 +812,8 @@ impl<'a> Linter<'a> {
                 self.expr(*b);
             }
             ExprKind::Prefix(_, a)
-            | ExprKind::Is(a, _)
+            | ExprKind::Is(a, _, _)
+            | ExprKind::IsCase(a, _, _)
             | ExprKind::As(a, _)
             | ExprKind::AsOpt(a, _)
             | ExprKind::Field(a, _)
@@ -876,7 +877,8 @@ impl<'a> Linter<'a> {
                 .all(|&(k, v)| self.calls_nothing(k) && self.calls_nothing(v)),
             ExprKind::Binary(_, a, b) => self.calls_nothing(*a) && self.calls_nothing(*b),
             ExprKind::Prefix(_, a)
-            | ExprKind::Is(a, _)
+            | ExprKind::Is(a, _, _)
+            | ExprKind::IsCase(a, _, _)
             | ExprKind::As(a, _)
             | ExprKind::AsOpt(a, _)
             | ExprKind::Field(a, _)
@@ -1140,7 +1142,8 @@ impl<'a> Linter<'a> {
             }
             ExprKind::Binary(_, a, b) => self.reads_now(*a) || self.reads_now(*b),
             ExprKind::Prefix(_, a)
-            | ExprKind::Is(a, _)
+            | ExprKind::Is(a, _, _)
+            | ExprKind::IsCase(a, _, _)
             | ExprKind::As(a, _)
             | ExprKind::AsOpt(a, _)
             | ExprKind::Field(a, _)

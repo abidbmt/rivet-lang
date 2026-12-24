@@ -903,6 +903,7 @@ macro_rules! gives_kinds {
             | TExprKind::MapEmpty(..)
             | TExprKind::Interp(_)
             | TExprKind::NewCase(..)
+            | TExprKind::IsCase(..)
             | TExprKind::EnumItem(..)
             | TExprKind::Tuple(_)
             | TExprKind::TupleGet(..)
@@ -1033,6 +1034,11 @@ pub enum TExprKind {
     Interp(Vec<Piece>),
     /// A case of a Rivet enum, by its index, with its values.
     NewCase(EnumId, u32, Vec<TExprId>),
+    /// `x is .Down`: whether an enum's value, which may be nil, is this case,
+    /// whatever the case holds. `x == .Put(which)` gives the values it must
+    /// hold too, every one of them. A case that holds nothing is one value,
+    /// compared with `Binary`.
+    IsCase(TExprId, u32, Vec<TExprId>),
     Match {
         scrutinee: TExprId,
         arms: Vec<Arm>,
@@ -1932,6 +1938,9 @@ impl Program {
                     Piece::Text(_) => None,
                 })
                 .collect(),
+            TExprKind::IsCase(x, _, values) => {
+                std::iter::once(*x).chain(values.iter().copied()).collect()
+            }
             TExprKind::Match { scrutinee, .. } => vec![*scrutinee],
             TExprKind::Coalesce(a, b) | TExprKind::OrElse(a, b) => vec![*a, *b],
             TExprKind::MakeOk(a) => a.iter().copied().collect(),

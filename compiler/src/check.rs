@@ -959,7 +959,7 @@ fn expr_name(e: &ExprKind) -> &'static str {
         ExprKind::Prefix(PrefixOp::Await, _) => "`await`",
         ExprKind::Prefix(PrefixOp::Try, _) => "`try`",
         ExprKind::Prefix(PrefixOp::Catch, _) => "`catch`",
-        ExprKind::Is(..) => "`is`",
+        ExprKind::Is(..) | ExprKind::IsCase(..) => "`is`",
         ExprKind::As(..) => "`as`",
         ExprKind::OptField(..) => "`?.`",
         ExprKind::Unwrap(_) => "`!`",
@@ -11696,14 +11696,16 @@ impl<'a> Checker<'a> {
             }
             ExprKind::As(value, ty) => self.as_kind(*value, *ty, span),
             ExprKind::AsOpt(value, ty) => self.as_opt(*value, *ty, "`as?`", span),
-            ExprKind::Is(value, ty) => {
+            ExprKind::IsCase(value, not, case) => self.is_case(*value, *not, case, span),
+            ExprKind::Is(value, not, ty) => {
                 // `x is T` is `(x as? T) != nil`, which Luau tests in place.
                 let v = self.as_opt(*value, *ty, "`is`", span);
                 if self.p.expr(v).ty == ERROR {
                     return v;
                 }
                 let nil = self.p.add(TExprKind::Nil, NIL, span);
-                self.p.add(TExprKind::Binary(BinOp::Ne, v, nil), BOOL, span)
+                let op = if *not { BinOp::Eq } else { BinOp::Ne };
+                self.p.add(TExprKind::Binary(op, v, nil), BOOL, span)
             }
             ExprKind::Tuple(items) => {
                 let want = hint.map(|h| self.p.types.strip_optional(h));
@@ -12039,6 +12041,223 @@ impl<'a> Checker<'a> {
                 self.err_expr(span)
             }
         }
+    }
+
+    /// `x is .Down` and `x is not .Down`: which case it is, whatever that
+    /// case holds. An enum whose cases hold nothing is compared with `==`,
+    /// as a number is.
+    fn is_case(&mut self, value: ExprId, not: bool, case: &tree::Name, span: Span) -> TExprId {
+        let v = self.expr(value, None);
+        let ty = self.p.expr(v).ty;
+        let own = self.p.types.strip_optional(ty);
+        let (word, sym) = if not { ("is not", "!=") } else { ("is", "==") };
+        let (en, said) = match self.p.types.get(own) {
+            Ty::OwnEnum(e, _) => (Some(*e), self.p.enums[*e as usize].has_data()),
+            Ty::Enum(_) => (None, false),
+            Ty::Error => return self.err_expr(span),
+            Ty::Result(..) => {
+                let of = self.text_of(value);
+                self.diags.push(
+                    Diagnostic::new(span, "a Result is `Ok` or `Err`, each with what it holds")
+                        .help(format!("take it out: `if let Err(why) = {of} {{ ... }}`, or `match` for both")),
+                );
+                return self.err_expr(span);
+            }
+            _ => {
+                let msg = format!(
+                    "`{word} .{}` asks which case an enum's value is, and this is {}",
+                    case.text,
+                    self.name_of(ty)
+                );
+                self.error(self.p.expr(v).span, msg);
+                return self.err_expr(span);
+            }
+        };
+        if !said {
+            let at = self.tree.expr(value).span;
+            let name = self.name_of(own);
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!("the cases of `{name}` hold nothing, so `{sym}` compares them"),
+                )
+                .old_form(Fix::Replace {
+                    title: format!("Write `{sym}`"),
+                    span: Span { start: at.end, end: case.span.start },
+                    text: format!(" {sym} ."),
+                }),
+            );
+            return self.err_expr(span);
+        }
+        let e = en.unwrap();
+        let Some(c) = self.case_index(e, &case.text, case.span) else {
+            return self.err_expr(span);
+        };
+        let empty = self.p.enums[e as usize].cases[c as usize].fields.is_empty();
+        let at = case.span;
+        self.ask_inside(v, not, |s, v| {
+            if empty {
+                let it = s.p.add(TExprKind::NewCase(e, c, Vec::new()), own, at);
+                let op = if not { BinOp::Ne } else { BinOp::Eq };
+                return s.compare(op, v, it, span);
+            }
+            s.case_test(v, c, Vec::new(), not, span)
+        })
+    }
+
+    fn case_test(
+        &mut self,
+        v: TExprId,
+        c: u32,
+        holds: Vec<TExprId>,
+        not: bool,
+        span: Span,
+    ) -> TExprId {
+        let is = self.p.add(TExprKind::IsCase(v, c, holds), BOOL, span);
+        match not {
+            true => self.p.add(TExprKind::Not(is), BOOL, span),
+            false => is,
+        }
+    }
+
+    /// A test of a value read through `?.`, asked where that value is: a
+    /// missing one answers `missing` and is never made for the test.
+    fn ask_inside(
+        &mut self,
+        v: TExprId,
+        missing: bool,
+        ask: impl FnOnce(&mut Self, TExprId) -> TExprId,
+    ) -> TExprId {
+        let x = self.p.expr(v);
+        let (ty, span) = (BOOL, x.span);
+        if let TExprKind::If {
+            cond,
+            bind: Some(l),
+            then,
+            els: Some(els),
+        } = &x.kind
+            && let (Some(t), Some(e)) = (then.tail, els.tail)
+            && then.stmts.is_empty()
+            && els.stmts.is_empty()
+            && self.is_nil(e)
+        {
+            let (cond, l) = (*cond, *l);
+            let asked = ask(self, t);
+            let missing = self.p.add(TExprKind::Bool(missing), ty, span);
+            let only = |t| Block {
+                stmts: Vec::new(),
+                tail: Some(t),
+            };
+            return self.p.add(
+                TExprKind::If {
+                    cond,
+                    bind: Some(l),
+                    then: only(asked),
+                    els: Some(only(missing)),
+                },
+                ty,
+                span,
+            );
+        }
+        ask(self, v)
+    }
+
+    /// `x == .Down` asks which case `x` is, which `is` does when the cases of
+    /// its enum hold values: `==` compares whole values. Reported, with the
+    /// fix that writes `is`.
+    fn asks_case(&mut self, ne: bool, x: ExprId, ty: TypeId, case: ExprId, span: Span) -> bool {
+        let Ty::OwnEnum(e, _) = *self.p.types.get(self.p.types.strip_optional(ty)) else {
+            return false;
+        };
+        let def = &self.p.enums[e as usize];
+        let case = match &self.tree.expr(case).kind {
+            ExprKind::Case(n) => n,
+            ExprKind::Field(of, n)
+                if matches!(&self.tree.expr(*of).kind, ExprKind::Name(o)
+                    if matches!(self.lookup(o), Some(Binding::Enum(o)) if o == e)) =>
+            {
+                n
+            }
+            _ => return false,
+        };
+        if !def.has_data() || !def.cases.iter().any(|c| c.name == case.text) {
+            return false;
+        }
+        let word = if ne { "is not" } else { "is" };
+        let new = format!("{} {word} .{}", self.text_of(x), case.text);
+        self.diags.push(
+            Diagnostic::new(
+                span,
+                format!("which case a `{}` is, is asked with `{word}`: `{new}`", def.name),
+            )
+            .old_form(Fix::Replace {
+                title: format!("Write `{word}`"),
+                span,
+                text: new,
+            }),
+        );
+        true
+    }
+
+    /// `tool == .Put(which)`: whether `tool` is that case with just those
+    /// values in it, each compared as `==` compares two of its kind.
+    fn same_case(
+        &mut self,
+        ne: bool,
+        (x, tree): (TExprId, ExprId),
+        made: TExprId,
+        span: Span,
+    ) -> Option<TExprId> {
+        let TExprKind::NewCase(e, c, holds) = &self.p.expr(made).kind else {
+            return None;
+        };
+        let (e, c, holds) = (*e, *c, holds.clone());
+        let t = &self.p.types;
+        let same = matches!(t.get(t.strip_optional(self.p.expr(x).ty)), Ty::OwnEnum(o, _) if *o == e);
+        if holds.is_empty() || !same || matches!(self.p.expr(x).kind, TExprKind::NewCase(..)) {
+            return None;
+        }
+        let case = self.p.enums[e as usize].cases[c as usize].clone();
+        let ExprKind::Call(_, args) = &self.tree.expr(tree).kind else {
+            return None;
+        };
+        let trees: Vec<ExprId> = args.iter().map(|a| a.value).collect();
+        for (i, &h) in holds.iter().enumerate() {
+            let at = self.p.expr(h).span;
+            let ty = self.p.types.strip_optional(self.p.expr(h).ty);
+            let what = match self.p.types.get(ty) {
+                Ty::Tuple(_) => "a tuple, which is taken apart",
+                Ty::Result(..) => "a Result, which is `Ok` or `Err`",
+                Ty::OwnEnum(o, _)
+                    if self.p.enums[*o as usize].has_data()
+                        && !matches!(&self.p.expr(h).kind, TExprKind::NewCase(_, _, vs) if vs.is_empty()) =>
+                {
+                    "an enum's value, which holds values of its own"
+                }
+                _ => {
+                    if let Some(&t) = trees.get(i)
+                        && let Some((made, _)) = self.new_table(h, t)
+                    {
+                        let gives = if ne { "true" } else { "false" };
+                        self.error(at, format!("this is always {gives}: {made}, so no other value is it"));
+                    }
+                    continue;
+                }
+            };
+            let names: Vec<String> = case
+                .fields
+                .iter()
+                .enumerate()
+                .map(|(i, (n, _))| if n.is_empty() { format!("v{}", i + 1) } else { n.clone() })
+                .collect();
+            let taken = format!("{}({})", case.name, names.join(", "));
+            let msg = format!("this is {what}, so `==` can't compare it here");
+            self.diags.push(
+                Diagnostic::new(at, msg)
+                    .help(format!("take the values out and compare them: `if let {taken} = ...`")),
+            );
+        }
+        Some(self.ask_inside(x, ne, |s, x| s.case_test(x, c, holds, ne, span)))
     }
 
     /// The enums a bare `.Weapon` could mean: this program's that have the
@@ -13462,8 +13681,20 @@ impl<'a> Checker<'a> {
                 let (a_tree, b_tree) = (a, b);
                 let a = self.expr(a, None);
                 let aty = self.p.expr(a).ty;
+                if self.asks_case(op == B::Ne, a_tree, aty, b_tree, span) {
+                    return self.err_expr(span);
+                }
                 let b = self.expr(b, Some(aty));
                 let bty = self.p.expr(b).ty;
+                if self.asks_case(op == B::Ne, b_tree, bty, a_tree, span) {
+                    return self.err_expr(span);
+                }
+                if let Some(is) = self.same_case(op == B::Ne, (a, b_tree), b, span) {
+                    return is;
+                }
+                if let Some(is) = self.same_case(op == B::Ne, (b, a_tree), a, span) {
+                    return is;
+                }
                 if self.mixed_kinds(a, b) == Some(true) {
                     self.mixed_error(op.symbol(), a, b, span);
                     return self.err_expr(span);
@@ -13511,15 +13742,11 @@ impl<'a> Checker<'a> {
                 } else if let Ty::OwnEnum(e, _) = t.get(t.strip_optional(aty)).clone()
                     && self.p.enums[e as usize].has_data()
                 {
-                    // A case that holds no values is one value, so `==` tests
-                    // it; cases with values are told apart with `match`.
-                    let plain = |x: TExprId| matches!(&self.p.expr(x).kind, TExprKind::NewCase(_, _, vs) if vs.is_empty());
-                    let whole = !plain(a) && !plain(b);
-                    if whole && !self.is_nil(a) && !self.is_nil(b) {
+                    if !self.is_nil(a) && !self.is_nil(b) {
                         let name = self.name_of(aty);
                         self.diags.push(
                             Diagnostic::new(span, format!("two {name} values are compared with `match`"))
-                                .help("`==` tests a case that holds no values, such as `goal == .Walking`"),
+                                .help("`is` asks which case one is, `goal is .Walking`, and `==` whether it is one written there, `goal == .Hitting(tree)`"),
                         );
                     }
                 } else if let Some(d) = self.never_same(op == B::Ne, (a, a_tree), (b, b_tree), span)
@@ -19796,6 +20023,7 @@ impl<'a> Checker<'a> {
             | TExprKind::Bool(_)
             | TExprKind::EnumItem(..)
             | TExprKind::NewCase(..)
+            | TExprKind::IsCase(..)
             | TExprKind::Binary(..)
             | TExprKind::Neg(_)
             | TExprKind::Not(_)

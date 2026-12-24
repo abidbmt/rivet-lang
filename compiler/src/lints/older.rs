@@ -420,7 +420,8 @@ impl<'a> Linter<'a> {
                 self.forced_in_expr(*b, p, found);
             }
             ExprKind::Prefix(_, a)
-            | ExprKind::Is(a, _)
+            | ExprKind::Is(a, _, _)
+            | ExprKind::IsCase(a, _, _)
             | ExprKind::As(a, _)
             | ExprKind::AsOpt(a, _)
             | ExprKind::Field(a, _)

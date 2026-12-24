@@ -5542,6 +5542,91 @@ impl Writer<'_> {
         one(a, b).or_else(|| one(b, a))
     }
 
+    /// Whether a value that may be nil is read where it is by both halves of
+    /// `x ~= nil and x[1] == "Down"`.
+    fn asked_twice(&self, x: TExprId) -> bool {
+        self.rereadable(x)
+            && !matches!(&self.p.expr(x).kind, TExprKind::Field(o, f) if self.false_column(*o, f))
+    }
+
+    /// Whether a value a case is compared with can stand after an `and`,
+    /// where it may not run.
+    fn asked_late(&self, v: TExprId) -> bool {
+        self.rereadable(v)
+            || matches!(
+                self.p.expr(v).kind,
+                TExprKind::String(_)
+                    | TExprKind::Bool(_)
+                    | TExprKind::Nil
+                    | TExprKind::EnumItem(..)
+                    | TExprKind::NewCase(..)
+            )
+    }
+
+    /// `x is .Down` and `x == .Put(which)`, or with `not` their opposites:
+    /// the case's name compared, which a flat field and a case's table both
+    /// hold as text, then each value it must hold.
+    fn is_case(&mut self, x: TExprId, case: u32, holds: &[TExprId], not: bool) -> Val {
+        let ty = self.p.expr(x).ty;
+        let Ty::OwnEnum(en, _) = self.p.types.get(self.p.types.strip_optional(ty)) else {
+            unreachable!("only an enum's value is one of its cases")
+        };
+        let name = self.p.enums[*en as usize].cases[case as usize].name.clone();
+        // What runs lines of its own runs them after the value is read.
+        let lines = holds.iter().any(|&h| !self.asked_late(h));
+        // What says which case it is, where each value is read, and whether
+        // the value may be nil.
+        let (tag, slots, maybe) = if let TExprKind::Field(o, f) = &self.p.expr(x).kind
+            && let Some(slots) = self.flat(*o, f)
+        {
+            let (o, f) = (*o, f.clone());
+            let v = self.value(o);
+            let ov = if holds.is_empty() || self.rereadable(o) {
+                v.at_atom()
+            } else {
+                self.held(o, v)
+            };
+            let mut reads = vec![self.field_at(o, &ov, &f)];
+            reads.extend(slots[..holds.len()].iter().map(|k| self.field_at(o, &ov, k)));
+            if lines {
+                reads = reads.into_iter().map(|r| self.hold(Val::atom(r)).text).collect();
+            }
+            (reads.remove(0), reads, None)
+        } else {
+            let maybe = self.p.types.is_optional(ty);
+            let v = self.value(x);
+            let v = if !lines && (!maybe && holds.is_empty() || self.asked_twice(x)) {
+                v.at_atom()
+            } else {
+                self.held(x, v)
+            };
+            let slots = (0..holds.len()).map(|i| format!("{v}[{}]", i + 2)).collect();
+            (format!("{v}[1]"), slots, maybe.then_some(v))
+        };
+        let mut wanted = Vec::new();
+        for &h in holds {
+            let v = self.value(h);
+            wanted.push(if self.asked_late(h) { v } else { self.hold(v) });
+        }
+        let (sym, word) = if not { ("~=", " or ") } else { ("==", " and ") };
+        let mut parts: Vec<String> = Vec::new();
+        if let Some(v) = maybe {
+            parts.push(format!("{v} {} nil", if not { "==" } else { "~=" }));
+        }
+        parts.push(format!("{tag} {sym} \"{name}\""));
+        for (slot, v) in slots.iter().zip(wanted) {
+            parts.push(format!("{slot} {sym} {}", v.at(P_CMP + 1)));
+        }
+        Val {
+            prec: match (parts.len(), not) {
+                (1, _) => P_CMP,
+                (_, false) => P_AND,
+                (_, true) => P_OR,
+            },
+            text: parts.join(word),
+        }
+    }
+
     /// A flat field read whole: its case's table again. A case with no
     /// values is the file's one table for it, so `==` still holds.
     fn whole_case(&mut self, o: TExprId, f: &str, slots: &[String]) -> Val {
@@ -6667,6 +6752,21 @@ impl Writer<'_> {
             {
                 self.needs_stmts(o)
             }
+            TExprKind::IsCase(x, _, holds) => {
+                let place = match &self.p.expr(*x).kind {
+                    TExprKind::Field(o, f) if self.flat(*o, f).is_some() => {
+                        self.needs_stmts(*o) || !holds.is_empty() && !self.rereadable(*o)
+                    }
+                    _ => {
+                        let once = holds.is_empty() && !self.p.types.is_optional(self.p.expr(*x).ty);
+                        self.needs_stmts(*x) || !once && !self.asked_twice(*x) && !self.stable(*x)
+                    }
+                };
+                place
+                    || holds
+                        .iter()
+                        .any(|&h| !self.asked_late(h) || self.needs_stmts(h))
+            }
             TExprKind::Field(o, f) if self.flat(*o, f).is_some() => {
                 !self.rereadable(*o) || self.needs_stmts(*o)
             }
@@ -6711,6 +6811,25 @@ impl Writer<'_> {
 
     /// A branch that is one value and nothing else, which a Luau
     /// `if ... then ... else` expression can hold.
+    /// `man.mate?.doing is .Down`: a test of a value that may be missing,
+    /// and what a missing one answers, for `it ~= nil and it.doing == "Down"`.
+    fn test_inside(&self, e: TExprId) -> Option<(TExprId, bool)> {
+        let TExprKind::If {
+            bind: Some(_),
+            then,
+            els: Some(els),
+            ..
+        } = &self.p.expr(e).kind
+        else {
+            return None;
+        };
+        let TExprKind::Bool(missing) = self.p.expr(els.tail?).kind else {
+            return None;
+        };
+        (els.stmts.is_empty() && self.simple_branch(then) && self.p.expr(then.tail?).ty == crate::types::BOOL)
+            .then(|| (then.tail.unwrap(), missing))
+    }
+
     fn simple_branch(&self, b: &Block) -> bool {
         b.stmts.is_empty()
             && b.tail
@@ -6876,6 +6995,7 @@ impl Writer<'_> {
                     | TExprKind::Index(..)
                     | TExprKind::ListIndex(..)
                     | TExprKind::ListLen(_)
+                    | TExprKind::IsCase(..)
                     | TExprKind::Binary(..)
                     | TExprKind::Neg(_)
                     | TExprKind::Not(_)
@@ -7184,6 +7304,7 @@ impl Writer<'_> {
             els,
         } = &x.kind
             && (self.needs_stmts(e) || !matches!(tail, Tail::Return))
+            && self.test_inside(e).is_none()
         {
             self.if_stmt(*cond, *bind, then, els.as_ref(), tail);
         } else if let TExprKind::Match { scrutinee, arms } = &x.kind {
@@ -8572,6 +8693,7 @@ impl Writer<'_> {
             | K::MapLen(_)
             | K::MapEmpty(..)
             | K::NewCase(..)
+            | K::IsCase(..)
             | K::Coalesce(..)
             | K::If { .. }
             | K::Return(_)
@@ -8741,7 +8863,7 @@ impl Writer<'_> {
                 bind,
                 then,
                 els,
-            } if self.needs_stmts(value) => {
+            } if self.needs_stmts(value) && self.test_inside(value).is_none() => {
                 if declare.is_some() {
                     self.line(&lhs);
                 }
@@ -11398,6 +11520,10 @@ impl Writer<'_> {
                 let (va, vb) = (vs.next().unwrap(), vs.next().unwrap());
                 self.binary_val(e, *op, *b, va, vb)
             }
+            TExprKind::IsCase(x, c, holds) => self.is_case(*x, *c, holds, false),
+            TExprKind::Not(a) if let TExprKind::IsCase(x, c, holds) = &self.p.expr(*a).kind => {
+                self.is_case(*x, *c, holds, true)
+            }
             TExprKind::Not(a) => {
                 let v = self.value(*a);
                 Val {
@@ -12244,7 +12370,28 @@ impl Writer<'_> {
                 then,
                 els,
             } => {
-                if self.needs_stmts(e) {
+                if let Some((t, missing)) = self.test_inside(e) {
+                    let l = bind.unwrap();
+                    let v = self.value(*cond);
+                    let c = if self.held_local(*cond) {
+                        v.at_atom()
+                    } else {
+                        self.hold(v).text
+                    };
+                    let saved = std::mem::replace(&mut self.names[l as usize], c.clone());
+                    let a = self.value(t);
+                    self.names[l as usize] = saved;
+                    match missing {
+                        false => Val {
+                            text: format!("{c} ~= nil and {}", a.at(P_AND)),
+                            prec: P_AND,
+                        },
+                        true => Val {
+                            text: format!("{c} == nil or {}", a.at(P_OR)),
+                            prec: P_OR,
+                        },
+                    }
+                } else if self.needs_stmts(e) {
                     let t = self.temp();
                     self.line(&format!("local {t}"));
                     self.if_stmt(*cond, *bind, then, els.as_ref(), &Tail::Assign(t.clone()));

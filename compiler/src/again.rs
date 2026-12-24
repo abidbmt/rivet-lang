@@ -973,6 +973,7 @@ impl Walk<'_> {
             | TExprKind::NewList(_)
             | TExprKind::ListIndex(..)
             | TExprKind::ListLen(_)
+            | TExprKind::IsCase(..)
             | TExprKind::Join(..)
             | TExprKind::ListFn(..)
             | TExprKind::Contains(..)

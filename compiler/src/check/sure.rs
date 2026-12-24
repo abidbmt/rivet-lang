@@ -129,8 +129,14 @@ impl Checker<'_> {
                 let yes = both(&ay, &joined(an.clone(), by));
                 (yes, joined(an, bn))
             }
-            // Nothing that is `nil` is of a class.
-            ExprKind::Is(x, _) => (self.there(*x), Vec::new()),
+            // Nothing that is `nil` is of a class, or is one of its cases.
+            ExprKind::Is(x, not, _) | ExprKind::IsCase(x, not, _) => {
+                let there = self.there(*x);
+                match not {
+                    false => (there, Vec::new()),
+                    true => (Vec::new(), there),
+                }
+            }
             _ => (Vec::new(), Vec::new()),
         }
     }
