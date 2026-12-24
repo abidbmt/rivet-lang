@@ -6,18 +6,34 @@ use sides.{Side}
 pub struct Field {
     ways: Ways
     wide: Ways
+    ground: Ground
+    roomy: buffer           -- each square: 1 when nobody who stands there is in the way of others
 
     fn of(ground: Ground) -> Field {
         let across = ground.across
+        let roomy = buffer.create(across * across)
+
+        for i in 0..across * across - 1 {
+            buffer.writeu8(roomy, i, if ground.open_round(i % across, i // across, 2) { 1 } else { 0 })
+        }
 
         Field(
+            ground: ground,
+            roomy: roomy,
             ways: Ways.of(across, across, CELL, |x, z| ground.open(x, z)),
-            wide: Ways.of(across, across, CELL, |x, z| ground.open_wide(x, z)),
+            wide: Ways.of(across, across, CELL, |x, z| ground.open_round(x, z, 1)),
         )
     }
 
     fn ways_for(self, kind: Kind) -> Ways {
         if kind == .Car { self.wide } else { self.ways }
+    }
+
+    -- Whether no wall is so near that somebody who stands there would be in the way of others.
+    fn has_room(self, at: Vector3) -> bool {
+        let x = math.floor(at.X / CELL)
+        let z = math.floor(at.Z / CELL)
+        self.ground.open(x, z) and buffer.readu8(self.roomy, z * self.ground.across + x) == 1
     }
 }
 
@@ -30,8 +46,7 @@ pub enum Order {
     Stop
 }
 
--- An order as it was given, shared by everybody it was given to. The first who gets to it works out the
--- marches for all of them.
+-- An order as it was given, shared by everybody it was given to.
 pub struct Task {
     order: Order
     units: [Unit]
@@ -40,11 +55,12 @@ pub struct Task {
     looked: int = 0         -- the step in which the way to a prey that moves was last worked out
 }
 
--- The way for all of one kind, and the places at its end that nobody took yet, the farthest first.
+-- The way for all of one kind, and the places at its end that nobody took yet, the farthest first. Whoever takes a
+-- place takes it out of the march, so a march is walked once: the way back needs a new one.
 pub struct March {
     ways: Ways
     goal: Vector3
-    free: [Vector3]
+    places_left: [Vector3]
     count: int
     pace: number = math.huge -- studs a second at most: cars sent along with men don't leave them behind
     prey: Unit? = nil       -- whom it chases, instead of going to places
@@ -53,7 +69,7 @@ pub struct March {
 
 -- What a kind of unit is like. A new kind is a line in `Kind` and one of these.
 pub struct Kit {
-    round: number           -- studs from its middle to where the next may stand
+    radius: number          -- studs from its middle to where the next may stand
     pace: number            -- studs a second
     weight: number          -- how hard it is to push aside
     health: int
@@ -62,9 +78,9 @@ pub struct Kit {
     reload: int             -- steps from a shot to the next
 }
 
-let RIFLEMAN = Kit(round: 2, pace: 14, weight: 1, health: 100, range: 56, damage: 4, reload: 12)
-let GUNNERS = Kit(round: 2.4, pace: 11, weight: 1.5, health: 140, range: 72, damage: 2, reload: 3)
-let CAR = Kit(round: 5, pace: 26, weight: 12, health: 1500, range: 64, damage: 25, reload: 25)
+let RIFLEMAN = Kit(radius: 2, pace: 14, weight: 1, health: 100, range: 56, damage: 4, reload: 12)
+let GUNNERS = Kit(radius: 2.4, pace: 11, weight: 1.5, health: 140, range: 72, damage: 2, reload: 3)
+let CAR = Kit(radius: 5, pace: 26, weight: 12, health: 1500, range: 64, damage: 25, reload: 25)
 
 -- In the order they stand at the end of a march, from the front.
 pub enum Kind {
@@ -130,6 +146,8 @@ pub entity struct Unit {
     foe: Unit? = nil        -- whom it fires at
     ready: int = 0          -- the step from which it can fire again
     stands: bool = false    -- to fire
+    waits: bool = false     -- behind one of its kind who fires, or who waits too
+    aside: Vector3 = Vector3(0, 0, 0)   -- studs a second: out of another whom it stands inside of
     holds: bool = false
     lights: int = -1        -- the tile it lights the fog from
 

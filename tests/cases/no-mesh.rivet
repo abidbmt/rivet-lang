@@ -1,0 +1,31 @@
+-- A shape the game makes itself is `nil` on a test player's side, as on a device whose memory for them is used up.
+
+client var drawn = 0
+client var without = 0
+
+client fn draw() {
+    let options: [string: any] = [:]
+
+    without += 1
+    let mesh = AssetService.CreateEditableMesh(options) ?? return
+    without -= 1
+    mesh.BatchAdd(.Vertex, [Vector3.zero])
+    let part = await AssetService.CreateMeshPartAsync(Content.fromObject(mesh), options) ?? return
+    mesh.Destroy()
+    part.Parent = workspace
+    drawn += 1
+}
+
+client {
+    await draw()
+}
+
+client remote fn made() -> (int, int) {
+    (drawn, without)
+}
+
+test("a game goes on without its mesh") {
+    let ana = await join("Ana")
+    let (drawn, without) = await made(ana)
+    expect(drawn == 0 and without == 1)
+}

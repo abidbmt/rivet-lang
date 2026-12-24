@@ -7,7 +7,7 @@ use numbers.{METRE}
 use seats.{others, park}
 use things.{Car, Man, car_of, man_of}
 use vehicle.{Job}
-use view.{played, sighted}
+use view.{played, zoom}
 
 -- What the road teaches: to drive, to show the crew an enemy, and the gun with its sight and its two shells.
 
@@ -98,7 +98,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             text: Taught.Sight,
             key: Keys.sight,
             needed: || working(.Gunner) != nil,
-            done: || working(.Gunner) != nil and sighted,
+            done: || working(.Gunner) != nil and zoom > 0,
         )
         Shell => Ask(
             text: Taught.Shell,
@@ -162,9 +162,9 @@ test fn learn(player: Player, lesson: Lesson) {
         }
         Sight => {
             await comes_to(player, lesson)
-            hold(player, .LeftShift)
+            hold(player, .MouseRightButton)
             await task.wait(0.5)
-            release(player, .LeftShift)
+            release(player, .MouseRightButton)
         }
         Shell => {
             await task.wait(1)

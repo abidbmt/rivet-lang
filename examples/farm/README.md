@@ -29,11 +29,14 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [view.rivet](view.rivet) | The camera at the soldier's eye, and what the hands ask for |
 | [others.rivet](others.rivet), [far.rivet](far.rivet) | The other soldiers on the screen. Who is near is worked out by themselves, in at most 1.5 ms a frame. Whoever is far away waits until a move could be seen |
 | [steps.rivet](steps.rivet) | Who is far away takes a step from a row that all share: each way of going is walked once, by the same rules as a near soldier, and kept as 32 poses |
-| [pose.rivet](pose.rivet), [skeleton.rivet](skeleton.rivet) | How a soldier's body stands, from what everybody is told of them |
+| [pose.rivet](pose.rivet), [skeleton.rivet](skeleton.rivet) | How a soldier's body stands, from what everybody is told of them: across him in a run, at the ready with the muzzle down, or on the sight in a combat stance |
 | [feet.rivet](feet.rivet), [arms.rivet](arms.rivet), [fall.rivet](fall.rivet) | Where the feet step, what the left hand does in a reload, and how a body falls |
 | [swings.rivet](swings.rivet) | How a foot goes in the steps a walk doesn't have, measured from recordings: a stop, down on the knee, a quick step and stairs. Where it lands is worked out, never recorded |
 | [worn.rivet](worn.rivet) | The body that wears the pose, in its side's uniform |
-| [shown.rivet](shown.rivet), [sounds.rivet](sounds.rivet) | The gun in your hands, the flash, the marks, the sounds |
+| [shown.rivet](shown.rivet) | The gun in your hands, the flash, the marks |
+| [sounds.rivet](sounds.rivet), [takes.rivet](takes.rivet) | Every sound, how loud it is and what gives way to it, and where each lies in the one uploaded file |
+| [bodies.rivet](bodies.rivet) | What you hear of the soldiers: steps by the ground and by walk or run, gear, breath after a run, cries, and a friend who calls that they reload |
+| [country.rivet](country.rivet) | The farm when nobody shoots: wind, leaves, birds that stop at the first shot, a gate that creaks |
 | [clips.rivet](clips.rivet) | The hands' clips |
 | [measure.rivet](measure.rivet) | What a playtest in Studio logs |
 | [morning.rivet](morning.rivet) | A foggy morning that the sun clears in a quarter of an hour, for players and programs alike. The farm starts at noon; in Studio the 5 key makes it morning |

@@ -8,7 +8,7 @@
 use rivet.effect.{Burst, Effect, Flare, Happening, Scar, show}
 use rivet.rifle.{Arms, Grip, Gun, Rifle, Shooting}
 use rivet.sound.{Gunshot, Recording, load_sounds, play}
-use rivet.spring.{eased}
+use rivet.spring.{Spring, eased, settled}
 
 pub type Flash = BasePart {
     Face: BillboardGui {
@@ -53,6 +53,9 @@ pub struct GunSounds {
     wood: Recording
     steel: Recording
     wound: Recording
+
+    -- Into the ground, if it is recorded: else it sounds as stone does.
+    earth: Recording? = nil
 }
 
 -- 30 frames a second, seven 16-bit numbers for each joint, in base64.
@@ -138,6 +141,7 @@ client let BULLET = 3
 client let BOLT = 4
 client let TRIGGER = 9
 client let LEFT_ARM = 11
+client let RIGHT_ARM = 30
 client let FINGER = 36
 
 -- The red dot, in studs: twice the width of a hand at a hundred metres. The least that can still be seen.
@@ -168,6 +172,40 @@ client fn bolt_back(since: number, stays: bool) -> number {
         let t = math.min((since - 0.022) / 0.036, 1)
         1 - t * t
     }
+}
+
+-- The least turn that brings `from` to look along `to`.
+client fn swung(from: Vector3, to: Vector3) -> CFrame {
+    let axis = from.Cross(to)
+
+    if axis.Magnitude < 1e-6 {
+        return CFrame()
+    }
+
+    CFrame.fromAxisAngle(axis.Unit, math.atan2(axis.Magnitude, from.Dot(to)))
+}
+
+-- An arm whose hand is where the clip has it on the gun, and whose shoulder is the body's: the elbow lies between, and
+-- `slack` moves it aside. All of it in the gun's own space.
+client fn reach(joints: [CFrame], arm: int, shoulder: Vector3, slack: Vector3) {
+    let upper = joints[arm]
+    let elbow = upper * joints[arm + 1]
+    let hand = elbow * joints[arm + 2]
+    let (long, fore) = ((elbow.Position - upper.Position).Magnitude, (hand.Position - elbow.Position).Magnitude)
+
+    -- Out of reach the shoulder comes along.
+    let far = shoulder - hand.Position
+    let from = hand.Position + far.Unit * math.clamp(far.Magnitude, math.abs(long - fore) * 1.05, (long + fore) * 0.995)
+    let way = hand.Position - from
+    let along = (way.Magnitude * way.Magnitude + long * long - fore * fore) / (2 * way.Magnitude)
+    let out = elbow.Position + slack - from
+    let side = out - way.Unit * out.Dot(way.Unit)
+    let bend = from + way.Unit * along + side.Unit * math.sqrt(math.max(long * long - along * along, 0))
+    let made = CFrame(from) * swung(elbow.Position - upper.Position, bend - from) * upper.Rotation
+    let below = CFrame(bend) * swung(hand.Position - elbow.Position, hand.Position - bend) * elbow.Rotation
+    joints[arm] = made
+    joints[arm + 1] = made.Inverse() * below
+    joints[arm + 2] = below.Inverse() * hand
 }
 
 client fn name_of(grip: Grip) -> string {
@@ -268,6 +306,11 @@ pub struct Hand {
     heard: string = ""
     heard_until: number = -1
 
+    -- How far the elbows hang behind the hands, and where the gun was, from the shoulders, a frame ago.
+    slack: Spring = Spring()
+    lay: Vector3? = nil
+    drawn: number = os.clock()
+
     fn clip_pose(self, arms: Arms) -> [CFrame] {
         let age = arms.since.age()
 
@@ -307,8 +350,8 @@ pub struct Hand {
     }
 
     -- The gun as these arms hold it at `gun`, in this frame: with the trigger pulled or not, and so many seconds
-    -- after its last shot.
-    fn hold_up(self, arms: Arms, gun: CFrame, how: Gun, load: Load, pulled: bool, since: number) {
+    -- after its last shot. With `shoulders`, from `shoulders_at`, the arms give between the body and the gun.
+    fn hold_up(self, arms: Arms, gun: CFrame, how: Gun, load: Load, pulled: bool, since: number, shoulders: CFrame? = nil) {
         let joints = self.posed(arms)
         let back = bolt_back(since, load == .Empty)
         joints[BOLT] *= CFrame(0, -0.3289 * back, 0)
@@ -328,6 +371,10 @@ pub struct Hand {
         let up = lifted(arms)
         let gun = gun * CFrame(Vector3(-0.12, 0.4, -0.1) * up) * CFrame.fromOrientation(math.rad(11 * up), math.rad(-5 * up), math.rad(-20 * up))
         self.root.CFrame = gun
+
+        if let body = shoulders {
+            self.give(joints, gun, body)
+        }
 
         for (i, bone) in self.bones.enumerate() {
             bone.Transform = self.off[i] * joints[i]
@@ -350,6 +397,22 @@ pub struct Hand {
         self.flash.Face.Picture.ImageTransparency = 1 - math.clamp(bright * 1.5, if loads { 0.02 } else { 0 }, 1)
         self.flash.Light.Enabled = bright > 0.05
         self.flash.Light.Brightness = 2.2 * bright * self.bright
+    }
+
+    -- The arms between the body and the gun: the elbows come after the hands do.
+    fn give(self, joints: [CFrame], gun: CFrame, body: CFrame) {
+        let dt = math.clamp(os.clock() - self.drawn, 1 / 1000, 0.1)
+        self.drawn = os.clock()
+        let lies = body.PointToObjectSpace(gun.Position)
+        let goes = (lies - (self.lay ?? lies)) / dt
+        self.lay = lies
+        let behind = goes * -0.03
+        self.slack = settled(self.slack, 13, 0.5, if behind.Magnitude > 0.35 { behind.Unit * 0.35 } else { behind }, dt)
+        let slack = gun.VectorToObjectSpace(body.VectorToWorldSpace(self.slack.at + Vector3(0, lies.Y * 0.3, 0)))
+
+        for arm in [LEFT_ARM, RIGHT_ARM] {
+            reach(joints, arm, gun.PointToObjectSpace(body * joints[arm].Position), slack)
+        }
     }
 
     fn put_away(self) {
@@ -424,35 +487,50 @@ client fn blow_on(carbine: Carbine, kind: string, sound: Recording) -> Effect {
     )
 }
 
--- The flash of somebody else's gun: three puffs of fire along the barrel, for as long as one's own is lit, so two or three
--- frames. Of all that a shot shows it says where it came from, so it goes last when there is too much. From afar it is
--- still a few pixels, as the man himself is, and the haze takes both.
+-- One part of a flash, for as long as one's own is lit, so two or three frames. It hardly flies, or it would hang in the
+-- air before the gun.
+client fn flame(count: int, color: Color3, wide: number, long: number, spread: number, bright: number) -> Burst {
+    Burst(
+        count: count,
+        picture: "rbxasset://textures/particles/smoke_main.dds",
+        color: color,
+        size: (wide, wide * 0.6),
+        long: long,
+        lasts: (0.045, 0.045),
+        speed: (5, 9),
+        spread: spread,
+        bright: bright,
+    )
+}
+
+-- The flash of somebody else's gun: a tongue of flame along the barrel, short ones out of the brake to all sides, each
+-- time others, and a hot middle, which is most of it for whoever it points at. Of all that a shot shows it says where it
+-- came from, so it goes last when there is too much. From afar it is still a few pixels, as the man himself is, and the
+-- haze takes both.
 client fn flash_of(wide: number, bright: number, no_smaller: number, flare: Flare? = nil) -> Effect {
+    let fire = Color3.fromRGB(255, 196, 95)
+
     Effect(
         matters: .Much,
         bursts: [
-            Burst(
-                count: 3,
-                picture: "rbxasset://textures/particles/smoke_main.dds",
-                color: Color3.fromRGB(255, 205, 120),
-                size: (wide, wide * 0.6),
-                lasts: (0.045, 0.045),
-                speed: (0, 25),
-                spread: 10,
-                bright: bright,
-            ),
+            flame(2, fire, wide, 1, 5, bright),
+            flame(5, fire, wide * 0.7, 1, 75, bright),
+            flame(3, Color3.fromRGB(255, 240, 200), wide, 0, 0, bright),
         ],
         flare: flare,
         no_smaller: no_smaller * METRE,
     )
 }
 
-client let BY_DAY = flash_of(1.3, 0.6, 90)
-client let BY_NIGHT = flash_of(2.2, 1, 60, Flare(color: Color3.fromRGB(255, 212, 168), bright: 3, reach: 8 * METRE, lasts: 0.045))
+-- What only adds light is lost before a bright sky, so by day the flame covers what is behind it.
+client let BY_DAY = flash_of(1, 0.25, 60)
+
+-- Its light is dim and ends near the man, or nobody could say whose gun it was.
+client let BY_NIGHT = flash_of(1, 1, 35, Flare(color: Color3.fromRGB(255, 212, 168), bright: 0.4, reach: 10 * METRE, lasts: 0.045))
 
 -- Somebody else's gun fires, with its muzzle at `muzzle`. `sees` is the game's own rule, from the eye to there: nothing
 -- shows of a gun it hides, for a glow round a corner would tell where somebody is whom nobody can see.
--- By `night` it is wider, and lights what is about it.
+-- By `night` it shines, and lights what is about it.
 pub client fn flash(muzzle: CFrame, sees: fn(Vector3, Vector3) -> bool, night: bool = false) -> Happening? {
     let eye = workspace.CurrentCamera?.CFrame.Position ?? return nil
 
@@ -460,7 +538,7 @@ pub client fn flash(muzzle: CFrame, sees: fn(Vector3, Vector3) -> bool, night: b
         return nil
     }
 
-    show(if night { BY_NIGHT } else { BY_DAY }, muzzle.Position, muzzle.LookVector)
+    show(if night { BY_NIGHT } else { BY_DAY }, muzzle.Position + muzzle.LookVector * 0.25, muzzle.LookVector)
 }
 
 -- Takes the model up, with what its hands do and how it sounds.
@@ -483,6 +561,7 @@ pub client fn take_up(carbine: Carbine, clips: Clips, sounds: GunSounds) -> Hand
         reload_empty: read(clips.reload_empty),
         rest: pose(idle, 0)[GUN].Inverse(),
         struck: [
+            "earth": blow_on(carbine, "stone", sounds.earth ?? sounds.stone),
             "stone": blow_on(carbine, "stone", sounds.stone),
             "wood": blow_on(carbine, "wood", sounds.wood),
             "steel": blow_on(carbine, "steel", sounds.steel),

@@ -90,6 +90,8 @@ end
 | `near`, `carries` | metres: as loud as it gets within the first, gone at the second | 2.5, 60 |
 | `says` | how much it matters: `.Little`, `.Some`, `.Much` or `.Danger` | `.Little` |
 | `warns` | metres: nearer than this it says `.Much`, as a step behind you does | 0 |
+| `hushes` | by how many decibels all else gives way to it for a moment, as to a shot | 0 |
+| `between_walls`, `in_room` | the recording that plays instead between walls under the sky, and in a room | |
 
 A stud is 0.28 metres, as Roblox counts. A place is in studs, as everywhere in Roblox.
 
@@ -122,6 +124,36 @@ client remote fn shot(number: int, muzzle: Vector3, way: Vector3) {
 
 A bullet that passes within 4 metres of the player is `.Danger`: it always plays, the others hush for a moment, and the more of them there are, the louder it is.
 
+## The player's own shot
+
+It is the loudest thing they hear, and speakers can go no louder. So all else gives way to it: with `hushes: 14` the steps, the wind and the engine are 14 decibels quieter as it begins, and are back within a second. The farther off a shot is, the less gives way to it.
+
+What rings after a shot is the place's, not the gun's. A tail names the recording for each:
+
+```rivet
+asset struct Tails {
+    @id(9117399570)
+    sheet: Sound
+}
+
+client let YARD = Recording(file: Tails.sheet, takes: [(3, 4.4)], hushes: 1)
+client let ROOM = Recording(file: Tails.sheet, takes: [(5, 6.2)], hushes: 1)
+
+client let TAIL = Recording(
+    file: Tails.sheet,
+    takes: [(0, 2.3)],
+    hushes: 1,
+    between_walls: YARD,
+    in_room: ROOM,
+)
+
+client fn fired() {
+    play(TAIL)
+}
+```
+
+A sound that `hushes`, even by 1, gives way to no other, so the shot doesn't take its own tail away.
+
 ## An engine
 
 `keep` plays a sound that goes on until its `end`, round and round:
@@ -145,12 +177,50 @@ client fn turned(engine: SteadySound, revs: number) {
 }
 ```
 
+Without a place, `keep(WIND)` is all round the player, in both ears as it was recorded: wind, rain, a far town.
+
+## A camera behind the player
+
+The ears are at the camera. When that hangs three metres behind a player's back, whoever comes up behind them is heard ahead. `hear_from` puts the ears at their head:
+
+```rivet
+use rivet.sound.{hear_from}
+
+client fn head() -> CFrame? {
+    let there = Players.LocalPlayer?.Character?.FindFirstChild("Head") as? BasePart ?? return nil
+    let camera = workspace.CurrentCamera ?? return nil
+    camera.CFrame.Rotation + there.Position
+}
+
+client {
+    hear_from(head)
+}
+```
+
+## A sound that breaks off
+
+`stop` ends what plays of one recording for one `by`: a growl, when its owner is struck.
+
+```rivet
+use rivet.sound.{stop}
+
+client let GROWL = Recording(file: Recorded.lid, says: .Danger)
+
+client fn growled(wolf: int, body: BasePart) {
+    play(GROWL, follow: || body.Position, by: wolf)
+}
+
+client fn struck(wolf: int) {
+    stop(GROWL, wolf)
+}
+```
+
 ## What Rivet does with it
 
 - **As late as it is far.** Sound goes 340 metres a second: a gun at 200 metres is heard 0.6 seconds after its flash.
 - **Two ears on a head.** Roblox's own sound leaves the far ear silent from 45 degrees on, and sounds the same ahead and behind. `rivet.sound` puts seven speakers round a measured head, so each ear gets a sound as late and as dull as a real one. Recorded on real Roblox, a computed listener with a person's limits pointed within 15 degrees at 35 of 40 shots and 15 of 20 people walking; with Roblox's own sound, at 8 and 1.
 - **Walls.** What is behind one is duller, and stays where it is. A wall is an anchored part that collides and is larger than a person; a hedge of `LeafyGrass` is none.
-- **Rooms.** A closed room rings, by its size.
+- **Rooms.** A closed room rings, by its size. While a sound of `.Danger` begins, the room rings little, so that the ear finds where it comes from.
 - **What matters plays.** At most 24 sounds from a place play at once, and 6 in the player's own head. A new one takes the place of the one that says least. `says` counts first, and then how loud it is.
 
 `sounds_carry(0.3)` lets every sound go only so much of its way, as in heavy rain: [the sky](sky.md) says how much.
@@ -159,4 +229,4 @@ client fn turned(engine: SteadySound, revs: number) {
 
 ## In a test
 
-`heard` holds the last hundred sounds this player was given: the recording, from where, how `late`, how `loud`, through how much `walls`, what it `says`, whether it `played` or was left out, and whether it was `hushed`.
+`heard` holds the last hundred sounds this player was given: the recording, from where, how `late`, how `loud`, through how much `walls`, what it `says`, whether it `played` or was left out, whether it was `hushed`, and whether the game `stopped` it.

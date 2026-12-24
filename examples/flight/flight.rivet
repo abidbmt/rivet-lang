@@ -1,0 +1,500 @@
+use engine.{push, spool}
+use tunnel.{TUNNEL, WIDE}
+use units.{STUD, GRAVITY, air_at}
+
+-- One F-16 in the air. What it does comes from NASA TP-1538: most forces of table III
+-- (its README names those left out), the engine of table VI and the control computer of figures 62 to 65. That report ends below the speed
+-- of sound; what changes with speed is `fast`, below.
+
+-- Steps of the model in one step of the game: 240 a second.
+pub let PARTS = 4
+
+let WING = 27.87                -- m²
+let SPAN = 9.144
+let CHORD = 3.45
+let IXX = 12875                 -- kg m²
+let IYY = 75674
+let IZZ = 85552
+let IXZ = 1331
+let SPIN_OF_ENGINE = 217        -- kg m²/s
+let EMPTY = 7717                -- kg, so that half its fuel gives the report's 9,299
+
+-- What others see of it.
+pub struct Body {
+    @sent(nearest: 1 / 200)
+    at: Vector3 = Vector3(0, 0, 0)          -- studs
+
+    @sent(nearest: 1 / 10000)
+    speed: Vector3 = Vector3(0, 0, 0)       -- m/s in the world
+
+    @sent(nearest: 0.01)
+    pull: Vector3 = Vector3(0, 0, 0)        -- m/s², how the speed changes
+
+    @sent(nearest: 1 / 1000000)
+    turned: Vector3 = Vector3(0, 0, 0)      -- a quaternion's x, y, z
+
+    @sent(nearest: 1 / 1000000)
+    turned_w: number = 1
+
+    @sent(nearest: 1 / 100000)
+    spin: Vector3 = Vector3(0, 0, 0)        -- rad/s: roll right, nose up, nose right
+
+    @sent(nearest: 1 / 10000)
+    power: number = 0                       -- 0 to 100
+}
+
+-- The surfaces, the tank, and what the control computer remembers. Others are told it too: without it
+-- they can't fly it on to their own moment.
+pub struct Inside {
+    @sent(nearest: 1 / 10000)
+    fuel: number = 1581
+
+    @sent(nearest: 1 / 20000)
+    tail: number = 0            -- degrees, + lowers the nose
+
+    @sent(nearest: 1 / 20000)
+    ailerons: number = 0        -- + rolls left
+
+    @sent(nearest: 1 / 20000)
+    rudder: number = 0          -- + turns left
+
+    @sent(nearest: 1 / 20000)
+    flap: number = 0            -- the leading edge's, 0 to 25
+
+    @sent(nearest: 1 / 20000)
+    brake: number = 0           -- 0 to 60
+
+    @sent(nearest: 1 / 20000)
+    pitch_asked: number = 0
+
+    @sent(nearest: 1 / 20000)
+    roll_asked: number = 0
+
+    @sent(nearest: 1 / 20000)
+    angle: number = 0
+
+    @sent(nearest: 1 / 20000)
+    heavy: number = 0
+
+    @sent(nearest: 1 / 20000)
+    pitch_slow: number = 0
+
+    @sent(nearest: 1 / 20000)
+    pitch_lead: number = 0
+
+    @sent(nearest: 1 / 20000)
+    summed: number = 0
+
+    @sent(nearest: 1 / 20000)
+    roll_rate: number = 0
+
+    @sent(nearest: 1 / 20000)
+    yaw_rate: number = 0
+
+    @sent(nearest: 1 / 20000)
+    yaw_lead: number = 0
+
+    @sent(nearest: 1 / 20000)
+    yaw_slow: number = 0
+
+    @sent(nearest: 1 / 20000)
+    flap_lag: number = 0
+
+    -- For the dials.
+    @sent(nearest: 1 / 1000)
+    alpha: number = 0           -- degrees
+
+    @sent(nearest: 1 / 1000)
+    load: number = 1            -- g
+}
+
+fn to(value: number, by: number) -> number {
+    math.round(value / by) * by
+}
+
+fn to3(value: Vector3, by: number) -> Vector3 {
+    Vector3(to(value.X, by), to(value.Y, by), to(value.Z, by))
+}
+
+-- After each step, every number as fine as it is sent. So who flies and the server go on from the very same
+-- numbers: without it a correction starts from rounded ones, drifts a hair in two seconds, and brings the next.
+pub fn settle(body: Body, inside: Inside) {
+    body.at = to3(body.at, 1 / 200)
+    body.speed = to3(body.speed, 1 / 10000)
+    body.pull = to3(body.pull, 0.01)
+    body.turned = to3(body.turned, 1 / 1000000)
+    body.turned_w = to(body.turned_w, 1 / 1000000)
+    body.spin = to3(body.spin, 1 / 100000)
+    body.power = to(body.power, 1 / 10000)
+    inside.fuel = to(inside.fuel, 1 / 10000)
+    inside.tail = to(inside.tail, 1 / 20000)
+    inside.ailerons = to(inside.ailerons, 1 / 20000)
+    inside.rudder = to(inside.rudder, 1 / 20000)
+    inside.flap = to(inside.flap, 1 / 20000)
+    inside.brake = to(inside.brake, 1 / 20000)
+    inside.pitch_asked = to(inside.pitch_asked, 1 / 20000)
+    inside.roll_asked = to(inside.roll_asked, 1 / 20000)
+    inside.angle = to(inside.angle, 1 / 20000)
+    inside.heavy = to(inside.heavy, 1 / 20000)
+    inside.pitch_slow = to(inside.pitch_slow, 1 / 20000)
+    inside.pitch_lead = to(inside.pitch_lead, 1 / 20000)
+    inside.summed = to(inside.summed, 1 / 20000)
+    inside.roll_rate = to(inside.roll_rate, 1 / 20000)
+    inside.yaw_rate = to(inside.yaw_rate, 1 / 20000)
+    inside.yaw_lead = to(inside.yaw_lead, 1 / 20000)
+    inside.yaw_slow = to(inside.yaw_slow, 1 / 20000)
+    inside.flap_lag = to(inside.flap_lag, 1 / 20000)
+    inside.alpha = to(inside.alpha, 1 / 1000)
+    inside.load = to(inside.load, 1 / 1000)
+}
+
+pub struct Stick {
+    @sent(nearest: 1 / 2000)
+    pitch: number = 0           -- -1 to 1, + pulls
+
+    @sent(nearest: 1 / 2000)
+    roll: number = 0            -- + right
+
+    @sent(nearest: 1 / 2000)
+    yaw: number = 0             -- + right
+
+    @sent(nearest: 1 / 2000)
+    throttle: number = 0        -- 0 to 1, the burner from 0.77
+
+    brake: bool = false
+}
+
+-- What the air does differently near the speed of sound and above it.
+struct Fast {
+    lift: number                -- the lift's slope, against slow flight
+    drag: number                -- added drag at no lift
+    suction: number             -- how much the nose of the wing still pulls forward
+    back: number                -- how far the lift moved back, in chords
+}
+
+-- Mach, slope, added drag, suction, lift moved back. The slope below Mach 1: the DATCOM formula for this
+-- wing. From Mach 1.05, drag and slope: Brandt's table 4.4, CD0 0.0428, 0.0380 and 0.0356 and
+-- k1 0.128, 0.252 and 0.367 at Mach 1.05, 1.5 and 2, against 0.0169 slow. The last column is a guess
+-- from what wings of this shape do.
+let FAST: [[number]] = [
+    [0.0, 1.00, 0.0000, 1.00, 0.00],
+    [0.6, 1.08, 0.0000, 1.00, 0.00],
+    [0.8, 1.17, 0.0000, 1.00, 0.00],
+    [0.86, 1.21, 0.0000, 1.00, 0.02],
+    [0.95, 1.27, 0.0130, 0.80, 0.07],
+    [1.05, 1.29, 0.0259, 0.60, 0.13],
+    [1.2, 1.22, 0.0243, 0.35, 0.16],
+    [1.5, 1.05, 0.0211, 0.00, 0.16],
+    [2.0, 0.73, 0.0187, 0.00, 0.13],
+    [2.5, 0.55, 0.0170, 0.00, 0.11],
+]
+
+-- The tunnel's model is small, and drags 0.0202 at no lift where the textbook gives 0.0169 at full size.
+let FULL_SIZE = -0.0033
+
+fn fast(mach: number) -> Fast {
+    var i = 1
+
+    while i < FAST.len() - 1 and FAST[i + 1][1] < mach {
+        i += 1
+    }
+
+    let a = FAST[i]
+    let b = FAST[i + 1]
+    let t = math.clamp((mach - a[1]) / (b[1] - a[1]), 0, 1)
+
+    Fast(
+        lift: math.lerp(a[2], b[2], t),
+        drag: math.lerp(a[3], b[3], t) + FULL_SIZE,
+        suction: math.lerp(a[4], b[4], t),
+        back: math.lerp(a[5], b[5], t),
+    )
+}
+
+fn toward(value: number, goal: number, rate: number, most: number, dt: number) -> number {
+    value + math.clamp((goal - value) * rate, -most, most) * dt
+}
+
+fn ramp(x: number, from: number, to: number, a: number, b: number) -> number {
+    math.lerp(a, b, math.clamp((x - from) / (to - from), 0, 1))
+}
+
+-- Flies it on for `dt` seconds, in `parts` parts, through air that moves by `wind`, in m/s.
+pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, wind: Vector3 = Vector3.zero) {
+    let h = dt / parts
+    let height = body.at.Y * STUD
+    let air = air_at(height)
+    let pace = body.speed.Magnitude
+    let mach = pace / air.sound
+    let quick = fast(mach)
+
+    body.power = spool(body.power, math.clamp(stick.throttle, 0, 1), dt)
+    let (thrust, burned) = push(body.power, height, mach, air)
+    inside.fuel = math.max(inside.fuel - burned * dt, 0)
+    let force = if inside.fuel > 0 { thrust } else { 0.0 }
+    let mass = EMPTY + inside.fuel
+
+    -- The whole state in plain numbers, which are 64 bits; a Vector3 holds 32.
+    var vx = body.speed.X
+    var vy = body.speed.Y
+    var vz = body.speed.Z
+    var x = 0.0
+    var y = 0.0
+    var z = 0.0
+    var qx = body.turned.X
+    var qy = body.turned.Y
+    var qz = body.turned.Z
+    var qw = body.turned_w
+    var p = body.spin.X
+    var q = body.spin.Y
+    var r = body.spin.Z
+
+    var tail = inside.tail
+    var ailerons = inside.ailerons
+    var rudder = inside.rudder
+    var flap = inside.flap
+    var pitch_asked = inside.pitch_asked
+    var roll_asked = inside.roll_asked
+    var angle = inside.angle
+    var heavy = inside.heavy
+    var pitch_slow = inside.pitch_slow
+    var pitch_lead = inside.pitch_lead
+    var summed = inside.summed
+    var roll_rate = inside.roll_rate
+    var yaw_rate = inside.yaw_rate
+    var yaw_lead = inside.yaw_lead
+    var yaw_slow = inside.yaw_slow
+    var flap_lag = inside.flap_lag
+    inside.brake = toward(inside.brake, if stick.brake { 60 } else { 0 }, 5, 30, dt)
+    let braking = inside.brake / 60
+
+    -- The report's gains end at 43.4 kN/m². Beyond, pitch and rudder answer less as the air's force
+    -- grows, or the nose shakes from Mach 1.2 near the ground. That part is not NASA's.
+    let thick = 0.0005 * air.density * pace * pace
+    let beyond = math.min(43.4 / math.max(thick, 1), 1)
+    let calm = 1.5 * ramp(thick, 12.5, 43.4, 1, 0.44) * beyond
+    let want_pitch = math.clamp(stick.pitch, -1, 1)
+    let want_roll = math.clamp(stick.roll, -1, 1) * 308
+    let want_yaw = -30 * math.clamp(stick.yaw, -1, 1)
+    let ix = IXX * IZZ - IXZ * IXZ
+    var alpha = 0.0
+    var load = inside.load
+
+    for _ in 1..parts {
+        -- Its right, its up and its back, in the world.
+        let rx = 1 - 2 * (qy * qy + qz * qz)
+        let ry = 2 * (qx * qy + qz * qw)
+        let rz = 2 * (qx * qz - qy * qw)
+        let ux = 2 * (qx * qy - qz * qw)
+        let uy = 1 - 2 * (qx * qx + qz * qz)
+        let uz = 2 * (qy * qz + qx * qw)
+        let bx = 2 * (qx * qz + qy * qw)
+        let by = 2 * (qy * qz - qx * qw)
+        let bz = 1 - 2 * (qx * qx + qy * qy)
+
+        -- The air it meets, and at what angle.
+        let sx = vx - wind.X
+        let sy = vy - wind.Y
+        let sz = vz - wind.Z
+        let u = -(sx * bx + sy * by + sz * bz)
+        let v = sx * rx + sy * ry + sz * rz
+        let w = -(sx * ux + sy * uy + sz * uz)
+        let speed = math.max(math.sqrt(u * u + v * v + w * w), 10)
+        alpha = math.deg(math.atan2(w, u))
+        let beta = math.deg(math.asin(math.clamp(v / speed, -1, 1)))
+        let press = 0.5 * air.density * speed * speed
+        let dense = press / 1000
+
+        -- The control computer. Pitch: the stick asks for load, and the angle of attack limits it.
+        let q_deg = math.deg(q)
+        let r_deg = math.deg(r)
+        let p_deg = math.deg(p)
+        angle += (math.clamp(alpha, -5, 30) - angle) * 10 * h
+        heavy += (load - 1 - heavy) * 50 * h
+        pitch_slow = math.lerp(pitch_slow, q_deg, h)
+        let changing = q_deg - pitch_slow
+        let felt = 0.7 * ramp(dense, 5, 15.3, 1, 0.35) * changing
+        let most = if want_pitch > 0 { 8.0 } else { -ramp(dense, 1.7, 8.8, -1, -4) }
+        pitch_asked += (want_pitch * most - pitch_asked) * 8.3 * h
+        let near_limit = 0.322 * math.max(angle + felt - 15, 0)
+        let at_limit = math.max(angle + felt - 20.4, 0)
+        let answer = 0.334 * changing + heavy + near_limit
+        pitch_lead += (answer - pitch_lead) * 12 * h
+        let too_much = 3 * answer - 2 * pitch_lead - (pitch_asked - at_limit)
+        let gain = calm * too_much
+        summed = math.clamp(summed + 5 * gain * h, -25, 25)
+        let tail_to = math.clamp(gain + summed + 0.5 * angle, -25, 25)
+
+        -- Roll: the stick asks for a rate. Above 29 degrees it only stops a spin.
+        roll_asked += (want_roll - roll_asked) * 10 * h
+        roll_rate += (p_deg - roll_rate) * 50 * h
+        yaw_rate += (r_deg - yaw_rate) * 50 * h
+        let spinning = angle >= 29
+        let ailerons_to = math.clamp(0.12 * (if spinning { 8.34 * yaw_rate } else { roll_rate - roll_asked }), -21.5, 21.5)
+
+        -- Yaw: it damps the turn about the way it flies, and helps the ailerons.
+        let sideways = press * WING / (mass * GRAVITY)
+        let skid = yaw_rate - angle * p
+        yaw_lead += (skid - yaw_lead) * 15 * h
+        let sharp = 3 * skid - 2 * yaw_lead
+        yaw_slow = math.lerp(yaw_slow, sharp, h)
+        let damping = 1.5 * (sharp - yaw_slow)
+        let pedals = want_yaw * ramp(angle, 20, 30, 1, 0)
+        let low = math.max(1 - math.abs(angle) / 10, 0) * ramp(press / air.pressure, 0.187, 1.129, 0, 1)
+        let helping = ailerons_to * (0.075 * angle - low)
+
+        flap_lag += (alpha - flap_lag) * 7.25 * h
+        let flap_to = math.clamp(1.38 * (2 * alpha - flap_lag) - 9.05 * press / air.pressure + 1.45, 0, 25)
+
+        tail = math.clamp(toward(tail, tail_to, 20.2, 60, h), -25, 25)
+        ailerons = toward(ailerons, ailerons_to, 20.2, 80, h)
+        flap = toward(flap, flap_to, 7.35, 25, h)
+
+        -- The tunnel's tables, at this angle, sideslip and tail.
+        let row = math.clamp(alpha / 5 + 4, 0, 21.999)
+        let i = math.floor(row)
+        let f = row - i
+        let at = i * WIDE
+        let slip = math.min(math.abs(beta) / 10, 2.999)
+        let s = math.floor(slip)
+        let sf = slip - s
+        let side = if beta < 0 { -1.0 } else { 1.0 }
+        let place = if tail < -10 { (tail + 25) / 15 } else if tail < 10 { 1 + (tail + 10) / 10 } else { 3 + (tail - 10) / 15 }
+        let t = math.min(math.floor(place), 3)
+        let tf = place - t
+        let up = 1 - flap / 25
+
+        let look = |column: int| -> number {
+            let a = TUNNEL[at + column]
+            a + (TUNNEL[at + WIDE + column] - a) * f
+        }
+
+        let by_tail = |column: int| -> number {
+            let a = look(column + t)
+            a + (look(column + t + 1) - a) * tf
+        }
+
+        let by_slip = |column: int| -> number {
+            let a = if s == 0 { 0.0 } else { look(column + s - 1) }
+            side * (a + (look(column + s) - a) * sf)
+        }
+
+        let turning = CHORD / (2 * speed)
+        let rolling = SPAN / (2 * speed)
+        let level = 0.0202
+        let shape = by_tail(1) + look(16) * up + level
+
+        let cx = shape * quick.suction - level - quick.drag + look(19) * braking +
+            turning * q * (look(22) + look(23) * up)
+
+        let straight = ramp(math.abs(alpha), 10, 25, 1, 0)
+        let stronger = 1 + (quick.lift - 1) * straight
+
+        let cz = (by_tail(6) + look(17) * up) * stronger + look(20) * braking +
+            turning * q * (look(24) + look(25) * up)
+
+        let cm = (by_tail(11) + look(18) * up) * quick.lift + cz * quick.back + look(21) * braking +
+            turning * q * (look(26) + look(27) * up)
+
+        let bend = ailerons / 20
+        let swing = rudder / 30
+        let cy = by_slip(28) + look(37) * bend + look(38) * swing + rolling * (look(43) * r + look(44) * p)
+
+        let cl = by_slip(31) + look(39) * bend + look(40) * swing +
+            rolling * (look(45) * r + (look(46) + look(47) * up) * p)
+
+        let cn = by_slip(34) + look(41) * bend + look(42) * swing +
+            rolling * ((look(48) + look(49) * up) * r + (look(50) + look(51) * up) * p)
+
+        let feels = cy * sideways
+        let rudder_to = if spinning { 0.75 * yaw_rate } else { 0.5 * beyond * (damping + 19.32 * feels) + helping }
+        rudder = toward(rudder, math.clamp(pedals + rudder_to, -30, 30), 20.2, 120, h)
+
+        -- Forces along its nose, its right and its belly, then in the world.
+        let lift = press * WING
+        let ax = (cx * lift + force) / mass
+        let ay = cy * lift / mass
+        let az = cz * lift / mass
+        load = -az / GRAVITY
+        let gx = -ax * bx + ay * rx - az * ux
+        let gy = -ax * by + ay * ry - az * uy - GRAVITY
+        let gz = -ax * bz + ay * rz - az * uz
+
+        -- How it turns: the wind's moments, and one axis into another.
+        let l = cl * lift * SPAN
+        let m = cm * lift * CHORD
+        let n = cn * lift * SPAN
+        let ln = l + IXZ * p * q - (IZZ - IYY) * q * r
+        let nn = n - IXZ * q * r - (IYY - IXX) * p * q + SPIN_OF_ENGINE * q
+        let mm = m - (IXX - IZZ) * p * r - IXZ * (p * p - r * r) - SPIN_OF_ENGINE * r
+        p += (IZZ * ln + IXZ * nn) / ix * h
+        q += mm / IYY * h
+        r += (IXZ * ln + IXX * nn) / ix * h
+
+        x += (vx + gx * h * 0.5) * h
+        y += (vy + gy * h * 0.5) * h
+        z += (vz + gz * h * 0.5) * h
+        vx += gx * h
+        vy += gy * h
+        vz += gz * h
+
+        -- Turned by (q, -r, -p) about its own right, up and back.
+        let ex = q * h * 0.5
+        let ey = -r * h * 0.5
+        let ez = -p * h * 0.5
+        let nx = qx + qw * ex + qy * ez - qz * ey
+        let ny = qy + qw * ey + qz * ex - qx * ez
+        let nz = qz + qw * ez + qx * ey - qy * ex
+        let nw = qw - qx * ex - qy * ey - qz * ez
+        let one = 1 / math.sqrt(nx * nx + ny * ny + nz * nz + nw * nw)
+        qx = nx * one
+        qy = ny * one
+        qz = nz * one
+        qw = nw * one
+    }
+
+    body.pull = (Vector3(vx, vy, vz) - body.speed) / dt
+    body.speed = Vector3(vx, vy, vz)
+    body.at += Vector3(x, y, z) / STUD
+    body.turned = Vector3(qx, qy, qz)
+    body.turned_w = qw
+    body.spin = Vector3(p, q, r)
+    inside.tail = tail
+    inside.ailerons = ailerons
+    inside.rudder = rudder
+    inside.flap = flap
+    inside.pitch_asked = pitch_asked
+    inside.roll_asked = roll_asked
+    inside.angle = angle
+    inside.heavy = heavy
+    inside.pitch_slow = pitch_slow
+    inside.pitch_lead = pitch_lead
+    inside.summed = summed
+    inside.roll_rate = roll_rate
+    inside.yaw_rate = yaw_rate
+    inside.yaw_lead = yaw_lead
+    inside.yaw_slow = yaw_slow
+    inside.flap_lag = flap_lag
+    inside.alpha = alpha
+    inside.load = load
+}
+
+-- Its right, its up and its back, in the world.
+pub fn axes(body: Body) -> (Vector3, Vector3, Vector3) {
+    let x = body.turned.X
+    let y = body.turned.Y
+    let z = body.turned.Z
+    let w = body.turned_w
+
+    (
+        Vector3(1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)),
+        Vector3(2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)),
+        Vector3(2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)),
+    )
+}
+
+-- How far it leans to the right, in radians.
+pub fn bank(body: Body) -> number {
+    let (right, up, _) = axes(body)
+    math.atan2(-right.Y, up.Y)
+}

@@ -40,7 +40,7 @@ fn sort_by_side() {
 }
 
 fn can_hit(unit: Unit, foe: Unit) -> bool {
-    (foe.at - unit.at).Magnitude <= unit.kit.range + foe.kit.round
+    (foe.at - unit.at).Magnitude <= unit.kit.range + foe.kit.radius
         and sees(unit.side, foe.at)
         and FIELD.ways.straight(unit.at, foe.at)
 }
@@ -74,16 +74,21 @@ fn choose(unit: Unit) {
     unit.foe = find_foe(unit)
 }
 
--- Whether it stops walking to fire.
+let CLOSE = 0.6         -- of its range: nobody goes nearer to a foe than this to make room for others
+
+-- Whether it stops walking to fire. By a wall it goes on for a while, so that others get through behind it.
 fn stops(unit: Unit) -> bool {
     let foe = unit.foe ?? return false
-    let task = unit.task ?? return true
+    let task = unit.task ?? return false
 
-    match task.order {
+    let stops = match task.order {
         Walk(_) => false
         Attack(prey) => foe == prey or task.on_guard
-        Fight(_) | Hold | Stop => true
+        Fight(_) => true
+        Hold | Stop => return true
     }
+
+    stops and (FIELD.has_room(unit.at) or (foe.at - unit.at).Magnitude < unit.kit.range * CLOSE)
 }
 
 let dying: [Unit] = []

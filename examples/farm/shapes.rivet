@@ -29,7 +29,7 @@ pub fn shapes(body: Stance) -> [Limb[Part]] {
         yaw = near.body.yaw + math.clamp(to, -1.05, 0.75)
     }
 
-    upper(body, goals, if near.arms.low { 1 } else { 0 })
+    upper(body, goals, if near.arms.low { 1 } else { 0 }, if near.arms.aims { 1 } else { 0 })
     lower(body, goals, Feet(hips: yaw))
     let (neck, chest) = under(goals)
     let hips_turn = goals.hips.Rotation

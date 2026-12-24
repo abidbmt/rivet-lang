@@ -1,0 +1,258 @@
+use rivet.sound.{Recording, SteadySound, keep, load_sounds, play}
+use flight.{Body, axes}
+use plane.{Near}
+use sounds.{WHINE, HUM, PULL, BURN, AIR, HISS, RUSH, SHAKE, TEARS, BRAKE, HORN, NOSE, ROAR, RIP, FAR}
+use sounds.{LIGHT, OUT, IN, PUFF, STRAIN, PANT, WHOOP, FUEL, BOOM}
+use units.{STUD, studs}
+use voice.{Beat, Past, Seat, Tone, Trail, Voice, Was, beats, hear_it, keep_was, sound, sound_past}
+
+-- Plays what `voice.rivet` says: the pilot's own aircraft round their head, the others from where they are heard.
+
+-- Where in the cockpit a sound comes from, in studs: right, up and back.
+let BEHIND = Vector3(0, -1, 9)
+let BELOW = Vector3(0, -5, 1)
+let AHEAD = Vector3(0, -1, -5)
+let LEFT = Vector3(-6, 2, -2)
+let RIGHT = Vector3(6, 2, -2)
+
+-- So far from the head, in metres, another's jet plays: only the way it comes from counts.
+let BESIDE = 20
+
+-- How many of the others play at once.
+let MOST = 2
+
+-- From outside, one's own jet is quieter than another's: one hears it all the time.
+let OWN = 0.45
+
+-- One tone of the voice as it plays. The air plays on both sides, the right a little slower, so that it is all around.
+struct Played {
+    of: Tone
+    left: SteadySound
+    right: SteadySound? = nil
+}
+
+-- One of the others as it plays.
+struct Passing {
+    id: int? = nil
+    past: Past = Past()
+    way: Vector3 = Vector3.zero
+
+    -- It fades before another takes its place.
+    part: number = 0
+    playing: [Played] = []
+}
+
+-- What is heard of one of the others.
+struct Around {
+    id: int
+    way: Vector3
+    metres: number
+    ahead: number
+    pitch: number
+    power: number
+}
+
+client let voice = Voice()
+client let playing: [Played] = []
+client let warning: [Played] = []
+client let passing: [Passing] = []
+client let trails: [int: Trail] = [:]
+client let own = Passing()
+
+-- The aircraft's axes as drawn, and the time since the start in seconds.
+client var turned = CFrame()
+client var clock = 0.0
+client var inside = true
+
+client fn head() -> Vector3 {
+    workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero
+}
+
+-- Goes on beside the head, `off` in the aircraft's own axes: who turns their head has the engine beside them.
+client fn round_head(recording: Recording, off: Vector3) -> SteadySound {
+    keep(recording, || head() + turned.VectorToWorldSpace(off), 0)
+}
+
+client fn in_seat(tone: Tone, recording: Recording, off: Vector3) {
+    playing.push(Played(of: tone, left: round_head(recording, off)))
+}
+
+client fn all_round(tone: Tone, recording: Recording) {
+    playing.push(Played(of: tone, left: round_head(recording, LEFT), right: round_head(recording, RIGHT)))
+}
+
+client fn outside(it: Passing) {
+    let past = it.past
+
+    for (tone, recording) in [(past.nose, NOSE), (past.roar, ROAR), (past.rip, RIP), (past.far, FAR)] {
+        it.playing.push(Played(of: tone, left: keep(recording, || head() + it.way * studs(BESIDE), 0)))
+    }
+}
+
+pub client fn build_sound() {
+    load_sounds([WHINE])
+    in_seat(voice.whine, WHINE, BEHIND)
+    in_seat(voice.hum, HUM, BEHIND)
+    in_seat(voice.pull, PULL, BEHIND)
+    in_seat(voice.burn, BURN, BEHIND)
+    all_round(voice.air, AIR)
+    all_round(voice.hiss, HISS)
+    all_round(voice.rush, RUSH)
+    in_seat(voice.shake, SHAKE, BELOW)
+    in_seat(voice.tears, TEARS, BELOW)
+    in_seat(voice.brake, BRAKE, BEHIND)
+    warning.push(Played(of: voice.horn, left: round_head(HORN, AHEAD)))
+    outside(own)
+
+    for _ in 1..MOST {
+        let it = Passing()
+        outside(it)
+        passing.push(it)
+    }
+}
+
+client fn set(list: [Played], loud: number) {
+    for it in list {
+        if let right = it.right {
+            it.left.set(it.of.loud * loud * 0.8, it.of.speed)
+            right.set(it.of.loud * loud * 0.8, it.of.speed * 0.93)
+        } else {
+            it.left.set(it.of.loud * loud, it.of.speed)
+        }
+    }
+}
+
+client fn seat_of(near: Near) -> Seat {
+    let body = near.body
+    let inside = near.inside
+    let (_, _, back) = axes(body)
+
+    Seat(
+        power: body.power,
+        height: body.at.Y * STUD,
+        speed: body.speed.Magnitude,
+        climbs: body.speed.Y,
+        nose_up: math.deg(math.asin(math.clamp(-back.Y, -1, 1))),
+        alpha: inside.alpha,
+        load: inside.load,
+        brake: inside.brake / 60,
+        fuel: inside.fuel,
+    )
+}
+
+client fn once(beat: Beat) {
+    match beat {
+        Light => play(LIGHT, loud: 0.9)
+        Out => play(OUT, loud: 0.7)
+        Low => play(WHOOP, loud: 0.55)
+        Fuel => play(FUEL, loud: 0.45)
+        In(hard) => breathe(IN, 0.1 + 0.35 * hard, 0.95 + 0.45 * hard)
+        Puff(hard) => breathe(PUFF, 0.1 + 0.4 * hard, 0.95 + 0.35 * hard)
+        Strain(hard) => breathe(STRAIN, 0.3 + 0.45 * hard, 0.92 + 0.12 * hard)
+        Pant(hard) => breathe(PANT, 0.2 + 0.45 * hard, 0.9 + 0.25 * hard)
+    }
+}
+
+-- From outside nobody hears the pilot breathe.
+client fn breathe(recording: Recording, loud: number, speed: number) {
+    if inside {
+        play(recording, loud: loud, speed: speed)
+    }
+}
+
+-- What of `body` gets to the ear now. All places in metres.
+client fn listen_for(id: int, body: Body, ear: Vector3, ear_goes: Vector3) -> Around? {
+    let at = body.at * STUD
+    var trail = trails[id] ?? Trail()
+
+    -- Put somewhere else, it starts anew.
+    if let last = trail.was.last() {
+        if (at - last.at).Magnitude > 300 {
+            trail = Trail()
+        }
+    }
+
+    trails[id] = trail
+    let (_, _, back) = axes(body)
+    keep_was(trail, Was(when: clock, at: at, goes: body.speed, nose: back * -1, power: body.power))
+    let heard = hear_it(trail, ear, ear_goes, clock) ?? return nil
+    let way = (heard.was.at - ear).Unit
+
+    if heard.bang {
+        play(BOOM, head() + way * studs(BESIDE), loud: 1.1 * math.min(200 / heard.metres, 1) ^ 0.75)
+    }
+
+    Around(id: id, way: way, metres: heard.metres, ahead: heard.ahead, pitch: heard.pitch, power: heard.was.power)
+}
+
+-- The nearest of the others play, two at once. One that is no longer among them fades first.
+client fn listen_to_others(around: [Around], dt: number) {
+    around.sort(|a, b| a.metres < b.metres)
+
+    while around.len() > MOST {
+        around.pop()
+    }
+
+    for it in passing {
+        let mine = around.find(|one| one.id == it.id)
+
+        if let heard = mine {
+            sound_past(it.past, heard.power, heard.ahead, heard.metres, heard.pitch, inside)
+            it.way = heard.way
+            it.part = math.min(it.part + dt / 0.03, 1)
+        } else {
+            it.part = math.max(it.part - dt / 0.1, 0)
+
+            if it.part == 0 {
+                it.id = around.find(|one| not passing.any(|other| other.id == one.id))?.id
+            }
+        }
+
+        set(it.playing, it.part)
+    }
+}
+
+-- Each frame. `near` is the player's own aircraft as it is drawn at `at`, `others` the rest by their ids.
+pub client fn listen(near: Near, at: CFrame, others: [(int, Body)], from_inside: bool, dt: number) {
+    clock += dt
+    inside = from_inside
+    turned = at.Rotation
+    let seat = seat_of(near)
+
+    for beat in beats(voice, seat, dt) {
+        once(beat)
+    }
+
+    let off = head() - at.Position
+    let ear = (near.body.at + off) * STUD
+    let around: [Around] = []
+
+    for (id, body) in others {
+        if let heard = listen_for(id, body, ear, near.body.speed) {
+            around.push(heard)
+        }
+    }
+
+    listen_to_others(around, dt)
+
+    -- One's own aircraft gives way to one that goes by.
+    for it in passing {
+        seat.passes = math.max(seat.passes, math.min(it.past.roar.loud * it.part * 2.5, 1))
+    }
+
+    sound(voice, seat, dt)
+
+    -- From outside it is the jet itself, heard from where the camera is, and the warnings stay.
+    if inside {
+        own.part = 0
+    } else {
+        let way = if off.Magnitude > 1 { off.Unit } else { at.LookVector * -1 }
+        own.part = OWN
+        own.way = way * -1
+        sound_past(own.past, seat.power, at.LookVector.Dot(way), off.Magnitude * STUD, 1, false)
+    }
+
+    set(own.playing, own.part)
+    set(playing, if inside { 1 } else { 0 })
+    set(warning, 1)
+}

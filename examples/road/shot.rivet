@@ -3,12 +3,12 @@ use rivet.act.{RATE}
 use aboard.{aboard, mine}
 use arena.{arena, screen}
 use battle.{falls, machine_of, mend}
-use crew.{muzzle}
+use crew.{muzzle, way_of}
 use drive.{placed}
 use fighter.{Fighter, learn, meet, wants}
 use ground.{ground}
 use heron.{HERON}
-use hit.{hit, machine}
+use hit.{hit, new_machine}
 use numbers.{METRE}
 use outline.{mistakes}
 use pilot.{Driver, pilot}
@@ -58,7 +58,7 @@ test("the same shot tells the same story, and armour of both kinds") {
                 var drives = 0.0
 
                 for _ in 1..2 {
-                    let one = machine(table)
+                    let one = new_machine(table)
                     let stages = hit(one, shell, from, (to - from).Unit * speed_at(shell, 500), 7, sway: 0.03)
                     told.push(story(one, shell, 500, stages))
                     drives = able(one).drive
@@ -73,7 +73,7 @@ test("the same shot tells the same story, and armour of both kinds") {
 
 -- Whether a shell hits a car that drives on evenly.
 fn lands(from: Vector3, way: Vector3, other: Car) -> bool {
-    let target = machine(HERON)
+    let target = new_machine(HERON)
     var at = from
     var velocity = way * SOLID.speed
 
@@ -132,7 +132,8 @@ client var last = 0.0
 client fn lay_exactly() {
     played = |hands| {
         let (found, _, man) = mine() ?? return
-        let other = aboard(screen.at.thing(aims_at) ?? return) ?? return
+        let target = screen.at.thing(aims_at) ?? return
+        let other = aboard(target) ?? return
         let shell = SOLID
         let car = found.at.Rotation + found.at.Position / METRE
         let (from, points) = muzzle(found.vehicle, car, man.body.yaw, man.body.pitch)
@@ -145,10 +146,9 @@ client fn lay_exactly() {
         let way = to - from
         let up = math.asin(way.Unit.Y) + rise
         let round = math.atan2(-way.X, -way.Z)
-        let wants = CFrame.Angles(0, round, 0) * CFrame.Angles(up, 0, 0) * Vector3(0, 0, -1)
-        let inside: Vector3 = car.VectorToObjectSpace(wants)
-        hands.turn = math.atan2(-inside.X, -inside.Z)
-        hands.lift = math.asin(inside.Y)
+        let wants = way_of(round, up)
+        hands.turn = round
+        hands.lift = up
 
         if (points - wants).Magnitude * far < 0.4 and man.gun.wait == 0 and os.clock() - last > 1 {
             hands.fire.press()
