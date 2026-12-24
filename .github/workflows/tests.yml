@@ -16,9 +16,20 @@ concurrency:
   group: tests-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
+# Debug information is a third of the compiler's build, and nothing here reads it.
+env:
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_INCREMENTAL: 0
+
 jobs:
+  # The case tests on one machine and every other test on a second, since most
+  # of the time is compiling.
   tests:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [cases, others]
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
       # A pull request is tested merged with main, as it would land.
@@ -49,15 +60,25 @@ jobs:
         run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
 
       # On main, the tests that take half a minute or more run too.
-      - name: Tests
+      - name: The case tests
+        if: matrix.part == 'cases'
         working-directory: compiler
         env:
           RIVET_LONG: ${{ github.event_name != 'pull_request' && '1' || '' }}
         run: |
           [ -n "$RIVET_LONG" ] || unset RIVET_LONG
-          cargo test
+          cargo test --test cases
+
+      - name: Every other test
+        if: matrix.part == 'others'
+        working-directory: compiler
+        run: |
+          others=$(ls tests/*.rs | sed 's|tests/\(.*\)\.rs|--test \1|' | grep -v -x -e '--test cases')
+          cargo test --lib --bins $others
+          cargo test --doc
 
       - name: Every example builds into a place and a model
+        if: matrix.part == 'others'
         run: |
           cd compiler && cargo build -q && cd ..
           printf '%s\n' examples/*/ | xargs -P 4 -I {} compiler/target/debug/rivet place {}
