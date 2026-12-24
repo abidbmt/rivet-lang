@@ -135,8 +135,8 @@ test("your own thing at the moment of a frame: even at any frame rate, and a pre
             -- The last one may still be on its way.
             expect(man.near.jumps >= asked - 1 and man.near.jumps <= asked)
 
-            -- One correction of the clock, a fifth of a step, may fall in it at 30 frames.
-            expect(worst < (if fps == 30 { 0.06 } else { 0.001 }))
+            -- A correction of the clock may fall in it: a fifth of a step at 30 frames, less in a shorter one.
+            expect(worst < (if fps == 30 { 0.06 } else { 0.02 }))
             expect(worst_place < (if shoved { 0.3 } else { 0.06 }))
         }
     }

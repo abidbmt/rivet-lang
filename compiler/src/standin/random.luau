@@ -138,8 +138,10 @@ return function(S, args, load_script)
 		Seated = true, PlatformStanding = true, Swimming = true, Strafing = true, MoveToFinished = true,
 		Hit = true, Ended = true, DidLoop = true, KeyframeReached = true, Stepped = true,
 		PreSimulation = true, PostSimulation = true,
+		OnServerEvent = true, OnClientEvent = true,
 	}
 
+	local cheated = {} -- who sent what no client would, by name
 	local left_at = {} -- the frame each player last left, by name
 	-- Each stop of the game's code, from ScriptContext.Error.
 	function out.failed(message: string)
@@ -153,6 +155,8 @@ return function(S, args, load_script)
 			return -- the answer a refused call gets
 		elseif left_at[string.match(message, "^(%w+).* did not %a+ in 60 s") or ""] ~= nil then
 			return -- they left before they were in
+		elseif cheated[string.match(message, "^on (%w+)'s side: ") or ""] then
+			return -- a cheat harms their own side: the others and the server count
 		else
 			fault("stop", message)
 		end
@@ -182,6 +186,9 @@ return function(S, args, load_script)
 	-- What a game prints says nothing here, and a night of it is long.
 	local sizes = nil -- while the game's own lists are counted (`rivet:size`)
 	function S.on_say(text: string)
+		if string.sub(text, 1, 9) == "--rivet--" then
+			print(text) -- the game stopped as it started
+		end
 		if sizes ~= nil then
 			local n, name = string.match(text, "^rivet%-size (%d+) (.*)$")
 			if n then
@@ -257,6 +264,54 @@ return function(S, args, load_script)
 	I.class_methods.MarketplaceService = market
 	for _, k in { "PromptProductPurchase", "PromptPurchase", "PromptGamePassPurchase", "PromptBulkPurchase", "PromptPremiumPurchase", "PromptSubscriptionPurchase" } do
 		market[k] = market[k] or function() end
+	end
+
+	-- What a game asks of Roblox as it starts, or before it goes on.
+	local function add(service: string, name: string, f)
+		local all = I.class_methods[service] or {}
+		I.class_methods[service] = all
+		all[name] = all[name] or f
+	end
+	for _, k in { "RegisterCollisionGroup", "UnregisterCollisionGroup", "RenameCollisionGroup", "CollisionGroupSetCollidable" } do
+		add("PhysicsService", k, function() end)
+	end
+	add("LocalizationService", "GetCountryRegionForPlayerAsync", function()
+		S.task.wait(0.1)
+		return "US"
+	end)
+	add("TextService", "FilterStringAsync", function(_, text: string)
+		S.task.wait(0.1)
+		local function same()
+			return text
+		end
+		return { GetNonChatStringForBroadcastAsync = same, GetNonChatStringForUserAsync = same, GetChatForUserAsync = same }
+	end)
+	function S.rivet_angle(a, b, axis)
+		return if type(a) == "vector" then vector.angle(a, b, axis) else a:Angle(b, axis)
+	end
+	-- Where a screen's things are, though not what a layout moves.
+	local function box(i): (vector, vector)
+		local r = rec[i]
+		if r == nil or not I.is_a(r.class, "GuiObject") then
+			return vector.zero, vector.create(1280, 720, 0)
+		end
+		local at, size = box(r.parent)
+		local p, s, a = r.props.Position, r.props.Size, r.props.AnchorPoint
+		local w = if s then size.x * s.X.Scale + s.X.Offset else 0
+		local h = if s then size.y * s.Y.Scale + s.Y.Offset else 0
+		local x = at.x + (if p then size.x * p.X.Scale + p.X.Offset else 0) - (if a then a.X * w else 0)
+		local y = at.y + (if p then size.y * p.Y.Scale + p.Y.Offset else 0) - (if a then a.Y * h else 0)
+		return vector.create(x, y, 0), vector.create(w, h, 0)
+	end
+	function S.on_read(i, key: string)
+		if key == "MoveDirection" then
+			return vector.zero
+		elseif key == "AbsolutePosition" or key == "AbsoluteSize" then
+			local at, size = box(i)
+			local v = if key == "AbsoluteSize" then size else at
+			return S.Vector2.new(v.x, v.y)
+		end
+		return nil
 	end
 
 	-- A ray looks at every part here, and at a few on Roblox: its time is not
@@ -590,7 +645,10 @@ return function(S, args, load_script)
 			elseif k == "UserInputState" then
 				return S.Enum.UserInputState.Change
 			elseif k == "KeyCode" then
-				return S.Enum.KeyCode.Unknown
+				local ok, none = pcall(function()
+					return S.Enum.KeyCode.Unknown
+				end)
+				return if ok then none else nil
 			end
 			return I.gap(`has no \`InputObject.{k}\``)
 		end })
@@ -728,6 +786,7 @@ return function(S, args, load_script)
 		return if k > #others then nil else others[k]
 	end
 	function run.cheat(_, name: string, k: number, how: number)
+		cheated[name] = true
 		local p = player(name)
 		local r = remotes[k]
 		if p == nil or r == nil or #r.handlers == 0 then
@@ -1187,7 +1246,13 @@ return function(S, args, load_script)
 		play.ask = function(p, r, reply, ...)
 			making = nil
 			reply.answers = true
-			return ask(p, r, reply, ...)
+			local got = table.pack(pcall(ask, p, r, reply, ...))
+			if got[1] then
+				return table.unpack(got, 2, got.n)
+			elseif table.find(list, p) == nil then
+				return coroutine.yield() -- nobody waits for an answer once they left
+			end
+			error(got[2], 0)
 		end
 		local input = play.input
 		play.input = function(...)

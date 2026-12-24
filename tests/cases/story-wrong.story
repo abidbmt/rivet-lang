@@ -20,9 +20,9 @@ FAIL  a small button that only a mouse explains
     TextButton  text "Buy"  at {0.5, 0}, {0.5, 0}  size {0, 80}, {0, 30}
 
   wrong  phone, phone upright, tablet: "Buy" is 80 by 30: a finger needs 44
-  wrong  phone upright: "Buy" is under the touch button "Use"
   wrong  TV: "Buy" shows something only while a mouse is over it (`MouseEnter`): a gamepad needs `SelectionGained` too
   wrong  every device with the largest text and longer words: "Buuy" runs out of its box: it is 118 wide, and the box 80
+  wrong  phone upright with the largest text and longer words: "Buuy" is under the touch button "Uuse"
 
 FAIL  a list whose end is out of the screen
   ScreenGui  "Story"

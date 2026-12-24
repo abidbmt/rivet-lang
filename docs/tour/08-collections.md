@@ -244,6 +244,20 @@ print(`["cod": {caught.cod}, "eel": {caught.eel}]`)
 
 `for` goes over a map's entries in no set order, over the map as it was when the loop began, so the loop can set and remove keys. `len()` counts the keys, `copy()` and `clear()` work as for lists. A key written twice in one map is a compile error, since one value would be lost.
 
+A key of two parts is a [`value struct`](05-structs.md), which a map finds by its values. A tuple, a Vector2 or a Color3 is a new one each time it is made, so a map doesn't find it again: `steps[(1, 2)] += 1` twice leaves two entries of 1. The compiler warns.
+
+```rivet
+value struct Cell {
+    x: int
+    y: int
+}
+
+let steps: [Cell: int] = [:]
+steps[Cell(x: 1, y: 2)] += 1
+steps[Cell(x: 1, y: 2)] += 1
+print(steps[Cell(x: 1, y: 2)] ?? 0)
+```
+
 ## Sets
 
 A set holds each value once:
@@ -374,6 +388,7 @@ best 75
 turret costs 20
 mine costs 12
 ["cod": 2, "eel": 1]
+2
 true
 2
 true

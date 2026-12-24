@@ -1,0 +1,24 @@
+let tree = Part(
+    Name: "Tree",
+    Size: Vector3(4, 12, 4),
+    Position: Vector3(0, 6, 12),
+    Anchored: true,
+    Parent: workspace,
+)
+
+input struct Hands {
+    @keys(.E, .ButtonX)
+    pick: Aim
+}
+
+-- Only a player who points at the tree gets here, and the third finds it bare.
+var apples = 2
+
+on Hands.pick.Pressed |player, aim| {
+    if aim.part != tree {
+        return
+    }
+
+    apples -= 1
+    assert(apples >= 0, "no apple for {player.Name}")
+}

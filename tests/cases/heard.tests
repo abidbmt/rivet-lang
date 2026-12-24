@@ -1,0 +1,5 @@
+ok    a health bar follows a Humanoid
+ok    a character that comes back is followed
+ok    what has no signal is read again every frame
+ok    a row that is gone listens to nothing
+4 tests: 4 passed, 0 failed

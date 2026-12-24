@@ -427,181 +427,10 @@ setmetatable(Vector3, {
 })
 
 -- Roblox's own arithmetic, to its last digit (`tests/standin/math.luau` asks
--- both): 32-bit floats, a step at a time, and the C library's functions of
--- them, which now and then round the last digit the other way than Luau's in
--- 64 bits do. Written after glibc's sinf, atanf, asinf and acosf.
-local function sinf_poly(x: number, x2: number, cosine: boolean): number
-	if cosine then
-		local x4 = x2 * x2
-		local c2 = -0.001388676379437604 + x2 * 2.4390450703564542e-05
-		local c1 = 1 + x2 * -0.49999999725108224
-		return c1 + x4 * 0.041666623324344516 + x4 * x2 * c2
-	end
-	local x3 = x * x2
-	local s1 = 0.008332178146138854 + x2 * -0.00019517298981385725
-	return x + x3 * -0.16666654943701084 + x3 * x2 * s1
-end
-local function sincosf(x: number, cosine: boolean): number
-	x = f32(x)
-	if x ~= x or math.abs(x) >= 120 then
-		return f32(if cosine then math.cos(x) else math.sin(x))
-	elseif math.abs(x) < math.pi / 4 then
-		if not cosine and math.abs(x) < 2 ^ -12 then
-			return x
-		end
-		return f32(sinf_poly(x, x * x, cosine))
-	end
-	local n = math.floor(x * (2 / math.pi) + 0.5)
-	x -= n * 1.5707963267948966
-	if cosine then
-		n += 1
-	end
-	local v = sinf_poly(x, x * x, n % 2 == 1)
-	return f32(if n % 4 >= 2 then -v else v)
-end
-local function sinf(x: number): number
-	return sincosf(x, false)
-end
-local function cosf(x: number): number
-	return sincosf(x, true)
-end
-local function sum(a: number, b: number): number
-	return f32(a + b)
-end
-local function times(a: number, b: number): number
-	return f32(a * b)
-end
--- `c[1] + x * (c[2] + x * ...)`, in 32 bits.
-local function poly(x: number, c: { number }): number
-	local v = f32(c[#c])
-	for i = #c - 1, 1, -1 do
-		v = sum(f32(c[i]), times(x, v))
-	end
-	return v
-end
-local ATAN = {
-	{ 0, 0 },
-	{ 0.46364760399, 5.0121582440e-09 },
-	{ 0.78539812565, 3.7748947079e-08 },
-	{ 0.98279368877, 3.4473217170e-08 },
-	{ 1.5707962513, 7.5497894159e-08 },
-}
-local ATAN_EVEN = { 0.33333334327, 0.14285714924, 0.090908870101, 0.066610731184, 0.049768779427, 0.016285819933 }
-local ATAN_ODD = { -0.20000000298, -0.11111110449, -0.076918758452, -0.058335702866, -0.036531571299 }
-local function atanf(x: number): number
-	x = f32(x)
-	local far = math.abs(x)
-	if x ~= x then
-		return x
-	elseif far >= 2 ^ 34 then
-		return if x > 0 then f32(math.pi / 2) else -f32(math.pi / 2)
-	elseif far < 2 ^ -29 then
-		return x
-	end
-	local part = nil
-	local v = x
-	if far >= 0.4375 then
-		if far < 0.6875 then
-			part, v = ATAN[2], f32(sum(times(2, far), -1) / sum(2, far))
-		elseif far < 1.1875 then
-			part, v = ATAN[3], f32(sum(far, -1) / sum(far, 1))
-		elseif far < 2.4375 then
-			part, v = ATAN[4], f32(sum(far, -1.5) / sum(1, times(1.5, far)))
-		else
-			part, v = ATAN[5], f32(-1 / far)
-		end
-	end
-	local z = times(v, v)
-	local w = times(z, z)
-	local s1 = times(z, poly(w, ATAN_EVEN))
-	local s2 = times(w, poly(w, ATAN_ODD))
-	if part == nil then
-		return sum(v, -times(v, sum(s1, s2)))
-	end
-	local r = sum(f32(part[1]), -sum(sum(times(v, sum(s1, s2)), -f32(part[2])), -v))
-	return if x < 0 then -r else r
-end
-local function atan2f(y: number, x: number): number
-	y, x = f32(y), f32(x)
-	if x ~= x or y ~= y then
-		return 0 / 0
-	elseif y == 0 then
-		-- Without telling 0 from -0 but for the side it is on.
-		return if x < 0 or 1 / x < 0 then (if 1 / y < 0 then -1 else 1) * f32(math.pi) else y
-	elseif x == 0 or math.abs(y / x) > 2 ^ 60 then
-		return if y > 0 then f32(math.pi / 2) else -f32(math.pi / 2)
-	end
-	local z = if x < 0 and math.abs(y / x) < 2 ^ -60 then 0 else atanf(math.abs(f32(y / x)))
-	if x > 0 then
-		return if y > 0 then z else -z
-	end
-	-- Pi's own tail, past 32 bits.
-	z = sum(z, 8.7422776573e-08)
-	return if y > 0 then sum(f32(math.pi), -z) else sum(z, -f32(math.pi))
-end
--- A float without its last 12 bits.
-local scratch = buffer.create(4)
-local function cut(x: number): number
-	buffer.writef32(scratch, 0, x)
-	buffer.writeu32(scratch, 0, bit32.band(buffer.readu32(scratch, 0), 0xfffff000))
-	return buffer.readf32(scratch, 0)
-end
-local ASIN = { 0.1666675248, 0.07495297643, 0.04547037598, 0.02417951451, 0.0421663088 }
-local function asinf(x: number): number
-	x = f32(x)
-	local far = math.abs(x)
-	if far >= 1 then
-		return if far == 1 then x * f32(math.pi / 2) else 0 / 0
-	elseif far < 0.5 then
-		if far < 2 ^ -27 then
-			return x
-		end
-		local t = times(x, x)
-		return sum(x, times(x, times(t, poly(t, ASIN))))
-	end
-	local HIGH, LOW, QUARTER = 1.57079637050628662109375, -4.37113900018624283e-8, 0.785398185253143310546875
-	local t = times(sum(1, -far), 0.5)
-	local p = times(t, poly(t, ASIN))
-	local s = f32(math.sqrt(t))
-	if far >= 0.975 then
-		t = sum(HIGH, -sum(times(2, sum(s, times(s, p))), -f32(LOW)))
-	else
-		local w = f32(cut(s))
-		local c = f32(sum(t, -times(w, w)) / sum(s, w))
-		local r = p
-		p = sum(times(times(2, s), r), -sum(f32(LOW), -times(2, c)))
-		local q = sum(QUARTER, -times(2, w))
-		t = sum(QUARTER, -sum(p, -q))
-	end
-	return if x > 0 then t else -t
-end
-local ACOS_TOP = { 0.16666667163, -0.32556581497, 0.20121252537, -0.040055535734, 0.00079153501429, 0.000034793309169 }
-local ACOS_LOW = { 1, -2.4033949375, 2.0209457874, -0.68828397989, 0.077038154006 }
-local function acosf(x: number): number
-	x = f32(x)
-	local far = math.abs(x)
-	local HIGH, LOW = 1.5707962513, 7.5497894159e-08
-	if far >= 1 then
-		return if x == 1 then 0 elseif x == -1 then f32(math.pi) else 0 / 0
-	elseif far < 0.5 then
-		if far <= 2 ^ -26 then
-			return sum(HIGH, LOW)
-		end
-		local z = times(x, x)
-		local r = f32(times(z, poly(z, ACOS_TOP)) / poly(z, ACOS_LOW))
-		return sum(f32(HIGH), -sum(x, -sum(f32(LOW), -times(x, r))))
-	end
-	local z = times(sum(1, -far), 0.5)
-	local r = f32(times(z, poly(z, ACOS_TOP)) / poly(z, ACOS_LOW))
-	local s = f32(math.sqrt(z))
-	if x < 0 then
-		local w = sum(times(r, s), -f32(LOW))
-		return sum(f32(3.1415925026), -times(2, sum(s, w)))
-	end
-	local d = f32(cut(s))
-	local c = f32(sum(z, -times(d, d)) / sum(s, d))
-	return times(2, sum(d, sum(times(r, s), c)))
-end
+-- both): 32-bit floats, a step at a time, and the C library's functions.
+local trig = require("./trig")
+local sinf, cosf, atan2f, asinf, acosf = trig.sinf, trig.cosf, trig.atan2f, trig.asinf, trig.acosf
+local sum, times = trig.sum, trig.times
 -- One long, as Roblox makes it: times one over its length.
 local function unit(v: vector): vector
 	return v * f32(1 / f32(math.sqrt(vector.dot(v, v))))
@@ -1566,12 +1395,23 @@ local DateTime = setmetatable({
 	end,
 })
 
--- Random: the same numbers each run, though not Roblox's numbers.
+-- Random: the same numbers each run, though not Roblox's numbers. Park and
+-- Miller's: every product stays below 2^53, so none loses its last bits, and
+-- the 2,147,483,646 states make one circle.
 local RN = typed("Random")
 local Random
 local function next_state(r)
-	r.state = (r.state * 1103515245 + 12345) % 2147483648
-	return r.state / 2147483648
+	r.state = r.state * 48271 % 2147483647
+	return r.state / 2147483647
+end
+-- Where a seed starts, never at 0, which stays 0. Seeds side by side start
+-- far apart, as Roblox's do: 1, 2 and 3 as states would all begin near 0.
+local function first_state(seed)
+	local s = math.floor(seed) % 4294967296
+	for _ = 1, 3 do
+		s = (bit32.bxor(s, bit32.rshift(s, 15)) + 1013904223) * 48271 % 2147483647
+	end
+	return math.max(s, 1)
 end
 RN.__index = function(_, k)
 	local m = Random[k]
@@ -1582,7 +1422,7 @@ RN.__index = function(_, k)
 end
 Random = {
 	new = function(seed: number?)
-		return setmetatable({ state = math.floor(seed or S.luck or 1) % 2147483648 }, RN)
+		return setmetatable({ state = first_state(seed or S.luck or 1) }, RN)
 	end,
 	NextNumber = function(r, a, b)
 		local x = next_state(r)
@@ -2279,6 +2119,11 @@ local function get(i, r, key: string)
 	if c.ty[key] == "o" then
 		return nil
 	end
+	-- What Roblox works out itself, near enough for random play to go on.
+	local near = S.on_read and S.on_read(i, key)
+	if near ~= nil then
+		return near
+	end
 	gap(`can't read \`{c.name}.{key}\` before the game sets it`)
 end
 
@@ -2444,7 +2289,8 @@ instance_meta.__index = function(i, key)
 				needs_physics(`fire \`{c.name}.{key}\``)
 			end
 		end
-		if not driven[key] and not r.side.driven[key] and not (key == "Ended" and ends[c.name]) then
+		local quiet = S.random_fires ~= nil and S.random_fires[key]
+		if not quiet and not driven[key] and not r.side.driven[key] and not (key == "Ended" and ends[c.name]) then
 			gap(`never fires \`{c.name}.{key}\`: Roblox fires it on its own`)
 		end
 		return event(i, key)
@@ -2817,6 +2663,10 @@ local function owned_part(i)
 	end
 	return r
 end
+-- As `AssemblyLinearVelocity`, of an anchored part: what a game gives it.
+function methods.GetVelocityAtPosition(i, _at: vector): vector
+	return get(i, rec[i], "AssemblyLinearVelocity")
+end
 function methods.SetNetworkOwner(i, player)
 	owned_part(i).owner = player
 end
@@ -2917,7 +2767,8 @@ class_methods.AnimationTrack = {
 -- through it, and one that ends on a face misses it, while one that starts the
 -- least bit outside meets it at once (probe.luau, checked on 0.751). A Block is
 -- its box and a Ball its sphere; a ray that meets the box of any other shape is
--- a gap. Terrain is never met.
+-- a gap. Terrain is never met. A ball and a box let along a line, `Spherecast` and
+-- `Blockcast`, go by the same rules.
 local RaycastResult = record_type("RaycastResult", { "Instance", "Position", "Normal", "Distance", "Material" })
 local function ray_box(o: vector, d: vector, half: vector): (number?, vector)
 	local near, far, normal = -math.huge, math.huge, vector.zero
@@ -2964,90 +2815,246 @@ local function ray_ball(o: vector, d: vector, r: number): (number?, vector)
 	end
 	return t, vector.normalize(o + d * t)
 end
+-- The first part a cast meets: `test` gives how far along it is, from 0 to 1,
+-- the way out of the part and where they touch, for a part's place, size and
+-- shape. `reach` is how far from its line the cast can touch.
+local function first_met(world, origin: vector, direction: vector, reach: number, params, test)
+	local filter = if params then params.FilterDescendantsInstances else {}
+	local include = params ~= nil and params.FilterType == Enum.RaycastFilterType.Include
+	local respect = params ~= nil and params.RespectCanCollide == true
+	local group = if params then params.CollisionGroup else "Default"
+	local function within(i, list)
+		for _, f in list do
+			if i == f or methods.IsDescendantOf(i, f) then
+				return true
+			end
+		end
+		return false
+	end
+	local function skipped(i)
+		local exclude = if params then rawget(params, "ExcludeInstances") else nil
+		local only = if params then rawget(params, "IncludeInstances") else nil
+		if exclude ~= nil and within(i, exclude) then
+			return true
+		elseif only ~= nil and not within(i, only) then
+			return true
+		end
+		return within(i, filter) ~= include
+	end
+	local best, best_t, best_n, best_p = nil, math.huge, vector.zero, nil
+	local long = vector.dot(direction, direction)
+	each_below(world, function(i)
+		local r = rec[i]
+		if not r.class.is.BasePart or r.class.name == "Terrain" then
+			return
+		end
+		-- An anchored part whose middle is further from the line than half
+		-- its size corner to corner can't be met.
+		local props = r.props
+		local c, s = props.CFrame, props.Size
+		if c ~= nil and s ~= nil and props.Anchored == true then
+			local to = vector.create(c[1], c[2], c[3]) - origin
+			local off = to - direction * (if long > 0 then math.clamp(vector.dot(to, direction) / long, 0, 1) else 0)
+			local near = vector.magnitude(s) * 0.5001 + reach
+			if vector.dot(off, off) > near * near + 0.01 then
+				return
+			end
+		end
+		local collides = get(i, r, "CanCollide")
+		if (not collides and not get(i, r, "CanQuery")) or (respect and not collides) or skipped(i) then
+			return
+		end
+		if group ~= "Default" and not S.groups_meet(group, get(i, r, "CollisionGroup")) then
+			return
+		end
+		-- These are Parts too, with a Shape of their own.
+		local named = r.class.name
+		local part = named == "Part" or named == "SpawnLocation" or named == "Seat"
+		local shape = if part then get(i, r, "Shape") else nil
+		local t, n, p = test(where_part(i, r, "CFrame"), get(i, r, "Size"), shape)
+		if t ~= nil and S.random_fires == nil then
+			-- Random play takes any other shape for its box.
+			if shape ~= nil and shape ~= Enum.PartType.Block and shape ~= Enum.PartType.Ball then
+				gap(`can't cast at a part of shape {shape.Name}`)
+			elseif not part and named ~= "VehicleSeat" then
+				gap(`can't cast at a {named}`)
+			end
+		end
+		if t ~= nil and t < best_t then
+			best, best_t, best_n, best_p = i, t, n, p
+		end
+	end)
+	if best == nil then
+		return nil
+	end
+	return RaycastResult.new(
+		best,
+		best_p or origin + direction * best_t,
+		best_n,
+		vector.magnitude(direction) * best_t,
+		get(best, rec[best], "Material")
+	)
+end
+-- A ball let along a line, against a box: goes on by as much as is still
+-- between them until nothing is. One that starts in the box passes through it.
+local function sphere_box(o: vector, d: vector, r: number, half: vector): (number?, vector, vector)
+	local long = vector.magnitude(d)
+	local gone = 0
+	for _ = 1, 200 do
+		local at = o + d * (if long > 0 then gone / long else 0)
+		local near = vector.clamp(at, -half, half)
+		local off = at - near
+		local apart = vector.magnitude(off) - r
+		if apart <= 1e-6 then
+			if gone == 0 then
+				return nil, vector.zero, vector.zero
+			end
+			return gone / long, vector.normalize(off), near
+		end
+		-- Not coming nearer.
+		if vector.dot(off, d) >= 0 then
+			return nil, vector.zero, vector.zero
+		end
+		gone += apart
+		if gone >= long then
+			return nil, vector.zero, vector.zero
+		end
+	end
+	return nil, vector.zero, vector.zero
+end
+local function sides(at): { vector }
+	return { turn(at, vector.create(1, 0, 0)), turn(at, vector.create(0, 1, 0)), turn(at, vector.create(0, 0, 1)) }
+end
+local function reach_of(axes: { vector }, half: vector, way: vector): number
+	return half.x * math.abs(vector.dot(axes[1], way)) + half.y * math.abs(vector.dot(axes[2], way)) + half.z * math.abs(vector.dot(axes[3], way))
+end
+-- The corners of a box that lie farthest along a way.
+local function foremost(at, half: vector, way: vector): { vector }
+	local all, most = {}, -math.huge
+	for x = -1, 1, 2 do
+		for y = -1, 1, 2 do
+			for z = -1, 1, 2 do
+				local corner = apply(at, half * vector.create(x, y, z))
+				local far = vector.dot(corner, way)
+				table.insert(all, { corner, far } :: any)
+				most = math.max(most, far)
+			end
+		end
+	end
+	local found = {}
+	for _, one in all do
+		if one[2] > most - 1e-3 then
+			table.insert(found, one[1])
+		end
+	end
+	return found
+end
+-- A box let along a line, growing by `grows` of its size on the way, against
+-- another: on each of 15 ways, from when to when they overlap. The way that
+-- comes last says when they touch. Where two faces lie on each other, Roblox
+-- gives some place on both; this gives the middle of the corners in reach.
+local function box_box(frame, half: vector, d: vector, grows: number, at, other: vector): (number?, vector, vector)
+	local a, b = sides(frame), sides(at)
+	local gap = vector.create(frame[1] - at[1], frame[2] - at[2], frame[3] - at[3])
+	local ways = { a[1], a[2], a[3], b[1], b[2], b[3] }
+	for _, p in a do
+		for _, q in b do
+			local cross = vector.cross(p, q)
+			if vector.magnitude(cross) > 1e-4 then
+				table.insert(ways, vector.normalize(cross))
+			end
+		end
+	end
+	local enter, leave, normal = -math.huge, math.huge, vector.zero
+	for _, way in ways do
+		local own, room = reach_of(a, half, way), reach_of(b, other, way)
+		for _, out in { way, -way } do
+			-- Apart while gap + d t > room + own (1 + grows t).
+			local over = vector.dot(gap, out) - room - own
+			local closes = own * grows - vector.dot(d, out)
+			if math.abs(closes) < 1e-12 then
+				if over > 0 then
+					return nil, vector.zero, vector.zero
+				end
+			elseif closes > 0 then
+				if over / closes > enter + 1e-6 then
+					enter, normal = over / closes, out
+				end
+			else
+				leave = math.min(leave, over / closes)
+			end
+		end
+	end
+	if enter <= 0 or enter > 1 or enter > leave then
+		return nil, vector.zero, vector.zero
+	end
+	local now = table.clone(frame)
+	now[1] += d.x * enter
+	now[2] += d.y * enter
+	now[3] += d.z * enter
+	local size = half * (1 + grows * enter)
+	local sum, count = vector.zero, 0
+	local function add(from, room, corners)
+		local back = inverse(from)
+		for _, corner in corners do
+			local inside = vector.abs(apply(back, corner)) - room
+			if math.max(inside.x, inside.y, inside.z) < 2e-3 then
+				sum += corner
+				count += 1
+			end
+		end
+	end
+	local mine, theirs = foremost(now, size, -normal), foremost(at, other, normal)
+	add(at, other, mine)
+	add(now, size, theirs)
+	if count == 0 then
+		local near = vector.clamp(apply(inverse(at), vector.create(now[1], now[2], now[3])), -other, other)
+		return enter, normal, apply(at, near)
+	end
+	return enter, normal, sum / count
+end
 class_methods.WorldRoot = {
 	Raycast = function(world, origin: vector, direction: vector, params)
-		local filter = if params then params.FilterDescendantsInstances else {}
-		local include = params ~= nil and params.FilterType == Enum.RaycastFilterType.Include
-		local respect = params ~= nil and params.RespectCanCollide == true
-		local group = if params then params.CollisionGroup else "Default"
-		local function within(i, list)
-			for _, f in list do
-				if i == f or methods.IsDescendantOf(i, f) then
-					return true
-				end
-			end
-			return false
-		end
-		local function skipped(i)
-			local exclude = if params then rawget(params, "ExcludeInstances") else nil
-			local only = if params then rawget(params, "IncludeInstances") else nil
-			if exclude ~= nil and within(i, exclude) then
-				return true
-			elseif only ~= nil and not within(i, only) then
-				return true
-			end
-			return within(i, filter) ~= include
-		end
-		local best, best_t, best_n = nil, math.huge, vector.zero
-		local long = vector.dot(direction, direction)
-		each_below(world, function(i)
-			local r = rec[i]
-			if not r.class.is.BasePart or r.class.name == "Terrain" then
-				return
-			end
-			-- An anchored part whose middle is further from the ray than half
-			-- its size corner to corner can't be met.
-			local props = r.props
-			local c, s = props.CFrame, props.Size
-			if c ~= nil and s ~= nil and props.Anchored == true then
-				local to = vector.create(c[1], c[2], c[3]) - origin
-				local off = to - direction * (if long > 0 then math.clamp(vector.dot(to, direction) / long, 0, 1) else 0)
-				if vector.dot(off, off) > vector.dot(s, s) * 0.2501 + 0.01 then
-					return
-				end
-			end
-			local collides = get(i, r, "CanCollide")
-			if (not collides and not get(i, r, "CanQuery")) or (respect and not collides) or skipped(i) then
-				return
-			end
-			if group ~= "Default" and not S.groups_meet(group, get(i, r, "CollisionGroup")) then
-				return
-			end
-			local at = where_part(i, r, "CFrame")
+		return first_met(world, origin, direction, 0, params, function(at, size: vector, shape)
 			local back = inverse(at)
 			local o, d = apply(back, origin), turn(back, direction)
-			local size: vector = get(i, r, "Size")
-			-- These are Parts too, with a Shape of their own.
-			local named = r.class.name
-			local part = named == "Part" or named == "SpawnLocation" or named == "Seat"
-			local shape = if part then get(i, r, "Shape") else nil
 			local t, n
 			if shape == Enum.PartType.Ball then
 				t, n = ray_ball(o, d, math.min(size.x, size.y, size.z) / 2)
 			else
 				t, n = ray_box(o, d, size / 2)
-				if S.random_fires ~= nil then
-					-- Random play takes any other shape for its box.
-				elseif t ~= nil and shape ~= nil and shape ~= Enum.PartType.Block then
-					gap(`can't cast a ray at a part of shape {shape.Name}`)
-				elseif t ~= nil and not part and named ~= "VehicleSeat" then
-					gap(`can't cast a ray at a {r.class.name}`)
-				end
 			end
-			if t ~= nil and t < best_t then
-				best, best_t, best_n = i, t, turn(at, n)
-			end
+			return t, if t ~= nil then turn(at, n) else n, nil
 		end)
-		if best == nil then
-			return nil
-		end
-		return RaycastResult.new(
-			best,
-			origin + direction * best_t,
-			best_n,
-			vector.magnitude(direction) * best_t,
-			get(best, rec[best], "Material")
-		)
+	end,
+	Spherecast = function(world, origin: vector, radius: number, direction: vector, params)
+		return first_met(world, origin, direction, radius, params, function(at, size: vector, shape)
+			local back = inverse(at)
+			local o, d = apply(back, origin), turn(back, direction)
+			local t, n, p
+			if shape == Enum.PartType.Ball then
+				local ball = math.min(size.x, size.y, size.z) / 2
+				t, n = ray_ball(o, d, ball + radius)
+				p = n * ball
+			else
+				t, n, p = sphere_box(o, d, radius, size / 2)
+			end
+			if t == nil then
+				return nil
+			end
+			return t, turn(at, n), apply(at, p)
+		end)
+	end,
+	Blockcast = function(world, frame, size: vector, direction: vector, params)
+		local grows = if params then params.SizeGradient or 0 else 0
+		local reach = vector.magnitude(size) / 2 * math.max(1, 1 + grows)
+		return first_met(world, vector.create(frame[1], frame[2], frame[3]), direction, reach, params, function(at, other: vector, shape)
+			local t, n, p = box_box(frame, size / 2, direction, grows, at, other / 2)
+			if t ~= nil and shape == Enum.PartType.Ball and S.random_fires == nil then
+				gap("can't cast a box at a ball")
+			end
+			return t, n, p
+		end)
 	end,
 }
 local function nothing() end
@@ -3694,6 +3701,8 @@ S.RaycastParams = record_type("RaycastParams", {}, function()
 		IgnoreWater = false,
 		RespectCanCollide = false,
 		CollisionGroup = "Default",
+		Margin = 0,
+		SizeGradient = 0,
 	}
 end)
 S.require = function()

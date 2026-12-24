@@ -5,6 +5,66 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### A pair as a map's key warns
+
+A tuple is a new one each time it is made, so a map never found one again: this counted 1 twice, in two entries, and said nothing. A `value struct` is found by its values. The warning names it, for a set's values and for a Vector2, a Color3 and a CFrame too. [Maps](tour/08-collections.md#maps)
+
+```rivet,before
+let steps: [(int, int): int] = [:]
+steps[(1, 2)] += 1
+steps[(1, 2)] += 1
+```
+
+```rivet,new
+value struct Cell {
+    x: int
+    y: int
+}
+
+let steps: [Cell: int] = [:]
+steps[Cell(x: 1, y: 2)] += 1
+steps[Cell(x: 1, y: 2)] += 1
+```
+
+### A screen follows what Roblox changes
+
+`Text: "{humanoid.Health}"` showed the health of the first moment for good, and nothing said so: a screen followed your own names, and Roblox changes this one. Now a property follows any Instance's property it reads, through functions, and through the next character when the player comes back. A Part's `Position`, a sound's `TimePosition` and the few others that Roblox changes without a signal are read again every frame. [A health bar](guides/screens.md#a-health-bar)
+
+```rivet,before
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+    client var health = 100.0
+
+    ScreenGui(ResetOnSpawn: false, Parent: gui) {
+        TextLabel(Text: "{health}")
+    }
+
+    on Players.spawned |player, character, life| {
+        if player != me {
+            return
+        }
+
+        health = character.Humanoid.Health
+
+        on character.Humanoid.HealthChanged until life |now| {
+            health = now
+        }
+    }
+}
+```
+
+```rivet,new
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(ResetOnSpawn: false, Parent: gui) {
+        TextLabel(Text: "{me.Character?.Humanoid.Health ?? 0}")
+    }
+}
+```
+
 ### The game's own words for a player sent away over their save
 
 A player whose save couldn't be kept on a server was let go with Rivet's words, in English, whatever language they read. Now they read Rivet's words in 18 languages, and a game says it in its own with a `text` block of three lines. [What a player reads](guides/saving.md#what-a-player-reads-when-they-are-sent-away)

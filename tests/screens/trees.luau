@@ -65,6 +65,8 @@ local function fill(parent, depth: number, fixed_x: boolean?, fixed_y: boolean?,
 				CellSize = UDim2.fromOffset(roll:NextInteger(30, 90), roll:NextInteger(20, 60)), SortOrder = Enum.SortOrder.LayoutOrder,
 				CellPadding = UDim2.fromOffset(roll:NextInteger(0, 9), roll:NextInteger(0, 9)),
 				HorizontalAlignment = pick(Enum.HorizontalAlignment:GetEnumItems()), VerticalAlignment = down,
+				FillDirection = pick(Enum.FillDirection:GetEnumItems()), StartCorner = pick(Enum.StartCorner:GetEnumItems()),
+				FillDirectionMaxCells = if some(0.5) then roll:NextInteger(1, 3) else 0,
 			}, parent)
 		else
 			local way = pick(Enum.FillDirection:GetEnumItems())

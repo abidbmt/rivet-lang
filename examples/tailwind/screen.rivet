@@ -153,9 +153,20 @@ client fn status_text() -> string {
     "{r.plane}  PWR {power_text(r)}  FLAPS {math.round(r.flaps * 100)}%  GEAR {gear_text(r.gear)}  FUEL {math.round(r.fuel * 100)}%  TRIM {signed(r.trim * 100)}{brake}"
 }
 
--- Speed and height stand on either side of the horizon, and under it on a phone held upright.
-client fn beside(x: int, narrow: int) -> UDim2 {
-    if room().X < 600 { UDim2(0.5, narrow, 0.5, 72) } else { UDim2(0.5, x, 0.5, if room().Y < 500 { -90 } else { -70 }) }
+-- Speed and height stand on either side of the horizon, under it on a phone held upright,
+-- and close to it on a phone on its side, whose touch buttons are at the right.
+client fn beside(x: int, narrow: int, low: int) -> UDim2 {
+    if room().X < 600 {
+        UDim2(0.5, narrow, 0.5, 72)
+    } else if room().Y < 500 {
+        UDim2(0.5, low, 0.5, -90)
+    } else {
+        UDim2(0.5, x, 0.5, -70)
+    }
+}
+
+client fn beside_size(wide: int) -> UDim2 {
+    UDim2(0, if room().Y < 500 { 116 } else { wide }, 0, 140)
 }
 
 -- A line along the bottom, as wide as the screen lets it be. A phone on its side has no room to spare under it.
@@ -169,7 +180,7 @@ client fn instruments() -> Frame {
     Frame(Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, Visible: flying) {
         horizon()
 
-        panel(beside(-270, -150), UDim2(0, 130, 0, 140)) {
+        panel(beside(-270, -150, -230), beside_size(130)) {
             label("SPD kt", UDim2(0, 0, 0, 0), UDim2(1, 0, 0.2, 0), DIM)
 
             label("{math.round(readout.airspeed)}", UDim2(0, 0, 0.2, 0), UDim2(1, 0, 0.45, 0), if readout.overspeed or readout.stalling { ALARM } else { INK })
@@ -177,7 +188,7 @@ client fn instruments() -> Frame {
             label("AOA {math.round(readout.alpha)}°  {math.round(readout.load * 10) / 10} g", UDim2(0, 0, 0.7, 0), UDim2(1, 0, 0.25, 0), DIM)
         }
 
-        panel(beside(140, 0), UDim2(0, 150, 0, 140)) {
+        panel(beside(140, 0, 114), beside_size(150)) {
             label("ALT ft", UDim2(0, 0, 0, 0), UDim2(1, 0, 0.2, 0), DIM)
 
             label(grouped(math.round(readout.altitude)), UDim2(0, 0, 0.2, 0), UDim2(1, 0, 0.45, 0), INK)

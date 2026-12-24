@@ -1,0 +1,70 @@
+-- Properties of Roblox's Instances whose changed signal can't be followed.
+-- `silent`: each may change and its signal stays quiet, so what reads it is
+-- worked out again every frame. `fixed`: never changes in a game.
+--
+-- Every other property tells when it changes. Measured on a server of Roblox
+-- 0.751.0.7511604 on 2026-12-24 by `tools/roblox-tells.py`, which sets each
+-- property of each class a script can make: 1,552 changes told. Then by hand,
+-- what Roblox itself changes: health, a tween, a sound, an animation, a weld,
+-- a layout. What only a client or physics changes is as Roblox's
+-- documentation says (Object.Changed, Mouse.X, AudioAnalyzer.PeakLevel,
+-- BillboardGui.CurrentDistance, read the same day).
+
+silent Accoutrement AttachmentForward AttachmentPos AttachmentRight AttachmentUp
+silent AnimationConstraint Transform
+silent AnimationPlayer TimePosition
+silent AnimationTrack Length Looped Priority Speed TimePosition WeightCurrent WeightTarget
+silent Animator EvaluationThrottled PreferLodEnabled RootMotion RootMotionWeight
+silent Attachment Axis Orientation Position SecondaryAxis WorldAxis WorldCFrame WorldOrientation WorldPosition WorldSecondaryAxis
+silent AudioAnalyzer PeakLevel RmsLevel
+silent AudioPlayer TimePosition
+silent AudioRecorder TimeLength
+silent AudioTextToSpeech TimePosition
+silent BasePart AssemblyAngularVelocity AssemblyCenterOfMass AssemblyLinearVelocity AssemblyMass CFrame CurrentPhysicalProperties ExtentsCFrame ExtentsSize Mass Orientation Position ReceiveAge Rotation
+silent BaseWrap CageOriginWorld ImportOriginWorld
+silent BillboardGui CurrentDistance
+silent Bone Transform TransformedCFrame TransformedWorldCFrame
+silent BuoyancySensor FullySubmerged TouchingSurface
+silent Constraint Active
+silent ControllerBase Active
+silent ControllerPartSensor HitFrame HitNormal SensedMaterial
+silent CylindricalConstraint CurrentAngle WorldRotationAxis
+silent DoubleConstrainedValue ConstrainedValue
+silent DragDetector Axis SecondaryAxis WorldAxis WorldSecondaryAxis
+silent DynamicRotate BaseAngle
+silent EulerRotationCurve RotationOrder
+silent ExperienceInviteOptions InviteMessageId InviteUser LaunchData PromptMessage
+silent FloorWire CycleOffset TextureSize Velocity WireRadius
+silent FluidForceSensor BuoyancyForce BuoyancyTorque CenterOfPressure Force Torque
+silent HingeConstraint CurrentAngle
+silent Humanoid CameraOffset TargetPoint
+silent IntConstrainedValue ConstrainedValue
+silent JointInstance Active
+silent LinearVelocity ForceLimitMode
+silent Motor CurrentAngle
+silent Motor6D Transform
+silent Mouse Hit Origin Target TargetSurface UnitRay ViewSizeX ViewSizeY X Y
+silent RodConstraint CurrentDistance
+silent RopeConstraint CurrentDistance
+silent RunService FrameNumber
+silent SlidingBallConstraint CurrentPosition
+silent Sound IsPaused IsPlaying PlaybackLoudness TimePosition
+silent Sparkles Color
+silent SpringConstraint CurrentLength
+silent Stats ContactsCount DataReceiveKbps DataSendKbps FrameTime HeartbeatTime InstanceCount MovingPrimitivesCount PhysicsReceiveKbps PhysicsSendKbps PhysicsStepTime PrimitivesCount RenderCPUFrameTime RenderGPUFrameTime SceneDrawcallCount SceneTriangleCount ShadowsDrawcallCount ShadowsTriangleCount UI2DDrawcallCount UI2DTriangleCount UI3DDrawcallCount UI3DTriangleCount
+silent TeleportOptions ServerInstanceId
+silent TextButton LocalizedText
+silent TextLabel LocalizedText
+silent Tool GripForward GripPos GripRight GripUp
+silent TorsionSpringConstraint CurrentAngle
+silent VideoFrame TimePosition
+silent VideoPlayer TimePosition
+silent WeldConstraint Active
+silent WireframeHandleAdornment Scale
+silent Workspace DistributedGameTime
+silent WrapLayer ReferenceOriginWorld
+
+fixed Object ClassName
+fixed Player AccountAge DisplayName FollowUserId Name UserId
+fixed Players LocalPlayer
+fixed Workspace Terrain
