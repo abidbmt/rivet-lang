@@ -39,7 +39,6 @@ CACHE = os.path.expanduser("~/.cache/rivet-places")
 MAIN = os.path.join(CACHE, "main")
 FILES = "/mnt/project-files/rivet"
 PLACES = os.path.join(FILES, "games")
-SOURCES = os.path.join(FILES, "overhaul/trials/whole/src")
 
 # Each place, and where its code is: a game of examples/, or a trial's own folder. The corner is made
 # from the farm by its script, which puts the finished art over the farm's boxes.
@@ -51,7 +50,7 @@ GAMES = {
     "crypt": "examples/crypt",
     "depot": "examples/depot",
     "racer": os.path.join(CACHE, "racer"),
-    "flight": os.path.join(SOURCES, "flight"),
+    "flight": "examples/flight",
 }
 
 # Where the owner opens each, under rivet/: these paths stay, whatever lies there.

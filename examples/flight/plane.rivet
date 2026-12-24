@@ -1,0 +1,141 @@
+use rivet.act.{Nothing, Rules, Step, Thing}
+use flight.{Body, Inside, Stick, fly, PARTS, axes, settle}
+use units.{studs}
+
+-- Half its fuel.
+pub let HALF = 1581
+
+-- An aircraft that a player leads through `rivet.act`. Everything that flies it is in `near`. How fine
+-- each number is sent stands beside it: two machines may differ in the last digit of a sine.
+pub struct Near {
+    body: Body = Body()
+    inside: Inside = Inside()
+    stick: Stick = Stick()
+    life: int = 0
+}
+
+pub struct Hands {
+    pitch: number = 0
+    roll: number = 0
+    yaw: number = 0
+    throttle: number = 0
+    brake: bool = false
+
+    -- To 400 m behind the hunted one, or behind another player.
+    again: bool = false
+    meet: bool = false
+
+    -- Whether the player has steered since the last start.
+    steers: bool = false
+}
+
+pub type Aircraft = Thing[Near, Nothing, Nothing, Hands]
+pub type AircraftRules = Rules[Near, Nothing, Nothing, Hands, Nothing]
+
+pub fn start() -> Near {
+    Near(
+        body: Body(at: Vector3(0, studs(2500), 0), speed: Vector3(0, 0, -230), power: 60),
+        inside: Inside(fuel: HALF),
+        stick: Stick(throttle: 0.77),
+    )
+}
+
+-- So many metres before another, or behind it with a minus, the same way, but level and high, whatever that
+-- one does: who joins needs time.
+pub fn ahead_of(leader: Body, metres: number, side: number) -> Near {
+    let flat = Vector3(leader.speed.X, 0, leader.speed.Z)
+    let way = if flat.Magnitude > 1 { flat.Unit } else { Vector3(0, 0, -1) }
+    let across = Vector3(-way.Z, 0, way.X)
+    let at = leader.at + way * studs(metres) + across * studs(side)
+    let half = math.atan2(-way.X, -way.Z) / 2
+    let near = start()
+    near.body.at = Vector3(at.X, math.clamp(leader.at.Y, studs(2000), studs(4500)), at.Z)
+    near.body.speed = way * 230
+    near.body.turned = Vector3(0, math.sin(half), 0)
+    near.body.turned_w = math.cos(half)
+    near
+}
+
+-- Where somebody starts: behind the nearest other player if they are to meet and there is one, else behind
+-- the hunted one. Three who start behind the same one fly 60 m apart.
+pub fn begin(plane: Aircraft, all: [Aircraft], meet: bool) {
+    var leader: Aircraft? = nil
+    var nearest = 1e9
+
+    for other in all {
+        if other.id == plane.id {
+            continue
+        }
+
+        let far = (other.near.body.at - plane.near.body.at).Magnitude
+
+        if other.player == nil {
+            leader = leader ?? other
+        } else if meet and far < nearest {
+            leader = other
+            nearest = far
+        }
+    }
+
+    let side = (plane.id % 3 - 1) * 60
+    put(plane.near, if let ahead = leader { ahead_of(ahead.near.body, -400, side) } else { start() })
+    let grey = leader ?? return
+
+    -- Nobody else hunts it: it too starts anew, level and as fast, so it is there to follow.
+    if grey.player == nil {
+        for other in all {
+            if other.id != plane.id and other.hands.steers and (other.near.body.at - grey.near.body.at).Magnitude < studs(2500) {
+                return
+            }
+        }
+
+        put(grey.near, ahead_of(plane.near.body, 430, 0))
+    }
+}
+
+pub fn put(near: Near, from: Near) {
+    near.body = from.body
+    near.inside = from.inside
+    near.stick = from.stick
+    near.life += 1
+}
+
+pub fn step(plane: Aircraft, at: Step[Near, Nothing, Nothing, Hands, Nothing]) {
+    let near = plane.near
+    let hands = plane.hands
+    near.stick.pitch = math.clamp(hands.pitch, -1, 1)
+    near.stick.roll = math.clamp(hands.roll, -1, 1)
+    near.stick.yaw = math.clamp(hands.yaw, -1, 1)
+    near.stick.throttle = math.clamp(hands.throttle, 0, 1)
+    near.stick.brake = hands.brake
+    fly(near.body, near.inside, near.stick, 1 / 60, PARTS)
+    settle(near.body, near.inside)
+
+    -- Into the sea, or asked for: a new start. Where the others are, the server knows.
+    if near.body.at.Y < 4 or at.server and (hands.again or hands.meet) {
+        if at.server {
+            begin(plane, at.things(), hands.meet)
+        } else {
+            put(near, start())
+        }
+    }
+}
+
+-- Where it is and which way it points, for Roblox.
+pub fn place_of(body: Body) -> CFrame {
+    let (right, up, back) = axes(body)
+    CFrame.fromMatrix(body.at, right, up, back)
+}
+
+pub fn rules() -> AircraftRules {
+    Rules(
+        near: start(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Hands(throttle: 0.77),
+        step: step,
+        place: |plane| place_of(plane.near.body),
+        kind: |_| .Person,
+        careful: false,
+    )
+}

@@ -1,0 +1,126 @@
+use boxes.{grey, slab}
+
+-- A grey F-16 of blocks, 15 m long and 9.4 m wide, its nose to -Z.
+pub struct Jet {
+    model: Model
+    flame: Part
+    trails: [Trail] = []
+    scale: number = 1
+
+    -- Each part's true size and where it sits, once it was drawn larger.
+    pieces: [(BasePart, Vector3, CFrame)] = []
+}
+
+pub client fn jet(light: int) -> Jet {
+    let model = Model(Name: "Jet")
+
+    fn put(size: Vector3, at: CFrame, more: int) -> Part {
+        let part = slab(size, grey(light + more))
+        part.CFrame = at
+        part.Parent = model
+        part
+    }
+
+    fn wedge(size: Vector3, at: CFrame, more: int) {
+        let part = WedgePart(Size: size, Color: grey(light + more), Material: .SmoothPlastic, Anchored: true, CanCollide: false, CanQuery: false, CanTouch: false, CastShadow: false)
+        part.CFrame = at
+        part.Parent = model
+    }
+
+    let quarter = math.pi / 2
+    let middle = put(Vector3(5, 4.4, 34), CFrame(0, 0, 4), 0)
+    model.PrimaryPart = middle
+    put(Vector3(3.4, 3, 9), CFrame(0, 0.4, -17), 6)
+    put(Vector3(1.8, 1.7, 7), CFrame(0, 0.2, -24.5), -20)
+    put(Vector3(2.6, 1.8, 8), CFrame(0, 2.4, -13), -60)
+    put(Vector3(4, 2.4, 14), CFrame(0, -2.6, -5), -10)
+
+    -- Wings, tail and fin: wedges lying down, their thin side in front.
+    for side in [-1, 1] {
+        put(Vector3(11, 0.5, 7), CFrame(side * 8, 0, 7), 8)
+        wedge(Vector3(0.5, 9, 13), CFrame(side * 7, 0, -2.5) * CFrame.Angles(0, 0, -side * quarter), 8)
+        put(Vector3(3, 0.4, 4), CFrame(side * 15.2, 0, 8), -30)
+        put(Vector3(7, 0.4, 6), CFrame(side * 6, -0.4, 22), 8)
+    }
+
+    put(Vector3(0.5, 9, 6), CFrame(0, 6.5, 20), 12)
+    wedge(Vector3(0.5, 9, 8), CFrame(0, 6.5, 13), 12)
+    put(Vector3(3.6, 3.6, 4), CFrame(0, 0, 22.5), -70)
+    let flame = put(Vector3(2.6, 2.6, 9), CFrame(0, 0, 28.5), 0)
+    flame.Material = Enum.Material.Neon
+    flame.Color = Color3.fromRGB(255, 190, 120)
+    flame.Transparency = 1
+
+    -- What the air leaves behind the wing tips: it shows from far off which way it turned.
+    let trails: [Trail] = []
+
+    for side in [-1, 1] {
+        let tip = put(Vector3(0.4, 0.6, 7), CFrame(side * 16.8, 0, 9), -70)
+        let a = Attachment(Position: Vector3(0, -1.2, 3), Parent: tip)
+        let b = Attachment(Position: Vector3(0, 1.2, 3), Parent: tip)
+
+        let trail = Trail(
+            Attachment0: a,
+            Attachment1: b,
+            Lifetime: 4,
+            MinLength: 4,
+            FaceCamera: true,
+            LightInfluence: 0,
+            Color: ColorSequence.new(Color3.fromRGB(245, 248, 252)),
+            Transparency: NumberSequence.new(0.25, 1),
+            WidthScale: NumberSequence.new(1, 5),
+            Enabled: false,
+            Parent: tip,
+        )
+
+        trails.push(trail)
+    }
+
+    model.Parent = workspace
+    Jet(model: model, flame: flame, trails: trails)
+}
+
+-- How much larger than it is an aircraft is drawn, so far away. A screen shows 14 dots of an F-16 at 430 m,
+-- where a pilot's eye sees which way it banks. Simulators draw them larger for that (Falcon BMS's "smart
+-- scaling", after Serfoss's study of F-16 pilots); this curve is our own. True to 100 m, 2.6 times at 430 m,
+-- 4.5 at 1 km, and always smaller the farther it is.
+pub fn enlarged(metres: number) -> number {
+    math.clamp((metres / 100) ^ 0.65, 1, 12)
+}
+
+-- Only when it changes by a twentieth: a model's parts are all set again.
+pub client fn enlarge(jet: Jet, metres: number) {
+    let scale = enlarged(metres)
+
+    if math.abs(scale / jet.scale - 1) > 0.05 or scale == 1 and jet.scale != 1 {
+        let place = jet.model.GetPivot()
+
+        if jet.pieces.len() == 0 {
+            for thing in jet.model.GetChildren() {
+                let part = thing as? BasePart ?? continue
+                jet.pieces.push((part, part.Size, place.ToObjectSpace(part.CFrame)))
+            }
+        }
+
+        jet.scale = scale
+
+        for (part, size, at) in jet.pieces {
+            part.Size = size * scale
+            part.CFrame = place * CFrame(at.Position * scale) * at.Rotation
+        }
+    }
+}
+
+-- An orange back and fin, so the hunted one stands out from sea and sky.
+pub client fn paint(jet: Jet) {
+    let orange = Color3.fromRGB(255, 120, 30)
+    let fin = slab(Vector3(0.7, 9.4, 6.4), orange)
+    fin.CFrame = jet.model.GetPivot() * CFrame(0, 6.6, 20)
+    fin.Parent = jet.model
+
+    for side in [-1, 1] {
+        let wing = slab(Vector3(6, 0.7, 7.2), orange)
+        wing.CFrame = jet.model.GetPivot() * CFrame(side * 10.6, 0, 7)
+        wing.Parent = jet.model
+    }
+}
