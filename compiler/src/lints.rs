@@ -24,6 +24,7 @@ use crate::types::Ty;
 
 mod older;
 mod silent;
+mod slips;
 
 /// Every lint, each with its own name, which the editor shows beside the
 /// warning.
@@ -151,11 +152,31 @@ pub enum Lint {
     /// value given to a function that can't be given it again
     /// (`crate::follow`).
     SetOnce,
-    // Slips that said nothing (`silent.rs`).
+    // Slips that said nothing (`silent.rs`, `slips.rs`).
     /// `Part(Position: Vector3(x, 0, 0))` in a loop that sets `x` again
     /// before anything waits: each Part follows `x`, so all of them end
     /// where the last one is.
     LastValue,
+    /// A `loop` that waits and never ends, straight in a file: no line after
+    /// it runs, and `rivet test` waits for the file for ever.
+    TopLoop,
+    /// A property set on two lines in a row, or a part's `Position` written
+    /// before the `CFrame` that moves it: the first is lost.
+    SetTwice,
+    /// A function's ScreenGui that says its own `Parent`, made as a line of
+    /// another Instance's block, which puts it in that Instance.
+    ParentLost,
+    /// `if coins >= 1 { } else if coins >= 5 { }`: the second never runs.
+    Covered,
+    /// `list.remove(i)` inside `for x in list`, which then passes over the
+    /// next item.
+    Skipped,
+    /// Two players' saves changed one after the other, one up and one down,
+    /// which `trade` saves both or neither of.
+    Untraded,
+    /// `CharacterAutoLoads = false` where the server makes the world: a
+    /// player with no character is sent little of it.
+    Unseen,
 }
 
 impl Lint {
@@ -208,6 +229,13 @@ impl Lint {
             Lint::UntilBody => "until_body",
             Lint::SetOnce => "set_once",
             Lint::LastValue => "last_value",
+            Lint::TopLoop => "top_loop",
+            Lint::SetTwice => "set_twice",
+            Lint::ParentLost => "parent_lost",
+            Lint::Covered => "covered",
+            Lint::Skipped => "skipped",
+            Lint::Untraded => "untraded",
+            Lint::Unseen => "unseen",
         }
     }
 
@@ -1307,6 +1335,7 @@ impl<'a> Linter<'a> {
                 || set
                 || ids.iter().any(|id| synced.contains(id))
                 || !self.plain(local.ty)
+                || ids.iter().any(|&id| self.shown(id))
             {
                 continue;
             }
@@ -1390,6 +1419,12 @@ impl<'a> Linter<'a> {
             Ty::Optional(t) => self.plain(*t),
             _ => false,
         }
+    }
+
+    /// Whether a screen follows it: what it holds changes, as an entity's
+    /// health does.
+    fn shown(&self, l: LocalId) -> bool {
+        self.p.shows.contains(&ShowKey::Local(l))
     }
 
     /// The names of each `var (a, b) = ...`, by their spans, in order.
@@ -1629,6 +1664,8 @@ impl<'a> Linter<'a> {
         self.uncalled();
         self.not_uploaded();
         self.last_value();
+        self.slips_run();
+        self.slips_written();
         let p = self.p;
         for b in self.blocks() {
             for s in &b.stmts {
