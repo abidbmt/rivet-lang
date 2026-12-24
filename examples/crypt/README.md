@@ -31,7 +31,7 @@ You are not a Roblox character. A fighter is a thing of [rivet.act](../../framew
 | [ways.rivet](ways.rivet) | The ways round the walls, [rivet.ways](../../framework/ways.rivet)' over the map's stone |
 | [visit.rivet](visit.rivet) | One visit from the steps to the way out, and who comes in the rush |
 | [strain.rivet](strain.rivet) | How hard it is for each player now |
-| [items.rivet](items.rivet) | The twelve things to find, an entry each, and how a number is made up of what is worn |
+| [items.rivet](items.rivet) | The twelve things to find, an entry each, and every number of a fighter with things worn, from [rivet.causes](../../framework/causes.rivet) |
 | [pack.rivet](pack.rivet) | What a player owns, and what is saved |
 | [tooltip.rivet](tooltip.rivet), [things.rivet](things.rivet) | What a thing says of itself, and the screen of what you own |
 | [friends.rivet](friends.rivet) | The friends the game plays for whoever is missing |
@@ -39,6 +39,7 @@ You are not a Roblox character. A fighter is a thing of [rivet.act](../../framew
 | [wire.rivet](wire.rivet) | A fighter as the server sends it, in few bytes |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [hud.rivet](hud.rivet), [signs.rivet](signs.rivet) | The controls, the camera, what you are told, the marks at the edge of sight |
 | [bodies.rivet](bodies.rivet), [blows.rivet](blows.rivet), [sounds.rivet](sounds.rivet) | The fighters as boxes, what each end of a blow looks like, sounds |
+| [why.rivet](why.rivet) | What felled you: the last blows, and what each cause did to them |
 | [person.rivet](person.rivet) | Somebody at the keys who sees the screen a fifth to a quarter of a second late, for tests and films |
 | [guide.rivet](guide.rivet) | Shows that script the way through a whole visit |
 | [played.rivet](played.rivet) | The tests |

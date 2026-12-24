@@ -1,4 +1,5 @@
-use kinds.{Kind}
+use rivet.causes.{Answers, Cause, Causes, Change}
+use kinds.{KINDS, Kind}
 
 -- What can be carried out of the crypt. A new item is one entry of `ITEMS`: where it is worn, and which numbers it
 -- changes by how much.
@@ -23,17 +24,10 @@ pub enum Spot {
     Ring
 }
 
--- `add` comes first, for all that is worn, and then `share`: 0.15 is 15 in 100 more.
-pub struct Change {
-    of: Measure
-    add: number = 0
-    share: number = 0
-}
-
 pub struct Item {
     name: string
     spot: Spot
-    changes: [Change]
+    changes: [Change[Measure]]
 }
 
 pub let ITEMS = [
@@ -51,64 +45,11 @@ pub let ITEMS = [
     Item(name: "Walker's ring", spot: .Ring, changes: [Change(of: .Pace, share: 0.1)]),
 ]
 
--- What one thing brings to a number.
-pub struct Part {
-    from: string
-    by: number
-}
+-- What is worn is a list of places in `ITEMS`, and every number that the fight reads or a tooltip shows is asked here.
+pub let WORN: Causes[Measure] = Causes(all: || ITEMS.map(|item| Cause(name: item.name, changes: item.changes)))
 
--- A number, and all it is made of. The fight and the tooltip both take it from here.
-pub struct Sum {
-    parts: [Part]
-    total: number
-}
-
-pub fn sum_of(measure: Measure, base: number, worn: [Item]) -> Sum {
-    let parts = [Part(from: "yours", by: base)]
-    var added = base
-
-    for item in worn {
-        for change in item.changes {
-            if change.of == measure and change.add != 0 {
-                parts.push(Part(from: item.name, by: change.add))
-                added += change.add
-            }
-        }
-    }
-
-    var total = added
-
-    for item in worn {
-        for change in item.changes {
-            if change.of == measure and change.share != 0 {
-                parts.push(Part(from: item.name, by: added * change.share))
-                total += added * change.share
-            }
-        }
-    }
-
-    Sum(parts: parts, total: total)
-}
-
--- What a number is for a fighter of a kind who wears nothing. For blows it is the first one's.
-pub fn base_of(kind: Kind, measure: Measure) -> number {
-    match measure {
-        Harm => kind.blows[1].damage
-        Time => kind.blows[1].wind + kind.blows[1].live + kind.blows[1].recover
-        Reach => kind.arm + kind.blade
-        Health => kind.health
-        Mends => kind.mends
-        Shield => kind.shield
-        Gains => kind.gains
-        Parry => kind.parry
-        Pace => kind.run
-    }
-}
-
--- A kind with things worn: every number the fight reads comes from here, worked out anew from the kind as it is
--- in kinds.rivet, so nothing is left behind when a ring comes off.
-pub fn dressed(kind: Kind, worn: [Item]) -> Kind {
-    let of = |measure: Measure, base: number| sum_of(measure, base, worn).total
+fn dress(kind: Kind, worn: [int]) -> Kind {
+    let of = |measure: Measure, base: number| WORN.total(worn, measure, base)
     let made = kind.copy()
     made.health = of(.Health, kind.health)
     made.mends = of(.Mends, kind.mends)
@@ -130,3 +71,6 @@ pub fn dressed(kind: Kind, worn: [Item]) -> Kind {
 
     made
 }
+
+-- A kind with things worn. A step asks many times, so each is worked out once.
+pub let DRESSED: Answers[Kind] = Answers(make: |worn, kind| dress(KINDS[kind], worn))

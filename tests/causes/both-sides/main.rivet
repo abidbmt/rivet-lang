@@ -1,0 +1,207 @@
+use rivet.act.{Nothing, Packet, Press, Rules, Since, Step, Thing, host, screen_of}
+use rivet.causes.{Cause, Causes, Change}
+
+-- `rivet.causes` in a step of `rivet.act`: what holds is told, and each side works its numbers out from that.
+
+enum Measure {
+    Pace
+    Leap
+}
+
+let CAUSES: Causes[Measure] = Causes(all: || [
+    Cause(name: "Boots", changes: [Change(of: .Pace, share: 0.1), Change(of: .Leap, add: 1.1)]),
+    Cause(name: "Feast", changes: [Change(of: .Pace, share: 0.1)]),
+    Cause(name: "Mud", changes: [Change(of: .Pace, times: 0.7)]),
+    Cause(name: "Wounded leg", changes: [Change(of: .Pace, most: 1.6), Change(of: .Leap, times: 0.3)]),
+])
+
+let BOOTS = 1
+let FEAST = 2
+let MUD = 3
+let LEG = 4
+let RUN = 5.4
+let FEAST_LASTS = 1.5       -- seconds
+let SWAMP = 12              -- where the mud ends, and each stretch of it is as long
+let DT = 1 / 60
+
+struct Near {
+    at: number = 0
+    pace: number = RUN
+    booted: bool = false
+    wounded: bool = false
+    fed: Since? = nil
+}
+
+struct Hands {
+    run: bool = false
+    boots: Press = Press()
+    eat: Press = Press()
+}
+
+type Runner = Thing[Near, Nothing, Nothing, Hands]
+type Now = Step[Near, Nothing, Nothing, Hands, Nothing]
+
+-- What holds now: worn, wounded, for a while, and while they stand somewhere.
+fn holds_of(near: Near) -> [int] {
+    let holds: [int] = []
+
+    if near.wounded {
+        holds.push(LEG)
+    }
+
+    if near.at // SWAMP % 2 == 1 {
+        holds.push(MUD)
+    }
+
+    if near.fed != nil {
+        holds.push(FEAST)
+    }
+
+    if near.booted {
+        holds.push(BOOTS)
+    }
+
+    holds
+}
+
+fn step(runner: Runner, _at: Now) {
+    let near = runner.near
+    let hands = runner.hands
+
+    if hands.boots.take() {
+        near.booted = not near.booted
+    }
+
+    if hands.eat.take() {
+        let fed = Since()
+        fed.start()
+        near.fed = fed
+    }
+
+    if (near.fed?.age() ?? 0) > FEAST_LASTS {
+        near.fed = nil
+    }
+
+    near.pace = CAUSES.total(holds_of(near), .Pace, RUN)
+    near.at += if hands.run { near.pace * DT } else { 0 }
+}
+
+let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
+
+client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
+
+client remote fn show(packet: Packet[Near, Nothing, Nothing]) {
+    screen.hear(packet)
+}
+
+let runners = host(rules, |player, packet| show(player, packet))
+runners.run()
+
+on Players.entered |player, stay| {
+    let runner = runners.add(player)
+
+    on stay.ended {
+        runners.remove(runner)
+    }
+}
+
+client input struct Keys {
+    @keys(.W, .ButtonR2, touch: "Run")
+    run: bool
+
+    @keys(.B, .ButtonX, touch: "Boots")
+    boots: bool
+
+    @keys(.E, .ButtonY, touch: "Eat")
+    eat: bool
+}
+
+client {
+    screen.follow(Keys)
+    screen.run()
+}
+
+struct Told {
+    backs: int
+    pace: number
+    at: number
+}
+
+var told: Told? = nil
+
+server remote fn tell(_player: Player, mine: Told) {
+    told = mine
+}
+
+client remote fn ask() {
+    let near = screen.own()?.near ?? return
+    tell(Told(backs: screen.backs, pace: near.pace, at: near.at))
+}
+
+test("a runner far from the server has the same pace there and here, and is never put back") {
+    let ana = await join("Ana")
+    await task.wait(2)
+    let runner = runners.of(ana)[1]
+    ask(ana)
+    await task.wait(0.5)
+
+    -- It may have gone back once as it joined.
+    let joined = told?.backs ?? 0
+    let paces: Set[string] = Set([])
+    hold(ana, .W)
+
+    for i in 1..12 {
+        if i % 3 == 0 {
+            press(ana, .E)
+        } else {
+            press(ana, .B)
+        }
+
+        for _ in 1..20 {
+            await task.wait(1 / 30)
+            paces.add(string.format("%.4f", runner.near.pace))
+        }
+    }
+
+    release(ana, .W)
+    await task.wait(2)
+    print("{paces.len()} paces, {runner.near.at} m")
+    expect(paces.len() >= 6)
+    expect(runner.near.at > SWAMP * 2)
+    ask(ana)
+    await task.wait(0.5)
+
+    -- On Roblox a test's player has no screen.
+    let mine = told ?? return
+    expect(mine.backs == joined)
+    expect(mine.pace == runner.near.pace)
+    expect(mine.at == runner.near.at)
+}
+
+test("a wound the player couldn't know of goes back with the step, and leaves nothing behind") {
+    let ana = await join("Ana")
+    await task.wait(2)
+    let runner = runners.of(ana)[1]
+    hold(ana, .W)
+    await task.wait(0.5)
+    runner.near.wounded = true
+    await task.wait(1)
+    expect(runner.near.pace == 1.6)
+    ask(ana)
+    await task.wait(0.5)
+
+    if let mine = told {
+        expect(mine.backs > 0)
+        expect(mine.pace == 1.6)
+    }
+
+    runner.near.wounded = false
+    release(ana, .W)
+    runner.near.at = 0
+    await task.wait(1)
+    expect(runner.near.pace == RUN)
+    ask(ana)
+    await task.wait(0.5)
+    let mine = told ?? return
+    expect(mine.pace == RUN)
+}

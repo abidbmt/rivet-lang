@@ -1,5 +1,5 @@
 use arena.{screen}
-use items.{ITEMS, Item}
+use items.{ITEMS}
 use keys.{Keys, Menu}
 use pack.{Owned, Pack, ask_to_wear, item_named}
 use tooltip.{Line, explain}
@@ -13,20 +13,16 @@ client var over: Owned? = nil
 let PALE = Color3.fromRGB(240, 240, 240)
 let DIM = Color3.fromRGB(190, 195, 203)
 
-client fn item_of(thing: Owned) -> Item? {
-    ITEMS[item_named(thing.name) ?? return nil]
-}
-
 client fn lines_for(thing: Owned?) -> [Line] {
     let thing = thing ?? return []
-    let item = item_of(thing) ?? return []
+    let item = item_named(thing.name) ?? return []
     let near = screen.own()?.near ?? return []
-    let others: [Item] = []
+    let others: [int] = []
 
     for other in Pack.mine.things {
-        let worn = item_of(other) ?? continue
+        let worn = item_named(other.name) ?? continue
 
-        if other.worn and other.number != thing.number and worn.spot != item.spot {
+        if other.worn and other.number != thing.number and ITEMS[worn].spot != ITEMS[item].spot {
             others.push(worn)
         }
     }
