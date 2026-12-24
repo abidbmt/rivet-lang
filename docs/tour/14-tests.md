@@ -39,7 +39,7 @@ ok    a hit is hardest up close
 1 test: 1 passed, 0 failed
 ```
 
-The game never runs a test; the Luau it is built into leaves them out. `rivet test` runs each test on its own, in a fresh copy of the program: it sees the functions it calls and each top-level `let` and `var` as declared.
+The game never runs a test; the Luau it is built into leaves them out. `rivet test` runs each test on its own, in a fresh copy of the program, once the game's top lines have run.
 
 When an `expect` that compares fails, it shows both sides:
 

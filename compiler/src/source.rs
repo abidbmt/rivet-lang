@@ -152,35 +152,31 @@ impl SourceFile {
         }
     }
 
-    /// One file, compiled alone: with the framework's files a game reads
-    /// without `use` before it when it names what they give (`every`,
-    /// `Players.playing()`, `pad.players()`), as a game's files have them.
+    /// One file, compiled alone: with the framework's files it uses before
+    /// it, those a game reads without `use` too when it names what they give
+    /// (`every`, `Players.playing()`, `pad.players()`), as a game's files
+    /// have them.
     pub fn alone(name: impl Into<String>, text: impl Into<String>) -> SourceFile {
-        let (name, text) = (name.into(), text.into());
-        // The given files it names, and those they name in turn.
-        let mut named: Vec<&str> = Vec::new();
-        let mut texts = vec![text.as_str()];
-        while let Some(t) = texts.pop() {
-            for u in crate::project::uses_of(t).unwrap_or_default() {
-                if let Some(&(f, t)) = crate::framework::FILES
-                    .iter()
-                    .find(|(f, _)| *f == u.file && crate::framework::GIVEN.contains(f))
-                    && !named.contains(&f)
+        use crate::framework::{FILES, GIVEN};
+        /// Puts what `text` uses into `out`, each file after those it uses.
+        fn used(text: &str, seen: &mut Vec<String>, out: &mut Vec<(String, String)>) {
+            for u in crate::project::uses_of(text).unwrap_or_default() {
+                if let Some((f, t)) = FILES.iter().find(|(f, _)| *f == u.file)
+                    && !seen.contains(&u.file)
                 {
-                    named.push(f);
-                    texts.push(t);
+                    seen.push(u.file);
+                    used(t, seen, out);
+                    out.push((f.to_string(), t.to_string()));
                 }
             }
         }
-        let mut files: Vec<(String, String)> = crate::framework::GIVEN
-            .iter()
-            .filter(|f| named.contains(f))
-            .filter_map(|f| crate::framework::FILES.iter().find(|(g, _)| g == f))
-            .map(|(f, t)| (f.to_string(), t.to_string()))
-            .collect();
+        let (name, text) = (name.into(), text.into());
+        let mut files = Vec::new();
+        used(&text, &mut Vec::new(), &mut files);
         if files.is_empty() {
             return SourceFile::new(name, text);
         }
+        files.sort_by_key(|(f, _)| GIVEN.iter().position(|g| g == f).unwrap_or(GIVEN.len()));
         files.push((name, text));
         SourceFile::join(files)
     }

@@ -796,6 +796,13 @@ pub enum TStmt {
     },
 }
 
+/// What a walk over a program meets (`Program::walk_expr`).
+#[derive(Clone, Copy)]
+pub enum At<'a> {
+    Expr(TExprId),
+    Stmt(&'a TStmt),
+}
+
 impl TStmt {
     pub fn span(&self) -> Span {
         match self {
@@ -1814,24 +1821,61 @@ impl Program {
 
     /// Calls `f` on `e` and every expression inside it, blocks included.
     pub fn each_expr(&self, e: TExprId, f: &mut dyn FnMut(TExprId)) {
-        f(e);
+        self.walk_expr(e, &mut |at| {
+            if let At::Expr(x) = at {
+                f(x);
+            }
+            true
+        });
+    }
+
+    /// Calls `f` on `e` and every expression and statement inside it, blocks
+    /// included, but for what is inside one `f` says `false` to.
+    pub fn walk_expr<'a>(&'a self, e: TExprId, f: &mut dyn FnMut(At<'a>) -> bool) {
+        if !f(At::Expr(e)) {
+            return;
+        }
         for c in self.children(e) {
-            self.each_expr(c, f);
+            self.walk_expr(c, f);
         }
         for b in self.inner_blocks(e) {
-            self.each_expr_in_block(b, f);
+            self.walk_block(b, f);
         }
         if let TExprKind::Match { arms, .. } = &self.expr(e).kind {
             for arm in arms {
                 for p in &arm.pats {
                     if let Pattern::Value(v) = p {
-                        self.each_expr(*v, f);
+                        self.walk_expr(*v, f);
                     }
                 }
                 if let Some(g) = arm.guard {
-                    self.each_expr(g, f);
+                    self.walk_expr(g, f);
                 }
             }
+        }
+    }
+
+    /// `walk_expr`, for a block's statements and its last value.
+    pub fn walk_block<'a>(&'a self, b: &'a Block, f: &mut dyn FnMut(At<'a>) -> bool) {
+        for s in &b.stmts {
+            self.walk_stmt(s, f);
+        }
+        if let Some(t) = b.tail {
+            self.walk_expr(t, f);
+        }
+    }
+
+    /// `walk_expr`, for a statement and a declared function's body.
+    pub fn walk_stmt<'a>(&'a self, s: &'a TStmt, f: &mut dyn FnMut(At<'a>) -> bool) {
+        if !f(At::Stmt(s)) {
+            return;
+        }
+        let (exprs, blocks) = self.held_by(s);
+        for e in exprs {
+            self.walk_expr(e, f);
+        }
+        for b in blocks {
+            self.walk_block(b, f);
         }
     }
 
@@ -1862,18 +1906,29 @@ impl Program {
     }
 
     pub fn each_expr_in_block(&self, b: &Block, f: &mut dyn FnMut(TExprId)) {
-        for s in &b.stmts {
-            self.each_expr_in_stmt(s, f);
-        }
-        if let Some(t) = b.tail {
-            self.each_expr(t, f);
-        }
+        self.walk_block(b, &mut |at| {
+            if let At::Expr(x) = at {
+                f(x);
+            }
+            true
+        });
     }
 
     /// Calls `f` on every expression of a statement, blocks included, and a
     /// declared function's body.
     pub fn each_expr_in_stmt(&self, s: &TStmt, f: &mut dyn FnMut(TExprId)) {
-        let (exprs, blocks): (Vec<TExprId>, Vec<&Block>) = match s {
+        self.walk_stmt(s, &mut |at| {
+            if let At::Expr(x) = at {
+                f(x);
+            }
+            true
+        });
+    }
+
+    /// A statement's own expressions, and its blocks: for a declared
+    /// function, its body.
+    pub fn held_by<'a>(&'a self, s: &'a TStmt) -> (Vec<TExprId>, Vec<&'a Block>) {
+        match s {
             TStmt::Let { value, .. } => (vec![*value], vec![]),
             TStmt::Expr { expr, .. } => (vec![*expr], vec![]),
             TStmt::Assign { place, value, .. } => {
@@ -1900,12 +1955,6 @@ impl Program {
             TStmt::Spawn { until, body, .. } => (until.iter().copied().collect(), vec![body]),
             TStmt::Client { body, .. } | TStmt::Defer { body, .. } => (vec![], vec![body]),
             TStmt::Fn { f: id, .. } => (vec![], vec![&self.fns[*id as usize].body]),
-        };
-        for e in exprs {
-            self.each_expr(e, f);
-        }
-        for b in blocks {
-            self.each_expr_in_block(b, f);
         }
     }
 

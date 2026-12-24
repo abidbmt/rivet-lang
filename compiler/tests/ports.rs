@@ -193,7 +193,11 @@ fn every_port_prints_what_its_original_prints() {
                     } else {
                         format!("{around}program()\n")
                     };
-                    format!("local function program()\n{rest}end\n{around}")
+                    // A handler that ran long, on a busy machine, says so
+                    // through Roblox's `warn`, which Luau alone hasn't.
+                    format!(
+                        "warn = warn or function() end local function program()\n{rest}end\n{around}"
+                    )
                 }
                 None => luau.text.clone(),
             };
