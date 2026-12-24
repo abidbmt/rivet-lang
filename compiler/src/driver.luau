@@ -1,0 +1,385 @@
+-- `rivet test --roblox` on a running server (`servers.rs`, `tests.rs`): this
+-- Script runs the tests one after another, each as a copy of the Script
+-- `RivetTest` it holds, with the game's packages and what it keeps of its
+-- place inside. Destroying a Script stops every thread and connection it
+-- made, so nothing of one test runs on in the next. The world is put back
+-- after each test as it was before the first. What can't be put back ends
+-- this server's part: Rivet starts another for the tests left.
+--
+-- Rivet reads how far it is from this Script's children, with tasks of their
+-- own, so a task's 300 seconds never end a test, and the results that are in
+-- are safe when the server dies. A task can't call into a Script, but reads
+-- and sets what is in the place.
+local PICKS = RIVET_PICKS
+local CAREFUL = RIVET_CAREFUL
+local PROPERTIES = RIVET_PROPERTIES
+-- The most a test's printed lines may hold, from the last back: a
+-- StringValue holds 200,000 characters.
+local MOST = 190000
+local began = os.clock()
+-- The task that put this here ends first: a test that never waits would stop
+-- it with itself.
+task.wait()
+
+-- Each result by its number, from 1; how it ended, once it has; and in the
+-- attribute `have`, how many of the results Rivet has.
+local results = 0
+local running_since = os.clock()
+local over = Instance.new("StringValue")
+over.Name = "Over"
+over.Parent = script
+script:SetAttribute("have", 0)
+script:SetAttribute("results", 0)
+
+local said = {} :: { string }
+local errors = {} :: { string }
+game:GetService("LogService").MessageOut:Connect(function(message, kind)
+	if kind == Enum.MessageType.MessageError then
+		-- A stop is the test's failure, which the test says once; the stack
+		-- under it is left as where it stopped, as Luau writes a line.
+		local what = string.split(message, "\n")[1]
+		local at, line = string.match(message, "Script '([^']+)', Line (%d+)")
+		if at ~= nil and string.find(what, `{at}:{line}`, 1, true) == nil then
+			what = `{at}:{line}: {what}`
+		end
+		table.insert(errors, what)
+		return
+	elseif kind == Enum.MessageType.MessageWarning then
+		message = "[warning] " .. message
+	end
+	table.insert(said, message)
+end)
+
+local function heard_result(): boolean
+	for i = #said, 1, -1 do
+		if string.sub(said[i], 1, 10) == "--rivet--\n" then
+			return true
+		end
+	end
+	return false
+end
+
+local function finish(pick: number, result: string)
+	local text = table.concat(said, "\n")
+	table.clear(said)
+	table.clear(errors)
+	if #text > MOST then
+		text = "(the first lines are left out)\n" .. string.sub(text, -MOST)
+	end
+	text = `{pick} {string.format("%.1f", os.clock() - running_since)}\n{text}\n{result}`
+	if utf8.len(text) == nil then
+		text = string.gsub(text, "[\128-\255]", "?")
+	end
+	results += 1
+	local value = Instance.new("StringValue")
+	value.Name = tostring(results)
+	value.Value = text
+	value.Parent = script
+	script:SetAttribute("results", results)
+end
+
+-- What the server says of itself is said here at once: a printed line can
+-- take some frames to be heard while the server starts.
+local function print(line: string)
+	table.insert(said, line)
+end
+print("--rivet-roblox-- " .. version())
+pcall(function()
+	local s = game:GetService("PlaceSettings")
+	for _, n in s:GetActiveRollouts() do
+		print(`--rivet-switch-- {n} {tostring(s:GetRolloutState(n))}`)
+	end
+end)
+-- RIVET_ASSETS
+-- The place's own Scripts started with the server, and stop here: a test
+-- meets the game under test alone.
+for _, name in { "Workspace", "ServerScriptService", "ServerStorage", "ReplicatedStorage" } do
+	for _, s in game:GetService(name):GetDescendants() do
+		if s.ClassName == "Script" and s ~= script and not s:IsDescendantOf(script) and s.Enabled then
+			print("--rivet-place-script-- " .. s:GetFullName())
+			s:Destroy()
+		end
+	end
+end
+finish(0, "")
+
+-- The world as saved. What can be copied is copied whole; what Roblox won't
+-- copy or let go stays, with its properties and what is in it looked after
+-- the same way.
+local PhysicsService = game:GetService("PhysicsService")
+local CollectionService = game:GetService("CollectionService")
+local STAY = {
+	Terrain = true,
+	Camera = true,
+	StarterPlayerScripts = true,
+	StarterCharacterScripts = true,
+}
+local WHERE = {
+	"Workspace",
+	"Lighting",
+	"MaterialService",
+	"ReplicatedFirst",
+	"ReplicatedStorage",
+	"ServerScriptService",
+	"ServerStorage",
+	"SoundService",
+	"StarterGui",
+	"StarterPack",
+	"StarterPlayer",
+	"Teams",
+	"TextChatService",
+	"LocalizationService",
+}
+type Saved = {
+	at: Instance,
+	props: { [string]: { any } },
+	attributes: { [string]: any },
+	tags: { string },
+	copies: { Instance },
+	stays: { [Instance]: Saved },
+}
+
+local function save(at: Instance): Saved
+	local saved: Saved = {
+		at = at,
+		props = {},
+		attributes = at:GetAttributes(),
+		tags = CollectionService:GetTags(at),
+		copies = {},
+		stays = {},
+	}
+	for _, p in PROPERTIES[at.ClassName] or {} do
+		local read, v = pcall(function()
+			return (at :: any)[p]
+		end)
+		if read then
+			saved.props[p] = { v }
+		end
+	end
+	for _, k in at:GetChildren() do
+		if k == script then
+			continue
+		end
+		local copied, copy = false, nil :: Instance?
+		if not STAY[k.ClassName] and at.ClassName ~= "TextChatService" and k.Archivable then
+			copied, copy = pcall(k.Clone, k)
+		end
+		if copied and copy ~= nil then
+			table.insert(saved.copies, copy)
+		else
+			saved.stays[k] = save(k)
+		end
+	end
+	return saved
+end
+
+-- Puts it back, and gives what could not be.
+local function put_back(saved: Saved): string?
+	local at = saved.at
+	local wrong: string? = nil
+	for _, k in at:GetChildren() do
+		if saved.stays[k] == nil and k ~= script then
+			pcall(k.Destroy, k)
+			if k.Parent ~= nil then
+				wrong = `{k:GetFullName()} can't be taken away`
+			end
+		end
+	end
+	for k, inside in saved.stays do
+		if k.Parent ~= at and not pcall(function()
+			k.Parent = at
+		end) then
+			wrong = `{at:GetFullName()} lost its {k.Name}`
+		else
+			wrong = put_back(inside) or wrong
+		end
+	end
+	for _, copy in saved.copies do
+		copy:Clone().Parent = at
+	end
+	for p, v in saved.props do
+		local put = pcall(function()
+			if (at :: any)[p] ~= v[1] then
+				(at :: any)[p] = v[1]
+			end
+		end)
+		if not put then
+			wrong = `{at:GetFullName()}'s {p} can't be set back`
+		end
+	end
+	-- Only what changed is set: Roblox keeps attributes of its own here,
+	-- which no script may set.
+	local now = at:GetAttributes()
+	for name in now do
+		if saved.attributes[name] == nil then
+			at:SetAttribute(name, nil)
+		end
+	end
+	for name, v in saved.attributes do
+		if now[name] ~= v then
+			at:SetAttribute(name, v)
+		end
+	end
+	for _, tag in CollectionService:GetTags(at) do
+		if table.find(saved.tags, tag) == nil then
+			CollectionService:RemoveTag(at, tag)
+		end
+	end
+	for _, tag in saved.tags do
+		CollectionService:AddTag(at, tag)
+	end
+	return wrong
+end
+
+local world = {} :: { Saved }
+for name in PROPERTIES do
+	if table.find(WHERE, name) == nil then
+		table.insert(WHERE, name)
+	end
+end
+for _, name in WHERE do
+	local found, service = pcall(game.FindService, game, name)
+	if found and service ~= nil then
+		table.insert(world, save(service))
+	end
+end
+local Terrain = workspace.Terrain
+local cells = Terrain:CountCells()
+local groups = {} :: { [string]: boolean }
+for _, g in PhysicsService:GetRegisteredCollisionGroups() do
+	groups[g.name] = true
+end
+
+local function clean(): string?
+	local wrong: string? = nil
+	for _, saved in world do
+		wrong = put_back(saved) or wrong
+	end
+	if Terrain:CountCells() ~= cells then
+		if cells > 0 then
+			return "the test changed the place's terrain"
+		end
+		Terrain:Clear()
+	end
+	for _, g in PhysicsService:GetRegisteredCollisionGroups() do
+		if not groups[g.name] then
+			PhysicsService:UnregisterCollisionGroup(g.name)
+		end
+	end
+	table.clear(_G)
+	table.clear(shared)
+	return wrong
+end
+
+-- A server may ask its data stores only so often: on Roblox 0.751, 580
+-- gets in its first seconds, and after them 180, which come back 3 a second.
+-- A test begins once they are back. One that still asks for more than a
+-- server past its first seconds has runs again, first on a new server.
+local DataStoreService = game:GetService("DataStoreService")
+local full = nil :: { [EnumItem]: number }?
+local function budgets(): { [EnumItem]: number }
+	local out = {}
+	for _, t in Enum.DataStoreRequestType:GetEnumItems() do
+		local ok, n = pcall(DataStoreService.GetRequestBudgetForRequestType, DataStoreService, t)
+		if ok then
+			out[t] = n
+		end
+	end
+	return out
+end
+local function budgets_back(): boolean
+	local began_to_wait = os.clock()
+	while os.clock() - began_to_wait < 10 do
+		local before = budgets()
+		local enough = full ~= nil
+		for t, n in full or {} do
+			enough = enough and before[t] >= n
+		end
+		if enough then
+			return true
+		end
+		task.wait(1)
+		local steady = full == nil
+		for t, n in budgets() do
+			steady = steady and before[t] == n
+		end
+		if steady then
+			full = before
+			return true
+		end
+	end
+	return false
+end
+local function asked_too_much(): boolean
+	for _, line in said do
+		if string.find(line, "DataStore request was added to queue", 1, true)
+			or string.find(line, "ServerThrottled", 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+local model = script:WaitForChild("RivetTest")
+for i, pick in PICKS do
+	-- With `CAREFUL`, after a server died, a test starts once Rivet has
+	-- every result before it, so the one a server dies in is known.
+	while CAREFUL and script:GetAttribute("have") < results do
+		task.wait()
+	end
+	running_since = os.clock()
+	local s = model:Clone()
+	s:SetAttribute("rivet_pick", pick)
+	-- It starts in a thread of its own: one that never waits is stopped with
+	-- every thread that waits on it.
+	task.defer(function()
+		s.Parent = game:GetService("ServerScriptService")
+	end)
+	local result = ""
+	while s:GetAttribute("rivet_done") == nil do
+		local lasted = os.clock() - running_since
+		local first = errors[1] or ""
+		if s:GetAttribute("rivet_started") == nil and lasted > 30 then
+			result = "--rivet--\nerror\nthe test's Script did not start: " .. first
+			break
+		elseif lasted > 20 and string.find(first, "exhausted allowed execution time", 1, true) then
+			result = "--rivet--\nerror\n" .. first
+			break
+		elseif lasted > RIVET_LIMIT + 90 then
+			result = "--rivet--\nerror\nthe test did not end: " .. first
+			break
+		end
+		-- It ends early, and removes its players' saves, to run again.
+		if i > 1 and s:GetAttribute("rivet_stop") == nil and asked_too_much() then
+			s:SetAttribute("rivet_stop", true)
+		end
+		task.wait()
+	end
+	-- What it said last, its result, comes in some frames after it was said.
+	local ended = os.clock()
+	while result == "" and os.clock() - ended < 10 and not heard_result() do
+		task.wait()
+	end
+	task.wait()
+	s:Destroy()
+	if i > 1 and asked_too_much() then
+		over.Value = "unclean one test needs all that a new server may ask its data stores"
+		return
+	end
+	finish(pick, result)
+	local put, wrong = pcall(clean)
+	if not put then
+		wrong = "the world could not be put back: " .. tostring(wrong)
+	end
+	task.wait()
+	if wrong == nil and i < #PICKS and not budgets_back() then
+		wrong = "the last test used up what a server may ask its data stores"
+	end
+	table.clear(said)
+	table.clear(errors)
+	if wrong ~= nil and i < #PICKS then
+		over.Value = "unclean " .. wrong
+		return
+	end
+end
+over.Value = `done in {math.floor(os.clock() - began)} s`
