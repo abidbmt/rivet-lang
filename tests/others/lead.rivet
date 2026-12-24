@@ -1,0 +1,487 @@
+use rig.{Near, Now, Rig, Sound, Walker, drive, rules}
+use rivet.act.{host, screen_of, Nothing, Packet, Press, Rules, Screen, Step, Thing, ThingKind}
+use wire.{Wire, connect}
+
+-- Somebody else takes the wheel, seen from both players' screens and from one who watches.
+
+let KINDS: [ThingKind] = [.Vehicle, .Together, .Person]
+
+let SEATS = [CFrame(-1, 1, -1), CFrame(1, 1, -1), CFrame(0, 1, 2)]
+
+-- What the server does in the very step in which somebody gets out.
+var on_out: fn() = || {}
+
+-- Who sits in the car gets out on `x`, beside it; the car drives by its hands.
+fn step(walker: Walker, at: Now) {
+    let near = walker.near
+
+    match near.what {
+        Rider(of) => {
+            if walker.hands.x > 0 {
+                let car = at.thing(of) ?? return
+                near.what = .Person
+                near.at = car.near.at * near.at * CFrame(-4, 0, 0)
+
+                if at.server {
+                    on_out()
+                }
+            }
+        }
+        Person if walker.id <= 3 => {}
+        Character => {}
+        _ => drive(walker),
+    }
+}
+
+-- Everybody's screen on one server, each over their own network, a frame of each for a step of it.
+struct Table {
+    rigs: [Rig]
+    now: number = 0
+
+    fn frame(self, turned: fn(int) = |_| {}) {
+        let server = self.rigs[1].server
+        self.now += 1 / 60
+
+        for one in self.rigs {
+            one.wire.deliver(self.now - 1 / 120)
+        }
+
+        server.turn()
+        turned(server.at.tick)
+
+        for one in self.rigs {
+            one.wire.deliver(self.now)
+            one.screen.frame(1 / 60)
+        }
+    }
+}
+
+fn table(players: [Player], way: number, seed: int) -> Table {
+    let act = rules(step)
+    act.careful = true
+    let server = host(act, |_: Player, _: Packet[Near, Nothing, Sound]| {}, |_, _| {})
+    let rigs: [Rig] = []
+
+    for (i, player) in players.enumerate() {
+        let screen = screen_of(rules(step), player, |_| {})
+        let wire = Wire(way: way, random: Random.new(seed * 10 + i))
+        connect(wire, server, screen)
+        rigs.push(Rig(wire: wire, server: server, screen: screen, heard: [], fps: 60))
+    }
+
+    Table(rigs: rigs)
+}
+
+fn quantile(of: [number], share: number) -> number {
+    of.sort(|a, b| a < b)
+    of[math.max(math.ceil(of.len() * share), 1)]
+}
+
+test("the wheel goes from hand to hand at full speed, and nobody sees a jump") {
+    let players = [await join("Ana"), await join("Ben"), await join("Cem")]
+    let (ana, ben) = (players[1], players[2])
+
+    for kind in KINDS {
+        for way in [0.05, 0.1] {
+            let jumps: [number] = []
+            var worst = 0.0
+
+            for seed in 2..3 {
+                let t = table(players, way, seed)
+                let server = t.rigs[1].server
+
+                for player in players {
+                    let man = server.add(player)
+                    man.near.what = .Character
+                }
+
+                let car = server.add(ana)
+                car.near.what = kind
+                let last: [int: Vector3] = [:]
+                let before: [int: Vector3] = [:]
+
+                for frame in 1..60 * 16 {
+                    -- Ana, Ben, nobody, Ana, and so on.
+                    if frame % 150 == 0 {
+                        let turn = frame // 150 % 3
+                        server.lead(car, if turn == 1 { ben } else if turn == 2 { nil } else { ana })
+                    }
+
+                    if car.player == nil {
+                        car.hands.throttle = 0.4
+                    }
+
+                    for one in t.rigs {
+                        one.screen.hands.throttle = 0.4
+                        one.screen.hands.steer = math.sin(frame / 50) * 0.3
+                    }
+
+                    t.frame()
+
+                    if frame < 140 {
+                        continue
+                    }
+
+                    for (i, one) in t.rigs.enumerate() {
+                        let at = one.drawn(car.id) ?? error("not drawn on screen {i} in frame {frame}")
+
+                        if let was = last[i] {
+                            let went = at.Position - was
+
+                            if let went_before = before[i] {
+                                let jump = (went - went_before).Magnitude
+                                jumps.push(jump)
+                                worst = math.max(worst, jump)
+                            }
+
+                            before[i] = went
+                        }
+
+                        last[i] = at.Position
+                    }
+                }
+
+                for one in t.rigs {
+                    let its = one.shown(car.id)!
+                    expect(its.player == car.player)
+                    expect(one.screen.own()?.id != car.id)
+                }
+            }
+
+            expect(worst < (if kind == .Person { 0.6 } else { 0.4 }))
+            print("{kind}, {way * 2000} ms: 999 of 1000 frames jump under {string.format("%.2f", quantile(jumps, 0.999))} studs, the worst {string.format("%.2f", worst)}")
+        }
+    }
+}
+
+-- Three in a car at full speed, each at their own machine.
+fn full_car(players: [Player], kind: ThingKind, way: number, seed: int) -> (Table, Walker, [Walker]) {
+    let t = table(players, way, seed)
+    let server = t.rigs[1].server
+    let men = players.map(|player| server.add(player))
+    let car = server.add(players[1])
+    car.near.what = kind
+
+    for (i, man) in men.enumerate() {
+        man.near.what = .Rider(car.id)
+        man.near.at = SEATS[i]
+    }
+
+    (t, car, men)
+}
+
+test("the driver jumps out, another takes the wheel in the same step, and all stay in their seats") {
+    let players = [await join("Ana"), await join("Ben"), await join("Cem")]
+
+    for kind in [ThingKind.Vehicle, .Together] {
+        for way in [0.05, 0.1] {
+            var worst = 0.0
+            var off = 0.0
+            var wrong = 0.0
+
+            for seed in 2..3 {
+                let (t, car, men) = full_car(players, kind, way, seed)
+                let its: [int: Vector3] = [:]
+                let hers: [int: Vector3] = [:]
+                let last: [string: Vector3] = [:]
+                let before: [string: Vector3] = [:]
+                var since = 0
+                let server = t.rigs[1].server
+
+                -- In the step itself, or after it.
+                on_out = || {
+                    if seed == 2 {
+                        server.lead(car, players[2])
+                        since = server.at.tick
+                    }
+                }
+
+                for frame in 1..60 * 14 {
+                    for (i, one) in t.rigs.enumerate() {
+                        one.screen.hands.throttle = 0.4
+                        one.screen.hands.steer = math.sin(frame / 50) * 0.3 * i
+                        one.screen.hands.x = if i == 1 and frame >= 300 { 1 } else { 0 }
+                    }
+
+                    t.frame(|tick| {
+                        if since == 0 and men[1].near.what == .Person {
+                            server.lead(car, players[2])
+                            since = tick
+                        }
+
+                        its[tick] = car.near.at.Position
+                    })
+
+                    if frame < 200 {
+                        continue
+                    }
+
+                    for (i, one) in t.rigs.enumerate() {
+                        let at = one.drawn(car.id)!
+
+                        for (k, man) in men.enumerate() {
+                            let place = one.drawn(man.id)!
+
+                            if one.screen.rules.carrier(one.shown(man.id)!) == car.id and (k != 1 or frame < 300) {
+                                off = math.max(off, ((at.Inverse() * place).Position - SEATS[k].Position).Magnitude)
+                            }
+                        }
+
+                        let name = "{i}"
+
+                        if let was = last[name] {
+                            let went = at.Position - was
+
+                            if let went_before = before[name] {
+                                worst = math.max(worst, (went - went_before).Magnitude)
+                            }
+
+                            before[name] = went
+                        }
+
+                        last[name] = at.Position
+                    }
+
+                    -- Once Ben has the wheel, his screen has the car where the server will have it.
+                    if since > 0 and frame > 420 {
+                        let ben = t.rigs[2]
+                        hers[ben.screen.at.tick] = ben.shown(car.id)!.near.at.Position
+                    }
+                }
+
+                expect(since > 0)
+
+                for (tick, place) in hers {
+                    if let there = its[tick] {
+                        wrong = math.max(wrong, (place - there).Magnitude)
+                    }
+                }
+
+                for one in t.rigs {
+                    expect(one.shown(car.id)!.player == players[2])
+                    expect(one.shown(men[1].id)!.near.what == .Person)
+                    expect((one.drawn(men[1].id)!.Position - men[1].near.at.Position).Magnitude < 0.05)
+                }
+
+                -- His own person first, as ever: he has led it longest.
+                expect(t.rigs[2].screen.own()?.id == men[2].id)
+            }
+
+            print("{kind}, {way * 2000} ms: the car jumps {string.format("%.2f", worst)} studs at most, who sits is {string.format("%.3f", off)} off the seat, the new driver's car {string.format("%.2f", wrong)} off the server's")
+            expect(worst < 0.4)
+            expect(off < 0.02)
+            expect(wrong < 1.5)
+        }
+    }
+}
+
+test("two who take the wheel at once, and one after the other: every screen soon knows who has it") {
+    let players = [await join("Ana"), await join("Ben"), await join("Cem")]
+
+    for kind in KINDS {
+        for way in [0.05, 0.1] {
+            for seed in 2..3 {
+                let (t, car, _) = full_car(players, kind, way, seed)
+                let server = t.rigs[1].server
+                var worst = 0.0
+                let last: [int: Vector3] = [:]
+                let before: [int: Vector3] = [:]
+
+                for frame in 1..60 * 7 {
+                    for one in t.rigs {
+                        one.screen.hands.throttle = 0.4
+                    }
+
+                    if frame == 240 {
+                        -- In one step it goes to one, then to the other.
+                        server.lead(car, nil)
+                        server.lead(car, players[2])
+                        server.lead(car, players[3])
+                    } else if frame == 300 {
+                        -- And within a message's time from hand to hand.
+                        server.lead(car, players[1])
+                    } else if frame == 302 {
+                        server.lead(car, players[2])
+                    } else if frame == 304 {
+                        server.lead(car, players[1])
+                    }
+
+                    t.frame()
+
+                    if frame < 200 {
+                        continue
+                    }
+
+                    for (i, one) in t.rigs.enumerate() {
+                        let at = one.drawn(car.id)!.Position
+
+                        if let was = last[i] {
+                            if let went = before[i] {
+                                worst = math.max(worst, (at - was - went).Magnitude)
+                            }
+
+                            before[i] = at - was
+                        }
+
+                        last[i] = at
+                    }
+
+                    if frame == 299 {
+                        for one in t.rigs {
+                            expect(one.shown(car.id)!.player == players[3])
+                        }
+                    }
+                }
+
+                expect(car.near.speed > 60)
+
+                for one in t.rigs {
+                    expect(one.shown(car.id)!.player == players[1])
+                }
+
+                print("{kind}, {way * 2000} ms, seed {seed}: jumps {string.format("%.2f", worst)} studs at most")
+                expect(worst < 0.4)
+            }
+        }
+    }
+}
+
+struct Horn {
+    at: CFrame = CFrame()
+}
+
+struct Fuel {
+    left: int = 100
+}
+
+struct Pedals {
+    honk: Press = Press()
+    gas: bool = false
+}
+
+enum Toot {
+    By(name: string)
+}
+
+type Truck = Thing[Horn, Fuel, Nothing, Pedals]
+
+fn haul(truck: Truck, at: Step[Horn, Fuel, Nothing, Pedals, Toot]) {
+    if truck.hands.gas {
+        truck.near.at *= CFrame(0, 0, -1)
+
+        if truck.player != nil {
+            truck.own().left -= 1
+        }
+    }
+
+    if truck.hands.honk.take() {
+        at.tell(.By(truck.player?.Name ?? "nobody"))
+    }
+}
+
+fn trucks() -> Rules[Horn, Fuel, Nothing, Pedals, Toot] {
+    Rules(
+        near: Horn(),
+        own: Fuel(),
+        kept: Nothing(),
+        hands: Pedals(),
+        step: haul,
+        place: |truck| truck.near.at,
+        kind: |_| .Person,
+        reach: 200,
+        careful: true,
+    )
+}
+
+test("a new driver's own keys work at once, a key pressed before is no press, and the fuel stays in the truck") {
+    let players = [await join("Ana"), await join("Ben")]
+    let server = host(trucks(), |_: Player, _: Packet[Horn, Fuel, Toot]| {}, |_, _| {})
+    let heard: [[string]] = [[], []]
+    let screens: [Screen[Horn, Fuel, Nothing, Pedals, Toot]] = []
+    let wires: [Wire] = []
+
+    for (i, player) in players.enumerate() {
+        let screen = screen_of(trucks(), player, |toot| {
+            match toot {
+                By(name) => heard[i].push(name),
+            }
+        })
+
+        let wire = Wire(random: Random.new(i))
+        connect(wire, server, screen)
+        screens.push(screen)
+        wires.push(wire)
+    }
+
+    let (hers, his) = (screens[1], screens[2])
+    let truck = server.add(players[1])
+
+    -- Ben's own is far away, and so is the truck from him.
+    let far = server.add(players[2])
+    far.near.at = CFrame(1000, 0, 0)
+    var now = 0.0
+
+    let run = |frames: int| {
+        for _ in 1..frames {
+            now += 1 / 60
+
+            for wire in wires {
+                wire.deliver(now)
+            }
+
+            server.turn()
+
+            for screen in screens {
+                screen.frame(1 / 60)
+            }
+        }
+    }
+
+    run(120)
+    hers.hands.honk.press()
+    hers.hands.gas = true
+    run(20)
+    hers.hands.gas = false
+    run(60)
+    let left = truck.own().left
+    expect(left == 80)
+    expect(heard[1].len() == 1 and heard[2].len() == 0)
+    expect(hers.at.thing(truck.id)!.own().left == left)
+    expect(his.at.thing(truck.id) == nil)
+
+    -- Ben presses for his own, and takes hers a moment after, from afar.
+    his.hands.honk.press()
+    run(60)
+    let before = heard[1].len()
+    server.lead(truck, players[2])
+    run(30)
+    let its = his.at.thing(truck.id)!
+    expect(its.player == players[2] and its.own().left == left)
+    expect(heard[1].len() == before)
+    let theirs = server.of(players[2])
+    expect(theirs.len() == 2 and theirs[1] == far and theirs[2] == truck)
+    expect(hers.own() == nil and hers.at.thing(truck.id)!.player == players[2])
+
+    -- Her keys are nothing to it now, and his are heard once by each who is near.
+    hers.hands.honk.press()
+    hers.hands.gas = true
+    run(30)
+    expect(truck.own().left == left and heard[1].len() == before)
+    his.hands.honk.press()
+    his.hands.gas = true
+    run(1)
+    expect(its.own().left == left - 1)
+    run(9)
+    his.hands.gas = false
+    run(60)
+    expect(truck.own().left == left - 10 and its.own().left == left - 10)
+    expect(heard[1].len() == before + 1 and heard[1][before + 1] == "Ben")
+    expect(his.backs <= 3)
+
+    -- Nobody's: the server drives it by setting its hands, and Ben, whose own is far, sees it no more.
+    server.lead(truck)
+    truck.hands.gas = true
+    run(60)
+    expect(his.own()?.id == far.id and his.at.thing(truck.id) == nil)
+    expect(truck.own().left == left - 10)
+}

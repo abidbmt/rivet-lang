@@ -82,6 +82,10 @@ older-forms.rivet:129:30: warning: an image's id written where it shows
   129 | let coin = ImageLabel(Image: "rbxassetid://86471768414552", Parent: hud)
       |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      help: name it once in an `asset struct`, `@id(...) name: Image`, and show it by name
+older-forms.rivet:130:1: warning: line 131 sets `coin.Image` again, so this value is lost
+  130 | coin.Image = "rbxasset://textures/ui/GuiImagePlaceholder.png"
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: remove the line, or set what it was meant for
 older-forms.rivet:130:1: warning: an image's id written where it shows
   130 | coin.Image = "rbxasset://textures/ui/GuiImagePlaceholder.png"
       | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

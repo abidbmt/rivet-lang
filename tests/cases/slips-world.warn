@@ -1,0 +1,8 @@
+slips-world.rivet:3:1: warning: a player with no character is sent only what is near the world's middle, not the rest of what the server makes
+  3 | Players.CharacterAutoLoads = false
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   help: set the player's `ReplicationFocus` to a part near what they see, or make the scenery on each client
+slips-world.rivet:27:1: warning: this loop never ends, so the file never does: no line after it runs, and the game's tests never begin
+  27 | loop {
+     | ^^^^^
+    help: `every(5) { ... }` runs the lines after its wait again and again, beside the rest of the file

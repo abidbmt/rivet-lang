@@ -50,33 +50,40 @@ fn withdraw(trader: Trader) {
 -- The buyer takes the offer: the fruit and the coins change hands once, or not at all.
 @limit(per_second: 2)
 pub server remote fn accept(player: Player) {
-    let buyer = Grower.of(player) ?? return
     let trader = Trader.of(player) ?? return
     let o = trader.offer ?? return
     withdraw(trader)
-    let seller = Grower.of(o.seller) ?? return
+    var refused = "The trade didn't go through"
 
-    if held(seller.basket, o.fruit) < o.count {
-        tell(player, "{o.seller.Name} no longer has {o.fruit.name(o.count)}")
+    let traded = await Grower.trade(o.seller, player, |seller, buyer| {
+        if held(seller.basket, o.fruit) < o.count {
+            refused = "{o.seller.Name} no longer has {o.fruit.name(o.count)}"
+            return
+        }
+
+        if buyer.coins < o.asked {
+            refused = "You need {o.asked} coins for that"
+            return
+        }
+
+        if room_for(buyer.basket, o.count) < o.count {
+            refused = "Your basket has no room for {o.fruit.name(o.count)}"
+            return
+        }
+
+        seller.basket[o.fruit] = held(seller.basket, o.fruit) - o.count
+        buyer.basket[o.fruit] = held(buyer.basket, o.fruit) + o.count
+        seller.coins += o.asked
+        buyer.coins -= o.asked
+        seller.trades += 1
+        buyer.trades += 1
+    })
+
+    if not traded {
+        tell(player, refused)
         return
     }
 
-    if buyer.coins < o.asked {
-        tell(player, "You need {o.asked} coins for that")
-        return
-    }
-
-    if room_for(buyer.basket, o.count) < o.count {
-        tell(player, "Your basket has no room for {o.fruit.name(o.count)}")
-        return
-    }
-
-    seller.basket[o.fruit] = held(seller.basket, o.fruit) - o.count
-    buyer.basket[o.fruit] = held(buyer.basket, o.fruit) + o.count
-    seller.coins += o.asked
-    buyer.coins -= o.asked
-    seller.trades += 1
-    buyer.trades += 1
     tell(o.seller, "{player.Name} paid {o.asked} coins for {o.fruit.name(o.count)}")
     tell(player, "You bought {o.fruit.name(o.count)} for {o.asked} coins")
 }
@@ -111,6 +118,7 @@ test("a trade moves the fruit and the coins once, however often it is accepted")
     expect(Trader.of(bo)!.offered == "Ana offers 2 Plums for 12 coins")
     accept(bo)
     accept(bo)
+    await task.wait(1)
     expect(Grower.of(ana)!.coins == 12)
     expect(Grower.of(bo)!.coins == 18)
     expect(held(Grower.of(ana)!.basket, .Plum) == 0)
@@ -147,6 +155,7 @@ test("a seller who sold the fruit since can't deliver it") {
 
     expect(Grower.of(ana)!.coins == 10)
     accept(bo)
+    await task.wait(1)
     expect(tell.last(bo) == "Ana no longer has 2 Plums")
     expect(Grower.of(bo)!.coins == 30)
 }

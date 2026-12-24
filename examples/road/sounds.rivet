@@ -1,0 +1,77 @@
+use numbers.{METRE}
+
+-- The engine, which goes round, and all the others in one file: each plays its own stretch of it, in seconds.
+
+asset struct Recorded {
+    @id(89584015883763)
+    sheet: Sound
+
+    @file("sounds/engine.ogg", looped: true)
+    engine: Sound
+}
+
+client let SHEET = [
+    "loaded1": (1.1957, 1.4730),
+    "gun1": (20.0993, 20.4366),
+    "gun2": (20.6366, 20.9699),
+    "gun3": (21.1699, 21.5106),
+    "gun4": (21.7106, 22.0555),
+    "steel1": (23.3436, 25.0945),
+    "steel2": (25.2945, 26.9141),
+    "steel3": (27.1141, 28.9963),
+    "earth1": (32.4083, 33.2615),
+    "earth2": (33.4615, 34.2747),
+    "earth3": (34.4747, 35.3723),
+    "echo1": (35.5723, 37.2723),
+]
+
+let SOUND_GOES = 340     -- metres a second
+
+client let luck = Random()
+
+-- One of `count` of its kind, from a place in metres, as late as sound takes to come. Within `near` metres it is as loud as
+-- it gets. Slower is deeper: the recordings are of rifles.
+pub client fn play(name: string, count: int, at: Vector3, volume: number, speed: number, near: number, carries: number) {
+    let (from, to) = SHEET["{name}{luck.NextInteger(1, count)}"] ?? return
+    let camera = workspace.CurrentCamera ?? return
+    let there = Attachment(Parent: workspace.Terrain, WorldPosition: at * METRE)
+
+    let sound = Recorded.sheet.Clone() ?? return
+    sound.PlaybackRegionsEnabled = true
+    sound.PlaybackRegion = NumberRange(from, to)
+    sound.PlaybackSpeed = speed * luck.NextNumber(0.95, 1.05)
+    sound.Volume = volume
+    sound.RollOffMode = .InverseTapered
+    sound.RollOffMinDistance = near * METRE
+    sound.RollOffMaxDistance = carries * METRE
+    sound.Parent = there
+
+    let late = (camera.CFrame.Position / METRE - at).Magnitude / SOUND_GOES
+
+    after(late) {
+        sound.Play()
+    }
+
+    after(late + (to - from) / sound.PlaybackSpeed + 0.3) {
+        there.Destroy()
+    }
+}
+
+let RECORDED = 1500      -- turns a minute, in the engine's file
+
+-- The engine of a vehicle, in one of its parts.
+pub client fn engine_in(part: BasePart) -> Sound? {
+    let sound = Recorded.engine.Clone() ?? return nil
+    sound.RollOffMode = .InverseTapered
+    sound.RollOffMinDistance = 4 * METRE
+    sound.RollOffMaxDistance = 250 * METRE
+    sound.Volume = 0
+    sound.Parent = part
+    sound.Play()
+    sound
+}
+
+pub client fn turn_engine(sound: Sound, revs: number, runs: bool) {
+    sound.PlaybackSpeed = math.max(revs, 400) / RECORDED
+    sound.Volume = if runs { 0.2 + 0.4 * math.clamp(revs / 2800, 0, 1) } else { 0 }
+}

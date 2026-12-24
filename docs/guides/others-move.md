@@ -229,6 +229,7 @@ client {
 - **A lost or late message:** a walker goes on for a tenth of a second, a car for a third, and then slows and stands. When the word comes, it eases over to where it should be.
 - **Coming near, going away, being put somewhere else:** no slide across the map. A thing that is put elsewhere is there in the next frame.
 - **A fair hit:** `at.place(other)` on the server says where the shooter's screen drew the other one, the car at its moment and the walker at theirs.
+- **Another driver:** `movers.lead(car, ben)` on the server gives Ben the wheel, at any speed. The car goes on without a jump on every screen, and all inside keep their seats.
 - **Your own thing:** steps come 60 times a second and a screen may draw 144 frames, so yours is drawn between two steps as well.
 
 [Drawing](../../framework/act.md#drawing) in the reference has each number, and the one to turn in a shooter. A car on Roblox's own physics is none of this: Roblox draws it, and its kind is `.Character`.

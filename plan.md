@@ -87,6 +87,19 @@ What the study of 24 December says about it:
 - **The war is invented:** its countries, flags and leaders. Roblox takes down real conflicts, and sometimes invented ones.
 - **Radio, names and orders never read what players type.** Roblox ends that in May 2027.
 
+## Ready to play
+
+In grey boxes: the numbers hold, and nobody but Claude has played them. The owner says what is good.
+
+| What | Where it stands on 24 December |
+|---|---|
+| The farm | Final for a first fight. One corner is finished in its art |
+| The road | One armoured car, with programs in the free seats |
+| The crypt | Swords, the rush of 40, loot that stays |
+| The depot | 1,200 units, up to the server's limit |
+| The first evening | In work: three of its parts are on main |
+| Beside the slices | Two cars that touch at 700 km/h, and an F-16 |
+
 ## The language
 
 - **The core stays:** functions, structs, enums with `match`, `?? return`, `until`, typed calls over the network. It is cleaned up: `entity` for five kinds of struct, one way for state to reach a player, `ask` and `tell` for remotes, `x is .Starting`.
@@ -102,11 +115,14 @@ No single way of drawing motion suits everything:
 |---|---|
 | People, thrown things, slow units | A moment in the past, along a curve that keeps their speed |
 | Vehicles | At the server's present, by running their own step onward |
+| Things that touch, such as racing cars | Every screen runs all of them (`.Together`) |
 | Riders and held things | In the space of what carries them |
 
 It also gets what nearly every excellent Roblox game builds for itself: weapons and hands, the moment of a hit, fair hits, bodies that never pop, sound ranked by what matters, camera, effects and screens with a budget, crowds, and moving with friends between places. Each is written in Rivet, and a game can replace any of them.
 
 **Large servers.** Above a few dozen players, soldiers and vehicles are data that Rivet sends itself. Roblox's predicted physics suits a few vehicles near you, with 10 to 20 players in view, and is on or off for a whole place.
+
+**A car runs on our own step** (`.Vehicle`), measured against Roblox's prediction, springs and a pulled body. Its corrections take 1.0 ms at most, Roblox's 2.6. It still has to learn wedges, loose parts and characters, and the owner hasn't driven either.
 
 ## How games are made
 
@@ -154,31 +170,35 @@ The compiler's core takes one thread at a time, in this order:
 
 | # | What | Where |
 |---|---|---|
-| 1 | An error when a step keeps something outside its thing | running |
-| 2 | Say once, at a field, how fine it is sent | the first change a real game asked for |
-| 3 | A client's copy holds a `Player` | `claude/project-thread-3gxck5` |
+| 1 | Say once, at a field, how a value is sent | running: how fine is on main (`@sent(nearest: 1 / 256)`) |
+| 2 | A client's copy holds a `Player` | `claude/project-thread-3gxck5` |
+| 3 | A thing whose leader can change, and copies that stay equal to what they were copied from | the road needs both |
 | 4 | Screens as fast as hand-written Luau, if the gap is still there | pull request 258 |
 | 5 | A `Vector3` written with one buffer call, 2.4 times faster | `claude/project-thread-nng388` |
 | 6 | Lists used again each step, if a game's step shows it | `wip/step-lists` |
+| 7 | Models by name, each with its limit and license | not started |
+| 8 | Methods with a type of their own, a remote as a value, and asking whether a struct can be stored | not started |
 
 The rest:
 
 | What | Where | When |
 |---|---|---|
-| Many tests on one Roblox server | `wip/running-server` | running |
-| Libraries for enemies on their way, then for servers that share things | `claude/project-thread-rm71xr` | running |
 | Angles and Roblox's ids as types of their own | pull request 253 | with the language's clean-up, if the farm's code gets better by it |
 | The name Anvil | `wip/rename-anvil`, `tools/rename-anvil.py` | the first quiet moment, since it touches nearly every file |
-| Roblox's own way to write saves (`SerializeValue`) beside Rivet's | not started | after the test for a character's death |
-| `MessagingService` on the stand-in server | in `claude/vesteria-more-1797362275` | with the first evening, whose war runs over several servers |
+| Roblox's own way to write saves (`SerializeValue`) beside Rivet's | not started | now that saves hold (24 December) |
+| `MessagingService` on the stand-in server | in `claude/vesteria-more-1797362275` | when the first evening's war runs over several servers |
 | Bare `use` lines from `rivet convert` | `claude/project-thread-j9gv27` | if converting Luau becomes a goal again |
 
 **The four ports have stopped,** because the five slices take their place. What is on main stays as tests. The rest lies on `claude/miners-haven-players-179736644132752`, `claude/miners-haven-machines-17973655112650`, `claude/vesteria-more-1797362275`, `claude/project-thread-d6hazs`, `wip/zombie-bosses` and `claude/project-thread-mi57io`.
 
 ## What is not proven
 
-- The owner picked the new way of drawing motion in all four pairs, without knowing which was which. On their screen a strafing player is 2.0 pixels off, against 9.8 with the usual way, and hitches 1.1 times a second. The bars are 1.5 and 0.5.
-- 200 fighters over `rivet.act` take 3.0 to 3.3 ms a step on a real server, and 4.3 ms with their messages. No real player's machine and no phone has run it yet.
-- 200 soldiers take 4.8 ms a step on one core of a real server. 700 take 11 ms on two, over the bar of 10. Vehicles, game rules and the sending are not in those numbers.
-- Nobody has shown permanent death in a war of many weeks. The first evening tries it with one life for each evening.
+- On the owner's PC other players are drawn at most 0.7 pixels off their true path, with 0.2 hitches a second (the bars: 1.5 and 0.5). No phone has run it, and no real player's line.
+- A fight's step for 20 fighters takes 0.4 to 0.7 ms on a real server. With 140 it is 5 to 9 ms, by how fast the server is: Roblox's differ by up to 1.7 times. The aim is 6.
+- A server commands 1,200 units, and that is its limit: 95 of 100 steps take up to 6.8 ms, in a bar of 8.
+- **No weak phone has run anything yet.** Grass, soldiers and far shapes are the risk.
+- In 5,809 tries, a crash at any moment never lost a character's death or gave a life back. Nobody has shown permanent death in a war of many weeks.
+- A front over several servers gave no wrong answer. But if every server gives orders everywhere, Roblox's limits are too small.
+- On a PC the whole valley shows, 4 km far. A careful eye still finds where Roblox's ground ends and ours begins, at woods and from the air.
+- A critic who saw only pictures gave the farm's first finished corner 4.5 to 6.5 of 10, and Frontlines 8. Six faults are mended since, and nobody has marked it again.
 - Nobody knows yet if agents and free art can make a game this good. The farm is there to find out early.

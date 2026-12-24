@@ -141,4 +141,23 @@ fn start(fast: bool) {
     drive.step = if fast { make() } else { slow }
 }
 
+-- A save asks the store each time the step runs.
+saved struct Garage {
+    runs: int = 0
+}
+
+let _ = Drive(step: |car, run| {
+    let player = car.player ?? return
+
+    spawn {
+        let _ = await Garage.save(player)
+    }
+
+    if run.server {
+        spawn {
+            let _ = await Garage.save(player)
+        }
+    }
+})
+
 start(true)

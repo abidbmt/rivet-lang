@@ -4,6 +4,7 @@ use battle.{Report, fly_on, mend, part_of, with_crew}
 use fleet.{Model}
 use ground.{ground}
 use hit.{FALLS, Machine, SORE, state}
+use picture.{Picture, picture_of, show_picture}
 use seats.{crew_of, fresh, numbered, park, sit}
 use story.{able, story}
 use things.{Car, Mark, Mover, Side, car_of, man_of}
@@ -30,14 +31,8 @@ struct Post {
 
 let posts: [Post] = []
 
-pub client var stories: [string] = []
-
-client remote fn hear_story(text: string) {
-    stories.push(text)
-
-    after(12) {
-        let _ = stories.remove(1)
-    }
+client remote fn hear_picture(picture: Picture) {
+    show_picture(picture)
 }
 
 -- A vehicle that comes back when it is lost. Gives its number.
@@ -88,10 +83,13 @@ fn judge(report: Report) {
     machine.lost = machine.lost or beaten(machine)
     settle(car)
     let text = story(machine, report.shell, report.far, report.stages)
+    let picture = picture_of(report, machine, car.model, text)
 
     for (number, first) in [(car.number, "We were hit."), (report.from, "A hit.")] {
+        picture.text = "{first} {text}"
+
         for (man, _) in crew_of(number) {
-            hear_story(man.player ?? continue, "{first} {text}")
+            hear_picture(man.player ?? continue, picture)
         }
     }
 }
@@ -154,13 +152,23 @@ fn begin_again(post: Post, mover: Mover) {
     mend(post.number)
     mover.near.what = .Car(fresh(post.model, post.number, free_from(post), post.side))
 
-    for (man, place) in post.crew {
+    let back = post.crew.filter(|one| {
+        let (man, _) = one
         let seat = man_of(man.near)?.seat
+        arena.at.thing(man.id) != nil and (seat == nil or seat?.number == post.number)
+    })
 
-        if arena.at.thing(man.id) != nil and (seat == nil or seat?.number == post.number) {
-            man.kept().taken = 0
-            man_of(man.near)!.out = false
-            sit(man, post.number, place)
+    for (man, _) in back {
+        man.kept().taken = 0
+        man_of(man.near)!.out = false
+    }
+
+    -- Players first: the programs make room for them.
+    for player_first in [true, false] {
+        for (man, place) in back {
+            if (man.player != nil) == player_first {
+                sit(man, post.number, place)
+            }
         }
     }
 
