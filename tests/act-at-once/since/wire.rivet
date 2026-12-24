@@ -1,0 +1,93 @@
+use rivet.act.{Host, Screen}
+
+-- A network inside one program, for a real server, where no player's client runs.
+struct Due {
+    at: number
+    order: int
+    run: fn()
+}
+
+pub struct Wire {
+    -- The way there and back, what a message may take on top, both in seconds, and how many of a hundred
+    -- are lost.
+    ping: number
+    jitter: number = 0
+    loss: number = 0
+    random: Random = Random.new(1)
+    now: number = 0
+    made: int = 0
+    due: [Due] = []
+
+    fn late(self) -> number {
+        self.now + self.ping / 2 + self.random.NextNumber() * self.jitter
+    }
+
+    fn put(self, at: number, run: fn()) {
+        self.made += 1
+        self.due.push(Due(at: at, order: self.made, run: run))
+    }
+
+    -- One that may be lost, or come after a later one.
+    fn loose(self, run: fn()) {
+        let at = self.late()
+
+        if self.random.NextNumber() * 100 >= self.loss {
+            self.put(at, run)
+        }
+    }
+
+    -- What has come by `now`.
+    fn deliver(self, now: number) {
+        self.now = now
+
+        self.due.sort(|a, b| if a.at == b.at { a.order < b.order } else { a.at < b.at })
+
+        while self.due.len() > 0 and self.due[1].at <= now {
+            let due = self.due.remove(1)
+            due.run()
+        }
+    }
+}
+
+-- What goes one way and is never lost: in order.
+struct Way {
+    last: number = 0
+}
+
+-- Both directions between a server's things and one player's screen.
+pub fn connect[N, O, K, H, E](wire: Wire, server: Host[N, O, K, H, E], screen: Screen[N, O, K, H, E]) {
+    let me = screen.me
+    let all = Way()
+    server.leave(me)
+    server.join(me)
+    let show = server.show
+    let show_newest = server.newest
+
+    server.show = |player, data| {
+        if player != me {
+            show(player, data)
+            return
+        }
+
+        -- A lost one is sent again, a way there and back later, and those after it wait.
+        var at = wire.late()
+
+        while wire.random.NextNumber() * 100 < wire.loss {
+            at += wire.ping
+        }
+
+        at = math.max(at, all.last)
+        all.last = at
+        wire.put(at, || screen.hear(data))
+    }
+
+    server.newest = |player, data| {
+        if player == me {
+            wire.loose(|| screen.hear_newest(data))
+        } else {
+            show_newest(player, data)
+        }
+    }
+
+    screen.send = |text| wire.loose(|| server.hear(me, text))
+}

@@ -21,7 +21,7 @@ pub fn api_of(file: &SourceFile) -> Option<Arc<Packages>> {
     if !file.text.contains("use \"") {
         return base;
     }
-    let Ok(tree) = crate::syntax::parse(&file.text) else {
+    let Ok(tree) = crate::syntax::parse_mended(&file.text) else {
         return base;
     };
     let mut reads: Vec<Read> = Vec::new();

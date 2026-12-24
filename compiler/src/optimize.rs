@@ -13,7 +13,8 @@ use crate::typed::*;
 pub enum Level {
     /// No optimization: the Luau follows the Rivet line for line.
     O0,
-    /// The default: constants folded, unread `let`s dropped, reads shared
+    /// The default: small functions written in place ([`crate::inline`]),
+    /// constants folded, unread `let`s dropped, reads shared
     /// ([`crate::share`]), checks that never fire left out
     /// ([`crate::proofs`]), and values laid out for speed
     /// ([`crate::storage`]).
@@ -45,6 +46,9 @@ pub fn optimize(program: Program, level: Level) -> Program {
     match level {
         Level::O0 => p,
         Level::O1 => {
+            if !p.counted {
+                crate::inline::small_functions(&mut p);
+            }
             fold_constants(&mut p);
             remove_unused_lets(&mut p);
             crate::share::share_reads(&mut p);
@@ -56,7 +60,7 @@ pub fn optimize(program: Program, level: Level) -> Program {
 
 /// Every block of the program: the top level and each function's body, and
 /// the blocks inside them, outermost first.
-fn blocks(p: &Program) -> Vec<&Block> {
+pub(crate) fn blocks(p: &Program) -> Vec<&Block> {
     fn walk<'a>(p: &'a Program, b: &'a Block, out: &mut Vec<&'a Block>) {
         out.push(b);
         for s in &b.stmts {

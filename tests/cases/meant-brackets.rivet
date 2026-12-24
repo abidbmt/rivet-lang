@@ -1,0 +1,65 @@
+-- Each declaration has one mistake, and each gives one error: the lines are
+-- read as they were meant.
+fn no_paren(a: int, b: int) -> int {
+    math.max(a, math.min(b, 3)
+}
+
+fn no_bracket() -> int {
+    let places = [1, 2, 3
+
+    places.len()
+}
+
+fn no_comma() -> Color3 {
+    Color3.fromRGB(
+        10,
+        20
+        30,
+    )
+}
+
+fn no_end(n: int) -> int {
+    if n > 3 {
+        return 0
+
+    n
+}
+
+fn no_end_before_else(n: int) -> int {
+    if n > 3 {
+        0
+    else {
+        n
+    }
+}
+
+fn no_start(n: int) -> int {
+    if n > 3
+        return 0
+    }
+
+    n
+}
+
+struct Miner
+    name: string
+    coins: int = 0
+}
+
+fn one_more(n: int) -> int {
+    math.abs(n))
+}
+
+fn one_end_more(n: int) -> int {
+    n
+}}
+
+fn no_opening(n: int) -> int {
+    math.abs n)
+}
+
+fn last(miner: Miner) -> int {
+    miner.coins + no_paren(1, 2) + no_bracket() + no_end(1) + one_more(2)
+
+let bags = no_end_before_else(1) + no_start(1) + one_end_more(1) + no_opening(1)
+print("{bags} {no_comma()} {last(Miner(name: "Ana"))}")
