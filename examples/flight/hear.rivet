@@ -223,7 +223,6 @@ pub client fn listen(near: Near, at: CFrame, others: [(int, Body)], from_inside:
         once(beat)
     }
 
-    sound(voice, seat, dt)
     let off = head() - at.Position
     let ear = (near.body.at + off) * STUD
     let around: [Around] = []
@@ -235,6 +234,13 @@ pub client fn listen(near: Near, at: CFrame, others: [(int, Body)], from_inside:
     }
 
     listen_to_others(around, dt)
+
+    -- One's own aircraft gives way to one that goes by.
+    for it in passing {
+        seat.passes = math.max(seat.passes, math.min(it.past.roar.loud * it.part * 2.5, 1))
+    }
+
+    sound(voice, seat, dt)
 
     -- From outside it is the jet itself, heard from where the camera is, and the warnings stay.
     if inside {
