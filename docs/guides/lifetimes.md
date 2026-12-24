@@ -35,9 +35,59 @@ fn start_match(seconds: int) {
 }
 ```
 
+```luau,beside
+-- With Janitor: each thing added by hand, one line forgotten is one leak
+local RunService = game:GetService("RunService")
+local Janitor = require(script.Parent.Janitor)
+
+local function startMatch(seconds: number)
+	local arena = Instance.new("Folder")
+	arena.Name = "Arena"
+	arena.Parent = workspace
+
+	local janitor = Janitor.new()
+	janitor:LinkToInstance(arena)
+
+	janitor:Add(RunService.Heartbeat:Connect(function(dt)
+		print(dt)
+	end), "Disconnect")
+
+	janitor:Add(task.delay(seconds, function()
+		print("time is up")
+	end), true)
+
+	janitor:Add(task.spawn(function()
+		while true do
+			task.wait(10)
+			print("ten seconds more")
+		end
+	end), true)
+
+	janitor:Add(task.spawn(function()
+		task.wait(seconds)
+		arena:Destroy()
+	end), true)
+end
+```
+
 Inside a function, a handler on an event that never ends, such as a service's or `workspace`'s, must say `until`, or it is a compile error: each call would add one more. So must an `every`, which never ends by itself, and any function that lasts `until` (below). A handler on an Instance's own event, `part.Touched`, ends with the Instance, so it needs no `until`.
 
 Roblox tells Rivet of a destroy at the end of the moment it happened in, since signals are deferred, so a handler already due in that moment still runs once.
+
+```rivet,fails
+fn start_match() {
+    every(10) {
+        print("ten seconds more")
+    }
+}
+```
+
+```text
+main.rivet:2:5: error[lifetime]: `every` lasts until its `until`, and these lines can run more than once: each run starts one more, and none is ever ended
+  2 |     every(10) {
+    |     ^^^^^^^^^
+   help: say when it ends, as in `every(10) until arena { }`, or move it to the top level
+```
 
 ## A Lifetime
 
@@ -72,6 +122,44 @@ fn switch_lamp(lamp: Model, button: ClickDetector) {
 }
 ```
 
+```luau,beside
+local function lightUp(lamp: Model): () -> ()
+	local glow = Instance.new("PointLight")
+	glow.Parent = lamp
+
+	local beat = RunService.Heartbeat:Connect(function()
+		glow.Brightness = 1 + math.sin(os.clock() * 4)
+	end)
+
+	return function()
+		beat:Disconnect()
+		glow:Destroy()
+		print("the lamp is dark")
+	end
+end
+
+local function switchLamp(lamp: Model, button: ClickDetector)
+	local darken: (() -> ())? = nil
+
+	local function off()
+		if darken then
+			darken()
+			darken = nil
+		end
+	end
+
+	button.MouseClick:Connect(function()
+		if darken then
+			off()
+		else
+			darken = lightUp(lamp)
+		end
+	end)
+
+	lamp.Destroying:Once(off) -- or the Heartbeat runs on without a lamp
+end
+```
+
 `Lifetime(within: lamp)` also ends when `lamp` is destroyed, or when another `Lifetime` it is within ends. What is tied to one ends last tied first, the lifetimes within it end too, and ending it again does nothing. Anything tied to it after it ended ends at once: a `spawn` block never starts, and an `ended` block runs.
 
 ## An Instance made until
@@ -88,6 +176,37 @@ fn mark(body: Model, round: Lifetime) {
 
     print(tag.Name)
 }
+```
+
+```luau,beside
+-- What a round marks goes in a list the round's end goes over
+local roundThings: { Instance } = {}
+
+local function mark(body: Model)
+	local highlight = Instance.new("Highlight")
+	highlight.FillColor = Color3.fromRGB(255, 60, 60)
+	highlight.Parent = body
+	table.insert(roundThings, highlight)
+
+	local tag = Instance.new("BillboardGui")
+	tag.Size = UDim2.fromOffset(120, 30)
+
+	local label = Instance.new("TextLabel")
+	label.Text = "Seeker"
+	label.Size = UDim2.fromScale(1, 1)
+	label.Parent = tag
+	tag.Parent = body
+	table.insert(roundThings, tag)
+	print(tag.Name)
+end
+
+local function endRound()
+	for _, thing in roundThings do
+		thing:Destroy()
+	end
+
+	table.clear(roundThings)
+end
 ```
 
 In Luau each is destroyed by hand, in a list a reset goes over or a bag's `Add`, and one left out stays on the next round. `until` goes before an Instance's children, and after a copy, `part.Clone() until round`, which it destroys if there is one. One made `until` a lifetime that has ended is destroyed at once. What a lifetime holds ends last tied first, so an `on round.ended` block tied after the Instance still finds it there.
@@ -123,6 +242,37 @@ fn drop(gem: Gem) {
 }
 ```
 
+```luau,beside
+type Gem = {
+	part: Part,
+	hold: "Stand" | "Carried" | "Dropped",
+	by: Player?,
+	at: Vector3?,
+	changes: number,
+}
+
+local function drop(gem: Gem)
+	if gem.hold ~= "Carried" then
+		return
+	end
+
+	gem.hold = "Dropped"
+	gem.by = nil
+	gem.at = gem.part.Position
+	gem.changes += 1 -- and in every other place that sets hold
+
+	local change = gem.changes
+
+	task.delay(12, function()
+		if gem.changes == change then -- nobody has picked it up since
+			gem.hold = "Stand"
+			gem.at = nil
+			gem.changes += 1
+		end
+	end)
+end
+```
+
 A gem dropped goes back to its stand after 12 seconds, unless someone picks it up first: picking it up moves it to `Carried`, which ends the timer. In Luau that is a counter or a flag set on pick-up and read when the timer fires. Inside the block Rivet knows the case, `Dropped`, so the move to `Stand` is checked before the game runs.
 
 ## A character's life
@@ -151,6 +301,56 @@ fn sprint(player: Player) {
 }
 ```
 
+```luau,beside
+local Players = game:GetService("Players")
+
+local function onCharacter(player: Player, character: Model)
+	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+
+	local beat = RunService.Heartbeat:Connect(function(dt)
+		humanoid.Health += dt
+	end)
+
+	local over = false
+
+	local function finish() -- a death, a new body or a player who leaves: whichever is first
+		if not over then
+			over = true
+			beat:Disconnect()
+			print(`{player.Name} is down`)
+		end
+	end
+
+	humanoid.Died:Once(finish)
+	character.Destroying:Once(finish)
+
+	player.CharacterRemoving:Once(finish)
+end
+
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(function(character)
+		onCharacter(player, character)
+	end)
+end)
+
+local function sprint(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+	if humanoid == nil or humanoid.Health <= 0 then
+		return
+	end
+
+	humanoid.WalkSpeed = 24
+
+	task.delay(3, function()
+		if humanoid.Parent and humanoid.Health > 0 then
+			humanoid.WalkSpeed = 16
+		end
+	end)
+end
+```
+
 `player.life()` is the life now, or `nil` while their character is dead or not there, so a press or a remote ties its timer to it, and does nothing for a dead player. In Luau that is `CharacterAdded`, then `Died` and `CharacterRemoving` heard each time, and a Maid cleaned in both; most libraries clean only when the body is destroyed, seconds after the death, at the next spawn. So `until body` under `CharacterAdded` warns, naming `life`. A dead body's own things, a corpse's glow, still go `until` the body.
 
 ## defer
@@ -169,6 +369,25 @@ fn shield(character: Model, arena: Folder) {
         await task.wait(10)
     }
 }
+```
+
+```luau,beside
+local function shield(character: Model, arena: Folder)
+	local bubble = Instance.new("ForceField")
+	bubble.Parent = character
+
+	local wait = task.delay(10, function()
+		bubble:Destroy()
+	end)
+
+	arena.Destroying:Once(function()
+		if coroutine.status(wait) == "suspended" then
+			task.cancel(wait)
+		end
+
+		bubble:Destroy()
+	end)
+end
 ```
 
 The bubble goes after 10 seconds, or as soon as the arena does, whichever is first. Several `defer`s run last first. A `defer` can't wait, nothing in it leaves it, and it goes inside a function, handler, timer or `spawn` block, never straight in the top level, which ends while the game goes on.
@@ -196,6 +415,36 @@ fn guard_arena() {
         print("the guard is at the {stop}")
     }
 }
+```
+
+```luau,beside
+-- The caller gets a function that stops it, and has to remember to call it
+local function patrol(stops: { string }, seconds: number, at: (string) -> ()): () -> ()
+	local thread = task.spawn(function()
+		while true do
+			for _, stop in stops do
+				at(stop)
+				task.wait(seconds)
+			end
+		end
+	end)
+
+	return function()
+		task.cancel(thread)
+	end
+end
+
+local function guardArena()
+	local arena = Instance.new("Folder")
+	arena.Name = "Arena"
+	arena.Parent = workspace
+
+	local stop = patrol({ "gate", "tower" }, 5, function(stop)
+		print(`the guard is at the {stop}`)
+	end)
+
+	arena.Destroying:Once(stop)
+end
 ```
 
 The call reads like `every`, and is checked like it: inside a function, a call without `until` is a compile error, and `life.end()` inside `patrol` is one too, since the life is the caller's. `every` itself is written this way, in Rivet's framework. A stop in the lines given ends that run alone, and the patrol goes on.

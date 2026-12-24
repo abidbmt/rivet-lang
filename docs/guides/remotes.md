@@ -30,12 +30,69 @@ server remote fn build(player: Player, kind: Kind, at: Vector3) {
 }
 ```
 
+```luau,beside
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local PRICES: { [string]: number } = { Wall = 5, Tower = 20 }
+
+local buildRemote = Instance.new("RemoteEvent")
+buildRemote.Name = "Build"
+buildRemote.Parent = ReplicatedStorage
+
+local calls: { [Player]: { at: number, count: number } } = {}
+
+buildRemote.OnServerEvent:Connect(function(player, kind, at)
+	-- At most 4 calls a second from each player.
+	local now = os.clock()
+	local window = calls[player]
+
+	if window == nil or now - window.at >= 1 then
+		window = { at = now, count = 0 }
+		calls[player] = window
+	end
+
+	window.count += 1
+
+	if window.count > 4 then
+		return
+	end
+
+	-- A client can send anything: check every value by hand.
+	if type(kind) ~= "string" or PRICES[kind] == nil then
+		return
+	end
+
+	if typeof(at) ~= "Vector3" or at ~= at or at.Magnitude == math.huge then
+		return
+	end
+
+	local part = Instance.new("Part")
+	part.Name = "Building"
+	part.Size = Vector3.new(4, if kind == "Tower" then 10 else 4, 4)
+	part.Position = at
+	part.Anchored = true
+	part.Parent = workspace
+	print(`{player.Name} built for {PRICES[kind]}`)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	calls[player] = nil
+end)
+```
+
 A client calls it as a function, without the player, which Roblox gives the server:
 
 ```rivet
 client {
     build(.Tower, Vector3(0, 0, 20))
 }
+```
+
+```luau,beside
+-- In a LocalScript
+local build = ReplicatedStorage:WaitForChild("Build") :: RemoteEvent
+build:FireServer("Tower", Vector3.new(0, 0, 20))
 ```
 
 Before the function runs, the server checks that `kind` is one of the two cases and `at` is a `Vector3` of real numbers. A call that doesn't fit is dropped before any line runs, so the function's lines can trust their values.
@@ -61,6 +118,58 @@ server remote fn shout(player: Player, text: string) {
 }
 ```
 
+```luau,beside
+local shoutRemote = Instance.new("RemoteEvent")
+shoutRemote.Name = "Shout"
+shoutRemote.Parent = ReplicatedStorage
+
+local lastShout: { [Player]: number } = {}
+
+shoutRemote.OnServerEvent:Connect(function(player, text)
+	local now = os.clock()
+
+	if now - (lastShout[player] or -1) < 1 then
+		return
+	end
+
+	lastShout[player] = now
+
+	if type(text) ~= "string" or (utf8.len(text) or math.huge) > 500 then
+		return
+	end
+
+	print(`{player.Name}: {text}`)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	lastShout[player] = nil
+end)
+```
+
+The call is checked where it is written too. In Luau, `FireServer(player, kind, at)` sends the player as the kind, and the server drops every build with no word:
+
+```rivet,fails
+enum Kind {
+    Wall
+    Tower
+}
+
+server remote fn build(player: Player, kind: Kind) {
+    print("{player.Name} builds a {kind}")
+}
+
+client {
+    build(Players.LocalPlayer!, .Tower)
+}
+```
+
+```text
+main.rivet:11:11: error[remote]: a client calls `build` without the player: Roblox tells the server who called
+  11 |     build(Players.LocalPlayer!, .Tower)
+     |           ^^^^^^^^^^^^^^^^^^^^
+    help: `build(.Tower)`
+```
+
 ## The server tells clients
 
 A `client remote fn` runs on a client. The server calls it with the player first, or with `.all` for every player:
@@ -75,6 +184,25 @@ client remote fn built(text: string) {
 on Players.entered |player| {
     built(player, "Welcome! Press B to build.")
 }
+```
+
+```luau,beside
+-- On the server
+local builtRemote = Instance.new("RemoteEvent")
+builtRemote.Name = "Built"
+builtRemote.Parent = ReplicatedStorage
+
+Players.PlayerAdded:Connect(function(player)
+	builtRemote:FireClient(player, "Welcome! Press B to build.")
+end)
+
+-- In a LocalScript
+local news = ""
+local built = ReplicatedStorage:WaitForChild("Built") :: RemoteEvent
+
+built.OnClientEvent:Connect(function(text: string)
+	news = text
+end)
 ```
 
 Forgetting the player is a compile error; in Luau it stops the first time it runs:
@@ -133,6 +261,44 @@ client fn open() {
 }
 ```
 
+```luau,beside
+-- On the server
+local openChest = Instance.new("RemoteFunction")
+openChest.Name = "OpenChest"
+openChest.Parent = ReplicatedStorage
+
+local openedAt: { [Player]: number } = {}
+
+openChest.OnServerInvoke = function(player)
+	local now = os.clock()
+	local last = openedAt[player] or -60
+
+	if now - last < 60 then
+		return "Wait", math.ceil(60 - (now - last))
+	end
+
+	openedAt[player] = now
+	return "Rewarded", 25
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	openedAt[player] = nil
+end)
+
+-- In a LocalScript
+local askChest = ReplicatedStorage:WaitForChild("OpenChest") :: RemoteFunction
+
+local function open()
+	local kind, value = askChest:InvokeServer()
+
+	if kind == "Rewarded" then
+		news = `+{value} coins`
+	elseif kind == "Wait" then
+		news = `the chest opens again in {value} s`
+	end
+end
+```
+
 The last line names `Opening.Rewarded` in full: a line that starts with `.` goes on from the line before it, as a method call.
 
 Several values come back as a tuple, as a RemoteFunction's do in Luau:
@@ -153,6 +319,29 @@ client fn shop() {
 }
 ```
 
+```luau,beside
+-- On the server
+local buyRemote = Instance.new("RemoteFunction")
+buyRemote.Name = "Buy"
+buyRemote.Parent = ReplicatedStorage
+
+buyRemote.OnServerInvoke = function(_player, item)
+	if item ~= "Speed" then
+		return false, "Item not found!"
+	end
+
+	return true, "Speed bought"
+end
+
+-- In a LocalScript
+local askBuy = ReplicatedStorage:WaitForChild("Buy") :: RemoteFunction
+
+local function shop()
+	local ok, message = askBuy:InvokeServer("Speed")
+	news = if ok then message else `no: {message}`
+end
+```
+
 None of them may be optional, since they travel as a list, which a `nil` would cut short: give back a struct, whose fields may be.
 
 What the server sent that player before the answer arrives first. If the server drops the call, at a check or a limit, or stops inside it, the client's `await` stops, naming the line. A `client remote fn` gives back nothing, since the server never waits on a client.
@@ -166,6 +355,31 @@ What the server sent that player before the answer arrives first. If the server 
 client remote fn show_wind(wind: Vector3) {
     news = "the wind blows {wind.Magnitude}"
 }
+```
+
+```luau,beside
+-- On the server
+local windRemote = Instance.new("UnreliableRemoteEvent")
+windRemote.Name = "Wind"
+windRemote.Parent = ReplicatedStorage
+
+local sent = 0
+
+local function sendWind(wind: Vector3)
+	sent += 1
+	windRemote:FireAllClients(sent, wind)
+end
+
+-- In a LocalScript: one may be lost, and an older one may come later.
+local windSent = ReplicatedStorage:WaitForChild("Wind") :: UnreliableRemoteEvent
+local newest = 0
+
+windSent.OnClientEvent:Connect(function(number: number, wind: Vector3)
+	if number > newest then
+		newest = number
+		news = `the wind blows {wind.Magnitude}`
+	end
+end)
 ```
 
 The newest still arrives: it is sent again reliably within 2 seconds, a player's first call goes reliably, and a player who joins gets the last `.all` call.
@@ -192,7 +406,100 @@ server remote fn build_plan(player: Player, plan: Plan, pieces: [Piece]) {
 }
 ```
 
+```luau,beside
+local buildPlan = Instance.new("RemoteEvent")
+buildPlan.Name = "BuildPlan"
+buildPlan.Parent = ReplicatedStorage
+
+local function isPiece(piece): boolean
+	if type(piece) ~= "table" then
+		return false
+	end
+
+	if piece.kind == "Wall" then
+		return type(piece.height) == "number" and piece.height % 1 == 0
+	elseif piece.kind == "Door" then
+		return typeof(piece.color) == "Color3"
+	end
+
+	return piece.kind == "Torch"
+end
+
+local function arePieces(pieces, most: number): boolean
+	if type(pieces) ~= "table" then
+		return false
+	end
+
+	local count = 0
+
+	for i, piece in pieces do
+		count += 1
+
+		if type(i) ~= "number" or count > most or not isPiece(piece) then
+			return false
+		end
+	end
+
+	return count == #pieces -- no holes
+end
+
+local function isPlan(plan): boolean
+	if type(plan) ~= "table" then
+		return false
+	end
+
+	if plan.name ~= nil and (type(plan.name) ~= "string" or (utf8.len(plan.name) or 201) > 200) then
+		return false
+	end
+
+	return arePieces(plan.pieces, 200)
+end
+
+local lastPlan: { [Player]: number } = {}
+
+buildPlan.OnServerEvent:Connect(function(player, plan, pieces)
+	local now = os.clock()
+
+	if now - (lastPlan[player] or -1) < 1 then
+		return
+	end
+
+	lastPlan[player] = now
+
+	if isPlan(plan) and arePieces(pieces, 50) then
+		builtRemote:FireClient(player, `{#plan.pieces + #pieces} pieces`)
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	lastPlan[player] = nil
+end)
+```
+
 You don't pack anything by hand. Where it sends fewer bytes, Rivet packs a remote's values into one buffer: ints as varints, enum cases as a byte, vectors as three 32-bit floats, an int field whose values the program bounds in the fewest bytes that hold them, and such fields, bools and cases next to each other in a struct as one number when that takes fewer bytes, so `face` (0 to 15) and `act` (0 to 7) share a byte. The server drops a client's call whose field is out of the bounds the program gives it. The code doesn't change.
+
+A case sent without its value doesn't compile. In Luau, `{ kind = "Wall" }` goes out with no height, and the server's sums read `nil`:
+
+```rivet,fails
+enum Piece {
+    Wall(height: int)
+    Torch
+}
+
+server remote fn build_plan(player: Player, pieces: [Piece]) {
+    print("{player.Name} sent {pieces.len()} pieces")
+}
+
+client {
+    build_plan([.Wall, .Torch])
+}
+```
+
+```text
+main.rivet:11:17: error[values]: `Wall` holds values: `Piece.Wall(height)`
+  11 |     build_plan([.Wall, .Torch])
+     |                 ^^^^^
+```
 
 ## Testing a remote
 

@@ -20,6 +20,32 @@ client {
 }
 ```
 
+```luau,beside
+-- In a LocalScript
+local Players = game:GetService("Players")
+local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+local screen = Instance.new("ScreenGui")
+screen.Name = "Hello"
+screen.ResetOnSpawn = false
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 240, 0, 80)
+frame.Position = UDim2.new(0, 20, 0, 20)
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 8)
+corner.Parent = frame
+
+local label = Instance.new("TextLabel")
+label.Text = "Hello"
+label.Size = UDim2.new(1, 0, 1, 0)
+label.Parent = frame
+
+frame.Parent = screen
+screen.Parent = playerGui
+```
+
 ## Properties that follow
 
 A property follows what its value reads. When a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again, through every function the value calls:
@@ -52,6 +78,45 @@ client {
 }
 ```
 
+```luau,beside
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local coins = 0
+local picked = "Sword"
+
+local function coinText(): string
+	return if coins == 1 then "1 coin" else `{coins} coins`
+end
+
+local coinScreen = Instance.new("ScreenGui")
+coinScreen.Name = "Coins"
+coinScreen.ResetOnSpawn = false
+
+local coinLabel = Instance.new("TextLabel")
+coinLabel.Text = coinText()
+coinLabel.Size = UDim2.new(0, 200, 0, 40)
+coinLabel.Parent = coinScreen
+
+local pickedLabel = Instance.new("TextLabel")
+pickedLabel.Text = `Holding the {picked}`
+pickedLabel.Position = UDim2.new(0, 0, 0, 44)
+pickedLabel.Size = UDim2.new(0, 200, 0, 30)
+pickedLabel.Parent = coinScreen
+coinScreen.Parent = playerGui
+
+local gotCoins = ReplicatedStorage:WaitForChild("GotCoins") :: RemoteEvent
+
+gotCoins.OnClientEvent:Connect(function(total: number)
+	coins = total
+	coinLabel.Text = coinText()
+end)
+
+local function pick(name: string) -- the one way to change picked, or a label is left behind
+	picked = name
+	pickedLabel.Text = `Holding the {picked}`
+end
+```
+
 When `got_coins` sets `coins`, the first label's text is set again; the second label reads nothing that changed, so nothing is done to it. Changes one after another, `first = top` then `last = bottom`, set what follows them once, after both.
 
 What a property can follow:
@@ -63,6 +128,25 @@ What a property can follow:
 - a [`client input struct`'s](input.md) state, `Menu.scores.GetState()`
 - a property of a service: `UserInputService.PreferredInput` and `GuiService.ViewportDisplaySize`
 - the clock, `Moment.now()`, [every frame](#a-countdown-everyone-sees)
+
+A client can read its copy of a save, not change it. In Luau the copy changes, the server's doesn't, and the screen shows gears the player doesn't have until the next send:
+
+```rivet,fails
+saved struct Workshop {
+    gears: int = 0
+}
+
+client fn hire(cost: int) {
+    Workshop.mine.gears -= cost
+}
+```
+
+```text
+main.rivet:6:5: error[side]: `Workshop` is the server's, sent to this client: a change here would be lost
+  6 |     Workshop.mine.gears -= cost
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   help: change it on the server, from a server remote
+```
 
 ## Buttons
 
@@ -83,6 +167,27 @@ client {
         }
     }
 }
+```
+
+```luau,beside
+local pickScreen = Instance.new("ScreenGui")
+pickScreen.Name = "Pick"
+pickScreen.ResetOnSpawn = false
+
+local bow = Instance.new("TextButton")
+bow.Text = "Bow"
+bow.Visible = picked ~= "Bow"
+bow.Parent = pickScreen
+
+local bowCorner = Instance.new("UICorner")
+bowCorner.CornerRadius = UDim.new(0, 8)
+bowCorner.Parent = bow
+pickScreen.Parent = playerGui
+
+bow.Activated:Connect(function()
+	pick("Bow")
+	bow.Visible = false
+end)
 ```
 
 The button hides once the bow is picked, since `Visible` reads `picked`.
@@ -134,6 +239,60 @@ on Players.entered {
 }
 ```
 
+```luau,beside
+local nameScreen = Instance.new("ScreenGui")
+nameScreen.Name = "Names"
+nameScreen.ResetOnSpawn = false
+
+local list = Instance.new("Frame")
+list.Size = UDim2.new(0, 200, 0, 300)
+list.Visible = false
+list.Parent = nameScreen
+
+local layout = Instance.new("UIListLayout")
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = list
+
+local nobody = Instance.new("TextLabel")
+nobody.Text = "Nobody yet"
+nobody.Parent = nameScreen
+nameScreen.Parent = playerGui
+
+local rows: { [string]: Frame } = {}
+
+local function nameRow(name: string): Frame
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, 0, 0, 30)
+
+	local text = Instance.new("TextLabel")
+	text.Text = name
+	text.Size = UDim2.new(1, 0, 1, 0)
+	text.Parent = row
+	return row
+end
+
+local showNames = ReplicatedStorage:WaitForChild("ShowNames") :: RemoteEvent
+
+showNames.OnClientEvent:Connect(function(names: { string })
+	for name, row in rows do -- the rows of names that went
+		if not table.find(names, name) then
+			row:Destroy()
+			rows[name] = nil
+		end
+	end
+
+	for i, name in names do -- and of names that came
+		local row = rows[name] or nameRow(name)
+		row.LayoutOrder = i
+		row.Parent = list
+		rows[name] = row
+	end
+
+	list.Visible = #names > 0
+	nobody.Visible = #names == 0
+end)
+```
+
 A `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before, so a list where one name is added makes one row, not all of them. A `for (i, x) in list.enumerate()` keeps each row whose item is the same at the same place: a name added at the end makes one row, and one taken out makes again only the rows after it, whose places moved. A `for i in a..b` keeps each row whose `i` is still in the range.
 
 ## Parts of a screen as functions
@@ -163,6 +322,54 @@ client fn pages(count: int) -> Frame {
         }
     }
 }
+```
+
+```luau,beside
+local function card(title: string): Frame
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.new(0, 200, 0, 100)
+	Instance.new("UIListLayout").Parent = frame
+
+	local heading = Instance.new("TextLabel")
+	heading.Text = title
+	heading.Parent = frame
+	return frame
+end
+
+local function pages(count: number): Frame
+	local page = 1
+	local frame = card("Pages")
+	local shown: { TextLabel } = {}
+
+	local next = Instance.new("TextButton")
+	next.Text = "Next"
+	next.LayoutOrder = 100
+	next.Parent = frame
+
+	local function draw() -- called wherever page changes
+		for _, label in shown do
+			label:Destroy()
+		end
+
+		table.clear(shown)
+
+		for i = page, math.min(page + 2, count) do
+			local label = Instance.new("TextLabel")
+			label.Text = `page {i}`
+			label.LayoutOrder = i
+			label.Parent = frame
+			table.insert(shown, label)
+		end
+	end
+
+	next.Activated:Connect(function()
+		page = math.min(page + 1, count)
+		draw()
+	end)
+
+	draw()
+	return frame
+end
 ```
 
 A `var` inside such a function, `page` here, belongs to the Instances that call made: each card has its own, and it ends with them.
@@ -215,6 +422,38 @@ on Players.entered |player| {
 }
 ```
 
+```luau,beside
+local wallet = Instance.new("Frame")
+wallet.Size = UDim2.new(0, 200, 0, 60)
+Instance.new("UIListLayout").Parent = wallet
+
+local function line(parent: Instance): TextLabel
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.new(1, 0, 0, 30)
+	text.Parent = parent
+	return text
+end
+
+local coinLine = line(wallet)
+local bowLine = line(wallet)
+
+local function update(total: number, owned: { string }) -- each line that reads either
+	coinLine.Text = `{total} coins`
+	bowLine.Text = if table.find(owned, "Bow") then "Bow: yours" else "Bow: 50 coins"
+end
+
+update(0, {})
+
+local walletScreen = Instance.new("ScreenGui")
+walletScreen.Name = "Wallet"
+walletScreen.ResetOnSpawn = false
+wallet.Parent = walletScreen
+walletScreen.Parent = playerGui
+
+local got = ReplicatedStorage:WaitForChild("Got") :: RemoteEvent
+got.OnClientEvent:Connect(update)
+```
+
 A `let` anywhere else keeps the value it was given, and so does a `Moment`: `let opened = Moment.now()` stays when the screen opened. A value that changes something as it is worked out is worked out once, and the property that reads it [warns](../errors.md#warnings), naming what it won't follow.
 
 ## Seeing a screen without playing
@@ -252,6 +491,36 @@ client {
 }
 ```
 
+```luau,beside
+local GuiService = game:GetService("GuiService")
+local UserInputService = game:GetService("UserInputService")
+
+local fitScreen = Instance.new("ScreenGui")
+fitScreen.Name = "Fit"
+fitScreen.ResetOnSpawn = false
+
+local scale = Instance.new("UIScale")
+scale.Parent = fitScreen
+
+local hint = Instance.new("TextLabel")
+hint.Text = "Click to buy"
+hint.Parent = fitScreen
+
+local function fit()
+	scale.Scale = if GuiService.ViewportDisplaySize == Enum.DisplaySize.Large then 1.6 else 1
+end
+
+local function forDevice()
+	hint.Visible = UserInputService.PreferredInput ~= Enum.PreferredInput.Touch
+end
+
+fit()
+forDevice()
+GuiService:GetPropertyChangedSignal("ViewportDisplaySize"):Connect(fit)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(forDevice)
+fitScreen.Parent = playerGui
+```
+
 ## A countdown everyone sees
 
 A `Moment` is a point on the clock the server and every client share, so a round's end set on the server is the same moment on each screen. A property that reads `Moment.now()` follows the clock, set again each frame; `clock_to` from `rivet.time` writes the time left as `"1:05"`:
@@ -275,7 +544,60 @@ client {
 }
 ```
 
+```luau,beside
+-- On the server: the end is sent once, not each second
+local roundEnds = Instance.new("NumberValue")
+roundEnds.Name = "RoundEnds"
+roundEnds.Parent = ReplicatedStorage
+
+local function startRound()
+	roundEnds.Value = workspace:GetServerTimeNow() + 120
+end
+
+-- In a LocalScript
+local RunService = game:GetService("RunService")
+local ends = ReplicatedStorage:WaitForChild("RoundEnds") :: NumberValue
+
+local clockScreen = Instance.new("ScreenGui")
+clockScreen.Name = "Round"
+clockScreen.ResetOnSpawn = false
+
+local clock = Instance.new("TextLabel")
+clock.Parent = clockScreen
+clockScreen.Parent = playerGui
+
+local shownText = ""
+
+RunService.PreRender:Connect(function()
+	local left = math.max(math.ceil(ends.Value - workspace:GetServerTimeNow()), 0)
+	local text = string.format("%d:%02d left", left // 60, left % 60)
+	clock.Visible = left > 0
+
+	if text ~= shownText then -- set only when it changes, not each frame
+		shownText = text
+		clock.Text = text
+	end
+end)
+```
+
 Only a property follows the clock. A `for`, `if` or `match` among children that reads it would be made again every frame, which is an error: read the clock in a property, such as `Visible`, instead.
+
+A moment shown as it is would read "1797302940.2 left", as it does in Luau. Rivet asks what you meant:
+
+```rivet,fails
+synced var round_ends = Moment.now()
+
+client fn round_text() -> string {
+    "{round_ends} left"
+}
+```
+
+```text
+main.rivet:4:7: error[wrong-type]: a `{value}` in a string is never a moment's own number
+  4 |     "{round_ends} left"
+    |       ^^^^^^^^^^
+   help: a moment is shown as the time to it or since it: `{clock_to(ends)}`, from `use rivet.time.{clock_to}`
+```
 
 ## Screens in the world
 
@@ -291,6 +613,24 @@ SurfaceGui(Name: "Round", Parent: workspace) {
 fn next_round() {
     round += 1
 }
+```
+
+```luau,beside
+local round = 1
+
+local board = Instance.new("SurfaceGui")
+board.Name = "Round"
+
+local roundLabel = Instance.new("TextLabel")
+roundLabel.Text = `Round {round}`
+roundLabel.Size = UDim2.new(1, 0, 1, 0)
+roundLabel.Parent = board
+board.Parent = workspace
+
+local function nextRound()
+	round += 1
+	roundLabel.Text = `Round {round}`
+end
 ```
 
 ## Where it is in the reference

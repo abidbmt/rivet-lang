@@ -37,8 +37,10 @@ struct Index {
     members: HashMap<u32, (Span, Recv)>,
 }
 
-/// Checks a program as `rivet build` would, keeping what it found even when
-/// it finds mistakes. With `at`, notes the names in scope at that byte.
+/// Checks a program as `rivet build` would, all but the mistakes that show
+/// only in its Luau, which the server looks for once typing stops. Keeps what
+/// it found even when it finds mistakes. With `at`, notes the names in scope
+/// at that byte.
 pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
     let tree = match crate::syntax::parse(&file.text) {
         Ok(t) => t,
@@ -49,6 +51,9 @@ pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
         }
     };
     let (program, mut diags, names) = crate::check::check_names(&tree, &file.parts, at);
+    if file.api().is_some_and(|p| p.plugin) {
+        diags.extend(crate::plugin::mistakes(&tree));
+    }
     diags.extend(crate::saves::lost(&program, &names, &file));
     // With no errors, the editor shows the warnings `rivet check` gives.
     let diags = if diags.is_empty() && at.is_none() {

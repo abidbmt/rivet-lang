@@ -27,6 +27,50 @@ server remote fn boost(player: Player) {
 }
 ```
 
+```luau,beside
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+type Runner = { laps: number, boostReady: number }
+
+local runners: { [Player]: Runner } = {}
+
+local function onPlayerAdded(player: Player)
+	runners[player] = { laps = 0, boostReady = workspace:GetServerTimeNow() }
+end
+
+for _, player in Players:GetPlayers() do -- those who joined first
+	onPlayerAdded(player)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+
+Players.PlayerRemoving:Connect(function(player)
+	runners[player] = nil -- forgotten, each player who left stays in memory
+end)
+
+local boostRemote = Instance.new("RemoteEvent")
+boostRemote.Name = "Boost"
+boostRemote.Parent = ReplicatedStorage
+
+boostRemote.OnServerEvent:Connect(function(player)
+	local runner = runners[player]
+	local now = workspace:GetServerTimeNow()
+
+	if runner == nil or now < runner.boostReady then
+		return
+	end
+
+	runner.boostReady = now + 5
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+	if humanoid then
+		humanoid.WalkSpeed += 8
+	end
+end)
+```
+
 `Runner.of(player)` gives it, or `nil` for a player who isn't here. `on Runner.added` runs for each player as theirs is made. `Runner.reset()` puts every player's back to its defaults, for a new round:
 
 ```rivet
@@ -37,6 +81,15 @@ on Runner.added |player, runner| {
 fn new_round() {
     Runner.reset()
 }
+```
+
+```luau,beside
+local function newRound()
+	for _, runner in runners do
+		runner.laps = 0
+		runner.boostReady = workspace:GetServerTimeNow() -- and each field added later
+	end
+end
 ```
 
 It is the server's, and it can't be made with `Runner()`, copied or sent. No map keyed by player to clear when they leave, so none that leaks.
@@ -58,6 +111,41 @@ server remote fn disguise(player: Player) {
 }
 ```
 
+```luau,beside
+type Thief = { coins: number, disguised: boolean, combo: number }
+
+local thieves: { [Player]: Thief } = {}
+
+local function endLife(player: Player)
+	local thief = thieves[player]
+
+	if thief then
+		thief.disguised = false
+		thief.combo = 0
+	end
+end
+
+Players.PlayerAdded:Connect(function(player)
+	thieves[player] = { coins = 0, disguised = false, combo = 0 }
+
+	player.CharacterAdded:Connect(function(character)
+		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+
+		humanoid.Died:Once(function()
+			endLife(player)
+		end)
+	end)
+
+	player.CharacterRemoving:Connect(function()
+		endLife(player)
+	end)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	thieves[player] = nil
+end)
+```
+
 It goes back once each life, after the game's own handlers of the death have run, so they still read the life's values. A client's `.mine` and the leaderboard follow it back. `Thief.reset()` still sets every field back, `until life` ones too, for a new round.
 
 ## What their screen shows of it: `.mine`
@@ -76,7 +164,83 @@ client {
 }
 ```
 
+```luau,beside
+-- On the server: called after every change to a runner
+local runnerRemote = Instance.new("RemoteEvent")
+runnerRemote.Name = "Runner"
+runnerRemote.Parent = ReplicatedStorage
+
+local function sendRunner(player: Player)
+	runnerRemote:FireClient(player, runners[player])
+end
+
+-- In a LocalScript
+local RunService = game:GetService("RunService")
+
+local mine: Runner = { laps = 0, boostReady = 0 }
+local screen = Instance.new("ScreenGui")
+screen.Name = "Boost"
+screen.ResetOnSpawn = false
+
+local laps = Instance.new("TextLabel")
+laps.Text = "0 laps"
+laps.Parent = screen
+
+local ready = Instance.new("TextLabel")
+ready.Parent = screen
+screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+local changed = ReplicatedStorage:WaitForChild("Runner") :: RemoteEvent
+
+changed.OnClientEvent:Connect(function(runner: Runner)
+	mine = runner
+	laps.Text = `{mine.laps} laps`
+end)
+
+RunService.PreRender:Connect(function()
+	local charging = workspace:GetServerTimeNow() < mine.boostReady
+	ready.Text = if charging then "Boost charging" else "Boost ready"
+end)
+```
+
 A time both sides read is a `Moment`, not `os.clock()`, which each side counts on its own. Only that player's client gets it; what every client sees is a [`synced var`](synced.md). A client can't change its copy, since the next send would undo it, and a field it reads holds what a save can: an Instance stays on the server.
+
+A field that holds a `Moment` takes no other clock's time. In Luau both are numbers: the server's `os.clock()` reaches the client as a time its own clock never shows, and the bar says the boost is ready while the server still refuses it.
+
+```rivet,fails
+player struct Runner {
+    boost_ready: Moment = Moment.now()
+}
+
+on Runner.added |player, runner| {
+    runner.boost_ready = os.clock() + 5
+}
+```
+
+```text
+main.rivet:6:26: error[wrong-type]: expected Moment, and this is number
+  6 |     runner.boost_ready = os.clock() + 5
+    |                          ^^^^^^^^^^^^^^
+```
+
+And `.mine` is the client's, so the server can't read it by mistake:
+
+```rivet,fails
+player struct Runner {
+    laps: int = 0
+}
+
+on Players.entered {
+    print(Runner.mine.laps)
+}
+```
+
+```text
+main.rivet:6:11: error[side]: `Runner.mine` is a client's copy of its own player's; this runs on the server
+  6 |     print(Runner.mine.laps)
+    |           ^^^^^^^^^^^
+   help: the server reads a player's with `Runner.of(player)`
+```
 
 ## What a player keeps: saved struct
 
@@ -112,6 +276,57 @@ fn finish(player: Player, lap: number) {
 }
 ```
 
+```luau,beside
+-- The saves are ProfileStore's, as in the saving guide.
+local profiles: { [Player]: any } = {}
+local columns: { [Player]: { wins: IntValue, best: NumberValue, rank: StringValue } } = {}
+
+local function rankOf(wins: number): string
+	return if wins >= 10 then "Pro" else "Rookie"
+end
+
+local function addColumns(player: Player, data)
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats" -- this name exactly, or nothing shows
+
+	local wins = Instance.new("IntValue")
+	wins.Name = "Wins"
+	wins.Value = data.wins
+	wins.Parent = stats
+
+	local best = Instance.new("NumberValue")
+	best.Name = "Best lap"
+	best.Value = data.bestLap
+	best.Parent = stats
+
+	local rank = Instance.new("StringValue")
+	rank.Name = "Rank"
+	rank.Value = rankOf(data.wins)
+	rank.Parent = stats
+
+	stats.Parent = player
+	columns[player] = { wins = wins, best = best, rank = rank }
+end
+
+local function finish(player: Player, lap: number)
+	local profile, shown = profiles[player], columns[player]
+
+	if profile == nil or shown == nil then
+		return
+	end
+
+	local data = profile.Data
+	data.wins += 1
+	shown.wins.Value = data.wins
+	shown.rank.Value = rankOf(data.wins)
+
+	if data.bestLap == 0 or lap < data.bestLap then
+		data.bestLap = lap
+		shown.best.Value = lap
+	end
+end
+```
+
 The column is named from the field, `best_lap` as "Best lap", or as `@leaderboard("...")` says, and the columns come in the order of the fields. A field on it is an `int`, a `number`, a `string` or a `bool`. A method that takes `self` alone can be a column too, worked out again when a field changes.
 
 ## A line on a player's screen
@@ -135,6 +350,44 @@ client {
 }
 ```
 
+```luau,beside
+-- On the server
+local tellRemote = Instance.new("RemoteEvent")
+tellRemote.Name = "Tell"
+tellRemote.Parent = ReplicatedStorage
+
+Players.PlayerAdded:Connect(function(player)
+	tellRemote:FireClient(player, `Welcome, {player.Name}!`)
+end)
+
+-- In a LocalScript
+local noteScreen = Instance.new("ScreenGui")
+noteScreen.Name = "Note"
+noteScreen.ResetOnSpawn = false
+
+local noteLabel = Instance.new("TextLabel")
+noteLabel.Size = UDim2.new(0, 300, 0, 40)
+noteLabel.Visible = false
+noteLabel.Parent = noteScreen
+noteScreen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+local told = ReplicatedStorage:WaitForChild("Tell") :: RemoteEvent
+local newest = 0
+
+told.OnClientEvent:Connect(function(text: string)
+	newest += 1
+	local this = newest
+	noteLabel.Text = text
+	noteLabel.Visible = true
+
+	task.delay(4, function()
+		if this == newest then -- a newer line has its own 4 seconds
+			noteLabel.Visible = false
+		end
+	end)
+end)
+```
+
 ## Waiting for players
 
 `wait_for_players(count)` waits until that many players can play, and `count_down(seconds, shown)` waits a second at a time, giving `shown` what is left, 0 last:
@@ -150,6 +403,29 @@ fn start_race() {
     tell.all("Go!")
     new_round()
 }
+```
+
+```luau,beside
+local countdownRemote = Instance.new("RemoteEvent")
+countdownRemote.Name = "Countdown"
+countdownRemote.Parent = ReplicatedStorage
+
+local function startRace()
+	while #Players:GetPlayers() < 2 do
+		Players.PlayerAdded:Wait()
+	end
+
+	for left = 10, 0, -1 do
+		countdownRemote:FireAllClients(left)
+
+		if left > 0 then
+			task.wait(1)
+		end
+	end
+
+	tellRemote:FireAllClients("Go!")
+	newRound()
+end
 ```
 
 ## Where it is in the reference

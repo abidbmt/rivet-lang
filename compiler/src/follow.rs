@@ -1264,7 +1264,60 @@ fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
         }
         TExprKind::PlayerReset(s) => t.keys.extend(reset_keys(p, *s)),
         TExprKind::PlayerLifeReset(s, _) => t.keys.extend(life_keys(p, *s)),
-        _ => {}
+        // The list or map each changes is `changed`'s, above.
+        TExprKind::Remove(..)
+        | TExprKind::Push(..)
+        | TExprKind::Clear(_)
+        | TExprKind::Retain(..)
+        | TExprKind::Sort(..)
+        | TExprKind::ListRemove(..)
+        | TExprKind::Pop(_)
+        | TExprKind::SetAdd(..) => {}
+        gives_kinds!() | asks_kinds!() => {}
+        TExprKind::NewMap(_)
+        | TExprKind::NewSet(_)
+        | TExprKind::Field(..)
+        | TExprKind::Child(..)
+        | TExprKind::AsKidsSure(..)
+        | TExprKind::Binary(..)
+        | TExprKind::Neg(_)
+        | TExprKind::ListIndex(..)
+        | TExprKind::Entities(_)
+        | TExprKind::Return(_)
+        | TExprKind::Break(_)
+        | TExprKind::Continue
+        | TExprKind::Try(_)
+        | TExprKind::TryCall(_)
+        | TExprKind::Catch(_)
+        | TExprKind::ListFn(..)
+        | TExprKind::Error => {}
+        // What these change is Roblox's or the runtime's, which no screen
+        // follows, or is counted where the function they run is written; what
+        // handlers change while they wait, in the handlers.
+        TExprKind::Method(..)
+        | TExprKind::Static(..)
+        | TExprKind::Builtin(..)
+        | TExprKind::NewInstance(..)
+        | TExprKind::EntityAdd(..)
+        | TExprKind::EntityRemove(..)
+        | TExprKind::AssetOf(..)
+        | TExprKind::Animate(..)
+        | TExprKind::SavedTrade(..)
+        | TExprKind::AttrWait(..)
+        | TExprKind::AsKidsWait(..)
+        | TExprKind::ChildWait(..)
+        | TExprKind::EventWait(_)
+        | TExprKind::Play(..) => {}
+        // Written by this pass itself.
+        TExprKind::Follow(..)
+        | TExprKind::RowField(..)
+        | TExprKind::Given(..)
+        | TExprKind::Again(_)
+        | TExprKind::Show(_)
+        | TExprKind::ShowItem(..)
+        | TExprKind::Remake { .. }
+        | TExprKind::Dirty(..)
+        | TExprKind::Synced(_) => {}
     }
     for c in p.children(e) {
         writes_expr(p, mk, c, t);

@@ -47,9 +47,7 @@ A block's last line is its value, so most functions have no `return`.
 
 ## Values that may be nil
 
-Luau:
-
-```luau
+```luau,beside
 local function heal(player: Player, amount: number)
 	local character = player.Character
 	if character == nil then
@@ -62,8 +60,6 @@ local function heal(player: Player, amount: number)
 	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
 end
 ```
-
-Rivet:
 
 ```rivet
 fn heal(player: Player, amount: number) {
@@ -78,7 +74,7 @@ A type without `?` is never `nil`, and using a `T?` as a `T` is a compile error 
 
 Luau has one table. Rivet has a type for each job, so a misspelt field is a compile error, not a `nil`:
 
-```luau
+```luau,beside
 local coin = { value = 5, size = 2 }
 local prices = { wall = 5, turret = 20 }
 local spots = {}
@@ -103,7 +99,7 @@ A list counts from 1 as Luau's do, holds no `nil` and has no holes, so `len()` n
 
 ## Classes and metatables
 
-```luau
+```luau,beside
 local Token = {}
 Token.__index = Token
 
@@ -140,7 +136,7 @@ No metatable, no `__index`, and no `:` to forget: a method is called with `.`, a
 
 ## String enums
 
-```luau
+```luau,beside
 type Goal = "walking" | "hitting" | "stunned"
 
 local function speedOf(goal: Goal): number
@@ -173,7 +169,7 @@ A case can carry values only it has, and `match` must handle every case: add one
 
 ## pcall
 
-```luau
+```luau,beside
 local DataStoreService = game:GetService("DataStoreService")
 local store = DataStoreService:GetDataStore("Coins")
 
@@ -203,7 +199,7 @@ fn load(key: string) -> int {
 
 ## Building Instances
 
-```luau
+```luau,beside
 local part = Instance.new("Part")
 part.Name = "Coin"
 part.Size = Vector3.new(1, 4, 4)
@@ -226,7 +222,7 @@ let part = Part(
 
 ## Remotes
 
-```luau
+```luau,beside
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local buildRemote = Instance.new("RemoteEvent")
 buildRemote.Name = "Build"
@@ -268,7 +264,7 @@ One program for both sides. Rivet makes the RemoteEvent, checks every value the 
 
 ## ProfileStore
 
-```luau
+```luau,beside
 local ProfileStore = require(script.Parent.ProfileStore)
 local Store = ProfileStore.New("Garden", { coins = 40 })
 local profiles = {}
@@ -315,7 +311,7 @@ The session lock, retries, autosaves, the save on leaving and on shutdown, defau
 
 ## leaderstats
 
-```luau
+```luau,beside
 local Players = game:GetService("Players")
 
 Players.PlayerAdded:Connect(function(player)
@@ -351,7 +347,7 @@ The column follows the field; nothing keeps a folder of values in step by hand. 
 
 ## Maid, Janitor and Trove
 
-```luau
+```luau,beside
 local RunService = game:GetService("RunService")
 local Janitor = require(script.Parent.Janitor)
 
@@ -380,7 +376,7 @@ fn start_match(arena: Folder) {
 
 ## WaitForChild
 
-```luau
+```luau,beside
 local character = player.CharacterAdded:Wait()
 local humanoid = character:WaitForChild("Humanoid") :: Humanoid -- may wait forever
 humanoid.WalkSpeed = 20
@@ -399,7 +395,7 @@ on Players.PlayerAdded |player| {
 
 ## CollectionService and attributes
 
-```luau
+```luau,beside
 local CollectionService = game:GetService("CollectionService")
 
 for _, part in CollectionService:GetTagged("Spinner") do
@@ -425,7 +421,7 @@ for spinner in Spinner {
 
 ## UserInputService
 
-```luau
+```luau,beside
 local UserInputService = game:GetService("UserInputService")
 
 UserInputService.InputBegan:Connect(function(input, typing)
@@ -455,7 +451,7 @@ on Controls.swing.Pressed |player| {
 
 ## Fusion and React
 
-```luau
+```luau,beside
 local Players = game:GetService("Players")
 local Fusion = require(script.Parent.Fusion)
 local scope = Fusion.scoped(Fusion)
@@ -494,7 +490,7 @@ A property follows each `var` it reads, with no `Value` or `Computed` to wrap it
 
 ## TestEZ
 
-```luau
+```luau,beside
 return function()
 	describe("pickSide", function()
 		it("puts a newcomer on the smaller side", function()

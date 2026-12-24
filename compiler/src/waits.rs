@@ -181,7 +181,55 @@ pub fn call_waits(p: &Program, waits: &Waits, e: TExprId) -> bool {
         // A test player's call of a remote that gives back a value waits
         // for it.
         TExprKind::Play(Play::Call(f), _) => p.fns[*f as usize].ret != crate::types::UNIT,
-        _ => false,
+        TExprKind::Play(Play::Last(_) | Play::Input(..) | Play::Crash, _) => false,
+        gives_kinds!() | asks_kinds!() => false,
+        TExprKind::NewMap(_)
+        | TExprKind::NewSet(_)
+        | TExprKind::Field(..)
+        | TExprKind::Child(..)
+        | TExprKind::AsKidsSure(..)
+        | TExprKind::Binary(..)
+        | TExprKind::Neg(_)
+        | TExprKind::ListIndex(..)
+        | TExprKind::Entities(_)
+        | TExprKind::Return(_)
+        | TExprKind::Break(_)
+        | TExprKind::Continue
+        | TExprKind::Error => false,
+        // The call inside is what waits.
+        TExprKind::Try(_) | TExprKind::TryCall(_) | TExprKind::Catch(_) => false,
+        // They change something and go on.
+        TExprKind::Builtin(..)
+        | TExprKind::FireAll(..)
+        | TExprKind::Remove(..)
+        | TExprKind::Push(..)
+        | TExprKind::Clear(_)
+        | TExprKind::ListRemove(..)
+        | TExprKind::Pop(_)
+        | TExprKind::SetAdd(..)
+        | TExprKind::NewInstance(..)
+        | TExprKind::SetAttr(..)
+        | TExprKind::TagAdd(..)
+        | TExprKind::TagRemove(..)
+        | TExprKind::EntityAdd(..)
+        | TExprKind::EntityRemove(..)
+        | TExprKind::AssetOf(..)
+        | TExprKind::Animate(..)
+        | TExprKind::PlayerReset(_)
+        | TExprKind::PlayerLifeReset(..)
+        | TExprKind::Dirty(..)
+        | TExprKind::Synced(_) => false,
+        // The functions these run can't wait.
+        TExprKind::Retain(..)
+        | TExprKind::Sort(..)
+        | TExprKind::ListFn(..)
+        | TExprKind::Follow(..)
+        | TExprKind::RowField(..)
+        | TExprKind::Given(..)
+        | TExprKind::Again(_)
+        | TExprKind::Show(_)
+        | TExprKind::ShowItem(..)
+        | TExprKind::Remake { .. } => false,
     }
 }
 

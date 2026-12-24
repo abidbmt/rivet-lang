@@ -1,17 +1,178 @@
-# Rivet's documentation
+# What Rivet is
 
-Rivet is a language for Roblox games that compiles to Luau. These pages teach it, from installing it to shipping a whole game, and say exactly what each form and command does.
+Rivet is a language for Roblox games. You write `.rivet` files; Rivet checks the whole game, finds the mistakes before anyone plays, and writes the Luau that Roblox runs. You keep Roblox's own API, Studio, and everything you know about parts, events and services.
 
-Rivet is private, and nothing in it is stable until its owner says it goes public. These pages change with it: every sample on them is compiled by `cargo test`, so a page never shows code that Rivet no longer reads.
+Here is a whole script: a coin to pick up, a count that is kept between visits, and a column on the leaderboard. Beside it is the same thing in Luau, written with care:
+
+```rivet
+saved struct Purse {
+    @leaderboard
+    coins: int = 0
+}
+
+let coin = Part(
+    Size: Vector3(3, 3, 3),
+    Position: Vector3(0, 3, 0),
+    Color: Color3.fromRGB(255, 200, 40),
+    Anchored: true,
+    Parent: workspace,
+)
+
+on coin.entered |player| {
+    let purse = Purse.of(player) ?? return
+    purse.coins += 1
+}
+```
+
+```luau,beside
+-- With ProfileStore, which keeps two servers from writing one save.
+local Players = game:GetService("Players")
+local ServerScriptService = game:GetService("ServerScriptService")
+local ProfileStore = require(ServerScriptService.ProfileStore)
+
+local store = ProfileStore.New("Purse", { coins = 0 })
+local profiles: { [Player]: any } = {}
+local columns: { [Player]: IntValue } = {}
+
+local coin = Instance.new("Part")
+coin.Size = Vector3.new(3, 3, 3)
+coin.Position = Vector3.new(0, 3, 0)
+coin.Color = Color3.fromRGB(255, 200, 40)
+coin.Anchored = true
+coin.Parent = workspace
+
+local function onPlayerAdded(player: Player)
+	local profile = store:StartSessionAsync(tostring(player.UserId), {
+		Cancel = function()
+			return player.Parent ~= Players
+		end,
+	})
+
+	if profile == nil then
+		player:Kick("Your data could not be loaded. Please rejoin.")
+		return
+	end
+
+	profile:AddUserId(player.UserId)
+	profile:Reconcile()
+
+	profile.OnSessionEnd:Connect(function()
+		profiles[player] = nil
+		player:Kick("Your data was loaded on another server. Please rejoin.")
+	end)
+
+	if player.Parent ~= Players then
+		profile:EndSession()
+		return
+	end
+
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+
+	local coins = Instance.new("IntValue")
+	coins.Name = "Coins"
+	coins.Value = profile.Data.coins
+	coins.Parent = stats
+
+	stats.Parent = player
+	columns[player] = coins
+	profiles[player] = profile
+end
+
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+
+Players.PlayerRemoving:Connect(function(player)
+	local profile = profiles[player]
+	columns[player] = nil
+
+	if profile ~= nil then
+		profile:EndSession()
+	end
+end)
+
+-- Every part of a body touches the coin: a player counts once until all of them left.
+local touching: { [Player]: number } = {}
+
+local function playerOf(part: BasePart): Player?
+	local character = part:FindFirstAncestorOfClass("Model")
+	return if character then Players:GetPlayerFromCharacter(character) else nil
+end
+
+coin.Touched:Connect(function(part)
+	local player = playerOf(part)
+
+	if player == nil then
+		return
+	end
+
+	touching[player] = (touching[player] or 0) + 1
+	local profile = profiles[player]
+
+	if touching[player] > 1 or profile == nil then
+		return
+	end
+
+	profile.Data.coins += 1
+	columns[player].Value = profile.Data.coins
+end)
+
+coin.TouchEnded:Connect(function(part)
+	local player = playerOf(part)
+
+	if player ~= nil and touching[player] ~= nil then
+		touching[player] = if touching[player] > 1 then touching[player] - 1 else nil
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	touching[player] = nil
+end)
+```
+
+**Try it** opens a sample in the playground, where you change the Rivet and see the Luau it becomes. Nothing to install.
+
+A slip is found when you build, with the line and the fix, not by a player:
+
+```rivet,fails
+saved struct Purse {
+    coins: int = 0
+}
+
+let coin = Part(Parent: workspace)
+
+on coin.entered |player| {
+    let purse = Purse.of(player) ?? return
+    purse.cions += 1
+}
+```
+
+```text
+main.rivet:9:11: error[no-member]: `Purse` has no field `cions`
+  9 |     purse.cions += 1
+    |           ^^^^^
+   help: did you mean `coins`?
+```
+
+## What you get
+
+- **The compiler knows the whole game**: your types, Roblox's API, which code runs on the server and which on a player's screen, what may be `nil`, and what waits.
+- **What every game needs is in the language**: [saves](guides/saving.md), [remotes](guides/remotes.md) that are checked on arrival, [state every client sees](guides/synced.md), [screens](guides/screens.md) that follow it, [controls](guides/input.md) for every device, and cleanup when [something ends](guides/lifetimes.md).
+- **[Tests](guides/testing.md) that play players**, on your computer in seconds or on a real Roblox server.
+- **Luau stays in reach**: use [Wally packages and your own modules](guides/packages.md), and read the Luau Rivet writes any time.
+
+Rivet is private, and nothing in it is stable until its owner says it goes public. These pages change with it: every sample is compiled by Rivet's own tests, so a page never shows code that Rivet no longer reads.
 
 ## Where to start
 
-- **New to Rivet?** [Get started](start.md): install it, make a game, and see it in Studio. Then take [the tour](tour/README.md).
-- **You know Luau?** Read [Coming from Luau](from-luau.md) beside the tour: each Luau habit, and what Rivet writes instead.
-- **Building something specific?** The [guides](guides/README.md) take one job each: players, remotes, saving, screens, input, tests.
-- **Looking something up?** The [reference](reference/README.md) has every form, every command and every file of a game.
-- **Stuck on an error?** [Errors explained](errors.md) has the common ones: what each means and how to fix it.
-- **Writing it well?** [The style guide](style.md) says how good Rivet reads.
+- **You want to try it now.** Take [the tour](tour/README.md): fifteen short chapters, each sample open to change in the playground. It puts the Luau you know beside each form.
+- **You want it on your computer.** [Get started](start.md): install it, make a game, see it in Studio.
+- **You are building something specific.** The [guides](guides/README.md) take one job each: players, remotes, saving, screens, input, tests.
+- **You need one answer.** Search, at the top of the list of pages, by Rivet's word, by Luau's (`RemoteEvent`, `task.wait`) or by an error's text. The [reference](reference/README.md) has every form, command and file, and [Errors explained](errors.md) what the common errors mean.
+- **You want it to read well.** [The style guide](style.md) says how good Rivet is written.
 
 ## The pages
 
@@ -42,25 +203,3 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 **[Coming from Luau](from-luau.md)** and **[Errors explained](errors.md)**.
 
 **[Rivet for coding agents](agents.md)**: one page an AI agent reads before writing Rivet, with the loop and the commands it uses as tools.
-
-## How these pages are kept true
-
-`compiler/tests/docs.rs` reads every page. A `rivet` code block is compiled; a block of what Rivet prints is checked against what it prints today. So when Rivet changes, a page that no longer holds fails `cargo test`, and is fixed in the same pull request. For writers:
-
-- Every ```` ```rivet ```` block on a page adds to one program, the page's, which compiles at `-O0` and `-O1` with no warning but a name nothing uses. A block whose first line is `-- name.rivet` is that file of it; the rest is `main.rivet`.
-- ```` ```rivet,new ```` starts a new program with that block.
-- ```` ```rivet,fails ```` is a program on its own that must not compile; the ```` ```text ```` block after it is exactly what Rivet says. ```` ```rivet,warns ```` is the same for warnings.
-- A ```` ```text ```` block right after a ```` ```rivet ```` block that starts `$ rivet run`, `$ rivet test` or `$ rivet check` is run, on the program as it stands, and must print the rest of the block.
-- ```` ```luau ```` blocks compile with Luau's own compiler. One whose first line is `-- place/ReplicatedStorage/Pets.luau` is that file of the game's `place/` folder, for the programs after it that `use` it.
-- Every block is in `rivet fmt`'s layout, and every link to a file goes to one that is there.
-- The [commands' reference](reference/commands.md) has a section for each command `rivet` lists.
-
-## What these pages take from the best
-
-Each kind of page answers one kind of question, as the [Diátaxis](https://diataxis.fr) framework sorts them: the tour teaches, guides do a job, the reference states, and Coming from Luau explains. From the docs people praise most:
-
-- **The Rust Book**: a tour that builds up in order, so each chapter needs only the ones before it, and ends in a project that uses all of it. Errors are shown in full, as the compiler prints them, and read.
-- **The Go and Gleam tours**: one idea a section, a short sample for each, and every sample runs. On [Rivet's site](https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5), each opens in the playground.
-- **rustc's error index and Elm's errors**: an error says what is wrong in plain words and how to fix it; [Errors explained](errors.md) gives each one a sample that fails and its fix.
-- **The Svelte tutorial**: a whole game at the end, in steps, so you see how the parts meet.
-- **Luau's and Roblox's own docs**: the reference states facts in short entries, and the Roblox guides start from the job ("save a player's coins"), not the API.

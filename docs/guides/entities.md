@@ -10,6 +10,14 @@ entity struct Spark {
 }
 ```
 
+```luau,beside
+-- One list a field, kept in step by hand: fast, since nothing is made per spark
+local sparkAt: { Vector3 } = {}
+local sparkSpeed: { Vector3 } = {}
+local sparkAge: { number } = {}
+local sparks = 0
+```
+
 Each field is one column, so a hundred thousand sparks are three tables, and a spark keeps its place while it lives: nothing new for the collector each frame.
 
 ## Adding, walking and removing
@@ -31,6 +39,37 @@ on RunService.Heartbeat |dt| {
 }
 ```
 
+```luau,beside
+local RunService = game:GetService("RunService")
+
+local function addSpark(at: Vector3)
+	sparks += 1
+	sparkAt[sparks] = at
+	sparkSpeed[sparks] = Vector3.new(0, 10, 0)
+	sparkAge[sparks] = 0
+end
+
+RunService.Heartbeat:Connect(function(dt)
+	addSpark(Vector3.new(0, 5, 0))
+	local i = 1
+
+	while i <= sparks do
+		sparkAge[i] += dt
+
+		if sparkAge[i] > 3 then
+			-- Spark i goes: the last one moves into its place, in every list
+			sparkAt[i], sparkSpeed[i], sparkAge[i] = sparkAt[sparks], sparkSpeed[sparks], sparkAge[sparks]
+			sparkAt[sparks], sparkSpeed[sparks], sparkAge[sparks] = nil, nil, nil
+			sparks -= 1
+			continue -- i again, since another spark is there now
+		end
+
+		sparkAt[i] += sparkSpeed[i] * dt
+		i += 1
+	end
+end)
+```
+
 `Spark.add(...)` gives a handle, a whole number never used again, with the fields given and the defaults. `Spark.remove(x)` takes one out, and does nothing for one already out. `for x in Spark` goes over every one, in no set order: one removed is skipped, and one added during the loop may take a removed one's place and be visited. A loop over them can't wait.
 
 `Spark.has(x)` asks whether one is still there, and `Spark.len()` counts them. Reading or setting a field of one removed stops, naming the line, rather than reading another spark's value.
@@ -38,6 +77,32 @@ on RunService.Heartbeat |dt| {
 ```rivet
 let first = Spark.add(at: Vector3(0, 0, 0))
 print("{Spark.len()} sparks, the first still here: {Spark.has(first)}")
+```
+
+A field left out is an error, and so is a handle of one kind given to another. With lists by hand, the first leaves a hole in one list, so `#moteSpeed` is no longer how many motes there are; the second moves another mote's values under this one, and shows as dust in the wrong place frames later:
+
+```rivet,fails
+entity struct Star {
+    at: Vector3
+}
+
+entity struct Mote {
+    at: Vector3
+    speed: Vector3
+}
+
+let star = Star.add(at: Vector3(0, 90, 0))
+Mote.add(at: Vector3(0, 0, 0))
+Mote.remove(star)
+```
+
+```text
+main.rivet:11:1: error[values]: `Mote.add` needs `speed`, which has no default
+  11 | Mote.add(at: Vector3(0, 0, 0))
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+main.rivet:12:13: error[wrong-type]: expected Mote, and this is Star
+  12 | Mote.remove(star)
+     |             ^^^^
 ```
 
 ## Where they live

@@ -81,9 +81,43 @@ hits.Fire(2)
 connection.Disconnect()
 ```
 
+```luau,beside
+-- After wally.toml, `wally install` and a Rojo project that maps Packages
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Signal = require(ReplicatedStorage.Packages.Signal)
+
+local heard: { number } = {}
+local hits: Signal.Signal<number> = Signal.new()
+local connection = hits:Connect(function(n)
+	table.insert(heard, n)
+end)
+hits:Fire(2)
+connection:Disconnect()
+```
+
 A method is called with `.`, never `:`. A generic Luau function or type is a generic Rivet one: `function Signal.new<T...>(): Signal<T...>` is `fn new[T]() -> signal.Signal[T]`. A function whose one value is a table of fields takes them named. A value with no annotation is `any`, and what Rivet can't read yet, such as a function that gives back several values, is left out; `rivet add` lists what it left out, and why.
 
 A package's other files go in as Rojo makes them: `.json` and `.toml` as a module giving the table, `.txt` as a StringValue, `.rbxm` and `.rbxmx` as the model's one instance.
+
+A wrong value or a misspelt name stops the build. In Luau, a script without `--!strict` runs on, and `hits:Fyre` stops it when a player gets there:
+
+```rivet,fails,kits
+use signal
+
+let hits: signal.Signal[int] = signal.new()
+hits.Fire("two")
+hits.Fyre(2)
+```
+
+```text
+main.rivet:4:11: error[wrong-type]: expected int, and this is string
+  4 | hits.Fire("two")
+    |           ^^^^^
+main.rivet:5:6: error[no-member]: signal.Signal has no method `Fyre`
+  5 | hits.Fyre(2)
+    |      ^^^^
+   help: did you mean `Fire`?
+```
 
 ## A Rivet package
 
