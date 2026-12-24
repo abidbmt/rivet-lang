@@ -1,5 +1,10 @@
 # Several places
 
+<!-- guide 300
+job: a lobby and its matches, one folder with shared files
+luau: a project for each place, and code copied between them
+-->
+
 A lobby where people meet, and a match somewhere else. On Roblox those are two places of one game, each with its own servers. In Luau you keep two projects and copy the shared code between them, or publish it as a package. In Rivet they are one folder: each place has its `main.rivet`, and everything beside them is shared.
 
 ```text

@@ -1,5 +1,10 @@
 # What others move, on your screen
 
+<!-- guide 60
+job: people, cars and who sits in them, drawn evenly on every screen, however late the messages
+luau: interpolation buffers and network ownership, by hand for each kind of thing
+-->
+
 A player's machine hears of the others a few times a second, late, and not always. Drawn as the messages come, they stutter. So `rivet.act` draws them between the messages, and all a game says is what each thing is: `.Person`, `.Vehicle`, `.Together` or `.Rider`.
 
 This guide makes a small game of it: everyone walks with their own feet and has a car. **W A S D** walks and drives, **E** gets in and out. Play it with a friend, or with two players in Studio's test server.

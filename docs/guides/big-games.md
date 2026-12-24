@@ -1,5 +1,10 @@
 # A big game's files
 
+<!-- guide 290
+job: one job a file, the numbers in one place, rules that know little
+luau: ModuleScripts, load order, a `Utils` that grows
+-->
+
 A small game is one `main.rivet`. When it grows, what gets hard is not the size but finding things: where is the reload, and what else breaks if I change it? This guide shows how [the farm](../../examples/farm), a rifle fight, is laid out. On 24 December 2026 it was 30 files and 5,663 lines.
 
 How files, `pub` and `use` work is in [Files and packages](../tour/13-files.md).

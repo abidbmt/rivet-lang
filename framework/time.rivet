@@ -1,3 +1,6 @@
+-- Seconds as a clock shows them: `clock(seconds)` is `2:05`, `clock_to(ends)` counts down to a `Moment` and
+-- `clock_since(start)` up from one.
+
 -- Whole seconds, 0 or more, as a clock shows them.
 fn whole_clock(whole: number) -> string {
     if whole < 3600 {

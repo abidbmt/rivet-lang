@@ -1,5 +1,10 @@
 # Sounds from a place
 
+<!-- guide 150
+job: a shot, a step or an engine a player can point at with eyes shut, and which of forty sounds play
+luau: a `Sound` cloned into a part, `RollOffMode`, a pool and a delay by hand
+-->
+
 A shot from behind the barn, steps in the grass to your left, twelve guns at once. `rivet.sound` plays each from where it is, so that a player with headphones can point at it with eyes shut. A game says what was recorded and how much it says; one line plays it.
 
 [Animations, sounds and images](assets.md) names the files. A click of a menu, or a sound nobody has to find, needs no more than that.

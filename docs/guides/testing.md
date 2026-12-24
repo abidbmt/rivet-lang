@@ -1,5 +1,10 @@
 # Testing
 
+<!-- guide 260
+job: tests off Roblox, with players, and on real servers
+luau: TestEZ, Jest-Lua, playing in Studio
+-->
+
 Rivet's tests run without Studio. Tests of game logic run on Luau in a moment; tests that reach Roblox run on a stand-in for a Roblox server, also in a moment, and on real Roblox servers when you ask. They can wait without waiting, play several players, press their buttons, and check what they saved.
 
 ## A test

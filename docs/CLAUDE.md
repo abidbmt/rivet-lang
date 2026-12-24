@@ -11,7 +11,17 @@ The [documentation](README.md) teaches Rivet to people; [agents.md](agents.md) i
 - ```` ```rivet,fails ```` is a program on its own that must not compile; the ```` ```text ```` block after it is exactly what Rivet says. ```` ```rivet,warns ```` is the same for warnings.
 - A ```` ```text ```` block right after a ```` ```rivet ```` block that starts `$ rivet run`, `$ rivet test` or `$ rivet check` is run, on the program as it stands, and must print the rest of the block.
 - ```` ```luau,beside ```` right after a ```` ```rivet ```` block is the Luau a careful hand writes for it, and [the site](https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5) shows the two side by side. On a page that runs its program with `$ rivet run`, that Luau runs too and must print what the Rivet beside it prints. Write the Luau you would be proud of, with today's Roblox calls: a bad version flatters Rivet and teaches nobody.
-- [What changed](changed.md) has an entry for each change to how Rivet looks, newest first, under its day: a title, the reason in a line or two, what was written before as ```` ```rivet,before ```` or ```` ```luau,before ````, and the new form as ```` ```rivet,new ````, a program that compiles alone. A pull request that changes a form adds its entry. ```` ```rivet,piece ```` marks a new form that needs a file or package the page doesn't show, so nothing checks it but its layout.
+- [changed/](changed/README.md) has a file for each change to how Rivet looks, named by the UTC time it was written, `2026-12-24-1850-a-save-is-changed-wherever-its-player-is.md`: a `# ` title, the reason in a line or two, what was written before as ```` ```rivet,before ```` or ```` ```luau,before ````, and the new form as ```` ```rivet,new ````, a program that compiles alone. A pull request that changes a form adds its file, and touches no list. ```` ```rivet,piece ```` marks a new form that needs a file or package the page doesn't show, so nothing checks it but its layout.
+- A guide says its own line in the list of [guides](guides/README.md), right under its title: its place among them (they go by tens, so a new one fits between two), the job it does, and Luau's way that it replaces.
+
+  ```
+  <!-- guide 125
+  job: a storm that comes, wets the ground and goes
+  luau: `Lighting` tweened on each client, each in its own weather
+  -->
+  ```
+
+  `python3 tools/lists.py docs/guides` prints the list, and `docs/changed` what changed; the site shows both. The line of a README that ends with `<!-- list -->` gives its place to the list.
 - ```` ```luau ```` blocks compile with Luau's own compiler. One whose first line is `-- place/ReplicatedStorage/Pets.luau` is that file of the game's `place/` folder, for the programs after it that `use` it.
 - Every block is in `rivet fmt`'s layout, and every link to a file goes to one that is there.
 - The [commands' reference](reference/commands.md) has a section for each command `rivet` lists.
