@@ -4,11 +4,12 @@
     python3 tests/act-attack/hunt.py                              a minute of new games
     python3 tests/act-attack/hunt.py --seconds 3600 --keep /tmp/found
     python3 tests/act-attack/hunt.py --seed 7010                  one game again, cut down
-    python3 tests/act-attack/hunt.py --first 1 --games 6000       these games, whatever it takes
+    python3 tests/act-attack/hunt.py --first 0 --games 6000       these games, whatever it takes
     python3 tests/act-attack/hunt.py --all                        with the kinds that are left out while open
 
 It plays them with the library as this checkout has it, without a rebuild: `framework/act.rivet` and
-`motion.rivet` are copied beside the games. The first game of each kind of fault is cut down to what it takes, and the run fails.
+`motion.rivet` are copied beside the games. The first game of each kind of fault is cut down to what it takes,
+and the run fails. Seeds go in batches of 40.
 
 It needs `cargo build --release` in compiler/, or the rivet in $RIVET, and the Luau that
 `sh tools/build-luau.sh` builds, or the one in $RIVET_LUAU.
@@ -37,6 +38,10 @@ LUAU = os.environ.get("RIVET_LUAU") or str(
 )
 BATCH = 40
 
+# The games are small, and one message holds all of a step's news. In every second batch it holds 60 bytes, so it
+# takes several, as on a full server, and some of them get lost.
+CUT_WHERE = "if size + buffer.len(part) > MOST_BYTES and"
+
 
 def play(first, count, cut=False, every_kind=False):
     """What `count` games from `first` said: a line `seed n: fault` for each that went wrong, and the kinds."""
@@ -47,6 +52,9 @@ def play(first, count, cut=False, every_kind=False):
             shutil.copy(ROOT / f"framework/{name}.rivet", copy)
         for file in copy.glob("*.rivet"):
             text = re.sub(r"^use rivet\.(act|motion)\.", r"use \1.", file.read_text(), flags=re.M)
+            if file.name == "act.rivet" and first // BATCH % 2 == 1:
+                assert CUT_WHERE in text, "act.rivet cuts its messages elsewhere now"
+                text = text.replace(CUT_WHERE, CUT_WHERE.replace("MOST_BYTES", "60"))
             if file.name == "main.rivet":
                 text = re.sub(r"^let FIRST = .*", f"let FIRST = {first}", text, flags=re.M)
                 text = re.sub(r"^let COUNT = .*", f"let COUNT = {count}", text, flags=re.M)
@@ -96,6 +104,7 @@ def main():
         sys.exit("seed " in said)
 
     first = args.first if args.first is not None else random.randrange(10**9)
+    first -= first % BATCH
     start = time.time()
     found = collections.defaultdict(list)
     played = 0

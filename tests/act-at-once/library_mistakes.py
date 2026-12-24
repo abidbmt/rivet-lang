@@ -108,6 +108,7 @@ MISTAKES = [
     ('others as they are now','        while i > 1 and track.ticks[i] > tick {','        while false {'),
     ('told from what the screen never had','        let knows = holds >= 0 and holds >= (viewer.knows[row.id] ?? holds + 1) and','        let knows = holds >= 0 and'),
     ('all of a step held too early','if self.tallied == self.moving_all and self.tally_count == self.count {','if self.tally_count == self.count {'),
+    ('the second message of a step goes on from the first','                part = self.bytes_of(viewer, one, holds, 0)','                part = self.bytes_of(viewer, one, holds, last)'),
     ('a step held before what is never lost','if self.tallied == self.moving_all and self.tally_count == self.count {','if self.tallied == self.moving_all {'),
     ('nobody says what they hold','            viewer.holds = math.max(viewer.holds, heard.tick - behind)\n',''),
     ('who only watches says nothing','                    self.say_hands([])\n','                    let _ = self.watched\n'),
