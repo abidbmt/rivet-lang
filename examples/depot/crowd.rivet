@@ -14,9 +14,12 @@ let TRADE_EVERY = 8         -- steps between two looks for one to change places 
 let NEAR = 1.5              -- of its size from its place will do,
 let ARRIVES = 2             -- of its size from its place: so near it no longer turns
 let SETTLES = 8             -- after so many steps there
-let GIVES_WAY = 40          -- and after so many even inside another
+let GIVES_WAY = 100         -- and after so many even inside another
 let TIGHT = 0.8             -- of the room two need: nearer than that they are inside each other
-let PASSES = 3              -- through all of them in a step: a car pushed away may come upon the next
+let PASSES = 8              -- through all of them in a step at most: a car pushed away may come upon the next
+let TOUCH = 0.3             -- studs: two cars no nearer than this are left as they are
+let BODY = 0.7              -- studs from the middle of a man to their side
+let REACH = 3               -- studs round a car where men may have come into it since they were put in
 let BESIDE = 14             -- studs: cars farther apart than this don't touch in a step
 let HANDS = 4               -- times that one who stood is sent on: without an end, some would never stand
 let GIVES_UP = 5            -- looks without getting anywhere
@@ -310,21 +313,53 @@ fn keep_cars_apart(field: Field) {
     }
 
     for _ in 1..PASSES {
+        var again = false
+
         for pair in near {
-            part_cars(field, pair.one, pair.other)
+            again = part_cars(field, pair.one, pair.other) or again
+        }
+
+        if not again {
+            break
         }
     }
+
+    keep_men_off(field, cars)
 }
 
-fn part_cars(field: Field, car: Unit, other: Unit) {
+-- Moves two cars apart, and says whether they were too near. Where a wall stops one, the other goes the rest.
+fn part_cars(field: Field, car: Unit, other: Unit) -> bool {
     let apart = car.at - other.at
     let far = apart.Magnitude
-    let over = car.kit.round + other.kit.round - far
+    let need = car.kit.round + other.kit.round
 
-    if over > 0 and far > 0.01 and (car.going or other.going) {
-        let push = apart * (over / far / 2)
-        car.at = field.wide.slide(car.at, car.at + push)
-        other.at = field.wide.slide(other.at, other.at - push)
+    if need - far < TOUCH or far < 0.01 {
+        return false
+    }
+
+    let way = apart / far
+    car.at = field.wide.slide(car.at, car.at + way * ((need - far) / 2))
+    other.at = field.wide.slide(other.at, car.at - way * need)
+    true
+}
+
+-- However hard the crowd pushes, nobody is pressed into a car. Twice, for whoever is pushed off one into the next.
+fn keep_men_off(field: Field, cars: [Unit]) {
+    let near = cars.map(|car| people.within(car.at, car.kit.round + BODY + REACH))
+
+    for _ in 1..2 {
+        for (i, car) in cars.enumerate() {
+            let round = car.kit.round + BODY
+
+            for man in near[i] {
+                let off = man.at - car.at
+                let far = off.Magnitude
+
+                if far < round and far > 0.01 and man.kind != .Car {
+                    man.at = field.ways.slide(man.at, car.at + off * (round / far))
+                }
+            }
+        }
     }
 }
 

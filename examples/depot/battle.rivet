@@ -1,4 +1,5 @@
 use map.{FIELD, base_of}
+use ground.{middle}
 use sides.{Side}
 use units.{Unit, Kind, add_unit, living, remove_everyone, units_of}
 use crowd.{step_crowd, STEP}
@@ -270,6 +271,28 @@ test("two cars never drive into each other, wherever they are sent", empty: true
         for car in cars {
             for other in cars {
                 expect(car == other or (car.at - other.at).Magnitude > car.kit.round * 1.3)
+            }
+        }
+    }
+}
+
+test("a battle for a gap presses nobody into a car, and no car into another", empty: true) {
+    for side in Side.cases {
+        muster_side(side)
+        give(FIELD, units_of(side), .Fight(middle(64, 64)))
+    }
+
+    for _ in 1..300 {
+        step_battle()
+
+        for car in Unit {
+            if car.kind != .Car {
+                continue
+            }
+
+            for unit in Unit {
+                let far = (unit.at - car.at).Magnitude
+                expect(unit == car or far > if unit.kind == .Car { 9 } else { 4 })
             }
         }
     }
