@@ -895,7 +895,8 @@ pub fn report(outcomes: &[Outcome]) -> String {
             out.push('\n');
         }
     }
-    let failed = outcomes.iter().filter(|o| !o.passed).count();
+    // A test Roblox's limit kept from running neither passed nor failed.
+    let failed = outcomes.iter().filter(|o| !o.passed && !o.skipped).count();
     let skipped = outcomes.iter().filter(|o| o.skipped).count();
     let physics = outcomes.iter().filter(|o| o.skipped && o.physics).count();
     let n = outcomes.len();
@@ -967,13 +968,9 @@ pub fn report_on(
     out
 }
 
-/// What the task prints first, on Roblox: the server's build, then each of
-/// the place's switches, each line marked so it is taken out of what the
-/// test printed. One line, since it goes on the module's first.
-const SERVER_HEAD: &str = "print(\"--rivet-roblox-- \" .. version()); pcall(function() local s = game:GetService(\"PlaceSettings\"); for _, n in s:GetActiveRollouts() do print(`--rivet-switch-- {n} {tostring(s:GetRolloutState(n))}`) end end); ";
-
-/// Takes the lines `SERVER_HEAD` printed out of what a task printed, and
-/// reads them.
+/// Takes what the driver says first of its server (`driver.luau`) out of what
+/// it printed, and reads it: the server's build, each of the place's
+/// switches, and what Roblox said of each asset id.
 pub fn take_server(printed: &str) -> (String, Option<Server>) {
     let mut rest = String::new();
     let mut server: Option<Server> = None;
@@ -1078,12 +1075,12 @@ pub fn assets_head(ids: &[u64]) -> String {
     )
 }
 
-/// Runs `assets_head` alone in a task of its own, for a program none of
-/// whose tests runs on Roblox: the server it met, with the answers.
+/// Runs `assets_head` alone on a server, for a program none of whose tests
+/// runs on Roblox: the server it met, with the answers.
 pub fn ask_assets(ids: &[u64], place: (u64, u64)) -> Result<Option<Server>, String> {
-    let script = format!("{SERVER_HEAD}{}", assets_head(ids));
-    let (printed, _, _) = run_luau(&script, "the asset ids", place, None, None)?;
-    Ok(take_server(&printed).1)
+    let mut run = Together::new(None, Vec::new(), place, None, ids);
+    run.go().map_err(crate::cloud::Fail::text)?;
+    Ok(run.server)
 }
 
 /// How the asset ids went on Roblox: one outcome, failed with a line for
@@ -1202,31 +1199,376 @@ pub fn scratch_place(from: &Path) -> Option<u64> {
     })
 }
 
-/// The longest a test on Roblox may run, in seconds; the task itself stops
-/// a little after.
+/// The longest a test on Roblox may run, in seconds.
 const ROBLOX_LIMIT: u32 = 240;
 
-/// Runs each test of a module on Roblox (`luau::write_roblox_tests`), each
-/// as a Luau execution task of its own on the test place: a fresh server,
-/// with the game started as it starts there. Open Cloud lets a key's owner
-/// start 5 tasks a minute, so 5 run at once and the rest wait their turn.
-/// Nothing is saved to the place, and the data stores keep nothing.
-/// The first test's task also asks Roblox about each of `assets`
-/// (`assets_head`), and the server it met holds the answers.
-pub fn run_on_roblox(
-    module: &crate::luau::Luau,
-    names: &[String],
-    place: (u64, u64),
-    assets: &[u64],
-) -> Result<(Vec<Outcome>, Option<Server>), String> {
-    let all: Vec<usize> = (0..names.len()).collect();
-    run_picked(module, names, &all, place, None, assets)
+/// The order tests on Roblox run in, for checking that none needs another:
+/// as written, or by `$RIVET_ORDER` shuffled by a number, or `alone`, each on
+/// a server of its own.
+fn ordered(picks: &[usize]) -> (Vec<usize>, bool) {
+    let mut order = picks.to_vec();
+    let asked = std::env::var("RIVET_ORDER").unwrap_or_default();
+    if let Ok(seed) = asked.trim().parse::<u64>() {
+        // Fisher and Yates's shuffle over a small linear generator.
+        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        for i in (1..order.len()).rev() {
+            x = x
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            order.swap(i, ((x >> 33) % (i as u64 + 1)) as usize);
+        }
+    }
+    (order, asked.trim() == "alone")
 }
 
-/// Runs the tests numbered in `picks` on Roblox, as `run_on_roblox` runs
-/// them all, on the place's saved `version` when one is named, else its
-/// latest; gives their outcomes in that order, and the Roblox they met. The
-/// first pick's task asks about `assets` too.
+/// The end of the task that puts the driver on a server. It reads the place's
+/// switches for the driver, since `PlaceSettings` is nil to a Script.
+const PUT_DRIVER: &str = r#"local switches = Instance.new("StringValue")
+switches.Name = "Switches"
+pcall(function()
+	local s = game:GetService("PlaceSettings")
+	local lines = {}
+	for _, n in s:GetActiveRollouts() do
+		table.insert(lines, `--rivet-switch-- {n} {tostring(s:GetRolloutState(n))}`)
+	end
+	switches.Value = table.concat(lines, "\n")
+end)
+switches.Parent = driver
+driver.Parent = game:GetService("ServerStorage")
+return true
+"#;
+
+/// The Luau that puts the driver on a server: the driver's Script, with the
+/// tests' Script in it, and in that the game's packages and what it keeps of
+/// its place, sent as models in base64, whose Scripts may be of any length.
+fn install_script(
+    module: Option<&crate::luau::Luau>,
+    order: &[usize],
+    careful: bool,
+    assets: &[u64],
+) -> Result<String, String> {
+    use crate::place::{Dom, Instance, Value};
+    let picks: Vec<String> = order.iter().map(|i| (i + 1).to_string()).collect();
+    let driver = include_str!("driver.luau")
+        .replace("RIVET_PICKS", &format!("{{ {} }}", picks.join(", ")))
+        .replace("RIVET_CAREFUL", if careful { "true" } else { "false" })
+        .replace("RIVET_PROPERTIES", &service_properties())
+        .replace("-- RIVET_ASSETS", &assets_head(assets))
+        .replace("RIVET_LIMIT", &ROBLOX_LIMIT.to_string());
+    let mut dom = Dom::default();
+    let mut script = |name: &str, context: u32, source: String, parent: Option<usize>| {
+        let mut s = Instance::new("Script", name);
+        s.set("RunContext", Value::Enum(context));
+        s.set("Source", Value::String(source.into_bytes()));
+        dom.add(s, parent)
+    };
+    // `RunContext.Server` runs in ServerStorage; the test's own, `Legacy`,
+    // waits there until its copy is put in ServerScriptService.
+    let root = script("RivetDriver", 1, driver, None);
+    let text = module.map_or(String::new(), |m| task_script(m, 0, true));
+    script("RivetTest", 0, text, Some(root));
+    let mut out = format!(
+        "local function model(text) return game:GetService(\"SerializationService\"):DeserializeInstancesAsync(\
+         game:GetService(\"EncodingService\"):Base64Decode(buffer.fromstring(text)))[1] end\n\
+         local driver = model(\"{}\")\n",
+        crate::sync::base64(&dom.write()?)
+    );
+    if let Some(m) = module.filter(|m| m.packages.is_some() || !m.kept.is_empty()) {
+        out.push_str(&format!(
+            "model(\"{}\").Parent = driver.RivetTest\n",
+            crate::sync::base64(&crate::project::input_model(m.packages.as_ref(), &m.kept)?)
+        ));
+    }
+    out.push_str(PUT_DRIVER);
+    Ok(out)
+}
+
+/// For each service a test may leave changed, and each Instance of the place
+/// Roblox makes itself, the properties a script can set, as a Luau table.
+fn service_properties() -> String {
+    const LOOKED_AFTER: &[&str] = &[
+        "Workspace",
+        "Terrain",
+        "Camera",
+        "Lighting",
+        "Players",
+        "ReplicatedFirst",
+        "ReplicatedStorage",
+        "ServerScriptService",
+        "ServerStorage",
+        "SoundService",
+        "StarterGui",
+        "StarterPack",
+        "StarterPlayer",
+        "StarterPlayerScripts",
+        "StarterCharacterScripts",
+        "Teams",
+        "TextChatService",
+        "ChatWindowConfiguration",
+        "ChatInputBarConfiguration",
+        "BubbleChatConfiguration",
+        "ChannelTabsConfiguration",
+        "MaterialService",
+        "LocalizationService",
+        "ProximityPromptService",
+        "HttpService",
+    ];
+    let api = crate::roblox::base();
+    let mut out = String::from("{");
+    for name in LOOKED_AFTER {
+        let Some(class) = api.class(name) else {
+            continue;
+        };
+        let mut props: Vec<&str> = api
+            .member_names(class)
+            .into_iter()
+            .filter(|p| !matches!(*p, "Parent" | "Name" | "Archivable"))
+            .filter(|p| {
+                matches!(
+                    api.member(class, p),
+                    Some((
+                        _,
+                        crate::roblox::Member::Prop {
+                            readonly: false,
+                            ..
+                        }
+                    ))
+                )
+            })
+            .collect();
+        props.sort_unstable();
+        props.dedup();
+        let list: Vec<String> = props.iter().map(|p| format!("\"{p}\"")).collect();
+        out.push_str(&format!(" {name} = {{ {} }},", list.join(", ")));
+    }
+    out.push_str(" }");
+    out
+}
+
+/// The task that waits for the driver: until it is done, for some seconds, or
+/// when eager until one more result is in. It says how many Rivet has, and
+/// gives how the driver ended, empty while it runs, then each result past
+/// those.
+const ASK: &str = r#"local driver = game:GetService("ServerStorage"):FindFirstChild("RivetDriver")
+local over = driver and driver:WaitForChild("Over", 10)
+if over == nil then
+	error("Rivet's driver did not start", 0)
+end
+driver:SetAttribute("have", RIVET_HAVE)
+local asked = os.clock()
+while over.Value == "" and os.clock() - asked < RIVET_WAIT
+	and not (RIVET_EAGER and driver:GetAttribute("results") > RIVET_HAVE) do
+	task.wait()
+end
+local out = { over.Value }
+for i = RIVET_HAVE + 1, driver:GetAttribute("results") do
+	table.insert(out, driver[tostring(i)].Value)
+end
+return table.unpack(out)
+"#;
+
+/// Tests run one after another on a running server of the test place
+/// (`servers.rs`, `driver.luau`), with another server only where one died, or
+/// where a test left what can't be put back.
+struct Together<'a> {
+    module: Option<&'a crate::luau::Luau>,
+    /// The tests left to run, in order.
+    left: Vec<usize>,
+    alone: bool,
+    place: (u64, u64),
+    version: Option<u64>,
+    /// The asset ids still to ask Roblox about.
+    assets: &'a [u64],
+    /// Whether a server has yet to say what it is.
+    fresh: bool,
+    server: Option<Server>,
+    /// What each test that ran said, by its number.
+    said: HashMap<usize, String>,
+    /// How many seconds each lasted, in the order they ran.
+    lasted: Vec<(usize, String)>,
+    servers: usize,
+}
+
+/// How a server's part of the tests ended.
+enum Part {
+    Done,
+    /// What a test left that can't be put back.
+    Unclean(String),
+    /// The server died, after how many of its results were in.
+    Died(usize),
+}
+
+impl<'a> Together<'a> {
+    fn new(
+        module: Option<&'a crate::luau::Luau>,
+        left: Vec<usize>,
+        place: (u64, u64),
+        version: Option<u64>,
+        assets: &'a [u64],
+    ) -> Self {
+        Together {
+            module,
+            left,
+            alone: false,
+            place,
+            version,
+            assets,
+            fresh: true,
+            server: None,
+            said: HashMap::new(),
+            lasted: Vec::new(),
+            servers: 0,
+        }
+    }
+
+    /// Runs every test left. When it stops early, what is in `said` stays.
+    fn go(&mut self) -> Result<(), crate::cloud::Fail> {
+        let mut careful = false;
+        let mut deaths = 0;
+        while self.fresh || !self.left.is_empty() {
+            let n = if self.alone { 1 } else { self.left.len() };
+            let part: Vec<usize> = self.left.iter().take(n).copied().collect();
+            match self.on_one_server(&part, careful)? {
+                Part::Done => {}
+                Part::Unclean(what) => {
+                    eprintln!("the tests left go on a new server: {what}");
+                }
+                // The server died in one of the tests whose results aren't
+                // in. The next server starts a test only once the one before
+                // is in, so when it dies too, the first left is the one.
+                Part::Died(got) => {
+                    if careful && got > 0 {
+                        let test = self.left.remove(0);
+                        self.said.insert(
+                            test,
+                            "--rivet--\nerror\nRoblox's server stopped while this test ran, \
+                             as one does that runs out of memory"
+                                .to_string(),
+                        );
+                        careful = false;
+                        continue;
+                    }
+                    deaths += 1;
+                    if deaths > 3 + self.said.len() {
+                        return Err("Roblox's servers stopped before a test began".into());
+                    }
+                    eprintln!("Roblox's server stopped in a test: the tests left go on a new one");
+                    careful = true;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn on_one_server(&mut self, part: &[usize], careful: bool) -> Result<Part, crate::cloud::Fail> {
+        use crate::servers::{Done, GameServer};
+        let script = install_script(self.module, part, careful, self.assets)?;
+        let server = GameServer::start(self.place, self.version)?;
+        self.servers += 1;
+        match server.run(&script, 1, 30)? {
+            Done::Gave(_) => {}
+            Done::Failed(why) => {
+                return Err(format!("the tests could not be put on Roblox's server: {why}").into());
+            }
+            Done::Dead => return Ok(Part::Died(0)),
+        }
+        let began = std::time::Instant::now();
+        let mut have = 0;
+        let mut stops = 0;
+        // Asked again after 2 seconds, then 4, up to 20: each question costs
+        // two requests of the 45 a minute every run shares.
+        let mut wait = 2;
+        loop {
+            let ask = ASK
+                .replace("RIVET_HAVE", &have.to_string())
+                .replace("RIVET_WAIT", &wait.to_string())
+                .replace("RIVET_EAGER", if careful { "true" } else { "false" });
+            let gave = match server.run(&ask, if careful { 2 } else { wait + 1 }, wait)? {
+                Done::Gave(gave) => gave,
+                // A test that never waits stops every task with it, until
+                // Roblox stops the test.
+                Done::Failed(why) if why.contains("allowed execution time") && stops < 10 => {
+                    stops += 1;
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                    continue;
+                }
+                Done::Failed(why) => return Err(format!("on Roblox's server, {why}").into()),
+                Done::Dead => return Ok(Part::Died(have)),
+            };
+            // Each value comes as the JSON of itself, in a string.
+            let mut gave = gave.iter().map(|v| {
+                let text = v.str().unwrap_or("");
+                match crate::json::Json::parse(text) {
+                    Ok(j) if j.str().is_some() => j.str().unwrap_or("").to_string(),
+                    _ => text.to_string(),
+                }
+            });
+            let how = gave.next().unwrap_or_default();
+            for text in gave {
+                have += 1;
+                let (n, text) = text.split_once('\n').unwrap_or((&text, ""));
+                let (n, lasted) = n.split_once(' ').unwrap_or((n, ""));
+                match n.parse::<usize>() {
+                    Ok(0) => self.head(text),
+                    // It needs a new server's data stores: last, so that the
+                    // others need no server but this one.
+                    Ok(n) if text.trim() == "--rivet-again--" => {
+                        self.left.retain(|&i| i != n - 1);
+                        self.left.push(n - 1);
+                        eprintln!(
+                            "one test runs again on a new server: it asks the data stores for \
+                             more than one that ran others may"
+                        );
+                    }
+                    Ok(n) => {
+                        self.left.retain(|&i| i != n - 1);
+                        self.said.insert(n - 1, text.to_string());
+                        self.lasted.push((n - 1, lasted.to_string()));
+                    }
+                    Err(_) => return Err(format!("Rivet's driver gave {n:?}").into()),
+                }
+            }
+            if let Some(what) = how.strip_prefix("unclean ") {
+                return Ok(Part::Unclean(what.to_string()));
+            } else if !how.is_empty() {
+                return Ok(Part::Done);
+            }
+            if wait == 20 {
+                eprintln!(
+                    "{} of {} tests on Roblox are in, after {} s",
+                    self.said.len(),
+                    self.said.len() + self.left.len(),
+                    began.elapsed().as_secs()
+                );
+            }
+            wait = if careful { 5 } else { (wait * 2).min(20) };
+        }
+    }
+
+    /// Reads what a server says of itself before its first test.
+    fn head(&mut self, text: &str) {
+        let (rest, server) = take_server(text);
+        if self.fresh {
+            self.server = server;
+            self.fresh = false;
+            self.assets = &[];
+            for name in rest
+                .lines()
+                .filter_map(|l| l.strip_prefix("--rivet-place-script-- "))
+            {
+                eprintln!("the test place's own Script {name} was stopped before the tests");
+            }
+        }
+    }
+}
+
+/// Runs the tests numbered in `picks` on Roblox, one after another on one
+/// running server of the test place, on its saved `version` when one is
+/// named, else its latest; gives their outcomes in the order of `picks`, and
+/// the Roblox they met. Nothing is saved to the place, and the data stores
+/// keep nothing. The server is asked about `assets` too (`assets_head`). When
+/// Roblox's limit holds for too long, the tests that have not run say so, and
+/// the results that are in stay.
 pub fn run_picked(
     module: &crate::luau::Luau,
     names: &[String],
@@ -1235,53 +1577,51 @@ pub fn run_picked(
     version: Option<u64>,
     assets: &[u64],
 ) -> Result<(Vec<Outcome>, Option<Server>), String> {
-    use std::sync::Mutex;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    let (universe, _) = place;
-    let input = if module.packages.is_some() || !module.kept.is_empty() {
-        let model = crate::project::input_model(module.packages.as_ref(), &module.kept)?;
-        Some(binary_input(universe, &model)?)
-    } else {
-        None
+    if picks.is_empty() {
+        return Ok((Vec::new(), None));
+    }
+    let (order, alone) = ordered(picks);
+    let mut run = Together::new(Some(module), order, place, version, assets);
+    run.alone = alone;
+    let stopped = match run.go() {
+        Ok(()) => String::new(),
+        Err(crate::cloud::Fail::Other(why)) if run.said.is_empty() => return Err(why),
+        Err(why) => why.text(),
     };
-    let next = AtomicUsize::new(0);
-    type Ran = Result<(Outcome, Option<Server>), String>;
-    let results: Mutex<Vec<Option<Ran>>> = Mutex::new((0..picks.len()).map(|_| None).collect());
-    std::thread::scope(|scope| {
-        for _ in 0..picks.len().min(5) {
-            scope.spawn(|| {
-                loop {
-                    let k = next.fetch_add(1, Ordering::Relaxed);
-                    if k >= picks.len() {
-                        break;
-                    }
-                    let i = picks[k];
-                    let asks = if k == 0 { assets } else { &[] };
-                    let ran =
-                        run_task(module, i, &names[i], place, version, input.as_deref(), asks);
-                    results.lock().unwrap()[k] = Some(ran);
-                }
-            });
-        }
-    });
-    let mut outcomes = Vec::new();
-    let mut server = None;
-    for ran in results.into_inner().unwrap() {
-        let (outcome, met) = ran.unwrap()?;
-        outcomes.push(outcome);
-        if server.is_none() {
-            server = met;
+    let outcomes = picks
+        .iter()
+        .map(|&i| match run.said.get(&i) {
+            Some(said) => outcome(module, &names[i], said),
+            None => Outcome {
+                name: names[i].clone(),
+                passed: false,
+                detail: format!("not run: {stopped}"),
+                on_roblox: true,
+                skipped: true,
+                physics: false,
+            },
+        })
+        .collect();
+    if WEIGH.load(std::sync::atomic::Ordering::Relaxed) {
+        let n = run.servers;
+        eprintln!(
+            "on {n} server{} of Roblox's, in this order:",
+            if n == 1 { "" } else { "s" }
+        );
+        for (i, lasted) in &run.lasted {
+            eprintln!("  {lasted:>6} s  {}", names[*i]);
         }
     }
-    Ok((outcomes, server))
+    Ok((outcomes, run.server))
 }
 
 /// The Luau a task runs for the `i`th test: the game's module as the body of
 /// a function, its first line on the same line as the function's head so
 /// its line numbers stay, then the stand-in server and the runner.
-/// On Roblox, the game's packages come as the task's input, on the first
-/// line too; on the stand-in server, they are the tests' copy beside the
-/// task, which is handed its stand-ins for Roblox's globals.
+/// On Roblox it is a Script that is told which test by its attribute
+/// `rivet_pick` (`driver.luau`), and holds the game's packages; on the
+/// stand-in server, they are the tests' copy beside the task, which is handed
+/// its stand-ins for Roblox's globals.
 /// Set by `rivet test --verbose`: each test that reaches Roblox weighs what
 /// the server sent each player, and every test's printed lines are shown.
 pub static WEIGH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -1294,7 +1634,7 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
     let kept = !module.kept.is_empty();
     let (mut head, body) = match &module.packages {
         _ if on_roblox && (module.packages.is_some() || kept) => (
-            "local rivet_input = game:GetService(\"SerializationService\"):DeserializeInstancesAsync(({...})[1].BinaryInput)[1]; local rivet_packages = rivet_input:FindFirstChild(\"Packages\"); ".to_string(),
+            "local rivet_input = script:WaitForChild(\"Rivet\"); local rivet_packages = rivet_input:FindFirstChild(\"Packages\"); ".to_string(),
             body.replace("script.Parent.Packages", "rivet_packages"),
         ),
         Some(_) if !on_roblox => (
@@ -1314,12 +1654,30 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
             head.push_str(&service_settings(&module.kept));
         }
     }
-    let server = if on_roblox { SERVER_HEAD } else { "" };
+    let (started, pick, play) = if on_roblox {
+        (
+            "script:SetAttribute(\"rivet_started\", true); ",
+            "script:GetAttribute(\"rivet_pick\")".to_string(),
+            crate::runtime::PLAY
+                .strip_suffix("return nil")
+                .map(|p| format!("{p}script:SetAttribute(\"rivet_done\", true)"))
+                .map(|p| {
+                    p.replacen(
+                        "while rivet_result == nil and",
+                        "while script:GetAttribute(\"rivet_stop\") == nil and rivet_result == nil and",
+                        1,
+                    )
+                }),
+        )
+    } else {
+        ("", (i + 1).to_string(), None)
+    };
     format!(
-        "{server}{head}local rivet_program = function(game, Instance, InstanceHandle, rivet_play) {body}end\n{}\n{}\n",
+        "{started}{head}local rivet_program = function(game, Instance, InstanceHandle, rivet_play) {body}end\n{}\n{}\n",
         crate::runtime::WHERE,
-        crate::runtime::PLAY
-            .replace("RIVET_PICK", &(i + 1).to_string())
+        play.as_deref()
+            .unwrap_or(crate::runtime::PLAY)
+            .replace("RIVET_PICK", &pick)
             .replace("RIVET_LIMIT", &ROBLOX_LIMIT.to_string())
             .replace(
                 "RIVET_WEIGH",
@@ -1409,71 +1767,15 @@ pub fn stand_in_requires(body: &str) -> String {
     out
 }
 
-/// Uploads `data` as a binary input for the universe's tasks, and gives its
-/// path. It stays usable for 15 minutes. Open Cloud's Luau Execution API,
-/// read 2026-12-14:
-/// https://create.roblox.com/docs/cloud/reference/features/luau-execution
-fn binary_input(universe: u64, data: &[u8]) -> Result<String, String> {
-    use crate::cloud::{Body, call, send};
-    use crate::json::Json;
-    const SCOPE: &str = "universe.place.luau-execution-session:write";
-    let made = call(
-        "POST",
-        &format!("/cloud/v2/universes/{universe}/luau-execution-session-task-binary-inputs"),
-        &Body::Json(Json::Obj(vec![("size".into(), Json::Num(data.len().to_string()))]).write()),
-        SCOPE,
-    )?;
-    let upload = made
-        .get_str("uploadUri")
-        .ok_or("Open Cloud gave the binary input no upload address")?;
-    let path = made
-        .get_str("path")
-        .ok_or("Open Cloud gave the binary input no path")?
-        .to_string();
-    // The bytes go to the address Roblox gives, with no key.
-    let file = std::env::temp_dir().join(format!("rivet-{}-packages.rbxm", std::process::id()));
-    std::fs::write(&file, data).map_err(|e| e.to_string())?;
-    let sent = send("PUT", upload, &Body::Bytes(&file), None);
-    let _ = std::fs::remove_file(&file);
-    let sent = sent?;
-    if sent.status != 200 {
-        return Err(format!(
-            "uploading the packages for the tests answered {}",
-            sent.status
-        ));
-    }
-    Ok(path)
-}
-
-fn run_task(
-    module: &crate::luau::Luau,
-    i: usize,
-    name: &str,
-    place: (u64, u64),
-    version: Option<u64>,
-    input: Option<&str>,
-    assets: &[u64],
-) -> Result<(Outcome, Option<Server>), String> {
-    let script = format!("{}{}", assets_head(assets), task_script(module, i, true));
-    let (printed, state, task) = run_luau(&script, name, place, version, input)?;
-    let (printed, server) = take_server(&printed);
-    let printed = module.map.translate(&printed, "TaskScript");
+/// How a test went on Roblox, from what the driver heard of it.
+fn outcome(module: &crate::luau::Luau, name: &str, said: &str) -> Outcome {
+    let printed = module.map.translate(said, "ServerScriptService.RivetTest");
     let (before, result) = match printed.rsplit_once("--rivet--\n") {
         Some((b, r)) => (b.to_string(), r.trim_end().to_string()),
-        None => {
-            let err = task
-                .get("error")
-                .and_then(|e| e.get_str("message"))
-                .unwrap_or("")
-                .to_string();
-            (
-                printed.clone(),
-                format!(
-                    "error\nthe task {state}: {}",
-                    module.map.translate(&err, "TaskScript")
-                ),
-            )
-        }
+        None => (
+            printed.clone(),
+            "error\nthe test ended without a result".to_string(),
+        ),
     };
     let (passed, why) = match result.split_once('\n') {
         None if result == "ok" => (true, String::new()),
@@ -1495,108 +1797,14 @@ fn run_task(
         });
         detail.push_str(&before.join("\n"));
     }
-    Ok((
-        Outcome {
-            name: name.to_string(),
-            passed,
-            detail,
-            on_roblox: true,
-            skipped: false,
-            physics: false,
-        },
-        server,
-    ))
-}
-
-/// Runs a script as a Luau execution task on the place, on its saved
-/// `version` when one is named, and gives what it printed, the state it
-/// ended in and the task as Open Cloud last gave it.
-fn run_luau(
-    script: &str,
-    name: &str,
-    (universe, place): (u64, u64),
-    version: Option<u64>,
-    input: Option<&str>,
-) -> Result<(String, String, crate::json::Json), String> {
-    use crate::cloud::{Body, call};
-    use crate::json::Json;
-    const SCOPE: &str = "universe.place.luau-execution-session:write";
-    let mut fields = vec![
-        ("script".into(), Json::Str(script.to_string())),
-        (
-            "timeout".into(),
-            Json::Str(format!("{}s", ROBLOX_LIMIT + 30)),
-        ),
-    ];
-    if let Some(path) = input {
-        fields.push(("binaryInput".into(), Json::Str(path.to_string())));
+    Outcome {
+        name: name.to_string(),
+        passed,
+        detail,
+        on_roblox: true,
+        skipped: false,
+        physics: false,
     }
-    let body = Json::Obj(fields);
-    let task = call(
-        "POST",
-        &format!(
-            "/cloud/v2/universes/{universe}/places/{place}/{}luau-execution-session-tasks",
-            version.map_or(String::new(), |v| format!("versions/{v}/"))
-        ),
-        &Body::Json(body.write()),
-        SCOPE,
-    )?;
-    let path = task
-        .get_str("path")
-        .ok_or("Open Cloud gave the task no path")?
-        .to_string();
-    let started = std::time::Instant::now();
-    let mut state = task.get_str("state").unwrap_or("").to_string();
-    let mut task = task;
-    while !matches!(state.as_str(), "COMPLETE" | "FAILED" | "CANCELLED") {
-        if started.elapsed().as_secs() > u64::from(ROBLOX_LIMIT) + 120 {
-            return Err(format!(
-                "the task for \"{name}\" is still {state} after 6 minutes: {path}"
-            ));
-        }
-        std::thread::sleep(std::time::Duration::from_secs(2));
-        task = call("GET", &format!("/cloud/v2/{path}"), &Body::None, SCOPE)?;
-        state = task.get_str("state").unwrap_or("").to_string();
-    }
-    let mut printed = String::new();
-    let mut token = String::new();
-    loop {
-        let mut query = "view=STRUCTURED&maxPageSize=10000".to_string();
-        if !token.is_empty() {
-            query.push_str("&pageToken=");
-            query.push_str(&token);
-        }
-        let page = call(
-            "GET",
-            &format!("/cloud/v2/{path}/logs?{query}"),
-            &Body::None,
-            SCOPE,
-        )?;
-        if let Some(Json::Arr(chunks)) = page.get("luauExecutionSessionTaskLogs") {
-            for chunk in chunks {
-                if let Some(Json::Arr(messages)) = chunk.get("structuredMessages") {
-                    for m in messages {
-                        let text = m.get_str("message").unwrap_or("");
-                        match m.get_str("messageType").unwrap_or("OUTPUT") {
-                            "OUTPUT" | "INFO" => {}
-                            // A stop is the test's failure, said once.
-                            "ERROR" => continue,
-                            kind => {
-                                printed.push_str(&format!("[{}] ", kind.to_lowercase()));
-                            }
-                        }
-                        printed.push_str(text);
-                        printed.push('\n');
-                    }
-                }
-            }
-        }
-        token = page.get_str("nextPageToken").unwrap_or("").to_string();
-        if token.is_empty() {
-            break;
-        }
-    }
-    Ok((printed, state, task))
 }
 
 /// How one `bench` went under `rivet bench`: on Luau's interpreter and with

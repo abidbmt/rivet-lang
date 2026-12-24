@@ -16,6 +16,7 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 use crate::json::Json;
 
@@ -225,50 +226,155 @@ fn send_opts(
     Ok(Answer { status, body })
 }
 
-/// Sends a request to Open Cloud and reads its JSON answer. A busy minute
-/// (429) and a server's hiccup (5xx) are waited out, a busy minute for up to
-/// five, since the key's 5 tasks a minute are shared by every run that uses
-/// it; any other answer but 2xx is an error that says what the key may lack.
-pub fn call(method: &str, path: &str, body: &Body, scope: &str) -> Result<Json, String> {
+/// How long a request waits out Roblox's limits (429) before it gives up:
+/// `$RIVET_PATIENCE` seconds, else `usual`. The limits are shared by every
+/// run that uses the key.
+pub fn patience(usual: u64) -> Duration {
+    Duration::from_secs(
+        std::env::var("RIVET_PATIENCE")
+            .ok()
+            .and_then(|s| s.trim().parse().ok())
+            .unwrap_or(usual),
+    )
+}
+
+/// The patience of a usual request, in seconds.
+pub const USUAL: u64 = 330;
+
+/// Why a request got no answer to use.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Fail {
+    /// Roblox's limit held for longer than the request's patience: nothing
+    /// is wrong with the run, only too many share the key or the place.
+    Busy(String),
+    /// Anything else, said as a person reads it.
+    Other(String),
+}
+
+impl Fail {
+    pub fn text(self) -> String {
+        match self {
+            Fail::Busy(s) | Fail::Other(s) => s,
+        }
+    }
+}
+
+impl From<String> for Fail {
+    fn from(s: String) -> Fail {
+        Fail::Other(s)
+    }
+}
+
+impl From<&str> for Fail {
+    fn from(s: &str) -> Fail {
+        Fail::Other(s.to_string())
+    }
+}
+
+/// A time as a person says it: `45 s`, `5 minutes`.
+fn lasting(d: Duration) -> String {
+    let s = d.as_secs();
+    match s {
+        0..=119 => format!("{s} s"),
+        _ if s.is_multiple_of(60) => format!("{} minutes", s / 60),
+        _ => format!("{} min {} s", s / 60, s % 60),
+    }
+}
+
+/// Sends a request to Open Cloud. Roblox's limit (429) is waited out for up
+/// to `patience`, and said on standard error once it lasts, with how long it
+/// has been and may be; a server's hiccup (5xx) is tried again nine times.
+/// Any other answer is given back, a refused key as an error that says what
+/// it may lack.
+pub fn request(
+    method: &str,
+    path: &str,
+    body: &Body,
+    scope: &str,
+    patience: Duration,
+) -> Result<Answer, Fail> {
     let url = format!("{}{path}", base());
     let mut wait = 1;
-    for attempt in 0.. {
+    let mut hiccups = 0;
+    let mut busy: Option<Instant> = None;
+    let mut say_at = Duration::from_secs(10);
+    let mut said = false;
+    loop {
         let answer = send(method, &url, body, None)?;
         match answer.status {
-            200..=299 => {
-                let text = answer.text();
-                return if text.trim().is_empty() {
-                    Ok(Json::Obj(Vec::new()))
-                } else {
-                    Json::parse(&text).map_err(|e| format!("{method} {path}: {e}"))
-                };
-            }
-            429 if attempt < 24 => {
-                std::thread::sleep(std::time::Duration::from_secs(wait));
+            429 => {
+                let waited = busy.get_or_insert_with(Instant::now).elapsed();
+                let why = Json::parse(&answer.text())
+                    .ok()
+                    .and_then(|j| j.get_str("detail").map(|d| d.trim().to_string()))
+                    .filter(|d| !d.is_empty())
+                    .map_or(String::new(), |d| format!(" ({d})"));
+                if waited >= patience {
+                    return Err(Fail::Busy(format!(
+                        "Roblox's limit held for {}{why}",
+                        lasting(waited)
+                    )));
+                }
+                if waited >= say_at {
+                    eprintln!(
+                        "waiting for Roblox's limit: {} so far, {} at most{why}",
+                        lasting(waited),
+                        lasting(patience)
+                    );
+                    say_at = waited * 2;
+                    said = true;
+                }
+                // Runs that wait together don't ask together: each waits up
+                // to a quarter more or less.
+                let part = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |t| u64::from(t.subsec_micros() % 500));
+                let turn = Duration::from_millis(wait * (750 + part));
+                std::thread::sleep(turn.min(patience - waited));
                 wait = (wait * 2).min(15);
             }
-            500 | 502..=504 if attempt < 9 => {
-                std::thread::sleep(std::time::Duration::from_secs(wait));
+            500 | 502..=504 if hiccups < 9 => {
+                hiccups += 1;
+                std::thread::sleep(Duration::from_secs(wait));
                 wait = (wait * 2).min(15);
             }
             401 | 403 => {
-                return Err(format!(
+                return Err(Fail::Other(format!(
                     "{method} {path} answered {}: {}\nThe Open Cloud key is missing, \
                      or lacks `{scope}` for this game: add it on Creator Hub, under the \
                      key's Access Permissions.",
                     answer.status,
                     answer.text().trim()
-                ));
+                )));
             }
-            status => {
-                return Err(format!(
-                    "{method} {path} answered {status}: {}",
-                    answer.text().trim()
-                ));
+            _ => {
+                if let Some(since) = busy.filter(|_| said) {
+                    eprintln!("went on after {}", lasting(since.elapsed()));
+                }
+                return Ok(answer);
             }
         }
     }
-    unreachable!()
+}
+
+/// An answer's JSON, or an error for any status but 2xx.
+pub fn read_answer(method: &str, path: &str, answer: &Answer) -> Result<Json, String> {
+    let text = answer.text();
+    match answer.status {
+        200..=299 if text.trim().is_empty() => Ok(Json::Obj(Vec::new())),
+        200..=299 => Json::parse(&text).map_err(|e| format!("{method} {path}: {e}")),
+        status => Err(format!(
+            "{method} {path} answered {status}: {}",
+            text.trim()
+        )),
+    }
+}
+
+/// Sends a request to Open Cloud and reads its JSON answer (`request`); any
+/// answer but 2xx is an error.
+pub fn call(method: &str, path: &str, body: &Body, scope: &str) -> Result<Json, String> {
+    let answer = request(method, path, body, scope, patience(USUAL)).map_err(Fail::text)?;
+    read_answer(method, path, &answer)
 }
 
 /// A JSON value's number, written as a number or as a string.
@@ -311,7 +417,7 @@ pub fn luau_task(universe: u64, place: u64, script: &str) -> Result<String, Stri
         .get_str("path")
         .ok_or("Open Cloud gave the task no path")?
         .to_string();
-    let started = std::time::Instant::now();
+    let started = Instant::now();
     loop {
         let state = task.get_str("state").unwrap_or("");
         if matches!(state, "COMPLETE" | "FAILED" | "CANCELLED") {
@@ -320,7 +426,7 @@ pub fn luau_task(universe: u64, place: u64, script: &str) -> Result<String, Stri
         if started.elapsed().as_secs() > 180 {
             return Err(format!("the task is still {state} after 3 minutes: {path}"));
         }
-        std::thread::sleep(std::time::Duration::from_secs(1));
+        std::thread::sleep(Duration::from_secs(1));
         task = call("GET", &format!("/cloud/v2/{path}"), &Body::None, SCOPE)?;
     }
     let mut printed = String::new();

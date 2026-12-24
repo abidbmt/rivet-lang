@@ -5,9 +5,9 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
-### `rivet.act` is set up in half the lines
+### `rivet.act` sends one packet
 
-One `rules` serves both sides, and the server sends one `Packet`, which holds all it says. A game passed four lists through its remote by hand, and named five types a second time. [Acting at once](guides/at-once.md#the-two-sides)
+One `rules` serves both sides, and the server sends one `Packet`, which holds all it says. A game took a message apart into four values, passed each through its remote by hand, and named the types of its rules a second time. The setup below was 12 lines and is 10. [Acting at once](guides/at-once.md#the-two-sides)
 
 ```rivet,before
 fn rules() -> Rules[Near, Nothing, Nothing, Hands, Sound] {
@@ -207,6 +207,8 @@ fn step(
     }
 }
 ```
+
+A step that goes through a map or a set is an error too where the order matters, as when the first one it comes to takes the most: the same keys come in another order on each side. [What to write](errors.md#again-a-function-that-runs-again-which-keeps-or-reads-what-doesnt-go-back)
 
 A library of your own says the same with two marks: [`@again` and `@once`](../language.md#functions-that-run-again).
 

@@ -1,5 +1,6 @@
-use ground.{Ground, middle}
+use ground.{Ground, middle, CELL}
 use units.{Field}
+use plant.{sites_of, SIZE}
 
 -- The one map, the same for both sides: half of it is written here, and the other half is that half turned
 -- round. The server and every client work it out alike.
@@ -47,11 +48,25 @@ pub fn all_blocks() -> [Block] {
     all
 }
 
+pub let HEIGHT = 9          -- studs: rocks and the ridge
+
+pub fn on_rock(at: Vector3) -> bool {
+    let x = at.X / CELL
+    let z = at.Z / CELL
+    all_blocks().find(|block| x >= block.x and z >= block.z and x < block.x + block.wide and z < block.z + block.deep) != nil
+}
+
 pub fn make_field() -> Field {
     let ground = Ground.bare(ACROSS)
 
     for block in all_blocks() {
         ground.close(block.x, block.z, wide: block.wide, deep: block.deep)
+    }
+
+    for side in 1..2 {
+        for site in sites_of(side, ACROSS) {
+            ground.close(site.x, site.z, wide: SIZE, deep: SIZE)
+        }
     }
 
     Field.of(ground)

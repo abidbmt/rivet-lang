@@ -1,0 +1,94 @@
+use things.{Car}
+use vehicle.{Chassis}
+use wheels.{GRAVITY}
+
+-- The engine and its gearbox, which changes by itself. Between them is a fluid flywheel: it slips, so the car creeps off
+-- without a clutch and never stalls.
+
+let IDLE = 600
+let SLIPS = 1100         -- turns the engine gains on the wheels with the pedal down, at a stand
+let LOW = 900            -- turns under which second gives way to first
+let CHANGES_IN = 0.45
+let STEEP = 0.18         -- what the way has to take for first gear, as a share of the weight
+
+-- What the engine turns with, in newton metres, at so many turns a minute.
+pub fn turning(chassis: Chassis, revs: number) -> number {
+    let most = chassis.power / (chassis.fast * math.pi / 30)
+    let late = math.max(revs - chassis.strong, 0) / (chassis.fast - chassis.strong)
+    let early = math.max(chassis.strong - revs, 0) / chassis.strong
+
+    -- Past its best it falls away, and nothing is left a tenth beyond.
+    let over = math.clamp((revs / chassis.fast - 1) * 10, 0, 1)
+    (chassis.pull - (chassis.pull - most) * late * late - chassis.pull * 0.5 * early * early) * (1 - over)
+}
+
+fn spins(chassis: Chassis, gear: int, speed: number) -> number {
+    math.abs(speed) / chassis.round * chassis.gears[math.abs(gear)] * 30 / math.pi
+}
+
+-- What the wheels push with in a gear, in newtons, once the car isn't gaining speed.
+fn pushes(chassis: Chassis, gear: int, speed: number) -> number {
+    turning(chassis, math.max(spins(chassis, gear, speed), chassis.strong)) * chassis.gears[gear] * chassis.spare / chassis.round
+}
+
+-- One step of `dt` seconds. What the wheels push with, forwards, and how much the engine holds them back, in newtons;
+-- and how many kilograms its own spinning is worth, which a low gear makes many. `soft` is what the ground takes to roll
+-- on, as a share of the weight.
+pub fn engine(chassis: Chassis, car: Car, pedal: number, speed: number, soft: number, dt: number) -> (number, number, number) {
+    let way = math.sign(car.gear)
+    let pedal = pedal * way
+    let pressed = math.clamp(pedal, 0, 1)
+    let turns = spins(chassis, car.gear, speed)
+    let to = math.max(turns, IDLE + pressed * SLIPS)
+
+    -- It takes the engine a moment to gain turns, and to lose them.
+    car.revs += math.clamp(to - car.revs, -4500 * dt, 6000 * dt)
+    let steep = if math.abs(speed) > 1 { car.speed.Unit.Y } else { car.at.LookVector.Y * way }
+    car.climb = math.lerp(car.climb, steep, math.min(dt / 0.6, 1))
+
+    if car.change > 0 {
+        car.change = math.max(car.change - dt, 0)
+        return (0, 0, 0)
+    }
+
+    if pedal < -0.05 and math.abs(speed) < 0.6 {
+        shift(car, if way > 0 { -2 } else { 2 })
+        return (0, 0, 0)
+    }
+
+    gearbox(chassis, car, pressed, speed, turns, car.climb + soft)
+    let ratio = chassis.gears[math.abs(car.gear)] / chassis.round
+    let push = pressed * turning(chassis, math.max(turns, car.revs)) * ratio * chassis.spare
+    let holds = (1 - pressed) * chassis.pull * 0.22 * math.min(turns / chassis.fast, 1.2) * ratio
+    (push * way, holds, chassis.heft * ratio * ratio)
+}
+
+fn shift(car: Car, gear: int) {
+    car.gear = gear
+    car.change = CHANGES_IN
+}
+
+fn gearbox(chassis: Chassis, car: Car, pressed: number, speed: number, turns: number, takes: number) {
+    let gear = math.abs(car.gear)
+    let way = math.sign(car.gear)
+    let most = if way > 0 { chassis.gears.len() } else { 3 }
+
+    let down_at = math.lerp(0.28, 0.46, pressed) * chassis.fast
+    let up_at = math.lerp(0.5, 0.94, pressed) * chassis.fast
+
+    if gear < most and turns > up_at {
+        -- Only if the next gear still pulls after what the change costs, or it would be back at once.
+        let after = math.max(math.abs(speed) - math.max(takes, 0) * GRAVITY * CHANGES_IN, 0)
+        let pulls = pushes(chassis, gear + 1, after) * math.max(pressed, 0.3)
+
+        if spins(chassis, gear + 1, after) > (if gear == 1 { LOW } else { down_at }) and pulls > chassis.weight * GRAVITY * (takes + 0.01) {
+            shift(car, (gear + 1) * way)
+        }
+
+        return
+    }
+
+    if gear > 2 and turns < down_at or gear == 2 and turns < LOW and pressed > 0.5 and takes > STEEP {
+        shift(car, (gear - 1) * way)
+    }
+}

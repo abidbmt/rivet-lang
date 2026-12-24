@@ -1,0 +1,79 @@
+use arena.{screen}
+use heron.{HERON}
+use ground.{my_ground}
+use keys.{Keys}
+use numbers.{METRE}
+use things.{Hands}
+
+-- What the driver sees, through the open visor, or from behind the car; and what the hands ask for.
+
+let EYE = Vector3(0, 1.62, -1.5)
+
+-- How much of the car's rocking the neck takes up.
+let STEADY = 0.5
+
+pub client var behind = false
+client var yaw = 0.0
+client var pitch = 0.0
+client var chase = 0.0
+
+-- What drives instead of the player's own keys, in a test or a film.
+pub client var played: (fn(Hands))? = nil
+
+client fn ask() {
+    let hands = screen.hands
+
+    if let play = played {
+        play(hands)
+        return
+    }
+
+    hands.gas = Keys.gas.GetState()
+    hands.steer = Keys.steer.GetState()
+    hands.brake = Keys.brake.GetState()
+}
+
+pub client fn look(dt: number) {
+    let mover = screen.own() ?? return
+    let at = screen.place(mover) ?? return
+    let camera = workspace.CurrentCamera ?? return
+    let ahead = at.LookVector
+    let heads = math.atan2(-ahead.X, -ahead.Z)
+    camera.CameraType = .Scriptable
+
+    if behind {
+        chase += ((heads - chase + math.pi) % (2 * math.pi) - math.pi) * (1 - math.exp(-5 * dt))
+        let round = CFrame(at.Position + Vector3(0, 1.4, 0) * METRE) * CFrame.Angles(0, chase + yaw, 0) * CFrame.Angles(pitch - 0.16, 0, 0)
+        camera.FieldOfView = 65
+        let from = (round * CFrame(0, 0, 9 * METRE)).Position
+        let floor = (my_ground.earth(from.X / METRE, from.Z / METRE) + 0.5) * METRE
+        camera.CFrame = round.Rotation + Vector3(from.X, math.max(from.Y, floor), from.Z)
+        return
+    }
+
+    chase = heads
+    let level = CFrame.Angles(0, heads, 0)
+    let head = at.Rotation.Lerp(level, STEADY)
+    let eye = at * ((EYE - HERON.chassis.middle) * METRE)
+    camera.FieldOfView = 70
+    camera.CFrame = (head + eye) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
+}
+
+client {
+    screen.read = |_| ask()
+
+    on UserInputService.InputChanged |input| {
+        if input.UserInputType == .MouseMovement {
+            yaw = math.clamp(yaw - math.rad(input.Delta.X) * 0.2, -2.6, 2.6)
+            pitch = math.clamp(pitch - math.rad(input.Delta.Y) * 0.2, -1, 0.9)
+        }
+    }
+
+    on Keys.view.Pressed {
+        behind = not behind
+    }
+
+    on Keys.back.Pressed {
+        screen.hands.back.press()
+    }
+}

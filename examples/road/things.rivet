@@ -1,0 +1,44 @@
+use rivet.act.{Nothing, Press, Step, Thing}
+
+-- What there is on the road, on the server and on every screen. Places are in metres.
+
+-- A vehicle on its way. `at` is the middle of its weight.
+pub struct Car {
+    at: CFrame = CFrame()
+    speed: Vector3 = Vector3.zero
+    spin: Vector3 = Vector3.zero
+
+    -- Radians, to the right.
+    steer: number = 0
+
+    -- Below 0 is backwards. While it changes, the seconds left.
+    gear: int = 1
+    change: number = 0
+    revs: number = 600
+
+    -- How steep the way has been, 1 for straight up: the gearbox goes by it.
+    climb: number = 0
+
+    -- How far the ground has pulled each tyre out of shape, forwards and to the right.
+    bent: [Vector3] = []
+
+    -- Metres rolled, for the wheels that are drawn.
+    rolled: number = 0
+}
+
+pub struct Near {
+    car: Car = Car()
+}
+
+pub struct Hands {
+    -- Forwards or back, and to the right: -1 to 1.
+    gas: number = 0
+    steer: number = 0
+    brake: bool = false
+
+    -- Back onto the middle of the road, on its wheels.
+    back: Press = Press()
+}
+
+pub type Mover = Thing[Near, Nothing, Nothing, Hands]
+pub type Now = Step[Near, Nothing, Nothing, Hands, Nothing]

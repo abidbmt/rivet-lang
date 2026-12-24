@@ -1,0 +1,34 @@
+use arena.{arena, park, screen}
+use drawn.{draw_cars}
+use ground.{my_ground}
+use measure.{note}
+use told.{tell}
+use view.{look}
+use world.{build}
+
+arena.run()
+var spot = 0
+
+on Players.entered |player, stay| {
+    let car = arena.add(player)
+    park(car, spot % 4)
+    spot += 1
+
+    on stay.ended {
+        arena.remove(car)
+    }
+}
+
+client {
+    screen.drawn = |dt| {
+        note(dt)
+        draw_cars()
+        look(dt)
+        tell()
+    }
+
+    screen.run()
+    UserInputService.MouseBehavior = .LockCenter
+    UserInputService.MouseIconEnabled = false
+    await build(my_ground)
+}

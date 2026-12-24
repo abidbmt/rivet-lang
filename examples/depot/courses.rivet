@@ -17,7 +17,9 @@ struct Course {
     through: Vector3?       -- the narrow place that everybody has to pass, where there is one
 }
 
+-- A map with nobody on it: the game's own two sides are there when a test starts.
 fn course_of(ground: Ground, through: Vector3?) -> Course {
+    remove_everyone()
     Course(field: Field.of(ground), through: through)
 }
 
