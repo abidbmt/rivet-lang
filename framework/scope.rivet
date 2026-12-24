@@ -1,0 +1,125 @@
+-- A scope for a rifle with a red dot: it folds in behind the sight, and through it one sees a round picture, black around,
+-- with the dot where the barrel points. `Hand.look_through` in rivet.hands draws it, and `Focus` in rivet.rifle narrows
+-- the view for it. Whether it is folded in is the rifle's own `scope`.
+
+use rivet.rifle.{Gun, Hold, at_scope}
+use rivet.spring.{Spring, settled}
+
+-- Its middle behind the glass of the sight, its size, and the hinge on the rail that it folds about, in studs.
+client let BEHIND = 0.265
+client let LONG = 0.25
+client let THICK = 0.124
+client let HINGE = Vector3(0.062, -0.1, 0)
+
+-- How much of the picture's height the round takes.
+client let ROUND = 0.92
+
+-- What the screen shows of it: from 0 to 1 how black it is around, where the round is, and where the dot.
+client var black = 0.0
+client var middle = Vector2.zero
+client var points = Vector2.zero
+
+client fn seen() -> ScreenGui {
+    ScreenGui(Name: "Scope", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: -50) {
+        Frame(
+            Visible: black > 0,
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromOffset(middle.X, middle.Y),
+            Size: UDim2.fromScale(ROUND, ROUND),
+            BackgroundTransparency: 1,
+        ) {
+            UIAspectRatioConstraint(AspectRatio: 1)
+            UICorner(CornerRadius: UDim(0.5, 0))
+            UIStroke(Color: Color3.new(0, 0, 0), Transparency: 1 - black, Thickness: workspace.CurrentCamera?.ViewportSize.Magnitude ?? 2000)
+        }
+
+        Frame(
+            Visible: black > 0.5,
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromOffset(points.X, points.Y),
+            Size: UDim2.fromOffset(5, 5),
+            BackgroundColor3: Color3.fromRGB(255, 34, 20),
+            BorderSizePixel: 0,
+        ) {
+            UICorner(CornerRadius: UDim(0.5, 0))
+        }
+    }
+}
+
+client fn piece(shape: Enum.PartType, size: Vector3, colour: Color3) -> Part {
+    Part(
+        Shape: shape,
+        Size: size,
+        Color: colour,
+        Material: .SmoothPlastic,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+        CFrame: CFrame(0, -500, 0),
+        Parent: workspace,
+    )
+}
+
+pub struct Scope {
+    -- Its body, the ring one looks into, the glass, and its foot on the rail, each with its place in the body.
+    parts: [(Part, CFrame)] = []
+    fold: Spring = Spring()
+
+    -- `there` is the gun as drawn. True when the eye is behind the scope: then the gun itself is out of the picture.
+    fn draw(self, there: CFrame, gun: Gun, hold: Hold, scoped: bool, dt: number) -> bool {
+        self.fold = settled(self.fold, 20, 0.75, Vector3(if scoped { 1 } else { 0 }, 0, 0), dt)
+
+        if not scoped and self.fold.at.X < 0.01 and self.parts.len() == 0 {
+            return false
+        }
+
+        if self.parts.len() == 0 {
+            self.make()
+        }
+
+        let through = at_scope(hold, scoped)
+        let camera = workspace.CurrentCamera!
+        let out = CFrame(HINGE) * CFrame.Angles(0, 0, math.rad(-100) * (1 - self.fold.at.X)) * CFrame(-HINGE)
+        let lies = there * CFrame(gun.lens + Vector3(0, 0, BEHIND)) * out
+
+        for (part, at) in self.parts {
+            part.CFrame = if through >= 1 { CFrame(0, -500, 0) } else { lies * at }
+        }
+
+        black = through
+
+        if through > 0 {
+            let (dot, _) = camera.WorldToViewportPoint(camera.CFrame.Position + there.LookVector * 1000)
+            let off = (there * CFrame(gun.lens)).PointToObjectSpace(camera.CFrame.Position)
+            let high = camera.ViewportSize.Y
+            points = Vector2(dot.X, dot.Y)
+            middle = points + Vector2(-off.X, off.Y) * high
+        }
+
+        through >= 1
+    }
+
+    fn put_away(self) {
+        black = 0
+
+        for (part, _) in self.parts {
+            part.CFrame = CFrame(0, -500, 0)
+        }
+    }
+
+    fn make(self) {
+        let along = CFrame.Angles(0, math.rad(90), 0)
+        let dark = Color3.fromRGB(24, 24, 27)
+        self.parts.push((piece(.Cylinder, Vector3(LONG, THICK, THICK), dark), along))
+        self.parts.push((piece(.Cylinder, Vector3(0.05, THICK + 0.018, THICK + 0.018), dark), CFrame(0, 0, LONG / 2 - 0.02) * along))
+        self.parts.push((piece(.Cylinder, Vector3(0.004, THICK - 0.02, THICK - 0.02), Color3.fromRGB(38, 46, 62)), CFrame(0, 0, LONG / 2 + 0.006) * along))
+        self.parts.push((piece(.Block, Vector3(0.07, 0.07, 0.12), dark), CFrame(0, -0.08, 0)))
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+    seen().Parent = gui
+}

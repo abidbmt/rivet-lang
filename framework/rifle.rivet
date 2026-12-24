@@ -133,8 +133,9 @@ pub struct Sight {
     view: number = 70
     on_sight: number = 62
 
-    -- How many times nearer everything seems while one looks closely, on the sight or off it.
+    -- How many times nearer everything seems while one looks closely, on the sight or off it, and through a scope.
     closer: number = 1.8
+    scope: number = 4
 }
 
 -- All that a game sets of a soldier's body and rifle.
@@ -250,6 +251,9 @@ pub struct RifleHands {
     -- The reload key still held when the magazine comes out: the player wants to see it.
     look: bool = false
     switch: Press = Press()
+
+    -- Folds the scope in behind the sight, and out again.
+    scope: Press = Press()
 }
 
 -- What the rifle did in a step, for the game to tell and to let fly.
@@ -271,6 +275,9 @@ pub struct Rifle {
 
     -- One round for each pull of the trigger, or as long as it is held.
     single: bool = true
+
+    -- The scope is folded in behind the sight.
+    scope: bool = false
 
     -- Rounds fired in this life, and the seconds until the bolt is back.
     shots: int = 0
@@ -407,6 +414,12 @@ pub fn handle[G: Walls](
             if hands.switch.take() {
                 rifle.single = not rifle.single
                 rifle.jar(Vector3(1.5, 2, -4))
+                did = .Switched
+            }
+
+            if hands.scope.take() {
+                rifle.scope = not rifle.scope
+                rifle.jar(Vector3(1, -2, 3))
                 did = .Switched
             }
 
@@ -770,17 +783,23 @@ pub fn shoulders_at(eye: CFrame, hold: Hold, gun: Gun) -> CFrame {
     eye * hip.Lerp(CFrame(-gun.lens - Vector3(0, 0, gun.behind_lens)), math.clamp(hold.carry.at.X, 0, 1))
 }
 
+-- From 0 to 1: how far the eye is behind the scope, if one is folded in. It is there as the gun comes to rest.
+pub fn at_scope(hold: Hold, scoped: bool) -> number {
+    if scoped { math.clamp((hold.carry.at.X - 0.9) / 0.08, 0, 1) } else { 0 }
+}
+
 -- What a player sees who looks closely while a key is held: the view narrows in a fifth of a second and widens again.
 -- Nobody else is told of it, and no bullet goes elsewhere by it.
 pub struct Focus {
     way: Spring = Spring()
 
-    -- The camera's `FieldOfView` in this frame. A lowered gun, in a run or a climb, leaves no eye for it.
-    fn view(self, sight: Sight, arms: Arms, hold: Hold, closely: bool, dt: number) -> number {
+    -- The camera's `FieldOfView` in this frame, with `scoped` for a rifle whose scope is folded in. A lowered gun, in a
+    -- run or a climb, leaves no eye for it.
+    fn view(self, sight: Sight, arms: Arms, hold: Hold, closely: bool, dt: number, scoped: bool = false) -> number {
         let to = if closely and not arms.low { 1 } else { 0 }
         self.way = settled(self.way, 16, 1, Vector3(to, 0, 0), dt)
         let view = math.lerp(sight.view, sight.on_sight, math.clamp(hold.carry.at.X, 0, 1))
-        let nearer = math.lerp(1, sight.closer, self.way.at.X)
+        let nearer = math.lerp(math.lerp(1, sight.closer, self.way.at.X), sight.scope, at_scope(hold, scoped))
         math.deg(2 * math.atan(math.tan(math.rad(view / 2)) / nearer))
     }
 }

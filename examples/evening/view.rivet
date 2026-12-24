@@ -92,8 +92,8 @@ pub client fn draw(dt: number) {
 
     let camera = workspace.CurrentCamera ?? return
     camera.CameraType = .Scriptable
-    let closely = not reading() and (Keys.closely.GetState() or shown.arms.aims and Keys.run.GetState())
-    camera.FieldOfView = focus.view(how.sight, shown.arms, held, closely, dt)
+    let closely = not reading() and (if shown.arms.aims { Keys.run.GetState() } else { Keys.closely.GetState() })
+    camera.FieldOfView = focus.view(how.sight, shown.arms, held, closely, dt, man.own().rifle.scope)
     camera.CFrame = eye
     shoulders = body.feet(how.walking) + at - body.at
     shoulders_yaw = gaze.yaw
@@ -125,6 +125,12 @@ client {
 
     on Keys.crouch.Pressed {
         crouched = not crouched
+    }
+
+    on Keys.closely.Pressed {
+        if shown.arms.aims {
+            screen.hands.gun.scope.press()
+        }
     }
 
     on Keys.climb.Pressed {

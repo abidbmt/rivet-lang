@@ -11,7 +11,7 @@ pub client input struct Keys {
     @keys(.LeftShift, .ButtonL3, touch: "Run")
     run: bool
 
-    -- Looks closely without the sight too, for as long as it is held.
+    -- Looks closely without the sight, for as long as it is held. On the sight it folds the scope in, or out.
     @keys(.Z, .ButtonR3, touch: nil)
     closely: bool
 
