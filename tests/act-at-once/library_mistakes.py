@@ -111,7 +111,7 @@ MISTAKES = [
     ('gone, and there again','if not thing.gone and self.at.by_id[thing.id] == nil {','if self.at.by_id[thing.id] == nil {'),
     ('there as it was before it was hers','if not thing.gone and self.at.by_id[thing.id] == nil {','if not thing.gone {'),
     ('a step held before what is never lost','if self.tallied == self.moving_all and self.tally_count == self.count {','if self.tallied == self.moving_all {'),
-    ('nobody says what they hold','            viewer.holds = math.max(viewer.holds, holds)\n',''),
+    ('nobody says what they hold','if behind < 255 and heard.tick - behind <= now {','if false {'),
     ('who only watches says nothing','                    self.say_hands([])\n','                    let _ = self.watched\n'),
     ('what was told is taken as it is rounded','self.rules.own_sends.filled(told, mine)','told'),
     ('what messages still go on from is thrown away','self.ticks[2] <= since','self.ticks[2] <= since + HOLDS'),
@@ -147,13 +147,14 @@ def failed(game, network, library):
     if not re.search(r'\d+ tests?:', said):
         sys.exit(f'{game} does not build:\n{said[-900:]}')
     if game == 'stops':
-        # Each of its tests must fail, and the last three say that the rest went on.
+        # Each of its tests must fail, and the last four say that the rest went on.
         return [line for line in STOPS if line not in said]
     return [line[6:].strip()[:60] for line in said.splitlines() if line.startswith('FAIL')]
 
 
 STOPS = ['another `near.x`', "which isn't theirs", 'the three did 59, 60 and 60 steps', 'her screen has 1 of 1 things, and x is 5 of 5',
-         'the others were 2 steps behind at most, and 0 are wrong once it is over']
+         'the others were 2 steps behind at most, and 0 are wrong once it is over',
+         'what the server alone knew was wrong for 1 step']
 
 
 def one(number):

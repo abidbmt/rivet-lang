@@ -1370,3 +1370,25 @@ test("a count goes on once after her clock jumped back, also when one of a step'
     print("wrong: {wrong.join("; ")}")
     expect(wrong.len() == 0)
 }
+
+test("a press while the line gets a second slower sounds once") {
+    let ana = await join("Ana")
+    let wrong: [string] = []
+
+    for press in 60..95 {
+        let r = rig(ana)
+        let _ = r.server.add(ana)
+        r.run(120)
+        r.wire.ping = 1.4
+        r.run(press)
+        r.screen.hands.go.press()
+        r.run(300)
+
+        if r.heard.len() != 1 {
+            wrong.push("{press} steps later: {r.heard.len()} times")
+        }
+    }
+
+    print("wrong: {wrong.join("; ")}")
+    expect(wrong.len() == 0)
+}
