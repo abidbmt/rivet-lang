@@ -2,6 +2,7 @@ use arena.{arena, screen}
 use evening.{evening, gather, pass}
 use field.{build}
 use first.{read_first}
+use goal_seen.{find_goal}
 use map.{draw_map}
 use measure.{drawn}
 use near_me.{look_near}
@@ -25,6 +26,7 @@ client {
         draw_truck(dt)
         draw_others()
         find_leader()
+        find_goal()
         draw(dt)
         draw_gun()
         draw_shots(dt)

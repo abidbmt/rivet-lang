@@ -9,7 +9,7 @@ client input struct Camera {
     pan: Vector2
 }
 
-pub client let eye = Above(from: Vector3.zero, to: Vector3(ACROSS, 0, ACROSS) * CELL)
+pub client let eye = Above(from: Vector3.zero, to: Vector3(ACROSS, 0, ACROSS) * CELL, height: 260, lowest: 60, highest: 560)
 client let views = Views(rules: [("above", |dt| eye.view(Camera.pan.GetState(), dt))])
 
 client {

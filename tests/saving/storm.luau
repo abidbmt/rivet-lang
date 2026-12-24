@@ -366,7 +366,10 @@ local function messaging(w, server)
 	return m
 end
 
+-- With a `refusal` a server has no data stores: Roblox gives that error as soon as a place that isn't published asks
+-- for one, and else with each request.
 local function new_server(w, studio: boolean?, refusal: string?, build: any, version: number?)
+	local unpublished = refusal ~= nil and string.find(refusal, "publish", 1, true) ~= nil
 	local server: any = { dead = false, closing = false, players = {}, said = {}, name = "" }
 	table.insert(w.servers, server)
 	server.name = `S{#w.servers}`
@@ -397,7 +400,9 @@ local function new_server(w, studio: boolean?, refusal: string?, build: any, ver
 		DataStoreService = {
 			GetDataStore = function(_, name: string, scope: string?)
 				local full = `{scope or "global"}/{name}`
-				if refusal then
+				if unpublished then
+					error(refusal, 0)
+				elseif refusal then
 					local bad = function()
 						task.wait()
 						error(refusal, 0)
@@ -423,7 +428,7 @@ local function new_server(w, studio: boolean?, refusal: string?, build: any, ver
 		},
 	}
 	local game = {
-		PlaceId = 1,
+		PlaceId = if unpublished then 0 else 1,
 		PlaceVersion = version or 1,
 		ServerRestartScheduled = event(w, server),
 		GetService = function(_, name: string)
@@ -1484,6 +1489,26 @@ elseif MODE == "edges" then
 		w.run(3)
 		check(`{refusal}: who joins again has what they had`, s.kind.saves[s.players[1]].count == 5)
 		check(`{refusal}: it is said once`, #s.said == 1)
+		w.shut(s)
+		w.run(1)
+		check(`{refusal}: Stop is quick`, s.dead)
+	end
+
+	-- The store is away as a server closes, and comes back after ten seconds: the server waits for it.
+	do
+		local w = storm_world(1, 1)
+		local s = new_server(w)
+		w.connect(1, s)
+		w.run(3)
+		s.kind.saves[s.players[1]].count = 9
+		s.line.away = true
+		w.shut(s)
+		w.run(10)
+		check("a server that closes waits for its store", not s.dead)
+		s.line.away = false
+		w.run(8)
+		local kept = w.stores["global/Purse"].player_1
+		check("and what it had is saved", kept.value.count == 9 and kept.meta.rivet_lock == nil and s.dead)
 	end
 
 	-- A live server the store refuses for good gives nobody a new player's save.

@@ -93,10 +93,10 @@ In grey boxes. By the night of 24 December the owner had played all seven, and n
 
 | What | The owner | What it becomes |
 |---|---|---|
-| The farm | "So far the most impressive one" | Rifles held as soldiers hold them, hands that aren't stiff, better sound, a replay that is exact |
+| The farm | "So far the most impressive one", hands still "stiff/static/linear" | Rifles held as soldiers hold them, a body that runs, leans and vaults as people do, better sound, a replay that is exact |
 | The F-16 | "Pretty good", "going into the right direction" | Its real flight, a stick that answers the hand, its shape and its sound |
 | The road | "Pretty decent" | A steadied gun and a zoom (done), hits and an engine with their causes, vehicles, valley and sound |
-| The race | "The right direction", "not quite fun" | Sliding is how one takes a corner, and nothing unseen holds the car |
+| The race | "The right direction", "not quite fun", then "guided through the track" | A car simulated down to its four tyres. It doesn't know where the road goes, and sliding is how one takes a corner |
 | The crypt | Shoved about by enemies who then stood behind them, no sound cues | Movement first, then fighters, place and sound |
 | The depot | "Not fun at all": a swarm on too small a map, and guns that beat whoever attacks | Squads instead of single men, several times the room, guns as a choice, several places worth holding |
 | The first evening | "Not fun at all": where to go, what to do, and bots like props | Twenty good minutes with one squad and one goal. Its soldiers get a mind of their own task |
