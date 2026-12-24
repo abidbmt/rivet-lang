@@ -40,7 +40,7 @@ const MOST: f64 = (1u64 << 24) as f64;
 
 /// Names that stay where they are: the table, and the line a story's or a
 /// test's number is put in place of (`crate::standin::stories`).
-const STAY: &[&str] = &[TABLE, "rivet_pick"];
+const STAY: &[&str] = &[TABLE, "rivet_pick", "rivet_n"];
 
 /// Marks the names of `read` that go into tables so that the module's own
 /// code keeps within `room`, and every function too in the outer locals it
