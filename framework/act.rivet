@@ -192,6 +192,9 @@ pub struct RivetRow {
     held: [int] = []
     moves: RivetMoves? = nil
     hands: RivetHands? = nil
+
+    -- What changes next goes in messages that may be lost, so silence about it isn't agreement.
+    goes_on: bool = false
 }
 
 -- What goes with each message from the server: its step, how many messages of `show` it sent this
@@ -421,7 +424,8 @@ pub struct Step[N, O, K, H, E] {
         }
 
         let next = of.track.places[(from + 1) % BACK] ?? at
-        let whole = under != (of.track.under[(from + 1) % BACK] ?? 0) or (next.Position - at.Position).Magnitude > PUT
+        let before = of.track.places[(from - 1) % BACK]
+        let whole = under != (of.track.under[(from + 1) % BACK] ?? 0) or puts(before, at, next)
         self.carried(under, if whole { at } else { at.Lerp(next, shown - from) }, deep)
     }
 
@@ -435,6 +439,13 @@ pub struct Step[N, O, K, H, E] {
         let carrier = self.place_in(self.by_id[under] ?? return nil, deep + 1) ?? return nil
         carrier * (place ?? return nil)
     }
+}
+
+-- Whether a step put a thing elsewhere: a long one, unlike the step before it. A jet's are all long.
+fn puts(before: CFrame?, from: CFrame, to: CFrame) -> bool {
+    let step = to.Position - from.Position
+    let last = from.Position - (before ?? from).Position
+    step.Magnitude > PUT and (step - last).Magnitude > PUT
 }
 
 fn near_at[N, O](track: RivetTrack[N, O], tick: int) -> N? {
@@ -1318,7 +1329,8 @@ pub struct Host[N, O, K, H, E] {
                 }
             }
 
-            if self.newest != nil and track.streak >= 4 and not track.steady {
+            -- From a step that is told of, and the row before it said so.
+            if self.newest != nil and track.streak >= 4 and not track.steady and tick % 2 == 0 {
                 track.steady = true
             }
 
@@ -1344,10 +1356,10 @@ pub struct Host[N, O, K, H, E] {
             }
 
             -- One row for everybody but its own player.
-            let row = RivetRow(id: thing.id, near: track.steady or settled or near)
+            track.goes_on = not track.steady and self.newest != nil and track.streak >= 3
+            let row = RivetRow(id: thing.id, near: track.steady or settled or near, goes_on: track.goes_on)
 
             if moves and row.near and (not track.steady or tick % 2 == 0) {
-                track.goes_on = not track.steady and self.newest != nil and track.streak >= 3
                 self.say_moves(row, thing, track.steady or track.goes_on)
             }
 
@@ -1590,7 +1602,13 @@ pub struct Host[N, O, K, H, E] {
 }
 
 fn row_of[N, O, K, H](thing: Thing[N, O, K, H], theirs: bool, near: bool, own: bool) -> RivetRow {
-    RivetRow(id: thing.id, near: near, own: own, held: if theirs { thing.track.held } else { [] })
+    RivetRow(
+        id: thing.id,
+        near: near,
+        own: own,
+        held: if theirs { thing.track.held } else { [] },
+        goes_on: thing.track.goes_on,
+    )
 }
 
 -- Whether it is within `reach` of one of these places, which it is where there are none.
@@ -1967,7 +1985,7 @@ pub struct Screen[N, O, K, H, E] {
             }
 
             track.tick = packet.tick
-            track.newest = not makes
+            track.newest = not makes or row.goes_on
 
             if row.near {
                 track.near = near[nears]
@@ -2358,7 +2376,7 @@ pub struct Screen[N, O, K, H, E] {
         var next = run.places[2] ?? here
 
         -- The step to come gets in, gets out, or puts it elsewhere: there is no way between.
-        if self.rules.carrier(run.ghost) != self.rules.carrier(thing) or (next.Position - here.Position).Magnitude > PUT {
+        if self.rules.carrier(run.ghost) != self.rules.carrier(thing) or puts(thing.track.places[tick % BACK], here, next) {
             next = here
         }
 
@@ -2704,8 +2722,11 @@ pub struct Screen[N, O, K, H, E] {
             }
 
             -- Its own step put it elsewhere.
-            let step = (stood ?? CFrame()).Position - (self.rules.place_of(thing) ?? stood ?? CFrame()).Position
-            run.put = run.put or not again and step.Magnitude > PUT and carrier == self.rules.carrier(thing)
+            if not again and carrier == self.rules.carrier(thing) {
+                let from = stood ?? return
+                let to = self.rules.place_of(thing) ?? return
+                run.put = run.put or puts(thing.track.places[(tick - 1) % BACK], from, to)
+            }
         }
     }
 

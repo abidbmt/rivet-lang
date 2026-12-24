@@ -332,3 +332,69 @@ test("what a thing does while it moves is judged as her screen showed it") {
 
     expect(same > 200)
 }
+
+test("a jet that flies 18 studs a step is judged and drawn between its steps") {
+    let ana = await join("Ana")
+    let hers: [int: Vector3] = [:]
+    let its: [int: Vector3] = [:]
+
+    let r = rig(ana, |walker, at| {
+        walker.near.at *= CFrame.Angles(0, 0.01, 0) * CFrame(0, 0, -18)
+
+        if walker.player != nil {
+            let to = if at.server { its } else { hers }
+            to[at.tick] = (at.place(at.thing(2) ?? return) ?? return).Position
+        }
+    }, wire: calm(), fps: 144)
+
+    let mine = r.server.add(ana)
+    let _ = r.server.add()
+    r.run(5)
+    var last = r.drawn(mine.id)!.Position
+
+    for _ in 1..144 {
+        r.frame()
+        let now = r.drawn(mine.id)!.Position
+        expect(math.abs((now - last).Magnitude - 7.5) < 0.1)
+        last = now
+    }
+
+    var same = 0
+
+    for (tick, place) in its {
+        if tick > 240 {
+            expect((place - (hers[tick] ?? continue)).Magnitude < 0.3)
+            same += 1
+        }
+    }
+
+    expect(same > 80)
+}
+
+test("a press as somebody sets out is heard once") {
+    let ana = await join("Ana")
+
+    for after in 1..24 {
+        let r = rig(ana, |walker, at| {
+            walker.near.speed += walker.hands.throttle
+
+            if walker.near.wheel == 0 and walker.hands.x > 0 {
+                walker.near.wheel = 1
+                at.tell(.Bang(walker.id))
+            }
+        }, wire: Wire(random: Random.new(after), jitter: 0.012, loss: 0), fps: 60)
+
+        let _ = r.server.add(ana)
+        r.run(3)
+        let backs = r.screen.backs
+        r.screen.hands.throttle = 1
+
+        for _ in 1..after // 2 {
+            r.frame()
+        }
+
+        r.screen.hands.x = 1
+        r.run(1)
+        expect(r.heard.len() == 1 and r.screen.backs == backs)
+    }
+}

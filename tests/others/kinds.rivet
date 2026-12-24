@@ -241,7 +241,7 @@ test("a rider comes and goes with the car, however far off its own numbers are")
     }
 
     expect(both > 60 * 3)
-    expect(r.drawn(rider.id) == nil and r.drawn(car.id) == nil)
+    expect(r.shown(rider.id) == nil and r.shown(car.id) == nil)
 }
 
 test("the server judges a car and who sits in it by where her screen drew them") {
