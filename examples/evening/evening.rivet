@@ -178,7 +178,7 @@ pub fn who_is(player: Player) -> Trooper? {
 ------------------------------------------------------------------------
 
 -- What the player's screen does with these, set by the files that draw it.
-pub client var begin_as: fn(string, string, Role, string, Start) = |_, _, _, _, _| {}
+pub client var begin_as: fn(string, string, Role, string, int, Start) = |_, _, _, _, _, _| {}
 pub client var end_as: fn(string, string, int, string, string) = |_, _, _, _, _| {}
 pub client var tell_why: fn(string) = |_| {}
 
@@ -190,8 +190,8 @@ pub enum Start {
     Gone
 }
 
-client remote fn you_are(name: string, squad: string, role: Role, leader: string, start: Start) {
-    begin_as(name, squad, role, leader, start)
+client remote fn you_are(name: string, squad: string, role: Role, leader: string, by: int, start: Start) {
+    begin_as(name, squad, role, leader, by, start)
 }
 
 fn say_who(player: Player, man: Trooper) {
@@ -207,7 +207,7 @@ fn say_who(player: Player, man: Trooper) {
         .Waits
     }
 
-    you_are(player, man.name, squad_name(man.squad), man.role, leader?.name ?? "", start)
+    you_are(player, man.name, squad_name(man.squad), man.role, leader?.name ?? "", leader?.id ?? 0, start)
 }
 
 client remote fn you_died(name: string, squad: string, minute: int, at: Vector3, of: string) {
