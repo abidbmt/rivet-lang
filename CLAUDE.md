@@ -9,7 +9,7 @@ Rivet is a language made for Roblox games that compiles to Luau. It is private, 
 3. **Two ways only when truly unsure,** and both fit in an afternoon. The same thread tries both on the same code and writes one line on the result.
 4. **[language.md](language.md) holds every form of Rivet as short code.** Any change to how Rivet code looks changes it in the same pull request, keeps the old form as an error whose fix writes the new one (`Diagnostic::old_form`), and rewrites the games and tests with `rivet fix`. Nothing changes Rivet's look without showing up there.
 5. **Every game is checked on real Roblox** through Open Cloud, besides the tests off Roblox. Speed is measured once per game (the 50,000-enemy step against careful hand-written Luau, and for a large game played by many, a full server's step and the bytes each player gets), not per choice.
-6. **Work never waits for the owner.** Threads run side by side whenever their files don't overlap. Each ends with a pull request that the thread merges itself, at once, with `python3 tools/land.py <number>`: main merged in, the files the compiler writes written again, merged. The full checks run on main right after; when they fail, the thread fixes forward at once.
+6. **Work never waits for the owner.** Threads run side by side whenever their files don't overlap. Each ends with a pull request that the thread merges itself with `python3 tools/land.py <number>`, once its checks pass. The checks run on main right after; when they fail, the thread fixes forward at once.
 7. **Every thread whose work lands updates the state file**, `/mnt/project-files/rivet/state.md`: Rivet's forms, recent decisions with dates, and what is running. Read it again just before writing, since other threads write it too. When plan.md changes, copy it to `/mnt/project-files/rivet/plan.md`.
 8. **The owner hears** when a game is done, and at most one short note a day otherwise: what they can play, code changes they would notice (before and after), anything to overrule, and any step running longer than expected. Questions only when Claude cannot go on without them, in chat, with code.
 9. **When the owner pushes back, change it.** If the choice really was better, show why once, with both versions of the same code, then do what they say.
@@ -40,7 +40,7 @@ A new rule has to earn its place here.
 | `editors/vscode/` | The VS Code extension: it starts `rivet lsp`, the language server in `compiler/src/editor/`. `xvfb-run -a npm test` there runs VS Code itself on a copy of `compiler/tests/editor/game`. `editors/nvim/` is the same server in Neovim, which `rivet setup` installs; `editors/nvim/test/run.sh` runs Neovim headless on the same game. |
 | [site/](site/README.md) | The owner's pages: the playground (Rivet to Luau in the browser) and each game's page, Rivet beside Luau and its slips, from `site/games/<game>.md`; and language.md mirrored into a doc they comment on. A new game adds its `site/games/` page; a change to language.md is mirrored. |
 | `bench/` | The speed checks: `bench/wave-step` is the 50,000-enemy step against the hand-written bar; [bench/targets](bench/targets/README.md) is the target for each kind of work (plan step 11), with every library in the collection that does it; `bench/mote-step` is 50,000 entities coming and going; [bench/wire](bench/wire/README.md) weighs game 7's round and board as remotes send them. |
-| `tools/` | `check.sh` (every check a pull request needs, here, on the branch merged with main), `luau-diff.py` (what a change does to a program's Luau, against main), `release-build.sh` (the zips for Windows, macOS and Linux, built on Linux), `catch-up.py` (main merged into the branch, the files the compiler writes written again), `land.py` (a pull request merged now by its thread, main merged in and the compiler's files written again; or, with `--later`, a queue `.github/workflows/land.yml` lands in batches), `build-luau.sh` (Luau for the tests), `roblox-run.py` (a run on real Roblox, for some seconds, or of a Luau file), `roblox-template.py` (the test place as the owner saved it, the template of every place they get), `roblox-archive-run.py` (a game built into an archive, run by Roblox from a saved version of the test place, which it then saves back), `roblox-api.py` (Roblox's API for the compiler, [compiler/roblox/](compiler/roblox/README.md)), `roblox-watch.py` (the daily watch's run on today's server: `api.txt` moved to its build, every game's checks there), `platform-age.py` (the log's age, at session start), `cldr.py` (`framework/language.rivet` and `compiler/src/text/cldr.rs`, each language's plurals, numbers, lists and ordinals, from CLDR). |
+| `tools/` | `check.sh` (every check a pull request needs, here, as GitHub runs them), `land.py` (a pull request merged once its checks pass), `luau-diff.py` (what a change does to a program's Luau, against main), `rename-anvil.py` (Rivet renamed to Anvil, and a branch brought across the rename), `release-build.sh` (the zips for Windows, macOS and Linux, built on Linux), `build-luau.sh` (Luau for the tests), `roblox-run.py` (a run on real Roblox, for some seconds, or of a Luau file), `roblox-template.py` (the test place as the owner saved it, the template of every place they get), `roblox-archive-run.py` (a game built into an archive, run by Roblox from a saved version of the test place, which it then saves back), `roblox-api.py` (Roblox's API for the compiler, [compiler/roblox/](compiler/roblox/README.md)), `roblox-watch.py` (the daily watch's run on today's server: `api.txt` moved to its build, every game's checks there), `platform-age.py` (the log's age, at session start), `cldr.py` (`framework/language.rivet` and `compiler/src/text/cldr.rs`, each language's plurals, numbers, lists and ordinals, from CLDR). |
 | [platform/](platform/README.md) | What Luau, Roblox and the community's tools are today, the daily watch's log, and its steps ([watch.md](platform/watch.md)). |
 | [carried/](carried/README.md) | What came from the old repository: evidence and tools, not decisions. |
 
@@ -50,7 +50,8 @@ A new rule has to earn its place here.
 eval "$(sh tools/build-luau.sh)"     # Luau for the tests, once a session
 cd compiler
 cargo fmt && cargo clippy --all-targets -- -D warnings
-cargo test                            # every case, at -O0 and at -O1, and every program's tests
+cargo test                            # every case, at -O0 and at -O1, and every program's tests; RIVET_LONG=1 adds the three longest
+cargo test --test syntax -- --ignored # the grammar test, minutes long: after a change to the grammar or the parser
 cargo run -- test ../examples/beacons # a program's tests, off Roblox; --coverage lists the lines none ran
 cargo run -- bench ../examples/hedge  # time its benches, interpreted and native; `rivet test` runs each once
 python3 ../tools/luau-diff.py beacons # what this checkout does to a game's or a case's Luau, against main; no name lists every one that changes
@@ -79,14 +80,14 @@ cargo run -- place ../examples/hello --template ~/.cache/rivet/template   # the 
 python3 ../tools/roblox-run.py ../examples/hello   # run it on real Roblox
 cargo run -- publish ../tests/roblox/oops 126266032320624   # save a version of the check place; --live publishes it
 cargo run -- errors ../tests/roblox/oops   # its live errors, in Rivet lines
-sh ../tools/check.sh                  # every check a pull request needs, on the branch merged with main
-python3 ../tools/land.py 217          # merge pull request 217 now: main merged in, the compiler's files written again; then main's checks
+sh ../tools/check.sh                  # every check a pull request needs, here
+python3 ../tools/land.py 217          # merge pull request 217 once its checks pass; then main's checks
 cargo run -- data ../examples/garden 126266032320624 Garden 9101   # a player's save; `coins = 12` after it changes it
 cargo run -- assets ../tests/roblox/assets 126266032320624   # upload what its asset structs name with @file; ids in assets.lock
 ```
 
 - **The hard limits are tests where they can be.** Every case runs at every optimization level and must print the same (hard limit 1).
-- **Expected files** change only on purpose: `RIVET_ACCEPT=1 cargo test`, then read the diff. After a merge they are written again, not merged: `tools/catch-up.py` does it, and the lander as it lands.
+- **Expected files** change only on purpose: `RIVET_ACCEPT=1 cargo test`, then read the diff. After a merge that conflicts in them they are written again, not merged.
 - **Real Roblox** needs the Open Cloud key, which the cloud environment adds to every request to apis.roblox.com (a network secret; `$ROBLOX_API_KEY` works too), and the test place in `tools/roblox-test-place.json`. A run puts Rivet's scripts into the test place as it is, for that run only: nothing is uploaded or saved, and the owner's settings there stay.
 - **`rivet publish` and `rivet errors`** are checked on "Rivet publish check" (place 126266032320624, in the test game), never on the owner's test place. They send requests through the system's `curl`.
 - **A place for the owner** is built into the template, so their settings stay. Download it fresh before each game.
@@ -99,18 +100,16 @@ cargo run -- assets ../tests/roblox/assets 126266032320624   # upload what its a
 
 ## Pull requests
 
-A game's Luau and `site/pages.json` are not kept in git (since 2026-12-24): never add them.
+Work on your thread's branch, with the tests your change touches passing. Push, open a pull request, subscribe to it, and merge it yourself: `python3 tools/land.py <number>` waits for its checks, under three minutes, and merges. A pull request that changes how Rivet looks says so first, with the code before and after. After it lands, update the state file.
 
-Work on your thread's branch, with the tests your change touches passing. Push, open a pull request, subscribe to it, and merge it yourself at once: `python3 tools/land.py <number>`, from the branch. It stops if the pull request's own checks have already failed, merges main in with main's `tools/catch-up.py` (a conflict in a file the compiler writes is settled and every such file written again, which builds every program and runs it at every level), pushes and merges. Nothing waits in line. A pull request that changes how Rivet looks says so first, with the code before and after. After it lands, update the state file.
+**Main is checked after each merge.** `land.py` waits for main's own checks on your merge. When they fail, fix forward at once with a pull request merged the same way: main is red for every thread until then.
 
-**Main is checked after each merge.** `land.py` waits for main's own checks on your merge (tests, release). When they fail, fix forward at once with a pull request merged the same way: main is red for every thread until then. That is the trade both labs make: Anthropic tests after merging at 30,000 merges a day, and OpenAI keeps merge gates few because "corrections are cheap, and waiting is expensive".
+**A conflict with main is yours to settle:** `git fetch origin main && git merge origin/main`. Never merge an expected file by hand (`.out`, `.err`, `.warn`, `.tests`, a case's `.luau`): take either side, run `RIVET_ACCEPT=1 cargo test`, and read the diff. A branch behind main without a conflict needs nothing: its checks run merged with main.
 
-**Never merge by hand,** with GitHub's button or `gh api .../merge`: `land.py` writes the compiler's files again first, so main never holds an `.out` that its code doesn't write. `python3 tools/land.py <number> --later` puts a pull request in the queue `.github/workflows/land.yml` lands in batches, for a thread that can't wait for the merge.
+**The Luau Rivet writes is not kept in git:** never add a game's `main.luau` or `site/pages.json`.
 
-**GitHub Actions is free only while the repository is public.** The checks (`tests`, and `release` on Windows, macOS and Linux) run on every pull request and merge, and the lander runs there too. If the repository is ever private again, make every workflow run by hand only (`on: workflow_dispatch`) in the same hour: as a private repository it used 90% of a month's minutes in a day, macOS counting ten times. Then `tools/check.sh` is the check before `land.py`, and `tools/release-build.sh` builds the zips for all three systems in a container.
+**What runs when:** `tests` on every pull request and merge, with the longest tests on main alone; `grammar` when the grammar or the parser changes, and once a day; `release`, on Windows, macOS and Linux, once a day when main changed.
 
-Main moves every few minutes. Don't chase it:
+**GitHub Actions is free only while the repository is public.** If it is ever private again, make every workflow run by hand only (`on: workflow_dispatch`) in the same hour: as a private repository it used 90% of a month's minutes in a day, macOS counting ten times. Then `tools/check.sh` is the check, and `tools/release-build.sh` builds the zips for all three systems in a container.
 
-- **A conflict in a file the compiler writes is `land.py`'s.** Never catch up by hand for one: GitHub showing a conflict in an `.out` or `.luau` changes nothing, and the checks test a conflicting branch alone.
-- **A conflict in a file a person writes stops `land.py`.** It lists the files: fix each, `git add` it, run `python3 tools/catch-up.py` to finish the merge, push, and `python3 tools/land.py <number>` again.
-- **Write so others don't conflict with you:** a decision is a new file in decisions/; a list in a README or table gains its line in order, not always at the end; never rewrite a line you don't need to change.
+**Write so others don't conflict with you:** a decision is a new file in decisions/; a list in a README or table gains its line in order, not always at the end; never rewrite a line you don't need to change.
