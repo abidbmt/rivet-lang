@@ -361,7 +361,7 @@ test("an enemy stands its ground, and a friend goes out of a player's way") {
 
     release(ana, .W)
     release(ana, .LeftShift)
-    expect(least > 0.9)
+    expect(least > 1.2)
     clear()
 }
 
