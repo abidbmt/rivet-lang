@@ -6,6 +6,10 @@ where a shell went in
 a gunner's sight
   ScreenGui  "Told"
     UIScale
+    Frame  at {0.5, 0}, {0.5, 0}  size {0.94, 0}, {0.94, 0}
+      UIAspectRatioConstraint
+      UICorner
+      UIStroke
     Frame  size {1, 0}, {1, 0}
     Frame  at {0.5, 0}, {1, -16}  size {1, -300}, {0, 0}
       UIListLayout
