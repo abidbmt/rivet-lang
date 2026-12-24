@@ -15,25 +15,13 @@ client var whom = 0
 
 -- Whoever lies or limps in reach, those who lie first.
 client fn someone(me: Soldier) -> Soldier? {
-    var best: Soldier? = nil
-    var least = numbers.caring.reach * METRE
-
-    for man in screen.things() {
-        if man.id == me.id or man.near.side != me.near.side {
-            continue
-        }
-
+    screen.things().least(|man| {
+        let ours = man.id != me.id and man.near.side == me.near.side
         let lies = man.near.doing is .Down
-
         let far = (man.near.body.at - me.near.body.at).Magnitude + if lies { 0 } else { METRE }
 
-        if (lies or man.near.hurt) and far < least {
-            least = far
-            best = man
-        }
-    }
-
-    best
+        if ours and (lies or man.near.hurt) and far < numbers.caring.reach * METRE { far } else { nil }
+    })
 }
 
 -- Whether the truck stands with this place of it, in metres, in reach.

@@ -1,5 +1,10 @@
 # Remotes
 
+<!-- guide 20
+job: the client asks, the server checks and answers
+luau: RemoteEvents named by strings, every value checked by hand
+-->
+
 A client asks the server to do something; the server checks the ask and does it. The server tells a client something happened. That is what remotes are for.
 
 In Luau, each is a RemoteEvent named by a string, and every server handler checks each value by hand, since a client can send anything. In Rivet, a remote is a function marked `server remote` or `client remote`. Rivet makes the RemoteEvent, checks every value, and packs the values into as few bytes as it can.

@@ -31,17 +31,11 @@ client var verb = Verb.Go
 client var minutes = 15
 
 client fn putting(which: Sign) -> bool {
-    match tool {
-        Put(sign) => sign == which
-        _ => false
-    }
+    tool == .Put(which)
 }
 
 client fn saying(which: Word) -> bool {
-    match tool {
-        Say(word) => word == which
-        _ => false
-    }
+    tool == .Say(which)
 }
 
 -- The way being drawn, in studs.

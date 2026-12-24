@@ -68,10 +68,7 @@ test("the mission waits for its player, then counts down from three") {
     expect(stage is .Ready)
     await task.wait(5.5)
 
-    expect(match stage {
-        Counting(left) => left == 3
-        _ => false
-    })
+    expect(stage == .Counting(3))
 }
 
 test("a shot hurts a hunting zombie in range, and costs a bullet") {

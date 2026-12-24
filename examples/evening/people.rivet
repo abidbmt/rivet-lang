@@ -427,14 +427,7 @@ pub struct Evening {
             return (.Doctor, 0)
         }
 
-        var best = 1
-
-        for squad in self.squads {
-            if self.of_squad(squad.number).len() < self.of_squad(best).len() {
-                best = squad.number
-            }
-        }
-
+        let best = self.squads.least(|squad| self.of_squad(squad.number).len())?.number ?? 1
         let men = self.of_squad(best)
 
         if not men.any(|man| man.role == .Leader) {

@@ -163,11 +163,12 @@ client fn stand(body: Figure, at: CFrame, high: number) {
 
 -- Where a man is drawn. `nil` for one that nobody sees from outside, and for the player's own eyes.
 client fn stands_at(mover: Mover, man: Man) -> (CFrame, number)? {
-    if man.seat == nil {
+    let seat = man.seat
+
+    if seat == nil {
         return ((screen.place(mover) ?? return nil), 1.62)
     }
 
-    let seat = man.seat ?? return nil
     let found = aboard(screen.at.thing(seat.car) ?? return nil) ?? return nil
     let place = found.vehicle.places[seat.place]
 

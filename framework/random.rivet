@@ -1,3 +1,5 @@
+-- A choice by chance: `pick(items, chance, roll)`.
+
 -- One of `items`, each as likely as its `chance` says, from a roll between 0 and 1: `math.random()`
 -- in a game, a number in a test. `nil` only for an empty list.
 pub fn pick[T](items: [T], chance: fn(T) -> number, roll: number) -> T? {

@@ -275,10 +275,7 @@ fn goal_of(squad: Squad) -> Vector3? {
 }
 
 fn posted(man: Trooper, about: Vector3) -> bool {
-    match man.task {
-        Post(at, _, _) => (at - about).Magnitude < 45 * METRE
-        _ => false
-    }
+    if let Post(at, _, _) = man.task { (at - about).Magnitude < 45 * METRE } else { false }
 }
 
 -- So many posts about a point, behind something against whoever comes from `ahead`, no two within three metres.

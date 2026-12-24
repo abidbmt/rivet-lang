@@ -76,19 +76,7 @@ pub fn along_road(from: Vector3, to: Vector3) -> [Vector3] {
 
 -- The place that holds a point, or the nearest one.
 pub fn place_at(at: Vector3) -> Place {
-    var best = Place.Camp
-    var least = math.huge
-
-    for place in Place.cases {
-        let far = (place.at() - at).Magnitude - place.round()
-
-        if far < least {
-            best = place
-            least = far
-        }
-    }
-
-    best
+    Place.cases.least(|place| (place.at() - at).Magnitude - place.round()) ?? .Camp
 }
 
 -- What somebody would call a point: a place, or how it lies from the nearest one.

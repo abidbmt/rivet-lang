@@ -4,6 +4,7 @@
 |---|---|
 | `check.sh` | Every check a pull request needs, here, as GitHub runs them |
 | `land.py` | A pull request merged once its checks pass |
+| `lists.py` | A README with its list filled in from what each file says of itself: `docs/changed`, `docs/guides`, `framework`, `tests` |
 | `luau-diff.py` | What a change does to a program's Luau, against main |
 | `rename-anvil.py` | Rivet renamed to Anvil, and a branch brought across the rename |
 | `release-build.sh` | The zips for Windows, macOS and Linux, built on Linux |

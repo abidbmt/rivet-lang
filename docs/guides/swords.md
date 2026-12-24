@@ -1,5 +1,10 @@
 # A sword fight
 
+<!-- guide 90
+job: moves that link, a shield that parries in time on its bearer's screen, stones that fly, and raiders who take turns
+luau: a hitbox module, a combat framework and a boss script, each with its own idea of when a blow lands
+-->
+
 Swords that wind up, cut and recover, a shield that parries when it comes up in time, and raiders who take turns. Each player's own blows show at once, a parry counts when it was in time on their own screen, and the server decides what it did.
 
 Rivet has these parts ready. This guide puts them together on a flat field, from an empty folder. It assumes [Acting at once](at-once.md): a step, `near`, `own` and `hands`.

@@ -62,15 +62,7 @@ on Net.jar.Pressed |player| {
 
 -- Whoever caught the most this round, if anyone caught any.
 fn best() -> string? {
-    var top: Row? = nil
-
-    for row in board {
-        if row.caught > (top?.caught ?? 0) {
-            top = row
-        }
-    }
-
-    top?.name
+    board.least(|row| if row.caught > 0 { -row.caught } else { nil })?.name
 }
 
 -- Round after round: 90 seconds to catch, then the winner's name for a few seconds.

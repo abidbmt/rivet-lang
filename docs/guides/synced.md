@@ -1,5 +1,10 @@
 # State every client sees
 
+<!-- guide 30
+job: a round, a scoreboard, a lot on sale, on every screen
+luau: a remote per change, or ReplicaService, Replion
+-->
+
 The round's time left, the scoreboard, the lot on sale at an auction: state that lives on the server and that every player's screen shows. In Luau, you send it through a remote at each change, send it again to each player who joins, and keep the client's copy by hand, or use a library such as ReplicaService or Replion.
 
 In Rivet, it is a `synced var`.
