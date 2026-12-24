@@ -101,6 +101,7 @@ test("an Instance made in the same moment is there") {
     maybe(ana, nil)
     newest(ana, Near(body: chest, speed: 2))
     both(ana, InstanceHandle.new(chest), chest)
+
     crowd(
         ana,
         [Near(body: chest, owner: ana, speed: 1), Near(body: chest, lit: chest, speed: 2)],
