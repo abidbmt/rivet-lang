@@ -1,10 +1,10 @@
 use rivet.act.{RATE}
 use ground.{Valley}
 use numbers.{METRE, studs}
-use things.{Hands, Man, Mover, Now, car_of}
+use things.{Car, Fired, Hands, Man, Mover, Now, Seen, car_of, man_of}
 use vehicle.{Place, Turret, Vehicle}
 
--- One step of a man: he walks, stands on what carries him, or turns the turret by its cranks.
+-- One step of a man: he walks, stands on what carries him, or turns the turret by its cranks and fires.
 
 let DT = 1 / RATE
 let WALK = 4             -- metres a second: a steady run
@@ -18,6 +18,16 @@ let CRANK = 9            -- close to where he wants it he turns slower: by so mu
 pub fn crew(land: Valley, mover: Mover, man: Man, at: Now) {
     let hands = mover.hands
 
+    if at.server and mover.kept().waits {
+        mover.kept().seen = seen_by(at)
+    }
+
+    if man.out {
+        hands.fire.take()
+        hands.swap.take()
+        return
+    }
+
     if let seat = man.seat {
         let car = car_of((at.thing(seat.car) ?? return).near) ?? return
         let vehicle = car.model.table()
@@ -26,8 +36,10 @@ pub fn crew(land: Valley, mover: Mover, man: Man, at: Now) {
         if place.job == .Gunner {
             if let turret = vehicle.turret {
                 if hands.place == seat.place {
-                    crank(turret, man, hands)
+                    crank(turret, man, hands, car.able.aim)
                 }
+
+                shoot(mover, man, car, turret, at)
 
                 return
             }
@@ -57,12 +69,61 @@ pub fn between(from: number, to: number) -> number {
     (to - from + math.pi) % (2 * math.pi) - math.pi
 }
 
-fn crank(turret: Turret, man: Man, hands: Hands) {
-    let turns = math.rad(turret.turns) * DT
-    let lifts = math.rad(turret.lifts) * DT
+-- `able` is how well the turret still turns.
+fn crank(turret: Turret, man: Man, hands: Hands, able: number) {
+    let turns = math.rad(turret.turns) * DT * able
+    let lifts = math.rad(turret.lifts) * DT * able
     let wish = math.clamp(hands.lift, -math.rad(turret.down), math.rad(turret.up))
     man.turn = between(0, man.turn + math.clamp(between(man.turn, math.clamp(hands.turn, -100, 100)) * CRANK * DT, -turns, turns))
     man.lift += math.clamp((wish - man.lift) * CRANK * DT, -lifts, lifts)
+}
+
+-- How many steps it takes to load: longer without somebody to do it, and with a gun that was hit.
+fn loading(turret: Turret, man: Man, car: Car, at: Now) -> int {
+    let number = man.seat?.number ?? 0
+
+    let helped = at.things().find(|other| {
+        let its = man_of(other.near) ?? return false
+        let seat = its.seat ?? return false
+
+        if seat.number != number or its.out {
+            return false
+        }
+
+        let job = car.model.table().places[seat.place].job
+        job == .Commander or job == .Loader
+    }) != nil
+
+    math.round((if helped { turret.loads } else { turret.alone }) / math.max(car.able.shoot, 0.25) * RATE)
+}
+
+fn shoot(mover: Mover, man: Man, car: Car, turret: Turret, at: Now) {
+    let gun = man.gun
+    gun.wait = math.max(gun.wait - 1, 0)
+
+    if mover.hands.swap.take() and turret.shells.len() > 1 {
+        gun.shell = gun.shell % turret.shells.len() + 1
+        gun.wait = loading(turret, man, car, at)
+    }
+
+    if car.able.shoot == 0 or gun.wait > 0 or not mover.hands.fire.take() {
+        return
+    }
+
+    -- From where he saw it, as the vehicle carries him: his shell flies on with its speed.
+    let seat = man.seat ?? return
+    let there = at.place(at.thing(seat.car) ?? return) ?? return
+    let shell = turret.shells[gun.shell]
+    let (from, way) = muzzle(car.model.table(), there.Rotation + there.Position / METRE, man.turn, man.lift)
+    let velocity = way * shell.speed + car.speed
+    gun.wait = loading(turret, man, car, at)
+    at.tell(.Shot(seat.number, from, velocity.Unit, velocity.Magnitude, gun.shell))
+
+    if at.server {
+        let kept = mover.kept()
+        kept.fired.push(Fired(model: car.model, number: seat.number, shell: gun.shell, at: from, velocity: velocity))
+        kept.seen = seen_by(at)
+    }
 }
 
 -- What his legs ask for, in metres a second.
@@ -132,6 +193,37 @@ pub fn turret_at(vehicle: Vehicle, turn: number) -> CFrame {
 pub fn gun_at(vehicle: Vehicle, turn: number, lift: number) -> CFrame {
     let hinge = vehicle.turret?.gun ?? vehicle.pivot
     turret_at(vehicle, turn) * CFrame(hinge) * CFrame.Angles(lift, 0, 0) * CFrame(-hinge)
+}
+
+-- Where a gun's muzzle is, in the world, and which way it points. `car` is where its vehicle is.
+pub fn muzzle(vehicle: Vehicle, car: CFrame, turn: number, lift: number) -> (Vector3, Vector3) {
+    let turret = vehicle.turret ?? return (car.Position, car.LookVector)
+    let gun = car * gun_at(vehicle, turn, lift) * CFrame(turret.gun)
+    ((gun * CFrame(0, 0, -turret.long)).Position, gun.LookVector)
+}
+
+-- Every vehicle where the one whose step this is sees it.
+pub fn seen_by(at: Now) -> [Seen] {
+    let found: [Seen] = []
+    let turns: [int: number] = [:]
+
+    for thing in at.things() {
+        let seat = man_of(thing.near)?.seat ?? continue
+        let car = car_of((at.thing(seat.car) ?? continue).near) ?? continue
+
+        if car.model.table().places[seat.place].job == .Gunner {
+            turns[seat.number] = man_of(at.near(thing))?.turn ?? 0
+        }
+    }
+
+    for thing in at.things() {
+        if car_of(thing.near) != nil {
+            let car = car_of(at.near(thing)) ?? continue
+            found.push(Seen(number: car.number, at: car.at, turn: turns[car.number] ?? car.turn))
+        }
+    }
+
+    found
 }
 
 -- Where his eye is in the vehicle, from the middle of its weight.

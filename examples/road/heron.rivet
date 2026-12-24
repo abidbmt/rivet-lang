@@ -1,3 +1,4 @@
+use rounds.{EXPLOSIVE, SOLID}
 use vehicle.{Body, Chassis, Part, Place, Plate, Turret, Vehicle, Wheel}
 
 -- An armoured car of our own, by the figures of the Daimler Mk I of 1941 (README.md, "Whose numbers").
@@ -40,6 +41,10 @@ pub let HERON = Vehicle(
         down: 15,
         turns: 18,
         lifts: 10,
+        shells: [SOLID, EXPLOSIVE],
+        loads: 2.7,
+        alone: 6,
+        narrow: 11,
     ),
 
     hull_at: Vector3(0, 0.98, -0.05),
@@ -80,11 +85,12 @@ pub let HERON = Vehicle(
     parts: [
         Part(name: "driver", job: .Driver, at: Vector3(0, 1.1, -1.2), size: Vector3(0.5, 1, 0.6)),
         Part(name: "gunner", job: .Gunner, at: Vector3(-0.35, 1.6, 0.2), size: Vector3(0.45, 1, 0.5), turns: true),
-        Part(name: "commander", job: .Commander, at: Vector3(0.35, 1.65, 0.3), size: Vector3(0.45, 1.1, 0.5), turns: true),
+        Part(name: "commander", job: .Commander, at: Vector3(0.33, 1.97, 0.35), size: Vector3(0.45, 1.75, 0.4), turns: true),
         Part(name: "engine", job: .Engine, at: Vector3(0, 1, 1.55), size: Vector3(0.7, 0.7, 0.9)),
         Part(name: "gearbox", job: .Gearbox, at: Vector3(0, 0.7, 0.8), size: Vector3(0.4, 0.35, 0.6)),
         Part(name: "fuel tank", job: .Fuel, at: Vector3(0.6, 0.85, 1.1), size: Vector3(0.3, 0.5, 0.7)),
         Part(name: "ammunition", job: .Ammunition, at: Vector3(-0.65, 0.95, -0.4), size: Vector3(0.3, 0.5, 0.8)),
+        Part(name: "turret ring", job: .TurretRing, at: Vector3(0, 1.72, 0.1), size: Vector3(1.2, 0.08, 1.2)),
         Part(name: "gun", job: .Gun, at: Vector3(0, 2, -0.3), size: Vector3(0.2, 0.2, 0.6), turns: true),
         Part(name: "gun barrel", job: .Gun, at: Vector3(0, 2, -1.6), size: Vector3(0.08, 0.08, 1.6), turns: true, outside: true),
         Part(name: "radio", job: .Radio, at: Vector3(0.6, 1.2, -0.6), size: Vector3(0.3, 0.3, 0.4)),

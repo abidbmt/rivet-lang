@@ -1,6 +1,6 @@
 # The road
 
-The third slice of the plan (step 6): an armoured car on a rutted road, in grey boxes until it is good to crew. Built in parts, each played before the next. Built so far: one drives, a gunner and a commander ride along, and men stand in the bed of a truck.
+The third slice of the plan (step 6): an armoured car on a rutted road, in grey boxes until it is good to crew. Built in parts, each played before the next. Built so far: one drives, a gunner and a commander ride along, men stand in the bed of a truck, the gun fires two kinds of shell, and a car that programs crew fires back.
 
 The car is a thing of [rivet.act](../../framework/act.md), and so is each man. One step moves it, 60 times a second, on the server and at once on the driver's own machine. It isn't on Roblox's physics: the step works out the engine, the springs, the tyres and what the hull runs into. The turret points where its gunner looks, so it answers him at once whoever drives.
 
@@ -15,7 +15,12 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [wheels.rivet](wheels.rivet) | The springs and the tyres |
 | [touch.rivet](touch.rivet) | What the hull runs into: the ground, walls, trees and other vehicles |
 | [drive.rivet](drive.rivet) | One step of a car, from all of those |
-| [crew.rivet](crew.rivet) | One step of a man: on foot, standing in a vehicle, or at the turret's cranks |
+| [crew.rivet](crew.rivet) | One step of a man: on foot, standing in a vehicle, or at the turret's cranks and the trigger |
+| [shells.rivet](shells.rivet), [drag.rivet](drag.rivet), [rounds.rivet](rounds.rivet) | What makes a shell and how it flies; the two shells of the 2-pounder, a table each |
+| [plate.rivet](plate.rivet), [hit.rivet](hit.rivet) | What happens at a plate, and on a shell's whole way through a vehicle |
+| [story.rivet](story.rivet) | What the vehicle can still do, and the sentence that says what happened |
+| [battle.rivet](battle.rivet), [rays.rivet](rays.rivet) | The shells in the air on the server, and what lies on a straight way |
+| [umpire.rivet](umpire.rivet) | Who is out and for how long, what burns and blows up, and a new vehicle for a crew that lost theirs |
 | [things.rivet](things.rivet), [arena.rivet](arena.rivet) | What a car and a man are, and all of them on the server and on each screen |
 | [wire.rivet](wire.rivet) | The same as they are sent |
 | [seats.rivet](seats.rivet) | Who sits where: in, out, and from seat to seat |
@@ -23,13 +28,18 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [aboard.rivet](aboard.rivet) | A vehicle and its crew as this screen draws them |
 | [world.rivet](world.rivet), [drawn.rivet](drawn.rivet) | The valley, the vehicles and the men as grey boxes |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
-| [pilot.rivet](pilot.rivet), [programs.rivet](programs.rivet) | A program that drives along the road, and the truck it drives |
-| [proof.rivet](proof.rivet) | The car against its figures |
+| [shots.rivet](shots.rivet) | What is seen of a shot |
+| [pilot.rivet](pilot.rivet), [fighter.rivet](fighter.rivet), [programs.rivet](programs.rivet) | A program that drives along the road, one that sees, aims and misses as a man does, and the vehicles they crew |
+| [proof.rivet](proof.rivet), [shot.rivet](shot.rivet) | The car and the gun against their figures |
 | [rough.rivet](rough.rivet), [played.rivet](played.rivet), [walked.rivet](walked.rivet), [measure.rivet](measure.rivet) | The crew over a bad connection, at other frame rates, at their own keys, and getting in and out |
 
-E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret; left Shift looks through the sight; V goes behind the car.
+E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret; left Shift looks through the sight, or the commander's glasses; V goes behind the car.
 
 The driver: W and S are the pedal, and against the way it rolls, it brakes. A and D steer, Space is the brake, and R puts the car back on the road. On foot, the same keys walk.
+
+The gunner: the left button fires, and F puts the other shell in. The sight's lines say where a shell comes down at 400, 600, 800 and 1,000 metres. The solid shell goes through armour. The explosive one bursts on it, and is for trucks, wheels and men. The commander loads, so without him it takes 6 seconds instead of 2.7. Q shows the crew what is in the middle of the picture, and how far it is.
+
+What a shell goes through, the car loses: its engine, its gearbox, a wheel, the turret's ring, the gun. A man who is hit is out for 12 seconds, and another can take his seat meanwhile. A car whose fuel is hit burns, and 14 seconds later it blows up; its crew has a new one 8 seconds after that.
 
 ## Whose numbers
 
@@ -39,13 +49,18 @@ The driver: W and S are the pedal, and against the way it rolls, it brakes. A an
 | Engine, gears | 95 hp, 5 gears with a fluid flywheel | [Wikipedia](https://en.wikipedia.org/wiki/Daimler_armoured_car) |
 | Fastest, steepest | 80 km/h, 1 in 2 | the same |
 | The gun's sight | 21 degrees wide | [2-pounder](https://en.wikipedia.org/wiki/Ordnance_QF_2-pounder) |
+| The solid shell | 1.08 kg, 792 m/s; through 64, 58, 46 and 37 mm at 200, 400, 800 and 1,200 m, there in 0.26, 0.54, 1.16 and 1.85 s | [the 2-pounder](https://www.wwiitanks.co.uk/FORM-Tank_Data.php?I=376) |
+| The explosive shell | 0.86 kg, 85 g of explosive, 792 m/s | the same |
+| Shots a minute | 22 | the same |
 | The gun up and down | 25 and 15 degrees | [War Thunder's wiki](https://wiki.warthunder.com/Daimler_Mk_II), a game: no better was found |
 | The truck: loaded weight, engine, fastest | 4.0 to 7.4 t (ours 5.5), 91 hp at 2,750 turns, 72 km/h | GMC CCKW, [Wikipedia](https://en.wikipedia.org/wiki/GMC_CCKW_2%C2%BD-ton_6%C3%976_truck) |
 | A wheel's way up and down | 41 cm | Commercial Motor, 4 February 1944 |
 | Grip and rolling | gravel 0.6 and 0.55, dry earth 0.68 and 0.65, wet earth 0.55 and 0.4 to 0.5 | [a table of the 1970s and 1980s](https://hpwizard.com/tire-friction-coefficient.html) |
 
-Worked out from those: the gears' ratios, so that first climbs 1 in 2 and fifth reaches 80 km/h. Guessed: how hard the engine pulls below its best, how far the springs give, the brakes, the grip of grass and mud, and how fast the turret's cranks turn it, 18 degrees a second. No test of the real car's braking was found, so the braking is held against its grip.
+Worked out from those: the gears' ratios, so that first climbs 1 in 2 and fifth reaches 80 km/h. Guessed: how hard the engine pulls below its best, how far the springs give, the brakes, the grip of grass and mud, how fast the turret's cranks turn it, 18 degrees a second, how long the gunner takes to load alone, and that the explosive shell breaks 8 mm. The sight shows 11 degrees instead of the real 21: on a screen, a car 500 metres away would otherwise be 30 dots wide. How long a man is out, and how long a car burns, is for the game. No test of the real car's braking was found, so the braking is held against its grip.
 
 What the tests say: 82 km/h at most, 50 km/h after 23 seconds, 11.6 metres from side to side in its tightest circle, up 1 in 2 at 5 km/h, and less than a millimetre in a minute on 20 degrees. On a Roblox server a step of the car takes 28 microseconds of its 16,667.
 
 At 100 ms with 2 of 100 messages lost, driver, gunner and commander go over the ruts and through the ford: the car is never drawn more than 0.02 studs from where its speed takes it, for any of the three, and men in the truck's bed stay within 0.004 studs of where they stand. Pushing another car along, it is 0.1 studs. When another takes the wheel at speed, the car jumps by about a metre for one frame: that isn't solved.
+
+A shell meets the others where the gunner's screen had them. At 100 ms, a gun laid without a mistake on a car that drives past at up to 36 km/h, 170 to 550 metres away, lands within a metre of where it was aimed. The program guesses: of 100 first shots at the side of a car that stands, 92 hit at 200 metres, 74 at 400, 46 at 600 and 37 at 800. What a plate stops is a formula fitted to 275 of the US Army's trials; at 1,200 metres it lets the solid shell through 12% more easily than its published figure.

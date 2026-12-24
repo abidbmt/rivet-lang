@@ -1,10 +1,14 @@
 use arena.{arena}
+use fighter.{Fighter, alarm, fight}
+use fleet.{Model}
 use ground.{WEST, ground}
 use pilot.{pilot}
-use seats.{numbered, park, sit}
-use things.{car_of}
+use seats.{numbered, sit}
+use things.{Side}
+use umpire.{hits, station}
 
--- The truck that a program drives to the farm and back, with two men in its bed.
+-- The vehicles that programs crew: the truck that drives to the farm and back with two men in its bed, and the armoured
+-- cars of the other side.
 
 struct Trip {
     number: int
@@ -13,20 +17,44 @@ struct Trip {
 }
 
 let trips: [Trip] = []
+let fighters: [Fighter] = []
 
--- Its number.
-pub fn convoy(x: number, fastest: number) -> int {
-    let number = (car_of(park(.Truck, x).near) ?? return 0).number
+fn manned_by_programs(model: Model, x: number, side: Side, places: [int]) -> int {
+    let number = station(model, x, side: side)
 
-    for place in [1, 2, 5] {
+    for place in places {
         sit(arena.add(), number, place)
     }
 
+    number
+}
+
+-- Gives its number.
+pub fn convoy(x: number, fastest: number) -> int {
+    let number = manned_by_programs(.Truck, x, .West, [1, 2, 5])
     trips.push(Trip(number: number, to: -WEST - 30, fastest: fastest))
     number
 }
 
-pub fn drive_convoys() {
+-- An armoured car that comes along the road from `x`, as far as `to` and back.
+pub fn enemy(x: number, to: number) -> Fighter {
+    let number = manned_by_programs(.Heron, x, .East, [1, 2, 3])
+    let fighter = Fighter(number: number, to: to, back: x)
+    fighters.push(fighter)
+    fighter
+}
+
+pub fn run_programs(tick: int) {
+    for fighter in fighters {
+        for hit in hits {
+            if hit.number == fighter.number {
+                alarm(fighter, hit.from, tick)
+            }
+        }
+
+        fight(fighter, tick)
+    }
+
     for trip in trips {
         let (mover, car) = numbered(trip.number) ?? continue
 

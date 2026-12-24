@@ -1,0 +1,147 @@
+use shells.{Kind, Shell, speed_at}
+use vehicle.{Plate, Stuff}
+
+-- What happens at a plate. The formula was fitted to 275 limits that the US Army measured from 37 to 120 mm, and holds to
+-- plates twice as thick as the shell is wide; past that it lets too much through.
+--
+--   steep = 1 - cos(angle)
+--   speed it needs = force * (thickness / width) ^ (thicker - eases * steep) * e ^ (steeper * steep)
+--   force = steel * (width in decimetres) ^ 1.5 / sqrt(mass), or as the shell's proofs say
+
+struct Law {
+    steel: number
+    thicker: number
+    steeper: number
+    eases: number = 0
+}
+
+let BARE = Law(steel: 1644, thicker: 0.91, steeper: 1.129, eases: 0.628)
+let UNDER_CAP = Law(steel: 1882, thicker: 0.733, steeper: 1.517)
+
+-- Steel without a cap breaks up on a slope when it has to come fast, and then needs so much more speed. It begins at the
+-- first number and is complete at the second.
+let BREAKS_AT = 350
+let BREAKS_BY = 450
+let SLOPED_AT = 10
+let SLOPED_BY = 20
+let BROKEN = 1.22
+
+-- Past 58 degrees, what doesn't go through glances off: this is their cosine.
+let GLANCES = 0.53
+
+pub enum Met {
+    -- On, this fast.
+    Through(speed: number)
+
+    -- Off along the plate, this fast.
+    Glanced(speed: number)
+
+    -- `short` is how much of the speed it needed it had.
+    Stopped(short: number)
+    Broke(short: number)
+
+    -- A thin shell went off on it.
+    Burst
+}
+
+fn law(kind: Kind) -> Law {
+    match kind {
+        Solid | Thin => BARE
+        Capped => UNDER_CAP
+    }
+}
+
+-- The speed a shell of no special force needs, while it stays whole.
+fn needs(shell: Shell, thick: number, straight: number) -> number {
+    let its = law(shell.kind)
+    let steep = 1 - straight
+    (thick / shell.width) ^ (its.thicker - its.eases * steep) * math.exp(its.steeper * steep)
+}
+
+-- How much more it needs for breaking up, where a whole one would need `whole`.
+fn breaking(shell: Shell, whole: number, straight: number) -> number {
+    if shell.kind != .Solid {
+        return 1
+    }
+
+    let angle = math.deg(math.acos(math.min(straight, 1)))
+    let fast = math.clamp((whole - BREAKS_AT) / (BREAKS_BY - BREAKS_AT), 0, 1)
+    let sloped = math.clamp((angle - SLOPED_AT) / (SLOPED_BY - SLOPED_AT), 0, 1)
+    1 + (BROKEN - 1) * fast * sloped
+}
+
+-- How hard a shell hits: what its weight and size say and every proof have one vote each.
+pub fn proved(shell: Shell) -> number {
+    var sum = math.log(law(shell.kind).steel * (shell.width / 100) ^ 1.5 / math.sqrt(shell.mass))
+
+    for proof in shell.proofs {
+        sum += math.log(speed_at(shell, proof.far) / needs(shell, proof.thick, 1))
+    }
+
+    math.exp(sum / (shell.proofs.len() + 1))
+}
+
+-- The speed at which half of the shots get through. `straight` is 1 for straight on, the angle's cosine.
+pub fn limit(shell: Shell, thick: number, straight: number) -> number {
+    shell.worked_out()
+    let whole = shell.force * needs(shell, thick, straight)
+    whole * breaking(shell, whole, straight)
+}
+
+-- What a layer is worth as rolled steel: cast from 48 pairs of trials (Battelle, part 5), glass by its weight alone.
+fn worth(made: Stuff) -> number {
+    match made {
+        Rolled => 1
+        Cast => 0.89
+        Glass => 0.236
+    }
+}
+
+-- A shell comes at a plate and what lies behind it. Layers that touch work as one, and across a gap wider than the shell it
+-- starts again with what is left. `luck` is how this shot differs from the middle one: 1.03 needs that much more.
+pub fn through(shell: Shell, speed: number, plate: Plate, straight: number, luck: number) -> Met {
+    var thick = plate.thick * worth(plate.made)
+    var fast = speed
+
+    for layer in plate.behind {
+        if layer.gap > shell.width {
+            match strike(shell, fast, thick, straight, luck) {
+                Through(speed) => fast = speed
+                Glanced(speed) => return .Glanced(speed)
+                Stopped(short) => return .Stopped(short)
+                Broke(short) => return .Broke(short)
+                Burst => return .Burst
+            }
+
+            thick = 0
+        }
+
+        thick += layer.thick * worth(layer.made)
+    }
+
+    strike(shell, fast, thick, straight, luck)
+}
+
+pub fn strike(shell: Shell, speed: number, thick: number, straight: number, luck: number = 1) -> Met {
+    shell.worked_out()
+
+    if shell.kind == .Thin {
+        return if thick <= shell.breaks * straight { .Through(speed * 0.8) } else { .Burst }
+    }
+
+    let whole = shell.force * needs(shell, thick, straight) * luck
+    let needed = whole * breaking(shell, whole, straight)
+
+    if speed > needed {
+        -- What is left of its speed, as BRL-MR-3960 (1992) gives it.
+        let over = speed / needed - 1
+        let after = needed * (1.1 * over * over + 0.8 * over + 1.65 * math.sqrt(over)) / (over + 1)
+        return .Through(math.min(after, speed))
+    }
+
+    if straight < GLANCES {
+        return .Glanced(speed * math.sqrt(1 - straight * straight) * 0.9)
+    }
+
+    if needed > whole { .Broke(short: speed / needed) } else { .Stopped(short: speed / needed) }
+}

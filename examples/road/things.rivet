@@ -1,7 +1,19 @@
 use rivet.act.{Nothing, Press, Step, Thing, ThingKind}
 use fleet.{Model}
+use story.{Able}
 
 -- What there is on the road, on the server and on every screen. Places are in metres, and turns in radians, to the left.
+
+pub enum Side {
+    West
+    East
+}
+
+-- What is in a gun, which of its vehicle's shells, and how many steps until it can fire.
+pub struct Gun {
+    shell: int = 1
+    wait: int = 0
+}
 
 -- A vehicle on its way. `at` is the middle of its weight.
 pub struct Car {
@@ -9,6 +21,7 @@ pub struct Car {
 
     -- Its own, whoever drives it.
     number: int = 0
+    side: Side = .West
     at: CFrame = CFrame()
     speed: Vector3 = Vector3.zero
     spin: Vector3 = Vector3.zero
@@ -33,9 +46,15 @@ pub struct Car {
     -- Metres rolled, for the wheels that are drawn.
     rolled: number = 0
 
-    -- Where the last gunner left the turret and the gun.
+    -- As the last gunner left the turret and the gun.
     turn: number = 0
     lift: number = 0
+    gun: Gun = Gun()
+
+    -- What the shells have left it.
+    able: Able = Able()
+    burning: bool = false
+    blown: bool = false
 }
 
 -- `car` is the thing that carries him, and `number` the vehicle's own, which another driver doesn't change.
@@ -58,6 +77,38 @@ pub struct Man {
     turn: number = 0
     lift: number = 0
     seat: Seat? = nil
+
+    -- The gun he sits at.
+    gun: Gun = Gun()
+
+    -- Hit, and knows nothing until he comes round.
+    out: bool = false
+}
+
+-- A shell that left a gun: which of its vehicle's, from where, and how fast.
+pub struct Fired {
+    model: Model
+    number: int
+    shell: int
+    at: Vector3
+    velocity: Vector3
+}
+
+-- A vehicle as somebody saw it, and how its turret was turned.
+pub struct Seen {
+    number: int
+    at: CFrame
+    turn: number
+}
+
+-- What only the server knows of a man: how much he has taken, in kilojoules, and the step at which he comes round. What he
+-- fired in this step, and what he saw then, as long as he waits for a shell to come down.
+pub struct Kept {
+    taken: number = 0
+    wakes: int = 0
+    fired: [Fired] = []
+    seen: [Seen] = []
+    waits: bool = false
 }
 
 pub enum What {
@@ -75,6 +126,11 @@ pub struct Hands {
     steer: number = 0
     brake: bool = false
 
+    fire: Press = Press()
+
+    -- The other shell into the gun.
+    swap: Press = Press()
+
     -- Back onto the middle of the road, on its wheels.
     back: Press = Press()
 
@@ -86,8 +142,24 @@ pub struct Hands {
     place: number = 0
 }
 
-pub type Mover = Thing[Near, Nothing, Nothing, Hands]
-pub type Now = Step[Near, Nothing, Nothing, Hands, Nothing]
+-- What everybody sees and hears. Places are in metres.
+pub enum Sight {
+    -- From the gun of the vehicle with this number: from where, which way, and how fast.
+    Shot(number: int, at: Vector3, way: Vector3, fast: number, shell: int)
+
+    -- A shell met something.
+    Struck(at: Vector3, how: Mark)
+}
+
+pub enum Mark {
+    Dust
+    Spark
+    Hole
+    Blast
+}
+
+pub type Mover = Thing[Near, Nothing, Kept, Hands]
+pub type Now = Step[Near, Nothing, Kept, Hands, Sight]
 
 pub fn car_of(near: Near) -> Car? {
     match near.what {

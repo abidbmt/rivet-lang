@@ -1,3 +1,5 @@
+use shells.{Shell}
+
 -- What a person writes of a vehicle: bodies made of flat plates, and the parts inside. Metres, on level ground: X to
 -- the right, Y up, and ahead is -Z.
 
@@ -137,6 +139,10 @@ pub struct Turret {
     down: number
     turns: number
     lifts: number
+    shells: [Shell]
+    loads: number          -- seconds from one shot to the next, with somebody to load it
+    alone: number          -- and when the gunner does it himself
+    narrow: number         -- how many degrees the sight shows
 }
 
 pub struct Vehicle {

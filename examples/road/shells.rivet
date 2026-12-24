@@ -1,0 +1,150 @@
+use drag.{BLUNT}
+use plate.{proved}
+
+-- What a person writes of a shell: its kind, weight, width and speed, and a published line or two. And how it flies.
+-- Lengths are metres, times seconds.
+
+pub enum Kind {
+    -- Solid steel. It breaks up on a slope when it comes fast.
+    Solid
+
+    -- Steel under a soft cap, which stays whole.
+    Capped
+
+    -- A thin case full of explosive. It bursts on what it can't break, and just behind what it can.
+    Thin
+}
+
+-- It still goes this fast this far out.
+pub struct Still {
+    far: number
+    speed: number
+}
+
+-- It just goes through this many millimetres, straight on, this far out.
+pub struct Proof {
+    far: number
+    thick: number
+}
+
+pub struct Shell {
+    name: string
+    kind: Kind
+
+    -- Kilograms, millimetres, and metres a second as it leaves the gun.
+    mass: number
+    width: number
+    speed: number
+
+    -- Kilograms of explosive.
+    bursts: number = 0
+
+    -- What a thin one breaks, in millimetres.
+    breaks: number = 0
+    still: Still
+    proofs: [Proof] = []
+
+    -- Worked out when it is first asked for: how hard the air holds it, how hard it hits, and what it does every 50 metres when it is fired
+    -- level: how far it fell, and the time.
+    slows: number = 0
+    force: number = 0
+    fell: [number] = []
+    time: [number] = []
+
+    fn worked_out(self) {
+        if self.slows == 0 {
+            self.slows = slowing(self)
+            self.force = proved(self)
+            level(self)
+        }
+    }
+}
+
+pub let FALL = 9.80665
+let SOUND = 340.3
+let STEP = 1 / 60
+let EVERY = 50
+let FARTHEST = 1500
+
+-- What the air takes, in metres a second each second, for each metre a second of `speed`.
+fn hold(slows: number, speed: number) -> number {
+    let place = math.min(speed / SOUND * 20, 99)
+    let low = math.floor(place)
+    slows * speed * math.lerp(BLUNT[low + 1], BLUNT[low + 2], place - low)
+}
+
+-- One step on, a sixtieth of a second: where it is then, and how fast it goes.
+pub fn fly(shell: Shell, at: Vector3, velocity: Vector3) -> (Vector3, Vector3) {
+    shell.worked_out()
+    let falls = Vector3(0, -FALL, 0)
+    let middle = velocity + (falls - velocity * hold(shell.slows, velocity.Magnitude)) * (STEP / 2)
+    let after = velocity + (falls - middle * hold(shell.slows, middle.Magnitude)) * STEP
+    (at + middle * STEP, after)
+}
+
+-- How fast it still goes so far out.
+pub fn speed_at(shell: Shell, far: number) -> number {
+    var at = Vector3.zero
+    var velocity = Vector3(shell.speed, 0, 0)
+
+    while at.X < far {
+        let (to, slower) = fly(shell, at, velocity)
+
+        if to.X >= far {
+            return math.lerp(velocity.X, slower.X, (far - at.X) / (to.X - at.X))
+        }
+
+        at = to
+        velocity = slower
+    }
+
+    velocity.X
+}
+
+fn slowing(shell: Shell) -> number {
+    let tried = shell.copy()
+    var low = 1e-6
+    var high = 2e-2
+
+    for _ in 1..24 {
+        tried.slows = math.sqrt(low * high)
+
+        if speed_at(tried, shell.still.far) > shell.still.speed {
+            low = tried.slows
+        } else {
+            high = tried.slows
+        }
+    }
+
+    math.sqrt(low * high)
+}
+
+fn level(shell: Shell) {
+    var at = Vector3.zero
+    var velocity = Vector3(shell.speed, 0, 0)
+    var time = 0.0
+
+    while at.X < FARTHEST {
+        let (to, slower) = fly(shell, at, velocity)
+
+        while shell.fell.len() * EVERY <= to.X {
+            let share = (shell.fell.len() * EVERY - at.X) / (to.X - at.X)
+            shell.fell.push(-math.lerp(at.Y, to.Y, share))
+            shell.time.push(time + share * STEP)
+        }
+
+        at = to
+        velocity = slower
+        time += STEP
+    }
+}
+
+-- How far over a place the gun has to point to hit it, in radians, and the time until it does.
+pub fn laid(shell: Shell, far: number) -> (number, number) {
+    shell.worked_out()
+    let place = math.clamp(far / EVERY, 0.01, shell.fell.len() - 1.001)
+    let i = math.floor(place)
+    let share = place - i
+    let fell = math.lerp(shell.fell[i + 1], shell.fell[i + 2], share)
+    (math.atan(fell / (place * EVERY)), math.lerp(shell.time[i + 1], shell.time[i + 2], share))
+}

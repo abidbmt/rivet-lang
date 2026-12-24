@@ -1,0 +1,435 @@
+use plate.{Met, strike, through}
+use rays.{box_on}
+use shells.{Shell}
+use vehicle.{Job, Part, Plate, Vehicle, facing, point}
+
+-- A shell meets a vehicle: which plates and parts lie on its way, what each does to it, and what the splinters behind a
+-- plate reach. The whole way is written down as a list of stages. Places are metres from the point on the ground under
+-- the vehicle's middle, as in its table.
+
+pub enum State {
+    Whole
+    Hurt
+    Out
+}
+
+pub enum Event {
+    Met(plate: string, thick: number, angle: number, how: Met)
+    Harmed(part: int, state: State)
+    Burst
+    Splinter(to: Vector3)
+    Left
+
+    -- It stopped in the last part, inside or out.
+    Spent(entered: bool)
+}
+
+pub struct Stage {
+    at: Vector3
+    event: Event
+}
+
+struct Face {
+    normal: Vector3
+    reach: number
+    plate: Plate
+}
+
+struct Room {
+    turns: bool
+    sides: [Face] = []
+}
+
+-- One vehicle in the battle. `taken` holds the energy each part has taken, in kilojoules, and `empty` which parts nobody
+-- sits in. `turn` is the turret's, to the left.
+pub struct Machine {
+    vehicle: Vehicle
+    rooms: [Room] = []
+    taken: [number] = []
+    empty: [bool] = []
+    turn: number = 0
+    burning: bool = false
+    blown: bool = false
+}
+
+pub fn machine(vehicle: Vehicle) -> Machine {
+    let made = Machine(vehicle: vehicle)
+
+    for body in vehicle.bodies {
+        let room = Room(turns: body.turns)
+
+        for plate in body.plates {
+            let normal = facing(plate)
+            room.sides.push(Face(normal: normal, reach: normal.Dot(point(plate)), plate: plate))
+        }
+
+        made.rooms.push(room)
+    }
+
+    for _ in vehicle.parts {
+        made.taken.push(0)
+        made.empty.push(false)
+    }
+
+    made
+}
+
+-- Kilojoules that hurt a part and that end it, and how much steel it is like to a shell that goes through it, in
+-- millimetres.
+struct Tough {
+    hurt: number
+    out: number
+    stops: number
+}
+
+fn tough(job: Job) -> Tough {
+    match job {
+        Driver | Gunner | Loader | Commander | Rider => Tough(hurt: 0.08, out: 0.4, stops: 1)
+        Engine => Tough(hurt: 3, out: 60, stops: 60)
+        Gearbox => Tough(hurt: 5, out: 80, stops: 80)
+        Fuel => Tough(hurt: 0.5, out: 10, stops: 4)
+        Ammunition => Tough(hurt: 1.5, out: 15, stops: 15)
+        Gun => Tough(hurt: 10, out: 100, stops: 80)
+        TurretRing => Tough(hurt: 10, out: 100, stops: 40)
+        Radio => Tough(hurt: 0.3, out: 3, stops: 5)
+        Wheel => Tough(hurt: 2, out: 40, stops: 10)
+    }
+}
+
+pub fn state(machine: Machine, index: int) -> State {
+    let its = tough(machine.vehicle.parts[index].job)
+    let taken = machine.taken[index]
+    if taken >= its.out { .Out } else if taken >= its.hurt { .Hurt } else { .Whole }
+}
+
+-- What a man has taken who has come round.
+pub let SORE = 0.1
+
+-- What of the energy behind a plate goes with the splinters, how many there are, and how wide they fly: 95 of 100 within
+-- 34 degrees. A shell that bursts throws more, wider.
+let SHARE = 0.07
+let SPLINTERS = 12
+let NARROW = 14
+let WIDE = 50
+let CHARGE = 4000        -- kilojoules in a kilogram of explosive
+let FUSE = 0.3           -- metres a thin shell goes on behind a plate
+let BLAST = 0.15         -- of the charge goes into what the shell bursts on
+let BLAST_REACH = 3      -- metres
+
+pub struct Dice {
+    seed: int
+
+    fn roll(self) -> number {
+        self.seed = self.seed * 16807 % 2147483647
+        self.seed / 2147483647
+    }
+}
+
+pub fn dice(seed: int) -> Dice {
+    let made = Dice(seed: seed % 2147483646 + 1)
+    made.roll()
+    made
+}
+
+-- One shot on its way through one machine. A place or a way is kept twice: as the hull sees it, and as the turret does.
+struct Trail {
+    machine: Machine
+    shell: Shell
+    turret: CFrame
+    dice: Dice
+    stages: [Stage] = []
+
+    fn harm(self, index: int, energy: number, at: Vector3) {
+        let machine = self.machine
+        let before = state(machine, index)
+        machine.taken[index] += energy
+        let after = state(machine, index)
+
+        if after == before {
+            return
+        }
+
+        self.stages.push(Stage(at: at, event: .Harmed(index, after)))
+
+        if after == .Out {
+            let job = machine.vehicle.parts[index].job
+            machine.burning = machine.burning or job == .Fuel
+            machine.blown = machine.blown or job == .Ammunition
+        }
+    }
+
+    -- Explosive goes off inside.
+    fn burst(self, at: Vector3, way: Vector3) {
+        self.stages.push(Stage(at: at, event: .Burst))
+        self.spray(at, way, self.shell.bursts * CHARGE * SHARE, WIDE)
+    }
+
+    -- Explosive goes off outside, and reaches what isn't behind plates.
+    fn blast(self, at: Vector3) {
+        self.stages.push(Stage(at: at, event: .Burst))
+
+        for (i, part) in self.machine.vehicle.parts.enumerate() {
+            if self.machine.empty[i] or not part.outside and part.job != .Rider {
+                continue
+            }
+
+            let there = if part.turns { self.turret * part.at } else { part.at }
+            let far = math.max((there - at).Magnitude, 0.3)
+
+            if far < BLAST_REACH {
+                let face = part.size.Y * math.max(part.size.X, part.size.Z)
+                let share = math.min(face / (4 * math.pi * far * far), 1)
+                self.harm(i, self.shell.bursts * CHARGE * SHARE * share, there)
+            }
+        }
+    }
+
+    -- Splinters from one point: each goes to the first thing in its way.
+    fn spray(self, at: Vector3, way: Vector3, energy: number, wide: number) {
+        let up = if math.abs(way.Y) > 0.9 { Vector3.xAxis } else { Vector3.yAxis }
+        let right = way.Cross(up).Unit
+        let above = right.Cross(way)
+        let at_turret: Vector3 = self.turret.PointToObjectSpace(at)
+
+        for _ in 1..SPLINTERS {
+            let off = math.rad(math.min(wide * math.sqrt(-2 * math.log(self.dice.roll())), 175))
+            let round = self.dice.roll() * 2 * math.pi
+            let aside = right * math.cos(round) + above * math.sin(round)
+            let going = way * math.cos(off) + aside * math.sin(off)
+            let going_turret: Vector3 = self.turret.VectorToObjectSpace(going)
+            var first = 3.0
+            var met: int? = nil
+
+            for (i, part) in self.machine.vehicle.parts.enumerate() {
+                if part.outside or self.machine.empty[i] {
+                    continue
+                }
+
+                let far = part_on(part, at, going, at_turret, going_turret) ?? continue
+
+                if far < first {
+                    first = far
+                    met = i
+                }
+            }
+
+            if let index = met {
+                let there = at + going * first
+                self.stages.push(Stage(at: at, event: .Splinter(there)))
+                self.harm(index, energy / SPLINTERS, there)
+            }
+        }
+    }
+}
+
+fn part_on(part: Part, at: Vector3, way: Vector3, at_turret: Vector3, way_turret: Vector3) -> number? {
+    if part.turns { box_on(part.at, part.size, at_turret, way_turret) } else { box_on(part.at, part.size, at, way) }
+}
+
+struct Crossing {
+    far: number
+    side: Face?
+    part: int
+    into: bool
+    straight: number
+}
+
+-- On the edge isn't inside, so of two plates that lie in one place one always stops the shell.
+let EDGE = 0.0001
+
+fn inside(room: Room, at: Vector3) -> bool {
+    for side in room.sides {
+        if side.normal.Dot(at) > side.reach - EDGE {
+            return false
+        }
+    }
+
+    true
+}
+
+-- Whether a place on the plates of one room is inside another.
+fn hidden(machine: Machine, own: int, at: Vector3, at_turret: Vector3) -> bool {
+    for (r, room) in machine.rooms.enumerate() {
+        if r != own and inside(room, if room.turns { at_turret } else { at }) {
+            return true
+        }
+    }
+
+    false
+}
+
+-- Everything on the way, in order. A plate inside another body is left out.
+fn crossings(machine: Machine, at: Vector3, way: Vector3, turret: CFrame) -> [Crossing] {
+    let at_turret: Vector3 = turret.PointToObjectSpace(at)
+    let way_turret: Vector3 = turret.VectorToObjectSpace(way)
+    let found: [Crossing] = []
+
+    for (r, room) in machine.rooms.enumerate() {
+        let from = if room.turns { at_turret } else { at }
+        let going = if room.turns { way_turret } else { way }
+        var enter = -math.huge
+        var leave = math.huge
+        var first: Face? = nil
+        var last: Face? = nil
+
+        for side in room.sides {
+            let along = side.normal.Dot(going)
+            let gap = side.reach - side.normal.Dot(from)
+
+            if along < 0 {
+                if gap / along > enter {
+                    enter = gap / along
+                    first = side
+                }
+            } else if along > 0 {
+                if gap / along < leave {
+                    leave = gap / along
+                    last = side
+                }
+            } else if gap < 0 {
+                enter = math.huge
+            }
+        }
+
+        if enter >= leave {
+            continue
+        }
+
+        for into in [true, false] {
+            let far = if into { enter } else { leave }
+            let side = (if into { first } else { last }) ?? continue
+
+            if far >= 0 and not hidden(machine, r, at + way * far, at_turret + way_turret * far) {
+                found.push(Crossing(far: far, side: side, part: 0, into: into, straight: math.abs(side.normal.Dot(going))))
+            }
+        }
+    }
+
+    for (i, part) in machine.vehicle.parts.enumerate() {
+        if not machine.empty[i] {
+            if let far = part_on(part, at, way, at_turret, way_turret) {
+                found.push(Crossing(far: far, side: nil, part: i, into: true, straight: 1))
+            }
+        }
+    }
+
+    found.sort(|a, b| a.far < b.far)
+    found
+}
+
+fn seen(plate: Plate) -> number {
+    var thick = plate.thick
+
+    for layer in plate.behind {
+        thick += layer.thick
+    }
+
+    thick
+}
+
+fn trail(machine: Machine, shell: Shell, seed: int) -> Trail {
+    let turret = CFrame(machine.vehicle.pivot) * CFrame.Angles(0, machine.turn, 0) * CFrame(-machine.vehicle.pivot)
+    Trail(machine: machine, shell: shell, turret: turret, dice: dice(seed))
+}
+
+-- An explosive shell went off near a machine.
+pub fn near_miss(machine: Machine, shell: Shell, at: Vector3, seed: int) -> [Stage] {
+    let track = trail(machine, shell, seed)
+    track.blast(at)
+    track.stages
+}
+
+-- A shell flies into a machine: from `at`, the way and as fast as `velocity`, both as the vehicle sees them. `seed`
+-- settles the luck, so the same shot gives the same stages everywhere, and `sway` says how much luck there is. Gives
+-- none when it meets nothing `within` so many metres.
+pub fn hit(machine: Machine, shell: Shell, at: Vector3, velocity: Vector3, seed: int, sway: number = 0, within: number = math.huge) -> [Stage] {
+    let way = velocity.Unit
+    let track = trail(machine, shell, seed)
+    let luck = 1 + sway * math.sqrt(-2 * math.log(track.dice.roll())) * math.cos(2 * math.pi * track.dice.roll())
+    var speed = velocity.Magnitude
+    var fuse = math.huge
+    var entered = false
+
+    for crossing in crossings(machine, at, way, track.turret) {
+        let there = at + way * crossing.far
+
+        if crossing.far > within and track.stages.len() == 0 {
+            return track.stages
+        }
+
+        if crossing.far > fuse {
+            track.burst(at + way * fuse, way)
+            return track.stages
+        }
+
+        if let side = crossing.side {
+            let plate = side.plate
+
+            if plate.open {
+                entered = crossing.into
+                continue
+            }
+
+            let how = through(shell, speed, plate, crossing.straight, luck)
+            let angle = math.deg(math.acos(math.min(crossing.straight, 1)))
+            track.stages.push(Stage(at: there, event: .Met(plate.name, seen(plate), angle, how)))
+
+            match how {
+                Through(after) => speed = after
+                Burst => {
+                    if entered {
+                        track.burst(there, way)
+                    } else {
+                        track.blast(there)
+                    }
+
+                    return track.stages
+                }
+                Glanced | Stopped | Broke => return track.stages
+            }
+
+            entered = crossing.into
+
+            if entered and shell.kind == .Thin {
+                fuse = crossing.far + FUSE
+            } else if entered {
+                -- A thin sheet gives few splinters.
+                let throws = math.min(seen(plate) / shell.width * 4, 1)
+                track.spray(there, way, shell.mass * speed * speed / 2000 * SHARE * throws, NARROW)
+            } else {
+                track.stages.push(Stage(at: there + way * 2, event: .Left))
+            }
+
+            continue
+        }
+
+        if shell.kind == .Thin {
+            track.harm(crossing.part, shell.bursts * CHARGE * BLAST, there)
+
+            if entered {
+                track.burst(there, way)
+            } else {
+                track.blast(there)
+            }
+
+            return track.stages
+        }
+
+        let its = tough(machine.vehicle.parts[crossing.part].job)
+        let before = shell.mass * speed * speed / 2000
+
+        match strike(shell, speed, its.stops, 1) {
+            Through(after) => speed = after
+            Glanced | Stopped | Broke | Burst => speed = 0
+        }
+
+        track.harm(crossing.part, math.max(before - shell.mass * speed * speed / 2000, before * SHARE), there)
+
+        if speed == 0 {
+            track.stages.push(Stage(at: there, event: .Spent(entered)))
+            return track.stages
+        }
+    }
+
+    track.stages
+}

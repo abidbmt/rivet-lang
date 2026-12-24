@@ -1,0 +1,156 @@
+use aboard.{aboard, carrier}
+use arena.{screen}
+use ground.{my_ground}
+use numbers.{METRE}
+use rays.{meets}
+use shells.{Shell, fly}
+use things.{Mark, Seat, Sight, car_of}
+
+-- What is seen of a shot: the flash, the shell on its way, and where it meets something. It flies here by the same rule as
+-- on the server, and stops at the ground or at a vehicle that is drawn there. What it did, the server says.
+
+let STEP = 1 / 60
+let NEAR = 1.8           -- metres to the middle of a hull
+
+client entity struct Tracer {
+    number: int
+    shell: Shell
+    at: Vector3
+    velocity: Vector3
+    part: Part
+    since: number = 0
+}
+
+client entity struct Puff {
+    part: Part
+    size: number
+    lasts: number
+    age: number = 0
+}
+
+client fn puff(at: Vector3, size: number, lasts: number, color: Color3, bright: bool = false) {
+    let part = Part(
+        Shape: .Ball,
+        Size: Vector3.one,
+        Position: at * METRE,
+        Color: color,
+        Material: if bright { .Neon } else { .SmoothPlastic },
+        Anchored: true,
+        CanCollide: false,
+        CanTouch: false,
+        CanQuery: false,
+        CastShadow: false,
+        Parent: workspace,
+    )
+
+    Puff.add(part: part, size: size * METRE, lasts: lasts)
+}
+
+let SMOKE = Color3.fromRGB(150, 148, 142)
+let EARTH = Color3.fromRGB(112, 96, 74)
+let FIRE = Color3.fromRGB(255, 196, 96)
+let SPARK = Color3.fromRGB(255, 244, 214)
+
+client fn struck(at: Vector3, how: Mark) {
+    match how {
+        Dust => puff(at, 1.6, 1.4, EARTH)
+        Spark => puff(at, 0.7, 0.25, SPARK, bright: true)
+        Hole => {
+            puff(at, 1, 0.3, FIRE, bright: true)
+            puff(at, 1.4, 1.6, SMOKE)
+        }
+        Blast => {
+            puff(at, 1.8, 0.2, FIRE, bright: true)
+            puff(at, 3, 1.8, SMOKE)
+        }
+    }
+}
+
+pub client fn see(sight: Sight) {
+    match sight {
+        Shot(number, at, way, fast, shell) => {
+            let mover = carrier(Seat(car: 0, number: number, place: 1)) ?? return
+            let kind = car_of(mover.near)?.model.table().turret?.shells[shell] ?? return
+
+            let part = Part(
+                Size: Vector3(0.09, 0.09, 5) * METRE,
+                Color: Color3.fromRGB(255, 220, 140),
+                Material: .Neon,
+                Anchored: true,
+                CanCollide: false,
+                CanTouch: false,
+                CanQuery: false,
+                CastShadow: false,
+            )
+
+            Tracer.add(number: number, shell: kind, at: at, velocity: way * fast, part: part)
+            puff(at, 1.1, 0.08, FIRE, bright: true)
+            puff(at + way, 1.5, 0.9, SMOKE)
+        }
+        Struck(at, how) => struck(at, how)
+    }
+}
+
+-- Whether a vehicle that is drawn stands in the next stretch of its way.
+client fn stopped(tracer: Tracer, to: Vector3) -> bool {
+    let way = to - tracer.at
+
+    screen.things().find(|mover| {
+        let found = if car_of(mover.near)?.number == tracer.number { nil } else { aboard(mover) }
+        let there = (found ?? return false).at.Position / METRE
+        let share = math.clamp((there - tracer.at).Dot(way) / way.Dot(way), 0, 1)
+        (tracer.at + way * share - there).Magnitude < NEAR
+    }) != nil
+}
+
+-- Whether it flies on.
+client fn flies_on(tracer: Tracer) -> bool {
+    let (to, velocity) = fly(tracer.shell, tracer.at, tracer.velocity)
+
+    if let far = meets(my_ground, tracer.at, to) {
+        struck(tracer.at + (to - tracer.at).Unit * far, if tracer.shell.bursts > 0 { .Blast } else { .Dust })
+        return false
+    } else if stopped(tracer, to) {
+        return false
+    }
+
+    tracer.at = to
+    tracer.velocity = velocity
+    true
+}
+
+pub client fn draw_shots(dt: number) {
+    for tracer in Tracer {
+        tracer.since += dt
+        var flies = true
+
+        while flies and tracer.since >= STEP {
+            tracer.since -= STEP
+            flies = flies_on(tracer)
+        }
+
+        if not flies {
+            tracer.part.Destroy()
+            Tracer.remove(tracer)
+            continue
+        }
+
+        let at = tracer.at + tracer.velocity * tracer.since
+        tracer.part.CFrame = CFrame.lookAt(at * METRE, (at + tracer.velocity) * METRE)
+        tracer.part.Parent = workspace
+    }
+
+    for puff in Puff {
+        puff.age += dt
+        let share = puff.age / puff.lasts
+
+        if share >= 1 {
+            puff.part.Destroy()
+            Puff.remove(puff)
+            continue
+        }
+
+        puff.part.Size = Vector3.one * (puff.size * math.sqrt(math.min(share * 4 + 0.1, 1)))
+        puff.part.Transparency = share
+    }
+}

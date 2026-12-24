@@ -1,0 +1,238 @@
+use rivet.act.{RATE}
+use aboard.{aboard, carrier, mine}
+use arena.{arena}
+use battle.{mend}
+use crew.{muzzle}
+use drive.{placed}
+use fighter.{Fighter, learn, meet, wants}
+use ground.{ground}
+use heron.{HERON}
+use hit.{hit, machine}
+use numbers.{METRE}
+use outline.{mistakes}
+use pilot.{pilot}
+use plate.{limit}
+use rounds.{EXPLOSIVE, SOLID}
+use seats.{numbered}
+use shells.{fly, laid, speed_at}
+use story.{able, story}
+use things.{Car, Mover, Seat, man_of}
+use truck.{TRUCK}
+use umpire.{hits, station}
+use view.{played}
+
+-- The gun: against its figures, on a target that drives past at 100 ms, and against the program's car.
+
+test("the 2-pounder flies and hits as its table says") {
+    for (far, took, thick) in [(200, 0.26, 64), (400, 0.54, 58), (800, 1.16, 46), (1200, 1.85, 37)] {
+        let (rise, time) = laid(SOLID, far)
+        let needs = limit(SOLID, thick, 1)
+        print("{far} m: {time} s of {took}, {math.deg(rise)} degrees up; through {thick} mm it needs {needs} of its {speed_at(SOLID, far)} m/s")
+        expect(math.abs(time / took - 1) < 0.05)
+        expect(math.abs(needs / speed_at(SOLID, far) - 1) < 0.13)
+    }
+}
+
+test("the tables of both vehicles are whole") {
+    print(mistakes(HERON))
+    print(mistakes(TRUCK))
+
+    -- His head and the soldiers' are meant to stick out.
+    expect(mistakes(HERON).len() == 1 and mistakes(TRUCK).len() == 4)
+}
+
+let SIDE = Vector3(25, 1.1, 1)
+
+test("the same shot tells the same story, and armour of both kinds") {
+    for (name, table) in [("Heron", HERON), ("truck", TRUCK)] {
+        for shell in [SOLID, EXPLOSIVE] {
+            for (from, to) in [
+                (SIDE, Vector3(0, 1.1, 1.5)),
+                (SIDE, Vector3(0, 1.1, -1)),
+                (Vector3(0, 1.5, -25), Vector3(0, 2, 0)),
+                (Vector3(8, 1.5, -25), Vector3(0, 1, -1.5)),
+                (Vector3(-25, 1, 0), Vector3(-1, 0.5, 1.4)),
+            ] {
+                let told: [string] = []
+                var drives = 0.0
+
+                for _ in 1..2 {
+                    let one = machine(table)
+                    let stages = hit(one, shell, from, (to - from).Unit * speed_at(shell, 500), 7, sway: 0.03)
+                    told.push(story(one, shell, 500, stages))
+                    drives = able(one).drive
+                }
+
+                print("{name}: {told[1]} ({drives})")
+                expect(told[1] == told[2])
+            }
+        }
+    }
+}
+
+-- Whether a shell hits a car that drives on evenly.
+fn lands(from: Vector3, way: Vector3, other: Car) -> bool {
+    let target = machine(HERON)
+    var at = from
+    var velocity = way * SOLID.speed
+
+    for i in 1..150 {
+        let (to, slower) = fly(SOLID, at, velocity)
+        let place = (other.at + other.speed * (i / RATE)) * CFrame(-HERON.chassis.middle)
+
+        if (place.Position - at).Magnitude < 20 {
+            let there: Vector3 = place.PointToObjectSpace(at)
+            let going: Vector3 = place.VectorToObjectSpace(velocity)
+
+            if hit(target, SOLID, there, going, i, within: (to - at).Magnitude).len() > 0 {
+                return true
+            }
+        }
+
+        at = to
+        velocity = slower
+    }
+
+    false
+}
+
+test("the program misses as a man does, and less with each shot") {
+    let car = Car(at: CFrame(0, 100, 0))
+    let from = Vector3(0, 101, -2)
+
+    for (far, speed) in [(200, 0), (400, 0), (600, 0), (800, 0), (400, 8)] {
+        let other = Car(at: CFrame(0, 100, -far) * CFrame.Angles(0, math.pi / 2, 0), speed: Vector3(-speed, 0, 0))
+        let hits = [0, 0, 0]
+
+        for _ in 1..100 {
+            let fighter = Fighter(number: 1, to: 0, back: 0)
+            meet(fighter, 2)
+
+            for shot in 1..3 {
+                let (way, _) = wants(fighter, car, other, SOLID, from)
+                hits[shot] += if lands(from, way, other) { 1 } else { 0 }
+                learn(fighter)
+            }
+        }
+
+        print("{far} m away at {speed * 3.6} km/h: of 100 shots {hits[1]} hit, of the second {hits[2]}, of the third {hits[3]}")
+        expect(hits[3] >= hits[1] - 10)
+    }
+}
+
+------------------------------------------------------------------------
+-- A gunner who lays the gun without a mistake, to see where his shells go
+------------------------------------------------------------------------
+
+client var aims_at = 0
+client var fired = 0
+client var last = 0.0
+
+client fn lay_exactly() {
+    played = |hands| {
+        let (found, _, man) = mine() ?? return
+        let other = aboard(carrier(Seat(car: 0, number: aims_at, place: 1)) ?? return) ?? return
+        let shell = SOLID
+        let car = found.at.Rotation + found.at.Position / METRE
+        let (from, points) = muzzle(found.vehicle, car, man.turn, man.lift)
+        let vehicle = other.vehicle
+        let to = (other.at.Rotation + other.at.Position / METRE) * (vehicle.hull_at - vehicle.chassis.middle)
+        let (_, takes) = laid(shell, (to - from).Magnitude)
+        let to = to + (other.car.speed - found.car.speed) * takes
+        let far = (to - from).Magnitude
+        let (rise, _) = laid(shell, far)
+        let way = to - from
+        let up = math.asin(way.Unit.Y) + rise
+        let round = math.atan2(-way.X, -way.Z)
+        let wants = CFrame.Angles(0, round, 0) * CFrame.Angles(up, 0, 0) * Vector3(0, 0, -1)
+        let inside: Vector3 = car.VectorToObjectSpace(wants)
+        hands.turn = math.atan2(-inside.X, -inside.Z)
+        hands.lift = math.asin(inside.Y)
+
+        if (points - wants).Magnitude * far < 0.4 and man.gun.wait == 0 and os.clock() - last > 1 {
+            hands.fire.press()
+            last = os.clock()
+            fired += 1
+        }
+    }
+}
+
+client remote fn shoot_at(number: int) {
+    aims_at = number
+    lay_exactly()
+}
+
+client remote fn roll_to_and_fro() {
+    played = |hands| {
+        hands.gas = math.sin(os.clock() * 0.4) * 0.6
+    }
+}
+
+client remote fn ask_fired() {
+    tell_fired(fired)
+}
+
+var told_fired = 0
+
+server remote fn tell_fired(_: Player, count: int) {
+    told_fired = count
+}
+
+fn mover_of(player: Player) -> Mover {
+    arena.of(player).find(|mover| man_of(mover.near) != nil)!
+}
+
+fn put(number: int, x: number, z: number, yaw: number) {
+    let (mover, car) = numbered(number)!
+    let there = placed(ground, car.model.table(), x, z, yaw)
+    there.model = car.model
+    there.number = car.number
+    there.side = car.side
+    mover.near.what = .Car(there)
+}
+
+test("at 100 ms a shell hits what the gunner's screen had in its way, while both drive") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    await task.wait(1)
+    let number = man_of(mover_of(ana).near)!.seat!.number
+    let target = station(.Heron, 0, side: .East)
+    let struck: [Vector3] = []
+    let way = [-1]
+
+    -- The target drives to and fro on the road, a mended car every time it is hit.
+    let old = arena.before!
+
+    arena.before = |tick| {
+        old(tick)
+        let (mover, car) = numbered(target)!
+        let x = car.at.Position.X
+
+        if x < -640 {
+            way[1] = 1
+        } else if x > -480 {
+            way[1] = -1
+        }
+
+        pilot(ground, HERON, car, mover.hands, if way[1] < 0 { -700 } else { -400 }, fastest: 10)
+
+        for one in hits {
+            if one.number == target {
+                let there: Vector3 = car.at.PointToObjectSpace(one.at)
+                struck.push(there)
+                print("{math.round(one.far)} m, at {car.speed.Magnitude * 3.6} km/h: {there}")
+                mend(target)
+            }
+        }
+    }
+
+    put(target, -480, ground.on_road(-480).Z, ground.heading(-480) + math.pi)
+    put(number, -560, 110, 0)
+    roll_to_and_fro(ana)
+    shoot_at(ben, target)
+    await task.wait(50)
+    ask_fired(ben)
+    await task.wait(0.5)
+    print("{told_fired} fired, {struck.len()} hit")
+    expect(told_fired >= 5 and struck.len() >= told_fired - 1)
+}

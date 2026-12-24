@@ -1,8 +1,12 @@
+use rivet.act.{RATE}
 use aboard.{Aboard, mine, worker}
 use arena.{me, screen}
-use things.{car_of, man_of}
-use vehicle.{Place}
-use view.{wish}
+use numbers.{METRE}
+use shells.{laid}
+use things.{Gun, Man, car_of, man_of}
+use vehicle.{Place, Turret}
+use umpire.{pointed, points_until, stories}
+use view.{sighted, wish}
 
 -- What the player reads from where he sits: the driver's instruments, or where the turret points. Under it, who is in
 -- which seat.
@@ -10,12 +14,27 @@ use view.{wish}
 client var line = ""
 client var crew = ""
 
+-- How far under the middle of the picture a shell comes down, as a share of it, for each of `FAR`.
+let FAR = [400, 600, 800, 1000]
+client var marks: [number] = []
+
+-- Where the place that somebody points at is in the picture, and how far off.
+client var points: Vector2? = nil
+client var points_far = ""
+client var dark = 0.0
+client var broken = ""
+
 client fn degrees(turn: number) -> string {
     let whole = math.round(math.deg(turn))
     if whole == 0 { "ahead" } else if whole > 0 { "{whole} left" } else { "{-whole} right" }
 }
 
-client fn reads(found: Aboard, place: Place) -> string {
+client fn holds(turret: Turret, gun: Gun) -> string {
+    let shell = turret.shells[gun.shell].name
+    if gun.wait > 0 { "loading: {shell}, {math.ceil(gun.wait / RATE)} s" } else { "{shell} loaded" }
+}
+
+client fn reads(found: Aboard, place: Place, man: Man) -> string {
     let car = found.car
     let speed = "{math.round(math.abs(car.speed.Dot(car.at.LookVector)) * 3.6)} km/h"
 
@@ -24,14 +43,17 @@ client fn reads(found: Aboard, place: Place) -> string {
         return "{speed}     gear {gear}     {math.round(car.revs / 100) * 100} turns"
     }
 
-    if found.vehicle.turret == nil { speed } else { "turret {degrees(found.turn)}     {speed}" }
+    let turret = found.vehicle.turret ?? return speed
+    let gun = if place.job == .Gunner { "     {holds(turret, man.gun)}" } else { "" }
+    "turret {degrees(found.turn)}{gun}     {speed}"
 }
 
 client fn seats(found: Aboard, place: Place) -> string {
     let names: [string] = []
 
     for (i, seat) in found.vehicle.places.enumerate() {
-        let who = if let other = worker(found.car, i) { other.player?.DisplayName ?? "program" } else { "free" }
+        let other = worker(found.car, i)
+        let who = if other == nil { "free" } else if man_of(other!.near)?.out == true { "out" } else { other!.player?.DisplayName ?? "program" }
         names.push("{i} {seat.name}: {if seat.at == place.at { "you" } else { who }}")
     }
 
@@ -52,9 +74,61 @@ client fn near_by() -> string {
     ""
 }
 
+client fn state(found: Aboard) -> string {
+    let car = found.car
+
+    if car.blown {
+        "blown up"
+    } else if car.burning {
+        "IT BURNS     E: get out"
+    } else if car.able.drive == 0 {
+        "it can't drive"
+    } else if car.able.shoot == 0 and found.vehicle.turret != nil {
+        "it can't shoot"
+    } else {
+        ""
+    }
+}
+
+client fn in_sight(camera: Camera, turret: Turret, gun: Gun) {
+    let high = math.tan(math.rad(camera.FieldOfView) / 2) * 2
+
+    marks = FAR.map(|far| {
+        let (rise, _) = laid(turret.shells[gun.shell], far)
+        0.5 + math.tan(rise) / high
+    })
+}
+
+client fn show_point(camera: Camera) {
+    let at = pointed
+
+    if at == nil or Moment.now() > points_until {
+        points = nil
+        return
+    }
+
+    let (there, seen) = camera.WorldToViewportPoint(at! * METRE)
+    let size = camera.ViewportSize
+    points = if seen { Vector2(there.X / size.X, there.Y / size.Y) } else { nil }
+    points_far = "{math.round((at! - camera.CFrame.Position / METRE).Magnitude / 10) * 10} m"
+}
+
 pub client fn tell() {
-    if let (found, place, _) = mine() {
-        line = reads(found, place)
+    let camera = workspace.CurrentCamera ?? return
+    marks = []
+    dark = 0
+    broken = ""
+    show_point(camera)
+
+    if let (found, place, man) = mine() {
+        broken = state(found)
+        dark = if man.out { 0.75 } else { 0 }
+
+        if place.job == .Gunner and sighted {
+            in_sight(camera, found.vehicle.turret ?? return, man.gun)
+        }
+
+        line = if man.out { "you were hit" } else { reads(found, place, man) }
         crew = seats(found, place)
     } else {
         line = near_by()
@@ -62,12 +136,14 @@ pub client fn tell() {
     }
 }
 
-client fn text(words: string, down: number, size: int) -> TextLabel {
+client fn text(words: string, down: number, size: int, lines: int = 1) -> TextLabel {
     TextLabel(
         Text: words,
         AnchorPoint: Vector2(0.5, 1),
         Position: UDim2.fromScale(0.5, down),
-        Size: UDim2(0, 1100, 0, size + 10),
+        Size: UDim2(0, 1100, 0, size * lines + 10),
+        TextWrapped: true,
+        TextYAlignment: .Bottom,
         BackgroundTransparency: 1,
         TextColor3: Color3.fromRGB(235, 235, 230),
         TextStrokeTransparency: 0.2,
@@ -80,6 +156,10 @@ client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
     ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
+        Frame(Size: UDim2.fromScale(1, 1), BackgroundColor3: Color3.new(0, 0, 0), BackgroundTransparency: 1 - dark)
+
+        text(stories.join("\n"), 0.24, 20, lines: 8)
+        text(broken, 0.9, 24)
         text(line, 0.95, 24)
         text(crew, 0.985, 16)
 
@@ -89,6 +169,43 @@ client {
             Size: UDim2(0, 4, 0, 4),
             BackgroundColor3: Color3.fromRGB(235, 235, 230),
             BorderSizePixel: 0,
+        )
+
+        -- They stand close together, so their numbers are on both sides in turn.
+        for (i, down) in marks.enumerate() {
+            Frame(
+                AnchorPoint: Vector2(0.5, 0.5),
+                Position: UDim2.fromScale(0.5, down),
+                Size: UDim2(0, 60, 0, 1),
+                BackgroundColor3: Color3.fromRGB(235, 235, 230),
+                BorderSizePixel: 0,
+            )
+
+            TextLabel(
+                Text: "{FAR[i]}",
+                AnchorPoint: Vector2(i % 2, 0.5),
+                Position: UDim2(0.5, if i % 2 == 0 { 36 } else { -36 }, down, 0),
+                Size: UDim2(0, 60, 0, 14),
+                BackgroundTransparency: 1,
+                TextColor3: Color3.fromRGB(235, 235, 230),
+                TextStrokeTransparency: 0.2,
+                TextXAlignment: if i % 2 == 0 { .Left } else { .Right },
+                TextSize: 13,
+                Font: .BuilderSansBold,
+            )
+        }
+
+        TextLabel(
+            Visible: points != nil,
+            Text: "▼ {points_far}",
+            AnchorPoint: Vector2(0.5, 1),
+            Position: UDim2.fromScale(points?.X ?? 0.5, points?.Y ?? 0.5),
+            Size: UDim2(0, 120, 0, 24),
+            BackgroundTransparency: 1,
+            TextColor3: Color3.fromRGB(255, 214, 120),
+            TextStrokeTransparency: 0.2,
+            TextSize: 18,
+            Font: .BuilderSansBold,
         )
 
         -- Where the gunner's hands want the gun, until the cranks have brought it there.

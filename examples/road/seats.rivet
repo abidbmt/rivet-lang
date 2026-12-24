@@ -2,7 +2,7 @@ use arena.{arena}
 use drive.{placed}
 use fleet.{Model}
 use ground.{ground}
-use things.{Car, Man, Mover, Seat, car_of, man_of}
+use things.{Car, Gun, Man, Mover, Seat, Side, car_of, man_of}
 use vehicle.{Vehicle}
 
 -- Who sits where, which the server decides: getting in and out, and from one seat to another.
@@ -11,15 +11,20 @@ let REACH = 5            -- metres to the middle of a vehicle
 
 var made = 0
 
--- A vehicle on the road, at a place, looking east or west.
-pub fn park(model: Model, x: number, west: bool = false) -> Mover {
+-- A vehicle on the road, at a place, looking at the other side.
+pub fn park(model: Model, x: number, side: Side = .West) -> Mover {
     made += 1
     let mover = arena.add()
-    let car = placed(ground, model.table(), x, ground.on_road(x).Z, ground.heading(x) + if west { math.pi } else { 0 })
-    car.model = model
-    car.number = made
-    mover.near.what = .Car(car)
+    mover.near.what = .Car(fresh(model, made, x, side))
     mover
+}
+
+pub fn fresh(model: Model, number: int, x: number, side: Side) -> Car {
+    let car = placed(ground, model.table(), x, ground.on_road(x).Z, ground.heading(x) + if side == .East { math.pi } else { 0 })
+    car.model = model
+    car.number = number
+    car.side = side
+    car
 }
 
 -- The vehicle with a number, whoever leads it now.
@@ -33,6 +38,21 @@ pub fn numbered(number: int) -> (Mover, Car)? {
     }
 
     nil
+}
+
+-- Who is in a vehicle, and in which place.
+pub fn crew_of(number: int) -> [(Mover, int)] {
+    let found: [(Mover, int)] = []
+
+    for mover in arena.at.things() {
+        let seat = man_of(mover.near)?.seat ?? continue
+
+        if seat.number == number {
+            found.push((mover, seat.place))
+        }
+    }
+
+    found
 }
 
 fn is_in(mover: Mover, car: Mover, place: int) -> bool {
@@ -77,23 +97,45 @@ fn rise(man: Man) {
     if job == .Gunner {
         car.turn = man.turn
         car.lift = man.lift
+        car.gun = man.gun
+        man.gun = Gun()
     } else if job == .Driver {
         hand_over(mover, nil)
     }
 }
 
--- Into a seat that is free.
+-- Into a seat that is free, or whose man is out: then the two change places.
 pub fn sit(who: Mover, number: int, place: int) {
     let man = man_of(who.near) ?? return
     let (mover, car) = numbered(number) ?? return
     let vehicle = car.model.table()
 
-    if place < 1 or place > vehicle.places.len() or sits_in(mover, place) != nil {
+    if place < 1 or place > vehicle.places.len() or man.out or car.blown {
         return
     }
 
-    rise(man)
+    if let there = sits_in(mover, place) {
+        let its = man_of(there.near) ?? return
+        let mine = man.seat
+
+        if not its.out or mine?.number != number {
+            return
+        }
+
+        rise(its)
+        rise(man)
+        put(there, number, mine!.place)
+    } else {
+        rise(man)
+    }
+
+    put(who, number, place)
+}
+
+fn put(who: Mover, number: int, place: int) {
+    let man = man_of(who.near) ?? return
     let (mover, car) = numbered(number) ?? return
+    let vehicle = car.model.table()
     let seat = vehicle.places[place]
     let gunner = seat.job == .Gunner
     man.seat = Seat(car: mover.id, number: number, place: place)
@@ -101,6 +143,7 @@ pub fn sit(who: Mover, number: int, place: int) {
     man.speed = Vector3.zero
     man.turn = if gunner { car.turn } else { 0 }
     man.lift = if gunner { car.lift } else { 0 }
+    man.gun = if gunner { Gun(shell: car.gun.shell, wait: car.gun.wait) } else { Gun() }
 
     if seat.job == .Driver {
         hand_over(mover, who.player)
@@ -150,6 +193,10 @@ fn free(mover: Mover, vehicle: Vehicle) -> int? {
 -- Into the nearest vehicle with a seat free, or out of the one he is in.
 fn change(who: Mover) {
     let man = man_of(who.near) ?? return
+
+    if man.out {
+        return
+    }
 
     if man.seat != nil {
         get_out(who)
