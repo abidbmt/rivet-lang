@@ -958,15 +958,13 @@ fn mirror_keys(p: &Program, s: StructId) -> BTreeSet<ShowKey> {
 }
 
 /// What a value of this type holds, as keys: its structs' fields and the
-/// items of its lists and maps, at any depth.
+/// items of its lists and maps, at any depth, in an enum's cases too.
 fn type_keys(p: &Program, ty: TypeId) -> BTreeSet<ShowKey> {
-    fn ty_keys(p: &Program, ty: TypeId, seen: &mut Vec<StructId>, out: &mut BTreeSet<ShowKey>) {
+    fn ty_keys(p: &Program, ty: TypeId, seen: &mut Vec<TypeId>, out: &mut BTreeSet<ShowKey>) {
         match p.types.get(ty) {
+            Ty::Struct(..) | Ty::Entity(_) | Ty::OwnEnum(..) if seen.contains(&ty) => {}
             Ty::Struct(s, _) | Ty::Entity(s) => {
-                if seen.contains(s) {
-                    return;
-                }
-                seen.push(*s);
+                seen.push(ty);
                 for (name, t, _) in &p.structs[*s as usize].fields {
                     out.insert(ShowKey::Field(*s, name.clone()));
                     ty_keys(p, *t, seen, out);
@@ -986,6 +984,14 @@ fn type_keys(p: &Program, ty: TypeId) -> BTreeSet<ShowKey> {
                 ty_keys(p, *t, seen, out);
             }
             Ty::Optional(t) => ty_keys(p, *t, seen, out),
+            Ty::OwnEnum(e, _) => {
+                seen.push(ty);
+                for case in &p.enums[*e as usize].cases {
+                    for (_, t) in &case.fields {
+                        ty_keys(p, *t, seen, out);
+                    }
+                }
+            }
             _ => {}
         }
     }

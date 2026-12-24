@@ -1525,9 +1525,10 @@ fn part(text: &str, name: &str, keep: bool) -> String {
     out
 }
 
-/// The codec, with a set's lines only for a game that saves one.
-pub fn codec(sets: bool) -> String {
-    part(CODEC, "set", sets)
+/// The codec, with a set's lines only for a game that saves one, and those
+/// of an enum whose cases hold values only for one that saves such an enum.
+pub fn codec(sets: bool, cases: bool) -> String {
+    part(&part(CODEC, "set", sets), "case", cases)
 }
 
 /// `.mine` on a client, with a set's lines only for a game that saves one.
@@ -1570,9 +1571,36 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		return true, CFrame.new(table.unpack(raw))
 	end
 	if shape.cases then
-		-- A case is kept by its name, and is its place from 0 in Luau.
-		local at = if type(raw) == "string" then table.find(shape.cases, raw) else nil
+		-- A case is kept by its name, and is its place from 0 in Luau. One
+		-- that held values in an older save is the key of a table of them.
+		local name = if type(raw) == "table" then next(raw) else raw
+		local at = if type(name) == "string" then table.find(shape.cases, name) else nil
 		return at ~= nil, if at then at - 1 else nil
+--rivet:case
+	elseif shape.tags then
+		-- A case with values is kept as a table of them by name, under the
+		-- case's own name; one without is its name.
+		local name, values = raw, nil
+		if type(raw) == "table" then
+			name, values = next(raw)
+		end
+		local case = shape.tags[name]
+		if case == nil then
+			return false, nil
+		elseif case.whole then
+			return true, case.whole
+		end
+		values = if type(values) == "table" then values else {}
+		local out: { any } = { name }
+		for i, field in case do
+			local fits, value = rivet_decode(field[2], values[field[1]])
+			if not fits then
+				return false, nil
+			end
+			out[i + 1] = value
+		end
+		return true, out
+--rivet:end case
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
@@ -1661,6 +1689,22 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 	end
 	if shape.cases then
 		return true, shape.cases[v + 1]
+--rivet:case
+	elseif shape.tags then
+		local case = shape.tags[v[1]]
+		if case.whole then
+			return true, v[1]
+		end
+		local out = {}
+		for i, field in case do
+			local fits, value = rivet_encode(field[2], v[i + 1])
+			if not fits then
+				return false, nil
+			end
+			out[field[1]] = value
+		end
+		return true, { [v[1]] = out }
+--rivet:end case
 	elseif shape.maybe then
 		if v == nil then
 			return true, nil
@@ -3568,7 +3612,7 @@ pub fn rows(fields: bool, order: bool) -> String {
 /// same tables each time, so every name held for it or for what it holds
 /// stays good; then what follows it runs.
 const MINE: &str = r#"local function rivet_merge(shape: any, old: any, new: any): any
-	if type(shape) ~= "table" or shape.cases then
+	if type(shape) ~= "table" or shape.cases or shape.tags then
 		return new
 	elseif shape.maybe then
 		if new == nil then

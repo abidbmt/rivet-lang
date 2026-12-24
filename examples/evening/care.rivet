@@ -10,6 +10,7 @@ use valley.{Place}
 pub let AID = Place.Camp.at() + Vector3(8, 0, 2) * METRE
 
 pub fn hurt(evening: Evening, man: Trooper, wound: string, deadly: bool) {
+    evening.hits[if man.side == .South { 2 } else { 1 }] += 1
     do_to(evening, man, .Hit(wound, deadly))
     settle(evening, man)
 }

@@ -1,0 +1,182 @@
+use numbers.{METRE, numbers}
+use people.{Evening, Squad, Task, Trooper}
+use soldier.{Side}
+use ways.{Spot, Ways}
+
+-- What programs do about an enemy: behind something, half of them forward while the other half fires, and back when
+-- too few are left. Both sides do the same.
+
+struct Fit {
+    spot: Spot
+    worth: number
+}
+
+let APART = 2 * METRE
+
+-- The way from one point to another, and some way when they are the same.
+fn toward(from: Vector3, to: Vector3) -> Vector3 {
+    let off = to - from
+    if off.Magnitude > 0.1 { off.Unit } else { Vector3.xAxis }
+}
+
+-- Whether anybody of these minds an enemy near enough to fire at. One farther off stops nobody.
+pub fn contact(evening: Evening, men: [Trooper]) -> bool {
+    let range = numbers.fighting.stops * METRE
+    men.find(|man| man.up() and man.fights(evening.clock) and (man.foe_at - man.at).Magnitude < range) != nil
+}
+
+fn post_of(man: Trooper) -> Vector3 {
+    match man.task {
+        Post(at, _, _) => at
+        _ => man.at
+    }
+}
+
+-- The best place about a point from which an enemy can be shot at from behind something.
+fn cover_for(evening: Evening, ways: Ways, man: Trooper, about: Vector3, within: number, goal: Vector3? = nil) -> Spot? {
+    let fits: [Fit] = []
+
+    for spot in ways.covers(about, within) {
+        let off = man.foe_at - spot.at
+        let cover = spot.cover ?? continue
+
+        -- On the way somewhere a place counts only when it is nearer to there.
+        if let goal = goal {
+            if (spot.at - goal).Magnitude > (man.at - goal).Magnitude - 8 * METRE {
+                continue
+            }
+        }
+
+        if off.Magnitude < 9 * METRE or off.Unit.Dot(cover) < 0.62 {
+            continue
+        }
+
+        fits.push(Fit(spot: spot, worth: (spot.at - about).Magnitude + (spot.at - man.at).Magnitude * 0.4))
+    }
+
+    fits.sort(|a, b| a.worth < b.worth)
+    var tries = 0
+
+    for fit in fits {
+        let spot = fit.spot
+
+        if evening.men.find(|other| other.id != man.id and other.side == man.side and (post_of(other) - spot.at).Magnitude < APART) != nil {
+            continue
+        }
+
+        let from = spot.at + Vector3(0, 1.6 * METRE, 0)
+
+        if ways.field.first(ways.field.cells, from, man.foe_at + Vector3(0, 1.5 * METRE, 0) - from, 1) == nil {
+            return spot
+        }
+
+        tries += 1
+
+        if tries >= 4 {
+            break
+        }
+    }
+
+    nil
+}
+
+-- To a place from which they can fire, about a point, or down where they are.
+fn take_post(evening: Evening, ways: Ways, man: Trooper, about: Vector3, within: number) {
+    man.placed = evening.clock
+
+    if let spot = cover_for(evening, ways, man, about, within) {
+        man.task = .Post(spot.at, spot.cover ?? Vector3.xAxis, true)
+    } else if let spot = cover_for(evening, ways, man, about, within + 22) {
+        -- Nothing near: rather a run than the open.
+        man.task = .Post(spot.at, spot.cover ?? Vector3.xAxis, true)
+    } else {
+        let far = (about - man.at).Magnitude
+        let at = if far > 6 * METRE { ways.spots[ways.nearest(about)].at } else { man.at }
+        man.task = .Post(at, toward(at, man.foe_at), false)
+    }
+}
+
+-- Whether somebody's post is of any use against whom they mind.
+fn posted_well(man: Trooper) -> bool {
+    match man.task {
+        Post(at, look, behind) => behind and toward(at, man.foe_at).Dot(look) > 0.35
+        _ => false
+    }
+}
+
+-- Each man of a squad for himself, near its leader or in his place. The leader himself too, when a program leads.
+pub fn stand_and_fire(evening: Evening, ways: Ways, men: [Trooper], about: Vector3?, within: number) {
+    for man in men {
+        if man.player != nil or man.busy() or not man.fights(evening.clock) or evening.clock - man.placed < 4 {
+            continue
+        }
+
+        let strays = if let about = about { (post_of(man) - about).Magnitude > (within + 12) * METRE } else { false }
+
+        if strays or not posted_well(man) {
+            take_post(evening, ways, man, if strays { about! } else { man.at }, if strays { within } else { 16 })
+        }
+    }
+}
+
+-- One half goes on toward a goal, from one cover to the next, while the other fires. Gives nothing up: a squad that is
+-- outnumbered or kept down waits.
+pub fn bounds(evening: Evening, ways: Ways, squad: Squad, men: [Trooper], goal: Vector3) {
+    if evening.clock < squad.bounds {
+        return
+    }
+
+    let fighting = numbers.fighting
+    let foes: [int: bool] = [:]
+    var down = 0
+
+    for man in men {
+        if man.fights(evening.clock) {
+            foes[man.foe] = true
+        }
+
+        if man.scared > evening.clock {
+            down += 1
+        }
+    }
+
+    squad.bounds = evening.clock + fighting.bound_every * evening.luck.NextNumber(0.8, 1.3)
+
+    if foes.len() > men.len() * 1.3 or down * 2 > men.len() {
+        return
+    }
+
+    squad.half = 1 - squad.half
+
+    for (i, man) in men.enumerate() {
+        if i % 2 != squad.half or man.player != nil or man.busy() {
+            continue
+        }
+
+        let off = goal - man.at
+        let near = off.Magnitude < fighting.bound * METRE
+        let about = if near { goal } else { man.at + off.Unit * (fighting.bound * METRE) }
+
+        if man.foe == 0 {
+            man.foe_at = goal
+        }
+
+        if near {
+            take_post(evening, ways, man, goal, 16)
+        } else if let spot = cover_for(evening, ways, man, about, fighting.bound * 0.8, goal: goal) {
+            man.placed = evening.clock
+            man.task = .Post(spot.at, spot.cover ?? Vector3.xAxis, true)
+        } else {
+            -- No cover ahead: across the open, and down on the knee there.
+            man.placed = evening.clock
+            man.task = .Post(ways.spots[ways.nearest(about)].at, toward(about, man.foe_at), false)
+        }
+    }
+}
+
+-- Whether so few are left, against so many, that they had better go.
+pub fn too_few(evening: Evening, men: [Trooper], side: Side, at: Vector3, share: number) -> bool {
+    let up = men.filter(|man| man.up()).len()
+    let theirs = evening.men.filter(|man| man.side != side and man.up() and (man.at - at).Magnitude < 130 * METRE).len()
+    up <= share or theirs > up * 3
+}
