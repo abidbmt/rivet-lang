@@ -176,7 +176,7 @@ pub fn move(field: Field, near: Near, hands: Hands, tired: number, dt: number) {
 
 -- Where a climb from here goes: onto the edge, and down behind it, or up on top where it is wide. `nil`
 -- where there is nothing to climb.
-fn climb_from(field: Field, near: Near) -> (Vector3, Vector3)? {
+pub fn climb_from(field: Field, near: Near) -> (Vector3, Vector3)? {
     let walking = numbers.walking
     let feet = near.at.Y
     let ahead = ahead_of(near.yaw)

@@ -13,6 +13,9 @@ pub struct Round {
     number: int
     flight: Flight
 
+    -- Where it left the gun.
+    came: Vector3
+
     -- Steps in the air.
     age: int = 0
 
@@ -25,6 +28,8 @@ pub struct Hit {
     of: int
     number: int
     who: int
+    dead: bool = false
+    far: number = 0
 }
 
 pub enum Met {

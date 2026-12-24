@@ -9,7 +9,7 @@ use numbers.{METRE}
 use others.{gun_of, stance_of}
 use rounds.{Hit, Met, Round, flies, flies_on}
 use sounds.{load_sounds, one_of, play}
-use soldier.{Grip, Near, eased, fallen}
+use soldier.{Grip, Near, Soldier, eased, fallen}
 use view.{gun, shown}
 
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
@@ -314,6 +314,15 @@ client fn land(round: Round, met: Met) {
     }
 }
 
+-- A bullet that passes this player's own head is faster than its sound: it cracks.
+client fn crack(round: Round, man: Soldier) {
+    let eye = workspace.CurrentCamera!.CFrame.Position
+
+    if man.id == screen.own()?.id {
+        play(one_of("shot", 6), 0.4, at: eye + (round.came - eye).Unit * METRE, speed: 2.6)
+    }
+}
+
 -- Bullets fly on screen as they do on the server, among the others as this screen drew them.
 pub client fn draw_shots(dt: number) {
     flying.retain(|one| {
@@ -322,7 +331,7 @@ pub client fn draw_shots(dt: number) {
         while one.due >= 1 {
             one.due -= 1
 
-            if let met = flies(my_field, one.round, screen.things(), stance_of, |_| {}) {
+            if let met = flies(my_field, one.round, screen.things(), stance_of, |man| crack(one.round, man)) {
                 land(one.round, met)
                 return false
             }
@@ -369,7 +378,7 @@ client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
         play("tail", 0.6, at: from, carries: 400)
     }
 
-    flying.push(Flying(round: Round(of: of, number: number, flight: shot(from, way))))
+    flying.push(Flying(round: Round(of: of, number: number, flight: shot(from, way), came: from)))
 }
 
 client {
@@ -387,7 +396,7 @@ client {
                     play("cloth", 2)
                 }
             }
-            Struck(_, _, _) => {}
+            Struck(_, _, _, _, _, _) => {}
         }
     })
 

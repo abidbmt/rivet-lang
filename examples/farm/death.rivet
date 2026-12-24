@@ -1,0 +1,96 @@
+use arena.{heard, screen}
+use numbers.{METRE}
+use places.{place_name}
+use soldier.{eased}
+
+-- What a player is told: when they die, where the shot came from, and in their first life who is who.
+
+struct Death {
+    from: Vector3
+    at: number
+}
+
+client var death: Death? = nil
+pub client var line = ""
+
+-- The eye of who was hit: it goes down, and turns to where the shot came from. How far it has turned too.
+pub client fn dying(eye: CFrame) -> (CFrame, number) {
+    let death = death ?? return (eye, 0)
+    let age = os.clock() - death.at
+    let down = eased(age / 0.5)
+    let turned = eased((age - 0.35) / 0.8)
+    let at = eye.Position - Vector3(0, 0.35 * METRE * down, 0)
+    let there = CFrame.lookAt(at, death.from) * CFrame.Angles(0, 0, math.rad(16))
+    let falls = eye.Rotation * CFrame.Angles(math.rad(-14 * down), 0, math.rad(16 * down)) + at
+    (falls.Lerp(there, turned), turned)
+}
+
+pub client fn alive_again() {
+    if death != nil {
+        death = nil
+        line = ""
+    }
+}
+
+client fn say(text: string, seconds: number) {
+    line = text
+
+    after(seconds) {
+        if line == text {
+            line = ""
+        }
+    }
+}
+
+client {
+    heard.push(|sound| {
+        match sound {
+            Struck(of, _, _, from, part, dead) => {
+                let me = screen.own() ?? return
+
+                if of != me.id or not dead {
+                    return
+                }
+
+                death = Death(from: from, at: os.clock())
+                let far = math.round((from - me.near.at).Magnitude / METRE)
+
+                let where = match part {
+                    Head => "in the head"
+                    Body => "in the chest"
+                    Leg | Gun => "in the leg"
+                }
+
+                after(0.7) {
+                    say("Hit {where}, from {place_name(from)}, {far} metres away", 3.4)
+                }
+            }
+            _ => {}
+        }
+    })
+
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
+        TextLabel(
+            Text: line,
+            Visible: line != "",
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromScale(0.5, 0.82),
+            Size: UDim2(0, 760, 0, 40),
+            BackgroundTransparency: 1,
+            TextColor3: Color3.fromRGB(235, 235, 230),
+            TextStrokeTransparency: 0.6,
+            TextSize: 24,
+            Font: .BuilderSansBold,
+        )
+    }
+
+    while screen.own() == nil {
+        await task.wait(0.2)
+    }
+
+    let colour = if screen.own()!.near.side == .South { "blue" } else { "sand" }
+    let theirs = if colour == "blue" { "sand" } else { "blue" }
+    say("Your side wears {colour}. Shoot who wears {theirs}.", 7)
+}
