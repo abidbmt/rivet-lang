@@ -28,6 +28,14 @@ let MOST_BYTES = 940
 -- costs nothing. They fill no more than MOST_BYTES.
 let AGAIN = 4
 
+-- How much faster or slower a screen's steps run while its clock is put right: fast when hands are about
+-- to come too late, and hardly to be seen when they come too early.
+let CATCH_UP = 0.1
+let HOLD_BACK = 0.05
+
+-- More steps than this are made up for at once: until then hands come too late and are lost.
+let MOST_SLOWLY = 6
+
 -- So many steps later than others do slow messages come.
 let SLOW = 10
 
@@ -2091,6 +2099,8 @@ pub struct Screen[N, O, K, H, E] {
     moving: bool = false
     left: number = 0
     add: number = 0
+    at_once: bool = false
+    pace: number = CATCH_UP
     least: int = UNHEARD
     margins: int = 0
     settled: bool = false
@@ -2511,7 +2521,13 @@ pub struct Screen[N, O, K, H, E] {
             self.add += by
             self.least = UNHEARD
             self.margins = 0
-            self.first = self.at.tick + by
+
+            -- Hands that came too late were lost: at once. Else over many frames, since at 700 km/h a whole
+            -- step is 11 studs.
+            self.at_once = by > MOST_SLOWLY
+            self.pace = if by > 3 { CATCH_UP * 2 } else if by > 0 { CATCH_UP } else { HOLD_BACK }
+            let over = if self.at_once { 0 } else { math.ceil(math.abs(by) / self.pace) }
+            self.first = self.at.tick + by + over
             self.wait = self.first + SLOW
         }
     }
@@ -2540,6 +2556,14 @@ pub struct Screen[N, O, K, H, E] {
         self.theirs.part = 0
         self.check()
         self.left += dt * RATE
+
+        if self.add != 0 and not self.at_once {
+            let by = math.clamp(self.add, -dt * RATE * self.pace, dt * RATE * self.pace)
+            self.left += by
+            self.add -= by
+            self.early = if let early = self.early { early + by } else { nil }
+        }
+
         var due = math.max(math.floor(self.left + 1e-6), 0)
 
         if due > 0 {
@@ -2549,10 +2573,8 @@ pub struct Screen[N, O, K, H, E] {
         due = math.min(due, 10)
         var by = 0
 
-        if self.add >= 1 {
+        if self.at_once and self.add >= 1 {
             by = math.floor(math.min(self.add, math.max(due, 2)))
-        } else if self.add <= -1 and due > 0 {
-            by = -1
         }
 
         if by != 0 {

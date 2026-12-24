@@ -190,6 +190,7 @@ test("two cars that lean on each other at 700 km/h are in one place on every scr
         var backs = 0
         var steps = 0
         var again = 0
+        var pushed = 0.0
         var all_hits = 0
         var heard = 0
 
@@ -231,7 +232,15 @@ test("two cars that lean on each other at 700 km/h are in one place on every scr
                             let way = speed - was
                             let part = math.clamp((went - was).Dot(way) / math.max(way.Dot(way), 1e-9), 0, 1)
                             let jump = (went - was - way * part).Magnitude
-                            if car.player == screen.me { own.push(jump) } else { jumps.push(jump) }
+
+                            -- While the clock is put right, all of them go faster or slower together.
+                            if math.abs(screen.add) > 0.01 {
+                                pushed = math.max(pushed, jump)
+                            } else if car.player == screen.me {
+                                own.push(jump)
+                            } else {
+                                jumps.push(jump)
+                            }
                         }
                     }
 
@@ -271,13 +280,14 @@ test("two cars that lean on each other at 700 km/h are in one place on every scr
         }
 
         let near = at_touch.filter(|off| off < WIDE / 2).len() / at_touch.len() * 100
-        print("{way * 2000} ms: {hits} touches, {string.format("%.1f", near)} of 100 in place, half within {string.format("%.2f", quantile(at_touch, 0.5))} studs, the worst {string.format("%.2f", quantile(at_touch, 1))}; 999 of 1000 frames jump under {string.format("%.2f", quantile(jumps, 0.999))}, the worst {string.format("%.2f", quantile(jumps, 1))}, her own {string.format("%.2f", quantile(own, 0.999))} in {jumps.len()} frames; {all_hits} crashes, heard {heard}; went back {backs} times and ran {again} steps again in {steps}")
+        print("{way * 2000} ms: {hits} touches, {string.format("%.1f", near)} of 100 in place, half within {string.format("%.2f", quantile(at_touch, 0.5))} studs, the worst {string.format("%.2f", quantile(at_touch, 1))}; 999 of 1000 frames jump under {string.format("%.2f", quantile(jumps, 0.999))}, the worst {string.format("%.2f", quantile(jumps, 1))}, her own {string.format("%.2f", quantile(own, 0.999))} in {jumps.len()} frames, and {string.format("%.2f", pushed)} while the clock is put right; {all_hits} crashes, heard {heard}; went back {backs} times and ran {again} steps again in {steps}")
         expect(near > 98)
 
         -- The hands that the server has for the steps to come make the difference.
         expect(quantile(at_touch, 0.5) < 0.05 + way)
         expect(quantile(jumps, 0.999) < 0.5)
         expect(quantile(own, 0.999) < 0.6)
+        expect(pushed < 3.2)
         expect(math.abs(heard / (all_hits * 2) - 1) < 0.2)
     }
 }
