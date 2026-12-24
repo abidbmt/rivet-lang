@@ -1,32 +1,71 @@
--- Every sound lies in one uploaded file, and each plays its own stretch of it, in seconds.
+use rivet.hands.{GunSounds}
+use rivet.sound.{Gunshot, Recording}
 
-pub client let SHEET = [
-    "bolt": (0.2500, 0.3783),
-    "boltHome": (1.1957, 1.4730),
-    "cloth": (7.4317, 8.0399),
-    "dry": (8.2399, 8.3799),
-    "gear": (8.5799, 9.0273),
-    "magIn": (9.2273, 9.5846),
-    "magOut": (9.7846, 10.2019),
-    "magTap": (10.4019, 10.6993),
-    "shot1": (20.0993, 20.4366),
-    "shot2": (20.6366, 20.9699),
-    "shot3": (21.1699, 21.5106),
-    "shot4": (21.7106, 22.0555),
-    "shot5": (22.2555, 22.5850),
-    "shot6": (22.7850, 23.1436),
-    "steel1": (23.3436, 25.0945),
-    "steel2": (25.2945, 26.9141),
-    "steel3": (27.1141, 28.9963),
-    "step1": (29.1963, 29.8163),
-    "step2": (30.0163, 30.6136),
-    "step3": (30.8136, 31.4109),
-    "step4": (31.6109, 32.2083),
-    "stone1": (32.4083, 33.2615),
-    "stone2": (33.4615, 34.2747),
-    "stone3": (34.4747, 35.3723),
-    "tail": (35.5723, 37.2723),
-    "wood1": (37.4723, 38.0986),
-    "wood2": (38.2986, 38.8703),
-    "wood3": (39.0703, 39.7703),
-]
+-- Every sound lies in one of two files, and each recording is a stretch of one, in seconds.
+
+asset struct Gunfire {
+    @id(89584015883763)
+    sheet: Sound
+
+    -- Shots recorded beside the gun, 50 metres off and 300 metres off, cracks, and steps.
+    @id(132296079860276)
+    field: Sound
+}
+
+client fn shot(takes: [(number, number)]) -> Recording {
+    Recording(file: Gunfire.field, takes: takes, near: 12, carries: 900, says: .Some)
+}
+
+-- A run is heard 50 metres off, as `heard_as` has it.
+client fn step(takes: [(number, number)]) -> Recording {
+    Recording(file: Gunfire.field, takes: takes, loud: 1.25, near: 2, carries: 50, warns: 10)
+}
+
+-- What the player's own hands do, in their own head.
+client fn own(from: number, to: number, loud: number = 0.62) -> Recording {
+    Recording(file: Gunfire.sheet, takes: [(from, to)], loud: loud)
+}
+
+client let STONES = [(32.4083, 33.2615), (33.4615, 34.2747), (34.4747, 35.3723)]
+client let WOODS = [(37.4723, 38.0986), (38.2986, 38.8703), (39.0703, 39.7703)]
+client let STEELS = [(23.3436, 25.0945), (25.2945, 26.9141), (27.1141, 28.9963)]
+
+pub client let SOUNDS = GunSounds(
+    shot: Gunshot(
+        near: shot([(0.25, 0.5873), (0.8373, 1.1706), (1.4206, 1.7606), (2.0106, 2.3506)]),
+        mid: shot([(2.6006, 3.5506), (3.8006, 4.7506), (5.0006, 5.9506), (6.2006, 7.1506)]),
+        far: shot([(7.4006, 9.1006), (9.3506, 11.0506), (11.3006, 13.0006)]),
+        crack: Recording(
+            file: Gunfire.field,
+            takes: [(13.2506, 13.3606), (13.6106, 13.7206), (13.9706, 14.0806), (14.3306, 14.4489)],
+            loud: 0.55,
+            near: 400,
+            carries: 900,
+            says: .Some,
+        ),
+    ),
+    own_shot: Recording(
+        file: Gunfire.sheet,
+        takes: [(20.0993, 20.4366), (20.6366, 20.9699), (21.1699, 21.5106), (21.7106, 22.0555), (22.2555, 22.5850), (22.7850, 23.1436)],
+        loud: 0.62,
+        says: .Some,
+    ),
+    tail: own(35.5723, 37.2723, loud: 0.37),
+    bolt: own(0.25, 0.3783, loud: 0.56),
+    bolt_home: own(1.1957, 1.4730),
+    dry: own(8.2399, 8.3799),
+    gear: own(8.5799, 9.0273),
+    cloth: own(7.4317, 8.0399),
+    mag_out: own(9.7846, 10.2019),
+    mag_in: own(9.2273, 9.5846),
+    mag_tap: own(10.4019, 10.6993),
+    stone: Recording(file: Gunfire.sheet, takes: STONES, loud: 1.6),
+    wood: Recording(file: Gunfire.sheet, takes: WOODS, loud: 1.6),
+    steel: Recording(file: Gunfire.sheet, takes: STEELS, loud: 1.6, carries: 150),
+    wound: Recording(file: Gunfire.sheet, takes: WOODS, loud: 0.9),
+)
+
+-- Boots, by what is under them.
+pub client let ON_GRASS = step([(14.6989, 14.9588), (15.2088, 15.4688), (15.7188, 15.9788), (16.2289, 16.4888), (16.7388, 16.9989), (17.2489, 17.5088)])
+pub client let ON_STONE = step([(21.2989, 21.5389), (21.7889, 22.0288), (22.2788, 22.5189), (22.7689, 23.0088), (23.2588, 23.4989), (23.7489, 23.9888)])
+pub client let ON_WOOD = step([(24.2388, 24.5788), (24.8288, 25.1688), (25.4188, 25.7588), (26.0088, 26.3488), (26.5988, 26.9388), (27.1888, 27.5288)])
