@@ -1,0 +1,16 @@
+pub client input struct Keys {
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    walk: Vector2
+
+    @keys(.LeftShift, .ButtonL3, touch: "Run")
+    run: bool
+
+    @keys(.MouseLeftButton, .ButtonR1, touch: "Cut")
+    cut: bool
+
+    @keys(.R, .ButtonR2, touch: "Heavy")
+    heavy: bool
+
+    @keys(.MouseRightButton, .ButtonL1, touch: "Shield")
+    guard: bool
+}
