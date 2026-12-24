@@ -336,7 +336,7 @@ def stook():
     """Sheaves that lean on one another, their ears together."""
     h = Heap('ValleyStraw', smooth=True)
     rng = np.random.default_rng(23)
-    corn = np.array([0.80, 0.71, 0.50])
+    corn = np.array([0.76, 0.70, 0.55])
     feet = [(x, s * 0.42) for x in (-0.5, -0.17, 0.17, 0.5) for s in (-1, 1)] + [(-0.78, 0), (0.78, 0)]
     for x, z in feet:
         top = np.array([x * 0.55 + rng.normal(0, 0.04), 1.12 + rng.normal(0, 0.06), z * 0.18])
@@ -349,7 +349,7 @@ def stook():
 def haystack(seed, r=2.0, high=3.2):
     h = Heap('ValleyStraw', smooth=True)
     rng = np.random.default_rng(seed)
-    hay = np.array([0.66, 0.59, 0.43])
+    hay = np.array([0.64, 0.59, 0.47])
     rows, n = [(0.88, -0.3, 0.45), (1.0, 0.5, 0.75), (1.04, 1.3, 0.95), (0.86, 2.1, 1.0), (0.5, 2.75, 1.05), (0.12, high, 1.0)], 14
     P, C = [], []
     for k, y, c in rows:

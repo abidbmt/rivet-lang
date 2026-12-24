@@ -98,7 +98,7 @@ def write(file, shapes):
 def skins():
     """A small plate for each ground: the game takes its picture for the ground it makes itself."""
     out = {}
-    for name in ('turf', 'stubble', 'soil', 'litter', 'gravel', 'mud', 'paved'):
+    for name in ('turf', 'stubble', 'soil', 'litter', 'yard', 'gravel', 'mud', 'paved'):
         h = Heap('skin ' + name)
         h.add([(0, 0, 0), (0, 0, 1), (1, 0, 1), (1, 0, 0)], [(0, 1, 2, 3)], (1, 1, 1), [(0, 0), (0, 1), (1, 1), (1, 0)], (0, 1, 0))
         out['Skin' + name.capitalize()] = h

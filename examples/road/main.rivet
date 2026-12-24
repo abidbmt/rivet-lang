@@ -4,13 +4,15 @@ use ground.{my_ground}
 use measure.{note}
 use picture.{draw_picture}
 use programs.{convoy, enemy, friend, run_programs}
+use rivet.daylight.{show_sky}
+use rivet.sky.{Weather, sky}
 use seats.{free, get_out, numbered, sit}
 use shots.{draw_shots, see}
 use things.{Mover}
 use told.{tell}
 use umpire.{umpire}
 use view.{look}
-use world.{build}
+use world.{build, draw_valley}
 
 -- Three to a car, a truck that a program drives to the farm and back, and an armoured car and a truck that come the other way.
 
@@ -20,6 +22,10 @@ arena.before = |tick| {
 }
 
 arena.run()
+
+-- Late on a summer's afternoon: the sun is behind whoever drives to the farm.
+sky.go(hour: 16.4, pace: 0)
+sky.turn(Weather(cloud: 0.25, sees: 9000, wind: Vector3(3, 0, 1)), over: 0)
 let herons: [int] = []
 
 -- Where cars stand in the camp and on the road out of it, metres east.
@@ -65,12 +71,14 @@ client {
         draw_all()
         draw_shots(dt)
         look(dt)
+        draw_valley(dt)
         draw_picture(dt)
         tell()
     }
 
     screen.heard = see
     screen.run()
+    show_sky()
     UserInputService.MouseBehavior = .LockCenter
     UserInputService.MouseIconEnabled = false
     await build(my_ground)

@@ -324,7 +324,26 @@ fn houses(valley: Valley, chance: Random) {
     house(valley, "Farmhouse", 690, -17, Vector3(14, 6, 9), 6)
     house(valley, "Barn", 706, 18, Vector3(18, 5, 8), 4)
     house(valley, "Stable", 728, -14, Vector3(9, 3, 5), 78)
-    stone_wall(valley, beside(valley, 640, 15), beside(valley, 660, 15), chance)
+
+    for (from, to, off) in [(652, 676, 11), (716, 742, 10), (655, 681, -10), (700, 742, -9)] {
+        stone_wall(valley, beside(valley, from, off), beside(valley, to, off), chance)
+    }
+
+    for (x, off) in [(714, -20), (736, 20)] {
+        let at = beside(valley, x, off)
+        valley.stand(at.X, at.Z, 3.6, 2.8, 3.6, kind: .Cloth)
+        show(valley, "Haystack", at.X, at.Z, turn: x)
+    }
+
+    heap(valley, 684, 12, ["Cask", "Cask", "Crate", "Cask"], chance)
+    heap(valley, 719, 12.5, ["Can", "Drum", "Tyre", "Drum"], chance)
+    let cart = beside(valley, 672, -11.5)
+    show(valley, "Gate", cart.X, cart.Z, turn: 62)
+
+    -- A cross at the sharp bend, where the road turns away before the avenue.
+    let cross = beside(valley, 406, -9)
+    valley.stand(cross.X, cross.Z, 1.6, 4, 1.6)
+    show(valley, "Cross", cross.X, cross.Z)
 }
 
 -- The camp the crews come from.
@@ -349,7 +368,32 @@ fn camp(valley: Valley, chance: Random) {
 
     let sign = beside(valley, -688, 6)
     show(valley, "Sign", sign.X, sign.Z, turn: 90)
-    let _ = chance
+
+    -- What a camp lives on, in heaps between the tents.
+    heap(valley, -729, 11, ["Crate", "Crate", "Ammo", "Ammo", "Crate"], chance)
+    heap(valley, -720, 13, ["Can", "Can", "Can", "Drum", "Can", "Can"], chance)
+    heap(valley, -708, 12, ["Ammo", "Ammo", "Ammo", "Crate"], chance)
+    heap(valley, -722, -12, ["Drum", "Drum", "Drum", "Tyre", "Tyre", "Can"], chance)
+    heap(valley, -708, -14, ["Crate", "Tyre", "Drum", "Can", "Can"], chance)
+
+    for (x, off, turn) in [(-694, 15, 92), (-698, 16, 95), (-694, -15, 88)] {
+        let at = beside(valley, x, off)
+        valley.stand(at.X, at.Z, 3.2, 1, 0.8, turn: turn)
+        show(valley, "Sandbags", at.X, at.Z, turn: turn)
+    }
+}
+
+-- Things put down beside one another, which a man walks round and a car pushes over.
+fn heap(valley: Valley, x: number, off: number, names: [string], chance: Random) {
+    let at = beside(valley, x, off)
+
+    for (i, name) in names.enumerate() {
+        let side = (i % 3 - 1) * 1.15 + chance.NextNumber(-0.2, 0.2)
+        let back = i // 3 * 1.2 + chance.NextNumber(-0.15, 0.15)
+        show(valley, name, at.X + side, at.Z + back, turn: chance.NextNumber(-25, 25))
+    }
+
+    valley.stand(at.X, at.Z + 0.5, 3.4, 0.8, 2, kind: .Wood)
 }
 
 -- Stands in the valley from the first step on.
@@ -386,12 +430,15 @@ pub fn stands(valley: Valley) {
 
     -- The mill at the ford, the bridge that was blown up, and what grows on a wet bank.
     house(valley, "Mill", FORD - 17, -17, Vector3(8, 7, 7), 90)
+    let bridge = beside(valley, FORD - 14, 15)
+    valley.put(bridge.X - 4, valley.water - 3, bridge.Z, 17, 6, 3.8)
+    valley.stood.push(Stood(name: "Bridge", at: CFrame(bridge.X, valley.water - 0.4, bridge.Z)))
 
     for i in 0..30 {
         let z = -185 + i * 12.5
         let x = FORD + 6 * math.sin(z / 30) + (if i % 2 == 0 { 9 } else { -9 }) + chance.NextNumber(-2, 2)
 
-        if math.abs(valley.off(x, z)) > 16 {
+        if math.abs(valley.off(x, z)) > (if x < FORD { 22 } else { 16 }) and valley.deep(x, valley.earth(x, z)) < 0.15 {
             tree(valley, "Willow{chance.NextInteger(1, 2)}", x, z, chance.NextNumber(0.7, 1.05), chance)
         }
     }

@@ -19,11 +19,101 @@ pub asset struct Grounds {
     kit: Model
 }
 
+pub asset struct Props {
+    @file("art/valley/props.glb")
+    kit: Model
+}
+
+-- The grains that the kit's own colours are laid on: place/MaterialService/ shows them, by the ids that
+-- `python3 art/valley/src/materials.py` takes from assets.lock.
+asset struct Grain {
+    @file("art/valley/grain/wall-color.jpg")
+    wall_color: Image
+
+    @file("art/valley/grain/wall-normal.jpg")
+    wall_normal: Image
+
+    @file("art/valley/grain/wall-rough.jpg")
+    wall_rough: Image
+
+    @file("art/valley/grain/rubble-color.jpg")
+    rubble_color: Image
+
+    @file("art/valley/grain/rubble-normal.jpg")
+    rubble_normal: Image
+
+    @file("art/valley/grain/rubble-rough.jpg")
+    rubble_rough: Image
+
+    @file("art/valley/grain/slate-color.jpg")
+    slate_color: Image
+
+    @file("art/valley/grain/slate-normal.jpg")
+    slate_normal: Image
+
+    @file("art/valley/grain/slate-rough.jpg")
+    slate_rough: Image
+
+    @file("art/valley/grain/planks-color.jpg")
+    planks_color: Image
+
+    @file("art/valley/grain/planks-normal.jpg")
+    planks_normal: Image
+
+    @file("art/valley/grain/planks-rough.jpg")
+    planks_rough: Image
+
+    @file("art/valley/grain/bark-color.jpg")
+    bark_color: Image
+
+    @file("art/valley/grain/bark-normal.jpg")
+    bark_normal: Image
+
+    @file("art/valley/grain/bark-rough.jpg")
+    bark_rough: Image
+
+    @file("art/valley/grain/iron-color.jpg")
+    iron_color: Image
+
+    @file("art/valley/grain/iron-normal.jpg")
+    iron_normal: Image
+
+    @file("art/valley/grain/iron-rough.jpg")
+    iron_rough: Image
+
+    @file("art/valley/grain/cloth-color.jpg")
+    cloth_color: Image
+
+    @file("art/valley/grain/cloth-normal.jpg")
+    cloth_normal: Image
+
+    @file("art/valley/grain/cloth-rough.jpg")
+    cloth_rough: Image
+
+    @file("art/valley/grain/stubble-color.jpg")
+    stubble_color: Image
+
+    @file("art/valley/grain/stubble-normal.jpg")
+    stubble_normal: Image
+
+    @file("art/valley/grain/stubble-rough.jpg")
+    stubble_rough: Image
+
+    @file("art/valley/grain/turf-color.jpg")
+    turf_color: Image
+
+    @file("art/valley/grain/turf-normal.jpg")
+    turf_normal: Image
+
+    @file("art/valley/grain/turf-rough.jpg")
+    turf_rough: Image
+}
+
 -- A thing of the kit is up to six shapes, each of one material, named after it: `CottageWall`, `CottageRoof`.
 let PARTS = ["Wall", "Trim", "Roof", "Wood", "Dark", "Leaves", "Bank", "Straw", "Iron", "Cloth", "Sack", "Far", ""]
 
 -- What has no edge that would be missed: no shadow of its own.
-let LIGHT = ["Dark", "Bank"]
+let LIGHT = ["Dark", "Bank", "Far"]
 
 client let known: [string: [MeshPart]] = [:]
 
@@ -35,7 +125,7 @@ pub client fn shapes(name: string) -> [MeshPart] {
 
     let found: [MeshPart] = []
 
-    for kit in [Grown.kit, Built.kit, Grounds.kit] {
+    for kit in [Grown.kit, Built.kit, Props.kit] {
         for part in PARTS {
             if let shape = kit.FindFirstChild(name + part) as? MeshPart {
                 if part != "Far" {

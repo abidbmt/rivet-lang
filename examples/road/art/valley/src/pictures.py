@@ -122,6 +122,7 @@ if __name__ == '__main__':
     turf().save('turf')
     Ground('withered_grass', 0.48, keep=0.6, tint=(1.0, 0.95, 0.76), contrast=1.3, flat=3, bump=1.4, rough=(0.3, 0.7)).save('stubble')
     Ground('brown_mud_03', 0.27, keep=0.6, tint=(1.04, 0.97, 0.84), contrast=0.8, flat=4, bump=1.2, rough=(0.5, 0.45)).save('soil')
+    Ground('grass_path_3', 0.33, keep=0.5, tint=(1.08, 0.98, 0.8), contrast=0.8, bump=0.8, rough=(0.3, 0.7)).save('yard')
     Ground('forest_leaves_03', 0.3, keep=0.8, contrast=0.8, rough=(0.4, 0.6)).save('litter')
     Ground('castle_wall_slates', 0.42, keep=0.55, contrast=0.85, flat=3, rough=(0.5, 0.5)).save('wall')
     Ground('broken_wall', 0.42, keep=0.35, contrast=0.9, flat=3, rough=(0.5, 0.5)).save('rubble')

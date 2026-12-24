@@ -75,7 +75,7 @@ pub struct Surface {
     fn laid(self, corner: int, skin: Skin) -> Vector2 {
         match skin {
             Gravel | Mud | Paved => Vector2(self.offs[corner] / STRIP + 0.5, self.alongs[corner] / LONG)
-            Turf | Stubble | Soil | Litter => Vector2(self.points[corner].X / TILE, self.points[corner].Z / TILE)
+            Turf | Stubble | Soil | Litter | Yard => Vector2(self.points[corner].X / TILE, self.points[corner].Z / TILE)
         }
     }
 }

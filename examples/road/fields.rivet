@@ -34,7 +34,7 @@ pub enum Land {
             Plough => .Soil
             Orchard => .Turf
             Wood => .Litter
-            Yard => .Soil
+            Yard => .Yard
         }
     }
 
@@ -58,6 +58,7 @@ pub enum Skin {
     Stubble
     Soil
     Litter
+    Yard
 
     -- The road's own, as wide as its middle and both edges.
     Gravel

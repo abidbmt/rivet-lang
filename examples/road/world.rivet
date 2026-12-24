@@ -1,5 +1,6 @@
 use beyond.{beyond, trees_beyond}
 use fields.{Land, Skin}
+use grass.{draw_grass}
 use ground.{Valley}
 use kit.{copied, copies, far_shape, skin_of}
 use numbers.{FORD, METRE, SIDE, WEST}
@@ -122,14 +123,22 @@ struct Square {
 }
 
 let SQUARE = 40         -- metres
+let AT_ONCE = 120       -- things put up in a frame, so that the picture goes on while the valley is made
 let NEAR = 150          -- metres to where a tree is a picture of itself
 
 client let squares: [Square] = []
 client var turn = 0
 
+-- What of the valley follows the eye, each frame.
+pub client fn draw_valley(_: number) {
+    let camera = workspace.CurrentCamera ?? return
+    draw_near(camera)
+    draw_grass(camera)
+}
+
 -- Which squares are shown whole, by how large they are in the picture. Some of them each frame, so that a gunner who
 -- puts his eye to the sight doesn't stop the picture.
-pub client fn draw_near(camera: Camera) {
+client fn draw_near(camera: Camera) {
     let eye = camera.CFrame.Position / METRE
     let way = camera.CFrame.LookVector
     let closer = 70 / camera.FieldOfView
@@ -165,7 +174,11 @@ client fn square_of(at: Vector3) -> Square {
 client fn plant(world: Folder, stood: [Stood]) {
     let found: [Vector3: Square] = [:]
 
-    for one in stood {
+    for (i, one) in stood.enumerate() {
+        if i % AT_ONCE == 0 {
+            await task.wait()
+        }
+
         let far = far_shape(one.name)
 
         -- A house is drawn whole from everywhere: it is what one knows a place by.
@@ -189,7 +202,6 @@ pub client fn build(land: Valley) {
     workspace.FindFirstChild("Baseplate")?.Destroy()
     workspace.FindFirstChildOfClass("SpawnLocation")?.Destroy()
     let world = Folder(Name: "Valley", Parent: workspace)
-    plant(world, land.stood)
 
     Part(
         Name: "Water",
@@ -221,6 +233,7 @@ pub client fn build(land: Valley) {
         await task.wait()
     }
 
+    await plant(world, land.stood)
     let country = beyond()
 
     for skin in Skin.cases {
@@ -228,7 +241,11 @@ pub client fn build(land: Valley) {
         await task.wait()
     }
 
-    for one in trees_beyond() {
+    for (i, one) in trees_beyond().enumerate() {
+        if i % (AT_ONCE * 3) == 0 {
+            await task.wait()
+        }
+
         if let shape = far_shape(one.name) {
             if let part = copied(shape, one.at, one.size) {
                 part.Parent = world
