@@ -154,7 +154,8 @@ pub server remote fn again(player: Player) {
         return
     }
 
-    let death = deaths.find(|death| death.victim == man.id and death.tick >= man.near.since.began) ?? return
+    let fell = arena.at.tick - man.near.since.steps()
+    let death = deaths.find(|death| death.victim == man.id and death.tick >= fell) ?? return
     man.kept().watches = arena.at.tick + LONGEST * RATE
     send(player, death, 0, 0, 0)
 }

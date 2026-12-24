@@ -1,6 +1,39 @@
 -- The last minutes again: every thing of an arena of `rivet.act`, what each player's screen showed of them,
 -- and every event, kept within a fixed memory, and a stretch of it played again on a player's screen.
 -- How to use it: framework/witness.md.
+--
+--     use rivet.act.{Nothing, RATE, Rules, host}
+--     use rivet.witness.{ScenePiece, scene_of, witness_of}
+--
+--     struct Near {
+--         at: CFrame = CFrame(0, 3, 0)
+--     }
+--
+--     let rules: Rules[Near, Nothing, Nothing, Nothing, string] = Rules(
+--         near: Near(),
+--         own: Nothing(),
+--         kept: Nothing(),
+--         hands: Nothing(),
+--         step: |_, _| {},
+--         place: |man| man.near.at,
+--     )
+--
+--     client let scene = scene_of(rules)
+--
+--     client remote fn show_again(piece: ScenePiece[Near, string]) {
+--         scene.hear(piece)
+--     }
+--
+--     let arena = host(rules)
+--     let witness = witness_of(arena, |player, piece| show_again(player, piece))
+--
+--     -- The last five seconds again, for a player who fell.
+--     fn again(player: Player) {
+--         let now = arena.at.tick
+--         let _ = witness.play(player, arena.at.all.map(|man| man.id), now - 5 * RATE, now)
+--     }
+--
+-- Change first: `minutes`, how much is kept, and `most`, the bytes it may take.
 
 use rivet.act.{Host, Rules, RivetClock, RivetTrack, Step, Thing, RATE}
 
@@ -1603,7 +1636,7 @@ pub struct Scene[N, O, K, H, E] {
 
     fn halfway(self, reel: RivetReel[N], near: N, tick: int) {
         let last = reel.ticks.len()
-        let track: RivetTrack[N, O] = RivetTrack(near: near, ticks: [reel.ticks[last], tick], nears: [reel.nears[last], near], evens: [true, false])
+        let track: RivetTrack[N, O] = RivetTrack(near: near, walks: self.rules.near_walks, ticks: [reel.ticks[last], tick], nears: [reel.nears[last], near], evens: [true, false])
         let thing: Thing[N, O, K, H] = Thing(id: 0, near: near, hands: self.rules.hands, track: track)
         self.step.view = tick - 2
         reel.nears.push(self.step.near(thing))
@@ -1689,7 +1722,7 @@ pub struct Scene[N, O, K, H, E] {
             return nil
         }
 
-        let track: RivetTrack[N, O] = RivetTrack(near: self.rules.near)
+        let track: RivetTrack[N, O] = RivetTrack(near: self.rules.near, walks: self.rules.near_walks)
         let thing: Thing[N, O, K, H] = Thing(id: id, near: self.rules.near, hands: self.rules.hands, track: track)
 
         self.fill(reel, thing, tick, tick + BLOCK)

@@ -1534,16 +1534,21 @@ impl Analysis {
 /// A file's tokens, up to its first mistake when it has one: a string left
 /// open colours what came before it.
 pub fn lex_lenient(text: &str) -> Vec<lexer::Token> {
-    match lexer::lex(text) {
-        Ok(t) => t,
-        Err(d) => {
-            let cut = (d.span.start as usize).min(text.len());
-            let mut cut = cut;
-            while !text.is_char_boundary(cut) {
-                cut -= 1;
-            }
-            lexer::lex(&text[..cut]).unwrap_or_default()
+    // Each bracket left open takes a cut of its own, the innermost first.
+    let mut text = text;
+    loop {
+        let d = match lexer::lex(text) {
+            Ok(tokens) => return tokens,
+            Err(d) => d,
+        };
+        let mut cut = d.span.start as usize;
+        if cut >= text.len() {
+            return Vec::new();
         }
+        while !text.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        text = &text[..cut];
     }
 }
 

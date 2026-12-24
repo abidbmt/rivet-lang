@@ -1,5 +1,5 @@
 use arena.{screen, shows}
-use bodies.{chest_of, place_of, shield_of, sword_of, throw}
+use bodies.{chest_of, meet, place_of, shield_of, sword_of, throw}
 use fighter.{Noise}
 use hud.{struck_from}
 use rivet.effect.{Burst, Effect, Flare, show, sparks}
@@ -32,9 +32,11 @@ client {
                 show(CUT, chest_of(of) ?? return, who: of, shake: if of == me { 1.6 } else if by == me { math.clamp(harm / 35, 0.5, 1.5) } else { 0 })
             }
             Blocks(of, by) => {
+                meet(of, aside: false)
                 show(BLOCKED, sword_of(by) ?? return, shake: if of == me or by == me { 0.9 } else { 0 })
             }
             Parries(of, _) => {
+                meet(of, aside: true)
                 show(PARRIED, shield_of(of) ?? return, shake: if of == me { 0.8 } else { 0 })
             }
             Clanks(_, at) => {

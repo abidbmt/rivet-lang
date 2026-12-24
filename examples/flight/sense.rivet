@@ -111,10 +111,11 @@ pub fn felt(wake: Wake, at: Vector3, now: number) -> number {
     most
 }
 
--- How much the head trembles, in radians, from all of it.
+-- How much the head trembles, in radians, from all of it. By the root: a little that a body feels
+-- plainly an eye hardly sees, and at 10 degrees the glass has to move by some lines already.
 pub fn tremble(body: Body, inside: Inside, wake: number) -> number {
-    let burner = if body.power > 78 { 0.0004 } else { 0.0 }
-    buffet(inside.alpha) * 0.12 + math.min(wake, 24) * 0.0008 + rough_at(body.at) * 0.0006 + burner
+    let burner = if body.power > 50 { 0.0006 } else { 0.0 }
+    math.sqrt(buffet(inside.alpha)) * 0.1 + math.min(wake, 24) * 0.0015 + rough_at(body.at) * 0.002 + burner
 }
 
 test("the sight goes when NASA's report says") {

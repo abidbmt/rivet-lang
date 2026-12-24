@@ -1,12 +1,10 @@
 use rivet.car.{stand_on}
-use rivet.sound.{SteadySound, keep, play}
 use aboard.{Aboard, aboard, mine}
 use arena.{me, screen}
 use crew.{turret_at}
 use ground.{my_ground}
 use numbers.{METRE, studs}
 use shape.{pieces}
-use sounds.{ENGINE, LOST}
 use things.{Man, Mover, Side, man_of}
 use vehicle.{Moves, Vehicle}
 use view.{behind}
@@ -22,7 +20,6 @@ struct Shown {
     offs: [CFrame]
     moves: [Moves]
     wheels: [BasePart]
-    engine: SteadySound?
 }
 
 struct Figure {
@@ -51,7 +48,7 @@ client fn plain(part: BasePart, folder: Folder) {
 
 client fn made(vehicle: Vehicle, side: Side) -> Shown {
     let folder = Folder(Name: vehicle.name, Parent: workspace)
-    let shown = Shown(folder: folder, parts: [], shades: [], offs: [], moves: [], wheels: [], engine: nil)
+    let shown = Shown(folder: folder, parts: [], shades: [], offs: [], moves: [], wheels: [])
 
     for piece in pieces(vehicle) {
         let part: BasePart = if piece.wedge { WedgePart() } else { Part() }
@@ -75,9 +72,6 @@ client fn made(vehicle: Vehicle, side: Side) -> Shown {
         plain(bar, folder)
         shown.wheels.push(bar)
     }
-
-    let hull = shown.parts[1]
-    shown.engine = keep(ENGINE, || hull.Position)
 
     shown
 }
@@ -110,15 +104,8 @@ client fn put(shown: Shown, found: Aboard) {
 
     let car = found.car
 
-    let runs = car.able.drive > 0 and not car.lost
-    shown.engine?.set(loud: if runs { 0.2 + 0.4 * math.clamp(car.motion.revs / 2800, 0, 1) } else { 0 }, speed: math.max(car.motion.revs, 400) / 1500)
-
     if car.lost != shown.lost {
         shown.lost = car.lost
-
-        if car.lost {
-            play(LOST, found.at.Position)
-        }
 
         for (i, part) in shown.parts.enumerate() {
             part.Color = if car.lost { BURNT } else { shown.shades[i] }
@@ -225,7 +212,6 @@ client fn draw_cars() {
     for (number, gone) in cars {
         if seen[number] == nil {
             gone.folder.Destroy()
-            gone.engine?.end()
             cars.remove(number)
         }
     }

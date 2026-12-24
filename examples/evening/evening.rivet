@@ -114,7 +114,6 @@ fn berth(squad: int, player: bool) -> Vector3 {
 fn leave_body(man: Soldier) {
     let left = arena.add()
     left.near = man.near.copy()
-    left.near.since = man.near.since.copy()
     corpses.push(Corpse(man: left, clock: evening.clock))
     arena.remove(man)
 }

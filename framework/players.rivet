@@ -1,4 +1,16 @@
--- Who can play. A player can play once their `Presence` is `Connected`:
+-- Who can play: `on Players.entered |player, stay|` for each as they come, and `Players.playing()` for all of them now.
+--
+--     on Players.entered |player, stay| {
+--         print("{player.Name} can play")
+--
+--         on stay.ended {
+--             print("{player.Name} left")
+--         }
+--     }
+--
+--     print(Players.playing().len())
+--
+-- A player can play once their `Presence` is `Connected`:
 -- loaded, with nothing such as a pre-roll ad in front of the game. Roblox's
 -- `PlayerAdded` fires as they start joining, before that. Each player is
 -- watched from `PlayerAdded`, and those here already when this starts,

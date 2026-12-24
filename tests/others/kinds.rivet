@@ -134,6 +134,36 @@ test("a car nobody hears of runs on, slows and stands, and comes back without a 
     }
 }
 
+test("a car that goes on exactly as guessed eases ahead when news of it comes again") {
+    let ana = await join("Ana")
+
+    -- No number is rounded on its way, so the news is just what this side guessed.
+    let r = rig(ana, |walker, _| {
+        if walker.near.what is .Vehicle {
+            walker.near.at += Vector3.new(1, 0, 0)
+        }
+    }, wire: Wire(way: 0.25, jitter: 0, loss: 0))
+
+    let _ = r.server.add(ana)
+    let car = r.server.add()
+    car.near.what = .Vehicle
+    r.run(3)
+    let pops = Pops()
+    r.wire.silent = true
+
+    for frame in 1..80 {
+        if frame == 20 {
+            r.wire.silent = false
+        }
+
+        r.frame()
+        pops.see(r.drawn(car.id)?.Position)
+    }
+
+    print("the largest pop {string.format("%.2f", pops.most)} studs, at 1 stud a step")
+    expect(pops.most < 0.7)
+}
+
 test("a car put somewhere else is there at once, and one that is gone is gone") {
     let ana = await join("Ana")
 
