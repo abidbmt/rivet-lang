@@ -1,0 +1,129 @@
+-- A camp that players build, and that is there the next evening: walls out of their sandbags, crates that
+-- everybody takes shells from, and wrecks that rot.
+
+use rivet.worlds.{Goods, World, things}
+
+let EVENING = 86400
+
+struct Wall {
+    at: Vector3
+    health: int = 100
+}
+
+struct Wreck {
+    at: Vector3
+    kind: string
+}
+
+struct Crate {
+    at: Vector3
+    shells: int = 0
+}
+
+saved struct Soldier {
+    bag: Goods = Goods(things: ["sandbag": 10])
+}
+
+let valley = World(name: "Valley", square: 128)
+let walls = things(valley, "wall", Wall(at: Vector3.zero), |wall| wall.at, ends: .Most(300))
+let wrecks = things(valley, "wreck", Wreck(at: Vector3.zero, kind: "tank"), |wreck| wreck.at, ends: .After(3 * EVENING))
+let crates = things(valley, "crate", Crate(at: Vector3.zero), |crate| crate.at, ends: .Most(20))
+
+valley.bags(|player| Soldier.of(player)?.bag) |saving| {
+    saving.kept = await Soldier.save(saving.player)
+}
+
+fn build_wall(player: Player, at: Vector3) -> string {
+    match await walls.build(player, Wall(at: at), |bag| { bag["sandbag"] -= 3 }) {
+        Ok(_) => ""
+        Err(why) => why.text()
+    }
+}
+
+fn take_shells(player: Player, count: int) -> string {
+    let crate = crates.all().find(|crate| crate.now.shells >= count) ?? return "No crate has that many"
+
+    let done = await crate.trade(player, |crate, bag| {
+        if crate.shells < count {
+            return
+        }
+
+        crate.shells -= count
+        bag["shell"] += count
+    })
+
+    match done {
+        Ok(_) => ""
+        Err(why) => why.text()
+    }
+}
+
+let evening = Lifetime()
+
+-- Each wall has a part of its own, as long as it stands.
+walls.added() until evening |wall, life| {
+    Part(Name: "Wall", Position: wall.now.at, Size: Vector3(8, 4, 2), Anchored: true, Parent: workspace) until life
+}
+
+valley.hold(Vector3(-256, 0, -256), Vector3(255, 0, 255)) until evening
+
+fn parts() -> int {
+    workspace.GetChildren().filter(|one| one.Name == "Wall").len()
+}
+
+test("a wall stands the next evening, and its sandbags are gone from the bag") {
+    let ana = await join("Ana")
+    await valley.loaded()
+    expect(await build_wall(ana, Vector3(10, 0, 10)) == "")
+    walls.all()[1].change(|wall| { wall.health -= 40 })
+    expect(parts() == 1)
+
+    await valley.reopen()
+    expect(walls.len() == 1)
+    expect(walls.all()[1].now.health == 60)
+    expect(parts() == 1)
+    expect(Soldier.of(ana)!.bag.things["sandbag"] == 7)
+}
+
+test("nobody builds with sandbags they don't have") {
+    let ana = await join("Ana")
+    await valley.loaded()
+
+    for i in 1..3 {
+        expect(await build_wall(ana, Vector3(i * 10, 0, 0)) == "")
+    }
+
+    print(await build_wall(ana, Vector3(50, 0, 0)))
+    expect(walls.len() == 3)
+    expect(Soldier.of(ana)!.bag.things["sandbag"] == 1)
+}
+
+test("shells go from a crate into a bag, and are never there twice") {
+    let ana = await join("Ana")
+    await valley.loaded()
+    let _ = crates.put(Crate(at: Vector3(0, 0, 40), shells: 100))
+    expect(await take_shells(ana, 30) == "")
+
+    await valley.reopen()
+    expect(crates.all()[1].now.shells == 70)
+    expect(Soldier.of(ana)!.bag.things["shell"] == 30)
+}
+
+test("a wreck is gone after three evenings") {
+    await valley.loaded()
+    let _ = wrecks.put(Wreck(at: Vector3(-40, 0, 0), kind: "tank"))
+    await valley.reopen(later: 2 * EVENING)
+    expect(wrecks.len() == 1)
+    await valley.reopen(later: EVENING)
+    expect(wrecks.len() == 0)
+}
+
+test("a square holds so many walls and no more") {
+    await valley.loaded()
+
+    for _ in 1..301 {
+        let _ = walls.put(Wall(at: Vector3(5, 0, 5)))
+    }
+
+    expect(walls.len() == 300)
+}

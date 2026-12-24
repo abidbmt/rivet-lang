@@ -1,36 +1,32 @@
 -- Every number that tunes the fight, but those of one kind of fighter, which are in kinds.rivet. Lengths
 -- are studs, written as metres; times are seconds and turns degrees.
 
+use rivet.melee.{Fencing}
+use rivet.turns.{Manners}
+
 pub let METRE = 1 / 0.28
 
--- Moving
-pub let FULL_SPEED_IN = 0.16
-pub let STOP_IN = 0.12
-pub let BACK_SHARE = 0.8        -- backwards and sideways, against forwards
-pub let GUARD_SHARE = 0.55      -- with the shield up
-pub let WIND_SHARE = 0.45       -- while a blow winds up
-pub let TURN = 720              -- a second, and less in a blow
-pub let WIND_TURN = 420
-pub let LIVE_TURN = 90
-
--- A blow
-pub let FEINT = 0.4             -- of its winding up may be broken off by the shield
-pub let RECOVERED = 0.5         -- of its recovery, before the shield comes up
-pub let HIT_STOP = 0.06         -- both stand still
-pub let BOUNCED = 0.45          -- off a shield or a wall
-pub let CUT_SHORT = 0.7         -- of a blade that a wall leaves free, below which the wall stops it
-pub let BLADE_ROUND = 0.05 * METRE
-
--- The shield
-pub let PARRY_REST = 0.35       -- the shield has to be down so long before it parries again
-pub let PARRIED = 1.4           -- how long whoever is parried stands open
-pub let OPEN_MORE = 1.5         -- times the harm of a blow on somebody who stands open
-pub let FRONT = 75              -- degrees to each side that a shield covers
-pub let BROKEN = 1.1            -- a shield with nothing left is beaten aside for so long
-pub let SHIELD_REST = 0.9       -- after a blow, until the arm gains strength again
-
--- Wounds close by themselves, for players and their friends
-pub let MENDS_AFTER = 6
+-- The blows and the shield
+pub let FENCING = Fencing(
+    feint: 0.4,
+    recovered: 0.5,
+    heavy_again: true,
+    hit_stop: 0.06,
+    bounced: 0.45,
+    cut_short: 0.7,
+    parry_rest: 0.35,
+    parried: 1.4,
+    open_more: 1.5,
+    front: 75,
+    broken: 1.1,
+    shield_rest: 0.9,
+    mends_after: 6,
+    turn: 720,
+    move_turn: 420,
+    cut_turn: 90,
+    guard_pace: 0.55,
+    move_pace: 0.45,
+)
 
 -- Raising a friend who has fallen
 pub let RAISED_IN = 2
@@ -44,29 +40,29 @@ pub let HEARS_RUN = 13 * METRE
 pub let HEARS_WALK = 6 * METRE
 pub let HEARS_CREEP = 1.5 * METRE
 pub let HEARS_STEEL = 18 * METRE
-pub let NOTICES_IN = 0.6
-pub let CALLS = 14 * METRE
-pub let FORGETS_AFTER = 5
-pub let SEARCHES = 4
-pub let CROWDED = 0.08              -- each who is after a player already makes them so much less wanted
-pub let LIES_FOR = 12               -- an enemy who has fallen
 
--- Whose turn it is
-pub let AT_ONCE = 2                 -- the weight of those who strike one player at a time
-pub let TURN_GAP = 0.6              -- between two who start, and up to so much more
-pub let TURN_GAP_MORE = 0.9
+-- How the enemies behave together
+pub let MANNERS = Manners(
+    at_once: 2,
+    gap: 0.6,
+    gap_more: 0.9,
+    unseen_waits: 1.5,
+    ring: 4,
+    ring_wide: 1.1 * METRE,
+    notices_in: 0.6,
+    calls: 14 * METRE,
+    searches: 4,
+    forgets_after: 5,
+    crowded: 0.08,
+    lies_for: 12,
+)
+
 pub let SIGN_NEAR = 7 * METRE        -- a mark shows who winds up unseen within this
-pub let RING = 4                    -- so many circle a player close by, and the others stand behind them
-pub let RING_WIDE = 1.1 * METRE     -- from one ring to the next
-pub let UNSEEN_WAITS = 1.5          -- somebody the player doesn't look at waits so much longer
 
 -- The friends the game plays for whoever is missing
 pub let GROUP = 3
 pub let KEEPS_BY = 3 * METRE        -- they walk so near to a player
 pub let FRIEND_SEES = 7 * METRE
-pub let FRIEND_READS = 0.7          -- how many of the blows at them they meet with the shield
-pub let FRIEND_RESTS = 1.1          -- between their blows, and up to so much more
-pub let FRIEND_RESTS_MORE = 1.6
 
 -- How hard it is for a player, from 0 to 1
 pub let STRAIN_HARM = 0.8           -- for all of their health

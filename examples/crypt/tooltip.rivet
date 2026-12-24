@@ -25,18 +25,19 @@ struct Shown {
 }
 
 fn shown_as(measure: Measure, kind: Kind) -> Shown {
-    let blow = kind.blows[1]
+    let kit = kind.kit
+    let move = kit.row[1]
 
     match measure {
-        Harm => Shown(what: "First blow", base: blow.damage, unit: " harm", places: 1)
-        Time => Shown(what: "First blow, start to end", base: blow.wind + blow.live + blow.recover, unit: " s", places: 2)
-        Reach => Shown(what: "Reach", base: kind.arm + kind.blade, unit: " m", times: 1 / METRE, places: 2)
-        Health => Shown(what: "Health", base: kind.health)
-        Mends => Shown(what: "Health back, a second", base: kind.mends, places: 1)
-        Shield => Shown(what: "The shield takes", base: kind.shield)
-        Gains => Shown(what: "The shield regains, a second", base: kind.gains, places: 1)
-        Parry => Shown(what: "A parry counts for", base: kind.parry, unit: " s", places: 2)
-        Pace => Shown(what: "Running", base: kind.run, unit: " m a second", times: 1 / METRE, places: 2)
+        Harm => Shown(what: "First blow", base: move.harm, unit: " harm", places: 1)
+        Time => Shown(what: "First blow, start to end", base: move.winds + move.cuts + move.recovers, unit: " s", places: 2)
+        Reach => Shown(what: "Reach", base: kit.reach(), unit: " m", times: 1 / METRE, places: 2)
+        Health => Shown(what: "Health", base: kit.health)
+        Mends => Shown(what: "Health back, a second", base: kit.mends, places: 1)
+        Shield => Shown(what: "The shield takes", base: kit.shield)
+        Gains => Shown(what: "The shield regains, a second", base: kit.gains, places: 1)
+        Parry => Shown(what: "A parry counts for", base: kit.parry, unit: " s", places: 2)
+        Pace => Shown(what: "Running", base: kind.paces.run, unit: " m a second", times: 1 / METRE, places: 2)
     }
 }
 

@@ -132,6 +132,17 @@ pub struct Evenings {
     lasts: number = 90
 }
 
+-- A row of sandbags: metres, how far before a man it lies, the seconds he is at it, and how many a squad of programs
+-- lays where it stops.
+pub struct Bags {
+    wide: number = 1.8
+    high: number = 1
+    deep: number = 0.6
+    ahead: number = 0.9
+    takes: number = 12
+    a_squad: int = 6
+}
+
 pub struct Numbers {
     man: Handling = Handling()
     evening: Evenings = Evenings()
@@ -140,6 +151,7 @@ pub struct Numbers {
     fighting: Fighting = Fighting()
     war: Wars = Wars()
     looking: Looking = Looking()
+    bags: Bags = Bags()
 }
 
 pub synced var numbers = Numbers(
