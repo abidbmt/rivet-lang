@@ -12,8 +12,8 @@ right, each before the next.
 import random
 import re
 
-from programs import LITERALS
-from tree import EXPRS, LINES, Node, block, cases, path_to, swap_in
+from programs import COMMON, LITERALS
+from tree import EXPRS, LINES, Node, block, cases, from_text, path_to, swap_in
 
 NEVER = "never"  # a `var` that is always false, though a function that never runs sets it
 TRUTH = "truth"  # the same, always true
@@ -473,9 +473,34 @@ def hidden(root, uid, rng):
     return True
 
 
+DECLARES = re.compile(r"(?:(?:value|entity) struct|struct|enum|trait|type|event fn|fn|let|var) (\w+)")
+SHARED = {DECLARES.match(n.text())[1] for n in from_text(COMMON)}
+MAIN = "-- main.rivet"  # the line between a program's two files, the shared one first
+
+
+def in_two(root, uid, rng):
+    """What every program shares, in a file of its own that the rest uses."""
+    if uid != root.uid:
+        return False
+    shared, names, rest = [], [], []
+    for n in root.parts:
+        declares = DECLARES.match(n.text())
+        if declares and declares[1] in SHARED:
+            names.append(declares[1])
+            shared.append(Node("raw", ["pub ", n]))
+        else:
+            rest.append(n)
+    text = "\n".join(n.text() for n in rest)
+    used = [n for n in names if re.search(rf"\b{n}\b", text)]
+    if not used:
+        return False
+    root.parts = [*shared, Node("raw", [MAIN]), Node("raw", [f"use shared.{{{', '.join(used)}}}"]), *rest]
+    return True
+
+
 TWINS = {
     f.__name__: f
-    for f in (hoist, never_changed, unused, once, swap, by_place, by_count, in_full, in_fn, same, as_any, if_truth, spelled, named, written_out, hidden, renamed)
+    for f in (hoist, never_changed, unused, once, swap, by_place, by_count, in_full, in_fn, same, as_any, if_truth, spelled, named, written_out, hidden, in_two, renamed)
 }
 
 
@@ -491,7 +516,10 @@ def choose(root, rng, only=None):
         if node.kind in LINES | EXPRS and rng.random() < share:
             out.append((rng.choice(names), node.uid, rng.randrange(1 << 30)))
     rng.shuffle(out)
-    if "renamed" in names:  # last, since the others write names of their own
+    # These last, since the others write names of their own.
+    if "in_two" in names and (only or rng.random() < 0.3):
+        out.append(("in_two", root.uid, rng.randrange(1 << 30)))
+    if "renamed" in names:
         out.append(("renamed", root.uid, rng.randrange(1 << 30)))
     return out
 
