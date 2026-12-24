@@ -7,6 +7,7 @@ use rivet.window.{fit, room}
 use rivet.witness.{ScenePiece, SceneView, scene_of, witness_of}
 use aimed.{Aim, aim_at, last_aims}
 use arena.{arena, screen}
+use bodies.{cry_out, forget_steps, hear_step}
 use body.{Stance, stood}
 use far.{eye_now}
 use field.{my_field}
@@ -15,7 +16,7 @@ use numbers.{METRE, numbers}
 use others.{act_out, draw_man, draw_only}
 use shapes.{shapes}
 use remember.{Seen, heard_then, last_seconds, seen_at}
-use shown.{dust_again, forget_steps, hand, hear_step, play_noise}
+use shown.{dust_again, hand, play_noise}
 use soldier.{Near, Noise, Side, Soldier, fallen, limits}
 use told.{line, silent}
 use view.{away}
@@ -784,8 +785,17 @@ client fn hear_again(now: Showing, me: int, was: SceneView, view: SceneView) {
 client fn show_noise(now: Showing, noise: Noise, me: int) {
     act_out(noise)
 
-    if not now.quiet {
-        play_noise(noise, me)
+    if now.quiet {
+        return
+    }
+
+    play_noise(noise, me)
+
+    if let Struck(of, _, _, _, _, dead) = noise {
+        if let man = scene.thing(of, now.view ?? return) {
+            cry_out(of, dead, of == me, man.near.body.at)
+            hand?.wounds(man.near.body.at + Vector3.yAxis * (1.2 * METRE))
+        }
     }
 }
 

@@ -34,7 +34,10 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [feet.rivet](feet.rivet), [arms.rivet](arms.rivet), [fall.rivet](fall.rivet) | Where the feet step, what the left hand does in a reload, and how a body falls |
 | [swings.rivet](swings.rivet) | How a foot goes in the steps a walk doesn't have, measured from recordings: a stop, down on the knee, a quick step and stairs. Where it lands is worked out, never recorded |
 | [worn.rivet](worn.rivet) | The body that wears the pose, in its side's uniform |
-| [shown.rivet](shown.rivet), [sounds.rivet](sounds.rivet) | The gun in your hands, the flash, the marks, the sounds |
+| [shown.rivet](shown.rivet) | The gun in your hands, the flash, the marks |
+| [sounds.rivet](sounds.rivet), [takes.rivet](takes.rivet) | Every sound, how loud it is and what gives way to it, and where each lies in the one uploaded file |
+| [bodies.rivet](bodies.rivet) | What you hear of the soldiers: steps by the ground and by walk or run, gear, breath after a run, cries, and a friend who calls that they reload |
+| [country.rivet](country.rivet) | The farm when nobody shoots: wind, leaves, birds that stop at the first shot, a gate that creaks |
 | [clips.rivet](clips.rivet) | The hands' clips |
 | [measure.rivet](measure.rivet) | What a playtest in Studio logs |
 | [morning.rivet](morning.rivet) | A foggy morning that the sun clears in a quarter of an hour, for players and programs alike. The farm starts at noon; in Studio the 5 key makes it morning |

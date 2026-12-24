@@ -1,7 +1,7 @@
 use chest.{draw_chests}
 use lamps.{light_up}
 use map.{CELL, DEEP, WIDE, is_stone}
-use masonry.{Piece, Plan, TOP, plan_crypt, square_key}
+use masonry.{Piece, Plan, SPRING, TOP, plan_crypt, square_key}
 use numbers.{METRE}
 use rooms.{Room}
 
@@ -117,6 +117,11 @@ pub fn build() {
                 }
 
                 from = -1
+            }
+
+            if stone and plan.closed.has(square_key(column, row)) {
+                let at = Vector3((column + 0.5) * CELL, (SPRING + TOP) / 2, (row + 0.5) * CELL)
+                let _ = block("Lintel", at, Vector3(CELL - 2 * INSET, TOP - SPRING, CELL - 2 * INSET), crypt)
             }
 
             if stone and from < 0 {

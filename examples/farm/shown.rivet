@@ -1,8 +1,9 @@
 use arena.{heard, screen}
+use bodies.{hear_bodies}
 use clips.{IDLE, RAISE, RELOAD, RELOAD_EMPTY}
+use country.{startle}
 use field.{Stuff, my_field}
 use harm.{Hit}
-use known.{heard_as}
 use measure.{answered, struck}
 use numbers.{METRE, numbers}
 use others.{gun_of, stance_of}
@@ -10,10 +11,10 @@ use rivet.bullet.{Round, flies, shot}
 use rivet.daylight.{flash_far}
 use rivet.effect.{Moments, show}
 use rivet.hands.{Carbine, Clips, Hand, by_feel, flash, load_of, take_up}
-use rivet.sound.{Recording, play, play_shot}
+use rivet.sound.{play, play_shot}
 use shapes.{limbs_met}
-use soldier.{Near, Noise, Soldier, fallen}
-use sounds.{ON_GRASS, ON_STONE, ON_WOOD, SOUNDS}
+use soldier.{Noise, Soldier}
+use sounds.{CASE, SELECT, SOUNDS, WHINE}
 use told.{say}
 use view.{away, gun, shoulders, shown}
 
@@ -55,12 +56,16 @@ client var flying: [Flying] = []
 -- What each bullet did, by where it left its gun: no two leave from the same spot to the last digit.
 client let moments: Moments[Vector3] = Moments()
 
+-- Of the bullets that hit something hard, those that glance off it.
+client let GLANCES = 0.2
+
 -- Where bullets struck in the last seconds, for a death that is shown again.
 struct Dust {
     clock: number
     kind: string
     at: Vector3
     side: Vector3
+    glances: bool
 }
 
 client let dust: [Dust] = []
@@ -69,13 +74,20 @@ client fn strike(stuff: Stuff, at: Vector3, side: Vector3) {
     let kind = match stuff {
         Steel => "steel"
         Wood => "wood"
-        _ => "stone"
+        Stone => "stone"
+        _ => "earth"
     }
 
     hand?.strikes(kind, at, side)
+    let glances = (kind == "stone" or kind == "steel") and math.random() < GLANCES
+
+    if glances {
+        play(WHINE, at)
+    }
+
     let now = os.clock()
     dust.retain(|one| one.clock > now - 12)
-    dust.push(Dust(clock: now, kind: kind, at: at, side: side))
+    dust.push(Dust(clock: now, kind: kind, at: at, side: side, glances: glances))
 }
 
 -- The dust that rose between two moments, once more. Its marks are on the walls already.
@@ -87,6 +99,10 @@ pub client fn dust_again(from: number, till: number) {
             let blow = hand.struck[one.kind]!.copy()
             blow.scar = nil
             show(blow, one.at, one.side)
+
+            if one.glances {
+                play(WHINE, one.at)
+            }
         }
     }
 }
@@ -96,60 +112,6 @@ client fn strike_man(round: Round, man: Soldier, at: Vector3) {
 
     if round.of == screen.own()?.id {
         struck.push(Hit(of: round.of, number: round.number, who: man.id))
-    }
-}
-
--- The steps each soldier has gone, as this screen shows them.
-client let paces: [int: int] = [:]
-
-client fn ground_under(feet: Vector3) -> Recording {
-    let up = Vector3.yAxis * (0.1 * METRE)
-
-    match my_field.struck(feet + up, feet - up)?.stuff ?? .Ground {
-        Stone | Steel => ON_STONE
-        Wood => ON_WOOD
-        _ => ON_GRASS
-    }
-}
-
--- A foot that comes down is heard: a run over the yard, a crouched step hardly over a room. `ear` is where the
--- player's own soldier stands.
-pub client fn hear_step(id: int, near: Near, mine: bool, ear: Vector3) {
-    let body = near.body
-    let gone = math.floor(body.stride * 2)
-    let before = paces[id] ?? gone
-    paces[id] = gone
-
-    if gone == before or fallen(near) {
-        return
-    }
-
-    let (carries, loud) = heard_as(body)
-
-    if mine {
-        play(ground_under(body.at), loud: 0.08 * loud)
-    } else if (body.at - ear).Magnitude < carries * METRE {
-        play(ground_under(body.at), body.at, loud: loud, by: id)
-    }
-}
-
--- The next step of everybody is the first: they are elsewhere now.
-pub client fn forget_steps() {
-    paces.clear()
-}
-
-client fn hear_steps() {
-    let me = screen.own()
-
-    for man in screen.things() {
-        let mine = man.id == me?.id
-        hear_step(man.id, if mine { shown } else { stance_of(man).near }, mine, shown.body.at)
-    }
-
-    for (id, _) in paces {
-        if screen.at.thing(id) == nil {
-            paces.remove(id)
-        }
     }
 }
 
@@ -186,7 +148,7 @@ pub client fn draw_shots(dt: number) {
         true
     })
 
-    hear_steps()
+    hear_bodies()
 }
 
 -- How far a bullet's crack is followed, in metres.
@@ -198,7 +160,7 @@ pub client fn play_noise(noise: Noise, me: int?) {
         Shot(of, number, from, way) => show_shot(of, of == me, number, from, way)
         Dry(of) if of == me => play(SOUNDS.dry)
         Climb(of) if of == me => play(SOUNDS.cloth, loud: 2)
-        Switch(of) if of == me => play(SOUNDS.dry, loud: 0.6)
+        Switch(of) if of == me => play(SELECT)
         _ => {}
     }
 }
@@ -209,6 +171,14 @@ client fn show_shot(of: int, mine: bool, number: int, from: Vector3, way: Vector
 
     if mine {
         hand.fires(number)
+
+        -- The case lands to the right, half a second later.
+        let lands = from + way.Cross(Vector3.yAxis).Unit * METRE - Vector3.yAxis * (1.4 * METRE)
+
+        after(0.5) {
+            play(CASE, lands)
+        }
+
         return
     }
 
@@ -238,6 +208,8 @@ client {
 
         match sound {
             Shot(of, number, from, way) => {
+                startle()
+
                 if of == me {
                     answered()
                 }

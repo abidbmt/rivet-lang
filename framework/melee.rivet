@@ -477,16 +477,23 @@ pub struct Fight[N, O, K, H, E] {
             let there = if man.player == nil { self.at(other.near) } else { at.place(other)?.Position ?? continue }
             var off = Vector3(to.X - there.X, 0, to.Z - there.Z)
 
-            if off.Magnitude > round + WIDEST or not self.shown(man, other, at).up() {
+            if off.Magnitude > round + WIDEST {
                 continue
             }
 
             let theirs = self.round_of(other.near)
             let room = round + theirs
+            let keeps = room + if carried { self.how.arms * METRE } else { 0 }
+
+            -- What a screen shows of them is asked only of those near enough to matter: it costs the most.
+            if off.Magnitude >= keeps + NUDGED or not self.shown(man, other, at).up() {
+                continue
+            }
+
             let foes = self.foes(man.near, other.near)
 
             if foes {
-                bars.push((there, room + if carried { self.how.arms * METRE } else { 0 }))
+                bars.push((there, keeps))
             }
 
             -- Two on one spot go apart to the two sides.
