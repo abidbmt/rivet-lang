@@ -1,0 +1,7 @@
+ok    a click buys what it is on
+ok    a prompt is held for as long as it asks
+FAIL  a button that is not there
+      stopped with an error: no button on Ana's screen says "Crown": it shows "Sword", "Shield", the prompt "Open"
+FAIL  too far for the prompt
+      stopped with an error: Ana is 60 studs from the prompt "Open", which shows within 10
+4 tests: 2 passed, 2 failed

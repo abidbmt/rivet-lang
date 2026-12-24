@@ -80,4 +80,4 @@ second-slips.rivet:146:11: error[no-name]: no type `Press`
 second-slips.rivet:151:16: error[input]: no action is bound to `.E`
   151 |     press(ana, .E)
       |                ^^
-     help: a test presses what the game's `input struct`s name in `@keys(...)`; it can't use a `ProximityPrompt` or a `ClickDetector`, so it calls the function their `on` calls
+     help: a test presses what the game's `input struct`s name in `@keys(...)` and what a player's screen shows, by its words; it can't use a `ClickDetector`, so it calls the function its `on` calls
