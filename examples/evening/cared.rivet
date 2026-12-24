@@ -156,6 +156,7 @@ fn body_of(player: Player) -> string {
 }
 
 test("a player who dies is somebody else minutes later, and knows nothing") {
+    at_peace(evening, plan)
     numbers.evening.gathers = 60
     numbers.caring.recruit_in = 4
     let ana = await join("Ana")
@@ -194,6 +195,7 @@ test("a squad far from the camp gets its recruit by truck") {
     at_peace(evening, plan)
     evening.owned.find(|owned| owned.place == .Ford)!.side = .South
     numbers.evening.gathers = 60
+    numbers.driving.waits = 5
     await task.wait(1)
     let tail = evening.truck.tail(0)
     let squad = evening.of_squad(1)

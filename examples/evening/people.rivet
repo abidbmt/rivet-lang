@@ -123,6 +123,13 @@ pub enum Task {
     Post(at: Vector3, look: Vector3, behind: bool)
 }
 
+-- What somebody saw of another when both stood where they stood then.
+pub struct View {
+    from: Vector3
+    to: Vector3
+    up: number?
+}
+
 pub struct Trooper {
     id: int
     side: Side = .South
@@ -158,6 +165,7 @@ pub struct Trooper {
     foe_up: number = 1.2
     foe_seen: bool = false
     foe_since: number = 0
+    views: [int: View] = [:]
     foe_last: number = -1000
 
     -- Until when a bullet that passed keeps them down, when they last fired, and when they last looked for a place to
