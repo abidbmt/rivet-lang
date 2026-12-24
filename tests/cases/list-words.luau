@@ -6,9 +6,9 @@ end
 local men: {any} = {{name = "a", x = 5, alive = true}, {name = "b", x = 2, alive = true}, {name = "c", x = 1, alive = false}, {name = "d", x = 2, alive = true}}
 local none: {any} = {}
 
-local function near(men: {any}, at: number)
+@native local function near(men: {any}, at: number)
 	local _1 = nil
-	local _2 = nil
+	local _2 = math.huge
 
 	for _, man: {any} in men do
 		if not man.alive then
@@ -21,7 +21,7 @@ local function near(men: {any}, at: number)
 			continue
 		end
 
-		if _2 == nil or away < _2 then
+		if away < _2 then
 			_1, _2 = man, away
 		end
 	end
@@ -216,12 +216,12 @@ end
 print(rivet_text_string(_24))
 local _25
 local _26 = nil
-local _27 = nil
+local _27 = math.huge
 
 for _, _28 in men do
 	local _29 = far(_28)
 
-	if _27 == nil or _29 < _27 then
+	if _29 < _27 then
 		_26, _27 = _28, _29
 	end
 end
@@ -237,12 +237,12 @@ end
 print(rivet_text_string(_25))
 local _30
 local _31 = nil
-local _32 = nil
+local _32 = math.huge
 
 for _, man: {any} in men do
 	local _33 = man.x
 
-	if _32 == nil or _33 < _32 then
+	if _33 < _32 then
 		_31, _32 = man, _33
 	end
 end
@@ -258,13 +258,15 @@ end
 print(rivet_text_string(_30))
 local _34
 local _35 = nil
-local _36 = nil
+local _36 = math.huge
 
 for _, man: {any} in men do
-	local _37 = if man.alive then man.x else nil
+	if man.alive then
+		local _37 = man.x
 
-	if _37 ~= nil and (_36 == nil or _37 < _36) then
-		_35, _36 = man, _37
+		if _37 < _36 then
+			_35, _36 = man, _37
+		end
 	end
 end
 
@@ -412,3 +414,129 @@ end
 if _52 then
 	print("both")
 end
+
+local function over(n: number)
+	return if n > 1 then math.huge else 0 / 0
+end
+
+local _55 = nil
+local _56 = math.huge
+
+for _, man: {any} in men do
+	local _57 = over(man.x)
+
+	if _57 < _56 then
+		_55, _56 = man, _57
+	end
+end
+
+print(_55 == nil)
+local _58
+local _59 = nil
+local _60 = math.huge
+
+for _, man: {any} in men do
+	local man_x_: number = man.x
+
+	if not (man_x_ > 4) then
+		local _61 = -man_x_
+
+		if _61 < _60 then
+			_59, _60 = man, _61
+		end
+	end
+end
+
+local it____________: {any}? = _59
+
+if it____________ ~= nil then
+	_58 = it____________.name
+else
+	_58 = nil
+end
+
+print(rivet_text_string(_58))
+local _62
+local _63 = nil
+local _64 = nil
+
+for _, man: {any} in men do
+	if man.x > 4 then
+		local _65 = man.name
+
+		if _64 == nil or _65 < _64 then
+			_63, _64 = man, _65
+		end
+	end
+end
+
+local it_____________: {any}? = _63
+
+if it_____________ ~= nil then
+	_62 = it_____________.name
+else
+	_62 = nil
+end
+
+print(rivet_text_string(_62))
+local _66
+local _67 = nil
+local _68 = nil
+
+for _, man: {any} in men do
+	local _69 = man.name
+
+	if _68 == nil or _69 < _68 then
+		_67, _68 = man, _69
+	end
+end
+
+local it______________: {any}? = _67
+
+if it______________ ~= nil then
+	_66 = it______________.name
+else
+	_66 = nil
+end
+
+print(rivet_text_string(_66))
+
+@native local function plain(men: {any}, from: number)
+	local _70 = nil
+	local _71 = math.huge
+
+	for _, man: {any} in men do
+		if not (not man.alive) then
+			local man_x__: number = man.x
+
+			if man_x__ > from then
+				if man_x__ < _71 then
+					_70, _71 = man, man_x__
+				end
+			end
+		end
+	end
+
+	return _70
+end
+
+local _72
+local it_______________: {any}? = plain(men, 2)
+
+if it_______________ ~= nil then
+	_72 = it_______________.name
+else
+	_72 = nil
+end
+
+print(rivet_text_string(_72))
+local _73
+local it________________: {any}? = plain(men, 9)
+
+if it________________ ~= nil then
+	_73 = it________________.name
+else
+	_73 = nil
+end
+
+print(rivet_text_string(_73))

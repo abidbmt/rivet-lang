@@ -8,11 +8,11 @@ list-words-errors.rivet:8:7: error[no-member]: `first` is written `list.first()`
 list-words-errors.rivet:9:21: error[wrong-type]: expected bool, and this is number
   9 | print(men.any(|man| man.x))
     |                     ^^^^^
-list-words-errors.rivet:10:23: error: `least` looks for the item with the least number, and this gives bool
+list-words-errors.rivet:10:23: error[wrong-type]: `least` looks for the item with the least number, and this gives bool
   10 | print(men.least(|man| man.x > 3))
      |                       ^^^^^^^^^
     help: give the number: `men.least(|man| (man.pos - at).Magnitude)`, and `nil` for one that doesn't count
-list-words-errors.rivet:11:23: error: `least` looks for the item with the least number, and this gives Man
+list-words-errors.rivet:11:23: error[wrong-type]: `least` looks for the item with the least number, and this gives Man
   11 | print(men.least(|man| man))
      |                       ^^^
     help: give the number: `men.least(|man| (man.pos - at).Magnitude)`, and `nil` for one that doesn't count

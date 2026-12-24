@@ -227,9 +227,7 @@ fn step(man: Soldier, at: Now) {
 
     own.tired = numbers.walking.tired(own.tired, near.body.runs(man.hands.legs, limits))
 
-    let did = handle(own.rifle, field, near.body, near.arms, man.hands.legs, man.hands.gun, numbers, limits, man.id, at.tick)
-
-    if let Fired(from, way) = did {
+    if let Fired(from, way) = handle(own.rifle, field, near.body, near.arms, man.hands.legs, man.hands.gun, numbers, limits, man.id, at.tick) {
         at.tell(.Shot(man.id, from, way))
 
         if at.server {

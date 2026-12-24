@@ -78,7 +78,7 @@ end
 	return n
 end
 
-local function tested_in_a_list(men: {any}, man: {any}?)
+@native local function tested_in_a_list(men: {any}, man: {any}?)
 	local _2 = 0
 
 	for _, other: {any} in men do

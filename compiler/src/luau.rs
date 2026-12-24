@@ -10395,6 +10395,14 @@ impl Writer<'_> {
                 }
             }
             None => {
+                if let (Tail::Item, Some(other)) = (tail, els)
+                    && self.counts_none(then)
+                {
+                    let c = self.value(cond);
+                    self.line(&format!("if not {} then", c.at(P_UNARY + 1)));
+                    self.if_rest(other, None, tail);
+                    return;
+                }
                 let c = match self.abs_test(cond) {
                     Some(c) => c,
                     None => self.value(cond).text,
@@ -10402,6 +10410,7 @@ impl Writer<'_> {
                 self.line(&format!("if {c} then"));
             }
         }
+        let els = els.filter(|b| !(matches!(tail, Tail::Item) && self.counts_none(b)));
         self.if_rest(then, els, tail);
     }
 
@@ -10972,6 +10981,16 @@ impl Writer<'_> {
         fits.then_some((param, body))
     }
 
+    /// Whether a branch of `least`'s function only says that an item doesn't
+    /// count: `if man.down { nil } else { man.far }`.
+    fn counts_none(&self, b: &Block) -> bool {
+        let least = |w: &ListWalk| w.which == ListFn::Least;
+        self.walk.as_ref().is_some_and(least)
+            && b.stmts.is_empty()
+            && b.tail
+                .is_some_and(|t| matches!(self.p.expr(t).kind, TExprKind::Nil))
+    }
+
     /// What `v`, which a list's function gives for an item, does in the loop
     /// over the list, and whether it left the loop for good.
     fn item_said(&mut self, v: TExprId) -> bool {
@@ -10982,28 +11001,9 @@ impl Writer<'_> {
             then,
             els: Some(els),
         } = &self.p.expr(v).kind
-            && self.walk.as_ref().is_some_and(|w| w.which == ListFn::Least)
-            && let (Some(a), Some(b)) = (then.tail, els.tail)
-            && then.stmts.is_empty()
-            && els.stmts.is_empty()
-            && let Some(x) = match (&self.p.expr(a).kind, &self.p.expr(b).kind) {
-                (TExprKind::Nil, TExprKind::Nil) => None,
-                (TExprKind::Nil, _) => Some(b),
-                (_, TExprKind::Nil) => Some(a),
-                _ => None,
-            }
-            && !self.needs_stmts(*cond)
+            && (self.counts_none(then) || self.counts_none(els))
         {
-            let c = self.value(*cond);
-            self.line(&if x == b {
-                format!("if not {} then", c.at(P_UNARY + 1))
-            } else {
-                format!("if {} then", c.text)
-            });
-            self.indent += 1;
-            self.item_said(x);
-            self.indent -= 1;
-            self.line("end");
+            self.if_stmt(*cond, None, then, Some(els), &Tail::Item);
             return false;
         }
         let Some(w) = self.walk.take() else {

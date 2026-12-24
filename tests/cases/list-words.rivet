@@ -115,3 +115,10 @@ print(men.least(|man| over(man.x)) == nil)
 print(men.least(|man| if man.x > 4 { nil } else { -man.x })?.name)
 print(men.least(|man| if man.x > 4 { man.name } else { nil })?.name)
 print(men.least(|man| man.name)?.name)
+
+fn plain(men: [Man], from: number) -> Man? {
+    men.least(|man| if not man.alive { nil } else if man.x > from { man.x } else { nil })
+}
+
+print(plain(men, 2)?.name)
+print(plain(men, 9)?.name)

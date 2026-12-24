@@ -27,7 +27,7 @@ case-asked-errors.rivet:26:7: error[match]: two Doing values are compared with `
   26 | print(man.doing == man.doing)
      |       ^^^^^^^^^^^^^^^^^^^^^^
     help: `is` asks which case one is, `goal is .Walking`, and `==` whether it is one written there, `goal == .Hitting(tree)`
-case-asked-errors.rivet:27:34: error: this is an enum's value, which holds values of its own, so `==` can't compare it here
+case-asked-errors.rivet:27:34: error[match]: this is an enum's value, which holds values of its own, so `==` can't compare it here
   27 | print(man.doing == .Both(.North, man.doing))
      |                                  ^^^^^^^^^
     help: take the values out and compare them: `if let Both(first, then) = ...`
