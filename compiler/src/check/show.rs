@@ -122,6 +122,7 @@ impl Checker<'_> {
             product: None,
             latest: false,
             event: false,
+            ruling: None,
             test: None,
             helper: None,
             empty: false,

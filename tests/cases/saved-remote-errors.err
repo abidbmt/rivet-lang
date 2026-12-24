@@ -1,0 +1,81 @@
+saved-remote-errors.rivet:12:17: error[save]: a `saved remote fn` changes a player's save, wherever that is, so its first value is the save
+  12 | saved remote fn lonely() {
+     |                 ^^^^^^
+    help: `saved remote fn lonely(person: Person, ...)`, called as `await lonely(player, ...)`
+saved-remote-errors.rivet:16:26: error[save]: a `saved remote fn` changes a player's save, wherever that is, so its first value is the save
+  16 | saved remote fn nameless(coins: int) {
+     |                          ^^^^^
+    help: `saved remote fn nameless(person: Person, ...)`, called as `await nameless(player, ...)`
+saved-remote-errors.rivet:21:39: error[save]: `by` goes to the server that has the save through a data store, which keeps no Player
+  21 | saved remote fn blame(person: Person, by: Player, hit: Part, blow: Blow) -> Player {
+     |                                       ^^
+    help: give their user id: `by: int`
+saved-remote-errors.rivet:21:51: error[save]: `hit` goes to the server that has the save through a data store, which keeps no Part
+  21 | saved remote fn blame(person: Person, by: Player, hit: Part, blow: Blow) -> Player {
+     |                                                   ^^^
+    help: an Instance can't be saved: save what makes it, such as its position
+saved-remote-errors.rivet:21:62: error[save]: `blow` goes to the server that has the save through a data store, which keeps no Player
+  21 | saved remote fn blame(person: Person, by: Player, hit: Part, blow: Blow) -> Player {
+     |                                                              ^^^^
+    help: an Instance can't be saved: save what makes it, such as its position
+saved-remote-errors.rivet:21:77: error[save]: what `blame` gives back comes from the server that has the save through a data store, which keeps no Player
+  21 | saved remote fn blame(person: Person, by: Player, hit: Part, blow: Blow) -> Player {
+     |                                                                             ^^^^^^
+    help: an Instance can't be saved: save what makes it, such as its position
+saved-remote-errors.rivet:26:42: error[save]: a `saved remote fn` gives back no `?`: nil says that no server did it
+  26 | saved remote fn maybe(person: Person) -> int? {
+     |                                          ^^^^
+    help: give a bool or an enum's case that says so
+saved-remote-errors.rivet:32:5: error[await]: `slow` is a `saved remote fn`, which can't wait: what it does to the save is kept whole, and nothing else may change it in between
+  32 |     await task.wait(1)
+     |     ^^^^^^^^^^^^^^^^^^
+    help: wait before it is called, or after, in `on slow |...| { }`
+saved-remote-errors.rivet:36:17: error[remote]: a remote can't be generic: Roblox sends it values of types named in full
+  36 | saved remote fn many[T](person: Person, coins: int..., why: string = "none") {
+     |                 ^^^^
+saved-remote-errors.rivet:36:41: error[values]: `coins` takes any number of values, so it goes last
+  36 | saved remote fn many[T](person: Person, coins: int..., why: string = "none") {
+     |                                         ^^^^^
+saved-remote-errors.rivet:36:56: error[planned]: a default value for a remote's parameter is planned, not built yet
+  36 | saved remote fn many[T](person: Person, coins: int..., why: string = "none") {
+     |                                                        ^^^
+    help: language.md lists what is built and what is planned
+saved-remote-errors.rivet:40:1: error[remote]: `@limit` goes before a `server remote fn`
+  40 | @limit(per_second: 3)
+     | ^^^^^^^^^^^^^^^^^^^^^
+    help: it limits what each player sends it: how often, and how long its strings are
+saved-remote-errors.rivet:56:26: error[save]: `strike` takes whose save it is, a player or a user id, and gets the save itself where it runs
+  56 |     let a = await strike(person, "fell")
+     |                          ^^^^^^
+    help: `await strike(player, "fell")`
+saved-remote-errors.rivet:57:19: error[save]: `strike` takes whose save it is, a player or a user id, then `why`
+  57 |     let b = await strike(player)
+     |                   ^^^^^^^^^^^^^^
+saved-remote-errors.rivet:58:19: error[save]: `strike` takes whose save it is, a player or a user id, then `why`
+  58 |     let c = await strike()
+     |                   ^^^^^^^^
+saved-remote-errors.rivet:59:34: error[wrong-type]: expected string, and this is int
+  59 |     let d = await strike(player, 5)
+     |                                  ^
+saved-remote-errors.rivet:60:26: error[wrong-type]: expected Player, and this is string
+  60 |     let e = await strike("Ana", "fell")
+     |                          ^^^^^
+saved-remote-errors.rivet:63:13: error[await]: this call can wait, and other code runs meanwhile: write `await` before the call
+  63 |     let f = strike(player, "fell")
+     |             ^^^^^^^^^^^^^^^^^^^^^^
+saved-remote-errors.rivet:64:11: error[flow]: this value is not used
+  64 |     await strike(player, "fell")
+     |           ^^^^^^^^^^^^^^^^^^^^^^
+    help: it gives nil when no server did it, and then nothing was changed: `let done = await ... ?? return`
+saved-remote-errors.rivet:65:11: error[flow]: this value is not used
+  65 |     await pay(player, 5)
+     |           ^^^^^^^^^^^^^^
+    help: it gives whether it was done: `if not await ... { tell(player, "...") }`
+saved-remote-errors.rivet:67:8: error[maybe-nil]: expected bool, and this is bool?
+  67 |     if await strike(player, "fell") {
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: handle the nil first: `let value = await strike(player, "fell") ?? return`
+saved-remote-errors.rivet:74:11: error[maybe-nil]: `player` may be nil (Player?), so it has no `Name`
+  74 |     print(player.Name)
+     |           ^^^^^^
+    help: handle the nil first: `let player = player ?? return`
