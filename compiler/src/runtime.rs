@@ -6949,8 +6949,8 @@ end"#;
 /// A play build's numbers (`crate::numbers`), after the table that holds
 /// them, `rivet_n`: `rivet dev` changes them while a match runs.
 ///
-/// The server hears what they are to be from Rivet's Studio plugin, in an
-/// attribute, and tells every client in another. Both hold lines whose first
+/// The server hears what they are to be from Rivet's Studio plugin, in a
+/// StringValue of ServerStorage, and tells every client in another. Both hold lines whose first
 /// names the code, so another build's numbers are never taken. A change that comes
 /// while `rivet.act` runs steps holds from a step a little ahead of them all:
 /// `rivet_numbers_at` is told each step before it runs, and puts in what
@@ -7043,14 +7043,10 @@ do
 		end
 	end
 
-	-- What an attribute says, line by line, when it is of this code: its
-	-- first line is the code's name.
-	local function read(name: string): { string }?
-		local text = store:GetAttribute(name)
-		if type(text) ~= "string" then
-			return nil
-		end
-		local lines = string.split(text, "\n")
+	-- What a StringValue says, line by line, when it is of this code: its
+	-- first line is the code's name. An attribute holds 50 characters.
+	local function read(value: StringValue): { string }?
+		local lines = string.split(value.Value, "\n")
 		return if lines[1] == code then lines else nil
 	end
 
@@ -7072,11 +7068,16 @@ const NUMBERS_SERVER: &str = r#"	-- A change waits until the client farthest ahe
 		return table.concat(parts, " ")
 	end
 
-	store:SetAttribute("RivetNumbers", nil)
-	store:SetAttribute("RivetNumbersAsk", nil)
-	store:SetAttribute("RivetCode", code)
-	store:GetAttributeChangedSignal("RivetNumbersAsk"):Connect(function()
-		local said = read("RivetNumbersAsk")
+	local function named(name: string, parent: Instance): StringValue
+		local value = Instance.new("StringValue")
+		value.Name = name
+		value.Parent = parent
+		return value
+	end
+	local told = named("RivetNumbers", store)
+	local asked = named("RivetNumbersAsk", game:GetService("ServerStorage"))
+	asked:GetPropertyChangedSignal("Value"):Connect(function()
+		local said = read(asked)
 		if said == nil then
 			return
 		end
@@ -7115,8 +7116,12 @@ const NUMBERS_SERVER: &str = r#"	-- A change waits until the client farthest ahe
 			end
 			table.insert(lines, table.concat(waits, "\t"))
 		end
-		store:SetAttribute("RivetNumbers", table.concat(lines, "\n"))
-	end)"#;
+		told.Value = table.concat(lines, "\n")
+	end)
+	-- Told last: the plugin asks as soon as it reads it, and once more where a
+	-- match of the same code starts again.
+	store:SetAttribute("RivetCode", nil)
+	store:SetAttribute("RivetCode", code)"#;
 
 const NUMBERS_CLIENT: &str = r#"	local count = nil
 
@@ -7128,8 +7133,8 @@ const NUMBERS_CLIENT: &str = r#"	local count = nil
 		return values
 	end
 
-	local function hear()
-		local said = read("RivetNumbers")
+	local function hear(told: StringValue)
+		local said = read(told)
 		if said == nil then
 			return
 		end
@@ -7153,5 +7158,15 @@ const NUMBERS_CLIENT: &str = r#"	local count = nil
 			end
 		end
 	end
-	store:GetAttributeChangedSignal("RivetNumbers"):Connect(hear)
-	hear()"#;
+	local function found(child: Instance)
+		if child.Name == "RivetNumbers" and child:IsA("StringValue") then
+			child:GetPropertyChangedSignal("Value"):Connect(function()
+				hear(child)
+			end)
+			hear(child)
+		end
+	end
+	store.ChildAdded:Connect(found)
+	for _, child in store:GetChildren() do
+		found(child)
+	end"#;

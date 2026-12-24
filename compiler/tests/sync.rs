@@ -688,7 +688,7 @@ fn play_opens_studio_and_names_rivet_lines_in_its_output() {
 /// each isn't on Roblox yet stays.
 #[test]
 fn dev_shows_files_not_uploaded_from_studios_content_folder() {
-    let _one = ONE.lock().unwrap();
+    let _one = ONE.lock().unwrap_or_else(|failed| failed.into_inner());
     let top = std::env::temp_dir().join(format!("rivet-dev-files-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&top);
     let tmp = top.join("Bell Tower");
@@ -748,7 +748,7 @@ fn dev_shows_files_not_uploaded_from_studios_content_folder() {
 /// of which changes; and two sets are kept to compare.
 #[test]
 fn dev_changes_numbers_in_a_match() {
-    let _one = ONE.lock().unwrap();
+    let _one = ONE.lock().unwrap_or_else(|failed| failed.into_inner());
     let top = std::env::temp_dir().join(format!("rivet-dev-numbers-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&top);
     let game = top.join("coins");
@@ -758,6 +758,9 @@ fn dev_changes_numbers_in_a_match() {
     let save = |from: &str, to: &str| {
         let text = read();
         assert!(text.contains(from), "{text}");
+        // Slowly: the file is empty for a moment, as on a busy computer.
+        std::fs::write(&main, "").unwrap();
+        std::thread::sleep(Duration::from_millis(300));
         std::fs::write(&main, text.replace(from, to)).unwrap();
     };
     std::fs::write(
@@ -787,6 +790,9 @@ for i in 1..COINS {
         .parse()
         .unwrap();
     out.wait_for("watching");
+    // Studio's own, while it has the place open.
+    let lock = game.join("build/place.rbxl.lock");
+    std::fs::write(&lock, "").unwrap();
 
     let version = std::cell::Cell::new(1);
     let starts = std::cell::Cell::new(0);
@@ -900,6 +906,7 @@ for i in 1..COINS {
     assert_eq!(a.at("other").write(), r#"{"1":8}"#);
     out.wait_for("FALL (main.rivet:2): 8 to 5");
     assert_eq!(sync(), "");
+    assert!(game.join("build/compare.json").is_file());
     assert_eq!(post("/compare", r#"{"one":true}"#.into()), 200);
     assert!(numbers(0, usize::MAX).get("other").is_none());
 
@@ -914,6 +921,7 @@ for i in 1..COINS {
     assert_eq!(post("/restart", "{}".into()), 200);
     assert_eq!(sync(), "again: you asked for it");
     assert!(read().contains("let COINS = 6\n"));
+    assert!(lock.is_file(), "a build took Studio's lock away");
     drop(child);
     let _ = std::fs::remove_dir_all(&top);
 }

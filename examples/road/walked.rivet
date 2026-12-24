@@ -270,3 +270,25 @@ test("a car behind a hill isn't known, and is once it stands in front of it") {
     print("in the camp she knows {before} of {there}, and then {known["Ana"]!}")
     expect(before < there and known["Ana"]! == before + 1)
 }
+
+client remote fn press_back() {
+    screen.hands.back.press()
+}
+
+test("the car is put back onto the road after three seconds, not at once") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    let (_, car) = numbered(man(ana).seat!.car)!
+    let x = car.at.X
+    let aside = ground.on_road(x).Z + 8
+    car.at = car.at.Rotation + Vector3(x, ground.earth(x, aside) + 1, aside)
+    let off = || math.abs(car_of(car_led(man(ana).seat!.car).near)!.at.Z - ground.on_road(x).Z)
+    hold(ana, 0, 0, 0)
+    await task.wait(2)
+    press_back(ana)
+    await task.wait(2.5)
+    let before = off()
+    await task.wait(1.5)
+    print("off the road by {before} m after 2.5 s, and by {off()} after 4")
+    expect(before > 6 and off() < 1)
+}
