@@ -1,5 +1,16 @@
 -- Round dials with a needle, and a lamp, for whoever sits in a machine: `dial(...)` and `lamp(...)` in a ScreenGui.
 -- How to use it: docs/guides/cars.md.
+--
+--     use rivet.dials.{dial, lamp}
+--
+--     client var turns = 600.0
+--
+--     client {
+--         ScreenGui(Parent: Players.LocalPlayer!.PlayerGui) {
+--             dial("turns", turns, 0, 4000, red_over: 3600)
+--             lamp(turns > 3600)
+--         }
+--     }
 
 let ENDS = 125               -- degrees to each side of the top
 let FACE = Color3.fromRGB(18, 19, 20)

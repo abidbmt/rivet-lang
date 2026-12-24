@@ -2,6 +2,12 @@
 -- `rivet.car` steps it with the car. A game writes an `Engine` in its car's `Gearbox`, and reads how it is from
 -- `CarMotion.engine`: for the driver's needles, for the sound, and to take water, oil, fuel and cylinders away from it.
 -- How to use it: docs/guides/cars.md.
+--
+--     use rivet.engine.{Engine, LivesOn, pull_at}
+--
+--     let ENGINE = Engine(curve: [(800, 214), (1600, 245), (3600, 188)], lives_on: LivesOn(water: 20, oil: 9, fuel: 110))
+--
+--     print(pull_at(ENGINE, 2000))
 
 let RPM = math.pi / 30       -- radians a second
 
