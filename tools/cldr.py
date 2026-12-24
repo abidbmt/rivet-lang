@@ -7,9 +7,9 @@ Reads CLDR 48.0.0 (github.com/unicode-org/cldr-json, the tag below) and writes:
 
     framework/language.rivet     `Language`, `Plural`, and each language's plural rules, number
                                  signs, grouping, list words and short ordinals, for rivet.text
-    compiler/src/text/cldr.rs    each language's name, the plural categories a whole count
-                                 takes in it, and whether CLDR gives it a short ordinal, for the
-                                 checks of a `text` block
+    compiler/src/text/cldr.rs    each language's name and code, the plural categories a whole
+                                 count takes in it, and whether CLDR gives it a short ordinal,
+                                 for the checks of a `text` block
 
 The languages are Roblox's (creator-docs 922ac3d7, production/localization/language-codes.md),
 one case each: English for en-us and en-gb, Spanish for es-es and es-mx. Counts are whole, so a
@@ -539,11 +539,12 @@ def main():
     rs = [
         f"//! Written by tools/cldr.py from CLDR {TAG}: change that, not this.",
         "",
-        "/// A language a `text` block can be in: its case of `Language`, the plural",
-        "/// categories a whole count takes in it, and whether CLDR gives it a short",
-        "/// ordinal.",
+        "/// A language a `text` block can be in: its case of `Language`, CLDR's code",
+        "/// for it, the plural categories a whole count takes in it, and whether CLDR",
+        "/// gives it a short ordinal.",
         "pub struct Lang {",
         "    pub name: &'static str,",
+        "    pub code: &'static str,",
         "    pub plurals: &'static [&'static str],",
         "    pub ordinal: bool,",
         "}",
@@ -553,7 +554,7 @@ def main():
     for (case, locale, _), o in zip(LANGUAGES, ords):
         cats = reachable(rules_of(plurals, locale))
         names = ", ".join(f'"{c.capitalize()}"' for c in cats)
-        rs.append(f'    Lang {{ name: "{case}", plurals: &[{names}], ordinal: {"true" if o else "false"} }},')
+        rs.append(f'    Lang {{ name: "{case}", code: "{locale}", plurals: &[{names}], ordinal: {"true" if o else "false"} }},')
     rs.append("];")
     os.makedirs(os.path.join(ROOT, "compiler", "src", "text"), exist_ok=True)
     with open(os.path.join(ROOT, "compiler", "src", "text", "cldr.rs"), "w", encoding="utf-8") as f:

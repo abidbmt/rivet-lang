@@ -62,8 +62,7 @@ fn run(seconds: number) {
 let WEST = base_of(1)
 let AHEAD = WEST + Vector3(60, 0, 0)
 
-test("an order moves the first of them in the next step") {
-    clear_battle()
+test("an order moves the first of them in the next step", empty: true) {
     let men = muster(1, .Rifleman, 200, WEST)
     run(1)
     give(FIELD, men, .Walk(base_of(2)))
@@ -71,8 +70,7 @@ test("an order moves the first of them in the next step") {
     expect(men.find(|unit| unit.speed.Magnitude > 5) != nil)
 }
 
-test("orders given one after another are done in turn") {
-    clear_battle()
+test("orders given one after another are done in turn", empty: true) {
     let men = muster(1, .Rifleman, 40, WEST)
     let north = WEST + Vector3(40, 0, -120)
     give(FIELD, men, .Walk(north))
@@ -95,8 +93,7 @@ test("orders given one after another are done in turn") {
     }
 }
 
-test("whoever attacks goes after them, and stands to fire") {
-    clear_battle()
+test("whoever attacks goes after them, and stands to fire", empty: true) {
     let men = muster(1, .Rifleman, 20, WEST)
     let foes = muster(2, .Rifleman, 1, WEST + Vector3(120, 0, 0))
     give(FIELD, men, .Attack(foes[1]))
@@ -114,8 +111,7 @@ test("whoever attacks goes after them, and stands to fire") {
     expect(men.find(|unit| unit.going) == nil)
 }
 
-test("who is told to fight on the way stands while there is a foe, and who walks does not") {
-    clear_battle()
+test("who is told to fight on the way stands while there is a foe, and who walks does not", empty: true) {
     let men = muster(1, .Rifleman, 20, WEST)
     let foes = muster(2, .Car, 1, WEST + Vector3(90, 0, 0))
     foes[1].health = 100000
@@ -128,8 +124,7 @@ test("who is told to fight on the way stands while there is a foe, and who walks
     expect(men.find(|unit| unit.at.X < foes[1].at.X) == nil)
 }
 
-test("men told to hold stay there when others walk through them") {
-    clear_battle()
+test("men told to hold stay there when others walk through them", empty: true) {
     let guards = muster(1, .Rifleman, 5, AHEAD)
     let stood = guards.map(|unit| unit.at)
     give(FIELD, guards, .Hold)
@@ -147,17 +142,14 @@ test("men told to hold stay there when others walk through them") {
     expect(men.find(|unit| unit.at.X < AHEAD.X) == nil)
 }
 
-test("a gun fires at whoever its side sees, and its shells strike") {
-    clear_battle()
+test("a gun fires at whoever its side sees, and its shells strike", empty: true) {
     let foes = muster(2, .Rifleman, 40, Vector3(330, 0, 256))
     muster(1, .Rifleman, 1, Vector3(270, 0, 256))[1].health = 1000000
     run(90)
     expect(foes.filter(|unit| Unit.has(unit)).len() < 40)
 }
 
-bench("a step of a battle, 600 a side") {
-    clear_battle()
-
+bench("a step of a battle, 600 a side", empty: true) {
     for side in 1..2 {
         let east = if side == 1 { 1 } else { -1 }
         let base = base_of(side)

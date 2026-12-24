@@ -1449,6 +1449,16 @@ A `saved struct` is kept for each player between visits. Each field has a defaul
 
 A save that can't be loaded is never a new player's: `Garden.of(player)` stays `nil` while the server keeps asking, and after a minute the player is let go with a message that asks them to join again. `on Garden.not_loaded |player, why|` runs once, when the first tries have failed; a game that hears it keeps the player and tells them itself.
 
+A player let go over a save reads why in the language of their Roblox account: Rivet has the words in 18 languages, and English is for the rest. `text SentAway in English { ... }` gives the game's own in place of Rivet's in that language, a line for each reason: `Elsewhere`, when another server has the save; `OldServer`, when this one runs an older version of the game than the save; and `Unreachable`, when Roblox can't load it. Each is text alone, of 500 bytes at most.
+
+```rivet
+text SentAway in English {
+    Elsewhere => "Your garden is still open on another server. Come back in a few minutes!"
+    OldServer => "We've just updated, and this server hasn't. Join again!"
+    Unreachable => "Your garden is safe, but Roblox can't open it now. Come back in a few minutes!"
+}
+```
+
 While one server has a player's save, no other loads it: a second server waits for the first to let go, and takes it over after 30 seconds; the first then lets its player go, since nothing more they do there is kept. A saved value that no longer fits its field, after the struct changed, loads as the field's default, and stays saved as it was until the game sets the field; an item of a list, map or set that doesn't fit is left out of what the game reads, and stays saved; a field the struct no longer has is kept in the save. A server that runs an older version of the place than the save's takes it only when it can read all of it: else it leaves the save alone, `on Garden.not_loaded` hears why, and a game that doesn't hear it lets the player go, to join a newer server. `@was(old)` loads a renamed field from its old name. `@was(Plot)` before `saved struct Garden` keeps the saves of a struct renamed from `Plot`: they stay in the data store `Plot`, so servers on the game before the rename and after it share them. Each build writes the game's saves.lock, which names every saved struct's data store: a store an earlier build had that no saved struct keeps now is an error, so a rename without `@was` is caught before the game runs, and a store's line taken out of the lock lets its saves go. In Studio, saves are kept apart from players': every saved struct and trade lives in the data stores' scope `"studio"`, so a playtest never loads, holds or writes a live player's save, and `rivet data … --studio` reads them. Studio without access to data stores (File, Experience Settings, Security) keeps a playtest's saves in memory and says so once, `Studio has no access to data stores (File, Experience Settings, Security), so this playtest's saves go when it ends`. An enum's case is saved by its name, and its values by theirs. A set is saved as the map it is in Luau, each value a key to `true`, so a field that was a map to `bool` loads as a set of the keys that were `true`, and one that was a list as a set of its items.
 
 ```rivet
@@ -1510,6 +1520,22 @@ server remote fn seed_pack(player: Player, garden: Garden) {
 
 client {
     seed_pack.buy()
+}
+```
+
+`await Garden.hold(user, until: body)` keeps a save on this server until `body`, an Instance or a `Lifetime`, ends, with its player here or not, and gives it. It takes the player or a user id, as `of` and `save` do, and loads a save nobody has. It gives `nil` when this server can't have it now: another server has it, or the store doesn't answer. A player who comes back to this server has the same garden, and `on Garden.added` runs again. A server they join meanwhile waits until the hold ends, or until this one has written nothing for 90 seconds; there `on Garden.not_loaded` runs at once, and a game that doesn't hear it lets them go after two minutes.
+
+```rivet
+fn weed(user: int) -> bool {
+    let visit = Lifetime()
+
+    defer {
+        visit.end()
+    }
+
+    let garden = await Garden.hold(user, until: visit) ?? return false
+    garden.coins += 5
+    await Garden.save(user)
 }
 ```
 
@@ -2480,6 +2506,8 @@ What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.
 | `rivet.random.{pick}` | `pick(items, chance, roll)`, one of `items`, each as likely as `chance(item)` says, from a `roll` between 0 and 1 (`math.random()`, or a number in a test); `nil` only for an empty list. A shuffle is Roblox's own, `Random.new().Shuffle(list)`, in place |
 | `rivet.hits.{ray, player_of, players_near, Hit}` | `ray(from, to, except: [body])`, the first part a ray meets, as a `Hit` (`part`, `at`, `normal`, `player`), or `nil`; `player_of(part)`, the player whose character holds it; `players_near(at, reach, except: [player])`, the living players who can play whose root is within `reach`, nearest first (see "Areas and hits") |
 | `rivet.spring.{Glide, Follower, Curve, Ease, eased, Spring, settled}` | Motion as a value. `Glide(answer: 6, damping: 0.4)` is a number on its way: `go(to)` gives it a goal from where it is, `push(speed)` a knock, `now()` says where it is, so a `synced var` of one plays all of the way on each screen from one message. `Follower(answer: 12)` goes after a goal that moves in every frame, `frame(goal, dt)`. `Curve(keys: [(0, 0), (0.1, 1)])` goes through its keys, `at(seconds)`; `eased(t)` goes from 0 to 1, `.Smooth`, `.In`, `.Out`. `settled(spring, answer, damping, to, dt)` moves a `Spring` of a `Vector3` on by hand. `answer` is in radians a second, and `damping` is 1 for no swing past the goal |
+| `rivet.window.{Window, window, fit, room, finger}` | Screens that fit. `fit()` in a ScreenGui draws all of it half as large again on a TV; `room()` is the screen's width and height in its own pixels, so `if room().X < 600` lays out a phone held upright; `finger()` is the least height of a button, 44 by touch. `client let bag = Window(keys: Keys)` opens over the game with `bag.show()`, `hide()` and `toggle()`: the mouse is free and the game's `Keys` are off while it is open, a gamepad is always on something in it, and B or Backspace closes it. `window("Bag", bag) { ... }` is its ScreenGui |
+| `rivet.effect.{Effect, Burst, Flare, Scar, Matters, show, sparks, smoke, fire, flinch, shaken, Moments, budget}` | What a hit is, said once: `Effect(matters: .Much, bursts: [sparks(40)], flare: Flare(), scar: Scar(picture: id), sound: play_it, shake: 0.8)`. `show(PARRIED, at, way, who: id, shake: 1.6)` lets all of it happen in one frame, and gives a `Happening`, which `take_back()` ends at once. `flinch(id)` is 1 in the frame of a hit on `id` and fades; `camera.CFrame = eye * shaken()` shakes the picture alone, and not for a player who asked Roblox for less motion. `budget` is the most particles, lights and marks at once: `.Little` goes first and a `.Warning` never. `Moments[E]` keeps what was shown for each of `rivet.act`'s events, for `screen.undone` to take back |
 | `rivet.text.{grouped, short, count, ordinal, listed, plural, language_of, language_here}` | `grouped(n)` is `"12,345"`, and `grouped(n, places: 2)` `"1,234.50"`; `short(n)` is three digits and a suffix, `"999"`, `"1.23K"`, `"45.6M"`, `"789B"`, then `T`, `Qd`, `Qn`, `Sx`, `Sp`, `Oc`, `No`, `Dc`, rounded down so it never shows more than there is; `count(n, "egg")` is `"1 egg"`, `"0 eggs"` or `"1,200 eggs"`, and `count(n, "goose", "geese")` names a plural that isn't `s` added; `ordinal(n)` is `"1st"`, `"12th"`, `"22nd"`; `listed(names)` is `"Ana"`, `"Ana and Bo"` or `"Ana, Bo and Cy"`; each takes `language: .Spanish` and writes as it does, `"1.234,50"`, `"2.º"`, `"Ana, Bo y Cy"`; `plural(n, .Polish)` is the form `n` takes, `.Few` for 3; `language_of(player)` is the language their Roblox is set to, `.English` for one Rivet has no rules for, and `language_here()` a client's own player's |
 | `rivet.language.{Language, Plural, language_of_locale, plural_of}` | `Language`, Roblox's 46 languages, `.English` to `.Vietnamese`; `Plural`, CLDR's forms, `.Zero`, `.One`, `.Two`, `.Few`, `.Many`, `.Other`; `language_of_locale("es-mx")` is `.Spanish`, or `nil`; the rules are CLDR 48's, written by `tools/cldr.py` |
 | `rivet.time.{clock, clock_to, clock_since}` | `clock(seconds)` is `"2:05"`, or `"1:02:05"` past an hour, and `clock(seconds, places: 1)` is `"2:05.3"`; `clock_to(ends)` counts down to a `Moment`, rounding up, so it shows `"0:00"` only once `ends` is here; `clock_since(start)` counts up from one |
@@ -2623,6 +2651,44 @@ fn pick_side(red: int, blue: int) -> Tool {
 test("a newcomer joins the smaller side") {
     expect(pick_side(3, 2) == .Bow)
     expect(pick_side(2, 2) == .Sword)
+}
+```
+
+`test fn` is a helper that only tests call. It may do what a test may: `expect`, `join`, `press`, `crash` and the rest. A failure names the `expect`'s own line and the test's. The game is built without it, so calling one from the game is an error.
+
+`test("...", empty: true)`, and a `bench` too, begins with an empty game: every `let`, `var`, function and type is there, and none of the game's other top lines has run, so nothing is made, no timer goes on and no `on` hears. Only the server's side begins so, and nobody can `join` it.
+
+```rivet
+entity struct Walker {
+    at: number
+    goal: number
+}
+
+for i in 1..600 {
+    Walker.add(at: i, goal: 0)
+}
+
+fn step_walkers() {
+    for walker in Walker {
+        walker.at += math.sign(walker.goal - walker.at)
+    }
+}
+
+test fn all_there(steps: int) {
+    for _ in 1..steps {
+        step_walkers()
+    }
+
+    for walker in Walker {
+        expect(walker.at == walker.goal)
+    }
+}
+
+test("two walk to their places", empty: true) {
+    Walker.add(at: 0, goal: 9)
+    Walker.add(at: 5, goal: -3)
+    all_there(9)
+    expect(Walker.len() == 2)
 }
 ```
 
@@ -2827,7 +2893,7 @@ story("a lot Ana leads") {
 }
 ```
 
-`rivet story` shows each on Rivet's stand-in server, an Instance a line, with its name where it isn't its class, its text or image, its place where it isn't the corner, its size, and `hidden` when it isn't visible; `rivet story auction "a lot Ana leads"` shows one. `rivet test` shows each once, as a test, so a story that stops fails.
+`rivet story` shows each on Rivet's stand-in server, an Instance a line, with its name where it isn't its class, its text or image, its place where it isn't the corner, its size, and `hidden` when it isn't visible; `rivet story auction "a lot Ana leads"` shows one. It lays each out as Roblox would on a phone held either way, a tablet, a computer and a TV, as it is and with Roblox's largest text and words 40% longer, and names what a player there can't read or press: words cut off, run out of their box, or lying on others or under a touch button, a button too small for a finger, or one a gamepad can't get to. `--pictures <folder>` draws them all, with what is wrong framed in red. `rivet test` shows each once, as a test, so a story that stops, or a screen that is wrong somewhere, fails. Text that is only small is said by `rivet story` and fails nothing.
 
 ```text
 $ rivet story auction

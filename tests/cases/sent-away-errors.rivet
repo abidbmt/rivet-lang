@@ -1,0 +1,40 @@
+-- The lines a player reads when they are sent away over a save are Rivet's to declare.
+saved struct Garden {
+    coins: int = 0
+}
+
+pub text SentAway in English {
+    Elsewhere => "Your garden is still open on another server."
+    OldServer => "This server is older than your garden."
+    Unreachable => "Your garden can't be opened now."
+}
+
+text SentAway in Spanish {
+    Elsewhere(minutes: int) => "Tu jardín está abierto en otro servidor."
+    Olderserver => "Este servidor es más viejo que tu jardín."
+}
+
+text SentAway in Polish {
+    Elsewhere => "Twój ogród jest otwarty na innym serwerze, {1 + 1} minuty."
+    OldServer => "Ten serwer jest starszy niż twój ogród."
+    Unreachable => "Nie można teraz otworzyć ogrodu."
+    Unreachable => "Nie można teraz otworzyć ogrodu."
+}
+
+text SentAway in Polish {
+    Elsewhere => "Twój ogród jest otwarty na innym serwerze."
+    OldServer => "Ten serwer jest starszy niż twój ogród."
+    Unreachable => "Nie można teraz otworzyć ogrodu."
+}
+
+text SentAway in Germn {
+    Elsewhere => "Dein Garten ist noch auf einem anderen Server offen."
+    OldServer => "Dieser Server ist älter als dein Garten."
+    Unreachable => "Dein Garten lässt sich gerade nicht öffnen."
+}
+
+text SentAway in Greek {
+    Elsewhere => "Ο κήπος σου είναι ανοιχτός σε άλλον διακομιστή. Ο κήπος σου είναι ανοιχτός σε άλλον διακομιστή. Ο κήπος σου είναι ανοιχτός σε άλλον διακομιστή. Ο κήπος σου είναι ανοιχτός σε άλλον διακομιστή. Ο κήπος σου είναι ανοιχτός σε άλλον διακομιστή. Ο κήπος σου είναι ανοιχτός σε άλλον διακομιστή."
+    OldServer => "Αυτός ο διακομιστής είναι παλιότερος από τον κήπο σου."
+    Unreachable => "Ο κήπος σου δεν ανοίγει τώρα."
+}

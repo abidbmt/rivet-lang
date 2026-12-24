@@ -177,6 +177,8 @@ pub fn call_waits(p: &Program, waits: &Waits, e: TExprId) -> bool {
         TExprKind::SavedTrade(..) => true,
         // `await Hoard.save(player)` waits until the store has it.
         TExprKind::SavedSave(..) => true,
+        // `await Hoard.hold(user, until: body)` waits until it has loaded.
+        TExprKind::SavedHold(..) => true,
         // A test player's join waits for their saves to load, a leave for
         // them to be written.
         TExprKind::Play(Play::Join | Play::Leave, _) => true,

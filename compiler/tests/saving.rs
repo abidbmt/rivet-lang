@@ -107,6 +107,17 @@ fn storms_lose_no_save() {
     holds("storms", 1, last);
 }
 
+/// Bodies that stay when their player leaves, each held by its server.
+#[test]
+fn storms_over_held_saves_lose_none() {
+    let last = if std::env::var_os("RIVET_LONG").is_some() {
+        600
+    } else {
+        60
+    };
+    holds("bodies", 1, last);
+}
+
 #[test]
 fn a_store_that_fails_now_and_then_loses_no_save() {
     holds("mild", 1, 60);

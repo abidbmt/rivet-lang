@@ -1,6 +1,7 @@
 use rivet.note.{note}
 use rivet.text.{grouped}
 use rivet.time.{clock_to, clock_since}
+use rivet.window.{room}
 use airframes.{Plane}
 use airports.{airports}
 use cockpit.{Readout, flying, readout}
@@ -152,11 +153,23 @@ client fn status_text() -> string {
     "{r.plane}  PWR {power_text(r)}  FLAPS {math.round(r.flaps * 100)}%  GEAR {gear_text(r.gear)}  FUEL {math.round(r.fuel * 100)}%  TRIM {signed(r.trim * 100)}{brake}"
 }
 
+-- Speed and height stand on either side of the horizon, and under it on a phone held upright.
+client fn beside(x: int, narrow: int) -> UDim2 {
+    if room().X < 600 { UDim2(0.5, narrow, 0.5, 72) } else { UDim2(0.5, x, 0.5, if room().Y < 500 { -90 } else { -70 }) }
+}
+
+-- A line along the bottom, as wide as the screen lets it be. A phone on its side has no room to spare under it.
+client fn strip(up: int, wide: int) -> Frame {
+    let low = room().Y < 500
+
+    panel(UDim2(0.5, -math.min(wide, room().X - 24) / 2, 1, if low { up + 50 } else { up }), UDim2(0, math.min(wide, room().X - 24), 0, if low { 34 } else { 40 }))
+}
+
 client fn instruments() -> Frame {
     Frame(Size: UDim2(1, 0, 1, 0), BackgroundTransparency: 1, Visible: flying) {
         horizon()
 
-        panel(UDim2(0.5, -360, 0.5, -70), UDim2(0, 130, 0, 140)) {
+        panel(beside(-270, -150), UDim2(0, 130, 0, 140)) {
             label("SPD kt", UDim2(0, 0, 0, 0), UDim2(1, 0, 0.2, 0), DIM)
 
             label("{math.round(readout.airspeed)}", UDim2(0, 0, 0.2, 0), UDim2(1, 0, 0.45, 0), if readout.overspeed or readout.stalling { ALARM } else { INK })
@@ -164,7 +177,7 @@ client fn instruments() -> Frame {
             label("AOA {math.round(readout.alpha)}°  {math.round(readout.load * 10) / 10} g", UDim2(0, 0, 0.7, 0), UDim2(1, 0, 0.25, 0), DIM)
         }
 
-        panel(UDim2(0.5, 230, 0.5, -70), UDim2(0, 150, 0, 140)) {
+        panel(beside(140, 0), UDim2(0, 150, 0, 140)) {
             label("ALT ft", UDim2(0, 0, 0, 0), UDim2(1, 0, 0.2, 0), DIM)
 
             label(grouped(math.round(readout.altitude)), UDim2(0, 0, 0.2, 0), UDim2(1, 0, 0.45, 0), INK)
@@ -176,11 +189,11 @@ client fn instruments() -> Frame {
             label("HDG {readout.heading}°", UDim2(0, 0, 0, 0), UDim2(1, 0, 1, 0), INK)
         }
 
-        panel(UDim2(0.5, -380, 1, -96), UDim2(0, 760, 0, 40)) {
+        strip(-96, 760) {
             label(status_text(), UDim2(0, 0, 0, 0), UDim2(1, 0, 1, 0), INK)
         }
 
-        panel(UDim2(0.5, -300, 1, -146), UDim2(0, 600, 0, 40)) {
+        strip(-140, 600) {
             label(path_text(readout), UDim2(0, 0, 0, 0), UDim2(1, 0, 1, 0), if readout.approach.lined_up { GOOD } else { INK })
         }
 

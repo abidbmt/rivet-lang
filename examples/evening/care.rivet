@@ -11,6 +11,13 @@ pub let AID = Place.Camp.at() + Vector3(8, 0, 2) * METRE
 
 pub fn hurt(evening: Evening, man: Trooper, wound: string, deadly: bool) {
     evening.hits[if man.side == .South { 2 } else { 1 }] += 1
+
+    -- A burst is one wound: whoever is hit has a moment to get out of it.
+    if evening.clock - man.struck < numbers.caring.one_wound {
+        return
+    }
+
+    man.struck = evening.clock
     do_to(evening, man, .Hit(wound, deadly))
     settle(evening, man)
 }

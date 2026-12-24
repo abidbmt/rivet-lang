@@ -152,6 +152,8 @@ It also gets what nearly every excellent Roblox game builds for itself: weapons 
 
 These are first guesses. A measurement may correct them, never a wish to pass.
 
+**No big compromise just for a weak device** (the owner, 24 December). What would change decides: a way that looks and plays the same on a good machine is welcome. One that makes the game plainer there is not, and then the weak device shows less.
+
 ## Documentation
 
 The owner learned Rivet from the docs and from [their page](https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5), with the docs, the playground and Rivet beside Luau. Great documentation is part of Rivet, not something written about it.

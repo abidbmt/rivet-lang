@@ -22,7 +22,7 @@ copied rivet.exe to C:\Users\you\AppData\Local\Rivet\bin
 copied luau.exe to C:\Users\you\AppData\Local\Rivet\bin
 added C:\Users\you\AppData\Local\Rivet\bin to your PATH
 installed the VS Code extension; reload any open VS Code window
-put Rivet's Studio plugin in C:\Users\you\AppData\Local\Roblox\Plugins\Rivet.rbxm: if Studio is open, restart it, and if Studio asks to let Rivet reach 127.0.0.1, allow it
+put Rivet's Studio plugin in C:\Users\you\AppData\Local\Roblox\Plugins\Rivet.rbxm: if Studio is open, restart it, and if Studio asks to let Rivet reach localhost, allow it
 
 Open a new terminal, then: rivet new my-game
 ```
