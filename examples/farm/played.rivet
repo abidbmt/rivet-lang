@@ -145,7 +145,7 @@ client fn enemy_seen(me: Soldier, eye: Vector3) -> Vector3? {
         let chest = limbs(stance_of(other))[2].at.Position + metres(0, 0.12, 0)
         let far = (chest - eye).Magnitude
 
-        if far < least and my_field.struck(eye, chest) == nil and not my_field.hidden(eye, chest) {
+        if far < least and my_field.sees(eye, chest) {
             found = chest
             least = far
         }

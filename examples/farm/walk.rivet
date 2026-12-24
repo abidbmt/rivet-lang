@@ -138,7 +138,7 @@ pub fn move(field: Field, near: Near, hands: Hands, tired: number, dt: number) {
     -- Out of whatever is in the way, twice, since a corner has two walls.
     for _ in 1..2 {
         for box in field.near(at.X, at.Z) {
-            if box.top() <= low or box.bottom() >= up {
+            if box.top <= low or box.bottom >= up {
                 continue
             }
 
