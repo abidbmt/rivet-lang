@@ -169,6 +169,8 @@ client {
     }
 
     on Keys.fire.Pressed {
+        -- Whoever clicks plays: a script that a stray key started stops.
+        played = nil
         screen.hands.fire.press()
         at_once()
         pressed()
