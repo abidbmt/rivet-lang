@@ -1,0 +1,36 @@
+let store = DataStoreService.GetDataStore("RivetTry")!
+
+-- A call that gives several values, taken apart as `try` passes its error up.
+fn load(key: string) -> Result[int, string] {
+    let (coins, info) = try await store.GetAsync(key)
+
+    if info == nil {
+        return Ok(0)
+    }
+
+    Ok(coins as? int ?? -1)
+}
+
+fn add(key: string, coins: int) -> Result[int, string] {
+    let (now, _) = try await store.UpdateAsync(key, |old, _info| ((old as? int ?? 0) + coins, [], [:]))
+    Ok(now as? int ?? -1)
+}
+
+fn refused() -> Result[string, string] {
+    let (now, _) = try await store.UpdateAsync("Ana", |_, _info| error("no more coins"))
+    Ok("{now as? int ?? -1}")
+}
+
+test("each value is its own") {
+    assert(await load("Ana") == Ok(0))
+    assert(await add("Ana", 5) == Ok(5))
+    assert(await add("Ana", 2) == Ok(7))
+    assert(await load("Ana") == Ok(7))
+}
+
+test("an error goes up") {
+    match await refused() {
+        Ok(_) => assert(false)
+        Err(why) => assert(string.find(why, "no more coins") != nil)
+    }
+}
