@@ -50,6 +50,11 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/causes.rivet",
         include_str!("../../framework/causes.rivet"),
     ),
+    // Before `car`, which steps it.
+    (
+        "rivet/engine.rivet",
+        include_str!("../../framework/engine.rivet"),
+    ),
     ("rivet/car.rivet", include_str!("../../framework/car.rivet")),
     (
         "rivet/credits.rivet",
