@@ -22,14 +22,13 @@ use std::time::{Duration, Instant};
 
 use super::analysis::{self, Analysis, Kind, Meaning, TOKEN_MODIFIERS, TOKEN_TYPES};
 use super::repair;
-use super::{complete, fixes, forms, outline, sent, sides, signature};
+use super::{cases, complete, fixes, forms, outline, sent, sides, signature};
 use crate::diag::Diagnostic;
 use crate::json::{self, Json, obj};
 use crate::names::Sym;
 use crate::project::Use;
 use crate::source::{SourceFile, Span};
 use crate::typed::Side;
-use crate::types::Ty;
 
 /// Runs the server until the editor says `exit` or closes stdin.
 pub fn run() -> Result<(), String> {
@@ -706,6 +705,10 @@ impl Server {
         if !declaration && let Some(d) = a.def_span(sym) {
             spans.retain(|s| s.start != d.start);
         }
+        // A case is used too where a `_` or an `else` takes it.
+        if matches!(sym, Sym::Case(..)) {
+            spans.extend(a.takers(sym).iter().map(|p| p.at));
+        }
         Ok(Json::Arr(
             spans
                 .into_iter()
@@ -757,7 +760,11 @@ impl Server {
                         let mut said = format!("```rivet\n{}\n```", a.describe(&meaning));
                         if let Meaning::Own(sym) = &meaning {
                             let link = |s: Span| self.link(unit, a, s);
-                            let more = [a.doc(*sym), sent::about(a, *sym, &link)];
+                            let more = [
+                                a.doc(*sym),
+                                sent::about(a, *sym, &link),
+                                cases::about(a, *sym, &link),
+                            ];
                             for m in more.into_iter().flatten() {
                                 said.push_str(&format!("\n\n{m}"));
                             }
@@ -994,7 +1001,7 @@ impl Server {
         };
         let p = &a.program;
         match sym {
-            Sym::Case(e, _) if saved_enum(a, e) => Err(Failed(format!(
+            Sym::Case(e, _) if a.program.saves_enum(e) => Err(Failed(format!(
                 "saves hold `{}`'s cases by name: renamed, a save holding this one would load the field's default",
                 p.enums[e as usize].name
             ))),
@@ -1294,25 +1301,6 @@ fn use_named(help: &str) -> Option<(&str, &str)> {
     let (module, name) = line.split_once(".{")?;
     let name = name.strip_suffix('}')?;
     (!name.contains(',')).then_some((module, name))
-}
-
-/// Whether a save can hold the enum's cases: a field of a kept struct holds
-/// it, at any depth.
-fn saved_enum(a: &Analysis, e: u32) -> bool {
-    let p = &a.program;
-    let kept = p.kept();
-    fn holds(p: &crate::typed::Program, t: u32, e: u32) -> bool {
-        match p.types.get(t) {
-            Ty::OwnEnum(x, _) => *x == e,
-            Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => holds(p, *t, e),
-            Ty::Map(k, v) => holds(p, *k, e) || holds(p, *v, e),
-            _ => false,
-        }
-    }
-    p.structs
-        .iter()
-        .enumerate()
-        .any(|(i, s)| kept[i] && s.fields.iter().any(|(_, t, _)| holds(p, *t, e)))
 }
 
 /// Whether a struct's field names live outside the code: in saves, or as

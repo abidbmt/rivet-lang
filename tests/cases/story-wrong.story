@@ -2,8 +2,8 @@ FAIL  too wide for a phone
   ScreenGui  "Story"
     TextLabel  text "Everybody waits for the last two players"  at {0.5, -400}, {0, 100}  size {0, 800}, {0, 40}
 
-  wrong  phone upright: "Everybody waits for the last two players" is cut off by the screen's left edge: 74 of its 507 pixels
-  wrong  phone with the largest text and longer words: "Eeveeryybody waaiits foor thhee laast tw..." is cut off by the screen's left edge: 84 of its 904 pixels
+  wrong  phone upright: "Everybody waits for the last two players" is cut off by the screen's left edge: 77 of its 513 pixels
+  wrong  phone with the largest text and longer words: "Eeveeryybody waaiits foor thhee laast tw..." is cut off by the screen's left edge: 86 of its 908 pixels
   wrong  phone with the largest text and longer words: "Eeveeryybody waaiits foor thhee laast tw..." is under the touch button "Uuse"
 
 FAIL  words out of their box, and one on the other
@@ -58,5 +58,13 @@ FAIL  under a touch button
 
   wrong  phone, phone upright, tablet: "80 m" is under the touch button "Use"
 
+FAIL  a sign Roblox has, and one it lacks
+  ScreenGui  "Story"
+    Frame  at {0, 60}, {0, 80}  size {0, 240}, {0, 100}
+      TextLabel  text "60 × 20 ✓"  size {1, 0}, {0, 40}
+      TextLabel  text "Close ✕"  at {0, 0}, {0, 50}  size {1, 0}, {0, 40}
+
+  wrong  every device: "Close □" shows an empty box for ✕, which Roblox's fonts don't have
+
 FAIL  a button that stops
-  as "The last" was pressed, it stopped: story-wrong.rivet:63: no place 0 in a list of 0
+  as "The last" was pressed, it stopped: story-wrong.rivet:70: no place 0 in a list of 0

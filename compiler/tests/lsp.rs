@@ -939,6 +939,63 @@ fn hover_shows_what_a_name_is() {
     e.close();
 }
 
+/// A case's hover and its references hold each `_` and `else` that takes it
+/// without its name.
+#[test]
+fn a_case_shows_who_takes_it_without_its_name() {
+    let mut e = Editor::on("tests/editor/game", "cases");
+    e.open("rules.rivet");
+    let text = format!(
+        "{}\nfn cold(side: Side) -> bool {{\n    match side {{\n        Red => false\n        _ => true\n    }}\n}}\n\nfn hue(side: Side) -> int {{\n    if side == .Red {{ 0 }} else {{ 240 }}\n}}\n",
+        e.text("rules.rivet")
+    );
+    e.change("rules.rivet", &text);
+    let place = |what: &str, by: usize| {
+        let at = text.find(what).unwrap() + by;
+        let line = text[..at].matches('\n').count() as u32;
+        let col = (at - text[..at].rfind('\n').unwrap() - 1) as u32;
+        (line, col)
+    };
+    let (line, col) = place("    Blue\n", 5);
+    let h = e.request("textDocument/hover", &e.at("rules.rivet", line, col));
+    let said = h.at("contents.value").str().unwrap().to_string();
+    let rest = place("        _ => true", 8);
+    let other = place("{ 240 }", 0);
+    assert!(said.contains("Taken without its name at:\n"), "{said}");
+    for (at, words) in [
+        (rest, "`_` of `match side`"),
+        (other, "`else` of `if side == .Red`"),
+    ] {
+        let link = format!("[rules.rivet:{}]", at.0 + 1);
+        assert!(
+            said.lines()
+                .any(|l| l.starts_with(&format!("- {link}")) && l.ends_with(words)),
+            "{link} {words} in {said}"
+        );
+    }
+    let refs = e.request("textDocument/references", &format!(
+        r#"{{"textDocument":{{"uri":"{}"}},"position":{{"line":{line},"character":{col}}},"context":{{"includeDeclaration":true}}}}"#,
+        e.uri("rules.rivet")
+    ));
+    let starts: Vec<(u32, u32)> = refs
+        .arr()
+        .iter()
+        .map(|r| {
+            let n = |k: &str| r.at(&format!("range.start.{k}")).num().unwrap() as u32;
+            (n("line"), n("character"))
+        })
+        .collect();
+    assert!(
+        starts.contains(&rest) && starts.contains(&other),
+        "{starts:?}"
+    );
+    // Renaming the case leaves them as they are, or the edits would clash.
+    let edit = rename(&mut e, "rules.rivet", "Blue", 0, "Azure").unwrap();
+    let whole: String = applied(&e, &edit).into_iter().map(|(_, t)| t).collect();
+    assert!(whole.contains("    Azure\n"), "{whole}");
+    e.close();
+}
+
 #[test]
 fn format_puts_a_file_in_rivets_layout() {
     let mut e = Editor::on("../examples/hello", "format");

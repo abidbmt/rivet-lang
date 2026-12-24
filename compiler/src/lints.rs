@@ -181,6 +181,9 @@ pub enum Lint {
     /// `CharacterAutoLoads = false` where the server makes the world: a
     /// player with no character is sent little of it.
     Unseen,
+    /// Two actions of one `input struct` with the same key or button, which
+    /// one press does both of.
+    SharedKey,
 }
 
 impl Lint {
@@ -241,6 +244,7 @@ impl Lint {
             Lint::Skipped => "skipped",
             Lint::Untraded => "untraded",
             Lint::Unseen => "unseen",
+            Lint::SharedKey => "shared_key",
         }
     }
 
