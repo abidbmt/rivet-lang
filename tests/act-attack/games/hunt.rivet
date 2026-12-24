@@ -752,7 +752,7 @@ fn check_frame(game: Game, frame: Frame) {
         let rides = shot[under]?.near?.kind is .Vehicle
         let rode = game.shot_of(shown - 30, under)?.near?.kind is .Vehicle
 
-        if rides != rode or rides != after[under]?.near?.kind is .Vehicle {
+        if rides != rode or rides != (after[under]?.near?.kind is .Vehicle) {
             continue
         }
 

@@ -260,9 +260,7 @@ fn tested(p: &Program, cond: TExprId) -> (Vec<LocalId>, Vec<LocalId>) {
             let (yes, no) = tested(p, *c);
             (no, yes)
         }
-        TExprKind::Binary(BinOp::And, a, b) => {
-            (and(tested(p, *a).0, tested(p, *b).0), Vec::new())
-        }
+        TExprKind::Binary(BinOp::And, a, b) => (and(tested(p, *a).0, tested(p, *b).0), Vec::new()),
         TExprKind::Binary(BinOp::Or, a, b) => (Vec::new(), and(tested(p, *a).1, tested(p, *b).1)),
         _ => (Vec::new(), Vec::new()),
     }

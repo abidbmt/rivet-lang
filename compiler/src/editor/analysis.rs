@@ -1519,7 +1519,9 @@ pub fn list_method(name: &str) -> Option<&'static str> {
         "last" => "list.last() -> value?, or nil when there is none",
         "contains" => "list.contains(value) -> bool",
         "any" => "list.any(|value| wanted) -> bool, whether it says yes to one",
-        "all" => "list.all(|value| wanted) -> bool, whether it says yes to each; yes for an empty list",
+        "all" => {
+            "list.all(|value| wanted) -> bool, whether it says yes to each; yes for an empty list"
+        }
         "count" => "list.count(|value| wanted) -> int, how many it says yes to",
         "find" => "list.find(|value| wanted) -> value?, the first one, or nil",
         "least" => {

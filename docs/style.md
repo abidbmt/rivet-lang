@@ -513,12 +513,16 @@ An entry that must be there, where a missing one is a mistake, says so with `!`:
 Look an item up with `find`, ask with `contains`, `any` or `all`, count with `count`, and make a new list with `filter` or `map`, rather than a loop that returns from inside or pushes into an empty list. `first` and `last` give the ends, and `pop` takes the last item off. The nearest, the cheapest or the weakest is `least`, and the most of anything `least` with a `-` before the number, rather than two names set in a loop. All of them cost what the loop would.
 
 ```rivet
-struct Haul {
+struct Catch {
     who: string
     fish: int
 }
 
-let hauls = [Haul(who: "Ana", fish: 2), Haul(who: "Bo", fish: 5)]
+let hauls = [Catch(who: "Ana", fish: 2), Catch(who: "Bo", fish: 5)]
+
+fn top_catch(rows: [Catch]) -> Catch? {
+    rows.least(|c| -c.fish)
+}
 
 fn fish_caught_by(who: string) -> int {
     hauls.find(|c| c.who == who)?.fish ?? 0
@@ -528,8 +532,7 @@ let fishers = hauls.map(|c| c.who)
 let landed = hauls.filter(|c| c.fish > 0)
 let big = hauls.count(|c| c.fish > 4)
 print("{fishers.contains("Bo")}, {hauls.any(|c| c.fish == 0)}, {big} of {landed.len()}")
-let top = hauls.least(|c| -c.fish)
-print("{top?.who ?? "nobody"} caught the most")
+print("{top_catch(hauls)?.who ?? "nobody"} caught the most")
 ```
 
 ```rivet,avoid
@@ -549,12 +552,16 @@ for c in hauls {
     fishers.push(c.who)
 }
 
-var top: Haul? = nil
+fn top_catch(rows: [Catch]) -> Catch? {
+    var top: Catch? = nil
 
-for c in hauls {
-    if c.fish > (top?.fish ?? 0) {
-        top = c
+    for row in rows {
+        if row.fish > (top?.fish ?? 0) {
+            top = row
+        }
     }
+
+    top
 }
 ```
 

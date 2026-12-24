@@ -125,7 +125,7 @@ fn bump(runner: Runner, at: Now, bumped: [int]) {
             continue
         }
 
-        if at.seen(other).near.doing == .Stunned {
+        if at.seen(other).near.doing is .Stunned {
             continue
         }
 
@@ -219,7 +219,7 @@ client {
         for runner in screen.things() {
             let body = runner.player?.Character ?? continue
             let since = runner.near.since.age()
-            body.Humanoid.HipHeight = if runner.near.doing == .Stunned { 2 - math.min(since * 5, 1) } else { 2 }
+            body.Humanoid.HipHeight = if runner.near.doing is .Stunned { 2 - math.min(since * 5, 1) } else { 2 }
         }
 
         if let runner = screen.own() {
