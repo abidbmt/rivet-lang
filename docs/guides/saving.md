@@ -736,7 +736,9 @@ end
 
 Wherever the server stops, both saves hold the trade or neither does. The trade is marked "pending" in a data store of its own, `RivetTrades`, first; then each save is written holding it, with what it changed as it was before; then the mark says "done", and is removed. A save that holds a trade loads as it was before the trade unless the trade is done, and a server that loads one while its trade is still pending marks it "undone", so the server that began it can't finish it after. Five writes in all, and one more read when a save that holds a trade loads.
 
-The function runs once neither save is in another trade, with both as they are then, so the checks belong inside it: a trade whose lines change nothing was refused. It can't wait. The trade gives `true` once both saves are written, and `false` when it was refused, when either player left, or when it couldn't be written; then what it changed is put back. Tell the players after it, not inside it:
+The function runs once neither save is in another trade, with both as they are then, so the checks belong inside it: a trade whose lines change nothing was refused. It can't wait. The trade gives `true` once both saves are written, and `false` when it was refused, when either player left, or when it couldn't be written.
+
+Until then, for half a second as a rule, a trade is under way. What it takes is gone at once, so nobody spends the same gem twice. What it gives comes once the trade is done: more of a number, an item in a list, an entry of a map, a value where there was `nil`. So nobody spends coins that may have to go back. A trade that couldn't be written gives back what it took, and nothing else changes: a coin earned meanwhile stays earned. Tell the players after the trade, not inside it:
 
 ```rivet
 fn swap(seller: Player, buyer: Player) {

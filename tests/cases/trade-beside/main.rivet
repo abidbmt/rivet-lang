@@ -1,0 +1,186 @@
+-- What happens to two saves while a trade between them is under way.
+enum Rank {
+    Rookie
+    Veteran
+}
+
+enum Hold {
+    Fit
+    Down(left: int)
+}
+
+struct Item {
+    name: string
+    uses: int = 0
+    owner: string = ""
+}
+
+saved struct Coffer {
+    coins: int = 0
+    dust: number = 0
+    bag: [Item] = []
+    marks: [string] = []
+    slots: [int] = [0, 0, 0]
+    stock: [string: int] = [:]
+    pets: [string: Item] = [:]
+    medals: Set[Rank] = Set([])
+    rank: Rank = .Rookie
+    hold: Hold = .Fit
+    pet: Item? = nil
+    deals: int = 0
+}
+
+-- Everything Ana has goes to Bo, for his coins.
+fn sell(ana: Player, bo: Player) -> bool {
+    await Coffer.trade(ana, bo, |from, to| {
+        from.coins += 10
+        to.coins -= 10
+        from.dust -= 0.3
+        to.dust += 0.3
+        let sword = from.bag.remove(1)
+        sword.owner = "Bo"
+        to.bag.push(sword)
+        from.bag[1].uses += 1
+        from.marks = from.marks.filter(|mark| mark != "north")
+        to.marks.push("north")
+        from.slots[2] -= 3
+        to.slots[2] += 3
+        from.stock["rope"] -= 2
+        to.stock["rope"] += 2
+
+        if let dog = from.pets["dog"] {
+            from.pets.remove("dog")
+            to.pets["dog"] = dog
+        }
+
+        from.medals.remove(.Veteran)
+        to.medals.add(.Veteran)
+        from.rank = .Veteran
+        from.hold = .Down(left: 5)
+        to.pet = from.pet
+        from.pet = nil
+        from.deals += 1
+    })
+}
+
+fn stock(ana: Player, bo: Player) {
+    let from = Coffer.of(ana)!
+    from.dust = 0.7
+    from.bag = [Item(name: "sword", owner: "Ana"), Item(name: "lamp")]
+    from.marks = ["south", "north"]
+    from.slots = [1, 5, 1]
+    from.stock = ["rope": 5]
+    from.pets = ["dog": Item(name: "Rex")]
+    from.medals = Set([.Veteran])
+    from.pet = Item(name: "Tom")
+    Coffer.of(bo)!.coins = 20
+}
+
+fn bag(player: Player) -> string {
+    Coffer.of(player)!.bag.map(|item| "{item.name} {item.uses} {item.owner}").join(", ")
+}
+
+fn said(player: Player) -> string {
+    let x = Coffer.of(player)!
+
+    let left = match x.hold {
+        Fit => -1
+        Down(left) => left
+    }
+
+    "{x.coins} coins, {string.format("%.1f", x.dust)} dust, bag [{bag(player)}], marks {x.marks.join(" ")}, slots {x.slots.map(|n| "{n}").join(" ")}, rope {x.stock["rope"] ?? 0}, dog {x.pets["dog"]?.name ?? "no"}, medals {x.medals.len()}, {x.rank}, hold {left}, pet {x.pet?.name ?? "no"}, {x.deals} deals"
+}
+
+test("what a trade takes is gone at once, and what it gives comes when it is done") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    stock(ana, bo)
+    var done = false
+
+    spawn {
+        done = await sell(ana, bo)
+    }
+
+    expect(not done)
+    expect(said(ana) == "0 coins, 0.4 dust, bag [lamp 0 ], marks south, slots 1 2 1, rope 3, dog no, medals 0, Veteran, hold 5, pet no, 0 deals")
+    expect(said(bo) == "10 coins, 0.0 dust, bag [], marks , slots 0 0 0, rope 0, dog no, medals 0, Rookie, hold -1, pet no, 0 deals")
+    await task.wait(3)
+    expect(done)
+    expect(said(ana) == "10 coins, 0.4 dust, bag [lamp 1 ], marks south, slots 1 2 1, rope 3, dog no, medals 0, Veteran, hold 5, pet no, 1 deals")
+    expect(said(bo) == "10 coins, 0.3 dust, bag [sword 0 Bo], marks north, slots 0 3 0, rope 2, dog Rex, medals 1, Rookie, hold -1, pet Tom, 0 deals")
+}
+
+test("a trade that can't be written goes back as it was") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    stock(ana, bo)
+    let before = (said(ana), said(bo))
+    let sword = Coffer.of(ana)!.bag[1]
+    outage(seconds: 60)
+    expect(not await sell(ana, bo))
+    let (from, to) = before
+    expect(said(ana) == from)
+    expect(said(bo) == to)
+
+    -- The very sword, and not one like it.
+    sword.uses += 1
+    expect(Coffer.of(ana)!.bag[1].uses == 1)
+}
+
+test("one that is undone takes back only its own change") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    stock(ana, bo)
+    outage(seconds: 60)
+    var ended = false
+
+    spawn {
+        expect(not await sell(ana, bo))
+        ended = true
+    }
+
+    await task.wait(1)
+    expect(not ended)
+    let from = Coffer.of(ana)!
+    let to = Coffer.of(bo)!
+    from.coins += 5
+    to.coins -= 3
+    from.dust += 1
+    from.bag[1].uses += 1
+    from.bag.push(Item(name: "rope"))
+    from.marks.push("west")
+    from.slots[2] += 1
+    from.slots[3] = 9
+    from.stock["rope"] += 1
+    from.stock["tin"] = 4
+    from.pets["cat"] = Item(name: "Mia")
+    from.medals.add(.Rookie)
+    from.rank = .Rookie
+    from.hold = .Down(left: 4)
+    from.pet = Item(name: "Kim")
+    from.deals += 1
+    to.bag.push(Item(name: "tin"))
+    await task.wait(60)
+    expect(ended)
+    expect(said(ana) == "5 coins, 1.7 dust, bag [sword 0 Ana, lamp 1 , rope 0 ], marks south north west, slots 1 6 9, rope 6, dog Rex, medals 2, Rookie, hold 4, pet Kim, 1 deals")
+    expect(said(bo) == "17 coins, 0.0 dust, bag [tin 0 ], marks , slots 0 0 0, rope 0, dog no, medals 0, Rookie, hold -1, pet no, 0 deals")
+    expect(from.pets.len() == 2 and from.stock["tin"] == 4)
+}
+
+test("a save asked for while a trade is under way is answered once it has ended") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    stock(ana, bo)
+    var ended = false
+
+    spawn {
+        let _ = await sell(ana, bo)
+        ended = true
+    }
+
+    Coffer.of(ana)!.coins += 7
+    expect(await Coffer.save(ana))
+    expect(ended)
+    crash()
+    expect(Coffer.of(await join("Ana"))!.coins == 17)
+}
