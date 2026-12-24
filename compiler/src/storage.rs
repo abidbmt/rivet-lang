@@ -132,7 +132,8 @@ impl Storage {
     }
 }
 
-fn never_nil(p: &Program, t: crate::types::TypeId) -> bool {
+/// Whether no value of a type is `nil`.
+pub fn never_nil(p: &Program, t: crate::types::TypeId) -> bool {
     !matches!(
         p.types.get(t),
         Ty::Optional(_) | Ty::Any | Ty::Nil | Ty::Unit | Ty::Error | Ty::Never
