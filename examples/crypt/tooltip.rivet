@@ -84,5 +84,5 @@ fn line(kind: Kind, measure: Measure, others: [Item], with: [Item]) -> Line {
         parts.push("{sign}{written(steps[i], shown.digits)} {part.from}")
     }
 
-    Line(what: shown.what, before: "{written(before, shown.digits)}{shown.unit}", after: "{written(after, shown.digits)}{shown.unit}", parts: parts)
+    Line(what: shown.what, before: written(before, shown.digits), after: "{written(after, shown.digits)}{shown.unit}", parts: parts)
 }
