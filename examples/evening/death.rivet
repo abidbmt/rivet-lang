@@ -68,7 +68,7 @@ client {
                 }
 
                 let side = side_of(from, me.near)
-                shot = "The shot came {side}, from {math.round((from - me.near.at).Magnitude / METRE)} metres."
+                shot = "The shot came {side}, from {math.round((from - me.near.body.at).Magnitude / METRE)} metres."
 
                 if part != .Head {
                     say("Hit {if part == .Body { "in the chest" } else { "in the leg" }}, {side}", 3.4)

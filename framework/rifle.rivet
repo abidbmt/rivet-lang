@@ -8,7 +8,7 @@
 use rivet.act.{Later, Press, RATE, Since}
 use rivet.bullet.{Cartridge, reach}
 use rivet.spring.{Spring, settled}
-use rivet.walk.{Cover, Limits, Walker, WalkHands, Walking, ahead_of, right_of}
+use rivet.walk.{Limits, WalkHands, Walker, Walking, Walls, ahead_of, right_of}
 
 let METRE = 1 / 0.28        -- studs
 let DT = 1 / RATE
@@ -304,7 +304,7 @@ pub struct Rifle {
 }
 
 -- One step, after the body's own. `seed` is the thing's id, and `tick` the step's.
-pub fn handle[G: Cover](
+pub fn handle[G: Walls](
     rifle: Rifle,
     ground: G,
     body: Walker,
@@ -397,7 +397,7 @@ let CALMS = 20
 
 -- The same for somebody no player looks through: the trigger, the rounds and the time are a player's, and the springs
 -- that only a player's own screen shows are left out. Two hundred of them fit in a step.
-pub fn handle_plainly[G: Cover](
+pub fn handle_plainly[G: Walls](
     rifle: Rifle,
     ground: G,
     body: Walker,
@@ -463,7 +463,7 @@ pub fn handle_plainly[G: Cover](
     Did.Nothing
 }
 
-fn fire_plainly[G: Cover](rifle: Rifle, ground: G, body: Walker, arms: Arms, how: Handling, seed: int, tick: int) -> (Vector3, Vector3) {
+fn fire_plainly[G: Walls](rifle: Rifle, ground: G, body: Walker, arms: Arms, how: Handling, seed: int, tick: int) -> (Vector3, Vector3) {
     rifle.next = 60 / how.shooting.per_minute
     rifle.rounds -= 1
     rifle.chambered = rifle.rounds > 0
@@ -484,7 +484,7 @@ fn fire_plainly[G: Cover](rifle: Rifle, ground: G, body: Walker, arms: Arms, how
 }
 
 -- Where a round leaves the gun, and which way.
-fn fire[G: Cover](rifle: Rifle, ground: G, body: Walker, arms: Arms, how: Handling, tired: number, seed: int) -> (Vector3, Vector3) {
+fn fire[G: Walls](rifle: Rifle, ground: G, body: Walker, arms: Arms, how: Handling, tired: number, seed: int) -> (Vector3, Vector3) {
     rifle.rounds -= 1
     rifle.chambered = rifle.rounds > 0
     rifle.shots += 1
@@ -523,7 +523,7 @@ fn wander(body: Walker, arms: Arms, hold: Hold, tired: number, aiming: Aiming) -
 }
 
 -- How far a wall ahead pushes the muzzle up, in degrees: until the gun fits in front of the shoulder.
-pub fn pushed_up[G: Cover](ground: G, body: Walker, how: Handling) -> number {
+pub fn pushed_up[G: Walls](ground: G, body: Walker, how: Handling) -> number {
     let gun = how.gun
     let eye = body.eye(body.feet(how.walking), body.lean, how.walking)
     let look = ahead_of(body.yaw) * math.cos(body.pitch) + Vector3(0, math.sin(body.pitch), 0)
@@ -532,7 +532,7 @@ pub fn pushed_up[G: Cover](ground: G, body: Walker, how: Handling) -> number {
 }
 
 -- One step of the hands, or the part of one until this frame. Between steps the hands still turn as they did.
-pub fn carried[G: Cover](
+pub fn carried[G: Walls](
     ground: G,
     body: Walker,
     arms: Arms,

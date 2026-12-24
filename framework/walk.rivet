@@ -25,7 +25,7 @@ pub trait Ground {
 }
 
 -- What a gun knocks against. `rivet.boxes` is one.
-pub trait Cover {
+pub trait Walls {
     -- How much of a straight way is free of what stops a bullet, the ground left out: 1 for all of it.
     fn free(self, from: Vector3, to: Vector3) -> number
 }
