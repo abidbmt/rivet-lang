@@ -102,6 +102,13 @@ fn faults_it_once_had() {
     assert!(passed, "{said}");
 }
 
+/// `tests/act-attack/lies`: a machine that lies gains no more than the page says.
+#[test]
+fn a_machine_that_lies() {
+    let (passed, said) = play_at(PERFECT, "tests/act-attack/lies");
+    assert!(passed, "{said}");
+}
+
 /// `tests/act-attack/games`, the first 60. `hunt.py` there plays others, and
 /// cuts one that goes wrong down.
 #[test]
@@ -116,7 +123,7 @@ fn random_games() {
 #[test]
 fn wrong_steps_are_told() {
     let (passed, said) = play(PERFECT, "stops");
-    assert!(!passed && said.contains("0 passed, 4 failed"), "{said}");
+    assert!(!passed && said.contains("0 passed, 5 failed"), "{said}");
     for part in [
         "gave another `near.x`",
         "a step on a player's side changed `near.x` of thing 2",
@@ -134,7 +141,12 @@ fn the_network_is_one_file() {
     let of = |game: &str| {
         std::fs::read_to_string(repo().join(format!("tests/{game}/wire.rivet"))).unwrap()
     };
-    for game in ["act-at-once/car", "act-at-once/edges", "act-attack/short"] {
+    for game in [
+        "act-at-once/car",
+        "act-at-once/edges",
+        "act-attack/short",
+        "act-attack/lies",
+    ] {
         assert!(of(game) == of("act-at-once/fight"), "{game}");
     }
 }

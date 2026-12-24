@@ -8,6 +8,7 @@ local remote_cells = rivet_remotes:WaitForChild("cells")
 local remote_shown_cells = rivet_remotes:WaitForChild("shown_cells")
 local remote_steps = rivet_remotes:WaitForChild("steps")
 local remote_shown_steps = rivet_remotes:WaitForChild("shown_steps")
+
 local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 
@@ -420,9 +421,9 @@ local function show(rows: {any}, counts: {any}, by_kind: {any}, first: {any}, la
 	rivet_logs:Output("show {rows.len()}", { ["rows.len()"] = #rows })
 end
 
-remote_show.OnClientEvent:Connect(rivet_thread("remote `show`", function(...)
+remote_show.OnClientEvent:Connect(rivet_there("show", "`parts`", rivet_thread("remote `show`", function(...)
 	show(rivet_unpack.show(...))
-end, true))
+end, true)))
 
 local function cell(k: number)
 	return {a = k % 256, b = k % 256 - 128, c = k % 65536, d = k % 65536 - 32768, e = k % 4294967296, f = k % 4294967296 - 2147483648, at = Vector3.new(k, 1, 2), kind = 1}

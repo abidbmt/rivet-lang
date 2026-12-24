@@ -1,0 +1,570 @@
+(
+  Size 843 Name 526 Parent 445 BackgroundTransparency 352 Color 344 Position 331 Anchored 330 CFrame 303
+  Text 298 TextColor3 293 TextScaled 292 at 286 Material 283 BackgroundColor3 204 Font 166 CornerRadius 146
+  CanCollide 121 size 116 touch 93 Shape 89 Visible 89 per_second 89 TextStrokeTransparency 83 AnchorPoint 82
+  TextXAlignment 75 CanQuery 59 Transparency 55 every 53 Padding 46 ResetOnSpawn 35 Brightness 32 round 32
+  Range 31 CanTouch 28 BorderSizePixel 26 StudsOffset 24 PaddingLeft 23 PaddingRight 23 reach 23 PaddingTop 21
+  Value 20 Neutral 19 MaxDistance 17 number 15 LayoutOrder 12 now 12 AlwaysOnTop 10 CastShadow 10
+  Face 10 InputAction 10 text 10 Part0 8 Part1 8 SortOrder 7 dark 7 Adornee 6
+  IgnoreGuiInset 6 player 6 FillDirection 5 Massless 5 TeamColor 5 Thickness 5 exp 5 light 5
+  Attachment0 4 AutoAssignable 4 AutoButtonColor 4 CanvasSize 4 Image 4 Lifetime 4 MaxActivationDistance 4 Rate 4
+  Speed 4 StudsOffsetWorldSpace 4 move 4 wait 4 LightEmission 3 PlaceholderText 3 Rotation 3 SpreadAngle 3
+  WorldPosition 3 vr 3
+( Attachment
+  Parent 6 WorldPosition 3
+( BillboardGui
+  Size 31 StudsOffset 24 Parent 18 MaxDistance 17 AlwaysOnTop 10 Adornee 5 StudsOffsetWorldSpace 4
+( BoolValue
+  Name 58 Parent 58
+( Cover
+  at 9 size 9
+( Explosion
+  Parent 6 Position 4
+( Fire
+  Parent 8 Color 3 Size 3
+( Folder
+  Name 37 Parent 34
+( Frame
+  Size 155 BackgroundTransparency 110 Position 105 BackgroundColor3 102 Visible 44 AnchorPoint 42 BorderSizePixel 26 Name 8
+  LayoutOrder 3
+( ImageLabel
+  BackgroundTransparency 3 Image 3 Size 3
+( InputActionLabel
+  InputAction 10 Size 10 TextColor3 9
+( IntValue
+  Name 16 Parent 16 Value 9
+( Model
+  Name 34 Parent 21
+( Move
+  reach 19
+( NumberValue
+  Name 7 Value 7 Parent 5
+( ObjectValue
+  Name 3
+( Part
+  Size 311 Anchored 304 Name 295 Color 284 CFrame 279 Material 269 Parent 189 CanCollide 117
+  Shape 89 CanQuery 59 Transparency 51 CanTouch 27 Position 22 CastShadow 10 Massless 4
+( ParticleEmitter
+  Color 4 Lifetime 4 Rate 4 Speed 4 Size 3 SpreadAngle 3
+( PointLight
+  Brightness 31 Color 30 Range 30 Parent 10
+( ScreenGui
+  Name 34 Parent 34 ResetOnSpawn 34 IgnoreGuiInset 6
+( Sender
+  light 5
+( Sparkles
+  Parent 4
+( SpawnLocation
+  Anchored 26 Size 26 CFrame 23 Neutral 19 Color 15 Name 15 Material 14 Parent 10
+  CanCollide 3 Position 3 Transparency 3
+( SurfaceGui
+  Face 9
+( Team
+  AutoAssignable 4 Name 4 Parent 4 TeamColor 4
+( TextBox
+  BackgroundColor3 3 PlaceholderText 3 Size 3 Text 3 TextColor3 3 TextScaled 3
+( TextButton
+  Size 54 Text 54 BackgroundColor3 52 TextScaled 50 TextColor3 47 Font 38 Position 37 Visible 9
+  BackgroundTransparency 6 AnchorPoint 4 AutoButtonColor 4
+( TextLabel
+  Text 241 Size 239 TextScaled 239 TextColor3 234 BackgroundTransparency 231 Position 155 Font 128 TextStrokeTransparency 82
+  TextXAlignment 74 BackgroundColor3 46 Visible 36 AnchorPoint 35 LayoutOrder 7
+( Tool
+  Name 3 Parent 3
+( UICorner
+  CornerRadius 146
+( UIListLayout
+  Padding 46 SortOrder 7 FillDirection 5
+( UIPadding
+  PaddingLeft 23 PaddingRight 23 PaddingTop 21
+( UIStroke
+  Color 5 Thickness 5
+( WeldConstraint
+  Part0 6 Part1 6
+( add
+  at 9 size 4
+( join
+  at 158
+( keys
+  touch 93 vr 3
+( limit
+  per_second 89
+( press
+  at 14
+. AssemblyLinearVelocity
+  Magnitude 3
+. BrickColor
+  new 73
+. CFrame
+  Angles 74 lookAt 37 LookVector 23 Position 6
+. Character
+  Humanoid 11 PivotTo 4
+. Click
+  OnServerEvent 3
+. Colon
+  BuilderSansBold 110 Left 70 Fixed 68 Neon 67 Ball 63 Cylinder 46 Once 40 Grass 28
+  SmoothPlastic 28 Metal 24 Wood 24 Slate 22 Foil 21 WoodPlanks 21 SourceSansBold 20 Fabric 19
+  Glass 17 Off 16 Granite 13 Up 13 Sand 11 Plastic 10 Flat 8 Open 8
+  BuilderSans 7 LayoutOrder 7 Marble 7 Cobblestone 6 Extreme 6 Fantasy 6 GothamBlack 6 Medium 6
+  Back 5 Ground 5 Horizontal 5 Pebble 5 Plaster 5 SourceSans 5 CorrodedMetal 4 DiamondPlate 4
+  Down 4 ForceField 4 Right 4 Smooth 4 GothamBold 3 Head 3 Rock 3 Scroll 3
+. Color3
+  fromRGB 547 new 8
+. Comma
+  Health 39 Speed 37 ButtonR2 28 E 28 Metal 26 ButtonX 25 MouseLeftButton 21 Q 16
+  RightHand 16 ButtonR1 13 ButtonY 13 ButtonL1 12 Left 12 Place 12 Fast 10 LeftHand 10
+  Right 10 Neon 9 Plaster 9 Wood 9 Block 8 F 7 Nothing 7 Send 7
+  Ball 6 CorrodedMetal 6 DPadLeft 6 DPadUp 6 Range 6 SmoothPlastic 6 Strong 6 ButtonB 5
+  Chest 5 DPadRight 5 Grass 5 ButtonL2 4 DPadDown 4 Fabric 4 Gold 4 Quad 4
+  Ready 4 Y 4 ButtonSelect 3 C 3 Cobblestone 3 Concrete 3 Light 3 Out 3
+  Stop 3 Thumbstick1 3
+. Enum
+  Material 21 HumanoidStateType 10 PartType 4 VibrationMotor 3
+. HttpService
+  GenerateGUID 3
+. Humanoid
+  Health 44 WalkSpeed 13 MaxHealth 9 JumpHeight 4 CameraOffset 3 TakeDamage 3
+. Lighting
+  ClockTime 28 Brightness 8 OutdoorAmbient 7 Ambient 6
+. Load
+  of 5
+. LocalPlayer
+  Character 5
+. Model
+  FindFirstChild 107 GetChildren 15
+. Moment
+  now 190
+. PhysicalProperties
+  new 4
+. Plane
+  cases 8
+. Players
+  LocalPlayer 59 PlayerRemoving 15 CharacterAutoLoads 4 RespawnTime 3
+. Position
+  X 13 Y 11 Z 11
+. Profile
+  of 7 mine 6
+. Random
+  new 7
+. RaycastParams
+  new 3
+. RunService
+  Heartbeat 27 RenderStepped 11
+. Side
+  cases 5 Red 3
+. Size
+  X 17 Y 15 Z 5 Magnitude 3
+. TweenInfo
+  new 10
+. TweenService
+  Create 12
+. Unit
+  Dot 7
+. UserInputService
+  PreferredInput 15 GetMouseLocation 7
+. VRService
+  VREnabled 5
+. Wood
+  of 6
+. all
+  enumerate 4 push 4
+. at
+  X 61 Z 53 Y 32 Position 28 CFrame 4 FindFirstChild 3
+. b
+  X 4 Z 4 number 3
+. buffer
+  create 9 readu16 8 writeu8 7 writeu16 6 readu8 5
+. cases
+  enumerate 6 filter 4
+. copy
+  Parent 8 SetNetworkOwner 4 CFrame 3
+. dark
+  has 6
+. g
+  reach 4
+. light
+  Enabled 11 BrickColor 5
+. log
+  Anchored 9 Parent 5 CFrame 3 Position 3
+. math
+  random 247 abs 128 floor 118 max 114 min 98 clamp 97 ceil 83 round 75
+  rad 72 pi 51 sin 41 cos 32 lerp 16 deg 10 atan2 9 huge 9
+  sqrt 6 noise 5 sign 5 tan 3
+. mine
+  size 3
+. move
+  reach 4
+. offset
+  X 3 Z 3
+. one
+  at 8
+. os
+  clock 59 time 15
+. player
+  Character 113 Name 39 DisplayName 19 UserId 7 LoadCharacterAsync 6 Team 4 CharacterAdded 3 Parent 3
+. push
+  VectorVelocity 3
+. r
+  Position 3
+. round
+  at 8
+. size
+  Y 12 X 11 Z 11
+. string
+  len 3 rep 3
+. tag
+  Value 3
+. task
+  wait 354
+. touch
+  at 3
+. was
+  LookVector 4 Position 4
+. workspace
+  FindFirstChild 28 CurrentCamera 13 Raycast 7 Terrain 4
+@
+  keys 101 limit 89 leaderboard 52 latest 3 reach 3 track 3
+@ At
+  keys 101 limit 89 leaderboard 52 latest 3 reach 3 track 3
+case
+  BuilderSansBold 110 _ 100 Left 92 Neon 87 Ball 71 Fixed 69 Down 56 Metal 51
+  Cylinder 47 Health 43 Waiting 43 Once 41 Wood 41 E 40 Blue 38 MouseLeftButton 38
+  SmoothPlastic 38 Speed 37 Grass 36 Red 33 ButtonR2 28 Slate 27 Ready 26 ButtonX 25
+  Fabric 25 Gold 25 Q 25 WoodPlanks 25 Foil 24 Nothing 23 Over 22 SourceSansBold 20
+  Glass 18 Off 18 Open 18 Place 18 Right 17 RightHand 17 Up 16 Range 15
+  ButtonY 14 Dead 14 Plaster 14 ButtonL1 13 ButtonR1 13 F 13 Granite 13 Sand 13
+  Block 12 Flat 12 Fast 11 Going 11 Green 11 LeftHand 11 Plastic 11 Playing 11
+  Cobblestone 10 CorrodedMetal 10 Flying 10 Head 10 Medium 10 Empty 9 Extreme 9 Ground 9
+  Stopped 9 Touch 9 Back 8 Chest 8 DiamondPlate 8 Idle 8 Scale 8 Send 8
+  B 7 BuilderSans 7 C 7 Enemy 7 Err 7 Iron 7 LayoutOrder 7 Light 7
+  Marble 7 Ok 7 Sky 7 Strong 7 Y 7 ButtonB 6 ButtonL2 6 Cancel 6
+  Climbing 6 DPadLeft 6 DPadUp 6 Fantasy 6 GothamBlack 6 Heavy 6 Main 6 Move 6
+  One 6 Pebble 6 R 6 Search 6 Stop 6 Two 6 Walk 6 Close 5
+  Concrete 5 DPadDown 5 DPadRight 5 Draw 5 Horizontal 5 Include 5 Joining 5 KeyboardAndMouse 5
+  Landing 5 LeftHip 5 Recovering 5 Rock 5 Scroll 5 SourceSans 5 Wait 5 Break 4
+  Brick 4 Done 4 Flag 4 ForceField 4 Ice 4 Quad 4 RightHip 4 Smooth 4
+  To 4 A 3 Asphalt 3 ButtonSelect 3 D 3 Finished 3 G 3 Gamepad1 3
+  GothamBold 3 Hit 3 Jump 3 Landed 3 LeftShift 3 Locked 3 MouseRightButton 3 Out 3
+  Own 3 S 3 Shop 3 Tab 3 Three 3 Thumbstick1 3 W 3 Water 3
+case LBrace
+  Waiting 8 Ok 7 Ready 6 Joining 5 Nothing 5 Down 4 Gold 4 Red 4
+  Climbing 3 Empty 3 Place 3 To 3
+case Pipe
+  Down 16 Range 4 Search 3
+case line
+  _ 100 Gold 10 Ready 9 Waiting 8 Blue 7 Err 7 Down 5 Over 5
+  Stopped 5 Iron 4 Playing 4 Scale 4 Wood 4 Cancel 3 Extreme 3 Flag 3
+  Green 3 Medium 3 Nothing 3 Range 3 Sky 3 Stop 3
+dot
+  of 577 fromRGB 547 Value 516 FindFirstChild 426 Position 394 len 369 wait 357 at 269
+  push 263 random 248 X 243 mine 227 Magnitude 215 Z 208 now 196 Character 187
+  Destroy 179 Y 171 CFrame 165 Name 161 Reflectance 154 Model 144 Parent 133 abs 128
+  floor 118 max 114 Humanoid 108 new 108 min 98 clamp 97 has 97 add 95
+  cases 92 Pressed 91 Health 87 ceil 83 Play 81 round 77 Angles 74 last 74
+  Transparency 73 Activated 72 rad 72 find 68 number 67 remove 67 Unit 66 size 64
+  BrickColor 63 clock 63 Color 61 LocalPlayer 59 PivotTo 56 Size 53 pi 51 Material 49
+  LookVector 48 all 47 retain 44 GetChildren 43 DisplayName 42 enumerate 42 sin 41 clear 38
+  info 37 lookAt 37 Anchored 35 added 35 PlayerGui 34 filter 34 map 33 cos 32
+  Dot 31 NextNumber 31 task 31 text 31 player 30 ClockTime 28 Heartbeat 27 Clone 26
+  Enabled 26 contains 26 MaxHealth 23 pop 23 CanCollide 20 WalkSpeed 20 time 20 hold 19
+  AssemblyLinearVelocity 18 end 18 reach 18 GetPivot 17 GetState 16 Touched 16 copy 16 lerp 16
+  PlayerRemoving 15 PreferredInput 15 Rotation 15 UserId 15 ended 15 Brightness 14 PrimaryPart 14 exp 14
+  CurrentCamera 13 NextInteger 13 UpVector 13 Create 12 Lerp 11 RenderStepped 11 SetNetworkOwner 11 Text 11
+  HumanoidStateType 10 JumpHeight 10 WorldPosition 10 create 10 deg 10 Changed 9 IsPlaying 9 atan2 9
+  huge 9 sort 9 GetDescendants 8 LoadCharacterAsync 8 Released 8 readu16 8 running 8 GetMouseLocation 7
+  Head 7 OnServerEvent 7 OutdoorAmbient 7 Raycast 7 RightVector 7 join 7 sign 7 writeu8 7
+  Ambient 6 CharacterAdded 6 Destroying 6 JumpPower 6 sqrt 6 writeu16 6 Attachment1 5 Click 5
+  FilterDescendantsInstances 5 FilterType 5 HasTag 5 HealthChanged 5 Inverse 5 IsDescendantOf 5 TakeDamage 5 VREnabled 5
+  noise 5 readu8 5 AddTag 4 CharacterAutoLoads 4 ChildAdded 4 Cross 4 FieldOfView 4 Fire 4
+  GetNetworkOwner 4 GetPropertyChangedSignal 4 PartType 4 Red 4 StateChanged 4 Team 4 Terrain 4 log 4
+  move 4 spawn 4 AbsolutePosition 3 Attachment0 3 BlastRadius 3 Blue 3 CameraOffset 3 CameraType 3
+  CollisionGroup 3 CustomPhysicalProperties 3 Direction 3 Emit 3 FireClient 3 GenerateGUID 3 GetAttribute 3 Left 3
+  Range 3 RespawnTime 3 Right 3 VectorVelocity 3 VibrationMotor 3 ViewportSize 3 block 3 rep 3
+  tan 3
+line
+  let 3888 if 2169 expect 1460 for 858 return 826 await 441 match 374 var 318
+  on 262 TextLabel 237 Part 195 Frame 153 continue 147 UICorner 146 after 137 true 126
+  press 119 Color3 96 math 94 Vector3 86 round 63 spawn 58 while 57 self 55
+  nil 54 BoolValue 53 UIListLayout 46 Lighting 45 block 45 loop 37 ScreenGui 34 light 33
+  false 30 pose 29 PointLight 27 every 26 BillboardGui 25 UIPadding 23 hold 22 copy 21
+  SpawnLocation 20 at 20 buffer 20 break 19 CFrame 18 add 18 workspace 17 Model 15
+  player 15 log 14 TweenService 12 UserInputService 11 last 11 InputActionLabel 10 all 10 Enum 9
+  IntValue 9 SurfaceGui 9 Folder 8 Players 8 print 8 release 8 Ok 7 fn 7
+  Moment 6 NumberValue 6 WeldConstraint 6 leave 6 one 6 push 6 UIStroke 5 clock 5
+  move 5 now 5 Pose 4 UDim2 4 measure 4 not 4 size 4 tag 4
+  BrickColor 3 Explosion 3 Fire 3 ImageLabel 3 ObjectValue 3 ParticleEmitter 3 Wood 3 b 3
+  dark 3 defer 3 mine 3 sign 3
+line FatArrow
+  Color3 76 Vector3 51 expect 15 false 14 if 14 nil 13 self 12 await 9
+  true 9 math 8 return 8 Part 4 CFrame 3 at 3 match 3
+line LBrace
+  let 1567 if 840 return 541 match 295 for 218 UICorner 146 expect 122 continue 116
+  var 100 TextLabel 93 await 86 Part 83 math 62 Frame 61 self 32 on 28
+  UIListLayout 26 Vector3 23 loop 23 PointLight 22 spawn 22 Color3 19 after 19 nil 19
+  light 18 BillboardGui 17 round 14 workspace 14 at 12 Lighting 11 UserInputService 10 break 10
+  Enum 9 InputActionLabel 9 buffer 9 copy 9 CFrame 8 Model 8 Players 8 SurfaceGui 8
+  block 8 player 7 BoolValue 6 Moment 6 hold 6 clock 5 NumberValue 4 add 4
+  all 4 every 4 now 4 print 4 Ok 3 UDim2 3 b 3 dark 3
+  last 3 leave 3 log 3 move 3 not 3 press 3 push 3 tag 3
+  while 3
+line line
+  let 2321 expect 1323 if 1315 for 640 await 346 return 277 on 234 var 218
+  TextLabel 144 after 118 press 116 true 115 Part 108 Frame 92 match 76 while 54
+  round 49 BoolValue 47 block 37 spawn 35 Lighting 34 ScreenGui 34 continue 31 pose 28
+  math 24 UIPadding 23 every 22 nil 22 SpawnLocation 20 UIListLayout 20 hold 16 false 15
+  light 15 add 14 loop 14 Vector3 12 copy 12 buffer 11 log 11 self 11
+  TweenService 10 break 9 BillboardGui 8 last 8 player 8 CFrame 7 Folder 7 IntValue 7
+  Model 7 fn 7 release 7 all 6 PointLight 5 WeldConstraint 5 at 5 Ok 4
+  measure 4 Fire 3 ObjectValue 3 UIStroke 3 Wood 3 leave 3 print 3 workspace 3
+member
+  fn 77 at 26 size 13 number 5 player 4 last 3 reach 3
+member LBrace
+  at 10 number 5 size 3
+member line
+  fn 77 at 16 size 10 last 3 player 3 reach 3
+mods
+  fn 1359 let 739 struct 288 var 155 remote 121 enum 112 client 83 server 73
+  synced 52 tag 44 input 29 saved 25 type 21 player 19 event 13 asset 10
+  entity 6
+mods asset
+  struct 16
+mods client
+  fn 308 var 92 remote 44 input 15 let 12
+mods entity
+  struct 7
+mods event
+  fn 14
+mods input
+  struct 36
+mods player
+  struct 29
+mods pub
+  fn 916 let 727 struct 119 enum 112 client 83 server 73 synced 52 tag 44
+  saved 25 type 21 player 19 input 14 event 13 asset 10 var 9 entity 4
+mods remote
+  fn 121
+mods saved
+  struct 29
+mods server
+  remote 77
+mods synced
+  var 54
+mods tag
+  struct 46
+next
+  in 867 else 862 and 437 or 345 until 191 as 25 is 10 if 7
+next "
+  or 11 as 4 and 3
+next 0
+  and 152 or 91 as 9
+next Changed
+  until 6
+next HealthChanged
+  until 4
+next Heartbeat
+  until 13
+next Model
+  or 3
+next Nil
+  or 29 and 24
+next OnServerEvent
+  until 4
+next RBrace
+  else 862
+next RParen
+  until 103 in 90 and 54 or 46 as 11 if 5
+next RenderStepped
+  until 3
+next Touched
+  until 6
+next Waiting
+  or 4
+next _
+  in 53
+next at
+  in 4
+next b
+  in 3
+next move
+  in 3
+next player
+  in 95 or 4 and 3
+next spawn
+  until 37
+top
+  pub 2247 use 997 fn 591 client 438 test 372 let 355 on 135 var 48
+  struct 34 every 26 player 10 type 10 Part 9 enum 9 input 7 spawn 7
+  Players 6 SpawnLocation 6 asset 6 for 5 story 5 bench 4 saved 4 server 4
+top line
+  pub 2247 use 997 fn 591 client 438 test 372 let 355 on 135 var 48
+  struct 34 every 26 player 10 type 10 Part 9 enum 9 input 7 spawn 7
+  Players 6 SpawnLocation 6 asset 6 for 5 story 5 bench 4 saved 4 server 4
+type
+  int 1290 number 837 bool 472 Vector3 452 Item 398 string 365 Player 359 BasePart 162
+  Side 114 Part 101 Moment 94 Color3 90 CFrame 79 Model 70 Image 59 Folder 57
+  Sound 55 Frame 53 Instance 44 Unit 40 IntValue 37 Set 35 TextLabel 26 Plane 23
+  Enum 19 fn 19 Log 17 UDim2 17 Move 15 Stat 15 Attachment 14 NumberValue 13
+  PointLight 13 Aim 12 TextButton 11 Vector2 11 T 10 Character 9 BoolValue 8 Line 8
+  ParticleEmitter 8 Pose 8 InputAction 7 Point 7 Result 7 Room 7 buffer 7 Entry 6
+  Fire 6 Rich 6 Rock 6 StringValue 6 Animation 5 Lifetime 5 Power 5 RaycastParams 5
+  RemoteEvent 5 Studs 5 Hull 4 Humanoid 4 Landing 4 Profile 4 Random 4 Seat 4
+  Seed 4 Watch 4 Beam 3 Cover 3 DoubleConstrainedValue 3 Field 3 Ground 3 Light 3
+  ObjectValue 3 Order 3 RopeConstraint 3 Smoke 3 Touch 3 Trail 3
+type Arrow
+  bool 233 int 184 string 131 number 125 Vector3 56 Frame 53 Color3 30 Part 21
+  TextLabel 21 CFrame 20 Model 17 TextButton 11 Folder 8 Player 8 Result 7 Item 6
+  Side 6 BasePart 4 Pose 4 Touch 3
+type AsOpt
+  BasePart 85 Sound 31 IntValue 26 PointLight 9 Attachment 8 NumberValue 8 ParticleEmitter 8 Part 6
+  Character 5 Player 5 Folder 4 Model 4 TextLabel 4 Beam 3 BoolValue 3 Fire 3
+  Item 3 Light 3 RopeConstraint 3 StringValue 3 int 3
+type Colon
+  int 1021 number 686 Vector3 354 Item 341 Player 317 bool 233 string 188 Side 105
+  Moment 93 Part 70 Color3 59 Image 59 BasePart 55 CFrame 51 Folder 42 Set 34
+  Model 32 Instance 31 Unit 28 Sound 23 Plane 21 Enum 17 UDim2 15 Move 13
+  Aim 12 Log 12 IntValue 11 Vector2 11 InputAction 7 buffer 7 fn 7 Stat 6
+  Animation 5 BoolValue 5 Lifetime 5 RemoteEvent 5 Rock 5 Hull 4 Line 4 NumberValue 4
+  PointLight 4 Pose 4 Power 4 Profile 4 Random 4 Rich 4 Room 4 Studs 4
+  Watch 4 Humanoid 3 Order 3 RaycastParams 3 Seed 3 StringValue 3
+type Comma
+  number 14 Vector3 12 int 12 Item 7 string 4 Part 3
+type Eq
+  Model 12
+type Is
+  Fire 3
+type LBracket
+  int 58 string 41 Item 37 Player 28 Vector3 22 BasePart 17 Unit 10 Instance 9
+  Stat 9 CFrame 5 Entry 5 Point 5 Line 4 T 4 bool 4 Attachment 3
+  Model 3 Room 3 Side 3 number 3
+type LParen
+  int 12 fn 11 number 8 Vector3 7 Item 4 T 4
+use
+  round 24 map 21 time 18 text 9 random 8 mine 4
+use Use
+  map 21 round 16 mine 4
+usename
+  Side 25 Item 21 Plane 8 round 8 Profile 7 Unit 7 Log 5 Room 4
+  Stat 4 clock 4 Order 3 Round 3
+usename Comma
+  round 8 Item 7 Unit 7 Stat 4 Side 3
+usename LBrace
+  Side 22 Item 14 Profile 7 Plane 6 Log 4 Room 4 clock 4 Round 3
+value
+  Vector3 1637 math 1133 player 1120 true 1017 UDim2 946 return 783 nil 775 false 756
+  CFrame 636 if 590 Color3 559 at 477 not 374 let 372 task 354 self 294
+  await 271 UDim 261 now 219 join 206 workspace 199 Players 192 Moment 184 size 158
+  continue 146 Part 112 round 111 Vector2 107 b 100 mine 84 int 82 move 81
+  os 74 BrickColor 73 reach 69 number 66 log 59 TextButton 52 info 50 string 48
+  RunService 40 text 40 last 36 match 36 Set 35 r 34 Err 33 was 31
+  Folder 29 all 26 find 24 one 24 g 23 Move 20 leave 20 Model 19
+  buffer 17 angle 16 error 16 none 16 Side 15 offset 15 UserInputService 14 clock 14
+  Enum 13 Ok 13 bool 13 Profile 12 light 12 Lifetime 11 Plane 11 Watch 11
+  pose 11 Round 10 TweenInfo 10 end 10 input 10 Cover 9 Dead 9 Heavy 9
+  e 9 tag 9 Attachment 8 NumberRange 8 Point 8 Ready 8 after 8 clear 8
+  push 8 touch 8 Ground 7 IntValue 7 Item 7 Log 7 Random 7 dark 7
+  has 7 BillboardGui 6 Down 6 Fire 6 Seat 6 VRService 6 BoolValue 5 ColorSequence 5
+  RaycastParams 5 Sender 5 Star 5 pack 5 Attack 4 Close 4 Flying 4 Landing 4
+  Load 4 Menu 4 PhysicalProperties 4 PointLight 4 Pose 4 Team 4 Teams 4 TextLabel 4
+  Unit 4 Wait 4 sign 4 Break 3 Explosion 3 HttpService 3 Lighting 3 Line 3
+  Nothing 3 NumberSequence 3 ReplicatedStorage 3 ServerStorage 3 Share 3 TextBox 3 Walk 3 Wood 3
+  block 3 close 3 dot 3 map 3 try 3
+value And
+  not 38 math 16 self 12 at 6 now 5 round 4 Moment 3 b 3
+value Arrow
+  int 62 string 36 number 16 bool 13 Vector3 7 Color3 5 Side 4 Break 3
+  Nothing 3 Ready 3
+value Await
+  task 354 join 206 leave 16 player 7
+value Colon
+  UDim2 788 true 739 Vector3 601 false 288 CFrame 277 UDim 261 workspace 137 Color3 117
+  if 104 Vector2 86 math 52 at 46 nil 41 player 38 size 33 text 24
+  Moment 20 int 18 now 17 not 12 BrickColor 11 self 11 os 9 NumberRange 8
+  buffer 8 info 8 move 7 ColorSequence 5 Sender 5 last 5 Move 4 Teams 4
+  r 4 NumberSequence 3 mine 3 one 3 round 3 string 3 tag 3
+value Comma
+  Vector3 349 math 186 UDim2 138 CFrame 117 at 85 Color3 72 false 69 size 55
+  now 49 true 47 nil 30 b 26 if 25 move 23 player 23 log 22
+  none 14 Moment 13 was 12 Move 11 Enum 9 Vector2 9 Cover 8 reach 8
+  mine 7 number 7 workspace 7 end 6 one 6 TweenInfo 5 g 5 pose 5
+  self 5 all 4 Attack 3 Set 3 e 3
+value DotDot
+  math 13
+value Else
+  if 205
+value Eq
+  Color3 360 math 304 await 252 false 210 if 200 nil 196 Vector3 168 true 124
+  Moment 116 player 112 Part 86 Players 62 now 56 BrickColor 55 TextButton 52 CFrame 48
+  os 45 workspace 40 Set 30 Folder 29 at 28 match 27 not 23 Model 19
+  self 17 mine 14 info 13 Lifetime 10 Round 8 Attachment 7 Profile 7 Vector2 7
+  Watch 7 light 7 reach 7 round 7 BillboardGui 6 Fire 6 Ground 6 Random 6
+  UserInputService 6 Log 5 RaycastParams 5 TweenInfo 5 all 5 move 5 was 5 BoolValue 4
+  PointLight 4 Pose 4 Star 4 Team 4 TextLabel 4 after 4 Enum 3 Explosion 3
+  PhysicalProperties 3 Plane 3 TextBox 3 UDim2 3 buffer 3 push 3
+value EqEq
+  nil 161 player 30 Err 18 Vector3 13 Ok 12 mine 10 math 6 BrickColor 4
+  number 3
+value Ge
+  math 6
+value Gt
+  b 6 reach 5 size 4 math 3
+value If
+  let 370 not 170 now 45 math 34 player 18 self 16 round 12 mine 10
+  os 8 Moment 7 g 7 info 7 clear 5 dark 5 size 5 UserInputService 4
+  last 4 r 4 string 4 Players 3 all 3 at 3 b 3 was 3
+value In
+  Players 83 Plane 7 Item 6 math 6 Side 5 all 5
+value LBracket
+  math 20 Vector3 16 player 10 b 9 at 7 last 5 Move 4 number 4
+  move 3
+value LParen
+  player 832 math 282 at 244 Vector3 143 not 88 CFrame 47 round 42 if 37
+  number 33 self 31 b 28 log 27 move 27 Part 26 now 24 mine 23
+  false 21 size 21 UDim2 17 r 13 angle 12 workspace 10 Moment 9 await 9
+  true 9 offset 7 text 7 clock 6 nil 6 os 6 was 6 all 5
+  find 5 last 5 one 5 Heavy 4 Seat 4 Watch 4 input 4 pose 4
+  tag 4 Players 3 Point 3 Side 3 Wood 3 after 3 end 3 match 3
+  reach 3 string 3
+value Le
+  reach 6 math 3
+value Lt
+  info 3 math 3
+value Match
+  self 157 round 16 now 3
+value Minus
+  Vector3 45 at 41 math 25 reach 11 Moment 8 last 5 size 5 b 4
+  now 4 angle 3 self 3 was 3
+value MinusEq
+  math 7
+value Ne
+  nil 193 player 18 BrickColor 3
+value Not
+  Heavy 5 await 3
+value On
+  RunService 39 Players 35 Menu 3 Point 3 player 3
+value Or
+  not 33 self 11 math 10 round 5 now 3
+value Pipe
+  Dead 9 find 8 b 6 not 6 Down 5 r 4 true 4 Wait 3
+  math 3 now 3
+value Plus
+  Vector3 274 math 43 size 23 self 11 reach 9 move 5 round 3
+value PlusEq
+  Vector3 9 Vector2 4 math 4
+value QQ
+  return 783 continue 146 error 16 false 15 IntValue 6 Vector3 3
+value Return
+  false 149 nil 148 true 93 Err 15 Vector3 4 if 4 math 3
+value Slash
+  math 7 self 3
+value Star
+  CFrame 139 math 58 reach 13 self 5 size 5 Vector3 3 at 3
+value StarEq
+  math 6 CFrame 5
+value StrMid("")
+  if 5
+value StrStart("")
+  player 17 math 10 mine 4 info 3
+value Try
+  await 3
+value While
+  Moment 5 at 3 not 3

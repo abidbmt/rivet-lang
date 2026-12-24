@@ -1,0 +1,188 @@
+use ground.{Ground}
+use ways.{Ways, Route}
+
+-- The ground as each kind of unit walks it: a car needs more room.
+pub struct Field {
+    ways: Ways
+    wide: Ways
+
+    fn of(ground: Ground) -> Field {
+        Field(ways: Ways.of(ground), wide: Ways.of(ground, wide: true))
+    }
+
+    fn ways_for(self, kind: Kind) -> Ways {
+        if kind == .Car { self.wide } else { self.ways }
+    }
+}
+
+-- What units can be told to do.
+pub enum Order {
+    Walk(to: Vector3)       -- straight there, and fire at whoever comes in range on the way
+    Fight(to: Vector3)      -- there too, and stand while there is somebody to fire at
+    Attack(prey: Unit)
+    Hold                    -- stay here, and give way only a little
+    Stop
+}
+
+-- An order as it was given, shared by everybody it was given to. The first who gets to it works out the
+-- marches for all of them.
+pub struct Task {
+    order: Order
+    units: [Unit]
+    marches: [Kind: March]? = nil
+    looked: int = 0         -- the step in which the way to a prey that moves was last worked out
+}
+
+-- The way for all of one kind, and the places at its end that nobody took yet, the farthest first.
+pub struct March {
+    route: Route
+    free: [Vector3]
+    count: int
+    prey: Unit? = nil       -- whom it chases, instead of going to places
+}
+
+-- In the order they stand at the end of a march, from the front.
+pub enum Kind {
+    Rifleman
+    Gunners
+    Car
+
+    -- Studs from its middle to where the next may stand.
+    fn round(self) -> number {
+        match self {
+            Rifleman => 2
+            Gunners => 2.4
+            Car => 5
+        }
+    }
+
+    -- Studs a second.
+    fn pace(self) -> number {
+        match self {
+            Rifleman => 14
+            Gunners => 11
+            Car => 26
+        }
+    }
+
+    -- How hard it is to push aside.
+    fn weight(self) -> number {
+        match self {
+            Rifleman => 1
+            Gunners => 1.5
+            Car => 12
+        }
+    }
+
+    fn health(self) -> int {
+        match self {
+            Rifleman => 100
+            Gunners => 140
+            Car => 700
+        }
+    }
+
+    -- Studs. All see farther than they fire.
+    fn range(self) -> number {
+        match self {
+            Rifleman => 56
+            Gunners => 72
+            Car => 64
+        }
+    }
+
+    fn damage(self) -> int {
+        match self {
+            Rifleman => 4
+            Gunners => 2
+            Car => 25
+        }
+    }
+
+    -- Steps from a shot to the next.
+    fn reload(self) -> int {
+        match self {
+            Rifleman => 12
+            Gunners => 3
+            Car => 25
+        }
+    }
+}
+
+pub entity struct Unit {
+    id: int                 -- what a client knows it by
+    side: int
+    kind: Kind = .Rifleman
+    round: number = 2
+    weight: number = 1
+    at: Vector3
+    was: Vector3
+    speed: Vector3 = Vector3(0, 0, 0)
+
+    -- Where it goes: to the end of its march, and once it sees that, to a place of its own there. Those
+    -- of one march may change places among themselves.
+    march: March? = nil
+    place: Vector3
+    placed: bool = false
+    sees_place: bool = false
+
+    -- Its own way there, for one that came to the end of the march and still doesn't see its place.
+    way: Route? = nil
+    stuck: int = 0          -- looks since it last got anywhere
+    close: int = 0          -- steps that it has been all but there
+    handed: int = 0         -- times it was sent on for another
+    going: bool = false
+
+    -- What it was told to do, and what comes after that.
+    task: Task? = nil
+    later: [Task] = []
+
+    health: int = 100
+    foe: Unit? = nil        -- whom it fires at
+    ready: int = 0          -- the step from which it can fire again
+    stands: bool = false    -- to fire
+    holds: bool = false
+    lights: int = -1        -- the tile it lights the fog from
+
+    -- What the clients know of how it walks, and since which step.
+    told_at: Vector3 = Vector3(0, 0, 0)
+    told_speed: Vector3 = Vector3(0, 0, 0)
+    told: int = -1
+    known: int = 0          -- which sides were told of it: 1, 2, or 3 for both
+}
+
+pub let everyone: [int: Unit] = [:]
+var last_id = 0
+
+pub fn add_unit(side: int, kind: Kind, at: Vector3) -> Unit {
+    last_id += 1
+
+    let unit = Unit.add(
+        id: last_id,
+        side: side,
+        kind: kind,
+        round: kind.round(),
+        weight: kind.weight(),
+        health: kind.health(),
+        at: at,
+        was: at,
+        place: at,
+    )
+
+    everyone[last_id] = unit
+    unit
+}
+
+pub fn remove_unit(unit: Unit) {
+    everyone.remove(unit.id)
+    Unit.remove(unit)
+}
+
+pub fn remove_everyone() {
+    for unit in Unit {
+        Unit.remove(unit)
+    }
+
+    everyone.clear()
+    last_id = 0
+}

@@ -1,0 +1,63 @@
+# Depot: hundreds of units that do as they are told
+
+The grey boxes of a war game: two sides of 600 units, the orders a player gives them, and the fog between
+them. Built in parts, each played before the next (plan step 7). The factory that feeds the guns comes next.
+
+One player commands a side, two play each other, and a side without a player sends waves by itself.
+
+| | |
+|---|---|
+| Pick | drag a box, click one, G for all; Shift adds |
+| Send | right click: walk there, and fire on the way |
+| Fight on the way | F, then click: they stand while there is somebody to fire at |
+| Attack | right click on one of the others |
+| Hold, stop | H, X |
+| One after another | hold Shift while sending |
+| Look | W A S D or the screen's edge, and the wheel |
+
+The ring at the mouse is red, with "Can't get there", where a click would do nothing.
+
+## How it works
+
+**One way for all.** An order finds the way once, for everybody it is for. Near its end each takes a place
+of their own, the first to come the farthest, so that nobody stands in the way of the next. Nobody ever
+waits: whoever is too near is pushed apart, a little softly, so a crowd flows through a gap like sand.
+
+**At once.** A client starts the units it sends at the click, by its own map, and slides them over to where
+the server says a third of a second later. The server starts them in its next step.
+
+**Few bytes.** A client moves each unit straight on at the pace it was last told, and the server does the
+same sum: it speaks only of those who are no longer there. A side is never told of a unit it doesn't see.
+
+| File | What it holds |
+|---|---|
+| [ground.rivet](ground.rivet) | The squares of the map, open and closed, and whether a straight line is clear |
+| [ways.rivet](ways.rivet), [slate.rivet](slate.rivet) | The way from anywhere to one place: blocks of squares, the doors between them, and headings worked out as somebody comes by |
+| [map.rivet](map.rivet), [scene.rivet](scene.rivet) | The one map as a table, and its parts |
+| [units.rivet](units.rivet) | A unit, its kinds, what it can be told, and a march |
+| [crowd.rivet](crowd.rivet) | Where each goes in a step, who takes which place, and who stands |
+| [press.rivet](press.rivet) | Pushing apart, and keeping out of walls |
+| [orders.rivet](orders.rivet) | What an order does, and what comes after it |
+| [sight.rivet](sight.rivet), [fight.rivet](fight.rivet) | What a side sees, and who fires at whom |
+| [battle.rivet](battle.rivet) | A step of all of it, with the tests of orders |
+| [play.rivet](play.rivet), [foe.rivet](foe.rivet) | The game on the server, and the side nobody commands |
+| [wire.rivet](wire.rivet) | What a client is told |
+| [shown.rivet](shown.rivet), [fog.rivet](fog.rivet), [view.rivet](view.rivet), [look.rivet](look.rivet) | What a player sees |
+| [controls.rivet](controls.rivet) | Picking and sending |
+| [courses.rivet](courses.rivet), [played.rivet](played.rivet), [measure.rivet](measure.rivet), [meter.rivet](meter.rivet) | The tests of the crowd, of the game, and what it costs |
+
+## How well they walk
+
+`rivet test` runs 12 random maps with a gap four men wide; `MAPS` in courses.rivet makes it more. On 800
+maps (24 December 2026, off Roblox) nobody of the 200 was left behind. The last one stood after 1.00 times
+the ideal time on average and 1.45 times at worst, where the ideal is four abreast, straight there, at full
+pace. All stood within 0.8 seconds of the last one's coming.
+
+They squeeze in a gap: there, two men may come within half a man's width of each other.
+
+## What it costs
+
+On a real Roblox server (24 December 2026, `rivet test --roblox`), with 600 a side in one battle and nobody
+falling: a step takes 5.5 ms, and under 7.6 ms in 95 of 100. It is spread over three frames, ten times a
+second. In a step about 300 of the 1,200 units need a word, 6 bytes each: 18 KB a second to a player who
+sees them all.

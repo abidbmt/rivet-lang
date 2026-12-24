@@ -18,9 +18,9 @@ GAMES = [('edges', []), ('stops', []), ('../act-attack/short', []), ('dash', [])
 # What it breaks, the library's line, and the wrong one.
 MISTAKES = [
     ('never goes back','        if wrong {\n            self.must = false\n            self.go_back(tick)','        if self.must {\n            self.must = false\n            self.go_back(tick)'),
-    ('own() not put back','            thing.own_part = copy_if(track.own)\n','            thing.own_part = thing.own_part ?? copy_if(track.own)\n'),
+    ('own() not put back','            thing.own_part = copy_if(known)\n','            thing.own_part = thing.own_part ?? copy_if(known)\n'),
     ('presses not put back','            hold_again(thing.presses, track.held)\n            wind(thing.near, self.mine, tick)','            wind(thing.near, self.mine, tick)'),
-    ('own() not compared',' and differs(memory.own, track.own, ROUNDED) == nil',''),
+    ('own() not compared',' and self.own_near_enough(memory.own, track.own)',''),
     ('held not compared',' and differs(memory.held, track.held) == nil',''),
     ('steps not run again','            self.run_step(self.at.tick, true)','            self.mine.tick = self.at.tick'),
     ('events told again','told.loose = told.loose or math.max(told.tick, told.was) > from','told.loose = false'),
@@ -50,7 +50,7 @@ MISTAKES = [
     ('no steady','if self.newest != nil and track.streak >= 4','if false and track.streak >= 4'),
     ('freeze: the last wins','} else if thaws > self.thaws {','} else {'),
     ('beat in a freeze','steps > 0 and not self.frozen() and','steps > 0 and'),
-    ('careful does nothing','if self.rules.careful and not again {','if false {'),
+    ('careful does nothing','if self.careful and not again {','if false {'),
     ('error in a step stops the rest','            spawn {\n                while next <= all.len() {\n                    next += 1\n                    self.step_one(all[next - 1])\n                }\n            }','            next += 1\n            self.step_one(all[next - 1])'),
     ('presses kept on add','                    press.heard = sample.presses[i]','                    press.heard = press.heard'),
     ('clock never slowed','by = if self.least > 4 { 4 - self.least } else { 0 }','by = 0'),
@@ -65,6 +65,11 @@ MISTAKES = [
     ('the step before a jump forgotten','math.min(math.abs(told.tick - tick), math.abs(told.was - tick))','math.abs(told.tick - tick)'),
     ('an event claimed at the wrong step','                told.claimed = true\n                told.tick = tick\n                told.was = tick\n','                told.claimed = true\n'),
     ('an error in a sound stops the message','        spawn { self.heard(what) }','        self.heard(what)'),
+    ('early hands of who has no thing left','            } else {\n                -- Nobody says any more how early her hands would come.\n                self.early = nil\n','            } else {\n'),
+    ('a car without a place stays','        track.drawn = if run.places[tick] == nil { nil } else { track.drawn }\n',''),
+    ('a late clock made up for in parts','by = 3 - self.least','by = math.min(12, 3 - self.least)'),
+    ('a sound before its step forgotten','            self.told.push(RivetTold(what: what, tick: tick, was: tick, loose: tick > self.at.tick, claimed: true))\n',''),
+    ('old margins believed','if tick < self.wait or tick + margin < self.first or tick + margin > self.at.tick {','if false {'),
     ('others as they are now','        while i > 1 and track.ticks[i] > tick {','        while false {'),
 ]
 

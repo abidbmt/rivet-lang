@@ -1,4 +1,4 @@
-use rivet.act.{host, screen_of, Host, Screen, Packet, Press, Rules, Step, Thing}
+use rivet.act.{host, screen_of, Host, Screen, Press, Rules, Step, Thing}
 use wire.{Wire, connect}
 
 -- Faults that `rivet.act` had, a short game for each. All were found by reading it or by the random games
@@ -79,8 +79,7 @@ fn rig(
     newest: bool = false,
 ) -> Rig {
     let heard: [Sound] = []
-    let all = |_: Player, _: Packet, _: [Near], _: [Own], _: [Sound]| {}
-    let server = if newest { host(make(), all, |_, _, _, _| {}) } else { host(make(), all) }
+    let server = if newest { host(make(), |_, _| {}, |_, _| {}) } else { host(make(), |_, _| {}) }
     let screen = screen_of(make(), player, |sound| heard.push(sound))
     let wire = Wire(ping: ping, jitter: jitter, random: Random.new(seed))
     connect(wire, server, screen)
@@ -325,4 +324,116 @@ test("a press right after her machine stood still sounds once, also while she go
 
     print("wrong: {wrong.join("; ")}")
     expect(wrong.len() == 0)
+}
+
+fn cars() -> Act {
+    let made = rules(|one, _| { one.near.x += if one.near.out { 0 } else { 1 } })
+    made.place = |one| if one.near.out { nil } else { CFrame(one.near.x, 0, 0) }
+    made.kind = |_| .Vehicle
+    made
+}
+
+test("who has no thing left sees cars where they are, also after the server stood still") {
+    let ana = await join("Ana")
+    let r = rig(ana, cars)
+    let one = r.server.add(ana)
+    let _ = r.server.add()
+    r.run(200)
+    r.server.remove(one)
+    r.run(60)
+
+    for _ in 1..40 {
+        r.screen.frame(1 / 60)
+        r.wire.now += 1 / 60
+    }
+
+    r.run(400)
+    let ahead = r.screen.present - r.server.at.tick
+    print("cars are drawn {string.format("%.1f", ahead)} steps ahead of the server")
+    expect(math.abs(ahead) < 4)
+}
+
+test("a car that has no place any more isn't drawn") {
+    let ana = await join("Ana")
+    let r = rig(ana, cars)
+    let _ = r.server.add(ana)
+    let car = r.server.add()
+    r.run(200)
+    car.near.out = true
+    r.run(60)
+    expect(r.screen.place(r.screen.at.thing(car.id)!) == nil)
+}
+
+test("a connection that gets slower by a third of a second each way is made up for in one go") {
+    let ana = await join("Ana")
+    let r = rig(ana)
+    let _ = r.server.add(ana)
+    r.run(300)
+    r.wire.ping = 0.77
+    var without = 0
+
+    for _ in 1..300 {
+        r.run(1)
+
+        if (r.server.by_player[ana]?.missed ?? 0) > 0 {
+            without += 1
+        }
+    }
+
+    print("{string.format("%.2f", without / 60)} s without her hands")
+    expect(without < 75)
+}
+
+test("a sound that comes before her own step tells it is heard once") {
+    let ana = await join("Ana")
+
+    let make = || rules(|one, at| {
+        if at.tick == 250 {
+            at.tell(.Bang(one.id))
+        }
+
+        one.near.x += 1
+    })
+
+    let r = rig(ana, make, newest: true)
+    let _ = r.server.add(ana)
+    r.run(240)
+    let newest = r.server.newest
+
+    -- Her machine draws nothing until the server's word on step 250 is here. What says where she was at it
+    -- is lost.
+    r.server.newest = |_, _| {}
+    r.run(20, each: 21)
+    r.server.newest = newest
+    r.screen.frame(1 / 3)
+    r.run(100)
+    expect(r.heard.len() == 1)
+}
+
+test("what was said of hands from before the clock changed doesn't change it again") {
+    let ana = await join("Ana")
+    let r = rig(ana, ping: 0.4)
+    let _ = r.server.add(ana)
+    r.run(300)
+
+    for _ in 1..40 {
+        r.screen.frame(1 / 60)
+        r.wire.now += 1 / 60
+    }
+
+    r.wire.deliver(r.wire.now)
+    var least = 1000
+    var most = -1000
+
+    for n in 1..300 {
+        r.run(1)
+
+        if n > 60 {
+            least = math.min(least, r.screen.at.tick - r.server.at.tick)
+            most = math.max(most, r.screen.at.tick - r.server.at.tick)
+        }
+    }
+
+    print("her clock is {least} to {most} steps ahead of the server's")
+    expect(least > 10 and most < 22)
 }

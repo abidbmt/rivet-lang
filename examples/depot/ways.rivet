@@ -1,0 +1,617 @@
+use ground.{Ground, CELL, middle, clear_line}
+use slate.{Slate, SIDE, RIM, FAR, TURNS}
+
+-- How units find the way. The ground is cut into blocks of 16 by 16 squares, joined by doors: the open
+-- stretches of the line between two blocks. An order finds its way from door to door, which is quick
+-- however far it is, so the first man moves in the next step. Which way to walk from each square of a
+-- block is worked out when somebody first stands in that block.
+
+pub struct Door {
+    a: int
+    b: int
+    across_x: bool              -- walked through along X, from `a` to `b`
+    x: int                      -- its first square, on `a`'s side
+    z: int
+    long: int
+    mid: Vector3                -- on the line between the two blocks
+
+    fn beyond(self, block: int) -> int {
+        if block == self.a { self.b } else { self.a }
+    }
+}
+
+struct Leg {
+    to: int
+    through: int
+    far: number
+}
+
+-- A point's square within its block, from 0.
+fn square_in(at: Vector3) -> int {
+    math.floor(at.Z / CELL) % SIDE * SIDE + math.floor(at.X / CELL) % SIDE
+}
+
+pub struct Ways {
+    slate: Slate
+    ground: Ground
+    across: int
+    blocks: int
+    wide: bool
+    solid: buffer
+    room: buffer        -- where the squares all round are open too
+    area: buffer
+    doors: [Door] = []
+    doors_of: [[int]] = []
+
+    -- From a door, through each of its two blocks, to every other door.
+    legs: [[Leg]] = []
+
+    fn of(ground: Ground, wide: bool = false) -> Ways {
+        let ways = Ways(
+            slate: Slate.blank(),
+            ground: ground,
+            across: ground.across,
+            blocks: ground.across // SIDE,
+            wide: wide,
+            solid: buffer.create(ground.across * ground.across),
+            room: buffer.create(ground.across * ground.across),
+            area: buffer.create(ground.across * ground.across * 2),
+        )
+
+        ways.survey()
+        ways
+    }
+
+    -- Reads the ground again, after it changed.
+    fn survey(self) {
+        self.close_narrow()
+        self.find_room()
+        self.count_areas()
+        self.find_doors()
+        self.measure_legs()
+    }
+
+    fn open(self, x: int, z: int) -> bool {
+        x >= 0
+            and z >= 0
+            and x < self.across
+            and z < self.across
+            and buffer.readu8(self.solid, z * self.across + x) == 0
+    }
+
+    fn open_at(self, at: Vector3) -> bool {
+        self.open(math.floor(at.X / CELL), math.floor(at.Z / CELL))
+    }
+
+    -- What is wide stays a square away from everything closed.
+    fn close_narrow(self) {
+        for z in 0..self.across - 1 {
+            for x in 0..self.across - 1 {
+                var open = self.ground.open(x, z)
+
+                if open and self.wide {
+                    for near_z in z - 1..z + 1 {
+                        for near_x in x - 1..x + 1 {
+                            open = open and self.ground.open(near_x, near_z)
+                        }
+                    }
+                }
+
+                buffer.writeu8(self.solid, z * self.across + x, if open { 0 } else { 1 })
+            }
+        }
+    }
+
+    fn find_room(self) {
+        for z in 0..self.across - 1 {
+            for x in 0..self.across - 1 {
+                var open = true
+
+                for near_z in z - 1..z + 1 {
+                    for near_x in x - 1..x + 1 {
+                        open = open and self.open(near_x, near_z)
+                    }
+                }
+
+                buffer.writeu8(self.room, z * self.across + x, if open { 1 } else { 0 })
+            }
+        }
+    }
+
+    fn roomy(self, at: Vector3) -> bool {
+        let x = math.floor(at.X / CELL)
+        let z = math.floor(at.Z / CELL)
+        self.open(x, z) and buffer.readu8(self.room, z * self.across + x) == 1
+    }
+
+    -- Gives every stretch of ground that hangs together a number, 0 for what is closed.
+    fn count_areas(self) {
+        let across = self.across
+        buffer.fill(self.area, 0, 0)
+        var number = 0
+        let waiting: [int] = []
+
+        for start in 0..across * across - 1 {
+            if buffer.readu8(self.solid, start) != 0 or buffer.readu16(self.area, start * 2) != 0 {
+                continue
+            }
+
+            number += 1
+            buffer.writeu16(self.area, start * 2, number)
+            waiting.push(start)
+
+            while let square = waiting.pop() {
+                let x = square % across
+
+                for step in [1, -1, across, -across] {
+                    let next = square + step
+                    let over = step == 1 and x == across - 1 or step == -1 and x == 0
+
+                    if over or next < 0 or next >= across * across {
+                        continue
+                    }
+
+                    if buffer.readu8(self.solid, next) == 0 and buffer.readu16(self.area, next * 2) == 0 {
+                        buffer.writeu16(self.area, next * 2, number)
+                        waiting.push(next)
+                    }
+                }
+            }
+        }
+    }
+
+    fn area_at(self, at: Vector3) -> int {
+        let x = math.floor(at.X / CELL)
+        let z = math.floor(at.Z / CELL)
+        if self.open(x, z) { buffer.readu16(self.area, (z * self.across + x) * 2) } else { 0 }
+    }
+
+    -- The middle of the open square nearest to a point.
+    fn nearest_open(self, at: Vector3) -> Vector3 {
+        let x = math.floor(at.X / CELL)
+        let z = math.floor(at.Z / CELL)
+
+        for ring in 0..self.across {
+            for near_z in z - ring..z + ring {
+                for near_x in x - ring..x + ring {
+                    let on_ring = math.max(math.abs(near_x - x), math.abs(near_z - z)) == ring
+
+                    if on_ring and self.open(near_x, near_z) {
+                        return middle(near_x, near_z)
+                    }
+                }
+            }
+        }
+
+        at
+    }
+
+    fn find_doors(self) {
+        self.doors.clear()
+        self.doors_of.clear()
+
+        for _ in 1..self.blocks * self.blocks {
+            self.doors_of.push([])
+        }
+
+        for bz in 0..self.blocks - 1 {
+            for bx in 0..self.blocks - 1 {
+                if bx < self.blocks - 1 {
+                    self.doors_between(bx, bz, true)
+                }
+
+                if bz < self.blocks - 1 {
+                    self.doors_between(bx, bz, false)
+                }
+            }
+        }
+    }
+
+    -- Each stretch of the line where both sides are open.
+    fn doors_between(self, bx: int, bz: int, across_x: bool) {
+        let a = bz * self.blocks + bx + 1
+        let b = if across_x { a + 1 } else { a + self.blocks }
+        var long = 0
+
+        for i in 0..SIDE {
+            let x = if across_x { bx * SIDE + SIDE - 1 } else { bx * SIDE + i }
+            let z = if across_x { bz * SIDE + i } else { bz * SIDE + SIDE - 1 }
+
+            let open = i < SIDE
+                and self.open(x, z)
+                and (if across_x { self.open(x + 1, z) } else { self.open(x, z + 1) })
+
+            if open {
+                long += 1
+                continue
+            }
+
+            if long == 0 {
+                continue
+            }
+
+            let mid = if across_x {
+                Vector3((x + 1) * CELL, 0, (z - long / 2) * CELL)
+            } else {
+                Vector3((x - long / 2) * CELL, 0, (z + 1) * CELL)
+            }
+
+            self.doors.push(Door(
+                a: a,
+                b: b,
+                across_x: across_x,
+                x: if across_x { x } else { x - long },
+                z: if across_x { z - long } else { z },
+                long: long,
+                mid: mid,
+            ))
+
+            self.doors_of[a].push(self.doors.len())
+            self.doors_of[b].push(self.doors.len())
+            long = 0
+        }
+    }
+
+    fn measure_legs(self) {
+        self.legs.clear()
+
+        for _ in self.doors {
+            self.legs.push([])
+        }
+
+        for block in 1..self.blocks * self.blocks {
+            for number in self.doors_of[block] {
+                self.lay(block)
+                self.put_door(block, number, 0, nil)
+                self.slate.spread()
+
+                for other in self.doors_of[block] {
+                    let away = self.far_at_door(block, other)
+
+                    if other != number and away < FAR {
+                        self.legs[number].push(Leg(to: other, through: block, far: away))
+                    }
+                }
+            }
+        }
+    }
+
+    -- Lays a block out to be worked on: closed all round, nothing reached.
+    fn lay(self, block: int) {
+        let from_x = (block - 1) % self.blocks * SIDE
+        let from_z = (block - 1) // self.blocks * SIDE
+        self.slate.wipe()
+
+        for z in 0..SIDE - 1 {
+            let start = (from_z + z) * self.across + from_x
+            buffer.copy(self.slate.shut, (z + 1) * RIM + 1, self.solid, start, SIDE)
+        }
+    }
+
+    -- The square of the laid block, its rim included, that holds a square of the ground.
+    fn laid(self, block: int, x: int, z: int) -> int {
+        (z - (block - 1) // self.blocks * SIDE + 1) * RIM + x - (block - 1) % self.blocks * SIDE + 1
+    }
+
+    -- Puts a door's squares, those just outside the block, `value` from where the walk goes. Off its
+    -- middle a square is as much nearer or farther as its line to what comes `after` is.
+    fn put_door(self, block: int, number: int, value: number, after: Vector3?) {
+        let door = self.doors[number]
+        let out = if block == door.a { 1 } else { 0 }
+
+        for i in 0..door.long - 1 {
+            let x = door.x + (if door.across_x { out } else { i })
+            let z = door.z + (if door.across_x { i } else { out })
+            let here = middle(x, z)
+
+            let more = if let next = after {
+                ((here - next).Magnitude - (door.mid - next).Magnitude) / CELL
+            } else {
+                (here - door.mid).Magnitude / CELL - 0.5
+            }
+
+            self.slate.put(self.laid(block, x, z), value + more)
+        }
+    }
+
+    -- How far the middle of a door is, seen from inside the block just spread over.
+    fn far_at_door(self, block: int, number: int) -> number {
+        let door = self.doors[number]
+        let inside = if block == door.a { 0 } else { 1 }
+        let half = (door.long - 1) // 2
+        let x = door.x + (if door.across_x { inside } else { half })
+        let z = door.z + (if door.across_x { half } else { inside })
+        self.slate.far_of(self.laid(block, x, z)) + 0.5
+    }
+
+    fn block_at(self, at: Vector3) -> int {
+        let x = math.clamp(math.floor(at.X / CELL), 0, self.across - 1) // SIDE
+        let z = math.clamp(math.floor(at.Z / CELL), 0, self.across - 1) // SIDE
+        z * self.blocks + x + 1
+    }
+
+    fn clear(self, from: Vector3, to: Vector3) -> bool {
+        clear_line(self.solid, self.across, from, to)
+    }
+}
+
+-- The way to one place from everywhere.
+pub struct Route {
+    ways: Ways
+    goal: Vector3
+    block: int
+
+    -- For each door: how far it is from the goal, the door after it, 0 for the goal itself, and the
+    -- block between the two.
+    far: [number]
+    after: [int]
+    through: [int]
+
+    -- For each block somebody stood in: each square's heading, then how far each is.
+    headings: [int: buffer] = [:]
+
+    fn to(ways: Ways, goal: Vector3) -> Route {
+        let route = Route(
+            ways: ways,
+            goal: goal,
+            block: ways.block_at(goal),
+            far: table.create(ways.doors.len(), FAR),
+            after: table.create(ways.doors.len(), 0),
+            through: table.create(ways.doors.len(), 0),
+        )
+
+        route.search()
+        route
+    }
+
+    -- From the goal outward, door by door, the nearest first.
+    fn search(self) {
+        let ways = self.ways
+        let rings: [[int]] = [[]]
+        ways.lay(self.block)
+        ways.slate.put(self.goal_square(), 0)
+        ways.slate.spread()
+
+        fn reach(door: int, away: number, after: int, through: int) {
+            if away >= self.far[door] {
+                return
+            }
+
+            self.far[door] = away
+            self.after[door] = after
+            self.through[door] = through
+            let ring = math.floor(away / 4) + 1
+
+            while rings.len() < ring {
+                rings.push([])
+            }
+
+            rings[ring].push(door)
+        }
+
+        for door in ways.doors_of[self.block] {
+            let away = ways.far_at_door(self.block, door)
+
+            if away < FAR {
+                reach(door, away, 0, self.block)
+            }
+        }
+
+        var ring = 1
+
+        while ring <= rings.len() {
+            while let door = rings[ring].pop() {
+                let away = self.far[door]
+
+                if away >= ring * 4 or away < ring * 4 - 4 {
+                    continue
+                }
+
+                for leg in ways.legs[door] {
+                    reach(leg.to, away + leg.far, door, leg.through)
+                }
+            }
+
+            ring += 1
+        }
+    }
+
+    fn goal_square(self) -> int {
+        self.ways.laid(self.block, math.floor(self.goal.X / CELL), math.floor(self.goal.Z / CELL))
+    }
+
+    -- Which way to walk from a point: a direction a stud long, or nothing where no way leads on.
+    fn heading(self, at: Vector3) -> Vector3 {
+        let block = self.ways.block_at(at)
+        let known = self.headings[block] ?? self.work_out(block)
+        let heading = buffer.readu8(known, square_in(at))
+
+        if heading == 0 {
+            return Vector3(0, 0, 0)
+        }
+
+        let turn = (heading - 1) / TURNS * 2 * math.pi
+        Vector3(math.cos(turn), 0, math.sin(turn))
+    }
+
+    -- How far the walk from a point is, in squares.
+    fn far_at(self, at: Vector3) -> number {
+        let block = self.ways.block_at(at)
+        let known = self.headings[block] ?? self.work_out(block)
+        buffer.readf32(known, SIDE * SIDE + square_in(at) * 4)
+    }
+
+    -- The door a walk from a point goes to first, 0 when none leads there or the goal is in its block.
+    fn first_door(self, at: Vector3) -> int {
+        let block = self.ways.block_at(at)
+        var best = 0
+        var best_far = FAR
+
+        if block == self.block {
+            return 0
+        }
+
+        for door in self.ways.doors_of[block] {
+            let away = self.far[door] + (self.ways.doors[door].mid - at).Magnitude / CELL
+
+            if away < best_far {
+                best = door
+                best_far = away
+            }
+        }
+
+        best
+    }
+
+    -- The last bend of a walk from a point to the goal.
+    fn last_bend(self, from: Vector3) -> Vector3 {
+        var door = self.first_door(from)
+        var bend = from
+
+        while door != 0 {
+            let mid = self.ways.doors[door].mid
+
+            if (self.goal - mid).Magnitude > 40 or (self.goal - bend).Magnitude < 1 {
+                bend = mid
+            }
+
+            door = self.after[door]
+        }
+
+        bend
+    }
+
+    fn work_out(self, block: int) -> buffer {
+        let ways = self.ways
+        ways.lay(block)
+
+        if block == self.block {
+            ways.slate.put(self.goal_square(), 0)
+        }
+
+        for number in ways.doors_of[block] {
+            if self.far[number] >= FAR or self.through[number] == block {
+                continue
+            }
+
+            let next = self.after[number]
+            let after = if next == 0 { self.goal } else { ways.doors[next].mid }
+            ways.put_door(block, number, self.far[number], after)
+        }
+
+        ways.slate.spread()
+        let headings = buffer.create(SIDE * SIDE * 5)
+
+        for z in 0..SIDE - 1 {
+            for x in 0..SIDE - 1 {
+                let square = (z + 1) * RIM + x + 1
+                buffer.writeu8(headings, z * SIDE + x, ways.slate.downhill(square))
+                buffer.writef32(headings, SIDE * SIDE + (z * SIDE + x) * 4, ways.slate.far_of(square))
+            }
+        }
+
+        self.headings[block] = headings
+        headings
+    }
+}
+
+-- The length of a walk along the route, in studs, or nil when it doesn't get there.
+fn walk_length(route: Route, from: Vector3) -> number? {
+    var at = from
+    var long = 0.0
+
+    while (at - route.goal).Magnitude > CELL {
+        if long > 1e4 {
+            return nil
+        }
+
+        let next = at + route.heading(at) * 1
+
+        if next == at or not route.ways.ground.open_at(next) {
+            -- Slides along what is in its way, as a man does.
+            let along_x = Vector3(next.X, 0, at.Z)
+            let along_z = Vector3(at.X, 0, next.Z)
+
+            if along_x != at and route.ways.ground.open_at(along_x) {
+                at = along_x
+            } else if along_z != at and route.ways.ground.open_at(along_z) {
+                at = along_z
+            } else {
+                return nil
+            }
+        } else {
+            at = next
+        }
+
+        long += 1
+    }
+
+    long
+}
+
+test("a way over open ground is nearly straight") {
+    let ways = Ways.of(Ground.bare(128))
+    let dice = Random.new(4)
+    var worst = 0.0
+    var sum = 0.0
+
+    for _ in 1..60 {
+        let from = middle(dice.NextInteger(0, 127), dice.NextInteger(0, 127))
+        let to = middle(dice.NextInteger(0, 127), dice.NextInteger(0, 127))
+        let straight = (to - from).Magnitude
+
+        if straight < 40 {
+            continue
+        }
+
+        let share = walk_length(Route.to(ways, to), from)! / straight
+        worst = math.max(worst, share)
+        sum += share / 60
+    }
+
+    print("over open ground a way is {sum} as long as straight, {worst} at worst")
+    expect(worst < 1.12)
+}
+
+bench("a way across 256 by 256 squares") {
+    let ground = Ground.bare(256)
+
+    for i in 1..200 {
+        ground.close(i * 7919 % 250, i * 104729 % 250, wide: 1 + i % 9, deep: 1 + i % 5)
+    }
+
+    ground.close(120, 120, open: true)
+    ground.close(5, 5, open: true)
+    let ways = Ways.of(ground)
+    var length = 0
+
+    measure {
+        length = Route.to(ways, middle(120, 120)).after.len()
+    }
+
+    expect(length > 100)
+}
+
+bench("the ground read, 256 by 256 squares") {
+    let ground = Ground.bare(256)
+    var doors = 0
+
+    measure {
+        doors = Ways.of(ground).doors.len()
+    }
+
+    expect(doors > 100)
+}
+
+bench("a block's headings") {
+    let ways = Ways.of(Ground.bare(64))
+    let route = Route.to(ways, middle(3, 4))
+    var some = Vector3(0, 0, 0)
+
+    measure {
+        route.headings.clear()
+        some = route.heading(middle(33, 34))
+    }
+
+    expect(some != Vector3(0, 0, 0))
+}

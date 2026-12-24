@@ -749,7 +749,7 @@ pub fn stmt_roots(s: &TStmt) -> Vec<TExprId> {
 
 /// The functions a call gives to code that isn't Rivet's: `string.gsub`'s,
 /// `task.delay`'s, `UpdateAsync`'s.
-fn handed<'a>(p: &'a Program, x: &'a TExpr) -> impl Iterator<Item = TExprId> + 'a {
+pub fn handed<'a>(p: &'a Program, x: &'a TExpr) -> impl Iterator<Item = TExprId> + 'a {
     let args: &[TExprId] = match &x.kind {
         TExprKind::Static(_, args) | TExprKind::Method(_, _, args) => args,
         _ => &[],
@@ -827,7 +827,7 @@ fn between_steps(p: &Program, signal: TExprId) -> bool {
 /// own, an input struct's action, `part.entered`, which is tested each frame,
 /// or a save's loading. The rest are Rivet's, and run the block at once for
 /// what is there already.
-fn only_listens(p: &Program, signal: TExprId) -> bool {
+pub fn only_listens(p: &Program, signal: TExprId) -> bool {
     match &p.expr(signal).kind {
         TExprKind::Field(o, _) => p.types.class_of(p.expr(*o).ty).is_some(),
         TExprKind::Fn(f) => p.fns[*f as usize].event,
@@ -838,7 +838,7 @@ fn only_listens(p: &Program, signal: TExprId) -> bool {
     }
 }
 
-fn direct_block(p: &Program, b: &Block) -> Effects {
+pub fn direct_block(p: &Program, b: &Block) -> Effects {
     let mut d = Effects::default();
     for s in &b.stmts {
         direct_stmt(p, s, &mut d);
@@ -1011,6 +1011,8 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
                 }
             }
         }
+        // A play build's numbers change here, wherever the game keeps them.
+        TExprKind::Static(path, _) if path == crate::numbers::STEP => d.all = true,
         TExprKind::Static(path, _) => {
             let lib = path.split('.').next().unwrap();
             let plain = api.datatype_index.contains_key(lib)

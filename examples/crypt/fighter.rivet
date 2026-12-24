@@ -1,13 +1,14 @@
 use rivet.act.{Press, Since, Step, Thing}
 use kinds.{KINDS, Kind}
+use numbers.{RAISED_WITH}
 
 -- What a fighter is, a player's as well as an enemy, on the server and on every screen.
 
 pub enum Doing {
     Ready
 
-    -- A blow: which of the kind's, and whom it has met.
-    Cut(blow: int, met: [int])
+    -- A blow: which of the kind's.
+    Cut(blow: int)
     Guard
 
     -- Beaten back; `open` to more harm.
@@ -33,6 +34,9 @@ pub struct Near {
 
     -- The blows begun so far, so that each is met once.
     blows: int = 0
+
+    -- How far a friend has raised whoever lies here, of 100.
+    raised: int = 0
 }
 
 -- What this player's blow did to somebody. It shows at once here, and until the screen shows the step it
@@ -61,12 +65,18 @@ pub struct Thrown {
 pub struct Own {
     shield: number = 100
 
+    -- Since they were last hurt.
+    hurt: Since = Since()
+
     -- Since the shield last took a blow, and since it is down.
     rest: Since = Since()
     down: Since = Since()
 
     -- Whether the shield came up after a rest, and so parries at first.
     fresh: bool = false
+
+    -- Whom this blow has struck, and the last blow of each that struck here.
+    hit: [int] = []
     met: [Met] = []
     answers: [Answer] = []
     thrown: Thrown? = nil
@@ -79,6 +89,9 @@ pub struct Kept {
 
     -- How many steps ago what this player's screen shows happened.
     lag: int = 0
+
+    -- How many seconds friends have helped them up.
+    helped: number = 0
 }
 
 -- What a player or an enemy wants. Without `there` nothing came, and the body faces where it faced.
@@ -89,6 +102,7 @@ pub struct Hands {
     yaw: number = 0
     run: bool = false
     guard: bool = false
+    help: bool = false
     cut: Press = Press(keep: 0.35)
     heavy: Press = Press(keep: 0.35)
 }
@@ -127,7 +141,18 @@ pub fn start(man: Fighter) {
     near.velocity = Vector3.zero
     near.yaw = man.kept().facing
     near.health = kind.health
+    near.raised = 0
+    man.kept().helped = 0
     man.own_part = Own(shield: kind.shield)
+    go(man, .Ready)
+}
+
+-- Up again where they lay, with a part of their health.
+pub fn rise(man: Fighter) {
+    man.near.health = kind_of(man.near).health * RAISED_WITH
+    man.near.raised = 0
+    man.kept().helped = 0
+    man.own_part = Own(shield: kind_of(man.near).shield)
     go(man, .Ready)
 }
 

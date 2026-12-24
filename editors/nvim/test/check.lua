@@ -121,6 +121,22 @@ check("hover, signature help, the outline, type hints and colours", function()
   assert(#tokens.data > 100, "colours from the server")
 end)
 
+check("the margin says where each line runs", function()
+  vim.cmd.edit(game .. "/round.rivet")
+  client()
+  local ns = vim.api.nvim_create_namespace("rivet_sides")
+  local marks = wait("the marks", function()
+    local m = vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { details = true })
+    return #m > 0 and m
+  end)
+  local signs = {}
+  for _, m in ipairs(marks) do
+    signs[m[2]] = vim.trim(m[4].sign_text)
+  end
+  local line = find("left -= dt")
+  assert(signs[line] == "│", vim.inspect(signs))
+end)
+
 check(":RivetPlay opens Studio on the game's place", function()
   vim.cmd.edit(game .. "/rules.rivet")
   vim.cmd("RivetPlay")

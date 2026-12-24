@@ -293,12 +293,12 @@ fn a_mistake_shows_as_it_is_typed_and_goes_when_fixed() {
     assert_eq!(errs[1].3, "no name `side_name` here");
     assert_eq!(e.errors("rules.rivet"), vec![]);
 
-    // A line that doesn't read yet: one error, where the text stops making
-    // sense, and the other files' errors wait until it reads.
+    // A line that doesn't read yet is told, and hides no other error.
     let half = good.replacen("finish()\n", "finish(\n", 1);
     e.change("round.rivet", &half);
     let errs = e.errors("round.rivet");
-    assert_eq!(errs.len(), 1, "{errs:?}");
+    assert_eq!(errs.len(), 3, "{errs:?}");
+    assert_eq!(errs[2].3, "this `(` is never closed");
     e.close();
 }
 
@@ -653,7 +653,8 @@ fn rename_in_a_tag_struct_keeps_studio_attributes() {
 }
 
 fn labels(r: &Json) -> Vec<String> {
-    r.arr()
+    r.at("items")
+        .arr()
         .iter()
         .map(|i| i.at("label").str().unwrap().to_string())
         .collect()
@@ -719,7 +720,7 @@ fn completion_knows_what_can_go_here() {
         "RoundView",
         "print",
         "math",
-        "Workspace",
+        "workspace",
         "while",
     ] {
         assert!(got.contains(&n.to_string()), "{n} in {got:?}");
@@ -761,6 +762,115 @@ fn completion_knows_what_can_go_here() {
     for f in ["stage", "seconds", "winner"] {
         assert!(got.contains(&f.to_string()), "{f} in {got:?}");
     }
+    e.close();
+}
+
+/// The likeliest first, and nothing that can't go there.
+#[test]
+fn what_fits_comes_first() {
+    let mut e = Editor::on("tests/editor/game", "fits");
+    e.open("round.rivet");
+    let text = e.text("round.rivet");
+    let mut ask = |line: &str| {
+        let typed = text.replacen(
+            "fn finish() {\n",
+            &format!("fn finish() {{\n    {line}\n"),
+            1,
+        );
+        e.change("round.rivet", &typed);
+        let at = typed.find("fn finish() {").unwrap();
+        let n = typed[..at].matches('\n').count() as u32 + 1;
+        let r = e.request(
+            "textDocument/completion",
+            &e.at("round.rivet", n, 4 + line.len() as u32),
+        );
+        labels(&r)
+    };
+    // An Instance's properties, those games set most first, and those given
+    // already left out.
+    let got = ask("let pad = Part(");
+    assert!(got[..5].contains(&"Anchored".to_string()), "{got:?}");
+    assert!(!got.contains(&"print".to_string()), "{got:?}");
+    assert!(!ask("let pad = Part(Anchored: true, ").contains(&"Anchored".to_string()));
+    // A struct's fields.
+    let got = ask("let v = RoundView(");
+    assert!(got.contains(&"seconds".to_string()), "{got:?}");
+    assert!(!got.contains(&"print".to_string()), "{got:?}");
+    // An enum's cases, without those the `match` has.
+    let got = ask("let side: Side = .");
+    assert_eq!(got[..2].len(), 2);
+    assert!(got.contains(&"Red".to_string()) && !got.contains(&"print".to_string()));
+    let got = ask("match Side.cases[1] { ");
+    assert!(got[..2].contains(&"Red".to_string()), "{got:?}");
+    // After a whole value, only what goes on from it.
+    let got = ask("if left > 2 ");
+    assert!(
+        got.contains(&"and".to_string()) && got.len() < 10,
+        "{got:?}"
+    );
+    // `let` makes a name up, and a comment is no code.
+    assert_eq!(ask("let "), Vec::<String>::new());
+    assert_eq!(ask("-- the "), Vec::<String>::new());
+    assert_eq!(ask("print(\"the "), Vec::<String>::new());
+
+    // A `use`: the game's files, then what one gives.
+    let typed = format!("use \n{text}");
+    e.change("round.rivet", &typed);
+    let got = labels(&e.request("textDocument/completion", &e.at("round.rivet", 0, 4)));
+    assert!(got.contains(&"rules".to_string()), "{got:?}");
+    assert!(!got.contains(&"print".to_string()), "{got:?}");
+    let typed = format!("use rules.{{\n{text}");
+    e.change("round.rivet", &typed);
+    let got = labels(&e.request("textDocument/completion", &e.at("round.rivet", 0, 11)));
+    assert!(got.contains(&"side_name".to_string()), "{got:?}");
+    assert!(!got.contains(&"print".to_string()), "{got:?}");
+    e.close();
+}
+
+/// A name of another file: its `use` is a quick fix, and comes with the name
+/// when it is completed.
+/// What two people new to Rivet looked for in the list and didn't find.
+#[test]
+fn what_rivet_gives_every_file_is_listed() {
+    let mut e = Editor::on("../examples/hello", "given");
+    e.open("main.rivet");
+    for (line, wanted) in [
+        ("eve", "every"),
+        ("let x = Moment.", "now"),
+        ("let x: Mom", "Moment"),
+        ("Players.", "playing"),
+        ("@l", "limit"),
+    ] {
+        e.change("main.rivet", line);
+        let r = e.request(
+            "textDocument/completion",
+            &e.at("main.rivet", 0, line.len() as u32),
+        );
+        let names = labels(&r);
+        assert!(names.iter().any(|n| n == wanted), "{line}: {names:?}");
+    }
+    e.close();
+}
+
+#[test]
+fn a_missing_use_is_added() {
+    let mut e = Editor::on("tests/editor/game", "missing-use");
+    e.open("round.rivet");
+    let text = e.text("round.rivet").replacen("side_name", "Side", 1);
+    let text = text.replacen("Side, Side", "Side", 1);
+    e.change("round.rivet", &text);
+    let at = position_of(&text, "side_name");
+    let fixes = e.fixes("round.rivet", at, at);
+    assert_eq!(
+        fixes[0].at("title").str(),
+        Some("Add `use rules.{side_name}`"),
+        "{fixes:?}"
+    );
+    let fixed = fix_applied(&text, &e.uri("round.rivet"), &fixes[0]);
+    assert!(
+        fixed.lines().next().unwrap().contains("side_name"),
+        "{fixed}"
+    );
     e.close();
 }
 
@@ -807,7 +917,7 @@ fn hover_shows_what_a_name_is() {
     };
     assert_eq!(
         show("rules.rivet", "orb_damage", 0, 1),
-        "```rivet\nfn orb_damage(level: int, flown: number) -> int\n```\n\nAn orb's damage: full for the first stretch, then less, down to half at its reach."
+        "```rivet\nfn orb_damage(level: int, flown: number) -> int\n```\n\nAn orb's damage: full for the first stretch, then less, down to half at its reach.\n\nRuns on the server."
     );
     assert_eq!(
         show("rules.rivet", "let full", 0, 5),
@@ -1294,4 +1404,205 @@ fn what_only_a_build_refuses_shows_a_moment_later() {
     assert!(said[0].3.contains("more than 200 values"), "{said:?}");
     e.change("main.rivet", &good);
     assert_eq!(e.errors("main.rivet"), Vec::new());
+}
+
+/// A game that sends in every way a remote can be weighed: what a hover says
+/// of each is what `rivet test --verbose` weighs a call at.
+const SENDS: &str = r#"
+enum Side { North, South }
+enum Doing { Idle, Walk(speed: number), Look(at: Vector3) }
+struct Small { side: Side, low: bool, ammo: int, at: Vector3, far: int }
+struct Placed { at: CFrame, lit: bool, color: Color3 }
+
+synced var round = 1
+client var heard = 0.0
+
+fn worth(x: number) -> number {
+    x + 1
+}
+
+fn close(x: number) -> number {
+    worth(x) * 2
+}
+
+client remote fn small(one: Small, turn: number) {
+    heard += close(one.at.X + turn)
+}
+
+client remote fn placed(it: Placed) {
+    heard += it.at.X + it.color.R
+    heard += if it.lit { 1 } else { 0 }
+}
+
+client remote fn moved(to: Vector2, side: Side) {
+    heard += to.X
+    heard += if side == .North { 1 } else { 0 }
+}
+
+client remote fn doing(what: Doing) {
+    print(what)
+}
+
+server remote fn fire(player: Player, at: Vector3) {
+    print("{player.Name} {at} {worth(1)}")
+    round += 1
+}
+
+client {
+    on RunService.PreSimulation |dt| {
+        if dt > 1 {
+            fire(Vector3.zero)
+        }
+    }
+}
+
+test("weigh") {
+    let ana = await join("Ana")
+
+    for i in 1..100 {
+        small(ana, Small(side: .South, low: i > 3, ammo: 30, at: Vector3(1, 2, 3), far: 9000), 2)
+        placed(ana, Placed(at: CFrame.identity, lit: true, color: Color3.new(1, 1, 1)))
+        moved(ana, Vector2(1, 2), .North)
+        await task.wait(0.02)
+    }
+}
+"#;
+
+fn sends(tag: &str) -> Editor {
+    let dir = std::env::temp_dir().join(format!("rivet-lsp-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("main.rivet"), SENDS).unwrap();
+    let mut e = Editor::start(dir);
+    e.open("main.rivet");
+    e
+}
+
+#[test]
+fn a_hover_weighs_a_remote_as_a_test_does() {
+    let mut e = sends("weigh");
+    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .args(["test", "--verbose"])
+        .arg(&e.dir)
+        .output()
+        .unwrap();
+    let out = String::from_utf8_lossy(&out.stdout).into_owned();
+    let after = |head: &str| {
+        let at = out.find(head).unwrap_or_else(|| panic!("{head}: {out}"));
+        &out[at + head.len()..]
+    };
+    let number = |s: &str| -> f64 {
+        let end = s.find(|c: char| c != '.' && !c.is_ascii_digit());
+        s[..end.unwrap_or(s.len())].parse().unwrap()
+    };
+    // Three remotes, each called as often.
+    let calls = number(after(", in ")) / 3.0;
+    for name in ["small", "placed", "moved"] {
+        let a_call = number(after(&format!(" {name} "))) / calls;
+        let (line, col) = e.find("main.rivet", &format!("{name}("), 0);
+        let h = e.request("textDocument/hover", &e.at("main.rivet", line, col));
+        let h = h.at("contents.value").str().unwrap().to_string();
+        let told = number(h.split("**").nth(1).unwrap());
+        // Nine bytes go with every call, one with the buffer its values are
+        // packed in, and one says how long that is.
+        assert!(
+            (a_call - 11.0 - told).abs() < 0.5,
+            "{name}: {told} told, {a_call} weighed\n{h}\n{out}"
+        );
+    }
+    e.close();
+}
+
+#[test]
+fn a_hover_says_what_is_sent_and_where_state_changes() {
+    let mut e = sends("sent");
+    let mut show = |what: &str, by: u32| {
+        let (line, col) = e.find("main.rivet", what, 0);
+        let h = e.request("textDocument/hover", &e.at("main.rivet", line, col + by));
+        let said = h.at("contents.value").str().unwrap_or("").to_string();
+        let uri = e.uri("main.rivet");
+        said.split("```").last().unwrap().trim().replace(&uri, "")
+    };
+    assert_eq!(
+        show("fire(player", 0),
+        "A client sends the server **12 bytes**.\n\n\
+         Sent at [main.rivet:44](#L44), in `on RunService.PreSimulation`, every frame."
+    );
+    assert_eq!(
+        show("doing(what", 0),
+        "The server sends a client **1 to 13 bytes**.\n\nSent nowhere."
+    );
+    assert_eq!(
+        show("round = 1", 0),
+        "The server sends every client **1 to 8 bytes**, whole, each time it changed, \
+         and once to a player who joins.\n\nChanged at [main.rivet:38](#L38)."
+    );
+    assert_eq!(
+        show("worth(x: number)", 0),
+        "Runs on both the server and each client."
+    );
+    assert_eq!(show("close(x: number)", 0), "Runs on the client.");
+    assert!(show("synced var", 0).ends_with("docs/guides/synced.md#state-every-client-sees)"));
+    assert_eq!(
+        show("heard = 0.0", 0),
+        "Changed at:\n- [main.rivet:19](#L19)\n- [main.rivet:23](#L23)\n- [main.rivet:24](#L24)\n\
+         - [main.rivet:28](#L28)\n- [main.rivet:29](#L29)"
+    );
+    e.close();
+}
+
+/// The marks of the last `rivet/sides`, each `from-to side`, from line 1.
+fn marks(e: &mut Editor) -> Vec<String> {
+    let uri = e.uri("main.rivet");
+    let _ = e.request(
+        "textDocument/documentSymbol",
+        &format!(r#"{{"textDocument":{{"uri":"{uri}"}}}}"#),
+    );
+    let mine = |m: &&Json| m.at("method").str() == Some("rivet/sides");
+    let Some(last) = e.notes.iter().rev().find(mine) else {
+        return Vec::new();
+    };
+    let marks = last.at("params.marks").arr().iter().map(|m| {
+        format!(
+            "{}-{} {}",
+            m.at("from").num().unwrap() + 1.0,
+            m.at("to").num().unwrap() + 1.0,
+            m.at("side").str().unwrap()
+        )
+    });
+    marks.collect()
+}
+
+#[test]
+fn each_line_is_marked_with_where_it_runs() {
+    let mut e = sends("sides");
+    // An editor that doesn't ask is told nothing.
+    assert_eq!(marks(&mut e), Vec::<String>::new());
+    e.request(
+        "initialize",
+        r#"{"processId":null,"capabilities":{},"initializationOptions":{"sides":true}}"#,
+    );
+    e.change("main.rivet", SENDS);
+    let all = [
+        "8-8 client",
+        "10-12 both",
+        "14-16 client",
+        "18-20 client",
+        "22-25 client",
+        "27-30 client",
+        "32-34 client",
+        "36-39 server",
+        "41-47 client",
+    ];
+    let told = marks(&mut e);
+    assert_eq!(told, all);
+    e.notes.clear();
+    // A line half written leaves them as they were.
+    e.change("main.rivet", &SENDS.replace("worth(x) * 2", "worth(x) * ("));
+    assert_eq!(marks(&mut e), Vec::<String>::new());
+    // One call fewer, and `worth` is the client's alone.
+    e.change("main.rivet", &SENDS.replace(" {worth(1)}", ""));
+    let told = marks(&mut e);
+    assert!(told[1].ends_with("client"), "{told:?}");
+    e.close();
 }

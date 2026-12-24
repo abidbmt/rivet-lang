@@ -41,7 +41,7 @@ pub fn measure(players: [Player]) {
     var messages = 0
     var rows = 0
 
-    let server = host(crowd(), |_, packet, _, _, _| {
+    let server = host(crowd(), |_, packet| {
         messages += 1
         rows += packet.rows.len()
     })

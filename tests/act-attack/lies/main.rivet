@@ -1,4 +1,4 @@
-use rivet.act.{host, screen_of, Host, Screen, Nothing, Packet, Press, Rules, Since, Step, Thing}
+use rivet.act.{host, screen_of, Host, Screen, Nothing, Press, Rules, Since, Step, Thing}
 use wire.{Wire, connect}
 
 -- A player whose machine lies, against an honest one: what each lie gains, and what it costs the server.
@@ -83,8 +83,7 @@ fn rig(player: Player, ping: number = 0.1, jitter: number = 0, cooldown: number 
     }
 
     let act = || Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step, careful: false)
-    let all = |_: Player, _: Packet, _: [Near], _: [Nothing], _: [Nothing]| {}
-    let server = host(act(), all)
+    let server = host(act(), |_, _| {})
     let screen = screen_of(act(), player, |_| {})
     let wire = Wire(ping: ping, jitter: jitter)
     connect(wire, server, screen)
@@ -193,6 +192,7 @@ test("a claim to have seen him longer ago") {
             r.shots.clear()
             r.run(1800)
             let (met, last) = hits(r)
+            expect(met <= 7.5 and last < 1050)
             said.push("{who} {string.format("%.1f", met)} hits, the last {string.format("%.0f", last)} ms after he was gone")
         }
 
@@ -253,6 +253,7 @@ test("a machine that goes too fast, or says too much") {
         r.shots.clear()
         let from = r.one.near.x
         r.run(600)
+        expect(r.one.near.x - from < 161 and r.shots.len() <= 100)
         print("{who}: {string.format("%.0f", r.one.near.x - from)} studs in ten seconds, {r.shots.len()} shots")
     }
 }

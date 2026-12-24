@@ -1,4 +1,4 @@
-use rivet.act.{host, screen_of, Host, Screen, Packet, Press, Rules, Since, Step, Thing}
+use rivet.act.{host, repacked, screen_of, Host, Screen, Packet, Press, Rules, Since, Step, Thing}
 use wire.{Wire, connect}
 
 -- The library's edges, each on one server and one screen with a network between them: late and lost
@@ -13,6 +13,7 @@ pub struct Near {
 
 pub struct Own {
     left: int = 3
+    tired: number = 0
 }
 
 pub struct Kept {
@@ -104,8 +105,8 @@ struct Rig {
 
 fn rig(player: Player, server_rules: Act = rules(), her_rules: Act = rules(), ping: number = 0.1, newest: bool = false) -> Rig {
     let heard: [Sound] = []
-    let all = |_: Player, _: Packet, _: [Near], _: [Own], _: [Sound]| {}
-    let server = if newest { host(server_rules, all, |_, _, _, _| {}) } else { host(server_rules, all) }
+    let all = |_: Player, _: Packet[Near, Own, Sound]| {}
+    let server = if newest { host(server_rules, all, |_, _| {}) } else { host(server_rules, all) }
     let screen = screen_of(her_rules, player, |sound| heard.push(sound))
     let wire = Wire(ping: ping)
     connect(wire, server, screen)
@@ -247,8 +248,8 @@ test("what changes at every step goes away, though its last messages come late")
     expect(one.track.steady)
     let newest = r.server.newest!
 
-    r.server.newest = |player, packet, near, own| {
-        r.wire.put(r.wire.now + 0.03, || newest(player, packet, near, own))
+    r.server.newest = |player, packet| {
+        r.wire.put(r.wire.now + 0.03, || newest(player, packet))
     }
 
     r.run(20)
@@ -546,12 +547,12 @@ test("a message tells its player's things, and nothing of another's") {
     let show = r.server.show
     var messages = 0
 
-    r.server.show = |player, packet, near, own, heard| {
-        show(player, packet, near, own, heard)
+    r.server.show = |player, packet| {
+        show(player, packet)
         messages += 1
         let mine = if player == ana { hers.id } else { his.id }
-        expect(own.len() == packet.rows.filter(|row| row.own).len())
-        expect(near.len() == packet.rows.filter(|row| row.near).len())
+        expect(packet.own.len() == packet.rows.filter(|row| row.own).len())
+        expect(packet.near.len() == packet.rows.filter(|row| row.near).len())
 
         for row in packet.rows {
             expect(row.id == mine or not row.own and row.held.len() == 0)
@@ -720,4 +721,46 @@ test("who sends too much isn't read, and steps far ahead aren't kept") {
     -- She is heard again once she sends as others do.
     r.run(1000)
     expect(one.near.x > 60)
+}
+
+test("an `own` that a message rounds doesn't go back where `close_own` says it is near enough") {
+    let ana = await join("Ana")
+
+    for close in [true, false] {
+        let act = || {
+            let act = rules(|one, _| { one.own().tired += 1 / 7 })
+
+            if close {
+                act.close_own = |mine, told| mine.left == told.left and math.abs(mine.tired - told.tired) < 0.01
+            }
+
+            act
+        }
+
+        let r = rig(ana, act(), act())
+        let show = r.server.show
+
+        r.server.show = |player, packet| {
+            show(player, repacked(packet, |near| near, |own| Own(left: own.left, tired: math.round(own.tired * 100) / 100)))
+        }
+
+        let one = r.server.add(ana)
+        r.run(60)
+        let backs = r.screen.backs
+        r.run(60)
+
+        if not close {
+            expect(r.screen.backs > backs + 30)
+            continue
+        }
+
+        expect(r.screen.backs == backs)
+
+        -- Sent back for something else, it keeps its own and not the rounded one.
+        let was = r.screen.own()!.own().tired * 7 - r.screen.at.tick
+        one.near.x += 5
+        r.run(30)
+        expect(r.screen.backs == backs + 1)
+        expect(math.abs(r.screen.own()!.own().tired * 7 - r.screen.at.tick - was) < 1e-6)
+    }
 }

@@ -5,6 +5,119 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### `rivet.act` is set up in half the lines
+
+One `rules` serves both sides, and the server sends one `Packet`, which holds all it says. A game passed four lists through its remote by hand, and named five types a second time. [Acting at once](guides/at-once.md#the-two-sides)
+
+```rivet,before
+fn rules() -> Rules[Near, Nothing, Nothing, Hands, Sound] {
+    Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
+}
+
+client let screen = screen_of(rules(), Players.LocalPlayer!, |sound| {
+    match sound {
+        Swish(runner) => print("swish {runner}")
+    }
+})
+
+client remote fn show(packet: Packet, near: [Near], own: [Nothing], heard: [Sound]) {
+    screen.hear(packet, near, own, heard)
+}
+
+let runners = host(rules(), |player, packet, near, own, heard| show(player, packet, near, own, heard))
+```
+
+```rivet,new
+use rivet.act.{host, screen_of, Nothing, Packet, Press, Rules, Step, Thing}
+
+struct Near {
+    dashes: int = 0
+}
+
+struct Hands {
+    dash: Press = Press()
+}
+
+enum Sound {
+    Swish(runner: int)
+}
+
+fn step(runner: Thing[Near, Nothing, Nothing, Hands], at: Step[Near, Nothing, Nothing, Hands, Sound]) {
+    if runner.hands.dash.take() {
+        runner.near.dashes += 1
+        at.tell(.Swish(runner.id))
+    }
+}
+
+let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
+
+client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
+    match sound {
+        Swish(runner) => print("swish {runner}")
+    }
+})
+
+client remote fn show(packet: Packet[Near, Nothing, Sound]) {
+    screen.hear(packet)
+}
+
+let runners = host(rules, |player, packet| show(player, packet))
+```
+
+### A `let` that holds a function is on both sides
+
+As one of plain values is. A name with a function in it was the server's alone, so a client had to make its own. What the function uses is checked on each side that reads the name. [Server and client](../language.md#server-and-client)
+
+```rivet,before
+struct Rule {
+    reach: number
+    fits: fn(number) -> bool
+}
+
+fn rule() -> Rule {
+    Rule(reach: 12, fits: |far| far < 12)
+}
+
+client {
+    print("{rule().fits(4)}")
+}
+```
+
+```rivet,new
+struct Rule {
+    reach: number
+    fits: fn(number) -> bool
+}
+
+let rule = Rule(reach: 12, fits: |far| far < 12)
+
+client {
+    print("{rule.fits(4)}")
+}
+```
+
+### A client remote waits for the Instance it is sent
+
+A part sent the moment it was made arrived as `nil`, though its type said `Part`. Now the function runs once it is there, for 10 seconds, and nothing in a game changes. `Model?` runs at once. A list of Instances can't be given back by a remote or held by a `synced var`, since nothing would wait for them. [Remotes](guides/remotes.md#an-instance-the-player-may-not-have-yet)
+
+```rivet,before
+struct Lot {
+    model: Model
+    price: int
+}
+
+synced var lots: [Lot] = []
+```
+
+```rivet,new
+struct Lot {
+    model: Model?
+    price: int
+}
+
+synced var lots: [Lot] = []
+```
+
 ### A remote sends a generic struct
 
 A generic struct or enum goes through a remote when what it holds there does. Before, a library's struct with the game's own type inside had to be sent in pieces, or written once for each type. [Remotes](guides/remotes.md#what-a-remote-can-carry)

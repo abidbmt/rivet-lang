@@ -182,28 +182,23 @@ pub struct Table[N, O, K, H, E] {
 
     -- The server's sending goes over the net from here on.
     fn wire(self) {
-        self.server.show = |player, packet, near, own, heard| {
+        self.server.show = |player, packet| {
             let seat = self.seat_of(player) ?? return
 
-            for (i, what) in heard.enumerate() {
-                let its = self.server.at.thing(packet.from[i])?.player == player
-                (if its { seat.told_own } else { seat.told }).push(Told(tick: packet.tick, what: what))
+            for said in packet.said {
+                let its = self.server.at.thing(said.from)?.player == player
+                (if its { seat.told_own } else { seat.told }).push(Told(tick: packet.tick, what: said.what))
             }
 
-            let copy: Packet = apart(packet)
-            let nears: [N] = apart(near)
-            let owns: [O] = apart(own)
-            let events: [E] = apart(heard)
-            self.send_all(seat, || seat.screen.hear(copy, nears, owns, events))
+            let copy: Packet[N, O, E] = apart(packet)
+            self.send_all(seat, || seat.screen.hear(copy))
         }
 
         if self.server.newest != nil {
-            self.server.newest = |player, packet, near, own| {
+            self.server.newest = |player, packet| {
                 let seat = self.seat_of(player) ?? return
-                let copy: Packet = apart(packet)
-                let nears: [N] = apart(near)
-                let owns: [O] = apart(own)
-                self.send_newest(seat, seat.newest, || seat.screen.hear_newest(copy, nears, owns))
+                let copy: Packet[N, O, E] = apart(packet)
+                self.send_newest(seat, seat.newest, || seat.screen.hear_newest(copy))
             }
         }
 

@@ -12,11 +12,49 @@ if vim.fn.has("nvim-0.11") == 0 then
   return
 end
 
+-- Where each line runs, beside its number: `S` starts code the server runs,
+-- `C` code each player's client runs, `SC` code both run, and a thin line goes
+-- down the rest of it. `vim.g.rivet_marks = false` leaves them out.
+local sides = vim.api.nvim_create_namespace("rivet_sides")
+local MARKS = {
+  server = { "S", "│", "RivetServer" },
+  client = { "C", "│", "RivetClient" },
+  both = { "SC", "││", "RivetBoth" },
+}
+vim.api.nvim_set_hl(0, "RivetServer", { link = "DiagnosticInfo", default = true })
+vim.api.nvim_set_hl(0, "RivetClient", { link = "DiagnosticWarn", default = true })
+vim.api.nvim_set_hl(0, "RivetBoth", { link = "Comment", default = true })
+
+local function mark_sides(buf, marks)
+  if not vim.api.nvim_buf_is_loaded(buf) then
+    return
+  end
+  vim.api.nvim_buf_clear_namespace(buf, sides, 0, -1)
+  local last = vim.api.nvim_buf_line_count(buf) - 1
+  for _, m in ipairs(marks) do
+    local first, rest, colour = unpack(MARKS[m.side])
+    for line = m.from, math.min(m.to, last) do
+      -- Under an error's sign, which matters more.
+      vim.api.nvim_buf_set_extmark(buf, sides, line, 0, {
+        sign_text = line == m.from and first or rest,
+        sign_hl_group = colour,
+        priority = 1,
+      })
+    end
+  end
+end
+
 vim.lsp.config("rivet", {
   cmd = { vim.g.rivet_path or "rivet", "lsp" },
   filetypes = { "rivet" },
   -- A game is the folder that holds main.rivet; a file alone is its own.
   root_markers = { "main.rivet", "rivet.toml", ".git" },
+  init_options = { sides = vim.g.rivet_marks ~= false },
+  handlers = {
+    ["rivet/sides"] = function(_, said)
+      mark_sides(vim.uri_to_bufnr(said.uri), said.marks)
+    end,
+  },
 })
 vim.lsp.enable("rivet")
 

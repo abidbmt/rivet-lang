@@ -55,3 +55,12 @@ pub fn give_back(man: Fighter) {
         all.strikers.retain(|other| other.id != man.id)
     }
 }
+
+pub fn strikers_at(player: Fighter) -> int {
+    turns[player.id]?.strikers.len() ?? 0
+}
+
+-- Somebody has left.
+pub fn forget(player: Fighter) {
+    turns.remove(player.id)
+}

@@ -6574,6 +6574,15 @@ impl<'a> Checker<'a> {
                     Diagnostic::new(at, msg)
                         .help("give the case a value that is never `nil`, or give back a struct, whose fields may be"),
                 );
+            } else if !self.is_instance(ret)
+                && let Some(ty) = self.needs_instance(ret, &mut Vec::new())
+            {
+                let msg = format!(
+                    "this holds a {ty}, which the player may not have yet, and only one given back alone is waited for"
+                );
+                self.diags.push(Diagnostic::new(at, msg).help(format!(
+                    "give it back alone, `-> {ty}`, or send it with a client remote, which waits for it too"
+                )));
             }
         }
         let mut given = params;
@@ -6635,6 +6644,39 @@ impl<'a> Checker<'a> {
         match self.p.types.get(ret) {
             Ty::Tuple(ts) => ts.clone(),
             _ => vec![ret],
+        }
+    }
+
+    /// Whether a value of the type is an Instance.
+    fn is_instance(&self, ty: TypeId) -> bool {
+        matches!(
+            self.p.types.get(self.p.types.base(ty)),
+            Ty::Class(_) | Ty::Tag(_)
+        )
+    }
+
+    /// The type of the first Instance in a type that is not optional, which a
+    /// client may not have.
+    fn needs_instance(&mut self, ty: TypeId, seen: &mut Vec<TypeId>) -> Option<String> {
+        if self.is_instance(ty) {
+            return Some(self.name_of(ty));
+        }
+        match self.p.types.get(self.p.types.base(ty)).clone() {
+            Ty::Optional(t) if self.is_instance(t) => None,
+            Ty::Optional(t) | Ty::List(t) => self.needs_instance(t, seen),
+            Ty::Map(k, v) => self
+                .needs_instance(k, seen)
+                .or_else(|| self.needs_instance(v, seen)),
+            Ty::Tuple(ts) => ts.iter().find_map(|&t| self.needs_instance(t, seen)),
+            Ty::Struct(..) | Ty::OwnEnum(..) if self.holds_itself(ty, seen) => None,
+            Ty::Struct(..) | Ty::OwnEnum(..) => {
+                seen.push(ty);
+                let held = self.p.held(ty);
+                let found = held.iter().find_map(|&t| self.needs_instance(t, seen));
+                seen.pop();
+                found
+            }
+            _ => None,
         }
     }
 
@@ -8230,6 +8272,16 @@ impl<'a> Checker<'a> {
                     .help("an entity's handle means nothing on the other side: sync what it holds");
             }
             self.diags.push(d);
+            return;
+        }
+        if let Some(ty) = self.needs_instance(ty, &mut Vec::new()) {
+            let msg = format!(
+                "`{}` holds a {ty}, which a player may not have: it comes later, or is too far away to be streamed in",
+                name.text
+            );
+            self.diags.push(Diagnostic::new(name.span, msg).help(format!(
+                "hold a `{ty}?`, in a struct when it is a list's, which is `nil` for a player without it"
+            )));
             return;
         }
         if self.p.expr(value).ty == ERROR {
@@ -10867,6 +10919,7 @@ impl<'a> Checker<'a> {
             return self.p.add(x.kind, x.ty, x.span);
         }
         self.saw(id);
+        self.names.wanted(self.tree.expr(id).span, hint);
         if let Some(q) = self.opt_below(id) {
             let span = self.tree.expr(id).span;
             return self.opt_chain(id, q, hint, span);
@@ -15243,13 +15296,37 @@ impl<'a> Checker<'a> {
                 }
             };
             let want = params[i];
-            let known = self.p.types.subst(want, &found);
-            let hint = if self.p.types.has_param(known) && !closure(self, a) {
-                None
-            } else {
-                Some(known)
+            // A function value may teach the type it gives back: the call's
+            // own place says it first, and else the function's body.
+            let inner = self.p.types.strip_optional(want);
+            let teaches = match (&self.tree.expr(a).kind, self.p.types.get(inner)) {
+                (ExprKind::Closure { ret: None, .. }, Ty::Fn(_, r)) => Some(*r),
+                _ => None,
             };
-            let v = self.expr(a, hint);
+            let untold = |this: &Self, r: TypeId, found: &HashMap<TypeId, TypeId>| {
+                let is = |t| generics.contains(&t) && !found.contains_key(&t);
+                this.p.types.has_param_of(r, &is)
+            };
+            let mut open = false;
+            if let Some(r) = teaches
+                && untold(self, r, &found)
+            {
+                self.learn_from_use(ret, hint, &mut found);
+                open = untold(self, r, &found);
+            }
+            let known = self.p.types.subst(want, &found);
+            let inner = self.p.types.strip_optional(known);
+            let v = if open
+                && let ExprKind::Closure { params, body, .. } = &self.tree.expr(a).kind
+                && let Ty::Fn(takes, _) = self.p.types.get(inner).clone()
+            {
+                let at = self.tree.expr(a).span;
+                self.closure_with(params, None, body, Some(takes), None, at)
+            } else if self.p.types.has_param(known) && !closure(self, a) {
+                self.expr(a, None)
+            } else {
+                self.expr(a, Some(known))
+            };
             let have = self.p.expr(v).ty;
             if let Err((t, before, now)) = self.p.types.learn(want, have, &mut found) {
                 let s = self.p.expr(v).span;
@@ -15813,9 +15890,6 @@ impl<'a> Checker<'a> {
         };
         let mut moves: Vec<(StructId, u32, &'static str)> = Vec::new();
         for def in &self.p.inputs {
-            if self.p.structs[def.sid as usize].input != Some(Side::Server) {
-                continue;
-            }
             for (i, a) in def.actions.iter().enumerate() {
                 if touch {
                     if a.touch.as_deref() == Some(what.as_str()) {
@@ -15834,13 +15908,13 @@ impl<'a> Checker<'a> {
         }
         if moves.is_empty() {
             let msg = if touch {
-                format!("no action the server hears has a touch button `\"{what}\"`")
+                format!("no action has a touch button `\"{what}\"`")
             } else {
-                format!("no action the server hears is bound to `.{what}`")
+                format!("no action is bound to `.{what}`")
             };
             self.diags.push(
                 Diagnostic::new(key.span, msg)
-                    .help("a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run"),
+                    .help("a test presses what the game's `input struct`s name in `@keys(...)`"),
             );
             return self.err_expr(span);
         }
@@ -18969,7 +19043,16 @@ impl<'a> Checker<'a> {
     }
 
     fn pure(&self, v: TExprId) -> bool {
-        self.pure_here(v) && self.p.children(v).into_iter().all(|c| self.pure(c))
+        match &self.p.expr(v).kind {
+            // A function is made without running it. What it uses is checked
+            // on each side that reads the name (`sides`).
+            TExprKind::Closure { .. } => true,
+            TExprKind::Fn(f) => {
+                let f = &self.p.fns[*f as usize];
+                f.side == Side::Both && f.remote == Remote::No
+            }
+            _ => self.pure_here(v) && self.p.children(v).into_iter().all(|c| self.pure(c)),
+        }
     }
 
     /// Whether `v` itself, not what it reads, gives the same on each side.
@@ -19010,14 +19093,28 @@ impl<'a> Checker<'a> {
         let p = &self.p;
         let mut hears: HashMap<(StructId, u32), Hears> = HashMap::new();
         let mut in_tests: Vec<TExprId> = Vec::new();
+        // What the game reads of each action, on whichever side.
+        let mut read: HashSet<(StructId, u32)> = HashSet::new();
+        let mut handed: HashSet<StructId> = HashSet::new();
         for s in &p.body.stmts {
             let test = matches!(s, TStmt::Fn { f, .. } if p.fns[*f as usize].test.is_some());
             p.each_expr_in_stmt(s, &mut |e| {
                 let (sid, i, which) = match p.expr(e).kind {
                     TExprKind::InputSignal(sid, i, which) => (sid, i, which),
                     TExprKind::InputOf(sid, i, _) => (sid, i, 3),
+                    TExprKind::InputState(sid, i) | TExprKind::InputAction(sid, i) => {
+                        read.insert((sid, i));
+                        return;
+                    }
+                    TExprKind::InputContext(sid) => {
+                        handed.insert(sid);
+                        return;
+                    }
                     _ => return,
                 };
+                if !test {
+                    read.insert((sid, i));
+                }
                 if test {
                     in_tests.push(e);
                 } else {
@@ -19093,25 +19190,31 @@ impl<'a> Checker<'a> {
         }
         for (k, span, what, touch) in std::mem::take(&mut self.plays) {
             let moves = std::mem::take(&mut self.p.input_plays[k as usize]);
-            let (heard, unheard): (Vec<_>, Vec<_>) = moves
-                .into_iter()
-                .partition(|&(sid, i, _)| hears_of(&self.p, sid, i) != Hears::Nothing);
+            // A head or hand is the server's to hear. A key moves what each
+            // client reads for itself too.
+            let pose = moves
+                .iter()
+                .any(|&(sid, i, _)| self.p.input(sid).actions[i as usize].kind == ActionKind::Pose);
+            let (heard, unheard): (Vec<_>, Vec<_>) = moves.into_iter().partition(|&(sid, i, _)| {
+                self.p.input(sid).actions[i as usize].hears != Hears::Nothing
+                    || !pose && (read.contains(&(sid, i)) || handed.contains(&sid))
+            });
             if heard.is_empty()
                 && let Some(&(sid, i, _)) = unheard.first()
             {
                 let def = &self.p.structs[sid as usize];
                 let action = &def.fields[i as usize].0;
-                let msg = if touch {
-                    format!("no action the server hears has a touch button `\"{what}\"`")
+                let msg = if pose {
+                    format!("no input struct the server hears tracks `.{what}`")
+                } else if touch {
+                    format!("no action the game reads has a touch button `\"{what}\"`")
                 } else {
-                    format!("no action the server hears is bound to `.{what}`")
+                    format!("no action the game reads is bound to `.{what}`")
                 };
-                self.diags.push(
-                    Diagnostic::new(span, msg).help(format!(
-                        "it moves `{}.{action}`, which the game never listens to, so no client sends it",
-                        def.name
-                    )),
-                );
+                self.diags.push(Diagnostic::new(span, msg).help(format!(
+                    "it moves `{}.{action}`, which the game never reads",
+                    def.name
+                )));
             }
             self.p.input_plays[k as usize] = heard;
         }

@@ -1,0 +1,568 @@
+-- The panel of Rivet's Studio plugin with the game's numbers. While `rivet
+-- dev` runs it shows each number the game's files name, by file and in the
+-- file's order, with a slider and the file's own comments. A number turned
+-- here goes to `rivet dev`, which hands it to the match on the server and on
+-- every player's screen, and writes it into its file (compiler/src/tune.rs).
+
+local Panel = {}
+
+local ROW = 22
+local PAD = 8
+-- With more numbers than this, each file starts closed.
+local MANY = 60
+local TEXT = 13
+-- Studio lets a plugin make 500 requests a minute.
+local EVERY = 0.2
+
+-- What each number says when its change doesn't show at once.
+local WHEN = {
+	new = "in what is made next",
+	part = "partly after a restart",
+	start = "after a restart",
+}
+
+-- A number as the panel writes it: whole, or no longer than its slider's step.
+function Panel.text(value: number, step: number?): string
+	local text = string.format("%.10g", value)
+	if step and step < 1 and math.abs(value) < 1e6 then
+		local places = math.clamp(math.ceil(-math.log10(step) - 1e-9), 0, 10)
+		text = string.format(`%.{places}f`, value)
+		-- Typed finer than the step: shown as it is.
+		if math.abs((tonumber(text) :: number) - value) > 1e-9 then
+			text = string.format("%.10g", value)
+		end
+	end
+	return if text == "-0" then "0" else text
+end
+
+-- The value at a share of the way along a slider, on one of its steps.
+function Panel.at(item, share: number): number
+	share = math.clamp(share, 0, 1)
+	local value = item.low + (item.high - item.low) * share
+	value = math.round(value / item.step) * item.step
+	return tonumber(string.format("%.10g", math.clamp(value, item.low, item.high))) :: number
+end
+
+-- `Walking.walk_speed` as what it is in and its own name; `GUNS[2].damage`
+-- is `damage` in `GUNS[2]`.
+function Panel.split(name: string): (string, string)
+	local at = string.find(name, "[%.%[][^%.%[]*$")
+	if not at then
+		return "", name
+	end
+	local own = string.sub(name, at)
+	return string.sub(name, 1, at - 1), if string.sub(own, 1, 1) == "." then string.sub(own, 2) else own
+end
+
+-- Whether a number is among those searched for: every word is somewhere in
+-- its name, its file or its comments.
+function Panel.found(item, search: string): boolean
+	local all = string.lower(`{item.name} {item.file} {item.above} {item.beside}`)
+	for word in string.gmatch(string.lower(search), "%S+") do
+		if not string.find(all, word, 1, true) then
+			return false
+		end
+	end
+	return true
+end
+
+-- `rivet dev`'s answer, kept: the list stays when the answer has none.
+function Panel.take(state, said)
+	state.seq = said.seq
+	state.code = said.code
+	state.playing = said.playing
+	state.due = said.due
+	state.other = said.other
+	state.compares = said.other ~= nil
+	if said.list then
+		state.list = said.list
+		state.listed = said.listed
+		-- `rivet dev` takes a number by its place in the code it was listed in.
+		for _, item in said.list do
+			item.code = said.code
+		end
+	end
+	local values = {}
+	for n, text in string.split(said.values, " ") do
+		values[n] = tonumber(text)
+	end
+	state.values = values
+end
+
+local function color(name: string, or_: Color3): Color3
+	local ok, found = pcall(function()
+		return (settings() :: any).Studio.Theme:GetColor((Enum.StudioStyleGuideColor :: any)[name])
+	end)
+	return if ok then found else or_
+end
+
+local function colors()
+	return {
+		back = color("MainBackground", Color3.fromRGB(46, 46, 46)),
+		line = color("Border", Color3.fromRGB(34, 34, 34)),
+		field = color("InputFieldBackground", Color3.fromRGB(37, 37, 37)),
+		text = color("MainText", Color3.fromRGB(204, 204, 204)),
+		dim = color("DimmedText", Color3.fromRGB(140, 140, 140)),
+		button = color("Button", Color3.fromRGB(60, 60, 60)),
+		on = Color3.fromRGB(0, 120, 215),
+		other = Color3.fromRGB(240, 170, 60),
+	}
+end
+
+local function make(class: string, props: { [string]: any }, parent: Instance?): any
+	local made: any = Instance.new(class :: any)
+	for name, value in props do
+		made[name] = value
+	end
+	made.Parent = parent
+	return made
+end
+
+-- Draws the panel into `root`, a widget or any other place for a GUI.
+-- `ask(path, body)` sends to `rivet dev`; `mouse()` is where the mouse is in
+-- `root`; `key` says and changes the key that plays the other set.
+function Panel.draw(root: Instance, tools)
+	local c = colors()
+	local state: any = { list = {}, values = {}, seq = 0, listed = 0 }
+	local rows = {}
+	local open: { [string]: boolean } = {}
+	local first: { [string]: number } = {}
+	local pulled = nil -- the number whose slider is held
+	local drawn = state.list -- the list the rows show
+	local draw
+
+	local function label(props, parent): TextLabel
+		local all = {
+			BackgroundTransparency = 1,
+			Font = Enum.Font.SourceSans,
+			TextSize = TEXT + 2,
+			TextColor3 = c.text,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}
+		for name, value in props do
+			all[name] = value
+		end
+		return make("TextLabel", all, parent)
+	end
+	local function button(props, parent, clicked): TextButton
+		local all = {
+			BackgroundColor3 = c.button,
+			BorderColor3 = c.line,
+			Font = Enum.Font.SourceSans,
+			TextSize = TEXT + 2,
+			TextColor3 = c.text,
+			AutoButtonColor = true,
+		}
+		for name, value in props do
+			all[name] = value
+		end
+		local made = make("TextButton", all, parent)
+		made.Activated:Connect(clicked)
+		return made
+	end
+
+	local frame = make("Frame", {
+		Name = "Numbers",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = c.back,
+		BorderSizePixel = 0,
+	}, root)
+
+	local search = make("TextBox", {
+		Name = "Search",
+		Position = UDim2.fromOffset(PAD, PAD),
+		Size = UDim2.new(1, -2 * PAD - 76, 0, ROW + 2),
+		BackgroundColor3 = c.field,
+		BorderColor3 = c.line,
+		Font = Enum.Font.SourceSans,
+		TextSize = TEXT + 2,
+		TextColor3 = c.text,
+		PlaceholderText = "Search",
+		PlaceholderColor3 = c.dim,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ClearTextOnFocus = false,
+		Text = "",
+	}, frame)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 6) }, search)
+
+	local restart = button({
+		Name = "Restart",
+		Position = UDim2.new(1, -PAD - 70, 0, PAD),
+		Size = UDim2.fromOffset(70, ROW + 2),
+		Text = "Restart",
+	}, frame, function()
+		tools.ask("/restart", {})
+	end)
+
+	-- The two sets, and the key between them.
+	local bar = make("Frame", {
+		Position = UDim2.fromOffset(PAD, PAD + ROW + 8),
+		Size = UDim2.new(1, -2 * PAD, 0, ROW),
+		BackgroundTransparency = 1,
+	}, frame)
+	local sets = {}
+	for i, name in { "A", "B" } do
+		sets[name] = button({
+			Name = name,
+			Position = UDim2.fromOffset((i - 1) * 34, 0),
+			Size = UDim2.fromOffset(34, ROW),
+			Text = name,
+		}, bar, function()
+			if state.playing ~= name then
+				tools.ask("/compare", {})
+			end
+		end)
+	end
+	local keyButton
+	keyButton = button({
+		Name = "Key",
+		Position = UDim2.fromOffset(76, 0),
+		Size = UDim2.fromOffset(110, ROW),
+		Text = `change: {tools.key()}`,
+	}, bar, function()
+		keyButton.Text = `change: {tools.key(true)}`
+	end)
+	local only = button({
+		Name = "Only",
+		Position = UDim2.fromOffset(194, 0),
+		Size = UDim2.fromOffset(90, ROW),
+		Text = "keep only A",
+		Visible = false,
+	}, bar, function()
+		tools.ask("/compare", { one = true })
+	end)
+
+	local list = make("ScrollingFrame", {
+		Name = "List",
+		Position = UDim2.fromOffset(0, PAD + 2 * ROW + 16),
+		Size = UDim2.new(1, 0, 1, -(PAD + 2 * ROW + 16)),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 8,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, frame)
+	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, list)
+	local note = label({
+		Name = "Note",
+		Position = UDim2.new(0, PAD, 0, PAD + 2 * ROW + 20),
+		Size = UDim2.new(1, -2 * PAD, 0, 60),
+		TextColor3 = c.dim,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Text = "",
+	}, frame)
+
+	-- Sends the newest of a number's values, no oftener than Studio allows,
+	-- and always the last.
+	local sending = {}
+	local function send(item, value: number, done: boolean)
+		state.values[item.n] = value
+		local waiting = sending[item.n]
+		sending[item.n] = { value = value, done = done }
+		if waiting then
+			return
+		end
+		task.spawn(function()
+			while sending[item.n] do
+				local now = sending[item.n]
+				tools.ask("/number", { code = item.code, n = item.n, value = now.value, done = now.done })
+				task.wait(if now.done then 0 else EVERY)
+				if sending[item.n] == now then
+					sending[item.n] = nil
+				end
+			end
+		end)
+	end
+
+	local function show(row)
+		local item = row.item
+		local value = state.values[item.n] or 0
+		local function share(v: number): number
+			return math.clamp((v - item.low) / (item.high - item.low), 0, 1)
+		end
+		row.fill.Size = UDim2.fromScale(share(value), 1)
+		row.knob.Position = UDim2.fromScale(share(value), 0.5)
+		if not row.box:IsFocused() then
+			row.box.Text = Panel.text(value, item.step)
+		end
+		local other = state.other and state.other[tostring(item.n)]
+		row.other.Visible = other ~= nil
+		if other then
+			row.other.Position = UDim2.fromScale(share(other), 0.5)
+		end
+		local was = first[row.key]
+		row.was.Visible = was ~= nil and was ~= value
+		if was then
+			row.was.Text = `was {Panel.text(was, item.step)}`
+		end
+	end
+
+	local function pull(row)
+		if pulled then
+			return
+		end
+		local item = row.item
+		pulled = item.n
+		local track = row.track
+		local last = nil
+		while pulled == item.n and track.Parent do
+			local x = tools.mouse()
+			local value = Panel.at(item, (x - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1))
+			if value ~= last then
+				last = value
+				send(item, value, false)
+				show(row)
+			end
+			task.wait()
+		end
+		pulled = nil
+		if last then
+			send(item, last, true)
+		end
+		if drawn ~= state.list then
+			draw()
+		end
+	end
+
+	local function add(item, order: number, name: string)
+		local row: any = { item = item, key = `{item.file} {item.name}` }
+		if first[row.key] == nil then
+			first[row.key] = state.values[item.n]
+		end
+		local holder = make("Frame", {
+			Name = item.name,
+			LayoutOrder = order,
+			Size = UDim2.new(1, 0, 0, ROW),
+			BackgroundTransparency = 1,
+		}, list)
+		local said = WHEN[item.when]
+		label({
+			Position = UDim2.fromOffset(2 * PAD, 0),
+			Size = UDim2.new(0.4, -2 * PAD, 1, 0),
+			Text = if said then `{name}  ({said})` elseif item.beside ~= "" then `{name}  {item.beside}` else name,
+		}, holder)
+		-- A taller place to press than the line that is drawn.
+		row.track = make("TextButton", {
+			Name = "Track",
+			Text = "",
+			AutoButtonColor = false,
+			Position = UDim2.new(0.4, 6, 0, 0),
+			Size = UDim2.new(0.6, -6 - 60 - 60 - PAD, 1, 0),
+			BackgroundTransparency = 1,
+		}, holder)
+		local rail = make("Frame", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromScale(0, 0.5),
+			Size = UDim2.new(1, 0, 0, 4),
+			BackgroundColor3 = c.field,
+			BorderColor3 = c.line,
+		}, row.track)
+		row.fill = make("Frame", { BackgroundColor3 = c.on, BorderSizePixel = 0 }, rail)
+		row.other = make("Frame", {
+			Name = "Other",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(3, 14),
+			BackgroundColor3 = c.other,
+			BorderSizePixel = 0,
+			Visible = false,
+		}, rail)
+		row.knob = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(8, 14),
+			BackgroundColor3 = c.text,
+			BorderSizePixel = 0,
+		}, rail)
+		row.box = make("TextBox", {
+			Name = "Value",
+			Position = UDim2.new(1, -PAD - 120, 0, 2),
+			Size = UDim2.fromOffset(56, ROW - 4),
+			BackgroundColor3 = c.field,
+			BorderColor3 = c.line,
+			Font = Enum.Font.SourceSans,
+			TextSize = TEXT + 2,
+			TextColor3 = c.text,
+			ClearTextOnFocus = false,
+			Text = "",
+		}, holder)
+		row.was = button({
+			Name = "Was",
+			Position = UDim2.new(1, -PAD - 60, 0, 2),
+			Size = UDim2.fromOffset(60, ROW - 4),
+			BackgroundTransparency = 1,
+			TextColor3 = c.dim,
+			Text = "",
+			Visible = false,
+		}, holder, function()
+			send(item, first[row.key], true)
+			show(row)
+		end)
+
+		row.track.InputBegan:Connect(function(input)
+			if input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+				return
+			end
+			local ended
+			ended = input:GetPropertyChangedSignal("UserInputState"):Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					ended:Disconnect()
+					if pulled == item.n then
+						pulled = nil
+					end
+				end
+			end)
+			pull(row)
+		end)
+		row.box.FocusLost:Connect(function()
+			local value = tonumber(row.box.Text)
+			if value and value ~= state.values[item.n] then
+				send(item, if item.whole then math.round(value) else value, true)
+			end
+			show(row)
+		end)
+		table.insert(rows, row)
+		show(row)
+	end
+
+	-- Every row again: the list changed, or what is searched for, or a file
+	-- was opened or closed.
+	function draw()
+		drawn = state.list
+		rows = {}
+		for _, child in list:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		local order = 0
+		local file, group, above = nil, nil, nil
+		local shown = 0
+		local function closed(name: string): boolean
+			if search.Text ~= "" then
+				return false
+			elseif open[name] ~= nil then
+				return not open[name]
+			end
+			return #state.list > MANY
+		end
+		for _, item in state.list do
+			if not Panel.found(item, search.Text) then
+				continue
+			end
+			shown += 1
+			if item.file ~= file then
+				file, group = item.file, nil
+				local mine = item.file
+				order += 1
+				button({
+					Name = mine,
+					LayoutOrder = order,
+					Size = UDim2.new(1, 0, 0, ROW + 4),
+					Font = Enum.Font.SourceSansBold,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					Text = `   {if closed(mine) then "+" else "-"}  {mine}`,
+				}, list, function()
+					open[mine] = closed(mine)
+					draw()
+				end)
+			end
+			if closed(item.file) then
+				continue
+			end
+			local within, name = Panel.split(item.name)
+			if within ~= group then
+				group, above = within, nil
+				if within ~= "" then
+					order += 1
+					label({
+						LayoutOrder = order,
+						Size = UDim2.new(1, 0, 0, ROW + 2),
+						Font = Enum.Font.SourceSansBold,
+						Text = `   {within}`,
+					}, list)
+				end
+			end
+			if item.above ~= "" and item.above ~= above then
+				order += 1
+				local told = label({
+					LayoutOrder = order,
+					Size = UDim2.new(1, 0, 0, 0),
+					AutomaticSize = Enum.AutomaticSize.Y,
+					TextSize = TEXT,
+					TextColor3 = c.dim,
+					TextWrapped = true,
+					TextTruncate = Enum.TextTruncate.None,
+					Text = item.above,
+				}, list)
+				make("UIPadding", {
+					PaddingLeft = UDim.new(0, 2 * PAD),
+					PaddingRight = UDim.new(0, PAD),
+					PaddingTop = UDim.new(0, 5),
+				}, told)
+			end
+			above = item.above
+			order += 1
+			add(item, order, name)
+		end
+		note.Visible = shown == 0
+		note.Text = if #state.list == 0
+			then "The numbers your game names show here: a top-level let, and a field's default."
+			else "No number has that in its name, its file or its comments."
+	end
+	search:GetPropertyChangedSignal("Text"):Connect(draw)
+
+	-- What `rivet dev` said, shown; nil when none runs for this place.
+	return function(said)
+		if said == nil then
+			state.list = {}
+			state.seq, state.listed = 0, 0
+			draw()
+			note.Text = "No `rivet dev` runs for this place. Start it in your game's folder."
+			return state
+		end
+		Panel.take(state, said)
+		for n, now in sending do
+			state.values[n] = now.value
+		end
+		for name, set in sets do
+			set.BackgroundColor3 = if state.playing == name then c.on else c.button
+		end
+		only.Visible = state.compares
+		only.Text = `keep only {state.playing}`
+		restart.BackgroundColor3 = if state.due then c.on else c.button
+		-- A held slider keeps its row: the new list waits until it is let go.
+		if drawn ~= state.list and pulled == nil then
+			draw()
+		else
+			for _, row in rows do
+				if row.item.n ~= pulled then
+					show(row)
+				end
+			end
+		end
+		return state
+	end
+end
+
+-- What changed between two answers, as a line for the player's screen.
+function Panel.said(before, state): string?
+	if before.playing ~= state.playing then
+		return `{state.playing}`
+	end
+	local changed = {}
+	for _, item in state.list do
+		local value = state.values[item.n]
+		if before.code == state.code and before.values[item.n] ~= value then
+			table.insert(changed, `{item.name}  {Panel.text(value, item.step)}`)
+		end
+	end
+	if #changed == 0 then
+		return nil
+	elseif #changed > 3 then
+		return `{#changed} numbers changed`
+	end
+	return table.concat(changed, "\n")
+end
+
+return Panel

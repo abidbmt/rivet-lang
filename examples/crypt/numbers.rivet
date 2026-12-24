@@ -31,7 +31,14 @@ pub let BROKEN = 1.1            -- a shield with nothing left is beaten aside fo
 pub let SHIELD_REST = 0.9       -- after a blow, until the arm gains strength again
 pub let SHIELD_GAIN = 45        -- a second
 
-pub let RISES_AFTER = 3
+-- Wounds close by themselves, for players and their friends
+pub let MENDS_AFTER = 6
+pub let MENDS = 6               -- a second
+
+-- Raising a friend who has fallen
+pub let RAISED_IN = 2
+pub let RAISE_NEAR = 1.8 * METRE
+pub let RAISED_WITH = 0.4       -- of their health
 
 -- What the enemies see and hear, and for how long they look
 pub let SEES = 17 * METRE           -- by the light a player carries
@@ -44,10 +51,38 @@ pub let NOTICES_IN = 0.6
 pub let CALLS = 14 * METRE
 pub let FORGETS_AFTER = 5
 pub let SEARCHES = 4
+pub let CROWDED = 0.08              -- each who is after a player already makes them so much less wanted
+pub let LIES_FOR = 12               -- an enemy who has fallen
 
 -- Whose turn it is
 pub let AT_ONCE = 2                 -- the weight of those who strike one player at a time
 pub let TURN_GAP = 0.6              -- between two who start, and up to so much more
 pub let TURN_GAP_MORE = 0.9
 pub let SIGN_NEAR = 7 * METRE        -- a mark shows who winds up unseen within this
+pub let RING = 4                    -- so many circle a player close by, and the others stand behind them
+pub let RING_WIDE = 1.1 * METRE     -- from one ring to the next
 pub let UNSEEN_WAITS = 1.5          -- somebody the player doesn't look at waits so much longer
+
+-- The friends the game plays for whoever is missing
+pub let GROUP = 3
+pub let KEEPS_BY = 3 * METRE        -- they walk so near to a player
+pub let FRIEND_SEES = 7 * METRE
+pub let FRIEND_READS = 0.7          -- how many of the blows at them they meet with the shield
+pub let FRIEND_RESTS = 1.1          -- between their blows, and up to so much more
+pub let FRIEND_RESTS_MORE = 1.6
+
+-- How hard it is for a player, from 0 to 1
+pub let STRAIN_HARM = 0.8           -- for all of their health
+pub let STRAIN_STRUCK_AT = 0.03     -- a second, for each who strikes at them
+pub let STRAIN_CLOSE = 0.01         -- a second, for each other within four metres
+pub let STRAIN_EASES = 0.07         -- a second, with nobody close
+pub let STRAIN_CALM = 0.35
+
+-- The rush
+pub let RUSH_COMES_IN = 7           -- after the chest is open
+pub let RUSH_EACH = 0.7            -- between two who come
+pub let LULL = 10                   -- at least so long between two waves
+pub let LULL_MOST = 25
+pub let LEFT_OVER = 2               -- a wave is over with so many left
+pub let OPEN_NEAR = 2.2 * METRE
+pub let OVER_FOR = 10               -- before the next visit begins

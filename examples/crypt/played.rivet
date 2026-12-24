@@ -1,11 +1,15 @@
 use rivet.act.{Host, RATE, host}
 use arena.{arena, rules, screen}
-use fighter.{Fighter, Hands, Kept, Near, Noise, Own, start}
+use fighter.{Fighter, Hands, Kept, Near, Noise, Own, rise, start}
 use kinds.{KINDS, kind_named}
-use foes.{foe, foe_at, foes, remove, seed}
-use map.{free, middle, open_between, struck, CELL, is_stone, square}
+use friends.{companions}
+use guide.{hand_over, lead}
+use foes.{foe, foe_at, foes, hunter, remove, seed, think}
+use map.{free, middle, open_between, struck, CELL, WIDE, is_stone, square}
 use numbers.{METRE}
-use person.{Seen, play_as, seen}
+use strain.{feel, strain_of}
+use visit.{visit}
+use person.{Seen, seen}
 
 -- The crypt played by a script, for its tests.
 
@@ -29,11 +33,34 @@ test("walls keep a body out and stop a look, and a doorway lets both through") {
     expect(math.abs(struck(middle(8, 12) + eye, middle(8, 12) - eye) - 0.5) < 0.001)
 }
 
+test("a part stands wherever the map has a wall") {
+    let crypt = workspace.FindFirstChild("Crypt") ?? return
+    var wrong = 0
+
+    for row in 6..36 {
+        for column in 1..WIDE - 2 {
+            let at = middle(column, row) + Vector3.yAxis
+
+            let wall = crypt.GetChildren().find(|one| {
+                let part = one as? Part ?? return false
+                let off = at - part.Position
+                part.Name == "Wall" and math.abs(off.X) < part.Size.X / 2 and math.abs(off.Z) < part.Size.Z / 2
+            })
+
+            let edge = not is_stone(column - 1, row) or not is_stone(column + 1, row) or not is_stone(column, row - 1) or not is_stone(column, row + 1)
+
+            if (wall != nil) != (is_stone(column, row) and edge) {
+                wrong += 1
+            }
+        }
+    }
+
+    expect(wrong == 0)
+}
+
 -- A server of the test's own, whose steps run as fast as they go.
 fn quiet() -> Host[Near, Own, Kept, Hands, Noise] {
-    let server = host(rules(), |_, _, _, _, _| {})
-    server.rules.careful = false
-    server
+    host(rules, |_, _| {})
 }
 
 fn put(server: Host[Near, Own, Kept, Hands, Noise], kind: string, side: int, at: Vector3, facing: number = 0) -> Fighter {
@@ -183,9 +210,16 @@ test("whatever is pressed, nobody is stuck") {
     expect((await mash(9000)).join("; ") == "")
 }
 
+-- Nobody but the players, and nothing of the visit goes on.
 fn clear() {
+    arena.before = think
+
     for foe in foes.copy() {
         remove(foe)
+    }
+
+    while companions.len() > 0 {
+        arena.remove(companions.pop()!.man)
     }
 }
 
@@ -280,10 +314,6 @@ test("however many there are, two strike at a time, and a brute strikes alone") 
     arena.remove(man)
 }
 
-client remote fn play(number: int?, new: bool) {
-    play_as(number, new: new)
-}
-
 client remote fn ask() {
     seen.backs += screen.backs
     tell(seen)
@@ -325,7 +355,7 @@ test("one against one: a parry that is in time on the player's screen counts") {
     start(man)
     let _ = foe("Shield-bearer", 8, 10, facing: 2.9)
     count_noises(man.id)
-    play(ana, 7, false)
+    hand_over(ana, 7, false)
     var fell = 0
     var won = 0
 
@@ -338,12 +368,13 @@ test("one against one: a parry that is in time on the player's screen counts") {
             let _ = foe("Shield-bearer", 8, 10, facing: 2.9)
         }
 
-        if man.near.doing == .Fallen and man.near.since.age() == 1 {
+        if man.near.doing == .Fallen and man.near.since.age() > 3 {
             fell += 1
+            start(man)
         }
     }
 
-    play(ana, nil, false)
+    hand_over(ana, nil, false)
     await task.wait(1)
     ask(ana)
     await task.wait(0.5)
@@ -369,12 +400,22 @@ test("a duel: a parry in time on the defender's screen counts") {
     two.kept().home = middle(8, 10)
     two.kept().facing = 2.9
     start(two)
-    play(ana, 5, false)
-    play(bo, 6, false)
+    hand_over(ana, 5, false)
+    hand_over(bo, 6, false)
     count_noises(one.id)
-    await task.wait(60)
-    play(ana, nil, false)
-    play(bo, nil, false)
+
+    for _ in 1..20 {
+        await task.wait(3)
+
+        for man in [one, two] {
+            if man.near.doing == .Fallen {
+                start(man)
+            }
+        }
+    }
+
+    hand_over(ana, nil, false)
+    hand_over(bo, nil, false)
     await task.wait(1)
     ask(ana)
     ask(bo)
@@ -398,7 +439,7 @@ fn melee(player: Player, number: int, new: bool) -> string {
     let _ = foe("Skeleton", 30, 13, facing: 2.9)
     let _ = foe("Shield-bearer", 34, 12, facing: 2.9)
     let _ = foe("Brute", 38, 11, facing: 2.9)
-    play(player, number, new)
+    hand_over(player, number, new)
     var time = 0
 
     while time < 120 * RATE and man.near.doing != .Fallen and foes.find(|foe| foe.man.near.doing != .Fallen) != nil {
@@ -406,7 +447,7 @@ fn melee(player: Player, number: int, new: bool) -> string {
         time += 1
     }
 
-    play(player, nil, false)
+    hand_over(player, nil, false)
     let left = foes.filter(|foe| foe.man.near.doing != .Fallen).len()
     let health = math.round(man.near.health)
     await task.wait(0.5)
@@ -427,5 +468,117 @@ test("one against three kinds") {
         let hers = told["Ana"] ?? return
         expect(hers.cuts > 0)
         expect(hers.warned > 0.48)
+    }
+}
+
+-- A whole visit, from the steps to the chest, through the rush and out: how it felt, and how it ended. The
+-- player is a script who has never seen the blows, and the friends are the game's.
+test("three friends go down, and forty come") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    let man = arena.of(ana)[1]
+    ask(ana)
+    await task.wait(1)
+
+    -- On Roblox a test's player has no screen.
+    if told["Ana"] == nil {
+        return
+    }
+
+    hand_over(ana, 11, true)
+    let curve: [string] = []
+    var most = 0
+    var time = 0.0
+    var over = false
+
+    while time < 225 and not over {
+        await task.wait(0.25)
+        time += 0.25
+        lead(ana)
+        let here = foes.filter(|foe| foe.man.near.doing != .Fallen).len()
+        most = math.max(most, here)
+
+        if time % 2 == 0 {
+            curve.push("{time} {math.round(strain_of(man) * 100)} {math.round(man.near.health)} {here} {visit.stage}")
+        }
+
+        over = match visit.stage {
+            Over(_) => true
+            _ => false
+        }
+    }
+
+    print("{visit.stage} after {time} s, at most {most} at once, {visit.left} left")
+    print("time, strain, health, enemies, stage: {curve.join("; ")}")
+    expect(most > 8)
+}
+
+-- The most there is at once: all forty round three friends who don't fall. How long the server's step takes.
+test("the server's step with forty at once") {
+    clear()
+    let friends: [Fighter] = []
+
+    for i in 0..2 {
+        friends.push(walker(middle(31 + i, 13 + i)))
+    }
+
+    for i in 1..40 {
+        let _ = hunter(if i % 10 == 0 { "Brute" } else if i % 4 == 0 { "Shield-bearer" } else { "Skeleton" }, middle(24 + i % 20, 8 + i // 20 * 14))
+    }
+
+    let steps: [number] = []
+    let thoughts: [number] = []
+
+    arena.before = |tick| {
+        let from = os.clock()
+        think(tick)
+        feel()
+        thoughts.push((os.clock() - from) * 1000)
+    }
+
+    for second in 1..30 {
+        for _ in 1..RATE {
+            for (i, man) in friends.enumerate() {
+                if man.near.doing == .Fallen {
+                    rise(man)
+                }
+
+                man.near.health = 100
+                man.hands.there = true
+                man.hands.yaw += 0.03
+                man.hands.ahead = if i == 1 { 0.6 } else { 0 }
+            }
+
+            let from = os.clock()
+            arena.frame(1 / RATE)
+
+            if second > 6 {
+                steps.push((os.clock() - from) * 1000)
+            }
+        }
+
+        await task.wait()
+    }
+
+    var blows = 0
+    var near = 0
+
+    for foe in foes {
+        blows += foe.man.near.blows
+
+        if friends.find(|man| (man.near.at - foe.man.near.at).Magnitude < 5 * METRE) != nil {
+            near += 1
+        }
+    }
+
+    print("{foes.len()} enemies, {near} within five metres of a friend, {blows} blows in 30 s")
+    expect(near > 20 and blows > 20)
+    steps.sort(|a, b| a < b)
+    thoughts.sort(|a, b| a < b)
+    print("a step: {steps[steps.len() // 2]} ms in the middle, {steps[steps.len() * 99 // 100]} at most in 99 of 100, {steps[steps.len()]} at worst; the thoughts {thoughts[thoughts.len() // 2]} in the middle, {thoughts[thoughts.len()]} at worst")
+    clear()
+
+    for man in friends {
+        arena.remove(man)
     }
 }

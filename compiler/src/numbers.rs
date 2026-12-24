@@ -73,6 +73,10 @@ pub struct Number {
 /// play build calls (framework/numbers.rivet).
 const AT: &str = "numbers_at";
 
+/// What it calls in the Luau (`runtime::NUMBERS`): the numbers that change at
+/// this step change there.
+pub const STEP: &str = "rivet_numbers_at";
+
 /// A top-level value that holds more numbers than this, a map's heights or
 /// a sound's samples, stays as it is written.
 const MOST_IN_ONE: usize = 400;
@@ -101,11 +105,7 @@ pub fn ready(p: &mut Program, file: &SourceFile) {
             .iter()
             .map(|&l| p.add(TExprKind::Local(l), p.locals[l as usize].ty, span))
             .collect();
-        let expr = p.add(
-            TExprKind::Static("rivet_numbers_at".into(), args),
-            UNIT,
-            span,
-        );
+        let expr = p.add(TExprKind::Static(STEP.into(), args), UNIT, span);
         p.fns[at].body = Block {
             stmts: vec![TStmt::Expr { expr, span }],
             tail: None,
@@ -181,9 +181,18 @@ fn open(p: &mut Program, file: &SourceFile) {
         }
     }
     roots.sort_by_key(|r| r.0.start);
+    // A struct made with fewer values than it has fields was given the rest
+    // from its own defaults: those are the defaults' numbers, found under
+    // the names they have there.
+    let mut filled = Vec::new();
     for (span, name, root) in roots {
         if own(file, span) {
-            o.collect(p, root, &name);
+            o.collect(p, root, &name, &mut filled);
+        }
+    }
+    for e in filled {
+        if let Some(&n) = o.by_place.get(&p.expr(e).span.start) {
+            p.exprs[e as usize].kind = TExprKind::Tuned(n, false);
         }
     }
     if o.found.is_empty() {
@@ -221,15 +230,22 @@ fn open(p: &mut Program, file: &SourceFile) {
 }
 
 impl Opening<'_> {
-    /// Opens every number under `e`, a value's outermost expression.
-    fn collect(&mut self, p: &mut Program, e: TExprId, name: &str) {
+    /// Opens every number written under `e`, a value's outermost expression,
+    /// and gives those a default filled in.
+    fn collect(&mut self, p: &mut Program, e: TExprId, name: &str, filled: &mut Vec<TExprId>) {
+        let all = p.expr(e).span;
         let mut inside = Vec::new();
         numbers_in(p, e, name, true, &mut inside);
         if inside.len() > MOST_IN_ONE {
             return;
         }
         for (e, name) in inside {
-            self.number(p, e, name);
+            let at = p.expr(e).span;
+            if all.start <= at.start && at.end <= all.end {
+                self.number(p, e, name);
+            } else {
+                filled.push(e);
+            }
         }
     }
 

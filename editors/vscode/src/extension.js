@@ -29,15 +29,59 @@ async function start(context) {
     { command, args: ["lsp"] },
     {
       documentSelector: [{ scheme: "file", language: "rivet" }],
+      // After a value's name, `size: `, VS Code asks what fits there; and it
+      // marks where each line runs.
+      initializationOptions: { asksAgain: true, sides: true },
       synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher("**/*.rivet") },
     },
   );
+  client.onNotification("rivet/sides", ({ uri, marks }) => {
+    sides.set(client.protocol2CodeConverter.asUri(uri).toString(), marks);
+    showSides();
+  });
   try {
     await client.start();
   } catch (e) {
     vscode.window.showErrorMessage(
       `Rivet could not start \`${command} lsp\`: ${e.message}. Set "rivet.path" to the rivet command.`,
     );
+  }
+}
+
+// Where each line runs, as the server last said, by file. `S` in the margin
+// starts code the server runs, `C` code each player's client runs, `SC` code
+// both run, and a thin line goes down the rest of it.
+const sides = new Map();
+const MARKS = {};
+
+function makeMarks(context) {
+  for (const side of ["server", "client", "both"]) {
+    for (const part of ["first", "rest"]) {
+      const icon = (theme) => vscode.Uri.file(path.join(context.extensionPath, "icons", `${side}-${part}-${theme}.svg`));
+      const mark = vscode.window.createTextEditorDecorationType({
+        gutterIconSize: "contain",
+        dark: { gutterIconPath: icon("dark") },
+        light: { gutterIconPath: icon("light") },
+        // A line added at the end of a function is still in it.
+        rangeBehavior: vscode.DecorationRangeBehavior.OpenClosed,
+      });
+      MARKS[`${side}-${part}`] = mark;
+      context.subscriptions.push(mark);
+    }
+  }
+}
+
+// Shows them in the editors in view.
+function showSides() {
+  const on = vscode.workspace.getConfiguration("rivet").get("marks");
+  for (const editor of vscode.window.visibleTextEditors) {
+    if (editor.document.languageId !== "rivet") continue;
+    const at = {};
+    for (const { from, to, side } of (on && sides.get(editor.document.uri.toString())) || []) {
+      (at[`${side}-first`] ||= []).push(new vscode.Range(from, 0, from, 0));
+      if (to > from) (at[`${side}-rest`] ||= []).push(new vscode.Range(from + 1, 0, to, 0));
+    }
+    for (const [name, mark] of Object.entries(MARKS)) editor.setDecorations(mark, at[name] || []);
   }
 }
 
@@ -109,7 +153,11 @@ async function play(context) {
 }
 
 async function activate(context) {
+  makeMarks(context);
   context.subscriptions.push(
+    vscode.window.onDidChangeVisibleTextEditors(showSides),
+    vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration("rivet.marks") && showSides()),
+    vscode.workspace.onDidCloseTextDocument((d) => sides.delete(d.uri.toString())),
     vscode.commands.registerCommand("rivet.restart", async () => {
       if (client) await client.stop();
       await start(context);
@@ -135,7 +183,7 @@ async function activate(context) {
     }),
   );
   await start(context);
-  return { client: () => client };
+  return { client: () => client, sides };
 }
 
 async function deactivate() {

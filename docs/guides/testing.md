@@ -82,7 +82,7 @@ end
 
 In a test, write `!` where the game writes `?? return`: `Wallet.of(ana)!.coins`. A `nil` there is a failure, and a test that returns early passes without checking anything.
 
-The game never runs a test, and its Luau leaves them out. Each test runs on its own, in a fresh copy of the program: it sees the functions it calls, and each top-level `let` and `var` with the value it is declared with. The game's other top-level lines don't run.
+The game never runs a test, and its Luau leaves them out. Each test runs on its own, in a fresh copy of the program, once the game's top lines have run: bots made at the top of a file are there, and a timer started there goes on while the test waits. To start from nothing, clear it in the test's first line: `bots.clear()`.
 
 Keep the rules a game's tests check in functions with no Roblox in them, such as a price, a damage curve or who wins. Those tests run on Luau alone, the fastest way.
 
@@ -194,10 +194,10 @@ Only in a test:
 | `await leave(ana)` | Ana leaves; waits until her saves are written |
 | `build(ana, .Tower, at)` | a server remote, called as Ana's client would, through its checks and `@limit` |
 | `say.last(ana)` | the last value the client remote `say` sent Ana, or `nil` |
-| `press(ana, .ButtonR2)` | Ana presses and lets go of a key or button |
+| `press(ana, .ButtonR2)` | Ana presses and lets go of a key or button, of a `client input struct` too: her own client runs in the test |
 | `await open_chest(ana)` | a server remote that answers: its answer, as Ana's client would get it |
 | `press(ana, "Swing")` | Ana presses the touch button an `input struct` gives her, by its text. A screen's own `TextButton` can't be pressed in a test: call the remote it calls |
-| `hold(ana, .Space)`, `release(ana, .Space)` | presses without letting go, and lets go |
+| `hold(ana, .Space)`, `release(ana, .Space)` | presses without letting go, and lets go: for what a client reads each frame with `GetState()` |
 | `tilt(ana, .Thumbstick1, Vector2(0, 1))` | moves a stick, or a trigger with a number |
 
 The same name joins again as the same player, so a save loads back. A test's saves are removed after it.
@@ -401,7 +401,7 @@ To test who stands where, use `part.entered` and `part.players()` ([areas](areas
 
 ## Every save, and in CI
 
-`rivet dev` runs the tests each time a file is saved. In CI, run `rivet check`, which fails on any error or warning, then `rivet test`, which fails on any failed test.
+`rivet dev` runs the tests each time a file is saved, and begins again when you save before they are done. In CI, run `rivet check`, which fails on any error or warning, then `rivet test`, which fails on any failed test.
 
 Some checks need two servers, or a real Roblox client, which a test can't have. The repository's own are in `tests/roblox/`, run with `python3 tests/roblox/run.py <name>`.
 

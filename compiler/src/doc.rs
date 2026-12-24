@@ -204,6 +204,51 @@ const FUNCTIONS: &[(&str, &str, &str)] = &[
         "Stops here unless `ok` is true, with `why` if given: for what must hold while the game runs.",
     ),
     (
+        "join",
+        "await join(name: string, at?: Vector3, loading?: number, locale?: string) -> Player",
+        "In a `test`: a player joins, and their own client runs. `at:` is where their character stands, `loading:` the seconds they load for first, and `locale:` their Roblox's language. The same name joins again as the same player, so a save loads back.",
+    ),
+    (
+        "leave",
+        "await leave(player: Player)",
+        "In a `test`: the player leaves, and the test goes on once their saves are written.",
+    ),
+    (
+        "press",
+        "press(player: Player, key: .ButtonR2 or \"Swing\", at?: Vector3 or BasePart)",
+        "In a `test`: the player presses and lets go of a key or button, or a touch button by its text. It moves each action of the game's `input struct`s bound to it, a `client input struct`'s too. `at:` is where a press of an `Aim` aims.",
+    ),
+    (
+        "hold",
+        "hold(player: Player, key: .ButtonR2 or \"Swing\", at?: Vector3 or BasePart)",
+        "In a `test`: as `press`, without letting go: `release` does.",
+    ),
+    (
+        "release",
+        "release(player: Player, key: .ButtonR2 or \"Swing\")",
+        "In a `test`: the player lets go of what they `hold`.",
+    ),
+    (
+        "tilt",
+        "tilt(player: Player, stick: .Thumbstick1 or .ButtonR2, to: Vector2 or number)",
+        "In a `test`: the player moves a stick, or a trigger with a number from 0 to 1, and it stays there.",
+    ),
+    (
+        "pose",
+        "pose(player: Player, part: .Head, .LeftHand or .RightHand, to: CFrame)",
+        "In a `test`: the player's head or hand is there in the world, as their headset would say.",
+    ),
+    (
+        "last",
+        "a_client_remote.last(player: Player) -> T?",
+        "In a `test`: the value a client remote that sends one value last sent that player, or `nil`: `say.last(ana)`.",
+    ),
+    (
+        "crash",
+        "crash(after_writes?: int)",
+        "In a `test`: the server's saves stop at once, as if Roblox lost the server, or just after its next so many writes to a data store.",
+    ),
+    (
         "time",
         "time() -> number",
         "The seconds since the game started: the game's clock.",
@@ -220,9 +265,21 @@ const FUNCTIONS: &[(&str, &str, &str)] = &[
     ),
 ];
 
-/// One of Rivet's own functions, or a name every file has: `game`,
-/// `workspace` and `script`.
+/// Rivet's own type that no file declares.
+const AIM: &str = "struct Aim {
+    at: Vector3
+    part: BasePart?
+}
+
+    Where a player aims, as the press of an `input struct`'s `Aim` says it: `on Throwing.throw.Pressed |player, aim|`. `at` is the point, and `part` what is there, or nil.
+";
+
+/// One of Rivet's own names: a function, `Aim`, or what every file has:
+/// `game`, `workspace` and `script`.
 fn rivets(name: &str) -> Option<String> {
+    if name == "Aim" {
+        return Some(AIM.to_string());
+    }
     if let Some((_, form, what)) = FUNCTIONS.iter().find(|(n, _, _)| *n == name) {
         return Some(format!("{form}\n\n    {what}\n"));
     }
@@ -261,6 +318,8 @@ pub fn reference(a: &Analysis) -> String {
         out.push_str(&format!("### `{name}`\n\n"));
         out.push_str(&block(rivets(name).unwrap()));
     }
+    out.push_str("## Rivet's types\n\n### `Aim`\n\n");
+    out.push_str(&block(AIM.to_string()));
     out.push_str("## Names every file has\n\n");
     let mut globals: Vec<&String> = api
         .globals

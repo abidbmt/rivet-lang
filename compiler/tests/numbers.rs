@@ -118,6 +118,11 @@ fn each_number_says_when_it_shows() {
     assert_eq!(when("Coin.worth"), When::New);
     assert_eq!(when("GUNS[1].damage"), When::Now);
     assert_eq!(when("Handling.back"), When::Now);
+    // `Press()` is made of the framework's own defaults, which aren't the game's.
+    for n in &numbers {
+        let part = &file.parts[file.part_at(n.span.start)].name;
+        assert_eq!(part, "main.rivet", "{}", n.name);
+    }
     // Written as in the file, and in its order.
     let back = numbers.iter().find(|n| n.name == "Handling.back").unwrap();
     assert_eq!(
@@ -159,4 +164,47 @@ fn only_the_table_tells_other_numbers_apart() {
             assert!(!text.contains(word), "a published game holds `{word}`");
         }
     }
+}
+
+/// A step may change every number, so what a loop of steps read out of a
+/// struct before one is read again after it.
+#[test]
+fn a_loop_of_steps_reads_its_numbers_again() {
+    let mut file = rivet::project::load_files(vec![(
+        "main.rivet".to_string(),
+        "use rivet.numbers.{numbers_at}
+
+struct Gun {
+    damage: int = 30
+}
+
+let GUN = Gun()
+var total = 0
+
+fn steps() {
+    for i in 1..100 {
+        numbers_at(\"walk\", i)
+        total += GUN.damage
+    }
+}
+
+steps()
+print(\"{total}\")
+"
+        .to_string(),
+    )])
+    .unwrap_or_else(|_| panic!("the program doesn't load"));
+    let steps = |file: &rivet::source::SourceFile| {
+        let text = rivet::compile_sides(file, Level::O1)
+            .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, file)))
+            .server
+            .text;
+        let from = text.find("for i = 1, 100 do").expect(&text);
+        let until = from + text[from..].find("end").unwrap();
+        text[from..until].to_string()
+    };
+    assert!(!steps(&file).contains("GUN.damage"), "read once, before");
+    file.in_studio = Some("rivet/check".into());
+    let text = steps(&file);
+    assert!(text.contains("GUN.damage"), "{text}");
 }

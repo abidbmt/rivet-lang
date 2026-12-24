@@ -1881,27 +1881,35 @@ function methods.GetAttributes(i)
 	end
 	return table.clone(rec[i].attrs)
 end
--- An attribute that holds an Instance holds its InstanceHandle, one for each
--- Instance; on the server `Get()` gives the Instance even once destroyed.
-local handles = setmetatable({}, { __mode = "k" })
+-- What an attribute that holds an Instance holds, and what names one to a
+-- side that may not have it yet: `find` looks for that side's own. On the
+-- server `Get()` gives the Instance even once destroyed.
 local handle_meta = { __type = "InstanceHandle" }
 handle_meta.__index = handle_meta
 function handle_meta.Get(h)
+	if h.find ~= nil then
+		return h.find(h.instance)
+	end
 	return h.instance
 end
-function handle_meta.Wait(h)
-	return h.instance
+function handle_meta.Wait(h, timeout: number?)
+	local started = frame
+	while true do
+		local i = h:Get()
+		if i ~= nil or timeout ~= nil and (frame - started) * FRAME >= timeout then
+			return i
+		end
+		task.wait()
+	end
+end
+handle_meta.__eq = function(a, b)
+	return a.instance == b.instance
 end
 handle_meta.__tostring = function(h)
-	return tostring(h.instance)
+	return tostring(h:Get())
 end
-local function handle_of(i)
-	local h = handles[i]
-	if h == nil then
-		h = setmetatable({ instance = i }, handle_meta)
-		handles[i] = h
-	end
-	return h
+local function handle_of(i, find: any)
+	return setmetatable({ instance = i, find = find }, handle_meta)
 end
 function methods.SetAttribute(i, name: string, v: any)
 	local t = roblox_typeof(v)
@@ -2741,6 +2749,16 @@ S.TweenInfo = TweenInfo
 S.PhysicalProperties = PhysicalProperties
 S.Rect = Rect
 S.DateTime = DateTime
+S.InstanceHandle = {
+	new = function(i)
+		-- A test's player is a table with its Instance beside.
+		local player = type(i) == "table" and rawget(i, "rivet_root") ~= nil
+		if i ~= nil and not player and roblox_typeof(i) ~= "Instance" then
+			fail(`invalid argument #1 to 'new' (Instance expected, got {roblox_typeof(i)})`)
+		end
+		return handle_of(i)
+	end,
+}
 S.Random = Random
 -- What a ray skips: none of it, unless a game says.
 S.RaycastParams = record_type("RaycastParams", {}, function()

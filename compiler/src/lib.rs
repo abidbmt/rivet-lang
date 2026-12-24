@@ -61,6 +61,7 @@ pub mod sync;
 pub mod syntax;
 pub mod tests;
 pub mod text;
+pub mod tune;
 pub mod typed;
 pub mod types;
 pub mod update;
@@ -446,17 +447,7 @@ pub fn debug_tests(
             let storage = storage::Storage::default();
             let mut module = luau::write_tests(&program, &storage, file, &header, &reach);
             // Luau leaves a native function's callers out of `debug.info`.
-            module.text = module
-                .text
-                .split_inclusive('\n')
-                .map(|l| {
-                    let indent = l.len() - l.trim_start().len();
-                    match l[indent..].strip_prefix("@native ") {
-                        Some(rest) => format!("{}{rest}", &l[..indent]),
-                        None => l.to_string(),
-                    }
-                })
-                .collect();
+            module.text = tests::uninlined(&module.text);
             if let Some(p) = &file.packages {
                 module.beside = p.layout.test_files.clone();
             }

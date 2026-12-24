@@ -3,7 +3,7 @@ use numbers.{METRE}
 
 -- The crypt as grey parts, made from the map.
 
-fn block(name: string, at: Vector3, size: Vector3, grey: int, parent: Instance) {
+fn block(name: string, at: Vector3, size: Vector3, grey: int, parent: Instance) -> Part {
     Part(
         Name: name,
         Size: size,
@@ -32,8 +32,8 @@ pub fn build() {
     let crypt = Folder(Name: "Crypt", Parent: workspace)
     let wide = WIDE * CELL
     let deep = DEEP * CELL
-    block("Floor", Vector3(wide / 2, -1, deep / 2), Vector3(wide, 2, deep), 105, crypt)
-    block("Roof", Vector3(wide / 2, HIGH + 1, deep / 2), Vector3(wide, 2, deep), 70, crypt)
+    let _ = block("Floor", Vector3(wide / 2, -1, deep / 2), Vector3(wide, 2, deep), 105, crypt)
+    let _ = block("Roof", Vector3(wide / 2, HIGH + 1, deep / 2), Vector3(wide, 2, deep), 70, crypt)
 
     for row in 0..DEEP - 1 {
         var from = -1
@@ -45,7 +45,10 @@ pub fn build() {
                 from = column
             } else if not stone and from >= 0 {
                 let long = (column - from) * CELL
-                block("Wall", Vector3(from * CELL + long / 2, HIGH / 2, (row + 0.5) * CELL), Vector3(long, HIGH, CELL), 135, crypt)
+
+                -- A name of its own: a part made by a function follows a `var` it is given.
+                let at = Vector3(from * CELL + long / 2, HIGH / 2, (row + 0.5) * CELL)
+                let _ = block("Wall", at, Vector3(long, HIGH, CELL), 135, crypt)
                 from = -1
             }
         }
@@ -64,6 +67,11 @@ pub fn build() {
         )
 
         PointLight(Range: 13 * METRE, Brightness: 1.1, Color: Color3.fromRGB(255, 214, 170), Parent: torch)
+    }
+
+    for at in marked("c") {
+        let chest = block("Chest", at + Vector3(0, 0.35, 0) * METRE, Vector3(0.7, 0.7, 1.2) * METRE, 160, crypt)
+        PointLight(Range: 7 * METRE, Brightness: 1.6, Color: Color3.fromRGB(255, 214, 120), Parent: chest)
     }
 
     Lighting.Ambient = Color3.fromRGB(70, 72, 78)

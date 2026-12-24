@@ -3,25 +3,32 @@
 //! run on a clock of the test's own (`runtime::TESTS`).
 //!
 //! A test is a function the game never calls. `rivet test` writes a module of
-//! the tests and only what they reach: the functions they call, and the
-//! top-level `let`s and `var`s those read, each with the value it is declared
-//! with. The game's other top-level lines never run there. Anything a test
-//! reaches that needs Roblox is a compile error at the test, naming the path
-//! to it, so a test that compiles runs the same off Roblox as in the game.
+//! the tests and only what they reach: the functions they call, the top-level
+//! `let`s and `var`s those read, and the game's own top lines that may change
+//! what they read (`top`), which run first. The other top lines never run
+//! there. A test that reaches anything that needs Roblox runs on a server
+//! instead, where the whole game starts first: so a test sees the same game
+//! wherever it runs.
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::AtomicBool;
 
 use crate::source::{SourceFile, Span};
 use crate::typed::*;
 use crate::types::Ty;
+use crate::waits::{Waits, stmt_wait, waiting_fns};
+
+mod top;
 
 /// What the tests reach, by index: these go into the tests' module.
 #[derive(Default, Clone)]
 pub struct Reach {
     pub fns: Vec<bool>,
     pub locals: Vec<bool>,
+    /// The game's own top lines the tests run first, by where each starts.
+    pub lines: BTreeSet<u32>,
     /// The tests that reach something only Roblox has, which run on real
     /// Roblox instead, each with what it reaches first and where.
     pub roblox: Vec<(FnId, String)>,
@@ -80,6 +87,8 @@ pub fn reach(p: &Program, file: &SourceFile) -> Reach {
         locals: vec![false; p.locals.len()],
         ..Reach::default()
     };
+    let tops = top::lines(p);
+    let waits = waiting_fns(p);
     for (f, def) in p.fns.iter().enumerate() {
         if def.test.is_none() || p.stories.contains(&(f as FnId)) {
             continue;
@@ -91,9 +100,11 @@ pub fn reach(p: &Program, file: &SourceFile) -> Reach {
             seen_locals: vec![false; p.locals.len()],
             path: Vec::new(),
             found: None,
+            reads: top::Reads::default(),
         };
         w.seen_fns[f] = true;
         w.block(&def.body);
+        let (lines, needs) = w.top(&tops, &waits);
         if let Some((what, at, path)) = w.found {
             let through = match path.as_slice() {
                 [] => String::new(),
@@ -105,12 +116,22 @@ pub fn reach(p: &Program, file: &SourceFile) -> Reach {
             };
             let part = &file.parts[file.part_at(at.start)];
             let line = file.line(at.start);
-            r.roblox.push((
-                f as FnId,
-                format!("it reaches {what} at {}:{line}{through}", part.name),
-            ));
+            let at = format!("{what} at {}:{line}{through}", part.name);
+            let why = match needs {
+                None => format!("it reaches {at}"),
+                Some(l) => {
+                    let part = &file.parts[file.part_at(l)];
+                    let line = file.line(l);
+                    format!(
+                        "the game's line at {}:{line} changes what it reads, and reaches {at}",
+                        part.name
+                    )
+                }
+            };
+            r.roblox.push((f as FnId, why));
             continue;
         }
+        r.lines.extend(lines);
         r.fns[f] = true;
         for (i, seen) in w.seen_fns.iter().enumerate() {
             r.fns[i] |= seen;
@@ -155,6 +176,7 @@ pub fn testable(p: &Program, r: &mut Reach) {
             seen_locals: vec![false; p.locals.len()],
             path: Vec::new(),
             found: None,
+            reads: top::Reads::default(),
         };
         w.seen_fns[f] = true;
         w.block(&def.body);
@@ -179,9 +201,45 @@ struct Walk<'a> {
     path: Vec<String>,
     /// The first thing found that needs Roblox: what, where, and the path.
     found: Option<(String, Span, Vec<String>)>,
+    /// What it reads of the game's, for the top lines that may change it.
+    reads: top::Reads,
 }
 
 impl Walk<'_> {
+    /// The game's own top lines that may change what the test reads, by where
+    /// each starts, with what those reach in turn. Stops at one that needs
+    /// Roblox, and gives it: so does one after the game's first wait, since
+    /// only a server starts a test while the game's lines still run.
+    fn top(&mut self, lines: &[top::Line], waits: &Waits) -> (BTreeSet<u32>, Option<u32>) {
+        let mut out = BTreeSet::new();
+        let waited = lines
+            .iter()
+            .find_map(|l| Some((l.stmt.span().start, stmt_wait(self.p, waits, l.stmt)?)));
+        while self.found.is_none() {
+            let next = lines.iter().find(|l| {
+                let own = match l.stmt {
+                    TStmt::Let { local, .. } => self.seen_locals[*local as usize],
+                    _ => false,
+                };
+                !own && !out.contains(&l.stmt.span().start) && l.shows(&self.reads)
+            });
+            let Some(line) = next else { break };
+            let start = line.stmt.span().start;
+            out.insert(start);
+            match line.stmt {
+                TStmt::Let { local, span, .. } => self.local(*local, *span),
+                s => self.stmt(s),
+            }
+            if let Some((_, at)) = waited.filter(|w| w.0 <= start) {
+                self.stop("a wait".into(), at);
+            }
+            if self.found.is_some() {
+                return (out, Some(start));
+            }
+        }
+        (out, None)
+    }
+
     fn stop(&mut self, what: String, at: Span) {
         if self.found.is_none() {
             self.found = Some((what, at, self.path.clone()));
@@ -259,6 +317,7 @@ impl Walk<'_> {
             return;
         };
         self.seen_locals[l as usize] = true;
+        self.reads.local(self.p, l);
         self.path.push(self.p.locals[l as usize].name.clone());
         self.expr(value);
         self.path.pop();
@@ -378,6 +437,9 @@ impl Walk<'_> {
                     span,
                 );
             }
+            TExprKind::Entities(s) | TExprKind::EntityLen(s) | TExprKind::EntityHas(s, _) => {
+                self.reads.entities(self.p, *s);
+            }
             TExprKind::Local(l) => self.local(*l, span),
             TExprKind::Fn(g) => self.call(*g),
             _ => {}
@@ -418,6 +480,61 @@ pub struct Outcome {
     /// server nor a Luau execution task runs: only a playtest or a live
     /// server does.
     pub physics: bool,
+}
+
+/// Each test that presses what only a player's own client hears, by name,
+/// and the first such action: `Keys.reload`. It runs on the stand-in alone,
+/// where that client's program runs: a Luau execution task has no client.
+pub fn on_clients(p: &Program) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    for def in &p.fns {
+        let Some(name) = &def.test else { continue };
+        p.each_expr_in_block(&def.body, &mut |e| {
+            let TExprKind::Play(Play::Input(_, k), _) = p.expr(e).kind else {
+                return;
+            };
+            for &(sid, i, _) in &p.input_plays[k as usize] {
+                let a = &p.input(sid).actions[i as usize];
+                if a.hears == Hears::Nothing {
+                    out.entry(name.clone())
+                        .or_insert_with(|| format!("{}.{}", p.structs[sid as usize].name, a.name));
+                }
+            }
+        });
+    }
+    out
+}
+
+/// What a report says of a stop: its message, then each of the game's lines
+/// it passed through (`runtime::WHERE`), Rivet's own Luau and the
+/// framework's left out. A stop in the test's own line names no other.
+pub fn stopped(why: &str) -> String {
+    let (what, came) = why.split_once('\n').unwrap_or((why, ""));
+    let lines: Vec<String> = came
+        .lines()
+        .filter_map(|l| {
+            let Some(at) = l.strip_prefix("  at ") else {
+                return Some(l.to_string());
+            };
+            if !at.contains(".rivet:") || at.starts_with("rivet/") {
+                return None;
+            }
+            // The test's function is `test`, or `test_` after another.
+            Some(match at.rsplit_once("in test") {
+                Some((at, rest)) if rest.bytes().all(|b| b == b'_') => {
+                    format!("  at {at}in the test")
+                }
+                _ => l.to_string(),
+            })
+        })
+        .collect();
+    let own = matches!(&lines[..], [one] if one.ends_with(", in the test"));
+    let mut out = format!("stopped with an error: {what}");
+    for l in lines.iter().filter(|_| !own) {
+        out.push('\n');
+        out.push_str(l);
+    }
+    out
 }
 
 /// Every test of the program in the order written, with the outcomes of
@@ -483,6 +600,15 @@ pub fn run(module: &crate::luau::Luau, luau: &Path) -> Result<Vec<Outcome>, Stri
     run_counting(module, luau, false).map(|(outcomes, _)| outcomes)
 }
 
+/// `run`, given up after the test it is at once `stop` is set.
+pub fn run_until(
+    module: &crate::luau::Luau,
+    luau: &Path,
+    stop: &AtomicBool,
+) -> Result<Vec<Outcome>, String> {
+    run_in(module, luau, false, Some(stop)).map(|(outcomes, _)| outcomes)
+}
+
 /// Which Rivet lines the tests ran, by the line map's count of lines: a line
 /// ran when any of the Luau written for it did.
 pub struct Coverage {
@@ -497,6 +623,15 @@ pub fn run_counting(
     luau: &Path,
     coverage: bool,
 ) -> Result<(Vec<Outcome>, Option<Coverage>), String> {
+    run_in(module, luau, coverage, None)
+}
+
+fn run_in(
+    module: &crate::luau::Luau,
+    luau: &Path,
+    coverage: bool,
+    stop: Option<&AtomicBool>,
+) -> Result<(Vec<Outcome>, Option<Coverage>), String> {
     let dir = std::env::temp_dir().join(format!(
         "rivet-test-{}-{}",
         std::process::id(),
@@ -509,12 +644,21 @@ pub fn run_counting(
         std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
         std::fs::write(&path, text).map_err(|e| e.to_string())?;
     }
-    let result = std::fs::write(&file, &module.text)
+    let result = std::fs::write(&file, uninlined(&module.text))
         .map_err(|e| e.to_string())
-        .and_then(|()| run_each(module, luau, &file, coverage.then_some(dir.as_path())));
+        .and_then(|()| run_each(module, luau, &file, coverage.then_some(dir.as_path()), stop));
     let _ = std::fs::remove_dir_all(&dir);
     let (outcomes, hits) = result?;
     Ok((outcomes, hits.map(|h| covered(module, &h))))
+}
+
+/// A module as a test runs it here: at Luau's level 2, which a module with an
+/// `@native` function always has, a small function is written into the one
+/// that calls it, and a stop couldn't name each line it came through.
+pub fn uninlined(text: &str) -> String {
+    text.replacen("--!optimize 2\n", "--!optimize 1\n", 1)
+        .replace("@native local function", "local function")
+        .replace("@native function", "function")
 }
 
 /// A Luau given by a path made absolute, since its run starts in another
@@ -537,6 +681,7 @@ fn run_each(
     luau: &Path,
     file: &Path,
     counting: Option<&Path>,
+    stop: Option<&AtomicBool>,
 ) -> Result<(Vec<Outcome>, Option<HashMap<u32, u64>>), String> {
     // Run from the file's own folder, by its bare name, so Luau names it
     // the same on every system and finds the packages beside it: on Windows
@@ -571,6 +716,9 @@ fn run_each(
     let names: Vec<&str> = list.lines().collect();
     let mut outcomes = Vec::new();
     for (i, name) in names.iter().enumerate() {
+        if stop.is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed)) {
+            return Err("stopped".into());
+        }
         let out = go(&[(i + 1).to_string()], true)?;
         let (printed, result) = match out.rsplit_once("--rivet--\n") {
             Some((p, r)) => (p.to_string(), r.trim_end().to_string()),
@@ -582,7 +730,7 @@ fn run_each(
             // store's queue, doesn't change it.
             Some(("ok", _)) => (true, String::new()),
             Some(("expect", why)) => (false, why.to_string()),
-            Some(("error", why)) => (false, format!("stopped with an error: {why}")),
+            Some(("error", why)) => (false, stopped(why)),
             _ => (false, result.clone()),
         };
         let mut detail = why;
@@ -1168,7 +1316,8 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
     }
     let server = if on_roblox { SERVER_HEAD } else { "" };
     format!(
-        "{server}{head}local rivet_program = function(game, Instance, rivet_play) {body}end\n{}\n",
+        "{server}{head}local rivet_program = function(game, Instance, InstanceHandle, rivet_play) {body}end\n{}\n{}\n",
+        crate::runtime::WHERE,
         crate::runtime::PLAY
             .replace("RIVET_PICK", &(i + 1).to_string())
             .replace("RIVET_LIMIT", &ROBLOX_LIMIT.to_string())
@@ -1332,7 +1481,7 @@ fn run_task(
         // store's queue, doesn't change it.
         Some(("ok", _)) => (true, String::new()),
         Some(("expect", why)) => (false, why.to_string()),
-        Some(("error", why)) => (false, format!("stopped with an error: {why}")),
+        Some(("error", why)) => (false, stopped(why)),
         _ => (false, result.clone()),
     };
     let mut detail = why;
@@ -1537,7 +1686,7 @@ pub fn bench(
                         t.passed = false;
                         let why = match result.split_once('\n') {
                             Some(("expect", why)) => why.to_string(),
-                            Some(("error", why)) => format!("stopped with an error: {why}"),
+                            Some(("error", why)) => stopped(why),
                             _ => result.clone(),
                         };
                         t.detail = why;

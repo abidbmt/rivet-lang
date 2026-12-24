@@ -29,7 +29,7 @@ pub fn walk(man: Fighter, at: Now) {
             turn = TURN
             pace = kind.walk * GUARD_SHARE
         }
-        Cut(n, _) => {
+        Cut(n) => {
             let blow = kind.blows[n]
             let starts = blow.wind - CARRIES_FROM
             let ends = blow.wind + blow.live
@@ -85,9 +85,9 @@ fn apart(man: Fighter, at: Now, to: Vector3) -> Vector3 {
             continue
         }
 
-        let there = stands(man, other, at)?.Position ?? continue
-        let off = Vector3(spot.X - there.X, 0, spot.Z - there.Z)
+        let there = if man.player == nil { other.near.at } else { stands(man, other, at)?.Position ?? continue }
         let room = round + kind_of(other.near).round
+        let off = Vector3(spot.X - there.X, 0, spot.Z - there.Z)
         let far = off.Magnitude
 
         if far < room and far > 0.01 and as_shown(man, other, at).doing != .Fallen {

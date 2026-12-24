@@ -1,6 +1,6 @@
 use game.{ridden, rules, Ways, Hands, Kept, Near, One, Own, Sound}
 use net.{Machine, Net, Seat, Table}
-use rivet.act.{host, screen_of, Packet}
+use rivet.act.{host, screen_of}
 
 type Sitter = Seat[Near, Own, Kept, Hands, Sound]
 type World = Table[Near, Own, Kept, Hands, Sound]
@@ -864,8 +864,7 @@ fn grown(game: Game, seat: Sitter, who: int) {
 pub fn play(plan: Plan, players: [Player]) -> string? {
     let random = Random.new(plan.seed)
     let act = rules(plan.reach, plan.nearer, plan.careful)
-    let none = |_: Player, _: Packet, _: [Near], _: [Own], _: [Sound]| {}
-    let server = if plan.newest { host(act, none, |_, _, _, _| {}) } else { host(act, none) }
+    let server = if plan.newest { host(act, |_, _| {}, |_, _| {}) } else { host(act, |_, _| {}) }
     let machine = Machine(fps: 60, uneven: plan.uneven / 2, work: |dt| server.frame(dt))
     let world: World = Table(server: server, machine: machine, random: random)
     let game = Game(plan: plan, players: players, world: world, random: Random.new(plan.seed + 1))

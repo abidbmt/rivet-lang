@@ -1,5 +1,5 @@
 use rivet.act.{RATE, Packet, Since}
-use soldier.{Doing, Grip, Hold, Near, Own, Side, fallen}
+use soldier.{Doing, Grip, Hold, Near, Noise, Own, Side, fallen}
 
 -- What a soldier is as the server sends it, thirty times a second for each: the same as `Near` and `Own`, in
 -- whole numbers as fine as an eye or a bullet can tell. A soldier takes about 24 bytes.
@@ -121,7 +121,7 @@ fn agree(sent: OwnSent, mine: Own) -> bool {
 
     if sent.rounds != mine.rounds or sent.chambered != mine.chambered or sent.single != mine.single or sent.shots != mine.shots or sent.spare.len() != mine.spare.len()
         or math.abs(sent.tired / 250 - mine.tired) > 0.02 or math.abs(sent.next / 1000 - math.clamp(mine.next, 0, 0.255)) > 0.002
-        or math.abs(sent.breath / 1000 - mine.hold.breath) > 0.002 or math.abs(sent.drift / 1000 - mine.hold.drift) > 0.002
+        or math.abs(sent.breath / 1000 - mine.hold.breath) > 0.01 or math.abs(sent.drift / 1000 - mine.hold.drift) > 0.01
         or math.abs(sent.left / 200 - turned.X) > 0.02 or math.abs(sent.up / 200 - turned.Y) > 0.02 {
             return false
         }
@@ -166,7 +166,7 @@ pub fn own_heard(sent: OwnSent, mine: Own?) -> Own {
 
 -- Whether the player's machine can't know the hold of the soldier of its own that a message tells of: one
 -- shaken, or in a new life.
-pub fn surprised(packet: Packet, near: [Near]) -> bool {
+pub fn surprised(packet: Packet[Near, Own, Noise]) -> bool {
     var i = 0
 
     for row in packet.rows {
@@ -174,7 +174,8 @@ pub fn surprised(packet: Packet, near: [Near]) -> bool {
             i += 1
 
             if row.own {
-                return near[i].shaken > 0 or fallen(near[i]) or packet.tick - near[i].since.began < RATE
+                let near = packet.near[i]
+                return near.shaken > 0 or fallen(near) or packet.tick - near.since.began < RATE
             }
         }
     }

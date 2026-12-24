@@ -1,4 +1,4 @@
-use rig.{Now, Rig, Walker, drive, rig}
+use rig.{Near, Now, Rig, Walker, drive, rig}
 use wire.{Wire}
 
 -- What a kind that changes, a carrier that leaves, a frozen machine or a broken step do to the drawing.
@@ -283,11 +283,11 @@ test("many things go in messages that may be lost, each short enough for one") {
     var most = 0
     var told = 0
 
-    r.server.newest = |player, packet, near, own| {
+    r.server.newest = |player, packet| {
         most = math.max(most, packet.rows.len())
         told += packet.rows.len()
-        expect(packet.rows.len() == near.len())
-        send(player, packet, near, own)
+        expect(packet.rows.len() == packet.near.len())
+        send(player, packet)
     }
 
     for _ in 1..60 {
@@ -396,5 +396,86 @@ test("a press as somebody sets out is heard once") {
         r.screen.hands.x = 1
         r.run(1)
         expect(r.heard.len() == 1 and r.screen.backs == backs)
+    }
+}
+
+test("how a thing is between two steps, on the screen and for the server's judging") {
+    let ana = await join("Ana")
+
+    for nearer in [0, 6] {
+        let hers: [int: Near] = [:]
+        let its: [int: Near] = [:]
+
+        let r = rig(ana, |walker, at| {
+            if walker.player == nil {
+                let near = walker.near
+                near.at = CFrame(at.tick * 0.3, 0, 0)
+                near.wheel = math.sin(at.tick / 9)
+                near.speed = (at.tick * 0.05 + math.pi) % (2 * math.pi) - math.pi
+
+                if at.tick % 100 == 0 {
+                    near.since.start()
+                    near.what = .Person
+                }
+            } else {
+                let to = if at.server { its } else { hers }
+                to[at.tick] = at.near(at.thing(2) ?? return)
+            }
+        }, wire: calm(), fps: 144, nearer: nearer)
+
+        let _ = r.server.add(ana)
+        let _ = r.server.add()
+        r.run(5)
+
+        for _ in 1..144 * 4 {
+            r.frame()
+            let moment = r.screen.shown - nearer
+            let near = r.screen.near(r.shown(2)!)
+            expect(math.abs(near.wheel - math.sin(moment / 9)) < 0.01)
+            let turned = near.speed - ((moment * 0.05 + math.pi) % (2 * math.pi) - math.pi)
+            expect(math.abs(math.sin(turned / 2)) < 0.001)
+            expect(math.abs(near.since.age() * 60 - moment % 100) < 0.001)
+        }
+
+        var same = 0
+
+        for (tick, near) in its {
+            if tick > 300 {
+                let drawn = hers[tick] ?? continue
+                expect(math.abs(near.wheel - drawn.wheel) < 0.01 and math.abs(near.at.X - drawn.at.X) < 0.02)
+                expect(math.abs(near.since.age() - drawn.since.age()) < 0.001)
+                same += 1
+            }
+        }
+
+        expect(same > 150)
+    }
+}
+
+test("how her own thing and a car are between two steps") {
+    let ana = await join("Ana")
+
+    let r = rig(ana, |walker, _| {
+        if walker.near.what == .Vehicle {
+            drive(walker)
+        } else {
+            walker.near.wheel += 0.25
+        }
+    }, wire: calm(), fps: 144)
+
+    let mine = r.server.add(ana)
+    let car = r.server.add()
+    car.near.what = .Vehicle
+    car.hands.throttle = 0.3
+    r.run(5)
+    var last = r.screen.near(r.shown(mine.id)!).wheel
+
+    for _ in 1..144 {
+        r.frame()
+        let wheel = r.screen.near(r.shown(mine.id)!).wheel
+        expect(math.abs(wheel - last - 0.25 * 60 / 144) < 0.001)
+        last = wheel
+        let off = r.screen.near(r.shown(car.id)!).at.Position - r.drawn(car.id)!.Position
+        expect(off.Magnitude < 0.1)
     }
 }

@@ -1,10 +1,14 @@
 # The crypt
 
-The slice of the plan with swords (step 7): three friends, a crypt under a chapel, and a rush of forty. Everything is in grey boxes until the fight feels right. Now it holds its first two parts: one against one, and one against three kinds of enemy.
+The slice of the plan with swords (step 7): three friends, a crypt under a chapel, and a rush of forty. Everything is in grey boxes until the fight feels right. Now it holds the fight: down the steps, to the chest, through the rush, and out. What you carry out comes next.
 
 You are not a Roblox character. A fighter is a thing of [rivet.act](../../framework/act.md): one step moves it, 60 times a second, on the server and at once on your own machine. An enemy is the same thing, whose keys the server presses.
 
 **Your screen is right.** A player's blow is judged by where their screen showed the enemy, and an enemy's blow by where the player's screen showed the sword. So a shield raised in time counts, however long the way to the server. What you did to somebody shows at once, and the server dates it from the moment you saw.
+
+**Three go down.** The game plays whoever is missing, until a player comes. Whoever falls lies there until a friend raises them; when nobody stands, the crypt keeps you. Wounds close by themselves after six quiet seconds.
+
+**The rush breathes.** Forty come in three waves, from where nobody looks. The next one waits until it is quiet for everybody: [strain.rivet](strain.rivet) keeps how hard it is for each player.
 
 **The enemies are fair.** They see by the light you carry and hear your steps, so with the shield up you creep past their backs. Two strike at you at a time at most, and a brute strikes alone. Whoever you don't see waits longer, and a mark at the edge of sight shows their blow half a second or more before it lands.
 
@@ -23,13 +27,18 @@ You are not a Roblox character. A fighter is a thing of [rivet.act](../../framew
 | [senses.rivet](senses.rivet) | Whom they see and hear |
 | [turns.rivet](turns.rivet) | Who may strike now |
 | [ways.rivet](ways.rivet) | The ways round the walls, one field for all who go to the same place |
+| [visit.rivet](visit.rivet) | One visit from the steps to the way out, and who comes in the rush |
+| [strain.rivet](strain.rivet) | How hard it is for each player now |
+| [friends.rivet](friends.rivet) | The friends the game plays for whoever is missing |
 | [arena.rivet](arena.rivet) | The fighters on the server and on each screen |
-| [keys.rivet](keys.rivet), [view.rivet](view.rivet), [hud.rivet](hud.rivet), [signs.rivet](signs.rivet) | The controls, the camera, two bars, the marks at the edge of sight |
+| [wire.rivet](wire.rivet) | A fighter as the server sends it, in few bytes |
+| [keys.rivet](keys.rivet), [view.rivet](view.rivet), [hud.rivet](hud.rivet), [signs.rivet](signs.rivet) | The controls, the camera, what you are told, the marks at the edge of sight |
 | [bodies.rivet](bodies.rivet), [sounds.rivet](sounds.rivet) | The fighters as boxes, sparks, sounds |
 | [person.rivet](person.rivet) | Somebody at the keys who sees the screen a fifth to a quarter of a second late, for tests and films |
+| [guide.rivet](guide.rivet) | Shows that script the way through a whole visit |
 | [played.rivet](played.rivet) | The tests |
 
-W, A, S and D walk, Shift runs, the mouse turns you. The left button cuts, up to three times in a row; R is the heavy blow, which beats a shield aside. The right button raises the shield: raised just before the sword arrives, it parries, and the enemy stands open.
+W, A, S and D walk, Shift runs, the mouse turns you. The left button cuts, up to three times in a row; R is the heavy blow, which beats a shield aside. The right button raises the shield: raised just before the sword arrives, it parries, and the enemy stands open. E opens the chest, and raises a friend while you hold it.
 
 ## Whose work is in it
 

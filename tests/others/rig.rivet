@@ -141,7 +141,8 @@ pub fn rig(
     let heard: [Sound] = []
     let act = rules(step)
     act.reach = reach
-    let server = host(act, |_: Player, _: Packet, _: [Near], _: [Nothing], _: [Sound]| {}, |_, _, _, _| {})
+    act.nearer = nearer
+    let server = host(act, |_: Player, _: Packet[Near, Nothing, Sound]| {}, |_, _| {})
     let theirs = rules(step)
     theirs.nearer = nearer
     let screen = screen_of(theirs, player, |sound| heard.push(sound))
