@@ -251,7 +251,7 @@ SurfaceGui(Parent: lift) {
 ```
 
 ```text
-main.rivet:4:5: error: this block reads `Part.Position`, which Roblox changes without telling, so it would be made again every frame
+main.rivet:4:5: error[screen]: this block reads `Part.Position`, which Roblox changes without telling, so it would be made again every frame
   4 |     if lift.Position.Y > 50 {
     |     ^^^^^^^^^^^^^^^^^^^^^^^^^
    help: read it in a property, which is set again every frame: `Visible: part.Position.Y < 0`
