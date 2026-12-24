@@ -2,9 +2,10 @@ use arena.{screen}
 use evening.{Mine, choose, draw_mark, heard_it, order, rub, tell_officer}
 use evening_clock.{began, o_clock}
 use field.{LONG, WIDE}
-use keys.{Keys, reading}
+use keys.{Keys, chart, reading}
 use numbers.{METRE}
-use people.{Mark, Order, Report, Role, Sign, Verb, Word, squad_name}
+use people.{Mark, Order, Paper, Report, Role, Sign, Verb, Word, squad_name}
+use rivet.window.{finger, room, window}
 use valley.{Place, flats, my_field, words_for}
 
 -- The map in a player's hands. It holds what their character knows: the officer draws orders on it, a leader finds his
@@ -67,15 +68,22 @@ client fn stroke(from: Vector3, to: Vector3, color: Color3, thick: int) -> Frame
     )
 }
 
+-- A phone's map is small, and so are its words.
+client fn lettering(size: int) -> int {
+    if room().X < 600 { size - 6 } else if room().Y < 500 { size - 4 } else { size }
+}
+
 client fn words(text: string, point: Vector3, color: Color3, size: int, above: number = 0) -> TextLabel {
     TextLabel(
         Text: text,
         AnchorPoint: Vector2(0.5, 0.5),
         Position: at(point) - UDim2(0, 0, 0, above),
-        Size: UDim2(0, 220, 0, size + 4),
+        AutomaticSize: .XY,
         BackgroundTransparency: 1,
         TextColor3: color,
-        TextSize: size,
+        TextStrokeColor3: PAPER,
+        TextStrokeTransparency: 0,
+        TextSize: lettering(size),
         Font: .BuilderSansBold,
         ZIndex: 4,
     )
@@ -116,7 +124,7 @@ client fn asks(order: Order) -> string {
 
 client fn mark_of(mark: Mark) -> TextLabel {
     match mark.sign {
-        Enemy => words("✕ enemy", mark.at, RED, 16)
+        Enemy => words("× enemy", mark.at, RED, 16)
         Meet => words("○ meet", mark.at, BLUE, 16)
         Danger => words("! danger", mark.at, RED, 16)
     }
@@ -131,23 +139,26 @@ client fn told(report: Report) -> TextLabel {
     )
 }
 
-client fn button(text: string, picked: bool, wide: int = 96) -> TextButton {
+client fn button(text: string, picked: bool, long: bool = false) -> TextButton {
     TextButton(
         Text: text,
-        Size: UDim2(0, wide, 1, 0),
-        BackgroundColor3: if picked { INK } else { PAPER },
+        Size: UDim2(if long { 1 } else { 0 }, 0, 0, finger()),
+        AutomaticSize: if long { .Y } else { .X },
+        TextWrapped: long,
+        BackgroundColor3: if picked { RED } else { PAPER },
         TextColor3: if picked { PAPER } else { INK },
-        TextSize: 17,
+        TextSize: 18,
         Font: .BuilderSansBold,
-        AutoButtonColor: true,
     ) {
         UICorner(CornerRadius: UDim(0, 4))
+        UIPadding(PaddingLeft: UDim(0, 12), PaddingRight: UDim(0, 12))
     }
 }
 
-client fn row(y: int) -> Frame {
-    Frame(Size: UDim2(1, 0, 0, 32), Position: UDim2(0, 0, 1, y), BackgroundTransparency: 1) {
-        UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6), SortOrder: .LayoutOrder, HorizontalAlignment: .Center)
+-- Buttons beside each other, on as many lines as they need.
+client fn group() -> Frame {
+    Frame(Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
+        UIListLayout(FillDirection: .Horizontal, Wraps: true, Padding: UDim(0, 6))
     }
 }
 
@@ -231,129 +242,63 @@ client fn send_it() {
     }
 }
 
-client {
-    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+-- A gamepad has no pointer, so it goes from place to place: each press is one more point of the way.
+client fn step_to(point: Vector3) {
+    if tool == .Draw {
+        way.push(point)
+    } else {
+        press(point)
+    }
+}
 
-    ScreenGui(Name: "Map", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 5, Enabled: reading, Parent: gui) {
-        let board = Frame(
-            AnchorPoint: Vector2(0.5, 0.5),
-            Position: UDim2.fromScale(0.5, 0.46),
-            Size: UDim2.fromScale(0.94, 0.8),
-            BackgroundColor3: PAPER,
-            ClipsDescendants: false,
-        ) {
-            UIAspectRatioConstraint(AspectRatio: LONG / WIDE)
-            UIStroke(Color: INK, Thickness: 2)
-            ground()
+client fn spot(place: Place) -> TextButton {
+    let spot = TextButton(
+        Text: "",
+        AnchorPoint: Vector2(0.5, 0.5),
+        Position: at(place.at()),
+        Size: UDim2(0, 44, 0, 44),
+        BackgroundColor3: RED,
+        BackgroundTransparency: 0.8,
+        ZIndex: 5,
+    ) {
+        UICorner(CornerRadius: UDim(0.5, 0))
+    }
 
-            for order in Mine.mine.paper.orders {
-                drawn_way(order.way, asks(order), if order.verb == .Go { BLUE } else { RED })
-            }
+    on spot.Activated {
+        step_to(place.at())
+    }
 
-            for mark in Mine.mine.paper.marks {
-                mark_of(mark)
-            }
+    spot
+}
 
-            for report in Mine.mine.paper.reports {
-                told(report)
-            }
+client fn board(place: UDim2, size: UDim2) -> Frame {
+    let board = Frame(
+        AnchorPoint: Vector2(0.5, 0),
+        Position: place,
+        Size: size,
+        BackgroundColor3: PAPER,
+        BorderSizePixel: 0,
+    ) {
+        UIAspectRatioConstraint(AspectRatio: LONG / WIDE)
+        ground()
 
-            drawn_way(way, "{squad_name(squad)}: {if verb == .Go { "there" } else { "hold" }}", INK)
+        for order in Mine.mine.paper.orders {
+            drawn_way(order.way, asks(order), if order.verb == .Go { BLUE } else { RED })
+        }
 
-            TextLabel(
-                Name: "Whose",
-                Text: "{Mine.mine.paper.name}, {Mine.mine.paper.role.word()}, {squad_name(Mine.mine.paper.squad)}. It is {o_clock(Moment.now() - began)}. By what you see, you stand at {here}.",
-                Position: UDim2(0, 0, 0, -30),
-                Size: UDim2(1, 0, 0, 26),
-                BackgroundTransparency: 1,
-                TextColor3: PAPER,
-                TextStrokeTransparency: 0.4,
-                TextXAlignment: .Left,
-                TextSize: 19,
-                Font: .BuilderSansBold,
-            )
+        for mark in Mine.mine.paper.marks {
+            mark_of(mark)
+        }
 
-            row(8) {
-                for (sign, text) in [(Sign.Enemy, "Mark enemy"), (Sign.Meet, "Mark meeting"), (Sign.Danger, "Mark danger")] {
-                    let pick = button(text, putting(sign), wide: 120)
+        for report in Mine.mine.paper.reports {
+            told(report)
+        }
 
-                    on pick.Activated {
-                        tool = .Put(sign)
-                    }
-                }
+        drawn_way(way, "{squad_name(squad)}: {if verb == .Go { "there" } else { "hold" }}", INK)
 
-                let clean = button("Rub out", tool is .Rub)
-
-                on clean.Activated {
-                    tool = .Rub
-                }
-
-                for role in [Role.Officer, .Leader, .Medic, .Rifleman] {
-                    let pick = button("Be {role.word()}", Mine.mine.paper.role == role, wide: 140)
-
-                    on pick.Activated {
-                        choose(role)
-                    }
-                }
-            }
-
-            if Mine.mine.paper.role == .Officer {
-                row(46) {
-                    for number in 1..4 {
-                        let pick = button(squad_name(number), squad == number, wide: 76)
-
-                        on pick.Activated {
-                            squad = number
-                            tool = .Draw
-                        }
-                    }
-
-                    let go = button("Go there", verb == .Go)
-
-                    on go.Activated {
-                        verb = .Go
-                        tool = .Draw
-                    }
-
-                    let hold = button("Hold this", verb == .Hold)
-
-                    on hold.Activated {
-                        verb = .Hold
-                        tool = .Draw
-                    }
-
-                    for time in [5, 10, 15, 30] {
-                        let pick = button("{time} min", minutes == time, wide: 70)
-
-                        on pick.Activated {
-                            minutes = time
-                        }
-                    }
-
-                    let out = button("Send", way.len() > 0)
-
-                    on out.Activated {
-                        send_it()
-                    }
-                }
-            }
-
-            if Mine.mine.paper.role == .Leader {
-                row(46) {
-                    let yes = button("Understood", Mine.mine.paper.orders.any(|order| not order.heard), wide: 110)
-
-                    on yes.Activated {
-                        heard_it()
-                    }
-
-                    for word in Word.cases {
-                        let pick = button("Radio: {word.text()}", saying(word), wide: 210)
-
-                        on pick.Activated {
-                            tool = .Say(word)
-                        }
-                    }
-                }
+        if UserInputService.PreferredInput == .Gamepad {
+            for place in Place.cases {
+                spot(place)
             }
         }
     }
@@ -376,8 +321,192 @@ client {
         }
     }
 
+    board
+}
+
+-- To whom, what, by when.
+client fn orders() -> Frame {
+    Frame(Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
+        UIListLayout(Padding: UDim(0, 6))
+
+        group() {
+            for number in 1..4 {
+                let pick = button(squad_name(number), squad == number)
+
+                on pick.Activated {
+                    squad = number
+                    tool = .Draw
+                }
+            }
+        }
+
+        group() {
+            for (does, text) in [(Verb.Go, "Go there"), (Verb.Hold, "Hold this")] {
+                let pick = button(text, verb == does)
+
+                on pick.Activated {
+                    verb = does
+                    tool = .Draw
+                }
+            }
+
+            for time in [5, 10, 15, 30] {
+                let pick = button("{time} min", minutes == time)
+
+                on pick.Activated {
+                    minutes = time
+                }
+            }
+
+            let out = button("Send", way.len() > 0)
+
+            on out.Activated {
+                send_it()
+            }
+        }
+    }
+}
+
+client fn radio() -> Frame {
+    group() {
+        let yes = button("Understood", Mine.mine.paper.orders.find(|order| not order.heard) != nil)
+
+        on yes.Activated {
+            heard_it()
+        }
+
+        for word in Word.cases {
+            let pick = button("Radio: {word.text()}", saying(word), long: small())
+
+            on pick.Activated {
+                tool = .Say(word)
+            }
+        }
+    }
+}
+
+client fn small() -> bool {
+    room().X < 600 or room().Y < 500
+}
+
+-- Whose map it is, the time, and where they stand.
+client fn whose(size: int) -> TextLabel {
+    let paper = Mine.mine.paper
+
+    TextLabel(
+        Text: "{paper.name}, {paper.role.word()}, {squad_name(paper.squad)}. It is {o_clock(Moment.now() - began)}. By what you see, you stand at {here}.",
+        Size: UDim2(1, 0, 0, 0),
+        AutomaticSize: .Y,
+        BackgroundTransparency: 1,
+        TextColor3: PAPER,
+        TextWrapped: true,
+        TextXAlignment: .Left,
+        TextSize: size,
+        Font: .BuilderSansBold,
+    )
+}
+
+client fn tools(place: UDim2, size: UDim2) -> ScrollingFrame {
+    ScrollingFrame(
+        Position: place,
+        Size: size,
+        BackgroundTransparency: 1,
+        BorderSizePixel: 0,
+        CanvasSize: UDim2(0, 0, 0, 0),
+        AutomaticCanvasSize: .Y,
+        ScrollingDirection: .Y,
+        ScrollBarThickness: 6,
+        ScrollBarImageColor3: PAPER,
+        Selectable: false,
+    ) {
+        UIListLayout(Padding: UDim(0, 10))
+        UIPadding(PaddingRight: UDim(0, 12))
+
+        -- A phone has no room for it over the map.
+        if small() {
+            whose(16)
+        }
+
+        if Mine.mine.paper.role == .Officer {
+            orders()
+        }
+
+        if Mine.mine.paper.role == .Leader {
+            radio()
+        }
+
+        group() {
+            for (sign, text) in [(Sign.Enemy, "Mark enemy"), (Sign.Meet, "Mark meeting"), (Sign.Danger, "Mark danger")] {
+                let pick = button(text, putting(sign))
+
+                on pick.Activated {
+                    tool = .Put(sign)
+                }
+            }
+
+            let clean = button("Rub out", tool == .Rub)
+
+            on clean.Activated {
+                tool = .Rub
+            }
+        }
+
+        group() {
+            for role in [Role.Officer, .Leader, .Medic, .Rifleman] {
+                let pick = button("Be {role.word()}", Mine.mine.paper.role == role)
+
+                on pick.Activated {
+                    choose(role)
+                }
+            }
+        }
+    }
+}
+
+client fn map() -> ScreenGui {
+    window("Map", chart) {
+        Frame(
+            Position: UDim2(0, 12, 0, 6),
+            Size: UDim2(1, -24, 1, -18),
+            BackgroundColor3: INK,
+            BackgroundTransparency: 0.1,
+            BorderSizePixel: 0,
+        ) {
+            UIPadding(PaddingLeft: UDim(0, 12), PaddingRight: UDim(0, 12), PaddingTop: UDim(0, 6), PaddingBottom: UDim(0, 12))
+
+            let close = button("Fold it", false)
+            close.AnchorPoint = Vector2(1, 0)
+            close.Position = UDim2(1, 0, 0, 0)
+
+            on close.Activated {
+                chart.hide()
+            }
+
+            if room().X < 600 {
+                board(UDim2(0.5, 0, 0, 50), UDim2(1, 0, 0.3, 0))
+                tools(UDim2(0, 0, 0.3, 0), UDim2(1, 0, 0.7, 0))
+            } else if room().Y < 500 {
+                board(UDim2(0.32, -4, 0, 6), UDim2(0.64, -8, 1, -6))
+                tools(UDim2(0.64, 4, 0, 50), UDim2(0.36, -4, 1, -50))
+            } else {
+                Frame(Size: UDim2(1, -140, 0, 66), BackgroundTransparency: 1) {
+                    whose(20)
+                }
+
+                board(UDim2(0.5, 0, 0, 72), UDim2(1, 0, 1, -270))
+                tools(UDim2(0, 0, 1, -190), UDim2(1, 0, 0, 190))
+            }
+        }
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    map().Parent = gui
+
     on Keys.map.Pressed {
-        reading = not reading
+        chart.toggle()
         tool = if Mine.mine.paper.role == .Officer { .Draw } else { .Look }
         way = []
     }
@@ -385,12 +514,45 @@ client {
 
 -- In each frame: whose the mouse is, and where the player stands by what they see.
 pub client fn draw_map() {
-    UserInputService.MouseBehavior = if reading { .Default } else { .LockCenter }
-    UserInputService.MouseIconEnabled = reading
+    UserInputService.MouseBehavior = if reading() { .Default } else { .LockCenter }
+    UserInputService.MouseIconEnabled = reading()
 
-    if reading {
+    if reading() {
         if let me = screen.own() {
             here = words_for(me.near.body.at)
         }
     }
+}
+
+fn paper(role: Role) -> Paper {
+    let way = [Vector3(-60, 0, 100) * METRE, Vector3(150, 0, 190) * METRE]
+
+    Paper(
+        name: "Rasmus Zeller",
+        squad: 2,
+        role: role,
+        orders: [Order(id: 1, squad: 2, verb: .Go, way: way, by: 1200)],
+        marks: [Mark(at: Vector3(-500, 0, 200) * METRE, sign: .Enemy)],
+    )
+}
+
+story("the map of an officer") {
+    Mine.mine.paper = paper(.Officer)
+    here = "the mill by the stream"
+    chart.show()
+    map()
+}
+
+story("the map of a leader") {
+    Mine.mine.paper = paper(.Leader)
+    here = "the mill by the stream"
+    chart.show()
+    map()
+}
+
+story("the map of a rifleman") {
+    Mine.mine.paper = paper(.Rifleman)
+    here = "the mill by the stream"
+    chart.show()
+    map()
 }

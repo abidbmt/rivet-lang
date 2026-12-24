@@ -31,6 +31,34 @@ fn paper_of(player: Player) -> string {
     Heard.of(player)?.text ?? "gone"
 }
 
+-- The screens a player sees.
+var on_screen: [string] = []
+
+server remote fn tell_screens(player: Player, names: [string]) {
+    on_screen = names
+}
+
+client remote fn ask_screens() {
+    let gui = Players.LocalPlayer?.FindFirstChildOfClass("PlayerGui") ?? return
+    let shown: [string] = []
+
+    for part in gui.GetChildren() {
+        let screen = part as? ScreenGui ?? continue
+
+        if screen.Enabled {
+            shown.push(screen.Name)
+        }
+    }
+
+    tell_screens(shown)
+}
+
+fn sees(player: Player, name: string) -> bool {
+    ask_screens(player)
+    await task.wait(0.3)
+    on_screen.contains(name)
+}
+
 fn metres(x: number, z: number) -> Vector3 {
     Vector3(x, 0, z) * METRE
 }
@@ -143,4 +171,14 @@ test("a radio is heard by whoever has one, and by nobody else") {
     hurt(evening, boris, "a shot", false)
     await task.wait(1)
     expect(Mine.of(ana)!.on_air.len() == 0)
+}
+
+test("M opens the map and folds it again") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    expect(not await sees(ana, "Map"))
+    press(ana, .M)
+    expect(await sees(ana, "Map"))
+    press(ana, .M)
+    expect(not await sees(ana, "Map"))
 }
