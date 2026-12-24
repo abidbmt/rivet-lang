@@ -81,5 +81,5 @@ test("a click on the very edge of the map is an order like any other") {
         await task.wait(3)
     }
 
-    expect(men.filter(|id| everyone[id]!.going).len() > 300)
+    expect(men.count(|id| everyone[id]!.going) > 300)
 }
