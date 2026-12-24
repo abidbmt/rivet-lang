@@ -1,0 +1,218 @@
+use numbers.{METRE}
+use soldier.{Side}
+
+-- Everybody of an evening, as the evening's rules know them. The same rules run in the game, where each has a body in the
+-- arena, and in an evening played in fast time, where nobody has one.
+
+-- The people of a country that is not on any map.
+let FIRST = [
+    "Aren", "Bela", "Corin", "Dova", "Edda", "Falk", "Gerrit", "Hanno", "Ilse", "Joren", "Kaja", "Lene", "Mattis", "Nadia", "Oskar",
+    "Petra", "Rasmus", "Sanna", "Tomas", "Ulla", "Viktor", "Wanda", "Yrsa", "Zeno",
+]
+
+let LAST = [
+    "Aldan", "Brenner", "Cassel", "Dorn", "Eskil", "Faber", "Grell", "Holt", "Ivers", "Janke", "Korba", "Lund", "Marek", "Novak", "Orlen",
+    "Pask", "Rehn", "Sorge", "Tarn", "Ulven", "Varga", "Weiss", "Ystad", "Zeller",
+]
+
+-- From one man to the next on the way, in studs.
+pub let SPACING = 4 * METRE
+
+pub enum Role {
+    Officer
+    Leader
+    Medic
+    Rifleman
+
+    fn word(self) -> string {
+        match self {
+            Officer => "officer"
+            Leader => "squad leader"
+            Medic => "medic"
+            Rifleman => "rifleman"
+        }
+    }
+}
+
+-- What the officer asks of a squad.
+pub enum Verb {
+    Go
+    Hold
+}
+
+-- An order, as the paper of whoever knows it has it. `by` is on the evening's clock, in seconds.
+pub struct Order {
+    id: int
+    squad: int
+    verb: Verb
+    way: [Vector3]
+    by: int
+    heard: bool = false
+
+    fn goal(self) -> Vector3 {
+        self.way[self.way.len()]
+    }
+}
+
+-- What somebody draws on their own map.
+pub enum Sign {
+    Enemy
+    Meet
+    Danger
+}
+
+pub struct Mark {
+    at: Vector3
+    sign: Sign
+}
+
+-- The few things a leader tells the officer by radio.
+pub enum Word {
+    Here
+    Enemy
+    Taken
+    Medic
+
+    fn text(self) -> string {
+        match self {
+            Here => "we are here"
+            Enemy => "enemy here"
+            Taken => "this is ours"
+            Medic => "we need a medic here"
+        }
+    }
+}
+
+pub struct Report {
+    squad: int
+    word: Word
+    at: Vector3
+    clock: int
+}
+
+-- Everything a character knows. It is all their player's machine is ever told, and it ends with them.
+pub struct Paper {
+    name: string = ""
+    squad: int = 0
+    role: Role = .Rifleman
+    orders: [Order] = []
+    marks: [Mark] = []
+    reports: [Report] = []
+}
+
+-- What a program's body is to do.
+pub enum Task {
+    Rest
+
+    -- By the ways to a point.
+    Go(to: Vector3, run: bool)
+
+    -- There, behind what is there, looking a way.
+    Post(at: Vector3, look: Vector3)
+}
+
+pub struct Trooper {
+    id: int
+    side: Side = .South
+    name: string
+    squad: int = 0
+    role: Role = .Rifleman
+    player: Player? = nil
+    paper: Paper
+    at: Vector3
+    task: Task = .Rest
+
+    fn leads(self) -> bool {
+        self.role == .Leader
+    }
+}
+
+let SQUADS = ["Fox", "Heron", "Badger", "Owl"]
+
+pub fn squad_name(number: int) -> string {
+    if number >= 1 and number <= SQUADS.len() { SQUADS[number] } else { "Command" }
+}
+
+pub struct Squad {
+    number: int
+
+    -- Where its leader went, a point every two metres, the newest last.
+    trail: [Vector3] = []
+
+    -- The order its program leader follows, and which point of its way is next.
+    order: int = 0
+    leg: int = 1
+    there: bool = false
+
+    -- Since when its leader stands, on the evening's clock.
+    stands: number = 0
+}
+
+pub struct Evening {
+    clock: number = 0
+    men: [Trooper] = []
+    squads: [Squad] = []
+    luck: Random
+    ids: int = 0
+
+    -- Somebody's paper changed.
+    wrote: fn(Trooper) = |_| {}
+
+    fn new_id(self) -> int {
+        self.ids += 1
+        self.ids
+    }
+
+    fn man(self, id: int) -> Trooper? {
+        self.men.find(|man| man.id == id)
+    }
+
+    fn of_squad(self, number: int) -> [Trooper] {
+        self.men.filter(|man| man.squad == number and man.side == .South)
+    }
+
+    fn leader(self, number: int) -> Trooper? {
+        self.men.find(|man| man.squad == number and man.role == .Leader)
+    }
+
+    fn officer(self) -> Trooper? {
+        self.men.find(|man| man.role == .Officer)
+    }
+
+    -- Somebody new, who knows their name, their squad and what they are, and nothing else.
+    fn enlist(self, id: int, role: Role, squad: int, at: Vector3, player: Player? = nil) -> Trooper {
+        let name = self.new_name()
+
+        let man = Trooper(
+            id: id,
+            name: name,
+            squad: squad,
+            role: role,
+            player: player,
+            paper: Paper(name: name, squad: squad, role: role),
+            at: at,
+        )
+
+        self.men.push(man)
+        self.wrote(man)
+        man
+    }
+
+    fn new_name(self) -> string {
+        for _ in 1..40 {
+            let name = "{FIRST[self.luck.NextInteger(1, FIRST.len())]} {LAST[self.luck.NextInteger(1, LAST.len())]}"
+
+            if self.men.find(|man| man.name == name) == nil {
+                return name
+            }
+        }
+
+        "Nobody"
+    }
+
+    fn promote(self, man: Trooper, role: Role) {
+        man.role = role
+        man.paper.role = role
+        self.wrote(man)
+    }
+}
