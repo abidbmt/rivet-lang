@@ -41,10 +41,7 @@ enum Goal {
     }
 
     fn busy(self) -> bool {
-        match self {
-            Idle => false
-            _ => true
-        }
+        self is not .Idle
     }
 }
 

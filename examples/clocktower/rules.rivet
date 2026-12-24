@@ -81,8 +81,8 @@ pub fn sweep(left: number) -> number {
 }
 
 test("the stair starts on stone, then beats and pistons take turns") {
-    expect(step_kind(1) == .Stone)
-    expect(step_kind(9) == .Stone)
+    expect(step_kind(1) is .Stone)
+    expect(step_kind(9) is .Stone)
 
     match step_kind(7) {
         Beat(odd) => expect(not odd)

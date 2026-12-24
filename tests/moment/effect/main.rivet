@@ -30,8 +30,8 @@ client let moments: Moments[Blow] = Moments()
 client fn seen() -> Seen {
     Seen(
         heard: heard,
-        lights: (workspace.FindFirstChild("Effects") ?? workspace.CurrentCamera!).GetDescendants().filter(|it| if let light = it as? PointLight { light.Enabled } else { false }).len(),
-        marks: workspace.GetChildren().filter(|it| it.FindFirstChildOfClass("Decal") != nil).len(),
+        lights: (workspace.FindFirstChild("Effects") ?? workspace.CurrentCamera!).GetDescendants().count(|it| if let light = it as? PointLight { light.Enabled } else { false }),
+        marks: workspace.GetChildren().count(|it| it.FindFirstChildOfClass("Decal") != nil),
         thrown: math.abs(shaken().LookVector.Y),
         flinch: flinch(7),
     )
@@ -176,7 +176,7 @@ client remote fn mark_the_wall() {
 
     -- Nothing that matters less takes the place of a wound.
     show(miss, ahead(8))
-    let wounds = workspace.GetChildren().filter(|it| if let part = it as? Part { part.Size.X == 2 } else { false }).len()
+    let wounds = workspace.GetChildren().count(|it| if let part = it as? Part { part.Size.X == 2 } else { false })
     budget.scars = most
     tell_room([misses, seen().marks, wounds])
 }

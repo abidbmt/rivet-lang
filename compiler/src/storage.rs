@@ -370,6 +370,7 @@ pub fn matched_in_parts(p: &Program, arms: &[Arm]) -> bool {
 pub fn read_in_parts_kind(p: &Program, storage: &Storage, e: TExprId, parent: TExprId) -> bool {
     match &p.expr(parent).kind {
         TExprKind::Match { scrutinee, arms } => *scrutinee == e && matched_in_parts(p, arms),
+        TExprKind::IsCase(x, ..) => *x == e,
         TExprKind::Binary(BinOp::Eq | BinOp::Ne, a, b) => {
             let other = if *a == e { *b } else { *a };
             matches!(&p.expr(other).kind, TExprKind::NewCase(_, _, vs) if vs.is_empty())

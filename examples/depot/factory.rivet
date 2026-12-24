@@ -299,11 +299,11 @@ pub struct Factory {
         let why = if works.done != 0 {
             Why.Works
         } else if works.made > 0 {
-            if works.out.find(|belt| not belt.is_full()) == nil { Why.Full } else { Why.Works }
+            if not works.out.any(|belt| not belt.is_full()) { Why.Full } else { Why.Works }
         } else if let item = works.recipe.takes {
             if works.held == 0 {
                 Why.Waits(item)
-            } else if works.why == .NoFoe {
+            } else if works.why is .NoFoe {
                 Why.NoFoe
             } else {
                 Why.Works
@@ -314,7 +314,7 @@ pub struct Factory {
 
         let speaks = works.moved + CALM
 
-        if why != .Works and why != .NoFoe and speaks > self.step {
+        if why is not .Works and why is not .NoFoe and speaks > self.step {
             self.wake(works, speaks)
             self.say(works, .Works)
         } else {
@@ -369,8 +369,8 @@ test("a gun that doesn't fire fills everything behind it, and each says why it s
 
     expect(works[6].held == 5)
     expect(works[5].held == 40)
-    expect(works[4].why == .Full)
-    expect(works[1].why == .Full)
+    expect(works[4].why is .Full)
+    expect(works[1].why is .Full)
     expect(factory.rota.len() == 0)
     expect(factory.use_shell(works[6]))
 

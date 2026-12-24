@@ -240,6 +240,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* may be nil*",
             "* may give nil*",
             "* is for a value that may be nil*",
+            "* is there already: it was tested*",
             "* holds an Instance, which may be gone*",
             "a field read through `?.` can't be set*",
             "`match` it, or give a value with `??`",
@@ -588,8 +589,16 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "the value is *, not *",
             "a pattern names a case alone*",
             "this `match` misses *",
+            "`*` asks which case a `*` is: *",
+            "`is` asks only which case it is*",
+            "the cases of `*` hold nothing, so `*` compares them",
+            "`*` holds nothing to take out*",
+            "this takes nothing out of `*`*",
+            "a Result is `Ok` or `Err`, each with what it holds",
+            "this is always *, so no other value is it",
             "two * values are compared with `match`",
             "two tuples are compared value by value",
+            "this is *, so `==` can't compare it here",
         ],
     ),
     (
@@ -862,6 +871,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "wrong-type",
         &[
+            "`least` looks for the item with the least number, and this gives *",
             "`*` of * is *, and this is *",
             "`*` is given *, not *",
             "a value struct holds *",

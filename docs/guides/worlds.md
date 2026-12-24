@@ -71,9 +71,8 @@ fn hit(wall_at: Vector3) {
 }
 
 fn wrecked(at: Vector3) {
-    match wrecks.put(Wreck(at: at, kind: "tank")) {
-        Ok(_) => {}
-        Err(why) => print(why.text())
+    if let Err(why) = wrecks.put(Wreck(at: at, kind: "tank")) {
+        print(why.text())
     }
 }
 ```

@@ -2,9 +2,7 @@
 local Fitting_Lantern = table.freeze({"Lantern"})
 
 local function fits(fitting: {any})
-	local _1 = fitting[1]
-
-	if _1 == "Sail" and fitting[2] > 3 then
+	if fitting[1] == "Sail" and fitting[2] > 3 then
 		return false
 	else
 		return true

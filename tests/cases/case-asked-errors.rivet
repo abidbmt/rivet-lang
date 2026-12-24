@@ -1,0 +1,31 @@
+enum Doing {
+    Walking
+    Down(ends: number)
+    Hitting(what: string, next: int)
+    Both(first: Side, then: Doing?)
+}
+
+enum Side { North, South }
+
+struct Man {
+    doing: Doing
+    side: Side
+    mate: Man? = nil
+}
+
+let man = Man(doing: .Walking, side: .South)
+let n = 5
+print(man.doing == .Walking)
+print(man.doing != .Down)
+print(man.doing == Doing.Walking)
+print(man.side is .South)
+print(man.side is not .South)
+print(n is .South)
+print(man.doing is .Fallen)
+print(man.doing == .Hitting("a", 1.5))
+print(man.doing == man.doing)
+print(man.doing == .Both(.North, man.doing))
+print(man.mate?.doing is .Down)
+print(man.mate?.doing is not .Down)
+print(man.mate?.doing == .Hitting("a", 1))
+print(man.mate?.side == .North)

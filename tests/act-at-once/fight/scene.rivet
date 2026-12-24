@@ -235,7 +235,7 @@ fn rig_up() {
     arena.time = -1e9
 
     for player in Players.playing() {
-        if rigs.find(|rig| rig.player == player) != nil {
+        if rigs.any(|rig| rig.player == player) {
             continue
         }
 
@@ -431,7 +431,7 @@ pub fn first_shown(scene: Scene, seen: Seen, name: string, clip: string) -> (int
 }
 
 pub fn count_of(seen: Seen, what: string) -> int {
-    seen.noises.filter(|noise| noise.what == what).len()
+    seen.noises.count(|noise| noise.what == what)
 }
 
 pub fn near(a: number, b: number, off: number = 0.000001) -> bool {

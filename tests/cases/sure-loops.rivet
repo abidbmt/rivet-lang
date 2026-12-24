@@ -1,0 +1,72 @@
+struct Sample {
+    presses: [int]
+    pressed: [int]
+}
+
+fn sample(presses: [int], last: Sample?, tick: int) -> Sample {
+    let pressed: [int] = []
+
+    for (i, count) in presses.enumerate() {
+        pressed.push(if last == nil or last.presses[i] != count { tick } else { last.pressed[i] })
+    }
+
+    Sample(presses: presses, pressed: pressed)
+}
+
+let one = sample([1, 2], nil, 5)
+let two = sample([1, 3], one, 6)
+print(one.pressed)
+print(two.pressed)
+
+struct Man {
+    name: string
+    at: number
+    foe: Man? = nil
+}
+
+fn tested_first(man: Man?, times: int) -> number {
+    if man == nil {
+        return -1
+    }
+
+    var sum = 0.0
+
+    for _ in 1..times {
+        sum += man.at * man.at
+    }
+
+    sum
+}
+
+fn tested_inside(man: Man?, times: int) -> number {
+    var sum = 0.0
+
+    for i in 1..times {
+        if man != nil and i % 2 == 0 {
+            sum += man.at + man.at
+        }
+    }
+
+    sum
+}
+
+fn tested_by_the_loop(man: Man?, most: number) -> int {
+    var n = 0
+
+    while man != nil and n < man.at {
+        n += 1 + math.floor(man.at / most)
+    }
+
+    n
+}
+
+fn tested_in_a_list(men: [Man], man: Man?) -> int {
+    men.count(|other| man != nil and other.at < man.at)
+}
+
+let ana = Man(name: "Ana", at: 6)
+let men = [ana, Man(name: "Bo", at: 2), Man(name: "Cy", at: 9)]
+print([tested_first(nil, 3), tested_first(ana, 3)])
+print([tested_inside(nil, 4), tested_inside(ana, 4)])
+print([tested_by_the_loop(nil, 5), tested_by_the_loop(ana, 5)])
+print([tested_in_a_list(men, nil), tested_in_a_list(men, ana)])

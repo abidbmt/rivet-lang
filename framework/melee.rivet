@@ -80,7 +80,7 @@ pub struct Fighting {
     }
 
     fn up(self) -> bool {
-        self.doing != .Fallen
+        self.doing is not .Fallen
     }
 
     -- The move they are in, or `nil`.
@@ -93,10 +93,7 @@ pub struct Fighting {
 
     -- With the shield up.
     fn guards(self) -> bool {
-        match self.doing {
-            Guard(_) => true
-            _ => false
-        }
+        self.doing is .Guard
     }
 
     -- With a shield that came up after a rest, and so parries at first.
@@ -509,7 +506,7 @@ pub struct Fight[N, O, K, H, E] {
 
         if let me = screen.own() {
             -- What has reached this player is spent, though the server's word of it isn't here yet.
-            if self.guarding(me.own()).met.find(|met| met.of == man.id and met.thrown and met.move == flying.move) != nil {
+            if self.guarding(me.own()).met.any(|met| met.of == man.id and met.thrown and met.move == flying.move) {
                 return nil
             }
         }
@@ -1078,9 +1075,8 @@ pub struct Fight[N, O, K, H, E] {
         let theirs = self.fighting(who.near)
 
         if who.player != nil {
-            match to {
-                Stagger(seconds, _) => self.guarding(who.own()).opened.add(seconds, at.reach(who))
-                _ => {}
+            if let Stagger(seconds, _) = to {
+                self.guarding(who.own()).opened.add(seconds, at.reach(who))
             }
         } else if theirs.up() {
             theirs.go(to)
@@ -1108,7 +1104,7 @@ fn asked(kit: Kit, also: [Press]) -> int? {
 }
 
 fn has_met(met: [Met], of: int, move: int, thrown: bool) -> bool {
-    met.find(|met| met.of == of and met.move == move and met.thrown == thrown) != nil
+    met.any(|met| met.of == of and met.move == move and met.thrown == thrown)
 }
 
 -- `shown` is changed, and given back.

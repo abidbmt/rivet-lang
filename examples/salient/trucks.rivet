@@ -177,13 +177,13 @@ pub fn send_trucks() {
         let soldier = Soldier.of(player) ?? continue
         var list = near[player.UserId] ?? []
 
-        if soldier.truck != 0 and list.find(|t| t.id == soldier.truck) == nil {
+        if soldier.truck != 0 and not list.any(|t| t.id == soldier.truck) {
             if let own = truck_of(soldier.truck) {
                 list.push(view(own))
             }
         }
 
-        if send_turn % 20 == 0 or list.find(|t| t.speed != 0 or t.driver != nil) != nil {
+        if send_turn % 20 == 0 or list.any(|t| t.speed != 0 or t.driver != nil) {
             show_trucks(player, list)
         }
     }
@@ -359,7 +359,7 @@ client remote fn show_trucks(list: [TruckView]) {
     driving = list.find(|v| v.driver == me)
 
     for (id, shown) in drawn {
-        if list.find(|v| v.id == id) == nil {
+        if not list.any(|v| v.id == id) {
             shown.model.Destroy()
             drawn.remove(id)
         }

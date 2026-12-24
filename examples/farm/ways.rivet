@@ -227,8 +227,8 @@ test("every spot can be walked to from every other") {
         }
     }
 
-    let covers = ways.spots.filter(|spot| spot.cover != nil).len()
-    let upstairs = ways.spots.filter(|spot| spot.at.Y > 1).len()
+    let covers = ways.spots.count(|spot| spot.cover != nil)
+    let upstairs = ways.spots.count(|spot| spot.at.Y > 1)
     print("{ways.spots.len()} spots, {covers} with cover, {upstairs} upstairs")
     expect(lost <= 6)
 }

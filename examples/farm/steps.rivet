@@ -56,7 +56,7 @@ pub fn pace_of(near: Near, raised: number) -> Pace? {
         _ => false
     }
 
-    if near.doing != .Up or near.body.climb != nil or not plain or math.abs(near.body.lean) > 0.15 or near.body.crouch > 0.1 and near.body.crouch < 0.9 {
+    if near.doing is not .Up or near.body.climb != nil or not plain or math.abs(near.body.lean) > 0.15 or near.body.crouch > 0.1 and near.body.crouch < 0.9 {
         return nil
     }
 

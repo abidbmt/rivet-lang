@@ -257,6 +257,17 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
         for (_, name, text) in &files {
             std::fs::write(scratch.join(name), text).map_err(|e| e.to_string())?;
         }
+        // What `rivet fix` would write another way is written so at once: a
+        // `!` after a test, a `match` for one case.
+        crate::fix::fix(scratch, &mut |_| {})?;
+        for (_, name, text) in &mut files {
+            let path = scratch.join(name);
+            let fixed = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+            if fixed != *text {
+                *text = crate::syntax::format::format(&fixed).unwrap_or(fixed);
+                std::fs::write(&path, text).map_err(|e| e.to_string())?;
+            }
+        }
         let source = crate::project::load(scratch)?;
         let (errors, warned) = match crate::warnings(&source) {
             Ok(w) => (Vec::new(), w),

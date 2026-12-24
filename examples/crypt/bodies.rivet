@@ -140,12 +140,9 @@ client fn draw(man: Fighter, place: CFrame, dt: number) {
     let jolt = body.thrown * (0.34 * one * flinch(man.id, 9))
     var bent = ahead * (0.04 * one) + toward_sword + jolt
 
-    match fighting.doing {
-        Stagger(seconds, open) => {
-            let deep = eased(age / 0.1) * (1 - eased((age - seconds + 0.25) / 0.25))
-            bent += ahead * (deep * one * if open { 0.3 } else { -0.2 }) - up * (deep * one * if open { 0.22 } else { 0.05 })
-        }
-        _ => {}
+    if let Stagger(seconds, open) = fighting.doing {
+        let deep = eased(age / 0.1) * (1 - eased((age - seconds + 0.25) / 0.25))
+        bent += ahead * (deep * one * if open { 0.3 } else { -0.2 }) - up * (deep * one * if open { 0.22 } else { 0.05 })
     }
 
     let hips = at + up * (0.92 * one)
