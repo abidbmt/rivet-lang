@@ -36,7 +36,10 @@
 //! limit 1 in plan.md.
 //!
 //! The cases run on every core. The tests in `LONG` run only with
-//! RIVET_LONG=1, as main's checks do, or with their game's folder in it.
+//! RIVET_LONG=1, as main's checks do, or with their game's folder in it, and
+//! then at -O1 alone: at every level with RIVET_LONG=every, once a day. With
+//! RIVET_QUICK=1, as in a pull request, a game RIVET_LONG doesn't name runs
+//! at -O1 alone too.
 //!
 //! Run with `cargo test` in compiler/. Luau comes from $RIVET_LUAU, else from
 //! the build `tools/build-luau.sh` leaves in ~/.cache/rivet-luau. To write the
@@ -207,11 +210,37 @@ fn loaded(path: &Path) -> Result<SourceFile, String> {
 /// The tests that take a quarter of a minute or more: each game's folder, the
 /// file, and the test's name. They run on main with RIVET_LONG=1, and in a
 /// pull request that changes their game, whose folder RIVET_LONG then names.
-const LONG: [(&str, &str, &str); 12] = [
+const LONG: [(&str, &str, &str); 18] = [
     (
         "crypt",
         "played.rivet",
         "three friends go down, and forty come",
+    ),
+    (
+        "crypt",
+        "played.rivet",
+        "a part stands wherever the map has a wall",
+    ),
+    (
+        "evening",
+        "begun.rivet",
+        "the first words say when the squad leaves, and stay until they were seen",
+    ),
+    (
+        "evening",
+        "lived.rivet",
+        "the plug pulled at each write of a death: whoever was told is dead for good",
+    ),
+    ("evening", "lived.rivet", "a server that ends hurts nobody"),
+    (
+        "evening",
+        "lived.rivet",
+        "while the store fails nobody is told of a death, and then they are dead",
+    ),
+    (
+        "road",
+        "friends.rivet",
+        "the car stops for the driver who gets out at speed, and waits until the crew drives on",
     ),
     (
         "evening",
@@ -270,17 +299,37 @@ const LONG: [(&str, &str, &str); 12] = [
 /// `RIVET_LONG=farm,crypt` those two's.
 fn runs_long(game: &str) -> bool {
     let long = std::env::var("RIVET_LONG").unwrap_or_default();
-    long == "1" || long.split([',', ' ', '\n']).any(|g| g == game)
+    long == "1" || long == "every" || long.split([',', ' ', '\n']).any(|g| g == game)
 }
 
-/// `loaded`, without the long tests: their lines are left empty, so every
-/// other line keeps its number.
-fn loaded_for_tests(path: &Path) -> SourceFile {
+/// Whether the tests of the program in `path` run at `level`, and then
+/// whether its long ones do: -O1 is what a game is built with, and a game
+/// plays its tests anew at each level.
+fn runs_at(path: &Path, level: Level) -> Option<bool> {
+    let set = |name: &str, to: &str| std::env::var(name).is_ok_and(|v| v == to);
+    let game = path
+        .strip_prefix(repo().join("examples"))
+        .ok()
+        .and_then(|p| Some(p.iter().next()?.to_string_lossy().into_owned()));
+    let Some(game) = game else {
+        return Some(false);
+    };
+    let long = runs_long(&game);
+    if level == Level::O1 {
+        return Some(long);
+    }
+    let quick = set("RIVET_QUICK", "1") && !long;
+    (!quick).then(|| long && set("RIVET_LONG", "every"))
+}
+
+/// `loaded`, without the long tests unless `long`: their lines are left
+/// empty, so every other line keeps its number.
+fn loaded_for_tests(path: &Path, long: bool) -> SourceFile {
     let dir = path.parent().unwrap();
     let mut given: std::collections::HashMap<String, String> = Default::default();
     if path.ends_with("main.rivet") {
         for (game, file, test) in LONG {
-            if dir != repo().join("examples").join(game) || runs_long(game) {
+            if long || dir != repo().join("examples").join(game) {
                 continue;
             }
             let text = given
@@ -712,9 +761,12 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
         if path.with_extension("err").exists() {
             return false;
         }
-        let file = loaded_for_tests(path);
         let mut first: Option<String> = None;
         for &level in &Level::ALL {
+            let Some(long) = runs_at(path, level) else {
+                continue;
+            };
+            let file = loaded_for_tests(path, long);
             let mut plan = match rivet::plan_tests(&file, level, false) {
                 Ok(Some(p)) => p,
                 Ok(None) => break,
@@ -769,13 +821,13 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 let ran = rivet::standin::run_with(module, Some(&sides), names, &luau_binary());
                 ran.unwrap().0
             });
-            let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
+            let mut outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
             // What a player's side lacks there is said first.
             let lacks = plan.roblox.as_ref().map(|(module, _)| {
                 rivet::standin::lacks(&plan.program, module, &file, &luau_binary()).unwrap()
             });
             let lacks = lacks.unwrap_or_default();
-            let report = format!("{lacks}{}", rivet::tests::report(&outcomes));
+            let mut report = format!("{lacks}{}", rivet::tests::report(&outcomes));
             let is_example = path.starts_with(repo().join("examples"));
             if is_example && outcomes.iter().any(|o| !o.passed) {
                 failures.push(format!(
@@ -791,6 +843,11 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                     failures,
                     &format!("test report at {}", level.name()),
                 );
+            }
+            // The levels are held to each other by the tests that run at each.
+            if long && runs_at(path, Level::O0) == Some(false) {
+                outcomes.retain(|o| LONG.iter().all(|(_, _, test)| *test != o.name));
+                report = format!("{lacks}{}", rivet::tests::report(&outcomes));
             }
             match &first {
                 None => first = Some(report),
