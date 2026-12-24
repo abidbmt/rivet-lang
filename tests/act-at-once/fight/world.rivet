@@ -1,0 +1,136 @@
+use fight.{Fighter}
+
+-- What is there already in the task: where fighters stand, their clips and their sounds. Here each
+-- player follows a script, which both sides know, and what a screen showed is written down.
+pub let WALK = 16
+pub let REACH = 6
+
+-- Held from one step to another, both ends included.
+pub struct Span {
+    from: int
+    to: int
+}
+
+-- Standing at `x` from this step on.
+pub struct Spot {
+    from: int
+    x: number
+}
+
+-- What a player does, by the step of a scene.
+pub struct Script {
+    spots: [Spot] = []
+    attack: [int] = []
+    dodge: [int] = []
+    block: [Span] = []
+}
+
+-- A script on its way: whose, and the server's step its scene starts at.
+pub struct Part {
+    name: string
+    base: int
+    script: Script
+}
+
+pub fn spot_at(part: Part?, tick: int) -> CFrame? {
+    let part = part ?? return nil
+    var x = 100.0
+
+    for spot in part.script.spots {
+        if tick - part.base >= spot.from {
+            x = spot.x
+        }
+    }
+
+    CFrame(x, 0, 0)
+}
+
+pub let parts: [string: Part] = [:]
+pub var now = 0
+
+pub fn place_of(f: Fighter) -> CFrame? {
+    spot_at(parts[f.player?.Name ?? ""], now)
+}
+
+-- A clip as a screen showed it: whose, at which of the server's steps, and how far into it.
+pub struct Pose {
+    of: int
+    clip: string
+    age: number
+    tick: int
+    told: int
+}
+
+pub struct Noise {
+    what: string
+    of: int
+    tick: int
+}
+
+-- What a side knows of a fighter in the end. `left` is what its shields still soak, -1 where this
+-- side isn't told.
+pub struct Fact {
+    of: int
+    health: number
+    pace: number
+    left: number
+    shields: [number] = []
+    stacks: int = 0
+    burns: bool = false
+    ward: bool = false
+}
+
+-- What a screen showed since its scene started.
+pub struct Seen {
+    facts: [Fact] = []
+    poses: [Pose] = []
+    noises: [Noise] = []
+    backs: int = 0
+    again: int = 0
+}
+
+-- What one player's machine holds of the scene: the scripts, its own step, the server's step it shows
+-- the others at, and what it showed.
+pub struct Eyes {
+    name: string
+    there: [string: Part] = [:]
+    seen: Seen = Seen()
+    mine: int = 0
+    others: int = 0
+
+    -- This side's own player stands where their step says, the others where the screen shows them.
+    fn place(self, f: Fighter) -> CFrame? {
+        let name = f.player?.Name ?? ""
+        spot_at(self.there[name], if name == self.name { self.mine } else { self.others })
+    }
+
+    fn pose(self, of: int, clip: string, age: number, tick: int) {
+        self.seen.poses.push(Pose(of: of, clip: clip, age: age, tick: tick, told: self.others))
+    }
+
+    fn play(self, what: string, of: int) {
+        self.seen.noises.push(Noise(what: what, of: of, tick: self.mine))
+    }
+
+    fn learn(self, parts: [Part]) {
+        for part in parts {
+            self.there[part.name] = part
+        }
+
+        self.seen = Seen()
+    }
+}
+
+pub client let eyes = Eyes(name: Players.LocalPlayer!.Name)
+
+pub client fn place_seen(f: Fighter) -> CFrame? {
+    eyes.place(f)
+}
+
+pub client fn pose(of: int, clip: string, age: number, tick: int) {
+    eyes.pose(of, clip, age, tick)
+}
+
+pub client fn play(what: string, of: int) {
+    eyes.play(what, of)
+}

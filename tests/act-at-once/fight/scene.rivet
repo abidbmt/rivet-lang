@@ -1,0 +1,439 @@
+use rivet.act.{Screen, screen_of}
+use fight.{Fighter, Near, Own, Kept, Hands, Sound, arena, screen, rules, clip_of, pace}
+use world.{Part, Script, Seen, Fact, Eyes, eyes, parts, now}
+use wire.{Wire, connect}
+
+-- A scene: each player has a script, everybody starts anew, and the server's word on every step is
+-- written down. Step 0 comes a while after the start, when every client's clock has settled.
+let WARM = 150
+
+pub struct Line {
+    clip: string
+    age: number
+    health: number
+    pace: number
+}
+
+pub struct Scene {
+    base: int
+    lines: [string: [int: Line]] = [:]
+
+    fn line(self, name: string, tick: int) -> Line {
+        let lines = self.lines[name] ?? error("{name} isn't in the scene")
+        lines[tick] ?? error("nothing written of {name} at {tick}")
+    }
+
+    fn last(self) -> int {
+        arena.at.tick - self.base - 1
+    }
+
+    fn clip(self, name: string, tick: int) -> string {
+        self.line(name, tick).clip
+    }
+
+    fn health(self, name: string) -> number {
+        self.line(name, self.last()).health
+    }
+
+    fn pace(self, name: string, at: int = -1) -> number {
+        self.line(name, if at < 0 { self.last() } else { at }).pace
+    }
+
+    -- The first stretch of a clip from a step on: its first and last step, and how many.
+    fn span(self, name: string, clip: string, from: int = 1) -> (int, int, int) {
+        var first = -1
+        var last = -1
+
+        for tick in from..self.last() {
+            if self.clip(name, tick) == clip {
+                if first < 0 {
+                    first = tick
+                }
+
+                last = tick
+            } else if first >= 0 {
+                break
+            }
+        }
+
+        (first, last, if first < 0 { 0 } else { last - first + 1 })
+    }
+
+    fn did(self, name: string, clip: string) -> bool {
+        let (first, _, _) = self.span(name, clip)
+        first >= 0
+    }
+
+    -- How often a clip started.
+    fn count(self, name: string, clip: string) -> int {
+        var count = 0
+        var was = ""
+
+        for tick in 1..self.last() {
+            let now = self.clip(name, tick)
+
+            if now == clip and was != clip {
+                count += 1
+            }
+
+            was = now
+        }
+
+        count
+    }
+}
+
+var scene = Scene(base: 0)
+let reports: [string: Seen] = [:]
+
+-- Done at the start of a step of the scene, by the server.
+pub var cue: (fn(int))? = nil
+
+fn write_down(tick: int) {
+    now = tick
+
+    for f in arena.at.things() {
+        let name = f.player?.Name ?? continue
+        let lines = scene.lines[name] ?? continue
+
+        lines[tick - scene.base - 1] = Line(
+            clip: clip_of(f),
+            age: f.near.since.age(),
+            health: f.near.health,
+            pace: pace(f),
+        )
+    }
+
+    if let cue = cue {
+        cue(tick - scene.base)
+    }
+}
+
+arena.before = write_down
+
+type Watched = Screen[Near, Own, Kept, Hands, Sound]
+
+-- A player's hands follow their script.
+fn follow(eyes: Eyes, screen: Watched) {
+    screen.rules.careful = true
+
+    screen.read = |tick| {
+        eyes.mine = tick
+        eyes.others = screen.view
+        let part = eyes.there[eyes.name] ?? return
+        let step = tick - part.base
+
+        for at in part.script.attack {
+            if at == step {
+                screen.hands.attack.press()
+            }
+        }
+
+        for at in part.script.dodge {
+            if at == step {
+                screen.hands.dodge.press()
+            }
+        }
+
+        screen.hands.block = false
+
+        for span in part.script.block {
+            if step >= span.from and step <= span.to {
+                screen.hands.block = true
+            }
+        }
+    }
+}
+
+-- What a screen knows of each fighter now.
+fn facts_of(screen: Watched) -> [Fact] {
+    screen.things().map(|f| {
+        var left = -1.0
+
+        if let own = f.own_part {
+            left = 0
+
+            for soak in own.soaks {
+                left += soak.left
+            }
+        }
+
+        Fact(
+            of: f.id,
+            health: f.near.health,
+            pace: pace(f),
+            left: left,
+            shields: f.near.shields.map(|shield| shield.since.age()),
+            stacks: f.near.slow?.stacks ?? 0,
+            burns: f.near.burn != nil,
+            ward: f.near.ward != nil,
+        )
+    })
+}
+
+client var backs_before = 0
+
+client remote fn learn(parts: [Part]) {
+    eyes.learn(parts)
+    backs_before = screen.backs
+}
+
+client {
+    follow(eyes, screen)
+}
+
+client remote fn ask_seen() {
+    let all = eyes.seen
+    var from = 1
+
+    while from <= all.poses.len() {
+        tell_seen(Seen(poses: all.poses[from..math.min(from + 199, all.poses.len())]))
+        from += 200
+    }
+
+    tell_seen(Seen(facts: facts_of(screen), noises: all.noises, backs: screen.backs - backs_before, again: screen.again))
+    eyes.seen = Seen()
+}
+
+@limit(per_second: 200)
+server remote fn tell_seen(player: Player, part: Seen) {
+    let whole = reports[player.Name] ?? return
+
+    for pose in part.poses {
+        whole.poses.push(pose)
+    }
+
+    for noise in part.noises {
+        whole.noises.push(noise)
+    }
+
+    for fact in part.facts {
+        whole.facts.push(fact)
+    }
+
+    whole.backs += part.backs
+    whole.again += part.again
+}
+
+-- On a real server no player's program runs, so each player's screen runs here, over a network of its
+-- own: the same steps, as fast as they go. Its luck is fixed: a test says what a screen showed at an
+-- exact step, which no longer holds where the message for just that step is lost and sent again.
+pub let REAL = game.PlaceId != 1
+let NETWORK = Wire(ping: 0.15, loss: 2, random: Random.new(2))
+
+struct Rig {
+    player: Player
+    eyes: Eyes
+    screen: Watched
+    backs: int = 0
+}
+
+let rigs: [Rig] = []
+
+fn rig_up() {
+    -- The steps are this file's to run, not the clock's.
+    arena.time = -1e9
+
+    for player in Players.playing() {
+        if rigs.find(|rig| rig.player == player) != nil {
+            continue
+        }
+
+        let eyes = Eyes(name: player.Name)
+
+        let screen = screen_of(rules(|f| eyes.place(f)), player, |sound| {
+            match sound {
+                Whoosh(of) => eyes.play("whoosh", of)
+                Thud(of) => eyes.play("thud", of)
+                Clang(of) => eyes.play("clang", of)
+            }
+        })
+
+        follow(eyes, screen)
+        connect(NETWORK, arena, screen)
+        rigs.push(Rig(player: player, eyes: eyes, screen: screen))
+    }
+}
+
+fn settle() {
+    if rigs.len() == 0 {
+        rig_up()
+
+        for _ in 1..240 {
+            turn_all()
+        }
+    }
+}
+
+-- One step of every side, a frame on each screen.
+fn turn_all() {
+    let time = NETWORK.now
+
+    for rig in rigs {
+        rig.screen.frame(1 / 60)
+
+        for f in rig.screen.things() {
+            rig.eyes.pose(f.id, clip_of(f), f.near.since.age(), f.near.since.clock?.tick ?? 0)
+        }
+    }
+
+    NETWORK.deliver(time + 1 / 120)
+    arena.turn()
+    NETWORK.deliver(time + 1 / 60)
+}
+
+pub fn fighter(name: string) -> Fighter {
+    for f in arena.at.things() {
+        if f.player?.Name == name {
+            return f
+        }
+    }
+
+    error("no fighter for {name}")
+}
+
+-- Starts a scene with a script for each player there.
+pub fn play_scene(scripts: [string: Script], cues: (fn(int))? = nil) -> Scene {
+    if REAL {
+        settle()
+    }
+
+    scene = Scene(base: arena.at.tick + WARM)
+    cue = cues
+    let list: [Part] = []
+
+    for player in Players.playing() {
+        for f in arena.of(player) {
+            arena.remove(f)
+        }
+
+        let _ = arena.add(player)
+        let part = Part(name: player.Name, base: scene.base, script: scripts[player.Name] ?? Script())
+        parts[player.Name] = part
+        scene.lines[player.Name] = [:]
+        list.push(part)
+    }
+
+    if REAL {
+        for rig in rigs {
+            rig.eyes.learn(list)
+            rig.backs = rig.screen.backs
+        }
+    } else {
+        learn.all(list)
+    }
+
+    await go(scene, 0)
+    scene
+}
+
+-- Runs a scene until its step `till`.
+pub fn go(scene: Scene, till: int) {
+    if REAL {
+        rig_up()
+    }
+
+    while scene.last() < till {
+        if not REAL {
+            await task.wait(1 / 60)
+            continue
+        }
+
+        turn_all()
+
+        if arena.at.tick % 200 == 0 {
+            await task.wait()
+        }
+    }
+
+    -- The casts a test asks for next count by the clock: five a second at most.
+    if REAL {
+        await task.wait(0.21)
+    }
+}
+
+-- What a player's screen showed in this scene.
+pub fn screen_seen(player: Player) -> Seen {
+    if REAL {
+        let rig = rigs.find(|rig| rig.player == player) ?? error("{player.Name} has no screen")
+
+        for _ in 1..72 {
+            turn_all()
+        }
+
+        let seen = rig.eyes.seen
+        seen.facts = facts_of(rig.screen)
+        seen.backs = rig.screen.backs - rig.backs
+        seen.again = rig.screen.again
+        rig.eyes.seen = Seen()
+        return seen
+    }
+
+    let report = Seen()
+    reports[player.Name] = report
+    ask_seen(player)
+    await task.wait(1.2)
+    report
+}
+
+-- How many steps ago what a player's screen shows happened.
+pub fn lag_of(player: Player) -> int {
+    if REAL {
+        settle()
+    }
+
+    arena.at.tick - (arena.viewer_of(player)?.now?.view ?? arena.at.tick)
+}
+
+-- What a screen showed of somebody, held against the server's word on the same step: how many
+-- frames, and how many were another clip or another place in it than the server had within `off`
+-- steps.
+pub fn wrong_poses(scene: Scene, seen: Seen, name: string, off: int) -> (int, int) {
+    let id = fighter(name).id
+    var frames = 0
+    var wrong = 0
+
+    for pose in seen.poses {
+        let step = pose.tick - scene.base
+
+        if pose.of != id or step < 5 or step > scene.last() - 5 {
+            continue
+        }
+
+        frames += 1
+        var right = false
+
+        for tick in math.max(step - off, 1)..math.min(step + off, scene.last()) {
+            let line = scene.line(name, tick)
+            right = right or line.clip == pose.clip and math.abs(line.age - pose.age) <= 0.02 + math.abs(step - tick) / 60
+        }
+
+        if not right {
+            wrong += 1
+        }
+    }
+
+    (frames, wrong)
+}
+
+-- The first step at which a screen showed a clip of somebody, and the newest step of the server it
+-- knew of then.
+pub fn first_shown(scene: Scene, seen: Seen, name: string, clip: string) -> (int, int) {
+    let id = fighter(name).id
+
+    for pose in seen.poses {
+        if pose.of == id and pose.clip == clip {
+            return (pose.tick - scene.base, pose.told - scene.base)
+        }
+    }
+
+    (9999, 9999)
+}
+
+pub fn count_of(seen: Seen, what: string) -> int {
+    seen.noises.filter(|noise| noise.what == what).len()
+}
+
+pub fn near(a: number, b: number, off: number = 0.000001) -> bool {
+    math.abs(a - b) <= off
+}

@@ -1,0 +1,35 @@
+use car.{Driven}
+use spec.{STEP}
+
+-- The car as it is drawn. When it is put right it stays where it was, and eases over: a tenth of what
+-- is left each step, and never more than 0.15 studs.
+pub struct Drawn {
+    shift: CFrame = CFrame()
+    tick: int = 0
+    at: CFrame = CFrame()
+
+    fn moved(self, driven: Driven, before: CFrame) {
+        self.shift = driven.near.car.at.Inverse() * before * self.shift
+    }
+
+    fn frame(self, driven: Driven, tick: int) {
+        let car = driven.near.car
+        let steps = tick - self.tick
+        self.tick = tick
+
+        -- A step added or left out moves the clock, and the drawn car not with it.
+        if steps != 1 {
+            let odd: Vector3 = car.at.VectorToObjectSpace(car.velocity * STEP * (1 - steps))
+            self.shift = CFrame(odd) * self.shift
+        }
+
+        let left = self.shift.Position
+        let turn = self.shift.Rotation.Lerp(CFrame(), 0.1)
+        self.shift = turn + left * (1 - math.min(0.1, 0.15 / math.max(left.Magnitude, 0.001)))
+        self.at = car.at * self.shift
+    }
+
+    fn cut(self) {
+        self.shift = CFrame()
+    }
+}

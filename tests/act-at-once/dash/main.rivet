@@ -1,0 +1,37 @@
+use runners.{runners, screen}
+
+-- A test presses no `client input`: this stands for the key.
+client remote fn press_dash() {
+    screen.hands.dash.press()
+}
+
+client remote fn ask() {
+    let own = screen.own() ?? return
+    tell(own.near.lives, own.own().dashes, screen.backs)
+}
+
+var told: [string: (int, int, int)] = [:]
+
+@limit(per_second: 5)
+server remote fn tell(player: Player, lives: int, dashes: int, backs: int) {
+    told[player.Name] = (lives, dashes, backs)
+}
+
+test("a dash bumps another once, whose screen goes back") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    let bo = await join("Bo", at: Vector3(3, 5, 0))
+    await task.wait(3)
+    press_dash(ana)
+    await task.wait(1.5)
+    let hers = runners.of(ana)[1]
+    let his = runners.of(bo)[1]
+    expect(hers.own().dashes == 2)
+    expect(his.near.lives == 2)
+    expect(his.near.doing == .Ready)
+    ask(bo)
+    await task.wait(0.5)
+    let (lives, dashes, backs) = told["Bo"]!
+    expect(lives == 2)
+    expect(dashes == 3)
+    expect(backs >= 2)
+}

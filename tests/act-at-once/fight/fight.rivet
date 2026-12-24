@@ -1,0 +1,461 @@
+use rivet.act.{Rules, Thing, Step, Since, Press, Packet, host, screen_of}
+use world.{place_of, place_seen, pose, play, WALK, REACH}
+
+pub struct Move {
+    clip: string
+    wind: number
+    live: number
+    recover: number
+    damage: number
+    stagger: number
+}
+
+pub let MOVES = [
+    Move(clip: "slash", wind: 0.20, live: 0.10, recover: 0.30, damage: 18, stagger: 0.35),
+    Move(clip: "back", wind: 0.25, live: 0.10, recover: 0.35, damage: 22, stagger: 0.35),
+    Move(clip: "cleave", wind: 0.40, live: 0.15, recover: 0.55, damage: 38, stagger: 0.60),
+]
+
+let HIT_STOP = 0.06
+let PARRY = 0.20
+let PARRIED = 0.9
+let SAFE = 0.25
+let DODGE = 0.40
+let SHIELD = 8
+let SLOW = 4
+let BURN = 4
+
+pub enum Doing {
+    Ready
+    Cut(n: int, struck: [int], over: bool)
+    Guard
+    Dodge
+    Stagger(time: number)
+    Dead
+}
+
+pub struct Slow {
+    stacks: int = 0
+    since: Since = Since()
+}
+
+pub struct Shield {
+    id: int
+    since: Since = Since()
+}
+
+-- `since` keeps the beat, and `lit` says when it was lit last.
+pub struct Burn {
+    since: Since = Since()
+    lit: Since = Since()
+}
+
+pub struct Ward {
+    since: Since = Since()
+}
+
+-- What every screen near knows of a fighter.
+pub struct Near {
+    health: number = 100
+    doing: Doing = .Ready
+    since: Since = Since()
+    slow: Slow? = nil
+    shields: [Shield] = []
+    burn: Burn? = nil
+    ward: Ward? = nil
+}
+
+-- What a shield still soaks: its wearer's alone.
+pub struct Soak {
+    id: int
+    left: number = 30
+}
+
+pub struct Own {
+    soaks: [Soak] = []
+}
+
+-- The server's alone.
+pub struct Kept {
+    shield_at: number = -100
+    ward_at: number = -100
+    casters: [int: int] = [:]
+}
+
+pub struct Hands {
+    attack: Press = Press(keep: 0.35)
+    dodge: Press = Press(keep: 0.35)
+    block: bool = false
+}
+
+pub enum Sound {
+    Whoosh(of: int)
+    Thud(of: int)
+    Clang(of: int)
+}
+
+pub type Fighter = Thing[Near, Own, Kept, Hands]
+type Now = Step[Near, Own, Kept, Hands, Sound]
+
+fn go(f: Fighter, to: Doing) {
+    f.near.doing = to
+    f.near.since.start()
+}
+
+pub fn pace(f: Fighter) -> number {
+    let doing = match f.near.doing {
+        Cut(_, _, _) => 0.4
+        Guard => 0.55
+        Dodge => 1.5
+        Stagger(_) => 0.0
+        _ => 1.0
+    }
+
+    WALK * doing * 0.7 ^ (f.near.slow?.stacks ?? 0) * 0.9 ^ f.near.shields.len()
+}
+
+fn step(f: Fighter, at: Now) {
+    if at.server {
+        tend(f)
+    }
+
+    if f.near.since.frozen() {
+        return
+    }
+
+    match f.near.doing {
+        Ready => {
+            if f.hands.block {
+                go(f, .Guard)
+            } else if f.hands.dodge.take() {
+                go(f, .Dodge)
+            } else if f.hands.attack.take() {
+                go(f, .Cut(1, [], false))
+            }
+        }
+        Cut(n, struck, over) => cut(f, at, n, struck, over)
+        Guard => {
+            if not f.hands.block {
+                go(f, .Ready)
+            }
+        }
+        Dodge => {
+            if f.near.since.age() >= DODGE {
+                go(f, .Ready)
+            }
+        }
+        Stagger(time) => {
+            if f.near.since.age() >= time {
+                go(f, .Ready)
+            }
+        }
+        Dead => {}
+    }
+}
+
+fn cut(f: Fighter, at: Now, n: int, struck: [int], over: bool) {
+    let move = MOVES[n]
+    let (phase, began) = f.near.since.phase(move.wind, move.live, move.recover)
+
+    match phase {
+        1 => {
+            if f.hands.block {
+                go(f, .Guard)
+            }
+        }
+        2 => {
+            if began {
+                at.tell(.Whoosh(f.id))
+            }
+
+            if not over {
+                sweep(f, at, n, struck)
+            }
+        }
+        3 => {
+            if f.hands.dodge.take() {
+                go(f, .Dodge)
+            } else if n < 3 and f.hands.attack.take() {
+                go(f, .Cut(n + 1, [], false))
+            }
+        }
+        _ => go(f, .Ready)
+    }
+}
+
+-- Everyone the blade touches in this step, judged as the attacker's screen showed them.
+fn sweep(f: Fighter, at: Now, n: int, struck: [int]) {
+    let move = MOVES[n]
+    let here = at.place(f) ?? return
+
+    for foe in at.things() {
+        let there = at.place(foe) ?? continue
+
+        if foe.id == f.id or (there.Position - here.Position).Magnitude >= REACH {
+            continue
+        }
+
+        if foe.near.doing == .Dead or struck.contains(foe.id) {
+            continue
+        }
+
+        let seen = at.seen(foe).near
+
+        if seen.doing == .Dead or seen.doing == .Dodge and seen.since.age() < SAFE {
+            continue
+        }
+
+        struck.push(foe.id)
+
+        if seen.doing == .Guard and seen.since.age() < PARRY {
+            at.tell(.Clang(foe.id))
+            f.near.doing = .Cut(n, struck, true)
+
+            if at.server {
+                go(f, .Stagger(PARRIED))
+            }
+
+            return
+        }
+
+        if seen.doing == .Guard {
+            at.tell(.Clang(foe.id))
+
+            if at.server {
+                strike(foe, move.damage / 4)
+            }
+        } else {
+            at.tell(.Thud(foe.id))
+
+            if at.server {
+                strike(foe, move.damage)
+
+                if foe.near.doing != .Dead {
+                    go(foe, .Stagger(move.stagger))
+                }
+            }
+        }
+
+        f.near.since.freeze(HIT_STOP)
+
+        if at.server {
+            foe.near.since.freeze(HIT_STOP)
+        }
+    }
+}
+
+fn strike(f: Fighter, amount: number) {
+    if f.near.ward != nil {
+        f.near.ward = nil
+    } else {
+        harm(f, amount)
+    }
+}
+
+-- The shields are in the order they end, since each lasts as long.
+fn harm(f: Fighter, amount: number) {
+    var left = amount
+
+    for soak in f.own().soaks {
+        let soaked = math.min(left, soak.left)
+        soak.left -= soaked
+        left -= soaked
+    }
+
+    for soak in f.own().soaks {
+        if soak.left <= 0 {
+            drop_shield(f, soak.id)
+        }
+    }
+
+    f.near.health = math.max(f.near.health - left, 0)
+
+    if f.near.health <= 0 and f.near.doing != .Dead {
+        go(f, .Dead)
+        f.near.slow = nil
+        f.near.burn = nil
+        f.near.ward = nil
+        f.near.shields = []
+        f.own().soaks = []
+    }
+}
+
+fn drop_shield(f: Fighter, id: int) {
+    f.near.shields = f.near.shields.filter(|shield| shield.id != id)
+    f.own().soaks = f.own().soaks.filter(|soak| soak.id != id)
+    f.kept().casters.remove(id)
+}
+
+-- What runs on a fighter by itself, on the server.
+fn tend(f: Fighter) {
+    if let burn = f.near.burn {
+        if burn.since.beat(0.5) {
+            harm(f, 6)
+        }
+
+        if burn.lit.age() >= BURN {
+            f.near.burn = nil
+        }
+    }
+
+    if (f.near.slow?.since.age() ?? 0) >= SLOW {
+        f.near.slow = nil
+    }
+
+    if (f.near.ward?.since.age() ?? 0) >= SHIELD {
+        f.near.ward = nil
+    }
+
+    for shield in f.near.shields {
+        if shield.since.age() >= SHIELD {
+            drop_shield(f, shield.id)
+        }
+    }
+}
+
+pub server fn chill(f: Fighter) {
+    if f.near.doing == .Dead {
+        return
+    }
+
+    f.near.slow = Slow(stacks: math.min((f.near.slow?.stacks ?? 0) + 1, 3))
+}
+
+pub server fn ignite(f: Fighter) {
+    if f.near.doing == .Dead {
+        return
+    }
+
+    if let burn = f.near.burn {
+        burn.lit.start()
+    } else {
+        f.near.burn = Burn()
+    }
+}
+
+pub fn rules(place: fn(Fighter) -> CFrame?) -> Rules[Near, Own, Kept, Hands, Sound] {
+    Rules(near: Near(), own: Own(), kept: Kept(), hands: Hands(), step: step, place: place)
+}
+
+pub fn clip_of(f: Fighter) -> string {
+    match f.near.doing {
+        Ready => "ready"
+        Cut(n, _, _) => MOVES[n].clip
+        Guard => "guard"
+        Dodge => "dodge"
+        Stagger(_) => "stagger"
+        Dead => "dead"
+    }
+}
+
+pub client let screen = screen_of(rules(place_seen), Players.LocalPlayer!, |sound| {
+    match sound {
+        Whoosh(of) => play("whoosh", of)
+        Thud(of) => play("thud", of)
+        Clang(of) => play("clang", of)
+    }
+})
+
+client remote fn show(packet: Packet, near: [Near], own: [Own], heard: [Sound]) {
+    screen.hear(packet, near, own, heard)
+}
+
+pub let arena = host(
+    rules(place_of),
+    |player, packet, near, own, heard| show(player, packet, near, own, heard),
+)
+
+arena.run()
+
+on Players.entered |player, stay| {
+    let f = arena.add(player)
+
+    on stay.ended {
+        arena.remove(f)
+    }
+}
+
+-- The caster and the one to cast on, where the cast may be: both alive and near enough.
+server fn cast(player: Player, id: int) -> (Fighter, Fighter)? {
+    let target = arena.at.thing(id) ?? return nil
+
+    for by in arena.of(player) {
+        let from = place_of(by) ?? return nil
+        let to = place_of(target) ?? return nil
+
+        if by.near.doing != .Dead and target.near.doing != .Dead and (from.Position - to.Position).Magnitude <= 30 {
+            return (by, target)
+        }
+    }
+
+    nil
+}
+
+var shields_made = 0
+
+@limit(per_second: 5)
+pub server remote fn cast_shield(player: Player, id: int) {
+    let (by, target) = cast(player, id) ?? return
+
+    if arena.now() - by.kept().shield_at < 5 {
+        return
+    }
+
+    by.kept().shield_at = arena.now()
+
+    for shield in target.near.shields {
+        if target.kept().casters[shield.id] == by.id {
+            drop_shield(target, shield.id)
+        }
+    }
+
+    shields_made += 1
+    target.near.shields.push(Shield(id: shields_made))
+    target.own().soaks.push(Soak(id: shields_made))
+    target.kept().casters[shields_made] = by.id
+}
+
+@limit(per_second: 5)
+pub server remote fn cast_ward(player: Player, id: int) {
+    let (by, target) = cast(player, id) ?? return
+
+    if arena.now() - by.kept().ward_at < 5 {
+        return
+    }
+
+    by.kept().ward_at = arena.now()
+    target.near.ward = Ward()
+}
+
+client input struct Keys {
+    @keys(.MouseLeftButton, .ButtonR1, touch: "Attack")
+    attack: bool
+
+    @keys(.F, .ButtonL1, touch: "Block")
+    block: bool
+
+    @keys(.Space, .ButtonB, touch: "Dodge")
+    dodge: bool
+}
+
+client {
+    screen.run()
+
+    on Keys.attack.Pressed {
+        screen.hands.attack.press()
+    }
+
+    on Keys.dodge.Pressed {
+        screen.hands.dodge.press()
+    }
+
+    on Keys.block.StateChanged |held| {
+        screen.hands.block = held
+    }
+
+    on RunService.PreRender {
+        for f in screen.things() {
+            pose(f.id, clip_of(f), f.near.since.age(), f.near.since.clock?.tick ?? 0)
+        }
+    }
+}

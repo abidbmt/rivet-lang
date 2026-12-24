@@ -1,0 +1,125 @@
+use rivet.act.{Rules, host, screen_of}
+use fight.{Fighter, Near, Own, Kept, Hands, Sound, rules, ignite}
+use scene.{REAL}
+use wire.{Wire, connect}
+
+-- Fighters in fours, every four 30 studs from the next, who cut, guard and dodge all the time.
+fn place(f: Fighter) -> CFrame? {
+    let four = (f.id - 1) // 4
+    CFrame((four % 10) * 30 + (f.id - 1) % 4 * 1.5, 0, four // 10 * 30)
+}
+
+fn crowd() -> Rules[Near, Own, Kept, Hands, Sound] {
+    let all = rules(place)
+    all.reach = 60
+    all.careful = false
+    all
+}
+
+fn act_up(hands: Hands, step: int) {
+    if step % 40 == 0 {
+        hands.attack.press()
+    }
+
+    if step % 170 == 0 {
+        hands.dodge.press()
+    }
+
+    hands.block = step % 130 > 100
+}
+
+fn part(times: [number], up: number) -> number {
+    let sorted = times.copy()
+    sorted.sort(|a, b| a < b)
+    math.round(sorted[math.max(1, math.ceil(sorted.len() * up))] * 1e6) / 1000
+}
+
+-- What the server takes for each step, and what one player's screen takes to run 15 steps again.
+pub fn measure(players: [Player]) {
+    let steps = if REAL { 900 } else { 30 }
+    let count = players.len()
+    var messages = 0
+    var rows = 0
+
+    let server = host(crowd(), |_, packet, _, _, _| {
+        messages += 1
+        rows += packet.rows.len()
+    })
+
+    let fighters = players.map(|player| server.add(player))
+
+    for player in players {
+        server.join(player)
+    }
+
+    -- Ten screens' hands stand for everybody's, a tenth each, who all press at other times.
+    let wire = Wire(ping: 0.1)
+    let hands: [[string]] = []
+
+    let screens = players[1..10].map(|player| {
+        let screen = screen_of(crowd(), player, |_| {})
+        connect(wire, server, screen)
+        let send = screen.send
+        let mine: [string] = []
+        hands.push(mine)
+        let off = hands.len() * 17
+
+        screen.send = |text| {
+            send(text)
+            mine.push(text)
+        }
+
+        screen.read = |tick| act_up(screen.hands, tick + off)
+        screen
+    })
+
+    let screen = screens[1]
+    let turns: [number] = []
+
+    for step in 1..steps {
+        for screen in screens {
+            screen.frame(1 / 60)
+        }
+
+        wire.deliver(step / 60 - 1 / 120)
+
+        for f in fighters {
+            if (step + f.id * 7) % 200 == 1 {
+                f.near.health = 1e6
+                ignite(f)
+            }
+        }
+
+        let began = os.clock()
+
+        if hands[1].len() > 6 {
+            let texts = hands.map(|mine| mine.remove(1))
+
+            for i in 11..count {
+                server.hear(players[i], texts[i % 10 + 1])
+            }
+        }
+
+        server.turn()
+        turns.push(os.clock() - began)
+        wire.deliver(step / 60)
+
+        if step % 5 == 0 {
+            await task.wait()
+        }
+    }
+
+    let late = turns[steps // 3..steps]
+    print("{count} fighters: a step {part(late, 0.5)} ms, one in a hundred {part(late, 0.99)} ms, most {part(late, 1)} ms; {messages // steps} messages a step, {rows // steps} rows")
+
+    -- Fifteen steps again, of one player's fighter among those near.
+    let agains: [number] = []
+
+    for _ in 1..200 {
+        let began = os.clock()
+        screen.go_back(screen.at.tick - 15)
+        agains.push(os.clock() - began)
+    }
+
+    print("15 steps again: {part(agains, 0.5)} ms, one in a hundred {part(agains, 0.99)} ms, among {screen.things().len()}")
+}

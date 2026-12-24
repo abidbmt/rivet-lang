@@ -1,0 +1,137 @@
+-- One car's numbers, the sections it drives, and the keys recorded for each. Studs, seconds, Roblox mass.
+pub let STEP = 1 / 60
+pub let GRAVITY = Vector3(0, -196.2, 0)
+
+pub let SIZE = Vector3(6.5, 2, 15)
+pub let MASS = 6.5 * 2 * 15 * 0.7
+pub let BODY_FRICTION = 0.3
+
+-- A wheel: its ray starts at the mount and is REACH long, the wheel's radius included.
+pub let TRAVEL = 2
+pub let REACH = 3.3
+
+pub let MOUNTS = [
+    Vector3(-2.9, -0.2, -4.8),
+    Vector3(2.9, -0.2, -4.8),
+    Vector3(-2.9, -0.2, 4.8),
+    Vector3(2.9, -0.2, 4.8),
+]
+
+pub let SPRING = 14
+pub let DAMPING = 0.5
+pub let GRIP = 1.05
+pub let PEAK = 0.14
+pub let SLIDE = 0.8
+pub let LIFT = 0.6
+
+pub let POWER = 70
+pub let TOP = 115
+pub let BRAKE = 130
+pub let STEER_SLOW = 0.55
+pub let STEER_FAST = 0.09
+pub let STEER_RATE = 2.5
+
+-- For so many seconds, this throttle and this wish to steer.
+pub struct Key {
+    time: number
+    throttle: number
+    steer: number
+}
+
+pub struct Section {
+    kind: string
+    start: CFrame
+    parked: CFrame? = nil
+    keys: [Key]
+    length: number
+}
+
+fn lane(k: int, x: number, z: number, yaw: number) -> CFrame {
+    CFrame((k - 1) * 450 + x, 2.6, z) * CFrame.Angles(0, math.rad(yaw), 0)
+}
+
+fn key(time: number, throttle: number, steer: number) -> Key {
+    Key(time: time, throttle: throttle, steer: steer)
+}
+
+-- Bumps and a slalom, a turn at full speed, a ramp and a jump, a wall, a parked car, and shoves the
+-- driver can't foresee. The first 1.5 s let the car settle.
+pub let SECTIONS = [
+    Section(
+        kind: "drive",
+        start: lane(1, 0, 0, 0),
+        keys: [
+            key(1.5, 0, 0),
+            key(2, 1, 0),
+            key(0.6, 1, 0.6),
+            key(1.1, 1, -0.6),
+            key(1.1, 1, 0.6),
+            key(0.6, 1, -0.6),
+            key(1.6, -1, 0),
+        ],
+        length: 9.1,
+    ),
+    Section(
+        kind: "drive",
+        start: lane(2, -130, 0, 0),
+        keys: [key(1.5, 0, 0), key(3.2, 1, 0), key(2.8, 1, 1), key(0.8, 1, -1), key(0.7, -1, 0)],
+        length: 9.6,
+    ),
+    Section(
+        kind: "drive",
+        start: lane(3, 0, 0, 0),
+        keys: [key(1.5, 0, 0), key(4.5, 1, 0), key(1.5, -1, 0.3)],
+        length: 8.1,
+    ),
+    Section(
+        kind: "crash",
+        start: lane(4, 0, 0, 0),
+        keys: [key(1.5, 0, 0), key(4.2, 1, 0), key(1.2, 1, -0.7), key(1.1, -1, 0)],
+        length: 8.6,
+    ),
+    Section(
+        kind: "crash",
+        start: lane(5, 0, 0, 0),
+        parked: lane(5, 1.5, -260, 12),
+        keys: [key(1.5, 0, 0), key(4.2, 1, 0), key(1.3, 0, 0), key(1.5, -1, 0.5)],
+        length: 9.1,
+    ),
+    Section(
+        kind: "shove",
+        start: lane(2, 0, 0, 0),
+        keys: [key(1.5, 0, 0), key(5, 1, 0), key(1.4, -1, 0)],
+        length: 8.5,
+    ),
+]
+
+-- What the server alone does to the car in the last section, as another player's car would.
+pub struct Shove {
+    time: number
+    velocity: Vector3
+    spin: Vector3
+}
+
+pub let SHOVES = [
+    Shove(time: 3, velocity: Vector3(16, 0, 0), spin: Vector3(0, 0.8, 0)),
+    Shove(time: 4.5, velocity: Vector3(-24, 6, 0), spin: Vector3(0, -1, 0)),
+    Shove(time: 6, velocity: Vector3(12, 0, 25), spin: Vector3.zero),
+]
+
+pub fn keys_at(section: int, time: number) -> (number, number) {
+    var left = time
+
+    for key in SECTIONS[section].keys {
+        if left < key.time {
+            return (key.throttle, key.steer)
+        }
+
+        left -= key.time
+    }
+
+    (0, 0)
+}
+
+-- The parked car waits far off where a section has none.
+pub fn parked_at(section: int) -> CFrame {
+    SECTIONS[section].parked ?? SECTIONS[section].start * CFrame(100, 0, 0)
+}

@@ -1,0 +1,972 @@
+use fight.{chill, ignite, cast_shield, cast_ward}
+use cost.{measure}
+use world.{Script, Spot, Span, Seen}
+use scene.{REAL, play_scene, go, screen_seen, count_of, near, fighter, lag_of, wrong_poses, first_shown}
+
+-- Every line of the checklist of the sword fight, played by players whose own clients run it.
+struct Three {
+    ana: Player
+    bo: Player
+    cy: Player
+}
+
+fn at(x: number) -> [Spot] {
+    [Spot(from: -200, x: x)]
+}
+
+fn id(name: string) -> int {
+    fighter(name).id
+}
+
+test("1. one press makes one cut") {
+    let _ = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+    let one = await play_scene(["Ana": Script(spots: at(0), attack: [30])])
+    await go(one, 200)
+    expect(one.count("Ana", "slash") == 1)
+    expect(one.count("Ana", "back") == 0)
+
+    -- 0.25 s early counts, 0.58 s doesn't.
+    let early = await play_scene(["Ana": Script(attack: [60], block: [Span(from: 20, to: 75)])])
+    await go(early, 200)
+    expect(early.count("Ana", "slash") == 1)
+    let late = await play_scene(["Ana": Script(attack: [40], block: [Span(from: 20, to: 75)])])
+    await go(late, 200)
+    expect(late.count("Ana", "slash") == 0)
+    let two = await play_scene(["Ana": Script(attack: [30, 35])])
+    await go(two, 300)
+    expect(two.count("Ana", "slash") == 1)
+    expect(two.count("Ana", "back") <= 1)
+}
+
+test("2. a feint") {
+    let _ = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+
+    let feint = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30], block: [Span(from: 36, to: 60)]),
+        "Bo": Script(spots: at(3)),
+    ])
+
+    await go(feint, 150)
+    expect(feint.health("Bo") == 100)
+    let (first, last, _) = feint.span("Ana", "guard")
+    expect(first == 36)
+    expect(last == 60)
+
+    let live = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30], block: [Span(from: 45, to: 90)]),
+        "Bo": Script(spots: at(3)),
+    ])
+
+    await go(live, 150)
+    expect(live.health("Bo") == 82)
+    let (_, _, cut) = live.span("Ana", "slash")
+    expect(cut == 40)
+    let (guard, _, _) = live.span("Ana", "guard")
+    expect(guard == 70 or guard == 71)
+}
+
+test("3. the row of cuts") {
+    let _ = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+    let row = await play_scene(["Ana": Script(spots: at(0), attack: [30, 55, 90, 110, 165])])
+    await go(row, 400)
+    expect(row.count("Ana", "slash") == 2)
+    expect(row.count("Ana", "back") == 1)
+    expect(row.count("Ana", "cleave") == 1)
+    let (_, last, steps) = row.span("Ana", "cleave")
+    expect(steps == 66)
+    expect(row.clip("Ana", last + 1) == "ready")
+}
+
+test("4. each once a cut") {
+    let _ = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+
+    let both = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30, 58]),
+        "Bo": Script(spots: at(3)),
+        "Cy": Script(spots: at(-3)),
+    ])
+
+    await go(both, 56)
+    expect(both.health("Bo") == 82)
+    expect(both.health("Cy") == 82)
+    await go(both, 140)
+    expect(both.health("Bo") == 60)
+    expect(both.health("Cy") == 60)
+}
+
+test("5. the dead") {
+    let all = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+
+    let struck = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30, 130]),
+        "Bo": Script(spots: at(3), attack: [40, 90], block: [Span(from: 100, to: 200)]),
+    ], |step| {
+        if step == 20 {
+            fighter("Bo").near.health = 10
+        }
+    })
+
+    await go(struck, 240)
+    expect(struck.health("Bo") == 0)
+    expect(struck.clip("Bo", 90) == "dead")
+    expect(struck.clip("Bo", 150) == "dead")
+    expect(struck.clip("Bo", 200) == "dead")
+    expect(struck.health("Ana") == 100)
+    let cy = await screen_seen(all.cy)
+    expect(count_of(cy, "thud") == 1)
+
+    -- By a burn, in the middle of a cut.
+    let burnt = await play_scene([
+        "Bo": Script(spots: at(0), attack: [82]),
+        "Ana": Script(spots: at(3)),
+    ], |step| {
+        if step == 55 {
+            fighter("Bo").near.health = 5
+            ignite(fighter("Bo"))
+        }
+    })
+
+    await go(burnt, 200)
+    expect(burnt.did("Bo", "slash"))
+    expect(burnt.health("Bo") == 0)
+    expect(burnt.health("Ana") == 100)
+    expect(burnt.pace("Bo") == 16)
+    expect(burnt.clip("Bo", 150) == "dead")
+
+    -- By a burn, just before a blow of one who still saw him alive.
+    let died = 42 - lag_of(all.ana) // 2
+
+    let unseen = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30]),
+        "Bo": Script(spots: at(3)),
+    ], |step| {
+        if step == died - 30 {
+            fighter("Bo").near.health = 5
+            ignite(fighter("Bo"))
+        }
+    })
+
+    await go(unseen, 150)
+    let near_by = await screen_seen(all.cy)
+    expect(count_of(near_by, "thud") == 0)
+}
+
+-- How old a guard is when a cut pressed at 30 goes live, as the attacker sees it: young enough to
+-- parry, and at the server already too old where the delay is long enough to tell.
+fn young(lag: int) -> int {
+    if lag < 9 { 10 } else { 5 }
+}
+
+test("6. a parry") {
+    let all = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+    let lag = lag_of(all.ana)
+    let up = 42 - lag - young(lag)
+
+    let parry = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30]),
+        "Bo": Script(spots: at(3), block: [Span(from: up, to: 120)]),
+    ])
+
+    await go(parry, 200)
+    expect(parry.health("Bo") == 100)
+    let (first, _, steps) = parry.span("Ana", "stagger")
+    expect(first == 42)
+    expect(steps == 54)
+    expect(parry.did("Bo", "stagger") == false)
+    let ana = await screen_seen(all.ana)
+    let cy = await screen_seen(all.cy)
+    expect(count_of(cy, "clang") == 1)
+    expect(count_of(ana, "clang") == 1)
+    expect(count_of(ana, "thud") == 0)
+    expect(ana.backs >= 1)
+
+    -- Nobody is struck by the cut after the parry, on her own machine either.
+    let over = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30]),
+        "Bo": Script(spots: at(3), block: [Span(from: up, to: 120)]),
+        "Cy": Script(spots: [Spot(from: -200, x: 50), Spot(from: 44 - lag, x: -3)]),
+    ])
+
+    await go(over, 200)
+    expect(over.health("Cy") == 100)
+    let hers = await screen_seen(all.ana)
+    expect(count_of(hers, "thud") == 0)
+    expect(count_of(hers, "clang") == 1)
+
+    let old = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30]),
+        "Bo": Script(spots: at(3), block: [Span(from: 42 - lag - 15, to: 120)]),
+    ])
+
+    await go(old, 150)
+    expect(old.health("Bo") == 95.5)
+}
+
+test("7. fair to the attacker") {
+    let all = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+    let lag = lag_of(all.ana)
+
+    -- Too old for a parry at the server, young as she saw it.
+    let seen_young = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30]),
+        "Bo": Script(spots: at(3), block: [Span(from: 42 - lag - young(lag), to: 120)]),
+    ])
+
+    await go(seen_young, 200)
+    expect(young(lag) + lag >= 12)
+    expect(seen_young.did("Ana", "stagger"))
+
+    -- A guard she hadn't seen yet.
+    let unseen = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30]),
+        "Bo": Script(spots: at(3), block: [Span(from: 42 - lag // 2, to: 120)]),
+    ])
+
+    await go(unseen, 200)
+    expect(unseen.health("Bo") == 82)
+
+    -- A guard let go, which she still saw.
+    let gone = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30]),
+        "Bo": Script(spots: at(3), block: [Span(from: -40, to: 42 - lag // 2)]),
+    ])
+
+    await go(gone, 200)
+    expect(gone.health("Bo") == 95.5)
+
+    -- A foe who had gone, and whom she still saw.
+    let away = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30]),
+        "Bo": Script(spots: [Spot(from: -200, x: 3), Spot(from: 42 - lag // 2, x: 60)]),
+    ])
+
+    await go(away, 200)
+    expect(away.health("Bo") == 82)
+    let hers = await screen_seen(all.ana)
+    expect(count_of(hers, "thud") == 1)
+}
+
+test("8. a guarded touch") {
+    let _ = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+
+    let guarded = await play_scene([
+        "Ana": Script(spots: at(0), attack: [60, 88]),
+        "Bo": Script(spots: at(3), block: [Span(from: 10, to: 200)]),
+    ])
+
+    await go(guarded, 200)
+    expect(guarded.health("Bo") == 90)
+    expect(not guarded.did("Bo", "stagger"))
+    expect(guarded.count("Ana", "back") == 1)
+}
+
+test("9. a hit breaks off a cut") {
+    let all = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+
+    let broken = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30]),
+        "Bo": Script(spots: at(3), attack: [38]),
+    ])
+
+    await go(broken, 150)
+    expect(broken.health("Bo") == 82)
+    expect(broken.health("Ana") == 100)
+    let (_, _, steps) = broken.span("Bo", "stagger")
+    expect(steps == 25)
+    let bo = await screen_seen(all.bo)
+    expect(bo.backs >= 1)
+
+    let row = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30, 58, 95]),
+        "Bo": Script(spots: at(3)),
+    ])
+
+    await go(row, 300)
+    expect(row.health("Bo") == 22)
+    let (_, _, long) = row.span("Bo", "stagger", 135)
+    expect(long >= 24)
+
+    let shielded = await play_scene([
+        "Ana": Script(spots: at(0), attack: [100]),
+        "Bo": Script(spots: at(3)),
+    ])
+
+    cast_shield(all.bo, id("Bo"))
+    await go(shielded, 190)
+    expect(shielded.health("Bo") == 100)
+    expect(shielded.did("Bo", "stagger"))
+}
+
+test("10. a hit stops both") {
+    let _ = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+    let free = await play_scene(["Ana": Script(spots: at(0), attack: [30])])
+    await go(free, 150)
+    let (_, _, plain) = free.span("Ana", "slash")
+    expect(plain == 36)
+
+    let hit = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30]),
+        "Bo": Script(spots: at(3)),
+    ])
+
+    await go(hit, 150)
+    let (_, _, longer) = hit.span("Ana", "slash")
+    let (_, _, stagger) = hit.span("Bo", "stagger")
+    expect(longer == 40)
+    expect(stagger == 25)
+
+    -- A guard stands still too: let go at 44, it is up until the stop ends.
+    let guard = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30]),
+        "Bo": Script(spots: at(3), block: [Span(from: -40, to: 43)]),
+    ])
+
+    await go(guard, 150)
+    let (_, _, guarded) = guard.span("Ana", "slash")
+    let (_, last, _) = guard.span("Bo", "guard")
+    expect(guarded == 40)
+    expect(last == 46)
+}
+
+test("11. at once, and the server decides") {
+    let all = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+    let lag = lag_of(all.ana)
+
+    let scene = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30], block: [Span(from: 100, to: 130)]),
+        "Bo": Script(spots: at(3)),
+    ])
+
+    await go(scene, 200)
+    let ana = await screen_seen(all.ana)
+    let (cut, told) = first_shown(scene, ana, "Ana", "slash")
+    let (guard, _) = first_shown(scene, ana, "Ana", "guard")
+    expect(cut <= 31)
+    expect(told < 30)
+    expect(guard <= 101)
+
+    for noise in ana.noises {
+        if noise.what == "whoosh" {
+            expect(noise.tick - scene.base == 42)
+        }
+    }
+
+    -- The foe is staggered on her screen only once the server has said so.
+    let (_, hurt) = first_shown(scene, ana, "Bo", "stagger")
+    expect(hurt >= 42)
+    let (frames, wrong) = wrong_poses(scene, ana, "Bo", if lag < 9 { 2 } else { 14 })
+    expect(frames > 100)
+    expect(wrong == 0)
+}
+
+test("12. put right") {
+    let all = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+
+    for press in [28, 30, 32, 34, 36] {
+        let scene = await play_scene([
+            "Ana": Script(spots: at(0), attack: [press, 120]),
+            "Bo": Script(spots: at(3), attack: [26]),
+        ])
+
+        await go(scene, 280)
+        expect(scene.did("Ana", "stagger"))
+        expect(scene.pace("Ana") == 16)
+        expect(scene.health("Bo") == 82)
+        let ana = await screen_seen(all.ana)
+        expect(ana.backs >= 1)
+        expect(ana.again >= 1)
+
+        for (i, noise) in ana.noises.enumerate() {
+            for (j, other) in ana.noises.enumerate() {
+                if j < i and other.what == noise.what and other.of == noise.of {
+                    expect(noise.tick - other.tick > 20)
+                }
+            }
+        }
+
+        expect(count_of(ana, "whoosh") >= 2)
+
+        for fact in ana.facts {
+            expect(fact.pace == 16)
+        }
+
+        -- Her own fighter is in the end what the server says it is.
+        let (_, wrong) = wrong_poses(scene, ana, "Ana", 1)
+        expect(wrong < 40)
+    }
+}
+
+test("13. the right picture, also for one who joins in the middle") {
+    let ana = await join("Ana")
+    let _ = await join("Bo")
+    await task.wait(3)
+    let lag = lag_of(ana)
+
+    let scene = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30, 55, 85, 135, 165, 195, 245, 275]),
+        "Bo": Script(spots: at(30), block: [Span(from: 5, to: 25)]),
+    ])
+
+    await go(scene, 88)
+    let cy = await join("Cy")
+    await go(scene, 330)
+    let late = await screen_seen(cy)
+    let (frames, wrong) = wrong_poses(scene, late, "Ana", if lag < 9 { 2 } else { 14 })
+    expect(frames > 60)
+    expect(wrong == 0)
+    var clips = 0
+
+    for pose in late.poses {
+        if pose.of == id("Ana") and pose.clip == "cleave" and pose.age > 0.1 {
+            clips += 1
+        }
+    }
+
+    expect(clips > 10)
+}
+
+test("14. the pace of what they do") {
+    let _ = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+    let feint = await play_scene(["Ana": Script(spots: at(0), attack: [30], block: [Span(from: 36, to: 60)])])
+    await go(feint, 120)
+    expect(near(feint.pace("Ana", 34), 6.4))
+    expect(near(feint.pace("Ana", 50), 8.8))
+    expect(feint.pace("Ana", 100) == 16)
+
+    let cuts = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30, 55]),
+        "Bo": Script(spots: at(3), attack: [38]),
+    ])
+
+    await go(cuts, 200)
+    expect(near(cuts.pace("Ana", 75), 6.4))
+    expect(cuts.pace("Bo", 55) == 0)
+    expect(cuts.pace("Ana") == 16)
+    expect(cuts.pace("Bo") == 16)
+}
+
+test("15. exactly 16 in the end") {
+    let all = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+
+    for order in [[10, 60, 110], [60, 10, 110], [110, 60, 10], [60, 110, 10]] {
+        let scene = await play_scene([
+            "Ana": Script(spots: at(0), attack: [200, 460, 560]),
+            "Bo": Script(spots: at(10)),
+            "Cy": Script(spots: at(12)),
+        ], |step| {
+            if step == order[1] {
+                chill(fighter("Ana"))
+            }
+        })
+
+        if order[2] < order[3] {
+            await go(scene, order[2])
+            cast_shield(all.ana, id("Ana"))
+            await go(scene, order[3])
+            cast_shield(all.bo, id("Ana"))
+        } else {
+            await go(scene, order[3])
+            cast_shield(all.bo, id("Ana"))
+            await go(scene, order[2])
+            cast_shield(all.ana, id("Ana"))
+        }
+
+        await go(scene, 150)
+        expect(near(scene.pace("Ana"), 16 * 0.7 * 0.81))
+        await go(scene, 700)
+        expect(scene.pace("Ana") == 16)
+    }
+}
+
+test("16. slowed") {
+    let _ = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+
+    let slow = await play_scene(["Ana": Script(spots: at(0))], |step| {
+        if [20, 100, 150, 200].contains(step) {
+            chill(fighter("Ana"))
+        }
+    })
+
+    await go(slow, 445)
+    expect(near(slow.pace("Ana", 60), 11.2))
+    expect(near(slow.pace("Ana", 120), 16 * 0.49))
+    expect(near(slow.pace("Ana", 180), 16 * 0.343))
+    expect(near(slow.pace("Ana", 435), 16 * 0.343))
+    expect(slow.pace("Ana", 444) == 16)
+}
+
+test("17. shields") {
+    let all = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+
+    -- Bo's on Ana first, then her own; burns of 6 eat Bo's first.
+    let two = await play_scene([
+        "Ana": Script(spots: at(0)),
+        "Bo": Script(spots: at(10)),
+    ], |step| {
+        if step == 100 {
+            ignite(fighter("Ana"))
+        }
+    })
+
+    await go(two, 10)
+    cast_shield(all.bo, id("Ana"))
+    await go(two, 40)
+    cast_shield(all.ana, id("Ana"))
+    await go(two, 90)
+    expect(near(two.pace("Ana"), 12.96))
+    await go(two, 255)
+    expect(near(two.pace("Ana"), 14.4))
+    expect(two.health("Ana") == 100)
+    await go(two, 340)
+    expect(two.health("Ana") == 100)
+    expect(near(two.pace("Ana"), 14.4))
+
+    -- What is left is hers, which ends last.
+    await go(two, 505)
+    expect(near(two.pace("Ana"), 14.4))
+
+    -- 30 against 18 and 22: the rest goes to health.
+    let rest = await play_scene([
+        "Ana": Script(spots: at(0)),
+        "Cy": Script(spots: at(3), attack: [100, 126]),
+        "Bo": Script(spots: at(10)),
+    ])
+
+    await go(rest, 10)
+    cast_shield(all.bo, id("Ana"))
+    await go(rest, 200)
+    expect(rest.health("Ana") == 90)
+    expect(rest.pace("Ana") == 16)
+
+    -- 8 s, then it is gone.
+    let over = await play_scene(["Ana": Script(spots: at(0))], |step| {
+        if step == 520 {
+            ignite(fighter("Ana"))
+        }
+    })
+
+    await go(over, 10)
+    cast_shield(all.ana, id("Ana"))
+    await go(over, 475)
+    expect(near(over.pace("Ana"), 14.4))
+    await go(over, 600)
+    expect(over.health("Ana") < 100)
+
+    -- The same caster's again: only one, 30 again.
+    let again = await play_scene([
+        "Ana": Script(spots: at(0)),
+        "Bo": Script(spots: at(5)),
+    ], |step| {
+        if step == 230 or step == 500 {
+            ignite(fighter("Ana"))
+        }
+    })
+
+    await go(again, 10)
+    cast_shield(all.bo, id("Ana"))
+    await go(again, 325)
+    cast_shield(all.bo, id("Ana"))
+    await go(again, 350)
+    expect(near(again.pace("Ana"), 14.4))
+    await go(again, 495)
+    expect(again.health("Ana") == 100)
+    await go(again, 535)
+    expect(again.health("Ana") == 94)
+
+    -- And 8 s again.
+    let longer = await play_scene([
+        "Ana": Script(spots: at(0)),
+        "Bo": Script(spots: at(5)),
+    ], |step| {
+        if step == 560 {
+            ignite(fighter("Ana"))
+        }
+    })
+
+    await go(longer, 10)
+    cast_shield(all.bo, id("Ana"))
+    await go(longer, 325)
+    cast_shield(all.bo, id("Ana"))
+    await go(longer, 600)
+    expect(longer.health("Ana") == 100)
+}
+
+test("18. a burn") {
+    let all = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+
+    let once = await play_scene(["Ana": Script(spots: at(0))], |step| {
+        if step == 20 {
+            ignite(fighter("Ana"))
+        }
+    })
+
+    await go(once, 400)
+    expect(once.line("Ana", 48).health == 100)
+    expect(once.line("Ana", 51).health == 94)
+    expect(once.health("Ana") == 52)
+    expect(not once.did("Ana", "stagger"))
+
+    let twice = await play_scene(["Ana": Script(spots: at(0))], |step| {
+        if step == 20 or step == 100 {
+            ignite(fighter("Ana"))
+        }
+    })
+
+    await go(twice, 500)
+    expect(twice.line("Ana", 108).health == 88)
+    expect(twice.line("Ana", 111).health == 82)
+    expect(twice.health("Ana") == 40)
+
+    let shielded = await play_scene(["Ana": Script(spots: at(0))], |step| {
+        if step == 60 {
+            ignite(fighter("Ana"))
+        }
+    })
+
+    await go(shielded, 10)
+    cast_shield(all.ana, id("Ana"))
+    await go(shielded, 400)
+    expect(shielded.line("Ana", 230).health == 100)
+    expect(shielded.health("Ana") == 82)
+}
+
+test("19. a cast is checked") {
+    let all = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+
+    let far = await play_scene([
+        "Ana": Script(spots: at(0)),
+        "Bo": Script(spots: [Spot(from: -200, x: 40), Spot(from: 60, x: 20)]),
+    ])
+
+    await go(far, 20)
+    cast_shield(all.ana, id("Bo"))
+    await go(far, 58)
+    expect(far.pace("Bo") == 16)
+    await go(far, 70)
+    cast_shield(all.ana, id("Bo"))
+    await go(far, 100)
+    expect(near(far.pace("Bo"), 14.4))
+    await go(far, 330)
+    cast_shield(all.ana, id("Ana"))
+    await go(far, 355)
+    expect(far.pace("Ana") == 16)
+    await go(far, 400)
+    cast_shield(all.ana, id("Ana"))
+    await go(far, 430)
+    expect(near(far.pace("Ana"), 14.4))
+
+    let dead = await play_scene([
+        "Ana": Script(spots: at(0)),
+        "Bo": Script(spots: at(5)),
+    ], |step| {
+        if step == 10 {
+            fighter("Bo").near.health = 5
+            ignite(fighter("Bo"))
+        }
+    })
+
+    await go(dead, 60)
+    cast_shield(all.ana, id("Bo"))
+    cast_ward(all.ana, id("Bo"))
+    await go(dead, 85)
+    expect(fighter("Bo").near.shields.len() == 0)
+    expect(fighter("Bo").near.ward == nil)
+    cast_shield(all.bo, id("Ana"))
+    await go(dead, 110)
+    expect(dead.pace("Ana") == 16)
+    cast_shield(all.ana, id("Ana"))
+    await go(dead, 135)
+    expect(near(dead.pace("Ana"), 14.4))
+}
+
+fn fact(seen: Seen, name: string) -> (number, int, bool) {
+    let of = id(name)
+
+    for fact in seen.facts {
+        if fact.of == of {
+            return (fact.left, fact.shields.len(), fact.burns)
+        }
+    }
+
+    (-2, 0, false)
+}
+
+test("20. what a shield soaks is its wearer's secret") {
+    let all = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+
+    let scene = await play_scene([
+        "Ana": Script(spots: at(0)),
+        "Bo": Script(spots: at(5)),
+    ], |step| {
+        if step == 40 {
+            ignite(fighter("Ana"))
+        }
+    })
+
+    await go(scene, 10)
+    cast_shield(all.bo, id("Ana"))
+    await go(scene, 150)
+    let hers = await screen_seen(all.ana)
+    let caster = await screen_seen(all.bo)
+    let other = await screen_seen(all.cy)
+    let (left, shields, burns) = fact(hers, "Ana")
+    expect(left >= 0 and left <= 12)
+    expect(burns)
+    expect(shields <= 1)
+
+    for seen in [caster, other] {
+        let (left, _, _) = fact(seen, "Ana")
+        expect(left == -1)
+    }
+
+    let (_, near_shields, _) = fact(caster, "Ana")
+    expect(near_shields == 0 or near_shields == 1)
+}
+
+test("D1. a dodge from ready and from a recovery") {
+    let _ = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+    let ready = await play_scene(["Ana": Script(spots: at(0), dodge: [30])])
+    await go(ready, 100)
+    expect(ready.count("Ana", "dodge") == 1)
+    let first = await play_scene(["Ana": Script(spots: at(0), attack: [30], dodge: [55])])
+    await go(first, 140)
+    let (from_1, _, _) = first.span("Ana", "dodge")
+    expect(from_1 == 55)
+    let third = await play_scene(["Ana": Script(spots: at(0), attack: [30, 55, 85], dodge: [130])])
+    await go(third, 240)
+    let (from_3, _, _) = third.span("Ana", "dodge")
+    expect(from_3 == 130)
+    let wind = await play_scene(["Ana": Script(spots: at(0), attack: [30], dodge: [34])])
+    await go(wind, 140)
+    let (kept, _, _) = wind.span("Ana", "dodge")
+    expect(kept == 48)
+    let block = await play_scene(["Ana": Script(spots: at(0), attack: [30], block: [Span(from: 52, to: 100)])])
+    await go(block, 140)
+    let (guard, _, _) = block.span("Ana", "guard")
+    expect(guard >= 66)
+}
+
+test("D2. can't be struck at first") {
+    let all = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+    let lag = lag_of(all.ana)
+
+    -- As she sees it, from its start to its end the blade is live in the first 0.25 s.
+    let safe = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30]),
+        "Bo": Script(spots: at(3), dodge: [42 - lag - 4]),
+    ])
+
+    await go(safe, 150)
+    expect(safe.health("Bo") == 100)
+    expect(not safe.did("Bo", "stagger"))
+    let (_, _, steps) = safe.span("Ana", "slash")
+    expect(steps == 36)
+    let cy = await screen_seen(all.cy)
+    expect(count_of(cy, "thud") == 0)
+    expect(count_of(cy, "clang") == 0)
+
+    -- After that by the same cut.
+    let late = await play_scene([
+        "Ana": Script(spots: at(0), attack: [30]),
+        "Bo": Script(spots: at(3), dodge: [42 - lag - 12]),
+    ])
+
+    await go(late, 150)
+    expect(late.health("Bo") == 82)
+}
+
+test("D3. one press, one dodge") {
+    let all = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+    let once = await play_scene(["Ana": Script(spots: at(0), dodge: [30])])
+    await go(once, 150)
+    let (_, _, steps) = once.span("Ana", "dodge")
+    expect(steps == 24)
+    expect(once.pace("Ana", 40) == 24)
+    expect(once.pace("Ana") == 16)
+    let ana = await screen_seen(all.ana)
+    let (shown, told) = first_shown(once, ana, "Ana", "dodge")
+    expect(shown <= 31)
+    expect(told < 30)
+    let kept = await play_scene(["Ana": Script(dodge: [45], block: [Span(from: 20, to: 60)])])
+    await go(kept, 150)
+    expect(kept.count("Ana", "dodge") == 1)
+    let gone = await play_scene(["Ana": Script(dodge: [30], block: [Span(from: 20, to: 60)])])
+    await go(gone, 150)
+    expect(gone.count("Ana", "dodge") == 0)
+}
+
+test("W1. a ward takes one hit whole") {
+    let all = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+
+    let first = await play_scene([
+        "Ana": Script(spots: at(0)),
+        "Bo": Script(spots: at(3), attack: [100, 220]),
+    ])
+
+    await go(first, 10)
+    cast_ward(all.ana, id("Ana"))
+    cast_shield(all.ana, id("Ana"))
+    await go(first, 180)
+    expect(first.health("Ana") == 100)
+    expect(near(first.pace("Ana"), 14.4))
+    expect(first.did("Ana", "stagger"))
+    await go(first, 300)
+    expect(first.health("Ana") == 100)
+    expect(near(first.pace("Ana"), 14.4))
+
+    let one = await play_scene([
+        "Ana": Script(spots: at(0)),
+        "Bo": Script(spots: at(3), attack: [100, 220]),
+    ])
+
+    await go(one, 10)
+    cast_ward(all.ana, id("Ana"))
+    await go(one, 300)
+    expect(one.health("Ana") == 82)
+    let (_, _, steps) = one.span("Bo", "slash")
+    expect(steps == 40)
+    let lag = lag_of(all.bo)
+
+    let parry = await play_scene([
+        "Ana": Script(spots: at(0), block: [Span(from: 112 - lag - 5, to: 140)]),
+        "Bo": Script(spots: at(3), attack: [100, 220]),
+    ])
+
+    await go(parry, 10)
+    cast_ward(all.ana, id("Ana"))
+    await go(parry, 300)
+    expect(parry.did("Bo", "stagger"))
+    expect(parry.health("Ana") == 100)
+
+    let guarded = await play_scene([
+        "Ana": Script(spots: at(0), block: [Span(from: 50, to: 160)]),
+        "Bo": Script(spots: at(3), attack: [100, 220]),
+    ])
+
+    await go(guarded, 10)
+    cast_ward(all.ana, id("Ana"))
+    await go(guarded, 300)
+    expect(guarded.health("Ana") == 82)
+}
+
+test("W2. one ward at most") {
+    let all = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+
+    let two = await play_scene([
+        "Ana": Script(spots: at(0)),
+        "Bo": Script(spots: at(3), attack: [300, 420]),
+        "Cy": Script(spots: at(10)),
+    ])
+
+    await go(two, 10)
+    cast_ward(all.ana, id("Ana"))
+    await go(two, 40)
+    cast_ward(all.cy, id("Ana"))
+    await go(two, 100)
+    expect(two.pace("Ana") == 16)
+    await go(two, 500)
+    expect(two.health("Ana") == 82)
+
+    let longer = await play_scene([
+        "Ana": Script(spots: at(0)),
+        "Bo": Script(spots: at(3), attack: [600]),
+        "Cy": Script(spots: at(10)),
+    ])
+
+    await go(longer, 10)
+    cast_ward(all.ana, id("Ana"))
+    await go(longer, 200)
+    cast_ward(all.cy, id("Ana"))
+    await go(longer, 700)
+    expect(longer.health("Ana") == 100)
+
+    let over = await play_scene([
+        "Ana": Script(spots: at(0)),
+        "Bo": Script(spots: at(3), attack: [600]),
+    ])
+
+    await go(over, 10)
+    cast_ward(all.ana, id("Ana"))
+    await go(over, 700)
+    expect(over.health("Ana") == 82)
+}
+
+test("W3. a burn passes a ward by") {
+    let all = Three(ana: await join("Ana"), bo: await join("Bo"), cy: await join("Cy"))
+    await task.wait(3)
+
+    let burnt = await play_scene([
+        "Ana": Script(spots: at(0)),
+        "Bo": Script(spots: at(3), attack: [400]),
+    ], |step| {
+        if step == 50 {
+            ignite(fighter("Ana"))
+        }
+    })
+
+    await go(burnt, 10)
+    cast_ward(all.ana, id("Ana"))
+    await go(burnt, 480)
+    expect(burnt.line("Ana", 390).health == 52)
+    expect(burnt.health("Ana") == 52)
+
+    -- A refused one starts no 5 s, and its 5 s are its own.
+    let refused = await play_scene([
+        "Ana": Script(spots: at(0)),
+        "Bo": Script(spots: [Spot(from: -200, x: 40)]),
+        "Cy": Script(spots: at(3), attack: [200]),
+    ])
+
+    await go(refused, 20)
+    cast_ward(all.ana, id("Bo"))
+    await go(refused, 120)
+    cast_ward(all.ana, id("Ana"))
+    await go(refused, 280)
+    expect(refused.health("Ana") == 100)
+
+    let waits = await play_scene([
+        "Ana": Script(spots: at(0)),
+        "Cy": Script(spots: at(3), attack: [100, 400]),
+    ])
+
+    await go(waits, 20)
+    cast_ward(all.ana, id("Ana"))
+    await go(waits, 250)
+    cast_ward(all.ana, id("Ana"))
+    await go(waits, 500)
+    expect(waits.health("Ana") == 82)
+}
+
+test("what 200 fighters cost") {
+    let players: [Player] = []
+
+    for i in 1.. (if REAL { 200 } else { 20 }) {
+        players.push(await join("P{i}"))
+    }
+
+    await measure(players)
+}

@@ -1,0 +1,47 @@
+use rivet.act.{Rules, Thing, Nothing}
+use rigid.{Body, move}
+use road.{Cast}
+
+-- Both cars are one thing, since a crash moves both in one step: they go back together.
+pub struct Near {
+    section: int = 0
+    car: Body = Body()
+    parked: Body = Body(at: CFrame(0, 0, 1000), still: true)
+}
+
+pub struct Keys {
+    throttle: number = 0
+    steer: number = 0
+}
+
+pub type Driven = Thing[Near, Nothing, Nothing, Keys]
+
+pub fn rules(ray: Cast) -> Rules[Near, Nothing, Nothing, Keys, Nothing] {
+    Rules(
+        near: Near(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Keys(),
+        step: |driven, _| {
+            let throttle = math.clamp(driven.hands.throttle, -1, 1)
+            let steer = math.clamp(driven.hands.steer, -1, 1)
+
+            if driven.near.section > 0 {
+                move(driven.near.car, driven.near.parked, throttle, steer, ray)
+            }
+        },
+        close: |mine, theirs| {
+            mine.section == theirs.section and alike(mine.car, theirs.car) and alike(mine.parked, theirs.parked)
+        },
+    )
+}
+
+-- Near enough that nobody sees the difference.
+fn alike(a: Body, b: Body) -> bool {
+    let turn = a.at.LookVector.Dot(b.at.LookVector)
+
+    (a.at.Position - b.at.Position).Magnitude <= 0.05
+        and (a.velocity - b.velocity).Magnitude <= 0.4
+        and (a.spin - b.spin).Magnitude <= 0.1
+        and turn >= 0.99998
+}
