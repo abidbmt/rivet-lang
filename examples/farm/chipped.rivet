@@ -1,0 +1,129 @@
+use field.{Field, Stuff, field, my_field}
+use kit.{Bits}
+use numbers.{METRE}
+use rivet.effect.{Burst, Effect, show, smoke}
+use soil.{Area}
+use stands.{shown_as}
+
+-- What a bullet knocks off what the farm is really made of: splinters, straw, plaster, chips of stone, earth, leaves.
+-- The mark and the sound come from the gun's own kit (shown.rivet).
+
+pub enum Made {
+    Boards
+    Straw
+    Plaster
+    Stones
+    Earth
+    Leaf
+}
+
+-- The rooms of the house, between the inner faces of its walls: what is struck from in there is plaster.
+let ROOMS = Area(west: 4.15, north: -9.85, east: 15.85, south: -2.15)
+
+let BALE = 1.25     -- metres, the least a bale is wide and deep
+
+-- The sacks on their pallet are as wide as a bale.
+let PALLET = Area(west: -15.6, north: 3.4, east: -13.6, south: 5.4)
+
+-- What was struck, by the box that is there.
+pub fn made_of(farm: Field, stuff: Stuff, at: Vector3) -> Made? {
+    let place = at / METRE
+
+    match stuff {
+        Steel => nil
+        Leaves => .Leaf
+        Ground => if ROOMS.has(place.X, place.Z, 0) { .Boards } else { .Earth }
+        Wood => {
+            let bale = farm.near(at.X, at.Z).any(|box| {
+                let size = box.size / METRE
+                box.stuff == .Wood and box.touches(at.X, at.Z, 0.1) and shown_as(box) == .Thing and math.abs(size.X - size.Z) < 0.01 and size.X > BALE - 0.01
+            })
+
+            if bale and not PALLET.has(place.X, place.Z, 0) { .Straw } else { .Boards }
+        }
+        _ => if ROOMS.has(place.X, place.Z, 0) { .Plaster } else { .Stones }
+    }
+}
+
+client fn chips(count: int, color: Color3, size: number, long: number = 0, falls: number = 60) -> Burst {
+    Burst(
+        count: count,
+        picture: Bits.chip,
+        color: color,
+        size: (size, size * 0.8),
+        long: long,
+        lasts: (0.35, 0.9),
+        speed: (5, 24),
+        spread: 42,
+        falls: falls,
+        slows: 1.5,
+    )
+}
+
+client let OFF: [Made: Effect] = [
+    .Boards: Effect(bursts: [
+        chips(9, Color3.fromRGB(205, 172, 122), 0.22, long: 3),
+        chips(5, Color3.fromRGB(92, 78, 62), 0.16, long: 2),
+        smoke(1.3, 0.7, Color3.fromRGB(158, 138, 110), 5),
+    ]),
+    .Straw: Effect(bursts: [
+        chips(16, Color3.fromRGB(214, 190, 122), 0.2, long: 3, falls: 14),
+        smoke(1.8, 1.4, Color3.fromRGB(196, 178, 132), 7),
+    ]),
+    .Plaster: Effect(bursts: [
+        chips(8, Color3.fromRGB(222, 214, 196), 0.16),
+        smoke(2.6, 1.9, Color3.fromRGB(214, 206, 190), 12),
+    ]),
+    .Stones: Effect(bursts: [
+        chips(7, Color3.fromRGB(164, 158, 146), 0.14),
+        smoke(1.7, 1.1, Color3.fromRGB(150, 145, 134), 8),
+    ]),
+    .Earth: Effect(bursts: [
+        chips(10, Color3.fromRGB(62, 50, 36), 0.2),
+        smoke(1.8, 1.1, Color3.fromRGB(104, 90, 70), 7),
+    ]),
+    .Leaf: Effect(bursts: [
+        Burst(
+            count: 7,
+            picture: Bits.leaf,
+            color: Color3.fromRGB(104, 118, 62),
+            size: (0.22, 0.2),
+            lasts: (0.9, 2),
+            speed: (3, 11),
+            spread: 70,
+            falls: 9,
+            slows: 2.5,
+        ),
+    ]),
+]
+
+pub client fn chip_off(stuff: Stuff, at: Vector3, side: Vector3) {
+    let made = made_of(my_field, stuff, at) ?? return
+    show(OFF[made]!, at, side)
+}
+
+let SEEN = 90       -- metres from which falling leaves are seen
+let FLIES = 800     -- metres a second, a bullet
+
+-- A bullet on its way shakes leaves out of the first hedge or tree it goes through.
+pub client fn through_leaves(from: Vector3, way: Vector3) {
+    let (box, share, _) = my_field.first(my_field.hides, from, from + way * (SEEN * METRE), true) ?? return
+
+    if box.stuff == .Leaves {
+        after(share * SEEN / FLIES) {
+            show(OFF[.Leaf]!, from + way * (share * SEEN * METRE), way)
+        }
+    }
+}
+
+test("a bullet knocks off what is seen there") {
+    let metres = |x: number, y: number, z: number| Vector3(x, y, z) * METRE
+    expect(made_of(field, .Stone, metres(4.2, 1.5, -4)) == .Plaster)
+    expect(made_of(field, .Stone, metres(3.8, 1.5, -4)) == .Stones)
+    expect(made_of(field, .Stone, metres(0, 0.8, 9.77)) == .Stones)
+    expect(made_of(field, .Wood, metres(-10, 0.6, 30.4)) == .Straw)
+    expect(made_of(field, .Wood, metres(-9.85, 1, -25)) == .Boards)
+    expect(made_of(field, .Wood, metres(-14.6, 0.5, 5)) == .Boards)
+    expect(made_of(field, .Ground, metres(0, 0, 0)) == .Earth)
+    expect(made_of(field, .Steel, metres(-3.4, 1.5, 26)) == nil)
+}

@@ -1,6 +1,11 @@
 # Written by rivet: each file an asset struct names, and its id on Roblox. Keep it beside rivet.toml.
 
 [[asset]]
+file = "art/place/chip.png"
+hash = "e07fa2c5dec3a49836e54c2da2f06ff8caf224e5cc01caa7988ed6a6c9b9f97e"
+id = 119692415295415
+
+[[asset]]
 file = "art/place/grain/bark-color.jpg"
 hash = "5b88ab5e40f2a5a0777e883bc13bb2fb1371622b349fa3781c896bcc3c0cd120"
 id = 72613435823232
@@ -164,6 +169,11 @@ id = 74201894087506
 file = "art/place/land.glb"
 hash = "4edf700ae088d279a935b1907f33d50dbd878266fc07b9ad15065a2a3dc9bad7"
 id = 81018429161078
+
+[[asset]]
+file = "art/place/leaf.png"
+hash = "33db109360d347293cb229b65330457fe6b9b78042854cb82c4a9b3de95dd1cc"
+id = 104159462862969
 
 [[asset]]
 file = "art/place/sky/bk.jpg"

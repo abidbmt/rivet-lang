@@ -13,6 +13,7 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [stands.rivet](stands.rivet), [built.rivet](built.rivet), [pieces.rivet](pieces.rivet) | What is seen instead: which shape stands on which box, and what grows between them. A box that moves takes its shape along |
 | [soil.rivet](soil.rivet) | Where the ground is grass, mud or track |
 | [kit.rivet](kit.rivet), [dressed.rivet](dressed.rivet) | The shapes themselves, and each player's machine putting them up |
+| [chipped.rivet](chipped.rivet) | What a bullet knocks off what it strikes: splinters, straw, plaster, earth, and leaves out of a hedge |
 | [stood.rivet](stood.rivet) | Tests that what is drawn stands where its box is |
 | [soldier.rivet](soldier.rivet) | What a soldier is here, and who knows what of them |
 | [body.rivet](body.rivet) | How a soldier stood at one moment, for the picture and for a bullet |

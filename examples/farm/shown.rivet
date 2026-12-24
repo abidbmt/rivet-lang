@@ -1,5 +1,6 @@
 use arena.{heard, screen}
 use bodies.{hear_bodies}
+use chipped.{chip_off, through_leaves}
 use clips.{IDLE, RAISE, RELOAD, RELOAD_EMPTY}
 use country.{startle}
 use field.{Stuff, my_field}
@@ -65,6 +66,7 @@ client let GLANCES = 0.2
 struct Dust {
     clock: number
     kind: string
+    stuff: Stuff
     at: Vector3
     side: Vector3
     glances: bool
@@ -81,6 +83,7 @@ client fn strike(stuff: Stuff, at: Vector3, side: Vector3) {
     }
 
     hand?.strikes(kind, at, side)
+    chip_off(stuff, at, side)
     let glances = (kind == "stone" or kind == "steel") and math.random() < GLANCES
 
     if glances {
@@ -89,7 +92,7 @@ client fn strike(stuff: Stuff, at: Vector3, side: Vector3) {
 
     let now = os.clock()
     dust.retain(|one| one.clock > now - 12)
-    dust.push(Dust(clock: now, kind: kind, at: at, side: side, glances: glances))
+    dust.push(Dust(clock: now, kind: kind, stuff: stuff, at: at, side: side, glances: glances))
 }
 
 -- The dust that rose between two moments, once more. Its marks are on the walls already.
@@ -101,6 +104,7 @@ pub client fn dust_again(from: number, till: number) {
             let blow = hand.struck[one.kind]!.copy()
             blow.scar = nil
             show(blow, one.at, one.side)
+            chip_off(one.stuff, one.at, one.side)
 
             if one.glances {
                 play(WHINE, one.at)
@@ -217,6 +221,7 @@ client {
                 }
 
                 fly_off(of, number, from, way)
+                through_leaves(from, way)
             }
             Climb(of) if of == me => answered()
             _ => {}

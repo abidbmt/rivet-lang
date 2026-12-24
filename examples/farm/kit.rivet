@@ -129,6 +129,15 @@ asset struct Pictures {
     sky_up: Image
 }
 
+-- What flies off when a bullet strikes: a chip, which drawn out is a splinter or a straw, and a leaf.
+pub asset struct Bits {
+    @file("art/place/chip.png")
+    chip: Image
+
+    @file("art/place/leaf.png")
+    leaf: Image
+}
+
 -- What throws no shadow worth its cost: what grows low, and what lies far off.
 let NO_SHADOW = ["Grass", "Sward", "Dandelion", "Dock", "Nettles", "Fern", "Mark_", "Pool", "Pane", "Flags", "Fence", "Purlins", "Rail", "Muck", "Hill", "FarWall", "FarTree", "EdgeWall"]
 
