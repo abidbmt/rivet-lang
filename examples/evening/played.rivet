@@ -121,6 +121,7 @@ test("an evening ends when the valley is ours, the camp is lost, or it is late")
 }
 
 test("a radio is heard by whoever has one, and by nobody else") {
+    numbers.caring.one_wound = 0
     at_peace(evening, plan)
     real_players = false
     let ana = await join("Ana")
