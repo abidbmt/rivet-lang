@@ -144,26 +144,14 @@ test("somebody carried bleeds half as fast, and the truck takes them to the doct
     expect(mate.state == .Fit)
 }
 
-client remote fn ask_body() {
-    say_body("{Mine.mine.state} {Mine.mine.paper.name} {Mine.mine.paper.marks.len()}")
+client remote fn body_here() -> string {
+    "{Mine.mine.state} {Mine.mine.paper.name} {Mine.mine.paper.marks.len()}"
 }
 
-player struct BodyHeard {
-    text: string = ""
-}
-
-server remote fn say_body(player: Player, text: string) {
-    if let heard = BodyHeard.of(player) {
-        heard.text = text
-    }
-}
-
-fn body_of(player: Player) -> string {
+test fn body_of(player: Player) -> string {
     -- A body is told of twice a second.
-    await task.wait(0.8)
-    ask_body(player)
-    await task.wait(0.4)
-    BodyHeard.of(player)?.text ?? "gone"
+    await task.wait(1.2)
+    await body_here(player)
 }
 
 test("a player who dies is somebody else minutes later, and knows nothing") {

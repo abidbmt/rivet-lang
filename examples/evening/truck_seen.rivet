@@ -1,4 +1,6 @@
+use evening_clock.{seconds}
 use numbers.{METRE}
+use weather.{light}
 use wheels.{TRUCK, truck_here}
 
 -- The truck as every screen draws it.
@@ -8,8 +10,18 @@ struct Piece {
     at: CFrame
 }
 
+-- Its glass, which glows, and the light it throws.
+struct Lamp {
+    glass: Part
+    light: SpotLight
+}
+
+-- They burn once one sees no farther than this share of how far one sees by day.
+let DUSK = 0.8
+
 client let pieces: [Piece] = []
 client let round: [Part] = []
+client let lamps: [Lamp] = []
 client var now = CFrame()
 client var speed = 0.0
 
@@ -46,8 +58,35 @@ client fn part(size: Vector3, color: Color3, shape: Enum.PartType = .Block) -> P
     )
 }
 
-client fn piece(at: Vector3, size: Vector3, color: Color3) {
-    pieces.push(Piece(part: part(size, color), at: CFrame(at * METRE)))
+client fn piece(at: Vector3, size: Vector3, color: Color3) -> Part {
+    let made = part(size, color)
+    pieces.push(Piece(part: made, at: CFrame(at * METRE)))
+    made
+}
+
+-- A lamp in its front, or at its tail, where whoever looks for it in the dark finds it.
+client fn lamp(x: number, front: bool) {
+    let glass = if front {
+        piece(Vector3(x, 1, -3.2), Vector3(0.24, 0.24, 0.06), Color3.fromRGB(255, 236, 200))
+    } else {
+        piece(Vector3(x, 0.75, 3.22), Vector3(0.16, 0.1, 0.06), Color3.fromRGB(190, 40, 30))
+    }
+
+    let light = SpotLight(
+        Face: if front { .Front } else { .Back },
+        Angle: if front { 60 } else { 120 },
+        Range: if front { 60 } else { 4 * METRE },
+        Brightness: if front { 3 } else { 0.8 },
+        Color: glass.Color,
+        Enabled: false,
+        Parent: glass,
+    )
+
+    lamps.push(Lamp(glass: glass, light: light))
+}
+
+pub client fn lamps_burn() -> bool {
+    lamps.all(|lamp| lamp.light.Enabled)
 }
 
 client {
@@ -60,6 +99,11 @@ client {
     piece(Vector3(-1.05, 1.1, 0.95), Vector3(0.08, 0.8, 4.4), green)
     piece(Vector3(1.05, 1.1, 0.95), Vector3(0.08, 0.8, 4.4), green)
     piece(Vector3(0, 1.1, -1.25), Vector3(2.1, 0.8, 0.08), green)
+
+    for x in [-0.75, 0.75] {
+        lamp(x, front: true)
+        lamp(x, front: false)
+    }
 
     for _ in 1..TRUCK.axles.len() * 2 {
         round.push(part(Vector3(0.3, 0.9, 0.9), dark, shape: .Cylinder))
@@ -83,6 +127,15 @@ pub client fn draw_truck(dt: number) {
     if let sound = engine {
         sound.PlaybackSpeed = 0.45 + fast / 11 * 0.75
         sound.Volume = 0.16 + fast / 11 * 0.3
+    }
+
+    let dark = light(seconds()) < DUSK
+
+    if dark != lamps_burn() {
+        for lamp in lamps {
+            lamp.light.Enabled = dark
+            lamp.glass.Material = if dark { .Neon } else { .SmoothPlastic }
+        }
     }
 
     for piece in pieces {

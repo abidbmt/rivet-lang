@@ -14,24 +14,8 @@ use voice.{real_players}
 -- The first minute of a player, played by a script for its tests.
 
 -- What stands on the player's screen: read there, not on the server.
-client remote fn ask_words() {
-    say_words(first_words())
-}
-
-player struct Read {
-    text: string = ""
-}
-
-server remote fn say_words(player: Player, text: string) {
-    if let read = Read.of(player) {
-        read.text = text
-    }
-}
-
-fn words_of(player: Player) -> string {
-    ask_words(player)
-    await task.wait(0.5)
-    Read.of(player)?.text ?? "gone"
+client remote fn words_of() -> string {
+    first_words()
 }
 
 -- The player's hands walk, or run, straight ahead for so many seconds.
