@@ -153,7 +153,7 @@ main.rivet:18:20: error[asset]: `Carbine.gun.Body` has no `Muzle` in `art/carbin
 - **The file** is a `.glb`, which Blender writes with File, Export, glTF 2.0, or a `.rbxm` saved from Studio. One stud is one unit of the file.
 - **Names.** Each object is a part, each empty in it an `Attachment`, each bone a `Bone`, a group a `Model`. Two of the same name side by side, or a name with a dot or a space, such as Blender's `Cube.001`, is reached with `FindFirstChild`.
 - **`Carbine.gun`** is the model itself, kept in ReplicatedStorage; `Carbine.gun.Clone()` is a copy to use. As a type, `Carbine.gun` is such a copy, and `Carbine.gun.Body` that part of one.
-- **`wall: MeshPart`** instead of `Model` is for a file that holds one part.
+- **`wall: MeshPart`** instead of `Model` is for a file that holds one part, and `kit: Folder` for a folder saved from Studio, with whatever is in it: a model, its sounds, its lights.
 - **A shape shown many times** in the file goes up once and is drawn together, however the file holds it.
 - **Its look** is the file's: colours, pictures, and how clear or leaf-like a picture is. A material in Blender named as a `MaterialVariant` in the game's `place/`, such as `Bricks`, becomes that one.
 - **Before it is uploaded,** the parts are grey boxes of the right size and place, so the game is written and tested without waiting.

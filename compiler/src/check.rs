@@ -4415,13 +4415,13 @@ impl<'a> Checker<'a> {
             _ if image => false,
             Some("Animation") if matches!(self.p.types.get(ty), Ty::Class(_)) => false,
             Some("Sound") if matches!(self.p.types.get(ty), Ty::Class(_)) => true,
-            Some("Model" | "MeshPart") if matches!(self.p.types.get(ty), Ty::Class(_)) => false,
+            Some(c) if SHAPES.contains(&c) && matches!(self.p.types.get(ty), Ty::Class(_)) => false,
             _ => {
                 self.diags.push(
                     Diagnostic::new(
                         name.span,
                         format!(
-                            "an asset struct holds `Model`s, `MeshPart`s, `Animation`s, `Sound`s and `Image`s: `{n}` is a `{}`",
+                            "an asset struct holds `Model`s, `MeshPart`s, `Folder`s, `Animation`s, `Sound`s and `Image`s: `{n}` is a `{}`",
                             self.p.types.name(ty)
                         ),
                     )
@@ -4430,7 +4430,7 @@ impl<'a> Checker<'a> {
                 return ty;
             }
         };
-        let model = matches!(class.as_deref(), Some("Model" | "MeshPart"));
+        let model = class.as_deref().is_some_and(|c| SHAPES.contains(&c));
         if let Some(d) = default {
             self.diags.push(
                 Diagnostic::new(
@@ -5046,12 +5046,7 @@ impl<'a> Checker<'a> {
         let t = self.p.structs[sid as usize].fields[i as usize].1;
         match self.p.types.get(t) {
             Ty::Kids(_) => true,
-            Ty::Class(c) => {
-                matches!(
-                    api().classes[*c as usize].name.as_str(),
-                    "Model" | "MeshPart"
-                )
-            }
+            Ty::Class(c) => SHAPES.contains(&api().classes[*c as usize].name.as_str()),
             _ => false,
         }
     }
@@ -21248,6 +21243,10 @@ pub(crate) fn given_methods(class: u32) -> Vec<(&'static str, &'static str)> {
     }
     out
 }
+
+/// What of an asset struct is a file's own Instances: a model, one part, or a
+/// folder of things that belong together, saved from Studio.
+const SHAPES: [&str; 3] = ["Model", "MeshPart", "Folder"];
 
 /// The file `@file` names, checked: a path in the game's folder, with `/`
 /// between folders, of a kind Open Cloud uploads as that asset (Assets API,
