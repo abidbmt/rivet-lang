@@ -906,23 +906,26 @@ test("who gets into a car that wasn't near enough yet is still seen, and the car
         made
     }
 
-    let r = rig(ana, make)
-    let _ = r.server.add(ana)
-    let other = r.server.add()
-    let car = r.server.add()
-    other.near.x = 55
-    car.near.x = 63
-    car.near.out = true
-    r.run(120)
-    let before = r.screen.things().len()
-    other.near.acts = car.id
-    other.near.x = 0
-    r.run(120)
-    let its = r.screen.at.thing(other.id)
-    let place = if let its = its { r.screen.place(its) } else { nil }
-    print("{before} things, then {r.screen.things().len()}, and who got in is at {place?.Position ?? Vector3.zero}")
-    expect(before == 2 and r.screen.things().len() == 3)
-    expect(place?.Position?.X == 63)
+    for car_first in [true, false] {
+        let r = rig(ana, make)
+        let _ = r.server.add(ana)
+        let first = r.server.add()
+        let second = r.server.add()
+        let (car, other) = if car_first { (first, second) } else { (second, first) }
+        other.near.x = 55
+        car.near.x = 63
+        car.near.out = true
+        r.run(120)
+        let before = r.screen.things().len()
+        other.near.acts = car.id
+        other.near.x = 0
+        r.run(120)
+        let its = r.screen.at.thing(other.id)
+        let place = if let its = its { r.screen.place(its) } else { nil }
+        print("{before} things, then {r.screen.things().len()}, and who got in is at {place?.Position ?? Vector3.zero}")
+        expect(before == 2 and r.screen.things().len() == 3)
+        expect(place?.Position?.X == 63)
+    }
 }
 
 test("who takes a thing over runs its first steps whole, and hears its sounds once") {

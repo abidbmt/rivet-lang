@@ -369,6 +369,9 @@ pub struct RivetTrack[N, O] {
     past_own: RivetPast[O] = RivetPast()
     held: [int] = []
     tick: int = 0
+
+    -- The last step whose moving things it was counted among.
+    counted: int = -1
     ticks: [int] = []
     nears: [N] = []
     evens: [bool] = []
@@ -1359,10 +1362,31 @@ struct RivetViewer[N, O, E] {
     said: [RivetSaid[E]] = []
 }
 
--- A row, and the thing's own to write after it.
+-- A row, and the thing's own to write after it. What it is in bytes is the same for everybody who goes
+-- on from the same step, below the same row: written once.
 struct RivetNews[N, O] {
     row: RivetRow
     track: RivetTrack[N, O]
+    written: [int: buffer] = [:]
+}
+
+-- A message, from the parts that are written already.
+fn joined(parts: [buffer]) -> buffer {
+    var size = 0
+
+    for part in parts {
+        size += buffer.len(part)
+    }
+
+    let all = buffer.create(size)
+    var at = 0
+
+    for part in parts {
+        buffer.copy(all, at, part)
+        at += buffer.len(part)
+    }
+
+    all
 }
 
 -- The hosts that run, by name: their hands and beats go by it.
@@ -2010,15 +2034,15 @@ pub struct Host[N, O, K, H, E] {
         if news {
             viewer.count += 1
             head.count = viewer.count
-            var at = self.rules.head_sends.write(0, head, nil)
+            let parts = [self.head_of(head)]
             var last = 0
 
             for one in viewer.news {
-                at = self.write_row(at, viewer, one, holds, last)
+                parts.push(self.bytes_of(viewer, one, holds, last))
                 last = one.row.id
             }
 
-            self.show(viewer.player, self.rules.row_sends.taken(at))
+            self.show(viewer.player, joined(parts))
 
             viewer.news = []
             viewer.gone = []
@@ -2035,45 +2059,62 @@ pub struct Host[N, O, K, H, E] {
 
         let moving = viewer.moving
         viewer.moving = []
-        let start = self.rules.head_sends.write(0, head, nil)
-        var at = start
-        var last = 0
         viewer.margin = UNHEARD
+        let start = self.head_of(head)
+        var parts = [start]
+        var size = buffer.len(start)
+        var last = 0
 
         for one in moving {
-            let after = self.write_row(at, viewer, one, holds, last)
+            var part = self.bytes_of(viewer, one, holds, last)
 
-            if after > MOST_BYTES and at > start {
-                self.newest(viewer.player, self.rules.row_sends.taken(at))
-                at = self.write_row(self.rules.head_sends.write(0, head, nil), viewer, one, holds, 0)
-            } else {
-                at = after
+            if size + buffer.len(part) > MOST_BYTES and parts.len() > 1 {
+                self.newest(viewer.player, joined(parts))
+                parts = [start]
+                size = buffer.len(start)
+                part = self.bytes_of(viewer, one, holds, 0)
             }
 
+            parts.push(part)
+            size += buffer.len(part)
             last = one.row.id
         }
 
-        self.newest(viewer.player, self.rules.row_sends.taken(at))
+        self.newest(viewer.player, joined(parts))
+    }
+
+    fn head_of(self, head: RivetHead[E]) -> buffer {
+        let sends = self.rules.head_sends
+        sends.taken(sends.write(0, head, nil))
     }
 
     -- What a message says of a thing: from what this player's side holds of it, or whole where it holds
     -- nothing yet.
-    fn write_row(self, at: int, viewer: RivetViewer[N, O, E], news: RivetNews[N, O], holds: int, last: int) -> int {
-        let row = news.row
-        let track = news.track
+    fn bytes_of(self, viewer: RivetViewer[N, O, E], news: RivetNews[N, O], holds: int, last: int) -> buffer {
+        let (row, track, rules) = (news.row, news.track, self.rules)
         let knows = holds >= 0 and holds >= (viewer.knows[row.id] ?? holds + 1) and (not row.own or track.past_own.at(holds) != nil)
+        let from = if knows { holds + 1 } else { 0 }
+
+        let key = from * 0x1000000 + last
+
+        if let written = news.written[key] {
+            return written
+        }
+
         row.whole = not knows
-        var after = self.rules.row_sends.write(at, row, RivetRow(id: last))
+        var at = rules.row_sends.write(0, row, RivetRow(id: last))
 
         if row.near {
-            after = self.rules.near_sends.write(after, track.near, if knows { track.past_near.at(holds) } else { nil })
+            at = rules.near_sends.write(at, track.near, if knows { track.past_near.at(holds) } else { nil })
         }
 
         if row.own {
-            after = self.rules.own_sends.write(after, track.own!, if knows { track.past_own.at(holds) } else { nil })
+            at = rules.own_sends.write(at, track.own!, if knows { track.past_own.at(holds) } else { nil })
         }
 
-        after
+        let written = rules.row_sends.taken(at)
+        news.written[key] = written
+        written
     }
 
     -- Runs it on Roblox: a step 60 times a second, for every player who can play.
@@ -2659,9 +2700,9 @@ pub struct Screen[N, O, K, H, E] {
         self.first = self.at.tick
     }
 
-    -- What a message says of each thing, and how many there were, or -1 where one goes on from what this
-    -- side doesn't hold. Only the messages that are never lost make a thing: one of the others may come
-    -- after it is gone.
+    -- What a message says of each thing, and how many of them this side holds now and didn't, each once
+    -- however often a message comes, or -1 where one goes on from what this side doesn't hold. Only the
+    -- messages that are never lost make a thing: one of the others may come after it is gone.
     fn take(self, data: buffer, head: RivetHead[E], from: int, makes: bool) -> int {
         let size = buffer.len(data)
         let tick = head.tick
@@ -2675,7 +2716,6 @@ pub struct Screen[N, O, K, H, E] {
             let (row, after) = rules.row_sends.read(data, place, RivetRow(id: last))
             place = after
             last = row.id
-            taken += 1
             let track_then = self.known[row.id]?.track
             let near_then = if row.whole { nil } else { track_then?.past_near?.at(since) }
             let own_then = if row.whole { nil } else { track_then?.past_own?.at(since) }
@@ -2729,6 +2769,11 @@ pub struct Screen[N, O, K, H, E] {
 
             let known = thing!
             let track = known.track
+
+            if tick > track.counted and not makes {
+                track.counted = tick
+                taken += 1
+            }
 
             -- What the next messages go on from, which the game never holds.
             if let near = near {
@@ -2813,6 +2858,12 @@ pub struct Screen[N, O, K, H, E] {
             track.memories = [:]
             track.held = row.held
             thing.presses = presses_of(thing.hands, self.layout)
+
+            -- What moves may have been told of a later step already, before the word that it is hers.
+            track.tick = math.min(track.tick, tick)
+            track.ticks = []
+            track.nears = []
+            track.evens = []
 
             -- It may run some steps before it is put right for the first time.
             thing.own_part = copy_if(own)

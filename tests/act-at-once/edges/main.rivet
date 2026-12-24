@@ -642,6 +642,22 @@ test("whatever a client sends, the game goes on") {
         expect(one.hands.lean == 0)
     }
 
+    -- A byte too many, or one too few, and none of it is taken.
+    r.screen.hands.hold = true
+    r.run(2)
+    let held = "{real[1]}"
+
+    for size in [string.len(held) + 1, string.len(held) - 1] {
+        let bytes = buffer.create(size)
+        buffer.writestring(bytes, 0, held, math.min(size, string.len(held)))
+        r.server.hear(ana, buffer.readstring(bytes, 0, size))
+
+        for _ in 1..30 {
+            r.server.turn()
+            expect(not one.hands.hold)
+        }
+    }
+
     for _ in 1..10000 {
         r.server.hear(ana, good[40])
     }
@@ -796,6 +812,161 @@ test("what a message rounds, or leaves out, sends nobody back") {
     expect(screen.backs == backs + 1)
     expect(math.abs(screen.own()!.own().tired * 7 - screen.at.tick - was) < 1e-6)
     expect(screen.own()!.own().slack >= slack + 30)
+}
+
+-- What a crowd is told of: more things that move than one message holds, one of which changes something
+-- else now and then.
+struct Member {
+    @sent(nearest: 0.01)
+    x: number = 0
+
+    marks: int = 0
+    name: string = "one of many"
+}
+
+struct Crowd {
+    server: Host[Member, Nothing, Nothing, Hands, Nothing]
+    screen: Screen[Member, Nothing, Nothing, Hands, Nothing]
+    wire: Wire
+    random: Random
+    bytes: number = 0
+
+    -- Each thing's `x` and `marks` after each step, as `id * 100000 + step`.
+    log: [int: (number, int, string)] = [:]
+    last: [int: int] = [:]
+    wrong: int = 0
+
+    fn run(self, steps: int) {
+        for _ in 1..steps {
+            self.screen.frame(1 / 60)
+            self.wire.deliver(self.wire.now + 1 / 60)
+            self.server.turn()
+
+            for thing in self.server.at.things() {
+                self.log[thing.id * 100000 + self.server.at.tick] = (thing.near.x, thing.near.marks, thing.near.name)
+            }
+
+            for (id, thing) in self.screen.known {
+                let track = thing.track
+                let (x, marks, name) = self.log[id * 100000 + track.tick] ?? continue
+
+                if math.abs(track.near.x - x) > 0.0051 or track.near.marks != marks or track.near.name != name or track.tick < (self.last[id] ?? 0) {
+                    self.wrong += 1
+                }
+
+                self.last[id] = track.tick
+            }
+        }
+    }
+}
+
+fn crowd(player: Player, count: int, seed: int = 1, letters: int = 0) -> Crowd {
+    let random = Random.new(seed)
+
+    let act = || Rules(
+        near: Member(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Hands(),
+        step: |one: Thing[Member, Nothing, Nothing, Hands], at: Step[Member, Nothing, Nothing, Hands, Nothing]| {
+            if one.player == nil {
+                one.near.x += 0.13 + one.id / 100
+
+                if at.server and random.NextNumber() < 0.05 {
+                    one.near.marks += 1
+                }
+
+                if letters > 0 {
+                    one.near.name = "{string.rep("a", letters)}{at.tick}"
+                }
+            }
+        },
+    )
+
+    let made = Crowd(
+        server: host(act()),
+        screen: screen_of(act(), player, |_| {}),
+        wire: Wire(ping: 0.1, random: Random.new(seed)),
+        random: random,
+    )
+
+    connect(made.wire, made.server, made.screen)
+
+    for _ in 1..count {
+        let _ = made.server.add()
+    }
+
+    made
+}
+
+test("what a side holds is what the other goes on from, whatever is lost, late or comes twice") {
+    let ana = await join("Ana")
+
+    -- Many in one message, and of the long ones each in its own.
+    for (seed, count, letters) in [(1, 150, 0), (2, 150, 0), (3, 4, 500), (4, 4, 500)] {
+        let all = crowd(ana, count, seed, letters)
+        let send = all.server.newest
+
+        all.server.newest = |player, data| {
+            for _ in 1.. (if all.random.NextNumber() < 0.2 { 2 } else { 1 }) {
+                send(player, data)
+            }
+        }
+
+        all.wire.loss = 20
+        all.wire.jitter = 0.06
+
+        for _ in 1..20 {
+            all.run(15)
+            let _ = all.server.add()
+            let things = all.server.at.things()
+            all.server.remove(things[all.random.NextInteger(1, things.len())])
+        }
+
+        expect(all.wrong == 0)
+        expect(all.screen.holds > all.server.at.tick - 60)
+    }
+}
+
+test("who holds what was told is told only what changed, also who only watches") {
+    let ana = await join("Ana")
+
+    for plays in [true, false] {
+        let all = crowd(ana, 20)
+        var bytes = 0
+
+        if plays {
+            let _ = all.server.add(ana)
+        }
+
+        for send in [all.server.newest] {
+            all.server.newest = |player, data| {
+                bytes += buffer.len(data)
+                send(player, data)
+            }
+        }
+
+        all.run(60)
+        bytes = 0
+        all.run(60)
+
+        -- Thirty messages of twenty things, each of 26 bytes when it is told whole.
+        print("{bytes / 30 / 20} bytes a thing")
+        expect(bytes / 30 / 20 < 10)
+    }
+}
+
+test("the least change that is sent is told") {
+    let ana = await join("Ana")
+    let all = crowd(ana, 0)
+    let one = all.server.add(ana)
+    all.run(60)
+
+    for _ in 1..5 {
+        one.near.x += 0.01
+        all.run(20)
+        expect(math.abs(all.screen.own()!.track.near.x - one.near.x) < 0.006)
+    }
 }
 
 -- She walks a stud a step, and is drawn by the library.
