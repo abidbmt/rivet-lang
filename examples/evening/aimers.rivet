@@ -181,18 +181,13 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
         return true
     }
 
-<<<<<<< HEAD
     if rifle.next <= 0 and turned < wide * 2 {
-        hands.gun.fire.press()
-=======
-    if own.next <= 0 and turned < wide * 2 {
         if mate_ahead(evening, who, from, from + mark) {
             aim.burst = 0
             return true
         }
 
-        hands.fire.press()
->>>>>>> origin/main
+        hands.gun.fire.press()
         aim.burst -= 1
 
         if aim.burst == 0 {
