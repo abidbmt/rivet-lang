@@ -1392,3 +1392,145 @@ test("a press while the line gets a second slower sounds once") {
     print("wrong: {wrong.join("; ")}")
     expect(wrong.len() == 0)
 }
+
+test("her steps run again once for what the server alone knew, also when it is told in two messages") {
+    let ana = await join("Ana")
+    var pushes = 0
+    var backs = 0
+
+    for seed in 1..6 {
+        let r = rig(ana, || rules(|one, at| {
+            one.near.load = string.rep(string.char(65 + at.tick % 26), 600)
+        }), jitter: 0.03, seed: seed)
+
+        let all = [r.server.add(ana), r.server.add(ana)]
+        r.run(120)
+        let was = r.screen.backs
+
+        for _ in 1..6 {
+            for one in all {
+                one.near.x += 10
+            }
+
+            pushes += 1
+            r.run(60)
+        }
+
+        backs += r.screen.backs - was
+    }
+
+    print("{pushes} times, and her steps ran again {backs} times")
+    expect(backs == pushes)
+}
+
+test("who walks behind somebody is drawn behind them") {
+    let ana = await join("Ana")
+    var worst: number = 0
+    var back = 0
+
+    for speed in [2, 4, 16] {
+        let r = rig(ana, || {
+            let act = rules(|one, at| {
+                if one.id == 1 {
+                    one.near.x += speed / 60
+                } else if let him = at.place(at.thing(1) ?? return) {
+                    one.near.x = him.Position.X - 3
+                }
+            })
+
+            act.kind = |_| .Person
+            act.place = |one| CFrame(one.near.x, 0, 0)
+            act
+        })
+
+        let _ = r.server.add()
+        let _ = r.server.add(ana)
+        r.run(60)
+        var last = -math.huge
+
+        for n in 1..600 {
+            r.wire.deliver(r.wire.now + 1 / 120)
+
+            if n % 2 == 0 {
+                r.server.turn()
+            }
+
+            r.screen.frame(1 / 120)
+            let at = r.screen.place(r.screen.at.thing(2)!)!.Position.X
+            worst = math.max(worst, math.abs(at - r.own().x))
+
+            if at < last - 0.001 {
+                back += 1
+            }
+
+            last = at
+        }
+    }
+
+    print("{string.format("%.2f", worst)} studs from her place at most, and {back} frames go back")
+    expect(worst < 3 and back == 0)
+}
+
+test("her step finds who rides a car that every screen runs in that car") {
+    let ana = await join("Ana")
+    var worst: number = 0
+    var times = 0
+
+    let r = rig(ana, || {
+        let act = rules(|one, at| {
+            if one.id == 1 {
+                one.near.x += 1
+            }
+
+            if one.id == 3 and not at.server and at.tick > 200 {
+                times += 1
+                worst = math.max(worst, (at.place(at.thing(2)!)!.Position - at.place(at.thing(1)!)!.Position).Magnitude)
+            }
+        })
+
+        act.kind = |one| match one.id {
+            1 => .Together
+            2 => .Rider(1)
+            _ => .Person
+        }
+
+        act.place = |one| CFrame(if one.id == 1 { one.near.x } else { 0 }, 0, 0)
+        act
+    })
+
+    for _ in 1..2 {
+        let _ = r.server.add()
+    }
+
+    let _ = r.server.add(ana)
+
+    -- Four steps in each frame.
+    r.run(400, each: 4)
+    print("{times} times, {worst} studs from the car at most")
+    expect(times > 100 and worst < 0.01)
+}
+
+test("what every screen runs sees each other as they were before the step, whichever steps first") {
+    let ana = await join("Ana")
+
+    let r = rig(ana, || {
+        let act = rules(|one, at| {
+            for other in at.things() {
+                if other.id != one.id {
+                    one.near.x = at.near(other).x + 1
+                }
+            }
+        })
+
+        act.kind = |_| .Together
+        act.place = |one| CFrame(one.near.x, 0, 0)
+        act
+    })
+
+    let _ = r.server.add()
+    let hers = r.server.add(ana)
+    r.run(200)
+    let ahead = r.screen.at.tick - r.server.at.tick
+    print("the server has {hers.near.x}, and her screen, {ahead} steps ahead, {r.own().x}")
+    expect(r.own().x == hers.near.x + ahead)
+}
