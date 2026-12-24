@@ -16,7 +16,10 @@ root, dest = sys.argv[1], sys.argv[2]
 games = {}
 for game in sorted(os.listdir(root)):
     d = os.path.join(root, game)
-    # A game with packages needs them, which the playground doesn't have.
+    # Only games with a page open there. One with packages needs them, which
+    # the playground doesn't have.
+    if not os.path.isfile(os.path.join(root, "..", "site", "games", game + ".md")):
+        continue
     if not os.path.isfile(os.path.join(d, "main.rivet")) or os.path.exists(os.path.join(d, "rivet.toml")):
         continue
     files = []
