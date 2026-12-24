@@ -50,7 +50,8 @@ pub player struct Led {
     by: int = 0
     name: string = ""
 
-    -- Whether they are too far away to walk after.
+    -- Whether they are on the way, and whether they are too far away to walk after.
+    goes: bool = false
     far: bool = false
 }
 
@@ -66,6 +67,7 @@ every(1) {
 
         led.by = leader.id
         led.name = leader.name
+        led.goes = not in_camp(leader.at) or (arena.at.thing(leader.id)?.near.body.flat_speed() ?? 0) > METRE
         led.far = (leader.at - man.at).Magnitude > FAR * METRE
     }
 }
@@ -78,12 +80,13 @@ every(1) {
 client fn free() -> Soldier? {
     let me = screen.own() ?? return nil
     let mine = Mine.mine
-    let busy = mine.word != "fit" or mine.helps or mine.carries or first_words() != ""
+    let busy = mine.word != "fit" or mine.helps or mine.carries or first_words() != "" or line != ""
+    let on_foot = me.near.doing == .Up and me.near.body.climb == nil
 
-    if busy or reading or played != nil or line != "" or me.near.doing != .Up or me.near.body.climb != nil { nil } else { me }
+    if busy or reading or played != nil or not on_foot { nil } else { me }
 }
 
-client fn in_camp(at: Vector3) -> bool {
+fn in_camp(at: Vector3) -> bool {
     (at - Place.Camp.at()).Magnitude < Place.Camp.round()
 }
 
@@ -103,13 +106,8 @@ client fn in_danger(me: Soldier) -> bool {
 -- From the player's feet to their leader's, once that one is on the way and while they see each other.
 client fn to_leader() -> Vector3? {
     let me = screen.own() ?? return nil
-    let leader = (screen.at.thing(Led.mine.by) ?? return nil).near.body
-
-    if in_camp(leader.at) and leader.flat_speed() < METRE {
-        nil
-    } else {
-        leader.at - me.near.body.at
-    }
+    let leader = screen.at.thing(Led.mine.by) ?? return nil
+    if Led.mine.goes { leader.near.body.at - me.near.body.at } else { nil }
 }
 
 -- From the player's feet to the truck, while it waits in the camp.
