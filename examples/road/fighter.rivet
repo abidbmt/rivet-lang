@@ -1,6 +1,6 @@
 use rivet.act.{RATE}
 use chance.{bell}
-use crew.{muzzle}
+use crew.{angles, muzzle}
 use ground.{ground}
 use pilot.{Driver, drive_to, stand}
 use pointing.{show_crew}
@@ -230,7 +230,8 @@ fn lay(fighter: Fighter, car: Car, gunner: Mover, man: Man, turret: Turret, tick
 
     if other == nil {
         -- Slowly from side to side, looking for somebody.
-        hands.turn = math.sin(tick / RATE * 0.25 + fighter.number) * 0.6
+        let (yaw, _) = angles(car.motion.at.LookVector)
+        hands.turn = yaw + math.sin(tick / RATE * 0.25 + fighter.number) * 0.6
         hands.lift = 0
         fighter.held = 0
         return
@@ -248,13 +249,13 @@ fn lay(fighter: Fighter, car: Car, gunner: Mover, man: Man, turret: Turret, tick
     }
 
     let (way, takes) = wants(fighter, car, other, shell, from)
-    let inside: Vector3 = car.motion.at.VectorToObjectSpace(way)
+    let (yaw, pitch) = angles(way)
 
     -- His hand is thrown about while the car rolls.
     let shakes = 0.0008 + car.motion.speed.Magnitude * 0.0012
     let t = tick / RATE + fighter.number * 5
-    hands.turn = math.atan2(-inside.X, -inside.Z) + shakes * math.sin(t * 2.3)
-    hands.lift = math.asin(math.clamp(inside.Y, -1, 1)) + shakes * math.sin(t * 3.1 + 1)
+    hands.turn = yaw + shakes * math.sin(t * 2.3)
+    hands.lift = pitch + shakes * math.sin(t * 3.1 + 1)
 
     let size = 1 / math.max((middle(other) - from).Magnitude, 30)
     fighter.held = if (points - way).Magnitude < math.max(size * 0.5, 0.0015) { fighter.held + 1 / RATE } else { 0 }

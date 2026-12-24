@@ -91,15 +91,24 @@ pub enum Moves {
 pub struct Turret {
     gun: Vector3           -- where the gun hinges
     sight: Vector3
+
+    -- The gunner's eye while he doesn't look through the sight: over the roof, with the barrel under it.
+    over: Vector3
+
     long: number           -- from the hinge to the muzzle
     up: number
     down: number
     turns: number
     lifts: number
+
+    -- How much of the vehicle's turning and rocking a gyroscope takes off the gun: 0 without one, 1 for all of it. It works
+    -- as long as the turret isn't hit.
+    steadied: number = 0
+
     shells: [Shell]
     loads: number          -- seconds from one shot to the next, with somebody to load it
     alone: number          -- and when the gunner does it himself
-    narrow: number         -- how many degrees the sight shows
+    narrow: [number]       -- how many degrees the sight shows, for each step of its zoom
 }
 
 pub struct Vehicle {

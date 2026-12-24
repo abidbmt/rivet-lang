@@ -1,0 +1,85 @@
+use aboard.{mine}
+use crew.{way_of}
+use seats.{led_by, numbered, sit}
+use umpire.{station}
+use view.{played}
+
+-- The gun and the gunner's picture, while the car drives over the ruts.
+
+client remote fn drive() {
+    played = |hands| {
+        hands.gas = 1
+    }
+}
+
+client var wants = Vector3.zero
+
+client remote fn aim_along(yaw: number, pitch: number) {
+    wants = way_of(yaw, pitch)
+
+    played = |hands| {
+        hands.turn = yaw
+        hands.lift = pitch
+    }
+}
+
+client var watches = false
+client var found = Rocked()
+
+struct Rocked {
+    frames: int = 0
+
+    -- In degrees, the most in any frame: how far the gun and the picture were from where he aims, how far the picture
+    -- leaned over, and how far the car turned from its first way.
+    gun: number = 0
+    picture: number = 0
+    leaned: number = 0
+    car: number = 0
+}
+
+client var first = Vector3.zero
+
+client {
+    on RunService.PreRender {
+        if watches {
+            let (car, _, _) = mine() ?? return
+            let camera = workspace.CurrentCamera ?? return
+            first = if found.frames == 0 { car.at.LookVector } else { first }
+            found.frames += 1
+            found.gun = math.max(found.gun, math.deg(car.gun().LookVector.Angle(wants)))
+            found.picture = math.max(found.picture, math.deg(camera.CFrame.LookVector.Angle(wants)))
+            found.leaned = math.max(found.leaned, math.deg(math.abs(math.asin(camera.CFrame.RightVector.Y))))
+            found.car = math.max(found.car, math.deg(car.at.LookVector.Angle(first)))
+        }
+    }
+}
+
+client remote fn watch_gun() {
+    watches = true
+}
+
+client remote fn rocked() -> Rocked {
+    found
+}
+
+test("the gun holds its way in the valley while the car drives over the ruts, and so does the picture") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    await task.wait(1)
+    let number = station(.Heron, -640)
+    expect(sit(led_by(ana)!, number, 1) and sit(led_by(ben)!, number, 2))
+    await task.wait(0.5)
+    let (_, car) = numbered(number)!
+    let at = car.motion.at.LookVector
+    aim_along(ben, math.atan2(-at.X, -at.Z) + 0.2, 0.05)
+    await task.wait(3)
+    drive(ana)
+    await task.wait(2)
+    watch_gun(ben)
+    await task.wait(8)
+    let seen = await rocked(ben)
+    let (_, car) = numbered(number)!
+    print("{car.motion.speed.Magnitude * 3.6} km/h, in {seen.frames} frames: the car turned by {seen.car} degrees, the gun by {seen.gun}, the picture by {seen.picture}, and it leaned by {seen.leaned}")
+    expect(seen.frames > 300 and seen.car > 4)
+    expect(seen.gun < 0.1 and seen.picture < 0.1 and seen.leaned < 0.1)
+}
