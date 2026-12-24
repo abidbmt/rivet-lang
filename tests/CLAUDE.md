@@ -12,4 +12,5 @@
 | `soldier/` | The game of [the soldier's guide](../docs/guides/soldier.md), word for word: `rivet.walk`, `rivet.rifle`, `rivet.bullet` and `rivet.boxes` at a player's own keys, and the bullet's fall against the Army's manual. |
 | `standin/` | `probe.luau`, the same questions for Rivet's stand-in server (`compiler/src/standin/`, where `rivet test` runs tests that reach Roblox) and a real one; `probe.roblox`, Roblox's answers, which `cargo test` holds the stand-in to; `check.py` asks Roblox again. |
 | `skyline/` | `rivet.skyline` on hills and woods made of chance: each look against one that takes no short cut, and what is remembered against a fresh look. |
+| `moment/` | What a hit shows, and how things move: `spring/` holds `rivet.spring` against its law at 30 and 240 frames a second, and plays a door on another screen from one message. |
 | `ways/` | `rivet.ways` and `rivet.crowd` on grounds made of chance, with floors, stairs, ladders and walls that come and go: each answer against one worked out the slow way. |

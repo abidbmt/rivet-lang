@@ -1,12 +1,30 @@
--- A damped spring, solved exactly, so that its motion doesn't depend on how often it is asked.
+-- Motion as a value: springs, what follows a goal, and curves. Each is solved exactly, so it is the same at 30 frames a
+-- second and at 240, and goes on without a jump when its goal changes on the way.
 
+-- A damped spring at one moment: where it is, and how fast it goes there. `settled` moves it on.
 pub struct Spring {
     at: Vector3 = Vector3.zero
     speed: Vector3 = Vector3.zero
 }
 
--- The spring `dt` seconds on. `answer` is how fast it answers, in radians a second; `damping` is 1 for no
--- swing past `to`, and less for some.
+-- What a spring keeps after `dt` seconds of how far off it was and of its speed: the place from both, then the speed
+-- from both.
+fn kept(answer: number, damping: number, dt: number) -> (number, number, number, number) {
+    let pull = damping * answer
+    let decay = math.exp(-pull * dt)
+
+    if damping < 0.9999 {
+        let swing = answer * math.sqrt(1 - damping * damping)
+        let c = math.cos(swing * dt)
+        let s = math.sin(swing * dt) / swing
+        return ((c + pull * s) * decay, s * decay, -answer * answer * s * decay, (c - pull * s) * decay)
+    }
+
+    ((1 + answer * dt) * decay, dt * decay, -answer * answer * dt * decay, (1 - answer * dt) * decay)
+}
+
+-- The spring `dt` seconds on. `answer` is how fast it answers, in radians a second; `damping` is 1 for no swing past
+-- `to`, and less for some.
 pub fn settled(spring: Spring, answer: number, damping: number, to: Vector3, dt: number) -> Spring {
     let off = spring.at - to
     let speed = spring.speed
@@ -16,25 +34,132 @@ pub fn settled(spring: Spring, answer: number, damping: number, to: Vector3, dt:
         return Spring(at: to)
     }
 
-    if damping < 0.9999 {
-        let swing = answer * math.sqrt(1 - damping * damping)
-        let pull = damping * answer
-        let decay = math.exp(-pull * dt)
-        let c = math.cos(swing * dt)
-        let s = math.sin(swing * dt)
-        let side = (speed + off * pull) / swing
+    let (a, b, c, d) = kept(answer, damping, dt)
+    Spring(at: to + off * a + speed * b, speed: off * c + speed * d)
+}
 
-        Spring(
-            at: to + (off * c + side * s) * decay,
-            speed: (side * swing - off * pull) * (c * decay) - (off * swing + side * pull) * (s * decay),
-        )
-    } else {
-        let decay = math.exp(-answer * dt)
-        let side = speed + off * answer
+-- What goes after a goal that moves in every frame, such as a gun after the eyes: `frame` moves it on, and knows that the
+-- goal moved evenly since the frame before.
+pub struct Follower {
+    answer: number = 10
+    damping: number = 1
+    at: Vector3? = nil
+    speed: Vector3 = Vector3.zero
+    goal: Vector3 = Vector3.zero
 
-        Spring(
-            at: to + (off + side * dt) * decay,
-            speed: (side - (off + side * dt) * answer) * decay,
-        )
+    -- The first call puts it at its goal.
+    fn frame(self, goal: Vector3, dt: number) -> Vector3 {
+        let at = self.at ?? goal
+
+        if self.at == nil or dt <= 0 {
+            self.at = at
+            self.goal = goal
+            return at
+        }
+
+        -- Behind a goal that goes evenly it comes to hang back by so much, and to go as fast.
+        let goes = (goal - self.goal) / dt
+        let back = goes * (2 * self.damping / self.answer)
+        let next = settled(Spring(at: at, speed: self.speed - goes), self.answer, self.damping, self.goal - back, dt)
+        let there = next.at + goes * dt
+        self.at = there
+        self.speed = next.speed + goes
+        self.goal = goal
+        there
+    }
+
+    -- Somewhere else at once, at rest.
+    fn put(self, at: Vector3) {
+        self.at = at
+        self.goal = at
+        self.speed = Vector3.zero
+    }
+}
+
+-- A number on its way to a goal, by the clock every side shares: a door's angle, a lift's height. Nothing runs in each
+-- frame, `now()` says where it is. So one message, or a `synced var`, is enough for every screen to show all of the way.
+pub struct Glide {
+    answer: number = 10
+    damping: number = 1
+    from: number = 0
+    speed: number = 0
+    to: number = 0
+    since: Moment = Moment.now()
+
+    fn now(self, when: Moment = Moment.now()) -> number {
+        let (a, b, _, _) = kept(self.answer, self.damping, math.max(when - self.since, 0))
+        self.to + (self.from - self.to) * a + self.speed * b
+    }
+
+    fn speed_now(self, when: Moment = Moment.now()) -> number {
+        let (_, _, c, d) = kept(self.answer, self.damping, math.max(when - self.since, 0))
+        (self.from - self.to) * c + self.speed * d
+    }
+
+    -- To another goal, from where it is and as fast as it goes.
+    fn go(self, to: number, when: Moment = Moment.now()) {
+        let (at, speed) = (self.now(when), self.speed_now(when))
+        self.from = at
+        self.speed = speed
+        self.to = to
+        self.since = when
+    }
+
+    -- A knock: so much faster at once.
+    fn push(self, speed: number, when: Moment = Moment.now()) {
+        self.go(self.to, when)
+        self.speed += speed
+    }
+}
+
+-- How a curve goes from one key to the next: evenly, slowly at both ends, slowly at the start, slowly at the end, or
+-- not at all until the next key is there.
+pub enum Ease {
+    Even
+    Smooth
+    In
+    Out
+    Hold
+}
+
+-- `t` from 0 to 1, eased. Below 0 it is 0, and above 1 it is 1.
+pub fn eased(t: number, ease: Ease = .Smooth) -> number {
+    let t = math.clamp(t, 0, 1)
+
+    match ease {
+        Even => t
+        Smooth => t * t * (3 - 2 * t)
+        In => t * t
+        Out => t * (2 - t)
+        Hold => if t < 1 { 0 } else { 1 }
+    }
+}
+
+-- A number that goes through keys: `Curve(keys: [(0, 0), (0.014, 1), (0.058, 0)])` is at 1 after 14 ms and back at 0 after
+-- 58. Before its first key it is as at that one, and after its last as at the last.
+pub struct Curve {
+    keys: [(number, number)]
+    ease: Ease = .Smooth
+
+    fn at(self, seconds: number) -> number {
+        let keys = self.keys
+        var (from, last) = keys[1]
+
+        for (till, value) in keys {
+            if seconds < till {
+                return if till > from { math.lerp(last, value, eased((seconds - from) / (till - from), self.ease)) } else { last }
+            }
+
+            from = till
+            last = value
+        }
+
+        last
+    }
+
+    -- How long it takes, to its last key.
+    fn lasts(self) -> number {
+        let (till, _) = self.keys[self.keys.len()]
+        till
     }
 }

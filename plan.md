@@ -187,6 +187,7 @@ The rest:
 | The name Anvil | `wip/rename-anvil`, `tools/rename-anvil.py` | the first quiet moment, since it touches nearly every file |
 | Roblox's own way to write saves (`SerializeValue`) beside Rivet's | not started | now that saves hold (24 December) |
 | `MessagingService` on the stand-in server | in `claude/vesteria-more-1797362275` | when the first evening's war runs over several servers |
+| Our own far ground (`draw_far`), since Roblox's terrain is heavy and ends early: at 170 m on the lowest graphics level, at 2 km on the highest | tried in `rivet/overhaul/trials/far/`, not built | with the big game, whose map is 8 km wide, or for the first game that needs to see farther than its own parts reach |
 | Bare `use` lines from `rivet convert` | `claude/project-thread-j9gv27` | if converting Luau becomes a goal again |
 
 **The four ports have stopped,** because the five slices take their place. What is on main stays as tests. The rest lies on `claude/miners-haven-players-179736644132752`, `claude/miners-haven-machines-17973655112650`, `claude/vesteria-more-1797362275`, `claude/project-thread-d6hazs`, `wip/zombie-bosses` and `claude/project-thread-mi57io`.
@@ -199,6 +200,7 @@ The rest:
 - **No weak phone has run anything yet.** Grass, soldiers and far shapes are the risk.
 - In 5,809 tries, a crash at any moment never lost a character's death or gave a life back. Nobody has shown permanent death in a war of many weeks.
 - A front over several servers gave no wrong answer. But if every server gives orders everywhere, Roblox's limits are too small.
-- On a PC the whole valley shows, 4 km far. A careful eye still finds where Roblox's ground ends and ours begins, at woods and from the air.
+- On a PC the whole valley shows, 4 km far, with ground of our own. A careful eye still finds where Roblox's ends and ours begins, at woods and from the air. On a weak phone Roblox leaves far things out, so there a player sees less than on a PC.
+- An 8 by 8 km map holds, but far from its middle a gun in the hands shakes unless it is drawn in another way. That way is being tried on a real gun.
 - A critic who saw only pictures gave the farm's first finished corner 4.5 to 6.5 of 10, and Frontlines 8. Six faults are mended since, and nobody has marked it again.
 - Nobody knows yet if agents and free art can make a game this good. The farm is there to find out early.
