@@ -28,9 +28,14 @@ pub struct Move {
         Vector3(self.x / SPOTS, 0, self.z / SPOTS)
     }
 
-    fn speed(self) -> Vector3 {
+    -- The way it faces, a stud long, also while it stands.
+    fn way(self) -> Vector3 {
         let angle = self.turn * math.pi * 2 / TURNS
-        Vector3(math.cos(angle), 0, math.sin(angle)) * self.pace
+        Vector3(math.cos(angle), 0, math.sin(angle))
+    }
+
+    fn speed(self) -> Vector3 {
+        self.way() * self.pace
     }
 }
 
@@ -48,13 +53,13 @@ pub struct Flash {
     at: int
 }
 
-fn move_of(unit: Unit, at: Vector3, speed: Vector3) -> Move {
+fn move_of(unit: Unit, at: Vector3, way: Vector3, pace: number) -> Move {
     Move(
         id: math.clamp(unit.id, 0, 4095),
         x: math.clamp(math.round(at.X * SPOTS), 0, FARTHEST),
         z: math.clamp(math.round(at.Z * SPOTS), 0, FARTHEST),
-        turn: math.round(math.atan2(speed.Z, speed.X) * TURNS / (math.pi * 2)) % TURNS,
-        pace: math.clamp(math.round(speed.Magnitude), 0, 31),
+        turn: math.round(math.atan2(way.Z, way.X) * TURNS / (math.pi * 2)) % TURNS,
+        pace: math.clamp(math.round(pace), 0, 31),
     )
 }
 
@@ -74,24 +79,23 @@ pub fn compare(tick: int) -> [Astray] {
 
     for unit in Unit {
         let walks = unit.told_speed.Magnitude > 0
+        let turned = dot(unit.told_way, unit.way) < ALIKE
 
         -- One who stands may still be pushed.
-        if unit.told >= 0 and not (walks or unit.going) and unit.at == unit.was {
+        if unit.told >= 0 and not (walks or unit.going or turned) and unit.at == unit.was {
             continue
         }
 
         let off = (unit.at - thought(unit, tick)).Magnitude
 
-        -- Or who faces elsewhere than one would think.
-        let turned = walks and dot(unit.told_speed.Unit, unit.way) < ALIKE
-
         if off > SLACK or unit.told < 0 or walks and not unit.going or turned {
             -- What others push it by is over in a step: clients are told how it gets on along its own way,
             -- so it faces there too.
-            let pace = if unit.going { math.max(dot(unit.speed, unit.way), 1) } else { 0 }
-            let move = move_of(unit, unit.at, unit.way * pace)
+            let pace = if unit.going { math.max(dot(unit.speed, unit.way), 0) } else { 0 }
+            let move = move_of(unit, unit.at, unit.way, pace)
             unit.told_at = move.at()
             unit.told_speed = move.speed()
+            unit.told_way = move.way()
             unit.told = tick
             astray.push(Astray(unit: unit, move: move))
         }
@@ -102,7 +106,7 @@ pub fn compare(tick: int) -> [Astray] {
 
 pub fn fresh_of(unit: Unit, tick: int) -> Fresh {
     Fresh(
-        move: move_of(unit, thought(unit, tick), unit.told_speed),
+        move: move_of(unit, thought(unit, tick), unit.told_way, unit.told_speed.Magnitude),
         kind: unit.kind,
         side: math.clamp(unit.side, 1, 2),
         health: math.clamp(math.ceil(unit.health * 100 / unit.kind.health()), 0, 100),
@@ -115,7 +119,7 @@ test("a client that only moves units on is never far from the truth") {
     give(FIELD, men, .Walk(base_of(2)))
     var told = 0
 
-    for step in 1..300 {
+    for step in 1..450 {
         step_battle()
         told += compare(step).len()
 
@@ -123,11 +127,15 @@ test("a client that only moves units on is never far from the truth") {
             expect((thought(unit, step) - unit.at).Magnitude < SLACK + 0.2)
 
             -- And each is drawn facing where he goes, not where the others push him.
-            if unit.going and unit.told_speed.Magnitude > 0 {
-                expect(dot(unit.told_speed.Unit, unit.way) > ALIKE - 0.1)
-            }
+            expect(dot(unit.told_way, unit.way) > ALIKE - 0.1)
         }
     }
 
-    print("{told / 300} of 100 are told of in a step")
+    -- Those who came to their places all face the way they came.
+    for unit in men {
+        expect(not unit.going)
+        expect(dot(unit.told_way, unit.march!.front!) > ALIKE)
+    }
+
+    print("{told / 450} of 100 are told of in a step")
 }
