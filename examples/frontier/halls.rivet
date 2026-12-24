@@ -30,7 +30,7 @@ pub fn place(m: Match, side: int, kind: Build, cx: int, cz: int) -> Building? {
     stamp(m.sides[side], building.cell(), kind.sight(), 1)
 
     if kind.blocks() {
-        m.shape += 1
+        m.ways.changed(building.corner(), building.far_corner())
     }
 
     building
@@ -82,7 +82,7 @@ pub fn raze(m: Match, building: Building, by_side: int) {
     }
 
     if building.kind.blocks() {
-        m.shape += 1
+        m.ways.changed(building.corner(), building.far_corner())
     }
 
     m.buildings.retain(|b| b.number != building.number)

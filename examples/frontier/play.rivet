@@ -6,7 +6,6 @@ use rules.{Kind, Build, Tech}
 use map.{SIDES_MOST}
 use state.{Match, new_match}
 use halls.{settle}
-use paths.{forget_fields}
 use orders.{Log, Command, Order, give}
 use computer.{Mind, think}
 use work.{nearest_res}
@@ -212,7 +211,6 @@ fn begin() {
     let teams = lobby.seats.map(|s| s.team)
     let computers = lobby.seats.map(|s| s.computer)
     let m = new_match(seed, names, teams, computers)
-    forget_fields()
 
     for side in m.sides {
         settle(m, side)
