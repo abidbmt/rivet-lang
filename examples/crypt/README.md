@@ -60,7 +60,7 @@ W, A, S and D walk, Shift runs, the mouse turns you. The left button cuts, up to
 
 | What | Maker | License | Taken |
 |---|---|---|---|
-| The sounds, cut and layered from 95 recordings, each in [sound/credits.md](sound/credits.md) | 42 makers, in the Sonniss GameAudioGDC bundles | Sonniss GameAudioGDC, free in games | 24 December 2026 |
+| The sounds, cut and layered from 96 recordings, each in [sound/credits.md](sound/credits.md) | 43 makers, in the Sonniss GameAudioGDC bundles | Sonniss GameAudioGDC, free in games | 24 December 2026 |
 
 The crypt's stones, vaults, graves and bones are Rivet's own, shaped by [art/place/src](art/place/src/export.py). Its pictures, the chest and the figure come from Poly Haven, each with its line in [credits.toml](credits.toml). Made again from the files Poly Haven gives, in a folder for each:
 

@@ -15,6 +15,9 @@ client let gaze = Gaze(mouse: 0.25, stick: 170, high: 0.7, view: 72, pitch: -0.2
 
 client var mine = 0
 
+-- How far the eyes are down with whoever lies there, 1 for all the way. They come up again as slowly.
+client var low = 0.0
+
 client fn shoulder(dt: number) -> View? {
     let man = screen.own() ?? return nil
     let at = screen.place(man) ?? return nil
@@ -29,8 +32,8 @@ client fn shoulder(dt: number) -> View? {
         gaze.yaw += turn_from(gaze.yaw, screen.hands.fight.yaw) * math.min(dt * 5, 1)
     }
 
-    let fallen = if not man.near.fight.up() { eased(man.near.fight.since.age() / 0.6) } else { 0 }
-    let over = Vector3(0, 1.9 - 1.1 * fallen, 0) * METRE
+    low = math.clamp(low + if man.near.fight.up() { -dt } else { dt } / 0.6, 0, 1)
+    let over = Vector3(0, 1.9 - 1.1 * eased(low), 0) * METRE
     View(from: at.Position + over, way: gaze.frame(), aside: 0.75 * METRE, back: 3.4 * METRE, climbs: true, wide: 72, of: man.id)
 }
 
