@@ -1,0 +1,66 @@
+meter.rivet:51:5: error[private]: a tag struct's field is its Instance's attribute, which anything in the place can set, so it can't be `@private`
+  51 |     @private
+     |     ^^^^^^^^
+meter.rivet:61:5: error[values]: `@private` takes no values
+  61 |     @private(2)
+     |     ^^^^^^^^^^^
+main.rivet:8:15: error[private]: `gone` of `Meter` is private: only `meter.rivet` reads and sets it
+  8 |     print(way.gone)
+    |               ^^^^
+   help: it has `name`, `go()`, `total()`
+main.rivet:9:9: error[private]: `gone` of `Meter` is private: only `meter.rivet` reads and sets it
+  9 |     way.gone = 4
+    |         ^^^^
+   help: it has `name`, `go()`, `total()`
+main.rivet:10:9: error[private]: `gone` of `Meter` is private: only `meter.rivet` reads and sets it
+  10 |     way.gone += 1
+     |         ^^^^
+    help: it has `name`, `go()`, `total()`
+main.rivet:11:9: error[private]: `heard` of `Meter` is private: only `meter.rivet` reads and sets it
+  11 |     way.heard = |far| print(far)
+     |         ^^^^^
+    help: it has `name`, `go()`, `total()`
+main.rivet:12:16: error[private]: `gone` of `Meter` is private: only `meter.rivet` reads and sets it
+  12 |     print(old?.gone)
+     |                ^^^^
+    help: it has `name`, `go()`, `total()`
+main.rivet:15:22: error[private]: `gone` of `Meter` is private: only `meter.rivet` reads and sets it
+  15 |     let made = Meter(gone: 5, name: "road")
+     |                      ^^^^
+    help: it has `name`, `go()`, `total()`
+main.rivet:16:16: error[private]: `Lock` is made in `meter.rivet` alone: its `key` is private and has no default
+  16 |     let open = Lock()
+     |                ^^^^^^
+main.rivet:17:21: error[private]: `key` of `Lock` is private: only `meter.rivet` reads and sets it
+  17 |     let shut = Lock(key: 4)
+     |                     ^^^
+    help: it has `opens()`
+main.rivet:20:15: error[private]: `gone` of `Meter` is private: only `meter.rivet` reads and sets it
+  20 |     let Meter(gone, name) = made
+     |               ^^^^
+    help: it has `name`, `go()`, `total()`
+main.rivet:25:24: error[private]: `gone` of `Meter` is private: only `meter.rivet` reads and sets it
+  25 |     ways.sort(|a, b| a.gone < b.gone)
+     |                        ^^^^
+    help: it has `name`, `go()`, `total()`
+main.rivet:25:33: error[private]: `gone` of `Meter` is private: only `meter.rivet` reads and sets it
+  25 |     ways.sort(|a, b| a.gone < b.gone)
+     |                                 ^^^^
+    help: it has `name`, `go()`, `total()`
+main.rivet:28:32: error[private]: `speed` of `Mote` is private: only `meter.rivet` reads and sets it
+  28 |     let mote = Mote.add(at: 1, speed: 3)
+     |                                ^^^^^
+    help: it has `at`
+main.rivet:29:10: error[private]: `speed` of `Mote` is private: only `meter.rivet` reads and sets it
+  29 |     mote.speed = 2
+     |          ^^^^^
+    help: it has `at`
+main.rivet:30:29: error[private]: `left` of `Plain` is private: only `meter.rivet` reads and sets it
+  30 |     print("{mote.at} {Plain(left: 2)}")
+     |                             ^^^^
+main.rivet:37:12: error[private]: `coins` of `Wallet` is private: only `meter.rivet` reads and sets it
+  37 |     wallet.coins += 1
+     |            ^^^^^
+main.rivet:41:23: error[private]: `coins` of `Wallet` is private: only `meter.rivet` reads and sets it
+  41 |     print(Wallet.mine.coins)
+     |                       ^^^^^

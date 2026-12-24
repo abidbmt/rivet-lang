@@ -164,10 +164,16 @@ let AGES = 10000000
 -- Since when something is so: a state, a buff. It counts steps, so it is the same on every side. Whatever
 -- holds it, in a list, a case or a struct of its own, `rivet.act` tells it which step runs.
 pub struct Since {
+    @private
     began: int = UNPUT
+
+    @private
     froze: int = UNPUT - 1
+
+    @private
     thaws: int = UNPUT - 1
 
+    @private
     @sent(never)
     clock: RivetClock? = nil
 

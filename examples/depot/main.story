@@ -1,3 +1,32 @@
+the war from above
+  ScreenGui  "War"
+    UIScale
+    Frame  at {0, 0}, {0, 62}  size {1, 0}, {0, 0}
+      UIPadding
+      UIListLayout
+      Frame  size {1, 0}, {0, 0}
+        UIListLayout
+        Frame  size {0, 0}, {0, 0}
+          UIPadding
+          TextLabel  text "Lookout"  size {0, 0}, {0, 0}
+        Frame  size {0, 0}, {0, 0}
+          UIPadding
+          TextLabel  text "Crossroads"  size {0, 0}, {0, 0}
+        Frame  size {0, 0}, {0, 0}
+          UIPadding
+          TextLabel  text "Ore field"  size {0, 0}, {0, 0}
+      TextLabel  text "New men a minute: 30 to us, 15 to them"  size {1, 0}, {0, 0}
+      TextLabel  text "We hold the Crossroads"  size {1, 0}, {0, 0}
+
+  small  computer: "Lookout" is 17 high, too small to read there
+  small  computer: "Crossroads" is 17 high, too small to read there
+  small  computer: "Ore field" is 17 high, too small to read there
+  small  computer: "New men a minute: 30 to us, 15 to them" is 15 high, too small to read there
+  small  TV: "Lookout" is 25 high, too small to read there
+  small  TV: "Crossroads" is 25 high, too small to read there
+  small  TV: "Ore field" is 25 high, too small to read there
+  small  TV: "New men a minute: 30 to us, 15 to them" is 22 high, too small to read there
+
 a click that can't be walked to
   ScreenGui  "Hand"
     UIScale
@@ -13,7 +42,7 @@ a click that can't be walked to
         Frame  size {0, 0}, {0, 0}
           UIListLayout
           InputActionLabel  size {0, 26}, {0, 26}
-          TextLabel  text "drag to pick"  size {0, 0}, {0, 0}
+          TextLabel  text "pick"  size {0, 0}, {0, 0}
         Frame  size {0, 0}, {0, 0}
           UIListLayout
           InputActionLabel  size {0, 26}, {0, 26}
@@ -21,15 +50,19 @@ a click that can't be walked to
         Frame  size {0, 0}, {0, 0}
           UIListLayout
           InputActionLabel  size {0, 26}, {0, 26}
-          TextLabel  text "send"  size {0, 0}, {0, 0}
+          TextLabel  text "send, drag for a front"  size {0, 0}, {0, 0}
         Frame  size {0, 0}, {0, 0}
           UIListLayout
           InputActionLabel  size {0, 26}, {0, 26}
-          TextLabel  text "fight on the way"  size {0, 0}, {0, 0}
+          TextLabel  text "run there"  size {0, 0}, {0, 0}
         Frame  size {0, 0}, {0, 0}
           UIListLayout
           InputActionLabel  size {0, 26}, {0, 26}
-          TextLabel  text "hold"  size {0, 0}, {0, 0}
+          TextLabel  text "guns: fire at a place"  size {0, 0}, {0, 0}
+        Frame  size {0, 0}, {0, 0}
+          UIListLayout
+          InputActionLabel  size {0, 26}, {0, 26}
+          TextLabel  text "hold to the last"  size {0, 0}, {0, 0}
         Frame  size {0, 0}, {0, 0}
           UIListLayout
           InputActionLabel  size {0, 26}, {0, 26}

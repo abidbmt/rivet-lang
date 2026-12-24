@@ -982,6 +982,11 @@ pub struct Front[T, O] {
     -- The server closes: every turn is given back, and every order gets its answer, if it can.
     fn close(self) {
         self.closing = true
+
+        if not self.store().lasts() {
+            return
+        }
+
         let ends = Moment.now() + CLOSING
 
         for (_, sector) in self.live {

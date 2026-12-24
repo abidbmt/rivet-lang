@@ -247,6 +247,10 @@ fn own(a: &Analysis, sym: Sym, call: &Call) -> Option<Sig> {
             let d = &p.structs[s as usize];
             let mut l = Label::new(&d.name);
             for (n, t, default) in &d.fields {
+                // What only the struct's own file gives.
+                if d.private.iter().any(|(p, _)| p == n) {
+                    continue;
+                }
                 let default = if default.is_some() { " = ..." } else { "" };
                 l.param(n, &format!("{n}: {}{default}", ty(*t)));
             }

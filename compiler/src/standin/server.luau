@@ -1606,6 +1606,7 @@ local defaults = {
 	["Part.Shape"] = function()
 		return Enum.PartType.Block
 	end,
+	["MeshPart.MeshId"] = "",
 	["SpawnLocation.Neutral"] = true,
 	["Humanoid.Health"] = 100,
 	["Humanoid.MaxHealth"] = 100,
@@ -3401,6 +3402,13 @@ function methods.GetServerTimeNow(i)
 	return side.server_time
 end
 
+-- Roughly where the hour and the latitude put it: up at 6 in the east, at noon as far from overhead as the latitude.
+function methods.GetSunDirection(i)
+	local light = rec[i].props
+	local hour, north = math.rad(((light.ClockTime or 14) - 6) * 15), math.rad(light.GeographicLatitude or 0)
+	return vector.create(math.cos(hour), math.sin(hour) * math.cos(north), math.sin(hour) * math.sin(north))
+end
+
 -- HttpService
 local guids = 0
 do
@@ -3702,6 +3710,19 @@ roblox_typeof = function(v: any): string
 	return t
 end
 
+-- `type` as Roblox's: what isn't Luau's own, a CFrame or a data store, is userdata there, and a table only here. A
+-- `Result` that holds one is told from an `Err` by it.
+local function roblox_type(v: any): string
+	local t = type(v)
+	if t == "table" then
+		local m = getmetatable(v)
+		if type(m) == "table" and rawget(m, "__type") ~= nil then
+			return "userdata"
+		end
+	end
+	return t
+end
+
 local function roblox_print(...)
 	local parts = table.pack(...)
 	for k = 1, parts.n do
@@ -3950,6 +3971,7 @@ S.workspace = workspace
 S.task = task
 S.os = os
 S.typeof = roblox_typeof
+S.type = roblox_type
 S.print = roblox_print
 S.warn = roblox_warn
 S.debug = roblox_debug

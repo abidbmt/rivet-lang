@@ -1,0 +1,158 @@
+use rivet.crowd.{Crowd}
+use ground.{dot}
+use squads.{Squad, Field, walks, right_of, width}
+
+-- How squads walk. Each finds its own way to its own place, in a column, and keeps clear of the others as a whole:
+-- so men are never pushed about one by one. When it gets hot it spreads into a line and faces the foe.
+
+pub let STEP = 0.1          -- seconds
+let GRIP = 60               -- studs a second, each second: how fast a squad gets going and turns
+let THERE = 2               -- studs from its place that count as there
+let GIVES_UP = 40           -- steps without getting anywhere: another stands on its place
+let SPREAD_OUT = 0.55       -- the share of its pace at which a line walks
+let TURNS = 1.2             -- radians a second that a line swings round
+let SETTLED = 0.3           -- radians: a line doesn't swing for less than this
+let CROWDED = 0.8           -- of the room two lines need beside each other
+let DEPTH = 45              -- studs: a line farther back than this is a second one, and stays there
+let ELBOWS = 7              -- studs a second that two lines too near each other move apart
+let AT_REST = 4             -- times as hard to push aside
+
+-- Every squad, by where it stood when this step pushed them apart.
+let columns: Crowd[Squad] = Crowd(cell: 32)
+
+-- Where a squad wants to go in this step, in studs a second.
+fn wish(field: Field, squad: Squad) -> Vector3 {
+    let place = squad.task?.place ?? return Vector3(0, 0, 0)
+
+    if not walks(squad) {
+        return Vector3(0, 0, 0)
+    }
+
+    let left = place - squad.at
+    let far = left.Magnitude
+
+    if far < 0.01 {
+        return Vector3(0, 0, 0)
+    }
+
+    -- Straight there as soon as nothing lies between.
+    let ways = field.ways_for(squad.kind)
+    let way = if ways.straight(squad.at, place) { left / far } else { ways.heading(squad.at, place) ?? return Vector3(0, 0, 0) }
+    way * math.min(pace_of(squad), far * 2 + 2)
+}
+
+fn pace_of(squad: Squad) -> number {
+    let kit = squad.kit
+    let most = math.min(kit.pace, squad.task?.pace ?? math.huge)
+    let spread = if squad.shape == .Line and kit.men > 1 { SPREAD_OUT } else { 1 }
+    most * spread * (1 - squad.pinned * 0.6)
+}
+
+-- Turns `from` towards `to`, by so many radians at most.
+fn swing(from: Vector3, to: Vector3, most: number) -> Vector3 {
+    let round = math.pi * 2
+    let now = math.atan2(from.Z, from.X)
+    let left = (math.atan2(to.Z, to.X) - now + math.pi) % round - math.pi
+    let angle = now + math.clamp(left, -most, most)
+    Vector3(math.cos(angle), 0, math.sin(angle))
+}
+
+-- Where a squad should face: at whom it fires, the way it walks, or as it was told to stand.
+fn face(squad: Squad) {
+    if let foe = squad.foe {
+        let way = foe.at - squad.at
+
+        -- A line swings only when it has to: each time the men at its ends have a long way to run.
+        if way.Magnitude > 1 and dot(way.Unit, squad.front) < math.cos(SETTLED) {
+            squad.front = swing(squad.front, way, TURNS * STEP)
+        }
+    } else if squad.speed.Magnitude > 3 {
+        squad.front = swing(squad.front, squad.speed, TURNS * 2.5 * STEP)
+    } else if let front = squad.stands_to {
+        squad.front = swing(squad.front, front, TURNS * STEP)
+    }
+}
+
+-- Lines that stand in each other move apart along their fronts, so that a fight gets wide and not thick.
+fn elbow_room(squad: Squad) -> Vector3 {
+    if squad.shape != .Line {
+        return Vector3(0, 0, 0)
+    }
+
+    let right = right_of(squad.front)
+    var by = 0.0
+
+    for other in columns.within(squad.at, width(squad.kind), except: squad) {
+        if not Squad.has(other) or other.side != squad.side or other.shape != .Line or dot(other.front, squad.front) < 0.5 {
+            continue
+        }
+
+        let off = squad.at - other.at
+        let beside = dot(off, right)
+        let need = (width(squad.kind) + width(other.kind)) / 2 * CROWDED
+
+        if math.abs(beside) < need and math.abs(dot(off, squad.front)) < DEPTH {
+            by += if beside > 0 or beside == 0 and squad.id > other.id { 1 } else { -1 }
+        }
+    }
+
+    right * (math.clamp(by, -1, 1) * ELBOWS)
+}
+
+-- A step of everybody.
+pub fn march(field: Field) {
+    for squad in Squad {
+        squad.was = squad.at
+        let wanted = wish(field, squad)
+        let turn = wanted - squad.speed
+        let most = GRIP * STEP
+        squad.speed += if turn.Magnitude > most { turn.Unit * most } else { turn }
+        squad.at += squad.speed * STEP
+
+        if not walks(squad) and squad.foe != nil and squad.task?.order is not .Hold {
+            squad.at += elbow_room(squad) * STEP
+        }
+
+        face(squad)
+    }
+
+    keep_apart(field)
+
+    for squad in Squad {
+        settle(squad)
+    }
+}
+
+fn keep_apart(field: Field) {
+    columns.clear()
+
+    for squad in Squad {
+        let weight = if walks(squad) { 1 } else { AT_REST }
+        columns.put(squad, squad.at, radius: squad.kit.room, weight: weight, was: squad.was)
+    }
+
+    columns.push_apart(field.ways, |squad, at| {
+        squad.at = field.ways_for(squad.kind).slide(squad.was, at, radius: if squad.kind.on_wheels() { 6 } else { 2 })
+    })
+}
+
+-- What came of the step: the speed a squad really had, and whether it is there.
+fn settle(squad: Squad) {
+    let moved = (squad.at - squad.was) / STEP
+    squad.stood = if walks(squad) { 0 } else { squad.stood + 1 }
+
+    if not walks(squad) {
+        squad.speed = Vector3(0, 0, 0)
+        return
+    }
+
+    let pace = squad.kit.pace
+    squad.speed = if moved.Magnitude > pace { moved.Unit * pace } else { moved }
+    let place = squad.task?.place ?? squad.at
+    let far = (place - squad.at).Magnitude
+    squad.stuck = if squad.speed.Magnitude < squad.kit.pace * 0.15 { squad.stuck + 1 } else { 0 }
+
+    if far < THERE or squad.stuck > GIVES_UP {
+        squad.going = false
+    }
+}

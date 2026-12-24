@@ -1,0 +1,310 @@
+use sides.{Side}
+use squads.{Kind}
+use places.{Place}
+use shown.{shown, my_side, step_now, Shown}
+use news.{standing, last_news, owner_of}
+use look.{side_color, PICKED, STENCIL, AIM, GRASS, ROCK, WOOD}
+use view.{eye}
+use map.{ACROSS, Block, all_rocks, all_woods}
+use ground.{CELL}
+use rivet.window.{fit}
+
+-- What lies over the picture: a sign over each squad, by which one reads the battle and picks, the three places, a
+-- small map to look and jump with, and how the war stands.
+
+let HIGH = 14               -- studs over a squad where its sign hangs
+let SIGN = Vector2(46, 20)
+let TOP = 62                -- pixels: below Roblox's own buttons
+let NOBODY = Color3.fromRGB(170, 170, 160)
+let MAP = 210               -- pixels across the small map
+let ACROSS_STUDS = ACROSS * CELL
+
+fn letters(kind: Kind) -> string {
+    match kind {
+        Rifles => "R"
+        Gunners => "MG"
+        Car => "CAR"
+        Gun => "GUN"
+    }
+}
+
+client fn text_of(squad: Shown) -> string {
+    match squad.kind {
+        Rifles | Gunners => "{letters(squad.kind)} {squad.men.len()}"
+        Car => letters(.Car)
+        Gun => if squad.side == my_side { "GUN {squad.shells}" } else { "GUN" }
+    }
+}
+
+struct Sign {
+    frame: Frame
+    edge: UIStroke
+    text: TextLabel
+    bar: Frame
+}
+
+client let signs = ScreenGui(Name: "Signs over squads", IgnoreGuiInset: true, ResetOnSpawn: false, DisplayOrder: -2)
+client let used: [int: Sign] = [:]
+client let spare: [Sign] = []
+
+client fn new_sign() -> Sign {
+    let frame = Frame(Size: UDim2.fromOffset(SIGN.X, SIGN.Y), AnchorPoint: Vector2(0.5, 0.5), BorderSizePixel: 0, Parent: signs)
+    let edge = UIStroke(Thickness: 2, Color: PICKED, Parent: frame)
+
+    let text = TextLabel(
+        Size: UDim2(1, 0, 1, -3),
+        BackgroundTransparency: 1,
+        TextColor3: Color3(1, 1, 1),
+        TextSize: 14,
+        Font: .Sarpanch,
+        Parent: frame,
+    )
+
+    let bar = Frame(Position: UDim2(0, 0, 1, -3), BorderSizePixel: 0, Parent: frame)
+    Sign(frame: frame, edge: edge, text: text, bar: bar)
+}
+
+-- Fire on it fills the bar, and a car's own bar is how whole it is.
+client fn draw_sign(sign: Sign, squad: Shown, at: Vector3, picked: bool) {
+    let frame = sign.frame
+    frame.Position = UDim2.fromOffset(at.X, at.Y)
+    frame.BackgroundColor3 = side_color(squad.side).Lerp(Color3(0, 0, 0), 0.25)
+    sign.edge.Enabled = picked
+    sign.text.Text = text_of(squad)
+    let wheels = squad.kind.on_wheels()
+    sign.bar.Size = UDim2(if wheels { squad.whole / 15 } else { squad.pinned / 3 }, 0, 0, 3)
+    sign.bar.BackgroundColor3 = if wheels { STENCIL } else { AIM }
+}
+
+-- Each squad's sign, where it hangs on the screen now.
+pub client let sign_at: [int: Vector2] = [:]
+
+pub client fn draw_signs(picked: Set[int]) {
+    let camera = workspace.CurrentCamera ?? return
+    let now = step_now()
+    let size = camera.ViewportSize
+    sign_at.clear()
+
+    for (id, squad) in shown {
+        let (at, _) = camera.WorldToViewportPoint(squad.drawn_at(now) + Vector3(0, HIGH, 0))
+        let inside = at.Z > 0 and at.X > -30 and at.Y > -30 and at.X < size.X + 30 and at.Y < size.Y + 30
+
+        if not inside {
+            continue
+        }
+
+        sign_at[id] = Vector2(at.X, at.Y)
+        let sign = used[id] ?? (spare.pop() ?? new_sign())
+        used[id] = sign
+        sign.frame.Visible = true
+        draw_sign(sign, squad, at, picked.has(id))
+    }
+
+    for (id, sign) in used {
+        if sign_at[id] == nil {
+            sign.frame.Visible = false
+            used.remove(id)
+            spare.push(sign)
+        }
+    }
+}
+
+------------------------------------------------------------------------
+-- The places, and the small map
+------------------------------------------------------------------------
+
+client fn color_of(place: Place) -> Color3 {
+    if let owner = owner_of(place) { side_color(owner) } else { NOBODY }
+}
+
+client let dots: [Frame] = []
+
+client let view = Frame(BackgroundTransparency: 1, AnchorPoint: Vector2(0.5, 0.5), ZIndex: 4) {
+    UIStroke(Thickness: 1.5, Color: STENCIL)
+}
+
+fn on_map(at: Vector3) -> UDim2 {
+    UDim2(at.X / ACROSS_STUDS, 0, at.Z / ACROSS_STUDS, 0)
+}
+
+client fn blocks(all: [Block], color: Color3) -> [Frame] {
+    all.map(|block| Frame(
+        Position: UDim2(block.x / ACROSS, 0, block.z / ACROSS, 0),
+        Size: UDim2(block.wide / ACROSS, 0, block.deep / ACROSS, 0),
+        BackgroundColor3: color,
+        BorderSizePixel: 0,
+    ))
+}
+
+-- By touch the buttons lie at the bottom.
+client let by_touch = UserInputService.PreferredInput == .Touch
+
+client let small_map = TextButton(
+    Name: "Map",
+    Text: "",
+    AutoButtonColor: false,
+    AnchorPoint: if by_touch { Vector2(1, 0) } else { Vector2(1, 1) },
+    Position: if by_touch { UDim2(1, -10, 0, TOP) } else { UDim2(1, -10, 1, -48) },
+    Size: if by_touch { UDim2.fromOffset(MAP * 0.6, MAP * 0.6) } else { UDim2.fromOffset(MAP, MAP) },
+    BackgroundColor3: GRASS.Lerp(Color3(0, 0, 0), 0.25),
+    BorderSizePixel: 0,
+    ClipsDescendants: true,
+)
+
+-- A click on the small map is not one on the ground.
+pub client var over_map = false
+
+client fn draw_map() {
+    let now = step_now()
+    var i = 0
+
+    for (_, squad) in shown {
+        i += 1
+
+        if i > dots.len() {
+            dots.push(Frame(AnchorPoint: Vector2(0.5, 0.5), Size: UDim2.fromOffset(6, 6), BorderSizePixel: 0, ZIndex: 3, Parent: small_map))
+        }
+
+        let dot = dots[i]
+        dot.Visible = true
+        dot.Position = on_map(squad.drawn_at(now))
+        dot.BackgroundColor3 = side_color(squad.side).Lerp(Color3(1, 1, 1), if squad.foe != 0 { 0.5 } else { 0.1 })
+    }
+
+    for left in i + 1..dots.len() {
+        dots[left].Visible = false
+    }
+
+    let size = workspace.CurrentCamera?.ViewportSize ?? return
+    let high = eye.height * 1.55 / ACROSS_STUDS
+    view.Position = on_map(eye.focus)
+    view.Size = UDim2(high * size.X / size.Y, 0, high, 0)
+}
+
+-- Looks where the small map is pressed, and goes along while it is held.
+client fn jump(to: Vector3) {
+    let left = small_map.AbsolutePosition
+    let size = small_map.AbsoluteSize
+    let x = math.clamp((to.X - left.X) / size.X, 0, 1)
+    let z = math.clamp((to.Y - left.Y) / size.Y, 0, 1)
+    eye.focus = Vector3(x * ACROSS_STUDS, 0, z * ACROSS_STUDS)
+}
+
+client fn words(text: string, size: int) -> TextLabel {
+    TextLabel(Text: text, AutomaticSize: .XY, BackgroundTransparency: 1, TextColor3: STENCIL, TextSize: size, Font: .Sarpanch)
+}
+
+client fn place_sign(place: Place) -> Frame {
+    Frame(AutomaticSize: .XY, BackgroundColor3: color_of(place).Lerp(Color3(0, 0, 0), 0.2), BorderSizePixel: 0) {
+        UIPadding(PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10), PaddingTop: UDim(0, 3), PaddingBottom: UDim(0, 3))
+        words(place.name(), 17)
+    }
+}
+
+-- Below Roblox's own buttons, as wide as the screen lets it be.
+pub client fn war() -> ScreenGui {
+    ScreenGui(Name: "War", IgnoreGuiInset: true, ResetOnSpawn: false) {
+        fit()
+
+        Frame(Position: UDim2(0, 0, 0, TOP), Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
+            UIPadding(PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10))
+            UIListLayout(HorizontalAlignment: .Center, Padding: UDim(0, 6))
+
+            Frame(Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1, LayoutOrder: 1) {
+                UIListLayout(FillDirection: .Horizontal, HorizontalAlignment: .Center, Wraps: true, Padding: UDim(0, 6))
+                place_sign(.Lookout)
+                place_sign(.Crossroads)
+                place_sign(.OreField)
+            }
+
+            line("New men a minute: {standing.comes} to us, {standing.others} to them", 15, STENCIL, 2)
+
+            if let news = last_news {
+                line(news.text(), 20, if news.is_good() { PICKED } else { AIM }, 4)
+            }
+        }
+    }
+}
+
+client fn line(text: string, size: int, color: Color3, order: int) -> TextLabel {
+    TextLabel(
+        LayoutOrder: order,
+        Text: text,
+        Size: UDim2(1, 0, 0, 0),
+        AutomaticSize: .Y,
+        TextWrapped: true,
+        BackgroundTransparency: 1,
+        TextColor3: color,
+        TextStrokeTransparency: 0.3,
+        TextSize: size,
+        Font: .Sarpanch,
+    )
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui
+    signs.Parent = gui
+    war().Parent = gui
+    let map_gui = ScreenGui(Name: "Small map", IgnoreGuiInset: true, ResetOnSpawn: false, Parent: gui)
+    fit().Parent = map_gui
+
+    for frame in blocks(all_woods(), WOOD) {
+        frame.Parent = small_map
+    }
+
+    for frame in blocks(all_rocks(), ROCK) {
+        frame.Parent = small_map
+    }
+
+    for place in Place.cases {
+        let spot = Frame(AnchorPoint: Vector2(0.5, 0.5), Position: on_map(place.at()), Size: UDim2.fromOffset(16, 16), ZIndex: 2, Rotation: 45, Parent: small_map)
+
+        every(0.5) {
+            spot.BackgroundColor3 = color_of(place)
+        }
+    }
+
+    view.Parent = small_map
+    small_map.Parent = map_gui
+    var held = false
+
+    on small_map.MouseEnter {
+        over_map = true
+    }
+
+    on small_map.MouseLeave {
+        over_map = false
+        held = false
+    }
+
+    on small_map.InputBegan |input| {
+        if input.UserInputType == .MouseButton1 or input.UserInputType == .Touch {
+            held = true
+            jump(input.Position)
+        }
+    }
+
+    on small_map.InputChanged |input| {
+        if held {
+            jump(input.Position)
+        }
+    }
+
+    on small_map.InputEnded |input| {
+        if input.UserInputType == .MouseButton1 or input.UserInputType == .Touch {
+            held = false
+        }
+    }
+
+    every(0.1) {
+        draw_map()
+    }
+}
+
+story("the war from above") {
+    standing.owners[.Crossroads] = .West
+    standing.comes = 30
+    standing.others = 15
+    last_news = .WeTook(.Crossroads)
+    war()
+}
