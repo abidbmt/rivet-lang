@@ -27,7 +27,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [glass.rivet](glass.rivet) | The numbers and lines on the glass in front, which lie on the world |
 | [screens.rivet](screens.rivet) | The two screens on the panel, and the lamps over them |
 | [pen.rivet](pen.rivet) | Lines and words of light on a flat part, which the glass and the screens draw with |
-| [world.rivet](world.rivet) | The sea, nine islands, the light and the haze, kept near the player |
+| [world.rivet](world.rivet) | The sea, nine islands with trees and houses, the light and the haze, kept near the player |
 | [clouds.rivet](clouds.rivet) | Clouds one flies beside and through |
 | [field.rivet](field.rivet) | The airfield on the island Haven |
 | [voice.rivet](voice.rivet) | What the aircraft sounds like at a moment, in the seat and from outside: only numbers |

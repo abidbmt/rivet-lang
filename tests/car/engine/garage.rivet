@@ -1,0 +1,92 @@
+use rivet.car.{Axle, Chassis, Gearbox}
+use rivet.engine.{Engine, LivesOn, Turbo}
+
+-- Three cars whose figures are known. What is written "guessed" stands on no paper.
+
+-- The Daimler armoured car of 1941: 95 hp at 3,600 turns, 80 km/h, 1 in 2 in first gear. Its pull at fewer turns and the
+-- steps between its gears are guessed.
+pub let DAIMLER = Chassis(
+    weight: 7600,
+    hull_at: Vector3(0, 0.98, -0.05),
+    hull: Vector3(2.3, 0.95, 4),
+    middle: Vector3(0, 1.02, 0.1),
+    heavy: Vector3(2, 1.5, 3.6),
+    axles: [Axle(at: Vector3(0.98, 0.27, -1.3), steers: true), Axle(at: Vector3(0.98, 0.27, 1.3))],
+    round: 0.52,
+    travel: 0.41,
+    sinks: 0.25,
+    motor: .Geared(Gearbox(
+        engine: Engine(
+            curve: [(800, 214), (1200, 237), (1600, 245), (2600, 231), (3600, 188)],
+            lives_on: LivesOn(water: 20, oil: 9, fuel: 110),
+        ),
+        gears: [88, 49.5, 27.9, 15.7, 8.83],
+        joined: .Fluid(stalls: 1400),
+    )),
+    turning: .Wheels(most: 26, fast: 38),
+    brakes: 0.62,
+    air: 3.7,
+)
+
+-- The American army's 5-ton truck, M1083A1P2, loaded: Caterpillar's C7 with 1,166 Nm at 1,440 turns and 330 hp at 2,400,
+-- Allison's 3700 with its seven gears, axles of 7.8 to 1. 94 km/h, and 60 in 100. Guessed: the pull at 800 turns, which of
+-- Allison's converters it has, and the air it meets.
+pub let ARMY_TRUCK = Chassis(
+    weight: 15800,
+    hull_at: Vector3(0, 1.7, 0),
+    hull: Vector3(2.4, 1.6, 6.9),
+    middle: Vector3(0, 1.4, 0.3),
+    axles: [
+        Axle(at: Vector3(1, 0.4, -2.6), steers: true),
+        Axle(at: Vector3(1, 0.4, 1.3)),
+        Axle(at: Vector3(1, 0.4, 2.7)),
+    ],
+    round: 0.58,
+    travel: 0.35,
+    sinks: 0.18,
+    motor: .Geared(Gearbox(
+        engine: Engine(
+            curve: [(800, 780), (1440, 1166), (2000, 1100), (2400, 979)],
+            idle: 700,
+            heft: 1.3,
+            turbo: Turbo(from: 1400),
+            lives_on: LivesOn(water: 35, oil: 24, fuel: 204),
+        ),
+        gears: [54, 32.6, 17.5, 13.2, 9.36, 7.02, 6.08],
+        joined: .Converter(stalls: 1600, times: 2),
+        changes: 0.3,
+    )),
+    turning: .Wheels(most: 30, fast: 40),
+    brakes: 0.6,
+    air: 6.5,
+)
+
+-- Volkswagen's Golf GTI of 2013 with the driver in it: 350 Nm from 1,500 to 4,600 turns, 230 hp from 4,700 to 6,200, six
+-- gears by hand. 100 km/h in 6.4 s, and 250 km/h. Guessed: the pull at 1,000 turns, the air, the tyres, the turbo.
+pub let GTI = Chassis(
+    weight: 1412,
+    hull_at: Vector3(0, 0.75, 0),
+    hull: Vector3(1.75, 1, 4.2),
+    middle: Vector3(0, 0.52, -0.25),
+    axles: [Axle(at: Vector3(0.77, 0.3, -1.3), steers: true), Axle(at: Vector3(0.77, 0.3, 1.3), drives: false)],
+    round: 0.31,
+    travel: 0.16,
+    sinks: 0.09,
+    motor: .Geared(Gearbox(
+        engine: Engine(
+            curve: [(1000, 200), (1500, 350), (4600, 350), (4700, 343), (6200, 260), (6600, 225)],
+            idle: 800,
+            heft: 0.17,
+            answers: 0.06,
+            cylinders: 4,
+            turbo: Turbo(),
+            lives_on: LivesOn(water: 7, oil: 5.7, fuel: 50),
+        ),
+        gears: [12.21, 6.77, 4.76, 3.53, 2.86, 2.38],
+        changes: 0.3,
+        spare: 0.92,
+    )),
+    brakes: 1.05,
+    grip: 1.25,
+    air: 0.68,
+)

@@ -403,9 +403,11 @@ pub client fn show_dials(on_what: Shown, camera: Camera, body: Body, inside: Ins
 
     say("help", help)
 
+    -- In the seat it stands at the top, where only sky is: the screens are at the bottom.
     if let label = dials.words["help"] {
         label.Visible = help != ""
         label.Size = UDim2(0, 0, 0, if string.find(help, "\n") != nil { 60 } else { 34 })
+        label.Position = if outside { UDim2(0.5, 0, 1, -40) } else { UDim2(0.5, 0, 0, 40) }
     }
 
     for name in ["speed", "left", "height", "right", "power"] {

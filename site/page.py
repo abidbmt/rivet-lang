@@ -83,7 +83,7 @@ def doc_id(path):
 
 def games():
     """Every game the playground can open whole, numbered ones first: one with packages, with
-    Luau of its own in place/, or with models beside its code, needs what the playground doesn't have."""
+    Luau of its own in place/, or with models beside its code needs what the playground doesn't have."""
     out = []
     for main in sorted((ROOT / "examples").glob("*/main.rivet")):
         d = main.parent
