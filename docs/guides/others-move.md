@@ -96,17 +96,15 @@ Getting in changes two numbers. On every screen the walker eases over into the s
 A `kind` says what a thing is, and `place` where it is. For a rider, that is where it sits in the car:
 
 ```rivet
-fn rules() -> Rules[Near, Nothing, Nothing, Hands, Nothing] {
-    Rules(
-        near: Near(),
-        own: Nothing(),
-        kept: Nothing(),
-        hands: Hands(),
-        step: step,
-        place: |mover| mover.near.at,
-        kind: |mover| mover.near.what,
-    )
-}
+let rules = Rules(
+    near: Near(),
+    own: Nothing(),
+    kept: Nothing(),
+    hands: Hands(),
+    step: step,
+    place: |mover| mover.near.at,
+    kind: |mover| mover.near.what,
+)
 ```
 
 | `kind` | Where the others see it |
@@ -122,21 +120,21 @@ The server gives everyone a walker and a car. The remotes are the ones from [Act
 ```rivet
 Players.CharacterAutoLoads = false
 
-client let screen = screen_of(rules(), Players.LocalPlayer!, |_| {})
+client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
 
-client remote fn show(packet: Packet, near: [Near], own: [Nothing], heard: [Nothing]) {
-    screen.hear(packet, near, own, heard)
+client remote fn show(packet: Packet[Near, Nothing, Nothing]) {
+    screen.hear(packet)
 }
 
 @latest
-client remote fn show_newest(packet: Packet, near: [Near], own: [Nothing]) {
-    screen.hear_newest(packet, near, own)
+client remote fn show_newest(packet: Packet[Near, Nothing, Nothing]) {
+    screen.hear_newest(packet)
 }
 
 let movers = host(
-    rules(),
-    |player, packet, near, own, heard| show(player, packet, near, own, heard),
-    |player, packet, near, own| show_newest(player, packet, near, own),
+    rules,
+    |player, packet| show(player, packet),
+    |player, packet| show_newest(player, packet),
 )
 
 movers.run()

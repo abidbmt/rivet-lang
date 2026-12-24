@@ -1,4 +1,4 @@
-use arena.{heard, screen}
+use arena.{screen, shows}
 use blade.{blade, way_of}
 use fighter.{Fighter, Near, Noise, ahead_of, eased, kind_of, right_of}
 use numbers.{METRE}
@@ -18,7 +18,10 @@ struct Body {
 
     -- Seconds since the last blow reached it, for a jolt and a flash.
     struck: number = 9
+    hides: bool = false
 }
+
+let HIDES = 3.1 * METRE
 
 client let bodies: [int: Body] = [:]
 
@@ -47,7 +50,9 @@ client fn part(size: Vector3, color: Color3, material: Enum.Material = .SmoothPl
 client fn made(near: Near) -> Body {
     let kind = kind_of(near)
     let grey = Color3.fromRGB(kind.grey, kind.grey, kind.grey)
-    let dark = Color3.fromRGB(kind.grey * 7 // 10, kind.grey * 7 // 10, kind.grey * 7 // 10)
+
+    -- Friends have blue arms and legs, to tell them from the others at a glance.
+    let dark = if near.side == 1 { Color3.fromRGB(80, 115, 165) } else { Color3.fromRGB(kind.grey * 7 // 10, kind.grey * 7 // 10, kind.grey * 7 // 10) }
     let big = kind.high / (1.8 * METRE)
     let steel = Color3.fromRGB(235, 238, 242)
     let sword = part(Vector3(0.07, 0.03, 1) * METRE, steel, .Metal)
@@ -65,12 +70,19 @@ client fn made(near: Near) -> Body {
         Parent: sword,
     )
 
+    let chest = part(Vector3(0.46, 0.62, 0.28) * METRE * big, grey)
+
+    -- The light they carry.
+    if near.side == 1 {
+        PointLight(Range: 11 * METRE, Brightness: 0.9, Color: Color3.fromRGB(255, 226, 190), Parent: chest)
+    }
+
     Body(
         at: near.at,
         trail: trail,
         parts: [
             part(Vector3(0.22, 0.26, 0.24) * METRE * big, grey),
-            part(Vector3(0.46, 0.62, 0.28) * METRE * big, grey),
+            chest,
             part(Vector3(0.13, 0.13, 1) * METRE * big, dark),
             part(Vector3(0.13, 0.13, 1) * METRE * big, dark),
             part(Vector3(0.17, 0.17, 1) * METRE * big, dark),
@@ -156,7 +168,7 @@ client fn draw(man: Fighter, near: Near, place: CFrame, dt: number) {
     parts[SHIELD].Transparency = if kind.shield > 0 { 0 } else { 1 }
 
     let cutting = match near.doing {
-        Cut(blow, _) => age >= kind.blows[blow].wind - 0.03 and age < kind.blows[blow].wind + kind.blows[blow].live + 0.03
+        Cut(blow) => age >= kind.blows[blow].wind - 0.03 and age < kind.blows[blow].wind + kind.blows[blow].live + 0.03
         _ => false
     }
 
@@ -191,10 +203,23 @@ client fn lay_down(body: Body, at: Vector3, ahead: Vector3, age: number) {
 
 pub client fn draw_bodies(dt: number) {
     let me = screen.own()
+    let eye = workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero
 
     for man in screen.things() {
         let place = screen.place(man) ?? continue
         draw(man, if man.id == me?.id { man.near } else { shown_near(man) }, place, dt)
+
+        -- Whoever stands between the camera and the player is seen through.
+        let hides = man.id != me?.id and (place.Position + Vector3(0, 1.4 * METRE, 0) - eye).Magnitude < HIDES
+        let body = bodies[man.id] ?? continue
+
+        if body.hides != hides {
+            body.hides = hides
+
+            for part in body.parts {
+                part.LocalTransparencyModifier = if hides { 0.75 } else { 0 }
+            }
+        }
     }
 
     for (id, gone) in bodies {
@@ -238,7 +263,7 @@ client fn sword_of(id: int) -> Vector3? {
 }
 
 client {
-    heard.push(|noise: Noise| {
+    shows.push(|noise: Noise| {
         match noise {
             Hit(of, _, _, _) => {
                 if let body = bodies[of] {

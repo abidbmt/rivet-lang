@@ -45,6 +45,7 @@ LUAU = os.environ.get("RIVET_LUAU") or str(
 )
 STAND_IN = (ROOT / "tests/stand-in.luau").read_text()
 SLOW = 2  # seconds a program may run before it is left out
+HEAVY = ("slow", "calls itself too deep")  # how a program goes that is left out
 HANGS = 20  # seconds the compiler may take; its slowest honest program so far, 4,800 lines, took 2
 
 
@@ -66,7 +67,7 @@ def on_server(text):
     return '\ntest("random")' in text
 
 
-def run(text, level, scratch):
+def run(text, level, scratch, seconds=SLOW):
     """What a program did at one level: `(how it went, what it said)`."""
     source, script = scratch / "random.rivet", scratch / "random.luau"
     source.write_text(text)
@@ -79,22 +80,22 @@ def run(text, level, scratch):
         errors = [line for line in made.stderr.splitlines() if "error[" in line]
         return "refused", re.sub(r"^\S*: |\d+", "", errors[0]) if errors else made.stderr[-600:]
     if on_server(text):
-        return played(source, level)
+        return played(source, level, seconds)
     luau = made.stdout.split("\n", 1)[1]
     script.write_text(f"local function program()\n{luau}end\n{STAND_IN}")
-    ran = start(LUAU, "-O2", script)
+    ran = start(LUAU, "-O2", script, seconds=seconds)
     if not ran:
         return "slow", ""
     if "stack overflow" in ran.stdout:
-        return "slow", ""
+        return "calls itself too deep", ""
     if ran.stderr:
         return "Luau refuses the Luau", ran.stderr[-600:]
     return ("an address is printed" if "table: 0x" in ran.stdout else "ran"), ran.stdout
 
 
-def played(source, level):
+def played(source, level, seconds):
     """What a program's test did on the stand-in server."""
-    ran = start(RIVET, "test", source, level, "--verbose", seconds=SLOW * 2)
+    ran = start(RIVET, "test", source, level, "--verbose", seconds=seconds * 2)
     if not ran:
         return "slow", ""
     if "error[" in ran.stderr:
@@ -103,7 +104,9 @@ def played(source, level):
     out = re.sub(r"^sent.*\n", "", out, flags=re.M)
     if "skip  random" in out:
         return "refused", "the stand-in can't run it: " + "".join(out.splitlines()[1:2])
-    if any(end in out for end in ("stack overflow", "the test still ran after", "waited past a day")):
+    if "stack overflow" in out:
+        return "calls itself too deep", ""
+    if any(end in out for end in ("the test still ran after", "waited past a day")):
         return "slow", ""
     if "FAIL  random" in out and "random.rivet" not in out:
         return "a stop names no line", out
@@ -124,6 +127,11 @@ def told(out):
     return re.sub(r"`[^`]*` is nil", "nil", out)
 
 
+def endless(text, level, scratch):
+    """Whether a program that was slow doesn't end with more time either."""
+    return run(text, level, scratch, SLOW * 5)[0] == "slow"
+
+
 def look(root, changes, scratch, how=None):
     """How a program fails, if it does, and what each way of running it said.
 
@@ -131,11 +139,15 @@ def look(root, changes, scratch, how=None):
     """
     text = root.text()
     kind, plain = run(text, "-O1", scratch)
+    if kind == "slow" and run(text, "-O0", scratch)[0] == "ran" and endless(text, "-O1", scratch):
+        return "it ends at -O0, not at -O1", [(text, "")]
     if kind != "ran":
         return kind, [(text, plain)]
     if how is None or how == "the levels differ" or "-O0" in how:
         other, zero = run(text, "-O0", scratch)
-        if other != "ran" and other != "slow":
+        if other == "slow" and endless(text, "-O0", scratch):
+            return "it ends at -O1, not at -O0", [(text, "")]
+        if other not in ("ran", *HEAVY):
             return f"{other} at -O0", [(text, zero)]
         if other == "ran" and stops(zero) != stops(plain):
             return "the levels differ", [(text, zero), (text, plain)]
@@ -146,14 +158,16 @@ def look(root, changes, scratch, how=None):
             other, said = run(twin, "-O1", scratch)
             if other == "refused":
                 return "the twin is refused", [(text, plain), (twin, said)]
-            if other not in ("ran", "slow"):
+            if other == "slow" and endless(twin, "-O1", scratch):
+                return "it ends, and not its twin", [(text, plain), (twin, "")]
+            if other not in ("ran", *HEAVY):
                 return f"{other}, in the twin", [(twin, said)]
             if other == "ran" and told(said) != told(plain):
                 return "the twin differs", [(text, plain), (twin, said)]
     return None, []
 
 
-FINE = {None, "refused", "slow", "the twin is refused"}
+FINE = {None, "refused", *HEAVY, "the twin is refused"}
 
 
 def one(job):

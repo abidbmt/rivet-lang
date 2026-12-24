@@ -119,30 +119,28 @@ fn place(runner: Runner) -> CFrame? {
     runner.player?.Character?.HumanoidRootPart?.CFrame
 }
 
-fn rules() -> Rules[Near, Own, Kept, Hands, Sound] {
-    Rules(
-        near: Near(),
-        own: Own(),
-        kept: Kept(),
-        hands: Hands(),
-        step: step,
-        place: place,
-        reach: 200,
-    )
-}
+let rules = Rules(
+    near: Near(),
+    own: Own(),
+    kept: Kept(),
+    hands: Hands(),
+    step: step,
+    place: place,
+    reach: 200,
+)
 
-pub client let screen = screen_of(rules(), Players.LocalPlayer!, |sound| {
+pub client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
     match sound {
         Swish(of) => print("swish {of}")
         Bump(of) => print("bump {of}")
     }
 })
 
-client remote fn show(packet: Packet, near: [Near], own: [Own], heard: [Sound]) {
-    screen.hear(packet, near, own, heard)
+client remote fn show(packet: Packet[Near, Own, Sound]) {
+    screen.hear(packet)
 }
 
-pub let runners = host(rules(), |player, packet, near, own, heard| show(player, packet, near, own, heard))
+pub let runners = host(rules, |player, packet| show(player, packet))
 
 runners.run()
 

@@ -1,4 +1,4 @@
-use rivet.act.{host, screen_of, Packet, Rules}
+use rivet.act.{host, repacked, screen_of, Packet, Rules}
 use field.{Field, field, my_field}
 use gun.{Launch, gun}
 use harm.{fly_on, launch}
@@ -88,21 +88,17 @@ client fn mine(tick: int) -> Own? {
     screen.own()?.track.memories[tick]?.own
 }
 
-client remote fn show(packet: Packet, near: [NearSent], own: [OwnSent], sounds: [Noise]) {
-    screen.hear(packet, near.map(near_heard), own.map(|one| own_heard(one, mine(packet.tick))), sounds)
+client remote fn show(packet: Packet[NearSent, OwnSent, Noise]) {
+    screen.hear(repacked(packet, near_heard, |own| own_heard(own, mine(packet.tick))))
 }
 
 @latest
-client remote fn show_newest(packet: Packet, near: [NearSent], own: [OwnSent]) {
-    screen.hear_newest(packet, near.map(near_heard), own.map(|one| own_heard(one, mine(packet.tick))))
+client remote fn show_newest(packet: Packet[NearSent, OwnSent, Noise]) {
+    screen.hear_newest(repacked(packet, near_heard, |own| own_heard(own, mine(packet.tick))))
 }
 
 pub let arena = host(
     rules(field, Work(launch: launch, fly: fly_on)),
-    |player, packet, near, own, sounds| {
-        show(player, packet, near.map(near_sent), own.map(|one| own_sent(one, true)), sounds)
-    },
-    |player, packet, near, own| {
-        show_newest(player, packet, near.map(near_sent), own.map(|one| own_sent(one, surprised(packet, near))))
-    },
+    |player, packet| show(player, repacked(packet, near_sent, |own| own_sent(own, true))),
+    |player, packet| show_newest(player, repacked(packet, near_sent, |own| own_sent(own, surprised(packet)))),
 )

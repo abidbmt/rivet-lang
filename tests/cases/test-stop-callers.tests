@@ -1,0 +1,25 @@
+FAIL  a report
+      stopped with an error: test-stop-callers.rivet:4: no place 0 in a list of 0
+        at test-stop-callers.rivet:4, in best
+        at test-stop-callers.rivet:8, in report
+        at test-stop-callers.rivet:18, in the test
+      it printed:
+      the last hit did 3
+FAIL  a report in a block
+      stopped with an error: test-stop-callers.rivet:4: no place 0 in a list of 0
+        at test-stop-callers.rivet:4, in best
+        at test-stop-callers.rivet:8, in report
+        at test-stop-callers.rivet:25, in the test
+      it printed:
+      the last hit did 1
+FAIL  a player's report
+      stopped with an error: test-stop-callers.rivet:4: no place 0 in a list of 0
+        at test-stop-callers.rivet:4, in best
+        at test-stop-callers.rivet:8, in report
+        at test-stop-callers.rivet:13, in said
+        at test-stop-callers.rivet:32, in the test
+      it printed:
+      Ana: the last hit did 3
+FAIL  a stop in the test's own line
+      stopped with an error: test-stop-callers.rivet:37: no place 1 in a list of 0
+4 tests: 0 passed, 4 failed

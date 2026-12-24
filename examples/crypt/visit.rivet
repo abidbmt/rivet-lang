@@ -1,0 +1,172 @@
+use rivet.act.{RATE}
+use arena.{arena}
+use fighter.{Fighter, start}
+use foes.{foes, hunter, post_all, remove}
+use map.{marked, open_between, square}
+use numbers.{METRE, LEFT_OVER, LULL, LULL_MOST, OPEN_NEAR, OVER_FOR, RUSH_COMES_IN, RUSH_EACH, STRAIN_CALM}
+use strain.{relax, worst}
+
+-- One visit to the crypt: down the steps, to the chest, through the rush, and out again.
+
+pub enum Stage {
+    Explore
+
+    -- The chest is open, and something has heard it.
+    Coming
+    Wave(number: int)
+    Lull(number: int)
+    Free
+    Over(out: bool)
+}
+
+pub struct Visit {
+    stage: Stage = .Explore
+
+    -- How many of the rush are left.
+    left: int = 0
+}
+
+pub synced var visit = Visit()
+
+-- Who comes in the rush, wave by wave: forty in all.
+let WAVES = [
+    [("Skeleton", 6), ("Shield-bearer", 2)],
+    [("Skeleton", 8), ("Shield-bearer", 3), ("Brute", 1)],
+    [("Skeleton", 13), ("Shield-bearer", 5), ("Brute", 2)],
+]
+
+-- The step the stage began at, and who is still to come in this wave.
+var since = 0
+var queue: [string] = []
+let luck = Random.new()
+
+pub fn chest_at() -> Vector3 {
+    marked("c")[1]
+}
+
+fn friends() -> [Fighter] {
+    arena.at.things().filter(|man| man.near.side == 1 and man.near.doing != .Fallen)
+}
+
+fn turn(to: Stage) {
+    visit.stage = to
+    since = arena.at.tick
+}
+
+pub fn begin() {
+    for foe in foes.copy() {
+        remove(foe)
+    }
+
+    post_all()
+    relax()
+    queue = []
+    visit.left = 0
+    turn(.Explore)
+
+    for man in arena.at.things() {
+        if man.near.side == 1 {
+            start(man)
+        }
+    }
+}
+
+-- The next wave, in no order.
+fn call(number: int) {
+    queue = []
+
+    for (kind, count) in WAVES[number] {
+        for _ in 1..count {
+            queue.push(kind)
+        }
+    }
+
+    luck.Shuffle(queue)
+    turn(.Wave(number))
+}
+
+-- Where the next one comes from: a place that nobody has in view.
+fn unseen() -> Vector3 {
+    let eyes = Vector3(0, 1.6 * METRE, 0)
+    let hidden = marked("r").filter(|at| friends().find(|man| open_between(man.near.at + eyes, at + eyes) or (man.near.at - at).Magnitude < 12 * METRE) == nil)
+    let all = if hidden.len() > 0 { hidden } else { marked("r") }
+    all[luck.NextInteger(1, all.len())]
+}
+
+pub fn go_on(tick: int) {
+    let hunting = foes.filter(|foe| foe.mind.hunts and foe.man.near.doing != .Fallen).len()
+
+    if friends().len() == 0 and arena.at.things().find(|man| man.player != nil) != nil {
+        match visit.stage {
+            Over(_) => {}
+            _ => turn(.Over(false))
+        }
+    }
+
+    let lasts = (tick - since) / RATE
+
+    match visit.stage {
+        Explore => {
+            let opens = friends().find(|man| man.hands.help and man.player != nil and (man.near.at - chest_at()).Magnitude < OPEN_NEAR)
+
+            if opens != nil {
+                turn(.Coming)
+            }
+        }
+        Coming => {
+            if lasts > RUSH_COMES_IN {
+                call(1)
+            }
+        }
+        Wave(number) => {
+            if queue.len() > 0 and (tick - since) % math.round(RUSH_EACH * RATE) == 0 {
+                let _ = hunter(queue.remove(1), unseen())
+            }
+
+            if queue.len() == 0 and hunting <= if number == WAVES.len() { 0 } else { LEFT_OVER } {
+                turn(if number == WAVES.len() { .Free } else { .Lull(number) })
+            }
+        }
+        Lull(number) => {
+            if lasts > LULL_MOST or lasts > LULL and worst() < STRAIN_CALM {
+                call(number + 1)
+            }
+        }
+        Free => {
+            if friends().find(|man| man.player != nil and square(man.near.at.X) < 11 and square(man.near.at.Z) > 28) != nil {
+                turn(.Over(true))
+            }
+        }
+        Over(_) => {
+            if lasts > OVER_FOR {
+                begin()
+            }
+        }
+    }
+
+    let left = hunting + queue.len() + to_come()
+
+    if visit.left != left {
+        visit.left = left
+    }
+}
+
+-- Those of the waves after this one.
+fn to_come() -> int {
+    let done = match visit.stage {
+        Coming => 0
+        Wave(number) => number
+        Lull(number) => number
+        _ => WAVES.len()
+    }
+
+    var count = 0
+
+    for number in done + 1..WAVES.len() {
+        for (_, more) in WAVES[number] {
+            count += more
+        }
+    }
+
+    count
+}

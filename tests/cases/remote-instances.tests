@@ -1,0 +1,4 @@
+ok    an Instance made in the same moment is there
+ok    one that comes later is waited for, and one that never comes is left out
+ok    an answer is waited for, and a synced name holds what may be nil
+3 tests: 3 passed, 0 failed

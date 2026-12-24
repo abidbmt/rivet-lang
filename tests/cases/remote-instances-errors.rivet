@@ -1,0 +1,45 @@
+-- What can't wait for an Instance holds it as one that may be nil.
+struct Lot {
+    model: Model
+    price: int
+}
+
+struct Offer {
+    model: Model?
+    price: int
+}
+
+enum Prize {
+    Coins(int)
+    Pet(Model)
+}
+
+synced var lots: [Lot] = []
+synced var doors: [string: Part] = [:]
+synced var prize = Prize.Coins(1)
+synced var offers: [Offer] = []
+synced var best: Model? = nil
+
+server remote fn parts(player: Player) -> [Part] {
+    []
+}
+
+server remote fn lot(player: Player) -> Lot? {
+    nil
+}
+
+server remote fn both(player: Player) -> (bool, Part) {
+    (true, Part())
+}
+
+server remote fn offer(player: Player) -> Offer? {
+    nil
+}
+
+server remote fn model(player: Player) -> Model {
+    Model()
+}
+
+server remote fn model_if(player: Player) -> Model? {
+    nil
+}

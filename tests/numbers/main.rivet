@@ -59,17 +59,15 @@ fn step(walker: Thing[Near, Nothing, Nothing, Hands], _: Step[Near, Nothing, Not
     walker.near.at += SPEED / 60
 }
 
-fn rules() -> Rules[Near, Nothing, Nothing, Hands, int] {
-    Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
+let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
+
+client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
+
+client remote fn show(packet: Packet[Near, Nothing, int]) {
+    screen.hear(packet)
 }
 
-client let screen = screen_of(rules(), Players.LocalPlayer!, |_| {})
-
-client remote fn show(packet: Packet, near: [Near], own: [Nothing], heard: [int]) {
-    screen.hear(packet, near, own, heard)
-}
-
-let walkers = host(rules(), |player, packet, near, own, heard| show(player, packet, near, own, heard))
+let walkers = host(rules, |player, packet| show(player, packet))
 
 walkers.run()
 

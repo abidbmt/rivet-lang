@@ -1,0 +1,77 @@
+-- `if let box = box` names a value as the variable it comes from. The name
+-- ends with the `if`: what comes after reads and sets the variable.
+
+struct Box {
+    n: int
+}
+
+struct Shelf {
+    box: Box? = nil
+}
+
+var box: Box? = nil
+let hits: [int: int] = [2: 7]
+let shelf = Shelf()
+
+fn put(n: int) {
+    if let box = box {
+        print("was {box.n}")
+    }
+
+    box = Box(n: n)
+}
+
+fn first() -> int {
+    if let box = box {
+        box.n
+    } else {
+        box = Box(n: 40)
+        40
+    }
+}
+
+fn cast(hit: int) -> (int, int)? {
+    if hit > 3 { (hit, hit + 1) } else { nil }
+}
+
+fn parts(hit: int) -> int {
+    if let (hit, at) = cast(hit + 1) {
+        print("{hit} at {at}")
+    }
+
+    hit
+}
+
+fn sum() -> int {
+    hits[2]! + (if let hits = hits[2] { hits } else { 0 }) + (if let hits = hits[9] { hits } else { 1 })
+}
+
+fn kind() -> int {
+    let box = if let box = box { box.n } else { 0 }
+    box * 10
+}
+
+fn fill(places: [int]) {
+    for place in places {
+        hits[if let hits = hits[place] { hits } else { place }] = 1
+    }
+
+    print("{hits.len()}")
+}
+
+put(1)
+put(2)
+print("{box?.n ?? 0}")
+
+box = nil
+print("{first()} {box != nil} {first()}")
+print("{parts(1)} {parts(5)}")
+print("{sum()} {kind()}")
+fill([2, 3])
+
+if let box = shelf.box {
+    print("{box.n}")
+}
+
+box = Box(n: 9)
+print("{box?.n ?? 0}")

@@ -4,15 +4,16 @@
 
 /// A list read or written outside it stops here, naming the caller's line.
 /// The `...` keeps Luau from inlining it at level 2, which would lose that line.
+/// `+ 0` shows `-0` as the `0` it is.
 pub const PAST_END: &str = r#"local function rivet_past_end(list: { any }, i: number, ...): never
-	error(`no place {i} in a list of {#list}`, 2)
+	error(`no place {i + 0} in a list of {#list}`, 2)
 end"#;
 
 /// `list.remove(i)`: the value at `i`, taken out with the rest moved down.
 /// Past either end it stops as a read there does, naming the caller's line.
 pub const LIST_REMOVE: &str = r#"local function rivet_list_remove(list: { any }, i: number, ...): any
 	if i < 1 or i > #list then
-		error(`no place {i} in a list of {#list}`, 2)
+		error(`no place {i + 0} in a list of {#list}`, 2)
 	end
 	return table.remove(list, i)
 end"#;
@@ -25,7 +26,7 @@ pub const SUB_LIST: &str = r#"local function rivet_sub_list(list: { any }, a: nu
 		return {}
 	end
 	if a < 1 or b > #list then
-		error(`no place {if a < 1 then a else b} in a list of {#list}`, 2)
+		error(`no place {if a < 1 then a + 0 else b} in a list of {#list}`, 2)
 	end
 	return table.move(list, a, b, 1, table.create(b - a + 1))
 end"#;
@@ -501,14 +502,17 @@ do
 		local first = nil
 		local level = 2
 		while true do
-			local s, l, name = debug.info(level, "sln")
+			local s, l, name, f = debug.info(level, "slnf")
 			if s == nil then
 				break
 			end
 			local at = s == source and place(l)
 			if at and not framework(at) then
 				first = first or at
-				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+				-- Luau wrote a small function into the one that calls it when
+				-- the line comes before the function named.
+				local how = if l < debug.info(f, "l") then "called in" else "in"
+				table.insert(out, if name ~= "" then `  at {at}, {how} {name}` else `  at {at}`)
 			end
 			level += 1
 		end
@@ -630,10 +634,11 @@ end"#;
 /// with the number its client gave it, and is answered on `rivet_reply` with
 /// that number: `true` and the value, `false` when the remote stopped, or
 /// nothing when the call was dropped. A call without a number is dropped
-/// unanswered.
-pub const ANSWER: &str = r#"local function rivet_answer(player: Player, n: number, ok: boolean?, value: any?)
+/// unanswered. An Instance goes as its `InstanceHandle`, and whether its
+/// client waits for it, `true`, or it may be `nil`, `false`.
+pub const ANSWER: &str = r#"local function rivet_answer(player: Player, n: number, ok: boolean?, value: any?, waits: boolean?)
 	if player.Parent ~= nil then
-		rivet_reply:FireClient(player, n, ok, value)
+		rivet_reply:FireClient(player, n, ok, value, waits)
 	end
 end
 local function rivet_unanswered(player: Player, n: any)
@@ -649,9 +654,15 @@ end"#;
 pub const ASK: &str = r#"local rivet_ask
 do
 	local waiting, count = {}, 0
-	rivet_reply.OnClientEvent:Connect(function(n: number, ok: boolean?, value: any?)
+	rivet_reply.OnClientEvent:Connect(function(n: number, ok: boolean?, value: any?, waits: boolean?)
 		local thread = waiting[n]
 		waiting[n] = nil
+		if waits ~= nil then
+			value = value:Get() or (if waits then value:Wait(10) else nil)
+			if value == nil and waits then
+				ok, value = nil, "late"
+			end
+		end
 		if thread ~= nil and coroutine.status(thread) == "suspended" then
 			task.spawn(thread, ok, value)
 		end
@@ -666,6 +677,8 @@ do
 			return value
 		elseif ok == false then
 			error(`the server stopped in the remote \`{name}\``, 2)
+		elseif value == "late" then
+			error(`the server answered \`{name}\` with an Instance that didn't reach this player in 10 seconds`, 2)
 		end
 		error(`the server dropped this call to \`{name}\`: a value it would not take, or a call past its limit`, 2)
 	end
@@ -1297,6 +1310,47 @@ pub const LATEST: &str = r#"local function rivet_latest(fast: any, sure: any)
 		waiting[key] = call
 	end
 end"#;
+
+/// A client remote that takes an Instance, on the client. The server sends
+/// it as an `InstanceHandle`: a plain one made in the same moment arrives as
+/// `nil` (a real client, 2026-12-24: 100 of 100 did, and none of 300
+/// handles). The call runs at once when every Instance is there, and else
+/// once the last of them is, for 10 seconds; then it is left out, and the
+/// first left out of each remote is told. One in a table may be `nil`, so
+/// nothing waits for it, and one marked too is the game's own handle. The
+/// values are the remote's own, or a buffer and the table beside it.
+pub const THERE: &str = r##"local function rivet_there(name: string, needed: string, f: (...any) -> ()): (...any) -> ()
+	local told = false
+	local function fill(values: { any }, ends: number): boolean
+		for k, v in values do
+			if typeof(v) == "InstanceHandle" then
+				local i, left = v:Get(), ends - os.clock()
+				if i == nil and left > 0 then
+					i = v:Wait(left)
+				end
+				if i == nil then
+					return false
+				end
+				values[k] = i
+			end
+		end
+		for k, v in values do
+			if typeof(v) == "table" then
+				values[k] = if v[2] then v[1] else v[1]:Get()
+			end
+		end
+		return true
+	end
+	return function(...)
+		local values, ends = { ... }, os.clock() + 10
+		if fill(if type(values[1]) == "buffer" then values[2] else values, ends) then
+			f(table.unpack(values, 1, select("#", ...)))
+		elseif not told then
+			told = true
+			warn(`a call of the remote \`{name}\` was left out: its {needed} didn't reach this player in 10 seconds. It is too far away to be streamed in, kept where only the server sees it, or gone. To run without it, make its type optional, as \`Model?\``)
+		end
+	end
+end"##;
 
 /// `@latest` client remotes, on the client: a call runs only when its number
 /// is newer than the last that ran. Numbers go round at 65,536; one up to
@@ -3391,6 +3445,38 @@ local function rivet_expect(at: string, what: string, l: any?, r: any?, lhow: st
 	error({ rivet_expect = text }, 0)
 end"#;
 
+/// The places a test's stop passed through, a line each below its message,
+/// which `tests::stopped` names in Rivet: of the thread that stopped, or of
+/// the running one, called by `xpcall`'s handler, down to the function
+/// `last`. A stop `rivet_thread` reported names them already.
+pub const WHERE: &str = r#"local function rivet_where(message: any, thread: thread?, last: any): any
+	if type(message) ~= "string" or string.find(message, "\n  in the ", 1, true) then
+		return message
+	end
+	local out = { message }
+	local level = if thread == nil then 3 else 0
+	while true do
+		local s, l, name, f
+		if thread == nil then
+			s, l, name, f = debug.info(level, "slnf")
+		else
+			s, l, name, f = debug.info(thread, level, "slnf")
+		end
+		if s == nil then
+			break
+		end
+		if l > 0 then
+			local how = if l < debug.info(f, "l") then "called in" else "in"
+			table.insert(out, if name ~= "" then `  at {s}:{l}, {how} {name}` else `  at {s}:{l}`)
+		end
+		if f == last then
+			break
+		end
+		level += 1
+	end
+	return table.concat(out, "\n")
+end"#;
+
 /// The tests' own stand-ins off Roblox: a Vector3 made by Luau's vector, a
 /// `warn` that prints, and a clock of their own. A test that waits moves the clock to the next thread
 /// due, in frames of 1/60 s, and runs nothing in between, so a minute of game
@@ -3413,7 +3499,7 @@ local rivet_epoch = os.time()
 local function rivet_resume(thread: thread, ...: any)
 	local ok, message = coroutine.resume(thread, ...)
 	if not ok and rivet_stop == nil then
-		rivet_stop = { message }
+		rivet_stop = { rivet_where(message, thread, nil) }
 	end
 end
 local function rivet_later(frames: number, thread: thread, ...: any)
@@ -3633,17 +3719,13 @@ print("--rivet-story--")
 rivet_line(rivet_shown, 0)
 return nil"#;
 
-/// The end of the tests' module: with a test's number as its first value, it
-/// runs that test and says how it went after a line `--rivet--`; with none,
-/// it prints each test's name, one a line. The test runs as a thread, and
-/// while it waits the clock moves to the next thread due. A test ends when its
-/// own lines do; threads still waiting then never run.
-pub const TEST_RUNNER: &str = r#"local rivet_pick = tonumber((...))
-if rivet_pick == nil then
-	for _, t in rivet_tests do
-		print(t[1])
-	end
-else
+/// The end of the tests' module: it runs the test whose number is its first
+/// value, and says how it went after a line `--rivet--`. With none, the
+/// module's first lines print each test's name, one a line. The test runs as
+/// a thread, and while it waits the clock moves to the next thread due. A test
+/// ends when its own lines do; threads still waiting then never run.
+pub const TEST_RUNNER: &str = r#"local rivet_pick = tonumber((...)) :: number
+do
 	local test = coroutine.create(rivet_tests[rivet_pick][2])
 	rivet_resume(test)
 	while rivet_stop == nil and coroutine.status(test) ~= "dead" do
@@ -3718,8 +3800,8 @@ local function rivet_slot(e: any, h: number, ...): number
 end"#;
 
 /// A test on Roblox runs as a Luau execution task: the game's server module
-/// is the body of `rivet_program(game, Instance, rivet_play)`, and this
-/// follows it. It stands in for `Players`, whose players are tables, and for
+/// is the body of `rivet_program(game, Instance, InstanceHandle, rivet_play)`,
+/// and this follows it. It stands in for `Players`, whose players are tables, and for
 /// RemoteEvents, which the test fires as a player's client and reads what
 /// was sent; everything else is the real server's. It starts the game, runs
 /// the test `RIVET_PICK` names, and prints how it went after `--rivet--`. A
@@ -3838,6 +3920,21 @@ local rivet_stand_instance = {
 		return rivet_real_instance.new(class, parent)
 	end,
 	fromExisting = rivet_real_instance.fromExisting,
+}
+-- A test player and a remote are tables here, whose handle Roblox won't make.
+local rivet_real_handle = InstanceHandle
+local rivet_stand_handle = {
+	new = function(i)
+		if type(i) ~= "table" or rivet_sides ~= nil then
+			return rivet_real_handle.new(i)
+		end
+		return {
+			rivet_handle = true,
+			Get = function()
+				return i
+			end,
+		}
+	end,
 }
 local rivet_stand_game = setmetatable({
 	GetService = function(_, name)
@@ -4086,7 +4183,7 @@ function rivet_play.ask(p, r, reply, name, ...)
 					task.wait(rivet_sides.back(p))
 				end
 				if s[2][2] == true then
-					return s[2][3]
+					return if s[2][4] ~= nil then s[2][3]:Get() else s[2][3]
 				elseif s[2][2] == false then
 					error(`the server stopped in the remote \`{name}\``, 2)
 				end
@@ -4107,6 +4204,24 @@ local function rivet_play_sent(r, p)
 		end
 	end
 	return nil
+end
+-- A client remote's values as sent, each Instance in its handle's place.
+function rivet_play.there(...)
+	local values = table.pack(...)
+	local sent = values
+	if type(values[1]) == "buffer" then
+		sent = table.clone(values[2]) -- the call stays as it was sent
+		values[2] = sent
+	end
+	for k, v in sent do
+		local t = typeof(v)
+		if t == "InstanceHandle" or t == "table" and v.rivet_handle then
+			sent[k] = v:Get()
+		elseif t == "table" then
+			sent[k] = if v[2] then v[1] else v[1]:Get()
+		end
+	end
+	return table.unpack(values, 1, values.n)
 end
 -- The last call the player heard; for an `@latest` remote, the newer by its
 -- number of the last that went unreliably and the last that went reliably.
@@ -4132,7 +4247,7 @@ end
 local rivet_held = {}
 local rivet_states = {}
 -- Where a test's press of an `Aim` aims: a point, or a part, at its position.
-local function rivet_play_aim(v)
+local function rivet_play_aim(v): (any, any)
 	if typeof(v) == "Instance" then
 		return v.Position, v
 	end
@@ -4167,12 +4282,18 @@ function rivet_play.input(p, verb, moves, value)
 	end
 	for _, m in moves do
 		local heard, i, part = m[1], m[2], m[3]
-		local key = tostring(heard) .. "/" .. i
+		-- An action the player's own client alone reads comes as its name
+		-- and its kind.
+		local own = type(heard) == "string"
+		local key = if own then heard else tostring(heard) .. "/" .. i
 		rivet_held[p] = rivet_held[p] or {}
 		rivet_states[p] = rivet_states[p] or {}
 		local held = rivet_held[p][key] or {}
 		rivet_held[p][key] = held
-		local kind, hears, remote = heard.actions[i][2], heard.actions[i][3], heard.actions[i][4]
+		local kind, hears, remote = i, nil, nil
+		if not own then
+			kind, hears, remote = heard.actions[i][2], heard.actions[i][3], heard.actions[i][4]
+		end
 		local function state()
 			if kind == "Bool" or kind == "Aim" then
 				for k, v in held do
@@ -4208,7 +4329,10 @@ function rivet_play.input(p, verb, moves, value)
 			end
 			rivet_states[p][key] = now
 			if rivet_sides ~= nil then
-				rivet_sides.input(p, remote.Name, now)
+				rivet_sides.input(p, if own then heard else string.sub(remote.Name, 7), now, (rivet_play_aim(value)))
+			end
+			if own then
+				return
 			end
 			if kind == "Bool" or kind == "Aim" then
 				rivet_play_poses(p, heard)
@@ -4257,13 +4381,15 @@ rivet_real_game:GetService("ScriptContext").Error:Connect(function(message)
 end)
 local rivet_result = nil
 local rivet_began = os.clock()
-local rivet_ok, rivet_tests = pcall(rivet_program, rivet_stand_game, rivet_stand_instance, rivet_play)
+local rivet_ok, rivet_tests = pcall(rivet_program, rivet_stand_game, rivet_stand_instance, rivet_stand_handle, rivet_play)
 if not rivet_ok then
 	rivet_result = "error\nthe game stopped as it started: " .. tostring(rivet_tests)
 else
 	local test = rivet_tests[RIVET_PICK]
 	task.spawn(function()
-		local ok, message = pcall(test[2])
+		local ok, message = xpcall(test[2], function(message)
+			return rivet_where(message, nil, test[2])
+		end)
 		if ok then
 			rivet_result = "ok"
 		elseif type(message) == "table" and message.rivet_expect then
@@ -4299,8 +4425,9 @@ if RIVET_WEIGH and #rivet_used > 0 and rivet_lasted >= 1 then
 	local seen = {}
 	local function size(value: any): number
 		local kind = typeof(value)
-		-- A test's player, or the stand-in's Players, goes as an Instance.
-		if kind == "table" and (getmetatable(value) ~= nil or rawget(value, "ClassName") ~= nil) then
+		-- A test's player, or the stand-in's Players, goes as an Instance, and so
+		-- does a handle: one takes the bytes of the other.
+		if kind == "InstanceHandle" or kind == "table" and (getmetatable(value) ~= nil or rawget(value, "ClassName") ~= nil or rawget(value, "rivet_handle")) then
 			kind = "Instance"
 		end
 		if fixed[kind] then

@@ -1,0 +1,167 @@
+use map.{FIELD, base_of}
+use units.{Unit, Kind, add_unit, remove_everyone}
+use crowd.{step_crowd, STEP}
+use orders.{give, carry_on}
+use sight.{look_round, sees, forget_all}
+use fight.{fire}
+
+-- The battle, ten steps a second: who sees whom, who fires, who goes on to the next order, and everybody
+-- a step on.
+
+pub var tick = 0
+
+pub fn step_battle() {
+    see_and_fire()
+    walk()
+}
+
+-- A step in two halves, so that the server can do each in a frame of its own.
+pub fn see_and_fire() {
+    tick += 1
+    look_round()
+    fire(tick)
+}
+
+pub fn walk() {
+    carry_on(FIELD, tick, sees)
+    step_crowd(FIELD, tick)
+}
+
+-- Puts `count` of a kind in a block round `heart`, twice as long from north to south as it is wide.
+pub fn muster(side: int, kind: Kind, count: int, heart: Vector3) -> [Unit] {
+    let apart = kind.round() * 2.5
+    let wide = math.ceil(math.sqrt(count / 2))
+    let deep = math.ceil(count / wide)
+    let units: [Unit] = []
+
+    for i in 0..count - 1 {
+        let across = i % wide - (wide - 1) / 2
+        let down = i // wide - (deep - 1) / 2
+        units.push(add_unit(side, kind, heart + Vector3(across * apart, 0, down * apart)))
+    }
+
+    units
+}
+
+pub fn clear_battle() {
+    remove_everyone()
+    forget_all()
+    tick = 0
+}
+
+fn run(seconds: number) {
+    for _ in 1..math.round(seconds / STEP) {
+        step_battle()
+    }
+}
+
+let WEST = base_of(1)
+let AHEAD = WEST + Vector3(60, 0, 0)
+
+test("an order moves the first of them in the next step") {
+    let men = muster(1, .Rifleman, 200, WEST)
+    run(1)
+    give(FIELD, men, .Walk(base_of(2)))
+    step_battle()
+    expect(men.find(|unit| unit.speed.Magnitude > 5) != nil)
+}
+
+test("orders given one after another are done in turn") {
+    let men = muster(1, .Rifleman, 40, WEST)
+    let north = WEST + Vector3(40, 0, -120)
+    give(FIELD, men, .Walk(north))
+    give(FIELD, men, .Walk(AHEAD), queued: true)
+    var nearest = math.huge
+
+    for _ in 1..350 {
+        step_battle()
+
+        for unit in men {
+            nearest = math.min(nearest, (unit.at - north).Magnitude)
+        }
+    }
+
+    expect(nearest < 30)
+
+    for unit in men {
+        expect((unit.at - AHEAD).Magnitude < 45)
+        expect(not unit.going and unit.task == nil)
+    }
+}
+
+test("whoever attacks goes after them, and stands to fire") {
+    let men = muster(1, .Rifleman, 20, WEST)
+    let foes = muster(2, .Rifleman, 1, WEST + Vector3(120, 0, 0))
+    give(FIELD, men, .Attack(foes[1]))
+    run(3)
+    expect(Unit.has(foes[1]))
+    run(12)
+    expect(not Unit.has(foes[1]))
+    expect(Unit.len() == 20)
+
+    for unit in men {
+        expect(unit.task == nil)
+    }
+
+    run(2)
+    expect(men.find(|unit| unit.going) == nil)
+}
+
+test("who is told to fight on the way stands while there is a foe, and who walks does not") {
+    let men = muster(1, .Rifleman, 20, WEST)
+    let foes = muster(2, .Car, 1, WEST + Vector3(90, 0, 0))
+    foes[1].health = 100000
+    foes[1].ready = 100000
+    give(FIELD, men, .Fight(AHEAD + Vector3(100, 0, 0)))
+    run(6)
+    expect(men.find(|unit| unit.at.X > foes[1].at.X) == nil)
+    give(FIELD, men, .Walk(AHEAD + Vector3(100, 0, 0)))
+    run(12)
+    expect(men.find(|unit| unit.at.X < foes[1].at.X) == nil)
+}
+
+test("men told to hold stay there when others walk through them") {
+    let guards = muster(1, .Rifleman, 5, AHEAD)
+    let stood = guards.map(|unit| unit.at)
+    give(FIELD, guards, .Hold)
+    let men = muster(1, .Rifleman, 60, WEST)
+    give(FIELD, men, .Walk(AHEAD + Vector3(60, 0, 0)))
+
+    for _ in 1..150 {
+        step_battle()
+
+        for (i, unit) in guards.enumerate() {
+            expect((unit.at - stood[i]).Magnitude < 8)
+        }
+    }
+
+    expect(men.find(|unit| unit.at.X < AHEAD.X) == nil)
+}
+
+bench("a step of a battle, 600 a side") {
+    for side in 1..2 {
+        let east = if side == 1 { 1 } else { -1 }
+        let base = base_of(side)
+        muster(side, .Rifleman, 480, base + Vector3(east * 60, 0, 0))
+        muster(side, .Gunners, 100, base)
+        muster(side, .Car, 20, base - Vector3(east * 30, 0, 0))
+    }
+
+    for side in 1..2 {
+        let units: [Unit] = []
+
+        for unit in Unit {
+            unit.health = 1000000
+
+            if unit.side == side {
+                units.push(unit)
+            }
+        }
+
+        give(FIELD, units, .Fight(base_of(3 - side)))
+    }
+
+    measure {
+        step_battle()
+    }
+}

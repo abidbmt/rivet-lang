@@ -1,0 +1,139 @@
+-- A test presses what only a player's own client reads: the client's program
+-- runs, and what it sends has arrived by the test's next line.
+
+client input struct Keys {
+    @keys(.R, .ButtonX, touch: "Reload")
+    reload: bool
+
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    walk: Vector2
+
+    @keys((.Q, .E), (.DPadLeft, .DPadRight), touch: nil)
+    lean: number
+
+    @keys(.LeftShift, .ButtonL3, touch: "Run")
+    run: bool
+
+    @keys(.MouseLeftButton, .ButtonR2)
+    fire: Aim
+}
+
+-- The server hears the horn; only the client reads whether the lights are on.
+input struct Car {
+    @keys(.H, .ButtonY, touch: "Horn")
+    horn: bool
+
+    @keys(.L, .ButtonB, touch: "Lights")
+    lights: bool
+
+    -- With `.R` above, one key does both.
+    @keys(.R, .ButtonX, touch: "Reset")
+    reset: bool
+}
+
+var said = ""
+var heard = ""
+
+-- What each player's hands do, as their own client last told it.
+var ahead: number = 0
+var lean: number = 0
+var lit = false
+
+server remote fn say(player: Player, what: string) {
+    said = "{said}{player.Name}: {what}. "
+}
+
+server remote fn move(player: Player, to_ahead: number, to_lean: number, to_lit: bool) {
+    ahead = to_ahead
+    lean = to_lean
+    lit = to_lit
+}
+
+on Car.horn.Pressed |player| {
+    heard = "{heard}{player.Name} honks. "
+}
+
+on Car.reset.Pressed |player| {
+    heard = "{heard}{player.Name} resets. "
+}
+
+client {
+    on Keys.reload.Pressed {
+        say(if Keys.run.GetState() { "reload, running" } else { "reload" })
+    }
+
+    on Keys.reload.Released {
+        say("let go")
+    }
+
+    on Keys.fire.Pressed |aim| {
+        let what = aim.part?.Name ?? "nothing"
+        say("hits {what} {math.round(aim.at.X)} studs out")
+    }
+
+    on RunService.Heartbeat {
+        move(Keys.walk.GetState().Y, Keys.lean.GetState(), Car.lights.GetState())
+    }
+}
+
+test("a press the client alone hears") {
+    let ana = await join("Ana")
+    press(ana, .LeftShift)
+    press(ana, "Reload")
+    expect(said == "Ana: reload. Ana: let go. ")
+}
+
+test("a key held while another is pressed") {
+    let bo = await join("Bo")
+    hold(bo, .LeftShift)
+    press(bo, "Reload")
+    release(bo, .LeftShift)
+    press(bo, "Reload")
+    expect(said == "Bo: reload, running. Bo: let go. Bo: reload. Bo: let go. ")
+}
+
+test("a stick and keys the client reads each frame") {
+    let ana = await join("Ana")
+    tilt(ana, .Thumbstick1, Vector2(0, 0.5))
+    hold(ana, .Q)
+    hold(ana, "Lights")
+    await task.wait(0.2)
+    expect(ahead == 0.5)
+    expect(lean == -1)
+    expect(lit)
+
+    tilt(ana, .Thumbstick1, Vector2.zero)
+    release(ana, .Q)
+    release(ana, "Lights")
+    hold(ana, .W)
+    await task.wait(0.2)
+    expect(ahead == 1)
+    expect(lean == 0)
+    expect(not lit)
+}
+
+test("one key for the client and the server") {
+    let ana = await join("Ana")
+    press(ana, .H)
+    press(ana, .R)
+    expect(heard == "Ana honks. Ana resets. ")
+    expect(said == "Ana: reload. Ana: let go. ")
+}
+
+test("a shot goes where the test aims it") {
+    Part(
+        Name: "Rock",
+        Size: Vector3(4, 4, 4),
+        Position: Vector3(30, 10, 0),
+        Anchored: true,
+        Parent: workspace,
+    )
+
+    let ana = await join("Ana")
+    press(ana, .MouseLeftButton, at: Vector3(5, 50, 20))
+    expect(said == "Ana: hits nothing 5 studs out. ")
+
+    said = ""
+    press(ana, .ButtonR2, at: Vector3(30, 10, 0))
+    expect(said == "Ana: hits Rock 28 studs out. ")
+}

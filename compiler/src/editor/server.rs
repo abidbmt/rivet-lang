@@ -298,7 +298,6 @@ impl Server {
             "textDocument/rename" => self.rename(params),
             "textDocument/completion" => self.completion(params),
             "textDocument/hover" => self.hover(params),
-            "rivet/changes" => self.changes(params),
             "textDocument/formatting" => self.formatting(params),
             "textDocument/codeAction" => self.code_action(params),
             "textDocument/documentSymbol" => self.document_symbol(params),
@@ -745,21 +744,6 @@ impl Server {
                 .into_iter()
                 .map(|s| self.location(unit, a, s))
                 .collect(),
-        ))
-    }
-
-    /// `rivet/changes`: each place that changes the state named at a position,
-    /// or that sends the remote or fires the event there.
-    fn changes(&self, params: &Json) -> Result<Json, Failed> {
-        let Some((_, unit, a, at)) = self.offset(params) else {
-            return Ok(Json::Arr(Vec::new()));
-        };
-        let Some((_, Meaning::Own(sym))) = a.meaning_at(at) else {
-            return Ok(Json::Arr(Vec::new()));
-        };
-        let at = sent::changes(a, sym);
-        Ok(Json::Arr(
-            at.into_iter().map(|s| self.location(unit, a, s)).collect(),
         ))
     }
 

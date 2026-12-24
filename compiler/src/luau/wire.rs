@@ -551,9 +551,14 @@ impl Gen<'_, '_> {
                 self.line("end");
                 self.pend += 48;
             }
-            Shape::Beside(_) => {
+            Shape::Beside(t) => {
+                let sent = if self.guarded {
+                    v.to_string()
+                } else {
+                    self.w.sent_beside(*t, v, false)
+                };
                 self.line("xn += 1");
-                self.line(&format!("x[xn] = {v}"));
+                self.line(&format!("x[xn] = {sent}"));
             }
             Shape::Opt(t) => {
                 self.flush();
@@ -566,7 +571,14 @@ impl Gen<'_, '_> {
                 self.depth += 1;
                 self.line("buffer.writeu8(out, at, 1)");
                 self.pend = 1;
-                self.pack_known(v, t);
+                match &**t {
+                    Shape::Beside(i) if !self.guarded => {
+                        let sent = self.w.sent_beside(*i, v, true);
+                        self.line("xn += 1");
+                        self.line(&format!("x[xn] = {sent}"));
+                    }
+                    t => self.pack_known(v, t),
+                }
                 self.flush();
                 self.depth -= 1;
                 self.line("end");
@@ -1792,6 +1804,118 @@ impl Writer<'_> {
         }
     }
 
+    /// Whether a value of the type is an Instance.
+    fn is_instance(&self, ty: TypeId) -> bool {
+        matches!(self.p.types.get(ty), Ty::Class(_) | Ty::Tag(_))
+    }
+
+    /// Whether it is an `InstanceHandle` the game made.
+    fn is_handle(&self, ty: TypeId) -> bool {
+        matches!(self.p.types.get(ty), Ty::Data(d, _)
+            if crate::roblox::api().datatypes[*d as usize].name == "InstanceHandle")
+    }
+
+    /// How the server sends a value beside the buffer. An Instance goes as
+    /// its handle, in whose place `rivet_there` puts it on the client. In a
+    /// table goes what nothing waits for: one that may be `nil`, and, marked,
+    /// a handle the game made, which stays one.
+    fn sent_beside(&self, ty: TypeId, v: &str, optional: bool) -> String {
+        if self.is_instance(ty) {
+            if optional {
+                format!("{{InstanceHandle.new({v})}}")
+            } else {
+                format!("InstanceHandle.new({v})")
+            }
+        } else if self.is_handle(ty) {
+            format!("{{{v}, true}}")
+        } else {
+            v.to_string()
+        }
+    }
+
+    /// Whether a client remote sends an Instance, or a handle the game made.
+    pub(super) fn sends_instances(&self, f: FnId) -> bool {
+        self.p.fns[f as usize].remote == Remote::Client
+            && self
+                .remote_shapes(f)
+                .iter()
+                .any(|s| self.beside_any(s, &|ty| self.is_instance(ty) || self.is_handle(ty)))
+    }
+
+    /// The values a client remote's function needs there before it runs, as
+    /// `chest` or `packet.near.body`: every Instance whose type is not
+    /// optional.
+    fn awaited(&self, f: FnId) -> Vec<String> {
+        let func = &self.p.fns[f as usize];
+        let mut out = Vec::new();
+        if func.remote == Remote::Client {
+            for (&l, s) in self.wire_values(f).iter().zip(self.remote_shapes(f)) {
+                self.awaited_in(&s, self.p.locals[l as usize].name.clone(), &mut out);
+            }
+        }
+        out
+    }
+
+    fn awaited_in(&self, s: &Shape, path: String, out: &mut Vec<String>) {
+        let mut each = |fields: Vec<(String, Shape)>| {
+            for (name, t) in fields {
+                self.awaited_in(&t, format!("{path}.{name}"), out);
+            }
+        };
+        match s {
+            Shape::Beside(ty) if self.is_instance(*ty) => out.push(path),
+            Shape::Opt(t) if matches!(**t, Shape::Beside(_)) => {}
+            Shape::Opt(t) | Shape::List(t, _) => self.awaited_in(t, path, out),
+            Shape::Map(k, v, _) => {
+                self.awaited_in(k, path.clone(), out);
+                self.awaited_in(v, path, out);
+            }
+            Shape::Struct(ty) => each(self.field_shapes(*ty)),
+            Shape::Cases(ty) => each(self.case_shapes(*ty).into_iter().flatten().collect()),
+            _ => {}
+        }
+    }
+
+    /// The client's connection of remote `f`, `heard` its handler: one that
+    /// needs Instances there runs once they are (`runtime::THERE`).
+    pub(super) fn once_there(&self, f: FnId, heard: String) -> String {
+        if !self.sends_instances(f) {
+            return heard;
+        }
+        let needed: Vec<String> = self.awaited(f).iter().map(|n| format!("`{n}`")).collect();
+        let name = &self.p.fns[f as usize].name;
+        format!(
+            "rivet_there(\"{name}\", \"{}\", {heard})",
+            needed.join(" or ")
+        )
+    }
+
+    /// The values of client remote `f` as the server sends them, those from
+    /// the `first` on: packed, or as they are.
+    pub(super) fn sent_client(&self, f: FnId, args: &mut Vec<String>, first: usize) {
+        if self.packs(f) {
+            let packed = format!(
+                "rivet_pack.{}({})",
+                self.p.fns[f as usize].name,
+                args[first..].join(", ")
+            );
+            args.truncate(first);
+            args.push(packed);
+            return;
+        }
+        for (s, a) in self.remote_shapes(f).iter().zip(&mut args[first..]) {
+            let (s, optional) = match s {
+                Shape::Opt(t) => (&**t, true),
+                s => (s, false),
+            };
+            if let Shape::Beside(ty) = s
+                && a != "nil"
+            {
+                *a = self.sent_beside(*ty, a, optional);
+            }
+        }
+    }
+
     /// Whether a remote's packed values have a table beside the buffer.
     pub(super) fn remote_beside(&self, f: FnId) -> bool {
         self.remote_shapes(f).iter().any(|s| self.beside(s))
@@ -1799,16 +1923,24 @@ impl Writer<'_> {
 
     /// Whether a value of the shape goes in the table beside the buffer.
     fn beside(&self, s: &Shape) -> bool {
+        self.beside_any(s, &|_| true)
+    }
+
+    /// Whether the shape holds a value beside the buffer of a type that `is`.
+    fn beside_any(&self, s: &Shape, is: &dyn Fn(TypeId) -> bool) -> bool {
         match s {
-            Shape::Beside(_) => true,
-            Shape::Opt(t) | Shape::List(t, _) => self.beside(t),
-            Shape::Map(k, v, _) => self.beside(k) || self.beside(v),
-            Shape::Struct(st) => self.field_shapes(*st).iter().any(|(_, t)| self.beside(t)),
+            Shape::Beside(ty) => is(*ty),
+            Shape::Opt(t) | Shape::List(t, _) => self.beside_any(t, is),
+            Shape::Map(k, v, _) => self.beside_any(k, is) || self.beside_any(v, is),
+            Shape::Struct(st) => self
+                .field_shapes(*st)
+                .iter()
+                .any(|(_, t)| self.beside_any(t, is)),
             Shape::Cases(ty) => self
                 .case_shapes(*ty)
                 .iter()
                 .flatten()
-                .any(|(_, t)| self.beside(t)),
+                .any(|(_, t)| self.beside_any(t, is)),
             _ => false,
         }
     }

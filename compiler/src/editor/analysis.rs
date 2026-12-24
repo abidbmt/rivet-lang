@@ -1376,6 +1376,7 @@ impl Analysis {
             Want::Type => {
                 for n in [
                     "int", "number", "string", "bool", "buffer", "any", "Result", "Set", "block",
+                    "Moment", "Rich", "Lifetime",
                 ] {
                     add(n, Kind::Type, format!("{n}, Rivet's own"), &mut out);
                 }

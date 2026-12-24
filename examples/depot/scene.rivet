@@ -1,0 +1,31 @@
+use map.{ACROSS, all_blocks}
+use ground.{CELL}
+use look.{GRASS, ROCK}
+
+-- The ground and what stands on it, made by the server at the start.
+
+let HEIGHT = 9      -- studs: rocks and the ridge
+
+let across = ACROSS * CELL
+
+Part(
+    Name: "Ground",
+    Size: Vector3(across, 1, across),
+    Position: Vector3(across / 2, -0.5, across / 2),
+    Color: GRASS,
+    Material: .SmoothPlastic,
+    Anchored: true,
+    Parent: workspace,
+)
+
+for block in all_blocks() {
+    Part(
+        Name: "Rock",
+        Size: Vector3(block.wide * CELL, HEIGHT, block.deep * CELL),
+        Position: Vector3((block.x + block.wide / 2) * CELL, HEIGHT / 2, (block.z + block.deep / 2) * CELL),
+        Color: ROCK,
+        Material: .SmoothPlastic,
+        Anchored: true,
+        Parent: workspace,
+    )
+}

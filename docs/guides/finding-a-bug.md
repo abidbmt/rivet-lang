@@ -55,7 +55,10 @@ FAIL  a report
       it printed:
       Ana is told: Ana hit hardest, for 34
       [warning] main.rivet:9: no place 0 in a list of 0
-        at main.rivet:9
+        at main.rivet:9, in best
+        at main.rivet:13, in report
+        at main.rivet:19, in ask_report
+        at main.rivet:18
         in the remote `ask_report`, sent by Ana (4960259406): ask_report()
         the last calls the server heard, oldest first:
           Ana (4960259406): ask_report(), 2.0 s before
@@ -63,7 +66,7 @@ FAIL  a report
 1 test: 0 passed, 1 failed
 ```
 
-Read it from the top. The first line says what went wrong and where: `best` asks for the last hit of a list that has none. Then comes how it got there: the remote, who sent it, and what the server heard just before. Longer functions on the way are named too; a short one may be missing, since it was made part of its caller. A live game's errors [look the same](shipping.md#live-errors-by-rivet-line).
+Read it from the top. The first line says what went wrong and where: `best` asks for the last hit of a list that has none. Then comes how it got there: the remote, who sent it, and what the server heard just before. Each function on the way is named. A live game's errors [look the same](shipping.md#live-errors-by-rivet-line), but for a short function: Luau makes it part of its caller there, and the stop reads `at main.rivet:9, called in report`.
 
 `best` is right to stop. The slip is in `report`, which never asked if there was a hit. In Luau, `hits[#hits]` would be `nil`, and the game would stop later, in `report`, naming a line that isn't to blame.
 

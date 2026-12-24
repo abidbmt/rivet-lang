@@ -24,8 +24,8 @@ let LOW_TURN = Vector3(-13, 24, 12)
 let LOW_MOVE = Vector3(-0.1, -0.1, 0.06)
 
 -- Held up across the chest, where a wall leaves no room for it.
-let UP_TURN = Vector3(60, 44, 22)
-let UP_MOVE = Vector3(0.12, -0.64, -0.9)
+let UP_TURN = Vector3(90, 35, 0)
+let UP_MOVE = Vector3(0.3, -1.6, -0.7)
 
 let TAU = 2 * math.pi
 

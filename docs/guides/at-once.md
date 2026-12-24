@@ -57,31 +57,29 @@ fn step(runner: Runner, at: Now) {
     }
 }
 
-fn rules() -> Rules[Near, Nothing, Nothing, Hands, Sound] {
-    Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
-}
+let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
 ```
 
 `take()` is true once for each press. `at.tell` lets everyone near hear the swish once: the dasher at once, the others from the server. When the player's machine runs steps again after going back, nothing sounds twice.
 
-`rules()` holds what a new runner starts with, and the step. Both sides are made from it.
+`rules` holds what a new runner starts with, and the step. Both sides are made from it.
 
 ## The two sides
 
 The client has a `screen`, and the server a `host`. Between them is one remote, `show`, which each game writes the same way:
 
 ```rivet
-client let screen = screen_of(rules(), Players.LocalPlayer!, |sound| {
+client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
     match sound {
         Swish(runner) => print("swish {runner}")
     }
 })
 
-client remote fn show(packet: Packet, near: [Near], own: [Nothing], heard: [Sound]) {
-    screen.hear(packet, near, own, heard)
+client remote fn show(packet: Packet[Near, Nothing, Sound]) {
+    screen.hear(packet)
 }
 
-let runners = host(rules(), |player, packet, near, own, heard| show(player, packet, near, own, heard))
+let runners = host(rules, |player, packet| show(player, packet))
 runners.run()
 
 on Players.entered |player, stay| {
@@ -295,11 +293,9 @@ fn step(runner: Runner, at: Now) {
     }
 }
 
-fn rules() -> Rules[Near, Nothing, Nothing, Hands, Sound] {
-    Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
-}
+let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
 
-client let screen = screen_of(rules(), Players.LocalPlayer!, |sound| {
+client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
     match sound {
         Swish(runner) => print("swish {runner}")
     }

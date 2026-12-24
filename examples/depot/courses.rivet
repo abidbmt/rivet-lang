@@ -1,7 +1,7 @@
 use ground.{Ground, CELL, middle}
-use units.{Unit, Kind, Field, add_unit}
+use units.{Unit, Kind, Field, add_unit, remove_everyone}
 use crowd.{step_crowd, STEP}
-use orders.{send}
+use orders.{give}
 
 -- Courses that a crowd has to get through, off Roblox: a gap, a corner, two groups that meet, one man
 -- in the way. An average hides the one who got stuck, so each course looks at the last of them.
@@ -90,7 +90,7 @@ fn group(course: Course, count: int, from: Vector3, goal: Vector3, kind: Kind = 
         units.push(add_unit(1, kind, from + Vector3(i % 10 * apart, 0, i // 10 * apart)))
     }
 
-    send(course.field, units, goal)
+    give(course.field, units, .Walk(goal))
     Group(units: units, ideal: ideal(units, course.through))
 }
 
@@ -190,9 +190,7 @@ fn run(course: Course, groups: [Group], each_step: (fn(int))? = nil) -> Run {
     result.settled = (tick - 1 - came) * STEP
     result.tightest = near[near.len() // 20 + 1]
 
-    for unit in Unit {
-        Unit.remove(unit)
-    }
+    remove_everyone()
 
     result
 }
@@ -275,7 +273,7 @@ test("a new order ten times a second never stops them") {
 
     let run = run(course, [men], |tick| {
         if tick <= 60 {
-            send(course.field, men.units, EAST + Vector3(tick % 7, 0, tick % 5))
+            give(course.field, men.units, .Walk(EAST + Vector3(tick % 7, 0, tick % 5)))
         }
     })
 
@@ -301,11 +299,11 @@ bench("a step of 1,200 men on two marches that meet") {
 
         -- Back again, before the first ones stand.
         if tick % 200 == 100 {
-            send(course.field, one, middle(12, 32))
-            send(course.field, other, EAST)
+            give(course.field, one, .Walk(middle(12, 32)))
+            give(course.field, other, .Walk(EAST))
         } else if tick % 200 == 0 {
-            send(course.field, one, EAST)
-            send(course.field, other, middle(12, 32))
+            give(course.field, one, .Walk(EAST))
+            give(course.field, other, .Walk(middle(12, 32)))
         }
 
         step_crowd(course.field, tick)
