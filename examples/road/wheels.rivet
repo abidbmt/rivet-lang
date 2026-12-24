@@ -1,0 +1,135 @@
+use ground.{Valley}
+use things.{Car}
+use vehicle.{Chassis}
+
+-- Springs and tyres: what the ground does to a car through its wheels.
+--
+-- A tyre is a spring too, along the ground: the ground pulls it out of shape until it holds, and rolling lets it go
+-- again. So a slide begins softly, and a braked car on a slope stands still for good, held by four bent tyres.
+
+let LEADS = 0.12        -- how much less the leading axle holds, so that a slide straightens itself
+pub let GRAVITY = 9.81
+let ROLLS_OFF = 0.4      -- metres rolled until a bent tyre has let go
+let STIFF = 14           -- what a tyre holds for each metre it is bent, as a share of its load
+let BUMP = 5             -- how much harder the last of a spring's travel is
+
+struct Foot {
+    load: number = 0
+    at: Vector3 = Vector3.zero
+    ahead: Vector3 = Vector3.zero
+    aside: Vector3 = Vector3.zero
+    normal: Vector3 = Vector3.zero
+    speed: Vector3 = Vector3.zero
+}
+
+-- How high the ground lifts a wheel's middle here, and how it slopes along the way the wheel looks. Three looks along
+-- it, since a wheel rolls over what is shorter than itself.
+pub fn lift(ground: Valley, chassis: Chassis, at: Vector3, ahead: Vector3) -> (number, number) {
+    let round = chassis.round
+    let reach = round * 0.6
+    let most = at.Y + chassis.travel
+    let front = ground.floor(at.X + ahead.X * reach, at.Z + ahead.Z * reach, most)
+    let under = ground.floor(at.X, at.Z, most)
+    let back = ground.floor(at.X - ahead.X * reach, at.Z - ahead.Z * reach, most)
+    (math.max(under + round, math.max(front, back) + round * 0.8), (front - back) / (reach * 2))
+}
+
+-- Where a wheel looks, seen from above.
+pub fn heading(car: Car, steers: bool) -> Vector3 {
+    let look = car.at.LookVector
+    let turn = if steers { car.steer } else { 0 }
+    let c = math.cos(turn)
+    let s = math.sin(turn)
+    Vector3(look.X * c - look.Z * s, 0, look.X * s + look.Z * c).Unit
+}
+
+-- The whole push and turning push on the car, in newtons and newton metres. `push` drives it, `holds` slows its wheels.
+pub fn wheels(ground: Valley, chassis: Chassis, car: Car, push: number, holds: number, dt: number) -> (Vector3, Vector3) {
+    let up = car.at.UpVector
+    let right = car.at.RightVector
+    let middle = car.at.Position
+    let share = chassis.weight / chassis.wheels.len()
+    let swing = math.sqrt(GRAVITY / chassis.sinks)
+    let feet: [Foot] = []
+    var all = 0.0
+
+    for (i, wheel) in chassis.wheels.enumerate() {
+        let hangs = car.at * (wheel.at - chassis.middle)
+        let ahead = heading(car, wheel.steers)
+        let (high, slope) = lift(ground, chassis, hangs, ahead)
+        let foot = Foot()
+        feet.push(foot)
+        let given = (high - hangs.Y) / math.max(up.Y, 0.3)
+
+        if given <= 0 {
+            car.bent[i] = Vector3.zero
+            continue
+        }
+
+        let slope = math.clamp(slope, -0.7, 0.7)
+        let tilt = -right.Y / math.max(math.abs(up.Y), 0.3)
+        let cross = Vector3(-ahead.Z, 0, ahead.X)
+        foot.normal = (Vector3.yAxis - ahead * slope + cross * tilt).Unit
+        foot.ahead = (ahead - foot.normal * ahead.Dot(foot.normal)).Unit
+        foot.aside = foot.ahead.Cross(foot.normal)
+        foot.at = Vector3(hangs.X, high - chassis.round, hangs.Z) - middle
+        foot.speed = car.speed + car.spin.Cross(foot.at)
+
+        -- The spring, and what keeps it from swinging: more on the way back than on the way in.
+        let rises = slope * math.sqrt(foot.speed.X * foot.speed.X + foot.speed.Z * foot.speed.Z)
+        let closes = math.clamp(math.sign(foot.speed.Dot(ahead)) * rises - foot.speed.Y, -4, 4)
+        let damped = if closes > 0 { chassis.damped * 0.7 } else { chassis.damped * 1.3 }
+        var load = share * swing * (swing * given + 2 * damped * closes)
+
+        if given > chassis.travel {
+            load += share * swing * swing * BUMP * (given - chassis.travel)
+        }
+
+        foot.load = math.max(load, 0)
+        all += foot.load
+    }
+
+    let way = math.clamp(car.speed.Dot(car.at.LookVector) / 3, -1, 1)
+    var force = Vector3.zero
+    var turn = Vector3.zero
+
+    for (i, foot) in feet.enumerate() {
+        if foot.load <= 0 {
+            car.bent[i] = Vector3.zero
+            continue
+        }
+
+        let load = foot.load
+        let along = foot.speed.Dot(foot.ahead)
+        let across = foot.speed.Dot(foot.aside)
+        let (most, slides, rolls) = ground.cover(middle.X + foot.at.X, middle.Z + foot.at.Z).grip()
+        let less = 1 - LEADS * math.max(-math.sign(chassis.wheels[i].at.Z) * way, 0)
+        let bent = car.bent[i]
+        let stiff = STIFF * load
+        let eases = load / GRAVITY * math.sqrt(STIFF * GRAVITY)
+
+        -- Along: brakes, engine and soft ground hold the wheel, with no more than they have.
+        let hold = math.min(holds * load / all + rolls * load, most * load * 1.5)
+        let far = bent.X + along * dt
+        let wants = -stiff * far - eases * along
+        let slowed = math.clamp(wants, -hold, hold)
+        let bent_along = math.clamp(far, -hold / stiff, hold / stiff)
+
+        -- Across: rolling lets go of what the last metres bent.
+        let limit = most * 1.4 / STIFF
+        let bent_across = math.clamp((bent.Y + across * dt) / (1 + math.abs(along) / ROLLS_OFF * dt), -limit, limit)
+        let held = -stiff * bent_across - eases * across / (1 + math.abs(along) * 2)
+        car.bent[i] = Vector3(bent_along, bent_across, 0)
+
+        -- Both share one grip, and a tyre that asks for more slides.
+        let driven = push * load / all + slowed
+        let asked = math.sqrt(driven * driven + held * held)
+        let over = asked / (most * less * load)
+        let grips = if over > 1 { math.lerp(most, slides, math.min((over - 1) * 2, 1)) * less * load / asked } else { 1 }
+        let pull = foot.normal * load + (foot.ahead * driven + foot.aside * held) * grips
+        force += pull
+        turn += foot.at.Cross(pull)
+    }
+
+    (force, turn)
+}

@@ -1,0 +1,74 @@
+use rivet.act.{Nothing, Packet, Rules, ThingKind, host, screen_of}
+use drive.{drive, placed}
+use ground.{Valley, WEST, ground, my_ground}
+use heron.{HERON}
+use numbers.{studs}
+use things.{Hands, Mover, Near}
+
+-- The cars on the server and on each screen: one step for each, 60 times a second, on the server and on its own
+-- driver's machine at once.
+
+fn step(land: Valley, mover: Mover) {
+    let car = mover.near.car
+    let hands = mover.hands
+
+    if hands.back.take() {
+        let x = math.clamp(car.at.X, WEST + 20, -WEST - 20)
+        let east = if car.at.LookVector.X < 0 { math.pi } else { 0 }
+        mover.near.car = placed(land, HERON, x, land.on_road(x).Z, land.heading(x) + east)
+        return
+    }
+
+    drive(land, HERON, car, hands)
+}
+
+-- Whether what a driver's machine worked out is near enough to what the server did. The places are rounded where they
+-- are kept, by less than a tenth of a millimetre out here.
+fn close(mine: Near, told: Near) -> bool {
+    let a = mine.car
+    let b = told.car
+
+    (a.at.Position - b.at.Position).Magnitude < 0.01
+        and (a.speed - b.speed).Magnitude < 0.05
+        and (a.spin - b.spin).Magnitude < 0.02
+        and a.at.LookVector.Dot(b.at.LookVector) > 0.999998
+        and a.at.UpVector.Dot(b.at.UpVector) > 0.999998
+        and a.gear == b.gear
+        and math.abs(a.steer - b.steer) < 0.003
+}
+
+pub fn rules(land: Valley) -> Rules[Near, Nothing, Nothing, Hands, Nothing] {
+    Rules(
+        near: Near(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Hands(),
+        step: |mover, _| step(land, mover),
+        place: |mover| studs(mover.near.car.at),
+        kind: |_| ThingKind.Vehicle,
+        close: close,
+    )
+}
+
+pub client let screen = screen_of(rules(my_ground), Players.LocalPlayer!, |_| {})
+
+client remote fn show(packet: Packet, near: [Near], own: [Nothing], heard: [Nothing]) {
+    screen.hear(packet, near, own, heard)
+}
+
+@latest
+client remote fn show_newest(packet: Packet, near: [Near], own: [Nothing]) {
+    screen.hear_newest(packet, near, own)
+}
+
+pub let arena = host(
+    rules(ground),
+    |player, packet, near, own, heard| show(player, packet, near, own, heard),
+    |player, packet, near, own| show_newest(player, packet, near, own),
+)
+
+-- A car in the camp, `spot` places behind the first.
+pub fn park(mover: Mover, spot: int) {
+    let x = -712 - spot * 8
+    mover.near.car = placed(ground, HERON, x, ground.on_road(x).Z, ground.heading(x))
+}
