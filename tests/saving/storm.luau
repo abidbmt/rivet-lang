@@ -1,12 +1,14 @@
 -- Saving, on servers that crash and over a store that fails. `compiler/tests/saving.rs` puts the Luau of `main.rivet`
 -- before this, as the function `program(game, Instance, task, os, DateTime, warn, print, Enum, expose)`, so that
--- many servers, each with a copy of its own, share one store and one clock.
+-- many servers, each with a copy of its own, share one store and one clock. `older` and `newer` are the same for the
+-- games in those folders: one game before an update and after it.
 --
 -- What must hold, whatever fails:
 --   * a save that answered `true` is in the store, and no later write or load holds less;
 --   * nobody whose save is there is ever given a new player's;
 --   * gems are neither copied nor lost by a trade;
---   * once all is well again, everyone connected has their save, and every `save` was answered.
+--   * once all is well again, everyone connected has their save, and every `save` was answered;
+--   * what a server of the newer game saved is never undone by one of the older.
 local MODE, FIRST, LAST = ...
 MODE = MODE or "{{MODE}}"
 FIRST, LAST = tonumber(FIRST) or {{FIRST}}, tonumber(LAST) or {{LAST}}
@@ -280,14 +282,15 @@ local function event(w, server)
 	return e
 end
 
-local function new_server(w, studio: boolean?, refusal: string?)
-	local server = { dead = false, closing = false, players = {}, said = {}, name = "" }
+local function new_server(w, studio: boolean?, refusal: string?, build: any, version: number?)
+	local server: any = { dead = false, closing = false, players = {}, said = {}, name = "" }
 	table.insert(w.servers, server)
 	server.name = `S{#w.servers}`
 	server.line = { slow = 0.1, refuse = 0, silent = 0, late = 0, away = false }
 	-- No two servers' clocks agree.
 	local skew, started = w.pick(-3, 3), w.now
 	local task = w.tasks(server)
+	server.task = task
 	local Players = {
 		PlayerAdded = event(w, server), PlayerRemoving = event(w, server),
 	}
@@ -334,6 +337,7 @@ local function new_server(w, studio: boolean?, refusal: string?)
 	}
 	local game = {
 		PlaceId = 1,
+		PlaceVersion = version or 1,
 		ServerRestartScheduled = event(w, server),
 		GetService = function(_, name: string)
 			return services[name] or error(`the storm has no {name}`)
@@ -360,7 +364,7 @@ local function new_server(w, studio: boolean?, refusal: string?)
 		table.insert(server.said, text)
 		w.say(`{server.name}: {text}`)
 	end
-	w.resume(server, coroutine.create(program), game, nil, task, clock, date, say, say, nil, function(kind)
+	w.resume(server, coroutine.create(build or program), game, nil, task, clock, date, say, say, nil, function(kind)
 		server.kind = kind
 	end)
 	server.kind.loaded:Connect(function(player, record)
@@ -491,6 +495,38 @@ local function new_server(w, studio: boolean?, refusal: string?)
 	return server
 end
 
+-- What only the newer game knows, all of it told by one number, so that a save that lost any of it shows.
+local function enrich(record)
+	record.born += 1
+	local n = record.born
+	record.rank = 2
+	record.hold = if n % 2 == 0 then { "Flying", n } else { "Down", n, "Ivan" }
+	table.insert(record.bag, { name = `item {n}`, rank = n % 3, shine = n })
+	record.best.jump = n + 0.5
+end
+local function rich(record): string?
+	local n = record.born
+	if n == 0 then
+		return nil
+	end
+	local hold = record.hold
+	if record.rank ~= 2 then
+		return `rank {record.rank} after {n}`
+	elseif hold[1] ~= (if n % 2 == 0 then "Flying" else "Down") or hold[2] ~= n or (n % 2 == 1 and hold[3] ~= "Ivan") then
+		return `hold {hold[1]}({hold[2]}, {hold[3]}) after {n}`
+	elseif record.best.jump ~= n + 0.5 then
+		return `best {record.best.jump} after {n}`
+	elseif #record.bag ~= n then
+		return `{#record.bag} items after {n}`
+	end
+	for i, item in record.bag do
+		if item.name ~= `item {i}` or item.rank ~= i % 3 or item.shine ~= i then
+			return `item {i} is {item.name}, rank {item.rank}, shine {item.shine}`
+		end
+	end
+	return nil
+end
+
 local function storm_world(seed: number, users: number)
 	local w = new_world(seed)
 	w.users = users
@@ -567,13 +603,18 @@ local function storm_world(seed: number, users: number)
 			s.line = { slow = 0.1, refuse = 0, silent = 0, late = 0, away = false }
 		end
 		w.run(100)
+		-- An update that has gone all the way round has only servers of the newer game left.
 		local up = nil
 		for _, s in w.servers do
-			if not s.dead and not s.closing then
+			if s.dead or s.closing then
+				continue
+			elseif w.start and s.newer == false then
+				w.shut(s)
+			else
 				up = s
 			end
 		end
-		up = up or new_server(w)
+		up = up or if w.start then w.start(true) else new_server(w)
 		for user = 1, users do
 			w.connect(user, up)
 		end
@@ -639,9 +680,45 @@ local function judge(w, what: string)
 	end
 end
 
--- Players who come, go, count and trade, on servers that crash and close, over a store that fails.
-local function storm(seed: number, mild: boolean): any
+-- Players who come, go, count and trade, on servers that crash and close, over a store that fails. In `updates` half the
+-- servers run the older game and half the newer, whose players gain what only it knows.
+local function storm(seed: number, mild: boolean, updates: boolean): any
 	local w = storm_world(seed, 4)
+	local born = {}
+	local function start(new: boolean)
+		if not updates then
+			return new_server(w)
+		end
+		local s = new_server(w, nil, nil, if new then newer else older, if new then 2 else 1)
+		s.newer = new
+		s.kind.loaded:Connect(function(player, record)
+			local user = player.UserId
+			if new then
+				local lost = rich(record)
+				if lost then
+					w.fault(`{player.Name} on {s.name}: {lost}`)
+				elseif record.born < (born[user] or 0) then
+					w.fault(`{player.Name} was given {record.born} on {s.name}, and {born[user]} was saved`)
+				end
+			end
+		end)
+		return s
+	end
+	w.start = start
+	local function gain(server, user: number)
+		local p = server.players[user]
+		local record = if p then server.kind.saves[p] else nil
+		if record == nil then
+			return
+		end
+		enrich(record)
+		local mine = record.born
+		server.task.spawn(function()
+			if server.kind:save(p) then
+				born[user] = max(born[user] or 0, mine)
+			end
+		end)
+	end
 	local function up()
 		local out = {}
 		for _, s in w.servers do
@@ -650,7 +727,7 @@ local function storm(seed: number, mild: boolean): any
 			end
 		end
 		while #out < 3 do
-			local s = new_server(w)
+			local s = start(w.roll() < 0.5)
 			s.line = {
 				slow = w.roll() * 0.6, refuse = w.roll() * 0.3, silent = w.roll() * 0.2, late = w.roll() * 0.2, away = false,
 			}
@@ -668,6 +745,8 @@ local function storm(seed: number, mild: boolean): any
 		local roll = w.pick(1, 100)
 		if server == nil then
 			w.connect(user, servers[if together then 1 else w.pick(1, #servers)])
+		elseif roll <= 15 and server.newer then
+			gain(server, user)
 		elseif roll <= 35 then
 			server.count(user)
 		elseif roll <= 45 then
@@ -851,10 +930,10 @@ local function check(what: string, ok: boolean)
 	end
 end
 
-if MODE == "storms" or MODE == "mild" then
+if MODE == "storms" or MODE == "mild" or MODE == "updates" then
 	local sum = {}
 	for seed = FIRST, LAST do
-		local w = storm(seed, MODE == "mild")
+		local w = storm(seed, MODE == "mild", MODE == "updates")
 		judge(w, `storm {seed}`)
 		add(sum, w.tally)
 	end
@@ -954,5 +1033,99 @@ elseif MODE == "edges" then
 		judge(w, "every coin")
 	end
 	print(`edges: {bad} bad`)
+elseif MODE == "builds" then
+	-- One player goes from a server of one game to a server of the other, and back. `first` and `last` are given their
+	-- save and may change it; `between` is what the other server has, or nothing when it lets them go.
+	local function visit(w, build, version: number, act: (any, any) -> ()): any
+		local s = new_server(w, nil, nil, build, version)
+		w.connect(1, s)
+		local p = s.players[1]
+		w.run(3)
+		local record = s.kind.saves[p]
+		if record ~= nil then
+			act(record, s)
+		end
+		w.disconnect(1, 0)
+		w.run(8)
+		return record, p.kicked, s
+	end
+	local function none() end
+
+	-- A save that holds what the older game doesn't know.
+	do
+		local w = storm_world(1, 1)
+		visit(w, newer, 2, function(record)
+			enrich(record)
+			enrich(record)
+		end)
+		local held = copied(w.stores["global/Purse"].player_1.value)
+		local record, why = visit(w, older, 1, function(record)
+			record.count += 1
+		end)
+		check(`an older server lets go of a save it can't read: {why}`, record == nil and why ~= nil)
+		visit(w, newer, 2, function(record)
+			check(`the newer game has it all: {rich(record)}`, record.born == 2 and rich(record) == nil)
+		end)
+		check("nothing of it was written over", held.count == 0 and held.rank == "Legend")
+	end
+
+	-- One the older game can read, but for what it has no place for.
+	do
+		local w = storm_world(1, 1)
+		visit(w, newer, 2, function(record)
+			record.born = 5
+			record.rank = 1
+			record.hold = { "Down", 60, "Ivan" }
+			record.bag = { { name = "sword", rank = 1, shine = 7 }, { name = "lamp", rank = 0, shine = 8 } }
+			record.best.jump = 3
+		end)
+		local record = visit(w, older, 1, function(record)
+			check("the older game reads what it knows",
+				record.rank == 1 and record.hold[2] == 60 and #record.bag == 2 and record.best.jump == 3)
+			record.count += 1
+			record.hold = { "Down", 40 }
+			record.bag = { record.bag[2], record.bag[1], { name = "rope", rank = 0 } }
+		end)
+		check("an older server takes a save it can read", record ~= nil)
+		visit(w, newer, 2, function(record)
+			local names = {}
+			for _, item in record.bag do
+				table.insert(names, `{item.name} {item.shine}`)
+			end
+			check(`what the older game doesn't know is still there: {record.hold[3]}, {table.concat(names, ", ")}`,
+				record.count == 1 and record.born == 5 and record.hold[2] == 40 and record.hold[3] == "Ivan"
+				and table.concat(names, ", ") == "lamp 8, sword 7, rope 0")
+		end)
+	end
+
+	-- The older game published again, as a newer version: what it can't read stays until it sets it.
+	do
+		local w = storm_world(1, 1)
+		visit(w, newer, 2, function(record)
+			enrich(record)
+			enrich(record)
+		end)
+		visit(w, older, 3, function(record)
+			check("it has the default for what it can't read",
+				record.rank == 0 and record.hold[1] == "Fit" and #record.bag == 2 and record.bag[2].rank == 0
+				and record.best.jump == nil)
+			record.count += 1
+			table.insert(record.bag, { name = "rope", rank = 0 })
+		end)
+		visit(w, newer, 4, function(record)
+			check("and gives it back",
+				record.count == 1 and record.rank == 2 and record.hold[1] == "Flying" and record.hold[2] == 2
+				and #record.bag == 3 and record.bag[2].rank == 2 and record.bag[2].shine == 2
+				and record.best.jump == 2.5)
+		end)
+		visit(w, older, 5, function(record)
+			record.rank = 1
+			record.best.jump = 4
+		end)
+		visit(w, newer, 6, function(record)
+			check("but for what it set itself", record.rank == 1 and record.best.jump == 4 and record.hold[1] == "Flying")
+		end)
+	end
+	print(`builds: {bad} bad`)
 end
 print(if bad == 0 then "all passed" else "failed")
