@@ -4,7 +4,7 @@ Miner's Haven, by Andrew Bereza (berezaa), as he released it in 2019 under the A
 a tycoon where you build a factory on your base out of mines, conveyors, upgraders and furnaces,
 sell the ore it makes, and are reborn to start again with better machines. It is the first of
 plan.md's large games (step 22), the automation and building kind. What its makers struggled
-with, and what Rivet could do about it, is [research/large-games/miners-haven.md](../../research/large-games/miners-haven.md).
+with, and what Rivet could do about it, is [research/large-games/miners-haven.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/large-games/miners-haven.md).
 
 It came in whole, from its place file, with one command:
 

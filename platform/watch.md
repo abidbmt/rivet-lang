@@ -36,10 +36,10 @@ A Luau or Roblox fact used in a decision comes from the log, these notes or the 
 | Rojo | Builds places and syncs them to Studio, which Rivet has done itself since step 8 (pain 33) | `rojo-rbx/rojo`, or the crates.io index `index.crates.io/ro/jo/rojo` |
 | Wally, pesde | Package managers Rivet competes with (pain 34) | `UpliftGames/wally`, `pesde-pkg/pesde` |
 | luau-lsp | The editor support Rivet competes with (pain 32) | `JohnnyMorganz/luau-lsp` |
-| Alloy | A rival language | its repository, as `carried/research/alloy.md` names it |
+| Alloy | A rival language | `alloy-luau` |
 | roblox-ts, Flamework | A rival language and its main framework (pain 24) | npm: `roblox-ts`, `@flamework/core` |
 
-Also new or changed libraries that answer a pain: new versions of the libraries in the collected projects (`carried/research/real-code/`) that the pain notes compare. Read how: every GitHub repository that a note in `research/` links (581 on 2026-12-15) and `research/out/census.json` holds with a `head`, `git ls-remote <repo> HEAD` against that `head`; for each that moved, its commits since the bookmark and its changelog. A rival that moved is read again before it is next used.
+Also new or changed libraries in the benchmarks: each repository a form in `bench/targets/` mounts (`--!mount`), `git ls-remote <repo> HEAD` against its commit in `bench/targets/repos/commits.json`; for each that moved, its commits since and its changelog. A rival that moved is read again before it is next used.
 
 **Rust.** `https://static.rust-lang.org/dist/channel-rust-stable.toml`: the `date` line, and `version` under `[pkg.rustc]`. Bookmark `rust`.
 
@@ -68,7 +68,7 @@ GitHub's API can be closed to a session for repositories not attached to it, whi
 
 ## Today's server
 
-A new Roblox meets a game first on its live servers: on 2026-12-15 they ran 0.751 while Studio and players had 0.750 ([research/roblox-changes.md](../research/roblox-changes.md)). So each run asks a server, not Studio, and runs the games there:
+A new Roblox meets a game first on its live servers: on 2026-12-15 they ran 0.751 while Studio and players had 0.750 ([research/roblox-changes.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/roblox-changes.md)). So each run asks a server, not Studio, and runs the games there:
 
 ```sh
 eval "$(sh tools/build-luau.sh)"     # the script's tests need Luau

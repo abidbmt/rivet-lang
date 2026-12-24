@@ -1,8 +1,0 @@
-sent 712 bytes to place 91749230632284 in a Luau execution task
-task COMPLETE after 2 s: universes/10787179085/places/91749230632284/versions/19/luau-execution-sessions/4dbfd3fc-7539-4a17-b989-cfdf4a0c0194/tasks/4dbfd3fc-7539-4a17-b989-cfdf4a0c0194
---- what the task printed ---
-Roblox 0.751.0.7511587
-show | HttpService:JSONEncode | a cycle: stops: tables cannot be cyclic
-shuffle | sift's seed: Random.new(os.time() * 3) twice in one second gives 162711 and 162711
----
-returned: []

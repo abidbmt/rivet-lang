@@ -1,6 +1,6 @@
 # Frontier: a strategy game
 
-The strategy game of plan.md step 22, written, since the collection holds no licensed strategy game. A real-time strategy game in the line of Age of Empires 2 and StarCraft 2: gather, build, train an army, and break every other side's buildings. Its kind's difficulties are in [research/large-games/strategy.md](../../research/large-games/strategy.md).
+The strategy game of plan.md step 22, written, since the collection holds no licensed strategy game. A real-time strategy game in the line of Age of Empires 2 and StarCraft 2: gather, build, train an army, and break every other side's buildings. Its kind's difficulties are in [research/large-games/strategy.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/large-games/strategy.md).
 
 ## The features
 

@@ -1,2 +1,0 @@
-print("init alpha")
-await task.wait(1)

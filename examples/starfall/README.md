@@ -73,7 +73,7 @@ local function drift(mote, dt, mote_slot)
 
 38. **Many small tables mean collector pauses.** 50,000 motes are a few columns, and a removed mote's
     slot is used by the next one, so a frame of motes coming and going makes no new tables. On the
-    50,000-mote step ([bench/mote-step](../../bench/mote-step/README.md)) Rivet's slowest steps are
+    50,000-mote step ([bench/mote-step](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/bench/mote-step/README.md)) Rivet's slowest steps are
     about the hand-written bar's, and a table per mote's are half again longer.
 
 A mote's handle is checked: reading one removed stops, naming the line, and a handle is never given

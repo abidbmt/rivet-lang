@@ -1,5 +1,0 @@
-on Roblox 0.750.0.7502040, 20000 runs a round
-bare      1.834 µs a run
-xpcall    1.916 µs a run
-finally   4.333 µs a run
-defer     2.515 µs a run
