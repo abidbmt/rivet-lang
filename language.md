@@ -1554,6 +1554,28 @@ fn sell_garden(seller: Player, buyer: Player, price: int) -> bool {
 }
 ```
 
+A `saved remote fn` changes a player's save wherever it is. It is written with the save as its first value and called with the player, or a user id, in its place. It runs on the server that has the save, this one or another; when none has it, this one loads the save, runs it there and lets the save go. `await strike(user, ...)` gives what the function gave, once the store holds what it did. It gives `nil` when no server did it: nothing was changed then, and nothing will be later. This server's log says why: the server that has the save didn't answer in 30 seconds, its version of the game has no `saved remote fn`, or the function stopped with an error there. One that gives nothing back answers with a `bool`, whether it was done. Its lines can't wait. What it is given and what it gives back is what a saved field can hold, and what it gives back has no `?`, since `nil` is the answer of no server. `on strike |player, garden, ...|` runs on the server that did it, once the store holds it, when the save changed; `player` is `nil` when they aren't there. What is asked, what it did and its answer all lie in the save's own key, so one write holds them or none does, wherever a server stops. Until that write is there, what the function takes from the save is gone, and what it gives (more of a number, an item, an entry) isn't there yet, as in a trade; a field or a place it sets has its new value. An answer from another server takes about half a second. All that is asked of one save at the same time goes in one write, and a save is written five times in a row, then once every 6 seconds.
+
+```rivet
+saved remote fn strike(garden: Garden, crop: Tool, why: string) -> int {
+    let left = garden.seeds[crop] ?? 0
+    garden.seeds[crop] = math.max(0, left - 1)
+    garden.seeds[crop]!
+}
+
+on strike |player, garden, crop, why| {
+    print("{player?.Name ?? "somebody who left"} lost a seed: {why}")
+}
+
+fn rule(judge: Player, user: int) {
+    if let left = await strike(user, .Sword, "it was stolen") {
+        print("{judge.Name}, it is done: {left} left")
+    } else {
+        print("{judge.Name}, no server did it. Try again.")
+    }
+}
+```
+
 Roblox's data stores can be called by hand too, typed as Roblox's docs say. `GetAsync`, `UpdateAsync`, `RemoveAsync` and `IncrementAsync` give the key's value and its `DataStoreKeyInfo?`, which is `nil` for a key that isn't there and always in an `OrderedDataStore`. The value is `any`, so a `let` names its type. `UpdateAsync`'s function is given the same two and gives back the new value, the key's user ids and its metadata, or `nil` to leave the key as it was: a value given back alone would clear the other two.
 
 ```rivet
@@ -2505,6 +2527,7 @@ What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.
 | `rivet.round.{count_down, wait_for_players}` | `count_down(seconds, shown)` gives `shown` what is left at each whole second from its start, 0 last, so it ends on time; `wait_for_players(count)` waits until that many players can play (`Players.playing()`) |
 | `rivet.random.{pick}` | `pick(items, chance, roll)`, one of `items`, each as likely as `chance(item)` says, from a `roll` between 0 and 1 (`math.random()`, or a number in a test); `nil` only for an empty list. A shuffle is Roblox's own, `Random.new().Shuffle(list)`, in place |
 | `rivet.hits.{ray, player_of, players_near, Hit}` | `ray(from, to, except: [body])`, the first part a ray meets, as a `Hit` (`part`, `at`, `normal`, `player`), or `nil`; `player_of(part)`, the player whose character holds it; `players_near(at, reach, except: [player])`, the living players who can play whose root is within `reach`, nearest first (see "Areas and hits") |
+| `rivet.causes.{Causes, Cause, Change, Sum, Answers}` | A number made of named causes. `Causes(all: \|\| [Cause(name: "Glass ring", changes: [Change(of: .Harm, share: 0.3)])])` holds all there are; `total(holds, .Harm, 20)` is the number with those that hold now, a list of their places, and `sum(holds, .Harm, 20).shown()` its text and a line for each cause, which add up to it. `add` comes first, then `share`, `times`, `least` and `most`, so the same causes give the same number to the last digit in any order. `Sum.of("the blow", 30).times("your shield", 0.5)` is one of a moment. `Answers(make:)` remembers what is worked out from such a list. [The guide](docs/guides/causes.md) |
 | `rivet.sound.{Recording, Gunshot, Says, play, play_shot, keep, SteadySound, load_sounds, heard, HeardSound, sound_out}` | What a player hears, in `client` code. A `Recording` says which stretches of a `Sound` file play, how loud, how many metres it `carries` and how much it `says`; `play(recording, at)` plays one from a place, `follow: \|\| body.Position` with a body, and without either in the player's own head; `play_shot(gunshot, at, way, flies: 80, by: id)` plays somebody's shot, the crack of the bullet first; `keep(recording, place)` gives a `SteadySound` that goes on, with `set(loud, speed)` and `end()`. Each comes as late as sound does, to both ears as on a head, duller through walls; at most 24 from a place play at once, those that say most. `heard` is the last hundred, for a test ([the guide](docs/guides/sounds.md)) |
 | `rivet.spring.{Glide, Follower, Curve, Ease, eased, Spring, settled}` | Motion as a value. `Glide(answer: 6, damping: 0.4)` is a number on its way: `go(to)` gives it a goal from where it is, `push(speed)` a knock, `now()` says where it is, so a `synced var` of one plays all of the way on each screen from one message. `Follower(answer: 12)` goes after a goal that moves in every frame, `frame(goal, dt)`. `Curve(keys: [(0, 0), (0.1, 1)])` goes through its keys, `at(seconds)`; `eased(t)` goes from 0 to 1, `.Smooth`, `.In`, `.Out`. `settled(spring, answer, damping, to, dt)` moves a `Spring` of a `Vector3` on by hand. `answer` is in radians a second, and `damping` is 1 for no swing past the goal |
 | `rivet.window.{Window, window, fit, room, finger}` | Screens that fit. `fit()` in a ScreenGui draws all of it half as large again on a TV; `room()` is the screen's width and height in its own pixels, so `if room().X < 600` lays out a phone held upright; `finger()` is the least height of a button, 44 by touch. `client let bag = Window(keys: Keys)` opens over the game with `bag.show()`, `hide()` and `toggle()`: the mouse is free and the game's `Keys` are off while it is open, a gamepad is always on something in it, and B or Backspace closes it. `window("Bag", bag) { ... }` is its ScreenGui |

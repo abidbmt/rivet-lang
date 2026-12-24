@@ -1035,6 +1035,26 @@ fn heal(user: int) {
 }
 ```
 
+### A save changed wherever its player is
+
+Runs on the server that has the save, this one, another or none, and answers once the save is written. [Somebody on another server](guides/saving.md#somebody-on-another-server-or-on-none)
+
+```rivet,new
+saved struct Soldier {
+    lives: int = 3
+}
+
+saved remote fn strike(soldier: Soldier, why: string) -> int {
+    soldier.lives -= 1
+    soldier.lives
+}
+
+fn rule(user: int) {
+    let left = await strike(user, "he left his post") ?? return
+    print("{left} lives left")
+}
+```
+
 ### What a player reads when they are sent away
 
 The game's own words for a player whose save can't be kept on this server. Rivet has its own in 18 languages. [What a player reads](guides/saving.md#what-a-player-reads-when-they-are-sent-away)

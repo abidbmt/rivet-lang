@@ -1,0 +1,150 @@
+use field.{Stuff}
+use numbers.{METRE, numbers}
+use rivet.boxes.{Box, meets}
+use soldier.{Soldier}
+use valley.{field}
+
+-- Which enemies a player's machine is told of, asked on the server four times a second. A machine that lies can show
+-- all that it is told, so of an enemy behind a house it is told nothing. Whoever could step out before word of him gets
+-- there counts as seen already.
+
+let TALL = 1.7 * METRE          -- behind a low wall one can stand up at any moment
+let EYE_STEPS = 2 * METRE       -- how far a player gets before word comes back
+let MAN_STEPS = 1.2 * METRE
+let NEAR = 100 * METRE
+let CHEST = 0.74                -- of the way from the feet to the eye
+let WAYS = 8
+let MOVED = 0.3 * METRE
+let AGAIN = 1.0                 -- seconds: what is seen is known so long
+let FORGETS = 30                -- seconds
+
+-- Where a head can be in a moment: here, and a few steps off each way, no farther than a wall lets it.
+struct Around {
+    at: Vector3
+    head: Vector3
+    steps: [Vector3]
+
+    -- The step that leads most to the right of a way, and the one that leads most to its left.
+    fn aside(self, way: Vector3) -> (Vector3, Vector3) {
+        let turn = math.round((math.atan2(way.X, way.Z) / (2 * math.pi) + 0.25) * WAYS)
+        (self.steps[turn % WAYS + 1], self.steps[(turn + WAYS // 2) % WAYS + 1])
+    }
+}
+
+-- What came of the last look at one enemy: seen till when, or for each line what stood in it.
+struct Glance {
+    till: number = 0
+    asked: number = 0
+    walls: [int: Box[Stuff]] = [:]
+}
+
+player struct Watch {
+    eye: Around? = nil
+    glances: [int: Glance] = [:]
+}
+
+let heads: [int: Around] = [:]
+var swept = 0.0
+
+fn around(was: Around?, at: Vector3, far: number) -> Around {
+    if let old = was {
+        if (old.at - at).Magnitude < MOVED {
+            return old
+        }
+    }
+
+    let head = at + Vector3(0, TALL, 0)
+    let steps: [Vector3] = []
+
+    for i in 0..WAYS - 1 {
+        let turn = i * 2 * math.pi / WAYS
+        let way = Vector3(math.sin(turn), 0, math.cos(turn)) * far
+        steps.push(head + way * math.max(field.free(head, head + way) - 0.1, 0))
+    }
+
+    Around(at: at, head: head, steps: steps)
+}
+
+-- What stands in a line, first of all what stood in it the last time.
+fn wall(was: Box[Stuff]?, from: Vector3, to: Vector3) -> Box[Stuff]? {
+    if let box = was {
+        if meets(box.inward(from - box.at), box.inward(to - from), box.size / 2) != nil {
+            return box
+        }
+    }
+
+    let (box, _, _) = field.first(field.hides, from, to, true) ?? return nil
+    box
+}
+
+-- The lines by which one could see a man. Far off, those to the head and the chest as they are: that he shows a blink
+-- late is noticed by nobody there. Near by, also those there would be after a few steps, or once he stands up.
+fn lines(watch: Watch, from: Vector3, man: Soldier) -> [(Vector3, Vector3)] {
+    let near = man.near
+
+    if (near.body.at - from).Magnitude > NEAR {
+        let eye = from + Vector3(0, TALL, 0)
+        let feet = near.body.feet(numbers.man.walking)
+        let head = near.body.eye(feet, near.body.lean, numbers.man.walking)
+        return [(eye, head), (eye, feet.Lerp(head, CHEST))]
+    }
+
+    let eye = around(watch.eye, from, EYE_STEPS)
+    let head = around(heads[man.id], near.body.at, MAN_STEPS)
+    watch.eye = eye
+    heads[man.id] = head
+    let (eye_right, eye_left) = eye.aside(head.head - eye.head)
+    let (man_right, man_left) = head.aside(head.head - eye.head)
+    [(eye.head, head.head), (eye_right, man_right), (eye_left, man_left), (eye_right, man_left), (eye_left, man_right)]
+}
+
+-- Nothing is kept of whom nobody asks for any more.
+fn sweep(now: number) {
+    swept = now
+
+    for player in Players.playing() {
+        let glances = Watch.of(player)?.glances ?? continue
+
+        for (id, glance) in glances {
+            if now - glance.asked > FORGETS {
+                glances.remove(id)
+            }
+        }
+    }
+
+    heads.clear()
+}
+
+pub fn may_see(player: Player, from: Vector3, man: Soldier) -> bool {
+    if man.near.side == .South {
+        return true
+    }
+
+    let now = os.clock()
+
+    if now - swept > FORGETS {
+        sweep(now)
+    }
+
+    let watch = Watch.of(player) ?? return true
+    let glance = watch.glances[man.id] ?? Glance()
+    watch.glances[man.id] = glance
+    glance.asked = now
+
+    if now < glance.till {
+        return true
+    }
+
+    for (i, line) in lines(watch, from, man).enumerate() {
+        let (eye, there) = line
+
+        if let box = wall(glance.walls[i], eye, there) {
+            glance.walls[i] = box
+        } else {
+            glance.till = now + AGAIN * (0.8 + man.id % 7 * 0.06)
+            return true
+        }
+    }
+
+    false
+}

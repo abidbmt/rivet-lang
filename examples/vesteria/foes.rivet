@@ -1,3 +1,4 @@
+use rivet.causes.{Cause, Causes, Change}
 use items.{Item, Rarity}
 use stats.{blow}
 use hero.{Hero, Vitals, hurt, gain_exp, alive}
@@ -205,10 +206,7 @@ struct Brain {
     attack_speed: number
     detection: number
     vision: number
-    exp_times: number = 1
-    gold_times: number = 1
-    loot_times: number = 1
-    boosted: bool = false
+    made_by: [int]      -- `NIGHT`, `GIANT`
     dealt: [Player: number] = [:]
     rewarded: bool = false
 }
@@ -216,6 +214,63 @@ struct Brain {
 let brains: [Brain] = []
 pub let foe_folder = Folder(Name: "Foes", Parent: workspace)
 let dice = Random.new()
+
+-- What makes a foe stronger than its kind.
+enum Measure {
+    Health
+    Damage
+    Speed
+    Range
+    Aggression
+    AttackSpeed
+    Detection
+    Vision
+    Exp
+    Gold
+    Loot
+}
+
+let NIGHT = 1
+let GIANT = 2
+
+let MADE: Causes[Measure] = Causes(all: || [
+    Cause(
+        name: "Night",
+        changes: [
+            Change(of: .Health, times: 1.25),
+            Change(of: .Damage, times: 1.25),
+            Change(of: .Speed, times: 1.1),
+            Change(of: .Range, times: 1.1),
+            Change(of: .Aggression, times: 2),
+            Change(of: .AttackSpeed, times: 0.8),
+            Change(of: .Detection, times: 2),
+            Change(of: .Vision, times: 1.25),
+            Change(of: .Exp, times: 1.25),
+            Change(of: .Gold, times: 1.25),
+            Change(of: .Loot, times: 1.25),
+        ],
+    ),
+    Cause(
+        name: "Giant",
+        changes: [
+            Change(of: .Health, times: 70),
+            Change(of: .Damage, times: 1.75),
+            Change(of: .Exp, times: 35),
+            Change(of: .Gold, times: 2.5),
+            Change(of: .Loot, times: 8),
+        ],
+    ),
+])
+
+test("a giant has the night's strength and its own, as the original's") {
+    let both = [GIANT, NIGHT]
+    expect(MADE.total([], .Health, 6) == 6)
+    expect(MADE.total([NIGHT], .Health, 6) == 7.5)
+    expect(MADE.total(both, .Health, 6) == 6 * 1.25 * 70)
+    expect(MADE.total(both, .Damage, 2) == 2 * 1.25 * 1.75)
+    expect(MADE.total(both, .Exp, 3) == 3 * 1.25 * 35)
+    expect(MADE.total(both, .Loot, 1) == 10)
+}
 
 fn flat(v: Vector3) -> Vector3 {
     Vector3(v.X, 0, v.Z)
@@ -593,8 +648,8 @@ fn reward(brain: Brain) {
     }
 
     let together = math.max(dealers, 1) ^ (1 / 3)
-    let exp = info.exp * together * brain.exp_times
-    let lots = together * brain.loot_times
+    let exp = MADE.total(brain.made_by, .Exp, info.exp) * together
+    let lots = MADE.total(brain.made_by, .Loot, together)
 
     for player in owners {
         let wisdom = Vitals.of(player)?.stats.wisdom ?? 1
@@ -616,7 +671,7 @@ fn reward(brain: Brain) {
                 let drop_info = drop.item.info()
                 let unique = drop_info.rarity != .Common or drop_info.slot != nil
                 let given = if unique { [owners[dice.NextInteger(1, owners.len())]] } else { owners.copy() }
-                let count = if drop.item == .Mushcoin { math.ceil(together * brain.gold_times * info.gold) } else { 1 }
+                let count = if drop.item == .Mushcoin { math.ceil(together * MADE.total(brain.made_by, .Gold, info.gold)) } else { 1 }
 
                 let fling = Vector3(
                     (dice.NextNumber() - 0.5) * 24,
@@ -650,54 +705,25 @@ fn spawn_spot(region: Spawns) -> Vector3? {
 pub fn spawn_foe(region: Spawns) -> Brain? {
     let info = region.kind.info()
     let at = spawn_spot(region) ?? return nil
-    var level = info.level
+    let made_by: [int] = []
     var scale: number = 1
-    var health_times: number = 1
-    var damage_times: number = 1
-    var range = info.attack_range
-    var aggression = info.aggression_range
-    var attack_speed = info.attack_speed
-    var speed = info.speed
-    var detection = info.attack_range * 1.5
-    var vision = VISION
-    var exp_times: number = 1
-    var gold_times: number = 1
-    var loot_times: number = 1
-    var giant = false
-    let boosted = night()
 
-    if boosted {
-        level += 1
-        health_times *= 1.25
-        damage_times *= 1.25
-        exp_times *= 1.25
-        loot_times *= 1.25
-        gold_times *= 1.25
-        aggression *= 2
-        attack_speed *= 0.8
-        speed *= 1.1
-        range *= 1.1
-        detection *= 2
-        vision *= 1.25
+    if night() {
+        made_by.push(NIGHT)
     }
 
-    if info.scales and night() and dice.NextInteger(1, GIANT_ODDS) == 13 {
-        giant = true
-        level += 1
+    let giant = info.scales and night() and dice.NextInteger(1, GIANT_ODDS) == 13
+
+    if giant {
+        made_by.push(GIANT)
         scale = 2
-        health_times *= 70
-        loot_times = 10
-        exp_times *= 35
-        gold_times *= 2.5
-        damage_times *= 1.75
-        range *= 2
     } else if info.scales {
         scale = 1 + dice.NextInteger(-5, 5) / 100
-        range *= scale
     }
 
+    let of = |measure: Measure, base: number| MADE.total(made_by, measure, base)
     let size = info.size * scale
-    let health = info.health * health_times
+    let health = of(.Health, info.health)
 
     let place = CFrame(at + Vector3(0, size, 0)) * CFrame.Angles(0, math.rad(math.random(1, 360)), 0)
 
@@ -732,7 +758,7 @@ pub fn spawn_foe(region: Spawns) -> Brain? {
     let body = Foe.add(
         part,
         kind: region.kind,
-        level: level,
+        level: info.level + made_by.len(),
         health: health,
         max_health: health,
         giant: giant,
@@ -743,18 +769,15 @@ pub fn spawn_foe(region: Spawns) -> Brain? {
         region: region,
         push: push,
         turn: turn,
-        speed: speed,
-        damage: info.damage * damage_times,
+        speed: of(.Speed, info.speed),
+        damage: of(.Damage, info.damage),
         defense: info.defense,
-        range: range,
-        aggression: aggression,
-        attack_speed: attack_speed,
-        detection: detection,
-        vision: vision,
-        exp_times: exp_times,
-        gold_times: gold_times,
-        loot_times: loot_times,
-        boosted: boosted,
+        range: of(.Range, info.attack_range) * scale,
+        aggression: of(.Aggression, info.aggression_range),
+        attack_speed: of(.AttackSpeed, info.attack_speed),
+        detection: of(.Detection, info.attack_range * 1.5),
+        vision: of(.Vision, VISION),
+        made_by: made_by,
     )
 
     brains.push(brain)
@@ -816,7 +839,7 @@ fn look_around(brain: Brain) {
 
     brain.nearby = near
 
-    if nearest_far >= 100 and brain.boosted and not night() {
+    if nearest_far >= 100 and brain.made_by.contains(NIGHT) and not night() {
         body.health = 0
         body.Destroy()
         return

@@ -2,12 +2,15 @@ use body.{Part, limbs_met, stood}
 use numbers.{numbers}
 use rivet.bullet.{Flight, Round, flies}
 use soldier.{Now, Soldier, fallen}
-use valley.{field}
+use valley.{Place, field}
 
 -- The bullets on the server, and what they do to who they hit or only pass. The server alone decides it.
 
 -- What a bullet that struck somebody does to their life: who, where, and from which point it came.
 pub var strikes: fn(int, Part, Vector3) = |_, _, _| {}
+
+-- That somebody shot one of their own: who, whom, and whether it did no harm.
+pub var own_hit: fn(int, int, bool) = |_, _, _| {}
 
 -- A shot is judged by what the shooter's screen showed, but never by what is longer ago than this, in steps: who
 -- has reached cover is safe a fifth of a second later.
@@ -50,7 +53,7 @@ pub fn fly_on(man: Soldier, at: Now) {
 
         -- Gone once it met something. Only bodies matter here: a screen shows what it does to a wall.
         match met ?? return round.flies_on() {
-            Body(other, part, _) => hurt(other, part, round, at)
+            Body(other, part, _) => hurt(man, other, part, round, at)
             Wall(_) => {}
         }
 
@@ -62,7 +65,7 @@ pub fn fly_on(man: Soldier, at: Now) {
     }
 }
 
-fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
+fn hurt(by: Soldier, man: Soldier, part: Part, round: Round, at: Now) {
     let kept = man.kept()
     let far = (round.came - man.near.body.at).Magnitude
 
@@ -70,6 +73,16 @@ fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
     if fallen(man.near) {
         hits.push(Hit(of: round.of, number: round.number, who: man.id, dead: false, far: far))
         return
+    }
+
+    -- Whoever tries out the gun among their own in the camp does no harm. Out in the valley it does.
+    if by.near.side == man.near.side {
+        let spared = (round.came - Place.Camp.at()).Magnitude < Place.Camp.round()
+        own_hit(by.id, man.id, spared)
+
+        if spared {
+            return
+        }
     }
 
     let dead = part == .Head
