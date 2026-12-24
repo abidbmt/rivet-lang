@@ -200,15 +200,22 @@ fn next_save(seen: &mut Snapshot, dir: &Path) {
             continue;
         }
         // An editor may write a file in more than one go: wait until it is
-        // still for a moment.
+        // still for a moment. One it has just emptied is about to be written.
         let mut settled = now;
+        let mut still = 0;
         loop {
             std::thread::sleep(Duration::from_millis(60));
             let again = snapshot(dir);
-            if again == settled {
+            if again != settled {
+                settled = again;
+                still = 0;
+                continue;
+            }
+            still += 1;
+            let emptied = settled.iter().any(|f| f.2 == 0 && !seen.contains(f));
+            if !emptied || still > 16 {
                 break;
             }
-            settled = again;
         }
         *seen = settled;
         return;
