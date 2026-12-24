@@ -1,7 +1,7 @@
 use rivet.act.{RATE}
 use fleet.{Model}
 use ground.{ground}
-use programs.{friend, holder, send, supplies}
+use programs.{friend, holder, meet, send, supplies}
 use rays.{meets}
 use seats.{numbered}
 use things.{Car}
@@ -23,14 +23,16 @@ let PLACES = [
     Place(name: "the second bend", at: -345, held_by: [.Heron]),
     Place(name: "the ford", at: -205, held_by: Model.cases),
     Place(name: "the white house", at: -70, held_by: [.Heron]),
-    Place(name: "the hill", at: 125, held_by: [.Heron, .Heron]),
-    Place(name: "the mud", at: 320, held_by: Model.cases),
+    Place(name: "the hill", at: 125, held_by: Model.cases),
+    -- No truck here: it hardly gets out of the mud.
+    Place(name: "the mud", at: 320, held_by: [.Heron, .Heron]),
     Place(name: "the ruts", at: 490, held_by: [.Heron]),
 ]
 
 let FARM = Place(name: "the farm", at: 650, held_by: [.Heron, .Heron, .Truck])
 
-let NEAR = 260           -- metres: they come when one of ours is this near to the place
+let NEAR = 330           -- metres: with none of ours this near to the next place, one of them comes to meet us
+let MEETS = 170          -- and this far before the first of our cars
 let COMES = [20, 240]    -- how far behind it they come from, the nearest that nobody of ours sees
 let APART = 14           -- between two of them
 let BEHIND = 60          -- and how far before a place that was taken a new car of ours begins
@@ -88,21 +90,70 @@ fn holders(place: Place) -> [Model] {
     models
 }
 
-fn occupy(place: Place) -> [int] {
+-- How far behind there somebody can come from without being seen by ours.
+fn hidden(x: number) -> number {
     var far = COMES[1]
 
-    while far < COMES[2] and seen(place.at + way * far) {
+    while far < COMES[2] and seen(x + way * far) {
         far += 10
     }
 
+    far
+}
+
+-- How far the first of our cars is on its way.
+fn foremost() -> number? {
+    var first: number? = nil
+
+    for car in cars() {
+        let x = car.motion.at.X * way
+        first = math.max(first ?? x, x)
+    }
+
+    first
+}
+
+-- Where one of them meets us, when who is there now is far.
+fn meeting(at: number) -> number? {
+    let x = foremost() ?? return nil
+
+    if at * way - x < NEAR {
+        nil
+    } else {
+        (x + MEETS) * way
+    }
+}
+
+fn occupy(place: Place) -> [int] {
+    let meets_at = meeting(place.at)
     let numbers: [int] = []
 
     for (i, model) in holders(place).enumerate() {
-        let to = place.at + way * (i - 1) * APART
-        numbers.push(holder(model, math.clamp(to + way * far, -735, 735), to))
+        let to = if i == 1 and meets_at != nil { meets_at } else { place.at + way * (i - 1) * APART }
+        numbers.push(holder(model, math.clamp(to + way * hidden(to), -735, 735), to))
     }
 
     numbers
+}
+
+-- With everybody who is left far away, the nearest of them leaves the place and comes.
+fn come_to_us() {
+    var nearest = math.huge
+    var who = 0
+
+    for number in held ?? return {
+        let (_, car) = numbered(number) ?? continue
+        let x = car.motion.at.X * way
+
+        if not car.lost and x < nearest {
+            nearest = x
+            who = number
+        }
+    }
+
+    if who > 0 {
+        meet(who, meeting(nearest * way) ?? return, -way)
+    }
 }
 
 fn holds(number: int) -> bool {
@@ -167,6 +218,7 @@ fn taken() {
     front = place.at - way * BEHIND
 
     if ahead.len() > 0 {
+        held = occupy(ahead[1])
         say("We have {place.name}. Now {ahead[1].name}.")
     } else {
         say("We have {place.name}. Here comes the truck.")
@@ -194,11 +246,12 @@ pub fn run_front(tick: int) {
     }
 
     lead_truck()
+    come_to_us()
 
     if ahead.len() > 0 {
         let place = ahead[1]
 
-        if held == nil and cars().any(|car| (place.at - car.motion.at.X) * way < NEAR) {
+        if held == nil and ours.len() > 0 {
             held = occupy(place)
         } else if left() == 0 {
             taken()

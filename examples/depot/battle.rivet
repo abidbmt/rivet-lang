@@ -4,9 +4,10 @@ use squads.{Squad, Kind, add_squad, squads_of, remove_everyone}
 use march.{march, STEP}
 use orders.{give, carry_on}
 use sight.{look_round, forget_all}
-use fight.{fire, bury, sees}
+use fight.{fire, bury, sees, fallen}
 use places.{Place, holder, hold_places, clear_places}
-use camp.{run_camps, clear_camps, men_a_minute}
+use camp.{run_camps, clear_camps, men_a_minute, loser}
+use wire.{word_of}
 use guns.{run_guns, new_plants, fired, FULL}
 
 -- The battle, ten steps a second: who sees whom, who fires, who goes on to the next order, and everybody
@@ -66,6 +67,7 @@ pub fn clear_battle() {
     new_plants()
     clear_places()
     clear_camps()
+    fallen.clear()
     tick = 0
 }
 
@@ -210,6 +212,36 @@ test("a place is a side's as long as somebody of it is there, and brings it men"
     give(FIELD, [squad], .Walk(WEST))
     run(30)
     expect(holder(.OreField) == nil)
+}
+
+test("a base falls to those who hold it three to one, and nobody new comes out meanwhile", empty: true) {
+    let theirs = base_of(.East)
+    let stays = muster(.East, .Rifles, 1, theirs)[1]
+    let ours = muster(.West, .Rifles, 4, theirs, apart: 30)
+    muster(.West, .Rifles, 1, WEST)
+
+    for squad in Squad {
+        squad.hurt = -1e6
+    }
+
+    run(30)
+    expect(loser() == nil)
+    expect(squads_of(.East).len() == 1)
+    run(8)
+    expect(loser() == .East)
+    expect(Squad.has(stays) and ours.len() == 4)
+}
+
+test("a squad that is fired at from its side says so, and one that nobody comes near has dug in", empty: true) {
+    let squad = muster(.East, .Rifles, 1, GROUND)[1]
+    give(FIELD, [squad], .Hold)
+    run(16)
+    expect(word_of(squad, tick).plight == .DugIn)
+    muster(.West, .Rifles, 1, GROUND + Vector3(-90, 0, 0))
+    let other = muster(.West, .Rifles, 1, GROUND + Vector3(0, 0, 90))[1]
+    other.hurt = -1e6
+    run(2)
+    expect(word_of(squad, tick).plight == .Flanked)
 }
 
 test("squads never walk through each other for long, nor cars through stone", empty: true) {

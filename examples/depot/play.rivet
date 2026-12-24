@@ -7,13 +7,13 @@ use orders.{give}
 use battle.{muster_side, clear_battle, see_and_fire, walk, tick}
 use march.{STEP}
 use sight.{lit_for}
-use fight.{lost, sees}
+use fight.{lost, sees, fallen}
 use wire.{Fresh, compare, word_of}
 use shown.{see_start, see_words, see_fresh, see_gone}
 use foe.{think, forget_plans}
-use places.{Place, holder}
-use camp.{camp_of, men_a_minute, loser}
-use news.{Standing, News, see_standing, see_news}
+use places.{Place, holder, taking}
+use camp.{camp_of, men_a_minute, loser, FALLS}
+use news.{Standing, Taking, News, see_standing, see_news}
 use guns.{plants, fired}
 use plant_shown.{BeltView, ShellView, see_plant, see_belts, see_shells}
 
@@ -73,7 +73,7 @@ fn tell_of_plant(side: Side, players: [Player]) {
 }
 
 fn fresh_of(squad: Squad) -> Fresh {
-    Fresh(word: word_of(squad), kind: squad.kind, side: squad.side)
+    Fresh(word: word_of(squad, tick), kind: squad.kind, side: squad.side)
 }
 
 -- A newcomer goes to the side with fewer players, and is told of everything it sees.
@@ -205,6 +205,8 @@ fn tell() {
 -- How the war stands, once a second.
 fn tell_of_war() {
     let now: [Place: Side] = [:]
+    let taken: [Place: Taking] = [:]
+    let falling: [Side: Taking] = [:]
 
     for place in Place.cases {
         if let owner = holder(place) {
@@ -217,6 +219,18 @@ fn tell_of_war() {
             }
         } else {
             owned.remove(place)
+        }
+
+        if let (by, share) = taking(place) {
+            taken[place] = Taking(by: by, share: share)
+        }
+    }
+
+    for side in Side.cases {
+        let danger = camp_of(side).lost
+
+        if danger > 0 {
+            falling[side] = Taking(by: side.other(), share: math.min(danger * 100 // FALLS, 100))
         }
     }
 
@@ -231,6 +245,9 @@ fn tell_of_war() {
         for player in players_of(side) {
             see_standing(player, Standing(
                 owners: now,
+                taken: taken,
+                falling: falling,
+                fallen: fallen,
                 comes: men_a_minute(side),
                 others: men_a_minute(side.other()),
             ))

@@ -30,6 +30,8 @@ pub struct Field {
     }
 }
 
+let RUNS = 1.45             -- times its pace
+
 -- What a kind of squad is like. A new kind is a line in `Kind` and one of these.
 pub struct Kit {
     men: int
@@ -42,6 +44,11 @@ pub struct Kit {
     on_cars: number         -- times that much from a car
     pins: number = 1        -- how much more its fire keeps heads down than it kills
     on_the_move: number = 0 -- the share of its fire while it walks
+
+    -- In a column, with nobody firing at them, men run.
+    fn in_column(self) -> number {
+        if self.men > 1 { self.pace * RUNS } else { self.pace }
+    }
 }
 
 let RIFLES = Kit(men: 10, health: 100, pace: 17, apart: 11, room: 15, range: 125, power: 11, on_cars: 0.12, on_the_move: 0.25)
@@ -177,6 +184,7 @@ pub entity struct Squad {
     foe: Squad? = nil       -- whom it fires at
     pinned: number = 0      -- how much fire keeps their heads down, 0 to 1
     fired_at: int = -1000   -- the last step in which somebody fired at it
+    flanked_at: int = -1000 -- and in which from its side or from behind
     breaks_until: int = 0   -- the step until which it runs home, and hears no order
 
     -- A gun's.
