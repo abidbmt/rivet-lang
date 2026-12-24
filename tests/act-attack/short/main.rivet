@@ -1189,3 +1189,46 @@ test("what is taken back and done after all is there") {
     print("heard {r.heard.len()} times and taken back {undone.len()}")
     expect(r.heard.len() - undone.len() == 1)
 }
+
+test("what was made, given to her and removed while her machine stood still is gone") {
+    let ana = await join("Ana")
+    let r = rig(ana)
+    let _ = r.server.add(ana)
+    r.run(100)
+    let car = r.server.add()
+    r.run(4, each: 5)
+    r.server.lead(car, ana)
+    r.run(4, each: 5)
+    r.server.remove(car)
+    r.run(12, each: 12)
+    r.run(60)
+    expect(r.screen.things().len() == 1)
+}
+
+test("what came near, left and was given to her while her machine stood still is there") {
+    let ana = await join("Ana")
+
+    let r = rig(ana, || {
+        let made = rules(|_, _| {})
+        made.reach = 60
+        made.place = |one| CFrame(one.near.x, 0, 0)
+        made.kind = |_| .Person
+        made
+    })
+
+    let _ = r.server.add(ana)
+    let car = r.server.add()
+    car.near.x = 100
+    r.run(100)
+
+    -- No frame of hers from here on.
+    for x in [30, 100] {
+        car.near.x = x
+        r.run(20, each: 100)
+    }
+
+    r.server.lead(car, ana)
+    r.run(10, each: 100)
+    r.run(60)
+    expect(r.screen.at.thing(car.id)?.player == ana)
+}
