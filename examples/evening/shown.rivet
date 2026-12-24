@@ -7,6 +7,7 @@ use measure.{answered, struck}
 use numbers.{METRE, numbers}
 use others.{gun_of, stance_of}
 use rivet.bullet.{Round, flies, shot}
+use rivet.effect.{Moments}
 use rivet.hands.{Carbine, Clips, Hand, by_feel, load_of, take_up}
 use soldier.{Soldier, fallen}
 use sounds.{SHEET}
@@ -17,9 +18,8 @@ use view.{gun, shown}
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
 -- strikes. Nothing here decides anything.
 
-asset struct Weapon {
-    @file("art/carbine.rbxm")
-    carbine: Folder
+type Store = ReplicatedStorage {
+    Carbine: Carbine?
 }
 
 client var hand: Hand? = nil
@@ -28,7 +28,7 @@ pub client fn draw_gun() {
     let hand = hand ?? return
     let rifle = screen.own()?.own()?.rifle ?? return
 
-    if shown.doing is not .Up {
+    if shown.doing != .Up {
         hand.put_away()
         return
     }
@@ -49,20 +49,21 @@ struct Flying {
 
 client var flying: [Flying] = []
 
-client fn strike(stuff: Stuff, at: Vector3, side: Vector3, number: int) {
+-- What each bullet did, by where it left its gun: no two leave from the same spot to the last digit.
+client let moments: Moments[Vector3] = Moments()
+
+client fn strike(stuff: Stuff, at: Vector3, side: Vector3) {
     let kind = match stuff {
         Steel => "steel"
         Wood => "wood"
         _ => "stone"
     }
 
-    hand?.strikes(kind, at, side, number)
+    hand?.strikes(kind, at, side)
 }
 
 client fn strike_man(round: Round, man: Soldier, at: Vector3) {
-    if let sheet = hand?.sheet {
-        sheet.play(sheet.one_of("wood", 3), 0.5, at: at)
-    }
+    hand?.wounds(at)
 
     if round.of == screen.own()?.id {
         struck.push(Hit(of: round.of, number: round.number, who: man.id))
@@ -131,10 +132,12 @@ pub client fn draw_shots(dt: number) {
             one.due -= 1
 
             if let met = flies(round, my_field, screen.things(), |man| man.near.body.at, |man| limbs_met(stance_of(man)), |man| crack(round, man), numbers.man.aiming.passes_within) {
-                match met {
-                    Wall(wall) => strike(wall.stuff, wall.at, wall.side, round.number)
-                    Body(man, _, at) => strike_man(round, man, at)
-                }
+                moments.show(round.came, || {
+                    match met {
+                        Wall(wall) => strike(wall.stuff, wall.at, wall.side)
+                        Body(man, _, at) => strike_man(round, man, at)
+                    }
+                })
 
                 return false
             }
@@ -184,7 +187,20 @@ client {
         }
     })
 
-    if let carbine = Weapon.carbine.Clone() as? Carbine {
+    -- A shot this screen fired at once and the server never did: its bullet stops, and its mark goes.
+    screen.undone = |sound| {
+        match sound {
+            Shot(_, _, from, _) => {
+                flying.retain(|one| one.round.came != from)
+                moments.take_back(from)
+            }
+            _ => {}
+        }
+    }
+
+    spawn {
+        let store = ReplicatedStorage as? Store ?? return
+        let carbine = await store.Carbine ?? return
         hand = take_up(carbine, Clips(idle: IDLE, raise: RAISE, reload: RELOAD, reload_empty: RELOAD_EMPTY), SHEET)
     }
 }

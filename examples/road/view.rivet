@@ -67,11 +67,11 @@ client fn from_seat(_: number) -> View? {
     -- The gunner looks where the gun does.
     if let turret = aimed() {
         let sight = found.gun() * CFrame(turret.sight * METRE)
-        return View(from: sight.Position, way: sight.Rotation, wide: WIDE, of: seat)
+        return View(from: sight.Position, way: sight.Rotation, wide: WIDE, of: seat, inside: true)
     }
 
     let head = found.at.Rotation.Lerp(level(found.at), STEADY)
-    View(from: eye(found, place, man), way: gaze.frame(), rides: head, wide: WIDE, of: seat)
+    View(from: eye(found, place, man), way: gaze.frame(), rides: head, wide: WIDE, of: seat, inside: true)
 }
 
 client fn through_sight(dt: number) -> View? {

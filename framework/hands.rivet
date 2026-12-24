@@ -3,6 +3,7 @@
 --
 -- The model is a folder made of the parts `Carbine` names, and the clips move its 48 joints.
 
+use rivet.effect.{Burst, Effect, Scar, show}
 use rivet.rifle.{Arms, Grip, Gun, Rifle, Shooting}
 use rivet.sheet.{Sheet}
 use rivet.spring.{eased}
@@ -226,6 +227,10 @@ pub struct Hand {
     shot_at: number = -10
     bright: number = 1
 
+    -- What a bullet does to what it strikes, by its kind, and to somebody.
+    struck: [string: Effect]
+    wounded: Effect
+
     -- Which clip is heard, and how far.
     heard: string = ""
     heard_until: number = -1
@@ -373,31 +378,32 @@ pub struct Hand {
         }
     }
 
-    -- What a bullet does to stone, wood or steel: a mark, the dust that comes off, and the sound.
-    fn strikes(self, kind: string, at: Vector3, side: Vector3, number: int) {
-        self.sheet.play(self.sheet.one_of(kind, 3), 0.9, at: at, carries: if kind == "steel" { 150 } else { 60 })
-        let face = CFrame.lookAt(at, at + side, if math.abs(side.Y) > 0.9 { Vector3.xAxis } else { Vector3.yAxis })
-        let burst = (self.carbine.FindFirstChild("Hit-{kind}")!.Clone() as? BasePart)!
-        let hole = (self.carbine.FindFirstChild("Hole-{kind}")!.Clone() as? BasePart)!
-        burst.CFrame = face
-        burst.Parent = workspace
-        hole.CFrame = face * CFrame(0, 0, -0.004 - number % 30 * 0.0002) * CFrame.Angles(0, 0, number * 2.4)
-        hole.Parent = workspace
+    -- A bullet of anybody's strikes stone, wood or steel at `at`, whose surface looks along `side`.
+    fn strikes(self, kind: string, at: Vector3, side: Vector3) {
+        show(self.struck[kind]!, at, side)
+    }
 
-        for child in burst.GetDescendants() {
-            if let dust = child as? ParticleEmitter {
-                dust.Emit(child.GetAttribute("Count") as? int ?? 5)
-            }
-        }
+    -- A bullet goes into somebody.
+    fn wounds(self, at: Vector3) {
+        show(self.wounded, at)
+    }
+}
 
-        after(2) {
-            burst.Destroy()
-        }
+-- What a bullet does to stone, wood or steel: a mark, the dust and the chips that come off, and the sound.
+client fn blow_on(carbine: Carbine, sheet: Sheet, kind: string) -> Effect {
+    let off: [Burst] = []
 
-        after(40) {
-            hole.Destroy()
+    for child in carbine.FindFirstChild("Hit-{kind}")!.GetDescendants() {
+        if let dust = child as? ParticleEmitter {
+            off.push(Burst(count: child.GetAttribute("Count") as? int ?? 5, like: dust))
         }
     }
+
+    Effect(
+        bursts: off,
+        scar: Scar(like: (carbine.FindFirstChild("Hole-{kind}") as? BasePart)!),
+        sound: |at| sheet.play(sheet.one_of(kind, 3), 0.9, at: at, carries: if kind == "steel" { 150 } else { 60 }),
+    )
 }
 
 -- Takes the model up. `stretches` says where each sound lies in its `Voice`.
@@ -406,10 +412,11 @@ pub client fn take_up(carbine: Carbine, clips: Clips, stretches: [string: (numbe
     let base = root.root
     let flash = carbine.Flash.Clone() as? Flash ?? return nil
     let idle = read(clips.idle)
+    let sheet = Sheet(voice: carbine.Voice, stretches: stretches)
 
     let made = Hand(
         carbine: carbine,
-        sheet: Sheet(voice: carbine.Voice, stretches: stretches),
+        sheet: sheet,
         root: root,
         flash: flash,
         dot: carbine.Dot,
@@ -419,6 +426,12 @@ pub client fn take_up(carbine: Carbine, clips: Clips, stretches: [string: (numbe
         reload: read(clips.reload),
         reload_empty: read(clips.reload_empty),
         rest: pose(idle, 0)[GUN].Inverse(),
+        struck: [
+            "stone": blow_on(carbine, sheet, "stone"),
+            "wood": blow_on(carbine, sheet, "wood"),
+            "steel": blow_on(carbine, sheet, "steel"),
+        ],
+        wounded: Effect(sound: |at| sheet.play(sheet.one_of("wood", 3), 0.5, at: at)),
     )
 
     carbine.Hands.Parent = workspace
