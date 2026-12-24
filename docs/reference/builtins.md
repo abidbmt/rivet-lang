@@ -120,6 +120,14 @@ crash(after_writes?: int)
     In a `test`: the server's saves stop at once, as if Roblox lost the server, or just after its next so many writes to a data store.
 ```
 
+### `outage`
+
+```text
+outage(seconds: number)
+
+    In a `test`: the data stores fail every request of a saved struct for that long, from now.
+```
+
 ### `time`
 
 ```text

@@ -1,0 +1,110 @@
+//! What `saved struct` does on servers that crash and over a data store that
+//! fails: `tests/saving/storm.luau` runs many servers, each with a copy of
+//! what the compiler writes for `tests/saving/main.rivet`, on one clock and
+//! one store, and says what must hold.
+//!
+//! A run that finds something names the storm or the pull; the same numbers
+//! play it again. On main alone (`RIVET_LONG`) there are more storms.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf()
+}
+
+fn luau_binary() -> PathBuf {
+    if let Some(p) = std::env::var_os("RIVET_LUAU") {
+        return p.into();
+    }
+    let version = std::fs::read_to_string(repo().join("tools/luau-version")).unwrap();
+    let home = std::env::var_os("RIVET_LUAU_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/rivet-luau")
+        });
+    home.join(version.trim()).join("build/luau")
+}
+
+/// The storm's program: what Rivet writes for the game as a function, which
+/// gives its saved struct to the storm, then the storm.
+fn program(dir: &Path) -> String {
+    std::fs::create_dir_all(dir).unwrap();
+    std::fs::copy(
+        repo().join("tests/saving/main.rivet"),
+        dir.join("main.rivet"),
+    )
+    .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .arg("build")
+        .arg(dir)
+        .env("RIVET_LUAU", luau_binary())
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let game = std::fs::read_to_string(dir.join("build/luau/main.luau")).unwrap();
+    let start = "rivet_saved_start({Purse})";
+    assert!(
+        game.contains(start),
+        "the game starts its saves with {start}"
+    );
+    format!(
+        "local function program(game, Instance, task, os, DateTime, warn, print, Enum, expose)\n{}\nend\n{}",
+        game.replace(start, &format!("expose(Purse)\n{start}")),
+        std::fs::read_to_string(repo().join("tests/saving/storm.luau")).unwrap()
+    )
+}
+
+fn holds(mode: &str, first: u32, last: u32) {
+    let dir = std::env::temp_dir().join(format!("rivet-saving-{mode}-{}", std::process::id()));
+    let text = program(&dir)
+        .replace("{{MODE}}", mode)
+        .replace("{{FIRST}}", &first.to_string())
+        .replace("{{LAST}}", &last.to_string());
+    let file = dir.join("storm.luau");
+    std::fs::write(&file, text).unwrap();
+    let out = Command::new(luau_binary())
+        .arg("-O2")
+        .arg(&file)
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        said.trim_end().ends_with("all passed"),
+        "{mode} {first} to {last}:\n{said}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_plug_pulled_at_any_step_loses_no_save() {
+    holds("plug", 1, 1);
+}
+
+#[test]
+fn storms_lose_no_save() {
+    let last = if std::env::var_os("RIVET_LONG").is_some() {
+        1200
+    } else {
+        120
+    };
+    holds("storms", 1, last);
+}
+
+#[test]
+fn a_store_that_fails_now_and_then_loses_no_save() {
+    holds("mild", 1, 60);
+}
+
+#[test]
+fn studio_without_a_store_and_other_edges() {
+    holds("edges", 1, 1);
+}

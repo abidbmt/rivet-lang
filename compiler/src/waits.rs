@@ -175,13 +175,15 @@ pub fn call_waits(p: &Program, waits: &Waits, e: TExprId) -> bool {
         TExprKind::EventWait(..) => true,
         // `await Hoard.trade(a, b, ...)` waits until both saves are written.
         TExprKind::SavedTrade(..) => true,
+        // `await Hoard.save(player)` waits until the store has it.
+        TExprKind::SavedSave(..) => true,
         // A test player's join waits for their saves to load, a leave for
         // them to be written.
         TExprKind::Play(Play::Join | Play::Leave, _) => true,
         // A test player's call of a remote that gives back a value waits
         // for it.
         TExprKind::Play(Play::Call(f), _) => p.fns[*f as usize].ret != crate::types::UNIT,
-        TExprKind::Play(Play::Last(_) | Play::Input(..) | Play::Crash, _) => false,
+        TExprKind::Play(Play::Last(_) | Play::Input(..) | Play::Crash | Play::Outage, _) => false,
         gives_kinds!() | asks_kinds!() => false,
         TExprKind::NewMap(_)
         | TExprKind::NewSet(_)
