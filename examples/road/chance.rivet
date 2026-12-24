@@ -1,0 +1,4 @@
+-- A number spread as people's mistakes are, about 0: two of three are within 1, and 95 of 100 within 2.
+pub fn bell(luck: Random) -> number {
+    math.sqrt(-2 * math.log(1 - luck.NextNumber())) * math.cos(2 * math.pi * luck.NextNumber())
+}

@@ -1,0 +1,70 @@
+use ground.{Valley}
+
+-- What lies on a straight way.
+
+-- How far along the way from `at` a box is, if it is there: its middle and its size, seen the same way as `at`.
+pub fn box_on(middle: Vector3, size: Vector3, at: Vector3, way: Vector3) -> number? {
+    let near = middle - size / 2 - at
+    let far = middle + size / 2 - at
+    var enter = 0.0
+    var leave = math.huge
+
+    for (from, to, goes) in [(near.X, far.X, way.X), (near.Y, far.Y, way.Y), (near.Z, far.Z, way.Z)] {
+        if goes != 0 {
+            enter = math.max(enter, math.min(from / goes, to / goes))
+            leave = math.min(leave, math.max(from / goes, to / goes))
+        } else if from > 0 or to < 0 {
+            return nil
+        }
+    }
+
+    if enter < leave { enter } else { nil }
+}
+
+-- How many metres it is to the ground, or to what stands on it, if either is between two places. `fine` is how often it
+-- looks at the ground, in metres: 4 at most, or it could miss a box.
+pub fn meets(land: Valley, from: Vector3, to: Vector3, fine: number = 1.5) -> number? {
+    let length = (to - from).Magnitude
+    let way = (to - from).Unit
+    let steps = math.ceil(length / fine)
+    let pace = length / steps
+    var wall = math.huge
+
+    for i in 1..steps {
+        let at = from + way * (i * pace)
+
+        for box in land.near(at.X, at.Z) {
+            let off = from - box.at
+            let there = Vector3(off.X * box.cos - off.Z * box.sin, off.Y, off.X * box.sin + off.Z * box.cos)
+            let goes = Vector3(way.X * box.cos - way.Z * box.sin, way.Y, way.X * box.sin + way.Z * box.cos)
+            wall = math.min(wall, box_on(Vector3.zero, box.size, there, goes) ?? math.huge)
+        }
+
+        if at.Y < land.earth(at.X, at.Z) {
+            return math.min(wall, under(land, from, way, (i - 1) * pace, i * pace))
+        } else if wall <= i * pace {
+            return wall
+        }
+    }
+
+    if wall <= length { wall } else { nil }
+}
+
+-- Where the way goes into the ground, between a place over it and one under it.
+fn under(land: Valley, from: Vector3, way: Vector3, over: number, below: number) -> number {
+    var over = over
+    var below = below
+
+    for _ in 1..6 {
+        let middle = (over + below) / 2
+        let at = from + way * middle
+
+        if at.Y < land.earth(at.X, at.Z) {
+            below = middle
+        } else {
+            over = middle
+        }
+    }
+
+    below
+}

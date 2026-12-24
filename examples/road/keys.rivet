@@ -8,6 +8,15 @@ pub client input struct Keys {
     @keys(.Space, .ButtonA, touch: "Brake")
     brake: bool
 
+    @keys(.MouseLeftButton, .ButtonR1, touch: "Fire")
+    fire: bool
+
+    @keys(.F, .ButtonL1, touch: "Other shell")
+    swap: bool
+
+    @keys(.Q, .DPadLeft, touch: "Point")
+    point: bool
+
     @keys(.R, .ButtonL3, touch: "Back")
     back: bool
 

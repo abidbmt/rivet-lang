@@ -1,5 +1,6 @@
 use fleet.{Model}
-use things.{Car, What, Man, Near, Seat}
+use story.{Able}
+use things.{Car, Gun, Man, Near, Seat, Side, What}
 
 -- What the server sends of a car and of a man, thirty times a second for each: the same as `Near`, in whole numbers as
 -- fine as `close` can tell.
@@ -13,6 +14,7 @@ let HALF = 15708         -- half a turn
 pub struct CarSent {
     model: Model
     number: int
+    side: Side
     x: int
     y: int
     z: int
@@ -35,6 +37,15 @@ pub struct CarSent {
     rolled: int
     turn: int
     lift: int
+    gun: Gun
+
+    -- In hundredths.
+    drive: int
+    shoot: int
+    aim: int
+    steers: bool
+    burning: bool
+    lost: bool
 }
 
 pub struct ManSent {
@@ -47,6 +58,8 @@ pub struct ManSent {
     turn: int
     lift: int
     seat: Seat?
+    gun: Gun
+    out: bool
 }
 
 pub enum NearSent {
@@ -85,6 +98,7 @@ fn car_sent(car: Car) -> CarSent {
     CarSent(
         model: car.model,
         number: math.clamp(car.number, 0, 255),
+        side: car.side,
         x: whole(at.X, PLACES, 800000),
         y: whole(at.Y, PLACES, 200000),
         z: whole(at.Z, PLACES, 250000),
@@ -107,6 +121,13 @@ fn car_sent(car: Car) -> CarSent {
         rolled: math.clamp(math.round(car.rolled * 50) % 60000, 0, 60000),
         turn: whole(car.turn, TURNS, HALF),
         lift: whole(car.lift, TURNS, HALF),
+        gun: car.gun,
+        drive: math.round(car.able.drive * 100),
+        shoot: math.round(car.able.shoot * 100),
+        aim: math.round(car.able.aim * 100),
+        steers: car.able.steers,
+        burning: car.burning,
+        lost: car.lost,
     )
 }
 
@@ -120,6 +141,7 @@ fn car_heard(sent: CarSent) -> Car {
     Car(
         model: sent.model,
         number: sent.number,
+        side: sent.side,
         at: CFrame(sent.x / PLACES, sent.y / PLACES, sent.z / PLACES)
             * CFrame.fromEulerAnglesYXZ(sent.pitch / TURNS, sent.yaw / TURNS, sent.roll / TURNS),
         speed: Vector3(sent.go_x, sent.go_y, sent.go_z) / SPEEDS,
@@ -134,6 +156,10 @@ fn car_heard(sent: CarSent) -> Car {
         rolled: sent.rolled / 50,
         turn: sent.turn / TURNS,
         lift: sent.lift / TURNS,
+        gun: sent.gun,
+        able: Able(drive: sent.drive / 100, shoot: sent.shoot / 100, aim: sent.aim / 100, steers: sent.steers),
+        burning: sent.burning,
+        lost: sent.lost,
     )
 }
 
@@ -150,6 +176,8 @@ fn man_sent(man: Man) -> ManSent {
         turn: whole(turn, TURNS, HALF),
         lift: whole(man.lift, TURNS, HALF),
         seat: man.seat,
+        gun: man.gun,
+        out: man.out,
     )
 }
 
@@ -160,5 +188,7 @@ fn man_heard(sent: ManSent) -> Man {
         turn: sent.turn / TURNS,
         lift: sent.lift / TURNS,
         seat: sent.seat,
+        gun: sent.gun,
+        out: sent.out,
     )
 }
