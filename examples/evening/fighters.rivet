@@ -92,6 +92,9 @@ fn take_post(evening: Evening, ways: Ways, man: Trooper, about: Vector3, within:
     } else if let spot = cover_for(evening, ways, man, about, within + 22, goal: goal, gains: -4 * METRE) {
         -- Nothing near: rather a run than the open.
         man.task = .Post(spot.at, spot.cover ?? Vector3.xAxis, true)
+    } else if let spot = cover_for(evening, ways, man, man.at, within + 40) {
+        -- Back, if that is where the wall is.
+        man.task = .Post(spot.at, spot.cover ?? Vector3.xAxis, true)
     } else {
         let far = (about - man.at).Magnitude
         let at = if far > 6 * METRE { ways.spots[ways.nearest(about)].at } else { man.at }

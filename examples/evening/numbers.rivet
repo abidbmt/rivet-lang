@@ -28,8 +28,11 @@ pub struct Caring {
     limp: number = 1.6
     carry: number = 1.5
 
+    -- Seconds after a wound in which no other counts.
+    one_wound: number = 2
+
     -- Seconds from a death to the recruit who comes for it.
-    recruit_in: number = 15
+    recruit_in: number = 8
 }
 
 pub struct Driving {
@@ -52,9 +55,9 @@ pub struct Fighting {
     stops: number = 200
 
     -- How far off the first shot is meant, in degrees, how far the later ones, and how many seconds that takes.
-    first_off: number = 2.6
+    first_off: number = 2.8
     later_off: number = 0.75
-    settles_in: number = 3
+    settles_in: number = 3.5
 
     -- Never closer than this at somebody who runs.
     running_off: number = 1.8
@@ -77,7 +80,7 @@ pub struct Fighting {
     bound: number = 32
 
     -- So many seconds they lie still under fire before they go on in spite of it.
-    patience: number = 70
+    patience: number = 45
 }
 
 -- The other side.
@@ -86,7 +89,7 @@ pub struct Wars {
     scale: number = 2.5
 
     -- A group that is down to this share of its men gives its place up.
-    gives_up: number = 0.4
+    gives_up: number = 0.55
 
     -- Minutes until they come again for a place they lost, at least and at most, and how many come.
     again_least: number = 6
@@ -100,7 +103,7 @@ pub struct Wars {
     tries_for: number = 9
 
     -- And after which a group under fire without a pause gives its place up.
-    holds_for: number = 20
+    holds_for: number = 13
 
     -- Minutes from one truck of theirs to the next, and how many it brings.
     truck_every: number = 9

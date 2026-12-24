@@ -10,6 +10,7 @@ use people.{Evening, Mark, Role, Squad}
 use squads.{squads_think}
 use truck.{Run, Truck}
 use valley.{Place}
+use voice.{real_players}
 use ways.{ways}
 
 -- What becomes of the wounded and the dead, played.
@@ -55,7 +56,19 @@ fn go_on(evening: Evening, seconds: number) {
     }
 }
 
+test("a burst is one wound") {
+    at_peace(evening, plan)
+    let man = evening.of_squad(1)[3]
+    hurt(evening, man, "a shot", false)
+    hurt(evening, man, "a shot in the head", true)
+    expect(man.word == "wounded")
+    await task.wait(numbers.caring.one_wound + 0.6)
+    hurt(evening, man, "a shot", false)
+    expect(man.word == "dying")
+}
+
 test("the medic brings one back from death, and one nobody reaches dies for good") {
+    numbers.caring.one_wound = 0
     let evening = small(6)
     let (medic, mate) = (evening.men[3], evening.men[5])
     hurt(evening, mate, "a shot", false)
@@ -99,6 +112,7 @@ test("the next in line leads at once, and knows no order until he asks") {
 }
 
 test("somebody carried bleeds half as fast, and the truck takes them to the doctor") {
+    numbers.caring.one_wound = 0
     let evening = small(5)
     let doctor = evening.enlist(evening.new_id(), .Doctor, 0, Place.Camp.at())
     let (mate, by) = (evening.men[4], evening.men[5])
@@ -156,9 +170,11 @@ fn body_of(player: Player) -> string {
 }
 
 test("a player who dies is somebody else minutes later, and knows nothing") {
+    numbers.caring.one_wound = 0
     at_peace(evening, plan)
     numbers.evening.gathers = 60
     numbers.caring.recruit_in = 4
+    real_players = false
     let ana = await join("Ana")
     let bo = await join("Bo")
     await task.wait(2)

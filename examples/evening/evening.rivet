@@ -89,12 +89,14 @@ pub let plan = Plan()
 
 pub let evening = Evening(truck: Truck(run: Run(from: HOME, to: HOME, began: -1000)), luck: Random.new(), wrote: |man| hand_over(man), turned: |man| follows(man), kept: kept_deed)
 
--- Where somebody new stands in the camp: beside the road, and where nobody stands yet.
-fn berth(squad: int) -> Vector3 {
+-- Where somebody new stands in the camp: beside the road, and where nobody stands yet. A player stands before their
+-- squad, with nobody's back in their eyes.
+fn berth(squad: int, player: bool) -> Vector3 {
     let camp = Place.Camp.at()
+    let ahead = if player { 4 } else { 0 }
 
     for i in 0..30 {
-        let off = if squad == 0 { Vector3(-16 + i * 1.6, 0, 13.5) } else { Vector3(-16 + squad * 7 + i // 5 * 1.6, 0, 8 + i % 5 * 2.2) }
+        let off = if squad == 0 { Vector3(-16 + i * 1.6, 0, 13.5) } else { Vector3(-17 + squad * 9 + ahead + i // 5 * 1.6, 0, 8 + i % 5 * 2.2) }
         let at = camp + off * METRE
 
         if evening.men.find(|man| (man.at - at).Magnitude < METRE) == nil {
@@ -128,7 +130,7 @@ fn add(role: Role, squad: int, player: Player? = nil, life: Life? = nil) -> Troo
         body = arena.add()
     }
 
-    let who = evening.enlist(body!.id, role, squad, berth(squad), player: player, life: life)
+    let who = evening.enlist(body!.id, role, squad, berth(squad, player != nil), player: player, life: life)
     let _ = embody(who, -math.pi / 2)
     who
 }
@@ -244,6 +246,22 @@ fn no_doctor() -> (Role, int) {
     evening.vacancy()
 }
 
+-- What each player is told of their own body.
+fn tell_bodies() {
+    for man in evening.men {
+        let mine = Mine.of(man.player ?? continue) ?? continue
+        mine.word = man.word
+        mine.helps = man.helps != 0
+        mine.carries = man.carries != 0
+
+        mine.left = match man.life.hold {
+            Wounded(left) => math.ceil(left / 5) * 5
+            Dying(left, _) => math.ceil(left / 5) * 5
+            _ => 0
+        }
+    }
+}
+
 fn comes(user: int, life: Life) {
     let player = player_of(user) ?? return
     let (role, squad) = seat_for()
@@ -254,6 +272,7 @@ fn comes(user: int, life: Life) {
         keeper.rescue(user)
     }
 
+    tell_bodies()
     you_are(player, man.name, squad_name(man.squad), man.role.word())
 }
 
@@ -410,22 +429,6 @@ fn holds_here(man: Trooper) -> bool {
     let place = place_at(man.at)
     let inside = (Vector3(man.at.X, 0, man.at.Z) - place.at()).Magnitude < place.round()
     inside and evening.owned.find(|owned| owned.place == place)?.side == man.side
-}
-
--- What each player is told of their own body.
-fn tell_bodies() {
-    for man in evening.men {
-        let mine = Mine.of(man.player ?? continue) ?? continue
-        mine.word = man.word
-        mine.helps = man.helps != 0
-        mine.carries = man.carries != 0
-
-        mine.left = match man.life.hold {
-            Wounded(left) => math.ceil(left / 5) * 5
-            Dying(left, _) => math.ceil(left / 5) * 5
-            _ => 0
-        }
-    }
 }
 
 -- Everybody stands, and every player sees who they were.
