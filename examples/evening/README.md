@@ -35,7 +35,7 @@ Whoever is within 60 metres hears a player's own voice from that character's mou
 - **The truck** waits at the camp. It leaves 45 seconds after the first got in, or full, drives along the road to where the squad is, and comes back for the next, or with the wounded for the doctor.
 - **The next in line** leads at once, and knows none of the orders. They ask the officer for them.
 - **The dead player** sees black, a name, a place, a cause and from where the shot came, and is a recruit at the camp 8 seconds later, with another name and an empty map.
-- Whoever leaves the game leaves their body in it until its clock has ended. The rules and the records are the ones tried 6,000 times in the trial of a life.
+- Whoever leaves the game leaves their body in it until its clock has ended, and is in it again when they come back. A life is saved by Rivet, on one server at a time, and nobody is told of a death before the store has it.
 
 ## Forty against a hundred
 
@@ -89,7 +89,8 @@ A rifleman's ninety minutes, on average: 55 fighting, 22 waiting, 9 walking, 1 r
 | [carers.rivet](carers.rivet) | What programs do for them, and when the truck drives |
 | [truck.rivet](truck.rivet), [evening_clock.rivet](evening_clock.rivet) | Where the truck is, which follows from when it left: nobody has to be told of it as it drives |
 | [near_me.rivet](near_me.rivet), [death.rivet](death.rivet) | What a player can do for whoever lies near, and what they see at the end |
-| [kept.rivet](kept.rivet) | The only file that knows how a player's life is kept. Behind it, from the trial: [life.rivet](life.rivet), [keeper.rivet](keeper.rivet), [papers.rivet](papers.rivet), [shelf.rivet](shelf.rivet), [rolls.rivet](rolls.rivet) |
+| [kept.rivet](kept.rivet), [life.rivet](life.rivet) | How a player's life is kept: `saved struct Person`, and a body that stays when its player leaves. A life's own rules |
+| [lived.rivet](lived.rivet) | What stays of a life when lines are lost, the store fails and servers end, as tests |
 | [north.rivet](north.rivet) | The other side: where it is, when it gives up, and when it comes again |
 | [eyes.rivet](eyes.rivet), [fighters.rivet](fighters.rivet), [aimers.rivet](aimers.rivet) | What a program sees, where it takes cover, and what its hands do with the gun |
 | [voice.rivet](voice.rivet) | Whose voice is heard where, and the radio |

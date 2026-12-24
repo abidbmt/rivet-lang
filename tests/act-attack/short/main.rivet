@@ -297,36 +297,41 @@ test("a press in the first moment of the server's standing still sounds once") {
     expect(wrong.len() == 0)
 }
 
-test("what her step tells by the clock is heard once, also when the server stood still for a second") {
+test("what her step tells by the clock is heard once, also when the server stood still for a second, twice") {
     let ana = await join("Ana")
 
-    let r = rig(ana, || rules(|one, at| {
-        if at.tick % 30 == 0 {
-            at.tell(.Tick(at.tick))
+    for ping in [0.1, 0.3] {
+        let r = rig(ana, || rules(|one, at| {
+            if at.tick % 30 == 0 {
+                at.tell(.Tick(at.tick))
+            }
+        }), ping: ping)
+
+        let _ = r.server.add(ana)
+        r.run(120)
+
+        for then in [30, 300] {
+            for _ in 1..60 {
+                r.screen.frame(1 / 60)
+                r.wire.now += 1 / 60
+            }
+
+            r.run(then)
         }
-    }))
 
-    let _ = r.server.add(ana)
-    r.run(100)
+        let times: [int: int] = [:]
 
-    for _ in 1..60 {
-        r.screen.frame(1 / 60)
-        r.wire.now += 1 / 60
-    }
-
-    r.run(300)
-    let times: [int: int] = [:]
-
-    for sound in r.heard {
-        match sound {
-            Tick(n) => { times[n] += 1 }
-            _ => {}
+        for sound in r.heard {
+            match sound {
+                Tick(n) => { times[n] += 1 }
+                _ => {}
+            }
         }
-    }
 
-    let ticks = times.len()
-    print("{r.heard.len()} sounds of {ticks} ticks")
-    expect(ticks > 10 and r.heard.len() == ticks)
+        let ticks = times.len()
+        print("{r.heard.len()} sounds of {ticks} ticks")
+        expect(ticks > 10 and r.heard.len() == ticks)
+    }
 }
 
 test("a press right after her machine stood still sounds once, also while she goes on at every step") {
@@ -1090,25 +1095,45 @@ test("who is out of reach for a quarter of a second isn't seen standing there") 
         made
     }
 
-    let r = rig(ana, make, jitter: 1)
-    let _ = r.server.add(ana)
-    let one = r.server.add()
-    one.near.x = 50
-    r.run(300)
-
-    -- The messages came so unevenly that she sees all half a second later, and now they come at once.
-    r.wire.jitter = 0
+    var frames = 0
     var seen = 0
 
-    for n in 1..100 {
-        one.near.x = if n <= 15 { 80 } else { 50 }
-        r.run(1)
-        seen += r.screen.things().len() - 1
+    for seed in 1..5 {
+        let r = rig(ana, make, jitter: 1, seed: seed)
+        let _ = r.server.add(ana)
+        let one = r.server.add()
+        one.near.x = 50
+        r.run(300)
+
+        -- The messages came so unevenly that she sees all half a second later, and now they come at once.
+        r.wire.jitter = 0
+        let show = r.server.show
+        var gone = 0
+
+        r.server.show = |player, data| {
+            if let ids = r.server.viewer_of(player)?.gone {
+                gone = if ids.len() > 0 { r.server.at.tick } else { gone }
+            }
+
+            show(player, data)
+        }
+
+        for n in 1..100 {
+            one.near.x = if n <= 15 { 80 } else { 50 }
+            r.run(1)
+
+            -- The server looks who is near four times a second, and her moment may jump on in between.
+            if gone > 0 and r.screen.shown > gone and r.screen.shown < gone + 14 {
+                frames += 1
+                seen += r.screen.things().len() - 1
+            }
+        }
+
+        expect(r.screen.things().len() == 2)
     }
 
-    print("seen in {seen} of 100 frames, and it was gone for 15 steps")
-    expect(seen <= 86)
-    expect(r.screen.things().len() == 2)
+    print("seen in {seen} of the {frames} frames that show when it was gone")
+    expect(seen == 0 and frames > 10)
 }
 
 test("what is given to her and on to nobody in one step isn't hers") {

@@ -1,5 +1,5 @@
 use arena.{arena, screen}
-use evening.{gather, pass, sit_in}
+use evening.{gather, pass}
 use field.{build}
 use map.{draw_map}
 use measure.{drawn}
@@ -14,10 +14,6 @@ let _ = build(field, flats())
 gather()
 arena.run()
 arena.before = |tick| pass(tick)
-
-on Players.entered |player, _| {
-    await sit_in(player)
-}
 
 client {
     screen.drawn = |dt| {

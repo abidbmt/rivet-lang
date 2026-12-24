@@ -1,5 +1,6 @@
 use map.{base_of}
 use play.{command}
+use sides.{Side}
 use sight.{sees}
 use units.{Unit, everyone}
 
@@ -8,7 +9,7 @@ use units.{Unit, everyone}
 -- Each run is another battle.
 let RUN = 1
 
-fn men_of(side: int) -> [int] {
+fn men_of(side: Side) -> [int] {
     let men: [int] = []
 
     for unit in Unit {
@@ -28,9 +29,9 @@ test("orders: another's units, and somebody she doesn't see") {
     let ana = await join("Ana")
     let _ = await join("Bo")
     await task.wait(0.5)
-    let his = men_of(2)
-    let mine = men_of(1)
-    let to = base_of(1) + Vector3(0, 0, 150)
+    let his = men_of(.East)
+    let mine = men_of(.West)
+    let to = base_of(.West) + Vector3(0, 0, 150)
     command(ana, his, .Walk(to), false)
     command(ana, his, .Stop, true)
     var obey = 0
@@ -46,7 +47,7 @@ test("orders: another's units, and somebody she doesn't see") {
     var asked = 0
 
     for id in his {
-        if sees(1, everyone[id]!.at) or asked == 40 {
+        if sees(.West, everyone[id]!.at) or asked == 40 {
             continue
         }
 
@@ -91,7 +92,7 @@ client remote fn flood(units: [int], each: number, queued: bool, seconds: number
 }
 
 fn heavy(ana: Player, name: string, each: number, queued: bool, seconds: number) {
-    let mine = men_of(1)
+    let mine = men_of(.West)
     flood(ana, mine, each, queued, seconds)
     await task.wait(seconds + 0.5)
     var waits = 0
