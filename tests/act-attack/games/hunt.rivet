@@ -1,0 +1,961 @@
+use game.{ridden, rules, Ways, Hands, Kept, Near, One, Own, Sound}
+use net.{Machine, Net, Seat, Table}
+use rivet.act.{host, screen_of, Packet}
+
+type Sitter = Seat[Near, Own, Kept, Hands, Sound]
+type World = Table[Near, Own, Kept, Hands, Sound]
+
+pub enum What {
+    Dash(who: int)
+    Fire(who: int)
+    Ride(who: int, sits: bool)
+    Drive(who: int, throttle: number, steer: number)
+
+    -- A player's way to the server is so from now on.
+    Way(who: int, net: Net)
+
+    -- Nothing that may be lost comes through, and what may not comes after it, for so many seconds.
+    Silence(who: int, seconds: number)
+    Stall(who: int, seconds: number)
+    Halt(seconds: number)
+    Leave(who: int)
+    Enter(who: int)
+
+    -- What the server does outside a step, to the thing that is the n-th then.
+    Spawn(car: bool)
+    Kill(n: int)
+    Blow(n: int)
+    Put(n: int, far: number)
+    Hide(n: int, gone: bool)
+    Turn(n: int, car: bool)
+    Mount(n: int, car: int)
+    Hums(n: int)
+}
+
+pub struct Act {
+    at: number
+    what: What
+}
+
+-- A game and all that happens in it. The same plan always plays the same.
+pub struct Plan {
+    seed: int
+    players: int = 2
+    fps: [number] = [60, 60, 60]
+    uneven: number = 0
+    ping: number = 0.1
+    jitter: number = 0
+    loss: number = 0
+    twice: number = 0
+    foes: int = 1
+    cars: int = 0
+    pets: bool = false
+    newest: bool = false
+    reach: number = 0
+    nearer: int = 0
+    careful: bool = false
+    seconds: number = 5
+    acts: [Act] = []
+}
+
+-- How long after the last act all must be right again, twice there and back aside, and how long it is
+-- looked at.
+let CALM = 1
+let LOOKED = 0.7
+
+fn pick[T](random: Random, list: [T]) -> T {
+    list[random.NextInteger(1, list.len())]
+}
+
+fn between(random: Random, from: number, to: number) -> number {
+    from + random.NextNumber() * (to - from)
+}
+
+pub fn plan_of(seed: int) -> Plan {
+    let random = Random.new(seed)
+    let rough = random.NextNumber() < 0.7
+
+    let plan = Plan(
+        seed: seed,
+        players: random.NextInteger(1, 3),
+        fps: [1, 2, 3].map(|_| pick(random, [10.0, 15, 24, 30, 60, 60, 60, 60, 75, 144, 240, 360])),
+        uneven: if random.NextNumber() < 0.5 { 0 } else { between(random, 0, 0.6) },
+        ping: pick(random, [0.02, 0.05, 0.1, 0.1, 0.15, 0.2, 0.3]),
+        jitter: if rough { between(random, 0, 0.08) } else { 0 },
+        loss: if rough { pick(random, [0.0, 1, 2, 5, 10]) } else { 0 },
+        twice: if rough { pick(random, [0.0, 0, 2, 10]) } else { 0 },
+        foes: random.NextInteger(0, 3),
+        cars: pick(random, [0, 0, 1, 2]),
+        pets: random.NextNumber() < 0.2,
+        newest: random.NextNumber() < 0.6,
+        reach: pick(random, [0.0, 0, 0, 60]),
+        nearer: pick(random, [0, 0, 0, 4]),
+        careful: random.NextNumber() < 0.15,
+        seconds: between(random, 2, 7),
+    )
+
+    let many = random.NextInteger(3, 50)
+
+    for _ in 1..many {
+        plan.acts.push(Act(at: between(random, 0.5, plan.seconds), what: something(random, plan)))
+    }
+
+    plan.acts.sort(|a, b| a.at < b.at)
+    plan
+}
+
+fn something(random: Random, plan: Plan) -> What {
+    let who = random.NextInteger(1, plan.players)
+    let n = random.NextInteger(1, 8)
+    let roll = random.NextNumber() * 100
+
+    if roll < 22 {
+        .Dash(who)
+    } else if roll < 40 {
+        .Fire(who)
+    } else if roll < 58 {
+        .Drive(who, between(random, -1.2, 1.2), between(random, -1.2, 1.2))
+    } else if roll < 63 {
+        .Ride(who, random.NextNumber() < 0.7)
+    } else if roll < 67 {
+        .Way(who, Net(
+            ping: pick(random, [0.02, 0.1, 0.2, 0.4]),
+            jitter: between(random, 0, 0.1),
+            loss: pick(random, [0.0, 2, 10, 30]),
+            twice: pick(random, [0.0, 5]),
+        ))
+    } else if roll < 70 {
+        .Silence(who, between(random, 0.05, 1.2))
+    } else if roll < 73 {
+        .Stall(who, between(random, 0.05, 1.5))
+    } else if roll < 75 {
+        .Halt(between(random, 0.05, 1.2))
+    } else if roll < 77 {
+        .Leave(who)
+    } else if roll < 80 {
+        .Enter(who)
+    } else if roll < 82 {
+        .Spawn(random.NextNumber() < 0.4)
+    } else if roll < 85 {
+        .Kill(n)
+    } else if roll < 90 {
+        .Blow(n)
+    } else if roll < 92 {
+        .Put(n, between(random, -40, 40))
+    } else if roll < 95 {
+        .Hide(n, random.NextNumber() < 0.5)
+    } else if roll < 97 {
+        .Turn(n, random.NextNumber() < 0.5)
+    } else if roll < 99 {
+        .Mount(n, random.NextInteger(1, 8))
+    } else {
+        .Hums(n)
+    }
+}
+
+------------------------------------------------------------------------
+-- Playing one
+------------------------------------------------------------------------
+
+-- How a thing was after a step of the server.
+struct Was {
+    near: Near
+    own: Own
+    held: [int]
+    place: CFrame?
+}
+
+struct Game {
+    plan: Plan
+    players: [Player]
+    world: World
+    random: Random
+    shots: [int: [int: Was]] = [:]
+    calm: bool = false
+
+    -- From when on all must be right.
+    from: number = 0
+    looked: [int] = [0, 0, 0]
+    checked: [int] = [0, 0, 0]
+    frames: [Frame] = []
+
+    -- How many dashes and shots each player asked for.
+    dashes: [int] = [0, 0, 0]
+    fires: [int] = [0, 0, 0]
+    entered: [int] = [0, 0, 0]
+    backs: [int] = [0, 0, 0]
+    wrong: string? = nil
+
+    fn fault(self, what: string) {
+        self.wrong = self.wrong ?? what
+    }
+
+    fn shot_of(self, tick: int, id: int) -> Was? {
+        let shot = self.shots[tick] ?? return nil
+        shot[id]
+    }
+
+    fn seat(self, who: int) -> Sitter? {
+        self.world.seat_of(self.players[who])
+    }
+
+    fn enter(self, who: int) {
+        if self.seat(who) != nil {
+            return
+        }
+
+        let plan = self.plan
+        let player = self.players[who]
+        let heard: [Sound] = []
+        let screen = screen_of(self.made(), player, |sound| heard.push(sound))
+        let machine = Machine(fps: plan.fps[who], uneven: plan.uneven, work: |dt| screen.frame(dt))
+        machine.next = self.world.now + self.random.NextNumber() / machine.fps
+        machine.last = self.world.now
+        let net = Net(ping: plan.ping, jitter: plan.jitter, loss: plan.loss, twice: plan.twice)
+        self.dashes[who] = 0
+        self.fires[who] = 0
+        self.world.sit(Seat(player: player, screen: screen, machine: machine, net: net, heard: heard))
+        self.life(player)
+
+        if plan.pets {
+            let pet = self.world.server.add(player)
+            pet.near.at = CFrame(who * 5, 0, 10)
+        }
+    }
+
+    fn life(self, player: Player) {
+        let one = self.world.server.add(player)
+        one.near.at = CFrame(self.random.NextInteger(-10, 10), 0, self.random.NextInteger(-10, 10))
+    }
+
+    fn leave(self, who: int) {
+        let seat = self.seat(who) ?? return
+        let server = self.world.server
+
+        for one in server.of(seat.player) {
+            server.remove(one)
+        }
+
+        self.world.leave(seat)
+    }
+
+    fn made(self) -> Ways {
+        let plan = self.plan
+        rules(plan.reach, plan.nearer, plan.careful)
+    }
+
+    fn spawn_one(self, car: bool) {
+        let one = self.world.server.add()
+        one.near.at = CFrame(self.random.NextInteger(-20, 20), 0, self.random.NextInteger(-20, 20))
+        one.near.kind = if car { .Vehicle } else { .Person }
+        one.near.hums = not car and self.random.NextNumber() < 0.5
+    }
+
+    fn does(self, what: What) {
+        let server = self.world.server
+        let all = server.at.things()
+
+        match what {
+            Dash(who) => {
+                if let seat = self.seat(who) {
+                    seat.screen.hands.dash.press()
+                    self.dashes[who] += 1
+                }
+            }
+            Fire(who) => {
+                if let seat = self.seat(who) {
+                    seat.screen.hands.fire.press()
+                    self.fires[who] += 1
+                }
+            }
+            Ride(who, sits) => {
+                if let seat = self.seat(who) {
+                    seat.screen.hands.ride = sits
+                }
+            }
+            Drive(who, throttle, steer) => {
+                if let seat = self.seat(who) {
+                    seat.screen.hands.throttle = throttle
+                    seat.screen.hands.steer = steer
+                    seat.screen.hands.aim = Vector3(throttle, 0, steer)
+                }
+            }
+            Way(who, net) => {
+                if let seat = self.seat(who) {
+                    net.silent = seat.net.silent
+                    seat.net = net
+                }
+            }
+            Silence(who, seconds) => {
+                if let seat = self.seat(who) {
+                    seat.net.silent = self.world.now + seconds
+                }
+            }
+            Stall(who, seconds) => {
+                if let seat = self.seat(who) {
+                    seat.machine.stand_still(seconds)
+                }
+            }
+            Halt(seconds) => self.world.machine.stand_still(seconds)
+            Leave(who) => self.leave(who)
+            Enter(who) => {
+                if self.seat(who) == nil {
+                    self.enter(who)
+                } else if server.of(self.players[who]).len() == 0 {
+                    self.life(self.players[who])
+                }
+            }
+            Spawn(car) => {
+                if all.len() < 12 {
+                    self.spawn_one(car)
+                }
+            }
+            Kill(n) => {
+                if n <= all.len() {
+                    server.remove(all[n])
+                }
+            }
+            Blow(n) => {
+                if n <= all.len() {
+                    all[n].near.hits += 1
+                    all[n].own().counts[0] += 1
+
+                    if all[n].near.kind != .Vehicle {
+                        all[n].near.doing = .Stunned
+                        all[n].near.since.start()
+                    }
+
+                    server.tell(all[n], .Struck(all[n].id, all[n].near.hits))
+                }
+            }
+            Put(n, far) => {
+                if n <= all.len() and ridden(all[n]) == nil {
+                    all[n].near.at += Vector3(far, 0, 0)
+                }
+            }
+            Hide(n, gone) => {
+                if n <= all.len() {
+                    all[n].near.hidden = gone
+                }
+            }
+            Turn(n, car) => {
+                if n <= all.len() and ridden(all[n]) == nil {
+                    all[n].near.kind = if car { .Vehicle } else { .Person }
+                }
+            }
+            Mount(n, car) => {
+                if n <= all.len() and car <= all.len() and n != car and all[car].near.kind == .Vehicle {
+                    all[n].near.kind = .Rider(all[car].id)
+                    all[n].near.at = CFrame(0, 2, 0)
+                }
+            }
+            Hums(n) => {
+                if n <= all.len() {
+                    all[n].near.hums = not all[n].near.hums
+                    all[n].near.hum.start()
+                }
+            }
+        }
+    }
+
+    -- What the server's own things do, and how all was after the step before.
+    fn before(self, tick: int) {
+        let server = self.world.server
+        let shot: [int: Was] = [:]
+
+        for one in server.at.things() {
+            if self.calm {
+                shot[one.id] = Was(
+                    near: whole(one.near),
+                    own: whole(one.own()),
+                    held: held_of(one),
+                    place: at_place(server.at.things(), one),
+                )
+            }
+
+            if one.player == nil and not self.calm {
+                if self.random.NextNumber() < 0.03 {
+                    one.hands.throttle = between(self.random, -1, 1)
+                    one.hands.steer = between(self.random, -1, 1)
+                }
+
+                if self.random.NextNumber() < 0.01 {
+                    one.hands.dash.press()
+                }
+
+                if self.random.NextNumber() < 0.02 {
+                    one.hands.fire.press()
+                }
+            }
+        }
+
+        self.shots[tick - 1] = shot
+    }
+
+    fn drawn(self, seat: Sitter) {
+        if self.calm and self.world.now > self.from and self.wrong == nil {
+            look(self, seat)
+        }
+    }
+}
+
+-- A thing's place in the world, by its own `near` and that of what carries it.
+fn at_place(all: [One], one: One) -> CFrame? {
+    if one.near.hidden {
+        return nil
+    }
+
+    let ride = ridden(one) ?? return one.near.at
+    let carrier = all.find(|other| other.id == ride) ?? return nil
+    let under = at_place(all, carrier) ?? return nil
+    under * one.near.at
+}
+
+fn whole[T](value: T) -> T {
+    let copy: T = copied(value)
+    copy
+}
+
+fn fields(value: any) -> [string: any]? {
+    if value is CFrame { nil } else { value as? [string: any] }
+}
+
+fn copied(value: any) -> any {
+    let from = fields(value) ?? return value
+
+    if table.isfrozen(from) {
+        return value
+    }
+
+    let to: [string: any] = [:]
+
+    for (key, item) in from {
+        if key != "clock" {
+            to[key] = copied(item)
+        }
+    }
+
+    to
+}
+
+fn held_of(one: One) -> [int] {
+    [one.hands.dash.at, one.hands.dash.heard, one.hands.fire.at, one.hands.fire.heard]
+}
+
+-- Where two values differ and how, or `nil`.
+fn apart(a: any, b: any) -> string? {
+    if a == b {
+        return nil
+    }
+
+    if let x = a as? number {
+        if let y = b as? number {
+            if math.abs(x - y) <= 1e-9 * math.max(1, math.abs(x)) {
+                return nil
+            }
+        }
+    }
+
+    let x = fields(a) ?? return ": {a} and {b}"
+    let y = fields(b) ?? return ": {a} and {b}"
+
+    for (key, item) in x {
+        if key != "clock" {
+            if let found = apart(item, y[key]) {
+                return ".{key}{found}"
+            }
+        }
+    }
+
+    for (key, item) in y {
+        if key != "clock" and x[key] == nil {
+            return ".{key}: nil and {item}"
+        }
+    }
+
+    nil
+}
+
+------------------------------------------------------------------------
+-- What must be so
+------------------------------------------------------------------------
+
+fn who_is(game: Game, seat: Sitter) -> int {
+    for (who, player) in game.players.enumerate() {
+        if player == seat.player {
+            return who
+        }
+    }
+
+    0
+}
+
+-- What a screen showed of a thing in one frame.
+struct Drawn {
+    id: int
+    near: Near
+    shows: int
+    place: CFrame?
+}
+
+struct Frame {
+    who: int
+    seat: Sitter
+    shown: number
+    present: number
+    server: int
+    things: [Drawn]
+
+    -- Its player's own things, which are ahead of all others.
+    own: [int] = []
+}
+
+-- At a frame of a player's machine, when all has been calm for a second: what it shows, to be held against
+-- what the server had at that step. What it worked out for its own thing is looked at now.
+fn look(game: Game, seat: Sitter) {
+    let who = who_is(game, seat)
+    let screen = seat.screen
+    game.looked[who] += 1
+
+    if game.looked[who] == 1 {
+        game.backs[who] = screen.backs
+    }
+
+    let frame = Frame(
+        who: who,
+        seat: seat,
+        shown: screen.shown,
+        present: screen.present,
+        server: game.world.server.at.tick,
+        things: [],
+    )
+
+    for one in screen.things() {
+        if one.player == seat.player {
+            frame.own.push(one.id)
+
+            if game.world.now > game.from + LOOKED / 2 {
+                look_own(game, seat, one)
+            }
+        } else {
+            frame.things.push(Drawn(id: one.id, near: one.near, shows: one.track.shows, place: screen.place(one)))
+        }
+    }
+
+    -- A few frames of each player are enough.
+    if game.looked[who] % 5 == 1 {
+        game.frames.push(frame)
+    }
+
+    for one in screen.things() {
+        if game.world.server.at.thing(one.id) == nil {
+            game.fault("a thing is still there: {one.id} for player {who}")
+        }
+    }
+
+    for one in game.world.server.at.things() {
+        if screen.at.thing(one.id) == nil and is_near(game, seat, one.id) {
+            game.fault("a thing isn't there: {one.id} for player {who}")
+        }
+    }
+}
+
+fn check_frame(game: Game, frame: Frame) {
+    let shown = math.floor(frame.shown)
+    let present = math.floor(frame.present)
+
+    if shown > frame.server {
+        game.fault("shows what hasn't been: {shown}, and the server is at {frame.server}, player {frame.who}")
+    }
+
+    if present > frame.server + 3 {
+        game.fault("shows cars where they aren't yet: {present}, and the server is at {frame.server}, player {frame.who}")
+    }
+
+    let shot = game.shots[shown] ?? return
+    let after = game.shots[shown + 1] ?? return
+    let now = game.shots[present] ?? return
+    let now_after = game.shots[present + 1] ?? return
+    game.checked[frame.who] += 1
+
+    for it in frame.things {
+        let was = shot[it.id] ?? continue
+
+        if carried(shot, it.id, frame.own) {
+            continue
+        }
+
+        let vehicle = was.near.kind == .Vehicle
+
+        if not vehicle {
+            let told = game.shot_of(it.shows, it.id)
+
+            if let told = told {
+                if let found = apart(told.near, it.near) {
+                    game.fault("another's near is wrong: {it.id}{found} at {it.shows}, player {frame.who}")
+                }
+            }
+
+            if let found = apart(was.near, it.near) {
+                if shown - it.shows > 3 or told == nil {
+                    game.fault("another's near is old: {it.id}{found}, {it.shows} at {shown}, player {frame.who}")
+                }
+            }
+        }
+
+        let rides = match was.near.kind {
+            Rider(_) => true
+            _ => false
+        }
+
+        let later = vehicle or rides
+        let part = if later { frame.present - present } else { frame.shown - shown }
+        let here = (if later { now[it.id] } else { shot[it.id] })?.place
+        let next = (if later { now_after[it.id] } else { after[it.id] })?.place
+
+        if (here == nil) != (it.place == nil) {
+            game.fault("another is drawn or not: {it.id} is there {here != nil} and drawn {it.place != nil}, player {frame.who}")
+        }
+
+        let from = here ?? continue
+        let till = next ?? from
+        let off = ((it.place ?? continue).Position - from.Position.Lerp(till.Position, part)).Magnitude
+
+        -- A car is drawn at the server's present, which its screen can only guess: a tenth of a second.
+        if off > (if later { 1 + pace_of(now, it.id) / 10 } else { 1 }) {
+            game.fault("another is drawn elsewhere: {it.id} by {string.format("%.1f", off)} studs, {was.near.kind}, player {frame.who}")
+        }
+    }
+}
+
+-- Whether one of `own` carries it, itself or by others.
+fn carried(shot: [int: Was], id: int, own: [int], deep: int = 0) -> bool {
+    let near = shot[id]?.near ?? return false
+
+    match near.kind {
+        Rider(car) => own.contains(car) or deep < 12 and carried(shot, car, own, deep + 1)
+        _ => false
+    }
+}
+
+-- How fast it goes, or what carries it.
+fn pace_of(shot: [int: Was], id: int, deep: int = 0) -> number {
+    let near = shot[id]?.near ?? return 0
+
+    match near.kind {
+        Rider(car) => if deep > 12 { 0 } else { pace_of(shot, car, deep + 1) }
+        _ => math.abs(near.speed)
+    }
+}
+
+-- Whether it is near enough to be told for certain.
+fn is_near(game: Game, seat: Sitter, id: int) -> bool {
+    let reach = game.plan.reach
+
+    if reach == 0 {
+        return true
+    }
+
+    let server = game.world.server
+    let one = server.at.thing(id) ?? return false
+    let there = at_place(server.at.things(), one) ?? return false
+
+    for mine in server.of(seat.player) {
+        if let here = at_place(server.at.things(), mine) {
+            if (here.Position - there.Position).Magnitude < reach - 25 {
+                return true
+            }
+        }
+    }
+
+    false
+}
+
+-- What this side worked out for the newest step that it has the server's word on.
+fn look_own(game: Game, seat: Sitter, one: One) {
+    let who = who_is(game, seat)
+    let tick = seat.screen.view
+    let was = game.shot_of(tick, one.id) ?? return
+    let mine = one.track.memories[tick] ?? return
+
+    if let found = apart(was.near, mine.near) ?? apart(was.own, mine.own) {
+        game.fault("her own thing is wrong: {one.id}{found} at {tick}, player {who}")
+    } else if let found = apart(was.held, mine.held) {
+        game.fault("her own presses are wrong: {one.id}{found} at {tick}, player {who}")
+    }
+}
+
+fn name_of(sound: Sound) -> string {
+    match sound {
+        Swish(of, n) => "Swish {of} {n}"
+        Shot(of, n) => "Shot {of} {n}"
+        Hum(of, n) => "Hum {of} {n}"
+        Struck(of, n) => "Struck {of} {n}"
+    }
+}
+
+-- When it is over: every event was heard once, no press did more than one act, and nothing has grown.
+fn judge(game: Game) {
+    let server = game.world.server
+
+    for frame in game.frames {
+        check_frame(game, frame)
+    }
+
+    for seat in game.world.seats {
+        let who = who_is(game, seat)
+        let screen = seat.screen
+        let heard: [string: int] = [:]
+
+        for sound in seat.heard {
+            heard[name_of(sound)] += 1
+        }
+
+        for told in seat.told {
+            if told.tick < math.floor(screen.shown) {
+                let name = name_of(told.what)
+                let times = heard[name] ?? 0
+
+                if times != 1 {
+                    game.fault("another's event was heard {times} times: {name}, player {who}")
+                }
+            }
+        }
+
+        for told in seat.told_own {
+            let name = name_of(told.what)
+
+            if told.tick < screen.view and heard[name] == nil {
+                game.fault("her own event was never heard: {name}, player {who}")
+            }
+        }
+
+        let things = server.of(seat.player)
+
+        for one in things {
+            if one.near.dashes > game.dashes[who] or one.near.shots > game.fires[who] {
+                game.fault("more acts than presses: {one.near.dashes} dashes of {game.dashes[who]}, {one.near.shots} shots of {game.fires[who]}, player {who}")
+            }
+        }
+
+        for (name, times) in heard {
+            if times > 1 {
+                game.fault("a sound came {times} times: {name}, player {who}")
+            }
+        }
+
+        let more = screen.backs - game.backs[who]
+
+        if game.checked[who] == 0 {
+            game.fault("nothing to look at: shown {math.floor(screen.shown)}, the server {server.at.tick}, player {who}")
+        } else if more > 6 {
+            game.fault("goes back in the calm: {more} times, player {who}")
+        }
+
+        if things.len() > 0 {
+            let ahead = screen.at.tick - server.at.tick
+            let missed = server.by_player[seat.player]?.missed ?? 0
+
+            if missed > 6 {
+                game.fault("the hands don't come: {missed} missed, {ahead} ahead, player {who}")
+            }
+        }
+
+        grown(game, seat, who)
+    }
+}
+
+fn grown(game: Game, seat: Sitter, who: int) {
+    let screen = seat.screen
+
+    let sizes: [string: int] = [
+        "samples": screen.samples.len(),
+        "told": screen.told.len(),
+        "ahead": screen.ahead.len(),
+        "waiting": screen.moment.waiting.len(),
+        "the server's samples": game.world.server.by_player[seat.player]?.samples?.len() ?? 0,
+    ]
+
+    let most: [string: int] = ["samples": 160, "told": 80, "ahead": 80, "waiting": 40, "the server's samples": 100]
+
+    for one in screen.things() {
+        sizes["ticks"] = math.max(sizes["ticks"] ?? 0, one.track.ticks.len())
+        sizes["memories"] = math.max(sizes["memories"] ?? 0, one.track.memories.len())
+
+        for way in one.track.ways {
+            sizes["points"] = math.max(sizes["points"] ?? 0, way.path.points.len())
+        }
+
+        sizes["ways"] = math.max(sizes["ways"] ?? 0, one.track.ways.len())
+    }
+
+    for (name, size) in sizes {
+        if size > (most[name] ?? 160) {
+            game.fault("something grows: {size} {name}, player {who}")
+        }
+    }
+}
+
+-- Plays a plan through, and gives what was wrong.
+pub fn play(plan: Plan, players: [Player]) -> string? {
+    let random = Random.new(plan.seed)
+    let act = rules(plan.reach, plan.nearer, plan.careful)
+    let none = |_: Player, _: Packet, _: [Near], _: [Own], _: [Sound]| {}
+    let server = if plan.newest { host(act, none, |_, _, _, _| {}) } else { host(act, none) }
+    let machine = Machine(fps: 60, uneven: plan.uneven / 2, work: |dt| server.frame(dt))
+    let world: World = Table(server: server, machine: machine, random: random)
+    let game = Game(plan: plan, players: players, world: world, random: Random.new(plan.seed + 1))
+    world.wire()
+    world.drawn = |seat| game.drawn(seat)
+    server.before = |tick| game.before(tick)
+
+    for _ in 1..plan.foes {
+        game.spawn_one(false)
+    }
+
+    for _ in 1..plan.cars {
+        game.spawn_one(true)
+    }
+
+    for who in 1..plan.players {
+        game.enter(who)
+    }
+
+    for act in plan.acts {
+        world.run(act.at)
+        game.does(act.what)
+    }
+
+    world.run(plan.seconds)
+
+    -- Calm from here on: nothing is lost any more, and nobody presses.
+    var from = world.machine.next
+    var ping = 0.0
+
+    for seat in world.seats {
+        from = math.max(from, seat.machine.next, seat.net.silent, seat.all.last)
+        ping = math.max(ping, seat.net.ping)
+        seat.net = Net(ping: seat.net.ping, jitter: math.min(seat.net.jitter, 0.02), silent: seat.net.silent)
+    }
+
+    game.calm = true
+    game.from = from + CALM + ping * 2
+    world.run(game.from + LOOKED)
+
+    if game.wrong == nil {
+        judge(game)
+    }
+
+    game.wrong
+}
+
+------------------------------------------------------------------------
+-- Cutting a plan down to what it takes
+------------------------------------------------------------------------
+
+pub fn kind_of(fault: string) -> string {
+    string.split(fault, ":")[1]
+}
+
+-- Plays it, and says what was wrong also when something stopped with an error.
+pub fn tried(plan: Plan, players: [Player]) -> string? {
+    var result: string? = "it stopped with an error"
+
+    spawn {
+        result = play(plan, players)
+    }
+
+    result
+}
+
+fn simpler(plan: Plan) -> [Plan] {
+    let changes: [fn(Plan)] = [
+        |it| { it.careful = false },
+        |it| { it.pets = false },
+        |it| { it.uneven = 0 },
+        |it| { it.jitter = 0 },
+        |it| { it.loss = 0 },
+        |it| { it.twice = 0 },
+        |it| { it.nearer = 0 },
+        |it| { it.reach = 0 },
+        |it| { it.newest = false },
+        |it| { it.foes = math.max(it.foes - 1, 0) },
+        |it| { it.cars = math.max(it.cars - 1, 0) },
+        |it| { it.players = math.max(it.players - 1, 1) },
+        |it| { it.fps = [60, 60, 60] },
+        |it| { it.ping = 0.1 },
+        |it| { it.seconds = math.max(it.seconds - 1, 1) },
+    ]
+
+    let all: [Plan] = []
+
+    for change in changes {
+        let copy = whole(plan)
+        change(copy)
+
+        if apart(copy, plan) != nil {
+            all.push(copy)
+        }
+    }
+
+    all
+}
+
+-- The shortest plan found that is wrong in the same way.
+pub fn cut(plan: Plan, fault: string, players: [Player]) -> (Plan, string) {
+    var best = plan
+    var said = fault
+    var tries = 0
+
+    let still = |it: Plan| -> bool {
+        tries += 1
+        let found = tried(it, players) ?? return false
+
+        if kind_of(found) != kind_of(fault) {
+            return false
+        }
+
+        best = it
+        said = found
+        true
+    }
+
+    var size = math.max(best.acts.len() // 2, 1)
+
+    while tries < 300 {
+        var from = 1
+        var shorter = false
+
+        while from <= best.acts.len() and tries < 300 {
+            let less = whole(best)
+            less.acts = []
+
+            for (i, act) in best.acts.enumerate() {
+                if i < from or i >= from + size {
+                    less.acts.push(act)
+                }
+            }
+
+            if still(less) {
+                shorter = true
+            } else {
+                from += size
+            }
+        }
+
+        if size > 1 {
+            size //= 2
+            continue
+        }
+
+        for it in simpler(best) {
+            shorter = still(it) or shorter
+        }
+
+        if not shorter {
+            break
+        }
+    }
+
+    (best, said)
+}

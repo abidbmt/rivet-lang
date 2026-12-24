@@ -93,3 +93,29 @@ test("an error in one thing's step doesn't stop the others'") {
 
     print("the three did {all[1].near.x}, {all[2].near.x} and {all[3].near.x} steps")
 }
+
+test("an error in the game's own sound ends that sound alone") {
+    let ana = await join("Ana")
+    let act = rules(|_, _| {})
+    let server = host(act, |_, _, _, _, _| {})
+    let screen = screen_of(act, ana, |_| error("no such sound"))
+    server.join(ana)
+    server.show = |_, packet, near, own, heard| screen.hear(packet, near, own, heard)
+    server.beat = |_, _, tick, count, margin| screen.beat(tick, count, margin)
+    let hers = server.add(ana)
+    let gone = server.add(ana)
+
+    for n in 1..60 {
+        -- One message tells of a sound, of what changed and of what is gone.
+        if n == 30 {
+            server.tell(hers, Nothing())
+            hers.near.x = 5
+            server.remove(gone)
+        }
+
+        screen.frame(1 / 60)
+        server.turn()
+    }
+
+    print("her screen has {screen.things().len()} of 1 things, and x is {screen.own()?.near.x ?? 0} of 5")
+}

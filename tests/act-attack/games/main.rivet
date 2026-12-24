@@ -1,0 +1,45 @@
+use hunt.{cut, kind_of, plan_of, tried}
+
+-- Which games to play, and whether to cut those that go wrong down to what it takes. `../hunt.py` sets
+-- them.
+let FIRST = 1
+let COUNT = 60
+let CUT = false
+
+-- Kinds of faults left out while they are open, so that others show. Repairing one deletes its line.
+let KNOWN: [string] = [
+    "shows what hasn't been",
+    "shows cars where they aren't yet",
+    "another is drawn or not",
+    "another is drawn elsewhere",
+    "another's near is old",
+]
+
+test("random games") {
+    let players = [await join("Ana"), await join("Bo"), await join("Cy")]
+    let kinds: [string: int] = [:]
+    var wrong = 0
+
+    for seed in FIRST..FIRST + COUNT - 1 {
+        let plan = plan_of(seed)
+        let fault = tried(plan, players) ?? continue
+        let kind = kind_of(fault)
+        kinds[kind] += 1
+
+        if KNOWN.contains(kind) {
+            continue
+        }
+
+        wrong += 1
+        print("seed {seed}: {fault}")
+
+        if CUT {
+            let (short, said) = cut(plan, fault, players)
+            print("cut: {said}")
+            print("{short}")
+        }
+    }
+
+    print("{wrong} of {COUNT} wrong; with the kinds left out: {kinds}")
+    expect(wrong == 0)
+}
