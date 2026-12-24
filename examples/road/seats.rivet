@@ -40,6 +40,21 @@ pub fn numbered(number: int) -> (Mover, Car)? {
     nil
 }
 
+-- Every vehicle but that one.
+pub fn others(number: int) -> [Car] {
+    let found: [Car] = []
+
+    for mover in arena.at.things() {
+        let car = car_of(mover.near) ?? continue
+
+        if car.number != number {
+            found.push(car)
+        }
+    }
+
+    found
+}
+
 -- Who is in a vehicle, and in which place.
 pub fn crew_of(number: int) -> [(Mover, int)] {
     let found: [(Mover, int)] = []
@@ -104,7 +119,8 @@ fn rise(man: Man) {
     }
 }
 
--- Into a seat that is free, or whose man is out: then the two change places.
+-- Into a seat that is free. A mate who is out, or a program that makes room, changes places with him, and for somebody who
+-- comes from outside such a program is gone.
 pub fn sit(who: Mover, number: int, place: int) {
     let man = man_of(who.near) ?? return
     let (mover, car) = numbered(number) ?? return
@@ -117,14 +133,21 @@ pub fn sit(who: Mover, number: int, place: int) {
     if let there = sits_in(mover, place) {
         let its = man_of(there.near) ?? return
         let mine = man.seat
+        let mates = mine?.number == number
+        let changes = mates and (its.out or there.kept().makes_room)
 
-        if not its.out or mine?.number != number {
+        if not changes and not makes_room(there) {
             return
         }
 
         rise(its)
         rise(man)
-        put(there, number, mine!.place)
+
+        if mates {
+            put(there, number, mine!.place)
+        } else {
+            arena.remove(there)
+        }
     } else {
         rise(man)
     }
@@ -180,14 +203,25 @@ pub fn get_out(who: Mover) {
     man.turn = math.atan2(-look.X, -look.Z)
 }
 
-fn free(mover: Mover, vehicle: Vehicle) -> int? {
+-- A place in a vehicle that somebody can take.
+pub fn free(mover: Mover, vehicle: Vehicle) -> int? {
     for place in 1..vehicle.places.len() {
         if sits_in(mover, place) == nil {
             return place
         }
     }
 
+    for place in 1..vehicle.places.len() {
+        if makes_room(sits_in(mover, place)!) {
+            return place
+        }
+    }
+
     nil
+}
+
+fn makes_room(mover: Mover) -> bool {
+    mover.kept().makes_room and man_of(mover.near)?.out == false
 }
 
 -- Into the nearest vehicle with a seat free, or out of the one he is in.

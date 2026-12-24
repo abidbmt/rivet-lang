@@ -1,15 +1,17 @@
+use rivet.act.{RATE}
 use arena.{arena}
 use battle.{falls}
-use fighter.{Fighter, alarm, fight}
+use fighter.{Fighter, alarm, fight, order}
 use fleet.{Model}
 use ground.{ground}
 use pilot.{pilot, stuck_for}
-use seats.{numbered, sit}
+use pointing.{asked}
+use seats.{crew_of, numbered, others, sit, sits_in}
 use things.{Side}
 use umpire.{hits, station}
 
 -- The vehicles that programs crew: trucks that drive along the road and back with two men in the bed, and the armoured cars
--- of the other side.
+-- of the other side. In the players' own cars, the seats that no player has.
 
 struct Trip {
     number: int
@@ -21,6 +23,7 @@ struct Trip {
 
 let trips: [Trip] = []
 let fighters: [Fighter] = []
+let friends: [Fighter] = []
 
 fn manned_by_programs(model: Model, x: number, side: Side, places: [int]) -> int {
     let number = station(model, x, side: side)
@@ -42,12 +45,62 @@ pub fn convoy(x: number, to: number, fastest: number, side: Side = .West) -> int
 -- An armoured car that comes along the road from `x`, watches at `ahead` for a while, and drives back.
 pub fn enemy(x: number, ahead: number) -> Fighter {
     let number = manned_by_programs(.Heron, x, .East, [1, 2, 3])
-    let fighter = Fighter(number: number, home: x, ahead: ahead, to: ahead)
+    let fighter = Fighter(number: number, home: x, ahead: ahead, to: ahead, errs: 2.5)
     fighters.push(fighter)
     fighter
 }
 
+-- An armoured car for players, which programs drive to `ahead` and back as long as nobody says otherwise.
+pub fn friend(x: number, ahead: number) -> int {
+    let number = station(.Heron, x)
+    let fighter = Fighter(number: number, home: x, ahead: ahead, to: ahead, helps: true)
+    fighters.push(fighter)
+    friends.push(fighter)
+    number
+}
+
+-- Whether a player sits in it.
+fn led(number: int) -> bool {
+    for (man, _) in crew_of(number) {
+        if man.player != nil {
+            return true
+        }
+    }
+
+    false
+}
+
+fn fill_seats(number: int) {
+    let (mover, car) = numbered(number) ?? return
+
+    if car.lost or car.burning or not led(number) {
+        return
+    }
+
+    for place in 1..car.model.table().places.len() {
+        if sits_in(mover, place) == nil {
+            let man = arena.add()
+            man.kept().makes_room = true
+            sit(man, number, place)
+            return
+        }
+    }
+}
+
 pub fn run_programs(tick: int) {
+    for friend in friends {
+        friend.stays = not led(friend.number)
+
+        if let at = asked[friend.number] {
+            order(friend, at, tick)
+            asked.remove(friend.number)
+        }
+
+        if tick % RATE == 0 {
+            fill_seats(friend.number)
+        }
+    }
+
     for fighter in fighters {
         for hit in hits {
             if hit.number == fighter.number {
@@ -79,7 +132,7 @@ pub fn run_programs(tick: int) {
             trip.back = there
         }
 
-        pilot(ground, car.model.table(), car, mover.hands, trip.to, fastest: trip.fastest)
+        pilot(ground, car.model.table(), car, mover.hands, trip.to, fastest: trip.fastest, others: others(trip.number))
         trip.stuck = stuck_for(trip.stuck, car, mover.hands)
     }
 }

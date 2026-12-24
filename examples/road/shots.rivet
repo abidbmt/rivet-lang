@@ -5,10 +5,11 @@ use hit.{hit, machine}
 use numbers.{METRE}
 use rays.{meets}
 use shells.{Shell, fly}
+use sounds.{play}
 use things.{Mark, Seat, Sight, car_of}
 
--- What is seen of a shot: the flash, the shell on its way, and where it meets something. It flies here by the same rule as
--- on the server, and stops at the ground or at a vehicle that is drawn there. What it did, the server says.
+-- What is seen and heard of a shot: the flash, the shell on its way, and where it meets something. It flies here by the
+-- same rule as on the server, and stops at the ground or at a vehicle that is drawn there. What it did, the server says.
 
 let STEP = 1 / 60
 let NEAR = 6             -- metres to the middle of a vehicle that it might hit
@@ -54,15 +55,23 @@ let SPARK = Color3.fromRGB(255, 244, 214)
 
 client fn struck(at: Vector3, how: Mark) {
     match how {
-        Dust => puff(at, 1.6, 1.4, EARTH)
-        Spark => puff(at, 0.7, 0.25, SPARK, bright: true)
+        Dust => {
+            puff(at, 1.6, 1.4, EARTH)
+            play("earth", 3, at, volume: 0.6, speed: 0.6, near: 6, carries: 250)
+        }
+        Spark => {
+            puff(at, 0.7, 0.25, SPARK, bright: true)
+            play("steel", 3, at, volume: 0.9, speed: 0.8, near: 6, carries: 500)
+        }
         Hole => {
             puff(at, 1, 0.3, FIRE, bright: true)
             puff(at, 1.4, 1.6, SMOKE)
+            play("steel", 3, at, volume: 1, speed: 0.55, near: 8, carries: 600)
         }
         Blast => {
             puff(at, 1.8, 0.2, FIRE, bright: true)
             puff(at, 3, 1.8, SMOKE)
+            play("gun", 4, at, volume: 0.9, speed: 0.4, near: 10, carries: 900)
         }
     }
 }
@@ -87,6 +96,8 @@ pub client fn see(sight: Sight) {
             Tracer.add(number: number, shell: kind, at: at, velocity: way * fast, part: part)
             puff(at, 1.1, 0.08, FIRE, bright: true)
             puff(at + way, 1.5, 0.9, SMOKE)
+            play("gun", 4, at, volume: 1, speed: 0.55, near: 12, carries: 1200)
+            play("echo", 1, at, volume: 0.6, speed: 0.6, near: 40, carries: 1500)
         }
         Struck(at, how) => struck(at, how)
     }

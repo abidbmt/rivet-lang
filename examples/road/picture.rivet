@@ -1,0 +1,227 @@
+use battle.{Report}
+use crew.{turret_at}
+use fleet.{Model}
+use hit.{Machine, State}
+use numbers.{METRE}
+use shape.{pieces}
+use vehicle.{Vehicle}
+
+-- What a crew sees after a hit: the vehicle as if its armour were glass, the shell's way through it, and what it did on
+-- that way. Under it, the sentence.
+
+-- Places are metres from the point on the ground under the vehicle's middle, as in its table.
+pub struct Picture {
+    model: Model
+    turn: number
+
+    -- What this hit made of each part. What earlier ones did isn't in it.
+    states: [State]
+
+    -- The shell's way: where it comes from, and where it ended.
+    from: Vector3
+    to: Vector3
+
+    -- Where it met a plate, and where it burst. Splinters go in pairs, from a place to a place.
+    met: [Vector3]
+    bursts: [Vector3]
+    splinters: [Vector3]
+    text: string
+}
+
+pub fn picture_of(report: Report, machine: Machine, model: Model, text: string) -> Picture {
+    let first = report.stages[1].at
+
+    let made = Picture(
+        model: model,
+        turn: machine.turn,
+        states: [],
+        from: first - report.way * 4,
+        to: first,
+        met: [],
+        bursts: [],
+        splinters: [],
+        text: text,
+    )
+
+    for _ in machine.taken {
+        made.states.push(.Whole)
+    }
+
+    for stage in report.stages {
+        match stage.event {
+            Met(_, _, _, _) => {
+                made.met.push(stage.at)
+                made.to = stage.at
+            }
+            Burst => {
+                made.bursts.push(stage.at)
+                made.to = stage.at
+            }
+            Splinter(to) => {
+                made.splinters.push(stage.at)
+                made.splinters.push(to)
+            }
+            Left | Spent(_) => made.to = stage.at
+            Harmed(part, how) => made.states[part] = how
+        }
+    }
+
+    made
+}
+
+let SHOWS = 9            -- seconds
+let FLIES = 0.5          -- until the shell is drawn all the way
+let GLASS = Color3.fromRGB(190, 205, 200)
+let WHOLE = Color3.fromRGB(104, 116, 110)
+let HURT = Color3.fromRGB(240, 170, 60)
+let GONE = Color3.fromRGB(226, 62, 46)
+let SHELL = Color3.fromRGB(255, 236, 170)
+let SPLINTER = Color3.fromRGB(255, 150, 90)
+let FIRE = Color3.fromRGB(255, 190, 80)
+
+client let camera = Camera(FieldOfView: 34)
+client let window = ViewportFrame(Size: UDim2.fromScale(1, 1), BackgroundTransparency: 1, CurrentCamera: camera, Ambient: Color3.fromRGB(150, 150, 150), LightColor: Color3.fromRGB(190, 190, 190))
+client var said = ""
+client var age: number = SHOWS
+
+-- The shell's rod and where it lies, and what is only there once it has flown.
+client var rod: Part? = nil
+client var way = (Vector3.zero, Vector3.zero)
+client let after_it: [BasePart] = []
+client let colored: [(BasePart, Color3)] = []
+
+client fn add(part: BasePart, color: Color3, clear: number = 0, bright: bool = false) -> BasePart {
+    part.Color = color
+    part.Transparency = clear
+    part.Material = if bright { .Neon } else { .SmoothPlastic }
+    part.Anchored = true
+    part.Parent = window
+    part
+}
+
+-- A thin rod from a place to a place, in metres.
+client fn lay(part: BasePart, from: Vector3, to: Vector3, thick: number) {
+    let long = math.max((to - from).Magnitude, 0.01)
+    part.Size = Vector3(thick, thick, long) * METRE
+    part.CFrame = CFrame.lookAt((from + to) / 2 * METRE, (to + (to - from) + Vector3(0, 0, 0.0001)) * METRE)
+}
+
+client fn ball(at: Vector3, size: number, color: Color3, clear: number = 0) {
+    after_it.push(add(Part(Shape: .Ball, Size: Vector3.one * (size * METRE), Position: at * METRE), color, clear: clear, bright: true))
+}
+
+client fn draw_vehicle(picture: Picture, vehicle: Vehicle) {
+    let turret = CFrame(vehicle.chassis.middle) * turret_at(vehicle, picture.turn)
+
+    for piece in pieces(vehicle) {
+        let part: BasePart = if piece.wedge { WedgePart() } else { Part() }
+        part.Size = piece.size
+        part.CFrame = (if piece.moves == .Hull { CFrame() } else { turret.Rotation + turret.Position * METRE }) * piece.at
+        add(part, GLASS, clear: 0.86)
+    }
+
+    for (i, one) in vehicle.parts.enumerate() {
+        let at = (if one.turns { turret } else { CFrame() }) * CFrame(one.at)
+
+        let color = match picture.states[i] {
+            Whole => WHOLE
+            Hurt => HURT
+            Out => GONE
+        }
+
+        let part = add(Part(Size: one.size * METRE, CFrame: at.Rotation + at.Position * METRE), WHOLE)
+        colored.push((part, color))
+    }
+}
+
+pub client fn show_picture(picture: Picture) {
+    let vehicle = picture.model.table()
+    window.ClearAllChildren()
+    after_it.clear()
+    colored.clear()
+    draw_vehicle(picture, vehicle)
+    rod = Part()
+    add(rod!, SHELL, bright: true)
+    way = (picture.from, picture.to)
+
+    for at in picture.met {
+        ball(at, 0.16, SHELL)
+    }
+
+    for at in picture.bursts {
+        ball(at, 0.9, FIRE, clear: 0.4)
+    }
+
+    for i in 1..picture.splinters.len() // 2 {
+        let part = add(Part(), SPLINTER, bright: true)
+        lay(part, picture.splinters[i * 2 - 1], picture.splinters[i * 2], 0.02)
+        after_it.push(part)
+    }
+
+    for part in after_it {
+        part.Parent = nil
+    }
+
+    -- From beside the shell's way, a little behind it and above.
+    let ahead = (picture.to - picture.from).Unit
+    let level = Vector3(ahead.X, 0, ahead.Z)
+    let level = if level.Magnitude > 0.1 { level.Unit } else { Vector3(0, 0, -1) }
+    let middle = Vector3(0, 1.2, 0)
+    let eye = middle + (level.Cross(Vector3.yAxis) * 0.8 - level * 0.5 + Vector3(0, 0.55, 0)).Unit * (vehicle.hull.Z * 2.3 + 1)
+    camera.CFrame = CFrame.lookAt(eye * METRE, middle * METRE)
+    said = picture.text
+    age = 0
+}
+
+pub client fn draw_picture(dt: number) {
+    if age >= SHOWS {
+        return
+    }
+
+    let before = age
+    age += dt
+    let (from, to) = way
+    lay(rod ?? return, from, from.Lerp(to, math.min(age / FLIES, 1)), 0.06)
+
+    if before < FLIES and age >= FLIES {
+        for part in after_it {
+            part.Parent = window
+        }
+
+        for (part, color) in colored {
+            part.Color = color
+        }
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    let shown = ScreenGui(Name: "Picture", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
+        Frame(
+            Name: "Hit",
+            Visible: age < SHOWS,
+            AnchorPoint: Vector2(1, 0),
+            Position: UDim2(1, -16, 0, 60),
+            Size: UDim2.fromScale(0.34, 0.36),
+            BackgroundColor3: Color3.fromRGB(24, 28, 27),
+            BackgroundTransparency: 0.25,
+            BorderSizePixel: 0,
+        ) {
+            TextLabel(
+                Text: said,
+                Position: UDim2.fromScale(0, 1),
+                Size: UDim2(1, 0, 0, 96),
+                BackgroundColor3: Color3.fromRGB(24, 28, 27),
+                BackgroundTransparency: 0.25,
+                BorderSizePixel: 0,
+                TextColor3: Color3.fromRGB(235, 235, 230),
+                TextSize: 17,
+                TextWrapped: true,
+                Font: .BuilderSansMedium,
+            )
+        }
+    }
+
+    window.Parent = shown.FindFirstChild("Hit")
+}
