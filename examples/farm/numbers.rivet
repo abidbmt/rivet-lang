@@ -40,7 +40,7 @@ pub struct Walking {
     crouch_down: number = 0.7
 
     -- Running until spent, and standing until rested. Spent, the run is slower by this share.
-    tired_in: number = 45
+    tired_in: number = 30
     rested_in: number = 25
     tired_slow: number = 0.3
 }
@@ -55,7 +55,7 @@ pub struct Aiming {
     breath: number = 0.12
     arms: number = 0.11
     crouched: number = 0.55
-    tired: number = 2.6
+    tired: number = 5
     walking: number = 1.4
     shaken: number = 3.2
     held: number = 0.4

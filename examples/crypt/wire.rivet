@@ -1,0 +1,65 @@
+use rivet.act.{Since}
+use fighter.{Doing, Near}
+
+-- What a fighter is as the server sends it, thirty times a second for each who moves: the same as `Near`,
+-- in whole numbers as fine as an eye can tell.
+
+let PLACES = 180      -- to a stud: a millimetre and a half each
+let SPEEDS = 32
+let TURNS = 2600      -- to a radian
+
+pub struct NearSent {
+    kind: int
+    side: int
+    x: int
+    z: int
+    go_x: int
+    go_z: int
+    yaw: int
+    health: int
+    doing: Doing
+    began: int
+    froze: int
+    thaws: int
+    flinched: int
+    blows: int
+    raised: int
+}
+
+pub fn sent(near: Near) -> NearSent {
+    let since = near.since
+
+    NearSent(
+        kind: math.clamp(near.kind, 1, 255),
+        side: math.clamp(near.side, 0, 255),
+        x: math.clamp(math.round(near.at.X * PLACES), 0, 65535),
+        z: math.clamp(math.round(near.at.Z * PLACES), 0, 65535),
+        go_x: math.clamp(math.round(near.velocity.X * SPEEDS), -2000, 2000),
+        go_z: math.clamp(math.round(near.velocity.Z * SPEEDS), -2000, 2000),
+        yaw: math.clamp(math.round(near.yaw % (2 * math.pi) * TURNS), 0, 16383),
+        health: math.clamp(math.ceil(near.health * 10), 0, 65535),
+        doing: near.doing,
+        began: since.began,
+        froze: since.froze,
+        thaws: since.thaws,
+        flinched: math.clamp(near.flinched, 0, 255),
+        blows: math.clamp(near.blows, 0, 255),
+        raised: math.clamp(near.raised, 0, 100),
+    )
+}
+
+pub fn heard(sent: NearSent) -> Near {
+    Near(
+        kind: sent.kind,
+        side: sent.side,
+        at: Vector3(sent.x, 0, sent.z) / PLACES,
+        velocity: Vector3(sent.go_x, 0, sent.go_z) / SPEEDS,
+        yaw: sent.yaw / TURNS,
+        health: sent.health / 10,
+        doing: sent.doing,
+        since: Since(began: sent.began, froze: sent.froze, thaws: sent.thaws),
+        flinched: sent.flinched,
+        blows: sent.blows,
+        raised: sent.raised,
+    )
+}

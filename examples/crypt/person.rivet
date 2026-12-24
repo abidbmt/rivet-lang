@@ -1,9 +1,9 @@
 use answers.{answered}
-use arena.{heard, screen}
+use arena.{screen, shows}
 use blade.{blade, blow_of, touches, way_of}
 use fighter.{Fighter, Near, Noise, ahead_of, kind_of, turned, yaw_to}
 use kinds.{KINDS}
-use numbers.{METRE, PARRY, SIGN_NEAR}
+use numbers.{METRE, PARRY, RAISE_NEAR, SIGN_NEAR}
 use rivet.act.{RATE}
 use walk.{facing}
 
@@ -70,6 +70,9 @@ struct Person {
     heavy: bool = false
     side: number = 1
     opened: int = 0
+
+    -- Where they are headed while there is nobody to fight.
+    goal: Vector3? = nil
 }
 
 client var person: Person? = nil
@@ -209,8 +212,36 @@ client fn think(person: Person) {
 
     let target = threat ?? nearest
 
-    -- With nobody in view they look round.
-    if target == nil {
+    hands.help = false
+
+    -- A friend who has fallen comes first, when nobody is close.
+    for friend in screen.things() {
+        if friend.near.side == me.near.side and friend.near.doing == .Fallen and least > 3.5 * METRE and friend.id != me.id {
+            let way = friend.near.at - me.near.at
+
+            if way.Magnitude < 12 * METRE {
+                hands.yaw = yaw_to(way)
+                hands.ahead = if way.Magnitude > RAISE_NEAR * 0.7 { 1 } else { 0 }
+                hands.help = way.Magnitude < RAISE_NEAR
+                return
+            }
+        }
+    }
+
+    -- With nobody in view they go on, or look round.
+    if target == nil or person.goal != nil and least > 12 * METRE {
+        if let goal = person.goal {
+            let way = goal - me.near.at
+
+            if way.Magnitude > 1 * METRE {
+                hands.yaw = yaw_to(way)
+                hands.ahead = 1
+                return
+            }
+
+            hands.help = true
+        }
+
         hands.yaw += 1.5 / RATE
         return
     }
@@ -328,6 +359,14 @@ pub client fn play_as(number: int?, new: bool = false) {
         screen.hands.guard = false
         screen.hands.ahead = 0
         screen.hands.side = 0
+        screen.hands.help = false
+    }
+}
+
+-- Where to go next, while nobody is in the way.
+pub client fn head(to: Vector3) {
+    if let person = person {
+        person.goal = to
     }
 }
 
@@ -348,7 +387,7 @@ pub client fn watched(dt: number) {
 }
 
 client {
-    heard.push(|noise: Noise| {
+    shows.push(|noise: Noise| {
         let me = screen.own()?.id ?? return
 
         match noise {

@@ -33,7 +33,7 @@ pub fn way_of(near: Near) -> Way {
 
     match near.doing {
         Ready => REST
-        Cut(blow, _) => way_in(kind_of(near), kind_of(near).blows[blow], age)
+        Cut(blow) => way_in(kind_of(near), kind_of(near).blows[blow], age)
         Guard => between(REST, GUARDED, eased(age / 0.1))
         Stagger(seconds, open) => {
             let beaten = if open { DROPPED } else { BEATEN }
@@ -98,7 +98,7 @@ pub fn touches(sword: Blade, kind: Kind, at: Vector3) -> bool {
 -- The blow somebody is in, and its place among their kind's.
 pub fn blow_of(near: Near) -> (Blow, int)? {
     match near.doing {
-        Cut(blow, _) => (kind_of(near).blows[blow], blow)
+        Cut(blow) => (kind_of(near).blows[blow], blow)
         _ => nil
     }
 }

@@ -236,6 +236,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         &[
             "* is synced from the server*",
             "a synced name*",
+            "`*` holds a *, which a player may not have*",
             "every client starts with *",
             "`synced` *",
         ],
@@ -311,6 +312,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a client sends *",
             "a client remote *",
             "a remote *",
+            "this holds a *, which the player may not have yet*",
             "a server remote's first value*",
             "Roblox's `OnServerInvoke`*",
             "a client calls `*` without the player*",

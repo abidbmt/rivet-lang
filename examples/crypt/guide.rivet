@@ -1,0 +1,78 @@
+use arena.{arena, screen}
+use map.{middle, open_between}
+use numbers.{METRE}
+use person.{head, play_as, plays}
+use visit.{chest_at, visit}
+use ways.{next_on}
+
+-- Shows a script that plays the way through a whole visit, for tests and films.
+
+client remote fn play(number: int?, new: bool) {
+    play_as(number, new: new)
+}
+
+client remote fn go(to: Vector3) {
+    head(to)
+}
+
+pub fn hand_over(player: Player, number: int?, new: bool = false) {
+    play(player, number, new)
+}
+
+-- The next step of the way, a few times a second.
+pub fn lead(player: Player) {
+    let man = arena.of(player)[1]
+
+    let goal = match visit.stage {
+        Explore => chest_at()
+        Free => middle(6, 34)
+        Over(_) => middle(6, 34)
+
+        -- With the rush they stand off the two doors, in the corner between.
+        _ => middle(33, 32)
+    }
+
+    let straight = (goal - man.near.at).Magnitude < 6 * METRE and open_between(man.near.at + Vector3.yAxis, goal + Vector3.yAxis)
+    go(player, if straight { goal } else { next_on(man.near.at, goal, arena.at.tick) })
+}
+
+-- Pressing 2 in Studio lets the script play a visit, and prints how smoothly it ran.
+let filmed: [Player] = []
+
+server remote fn film(player: Player) {
+    if RunService.IsStudio() and not filmed.contains(player) {
+        filmed.push(player)
+        hand_over(player, 5, true)
+    }
+}
+
+every(0.25) {
+    for player in filmed {
+        if player.Parent != nil {
+            lead(player)
+        }
+    }
+}
+
+client {
+    var frames = 0
+    var slowest = 0.0
+
+    on RunService.RenderStepped |dt| {
+        frames += 1
+        slowest = math.max(slowest, dt)
+
+        if RunService.IsStudio() and UserInputService.IsKeyDown(.Two) and not plays() {
+            film()
+        }
+    }
+
+    every(5) {
+        if plays() {
+            print("{frames / 5} frames a second, the slowest {math.round(slowest * 1000)} ms, {screen.things().len()} fighters, put right {screen.backs} times so far")
+        }
+
+        frames = 0
+        slowest = 0
+    }
+}

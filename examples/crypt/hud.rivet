@@ -1,25 +1,70 @@
 use arena.{screen}
-use fighter.{kind_of}
+use fighter.{Fighter, Near, kind_of}
+use numbers.{OPEN_NEAR, RAISE_NEAR}
+use visit.{chest_at, visit}
 
--- Two bars: the player's health, and what the shield still takes.
+-- What the player is told: their health and what the shield still takes, the two friends' health, what to do, and
+-- what the key does here.
 
 client var health = 1.0
 client var shield = 1.0
 
-pub client fn draw_hud() {
-    let man = screen.own() ?? return
-    let kind = kind_of(man.near)
-    health = man.near.health / kind.health
-    shield = man.own().shield / kind.shield
+-- The friends' health, less than nothing where there is none.
+client var first = -1.0
+client var second = -1.0
+client var prompt = ""
+
+client fn share(near: Near) -> number {
+    math.clamp(near.health / kind_of(near).health, 0, 1)
 }
 
-client fn bar(share: number, down: number, color: Color3) -> Frame {
+client fn prompt_for(me: Fighter, friends: [Fighter]) -> string {
+    if me.near.doing == .Fallen {
+        return if me.near.raised > 0 { "Up in a moment: {me.near.raised} of 100" } else { "You are down. A friend can raise you." }
+    }
+
+    for friend in friends {
+        if friend.near.doing == .Fallen and (friend.near.at - me.near.at).Magnitude < RAISE_NEAR {
+            return "Hold E to raise them: {friend.near.raised} of 100"
+        }
+    }
+
+    if visit.stage == .Explore and (chest_at() - me.near.at).Magnitude < OPEN_NEAR {
+        return "E opens the chest"
+    }
+
+    ""
+}
+
+pub client fn draw_hud() {
+    let me = screen.own() ?? return
+    health = share(me.near)
+    shield = me.own().shield / kind_of(me.near).shield
+    let friends = screen.things().filter(|man| man.near.side == me.near.side and man.id != me.id)
+    first = if friends.len() > 0 { share(friends[1].near) } else { -1 }
+    second = if friends.len() > 1 { share(friends[2].near) } else { -1 }
+    prompt = prompt_for(me, friends)
+}
+
+client fn task() -> string {
+    match visit.stage {
+        Explore => "Find the chest at the end of the crypt"
+        Coming => "Something heard you. Stay together"
+        Wave(_) => "{visit.left} are left"
+        Lull(_) => "Quiet, for now. {visit.left} are left"
+        Free => "It is over. Go back up the steps"
+        Over(out) => if out { "You got out" } else { "The crypt keeps you" }
+    }
+}
+
+client fn bar(share: number, down: number, long: number, color: Color3) -> Frame {
     Frame(
-        Size: UDim2(0, 260, 0, 10),
+        Size: UDim2(0, long, 0, 10),
         Position: UDim2(0, 28, 1, down),
         BackgroundColor3: Color3.fromRGB(20, 20, 20),
         BackgroundTransparency: 0.4,
         BorderSizePixel: 0,
+        Visible: share >= 0,
     ) {
         Frame(
             Size: UDim2(math.clamp(share, 0, 1), 0, 1, 0),
@@ -29,11 +74,29 @@ client fn bar(share: number, down: number, color: Color3) -> Frame {
     }
 }
 
+client fn line(text: string, across: number, size: int) -> TextLabel {
+    TextLabel(
+        Text: text,
+        AnchorPoint: Vector2(0.5, 0.5),
+        Position: UDim2(0.5, 0, across, 0),
+        Size: UDim2(0, 700, 0, 40),
+        BackgroundTransparency: 1,
+        TextColor3: Color3.fromRGB(240, 240, 240),
+        TextStrokeTransparency: 0.6,
+        TextSize: size,
+        Font: .GothamMedium,
+    )
+}
+
 client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
     ScreenGui(Name: "Crypt", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
-        bar(health, -52, Color3.fromRGB(225, 225, 225))
-        bar(shield, -36, Color3.fromRGB(130, 140, 150))
+        bar(health, -52, 260, Color3.fromRGB(225, 225, 225))
+        bar(shield, -36, 260, Color3.fromRGB(130, 140, 150))
+        bar(first, -92, 130, Color3.fromRGB(120, 160, 210))
+        bar(second, -76, 130, Color3.fromRGB(120, 160, 210))
+        line(task(), 0.07, 22)
+        line(prompt, 0.72, 20)
     }
 }
