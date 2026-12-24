@@ -5,8 +5,11 @@ use keys.{Keys, reading}
 use measure.{pressed, put_right}
 use hold.{carried, eye_frame, gun_at}
 use numbers.{METRE, numbers}
-use soldier.{Near, Hands, Hold, facing, fallen}
-use death.{alive_again, dying}
+use soldier.{Near, Hands, Hold, facing, still_legs}
+use death.{low_eye}
+use others.{shoulders, shoulders_yaw, stance_of}
+use truck.{seat_at}
+use truck_seen.{truck_now}
 use walk.{stand, move, feet_of}
 
 -- What a player sees through their soldier's eyes, and what their hands ask for.
@@ -22,7 +25,6 @@ pub client var played: (fn(Hands, number))? = nil
 
 -- The soldier the view belongs to now.
 client var mine = 0
-client var down = false
 
 -- The soldier as drawn: a copy, moved on from the last step to this frame.
 pub client var shown = Near()
@@ -31,20 +33,11 @@ pub client var held = Hold()
 -- Where the gun is, against no wobble of the camera's own: the bullets leave along it.
 pub client var gun = CFrame()
 
--- The soldier before the last step, how much of a step ran early for a press, and how far a correction
--- moved the soldier, which the view takes back little by little.
+-- The soldier before the last step, and how far a correction moved them, which the view takes back little by
+-- little.
 client var before = Near()
 client var held_before = Hold()
-client var early = 0.0
 client var shift = Vector3.zero
-
--- A press is answered in the next frame drawn: the step due next runs now, and the frames after it wait.
-pub client fn at_once() {
-    if early == 0 {
-        early += 1 - screen.left
-        screen.left = 1
-    }
-}
 
 -- The mouse turns by the same share of the picture on the sight as at the hip.
 client fn turn(by: Vector2) {
@@ -86,24 +79,19 @@ client fn ask() {
 
 -- After them: the soldier as they are at this very moment, and the camera at their eye.
 pub client fn draw(dt: number) {
-    -- A step that ran early is made up for in the frames after, half a frame's time at the most in each.
-    let back = math.clamp(screen.left + dt * RATE / 2, 0, early)
-    early -= back
-    screen.left -= back
     shift *= math.exp(-12 * dt)
     let man = screen.own() ?? return
 
-    if man.id != mine or down and not fallen(man.near) {
+    if man.id != mine {
         mine = man.id
-        alive_again()
         yaw = facing(man.near.side)
         pitch = 0
         crouched = false
         shift = Vector3.zero
     }
 
-    down = fallen(man.near)
-    let since = screen.left - early
+    -- Below zero when a press ran the step early: it is still on its way there.
+    let since = screen.left
     let hands = screen.hands
     shown = if since < 0 { before.copy() } else { man.near.copy() }
     let more = (if since < 0 { 1 + since } else { since }) / RATE
@@ -124,10 +112,18 @@ pub client fn draw(dt: number) {
     camera.FieldOfView = math.lerp(numbers.looking.view, numbers.looking.sight_view, math.clamp(held.carry.at.X, 0, 1))
     camera.CFrame = eye
 
-    if down {
-        let (falls, turned) = dying(eye)
-        camera.CFrame = falls
-        camera.FieldOfView = math.lerp(numbers.looking.view, numbers.looking.death_view, turned)
+    shoulders = feet
+    shoulders_yaw = yaw
+
+    if still_legs(man.near) {
+        let at = match man.near.doing {
+            Riding(seat) => (truck_now() * seat_at(seat)).Position
+            Carried(by) => if let who = screen.at.thing(by) { stance_of(who).feet } else { feet }
+            _ => feet
+        }
+
+        camera.CFrame = low_eye(man.near, at, yaw, pitch)
+        camera.FieldOfView = numbers.looking.view
     }
 }
 
@@ -165,7 +161,6 @@ client {
 
     on Keys.climb.Pressed {
         screen.hands.climb.press()
-        at_once()
         pressed()
     }
 
@@ -177,17 +172,14 @@ client {
         -- Whoever clicks plays: a script that a stray key started stops.
         played = nil
         screen.hands.fire.press()
-        at_once()
         pressed()
     }
 
     on Keys.switch.Pressed {
         screen.hands.switch.press()
-        at_once()
     }
 
     on Keys.reload.Pressed {
         screen.hands.reload.press()
-        at_once()
     }
 }

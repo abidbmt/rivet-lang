@@ -1,11 +1,13 @@
 use body.{Part, stood}
 use bullet.{Flight}
 use valley.{field}
-use numbers.{numbers}
 use rounds.{Hit, Met, Round, flies, flies_on}
-use soldier.{Now, Soldier, fallen, go, grip}
+use soldier.{Now, Soldier, fallen}
 
 -- The bullets on the server, and what they do to who they hit or only pass. The server alone decides it.
+
+-- What a bullet that struck somebody does to their life: who, where, and from which point it came.
+pub var strikes: fn(int, Part, Vector3) = |_, _, _| {}
 
 -- A shot is judged by what the shooter's screen showed, but never by what is longer ago than this, in steps: who
 -- has reached cover is safe a fifth of a second later.
@@ -30,7 +32,7 @@ pub fn fly_on(man: Soldier, at: Now) {
             return at.thing(round.of) != nil
         }
 
-        match flies(field, round, at.all, |other| stood(other, moment), |other| shake(other, at.tick)) ?? return flies_on(round) {
+        match flies(field, round, at.all, |other| stood(other, moment), |other| shake(other, at)) ?? return flies_on(round) {
             Man(other, part, _) => hurt(other, part, round, at)
             _ => {}
         }
@@ -40,7 +42,6 @@ pub fn fly_on(man: Soldier, at: Now) {
 }
 
 fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
-    let shooting = numbers.shooting
     let kept = man.kept()
     let far = (round.came - man.near.at).Magnitude
 
@@ -50,32 +51,16 @@ fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
         return
     }
 
-    kept.health -= match part {
-        Head => shooting.head
-        Body => shooting.body
-        Leg | Gun => shooting.leg
-    }
-
-    let dead = kept.health <= 0
+    let dead = part == .Head
+    kept.way = round.flight.velocity.Unit
     hits.push(Hit(of: round.of, number: round.number, who: man.id, dead: dead, far: far))
-    at.tell(.Struck(of: man.id, by: round.of, number: round.number, from: round.came, part: part, dead: dead))
+    at.tell(.Struck(of: man.id, by: round.of, number: round.number, from: round.came, part: part))
 
-    if dead {
-        man.near.velocity = Vector3.zero
-        go(man, .Fallen(round.flight.velocity.Unit))
-        grip(man, .Raising)
-    } else {
-        shake(man, at.tick)
-    }
+    shake(man, at)
+    strikes(man.id, part, round.came)
 }
 
--- A bullet that hit or passed shakes the arms, once their player can know of it.
-fn shake(man: Soldier, tick: int) {
-    let near = man.near
-
-    if near.blows == 0 {
-        near.blow = tick + man.kept().lead
-    }
-
-    near.blows = math.min(near.blows + 1, 3)
+-- A bullet that hit or passed shakes the arms, as soon as their player can know of it.
+fn shake(man: Soldier, at: Now) {
+    man.own().blows.add(1, at.reach(man))
 }

@@ -30,12 +30,13 @@ pub fn walk(field: Field, man: Soldier) -> bool {
                 go(man, .Walking)
             }
         }
-        Fallen(_) => {
+        Carried(_) | Riding(_) => near.velocity = Vector3.zero
+        Down(_) | Fallen(_) => {
             near.velocity = Vector3.zero
             near.at -= Vector3(0, math.min(near.at.Y - field.floor(near.at, 0.1, near.at.Y + 0.1), 0.3), 0)
         }
         Walking => {
-            if hands.climb.take() {
+            if hands.climb.take() and not near.hurt and not near.burden {
                 if let climb = climb_from(field, near) {
                     let (over, to) = climb
                     near.velocity = Vector3(0, 0, 0)
@@ -56,7 +57,7 @@ pub fn walk(field: Field, man: Soldier) -> bool {
 
 -- Whether the hands ask for a run and the body can.
 pub fn runs(near: Near, hands: Hands) -> bool {
-    hands.run and hands.ahead > 0.5 and not hands.aim and not hands.crouch and near.crouch < 0.5
+    not near.hurt and not near.burden and hands.run and hands.ahead > 0.5 and not hands.aim and not hands.crouch and near.crouch < 0.5
 }
 
 fn tire(man: Soldier) {
@@ -113,7 +114,8 @@ pub fn move(field: Field, near: Near, hands: Hands, tired: number, dt: number) {
         math.lerp(if hands.aim { walking.aim_speed } else { walking.walk_speed }, walking.crouch_speed, near.crouch)
     }
 
-    wish *= speed * METRE
+    let most_speed = if near.burden { numbers.caring.carry } else if near.hurt { numbers.caring.limp } else { math.huge }
+    wish *= math.min(speed, most_speed) * METRE
 
     var velocity = Vector3(near.velocity.X, 0, near.velocity.Z)
     var fall = near.velocity.Y
@@ -221,8 +223,7 @@ pub fn climb_from(field: Field, near: Near) -> (Vector3, Vector3)? {
 -- Where the feet are: on the way over while they climb.
 pub fn feet_of(near: Near) -> Vector3 {
     match near.doing {
-        Walking => near.at
-        Fallen(_) => near.at
+        Walking | Down(_) | Fallen(_) | Carried(_) | Riding(_) => near.at
         Climbing(from, over, to) => {
             let walking = numbers.walking
             let age = near.since.age()

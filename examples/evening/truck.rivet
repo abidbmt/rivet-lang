@@ -1,0 +1,164 @@
+use numbers.{METRE, numbers}
+use valley.{Place, road}
+
+-- The truck: where it is follows from when it left, so that every screen has it in the same place and nobody has to be
+-- told where it is thirty times a second. A program drives.
+
+let LONG = 6 * METRE
+
+-- The road's points in studs, and how far along it each lies.
+pub struct Track {
+    points: [Vector3]
+    lengths: [number]
+
+    -- The point so many studs along it.
+    fn at(self, along: number) -> Vector3 {
+        for (i, point) in self.points.enumerate() {
+            if i > 1 and (along <= self.lengths[i] or i == self.points.len()) {
+                let long = self.lengths[i] - self.lengths[i - 1]
+                return self.points[i - 1].Lerp(point, math.clamp((along - self.lengths[i - 1]) / long, 0, 1))
+            }
+        }
+
+        self.points[1]
+    }
+
+    -- How far along it one is nearest to a point.
+    fn along(self, at: Vector3) -> number {
+        var best = 0.0
+        var least = math.huge
+
+        for (i, to) in self.points.enumerate() {
+            if i > 1 {
+                let from = self.points[i - 1]
+                let way = to - from
+                let t = math.clamp((at - from).Dot(way) / way.Dot(way), 0, 1)
+                let far = (from + way * t - at).Magnitude
+
+                if far < least {
+                    least = far
+                    best = self.lengths[i - 1] + way.Magnitude * t
+                }
+            }
+        }
+
+        best
+    }
+}
+
+fn track() -> Track {
+    let points = road().map(|point| point * METRE)
+    let lengths = [0.0]
+
+    for i in 2..points.len() {
+        lengths.push(lengths[i - 1] + (points[i] - points[i - 1]).Magnitude)
+    }
+
+    Track(points: points, lengths: lengths)
+}
+
+pub let the_road = track()
+pub client let my_road = track()
+
+-- One drive, from one point of the road to another, on the evening's clock.
+pub struct Run {
+    from: number
+    to: number
+    began: number
+
+    -- How long it takes: up to speed, on, and down again.
+    fn takes(self) -> number {
+        let speed = numbers.driving.speed * METRE
+        let ramp = numbers.driving.full_speed_in
+        let far = math.abs(self.to - self.from)
+
+        if far > speed * ramp { far / speed + ramp } else { 2 * math.sqrt(far * ramp / speed) }
+    }
+
+    -- How far along the road it is.
+    fn at(self, clock: number) -> number {
+        let takes = self.takes()
+        let age = math.clamp(clock - self.began, 0, takes)
+        let gain = numbers.driving.speed * METRE / numbers.driving.full_speed_in
+        let ramp = math.min(numbers.driving.full_speed_in, takes / 2)
+
+        let gone = if age < ramp {
+            gain * age * age / 2
+        } else if age > takes - ramp {
+            math.abs(self.to - self.from) - gain * (takes - age) * (takes - age) / 2
+        } else {
+            gain * ramp * (age - ramp / 2)
+        }
+
+        self.from + gone * math.sign(self.to - self.from)
+    }
+}
+
+-- Its middle on the ground, ahead along the road the way it drives.
+pub fn truck_place(road: Track, run: Run, clock: number) -> CFrame {
+    let at = run.at(clock)
+    let way = if run.to >= run.from { 1 } else { -1 }
+    let front = road.at(at + way * LONG / 2)
+    let back = road.at(at - way * LONG / 2)
+    CFrame.lookAt((front + back) / 2, front)
+}
+
+-- The feet of whoever sits there, measured from the truck: two benches, four on each.
+pub fn seat_at(seat: int) -> CFrame {
+    let left = seat % 2 == 1
+    let row = (seat - 1) // 2
+    CFrame(Vector3(if left { -0.65 } else { 0.65 }, 0.75, -0.6 + row * 0.95) * METRE) * CFrame.Angles(0, if left { -math.pi / 2 } else { math.pi / 2 }, 0)
+}
+
+pub struct Truck {
+    run: Run
+
+    -- Who sits where, by their numbers, 0 for nobody.
+    seats: [int] = [0, 0, 0, 0, 0, 0, 0, 0]
+
+    -- Where it stands, or drives to, and since when somebody waits in it.
+    stop: Place = .Camp
+    waits: number? = nil
+
+    fn stands(self, clock: number) -> bool {
+        clock >= self.run.began + self.run.takes()
+    }
+
+    fn free(self) -> int? {
+        table.find(self.seats, 0)
+    }
+
+    fn place(self, clock: number) -> CFrame {
+        truck_place(the_road, self.run, clock)
+    }
+
+    -- Where one climbs on: behind it.
+    fn tail(self, clock: number) -> Vector3 {
+        (self.place(clock) * CFrame(0, 0, 4 * METRE)).Position
+    }
+
+    fn drive(self, stop: Place, clock: number) {
+        self.run = Run(from: self.run.to, to: the_road.along(stop.at()), began: clock)
+        self.stop = stop
+        self.waits = nil
+    }
+}
+
+test("the truck gets where it goes, without a jump") {
+    let run = Run(from: the_road.along(Place.Camp.at()), to: the_road.along(Place.Depot.at()), began: 10)
+    var was = run.at(10)
+    var most = 0.0
+
+    for tick in 1..math.ceil(run.takes() * 10) {
+        let now = run.at(10 + tick / 10)
+        most = math.max(most, (now - was) * 10 / METRE)
+        expect(now >= was)
+        was = now
+    }
+
+    print("camp to depot: {math.round((run.to - run.from) / METRE)} metres in {math.round(run.takes())} seconds")
+    expect(math.abs(was - run.to) < 0.1)
+    expect(most <= numbers.driving.speed + 0.1)
+    let short = Run(from: 0, to: 20 * METRE, began: 0)
+    expect(math.abs(short.at(short.takes()) - short.to) < 0.01)
+}

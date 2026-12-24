@@ -1,0 +1,221 @@
+use arena.{arena}
+use care.{care_passes, hurt, lift, load, lower}
+use carers.{carers_think, truck_thinks}
+use evening.{Mine, choose, evening, who_is}
+use evening_clock.{HOME}
+use life.{BLEEDING, DYING}
+use numbers.{METRE, numbers}
+use people.{Evening, Mark, Role, Squad}
+use squads.{squads_think}
+use truck.{Run, Truck}
+use valley.{Place}
+use ways.{ways}
+
+-- What becomes of the wounded and the dead, played.
+
+-- An evening of the rules alone, without bodies: whoever has a task is moved straight on by it.
+fn small(men: int) -> Evening {
+    let evening = Evening(truck: Truck(run: Run(from: HOME, to: HOME, began: -1000)), luck: Random.new(7))
+    evening.arrives = |_| {}
+    evening.squads.push(Squad(number: 1))
+    let roles = [Role.Officer, .Leader, .Medic]
+
+    for i in 1..men {
+        let role = if i <= roles.len() { roles[i] } else { Role.Rifleman }
+        let _ = evening.enlist(evening.new_id(), role, if i == 1 { 0 } else { 1 }, Place.Ford.at() + Vector3(i * 3, 0, 0) * METRE)
+    }
+
+    evening
+}
+
+fn go_on(evening: Evening, seconds: number) {
+    for _ in 1..math.ceil(seconds * 2) {
+        evening.clock += 0.5
+        squads_think(evening, ways)
+        carers_think(evening)
+        truck_thinks(evening)
+        care_passes(evening, 0.5)
+
+        for man in evening.men {
+            if man.up() {
+                match man.task {
+                    Go(to, run) => {
+                        let off = to - man.at
+                        man.at += if off.Magnitude < 1 { off } else { off.Unit * math.min(off.Magnitude, if run { 2.7 } else { 1.4 } * METRE) }
+                    }
+                    _ => {}
+                }
+            }
+
+            if let other = evening.man(man.carries) {
+                other.at = man.at
+            }
+        }
+    }
+}
+
+test("the medic brings one back from death, and one nobody reaches dies for good") {
+    let evening = small(6)
+    let (medic, mate) = (evening.men[3], evening.men[5])
+    hurt(evening, mate, "a shot", false)
+    expect(mate.word == "wounded" and mate.up())
+    hurt(evening, mate, "a shot", false)
+    expect(mate.word == "dying" and not mate.up())
+    go_on(evening, 40)
+    expect(mate.word == "fit")
+
+    -- No medic, and the others can only carry.
+    evening.men.retain(|man| man.id != medic.id)
+    evening.truck.run = Run(from: 0, to: 9000, began: evening.clock)
+    let name = mate.name
+    hurt(evening, mate, "a shot in the chest", false)
+    go_on(evening, BLEEDING + 2)
+    expect(mate.word == "dying")
+    go_on(evening, DYING * 2 + 20)
+    expect(evening.men.find(|man| man.name == name) == nil)
+    expect(evening.graves.len() == 1)
+    expect(evening.graves[1].cause == "a shot in the chest")
+}
+
+test("the next in line leads at once, and knows no order until he asks") {
+    let evening = small(6)
+    let leader = evening.leader(1)!
+    leader.paper.marks = []
+    hurt(evening, leader, "a shot in the head", true)
+    let next = evening.leader(1)!
+    expect(next.id != leader.id and next.role == .Leader)
+    expect(leader.role == .Rifleman)
+    expect(next.paper.orders.len() == 0)
+    go_on(evening, 7)
+    expect(evening.officer()!.paper.reports.find(|report| report.word == .Orders) != nil)
+    expect(evening.graves.len() == 1)
+
+    -- Without an officer, a leader becomes one.
+    hurt(evening, evening.officer()!, "a shot in the head", true)
+    go_on(evening, 1)
+    expect(evening.officer()!.id == next.id)
+    expect(evening.leader(1)!.up())
+}
+
+test("somebody carried bleeds half as fast, and the truck takes them to the doctor") {
+    let evening = small(5)
+    let doctor = evening.enlist(evening.new_id(), .Doctor, 0, Place.Camp.at())
+    let (mate, by) = (evening.men[4], evening.men[5])
+    evening.men.retain(|man| man.role != .Medic)
+    evening.truck.drive(.Ford, -1000)
+    let tail = evening.truck.tail(0)
+
+    for man in evening.men {
+        if man.id != doctor.id {
+            man.at = tail + Vector3(man.id, 0, 0)
+        }
+    }
+
+    hurt(evening, mate, "a shot", false)
+    hurt(evening, mate, "a shot", false)
+    expect(not lift(evening, mate, by))
+    expect(lift(evening, by, mate))
+    care_passes(evening, 10)
+
+    match mate.life.hold {
+        Dying(left, _) => expect(left == DYING - 5)
+        _ => expect(false)
+    }
+
+    lower(evening, by)
+    expect(mate.carried_by == 0 and by.carries == 0)
+    expect(lift(evening, by, mate))
+    expect(load(evening, by))
+    expect(mate.seat != 0 and by.carries == 0)
+    go_on(evening, 130)
+    print("after 130 seconds {mate.word}, {math.round((mate.at - Place.Camp.at()).Magnitude / METRE)} metres from the camp's middle")
+    expect(mate.word == "fit")
+}
+
+client remote fn ask_body() {
+    say_body("{Mine.mine.word} {Mine.mine.paper.name} {Mine.mine.paper.marks.len()}")
+}
+
+player struct BodyHeard {
+    text: string = ""
+}
+
+server remote fn say_body(player: Player, text: string) {
+    if let heard = BodyHeard.of(player) {
+        heard.text = text
+    }
+}
+
+fn body_of(player: Player) -> string {
+    -- A body is told of twice a second.
+    await task.wait(0.8)
+    ask_body(player)
+    await task.wait(0.4)
+    BodyHeard.of(player)?.text ?? "gone"
+}
+
+test("a player who dies is somebody else minutes later, and knows nothing") {
+    numbers.evening.gathers = 60
+    numbers.caring.recruit_in = 4
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    await task.wait(2)
+    let man = who_is(ana)!
+    choose(bo, .Medic)
+    await task.wait(1.2)
+    man.paper.marks.push(Mark(at: Vector3.zero, sign: .Danger))
+    evening.wrote(man)
+    expect(await body_of(ana) == "fit {man.name} 1")
+
+    -- Down, and the camp's own people get them up again.
+    hurt(evening, man, "a shot in the chest", false)
+    hurt(evening, man, "a shot in the chest", false)
+    expect(await body_of(ana) == "dying {man.name} 1")
+    await task.wait(45)
+    expect(await body_of(ana) == "fit {man.name} 1")
+    let men = evening.men.len()
+
+    -- And once for good.
+    hurt(evening, man, "a shot in the head", true)
+    await task.wait(3)
+    expect(who_is(ana) == nil)
+    expect(evening.graves[evening.graves.len()].name == man.name)
+    await task.wait(7)
+    let again = who_is(ana)!
+    expect(again.name != man.name)
+    expect(again.word == "fit")
+    expect(evening.men.len() == men)
+    expect(await body_of(ana) == "fit {again.name} 0")
+    expect((again.at - Place.Camp.at()).Magnitude < Place.Camp.round())
+}
+
+test("a squad far from the camp gets its recruit by truck") {
+    numbers.evening.gathers = 60
+    await task.wait(1)
+    let tail = evening.truck.tail(0)
+    let squad = evening.of_squad(1)
+
+    for man in squad {
+        let body = arena.at.thing(man.id)!
+        body.near.at = Place.Ford.at() + (tail - Place.Camp.at()) * 0.2 + Vector3(man.id, 0, 0)
+    }
+
+    await task.wait(3)
+    let mate = evening.of_squad(1).find(|man| man.role == .Rifleman)!
+    hurt(evening, mate, "a shot in the head", true)
+    let began = evening.clock
+
+    while evening.clock - began < 220 {
+        await task.wait(5)
+        let new = evening.men[evening.men.len()]
+        let leader = evening.leader(1)!
+
+        if new.name != mate.name and new.seat == 0 and (new.at - leader.at).Magnitude < 60 * METRE {
+            print("with the squad after {math.round(evening.clock - began)} seconds")
+            expect(new.squad == 1)
+            return
+        }
+    }
+
+    expect(false)
+}
