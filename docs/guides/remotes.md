@@ -95,11 +95,18 @@ local build = ReplicatedStorage:WaitForChild("Build") :: RemoteEvent
 build:FireServer("Tower", Vector3.new(0, 0, 20))
 ```
 
-Before the function runs, the server checks that `kind` is one of the two cases and `at` is a `Vector3` of real numbers. A call that doesn't fit is dropped before any line runs, so the function's lines can trust their values.
+Before the function runs, the server checks that `kind` is one of the two cases and `at` is a `Vector3` of real numbers. A call that doesn't fit is dropped before any line runs, so the function's lines can trust their values. In Studio and in a test the server says so, the first time for each remote:
+
+```text
+the server dropped Ana's call of the remote "say": it holds a text of more than 200 characters
+```
+
+On a live server it says nothing, since anybody could fill the log with such calls.
 
 What the checks cover, all the way in, through each field of a struct, each item of a list or map, and each case and its values:
 
 - every value has its type, or is `nil` only where the type has `?`
+- a number is a real one, not NaN or an infinity, and so is each number of a `Vector3`, `Vector2`, `CFrame` or `Color3`
 - a string is valid UTF-8 of at most 200 characters
 - a list or map holds at most 200 items
 

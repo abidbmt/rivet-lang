@@ -32,6 +32,7 @@ local remote_show_board = Instance.new("RemoteEvent")
 remote_show_board.Name = "show_board"
 remote_show_board.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+
 local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 
@@ -357,6 +358,7 @@ remote_add.OnServerEvent:Connect(rivet_thread("remote `add`", function(player, n
 end, true, nil, 4))
 
 rivet_said[4] = {"add", false, "s"}
+rivet_watch(remote_add, "add", "a text of more than 200 characters", function(name) return (type(name) == "string" and #name <= 800 and (utf8.len(name) or 201) <= 200) end)
 
 local function close(player)
 	open = false
