@@ -8,11 +8,14 @@ let DARK = 0.55             -- how much of the ground one still sees through it
 
 client let sees_round = circle()
 client let tiles: [Part] = []
-client var lit: [bool] = []
+
+-- How dark each tile is now, 0 to 1, and how dark it should be.
+client var dark: [number] = []
+client var goal: [number] = []
 
 client fn clear_up() {
     let stood: Set[int] = Set([])
-    let sees = table.create(TILES * TILES, false)
+    let sees = table.create(TILES * TILES, 1.0)
     let now = step_now()
 
     for (_, unit) in shown {
@@ -27,15 +30,44 @@ client fn clear_up() {
             let z = tile // TILES + step.Z
 
             if x >= 0 and z >= 0 and x < TILES and z < TILES {
-                sees[math.round(z * TILES + x) + 1] = true
+                sees[math.round(z * TILES + x) + 1] = 0
             }
         }
     }
 
+    goal = softened(softened(sees))
+}
+
+-- Each tile as dark as it and its neighbours are together, so that the dark has no hard edge.
+client fn softened(tiles: [number]) -> [number] {
+    let along = table.create(tiles.len(), 1.0)
+
+    for i in 1..tiles.len() {
+        let x = (i - 1) % TILES
+        let before = if x > 0 { tiles[i - 1] } else { tiles[i] }
+        let after = if x < TILES - 1 { tiles[i + 1] } else { tiles[i] }
+        along[i] = (before + tiles[i] + after) / 3
+    }
+
+    let soft = table.create(tiles.len(), 1.0)
+
+    for i in 1..tiles.len() {
+        let above = if i > TILES { along[i - TILES] } else { along[i] }
+        let below = if i <= tiles.len() - TILES { along[i + TILES] } else { along[i] }
+        soft[i] = (above + along[i] + below) / 3
+    }
+
+    soft
+}
+
+-- Goes a part of the way to what it should be, so that the dark drifts and never jumps.
+client fn drift() {
     for (i, part) in tiles.enumerate() {
-        if sees[i] != lit[i] {
-            lit[i] = sees[i]
-            part.Transparency = if sees[i] { 1 } else { DARK }
+        let left = goal[i] - dark[i]
+
+        if left != 0 {
+            dark[i] = if math.abs(left) < 0.02 { goal[i] } else { dark[i] + left * 0.25 }
+            part.Transparency = 1 - (1 - DARK) * dark[i]
         }
     }
 }
@@ -59,10 +91,15 @@ client {
             Parent: into,
         ))
 
-        lit.push(false)
+        dark.push(1)
+        goal.push(1)
     }
 
     every(0.2) {
         clear_up()
+    }
+
+    every(0.05) {
+        drift()
     }
 }

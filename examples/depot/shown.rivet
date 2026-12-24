@@ -13,6 +13,8 @@ use map.{base_of}
 -- where it should be within a few frames.
 
 let SLIDES = 10             -- how fast it slides over: the larger the faster
+let STEADY = 4              -- how fast it takes to a new way: the smaller the calmer it turns
+let STRIDE = 0.55           -- how far through a step of the legs each stud takes it
 let LEADS = 0.35            -- seconds that a unit follows a click before the server has spoken
 
 pub struct Shown {
@@ -34,8 +36,10 @@ pub struct Shown {
 
     -- How far it is drawn from where it should be, and which way it faces.
     off: Vector3 = Vector3(0, 0, 0)
+    going: Vector3 = Vector3(0, 0, 0)
     face: number = 0
     turned: CFrame = CFrame()
+    stride: number = 0
     foe: int = 0
     still: bool = false
 
@@ -224,13 +228,13 @@ pub client fn paint(id: int, picked: bool) {
 }
 
 client fn turn(unit: Shown, dt: number) {
-    var way = unit.lead ?? unit.speed
+    -- In a crowd a man is pushed this way and that: he faces where he has been going for a while.
+    unit.going = unit.going.Lerp(unit.lead ?? unit.speed, math.min(dt * STEADY, 1))
+    var way = unit.going
 
     if let foe = shown[unit.foe] {
         way = foe.part.Position - unit.part.Position
-    }
-
-    if way.X == 0 and way.Z == 0 {
+    } else if way.Magnitude < unit.kind.pace() / 4 {
         return
     }
 
@@ -241,6 +245,17 @@ client fn turn(unit: Shown, dt: number) {
         unit.face += left * math.min(dt * 12, 1)
         unit.turned = CFrame.Angles(0, -unit.face, 0)
     }
+}
+
+-- How high the feet carry a man who walks.
+client fn bob(unit: Shown, dt: number) -> number {
+    if unit.kind == .Car {
+        return 0
+    }
+
+    let pace = (unit.lead ?? unit.speed).Magnitude
+    unit.stride += pace * dt * STRIDE
+    math.abs(math.sin(unit.stride)) * 0.5 * math.min(pace / unit.kind.pace(), 1)
 }
 
 client {
@@ -280,7 +295,7 @@ client {
             }
 
             parts.push(unit.part)
-            frames.push(CFrame(at + unit.off + Vector3(0, unit.part.Size.Y / 2, 0)) * unit.turned)
+            frames.push(CFrame(at + unit.off + Vector3(0, unit.part.Size.Y / 2 + bob(unit, dt), 0)) * unit.turned)
             unit.still = unit.speed.Magnitude == 0 and unit.lead == nil and unit.off.Magnitude < 0.01 and unit.foe == 0
         }
 
