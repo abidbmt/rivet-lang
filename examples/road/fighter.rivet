@@ -106,13 +106,13 @@ fn program(car: Mover, vehicle: Vehicle, job: Job) -> (Mover, Man)? {
 
 fn middle(car: Car) -> Vector3 {
     let vehicle = car.model.table()
-    car.at * (vehicle.hull_at - vehicle.chassis.middle)
+    car.motion.at * (vehicle.chassis.hull_at - vehicle.chassis.middle)
 }
 
 -- Whether a car's hull or its top can be seen from another.
 fn sees(from: Car, to: Car) -> bool {
     let vehicle = from.model.table()
-    let eye = from.at * ((vehicle.turret?.sight ?? Vector3(0, 2, 0)) - vehicle.chassis.middle)
+    let eye = from.motion.at * ((vehicle.turret?.sight ?? Vector3(0, 2, 0)) - vehicle.chassis.middle)
     let there = middle(to)
     meets(ground, eye, there + Vector3(0, 0.3, 0), fine: 4) == nil or meets(ground, eye, there + Vector3(0, 1, 0), fine: 4) == nil
 }
@@ -123,13 +123,13 @@ fn enemies(side: Side) -> [Car] {
 
 -- A sixth of a second of looking: at the one he fights, or else at the nearest he can see.
 fn look(fighter: Fighter, car: Car, tick: int) {
-    let me = car.at.Position
+    let me = car.motion.at.Position
     let there = enemies(car.side)
-    there.sort(|a, b| (a.at.Position - me).Magnitude < (b.at.Position - me).Magnitude)
+    there.sort(|a, b| (a.motion.at.Position - me).Magnitude < (b.motion.at.Position - me).Magnitude)
     var found = there.find(|other| other.number == fighter.target and sees(car, other))
 
     if found == nil and (fighter.sure < 1 or tick - fighter.last > 2 * RATE) {
-        found = there.find(|other| (other.at.Position - me).Magnitude < FARTHEST and sees(car, other))
+        found = there.find(|other| (other.motion.at.Position - me).Magnitude < FARTHEST and sees(car, other))
     }
 
     fighter.seen = found != nil
@@ -140,11 +140,11 @@ fn look(fighter: Fighter, car: Car, tick: int) {
         }
 
         -- Far off it takes him longer, and less for one that moves.
-        let far = (other.at.Position - me).Magnitude
-        let takes = fighter.errs * math.lerp(1, 6, math.clamp((far - 100) / 900, 0, 1)) * if other.speed.Magnitude > 1 { 0.6 } else { 1.2 }
+        let far = (other.motion.at.Position - me).Magnitude
+        let takes = fighter.errs * math.lerp(1, 6, math.clamp((far - 100) / 900, 0, 1)) * if other.motion.speed.Magnitude > 1 { 0.6 } else { 1.2 }
         fighter.sure = math.min(fighter.sure + LOOKS_EVERY / RATE / takes, 1)
         fighter.last = tick
-    } else if tick - fighter.last > FORGETS * RATE or there.find(|other| other.number == fighter.target) == nil {
+    } else if tick - fighter.last > FORGETS * RATE or not there.any(|other| other.number == fighter.target) {
         fighter.target = 0
         fighter.sure = 0
     }
@@ -175,7 +175,7 @@ pub fn alarm(fighter: Fighter, by: int, tick: int) {
 pub fn order(fighter: Fighter, at: Vector3, tick: int) {
     let (_, car) = numbered(fighter.number) ?? return
 
-    if let other = enemies(car.side).find(|other| (other.at.Position - at).Magnitude < 12) {
+    if let other = enemies(car.side).find(|other| (other.motion.at.Position - at).Magnitude < 12) {
         if other.number != fighter.target {
             meet(fighter, other.number)
         }
@@ -197,7 +197,7 @@ pub fn wants(fighter: Fighter, car: Car, other: Car, shell: Shell, from: Vector3
     let to = middle(other) + Vector3(0, if fighter.over { 0.9 } else { 0 }, 0)
     let far = (to - from).Magnitude * (1 + fighter.far_off)
     let (_, takes) = laid(shell, far)
-    let to = to + (other.speed * (1 + fighter.speed_off) - car.speed) * takes
+    let to = to + (other.motion.speed * (1 + fighter.speed_off) - car.motion.speed) * takes
     let (rise, _) = laid(shell, far)
     let way = to - from
     let flat = Vector3(way.X, 0, way.Z).Magnitude
@@ -250,9 +250,9 @@ fn lay(fighter: Fighter, car: Car, gunner: Mover, man: Man, turret: Turret, tick
         return
     }
 
-    let (_, other) = other!
+    let (_, other) = other
     let vehicle = car.model.table()
-    let (from, points) = muzzle(vehicle, car.at, man.body.yaw, man.body.pitch)
+    let (from, points) = muzzle(vehicle, car.motion.at, man.body.yaw, man.body.pitch)
     let shell = turret.shells[man.gun.shell]
 
     -- The solid shell for a car, the one that bursts for a truck.
@@ -262,10 +262,10 @@ fn lay(fighter: Fighter, car: Car, gunner: Mover, man: Man, turret: Turret, tick
     }
 
     let (way, takes) = wants(fighter, car, other, shell, from)
-    let inside: Vector3 = car.at.VectorToObjectSpace(way)
+    let inside: Vector3 = car.motion.at.VectorToObjectSpace(way)
 
     -- His hand is thrown about while the car rolls.
-    let shakes = 0.0008 + car.speed.Magnitude * 0.0012
+    let shakes = 0.0008 + car.motion.speed.Magnitude * 0.0012
     let t = tick / RATE + fighter.number * 5
     hands.turn = math.atan2(-inside.X, -inside.Z) + shakes * math.sin(t * 2.3)
     hands.lift = math.asin(math.clamp(inside.Y, -1, 1)) + shakes * math.sin(t * 3.1 + 1)
@@ -289,7 +289,7 @@ fn lay(fighter: Fighter, car: Car, gunner: Mover, man: Man, turret: Turret, tick
 
 fn steer(fighter: Fighter, car: Car, hands: Hands, tick: int) {
     let vehicle = car.model.table()
-    let x = car.at.Position.X
+    let x = car.motion.at.Position.X
 
     let fights = fighter.sure == 1 and fighter.seen
 

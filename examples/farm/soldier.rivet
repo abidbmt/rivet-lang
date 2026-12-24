@@ -16,6 +16,10 @@ pub enum Doing {
 pub enum Side {
     South
     North
+
+    fn other(self) -> Side {
+        if self == .South { .North } else { .South }
+    }
 }
 
 -- Which way a side looks from its wall: at the farm.
@@ -50,6 +54,9 @@ pub struct Kept {
 
     -- The step until which a new life waits, for a player who watches their death again.
     watches: int = 0
+
+    -- When its machine had last to know of each enemy, by their ids.
+    knew: [int: int] = [:]
 }
 
 -- What a player, or a bot, wants.
@@ -76,15 +83,12 @@ pub fn go(man: Soldier, to: Doing) {
 }
 
 pub fn fallen(near: Near) -> bool {
-    match near.doing {
-        Fallen(_) => true
-        _ => false
-    }
+    near.doing is .Fallen
 }
 
 -- Whoever has fallen neither walks nor shoots.
 pub fn limits(near: Near, tired: number) -> Limits {
-    Limits(tired: tired, may: if near.doing == .Up { .All } else { .Nothing })
+    Limits(tired: tired, may: if near.doing is .Up { .All } else { .Nothing })
 }
 
 -- A new life, at a place and looking a way.

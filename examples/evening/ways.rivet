@@ -498,8 +498,8 @@ test("every place can be walked to from the camp, and every spot in it") {
         }
     }
 
-    let covers = ways.spots.filter(|spot| spot.cover != nil).len()
-    let upstairs = ways.spots.filter(|spot| spot.at.Y > 1).len()
+    let covers = ways.spots.count(|spot| spot.cover != nil)
+    let upstairs = ways.spots.count(|spot| spot.at.Y > 1)
     print("{field.boxes.len()} boxes; {ways.spots.len()} spots, {covers} with cover, {upstairs} upstairs")
     expect(lost <= 1)
 

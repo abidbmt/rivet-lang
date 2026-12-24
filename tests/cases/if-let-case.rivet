@@ -1,0 +1,126 @@
+enum Doing {
+    Walking
+    Down(ends: number)
+    Hitting(what: Doing2, next: int)
+    Goes(at: (int, int))
+}
+
+enum Doing2 { Tree(size: int), Rock }
+
+enum Side { North, South }
+
+struct Man {
+    doing: Doing
+    side: Side
+    mate: Man? = nil
+}
+
+fn told(man: Man) -> string {
+    if let Down(ends) = man.doing {
+        return "down {ends}"
+    } else if let Hitting(what, next) = man.doing {
+        return "hits {what is .Tree} {next}"
+    }
+
+    return "else"
+}
+
+fn mate(man: Man) -> number {
+    var out = 0.0
+
+    if let Down(ends) = man.mate?.doing {
+        out += ends
+    }
+
+    if let Down(ends) = man.mate?.doing {
+        out += ends
+    } else {
+        out -= 1
+    }
+
+    return out
+}
+
+fn value(man: Man) -> number {
+    return if let Down(ends) = man.doing { ends } else { 0 }
+}
+
+fn tuple(doing: Doing?) -> int {
+    if let Goes((x, y)) = doing {
+        return x + y
+    }
+
+    if let Hitting(what: Rock) = doing {
+        return 100
+    }
+
+    if let Hitting(next: next) = doing {
+        return next
+    }
+
+    return -1
+}
+
+fn may(n: int) -> Result[int, string] {
+    if n > 3 {
+        return Err("big {n}")
+    }
+
+    return Ok(n)
+}
+
+fn sure(man: Man) -> string {
+    let mate = man.mate
+
+    if let Down(ends) = mate?.doing {
+        return "{ends}"
+    }
+
+    let doing: Doing? = man.mate?.doing
+
+    if let Down(ends) = doing {
+        return "{doing is .Walking} {ends}"
+    }
+
+    return "no"
+}
+
+let a = Man(doing: .Down(2), side: .South)
+let b = Man(doing: .Hitting(.Tree(2), 4), side: .North, mate: a)
+print(told(a))
+print(told(b))
+print(mate(a))
+print(mate(b))
+print(value(a))
+print(value(b))
+print(tuple(.Goes((1, 2))))
+print(tuple(.Hitting(.Rock, 2)))
+print(tuple(.Hitting(.Tree(1), 2)))
+print(tuple(nil))
+print(sure(a))
+print(sure(b))
+
+if let Err(why) = may(4) {
+    print(why)
+}
+
+if let Ok(n) = may(3) {
+    print(n)
+} else {
+    print("no")
+}
+
+var left = 3
+
+fn next() -> Doing {
+    left -= 1
+    return if left > 0 { .Down(left) } else { .Walking }
+}
+
+while let Down(ends) = next() {
+    if ends == 1.0 {
+        continue
+    }
+
+    print("loop {ends}")
+}

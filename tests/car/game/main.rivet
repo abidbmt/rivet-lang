@@ -44,8 +44,10 @@ client remote fn say(others: int) {
     }
 }
 
-fn among(ana: Player, others: int, seconds: number) {
+-- Gives how fast she drove, in metres a second: at the end she may well stand nose to nose with another.
+fn among(ana: Player, others: int, seconds: number) -> number {
     let added: [Car] = []
+    var way = 0.0
 
     for i in 1..others {
         let car = cars.add()
@@ -54,6 +56,8 @@ fn among(ana: Player, others: int, seconds: number) {
     }
 
     cars.before = |tick| {
+        way += (cars.of(ana)[1].near.speed / METRE).Magnitude / RATE
+
         for car in added {
             let (gas, steer) = wheel(car, tick / RATE)
             car.hands.gas = gas
@@ -63,27 +67,28 @@ fn among(ana: Player, others: int, seconds: number) {
 
     await task.wait(1.5)
     go(ana)
+    way = 0
     await task.wait(seconds)
+    let fast = way / seconds
+    print("she drove {math.round(fast * 10) / 10} m/s")
     say(ana, others)
     await task.wait(0.3)
+    fast
 }
 
 test("alone") {
     let ana = await join("Ana")
-    await among(ana, 0, 20)
-    expect(cars.of(ana)[1].near.speed.Magnitude > 10)
+    expect(await among(ana, 0, 20) > 8)
 }
 
 test("beside 9 others") {
     let ana = await join("Ana")
-    await among(ana, 9, 10)
-    expect(cars.of(ana)[1].near.speed.Magnitude > 10)
+    expect(await among(ana, 9, 10) > 4)
 }
 
 test("beside 39 others") {
     let ana = await join("Ana")
-    await among(ana, 39, 6)
-    expect(cars.of(ana)[1].near.speed.Magnitude > 10)
+    expect(await among(ana, 39, 6) > 2)
 }
 
 client {

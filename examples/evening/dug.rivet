@@ -48,7 +48,7 @@ test("a row of sandbags stops a bullet, and lies there the next evening") {
     ask_shot(ana, low + look * 10 * METRE, low)
     await task.wait(1)
     expect(hers)
-    expect(ways.spots.find(|spot| spot.cover != nil and (spot.at - row.at).Magnitude < METRE) != nil)
+    expect(ways.spots.any(|spot| spot.cover != nil and (spot.at - row.at).Magnitude < METRE))
 
     await ground.reopen()
     expect(rows.len() == 1 and (rows.all()[1].now.at - row.at).Magnitude < 0.01)

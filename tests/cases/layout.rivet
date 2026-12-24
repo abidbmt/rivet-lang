@@ -39,8 +39,8 @@ mite.goal = pick(5)
 print(describe(mite.goal))
 slug.goal = .Stunned(ends: 1)
 slug.goal = .Walking
-print(slug.goal == .Walking)
-print(slug.goal != .Waiting)
+print(slug.goal is .Walking)
+print(slug.goal is not .Waiting)
 let goals = [grub.goal, slug.goal]
 goals.push(mite.goal)
 let named: [string: Goal] = ["slug": slug.goal]
@@ -51,7 +51,7 @@ for g in goals {
 }
 
 print(describe(named["slug"] ?? .Waiting))
-print(goals[2] == .Walking)
+print(goals[2] is .Walking)
 
 -- A guard that changes the field it matches on.
 fn calm(e: Enemy) -> bool {

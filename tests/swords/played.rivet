@@ -63,7 +63,7 @@ test("a move winds up, cuts and recovers in its own time, and a press links the 
     expect(math.abs((spent["Move(place: 1)"] ?? 0) / RATE - 0.5) <= 1 / RATE)
     expect(math.abs((spent["Move(place: 2)"] ?? 0) / RATE - second.winds - second.cuts - second.recovers) <= 1 / RATE)
     expect(first.winds + first.cuts < 0.5)
-    expect(quiet.heard.filter(|one| string.sub(one, 1, 6) == "Swings").len() == 2)
+    expect(quiet.heard.count(|one| string.sub(one, 1, 6) == "Swings") == 2)
 }
 
 test("one cut meets everybody on its way once, and nobody behind, too far off or on the same side") {
@@ -183,7 +183,7 @@ test("a button of its own begins its own move, from a stand or after a cut") {
     quiet.run(0.2)
     expect(man.near.fight.moves == 3 and man.near.fight.move() == SWORD.count())
     quiet.run(2)
-    expect(raider.near.fight.health == 30 and man.near.fight.doing == .Ready)
+    expect(raider.near.fight.health == 30 and man.near.fight.doing is .Ready)
 }
 
 test("the heavy blow recovers whole, however long its button is held") {
@@ -284,7 +284,7 @@ test("whatever is pressed, nobody is stuck") {
 
         for man in men {
             expect(man.near.velocity.Magnitude == 0)
-            expect(man.near.fight.doing == .Ready or not man.near.fight.up())
+            expect(man.near.fight.doing is .Ready or not man.near.fight.up())
         }
     }
 }
@@ -523,7 +523,7 @@ test("however many there are, two strike at a time, and the one with stones keep
         nearest = math.min(nearest, (raiders.all[6].man.near.at - man.near.at).Magnitude)
     }
 
-    let struck = raiders.all.filter(|mind| mind.man.near.fight.moves > 0).len()
+    let struck = raiders.all.count(|mind| mind.man.near.fight.moves > 0)
 
     -- A player who comes to the slinger drives it away.
     let slinger = raiders.all[6].man

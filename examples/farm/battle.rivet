@@ -5,6 +5,7 @@ use field.{field}
 use ways.{ways_of}
 use bots.{bots}
 use harm.{hits}
+use known.{knows_of}
 use numbers.{METRE, numbers}
 use soldier.{fallen, start}
 
@@ -68,10 +69,10 @@ test("four fight four") {
 
     let kills = hits.filter(|hit| hit.dead)
     let far = kills.map(|hit| hit.far / METRE)
-    let mates = hits.filter(|hit| arena.at.thing(hit.of)?.near.side == arena.at.thing(hit.who)?.near.side).len()
-    let south = kills.filter(|hit| arena.at.thing(hit.of)?.near.side == .South).len()
+    let mates = hits.count(|hit| arena.at.thing(hit.of)?.near.side == arena.at.thing(hit.who)?.near.side)
+    let south = kills.count(|hit| arena.at.thing(hit.of)?.near.side == .South)
     print("{shots} shots, {hits.len()} hits ({mates} on their own side), {kills.len()} kills ({south} by the south) in {minutes} minutes")
-    print("a life lasts {middle(lives)} seconds in the middle; kills from {short(middle(far))} metres in the middle, {far.filter(|one| one > 40).len()} from past 40, {far.filter(|one| one < 12).len()} within 12")
+    print("a life lasts {middle(lives)} seconds in the middle; kills from {short(middle(far))} metres in the middle, {far.count(|one| one > 40)} from past 40, {far.count(|one| one < 12)} within 12")
     print("walked {short(walked / minutes / 60 / bots.len())} metres a second; {stuck} stuck")
 
     for (why, count) in plans {
@@ -180,6 +181,71 @@ test("one bot against somebody who strafes") {
     await hunted(true, false)
 }
 
+-- What could be seen of somebody, and from where they saw.
+struct Stood {
+    chest: Vector3
+    eye: Vector3
+}
+
+-- Whoever comes into sight has to be on that player's machine already. The bots stand in for players, who see
+-- everybody where the server had them 12 steps ago, as at 100 ms.
+test("nobody shows up whom the machine wasn't told of") {
+    numbers.fighting.a_side = 4
+    await task.wait(2)
+    let ago = 12
+    let past: [int: [int: Stood]] = [:]
+    let since: [string: int] = [:]
+    var looks = 0
+    var late = 0
+    var told = 0
+    var pairs = 0
+
+    arena.after.push(|tick| {
+        for man in arena.at.all {
+            let mine = past[man.id] ?? [:]
+            past[man.id] = mine
+            mine.remove(tick - ago - 1)
+
+            if not fallen(man.near) {
+                let body = man.near.body
+                let feet = body.feet(numbers.man.walking)
+                let eye = body.eye(feet, body.lean, numbers.man.walking)
+                mine[tick] = Stood(chest: feet.Lerp(eye, 0.74), eye: eye)
+            }
+        }
+
+        for me in arena.at.all {
+            for other in arena.at.all.filter(|other| other.near.side != me.near.side) {
+                let pair = "{me.id} {other.id}"
+
+                if (tick + me.id) % 15 == 0 {
+                    if knows_of(me, other, tick) {
+                        since[pair] = since[pair] ?? tick
+                    } else {
+                        since.remove(pair)
+                    }
+                }
+
+                if tick % 5 == 0 {
+                    let mine = past[me.id]![tick] ?? continue
+                    let theirs = past[other.id]![tick - ago] ?? continue
+                    pairs += 1
+                    told += if since[pair] == nil { 0 } else { 1 }
+
+                    if field.seen(mine.eye, theirs.chest, theirs.eye) != nil {
+                        looks += 1
+                        late += if (since[pair] ?? tick) > tick - ago { 1 } else { 0 }
+                    }
+                }
+            }
+        }
+    })
+
+    await task.wait(60)
+    print("told of {math.round(told / pairs * 100)} of 100 enemies, {math.round(looks / pairs * 100)} in sight; {late} of {looks} looks saw one who wasn't told of yet")
+    expect(looks > 1000 and late < looks / 200)
+}
+
 -- What one step of the server costs while twenty fight, in milliseconds: the bots' thoughts, the soldiers and
 -- the bullets. Only real Roblox has a clock to say it.
 test("twenty fight") {
@@ -213,5 +279,5 @@ test("twenty fight") {
     arena.before = usual
     steps.sort(|a, b| a < b)
     print("a step: {steps[steps.len() // 2]} ms in the middle, {steps[steps.len() * 99 // 100]} at most in 99 of 100, {steps[steps.len()]} at worst; the bots' thoughts {middle(thoughts)}")
-    print("{hits.len()} hits, {hits.filter(|hit| hit.dead).len()} kills")
+    print("{hits.len()} hits, {hits.count(|hit| hit.dead)} kills")
 }

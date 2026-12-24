@@ -86,35 +86,32 @@ fn name_of(man: Soldier?) -> string {
 }
 
 arena.overheard.push(|_, noise| {
-    match noise {
-        Struck(of, by, number, from, part, dead) => {
-            let man = arena.at.thing(of) ?? return
+    if let Struck(of, by, number, from, part, dead) = noise {
+        let man = arena.at.thing(of) ?? return
 
-            if not dead {
-                hurt[of] = (arena.at.tick, part.called(), by)
-            } else {
-                let (tick, where, whose) = hurt[of] ?? (0, "", 0)
-                hurt.remove(of)
+        if not dead {
+            hurt[of] = (arena.at.tick, part.called(), by)
+        } else {
+            let (tick, where, whose) = hurt[of] ?? (0, "", 0)
+            hurt.remove(of)
 
-                deaths.push(Killed(
-                    tick: arena.at.tick,
-                    victim: of,
-                    shooter: by,
-                    number: number,
-                    from: from,
-                    part: part.called(),
-                    at: man.near.body.at,
-                    hurt: tick,
-                    hurt_part: where,
-                    hurt_by: whose,
-                    who: name_of(man),
-                    by: name_of(arena.at.thing(by)),
-                ))
-            }
-
-            deaths.retain(|death| math.max(death.tick - BEFORE * RATE, 0) >= witness.first())
+            deaths.push(Killed(
+                tick: arena.at.tick,
+                victim: of,
+                shooter: by,
+                number: number,
+                from: from,
+                part: part.called(),
+                at: man.near.body.at,
+                hurt: tick,
+                hurt_part: where,
+                hurt_by: whose,
+                who: name_of(man),
+                by: name_of(arena.at.thing(by)),
+            ))
         }
-        _ => {}
+
+        deaths.retain(|death| math.max(death.tick - BEFORE * RATE, 0) >= witness.first())
     }
 })
 
@@ -136,7 +133,7 @@ fn cast(death: Killed) -> [int] {
 
 -- Whether two shot each other, within half a second.
 fn both(death: Killed) -> bool {
-    deaths.find(|other| other.victim == death.shooter and other.shooter == death.victim and math.abs(other.tick - death.tick) < RATE / 2) != nil
+    deaths.any(|other| other.victim == death.shooter and other.shooter == death.victim and math.abs(other.tick - death.tick) < RATE / 2)
 }
 
 fn send(player: Player, death: Killed, after: int, place: int, count: int) {
@@ -147,7 +144,7 @@ fn send(player: Player, death: Killed, after: int, place: int, count: int) {
 -- A player who lies there asks for their own death.
 @limit(per_second: 2)
 pub server remote fn again(player: Player) {
-    let man = arena.of(player).find(|_| true) ?? return
+    let man = arena.of(player).first() ?? return
 
     if not fallen(man.near) {
         return
@@ -299,17 +296,19 @@ client fn struck_of(body: Stance, part: string) -> Vector3 {
     limb?.at.Position ?? chest_of(body)
 }
 
--- The step in which somebody's life began that they lived in this one.
+-- The step in which somebody's life began that they lived in this one, or since which nobody put them elsewhere.
 client fn life_from(id: int, till: int) -> int {
     var from = till
+    var feet = (body_in(id, scene.had(till)) ?? return from).feet
 
     while from > scene.from {
         let body = body_in(id, scene.had(from - 1)) ?? break
 
-        if fallen(body.near) {
+        if fallen(body.near) or (body.feet - feet).Magnitude > METRE {
             break
         }
 
+        feet = body.feet
         from -= 1
     }
 
@@ -409,7 +408,7 @@ client fn side_in(id: int, tick: int) -> Side? {
 -- Whether the one who shot saw them all the time since the hit before.
 client fn stayed(now: Showing) -> bool {
     let death = now.death
-    looks(death.shooter, death.victim, math.max(death.hurt, now.theirs_from), now.fired).find(|look| not seen(look.sight)) == nil
+    not looks(death.shooter, death.victim, math.max(death.hurt, now.theirs_from), now.fired).any(|look| not seen(look.sight))
 }
 
 -- Who stood behind something, and who didn't.
@@ -502,7 +501,7 @@ client fn why_theirs(now: Showing) -> [string] {
     let lines: [string] = []
     let all = looks(death.shooter, death.victim, now.theirs_from, now.fired)
     let hid = all.find(|look| not look.inside or not seen(look.sight))
-    let first = if hid == nil { all.len() } else { (table.find(all, hid!) ?? 1) - 1 }
+    let first = if hid == nil { all.len() } else { (table.find(all, hid) ?? 1) - 1 }
 
     lines.push(if all.len() == 0 or first == 0 {
         if all.len() > 0 and all[1].sight == .Leaves { "They fired through the leaves." } else { "They fired at what little they saw of you." }
@@ -575,7 +574,7 @@ client fn way_of(now: Showing) -> [Vector3] {
 
     let view = scene.eyes(death.shooter, death.tick)
     let body = body_in(death.victim, view)
-    let there = if body == nil { death.at } else { struck_of(body!, death.part) }
+    let there = if body == nil { death.at } else { struck_of(body, death.part) }
     let far = (there - death.from).Magnitude
 
     if let round = round {
@@ -921,7 +920,9 @@ client fn draw_scene(now: Showing, dt: number) {
         }
     }
 
-    if now.time >= now.fired and now.eyes != .Above and draw_ghost(other, now.time, others) {
+    let turned = now.time >= now.fired and now.eyes != .Above
+
+    if draw_ghost(other, now.time, if turned { others } else { nil }) {
         hint = "Blue: where the server had them"
     }
 
@@ -955,7 +956,7 @@ pub struct Shows {
 pub client fn shows() -> Shows {
     let labels = Players.LocalPlayer!.FindFirstChild("PlayerGui")!.FindFirstChild("Again")!.GetChildren()
     let read = |i: int| (labels[i] as? TextLabel)!.Text
-    Shows(title: read(1), why: string.split(read(2), "\n"), hint: read(3), told: line, time: showing?.time ?? 0, line: line_made.len(), eye: workspace.CurrentCamera!.CFrame)
+    Shows(title: read(1), why: string.split(read(2), "\n"), hint: "{read(3)}{read(4)}", told: line, time: showing?.time ?? 0, line: line_made.len(), eye: workspace.CurrentCamera!.CFrame)
 }
 
 -- Seconds it stands still at the end.
@@ -1022,6 +1023,11 @@ client fn back_to_it() {
     }
 }
 
+-- The death that whoever leads the evening shows now.
+client fn led() -> Showing? {
+    if (showing?.place ?? 0) > 0 { showing } else { nil }
+}
+
 client {
     on Watch.again.Pressed {
         if showing != nil {
@@ -1040,23 +1046,21 @@ client {
     }
 
     on Lead.death.StateChanged |by| {
-        if let now = showing {
-            if now.place > 0 and by != 0 {
-                lead(now.place - math.round(by))
-            }
+        let now = led() ?? return
+
+        if by != 0 {
+            lead(now.place - math.round(by))
         }
     }
 
     on Lead.eyes.Pressed {
-        if let now = showing {
-            if now.place > 0 {
-                look_with(now, match now.eyes {
-                    Mine => .Theirs
-                    Theirs => .Above
-                    Above => .Mine
-                })
-            }
-        }
+        let now = led() ?? return
+
+        look_with(now, match now.eyes {
+            Mine => .Theirs
+            Theirs => .Above
+            Above => .Mine
+        })
     }
 
     on Lead.speed.Pressed {
@@ -1085,17 +1089,19 @@ client {
     }
 }
 
--- A line of words, hung from its top or stood on its bottom: the reason grows upward, away from the line under it.
-client fn words(text: string, at: number, size: int, up: bool) -> TextLabel {
+-- Lines of words: in the middle, or on the left where they leave the gun free. Those on the left grow upward.
+client fn words(text: string, at: number, size: int, left: bool) -> TextLabel {
     TextLabel(
         Text: text,
-        AnchorPoint: Vector2(0.5, if up { 1 } else { 0 }),
-        Position: UDim2.fromScale(0.5, at),
-        Size: UDim2(0, 900, 0, 100),
+        AnchorPoint: Vector2(if left { 0 } else { 0.5 }, if left { 1 } else { 0 }),
+        Position: UDim2.fromScale(if left { 0.03 } else { 0.5 }, at),
+        Size: UDim2.fromScale(if left { 0.45 } else { 0.9 }, 0.3),
+        TextWrapped: true,
+        TextXAlignment: if left { .Left } else { .Center },
         BackgroundTransparency: 1,
         TextColor3: Color3.fromRGB(235, 235, 230),
         TextStrokeTransparency: 0.2,
-        TextYAlignment: if up { .Bottom } else { .Top },
+        TextYAlignment: if left { .Bottom } else { .Top },
         TextSize: size,
         Font: .BuilderSansBold,
     )
@@ -1105,8 +1111,9 @@ client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
     ScreenGui(Name: "Again", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
-        words(title, 0.06, 26, up: false)
-        words(why, 0.91, 28, up: true)
-        words(hint, 0.92, 20, up: false)
+        words(title, 0.06, 26, left: false)
+        words(why, 0.91, 28, left: true)
+        words(if showing == nil { "" } else { hint }, 0.96, 20, left: true)
+        words(if showing == nil { hint } else { "" }, 0.92, 20, left: false)
     }
 }

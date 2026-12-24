@@ -24,10 +24,7 @@ client fn someone(me: Soldier) -> Soldier? {
             continue
         }
 
-        let lies = match man.near.doing {
-            Down(_) => true
-            _ => false
-        }
+        let lies = man.near.doing is .Down
 
         let far = (man.near.body.at - me.near.body.at).Magnitude + if lies { 0 } else { METRE }
 
@@ -93,10 +90,7 @@ pub client fn look_near() {
     if let man = someone(me) {
         whom = man.id
 
-        let lies = match man.near.doing {
-            Down(_) => true
-            _ => false
-        }
+        let lies = man.near.doing is .Down
 
         let treats = "{hand_key()}  treat them"
         let carries = "{shoulder_key()}  carry them"

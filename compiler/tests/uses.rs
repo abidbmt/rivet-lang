@@ -40,12 +40,17 @@ fn games() -> Vec<PathBuf> {
 }
 
 /// For one enum, by the typed program: where each `match` over it that ends
-/// in `_` is, and each comparison with one of its cases.
+/// in `_` is, and each question about one of its cases: `==`, `is` or an
+/// `if let`, which the checker makes a `match` that ends in `_`.
 fn counted(a: &Analysis, e: EnumId) -> (BTreeSet<u32>, BTreeSet<u32>) {
     let p = &a.program;
     let mine = |at: u32| {
         let part = &a.file.parts[a.part_of(at)];
         part.root.is_empty() && !part.name.starts_with("rivet/")
+    };
+    let of_mine = |ty| {
+        let own = p.types.strip_optional(ty);
+        matches!(p.types.get(own), Ty::OwnEnum(i, _) if *i == e)
     };
     let (mut matches, mut tests) = (BTreeSet::new(), BTreeSet::new());
     for x in &p.exprs {
@@ -55,11 +60,24 @@ fn counted(a: &Analysis, e: EnumId) -> (BTreeSet<u32>, BTreeSet<u32>) {
         match &x.kind {
             TExprKind::Match { scrutinee, arms } => {
                 let s = p.expr(*scrutinee);
-                let over = matches!(p.types.get(s.ty), Ty::OwnEnum(i, _) if *i == e);
+                let over = of_mine(s.ty);
                 // One the checker made for a case among a case's values
                 // stands where the pattern does.
                 if over && s.span != x.span && arms.iter().any(|a| a.pats.contains(&Pattern::Any)) {
-                    matches.insert(x.span.start);
+                    let at = x.span.start;
+                    let text = &a.file.text[at as usize..];
+                    match ["if let ", "while let "]
+                        .iter()
+                        .find(|w| text.starts_with(*w))
+                    {
+                        Some(w) => tests.insert(at + w.len() as u32 - 4),
+                        None => matches.insert(at),
+                    };
+                }
+            }
+            TExprKind::IsCase(v, ..) => {
+                if of_mine(p.expr(*v).ty) {
+                    tests.insert(x.span.start);
                 }
             }
             TExprKind::Binary(BinOp::Eq | BinOp::Ne, l, r) => {
@@ -111,6 +129,7 @@ fn compared(game: &Path) -> (usize, usize, Vec<String>) {
             let takers = a.takers(Sym::Enum(e));
             let mine: BTreeSet<u32> = takers
                 .iter()
+                .filter(|p| p.top)
                 .flat_map(|p| p.tests.iter().map(|t| t.start))
                 .collect();
             let of: BTreeSet<u32> = takers
@@ -187,7 +206,7 @@ fn quiet(wish: Wish) -> int {
 }
 
 fn color(order: Order, near: bool) -> string {
-    if order.verb == .Go {
+    if order.verb is .Go {
         "blue"
     } else if near {
         "grey"
@@ -199,19 +218,19 @@ fn color(order: Order, near: bool) -> string {
 fn stops(order: Order, near: bool) -> int {
     var n = 0
 
-    if order.verb != .Go {
+    if order.verb is not .Go {
         n += 1
     }
 
-    if order.verb == .Go and near {
+    if order.verb is .Go and near {
         n += 2
     }
 
-    if order.verb != .Go and near {
+    if order.verb is not .Go and near {
         n += 4
     }
 
-    if order.verb == .Go or order.verb == .Hold {
+    if order.verb is .Go or order.verb is .Hold {
         n += 8
     }
 
@@ -219,7 +238,7 @@ fn stops(order: Order, near: bool) -> int {
 }
 
 fn waits(order: Order) -> bool {
-    not (order.verb == .Go)
+    not (order.verb is .Go)
 }
 
 let calm = [Verb.Hold, Verb.Go]
@@ -228,6 +247,26 @@ let first = [Verb.Go]
 print("{word(.Go)} {runs(.Go, true)} {loud(.Give(.Go, true))} {quiet(.Nothing)}")
 print("{color(Order(verb: .Go), true)} {stops(Order(verb: .Hold), true)} {waits(Order(verb: .Go))}")
 print("{calm} {cost} {first} {Verb.Back(2)}")
+
+fn steps(order: Order) -> int {
+    if let Back(steps) = order.verb { steps } else { 0 }
+}
+
+fn shouts(wish: Wish) -> bool {
+    if let Give(Go, loud) = wish {
+        loud
+    } else if let Give(Hold, loud) = wish {
+        not loud
+    } else {
+        false
+    }
+}
+
+fn walk(order: Order) {
+    while let Back(steps) = order.verb {
+        order.verb = if steps > 1 { .Back(steps - 1) } else { .Hold }
+    }
+}
 "#;
 
 /// The lines after a heading of what `rivet uses` prints, without columns.
@@ -251,15 +290,18 @@ fn a_new_case_is_followed_to_each_place_that_takes_it() {
         "29 `_` of `match verb`",
         "37 `_` of `match wish`",
         "45 `_` of `match wish`",
-        "54 `else` of `if order.verb == .Go`",
-        "62 the block of `if order.verb != .Go`",
-        "66 `if order.verb == .Go and near` is false for it, with no `else`",
-        "70 `if order.verb != .Go and near`, which doesn't name it",
-        "74 `if order.verb == .Go or order.verb == .Hold` is false for it, with no `else`",
-        "82 `not (order.verb == .Go)` is true for it",
+        "54 `else` of `if order.verb is .Go`",
+        "62 the block of `if order.verb is not .Go`",
+        "66 `if order.verb is .Go and near` is false for it, with no `else`",
+        "70 `if order.verb is not .Go and near`, which doesn't name it",
+        "74 `if order.verb is .Go or order.verb is .Hold` is false for it, with no `else`",
+        "82 `not (order.verb is .Go)` is true for it",
+        "93 `else` of `if let Back(steps) = order.verb`",
+        "101 `else` of `if let Give(Hold, loud) = wish`",
+        "107 `let Back(steps) = order.verb` is false for it",
     ];
     assert_eq!(
-        under(&out, "A new case would be taken without a word at 9"),
+        under(&out, "A new case would be taken without a word at 12"),
         all,
         "{out}"
     );
@@ -269,27 +311,38 @@ fn a_new_case_is_followed_to_each_place_that_takes_it() {
     ];
     assert_eq!(under(&out, "Lists and maps of some"), lists, "{out}");
 
-    // `Back` is there: the same places, and those that name it.
+    // `Back` is there: the same places but the two that take what it holds,
+    // and those that name it.
     let out = said(GAME, "Verb.Back");
-    assert_eq!(under(&out, "Taken without its name at 9"), all, "{out}");
+    let others: Vec<&str> = (all.iter().copied())
+        .filter(|l| !l.contains("Back(steps)"))
+        .collect();
+    assert_eq!(under(&out, "Taken without its name at 10"), others, "{out}");
     assert_eq!(
-        under(&out, "Named at 2 places"),
+        under(&out, "Named at 5 places"),
         [
             "21 Back(_) => \"back\"",
             "90 print(\"{calm} {cost} {first} {Verb.Back(2)}\")",
+            "93 if let Back(steps) = order.verb { steps } else { 0 }",
+            "107 while let Back(steps) = order.verb {",
+            "108 order.verb = if steps > 1 { .Back(steps - 1) } else { .Hold }",
         ]
     );
 
-    // `Hold` is named in one more `if` and two `match`es.
-    all.retain(|l| !["29", "37", "74"].contains(&&l[..2]));
+    // `Hold` is named in one more `if`, an `else if let` and two `match`es.
+    all.retain(|l| !["29", "37", "74", "10"].contains(&&l[..2]) || l.starts_with("107"));
     let out = said(GAME, "Verb.Hold");
-    assert_eq!(under(&out, "Taken without its name at 6"), all, "{out}");
+    assert_eq!(under(&out, "Taken without its name at 8"), all, "{out}");
 
     // `Go` has an arm there, whose `if` may say no.
     let out = said(GAME, "Verb.Go");
     assert_eq!(
-        under(&out, "Taken without its name at 1 place"),
-        ["29 `_` of `match verb`, when no arm that names it does"],
+        under(&out, "Taken without its name at 3 places"),
+        [
+            "29 `_` of `match verb`, when no arm that names it does",
+            "93 `else` of `if let Back(steps) = order.verb`",
+            "107 `let Back(steps) = order.verb` is false for it",
+        ],
         "{out}"
     );
 }
@@ -316,7 +369,7 @@ fn a_new_case_is_said_once_by_the_first_match_it_breaks() {
     assert_eq!(
         helps,
         [
-            "add `Wait => ...`, or `_ => ...` for the rest. 9 places take `Wait` without naming it, and `rivet uses Verb.Wait` lists them",
+            "add `Wait => ...`, or `_ => ...` for the rest. 12 places take `Wait` without naming it, and `rivet uses Verb.Wait` lists them",
             "add `Wait => ...`, or `_ => ...` for the rest",
         ]
     );
@@ -338,7 +391,7 @@ fn a_new_case_is_said_once_by_the_first_match_it_breaks() {
 fn other_names_and_wrong_ones() {
     let out = said(GAME, "Order.verb");
     assert!(
-        out.starts_with("Order.verb: Verb, main.rivet:13:5\n\nNamed at 10 places:\n"),
+        out.starts_with("Order.verb: Verb, main.rivet:13:5\n\nNamed at 13 places:\n"),
         "{out}"
     );
     let out = said(GAME, "word");

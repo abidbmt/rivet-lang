@@ -226,7 +226,7 @@ pub fn sort_into_cells() {
     }
 
     for f in Fighter {
-        if f.stance == .Down {
+        if f.stance is .Down {
             continue
         }
 
