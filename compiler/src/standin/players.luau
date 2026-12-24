@@ -833,6 +833,16 @@ return function(S, options)
 			end,
 		},
 		StarterGui = { SetCoreGuiEnabled = nothing, SetCore = nothing },
+		-- A shape or a picture the game makes itself: `nil`, as on a device whose memory for them is used up, which every
+		-- game has to be ready for. Nothing here would draw it, and a cast can't tell where its corners are.
+		AssetService = {
+			CreateEditableMesh = function()
+				return nil
+			end,
+			CreateEditableImage = function()
+				return nil
+			end,
+		},
 		InputAction = {
 			GetState = state_of,
 			Fire = act,
@@ -1533,6 +1543,9 @@ return function(S, options)
 	function sides_api.lacks(asks: { { any } }): { number }
 		local out = {}
 		local ON_SIDES = { Ray = Ray, Font = Font }
+		local MADE = {
+			EditableMesh = true, EditableImage = true, CreateMeshPartAsync = true, CreateDataModelContentAsync = true,
+		}
 		local values = {
 			CFrame = CFrame.identity, Vector2 = Vector2.new(), Color3 = S.Color3.new(), UDim = S.UDim.new(0, 0),
 			UDim2 = S.UDim2.new(0, 0, 0, 0), Random = S.Random.new(1), DateTime = S.DateTime.now(),
@@ -1551,7 +1564,7 @@ return function(S, options)
 		local function lacking(kind: string, of: string, name: string): boolean
 			if kind == "static" then
 				local from = ON_SIDES[of] or S[of]
-				return from ~= nil and gone(from, name)
+				return from ~= nil and not (of == "Content" and name == "fromObject") and gone(from, name)
 			elseif kind == "of" then
 				local v = values[of]
 				if of == "Vector3" then
@@ -1560,7 +1573,8 @@ return function(S, options)
 				return v ~= nil and gone(v, name)
 			end
 			local c = I.class(of)
-			if c == nil then
+			-- What is done with a shape of the game's own is never reached: there is none (`AssetService`, above).
+			if c == nil or MADE[of] or of == "AssetService" and MADE[name] then
 				return false
 			end
 			for _, n in c.chain do
