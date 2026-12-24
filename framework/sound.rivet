@@ -17,6 +17,7 @@ let EDGE = 0.7              -- of how far it carries: from here on a sound fades
 let WALL_DULLS = 11         -- decibels of its high tones a wall of stone takes
 let WALL_TAKES = 3          -- and of all of it
 let MOST_WALLS = 2.0
+let TOUCHES = 0.3 * STUDS   -- so near the place a sound comes from, it is what the sound was made on
 let WALL = 1.6 * STUDS      -- as long and as high as that, or sound bends round it
 
 let CLOSE_BY = 4            -- metres: a bullet that passes so near was meant for this player
@@ -259,11 +260,18 @@ client fn head_of(listener: AudioListener) -> AudioChannelMixer {
 -- The world round the player
 ------------------------------------------------------------------------
 
--- What stands between: 1 for a wall of stone, 0.6 for one of wood. What moves, and what is smaller than a person, lets
--- sound round it.
+-- What stands between: 1 for a wall of stone, 0.6 for one of wood. What moves, what is smaller than a person and a hedge
+-- let sound through or round.
 client fn walls_between(from: Vector3, to: Vector3) -> number {
     let way = to - from
     let far = way.Magnitude
+
+    if far <= TOUCHES {
+        return 0
+    }
+
+    -- The ground a foot stands on is not between.
+    let to = to - way / far * TOUCHES
     var at = from
     var walls = 0.0
 
@@ -276,6 +284,7 @@ client fn walls_between(from: Vector3, to: Vector3) -> number {
         if part.Anchored and part.CanCollide and big {
             walls += match hit.Material {
                 Wood | WoodPlanks | Glass | Plaster | Fabric => 0.6
+                LeafyGrass => 0
                 _ => 1
             }
         }
@@ -286,7 +295,7 @@ client fn walls_between(from: Vector3, to: Vector3) -> number {
 
         at = hit.Position + way / far * 0.05
 
-        if (at - from).Magnitude >= far {
+        if (at - from).Magnitude >= far - TOUCHES {
             break
         }
     }
@@ -300,8 +309,12 @@ client fn still_part(from: Vector3, way: Vector3) -> number? {
     if hit.Instance.Anchored { hit.Distance / STUDS } else { nil }
 }
 
--- How closed the room round a point is, from 0 in a field to 1, and how many metres to its walls.
+-- How closed the room round a point is, from 0 under the sky to 1, and how many metres to its walls.
 client fn room_round(at: Vector3) -> (number, number) {
+    if still_part(at, Vector3(0, 9 * STUDS, 0)) == nil {
+        return (0, 14)
+    }
+
     var closed = 0
     var far = 0.0
 
@@ -312,8 +325,7 @@ client fn room_round(at: Vector3) -> (number, number) {
         far += wall ?? 14
     }
 
-    let under = still_part(at, Vector3(0, 9 * STUDS, 0)) != nil
-    (closed / 8 * if under { 1 } else { 0.25 }, far / 8)
+    (closed / 8, far / 8)
 }
 
 ------------------------------------------------------------------------
@@ -336,8 +348,11 @@ struct RivetWaiting {
 struct RivetSteady {
     kept: SteadySound
     voice: RivetVoice
+
+    -- How much wall is between, and how much there was when it last looked.
     walls: number = 0
-    looked: number = 0
+    seen: number? = nil
+    looks: number = 0
 }
 
 client let ear = AudioListener(AudioInteractionGroup: "Rivet")
@@ -607,6 +622,15 @@ client fn go_on(voice: RivetVoice, now: number) {
     }
 }
 
+-- It goes on, and nobody hears it.
+client fn hush(voice: RivetVoice) -> bool {
+    if voice.player.Volume > 0 {
+        voice.player.Volume = 0
+    }
+
+    true
+}
+
 client fn go_on_kept(it: RivetSteady, now: number) -> bool {
     let kept = it.kept
     let voice = it.voice
@@ -616,26 +640,33 @@ client fn go_on_kept(it: RivetSteady, now: number) -> bool {
         return false
     }
 
+    -- One that nobody hears costs next to nothing.
     let recording = kept.recording
-    let found = kept.place()
-
-    if found == nil {
-        voice.player.Volume = 0
-    }
-
-    let at = found ?? return true
-
+    let at = kept.place() ?? return hush(voice)
     let far = (at - ear_place()).Magnitude / STUDS
+    let loud = recording.loud * kept.loud * after_metres(far, recording.near, recording.carries)
 
-    if now > it.looked + 0.25 {
-        it.looked = now
-        it.walls = if far < recording.carries { walls_between(ear_place(), at) } else { 0 }
-        voice.wall!.Gain = -WALL_DULLS * it.walls
+    if loud <= 0 {
+        return hush(voice)
     }
 
+    if now > it.looks {
+        it.looks = now + luck.NextNumber(0.8, 1.2)
+        let walls = walls_between(ear_place(), at)
+
+        if it.seen == nil {
+            it.walls = walls
+        }
+
+        it.seen = walls
+    }
+
+    -- It goes behind a corner little by little.
+    it.walls += ((it.seen ?? 0) - it.walls) * 0.1
+    voice.wall!.Gain = -WALL_DULLS * it.walls
     voice.place!.WorldPosition = at
     voice.player.PlaybackSpeed = recording.speed * kept.speed
-    voice.player.Volume = recording.loud * kept.loud * after_metres(far, recording.near, recording.carries) * 10 ^ (-WALL_TAKES * it.walls / 20)
+    voice.player.Volume = loud * 10 ^ (-WALL_TAKES * it.walls / 20)
     true
 }
 
@@ -697,7 +728,7 @@ client {
 
     every(0.25) {
         let (closed, far) = room_round(ear_place())
-        ring.WetLevel = -16 + 19 * closed
+        ring.WetLevel = -16 + 16 * closed
         ring.DecayTime = if closed > 0.5 { 0.25 + 0.08 * far } else { 1.5 }
         ring.HighCutFrequency = 3000 + 4500 * closed
     }
