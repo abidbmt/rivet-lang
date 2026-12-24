@@ -58,7 +58,7 @@ pub struct Rig {
     heard: [Sound]
     fps: number
     steps: int = 0
-    frames: int = 0
+    frames: number = 0
 
     -- On to the end of the next frame. `turned` is called after each step of the server.
     fn frame(self, turned: fn(int) = |_| {}) {
@@ -76,6 +76,35 @@ pub struct Rig {
         self.screen.frame(1 / self.fps)
     }
 
+    -- Her machine stands still for so long. With `late` what came meanwhile is heard a frame after.
+    fn freeze(self, seconds: number, late: bool) {
+        self.frames += seconds * self.fps
+        let now = self.frames / self.fps
+
+        while (self.steps + 0.37) / 60 <= now {
+            self.wire.now = (self.steps + 0.37) / 60
+            self.steps += 1
+            self.server.turn()
+        }
+
+        if not late {
+            self.wire.deliver(now)
+        }
+
+        self.screen.frame(seconds)
+    }
+
+    -- The server stands still for so long, and leaves out the steps of that time.
+    fn skip(self, seconds: number) {
+        for _ in 1..math.round(seconds * self.fps) {
+            self.frames += 1
+            self.wire.deliver(self.frames / self.fps)
+            self.screen.frame(1 / self.fps)
+        }
+
+        self.steps += math.round(seconds * 60)
+    }
+
     fn run(self, seconds: number, turned: fn(int) = |_| {}) {
         for _ in 1..math.round(seconds * self.fps) {
             self.frame(turned)
@@ -84,12 +113,12 @@ pub struct Rig {
 
     -- How many of the server's steps ago the others were as they are drawn.
     fn behind(self) -> number {
-        self.frames / self.fps * 60 - 0.37 - self.screen.shown
+        self.now() - self.screen.shown
     }
 
-    -- The server's step at this very moment, with its part.
+    -- The server's step at this very moment, with its part: step 1 ran at 0.37 of a step.
     fn now(self) -> number {
-        self.frames / self.fps * 60 - 0.37
+        self.frames / self.fps * 60 + 0.63
     }
 
     fn shown(self, id: int) -> Walker? {

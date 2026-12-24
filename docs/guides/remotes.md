@@ -476,6 +476,21 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 ```
 
+A generic struct or enum goes when what it holds there does. It is packed, and checked on arrival, as if it were written out for that type:
+
+```rivet
+struct Offer[T] {
+    item: T
+    price: int
+}
+
+client remote fn show_plans(offers: [Offer[Plan]]) {
+    for offer in offers {
+        print("{offer.item.name ?? "a plan"}: {offer.price}")
+    }
+}
+```
+
 You don't pack anything by hand. Where it sends fewer bytes, Rivet packs a remote's values into one buffer: ints as varints, enum cases as a byte, vectors as three 32-bit floats, an int field whose values the program bounds in the fewest bytes that hold them, and such fields, bools and cases next to each other in a struct as one number when that takes fewer bytes, so `face` (0 to 15) and `act` (0 to 7) share a byte. The server drops a client's call whose field is out of the bounds the program gives it. The code doesn't change.
 
 A case sent without its value doesn't compile. In Luau, `{ kind = "Wall" }` goes out with no height, and the server's sums read `nil`:

@@ -1,0 +1,8 @@
+-- What starts a thread gives a `thread`, which is nothing else.
+
+let n: int = task.delay(1, || {})
+let name: string = coroutine.running()
+task.cancel(5)
+
+let timer = task.delay(1, || {})
+print(timer + 1)
