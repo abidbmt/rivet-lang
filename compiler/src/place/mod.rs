@@ -147,71 +147,6 @@ impl Value {
             Value::Stored(_) => 0x82,
         }
     }
-
-    /// What an instance gives for a property it does not set: Roblox's
-    /// default where it is not the type's plain value, as rbx-dom's
-    /// reflection database has it, otherwise the plain value.
-    pub fn plain_for(name: &str, type_id: u8) -> Value {
-        match (name, type_id) {
-            ("SourceAssetId", 0x1B) => Value::Int64(-1),
-            _ => Value::plain(type_id),
-        }
-    }
-
-    /// The plain value of a type: what an instance gives for a property it
-    /// does not set, when others of its class in the file do. Zero, empty,
-    /// false or nothing.
-    pub fn plain(type_id: u8) -> Value {
-        const IDENTITY: [f32; 9] = [1., 0., 0., 0., 1., 0., 0., 0., 1.];
-        match type_id {
-            0x01 => Value::String(Vec::new()),
-            0x02 => Value::Bool(false),
-            0x03 => Value::Int32(0),
-            0x04 => Value::Float32(0.),
-            0x05 => Value::Float64(0.),
-            0x06 => Value::UDim(0., 0),
-            0x07 => Value::UDim2([0.; 2], [0; 2]),
-            0x08 => Value::Ray([0.; 6]),
-            0x09 => Value::Faces(0),
-            0x0A => Value::Axes(0),
-            0x0B => Value::BrickColor(194),
-            0x0C => Value::Color3([0.; 3]),
-            0x0D => Value::Vector2([0.; 2]),
-            0x0E => Value::Vector3([0.; 3]),
-            0x10 => Value::CFrame {
-                rot: IDENTITY,
-                id: 2,
-                pos: [0.; 3],
-            },
-            0x12 => Value::Enum(0),
-            0x13 => Value::Ref(None),
-            0x14 => Value::Vector3int16([0; 3]),
-            0x15 => Value::NumberSequence(vec![0., 0., 0., 1., 0., 0.]),
-            0x16 => Value::ColorSequence(vec![0., 1., 1., 1., 0., 1., 1., 1., 1., 0.]),
-            0x17 => Value::NumberRange(0., 0.),
-            0x18 => Value::Rect([0.; 4]),
-            0x19 => Value::PhysicalProperties {
-                flags: 0,
-                values: Vec::new(),
-            },
-            0x1A => Value::Color3uint8([0; 3]),
-            0x1B => Value::Int64(0),
-            0x1C => Value::SharedString(usize::MAX),
-            0x1D => Value::Bytecode(Vec::new()),
-            0x1E => Value::OptionalCFrame(None),
-            0x1F => Value::UniqueId([0; 16]),
-            0x20 => Value::Font {
-                family: b"rbxasset://fonts/families/SourceSansPro.json".to_vec(),
-                weight: 400,
-                style: 0,
-                cached: Vec::new(),
-            },
-            0x21 => Value::SecurityCapabilities(0),
-            0x22 => Value::Content(Content::None),
-            0x23 => Value::AssetContentMap(vec![2, 0, 0, 0, 0, 0, 0, 0, 0]),
-            _ => Value::Stored(Vec::new()),
-        }
-    }
 }
 
 impl Instance {
@@ -244,31 +179,6 @@ impl Instance {
     }
 }
 
-/// The older names a file may hold an asset's `Content` property under, whose
-/// value is the asset's link alone: `MeshId` for `MeshContent`. Asked of Roblox
-/// 0.751.0.7511598 on 2026-12-24: setting the older sets the newer.
-fn older_names(new: &str) -> Vec<String> {
-    let odd = match new {
-        "AudioContent" => &["SoundId", "Asset"][..],
-        "HSRContent" => &["HSRAssetId"],
-        "SkyboxBackContent" => &["SkyboxBk"],
-        "SkyboxDownContent" => &["SkyboxDn"],
-        "SkyboxFrontContent" => &["SkyboxFt"],
-        "SkyboxLeftContent" => &["SkyboxLf"],
-        "SkyboxRightContent" => &["SkyboxRt"],
-        // A ShirtGraphic's.
-        "TextureContent" => &["Graphic"],
-        _ => &[],
-    };
-    let base = new.strip_suffix("Content").unwrap_or(new);
-    ["", "Id", "ID"]
-        .iter()
-        .map(|end| format!("{base}{end}"))
-        .chain(odd.iter().map(|o| o.to_string()))
-        .filter(|o| rojo::is_link(o))
-        .collect()
-}
-
 impl Dom {
     /// Reads a binary place or model file.
     pub fn read(data: &[u8]) -> Result<Dom, String> {
@@ -277,113 +187,7 @@ impl Dom {
 
     /// Writes the instances reachable from the roots as a binary file.
     pub fn write(&self) -> Result<Vec<u8>, String> {
-        let typed = self.one_string_type();
-        let dom = typed.as_ref().unwrap_or(self);
-        let named = dom.one_content_name();
-        binary::write(named.as_ref().unwrap_or(dom))
-    }
-
-    /// A copy whose instances of one class name an asset one way, when they
-    /// don't: a model saved by an older Studio holds a mesh part's mesh as
-    /// `MeshId`, a string, and one by a newer Studio as `MeshContent`. A place
-    /// file holds each property for all of a class, so each part would hold
-    /// both, the other one empty, and Studio opens no file whose two differ.
-    /// The newer name holds all the older one can.
-    fn one_content_name(&self) -> Option<Dom> {
-        type Names<'a> = std::collections::HashSet<(&'a str, &'a str)>;
-        let (mut new, mut old): (Names, Names) = Default::default();
-        for i in &self.instances {
-            for (n, v) in &i.props {
-                match v {
-                    Value::Content(_) => new.insert((&i.class, n)),
-                    Value::String(_) => old.insert((&i.class, n)),
-                    _ => continue,
-                };
-            }
-        }
-        // Each class's older name with the newer one that stands for it.
-        let both: std::collections::HashMap<(String, String), String> = new
-            .iter()
-            .flat_map(|&(class, n)| older_names(n).into_iter().map(move |o| (class, o, n)))
-            .filter(|(class, o, _)| old.contains(&(*class, o.as_str())))
-            .map(|(class, o, n)| ((class.to_string(), o), n.to_string()))
-            .collect();
-        if both.is_empty() {
-            return None;
-        }
-        let mut out = self.clone();
-        for i in &mut out.instances {
-            for k in (0..i.props.len()).rev() {
-                let Value::String(link) = &i.props[k].1 else {
-                    continue;
-                };
-                let Some(n) = both.get(&(i.class.clone(), i.props[k].0.clone())) else {
-                    continue;
-                };
-                let link = if link.is_empty() {
-                    Value::Content(Content::None)
-                } else {
-                    Value::Content(Content::Uri(link.clone()))
-                };
-                match i.get(n) {
-                    None => i.props[k] = (n.clone(), link),
-                    Some(Value::Content(Content::None)) => {
-                        i.props.remove(k);
-                        i.set(n, link);
-                    }
-                    Some(_) => {
-                        i.props.remove(k);
-                    }
-                }
-            }
-        }
-        Some(out)
-    }
-
-    /// A copy whose properties of one class hold strings of one type, when
-    /// they don't: models saved by different Studios hold `Tags` as a string
-    /// or as a shared string, and a place file holds one type a property.
-    /// Each shared string goes in as a plain string where any of the class's
-    /// is one, the older form, which Roblox still reads.
-    fn one_string_type(&self) -> Option<Dom> {
-        let mut plain: std::collections::HashSet<(&str, &str)> = Default::default();
-        for i in &self.instances {
-            for (n, v) in &i.props {
-                if matches!(v, Value::String(_)) {
-                    plain.insert((i.class.as_str(), n.as_str()));
-                }
-            }
-        }
-        let mixed = self.instances.iter().any(|i| {
-            i.props.iter().any(|(n, v)| {
-                matches!(v, Value::SharedString(_))
-                    && plain.contains(&(i.class.as_str(), n.as_str()))
-            })
-        });
-        if !mixed {
-            return None;
-        }
-        let shared: std::collections::HashSet<(String, String)> = plain
-            .into_iter()
-            .map(|(c, n)| (c.to_string(), n.to_string()))
-            .collect();
-        let mut out = self.clone();
-        for k in 0..out.instances.len() {
-            for j in 0..out.instances[k].props.len() {
-                let (n, v) = &out.instances[k].props[j];
-                if let Value::SharedString(at) = v
-                    && shared.contains(&(out.instances[k].class.clone(), n.clone()))
-                {
-                    let bytes = out
-                        .shared
-                        .get(*at)
-                        .map(|(_, b)| b.clone())
-                        .unwrap_or_default();
-                    out.instances[k].props[j].1 = Value::String(bytes);
-                }
-            }
-        }
-        Some(out)
+        binary::write(self)
     }
 
     /// Adds an instance under `parent`, or as a root, after its siblings.
