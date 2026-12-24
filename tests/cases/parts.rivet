@@ -102,3 +102,49 @@ test("a block is made again only when its answer changes") {
 fn text_of(screen: Frame, name: string) -> string {
     (screen.FindFirstChild(name) as? TextLabel)?.Text ?? "none"
 }
+
+-- A block is made again before anything in it reads what its head asked for,
+-- also where that follows something else that is told at once.
+struct Guard {
+    target: Foe? = nil
+}
+
+let guard = Guard(target: rat)
+var steps = 0
+
+on RunService.Heartbeat {
+    if steps == 5 {
+        guard.target = nil
+    }
+
+    steps += 1
+}
+
+fn line(text: string) -> TextLabel {
+    TextLabel(Name: "Given", Text: text)
+}
+
+fn target_name() -> string {
+    guard.target?.name ?? error("nobody")
+}
+
+test("what a block holds waits for the block") {
+    steps = 0
+    guard.target = rat
+
+    let screen = Frame(Parent: workspace) {
+        if guard.target != nil {
+            TextLabel(Name: "Target", Text: target_name())
+            TextLabel(Name: "Step", Text: "{steps}: {target_name()}")
+            line("{steps}: {target_name()}")
+        }
+    }
+
+    expect(shown(screen) == "Target: Rat, Step: 0: Rat, Given: 0: Rat, ")
+
+    while steps < 10 {
+        await task.wait()
+    }
+
+    expect(shown(screen) == "")
+}

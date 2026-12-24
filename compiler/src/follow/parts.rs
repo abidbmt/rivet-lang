@@ -11,7 +11,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use super::{closure_body, heard, names, remake_heads};
+use super::{Through, closure_body, heard, names, remake_heads};
 use crate::diag::Diagnostic;
 use crate::source::Span;
 use crate::typed::*;
@@ -238,6 +238,35 @@ fn split_in(p: &mut Program, e: TExprId, part: LocalId, n: &mut u32) -> TExprId 
     }
 }
 
+/// In a block that asks once a frame, what reads the same things is read once
+/// a frame too, whatever else it reads: told at once of something else, it
+/// would read them before the block did. `if foe.target != nil` is made again
+/// first, and `"{coins} {foe.target!.name}"` in it goes with it.
+pub fn wait(p: &Program, found: &mut Through) {
+    let often = |keys: &BTreeSet<ShowKey>| keys.iter().any(|k| matches!(k, ShowKey::Often(_)));
+    let asks: Vec<(TExprId, BTreeSet<ShowKey>)> = found
+        .remakes
+        .iter()
+        .filter(|(_, keys)| often(keys))
+        .cloned()
+        .collect();
+    for (e, asked) in asks {
+        let Some(b) = body(p, e) else { continue };
+        let mut inside: HashSet<TExprId> = HashSet::new();
+        p.each_expr_in_block(b, &mut |x| {
+            inside.insert(x);
+        });
+        let props = found.props.iter_mut().map(|(x, _, keys)| (x, keys));
+        let blocks = found.remakes.iter_mut().map(|(x, keys)| (x, keys));
+        let given = found.given.iter_mut().map(|(x, keys)| (x, keys));
+        for (x, keys) in props.chain(blocks).chain(given) {
+            if inside.contains(x) && often(keys) {
+                keys.retain(|k| quiet_key(k) || asked.contains(k));
+            }
+        }
+    }
+}
+
 /// The blocks worked out every frame, themselves or through a function a
 /// value is given to.
 pub struct Frames {
@@ -252,8 +281,11 @@ pub struct Frames {
 
 /// What a set of keys has that changes every frame without telling.
 fn quiet(keys: &BTreeSet<ShowKey>) -> BTreeSet<ShowKey> {
-    let quiet = |k: &&ShowKey| matches!(k, ShowKey::Clock | ShowKey::Often(_)) || heard::silent(k);
-    keys.iter().filter(quiet).cloned().collect()
+    keys.iter().filter(|k| quiet_key(k)).cloned().collect()
+}
+
+fn quiet_key(k: &ShowKey) -> bool {
+    matches!(k, ShowKey::Clock | ShowKey::Often(_)) || heard::silent(k)
 }
 
 type Given = Vec<(TExprId, BTreeSet<ShowKey>)>;

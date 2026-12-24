@@ -4832,11 +4832,10 @@ pub fn follow(hears: bool) -> String {
 /// every frame: the head gives the number of the part to make, and the
 /// children are made again only when it gives another.
 pub const PART: &str = r#"local function rivet_part(owner: Instance, head: () -> number, body: (number) -> (), ...: RivetSet)
-	local part = head()
+	local part = -1
 	local turned = rivet_set()
-	rivet_remake(owner, function()
-		body(part)
-	end, turned)
+	-- Before the block is made, so that a change makes it again before
+	-- anything in it reads what its head asked for.
 	rivet_follow(owner, function()
 		local now = head()
 		if now ~= part then
@@ -4844,6 +4843,9 @@ pub const PART: &str = r#"local function rivet_part(owner: Instance, head: () ->
 			rivet_show(turned)
 		end
 	end, ...)
+	rivet_remake(owner, function()
+		body(part)
+	end, turned)
 end"#;
 
 /// A text's lines, those after `@hear ` where a screen listens to Roblox's
@@ -4942,17 +4944,18 @@ local function rivet_tick_end()
 		end
 	end
 end
--- A frame that stopped on an error ends its rows first.
+-- A frame that stopped on an error ends its rows first. Blocks are made again
+-- before the rows, some of which may go with them.
 @native local function rivet_tick_all(set: RivetSet)
 	rivet_tick_end()
+	if #set.list > 0 then
+		rivet_show(set)
+	end
 	rivet_ticking = true
 	for i = 1, #rivet_tick_runs do
 		rivet_tick_runs[i]()
 	end
 	rivet_tick_end()
-	if #set.list > 0 then
-		rivet_show(set)
-	end
 end"##;
 
 /// Rows kept by their item: `for x in list` among an Instance's children, when

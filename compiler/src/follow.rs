@@ -226,6 +226,7 @@ fn follow_into(
         found.props.retain(|(_, _, k)| !k.is_empty());
         found.remakes.retain(|(_, k)| !k.is_empty());
         found.given.retain(|(_, k)| !k.is_empty());
+        parts::wait(p, &mut found);
         p.changing = h.fields();
     }
     let props = found.props;
