@@ -3,7 +3,7 @@
 -- How to use it: framework/act.md.
 
 use rivet.motion.{RivetEven, RivetMoment, RivetMoves, RivetPace, RivetPath, RivetShown, run_on}
-use rivet.motion.{FADE, FADE_LONG, GUESS}
+use rivet.motion.{FADE, FADE_LONG, GUESS, SLOW_TURN}
 use rivet.numbers.{numbers_at}
 
 -- Steps a second, on the server and on every client.
@@ -243,7 +243,10 @@ pub struct RivetHands {
 -- one heard.
 pub struct RivetRow {
     id: int
+
+    -- Who leads it, and since which step: told with its first row, and again when that changes.
     player: Player? = nil
+    led: int? = nil
     near: bool = false
     own: bool = false
     held: [int] = []
@@ -322,6 +325,9 @@ pub struct RivetTrack[N, O] {
     places: [int: CFrame] = [:]
     under: [int: int] = [:]
     last: Vector3? = nil
+
+    -- Somebody else leads it: the next message says so, and on a screen it eases over from where it was.
+    turned: bool = false
     memories: [int: RivetMemory[N, O]] = [:]
     streak: int = 0
     quiet: int = 0
@@ -370,6 +376,9 @@ pub struct Thing[N, O, K, H] {
     presses: [Press] = []
     gone: bool = false
     made: int = 0
+
+    -- Since which step its player leads it.
+    led: int = 0
     track: RivetTrack[N, O]
 
     -- What only its own player and the server know. Anywhere else, reading it stops.
@@ -1313,18 +1322,11 @@ pub struct Host[N, O, K, H, E] {
             hands: hands,
             presses: presses_of(hands, self.layout),
             made: tick,
+            led: tick,
             track: RivetTrack(near: copy_of(near), own: copy_of(own), tick: tick),
         )
 
-        if let viewer = self.viewer_of(player) {
-            if let sample = viewer.now {
-                for (i, press) in thing.presses.enumerate() {
-                    press.heard = sample.presses[i]
-                }
-            }
-        }
-
-        thing.track.held = held_of(thing.presses)
+        self.take_over(thing)
         remember_near(thing.track, tick, thing.track.near, false)
         self.next_id += 1
         self.at.all.push(thing)
@@ -1336,6 +1338,46 @@ pub struct Host[N, O, K, H, E] {
         }
 
         thing
+    }
+
+    -- A new player's hands on a thing: the keys they pressed before are no presses here.
+    fn take_over(self, thing: Thing[N, O, K, H]) {
+        if let viewer = self.viewer_of(thing.player) {
+            if let sample = viewer.now {
+                for (i, press) in thing.presses.enumerate() {
+                    press.heard = sample.presses[i]
+                }
+            }
+        }
+
+        thing.track.held = held_of(thing.presses)
+    }
+
+    -- From now on this player's hands lead the thing, or with none the server does, by setting its
+    -- `hands`. All else about it stays as it is.
+    fn lead(self, thing: Thing[N, O, K, H], player: Player? = nil) {
+        if thing.gone or thing.player == player {
+            return
+        }
+
+        thing.player = player
+        thing.led = self.at.tick
+        thing.hands = copy_of(self.rules.hands)
+        thing.presses = presses_of(thing.hands, self.layout)
+        self.take_over(thing)
+
+        let track = thing.track
+        track.own = copy_if(thing.own_part)
+        track.lag = 0
+        track.last_hands = nil
+        track.steady = false
+        track.streak = 0
+        track.turned = true
+
+        -- They hear of it at once, however far it is.
+        if let viewer = self.viewer_of(player) {
+            viewer.fresh = true
+        }
     }
 
     fn remove(self, thing: Thing[N, O, K, H]) {
@@ -1360,9 +1402,11 @@ pub struct Host[N, O, K, H, E] {
         self.at.now()
     }
 
-    -- A player's things, the oldest first.
+    -- A player's things, the one they have led longest first.
     fn of(self, player: Player) -> [Thing[N, O, K, H]] {
-        self.at.all.filter(|thing| thing.player == player)
+        let things = self.at.all.filter(|thing| thing.player == player)
+        things.sort(|a, b| if a.led == b.led { a.id < b.id } else { a.led < b.led })
+        things
     }
 
     -- An event from outside a step, or about another thing than the one whose step runs: everybody
@@ -1601,7 +1645,7 @@ pub struct Host[N, O, K, H, E] {
             }
 
             -- Told that it goes on, and it doesn't.
-            var settled = track.goes_on and not changed
+            var settled = track.goes_on and not changed or track.turned
             track.goes_on = false
 
             if track.steady and track.quiet >= 15 {
@@ -1627,6 +1671,11 @@ pub struct Host[N, O, K, H, E] {
             track.goes_on = not track.steady and self.newest != nil and track.streak >= 3
             let row = RivetRow(id: thing.id, near: track.steady or settled or near, goes_on: track.goes_on)
 
+            if track.turned {
+                row.player = thing.player
+                row.led = thing.led
+            }
+
             if moves and row.near and (not track.steady or tick % 2 == 0) {
                 self.say_moves(row, thing, track.steady or track.goes_on)
             }
@@ -1651,7 +1700,10 @@ pub struct Host[N, O, K, H, E] {
                 } else if settled or near or theirs and (own or hands) {
                     let with_near = settled or near
                     let with_own = theirs and (settled or own)
-                    viewer.rows.push(if theirs { row_of(thing, true, with_near, with_own) } else { row })
+                    let its = if theirs { row_of(thing, true, with_near, with_own) } else { row }
+                    its.player = row.player
+                    its.led = row.led
+                    viewer.rows.push(its)
 
                     if with_near {
                         viewer.near.push(track.near)
@@ -1662,6 +1714,8 @@ pub struct Host[N, O, K, H, E] {
                     }
                 }
             }
+
+            track.turned = false
         }
     }
 
@@ -1760,6 +1814,7 @@ pub struct Host[N, O, K, H, E] {
                 self.told[thing.id]?.push(viewer)
                 let row = row_of(thing, theirs, true, theirs)
                 row.player = thing.player
+                row.led = thing.led
 
                 if self.rules.moves_itself(thing) and not theirs {
                     self.say_moves(row, thing, thing.track.steady)
@@ -2127,9 +2182,17 @@ pub struct Screen[N, O, K, H, E] {
         self.at.all.filter(|thing| self.leads(thing))
     }
 
-    -- The player's own thing, the oldest if there are several.
+    -- The player's own thing, the one they have led longest if there are several.
     fn own(self) -> Thing[N, O, K, H]? {
-        self.at.all.find(|thing| thing.player == self.me)
+        var first: Thing[N, O, K, H]? = nil
+
+        for thing in self.at.all {
+            if thing.player == self.me and (first == nil or thing.led < first!.led) {
+                first = thing
+            }
+        }
+
+        first
     }
 
     -- Where to draw a thing in this frame.
@@ -2326,7 +2389,16 @@ pub struct Screen[N, O, K, H, E] {
             let known = thing!
             let track = known.track
 
-            if packet.tick < track.tick {
+            if let led = row.led {
+                if led != known.led {
+                    known.led = led
+                    self.turn(known, row, if row.near { packet.near[nears] } else { track.near })
+                }
+            }
+
+            -- Only who leads a thing is told its `own`. Where that doesn't fit, the word that somebody else
+            -- leads it is still on its way, and until then all stays as it is.
+            if packet.tick < track.tick or not makes and row.own != (known.player == self.me) {
                 continue
             }
 
@@ -2353,9 +2425,55 @@ pub struct Screen[N, O, K, H, E] {
                 track.own = packet.own[owns]
             }
 
-            if known.player == self.me {
+            if row.held.len() > 0 and (known.player == self.me or row.own) {
                 track.held = row.held
             }
+        }
+    }
+
+    -- Somebody else leads a thing now. It goes on from where it is drawn, and eases over.
+    fn turn(self, thing: Thing[N, O, K, H], row: RivetRow, near: N) {
+        let track = thing.track
+        let mine = thing.player == self.me
+        thing.player = row.player
+        track.hands = [:]
+        track.used = [:]
+        track.last_hands = nil
+
+        if mine or row.player == self.me {
+            track.turned = true
+            self.runs.remove(thing.id)
+        } else if let run = self.runs[thing.id] {
+            run.ghost.player = row.player
+        }
+
+        if row.player == self.me {
+            -- How fast it went on its way, for the correction to go on from.
+            if track.ways.len() > 0 {
+                track.screen.next = track.screen.here + track.ways[1].path.speed / RATE
+            }
+
+            track.runs_on = false
+            track.ways = []
+            track.places = [:]
+            track.memories = [:]
+            track.held = row.held
+            thing.own_part = nil
+            thing.presses = presses_of(thing.hands, self.layout)
+            self.meet(thing)
+            self.must = true
+
+            if not track.together {
+                thing.near = copy_of(near)
+            }
+        } else if mine {
+            track.own = nil
+            thing.own_part = nil
+            track.shows = -1
+            track.memories = [:]
+            track.showing = near
+            thing.near = copy_of(near)
+            self.must = true
         }
     }
 
@@ -2489,6 +2607,7 @@ pub struct Screen[N, O, K, H, E] {
             hands: hands,
             presses: presses_of(hands, self.layout),
             made: tick,
+            led: row.led ?? tick,
             track: track,
         )
     }
@@ -2810,7 +2929,13 @@ pub struct Screen[N, O, K, H, E] {
         }
 
         let moved = screen.at != nil and screen.space != under
-        let at = screen.go(here, next, part, pace, news and not moved, dt)
+
+        if track.turned {
+            screen.ease.slow = SLOW_TURN
+        }
+
+        let at = screen.go(here, next, part, pace, (news or track.turned) and not moved, dt)
+        track.turned = false
 
         if moved {
             let drawn = track.drawn
@@ -2834,8 +2959,11 @@ pub struct Screen[N, O, K, H, E] {
         }
 
         if ways.len() > 0 {
-            if let at = ways[1].path.draw(self.shown, self.view, dt) {
-                self.put(thing, ways[1].under, at, at, 0, 1, false, dt)
+            let path = ways[1].path
+
+            if let at = path.draw(self.shown, self.view, dt) {
+                let next = if thing.track.turned { at + path.speed / RATE } else { at }
+                self.put(thing, ways[1].under, at, next, 0, 1, false, dt)
             } else {
                 thing.track.drawn = nil
             }
