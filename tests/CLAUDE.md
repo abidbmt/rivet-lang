@@ -18,5 +18,6 @@
 | `causes/` | `rivet.causes`: `numbers/`, a hundred causes put on and taken off in any order, which end exactly at the start, and `both-sides/`, a player far from the server who has the same number as it. `cargo test --test causes`. |
 | `sky/` | `rivet.sky` and `rivet.daylight`: one sky for two players and one who joins late, the sun where Roblox's stands, ground as wet as the rain that fell, a picture that fades where the rules say, and no rain through a roof. |
 | `skyline/` | `rivet.skyline` on hills and woods made of chance: each look against one that takes no short cut, and what is remembered against a fresh look. |
+| `camera/` | `rivet.camera` past a door, a corner, a post, stairs and a wall, into a car, out of it and through a death, at 30, 60 and 240 frames a second: no frame is a cut, and none is in a wall. |
 | `moment/` | What a hit shows, and how things move: `spring/` holds `rivet.spring` against its law at 30 and 240 frames a second, and plays a door on another screen from one message; `effect/` holds that a hit is heard, lit and felt in one frame, is taken back whole, and that what matters least goes first. |
 | `ways/` | `rivet.ways` and `rivet.crowd` on grounds made of chance, with floors, stairs, ladders and walls that come and go: each answer against one worked out the slow way. |

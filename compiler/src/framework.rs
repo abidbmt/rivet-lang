@@ -91,6 +91,11 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/spring.rivet",
         include_str!("../../framework/spring.rivet"),
     ),
+    // After `spring`, which it reads.
+    (
+        "rivet/camera.rivet",
+        include_str!("../../framework/camera.rivet"),
+    ),
     (
         "rivet/text.rivet",
         include_str!("../../framework/text.rivet"),
