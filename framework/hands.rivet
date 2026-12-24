@@ -484,35 +484,50 @@ client fn blow_on(carbine: Carbine, kind: string, sound: Recording) -> Effect {
     )
 }
 
--- The flash of somebody else's gun: three puffs of fire along the barrel, for as long as one's own is lit, so two or three
--- frames. Of all that a shot shows it says where it came from, so it goes last when there is too much. From afar it is
--- still a few pixels, as the man himself is, and the haze takes both.
+-- One part of a flash, for as long as one's own is lit, so two or three frames. It hardly flies, or it would hang in the
+-- air before the gun.
+client fn flame(count: int, color: Color3, wide: number, long: number, spread: number, bright: number) -> Burst {
+    Burst(
+        count: count,
+        picture: "rbxasset://textures/particles/smoke_main.dds",
+        color: color,
+        size: (wide, wide * 0.6),
+        long: long,
+        lasts: (0.045, 0.045),
+        speed: (5, 9),
+        spread: spread,
+        bright: bright,
+    )
+}
+
+-- The flash of somebody else's gun: a tongue of flame along the barrel, short ones out of the brake to all sides, each
+-- time others, and a hot middle, which is most of it for whoever it points at. Of all that a shot shows it says where it
+-- came from, so it goes last when there is too much. From afar it is still a few pixels, as the man himself is, and the
+-- haze takes both.
 client fn flash_of(wide: number, bright: number, no_smaller: number, flare: Flare? = nil) -> Effect {
+    let fire = Color3.fromRGB(255, 196, 95)
+
     Effect(
         matters: .Much,
         bursts: [
-            Burst(
-                count: 3,
-                picture: "rbxasset://textures/particles/smoke_main.dds",
-                color: Color3.fromRGB(255, 205, 120),
-                size: (wide, wide * 0.6),
-                lasts: (0.045, 0.045),
-                speed: (0, 25),
-                spread: 10,
-                bright: bright,
-            ),
+            flame(2, fire, wide, 1, 5, bright),
+            flame(5, fire, wide * 0.7, 1, 75, bright),
+            flame(3, Color3.fromRGB(255, 240, 200), wide, 0, 0, bright),
         ],
         flare: flare,
         no_smaller: no_smaller * METRE,
     )
 }
 
-client let BY_DAY = flash_of(1.3, 0.6, 90)
-client let BY_NIGHT = flash_of(2.2, 1, 60, Flare(color: Color3.fromRGB(255, 212, 168), bright: 3, reach: 8 * METRE, lasts: 0.045))
+-- What only adds light is lost before a bright sky, so by day the flame covers what is behind it.
+client let BY_DAY = flash_of(1, 0.25, 60)
+
+-- Its light is dim and ends near the man, or nobody could say whose gun it was.
+client let BY_NIGHT = flash_of(1, 1, 35, Flare(color: Color3.fromRGB(255, 212, 168), bright: 0.4, reach: 10 * METRE, lasts: 0.045))
 
 -- Somebody else's gun fires, with its muzzle at `muzzle`. `sees` is the game's own rule, from the eye to there: nothing
 -- shows of a gun it hides, for a glow round a corner would tell where somebody is whom nobody can see.
--- By `night` it is wider, and lights what is about it.
+-- By `night` it shines, and lights what is about it.
 pub client fn flash(muzzle: CFrame, sees: fn(Vector3, Vector3) -> bool, night: bool = false) -> Happening? {
     let eye = workspace.CurrentCamera?.CFrame.Position ?? return nil
 
@@ -520,7 +535,7 @@ pub client fn flash(muzzle: CFrame, sees: fn(Vector3, Vector3) -> bool, night: b
         return nil
     }
 
-    show(if night { BY_NIGHT } else { BY_DAY }, muzzle.Position, muzzle.LookVector)
+    show(if night { BY_NIGHT } else { BY_DAY }, muzzle.Position + muzzle.LookVector * 0.25, muzzle.LookVector)
 }
 
 -- Takes the model up, with what its hands do and how it sounds.

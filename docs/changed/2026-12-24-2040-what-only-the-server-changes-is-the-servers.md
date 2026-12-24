@@ -44,4 +44,4 @@ client {
 print(field.walls.len())
 ```
 
-The other way round it is the same: one that the client's code alone changes is the client's. What both sides' code changes, each in its own copy, stays on both.
+The other way round it is the same: one that the client's code alone changes is the client's. What both sides' code changes, each in its own copy, stays on both. So does what a list or another struct holds too, `Car(shells: [SOLID])`, and what the other side never reads.
