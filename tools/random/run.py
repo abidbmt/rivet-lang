@@ -112,12 +112,15 @@ def played(source, level):
 
 def stops(out):
     """What a run said, a stop by its own line alone: which calls Luau inlines, and so the calls it names, differs."""
-    return re.sub(r"^  (at|in) .*\n", "", out, flags=re.M)
+    out = re.sub(r"^  (at|in) .*\n", "", out, flags=re.M)
+    # A function given to `task.delay` stops at a line of the Luau.
+    return re.sub(r"\bthread: 0x\w+", "thread", re.sub(r"\S*random\.luau:\d+: ", "", out))
 
 
 def told(out):
     """What a run said, without the lines a twin moves and the code it writes another way."""
     out = re.sub(r"\brandom\.rivet:\d+: ", "", stops(out))
+    out = re.sub(r"(error: ).*( can't go from )", r"\1a place\2", out)
     return re.sub(r"`[^`]*` is nil", "nil", out)
 
 

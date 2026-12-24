@@ -278,6 +278,18 @@ fn half(n: number) -> number {
 fn member(n: int) -> P {
     team[(n % team.len()) + 1]
 }
+var chief = P(a: 3, b: 4)
+fn crown(n: int) -> int {
+    chief = if n % 2 == 0 { P(a: n % 97, b: 1) } else { member(n) }
+    chief.a
+}
+fn swaps(text: string, xs: [int]) -> int {
+    let (_, n) = string.gsub(text, "%d", |digit: string| {
+        if xs.len() < 30 { xs.push(int.parse(digit) ?? 0) }
+        "x"
+    })
+    n
+}
 """
 
 # What a program that runs on the stand-in server has besides.
@@ -339,6 +351,10 @@ fn hit(p: Player) -> int {
     stats.hits += 1
     stats.runs.push(g0)
     stats.hits
+}
+server remote fn ask(player: Player, n: int, xs: [int]) {
+    total_bid += n % 50
+    hear(player, n, xs, gp.e, Foe(x: n, goal: .Rest(ends: 4)))
 }
 fn deal(a: Player, b: Player, n: int) -> bool {
     await Bank.trade(a, b, |x, y| {
@@ -415,6 +431,8 @@ ALWAYS = {"leaf", "literal"}  # what every program can fall back on
 
 
 class Maker:
+    table = "gm"  # the map there always is
+
     def __init__(self, rng, off=(), world=False):
         self.rng = rng
         self.world = world
@@ -440,7 +458,7 @@ class Maker:
         Each program has some kinds of code more than others and some not at all, so two kinds
         that rarely meet do meet somewhere.
         """
-        left = [o for o in options if o[0] not in self.off]
+        left = [o for o in options if self.takes(o[0])]
         for name, _, _ in left:
             if name not in self.weights:
                 self.weights[name] = 1 if name in ALWAYS else self.rng.choice([0, 0, 0.5, 1, 1, 2, 6, 20])
@@ -448,6 +466,9 @@ class Maker:
         if not any(weights):
             weights = [o[1] for o in left]
         return self.rng.choices(left, weights)[0][2]()
+
+    def takes(self, kind):
+        return kind not in self.off
 
     # Expressions
 
@@ -486,7 +507,7 @@ class Maker:
         for n in node.walk():
             if n.kind == "var" and n.parts[0] not in s.names or n.info.get("waits") and not s.waits:
                 return False
-            if n.info.get("closure", "g0") not in s.names:
+            if n.info.get("closure") and n.info["closure"] not in s.names:
                 return False
         return True
 
@@ -601,6 +622,9 @@ class Maker:
             ("tile", 2, lambda: self.lazy("int", "(tiles[", v("V"), "] ?? ", v("int"), ")")),
             ("mate", 2, lambda: self.lazy("int", "(", self.base(s, d - 1), self.rng.choice([".mate?.item", ".mate?.count", ".mate?.swap(5)"]), " ?? ", v("int"), ")")),
             ("rooms", 1, lambda: c("hall.rooms")),
+            ("chief", 2, lambda: c("chief", self.rng.choice([".a", ".b", ".xs.len()", ".poke(2)", ".v.x"]))),
+            ("crown", 2, lambda: c("crown(", v("int"), ")")),
+            ("swaps", 1, lambda: c("swaps(", v("string"), ", ", v("[int]"), ")")),
             ("many", 2, lambda: c("sum_all(", v("int"), ", ", v("int"), ", ", v("int"), ")")),
             ("many-list", 2, lambda: c("sum_all(", v("int"), ", ", v("[int]"), "...)")),
             ("defaults", 2, lambda: c("spread(", v("int"), ")")),
@@ -778,9 +802,9 @@ class Maker:
         v = lambda t: self.value(t, s, d - 1)
         c = lambda *parts: self.call("int?", *parts)
         if d <= 0:
-            return self.leaf("int?", s, lambda: c("gm[", self.number(), "]"))
+            return self.leaf("int?", s, lambda: c(self.table, "[", self.number(), "]"))
         return self.pick([
-            ("leaf", 3, lambda: self.leaf("int?", s, lambda: c("gm[", self.number(), "]"))),
+            ("leaf", 3, lambda: self.leaf("int?", s, lambda: c(self.table, "[", self.number(), "]"))),
             ("maybe", 3, lambda: c("maybe(", v("int"), ")")),
             ("map-get", 3, lambda: c(self.map(s), "[", v("int"), "]")),
             ("find", 2, lambda: c(v("[int]"), ".find(", self.lamb(s, ["int"], "bool", d - 1), ")")),
@@ -980,6 +1004,8 @@ class Maker:
             ("open", 2, lambda: n("raw", "if hall.door == .Shut ", block(n("raw", "hall.door = .Open(", v("int"), ")")))),
             ("shut", 3, lambda: n("raw", "if hall.door != .Shut ", block(n("raw", "hall.door = .Shut")))),
             ("lock", 1, lambda: n("raw", "if hall.door == .Shut ", block(n("raw", "hall.door = .Locked(key: ", v("int"), ")")))),
+            ("set-chief", 2, lambda: n("set", "chief", r.choice([".a = ", ".b += ", ".a -= "]), self.small(s))),
+            ("new-chief", 1, lambda: n("raw", "chief = ", v("P"))),
             ("set-rooms", 1, lambda: n("set", "hall.rooms += ", self.small(s))),
             ("set-grown", 2, lambda: n("set", r.choice(["ups[", "downs["]), v("int", 1), r.choice(["] = ", "] += "]), self.small(s))),
             ("add-value", 1, lambda: n("set", self.base(s, 1), ".v += ", v("V"))),
@@ -1019,6 +1045,7 @@ class Maker:
                 ("new-lot", 1, lambda: n("raw", "lot = Lot(bid: ", v("int"), ", goal: .Rest(", v("int"), "))")),
                 ("push-lot", 1, lambda: n("raw", "if lot.by.len() < 30 ", block(n("do", "lot.by.push(", v("int"), ")")))),
                 ("ring", 3, lambda: n("do", "rang(", v("int"), ")")),
+                ("hear", 3, lambda: n("do", "hear(", v("Player", 1), ", ", self.small(s), ", ", v("[int]"), ", ", v("E"), ", Foe(x: ", v("int"), "))")),
                 ("say", 1, lambda: n("do", "say(", v("Player", 1), ", ", v("string"), ")")),
             ]
             if s.waits and not (s.ends and "trade-cut-short" in self.off):
@@ -1043,20 +1070,24 @@ class Maker:
                 ("while-let", 1, lambda: self.drain(s)),
                 ("labelled", 2, lambda: self.rows(s)),
                 ("for-spark", 3, lambda: self.sparks(s)),
+                ("spark-in-step", 2, lambda: self.newborns(s)),
                 ("closure", 4, lambda: self.closure(s)),
                 ("local-fn", 2, lambda: self.closure(s, named=True)),
                 ("spawn", 1, lambda: n("raw", "spawn ", self.body(s.inner(result=None, loop=False, waits=True), 1, 4))),
+                ("ticks", 2, lambda: self.ticks(s)),
+                ("later", 1, lambda: n("raw", f"task.delay({r.randint(1, 3)}, || ", block(self.lines(s.value(), r.randint(1, 2)) + n("raw", 'print("later {g0}")')), ")")),
                 ("life", 1, lambda: self.life(s)),
                 ("defer", 1, lambda: n("raw", "defer ", self.body(s.inner(result=None, loop=False, waits=False, defer=True), 1, 2))),
             ]
-        if s.loop and not s.defer:  # Rivet refuses even a `break` of a loop inside the `defer`
+        if s.loop:
             out.append(("leave", 3, lambda: n("raw", "if ", self.bool(s, 1), " ", block([Node("leave", [r.choice(["continue", "break"])])]))))
             out.append(("else-leave", 2, lambda: self.let(s, "u", "int", value=self.lazy("int", v("int?"), r.choice([" ?? continue", " ?? break"])))))
         if s.result:
             out.append(("return", 1, lambda: n("raw", "if ", self.bool(s, 1), " ", block([Node("return", ["return ", self.value(s.result, s, 2)])]))))
             out.append(("else-return", 3, lambda: self.let(s, "u", "int", value=self.lazy("int", v("int?"), " ?? return ", self.value(s.result, s, 1)))))
         if s.waits:
-            out.append(("twice", 3, lambda: self.twice(s)))
+            if s.depth < 4:
+                out += [("twice", 3, lambda: self.twice(s)), ("paced", 4, lambda: self.paced(s))]
             out.append(("wait", 2, lambda: n("raw", f"await task.wait({r.randint(1, 4)})")))
         return self.pick(out)
 
@@ -1195,12 +1226,52 @@ class Maker:
             lambda: ["if ", less.bool(own, 2), " ", block([Node("raw", [f"Spark.remove({n})"]), Node("leave", ["continue"])])],
             lambda: [f"{total} += (", less.int(own, 1), " % 97)"],
         ]
-        if s.defer:
-            del tries[4]
         body = [Node("raw", r.choice(tries)()) for _ in range(r.randint(1, 4))]
         self.count = max(self.count, less.count)
         out = [Node("let", [f"var {total}: int = ", lit("int")], name=total, of="int", mutable=True)]
         return out + [Node("raw", [f"for {n} in Spark ", block(body)])]
+
+    def newborns(self, s):
+        """Entities made in the step over them, and removed there: a loop may meet a new one or not, so it passes it by."""
+        d, one, total = self.fresh("d"), self.fresh("d"), self.fresh("m")
+        s.names[total] = ("int", True)
+        r = self.rng
+        born = lambda n: Node("raw", [f"if {n}.mark == -7 ", block([Node("leave", ["continue"])])])
+        body = [
+            born(d),
+            Node("raw", [f"let {one} = Spark.add(at: {d}.at + {r.randint(0, 3)}, k: {d}.k, mark: -7)"]),
+            Node("raw", [f"{total} += {one}.at % 97 + {one}.{self.heat}"]),
+        ]
+        body += r.sample([
+            Node("raw", [f"if {d}.at % 2 == 0 ", block([Node("raw", [f"Spark.remove({one})"])])]),
+            Node("raw", [f"if {d}.at % 3 == 0 ", block([Node("raw", [f"Spark.remove({d})"]), Node("leave", ["continue"])])]),
+            Node("raw", [f"if Spark.has({one}) ", block([Node("raw", [f"{total} += {one}.at"])])]),
+            Node("raw", [f"{d}.{self.heat} += 1"]),
+        ], r.randint(1, 4))
+        after = Node("raw", [f"for {d} in Spark ", block([Node("raw", [f"if {d}.mark == -7 ", block([Node("raw", [f"{d}.mark = nil"])])])])])
+        loop = Node("raw", ["if Spark.len() < 40 ", block([Node("raw", [f"for {d} in Spark ", block(body)]), after])])
+        return [Node("let", [f"var {total}: int = ", lit("int")], name=total, of="int", mutable=True), loop]
+
+    def ticks(self, s):
+        """A thread whose loop reads and changes what is around it, and waits each turn."""
+        inner = s.inner(result=None, loop=True, waits=True)
+        n = self.fresh("t")
+        inner.names[n] = ("int", False)
+        body = self.lines(inner, self.rng.randint(1, 3))
+        body.append(Node("raw", [f"await task.wait({self.rng.randint(1, 2)})"]))
+        body.append(Node("print", ['print("tick {', self.int(inner, 2), "} {", self.int(inner, 2), '}")']))
+        loop = Node("raw", [f"for {n} in 1..{self.rng.randint(2, 4)} ", block(body)])
+        return [Node("raw", ["spawn ", block([loop])])]
+
+    def paced(self, s):
+        """A loop that waits each turn, here."""
+        inner = s.inner(loop=True)
+        n = self.fresh("t")
+        inner.names[n] = ("int", False)
+        body = [Node("print", ['print("paced {', self.int(inner, 2), '}")'])] + self.lines(inner, self.rng.randint(0, 2))
+        body.append(Node("raw", [f"await task.wait({self.rng.randint(1, 2)})"]))
+        head = self.rng.choice([f"for {n} in 1..{self.rng.randint(2, 3)} ", f"for {n} in {self.list(s, 0).text()}.copy() "])
+        return [Node("raw", [head, block(body)])]
 
     def each_foe(self, s):
         """Every foe, whose list may be kept one list a field."""
@@ -1266,9 +1337,8 @@ class Maker:
         inner = outer.inner()
         inner.names[b] = ("int", False)
         body = self.lines(inner, self.rng.randint(0, 1))
-        if not s.defer:
-            go = Node("leave", [self.rng.choice(["break ", "continue "]) + row])
-            body.append(Node("raw", ["if ", self.bool(inner, 1), " ", block([go])]))
+        go = Node("leave", [self.rng.choice(["break ", "continue "]) + row])
+        body.append(Node("raw", ["if ", self.bool(inner, 1), " ", block([go])]))
         body += self.lines(inner, 1)
         loop = Node("raw", [f"for {b} in 1..", self.number(1, 3), " ", block(body)])
         return [Node("raw", [f"{row}: for {a} in 1..", self.number(1, 3), " ", block([loop] + self.lines(outer, 1))])]
@@ -1368,7 +1438,25 @@ class Maker:
         size = (60, 200) if self.rng.random() < 0.03 and "long" not in self.off else (4, 9)
         work = self.lines(s, self.rng.randint(*size)) + [Node("tail", [self.small(s)])]
         lines.append(Node("fn", [head, block(work)], name="work", params=(), result="int"))
-        return Node("program", lines + self.bells() + (self.on_server() if self.world else self.alone()))
+        return Node("program", lines + self.bells() + (self.players_side() + self.on_server() if self.world else self.alone()))
+
+    def players_side(self):
+        """What each player's client runs: a remote it hears, and lines that wait and read what is synced."""
+        side = Side(self.rng, self.off)
+        side.count = self.count + 1000
+        given = {"n": ("int", False), "xs": ("[int]", False), "e": ("E", False)}
+        fn = side.lines(Scope({**CLIENTS, "n": ("int", False)}, result="int"), self.rng.randint(1, 4))
+        heard = side.lines(Scope({**CLIENTS, **given}, waits=True), self.rng.randint(1, 4))
+        heard += from_text('side += n % 97\nprint("hear {n} {xs} {e} {f.x} {f.hp} {f.goal} {side} {shown(n)}")')
+        loop = Scope(CLIENTS, loop=True, waits=True)
+        turn = side.lines(loop, self.rng.randint(1, 4)) + [Node("raw", ["ask(", side.small(loop), ", ", side.list(loop, 2), ")"])]
+        turn += from_text('await task.wait(2)\nprint("side {side} {cp} {total_bid} {lot.bid} {lot.by} {lot.goal} {Stats.mine.hits}")')
+        self.count = side.count
+        return from_text(CLIENT) + [
+            Node("raw", ["client fn shown(n: int) -> int ", block([*fn, Node("tail", ["n % 7"])])]),
+            Node("raw", ["client remote fn hear(n: int, xs: [int], e: E, f: Foe) ", block(heard)]),
+            Node("raw", ["client ", block([Node("raw", ["for _ in 1..4 ", block(turn)])])]),
+        ]
 
     def bells(self):
         """Handlers of an event of the program's own."""
@@ -1426,6 +1514,65 @@ QUIET = {
     "many-list", "named-values", "defaults", "many", "own-type", "grid", "called", "kept", "string-len", "parsed",
     "match-int", "if-let-value", "lamp-field", "lamp-mark", "dim", "bank-field", "bank-lots", "pay", "hit", "lot-field", "stats-field", "three-same",
 }  # fmt: skip
+
+
+CLIENT = """
+client var side = 0
+client let cl: [int] = [5, 1, 4]
+client let cm: [int: int] = [2: 7]
+client let cp = P(a: 1, b: 2)
+client let ce: E = .B(3)
+client var cv = V(x: 1, y: 2)
+client entity struct Mote {
+    at: int
+    n: int = 1
+}
+"""
+CLIENTS = {
+    "side": ("int", True),
+    "cl": ("[int]", False),
+    "cm": ("[int: int]", False),
+    "cp": ("P", False),
+    "ce": ("E", False),
+    "cv": ("V", True),
+}
+
+
+class Side(Maker):
+    """Writes the lines a player's client runs, from the kinds of code that use no name of the server's."""
+
+    table = "cm"
+    KINDS = set(
+        """
+        leaf arithmetic rest minus max field deep-field value-field len at index-name total three three-same grow shrink score size best or-else
+        map-read map-len result apply same pick mate many many-list defaults named-values own-type rounded clamped string-len parsed match-int
+        if-let-value if match steps closure compare and-or not contains is-case is-value is-nil empty shown shown-two join map-get find pop
+        field-maybe field-list written filter map copy case field-case field-enum case-one case-two make-value plus flip field-value make
+        make-more copy-struct mark with var let let-list let-struct let-value let-case let-plain let-maybe let-string let-map let-apart print
+        print-one set-field add-field set-list-field set-case set-plain set-value set-maybe push set-item set-map remove-map clear sort retain
+        turn call new-mate add-value sort-by sub-list take add if-let match-lines for for-place for-map range while tested for-next while-let
+        labelled local-fn spawn ticks defer leave else-leave return else-return wait paced lot-field
+        """.split()
+    )
+
+    def takes(self, kind):
+        return kind in self.KINDS and kind not in self.off
+
+    def lines(self, s, n):
+        return super().lines(s, n) + (self.motes(s) if self.rng.random() < 0.15 else [])
+
+    def motes(self, s):
+        """The client's own entities, added, changed and removed."""
+        m, total = self.fresh("d"), self.fresh("m")
+        out = from_text(f"""var {total} = 0""")
+        out.append(Node("raw", ["if Mote.len() < 30 ", block([Node("raw", ["Mote.add(at: ", self.small(s), ", n: ", self.small(s), ")"])])]))
+        gone = Node("raw", [f"if {m}.n % 3 == 0 ", block([Node("raw", [f"Mote.remove({m})"]), Node("leave", ["continue"])])])
+        body = [Node("raw", [f"{m}.at += {self.rng.randint(1, 9)}"]), gone, Node("raw", [f"{total} += {m}.at % 97"])]
+        self.rng.shuffle(body)
+        if body[-1] is not gone:
+            body.append(Node("raw", [f"{m}.n += 1"]))
+        out.append(Node("raw", [f"for {m} in Mote ", block(body)]))
+        return out + from_text(f'print("motes {{{total}}} {{Mote.len()}}")')
 
 
 def known():
