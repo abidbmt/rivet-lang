@@ -186,6 +186,27 @@ test("a button of its own begins its own move, from a stand or after a cut") {
     expect(raider.near.fight.health == 30 and man.near.fight.doing == .Ready)
 }
 
+test("the heavy blow recovers whole, however long its button is held") {
+    let quiet = quiet()
+    let man = quiet.put(.Knight, Vector3.zero)
+    let heavy = SWORD.heavy[1]
+
+    for _ in 1..4 * RATE {
+        man.hands.fight.heavy.press()
+        quiet.server.turn()
+    }
+
+    expect(man.near.fight.moves == math.ceil(4 / (heavy.winds + heavy.cuts + heavy.recovers)))
+}
+
+test("two on one spot go apart, and one can strike the other there") {
+    let quiet = quiet()
+    let men = [quiet.put(.Knight, Vector3.zero), quiet.put(.Knight, Vector3.zero)]
+    men[1].hands.throw.press()
+    quiet.run(1)
+    expect((men[1].near.at - men[2].near.at).Magnitude > 0.5 * METRE)
+}
+
 test("whatever is pressed, nobody is stuck") {
     let quiet = quiet()
     let luck = Random.new(3)
@@ -406,7 +427,14 @@ test("a duel: who strikes in time opens, and a cut that nobody meets hurts") {
     two.near.yaw = math.pi
     guard_by_eye(ana, 0, false)
     guard_by_eye(bo, math.pi, false)
-    await task.wait(1)
+
+    -- First on one spot.
+    stand(two, Vector3.zero)
+    await task.wait(1.5)
+    expect((one.near.at - two.near.at).Magnitude > 0.5 * METRE)
+    stand(one, Vector3.zero)
+    stand(two, Vector3(0, 0, -1.3))
+    await task.wait(0.5)
     cut(ana)
     await task.wait(1.5)
     expect(two.near.fight.health == 80 and one.near.fight.health == 100)

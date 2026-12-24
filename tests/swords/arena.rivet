@@ -26,6 +26,7 @@ pub fn rules() -> Rules[Near, Own, Nothing, Hands, Clash] {
         hands: Hands(),
         step: step,
         place: |man| CFrame(man.near.at) * CFrame.Angles(0, man.near.yaw, 0),
+        kind: |_| .Person,
     )
 }
 

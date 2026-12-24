@@ -21,9 +21,10 @@ pub struct Habits {
     links: int = 1
     weight: int = 1
 
-    -- One who throws does so from this far, in studs, and backs away from whoever is nearer than the second. 0 for
-    -- whoever strikes by hand.
+    -- One who throws does so from this far, in studs. 0 for whoever strikes by hand.
     throws_from: number = 0
+
+    -- They back away from whoever is nearer than this.
     backs_from: number = 0
 
     -- Seconds between two throws, and between two rows of a friend's, and up to how many more, by luck.
@@ -201,9 +202,14 @@ pub struct Minds[N, O, K, H, E] {
         }
     }
 
-    -- Towards a place, round the walls.
+    -- Towards a place, round the walls. Behind a shield that `ward` raised they stay where they are.
     fn head_for(self, man: Thing[N, O, K, H], to: Vector3, run: bool) {
         let hands = self.fight.hands(man.hands)
+
+        if hands.guard {
+            return
+        }
+
         hands.yaw = yaw_to(self.heading(self.place(man), to) ?? return)
         hands.walk = Vector2(0, 1)
         hands.run = run

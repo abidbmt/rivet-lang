@@ -2,7 +2,10 @@ use arena.{arena}
 use raiders.{raider, raiders}
 use swordsman.{stand}
 
--- Who is on the field: the players, and four raiders in the north.
+-- Who is on the field: the players, and four raiders in the north. A swordsman is a thing of `rivet.act`, and
+-- nobody has a Roblox character.
+
+Players.CharacterAutoLoads = false
 
 for i in 1..3 {
     raider(.Raider, Vector3(i * 3 - 6, 0, -25))

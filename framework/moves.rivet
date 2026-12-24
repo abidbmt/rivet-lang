@@ -18,12 +18,13 @@ pub struct Way {
     up: number
 }
 
--- What a move lets go of: it flies the way its thrower faces, straight, or in an arc with `lift` and `drop`.
+-- What a move lets go of: it flies the way its thrower faces, straight, or in an arc.
 pub struct Throw {
     -- Studs a second, and how many studs until it drops.
     fast: number
     far: number
 
+    -- How fast it goes up at first, in studs a second, and how much faster it falls with each second.
     lift: number = 0
     drop: number = 0
 
@@ -85,10 +86,11 @@ pub struct Kit {
     -- How much health comes back in a second, once nobody has hurt them for a while.
     mends: number = 0
 
-    -- In a row, each press as one ends links the next. A heavy one may follow any, and so may those with a button of
-    -- their own: a kick, a throw.
+    -- In a row, each press as one ends links the next, and so with the heavy ones.
     row: [Move]
     heavy: [Move] = []
+
+    -- Those with a button of their own: a kick, a throw. Like the first heavy one, each may follow any move of the row.
     also: [Move] = []
 
     -- How far the tip reaches from the shoulder.

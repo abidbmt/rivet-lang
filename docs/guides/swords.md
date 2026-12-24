@@ -122,16 +122,26 @@ A move winds up to `from`, cuts on its way to `to`, and recovers. Everything tak
 | | |
 |---|---|
 | `row` | One press begins the first. Another press, as one ends, links the next. |
-| `heavy` | The heavy button's, from a stand or after any move of the row. More than one is a row of its own. |
-| `also` | Each has a button of its own: a throw, a kick. The game holds the presses in its own hands and gives them to `fight.step` in the same order. |
+| `heavy` | The heavy button's, from a stand or after any move of the row. More than one is a row of its own, and the last recovers whole. |
+| `also` | Each has a button of its own: a throw, a kick. From a stand, or after any move of the row. The game holds the presses in its own hands and gives them to `fight.step` in the same order. |
 | `force` | What it takes from a shield. |
 | `breaks` | It beats a shield aside whatever is left of it, and a third of its harm comes through. |
 | `staggers` | How long whoever it finds stands. |
 | `opens` | How long its striker stands open when it is parried. Without it, `Fencing.parried`. |
 | `carries` | How far it takes its striker ahead. |
-| `throws` | It lets something fly instead: `fast` and `far`, and an arc with `lift` and `drop`. |
+| `throws` | It lets something fly instead: `fast` studs a second, until it is `far` studs away. For an arc, `lift` is how many studs a second it rises at first, and `drop` how much faster it falls each second. |
 
-A kit says the rest: `health`, `arm` and `blade` for how far it reaches, `shield`, `gains` for how much of it comes back in a second, and `parry` for how long after it is raised it parries. Without a shield `parry` does nothing. A blow of less force than `poise` doesn't stagger, and after `patience` light ones in a row no light one does.
+A kit says the rest. What it leaves out is this:
+
+| | | |
+|---|---|---|
+| `health` | 100 | `mends` of it come back in a second, 0, after six seconds without harm |
+| `round`, `high` | 0.3 and 1.8 metres | the body: a post, seen from above a circle |
+| `arm`, `blade` | 0.5 and 1 metre | how far they reach |
+| `shield` | 0, none | how much force it takes before it is beaten aside, and `gains`, how much of that comes back in a second |
+| `parry` | 0, never | for how many seconds after it is raised the shield parries. A weapon that parries without a shield is a `shield` too |
+| `poise` | 0 | a blow of less force doesn't stagger them |
+| `patience` | 99 | after so many light ones in a row, no light one does |
 
 ## What a swordsman is
 
@@ -260,6 +270,7 @@ pub fn rules() -> Rules[Near, Own, Nothing, Hands, Clash] {
         hands: Hands(),
         step: step,
         place: |man| CFrame(man.near.at) * CFrame.Angles(0, man.near.yaw, 0),
+        kind: |_| .Person,
     )
 }
 
@@ -402,6 +413,7 @@ client fn flash(id: int, color: Color3) {
 }
 
 client {
+    grey(Vector3(400, 2, 400), Color3.fromRGB(104, 122, 82)).Position = Vector3(0, -1, 0)
     screen.follow(Keys)
     gaze.run(Keys)
 
@@ -466,7 +478,10 @@ use arena.{arena}
 use raiders.{raider, raiders}
 use swordsman.{stand}
 
--- Who is on the field: the players, and four raiders in the north.
+-- Who is on the field: the players, and four raiders in the north. A swordsman is a thing of `rivet.act`, and
+-- nobody has a Roblox character.
+
+Players.CharacterAutoLoads = false
 
 for i in 1..3 {
     raider(.Raider, Vector3(i * 3 - 6, 0, -25))
@@ -512,6 +527,8 @@ There is one judge for everybody, and it looks at the screen of whoever plays:
 
 The same step runs on the server, which decides. So a parry is worth what its player saw, 100 ms from the server too, and nobody can claim one that their shield wasn't up for. Against another player it costs the striker something: they see that they were parried a moment late.
 
+A parried blow leaves its striker open. A parried throw does nothing to whoever threw it.
+
 ## Make it feel like your game
 
 Every number of the fight itself is in `Fencing`, given as `how:`:
@@ -522,7 +539,7 @@ use rivet.melee.{Fencing}
 let how = Fencing(hit_stop: 0.09, parried: 1.8, front: 60)
 ```
 
-`hit_stop` holds blade and body still where a blow lands, `feint` is how much of winding up the shield may still break off, `parried` how long a parried striker stands open, and `open_more` what a blow on them does.
+`hit_stop` holds blade and body still where a blow lands, `feint` is how much of winding up the shield may still break off, `parried` how long a parried striker stands open, `open_more` what a blow on them does, and `heavy_again` lets the heavy blow follow itself without a rest.
 
 ## Add a move of your own
 
@@ -556,8 +573,14 @@ test("a cut takes a third of a raider") {
 }
 ```
 
-Then [play it at a player's own keys](testing.md), and once more far from the server: `rivet test --ping 100 --loss 2`.
+The hands of whoever no player leads hold what you set until you change it.
+
+Then [play it at a player's own keys](testing.md), and once more far from the server: `rivet test --ping 100 --loss 2`. Far away, a parry is as easy as near by, but the player sees the blow later: such a test raises the shield by what the screen shows, not after so many seconds.
 
 ## What is left to you
+
+A blow that comes through a raised shield in part: a shield here takes it whole or is beaten aside. A blow held back while its button is down. A second thing in the air from one hand: [`rivet.bullet`](soldier.md) has many.
+
+What a new kind looks like. A slinger strikes from ten metres off, so a mark at the edge of the screen, a spark, or a friend who only looks at who is near has to know of it.
 
 Animations. The blade and the body here are grey boxes; `fight.blade` gives a hand and a tip to pose arms by, and a `Move`'s times say how fast an animation has to play. Sounds, as above. And what a fall means: here a player stands again after five seconds, and a raider is gone after twelve.

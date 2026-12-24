@@ -51,9 +51,8 @@ pub enum Doing {
 
 -- What was let go, while it flies. It goes on whatever becomes of who threw it.
 pub struct Flying {
+    -- The place in the kit of the move that let it go, and which of all their moves so far that was.
     place: int
-
-    -- Which of the thrower's moves let it go.
     move: int
     from: Vector3
     yaw: number
@@ -206,6 +205,9 @@ pub struct Fencing {
     feint: number = 0.4
     recovered: number = 0.5
 
+    -- Whether the heavy ones begin again without a rest. Without it, the last of them recovers whole.
+    heavy_again: bool = false
+
     -- Striker and blade stand still where it finds the first body.
     hit_stop: number = 0.06
 
@@ -287,7 +289,7 @@ enum Verdict {
     Hurt(harm: number, through: bool, staggers: number?)
 }
 
--- A blow on its way to somebody: from where, which of its striker's it is, and whether it is there soon.
+-- A blow on its way to somebody: from where, which of all its striker's moves it is, and whether it is there soon.
 pub struct Coming {
     from: Vector3
     number: int
@@ -436,10 +438,16 @@ pub struct Fight[N, O, K, H, E] {
             }
 
             let there = if man.player == nil { self.at(other.near) } else { at.place(other)?.Position ?? continue }
-            let off = Vector3(spot.X - there.X, 0, spot.Z - there.Z)
+            var off = Vector3(spot.X - there.X, 0, spot.Z - there.Z)
+
+            -- Two on one spot go apart to the two sides.
+            if off.Magnitude < 0.01 {
+                off = Vector3(if man.id < other.id { 0.01 } else { -0.01 }, 0, 0)
+            }
+
             let far = off.Magnitude
 
-            if far > round + WIDEST or far < 0.01 {
+            if far > round + WIDEST {
                 continue
             }
 
@@ -632,11 +640,14 @@ pub struct Fight[N, O, K, H, E] {
             3 => {
                 mine.flinched = 0
                 let next = kit.next(place)
+                let links = able and (place <= kit.row.len() or self.how.heavy_again)
                 let over = since.age() - move.winds - move.cuts >= move.recovers * self.how.recovered
 
-                if able and kit.heavy.len() > 0 and hands.heavy.take() {
-                    self.begin(man, at, if place > kit.row.len() { next ?? kit.first_heavy() } else { kit.first_heavy() })
-                } else if let other = if able { asked(kit, also) } else { nil } {
+                if able and next != nil and place > kit.row.len() and hands.heavy.take() {
+                    self.begin(man, at, place + 1)
+                } else if links and kit.heavy.len() > 0 and hands.heavy.take() {
+                    self.begin(man, at, kit.first_heavy())
+                } else if let other = if links { asked(kit, also) } else { nil } {
                     self.begin(man, at, other)
                 } else if able and next != nil and place < kit.row.len() and hands.cut.take() {
                     self.begin(man, at, place + 1)
@@ -1072,8 +1083,8 @@ pub struct Fight[N, O, K, H, E] {
     -- Straight away from a blow, level.
     fn away(self, me: Thing[N, O, K, H], blow: Blow) -> Vector3 {
         let here = self.stands(me)
-        let way = here.at - blow.from
-        if way.Magnitude > 0.01 { Vector3(way.X, 0, way.Z).Unit } else { -ahead_of(here.yaw) }
+        let way = (here.at - blow.from) * Vector3(1, 0, 1)
+        if way.Magnitude > 0.01 { way.Unit } else { -ahead_of(here.yaw) }
     }
 }
 
