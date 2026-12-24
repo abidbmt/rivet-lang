@@ -1805,6 +1805,34 @@ client fn parried(at: Vector3) {
 }
 ```
 
+## A number with several causes
+
+A number that two causes or more meet in, and that one of them leaves again, is worked out from what holds now, with `rivet.causes`. Never change the field and change it back: that leaves a rest behind, and the tooltip needs a sum of its own. A number with one cause stays a plain field. [The guide](guides/causes.md) has the rest.
+
+```rivet
+use rivet.causes.{Cause, Causes, Change}
+
+enum Trait {
+    Pace
+}
+
+let TRAITS: Causes[Trait] = Causes(all: || [
+    Cause(name: "Boots", changes: [Change(of: .Pace, share: 0.1)]),
+    Cause(name: "Mud", changes: [Change(of: .Pace, times: 0.7)]),
+])
+
+fn walking_pace(holds: [int]) -> number {
+    TRAITS.total(holds, .Pace, 16)
+}
+```
+
+```rivet,avoid
+on mud.entered |player, stay| {
+    pace *= 0.7
+    on stay.ended { pace /= 0.7 }
+}
+```
+
 ## Screens
 
 A screen is written once, as a tree of Instances whose properties read the game's state; when a `var` they read changes, they are set again. A `for` or `if` in the tree is made again when what it reads changes. Write the tree, never a handler that sets `.Text`.
