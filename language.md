@@ -2803,7 +2803,7 @@ fn name_of(id: User) -> Result[string, string] {
 }
 ```
 
-`catch` before a Roblox call gives its error where the call is made, as a `Result[T, string]`, where `try` would pass it up. A call that gives several values gives them as a tuple. `warn` prints a warning.
+`catch` before a Roblox call gives its error where the call is made, as a `Result[T, string]`, where `try` would pass it up. Both take in the Roblox calls that give it its object and its values: `catch await DataStoreService.GetDataStore("coins")!.GetAsync(key)` catches a stop in `GetDataStore` too. A call that gives several values gives them as a tuple. `warn` prints a warning.
 
 ```rivet
 fn save_coins(store: DataStore, key: string, coins: int) {
