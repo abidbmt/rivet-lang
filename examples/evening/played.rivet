@@ -5,7 +5,7 @@ use numbers.{METRE, numbers}
 use orders.{send}
 use over.{how_it_ended}
 use valley.{Place}
-use voice.{speak}
+use voice.{real_players, speak}
 
 -- The evening played by a script, for its tests.
 
@@ -36,6 +36,7 @@ fn metres(x: number, z: number) -> Vector3 {
 }
 
 test("an order reaches one leader's machine and no other") {
+    real_players = false
     let ana = await join("Ana")
     let bo = await join("Bo")
     let cy = await join("Cy")
@@ -121,6 +122,7 @@ test("an evening ends when the valley is ours, the camp is lost, or it is late")
 
 test("a radio is heard by whoever has one, and by nobody else") {
     at_peace(evening, plan)
+    real_players = false
     let ana = await join("Ana")
     let bo = await join("Bo")
     let cy = await join("Cy")
