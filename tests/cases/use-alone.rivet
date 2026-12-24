@@ -3,7 +3,7 @@
 use rivet.hits.{ray}
 
 fn floor_at(x: number) -> string {
-    ray(Vector3(x, 5, 0), Vector3(0, -10, 0))?.Instance.Name ?? "nothing"
+    ray(Vector3(x, 5, 0), Vector3(x, -5, 0))?.part.Name ?? "nothing"
 }
 
 test("a ray finds the floor") {

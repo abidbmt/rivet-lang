@@ -3,7 +3,7 @@
 `run.py` writes small valid Rivet programs at random and looks for one the compiler gets wrong. It asks two things of each program:
 
 - It prints the same at -O0 and at -O1.
-- It prints the same as its **twin**, the program written another way: a value moved into a `let`, a function written out in place, a block wrapped in a function, two independent lines swapped, every name changed. A bug that both levels share only shows here.
+- It prints the same as its **twin**, the program written another way: a value moved into a `let`, a function written out in place, a block wrapped in a function, two independent lines swapped, every name changed, an inner name that takes the name of something outside it. A bug that both levels share only shows here.
 
 Luau that Luau refuses, and a compiler that crashes or takes over 20 seconds, are findings too. Each finding is cut down to a short program that still fails.
 
