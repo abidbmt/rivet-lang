@@ -4,7 +4,7 @@
 
 ## Where it comes from
 
-`api.txt` follows the Roblox a game's servers run, which is often a build ahead of Studio and players: on 2026-12-15 servers ran 0.751 while Studio was 0.750 ([research/roblox-changes.md](../../research/roblox-changes.md)). It is of Roblox **0.751.0.7511587**, written 2026-12-15:
+`api.txt` follows the Roblox a game's servers run, which is often a build ahead of Studio and players: on 2026-12-15 servers ran 0.751 while Studio was 0.750 ([research/roblox-changes.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/roblox-changes.md)). It is of Roblox **0.751.0.7511587**, written 2026-12-15:
 
 - **Roblox's API dump** of that build: classes, their members and exact types, enums. From the [Roblox-Client-Tracker](https://github.com/MaximumADHD/Roblox-Client-Tracker), branch `roblox`, commit `c35bde6d5288` (`API-Dump.json`), a community mirror of Studio's files, not run by Roblox, which held 0.751 an hour after Roblox uploaded it. Roblox's own CDN (`https://setup.rbxcdn.com/<version>-API-Dump.json`) names a build only once Studio goes live on it.
 - **Roblox Creator Documentation**, [github.com/Roblox/creator-docs](https://github.com/Roblox/creator-docs) at commit `922ac3d7c12a` (2026-12-15), whose `content/en-us/reference/engine/STUDIO_VERSION` names Studio 0.750.0.7502041: the docs follow Studio, two to three days behind a build. Its reference YAML gives the data types (`Vector3`, `Color3`, ...), the libraries (`math`, `task`, ...) and the globals, which the dump lacks, and the element type of lists the dump calls `Objects`. The documentation is © Roblox Corporation, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); `api.txt` keeps only names and types from it.

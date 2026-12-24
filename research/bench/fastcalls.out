@@ -1,7 +1,0 @@
-Luau 0.750, 2026-12-14, 4 cores, a shared cloud machine
-== interpreted, -O2
-type and typeof, a pair | the file assigns neither | 0.0278 us
-type and typeof, a pair | the file assigns both, in code that never runs | 0.0957 us
-== on Roblox, a Luau execution task
-type and typeof, a pair | the file assigns neither | 0.0357 us
-type and typeof, a pair | the file assigns both, in code that never runs | 0.1266 us

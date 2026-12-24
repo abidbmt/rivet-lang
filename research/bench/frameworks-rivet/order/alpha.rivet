@@ -1,9 +1,0 @@
-use charlie.{charlie_ready}
-
-pub fn alpha_ready() -> bool {
-    true
-}
-
-if charlie_ready() {
-    print("init alpha")
-}

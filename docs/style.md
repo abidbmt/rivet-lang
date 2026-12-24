@@ -1188,7 +1188,7 @@ on RunService.Heartbeat |dt| {
 }
 ```
 
-The library a game reaches for instead is FastCast. It lands in the same place, and costs 3.3 times as much: 2,129 µs a frame for 600 shots flying, against Rivet's 643, on a Roblox server on 2026-12-15 ([research/hits.md](../research/hits.md), Shots).
+The library a game reaches for instead is FastCast. It lands in the same place, and costs 3.3 times as much: 2,129 µs a frame for 600 shots flying, against Rivet's 643, on a Roblox server on 2026-12-15 ([research/hits.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/hits.md), Shots).
 
 ```luau
 local FastCast = require(ReplicatedStorage.Packages.FastCast)

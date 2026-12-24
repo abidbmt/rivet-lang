@@ -60,10 +60,6 @@ KEEP = re.compile(
 # as a file's extension.
 FIELDS = {"lock", "self"}
 FIELDS_IN = {
-    "research/bench/frameworks.luau": {"a"},
-    "research/bench/instances.luau": {"L"},
-    "research/bench/moves/swing-rivet.luau": {"Game"},
-    "research/bench/moves/swish-rivet.luau": {"Game"},
     "site/page/index.html": {"b"},
 }
 # Files where `x.rivet` after a name is a TextMate scope (`source.rivet`),
