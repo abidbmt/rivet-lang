@@ -125,10 +125,10 @@ fn whole(mode: &mut Mode, from: i64, to: i64) -> String {
 }
 
 impl Writer<'_> {
-    fn new(p: &Program, file: &SourceFile) -> (Vec<i64>, Vec<String>) {
+    /// The numbers and texts the program itself writes.
+    fn written_in(p: &Program) -> (Vec<i64>, Vec<String>) {
         let mut ints: BTreeSet<i64> = BTreeSet::new();
         let mut texts: BTreeSet<String> = BTreeSet::new();
-        let _ = file;
         for e in &p.exprs {
             match &e.kind {
                 TExprKind::Number(n) if n.fract() == 0.0 && n.abs() < 1e6 => {
@@ -1171,7 +1171,7 @@ pub fn run(
     run: &Run,
 ) -> Result<(String, bool), String> {
     let program = crate::typed_program(file).map_err(|d| crate::diag::render_all(&d, file))?;
-    let (ints, texts) = Writer::new(&program, file);
+    let (ints, texts) = Writer::written_in(&program);
     let w = Writer {
         p: &program,
         ints,
@@ -1509,7 +1509,7 @@ fn growing(built: &Built, run: &Run, played: &mut Played, tried: &Tried) {
 /// that reached something new. `12.340.57` is play 12 until 340 things were
 /// done, then play 57's choices, so a name says a whole play.
 fn further(new: &[(String, usize)], seed: u64) -> String {
-    if new.is_empty() || seed % 2 == 0 {
+    if new.is_empty() || seed.is_multiple_of(2) {
         return seed.to_string();
     }
     // The newest more often than not: what is hard to reach is reached late.
