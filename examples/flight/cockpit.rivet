@@ -1,53 +1,97 @@
-use boxes.{grey, slab}
+use flight.{Stick}
+use glass.{build_glass}
+use screens.{build_screens}
+use units.{STUD}
 
--- What the pilot has around: a dark shelf under the glass, the sides, two posts of the glass, a stick
--- at the right and the throttle at the left. The eye is at the model's own middle.
-pub client fn cockpit() -> Model {
-    let model = Model(Name: "Cockpit")
+-- What the pilot has around: art/cockpit.glb, which art/cockpit.py makes, with the eye at its middle. Stick and throttle
+-- move as they are held.
 
-    fn put(size: Vector3, at: CFrame, light: int, clear: number) -> Part {
-        let part = slab(size, grey(light), clear: clear)
-        part.CFrame = at
-        part.Parent = model
-        part
+asset struct Office {
+    @file("art/cockpit.glb")
+    cockpit: Model
+}
+
+-- Where the pilot's eye is on the aircraft: 4.62 m ahead of its middle and 0.8 m up.
+pub let SEAT = Vector3(0, 0.8 / STUD, -4.62 / STUD)
+
+struct Fitting {
+    part: BasePart
+
+    -- Where the place it turns about is, seen from the eye, and its own middle from there.
+    rest: CFrame
+    middle: CFrame
+}
+
+pub struct Cockpit {
+    model: Model
+    fittings: [Fitting] = []
+
+    -- Where the hands have the stick and the throttle: they follow within a tenth of a second.
+    pull: number = 0
+    roll: number = 0
+    push: number = 0
+}
+
+-- The parts made here, by name: the glass, the screens and the lamps.
+fn hangs(name: string) -> CFrame {
+    let at = |x: number, y: number, z: number, lean: number| CFrame(Vector3(x, y, z) / STUD) * CFrame.Angles(math.rad(lean), 0, 0)
+
+    match name {
+        "Glass" => at(0, -0.065, -0.55, 27)
+        "Around" => at(-0.214, -0.4777, -0.719, -23.3)
+        "State" => at(0.214, -0.4777, -0.719, -23.3)
+        "CAUTION" => at(-0.214, -0.352, -0.670, -12)
+        "WARNING" => at(0.214, -0.352, -0.670, -12)
+        _ => CFrame()
+    }
+}
+
+pub client fn cockpit() -> Cockpit {
+    let model = Office.cockpit.Clone()
+    let made = Cockpit(model: model)
+
+    for thing in model.GetChildren() {
+        let part = thing as? BasePart ?? continue
+        part.CastShadow = part.Name != "Combiner"
+        made.fittings.push(Fitting(part: part, rest: part.CFrame * part.PivotOffset, middle: part.PivotOffset.Inverse()))
     }
 
-    let eye = put(Vector3(0.1, 0.1, 0.1), CFrame(), 0, 1)
-    model.PrimaryPart = eye
-    put(Vector3(2.1, 0.12, 1.5), CFrame(0, -0.78, -2.6) * CFrame.Angles(0.06, 0, 0), 46, 0)
-    put(Vector3(2.0, 1.5, 0.2), CFrame(0, -1.55, -2.0) * CFrame.Angles(-0.2, 0, 0), 64, 0)
-    put(Vector3(0.62, 0.62, 0.05), CFrame(-0.55, -1.35, -1.86) * CFrame.Angles(-0.2, 0, 0), 28, 0)
-    put(Vector3(0.62, 0.62, 0.05), CFrame(0.55, -1.35, -1.86) * CFrame.Angles(-0.2, 0, 0), 28, 0)
+    let panes = Model(Name: "Panes", Parent: model)
+    build_glass(panes)
+    build_screens(panes)
 
-    for side in [-1, 1] {
-        put(Vector3(0.16, 0.2, 7), CFrame(side * 1.5, -0.82, -0.6), 78, 0)
-        put(Vector3(0.3, 1.6, 7), CFrame(side * 1.62, -1.72, -0.6), 58, 0)
-        put(Vector3(0.7, 0.2, 3.4), CFrame(side * 1.1, -1.65, 0.1), 50, 0)
-        put(Vector3(0.035, 0.75, 0.05), CFrame(side * 0.46, -0.38, -2.55), 40, 0)
+    for thing in panes.GetChildren() {
+        let part = thing as? BasePart ?? continue
+        made.fittings.push(Fitting(part: part, rest: hangs(part.Name), middle: CFrame()))
     }
 
-    -- The floor, the seat behind the head, and the bow the glass ends on.
-    put(Vector3(3.4, 0.2, 9), CFrame(0, -2.5, -0.6), 26, 0)
-    put(Vector3(0.9, 1.4, 0.3), CFrame(0, -0.5, 0.75) * CFrame.Angles(0.4, 0, 0), 34, 0)
-    put(Vector3(3.4, 1.4, 0.3), CFrame(0, -1.9, 2.6), 44, 0)
-
-    for step in -4..4 {
-        let turn = CFrame.Angles(0, 0, step * 0.35)
-        put(Vector3(0.6, 0.14, 0.2), CFrame(0, -0.6, 2.4) * turn * CFrame(0, 1.6, 0), 60, 0)
-    }
-
-    -- What one sees of the aircraft over the shoulder: the back, the wings and the fin.
-    put(Vector3(2.4, 1.4, 26), CFrame(0, -1.9, 16), 126, 0)
-    put(Vector3(0.5, 9, 8), CFrame(0, 3.1, 32), 140, 0)
-
-    for side in [-1, 1] {
-        put(Vector3(12, 0.4, 9), CFrame(side * 8, -3.4, 19) * CFrame.Angles(0, -side * 0.25, 0), 134, 0)
-    }
-
-    -- The nose, seen over the shelf.
-    put(Vector3(1.5, 0.5, 9), CFrame(0, -1.35, -8.5) * CFrame.Angles(-0.02, 0, 0), 130, 0)
-    put(Vector3(0.12, 0.5, 0.12), CFrame(1.05, -1.3, -0.95), 24, 0)
-    put(Vector3(0.16, 0.3, 0.2), CFrame(-1.05, -1.4, -0.75), 24, 0)
     model.Parent = workspace
-    model
+    made
+}
+
+-- Round the eye, which is at `seat`.
+pub client fn show_cockpit(cockpit: Cockpit, seat: CFrame, stick: Stick, dt: number) {
+    let part = 1 - math.exp(-dt * 14)
+    cockpit.pull = math.lerp(cockpit.pull, stick.pitch, part)
+    cockpit.roll = math.lerp(cockpit.roll, stick.roll, part)
+    cockpit.push = math.lerp(cockpit.push, stick.throttle, part)
+    let parts: [Instance] = []
+    let places: [CFrame] = []
+
+    for fitting in cockpit.fittings {
+        let moved = match fitting.part.Name {
+            "Stick" => CFrame.Angles(math.rad(cockpit.pull * 9), 0, math.rad(cockpit.roll * -9))
+            "Throttle" => CFrame(0, 0, math.lerp(0.06, -0.17, cockpit.push) / STUD)
+            _ => CFrame()
+        }
+
+        parts.push(fitting.part)
+        places.push(seat * fitting.rest * moved * fitting.middle)
+    }
+
+    workspace.BulkMoveTo(parts, places, .FireCFrameChanged)
+}
+
+pub client fn hide_cockpit(cockpit: Cockpit) {
+    cockpit.model.PivotTo(CFrame(0, -30000, 0))
 }
