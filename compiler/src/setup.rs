@@ -283,7 +283,7 @@ pub fn setup() -> Result<String, String> {
     }
     out.push_str(&match crate::sync::install_plugin()? {
         crate::sync::Installed::Written(file) => format!(
-            "put Rivet's Studio plugin in {}: if Studio is open, restart it, and if Studio asks to let Rivet reach localhost, allow it\n",
+            "put Rivet's Studio plugin in {}: if Studio is open, restart it, and if Studio asks to let Rivet reach 127.0.0.1, allow it\n",
             file.display()
         ),
         crate::sync::Installed::Same(file) => {
