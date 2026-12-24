@@ -19,9 +19,11 @@ test("words") {
     expect(one.Text == "a")
     let two = frame.FindFirstChildWhichIsA("TextLabel")
     expect(two.Text == "a")
+
     for part in workspace.GetDescendants() {
         print(part.Position)
     }
+
     let body = ana.Character
     print(body.Name)
     let found = find("a")
@@ -31,6 +33,7 @@ test("words") {
     print(ana.Character.Humanoid.Health)
     let who = Players.GetPlayerFromCharacter(model)
     let as_part = frame as Part
+
     if found != nil {
         print("{found} is")
     }
