@@ -21,7 +21,11 @@ pub struct RivetBlends[T] {
 }
 
 -- A thing that comes so many studs further in one step was put there.
-pub let PUT = 8
+let PUT = 8
+
+pub fn is_put(way: Vector3) -> bool {
+    way.Magnitude > PUT
+}
 
 -- A number that jumps by about a whole turn is an angle, and goes the short way.
 fn between(x: number, y: number, t: number) -> number {

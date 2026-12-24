@@ -7,7 +7,7 @@ use rivet.motion.{RivetEven, RivetMoment, RivetMoves, RivetPace, RivetPath, Rive
 use rivet.motion.{FADE, FADE_LONG, GUESS, SLOW_TURN}
 use rivet.numbers.{numbers_at}
 use rivet.sending.{Sending}
-use rivet.walks.{PUT, RivetBlends, RivetWalks, fields_of}
+use rivet.walks.{RivetBlends, RivetWalks, fields_of, is_put}
 
 -- Steps a second, on the server and on every client.
 pub let RATE = 60
@@ -690,7 +690,7 @@ pub struct Step[N, O, K, H, E] {
 fn puts(before: CFrame?, from: CFrame, to: CFrame) -> bool {
     let step = to.Position - from.Position
     let last = from.Position - (before ?? from).Position
-    step.Magnitude > PUT and (step - last).Magnitude > PUT
+    is_put(step) and is_put(step - last)
 }
 
 fn near_at[N, O](track: RivetTrack[N, O], tick: int) -> N? {
@@ -3698,7 +3698,8 @@ pub struct Screen[N, O, K, H, E] {
         let (ran, _) = run_on(math.max(self.present + looks - base, 0))
         let next = if at == nil { nil } else if track.more or self.view <= base { self.place_on(run, ran) } else { at }
         let here = track.drawn ?? next ?? CFrame()
-        let jumps = run.put or next != nil and (next!.Position - here.Position - run.speed * (looks / RATE)).Magnitude > math.max(PUT, run.speed.Magnitude / 4)
+        let off = (next ?? here).Position - here.Position - run.speed * (looks / RATE)
+        let jumps = run.put or next != nil and is_put(off) and off.Magnitude > run.speed.Magnitude / 4
 
         let left = if begins { run.speed } else { run.went(self.drawn_at) }
         run.next = next ?? here
