@@ -1,6 +1,29 @@
 -- What a motor sounds like, by how fast it turns and how hard it has to pull: a few recordings, each held at its own
 -- speed on the gas or off it, that fade into each other. The same voice for a car, a tank and a boat.
 -- How to use it: docs/guides/sounds.md, "A motor".
+--
+--     use rivet.motor.{Held, Motor, run_motor}
+--     use rivet.sound.{Recording}
+--
+--     asset struct Truck {
+--         @id(9118173739)
+--         motor: Sound
+--     }
+--
+--     client {
+--         let slow = Recording(file: Truck.motor, takes: [(0.5, 4.5)], near: 6, carries: 400)
+--         let fast = Recording(file: Truck.motor, takes: [(5, 9)], near: 6, carries: 400)
+--         let motor = run_motor(
+--             Motor(pulls: [Held(recording: slow, turns: 900), Held(recording: fast, turns: 1400)]),
+--             || Vector3(0, 4, 0),
+--         )
+--
+--         on RunService.PreRender {
+--             motor.set(1100, 0.7)
+--         }
+--     }
+--
+-- Change first: the `turns` each recording holds, and in `set` the turns a minute now, how hard it pulls and `loud`.
 
 use rivet.sound.{Recording, SteadySound, keep}
 
