@@ -909,32 +909,40 @@ struct Crowd {
 
     fn run(self, steps: int) {
         for _ in 1..steps {
-            self.screen.frame(1 / 60)
-            self.wire.deliver(self.wire.now + 1 / 60)
+            self.frame()
             self.server.turn()
+            self.note()
+            self.check()
+        }
+    }
 
-            for thing in self.server.at.things() {
-                self.log[thing.id * 100000 + self.server.at.tick] = (thing.near.x, thing.near.marks, thing.near.name)
+    fn frame(self) {
+        self.screen.frame(1 / 60)
+        self.wire.deliver(self.wire.now + 1 / 60)
+    }
+
+    fn note(self) {
+        for thing in self.server.at.things() {
+            self.log[thing.id * 100000 + self.server.at.tick] = (thing.near.x, thing.near.marks, thing.near.name)
+        }
+    }
+
+    fn check(self) {
+        for (id, thing) in self.screen.known {
+            let track = thing.track
+            let (x, marks, name) = self.log[id * 100000 + track.tick] ?? continue
+
+            if math.abs(track.near.x - x) > 0.0051 or track.near.marks != marks or track.near.name != name or track.tick < (self.last[id] ?? 0) {
+                self.wrong += 1
             }
 
-            for (id, thing) in self.screen.known {
-                let track = thing.track
-                let (x, marks, name) = self.log[id * 100000 + track.tick] ?? continue
-
-                if math.abs(track.near.x - x) > 0.0051 or track.near.marks != marks or track.near.name != name or track.tick < (self.last[id] ?? 0) {
-                    self.wrong += 1
-                }
-
-                self.last[id] = track.tick
-            }
+            self.last[id] = track.tick
         }
     }
 }
 
-fn crowd(player: Player, count: int, seed: int = 1, letters: int = 0) -> Crowd {
-    let random = Random.new(seed)
-
-    let act = || Rules(
+fn crowd_rules(random: Random, letters: int = 0, reach: number = 0) -> Rules[Member, Nothing, Nothing, Hands, Nothing] {
+    Rules(
         near: Member(),
         own: Nothing(),
         kept: Nothing(),
@@ -952,11 +960,17 @@ fn crowd(player: Player, count: int, seed: int = 1, letters: int = 0) -> Crowd {
                 }
             }
         },
+        place: |one| CFrame(one.near.x, 0, 0),
+        reach: reach,
     )
+}
+
+fn crowd(player: Player, count: int, seed: int = 1, letters: int = 0) -> Crowd {
+    let random = Random.new(seed)
 
     let made = Crowd(
-        server: host(act()),
-        screen: screen_of(act(), player, |_| {}),
+        server: host(crowd_rules(random, letters)),
+        screen: screen_of(crowd_rules(random, letters), player, |_| {}),
         wire: Wire(ping: 0.1, random: Random.new(seed)),
         random: random,
     )
@@ -997,6 +1011,78 @@ test("what a side holds is what the other goes on from, whatever is lost, late o
         expect(all.wrong == 0)
         expect(all.screen.holds > all.server.at.tick - 60)
     }
+}
+
+test("what is written once for many is what each of them holds, near and far, on any network") {
+    let random = Random.new(9)
+    let server = host(crowd_rules(random, reach: 40))
+    let sides: [Crowd] = []
+    var written = 0
+    var told = 0
+
+    for (i, name) in ["Ana", "Bo", "Cy", "Dee", "Eve", "Fay"].enumerate() {
+        let player = await join(name)
+        let wire = Wire(ping: if i <= 4 { 0.05 } else { 0.05 * i }, jitter: 0.02, loss: 5, random: Random.new(i))
+        let screen = screen_of(crowd_rules(random, reach: 40), player, |_| {})
+        connect(wire, server, screen)
+        sides.push(Crowd(server: server, screen: screen, wire: wire, random: random))
+    }
+
+    let theirs = sides.map(|side| server.add(side.screen.me))
+
+    for _ in 1..60 {
+        let _ = server.add()
+    }
+
+    let write = server.rules.near_sends.write
+
+    server.rules.near_sends.write = |at, near, since| {
+        if since != nil {
+            written += 1
+        }
+
+        write(at, near, since)
+    }
+
+    let newest = server.newest
+
+    server.newest = |player, data| {
+        told += server.viewer_of(player)!.knows.len()
+        newest(player, data)
+    }
+
+    for step in 1..600 {
+        for side in sides {
+            side.frame()
+        }
+
+        -- They walk along the others, who come near and are left behind.
+        for (i, thing) in theirs.enumerate() {
+            thing.near.x = 100 + 100 * math.sin(step / 60 + i / 4)
+        }
+
+        -- A step whose messages an error stopped: they go with the next one's.
+        if step % 100 == 0 {
+            server.at.tick += 1
+            server.collect()
+        }
+
+        server.turn()
+
+        for side in sides {
+            side.note()
+            side.check()
+        }
+    }
+
+    for side in sides {
+        expect(side.wrong == 0)
+        expect(side.screen.holds > server.at.tick - 60)
+    }
+
+    -- Four of the six hold about the same steps.
+    print("written {written} times for {told} told")
+    expect(written < told * 0.7)
 }
 
 test("who holds what was told is told only what changed, also who only watches") {

@@ -1116,6 +1116,7 @@ impl Writer<'_> {
             let filled = g.filled("a", "mine", s);
             g.line(&format!("filled = function(a, mine) return {filled} end,"));
             g.line("taken = taken,");
+            g.line("put = put,");
             g.depth -= 1;
             g.line("},");
         }
