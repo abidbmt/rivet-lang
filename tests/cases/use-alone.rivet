@@ -1,0 +1,19 @@
+-- One file on its own uses Rivet's framework as a game does.
+
+use rivet.hits.{ray}
+
+fn floor_at(x: number) -> string {
+    ray(Vector3(x, 5, 0), Vector3(0, -10, 0))?.Instance.Name ?? "nothing"
+}
+
+test("a ray finds the floor") {
+    Part(
+        Name: "Floor",
+        Size: Vector3(10, 1, 10),
+        Anchored: true,
+        Parent: workspace,
+    )
+
+    expect(floor_at(0) == "Floor")
+    expect(floor_at(20) == "nothing")
+}
