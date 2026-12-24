@@ -110,7 +110,7 @@ let rules = Rules(
 | `kind` | Where the others see it |
 |---|---|
 | `.Person` | Where it was a moment ago, about 190 ms on a rough connection, on a smooth curve |
-| `.Vehicle` | Where the server has it now: their machines run its step on from the last word of it |
+| `.Vehicle` | Where the server has it now: their machines run its step on from the last word of it, or its speed alone where it is too small on the screen to tell |
 | `.Together` | Beside their own car, at the same moment: for cars that touch, every machine runs all of them ([more](../../framework/act.md#drawing)) |
 | `.Rider(car.id)` | In the car, wherever that is drawn |
 

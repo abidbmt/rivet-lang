@@ -161,6 +161,19 @@ Sixty rifles start more than a thousand bursts a second. Each effect says how mu
 
 The room is `budget`: particles alive, lights lit, marks that stay, and effects begun in one frame. What is far or behind the player counts for less. A phone has less room than a PC, so it is the phone that leaves things out. The sound is always played, since the ear has an order of its own.
 
+## What has to be seen from afar
+
+A puff of dust 200 studs away is a few pixels. When the player has to see it, such as where their shot struck, say from where on it looks no smaller:
+
+```rivet
+client let STRUCK = Effect(
+    bursts: [smoke(6, 1.6, GREY)],
+    no_smaller: 100,
+)
+```
+
+At 200 studs its particles are now twice as large. A light alone is not seen by day, so give a hit that counts a `fire` or a dark `smoke`: a cloud shows by being darker or lighter than what is behind it.
+
 ## Only what happened, and once
 
 With [`rivet.act`](../../framework/act.md) a player's own blow shows at once, before the server has judged it. Now and then the server never lets it happen: they were struck down a moment earlier. `Moments` keeps what was shown for each event, and takes it back:

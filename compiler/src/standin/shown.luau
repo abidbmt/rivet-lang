@@ -90,6 +90,15 @@ return function(S, heard)
 		return x:IsA("GuiButton") and x.Active and x.Interactable
 	end
 
+	local function holds_button(x): boolean
+		for _, inside in x:GetDescendants() do
+			if is_button(inside) and inside.Selectable then
+				return true
+			end
+		end
+		return false
+	end
+
 	local function is_picture(x): boolean
 		return (x:IsA("ImageLabel") or x:IsA("ImageButton")) and x.Image ~= "" and x.ImageTransparency < 0.99
 	end
@@ -257,6 +266,9 @@ return function(S, heard)
 			end
 			if node.said ~= nil and box ~= nil then
 				local said = node.said
+				for _, sign in said.boxes do
+					add(node, "sign", `shows an empty box for {sign}, which Roblox's fonts don't have`)
+				end
 				if (said.left_out or 0) > 0 then
 					add(node, "lines", `has no room for its last {if said.left_out == 1 then "line" else `{said.left_out} lines`}`)
 				elseif x.TextTruncate == S.Enum.TextTruncate.None and not x.TextScaled
@@ -294,11 +306,11 @@ return function(S, heard)
 				end
 			end
 		end
-		-- An object that hears a click without being a button: no gamepad gets to it.
+		-- An object that hears a click without being a button: no gamepad gets to it, only to the buttons it may hold.
 		if device.input == "Gamepad" then
 			for _, node in all do
 				local x = node.object
-				if not x:IsA("GuiButton") and not x:IsA("TextBox") and not x.Selectable and heard(x, "InputBegan") then
+				if not x:IsA("GuiButton") and not x:IsA("TextBox") and not x.Selectable and heard(x, "InputBegan") and not holds_button(x) then
 					add(node, "pad", "hears a press (`InputBegan`), but a gamepad can't pick it: it isn't a button")
 				end
 			end
