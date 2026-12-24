@@ -242,6 +242,7 @@ end
 | `grouped(1234567)` | `"1,234,567"` |
 | `grouped(1234.5, places: 2)` | `"1,234.50"` |
 | `short(999)`, `short(1234)`, `short(45600000)` | `"999"`, `"1.23K"`, `"45.6M"` |
+| `short(1234, places: 1)` | `"1.2K"`: at most so many digits after the point |
 | `short(999999)` | `"999K"`: rounded down, never more than there is |
 | `count(1, "egg")`, `count(3, "egg")` | `"1 egg"`, `"3 eggs"` |
 | `count(2, "goose", "geese")` | `"2 geese"` |
