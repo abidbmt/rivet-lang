@@ -84,7 +84,7 @@ test("a way leads from base to base, through each gap of the ridge") {
     let from = base_of(1)
 
     for goal in [base_of(2), middle(64, 26), middle(64, 64), middle(64, 101)] {
-        expect(FIELD.ways.area_at(goal) == FIELD.ways.area_at(from))
-        expect(FIELD.wide.area_at(goal) == FIELD.wide.area_at(from))
+        expect(FIELD.ways.leads(from, goal))
+        expect(FIELD.wide.leads(from, goal))
     }
 }

@@ -1,5 +1,5 @@
-use ground.{Ground}
-use ways.{Ways, Route}
+use rivet.ways.{Ways}
+use ground.{Ground, CELL}
 
 -- The ground as each kind of unit walks it: a car needs more room.
 pub struct Field {
@@ -7,7 +7,12 @@ pub struct Field {
     wide: Ways
 
     fn of(ground: Ground) -> Field {
-        Field(ways: Ways.of(ground), wide: Ways.of(ground, wide: true))
+        let across = ground.across
+
+        Field(
+            ways: Ways.of(across, across, CELL, |x, z| ground.open(x, z)),
+            wide: Ways.of(across, across, CELL, |x, z| ground.open_wide(x, z)),
+        )
     }
 
     fn ways_for(self, kind: Kind) -> Ways {
@@ -35,7 +40,8 @@ pub struct Task {
 
 -- The way for all of one kind, and the places at its end that nobody took yet, the farthest first.
 pub struct March {
-    route: Route
+    ways: Ways
+    goal: Vector3
     free: [Vector3]
     count: int
     prey: Unit? = nil       -- whom it chases, instead of going to places
@@ -126,8 +132,8 @@ pub entity struct Unit {
     placed: bool = false
     sees_place: bool = false
 
-    -- Its own way there, for one that came to the end of the march and still doesn't see its place.
-    way: Route? = nil
+    -- Whether it goes there by itself: it came to the end of the march and still doesn't see its place.
+    alone: bool = false
     stuck: int = 0          -- looks since it last got anywhere
     close: int = 0          -- steps that it has been all but there
     handed: int = 0         -- times it was sent on for another
