@@ -1606,6 +1606,7 @@ local defaults = {
 	["Part.Shape"] = function()
 		return Enum.PartType.Block
 	end,
+	["MeshPart.MeshId"] = "",
 	["SpawnLocation.Neutral"] = true,
 	["Humanoid.Health"] = 100,
 	["Humanoid.MaxHealth"] = 100,
@@ -3391,6 +3392,13 @@ function methods.GetServerTimeNow(i)
 	local side = rec[i].side
 	side.server_time = math.max(side.server_time + 1e-6, epoch + frame * FRAME)
 	return side.server_time
+end
+
+-- Roughly where the hour and the latitude put it: up at 6 in the east, at noon as far from overhead as the latitude.
+function methods.GetSunDirection(i)
+	local light = rec[i].props
+	local hour, north = math.rad(((light.ClockTime or 14) - 6) * 15), math.rad(light.GeographicLatitude or 0)
+	return vector.create(math.cos(hour), math.sin(hour) * math.cos(north), math.sin(hour) * math.sin(north))
 end
 
 -- HttpService

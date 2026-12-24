@@ -1,0 +1,13 @@
+<roblox version="4">
+  <Item class="MaterialVariant" referent="RBX0">
+    <Properties>
+      <string name="Name">Sea</string>
+      <token name="BaseMaterial">1296</token>
+      <float name="StudsPerTile">512</float>
+      <token name="MaterialPattern">0</token>
+      <Content name="ColorMap"><url>rbxassetid://127170617923260</url></Content>
+      <Content name="NormalMap"><url>rbxassetid://121503435603291</url></Content>
+      <Content name="RoughnessMap"><url>rbxassetid://137927685671351</url></Content>
+    </Properties>
+  </Item>
+</roblox>
