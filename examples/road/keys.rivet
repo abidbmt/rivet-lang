@@ -14,7 +14,7 @@ pub client input struct Keys {
     @keys(.F, .ButtonL1, touch: "Other shell")
     swap: bool
 
-    @keys(.Q, .DPadLeft, touch: "Point")
+    @keys(.Q, .ButtonSelect, touch: "Point")
     point: bool
 
     @keys(.R, .ButtonL3, touch: "Back")

@@ -7,6 +7,7 @@ use measure.{Ride, ridden}
 use numbers.{METRE}
 use seats.{in_or_out, numbered, sit, sits_in, take_seat}
 use things.{Man, Mover, car_of, man_of}
+use umpire.{station}
 use view.{played}
 
 -- Getting in and out, changing seats while it rolls, and standing in the bed of a truck.
@@ -200,6 +201,12 @@ test("the turret stays as its gunner left it, on every screen") {
     let ana = await join("Ana")
     let ben = await join("Ben")
     await task.wait(1)
+
+    -- A car of their own, where no program takes the turret when he leaves it.
+    let number = station(.Heron, -640)
+    sit(mover_of(ana), number, 1)
+    sit(mover_of(ben), number, 2)
+    await task.wait(0.5)
     hold(ben, 0, 0, 1)
     await task.wait(5)
     press_seat(ben)

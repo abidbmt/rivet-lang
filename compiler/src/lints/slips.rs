@@ -358,6 +358,11 @@ impl<'a> Linter<'a> {
     /// first took.
     fn covered(&mut self, tests: &[ExprId]) {
         for (i, &t) in tests.iter().enumerate() {
+            // The same test again is said already.
+            let text = self.tree.sexp_expr(t);
+            if tests[..i].iter().any(|&a| self.tree.sexp_expr(a) == text) {
+                continue;
+            }
             let mut parts = vec![t];
             let mut k = 0;
             while k < parts.len() {
@@ -369,10 +374,8 @@ impl<'a> Linter<'a> {
             let found = parts.iter().find_map(|&x| {
                 let (value, r) = self.reach(x)?;
                 tests[..i].iter().find(|&&a| {
-                    self.tree.sexp_expr(a) != self.tree.sexp_expr(t)
-                        && self
-                            .reach(a)
-                            .is_some_and(|(v, all)| v == value && all.holds(&r))
+                    let above = self.reach(a);
+                    above.is_some_and(|(v, all)| v == value && all.holds(&r))
                 })
             });
             if let Some(&a) = found {

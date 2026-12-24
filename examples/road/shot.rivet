@@ -13,7 +13,7 @@ use outline.{mistakes}
 use pilot.{pilot}
 use plate.{limit}
 use rounds.{EXPLOSIVE, SOLID}
-use seats.{get_out, numbered}
+use seats.{get_out, numbered, sit}
 use shells.{fly, laid, speed_at}
 use story.{able, story}
 use things.{Car, Mover, Seat, man_of}
@@ -239,7 +239,11 @@ test("at 100 ms a shell hits what the gunner's screen had in its way, while both
     let ana = await join("Ana")
     let ben = await join("Ben")
     await task.wait(1)
-    let number = man_of(mover_of(ana).near)!.seat!.number
+
+    -- A car of their own, without a program to load for them.
+    let number = station(.Heron, -600)
+    sit(mover_of(ana), number, 1)
+    sit(mover_of(ben), number, 2)
     let target = station(.Heron, 0, side: .East)
     let struck: [Vector3] = []
     let way = [-1]

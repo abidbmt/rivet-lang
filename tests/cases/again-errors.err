@@ -90,3 +90,7 @@ again-errors.rivet:137:9: error[again]: `step` can go back and run this again, a
   137 |         most = 1
       |         ^^^^^^^^
      help: keep it in `car`, which does
+again-errors.rivet:153:23: error[again]: `step` can go back and run this again, and `Garage` is saved each time
+  153 |         let _ = await Garage.save(player)
+      |                       ^^^^^^^^^^^^^^^^^^^
+     help: it runs once under `if run.server`

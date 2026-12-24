@@ -1,0 +1,76 @@
+use arena.{arena}
+use pointing.{point_at}
+use seats.{crew_of, in_or_out, numbered, take_seat}
+use things.{Man, man_of}
+
+-- Programs in the seats that no player has.
+
+client remote fn try_seat(place: int) {
+    take_seat(place)
+}
+
+client remote fn try_door() {
+    in_or_out()
+}
+
+client remote fn try_point(at: Vector3) {
+    point_at(at)
+}
+
+fn man(player: Player) -> Man {
+    man_of(arena.of(player).find(|mover| man_of(mover.near) != nil)!.near)!
+}
+
+-- Who sits in the three seats: a player's name, "program" or "nobody".
+fn who(number: int) -> string {
+    let names = ["nobody", "nobody", "nobody"]
+
+    for (mover, place) in crew_of(number) {
+        names[place] = mover.player?.Name ?? "program"
+    }
+
+    names.join(" ")
+}
+
+test("programs take the seats that are left, and make room for players") {
+    let ana = await join("Ana")
+    await task.wait(3.5)
+    let number = man(ana).seat!.number
+    expect(who(number) == "Ana program program")
+
+    -- To the gun: the program there takes the wheel.
+    try_seat(ana, 2)
+    await task.wait(0.5)
+    expect(who(number) == "program Ana program")
+
+    let ben = await join("Ben")
+    await task.wait(1)
+    expect(who(number) == "Ben Ana program")
+
+    try_door(ben)
+    await task.wait(2)
+    expect(who(number) == "program Ana program")
+
+    try_door(ben)
+    await task.wait(1)
+    expect(who(number) == "Ben Ana program")
+
+    await leave(ben)
+    await task.wait(2)
+    expect(who(number) == "program Ana program")
+
+    -- Where she points, the program drives.
+    let (_, car) = numbered(number)!
+    let from = car.at.X
+    try_point(ana, Vector3(from + 40, 0, 0))
+    await task.wait(12)
+    let (_, car) = numbered(number)!
+    print("from {from} to {car.at.X}")
+    expect(math.abs(car.at.X - from - 40) < 8)
+
+    -- With nobody to drive, it stands.
+    try_door(ana)
+    await task.wait(5)
+    let (_, car) = numbered(number)!
+    expect(car.speed.Magnitude < 0.1)
+}
