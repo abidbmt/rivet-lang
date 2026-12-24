@@ -369,7 +369,7 @@ client fn orders() -> Frame {
 
 client fn radio() -> Frame {
     group() {
-        let yes = button("Understood", Mine.mine.paper.orders.find(|order| not order.heard) != nil)
+        let yes = button("Understood", Mine.mine.paper.orders.any(|order| not order.heard))
 
         on yes.Activated {
             heard_it()

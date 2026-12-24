@@ -141,41 +141,6 @@ client fn near_me() -> ScreenGui {
     }
 }
 
-client fn told_near(text: string, y: number, size: int) -> TextLabel {
-    TextLabel(
-        Text: text,
-        Visible: text != "" and not reading(),
-        AnchorPoint: Vector2(0.5, 0),
-        Position: UDim2(0.5, middle(), y, 0),
-        Size: width(),
-        AutomaticSize: .Y,
-        BackgroundTransparency: 1,
-        TextWrapped: true,
-        TextColor3: Color3.fromRGB(235, 235, 230),
-        TextStrokeTransparency: 0.2,
-        TextSize: size,
-        Font: .BuilderSansBold,
-    )
-}
-
-client fn near_me() -> ScreenGui {
-    ScreenGui(Name: "Near", ResetOnSpawn: false) {
-        fit()
-
-        -- A phone has room for them only under its buttons.
-        if room().X < 600 or room().Y < 500 {
-            Frame(AnchorPoint: Vector2(0, 1), Position: UDim2(0, middle(), 1, -8), Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
-                UIListLayout(HorizontalAlignment: .Center, Padding: UDim(0, 6))
-                told_near(state, 0, 16)
-                told_near(hint, 0, 16)
-            }
-        } else {
-            told_near(state, 0.31, 24)
-            told_near(hint, 0.64, 24)
-        }
-    }
-}
-
 client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
