@@ -3414,7 +3414,10 @@ pub struct Screen[N, O, K, H, E] {
             let ahead = self.ahead.remove(1)
 
             if let thing = ahead.thing {
-                self.meet(thing)
+                -- Given to her meanwhile it was there at once: it still is, or is gone, or there anew.
+                if not thing.gone and self.at.by_id[thing.id] == nil {
+                    self.meet(thing)
+                }
             } else if let what = ahead.what {
                 events.push(what)
             } else if self.at.by_id[ahead.gone] != self.known[ahead.gone] {
