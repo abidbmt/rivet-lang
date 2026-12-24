@@ -6,7 +6,7 @@ use numbers.{METRE}
 use pose.{shot_by, struck_by}
 use soldier.{Noise, Side, Soldier}
 use view.{away}
-use worn.{all_shown, show, take_away}
+use worn.{all_shown, has_room, show, take_away}
 
 -- The other soldiers on the screen.
 
@@ -88,7 +88,7 @@ pub client fn draw_others(dt: number) {
     let eye = eye_now()
 
     for man in screen.things() {
-        if man.id != me?.id and not draw_cheap(man, dt, eye) {
+        if man.id != me?.id and has_room(man.id, eye.size(man.near.at)) and not draw_cheap(man, dt, eye) {
             draw_one(man.id, man.near.side, stance_of(man), dt, eye)
         }
     }

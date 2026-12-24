@@ -7,9 +7,16 @@ use spec.{
 
 -- Two cars as numbers: wheels as rays, springs and tyres, and corners against the world and each other.
 pub struct Body {
+    @sent(nearest: 1 / 64, turn: 0.0015)
     at: CFrame = CFrame()
+
+    @sent(nearest: 0.1)
     velocity: Vector3 = Vector3.zero
+
+    @sent(nearest: 0.025)
     spin: Vector3 = Vector3.zero
+
+    @sent(nearest: 0.001)
     steer: number = 0
     still: bool = false
 }

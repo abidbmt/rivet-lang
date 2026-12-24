@@ -1,0 +1,17 @@
+pub player struct Purse {
+    coins: int = 0
+    names: [string] = []
+}
+
+synced var round = 1
+
+server remote fn earn(player: Player, by: int) {
+    let purse = Purse.of(player) ?? return
+    purse.coins += by % 10
+    purse.names.push("a coin")
+    round += 1
+}
+
+client {
+    print("{Purse.mine.coins} {Purse.mine.names.len()} {round}")
+}
