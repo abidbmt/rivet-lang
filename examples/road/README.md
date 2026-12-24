@@ -28,6 +28,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [surface.rivet](surface.rivet) | The ground as one surface of triangles, from the numbers the wheels use |
 | [world.rivet](world.rivet), [drawn.rivet](drawn.rivet) | The valley, the vehicles and the men as grey boxes |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
+| [dashboard.rivet](dashboard.rivet), [lever.rivet](lever.rivet) | The driver's dials, with their lamp and what it means, and his hand on the gear lever |
 | [taught.rivet](taught.rivet) | What the road teaches, a key and a few words once: to drive, to show the crew an enemy, the gun, its sight and its other shell |
 | [shots.rivet](shots.rivet), [sounds.rivet](sounds.rivet) | What is seen and heard of a shot |
 | [pilot.rivet](pilot.rivet), [fighter.rivet](fighter.rivet), [programs.rivet](programs.rivet) | A program that drives along the road, one that sees, aims and misses as a man does, and the vehicles they crew |
@@ -40,6 +41,8 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 A new player begins at the wheel, on a straight road of 150 metres, and with W alone stays on it for 230. E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret. The right mouse button looks through the sight, or the commander's glasses: held, or a tap for each of their two steps, and the wheel goes between them. V goes behind the car, and the gunner aims from there too, at the middle of the picture; the ring is where the gun points.
 
 The driver: W and S are the pedal, and against the way it rolls, it brakes. A and D steer: half a second from the middle all the way, so that a tap is a small correction. Space is the brake, and R puts a car that stands still back on the road, after 3 seconds, so that it is no way to dodge a shell. On foot, the same keys walk.
+
+The gears change by themselves. X and Z take the lever, up and down, and C lets go of it. By hand a low gear holds the car on the way down, and too high a one at a stand stalls the engine; W starts it again. Five dials say how fast, how many turns, how hot, and what oil and fuel are left. When the lamp is lit, a line says why. Three minutes at full power up 30 in 100 bring its water to 103 degrees, just under boiling, and the wind on the flat cools it again. With a hole in the radiator the lamp comes after 40 seconds, and it seizes after two and a half minutes.
 
 The gunner: what he aims at is a way in the valley, not in the car, so it stays when the driver turns. A gyroscope takes 95% of the car's rocking off the gun (`steadied` in the turret's table), and his picture stays level: at 38 km/h over the ruts the gun stays within a tenth of a degree. The faster the car, the more is left, so the best shot is still fired from a halt. A turret that was hit isn't steadied. The left button fires, and F puts the other shell in. The sight's lines say where a shell comes down at 400, 600, 800 and 1,000 metres. The solid shell goes through armour. The explosive one bursts on it, and is for trucks, wheels and men. The commander loads, so without him it takes 6 seconds instead of 2.7. Q shows the crew what is in the middle of the picture, and how far it is.
 
@@ -58,7 +61,7 @@ The sounds of shots and steel are the farm's file, slowed down: see [its list](.
 | What | Number | From |
 |---|---|---|
 | Weight, crew, length | 7.6 t, 3, 4 m | Daimler Armoured Car, [tank data](https://www.wwiitanks.co.uk/FORM-Tank_Data.php?I=376) |
-| Engine, gears | 95 hp, 5 gears with a fluid flywheel | [Wikipedia](https://en.wikipedia.org/wiki/Daimler_armoured_car) |
+| Engine, gears | 95 hp at 3,600 turns, 5 gears with a fluid flywheel | [Wikipedia](https://en.wikipedia.org/wiki/Daimler_armoured_car) |
 | Fastest, steepest | 80 km/h, 1 in 2 | the same |
 | The gun's sight | 21 degrees wide | [2-pounder](https://en.wikipedia.org/wiki/Ordnance_QF_2-pounder) |
 | The solid shell | 1.08 kg, 792 m/s; through 64, 58, 46 and 37 mm at 200, 400, 800 and 1,200 m, there in 0.26, 0.54, 1.16 and 1.85 s | [the 2-pounder](https://www.wwiitanks.co.uk/FORM-Tank_Data.php?I=376) |
@@ -69,7 +72,7 @@ The sounds of shots and steel are the farm's file, slowed down: see [its list](.
 | A wheel's way up and down | 41 cm | Commercial Motor, 4 February 1944 |
 | Grip and rolling | gravel 0.6 and 0.55, dry earth 0.68 and 0.65, wet earth 0.55 and 0.4 to 0.5 | [a table of the 1970s and 1980s](https://hpwizard.com/tire-friction-coefficient.html) |
 
-Worked out from those: the gears' ratios, so that first climbs 1 in 2 and fifth reaches 80 km/h. Guessed: how hard the engine pulls below its best, how far the springs give, the brakes, the grip of grass and mud, how fast the turret's cranks turn it, 18 degrees a second, how long the gunner takes to load alone, and that the explosive shell breaks 8 mm. The sight shows 11 degrees instead of the real 21: on a screen, a car 500 metres away would otherwise be 30 dots wide. Its second step, 4.5 degrees, is for the game. The real Daimler's gun wasn't steadied; that of another armoured car of its time, the [T17E1 Staghound](https://en.wikipedia.org/wiki/T17E1_Staghound), was. How long a man is out, and how long a car burns, is for the game. No test of the real car's braking was found, so the braking is held against its grip.
+Worked out from those: the gears' ratios, so that first climbs 1 in 2 and fifth reaches 80 km/h. Guessed: how hard the engine pulls below its best, how heavy it spins, how much water, oil and fuel it holds and how fast they heat, how far the springs give, the brakes, the grip of grass and mud, how fast the turret's cranks turn it, 18 degrees a second, how long the gunner takes to load alone, and that the explosive shell breaks 8 mm. The sight shows 11 degrees instead of the real 21: on a screen, a car 500 metres away would otherwise be 30 dots wide. Its second step, 4.5 degrees, is for the game. The real Daimler's gun wasn't steadied; that of another armoured car of its time, the [T17E1 Staghound](https://en.wikipedia.org/wiki/T17E1_Staghound), was. How long a man is out, and how long a car burns, is for the game. No test of the real car's braking was found, so the braking is held against its grip.
 
 What the tests say: 82 km/h at most, 50 km/h after 23 seconds, 11.6 metres from side to side in its tightest circle, up 1 in 2 at 5 km/h, and less than a millimetre in a minute on 20 degrees. On a Roblox server a step of the car takes 30 microseconds of its 16,667.
 

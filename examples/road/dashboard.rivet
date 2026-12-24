@@ -89,11 +89,11 @@ client fn dashboard() -> ScreenGui {
         ) {
             UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 10), VerticalAlignment: .Bottom, SortOrder: .LayoutOrder)
 
-            dial("km/h", speed, 0, fastest, says: "{speed}", marks: 5, size: if small() { 74 } else { 128 })
-            dial("turns", turns, 0, most, red_over: limit, says: gear, marks: 4, size: if small() { 74 } else { 128 })
-            dial("water", heat, 40, 140, red_over: 104, marks: 5, size: if small() { 62 } else { 112 })
-            dial("oil", oil, 0, 5, red_under: 0.9, marks: 5, size: if small() { 62 } else { 112 })
-            dial("fuel", fuel, 0, 100, red_under: 10, marks: 4, size: if small() { 62 } else { 112 })
+            dial("km/h", speed, 0, fastest, says: "{speed}", marks: 5, size: if small() { 66 } else { 128 })
+            dial("turns", turns, 0, most, red_over: limit, says: gear, marks: 4, size: if small() { 66 } else { 128 })
+            dial("water", heat, 40, 140, red_over: 104, marks: 5, size: if small() { 56 } else { 112 })
+            dial("oil", oil, 0, 5, red_under: 0.9, marks: 5, size: if small() { 56 } else { 112 })
+            dial("fuel", fuel, 0, 100, red_under: 10, marks: 4, size: if small() { 56 } else { 112 })
             lamp(warns)
         }
     }
