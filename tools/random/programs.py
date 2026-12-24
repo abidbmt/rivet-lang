@@ -1281,7 +1281,7 @@ class Maker:
         own = [
             lambda: Node("set", [f"{n}.x = ", self.small(inner)]),
             lambda: Node("set", [f"{n}.hp -= ", self.number(0, 3)]),
-            lambda: Node("set", [f"{n}.goal = .Hunt({n}.x, since: ", self.int(inner, 1), ")"]),
+            lambda: Node("set", [f"{n}.goal = .Hunt(", self.call("int", name(n, "Foe"), ".x"), ", since: ", self.int(inner, 1), ")"]),
             lambda: Node("raw", [f"{n}.goal = .Idle"]),
             lambda: Node("raw", [f'print("foe {{{n}.x}} {{{n}.hp}} {{{n}.goal}}")']),
             lambda: Node("raw", [f"if {n}.goal == .Idle ", block([Node("set", [f"{n}.goal = .Rest(", self.int(inner, 1), ")"])])]),
