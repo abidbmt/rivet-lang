@@ -108,12 +108,13 @@ def main_checkout(commit):
 
 
 def newest_green():
-    """Main's newest commit whose checks all passed."""
+    """Main's newest commit whose checks all passed. One whose tests were left to a newer merge doesn't count."""
     run("git", "fetch", "-q", "origin", "main")
     for commit in run("git", "log", "-30", "--format=%H", "origin/main").split():
         path = f"repos/abidbmt/rivet-lang/commits/{commit}/check-runs?per_page=100"
-        ends = [one["conclusion"] for one in json.loads(run("gh", "api", path))["check_runs"]]
-        if ends and all(end in ("success", "skipped", "neutral") for end in ends):
+        ends = [(one["name"], one["conclusion"]) for one in json.loads(run("gh", "api", path))["check_runs"]]
+        tested = any(name.startswith("tests") and end == "success" for name, end in ends)
+        if tested and all(end in ("success", "skipped", "neutral") for _, end in ends):
             return commit
     raise RuntimeError("none of main's last 30 commits passed its checks")
 

@@ -1,94 +1,41 @@
-use rivet.act.{RATE}
 use arena.{arena}
-use fighter.{Fighter, kind_of, start, turned, yaw_to}
-use kinds.{KINDS, Kind, kind_named}
+use fighter.{Led, body_of, fight, start}
+use kinds.{KINDS, kind_named}
 use map.{marked, middle}
-use numbers.{METRE, NOTICES_IN, CALLS, SEARCHES, LIES_FOR, RING, RING_WIDE}
-use senses.{Mind, after, learn, sense}
-use turns.{give_back, may_strike}
+use numbers.{MANNERS}
+use senses.{senses}
+use rivet.turns.{Minds}
 use ways.{WAYS}
 
--- What the enemies want. They press the same keys as a player.
+-- The enemies: who stands where, and what they are like. How they come, wait their turn and strike is `rivet.turns`.
 
-pub enum Plan {
-    -- Standing at their post.
-    Rest
+pub let minds = Minds(
+    arena: arena,
+    fight: fight,
+    habits: |near| body_of(near).habits,
+    senses: senses,
+    heading: |from, to| WAYS.heading(from, to),
+    how: MANNERS,
+    noticed: |man| arena.tell(man, .Notice(man.id)),
+)
 
-    -- Something is there: it turns, and calls the others a moment later.
-    Notice
-    Come
-
-    -- Round the player, just out of reach, until it is its turn.
-    Circle(side: int, guard: bool)
-
-    -- So many more blows, or the heavy one.
-    Strike(left: int, heavy: bool)
-    Back
-
-    -- To where it last knew the player, and then home.
-    Search
-    Return
-}
-
-pub struct Foe {
-    man: Fighter
-    mind: Mind = Mind()
-    plan: Plan = .Rest
-
-    -- The steps at which the plan began and is over.
-    since: int = 0
-    till: int = 0
-
-    -- How many stand nearer to the same player.
-    behind: int = 0
-
-    -- Whether it has fallen, and what is to be done then is done.
-    done: bool = false
-
-    -- How far it is from whom it is after.
-    fn off(self) -> number {
-        (self.mind.last - self.man.near.at).Magnitude
-    }
-
-    -- Whether the plan has had its time.
-    fn over(self) -> bool {
-        arena.at.tick >= self.till
-    }
-}
-
-pub var foes: [Foe] = []
-
--- What is to be done when one falls.
-pub let fell: [fn(Foe)] = []
-var luck = Random.new()
-
--- For a test: the same fights again.
-pub fn seed(number: int) {
-    luck = Random.new(number)
-}
-
-pub fn foe_at(kind: int, at: Vector3, facing: number = 0) -> Foe {
+pub fn foe_at(kind: int, at: Vector3, facing: number = 0, hunts: bool = false) -> Led {
     let man = arena.add()
     man.near.kind = kind
     man.near.side = 2
     man.kept().home = at
     man.kept().facing = facing
-    man.hands.yaw = facing
     start(man)
-    let made = Foe(man: man)
-    foes.push(made)
-    made
+    minds.add(man, at, facing: facing, hunts: hunts)
 }
 
-pub fn foe(kind: string, column: int, row: int, facing: number = 0) -> Foe {
+pub fn foe(kind: string, column: int, row: int, facing: number = 0) -> Led {
     foe_at(kind_named(kind), middle(column, row), facing)
 }
 
 -- One of a rush: it knows where to go.
-pub fn hunter(kind: string, at: Vector3) -> Foe {
-    let made = foe_at(kind_named(kind), at)
-    made.mind.hunts = true
-    made
+pub fn hunter(kind: string, at: Vector3) -> Led {
+    foe_at(kind_named(kind), at, hunts: true)
 }
 
 -- Everybody at their post, where the map has their letter.
@@ -99,270 +46,7 @@ pub fn post_all() {
         }
 
         for at in marked(kind.mark) {
-            let _ = foe_at(i, at, luck.NextNumber(-3, 3))
+            let _ = foe_at(i, at, minds.luck.NextNumber(-3, 3))
         }
-    }
-}
-
-pub fn remove(foe: Foe) {
-    give_back(foe.man)
-    arena.remove(foe.man)
-    foes = foes.filter(|other| other != foe)
-}
-
--- The visit is over: they let go of everybody and walk home.
-pub fn let_go() {
-    for foe in foes {
-        foe.mind.rests = true
-        foe.mind.hunts = false
-        foe.mind.of = nil
-        plan(foe, .Return)
-    }
-}
-
--- How far the nearest enemy who is after somebody is from a place.
-pub fn danger(at: Vector3) -> number {
-    var least = math.huge
-
-    for foe in foes {
-        if foe.mind.of != nil and foe.man.near.doing != .Fallen {
-            least = math.min(least, (foe.man.near.at - at).Magnitude)
-        }
-    }
-
-    least
-}
-
--- What the enemies' hands do in this step.
-pub fn think() {
-    if arena.at.tick % 15 == 0 {
-        line_up()
-    }
-
-    for foe in foes {
-        let near = foe.man.near
-
-        if near.doing != .Fallen {
-            want(foe)
-        } else if near.since.age() > LIES_FOR {
-            remove(foe)
-        } else if not foe.done {
-            foe.done = true
-            give_back(foe.man)
-            foe.plan = .Rest
-            foe.mind.of = nil
-
-            for tell in fell {
-                tell(foe)
-            }
-        }
-    }
-}
-
--- Who stands in which ring round the player they are after.
-fn line_up() {
-    after.clear()
-    let all = foes.filter(|foe| foe.mind.of != nil)
-    all.sort(|a, b| a.off() < b.off())
-
-    for foe in all {
-        let of = foe.mind.of ?? continue
-        foe.behind = after[of] ?? 0
-        after[of] += 1
-    }
-}
-
-fn plan(foe: Foe, to: Plan, least: number = 0, most: number = 0) {
-    match foe.plan {
-        Strike(_, _) => give_back(foe.man)
-        _ => {}
-    }
-
-    foe.plan = to
-    foe.since = arena.at.tick
-    foe.till = foe.since + math.round(luck.NextNumber(least, most) * RATE)
-}
-
-fn circle(foe: Foe, kind: Kind) {
-    let side = if luck.NextNumber() < 0.5 { -1 } else { 1 }
-    plan(foe, .Circle(side, luck.NextNumber() < kind.guards), 0.4, 1.4)
-}
-
--- The others nearby learn of it too.
-fn call(foe: Foe) {
-    let player = arena.at.thing(foe.mind.of ?? return) ?? return
-
-    for other in foes {
-        if other.mind.of == nil and other.man.near.doing != .Fallen and (other.man.near.at - foe.man.near.at).Magnitude < CALLS {
-            learn(other.mind, player)
-            plan(other, .Notice, 0.2, 0.6)
-        }
-    }
-}
-
--- Towards a place, round the walls.
-pub fn head_for(man: Fighter, to: Vector3, run: bool) {
-    man.hands.yaw = yaw_to(WAYS.heading(man.near.at, to) ?? return)
-    man.hands.walk = Vector2(0, 1)
-    man.hands.run = run
-}
-
-fn want(foe: Foe) {
-    let man = foe.man
-    let mind = foe.mind
-    let hands = man.hands
-    let kind = kind_of(man.near)
-    hands.there = true
-    hands.walk = Vector2.zero
-    hands.run = false
-    hands.guard = false
-
-    -- Eyes and ears a few times a second, each in its own step.
-    if (arena.at.tick + man.id) % 8 == 0 and not mind.rests and sense(man, mind) {
-        arena.tell(man, .Notice(man.id))
-        plan(foe, .Notice, NOTICES_IN, NOTICES_IN)
-    }
-
-    let player = arena.at.thing(mind.of ?? 0)
-
-    if player == nil or player?.near.doing == .Fallen {
-        mind.of = nil
-        idle(foe)
-        return
-    }
-
-    let player = player ?? return
-    let way = player.near.at - man.near.at
-    let far = way.Magnitude
-    let reach = kind.arm + kind.blade
-    hands.yaw = yaw_to(way)
-
-    -- Struck too often, it strikes back at once, whoever's turn it is.
-    if man.near.flinched >= kind.patience and man.near.doing == .Ready {
-        plan(foe, .Strike(2, false), 1, 1)
-    }
-
-    match foe.plan {
-        Rest | Search | Return => plan(foe, .Come)
-        Notice => {
-            hands.yaw = yaw_to(mind.last - man.near.at)
-
-            if foe.over() {
-                call(foe)
-                plan(foe, .Come)
-            }
-        }
-        Come => {
-            if arena.at.tick - mind.at > 30 {
-                head_for(man, mind.last, true)
-
-                if (mind.last - man.near.at).Magnitude < 1 * METRE {
-                    mind.of = nil
-                    plan(foe, .Search, SEARCHES, SEARCHES)
-                }
-            } else {
-                head_for(man, player.near.at, far > 5 * METRE)
-
-                if far < reach + 0.3 * METRE + RING_WIDE * (foe.behind // RING + 1) {
-                    circle(foe, kind)
-                }
-            }
-        }
-        Circle(side, guard) => {
-            let ring = foe.behind // RING
-            let off = (far - reach - RING_WIDE * (ring + 1)) / METRE
-            hands.guard = guard
-
-            if ring == 0 {
-                hands.walk = Vector2(side * 0.7, math.clamp(off, -0.8, 0.8))
-            } else if math.abs(off) > 0.7 {
-                hands.walk = Vector2(0, math.clamp(off, -0.8, 0.8))
-            } else if math.abs(turned(man.near.yaw, hands.yaw)) < 0.4 {
-                -- The rings behind stand still while they may.
-                hands.yaw = man.near.yaw
-            }
-
-            if off > 3 or arena.at.tick - mind.at > 30 {
-                plan(foe, .Come)
-            } else if ring > 0 {
-                foe.till = math.max(foe.till, arena.at.tick)
-            } else if foe.over() and may_strike(player, man, arena.at.tick - foe.till, luck.NextNumber()) {
-                let heavy = luck.NextNumber() < kind.heavies
-                plan(foe, .Strike(if heavy { 1 } else { luck.NextInteger(1, kind.row) }, heavy), 2, 2)
-            }
-        }
-        Strike(left, heavy) => strike(foe, left, heavy, far - reach)
-        Back => {
-            hands.walk = Vector2(0, if far < reach + 1.5 * METRE { -1 } else { 0 })
-
-            if foe.over() {
-                circle(foe, kind)
-            }
-        }
-    }
-}
-
-fn strike(foe: Foe, left: int, heavy: bool, gap: number) {
-    let man = foe.man
-
-    match man.near.doing {
-        Ready => {
-            man.hands.walk = Vector2(0, 1)
-
-            if left == 0 or foe.over() {
-                plan(foe, .Back, 0.5, 1)
-            } else if gap < 0.25 * METRE {
-                press(foe, left, heavy)
-            }
-        }
-        Cut(n) => {
-            -- The next blow is pressed as the last one ends.
-            let blow = kind_of(man.near).blows[n]
-            let done = man.near.since.age() - blow.wind - blow.live
-
-            if left > 0 and blow.next > 0 and done >= 0 and done < 0.02 {
-                press(foe, left, heavy)
-            }
-        }
-        Guard => {}
-        _ => plan(foe, .Back, 0.4, 0.8)
-    }
-}
-
-fn press(foe: Foe, left: int, heavy: bool) {
-    if heavy {
-        foe.man.hands.heavy.press()
-    } else {
-        foe.man.hands.cut.press()
-    }
-
-    foe.plan = .Strike(left - 1, heavy)
-    foe.till = arena.at.tick + RATE * 2
-}
-
--- With nobody to go after: a look round where it lost them, and home.
-fn idle(foe: Foe) {
-    let man = foe.man
-
-    match foe.plan {
-        Rest => {}
-        Search => {
-            man.hands.yaw = man.near.yaw + math.sin((arena.at.tick - foe.since) / RATE * 1.5) * 0.5
-
-            if foe.over() {
-                plan(foe, .Return)
-            }
-        }
-        Return => {
-            let home = man.kept().home
-
-            if (home - man.near.at).Magnitude < 0.5 * METRE {
-                man.hands.yaw = man.kept().facing
-                plan(foe, .Rest)
-            } else {
-                head_for(man, home, false)
-            }
-        }
-        _ => plan(foe, .Search, SEARCHES, SEARCHES)
     }
 }
