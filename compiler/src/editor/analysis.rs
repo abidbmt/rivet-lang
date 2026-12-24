@@ -115,7 +115,9 @@ pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
             return a;
         }
     };
-    let (mut program, mut diags, names) = crate::check::check_names(&tree, &file.parts, at);
+    let (mut program, mut diags, names) = crate::assets::found::with(file.found.as_ref(), || {
+        crate::check::check_names(&tree, &file.parts, at)
+    });
     program.carry();
     if file.api().is_some_and(|p| p.plugin) {
         diags.extend(crate::plugin::mistakes(&tree));

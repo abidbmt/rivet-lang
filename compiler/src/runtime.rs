@@ -6873,7 +6873,8 @@ end"#;
 /// Asset structs (`asset struct Axe`): each field a table of its name,
 /// class, id and what to set, whose template `Animation` or `Sound` is made the first
 /// time it is used, so a program that never plays one makes none, and off
-/// Roblox no Instance is needed. `rivet_asset(item, x)` is `Axe.of(x).chop`:
+/// Roblox no Instance is needed; a model's is in the place, under the name
+/// of its struct, `of` (`assets::PLACE`). `rivet_asset(item, x)` is `Axe.of(x).chop`:
 /// on the first read for that Instance, an `AnimationTrack` loaded on its
 /// `Animator`, or a `Sound` put inside it, whose copies `rivet_voices` keeps
 /// (`VOICES`); after that, the same one. What
@@ -6883,7 +6884,11 @@ end"#;
 /// from inlining them, so a stop names the line that read the asset.
 pub const ASSETS: &str = r#"local function rivet_template(item: any): Instance
 	local t = item.template
-	if t == nil then
+	if t == nil and item.of ~= nil then
+		local all = game:GetService("ReplicatedStorage"):WaitForChild("Rivet")
+		t = all:WaitForChild(item.of):WaitForChild(item.name)
+		item.template = t
+	elseif t == nil then
 		t = Instance.new(item.class)
 		t.Name = item.name
 		if item.class == "Animation" then

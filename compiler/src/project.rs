@@ -36,6 +36,7 @@ use crate::editor::repair;
 use std::path::{Path, PathBuf};
 
 use crate::archive;
+use crate::assets;
 
 use crate::optimize::Level;
 use crate::place::{Dom, Instance, Value};
@@ -854,6 +855,9 @@ pub fn load_using(
         texts.insert(name.clone(), text);
     }
     crate::framework::add(&all, &mut texts).map_err(LoadError::Io)?;
+    if let Some(text) = texts.get_mut("rivet/credits.rivet") {
+        *text = crate::assets::found::credits_in(text, dir, root).map_err(LoadError::Io)?;
+    }
     let no_lines = std::collections::HashMap::new();
     let names = Aliases {
         scopes: &scopes,
@@ -902,6 +906,8 @@ pub fn load_using(
         file.products = made.ids.into_iter().collect();
     }
     file.assets = crate::assets::ids(dir).map_err(LoadError::Io)?;
+    let found = crate::assets::found::find(dir, root, &file.text).map_err(LoadError::Io)?;
+    file.found = Some(std::sync::Arc::new(found));
     file.saves = crate::saves::read(dir).map_err(LoadError::Io)?;
     file.dir = Some(dir.to_path_buf());
     Ok(file)
@@ -1257,19 +1263,50 @@ pub fn build_for(dir: &Path, level: Level, studio: bool) -> Result<Built, String
         } else {
             Vec::new()
         };
-        for (path, _) in wanted {
-            if !file.assets.contains_key(&path) {
-                in_studio.push((dir.join(&path), format!("{folder}/{path}")));
+        // A sound or an image is played from there as it is now, whatever
+        // was uploaded of it. Studio plays neither of the others from a file.
+        for w in wanted {
+            let changed = file.found.as_ref().is_some_and(|f| assets::changed(f, &w));
+            let plays = matches!(w.kind, assets::Kind::Sound | assets::Kind::Image);
+            if plays && (changed || !file.assets.contains_key(&w.key)) {
+                file.assets.remove(&w.key);
+                in_studio.push((dir.join(&w.key), format!("{folder}/{}", w.key)));
             }
         }
         file.in_studio = Some(folder);
     }
     let sides =
         crate::compile_sides(&file, level).map_err(|d| crate::diag::render_all(&d, &file))?;
-    let (place, kept) = place_parts(&dir)?;
+    let (place, mut kept) = place_parts(&dir)?;
+    let mut warnings = crate::diag::render_all(&sides.warnings, &file);
+    let over = file
+        .found
+        .as_ref()
+        .and_then(|f| assets::over_view(f, &kept, &sides.models));
+    let stops = sides.warnings.iter().filter(|d| {
+        use crate::lints::Lint;
+        matches!(
+            d.lint,
+            Some(Lint::NoCredit | Lint::ChangedSince | Lint::OverLimit)
+        )
+    });
+    let mut why: String = stops
+        .map(|d| {
+            let error = crate::diag::Diagnostic::new(d.span, d.message.clone());
+            error.help(d.help.clone().unwrap_or_default()).render(&file)
+        })
+        .collect();
+    why.push_str(over.as_deref().unwrap_or(""));
+    // In Studio a game is still being made; what players get is whole.
+    if !studio && !why.is_empty() {
+        return Err(format!(
+            "{why}nothing is built while players would get this"
+        ));
+    }
+    warnings.push_str(over.as_deref().unwrap_or(""));
+    kept.extend(sides.models);
     // Where its saves are, so a later build that loses one says so.
     crate::saves::write(&dir, &sides.saves)?;
-    let warnings = crate::diag::render_all(&sides.warnings, &file);
     let luau = sides.server;
 
     let scripts = vec![

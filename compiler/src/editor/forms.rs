@@ -140,7 +140,7 @@ const FORMS: &[Form] = &[
         "struct",
         "guides/assets.md",
         ASSETS,
-        "Animations, sounds and images",
+        "Models, animations, sounds and images",
     ),
     (
         "value",

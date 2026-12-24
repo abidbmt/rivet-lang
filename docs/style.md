@@ -1709,6 +1709,39 @@ let coin = ImageLabel(Image: "rbxassetid://86471768414552", Parent: hud)
 
 A sound or an image the game has as a file is named by that file, `@file("sounds/ding.ogg")`, and `rivet assets` uploads it; nobody uploads it by hand and copies its number.
 
+A model is a field too, and its parts and points are read by the names its file gives them. The muzzle is an empty in Blender, not a `Vector3` typed into the code, and when the magazine clicks is a moment of the animation, not a number copied from it.
+
+```rivet,piece
+asset struct Carbine {
+    @file("art/carbine.glb")
+    gun: Model
+
+    @file("art/carbine.glb")
+    reload: Animation
+}
+
+fn muzzle_of(gun: Carbine.gun) -> Vector3 {
+    gun.Body.Muzzle.WorldPosition
+}
+
+fn is_mag_out(since: number) -> bool {
+    since >= Carbine.reload.moments.mag_out
+}
+```
+
+```rivet,avoid
+let MUZZLE = Vector3(0, 0.5, -3.5)
+let MAG_OUT = 0.33
+
+fn muzzle_of(gun: Carbine) -> Vector3 {
+    gun.Body.CFrame * MUZZLE
+}
+
+fn is_mag_out(since: number) -> bool {
+    since >= MAG_OUT
+}
+```
+
 A character's own walk, run and idle are an `asset struct` that says it is `Moves`, given with `Heavy.animate(body) until log`, not a fork of Roblox's `Animate` script or its values changed by hand.
 
 ```rivet
