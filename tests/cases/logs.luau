@@ -48,7 +48,7 @@ do
 	end
 end
 
-@native local function rivet_show_list_string_int(value: {any})
+@native local function rivet_text_list_string_int(value: {any})
 	local parts: {any} = {}
 
 	for item: string, held: number in value do
@@ -120,6 +120,6 @@ Players.PlayerAdded:Connect(rivet_thread("`on` at logs.rivet:14", function(playe
 end, true))
 
 rivet_logs:Warn("could not buy {\"sword\"}: {5} coins, needs {prices[\"sword\"] ?? 0}", { ["\"sword\""] = "sword", ["5"] = 5, ["prices[\"sword\"] ?? 0"] = prices["sword"] or 0 })
-rivet_logs:Output("{prices.len()} things on sale: {prices}, open {true}", { ["prices.len()"] = rivet_map_len(prices), prices = rivet_show_list_string_int(prices), ["true"] = tostring(true) })
+rivet_logs:Output("{prices.len()} things on sale: {prices}, open {true}", { ["prices.len()"] = rivet_map_len(prices), prices = rivet_text_list_string_int(prices), ["true"] = tostring(true) })
 rivet_logs:Output("braces {{as written}}, a }} alone, and {1 + 2} {1 + 2}", { ["1 + 2"] = 3 })
 print("no values")

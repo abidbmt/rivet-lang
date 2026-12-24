@@ -328,6 +328,16 @@ pub fn does(p: &Program, e: TExprId) -> Does {
     }
 }
 
+/// Whether working out `e` could change anything: it calls something, changes
+/// a list or a map, or has lines of its own.
+pub fn may_change(p: &Program, e: TExprId) -> bool {
+    let mut found = false;
+    p.each_expr(e, &mut |x| {
+        found |= does(p, x).changes || p.inner_blocks(x).iter().any(|b| !b.stmts.is_empty());
+    });
+    found
+}
+
 /// Every function's and every handler's changes, with what they call and
 /// what Roblox may run inside them.
 pub struct Analysis {

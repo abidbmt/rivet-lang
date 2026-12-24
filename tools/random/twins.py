@@ -377,7 +377,8 @@ WORDS = """
 end local function then do repeat elseif goto export typeof table select unpack rawget getmetatable
 setmetatable value values items rest key index count list result error_ next_ pairs xs ys n_ total_ m1_ _1
 _2 _3 _4 program module game_ script_ rivet Spark_at Spark_n P_poke P_score K_score V_add V_1_2
-Scored_twice Box_swap xs_item gl_len
+Scored_twice Box_swap xs_item gl_len rivet_sort rivet_slot rivet_past_end rivet_nonzero rivet_thread
+rivet_value_up rivet_make_V rivet_add_Spark rivet_err rivet_top RivetSet rivet_
 """.split()
 # Names that a trait, a test or a printed line holds to.
 KEEP = {"work", "ana", "next", "score", "twice", "bell", "deal", "trade", "foe", "tested", "back", "lot", "hits", "bid", "lamp", "seen", "best", "rang"}

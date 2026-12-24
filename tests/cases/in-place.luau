@@ -1,11 +1,11 @@
 -- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
-local rivet_show_Ore, rivet_show_list_string_number
+local rivet_text_Ore, rivet_text_list_string_number
 
-@native local function rivet_show_list_Ore_int(value: {any})
+@native local function rivet_text_list_Ore_int(value: {any})
 	local parts: {any} = {}
 
 	for item: number, held: number in value do
-		table.insert(parts, `{rivet_show_Ore(item)}: {held}`)
+		table.insert(parts, `{rivet_text_Ore(item)}: {held}`)
 	end
 
 	local function _1(a: string, b: string)
@@ -16,7 +16,7 @@ local rivet_show_Ore, rivet_show_list_string_number
 	return if rivet_map_len(value) == 0 then "[:]" else "[" .. table.concat(parts, ", ") .. "]"
 end
 
-@native function rivet_show_Ore(value: number)
+@native function rivet_text_Ore(value: number)
 	if value == 0 then
 		return "Iron"
 	else
@@ -24,11 +24,11 @@ end
 	end
 end
 
-local function rivet_show_Miner(value: {any})
-	return "Miner(name: " .. rivet_quote(value.name) .. ", weights: " .. rivet_show_list_string_number(value.weights) .. ")"
+local function rivet_text_Miner(value: {any})
+	return "Miner(name: " .. rivet_quote(value.name) .. ", weights: " .. rivet_text_list_string_number(value.weights) .. ")"
 end
 
-@native function rivet_show_list_string_number(value: {any})
+@native function rivet_text_list_string_number(value: {any})
 	local parts: {any} = {}
 
 	for item: string, held: number in value do
@@ -43,7 +43,7 @@ end
 	return if rivet_map_len(value) == 0 then "[:]" else "[" .. table.concat(parts, ", ") .. "]"
 end
 
-@native local function rivet_show_list_string_int(value: {any})
+@native local function rivet_text_list_string_int(value: {any})
 	local parts: {any} = {}
 
 	for item: string, held: number in value do
@@ -58,7 +58,7 @@ end
 	return if rivet_map_len(value) == 0 then "[:]" else "[" .. table.concat(parts, ", ") .. "]"
 end
 
-@native local function rivet_show_list_int(value: {any})
+@native local function rivet_text_list_int(value: {any})
 	local parts: {any} = {}
 
 	for _, item: number in value do
@@ -68,7 +68,7 @@ end
 	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
-@native local function rivet_show_list_number(value: {any})
+@native local function rivet_text_list_number(value: {any})
 	local parts: {any} = {}
 
 	for _, item: number in value do
@@ -78,11 +78,11 @@ end
 	return "[" .. table.concat(parts, ", ") .. "]"
 end
 
-@native local function rivet_show_list_int_(value: {any})
+@native local function rivet_text_list_int_(value: {any})
 	local parts: {any} = {}
 
 	for _, item: {any} in value do
-		table.insert(parts, rivet_show_list_int(item))
+		table.insert(parts, rivet_text_list_int(item))
 	end
 
 	return "[" .. table.concat(parts, ", ") .. "]"
@@ -92,10 +92,10 @@ local bag: {any} = {}
 bag[0] = (bag[0] or 0) + 1
 bag[0] = (bag[0] or 0) + 1
 bag[1] = (bag[1] or 0) - 3
-print(rivet_show_list_Ore_int(bag))
+print(rivet_text_list_Ore_int(bag))
 local miner: {any} = {name = "Ana", weights = {}}
 miner.weights["iron"] = (miner.weights["iron"] or 0) + 2.5
-print(rivet_show_Miner(miner))
+print(rivet_text_Miner(miner))
 local asked: number = 0
 
 local function next_key()
@@ -108,7 +108,7 @@ local _4 = next_key()
 tally[_4] = (tally[_4] or 0) + 1
 local _5 = next_key()
 tally[_5] = (tally[_5] or 0) + 10
-print(rivet_show_list_string_int(tally))
+print(rivet_text_list_string_int(tally))
 print(asked)
 
 local function reset_and_give(n: number)
@@ -129,19 +129,19 @@ if nums[4] == nil then rivet_past_end(nums, 4) end
 nums[4] //= 3
 if nums[5] == nil then rivet_past_end(nums, 5) end
 nums[5] %= 7
-print(rivet_show_list_int(nums))
+print(rivet_text_list_int(nums))
 local parts: {any} = {1, 2, 3}
 if parts[1] == nil then rivet_past_end(parts, 1) end
 parts[1] /= 4
 if parts[2] == nil then rivet_past_end(parts, 2) end
 parts[2] ^= 3
-print(rivet_show_list_number(parts))
+print(rivet_text_list_number(parts))
 
 for i = 1, #nums do
 	nums[i] += i
 end
 
-print(rivet_show_list_int(nums))
+print(rivet_text_list_int(nums))
 local at: number = 1
 
 local function move_on()
@@ -153,7 +153,7 @@ local _6 = at
 local _7 = (nums[_6] or rivet_past_end(nums, _6)) + move_on()
 if nums[_6] == nil then rivet_past_end(nums, _6) end
 nums[_6] = _7
-print(rivet_show_list_int(nums))
+print(rivet_text_list_int(nums))
 print(at)
 local grid: {any} = {{1, 2}, {3, 4}}
 local _8 = grid[2] or rivet_past_end(grid, 2)
@@ -162,7 +162,7 @@ _8[1] += 5
 local _9 = grid[1] or rivet_past_end(grid, 1)
 if _9[2] == nil then rivet_past_end(_9, 2) end
 _9[2] *= 10
-print(rivet_show_list_int_(grid))
+print(rivet_text_list_int_(grid))
 
 local function Coins_add(self: {any}, other: {any})
 	return {count = self.count + other.count}

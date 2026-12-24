@@ -1,0 +1,41 @@
+-- What a loop's first line changes stays, though the loop sets it too.
+var coins = 3
+
+fn earn(n: int) -> int {
+    coins += n
+    coins
+}
+
+fn prizes() -> [int] {
+    coins += 100
+    [1, 2]
+}
+
+fn count_up() {
+    for i in 0..earn(5) {
+        if i > 100 {
+            coins = 0
+        }
+    }
+}
+
+fn collect() {
+    for prize in prizes() {
+        coins += prize
+    }
+}
+
+fn down_from(first: int) {
+    for i in coins..first + earn(1) {
+        coins -= i
+    }
+}
+
+count_up()
+print(coins)
+
+collect()
+print(coins)
+
+down_from(0)
+print(coins)

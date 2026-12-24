@@ -8776,7 +8776,7 @@ impl<'a> Checker<'a> {
                 let (ety, espan) = (self.p.expr(o).ty, self.p.expr(o).span);
                 let l = self.p.locals.len() as LocalId;
                 self.p.locals.push(Local {
-                    name: "rivet_label".to_string(),
+                    name: "rivet label".to_string(),
                     ty: ety,
                     mutable: false,
                     span: espan,
@@ -8955,7 +8955,7 @@ impl<'a> Checker<'a> {
             let (ety, espan) = (c.p.expr(e).ty, c.p.expr(e).span);
             let l = c.p.locals.len() as LocalId;
             c.p.locals.push(Local {
-                name: "rivet_held".to_string(),
+                name: "rivet held".to_string(),
                 ty: ety,
                 mutable: false,
                 span: espan,

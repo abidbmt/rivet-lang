@@ -357,11 +357,19 @@ fn cases_in_parts(p: &Program, parents: &HashMap<TExprId, Vec<Parent>>, out: &mu
     }
 }
 
+/// Whether a `match` on a flat field reads its parts in place, each as an arm
+/// uses it. A guard that could change the field needs the whole case first.
+pub fn matched_in_parts(p: &Program, arms: &[Arm]) -> bool {
+    !arms
+        .iter()
+        .any(|a| a.guard.is_some_and(|g| crate::effects::may_change(p, g)))
+}
+
 /// Whether a flat field's read is used where its parts do: the case and its
 /// values, without a table.
 pub fn read_in_parts_kind(p: &Program, storage: &Storage, e: TExprId, parent: TExprId) -> bool {
     match &p.expr(parent).kind {
-        TExprKind::Match { scrutinee, .. } => *scrutinee == e,
+        TExprKind::Match { scrutinee, arms } => *scrutinee == e && matched_in_parts(p, arms),
         TExprKind::Binary(BinOp::Eq | BinOp::Ne, a, b) => {
             let other = if *a == e { *b } else { *a };
             matches!(&p.expr(other).kind, TExprKind::NewCase(_, _, vs) if vs.is_empty())

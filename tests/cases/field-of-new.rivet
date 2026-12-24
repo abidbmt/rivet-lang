@@ -1,0 +1,29 @@
+-- A field, an index or a method on a value written out, and on a `??`: Luau
+-- wants each in parentheses.
+struct Point {
+    x: int = 3
+    ys: [int] = [1, 2]
+}
+
+let all: [string: [int]] = ["a": [4, 5]]
+
+fn x_of_new() -> int {
+    Point().x
+}
+
+fn pick(name: string, i: int) -> int {
+    (all[name] ?? error("no {name}"))[i]
+}
+
+fn without(some: [string: int]?, name: string) {
+    (some ?? error("none")).remove(name)
+}
+
+let ages = ["Ana": 1, "Bo": 2]
+without(ages, "Ana")
+
+print(x_of_new())
+print(Point().ys[2])
+print(pick("a", 2))
+print([7, 8, 9][2])
+print(ages)

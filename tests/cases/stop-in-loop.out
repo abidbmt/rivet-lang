@@ -1,0 +1,5 @@
+error: stop-in-loop.rivet:14: this Spark was removed
+  at stop-in-loop.rivet:14, in add_up
+  at stop-in-loop.rivet:23
+  in the `spawn` at stop-in-loop.rivet:22
+3

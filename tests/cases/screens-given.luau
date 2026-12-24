@@ -42,7 +42,7 @@ end, {
 
 Logbook.remote = rivet_mirror_remote("Logbook")
 
-local function rivet_show_Plane(value: number)
+local function rivet_text_Plane(value: number)
 	if value == 0 then
 		return "Trainer"
 	else
