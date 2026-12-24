@@ -380,17 +380,24 @@ pub struct Ways {
             at += floor * wide * self.deep
         }
 
-        for _ in 0..math.abs(end_x - x) + math.abs(end_z - z) {
+        -- The squares still to go each way: a goal on the very edge of a square would else be one step too far,
+        -- and past the edge of the map there is nothing to read.
+        var left_x = math.abs(end_x - x)
+        var left_z = math.abs(end_z - z)
+
+        for _ in 0..left_x + left_z {
             if buffer.readu8(solid, at) != 0 {
                 return false
             }
 
-            if next_x < next_z {
+            if left_z == 0 or left_x > 0 and next_x < next_z {
                 at += step_x
                 next_x += each_x
+                left_x -= 1
             } else {
                 at += step_z * wide
                 next_z += each_z
+                left_z -= 1
             }
         }
 
