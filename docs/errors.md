@@ -1550,6 +1550,25 @@ main.rivet:3:1: error[no-name]: no name `shout` here
 
 A `use` names what it brings in, and each name must be there and `pub`. Rivet's own framework has `tell` and `note` in `rivet.note`; `rivet doc rivet.note` lists them. One slip often gives a second error further down, as here: fix the first and run again.
 
+Two files may each have a name, and a file that uses both calls one another way:
+
+```rivet,fails
+use rivet.moves.{Way}
+
+struct Way {
+    to: Vector3
+}
+```
+
+```text
+main.rivet:1:18: error[twice]: `Way` is already a name in this file
+  1 | use rivet.moves.{Way}
+    |                  ^^^
+   help: call the other another way here: `use rivet.moves.{Way as MovesWay}`
+```
+
+An error about two types of one name says whose each is, `expected Way, and this is rivet.moves.Way`. What a save or a place knows by its name, a saved struct, a tag or a remote, has one name in the whole game, and a second is this error too.
+
 ## `twice`: a name or key given twice
 
 ```rivet,fails

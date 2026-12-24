@@ -2222,7 +2222,7 @@ client {
 
 ### Files
 
-A game is a folder of `.rivet` files, each a module with names of its own. `pub` lets other files use a name; `use file.{names}` brings them in, and `use shared.look.{GOLD}` reads `shared/look.rivet`. A file runs after the files it uses, every file is part of the game, and `main.rivet` runs last. Functions, structs and enums can be used both ways around a circle of `use`s; a value, or a line that runs at the start, only from a file that ran before. A struct or enum that isn't `pub` is its file's own, so two files can each have a `Body`; `pub` types, saved and player structs, and remotes have one name in the whole game. No file or folder of a game is named `rivet`: that is Rivet's framework.
+A game is a folder of `.rivet` files, each a module with names of its own. `pub` lets other files use a name; `use file.{names}` brings them in, and `use shared.look.{GOLD}` reads `shared/look.rivet`. A file runs after the files it uses, every file is part of the game, and `main.rivet` runs last. Functions, structs and enums can be used both ways around a circle of `use`s; a value, or a line that runs at the start, only from a file that ran before. Each name is its file's own, `pub` or not, so two files can each have a `Way`, and a game's `Way` never clashes with one of Rivet's framework. A file that uses both calls one another way, `use rivet.moves.{Way as BladeWay}`, and an error says whose it means: `expected Way, and this is rivet.moves.Way`. Only what a save or a place knows by its name has one name in the whole game: `saved`, `tag`, `input` and `asset` structs, remotes, `synced` names, and a game's lines. No file or folder of a game is named `rivet`: that is Rivet's framework.
 
 ```rivet
 -- gems.rivet
@@ -2248,6 +2248,19 @@ pub var gems_sold = 0
 ```rivet
 use gems.{Gem, gem_price, gems_sold}
 gems_sold += gem_price(.Opal)
+```
+
+```rivet
+use rivet.moves.{way_in, Kit, Way as BladeWay}
+
+struct Way {
+    to: Vector3
+    pace: number = 16
+}
+
+fn blade_of(kit: Kit, age: number) -> BladeWay {
+    way_in(kit, 1, age, BladeWay(left: 0, up: 90))
+}
 ```
 
 Luau code in the place uses a file with its types. Beside `main`, Rivet writes a typed module for each file but `main.rivet`: `Rivet.gems` for `gems.rivet`, `Rivet.shared.look` for `shared/look.rivet`, on the server and on the client. It gives the file's `pub` functions, its structs' and enums' functions, and the cases of an enum whose cases hold no values; its `pub` structs and enums are its types. Studio, luau-analyze and luau-lsp check each call from Luau as Rivet checks one from Rivet. A remote, an event, a test and a generic function stay Rivet's, and so do saved, player, tag, entity and generic structs. The game runs once, whichever requires it first.

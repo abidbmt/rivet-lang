@@ -3126,18 +3126,16 @@ impl<'a> Checker<'a> {
             ["Moment"] if !own => MOMENT,
             ["Rich"] if !own => RICH,
             ["block"] => self.p.types.add(Ty::Block(Vec::new())),
-            [crate::text::LANGUAGE_TYPE] => {
-                match self.language {
-                    Some(eid) => self.p.types.add(Ty::OwnEnum(eid, Vec::new())),
-                    None => {
-                        self.error(
-                            span,
-                            "a game's lines need Rivet's framework: `use rivet.text`",
-                        );
-                        ERROR
-                    }
+            [crate::text::LANGUAGE_TYPE] => match self.language {
+                Some(eid) => self.p.types.add(Ty::OwnEnum(eid, Vec::new())),
+                None => {
+                    self.error(
+                        span,
+                        "a game's lines need Rivet's framework: `use rivet.text`",
+                    );
+                    ERROR
                 }
-            }
+            },
             [name] if self.type_params.contains_key(*name) => self.type_params[*name],
             [name] => {
                 match self.top.get(*name) {
@@ -3444,7 +3442,9 @@ impl<'a> Checker<'a> {
                     // A game's lines, whose other languages name them from
                     // any file.
                     let lines = lines.contains(&name.span.start);
-                    if !self.free_type(name) || lines && !self.game_name(name, "a set of lines", false) {
+                    if !self.free_type(name)
+                        || lines && !self.game_name(name, "a set of lines", false)
+                    {
                         continue;
                     }
                     let params = self.type_params_of(generics);
@@ -3847,9 +3847,7 @@ impl<'a> Checker<'a> {
                     );
                     continue;
                 }
-                if (remote != Remote::No || ruling)
-                    && !self.game_name(&f.name, "a remote", false)
-                 {
+                if (remote != Remote::No || ruling) && !self.game_name(&f.name, "a remote", false) {
                     self.turned_away.push(f.name.span);
                     continue;
                 }
@@ -9911,7 +9909,11 @@ impl<'a> Checker<'a> {
                                 );
                                 let mut d = Diagnostic::new(
                                     field.span,
-                                    format!("`{}` has no field `{}`", self.struct_called(sid), field.text),
+                                    format!(
+                                        "`{}` has no field `{}`",
+                                        self.struct_called(sid),
+                                        field.text
+                                    ),
                                 );
                                 if let Some(near) = near {
                                     d = d.did_you_mean(&near);
@@ -16376,7 +16378,11 @@ impl<'a> Checker<'a> {
         );
         let mut d = Diagnostic::new(
             name.span,
-            format!("`{}` has no method `{}`", self.struct_called(sid), name.text),
+            format!(
+                "`{}` has no method `{}`",
+                self.struct_called(sid),
+                name.text
+            ),
         );
         if def.saved && name.text == "save" {
             d = d.help(format!(

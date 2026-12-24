@@ -143,7 +143,9 @@ fn every_name_of_the_framework_is_free_for_a_game() {
             }
             k if k.contains("synced") => format!("synced var {name} = 1\n\n"),
             k if k.contains("input") => {
-                format!("client input struct {name} {{\n    @keys(.Q, .ButtonY, touch: nil)\n    next: bool\n}}\n\n")
+                format!(
+                    "client input struct {name} {{\n    @keys(.Q, .ButtonY, touch: nil)\n    next: bool\n}}\n\n"
+                )
             }
             k => panic!("say here how a game's own `{k}` named `{name}` is written"),
         };
@@ -154,4 +156,9 @@ fn every_name_of_the_framework_is_free_for_a_game() {
     std::fs::write(game.join("main.rivet"), main).unwrap();
     passes(&game);
     std::fs::remove_dir_all(&game).unwrap();
+}
+
+#[test]
+fn a_game_with_its_own_way_doing_plan_hit_and_weather() {
+    passes(Path::new("tests/names"));
 }

@@ -304,7 +304,7 @@ impl Analysis {
         &self.file.text[start..end]
     }
 
-    fn text(&self, span: Span) -> &str {
+    pub fn text(&self, span: Span) -> &str {
         self.file
             .text
             .get(span.start as usize..span.end as usize)

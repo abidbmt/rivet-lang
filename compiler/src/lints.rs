@@ -1751,17 +1751,9 @@ impl<'a> Linter<'a> {
                 else {
                     continue;
                 };
-                let used = self
-                    .uses
-                    .get(&sym)
-                    .into_iter()
-                    .flatten()
-                    .any(|u| {
-                        *u != n.name.span
-                            && *u != n.here().span
-                            && self.file.part_at(u.start) == part
-                    })
-                    || self.used_beyond_names(sym, part);
+                let used = self.uses.get(&sym).into_iter().flatten().any(|u| {
+                    *u != n.name.span && *u != n.here().span && self.file.part_at(u.start) == part
+                }) || self.used_beyond_names(sym, part);
                 if !used {
                     found.push((n.span(), n.text()));
                 }

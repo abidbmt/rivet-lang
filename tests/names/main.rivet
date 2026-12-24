@@ -1,4 +1,4 @@
-use yard.{club, fell, nearest, pour, wall_between, weather, Doing, Guard, Hit, Way}
+use yard.{club, fell, guard, nearest, pour, wall_between, weather, Doing, Hit, Way}
 use rivet.melee.{Fighting}
 
 let told: [string] = []
@@ -14,12 +14,12 @@ client remote fn show(doing: Doing, fight: Fighting) {
 
 test("a guard's own types beside the framework's") {
     let ana = await join("Ana")
-    let guard = Guard(name: "Bo", at: Vector3(10, 0, 0))
-    guard.step()
-    show(ana, guard.doing, guard.fight)
-    fell(guard)
-    guard.step()
-    show(ana, guard.doing, guard.fight)
+    let man = guard("Bo", Vector3(10, 0, 0))
+    man.step()
+    show(ana, man.doing, man.fight)
+    fell(man)
+    man.step()
+    show(ana, man.doing, man.fight)
     await task.wait(0.5)
 
     expect(told[1] == "Walks(way: Way(to: 40, 0, 0, pace: 8)) and Ready")
@@ -27,19 +27,19 @@ test("a guard's own types beside the framework's") {
 }
 
 test("this game's weather follows the framework's") {
-    let guard = Guard(name: "Bo", at: Vector3(10, 0, 0))
+    let man = guard("Bo", Vector3(10, 0, 0))
     expect(weather() == .Fine)
     pour()
     await task.wait(1)
     expect(weather() == .Wet)
-    guard.step()
-    expect(guard.plan == .Shelter)
-    expect("{guard.doing}" == "{Doing.Walks(Way(to: Vector3(0, 0, 0)))}")
+    man.step()
+    expect(man.plan == .Shelter)
+    expect("{man.doing}" == "{Doing.Walks(Way(to: Vector3(0, 0, 0)))}")
 }
 
 test("the crowd, the blade and the ray") {
-    let far = Guard(name: "Cy", at: Vector3(30, 0, 0))
-    let near = Guard(name: "Di", at: Vector3(5, 0, 0))
+    let far = guard("Cy", Vector3(30, 0, 0))
+    let near = guard("Di", Vector3(5, 0, 0))
     expect(nearest([far, near], Vector3(0, 0, 0))!.name == "Di")
     expect(club(0.5).left == -90)
     expect(club(0.6).left == 90)

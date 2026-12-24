@@ -42,7 +42,7 @@ pub struct Guard {
     plan: Plan = .Rounds
     doing: Doing = .Stands
     fight: Fighting = Fighting()
-    rifle: Rifle = Rifle.full(Handling().shooting)
+    rifle: Rifle
 
     -- What the framework's own enemies would do in their place.
     foe: FoePlan = .Rest
@@ -60,11 +60,16 @@ pub struct Guard {
     }
 }
 
-pub fn weather() -> Weather {
-    if sky.weather.rain > 0.3 { .Wet } else { .Fine }
+pub fn guard(name: string, at: Vector3) -> Guard {
+    Guard(name: name, at: at, rifle: Rifle.full(Handling().shooting))
 }
 
-pub fn pour(how: SkyWeather = RAIN) {
+pub fn weather() -> Weather {
+    if sky.air().rain > 0.3 { .Wet } else { .Fine }
+}
+
+pub fn pour() {
+    let how: SkyWeather = RAIN
     sky.turn(how, over: 0)
 }
 

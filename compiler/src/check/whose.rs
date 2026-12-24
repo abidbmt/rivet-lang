@@ -144,7 +144,9 @@ impl Checker<'_> {
     pub(super) fn elsewhere(&self, name: &str) -> Option<String> {
         let has = |public: bool| -> Vec<usize> {
             (0..self.declared.len())
-                .filter(|&m| m != self.cur && self.declared[m].get(name).is_some_and(|d| d.1 == public))
+                .filter(|&m| {
+                    m != self.cur && self.declared[m].get(name).is_some_and(|d| d.1 == public)
+                })
                 .collect()
         };
         let (files, public) = match has(true) {
@@ -152,7 +154,11 @@ impl Checker<'_> {
             _ => (has(false), false),
         };
         let first = &self.parts[*files.first()?].module;
-        let mark = if public { "" } else { "mark it `pub` there, then " };
+        let mark = if public {
+            ""
+        } else {
+            "mark it `pub` there, then "
+        };
         let names: Vec<String> = files.iter().map(|&m| self.file_name(m)).collect();
         let (last, rest) = names.split_last()?;
         let names = if rest.is_empty() {
@@ -160,18 +166,19 @@ impl Checker<'_> {
         } else {
             format!("{} and {last}", rest.join(", "))
         };
-        Some(format!("`{name}` is in {names}: {mark}`use {first}.{{{name}}}`"))
+        Some(format!(
+            "`{name}` is in {names}: {mark}`use {first}.{{{name}}}`"
+        ))
     }
 
     /// A `use` of a name this file has already: `msg`, and the way both fit.
     pub(super) fn taken_name(&mut self, used: &tree::Used, msg: String, file: &str, from: usize) {
         let name = &used.name.text;
         let other = other_name(name, &self.parts[from].module);
-        self.diags.push(
-            Diagnostic::new(used.here().span, msg).help(format!(
+        self.diags
+            .push(Diagnostic::new(used.here().span, msg).help(format!(
                 "call the other another way here: `use {file}.{{{name} as {other}}}`"
-            )),
-        );
+            )));
     }
 
     /// What each file's messages call the types whose names alone would not
@@ -221,7 +228,10 @@ impl Checker<'_> {
                     continue;
                 };
                 if here != name
-                    && !self.top_of(*m).get(name).is_some_and(|&o| sym_of(o) == sym_of(b))
+                    && !self
+                        .top_of(*m)
+                        .get(name)
+                        .is_some_and(|&o| sym_of(o) == sym_of(b))
                     && let Some(named) = named_of(sym_of(b))
                 {
                     called[*m].insert(named, here.clone());
@@ -292,7 +302,10 @@ impl Checker<'_> {
 
     /// Two types of one name in one message: what says how that is.
     pub(super) fn two_of_a_name(&self, a: TypeId, b: TypeId) -> Option<String> {
-        let (a, b) = (self.p.types.strip_optional(a), self.p.types.strip_optional(b));
+        let (a, b) = (
+            self.p.types.strip_optional(a),
+            self.p.types.strip_optional(b),
+        );
         if a == b || self.p.types.name(a) != self.p.types.name(b) {
             return None;
         }
@@ -305,14 +318,16 @@ impl Checker<'_> {
         let away: Vec<&String> = [&a, &b].into_iter().filter(|n| n.contains('.')).collect();
         let (file, name) = away.first()?.rsplit_once('.')?;
         let two = "each file names its own types, so these are two";
-        Some(if away.len() > 1 || file == "main" || file.ends_with(".main") {
-            two.to_string()
-        } else if self.top.contains_key(name) {
-            let other = other_name(name, file);
-            format!("{two}: `use {file}.{{{name} as {other}}}` brings in the other file's")
-        } else {
-            format!("{two}: `use {file}.{{{name}}}` brings in the other file's")
-        })
+        Some(
+            if away.len() > 1 || file == "main" || file.ends_with(".main") {
+                two.to_string()
+            } else if self.top.contains_key(name) {
+                let other = other_name(name, file);
+                format!("{two}: `use {file}.{{{name} as {other}}}` brings in the other file's")
+            } else {
+                format!("{two}: `use {file}.{{{name}}}` brings in the other file's")
+            },
+        )
     }
 }
 

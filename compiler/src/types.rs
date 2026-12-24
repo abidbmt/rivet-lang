@@ -406,7 +406,11 @@ impl Types {
             },
             Ty::List(t) => format!("[{}]", self.written(*t, called)),
             Ty::Set(t) => format!("Set[{}]", self.written(*t, called)),
-            Ty::Map(k, v) => format!("[{}: {}]", self.written(*k, called), self.written(*v, called)),
+            Ty::Map(k, v) => format!(
+                "[{}: {}]",
+                self.written(*k, called),
+                self.written(*v, called)
+            ),
             Ty::Tuple(ts) => format!(
                 "({})",
                 ts.iter()
@@ -427,12 +431,16 @@ impl Types {
                 let ps: Vec<String> = ps.iter().map(|t| self.written(*t, called)).collect();
                 format!("block({})", ps.join(", "))
             }
-            Ty::Struct(s, args) => {
-                self.with_args(&of(Named::Struct(*s), &self.struct_names[*s as usize]), args, called)
-            }
-            Ty::OwnEnum(e, args) => {
-                self.with_args(&of(Named::Enum(*e), &self.enum_names[*e as usize]), args, called)
-            }
+            Ty::Struct(s, args) => self.with_args(
+                &of(Named::Struct(*s), &self.struct_names[*s as usize]),
+                args,
+                called,
+            ),
+            Ty::OwnEnum(e, args) => self.with_args(
+                &of(Named::Enum(*e), &self.enum_names[*e as usize]),
+                args,
+                called,
+            ),
             Ty::Class(c) => theirs(&api.classes[*c as usize].name),
             Ty::Tag(s) | Ty::Kids(s) | Ty::Entity(s) => {
                 of(Named::Struct(*s), &self.struct_names[*s as usize])
@@ -441,7 +449,11 @@ impl Types {
                 self.with_args(&theirs(&api.datatypes[*d as usize].name), args, called)
             }
             Ty::Enum(e) => format!("Enum.{}", api.enums[*e as usize].name),
-            Ty::Result(t, e) => format!("Result[{}, {}]", self.written(*t, called), self.written(*e, called)),
+            Ty::Result(t, e) => format!(
+                "Result[{}, {}]",
+                self.written(*t, called),
+                self.written(*e, called)
+            ),
             Ty::Param(i) => self.param_names[*i as usize].clone(),
             Ty::Distinct(d) => of(Named::Distinct(*d), &self.distinct_names[*d as usize]),
             Ty::Signal(ps, many) => format!(
@@ -456,12 +468,7 @@ impl Types {
     }
 
     /// `Signal[int]`: a name with the types in its parameters' places.
-    fn with_args(
-        &self,
-        name: &str,
-        args: &[TypeId],
-        called: &HashMap<Named, String>,
-    ) -> String {
+    fn with_args(&self, name: &str, args: &[TypeId], called: &HashMap<Named, String>) -> String {
         if args.is_empty() {
             return name.to_string();
         }

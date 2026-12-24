@@ -279,7 +279,11 @@ fn signature(p: &Program, names: &Names, f: FnId) -> String {
         .iter()
         .map(|&l| {
             let local = &p.locals[l as usize];
-            format!("{}: {}", local_name(&local.name), luau_type(p, names, local.ty))
+            format!(
+                "{}: {}",
+                local_name(&local.name),
+                luau_type(p, names, local.ty)
+            )
         })
         .collect();
     format!("({}) -> {}", params.join(", "), result(p, names, def.ret))
@@ -319,15 +323,17 @@ fn luau_type(p: &Program, names: &Names, ty: TypeId) -> String {
             }
         }
         Ty::List(t) => format!("{{ {} }}", luau_type(p, names, *t)),
-        Ty::Map(k, v) => format!("{{ [{}]: {} }}", luau_type(p, names, *k), luau_type(p, names, *v)),
+        Ty::Map(k, v) => format!(
+            "{{ [{}]: {} }}",
+            luau_type(p, names, *k),
+            luau_type(p, names, *v)
+        ),
         Ty::Set(t) => format!("{{ [{}]: true }}", luau_type(p, names, *t)),
         Ty::Fn(params, ret) => {
             let ps: Vec<String> = params.iter().map(|&t| luau_type(p, names, t)).collect();
             format!("({}) -> {}", ps.join(", "), result(p, names, *ret))
         }
-        Ty::Struct(s, args) if args.is_empty() && plain(p, *s) => {
-            names.structs[s].clone()
-        }
+        Ty::Struct(s, args) if args.is_empty() && plain(p, *s) => names.structs[s].clone(),
         Ty::OwnEnum(e, args) if args.is_empty() => names.enums[e].clone(),
         Ty::Class(k) => api.classes[*k as usize].name.clone(),
         Ty::Tag(_) | Ty::Kids(_) => "Instance".into(),
