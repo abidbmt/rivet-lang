@@ -57,7 +57,7 @@ pub fn settle(evening: Evening, man: Trooper) {
 
     -- Whoever carries a dying man goes on with him. Anybody else is set down.
     if state != .Dying {
-        off_the_shoulders(evening, man)
+        carrier_sets_down(evening, man)
     }
 
     evening.state_changed(man)
@@ -96,7 +96,7 @@ fn bury(evening: Evening, man: Trooper) {
 -- Out of the evening. Whoever carried them has free hands again.
 pub fn gone(evening: Evening, man: Trooper) {
     lower(evening, man)
-    off_the_shoulders(evening, man)
+    carrier_sets_down(evening, man)
 
     if man.seat != 0 {
         evening.truck.seats[man.seat] = 0
@@ -232,8 +232,8 @@ pub fn lower(evening: Evening, by: Trooper) {
 }
 
 -- The other way round: whoever carries this one, if anybody does, lets go.
--- Off the shoulders of whoever carries him. For a man whom nobody carries nothing happens.
-fn off_the_shoulders(evening: Evening, man: Trooper) {
+-- Whoever carries `man` sets him down. For a man whom nobody carries nothing happens.
+fn carrier_sets_down(evening: Evening, man: Trooper) {
     if man.carried_by != 0 {
         if let by = evening.man(man.carried_by) {
             lower(evening, by)
