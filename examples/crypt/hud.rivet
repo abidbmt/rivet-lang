@@ -1,0 +1,39 @@
+use arena.{screen}
+use fighter.{kind_of}
+
+-- Two bars: the player's health, and what the shield still takes.
+
+client var health = 1.0
+client var shield = 1.0
+
+pub client fn draw_hud() {
+    let man = screen.own() ?? return
+    let kind = kind_of(man.near)
+    health = man.near.health / kind.health
+    shield = man.own().shield / kind.shield
+}
+
+client fn bar(share: number, down: number, color: Color3) -> Frame {
+    Frame(
+        Size: UDim2(0, 260, 0, 10),
+        Position: UDim2(0, 28, 1, down),
+        BackgroundColor3: Color3.fromRGB(20, 20, 20),
+        BackgroundTransparency: 0.4,
+        BorderSizePixel: 0,
+    ) {
+        Frame(
+            Size: UDim2(math.clamp(share, 0, 1), 0, 1, 0),
+            BackgroundColor3: color,
+            BorderSizePixel: 0,
+        )
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "Crypt", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
+        bar(health, -52, Color3.fromRGB(225, 225, 225))
+        bar(shield, -36, Color3.fromRGB(130, 140, 150))
+    }
+}

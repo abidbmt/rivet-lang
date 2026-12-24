@@ -5627,3 +5627,206 @@ local function rivet_animates(set: any, rig: Instance): boolean
 	end
 	return false
 end"#;
+
+/// A play build's numbers (`crate::numbers`), after the table that holds
+/// them, `rivet_n`: `rivet dev` changes them while a match runs.
+///
+/// The server hears what they are to be from Rivet's Studio plugin, in an
+/// attribute, and tells every client in another. Both hold lines whose first
+/// names the code, so another build's numbers are never taken. A change that comes
+/// while `rivet.act` runs steps holds from a step a little ahead of them all:
+/// `rivet_numbers_at` is told each step before it runs, and puts in what
+/// holds at it, so a client that goes back and runs old steps again runs them
+/// on the old numbers. With no steps a change holds as it is heard.
+///
+/// `rivet_tuned` takes the functions that write a changed number into the
+/// values the game's top level keeps, which compare with `rivet_was`.
+pub fn numbers(server: bool) -> String {
+    let own = if server {
+        NUMBERS_SERVER
+    } else {
+        NUMBERS_CLIENT
+    };
+    NUMBERS.replace("\t-- RIVET_SIDE", own)
+}
+
+/// The same for a play build's tests off Roblox, where nothing changes them.
+pub const NUMBERS_KEPT: &str = r#"local rivet_was: {number} = rivet_n
+local function rivet_numbers_at(_name: string, _step: number) end"#;
+
+const NUMBERS: &str = r#"local rivet_was: {number} = table.clone(rivet_n)
+local rivet_tuned, rivet_numbers_at
+do
+	local code = "RIVET_CODE"
+	local store = game:GetService("ReplicatedStorage")
+	local writes, changes, steps = {}, {}, {}
+	-- What holds before the first of `changes`, where it isn't as built; and
+	-- what holds after the last.
+	local base, last = {}, table.clone(rivet_n)
+
+	local function put(values: { [number]: number })
+		for n, value in values do
+			rivet_was[n] = rivet_n[n]
+			rivet_n[n] = value
+		end
+		for _, write in writes do
+			write()
+		end
+		for n in values do
+			rivet_was[n] = rivet_n[n]
+		end
+	end
+
+	local function turn(change: any, on: boolean)
+		if change.on ~= on then
+			change.on = on
+			put(if on then change.to else change.from)
+		end
+	end
+
+	-- A new change: at once with no steps to wait for, else at its step, or
+	-- after two seconds where that step never comes.
+	local function add(change: any)
+		change.from, change.on, change.heard = {}, false, os.clock()
+		for n, value in change.to do
+			change.from[n] = last[n]
+			last[n] = value
+		end
+		while changes[1] and changes[1].on and os.clock() - changes[1].heard > 10 do
+			for n, value in table.remove(changes, 1).to do
+				base[n] = value
+			end
+		end
+		table.insert(changes, change)
+		if next(change.at) == nil then
+			turn(change, true)
+		else
+			task.delay(2, turn, change, true)
+		end
+	end
+
+	function rivet_tuned(write: () -> ())
+		table.insert(writes, write)
+	end
+
+	function rivet_numbers_at(name: string, step: number)
+		steps[name] = { step = step, heard = os.clock() }
+		for i = #changes, 1, -1 do
+			local at = changes[i].at[name]
+			if at and step < at then
+				turn(changes[i], false)
+			end
+		end
+		for _, change in changes do
+			local at = change.at[name]
+			if at and step >= at then
+				turn(change, true)
+			end
+		end
+	end
+
+	-- What an attribute says, line by line, when it is of this code: its
+	-- first line is the code's name.
+	local function read(name: string): { string }?
+		local text = store:GetAttribute(name)
+		if type(text) ~= "string" then
+			return nil
+		end
+		local lines = string.split(text, "\n")
+		return if lines[1] == code then lines else nil
+	end
+
+	-- RIVET_SIDE
+end"#;
+
+const NUMBERS_SERVER: &str = r#"	-- Steps ahead of the server's a change waits: a client's own steps run
+	-- ahead by the way there and back.
+	local AHEAD = 24
+	local count = 0
+
+	local function write_pairs(values: { [number]: number }): string
+		local parts = {}
+		for n, value in values do
+			table.insert(parts, `{n} {value}`)
+		end
+		return table.concat(parts, " ")
+	end
+
+	store:SetAttribute("RivetNumbers", nil)
+	store:SetAttribute("RivetNumbersAsk", nil)
+	store:SetAttribute("RivetCode", code)
+	store:GetAttributeChangedSignal("RivetNumbersAsk"):Connect(function()
+		local said = read("RivetNumbersAsk")
+		if said == nil then
+			return
+		end
+		local to = {}
+		for n, text in string.split(said[2], " ") do
+			local value = tonumber(text)
+			if value and last[n] ~= nil and last[n] ~= value then
+				to[n] = value
+			end
+		end
+		if next(to) == nil then
+			return
+		end
+		local at = {}
+		for name, ran in steps do
+			if os.clock() - ran.heard < 1 then
+				at[name] = ran.step + AHEAD
+			end
+		end
+		count += 1
+		add({ count = count, to = to, at = at })
+		-- The code, what held before the changes, and three lines for each
+		-- change: its count, its values, and the step it waits for by name.
+		local lines = { code, write_pairs(base) }
+		for _, change in changes do
+			table.insert(lines, tostring(change.count))
+			table.insert(lines, write_pairs(change.to))
+			local waits = {}
+			for name, step in change.at do
+				table.insert(waits, `{step} {name}`)
+			end
+			table.insert(lines, table.concat(waits, "\t"))
+		end
+		store:SetAttribute("RivetNumbers", table.concat(lines, "\n"))
+	end)"#;
+
+const NUMBERS_CLIENT: &str = r#"	local count = nil
+
+	local function read_pairs(text: string): { [number]: number }
+		local values = {}
+		for n, value in string.gmatch(text, "(%S+) (%S+)") do
+			values[tonumber(n) :: number] = tonumber(value) :: number
+		end
+		return values
+	end
+
+	local function hear()
+		local said = read("RivetNumbers")
+		if said == nil then
+			return
+		end
+		if count == nil then
+			count = 0
+			local values = read_pairs(said[2])
+			for n, value in values do
+				last[n] = value
+			end
+			put(values)
+		end
+		for i = 3, #said, 3 do
+			local this = tonumber(said[i]) :: number
+			if this > count then
+				count = this
+				local at = {}
+				for step, name in string.gmatch(said[i + 2], "(%d+) ([^\t]+)") do
+					at[name] = tonumber(step)
+				end
+				add({ to = read_pairs(said[i + 1]), at = at })
+			end
+		end
+	end
+	store:GetAttributeChangedSignal("RivetNumbers"):Connect(hear)
+	hear()"#;

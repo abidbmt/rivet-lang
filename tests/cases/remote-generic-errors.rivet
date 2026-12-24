@@ -1,0 +1,44 @@
+-- A generic struct goes when what it holds here does.
+struct Box[T] {
+    what: T
+}
+
+struct Chain[T] {
+    what: T
+    next: Chain[[T]]?
+}
+
+enum Tree[T] {
+    Leaf
+    Fork(what: T, next: Tree[T])
+}
+
+struct Slot[T] {
+    what: Box[T]?
+}
+
+entity struct Mote {
+    at: Vector3
+}
+
+client remote fn plain(box: Box[Box[int]], slots: [Slot[Part]]) {
+    print(box.what.what + slots.len())
+}
+
+client remote fn works(box: Box[fn()]) {
+    box.what()
+}
+
+client remote fn grows(chain: Chain[int], tree: Tree[int]) {
+    print(chain.what)
+    print(tree == .Leaf)
+}
+
+client remote fn moves(boxes: [Box[Mote]]) {
+    print(boxes.len())
+}
+
+server remote fn asked(player: Player, box: Box[Mote], slot: Slot[[int: string]]) -> Box[fn()] {
+    print(box.what)
+    Box(what: || print(slot.what == nil))
+}

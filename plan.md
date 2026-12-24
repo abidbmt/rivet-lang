@@ -146,6 +146,35 @@ The owner learned Rivet from the docs and from [their page](https://claude.ai/ar
 - **What changed** is a page of its own: every change to how Rivet looks, newest first, before and after, with the reason in one line.
 - **To come,** once the farm has settled the code they show: Rivet in 15 minutes, and guides for a big game's files, bad connections, who is told what, speed, finding a bug, several places, and working in a team.
 
+## Saved for later
+
+Work that was halted on 22 December and lies on a branch. Each piece has the moment it comes back. It then gets a new thread with a short task, on top of today's main. On 3 January the planning thread goes through this list: what still waits gets a thread or is dropped.
+
+The compiler's core takes one thread at a time, in this order:
+
+| # | What | Where |
+|---|---|---|
+| 1 | An error when a step keeps something outside its thing | running |
+| 2 | Say once, at a field, how fine it is sent | the first change a real game asked for |
+| 3 | A client's copy holds a `Player` | `claude/project-thread-3gxck5` |
+| 4 | Screens as fast as hand-written Luau, if the gap is still there | pull request 258 |
+| 5 | A `Vector3` written with one buffer call, 2.4 times faster | `claude/project-thread-nng388` |
+| 6 | Lists used again each step, if a game's step shows it | `wip/step-lists` |
+
+The rest:
+
+| What | Where | When |
+|---|---|---|
+| Many tests on one Roblox server | `wip/running-server` | running |
+| Libraries for enemies on their way, then for servers that share things | `claude/project-thread-rm71xr` | running |
+| Angles and Roblox's ids as types of their own | pull request 253 | with the language's clean-up, if the farm's code gets better by it |
+| The name Anvil | `wip/rename-anvil`, `tools/rename-anvil.py` | the first quiet moment, since it touches nearly every file |
+| Roblox's own way to write saves (`SerializeValue`) beside Rivet's | not started | after the test for a character's death |
+| `MessagingService` on the stand-in server | in `claude/vesteria-more-1797362275` | with the first evening, whose war runs over several servers |
+| Bare `use` lines from `rivet convert` | `claude/project-thread-j9gv27` | if converting Luau becomes a goal again |
+
+**The four ports have stopped,** because the five slices take their place. What is on main stays as tests. The rest lies on `claude/miners-haven-players-179736644132752`, `claude/miners-haven-machines-17973655112650`, `claude/vesteria-more-1797362275`, `claude/project-thread-d6hazs`, `wip/zombie-bosses` and `claude/project-thread-mi57io`.
+
 ## What is not proven
 
 - The owner picked the new way of drawing motion in all four pairs, without knowing which was which. On their screen a strafing player is 2.0 pixels off, against 9.8 with the usual way, and hitches 1.1 times a second. The bars are 1.5 and 0.5.

@@ -273,7 +273,8 @@ fn dev_sends_each_build_to_studio() {
     assert_eq!(owns[0], ["ServerScriptService", "Rivet"]);
     assert_eq!(owns[1], ["StarterPlayer", "StarterPlayerScripts", "Rivet"]);
 
-    // A line changes: build 2, with the new line in the server's script.
+    // A number changes: build 2, with the new one in each script's table of
+    // the game's numbers, and the same code.
     let arena = tmp.join("arena.rivet");
     let text = std::fs::read_to_string(&arena).unwrap();
     assert!(text.contains("let BASE_X = 130"));
@@ -283,14 +284,16 @@ fn dev_sends_each_build_to_studio() {
     )
     .unwrap();
     let line = out.wait_for("built beacons");
-    assert!(line.ends_with("main changed"), "{line}");
+    assert!(line.ends_with("main and client changed"), "{line}");
     let (_, second) = ask(port, "GET", "/sync?after=1&good=1&place=My%20Place", "");
     let second = json(&second);
     assert_eq!(second.at("good").num(), Some(2.0));
     let model = Dom::read(&unbase64(second.get_str("model").unwrap())).unwrap();
     let changed = source(&model, &["1", "Rivet", "main"]);
     assert!(changed.contains("9371") && !main.contains("9371"));
-    assert_eq!(source(&model, &["2", "Rivet", "client"]), client);
+    let of = |text: &str| rivet::numbers::code(&[text]);
+    assert_eq!(of(&source(&model, &["2", "Rivet", "client"])), of(&client));
+    assert_eq!(of(&changed), of(&main));
 
     // A mistake: its errors, and no model, since the plugin has build 2.
     std::fs::write(&arena, format!("{text}\nlet = 3\n")).unwrap();

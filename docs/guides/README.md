@@ -21,5 +21,9 @@ Each guide takes one job a Roblox game does, and shows the Rivet for it, start t
 | [Many things at once](entities.md) | thousands of bullets, motes or enemies | one table per field by hand, pools |
 | [Testing](testing.md) | tests off Roblox, with players, and on real servers | TestEZ, Jest-Lua, playing in Studio |
 | [Finding a bug](finding-a-bug.md) | from what a player says to a test that shows it, and the fix | `print`, Studio's debugger, the Error Report |
+| [Speed](speed.md) | what a step costs, where the time and the bytes go, and the two changes that help most | the MicroProfiler and `os.clock()`, by hand |
+| [A big game's files](big-games.md) | one job a file, the numbers in one place, rules that know little | ModuleScripts, load order, a `Utils` that grows |
+| [Several places](places.md) | a lobby and its matches, one folder with shared files | a project for each place, and code copied between them |
+| [Working in a team](teams.md) | git, a check on each change, the map in Studio | Team Create, Rojo, Selene and StyLua |
 | [Packages and Luau](packages.md) | code by others, and Luau already in the place | Wally, pesde, Rojo |
 | [Shipping](shipping.md) | your own place, publishing, live errors, profiling | Studio by hand, the Error Report in Luau lines |

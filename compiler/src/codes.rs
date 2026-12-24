@@ -46,6 +46,10 @@ pub const CODES: &[(&str, &str)] = &[
     ("event", "events and handlers"),
     ("lifetime", "`until`, `defer` and `Lifetime`"),
     ("side", "the server and the client"),
+    (
+        "again",
+        "a function that runs again, which keeps or reads what doesn't go back",
+    ),
     ("remote", "what a remote sends and takes"),
     ("synced", "a synced var changed where it can't be"),
     ("save", "what a saved struct can keep"),
@@ -83,6 +87,14 @@ pub const CODES: &[(&str, &str)] = &[
 /// words, a name or a type.
 const PATTERNS: &[(&str, &[&str])] = &[
     ("planned", &["*planned, not built yet*", "*is planned*"]),
+    (
+        "again",
+        &[
+            "`*` can go back and run this again, and *",
+            "`@again` goes before a field *",
+            "`@once` goes before a bool",
+        ],
+    ),
     (
         "text",
         &[

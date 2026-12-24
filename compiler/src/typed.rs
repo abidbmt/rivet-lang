@@ -245,6 +245,12 @@ pub struct StructDef {
     /// For a player struct, the fields marked `@life`: each goes back to its
     /// default when one of the player's lives ends.
     pub life: Vec<String>,
+    /// The fields marked `@again`: each holds a function that runs again
+    /// after going back, so `crate::again` checks what is given to it.
+    pub again: Vec<String>,
+    /// The bool fields marked `@once`: where one is true, the function an
+    /// `@again` field holds never runs again.
+    pub once: Vec<String>,
     /// For a saved or tag struct renamed, `@was(Garden)` before it: its old
     /// name, which stays the name of its data store or its tag, so the
     /// saves and the Instances tagged before the rename are still its own;
@@ -818,6 +824,7 @@ impl TStmt {
 macro_rules! gives_kinds {
     () => {
         TExprKind::Number(_)
+            | TExprKind::Tuned(..)
             | TExprKind::String(_)
             | TExprKind::Bool(_)
             | TExprKind::Nil
@@ -1184,6 +1191,11 @@ pub enum TExprKind {
     /// are the player's name and where their body stands, for `Join`; the
     /// player, then the remote's values, for the rest.
     Play(Play, Vec<TExprId>),
+    /// In a play build, a number of the game's that `rivet dev` can change
+    /// while a match runs, by its place in `Program::numbers`, from 1; with
+    /// `true`, as it was before the change being made. Made by
+    /// `crate::numbers`.
+    Tuned(u32, bool),
     /// Where the checker found a mistake. Never reaches the optimizer.
     Error,
 }
@@ -1277,6 +1289,11 @@ pub struct TExpr {
 
 #[derive(Default)]
 pub struct Program {
+    /// The types of what each struct and enum a remote carries holds
+    /// (`Program::held`), by its type, noted once the program is checked
+    /// (`Program::carry`): a `Packet[Near]`'s and a `Packet[Car]`'s fields
+    /// are packed apart.
+    pub carried: HashMap<TypeId, Vec<TypeId>>,
     /// The enums of a game's lines, each written once per language in a
     /// `text` block (`crate::text`).
     pub texts: Vec<EnumId>,
@@ -1377,6 +1394,9 @@ pub struct Program {
     /// Each Luau module of the place a `use "@game/..."` with no name runs,
     /// in the order written: the server requires each as the game starts.
     pub runs: Vec<String>,
+    /// In a play build, the game's numbers that `rivet dev` can change while
+    /// a match runs; empty in any other (`crate::numbers`).
+    pub numbers: Vec<crate::numbers::Number>,
 }
 
 /// A file of the game as Luau code sees it: the module Rivet writes beside
@@ -1515,13 +1535,25 @@ impl Program {
     /// cases included, but not inside another struct.
     fn structs_in(&self, ty: TypeId, out: &mut Vec<StructId>, seen: &mut Vec<EnumId>) {
         match self.types.get(ty) {
-            Ty::Struct(s, _) => out.push(*s),
+            Ty::Struct(s, args) => {
+                out.push(*s);
+                // What a generic one holds: `Packet[Near]`'s items.
+                for &t in args {
+                    self.structs_in(t, out, seen);
+                }
+            }
             Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => self.structs_in(*t, out, seen),
             Ty::Map(k, v) => {
                 self.structs_in(*k, out, seen);
                 self.structs_in(*v, out, seen);
             }
-            Ty::OwnEnum(e, _) if !seen.contains(e) => {
+            Ty::OwnEnum(e, args) => {
+                for &t in args {
+                    self.structs_in(t, out, seen);
+                }
+                if seen.contains(e) {
+                    return;
+                }
                 seen.push(*e);
                 for c in &self.enums[*e as usize].cases {
                     for (_, t) in &c.fields {
@@ -1530,6 +1562,54 @@ impl Program {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// The types of a struct's fields, or of the values of an enum's cases,
+    /// case after case, in order: a generic one's with what this use of it
+    /// gives for each type parameter.
+    pub fn held(&mut self, ty: TypeId) -> Vec<TypeId> {
+        let (params, args, held): (_, _, Vec<TypeId>) = match self.types.get(ty) {
+            Ty::Struct(s, args) => {
+                let def = &self.structs[*s as usize];
+                (
+                    &def.params,
+                    args,
+                    def.fields.iter().map(|(_, t, _)| *t).collect(),
+                )
+            }
+            Ty::OwnEnum(e, args) => {
+                let def = &self.enums[*e as usize];
+                let values = def.cases.iter().flat_map(|c| c.fields.iter());
+                (&def.params, args, values.map(|(_, t)| *t).collect())
+            }
+            _ => return Vec::new(),
+        };
+        let found: HashMap<TypeId, TypeId> =
+            params.iter().copied().zip(args.iter().copied()).collect();
+        held.iter().map(|&t| self.types.subst(t, &found)).collect()
+    }
+
+    /// Notes what each struct and enum a remote carries holds, at any
+    /// depth, in `carried`.
+    pub fn carry(&mut self) {
+        let mut work: Vec<TypeId> = self
+            .fns
+            .iter()
+            .filter(|f| f.remote != Remote::No)
+            .flat_map(|f| f.params.iter().map(|&l| self.locals[l as usize].ty))
+            .collect();
+        while let Some(ty) = work.pop() {
+            match self.types.get(ty) {
+                Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => work.push(*t),
+                Ty::Map(k, v) => work.extend([*k, *v]),
+                Ty::Struct(..) | Ty::OwnEnum(..) if !self.carried.contains_key(&ty) => {
+                    let held = self.held(ty);
+                    work.extend(&held);
+                    self.carried.insert(ty, held);
+                }
+                _ => {}
+            }
         }
     }
 
@@ -1593,6 +1673,7 @@ impl Program {
     pub fn children(&self, id: TExprId) -> Vec<TExprId> {
         match &self.expr(id).kind {
             TExprKind::Number(_)
+            | TExprKind::Tuned(..)
             | TExprKind::String(_)
             | TExprKind::Bool(_)
             | TExprKind::Nil

@@ -809,6 +809,15 @@ fn write_with(
     for s in services(program, &used) {
         w.line(&format!("local {s} = game:GetService(\"{s}\")"));
     }
+    // A play build's numbers, which `rivet dev` can change in a match.
+    if !program.numbers.is_empty() {
+        w.line(&crate::numbers::table(&program.numbers));
+        if testing {
+            w.lines(crate::runtime::NUMBERS_KEPT);
+        } else {
+            w.lines(&crate::runtime::numbers(side == Side::Server));
+        }
+    }
     // Each Luau package this side calls, from the side's own `Packages`
     // folder; off Roblox, the tests' copy of it beside their module.
     let packages = packages_used(program, &used);
@@ -5590,6 +5599,7 @@ impl Writer<'_> {
             if used.contains(k) {
                 let col = free_name(&format!("{own}_{k}"), &self.taken, &HashSet::new());
                 locals.push(col.clone());
+                self.taken.insert(col.clone());
                 reads.push(format!("{own}{}", field_access(k)));
                 cols.insert(k.clone(), col);
             }
@@ -5616,11 +5626,14 @@ impl Writer<'_> {
         self.indent += 1;
         if let Some(v) = var {
             self.fresh.extend(fresh);
-            self.rows.insert(v, (row.clone(), row, cols));
+            self.rows.insert(v, (row.clone(), row, cols.clone()));
         }
         self.loop_block(body, &Tail::Discard);
         if let Some(v) = var {
             self.rows.remove(&v);
+        }
+        for col in cols.values() {
+            self.taken.remove(col);
         }
         self.indent -= 1;
         self.line("end");
@@ -10812,6 +10825,9 @@ impl Writer<'_> {
                 } else {
                     Val::atom(s)
                 }
+            }
+            TExprKind::Tuned(n, was) => {
+                Val::atom(format!("{}[{n}]", if *was { "rivet_was" } else { "rivet_n" }))
             }
             TExprKind::String(s) => {
                 let mut out = String::new();

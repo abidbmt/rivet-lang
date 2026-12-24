@@ -1,0 +1,14 @@
+-- `@again` marks a function that runs again, and `@once` a bool that is true where it doesn't.
+struct Wrong {
+    @again
+    steps: int = 0
+
+    @once
+    done: fn()
+
+    @again(2)
+    run: fn()
+
+    @twice
+    turn: fn()
+}

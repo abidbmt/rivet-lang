@@ -1,0 +1,419 @@
+use rivet.act.{RATE}
+use answers.{as_shown}
+use blade.{blade, blow_of, touches, way_in}
+use fighter.{Answer, Doing, Fighter, Met, Near, Now, Thrown, ahead_of, go, kind_of, start, turned, yaw_to}
+use kinds.{Blow}
+use map.{open_between, struck}
+use numbers.{FEINT, RECOVERED, HIT_STOP, BOUNCED, CUT_SHORT, PARRY, PARRY_REST, PARRIED, OPEN_MORE, FRONT, BROKEN, SHIELD_REST, SHIELD_GAIN, RISES_AFTER, METRE}
+use walk.{walk, facing, stands}
+
+-- The fight. Whoever sits at a screen is judged by that screen: a player's blow by where it showed the
+-- enemy, and an enemy's blow by where it showed the sword, so a shield raised in time there is in time.
+
+let DT = 1 / RATE
+
+-- The blade is looked at so often in a step: its tip never moves further between two looks than a body is wide.
+let LOOKS = 4
+
+-- A shield that a frame showed in time may be judged a step or two later.
+let LEEWAY = 2 / RATE
+
+-- A blow that comes is looked at so many steps back, since a screen may skip some.
+let LOOKS_BACK = 3
+
+pub fn step(man: Fighter, at: Now) {
+    if man.near.doing == .Fallen {
+        if at.server and man.player != nil and man.near.since.age() > RISES_AFTER {
+            start(man)
+        }
+
+        return
+    }
+
+    settle(man, at)
+
+    if not man.near.since.frozen() {
+        act(man, at)
+    }
+
+    if man.player != nil {
+        meet(man, at)
+    }
+
+    if not man.near.since.frozen() and man.near.doing != .Fallen {
+        walk(man, at)
+    }
+}
+
+fn act(man: Fighter, at: Now) {
+    let hands = man.hands
+
+    match man.near.doing {
+        Ready => {
+            if hands.guard and kind_of(man.near).shield > 0 {
+                raise(man)
+            } else if hands.heavy.take() {
+                begin(man, at, kind_of(man.near).heavy)
+            } else if hands.cut.take() {
+                begin(man, at, 1)
+            }
+        }
+        Cut(n, met) => cut(man, at, n, met)
+        Guard => {
+            if not hands.guard {
+                go(man, .Ready)
+                man.own().down.start()
+            }
+        }
+        Stagger(seconds, _) => {
+            if man.near.since.age() >= seconds {
+                go(man, .Ready)
+            }
+        }
+        Fallen => {}
+    }
+}
+
+fn begin(man: Fighter, at: Now, blow: int) {
+    if man.player == nil {
+        at.tell(.Wind(man.id, blow))
+    }
+
+    man.near.blows = (man.near.blows + 1) % 256
+    go(man, .Cut(blow, []))
+}
+
+fn raise(man: Fighter) {
+    let own = man.own()
+    own.fresh = own.down.age() >= PARRY_REST
+    go(man, .Guard)
+}
+
+fn cut(man: Fighter, at: Now, n: int, met: [int]) {
+    let hands = man.hands
+    let kind = kind_of(man.near)
+    let blow = kind.blows[n]
+    let since = man.near.since
+    let (phase, began) = since.phase(blow.wind, blow.live, blow.recover)
+
+    match phase {
+        1 => {
+            if hands.guard and kind.shield > 0 and since.age() < blow.wind * FEINT {
+                raise(man)
+            }
+        }
+        2 => {
+            if began {
+                at.tell(.Swish(man.id, n))
+            }
+
+            sweep(man, at, blow, met)
+        }
+        3 => {
+            man.near.flinched = 0
+            let recovered = since.age() - blow.wind - blow.live >= blow.recover * RECOVERED
+
+            if hands.heavy.take() {
+                begin(man, at, kind.heavy)
+            } else if blow.next > 0 and hands.cut.take() {
+                begin(man, at, blow.next)
+            } else if recovered and hands.guard and kind.shield > 0 {
+                raise(man)
+            }
+        }
+        _ => go(man, .Ready)
+    }
+}
+
+-- The blade's way in this step: a wall or a shield stops it, and each body on it is met once.
+fn sweep(man: Fighter, at: Now, blow: Blow, met: [int]) {
+    let near = man.near
+    let kind = kind_of(near)
+    let reach = kind.arm + kind.blade + 1 * METRE
+    let foes: [(Fighter, Vector3)] = []
+
+    -- A player judges the blows that come at them, so only the others are met here.
+    for foe in at.things() {
+        if foe.near.side == near.side or foe.player != nil or met.contains(foe.id) {
+            continue
+        }
+
+        let there = stands(man, foe, at)?.Position ?? continue
+
+        if (there - near.at).Magnitude < reach and as_shown(man, foe, at).doing != .Fallen {
+            foes.push((foe, there))
+        }
+    }
+
+    for look in 1..LOOKS {
+        let age = near.since.age() + DT * look / LOOKS
+        let sword = blade(kind, way_in(kind, blow, age), near.at, near.yaw)
+
+        if struck(sword.hand, sword.tip) < CUT_SHORT {
+            at.tell(.Clank(man.id, sword.tip))
+            go(man, .Stagger(BOUNCED, false))
+            return
+        }
+
+        for (foe, there) in foes {
+            if met.contains(foe.id) or not touches(sword, kind_of(foe.near), there) or not open_between(chest(near.at), chest(there)) {
+                continue
+            }
+
+            met.push(foe.id)
+
+            if strike(man, at, foe, blow, met) {
+                go(man, .Stagger(BOUNCED, false))
+                return
+            }
+        }
+    }
+}
+
+fn chest(at: Vector3) -> Vector3 {
+    at + Vector3(0, 1.2 * METRE, 0)
+}
+
+-- Whether a shield stopped the blow.
+fn strike(man: Fighter, at: Now, foe: Fighter, blow: Blow, met: [int]) -> bool {
+    let shown = as_shown(man, foe, at)
+    let guarded = shown.doing == .Guard and covers(stands(man, foe, at) ?? return false, man.near.at)
+
+    if guarded and not blow.breaks {
+        at.tell(.Block(foe.id, man.id))
+
+        if at.server {
+            let own = foe.own()
+            own.shield -= blow.force
+            own.rest.start()
+
+            if own.shield <= 0 {
+                own.shield = 0
+                stagger(foe, BROKEN, true, at)
+            }
+        }
+
+        return true
+    }
+
+    -- The first body stops the blade for a moment, and a crowd no longer than one.
+    if met.len() == 1 {
+        man.near.since.freeze(HIT_STOP)
+    }
+
+    let harm = harm_of(blow, shown, guarded)
+
+    let doing: Doing? = if shown.health <= harm {
+        .Fallen
+    } else if guarded {
+        .Stagger(BROKEN, true)
+    } else if flinches(shown, blow) {
+        .Stagger(blow.stagger, false)
+    } else {
+        nil
+    }
+
+    at.tell(.Hit(foe.id, man.id, harm, guarded))
+
+    if man.player != nil {
+        man.own().answers.push(Answer(of: foe.id, tick: at.tick, harm: harm, doing: doing))
+    }
+
+    if at.server and foe.near.doing != .Fallen {
+        foe.near.health -= harm
+
+        if foe.near.health <= 0 {
+            go(foe, .Fallen)
+            foe.near.velocity = Vector3.zero
+            foe.near.since.began = math.floor(at.view)
+        } else if guarded {
+            stagger(foe, BROKEN, true, at)
+        } else if flinches(foe.near, blow) {
+            stagger(foe, blow.stagger, false, at)
+            foe.near.flinched += 1
+        }
+    }
+
+    false
+}
+
+fn harm_of(blow: Blow, near: Near, guarded: bool) -> number {
+    let open = match near.doing {
+        Stagger(_, open) => open
+        _ => false
+    }
+
+    if open {
+        blow.damage * OPEN_MORE
+    } else if guarded {
+        blow.damage / 3
+    } else {
+        blow.damage
+    }
+}
+
+-- Whether a blow staggers whoever it finds, rather than leaves them as they were.
+fn flinches(near: Near, blow: Blow) -> bool {
+    let left = match near.doing {
+        Stagger(seconds, _) => seconds - near.since.age()
+        _ => 0
+    }
+
+    let kind = kind_of(near)
+    blow.force >= kind.poise and blow.stagger > left and (blow.breaks or near.flinched < kind.patience)
+}
+
+-- On the server: an enemy is beaten back from the moment the player's screen showed, not from now, so what
+-- the player saw at once and what the server tells later are one. A player is, once their own machine knows:
+-- else they would see themselves raise a shield, and be told that they never could.
+fn stagger(foe: Fighter, seconds: number, open: bool, at: Now) {
+    if foe.player != nil {
+        foe.own().thrown = Thrown(tick: at.tick + foe.kept().lag, seconds: seconds)
+        return
+    }
+
+    go(foe, .Stagger(seconds, open))
+    foe.near.since.began = math.floor(at.view)
+}
+
+-- Whether a shield held at `of` covers its bearer from a place.
+fn covers(of: CFrame, from: Vector3) -> bool {
+    math.abs(math.deg(turned(facing(of), yaw_to(from - of.Position)))) <= FRONT
+}
+
+-- The blows that come at a player, by where their screen shows each sword.
+fn meet(man: Fighter, at: Now) {
+    let near = man.near
+    let me = kind_of(near)
+
+    for foe in at.things() {
+        if foe.near.side == near.side {
+            continue
+        }
+
+        let there = at.place(foe) ?? continue
+        let kind = kind_of(foe.near)
+
+        if (there.Position - near.at).Magnitude > kind.arm + kind.blade + 1 * METRE {
+            continue
+        }
+
+        let shown = as_shown(man, foe, at)
+
+        let (blow, _) = blow_of(shown) ?? continue
+
+        if man.own().met.find(|met| met.of == foe.id)?.blow == shown.blows {
+            continue
+        }
+
+        for look in 0..LOOKS_BACK * 2 {
+            let age = shown.since.age() - look * DT / 2
+
+            if age < blow.wind or age > blow.wind + blow.live {
+                continue
+            }
+
+            let sword = blade(kind, way_in(kind, blow, age), there.Position, facing(there))
+
+            if touches(sword, me, near.at) and open_between(chest(there.Position), chest(near.at)) {
+                remember(man, foe.id, shown.blows)
+                take(man, at, foe, blow, there)
+                break
+            }
+        }
+
+        if near.doing == .Fallen {
+            return
+        }
+    }
+}
+
+fn remember(man: Fighter, of: int, blow: int) {
+    let own = man.own()
+    own.met = own.met.filter(|met| met.of != of)
+    own.met.push(Met(of: of, blow: blow))
+
+    if own.met.len() > 8 {
+        let _ = own.met.remove(1)
+    }
+}
+
+-- A sword has reached a player.
+fn take(man: Fighter, at: Now, foe: Fighter, blow: Blow, there: CFrame) {
+    let near = man.near
+    let own = man.own()
+    let guarded = near.doing == .Guard and covers(CFrame(near.at) * CFrame.fromOrientation(0, near.yaw, 0), there.Position)
+
+    if guarded and own.fresh and near.since.age() < PARRY + LEEWAY {
+        at.tell(.Parry(man.id, foe.id))
+        own.rest.start()
+        own.answers.push(Answer(of: foe.id, tick: at.tick, doing: .Stagger(PARRIED, true)))
+
+        if at.server and foe.near.doing != .Fallen {
+            stagger(foe, PARRIED, true, at)
+        }
+
+        return
+    }
+
+    let away = near.at - there.Position
+    let push = if away.Magnitude > 0.01 { Vector3(away.X, 0, away.Z).Unit } else { -ahead_of(near.yaw) }
+
+    if guarded and not blow.breaks and own.shield > blow.force {
+        own.shield -= blow.force
+        own.rest.start()
+        near.velocity = push * (1.2 * METRE)
+        at.tell(.Block(man.id, foe.id))
+        return
+    }
+
+    let harm = harm_of(blow, near, guarded)
+    near.health = math.max(near.health - harm, 0)
+    near.velocity = push * (2.5 * METRE)
+
+    if guarded {
+        own.shield = 0
+        own.rest.start()
+    }
+
+    own.down.start()
+    at.tell(.Hit(man.id, foe.id, harm, guarded))
+
+    if near.health <= 0 {
+        near.velocity = Vector3.zero
+        go(man, .Fallen)
+    } else if guarded {
+        go(man, .Stagger(BROKEN, true))
+    } else if flinches(near, blow) {
+        go(man, .Stagger(blow.stagger, false))
+        near.since.freeze(HIT_STOP)
+    }
+}
+
+-- What time does by itself.
+fn settle(man: Fighter, at: Now) {
+    let own = man.own()
+
+    if at.server {
+        man.kept().lag = math.ceil(at.tick - at.view)
+    }
+
+    if let thrown = own.thrown {
+        if at.tick >= thrown.tick {
+            own.thrown = nil
+            own.down.start()
+            go(man, .Stagger(thrown.seconds, true))
+        }
+    }
+
+    -- Two steps on, the server's word is here for sure.
+    if own.answers.len() > 0 {
+        own.answers.retain(|answer| at.view < answer.tick + 2)
+    }
+
+    let most = kind_of(man.near).shield
+
+    if man.near.doing != .Guard and own.shield < most and own.rest.age() > SHIELD_REST {
+        own.shield = math.min(own.shield + SHIELD_GAIN * DT, most)
+    }
+}
