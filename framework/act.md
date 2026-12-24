@@ -315,16 +315,16 @@ What a player presses and holds: a struct of `Press`es, bools, numbers, Vector2s
 - `Keys.Enabled = false` lets go of them all, for a menu or a death, and presses are none until it is true again. The key that closes the menu goes in an `input struct` of its own.
 - The rest, where the player looks for instance, the client sets in `screen.hands`, at any time, or in `screen.read = |tick| { ... }`, which runs before each step, after the keys. What `read` sets counts.
 
-- Where the player looks, with a camera of the game's own, is a `Look`: the mouse and the right stick turn it in the same frame, slower through a sight, and not while the keys are off. `look.frame()` is for the camera, `look.yaw` and `look.pitch` for the hands:
+- Where the player looks, with a camera of the game's own, is a `Gaze`: the mouse and the right stick turn it in the same frame, slower through a sight, and not while the keys are off. `gaze.frame()` is for the camera, `gaze.yaw` and `gaze.pitch` for the hands:
 
 ```rivet
-use rivet.look.{Look}
+use rivet.gaze.{Gaze}
 
 -- Degrees for each point of the mouse, and how far down and up it goes, in radians.
-client let look = Look(mouse: 0.25, low: -1.2, high: 0.7)
+client let gaze = Gaze(mouse: 0.25, low: -1.2, high: 0.7)
 
 client {
-    look.run(Keys)
+    gaze.run(Keys)
 }
 ```
 

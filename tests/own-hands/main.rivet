@@ -1,5 +1,5 @@
 use rivet.act.{host, screen_of, Nothing, Packet, Press, Rules, Step, Thing}
-use rivet.look.{Look}
+use rivet.gaze.{Gaze}
 
 -- A player's own keys and mouse, from the key to the server's step.
 
@@ -82,15 +82,15 @@ client remote fn show_newest(packet: Packet[Near, Nothing, Nothing]) {
 let arena = host(rules, |player, packet| show(player, packet), |player, packet| show_newest(player, packet))
 arena.run()
 
-client let look = Look()
+client let gaze = Gaze()
 
 client {
     screen.follow(Keys)
-    look.run(Keys)
+    gaze.run(Keys)
     screen.run()
 
     screen.read = |_| {
-        screen.hands.yaw = look.yaw
+        screen.hands.yaw = gaze.yaw
         screen.hands.point = Vector3(1, 2, 3)
     }
 }
@@ -137,15 +137,15 @@ test("the hands go as the keys of their names, and let go when the keys are off"
 test("the look: the same share of the picture through a sight, and it stops at its ends") {
     let camera = Camera(FieldOfView: 70, Parent: workspace)
     workspace.CurrentCamera = camera
-    let look = Look(low: -1, high: 0.5)
-    look.turn(90, 10)
-    expect(math.abs(look.yaw + math.pi / 2) < 1e-6 and math.abs(look.pitch + math.rad(10)) < 1e-6)
-    expect((look.frame().LookVector - CFrame.fromOrientation(-math.rad(10), -math.pi / 2, 0).LookVector).Magnitude < 1e-5)
-    look.turn(180, 1000)
-    expect(math.abs(look.yaw - math.pi / 2) < 1e-6 and look.pitch == -1)
-    look.turn(0, -1000)
-    expect(look.pitch == 0.5)
+    let gaze = Gaze(low: -1, high: 0.5)
+    gaze.turn(90, 10)
+    expect(math.abs(gaze.yaw + math.pi / 2) < 1e-6 and math.abs(gaze.pitch + math.rad(10)) < 1e-6)
+    expect((gaze.frame().LookVector - CFrame.fromOrientation(-math.rad(10), -math.pi / 2, 0).LookVector).Magnitude < 1e-5)
+    gaze.turn(180, 1000)
+    expect(math.abs(gaze.yaw - math.pi / 2) < 1e-6 and gaze.pitch == -1)
+    gaze.turn(0, -1000)
+    expect(gaze.pitch == 0.5)
     camera.FieldOfView = 8
-    look.turn(10, 0)
-    expect(math.abs(math.pi / 2 - look.yaw - math.rad(10) * math.tan(math.rad(4)) / math.tan(math.rad(35))) < 1e-6)
+    gaze.turn(10, 0)
+    expect(math.abs(math.pi / 2 - gaze.yaw - math.rad(10) * math.tan(math.rad(4)) / math.tan(math.rad(35))) < 1e-6)
 }

@@ -26,14 +26,14 @@ pub const FILES: &[(&str, &str)] = &[
     ),
     // Before `act`, which reads its numbers.
     (
-        "rivet/look.rivet",
-        include_str!("../../framework/look.rivet"),
-    ),
-    (
         "rivet/motion.rivet",
         include_str!("../../framework/motion.rivet"),
     ),
     ("rivet/act.rivet", include_str!("../../framework/act.rivet")),
+    (
+        "rivet/gaze.rivet",
+        include_str!("../../framework/gaze.rivet"),
+    ),
     (
         "rivet/hits.rivet",
         include_str!("../../framework/hits.rivet"),

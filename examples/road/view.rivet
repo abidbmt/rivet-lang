@@ -6,7 +6,7 @@ use keys.{Keys}
 use numbers.{METRE}
 use pointing.{point_at}
 use rays.{meets}
-use rivet.look.{Look}
+use rivet.gaze.{Gaze}
 use seats.{in_or_out, take_seat}
 use things.{Hands, Man, Seat, car_of, man_of, same_seat}
 use umpire.{give_it_up}
@@ -32,7 +32,7 @@ pub client var wish: Vector2? = nil
 pub client var sighted = false
 
 -- Where the mouse has turned him: from north on foot, from the front of what he is in.
-client let eyes = Look(mouse: 0.2, view: WIDE)
+client let gaze = Gaze(mouse: 0.2, view: WIDE)
 client var sat: Seat? = nil
 client var chase = 0.0
 
@@ -51,12 +51,12 @@ client fn settle(man: Man) {
     }
 
     if man.seat == nil {
-        eyes.yaw = heading_of((workspace.CurrentCamera ?? return).CFrame)
-        eyes.pitch = 0
+        gaze.yaw = heading_of((workspace.CurrentCamera ?? return).CFrame)
+        gaze.pitch = 0
     } else {
         let (found, place, _) = mine() ?? return
-        eyes.yaw = if place.job == .Gunner { found.turn } else { 0 }
-        eyes.pitch = if place.job == .Gunner { found.lift } else { 0 }
+        gaze.yaw = if place.job == .Gunner { found.turn } else { 0 }
+        gaze.pitch = if place.job == .Gunner { found.lift } else { 0 }
     }
 
     behind = false
@@ -75,16 +75,16 @@ pub client fn look(dt: number) {
     if man.seat == nil {
         let at = screen.place(mover) ?? return
         camera.FieldOfView = WIDE
-        camera.CFrame = CFrame(at.Position + Vector3(0, HIGH * METRE, 0)) * eyes.frame()
+        camera.CFrame = CFrame(at.Position + Vector3(0, HIGH * METRE, 0)) * gaze.frame()
         return
     }
 
     let (found, place, man) = mine() ?? return
 
     if place.job == .Gunner {
-        eyes.yaw = man.turn + math.clamp(between(man.turn, eyes.yaw), -AHEAD, AHEAD)
+        gaze.yaw = man.turn + math.clamp(between(man.turn, gaze.yaw), -AHEAD, AHEAD)
         let turret = found.vehicle.turret ?? return
-        eyes.pitch = math.clamp(eyes.pitch, -math.rad(turret.down), math.rad(turret.up))
+        gaze.pitch = math.clamp(gaze.pitch, -math.rad(turret.down), math.rad(turret.up))
     }
 
     if behind {
@@ -98,7 +98,7 @@ pub client fn look(dt: number) {
         let turret = found.vehicle.turret ?? return
         camera.FieldOfView = if sighted { turret.narrow } else { WIDE }
         camera.CFrame = found.gun() * CFrame(turret.sight * METRE)
-        wish = wished(camera, between(man.turn, eyes.yaw), eyes.pitch - man.lift)
+        wish = wished(camera, between(man.turn, gaze.yaw), gaze.pitch - man.lift)
         return
     }
 
@@ -120,13 +120,13 @@ client fn wished(camera: Camera, turn: number, lift: number) -> Vector2? {
 client fn from_seat(found: Aboard, place: Place, man: Man) -> CFrame {
     let level = CFrame.Angles(0, heading_of(found.at), 0)
     let head = found.at.Rotation.Lerp(level, STEADY)
-    (head + eye(found, place, man)) * eyes.frame()
+    (head + eye(found, place, man)) * gaze.frame()
 }
 
 client fn from_behind(camera: Camera, found: Aboard, dt: number) {
     chase += between(chase, heading_of(found.at)) * (1 - math.exp(-5 * dt))
     let far = found.vehicle.hull.Z + 5
-    let round = CFrame(found.at.Position + Vector3(0, 1.4, 0) * METRE) * CFrame.Angles(0, chase + eyes.yaw, 0) * CFrame.Angles(eyes.pitch - 0.16, 0, 0)
+    let round = CFrame(found.at.Position + Vector3(0, 1.4, 0) * METRE) * CFrame.Angles(0, chase + gaze.yaw, 0) * CFrame.Angles(gaze.pitch - 0.16, 0, 0)
     let from = (round * CFrame(0, 0, far * METRE)).Position
     let floor = (my_ground.earth(from.X / METRE, from.Z / METRE) + 0.5) * METRE
     camera.FieldOfView = 65
@@ -158,13 +158,13 @@ client fn point() {
 
 client {
     screen.follow(Keys)
-    eyes.run(Keys)
+    gaze.run(Keys)
 
     screen.read = |_| {
         let hands = screen.hands
         hands.place = sat?.place ?? 0
-        hands.turn = eyes.yaw
-        hands.lift = eyes.pitch
+        hands.turn = gaze.yaw
+        hands.lift = gaze.pitch
 
         if let play = played {
             play(hands)
