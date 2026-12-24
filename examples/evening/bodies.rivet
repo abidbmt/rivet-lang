@@ -280,7 +280,12 @@ fn walk_on(body: Program, run: bool, tick: int) -> bool {
     let leg = body.legs[body.leg]
     let off = Vector3(leg.at.X - near.at.X, 0, leg.at.Z - near.at.Z)
 
-    if off.Magnitude < 0.45 * METRE and near.climb == nil {
+    if off.Magnitude < 0.45 * METRE {
+        -- In a climb the body stands where it began, and may be told to go right there: it goes on once it is down.
+        if near.climb != nil {
+            return false
+        }
+
         body.leg += 1
         return body.leg > body.legs.len()
     }

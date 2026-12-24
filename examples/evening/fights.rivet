@@ -1,4 +1,4 @@
-use bodies.{look_where}
+use bodies.{bodies, look_where}
 use arena.{arena}
 use evening.{evening, plan}
 use fast.{begin, step}
@@ -7,6 +7,7 @@ use north.{add_band, at_peace}
 use numbers.{METRE, numbers}
 use orders.{send}
 use people.{Evening, Trooper}
+use rivet.walk.{Climbing}
 use soldier.{Side}
 use valley.{Place}
 
@@ -61,6 +62,17 @@ test("thirty-six go at twelve in the ford, from cover to cover") {
     expect(evening.fired[1] > 50 and evening.fired[2] > 5)
     expect(ours.dead + ours.down < 20 and theirs.dead < 12)
     expect(near.len() > 0)
+}
+
+test("whoever is told to stay where they are in the middle of a climb is still somewhere after it") {
+    at_peace(evening, plan)
+    let man = evening.officer()!
+    let body = bodies[man.id]!.man.near.body
+    body.climb = Climbing(from: body.at, over: body.at + metres(1, 0), to: body.at + metres(2, 0))
+    man.task = .Post(body.at, Vector3.xAxis, false)
+    await task.wait(3)
+    expect(body.climb == nil)
+    expect(body.yaw == body.yaw and body.at == body.at)
 }
 
 test("their men are there before anybody can see them, places change hands, and they come again") {
