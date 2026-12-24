@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use crate::diag::Diagnostic;
 use crate::editor::fixes;
+use crate::project::Mistakes;
 use crate::source::{SourceFile, Span};
 
 /// One rewrite: the file, its line and column there before the rewrite,
@@ -133,16 +134,21 @@ fn units_of(path: &Path, out: &mut Vec<Unit>) -> Result<(), String> {
     Ok(())
 }
 
-fn load(unit: &Unit) -> Result<SourceFile, String> {
+/// What `unit` holds, with every mistake it has when a file doesn't parse.
+fn load(unit: &Unit) -> Result<(SourceFile, Vec<Diagnostic>), String> {
     match unit {
-        Unit::Game { dir, .. } => crate::project::load(dir),
+        Unit::Game { dir, .. } => match crate::project::load_or_mistakes(dir) {
+            Ok(file) => Ok((file, Vec::new())),
+            Err(Mistakes::In(file, diags)) => Ok((*file, diags)),
+            Err(Mistakes::Io(e)) => Err(e),
+        },
         Unit::Alone(path) => {
             let text =
                 std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
             let name = path
                 .file_name()
                 .map_or("main.rivet".into(), |n| n.to_string_lossy().into_owned());
-            Ok(SourceFile::alone(name, text))
+            Ok((SourceFile::alone(name, text), Vec::new()))
         }
     }
 }
@@ -176,8 +182,12 @@ fn same(a: &Path, b: &Path) -> bool {
 }
 
 /// What a check of `file` finds: its errors, if it has any, and true;
-/// else its warnings, and false.
-fn found(file: &SourceFile) -> (Vec<Diagnostic>, bool) {
+/// else its warnings, and false. `unread` are the mistakes found while it
+/// was read.
+fn found(file: &SourceFile, unread: Vec<Diagnostic>) -> (Vec<Diagnostic>, bool) {
+    if !unread.is_empty() {
+        return (unread, true);
+    }
     match crate::warnings(file) {
         Ok(warnings) => (warnings, false),
         Err(errors) => (errors, true),
@@ -186,8 +196,8 @@ fn found(file: &SourceFile) -> (Vec<Diagnostic>, bool) {
 
 fn fix_unit(unit: &Unit, report: &mut Report) -> Result<(), String> {
     for _ in 0..ROUNDS {
-        let file = load(unit)?;
-        let (left, failed) = found(&file);
+        let (file, unread) = load(unit)?;
+        let (left, failed) = found(&file, unread);
         // Each old form's fix, or once it checks each sure fix of a
         // warning, as edits by the part they change.
         let mut wanted: Vec<Wanted> = Vec::new();
@@ -265,8 +275,8 @@ fn fix_unit(unit: &Unit, report: &mut Report) -> Result<(), String> {
         round.sort_by(|a, b| (&a.path, a.line, a.col).cmp(&(&b.path, b.line, b.col)));
         report.fixed.extend(round);
     }
-    let file = load(unit)?;
-    let (left, failed) = found(&file);
+    let (file, unread) = load(unit)?;
+    let (left, failed) = found(&file, unread);
     if failed {
         report
             .errors

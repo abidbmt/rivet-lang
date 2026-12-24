@@ -1,0 +1,38 @@
+pub fn ready(open: bool, waiting: bool) -> bool {
+    not open and not waiting
+}
+
+pub fn count(names: [string]) -> int {
+    var all = 0
+
+    for i in 1..names.len() {
+        all += i
+    }
+
+    if all != 0 {
+        all
+    } else if names.contains("Ana") {
+        1
+    } else {
+        0
+    }
+}
+
+pub fn set_it() -> int {
+    var left = 3
+    let set = |n: int| { left = n }
+    set(4)
+    left
+}
+
+pub fn gone(part: Part) {
+    part.Destroy()
+}
+
+pub fn either(a: bool, b: bool) -> bool {
+    a or b
+}
+
+pub fn say(name: string) {
+    print("{name} is here")
+}

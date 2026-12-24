@@ -32,6 +32,7 @@
 //! attribute, which Rivet's Studio plugin reads to know the place is the
 //! game's (`sync.rs`).
 
+use crate::editor::repair;
 use std::path::{Path, PathBuf};
 
 use crate::archive;
@@ -351,7 +352,101 @@ pub struct Built {
 /// last. Every `.rivet` file in the folder is part of the game. A file is a
 /// module named by its path: `shared/look.rivet` is `use shared.look.{...}`.
 pub fn load(dir: &Path) -> Result<SourceFile, String> {
-    load_with(dir, &std::collections::HashMap::new()).map_err(|e| e.render())
+    load_or_mistakes(dir).map_err(|e| match e {
+        Mistakes::Io(e) => e,
+        Mistakes::In(file, diags) => crate::diag::render_all(&diags, &file),
+    })
+}
+
+/// Why a game could not be read.
+pub enum Mistakes {
+    /// A folder or file could not be read.
+    Io(String),
+    /// Every mistake that is sure though a file doesn't parse, and the files
+    /// they are in.
+    In(Box<SourceFile>, Vec<crate::diag::Diagnostic>),
+}
+
+/// `load`, or every mistake of the game.
+pub fn load_or_mistakes(dir: &Path) -> Result<SourceFile, Mistakes> {
+    or_mistakes(Texts::new(), &mut |given| load_with(dir, given))
+}
+
+/// `load_files`, or every mistake in them.
+pub fn load_files_or_mistakes(files: Vec<(String, String)>) -> Result<SourceFile, Mistakes> {
+    or_mistakes(files.into_iter().collect(), &mut |given| {
+        load_files(given.iter().map(|(n, t)| (n.clone(), t.clone())).collect())
+    })
+}
+
+/// Texts by their paths in the project.
+type Texts = std::collections::HashMap<String, String>;
+
+/// Reads files, some with the text given.
+type Load<'a> = &'a mut dyn FnMut(&Texts) -> Result<SourceFile, LoadError>;
+
+fn or_mistakes(given: Texts, load: Load) -> Result<SourceFile, Mistakes> {
+    let first = match load(&given) {
+        Ok(file) => return Ok(file),
+        Err(LoadError::Io(e)) => {
+            return Err(Mistakes::Io(e));
+        }
+        Err(LoadError::At { file, text, diag }) => {
+            Mistakes::In(Box::new(SourceFile::new(file, text)), vec![*diag])
+        }
+    };
+    let (loaded, repairs) = load_repaired(given, load);
+    if let Ok(file) = loaded
+        && !repairs.is_empty()
+        && let Some((diags, file)) = crate::mistakes(file, &repairs)
+    {
+        return Err(Mistakes::In(Box::new(file), diags));
+    }
+    Err(first)
+}
+
+/// What `load` reads, a file that doesn't parse read again repaired, and one
+/// that uses a file that isn't there without that line: with each repair,
+/// by the part it is in.
+pub fn load_repaired(
+    mut given: Texts,
+    load: Load,
+) -> (Result<SourceFile, LoadError>, Vec<repair::InPart>) {
+    let mut repaired: std::collections::HashMap<String, (String, repair::Repaired)> =
+        std::collections::HashMap::new();
+    let loaded = loop {
+        let loaded = load(&given);
+        let Err(LoadError::At { file, text, diag }) = &loaded else {
+            break loaded;
+        };
+        let r = match repaired.remove(file) {
+            None => repair::repair(text).map(|r| (text.clone(), r)).or_else(|| {
+                crate::syntax::parse(text).ok()?;
+                let r = repair::without(text, diag.span, (**diag).clone());
+                Some((text.clone(), r))
+            }),
+            // It parses now, and a `use` of it is wrong.
+            Some((written, mut r)) if r.diags.len() < 50 => {
+                let w = repair::without(text, diag.span, (**diag).clone());
+                r.add(w);
+                Some((written, r))
+            }
+            Some(_) => None,
+        };
+        let Some((written, r)) = r.filter(|(_, r)| r.text != *text) else {
+            break loaded;
+        };
+        given.insert(file.clone(), r.text.clone());
+        repaired.insert(file.clone(), (written, r));
+    };
+    let repairs = loaded.as_ref().map_or(Vec::new(), |file| {
+        file.parts
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| repaired.remove(&p.name).map(|(text, r)| (i, text, r)))
+            .collect()
+    });
+    (loaded, repairs)
 }
 
 /// Where a game's files are. A game is a folder with `main.rivet`, or a
