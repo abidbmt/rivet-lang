@@ -1,0 +1,242 @@
+-- Where lives are kept: Roblox's data store, or in a test one that fails as Roblox's can.
+
+pub enum Shelf {
+    Roblox(store: DataStore)
+    Pretend(drawer: Drawer, line: Line)
+
+    -- One write. `edit` is given what the key holds and gives what it should hold, or `nil` to leave it. It may run
+    -- more than once. Gives whether the store answered: `false` means nobody knows if it was written.
+    fn update(self, key: string, users: [int], edit: fn(any) -> any) -> bool {
+        match self {
+            Roblox(store) => {
+                let asked = catch await store.UpdateAsync(key, |old, info| {
+                    let new = edit(old)
+
+                    if new == nil {
+                        nil
+                    } else {
+                        (new, users, [:])
+                    }
+                })
+
+                match asked {
+                    Ok(_) => true
+                    Err(_) => false
+                }
+            }
+            Pretend(drawer, line) => await drawer.update(line, key, edit)
+        }
+    }
+}
+
+-- One server's line to the pretend store, and how bad it is.
+pub struct Line {
+    server: string
+    cut: bool = false       -- the server is gone, or the store refuses everything it asks
+    away: bool = false      -- the store can't be reached for now
+    refuse: number = 0      -- how often the store refuses
+    silent: number = 0      -- how often it writes and answers with an error
+    late: number = 0        -- how often it answers with an error and writes after that
+    slow: number = 0.1      -- seconds to an answer, up to three times this
+    fate: Fate = .Usual     -- of the request being asked
+}
+
+-- What happens to one request.
+pub enum Fate {
+    Usual
+    Refused
+    Silent
+    Late
+}
+
+struct Job {
+    done: bool = false
+    answered: bool = false
+}
+
+pub struct Drawer {
+    keys: [string: any] = [:]
+    turns: [string: int] = [:]
+    dice: Random
+    real: DataStore? = nil      -- Roblox's own, under these faults
+    prefix: string = ""
+    read_at: [string: int] = [:]
+    steps: int = 0
+    writes: int = 0
+    refused: int = 0
+    last_refusal: string = ""
+    at_step: (fn(int, Line, string) -> ())? = nil
+    wrote: (fn(string, any, any, string) -> ())? = nil
+
+    fn step(self, line: Line, what: string) {
+        self.steps += 1
+
+        if let look = self.at_step {
+            look(self.steps, line, what)
+        }
+    }
+
+    fn roll(self, chance: number) -> bool {
+        self.dice.NextNumber() < chance
+    }
+
+    -- The work goes on by itself: a server that stops while it waits doesn't stop what it already sent.
+    fn update(self, line: Line, key: string, edit: fn(any) -> any) -> bool {
+        let job = Job()
+
+        spawn {
+            await self.work(line, key, edit, job)
+        }
+
+        while not job.done {
+            await task.wait(0.05)
+        }
+
+        job.answered
+    }
+
+    fn work(self, line: Line, key: string, edit: fn(any) -> any, job: Job) {
+        await task.wait()
+        line.fate = .Usual
+        self.step(line, "asked")
+        let fate = line.fate
+        await task.wait(line.slow * (1 + self.dice.NextNumber()))
+
+        if line.cut or line.away or fate == .Refused or self.roll(line.refuse) {
+            job.done = true
+            return
+        }
+
+        if let store = self.real {
+            await self.ask_roblox(store, line, key, edit, job, fate)
+            return
+        }
+
+        loop {
+            let turn = self.turns[key] ?? 0
+            let old = self.keys[key]
+            let new = edit(copied(old))
+
+            if new == nil {
+                self.step(line, "left as it was")
+                await task.wait(line.slow)
+                job.answered = not line.cut
+                job.done = true
+                return
+            }
+
+            let sent = copied(new)
+
+            if fate == .Late or self.roll(line.late) {
+                job.done = true
+                await task.wait(5 + 40 * self.dice.NextNumber())
+            } else {
+                await task.wait(line.slow * self.dice.NextNumber())
+            }
+
+            if (self.turns[key] ?? 0) != turn {
+                if job.done or line.cut {
+                    job.done = true
+                    return
+                }
+
+                continue
+            }
+
+            self.keys[key] = sent
+            self.turns[key] = turn + 1
+            self.writes += 1
+
+            if let look = self.wrote {
+                look(key, old, sent, line.server)
+            }
+
+            self.step(line, "written")
+            let quiet = fate == .Silent or self.roll(line.silent)
+            await task.wait(line.slow)
+
+            if not job.done {
+                job.answered = not quiet and not line.cut
+                job.done = true
+            }
+
+            return
+        }
+    }
+
+    -- The same on Roblox's own store: what it answers is kept here too, for the test to look at.
+    fn ask_roblox(self, store: DataStore, line: Line, key: string, edit: fn(any) -> any, job: Job, fate: Fate) {
+        var old: any = nil
+        var new: any = nil
+
+        let asked = catch await store.UpdateAsync(self.prefix + key, |held, _| {
+            old = copied(held)
+            new = if line.cut { nil } else { edit(held) }
+
+            if new == nil {
+                nil
+            } else {
+                new = copied(new)
+                (new, [], [:])
+            }
+        })
+
+        match asked {
+            Ok((_, info)) => {
+                if new == nil {
+                    self.step(line, "left as it was")
+                } else {
+                    let at = info?.UpdatedTime ?? 0
+
+                    if at >= (self.read_at[key] ?? 0) {
+                        self.read_at[key] = at
+                        self.keys[key] = new
+                    }
+
+                    self.writes += 1
+
+                    if let look = self.wrote {
+                        look(key, old, new, line.server)
+                    }
+
+                    self.step(line, "written")
+                }
+
+                job.answered = fate != .Silent and not line.cut
+            }
+            Err(why) => {
+                self.refused += 1
+                self.last_refusal = why
+                self.step(line, "refused by Roblox")
+            }
+        }
+
+        job.done = true
+    }
+}
+
+fn copied(value: any) -> any {
+    if let list = value as? [any] {
+        if list.len() > 0 {
+            let out: [any] = []
+
+            for item in list {
+                out.push(copied(item))
+            }
+
+            return out
+        }
+    }
+
+    if let fields = value as? [string: any] {
+        let out: [string: any] = [:]
+
+        for (name, item) in fields {
+            out[name] = copied(item)
+        }
+
+        return out
+    }
+
+    value
+}

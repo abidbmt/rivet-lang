@@ -1,0 +1,116 @@
+use life.{Life}
+use papers.{unpack}
+use shelf.{Shelf}
+
+-- A squad outlives its men. Its roll is a copy: each man's own record says whether he lives, and `mend` puts the roll
+-- right after a server was lost between the two.
+
+type Fields = [string: any]
+
+pub struct Man {
+    user: int
+    name: string
+    fallen: string? = nil
+    turns: int = 0
+}
+
+pub struct Roll {
+    men: [string: Man] = [:]
+}
+
+fn pack(roll: Roll) -> any {
+    let men: Fields = [:]
+
+    for (id, man) in roll.men {
+        let line: Fields = ["user": man.user, "name": man.name, "turns": man.turns]
+
+        if let fallen = man.fallen {
+            line["fallen"] = fallen
+        }
+
+        men[id] = line
+    }
+
+    let out: Fields = ["form": 1, "men": men]
+    out
+}
+
+pub fn read_roll(raw: any) -> Roll? {
+    let roll = Roll()
+
+    if raw == nil {
+        return roll
+    }
+
+    let fields = raw as? Fields ?? return nil
+
+    for (id, item) in fields["men"] as? Fields ?? return nil {
+        let line = item as? Fields ?? return nil
+
+        roll.men[id] = Man(
+            user: line["user"] as? int ?? return nil,
+            name: line["name"] as? string ?? return nil,
+            fallen: line["fallen"] as? string,
+            turns: line["turns"] as? int ?? 0,
+        )
+    }
+
+    roll
+}
+
+fn write(shelf: Shelf, squad: string, edit: fn(Roll) -> bool) {
+    while not await shelf.update("squad_{squad}", [], |old| {
+        let roll = read_roll(old) ?? return nil
+
+        if edit(roll) { pack(roll) } else { nil }
+    }) {
+        await task.wait(2)
+    }
+}
+
+-- A man onto his squad's roll, living or dead. One that comes late, after a newer one, changes nothing.
+pub fn write_down(shelf: Shelf, user: int, life: Life) {
+    let fallen = match life.hold {
+        Dead(cause) => cause
+        _ => nil
+    }
+
+    await write(shelf, life.squad, |roll| {
+        if let man = roll.men[life.id] {
+            if man.turns >= life.turns {
+                return false
+            }
+        }
+
+        roll.men[life.id] = Man(user: user, name: life.name, fallen: fallen, turns: life.turns)
+        true
+    })
+}
+
+-- Asks each man's own record. A game does this when the first of a squad arrives.
+pub fn mend(shelf: Shelf, squad: string) {
+    let men: [string: Man] = [:]
+
+    await write(shelf, squad, |roll| {
+        for (id, man) in roll.men {
+            men[id] = man
+        }
+
+        false
+    })
+
+    for (id, man) in men {
+        var life: Life? = nil
+
+        while not await shelf.update("player_{man.user}", [man.user], |old| {
+            life = unpack(old)?.life(id)
+            nil
+        }) {
+            await task.wait(2)
+        }
+
+        if let found = life {
+            await write_down(shelf, man.user, found)
+        }
+    }
+}

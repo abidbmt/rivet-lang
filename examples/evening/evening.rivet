@@ -1,0 +1,448 @@
+use rivet.act.{RATE}
+use arena.{arena}
+use body.{Part}
+use bodies.{bodies, embody, look_where, move_bodies, posture}
+use care.{care_passes, gone, heals, help, hurt, lift, load, lower, settle, sit, get_off, succeed}
+use carers.{carers_think, truck_thinks}
+use evening_clock.{HOME, drives, seconds}
+use harm.{strikes}
+use keeper.{News}
+use kept.{keeper, kept_deed, kept_passes, told}
+use life.{Life}
+use numbers.{METRE, numbers}
+use officer.{officer_thinks}
+use orders.{mark, report, rub_out, send, understood}
+use people.{Due, Evening, Paper, Role, Sign, Squad, Trooper, Verb, Word, squad_name}
+use soldier.{Soldier, go}
+use squads.{squads_think}
+use truck.{Run, Truck}
+use valley.{Place, words_for}
+use ways.{ways}
+
+-- The evening as it is played: who is there, and what a player may ask of it.
+
+-- What this player's character knows. No other machine is sent a word of it.
+pub player struct Mine {
+    paper: Paper = Paper()
+
+    -- How they are, and the seconds left to them if nobody comes.
+    word: string = "fit"
+    left: int = 0
+
+    -- Whether they are helping somebody, or carry one.
+    helps: bool = false
+    carries: bool = false
+}
+
+fn hand_over(man: Trooper) {
+    let player = man.player ?? return
+    let mine = Mine.of(player) ?? return
+    mine.paper = man.paper
+}
+
+pub let evening = Evening(truck: Truck(run: Run(from: HOME, to: HOME, began: -1000)), luck: Random.new(), wrote: |man| hand_over(man), turned: |man| posture(man), kept: kept_deed)
+
+-- Where somebody new stands in the camp.
+fn berth(squad: int, i: int) -> Vector3 {
+    Place.Camp.at() + Vector3(if squad == 0 { -10 } else { -16 + squad * 7 }, 0, 1 + (i % 5) * 2.2 + i // 5 * 1.1) * METRE
+}
+
+-- The dead lie where they fell, for a while.
+struct Corpse {
+    man: Soldier
+    clock: number
+}
+
+let corpses: [Corpse] = []
+let LIE = 6 * 60
+
+-- What is left of a player is no longer theirs.
+fn leave_body(man: Soldier) {
+    let left = arena.add()
+    left.near = man.near.copy()
+    left.near.since = man.near.since.copy()
+    corpses.push(Corpse(man: left, clock: evening.clock))
+    arena.remove(man)
+}
+
+-- Somebody new, with a body.
+fn add(role: Role, squad: int, player: Player? = nil, life: Life? = nil) -> Trooper {
+    var body: Soldier? = nil
+
+    if let player = player {
+        for old in arena.of(player) {
+            leave_body(old)
+        }
+
+        body = arena.add(player)
+    } else {
+        body = arena.add()
+    }
+
+    let who = evening.enlist(body!.id, role, squad, berth(squad, evening.of_squad(squad).len()), player: player, life: life)
+    let _ = embody(who, -math.pi / 2)
+    who
+}
+
+-- Out of the evening and out of sight.
+fn drop(who: Trooper) {
+    gone(evening, who)
+    bodies.remove(who.id)
+
+    if let man = arena.at.thing(who.id) {
+        arena.remove(man)
+    }
+}
+
+pub fn gather() {
+    let _ = add(.Officer, 0)
+    let _ = add(.Doctor, 0)
+
+    for number in 1..numbers.evening.squads {
+        evening.squads.push(Squad(number: number))
+        let _ = add(.Leader, number)
+        let _ = add(.Medic, number)
+
+        for _ in 3..numbers.evening.a_squad {
+            let _ = add(.Rifleman, number)
+        }
+    }
+}
+
+pub fn who_is(player: Player) -> Trooper? {
+    evening.men.find(|man| man.player == player)
+}
+
+------------------------------------------------------------------------
+-- Players come, die and go
+------------------------------------------------------------------------
+
+-- What the player's screen does with these, set by the files that draw it.
+pub client var begin_as: fn(string, string, string) = |_, _, _| {}
+pub client var end_as: fn(string, string, int, string, string) = |_, _, _, _, _| {}
+pub client var tell_why: fn(string) = |_| {}
+
+client remote fn you_are(name: string, squad: string, role: string) {
+    begin_as(name, squad, role)
+}
+
+client remote fn you_died(name: string, squad: string, minute: int, at: Vector3, of: string) {
+    end_as(name, squad, minute, words_for(at), of)
+}
+
+client remote fn wait_for(why: string) {
+    tell_why(why)
+}
+
+fn player_of(user: int) -> Player? {
+    Players.playing().find(|player| player.UserId == user)
+}
+
+let FULL = 2 + numbers.evening.squads * numbers.evening.a_squad
+
+fn full() -> bool {
+    evening.men.filter(|man| man.side == .South).len() >= FULL
+}
+
+-- The place a player takes: one that is free, or a program's that is still at the camp, beside other players if there
+-- are any.
+fn seat_for() -> (Role, int) {
+    if not full() {
+        return evening.vacancy()
+    }
+
+    var best: Trooper? = nil
+    var most = -1
+
+    for man in evening.men {
+        let here = (man.at - Place.Camp.at()).Magnitude < Place.Camp.round()
+
+        if man.player == nil and man.role == .Rifleman and man.side == .South and man.up() and here {
+            let friends = evening.of_squad(man.squad).filter(|other| other.player != nil).len()
+
+            if friends > most {
+                most = friends
+                best = man
+            }
+        }
+    }
+
+    if let man = best {
+        drop(man)
+        return (man.role, man.squad)
+    }
+
+    evening.vacancy()
+}
+
+fn comes(user: int, life: Life) {
+    let player = player_of(user) ?? return
+    let (role, squad) = seat_for()
+    let man = add(role, squad, player, life)
+
+    -- Taken by the enemy while they were away, they are back, and hurt.
+    if man.word == "captured" {
+        keeper.rescue(user)
+    }
+
+    you_are(player, man.name, squad_name(man.squad), man.role.word())
+}
+
+fn enlists(player: Player) {
+    spawn {
+        await keeper.enlist(player.UserId, evening.new_name(), "")
+    }
+}
+
+fn hear(news: News) {
+    match news {
+        Arrived(user, life) => {
+            if let life = life {
+                if life.open() {
+                    -- Back before the body was gone.
+                    if evening.men.find(|man| man.player?.UserId == user) == nil {
+                        comes(user, life)
+                    }
+
+                    return
+                }
+            }
+
+            if let player = player_of(user) {
+                enlists(player)
+            }
+        }
+        Enlisted(user, life) => comes(user, life)
+        Returned(user, life) => {
+            if let man = evening.men.find(|man| man.player?.UserId == user) {
+                man.life = life
+                settle(evening, man)
+            } else {
+                comes(user, life)
+            }
+        }
+        Changed(user, life) => {
+            if let man = evening.men.find(|man| man.player?.UserId == user) {
+                man.life = life
+                settle(evening, man)
+            }
+        }
+        Died(user, life) => {
+            let man = evening.men.find(|man| man.player?.UserId == user) ?? return
+            man.life = life
+            settle(evening, man)
+            let grave = evening.graves[evening.graves.len()]
+
+            if let player = man.player {
+                you_died(player, man.name, squad_name(man.squad), math.floor(evening.clock), man.at, grave.cause)
+            }
+        }
+        Gone(user) => {
+            if let man = evening.men.find(|man| man.player?.UserId == user) {
+                drop(man)
+                evening.due.push(Due(clock: evening.clock + numbers.caring.recruit_in, player: nil))
+                succeed(evening)
+            }
+        }
+        Waiting(user, why) => {
+            if let player = player_of(user) {
+                wait_for(player, why)
+            }
+        }
+    }
+}
+
+told = hear
+
+evening.arrives = |due| {
+    if let player = due.player {
+        if player_of(player.UserId) != nil {
+            enlists(player)
+            return
+        }
+    }
+
+    -- Players who came later than the first may have made the squads full.
+    if not full() {
+        let (role, squad) = evening.vacancy()
+        let _ = add(role, squad)
+    }
+}
+
+-- A player takes a program's place, once the records know who they are.
+pub fn sit_in(player: Player) {
+    await keeper.join(player.UserId)
+}
+
+------------------------------------------------------------------------
+-- As it goes
+------------------------------------------------------------------------
+
+strikes = |id, part, _| {
+    let man = evening.man(id) ?? return
+
+    let where = match part {
+        Head => "a shot in the head"
+        Body => "a shot in the chest"
+        Leg | Gun => "a shot in the leg"
+    }
+
+    hurt(evening, man, where, part == .Head)
+}
+
+-- What each player is told of their own body.
+fn tell_bodies() {
+    for man in evening.men {
+        let mine = Mine.of(man.player ?? continue) ?? continue
+        mine.word = man.word
+        mine.helps = man.helps != 0
+        mine.carries = man.carries != 0
+
+        mine.left = match man.life.hold {
+            Wounded(left) => math.ceil(left / 5) * 5
+            Dying(left, _) => math.ceil(left / 5) * 5
+            _ => 0
+        }
+    }
+}
+
+pub fn pass(tick: int) {
+    if tick % (RATE // 2) == 0 {
+        evening.clock = seconds()
+        let run = evening.truck.run
+        look_where(evening)
+        officer_thinks(evening, ways)
+        squads_think(evening, ways)
+        carers_think(evening)
+        truck_thinks(evening)
+
+        if evening.truck.run != run {
+            drives(evening.truck.run)
+        }
+
+        if tick % RATE == 0 {
+            kept_passes(evening.men)
+        }
+
+        care_passes(evening, 0.5)
+        tell_bodies()
+
+        corpses.retain(|corpse| {
+            if evening.clock - corpse.clock < LIE {
+                return true
+            }
+
+            arena.remove(corpse.man)
+            false
+        })
+    }
+
+    move_bodies(evening, tick)
+}
+
+------------------------------------------------------------------------
+-- What a player asks for
+------------------------------------------------------------------------
+
+@limit(per_second: 1)
+pub server remote fn choose(player: Player, role: Role) {
+    let man = who_is(player) ?? return
+    let other = evening.men.find(|other| other.role == role and other.player == nil and other.up() and other.side == .South) ?? return
+
+    if man.role == role or not man.up() {
+        return
+    }
+
+    trade(man, other)
+    you_are(player, man.name, squad_name(man.squad), man.role.word())
+}
+
+-- For trying each part: the two trade what they are and where they stand. Each keeps their name and what they know.
+fn trade(man: Trooper, other: Trooper) {
+    let (role, squad, at) = (man.role, man.squad, man.at)
+
+    for (who, new_role, new_squad, to) in [(man, other.role, other.squad, other.at), (other, role, squad, at)] {
+        lower(evening, who)
+        who.squad = new_squad
+        who.paper.squad = new_squad
+        who.at = to
+        evening.promote(who, new_role)
+        posture(who)
+
+        if let body = arena.at.thing(who.id) {
+            body.near.at = to
+            body.near.velocity = Vector3.zero
+            go(body, .Walking)
+        }
+
+        if new_role == .Leader {
+            let led = evening.squads[new_squad]
+            led.order = 0
+            led.there = false
+            led.trail = []
+        }
+    }
+}
+
+-- The hand's key: off the truck, onto it, or a medic's work on somebody.
+@limit(per_second: 4)
+pub server remote fn lend_hand(player: Player, whom: int) {
+    let man = who_is(player) ?? return
+
+    if man.seat != 0 {
+        let _ = get_off(evening, man)
+        return
+    }
+
+    if let other = evening.man(whom) {
+        if heals(man.role) and help(evening, man, other) {
+            return
+        }
+    }
+
+    let _ = sit(evening, man)
+}
+
+-- The key of the shoulders: lifts somebody, lays them down, or puts them on the truck.
+@limit(per_second: 4)
+pub server remote fn shoulder(player: Player, whom: int) {
+    let man = who_is(player) ?? return
+
+    if man.carries != 0 {
+        if not load(evening, man) {
+            lower(evening, man)
+        }
+    } else if let other = evening.man(whom) {
+        let _ = lift(evening, man, other)
+    }
+}
+
+@limit(per_second: 4, way: 60)
+pub server remote fn order(player: Player, squad: int, verb: Verb, way: [Vector3], minutes: int) {
+    let man = who_is(player) ?? return
+    let _ = send(evening, man, squad, verb, way, math.floor(evening.clock) + math.clamp(minutes, 1, 60) * 60)
+}
+
+@limit(per_second: 2)
+pub server remote fn heard_it(player: Player) {
+    let man = who_is(player) ?? return
+    let _ = understood(evening, man)
+}
+
+@limit(per_second: 2)
+pub server remote fn tell_officer(player: Player, word: Word, at: Vector3) {
+    let man = who_is(player) ?? return
+    let _ = report(evening, man, word, at)
+}
+
+@limit(per_second: 6)
+pub server remote fn draw_mark(player: Player, sign: Sign, at: Vector3) {
+    let man = who_is(player) ?? return
+    let _ = mark(evening, man, sign, at)
+}
+
+@limit(per_second: 6)
+pub server remote fn rub(player: Player, at: Vector3) {
+    let man = who_is(player) ?? return
+    rub_out(evening, man, at)
+}

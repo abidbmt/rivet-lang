@@ -1,0 +1,237 @@
+use aboard.{aboard, carrier, mine}
+use arena.{arena, screen}
+use drawn.{men}
+use fleet.{Model}
+use ground.{ground}
+use measure.{Ride, ridden}
+use numbers.{METRE}
+use seats.{in_or_out, numbered, sit, sits_in, take_seat}
+use things.{Man, Mover, car_of, man_of}
+use view.{played}
+
+-- Getting in and out, changing seats while it rolls, and standing in the bed of a truck.
+
+client remote fn hold(gas: number, steer: number, turn: number) {
+    played = |hands| {
+        hands.gas = gas
+        hands.steer = steer
+        hands.turn = turn
+    }
+}
+
+client remote fn press_seat() {
+    in_or_out()
+}
+
+let rides: [string: Ride] = [:]
+
+client remote fn ask_ride() {
+    tell_ride(ridden())
+}
+
+server remote fn tell_ride(player: Player, ride: Ride) {
+    rides[player.Name] = ride
+}
+
+client remote fn press_place(place: int) {
+    take_seat(place)
+}
+
+-- How far each man in a bed is drawn from where he stood in it when the watch began, in metres.
+client let stood: [int: Vector3] = [:]
+client var slips = 0.0
+client var looks = 0
+client var watching = false
+
+client fn in_the_bed() {
+    for mover in screen.things() {
+        let man = man_of(screen.near(mover)) ?? continue
+        let truck = carrier(man.seat ?? continue) ?? continue
+        let found = aboard(truck) ?? continue
+        let body = men[mover.id] ?? continue
+
+        if found.vehicle.places[man.seat!.place].room == nil or body.legs.Parent?.Parent == nil {
+            continue
+        }
+
+        let there: Vector3 = found.at.PointToObjectSpace(body.legs.Position)
+        let first = stood[mover.id] ?? there
+        stood[mover.id] = first
+        slips = math.max(slips, (there - first).Magnitude)
+        looks += 1
+    }
+}
+
+client remote fn watch() {
+    watching = true
+}
+
+client {
+    on RunService.PreRender {
+        if watching {
+            in_the_bed()
+        }
+    }
+}
+
+struct Slip {
+    far: number
+    looks: int
+}
+
+let slipped: [string: Slip] = [:]
+
+client remote fn ask_slips() {
+    tell_slips(slips, looks)
+}
+
+server remote fn tell_slips(player: Player, slip: number, looks: int) {
+    slipped[player.Name] = Slip(far: slip, looks: looks)
+}
+
+fn mover_of(player: Player) -> Mover {
+    arena.of(player).find(|mover| man_of(mover.near) != nil)!
+}
+
+fn man(player: Player) -> Man {
+    man_of(mover_of(player).near)!
+}
+
+fn car_led(number: int) -> Mover {
+    let (mover, _) = numbered(number)!
+    mover
+}
+
+test("two men stand still in the bed of a truck on a rough road, for whoever looks") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    await task.wait(1)
+    let truck = arena.at.things().find(|mover| car_of(mover.near)?.model == .Truck)!
+    let number = car_of(truck.near)!.number
+    sit(mover_of(ben), number, 3)
+    hold(ben, 0, 0, 0)
+    await task.wait(1)
+    watch(ana)
+    watch(ben)
+    await task.wait(25)
+    ask_slips(ana)
+    ask_slips(ben)
+    await task.wait(0.5)
+    print("the truck at {car_of(truck.near)!.at.X}, {car_of(truck.near)!.speed.Magnitude * 3.6} km/h; off by {slipped["Ana"]!.far * METRE} studs for Ana in {slipped["Ana"]!.looks} looks, {slipped["Ben"]!.far * METRE} for Ben")
+    expect(slipped["Ana"]!.looks > 1000 and slipped["Ana"]!.far * METRE < 0.05)
+    expect(slipped["Ben"]!.far * METRE < 0.05)
+}
+
+test("the driver leaves the wheel at speed, another takes it, and nobody is thrown out") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    await task.wait(1)
+    hold(ana, 1, 0, 0)
+    await task.wait(6)
+    let number = car_of(arena.at.thing(man(ana).seat!.car)!.near)!.number
+    let speed = car_of(car_led(number).near)!.speed.Magnitude
+    ask_ride(ana)
+    ask_ride(ben)
+    press_place(ana, 3)
+    await task.wait(0.5)
+    expect(man(ana).seat!.place == 3 and man(ben).seat!.place == 2)
+    expect(car_led(number).player == nil)
+    expect(sits_in(car_led(number), 2)!.id == mover_of(ben).id)
+    hold(ben, 1, 0, 0)
+    press_place(ben, 1)
+    await task.wait(3)
+    ask_ride(ana)
+    ask_ride(ben)
+    await task.wait(0.3)
+    print("Ana: {rides["Ana"]!}, Ben: {rides["Ben"]!}")
+    let (mover, car) = numbered(number)!
+    print("{speed * 3.6} km/h under Ana, {car.speed.Magnitude * 3.6} under Ben 3.5 seconds later")
+    expect(mover.player == ben)
+    expect(car.speed.Magnitude > 3)
+}
+
+test("out of the car, a walk round it and into it again") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    let number = car_of(arena.at.thing(man(ana).seat!.car)!.near)!.number
+    press_seat(ana)
+    await task.wait(0.5)
+    expect(man(ana).seat == nil)
+    let from = man(ana).at
+
+    -- Straight at the car's side: it holds him.
+    let car = car_of(car_led(number).near)!
+    let way = car.at.Position - from
+    hold(ana, 1, 0, math.atan2(-way.X, -way.Z))
+    await task.wait(1.5)
+    let there: Vector3 = car.at.PointToObjectSpace(man(ana).at)
+    print("stands at {there} from the car's middle")
+    expect(math.abs(there.X) > 1.3 or math.abs(there.Z) > 2.2)
+
+    -- And away from it.
+    hold(ana, 1, 0, math.atan2(way.X, way.Z))
+    await task.wait(2)
+    print("{(man(ana).at - from).Magnitude} m from where he got out, at {man(ana).at}")
+    expect((man(ana).at - from).Magnitude > 3)
+    hold(ana, 1, 0, math.atan2(-way.X, -way.Z))
+    await task.wait(2)
+    press_seat(ana)
+    await task.wait(0.5)
+    expect(man(ana).seat != nil)
+}
+
+client var points = 0.0
+
+client remote fn look_at_turret() {
+    if let (found, _, _) = mine() {
+        points = math.deg(found.turn)
+    }
+
+    tell_turret(points)
+}
+
+let turrets: [string: number] = [:]
+
+server remote fn tell_turret(player: Player, turn: number) {
+    turrets[player.Name] = turn
+}
+
+test("the turret stays as its gunner left it, on every screen") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    await task.wait(1)
+    hold(ben, 0, 0, 1)
+    await task.wait(5)
+    press_seat(ben)
+    await task.wait(1)
+    look_at_turret(ana)
+    await task.wait(0.3)
+    print("Ana sees it {turrets["Ana"]!} degrees round")
+    expect(math.abs(turrets["Ana"]! - math.deg(1)) < 1)
+}
+
+test("a man in the road is thrown aside") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    await task.wait(1)
+    press_seat(ben)
+    await task.wait(0.5)
+    let (_, car) = numbered(man(ana).seat!.number)!
+    man(ben).at = ground.on_road(car.at.X + 12)
+    hold(ben, 0, 0, 0)
+    hold(ana, 1, 0, 0)
+    var most = 0.0
+
+    for _ in 1..240 {
+        await task.wait()
+        let (_, car) = numbered(man(ana).seat!.number)!
+        let there: Vector3 = car.at.PointToObjectSpace(man(ben).at)
+
+        if math.abs(there.X) < 0.9 and math.abs(there.Z) < 1.7 {
+            most += 1
+        }
+    }
+
+    print("inside the car for {most} frames; he ends {man(ben).at}")
+    expect(most < 10)
+}

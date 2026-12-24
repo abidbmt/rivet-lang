@@ -31,20 +31,11 @@ pub client var held = Hold()
 -- Where the gun is, against no wobble of the camera's own: the bullets leave along it.
 pub client var gun = CFrame()
 
--- The soldier before the last step, how much of a step ran early for a press, and how far a correction
--- moved the soldier, which the view takes back little by little.
+-- The soldier before the last step, and how far a correction moved them, which the view takes back little by
+-- little.
 client var before = Near()
 client var held_before = Hold()
-client var early = 0.0
 client var shift = Vector3.zero
-
--- A press is answered in the next frame drawn: the step due next runs now, and the frames after it wait.
-pub client fn at_once() {
-    if early == 0 {
-        early += 1 - screen.left
-        screen.left = 1
-    }
-}
 
 -- The mouse turns by the same share of the picture on the sight as at the hip.
 client fn turn(by: Vector2) {
@@ -86,10 +77,6 @@ client fn ask() {
 
 -- After them: the soldier as they are at this very moment, and the camera at their eye.
 pub client fn draw(dt: number) {
-    -- A step that ran early is made up for in the frames after, half a frame's time at the most in each.
-    let back = math.clamp(screen.left + dt * RATE / 2, 0, early)
-    early -= back
-    screen.left -= back
     shift *= math.exp(-12 * dt)
     let man = screen.own() ?? return
 
@@ -103,7 +90,9 @@ pub client fn draw(dt: number) {
     }
 
     down = fallen(man.near)
-    let since = screen.left - early
+
+    -- Below zero when a press ran the step early: it is still on its way there.
+    let since = screen.left
     let hands = screen.hands
     shown = if since < 0 { before.copy() } else { man.near.copy() }
     let more = (if since < 0 { 1 + since } else { since }) / RATE
@@ -165,7 +154,6 @@ client {
 
     on Keys.climb.Pressed {
         screen.hands.climb.press()
-        at_once()
         pressed()
     }
 
@@ -173,17 +161,14 @@ client {
         -- Whoever clicks plays: a script that a stray key started stops.
         played = nil
         screen.hands.fire.press()
-        at_once()
         pressed()
     }
 
     on Keys.switch.Pressed {
         screen.hands.switch.press()
-        at_once()
     }
 
     on Keys.reload.Pressed {
         screen.hands.reload.press()
-        at_once()
     }
 }

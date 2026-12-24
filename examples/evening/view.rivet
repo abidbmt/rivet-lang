@@ -1,0 +1,185 @@
+use rivet.act.{RATE}
+use arena.{screen}
+use valley.{my_field}
+use keys.{Keys, reading}
+use measure.{pressed, put_right}
+use hold.{carried, eye_frame, gun_at}
+use numbers.{METRE, numbers}
+use soldier.{Near, Hands, Hold, facing, still_legs}
+use death.{low_eye}
+use others.{shoulders, shoulders_yaw, stance_of}
+use truck.{seat_at}
+use truck_seen.{truck_now}
+use walk.{stand, move, feet_of}
+
+-- What a player sees through their soldier's eyes, and what their hands ask for.
+
+-- Where the player looks. It turns with the mouse in the same frame.
+pub client var yaw = 0.0
+pub client var pitch = 0.0
+
+client var crouched = false
+
+-- What plays instead of the player's own keys, in a test or a film.
+pub client var played: (fn(Hands, number))? = nil
+
+-- The soldier the view belongs to now.
+client var mine = 0
+
+-- The soldier as drawn: a copy, moved on from the last step to this frame.
+pub client var shown = Near()
+pub client var held = Hold()
+
+-- Where the gun is, against no wobble of the camera's own: the bullets leave along it.
+pub client var gun = CFrame()
+
+-- The soldier before the last step, and how far a correction moved them, which the view takes back little by
+-- little.
+client var before = Near()
+client var held_before = Hold()
+client var shift = Vector3.zero
+
+-- The mouse turns by the same share of the picture on the sight as at the hip.
+client fn turn(by: Vector2) {
+    let view = workspace.CurrentCamera?.FieldOfView ?? numbers.looking.view
+    let share = math.tan(math.rad(view / 2)) / math.tan(math.rad(numbers.looking.view / 2))
+    let kick = math.rad(held.rest.Y)
+    yaw = (yaw - math.rad(by.X) * share + math.pi) % (2 * math.pi) - math.pi
+    pitch = math.clamp(pitch - math.rad(by.Y) * share, -1.4 - kick, 1.4 - kick)
+}
+
+-- Before each step: what the hands ask for.
+client fn ask() {
+    let hands = screen.hands
+    let walk = Keys.walk.GetState()
+    hands.there = true
+
+    if let play = played {
+        play(hands, 1 / RATE)
+        yaw = hands.yaw
+        pitch = hands.pitch
+        return
+    }
+
+    hands.ahead = walk.Y
+    hands.side = walk.X
+    hands.lean = Keys.lean.GetState()
+    hands.run = Keys.run.GetState()
+    hands.aim = Keys.aim.GetState() and not reading
+    hands.crouch = crouched
+    hands.trigger = Keys.fire.GetState() and not reading
+    hands.look = Keys.reload.GetState()
+    hands.yaw = yaw
+    hands.pitch = pitch
+
+    if hands.run and hands.ahead > 0.5 {
+        crouched = false
+    }
+}
+
+-- After them: the soldier as they are at this very moment, and the camera at their eye.
+pub client fn draw(dt: number) {
+    shift *= math.exp(-12 * dt)
+    let man = screen.own() ?? return
+
+    if man.id != mine {
+        mine = man.id
+        yaw = facing(man.near.side)
+        pitch = 0
+        crouched = false
+        shift = Vector3.zero
+    }
+
+    -- Below zero when a press ran the step early: it is still on its way there.
+    let since = screen.left
+    let hands = screen.hands
+    shown = if since < 0 { before.copy() } else { man.near.copy() }
+    let more = (if since < 0 { 1 + since } else { since }) / RATE
+
+    if shown.doing == .Walking {
+        stand(my_field, shown, hands, more)
+        move(my_field, shown, hands, man.own().tired, more)
+    }
+
+    let tired = man.own().tired
+    held = carried(my_field, shown, if since < 0 { held_before } else { man.own().hold }, tired, hands, more)
+    let pushed = held.climb.at + held.rest
+    let feet = feet_of(shown) + shift
+    let eye = eye_frame(shown, held, feet, yaw + math.rad(pushed.X), math.clamp(pitch + math.rad(pushed.Y), -1.4, 1.4))
+    gun = gun_at(eye, shown, held, tired)
+    let camera = workspace.CurrentCamera ?? return
+    camera.CameraType = .Scriptable
+    camera.FieldOfView = math.lerp(numbers.looking.view, numbers.looking.sight_view, math.clamp(held.carry.at.X, 0, 1))
+    camera.CFrame = eye
+
+    shoulders = feet
+    shoulders_yaw = yaw
+
+    if still_legs(man.near) {
+        let at = match man.near.doing {
+            Riding(seat) => (truck_now() * seat_at(seat)).Position
+            Carried(by) => if let who = screen.at.thing(by) { stance_of(who).feet } else { feet }
+            _ => feet
+        }
+
+        camera.CFrame = low_eye(man.near, at, yaw, pitch)
+        camera.FieldOfView = numbers.looking.view
+    }
+}
+
+client {
+    screen.read = |_| {
+        ask()
+
+        if let man = screen.own() {
+            before = man.near.copy()
+            held_before = man.own().hold.copy()
+        }
+    }
+
+    -- Put right, the view goes there little by little; a new life begins where it begins.
+    screen.moved = |man, was| {
+        let off = feet_of(was) - feet_of(man.near)
+
+        if off.Magnitude < 2 * METRE {
+            shift += off
+            put_right(off.Magnitude / METRE)
+        } else {
+            pitch = 0
+        }
+    }
+
+    on UserInputService.InputChanged |input| {
+        if input.UserInputType == .MouseMovement and not reading {
+            turn(Vector2(input.Delta.X, input.Delta.Y) * numbers.looking.mouse)
+        }
+    }
+
+    on Keys.crouch.Pressed {
+        crouched = not crouched
+    }
+
+    on Keys.climb.Pressed {
+        screen.hands.climb.press()
+        pressed()
+    }
+
+    on Keys.fire.Pressed {
+        if reading {
+            return
+        }
+
+        -- Whoever clicks plays: a script that a stray key started stops.
+        played = nil
+        screen.hands.fire.press()
+        pressed()
+    }
+
+    on Keys.switch.Pressed {
+        screen.hands.switch.press()
+    }
+
+    on Keys.reload.Pressed {
+        screen.hands.reload.press()
+    }
+}

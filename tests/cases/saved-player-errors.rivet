@@ -1,0 +1,12 @@
+saved player struct Wallet {
+    coins: int = 0
+}
+
+fn pay(wallet: Wallet) {
+    wallet.coins += 1
+}
+
+on Players.entered |player| {
+    let wallet = Wallet.of(player) ?? return
+    pay(wallet)
+}

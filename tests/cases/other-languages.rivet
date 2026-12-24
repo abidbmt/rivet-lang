@@ -1,0 +1,119 @@
+-- What Luau and other languages write, each told with Rivet's form, and all in one check though none can be read.
+let names = ["Ana", "Bo"]
+var left = 3
+
+fn not_yet(open: bool) -> bool {
+    !open
+}
+
+fn places() {
+    for i, name in names {
+        print("{i}. {name}")
+    }
+}
+
+fn places_as_luau() {
+    for i, name in ipairs(names) {
+        print("{i}. {name}")
+    }
+}
+
+fn counts() {
+    for i = 1, 3 {
+        print(i)
+    }
+}
+
+fn counts_by_two() {
+    for i = 1, 9, 2 {
+        print(i)
+    }
+}
+
+fn sets() {
+    let set = |n: int| left = n
+    set(4)
+}
+
+struct Lamp {
+    on: bool = false
+}
+
+fn named(type: string) {
+    print(type)
+}
+
+fn table_as_luau() {
+    let goal = { Size: 3, Position: 4 }
+    print(goal)
+}
+
+fn list_as_luau() {
+    let few = { 1, 2 }
+    print(few)
+}
+
+fn empty() {
+    let none = {}
+    print(none)
+}
+
+fn leaves(found: string?) {
+    let it = found ?? {
+        print("nobody")
+        return
+    }
+
+    print(it)
+}
+
+fn seconds(time: number) -> string {
+    "{time:.1} s"
+}
+
+fn both(a: bool, b: bool) -> bool {
+    a && b
+}
+
+fn either(a: bool, b: bool) -> bool {
+    a || b
+}
+
+fn differ(a: int, b: int) -> bool {
+    a ~= b
+}
+
+fn many() -> int {
+    #names
+}
+
+fn thenend(a: bool) {
+    if a then print(1) end
+}
+
+fn chain(a: bool, b: bool) {
+    if a {
+        print(1)
+    } elseif b {
+        print(2)
+    }
+}
+
+fn quotes() {
+    print('Ana')
+}
+
+fn method(part: Part) {
+    part:Destroy()
+}
+
+local coins = 3
+
+function late() {
+    print("late")
+}
+
+-- Read as it stands: this mistake has nothing to do with those above.
+fn wrong() -> int {
+    "three"
+}

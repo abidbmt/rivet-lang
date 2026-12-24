@@ -1,0 +1,65 @@
+use numbers.{METRE}
+use pose.{Drawn, Pose, draw_body}
+use body.{Stance}
+use field.{Field}
+use soldier.{fallen}
+
+-- Soldiers far away are worked out less often. The place goes on in every frame, and the limbs wait.
+
+-- Metres that a hand or a foot moves against its body in a frame of a run.
+let MOVES = 0.13
+
+-- How far off a limb may be on the screen, in pixels.
+let OFF = 1.5
+
+-- Pixels for each metre of what is so many studs away.
+pub client fn pixels(away: number) -> number {
+    let camera = workspace.CurrentCamera ?? return 1000
+    camera.ViewportSize.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2) * math.max(away / METRE, 1))
+}
+
+-- Whether a place may be on the screen, or so near that its shadow is.
+pub client fn in_view(at: Vector3) -> bool {
+    let camera = workspace.CurrentCamera ?? return true
+    let to = at - camera.CFrame.Position
+    let far = to.Magnitude
+    let size = camera.ViewportSize
+    let up = math.tan(math.rad(camera.FieldOfView) / 2)
+    let corner = math.sqrt(1 + (size.X / size.Y) ^ 2) * up
+    far < 12 * METRE or to.Dot(camera.CFrame.LookVector) > far / math.sqrt(1 + corner * corner) - 2 * METRE
+}
+
+-- Which of the four meshes to show, from the largest.
+pub fn size_of(pixels: number) -> int {
+    if pixels > 60 {
+        1
+    } else if pixels > 20 {
+        2
+    } else if pixels > 10 {
+        3
+    } else {
+        4
+    }
+}
+
+-- One body, at so many pixels a metre, seen or not: worked out anew, or moved along as it was.
+pub fn draw_far(figure: Drawn, stance: Stance, field: Field, dt: number, pixels: number, seen: bool) -> Pose {
+    let every = if seen { math.clamp(math.floor(OFF / (MOVES * pixels)), 1, 4) } else { 4 }
+    figure.waits += 1
+    figure.late += dt
+
+    -- A shot is seen in its own frame, and a fall from its beginning.
+    let now = figure.shot != nil or figure.fall == nil and fallen(stance.near)
+
+    if figure.waits < every and figure.known and not now {
+        figure.moved = stance.feet - figure.at
+        return figure.pose
+    }
+
+    let late = figure.late
+    figure.waits = 0
+    figure.late = 0
+    figure.at = stance.feet
+    figure.moved = Vector3.zero
+    draw_body(figure, stance, field, late)
+}

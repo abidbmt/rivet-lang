@@ -33,7 +33,7 @@ on Players.entered |player, stay| {
 
 client {
     screen.drawn = |dt| {
-        draw_others()
+        draw_others(dt)
         draw(dt)
         draw_gun()
         draw_shots(dt)

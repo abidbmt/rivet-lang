@@ -12,7 +12,7 @@
 //! Blank lines and comments give at most one `Newline`. A word right after `.`
 //! or `?.` is a name even when it is a keyword, so `config.type` reads.
 
-use crate::diag::Diagnostic;
+use crate::diag::{Diagnostic, Fix};
 use crate::source::Span;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -113,7 +113,7 @@ pub enum Tok {
     Eof,
 }
 
-const KEYWORDS: &[(&str, Tok)] = &[
+pub(super) const KEYWORDS: &[(&str, Tok)] = &[
     ("let", Tok::Let),
     ("var", Tok::Var),
     ("fn", Tok::Fn),
@@ -331,6 +331,59 @@ impl Tok {
     }
 }
 
+/// A character no form of Rivet has: where other languages use it for
+/// something Rivet writes another way, the message says how.
+fn foreign(text: &str, start: usize, ch: char) -> Diagnostic {
+    let rest = &text[start..];
+    let line = rest.lines().next().unwrap_or(rest);
+    let made = |len: usize, says: &str, text: String, sure: bool| {
+        let span = Span::new(start, start + len);
+        let fix = Fix::Replace {
+            title: format!("Write `{}`", text.trim()),
+            span,
+            text,
+        };
+        let d = Diagnostic::new(span, says).coded("syntax");
+        if sure { d.old_form(fix) } else { d.fix(fix) }
+    };
+    if rest.starts_with("~=") {
+        return made(2, "`~=` is `!=` in Rivet", "!=".to_string(), true);
+    }
+    if rest.starts_with("&&") {
+        return made(2, "`&&` is `and` in Rivet", "and".to_string(), true);
+    }
+    if ch == '#' {
+        let long = line[1..]
+            .find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.'))
+            .unwrap_or(line.len() - 1);
+        let of = &line[1..1 + long];
+        if of.starts_with(|c: char| c.is_alphabetic() || c == '_') {
+            // `#bag.items[1]` goes on: only the name is known here.
+            let whole = !line[1 + long..].starts_with(['[', '(', '?', '!']);
+            return made(
+                1 + long,
+                "how many a list holds is `list.len()` in Rivet",
+                format!("{of}.len()"),
+                whole,
+            );
+        }
+    }
+    if (ch == '\'' || ch == '`')
+        && let Some(end) = line[1..].find(ch)
+    {
+        let inner = &line[1..1 + end];
+        let says = "a string is in `\"` in Rivet, and shows a value in `{ }`";
+        if !inner.contains(['"', '\\', '{']) || (ch == '`' && !inner.contains(['"', '\\'])) {
+            return made(end + 2, says, format!("\"{inner}\""), true);
+        }
+        return Diagnostic::new(Span::new(start, start + 1), says).coded("syntax");
+    }
+    Diagnostic::new(
+        Span::new(start, start + ch.len_utf8()),
+        format!("`{ch}` is not part of Rivet"),
+    )
+}
+
 #[derive(Debug, Clone)]
 pub struct Token {
     pub tok: Tok,
@@ -545,10 +598,7 @@ impl Lexer<'_> {
             b'^' => (Tok::Caret, 1),
             _ => {
                 let ch = self.text[start..].chars().next().unwrap();
-                return Err(Diagnostic::new(
-                    Span::new(start, start + ch.len_utf8()),
-                    format!("`{ch}` is not part of Rivet"),
-                ));
+                return Err(foreign(self.text, start, ch));
             }
         };
         self.i += len;

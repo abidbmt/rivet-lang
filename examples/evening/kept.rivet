@@ -1,0 +1,63 @@
+use keeper.{Keeper, News}
+use shelf.{Drawer, Line, Shelf}
+use people.{Deed, Trooper}
+
+-- The players' lives, in the records. This is the only file that knows how a life is kept.
+
+-- What the evening does with a word from the records.
+pub var told: fn(News) = |_| {}
+
+-- A grey box keeps its lives until the server ends. Roblox's own store is one line away, and tried in the tests of the
+-- records: `.Roblox(DataStoreService.GetDataStore("Lives")!)`.
+let shelf = Shelf.Pretend(Drawer(dice: Random.new()), Line(server: "evening", slow: 0.02))
+
+pub let keeper = Keeper(
+    server: if game.JobId == "" { "studio" } else { game.JobId },
+    shelf: shelf,
+    tell: |news| told(news),
+    new_id: || HttpService.GenerateGUID(false),
+    alive: Lifetime(),
+)
+
+pub fn kept_deed(man: Trooper, deed: Deed) -> bool {
+    let user = man.player?.UserId ?? return false
+
+    match deed {
+        Hit(wound, deadly) => keeper.hit(user, wound, deadly)
+        Treat => keeper.treat(user)
+    }
+}
+
+pub fn kept_passes(men: [Trooper]) {
+    for man in men {
+        if let player = man.player {
+            if let body = keeper.bodies[player.UserId] {
+                body.carried = man.carried_by != 0
+            }
+        }
+    }
+
+    keeper.tick(1)
+}
+
+on Players.PlayerRemoving |player| {
+    keeper.leave(player.UserId)
+}
+
+-- A lost line shows at once, not when Roblox gives the player up.
+@limit(per_second: 3)
+server remote fn still_here(player: Player) {
+    keeper.heard_from(player.UserId)
+}
+
+client {
+    every(0.8) {
+        still_here()
+    }
+}
+
+fn closing(reason: Enum.CloseReason) {
+    await keeper.close(empty: reason == Enum.CloseReason.ServerEmpty)
+}
+
+game.BindToClose(closing)

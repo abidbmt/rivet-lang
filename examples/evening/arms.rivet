@@ -1,0 +1,92 @@
+use rivet.act.{RATE}
+use bullet.{shot}
+use field.{Field}
+use gun.{Launch}
+use numbers.{METRE, numbers}
+use soldier.{Now, Soldier, ahead_of, grip, right_of}
+use walk.{eye_of, feet_of}
+
+-- The gun of whoever has no player: the same trigger, rounds and time as a player's carbine, without the springs that
+-- only a player's own screen shows. Two hundred of them have to fit in a step.
+
+let DT = 1 / RATE
+let RAISE = 0.72
+let CHANGE = 2.9        -- seconds for a magazine
+let TO_EYE = 0.35       -- seconds until the gun is up
+let TAU = 2 * math.pi
+
+pub fn arms(field: Field, man: Soldier, at: Now, launch: Launch) {
+    let near = man.near
+    let own = man.own()
+    let hands = man.hands
+    let aiming = numbers.aiming
+
+    if own.next > 0 {
+        own.next = math.max(own.next - DT, 0)
+    }
+
+    let blows = own.blows.take(at.tick).len()
+
+    if near.shaken > 0 or blows > 0 {
+        near.shaken = math.min(math.max(near.shaken - DT / aiming.calm_in, 0) + aiming.shaken_by * blows, 1)
+    }
+
+    if hands.there and near.doing == .Walking {
+        near.yaw = hands.yaw
+        near.pitch = math.clamp(hands.pitch, -1.4, 1.4)
+    }
+
+    let up = own.hold.carry.at.X
+    let to = if hands.aim and near.grip == .Ready { 1 } else { 0 }
+
+    if up != to {
+        own.hold.carry.at = Vector3(math.clamp(up + math.sign(to - up) * DT / TO_EYE, 0, 1), 0, 0)
+    }
+
+    match near.grip {
+        Raising | Looking => {
+            if near.grip_since.age() >= RAISE {
+                grip(man, .Ready)
+            }
+        }
+        Reloading(_) => {
+            if near.grip_since.age() >= CHANGE {
+                own.rounds = own.spare.pop() ?? 0
+                own.chambered = own.rounds > 0
+                grip(man, .Ready)
+            }
+        }
+        Ready => {
+            if hands.reload.take() and own.spare.len() > 0 {
+                grip(man, .Reloading(empty: not own.chambered))
+            } else if hands.fire.waits() and own.next <= 0 and own.rounds > 0 and near.doing == .Walking and not near.burden {
+                let _ = hands.fire.take()
+                fire(field, man, at, launch)
+            }
+        }
+    }
+}
+
+fn fire(field: Field, man: Soldier, at: Now, launch: Launch) {
+    let near = man.near
+    let own = man.own()
+    own.next = 60 / numbers.shooting.per_minute
+    own.rounds -= 1
+    own.chambered = own.rounds > 0
+    own.shots += 1
+
+    -- What a rested man's breath, arms and rifle do to a shot, as one throw: more on the move and after a scare.
+    let luck = Random.new(at.tick * 64 + man.id)
+    let speed = near.velocity.Magnitude / METRE / numbers.walking.walk_speed
+    let wide = (0.13 + 0.5 * math.min(speed, 1) + 0.6 * near.shaken) * math.lerp(1, 0.6, near.crouch)
+    let far = math.rad(wide * math.sqrt(-2 * math.log(1 - luck.NextNumber())))
+    let round = luck.NextNumber(0, TAU)
+    let eye = eye_of(near, feet_of(near), near.lean)
+    let flat = math.cos(near.pitch)
+    let look = ahead_of(near.yaw) * flat + Vector3(0, math.sin(near.pitch), 0)
+    let way = (look + right_of(near.yaw) * (math.cos(round) * far) + Vector3(0, math.sin(round) * far, 0)).Unit
+    let muzzle = eye + look * (0.8 * METRE) - Vector3(0, 0.1 * METRE, 0)
+    let from = if field.struck(eye, muzzle) == nil { muzzle } else { eye }
+    at.tell(.Shot(man.id, own.shots, from, way))
+    launch(man, shot(from, way))
+}
