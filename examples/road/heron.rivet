@@ -34,15 +34,17 @@ pub let HERON = Vehicle(
     turret: Turret(
         gun: Vector3(0, 2, -0.4),
         sight: Vector3(-0.3, 2.22, -1),
+        over: Vector3(0, 2.75, -0.5),
         long: 2,
         up: 25,
         down: 15,
         turns: 18,
         lifts: 10,
+        steadied: 0.95,
         shells: [SOLID, EXPLOSIVE],
         loads: 2.7,
         alone: 6,
-        narrow: 11,
+        narrow: [11, 4.5],
     ),
 
     pivot: Vector3(0, 1.8, 0.1),
