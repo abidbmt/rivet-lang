@@ -1,0 +1,12 @@
+a call: 1 1 2
+by name: 3 3 4
+many: 5 5 6 6 7
+a list: [8, 8, 9, 9]
+a map: [10: 10, 11: 11]
+a tuple: (12, 12, 13)
+a struct: Foe(born: 14, hp: 14, at: 15)
+in another order: Foe(born: 16, hp: 17, at: 16)
+a value struct: Spot(x: 18, y: 18, z: 19)
+a sum: 202021
+an entity: 22 22 23
+a local: 1 1 2

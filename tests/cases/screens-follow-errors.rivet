@@ -13,6 +13,7 @@ fn bump() -> string {
 fn panel() {
     Frame(Parent: workspace) {
         TextLabel(Text: bump())
+        TextLabel(Text: if names.len() > 3 { "many" } else { return })
 
         for name in names {
             if name == "stop" {

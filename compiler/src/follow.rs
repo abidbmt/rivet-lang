@@ -204,6 +204,15 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
                 format!("`{name}` follows {what}, so it is worked out again each time that changes, and can't wait"),
             ));
         }
+        if let Some(at) = jump_from(p, v, 0) {
+            diags.push(
+                Diagnostic::new(
+                    at,
+                    format!("`{name}` follows {what}, so it is worked out again each time that changes, and nothing in it can leave the lines around it"),
+                )
+                .help("give the property a value here, or leave with `return`, `break` or `continue` before the Instance is made"),
+            );
+        }
     }
     for (e, keys) in &remakes {
         let TExprKind::Remake { body, .. } = &p.expr(*e).kind else {
@@ -1431,36 +1440,9 @@ fn remake_heads(p: &Program, body: TExprId) -> Vec<TExprId> {
 /// A `return`, `break` or `continue` that would leave a remade block, with
 /// `loops` loops of its own around it.
 fn jump_out(p: &Program, b: &Block, loops: u32) -> Option<Span> {
-    fn expr(p: &Program, e: TExprId, loops: u32) -> Option<Span> {
-        let x = p.expr(e);
-        // A block among children is written in place, unless it follows
-        // something, and then it is checked as a block of its own too.
-        if let TExprKind::Remake { body, .. } = &x.kind {
-            return closure_body(p, *body).and_then(|b| jump_out(p, b, loops));
-        }
-        match &x.kind {
-            TExprKind::Return(_) | TExprKind::Try(_) | TExprKind::TryCall(_) => {
-                return Some(x.span);
-            }
-            TExprKind::Break(_) | TExprKind::Continue if loops == 0 => return Some(x.span),
-            TExprKind::Closure { .. } => return None,
-            _ => {}
-        }
-        for c in p.children(e) {
-            if let Some(s) = expr(p, c, loops) {
-                return Some(s);
-            }
-        }
-        for b in p.inner_blocks(e) {
-            if let Some(s) = jump_out(p, b, loops) {
-                return Some(s);
-            }
-        }
-        None
-    }
     for s in &b.stmts {
         for e in crate::effects::stmt_roots(s) {
-            if let Some(at) = expr(p, e, loops) {
+            if let Some(at) = jump_from(p, e, loops) {
                 return Some(at);
             }
         }
@@ -1474,7 +1456,36 @@ fn jump_out(p: &Program, b: &Block, loops: u32) -> Option<Span> {
             return found;
         }
     }
-    b.tail.and_then(|t| expr(p, t, loops))
+    b.tail.and_then(|t| jump_from(p, t, loops))
+}
+
+/// `jump_out` in one expression.
+fn jump_from(p: &Program, e: TExprId, loops: u32) -> Option<Span> {
+    let x = p.expr(e);
+    // A block among children is written in place, unless it follows
+    // something, and then it is checked as a block of its own too.
+    if let TExprKind::Remake { body, .. } = &x.kind {
+        return closure_body(p, *body).and_then(|b| jump_out(p, b, loops));
+    }
+    match &x.kind {
+        TExprKind::Return(_) | TExprKind::Try(_) | TExprKind::TryCall(_) => {
+            return Some(x.span);
+        }
+        TExprKind::Break(_) | TExprKind::Continue if loops == 0 => return Some(x.span),
+        TExprKind::Closure { .. } => return None,
+        _ => {}
+    }
+    for c in p.children(e) {
+        if let Some(s) = jump_from(p, c, loops) {
+            return Some(s);
+        }
+    }
+    for b in p.inner_blocks(e) {
+        if let Some(s) = jump_out(p, b, loops) {
+            return Some(s);
+        }
+    }
+    None
 }
 
 /// The blocks that run only on a client: `client { }` and client functions,
