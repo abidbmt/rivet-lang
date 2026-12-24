@@ -33,3 +33,7 @@ defer-errors.rivet:44:5: error[lifetime]: a `defer` goes among lines that run, n
 defer-errors.rivet:50:5: error[lifetime]: `defer` gives its block no values
   50 |     defer |x| {
      |     ^^^^^^^^^^^
+defer-errors.rivet:59:17: error[lifetime]: `break` can't leave a `defer`: it runs every line, so all of it cleans up
+  59 |                 break rows
+     |                 ^^^^^^^^^^
+    help: put the lines to skip inside an `if`

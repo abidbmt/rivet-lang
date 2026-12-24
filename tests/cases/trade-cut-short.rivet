@@ -1,0 +1,31 @@
+-- A trade goes on to its end when the thread that asked for it ends: both
+-- saves hold it, and neither is left waiting.
+saved struct Bank {
+    coins: int = 5
+}
+
+test("a trade whose thread ends") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    let life = Lifetime()
+
+    spawn until life {
+        await task.wait(3)
+
+        let done = await Bank.trade(ana, bo, |a, b| {
+            a.coins -= 1
+            b.coins += 1
+        })
+
+        print("traded: {done}")
+    }
+
+    await task.wait(3)
+    life.end()
+    await leave(ana)
+    await leave(bo)
+    let ana_back = await join("Ana")
+    let bo_back = await join("Bo")
+    expect(Bank.of(ana_back)!.coins == 4)
+    expect(Bank.of(bo_back)!.coins == 6)
+}

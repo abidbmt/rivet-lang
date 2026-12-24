@@ -1,3 +1,1 @@
 # Kinds of code programs.py leaves out until the compiler's bug is fixed: its name, then the bug.
-learned-in-math     `math.max(same(1), 2)`, `same` generic, is taken for a number, not an int; and `(same(a) % 0) * 0.5` is nan
-trade-cut-short     a trade whose thread a Lifetime ends leaves both players' saves stuck

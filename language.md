@@ -1239,7 +1239,7 @@ fn drop(idol: Idol, at: Vector3) {
 }
 ```
 
-`defer` runs its block when the block it is in ends, however it ends: at its last line, at a `return`, `break`, `continue`, `?? return` or `try` that leaves it, at a stop, or when `until` ends its thread. Several run last first, after the value the block gives back is worked out, and each reads its names as they are when it runs. A `defer` can't wait, and nothing in it leaves it. It goes in a function, a handler, a timer, a `spawn` block or a block inside one, never straight in the top level, which ends while the game goes on.
+`defer` runs its block when the block it is in ends, however it ends: at its last line, at a `return`, `break`, `continue`, `?? return` or `try` that leaves it, at a stop, or when `until` ends its thread. Several run last first, after the value the block gives back is worked out, and each reads its names as they are when it runs. A `defer` can't wait, and nothing in it leaves it, though a loop inside it can be left with `break`. It goes in a function, a handler, a timer, a `spawn` block or a block inside one, never straight in the top level, which ends while the game goes on.
 
 ```rivet
 fn shield(character: Model, arena: Folder) {

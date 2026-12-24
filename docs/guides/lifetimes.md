@@ -390,7 +390,7 @@ local function shield(character: Model, arena: Folder)
 end
 ```
 
-The bubble goes after 10 seconds, or as soon as the arena does, whichever is first. Several `defer`s run last first. A `defer` can't wait, nothing in it leaves it, and it goes inside a function, handler, timer or `spawn` block, never straight in the top level, which ends while the game goes on.
+The bubble goes after 10 seconds, or as soon as the arena does, whichever is first. Several `defer`s run last first. A `defer` can't wait, nothing in it leaves it (a loop inside it can `break`), and it goes inside a function, handler, timer or `spawn` block, never straight in the top level, which ends while the game goes on.
 
 ## A function that lasts
 
