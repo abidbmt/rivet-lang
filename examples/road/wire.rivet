@@ -97,7 +97,7 @@ fn car_sent(car: Car) -> CarSent {
 
     CarSent(
         model: car.model,
-        number: math.clamp(car.number, 0, 255),
+        number: math.clamp(car.number, 0, 65535),
         side: car.side,
         x: whole(at.X, PLACES, 800000),
         y: whole(at.Y, PLACES, 200000),

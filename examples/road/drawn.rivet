@@ -1,4 +1,4 @@
-use aboard.{Aboard, aboard, carrier, mine}
+use aboard.{Aboard, aboard, mine}
 use arena.{me, screen}
 use crew.{turret_at}
 use ground.{my_ground}
@@ -166,7 +166,7 @@ client fn stands_at(mover: Mover, man: Man) -> (CFrame, number)? {
     }
 
     let seat = man.seat ?? return nil
-    let found = aboard(carrier(seat) ?? return nil) ?? return nil
+    let found = aboard(screen.at.thing(seat.car) ?? return nil) ?? return nil
     let place = found.vehicle.places[seat.place]
 
     if not place.seen {
