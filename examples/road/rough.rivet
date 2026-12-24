@@ -90,26 +90,24 @@ pub struct Rig {
 }
 
 pub fn rig(player: Player, land: Valley, fps: number, wire: Wire = Wire()) -> Rig {
-    let server = host(rules(land), |_: Player, _: Packet, _: [Near], _: [Nothing], _: [Nothing]| {}, |_, _, _, _| {})
+    let server = host(rules(land), |_, _| {}, |_, _| {})
     let screen = screen_of(rules(land), player, |_| {})
     let newest = [0, 0]
     server.leave(player)
     server.join(player)
 
-    server.show = |_, packet, near, own, heard| {
-        let its: Packet = apart(packet)
-        let nears: [Near] = apart(near)
-        wire.send(true, || screen.hear(its, nears, own, heard))
+    server.show = |_, packet| {
+        let its: Packet[Near, Nothing, Nothing] = apart(packet)
+        wire.send(true, || screen.hear(its))
     }
 
-    server.newest = |_, packet, near, own| {
-        let its: Packet = apart(packet)
-        let nears: [Near] = apart(near)
+    server.newest = |_, packet| {
+        let its: Packet[Near, Nothing, Nothing] = apart(packet)
 
         wire.send(false, || {
             if its.tick > newest[1] {
                 newest[1] = its.tick
-                screen.hear_newest(its, nears, own)
+                screen.hear_newest(its)
             }
         })
     }

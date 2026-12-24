@@ -52,19 +52,19 @@ pub fn rules(land: Valley) -> Rules[Near, Nothing, Nothing, Hands, Nothing] {
 
 pub client let screen = screen_of(rules(my_ground), Players.LocalPlayer!, |_| {})
 
-client remote fn show(packet: Packet, near: [Near], own: [Nothing], heard: [Nothing]) {
-    screen.hear(packet, near, own, heard)
+client remote fn show(packet: Packet[Near, Nothing, Nothing]) {
+    screen.hear(packet)
 }
 
 @latest
-client remote fn show_newest(packet: Packet, near: [Near], own: [Nothing]) {
-    screen.hear_newest(packet, near, own)
+client remote fn show_newest(packet: Packet[Near, Nothing, Nothing]) {
+    screen.hear_newest(packet)
 }
 
 pub let arena = host(
     rules(ground),
-    |player, packet, near, own, heard| show(player, packet, near, own, heard),
-    |player, packet, near, own| show_newest(player, packet, near, own),
+    |player, packet| show(player, packet),
+    |player, packet| show_newest(player, packet),
 )
 
 -- A car in the camp, `spot` places behind the first.
