@@ -817,6 +817,21 @@ test("no car is drawn later than it was told, also when both machines stand stil
     expect(late < 0.5)
 }
 
+test("cars catch up at once when they are far behind what is told") {
+    let ana = await join("Ana")
+    let r = rig(ana, cars)
+    let _ = r.server.add(ana)
+    let _ = r.server.add()
+    r.run(200)
+
+    -- As it was after both machines had stood still twice.
+    r.screen.server_now.at = r.screen.view - 5
+    r.run(2)
+    let late = r.screen.view - r.screen.present
+    print("cars are drawn {string.format("%.1f", late)} steps later than what is told")
+    expect(late < 2)
+}
+
 test("what she presses is done when it comes a third of a second late, once") {
     let ana = await join("Ana")
     let wrong: [string] = []

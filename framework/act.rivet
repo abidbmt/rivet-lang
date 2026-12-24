@@ -3768,13 +3768,19 @@ pub struct Screen[N, O, K, H, E] {
 
         if let told = self.same_event(what, from, tick, again: true) {
             told.loose = false
-            told.tick = tick
 
             -- The server's step stays: a return to before it runs the event again, whenever it ran here.
-            if not told.claimed {
-                told.was = tick
+            if told.claimed {
+                told.tick = tick
+                return
             }
 
+            -- And so does the step it came to when the clock jumped: her hands go to the server from there.
+            if math.abs(told.tick - tick) <= math.abs(told.was - tick) {
+                told.tick = tick
+            }
+
+            told.was = tick
             return
         }
 
