@@ -12,7 +12,7 @@ local function rivet_make_Tile(v1: any, v2: any): any
 	return made
 end
 
-@native local function rivet_show_list_string(value: {any})
+@native local function rivet_text_list_string(value: {any})
 	local parts: {any} = {}
 
 	for _, item: string in value do
@@ -110,7 +110,7 @@ local bag: {any} = {items = {}}
 Bag_add(bag, {"rope", "lamp"})
 Bag_add(bag, {})
 Bag_add(bag, {"map"})
-print(rivet_show_list_string(bag.items))
+print(rivet_text_list_string(bag.items))
 print(Coin_worth(1, {1, 2}))
 print(Coin_worth(0, table.clone(prices)))
 print(tiles({rivet_make_Tile(1, 2), rivet_make_Tile(1, 2)}))

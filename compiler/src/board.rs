@@ -183,7 +183,7 @@ fn call(t: &mut Tree, callee: &str, args: Vec<(&str, ExprId)>, span: Span) -> Ex
 /// `on Hero.added |rivet_player, rivet_it| { ... }`, as the module's doc
 /// shows it.
 fn handler(t: &mut Tree, of: &str, signal: &str, shown: &[Shown], span: Span) -> u32 {
-    let player = |t: &mut Tree| t.add(ExprKind::Name("rivet_player".into()), span);
+    let player = |t: &mut Tree| t.add(ExprKind::Name("rivet player".into()), span);
 
     // let rivet_board = rivet_player.FindFirstChild("leaderstats") ?? Folder(...)
     let p = player(t);
@@ -204,7 +204,7 @@ fn handler(t: &mut Tree, of: &str, signal: &str, shown: &[Shown], span: Span) ->
     let p = player(t);
     let made = call(t, "Folder", vec![("Name", stats), ("Parent", p)], span);
     let board = t.add(ExprKind::Binary(BinOp::Coalesce, found, made), span);
-    let pat = t.add_pat(PatKind::Name("rivet_board".into()), span);
+    let pat = t.add_pat(PatKind::Name("rivet board".into()), span);
     let mut stmts = vec![t.add_stmt(
         StmtKind::Decl {
             attrs: Vec::new(),
@@ -225,12 +225,12 @@ fn handler(t: &mut Tree, of: &str, signal: &str, shown: &[Shown], span: Span) ->
     for s in shown {
         let at = s.at;
         let column = t.add(ExprKind::String(s.column.clone()), at);
-        let it = t.add(ExprKind::Name("rivet_it".into()), at);
+        let it = t.add(ExprKind::Name("rivet it".into()), at);
         let mut value = t.add(ExprKind::Field(it, name(&s.name, at)), at);
         if s.method {
             value = t.add(ExprKind::Call(value, Vec::new()), at);
         }
-        let parent = t.add(ExprKind::Name("rivet_board".into()), at);
+        let parent = t.add(ExprKind::Name("rivet board".into()), at);
         let made = call(
             t,
             s.class,
@@ -253,7 +253,7 @@ fn handler(t: &mut Tree, of: &str, signal: &str, shown: &[Shown], span: Span) ->
         StmtKind::On {
             signal,
             until: None,
-            params: Some(vec![param("rivet_player"), param("rivet_it")]),
+            params: Some(vec![param("rivet player"), param("rivet it")]),
             block: Block { stmts, span },
         },
         span,

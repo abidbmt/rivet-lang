@@ -1,0 +1,26 @@
+-- A stop in a loop leaves what the loop had set: a `var` of the file is kept
+-- in a local while a loop runs only when nothing in the loop can stop.
+entity struct Spark {
+    at: int
+}
+
+var total = 0
+
+fn add_up(spark: Spark) {
+    for i in 1..3 {
+        total += i
+
+        if i == 2 {
+            total += spark.at
+        }
+    }
+}
+
+let gone = Spark.add(at: 5)
+Spark.remove(gone)
+
+spawn {
+    add_up(gone)
+}
+
+print(total)

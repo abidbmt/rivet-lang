@@ -1,7 +1,7 @@
 -- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local greet
 
-@native local function rivet_show_list_string_int(value: {any})
+@native local function rivet_text_list_string_int(value: {any})
 	local parts: {any} = {}
 
 	for item: string, held: number in value do
@@ -324,4 +324,4 @@ print(_14)
 local caught: {any} = {}
 caught["cod"] = (caught["cod"] or 0) + 1
 caught["cod"] = (caught["cod"] or 0) + 1
-print(rivet_show_list_string_int(caught))
+print(rivet_text_list_string_int(caught))

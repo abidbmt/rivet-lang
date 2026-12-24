@@ -25,7 +25,7 @@ end, {
 	{"owned", {key = {cases = {"Trainer", "Jet"}}, set = true}, nil},
 }, rivet_shows[2], rivet_shows[3], rivet_shows[4])
 
-local function rivet_show_Plane(value: number)
+local function rivet_text_Plane(value: number)
 	if value == 0 then
 		return "Trainer"
 	else
@@ -64,7 +64,7 @@ local function plane_row(plane: number)
 	end
 
 	local frame = Instance.new("Frame")
-	frame.Name = rivet_show_Plane(plane)
+	frame.Name = rivet_text_Plane(plane)
 
 	do
 		local function _4()

@@ -1,6 +1,6 @@
 //! Any value as text, as Rivet writes it: `print(x)` and `"{x}"` for a list,
 //! a map, a set, a tuple, a struct, an enum or a Result. Each type shown gets
-//! one function, `rivet_show_<type>`, made here from the typed program's own
+//! one function, `rivet_text_<type>`, made here from the typed program's own
 //! parts, so the optimizer and the Luau writer see plain Rivet and read each
 //! value as they read it anywhere: a case kept in a struct's fields, an enum
 //! that is its case's number.
@@ -102,7 +102,8 @@ impl Checker<'_> {
             return f;
         }
         let fid = self.p.fns.len() as FnId;
-        let name = format!("rivet_show_{}", slug(&self.name_of(ty)));
+        // The space keeps it apart from every name a game can write.
+        let name = format!("rivet_text {}", slug(&self.name_of(ty)));
         let param = self.made_local("value", ty, false, span);
         self.p.fns.push(Function {
             name,

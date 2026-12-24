@@ -1,0 +1,73 @@
+-- A game's names never take the place of the ones Rivet's own Luau has.
+fn rivet_sort(xs: [int]) -> int {
+    let rivet_past_end = xs.len()
+    rivet_past_end
+}
+
+fn rivet_int_parse(text: string) -> int {
+    string.len(text)
+}
+
+fn last(xs: [int], RivetSet: int) -> int {
+    let rivet_nonzero = 0
+    xs[RivetSet - rivet_nonzero] // xs.len()
+}
+
+let rivet_show = [3, 1, 2]
+let sorted = rivet_show.copy()
+sorted.sort(|a, b| a < b)
+
+print(sorted)
+print(rivet_sort(rivet_show))
+print(rivet_int_parse("four"))
+print(int.parse("12") ?? 0)
+print(last(rivet_show, 1))
+
+-- A struct's name and an enum's case too, and the names of Luau's own tables.
+enum rivet {
+    nonzero
+    sort
+    own(n: int)
+}
+
+enum Door_Lock {
+    Open
+    Shut(n: int)
+}
+
+enum Door {
+    Lock_Open
+    Shut(n: int)
+}
+
+entity struct table {
+    n: int
+}
+
+entity struct RivetList {
+    n: int
+    lit: bool
+}
+
+fn halve(n: int) -> int {
+    7 // n
+}
+
+let kinds: [rivet] = [.nonzero, .sort, .own(n: 1)]
+let locks: [Door_Lock] = [.Open, .Shut(n: 1)]
+let doors: [Door] = [.Lock_Open, .Shut(n: 2)]
+kinds.push(.sort)
+print("{kinds} {locks} {doors} {halve(kinds.len())}")
+
+let one = table.add(n: 1)
+RivetList.add(n: 2, lit: true)
+
+for t in table {
+    t.n += 1
+}
+
+for t in RivetList {
+    t.n += one.n
+}
+
+print("{table.len()} {one.n} {RivetList.len()}")
