@@ -2,10 +2,11 @@ use rivet.act.{RATE}
 use aboard.{Aboard, mine, worker}
 use arena.{me, screen}
 use numbers.{METRE}
+use pointing.{pointed, points_until}
 use shells.{laid}
-use things.{Gun, Man, car_of, man_of}
+use things.{Gun, car_of, man_of}
 use vehicle.{Place, Turret}
-use umpire.{pointed, points_until, stories}
+use umpire.{stories}
 use view.{sighted, wish}
 
 -- What the player reads from where he sits: the driver's instruments, or where the turret points. Under it, who is in
@@ -23,6 +24,7 @@ client var points: Vector2? = nil
 client var points_far = ""
 client var dark = 0.0
 client var broken = ""
+client var hit_at = 0.0
 
 client fn degrees(turn: number) -> string {
     let whole = math.round(math.deg(turn))
@@ -34,7 +36,19 @@ client fn holds(turret: Turret, gun: Gun) -> string {
     if gun.wait > 0 { "loading: {shell}, {math.ceil(gun.wait / RATE)} s" } else { "{shell} loaded" }
 }
 
-client fn reads(found: Aboard, place: Place, man: Man) -> string {
+-- What is in the gun, for him who loads as well.
+client fn gun_of(found: Aboard) -> Gun? {
+    for (i, place) in found.vehicle.places.enumerate() {
+        if place.job == .Gunner {
+            let gunner = worker(found.car, i) ?? return found.car.gun
+            return man_of(screen.near(gunner))?.gun
+        }
+    }
+
+    nil
+}
+
+client fn reads(found: Aboard, place: Place) -> string {
     let car = found.car
     let speed = "{math.round(math.abs(car.speed.Dot(car.at.LookVector)) * 3.6)} km/h"
 
@@ -44,8 +58,8 @@ client fn reads(found: Aboard, place: Place, man: Man) -> string {
     }
 
     let turret = found.vehicle.turret ?? return speed
-    let gun = if place.job == .Gunner { "     {holds(turret, man.gun)}" } else { "" }
-    "turret {degrees(found.turn)}{gun}     {speed}"
+    let gun = gun_of(found) ?? return speed
+    "turret {degrees(found.turn)}     {holds(turret, gun)}     {speed}"
 }
 
 client fn seats(found: Aboard, place: Place) -> string {
@@ -77,14 +91,16 @@ client fn near_by() -> string {
 client fn state(found: Aboard) -> string {
     let car = found.car
 
-    if car.blown {
-        "blown up"
+    if car.lost {
+        "The car is lost. You get a new one."
     } else if car.burning {
-        "IT BURNS     E: get out"
+        "IT BURNS     E: jump out"
+    } else if not car.able.steers {
+        "The driver is out.     1: take the wheel"
     } else if car.able.drive == 0 {
-        "it can't drive"
+        "It won't drive again.     R: leave it"
     } else if car.able.shoot == 0 and found.vehicle.turret != nil {
-        "it can't shoot"
+        "The gun can't fire."
     } else {
         ""
     }
@@ -109,8 +125,13 @@ client fn show_point(camera: Camera) {
 
     let (there, seen) = camera.WorldToViewportPoint(at! * METRE)
     let size = camera.ViewportSize
-    points = if seen { Vector2(there.X / size.X, there.Y / size.Y) } else { nil }
-    points_far = "{math.round((at! - camera.CFrame.Position / METRE).Magnitude / 10) * 10} m"
+    let far = "{math.round((at! - camera.CFrame.Position / METRE).Magnitude / 10) * 10} m"
+
+    -- Outside the picture: on which side of it.
+    let aside: Vector3 = camera.CFrame.PointToObjectSpace(at! * METRE)
+    let left = aside.X < 0
+    points = if seen { Vector2(there.X / size.X, there.Y / size.Y) } else { Vector2(if left { 0.1 } else { 0.9 }, 0.5) }
+    points_far = if seen { "▼ {far}" } else if left { "◄ {far}" } else { "{far} ►" }
 }
 
 pub client fn tell() {
@@ -128,7 +149,8 @@ pub client fn tell() {
             in_sight(camera, found.vehicle.turret ?? return, man.gun)
         }
 
-        line = if man.out { "you were hit" } else { reads(found, place, man) }
+        hit_at = if man.out { hit_at } else { os.clock() }
+        line = if man.out { "You were hit. You come round in {math.max(math.ceil(12 - os.clock() + hit_at), 0)} s" } else { reads(found, place) }
         crew = seats(found, place)
     } else {
         line = near_by()
@@ -197,7 +219,7 @@ client {
 
         TextLabel(
             Visible: points != nil,
-            Text: "▼ {points_far}",
+            Text: points_far,
             AnchorPoint: Vector2(0.5, 1),
             Position: UDim2.fromScale(points?.X ?? 0.5, points?.Y ?? 0.5),
             Size: UDim2(0, 120, 0, 24),

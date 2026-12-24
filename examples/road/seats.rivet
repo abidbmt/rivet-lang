@@ -110,7 +110,7 @@ pub fn sit(who: Mover, number: int, place: int) {
     let (mover, car) = numbered(number) ?? return
     let vehicle = car.model.table()
 
-    if place < 1 or place > vehicle.places.len() or man.out or car.blown {
+    if place < 1 or place > vehicle.places.len() or man.out or car.lost {
         return
     }
 

@@ -1,4 +1,5 @@
-use plate.{Met, strike, through}
+use chance.{bell}
+use plate.{Met, strike, worth}
 use rays.{box_on}
 use shells.{Shell}
 use vehicle.{Job, Part, Plate, Vehicle, facing, point}
@@ -49,7 +50,7 @@ pub struct Machine {
     empty: [bool] = []
     turn: number = 0
     burning: bool = false
-    blown: bool = false
+    lost: bool = false
 }
 
 pub fn machine(vehicle: Vehicle) -> Machine {
@@ -74,6 +75,10 @@ pub fn machine(vehicle: Vehicle) -> Machine {
     made
 }
 
+-- Kilojoules that a man falls to, and what he has taken who has come round.
+pub let FALLS = 0.4
+pub let SORE = 0.1
+
 -- Kilojoules that hurt a part and that end it, and how much steel it is like to a shell that goes through it, in
 -- millimetres.
 struct Tough {
@@ -84,14 +89,13 @@ struct Tough {
 
 fn tough(job: Job) -> Tough {
     match job {
-        Driver | Gunner | Loader | Commander | Rider => Tough(hurt: 0.08, out: 0.4, stops: 1)
+        Driver | Gunner | Commander | Rider => Tough(hurt: 0.08, out: FALLS, stops: 1)
         Engine => Tough(hurt: 3, out: 60, stops: 60)
         Gearbox => Tough(hurt: 5, out: 80, stops: 80)
         Fuel => Tough(hurt: 0.5, out: 10, stops: 4)
         Ammunition => Tough(hurt: 1.5, out: 15, stops: 15)
         Gun => Tough(hurt: 10, out: 100, stops: 80)
         TurretRing => Tough(hurt: 10, out: 100, stops: 40)
-        Radio => Tough(hurt: 0.3, out: 3, stops: 5)
         Wheel => Tough(hurt: 2, out: 40, stops: 10)
     }
 }
@@ -101,9 +105,6 @@ pub fn state(machine: Machine, index: int) -> State {
     let taken = machine.taken[index]
     if taken >= its.out { .Out } else if taken >= its.hurt { .Hurt } else { .Whole }
 }
-
--- What a man has taken who has come round.
-pub let SORE = 0.1
 
 -- What of the energy behind a plate goes with the splinters, how many there are, and how wide they fly: 95 of 100 within
 -- 34 degrees. A shell that bursts throws more, wider.
@@ -116,27 +117,12 @@ let FUSE = 0.3           -- metres a thin shell goes on behind a plate
 let BLAST = 0.15         -- of the charge goes into what the shell bursts on
 let BLAST_REACH = 3      -- metres
 
-pub struct Dice {
-    seed: int
-
-    fn roll(self) -> number {
-        self.seed = self.seed * 16807 % 2147483647
-        self.seed / 2147483647
-    }
-}
-
-pub fn dice(seed: int) -> Dice {
-    let made = Dice(seed: seed % 2147483646 + 1)
-    made.roll()
-    made
-}
-
 -- One shot on its way through one machine. A place or a way is kept twice: as the hull sees it, and as the turret does.
 struct Trail {
     machine: Machine
     shell: Shell
     turret: CFrame
-    dice: Dice
+    luck: Random
     stages: [Stage] = []
 
     fn harm(self, index: int, energy: number, at: Vector3) {
@@ -154,7 +140,7 @@ struct Trail {
         if after == .Out {
             let job = machine.vehicle.parts[index].job
             machine.burning = machine.burning or job == .Fuel
-            machine.blown = machine.blown or job == .Ammunition
+            machine.lost = machine.lost or job == .Ammunition
         }
     }
 
@@ -192,8 +178,8 @@ struct Trail {
         let at_turret: Vector3 = self.turret.PointToObjectSpace(at)
 
         for _ in 1..SPLINTERS {
-            let off = math.rad(math.min(wide * math.sqrt(-2 * math.log(self.dice.roll())), 175))
-            let round = self.dice.roll() * 2 * math.pi
+            let off = math.rad(math.min(wide * math.sqrt(-2 * math.log(1 - self.luck.NextNumber())), 175))
+            let round = self.luck.NextNumber() * 2 * math.pi
             let aside = right * math.cos(round) + above * math.sin(round)
             let going = way * math.cos(off) + aside * math.sin(off)
             let going_turret: Vector3 = self.turret.VectorToObjectSpace(going)
@@ -317,19 +303,9 @@ fn crossings(machine: Machine, at: Vector3, way: Vector3, turret: CFrame) -> [Cr
     found
 }
 
-fn seen(plate: Plate) -> number {
-    var thick = plate.thick
-
-    for layer in plate.behind {
-        thick += layer.thick
-    }
-
-    thick
-}
-
 fn trail(machine: Machine, shell: Shell, seed: int) -> Trail {
     let turret = CFrame(machine.vehicle.pivot) * CFrame.Angles(0, machine.turn, 0) * CFrame(-machine.vehicle.pivot)
-    Trail(machine: machine, shell: shell, turret: turret, dice: dice(seed))
+    Trail(machine: machine, shell: shell, turret: turret, luck: Random(seed))
 }
 
 -- An explosive shell went off near a machine.
@@ -345,7 +321,7 @@ pub fn near_miss(machine: Machine, shell: Shell, at: Vector3, seed: int) -> [Sta
 pub fn hit(machine: Machine, shell: Shell, at: Vector3, velocity: Vector3, seed: int, sway: number = 0, within: number = math.huge) -> [Stage] {
     let way = velocity.Unit
     let track = trail(machine, shell, seed)
-    let luck = 1 + sway * math.sqrt(-2 * math.log(track.dice.roll())) * math.cos(2 * math.pi * track.dice.roll())
+    let luck = 1 + sway * bell(track.luck)
     var speed = velocity.Magnitude
     var fuse = math.huge
     var entered = false
@@ -370,9 +346,9 @@ pub fn hit(machine: Machine, shell: Shell, at: Vector3, velocity: Vector3, seed:
                 continue
             }
 
-            let how = through(shell, speed, plate, crossing.straight, luck)
+            let how = strike(shell, speed, plate.thick * worth(plate.made), crossing.straight, luck)
             let angle = math.deg(math.acos(math.min(crossing.straight, 1)))
-            track.stages.push(Stage(at: there, event: .Met(plate.name, seen(plate), angle, how)))
+            track.stages.push(Stage(at: there, event: .Met(plate.name, plate.thick, angle, how)))
 
             match how {
                 Through(after) => speed = after
@@ -394,7 +370,7 @@ pub fn hit(machine: Machine, shell: Shell, at: Vector3, velocity: Vector3, seed:
                 fuse = crossing.far + FUSE
             } else if entered {
                 -- A thin sheet gives few splinters.
-                let throws = math.min(seen(plate) / shell.width * 4, 1)
+                let throws = math.min(plate.thick / shell.width * 4, 1)
                 track.spray(there, way, shell.mass * speed * speed / 2000 * SHARE * throws, NARROW)
             } else {
                 track.stages.push(Stage(at: there + way * 2, event: .Left))

@@ -91,7 +91,7 @@ fn loading(turret: Turret, man: Man, car: Car, at: Now) -> int {
         }
 
         let job = car.model.table().places[seat.place].job
-        job == .Commander or job == .Loader
+        job == .Commander
     }) != nil
 
     math.round((if helped { turret.loads } else { turret.alone }) / math.max(car.able.shoot, 0.25) * RATE)

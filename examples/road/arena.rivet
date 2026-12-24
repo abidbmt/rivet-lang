@@ -16,15 +16,13 @@ let NEAR = 9             -- metres between two middles
 fn step(land: Valley, me: Player?, mover: Mover, at: Now) {
     match mover.near.what {
         Car(car) => {
-            if mover.hands.back.take() {
+            if mover.hands.back.take() and car.speed.Magnitude < 1.5 and car.able.steers {
                 let x = math.clamp(car.at.X, WEST + 20, -WEST - 20)
                 let east = if car.at.LookVector.X < 0 { math.pi } else { 0 }
-                let fresh = placed(land, car.model.table(), x, land.on_road(x).Z, land.heading(x) + east)
-                fresh.model = car.model
-                fresh.number = car.number
-                fresh.turn = car.turn
-                fresh.lift = car.lift
-                mover.near.what = .Car(fresh)
+                car.at = placed(land, car.model.table(), x, land.on_road(x).Z, land.heading(x) + east).at
+                car.speed = Vector3.zero
+                car.spin = Vector3.zero
+                car.still = 0
             } else {
                 drive(land, car.model.table(), car, mover.hands, others: if at.server or mover.player == me { others(mover, car, at) } else { [] })
             }
@@ -85,7 +83,7 @@ fn close_car(a: Car, b: Car) -> bool {
         and math.abs(a.turn - b.turn) < 0.001
         and math.abs(a.lift - b.lift) < 0.001
         and a.gun.shell == b.gun.shell and a.gun.wait == b.gun.wait
-        and a.able.same(b.able) and a.burning == b.burning and a.blown == b.blown
+        and a.able.same(b.able) and a.burning == b.burning and a.lost == b.lost
 }
 
 fn close_man(a: Man, b: Man) -> bool {

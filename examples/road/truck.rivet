@@ -33,10 +33,10 @@ pub let TRUCK = Vehicle(
 
     places: [
         Place(name: "driver", job: .Driver, at: Vector3(-0.45, 1.05, -0.9), high: 0.8),
-        Place(name: "in the bed", job: .Rider, at: Vector3(0.6, 1.02, 0.8), high: 1.62, seen: true, room: BED),
-        Place(name: "in the bed", job: .Rider, at: Vector3(-0.6, 1.02, 0.8), high: 1.62, seen: true, room: BED),
-        Place(name: "in the bed", job: .Rider, at: Vector3(0.6, 1.02, 2), high: 1.62, seen: true, room: BED),
-        Place(name: "in the bed", job: .Rider, at: Vector3(-0.6, 1.02, 2), high: 1.62, seen: true, room: BED),
+        Place(name: "front right soldier", job: .Rider, at: Vector3(0.6, 1.02, 0.8), high: 1.62, seen: true, room: BED),
+        Place(name: "front left soldier", job: .Rider, at: Vector3(-0.6, 1.02, 0.8), high: 1.62, seen: true, room: BED),
+        Place(name: "back right soldier", job: .Rider, at: Vector3(0.6, 1.02, 2), high: 1.62, seen: true, room: BED),
+        Place(name: "back left soldier", job: .Rider, at: Vector3(-0.6, 1.02, 2), high: 1.62, seen: true, room: BED),
     ],
 
     hull_at: Vector3(0, 1.3, 0.05),

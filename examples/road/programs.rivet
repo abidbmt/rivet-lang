@@ -1,18 +1,21 @@
 use arena.{arena}
+use battle.{falls}
 use fighter.{Fighter, alarm, fight}
 use fleet.{Model}
-use ground.{WEST, ground}
-use pilot.{pilot}
+use ground.{ground}
+use pilot.{pilot, stuck_for}
 use seats.{numbered, sit}
 use things.{Side}
 use umpire.{hits, station}
 
--- The vehicles that programs crew: the truck that drives to the farm and back with two men in its bed, and the armoured
--- cars of the other side.
+-- The vehicles that programs crew: trucks that drive along the road and back with two men in the bed, and the armoured cars
+-- of the other side.
 
 struct Trip {
     number: int
     to: number
+    back: number
+    stuck: int = 0
     fastest: number
 }
 
@@ -30,16 +33,16 @@ fn manned_by_programs(model: Model, x: number, side: Side, places: [int]) -> int
 }
 
 -- Gives its number.
-pub fn convoy(x: number, fastest: number) -> int {
-    let number = manned_by_programs(.Truck, x, .West, [1, 2, 5])
-    trips.push(Trip(number: number, to: -WEST - 30, fastest: fastest))
+pub fn convoy(x: number, to: number, fastest: number, side: Side = .West) -> int {
+    let number = manned_by_programs(.Truck, x, side, [1, 2, 5])
+    trips.push(Trip(number: number, to: to, back: x, fastest: fastest))
     number
 }
 
--- An armoured car that comes along the road from `x`, as far as `to` and back.
-pub fn enemy(x: number, to: number) -> Fighter {
+-- An armoured car that comes along the road from `x`, watches at `ahead` for a while, and drives back.
+pub fn enemy(x: number, ahead: number) -> Fighter {
     let number = manned_by_programs(.Heron, x, .East, [1, 2, 3])
-    let fighter = Fighter(number: number, to: to, back: x)
+    let fighter = Fighter(number: number, home: x, ahead: ahead, to: ahead)
     fighters.push(fighter)
     fighter
 }
@@ -49,6 +52,14 @@ pub fn run_programs(tick: int) {
         for hit in hits {
             if hit.number == fighter.number {
                 alarm(fighter, hit.from, tick)
+            }
+        }
+
+        let (_, car) = numbered(fighter.number) ?? continue
+
+        for fall in falls {
+            if fall.from != fighter.number and (fall.at - car.at.Position).Magnitude < 25 {
+                alarm(fighter, fall.from, tick)
             }
         }
 
@@ -63,9 +74,12 @@ pub fn run_programs(tick: int) {
         }
 
         if math.abs(trip.to - car.at.X) < 6 {
-            trip.to = -trip.to
+            let there = trip.to
+            trip.to = trip.back
+            trip.back = there
         }
 
         pilot(ground, car.model.table(), car, mover.hands, trip.to, fastest: trip.fastest)
+        trip.stuck = stuck_for(trip.stuck, car, mover.hands)
     }
 }

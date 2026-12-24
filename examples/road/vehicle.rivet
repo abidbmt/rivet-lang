@@ -7,15 +7,8 @@ pub enum Stuff {
     Rolled
     Cast
 
-    -- Glass cloth in resin, as between the steel plates of a layered nose.
+    -- Glass cloth in resin. A windscreen counts as that.
     Glass
-}
-
-pub struct Layer {
-    -- Millimetres of air in front of it. With none, it lies on the layer before.
-    gap: number = 0
-    thick: number
-    made: Stuff = .Rolled
 }
 
 pub struct Plate {
@@ -35,7 +28,6 @@ pub struct Plate {
     -- Millimetres.
     thick: number
     made: Stuff = .Rolled
-    behind: [Layer] = []
 
     -- Nothing is there: it only says where the room ends, as over an open bed.
     open: bool = false
@@ -51,7 +43,6 @@ pub struct Body {
 pub enum Job {
     Driver
     Gunner
-    Loader
     Commander
     Rider
     Engine
@@ -60,7 +51,6 @@ pub enum Job {
     Ammunition
     Gun
     TurretRing
-    Radio
     Wheel
 }
 
@@ -108,7 +98,7 @@ pub struct Chassis {
     steered: number = 38   -- degrees a second
 }
 
--- Where somebody sits or stands.
+-- Where somebody sits or stands. The part with the same name is the man himself.
 pub struct Place {
     name: string
     job: Job

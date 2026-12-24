@@ -1,3 +1,4 @@
+use rivet.act.{RATE}
 use ground.{Valley}
 use things.{Car, Hands}
 use vehicle.{Vehicle}
@@ -5,8 +6,8 @@ use vehicle.{Vehicle}
 -- Somebody who drives along the road by what they see of it: they steer for a place ahead, slow for a bend, and ease
 -- off when the car is shaken.
 
--- `to` is where they are going, as metres east.
-pub fn pilot(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands, to: number, fastest: number = 22) {
+-- `to` is where they are going, as metres east. With `backs` they go there backwards when it is behind them.
+pub fn pilot(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands, to: number, fastest: number = 22, backs: bool = false) {
     let at = car.at.Position
     let speed = car.speed.Magnitude
     let way = math.sign(to - at.X)
@@ -29,6 +30,21 @@ pub fn pilot(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands, to: numbe
         safe = math.min(safe, math.sqrt(slow * slow + 2 * 1.8 * math.max(far - 3, 0)))
     }
 
-    hands.gas = math.clamp((safe - speed) * 0.7, -1, 1)
+    let behind = backs and (to - at.X) * car.at.LookVector.X < 0
+    hands.gas = math.clamp((safe - speed) * 0.7, -1, 1) * if behind { -1 } else { 1 }
     hands.brake = false
+}
+
+-- For how many steps he has been stuck. After three seconds of it he puts the car back on the road.
+pub fn stuck_for(before: int, car: Car, hands: Hands) -> int {
+    if math.abs(hands.gas) < 0.2 or car.speed.Magnitude > 0.4 or car.able.drive == 0 or not car.able.steers {
+        return 0
+    }
+
+    if before > 3 * RATE {
+        hands.back.press()
+        return 0
+    }
+
+    before + 1
 }

@@ -4,10 +4,11 @@ use crew.{between}
 use ground.{my_ground}
 use keys.{Keys}
 use numbers.{METRE}
+use pointing.{point_at}
 use rays.{meets}
 use seats.{in_or_out, take_seat}
 use things.{Hands, Man, Seat, car_of, man_of, same_seat}
-use umpire.{point_at}
+use umpire.{give_it_up}
 use vehicle.{Place}
 
 -- What the player sees from his seat, through the gun's sight, on foot or from behind; and what his hands ask for.
@@ -199,6 +200,12 @@ client {
     }
 
     on Keys.back.Pressed {
+        if let (found, _, _) = mine() {
+            if found.car.able.drive == 0 {
+                give_it_up()
+            }
+        }
+
         screen.hands.back.press()
     }
 

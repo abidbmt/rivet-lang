@@ -1,21 +1,23 @@
 use rivet.act.{RATE}
 use arena.{arena}
-use battle.{Report, fly_on, manned, mend, part_of}
+use battle.{Report, fly_on, mend, part_of, with_crew}
 use fleet.{Model}
 use ground.{ground}
-use hit.{SORE, state}
-use seats.{crew_of, fresh, numbered, park}
+use hit.{FALLS, Machine, SORE, state}
+use seats.{crew_of, fresh, numbered, park, sit}
 use story.{able, story}
 use things.{Car, Mark, Mover, Side, car_of, man_of}
 
--- What comes of the hits, on the server: who is out and for how long, what burns and blows up, and a new vehicle for a crew
--- that lost theirs.
+-- What comes of the hits, on the server: who is out and for how long, what burns, when a car is lost, and a new one for its
+-- crew.
 
 let OUT = 12             -- seconds until a man who was hit comes round
 let BURNS = 14           -- until the fire reaches the ammunition
 let AGAIN = 8            -- until a crew has a new vehicle
+let APART = 7            -- metres between two vehicles that begin
 
--- Where a vehicle begins, and begins again. The steps are 0 while it is whole.
+-- Where a vehicle begins, and begins again. The steps are 0 while it is whole. `crew` is who was in it when it was lost, or
+-- when it began to burn: they come back to it, also from outside.
 struct Post {
     model: Model
     number: int
@@ -23,6 +25,7 @@ struct Post {
     side: Side
     blows: int = 0
     again: int = 0
+    crew: [(Mover, int)] = []
 }
 
 let posts: [Post] = []
@@ -34,26 +37,6 @@ client remote fn hear_story(text: string) {
 
     after(12) {
         let _ = stories.remove(1)
-    }
-}
-
--- Where one of the crew points, in metres, and until when.
-pub client var pointed: Vector3? = nil
-pub client var points_until = Moment.now()
-
-client remote fn hear_point(at: Vector3) {
-    pointed = at
-    points_until = Moment.now() + 8
-}
-
--- He shows a place to everybody in his vehicle.
-@limit(per_second: 3)
-pub server remote fn point_at(player: Player, at: Vector3) {
-    let who = arena.of(player).find(|mover| man_of(mover.near) != nil) ?? return
-    let seat = man_of(who.near)?.seat ?? return
-
-    for (mate, _) in crew_of(seat.number) {
-        hear_point(mate.player ?? continue, at)
     }
 }
 
@@ -76,57 +59,84 @@ fn mark(report: Report) -> Mark {
     }
 }
 
-fn judge(report: Report, tick: int) {
-    let (mover, car) = numbered(report.number) ?? return
-    let was = car.blown
-    let machine = manned(car)
-    let text = story(machine, report.shell, report.far, report.stages)
-    arena.tell(mover, .Struck(report.at, mark(report)))
+-- Whether more than half of those who crew it are out.
+fn beaten(machine: Machine) -> bool {
+    var crew = 0
+    var out = 0
 
-    for (man, place) in crew_of(car.number) {
-        let index = part_of(machine.vehicle, place) ?? continue
-        let its = man_of(man.near) ?? continue
+    for (i, place) in machine.vehicle.places.enumerate() {
+        let index = part_of(machine.vehicle, i) ?? continue
 
-        if state(machine, index) == .Out and not its.out {
-            its.out = true
-            man.kept().wakes = tick + OUT * RATE
+        if place.job != .Rider and not machine.empty[index] {
+            crew += 1
+            out += if state(machine, index) == .Out { 1 } else { 0 }
         }
     }
 
-    settle(car)
+    out * 2 > crew
+}
 
-    if car.blown and was {
+fn judge(report: Report) {
+    let (mover, car) = numbered(report.number) ?? return
+    let machine = with_crew(car)
+    arena.tell(mover, .Struck(report.at, mark(report)))
+
+    if car.lost {
         return
     }
 
-    for number in [car.number, report.from] {
+    machine.lost = machine.lost or beaten(machine)
+    settle(car)
+    let text = story(machine, report.shell, report.far, report.stages)
+
+    for (number, first) in [(car.number, "We were hit."), (report.from, "A hit.")] {
         for (man, _) in crew_of(number) {
-            hear_story(man.player ?? continue, text)
+            hear_story(man.player ?? continue, "{first} {text}")
         }
     }
 }
 
 -- What the car can do now.
 fn settle(car: Car) {
-    let machine = manned(car)
+    let machine = with_crew(car)
     car.able = able(machine)
     car.burning = machine.burning
-    car.blown = machine.blown
+    car.lost = machine.lost
+}
+
+-- Its crew leaves a car that will never drive again.
+pub fn give_up(number: int) {
+    let (_, car) = numbered(number) ?? return
+
+    if car.able.drive == 0 and car.able.steers {
+        with_crew(car).lost = true
+        settle(car)
+    }
+}
+
+@limit(per_second: 3)
+pub server remote fn give_it_up(player: Player) {
+    let who = arena.of(player).find(|mover| man_of(mover.near) != nil) ?? return
+    give_up((man_of(who.near)?.seat ?? return).number)
 }
 
 fn mind(post: Post, tick: int) {
     let (mover, car) = numbered(post.number) ?? return
 
+    if (car.burning or car.lost) and post.crew.len() == 0 {
+        post.crew = crew_of(post.number)
+    }
+
     if car.burning and post.blows == 0 {
         post.blows = tick + BURNS * RATE
     }
 
-    if post.blows > 0 and tick >= post.blows and not car.blown {
-        manned(car).blown = true
+    if post.blows > 0 and tick >= post.blows and not car.lost {
+        with_crew(car).lost = true
         settle(car)
     }
 
-    if car.blown and post.again == 0 {
+    if car.lost and post.again == 0 {
         post.again = tick + AGAIN * RATE
 
         for (man, _) in crew_of(post.number) {
@@ -136,24 +146,59 @@ fn mind(post: Post, tick: int) {
     }
 
     if post.again > 0 and tick >= post.again {
-        post.again = 0
-        post.blows = 0
-        mend(post.number)
-        mover.near.what = .Car(fresh(post.model, post.number, post.x, post.side))
-
-        for (man, _) in crew_of(post.number) {
-            man.kept().taken = 0
-            man_of(man.near)!.out = false
-        }
+        begin_again(post, mover)
     }
 }
 
-fn wake(mover: Mover, tick: int) {
-    let man = man_of(mover.near) ?? return
+fn begin_again(post: Post, mover: Mover) {
+    mend(post.number)
+    mover.near.what = .Car(fresh(post.model, post.number, free_from(post), post.side))
 
-    if man.out and tick >= mover.kept().wakes {
+    for (man, place) in post.crew {
+        let seat = man_of(man.near)?.seat
+
+        if arena.at.thing(man.id) != nil and (seat == nil or seat?.number == post.number) {
+            man.kept().taken = 0
+            man_of(man.near)!.out = false
+            sit(man, post.number, place)
+        }
+    }
+
+    post.again = 0
+    post.blows = 0
+    post.crew = []
+}
+
+-- Where nothing else stands on the road, from its own place on.
+fn free_from(post: Post) -> number {
+    var x = post.x
+
+    for _ in 1..10 {
+        let at = ground.on_road(x)
+
+        if arena.at.things().find(|mover| {
+            let car = car_of(mover.near) ?? return false
+            car.number != post.number and (car.at.Position - at).Magnitude < APART
+        }) == nil {
+            return x
+        }
+
+        x += if post.side == .West { APART } else { -APART }
+    }
+
+    post.x
+}
+
+fn mind_man(mover: Mover, tick: int) {
+    let man = man_of(mover.near) ?? return
+    let kept = mover.kept()
+
+    if not man.out and kept.taken >= FALLS {
+        man.out = true
+        kept.wakes = tick + OUT * RATE
+    } else if man.out and tick >= kept.wakes {
         man.out = false
-        mover.kept().taken = SORE
+        kept.taken = SORE
     }
 }
 
@@ -164,7 +209,7 @@ pub fn umpire(tick: int) {
     hits = fly_on(ground)
 
     for report in hits {
-        judge(report, tick)
+        judge(report)
     }
 
     for post in posts {
@@ -172,7 +217,7 @@ pub fn umpire(tick: int) {
     }
 
     for mover in arena.at.things() {
-        wake(mover, tick)
+        mind_man(mover, tick)
 
         if tick % 10 == 0 {
             settle(car_of(mover.near) ?? continue)

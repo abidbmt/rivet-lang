@@ -45,7 +45,7 @@ pub struct CarSent {
     aim: int
     steers: bool
     burning: bool
-    blown: bool
+    lost: bool
 }
 
 pub struct ManSent {
@@ -127,7 +127,7 @@ fn car_sent(car: Car) -> CarSent {
         aim: math.round(car.able.aim * 100),
         steers: car.able.steers,
         burning: car.burning,
-        blown: car.blown,
+        lost: car.lost,
     )
 }
 
@@ -159,7 +159,7 @@ fn car_heard(sent: CarSent) -> Car {
         gun: sent.gun,
         able: Able(drive: sent.drive / 100, shoot: sent.shoot / 100, aim: sent.aim / 100, steers: sent.steers),
         burning: sent.burning,
-        blown: sent.blown,
+        lost: sent.lost,
     )
 }
 

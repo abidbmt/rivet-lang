@@ -37,7 +37,7 @@ fn works(machine: Machine, job: Job, hurt: number) -> number {
 }
 
 pub fn able(machine: Machine) -> Able {
-    if machine.blown {
+    if machine.lost {
         return Able(drive: 0, shoot: 0, aim: 0, steers: false)
     }
 
@@ -50,11 +50,11 @@ pub fn able(machine: Machine) -> Able {
     }
 
     let driver = works(machine, .Driver, 0.7)
-    let gunner = works(machine, .Gunner, 0.5)
+    let gunner = works(machine, .Gunner, 0.8)
 
     Able(
         drive: driver * works(machine, .Engine, 0.5) * works(machine, .Gearbox, 0.6) * rolls,
-        shoot: gunner * works(machine, .Gun, 0.5),
+        shoot: gunner * works(machine, .Gun, 0.6),
         aim: gunner * works(machine, .TurretRing, 0.4),
         steers: driver > 0,
     )
@@ -108,7 +108,7 @@ pub fn story(machine: Machine, shell: Shell, far: number, stages: [Stage]) -> st
             Spent(entered) => if entered {
                 after = ", and stayed inside"
             } else if plates == 0 {
-                way = "was stopped by what it hit"
+                way = "was stopped outside"
             }
             Splinter | Left => {}
         }
@@ -127,7 +127,7 @@ pub fn story(machine: Machine, shell: Shell, far: number, stages: [Stage]) -> st
     }
 
     if way == "" {
-        way = if named(.Out) == "" and named(.Hurt) == "" { "missed" } else { "flew on" }
+        way = if named(.Out) == "" and named(.Hurt) == "" { "missed" } else { "only struck what is outside" }
     }
 
     let said = ["The {shell.name} from {math.round(far)} m {way}{after}."]
@@ -140,8 +140,8 @@ pub fn story(machine: Machine, shell: Shell, far: number, stages: [Stage]) -> st
         said.push("Damaged: {named(.Hurt)}.")
     }
 
-    if machine.blown {
-        said.push("The {machine.vehicle.name} blew up.")
+    if machine.lost {
+        said.push(if works(machine, .Ammunition, 1) > 0 { "Its crew is beaten: the car is lost." } else { "It blew up." })
         return said.join(" ")
     }
 

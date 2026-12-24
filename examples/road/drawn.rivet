@@ -15,7 +15,7 @@ struct Shown {
     folder: Folder
     parts: [BasePart]
     shades: [Color3]
-    blown: bool = false
+    lost: bool = false
     offs: [CFrame]
     moves: [Moves]
     wheels: [BasePart]
@@ -94,11 +94,11 @@ client fn put(shown: Shown, found: Aboard) {
 
     let car = found.car
 
-    if car.blown != shown.blown {
-        shown.blown = car.blown
+    if car.lost != shown.lost {
+        shown.lost = car.lost
 
         for (i, part) in shown.parts.enumerate() {
-            part.Color = if car.blown { BURNT } else { shown.shades[i] }
+            part.Color = if car.lost { BURNT } else { shown.shades[i] }
         }
     }
 

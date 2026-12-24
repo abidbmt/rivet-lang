@@ -93,7 +93,6 @@ pub let HERON = Vehicle(
         Part(name: "turret ring", job: .TurretRing, at: Vector3(0, 1.72, 0.1), size: Vector3(1.2, 0.08, 1.2)),
         Part(name: "gun", job: .Gun, at: Vector3(0, 2, -0.3), size: Vector3(0.2, 0.2, 0.6), turns: true),
         Part(name: "gun barrel", job: .Gun, at: Vector3(0, 2, -1.6), size: Vector3(0.08, 0.08, 1.6), turns: true, outside: true),
-        Part(name: "radio", job: .Radio, at: Vector3(0.6, 1.2, -0.6), size: Vector3(0.3, 0.3, 0.4)),
         Part(name: "front right wheel", job: .Wheel, at: Vector3(1, 0.5, -1.4), size: Vector3(0.3, 1, 1), outside: true),
         Part(name: "front left wheel", job: .Wheel, at: Vector3(-1, 0.5, -1.4), size: Vector3(0.3, 1, 1), outside: true),
         Part(name: "back right wheel", job: .Wheel, at: Vector3(1, 0.5, 1.4), size: Vector3(0.3, 1, 1), outside: true),

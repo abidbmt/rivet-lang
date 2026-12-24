@@ -8,9 +8,6 @@ pub enum Kind {
     -- Solid steel. It breaks up on a slope when it comes fast.
     Solid
 
-    -- Steel under a soft cap, which stays whole.
-    Capped
-
     -- A thin case full of explosive. It bursts on what it can't break, and just behind what it can.
     Thin
 }

@@ -11,7 +11,7 @@ use umpire.{station, umpire}
 use view.{look}
 use world.{build}
 
--- Three to a car, a truck that a program drives to the farm and back, and an armoured car that comes to meet them.
+-- Three to a car, a truck that a program drives to the farm and back, and an armoured car and a truck that come the other way.
 
 arena.before = |tick| {
     umpire(tick)
@@ -23,16 +23,21 @@ let herons: [int] = []
 
 -- Where cars stand in the camp and on the road out of it, metres east.
 let CAMP = [-712, -720, -728, -670, -660, -650, -640, -630]
-let _ = convoy(-690, 11)
-let _ = enemy(660, -200)
+let _ = convoy(-690, 720, 11)
+let _ = convoy(690, -150, 7, side: .East)
+let _ = enemy(420, 105)
 
 -- The first free seat, in a new car when all are full.
 fn seat(who: Mover) {
     for number in herons {
-        let (car, _) = numbered(number) ?? continue
+        let (mover, car) = numbered(number) ?? continue
+
+        if car.lost {
+            continue
+        }
 
         for place in 1..3 {
-            if sits_in(car, place) == nil {
+            if sits_in(mover, place) == nil {
                 sit(who, number, place)
                 return
             }

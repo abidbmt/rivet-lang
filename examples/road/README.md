@@ -16,11 +16,13 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [touch.rivet](touch.rivet) | What the hull runs into: the ground, walls, trees and other vehicles |
 | [drive.rivet](drive.rivet) | One step of a car, from all of those |
 | [crew.rivet](crew.rivet) | One step of a man: on foot, standing in a vehicle, or at the turret's cranks and the trigger |
+| [chance.rivet](chance.rivet) | A number spread as mistakes are |
 | [shells.rivet](shells.rivet), [drag.rivet](drag.rivet), [rounds.rivet](rounds.rivet) | What makes a shell and how it flies; the two shells of the 2-pounder, a table each |
 | [plate.rivet](plate.rivet), [hit.rivet](hit.rivet) | What happens at a plate, and on a shell's whole way through a vehicle |
 | [story.rivet](story.rivet) | What the vehicle can still do, and the sentence that says what happened |
 | [battle.rivet](battle.rivet), [rays.rivet](rays.rivet) | The shells in the air on the server, and what lies on a straight way |
-| [umpire.rivet](umpire.rivet) | Who is out and for how long, what burns and blows up, and a new vehicle for a crew that lost theirs |
+| [umpire.rivet](umpire.rivet) | Who is out and for how long, when a vehicle is lost, and a new one for its crew |
+| [pointing.rivet](pointing.rivet) | One of the crew shows the others a place |
 | [things.rivet](things.rivet), [arena.rivet](arena.rivet) | What a car and a man are, and all of them on the server and on each screen |
 | [wire.rivet](wire.rivet) | The same as they are sent |
 | [seats.rivet](seats.rivet) | Who sits where: in, out, and from seat to seat |
@@ -39,7 +41,7 @@ The driver: W and S are the pedal, and against the way it rolls, it brakes. A an
 
 The gunner: the left button fires, and F puts the other shell in. The sight's lines say where a shell comes down at 400, 600, 800 and 1,000 metres. The solid shell goes through armour. The explosive one bursts on it, and is for trucks, wheels and men. The commander loads, so without him it takes 6 seconds instead of 2.7. Q shows the crew what is in the middle of the picture, and how far it is.
 
-What a shell goes through, the car loses: its engine, its gearbox, a wheel, the turret's ring, the gun. A man who is hit is out for 12 seconds, and another can take his seat meanwhile. A car whose fuel is hit burns, and 14 seconds later it blows up; its crew has a new one 8 seconds after that.
+What a shell goes through, the car loses: its engine, its gearbox, a wheel, the turret's ring, the gun. A man who is hit is out for 12 seconds, and another can take his seat meanwhile. A car is lost when more than half of its crew is out at once, when its ammunition is hit, or 14 seconds after its fuel is. Its crew has a new one 8 seconds later, also those who jumped out. R leaves a car that won't drive again.
 
 ## Whose numbers
 

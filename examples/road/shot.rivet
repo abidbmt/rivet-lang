@@ -1,7 +1,7 @@
 use rivet.act.{RATE}
 use aboard.{aboard, carrier, mine}
 use arena.{arena}
-use battle.{mend}
+use battle.{machine_of, mend}
 use crew.{muzzle}
 use drive.{placed}
 use fighter.{Fighter, learn, meet, wants}
@@ -13,12 +13,12 @@ use outline.{mistakes}
 use pilot.{pilot}
 use plate.{limit}
 use rounds.{EXPLOSIVE, SOLID}
-use seats.{numbered}
+use seats.{get_out, numbered}
 use shells.{fly, laid, speed_at}
 use story.{able, story}
 use things.{Car, Mover, Seat, man_of}
 use truck.{TRUCK}
-use umpire.{hits, station}
+use umpire.{give_it_up, hits, station}
 use view.{played}
 
 -- The gun: against its figures, on a target that drives past at 100 ms, and against the program's car.
@@ -105,7 +105,7 @@ test("the program misses as a man does, and less with each shot") {
         let hits = [0, 0, 0]
 
         for _ in 1..100 {
-            let fighter = Fighter(number: 1, to: 0, back: 0)
+            let fighter = Fighter(number: 1, home: 0, ahead: 0)
             meet(fighter, 2)
 
             for shot in 1..3 {
@@ -182,6 +182,15 @@ fn mover_of(player: Player) -> Mover {
     arena.of(player).find(|mover| man_of(mover.near) != nil)!
 }
 
+fn car_now(number: int) -> Car {
+    let (_, car) = numbered(number)!
+    car
+}
+
+client remote fn leave_it() {
+    give_it_up()
+}
+
 fn put(number: int, x: number, z: number, yaw: number) {
     let (mover, car) = numbered(number)!
     let there = placed(ground, car.model.table(), x, z, yaw)
@@ -189,6 +198,41 @@ fn put(number: int, x: number, z: number, yaw: number) {
     there.number = car.number
     there.side = car.side
     mover.near.what = .Car(there)
+}
+
+test("who jumped out of a burning car comes back to its next one, and the driver's key leaves a dead one") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    await task.wait(1)
+    let number = man_of(mover_of(ana).near)!.seat!.number
+    let (_, car) = numbered(number)!
+    machine_of(car).burning = true
+    await task.wait(1)
+    get_out(mover_of(ben))
+    expect(car_now(number).burning and man_of(mover_of(ben).near)!.seat == nil)
+    await task.wait(14)
+    expect(car_now(number).lost and man_of(mover_of(ana).near)!.out)
+    await task.wait(8)
+
+    for (player, place) in [(ana, 1), (ben, 2)] {
+        let man = man_of(mover_of(player).near)!
+        expect(man.seat?.number == number and man.seat?.place == place and not man.out)
+    }
+
+    expect(not car_now(number).lost and car_now(number).able.drive == 1)
+
+    -- Its engine is gone.
+    for (i, part) in HERON.parts.enumerate() {
+        if part.name == "engine" {
+            machine_of(car_now(number)).taken[i] = 100
+        }
+    }
+
+    await task.wait(0.5)
+    expect(car_now(number).able.drive == 0 and not car_now(number).lost)
+    leave_it(ben)
+    await task.wait(0.5)
+    expect(car_now(number).lost)
 }
 
 test("at 100 ms a shell hits what the gunner's screen had in its way, while both drive") {

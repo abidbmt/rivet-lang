@@ -54,7 +54,7 @@ pub struct Car {
     -- What the shells have left it.
     able: Able = Able()
     burning: bool = false
-    blown: bool = false
+    lost: bool = false
 }
 
 -- `car` is the thing that carries him, and `number` the vehicle's own, which another driver doesn't change.

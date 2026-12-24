@@ -1,6 +1,7 @@
 use aboard.{aboard, carrier}
 use arena.{screen}
 use ground.{my_ground}
+use hit.{hit, machine}
 use numbers.{METRE}
 use rays.{meets}
 use shells.{Shell, fly}
@@ -10,7 +11,7 @@ use things.{Mark, Seat, Sight, car_of}
 -- on the server, and stops at the ground or at a vehicle that is drawn there. What it did, the server says.
 
 let STEP = 1 / 60
-let NEAR = 1.8           -- metres to the middle of a hull
+let NEAR = 6             -- metres to the middle of a vehicle that it might hit
 
 client entity struct Tracer {
     number: int
@@ -91,15 +92,23 @@ pub client fn see(sight: Sight) {
     }
 }
 
--- Whether a vehicle that is drawn stands in the next stretch of its way.
+-- Whether it meets a vehicle where that is drawn, on the next stretch of its way.
 client fn stopped(tracer: Tracer, to: Vector3) -> bool {
     let way = to - tracer.at
 
     screen.things().find(|mover| {
-        let found = if car_of(mover.near)?.number == tracer.number { nil } else { aboard(mover) }
-        let there = (found ?? return false).at.Position / METRE
+        let found = (if car_of(mover.near)?.number == tracer.number { nil } else { aboard(mover) }) ?? return false
+        let there = found.at.Position / METRE
         let share = math.clamp((there - tracer.at).Dot(way) / way.Dot(way), 0, 1)
-        (tracer.at + way * share - there).Magnitude < NEAR
+
+        if (tracer.at + way * share - there).Magnitude > NEAR {
+            return false
+        }
+
+        let place = (found.at.Rotation + there) * CFrame(-found.vehicle.chassis.middle)
+        let target = machine(found.vehicle)
+        target.turn = found.turn
+        hit(target, tracer.shell, place.PointToObjectSpace(tracer.at), place.VectorToObjectSpace(tracer.velocity), 1, within: way.Magnitude).len() > 0
     }) != nil
 }
 
