@@ -219,6 +219,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`??` takes all of `*",
             "expected *, found *",
             "this `*` is never closed",
+            "a `*` is missing here",
             "`*` is not part of Rivet",
             "this `*` closes nothing",
             "this `*` comes where the `*` at byte * needs its closer",
