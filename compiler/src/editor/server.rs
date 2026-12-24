@@ -22,12 +22,13 @@ use std::time::{Duration, Instant};
 
 use super::analysis::{self, Analysis, Kind, Meaning, TOKEN_MODIFIERS, TOKEN_TYPES};
 use super::repair::{self, Repaired};
-use super::{complete, fixes, outline, signature};
+use super::{complete, fixes, forms, outline, sent, sides, signature};
 use crate::diag::Diagnostic;
 use crate::json::{self, Json, obj};
 use crate::names::Sym;
 use crate::project::Use;
 use crate::source::{SourceFile, Span};
+use crate::typed::Side;
 use crate::types::Ty;
 
 /// Runs the server until the editor says `exit` or closes stdin.
@@ -161,6 +162,11 @@ struct Server {
     /// Whether the editor can ask again by itself after a word is taken, as
     /// VS Code does: its extension says so as it starts the server.
     asks_again: bool,
+    /// Whether the editor marks where each line runs, and so wants
+    /// `rivet/sides` with each check.
+    marks: bool,
+    /// The open files that have marks.
+    marked: HashSet<String>,
     /// Each file's `use`s, by a hash of its text, so a check reads again
     /// only the files that changed.
     uses: RefCell<HashMap<u64, Result<Vec<Use>, Diagnostic>>>,
@@ -176,6 +182,8 @@ impl Default for Server {
             heard: Instant::now(),
             shutdown: false,
             asks_again: false,
+            marks: false,
+            marked: HashSet::new(),
             uses: RefCell::default(),
         }
     }
@@ -242,6 +250,7 @@ impl Server {
                         .to_string();
                     let key = self.unit_of(&uri);
                     self.docs.remove(&uri);
+                    self.marked.remove(&uri);
                     if let UnitKey::File(_) = key {
                         if let Some(u) = self.units.remove(&key) {
                             for uri in u.published {
@@ -266,6 +275,7 @@ impl Server {
         self.flush();
         if method == "initialize" {
             self.asks_again = params.at("initializationOptions.asksAgain") == &Json::Bool(true);
+            self.marks = params.at("initializationOptions.sides") == &Json::Bool(true);
         }
         if method == "shutdown" {
             self.shutdown = true;
@@ -288,6 +298,7 @@ impl Server {
             "textDocument/rename" => self.rename(params),
             "textDocument/completion" => self.completion(params),
             "textDocument/hover" => self.hover(params),
+            "rivet/changes" => self.changes(params),
             "textDocument/formatting" => self.formatting(params),
             "textDocument/codeAction" => self.code_action(params),
             "textDocument/documentSymbol" => self.document_symbol(params),
@@ -540,6 +551,53 @@ impl Server {
         }
         self.units.entry(key.clone()).or_default().turn += 1;
         self.publish(key, sent);
+        self.tell_sides(key);
+    }
+
+    /// Tells the editor where each line of the unit's open files runs, as
+    /// `rivet/sides`: from a line to a line, and `server`, `client` or
+    /// `both`. While the unit has mistakes, a file marked before keeps its
+    /// marks, moving with their lines: a call that isn't right yet would
+    /// take the mark off what it calls.
+    fn tell_sides(&mut self, key: &UnitKey) {
+        let Some(unit) = self.units.get(key).filter(|_| self.marks) else {
+            return;
+        };
+        let Some(a) = unit.now.as_ref().filter(|a| a.parsed) else {
+            return;
+        };
+        let right = a.broken.is_empty() && a.diags.iter().all(|d| d.is_warning());
+        let marks = sides::marks(a);
+        for (part, uri) in unit.uris.iter().enumerate() {
+            if !self.docs.contains_key(uri) || !(self.marked.insert(uri.clone()) || right) {
+                continue;
+            }
+            let base = a.file.parts[part].start;
+            let text = a.part_text(part);
+            let lines = Lines::new(text);
+            let here: Vec<Json> = marks
+                .iter()
+                .filter(|m| a.part_of(m.span.start) == part)
+                .map(|m| {
+                    let side = match m.side {
+                        Side::Server => "server",
+                        Side::Client => "client",
+                        Side::Both => "both",
+                    };
+                    let end = m.span.end.max(m.span.start + 1) - 1;
+                    obj![
+                        ("from", lines.pos(text, m.span.start - base).0),
+                        ("to", lines.pos(text, end - base).0),
+                        ("side", side)
+                    ]
+                })
+                .collect();
+            send(obj![
+                ("jsonrpc", "2.0"),
+                ("method", "rivet/sides"),
+                ("params", obj![("uri", uri.as_str()), ("marks", here)]),
+            ]);
+        }
     }
 
     /// Starts writing the Luau of each unit with no errors, as `rivet build`
@@ -690,12 +748,54 @@ impl Server {
         ))
     }
 
+    /// `rivet/changes`: each place that changes the state named at a position,
+    /// or that sends the remote or fires the event there.
+    fn changes(&self, params: &Json) -> Result<Json, Failed> {
+        let Some((_, unit, a, at)) = self.offset(params) else {
+            return Ok(Json::Arr(Vec::new()));
+        };
+        let Some((_, Meaning::Own(sym))) = a.meaning_at(at) else {
+            return Ok(Json::Arr(Vec::new()));
+        };
+        let at = sent::changes(a, sym);
+        Ok(Json::Arr(
+            at.into_iter().map(|s| self.location(unit, a, s)).collect(),
+        ))
+    }
+
+    /// A place in the game's files, for a hover: its file and line, which a
+    /// click goes to.
+    fn link(&self, unit: &Unit, a: &Analysis, span: Span) -> String {
+        let part = a.part_of(span.start);
+        let text = a.part_text(part);
+        let (line, _) = Lines::new(text).pos(text, span.start - a.file.parts[part].start);
+        let line = line + 1;
+        format!(
+            "[{}:{line}]({}#L{line})",
+            a.file.parts[part].name, unit.uris[part]
+        )
+    }
+
     fn hover(&self, params: &Json) -> Result<Json, Failed> {
-        let Some((_, _, a, at)) = self.offset(params) else {
+        let Some((_, unit, a, at)) = self.offset(params) else {
             return Ok(Json::Null);
         };
         let Some((span, meaning)) = a.meaning_at(at) else {
-            return Ok(Json::Null);
+            // A word of Rivet's own: what the docs say of it.
+            let part = a.part_of(at);
+            let base = a.file.parts[part].start;
+            let Some((start, end, said)) = forms::at(a.part_text(part), (at - base) as usize)
+            else {
+                return Ok(Json::Null);
+            };
+            let span = Span {
+                start: base + start as u32,
+                end: base + end as u32,
+            };
+            return Ok(obj![
+                ("contents", obj![("kind", "markdown"), ("value", said)]),
+                ("range", range_in(a, span)),
+            ]);
         };
         Ok(obj![
             (
@@ -703,14 +803,15 @@ impl Server {
                 obj![
                     ("kind", "markdown"),
                     ("value", {
-                        let code = format!("```rivet\n{}\n```", a.describe(&meaning));
-                        match &meaning {
-                            Meaning::Own(sym) => match a.doc(*sym) {
-                                Some(doc) => format!("{code}\n\n{doc}"),
-                                None => code,
-                            },
-                            Meaning::Roblox(..) => code,
+                        let mut said = format!("```rivet\n{}\n```", a.describe(&meaning));
+                        if let Meaning::Own(sym) = &meaning {
+                            let link = |s: Span| self.link(unit, a, s);
+                            let more = [a.doc(*sym), sent::about(a, *sym, &link)];
+                            for m in more.into_iter().flatten() {
+                                said.push_str(&format!("\n\n{m}"));
+                            }
                         }
+                        said
                     }),
                 ]
             ),
