@@ -1766,7 +1766,7 @@ A sound or an image the game has as a file is named by that file, `@file("sounds
 A model is a field too, and its parts and points are read by the names its file gives them. The muzzle is an empty in Blender, not a `Vector3` typed into the code, and when the magazine clicks is a moment of the animation, not a number copied from it.
 
 ```rivet,piece
-asset struct Carbine {
+asset struct Armory {
     @file("art/carbine.glb")
     gun: Model
 
@@ -1774,12 +1774,12 @@ asset struct Carbine {
     reload: Animation
 }
 
-fn muzzle_of(gun: Carbine.gun) -> Vector3 {
+fn muzzle_of(gun: Armory.gun) -> Vector3 {
     gun.Body.Muzzle.WorldPosition
 }
 
 fn is_mag_out(since: number) -> bool {
-    since >= Carbine.reload.moments.mag_out
+    since >= Armory.reload.moments.mag_out
 }
 ```
 

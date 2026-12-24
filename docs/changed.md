@@ -23,7 +23,7 @@ fn fire(gun: Carbine) {
 ```
 
 ```rivet,piece
-asset struct Carbine {
+asset struct Armory {
     @file("art/carbine.glb")
     gun: Model
 
@@ -31,11 +31,11 @@ asset struct Carbine {
     reload: Animation
 }
 
-fn fire(gun: Carbine.gun) {
+fn fire(gun: Armory.gun) {
     flash(gun.Body.Muzzle.WorldPosition)
 }
 
-let mag_out = Carbine.reload.moments.mag_out
+let mag_out = Armory.reload.moments.mag_out
 ```
 
 ### Who takes a new case without a word

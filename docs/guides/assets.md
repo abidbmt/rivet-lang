@@ -96,7 +96,7 @@ A sound is a `.mp3`, `.ogg`, `.wav` or `.flac` file, up to 7 minutes; an image a
 A model is a file too: an `asset struct` names it, and its parts and points have the names the file gives them. This rifle was made in Blender, whose file has a `Body` with an empty called `Muzzle` in it:
 
 ```rivet,piece
-asset struct Carbine {
+asset struct Armory {
     @file("art/carbine.glb")
     gun: Model
 
@@ -104,15 +104,15 @@ asset struct Carbine {
     reload: Animation
 }
 
-fn draw_carbine(at: CFrame) -> Carbine.gun {
-    let gun = Carbine.gun.Clone()
+fn draw_gun_at(at: CFrame) -> Armory.gun {
+    let gun = Armory.gun.Clone()
 
     gun.PivotTo(at)
     gun.Parent = workspace
     return gun
 }
 
-fn fire(gun: Carbine.gun) {
+fn fire(gun: Armory.gun) {
     flash(gun.Body.Muzzle.WorldPosition)
 }
 ```
@@ -144,7 +144,7 @@ end
 A wrong name is an error, before the game runs. In Luau, the gun fires from its middle, or stops with `nil`:
 
 ```text
-main.rivet:18:20: error[asset]: `Carbine.gun.Body` has no `Muzle` in `art/carbine.glb`
+main.rivet:18:20: error[asset]: `Armory.gun.Body` has no `Muzle` in `art/carbine.glb`
   18 |     flash(gun.Body.Muzle.WorldPosition)
      |                    ^^^^^
     help: did you mean `Muzzle`?
@@ -152,7 +152,7 @@ main.rivet:18:20: error[asset]: `Carbine.gun.Body` has no `Muzle` in `art/carbin
 
 - **The file** is a `.glb`, which Blender writes with File, Export, glTF 2.0, or a `.rbxm` saved from Studio. One stud is one unit of the file.
 - **Names.** Each object is a part, each empty in it an `Attachment`, each bone a `Bone`, a group a `Model`. Two of the same name side by side, or a name with a dot or a space, such as Blender's `Cube.001`, is reached with `FindFirstChild`.
-- **`Carbine.gun`** is the model itself, kept in ReplicatedStorage; `Carbine.gun.Clone()` is a copy to use. As a type, `Carbine.gun` is such a copy, and `Carbine.gun.Body` that part of one.
+- **`Armory.gun`** is the model itself, kept in ReplicatedStorage; `Armory.gun.Clone()` is a copy to use. As a type, `Armory.gun` is such a copy, and `Armory.gun.Body` that part of one.
 - **`wall: MeshPart`** instead of `Model` is for a file that holds one part, and `kit: Folder` for a folder saved from Studio, with whatever is in it: a model, its sounds, its lights.
 - **A shape shown many times** in the file goes up once and is drawn together, however the file holds it.
 - **Its look** is the file's: colours, pictures, and how clear or leaf-like a picture is. A material in Blender named as a `MaterialVariant` in the game's `place/`, such as `Bricks`, becomes that one.
@@ -163,11 +163,11 @@ main.rivet:18:20: error[asset]: `Carbine.gun.Body` has no `Muzle` in `art/carbin
 The magazine clicks out at 0.33 seconds, says the animator. That number is in the file: in Blender, give the action a custom property, `mag_out`, whose value is the second it comes at, and export with Custom Properties ticked. The code reads it by name:
 
 ```rivet,piece
-if since >= Carbine.reload.moments.mag_out {
+if since >= Armory.reload.moments.mag_out {
     click()
 }
 
-on Carbine.of(hands).reload.moments.mag_out {
+on Armory.of(hands).reload.moments.mag_out {
     click()
 }
 ```
@@ -182,7 +182,7 @@ end
 track:GetMarkerReachedSignal("mag_out"):Connect(click) -- misspelt, it is never heard
 ```
 
-`Carbine.reload.length` is how long the animation is, and `for (name, at) in Carbine.reload.moments` goes through every moment. A `.glb` that holds several animations gives each field the one of its own name, or the one `animation:` names: `@file("art/carbine.glb", animation: "Reload")`. An animation goes to Roblox only when the game plays it, `Carbine.of(hands).reload.Play()`: that needs a skeleton in the file.
+`Armory.reload.length` is how long the animation is, and `for (name, at) in Armory.reload.moments` goes through every moment. A `.glb` that holds several animations gives each field the one of its own name, or the one `animation:` names: `@file("art/carbine.glb", animation: "Reload")`. An animation goes to Roblox only when the game plays it, `Armory.of(hands).reload.Play()`: that needs a skeleton in the file.
 
 ## Whose it is, and what it costs
 
