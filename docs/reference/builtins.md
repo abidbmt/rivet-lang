@@ -37,7 +37,7 @@ error(message: string)
 ```text
 expect(ok: bool)
 
-    In a `test`: the test fails here unless `ok` is true. A comparison, `expect(a == b)`, shows both values when it fails.
+    In a `test`, or a `test fn` that tests call: the test fails here unless `ok` is true. A comparison, `expect(a == b)`, shows both values when it fails.
 ```
 
 ### `assert`

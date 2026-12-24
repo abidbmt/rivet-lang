@@ -134,7 +134,7 @@ fn list(a: &Analysis) -> String {
         }
     }
     for (i, f) in p.fns.iter().enumerate() {
-        if f.test.is_some() || f.name.contains('.') || f.span.start == f.span.end {
+        if f.tests() || f.name.contains('.') || f.span.start == f.span.end {
             continue;
         }
         by_file.push((a.part_of(f.span.start), f.span.start, Sym::Fn(i as u32)));
@@ -196,7 +196,7 @@ const FUNCTIONS: &[(&str, &str, &str)] = &[
     (
         "expect",
         "expect(ok: bool)",
-        "In a `test`: the test fails here unless `ok` is true. A comparison, `expect(a == b)`, shows both values when it fails.",
+        "In a `test`, or a `test fn` that tests call: the test fails here unless `ok` is true. A comparison, `expect(a == b)`, shows both values when it fails.",
     ),
     (
         "assert",

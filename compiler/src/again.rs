@@ -159,7 +159,7 @@ impl Known {
             for (n, &l) in f.params.iter().enumerate() {
                 k.params.insert(l, (i as FnId, n));
             }
-            if f.test.is_some() {
+            if f.tests() {
                 names_in(p, &f.body, &mut k.tests);
             }
         }

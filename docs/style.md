@@ -1924,6 +1924,20 @@ test("the top catch is the biggest") {
 }
 ```
 
+A check that several tests share is a `test fn` with its `expect`s in it, never a function that gives back a string or a bool for each test to compare: a failure then names the line and both values. A test of the rules alone begins with `empty: true`, never with lines that clear away what the game made.
+
+```rivet
+test fn all_weigh(catches: [Catch], at_least: int) {
+    for one in catches {
+        expect(one.fish >= at_least)
+    }
+}
+
+test("the top catches weigh most", empty: true) {
+    all_weigh([Catch(who: "Bo", fish: 5), Catch(who: "Cy", fish: 4)], 4)
+}
+```
+
 A screen with states, a lot with no bids and one with a leader, is a `client fn` with a `story` for each state, never a state reached by playing to it, nor a test place with the values set by hand. A story sets what the screen reads, then calls it.
 
 ```rivet

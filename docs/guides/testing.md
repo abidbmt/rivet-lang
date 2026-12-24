@@ -88,7 +88,7 @@ ok    a purse opens, but it checked nothing
 1 test: 1 passed (1 checked nothing), 0 failed
 ```
 
-The game never runs a test, and its Luau leaves them out. Each test runs on its own, in a fresh copy of the program, once the game's top lines have run: bots made at the top of a file are there, and a timer started there goes on while the test waits. To start from nothing, clear it in the test's first line: `bots.clear()`.
+The game never runs a test, and its Luau leaves them out. Each test runs on its own, in a fresh copy of the program, once the game's top lines have run: bots made at the top of a file are there, and a timer started there goes on while the test waits. A test that wants none of it [begins with an empty game](#an-empty-game).
 
 Keep the rules a game's tests check in functions with no Roblox in them, such as a price, a damage curve or who wins. Those tests run on Luau alone, the fastest way.
 
@@ -115,6 +115,130 @@ main.rivet:11:12: error[wrong-type]: Side and string are never equal
      |            ^^^^^^^^^^^^^^^^^^^^^^^^^
     help: a case of Side is written with a dot: `.Blue`
 ```
+
+## A check that several tests share
+
+`expect` goes in a test, or in a `test fn`: a function that only tests call. It may do all that a test may, so it can also `join` a player and press their keys.
+
+```rivet,new
+struct Run {
+    left: int
+    slowest: number
+}
+
+fn walk(men: int, gap: int) -> Run {
+    Run(left: 0, slowest: 1 + men / gap / 100)
+}
+
+test fn all_came(run: Run, at_most: number) {
+    expect(run.left == 0)
+    expect(run.slowest <= at_most)
+}
+
+test("200 men go through a gap") {
+    all_came(walk(200, 4), 1.6)
+}
+
+test("200 men go through a narrow gap") {
+    all_came(walk(200, 2), 1.6)
+}
+```
+
+```luau,beside
+local function allCame(run: Run, atMost: number)
+	expect(run.left).to.equal(0)
+	expect(run.slowest <= atMost).to.equal(true)
+end
+
+it("200 men go through a gap", function()
+	allCame(walk(200, 4), 1.6)
+end)
+```
+
+A failure names the line that failed, both sides, and the test's line that asked:
+
+```text
+$ rivet test my-game
+ok    200 men go through a gap
+FAIL  200 men go through a narrow gap
+      main.rivet:12: expect(run.slowest <= at_most)
+        left:  2
+        right: 1.6
+        at main.rivet:20, in the test
+2 tests: 1 passed, 1 failed
+```
+
+The game is built without its `test fn`s, so it can't call one:
+
+```rivet,fails
+test fn check(coins: int) {
+    expect(coins >= 0)
+}
+
+on Players.entered |player| {
+    check(0)
+}
+
+test("no debts") {
+    check(5)
+}
+```
+
+```text
+main.rivet:6:5: error[test]: `check` is a `test fn`, which only a test calls, and this is the game's
+  6 |     check(0)
+    |     ^^^^^
+   help: the game is built without it: a plain `fn check` can be called here too, with no `expect`, `join` or `press` in it
+```
+
+## An empty game
+
+A game often fills its world at the top of a file. A test of twenty men then finds the game's own 600 there. With `empty: true` none of the game's lines has run: names have their values, and nothing is made, no timer goes on, and no `on` hears.
+
+```rivet,new
+entity struct Man {
+    at: number
+    goal: number
+}
+
+fn step() {
+    for man in Man {
+        man.at += math.sign(man.goal - man.at)
+    }
+}
+
+for i in 1..600 {
+    Man.add(at: i, goal: 0)
+}
+
+every(0.1) {
+    step()
+}
+
+test("the game begins with 600") {
+    expect(Man.len() == 600)
+}
+
+test("a man stops where he was sent", empty: true) {
+    let man = Man.add(at: 0, goal: 5)
+
+    for _ in 1..20 {
+        step()
+    }
+
+    expect(man.at == 5)
+    expect(Man.len() == 1)
+}
+```
+
+```text
+$ rivet test my-game
+ok    the game begins with 600
+ok    a man stops where he was sent
+2 tests: 2 passed, 0 failed
+```
+
+A `bench` takes it too. Nobody can `join` an empty game, since the lines that greet them haven't run. A test with players begins with the game as it is, and clears away what it doesn't want.
 
 ## Time that jumps
 
@@ -271,8 +395,8 @@ end
 
 ```text
 $ rivet test my-game
-ok    a newcomer joins the smaller side
-ok    a duel needs its stake
+ok    the game begins with 600
+ok    a man stops where he was sent
 ok    a shield lasts its time
 ok    a claim pays, is limited, and is kept after leaving
 4 tests: 4 passed, 0 failed
@@ -286,8 +410,8 @@ The third claim in the same second is dropped by `@limit(per_second: 2)`, as it 
 
 ```text
 $ rivet test my-game --verbose
-ok    a newcomer joins the smaller side
-ok    a duel needs its stake
+ok    the game begins with 600
+ok    a man stops where he was sent
 ok    a shield lasts its time
 ok    a claim pays, is limited, and is kept after leaving
       Ana's side: 17 Instances, 0 calls heard, 0 sent, 0 lost

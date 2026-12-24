@@ -5,6 +5,87 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### `test fn`: a check that several tests share
+
+`expect`, `join` and `press` went only straight in a `test`. So a check that nine tests of the depot share gave back a string, and each test compared it with an empty one. A `test fn` holds them itself, and a failure names its line, both values and the test's line. The game is built without it. [A check that several tests share](guides/testing.md#a-check-that-several-tests-share)
+
+```rivet,before
+struct Run {
+    left: int
+    slowest: number
+
+    fn wrong(self, at_most: number) -> string {
+        if self.left > 0 {
+            return "{self.left} were left behind"
+        }
+
+        if self.slowest > at_most {
+            return "took {self.slowest} times the ideal"
+        }
+
+        ""
+    }
+}
+
+test("200 men walk over open ground") {
+    expect(Run(left: 0, slowest: 1.2).wrong(1.5) == "")
+}
+```
+
+```rivet,new
+struct Run {
+    left: int
+    slowest: number
+}
+
+test fn check(run: Run, at_most: number) {
+    expect(run.left == 0)
+    expect(run.slowest <= at_most)
+}
+
+test("200 men walk over open ground") {
+    check(Run(left: 0, slowest: 1.2), 1.5)
+}
+```
+
+### `empty: true`: a test that begins with an empty game
+
+A test begins once the game's top lines have run, so a test of twenty men found the game's 1,200 there, and each began by clearing them away. Now it says so in its first line, and none of those lines has run: nothing is made, and no timer goes on. A test without it begins as before. [An empty game](guides/testing.md#an-empty-game)
+
+```rivet,before
+entity struct Man {
+    at: number
+}
+
+for i in 1..600 {
+    Man.add(at: i)
+}
+
+test("one man") {
+    for man in Man {
+        Man.remove(man)
+    }
+
+    Man.add(at: 0)
+    expect(Man.len() == 1)
+}
+```
+
+```rivet,new
+entity struct Man {
+    at: number
+}
+
+for i in 1..600 {
+    Man.add(at: i)
+}
+
+test("one man", empty: true) {
+    Man.add(at: 0)
+    expect(Man.len() == 1)
+}
+```
+
 ### A field says how fine it is sent
 
 Four games packed what they send by hand: a second struct of whole numbers beside the real one, and two functions that turn one into the other. Now the field says it, and the second struct and both functions go. The server keeps its own value whole; only the copy that is sent is rounded. `@sent(never)` leaves a field out. [How fine a number goes](guides/remotes.md#how-fine-a-number-goes)

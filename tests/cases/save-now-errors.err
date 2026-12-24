@@ -27,9 +27,10 @@ save-now-errors.rivet:47:39: error[no-member]: string has no field `kills`
 save-now-errors.rivet:50:12: error[no-member]: a saved struct has `Soldier.of(player)`, `Soldier.added`, `Soldier.not_loaded` and, on a client, `Soldier.mine`
   50 | on Soldier.failed |player| {
      |            ^^^^^^
-save-now-errors.rivet:55:5: error[no-name]: no name `outage` here
+save-now-errors.rivet:55:5: error[test]: `outage` stops a test's saves, and goes in a `test`
   55 |     outage(seconds: 30)
-     |     ^^^^^^
+     |     ^^^^^^^^^^^^^^^^^^^
+    help: if only tests call `in_game`, make it a `test fn in_game`
 save-now-errors.rivet:59:5: error[test]: `outage` makes the data stores fail for so many seconds: `outage(seconds: 90)`
   59 |     outage()
      |     ^^^^^^^^

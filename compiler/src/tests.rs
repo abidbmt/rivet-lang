@@ -73,6 +73,68 @@ const OFF_ROBLOX: &[&str] = &[
     "task.cancel",
 ];
 
+/// Whether the test that runs begins with the game as it is, not empty: the
+/// name each of the game's top lines asks in a program with an empty test.
+pub const FULL: &str = "rivet_full";
+
+/// With an empty test, the game's own top lines each go in an `if` that asks
+/// whether this test wants them. One that never ends goes on a thread of its
+/// own, as `loops_apart` puts it. A game with no empty test is left as it is.
+pub fn guard_lines(p: &mut Program) {
+    if !p.fns.iter().any(|f| f.empty) {
+        return;
+    }
+    let lines = std::mem::take(&mut p.top_lines);
+    let line_of = |s: &TStmt| {
+        let at = s.span();
+        let own = !matches!(s, TStmt::Fn { .. } | TStmt::Client { .. });
+        lines
+            .iter()
+            .find(|l| own && l.start <= at.start && at.start < l.end)
+            .copied()
+    };
+    let mut out: Vec<TStmt> = Vec::new();
+    let mut open: Option<(Span, Vec<TStmt>)> = None;
+    let close = |p: &mut Program, open: &mut Option<(Span, Vec<TStmt>)>, out: &mut Vec<TStmt>| {
+        let Some((span, mut stmts)) = open.take() else {
+            return;
+        };
+        if stmts.iter().any(|s| matches!(s, TStmt::While { .. })) {
+            let body = Block { stmts, tail: None };
+            stmts = vec![TStmt::Spawn {
+                until: None,
+                body,
+                span,
+            }];
+        }
+        let full = TExprKind::Static(FULL.into(), Vec::new());
+        let cond = p.add(full, crate::types::BOOL, span);
+        let when = TExprKind::If {
+            cond,
+            bind: None,
+            then: Block { stmts, tail: None },
+            els: None,
+        };
+        let expr = p.add(when, crate::types::UNIT, span);
+        out.push(TStmt::Expr { expr, span });
+    };
+    for s in std::mem::take(&mut p.body.stmts) {
+        match (line_of(&s), &mut open) {
+            (Some(l), Some((at, stmts))) if *at == l => stmts.push(s),
+            (Some(l), _) => {
+                close(p, &mut open, &mut out);
+                open = Some((l, vec![s]));
+            }
+            (None, _) => {
+                close(p, &mut open, &mut out);
+                out.push(s);
+            }
+        }
+    }
+    close(p, &mut open, &mut out);
+    p.body.stmts = out;
+}
+
 /// What the program's tests reach. A test that reaches something only Roblox
 /// has runs on real Roblox instead, and reaches nothing here.
 pub fn reach(p: &Program, file: &SourceFile) -> Reach {
@@ -104,7 +166,11 @@ pub fn reach(p: &Program, file: &SourceFile) -> Reach {
         };
         w.seen_fns[f] = true;
         w.block(&def.body);
-        let (lines, needs) = w.top(&tops, &waits);
+        let (lines, needs) = if def.empty {
+            Default::default()
+        } else {
+            w.top(&tops, &waits)
+        };
         if let Some((what, at, path)) = w.found {
             let through = match path.as_slice() {
                 [] => String::new(),
@@ -161,7 +227,7 @@ pub fn testable(p: &Program, r: &mut Reach) {
                 Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_)
             )
         });
-        if def.test.is_some()
+        if def.tests()
             || r.fns[f]
             || def.remote != Remote::No
             || def.side == Side::Client
@@ -345,6 +411,7 @@ impl Walk<'_> {
             TExprKind::Global(path) | TExprKind::Static(path, _) if is_package(path) => {}
             TExprKind::Method(o, _, _) if matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Data(d, _) if crate::roblox::api().datatypes[*d as usize].package) =>
                 {}
+            TExprKind::Static(path, _) if path == FULL => {}
             // `math.pi` and `math.huge` are Luau's own.
             TExprKind::Global(name) if !name.starts_with("math.") => {
                 return self.stop(format!("`{name}`"), span);
@@ -487,6 +554,28 @@ pub struct Outcome {
     pub unchecked: bool,
 }
 
+/// The `test fn`s a test calls, itself or through one another.
+pub fn helpers(p: &Program, body: &Block) -> Vec<FnId> {
+    let mut out: Vec<FnId> = Vec::new();
+    let mut next = 0;
+    let look = |b: &Block, out: &mut Vec<FnId>| {
+        p.each_expr_in_block(b, &mut |e| {
+            if let TExprKind::Fn(g) = p.expr(e).kind
+                && p.fns[g as usize].helper.is_some()
+                && !out.contains(&g)
+            {
+                out.push(g);
+            }
+        });
+    };
+    look(body, &mut out);
+    while next < out.len() {
+        look(&p.fns[out[next] as usize].body, &mut out);
+        next += 1;
+    }
+    out
+}
+
 /// Each test that presses what only a player's own client hears, by name,
 /// and the first such action: `Keys.reload`. It runs on the stand-in alone,
 /// where that client's program runs: a test server has no client.
@@ -494,7 +583,7 @@ pub fn on_clients(p: &Program) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for def in &p.fns {
         let Some(name) = &def.test else { continue };
-        p.each_expr_in_block(&def.body, &mut |e| {
+        let mut look = |e: TExprId| {
             let TExprKind::Play(Play::Input(_, k), _) = p.expr(e).kind else {
                 return;
             };
@@ -505,16 +594,19 @@ pub fn on_clients(p: &Program) -> HashMap<String, String> {
                         .or_insert_with(|| format!("{}.{}", p.structs[sid as usize].name, a.name));
                 }
             }
-        });
+        };
+        p.each_expr_in_block(&def.body, &mut look);
+        for h in helpers(p, &def.body) {
+            p.each_expr_in_block(&p.fns[h as usize].body, &mut look);
+        }
     }
     out
 }
 
-/// What a report says of a stop: its message, then each of the game's lines
-/// it passed through (`runtime::WHERE`), Rivet's own Luau and the
-/// framework's left out. A stop in the test's own line names no other.
-pub fn stopped(why: &str) -> String {
-    let (what, came) = why.split_once('\n').unwrap_or((why, ""));
+/// Each of the game's lines a stop passed through (`runtime::WHERE`), as a
+/// report says it, with Rivet's own Luau and the framework's left out, and
+/// whether the first is a line of the test itself.
+fn passed_through(came: &str) -> (Vec<String>, bool) {
     let lines: Vec<String> = came
         .lines()
         .filter_map(|l| {
@@ -534,8 +626,32 @@ pub fn stopped(why: &str) -> String {
         })
         .collect();
     let own = matches!(&lines[..], [one] if one.ends_with(", in the test"));
+    (lines, own)
+}
+
+/// What a report says of a stop: its message, then each of the game's lines
+/// it passed through. A stop in the test's own line names no other.
+pub fn stopped(why: &str) -> String {
+    let (what, came) = why.split_once('\n').unwrap_or((why, ""));
+    let (lines, own) = passed_through(came);
     let mut out = format!("stopped with an error: {what}");
     for l in lines.iter().filter(|_| !own) {
+        out.push('\n');
+        out.push_str(l);
+    }
+    out
+}
+
+/// What a report says of an `expect` that failed: its line and both sides,
+/// then, for one in a `test fn`, the lines that called it, down to the
+/// test's own.
+pub fn unexpected(why: &str) -> String {
+    let at = why.find("\n  at ").unwrap_or(why.len());
+    let (what, came) = why.split_at(at);
+    let (lines, own) = passed_through(came.trim_start_matches('\n'));
+    let mut out = what.to_string();
+    // The first is the `expect`'s own line, which it begins with.
+    for l in lines.iter().skip(1).filter(|_| !own) {
         out.push('\n');
         out.push_str(l);
     }
@@ -1796,7 +1912,7 @@ pub fn went(result: &str) -> (bool, bool, String) {
                 at.lines().next().unwrap_or("")
             ),
         ),
-        Some(("expect", why)) => (false, false, why.to_string()),
+        Some(("expect", why)) => (false, false, unexpected(why)),
         Some(("error", why)) => (false, false, stopped(why)),
         _ => (false, false, result.to_string()),
     }
@@ -1921,7 +2037,7 @@ pub fn bench(
                     _ => {
                         t.passed = false;
                         let why = match result.split_once('\n') {
-                            Some(("expect", why)) => why.to_string(),
+                            Some(("expect", why)) => unexpected(why),
                             Some(("error", why)) => stopped(why),
                             _ => result.clone(),
                         };
