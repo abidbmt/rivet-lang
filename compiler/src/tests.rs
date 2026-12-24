@@ -1871,19 +1871,22 @@ pub fn bench(
             std::fs::write(&path, text).map_err(|e| e.to_string())?;
         }
         std::fs::write(&file, &module.text).map_err(|e| e.to_string())?;
-        let chunk = file.to_string_lossy().into_owned();
+        // By its bare name, from its folder, as `run_each` does and for its reason.
+        let chunk = "./tests.luau";
+        let luau = &absolute(luau);
         let go = |native: bool, args: &[String]| -> Result<String, String> {
             let mut command = Command::new(luau);
+            command.current_dir(&dir);
             if native {
                 command.arg("--codegen");
             }
             let out = command
-                .arg(&file)
+                .arg(chunk)
                 .arg("-a")
                 .args(args)
                 .output()
                 .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
-            Ok(module.map.translate(&printed(&out), &chunk))
+            Ok(module.map.translate(&printed(&out), chunk))
         };
         let list = go(false, &[])?;
         let mut timings = Vec::new();
