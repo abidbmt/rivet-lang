@@ -10398,8 +10398,11 @@ impl Writer<'_> {
                 if let (Tail::Item, Some(other)) = (tail, els)
                     && self.counts_none(then)
                 {
-                    let c = self.value(cond);
-                    self.line(&format!("if not {} then", c.at(P_UNARY + 1)));
+                    let test = match self.p.expr(cond).kind {
+                        TExprKind::Not(inner) => self.value(inner).text,
+                        _ => format!("not {}", self.value(cond).at(P_UNARY + 1)),
+                    };
+                    self.line(&format!("if {test} then"));
                     self.if_rest(other, None, tail);
                     return;
                 }

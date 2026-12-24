@@ -506,7 +506,7 @@ print(rivet_text_string(_66))
 	local _71 = math.huge
 
 	for _, man: {any} in men do
-		if not (not man.alive) then
+		if man.alive then
 			local man_x__: number = man.x
 
 			if man_x__ > from then
