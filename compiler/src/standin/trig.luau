@@ -181,4 +181,16 @@ local function acosf(x: number): number
 	return times(2, sum(d, sum(times(r, s), c)))
 end
 
-return { sinf = sinf, cosf = cosf, atan2f = atan2f, asinf = asinf, acosf = acosf, sum = sum, times = times }
+-- Luau's own `vector.dot` and `vector.cross` round once or twice as the C
+-- compiler that built it liked; Roblox's round each step.
+local function dot(a: vector, b: vector): number
+	local p = a * b
+	return f32(f32(p.x + p.y) + p.z)
+end
+local function cross(a: vector, b: vector): vector
+	return vector.create(a.y, a.z, a.x) * vector.create(b.z, b.x, b.y) - vector.create(a.z, a.x, a.y) * vector.create(b.y, b.z, b.x)
+end
+
+return {
+	dot = dot, cross = cross, sinf = sinf, cosf = cosf, atan2f = atan2f, asinf = asinf, acosf = acosf, sum = sum, times = times,
+}

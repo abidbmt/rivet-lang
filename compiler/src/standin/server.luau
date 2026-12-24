@@ -430,10 +430,10 @@ setmetatable(Vector3, {
 -- both): 32-bit floats, a step at a time, and the C library's functions.
 local trig = require("./trig")
 local sinf, cosf, atan2f, asinf, acosf = trig.sinf, trig.cosf, trig.atan2f, trig.asinf, trig.acosf
-local sum, times = trig.sum, trig.times
+local sum, times, dot, cross = trig.sum, trig.times, trig.dot, trig.cross
 -- One long, as Roblox makes it: times one over its length.
 local function unit(v: vector): vector
-	return v * f32(1 / f32(math.sqrt(vector.dot(v, v))))
+	return v * f32(1 / f32(math.sqrt(dot(v, v))))
 end
 
 local FUZZY = 1e-5
@@ -474,19 +474,19 @@ local vector_methods = {
 		return vector.create(x, y, z)
 	end,
 	Angle = function(a: vector, b: vector, axis: vector?): number
-		local c = vector.cross(a, b)
-		if c == vector.zero and vector.dot(a, b) < 0 then
+		local c = cross(a, b)
+		if c == vector.zero and dot(a, b) < 0 then
 			return math.pi
 		end
-		local angle = atan2f(f32(math.sqrt(vector.dot(c, c))), vector.dot(a, b))
-		return if axis ~= nil and vector.dot(c, axis) < 0 then -angle else angle
+		local angle = atan2f(f32(math.sqrt(dot(c, c))), dot(a, b))
+		return if axis ~= nil and dot(c, axis) < 0 then -angle else angle
 	end,
 	FuzzyEq = function(a: vector, b: vector, eps: number?): boolean
 		local e = fuzzy(eps, true)
 		return near(a.x, b.x, e) and near(a.y, b.y, e) and near(a.z, b.z, e)
 	end,
 	Abs = vector.abs, Ceil = vector.ceil, Floor = vector.floor, Sign = vector.sign,
-	Cross = vector.cross, Dot = vector.dot,
+	Cross = cross, Dot = dot,
 }
 
 local V2 = typed("Vector2")
@@ -522,15 +522,15 @@ local function each_of(f)
 end
 local v2_methods = {
 	Dot = function(a, b): number
-		return vector.dot(wide(a), wide(b))
+		return dot(wide(a), wide(b))
 	end,
 	Cross = function(a, b): number
-		return vector.cross(wide(a), wide(b)).z
+		return cross(wide(a), wide(b)).z
 	end,
 	Abs = each_of(math.abs), Ceil = each_of(math.ceil), Floor = each_of(math.floor), Sign = each_of(math.sign),
 	Angle = function(a, b, signed: boolean?): number
-		local turn = vector.cross(wide(a), wide(b)).z
-		return atan2f(if signed then turn else math.abs(turn), vector.dot(wide(a), wide(b)))
+		local turn = cross(wide(a), wide(b)).z
+		return atan2f(if signed then turn else math.abs(turn), dot(wide(a), wide(b)))
 	end,
 	Lerp = function(a, b, t: number)
 		local v = vector_methods.Lerp(wide(a), wide(b), t)
@@ -551,7 +551,7 @@ local v2_methods = {
 }
 V2.__index = function(v, k)
 	if k == "Magnitude" then
-		return f32(math.sqrt(vector.dot(wide(v), wide(v))))
+		return f32(math.sqrt(dot(wide(v), wide(v))))
 	elseif k == "Unit" then
 		local u = unit(wide(v))
 		return Vector2.new(u.x, u.y)
@@ -673,23 +673,23 @@ local function by_axes(at: vector, x: vector, y: vector, z: vector)
 end
 local function look_along(at: vector, way: vector, up: vector?)
 	local z = -unit(way)
-	local right = vector.cross(if up then unit(up) else vector.create(0, 1, 0), z)
+	local right = cross(if up then unit(up) else vector.create(0, 1, 0), z)
 	-- Looking along `up` itself: from the x axis, or along it, the y axis.
 	if vector.magnitude(right) < 2 ^ -21 then
-		right = vector.cross(vector.create(1, 0, 0), z)
+		right = cross(vector.create(1, 0, 0), z)
 		if vector.magnitude(right) < 2 ^ -21 then
-			right = vector.cross(vector.create(0, 1, 0), z)
+			right = cross(vector.create(0, 1, 0), z)
 		end
 	end
 	local x = unit(right)
-	return by_axes(at, x, vector.cross(z, x), z)
+	return by_axes(at, x, cross(z, x), z)
 end
 -- `CFrame.new(at, target)`, whose steps are others.
 local function look_at(at: vector, target: vector)
 	local z = -unit(target - at)
 	local up = if math.abs(z.y) > f32(0.99) then vector.create(1, 0, 0) else vector.create(0, 1, 0)
-	local x = unit(vector.cross(unit(up - z * vector.dot(up, z)), z))
-	return by_axes(at, x, vector.cross(z, x), z)
+	local x = unit(cross(unit(up - z * dot(up, z)), z))
+	return by_axes(at, x, cross(z, x), z)
 end
 local TURNS = { X = { rot_x }, Y = { rot_y }, Z = { rot_z } }
 -- The turns about x, y and z, one after another in the order named.
@@ -829,12 +829,12 @@ function CFrame.fromAxisAngle(axis: vector, t: number)
 	)
 end
 function CFrame.fromMatrix(p: vector, x: vector, y: vector, z: vector?)
-	return by_axes(p, x, y, z or unit(vector.cross(x, y)))
+	return by_axes(p, x, y, z or unit(cross(x, y)))
 end
 function CFrame.fromRotationBetweenVectors(from: vector, to: vector)
-	local c = vector.dot(from, to)
-	local long = f32(math.sqrt(times(vector.dot(from, from), vector.dot(to, to))))
-	local v, w = vector.cross(from, to), sum(c, long)
+	local c = dot(from, to)
+	local long = f32(math.sqrt(times(dot(from, from), dot(to, to))))
+	local v, w = cross(from, to), sum(c, long)
 	if w < 1e-5 * long then
 		-- Half a turn, about an axis across the first.
 		v = if math.abs(from.x) > math.abs(from.y)
@@ -937,8 +937,8 @@ local cf_methods = {
 	Orthonormalize = function(c)
 		local x = unit(vector.create(c[4], c[7], c[10]))
 		local y, z = vector.create(c[5], c[8], c[11]), vector.create(c[6], c[9], c[12])
-		y = unit(y - x * vector.dot(x, y))
-		z = unit(z - (x * vector.dot(x, z) + y * vector.dot(y, z)))
+		y = unit(y - x * dot(x, y))
+		z = unit(z - (x * dot(x, z) + y * dot(y, z)))
 		return by_axes(vector.create(c[1], c[2], c[3]), x, y, z)
 	end,
 	-- Part of the way to another: the place straight, and the turn at one speed
