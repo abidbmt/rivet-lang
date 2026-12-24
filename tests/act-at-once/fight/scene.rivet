@@ -115,7 +115,7 @@ type Watched = Screen[Near, Own, Kept, Hands, Sound]
 
 -- A player's hands follow their script.
 fn follow(eyes: Eyes, screen: Watched) {
-    screen.rules.careful = true
+    screen.careful = true
 
     screen.read = |tick| {
         eyes.mine = tick

@@ -453,17 +453,23 @@ impl Types {
 
     /// Whether a type names a type parameter anywhere in it.
     pub fn has_param(&self, id: TypeId) -> bool {
+        self.has_param_of(id, &|_| true)
+    }
+
+    /// Whether it names one of those that `is` says.
+    pub fn has_param_of(&self, id: TypeId, is: &dyn Fn(TypeId) -> bool) -> bool {
+        let any = |ts: &[TypeId]| ts.iter().any(|&t| self.has_param_of(t, is));
         match self.get(id) {
-            Ty::Param(_) => true,
-            Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => self.has_param(*t),
-            Ty::Map(k, v) | Ty::Result(k, v) => self.has_param(*k) || self.has_param(*v),
+            Ty::Param(_) => is(id),
+            Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => any(&[*t]),
+            Ty::Map(k, v) | Ty::Result(k, v) => any(&[*k, *v]),
             Ty::Tuple(ts)
             | Ty::Signal(ts, _)
             | Ty::Struct(_, ts)
             | Ty::OwnEnum(_, ts)
-            | Ty::Data(_, ts) => ts.iter().any(|t| self.has_param(*t)),
-            Ty::Fn(ps, r) => self.has_param(*r) || ps.iter().any(|t| self.has_param(*t)),
-            Ty::Block(ps) => ps.iter().any(|t| self.has_param(*t)),
+            | Ty::Data(_, ts)
+            | Ty::Block(ts) => any(ts),
+            Ty::Fn(ps, r) => any(&[*r]) || any(ps),
             _ => false,
         }
     }

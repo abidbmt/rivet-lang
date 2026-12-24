@@ -27,10 +27,10 @@ fn rules(step: fn(One, Now)) -> Act {
 
 -- One server and one screen with nothing between them, and three things of hers, for `steps` steps.
 fn play(player: Player, act: Act, steps: int = 60) -> [One] {
-    let server = host(act, |_, _, _, _, _| {})
+    let server = host(act, |_, _| {})
     let screen = screen_of(act, player, |_| {})
     server.join(player)
-    server.show = |_, packet, near, own, heard| screen.hear(packet, near, own, heard)
+    server.show = |_, packet| screen.hear(packet)
     server.beat = |_, _, tick, count, margin| screen.beat(tick, count, margin)
     screen.send = |text| server.hear(player, text)
     let all = [server.add(player), server.add(player), server.add(player)]
@@ -66,10 +66,10 @@ test("`careful` stops a step on a player's side that changes another's thing") {
         }
     })
 
-    let server = host(act, |_, _, _, _, _| {})
+    let server = host(act, |_, _| {})
     let screen = screen_of(act, ana, |_| {})
     server.join(ana)
-    server.show = |_, packet, near, own, heard| screen.hear(packet, near, own, heard)
+    server.show = |_, packet| screen.hear(packet)
     server.beat = |_, _, tick, count, margin| screen.beat(tick, count, margin)
     server.add(ana)
     server.add(ben)
@@ -105,10 +105,10 @@ test("an error in a player's own step doesn't stop their screen") {
         one.near.x += 1
     })
 
-    let server = host(act, |_, _, _, _, _| {})
+    let server = host(act, |_, _| {})
     let screen = screen_of(act, ana, |_| {})
     server.join(ana)
-    server.show = |_, packet, near, own, heard| screen.hear(packet, near, own, heard)
+    server.show = |_, packet| screen.hear(packet)
     server.beat = |_, _, tick, count, margin| screen.beat(tick, count, margin)
     server.add(ana)
     server.add(ana)
