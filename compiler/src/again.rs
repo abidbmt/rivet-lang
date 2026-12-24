@@ -704,7 +704,7 @@ impl Walk<'_> {
                     els: None,
                 } = &self.p.expr(*expr).kind
                 && self.once(*cond, frame).1
-                && self.leaves(then)
+                && crate::on_client::leaves(self.p, then)
             {
                 self.line = line;
                 return;
@@ -715,21 +715,6 @@ impl Walk<'_> {
             self.expr(t, frame);
         }
         self.line = line;
-    }
-
-    fn leaves(&self, b: &Block) -> bool {
-        let last = match (b.tail, b.stmts.last()) {
-            (Some(t), _) => t,
-            (None, Some(TStmt::Expr { expr, .. })) => *expr,
-            _ => return false,
-        };
-        matches!(
-            self.p.expr(last).kind,
-            TExprKind::Return(_)
-                | TExprKind::Break(_)
-                | TExprKind::Continue
-                | TExprKind::Builtin(Builtin::Error, _)
-        )
     }
 
     fn stmt(&mut self, s: &TStmt, frame: &Rc<Frame>) {
@@ -846,6 +831,10 @@ impl Walk<'_> {
                 for arm in arms {
                     if let Some(g) = arm.guard {
                         self.expr(g, frame);
+                        // `Fired if at.server => ...`
+                        if self.once(g, frame).0 {
+                            continue;
+                        }
                     }
                     self.block(&arm.body, frame);
                 }
@@ -1227,7 +1216,10 @@ impl Walk<'_> {
             Outside::Struct(s) => &self.p.structs[s as usize].name,
         };
         let what = format!("`{name}` doesn't go back with it");
-        let help = self.keep_it(frame);
+        let mut help = self.keep_it(frame);
+        if let Some(once) = self.once_field(frame) {
+            help += &format!("; what only the server does goes under {once}");
+        }
         self.tell(span, Kind::Change, &what, help);
     }
 

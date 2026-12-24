@@ -266,7 +266,7 @@ pub fn stand[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking,
     let up = body.at.Y + how.high * metre
 
     -- Nobody rises into a ceiling.
-    let down = hands.crouch or body.crouch > 0.3 and ground.blocked(body.at, how.round * metre * 0.8, low, up)
+    let down = hands.crouch or (body.crouch > 0.3 and ground.blocked(body.at, how.round * metre * 0.8, low, up))
     body.crouch = toward(body.crouch, if down { 1 } else { 0 }, dt / how.crouch_in)
 
     -- The head goes out only as far as nothing is in its way.

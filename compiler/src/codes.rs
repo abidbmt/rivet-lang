@@ -210,6 +210,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`??` takes all of `*",
             "expected *, found *",
             "this `*` is never closed",
+            "a `*` is missing here",
             "`*` is not part of Rivet",
             "this `*` closes nothing",
             "this `*` comes where the `*` at byte * needs its closer",
@@ -280,6 +281,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
         &[
             "* lives on *, and this runs on *",
             "* runs on *, and this runs on *",
+            "* can't run on the client: *",
+            "* is true on the server alone, and this runs on the client",
             "* is heard on *, and this runs on *",
             "* is saved on the server, and this runs on *",
             "* changes a save, which a server asks for*",

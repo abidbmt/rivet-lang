@@ -1,7 +1,7 @@
 on-as-name.rivet:3:5: error[syntax]: `on` is a word of Rivet's own, so nothing else can be named it
   3 |     on: bool = false
     |     ^^
-   help: choose another name, such as `is_on`, or `how_many` for a count
+   help: choose another name, such as `is_on`
 on-as-name.rivet:7:9: error[syntax]: `on` is a word of Rivet's own, so nothing else can be named it
   7 |     var on = 0
     |         ^^

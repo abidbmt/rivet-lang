@@ -248,7 +248,7 @@ fn look_round(bot: Bot, tick: int) {
             known.seen = false
             known.sure = math.max(known.sure - dt / 3, 0)
 
-            if known.last == 0 and known.sure == 0 or tick - known.last > fighting.remember_for * RATE and known.last > 0 {
+            if (known.last == 0 and known.sure == 0) or (tick - known.last > fighting.remember_for * RATE and known.last > 0) {
                 bot.known.remove(other.id)
             }
         }
@@ -373,7 +373,7 @@ fn next_place(bot: Bot, ways: Ways) -> int {
     var least = math.huge
 
     for (i, spot) in ways.spots.enumerate() {
-        if spot.cover == nil and spot.at.Y < 1 or i == bot.goal {
+        if (spot.cover == nil and spot.at.Y < 1) or i == bot.goal {
             continue
         }
 
@@ -407,7 +407,7 @@ fn go_on(bot: Bot, ways: Ways, there: bool, tick: int) {
 
     if bot.plan != .Advance {
         go_to(bot, .Advance, next_place(bot, ways), "nobody about", 14)
-    } else if there and tick > bot.ends or tired {
+    } else if (there and tick > bot.ends) or tired {
         let mate = partner(bot)
         let moves = mate != nil and mate.plan == .Advance and mate.pair == bot.pair and (ways.spots[mate.goal].at - mate.man.near.body.at).Magnitude > 1.5 * METRE
 
@@ -454,7 +454,7 @@ fn decide(bot: Bot, ways: Ways, tick: int) {
             }
         }
         Hide => {
-            if there and own.rifle.rounds > 5 or tick > bot.ends {
+            if (there and own.rifle.rounds > 5) or tick > bot.ends {
                 go_to(bot, .Hold, bot.goal, "in cover, fires", 6)
             }
         }
@@ -590,10 +590,6 @@ struct Now {
     -- Whether the known one is in sight, or was a moment ago.
     fights: bool
     fresh: bool
-
-    -- Behind the goal's cover, and down behind it.
-    covered: bool = false
-    hidden: bool = false
 }
 
 fn act(bot: Bot, ways: Ways, tick: int) {
@@ -616,10 +612,10 @@ fn act(bot: Bot, ways: Ways, tick: int) {
     begin_again(bot, now, ways)
     let aim = look_at(bot, now) - now.from
     let (turned, miss) = turn_to(bot, now, aim)
-    take_cover(bot, now)
-    walk_on(bot, now)
+    let (covered, hidden) = take_cover(bot, now)
+    walk_on(bot, now, covered, hidden)
     load(bot, now)
-    fire(bot, now, turned, math.atan(0.35 * METRE / aim.Magnitude) + miss)
+    fire(bot, now, turned, math.atan(0.35 * METRE / aim.Magnitude) + miss, hidden)
 }
 
 -- Along the spots to the goal.
@@ -747,16 +743,14 @@ fn turn_to(bot: Bot, now: Now, off: Vector3) -> (number, number) {
     ((to - bot.look.at).Magnitude, miss)
 }
 
--- Down behind what is there, up to fire.
-fn take_cover(bot: Bot, now: Now) {
+-- Down behind what is there, up to fire. Whether they are behind the goal's cover, and whether down behind it.
+fn take_cover(bot: Bot, now: Now) -> (bool, bool) {
     let fighting = numbers.fighting
     let near = bot.man.near
+    let cover = now.goal.cover
+    let covered = cover != nil and now.there and now.known != nil and (now.known!.at - near.body.at).Unit.Dot(cover) > 0.4
 
-    if let cover = now.goal.cover {
-        now.covered = now.there and now.known != nil and (now.known!.at - near.body.at).Unit.Dot(cover) > 0.4
-    }
-
-    if now.covered {
+    if covered {
         if now.tick > bot.turns {
             bot.down = not bot.down
             bot.turns = now.tick + math.floor((if bot.down { fighting.hide_for } else { fighting.show_for }) * RATE * luck.NextNumber(0.6, 1.5))
@@ -770,17 +764,18 @@ fn take_cover(bot: Bot, now: Now) {
         bot.down = false
     }
 
-    now.hidden = now.covered and (bot.down or near.arms.grip is not .Ready or bot.man.own().rifle.rounds == 0)
+    let hidden = covered and (bot.down or near.arms.grip is not .Ready or bot.man.own().rifle.rounds == 0)
+    (covered, hidden)
 }
 
-fn walk_on(bot: Bot, now: Now) {
+fn walk_on(bot: Bot, now: Now, covered: bool, hidden: bool) {
     let body = bot.man.near.body
     let legs = bot.man.hands.legs
     let goal = now.goal
 
     -- Nobody stands about: who waits is on the knee, and looks over what is there one time in three.
     let waits = now.there and now.known == nil and (goal.cover == nil or now.tick // (RATE * 3) % 3 != bot.pair % 3)
-    legs.crouch = now.hidden or waits or bot.low and now.fights and not now.covered
+    legs.crouch = hidden or waits or (bot.low and now.fights and not covered)
     let ahead = ahead_of(body.yaw)
     let goes = round_others(bot, now.way)
     legs.walk = Vector2(goes.Dot(right_of(body.yaw)), goes.Dot(ahead))
@@ -788,7 +783,7 @@ fn walk_on(bot: Bot, now: Now) {
     -- Who flanks runs; who meets somebody on the way stops and fires.
     let stops = now.fights and bot.plan != .Hide and (now.known!.at - body.at).Magnitude < 60 * METRE and not (bot.plan == .Flank and others_firing(bot) > 0)
 
-    if stops and not now.covered {
+    if stops and not covered {
         legs.walk *= 0.35
     }
 
@@ -801,7 +796,7 @@ fn walk_on(bot: Bot, now: Now) {
         bot.settles = now.tick + math.floor(SETTLES * RATE)
     }
 
-    legs.aim = now.known != nil and now.fresh and not legs.run and not now.hidden
+    legs.aim = now.known != nil and now.fresh and not legs.run and not hidden
 }
 
 -- Another magazine, when nobody looks.
@@ -809,7 +804,7 @@ fn load(bot: Bot, now: Now) {
     let rifle = bot.man.own().rifle
     let quiet = not now.fights and now.tick - (now.known?.last ?? 0) > RATE
 
-    if (rifle.rounds == 0 or rifle.rounds < 12 and quiet) and bot.man.near.arms.grip is .Ready and rifle.spare.len() > 0 {
+    if (rifle.rounds == 0 or (rifle.rounds < 12 and quiet)) and bot.man.near.arms.grip is .Ready and rifle.spare.len() > 0 {
         bot.man.hands.gun.reload.press()
     }
 }
@@ -819,7 +814,7 @@ fn looks_along(bot: Bot) -> Vector3 {
 }
 
 -- The trigger, in bursts: `turned` is how far the hands are off, and within `wide` they hit.
-fn fire(bot: Bot, now: Now, turned: number, wide: number) {
+fn fire(bot: Bot, now: Now, turned: number, wide: number, hidden: bool) {
     let man = bot.man
     let rifle = man.own().rifle
     man.hands.gun.trigger = false
@@ -830,9 +825,9 @@ fn fire(bot: Bot, now: Now, turned: number, wide: number) {
     }
 
     let known = now.known ?? return
-    let recent = known.seen or now.tick - known.last < RATE * 3 and known.mark != Vector3.zero
+    let recent = known.seen or (now.tick - known.last < RATE * 3 and known.mark != Vector3.zero)
 
-    if not recent or now.hidden or man.hands.legs.run or rifle.hold.carry.at.X < 0.8 or now.tick - known.first < RATE // 5 {
+    if not recent or hidden or man.hands.legs.run or rifle.hold.carry.at.X < 0.8 or now.tick - known.first < RATE // 5 {
         bot.burst = 0
         return
     }
@@ -840,7 +835,7 @@ fn fire(bot: Bot, now: Now, turned: number, wide: number) {
     let far = (known.mark - now.from).Magnitude / METRE
 
     if bot.burst == 0 {
-        if turned > wide or others_firing(bot) >= numbers.fighting.at_once and far > 12 or mate_ahead(man, now.from, known.mark) {
+        if turned > wide or (others_firing(bot) >= numbers.fighting.at_once and far > 12) or mate_ahead(man, now.from, known.mark) {
             return
         }
 

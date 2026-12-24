@@ -22,7 +22,7 @@ pub enum Lesson {
 
 pub text Taught in English {
     Climb => "Climb over"
-    Breath => "Hold your breath"
+    Breath => "Look closely, breath held"
     Lean => "Lean out"
     Magazine => "Hold: check your magazine"
     Automatic => "Automatic, or single"

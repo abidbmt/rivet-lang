@@ -1,6 +1,6 @@
--- Numbers, counts and lists as players read them, in any language: `grouped(n)` is `12,345`, `short(n)` `1.23K`,
--- `count(n, "egg")` `3 eggs`, `ordinal(n)` `22nd` and `listed(names)` `Ana, Bo and Cy`; and which language a player's
--- Roblox is set to. How to use it: docs/guides/text.md.
+-- Numbers, counts and lists as players read them, in any language: `grouped(n)` is a number with commas, `12,345`,
+-- `short(n)` `1.23K`, `count(n, "egg")` `1 egg` or `3 eggs`, `ordinal(n)` `22nd` and `listed(names)` `Ana, Bo and Cy`;
+-- and which language a player's Roblox is set to. How to use it: docs/guides/text.md.
 --
 --     use rivet.text.{count, grouped, listed, ordinal, short}
 --

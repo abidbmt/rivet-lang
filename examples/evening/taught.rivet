@@ -24,7 +24,7 @@ pub enum Lesson {
 pub text Taught in English {
     Map => "Your map"
     Follow(name: string, way: string, metres: int) => "Follow {name}: {metres} metres, {way}"
-    Breath => "Hold your breath"
+    Breath => "Look closely, breath held"
     Truck(way: string) => "Walk to your truck, {way}"
     Board(key: string) => "Get on at its back: {key}"
 }
@@ -68,7 +68,7 @@ every(1) {
         led.by = 0
         let leader = evening.leader(man.squad) ?? continue
 
-        if leader == man or not leader.up() {
+        if leader == man or not leader.on_foot() {
             continue
         }
 

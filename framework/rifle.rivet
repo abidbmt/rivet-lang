@@ -32,10 +32,10 @@
 
 use rivet.act.{Later, Press, RATE, Since}
 use rivet.bullet.{Cartridge, reach}
+use rivet.metre.{METRE}
 use rivet.spring.{Spring, eased, settled}
 use rivet.walk.{Limits, WalkHands, Walker, Walking, Walls, ahead_of, right_of}
 
-let METRE = 1 / 0.28        -- studs
 let DT = 1 / RATE
 let TAU = 2 * math.pi
 
@@ -152,12 +152,24 @@ pub struct Gun {
     look_in: number = 1.9
 }
 
+-- How wide one sees, in degrees from the picture's lower edge to its upper.
+pub struct Sight {
+    -- Over the gun, and with the eye behind the glass.
+    view: number = 70
+    on_sight: number = 62
+
+    -- How many times nearer everything seems while one looks closely, on the sight or off it, and through a scope.
+    closer: number = 1.8
+    scope: number = 4
+}
+
 -- All that a game sets of a soldier's body and rifle.
 pub struct Handling {
     walking: Walking = Walking()
     aiming: Aiming = Aiming()
     shooting: Shooting = Shooting()
     gun: Gun = Gun()
+    sight: Sight = Sight()
 }
 
 -- What the hands do with the gun.
@@ -264,6 +276,9 @@ pub struct RifleHands {
     -- The reload key still held when the magazine comes out: the player wants to see it.
     look: bool = false
     switch: Press = Press()
+
+    -- Folds the scope in behind the sight, and out again.
+    scope: Press = Press()
 }
 
 -- What the rifle did in a step, for the game to tell and to let fly.
@@ -285,6 +300,9 @@ pub struct Rifle {
 
     -- One round for each pull of the trigger, or as long as it is held.
     single: bool = true
+
+    -- The scope is folded in behind the sight.
+    scope: bool = false
 
     -- Rounds fired in this life, and the seconds until the bolt is back.
     shots: int = 0
@@ -425,6 +443,12 @@ pub fn handle[G: Walls](
                 did = .Switched
             }
 
+            if hands.scope.take() {
+                rifle.scope = not rifle.scope
+                rifle.jar(Vector3(1, -2, 3))
+                did = .Switched
+            }
+
             -- With a round in the chamber the magazine can always come out, if only to see what it holds.
             if hands.reload.take() and (rifle.chambered or rifle.spare.len() > 0) and free {
                 arms.go(.Reloading(empty: not rifle.chambered))
@@ -432,7 +456,7 @@ pub fn handle[G: Walls](
                 if hands.fire.take() {
                     did = .Dry
                 }
-            } else if (hands.trigger and not rifle.single or hands.fire.waits()) and rifle.next <= 1e-6 and rifle.hold.carry.at.Y < 0.3 and free and may == .All {
+            } else if ((hands.trigger and not rifle.single) or hands.fire.waits()) and rifle.next <= 1e-6 and rifle.hold.carry.at.Y < 0.3 and free and may == .All {
                 let _ = hands.fire.take()
                 rifle.next += 60 / how.shooting.per_minute
                 let (from, way) = fire(rifle, ground, body, arms, how, limits.tired, seed)
@@ -783,6 +807,27 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
 pub fn shoulders_at(eye: CFrame, hold: Hold, gun: Gun) -> CFrame {
     let hip = turned(gun.hip_turn) * CFrame(-gun.hip)
     eye * hip.Lerp(CFrame(-gun.lens - Vector3(0, 0, gun.behind_lens)), math.clamp(hold.carry.at.X, 0, 1))
+}
+
+-- From 0 to 1: how far the eye is behind the scope, if one is folded in. It is there as the gun comes to rest.
+pub fn at_scope(hold: Hold, scoped: bool) -> number {
+    if scoped { math.clamp((hold.carry.at.X - 0.9) / 0.08, 0, 1) } else { 0 }
+}
+
+-- What a player sees who looks closely while a key is held: the view narrows in a fifth of a second and widens again.
+-- Nobody else is told of it, and no bullet goes elsewhere by it.
+pub struct Focus {
+    way: Spring = Spring()
+
+    -- The camera's `FieldOfView` in this frame, with `scoped` for a rifle whose scope is folded in. A lowered gun, in a
+    -- run or a climb, leaves no eye for it.
+    fn view(self, sight: Sight, arms: Arms, hold: Hold, closely: bool, dt: number, scoped: bool = false) -> number {
+        let to = if closely and not arms.low { 1 } else { 0 }
+        self.way = settled(self.way, 16, 1, Vector3(to, 0, 0), dt)
+        let view = math.lerp(sight.view, sight.on_sight, math.clamp(hold.carry.at.X, 0, 1))
+        let nearer = math.lerp(math.lerp(1, sight.closer, self.way.at.X), sight.scope, at_scope(hold, scoped))
+        math.deg(2 * math.atan(math.tan(math.rad(view / 2)) / nearer))
+    }
 }
 
 -- A number from -1 to 1 for a shot, the same on every machine.

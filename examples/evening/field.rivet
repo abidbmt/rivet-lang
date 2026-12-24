@@ -37,7 +37,7 @@ pub enum Stuff {
 pub let LONG = 750 * METRE
 pub let WIDE = 300 * METRE
 
--- How far anybody can see by day, in metres: past it all is haze.
+-- How far off anybody is still told of by day, in metres. The air is clearer than that, so nobody fades before.
 pub let SEEN = 450
 
 pub let FLOOR = 2.9     -- metres, from one floor to the next
