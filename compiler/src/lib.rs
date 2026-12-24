@@ -15,6 +15,7 @@ pub mod check;
 pub mod cloud;
 pub mod codes;
 pub mod convert;
+pub mod cores;
 pub mod data;
 pub mod debug;
 pub mod dev;

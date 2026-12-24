@@ -34,7 +34,7 @@
 //! Every level must print the same: hard limit 1 in plan.md.
 //!
 //! The cases run on every core. The tests in `LONG` run only with
-//! RIVET_LONG=1, as main's checks do.
+//! RIVET_LONG=1, as main's checks do, or with their game's folder in it.
 //!
 //! Run with `cargo test` in compiler/. Luau comes from $RIVET_LUAU, else from
 //! the build `tools/build-luau.sh` leaves in ~/.cache/rivet-luau. To write the
@@ -192,18 +192,45 @@ fn loaded(path: &Path) -> Result<SourceFile, String> {
     ))
 }
 
-/// The tests that run for half a minute or more, which only main runs, with
-/// RIVET_LONG=1: each game's folder, the file, and the test's name.
-const LONG: [(&str, &str, &str); 3] = [
+/// The tests that take a quarter of a minute or more: each game's folder, the
+/// file, and the test's name. They run on main with RIVET_LONG=1, and in a
+/// pull request that changes their game, whose folder RIVET_LONG then names.
+const LONG: [(&str, &str, &str); 9] = [
     (
-        "salient",
+        "crypt",
         "played.rivet",
-        "a full server of 200 fights over every point",
+        "three friends go down, and forty come",
+    ),
+    (
+        "evening",
+        "cared.rivet",
+        "a player who dies is somebody else minutes later, and knows nothing",
+    ),
+    (
+        "farm",
+        "played.rivet",
+        "eight players fight among twelve bots",
+    ),
+    ("farm", "played.rivet", "two players fight among the bots"),
+    (
+        "road",
+        "played.rivet",
+        "Ana drives, Ben turns the turret and Cleo looks out, over the ruts and through the ford",
+    ),
+    (
+        "road",
+        "shot.rivet",
+        "at 100 ms a shell hits what the gunner's screen had in its way, while both drive",
+    ),
+    (
+        "road",
+        "walked.rivet",
+        "two men stand still in the bed of a truck on a rough road, for whoever looks",
     ),
     (
         "salient",
         "played.rivet",
-        "a leader drives supply out, builds a base, and the army spawns there",
+        "a full server of 200 fights over every point",
     ),
     (
         "frontier",
@@ -212,14 +239,21 @@ const LONG: [(&str, &str, &str); 3] = [
     ),
 ];
 
+/// Whether the long tests of `game` run: RIVET_LONG=1 runs every game's, and
+/// `RIVET_LONG=farm,crypt` those two's.
+fn runs_long(game: &str) -> bool {
+    let long = std::env::var("RIVET_LONG").unwrap_or_default();
+    long == "1" || long.split([',', ' ', '\n']).any(|g| g == game)
+}
+
 /// `loaded`, without the long tests: their lines are left empty, so every
 /// other line keeps its number.
 fn loaded_for_tests(path: &Path) -> SourceFile {
     let dir = path.parent().unwrap();
     let mut given: std::collections::HashMap<String, String> = Default::default();
-    if path.ends_with("main.rivet") && std::env::var_os("RIVET_LONG").is_none() {
+    if path.ends_with("main.rivet") {
         for (game, file, test) in LONG {
-            if dir != repo().join("examples").join(game) {
+            if dir != repo().join("examples").join(game) || runs_long(game) {
                 continue;
             }
             let text = given
