@@ -1,7 +1,7 @@
 use arena.{screen}
 use evening.{Mine, fill_bags, lend_hand, shoulder}
 use evening_clock.{seconds, truck_run}
-use keys.{Keys, reading}
+use keys.{Keys, bags_key, hand_key, reading, shoulder_key}
 use numbers.{METRE, numbers}
 use people.{Role}
 use soldier.{Soldier}
@@ -62,8 +62,8 @@ pub client fn look_near() {
     let heals = mine.paper.role == .Medic or mine.paper.role == .Doctor
 
     state = match mine.word {
-        "wounded" => "You are wounded, and limp.{time_left(mine.left)} Find a medic."
-        "dying" => "You can't get up.{time_left(mine.left)} Call for a medic."
+        "wounded" => "You are wounded, and limp.{time_left(mine.left)} {if mine.helped { "A medic comes to you: stay where you are." } else { "Go to a white helmet, or back to the camp." }}"
+        "dying" => "You can't get up.{time_left(mine.left)} {if mine.helped { "Somebody is on the way to you." } else { "Nobody can come yet." }}"
         _ => if mine.fills { "You fill your pouches." } else { "" }
     }
 
@@ -72,7 +72,7 @@ pub client fn look_near() {
 
     match me.near.doing {
         Riding(_) => {
-            hint = "F  get off"
+            hint = "{hand_key()}  get off"
             return
         }
         Walking => {}
@@ -85,7 +85,7 @@ pub client fn look_near() {
     }
 
     if mine.carries {
-        hint = if at_truck(me) { "G  lay them on the truck" } else { "G  lay them down" }
+        hint = "{shoulder_key()}  {if at_truck(me) { "lay them on the truck" } else { "lay them down" }}"
         return
     }
 
@@ -97,14 +97,16 @@ pub client fn look_near() {
             _ => false
         }
 
-        hint = if heals and lies { "F  treat them      G  carry them" } else if heals { "F  treat them" } else if lies { "G  carry them" } else { "" }
+        let treats = "{hand_key()}  treat them"
+        let carries = "{shoulder_key()}  carry them"
+        hint = if heals and lies { "{treats}      {carries}" } else if heals { treats } else if lies { carries } else { "" }
         return
     }
 
     if at_truck(me) {
-        hint = "F  get on"
+        hint = "{hand_key()}  get on"
     } else if me.near.crouch > 0.5 {
-        hint = "B  lay sandbags here"
+        hint = "{bags_key()}  lay sandbags here"
     }
 }
 

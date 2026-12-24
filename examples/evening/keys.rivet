@@ -47,3 +47,28 @@ pub client input struct Keys {
 
 -- Whether the player reads the map: then the mouse is for the map, and the gun stays down.
 pub client var reading = false
+
+-- What the player calls a key, by what they hold: the keyboard's, the pad's, or what the touch button says.
+pub client fn called(key: string, pad: string, touch: string) -> string {
+    match UserInputService.PreferredInput {
+        Gamepad => pad
+        Touch => touch
+        _ => key
+    }
+}
+
+pub client fn hand_key() -> string {
+    called("F", "D-pad up", "Help")
+}
+
+pub client fn shoulder_key() -> string {
+    called("G", "D-pad down", "Carry")
+}
+
+pub client fn bags_key() -> string {
+    called("B", "R1", "Sandbags")
+}
+
+pub client fn map_key() -> string {
+    called("M", "Select", "Map")
+}
