@@ -1705,6 +1705,10 @@ for name, value in {
 	["UIAspectRatioConstraint.AspectRatio"] = 1, ["UIFlexItem.GrowRatio"] = 0, ["UIFlexItem.ShrinkRatio"] = 0,
 	["UIStroke.Thickness"] = 1, ["UIStroke.Transparency"] = 0, ["UIStroke.Enabled"] = true, ["UIGradient.Rotation"] = 0,
 	["UIGradient.Enabled"] = true, ["UIDragDetector.Enabled"] = true,
+	["ProximityPrompt.ActionText"] = "Interact", ["ProximityPrompt.ObjectText"] = "", ["ProximityPrompt.Enabled"] = true,
+	["ProximityPrompt.HoldDuration"] = 0, ["ProximityPrompt.MaxActivationDistance"] = 10,
+	["ProximityPrompt.RequiresLineOfSight"] = true, ["ProximityPrompt.ClickablePrompt"] = true,
+	["ProximityPrompt.AutoLocalize"] = true, ["ClickDetector.MaxActivationDistance"] = 32, ["ClickDetector.CursorIcon"] = "",
 } do
 	defaults[name] = value
 end
@@ -1719,6 +1723,12 @@ local function item(enum: string, name: string)
 	end
 end
 for name, value in {
+	["ProximityPrompt.KeyboardKeyCode"] = item("KeyCode", "E"), ["ProximityPrompt.GamepadKeyCode"] = item("KeyCode", "ButtonX"),
+	["ProximityPrompt.Exclusivity"] = item("ProximityPromptExclusivity", "OnePerButton"),
+	["ProximityPrompt.Style"] = item("ProximityPromptStyle", "Default"),
+	["ProximityPrompt.UIOffset"] = function()
+		return Vector2.new(0, 0)
+	end,
 	["GuiObject.AutomaticSize"] = item("AutomaticSize", "None"), ["GuiObject.SizeConstraint"] = item("SizeConstraint", "RelativeXY"),
 	["GuiObject.BorderColor3"] = function()
 		return Color3.fromRGB(27, 42, 53)

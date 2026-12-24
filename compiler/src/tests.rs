@@ -644,7 +644,7 @@ impl Walk<'_> {
                         Play::Last(f) => {
                             format!("the remote `{}`", self.p.fns[*f as usize].name)
                         }
-                        Play::Input(..) => "a player's input".into(),
+                        Play::Input(..) | Play::Screen => "a player's input".into(),
                         Play::Crash => "`crash`".into(),
                         Play::Outage => "`outage`".into(),
                     },
@@ -728,14 +728,21 @@ pub fn on_clients(p: &Program) -> HashMap<String, String> {
     for def in &p.fns {
         let Some(name) = &def.test else { continue };
         let mut look = |e: TExprId| {
-            let TExprKind::Play(Play::Input(_, k), _) = p.expr(e).kind else {
-                return;
+            let k = match p.expr(e).kind {
+                TExprKind::Play(Play::Input(_, k), _) => k,
+                TExprKind::Play(Play::Screen, _) => {
+                    out.entry(name.clone())
+                        .or_insert_with(|| "a press on their screen".into());
+                    return;
+                }
+                _ => return,
             };
             for &(sid, i, _) in &p.input_plays[k as usize] {
                 let a = &p.input(sid).actions[i as usize];
                 if a.hears == Hears::Nothing {
-                    out.entry(name.clone())
-                        .or_insert_with(|| format!("{}.{}", p.structs[sid as usize].name, a.name));
+                    out.entry(name.clone()).or_insert_with(|| {
+                        format!("`{}.{}`", p.structs[sid as usize].name, a.name)
+                    });
                 }
             }
         };

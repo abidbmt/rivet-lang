@@ -367,7 +367,7 @@ test("a walk is the same on the server and on the player's screen") {
 }
 
 -- Where the server has a soldier after each step, for a player whose screen draws so many frames a second.
-fn path(player: Player, frames: int) -> [Vector3] {
+test fn path(player: Player, frames: int) -> [Vector3] {
     let server = host(rules(field))
     let screen = screen_of(rules(field), player, |_| {})
     server.show = |_, packet| screen.hear(packet)
@@ -406,11 +406,8 @@ fn path(player: Player, frames: int) -> [Vector3] {
     }
 
     -- He stands still by now, and the screen has him where the server does.
-    let apart = (screen.own()!.near.body.feet(numbers.man.walking) - man.near.body.feet(numbers.man.walking)).Magnitude
-
-    if apart > 0.03 {
-        error("the player's screen has him {apart} studs from where the server does")
-    }
+    let there = man.near.body.feet(numbers.man.walking)
+    expect((screen.own()!.near.body.feet(numbers.man.walking) - there).Magnitude < 0.03)
 
     places
 }
@@ -590,8 +587,6 @@ test("whoever crouches behind a stone wall is hidden by it") {
 }
 
 test("a magazine is fired in two and a quarter seconds, and changed in three") {
-    -- The game's own lines run only for a test that needs Roblox.
-    expect(workspace.FindFirstChild("Farm") != nil)
     let man = dummy(-9, 14)
     await task.wait(1)
     let own = man.own()
@@ -628,7 +623,6 @@ test("a magazine is fired in two and a quarter seconds, and changed in three") {
 }
 
 test("two shots to the chest kill, and he is back at his place four seconds later") {
-    expect(workspace.FindFirstChild("Farm") != nil)
     let bot = dummy(-9, 14)
     await task.wait(1)
     let home = bot.near.body.at
@@ -793,7 +787,6 @@ fn roughness(change: Going) -> Vector3 {
 }
 
 test("no start, stop, turn or crouch jerks the gun") {
-    expect(workspace.FindFirstChild("Farm") != nil)
     numbers.fighting.a_side = 0
     await task.wait(1)
     let still = WalkHands()

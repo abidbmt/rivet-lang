@@ -203,7 +203,10 @@ pub fn call_waits(p: &Program, waits: &Waits, e: TExprId) -> bool {
         // A test player's call of a remote that gives back a value waits
         // for it.
         TExprKind::Play(Play::Call(f), _) => p.fns[*f as usize].ret != crate::types::UNIT,
-        TExprKind::Play(Play::Last(_) | Play::Input(..) | Play::Crash | Play::Outage, _) => false,
+        TExprKind::Play(
+            Play::Last(_) | Play::Input(..) | Play::Screen | Play::Crash | Play::Outage,
+            _,
+        ) => false,
         gives_kinds!() | asks_kinds!() => false,
         TExprKind::NewMap(_)
         | TExprKind::NewSet(_)

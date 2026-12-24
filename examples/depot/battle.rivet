@@ -5,6 +5,7 @@ use crowd.{step_crowd, STEP}
 use orders.{give, carry_on}
 use sight.{look_round, sees, forget_all}
 use fight.{fire, bury}
+use guard.{stand_guard}
 use guns.{run_plants, new_plants}
 
 -- The battle, ten steps a second: who sees whom, who fires, who goes on to the next order, and everybody
@@ -28,6 +29,11 @@ pub fn see_and_fire() {
     fire(tick)
     run_plants(tick)
     bury()
+
+    -- Each side once a second.
+    if tick % 5 == 0 {
+        stand_guard(if tick % 10 == 0 { .West } else { .East })
+    }
 }
 
 pub fn walk() {
@@ -58,13 +64,13 @@ pub fn muster(side: Side, kind: Kind, count: int, heart: Vector3) -> [Unit] {
     units
 }
 
--- A whole side where it starts, the riflemen in front and the cars behind.
+-- A whole side where it starts, the cars in front, then the riflemen, and the guns behind.
 pub fn muster_side(side: Side) {
     let base = base_of(side)
     let ahead = Vector3(side.ahead(), 0, 0)
-    muster(side, .Rifleman, MEN, base + ahead * 86)
-    muster(side, .Gunners, GUNNERS, base + ahead * 22)
-    muster(side, .Car, CARS, base - ahead * 27)
+    muster(side, .Car, CARS, base + ahead * 99)
+    muster(side, .Rifleman, MEN, base + ahead * 34)
+    muster(side, .Gunners, GUNNERS, base - ahead * 29)
 }
 
 pub fn clear_battle() {
@@ -267,4 +273,41 @@ test("two cars never drive into each other, wherever they are sent", empty: true
             }
         }
     }
+}
+
+test("whoever has nothing to do goes at the foes their side sees, and who is told to hold stays", empty: true) {
+    let men = muster(.West, .Rifleman, 20, WEST)
+    let guards = muster(.West, .Rifleman, 5, WEST + Vector3(0, 0, 60))
+    let foes = muster(.East, .Rifleman, 3, WEST + Vector3(76, 0, 0))
+    let stood = guards.map(|unit| unit.at)
+    give(FIELD, foes, .Hold)
+    give(FIELD, guards, .Hold)
+    run(12)
+    expect(living(foes).len() == 0)
+    expect(men.find(|unit| Unit.has(unit) and unit.at.X > WEST.X + 12) != nil)
+
+    for (i, unit) in guards.enumerate() {
+        expect((unit.at - stood[i]).Magnitude < 1)
+    }
+}
+
+test("a side that is sent off as one has its cars in front all the way", empty: true) {
+    muster_side(.West)
+    let units = units_of(.West)
+    give(FIELD, units, .Fight(base_of(.East)))
+    run(12)
+
+    fn middle_of(kind: Kind) -> number {
+        let those = units.filter(|unit| unit.kind == kind)
+        var sum = 0.0
+
+        for unit in those {
+            sum += unit.at.X
+        }
+
+        sum / those.len()
+    }
+
+    expect(middle_of(.Car) > middle_of(.Rifleman) + 20)
+    expect(middle_of(.Car) < middle_of(.Rifleman) + 110)
 }
