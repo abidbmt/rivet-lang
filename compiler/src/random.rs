@@ -1028,8 +1028,10 @@ fn playing(task: &str) -> Result<String, String> {
             "\tif rivet_failed == nil then\n\t\trivet_failed = message\n\tend",
             "\trivet_random.failed(message)",
         ),
+        // The game as it is: no test's `empty: true` counts here.
+        ("rivet_play.pick = 1", "rivet_play.pick = 0"),
         (
-            "local test = rivet_tests[1]",
+            "local test = rivet_tests[rivet_play.pick]",
             "local test = { \"random\", rivet_random.play({ play = rivet_play, tests = rivet_tests, list = rivet_list, used = rivet_used, remotes = rivet_remotes, by_player = { rivet_held, rivet_states, rivet_posed, rivet_pose_numbers } }) }",
         ),
         ("os.clock() - started < 240 do", "true do"),

@@ -1,7 +1,7 @@
 test-errors.rivet:2:5: error[test]: `expect` goes in a `test`
   2 |     expect(true)
     |     ^^^^^^^^^^^^
-   help: to stop the game when something is wrong, use `error("...")`
+   help: if only tests call `check`, make it a `test fn check`; to stop the game when something is wrong, use `error("...")`
 test-errors.rivet:5:1: error[test]: a `test` takes its name, written out
   5 | test(name) {
     | ^^^^^^^^^^^^

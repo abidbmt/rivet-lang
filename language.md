@@ -2643,6 +2643,44 @@ test("a newcomer joins the smaller side") {
 }
 ```
 
+`test fn` is a helper that only tests call. It may do what a test may: `expect`, `join`, `press`, `crash` and the rest. A failure names the `expect`'s own line and the test's. The game is built without it, so calling one from the game is an error.
+
+`test("...", empty: true)`, and a `bench` too, begins with an empty game: every `let`, `var`, function and type is there, and none of the game's other top lines has run, so nothing is made, no timer goes on and no `on` hears. Only the server's side begins so, and nobody can `join` it.
+
+```rivet
+entity struct Walker {
+    at: number
+    goal: number
+}
+
+for i in 1..600 {
+    Walker.add(at: i, goal: 0)
+}
+
+fn step_walkers() {
+    for walker in Walker {
+        walker.at += math.sign(walker.goal - walker.at)
+    }
+}
+
+test fn all_there(steps: int) {
+    for _ in 1..steps {
+        step_walkers()
+    }
+
+    for walker in Walker {
+        expect(walker.at == walker.goal)
+    }
+}
+
+test("two walk to their places", empty: true) {
+    Walker.add(at: 0, goal: 9)
+    Walker.add(at: 5, goal: -3)
+    all_there(9)
+    expect(Walker.len() == 2)
+}
+```
+
 A test can wait. It runs on a clock of its own: `await task.wait(30)` moves the clock 30 seconds on at once, running each `spawn` block, `after` timer, `every` turn and `task` thread due before then, in order, so a minute of a round takes no time. `os.clock()` and `os.time()` read that clock. A stop in any of those threads fails the test, naming the thread. The test ends when its own lines do.
 
 ```rivet
