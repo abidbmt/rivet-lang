@@ -1,0 +1,316 @@
+use rivet.boxes.{Boxes}
+use rivet.camera.{Above, View, Views, in_the_way}
+use course.{METRE, courses, walk, world}
+use glide.{Evening, now_at}
+
+-- `rivet.camera` past a door, a corner, a post, stairs, a flick by a wall, in and out of a car and through a death, at 30, 60
+-- and 240 frames a second.
+
+let RATES = [30, 60, 240]
+
+-- What the camera may do besides what the body and the hand do.
+let FAST = 80          -- studs a second
+let HOP = 2.6          -- studs in one frame, over a post that comes out of the lens
+let TURNS = 800        -- degrees a second
+
+test("no wall makes the camera jump, and it is never in one") {
+    let w = world()
+
+    for course in courses(w) {
+        for fps in RATES {
+            let seen = walk(w, course, fps, false)
+            let what = "{course.name} at {fps}: {seen.jump} studs, {seen.fast} a second, {seen.inside} inside"
+
+            if seen.inside > 0 {
+                error(what)
+            }
+
+            -- Half a turn in 0.15 s beside a wall: the whole picture flies, and the wall wins.
+            if course.name != "wall, a flick" and seen.fast > FAST and seen.jump > HOP {
+                error(what)
+            }
+        }
+    }
+}
+
+test("the camera the crypt had jumps at a door") {
+    let w = world()
+    expect(walk(w, courses(w)[1], 240, true).jump > 12)
+}
+
+fn angle(a: Vector3, b: Vector3) -> number {
+    math.deg(math.acos(math.clamp(a.Dot(b), -1, 1)))
+}
+
+test("into a seat, behind the car, through a sight, thrown out, with a friend: no frame is a cut") {
+    for fps in RATES {
+        let evening = Evening()
+        let views = evening.views()
+        var last: (CFrame, CFrame, number)? = nil
+
+        for i in 0..7 * fps {
+            evening.t = i / fps
+            evening.now = now_at(evening.t)
+            let was = views.rule
+            views.move(1 / fps)
+            let shown = views.shown!
+
+            if let (before, at, wide) = last {
+                -- What the view itself did, a car's drive, doesn't count.
+                let drove = if views.rule == was { views.at.Position - at.Position } else { Vector3.zero }
+                let went = (shown.Position - before.Position - drove).Magnitude * fps
+                let turned = math.max(angle(shown.LookVector, before.LookVector), angle(shown.UpVector, before.UpVector)) * fps
+                let zoomed = math.abs(views.wide - wide) * fps
+
+                if went > 330 or turned > TURNS or zoomed > 1000 or views.dark > 0 {
+                    error("{views.rule} at {fps}, second {evening.t}: {went} studs, {turned} and {zoomed} degrees a second, dark {views.dark}")
+                }
+            }
+
+            last = (shown, views.at, views.wide)
+        }
+
+        expect(views.rule == "friend")
+        expect((views.shown!.Position - views.at.Position).Magnitude < 0.01)
+    }
+}
+
+test("at 30 frames a second it is where it is at 240") {
+    let places = RATES.map(|fps| {
+        let evening = Evening()
+        let views = evening.views()
+        let seen: [Vector3] = []
+
+        for i in 0..7 * fps {
+            evening.t = i / fps
+            evening.now = now_at(evening.t)
+            views.move(1 / fps)
+
+            if i % (fps / 10) == 0 and i > 2 * fps and i < 3 * fps {
+                seen.push(views.shown!.Position)
+            }
+        }
+
+        seen
+    })
+
+    for (i, at) in places[1].enumerate() {
+        expect((at - places[3][i]).Magnitude < 3)
+    }
+}
+
+fn heading(frame: CFrame) -> number {
+    math.atan2(-frame.LookVector.X, -frame.LookVector.Z)
+}
+
+test("the hand turns the picture in the same frame, also on the way to another view") {
+    let evening = Evening()
+    let views = evening.views()
+    views.move(1 / 60)
+    evening.yaw = 0.5
+    views.move(1 / 60)
+    expect(angle(views.shown!.LookVector, evening.hand().LookVector) < 0.1)
+
+    -- On the way into the car: a frame with the hand's turn is so much farther round than one without.
+    evening.now = .Seat
+    let still = Evening(now: .Foot, yaw: 0.5)
+    let other = still.views()
+    other.move(1 / 60)
+    other.move(1 / 60)
+    still.now = .Seat
+
+    for _ in 1..8 {
+        views.move(1 / 60)
+        other.move(1 / 60)
+    }
+
+    evening.yaw = 0.8
+    views.move(1 / 60)
+    other.move(1 / 60)
+    expect(math.abs(heading(views.shown!) - heading(other.shown!) - 0.3) < 1e-3)
+}
+
+test("what is aimed goes by the new eye at once") {
+    let evening = Evening()
+    let views = evening.views()
+    views.move(1 / 60)
+    evening.now = .Seat
+    views.move(1 / 60)
+    expect((views.at.Position - (evening.car() * CFrame(-1, 2, 0)).Position).Magnitude < 1e-3)
+    expect((views.shown!.Position - views.at.Position).Magnitude > 3)
+}
+
+fn near(found: number, wants: number) {
+    if math.abs(found - wants) > 0.05 {
+        error("{found}, and not {wants}")
+    }
+}
+
+test("with a wall at the shoulder it looks over the head, and not into a roof") {
+    let head = Vector3(0, 1.9, 0) * METRE
+
+    let above = |high: number| {
+        let w: Boxes[int] = Boxes(ground: 0, stops: |_| true)
+        w.wall(0.45, -30, 0.45, 30, 0, 5, 0.25, 1)
+        w.box(0, high, 0, 60, 0.3, 60, 1)
+        let views = Views(rules: [("behind", |_| View(from: head, way: CFrame.identity, aside: 0.75 * METRE, back: 3.4 * METRE))], free: |a, b| w.free(a, b))
+
+        for _ in 1..120 {
+            views.move(1 / 60)
+        }
+
+        views.at.Position - head
+    }
+
+    let open = above(4)
+    near(open.Y, 0.75 * METRE - open.X)
+    near(above(2.2).Y, 0)
+}
+
+test("one sees through whoever stands in the way, and through nobody else") {
+    let eye = Vector3(0, 5, 12)
+    let me = Vector3(0, 5, 0)
+    near(in_the_way(me, eye, me), 0)
+    near(in_the_way(Vector3(0, 5, 4.5), eye, me), 0.75)
+    near(in_the_way(Vector3(0, 5, -4), eye, me), 0)
+    near(in_the_way(Vector3(7, 5, 8), eye, me), 0)
+    near(in_the_way(me, Vector3(1, 5, 2), me), 1)
+}
+
+test("to a friend behind a wall, or far away, it goes dark and never through the wall") {
+    for far in [true, false] {
+        let evening = Evening(friend: if far { Vector3(0, 6, 300) } else { Vector3(0, 6, -8) })
+        evening.free = |from, to| if far or (from.Z > 0) == (to.Z > 0) { 1 } else { from.Z / (from.Z - to.Z) }
+        let views = evening.views()
+        views.move(1 / 60)
+        let start = views.shown!
+        evening.now = .Friend
+        var went = 0
+
+        for i in 1..60 {
+            views.move(1 / 60)
+
+            if went == 0 and (views.shown!.Position - start.Position).Magnitude > 0.01 {
+                expect(views.dark == 1)
+                went = i
+            }
+        }
+
+        expect(went > 0 and went <= 6)
+        expect(views.dark == 0)
+    }
+}
+
+test("the first rule that wants the picture has it, and the builder sees which") {
+    var alarm = false
+    let eye = |_: number| View(from: Vector3(0, 5, 0), way: CFrame.identity)
+
+    let views = Views(
+        rules: [("alarm", |dt| if alarm { eye(dt) } else { nil }), ("walk", eye), ("never", eye)],
+        free: |_, _| 1,
+    )
+
+    views.move(1 / 60)
+    expect(views.rule == "walk")
+    expect(string.find(views.told(), "> walk") != nil)
+    expect(string.find(views.told(), "alarm: wants nothing") != nil)
+    expect(string.find(views.told(), "never: not asked") != nil)
+    alarm = true
+    views.move(1 / 60)
+    expect(views.rule == "alarm")
+}
+
+test("Roblox's parts are walls, but not those one sees through") {
+    let wall = Part(Size: Vector3(20, 20, 1), Position: Vector3(500, 5, 6), Anchored: true, Parent: workspace)
+    let view = View(from: Vector3(500, 5, 0), way: CFrame.identity, back: 12)
+    let views = Views(rules: [("behind", |_| view)])
+
+    for _ in 1..60 {
+        views.move(1 / 60)
+    }
+
+    expect(views.out > 4 and views.out < 5)
+    expect(string.find(views.told(), "a wall") != nil)
+    wall.Transparency = 0.8
+
+    for _ in 1..120 {
+        views.move(1 / 60)
+    }
+
+    expect(views.out > 11.9)
+    wall.Transparency = 0
+    views.except = [wall]
+
+    for _ in 1..10 {
+        views.move(1 / 60)
+    }
+
+    expect(views.out > 11.9)
+    wall.Destroy()
+}
+
+test("in and out of a car that drives it goes dark, and is never seen between") {
+    var now = "foot"
+    var car = Vector3.zero
+
+    let views = Views(
+        rules: [
+            ("seat", |_| if now == "seat" { View(from: car, way: CFrame.identity, inside: true) } else { nil }),
+            ("behind", |_| if now == "behind" { View(from: car, way: CFrame.identity, back: 20) } else { nil }),
+            ("foot", |_| View(from: Vector3(-9, 0, 0), way: CFrame.identity)),
+        ],
+        free: |_, _| 1,
+    )
+
+    for (next, frames) in [("foot", 30), ("seat", 60), ("behind", 60), ("seat", 60)] {
+        now = next
+
+        for _ in 1..frames {
+            car += Vector3(0, 0, -40 / 60)
+            views.move(1 / 60)
+
+            -- Either beside the car, in it or behind it.
+            let at = views.shown!.Position
+            let near = [Vector3(-9, 0, 0), car, car + Vector3(0, 0, 20)].map(|place| (at - place).Magnitude)
+            expect(views.dark > 0.9 or math.min(near[1], near[2], near[3]) < 1.5)
+        }
+    }
+}
+
+test("a pillar between the camera and the player turns see-through, and solid again after") {
+    let pillar = Part(Size: Vector3(4, 20, 4), Position: Vector3(600, 5, 6), Anchored: true, Parent: workspace)
+    pillar.AddTag("Pillar")
+    let view = View(from: Vector3(600, 5, 0), way: CFrame.identity, back: 12)
+    let views = Views(rules: [("behind", |_| view)], free: |_, _| 1, clears: "Pillar")
+
+    for _ in 1..60 {
+        views.move(1 / 60)
+        views.see_past(views.at.Position, 1 / 60)
+    }
+
+    near(pillar.LocalTransparencyModifier, 0.8)
+    pillar.Position += Vector3(8, 0, 0)
+
+    for _ in 1..60 {
+        views.move(1 / 60)
+        views.see_past(views.at.Position, 1 / 60)
+    }
+
+    near(pillar.LocalTransparencyModifier, 0)
+    pillar.Destroy()
+}
+
+test("from above it stays over its ground") {
+    let above = Above(focus: Vector3(50, 0, 50), height: 100, from: Vector3.zero, to: Vector3(100, 0, 100))
+
+    for _ in 1..120 {
+        let _ = above.view(Vector2(1, 1), 1 / 60)
+    }
+
+    expect(above.focus == Vector3(100, 0, 0))
+    above.zoom(10)
+    expect(above.height == 260)
+    let view = above.view(Vector2.zero, 1 / 60)
+    expect(view.way.LookVector.Y < -0.8)
+    expect(math.abs(view.back - math.sqrt(260 ^ 2 + 143 ^ 2)) < 0.01)
+}

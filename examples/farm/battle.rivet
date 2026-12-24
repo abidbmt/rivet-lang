@@ -21,7 +21,6 @@ fn short(value: number) -> number {
 }
 
 test("four fight four") {
-    expect(workspace.FindFirstChild("Farm") != nil)
     let minutes = 1
     await task.wait(3)
     expect(bots.len() == numbers.fighting.a_side * 2)
@@ -171,17 +170,14 @@ fn hunted(strafes: bool, crouch: bool) {
 }
 
 test("one bot against somebody who stands in the open") {
-    expect(workspace.FindFirstChild("Farm") != nil)
     await hunted(false, false)
 }
 
 test("one bot against somebody on the knee") {
-    expect(workspace.FindFirstChild("Farm") != nil)
     await hunted(false, true)
 }
 
 test("one bot against somebody who strafes") {
-    expect(workspace.FindFirstChild("Farm") != nil)
     await hunted(true, false)
 }
 

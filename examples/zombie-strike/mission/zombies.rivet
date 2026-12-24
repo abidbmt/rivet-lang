@@ -84,23 +84,29 @@ pub fn speed_of(walker: Walker) -> number {
     math.max(0, stat(walker.kind, .Speed) ?? 16)
 }
 
-let left_start: Set[Player] = Set([])
+player struct Steps {
+    left_start: bool = false
+}
+
+fn alive(player: Player) -> bool {
+    (player.Character?.Humanoid.Health ?? 0) > 0
+}
 
 -- A player a zombie may go after: alive, and once they have stepped off the start, where nobody
 -- is hunted.
 fn huntable(player: Player) -> bool {
-    let body = player.Character ?? return false
-
-    if body.Humanoid.Health <= 0 {
+    if not alive(player) {
         return false
     }
 
-    if DUNGEON.mode == .Mission and not left_start.has(player) {
+    let steps = Steps.of(player) ?? return false
+
+    if DUNGEON.mode == .Mission and not steps.left_start {
         if START_PAD.players().contains(player) {
             return false
         }
 
-        left_start.add(player)
+        steps.left_start = true
     }
 
     true
@@ -113,22 +119,23 @@ fn pick_focus(walker: Walker, forced: Player?) -> Player? {
     }
 
     if let shooter = walker.attacker {
-        if shooter.Character != nil {
+        if alive(shooter) {
             return shooter
         }
     }
 
-    let alive = Players.playing().filter(|player| (player.Character?.Humanoid.Health ?? 0) > 0)
+    let standing = Players.playing().filter(alive)
 
-    if alive.len() == 0 {
+    if standing.len() == 0 {
         return nil
     }
 
-    alive[math.random(alive.len())]
+    standing[math.random(standing.len())]
 }
 
 pub fn wander(walker: Walker) {
-    if walker.kind == .Fast {
+    -- A fast zombie hunts from anywhere, and wanders only while nobody is alive.
+    if walker.kind == .Fast and pick_focus(walker, nil) != nil {
         hunt(walker, nil)
         return
     }
@@ -163,8 +170,17 @@ pub fn wander(walker: Walker) {
     }
 }
 
--- A wandering zombie goes after the first player in its campaign's reach.
+-- A wandering zombie goes after the first player in its campaign's reach, and a fast one after
+-- anyone.
 fn look(walker: Walker) {
+    if walker.kind == .Fast {
+        if pick_focus(walker, nil) != nil {
+            hunt(walker, nil)
+        }
+
+        return
+    }
+
     let at = walker.body.HumanoidRootPart.Position
 
     for player in Players.playing() {

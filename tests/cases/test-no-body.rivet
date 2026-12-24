@@ -1,0 +1,30 @@
+-- A player who joins without `at:` has no character, and a test that fails says so when the game asked for one.
+
+var highest = 0.0
+
+fn lift(player: Player) {
+    let body = player.Character ?? return
+
+    body.PivotTo(CFrame(0, 40, 0))
+    highest = 40
+}
+
+test("she is lifted") {
+    let ana = await join("Ana")
+
+    lift(ana)
+    expect(highest == 40)
+}
+
+test("and with a character she is") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+
+    lift(ana)
+    expect(highest == 40)
+}
+
+test("nothing asked for her character") {
+    let ana = await join("Ana")
+
+    expect(ana.Name == "Bo")
+}
