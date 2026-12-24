@@ -1,6 +1,39 @@
 -- The last minutes again: every thing of an arena of `rivet.act`, what each player's screen showed of them,
 -- and every event, kept within a fixed memory, and a stretch of it played again on a player's screen.
 -- How to use it: framework/witness.md.
+--
+--     use rivet.act.{Nothing, RATE, Rules, host}
+--     use rivet.witness.{ScenePiece, scene_of, witness_of}
+--
+--     struct Near {
+--         at: CFrame = CFrame(0, 3, 0)
+--     }
+--
+--     let rules: Rules[Near, Nothing, Nothing, Nothing, string] = Rules(
+--         near: Near(),
+--         own: Nothing(),
+--         kept: Nothing(),
+--         hands: Nothing(),
+--         step: |_, _| {},
+--         place: |man| man.near.at,
+--     )
+--
+--     client let scene = scene_of(rules)
+--
+--     client remote fn show_again(piece: ScenePiece[Near, string]) {
+--         scene.hear(piece)
+--     }
+--
+--     let arena = host(rules)
+--     let witness = witness_of(arena, |player, piece| show_again(player, piece))
+--
+--     -- The last five seconds again, for a player who fell.
+--     fn again(player: Player) {
+--         let now = arena.at.tick
+--         let _ = witness.play(player, arena.at.all.map(|man| man.id), now - 5 * RATE, now)
+--     }
+--
+-- Change first: `minutes`, how much is kept, and `most`, the bytes it may take.
 
 use rivet.act.{Host, Rules, RivetClock, RivetTrack, Step, Thing, RATE}
 

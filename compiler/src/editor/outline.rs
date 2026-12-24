@@ -195,6 +195,32 @@ impl Reader<'_> {
                 };
                 Some(self.made(name, detail, kind, first, end, name_span, children))
             }
+            // `impl BasePart { ... }` holds methods it adds.
+            Tok::Impl if body == Body::File => {
+                let from = self.toks.get(i + 1)?.span.start;
+                self.at = i + 1;
+                let to = self.until_body();
+                let name_span = Span {
+                    start: from,
+                    end: to,
+                };
+                let name = self.slice(from, to).to_string();
+                self.at += 1;
+                let children = self.items(Body::Struct);
+                let end = self.toks.get(self.at).map_or(to, |t| t.span.end);
+                if matches!(self.tok(self.at), Some(Tok::RBrace)) {
+                    self.at += 1;
+                }
+                Some(self.made(
+                    name,
+                    "impl".into(),
+                    Kind::Namespace,
+                    first,
+                    end,
+                    name_span,
+                    children,
+                ))
+            }
             Tok::Let | Tok::Var if body == Body::File => {
                 let is_let = matches!(self.tok(i), Some(Tok::Let));
                 let name = self.name_at(i + 1)?.to_string();
@@ -463,6 +489,10 @@ struct Token {
     }
 }
 
+impl Vector3 {
+    fn flat(self) -> Vector3 { vec(self.X, 0, self.Z) }
+}
+
 trait Priced {
     fn price(self) -> int
 
@@ -496,6 +526,7 @@ test("prices grow") {
                 "Constant ORB_REACH ",
                 "Variable round int",
                 "Struct Token  [Field value int; Field spent bool; Method worth (self, bonus: int) -> int]",
+                "Namespace Vector3 impl [Method flat (self) -> Vector3]",
                 "Interface Priced  [Method price (self) -> int; Method label (self) -> string]",
                 "Function price (level: int) -> int",
                 "Event on Players.PlayerAdded ",
@@ -503,5 +534,14 @@ test("prices grow") {
                 "Function test \"prices grow\" ",
             ]
         );
+    }
+
+    /// Two brackets left open at the end take nothing from what is above.
+    #[test]
+    fn a_file_still_being_typed() {
+        let text = "fn price() -> int {\n    30\n}\n\nfn worth( {\n";
+        let toks = crate::editor::analysis::lex_lenient(text);
+        let all = names(&outline(text, &toks));
+        assert_eq!(all[0], "Function price () -> int");
     }
 }

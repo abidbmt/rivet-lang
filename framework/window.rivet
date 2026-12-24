@@ -1,5 +1,27 @@
 -- What a screen is made with so that it fits every device, a phone held either way, a tablet, a computer and a TV, and
 -- windows: what opens over the game and takes the mouse or the gamepad until it closes.
+--
+--     use rivet.window.{Window, fit, window}
+--
+--     client input struct Keys {
+--         @keys(.B, .DPadUp, touch: "Bag")
+--         bag: bool
+--     }
+--
+--     client var bag = Window(keys: Keys)
+--
+--     client {
+--         window("Bag", bag) {
+--             fit()
+--             TextLabel(Size: UDim2.fromOffset(300, 200), Text: "Three apples")
+--         }
+--
+--         on Keys.bag.Pressed {
+--             bag.show()
+--         }
+--     }
+--
+-- Change first: None. `room()` is how much of the screen there is, and `finger()` the least height of a button.
 
 -- The screen in pixels, all of it.
 client var seen = workspace.CurrentCamera?.ViewportSize ?? Vector2(1280, 720)

@@ -33,7 +33,7 @@ end
 	local watch = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
 	players_loading[player] = watch
 
-	rivet_tie(player:GetPropertyChangedSignal("Presence"):Connect(rivet_thread("`on` at rivet/players.rivet:46", function()
+	rivet_tie(player:GetPropertyChangedSignal("Presence"):Connect(rivet_thread("`on` at rivet/players.rivet:58", function()
 		if player.Presence == Enum.PlayerPresence.Connected then
 			rivet_life_end(watch)
 			player_comes(player)
@@ -81,7 +81,7 @@ end
 @native local function hear_players()
 	local always = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
 
-	rivet_tie(Players.PlayerAdded:Connect(rivet_thread("`on` at rivet/players.rivet:76", function(player)
+	rivet_tie(Players.PlayerAdded:Connect(rivet_thread("`on` at rivet/players.rivet:88", function(player)
 		if player.Presence == Enum.PlayerPresence.Connected then
 			player_comes(player)
 		else
@@ -89,7 +89,7 @@ end
 		end
 	end, true)), always)
 
-	rivet_tie(Players.PlayerRemoving:Connect(rivet_thread("`on` at rivet/players.rivet:84", function(player)
+	rivet_tie(Players.PlayerRemoving:Connect(rivet_thread("`on` at rivet/players.rivet:96", function(player)
 		player_leaves(player)
 	end, true)), always)
 
@@ -111,7 +111,7 @@ end
 	local run = g.heard
 	g.stays[player] = stay
 
-	task.spawn(rivet_thread("`spawn` at rivet/players.rivet:107", function()
+	task.spawn(rivet_thread("`spawn` at rivet/players.rivet:119", function()
 		rivet_run(run, player, stay)
 	end))
 end

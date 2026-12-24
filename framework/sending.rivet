@@ -2,7 +2,7 @@
 -- messages: `rivet.act` holds one for each kind of a game's things. Rivet writes these functions
 -- by the type's fields and what `@sent` says of each, as it packs a remote's values, so nobody
 -- packs by hand. Each value is written as what differs in it from another that both sides hold,
--- `since`, or whole where there is none.
+-- `since`, or whole where there is none. A game doesn't read it itself.
 --
 -- A struct's field of this type that isn't given is Rivet's own to fill, where the struct is made
 -- and the type is known: `struct Rules[N] { near: Sending[N] }`, `Rules()`.
