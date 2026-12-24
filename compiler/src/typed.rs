@@ -245,6 +245,12 @@ pub struct StructDef {
     /// For a player struct, the fields marked `@life`: each goes back to its
     /// default when one of the player's lives ends.
     pub life: Vec<String>,
+    /// The fields marked `@again`: each holds a function that runs again
+    /// after going back, so `crate::again` checks what is given to it.
+    pub again: Vec<String>,
+    /// The bool fields marked `@once`: where one is true, the function an
+    /// `@again` field holds never runs again.
+    pub once: Vec<String>,
     /// For a saved or tag struct renamed, `@was(Garden)` before it: its old
     /// name, which stays the name of its data store or its tag, so the
     /// saves and the Instances tagged before the rename are still its own;

@@ -7,6 +7,7 @@
 //! → build folder and place (`project`, `place`), and Roblox Archives
 //! (`archive`).
 
+pub mod again;
 pub mod archive;
 pub mod assets;
 pub mod board;

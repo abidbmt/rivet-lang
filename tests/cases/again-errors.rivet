@@ -1,0 +1,144 @@
+-- What a function that runs again may not do: a library that runs a car's step, goes back, and runs it again.
+struct Car {
+    id: int
+    player: Player? = nil
+    at: Vector3 = Vector3.zero
+    speed: number = 0
+    marks: [int] = []
+    ends: Moment? = nil
+}
+
+struct Run {
+    @once
+    server: bool
+
+    tick: int = 0
+
+    fn now(self) -> number {
+        self.tick / 60
+    }
+}
+
+struct Drive {
+    @again
+    step: fn(Car, Run)
+}
+
+struct Lap {
+    gates: [int] = []
+}
+
+entity struct Skid {
+    at: Vector3 = Vector3.zero
+}
+
+event fn crashed(id: int)
+
+client remote fn flash(id: int) {
+    print(id)
+}
+
+let GATES = [Lap(), Lap(gates: [4])]
+var steps = 0
+let seen: [int: bool] = [:]
+let dice = Random(5)
+
+fn step(car: Car, run: Run) {
+    steps += 1
+    seen[car.id] = true
+    GATES[2].gates.push(run.tick)
+
+    for lap in GATES {
+        lap.gates.clear()
+    }
+
+    car.speed += math.random()
+    car.speed += dice.NextNumber()
+    car.at += Vector3(0, os.clock(), 0)
+
+    car.ends = Moment.now() + 5
+
+    roll(car)
+    count(gates_of(car))
+    look(car)
+}
+
+-- Called by the step, so the same holds here.
+fn roll(car: Car) {
+    let root = car.player?.Character?.HumanoidRootPart ?? return
+    car.at = root.Position
+    root.Anchored = true
+    root.ApplyImpulse(Vector3(0, 5, 0))
+    let _ = Part(Parent: workspace)
+}
+
+fn gates_of(car: Car) -> [int] {
+    if car.speed > 5 {
+        return [1]
+    }
+
+    GATES[1].gates
+}
+
+fn count(gates: [int]) {
+    gates.push(1)
+}
+
+fn look(car: Car) {
+    if car.speed > 100 {
+        crashed(car.id)
+        flash.all(car.id)
+        let _ = Skid.add(at: car.at)
+    }
+
+    after(1) {
+        car.speed = 0
+    }
+
+    if let player = car.player {
+        on workspace.ChildAdded until player {
+            car.speed = 0
+        }
+    }
+}
+
+let _ = Drive(step: step)
+
+-- Written in place, handed on, set later, given back by a function, or picked.
+fn drive_of(turn: fn(Car, Run)) -> Drive {
+    Drive(step: turn)
+}
+
+fn make() -> fn(Car, Run) {
+    var turns = 0
+
+    fn note() {
+        turns += 1
+    }
+
+    |car, _| {
+        note()
+        car.speed = turns
+    }
+}
+
+fn start(fast: bool) {
+    var most = 0.0
+
+    let drive = drive_of(|car, run| {
+        most = math.max(most, car.speed)
+
+        if not run.server and car.speed > 5 {
+            most = 5
+        }
+    })
+
+    let slow = |car: Car, _: Run| {
+        most = 1
+        car.speed = most
+    }
+
+    drive.step = if fast { make() } else { slow }
+}
+
+start(true)

@@ -278,7 +278,10 @@ pub struct Rules[N, O, K, H, E] {
     own: O
     kept: K
     hands: H
+
+    @again
     step: fn(Thing[N, O, K, H], Step[N, O, K, H, E])
+
     place: (fn(Thing[N, O, K, H]) -> CFrame?)? = nil
     kind: (fn(Thing[N, O, K, H]) -> ThingKind)? = nil
     reach: number = 0
@@ -317,7 +320,10 @@ pub struct Rules[N, O, K, H, E] {
 -- The step that runs now, and what it may ask.
 pub struct Step[N, O, K, H, E] {
     rules: Rules[N, O, K, H, E]
+
+    @once
     server: bool
+
     tick: int = 0
 
     -- The step of the server that the player's screen showed when they acted, with its part.
