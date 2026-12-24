@@ -1,10 +1,32 @@
 use rivet.act.{RATE}
-use ground.{Valley}
+use ground.{Valley, ground}
+use seats.{others}
 use things.{Car, Hands}
 use vehicle.{Vehicle}
 
 -- Somebody who drives along the road by what they see of it: they steer for a place ahead, slow for a bend, and ease
 -- off when the car is shaken.
+
+-- A program at the wheel, and its way: from one end to the other and back, in metres east.
+pub struct Driver {
+    home: number
+    ahead: number
+    returns: bool = false
+
+    -- For how many steps he has been stuck.
+    stuck: int = 0
+
+    fn goal(self) -> number {
+        if self.returns { self.home } else { self.ahead }
+    }
+
+    -- Whether he is there. From then on the other end is his goal.
+    fn arrives(self, car: Car, near: number) -> bool {
+        let there = math.abs(self.goal() - car.motion.at.X) < near
+        self.returns = self.returns != there
+        there
+    }
+}
 
 -- `to` is where they are going, as metres east. With `backs` they go there backwards when it is behind them.
 pub fn pilot(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands, to: number, fastest: number = 22, backs: bool = false, others: [Car] = []) {
@@ -70,16 +92,25 @@ fn past(ground: Valley, car: Car, others: [Car], way: number) -> number {
     aside
 }
 
--- For how many steps he has been stuck. After three seconds of it he puts the car back on the road.
-pub fn stuck_for(before: int, car: Car, hands: Hands) -> int {
+-- One more step to `to`. When he has been stuck for three seconds he asks to be put back on the road.
+pub fn drive_to(driver: Driver, car: Car, hands: Hands, to: number, fastest: number, backs: bool = false) {
+    pilot(ground, car.model.table(), car, hands, to, fastest: fastest, backs: backs, others: others(car.number))
+
     if math.abs(hands.gas) < 0.2 or car.motion.speed.Magnitude > 0.4 or car.able.drive == 0 or not car.able.steers {
-        return 0
-    }
+        driver.stuck = 0
+    } else {
+        driver.stuck += 1
 
-    if before > 3 * RATE {
-        hands.back.press()
-        return 0
+        if driver.stuck > 3 * RATE {
+            hands.back.press()
+            driver.stuck = 0
+        }
     }
+}
 
-    before + 1
+pub fn stand(driver: Driver, hands: Hands) {
+    driver.stuck = 0
+    hands.gas = 0
+    hands.steer = 0
+    hands.brake = true
 }

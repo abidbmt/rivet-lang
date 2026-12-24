@@ -112,6 +112,17 @@ pub struct Vehicle {
     pivot: Vector3 = Vector3.zero
     bodies: [Body]
     parts: [Part]
+
+    -- The number of the first place with this job.
+    fn place_for(self, job: Job) -> int? {
+        for (i, place) in self.places.enumerate() {
+            if place.job == job {
+                return i
+            }
+        }
+
+        nil
+    }
 }
 
 pub fn facing(plate: Plate) -> Vector3 {
