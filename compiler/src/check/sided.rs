@@ -1,5 +1,5 @@
-//! What to write for a name read on the side it doesn't live on: a function
-//! both sides call, a `synced var`, or a name of that side's own.
+//! What to write for a name read on the side it doesn't live on: a `let` of
+//! both sides, a `synced var`, or a name of that side's own.
 
 use super::*;
 
@@ -17,19 +17,10 @@ impl Checker<'_> {
         let text = self.text_of(written.1);
         let is_pub = if written.0 { "pub " } else { "" };
         let short = text.len() <= 60 && !text.contains('\n');
-        let both = !mutable && self.either_side(value, 0);
-        if both && here == Side::Server && self.pure(value) {
+        if here == Side::Server && !mutable && self.either_side(value, 0) {
             let line = if short { text } else { "...".into() };
             return Some(format!(
-                "take `client` away: a `let` of a plain value is on both sides, `{is_pub}let {name} = {line}`"
-            ));
-        }
-        // A list or struct made anew by each call is no one thing to change.
-        if both && short && self.plain_type(ty) {
-            let call = name.to_lowercase();
-            return Some(format!(
-                "a `let` that code works out is on one side; a function is on both: `{is_pub}fn {call}() -> {} {{ {text} }}`",
-                self.name_of(ty)
+                "take `client` away: each side works out the same, `{is_pub}let {name} = {line}`"
             ));
         }
         if here == Side::Server {

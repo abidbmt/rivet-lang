@@ -191,15 +191,7 @@ fn followed(text: &str, d: &Diagnostic) -> Option<String> {
             let t = replaced(text, d.span, &format!("own_{name}"));
             return Some(format!("{}{line}\n{}", &t[..at.0], &t[at.0..]));
         }
-        let t = match line.find(" fn ").or(line.starts_with("fn ").then_some(0)) {
-            Some(_) => {
-                let call = format!("{}()", name.to_lowercase());
-                let (before, after) = (&text[..at.1], &text[at.1..]);
-                format!("{before}{}", after.replace(name, &call))
-            }
-            None => text.to_string(),
-        };
-        return Some(line_put(&t, at, line));
+        return Some(line_put(text, at, line));
     }
     None
 }
