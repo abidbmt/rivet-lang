@@ -1,0 +1,8 @@
+ok    a `let` at the top, changed by its name and in a method
+ok    a `let` in the function that makes the screen
+ok    a tag over a foe follows that foe
+ok    a loop's name and an `if let`'s
+ok    a row stays when a number in it changes
+ok    a number kept on a part stays
+ok    a map a screen fills as it is worked out
+7 tests: 7 passed, 0 failed

@@ -1435,7 +1435,7 @@ client fn bag() -> Frame {
 }
 ```
 
-A block that reads the clock, or a property that Roblox changes without telling, such as a Part's `Position`, would be made again every frame. Read it in a property, which is set again instead: `Visible: part.Position.Y < 0`.
+A plain `if` or `match` that reads the clock, or a property that Roblox changes without telling, such as a Part's `Position`, asks every frame and is made again only when its answer changes. An `if let`, a `match` that names a case's values, and a `for` that skips some of its rows can't tell, and would be made again every frame, so they are errors. Ask it in a plain `if`, or read it in a property: `Visible: part.Position.Y < 0`.
 
 ## `rich`: rich text's tags, and a `Rich` where a string goes
 
@@ -1621,6 +1621,7 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | a value nothing keeps | a call that only gives back a value | keep it, or drop the call |
 | `Color3.new(255, 0, 0)` | `Color3.new` takes 0 to 1 | `Color3.fromRGB(255, 0, 0)` |
 | `TextLabel(Text: title)`, where `let title = announce("Round {round}")` changes something | a screen reads a value worked out once, so it won't follow what that value read; so does `label(announce(...))`, and a value given to a parameter that takes many | work the value out without changing anything, or set the property where it can follow what it reads |
+| `if let hp = worst() { ... }` in a screen, where `worst()` reads what the game's code of each frame changes | that is read once a frame, and a block that names what it read would be made again each time, so it is made once | a plain `if`, made again only when its answer changes, or a `var` that holds what it shows |
 | `Part(Position: Vector3(x, 0, 0))` in a loop that sets `x` again before anything waits | each Part follows `x`, so all of them end at its last value | the `let` it shows, on the line before, which keeps the value as it is now |
 | `TextLabel(Text: line())`, where `let line = \|\| "{coins} coins"` | a screen follows what a function of the file reads, not what a function value reads, nor what a function value that makes an Instance is given | `fn line() -> string` in the file |
 | a `loop` that waits and never ends, straight in a file | no line after it runs, and the game's tests never begin | `every(5) { ... }`, or `spawn { loop { ... } }` |

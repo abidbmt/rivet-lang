@@ -10665,6 +10665,7 @@ impl<'a> Checker<'a> {
                 owner,
                 shows: Vec::new(),
                 body,
+                part: None,
                 keyed: false,
                 fields: Vec::new(),
                 order: None,

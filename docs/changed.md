@@ -5,6 +5,87 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### A screen follows what any name holds
+
+A screen followed what a `var` holds, and read what a `let`, a loop's name or a parameter holds once, without a word: a window kept in `let bag = Window(...)` opened and was never shown, and a tag over a foe showed its first health for good. Now it follows all of them. [Properties that follow](guides/screens.md#properties-that-follow)
+
+```rivet,before
+struct Foe {
+    name: string
+    health: int = 100
+}
+
+var foes: [Foe] = []
+var shown: [string: TextLabel] = [:]
+
+fn tag(foe: Foe) {
+    shown[foe.name] = TextLabel(Text: "{foe.health}", Parent: workspace)
+}
+
+fn hit(foe: Foe, damage: int) {
+    foe.health -= damage
+
+    if let label = shown[foe.name] {
+        label.Text = "{foe.health}"
+    }
+}
+
+let rat = Foe(name: "Rat")
+foes.push(rat)
+tag(rat)
+hit(foes[1], 5)
+```
+
+```rivet
+struct Foe {
+    name: string
+    health: int = 100
+}
+
+let foes: [Foe] = []
+
+fn tag(foe: Foe) {
+    TextLabel(Text: "{foe.health}", Parent: workspace)
+}
+
+fn hit(foe: Foe, damage: int) {
+    foe.health -= damage
+}
+
+let rat = Foe(name: "Rat")
+foes.push(rat)
+tag(rat)
+hit(foes[1], 5)
+```
+
+What the game's code of each frame changes is read once a frame, and set only where it differs, so a foe hit a hundred times in a frame has its label set once. A row of a `for` stays when a number in it changes: only its text is set.
+
+### An `if` in a screen may read the clock
+
+It was an error, as the block would have been made again every frame. Now the `if` asks every frame, and its block is made again only when the answer changes. So does a `match`, and one that reads a Part's `Position`. [A countdown everyone sees](guides/screens.md#a-countdown-everyone-sees)
+
+```rivet,before
+let ends = Moment.now() + 60
+
+ScreenGui() {
+    Frame(Visible: Moment.now() < ends) {
+        TextLabel(Text: "Get ready")
+    }
+}
+```
+
+```rivet
+let ends = Moment.now() + 60
+
+ScreenGui() {
+    if Moment.now() < ends {
+        Frame() {
+            TextLabel(Text: "Get ready")
+        }
+    }
+}
+```
+
 ### A save is changed wherever its player is
 
 A game master rules on a player who may be on another server. Before, `Soldier.hold` could take his save only when no server had it, so the ruling failed while he played elsewhere. A `saved remote fn` runs on the server that has the save, and its answer comes back. `nil` means that no server did it, and that nothing was changed or will be. [Somebody on another server](guides/saving.md#somebody-on-another-server-or-on-none)

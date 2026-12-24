@@ -1340,6 +1340,15 @@ fn write_with(
         {
             w.lines(crate::runtime::GIVEN);
         }
+        let part = |e| {
+            matches!(
+                program.expr(e).kind,
+                TExprKind::Remake { part: Some(_), .. }
+            )
+        };
+        if used.iter().any(|&e| part(e)) {
+            w.lines(crate::runtime::PART);
+        }
         if keyed_rows {
             w.lines(&crate::runtime::rows(patch_rows, order_rows, hears));
         }
@@ -1390,7 +1399,7 @@ fn write_with(
                     ShowKey::Prop(class, prop) | ShowKey::Of(class, prop) => {
                         format!("{class}.{prop}")
                     }
-                    ShowKey::Clock => "the clock".into(),
+                    ShowKey::Clock | ShowKey::Often(_) => "the clock".into(),
                     ShowKey::Heard => "what Roblox changes".into(),
                     ShowKey::Input(s, f) => {
                         let def = &program.structs[*s as usize];
@@ -3617,9 +3626,10 @@ fn field_columns(
             _ => {}
         });
         let followed = |name: &str| {
-            follows.iter().any(
-                |&i| matches!(&p.shows[i as usize], ShowKey::Field(t, n) if *t == s && n == name),
-            )
+            p.changing.contains(&(s, name.to_string()))
+                || follows.iter().any(|&i| {
+                    matches!(&p.shows[i as usize], ShowKey::Field(t, n) if *t == s && n == name)
+                })
         };
         if uses == 0
             || uses != reads.len()
@@ -9592,6 +9602,7 @@ impl Writer<'_> {
                 owner,
                 shows,
                 body,
+                part,
                 keyed,
                 fields,
                 order,
@@ -9688,6 +9699,17 @@ impl Writer<'_> {
                             f.text,
                             listed.is_some(),
                             if flat { "flat" } else { "deep" },
+                            sets.join(", ")
+                        ));
+                    } else if let Some(again) = part
+                        && let TExprKind::Again(head) = self.p.expr(*again).kind
+                    {
+                        let head = self.value(head);
+                        self.line(&format!(
+                            "rivet_part({}, {}, {}, {})",
+                            o.text,
+                            head.text,
+                            f.text,
                             sets.join(", ")
                         ));
                     } else {

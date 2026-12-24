@@ -1,0 +1,54 @@
+-- What the code of each frame changes is read once a frame, not told. A block
+-- that gives a name to it, or rows whose items may hold themselves, can't tell
+-- whether to be made again, so Rivet says that they are made once.
+struct Foe {
+    name: string
+    target: Foe? = nil
+    health: number = 100
+}
+
+let foes = [Foe(name: "Rat"), Foe(name: "Bat")]
+let rat = foes[1]
+
+on RunService.Heartbeat |dt| {
+    for foe in foes {
+        foe.health -= dt
+    }
+}
+
+fn worst() -> number? {
+    if rat.health < 50 { rat.health } else { nil }
+}
+
+fn mark(height: number?) -> Frame {
+    Frame() {
+        if let height = height {
+            TextLabel(Text: "{height}")
+        }
+    }
+}
+
+fn board() -> Frame {
+    let lines = foes.map(|foe| "{foe.name}: {math.ceil(foe.health)}")
+    lines.push("the end")
+
+    Frame() {
+        if let health = worst() {
+            TextLabel(Text: "{health}")
+        }
+
+        if rat.health < 50 {
+            TextLabel(Text: "{rat.name} is hurt")
+        }
+
+        for foe in foes.filter(|foe| foe.health > 0) {
+            TextLabel(Text: foe.name)
+        }
+
+        TextLabel(Text: "{rat.health}")
+        TextLabel(Text: lines.join(" "))
+    }
+}
+
+board().Parent = workspace
+mark(worst()).Parent = workspace

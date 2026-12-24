@@ -1,0 +1,182 @@
+-- A screen follows what a name holds, however it got it: a `let`, a
+-- parameter, a loop's name or an `if let`'s. The name is always the same
+-- struct, list or map; what is in it changes.
+
+struct Window {
+    title: string
+    open: bool = false
+    rows: [string] = []
+
+    fn toggle(self) {
+        self.open = not self.open
+    }
+}
+
+let bag = Window(title: "Bag")
+let names: [string] = []
+let tally: [string: int] = [:]
+
+fn heading(of: Window) -> string {
+    "{of.title} {of.open}"
+}
+
+fn panel() -> Frame {
+    Frame(Parent: workspace) {
+        TextLabel(Name: "Open", Text: "{bag.open}")
+        TextLabel(Name: "Head", Text: heading(bag))
+        TextLabel(Name: "Count", Text: "{names.len()} {bag.rows.len()} {tally.len()}")
+
+        if bag.open {
+            TextLabel(Name: "Body", Text: "{bag.rows.join(" ")}")
+        }
+
+        for name in names {
+            TextLabel(Name: name, Text: name)
+        }
+    }
+}
+
+fn text(at: Instance, name: string) -> string {
+    (at.FindFirstChild(name, true) as? TextLabel)?.Text ?? "none"
+}
+
+test("a `let` at the top, changed by its name and in a method") {
+    let screen = panel()
+    expect(text(screen, "Open") == "false" and text(screen, "Body") == "none")
+    bag.open = true
+    expect(text(screen, "Open") == "true" and text(screen, "Head") == "Bag true")
+    bag.rows.push("hat")
+    names.push("Ana")
+    tally["Ana"] = 1
+    expect(text(screen, "Count") == "1 1 1" and text(screen, "Ana") == "Ana")
+    bag.toggle()
+    expect(text(screen, "Head") == "Bag false" and text(screen, "Body") == "none")
+}
+
+test("a `let` in the function that makes the screen") {
+    let mine = Window(title: "Mine")
+
+    let screen = Frame(Parent: workspace) {
+        TextLabel(Name: "Mine", Text: heading(mine))
+    }
+
+    mine.toggle()
+    expect(text(screen, "Mine") == "Mine true")
+}
+
+struct Foe {
+    name: string
+    health: int = 100
+}
+
+let foes: [Foe] = []
+
+fn hit(foe: Foe, by: int) {
+    foe.health -= by
+}
+
+-- What a function is given, by code that keeps it and changes it later, is
+-- read once a frame.
+fn tag(foe: Foe) {
+    BillboardGui(Name: foe.name, Parent: workspace) {
+        TextLabel(Name: "{foe.name} health", Text: "{foe.health}")
+
+        if foe.health < 20 {
+            TextLabel(Name: "{foe.name} low", Text: "low")
+        }
+    }
+}
+
+fn add_foe(name: string) {
+    let foe = Foe(name: name)
+    foes.push(foe)
+    tag(foe)
+    TextLabel(Name: "{name} here", Text: "{foe.health}", Parent: workspace)
+}
+
+test("a tag over a foe follows that foe") {
+    add_foe("Rat")
+    add_foe("Bat")
+    hit(foes[1], 10)
+    await task.wait()
+    await task.wait()
+    expect(text(workspace, "Rat health") == "90" and text(workspace, "Bat health") == "100")
+    expect(text(workspace, "Rat here") == "90" and text(workspace, "Rat low") == "none")
+    hit(foes[1], 75)
+    await task.wait()
+    await task.wait()
+    expect(text(workspace, "Rat health") == "15" and text(workspace, "Rat low") == "low")
+}
+
+test("a loop's name and an `if let`'s") {
+    let foes = [Foe(name: "Eel"), Foe(name: "Owl")]
+
+    for foe in foes {
+        TextLabel(Name: "{foe.name} row", Text: "{foe.health}", Parent: workspace)
+    }
+
+    if let owl = foes.find(|foe| foe.name == "Owl") {
+        TextLabel(Name: "The owl", Text: "{owl.health}", Parent: workspace)
+    }
+
+    hit(foes[2], 40)
+    await task.wait()
+    await task.wait()
+    expect(text(workspace, "Eel row") == "100" and text(workspace, "Owl row") == "60")
+    expect(text(workspace, "The owl") == "60")
+}
+
+test("a row stays when a number in it changes") {
+    let foes = [Foe(name: "Eel"), Foe(name: "Owl")]
+
+    let screen = Frame(Parent: workspace) {
+        for foe in foes {
+            TextButton(Name: foe.name, Text: "{foe.health}")
+        }
+    }
+
+    let owl = screen.FindFirstChild("Owl") as? TextButton
+
+    for foe in foes {
+        hit(foe, 1)
+    }
+
+    expect(owl?.Text == "99" and screen.FindFirstChild("Owl") == owl)
+    foes.remove(1)
+    expect(screen.FindFirstChild("Eel") == nil and screen.FindFirstChild("Owl") == owl)
+}
+
+test("a number kept on a part stays") {
+    let ore = Foe(name: "Ore")
+
+    let part = Part(Parent: workspace) {
+        IntValue(Name: "Worth", Value: ore.health)
+    }
+
+    foes.push(ore)
+    hit(foes[foes.len()], 30)
+    await task.wait()
+    await task.wait()
+    expect((part.FindFirstChild("Worth") as? IntValue)?.Value == 100)
+}
+
+-- What a screen fills itself as it is worked out, to look up the next time,
+-- is no change.
+let known: [int: string] = [:]
+
+fn word_for(n: int) -> string {
+    if known[n] == nil {
+        known[n] = "number {n}"
+    }
+
+    known[n] ?? ""
+}
+
+test("a map a screen fills as it is worked out") {
+    let screen = Frame(Parent: workspace) {
+        TextLabel(Name: "Word", Text: word_for(bag.rows.len()))
+    }
+
+    bag.rows.push("cap")
+    expect(text(screen, "Word") == "number {bag.rows.len()}" and known.len() == 2)
+}
