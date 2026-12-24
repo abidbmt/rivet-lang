@@ -28,6 +28,7 @@ pub client let CANNON = Gunshot(
 )
 
 pub client let BLAST = Recording(file: Recorded.sheet, takes: GUNS, loud: 0.9, speed: 0.4, near: 10, carries: 900, says: .Some)
+pub client let LOST = Recording(file: Recorded.sheet, takes: GUNS, speed: 0.3, near: 15, carries: 1200, says: .Some)
 pub client let PIERCED = Recording(file: Recorded.sheet, takes: STEELS, speed: 0.55, near: 8, carries: 600, says: .Some)
 pub client let GLANCED = Recording(file: Recorded.sheet, takes: STEELS, loud: 0.9, speed: 0.8, near: 6, carries: 500)
 

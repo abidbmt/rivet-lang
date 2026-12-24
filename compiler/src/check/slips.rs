@@ -150,6 +150,18 @@ fn habit(all: &[(&[&str], &'static str)], name: &str) -> Option<&'static str> {
         .map(|(_, help)| *help)
 }
 
+/// `TextLabel` as a name: `text_label`.
+fn snake(class: &str) -> String {
+    let mut out = String::new();
+    for c in class.chars() {
+        if c.is_uppercase() && !out.is_empty() {
+            out.push('_');
+        }
+        out.extend(c.to_lowercase());
+    }
+    out
+}
+
 impl Checker<'_> {
     /// `after(3, go)`: the word is Rivet's, and a block follows it.
     pub(super) fn block_word(&self, name: &str, span: Span) -> Option<Diagnostic> {
@@ -543,16 +555,33 @@ impl Checker<'_> {
                 c != class && api.is_a(c, class) && api.classes[c].members.contains_key(name)
             })
             .collect();
+        // `x.FindFirstChildWhichIsA("TextLabel")` says which it wants.
+        let named = value.and_then(|v| self.named_in(v));
         let rank = |c: usize| {
-            ["BasePart", "Humanoid", "GuiObject", "Model"]
-                .iter()
-                .position(|n| *n == api.classes[c].name)
-                .unwrap_or(9)
+            let class = &api.classes[c].name;
+            if named.as_deref() == Some(class.as_str()) {
+                return 0;
+            }
+            1 + [
+                "BasePart",
+                "Humanoid",
+                "GuiObject",
+                "Model",
+                "TextLabel",
+                "ImageLabel",
+                "Sound",
+                "Light",
+            ]
+            .iter()
+            .position(|n| n == class)
+            .unwrap_or(9)
         };
         owners.sort_by_key(|&c| (rank(c), api.classes[c].name.clone()));
         let of = &api.classes[*owners.first()?].name;
         let asks = self.asked_as(value, of);
-        Some(if owners.len() > 1 {
+        Some(if named.as_ref() == Some(of) {
+            format!("the call gives a plain Instance: say which kind it is, `{asks}`")
+        } else if owners.len() > 1 {
             format!(
                 "a `{of}` has it, and not every Instance does: ask for the kind it is, `{asks}`"
             )
@@ -561,42 +590,92 @@ impl Checker<'_> {
         })
     }
 
+    /// The text written in the call that makes `value`, itself or where its
+    /// `let` is: a class's name, or a child's.
+    fn named_in(&self, value: ExprId) -> Option<String> {
+        match &self.tree.expr(value).kind {
+            ExprKind::Unwrap(e) => self.named_in(*e),
+            ExprKind::Binary(tree::BinOp::Coalesce, a, _) => self.named_in(*a),
+            ExprKind::Call(_, args) => match &self.tree.expr(args.first()?.value).kind {
+                ExprKind::String(s) => Some(s.clone()),
+                _ => None,
+            },
+            _ => self.named_in(self.made_of(value)?),
+        }
+    }
+
+    /// What the `let` of a name gives it.
+    fn made_of(&self, value: ExprId) -> Option<ExprId> {
+        let ExprKind::Name(n) = &self.tree.expr(value).kind else {
+            return None;
+        };
+        match self.lookup(n) {
+            Some(Binding::Local(l)) => self.made_by.get(&l).map(|&(made, _)| made),
+            _ => None,
+        }
+    }
+
+    /// `value`, which may be nil, with the way out of its nil: `!` in a
+    /// test, which a nil must fail, and which a `return` would end with
+    /// nothing checked.
+    pub(super) fn sure_of(&self, value: &str) -> String {
+        match self.leave_here() {
+            Leave::Stop if value.contains(' ') => format!("({value})!"),
+            Leave::Stop => format!("{value}!"),
+            Leave::Or(how) => format!("{value} ?? {how}"),
+            Leave::IfLet => format!("{value} ?? return"),
+        }
+    }
+
     /// The line that makes `value` a `kind`: where its `let` is, or itself.
     fn asked_as(&self, value: Option<ExprId>, kind: &str) -> String {
-        let leave = match self.leave_here() {
-            Leave::Or(how) => how,
-            _ => "return",
-        };
         let Some(value) = value else {
-            return format!("x as? {kind} ?? {leave}");
+            return self.sure_of(&format!("x as? {kind}"));
         };
+        let short = |line: &String| line.len() <= 90 && !line.contains('\n');
         if let ExprKind::Name(n) = &self.tree.expr(value).kind {
-            let made = match self.lookup(n) {
-                Some(Binding::Local(l)) => self.made_by.get(&l).map(|&(made, _)| made),
-                _ => None,
+            let again = format!("{n} as? {kind}");
+            let Some(made) = self.made_of(value) else {
+                // An item of a loop: the others are passed over, in a test too.
+                let item = self.fns.last().is_some_and(|f| f.loops > 0);
+                return if item {
+                    format!("let {n} = {again} ?? continue")
+                } else {
+                    format!("let {n} = {}", self.sure_of(&again))
+                };
             };
-            let (made, or) = match made.map(|m| &self.tree.expr(m).kind) {
-                Some(ExprKind::Binary(tree::BinOp::Coalesce, a, b)) => (*a, self.text_of(*b)),
-                Some(_) if made.is_some_and(|m| self.postfix(m)) => {
-                    (made.unwrap_or(value), leave.to_string())
+            let line = match &self.tree.expr(made).kind {
+                ExprKind::Binary(tree::BinOp::Coalesce, a, b) => {
+                    let (a, b) = (self.text_of(*a), self.text_of(*b));
+                    format!("let {n} = {a} as? {kind} ?? {b}")
                 }
-                _ => return format!("let {n} = {n} as? {kind} ?? {leave}"),
+                ExprKind::Unwrap(e) => {
+                    let value = format!("{} as? {kind}", self.text_of(*e));
+                    format!("let {n} = {}", self.sure_of(&value))
+                }
+                _ if self.postfix(made) => {
+                    let value = format!("{} as? {kind}", self.text_of(made));
+                    format!("let {n} = {}", self.sure_of(&value))
+                }
+                _ => format!("let {n} = {}", self.sure_of(&again)),
             };
-            let line = format!("let {n} = {} as? {kind} ?? {or}", self.text_of(made));
-            if line.len() <= 90 && !line.contains('\n') {
-                return line;
-            }
-            return format!("let {n} = {n} as? {kind} ?? {or}");
+            return if short(&line) {
+                line
+            } else {
+                format!("let {n} = {}", self.sure_of(&again))
+            };
         }
         let text = match &self.tree.expr(value).kind {
             ExprKind::Unwrap(e) => self.text_of(*e),
             _ => self.text_of(value),
         };
-        let or = if self.in_test { "!" } else { "" };
-        if text.len() <= 60 && !text.contains('\n') {
-            format!("({text} as? {kind}){or}")
+        let line = self.sure_of(&format!("{text} as? {kind}"));
+        if !short(&line) {
+            self.sure_of(&format!("x as? {kind}"))
+        } else if self.in_test {
+            line
         } else {
-            format!("x as? {kind} ?? {leave}")
+            format!("let {} = {line}", snake(kind))
         }
     }
 

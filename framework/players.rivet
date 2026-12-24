@@ -2,10 +2,11 @@
 -- loaded, with nothing such as a pre-roll ad in front of the game. Roblox's
 -- `PlayerAdded` fires as they start joining, before that. Each player is
 -- watched from `PlayerAdded`, and those here already when this starts,
--- until then, and comes in in the order they could play. The server hears
--- joins and leaves before any of the game's own lines run, so one who
--- leaves is out before the game's `PlayerRemoving` handlers run; a client
--- starts at its first ask.
+-- until then, and comes in in the order they could play. Joins and leaves
+-- are heard before any of the game's own lines run, so one who leaves is out
+-- before the game's `PlayerRemoving` handlers run; and `playing()` only
+-- reads, so a screen may show it. A client whose code asks nothing here
+-- hears nothing (`check.rs` `sides`).
 
 -- One `on Players.entered`: its lines, and each player's stay.
 struct RivetGreeter {
@@ -16,7 +17,6 @@ struct RivetGreeter {
 
 var players_in: [Player] = []
 var players_loading: [Player: Lifetime] = [:]
-var players_heard = false
 var greeters: [RivetGreeter] = []
 
 -- A player who can play comes in, and each `entered` runs.
@@ -71,11 +71,6 @@ fn player_leaves(player: Player) {
 -- Joins and leaves heard, once on each side. Nobody hears yet, so those
 -- here already come in with nothing to run.
 fn hear_players() {
-    if players_heard {
-        return
-    }
-
-    players_heard = true
     let always = Lifetime()
 
     on Players.PlayerAdded until always |player| {
@@ -130,11 +125,14 @@ fn drop_greeter(g: RivetGreeter) {
 
 hear_players()
 
+client {
+    hear_players()
+}
+
 impl Players {
     -- Runs `heard` as each player can play, first for each who can already,
     -- with a `Lifetime` that ends when they leave, or when it ends.
     fn entered(self, heard: block(Player, Lifetime)) until life {
-        hear_players()
         let g = RivetGreeter(heard: heard, stays: [:], live: true)
         greeters.push(g)
 
@@ -149,7 +147,6 @@ impl Players {
 
     -- Who can play now, in the order they came in.
     fn playing(self) -> [Player] {
-        hear_players()
         players_in.copy()
     }
 }

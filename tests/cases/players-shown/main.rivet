@@ -1,0 +1,81 @@
+-- A screen shows who can play and whether its own player lives:
+-- `Players.playing()` and `player.life()` only read, so it follows them.
+-- Each client tells the server what its screen shows.
+player struct Seen {
+    screen: string = ""
+}
+
+server remote fn sees(player: Player, screen: string) {
+    let seen = Seen.of(player) ?? return
+    seen.screen = screen
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    let screen = ScreenGui(Name: "Count", ResetOnSpawn: false, Parent: gui) {
+        TextLabel(Name: "Here", Text: "{Players.playing().len()} here")
+        TextLabel(Name: "Alive", Text: if me.life() == nil { "out" } else { "in" })
+
+        if Players.playing().len() > 1 {
+            TextLabel(Name: "Together", Text: "together")
+        }
+    }
+
+    every(0.2) {
+        var texts: [string] = []
+
+        for child in screen.GetChildren() {
+            let label = child as? TextLabel ?? continue
+            texts.push(label.Text)
+        }
+
+        texts.sort(|a, b| a < b)
+        sees(texts.join(", "))
+    }
+}
+
+fn screen_of(player: Player) -> string {
+    await task.wait(1)
+    Seen.of(player)!.screen
+}
+
+test("a screen shows how many can play as they come and go") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    expect(await screen_of(ana) == "1 here, in")
+
+    let bo = await join("Bo", at: Vector3(9, 5, 0))
+    expect(await screen_of(ana) == "2 here, in, together")
+    expect(await screen_of(bo) == "2 here, in, together")
+
+    await leave(bo)
+    expect(await screen_of(ana) == "1 here, in")
+}
+
+test("a screen shows whether its player lives") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    expect(await screen_of(ana) == "1 here, in")
+    ana.Character!.Destroy()
+    expect(await screen_of(ana) == "1 here, out")
+}
+
+-- A board of the server's, which a real server shows too.
+fn board(of: Player) -> SurfaceGui {
+    SurfaceGui() {
+        TextLabel(Text: "{Players.playing().len()} here, {if of.life() == nil { "out" } else { "in" }}")
+    }
+}
+
+test("a board on the server shows both") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    let label = board(ana).FindFirstChildWhichIsA("TextLabel")! as? TextLabel ?? error("no label")
+    expect(label.Text == "1 here, in")
+    let bo = await join("Bo", at: Vector3(9, 5, 0))
+    expect(label.Text == "2 here, in")
+    await leave(bo)
+    expect(label.Text == "1 here, in")
+    ana.Character!.Destroy()
+    await task.wait(0.5)
+    expect(label.Text == "1 here, out")
+}

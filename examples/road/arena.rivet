@@ -87,7 +87,7 @@ fn close_car(a: Car, b: Car) -> bool {
 }
 
 fn close_man(a: Man, b: Man) -> bool {
-    same_seat(a.seat, b.seat) and a.seat?.car == b.seat?.car
+    same_seat(a.seat, b.seat)
         and (a.at - b.at).Magnitude < 0.01
         and (a.speed - b.speed).Magnitude < 0.05
         and math.abs(a.turn - b.turn) < 0.001

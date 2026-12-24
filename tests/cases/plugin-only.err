@@ -6,3 +6,7 @@ plugin-only.rivet:5:15: error[plugin]: `plugin` is there only in a Studio plugin
   5 | let toolbar = plugin.CreateToolbar("Tools")
     |               ^^^^^^
    help: a Studio plugin is a folder whose rivet.toml has `[plugin]`
+plugin-only.rivet:7:7: error[plugin]: `StudioService` is there only in a Studio plugin
+  7 | print(StudioService.GridSize)
+    |       ^^^^^^^^^^^^^
+   help: a Studio plugin is a folder whose rivet.toml has `[plugin]`

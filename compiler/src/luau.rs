@@ -1252,7 +1252,8 @@ fn write_with(
         && !program.mine_shows.is_empty()
         && program.structs.iter().any(|s| s.saved || s.per_player);
     let syncs = side == Side::Server && !testing && !program.synced.is_empty();
-    if keyed_rows || mine_sent || syncs {
+    let saves = side == Side::Server && !testing && program.structs.iter().any(|s| s.saved);
+    if keyed_rows || mine_sent || syncs || saves {
         w.lines(crate::runtime::SAME);
     }
     if syncs {
@@ -1582,7 +1583,11 @@ fn write_with(
     let cases = program.kept_enums(&kept);
     let sets = saves_set(program, &kept, &cases);
     if codec {
-        w.lines(&crate::runtime::codec(sets, !cases.is_empty()));
+        w.lines(&crate::runtime::codec(
+            sets,
+            !cases.is_empty(),
+            !saved.is_empty(),
+        ));
         if !mine.is_empty() {
             w.lines(crate::runtime::MIRROR);
         }
@@ -1624,7 +1629,7 @@ fn write_with(
         w.line("rivet_per_player_start()");
     }
     if side == Side::Client && !mirrored.is_empty() {
-        w.lines(&crate::runtime::codec(sets, !cases.is_empty()));
+        w.lines(&crate::runtime::codec(sets, !cases.is_empty(), false));
         if story {
             w.lines(crate::runtime::MINE_STORY);
         } else {
@@ -2372,6 +2377,12 @@ fn parts_of(t: &str, k: usize) -> String {
         .map(|i| format!("{t}[{i}]"))
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// How many characters a text this value of a remote holds may have.
+fn text_cap(func: &Function, l: LocalId) -> u32 {
+    let said = func.caps.iter().find(|c| c.0 == l);
+    said.map_or(crate::typed::STRING_CAP, |c| c.1)
 }
 
 fn has_loop(p: &Program, b: &Block) -> bool {
@@ -3855,6 +3866,16 @@ impl Writer<'_> {
             if asks {
                 self.lines(crate::runtime::ANSWER);
             }
+            if remotes.iter().any(|&f| {
+                self.p.fns[f as usize].remote == Remote::Server && !self.drops(f).is_empty()
+            }) {
+                let watched = if self.testing || self.play {
+                    "true"
+                } else {
+                    "game:GetService(\"RunService\"):IsStudio()"
+                };
+                self.lines(&crate::runtime::WATCH.replace("RIVET_WATCHED", watched));
+            }
             let latest: Vec<String> = remotes
                 .iter()
                 .filter(|&&f| self.p.fns[f as usize].latest)
@@ -4875,6 +4896,14 @@ impl Writer<'_> {
                         format!("typeof({v}) == \"Vector3\" and ({v}.X + {v}.Y + {v}.Z) * 0 == 0")
                     }
                     "Vector2" => format!("typeof({v}) == \"Vector2\" and ({v}.X + {v}.Y) * 0 == 0"),
+                    "Color3" => {
+                        format!("typeof({v}) == \"Color3\" and ({v}.R + {v}.G + {v}.B) * 0 == 0")
+                    }
+                    // Its point (1, 1, 1) is made of all its twelve numbers,
+                    // so one that isn't real shows there.
+                    "CFrame" => format!(
+                        "typeof({v}) == \"CFrame\" and vector.magnitude({v} * Vector3.one) * 0 == 0"
+                    ),
                     _ => format!("typeof({v}) == \"{name}\""),
                 }
             }
@@ -5024,6 +5053,118 @@ impl Writer<'_> {
             said.push(self.said_how(self.p.locals[l as usize].ty));
         }
         self.line(&format!("rivet_said[{heard}] = {{{}}}", said.join(", ")));
+    }
+
+    /// In Studio and in a test, a call the server drops says so: what came
+    /// goes through the remote's checks a second time (`runtime::WATCH`), so
+    /// the checks a live server runs stay as they are. A call that no
+    /// client's own code can get wrong gets no line.
+    fn watch_line(&mut self, f: FnId, remote: &str, raw: &[String]) {
+        let whys = self.drops(f);
+        let why = match whys.as_slice() {
+            [] => return,
+            [one] => one.clone(),
+            [all @ .., last] => format!("{}, or {last}", all.join(", ")),
+        };
+        let func = &self.p.fns[f as usize];
+        let first = if self.asks(f) { "_, " } else { "" };
+        let raw = raw.join(", ");
+        let fits = if !self.packs(f) {
+            let tests: Vec<String> = func.params[1..]
+                .iter()
+                .map(|&l| {
+                    let ty = self.p.locals[l as usize].ty;
+                    let name = &self.names[l as usize];
+                    format!("({})", self.sent_check(ty, name, text_cap(func, l)))
+                })
+                .collect();
+            format!("function({first}{raw}) return {} end", tests.join(" and "))
+        } else if first.is_empty() {
+            format!("rivet_unpack.{}", func.name)
+        } else {
+            format!(
+                "function({first}{raw}) return rivet_unpack.{}({raw}) end",
+                func.name
+            )
+        };
+        let (mut name, mut text) = (String::new(), String::new());
+        string(&mut name, &func.name);
+        string(&mut text, &why);
+        self.line(&format!("rivet_watch({remote}, {name}, {text}, {fits})"));
+    }
+
+    /// Why the server may drop a call of this remote that a client's own code
+    /// makes: what the types can't promise.
+    fn drops(&self, f: FnId) -> Vec<String> {
+        let func = &self.p.fns[f as usize];
+        let mut whys: Vec<String> = Vec::new();
+        for &l in &func.params[1..] {
+            let ty = self.p.locals[l as usize].ty;
+            self.may_not_fit(ty, text_cap(func, l), &mut Vec::new(), &mut whys);
+        }
+        whys
+    }
+
+    /// Why the server may drop a value of this type, each once.
+    fn may_not_fit(
+        &self,
+        ty: crate::types::TypeId,
+        cap: u32,
+        seen: &mut Vec<crate::types::TypeId>,
+        out: &mut Vec<String>,
+    ) {
+        if seen.contains(&ty) {
+            return;
+        }
+        seen.push(ty);
+        let mut inner: Vec<crate::types::TypeId> = Vec::new();
+        let why = match self.p.types.get(ty) {
+            Ty::String | Ty::Rich => Some(format!("a text of more than {cap} characters")),
+            Ty::List(t) | Ty::Set(t) => {
+                inner.push(*t);
+                Some(format!("a list of more than {cap} items"))
+            }
+            Ty::Map(k, v) => {
+                inner.extend([*k, *v]);
+                Some(format!("a map of more than {cap} items"))
+            }
+            Ty::Class(_) | Ty::Tag(_) => {
+                Some("an Instance the server doesn't have, as one a client made".to_string())
+            }
+            Ty::Number => Some("a number that isn't a real one".to_string()),
+            Ty::Data(d, _)
+                if ["Vector3", "Vector2", "CFrame", "Color3"]
+                    .contains(&crate::roblox::api().datatypes[*d as usize].name.as_str()) =>
+            {
+                Some("a number that isn't a real one".to_string())
+            }
+            Ty::Optional(t) => {
+                // An Instance the server doesn't have comes as `nil`.
+                if !matches!(self.p.types.get(*t), Ty::Class(_) | Ty::Tag(_)) {
+                    inner.push(*t);
+                }
+                None
+            }
+            Ty::Struct(s, _) => {
+                inner.extend(self.p.structs[*s as usize].fields.iter().map(|f| f.1));
+                None
+            }
+            Ty::OwnEnum(e, _) => {
+                for case in &self.p.enums[*e as usize].cases {
+                    inner.extend(case.fields.iter().map(|f| f.1));
+                }
+                None
+            }
+            _ => None,
+        };
+        if let Some(why) = why
+            && !out.contains(&why)
+        {
+            out.push(why);
+        }
+        for t in inner {
+            self.may_not_fit(t, cap, seen, out);
+        }
     }
 
     /// Whether a server remote's function, just written, can't stop and
@@ -7868,6 +8009,7 @@ impl Writer<'_> {
                         ));
                     }
                     self.said_line(f, heard);
+                    self.watch_line(f, &remote, &raw);
                     return;
                 }
                 self.named(format!("the remote `{}`", func.name));
@@ -7974,6 +8116,7 @@ impl Writer<'_> {
                     self.line(&format!("end, {timed}, {stopped}, {heard}))"));
                 }
                 self.said_line(f, heard);
+                self.watch_line(f, &remote, &raw);
             }
             (Remote::Client, Side::Client) => {
                 let mut started = String::new();

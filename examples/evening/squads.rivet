@@ -1,8 +1,8 @@
-use fighters.{bounds, contact, stand_and_fire}
+use fighters.{bounds, contact, pressed, stand_and_fire}
 use numbers.{METRE}
 use orders.{report, understood}
 use people.{Evening, SPACING, Squad, Task, Trooper, Word}
-use valley.{Place}
+use valley.{Place, words_for}
 use ways.{Spot, Ways}
 
 -- What a squad of programs does. Its leader reads nothing but his own paper, and the others go by what the leader does:
@@ -11,6 +11,7 @@ use ways.{Spot, Ways}
 let THERE = 6 * METRE
 let SPREAD = 26         -- metres about a goal in which they take cover
 let FEW = 4             -- so many left in a fight fall back
+let QUIET = 60          -- seconds without an enemy until the next one is called out
 let ENOUGH = 7          -- and so many go on again
 
 pub fn squads_think(evening: Evening, ways: Ways) {
@@ -33,12 +34,10 @@ pub fn squads_think(evening: Evening, ways: Ways) {
 fn lead(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
     let known = leader.paper.orders.find(|order| order.squad == squad.number)
 
-    -- Who leads since a moment ago knows of no order, and asks for one.
-    if known == nil {
-        if evening.clock >= (squad.asks ?? math.huge) {
-            squad.asks = nil
-            let _ = report(evening, leader, .Orders, leader.at)
-        }
+    -- Who leads since a moment ago knows of no order, or of one whose time is long over. He asks until he hears one.
+    if (known?.by ?? -math.huge) + 60 < evening.clock and evening.clock >= (squad.asks ?? 0) {
+        squad.asks = evening.clock + 90
+        let _ = report(evening, leader, .Orders, leader.at)
     }
 
     let order = known ?? return
@@ -48,6 +47,8 @@ fn lead(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
         squad.order = order.id
         squad.back = nil
         set_out(squad, order.way, leader.at)
+        let where = words_for(order.goal())
+        evening.says(leader, if order.verb == .Hold { "We take and hold {where}. Behind me!" } else { "We go to {where}. Behind me!" })
     }
 
     let men = near_leader(evening, squad, leader)
@@ -57,6 +58,7 @@ fn lead(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
         if men.len() >= ENOUGH {
             squad.back = nil
             set_out(squad, order.way, leader.at)
+            evening.says(leader, "There are enough of us again. On we go!")
         } else if (leader.at - back).Magnitude > THERE {
             leader.task = .Go(back, contact(evening, men))
         }
@@ -67,7 +69,17 @@ fn lead(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
     if men.len() <= FEW and not squad.there and contact(evening, men) {
         squad.back = ways.spots[ways.nearest(refuge(evening, leader.at))].at
         let _ = report(evening, leader, .Enemy, leader.foe_at)
+        evening.says(leader, "We are too few. Back to {words_for(squad.back!)}!")
         return
+    }
+
+    -- Not at every shot: once, and again after a quiet while.
+    if contact(evening, men) {
+        if evening.clock - squad.called > QUIET {
+            evening.says(leader, "Enemy, {seen_as(leader, men)}! Into cover!")
+        }
+
+        squad.called = evening.clock
     }
 
     let was = squad.there
@@ -75,7 +87,22 @@ fn lead(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
 
     if squad.there and not was {
         let _ = report(evening, leader, if order.verb == .Hold { .Taken } else { .Here }, leader.at)
+        evening.says(leader, "We stay here. Everybody find cover, and look east.")
     }
+}
+
+-- Where they are, as somebody would shout it.
+fn seen_as(leader: Trooper, men: [Trooper]) -> string {
+    let who = men.find(|man| man.foe_seen) ?? leader
+    let off = (who.foe_at - leader.at) / METRE
+
+    let way = if math.abs(off.X) > math.abs(off.Z) {
+        if off.X > 0 { "east" } else { "west" }
+    } else {
+        if off.Z > 0 { "south" } else { "north" }
+    }
+
+    "{way}, {math.max(math.round(off.Magnitude / 50) * 50, 50)} metres"
 }
 
 -- The nearest place of ours that lies behind.
@@ -133,6 +160,8 @@ pub fn march(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], wa
         return
     }
 
+    squad.moved = evening.clock
+
     if left > THERE {
         leader.task = .Go(squad.way[squad.leg], false)
         return
@@ -181,11 +210,11 @@ pub fn follow(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
     -- Whoever minds an enemy fires, and nobody marches past them. They stay about their leader.
     if contact(evening, men.filter(|man| (man.at - leader.at).Magnitude < 120 * METRE)) {
         let bold = squad.back == nil
-        stand_and_fire(evening, ways, men, if leader.player != nil { leader.at } else { nil }, 22)
+        stand_and_fire(evening, ways, men, if leader.player != nil { leader.at } else { nil }, 22, goal_of(squad))
 
         if bold {
             for man in others {
-                if not man.fights(evening.clock) and (man.at - leader.at).Magnitude > 45 * METRE {
+                if not pressed(evening, man) and (man.at - leader.at).Magnitude > 45 * METRE {
                     man.task = .Go(leader.at, true)
                 }
             }
@@ -221,6 +250,11 @@ pub fn follow(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
         let far = (to - man.at).Magnitude
         man.task = if far < 1.5 * METRE { .Rest } else { .Go(to, far > 14 * METRE) }
     }
+}
+
+-- Where they still have to go: nobody of them takes cover farther from it than he is.
+fn goal_of(squad: Squad) -> Vector3? {
+    if squad.there or squad.back != nil or squad.way.len() == 0 { nil } else { squad.way[squad.way.len()] }
 }
 
 fn posted(man: Trooper, about: Vector3) -> bool {

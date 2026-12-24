@@ -22,8 +22,7 @@
            save after taking its lock can't race; so here "done" and "undone" are each set only from "pending" in
            one UpdateAsync, and the loader marks "undone" first. Five writes a trade. The function runs once neither
            save is in another trade, with both as they are then, so its checks are never stale; it can't wait, and
-           a trade that changes nothing was refused, so the call gives a plain bool. Before the key is written, a
-           save writes the fields the trade changed as they were, so no save holds half a trade. A refused, left or
-           unwritten trade puts back the fields it changed and runs what follows them. A game that never trades
-           gets none of its Luau.
-  undo:    medium: check.rs saved_trade, runtime.rs SAVED (trade, settle, write's hide, load's held)
+           a trade that changes nothing was refused, so the call gives a plain bool. What the
+           saves hold until it ends, and what goes back, is in "A trade takes at once and gives once it is done"
+           (2026-12-24). A game that never trades gets none of its Luau.
+  undo:    medium: check.rs saved_trade, runtime.rs SAVED (trade, settle, write, load's held)

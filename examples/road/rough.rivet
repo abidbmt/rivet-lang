@@ -160,7 +160,7 @@ fn driven(ana: Player, ben: Player, fps: number, way: number, seconds: number, f
     let mover = r.server.add(ana)
     mover.near.what = .Car(placed(ground, HERON, from, ground.on_road(from).Z, ground.heading(from)))
     let gunner = r.server.add(ben)
-    gunner.near.what = .Man(Man(at: HERON.places[2].at - HERON.chassis.middle, seat: Seat(car: mover.id, number: 0, place: 2)))
+    gunner.near.what = .Man(Man(at: HERON.places[2].at - HERON.chassis.middle, seat: Seat(car: mover.id, place: 2)))
     let path: [Vector3] = []
     let drives = Shakes()
     let rides = Shakes()

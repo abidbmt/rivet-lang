@@ -1,3 +1,4 @@
+use numbers.{numbers}
 use truck.{Run, the_road}
 use valley.{Place}
 
@@ -18,4 +19,12 @@ truck_run = Run(from: HOME, to: HOME, began: -1000)
 
 pub fn drives(run: Run) {
     truck_run = run
+}
+
+-- What the clock on the wall says, `seconds` into the evening.
+pub client fn o_clock(seconds: number) -> string {
+    let all = math.floor(seconds / 60)
+    let hour = numbers.evening.begins + all // 60
+    let minute = all % 60
+    "{hour}:{if minute < 10 { "0" } else { "" }}{minute}"
 }

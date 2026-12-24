@@ -2035,8 +2035,9 @@ impl<'a> Checker<'a> {
             {
                 let need = self.name_of(want);
                 d = d.help(format!(
-                    "it may be another kind of {}: check with `as? {need}`, as in `x as? {need} ?? return`",
-                    self.name_of(inner)
+                    "it may be another kind of {}: check with `as? {need}`, as in `{}`",
+                    self.name_of(inner),
+                    self.sure_of(&format!("x as? {need}"))
                 ));
             }
             self.diags.push(d);
@@ -4546,9 +4547,10 @@ impl<'a> Checker<'a> {
                 ),
             );
             let d = if matches!(self.p.types.get(ty), Ty::Optional(_)) {
-                d.help(
-                    "it may be nil: name it first, as in `let body = player.Character ?? return`",
-                )
+                d.help(format!(
+                    "it may be nil: name it first, as in `let body = {}`",
+                    self.sure_of("player.Character")
+                ))
             } else {
                 d
             };
@@ -10621,7 +10623,10 @@ impl<'a> Checker<'a> {
             let at = self.p.expr(o).span;
             let d = Diagnostic::new(at, msg);
             let d = if matches!(self.p.types.get(ty), Ty::Optional(_)) {
-                d.help("it may be nil: name it first, as in `let arena = x ?? return`")
+                d.help(format!(
+                    "it may be nil: name it first, as in `let arena = {}`",
+                    self.sure_of("x")
+                ))
             } else {
                 self.until_event(d, u.owner, ty)
             };
@@ -14738,7 +14743,10 @@ impl<'a> Checker<'a> {
                 let at = self.p.expr(w).span;
                 let d = Diagnostic::new(at, msg);
                 let d = if matches!(self.p.types.get(ty), Ty::Optional(_)) {
-                    d.help("it may be nil: name it first, as in `let arena = x ?? return`")
+                    d.help(format!(
+                        "it may be nil: name it first, as in `let arena = {}`",
+                        self.sure_of("x")
+                    ))
                 } else {
                     d
                 };
@@ -16884,12 +16892,15 @@ impl<'a> Checker<'a> {
             };
             let before = self.diags.len();
             out.push(self.expr_to(a.value, want));
+            let sure = self.sure_of("body as? Model");
             if path.ends_with("GetPlayerFromCharacter")
                 && let [d] = &mut self.diags[before..]
                 && d.message
                     .starts_with("expected Model, and this is Instance")
             {
-                d.help = Some("`on part.entered |player| { ... }` gives the player who steps on a part, with nothing to look up; elsewhere check first, `body as? Model ?? return`".to_string());
+                d.help = Some(format!(
+                    "`on part.entered |player| {{ ... }}` gives the player who steps on a part, with nothing to look up; elsewhere check first, `{sure}`"
+                ));
             }
         }
         let ret = self.p.types.from_api_in(&sig.ret, env);
@@ -19712,9 +19723,22 @@ impl<'a> Checker<'a> {
         // Each plain function, once per side that reaches it.
         let mut seen: Vec<[bool; 2]> = vec![[false, false]; p.fns.len()];
         let mut work: Vec<(Side, &Block)> = Vec::new();
+        // A given framework file's `client` block, such as the one that hears
+        // joins for `Players.playing()`, runs where a client's code asks the
+        // file for something.
+        let given = |span: Span| {
+            let m = self.module_of(span);
+            crate::framework::GIVEN
+                .contains(&self.parts[m].name.as_str())
+                .then_some(m)
+        };
+        let mut idle: Vec<(usize, Span, &Block)> = Vec::new();
         for s in &p.body.stmts {
             match s {
-                TStmt::Client { body, .. } => work.push((Side::Client, body)),
+                TStmt::Client { body, span } => match given(*span) {
+                    Some(m) => idle.push((m, *span, body)),
+                    None => work.push((Side::Client, body)),
+                },
                 TStmt::Fn { f, .. } => {
                     let func = &p.fns[*f as usize];
                     if func.side != Side::Both {
@@ -19774,7 +19798,20 @@ impl<'a> Checker<'a> {
                 p.each_expr(value, &mut |e| exprs.push((Side::Client, e)));
             }
             if exprs.is_empty() {
-                break;
+                let asked = |m: usize| {
+                    (p.fns.iter().zip(&client_fns)).any(|(f, &c)| c && given(f.span) == Some(m))
+                };
+                idle.retain(|&(m, _, body)| {
+                    let runs = asked(m);
+                    if runs {
+                        work.push((Side::Client, body));
+                    }
+                    !runs
+                });
+                if work.is_empty() {
+                    break;
+                }
+                continue;
             }
             let callees: std::collections::HashSet<TExprId> = exprs
                 .iter()
@@ -19965,6 +20002,7 @@ impl<'a> Checker<'a> {
                 }
             }
         }
+        let idle: Vec<Span> = idle.into_iter().map(|(_, span, _)| span).collect();
         self.diags.extend(errors);
         self.mine_fields(mine_reads);
         // A given framework file's plain function that nothing on the server
@@ -19982,6 +20020,10 @@ impl<'a> Checker<'a> {
                         .contains(&self.parts[self.module_of(func.span)].name.as_str())
             })
             .collect();
+        self.p
+            .body
+            .stmts
+            .retain(|s| !matches!(s, TStmt::Client { span, .. } if idle.contains(span)));
         self.p.client_fns = client_fns;
         self.p.client_locals = client_locals;
         self.p.server_skips = skips;

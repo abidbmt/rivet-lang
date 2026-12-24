@@ -1,5 +1,5 @@
 use rivet.sound.{play, play_shot}
-use aboard.{aboard, carrier, mine}
+use aboard.{aboard, mine}
 use arena.{screen}
 use ground.{my_ground}
 use hit.{hit, machine}
@@ -7,7 +7,7 @@ use numbers.{METRE}
 use rays.{meets}
 use shells.{Shell, fly}
 use sounds.{BLAST, CANNON, EARTH_HIT, GLANCED, PIERCED}
-use things.{Mark, Seat, Sight, car_of}
+use things.{Mark, Sight, car_of}
 
 -- What is seen and heard of a shot: the flash, the shell on its way, and where it meets something. It flies here by the
 -- same rule as on the server, and stops at the ground or at a vehicle that is drawn there. What it did, the server says.
@@ -85,7 +85,7 @@ client fn mine_in(number: int) -> bool {
 pub client fn see(sight: Sight) {
     match sight {
         Shot(number, at, way, fast, shell) => {
-            let mover = carrier(Seat(car: 0, number: number, place: 1)) ?? return
+            let mover = screen.at.thing(number) ?? return
             let kind = car_of(mover.near)?.model.table().turret?.shells[shell] ?? return
 
             let part = Part(

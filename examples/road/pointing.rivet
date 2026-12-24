@@ -26,6 +26,6 @@ pub fn show_crew(number: int, at: Vector3) {
 pub server remote fn point_at(player: Player, at: Vector3) {
     let who = arena.of(player).find(|mover| man_of(mover.near) != nil) ?? return
     let seat = man_of(who.near)?.seat ?? return
-    asked[seat.number] = at
-    show_crew(seat.number, at)
+    asked[seat.car] = at
+    show_crew(seat.car, at)
 }
