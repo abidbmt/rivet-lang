@@ -199,7 +199,7 @@ pub fn call_waits(p: &Program, waits: &Waits, e: TExprId) -> bool {
         TExprKind::SavedAsk(..) => true,
         // A test player's join waits for their saves to load, a leave for
         // them to be written.
-        TExprKind::Play(Play::Join | Play::Leave, _) => true,
+        TExprKind::Play(Play::Join | Play::Leave | Play::Ask(_), _) => true,
         // A test player's call of a remote that gives back a value waits
         // for it.
         TExprKind::Play(Play::Call(f), _) => p.fns[*f as usize].ret != crate::types::UNIT,

@@ -350,7 +350,8 @@ fn unname(text: &str, name: Span) -> Option<Vec<(Span, String)>> {
 }
 
 /// The edit that has a file `use module.{name}`: the name in the braces it
-/// has for that file, in order, or a line of its own.
+/// has for that file, in order, or a line of its own. `Way as MoveWay` takes
+/// the place of a `Way` already in the braces.
 pub fn use_name(text: &str, module: &str, name: &str) -> (Span, String) {
     let head = format!("use {module}.{{");
     let mut at = 0;
@@ -358,7 +359,24 @@ pub fn use_name(text: &str, module: &str, name: &str) -> (Span, String) {
         if let Some(rest) = line.strip_prefix(&head)
             && let Some(close) = rest.find('}')
         {
-            let place = (at + head.len() + close) as u32;
+            let braces = at + head.len();
+            let place = (braces + close) as u32;
+            if let Some((bare, _)) = name.split_once(" as ") {
+                let mut from = braces;
+                for one in rest[..close].split(',') {
+                    if one.trim() == bare {
+                        let start = from + one.find(bare).unwrap();
+                        return (
+                            Span {
+                                start: start as u32,
+                                end: (start + bare.len()) as u32,
+                            },
+                            name.to_string(),
+                        );
+                    }
+                    from += one.len() + 1;
+                }
+            }
             let first = rest[..close].trim().is_empty();
             let new = if first {
                 name.to_string()

@@ -40,7 +40,6 @@ impl Checker<'_> {
         &mut self,
         name: &tree::Name,
         generics: &[tree::Generic],
-        own: bool,
     ) -> Option<u32> {
         if self.top.contains_key(&name.text) {
             self.error(name.span, format!("`{}` is already declared", name.text));
@@ -52,9 +51,6 @@ impl Checker<'_> {
         }
         if let Some(g) = generics.first() {
             self.planned(g.name.span, "a trait with type parameters");
-            return None;
-        }
-        if !own && !self.game_name(name, "a trait") {
             return None;
         }
         let tid = self.traits.len() as u32;

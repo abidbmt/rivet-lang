@@ -217,6 +217,9 @@ pub const ACT: &str = "rivet/act.rivet";
 /// each type (`check/walks.rs`).
 pub const WALKS: &str = "rivet/walks.rivet";
 
+/// The file whose `Language` a game's lines are read in (`crate::text`).
+pub const LANGUAGE: &str = "rivet/language.rivet";
+
 /// The files a game reads without `use`, each part of a game that names
 /// what it gives. They run before the game's own files, in this order.
 pub const GIVEN: &[&str] = &[PRELUDE, PLAYERS, LIVES, PARTS];
@@ -252,15 +255,21 @@ pub fn missing(file: &str) -> String {
 }
 
 /// Adds the framework's files to a game's texts. A game's own file named
-/// as one of them is an error.
+/// as one of them is an error. A file in the folder `RIVET_FRAMEWORK` names
+/// takes the place of the one built in, so the framework's own tests try
+/// another without building Rivet again.
 pub fn add(all: &[String], texts: &mut HashMap<String, String>) -> Result<(), String> {
     if let Some(mine) = all.iter().find(|f| owns(f)) {
         return Err(format!(
             "{mine}: `{NAME}` is the name of Rivet's own framework: name the file or folder another way"
         ));
     }
+    let other = std::env::var_os("RIVET_FRAMEWORK").map(std::path::PathBuf::from);
     for (name, text) in FILES {
-        texts.insert(name.to_string(), text.to_string());
+        let theirs = other.as_ref().and_then(|folder| {
+            std::fs::read_to_string(folder.join(name.trim_start_matches("rivet/"))).ok()
+        });
+        texts.insert(name.to_string(), theirs.unwrap_or(text.to_string()));
     }
     Ok(())
 }

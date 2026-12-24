@@ -1,10 +1,24 @@
--- A block in a screen that reads the clock would be made again every frame.
+-- The rows of a `for` that skips some aren't kept, so one that reads the clock
+-- would be made again every frame. A plain `if` that reads it is made again
+-- only when its answer changes.
 client let started = Moment.now()
+
+client fn late(words: [string]) -> [string] {
+    if Moment.now() > started + 5 { words } else { [] }
+}
 
 client {
     ScreenGui(Name: "Clock") {
         if Moment.now() > started + 5 {
             TextLabel(Text: "late")
+        }
+
+        for word in late(["very", "late"]) {
+            if word == "very" {
+                continue
+            }
+
+            TextLabel(Text: word)
         }
 
         TextLabel(Text: "on time", Visible: Moment.now() < started + 5)

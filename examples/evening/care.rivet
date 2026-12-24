@@ -1,5 +1,6 @@
 use numbers.{METRE, numbers}
 use people.{Deed, Due, Evening, Grave, Role, Trooper}
+use truck.{WHEEL}
 use valley.{Place}
 
 -- What becomes of somebody who is hit, and what others may do for them: treat, lift, lay down. The rules of the life
@@ -39,28 +40,28 @@ fn do_to(evening: Evening, man: Trooper, deed: Deed) {
 
 -- What follows once a life has become another one. Nothing, if it hasn't.
 pub fn settle(evening: Evening, man: Trooper) {
-    let word = man.life.hold.word()
+    let state = man.life.hold.state()
 
     -- A player is dead once the store has it.
-    if word == man.word or man.unsure {
+    if state == man.state or man.unsure {
         return
     }
 
-    man.word = word
+    man.state = state
 
-    if word != "fit" {
+    if state != .Fit {
         man.helps = 0
         man.goes_to = 0
         lower(evening, man)
     }
 
-    if man.up() or man.carried_by != 0 and word != "dying" {
+    if man.up() or man.carried_by != 0 and state != .Dying {
         put_down(evening, man)
     }
 
     evening.turned(man)
 
-    if word == "dead" {
+    if state == .Dead {
         bury(evening, man)
     }
 
@@ -155,19 +156,15 @@ fn near(a: Trooper, b: Trooper) -> bool {
     (a.at - b.at).Magnitude <= numbers.caring.reach * METRE
 }
 
-pub fn heals(role: Role) -> bool {
-    role == .Medic or role == .Doctor
-}
-
 pub fn free_hands(man: Trooper) -> bool {
     man.up() and man.helps == 0 and man.carries == 0
 }
 
 -- A medic begins with somebody. It goes on while both stay where they are.
 pub fn help(evening: Evening, medic: Trooper, man: Trooper) -> bool {
-    let needs = man.word == "wounded" or man.word == "dying"
+    let needs = man.state == .Wounded or man.state == .Dying
 
-    if not heals(medic.role) or not free_hands(medic) or medic.id == man.id or not needs or man.carried_by != 0 or not near(medic, man) {
+    if not medic.role.heals() or not free_hands(medic) or medic.id == man.id or not needs or man.carried_by != 0 or not near(medic, man) {
         return false
     }
 
@@ -252,21 +249,25 @@ fn put_down(evening: Evening, man: Trooper) {
 ------------------------------------------------------------------------
 
 let STEP_UP = 4.5 * METRE
+let REACHES = 2 * METRE
 
 fn at_tail(evening: Evening, man: Trooper) -> bool {
     evening.truck.stands(evening.clock) and (man.at - evening.truck.tail(evening.clock)).Magnitude < STEP_UP
 }
 
 pub fn sit(evening: Evening, man: Trooper) -> bool {
-    if not free_hands(man) or not at_tail(evening, man) {
-        return false
-    }
-
-    take_seat(evening, man)
+    free_hands(man) and at_tail(evening, man) and take_seat(evening, man, evening.truck.free())
 }
 
-fn take_seat(evening: Evening, man: Trooper) -> bool {
-    let seat = evening.truck.free() ?? return false
+-- A player at the cab's door drives it from then on.
+pub fn take_wheel(evening: Evening, man: Trooper) -> bool {
+    let truck = evening.truck
+    let near = truck.stands(evening.clock) and (man.at - truck.door(evening.clock)).Magnitude < REACHES
+    free_hands(man) and near and not truck.driven() and take_seat(evening, man, WHEEL)
+}
+
+fn take_seat(evening: Evening, man: Trooper, seat: int?) -> bool {
+    let seat = seat ?? return false
     evening.truck.seats[seat] = man.id
     man.seat = seat
     man.boards = false
@@ -283,7 +284,7 @@ pub fn load(evening: Evening, by: Trooper) -> bool {
     }
 
     lower(evening, by)
-    take_seat(evening, man)
+    take_seat(evening, man, evening.truck.free())
 }
 
 -- Off the truck, to a point.
@@ -294,10 +295,11 @@ pub fn get_off(evening: Evening, man: Trooper, to: Vector3? = nil) -> bool {
 
     let row = (man.seat - 1) // 2
     let side = if man.seat % 2 == 1 { -1 } else { 1 }
-    let beside = evening.truck.place(evening.clock) * CFrame(Vector3(side * 0.8, 0, 4.2 + row * 0.9) * METRE)
+    let behind = (evening.truck.place(evening.clock) * CFrame(Vector3(side * 0.8, 0, 4.2 + row * 0.9) * METRE)).Position
+    let beside = if man.seat == WHEEL { evening.truck.door(evening.clock) } else { behind }
     evening.truck.seats[man.seat] = 0
     man.seat = 0
-    man.at = to ?? beside.Position
+    man.at = to ?? beside
     evening.turned(man)
     true
 }

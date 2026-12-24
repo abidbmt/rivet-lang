@@ -1,5 +1,5 @@
 use arena.{arena, screen}
-use evening.{gather, pass}
+use evening.{evening, gather, pass}
 use field.{build}
 use first.{read_first}
 use map.{draw_map}
@@ -10,9 +10,12 @@ use shown.{draw_gun, draw_shots}
 use truck_seen.{draw_truck}
 use valley.{field, flats}
 use view.{draw}
+use wheels.{park, trucks}
 
-let _ = build(field, flats())
+let stands = build(field, flats()).FindFirstChild("Solid") as? Folder
 gather()
+park(evening, stands!)
+trucks.run()
 arena.run()
 arena.before = |tick| pass(tick)
 

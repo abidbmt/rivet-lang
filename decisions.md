@@ -708,12 +708,6 @@ This file is closed: every entry since 2026-12-15 is a file of its own in [decis
   why:     pains 24 and 25. The compiler orders the files from their `use`s, depth first, alphabetically where nothing says, `main.rivet` last; nobody writes an order. Functions, structs and enums are known everywhere, so two files can use each other's; only a value, or a top-level line that calls into a file that has not run, is an error, found before the game runs. Every `.rivet` file in the folder is part of the game, so a screen file nothing names still runs: a rule that each must be used would make a game write `use screen.{}` for nothing. `main.rivet` can't be used, since it runs last.
   undo:    easy
 
-2026-12-14  `pub` types, saved structs and remotes have one name in the whole game
-  before:  -- two files each with `saved struct Entry`: both would be "Entry" to saved data
-  after:   error: `Bag` is already a struct in shop.rivet, and a game names each `pub` type, saved struct and remote once
-  why:     Roblox and saved data know a saved struct's data store and a remote's RemoteEvent by name. Functions, values, and structs and enums that aren't `pub` may repeat between files, renamed in the Luau.
-  undo:    easy, by putting the file's name into those names
-
 2026-12-14  `use shop` alone, with `shop.price` after it, stays planned
   before:  use shared.coins                         -- planned sample
   after:   use shared.coins.{coin_value}           -- built; `use shared.coins` says "planned, not built yet"

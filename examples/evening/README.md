@@ -32,7 +32,8 @@ Whoever is within 60 metres hears a player's own voice from that character's mou
 | Dead | nothing | for good |
 
 - **F** is the hand's key: a medic treats whoever lies near (10 to 12 seconds, both stay where they are), and anybody gets on the truck or off it. **G** lifts somebody who can't walk onto the shoulders, lays them down, or puts them on the truck. Whoever is carried bleeds half as fast.
-- **The truck** waits at the camp. It leaves 45 seconds after the first got in, or full, drives along the road to where the squad is, and comes back for the next, or with the wounded for the doctor.
+- **The truck** waits at the camp. It leaves 45 seconds after the first got in, or full, drives along the road to where the squad is, and comes back for the next, or with the wounded for the doctor. It is a real truck, on [rivet.car](../../docs/guides/cars.md): a program steers it by the pedals a player has, slows for bends, turns round where there is room, and goes round nothing: what stands in its way stops it.
+- **F at the cab's door** takes the wheel: W and S drive, A and D steer, Space brakes. While a player drives, no program does; where they get off it stands, and is sent on from there.
 - **The next in line** leads at once, and knows none of the orders. They ask the officer for them.
 - **The dead player** sees black, a name, a place, a cause and from where the shot came, and is a recruit at the camp 8 seconds later, with another name and an empty map.
 - Whoever leaves the game leaves their body in it until its clock has ended, and is in it again when they come back. A life is saved by Rivet, on one server at a time, and nobody is told of a death before the store has it.
@@ -52,7 +53,7 @@ Two and a half men of theirs for each seat of ours hold the five places. They gi
 | 95 of 100 steps under | 3.3 ms |
 | The longest of 600 | 4.3 ms |
 
-A step has 16.7 ms. Sending to forty players isn't in it, since a test on Roblox has none. Off Roblox each player is sent about 2 KB a second at the camp. In a fight of 76 men it was 52 KB while every change was sent whole, and it is not counted again yet.
+A step has 16.7 ms. Sending to forty players isn't in it, since a test on Roblox has none. Off Roblox a player in a fight of 62 men is sent about 10 KB a second.
 
 An evening can also be played in fast time ([fast.rivet](fast.rivet)): the same rules, walls and minds with dice for the bullets, ninety minutes in some fifteen seconds. The dice are set so that an attack and a defence come out as they do with real bullets.
 
@@ -71,13 +72,13 @@ A hundred evenings, each played by programs alone, in fast time:
 | | |
 |---|---|
 | Evenings in which nobody but the doctor had nothing to do for more than 20 minutes | 100 |
-| The longest anybody had, in all of them | 20 minutes |
-| Won before the end | 1, after 83 minutes |
+| The longest anybody had, in all of them | 18 minutes |
+| Won before the end | 0 |
 | Lost | 0 |
-| Dead of ours in an evening, in the middle | 33, about one for each of the 38 |
-| Places held at the end | 3 in 45 evenings, 4 in 30, 2 in 24, all 5 in 1 |
+| Dead of ours in an evening, in the middle | 31, a little under one for each of the 38 |
+| Places held at the end | 3 in 54 evenings, 4 in 23, 2 in 23 |
 
-A rifleman's ninety minutes, on average: 55 fighting, 22 waiting, 9 walking, 1 riding, 1 helping or limping, 2 lying wounded, and a few seconds of black screen. The doctor waits all evening, so no player is given that seat. [tally.rivet](tally.rivet) keeps these counts.
+A rifleman's ninety minutes, on average: 56 fighting, 22 waiting, 8 walking, 1 riding, 1 helping or limping, 2 lying wounded, and a few seconds of black screen. The doctor waits all evening, so no player is given that seat. [tally.rivet](tally.rivet) keeps these counts.
 
 ## Sandbags
 
@@ -97,7 +98,8 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [first.rivet](first.rivet), [begun.rivet](begun.rivet) | The first words of a life, and the tests of the first minute |
 | [known.rivet](known.rivet) | Which enemies a player's machine is told of: none behind a house |
 | [carers.rivet](carers.rivet) | What programs do for them, and when the truck drives |
-| [truck.rivet](truck.rivet), [evening_clock.rivet](evening_clock.rivet) | Where the truck is, which follows from when it left: nobody has to be told of it as it drives |
+| [truck.rivet](truck.rivet), [evening_clock.rivet](evening_clock.rivet) | Who sits on the truck, where it stops, and in fast time where it is, which follows from when it left |
+| [wheels.rivet](wheels.rivet), [truck_seen.rivet](truck_seen.rivet) | The truck as it drives: its numbers, the program at the wheel, the player's keys, and what a screen draws |
 | [near_me.rivet](near_me.rivet), [death.rivet](death.rivet) | What a player can do for whoever lies near, and what they see at the end |
 | [kept.rivet](kept.rivet), [life.rivet](life.rivet) | How a player's life is kept: `saved struct Person`, and a body that stays when its player leaves. A life's own rules |
 | [lived.rivet](lived.rivet) | What stays of a life when lines are lost, the store fails and servers end, as tests |
@@ -112,7 +114,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [valley.rivet](valley.rivet), [farm.rivet](farm.rivet), [field.rivet](field.rivet) | The camp and five places, and the list of boxes they are |
 | [ways.rivet](ways.rivet) | Where a man can stand, walk and hide, and the way from anywhere to anywhere |
 | [map.rivet](map.rivet) | The map in a player's hands |
-| [played.rivet](played.rivet), [cared.rivet](cared.rivet), [fights.rivet](fights.rivet), [dug.rivet](dug.rivet) | The tests |
+| [played.rivet](played.rivet), [cared.rivet](cared.rivet), [driven.rivet](driven.rivet), [fights.rivet](fights.rivet), [dug.rivet](dug.rivet) | The tests |
 
 A soldier who walks, holds a rifle and fires is the library's, the same as the farm's: `rivet.walk`, `rivet.rifle`, `rivet.bullet`, `rivet.boxes` and `rivet.hands`. [soldier.rivet](soldier.rivet) and [arena.rivet](arena.rivet) say what one is here, and [numbers.rivet](numbers.rivet) how it feels. [The guide](../../docs/guides/soldier.md) makes one from nothing.
 

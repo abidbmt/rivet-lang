@@ -78,7 +78,7 @@ fn head_shots(ana: Player, line: Line, times: int) -> int {
 
         await task.wait(4)
 
-        if man.word == "dead" {
+        if man.state == .Dead {
             died += 1
         } else {
             spared += 1

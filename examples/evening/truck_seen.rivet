@@ -1,8 +1,7 @@
-use evening_clock.{seconds, truck_run}
 use numbers.{METRE}
-use truck.{my_road, truck_place}
+use wheels.{TRUCK, truck_here}
 
--- The truck as every screen draws it, from when it left and what the clock says now.
+-- The truck as every screen draws it.
 
 struct Piece {
     part: Part
@@ -10,7 +9,9 @@ struct Piece {
 }
 
 client let pieces: [Piece] = []
+client let round: [Part] = []
 client var now = CFrame()
+client var speed = 0.0
 
 -- Six cylinders, and how fast they go round: with the truck, and at rest while it stands.
 asset struct Recorded {
@@ -26,21 +27,27 @@ pub client fn truck_now() -> CFrame {
     now
 }
 
+pub client fn truck_stands() -> bool {
+    speed < 0.3
+}
+
+client fn part(size: Vector3, color: Color3, shape: Enum.PartType = .Block) -> Part {
+    Part(
+        Name: "Truck",
+        Shape: shape,
+        Size: size * METRE,
+        Color: color,
+        Material: .SmoothPlastic,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        Parent: workspace,
+    )
+}
+
 client fn piece(at: Vector3, size: Vector3, color: Color3) {
-    pieces.push(Piece(
-        part: Part(
-            Name: "Truck",
-            Size: size * METRE,
-            Color: color,
-            Material: .SmoothPlastic,
-            Anchored: true,
-            CanCollide: false,
-            CanQuery: false,
-            CanTouch: false,
-            Parent: workspace,
-        ),
-        at: CFrame(at * METRE),
-    ))
+    pieces.push(Piece(part: part(size, color), at: CFrame(at * METRE)))
 }
 
 client {
@@ -54,10 +61,8 @@ client {
     piece(Vector3(1.05, 1.1, 0.95), Vector3(0.08, 0.8, 4.4), green)
     piece(Vector3(0, 1.1, -1.25), Vector3(2.1, 0.8, 0.08), green)
 
-    for x in [-0.95, 0.95] {
-        for z in [-2.2, 1, 2.2] {
-            piece(Vector3(x, 0.45, z), Vector3(0.3, 0.9, 0.9), dark)
-        }
+    for _ in 1..TRUCK.axles.len() * 2 {
+        round.push(part(Vector3(0.3, 0.9, 0.9), dark, shape: .Cylinder))
     }
 
     let sound = Recorded.engine.Clone() ?? return
@@ -70,10 +75,10 @@ client {
 }
 
 pub client fn draw_truck(dt: number) {
-    let was = now.Position
-    now = truck_place(my_road, truck_run, seconds())
-    let moves = math.min((now.Position - was).Magnitude / METRE / math.max(dt, 0.001), 15)
-    fast = math.lerp(fast, moves, math.min(dt * 4, 1))
+    let (here, motion) = truck_here() ?? return
+    now = here
+    speed = motion.speed.Magnitude / METRE
+    fast = math.lerp(fast, speed, math.min(dt * 4, 1))
 
     if let sound = engine {
         sound.PlaybackSpeed = 0.45 + fast / 11 * 0.75
@@ -82,5 +87,10 @@ pub client fn draw_truck(dt: number) {
 
     for piece in pieces {
         piece.part.CFrame = now * piece.at
+    }
+
+    for (i, wheel) in round.enumerate() {
+        let at = motion.wheel(TRUCK, i) ?? continue
+        wheel.CFrame = motion.at * (at.Rotation + at.Position * METRE)
     }
 }

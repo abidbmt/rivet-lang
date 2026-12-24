@@ -1,0 +1,22 @@
+pub struct Way {
+    y: string
+}
+
+pub struct Part {
+    y: string
+}
+
+pub fn way() -> Way {
+    Way(y: "p")
+}
+
+pub fn price() -> int {
+    4
+}
+
+pub let RATE = 4
+
+-- A save is known by its struct's name, so this one is an error still.
+pub saved struct Pack {
+    ways: [Way] = []
+}

@@ -1,0 +1,93 @@
+use arena.{arena}
+use bots.{bots}
+use known.{knows_of}
+use numbers.{METRE, numbers}
+use rivet.act.{RATE}
+use rivet.daylight.{show_sky}
+use rivet.sky.{Weather, sees_from, sky}
+
+-- A foggy morning at the farm: it begins at seven in fog, in which one sees less than half of the way to the other
+-- side, and in a quarter of an hour the sun has it gone. The farm starts at noon as ever. In Studio the 5 key makes it
+-- morning.
+
+let FOGGY = Weather(cloud: 0.5, sees: 45, wind: Vector3(0.6, 0, 0.2))
+let CLEARED = Weather(cloud: 0.3, wind: Vector3(1.5, 0, 0.5))
+let LIFTS = 15 * 60         -- seconds
+
+-- Ten minutes of the sky pass in one.
+let PACE = 10
+
+pub synced var foggy = false
+
+pub fn morning() {
+    foggy = true
+    sky.latitude = 50
+    sky.turn(FOGGY, over: 0)
+    sky.go(hour: 7, pace: PACE)
+    sky.turn(CLEARED, over: LIFTS)
+}
+
+@limit(per_second: 1)
+server remote fn wake(_: Player) {
+    if RunService.IsStudio() {
+        morning()
+    }
+}
+
+client input struct Hours {
+    @keys(.Five, .DPadUp, touch: nil)
+    morning: bool
+}
+
+client {
+    on Hours.morning.Pressed {
+        if RunService.IsStudio() {
+            wake()
+        }
+    }
+
+    -- Until then the light stays as the place was built with.
+    spawn {
+        while not foggy {
+            await task.wait(0.5)
+        }
+
+        show_sky() until workspace
+    }
+}
+
+test("the morning fog hides who is past it from programs and machines alike, until it has lifted") {
+    numbers.fighting.a_side = 4
+    morning()
+    await task.wait(3)
+    var looks = 0
+
+    arena.after.push(|tick| {
+        let sees = sees_from(Vector3.zero)
+
+        for bot in bots {
+            for (_, known) in bot.known {
+                if known.seen and known.last == tick {
+                    looks += 1
+                    expect((known.at - bot.man.near.body.at).Magnitude < sees + METRE)
+                }
+            }
+        }
+
+        for me in arena.at.all.filter(|_| tick % RATE == 0) {
+            for other in arena.at.all.filter(|other| other.near.side != me.near.side) {
+                if (other.near.body.at - me.near.body.at).Magnitude > sees + 15 * METRE {
+                    expect(not knows_of(me, other, tick) or tick - me.kept().knew[other.id]! <= RATE)
+                }
+            }
+        }
+    })
+
+    await task.wait(60)
+    print("{looks} looks saw somebody")
+    expect(sees_from(Vector3.zero) < 80 * METRE)
+    sky.turn(CLEARED, over: 60)
+    await task.wait(61)
+    expect(sees_from(Vector3.zero) > 1000 * METRE)
+    expect(looks > 0)
+}

@@ -188,6 +188,9 @@ def digest(folder):
 def build_one(name, version, template, known, wanted):
     rivet = os.path.join(MAIN, "compiler/target/release/rivet")
     folder = copy_of(name)
+    if os.path.isabs(GAMES[name]):
+        # A trial isn't rewritten when Rivet's look changes, as the games of examples/ are.
+        run(rivet, "fix", folder)
     run(rivet, "build", folder)
     luau = digest(folder)
     if os.path.isabs(GAMES[name]):
