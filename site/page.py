@@ -82,8 +82,8 @@ def doc_id(path):
 
 
 def games():
-    """Every game the playground can open whole, numbered ones first: one with packages, or with
-    Luau of its own in place/, needs what the playground doesn't have."""
+    """Every game the playground can open whole, numbered ones first: one with packages, with
+    Luau of its own in place/, or with models beside its code, needs what the playground doesn't have."""
     out = []
     for main in sorted((ROOT / "examples").glob("*/main.rivet")):
         d = main.parent
@@ -94,6 +94,8 @@ def games():
         number = re.match(r"Game (\d+): ", title)
         files = [[p.relative_to(d).as_posix(), p.read_text("utf-8")] for p in sorted(d.rglob("*.rivet"))
                  if not {"build", "packages"} & set(p.relative_to(d).parts)]
+        if any("@file(" in text for _, text in files):
+            continue
         # What it is: its page's first words, or its README's.
         page = HERE / "games" / f"{d.name}.md"
         first = (page if page.exists() else readme).read_text("utf-8").split("\n\n")[1]
