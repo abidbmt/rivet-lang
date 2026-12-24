@@ -378,8 +378,9 @@ test("the path is the same at 30 and at 240 frames a second") {
     let fast = path(ana, 240)
     var most = 0.0
 
-    for (i, at) in slow.enumerate() {
-        most = math.max(most, (at - fast[i]).Magnitude)
+    -- One may have a step more at its end, where he stands still.
+    for i in 1..math.min(slow.len(), fast.len()) {
+        most = math.max(most, (slow[i] - fast[i]).Magnitude)
     }
 
     print("{slow.len()} steps, at most {most} studs apart")
