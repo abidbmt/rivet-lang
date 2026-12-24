@@ -1,4 +1,4 @@
-use numbers.{METRE, numbers}
+use numbers.{METRE}
 use people.{Evening, Role, Trooper}
 
 -- What an evening was for each who played it. A seat is one person at a keyboard: when their character dies, the recruit
@@ -67,9 +67,7 @@ fn does(seat: Seat, man: Trooper, clock: number) -> Pastime {
         return .Lies
     }
 
-    let near = man.foe != 0 and (man.foe_at - man.at).Magnitude < numbers.fighting.fires * METRE
-
-    if near or clock - man.fired < 10 or man.scared > clock {
+    if man.in_fight(clock) {
         .Fights
     } else if man.seat != 0 {
         .Rides

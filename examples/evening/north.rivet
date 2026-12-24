@@ -81,7 +81,7 @@ fn nearest_of_ours(evening: Evening, at: Vector3) -> number {
     var least = math.huge
 
     for man in evening.men {
-        if man.side == .South and man.word != "dead" {
+        if man.side == .South and man.state != .Dead {
             least = math.min(least, (man.at - at).Magnitude)
         }
     }
