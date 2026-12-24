@@ -234,10 +234,14 @@ pub struct Walker {
 
     climb: Climbing? = nil
 
-    -- Where the hands look, if anything came of them.
+    -- How far what they hold has turned the look past where the hands turned it, in radians: a rifle's shots do.
+    @sent(never)
+    pushed: number = 0
+
+    -- Where they look, if anything came of the hands. The legs go by it.
     fn look(self, hands: WalkHands) {
         if hands.there {
-            self.yaw = hands.yaw
+            self.yaw = hands.yaw + self.pushed
         }
     }
 

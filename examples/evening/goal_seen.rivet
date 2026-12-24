@@ -5,7 +5,7 @@ use keys.{hand_key, reading}
 use numbers.{METRE}
 use others.{head_of}
 use taught.{Led}
-use told.{middle}
+use told.{large, middle}
 use truck_seen.{truck_now}
 use twenty.{now}
 use valley.{Place}
@@ -47,16 +47,12 @@ client var aims = false
 client var mate: Part? = nil
 client var name = ""
 
-client let post = Part(
-    Name: "Goal",
-    Anchored: true,
-    CanCollide: false,
-    CanQuery: false,
-    CanTouch: false,
-    Transparency: 1,
-    Size: Vector3.one,
-    Parent: workspace,
-)
+-- Where the sign stands on the screen, in pixels, and whether the place is out of the picture: then it is at its edge.
+client var sign_at = Vector2.zero
+client var beyond = false
+
+-- From the screen's edge to a sign for what is out of the picture, in pixels.
+client let EDGE = 60
 
 client fn leader() -> string {
     if Led.mine.by == 0 { "your squad" } else { Led.mine.name }
@@ -96,6 +92,19 @@ client fn look_at_mates(me: int) {
     }
 }
 
+client fn put_sign(at: Vector3) {
+    let camera = workspace.CurrentCamera ?? return
+    let size = camera.ViewportSize
+    let off = camera.CFrame.PointToObjectSpace(at)
+    let (seen, _) = camera.WorldToViewportPoint(at)
+    beyond = off.Z > 0 or seen.X < EDGE or seen.X > size.X - EDGE
+
+    -- Behind one's back it is at the side one has to turn to.
+    let x = if not beyond { seen.X } else if off.X < 0 { EDGE } else { size.X - EDGE }
+    let y = if beyond { size.Y * 0.4 } else { math.clamp(seen.Y, size.Y * 0.16, size.Y * 0.8) }
+    sign_at = Vector2(math.round(x), math.round(y))
+}
+
 pub client fn find_goal() {
     let me = screen.own()
 
@@ -112,7 +121,7 @@ pub client fn find_goal() {
     place = at
 
     if let at = at {
-        post.Position = at + Vector3(0, if now.part == .Boards { 3 } else { OVER }, 0) * METRE
+        put_sign(at + Vector3(0, if now.part == .Boards { 3 } else { OVER }, 0) * METRE)
         far = math.round((at - me.near.body.at).Magnitude / METRE / 5) * 5
     }
 
@@ -146,32 +155,24 @@ client fn goal() -> ScreenGui {
         Frame(
             AnchorPoint: Vector2(0.5, 0),
             Position: UDim2(0.5, middle(), 0, 6),
-            Size: UDim2(0, if room().X < 600 { 220 } else { 460 }, 0, 0),
+            Size: UDim2(0, if room().X < 600 { 220 } else { large(460) }, 0, 0),
             AutomaticSize: .Y,
             BackgroundTransparency: 1,
         ) {
             UIListLayout(HorizontalAlignment: .Center)
-            text(what, if room().Y < 500 or room().X < 600 { 18 } else { 24 }, UDim2.fromScale(1, 0))
-            text(how, if room().Y < 500 or room().X < 600 { 16 } else { 20 }, UDim2.fromScale(1, 0))
+            text(what, if room().Y < 500 or room().X < 600 { 18 } else { large(24) }, UDim2.fromScale(1, 0))
+            text(how, if room().Y < 500 or room().X < 600 { 16 } else { large(18) }, UDim2.fromScale(1, 0))
         }
     }
 }
 
 -- The sign over the place, faint while one aims.
-client fn sign() -> BillboardGui {
-    BillboardGui(
-        Name: "GoalSign",
-        ResetOnSpawn: false,
-        Adornee: post,
-        Enabled: place != nil and not reading(),
-        Size: UDim2(0, 90, 0, 40),
-        AlwaysOnTop: true,
-        LightInfluence: 0,
-    ) {
+client fn sign() -> ScreenGui {
+    ScreenGui(Name: "GoalSign", ResetOnSpawn: false, IgnoreGuiInset: true, Enabled: place != nil and not reading()) {
         Frame(
-            AnchorPoint: Vector2(0.5, 0),
-            Position: UDim2(0.5, 0, 0, 3),
-            Size: UDim2(0, 11, 0, 11),
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2(0, sign_at.X, 0, sign_at.Y),
+            Size: UDim2(0, large(11), 0, large(11)),
             Rotation: 45,
             BorderSizePixel: 0,
             BackgroundColor3: Color3.fromRGB(240, 205, 110),
@@ -179,14 +180,15 @@ client fn sign() -> BillboardGui {
         )
 
         TextLabel(
-            Text: "{far} m",
-            Position: UDim2(0, 0, 0, 20),
-            Size: UDim2(1, 0, 0, 18),
+            Text: if beyond { if sign_at.X < 100 { "<  {far} m" } else { "{far} m  >" } } else { "{far} m" },
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0, sign_at.X, 0, sign_at.Y + large(12)),
+            Size: UDim2(0, 120, 0, large(18)),
             BackgroundTransparency: 1,
             TextColor3: Color3.fromRGB(240, 220, 160),
             TextStrokeTransparency: if aims { 0.9 } else { 0.4 },
             TextTransparency: if aims { 0.75 } else { 0 },
-            TextSize: 15,
+            TextSize: large(16),
             Font: .BuilderSansBold,
         )
     }

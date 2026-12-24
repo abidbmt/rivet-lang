@@ -1,4 +1,5 @@
 use flight.{Body, Inside, axes}
+use gun.{Gun}
 use jet.{enlarged}
 use units.{STUD, air_at, dial, feet, knots}
 
@@ -6,6 +7,8 @@ use units.{STUD, air_at, dial, feet, knots}
 -- flies to, the horizon and how steep, the mouse's aim, the other aircraft. Numbers beside them.
 let GREEN = Color3.fromRGB(150, 255, 180)
 let DIM = Color3.fromRGB(70, 190, 110)
+let RED = Color3.fromRGB(255, 80, 60)
+let AMBER = Color3.fromRGB(255, 190, 70)
 
 -- Where the numbers are now: on the screen when the aircraft is seen from outside, on the cockpit's glass, or, when the
 -- pilot looks past the glass, in the helmet: only the numbers.
@@ -110,7 +113,7 @@ pub client fn build_dials() {
 
     -- The stick, when the mouse is one: how far it is pulled and to which side.
     let grip = ring("grip", 110, false, DIM)
-    grip.Position = UDim2(0.5, 0, 1, -140)
+    grip.Position = UDim2(0.5, 0, 1, -170)
     grip.Parent = screen
     let hand = bar(UDim2(0, 12, 0, 12), GREEN)
     hand.Parent = grip
@@ -118,18 +121,35 @@ pub client fn build_dials() {
     ring("path", 16, true, GREEN).Parent = screen
     ring("aim", 34, true, Color3.fromRGB(255, 255, 255)).Parent = screen
 
+    -- The gun's sight, what it says of itself, and what is written large.
+    let sight = ring("sight", 44, true, RED)
+    let dot = bar(UDim2(0, 5, 0, 5), RED)
+    dot.Position = UDim2(0.5, 0, 0.5, 0)
+    dot.Parent = sight
+    sight.Parent = screen
+    let cross = ring("hit", 70, false, Color3.fromRGB(255, 255, 255))
+    cross.Rotation = 45
+    cross.Parent = screen
+    words("gun", UDim2(0.5, 0, 1, -84), .Center, 24).Parent = screen
+
     words("speed", UDim2(0.5, -300, 0.5, -6), .Right, 40).Parent = screen
     words("left", UDim2(0.5, -300, 0.5, 38), .Right, 24).Parent = screen
     words("height", UDim2(0.5, 300, 0.5, -6), .Left, 40).Parent = screen
     words("right", UDim2(0.5, 300, 0.5, 38), .Left, 24).Parent = screen
     words("ahead", UDim2(), .Center, 20).Parent = screen
     words("power", UDim2(0.5, -300, 0.5, 72), .Right, 24).Parent = screen
-    let help = words("help", UDim2(0.5, 0, 1, -36), .Center, 20)
-    help.Size = UDim2(0, 0, 0, 50)
-    help.TextColor3 = Color3.fromRGB(230, 230, 230)
-    help.Parent = screen
+    let help = words("help", UDim2(0.5, 0, 1, -40), .Center, 26)
+    help.TextColor3 = Color3.fromRGB(240, 240, 240)
     dials.screen = screen
     build_dark(gui)
+
+    -- What one has to read stays readable, however dark it gets.
+    let over = ScreenGui(Name: "Over", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 6, Parent: gui)
+    help.Parent = over
+    words("news", UDim2(0.5, 0, 0.16, 0), .Center, 34).Parent = over
+    let warning = words("warning", UDim2(0.5, 0, 0.3, 0), .Center, 40)
+    warning.TextColor3 = RED
+    warning.Parent = over
 }
 
 -- The sight that goes: black from each side to the middle, over all else.
@@ -385,7 +405,9 @@ pub client fn show_dials(on_what: Shown, camera: Camera, body: Body, inside: Ins
 
     -- In the seat it stands at the top, where only sky is: the screens are at the bottom.
     if let label = dials.words["help"] {
-        label.Position = if outside { UDim2(0.5, 0, 1, -36) } else { UDim2(0.5, 0, 0, 40) }
+        label.Visible = help != ""
+        label.Size = UDim2(0, 0, 0, if string.find(help, "\n") != nil { 60 } else { 34 })
+        label.Position = if outside { UDim2(0.5, 0, 1, -40) } else { UDim2(0.5, 0, 0, 40) }
     }
 
     for name in ["speed", "left", "height", "right", "power"] {
@@ -393,4 +415,33 @@ pub client fn show_dials(on_what: Shown, camera: Camera, body: Body, inside: Ins
             label.Visible = outside or on_what == .Helmet and name != "right" and name != "power"
         }
     }
+}
+
+-- What is written large above the middle, and what has to change at once, in red.
+pub client fn show_news(news: string, warning: string) {
+    for (name, text) in [("news", news), ("warning", warning)] {
+        say(name, text)
+
+        if let label = dials.words[name] {
+            label.Visible = text != ""
+        }
+    }
+}
+
+-- The sight: a ring where the nose has to point for the gun to hit. Red when it does: `beside` is by how many metres
+-- it misses. A cross lies on the other aircraft, which is `its` way, for a moment when a round met, `since` seconds ago.
+pub client fn show_sight(camera: Camera, points: Vector3?, its: Vector3?, beside: number, gun: Gun, since: number) {
+    mark("sight", camera, points)
+    mark("hit", camera, if since < 0.15 { its } else { nil })
+    let lies = beside < 6
+
+    if let ring = dials.marks["sight"] {
+        if let stroke = ring.FindFirstChildOfClass("UIStroke") as? UIStroke {
+            stroke.Color = if lies { RED } else { AMBER }
+            stroke.Thickness = if lies { 4 } else { 2 }
+        }
+    }
+
+    let empty = if gun.left == 0 { "EMPTY: R" } else { "GUN {gun.left}" }
+    say("gun", "{empty}{if gun.downs > 0 { "   DOWN {gun.downs}" } else { "" }}{if gun.hurt > 0.05 { "   DAMAGE {math.round(gun.hurt * 100)}%" } else { "" }}")
 }

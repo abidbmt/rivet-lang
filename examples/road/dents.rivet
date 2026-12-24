@@ -91,8 +91,8 @@ pub client fn scratch(vehicle: Vehicle, dent: Dent, folder: Folder) -> Scratch? 
     part.CastShadow = false
     still(part, folder)
 
-    -- No two marks lie at the same height, or they would flicker through each other.
-    let high = 0.002 + folder.GetChildren().len() % 7 * 0.0006
+    -- Over the lids that lie on the plate, and no two marks at the same height, or they would flicker through each other.
+    let high = 0.015 + folder.GetChildren().len() % 7 * 0.0006
     let at = (lies(vehicle, dent) ?? return nil) * CFrame(0, high, 0)
 
     if let look = part.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance {

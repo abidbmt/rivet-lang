@@ -1,0 +1,212 @@
+use flight.{Body, axes}
+use units.{GRAVITY, STUD, air_at, studs}
+
+-- The gun: an M61, 6,000 rounds a minute, 511 of them in an F-16 (General Dynamics' sheet), 1,050 m/s with the PGU-28.
+-- What is ours: how the air slows a round, how much of the aircraft counts, and how many rounds it bears.
+let LEAVES = 1050.0
+let ROUNDS = 511
+
+-- Every third step five rounds go as one: that is 100 a second.
+pub let EACH = 3
+let TOGETHER = 5
+
+-- How much of its speed a round loses a metre at sea level, how long it is followed, in steps, and how far apart the
+-- rounds go, in radians.
+let HOLD = 0.00045
+let FOLLOWED = 108
+let SPREAD = 0.003
+
+-- How near its middle line, in metres, a round has to pass, and how many bring an aircraft down.
+let NEAR = 4.0
+let BEARS = 25
+
+pub struct Shot {
+    at: Vector3                 -- studs
+    speed: Vector3              -- m/s
+    hold: number
+    tick: int
+}
+
+-- The rounds in the air. Only the server keeps them; a screen makes its own from where the aircraft is drawn.
+pub struct Rounds {
+    all: [Shot] = []
+
+    -- The last step that its aircraft has had.
+    tick: int = 0
+}
+
+pub struct Gun {
+    left: int = ROUNDS
+    fires: bool = false
+
+    -- From 0, whole, to 1, and then the steps it still falls.
+    @sent(nearest: 1 / 100)
+    hurt: number = 0
+
+    falls: int = 0
+
+    -- How many it brought down, and how often it was.
+    downs: int = 0
+    lost: int = 0
+}
+
+fn along(speed: number, hold: number, seconds: number) -> number {
+    math.log(1 + hold * speed * seconds) / hold
+}
+
+-- Where a round is, in studs, so many seconds after it left.
+pub fn round_at(shot: Shot, seconds: number) -> Vector3 {
+    let gone = shot.speed.Unit * along(shot.speed.Magnitude, shot.hold, seconds)
+    shot.at + (gone - Vector3(0, GRAVITY * seconds * seconds / 2, 0)) / STUD
+}
+
+fn holds(body: Body) -> number {
+    HOLD * air_at(body.at.Y * STUD).density / 1.225
+}
+
+-- The rounds that leave in this step, as one.
+pub fn leaves(body: Body, tick: int) -> Shot? {
+    if tick % EACH != 0 {
+        return nil
+    }
+
+    let (right, up, back) = axes(body)
+    let turn = tick * 2.4
+    let off = SPREAD * math.sqrt(tick * 0.618 % 1) / 2
+    let way = (right * (math.cos(turn) * off) + up * (math.sin(turn) * off) - back).Unit
+    let from = body.at - back * studs(3.5) - right * studs(0.9) + up * studs(0.4)
+    Shot(at: from, speed: way * LEAVES + body.speed, hold: holds(body), tick: tick)
+}
+
+-- A step of the gun, once its aircraft has moved. The server gives the rounds it keeps.
+pub fn shoot(gun: Gun, rounds: Rounds?, body: Body, wants: bool, tick: int) {
+    gun.fires = wants and gun.left > 0
+
+    if gun.fires and tick % EACH == 0 {
+        gun.left = math.max(gun.left - TOGETHER, 0)
+    }
+
+    let kept = rounds ?? return
+    kept.tick = tick
+    let flying = kept.all
+
+    while flying.len() > 0 and tick - flying[1].tick > FOLLOWED {
+        flying.remove(1)
+    }
+
+    if gun.fires {
+        flying.push(leaves(body, tick) ?? return)
+    }
+}
+
+-- How many of the rounds in the air met `other` in this step. Both as they stand at the end of it.
+pub fn meets(rounds: Rounds, other: Body, tick: int) -> number {
+    var met = 0.0
+    let (_, _, back) = axes(other)
+
+    for shot in rounds.all {
+        let age = (tick - shot.tick) / 60
+
+        if age <= 0 {
+            continue
+        }
+
+        let before = (round_at(shot, age - 1 / 60) - other.at) * STUD + other.speed / 60
+        let after = (round_at(shot, age) - other.at) * STUD
+        let by = after - before
+        let part = -before.Dot(by) / math.max(by.Dot(by), 0.001)
+
+        if part < 0 or part >= 1 {
+            continue
+        }
+
+        -- Past its middle line, six metres to the front and the back of it.
+        let past = before + by * part
+        let beside = (past - back * math.clamp(past.Dot(back), -6, 6)).Magnitude
+        let wide = NEAR + SPREAD * (other.at - shot.at).Magnitude * STUD / 2
+
+        if beside < wide {
+            met += TOGETHER * math.exp(-1.2 * (beside / wide) ^ 2)
+        }
+    }
+
+    met
+}
+
+-- The rounds hurt it. Says whether that brought it down.
+pub fn hurts(gun: Gun, met: number) -> bool {
+    if gun.falls > 0 {
+        return false
+    }
+
+    gun.hurt = math.min(gun.hurt + met / BEARS, 1)
+
+    if gun.hurt < 1 {
+        return false
+    }
+
+    gun.falls = 270
+    gun.lost += 1
+    true
+}
+
+-- The sight: a round that leaves now passes `other` where it will be then. Gives where the nose has to point for
+-- that, and by how many metres one would miss now.
+pub fn sight(own: Body, other: Body) -> (Vector3, number) {
+    let (_, _, back) = axes(own)
+    let from = (other.at - own.at) * STUD
+    let start = back * -LEAVES + own.speed
+    let hold = holds(own)
+    var seconds = 0.0
+
+    for _ in 1..5 {
+        let there = from + other.speed * seconds + other.pull * (seconds * seconds / 2)
+        seconds = (math.exp(hold * math.min(there.Magnitude, 4000)) - 1) / (hold * start.Magnitude)
+    }
+
+    let flies = start.Unit * along(start.Magnitude, hold, seconds) - Vector3(0, GRAVITY * seconds * seconds / 2, 0)
+    let wants = flies - other.speed * seconds - other.pull * (seconds * seconds / 2)
+    ((from.Unit - wants.Unit - back).Unit, (wants - from).Magnitude)
+}
+
+-- Whom it is near enough to shoot at, in metres.
+pub let REACH = 1500
+
+test("a burst with the sight on it brings it down, and one beside it doesn't") {
+    for (apart, turns) in [(300, 0.0), (600, 0.0), (600, 40.0), (1000, 40.0)] {
+        for beside in [0.0, 25.0] {
+            let own = Body(at: Vector3(0, studs(2500), 0), speed: Vector3(0, 0, -250))
+            let other = Body(at: Vector3(studs(beside), studs(2500), studs(-apart)), speed: Vector3(0, 0, -230), pull: Vector3(turns, 0, 0))
+            let gun = Gun()
+            let rounds = Rounds()
+            let its = Gun()
+            var took = 0
+
+            for tick in 1..240 {
+                other.speed += other.pull / 60
+                other.at += other.speed / 60 / STUD
+                own.at += own.speed / 60 / STUD
+
+                -- Turned so that the sight lies on it, or on a point beside it.
+                for _ in 1..4 {
+                    let aside = other.copy()
+                    aside.at += Vector3(studs(beside), 0, 0)
+                    let (nose, _) = sight(own, aside)
+                    let half = CFrame.lookAt(Vector3.zero, nose)
+                    let (axis, angle) = half.ToAxisAngle()
+                    own.turned = axis * math.sin(angle / 2)
+                    own.turned_w = math.cos(angle / 2)
+                }
+
+                shoot(gun, rounds, own, tick < 120, tick)
+
+                if hurts(its, meets(rounds, other, tick)) and took == 0 {
+                    took = tick
+                }
+            }
+
+            print("{apart} m apart, it turns with {math.round(turns / GRAVITY)} g, aimed {math.round(beside)} m beside: down after {string.format("%.1f", took / 60)} s, hurt {string.format("%.2f", its.hurt)}, {gun.left} rounds left")
+            expect((took > 0) == (beside == 0))
+        }
+    }
+}

@@ -2,11 +2,12 @@ use rivet.act.{RATE}
 use rivet.gaze.{Gaze}
 use rivet.rifle.{Focus, Hold, STEEP, FreeHand, free_hand, gun_at, head_of, own_eye, shoulders_at}
 use rivet.walk.{Settle}
-use arena.{screen}
-use death.{alive_again, dying}
+use arena.{arena, screen}
+use death.{alive_again, darken, dying, lighten}
 use keys.{Keys}
+use loading.{begun}
 use measure.{pressed, put_right}
-use numbers.{numbers}
+use numbers.{METRE, numbers}
 use soldier.{Hands, Near, facing, fallen}
 
 -- What a player sees through their soldier's eyes, and what their hands ask for.
@@ -25,6 +26,7 @@ pub client var away = false
 
 -- The soldier the view belongs to now.
 client var mine = 0
+
 client var down = false
 client let settle = Settle()
 client let focus = Focus()
@@ -92,7 +94,7 @@ pub client fn draw(dt: number) {
 
     if man.id != mine or (down and not fallen(man.near)) {
         mine = man.id
-        alive_again()
+        alive_again(man.near.body.at)
         gaze.yaw = facing(man.near.side)
         gaze.pitch = 0
         crouched = false
@@ -121,11 +123,18 @@ pub client fn draw(dt: number) {
     let closely = not away and (if shown.arms.aims { Keys.run.GetState() } else { Keys.closely.GetState() })
     camera.FieldOfView = focus.view(how.sight, shown.arms, held, closely, dt, man.own().rifle.scope)
     camera.CFrame = eye * head_of(held)
+    begun = true
 
     if down {
         let (falls, turned) = dying(eye)
         camera.CFrame = falls
         camera.FieldOfView = math.lerp(numbers.man.sight.view, numbers.looking.death_view, turned)
+    }
+
+    if down and not away {
+        darken(man.near)
+    } else {
+        lighten(dt)
     }
 }
 
@@ -163,4 +172,64 @@ client {
         played = nil
         pressed()
     }
+}
+
+------------------------------------------------------------------------
+-- A player who has fired a lot
+------------------------------------------------------------------------
+
+-- Bursts whose kick the hands pull against, some of them leaning, for so many seconds; then ahead, by the key.
+client remote fn fire_and_walk(seconds: number) {
+    let began = os.clock()
+
+    played = |hands, dt| {
+        let age = os.clock() - began
+        let fires = age < seconds
+        hands.legs.walk = Vector2(0, if fires { 0 } else { 1 })
+        hands.legs.aim = fires
+        hands.legs.lean = if fires and age % 6 > 3 { 1 } else { 0 }
+        hands.gun.trigger = fires and age % 1 < 0.6
+
+        if fires and hands.gun.trigger {
+            -- Against the kick, as a hand does.
+            hands.legs.yaw -= math.rad(held.climb.at.X) * 4 * dt
+        }
+
+        if fires and screen.own()?.own()?.rifle?.rounds == 0 {
+            hands.gun.reload.press()
+        }
+    }
+}
+
+struct Heading {
+    pushed: number
+    looks: Vector3
+    goes: Vector3
+}
+
+client remote fn heading() -> Heading {
+    let goes = shown.body.velocity
+    Heading(pushed: held.rest.X, looks: looking().LookVector, goes: goes)
+}
+
+test("who has fired a lot still walks where they look") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    await task.wait(9)
+    let man = arena.of(ana)[1]
+
+    -- On Roblox a test's player has no screen.
+    if not man.hands.legs.there {
+        return
+    }
+
+    man.own().rifle.single = false
+    man.near.body.at = Vector3(-8, 0, 34) * METRE
+    fire_and_walk(ana, 40)
+    await task.wait(41.5)
+    let went = await heading(ana)
+    let looks = Vector3(went.looks.X, 0, went.looks.Z).Unit
+    let beside = math.deg(math.asin(math.clamp(looks.Cross(went.goes.Unit).Y, -1, 1)))
+    print("the shots left the look {went.pushed} degrees to the side; the legs go {beside} degrees beside it")
+    expect(math.abs(went.pushed) > 2 and math.abs(beside) < 0.2)
 }

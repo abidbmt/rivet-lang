@@ -3626,6 +3626,12 @@ function store_methods.IncrementAsync(s, key: string, by: number?)
 	end))
 end
 function methods.GetDataStore(_, name: string, scope: string?)
+	-- As Roblox does, 0.751.
+	if name == "" then
+		error("DataStore name can't be empty string", 2)
+	elseif #name > 50 then
+		error("DataStore name is too long", 2)
+	end
 	local full = `{scope or "global"}/{name}`
 	stores[full] = stores[full] or setmetatable({ keys = {} }, DS)
 	return stores[full]

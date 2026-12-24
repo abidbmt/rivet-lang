@@ -124,6 +124,16 @@ pub struct Life {
         false
     }
 
+    -- He lets go: his time is up now.
+    fn let_go(self) -> bool {
+        if self.hold is .Dying {
+            self.hold = .Dying(left: 0, spared: false)
+            true
+        } else {
+            false
+        }
+    }
+
     -- His time is up.
     fn die(self) {
         if self.hold is .Dying {
