@@ -1,5 +1,6 @@
 use field.{Field, field, my_field}
 use harm.{fly_on, launch}
+use known.{knows_of}
 use numbers.{numbers}
 use rivet.act.{Rules, host, screen_of}
 use rivet.bullet.{Flight, shot}
@@ -75,6 +76,7 @@ pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands,
         kept: Kept(),
         hands: Hands(),
         step: |man, at| step(field, man, at, work),
+        place: |man| CFrame(man.near.at),
         nearer: NEARER,
     )
 }
@@ -82,10 +84,57 @@ pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands,
 -- What a soldier's doings sound like, one function for each file that plays some.
 pub client let heard: [fn(Noise)] = []
 
-pub client let screen = screen_of(rules(my_field), Players.LocalPlayer!, |sound| {
+-- The last shot heard from each soldier, and when.
+client let shots: [int: (int, number)] = [:]
+
+-- One shot is told twice when a hit on the way to its shooter turned the gun: it is one shot all the same.
+client fn heard_before(sound: Noise) -> bool {
+    match sound {
+        Shot(of, number, _, _) => {
+            let (last, at) = shots[of] ?? (0, 0)
+            shots[of] = (number, os.clock())
+            number == last and os.clock() - at < 1
+        }
+        _ => false
+    }
+}
+
+client fn hear(sound: Noise) {
+    if heard_before(sound) {
+        return
+    }
+
     for play in heard {
         play(sound)
     }
-})
+}
+
+pub client let screen = screen_of(rules(my_field), Players.LocalPlayer!, hear)
 
 pub let arena = host(rules(field, Work(launch: launch, fly: fly_on)))
+
+arena.rules.sees = |player, _, man| {
+    let own = arena.of(player).find(|_| true) ?? return true
+    knows_of(own, man, arena.at.tick)
+}
+
+-- A shot is heard over the whole farm, and a bullet felt, also by who doesn't know of the one who fired.
+client remote fn from_afar(sound: Noise) {
+    hear(sound)
+}
+
+arena.overheard.push(|id, sound| {
+    let far = match sound {
+        Shot(_, _, _, _) => true
+        Struck(_, _, _, _, _, _) => true
+        _ => false
+    }
+
+    if far {
+        for viewer in arena.viewers {
+            if viewer.knows[id] == nil and not viewer.fresh {
+                from_afar(viewer.player, sound)
+            }
+        }
+    }
+})

@@ -5,7 +5,9 @@ use field.{field}
 use ways.{ways_of}
 use bots.{bots}
 use harm.{hits}
+use known.{knows_of}
 use numbers.{METRE, numbers}
+use rivet.walk.{Climbs, eye_of, feet_of}
 use soldier.{fallen, start}
 
 -- The bots fight each other for some minutes, and the numbers say what kind of fight it is.
@@ -182,6 +184,70 @@ test("one bot against somebody on the knee") {
 test("one bot against somebody who strafes") {
     expect(workspace.FindFirstChild("Farm") != nil)
     await hunted(true, false)
+}
+
+-- What could be seen of somebody, and from where they saw.
+struct Stood {
+    chest: Vector3
+    eye: Vector3
+}
+
+-- Whoever comes into sight has to be on that player's machine already. The bots stand in for players, who see
+-- everybody where the server had them 12 steps ago, as at 100 ms.
+test("nobody shows up whom the machine wasn't told of") {
+    numbers.fighting.a_side = 4
+    await task.wait(2)
+    let ago = 12
+    let past: [int: [int: Stood]] = [:]
+    let since: [string: int] = [:]
+    var looks = 0
+    var late = 0
+    var told = 0
+    var pairs = 0
+
+    arena.after.push(|tick| {
+        for man in arena.at.all {
+            let mine = past[man.id] ?? [:]
+            past[man.id] = mine
+            mine.remove(tick - ago - 1)
+
+            if not fallen(man.near) {
+                let feet = feet_of(man.near)
+                let eye = eye_of(man.near, feet, man.near.lean)
+                mine[tick] = Stood(chest: feet.Lerp(eye, 0.74), eye: eye)
+            }
+        }
+
+        for me in arena.at.all {
+            for other in arena.at.all.filter(|other| other.near.side != me.near.side) {
+                let pair = "{me.id} {other.id}"
+
+                if (tick + me.id) % 15 == 0 {
+                    if knows_of(me, other, tick) {
+                        since[pair] = since[pair] ?? tick
+                    } else {
+                        since.remove(pair)
+                    }
+                }
+
+                if tick % 5 == 0 {
+                    let mine = past[me.id]![tick] ?? continue
+                    let theirs = past[other.id]![tick - ago] ?? continue
+                    pairs += 1
+                    told += if since[pair] == nil { 0 } else { 1 }
+
+                    if field.seen(mine.eye, theirs.chest, theirs.eye) != nil {
+                        looks += 1
+                        late += if (since[pair] ?? tick) > tick - ago { 1 } else { 0 }
+                    }
+                }
+            }
+        }
+    })
+
+    await task.wait(60)
+    print("told of {math.round(told / pairs * 100)} of 100 enemies, {math.round(looks / pairs * 100)} in sight; {late} of {looks} looks saw one who wasn't told of yet")
+    expect(looks > 1000 and late < looks / 200)
 }
 
 -- What one step of the server costs while twenty fight, in milliseconds: the bots' thoughts, the soldiers and
