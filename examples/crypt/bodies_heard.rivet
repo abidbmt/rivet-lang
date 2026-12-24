@@ -1,0 +1,226 @@
+use rivet.sound.{Recording, hear_from, play, stop}
+use arena.{screen}
+use fight_heard.{from_chest}
+use fighter.{Fighter, fight, kind_of}
+use numbers.{METRE}
+use rivet.moves.{turn_from, yaw_to}
+use sounds.{CALLS, MY_BREATH, MY_CREEP, MY_FALL, MY_GUARD, MY_HEART, MY_HEAVE, MY_RUN, MY_WALK, RUNS, Warning, voice_of}
+
+-- What a body sounds of by itself: the warning before its blow, its steps, its fall, and the player's own breath.
+
+let EYES = Vector3(0, 1.6 * METRE, 0)
+
+-- A blow by somebody within their reach and so much more, who faces the player, is a blow at the player.
+let NEAR = 1.3 * METRE
+let FACES = 70          -- degrees
+
+-- Behind the player it is that much louder: ears find what is behind worse than what is ahead.
+let BEHIND = 1.4
+let VIEW = 46           -- degrees
+
+let WALKS = 0.75        -- metres between two steps, and while running
+let RUNS_FAR = 1.1
+let RUNNING = 3.3       -- metres a second
+let CREEPING = 1.4
+let JUMPS = 1 * METRE   -- in one frame nobody walks so far: they were put there
+
+struct Body {
+    -- The last of their moves that was heard to come, and by what.
+    moves: int = 0
+    warned: Recording? = nil
+    up: bool = true
+    guards: bool = false
+    at: Vector3
+    walked: number = 0
+    speed: number = 0
+
+    -- When one who lies there calls next.
+    calls: number = 0
+}
+
+client let bodies: [int: Body] = [:]
+
+-- The player's shortness of breath, from 0 to 1, and when they breathe and their heart beats next.
+client var short = 0.0
+client var breathes = 0.0
+client var beats = 0.0
+
+-- How the warning goes that begins so many seconds before the blade cuts: it ends as that does.
+fn fitted(warning: Warning, left: number) -> number {
+    math.clamp(warning.long / left, 0.85, 1.3)
+}
+
+client fn warn(man: Fighter, me: Fighter, body: Body, at: Vector3, mine: Vector3) {
+    let fighting = fight.drawn(screen, man)
+    let kit = kind_of(man.near).kit
+
+    if fighting.move() == nil {
+        -- Whoever is struck, parried or killed has nothing left to warn of.
+        if let warned = body.warned {
+            stop(warned, man.id)
+            body.warned = nil
+        }
+    }
+
+    let place = fighting.move() ?? return
+    let move = kit.move(place)
+    let left = move.winds - fighting.since.age()
+
+    if fighting.moves == body.moves or left < 0.1 {
+        return
+    }
+
+    body.moves = fighting.moves
+    let heavy = place >= kit.first_heavy()
+
+    if man.id == me.id {
+        if heavy {
+            play(MY_HEAVE)
+        }
+
+        return
+    }
+
+    let voice = voice_of(man.near)
+    let warning = if heavy { voice.heavy } else { voice.light }
+
+    if man.near.side == me.near.side {
+        if heavy {
+            from_chest(warning.at_another, man.id)
+        }
+
+        return
+    }
+
+    let way = mine - at
+    let at_me = me.near.fight.up() and way.Magnitude < kit.reach() + NEAR and math.deg(math.abs(turn_from(man.near.yaw, yaw_to(way)))) < FACES
+    let look = workspace.CurrentCamera?.CFrame.LookVector ?? Vector3.zAxis
+    let unseen = math.deg(math.abs(turn_from(yaw_to(look), yaw_to(-way)))) > VIEW
+    let recording = if at_me { warning.at_me } else { warning.at_another }
+    from_chest(recording, man.id, loud: if at_me and unseen { BEHIND } else { 1 }, speed: if heavy { fitted(warning, left) } else { 1 })
+    body.warned = recording
+}
+
+client fn foot(man: Fighter, own: bool, at: Vector3, speed: number) {
+    if own {
+        play(if speed > RUNNING { MY_RUN } else if speed < CREEPING { MY_CREEP } else { MY_WALK })
+    } else if man.near.side == 1 and speed > RUNNING {
+        play(RUNS, at)
+    } else {
+        play(voice_of(man.near).step, at, loud: math.clamp(speed / 2.5, 0.35, 1.3))
+    }
+}
+
+client fn walk(man: Fighter, own: bool, body: Body, at: Vector3, dt: number) {
+    let gone = (at - body.at).Magnitude
+    body.at = at
+
+    if gone > JUMPS or not man.near.fight.up() {
+        return
+    }
+
+    body.speed = math.lerp(body.speed, gone / METRE / dt, math.min(dt * 10, 1))
+    body.walked += gone / METRE / (kind_of(man.near).kit.high / (1.8 * METRE))
+    let far = if body.speed > RUNNING { RUNS_FAR } else { WALKS }
+
+    if body.walked > far {
+        body.walked = 0
+        foot(man, own, at, body.speed)
+    }
+}
+
+client fn stand(man: Fighter, own: bool, body: Body, now: number) {
+    let up = man.near.fight.up()
+
+    if body.up != up {
+        body.up = up
+        body.calls = now + 3
+
+        if up {
+            stop(CALLS, man.id)
+        } else if own {
+            play(MY_FALL)
+        } else {
+            from_chest(voice_of(man.near).falls, man.id)
+        }
+    }
+
+    if not up and not own and man.near.side == 1 and now > body.calls {
+        body.calls = now + 5
+        from_chest(CALLS, man.id)
+    }
+
+    let guards = fight.drawn(screen, man).guards()
+
+    if own and guards and not body.guards {
+        play(MY_GUARD)
+    }
+
+    body.guards = guards
+}
+
+client fn breathe(me: Fighter, body: Body, now: number, dt: number) {
+    let kit = kind_of(me.near).kit
+    let fighting = fight.drawn(screen, me)
+
+    let costs = if not fighting.up() {
+        return
+    } else if fighting.move() != nil {
+        0.09
+    } else if body.speed > RUNNING {
+        0.03
+    } else if me.own().guard.shield < kit.shield * 0.5 {
+        0.03
+    } else {
+        -0.09
+    }
+
+    short = math.clamp(short + costs * dt, 0, 1)
+
+    if short > 0.5 and now > breathes {
+        breathes = now + math.lerp(3, 1.2, short)
+        play(MY_BREATH, loud: short, speed: math.lerp(0.95, 1.15, short))
+    }
+
+    if fighting.health < kit.health * 0.25 and now > beats {
+        beats = now + 0.85
+        play(MY_HEART)
+    }
+}
+
+-- Where the player's ears are: at their own head, whatever the camera does behind it.
+client fn head() -> CFrame? {
+    let place = screen.place(screen.own() ?? return nil) ?? return nil
+    let camera = workspace.CurrentCamera ?? return nil
+    camera.CFrame.Rotation + place.Position + EYES
+}
+
+client {
+    hear_from(head)
+
+    on RunService.PreRender |dt| {
+        let me = screen.own() ?? return
+        let mine = screen.place(me)?.Position ?? return
+        let now = os.clock()
+
+        for man in screen.things() {
+            let at = screen.place(man)?.Position ?? continue
+            let body = bodies[man.id] ?? Body(at: at, moves: man.near.fight.moves, up: man.near.fight.up())
+            bodies[man.id] = body
+            let own = man.id == me.id
+            warn(man, me, body, at, mine)
+            walk(man, own, body, at, dt)
+            stand(man, own, body, now)
+
+            if own {
+                breathe(me, body, now, dt)
+            }
+        }
+
+        for (id, _) in bodies {
+            if screen.at.thing(id) == nil {
+                bodies.remove(id)
+            }
+        }
+    }
+}
