@@ -648,7 +648,7 @@ pub fn stopped(why: &str) -> String {
 pub fn unexpected(why: &str) -> String {
     let at = why.find("\n  at ").unwrap_or(why.len());
     let (what, came) = why.split_at(at);
-    let (lines, own) = passed_through(came.trim_start_matches('\n'));
+    let (lines, _) = passed_through(came.trim_start_matches('\n'));
     let mut out = what.to_string();
     // The first is the `expect`'s own line, which it begins with, but where
     // Luau copied `rivet_expect` into the helper, as Roblox's servers do.
@@ -657,7 +657,7 @@ pub fn unexpected(why: &str) -> String {
         .map(|(at, _)| format!("  at {at},"))
         .unwrap_or_default();
     let named = lines.first().is_some_and(|l| l.starts_with(&itself));
-    for l in lines.iter().skip(named as usize).filter(|_| !own) {
+    for l in lines.iter().skip(named as usize) {
         out.push('\n');
         out.push_str(l);
     }
