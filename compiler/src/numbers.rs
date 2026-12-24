@@ -73,6 +73,10 @@ pub struct Number {
 /// play build calls (framework/numbers.rivet).
 const AT: &str = "numbers_at";
 
+/// What it calls in the Luau (`runtime::NUMBERS`): the numbers that change at
+/// this step change there.
+pub const STEP: &str = "rivet_numbers_at";
+
 /// A top-level value that holds more numbers than this, a map's heights or
 /// a sound's samples, stays as it is written.
 const MOST_IN_ONE: usize = 400;
@@ -101,11 +105,7 @@ pub fn ready(p: &mut Program, file: &SourceFile) {
             .iter()
             .map(|&l| p.add(TExprKind::Local(l), p.locals[l as usize].ty, span))
             .collect();
-        let expr = p.add(
-            TExprKind::Static("rivet_numbers_at".into(), args),
-            UNIT,
-            span,
-        );
+        let expr = p.add(TExprKind::Static(STEP.into(), args), UNIT, span);
         p.fns[at].body = Block {
             stmts: vec![TStmt::Expr { expr, span }],
             tail: None,
