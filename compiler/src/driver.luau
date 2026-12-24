@@ -284,6 +284,7 @@ local function budgets(): { [EnumItem]: number }
 	end
 	return out
 end
+-- Waits until they come back no further.
 local function await_budgets()
 	local began_to_wait = os.clock()
 	while os.clock() - began_to_wait < 90 do
@@ -296,16 +297,14 @@ local function await_budgets()
 			return
 		end
 		task.wait(1)
-		local steady = full == nil
+		local rising = false
 		for t, n in budgets() do
-			steady = steady and before[t] == n
+			rising = rising or n > before[t]
 		end
-		if steady then
-			full = before
-			return
+		if not rising then
+			break
 		end
 	end
-	-- They don't come back as far as they were: that is no longer waited for.
 	full = budgets()
 end
 local function asked_too_much(): boolean
