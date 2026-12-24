@@ -15,7 +15,7 @@ python3 tests/act-attack/hunt.py --seconds 3600 --keep /tmp/found
 python3 tests/act-attack/hunt.py --seed 7010                  # one game again, cut down
 ```
 
-`cargo test --test act_at_once` runs `short/`, `lies/` and the first 60 random games.
+`cargo test --test act_at_once` runs `short/`, `lies/` and the first 60 random games. Each night `.github/workflows/act.yml` plays new ones for fifty minutes.
 
 ## What a random game has
 
