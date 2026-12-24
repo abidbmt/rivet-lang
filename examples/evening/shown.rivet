@@ -199,7 +199,8 @@ client {
         }
     }
 
-    if let carbine = Weapon.carbine.Clone() as? Carbine {
+    spawn {
+        let carbine = Weapon.carbine.Clone() as? Carbine ?? return
         hand = take_up(carbine, Clips(idle: IDLE, raise: RAISE, reload: RELOAD, reload_empty: RELOAD_EMPTY), SHEET)
     }
 }
