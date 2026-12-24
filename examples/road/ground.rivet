@@ -38,23 +38,35 @@ let BOTTOM = 7          -- and to its bottom
 let RUT = 0.98          -- to the middle of a rut, where wheels go
 let FINE = 4            -- bumps to a metre
 
--- What a box is, for whoever asks what goes through it.
+-- What a box is, for whoever asks what goes through it. All of it hides what is behind it.
 pub enum Kind {
-    -- Walls of a house, and one round a yard or across the road.
+    -- Walls of a house, or round a yard, and what lies across the road.
     Stone
+
+    -- The bank of a hedge, as high as a man's hips.
+    Earth
+    Trunk
+    Iron
     Wood
     Cloth
-    Iron
-    Trunk
 
-    -- Bushes on a bank of earth as high as a man's hips, which no car gets over.
-    Bank
-
-    -- Bushes that hide a hull. A car goes through them, slower.
+    -- Bushes. A car goes through them, slower, and a man doesn't.
     Hedge
 
-    fn soft(self) -> bool {
-        self == .Hedge
+    fn stops_cars(self) -> bool {
+        self != .Hedge
+    }
+
+    fn stops_shells(self) -> bool {
+        match self {
+            Stone => true
+            Earth => true
+            Trunk => true
+            Iron => true
+            Wood => false
+            Cloth => false
+            Hedge => false
+        }
     }
 }
 
@@ -204,7 +216,7 @@ pub struct Valley: CarGround {
         for box in self.near(x, z) {
             let top = box.top()
 
-            if top > best and top < most and not box.kind.soft() and box.covers(x, z) {
+            if top > best and top < most and box.kind.stops_cars() and box.covers(x, z) {
                 best = top
             }
         }
@@ -347,7 +359,7 @@ pub struct Valley: CarGround {
         }
 
         for box in self.near(hull.X, hull.Z) {
-            if not box.kind.soft() and (box.at - hull.Position).Magnitude < (box.size.Magnitude + size.Magnitude) / 2 {
+            if box.kind.stops_cars() and (box.at - hull.Position).Magnitude < (box.size.Magnitude + size.Magnitude) / 2 {
                 meet_box(hull, size, box.frame(), box.size, found)
             }
         }
@@ -358,7 +370,7 @@ pub struct Valley: CarGround {
         let deep = math.clamp(self.deep(at.X, at.Y - chassis.middle.Y), 0, 1.5)
         var back = if deep > 0 { 0.5 * 1000 * 0.8 * 2.2 * deep * speed.Magnitude } else { 0 }
 
-        if self.near(at.X, at.Z).any(|box| box.kind.soft() and box.covers(at.X, at.Z)) {
+        if self.near(at.X, at.Z).any(|box| box.kind == .Hedge and box.covers(at.X, at.Z)) {
             back += HOLDS
         }
 

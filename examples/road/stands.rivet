@@ -40,21 +40,22 @@ fn ground_at(valley: Valley, at: Vector3) -> Vector3 {
     Vector3(at.X, valley.earth(at.X, at.Z), at.Z)
 }
 
--- Boxes along a line, short enough to follow the ground.
-fn block(valley: Valley, from: Vector3, to: Vector3, high: number, deep: number, kind: Kind) {
+-- Boxes along a line, short enough to follow the ground, each from `low` over it to `high`.
+fn block(valley: Valley, from: Vector3, to: Vector3, high: number, deep: number, kind: Kind, low: number = -0.6) {
     let way = to - from
     let count = math.max(math.round(way.Magnitude / 5), 1)
     let turn = -math.deg(math.atan2(way.Z, way.X))
 
     for i in 1..count {
         let at = from + way * ((i - 0.5) / count)
-        valley.stand(at.X, at.Z, way.Magnitude / count + 0.1, high, deep, turn: turn, kind: kind)
+        valley.put(at.X, valley.earth(at.X, at.Z) + low, at.Z, way.Magnitude / count + 0.1, high - low, deep, turn: turn, kind: kind)
     }
 }
 
 -- Bushes on a bank, higher than any car.
 fn bank(valley: Valley, from: Vector3, to: Vector3, chance: Random) {
-    block(valley, from, to, 2.4, 1.6, .Bank)
+    block(valley, from, to, 0.8, 1.8, .Earth)
+    block(valley, from, to, 2.4, 1.3, .Hedge, low: 0.8)
     lay(valley, ["Hedge1", "Hedge2"], from, to, PIECE, chance)
 }
 

@@ -1,6 +1,6 @@
 # The road
 
-The third slice of the plan (step 6): an armoured car on a rutted road, in grey boxes until it is good to crew. Built in parts, each played before the next. Built so far: one drives, a gunner and a commander ride along, men stand in the bed of a truck, the gun fires two kinds of shell, and a car that programs crew fires back. After each hit both crews see it: through which plate, at what angle, and into what. Programs take the seats that no player has.
+The third slice of the plan (step 6): an armoured car on a rutted road, its vehicles in grey boxes until it is good to crew. Built in parts, each played before the next. Built so far: one drives, a gunner and a commander ride along, men stand in the bed of a truck, the gun fires two kinds of shell, and a car that programs crew fires back. After each hit both crews see it: through which plate, at what angle, and into what. Programs take the seats that no player has.
 
 The car is a thing of [rivet.act](../../framework/act.md), and so is each man. One step moves it, 60 times a second, on the server and at once on the driver's own machine. It isn't on Roblox's physics: the step is [rivet.car](../../docs/guides/cars.md)'s, which works out the engine, the springs, the tyres and what the hull runs into. The valley answers it what is under a wheel and what a hull is in. The turret points where its gunner looks, so it answers him at once whoever drives.
 
@@ -25,8 +25,11 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [seats.rivet](seats.rivet) | Who sits where: in, out, and from seat to seat |
 | [outline.rivet](outline.rivet), [shape.rivet](shape.rivet) | The corners of the armour, and the grey body cut from them |
 | [aboard.rivet](aboard.rivet) | A vehicle and its crew as this screen draws them |
-| [surface.rivet](surface.rivet) | The ground as one surface of triangles, from the numbers the wheels use |
-| [world.rivet](world.rivet), [drawn.rivet](drawn.rivet) | The valley, the vehicles and the men as grey boxes |
+| [fields.rivet](fields.rivet), [stands.rivet](stands.rivet) | Whose land is what, and what stands on it: the box that stops something, and the shape that shows it |
+| [surface.rivet](surface.rivet), [beyond.rivet](beyond.rivet) | The ground as one surface of triangles, from the numbers the wheels use, and the hills round the valley |
+| [kit.rivet](kit.rivet), [art/valley/](art/valley) | The shapes the valley is put together from, and the scripts that made them |
+| [world.rivet](world.rivet), [grass.rivet](grass.rivet), [dust.rivet](dust.rivet) | The valley on a player's screen, what grows close to the eye, and the dust behind a car |
+| [drawn.rivet](drawn.rivet) | The vehicles and the men as grey boxes |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
 | [taught.rivet](taught.rivet) | What the road teaches, a key and a few words once: to drive, to show the crew an enemy, the gun, its sight and its other shell |
 | [shots.rivet](shots.rivet), [sounds.rivet](sounds.rivet) | What is seen and heard of a shot |
@@ -34,7 +37,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [proof.rivet](proof.rivet), [shot.rivet](shot.rivet) | The car and the gun against their figures |
 | [rough.rivet](rough.rivet), [played.rivet](played.rivet), [walked.rivet](walked.rivet), [measure.rivet](measure.rivet) | The crew over a bad connection, at other frame rates, at their own keys, and getting in and out |
 | [friends.rivet](friends.rivet) | Programs in the seats that no player has |
-| [seen.rivet](seen.rivet) | The ground one sees against the ground one drives on |
+| [seen.rivet](seen.rivet), [cover.rivet](cover.rivet) | The ground one sees against the ground one drives on; what hides a car and what stops a shell |
 | [steady.rivet](steady.rivet) | The gun and the picture, while the car drives over the ruts |
 
 A new player begins at the wheel, on a straight road of 150 metres, and with W alone stays on it for 230. E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret. The right mouse button looks through the sight, or the commander's glasses: held, or a tap for each of their two steps, and the wheel goes between them. V goes behind the car, and the gunner aims from there too, at the middle of the picture; the ring is where the gun points.
@@ -49,7 +52,21 @@ What a shell goes through, the car loses: its engine, its gearbox, a wheel, the 
 
 Each player's machine makes the ground when the game starts, with Roblox's `EditableMesh`. Studio needs nothing for it. Before the game is published, turn on "Allow Mesh / Image APIs" for it, in the Creator Hub under Experience Settings, Security: without it there is no ground to see.
 
+The valley is Normandy late in the summer of 1944. What each thing stops:
+
+| | A car | A shell | A look |
+|---|---|---|---|
+| A wall, a house, a trunk, the bank of a high hedge | yes | yes | yes |
+| A hedge | slows it | no | yes, a hull; a gunner looks over a low one |
+| A tent, a pole, crates | yes | no | yes |
+
+A ditch runs along the road, 30 to 45 centimetres deep.
+
+To change a shape or a picture: `art/valley/src/` holds the scripts, each says at its top how it runs, and they need `pip install bpy`. `rivet assets` uploads the files, and then `python3 art/valley/src/materials.py` writes the materials. The ground is our own surface and not Roblox's terrain: that has a corner each 1.12 metres, so it fills in the ruts (measured on Roblox: 7 centimetres too high in a rut against the road's middle).
+
 ## Whose work is in it
+
+The valley's pictures are Poly Haven's, all CC0: [credits.toml](credits.toml) names each and its maker.
 
 The sounds of shots and steel are the farm's file, slowed down: see [its list](../farm/README.md#whose-work-is-in-it). The engine's, [engine.ogg](sounds/engine.ogg), is worked out by a program: six cylinders at 1,500 turns, no recording.
 

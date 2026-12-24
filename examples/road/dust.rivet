@@ -7,6 +7,11 @@ use rivet.sky.{sky}
 -- The dust a car leaves behind it on a dry road. It hangs where it rose and goes with the wind, so it gives a car away
 -- that a hedge hides.
 
+asset struct Puff {
+    @id("rbxasset://textures/particles/smoke_main.dds")
+    cloud: Image
+}
+
 -- From this speed on, in metres a second, and what it raises at 50 km/h.
 let SLOWEST = 3
 let FULL = 13.9
@@ -18,6 +23,7 @@ struct Trail {
 }
 
 client let trails: [int: Trail] = [:]
+
 client let holder = Part(
     Name: "Dust",
     Size: Vector3(1, 1, 1),
@@ -32,7 +38,7 @@ client fn trail() -> Trail {
     let at = Attachment(Parent: holder)
 
     let puffs = ParticleEmitter(
-        Texture: "rbxasset://textures/particles/smoke_main.dds",
+        Texture: Puff.cloud,
         Color: ColorSequence(Color3.fromRGB(196, 180, 150)),
         LightInfluence: 1,
         Lifetime: NumberRange(3, 6),
