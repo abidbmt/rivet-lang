@@ -266,6 +266,7 @@ What must go back together is one thing. Two cars that crash into each other are
 - `at.things()`, `at.thing(id)`: the things this side knows, the oldest first on every side.
 - `at.seen(other)`: a copy of another thing as the player's screen showed it when they acted, by the steps that screen was told of. Judge a hit by it: its `near` and the age of each `Since` are theirs. Change `other`, not the copy. The server's `other` may have died since: test that too, under `at.server`.
 - `at.place(thing)`: where it stood on that screen, to a part of a step, or where the step's own thing stands now. `nil` where `rules.place` gave none. Aim at this, not at a place read from `at.seen(other).near`, which is of a whole step.
+- `at.near(thing)`: its `near` as that screen drew it, a copy between two steps: how far it crouched and leaned when the shot met it.
 - `at.tell(event)`: everybody near hears it once: this player at once, the others from the server. The function given to `screen_of` plays it. The two sides' tellings are one event when they are within half a second and hold the same, places within 4 studs and numbers with a fraction within a tenth.
 
 ## Since
@@ -322,6 +323,9 @@ use rivet.act.{Nothing, ThingKind}
 
 pub struct Post {
     at: CFrame = CFrame()
+
+    -- 0 stands, 1 is down on one knee.
+    crouch: number = 0
 }
 
 fn guard_rules() -> Rules[Post, Nothing, Nothing, Nothing, Nothing] {
@@ -332,6 +336,7 @@ fn guard_rules() -> Rules[Post, Nothing, Nothing, Nothing, Nothing] {
         hands: Nothing(),
         step: |guard, at| {
             guard.near.at = CFrame(math.sin(at.now()) * 20, 3, 0)
+            guard.near.crouch = math.abs(math.sin(at.now() / 4))
         },
         place: |guard| guard.near.at,
         kind: |_| .Person,
@@ -441,6 +446,17 @@ What happens then, with nothing to write:
 
 Give `host` its third function, below: what moves is told 30 times a second, and a lost message holds nothing up.
 
+**A body** needs more than a place: how far somebody crouches, leans and has walked in this very frame. `screen.near(thing)` gives a copy of its `near` between two steps, for your own thing, for others and for cars, and `at.near(thing)` gives the server the same one for the shot:
+
+```rivet
+-- From the feet to the eyes, in studs.
+client fn eyes_of(guard: Thing[Post, Nothing, Nothing, Nothing]) -> number {
+    5 - 2 * guards.near(guard).crouch
+}
+```
+
+Numbers, `Vector3`s and `CFrame`s in it are on their way from one step to the next, and an angle that passes a whole turn goes the short way. A whole number, a text and a case stay until the step that changed them. Where it stands is `screen.place`, which is smoother. With `nearer`, a body is so many steps older than its place: only the place is guessed.
+
 Two things are yours to watch:
 
 - **`place` is worked out from what `near` holds and the step changes.** A place that comes from a `since.age()` moves on without anybody being told, so the others see it stand.
@@ -457,7 +473,7 @@ client remote fn show_newest(packet: Packet, near: [Near], own: [Own]) {
 }
 ```
 
-Say in `rules.close` when a guess was near enough, `|mine, told| -> bool`, or each rounding sends it back. When it still goes back, `screen.moved = |thing, before| { ... }` gives its `near` as it was, to ease the drawn car over.
+Say in `rules.close` when a guess was near enough, `|mine, told| -> bool`, or each rounding sends it back, and in `rules.close_own` the same of `own`. When it still goes back, `screen.moved = |thing, before| { ... }` gives its `near` as it was, to ease the drawn car over.
 
 ## Rules
 

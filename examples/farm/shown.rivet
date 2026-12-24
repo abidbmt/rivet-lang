@@ -6,7 +6,7 @@ use field.{Stuff, my_field}
 use gun.{by_feel}
 use hold.{LENS, MUZZLE}
 use measure.{answered, struck}
-use numbers.{METRE}
+use numbers.{METRE, numbers}
 use others.{gun_of, stance_of}
 use rounds.{Hit, Met, Round, flies, flies_on}
 use sounds.{load_sounds, one_of, play}
@@ -45,6 +45,7 @@ type Store = ReplicatedStorage {
 
 struct Hand {
     carbine: Carbine
+    taken: number = os.clock()
     root: BasePart
     bones: [Bone] = []
 
@@ -76,6 +77,9 @@ client let TRIGGER = 9
 client let LEFT_ARM = 11
 client let FINGER = 36
 
+-- The red dot, in studs: twice the width of a hand at a hundred metres. The least that can still be seen.
+client let DOT = 0.002
+
 -- How far the hand holds a magazine up to look at it.
 client let LOOKED_AT = Vector3(-0.4, 0.3, -0.1)
 
@@ -98,6 +102,11 @@ client fn take_up() {
     }
 
     load_sounds(carbine.Voice)
+    made.dot.Size = Vector3.one * DOT
+
+    -- Heard and seen once by nobody: Roblox loads a picture or a sound only when it is first wanted, and the
+    -- first shot would come without its flash and late to the ear.
+    play("shot1", 0)
     hand = made
 }
 
@@ -254,9 +263,10 @@ pub client fn draw_gun() {
     -- The flash lives 45 ms.
     let bright = if since < 0.045 { math.max(math.exp(-since / 0.016), 0.2) } else { 0 }
     hand.flash.CFrame = there * CFrame(MUZZLE + Vector3(0, 0, -0.1))
-    hand.flash.Face.Enabled = bright > 0.05
+    let loads = os.clock() - hand.taken < 3
+    hand.flash.Face.Enabled = bright > 0.05 or loads
     hand.flash.Face.Size = UDim2.fromScale(1.3 * flashes, 1.3 * flashes)
-    hand.flash.Face.Picture.ImageTransparency = 1 - math.min(1, bright * 1.5)
+    hand.flash.Face.Picture.ImageTransparency = 1 - math.clamp(bright * 1.5, if loads { 0.02 } else { 0 }, 1)
     hand.flash.Light.Enabled = bright > 0.05
     hand.flash.Light.Brightness = 2.2 * bright * flashes
 }
@@ -367,6 +377,46 @@ client fn crack(round: Round, man: Soldier) {
     }
 }
 
+-- The half paces each soldier has gone, as this screen shows them.
+client let paces: [int: int] = [:]
+
+-- A foot that comes down is heard: a run over the yard, a crouched step hardly over a room.
+client fn hear_steps() {
+    let me = screen.own()
+
+    for man in screen.things() {
+        let mine = man.id == me?.id
+        let near = if mine { shown } else { stance_of(man).near }
+        let gone = math.floor(near.stride / (numbers.aiming.pace * METRE / 2))
+
+        if gone == (paces[man.id] ?? gone) or fallen(near) {
+            paces[man.id] = gone
+            continue
+        }
+
+        paces[man.id] = gone
+        let speed = near.velocity.Magnitude / METRE
+        let loud = math.clamp(speed / numbers.walking.run_speed, 0.1, 1) * if near.crouch > 0.5 { 0.4 } else { 1 }
+
+        if mine {
+            play(one_of("step", 4), 0.5 * loud)
+            continue
+        }
+
+        let carries = 8 + 42 * loud
+
+        if (man.near.at - shown.at).Magnitude < carries * METRE {
+            play(one_of("step", 4), 1.6 * loud, at: man.near.at, carries: carries)
+        }
+    }
+
+    for (id, _) in paces {
+        if screen.at.thing(id) == nil {
+            paces.remove(id)
+        }
+    }
+}
+
 -- Bullets fly on screen as they do on the server, among the others as this screen drew them.
 pub client fn draw_shots(dt: number) {
     flying.retain(|one| {
@@ -389,6 +439,7 @@ pub client fn draw_shots(dt: number) {
     })
 
     hear_hands()
+    hear_steps()
 }
 
 client fn flash_of(id: int) {
@@ -418,8 +469,8 @@ client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
         }
     } else {
         flash_of(of)
-        play(one_of("shot", 6), 1, at: from, carries: 400)
-        play("tail", 0.6, at: from, carries: 400)
+        play(one_of("shot", 6), 1, at: from, carries: 400, near: 8)
+        play("tail", 0.6, at: from, carries: 400, near: 8)
     }
 
     flying.push(Flying(round: Round(of: of, number: number, flight: shot(from, way), came: from)))

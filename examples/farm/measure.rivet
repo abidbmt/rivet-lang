@@ -16,12 +16,24 @@ struct Measured {
 
 client var measured = Measured()
 client var waited = 0
+
+-- How often the server put this player elsewhere by a centimetre or more, and the farthest, in metres.
+client var moves = 0
+client var farthest = 0.0
 client var answers = false
 
 -- The player pressed something that a frame has to answer.
 pub client fn pressed() {
     measured.pressed = os.clock()
     waited = 0
+}
+
+-- The server put the player so many metres from where they were.
+pub client fn put_right(far: number) {
+    if far > 0.01 {
+        moves += 1
+        farthest = math.max(farthest, far)
+    }
 }
 
 -- What the press asked for is in the frame about to be drawn.
@@ -59,7 +71,7 @@ server remote fn log(player: Player, line: string) {
 client {
     if RunService.IsStudio() {
         every(5) {
-            log("{measured.frames} frames, the slowest {math.round(measured.slowest * 1000)} ms; frames until shown: {measured.answers.map(|n| "{n}").join(" ")}; put right {screen.backs} times; {screen.at.tick - screen.view} steps ahead")
+            log("{measured.frames} frames, the slowest {math.round(measured.slowest * 1000)} ms; frames until shown: {measured.answers.map(|n| "{n}").join(" ")}; went back {screen.backs} times, which moved the player {moves} times, {math.round(farthest * 100)} cm at most; {screen.at.tick - screen.view} steps ahead")
             measured = Measured()
         }
     }
