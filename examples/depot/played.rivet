@@ -33,3 +33,11 @@ test("nobody commands the other side's men, or sends any into a wall") {
     command(ana, [1], .Walk(Vector3(252, 0, 20)), false)
     expect(man.task == nil)
 }
+
+test("a battle goes on by itself for half a minute, watched by one who came late") {
+    await join("Ana")
+    await task.wait(10)
+    await join("Bo")
+    await task.wait(20)
+    expect(Unit.len() > 0)
+}

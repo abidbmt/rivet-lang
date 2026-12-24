@@ -9,6 +9,8 @@ use fight.{shots, fallen}
 use wire.{Fresh, Flash, compare, fresh_of}
 use shown.{see_start, see_moves, see_fresh, see_gone, see_shots}
 use foe.{think}
+use guns.{plants, fired}
+use plant_shown.{BeltView, ShellView, see_plant, see_belts, see_shells}
 
 -- The game on the server: who commands which side, the battle's steps, and what each side is told.
 
@@ -40,7 +42,33 @@ fn begin_battle() {
     count_men()
 
     for player in Players.playing() {
-        see_start(player, Seat.of(player)?.side ?? 1)
+        let side = Seat.of(player)?.side ?? 1
+        see_start(player, side)
+        show_plant(player, side)
+    }
+}
+
+fn show_plant(player: Player, side: int) {
+    let factory = plants[side].factory
+    let belts = factory.belts.map(|belt| BeltView(put: belt.put.copy(), taken: belt.taken))
+    see_plant(player, side, tick, belts, factory.works.map(|works| works.why))
+}
+
+-- What changed on a side's belts, and the shells that a side sees fly or land.
+fn tell_of_plant(side: int, players: [Player]) {
+    let factory = plants[side].factory
+    let changed = factory.puts.len() + factory.takes.len() + factory.stopped.len() > 0
+    let shells = fired.filter(|shell| shell.side == side or sees(side, shell.to) or sees(side, shell.from))
+
+    for player in players {
+        if changed {
+            let numbers = factory.stopped.map(|works| works.number)
+            see_belts(player, tick, factory.puts, factory.takes, numbers, factory.stopped.map(|works| works.why))
+        }
+
+        if shells.len() > 0 {
+            see_shells(player, shells.map(|shell| ShellView(from: shell.from, to: shell.to, steps: shell.lands - shell.fired)))
+        }
     }
 }
 
@@ -60,6 +88,7 @@ on Players.entered |player| {
     let seat = Seat.of(player) ?? return
     seat.side = side
     see_start(player, side)
+    show_plant(player, side)
     let known: [Fresh] = []
 
     for unit in Unit {
@@ -125,6 +154,7 @@ fn tell() {
 
     for side in 1..2 {
         let players = players_of(side)
+        tell_of_plant(side, players)
         let gone = fallen.filter(|loss| loss.known // side % 2 == 1).map(|loss| -loss.id)
         let fresh: [Fresh] = []
 
