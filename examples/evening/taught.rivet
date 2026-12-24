@@ -26,7 +26,7 @@ pub text Taught in English {
     Map => "Your map"
     Follow(name: string, way: string, metres: int) => "Follow {name}: {metres} metres, {way}"
     Breath => "Hold your breath"
-    Truck(way: string) => "Your truck, {way}"
+    Truck(way: string) => "Walk to your truck, {way}"
 }
 
 pub let lessons = goals(Lesson.cases, |lesson| "{lesson}")
@@ -191,7 +191,6 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
         )
         Truck => Ask(
             text: Taught.Truck(way: way(to_truck())),
-            key: Keys.hand,
             needed: || {
                 let off = to_truck() ?? return false
                 free() != nil and Led.mine.by != 0 and Led.mine.far and off.Magnitude < NEAR * METRE

@@ -207,7 +207,7 @@ test("each key is drawn by the name a player knows, a mouse button without one, 
     expect(screen.reads == "Shield up")
     press(ana, .MouseRightButton)
     scene.corner = true
-    await task.wait(7)
+    await task.wait(22)
     expect(screen.reads == "Q | E | Lean out")
     press(ana, .Q)
     await task.wait(8)
@@ -239,7 +239,7 @@ test("one goal waits for another, and one the screen decides nothing about waits
     expect(lessons.finish(ana, .Chest))
     expect(not lessons.finish(ana, .Chest))
     expect(lessons.finish(ana, .Shield))
-    await task.wait(7)
+    await task.wait(22)
     expect(Screen.of(ana)!.says == "Heavy")
     press(ana, .R)
     await task.wait(0.5)

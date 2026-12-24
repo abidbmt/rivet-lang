@@ -1,12 +1,12 @@
 use rivet.goals.{Ask, RivetGoals, goals, teach}
+use rivet.melee.{Fighting}
 use arena.{arena, screen, shows}
-use blade.{blow_of}
-use fighter.{Near, kind_of, start}
-use foes.{Foe, foe, foes, remove}
+use fighter.{Led, fight, kind_of, start}
+use foes.{foe, minds}
 use keys.{Keys}
 use map.{middle}
-use numbers.{SIGN_NEAR}
-use person.{plays, shown_near}
+use numbers.{METRE, SIGN_NEAR}
+use person.{plays}
 
 -- What the crypt teaches: what nobody finds by themselves, each when the fight first asks for it.
 
@@ -18,7 +18,7 @@ pub enum Lesson {
 
 pub text Taught in English {
     Shield => "Shield up"
-    Parry => "Late, to parry"
+    Parry => "Just before the hit: parry"
     Heavy => "Breaks a shield"
 }
 
@@ -32,21 +32,21 @@ client var barred_at = -100.0
 client var parried = false
 
 -- Whether an enemy near the player is like this, as their screen shows it.
-client fn near_me(like: fn(Near) -> bool) -> bool {
+client fn near_me(like: fn(Fighting) -> bool) -> bool {
     let me = screen.own() ?? return false
 
-    if plays() or me.near.doing == .Fallen {
+    if plays() or not me.near.fight.up() {
         return false
     }
 
     screen.things().find(|foe| {
         let far = (foe.near.at - me.near.at).Magnitude
-        foe.near.side != me.near.side and far < SIGN_NEAR and like(shown_near(foe))
+        foe.near.side != me.near.side and far < SIGN_NEAR and like(fight.drawn(screen, foe))
     }) != nil
 }
 
 client fn strikes_near() -> bool {
-    if near_me(|foe| blow_of(foe) != nil) {
+    if near_me(|foe| foe.move() != nil) {
         struck_at = os.clock()
     }
 
@@ -54,7 +54,7 @@ client fn strikes_near() -> bool {
 }
 
 client fn bars_the_way() -> bool {
-    if near_me(|foe| foe.doing == .Guard) {
+    if near_me(|foe| foe.guards()) {
         barred_at = os.clock()
     }
 
@@ -63,8 +63,7 @@ client fn bars_the_way() -> bool {
 
 client fn swings_heavy() -> bool {
     let me = screen.own() ?? return false
-    let (_, blow) = blow_of(me.near) ?? return false
-    blow == kind_of(me.near).heavy
+    kind_of(me.near).kit.move(me.near.fight.move() ?? return false).breaks
 }
 
 client fn ask(lesson: Lesson) -> Ask[Lesson] {
@@ -73,7 +72,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             text: Taught.Shield,
             key: Keys.guard,
             needed: strikes_near,
-            done: || screen.own()?.near.doing == .Guard,
+            done: || screen.own()?.near.fight.guards() ?? false,
             wait: 1,
         )
         Parry => Ask(
@@ -96,7 +95,10 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
 client {
     shows.push(|noise| {
         match noise {
-            Parry(of, _) => if of == screen.own()?.id { parried = true }
+            Fight(clash) => match clash {
+                Parries(of, _) => if of == screen.own()?.id { parried = true }
+                _ => {}
+            }
             _ => {}
         }
     })
@@ -108,9 +110,9 @@ client {
 -- A player who does each
 ------------------------------------------------------------------------
 
-fn alone_with(player: Player, kind: string) -> Foe {
-    for one in foes.copy() {
-        remove(one)
+fn alone_with(player: Player, kind: string) -> Led {
+    for one in minds.all.copy() {
+        minds.remove(one)
     }
 
     let man = arena.of(player)[1]
@@ -132,9 +134,14 @@ test fn learn(player: Player, lesson: Lesson) {
         }
 
         -- Nobody dies of a lesson, though the friends strike too.
-        man.near.health = 100
-        enemy.man.near.health = 60
+        man.near.fight.health = 100
+        enemy.man.near.fight.health = 60
         raised -= 1
+
+        -- It would rather have gone after a friend.
+        if (enemy.man.near.at - man.near.at).Magnitude > 3 * METRE {
+            enemy.man.near.at = man.near.at + Vector3(0, 0, -2 * METRE)
+        }
 
         if raised == 0 {
             release(player, .MouseRightButton)
@@ -148,8 +155,10 @@ test fn learn(player: Player, lesson: Lesson) {
                 }
             }
             Parry => {
-                if let (blow, _) = blow_of(enemy.man.near) {
-                    if raised < -30 and enemy.man.near.since.age() > blow.wind - 0.05 {
+                let foe = enemy.man.near
+
+                if let place = foe.fight.move() {
+                    if raised < -30 and foe.fight.since.age() > kind_of(foe).kit.move(place).winds - 0.05 {
                         hold(player, .MouseRightButton)
                         raised = 20
                     }
@@ -181,7 +190,7 @@ test("each lesson of the crypt is asked when the fight needs it, and done, in bo
         await task.wait(1)
 
         -- On Roblox a test's player has no screen.
-        if not arena.of(back)[1].hands.there {
+        if not arena.of(back)[1].hands.fight.there {
             return
         }
 

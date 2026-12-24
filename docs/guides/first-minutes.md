@@ -63,7 +63,7 @@ In Luau this is a flag in the save for each hint, a loop that looks when to show
 | `stays` | `true` for what a player can't go on without: the line stays until it is done |
 | `wait` | So many seconds it is needed before it shows, 3 if you say nothing |
 
-`wait` is what keeps a tutorial out of the way: whoever knows the key uses it within three seconds, and never sees a word. One line shows at a time. It goes when the goal is done, when it isn't needed any more, or after nine seconds, and comes three times a visit at most. Five seconds pass before the next one.
+`wait` is what keeps a tutorial out of the way: whoever knows the key uses it within three seconds, and never sees a word. One line shows at a time. It goes when the goal is done, when it isn't needed any more, or after nine seconds, and comes three times a visit at most. Twenty seconds pass before the next one, unless that one `stays`: a player who is taught one key after another leaves.
 
 A goal with neither `key` nor `done` is finished by the server, with `finish`. It gives `true` the first time only, which is the moment for a reward:
 
