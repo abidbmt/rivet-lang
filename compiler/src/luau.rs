@@ -86,6 +86,15 @@ const VECTOR_TWINS: &[(&str, &str)] = &[
     ("Dot", "dot"),
 ];
 
+/// Vector3's methods that a test off Roblox has besides (`Vector3` in
+/// `runtime::TESTS`), since a Luau vector has no methods of its own.
+const VECTORS_OFF_ROBLOX: &[&str] = &["Lerp", "Max", "Min"];
+
+/// Whether a method of a Vector3 runs off Roblox too.
+pub fn vector_off_roblox(method: &str) -> bool {
+    VECTOR_TWINS.iter().any(|(m, _)| *m == method) || VECTORS_OFF_ROBLOX.contains(&method)
+}
+
 /// Luau's reserved words, which no Luau local may be named.
 const LUAU_KEYWORDS: &[&str] = &[
     "and", "break", "continue", "do", "else", "elseif", "end", "false", "for", "function", "if",
@@ -976,6 +985,12 @@ fn write_with(
     }
     if used.iter().any(|&e| checked_division(program, e)) {
         w.lines(crate::runtime::NONZERO);
+    }
+    for (path, _, text) in crate::runtime::LERPS {
+        let is = |e: TExprId| matches!(&program.expr(e).kind, TExprKind::Static(p, _) if p == path);
+        if used.iter().any(|&e| is(e)) {
+            w.lines(text);
+        }
     }
     if used.iter().any(|&e| whole_call(program, e)) {
         w.lines(crate::runtime::WHOLE);
@@ -5003,18 +5018,24 @@ impl Writer<'_> {
             Ty::Data(d, _) => {
                 let name = &api.datatypes[*d as usize].name;
                 match name.as_str() {
+                    // One whose numbers end may still have no length: Roblox's
+                    // vectors are 32 bits (`endless` in wire.rs).
                     "Vector3" => {
-                        format!("typeof({v}) == \"Vector3\" and ({v}.X + {v}.Y + {v}.Z) * 0 == 0")
+                        format!("typeof({v}) == \"Vector3\" and vector.dot({v}, {v}) * 0 == 0")
                     }
-                    "Vector2" => format!("typeof({v}) == \"Vector2\" and ({v}.X + {v}.Y) * 0 == 0"),
+                    "Vector2" => format!(
+                        "typeof({v}) == \"Vector2\" and {v}.X * {v}.X + {v}.Y * {v}.Y < {:e}",
+                        wire::FAR
+                    ),
                     "Color3" => {
                         format!("typeof({v}) == \"Color3\" and ({v}.R + {v}.G + {v}.B) * 0 == 0")
                     }
-                    // Its point (1, 1, 1) is made of all its twelve numbers,
-                    // so one that isn't real shows there.
-                    "CFrame" => format!(
-                        "typeof({v}) == \"CFrame\" and vector.magnitude({v} * Vector3.one) * 0 == 0"
-                    ),
+                    "CFrame" => {
+                        let long = ["Position", "XVector", "YVector", "ZVector"]
+                            .map(|part| format!("vector.magnitude({v}.{part})"))
+                            .join(" + ");
+                        format!("typeof({v}) == \"CFrame\" and ({long}) * 0 == 0")
+                    }
                     _ => format!("typeof({v}) == \"{name}\""),
                 }
             }
@@ -9853,10 +9874,7 @@ impl Writer<'_> {
     /// method does, with the same result for every value tried on Roblox
     /// (bench/vector-twins), if it has one.
     fn vector_twin(&self, o: TExprId, method: &str) -> Option<&'static str> {
-        let Ty::Data(d, _) = self.p.types.get(self.p.expr(o).ty) else {
-            return None;
-        };
-        if crate::roblox::api().datatypes[*d as usize].name != "Vector3" {
+        if !self.p.types.is_vector3(self.p.expr(o).ty) {
             return None;
         }
         VECTOR_TWINS
@@ -11589,6 +11607,13 @@ impl Writer<'_> {
                     let all: Vec<String> = it.map(|v| v.text).collect();
                     return Val::atom(format!("vector.{twin}({})", all.join(", ")));
                 }
+                if self.testing
+                    && VECTORS_OFF_ROBLOX.contains(&name.as_str())
+                    && self.p.types.is_vector3(self.p.expr(*o).ty)
+                {
+                    let all: Vec<String> = it.map(|v| v.text).collect();
+                    return Val::atom(format!("Vector3.{name}({})", all.join(", ")));
+                }
                 if self.voices
                     && args.is_empty()
                     && (name == "Play" || name == "Stop")
@@ -11663,7 +11688,9 @@ impl Writer<'_> {
             TExprKind::Static(path, args) => {
                 let vs = self.values(args);
                 let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
-                let text = format!("{path}({})", args.join(", "));
+                let own = crate::runtime::LERPS.iter().find(|(p, ..)| p == path);
+                let name = own.map_or(path.as_str(), |(_, name, _)| name);
+                let text = format!("{name}({})", args.join(", "));
                 if self.one_zero.contains(&e) {
                     Val {
                         text: format!("{text} + 0"),

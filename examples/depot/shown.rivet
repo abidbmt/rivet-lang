@@ -68,6 +68,8 @@ client fn hear(tick: int) {
     began = if began_then < began { began_then } else { math.lerp(began, began_then, 0.01) }
 }
 
+let AHEAD = 90              -- studs before one's base: the first picture shows the map, and little beyond its edge
+
 pub client fn step_now() -> number {
     (os.clock() - began) / STEP
 }
@@ -80,7 +82,7 @@ pub client remote fn see_start(side: Side) {
     shown.clear()
     began = math.huge
     my_side = side
-    eye.focus = base_of(side)
+    eye.focus = base_of(side) + Vector3(side.ahead() * AHEAD, 0, 0)
 }
 
 pub client remote fn see_fresh(tick: int, fresh: [Fresh]) {

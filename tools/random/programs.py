@@ -49,7 +49,7 @@ value struct V: Scored {
     }
 }
 var truth = true
-var never = false
+var never_so = false
 var g0 = 3
 let gl: [int] = [5, 1, 4]
 let gm: [int: int] = [2: 7]
@@ -148,7 +148,7 @@ var hook: fn() -> int = || 0
 fn unhook() {
     hook = || 1
     truth = not truth
-    never = not never
+    never_so = not never_so
 }
 fn same[T](x: T) -> T {
     x
@@ -337,6 +337,7 @@ struct Bag[T] {
 }
 let bag: Bag[int] = Bag(all: [2, 3])
 let bytes = buffer.create(64)
+var share = 0.5
 fn add_to[T](xs: [T], thing: T) {
     if xs.len() < 30 { xs.push(thing) }
 }
@@ -373,6 +374,10 @@ struct Lot {
     bid: int = 0
     by: [int] = []
     goal: Goal = .Idle
+    @sent(nearest: 1 / 8)
+    weight: number = 0
+    @sent(never)
+    secret: int = 7
 }
 struct Sold {
     bid: int = 0
@@ -421,12 +426,12 @@ fn hit(p: Player) -> int {
     stats.runs.push(g0)
     stats.hits
 }
-fn sent() -> string {
-    "{total_bid} {lot.bid} {lot.by.map(|n| "{n}").join(" ")} {lot.goal == .Idle}"
+fn lot_text() -> string {
+    "{total_bid} {lot.bid} {lot.by.map(|n| "{n}").join(" ")} {lot.goal == .Idle} {math.round(lot.weight * 8)}"
 }
-fn sent_to(p: Player) -> string {
+fn all_text(p: Player) -> string {
     let stats = Stats.of(p) ?? return ""
-    "{sent()} {stats.hits} {stats.runs.map(|n| "{n}").join(" ")}"
+    "{lot_text()} {stats.hits} {stats.runs.map(|n| "{n}").join(" ")}"
 }
 let saw: [string: string] = [:]
 server remote fn sees(player: Player, text: string) {
@@ -434,14 +439,15 @@ server remote fn sees(player: Player, text: string) {
 }
 client remote fn look() {
     let stats = Stats.mine
-    sees("{sent()} {stats.hits} {stats.runs.map(|n| "{n}").join(" ")}")
+    let told = if lot.secret == 7 { "" } else { " and the secret" }
+    sees("{lot_text()} {stats.hits} {stats.runs.map(|n| "{n}").join(" ")}{told}")
 }
 fn compare(p: Player) {
-    let first_sent = sent_to(p)
+    let first_sent = all_text(p)
     await task.wait(1)
     look(p)
     await task.wait(1)
-    let last_sent = sent_to(p)
+    let last_sent = all_text(p)
     let shows = saw[p.Name] ?? return
     if first_sent == last_sent and shows != last_sent {
         print("WRONG: {p.Name} has {shows}, not {last_sent}")
@@ -1131,6 +1137,7 @@ class Maker:
             ("turn-over", 2, lambda: n("do", "turn_over(", r.choice([self.owned(s), "team", "foes", "grid"]), ")")),
             ("store", 2, lambda: n("do", *r.choice([("store(", self.map(s), ", ", v("int", 1), ", ", self.small(s)), ("store(kept, ", self.small(s, 1), ", ", v("P"))]), ")")),
             ("write-byte", 2, lambda: n("do", "buffer.writei32(bytes, wire(", v("int"), "), ", self.small(s), ")")),
+            ("share", 4, lambda: self.fraction(s)),
             ("copy-bytes", 1, lambda: n("do", "buffer.", r.choice(["copy(bytes, 8, bytes, 0, 24)", "fill(bytes, 4, 1, 8)"]))),
             ("push-row", 2, lambda: n("raw", "if grid.len() < 9 ", block(n("do", "grid.push(", v("[int]"), ".copy())")))),
             ("set-cell", 2, lambda: n("set", f"grid[{r.choice([1, 2])}][1]", r.choice([" = ", " += "]), self.small(s))),
@@ -1167,6 +1174,8 @@ class Maker:
                 ("shuffle", 1, lambda: n("do", "Random.new(", self.number(1, 9), ").Shuffle(", self.owned(s), ")")),
                 ("set-lot", 2, lambda: n("set", "lot.bid", r.choice([" = ", " += "]), self.small(s))),
                 ("new-lot", 1, lambda: n("raw", "lot = Lot(bid: ", v("int"), ", goal: .Rest(", v("int"), "))")),
+                ("weigh-lot", 2, lambda: n("do", "lot.weight", r.choice([" = ", " += "]), self.small(s), " / 10")),
+                ("hide-lot", 1, lambda: n("do", "lot.secret = ", self.small(s))),
                 ("push-lot", 1, lambda: n("raw", "if lot.by.len() < 30 ", block(n("do", "lot.by.push(", v("int"), ")")))),
                 ("ring", 3, lambda: n("do", "rang(", v("int"), ")")),
                 ("hear", 3, lambda: n("do", "hear(", v("Player", 1), ", ", self.small(s), ", ", v("[int]"), ", ", v("E"), ", Foe(x: ", v("int"), "))")),
@@ -1688,9 +1697,23 @@ print("handed {{{turns}}} {{{xs}.len()}}")"""
             lines.append(Node("raw", ["spawn ", block([Node("raw", ['print("back {', call, '}")'])])]))
         return lines + [Node("raw", ["spawn ", block([Node("raw", ["await task.wait(60)"]), *self.shown()])])]
 
+    def fraction(self, s):
+        """A line that works out a number with a fraction, whose last digit native code must share."""
+        n = lambda: self.small(s)
+        part = str(self.rng.randint(1, 99) / 100)
+        value = self.rng.choice([
+            lambda: ["math.lerp(share, ", n(), f" * 0.31 % 1, {part})"],
+            lambda: ["math.lerp(", n(), " / 7, share, share)"],
+            lambda: [f"(share * {part} + ", n(), " / 3) % 1"],
+            lambda: ["math.sqrt(math.abs(share + ", n(), f" * {part})) % 1"],
+            lambda: [f"math.sin(share + {part}) ^ 2"],
+            lambda: ["(Vector3(share, ", n(), f", 1) * {part}).Magnitude % 1"],
+        ])
+        return [Node("do", ["share = ", *value()])]
+
     def shown(self, more=()):
         """Lines that print what every top-level name holds."""
-        names = ("gl", "gp", "g0", "Spark.len()", "gb", "hall", "kit", "ups", "downs", "tiles", "seen", "team", "gm", "grid", "kept", "bag", "string.len(buffer.tostring(bytes))", *more)
+        names = ("gl", "gp", "g0", "Spark.len()", "gb", "hall", "kit", "ups", "downs", "tiles", "seen", "team", "gm", "grid", "kept", "bag", "string.len(buffer.tostring(bytes))", "share", *more)
         return [Node("raw", [f"print({n})"]) for n in names] + from_text(END)
 
     def on_server(self):
