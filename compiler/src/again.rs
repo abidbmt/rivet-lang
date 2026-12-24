@@ -973,7 +973,8 @@ impl Walk<'_> {
             | TExprKind::ShowItem(..)
             | TExprKind::Remake { .. }
             | TExprKind::Dirty(..)
-            | TExprKind::Synced(_) => {}
+            | TExprKind::Synced(_)
+            | TExprKind::Tuned(..) => {}
         }
         for c in p.children(e) {
             self.expr(c, frame);
