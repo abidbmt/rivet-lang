@@ -89,6 +89,9 @@ struct RivetWalk {
 pub struct Ways {
     cell: number                        -- studs across a square
     corner: Vector3
+
+    -- Its own from here on: no game sets these.
+
     wide: int                           -- squares, made up to whole blocks
     deep: int
     real_wide: int
@@ -492,7 +495,7 @@ pub struct Ways {
         self.kept_out(along, radius, floor)
     }
 
-    -- Everything from here on is for the questions above.
+    -- Its own from here on, for the questions above.
 
     fn fresh(self) {
         if self.torn.len() > 0 or self.tied.len() > 0 {

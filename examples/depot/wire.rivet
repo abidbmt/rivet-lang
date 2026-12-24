@@ -1,143 +1,130 @@
-use crowd.{STEP}
+use march.{STEP}
 use ground.{dot}
-
 use sides.{Side}
-use units.{Unit, Kind}
-use map.{FIELD, base_of}
-use battle.{muster, step_battle}
-use orders.{give}
+use squads.{Squad, Kind}
 
--- What a client is told of units. It moves every unit on by itself, straight ahead at the pace it was last
--- told, and the server does the same sum: it speaks only of those who are no longer where the clients
--- think. So a crowd that marches costs little, and one that jostles costs more.
+-- What a client is told of squads. It moves each on by itself, straight ahead at the pace it was last told, and
+-- the server does the same sum: it speaks only of those who are no longer where the clients think, or who changed.
+-- Where the men of a squad stand no one says at all: each client works that out.
 
-let SLACK = 0.5             -- studs that a unit may be from where the clients think
-let ALIKE = 0.7             -- how much its way may be like the one they were told, from 1 for the same: 45 degrees
-let SPOTS = 8               -- places to a stud
+let SLACK = 1.5             -- studs that a squad may be from where the clients think
+let ALIKE = 0.96            -- how much its front may be like the one they were told, from 1 for the same: 16 degrees
+let SPOTS = 4               -- places to a stud
 let FARTHEST = 4095         -- the last place of the map
-let TURNS = 64              -- ways to walk
+let TURNS = 64              -- ways to face
+let LEVELS = 15             -- how whole a car is, and
+let PINS = 3                -- how pinned a squad, in so many steps
 
--- Where a unit was in a step, and how it walks on from there.
-pub struct Move {
+pub struct Word {
     id: int
     x: int
     z: int
-    turn: int
+    turn: int               -- where it faces
+    heads: int              -- which way it goes
     pace: int
+    line: bool              -- or a column
+    men: int                -- a bit for each who stands
+    whole: int
+    pinned: int
+    foe: int                -- whom it fires at, 0 for nobody
+    shells: int
 
     fn at(self) -> Vector3 {
         Vector3(self.x / SPOTS, 0, self.z / SPOTS)
     }
 
-    -- The way it faces, a stud long, also while it stands.
-    fn way(self) -> Vector3 {
-        let angle = self.turn * math.pi * 2 / TURNS
-        Vector3(math.cos(angle), 0, math.sin(angle))
+    fn front(self) -> Vector3 {
+        way_of(self.turn)
     }
 
     fn speed(self) -> Vector3 {
-        self.way() * self.pace
+        way_of(self.heads) * self.pace
+    }
+
+    fn stands(self, number: int) -> bool {
+        self.men // bit(number) % 2 == 1
     }
 }
 
 -- One that a side sees for the first time, or sees again.
 pub struct Fresh {
-    move: Move
+    word: Word
     kind: Kind
     side: Side
-    health: int
 }
 
--- A shot, by the ids of who fires and whom it hits.
-pub struct Flash {
-    from: int
-    at: int
+fn way_of(turn: int) -> Vector3 {
+    let angle = turn * math.pi * 2 / TURNS
+    Vector3(math.cos(angle), 0, math.sin(angle))
 }
 
-fn move_of(unit: Unit, at: Vector3, way: Vector3, pace: number) -> Move {
-    Move(
-        id: math.clamp(unit.id, 0, 4095),
-        x: math.clamp(math.round(at.X * SPOTS), 0, FARTHEST),
-        z: math.clamp(math.round(at.Z * SPOTS), 0, FARTHEST),
-        turn: math.round(math.atan2(way.Z, way.X) * TURNS / (math.pi * 2)) % TURNS,
-        pace: math.clamp(math.round(pace), 0, 31),
+fn turn_of(way: Vector3) -> int {
+    math.round(math.atan2(way.Z, way.X) * TURNS / (math.pi * 2)) % TURNS
+}
+
+fn bit(number: int) -> int {
+    bit32.lshift(1, number - 1)
+}
+
+pub fn word_of(squad: Squad) -> Word {
+    var men = 0
+
+    for number in squad.men {
+        men += bit(number)
+    }
+
+    Word(
+        id: math.clamp(squad.id, 0, 4095),
+        x: math.clamp(math.round(squad.at.X * SPOTS), 0, FARTHEST),
+        z: math.clamp(math.round(squad.at.Z * SPOTS), 0, FARTHEST),
+        turn: turn_of(squad.front),
+        heads: turn_of(squad.speed),
+        pace: math.clamp(math.round(squad.speed.Magnitude), 0, 63),
+        line: squad.shape == .Line,
+        men: math.clamp(men, 0, 1023),
+        whole: math.clamp(math.ceil((1 - squad.hurt / squad.kit.health) * LEVELS), 0, LEVELS),
+        pinned: math.clamp(math.ceil(squad.pinned * PINS - 0.2), 0, PINS),
+        foe: math.clamp(squad.foe?.id ?? 0, 0, 4095),
+        shells: math.clamp(squad.shells, 0, 15),
     )
 }
 
--- Where the clients think that a unit is.
-fn thought(unit: Unit, tick: int) -> Vector3 {
-    unit.told_at + unit.told_speed * ((tick - unit.told) * STEP)
+-- What of a squad changes in jumps, as one number.
+fn state_of(word: Word) -> int {
+    let hull = if word.men == 1 { word.whole } else { 0 }
+    let own = ((word.men * 4 + word.pinned) * 16 + hull) * 16 + word.shells
+    (own * 4096 + word.foe) * 2 + (if word.line { 1 } else { 0 })
+}
+
+-- Where the clients think that a squad is.
+fn thought(squad: Squad, tick: int) -> Vector3 {
+    squad.told_at + squad.told_speed * ((tick - squad.told) * STEP)
 }
 
 pub struct Astray {
-    unit: Unit
-    move: Move
+    squad: Squad
+    word: Word
 }
 
--- Finds who isn't where the clients think, and settles what they are told of them.
+-- Finds whom the clients have wrong, and settles what they are told of them.
 pub fn compare(tick: int) -> [Astray] {
     let astray: [Astray] = []
 
-    for unit in Unit {
-        let walks = unit.told_speed.Magnitude > 0
-        let turned = dot(unit.told_way, unit.way) < ALIKE
+    for squad in Squad {
+        let word = word_of(squad)
+        let off = (squad.at - thought(squad, tick)).Magnitude
+        let halted = squad.told_speed.Magnitude > 0 and word.pace == 0
+        let turned = dot(squad.told_front, squad.front) < ALIKE
 
-        let stands = not walks and not unit.going and not turned
-
-        -- One who stands may still be pushed.
-        if unit.told >= 0 and stands and unit.at == unit.was {
-            continue
-        }
-
-        let off = (unit.at - thought(unit, tick)).Magnitude
-
-        if off > SLACK or unit.told < 0 or (walks and not unit.going) or turned {
-            -- What others push it by is over in a step: clients are told how it gets on along its own way,
-            -- so it faces there too.
-            let pace = if unit.going { math.max(dot(unit.speed, unit.way), 0) } else { 0 }
-            let move = move_of(unit, unit.at, unit.way, pace)
-            unit.told_at = move.at()
-            unit.told_speed = move.speed()
-            unit.told_way = move.way()
-            unit.told = tick
-            astray.push(Astray(unit: unit, move: move))
+        if squad.told < 0 or off > SLACK or halted or turned or state_of(word) != squad.told_state {
+            squad.told_at = word.at()
+            squad.told_speed = word.speed()
+            squad.told_front = word.front()
+            squad.told_state = state_of(word)
+            squad.told = tick
+            astray.push(Astray(squad: squad, word: word))
         }
     }
 
     astray
-}
-
-pub fn fresh_of(unit: Unit, tick: int) -> Fresh {
-    Fresh(
-        move: move_of(unit, thought(unit, tick), unit.told_way, unit.told_speed.Magnitude),
-        kind: unit.kind,
-        side: unit.side,
-        health: math.clamp(math.ceil(unit.health * 100 / unit.kit.health), 0, 100),
-    )
-}
-
-test("a client that only moves units on is never far from the truth", empty: true) {
-    let men = muster(.West, .Rifleman, 100, base_of(.West))
-    give(FIELD, men, .Walk(base_of(.East)))
-    var told = 0
-
-    for step in 1..450 {
-        step_battle()
-        told += compare(step).len()
-
-        for unit in men {
-            expect((thought(unit, step) - unit.at).Magnitude < SLACK + 0.2)
-
-            -- And each is drawn facing where he goes, not where the others push him.
-            expect(dot(unit.told_way, unit.way) > ALIKE - 0.1)
-        }
-    }
-
-    -- Those who came to their places all face the way they came.
-    for unit in men {
-        expect(not unit.going)
-        expect(dot(unit.told_way, unit.march!.front!) > ALIKE)
-    }
-
-    print("{told / 450} of 100 are told of in a step")
 }

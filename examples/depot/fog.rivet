@@ -1,39 +1,50 @@
-use sight.{TILE, TILES, circle, tile_of}
+use sight.{FAR_REACH, TILE, TILES, circle, tile_of}
 use look.{drawn}
 use shown.{shown, my_side, step_now}
+use places.{Place}
+use news.{owner_of}
 
--- The dark over what a side doesn't see. A client works it out from its own units, so the server never
+-- The dark over what a side doesn't see. A client works it out from its own squads, so the server never
 -- speaks of it.
 
 let DARK = 0.55             -- how much of the ground one still sees through it
 
 client let sees_round = circle()
+client let sees_far = circle(FAR_REACH)
 client let tiles: [Part] = []
 
 -- How dark each tile is now, 0 to 1, and how dark it should be.
 client var dark: [number] = []
 client var goal: [number] = []
 
+client fn light(sees: [number], tile: int, steps: [Vector3]) {
+    for step in steps {
+        let x = tile % TILES + step.X
+        let z = tile // TILES + step.Z
+
+        if x >= 0 and z >= 0 and x < TILES and z < TILES {
+            sees[math.round(z * TILES + x) + 1] = 0
+        }
+    }
+}
+
 client fn clear_up() {
     let stood: Set[int] = Set([])
     let sees = table.create(TILES * TILES, 1.0)
     let now = step_now()
 
-    for (_, unit) in shown {
-        if unit.side == my_side {
-            stood.add(tile_of(unit.should_be(now)))
+    for (_, squad) in shown {
+        if squad.side == my_side {
+            stood.add(tile_of(squad.should_be(now)))
         }
     }
 
     for tile in stood {
-        for step in sees_round {
-            let x = tile % TILES + step.X
-            let z = tile // TILES + step.Z
+        light(sees, tile, sees_round)
+    }
 
-            if x >= 0 and z >= 0 and x < TILES and z < TILES {
-                sees[math.round(z * TILES + x) + 1] = 0
-            }
-        }
+    if owner_of(.Lookout) == my_side {
+        light(sees, tile_of(Place.Lookout.at()), sees_far)
     }
 
     goal = softened(softened(sees))
@@ -59,6 +70,11 @@ client fn softened(tiles: [number]) -> [number] {
     }
 
     soft
+}
+
+-- Whether nobody of this side sees a place.
+pub client fn is_dark(at: Vector3) -> bool {
+    dark[tile_of(at) + 1] > 0.6
 }
 
 -- Goes a part of the way to what it should be, so that the dark drifts and never jumps.

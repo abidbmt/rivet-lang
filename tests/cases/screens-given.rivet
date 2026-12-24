@@ -58,6 +58,32 @@ client fn hud() -> Frame {
     }
 }
 
+-- A tuple follows whole, given or worked out from one.
+client fn dial(red: (number, number)? = nil, name: (string, int) = ("rpm", 1)) -> TextLabel {
+    let (word, times) = name
+    let ends = (times, times * 2)
+    let (_, twice) = ends
+
+    TextLabel(
+        Text: if let (low, high) = red { "{word} x{times}, x{twice}: red from {low} to {high}" } else { "{word} x{times}" },
+        Size: UDim2(0.9, 0, 0, 40),
+        TextScaled: true,
+    )
+}
+
+client fn dials() -> Frame {
+    Frame(Name: "Dials", Size: UDim2(1, 0, 1, 0)) {
+        UIListLayout(HorizontalAlignment: .Center, VerticalAlignment: .Center)
+        dial(red: (round, 9))
+        dial(red: if round > 1 { (round, 8) } else { nil }, name: ("km/h", round + 1))
+        dial(name: named(round))
+    }
+}
+
+client fn named(times: int) -> (string, int) {
+    ("turns", times * 10)
+}
+
 client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
@@ -80,4 +106,10 @@ story("the hud after a round and a purchase") {
     Logbook.mine.money -= 250
     Logbook.mine.owned.add(.Jet)
     screen
+}
+
+story("pairs that follow a number") {
+    let made = dials()
+    round += 1
+    made
 }
