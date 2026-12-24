@@ -5,6 +5,7 @@ import os, sys
 import bpy, numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from backs import close
 from kit import kit
 from heap import Heap
 
@@ -107,8 +108,11 @@ def skins():
 
 if __name__ == '__main__':
     grown = {n: h for n, h in kit.items() if h.look in ('leaves', 'weeds', 'corn', 'ValleyBark', 'ValleyEarth')}
+    built = {n: h for n, h in kit.items() if n not in grown}
+    close(built, open_to_below=('Bridge',))
+    close({n: h for n, h in grown.items() if h.look == 'ValleyEarth'})
     tris = write('grown', grown)
-    tris |= write('built', {n: h for n, h in kit.items() if n not in grown})
+    tris |= write('built', built)
     far = {}
     if os.path.exists(f'{GRAIN}/far.png'):
         import far as F
