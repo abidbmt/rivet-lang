@@ -130,10 +130,7 @@ test("a list changed through any name reaches the player") {
     d.push(9)
     await reaches(ana)
 
-    match sure(true) {
-        Ok(xs) => { xs.push(10) }
-        Err(_) => {}
-    }
+    if let Ok(xs) = sure(true) { xs.push(10) }
 
     await reaches(ana)
 

@@ -192,15 +192,15 @@ fn follow_players() {
 
         let body = player.Character
 
-        if body == nil or (body?.Humanoid.Health ?? 0) <= 0 {
-            if f.stance != .Down {
+        if body == nil or body.Humanoid.Health <= 0 {
+            if f.stance is not .Down {
                 fall(f, f.last_by)
             }
 
             continue
         }
 
-        let root = body!.HumanoidRootPart
+        let root = body.HumanoidRootPart
         f.at = root.Position - Vector3(0, 3, 0)
         f.face = face_of(root.CFrame.LookVector)
     }
@@ -346,7 +346,7 @@ pub fn step(dt: number) {
     var boars = 0
 
     for f in Fighter {
-        if f.stance == .Down {
+        if f.stance is .Down {
             give_back_wire(f.wire)
             Fighter.remove(f)
             continue

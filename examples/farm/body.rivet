@@ -65,7 +65,7 @@ pub fn stood(man: Soldier, moment: number, body: Near) -> Stance {
     let there = stance(track.nears[i], tick, moment - tick)
 
     if i == track.ticks.len() {
-        if there.near.doing == .Up and there.near.body.climb == nil {
+        if there.near.doing is .Up and there.near.body.climb == nil {
             let seconds = math.min(moment - track.ticks[i], FARTHEST) / RATE
             let speed = flat_speed(there.near)
             there.feet += there.near.body.velocity * seconds
@@ -115,7 +115,7 @@ pub fn glanced(man: Soldier, moment: number, older: number) -> Glance? {
         i -= 1
     }
 
-    if i == 0 or track.nears[i].doing != .Up or track.nears[i].body.climb != nil {
+    if i == 0 or track.nears[i].doing is not .Up or track.nears[i].body.climb != nil {
         return nil
     }
 
@@ -133,7 +133,7 @@ pub fn glanced(man: Soldier, moment: number, older: number) -> Glance? {
         let to = track.ticks[i + 1]
         let from = math.max(track.ticks[i], to - 2)
 
-        if next.doing == .Up and next.body.climb == nil and moment > from and (next.body.at - feet).Magnitude < METRE {
+        if next.doing is .Up and next.body.climb == nil and moment > from and (next.body.at - feet).Magnitude < METRE {
             let t = (moment - from) / (to - from)
             stride = math.lerp(stride, next.body.stride, t)
             feet = feet.Lerp(next.body.at, t)
@@ -169,7 +169,7 @@ fn turned(there: Stance, body: Near) {
     near.body.velocity = body.body.velocity
 
     -- Up and down steps the feet go at a pace of their own, which the speed doesn't tell.
-    if near.doing == .Up and near.body.climb == nil and near.body.velocity.Y == 0 {
+    if near.doing is .Up and near.body.climb == nil and near.body.velocity.Y == 0 {
         there.feet = Vector3(there.feet.X, body.body.at.Y, there.feet.Z)
     }
 }

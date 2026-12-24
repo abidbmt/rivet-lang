@@ -25,18 +25,9 @@ const LIST_HABITS: &[(&[&str], &str)] = &[
         &["get", "at", "nth"],
         "`list[i]` gives the item at `i`, from 1, and stops past the end",
     ),
-    (
-        &["first", "head"],
-        "the first item is `list[1]`, once `list.len() > 0`: it stops when there is none",
-    ),
-    (
-        &["last", "tail"],
-        "the last item is `list[list.len()]`, once `list.len() > 0`",
-    ),
-    (
-        &["length", "size", "count"],
-        "`list.len()` is how many it holds",
-    ),
+    (&["head"], "`list.first()` gives the first item, or nil"),
+    (&["tail"], "`list.last()` gives the last item, or nil"),
+    (&["length", "size"], "`list.len()` is how many it holds"),
     (
         &["is_empty", "isEmpty", "empty"],
         "`list.len() == 0` asks whether it is empty",
@@ -46,8 +37,22 @@ const LIST_HABITS: &[(&[&str], &str)] = &[
         "`list.push(item)` puts an item at the end",
     ),
     (
-        &["has", "includes", "include", "some", "any", "exists"],
-        "`list.contains(item)` asks for one item, and `list.find(|item| ...) != nil` for one that fits",
+        &["has", "includes", "include", "some", "exists"],
+        "`list.contains(item)` asks for one item, and `list.any(|item| ...)` for one that fits",
+    ),
+    (&["every"], "`list.all(|item| ...)` asks whether each fits"),
+    (
+        &[
+            "min", "min_by", "minBy", "smallest", "lowest", "nearest", "closest",
+        ],
+        "`list.least(|item| number)` gives the item with the least number",
+    ),
+    (
+        &[
+            "max", "max_by", "maxBy", "most", "largest", "biggest", "highest", "greatest",
+            "furthest",
+        ],
+        "`list.least(|item| -number)` gives the item with the greatest number: the least, with the number turned round",
     ),
     (
         &["find_index", "findIndex", "index_of", "indexOf", "position"],
@@ -355,9 +360,18 @@ impl Checker<'_> {
         let at = self.p.expr(x).span;
         let ty = self.p.expr(x).ty;
         let what = self.name_of(ty);
+        let tested = match self.p.expr(x).kind {
+            TExprKind::Local(l) => self.is_sure(l),
+            _ => false,
+        };
+        let why = if tested {
+            format!("`{}` isn't: it was tested before this", self.text_of(from))
+        } else {
+            format!("this {what} never is")
+        };
         let d = Diagnostic::new(
             at,
-            format!("`{op}` is for a value that may be nil, and this {what} never is"),
+            format!("`{op}` is for a value that may be nil, and {why}"),
         );
         // A place in a list stops past the end, which the `??` was to catch.
         // One without a `!` does what the `!` was written for.
@@ -388,6 +402,18 @@ impl Checker<'_> {
             })
         } else {
             d.help(format!("take the `{op}` away"))
+        };
+        // After a name, only what follows it goes.
+        let name = self.tree.expr(from).span;
+        let alone = matches!(self.tree.expr(from).kind, ExprKind::Name(_));
+        let (span, text) = if op != "?." && alone && name.start == span.start {
+            let after = Span {
+                start: name.end,
+                end: span.end,
+            };
+            (after, String::new())
+        } else {
+            (span, text)
         };
         self.diags.push(d.old_form(Fix::Replace {
             title: format!("Take the `{op}` away"),
@@ -526,7 +552,7 @@ impl Checker<'_> {
             (Some(help), _) => d.help(help),
             (None, Some(near)) => d.did_you_mean(near),
             (None, None) => d.help(
-                "it has `len`, `push`, `pop`, `remove`, `clear`, `contains`, `find`, `filter`, `map`, `sort`, `retain`, `join` and `copy`",
+                "it has `len`, `push`, `pop`, `remove`, `clear`, `first`, `last`, `contains`, `find`, `any`, `all`, `count`, `least`, `filter`, `map`, `sort`, `retain`, `join` and `copy`",
             ),
         };
         self.diags.push(d);
@@ -745,23 +771,5 @@ impl Checker<'_> {
                     .iter()
                     .any(|e| s.span.start <= e.span.start && e.span.end <= s.span.end)
         })
-    }
-
-    /// The name a condition says isn't nil, `if winner != nil`.
-    pub(super) fn tested_name(&self, cond: ExprId) -> Option<String> {
-        match &self.tree.expr(cond).kind {
-            ExprKind::Binary(tree::BinOp::Ne, a, b) => {
-                match (&self.tree.expr(*a).kind, &self.tree.expr(*b).kind) {
-                    (ExprKind::Name(n), ExprKind::Nil) | (ExprKind::Nil, ExprKind::Name(n)) => {
-                        Some(n.clone())
-                    }
-                    _ => None,
-                }
-            }
-            ExprKind::Binary(tree::BinOp::And, a, b) => {
-                self.tested_name(*a).or_else(|| self.tested_name(*b))
-            }
-            _ => None,
-        }
     }
 }

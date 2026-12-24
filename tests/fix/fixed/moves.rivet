@@ -24,3 +24,56 @@ pub enum Step {
     Run
     Leap
 }
+
+enum Doing {
+    Up
+    Down(ends: number)
+}
+
+enum Colour {
+    Red
+    Blue
+}
+
+struct Man {
+    name: string
+    doing: Doing = .Up
+    colour: Colour = .Red
+    mate: Man? = nil
+}
+
+let men = [Man(name: "Ana"), Man(name: "Bo", doing: .Down(ends: 4), colour: .Blue)]
+
+fn about(man: Man?, busy: bool) -> string {
+    if man == nil {
+        return "nobody"
+    }
+
+    if busy != (man.doing is .Up) or man.colour == .Blue {
+        return "{man.name} is busy"
+    }
+
+    let lies = man.doing is .Down
+
+    if man.doing is .Down {
+        print("down")
+    }
+
+    if let Down(ends) = man.doing {
+        print(ends)
+    }
+
+    "{man.name}, down: {lies}"
+}
+
+for man in men {
+    print(about(man, true))
+    print(about(man, man.doing is not .Up))
+}
+
+print(about(nil, false))
+print(men.any(|man| man.doing is .Up))
+let busy = true
+print(busy == (not men.any(|man| man.name == "Cy")))
+print(men.count(|man| man.colour == .Red))
+print(men.first()?.name ?? "nobody")

@@ -112,8 +112,8 @@ pub struct RivetPace {
             table.insert(self.speeds, 1, Vector3.zero)
             table.insert(self.turns, 1, Vector3.zero)
         } else {
-            table.insert(self.speeds, 1, (at!.Position - from!.Position) * RATE)
-            table.insert(self.turns, 1, turn_between(from!, at!) * RATE)
+            table.insert(self.speeds, 1, (at.Position - from.Position) * RATE)
+            table.insert(self.turns, 1, turn_between(from, at) * RATE)
         }
     }
 
@@ -405,7 +405,7 @@ pub struct RivetPath {
                 after: zero,
                 turn_before: zero,
                 turn_after: zero,
-                put: last != nil and last!.step < step and (at.Position - last!.at.Position).Magnitude > FAR,
+                put: last != nil and last.step < step and (at.Position - last.at.Position).Magnitude > FAR,
             ))
 
             return
@@ -731,8 +731,8 @@ pub struct RivetMoment {
             self.fresh = true
             let last = if self.came.len() > 0 { self.came[self.came.len()] } else { nil }
 
-            if last != nil and last!.time == self.time and last!.late == self.time - step {
-                last!.count += 1
+            if last != nil and last.time == self.time and last.late == self.time - step {
+                last.count += 1
             } else {
                 let late = RivetLate(late: self.time - step, time: self.time)
                 table.insert(self.sorted, self.rank(late.late), late)

@@ -100,7 +100,7 @@ on Heist.grab.Pressed |player| {
 
                 on RunService.Heartbeat until gem.hold {
                     let body = player.Character
-                    let alive = body != nil and body!.Humanoid.Health > 0
+                    let alive = body != nil and body.Humanoid.Health > 0
 
                     if alive {
                         gem.part.CFrame = CFrame(body!.HumanoidRootPart.Position + Vector3(0, 3.5, 0))

@@ -76,8 +76,8 @@ test("a case that holds nothing is still the same case after a save") {
     Soldier.of(ana)!.before = [.Fit]
     await leave(ana)
     let back = Soldier.of(await join("Ana"))!
-    expect(back.hold == .Fit)
-    expect(back.before[1] == .Fit)
+    expect(back.hold is .Fit)
+    expect(back.before[1] is .Fit)
     expect(back.last == nil)
 }
 
@@ -124,9 +124,8 @@ test("a client's copy follows it, and what it holds") {
     await task.wait(1)
     expect(seen == "carried by 7, 2 wounds")
 
-    match soldier.hold {
-        Carried(_, held) => held.clear()
-        _ => {}
+    if let Carried(_, held) = soldier.hold {
+        held.clear()
     }
 
     await task.wait(1)
@@ -157,7 +156,7 @@ test("a case saved with values loads after they went") {
     await put(ana, ["last": ["Bled": ["by": "Ivan"]], "hold": ["Fit": ["left": 3]]])
     let soldier = Soldier.of(await join("Ana"))!
     expect(told(soldier.last!) == "bled")
-    expect(soldier.hold == .Fit)
+    expect(soldier.hold is .Fit)
 }
 
 test("a value the case doesn't know is left out, and one that may be nil is nil") {
@@ -174,7 +173,7 @@ test("a case the enum doesn't have, or one that lacks a value, loads as the defa
     await put(ana, ["hold": ["Lost": ["at": 3]], "last": ["Shot": ["by": 3]], "name": "Pyotr"])
     let soldier = Soldier.of(await join("Ana"))!
     expect(soldier.name == "Pyotr")
-    expect(soldier.hold == .Fit)
+    expect(soldier.hold is .Fit)
     expect(soldier.last == nil)
 }
 
@@ -197,5 +196,5 @@ test("a trade that is undone puts a case back") {
 
     await task.wait(5)
     expect(said(Soldier.of(await join("Ana"))!.hold) == "down, 4 s left, by Ivan")
-    expect(Soldier.of(await join("Bo"))!.hold == .Fit)
+    expect(Soldier.of(await join("Bo"))!.hold is .Fit)
 }
