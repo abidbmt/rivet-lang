@@ -1,4 +1,4 @@
-use body.{Part, limbs, stood}
+use body.{Part, Stance, limbs}
 use bullet.{Flight, fly}
 use field.{Field, Stuff, meets}
 use numbers.{METRE, numbers}
@@ -13,8 +13,7 @@ pub struct Round {
     number: int
     flight: Flight
 
-    -- The steps between the shooter's own moment and the one their screen showed the others at.
-    behind: number = 0
+    -- Steps in the air.
     age: int = 0
 
     -- Who it has flown past closely.
@@ -33,11 +32,10 @@ pub enum Met {
     Man(man: Soldier, part: Part, at: Vector3)
 }
 
-let FARTHEST = 90    -- steps in the air
-let LATEST = 12      -- steps back in time, at the most: a fifth of a second
+let FARTHEST = 90
 
--- Flies a bullet on by one step, among these soldiers as they stood at `moment`, and says what it met.
-pub fn flies(field: Field, round: Round, men: [Soldier], moment: number, passes: fn(Soldier, Vector3)) -> Met? {
+-- Flies a bullet on by one step, among these soldiers as `stance` says they stood, and says what it met.
+pub fn flies(field: Field, round: Round, men: [Soldier], stance: fn(Soldier) -> Stance, passes: fn(Soldier)) -> Met? {
     let from = round.flight.at
     fly(round.flight)
     round.age += 1
@@ -71,7 +69,7 @@ pub fn flies(field: Field, round: Round, men: [Soldier], moment: number, passes:
             continue
         }
 
-        let body = stood(man, moment + along * long / (round.flight.velocity.Magnitude / 60))
+        let body = stance(man)
 
         if body.fallen != nil {
             continue
@@ -98,31 +96,14 @@ pub fn flies(field: Field, round: Round, men: [Soldier], moment: number, passes:
 
         if (from + way * past - head).Magnitude < numbers.aiming.passes_within * METRE and not round.passed.contains(man.id) {
             round.passed.push(man.id)
-            passes(man, way.Unit)
+            passes(man)
         }
     }
 
     met
 }
 
--- What a step does with a bullet that leaves a gun. Only the server's flies on.
-pub type Launch = fn(Soldier, Flight)
-
-var flying: [Round] = []
-
-pub fn launch(man: Soldier, flight: Flight) {
-    let behind = math.clamp(man.hands.behind, 0, LATEST)
-    flying.push(Round(of: man.id, number: man.own().shots, flight: flight, behind: behind))
-}
-
--- Every bullet on by the step that is over.
-pub fn fly_all(field: Field, men: [Soldier], tick: int, met: fn(Round, Met), passes: fn(Soldier, Vector3)) {
-    flying.retain(|round| {
-        if let what = flies(field, round, men, tick - round.behind, passes) {
-            met(round, what)
-            false
-        } else {
-            round.age < FARTHEST
-        }
-    })
+-- Whether it is still worth flying.
+pub fn flies_on(round: Round) -> bool {
+    round.age < FARTHEST
 }

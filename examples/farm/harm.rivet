@@ -1,17 +1,46 @@
-use arena.{arena, field}
-use body.{Part}
-use bots.{think}
+use body.{AHEAD, Part, stood}
+use bullet.{Flight}
+use field.{field}
 use hold.{jar}
 use numbers.{numbers}
-use rounds.{Hit, Met, Round, fly_all}
-use soldier.{Soldier, go, grip}
+use rounds.{Hit, Met, Round, flies, flies_on}
+use soldier.{Now, Soldier, go, grip}
 
--- What a bullet does to who it hits, or only passes. The server alone decides it.
+-- The bullets on the server, and what they do to who they hit or only pass. The server alone decides it.
+
+-- A shot is judged by what the shooter's screen showed, but never by what is longer ago than this, in steps: who
+-- has reached cover is safe a fifth of a second later.
+let LATEST = 12
+
+var flying: [Round] = []
 
 -- Every bullet that struck somebody, for the tests.
 pub var hits: [Hit] = []
 
-fn hurt(man: Soldier, part: Part, round: Round) {
+pub fn launch(man: Soldier, flight: Flight) {
+    flying.push(Round(of: man.id, number: man.own().shots, flight: flight))
+}
+
+-- A shooter's bullets on by one step, in the shooter's own step: while they fly, the moment they are judged by
+-- goes on as the shooter's screen does.
+pub fn fly_on(man: Soldier, at: Now) {
+    let moment = math.max(math.min(at.view + AHEAD, at.tick - 1), at.tick - LATEST)
+
+    flying.retain(|round| {
+        if round.of != man.id {
+            return at.thing(round.of) != nil
+        }
+
+        match flies(field, round, at.all, |other| stood(other, moment), shake) ?? return flies_on(round) {
+            Man(other, part, _) => hurt(other, part, round, at)
+            _ => {}
+        }
+
+        false
+    })
+}
+
+fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
     let shooting = numbers.shooting
     let kept = man.kept()
     hits.push(Hit(of: round.of, number: round.number, who: man.id))
@@ -22,7 +51,7 @@ fn hurt(man: Soldier, part: Part, round: Round) {
         Leg | Gun => shooting.leg
     }
 
-    arena.tell(man, .Struck(of: man.id, by: round.of, number: round.number))
+    at.tell(.Struck(of: man.id, by: round.of, number: round.number))
 
     if kept.health <= 0 {
         man.near.velocity = Vector3.zero
@@ -39,17 +68,4 @@ fn shake(man: Soldier) {
     let side = if hold.drift % 2 < 1 { 1 } else { -1 }
     hold.shaken = math.min(hold.shaken + aiming.shaken_by, 1)
     jar(man, Vector3(aiming.flinch, aiming.flinch * 0.6 * side, aiming.flinch * side))
-}
-
-pub fn watch() {
-    arena.before = |tick| {
-        think(tick)
-
-        fly_all(field, arena.at.all, tick - 1, |round, met| {
-            match met {
-                Man(man, part, _) => hurt(man, part, round)
-                _ => {}
-            }
-        }, |man, _| shake(man))
-    }
 }

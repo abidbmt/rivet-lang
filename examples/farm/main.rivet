@@ -1,16 +1,15 @@
-use arena.{arena, field, screen}
-use field.{build}
+use arena.{arena, screen}
+use field.{build, field}
 use measure.{drawn}
-use harm.{watch}
-use bots.{bot}
+use bots.{bot, think}
 use numbers.{METRE}
 use soldier.{start}
 use others.{draw_others}
 use shown.{draw_gun, draw_shots}
-use view.{ask, draw}
+use view.{draw}
 
 let _ = build(field)
-watch()
+arena.before = think
 arena.run()
 bot(-9, 14, math.pi)
 bot(-14, 21, math.pi, strafes: true)
@@ -25,35 +24,16 @@ on Players.entered |player, stay| {
     }
 }
 
--- Roblox runs an event's handlers newest first, so whichever of these two comes second in a frame draws,
--- once `screen` has run its steps between them.
-client var asked = false
-
-client fn frame(dt: number) {
-    if asked {
+client {
+    screen.drawn = |dt| {
         draw_others()
-        draw()
+        draw(dt)
         draw_gun()
         draw_shots(dt)
         drawn(dt)
-    } else {
-        ask(dt)
-    }
-
-    asked = not asked
-}
-
-client {
-    on RunService.PreRender |dt| {
-        frame(dt)
     }
 
     screen.run()
-
-    on RunService.PreRender |dt| {
-        frame(dt)
-    }
-
     UserInputService.MouseBehavior = .LockCenter
     UserInputService.MouseIconEnabled = false
 }

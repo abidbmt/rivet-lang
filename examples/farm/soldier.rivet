@@ -103,9 +103,6 @@ pub struct Hands {
     fire: Press = Press(keep: 0.15)
     reload: Press = Press()
     climb: Press = Press()
-
-    -- How many steps behind this one the others stood on the player's screen.
-    behind: number = 0
 }
 
 pub enum Noise {

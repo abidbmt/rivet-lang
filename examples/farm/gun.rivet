@@ -1,11 +1,13 @@
 use rivet.act.{RATE}
-use bullet.{shot}
+use bullet.{Flight, shot}
 use field.{Field}
 use hold.{MUZZLE, barrel, carried, eye_frame, gun_at, jar, kicked}
 use numbers.{METRE, numbers}
-use rounds.{Launch}
 use soldier.{Soldier, Now, grip}
 use walk.{feet_of}
+
+-- What a step does with a bullet that leaves a gun. Only the server's flies on.
+pub type Launch = fn(Soldier, Flight)
 
 -- The carbine, one step: the hands carry it, the trigger fires it, the magazine is changed.
 

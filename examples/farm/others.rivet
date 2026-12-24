@@ -1,15 +1,8 @@
 use arena.{screen}
-use body.{Limb, limbs, stood}
+use body.{AHEAD, Limb, Stance, limbs, stood}
+use soldier.{Soldier}
 
 -- The other soldiers, as grey boxes.
-
--- STAND-IN for the framework's own drawing of others, which is being built. They are shown so many steps past
--- the even clock of the server's words, and so about two past the last one: a body this heavy changes its way
--- by two centimetres in that time, and a shot is judged by a moment that lies no further back than it must.
-let AHEAD = 3
-
--- The moment they were last drawn at, in steps of the server.
-pub client var drawn_at = 0.0
 
 struct Figure {
     parts: [Part]
@@ -39,8 +32,12 @@ client fn figure(limbs: [Limb]) -> Figure {
     Figure(parts: parts, limbs: limbs)
 }
 
+-- How this screen shows a soldier in this frame.
+pub client fn stance_of(man: Soldier) -> Stance {
+    stood(man, screen.shown + AHEAD)
+}
+
 pub client fn draw_others() {
-    drawn_at = screen.shown + AHEAD
     let me = screen.own()
 
     for man in screen.things() {
@@ -48,7 +45,7 @@ pub client fn draw_others() {
             continue
         }
 
-        let now = limbs(stood(man, drawn_at))
+        let now = limbs(stance_of(man))
         let shown = figures[man.id] ?? figure(now)
         figures[man.id] = shown
         shown.limbs = now

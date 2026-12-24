@@ -1,14 +1,15 @@
 use rivet.act.{host, screen_of, RATE}
-use arena.{arena, field, screen, rules}
+use arena.{arena, screen, rules}
+use field.{field}
 use bots.{bots}
 use bullet.{shot}
-use body.{limbs, stood}
-use harm.{hits}
+use body.{limbs}
+use harm.{hits, launch}
 use hold.{MUZZLE, eye_frame, gun_at}
 use measure.{struck}
 use numbers.{METRE, numbers}
-use rounds.{Hit, launch}
-use others.{drawn_at}
+use rounds.{Hit}
+use others.{stance_of}
 use soldier.{Hands, Soldier, eased, fallen, start}
 use view.{at_once, gun, played, shown}
 use walk.{feet_of}
@@ -201,8 +202,8 @@ test("a walk is the same on the server and on the player's screen") {
 
 -- Where the server has a soldier after each step, for a player whose screen draws so many frames a second.
 fn path(player: Player, frames: int) -> [Vector3] {
-    let server = host(rules(field, |_, _| {}), |_, _, _, _, _| {}, |_, _, _, _| {})
-    let screen = screen_of(rules(field, |_, _| {}), player, |_| {})
+    let server = host(rules(field), |_, _, _, _, _| {}, |_, _, _, _| {})
+    let screen = screen_of(rules(field), player, |_| {})
     server.show = |_, packet, near, own, heard| screen.hear(packet, near, own, heard)
     server.newest = |_, packet, near, own| screen.hear_newest(packet, near, own)
     server.beat = |_, _, tick, count, margin| screen.beat(tick, count, margin)
@@ -343,7 +344,7 @@ client remote fn shoot_at(id: int, count: int, aim: bool) {
 
     played = |hands, dt| {
         let target = screen.at.thing(id) ?? return
-        let chest = limbs(stood(target, drawn_at))[2].at.Position
+        let chest = limbs(stance_of(target))[2].at.Position
         let way = (chest - gun * MUZZLE).Unit
         let look = gun.LookVector
         let left = math.atan2(-way.X, -way.Z) - math.atan2(-look.X, -look.Z)

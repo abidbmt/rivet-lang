@@ -1,10 +1,10 @@
 use rivet.act.{RATE}
-use arena.{screen, my_field}
+use arena.{screen}
+use field.{my_field}
 use keys.{Keys}
 use measure.{pressed}
 use hold.{carried, eye_frame, gun_at}
 use numbers.{METRE, numbers}
-use others.{drawn_at}
 use soldier.{Near, Hands, Hold}
 use walk.{stand, move, feet_of}
 
@@ -53,22 +53,14 @@ client fn turn(by: Vector2) {
     pitch = math.clamp(pitch - math.rad(by.Y) * share, -1.4 - kick, 1.4 - kick)
 }
 
--- Before the steps of a frame: what the hands ask for.
-pub client fn ask(dt: number) {
-    if early > 0 {
-        let back = math.min(early, screen.left + dt * RATE)
-        early -= back
-        screen.left -= back
-    }
-
-    shift *= math.exp(-12 * dt)
-
+-- Before each step: what the hands ask for.
+client fn ask() {
     let hands = screen.hands
     let walk = Keys.walk.GetState()
     hands.there = true
 
     if let play = played {
-        play(hands, dt)
+        play(hands, 1 / RATE)
         yaw = hands.yaw
         pitch = hands.pitch
         return
@@ -90,7 +82,12 @@ pub client fn ask(dt: number) {
 }
 
 -- After them: the soldier as they are at this very moment, and the camera at their eye.
-pub client fn draw() {
+pub client fn draw(dt: number) {
+    -- A step that ran early is made up for in the frames after, half a frame's time at the most in each.
+    let back = math.clamp(screen.left + dt * RATE / 2, 0, early)
+    early -= back
+    screen.left -= back
+    shift *= math.exp(-12 * dt)
     let man = screen.own() ?? return
 
     if man.id != mine {
@@ -124,8 +121,8 @@ pub client fn draw() {
 }
 
 client {
-    screen.read = |tick| {
-        screen.hands.behind = tick - drawn_at
+    screen.read = |_| {
+        ask()
 
         if let man = screen.own() {
             before = man.near.copy()

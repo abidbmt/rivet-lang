@@ -513,3 +513,7 @@ pub fn build(field: Field) -> Folder {
     world.Parent = workspace
     world
 }
+
+-- The place, worked out on each side from the same list.
+pub let field = farm()
+pub client let my_field = farm()

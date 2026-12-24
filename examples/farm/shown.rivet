@@ -1,13 +1,13 @@
-use arena.{heard, my_field, screen}
+use arena.{heard, screen}
 use bullet.{shot}
 use clip.{JOINTS, pose, read}
 use clips.{IDLE, RAISE, RELOAD, RELOAD_EMPTY}
-use field.{Stuff}
+use field.{Stuff, my_field}
 use hold.{LENS, MUZZLE}
 use measure.{answered, struck}
 use numbers.{METRE}
-use others.{drawn_at, gun_of}
-use rounds.{Hit, Met, Round, flies}
+use others.{gun_of, stance_of}
+use rounds.{Hit, Met, Round, flies, flies_on}
 use sounds.{load_sounds, one_of, play}
 use soldier.{Grip, Near, eased, fallen}
 use view.{gun, shown}
@@ -263,7 +263,6 @@ client fn hear_hands() {
 
 struct Flying {
     round: Round
-    moment: number
     due: number = 1
 }
 
@@ -323,12 +322,12 @@ pub client fn draw_shots(dt: number) {
         while one.due >= 1 {
             one.due -= 1
 
-            if let met = flies(my_field, one.round, screen.things(), one.moment + one.round.age, |_, _| {}) {
+            if let met = flies(my_field, one.round, screen.things(), stance_of, |_| {}) {
                 land(one.round, met)
                 return false
             }
 
-            if one.round.age > 90 {
+            if not flies_on(one.round) {
                 return false
             }
         }
@@ -351,8 +350,6 @@ client fn flash_of(id: int) {
 }
 
 client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
-    let round = Round(of: of, number: number, flight: shot(from, way))
-
     if of == screen.own()?.id {
         shot_at = os.clock()
         flashes = 0.4 + 0.6 * math.random() ^ 3
@@ -366,19 +363,13 @@ client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
             hand.flash.Face.Picture.Rotation = number * 77 % 360
             hand.flash.Smoke.Emit(1)
         }
-
-        -- It begins at the eye's own moment.
-        flying.push(Flying(round: round, moment: drawn_at))
-        return
-    }
-
-    -- Another's shot comes with the picture of them, which is a little late.
-    after(math.max(screen.view - drawn_at, 0) / 60) {
+    } else {
         flash_of(of)
         play(one_of("shot", 6), 1, at: from, carries: 400)
         play("tail", 0.6, at: from, carries: 400)
-        flying.push(Flying(round: round, moment: drawn_at))
     }
+
+    flying.push(Flying(round: Round(of: of, number: number, flight: shot(from, way))))
 }
 
 client {
