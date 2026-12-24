@@ -230,7 +230,12 @@ test("who jumped out of a burning car comes back to its next one, and the driver
 
     await task.wait(0.5)
     expect(car_now(number).able.drive == 0 and not car_now(number).lost)
+
+    -- Not the gunner's to say while Ana drives.
     leave_it(ben)
+    await task.wait(0.5)
+    expect(not car_now(number).lost)
+    leave_it(ana)
     await task.wait(0.5)
     expect(car_now(number).lost)
 }
