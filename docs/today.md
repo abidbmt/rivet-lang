@@ -662,6 +662,21 @@ for thing in workspace.GetChildren() {
 }
 ```
 
+### Your own methods on Roblox's classes
+
+In every file of the game, for the class and each class that is one. [Roblox](../language.md#roblox)
+
+```rivet,new
+impl BasePart {
+    fn drop(self, studs: number) {
+        self.Position -= Vector3(0, studs, 0)
+    }
+}
+
+let crate = Part(Position: Vector3(0, 20, 0), Anchored: true, Parent: workspace)
+crate.drop(5)
+```
+
 ## Events and time
 
 Every rule: [Game forms](../language.md#game-forms), [Waiting and lifetimes](../language.md#waiting-and-lifetimes), [The clock](../language.md#the-clock).

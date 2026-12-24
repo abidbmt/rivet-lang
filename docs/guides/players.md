@@ -244,7 +244,7 @@ main.rivet:6:11: error[side]: `Runner.mine` is a client's copy of its own player
 
 ## What a player keeps: saved struct
 
-A `saved struct` is kept between visits ([saving](saving.md)). The two go together: a race's laps are a `player struct`, a player's coins a `saved struct`.
+A `saved struct` is kept between visits ([saving](saving.md)). The two go together: a race's laps are a `player struct`, a player's coins a `saved struct`. Coins that go from one player to another go with `trade`, which changes both saves or neither ([trades between players](saving.md#trades-between-players)).
 
 ## The leaderboard
 
@@ -390,7 +390,7 @@ end)
 
 ## Waiting for players
 
-`wait_for_players(count)` waits until that many players can play, and `count_down(seconds, shown)` waits a second at a time, giving `shown` what is left, 0 last:
+`wait_for_players(count)` waits until that many players can play, and `count_down(seconds, shown)` waits a second at a time, giving `shown` what is left, 0 last. That suits the few seconds before a start. A round's own clock is a `Moment`, sent once ([a countdown everyone sees](screens.md#a-countdown-everyone-sees)):
 
 ```rivet
 use rivet.round.{count_down, wait_for_players}
@@ -427,6 +427,91 @@ local function startRace()
 	newRound()
 end
 ```
+
+## Joining and leaving
+
+`on Players.entered |player, stay|` runs once a player can play, and first for everyone who can already. `stay` is a `Lifetime` that ends as they leave, so what must happen then goes in `on stay.ended`, the job of Luau's `PlayerRemoving`. `Players.playing()` is who can play now, and `find` gives the other one:
+
+```rivet,new
+use rivet.note.{tell}
+
+var duel: Lifetime? = nil
+
+on Players.entered |player, stay| {
+    tell.all("{player.Name} is here")
+
+    on stay.ended {
+        tell.all("{player.Name} left")
+        duel?.end()
+    }
+}
+
+fn rival_of(player: Player) -> Player? {
+    Players.playing().find(|other| other != player)
+}
+
+fn start_duel(first: Player, second: Player) {
+    let now = Lifetime()
+    duel = now
+    tell.all("{first.Name} against {second.Name}")
+
+    after(30) until now {
+        tell.all("Time!")
+        now.end()
+    }
+}
+```
+
+```luau,beside
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local tellRemote = Instance.new("RemoteEvent")
+tellRemote.Name = "Tell"
+tellRemote.Parent = ReplicatedStorage
+
+local timer: thread? = nil
+
+local function onEntered(player: Player)
+	tellRemote:FireAllClients(`{player.Name} is here`)
+end
+
+for _, player in Players:GetPlayers() do -- those who joined first
+	task.spawn(onEntered, player)
+end
+
+Players.PlayerAdded:Connect(onEntered)
+
+Players.PlayerRemoving:Connect(function(player)
+	tellRemote:FireAllClients(`{player.Name} left`)
+
+	if timer ~= nil then
+		task.cancel(timer)
+		timer = nil
+	end
+end)
+
+local function rivalOf(player: Player): Player?
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			return other
+		end
+	end
+
+	return nil
+end
+
+local function startDuel(first: Player, second: Player)
+	tellRemote:FireAllClients(`{first.Name} against {second.Name}`)
+
+	timer = task.delay(30, function()
+		timer = nil
+		tellRemote:FireAllClients("Time!")
+	end)
+end
+```
+
+The timer is tied to the duel, so when somebody leaves, ending the duel ends it too, with whatever else was made `until` it. What a game keeps for each player needs nothing here: a `player struct` and a `saved struct` see to themselves.
 
 ## Where it is in the reference
 

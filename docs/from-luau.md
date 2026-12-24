@@ -39,6 +39,7 @@ Rivet compiles to Luau and runs on Roblox's own engine, so everything you know a
 | `counts[k] = (counts[k] or 0) + 1` | `counts[k] += 1`: a missing entry starts at 0 |
 | `list[i] = list[i] + x`, `list[i] += x` | `list[i] += x`, which stops past either end |
 | `local x, y = tile.x, tile.y` | `let Tile(x, y) = tile` |
+| `Players.PlayerRemoving` | `on Players.entered \|player, stay\|`, with `on stay.ended` inside ([joining and leaving](guides/players.md#joining-and-leaving)) |
 | `event:Wait()` | `on event until owner { ... }` for one of Roblox's events; `await scored` waits for a game's own ([events of your own](tour/11-events.md#events-of-your-own)) |
 | `require(script.Parent.Shop)`, a `ModuleScript`'s table | `use shop.{buy}`, and `pub` before what other files may use ([files](tour/13-files.md)) |
 | `_G.round`, a `BindableEvent` between scripts | `pub var round`, `pub event fn scored(player: Player)` ([events of your own](tour/11-events.md#events-of-your-own)) |
