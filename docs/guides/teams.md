@@ -1,5 +1,10 @@
 # Working in a team
 
+<!-- guide 310
+job: git, a check on each change, the map in Studio
+luau: Team Create, Rojo, Selene and StyLua
+-->
+
 Two people change the same Roblox place, and one of them loses their work. A game in Rivet is a folder of text, so it goes in git like any other program: everyone has their own copy, changes meet in a pull request, and a check says if they fit. This guide sets that up, and says what goes wrong without it.
 
 ## Put the folder in git

@@ -1,5 +1,10 @@
 # Screens
 
+<!-- guide 110
+job: a screen that shows the game's state and keeps up with it
+luau: `Instance.new` chains, React or Fusion
+-->
+
 A screen in Rivet is written once, as a tree of Instances whose properties read the game's state. When what a property reads changes, the property is set again. There is no handler that sets `.Text`, and no library: no React, no Fusion, no `Instance.new` chains.
 
 ## A tree of Instances

@@ -17,7 +17,7 @@
 //! - ```` ```rivet,warns ```` is a program of its own that compiles with
 //!   warnings; the ```` ```text ```` block after it is the warnings, exactly.
 //! - ```` ```rivet,starter ```` is the game `rivet new` writes, exactly.
-//! - ```` ```rivet,before ```` and ```` ```luau,before ```` are what docs/changed.md's next block
+//! - ```` ```rivet,before ```` and ```` ```luau,before ```` are what the next block of an entry in docs/changed/
 //!   replaced: Rivet may no longer read it. ```` ```rivet,piece ```` needs a file or a package the
 //!   page doesn't show, so it is only laid out.
 //! - ```` ```rivet,kits ```` gives the program tests/cases/kits' packages,
@@ -759,6 +759,99 @@ fn links(page: &Path, text: &str, wrong: &mut Vec<String>) {
             }
         }
     }
+}
+
+/// What changed, the guides, the framework's files and the tests' folders are
+/// listed nowhere by hand: each says its own line, and tools/lists.py makes the
+/// lists, so two pull requests that each add one never meet.
+#[test]
+fn every_list_is_made_from_its_files() {
+    let mut wrong = Vec::new();
+    let names = |dir: &str, end: &str| -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = std::fs::read_dir(repo().join(dir))
+            .unwrap()
+            .map(|e| e.unwrap())
+            .filter(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                name.ends_with(end) && name != "README.md" && name != "CLAUDE.md"
+            })
+            .map(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                let text = std::fs::read_to_string(e.path()).unwrap_or_default();
+                (format!("{dir}/{name}"), text)
+            })
+            .collect();
+        out.sort();
+        out
+    };
+    if repo().join("docs/changed.md").exists() {
+        wrong.push(
+            "docs/changed.md: a change is a file of its own in docs/changed/ (docs/CLAUDE.md)"
+                .to_string(),
+        );
+    }
+    for (name, text) in names("docs/changed", "") {
+        // 2026-12-24-1850-a-save-is-changed-wherever-its-player-is.md
+        let file = name.rsplit('/').next().unwrap();
+        let shape = "dddd-dd-dd-dddd-";
+        let named = file.len() > shape.len()
+            && file.ends_with(".md")
+            && shape.bytes().zip(file.bytes()).all(|(s, b)| match s {
+                b'd' => b.is_ascii_digit(),
+                _ => b == s,
+            });
+        if !named {
+            wrong.push(format!(
+                "{name}: name it YYYY-MM-DD-HHMM-a-few-words.md, the UTC time it was written"
+            ));
+        }
+        if !text.starts_with("# ") || text.contains("\n## ") {
+            wrong.push(format!(
+                "{name}: one entry, under one heading, `# What changed`"
+            ));
+        }
+    }
+    for (name, text) in names("docs/guides", ".md") {
+        let top: Vec<&str> = text.lines().skip(1).take(5).collect();
+        let says = matches!(top.as_slice(), ["", guide, job, luau, "-->"]
+            if guide.strip_prefix("<!-- guide ").is_some_and(|n| n.parse::<u32>().is_ok())
+                && job.starts_with("job: ")
+                && luau.starts_with("luau: "));
+        if !says {
+            wrong.push(format!(
+                "{name}: its line in the list goes under its title, as docs/CLAUDE.md shows"
+            ));
+        }
+    }
+    for (name, text) in names("framework", ".rivet") {
+        if !text.starts_with("-- ") {
+            wrong.push(format!("{name}: its first lines say what it gives"));
+        }
+    }
+    for readme in [
+        "docs/changed/README.md",
+        "docs/guides/README.md",
+        "framework/README.md",
+        "tests/CLAUDE.md",
+    ] {
+        let text = std::fs::read_to_string(repo().join(readme)).unwrap();
+        let lists = text.lines().filter(|l| l.ends_with("<!-- list -->"));
+        if lists.count() != 1 {
+            wrong.push(format!(
+                "{readme}: one line ends with <!-- list -->, where tools/lists.py puts the list"
+            ));
+        }
+    }
+    for entry in std::fs::read_dir(repo().join("tests")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() && !path.join("README.md").exists() {
+            wrong.push(format!(
+                "{}: its README.md says what it holds",
+                path.strip_prefix(repo()).unwrap().display()
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 /// docs/today.md shows every form there is, so each part of language.md's Built

@@ -1,3 +1,7 @@
+-- Numbers, counts and lists as players read them, in any language: `grouped(n)` is `12,345`, `short(n)` `1.23K`,
+-- `count(n, "egg")` `3 eggs`, `ordinal(n)` `22nd` and `listed(names)` `Ana, Bo and Cy`; and which language a player's
+-- Roblox is set to. How to use it: docs/guides/text.md.
+
 use rivet.language.{Language, Plural, language_of_locale, plural_of, ordinal_plural_of, decimal_sign, group_sign, grouping, list_two, list_more, list_last, ordinal_parts}
 
 -- The suffix of a short number with `step` threes of digits cut off, each a thousand times the
