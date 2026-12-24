@@ -1,0 +1,11 @@
+insert: 2 1 3
+remove: 1 2
+remove in: 3 4
+clear: 1
+clear a map: 1
+sort: 1 2 3
+move: 1 8 9 8 9 8 9
+generic: 1 2 2 3 4
+generic map: 3
+coroutine: 1 2 0 0 0
+handed: 1 2 7 7 7

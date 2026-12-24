@@ -89,7 +89,7 @@ def from_text(text):
             continue
         if line in ("}", "})"):
             head = heads.pop()
-            made = block if head.split()[0] in ("fn", "if", "for") or head.endswith("| ") else cases
+            made = block if head.split()[0] in ("fn", "if", "for", "while", "loop") or head.endswith("| ") else cases
             body = made(out.pop())
             out[-1].append(Node("raw", [head, body, line[1:]]))
         elif line.endswith("{"):

@@ -1,0 +1,256 @@
+-- A list players are sent is changed through another name: a function's, a
+-- closure's, an enum's, another list's. Each change reaches them.
+enum Held {
+    Nothing
+    Bids(list: [int])
+}
+
+entity struct Mote {
+    bids: [int]
+}
+
+struct Lot {
+    bids: [int] = []
+}
+
+struct Desk {
+    lots: [Lot] = []
+    by_name: [string: [int]] = [:]
+}
+
+struct Bag[T] {
+    items: [T] = []
+}
+
+synced var line: [int] = [1]
+synced var rows: [[int]] = [[1], [2]]
+synced var by_name: [string: [int]] = ["Ana": [1]]
+synced var held: Held = .Nothing
+synced var desk = Desk()
+
+player struct Seen {
+    screen: string = ""
+    hand: [int] = [1]
+    hands: [[int]] = [[1]]
+}
+
+server remote fn sees(player: Player, screen: string) {
+    let seen = Seen.of(player) ?? return
+    seen.screen = screen
+}
+
+fn text(xs: [int]) -> string {
+    xs.map(|x| "{x}").join(" ")
+}
+
+fn shown(hand: [int], first_hand: [int]) -> string {
+    let inside = match held {
+        Nothing => "-"
+        Bids(list) => text(list)
+    }
+
+    let in_rows = rows.map(|row| text(row)).join("/")
+    let lots = desk.lots.map(|lot| text(lot.bids)).join("/")
+    let named = "{text(by_name["Ana"] ?? [])}, {text(desk.by_name["a"] ?? [])}"
+    "{text(line)}, {in_rows}, {named}, {inside}, {lots}, {text(hand)}, {text(first_hand)}"
+}
+
+client {
+    every(0.1) {
+        sees(shown(Seen.mine.hand, Seen.mine.hands[1]))
+    }
+}
+
+fn the_line() -> [int] {
+    line
+}
+
+fn maybe(yes: bool) -> [int]? {
+    if yes { line } else { nil }
+}
+
+fn either(yes: bool) -> (int, [int]) {
+    (1, if yes { line } else { [] })
+}
+
+fn with(xs: [int], change: fn([int])) {
+    change(xs)
+}
+
+fn pushes(xs: [int]) {
+    xs.push(8)
+}
+
+fn put[T](bag: Bag[T], x: T) {
+    bag.items.push(x)
+}
+
+fn sure(yes: bool) -> Result[[int], string] {
+    if yes { Ok(line) } else { Err("no") }
+}
+
+test fn reaches(player: Player) {
+    await task.wait(0.25)
+    let seen = Seen.of(player)!
+    expect(seen.screen == shown(seen.hand, seen.hands[1]))
+}
+
+test("a list changed through any name reaches the player") {
+    let ana = await join("Ana", at: Vector3(0, 5, 0))
+    let seen = Seen.of(ana)!
+    await reaches(ana)
+
+    let a = the_line()
+    a.push(2)
+    await reaches(ana)
+
+    let b = maybe(true) ?? []
+    b.push(3)
+    await reaches(ana)
+
+    let (_, c) = either(true)
+    c.push(4)
+    await reaches(ana)
+
+    with(line, |xs| xs.push(5))
+    await reaches(ana)
+
+    with(line, pushes)
+    await reaches(ana)
+
+    let bag = Bag(items: line)
+    put(bag, 6)
+    await reaches(ana)
+
+    let mote = Mote.add(bids: line)
+    mote.bids.push(7)
+    await reaches(ana)
+
+    let d = sure(true) ?? []
+    d.push(9)
+    await reaches(ana)
+
+    match sure(true) {
+        Ok(xs) => { xs.push(10) }
+        Err(_) => {}
+    }
+
+    await reaches(ana)
+
+    let e = [line].map(|xs| {
+        if xs.len() > 1 {
+            return xs
+        }
+
+        [0]
+    })
+
+    e[1].push(11)
+    await reaches(ana)
+
+    let f = [line].filter(|xs| xs.len() > 1)
+    f[1].push(12)
+    await reaches(ana)
+
+    let all = [line, rows[1]]
+
+    for xs in all {
+        xs.push(13)
+    }
+
+    await reaches(ana)
+
+    let g = rows.find(|r| r.len() == 1) ?? []
+    g.push(14)
+    await reaches(ana)
+
+    let named = ["a": line]
+
+    for (_, xs) in named {
+        xs.push(15)
+    }
+
+    await reaches(ana)
+
+    held = .Bids([1])
+
+    match held {
+        Bids(xs) => { xs.push(16) }
+        Nothing => {}
+    }
+
+    await reaches(ana)
+
+    let mine: [int] = [3]
+    held = .Bids(mine)
+    mine.push(17)
+    await reaches(ana)
+
+    let lot = Lot()
+    desk.lots.push(lot)
+    await reaches(ana)
+
+    lot.bids.push(18)
+    await reaches(ana)
+
+    let late: [int] = []
+    desk.by_name["a"] = late
+    await reaches(ana)
+
+    late.push(19)
+    await reaches(ana)
+
+    let hand = seen.hand
+    hand.push(20)
+    await reaches(ana)
+
+    let into: [int] = [2]
+    seen.hands[1] = into
+    await reaches(ana)
+
+    into.push(21)
+    await reaches(ana)
+
+    var later: [int] = []
+    let set = || { later = line }
+    set()
+    later.push(22)
+    await reaches(ana)
+
+    let give = || line
+    give().push(23)
+    await reaches(ana)
+
+    let copied = table.clone(rows)
+    copied[1].push(24)
+    await reaches(ana)
+
+    let moved = table.move(rows, 1, 2, 1, [])
+    moved[2].push(25)
+    await reaches(ana)
+
+    let (h, i) = (line, 3)
+    h.push(i)
+    await reaches(ana)
+
+    let packed = (line, 3)
+    let (p, _) = packed
+    p.push(26)
+    await reaches(ana)
+
+    let j = if line.len() > 2 { line } else { [0] }
+    j.push(27)
+    await reaches(ana)
+
+    let any_one: any = line
+    table.insert(any_one, 28)
+    await reaches(ana)
+
+    let un = table.unpack([line])
+    table.insert(un, 29)
+    await reaches(ana)
+
+    let k = [line].pop() ?? []
+    k.push(30)
+    await reaches(ana)
+}
