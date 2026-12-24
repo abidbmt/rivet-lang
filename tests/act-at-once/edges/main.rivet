@@ -1307,3 +1307,41 @@ test("a blow from outside is felt at the same step on both sides") {
         }
     }
 }
+
+struct Told {
+    words: string = ""
+}
+
+test("things that grow longer than a whole message, changed at every step, all arrive") {
+    let ana = await join("Ana")
+
+    let act: Rules[Told, Nothing, Nothing, Nothing, Nothing] = Rules(
+        near: Told(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Nothing(),
+        step: |one, at| {
+            if at.server {
+                one.near.words = string.rep("{at.tick % 10}", if at.tick < 30 { 1 } else { 1500 })
+            }
+        },
+    )
+
+    let server = host(act)
+    let screen = screen_of(act, ana, |_: Nothing| {})
+    server.join(ana)
+    server.show = |_, data| screen.hear(data)
+    server.newest = |_, data| screen.hear_newest(data)
+    screen.send = |text| server.hear(ana, text)
+    let all = [server.add(ana), server.add(), server.add()]
+
+    for _ in 1..60 {
+        screen.frame(1 / 60)
+        server.turn()
+    }
+
+    for one in all {
+        let its = screen.at.thing(one.id)!
+        expect(string.len(its.track.near.words) == 1500)
+    }
+}

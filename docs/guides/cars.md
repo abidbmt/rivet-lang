@@ -448,3 +448,43 @@ client {
 `shakes(chassis, car.near, time)` is how the engine rocks the body at this moment, more at idle and without a cylinder: draw the body at `at * shakes(...)`.
 
 **What one hears.** Every screen has the same numbers of every car, so the sound can go by them: `revs`, `engine.load` from 0 to 1, `gear` and `change`, `engine.misses(engine)` and `engine.knocks(engine, revs)`.
+
+## Four wheels of your own
+
+A racing game steps its own tyres, so that a wheel can spin or lock. `rivet.driveline` takes it from the engine to four such wheels, through a gearbox and up to three differentials:
+
+```rivet
+-- racer.rivet
+use rivet.driveline.{Driveline, DrivelineNow, Locks, Shafts}
+use rivet.engine.{Engine}
+
+-- Made up: with little air against it, a tonne of it does 0 to 300 in 5 s, and 700 km/h.
+pub let RACER = Driveline(
+    engine: Engine(
+        curve: [(3000, 700), (6000, 1300), (9000, 2050), (11500, 2230), (12000, 2050)],
+        idle: 2500,
+        heft: 0.12,
+        answers: 0.04,
+        drags: 0.15,
+    ),
+    gears: [5, 4.1, 3.4, 2.85, 2.45, 2.17],
+    changes: 0.05,
+    front: 0.4,
+    middle: Locks(always: 50, gas: 0.3, coast: 0.2),
+    rear_axle: Locks(always: 50, gas: 0.4, coast: 0.3),
+)
+
+let shafts = Shafts()
+
+-- One step: how hard each wheel is turned, front right first, in newton metres.
+pub fn turned(now: DrivelineNow, gas: number, gear: int?, spins: [number]) -> [number] {
+    RACER.step(now, gas, gear, spins, heavy: 1.5, dt: 1 / 60, shafts: shafts)
+    shafts.turned
+}
+```
+
+You give it how fast each wheel turns, in radians a second, and how hard one is to turn, in kg m². `shafts.heavier` is what the engine's own weight adds to that while its clutch is closed: add it to the wheel's in the same step, and the two never swing.
+
+`changes: 0.05` changes gear in 50 ms, with the gas lifted going up and blipped going down. `front` is the share of the front wheels, and `Locks` is how hard a differential holds its two sides together: always, with the pedal down, and off the gas. With a gear of its own in `gear` the driver changes, and with `nil` the gearbox does. Past the last turns of the curve the limiter stutters: `now.cut` is over 0 while it does, and `now.load` is for the sound.
+
+`DrivelineNow` is all that lasts from one step to the next, in plain numbers, so a copy goes on just as the car does.
