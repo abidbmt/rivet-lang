@@ -1247,7 +1247,7 @@ end)
 
 ## Players
 
-What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. What lasts one life ends `until life`, not a `Died` handler that sets it back by hand. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`. A saved struct renamed says `@was(Racer)` above it and keeps its saves where they are, not a new data store and a copy of every save into it. What can't be taken back, such as a prize or a death for good, is told once `await Racer.save(player)` says it is kept, not before.
+What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. What lasts one life ends `until life`, not a `Died` handler that sets it back by hand. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`. A saved struct renamed says `@was(Racer)` above it and keeps its saves where they are, not a new data store and a copy of every save into it. What can't be taken back, such as a prize or a death for good, is told once `await Racer.save(player)` says it is kept, not before. A body that stays after its player left holds their save, `await Racer.hold(player, until: body)`, not a copy of it in a table.
 
 ```rivet
 player struct Runner {
@@ -1694,6 +1694,32 @@ asset struct Heavy: Moves {
 
 fn carry(body: Character, log: Part) {
     Heavy.animate(body) until log
+}
+```
+
+## What a hit shows
+
+A hit is said once, as an `Effect`, and `show` lets its particles, its light, its sound and its shake happen in one frame. Nothing is made, timed and destroyed by hand where it happens.
+
+```rivet
+use rivet.effect.{Effect, Flare, show, sparks}
+
+client let PARRIED = Effect(matters: .Much, bursts: [sparks(40)], flare: Flare(lasts: 0.12), shake: 0.8)
+
+client fn parried(at: Vector3) {
+    show(PARRIED, at)
+}
+```
+
+```rivet,avoid
+client fn parried(at: Vector3) {
+    let flash = Part(Position: at, Transparency: 1, Anchored: true, CanCollide: false, Parent: workspace)
+    PointLight(Brightness: 4, Parent: flash)
+    ParticleEmitter(Rate: 0, Parent: flash).Emit(40)
+
+    after(0.6) {
+        flash.Destroy()
+    }
 }
 ```
 

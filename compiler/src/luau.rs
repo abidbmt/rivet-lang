@@ -1630,13 +1630,18 @@ fn write_with(
             w.lines(crate::runtime::MIRROR_KIND);
         }
     }
-    // A game that never trades leaves the trade's Luau out.
+    // A game that never trades leaves the trade's Luau out, and one that
+    // holds no save the hold's.
     let trades = program
         .exprs
         .iter()
         .any(|e| matches!(e.kind, TExprKind::SavedTrade(..)));
+    let holds = program
+        .exprs
+        .iter()
+        .any(|e| matches!(e.kind, TExprKind::SavedHold(..)));
     if side == Side::Server && !saved.is_empty() && !testing {
-        w.lines(&crate::runtime::saved(trades, w.play));
+        w.lines(&crate::runtime::saved(trades, holds, w.play));
     }
     if codec {
         w.shapes(&kept, &cases);
@@ -3240,6 +3245,7 @@ fn uses_roblox(p: &Program) -> bool {
         | TExprKind::SavedOf(..)
         | TExprKind::SavedTrade(..)
         | TExprKind::SavedSave(..)
+        | TExprKind::SavedHold(..)
         | TExprKind::SavedLoaded(_)
         | TExprKind::SavedNotLoaded(_)
         | TExprKind::AsTag(..)
@@ -12042,6 +12048,18 @@ impl Writer<'_> {
                 let v = self.value(*player);
                 let name = &self.struct_names[*sid as usize];
                 Val::atom(format!("{name}:save({})", v.text))
+            }
+            // What it lasts until, as the event of its end: a `Lifetime` is one.
+            TExprKind::SavedHold(sid, user, owner) => {
+                let life = self.p.expr(*owner).ty == crate::types::LIFETIME;
+                let vs = self.values(&[*user, *owner]);
+                let name = &self.struct_names[*sid as usize];
+                let ends = if life {
+                    vs[1].text.clone()
+                } else {
+                    format!("{}.Destroying", vs[1].at_atom())
+                };
+                Val::atom(format!("{name}:hold({}, {ends})", vs[0].text))
             }
             TExprKind::SavedMine(sid) => {
                 Val::atom(format!("{}.record", self.struct_names[*sid as usize]))

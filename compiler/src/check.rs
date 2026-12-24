@@ -7855,6 +7855,9 @@ impl<'a> Checker<'a> {
                 TExprKind::SavedSave(..) => Some(
                     "it gives whether the store has it: `if await ... { ... }`, or `let _ = await ...` when nothing waits for it",
                 ),
+                TExprKind::SavedHold(..) => Some(
+                    "it gives the save, or nil where this server can't have it: `let person = await ... ?? return`, or `let _ = await ...` where it is here already",
+                ),
                 _ => None,
             };
             let mut d = Diagnostic::new(span, "this value is not used");
@@ -10700,7 +10703,12 @@ impl<'a> Checker<'a> {
     /// `until owner`: an Instance, whose destruction ends the handler, timer
     /// or thread.
     fn until(&mut self, u: &tree::Until) -> TExprId {
-        let o = self.expr(u.owner, None);
+        self.until_owner(u.owner)
+    }
+
+    /// What something lasts until: an Instance or a `Lifetime`.
+    fn until_owner(&mut self, owner: ExprId) -> TExprId {
+        let o = self.expr(owner, None);
         let ty = self.p.expr(o).ty;
         if let Ty::OwnEnum(eid, _) = *self.p.types.get(ty)
             && self.p.enums[eid as usize].machine
@@ -10723,7 +10731,7 @@ impl<'a> Checker<'a> {
                     self.sure_of("x")
                 ))
             } else {
-                self.until_event(d, u.owner, ty)
+                self.until_event(d, owner, ty)
             };
             self.diags.push(d);
         }
@@ -12791,7 +12799,7 @@ impl<'a> Checker<'a> {
                     }
                     self.error(
                         field.span,
-                        format!("a saved struct has `{n}.of(player)`, `{n}.added`, `{n}.not_loaded` and, on a client, `{n}.mine`"),
+                        format!("a saved struct has `{n}.of(player)`, `{n}.save(player)`, `{n}.hold(player, until: body)`, `{n}.trade(a, b, |x, y| ...)`, `{n}.added`, `{n}.not_loaded` and, on a client, `{n}.mine`"),
                     );
                     return self.err_expr(span);
                 }
@@ -14515,11 +14523,14 @@ impl<'a> Checker<'a> {
                     if method.text == "trade" {
                         return self.saved_trade(sid, n, args, span);
                     }
+                    if method.text == "hold" {
+                        return self.saved_hold(sid, n, args, span);
+                    }
                     let save = method.text == "save";
                     if method.text != "of" && !save {
                         self.error(
                             method.span,
-                            format!("a saved struct has `{n}.of(player)`, `{n}.save(player)`, `{n}.trade(a, b, |x, y| ...)`, `{n}.added`, `{n}.not_loaded` and, on a client, `{n}.mine`"),
+                            format!("a saved struct has `{n}.of(player)`, `{n}.save(player)`, `{n}.hold(player, until: body)`, `{n}.trade(a, b, |x, y| ...)`, `{n}.added`, `{n}.not_loaded` and, on a client, `{n}.mine`"),
                         );
                         return self.err_expr(span);
                     }
@@ -14529,16 +14540,12 @@ impl<'a> Checker<'a> {
                             if save {
                                 format!("`{n}.save` takes the player whose save is written now: `await {n}.save(player)`")
                             } else {
-                                format!("`{n}.of` takes one value, the player")
+                                format!("`{n}.of` takes one value: the player, or a user id")
                             },
                         );
                         return self.err_expr(span);
                     }
-                    let player = self
-                        .p
-                        .types
-                        .add(Ty::Class(api.class("Player").unwrap() as u32));
-                    let p = self.expr_to(args[0].value, player);
+                    let p = self.saved_user(args[0].value);
                     let me = self.p.types.add(Ty::Struct(sid, Vec::new()));
                     let ty = self.p.types.optional(me);
                     if save {
@@ -16300,6 +16307,42 @@ impl<'a> Checker<'a> {
         }
         self.p
             .add(TExprKind::Play(Play::Outage, vec![seconds]), UNIT, span)
+    }
+
+    /// Whose save: a player, or a user id, for one who may not be here.
+    fn saved_user(&mut self, who: ExprId) -> TExprId {
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        let e = self.expr(who, Some(player));
+        if self.p.expr(e).ty != INT {
+            self.expect_from(e, player, Some(who));
+        }
+        e
+    }
+
+    /// `Garden.hold(user, until: body)`.
+    fn saved_hold(&mut self, sid: StructId, n: &str, args: &[Arg], span: Span) -> TExprId {
+        let until = |a: &Arg| a.name.as_ref().is_some_and(|name| name.text == "until");
+        if args.len() != 2 || args[0].name.is_some() || !until(&args[1]) {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!("`{n}.hold` takes a player, or a user id, and what it lasts until"),
+                )
+                .help(format!("`await {n}.hold(player, until: body)`: this server keeps the save until `body` is destroyed, with the player here or not; `until` can be a `Lifetime` too")),
+            );
+            return self.err_expr(span);
+        }
+        let user = self.saved_user(args[0].value);
+        let ends = self.until_owner(args[1].value);
+        let me = self.p.types.add(Ty::Struct(sid, Vec::new()));
+        let ty = self.p.types.optional(me);
+        self.p.add(TExprKind::SavedHold(sid, user, ends), ty, span)
     }
 
     /// `Hoard.trade(a, b, |x, y| { ... })`: two players' saves changed
@@ -20185,6 +20228,7 @@ impl<'a> Checker<'a> {
                     TExprKind::SavedOf(sid, _)
                     | TExprKind::SavedTrade(sid, ..)
                     | TExprKind::SavedSave(sid, _)
+                    | TExprKind::SavedHold(sid, ..)
                     | TExprKind::SavedLoaded(sid)
                     | TExprKind::SavedNotLoaded(sid)
                         if side != Side::Server =>

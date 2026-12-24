@@ -882,6 +882,12 @@ impl Walk<'_> {
                 self.tell(span, Kind::Undone, &what, help);
             }
 
+            TExprKind::SavedHold(s, ..) => {
+                let what = format!("`{}` is held each time", p.structs[*s as usize].name);
+                let help = self.once_told(frame);
+                self.tell(span, Kind::Undone, &what, help);
+            }
+
             // The engine's things.
             TExprKind::Field(o, f) => {
                 if let Some(class) = self.instance(*o)

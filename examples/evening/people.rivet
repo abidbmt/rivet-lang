@@ -168,10 +168,11 @@ pub struct Trooper {
     views: [int: View] = [:]
     foe_last: number = -1000
 
-    -- Until when a bullet that passed keeps them down, when they last fired, and when they last looked for a place to
-    -- fire from.
+    -- Until when a bullet that passed keeps them down, when they last fired, when a bullet last hit them, and when they
+    -- last looked for a place to fire from.
     scared: number = -1000
     fired: number = -1000
+    struck: number = -1000
     shots: int = 0
     placed: number = -1000
 

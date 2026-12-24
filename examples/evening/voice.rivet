@@ -36,11 +36,13 @@ fn share_radio(evening: Evening) {
     }
 }
 
+-- On Roblox a test's player is a folder, and a folder can't have a voice.
+pub var real_players = true
+
 on Players.entered |player, stay| {
     let mouth = AudioDeviceInput(Parent: player)
 
-    -- A test's player on Roblox is a folder, and has no voice.
-    if player.IsA("Player") {
+    if real_players {
         mouth.Player = player
     }
 
