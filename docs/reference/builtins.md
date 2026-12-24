@@ -4,7 +4,7 @@ Every name a game has without making it, as Rivet checks it: Rivet's own functio
 
 Roblox's classes and enums are too many for a page: `rivet doc Part`, `rivet doc Part.Touched` or `rivet doc Enum.Material` shows one, with what Rivet makes of its types.
 
-Rivet knows 978 classes, 682 enums, 45 data types and 11 libraries, from Roblox 0.751.0.7511598 (version-f4c79f07a7ec40d0).
+Rivet knows 978 classes, 682 enums, 46 data types and 11 libraries, from Roblox 0.751.0.7511598 (version-f4c79f07a7ec40d0).
 
 ## Rivet's functions
 
@@ -191,13 +191,13 @@ library buffer
 
 ```text
 library coroutine
-    coroutine.close(co: any) -> (bool, any)
-    coroutine.create(f: any) -> any
-    coroutine.finally(co: any, callback: any)
+    coroutine.close(co: thread) -> (bool, any)
+    coroutine.create(f: any) -> thread
+    coroutine.finally(co: thread, callback: any)
     coroutine.isyieldable() -> bool
-    coroutine.resume(co: any, ...: any) -> (bool, any)
-    coroutine.running() -> any
-    coroutine.status(co: any) -> string
+    coroutine.resume(co: thread, ...: any) -> (bool, any)
+    coroutine.running() -> thread
+    coroutine.status(co: thread) -> string
     coroutine.wrap(f: any) -> any
     coroutine.yield(...: any) -> any
 ```
@@ -323,11 +323,11 @@ library table
 
 ```text
 library task
-    task.cancel(thread: any)
-    task.defer(functionOrThread: any, ...: any) -> any
-    task.delay(duration: number, functionOrThread: any, ...: any) -> any
+    task.cancel(thread: thread)
+    task.defer(functionOrThread: any, ...: any) -> thread
+    task.delay(duration: number, functionOrThread: any, ...: any) -> thread
     task.desynchronize()
-    task.spawn(functionOrThread: any, ...: any) -> any
+    task.spawn(functionOrThread: any, ...: any) -> thread
     task.synchronize()
     task.wait(duration?: number) -> number (waits)
 ```
@@ -981,4 +981,10 @@ data type Vector3int16
     Vector3int16.Y: number
     Vector3int16.Z: number
     Vector3int16.new(x?: number, y?: number, z?: number) -> Vector3int16
+```
+
+### `thread`
+
+```text
+data type thread
 ```

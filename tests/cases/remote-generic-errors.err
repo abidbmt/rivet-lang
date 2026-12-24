@@ -1,0 +1,23 @@
+remote-generic-errors.rivet:28:24: error[remote]: a client remote sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `box` is Box[fn()]
+  28 | client remote fn works(box: Box[fn()]) {
+     |                        ^^^
+remote-generic-errors.rivet:32:24: error[remote]: a client remote sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `chain` is Chain[int]
+  32 | client remote fn grows(chain: Chain[int], tree: Tree[int]) {
+     |                        ^^^^^
+remote-generic-errors.rivet:32:43: error[remote]: a client remote sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `tree` is Tree[int]
+  32 | client remote fn grows(chain: Chain[int], tree: Tree[int]) {
+     |                                           ^^^^
+remote-generic-errors.rivet:37:24: error[remote]: a client remote sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `boxes` is [Box[Mote]]
+  37 | client remote fn moves(boxes: [Box[Mote]]) {
+     |                        ^^^^^
+remote-generic-errors.rivet:41:40: error[remote]: a client sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `box` is Box[Mote]
+  41 | server remote fn asked(player: Player, box: Box[Mote], slot: Slot[[int: string]]) -> Box[fn()] {
+     |                                        ^^^
+    help: an entity's handle means nothing on the other side: send what it holds
+remote-generic-errors.rivet:41:56: error[remote]: a client sends ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these; `slot` is Slot[[int: string]]
+  41 | server remote fn asked(player: Player, box: Box[Mote], slot: Slot[[int: string]]) -> Box[fn()] {
+     |                                                        ^^^^
+    help: a map a client sends is keyed by strings, or by an enum whose cases hold nothing
+remote-generic-errors.rivet:41:86: error[remote]: a remote gives back what the server can send a client: ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these, or several of them, `(bool, string)`; this is Box[fn()]
+  41 | server remote fn asked(player: Player, box: Box[Mote], slot: Slot[[int: string]]) -> Box[fn()] {
+     |                                                                                      ^^^^^^^^^

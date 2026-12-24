@@ -1,0 +1,113 @@
+-- A remote carries a generic struct and a generic enum, each packed by what
+-- this use of it holds.
+struct Row[T] {
+    id: int
+    what: T
+    more: [T] = []
+}
+
+enum Word[T] {
+    Silence
+    Said(what: T, loud: bool)
+}
+
+struct Spot {
+    at: number
+    hot: bool = false
+}
+
+enum Mood {
+    Calm
+    Angry
+}
+
+type Coins: int
+
+struct News[A, B] {
+    rows: [Row[A]]
+    words: [Word[B]]
+    last: Row[Word[Row[Coins]]]?
+    by_name: [string: Row[A]] = [:]
+}
+
+var heard: [string] = []
+
+server remote fn answer(player: Player, lines: [string], first: Row[Spot], mood: Word[Mood], names: Row[string]) {
+    heard = lines
+    heard.push("{player.Name} {first.id} {first.what.at} {first.what.hot} {first.more.len()} {names.what} {names.more.len()}")
+
+    match mood {
+        Silence => heard.push("silence")
+        Said(what, loud) => heard.push("{what} {loud}")
+    }
+}
+
+client remote fn show(news: News[Spot, string], coins: Row[Coins], moods: Word[Mood]) {
+    let lines: [string] = []
+
+    for row in news.rows {
+        lines.push("{row.id} {row.what.at} {row.what.hot} {row.more.len()}")
+    }
+
+    for word in news.words {
+        match word {
+            Silence => lines.push("silence")
+            Said(what, loud) => lines.push("{what} {loud}")
+        }
+    }
+
+    if let last = news.last {
+        match last.what {
+            Silence => lines.push("silence")
+            Said(what, _) => lines.push("{last.id} {what.id} {what.what} {what.more}")
+        }
+    }
+
+    lines.push("{news.by_name["home"]?.what.at ?? 0} {coins.what} {moods == .Silence}")
+    answer(lines, news.rows[1], moods, Row(id: 9, what: "n", more: ["a", "b"]))
+}
+
+synced var top = Row(id: 1, what: "nobody")
+
+server remote fn read(player: Player, name: string, more: [string]) {
+    heard = ["{player.Name} {name} {more.len()}"]
+}
+
+client remote fn look() {
+    read(top.what, top.more)
+}
+
+test("what goes comes out the same") {
+    let ana = await join("Ana")
+    let spot = Spot(at: 1.5, hot: true)
+
+    show(
+        ana,
+        News(
+            rows: [Row(id: 1, what: spot, more: [Spot(at: 2)]), Row(id: 300, what: Spot(at: -4))],
+            words: [.Silence, .Said("hey", true)],
+            last: Row(id: 7, what: Word.Said(Row(id: 8, what: 50 as Coins, more: [1 as Coins]), false)),
+            by_name: ["home": Row(id: 2, what: Spot(at: 9.25))],
+        ),
+        Row(id: 3, what: 20 as Coins),
+        .Said(.Angry, true),
+    )
+
+    await task.wait(1)
+
+    expect(heard.len() == 8)
+    expect(heard[1] == "1 1.5 true 1")
+    expect(heard[2] == "300 -4 false 0")
+    expect(heard[3] == "silence")
+    expect(heard[4] == "hey true")
+    expect(heard[5] == "7 8 50 [1]")
+    expect(heard[6] == "9.25 20 false")
+    expect(heard[7] == "Ana 1 1.5 true 1 n 2")
+    expect(heard[8] == "Angry true")
+
+    top = Row(id: 2, what: "Bo", more: ["Cy"])
+    await task.wait(1)
+    look(ana)
+    await task.wait(1)
+    expect(heard[1] == "Ana Bo 1")
+}
