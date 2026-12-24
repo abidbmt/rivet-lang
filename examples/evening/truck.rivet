@@ -131,6 +131,10 @@ pub struct Truck {
     stop: Place = .Camp
     waits: number? = nil
 
+    -- Where along the road it stops at the front, if that isn't at a place. And whether a program has the wheel.
+    ahead: number? = nil
+    hired: bool = false
+
     -- How it drives, in the valley itself.
     body: CarMotion? = nil
 
@@ -144,7 +148,7 @@ pub struct Truck {
 
     -- Whether a player has the wheel.
     fn driven(self) -> bool {
-        self.seats[WHEEL] != 0
+        self.seats[WHEEL] != 0 and not self.hired
     }
 
     fn arrived(self) -> bool {
@@ -171,12 +175,23 @@ pub struct Truck {
         (self.place(clock) * CFrame(-2 * METRE, 0, -2 * METRE)).Position
     }
 
+    -- Beside its bed, where whoever sees the others on stands.
+    fn beside(self, clock: number) -> Vector3 {
+        (self.place(clock) * CFrame(2.6 * METRE, 0, 3.4 * METRE)).Position
+    }
+
     fn drive(self, stop: Place, clock: number) {
+        let at = the_road.along(stop.at())
+        self.drive_to(if stop == .Camp { at } else { self.ahead ?? at }, stop, clock)
+    }
+
+    -- To a point of the road, which counts as this stop.
+    fn drive_to(self, along: number, stop: Place, clock: number) {
         if self.driven() {
             return
         }
 
-        self.run = Run(from: self.run.to, to: the_road.along(stop.at()), began: clock)
+        self.run = Run(from: self.run.to, to: along, began: clock)
         self.stop = stop
         self.waits = nil
     }

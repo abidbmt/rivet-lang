@@ -1,12 +1,13 @@
 use rivet.goals.{Ask, RivetGoals, goals, teach}
 use arena.{arena, screen}
-use evening.{Mine, choose, evening, plan, who_is}
+use evening.{Mine, choose, evening, ninety, plan, who_is}
 use first.{begin, first_words, way}
 use keys.{Keys, hand_key, reading}
 use north.{at_peace}
 use numbers.{METRE, numbers}
 use soldier.{Soldier, fallen}
 use told.{line}
+use twenty.{now}
 use valley.{Place}
 use view.{played}
 use truck_seen.{truck_now, truck_stands}
@@ -149,7 +150,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             key: Keys.map,
             needed: || {
                 let me = free() ?? return false
-                me.near.body.velocity.Magnitude < METRE / 2 and not in_danger(me)
+                me.near.body.velocity.Magnitude < METRE / 2 and not now.alone and not in_danger(me)
             },
             done: reading,
             wait: 5,
@@ -275,6 +276,7 @@ test fn learn(player: Player, lesson: Lesson) {
 }
 
 test("a recruit learns the map, the squad, the breath and the truck in any order, and is told of none twice") {
+    ninety()
     at_peace(evening, plan)
     numbers.evening.gathers = 60
     let luck = Random.new(3)

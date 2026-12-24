@@ -1,6 +1,6 @@
 use rivet.act.{RATE}
 use arena.{arena}
-use bags.{bags_pass, dig, digging}
+use bags.{bags_pass, dig, digging, left_to_dig, why_not}
 use body.{Part}
 use bodies.{bodies, embody, look_where, move_bodies, posture}
 use care.{care_passes, gone, help, hurt, lift, load, lower, settle, sit, take_wheel, get_off, succeed}
@@ -8,20 +8,22 @@ use carers.{carers_think, truck_thinks}
 use eyes.{eyes_look}
 use evening_clock.{HOME, seconds}
 use harm.{own_hit, strikes}
-use kept.{News, enlist, kept_deed, kept_passes, rescue, told}
+use kept.{News, carried_off, enlist, kept_deed, kept_passes, rescue, told}
 use life.{Life, Person, State}
-use north.{Plan, deploy, north_thinks}
-use numbers.{METRE, numbers}
+use north.{Plan, add_band, deploy, north_thinks}
+use numbers.{Driving, METRE, Wars, numbers}
 use officer.{officer_thinks}
-use over.{Lived, ends_soon, how_it_ended, it_ends_soon, it_is_over}
+use over.{Lived, ends_soon, how_it_ended, it_begins, it_ends_soon, it_is_over}
 use orders.{mark, report, rub_out, send, understood}
-use people.{Due, Evening, Paper, Role, Sign, Squad, Trooper, Verb, Word, squad_name}
+use people.{Due, Evening, Owned, Paper, Role, Sign, Squad, Trooper, Verb, Word, squad_name}
 use soldier.{Side, Soldier, go}
 use squads.{squads_think}
 use told.{say}
-use truck.{Run, Truck}
+use truck.{Run, Truck, WHEEL}
+use twenty.{DROP, Tale, goes_on, now}
 use valley.{Place, field, place_at, words_for}
 use ways.{ways}
+use wheels.{on_road}
 
 -- The evening as it is played: who is there, and what a player may ask of it.
 
@@ -39,6 +41,9 @@ pub player struct Mine {
     -- Whether they are helping somebody, or carry one.
     helps: bool = false
     carries: bool = false
+
+    -- Seconds until the sandbags they fill lie there.
+    digs: int = 0
 
     -- Whether their pouches are being filled.
     fills: bool = false
@@ -68,6 +73,7 @@ let HEARD = 60 * METRE
 let ended: [int: [Lived]] = [:]
 var warned = false
 var over = false
+var over_at = 0.0
 let LIE = 6 * 60
 
 -- Somebody's body does what the rules say of them. The other side's men get theirs here, and a dead program's body stays
@@ -97,6 +103,18 @@ pub let evening = Evening(truck: Truck(run: Run(from: HOME, to: HOME, began: -10
 fn berth(squad: int, player: bool) -> Vector3 {
     let camp = Place.Camp.at()
     let ahead = if player { 4 } else { 0 }
+
+    -- The one squad stands about the back of its truck, and a player before it, with the truck in the eyes.
+    if evening.alone {
+        for i in 0..30 {
+            let off = if player { Vector3(i // 4 * 1.5, 0, i % 4 * 1.5 - 2.2) } else { Vector3(i // 6 * -3, 0, 1.4 + i % 6 * 1.4) }
+            let at = camp + (off + if player { Vector3(-14, 0, 4) } else { Vector3(-13, 0, 5.5) }) * METRE
+
+            if not evening.men.any(|man| (man.at - at).Magnitude < METRE) {
+                return at
+            }
+        }
+    }
 
     for i in 0..30 {
         let off = if squad == 0 { Vector3(-16 + i * 1.6, 0, 13.5) } else { Vector3(-17 + squad * 9 + ahead + i // 5 * 1.6, 0, 8 + i % 5 * 2.2) }
@@ -148,14 +166,123 @@ fn drop(who: Trooper) {
     }
 }
 
-let FULL = 2 + numbers.evening.squads * numbers.evening.a_squad
+-- The driver and the squad, or a whole company.
+fn all_of_us() -> int {
+    if evening.alone { 1 + numbers.twenty.squad } else { 2 + numbers.evening.squads * numbers.evening.a_squad }
+}
 
+var tale = Tale()
+
+-- The one squad of the twenty minutes, its truck with a driver, and theirs at the farm.
 pub fn gather() {
+    evening.alone = true
+    now.alone = true
+    numbers.driving.speed = 9
+    numbers.driving.waits = 6
+    numbers.driving.turns_in = 12
+    numbers.war.owned_after = 8
+    evening.truck.ahead = DROP
+    plan.again = math.huge
+    plan.truck = math.huge
+
+    for place in Place.cases {
+        evening.owned.push(Owned(place: place, side: if place == .Camp or place == .Ford { .South } else { .North }))
+    }
+
+    let _ = add_band(evening, .Farm, Place.Farm.at(), numbers.twenty.holds)
+    evening.squads.push(Squad(number: 1))
+    let _ = add(.Leader, 1)
+    let _ = add(.Medic, 1)
+
+    for _ in 3..numbers.twenty.squad {
+        let _ = add(.Rifleman, 1)
+    }
+
+    let driver = add(.Rifleman, 0)
+    evening.truck.seats[WHEEL] = driver.id
+    evening.truck.hired = true
+    driver.seat = WHEEL
+    follows(driver)
+}
+
+-- Nobody and nothing is left of the evening so far, and the truck stands in the camp.
+fn clear() {
+    for man in evening.men.copy() {
+        drop(man)
+    }
+
+    for corpse in corpses {
+        arena.remove(corpse.man)
+    }
+
+    corpses.clear()
+    evening.owned.clear()
+    evening.bands.clear()
+    evening.squads.clear()
+    evening.due.clear()
+    evening.graves.clear()
+    ended.clear()
+    let truck = evening.truck
+    truck.seats = truck.seats.map(|_| 0)
+    truck.run = Run(from: HOME, to: HOME, began: -1000)
+    truck.stop = .Camp
+    truck.waits = nil
+
+    if let body = truck.body {
+        body.at = on_road(HOME, 1)
+        body.speed = Vector3.zero
+        body.spin = Vector3.zero
+    }
+}
+
+-- The twenty minutes once more, for whoever is here.
+fn again() {
+    let here = evening.men.filter(|man| man.player != nil)
+    let waits = evening.due.filter(|due| due.player != nil)
+    clear()
+    over = false
+    tale = Tale()
+    now.part = .Boards
+    now.waves = 0
+    gather()
+    it_begins.all()
+
+    for man in here {
+        let player = man.player ?? continue
+        carried_off(player.UserId)
+
+        if man.life.dead() {
+            enlists(player)
+        } else {
+            comes(player, man.life)
+        }
+    }
+
+    for due in waits {
+        enlists(due.player ?? continue)
+    }
+}
+
+-- The long evening in place of the twenty minutes: four squads, an officer and the whole valley. Nobody plays it for now,
+-- and its tests begin with this.
+pub fn ninety() {
+    clear()
+    evening.alone = false
+    now.alone = false
+    numbers.driving = Driving()
+    numbers.war = Wars()
+    evening.truck.ahead = nil
+    evening.truck.hired = false
+    plan.again = nil
+    gather_all()
+}
+
+fn gather_all() {
     let _ = add(.Officer, 0)
     let _ = add(.Doctor, 0)
 
     if numbers.war.scale > 0 {
-        deploy(evening, plan, FULL)
+        deploy(evening, plan, all_of_us())
     }
 
     for number in 1..numbers.evening.squads {
@@ -222,6 +349,11 @@ client remote fn shot_own(name: string, spared: bool) {
     say(if spared { "Careful: {name} is one of ours. In the camp your shots do no harm, out there they do." } else { "You shot {name}, one of ours!" }, 5)
 }
 
+-- A key that can do nothing here says why.
+client remote fn cannot(why: string) {
+    say(why, 3)
+}
+
 client remote fn wait_for(why: string) {
     tell_why(why)
 }
@@ -231,7 +363,7 @@ fn player_of(user: int) -> Player? {
 }
 
 fn full() -> bool {
-    evening.men.count(|man| man.side == .South) >= FULL
+    evening.men.count(|man| man.side == .South) >= all_of_us()
 }
 
 -- The place a player takes: one that is free, or a program's that is still at the camp, beside other players if there
@@ -278,6 +410,7 @@ fn tell_bodies() {
         mine.state = man.state
         mine.helps = man.helps != 0 or digging(man)
         mine.carries = man.carries != 0
+        mine.digs = left_to_dig(evening, man)
         mine.helped = not man.fit() and (man.carried_by != 0 or evening.men.any(|other| other.goes_to == man.id or other.helps == man.id))
 
         mine.left = match man.life.hold {
@@ -288,9 +421,37 @@ fn tell_bodies() {
     }
 }
 
+-- Of the one squad, whom a player goes on as: a rifleman if there is one, and rather a man near the leader.
+fn next_in_line() -> Trooper? {
+    let leader = evening.leader(1)
+
+    evening.of_squad(1).least(|man| {
+        if man.player != nil or not man.fit() or not man.up() or man == leader {
+            nil
+        } else {
+            (man.at - (leader ?? man).at).Magnitude + if man.role == .Rifleman { 0 } else { 1000 * METRE }
+        }
+    })
+}
+
 fn comes(player: Player, life: Life) {
-    let (role, squad) = seat_for()
+    let mate = if evening.alone and now.part != .Boards { next_in_line() } else { nil }
+    let there = mate?.at
+
+    if let mate = mate {
+        drop(mate)
+    }
+
+    let (role, squad) = if let mate = mate { (mate.role, mate.squad) } else { seat_for() }
     let man = add(role, squad, player, life)
+
+    if let there = there {
+        man.at = there
+
+        if let body = arena.at.thing(man.id) {
+            body.near.body.at = there
+        }
+    }
 
     -- Taken by the enemy while they were away, they are back, and hurt.
     if man.state == .Captured {
@@ -453,6 +614,7 @@ fn holds_here(man: Trooper) -> bool {
 -- Everybody stands, and every player sees who they were.
 fn finish(how: string) {
     over = true
+    over_at = seconds()
     let dead = |side: Side| evening.graves.count(|grave| grave.side == side)
 
     for man in evening.men {
@@ -469,6 +631,10 @@ fn finish(how: string) {
 
 pub fn pass(tick: int) {
     if over {
+        if evening.alone and tick % RATE == 0 and seconds() - over_at > numbers.twenty.ends {
+            again()
+        }
+
         move_bodies(evening, tick)
         return
     }
@@ -480,27 +646,40 @@ pub fn pass(tick: int) {
         0 => {
             evening.clock = seconds()
             look_where(evening)
-            officer_thinks(evening, ways)
+
+            if evening.alone {
+                if let how = goes_on(evening, tale, ways) {
+                    finish(how)
+                    return
+                }
+            } else {
+                officer_thinks(evening, ways)
+            }
         }
         6 => squads_think(evening, ways)
         12 => north_thinks(evening, plan, 0.5, ways)
         18 => {
             carers_think(evening)
-            truck_thinks(evening)
+
+            if not evening.alone or now.part != .Boards and now.part != .Rides {
+                truck_thinks(evening)
+            }
         }
         24 => {
             if tick % RATE == 24 {
                 kept_passes(evening.men)
             }
 
-            if not warned and ends_soon(evening) {
+            if not evening.alone and not warned and ends_soon(evening) {
                 warned = true
                 it_ends_soon.all()
             }
 
-            if let how = how_it_ended(evening) {
-                finish(how)
-                return
+            if not evening.alone {
+                if let how = how_it_ended(evening) {
+                    finish(how)
+                    return
+                }
             }
 
             care_passes(evening, 0.5)
@@ -606,7 +785,16 @@ pub server remote fn shoulder(player: Player, whom: int) {
 -- A row of sandbags before them, or their hands free of it.
 @limit(per_second: 4)
 pub server remote fn fill_bags(player: Player) {
-    let _ = dig(evening, who_is(player) ?? return)
+    let man = who_is(player) ?? return
+
+    if not digging(man) {
+        if let why = why_not(man) {
+            cannot(player, why)
+            return
+        }
+    }
+
+    let _ = dig(evening, man)
     tell_bodies()
 }
 

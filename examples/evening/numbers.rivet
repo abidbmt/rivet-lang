@@ -117,6 +117,28 @@ pub struct Wars {
     owned_after: number = 25
 }
 
+-- The twenty minutes of one squad.
+pub struct Twenties {
+    -- How many the squad is, how many of theirs hold the farm, and how many come back for it each time.
+    squad: int = 8
+    holds: int = 8
+    comes: [int] = [8, 11]
+
+    -- Seconds until the leader calls again whoever still stands about, and how long he waits for the others once the first
+    -- player sits.
+    calls: number = 14
+    waits: number = 45
+
+    -- Seconds from the farm taken, or an attack beaten, until they set out for it.
+    quiet: number = 80
+
+    -- Minutes for the farm, or it stays theirs.
+    takes: number = 14
+
+    -- Seconds in which everybody reads how it ended, until it begins again.
+    ends: number = 40
+}
+
 -- The evening itself.
 pub struct Evenings {
     squads: int = 4
@@ -146,6 +168,7 @@ pub struct Bags {
 pub struct Numbers {
     man: Handling = Handling()
     evening: Evenings = Evenings()
+    twenty: Twenties = Twenties()
     caring: Caring = Caring()
     driving: Driving = Driving()
     fighting: Fighting = Fighting()
