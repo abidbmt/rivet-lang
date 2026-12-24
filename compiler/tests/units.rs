@@ -73,8 +73,8 @@ fn every_name_of_the_runtime_begins_with_rivet() {
     let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/runtime.rs"));
     let mut other = Vec::new();
     for text in source.unwrap().split("\npub const ").skip(1) {
-        // In a block of its own (`luau/wire.rs`).
-        if text.starts_with("WIRE:") {
+        // In a block of their own (`luau/wire.rs`, `luau/sending.rs`).
+        if text.starts_with("WIRE:") || text.starts_with("SENDING:") {
             continue;
         }
         let Some((_, luau)) = text.split_once("r#\"") else {
@@ -500,12 +500,15 @@ fn the_framework_is_read_where_a_game_uses_it() {
         Err(e) => e.render(),
     };
     let missing = error(&[("main.rivet", "use rivet.notes.{tell}\n")]);
-    assert!(
-        missing.contains(
-            "Rivet's framework has no `rivet.notes`: it has `rivet.motion` and `rivet.act` and `rivet.effect` and `rivet.gaze` and `rivet.hits` and `rivet.language` and `rivet.causes` and `rivet.car` and `rivet.crowd` and `rivet.note` and `rivet.random` and `rivet.round` and `rivet.sector` and `rivet.skyline` and `rivet.sound` and `rivet.spring` and `rivet.text` and `rivet.time`"
-        ),
-        "{missing}"
-    );
+    // Not the whole list here: each new file would change this line.
+    for part in [
+        "Rivet's framework has no `rivet.notes`: it has `rivet.motion` and `rivet.act` and ",
+        " and `rivet.note` and ",
+        " and `rivet.time`",
+    ] {
+        assert!(missing.contains(part), "{missing}");
+    }
+    assert!(!missing.contains("`rivet.numbers`"), "{missing}");
     let taken = error(&[
         ("main.rivet", "print(1)\n"),
         ("rivet/a.rivet", "print(2)\n"),

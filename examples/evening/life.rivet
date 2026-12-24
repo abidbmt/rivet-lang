@@ -24,9 +24,8 @@ pub enum Health {
     }
 }
 
--- What happened to a man, newest last. Each has an id of its own, so that one written twice is one.
+-- What happened to a man, newest last.
 pub struct Entry {
-    id: string
     at: int
     what: string
 }
@@ -34,14 +33,9 @@ pub struct Entry {
 pub struct Life {
     id: string
     name: string
-    squad: string
     hold: Health = .Fit
-    skills: [string] = []
     wounds: [string] = []
-    known: [string] = []
     history: [Entry] = []
-    retired: bool = false
-    turns: int = 0      -- how often he died or was given back
 
     fn dead(self) -> bool {
         match self.hold {
@@ -50,29 +44,8 @@ pub struct Life {
         }
     }
 
-    -- A life its player can play, now or later.
-    fn open(self) -> bool {
-        not self.dead() and not self.retired
-    }
-
-    -- A copy that shares nothing.
-    fn twin(self) -> Life {
-        let twin = self.copy()
-        twin.skills = self.skills.copy()
-        twin.wounds = self.wounds.copy()
-        twin.known = self.known.copy()
-        twin.history = self.history.copy()
-        twin
-    }
-
-    fn wrote(self, id: string) -> bool {
-        self.history.find(|entry| entry.id == id) != nil
-    }
-
-    fn note(self, id: string, at: int, what: string) {
-        if not self.wrote(id) {
-            self.history.push(Entry(id: id, at: at, what: what))
-        }
+    fn note(self, what: string) {
+        self.history.push(Entry(at: os.time(), what: what))
     }
 
     -- Shot. A man who is down already bleeds faster. `here` is whether his player was connected.
@@ -87,6 +60,7 @@ pub struct Life {
         }
 
         self.wounds.push(wound)
+        self.note("hit: {wound}")
         true
     }
 
@@ -98,6 +72,7 @@ pub struct Life {
             Fit | Captured | Dead(_) => return false
         }
 
+        self.note("treated")
         true
     }
 
@@ -119,8 +94,7 @@ pub struct Life {
         true
     }
 
-    -- `seconds` more on his clock. Gives whether his time is up: the caller then saves his death, and only then is he
-    -- dead.
+    -- `seconds` more on his clock. Gives whether his time is up.
     fn pass(self, seconds: number, here: bool, carried: bool) -> bool {
         let gone = if carried { seconds * CARRIED } else { seconds }
 
@@ -144,6 +118,27 @@ pub struct Life {
         false
     }
 
+    -- His time is up.
+    fn die(self) {
+        match self.hold {
+            Dying(_, _) => {
+                let cause = if self.wounds.len() > 0 { self.wounds[self.wounds.len()] } else { "exhaustion" }
+                self.hold = .Dead(cause)
+                self.note("died: {cause}")
+            }
+            _ => {}
+        }
+    }
+
+    -- Nobody is at the controls any more: what had begun goes on to its end at once.
+    fn abandon(self) {
+        while self.hold.word() == "wounded" or self.hold.word() == "dying" {
+            if self.pass(BLEEDING + DYING, false, false) {
+                self.die()
+            }
+        }
+    }
+
     -- His player is back. If he went down while nobody was at the controls, his time begins now.
     fn back(self) -> bool {
         match self.hold {
@@ -161,127 +156,22 @@ pub struct Life {
             Fit | Captured | Dead(_) => return false
         }
 
+        self.note("carried off as his server ended")
         true
     }
 }
 
--- What a game master did, and why.
-pub struct Ruling {
-    id: string
-    at: int
-    who: string
-    life: string
-    why: string
-}
-
--- Which server has the body, and when it last said so.
-pub struct Post {
-    server: string
-    seen: int
-}
-
--- Everything the store keeps for one player, under one key: every life they had, which is played now, who undid what.
--- One key, so that a death, a new recruit and an undoing are each one write, whole or not at all.
-pub struct Person {
+-- Everything the store keeps for one player: every life they had, the one they play last.
+pub saved struct Person {
     lives: [Life] = []
-    now: string? = nil
-    recalled: string? = nil
-    rulings: [Ruling] = []
-    post: Post? = nil
 
-    fn life(self, id: string?) -> Life? {
-        self.lives.find(|life| life.id == id)
+    -- Whether a server has them that hasn't let them go.
+    in_world: bool = false
+
+    -- The life that goes on, if there is one.
+    fn playing(self) -> Life? {
+        let n = self.lives.len()
+
+        if n > 0 and not self.lives[n].dead() { self.lives[n] } else { nil }
     }
-
-    fn current(self) -> Life? {
-        self.life(self.now)
-    }
-
-    -- A life a game master gave back is played next, once no body of this player stands in the world. The recruit
-    -- played meanwhile, if he lives, is retired.
-    fn recall(self) {
-        let back = self.recalled ?? return
-        let now = self.current()
-
-        if let recruit = now {
-            if recruit.id != back and not recruit.dead() {
-                recruit.retired = true
-            }
-        }
-
-        self.now = back
-        self.recalled = nil
-    }
-}
-
--- One write each. They run on a copy of what the store holds, maybe more than once, and give whether to keep it.
-
-pub fn die(person: Person, id: string, death: string, cause: string, at: int) -> bool {
-    let life = person.life(id) ?? return false
-
-    match life.hold {
-        Dying(_, _) => life.hold = .Dead(cause)
-        _ => return false
-    }
-
-    life.turns += 1
-    life.note(death, at, "died: {cause}")
-    true
-}
-
-pub fn enlist(person: Person, id: string, name: string, squad: string, at: int) -> bool {
-    if person.recalled != nil {
-        person.recall()
-        return true
-    }
-
-    if person.current()?.open() ?? false {
-        return false
-    }
-
-    let recruit = Life(id: id, name: name, squad: squad)
-    recruit.note(id, at, "enlisted")
-    person.lives.push(recruit)
-    person.now = id
-    true
-}
-
-pub fn undo(person: Person, ruling: Ruling) -> bool {
-    if person.recalled != nil {
-        return false
-    }
-
-    for (i, life) in person.lives.enumerate() {
-        -- A prisoner who is in a server is freed there, by its own game.
-        let prisoner = life.hold.word() == "captured" and not life.retired and person.post == nil
-        let lost = life.dead() or prisoner
-
-        if life.id != ruling.life or not lost {
-            continue
-        }
-
-        -- `Dead` leads nowhere, so this is a new record of the same man.
-        let again = Life(
-            id: life.id,
-            name: life.name,
-            squad: life.squad,
-            skills: life.skills,
-            wounds: life.wounds,
-            known: life.known,
-            history: life.history,
-            turns: life.turns + 1,
-        )
-
-        again.note(ruling.id, ruling.at, "given back by {ruling.who}: {ruling.why}")
-        person.lives[i] = again
-        person.rulings.push(ruling)
-
-        if person.now != life.id {
-            person.recalled = life.id
-        }
-
-        return true
-    }
-
-    false
 }

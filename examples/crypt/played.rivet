@@ -64,7 +64,7 @@ test("a part stands wherever the map has a wall") {
 
 -- A server of the test's own, whose steps run as fast as they go.
 fn quiet() -> Host[Near, Own, Kept, Hands, Noise] {
-    host(rules, |_, _| {})
+    host(rules)
 }
 
 fn put(server: Host[Near, Own, Kept, Hands, Noise], kind: string, side: int, at: Vector3, facing: number = 0) -> Fighter {

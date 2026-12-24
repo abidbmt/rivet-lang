@@ -1,0 +1,16 @@
+-- What `Sending` can't write into a buffer is an error where it is made.
+use rivet.sending.{Sending}
+
+struct Bodied {
+    body: Part
+    hot: bool = false
+}
+
+struct Owned {
+    @sent(never)
+    owner: Player? = nil
+
+    held: [Bodied] = []
+}
+
+let owned: Sending[Owned] = Sending()

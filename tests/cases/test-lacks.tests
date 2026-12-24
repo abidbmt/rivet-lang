@@ -1,0 +1,5 @@
+a test player's side has no `UserInputService.GetStringForKeyCode` (test-lacks.rivet:11): it stops there
+a test player's side never hears `Part.Touched` (test-lacks.rivet:17): it goes on without
+part  what is bought is heard
+      Ana's side stopped early: at test-lacks.rivet:11 the stand-in has no `UserInputService:GetStringForKeyCode`
+1 test: 0 passed, 0 failed, 1 in part

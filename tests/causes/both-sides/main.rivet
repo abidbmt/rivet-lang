@@ -1,4 +1,4 @@
-use rivet.act.{Nothing, Packet, Press, Rules, Since, Step, Thing, host, screen_of}
+use rivet.act.{Nothing, Press, Rules, Since, Step, Thing, host, screen_of}
 use rivet.causes.{Cause, Causes, Change}
 
 -- `rivet.causes` in a step of `rivet.act`: what holds is told, and each side works its numbers out from that.
@@ -90,11 +90,7 @@ let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(),
 
 client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
 
-client remote fn show(packet: Packet[Near, Nothing, Nothing]) {
-    screen.hear(packet)
-}
-
-let runners = host(rules, |player, packet| show(player, packet))
+let runners = host(rules)
 runners.run()
 
 on Players.entered |player, stay| {

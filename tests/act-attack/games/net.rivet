@@ -1,4 +1,4 @@
-use rivet.act.{Host, Packet, Screen}
+use rivet.act.{Host, Screen}
 
 -- What is on its way to a machine.
 struct Letter {
@@ -62,13 +62,6 @@ pub struct Net {
     silent: number = -1
 }
 
--- What was sent on one remote, and the newest of it that came.
-struct Lane {
-    sent: int = 0
-    came: int = 0
-    last: number = 0
-}
-
 pub struct Told[E] {
     tick: int
     what: E
@@ -79,9 +72,9 @@ pub struct Seat[N, O, K, H, E] {
     screen: Screen[N, O, K, H, E]
     machine: Machine
     net: Net
-    all: Lane = Lane()
-    newest: Lane = Lane()
-    beats: Lane = Lane()
+
+    -- When the last one that is never lost comes.
+    last: number = 0
 
     -- What is sent at one moment goes together: that moment, and how much longer it takes.
     sent_at: number = -1
@@ -130,22 +123,9 @@ pub struct Table[N, O, K, H, E] {
             at += math.max(seat.net.ping, 0.05)
         }
 
-        at = math.max(at, seat.all.last, seat.net.silent)
-        seat.all.last = at
+        at = math.max(at, seat.last, seat.net.silent)
+        seat.last = at
         seat.machine.post(at, open)
-    }
-
-    -- Only the newest: an older one that comes after it isn't opened.
-    fn send_newest(self, seat: Seat[N, O, K, H, E], lane: Lane, open: fn()) {
-        lane.sent += 1
-        let number = lane.sent
-
-        self.send_loose(seat, seat.machine, || {
-            if number > lane.came {
-                lane.came = number
-                open()
-            }
-        })
     }
 
     -- Lost, late, before an earlier one or twice, as it happens.
@@ -186,29 +166,20 @@ pub struct Table[N, O, K, H, E] {
 
     -- The server's sending goes over the net from here on.
     fn wire(self) {
-        self.server.show = |player, packet| {
+        self.server.show = |player, data| {
             let seat = self.seat_of(player) ?? return
 
-            for said in packet.said {
+            for said in self.server.viewer_of(player)?.said ?? [] {
                 let its = self.server.at.thing(said.from)?.player == player
-                (if its { seat.told_own } else { seat.told }).push(Told(tick: packet.tick, what: said.what))
+                (if its { seat.told_own } else { seat.told }).push(Told(tick: self.server.at.tick, what: said.what))
             }
 
-            let copy: Packet[N, O, E] = apart(packet)
-            self.send_all(seat, || seat.screen.hear(copy))
+            self.send_all(seat, || seat.screen.hear(data))
         }
 
-        if self.server.newest != nil {
-            self.server.newest = |player, packet| {
-                let seat = self.seat_of(player) ?? return
-                let copy: Packet[N, O, E] = apart(packet)
-                self.send_newest(seat, seat.newest, || seat.screen.hear_newest(copy))
-            }
-        }
-
-        self.server.beat = |player, _, tick, count, margin| {
+        self.server.newest = |player, data| {
             let seat = self.seat_of(player) ?? return
-            self.send_newest(seat, seat.beats, || seat.screen.beat(tick, count, margin))
+            self.send_loose(seat, seat.machine, || seat.screen.hear_newest(data))
         }
     }
 
@@ -237,21 +208,4 @@ pub struct Table[N, O, K, H, E] {
             self.turn()
         }
     }
-}
-
--- What the other side gets is a copy, so neither sees the other's tables.
-fn apart(value: any) -> any {
-    let from = value as? [string: any] ?? return value
-
-    if table.isfrozen(from) or value is CFrame or from["UserId"] != nil {
-        return value
-    }
-
-    let to: [string: any] = [:]
-
-    for (key, item) in from {
-        to[key] = apart(item)
-    }
-
-    to
 }

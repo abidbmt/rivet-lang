@@ -67,7 +67,7 @@ It is kinder than `sees`, too. A thing about to come out from behind a hill is k
 With [`rivet.act`](at-once.md) one line of the rules does it. This is a whole game with a tank for each player:
 
 ```rivet,new
-use rivet.act.{Nothing, Packet, Rules, Step, Thing, host, screen_of}
+use rivet.act.{Nothing, Rules, Step, Thing, host, screen_of}
 use rivet.skyline.{Skyline}
 
 struct Tank {
@@ -113,11 +113,7 @@ fn sees(player: Player, from: Vector3, tank: Machine) -> bool {
 
 client let screen = screen_of(rules(), Players.LocalPlayer!, |_| {})
 
-client remote fn show(packet: Packet[Tank, Nothing, Nothing]) {
-    screen.hear(packet)
-}
-
-let tanks = host(rules(sees: sees), |player, packet| show(player, packet))
+let tanks = host(rules(sees: sees))
 tanks.run()
 
 client {
@@ -159,9 +155,9 @@ ok    the ridge hides the other tank until one of them drives up
       it printed:
       Ana: Ana's machine knows of 1
       Ana: Ana's machine knows of 2
-      sent: 1039 bytes a second to each of 1 players, most 1039, in 33.9 calls a second, over 6.7 s; not weighed: 1 Instance
-      sent most: act_beat 519, show 505, act_beat! 12, count 2
-      Ana's side: 20 Instances, 227 calls heard, 383 sent, 0 lost
+      sent: 636 bytes a second to each of 1 players, most 636, in 29.6 calls a second, over 6.7 s
+      sent most: Moves of act 621, News of act 12, count 2
+      Ana's side: 19 Instances, 198 calls heard, 383 sent, 0 lost
 1 test: 1 passed, 0 failed
 ```
 
@@ -172,9 +168,20 @@ ok    the ridge hides the other tank until one of them drives up
 | 100 players and 40 vehicles in one battle, 5,400 studs across | 0.8 ms of each step |
 | The same, spread over 25,000 studs of hills and woods | 1.1 ms |
 | The heights of 28,000 by 28,000 studs, a million of them | 1 s, when the server starts |
-| [The road](../../examples/road), 11 vehicles with their crews on 5,400 studs: what one player is sent | 15 KB a second, 65 without it |
+| [The road](../../examples/road), 11 vehicles with their crews on 5,400 studs: what one player is sent | a quarter of what it is without |
 
 The first three are from a real server on 24 December 2026, the last off Roblox on the same day.
+
+## How far a machine draws
+
+Being told of a tank isn't seeing it. Roblox draws less far on a weak machine. Measured in Studio, in a window, on 24 December 2026, with squares that all look equally large:
+
+| Graphics level | 1 | 4 to 10 | 21 |
+|---|---|---|---|
+| Parts, meshes, beams, adornments | 450 studs | 1,300 | 45,000 |
+| Terrain | 600 | 1,300 | 7,000, the farthest tried |
+
+Those are the farthest squares still drawn. The squares stood at 450, 600, 900, 1,300 and 1,800 studs, and on to 45,000, so a true limit lies between one and the next. A real phone was not measured. Test a large map at level 1 before you decide how far a gun reaches. Test it in a window: Studio without one draws as at level 21, whatever level is set.
 
 ## What it doesn't know
 
