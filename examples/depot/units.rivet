@@ -124,6 +124,7 @@ pub entity struct Unit {
     at: Vector3
     was: Vector3
     speed: Vector3 = Vector3(0, 0, 0)
+    way: Vector3 = Vector3(0, 0, 0)     -- where it wants to walk, a stud long: others may push it elsewhere
 
     -- Where it goes: to the end of its march, and once it sees that, to a place of its own there. Those
     -- of one march may change places among themselves.

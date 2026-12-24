@@ -41,12 +41,12 @@ fn places(ways: Ways, taken: Crowd[Spot], goal: Vector3, heart: Vector3, facing:
 
                     let place = heart + right * (column * apart) - facing * (row * apart)
 
-                    if not ways.leads(place, goal) or ways.slide(place, place) != place or not fits(taken, place, round) {
+                    -- The second time round, those in sight are found already.
+                    if ways.straight(goal, place) != in_sight or not in_sight and not ways.leads(place, goal) {
                         continue
                     }
 
-                    -- The second time round, those in sight are found already.
-                    if ways.straight(goal, place) != in_sight {
+                    if ways.slide(place, place) != place or not fits(taken, place, round) {
                         continue
                     }
 
