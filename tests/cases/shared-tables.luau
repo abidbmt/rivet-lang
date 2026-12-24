@@ -1,7 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from shared-tables.rivet at -O1. Edit the Rivet file, not this one.
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local MOVES: {any} = {{name = "slash", damage = 22}, {name = "thrust", damage = 18}}
 local HEAVY: {any} = {name = "overhead", damage = 45}
 
@@ -14,4 +11,3 @@ for _, move: {any} in MOVES do
 end
 
 print(told(HEAVY))
-return nil

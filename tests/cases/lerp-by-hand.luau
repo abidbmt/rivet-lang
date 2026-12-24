@@ -1,7 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from lerp-by-hand.rivet at -O1. Edit the Rivet file, not this one.
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local function next_goal()
 	return 0.9
 end
@@ -26,4 +23,3 @@ local function grown(level: number, start: number, from: number, to: number)
 end
 
 grown(3, 0.2, 2, 6)
-return nil
