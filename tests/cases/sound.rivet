@@ -145,3 +145,77 @@ test("the others hush for a shot at the player, and no longer") {
     expect(lines[lines.len() - 1] == "step: played true, hushed true")
     expect(lines[lines.len()] == "step: played true, hushed false")
 }
+
+client let BANG = Recording(file: Recorded.sheet, takes: [(8, 8.4)], hushes: 12)
+client let OPEN = Recording(file: Recorded.sheet, takes: [(9, 9.4)])
+client let YARD = Recording(file: Recorded.sheet, takes: [(10, 10.4)])
+client let INSIDE = Recording(file: Recorded.sheet, takes: [(11, 11.4)])
+client let TAIL = Recording(file: Recorded.sheet, takes: [(9, 9.4)], between_walls: YARD, in_room: INSIDE)
+
+client fn tail_now() -> string {
+    play(TAIL)
+    let played = heard[heard.len()].recording
+
+    if played == YARD {
+        "yard"
+    } else if played == INSIDE {
+        "room"
+    } else {
+        "field"
+    }
+}
+
+client fn wall(off: Vector3, size: Vector3) {
+    Part(Size: size, Position: workspace.CurrentCamera!.CFrame.Position + off, Anchored: true, Parent: workspace)
+}
+
+client remote fn listen_in_three_places() {
+    let said = [tail_now()]
+
+    for side in [-20, 20] {
+        wall(Vector3(side, 0, 0), Vector3(2, 30, 40))
+        wall(Vector3(0, 0, side), Vector3(40, 30, 2))
+    }
+
+    said.push(tail_now())
+    wall(Vector3(0, 12, 0), Vector3(40, 2, 40))
+    said.push(tail_now())
+    told(said)
+}
+
+test("a recording for a yard and a room plays there") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_in_three_places(ana)
+    await task.wait(1)
+    expect(lines.len() == 3)
+    expect(lines[1] == "field")
+    expect(lines[2] == "yard")
+    expect(lines[3] == "room")
+}
+
+client remote fn listen_for_what_gives_way() {
+    let wind = keep(OPEN)
+    let made = SoundService.GetChildren()
+    let player = (made[made.len()] as? AudioPlayer)!
+    await task.wait(0.2)
+    let before = player.Volume
+    play(BANG)
+    await task.wait(0.1)
+    let during = player.Volume
+    await task.wait(2)
+    let later = player.Volume
+    wind.end()
+    told(["{before}", "{during < 0.5}", "{later > 0.95}"])
+}
+
+test("all else gives way to a loud sound and comes back") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_for_what_gives_way(ana)
+    await task.wait(4)
+    expect(lines.len() == 3)
+    expect(lines[1] == "1")
+    expect(lines[2] == "true")
+    expect(lines[3] == "true")
+}

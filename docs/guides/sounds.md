@@ -90,6 +90,8 @@ end
 | `near`, `carries` | metres: as loud as it gets within the first, gone at the second | 2.5, 60 |
 | `says` | how much it matters: `.Little`, `.Some`, `.Much` or `.Danger` | `.Little` |
 | `warns` | metres: nearer than this it says `.Much`, as a step behind you does | 0 |
+| `hushes` | by how many decibels all else gives way to it for a moment, as to a shot | 0 |
+| `between_walls`, `in_room` | the recording that plays instead between walls under the sky, and in a room | |
 
 A stud is 0.28 metres, as Roblox counts. A place is in studs, as everywhere in Roblox.
 
@@ -122,6 +124,36 @@ client remote fn shot(number: int, muzzle: Vector3, way: Vector3) {
 
 A bullet that passes within 4 metres of the player is `.Danger`: it always plays, the others hush for a moment, and the more of them there are, the louder it is.
 
+## The player's own shot
+
+It is the loudest thing they hear, and speakers can go no louder. So all else gives way to it: with `hushes: 14` the steps, the wind and the engine are 14 decibels quieter as it begins, and are back within a second. The farther off a shot is, the less gives way to it.
+
+What rings after a shot is the place's, not the gun's. A tail names the recording for each:
+
+```rivet
+asset struct Tails {
+    @id(9117399570)
+    sheet: Sound
+}
+
+client let YARD = Recording(file: Tails.sheet, takes: [(3, 4.4)], hushes: 1)
+client let ROOM = Recording(file: Tails.sheet, takes: [(5, 6.2)], hushes: 1)
+
+client let TAIL = Recording(
+    file: Tails.sheet,
+    takes: [(0, 2.3)],
+    hushes: 1,
+    between_walls: YARD,
+    in_room: ROOM,
+)
+
+client fn fired() {
+    play(TAIL)
+}
+```
+
+A sound that `hushes`, even by 1, gives way to no other, so the shot doesn't take its own tail away.
+
 ## An engine
 
 `keep` plays a sound that goes on until its `end`, round and round:
@@ -144,6 +176,8 @@ client fn turned(engine: SteadySound, revs: number) {
     engine.set(loud: 0.3 + revs / 5000, speed: revs / 1500)
 }
 ```
+
+Without a place, `keep(WIND)` is all round the player, in both ears as it was recorded: wind, rain, a far town.
 
 ## What Rivet does with it
 

@@ -53,6 +53,9 @@ pub struct GunSounds {
     wood: Recording
     steel: Recording
     wound: Recording
+
+    -- Into the ground, if it is recorded: else it sounds as stone does.
+    earth: Recording? = nil
 }
 
 -- 30 frames a second, seven 16-bit numbers for each joint, in base64.
@@ -483,6 +486,7 @@ pub client fn take_up(carbine: Carbine, clips: Clips, sounds: GunSounds) -> Hand
         reload_empty: read(clips.reload_empty),
         rest: pose(idle, 0)[GUN].Inverse(),
         struck: [
+            "earth": blow_on(carbine, "stone", sounds.earth ?? sounds.stone),
             "stone": blow_on(carbine, "stone", sounds.stone),
             "wood": blow_on(carbine, "wood", sounds.wood),
             "steel": blow_on(carbine, "steel", sounds.steel),

@@ -25,6 +25,7 @@ let CRACKS = 40             -- metres from its way that its crack is heard
 let HUSH = 0.25             -- of themselves, for the others while a shot at the player sounds
 let HUSH_FOR = 0.3
 let LIFT = 1.8              -- and that much more than itself such a shot is, when all the other places are taken
+let COMES_BACK = 0.3        -- seconds until what gave way to a loud sound is back by two thirds
 
 -- How much a sound says. When not all can play, those that say more do.
 pub enum Says {
@@ -65,6 +66,14 @@ pub struct Recording {
 
     -- Within this many metres it says `Much`, as a step behind you does.
     warns: number = 0
+
+    -- By how many decibels all that hushes nothing gives way to it for a moment, for whoever hears it from close by.
+    -- So a shot is a shot beside a step, and no louder than speakers can be.
+    hushes: number = 0
+
+    -- What plays instead between walls under the sky, and in a room. A shot rings another way in each.
+    between_walls: Recording? = nil
+    in_room: Recording? = nil
 }
 
 -- A gun: what is heard beside it, at some 50 metres and at some 300, what rings after it, and the crack of its
@@ -93,10 +102,10 @@ pub struct HeardSound {
     hushed: bool = false
 }
 
--- A sound that goes on, such as an engine, until `end`.
+-- A sound that goes on, such as an engine, until `end`. Without a place it is all round the player, as wind is.
 pub struct SteadySound {
     recording: Recording
-    place: fn() -> Vector3?
+    place: (fn() -> Vector3?)?
     loud: number = 1
     speed: number = 1
     ended: bool = false
@@ -314,12 +323,8 @@ client fn still_part(from: Vector3, way: Vector3) -> number? {
     if hit.Instance.Anchored { hit.Distance / STUDS } else { nil }
 }
 
--- How closed the room round a point is, from 0 under the sky to 1, and how many metres to its walls.
-client fn room_round(at: Vector3) -> (number, number) {
-    if still_part(at, Vector3(0, 9 * STUDS, 0)) == nil {
-        return (0, 14)
-    }
-
+-- How much of what is round a point is walls, from 0 to 1, and how many metres to them.
+client fn walls_round(at: Vector3) -> (number, number) {
     var closed = 0
     var far = 0.0
 
@@ -331,6 +336,35 @@ client fn room_round(at: Vector3) -> (number, number) {
     }
 
     (closed / 8, far / 8)
+}
+
+client fn under_roof(at: Vector3) -> bool {
+    still_part(at, Vector3(0, 9 * STUDS, 0)) != nil
+}
+
+-- How closed the room round a point is, from 0 under the sky to 1, and how many metres to its walls.
+client fn room_round(at: Vector3) -> (number, number) {
+    if under_roof(at) { walls_round(at) } else { (0, 14) }
+}
+
+-- The recording as it sounds from there.
+client fn fits(recording: Recording, at: Vector3) -> Recording {
+    let inside = recording.in_room
+    let between = recording.between_walls
+
+    if inside == nil and between == nil {
+        return recording
+    }
+
+    let (closed, _) = walls_round(at)
+
+    if closed < 0.5 {
+        recording
+    } else if under_roof(at) {
+        inside ?? recording
+    } else {
+        between ?? recording
+    }
 }
 
 ------------------------------------------------------------------------
@@ -380,6 +414,10 @@ client let luck = Random.new()
 
 -- The mixer's clock begins some 4 billion seconds below 0, so what comes before any time is not 0.
 client var hushed_until = -math.huge
+
+-- How many decibels quieter all else is for a loud sound, and since when it comes back.
+client var gives_way = 0.0
+client var gave_way_at = -math.huge
 
 -- Of how far sounds carry in still, dry air.
 client var carried = 1.0
@@ -438,6 +476,7 @@ client fn ear_place() -> Vector3 {
 }
 
 client fn hear(recording: Recording, at: Vector3?, late: number, loud: number, says: Says, by: int, place: (fn() -> Vector3?)?, cuts: bool, speed: number) {
+    let recording = fits(recording, at ?? ear_place())
     load(recording.file)
     var says = says
     var share = loud * recording.loud
@@ -519,10 +558,11 @@ pub client fn play_shot(gun: Gunshot, at: Vector3, way: Vector3, flies: number =
     }
 }
 
--- Plays a sound that goes on, such as an engine, where `place` says it is, until its `end`.
-pub client fn keep(recording: Recording, place: fn() -> Vector3?, loud: number = 1, speed: number = 1) -> SteadySound {
+-- Plays a sound that goes on, such as an engine, where `place` says it is, until its `end`. Without a place it is all
+-- round the player.
+pub client fn keep(recording: Recording, place: (fn() -> Vector3?)? = nil, loud: number = 1, speed: number = 1) -> SteadySound {
     let kept = SteadySound(recording: recording, place: place, loud: loud, speed: speed)
-    let voice = voice(true)
+    let voice = voice(place != nil)
     voice.player.Asset = recording.file.SoundId
     voice.player.Looping = true
     voice.player.Volume = 0
@@ -575,6 +615,8 @@ client fn start(next: RivetWaiting, now: number) {
     let i = slot_for(voices.map(|voice| voice.slot), cue, now) ?? return
     given.played = true
 
+    make_way(given, next.due)
+
     -- Alone it is as loud as any shot. In a full fight it has to be louder to be the one that is heard.
     if given.says == .Danger {
         hushed_until = math.max(hushed_until, next.due + HUSH_FOR)
@@ -614,7 +656,33 @@ client fn hushes(given: HeardSound, now: number) -> bool {
 }
 
 client fn volume_of(cue: RivetCue, now: number) -> number {
-    cue.heard.loud * if hushes(cue.heard, now) { HUSH } else { cue.lift }
+    cue.heard.loud * left_of(cue.heard.recording, now) * if hushes(cue.heard, now) { HUSH } else { cue.lift }
+}
+
+-- A loud sound begins at `due`: all else gives way, by less the farther off it is.
+client fn make_way(given: HeardSound, due: number) {
+    let recording = given.recording
+
+    if recording.hushes > 0 {
+        let less = 20 * math.log10(math.max(given.loud / recording.loud, 0.0001))
+        let now = math.max(recording.hushes + less, 0)
+
+        if now >= still_gives(due) {
+            gives_way = now
+            gave_way_at = due
+        }
+    }
+}
+
+-- By how many decibels all else gives way at this moment.
+client fn still_gives(now: number) -> number {
+    gives_way * math.exp(-math.max(now - gave_way_at, 0) / COMES_BACK)
+}
+
+-- What is left of a sound beside a louder one. What hushes others gives way to none.
+client fn left_of(recording: Recording, now: number) -> number {
+    let gives = still_gives(now)
+    if recording.hushes > 0 or gives < 0.2 { 1 } else { 10 ^ (-gives / 20) }
 }
 
 client fn go_on(voice: RivetVoice, now: number) {
@@ -662,13 +730,23 @@ client fn go_on_kept(it: RivetSteady, now: number) -> bool {
     let voice = it.voice
 
     if kept.ended {
-        voice.place!.Destroy()
+        voice.player.Destroy()
+        voice.place?.Destroy()
         return false
     }
 
-    -- One that nobody hears costs next to nothing.
     let recording = kept.recording
-    let at = kept.place() ?? return hush(voice)
+
+    let place = kept.place
+
+    if place == nil {
+        voice.player.PlaybackSpeed = recording.speed * kept.speed
+        voice.player.Volume = recording.loud * kept.loud * left_of(recording, now)
+        return true
+    }
+
+    -- One that nobody hears costs next to nothing.
+    let at = place() ?? return hush(voice)
     let far = (at - ear_place()).Magnitude / STUDS
     let loud = recording.loud * kept.loud * after_metres(far, recording.near, recording.carries * carried)
 
@@ -692,7 +770,7 @@ client fn go_on_kept(it: RivetSteady, now: number) -> bool {
     voice.wall!.Gain = -WALL_DULLS * it.walls
     voice.place!.WorldPosition = at
     voice.player.PlaybackSpeed = recording.speed * kept.speed
-    voice.player.Volume = loud * 10 ^ (-WALL_TAKES * it.walls / 20)
+    voice.player.Volume = loud * left_of(recording, now) * 10 ^ (-WALL_TAKES * it.walls / 20)
     true
 }
 
