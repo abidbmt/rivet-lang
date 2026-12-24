@@ -1628,6 +1628,7 @@ local defaults = {
 	["AudioPlayer.IsReady"] = true,
 	["AudioPlayer.TimeLength"] = 1,
 	["AudioPlayer.Volume"] = 1,
+	["AudioTextToSpeech.TimeLength"] = 1,
 	["AudioPlayer.Asset"] = "",
 	["Sound.Volume"] = 0.5,
 	["Sound.Looped"] = false,
@@ -2825,6 +2826,13 @@ class_methods.Sound = {
 class_methods.AudioPlayer = {
 	Play = function() end,
 	Stop = function() end,
+}
+-- Words are as if made at once, and a second long.
+class_methods.AudioTextToSpeech = {
+	LoadAsync = function()
+		return S.Enum.AssetFetchStatus.Success
+	end,
+	Play = function() end,
 }
 class_methods.AudioEmitter = {
 	SetDistanceAttenuation = function() end,
