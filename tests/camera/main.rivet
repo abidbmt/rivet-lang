@@ -167,38 +167,50 @@ test("with a wall at the shoulder it looks over the head, and not into a roof") 
     near(above(2.2).Y, 0)
 }
 
-test("backed against a wall the camera climbs, and the player stays in the picture, small") {
+test("backed against a wall the camera climbs, and the player and all before them stay in the picture") {
     let w: Boxes[int] = Boxes(ground: 0, stops: |_| true)
     w.wall(-30, 0, 30, 0, 0, 6, 0.25, 1)
-    var feet = Vector3.zero
-    let views = Views(rules: [("behind", |_| View(from: feet + Vector3(0, 6.8, 0), way: CFrame.Angles(-0.2, 0, 0), aside: 2.7, back: 12, climbs: 4))], free: |a, b| w.free(a, b))
-    var last: CFrame? = nil
 
-    for i in 0..180 {
-        -- Backwards into the wall, and there they stay.
-        feet = Vector3(0, 0, math.min(-20 + i * 0.27, -1.5))
-        views.move(1 / 60)
-        let now = views.shown!
-        let head = now.Inverse() * (feet + Vector3(0, 6, 0))
-        let low = math.deg(math.atan2(-head.Y, -head.Z))
+    -- Wherever the hand looks, up or down.
+    for hand in [0.2, -0.2, -0.5] {
+        var feet = Vector3.zero
+        let views = Views(rules: [("behind", |_| View(from: feet + Vector3(0, 6.8, 0), way: CFrame.Angles(hand, 0, 0), aside: 2.7, back: 12, climbs: true))], free: |a, b| w.free(a, b))
+        var last: CFrame? = nil
 
-        -- Half the picture is 35 degrees: the head is well inside it, and once they stand there the feet too.
-        expect(-head.Z > 2.5 and low < 32)
+        for i in 0..180 {
+            -- Backwards into the wall, and there they stay.
+            feet = Vector3(0, 0, math.min(-20 + i * 0.27, -1.5))
+            views.move(1 / 60)
+            let now = views.shown!
 
-        if i > 72 {
-            let foot = now.Inverse() * feet
-            expect(math.deg(math.atan2(-foot.Y, -foot.Z)) < 32)
+            -- How far under the middle of the picture something is, as a share of half the picture.
+            let low = |at: Vector3| {
+                let seen = now.Inverse() * (feet + at)
+                math.deg(math.atan2(-seen.Y, -seen.Z)) / (views.wide / 2)
+            }
+
+            -- The head always. Once they stand there the shoulders too, and whoever is before them, from head to foot.
+            expect(math.abs(low(Vector3(0, 6, 0))) < 0.95)
+
+            if i > 90 {
+                expect(low(Vector3(0, 5, 0)) < 0.9)
+
+                for far in [6, 9, 18] {
+                    expect(low(Vector3(0, 6.5, -far)) > -0.95 and low(Vector3(0, 0, -far)) < 0.95)
+                }
+            }
+
+            -- At a run, and with the hand looking up, it has the farthest to turn.
+            if let last = last {
+                expect(math.deg(math.acos(math.clamp(last.LookVector.Dot(now.LookVector), -1, 1))) < 4.5)
+            }
+
+            last = now
         }
 
-        if let last = last {
-            expect(math.deg(math.acos(math.clamp(last.LookVector.Dot(now.LookVector), -1, 1))) < 4)
-        }
-
-        last = now
+        -- And the hand still says the way to the side.
+        near(views.shown!.LookVector.X, 0)
     }
-
-    -- And the hand still says the way to the side.
-    near(views.shown!.LookVector.X, 0)
 }
 
 test("one sees through whoever stands in the way, and through nobody else") {
@@ -342,6 +354,19 @@ test("a pillar between the camera and the player turns see-through, and solid ag
 
     near(lamp.LocalTransparencyModifier, 0.8)
     lamp.Destroy()
+
+    -- And a pillar beside its way, as wide as a third of the picture. One behind the camera stays.
+    pillar.Position = Vector3(605.5, 5, 7)
+    let behind = Part(Size: Vector3(4, 20, 4), Position: Vector3(600, 5, 18), Anchored: true, Parent: workspace)
+    behind.AddTag("Pillar")
+
+    for _ in 1..120 {
+        views.see_past(views.at.Position, 1 / 60)
+    }
+
+    near(pillar.LocalTransparencyModifier, 0.8)
+    near(behind.LocalTransparencyModifier, 0)
+    behind.Destroy()
     pillar.Destroy()
 }
 

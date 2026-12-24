@@ -334,9 +334,9 @@ pub client fn show_dials(on_what: Shown, camera: Camera, body: Body, inside: Ins
         let at = edge(camera, nose)
         cross.Visible = on_what != .Glass
         cross.Position = UDim2(0, at.X, 0, at.Y)
-        let (_, seen) = on_screen(camera, nose)
-        let away = not seen and on_what != .Glass
-        say("ahead", if away { "nose" } else { "" })
+        let (there, seen) = on_screen(camera, nose)
+        let away = on_what != .Glass and (not seen or (there - at).Magnitude > 2)
+        say("ahead", if away { "nose {whole(math.deg(math.acos(math.clamp(camera.CFrame.LookVector.Dot(nose), -1, 1))))}°" } else { "" })
 
         if let label = dials.words["ahead"] {
             label.Visible = away
