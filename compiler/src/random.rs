@@ -232,6 +232,17 @@ impl Writer<'_> {
                     let (x, y, z) = (whole(m, -12, 12), whole(m, -4, 4), whole(m, -12, 12));
                     Some(format!("(rivet_at(rivet_p) + Vector3({x}, {y}, {z}))"))
                 }),
+                // Straight at somebody, and where they are.
+                Box::new(|m| {
+                    let n = whole(m, 1, 1000);
+                    Some(format!(
+                        "(rivet_at(rivet_player({n})) - rivet_at(rivet_p) + Vector3(0, 0, -0.01)).Unit"
+                    ))
+                }),
+                Box::new(|m| {
+                    let n = whole(m, 1, 1000);
+                    Some(format!("rivet_at(rivet_player({n}))"))
+                }),
                 Box::new(|m| {
                     let n = whole(m, 1, 1000);
                     let y = whole(m, 0, 4);
