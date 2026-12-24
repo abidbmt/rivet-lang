@@ -1,0 +1,193 @@
+-- A property follows a `var`. One that the code sets again before anything
+-- waits leaves every Instance made with it at the last value.
+
+fn block(name: string, at: Vector3, long: number) -> Part {
+    Part(Name: name, Position: at, Size: Vector3(long, 8, 4), Anchored: true, Parent: workspace)
+}
+
+-- The crypt's walls, one for each run of stone.
+fn walls(row: [bool]) {
+    var from = -1
+
+    for (column, stone) in row.enumerate() {
+        if stone and from < 0 {
+            from = column
+        } else if not stone and from >= 0 {
+            let _ = block("Wall", Vector3(from * 4, 4, 0), (column - from) * 4)
+            from = -1
+        }
+    }
+}
+
+-- Straight on, with no loop.
+fn steps() {
+    var up = 0
+    Part(Name: "Step", Position: Vector3(0, up, 0), Anchored: true, Parent: workspace)
+    up += 2
+    Part(Name: "Step", Position: Vector3(4, up, 0), Anchored: true, Parent: workspace)
+}
+
+-- Two of a loop's own, and a change through the name.
+fn sea() {
+    var x = 0
+
+    while x < 8 {
+        let spots: [int] = []
+        var z = 0
+
+        while z < 8 {
+            Part(Name: "Sea", Position: Vector3(x, 0, z), Anchored: true, Parent: workspace)
+            z += 4
+        }
+
+        spots.push(x)
+        x += 4
+    }
+}
+
+-- A `let` doesn't keep it in a function that gives an Instance.
+fn rows(names: [string]) -> Frame {
+    let all = Frame()
+    var y = 0
+
+    for name in names {
+        let at = UDim2.fromOffset(0, y)
+        TextLabel(Text: name, Position: at, Parent: all)
+        y += 30
+    }
+
+    all
+}
+
+-- A block among the children, whose head reads it.
+fn stars(all: [int]) {
+    var most = 0
+
+    for n in all {
+        most = n
+
+        Frame(Parent: workspace) {
+            for i in 1..most {
+                TextLabel(Text: "{i}")
+            }
+        }
+    }
+}
+
+-- Each of these is right.
+
+-- Kept on the line before.
+fn kept() {
+    var x = 0
+
+    while x < 8 {
+        let at = Vector3(x, 0, 0)
+        Part(Name: "Kept", Position: at, Anchored: true, Parent: workspace)
+        x += 4
+    }
+}
+
+-- A countdown waits between, so each second shows.
+fn countdown() {
+    var left = 3
+    TextLabel(Name: "Countdown", Text: "{left}", Parent: workspace)
+
+    while left > 0 {
+        await task.wait(1)
+        left -= 1
+    }
+}
+
+-- Each wave waits.
+fn waves() {
+    var wave = 0
+
+    loop {
+        wave += 1
+        let sign = TextLabel(Name: "Wave", Text: "Wave {wave}", Parent: workspace)
+        await task.wait(20)
+        sign.Destroy()
+
+        if wave == 5 {
+            break
+        }
+    }
+}
+
+-- One label, shown the newest.
+var coins = 0
+
+fn purse() {
+    TextLabel(Name: "Coins", Text: "{coins} coins", Parent: workspace)
+}
+
+-- A handler sets it later.
+fn counter() {
+    var clicks = 0
+
+    for name in ["Left", "Right"] {
+        let button = TextButton(Name: name, Text: "{clicks}", Parent: workspace)
+
+        on button.Activated {
+            clicks += 1
+        }
+    }
+}
+
+-- A `var` of the turn's own.
+fn cells() {
+    for i in 1..3 {
+        var wide = i * 2
+
+        if wide > 4 {
+            wide = 4
+        }
+
+        Part(Name: "Cell", Size: Vector3(wide, 1, 1), Anchored: true, Parent: workspace)
+    }
+}
+
+-- The places of the Parts of this name in `into`, west to east and north to south.
+fn places(into: Instance, name: string) -> string {
+    let seen: [string] = []
+
+    for one in into.GetChildren() {
+        if let part = one as? Part {
+            if part.Name == name {
+                seen.push("{part.Position.X},{part.Position.Z}")
+            }
+        }
+    }
+
+    seen.join(" ")
+}
+
+test("each ends at the last value") {
+    walls([false, true, true, false, true, false])
+    steps()
+    sea()
+    stars([1, 2])
+    expect(places(workspace, "Wall") == "-4,0 -4,0")
+    expect(places(workspace, "Step") == "0,0 4,0")
+    expect(places(workspace, "Sea") == "8,8 8,8 8,8 8,8")
+
+    for one in rows(["Ana", "Bo"]).GetChildren() {
+        expect((one as? TextLabel)!.Position.Y.Offset == 60)
+    }
+}
+
+test("one kept on the line before stays") {
+    kept()
+    expect(places(workspace, "Kept") == "0,0 4,0")
+}
+
+test("one that waits, or is set later, shows the newest") {
+    purse()
+    coins += 5
+    counter()
+    cells()
+    spawn { await countdown() }
+    await waves()
+    expect((workspace.FindFirstChild("Coins") as? TextLabel)!.Text == "5 coins")
+    expect((workspace.FindFirstChild("Countdown") as? TextLabel)!.Text == "0")
+}
