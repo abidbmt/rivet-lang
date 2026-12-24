@@ -548,8 +548,10 @@ local function numbers(plugin: Plugin, toolbar: PluginToolbar, port: () -> numbe
 	local Panel = require((script :: any).Panel) :: any
 	local button = numbersButton(toolbar)
 	local widget = plugin:CreateDockWidgetPluginGuiAsync(
-		"RivetNumbers",
-		DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 420, 600, 300, 200)
+		"RivetNumbersPanel",
+		-- A window of its own at first: docked, Studio puts it below
+		-- Properties, a few rows high.
+		DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Float, false, false, 420, 640, 300, 320)
 	)
 	widget.Title = "Rivet numbers"
 	widget.Name = "RivetNumbers"
