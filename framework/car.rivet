@@ -109,14 +109,15 @@ pub struct Pedals {
 -- How a car goes
 
 pub struct CarMotion {
-    -- The middle of its weight.
-    @sent(nearest: 1 / 256, turn: 1 / 2000)
+    -- The middle of its weight. Nothing puts its heading right but the server, and at full speed a turn that is a
+    -- little off soon puts the car elsewhere: so the turn is sent finer than anybody sees.
+    @sent(nearest: 1 / 256, turn: 1 / 8000)
     at: CFrame = CFrame()
 
     @sent(nearest: 1 / 64)
     speed: Vector3 = Vector3.zero
 
-    @sent(nearest: 1 / 120)
+    @sent(nearest: 1 / 480)
     spin: Vector3 = Vector3.zero
 
     -- How far its wheels are turned, in radians to the right; of tracks, the lever.
