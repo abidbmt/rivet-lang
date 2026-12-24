@@ -3,14 +3,18 @@
 -- (compiler/src/check/walks.rs), so a field that a game adds is in all of them. The functions below say
 -- what becomes of one value, and of one whose type nobody wrote, `any`. A game doesn't read this itself.
 
-use rivet.act.{RivetClock}
+use rivet.act.{RivetClock, Since}
+
+-- The step at which a `Since` stands that isn't in a thing yet. No server comes to it, nor to any below `NO_STEP`.
+pub let UNPUT = -1099511627776
+pub let NO_STEP = -549755813888
 
 -- A struct's field of this type that isn't given is Rivet's own to fill, as a `Sending`.
 pub struct RivetWalks[T] {
     -- A copy that shares nothing a step may change. A clock isn't copied: it is its thing's.
     copy: fn(T) -> T
 
-    -- Gives each `Since` in it the clock it runs on; one just made begins now, at `tick`.
+    -- Gives each `Since` in it the clock it runs on. One that is new here is put at `tick`.
     wind: fn(T, RivetClock, int)
 }
 
@@ -89,8 +93,9 @@ pub fn wound(value: any, clock: RivetClock, tick: int) {
     if fields["thaws"] != nil and fields["froze"] != nil {
         fields["clock"] = clock
 
-        if (fields["began"] as? int ?? 0) < 0 {
-            fields["began"] = tick
+        if (fields["began"] as? int ?? 0) < NO_STEP {
+            let since: any = value
+            put(since, tick)
         }
 
         return
@@ -101,6 +106,14 @@ pub fn wound(value: any, clock: RivetClock, tick: int) {
             wound(item, clock, tick)
         }
     }
+}
+
+-- One that was only just made stood at `UNPUT`: what was done to it there goes on from `tick`.
+pub fn put(since: Since, tick: int) {
+    let by = tick - UNPUT
+    since.began += by
+    since.froze = if since.froze < UNPUT { -1 } else { since.froze + by }
+    since.thaws = if since.thaws < UNPUT { -1 } else { since.thaws + by }
 }
 
 pub fn blended(a: any, b: any, t: number) -> any {

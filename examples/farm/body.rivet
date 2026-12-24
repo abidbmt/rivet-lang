@@ -1,5 +1,4 @@
-use rivet.act.{RATE, RivetClock}
-use rivet.walk.{Climbing}
+use rivet.act.{RATE}
 use numbers.{METRE, numbers}
 use soldier.{Near, Soldier}
 
@@ -46,21 +45,8 @@ let AHEAD = 8
 -- Steps a soldier is drawn on without a word of them.
 let FARTHEST = 8
 
-fn stance(near: Near, tick: int, part: number) -> Stance {
-    let near = near.copy()
-    let clock = RivetClock(tick: tick, part: part)
-    near.since = near.since.copy()
-    near.since.clock = clock
-    near.arms = near.arms.copy()
-    near.arms.since = near.arms.since.copy()
-    near.arms.since.clock = clock
-    near.body = near.body.copy()
-
-    if let climb = near.body.climb {
-        near.body.climb = Climbing(from: climb.from, over: climb.over, to: climb.to, since: climb.since.copy())
-        near.body.climb!.since.clock = clock
-    }
-
+fn stance(man: Soldier, moment: number) -> Stance {
+    let near = man.near_at(moment)
     Stance(feet: near.body.feet(numbers.man.walking), near: near)
 }
 
@@ -75,12 +61,11 @@ pub fn stood(man: Soldier, moment: number, body: Near) -> Stance {
         i -= 1
     }
 
-    if i == 0 {
-        return stance(man.near, 0, 0)
-    }
+    let there = stance(man, moment)
 
-    let tick = math.floor(moment)
-    let there = stance(track.nears[i], tick, moment - tick)
+    if i == 0 {
+        return there
+    }
 
     if i == track.ticks.len() {
         if there.near.doing is .Up and there.near.body.climb == nil {
@@ -94,7 +79,7 @@ pub fn stood(man: Soldier, moment: number, body: Near) -> Stance {
         let to = track.ticks[i + 1]
         let from = math.max(track.ticks[i], to - 2)
         let next = track.nears[i + 1]
-        let there_next = next.body.feet(numbers.man.walking)
+        let there_next = if next.body.climb == nil { next.body.at } else { stance(man, to).feet }
 
         if moment > from and (there_next - there.feet).Magnitude < METRE {
             let t = (moment - from) / (to - from)
@@ -128,7 +113,7 @@ fn rests_at(man: Soldier, i: int, moment: number) -> Rest? {
     let speed = flat_speed(near)
     let stops = k > 1 and (flat_speed(before) - speed) * RATE / (track.ticks[k] - track.ticks[k - 1]) > STOPS
 
-    if speed > 0.3 and not stops {
+    if near.body.climb != nil or speed > 0.3 and not stops {
         return nil
     }
 
@@ -136,7 +121,7 @@ fn rests_at(man: Soldier, i: int, moment: number) -> Rest? {
     let seconds = speed * numbers.man.walking.stop_in / numbers.man.walking.walk_speed
 
     Rest(
-        feet: near.body.feet(numbers.man.walking) + Vector3(near.body.velocity.X, 0, near.body.velocity.Z) * (seconds / 2),
+        feet: near.body.at + Vector3(near.body.velocity.X, 0, near.body.velocity.Z) * (seconds / 2),
         kneels: near.body.crouch > 0.99 or near.body.crouch > before.body.crouch,
     )
 }
@@ -205,7 +190,7 @@ pub fn glanced(man: Soldier, moment: number, older: number) -> Glance? {
         yaw += turn * math.clamp((then - from) / (to - from), 0, 1)
     }
 
-    Glance(feet: feet, yaw: yaw, stride: stride, near: near, raised: (moment - near.arms.since.began) / RATE)
+    Glance(feet: feet, yaw: yaw, stride: stride, near: near, raised: near.arms.since.age_at(moment))
 }
 
 fn turned(there: Stance, body: Near) {

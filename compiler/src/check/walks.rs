@@ -57,6 +57,10 @@ const WRITTEN_THERE: usize = 24;
 /// A struct of more fields than this, counted so, holds `much`.
 const MUCH: usize = 80;
 
+/// A `Since` that began before this step isn't in a thing yet: `NO_STEP` in
+/// `framework/walks.rivet`.
+const NO_STEP: f64 = -549_755_813_888.0;
+
 impl Checker<'_> {
     /// `RivetWalks[T]` or `RivetBlends[T]`: the functions written for `of`.
     pub(super) fn new_walks(&mut self, s: StructId, of: TypeId, span: Span) -> TExprId {
@@ -695,16 +699,14 @@ impl Checker<'_> {
                         span,
                     });
                     let began = self.field_of(me, "began", INT, span);
-                    let zero = self.p.add(TExprKind::Number(0.0), INT, span);
+                    let never = self.p.add(TExprKind::Number(NO_STEP), INT, span);
                     let cond = self
                         .p
-                        .add(TExprKind::Binary(BinOp::Lt, began, zero), BOOL, span);
+                        .add(TExprKind::Binary(BinOp::Lt, began, never), BOOL, span);
                     let (of, tick) = (self.read(me, span), self.read(g.tick, span));
-                    let begin = TStmt::Assign {
-                        place: Place::Field(of, "began".to_string()),
-                        value: tick,
-                        span,
-                    };
+                    let put = self.walks_own("put");
+                    let expr = self.walk_call(put, vec![of, tick], UNIT, span);
+                    let begin = TStmt::Expr { expr, span };
                     self.p.add(
                         TExprKind::If {
                             cond,

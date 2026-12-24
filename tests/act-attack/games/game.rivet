@@ -127,6 +127,9 @@ fn act(one: One, at: Now) {
                 one.own().charges -= 1
                 near.dashes += 1
                 go(one, .Dash([]))
+
+                -- What hums is half as old again from now on.
+                near.hum.start(ago: near.hum.age() * 1.5)
                 at.tell(.Swish(one.id, press_of(one, one.hands.dash)))
             } else if one.hands.fire.take() {
                 shoot(one, at)

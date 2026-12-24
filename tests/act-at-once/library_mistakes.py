@@ -14,7 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LIBRARY = (HERE.parent.parent / 'framework/act.rivet').read_text()
 LATE = ['--ping', '150', '--loss', '2']
-GAMES = [('edges', []), ('stops', []), ('../act-attack/short', []), ('dash', []), ('fight', LATE), ('../act-attack/games', [])]
+GAMES = [('edges', []), ('since', []), ('stops', []), ('../act-attack/short', []), ('dash', []), ('fight', LATE), ('../act-attack/games', [])]
 
 # What it breaks, the library's line, and the wrong one.
 MISTAKES = [
@@ -125,6 +125,11 @@ MISTAKES = [
     ('frames as uneven as the clock is read','let SLACK = 0.1','let SLACK = 0'),
     ('who stopped at the first look is never seen','(asks or self.stopped.len() > 0) and','asks and'),
     ('told of before its row is made','            if near and not known {\n','            if near and not known {\n                viewer.knows[thing.id] = self.at.tick\n'),
+    ('begun earlier, in a freeze from now','self.began = math.max(tick, self.thaws) - steps','self.began = tick - steps'),
+    ('a freeze that is over counts for what began before it','if self.thaws <= tick and self.began <= self.froze {','if false {'),
+    ('an age before a freeze leaves it out','now + self.thaws - self.froze','math.max(now, self.thaws)'),
+    ('one in no thing yet has no age','let now = if self.began < NO_STEP { UNPUT } else { moment }','let now = moment'),
+    ('what was told of it, itself and no copy','walks.copy(near_at(self.track, tick) ?? self.near)','near_at(self.track, tick) ?? self.near'),
 ]
 
 

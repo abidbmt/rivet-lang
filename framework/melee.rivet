@@ -81,9 +81,10 @@ pub struct Fighting {
     moves: int = 0
     flying: Flying? = nil
 
-    fn go(self, to: Doing) {
+    -- From now on they do that, or as if they had since so many seconds `ago`.
+    fn go(self, to: Doing, ago: number = 0) {
         self.doing = to
-        self.since.start()
+        self.since.start(ago: ago)
     }
 
     fn up(self) -> bool {
@@ -1109,7 +1110,7 @@ pub struct Fight[N, O, K, H, E] {
         }
 
         if not mine {
-            theirs.since.began = math.floor(at.view)
+            theirs.since.start(ago: behind(at))
 
             -- The way its striker faces: straight on, not off to a side, so that a row of cuts drives them back.
             let way = if blow.thrown { self.away(of, blow) } else { ahead_of(self.faces(by.near)) }
@@ -1141,8 +1142,7 @@ pub struct Fight[N, O, K, H, E] {
                 self.guarding(who.own()).opened.add(seconds, at.reach(who))
             }
         } else if theirs.up() {
-            theirs.go(to)
-            theirs.since.began = math.floor(at.view)
+            theirs.go(to, ago: behind(at))
         }
     }
 
@@ -1200,6 +1200,11 @@ fn barred(from: Vector3, step: Vector3, bars: [(Vector3, number)], carries: bool
 -- How hard a blow lands, 1 for a common cut.
 fn weight_of(move: Move) -> number {
     math.clamp(math.sqrt(move.force / 25), 0.7, 2)
+}
+
+-- How many seconds ago it was what the player's screen showed as they acted.
+fn behind[N, O, K, H, E](at: Step[N, O, K, H, E]) -> number {
+    (at.tick - math.floor(at.view)) / RATE
 }
 
 -- The place of the first move with a button of its own that is pressed.

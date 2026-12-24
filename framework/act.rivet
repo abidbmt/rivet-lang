@@ -7,7 +7,7 @@ use rivet.motion.{RivetEven, RivetMoment, RivetMoves, RivetPace, RivetPath, Rive
 use rivet.motion.{FADE, FADE_LONG, GUESS, SLOW_TURN}
 use rivet.numbers.{numbers_at}
 use rivet.sending.{Sending}
-use rivet.walks.{RivetBlends, RivetWalks, fields_of, is_put}
+use rivet.walks.{NO_STEP, RivetBlends, RivetWalks, UNPUT, fields_of, is_put}
 
 -- Steps a second, on the server and on every client.
 pub let RATE = 60
@@ -112,31 +112,52 @@ pub struct RivetFrames {
     }
 }
 
--- Since when something is so: a state, a buff. It counts steps, so it is the same on every side.
+-- What began more seconds ago than this, 115 days, began this many ago.
+let AGES = 10000000
+
+-- Since when something is so: a state, a buff. It counts steps, so it is the same on every side. Whatever
+-- holds it, in a list, a case or a struct of its own, `rivet.act` tells it which step runs.
 pub struct Since {
-    began: int = -1
-    froze: int = -1
-    thaws: int = -1
+    began: int = UNPUT
+    froze: int = UNPUT - 1
+    thaws: int = UNPUT - 1
 
     @sent(never)
     clock: RivetClock? = nil
 
-    -- From now on. In a freeze, from its end.
-    fn start(self) {
-        self.began = if let clock = self.clock { math.max(clock.tick, self.thaws) } else { -1 }
+    -- From now on, or as if it had run for so many seconds. In a freeze, from its end.
+    fn start(self, ago: number = 0) {
+        let tick = self.tick()
+        self.began = math.max(tick, self.thaws) - steps_of(math.clamp(ago, 0, AGES))
+
+        -- A freeze of what was before is none of this.
+        if self.thaws <= tick and self.began <= self.froze {
+            self.froze = self.thaws
+        }
     }
 
     -- Steps run since, those stood still left out.
     fn steps(self) -> int {
-        let clock = self.clock ?? return 0
-        if self.began < 0 { 0 } else { math.max(clock.tick, self.thaws) - self.began }
+        math.max(self.tick(), self.thaws) - self.began
     }
 
     -- Seconds since, those stood still left out.
     fn age(self) -> number {
-        let clock = self.clock ?? return 0
-        let part = if clock.tick < self.thaws { 0.0 } else { clock.part }
-        math.max(self.steps() + part, 0) / RATE
+        let clock = self.clock ?? return self.age_at(self.tick())
+        self.age_at(clock.tick + clock.part)
+    }
+
+    -- The same at another moment, in steps of the server: `since.age_at(at.view)`.
+    fn age_at(self, moment: number) -> number {
+        let now = if self.began < NO_STEP { UNPUT } else { moment }
+
+        let steps = if now <= self.froze {
+            now + self.thaws - self.froze
+        } else {
+            math.max(now, self.thaws)
+        }
+
+        math.max(steps - self.began, 0) / RATE
     }
 
     -- Which stretch it is in, 1 for the first, one more than there are when all are over, and
@@ -168,12 +189,12 @@ pub struct Since {
 
     -- Stands still from the next step on, for so many seconds. The longest wins.
     fn freeze(self, seconds: number) {
-        let clock = self.clock ?? error("this `Since` was made outside a step and runs from the next one: `start()` the one that is there, then freeze it")
-        let thaws = clock.tick + steps_of(seconds)
+        let tick = self.tick()
+        let thaws = tick + steps_of(seconds)
 
-        if clock.tick > self.thaws {
-            self.froze = clock.tick
-            self.began += thaws - clock.tick
+        if tick > self.thaws {
+            self.froze = tick
+            self.began += thaws - tick
             self.thaws = thaws
         } else if thaws > self.thaws {
             self.began += thaws - self.thaws
@@ -183,8 +204,19 @@ pub struct Since {
 
     -- Whether it stands still in this step.
     fn frozen(self) -> bool {
-        let clock = self.clock ?? return false
-        clock.tick > self.froze and clock.tick <= self.thaws
+        let tick = self.tick()
+        tick > self.froze and tick <= self.thaws
+    }
+
+    -- The step that runs. What was told of a thing is kept without one, since it is looked at from many.
+    fn tick(self) -> int {
+        if let clock = self.clock {
+            clock.tick
+        } else if self.began < NO_STEP {
+            UNPUT
+        } else {
+            error("this `Since` was told of at one step, and counts to none by itself: `thing.near_at(moment)` gives all of it at a moment, `since.age_at(moment)` only its age")
+        }
     }
 }
 
@@ -393,6 +425,7 @@ struct RivetWay {
 -- client's: its way in the space of each carrier it had, from which step.
 pub struct RivetTrack[N, O] {
     near: N
+    walks: RivetWalks[N]
     own: O? = nil
 
     -- The `UserId` of whose it is, on a player's side.
@@ -465,6 +498,14 @@ pub struct Thing[N, O, K, H] {
     -- Since which step its player leads it.
     led: int = 0
     track: RivetTrack[N, O]
+
+    -- What was told of it by that step of the server: a copy, and each `Since` in it is as old as it was at
+    -- that moment, with the part of a step that `screen.shown` and `at.view` have.
+    fn near_at(self, moment: number) -> N {
+        let walks = self.track.walks
+        let tick = math.floor(moment)
+        at_moment(walks, walks.copy(near_at(self.track, tick) ?? self.near), tick, moment - tick)
+    }
 
     -- What only its own player and the server know. Anywhere else, reading it stops.
     fn own(self) -> O {
@@ -1451,7 +1492,12 @@ pub struct Host[N, O, K, H, E] {
             presses: presses_of(hands, self.layout),
             made: tick,
             led: tick,
-            track: RivetTrack(near: rules.near_walks.copy(near), own: rules.own_walks.copy(own), tick: tick),
+            track: RivetTrack(
+                near: rules.near_walks.copy(near),
+                walks: rules.near_walks,
+                own: rules.own_walks.copy(own),
+                tick: tick,
+            ),
         )
 
         self.take_over(thing)
@@ -3275,7 +3321,7 @@ pub struct Screen[N, O, K, H, E] {
 
     fn make(self, row: RivetRow, near: N, tick: int) -> Thing[N, O, K, H] {
         let hands = self.rules.hands_walks.copy(self.rules.hands)
-        let track: RivetTrack[N, O] = RivetTrack(near: near, tick: tick, whose: row.player)
+        let track: RivetTrack[N, O] = RivetTrack(near: near, walks: self.rules.near_walks, tick: tick, whose: row.player)
 
         Thing(
             id: row.id,
