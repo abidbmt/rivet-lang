@@ -673,7 +673,9 @@ fn sizes(p: &Program, file: &SourceFile) -> HashMap<usize, String> {
     for (part, lines) in out {
         tests.insert(
             part,
-            format!("\ntest(\"rivet:size {part}\") {{\n{lines}}}\n"),
+            // Asking for the players makes it a test that needs Roblox, which
+            // the others are.
+            format!("\ntest(\"rivet:size {part}\") {{\n    print(\"{{Players.GetPlayers().len()}}\")\n{lines}}}\n"),
         );
     }
     tests
@@ -714,12 +716,16 @@ struct Played {
     faults: Vec<(String, usize, u64, String)>,
     gaps: BTreeSet<(String, String)>,
     warned: BTreeMap<String, u64>,
+    /// What there is more of than before the play, though everybody left.
+    left: Vec<String>,
     frames: u64,
     /// The slowest second's step, in microseconds.
     worst: u64,
     ping: f64,
     loss: f64,
     players: u64,
+    /// How many of them had a side of their own.
+    sides: u64,
     /// It never got to its end: what it printed instead.
     broke: Option<String>,
 }
@@ -756,18 +762,30 @@ fn read(text: &str) -> Played {
         let num = |i: usize| parts.get(i).and_then(|n| n.parse::<f64>().ok()).unwrap_or(0.0);
         match parts[0].as_str() {
             "op" => p.ops.push(parts[1..].to_vec()),
-            "fault" => p.faults.push((
-                parts[1].clone(),
-                num(2) as usize,
-                num(3) as u64,
-                parts[4..].join("\t"),
-            )),
+            "fault" => {
+                let mut message = parts[4..].join("\t");
+                if parts[1] == "never" || parts[1] == "long" {
+                    // The innermost line that is the game's own Rivet.
+                    let mut lines = message.lines();
+                    let what = lines.next().unwrap_or("");
+                    let at = lines.find(|l| !l.contains("Rivet's own Luau")).unwrap_or("");
+                    message = format!("{what}\n{at}");
+                }
+                p.faults
+                    .push((parts[1].clone(), num(2) as usize, num(3) as u64, message));
+            }
             "gap" => {
                 p.gaps
                     .insert((parts[1].clone(), parts.get(2).cloned().unwrap_or_default()));
             }
             "warned" => {
                 *p.warned.entry(parts[2..].join("\t")).or_default() += num(1) as u64;
+            }
+            "left" => {
+                if std::env::var_os("RIVET_GROWTH").is_some() {
+                    eprintln!("{line}");
+                }
+                p.left.push(parts[1].clone());
             }
             "broke" => p.broke = Some(parts[1..].join("\t")),
             "growth" if std::env::var_os("RIVET_GROWTH").is_some() => eprintln!("{line}"),
@@ -778,6 +796,7 @@ fn read(text: &str) -> Played {
                 p.ping = num(3) * 1.0;
                 p.loss = num(4);
                 p.players = num(5) as u64;
+                p.sides = num(7) as u64;
             }
             _ => {}
         }
@@ -1008,8 +1027,8 @@ fn playing(task: &str) -> Result<String, String> {
 }
 
 /// A list of things done, as `random.luau` reads it.
-fn script(ops: &[Op], ping: f64, loss: f64, repeats: Option<u32>) -> String {
-    let mut out = format!("return {{ ping = {ping}, loss = {loss}, ");
+fn script(ops: &[Op], ping: f64, loss: f64, sides: u64, repeats: Option<u32>) -> String {
+    let mut out = format!("return {{ ping = {ping}, loss = {loss}, sides = {sides}, ");
     if let Some(n) = repeats {
         out.push_str(&format!("repeats = {n}, "));
     }
@@ -1060,6 +1079,10 @@ fn key_of(kind: &str, message: &str) -> String {
     for c in rest.chars() {
         if c.is_ascii_digit() {
             if !digits {
+                // A number below nothing is a number too.
+                if out.ends_with(" -") {
+                    out.pop();
+                }
                 out.push('#');
             }
             digits = true;
@@ -1190,6 +1213,9 @@ pub fn run(
         }
         // A size that can't be read is only a name less in a report.
         if !off && std::mem::take(&mut sized) {
+            if std::env::var_os("RIVET_GROWTH").is_some() {
+                eprintln!("{}", crate::diag::render_all(&diags, &new));
+            }
             continue;
         }
         if !off {
@@ -1211,24 +1237,37 @@ pub fn run(
     let began = Instant::now();
     let mut total = Total::default();
     if let Some(seed) = run.only {
-        let played = built.play(seed, run, 600.0, None, false).0;
+        let mut played = built.play(seed, run, 600.0, None, false).0;
+        growing(&built, run, &mut played, &Tried::default());
         add(&mut total, seed, played, began.elapsed(), None);
     } else {
         let next = AtomicU64::new(run.from);
         let shared = Mutex::new(&mut total);
+        let tried = Tried::default();
         std::thread::scope(|scope| {
             for worker in 0..run.at_once.max(1) {
-                let (next, shared, built, counting) = (&next, &shared, &built, &counting);
+                let (next, shared, tried) = (&next, &shared, &tried);
+                let (built, counting) = (&built, &counting);
                 scope.spawn(move || {
+                    let mut counted = false;
+                    let mut growth = Duration::ZERO;
                     while began.elapsed().as_secs_f64() < run.seconds {
                         let seed = next.fetch_add(1, Ordering::Relaxed);
                         let limit = (run.seconds / 6.0).clamp(4.0, 20.0);
-                        // One of them counts the lines that run, which is slower.
-                        let (played, lines) = if worker == 0 {
+                        // One of them counts the lines that run in every other
+                        // play, which is slower.
+                        counted = worker == 0 && !counted;
+                        let (mut played, lines) = if counted {
                             counting.play(seed, run, limit, None, true)
                         } else {
                             built.play(seed, run, limit, None, false)
                         };
+                        // At most a third of the time goes to what grows.
+                        if growth * 3 <= began.elapsed() {
+                            let from = Instant::now();
+                            growing(built, run, &mut played, tried);
+                            growth += from.elapsed();
+                        }
                         let mut total = shared.lock().unwrap();
                         add(&mut total, seed, played, began.elapsed(), lines);
                     }
@@ -1255,6 +1294,14 @@ pub fn run(
         }
     });
     let shorts = shorts.into_inner().unwrap();
+    // Time taken once, and not when played again, was this machine's.
+    let (faults, shorts): (Vec<Fault>, Vec<Option<Short>>) = faults
+        .into_iter()
+        .zip(shorts)
+        .filter(|(f, short)| {
+            !matches!(f.kind.as_str(), "long" | "step") || short.as_ref().is_some_and(|s| s.again)
+        })
+        .unzip();
 
     let mut out = String::new();
     out.push_str(&format!(
@@ -1327,6 +1374,20 @@ pub fn run(
     if faults.is_empty() {
         out.push_str("\nno faults\n");
     }
+    // A stop is warned of too, by its first line, and is told above.
+    let mut warned: BTreeMap<String, u64> = BTreeMap::new();
+    for (text, n) in std::mem::take(&mut total.warned) {
+        let first = numberless(text.lines().next().unwrap_or(""));
+        let told = first.starts_with("the stand-in server ")
+            || faults.iter().any(|f| {
+                let stop = numberless(f.message.lines().next().unwrap_or(""));
+                stop.ends_with(&first) || first.ends_with(&stop)
+            });
+        if !told {
+            *warned.entry(first).or_default() += n;
+        }
+    }
+    total.warned = warned;
     out.push_str(&totals(&total, &all, &on, &left, file, module, client.as_ref()));
     Ok((out, faults.is_empty() && total.broke.is_empty()))
 }
@@ -1339,6 +1400,65 @@ fn length(seconds: f64) -> String {
     } else {
         format!("{:.1} h", seconds / 3600.0)
     }
+}
+
+/// How often each thing plays left behind was looked into.
+type Tried = Mutex<HashMap<String, u32>>;
+
+/// How often a play is done over to see what grows: memory goes up and down by
+/// itself and some is let go of only after minutes, while anything else is counted.
+fn rounds(what: &str) -> u32 {
+    if what.starts_with("memory") { 12 } else { 5 }
+}
+
+/// Does a play that left something behind again and again, everybody leaving
+/// after each: what grows each time is a fault of the play.
+fn growing(built: &Built, run: &Run, played: &mut Played, tried: &Tried) {
+    // A crowd's play takes long to do seven times, and a few players leave the
+    // same things behind.
+    if played.players > 8 && run.only.is_none() {
+        return;
+    }
+    let new = {
+        let mut tried = tried.lock().unwrap();
+        let mut most = None;
+        for what in &played.left {
+            let n = tried.entry(what.clone()).or_default();
+            if *n < 3 {
+                *n += 1;
+                most = most.max(Some((*n, what.clone())));
+            }
+        }
+        most
+    };
+    let Some((nth, what)) = new else { return };
+    // The first seconds of it, the first time; more of it after that.
+    let mut frames = 0;
+    let mut ops = Vec::new();
+    for op in &played.ops {
+        if op[0] == "wait" {
+            frames += op[1].parse::<u64>().unwrap_or(0);
+        }
+        if frames > (if what == "memory" { 3600 } else { 900 }) << (nth - 1) {
+            break;
+        }
+        ops.push(op.clone());
+    }
+    let text = script(&ops, played.ping, played.loss, played.sides, Some(rounds(&what)));
+    let plain = Run {
+        ping: None,
+        loss: None,
+        ..run.clone()
+    };
+    let again = built.play(1, &plain, 60.0, Some(&text), false).0;
+    let grew: Vec<_> = again
+        .faults
+        .into_iter()
+        .filter(|(kind, ..)| kind == "grows")
+        .map(|(kind, _, frame, message)| (kind, played.ops.len(), frame, message))
+        .collect();
+    played.frames += again.frames;
+    played.faults.extend(grew);
 }
 
 /// Puts one play into the total.
@@ -1395,6 +1515,12 @@ fn add(
                 f.message = message.clone();
             }
         } else {
+            // A long run says what it finds as it finds it.
+            eprintln!(
+                "{}: {}",
+                length(after.as_secs_f64()),
+                message.lines().map(str::trim).collect::<Vec<_>>().join(" ")
+            );
             total.faults.push(Fault {
                 key,
                 kind: kind.clone(),
@@ -1418,14 +1544,14 @@ const CUTTING: f64 = 60.0;
 fn cut(built: &Built, run: &Run, f: &Fault) -> Short {
     let began = Instant::now();
     let (mut ping, mut loss) = (f.first.ping, f.first.loss);
-    let repeats = (f.kind == "grows").then_some(7);
+    let repeats = (f.kind == "grows").then(|| rounds(&f.message));
     let mut ops = f.first.ops.clone();
     if repeats.is_none() {
         ops.truncate(f.op.max(1));
     }
     let mut message = f.message.clone();
     let shows = |ops: &[Op], ping: f64, loss: f64| -> Option<String> {
-        let text = script(ops, ping, loss, repeats);
+        let text = script(ops, ping, loss, f.first.sides, repeats);
         let plain = Run {
             ping: None,
             loss: None,
@@ -1467,20 +1593,31 @@ fn cut(built: &Built, run: &Run, f: &Fault) -> Short {
     }
     // Without each player in turn.
     let names: BTreeSet<String> = ops.iter().filter_map(|o| who(o).cloned()).collect();
-    for name in names {
-        if late() {
+    let mut names: Vec<String> = names.into_iter().collect();
+    let mut size = (names.len() / 2).max(1);
+    loop {
+        let mut at = names.len();
+        while at > 0 && !late() {
+            let from = at.saturating_sub(size);
+            let without = &names[from..at];
+            let less: Vec<Op> = ops
+                .iter()
+                .filter(|o| !who(o).is_some_and(|w| without.contains(w)))
+                .cloned()
+                .collect();
+            if !less.is_empty()
+                && less.len() < ops.len()
+                && let Some(m) = shows(&less, ping, loss)
+            {
+                (ops, message) = (less, m);
+                names.drain(from..at);
+            }
+            at = from;
+        }
+        if late() || size == 1 {
             break;
         }
-        let less: Vec<Op> = ops
-            .iter()
-            .filter(|o| who(o) != Some(&name))
-            .cloned()
-            .collect();
-        if less.len() < ops.len()
-            && let Some(m) = shows(&less, ping, loss)
-        {
-            (ops, message) = (less, m);
-        }
+        size = size.div_ceil(2);
     }
     // Without runs of what was done, the longest first.
     let mut size = (ops.len() / 2).max(1);
@@ -1644,6 +1781,12 @@ fn as_test(w: &Writer, all: &[Action], short: &Short, seed: u64) -> (String, boo
                 "{}.Character!.Humanoid.Health = 0",
                 known.unwrap()
             )),
+            // Off the edge of the world.
+            "fall" => {
+                let v = known.unwrap();
+                lines.push(format!("{v}.Character!.Humanoid.Health = 0"));
+                lines.push(format!("{v}.Character!.HumanoidRootPart.Destroy()"));
+            }
             "respawn" => lines.push(format!("{}.LoadCharacterAsync()", known.unwrap())),
             "act" => {
                 let v = known.unwrap();
@@ -1809,7 +1952,7 @@ fn totals(
         warned.sort_by_key(|(_, n)| std::cmp::Reverse(**n));
         out.push_str("the game's own warnings:\n");
         for (text, n) in warned.iter().take(8) {
-            out.push_str(&format!("  {n} times: {}\n", text.lines().next().unwrap_or("")));
+            out.push_str(&format!("  {n} time{}: {text}\n", if **n == 1 { "" } else { "s" }));
         }
     }
     for (seed, why) in total.broke.iter().take(3) {
@@ -1819,6 +1962,19 @@ fn totals(
         out.push_str(&format!("and {} more broke off\n", total.broke.len() - 3));
     }
     out
+}
+
+/// A line with each number in it as `#`, so two that differ in one are one.
+fn numberless(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        if !c.is_ascii_digit() {
+            out.push(c);
+        } else if !out.ends_with('#') {
+            out.push('#');
+        }
+    }
+    out.replace(" -#", " #")
 }
 
 fn short_of(why: &str) -> String {

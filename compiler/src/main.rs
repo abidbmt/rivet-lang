@@ -103,6 +103,12 @@ usage:
                                     shows what each test printed and the bytes the server
                                     sent each player, and with --roblox the place's
                                     switches for changes Roblox rolls out
+  rivet test --random [<time>] <project|file.rivet> [--play <n>|--from <n>] [--players <n>]
+             [--ping <ms>] [--loss <%>] [--at-once <n>]
+                                    the game plays itself for a minute, or 10m or 8h:
+                                    players join, act and leave at random, up to 200 or
+                                    --players, and each fault found is cut down to a test
+                                    that shows it; --play <n> plays one again by its number
   rivet repl                        type Rivet, see what it gives: each entry is checked and
                                     run with those kept before it, on Rivet's stand-in
                                     server; a value on its own is shown with its type.
@@ -992,6 +998,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                         on_roblox: false,
                         skipped: false,
                         physics: false,
+                        part: false,
                     })
                     .collect(),
                 None => Vec::new(),

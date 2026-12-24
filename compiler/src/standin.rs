@@ -176,15 +176,20 @@ pub fn task_file_with(
 ) -> String {
     let names = GLOBALS.join(", ");
     let values: Vec<String> = GLOBALS.iter().map(|g| format!("rivet_s.{g}")).collect();
-    // A random play says for itself how far its players are.
-    let (to, lost) = match head {
-        "" => ("", ""),
-        _ => (" + rivet_random.ping / 1000", " + rivet_random.loss / 100"),
+    // A random play says for itself how far its players are, and how many of
+    // them have a side.
+    let (to, lost, most) = match head {
+        "" => ("", "", MOST_SIDES.to_string()),
+        _ => (
+            " + rivet_random.ping / 1000",
+            " + rivet_random.loss / 100",
+            "rivet_random.sides".to_string(),
+        ),
     };
     let with = match sides {
         None => String::new(),
         Some(s) => format!(
-            "local rivet_sides = require(\"./players\")(rivet_s, {{ ping = {}{to}, loss = {}{lost}, most = {MOST_SIDES}, verbose = {}, client = {}, packages = {} }}) ",
+            "local rivet_sides = require(\"./players\")(rivet_s, {{ ping = {}{to}, loss = {}{lost}, most = {most}, verbose = {}, client = {}, packages = {} }}) ",
             s.network.ping / 1000.0,
             s.network.loss / 100.0,
             crate::tests::WEIGH.load(std::sync::atomic::Ordering::Relaxed),
@@ -203,7 +208,22 @@ pub fn task_file_with(
     format!(
         "local rivet_require = require local rivet_s = require(\"./server\") {head}{with}local {names} = {} return rivet_s.run(function() {}end)\n",
         values.join(", "),
-        with_lerp(&crate::tests::task_script(module, i, false))
+        with_lerp(&starting(&crate::tests::task_script(module, i, false)))
+    )
+}
+
+/// The task saying when the game's top lines start and when they have ended,
+/// so the stand-in can say which never end.
+fn starting(task: &str) -> String {
+    task.replacen(
+        "local rivet_ok, rivet_tests = ",
+        "rivet_s.starting = true local rivet_ok, rivet_tests = ",
+        1,
+    )
+    .replacen(
+        "\nif not rivet_ok then",
+        "\nrivet_s.starting = false if not rivet_ok then",
+        1,
     )
 }
 
@@ -630,9 +650,10 @@ fn run_in(
         if let Some(client) = sides.and_then(|s| s.client) {
             text = client.map.translate(&text, "./client.luau");
         }
-        let (text, notes) = take_notes(&text);
+        let (text, notes, stopped) = take_notes(&text);
         let mut outcome = outcome(name, &text);
         if !outcome.skipped {
+            outcome.part = stopped && outcome.passed;
             for note in notes {
                 if !outcome.detail.is_empty() {
                     outcome.detail.push('\n');
@@ -651,8 +672,8 @@ fn run_in(
 /// Takes what the players' sides say of themselves out of what a task
 /// printed, each as the report's line: a side that stopped where the stand-in
 /// can't say what Roblox does, how many players had none, and with
-/// `--verbose`, what each heard and sent.
-fn take_notes(text: &str) -> (String, Vec<String>) {
+/// `--verbose`, what each heard and sent. Gives too whether a side stopped.
+fn take_notes(text: &str) -> (String, Vec<String>, bool) {
     let mut rest = String::new();
     let mut notes = Vec::new();
     // Players whose sides stopped for one reason share a line.
@@ -688,14 +709,21 @@ fn take_notes(text: &str) -> (String, Vec<String>) {
             _ => {}
         }
     }
+    let any = !stopped.is_empty();
     for (why, players) in stopped {
         notes.push(match players[..] {
             [who] => format!("{who}'s side stopped early: {why}"),
             _ => format!("the sides of {} stopped early: {why}", players.join(", ")),
         });
     }
-    (rest, notes)
+    (rest, notes, any)
 }
+
+/// What a Roblox `Vector3` has (`server.luau`, `VECTOR`).
+const VECTOR: &[&str] = &[
+    "Magnitude", "Unit", "Abs", "Ceil", "Floor", "Sign", "Cross", "Angle", "Dot", "FuzzyEq",
+    "Lerp", "Max", "Min",
+];
 
 /// How a test went, from what its task printed.
 fn outcome(name: &str, text: &str) -> Outcome {
@@ -719,6 +747,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
                 on_roblox: false,
                 skipped: true,
                 physics: true,
+                part: false,
             };
         }
         return Outcome {
@@ -728,12 +757,15 @@ fn outcome(name: &str, text: &str) -> Outcome {
             on_roblox: true,
             skipped: true,
             physics: false,
+            part: false,
         };
     }
-    // A Roblox method of a vector, which a Luau vector has none of.
+    // A Roblox method of a vector, which a Luau vector has none of; any other
+    // name stops on Roblox too.
     if let Some(at) = text.find("attempt to index vector with '") {
         let rest = &text[at + "attempt to index vector with '".len()..];
         let method = rest.split('\'').next().unwrap_or("");
+        if VECTOR.contains(&method) {
         return Outcome {
             name: name.to_string(),
             passed: true,
@@ -743,7 +775,9 @@ fn outcome(name: &str, text: &str) -> Outcome {
             on_roblox: true,
             skipped: true,
             physics: false,
+            part: false,
         };
+        }
     }
     let (printed, result) = match text.rsplit_once("--rivet--\n") {
         Some((p, r)) => (p.to_string(), r.trim_end().to_string()),
@@ -777,6 +811,7 @@ fn outcome(name: &str, text: &str) -> Outcome {
         on_roblox: false,
         skipped: false,
         physics: false,
+        part: false,
     }
 }
 

@@ -1,0 +1,13 @@
+var rounds = 0
+
+loop {
+    rounds += 1
+    await task.wait(5)
+}
+
+test("rounds go on") {
+    expect(workspace.Name == "Workspace")
+    let before = rounds
+    await task.wait(11)
+    expect(rounds >= before + 2)
+}

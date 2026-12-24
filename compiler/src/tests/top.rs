@@ -208,3 +208,69 @@ impl Line<'_> {
             || c.removed.iter().any(|s| r.entities.contains(s))
     }
 }
+
+/// The module of a game's tests with each loop at its top that never ends in
+/// a thread of its own, so what comes after it, its tests, starts once the
+/// loop first waits. Every line stays the one it was.
+pub fn loops_apart(luau: &str) -> String {
+    let lines: Vec<&str> = luau.split_inclusive('\n').collect();
+    let mut out = String::with_capacity(luau.len() + 64);
+    let mut i = 0;
+    while i < lines.len() {
+        let end = (lines[i].trim_end() == "while true do")
+            .then(|| (i + 1..lines.len()).find(|&k| lines[k].trim_end() == "end"))
+            .flatten();
+        match end {
+            Some(end) if !breaks(&lines[i + 1..end]) => {
+                out.push_str("task.spawn(function() while true do\n");
+                for line in &lines[i + 1..end] {
+                    out.push_str(line);
+                }
+                out.push_str("end end)\n");
+                i = end + 1;
+            }
+            _ => {
+                out.push_str(lines[i]);
+                i += 1;
+            }
+        }
+    }
+    out
+}
+
+/// Whether a loop's body has a `break` of its own, not one of a loop in it.
+fn breaks(body: &[&str]) -> bool {
+    let mut inner: Vec<usize> = Vec::new();
+    for line in body {
+        let text = line.trim();
+        let depth = line.len() - line.trim_start().len();
+        if inner.last() == Some(&depth) && (text.starts_with("end") || text.starts_with("until ")) {
+            inner.pop();
+        }
+        let head = (text.starts_with("for ") || text.starts_with("while ")) && text.ends_with(" do");
+        if head || text == "repeat" {
+            inner.push(depth);
+        } else if inner.is_empty() && text.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == "break") {
+            return true;
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::loops_apart;
+
+    #[test]
+    fn a_loop_that_never_ends_is_apart() {
+        let apart = "while true do\n\tfor _ in 1, 2 do\n\t\tbreak\n\tend\n\ttask.wait(1)\nend\nreturn 1\n";
+        assert_eq!(
+            loops_apart(apart),
+            "task.spawn(function() while true do\n\tfor _ in 1, 2 do\n\t\tbreak\n\tend\n\ttask.wait(1)\nend end)\nreturn 1\n"
+        );
+        let ends = "while true do\n\tif x then\n\t\tbreak\n\tend\nend\n";
+        assert_eq!(loops_apart(ends), ends);
+        let inside = "if x then\n\twhile true do\n\t\ttask.wait(1)\n\tend\nend\n";
+        assert_eq!(loops_apart(inside), inside);
+    }
+}

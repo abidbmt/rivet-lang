@@ -61,10 +61,11 @@ return function(S, args, load_script)
 		crowd = 200
 	end
 	crowd = math.min(crowd, most_players)
-	-- Every so often a play is the same visit over and over, to see what grows.
-	local rounds = if chance(0.15) then 7 else 1
+	-- A player's side costs as much as the server does, so most plays have
+	-- one or two; the others are here without theirs.
+	out.sides = pick({ 1, 1, 2, 2, 4, 8 })
 	if script ~= nil then
-		out.ping, out.loss, rounds = script.ping or 0, script.loss or 0, 1
+		out.ping, out.loss, out.sides = script.ping or 0, script.loss or 0, script.sides or 8
 	end
 	if fixed_ping ~= nil then
 		out.ping = fixed_ping
@@ -97,7 +98,11 @@ return function(S, args, load_script)
 	local current_op = 0
 	local faults = 0
 	local seen = {} -- how often each fault was seen, by kind and message
+	local over = false -- what comes after a loop cut off is no fault of its own
 	local function fault(kind: string, message: string)
+		if over then
+			return
+		end
 		local key = kind .. "\0" .. message
 		seen[key] = (seen[key] or 0) + 1
 		if seen[key] > 1 or faults >= 40 then
@@ -127,6 +132,7 @@ return function(S, args, load_script)
 		PreSimulation = true, PostSimulation = true,
 	}
 
+	local left_at = {} -- the frame each player last left, by name
 	-- Each stop of the game's code, from ScriptContext.Error.
 	function out.failed(message: string)
 		message = tostring(message)
@@ -137,6 +143,8 @@ return function(S, args, load_script)
 			gapped(`has no Vector3.{string.match(message, "attempt to index vector with '(%w+)'")}`, "")
 		elseif string.find(message, "the server dropped this call to", 1, true) then
 			return -- the answer a refused call gets
+		elseif left_at[string.match(message, "^(%w+).* did not %a+ in 60 s") or ""] ~= nil then
+			return -- they left before they were in
 		else
 			fault("stop", message)
 		end
@@ -148,13 +156,7 @@ return function(S, args, load_script)
 		"was taken by another server",
 	}
 	local warned = {}
-	local roblox_warn = S.warn
-	S.warn = function(...)
-		local parts = table.pack(...)
-		for k = 1, parts.n do
-			parts[k] = tostring(parts[k])
-		end
-		local text = table.concat(parts, " ", 1, parts.n)
+	function S.on_warning(text: string)
 		for _, p in WARNED do
 			if string.find(text, p) then
 				fault("save", text)
@@ -166,9 +168,9 @@ return function(S, args, load_script)
 	end
 	-- What a game prints says nothing here, and a night of it is long.
 	local sizes = nil -- while the game's own lists are counted (`rivet:size`)
-	S.print = function(text)
+	function S.on_say(text: string)
 		if sizes ~= nil then
-			local n, name = string.match(tostring(text), "^rivet%-size (%d+) (.*)$")
+			local n, name = string.match(text, "^rivet%-size (%d+) (.*)$")
 			if n then
 				sizes[name] = tonumber(n)
 			end
@@ -181,20 +183,38 @@ return function(S, args, load_script)
 
 	local depth, since = 0, 0
 	local turns = 0
-	local flagged = false
+	local slow = nil -- where the code was when it had run for too long
 	function S.on_resume()
 		depth += 1
 		if depth == 1 then
-			since, turns, flagged = real_clock(), 0, false
+			since, turns, slow = real_clock(), 0, nil
 		end
 		return true
 	end
+	local LONG, NEVER = 0.25, 2
 	function S.on_resumed()
 		depth -= 1
+		if depth == 0 and slow ~= nil then
+			fault("long", `ran more than {LONG * 1000} ms in one go{slow}`)
+			slow = nil
+		end
+	end
+	-- The lines of the game's Luau under way, the innermost first; `random.rs`
+	-- keeps the first that is the game's own Rivet.
+	local function lines_under_way(): string
+		local at = {}
+		for level = 2, 60 do
+			local source, line = debug.info(level, "sl")
+			if source == nil then
+				break
+			elseif line > 0 and (string.find(source, "task", 1, true) or string.find(source, "client", 1, true)) then
+				table.insert(at, `\n  at {string.gsub(source, "^@", "")}:{line}`)
+			end
+		end
+		return table.concat(at)
 	end
 	-- Each turn of each loop of the game's Luau comes here (`random.rs`
 	-- writes the call in), so one that never waits is found where it turns.
-	local LONG, NEVER = 0.25, 5
 	function out.tick()
 		turns += 1
 		if turns % 2048 ~= 0 then
@@ -204,13 +224,13 @@ return function(S, args, load_script)
 		if took < LONG or depth == 0 then
 			return
 		end
-		if began and not flagged then
-			flagged = true
-			fault("long", `ran more than {LONG * 1000} ms in one go\n  at {I.where()}`)
+		if began and slow == nil then
+			slow = lines_under_way()
 		end
 		if took > (if began then NEVER else 60) then
-			since = real_clock()
-			fault("never", `a loop here never waits and never ends\n  at {I.where()}`)
+			since, slow = real_clock(), nil
+			fault("never", `a loop here never waits and never ends{lines_under_way()}`)
+			over = true
 			error("a loop that never waits and never ends", 2)
 		end
 	end
@@ -323,7 +343,19 @@ return function(S, args, load_script)
 	function run.leave(_, name: string)
 		local p = player(name)
 		if p ~= nil then
-			play.leave(p)
+			local loading = play.joined ~= nil and table.find(play.joined, p) == nil
+			for _, kind in play.kinds do
+				loading = loading or kind.sessions[p] == nil
+			end
+			if loading then
+				-- Gone while they load: on Roblox a player who leaves is out
+				-- of the game at once, and here `leave` waits for the load.
+				S.task.spawn(play.leave, p)
+				p.Parent = nil
+			else
+				play.leave(p)
+			end
+			left_at[name] = I.frame()
 			local k = table.find(used, p)
 			if k then
 				table.remove(used, k)
@@ -349,8 +381,22 @@ return function(S, args, load_script)
 			end
 		end
 	end
-	function run.go(_, name: string, x: number, y: number, z: number)
+	-- What the parts of the map are, by their name and what holds them.
+	local function kind_of(r): string
+		return `{r.parent and rec[r.parent].props.Name or ""}/{r.props.Name}`
+	end
+	function run.go(_, name: string, x: number, y: number, z: number, kind: string?, up: number?)
 		local p = player(name)
+		-- Done again, what they walked to may be somewhere else.
+		if kind ~= nil and script ~= nil and script.repeats ~= nil then
+			for _, i in methods.GetDescendants(S.workspace) do
+				if I.is_a(rec[i].class, "BasePart") and kind_of(rec[i]) == kind then
+					local at = i.Position
+					x, y, z = at.x, at.y + up, at.z
+					break
+				end
+			end
+		end
 		if p ~= nil and p.Character ~= nil then
 			local at = vector.create(x, y, z)
 			p.Character:PivotTo(S.CFrame.new(at))
@@ -363,6 +409,20 @@ return function(S, args, load_script)
 		if human ~= nil and human.Health > 0 then
 			human.Health = 0
 			I.fire(human, "Died")
+		end
+	end
+	-- Off the edge of the world: Roblox destroys the parts, so the Humanoid
+	-- dies, and the empty body stays until they respawn.
+	function run.fall(_, name: string)
+		local p = player(name)
+		local body = p and p.Character
+		if body ~= nil then
+			run.die(nil, name)
+			for _, i in table.clone(rec[body].kids) do
+				if I.is_a(rec[i].class, "BasePart") then
+					methods.Destroy(i)
+				end
+			end
 		end
 	end
 	function run.respawn(_, name: string)
@@ -576,7 +636,7 @@ return function(S, args, load_script)
 	-- Somewhere to walk: a part of the map, each kind as likely as another
 	-- however many there are of it, or another player.
 	local kinds, kinds_at = nil, -1000
-	local function a_place(p): vector
+	local function a_place(p): (vector, string?, number?)
 		local others = #list
 		if others > 1 and chance(0.2) then
 			local other = pick(list)
@@ -593,8 +653,7 @@ return function(S, args, load_script)
 			for _, i in methods.GetDescendants(S.workspace) do
 				local r = rec[i]
 				if I.is_a(r.class, "BasePart") and r.props.Name ~= "HumanoidRootPart" and r.props.Name ~= "Head" then
-					local above = r.parent and rec[r.parent].props.Name or ""
-					local kind = `{above}/{r.props.Name}`
+					local kind = kind_of(r)
 					if by[kind] == nil then
 						by[kind] = {}
 						table.insert(kinds, by[kind])
@@ -615,7 +674,7 @@ return function(S, args, load_script)
 			if not rec[part].locked and methods.IsDescendantOf(part, S.workspace) then
 				local at = part.Position
 				local up = if chance(0.5) then part.Size.y / 2 + 3 else 0
-				return vector.create(tenth(at.x), tenth(at.y + up), tenth(at.z))
+				return vector.create(tenth(at.x), tenth(at.y + up), tenth(at.z)), kind_of(rec[part]), tenth(up)
 			end
 		end
 		return vector.create(int(100) - 50, 3, int(100) - 50)
@@ -623,6 +682,7 @@ return function(S, args, load_script)
 
 	local dead = {} -- who died, and when they come back
 	local since_gone = {}
+	local staying = {} -- who stays where they walked to, and until when
 	local pace, roam, bold, screens
 	local function a_wait(): number
 		return if chance(pace) then pick({ 0, 0, 1, 2, 6 }) else pick({ 6, 12, 30, 30, 60, 60, 120, 200 })
@@ -659,18 +719,19 @@ return function(S, args, load_script)
 			return { if chance(0.4) then "leaving" else "leave", p.Name }
 		elseif roll < 0.03 and p.Character ~= nil then
 			dead[p.Name] = I.frame() + 300
-			return { "die", p.Name }
+			return { if chance(0.3) then "fall" else "die", p.Name }
 		elseif roll < 0.03 + bold and #remotes > 0 then
 			return { "cheat", p.Name, int(#remotes), int(1000000) }
-		elseif roll < 0.03 + bold + roam and p.Character ~= nil and dead[p.Name] == nil then
+		elseif roll < 0.03 + bold + roam and p.Character ~= nil and dead[p.Name] == nil and I.frame() >= (staying[p.Name] or 0) then
+			staying[p.Name] = if chance(0.4) then I.frame() + 60 + int(600) else nil
 			if chance(0.3) then
 				local found = usable()
 				if #found > 0 then
 					return { "use", p.Name, pick(found).key }
 				end
 			end
-			local at = a_place(p)
-			return { "go", p.Name, at.x, at.y, at.z }
+			local at, kind, up = a_place(p)
+			return { "go", p.Name, at.x, at.y, at.z, kind, up }
 		elseif chance(screens) then
 			local found = buttons(p)
 			if #found > 0 then
@@ -698,7 +759,7 @@ return function(S, args, load_script)
 
 	local function visit(until_frame: number, target: number, started: number)
 		local quiet = 0
-		while I.frame() < until_frame and real_clock() - started < real_limit and faults < 40 do
+		while I.frame() < until_frame and real_clock() - started < real_limit and faults < 40 and not over do
 			local t = real_clock()
 			local op = an_op(target)
 			own += real_clock() - t
@@ -709,10 +770,14 @@ return function(S, args, load_script)
 				local again = { "act", op[2], if chance(0.5) then op[3] else pick(list).Name, draws = table.clone(op.draws or {}) }
 				perform(again)
 			end
+			-- Whoever did it leaves while it goes on, or somebody else does.
 			if op[1] == "act" and chance(0.03) then
 				perform({ "leaving", op[3] })
+			elseif op[1] == "act" and chance(0.03) and #list > 0 then
+				perform({ "leaving", pick(list).Name })
 			end
-			local frames = a_wait()
+			-- Everybody does something: more of them, less time between.
+			local frames = math.floor(a_wait() * 3 / math.max(3, #list) + unit())
 			if frames > 0 then
 				perform({ "wait", frames })
 			end
@@ -736,7 +801,7 @@ return function(S, args, load_script)
 	end
 
 	-- What is held once nobody is here, to see what grew.
-	local function held(round: number)
+	local function held(names: boolean)
 		let_go()
 		collectgarbage("collect")
 		collectgarbage("collect")
@@ -768,74 +833,87 @@ return function(S, args, load_script)
 			end
 		end
 		count(S.game)
+		-- An Instance taken out of the game but never destroyed is kept by its
+		-- own `on` blocks.
+		for i, r in rec do
+			if r.parent == nil and not r.locked and r.side == I.server and i ~= S.game then
+				local before, kind = listening, `{r.class.name} "{r.props.Name}"`
+				local was, all = kinds[kind], instances
+				count(i)
+				if listening > before then
+					local out = `{kind} taken out of the game but not destroyed`
+					kinds[out] = (kinds[out] or 0) + 1
+				else
+					instances = all
+				end
+				kinds[kind] = was
+			end
+		end
+		-- Where each waiting thread waits, by the line of the game's code.
+		local waits = {}
 		for _, w in I.server.waiting do
-			listening += 1
+			local place = "nowhere"
+			for level = 0, 12 do
+				local source, line = nil, nil
+				if type(w[3]) == "thread" then
+					source, line = debug.info(w[3], level, "sl")
+				elseif level == 0 then
+					source, line = debug.info(w[3], "sl")
+				end
+				if source == nil then
+					if level > 1 then
+						break
+					end
+				elseif string.find(source, "task", 1, true) then
+					place = `./task.luau:{line}`
+					break
+				end
+			end
+			waits[place] = (waits[place] or 0) + 1
 		end
 		-- The names are kept of two of them only, or they would be what grows.
 		return {
 			instances = instances, waiting = #I.server.waiting, listening = listening, memory = memory,
-			kinds = if round == 3 or round == 7 then kinds else nil, sizes = counted,
+			waits = if names then waits else nil,
+			kinds = if names then kinds else nil, sizes = counted,
 		}
 	end
 
-	local judge_growth
-	-- The same visit over and over, then what each left behind it.
-	local function grows(started: number)
-		local target = math.min(crowd, 4)
-		local first = #ops + 1
-		visit(I.frame() + math.floor(20 / FRAME), target, started)
-		local function empty()
-			for _, p in table.clone(list) do
-				perform({ "leave", p.Name })
-			end
-			perform({ "wait", 600 })
-		end
-		empty()
-		local one = table.move(ops, first, #ops, 1, {})
-		local left = { held(1) }
-		keeping = false
-		for round = 2, rounds do
-			if real_clock() - started > real_limit * 3 then
-				return
-			end
-			for _, op in one do
-				local again = table.clone(op)
-				again.new = nil
-				perform(again)
-			end
-			settle()
-			table.insert(left, held(round))
-		end
-		judge_growth(left)
-		keeping = true
-	end
-	function judge_growth(left)
+	-- How long a server stays empty before what is left counts, in frames:
+	-- Rivet's own save loop lets go of a player within a minute.
+	local EMPTY = 3700
+
+	-- What each of the last visits left more of than the one before.
+	local function judge_growth(left)
 		local n = #left
-		if n < 7 then
+		if n < 5 then
 			return
 		end
 		-- Each of the last visits left more behind than the one before.
+		local first = math.max(3, n - 3)
 		local function grew(what: string, least: number): number?
-			for k = n - 3, n do
+			for k = first, n do
 				if left[k][what] - left[k - 1][what] < least then
 					return nil
 				end
 			end
-			return (left[n][what] - left[n - 4][what]) / 4
+			return (left[n][what] - left[first - 1][what]) / (n - first + 1)
 		end
 		local more = grew("instances", 1)
 		if more then
 			local kind, by = "", 0
 			for name, k in left[n].kinds do
-				local d = k - (left[n - 4].kinds[name] or 0)
+				local d = k - (left[first - 1].kinds[name] or 0)
 				if d > by then
 					kind, by = name, d
 				end
 			end
 			fault("grows", `Instances nobody takes away: each visit leaves more behind, most of all {kind}`)
 		end
-		if grew("waiting", 1) then
-			fault("grows", "threads that wait for ever: each visit leaves more behind")
+		for place, count in left[n].waits do
+			if count - (left[first - 1].waits[place] or 0) > n - first then
+				fault("grows", `threads that wait at {place}: each visit leaves more behind`)
+			end
 		end
 		if grew("listening", 1) and not more then
 			fault("grows", "`on` blocks that never end: each visit leaves more behind")
@@ -843,7 +921,7 @@ return function(S, args, load_script)
 		local named = false
 		for name in left[n].sizes do
 			local by = math.huge
-			for k = n - 3, n do
+			for k = first, n do
 				by = math.min(by, left[k].sizes[name] - left[k - 1].sizes[name])
 			end
 			if by >= 1 then
@@ -851,12 +929,51 @@ return function(S, args, load_script)
 				fault("grows", `{name}: each visit leaves {by} more in it, though nobody is here`)
 			end
 		end
-		local memory = grew("memory", 0.25)
+		local memory = n >= 12 and grew("memory", 2)
 		if memory and not more and not named then
 			fault("grows", "memory: each visit leaves more behind, though nobody is here")
 		end
 		for k, l in left do
 			say("growth", k, l.instances, l.waiting, l.listening, math.floor(l.memory * 10) / 10)
+		end
+	end
+
+	-- What a play left behind that wasn't there before it: no fault yet, but
+	-- worth doing the same play over and over to see whether it grows.
+	local function left_behind(before)
+		local after = held(true)
+		for kind, n in after.kinds do
+			if n > (before.kinds[kind] or 0) then
+				say("left", kind)
+			end
+		end
+		for name, n in after.sizes do
+			if n > (before.sizes[name] or 0) then
+				say("left", name)
+			end
+		end
+		if after.waiting > before.waiting then
+			for place, n in after.waits do
+				if n > (before.waits[place] or 0) then
+					say("left", `waiting at {place}`)
+				end
+			end
+		end
+		if after.listening > before.listening then
+			say("left", "listening")
+		end
+		-- A play's own list of things done weighs something too: as much as a
+		-- copy of it does.
+		local copy = {}
+		for k, op in ops do
+			copy[k] = table.clone(op)
+			copy[k].draws = op.draws and table.clone(op.draws)
+		end
+		collectgarbage("collect")
+		local more = after.memory - before.memory - (collectgarbage("count") - after.memory)
+		say("growth", more, #copy)
+		if more > 100 then
+			say("left", "memory", math.floor(more), #ops)
 		end
 	end
 
@@ -894,6 +1011,7 @@ return function(S, args, load_script)
 			S.task.wait()
 			began = true
 			local started = real_clock()
+			local before = held(true)
 			if script ~= nil then
 				if script.repeats == nil then
 					for _, op in ipairs(script) do
@@ -911,27 +1029,26 @@ return function(S, args, load_script)
 						for _, p in table.clone(list) do
 							perform({ "leave", p.Name })
 						end
-						perform({ "wait", 600 })
+						perform({ "wait", EMPTY })
 						settle()
-						table.insert(left, held(round))
+						table.insert(left, held(round == math.max(3, script.repeats - 3) - 1 or round == script.repeats))
 					end
 					judge_growth(left)
 				end
 			else
 				pace, roam, bold, screens = unit(), 0.05 + unit() * 0.5, if chance(0.3) then 0.15 else 0, unit() * 0.6
 				weigh()
-				if rounds > 1 then
-					grows(started)
-				else
-					visit(math.floor(seconds / FRAME), crowd, started)
-				end
+				visit(math.floor(seconds * pick({ 0.15, 0.3, 0.6, 1 }) / FRAME), crowd, started)
 			end
 			-- A second of calm, so what was under way ends.
 			S.task.wait(1.5)
 			for _, p in table.clone(list) do
 				S.task.spawn(run.leave, nil, p.Name)
 			end
-			S.task.wait(8)
+			S.task.wait(if script == nil then EMPTY * FRAME else 8)
+			if script == nil and not over then
+				left_behind(before)
+			end
 			began = false
 			out.done()
 		end
@@ -963,7 +1080,7 @@ return function(S, args, load_script)
 		for text, n in warned do
 			say("warned", n, text)
 		end
-		say("end", I.frame(), math.floor(worst * 1e6), out.ping, out.loss, crowd, #ops)
+		say("end", I.frame(), math.floor(worst * 1e6), out.ping, out.loss, crowd, #ops, out.sides)
 		print(table.concat(lines, "\n"))
 	end
 

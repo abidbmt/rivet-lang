@@ -480,6 +480,9 @@ pub struct Outcome {
     /// server nor a Luau execution task runs: only a playtest or a live
     /// server does.
     pub physics: bool,
+    /// It passed, though a player's side stopped where the stand-in can't say
+    /// what Roblox does, so what it checks may not have run.
+    pub part: bool,
 }
 
 /// Each test that presses what only a player's own client hears, by name,
@@ -577,6 +580,7 @@ pub fn merge(
             on_roblox: true,
             skipped: true,
             physics: false,
+            part: false,
         }));
     }
     out
@@ -749,6 +753,7 @@ fn run_each(
             on_roblox: false,
             skipped: false,
             physics: false,
+            part: false,
         });
     }
     Ok((outcomes, hits))
@@ -879,6 +884,8 @@ pub fn report(outcomes: &[Outcome]) -> String {
     for o in outcomes {
         out.push_str(if o.skipped {
             "skip  "
+        } else if o.part {
+            "part  "
         } else if o.passed {
             "ok    "
         } else {
@@ -898,8 +905,12 @@ pub fn report(outcomes: &[Outcome]) -> String {
     let failed = outcomes.iter().filter(|o| !o.passed).count();
     let skipped = outcomes.iter().filter(|o| o.skipped).count();
     let physics = outcomes.iter().filter(|o| o.skipped && o.physics).count();
+    let part = outcomes.iter().filter(|o| o.part).count();
     let n = outcomes.len();
     let mut not_run = String::new();
+    if part > 0 {
+        not_run.push_str(&format!(", {part} in part"));
+    }
     if skipped > physics {
         not_run.push_str(&format!(", {} on Roblox not run", skipped - physics));
     }
@@ -912,7 +923,7 @@ pub fn report(outcomes: &[Outcome]) -> String {
     out.push_str(&format!(
         "{n} test{}: {} passed, {failed} failed{not_run}\n",
         if n == 1 { "" } else { "s" },
-        n - failed - skipped
+        n - failed - skipped - part
     ));
     out
 }
@@ -1152,6 +1163,7 @@ pub fn asset_outcome(ids: &[AssetId], said: &[(u64, String)]) -> Outcome {
         on_roblox: true,
         skipped: false,
         physics: false,
+        part: false,
     }
 }
 
@@ -1291,6 +1303,7 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
         .text
         .strip_suffix("return nil\n")
         .unwrap_or(&module.text);
+    let body = &top::loops_apart(body);
     let kept = !module.kept.is_empty();
     let (mut head, body) = match &module.packages {
         _ if on_roblox && (module.packages.is_some() || kept) => (
@@ -1503,6 +1516,7 @@ fn run_task(
             on_roblox: true,
             skipped: false,
             physics: false,
+            part: false,
         },
         server,
     ))

@@ -128,10 +128,18 @@ local deferred = {} -- { thread, values, side }
 local errored = nil -- the server's ScriptContext.Error signal, once made
 
 -- A Luau vector has none of a Vector3's own methods, so an error for one is
--- the stand-in's gap, not the game's. On the server, `outcome` in
+-- the stand-in's gap, not the game's; any other name is the game's own error.
+-- On the server, `outcome` in
 -- `standin.rs` reads it; a player's side stops here.
+local VECTOR = {
+	Magnitude = true, Unit = true, Abs = true, Ceil = true, Floor = true, Sign = true, Cross = true, Angle = true,
+	Dot = true, FuzzyEq = true, Lerp = true, Max = true, Min = true,
+}
 local function vector_gap(message: string)
 	local method = string.match(message, "attempt to index vector with '(%w+)'")
+	if method ~= nil and not VECTOR[method] then
+		return
+	end
 	if method ~= nil and S.on_gap ~= nil then
 		S.on_gap(`has no \`Vector3.{method}\``, string.match(message, "[%w%./_-]+:%d+") or "")
 	elseif method ~= nil and current ~= server and current.gap == nil then
@@ -142,10 +150,18 @@ end
 -- What the running side prints and warns, by whose it is when it's a player's.
 -- A side that reached a gap warns no more: its thread's stop is the stand-in's.
 local function say(line: string)
+	if S.on_say then
+		S.on_say(line)
+		return
+	end
 	print(if current == server then line else `{current.name}: {line}`)
 end
 local function say_warning(line: string)
 	vector_gap(line)
+	if S.on_warning then
+		S.on_warning(line)
+		return
+	end
 	if current == server or current.gap == nil then
 		print(`[warning] {if current == server then "" else `{current.name}: `}{line}`)
 	end
@@ -294,6 +310,11 @@ connection_meta.__index = connection_meta
 
 function connection_meta.Disconnect(c)
 	c.Connected = false
+	-- Let go of, as Roblox does: a server is long.
+	local k = table.find(c.of, c)
+	if k ~= nil then
+		table.remove(c.of, k)
+	end
 end
 
 -- A signal's handlers in the order Roblox runs them: the newest first, for
@@ -334,7 +355,7 @@ function signal_meta.Connect(s, f)
 	if type(f) ~= "function" then
 		error("Attempt to connect failed: Passed value is not a function", 2)
 	end
-	local c = setmetatable({ Connected = true, f = f, side = current }, connection_meta)
+	local c = setmetatable({ Connected = true, f = f, side = current, of = s.list }, connection_meta)
 	table.insert(s.list, c)
 	-- What a remote kept until something listened.
 	local held = s.held
@@ -349,7 +370,7 @@ end
 function signal_meta.Once(s, f)
 	local c
 	c = signal_meta.Connect(s, function(...)
-		c.Connected = false
+		c:Disconnect()
 		f(...)
 	end)
 	return c
@@ -2693,6 +2714,20 @@ function S.run(main: () -> ())
 	run_deferred()
 	while coroutine.status(thread) ~= "dead" and server.gap == nil do
 		frame += 1
+		-- Tests start once the game's top lines have ended.
+		if S.starting and frame * FRAME > 600 then
+			local at, level = "", 0
+			while at == "" and debug.info(thread, level, "s") ~= nil do
+				local source, line = debug.info(thread, level, "sl")
+				if source == "[C]" or own_sources[source] or line <= 0 then
+					level += 1
+				else
+					at = `{string.gsub(source, "^@", "")}:{line}`
+				end
+			end
+			print(`--rivet--\nerror\n{at}: the game's top lines still run after ten minutes here, so no test started. What waits for something goes in an \`on\` or a \`spawn\``)
+			break
+		end
 		if S.on_frame ~= nil then
 			S.on_frame()
 		end

@@ -1,0 +1,17 @@
+var ready = false
+
+loop {
+    await task.wait(1)
+
+    if ready {
+        break
+    }
+}
+
+on Players.PlayerAdded |_| {
+    ready = true
+}
+
+test("never starts") {
+    expect(workspace.Name == "Workspace")
+}

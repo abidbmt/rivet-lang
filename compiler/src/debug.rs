@@ -522,6 +522,7 @@ impl Debuggee {
                 on_roblox: false,
                 skipped: false,
                 physics: false,
+                part: false,
             },
         })
     }

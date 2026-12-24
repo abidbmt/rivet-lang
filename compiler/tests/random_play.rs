@@ -1,0 +1,79 @@
+//! `rivet test --random`: a game with faults its own test doesn't find plays
+//! itself, a play by its number goes the same way every time, and what it
+//! finds is cut down to a test. `tests/random-play/` has the game.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf()
+}
+
+fn luau_binary() -> PathBuf {
+    if let Some(p) = std::env::var_os("RIVET_LUAU") {
+        return p.into();
+    }
+    let version = std::fs::read_to_string(repo().join("tools/luau-version")).unwrap();
+    let home = std::env::var_os("RIVET_LUAU_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/rivet-luau")
+        });
+    home.join(version.trim()).join("build/luau")
+}
+
+fn rivet(args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .args(args)
+        .current_dir(repo())
+        .env("RIVET_LUAU", luau_binary())
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stdout).replace("\r\n", "\n");
+    (out.status.success(), said)
+}
+
+const GAME: &str = "tests/random-play/faults.rivet";
+
+/// What a play printed, less how long it took on this machine.
+fn found(said: &str) -> String {
+    said.lines()
+        .filter(|l| !l.contains(" played itself ") && !l.contains("found after") && !l.contains("on this machine"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn a_play_finds_what_the_games_own_test_does_not() {
+    let (passed, said) = rivet(&["test", GAME]);
+    assert!(passed, "{said}");
+
+    let (passed, said) = rivet(&["test", "--random", "--play", "1", "--players", "3", GAME]);
+    assert!(!passed, "{said}");
+    assert!(said.contains("fault 1:"), "{said}");
+    assert!(said.contains("faults.rivet:19"), "{said}");
+    assert!(said.contains("a test that fails the same way"), "{said}");
+    assert!(said.contains("choose(ana, "), "{said}");
+    assert!(said.contains("`visits` at faults.rivet:9"), "{said}");
+    // The same number is the same play.
+    let (_, again) = rivet(&["test", "--random", "--play", "1", "--players", "3", GAME]);
+    assert_eq!(found(&said), found(&again));
+}
+
+#[test]
+fn a_game_whose_top_loop_never_ends_starts_its_tests() {
+    let (passed, said) = rivet(&["test", "tests/random-play/top-loop.rivet"]);
+    assert!(passed && said.contains("ok    rounds go on"), "{said}");
+    let (passed, said) = rivet(&["test", "tests/random-play/top-wait.rivet"]);
+    assert!(!passed && said.contains("top-wait.rivet:4: the game's top lines still run"), "{said}");
+}
+
+#[test]
+fn a_test_whose_side_stopped_is_not_ok() {
+    let (passed, said) = rivet(&["test", "tests/random-play/stopped-side.rivet"]);
+    assert!(passed && said.contains("part  a player comes"), "{said}");
+    assert!(said.contains("1 test: 0 passed, 0 failed, 1 in part"), "{said}");
+}
