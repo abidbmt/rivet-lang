@@ -1375,6 +1375,9 @@ pub struct Program {
     /// The enums of a game's lines, each written once per language in a
     /// `text` block (`crate::text`).
     pub texts: Vec<EnumId>,
+    /// The game's own words for a player sent away over a save, in each
+    /// language it writes them in (`crate::text::away`).
+    pub sent_away: Vec<crate::text::away::Said>,
     /// The state machines some place of which an `until` ends with: a
     /// change of one of their places ends what was tied to its case
     /// (`Builtin::Went`).
