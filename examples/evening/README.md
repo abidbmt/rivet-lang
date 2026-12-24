@@ -42,7 +42,7 @@ Whoever is within 60 metres hears a player's own voice from that character's mou
 
 Two and a half men of theirs for each seat of ours hold the five places. They give one up when four in ten are left of them, or when they are three to one, and six to ten minutes later fourteen come for it again. A truck brings them nine more every nine minutes, until all have come.
 
-- **Far away they are numbers.** A group is a count that moves on the map, and becomes men 495 metres from the nearest of ours. The haze ends sight at 450.
+- **Far away they are numbers.** A group is a count that moves on the map, and becomes men 495 metres from the nearest of ours. Nobody is told of who stands past 450.
 - **Both sides fight alike.** Once a second each looks for whom he can see, a squad tells its men where, and everybody goes behind the nearest thing that stops a bullet and still lets him fire. One half goes 32 metres on while the other half fires.
 - **Fire keeps heads down.** Whoever hears bullets pass stays down as long as they do. So numbers count for more than aim: programs miss 99 of 100 shots at 100 metres.
 - **The officer's program** sends three squads for the next place once it has held the last for four minutes and they are full, and leaves one to hold.

@@ -3,13 +3,13 @@ use numbers.{numbers}
 use rivet.daylight.{show_sky}
 use rivet.sky.{Weather, sky}
 
--- The light of the evening: late day as it begins, the sun down after forty minutes, and night at the end. What the
--- players' screens fade by is what programs see by too.
+-- The light of the evening: a low sun as it begins, down after forty minutes, and night at the end. The air is clear, so
+-- that one sees whom one fights: nobody is told of who stands more than SEEN away, long before the haze takes them.
 
 sky.sets = 19.67
 sky.latitude = 50
 sky.moon = 0.8
-sky.turn(Weather(cloud: 0.45, sees: SEEN, wind: Vector3(3, 0, 1)), over: 0)
+sky.turn(Weather(cloud: 0.2, sees: 1200, wind: Vector3(3, 0, 1)), over: 0)
 sky.go(hour: numbers.evening.begins, pace: 1)
 
 -- How far one sees so many seconds into the evening, as a share of how far by day.
