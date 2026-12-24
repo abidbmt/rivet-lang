@@ -8,8 +8,16 @@ pub struct Aim {
     yaw: number
     pitch: number
 
-    -- The gun between hip and sight, lowered, and held up at a wall, as in rivet.rifle.
+    -- How they went over the ground, which the gun leans and swings with.
+    velocity: Vector3
+    stride: number
+
+    -- The gun between hip and sight, lowered, and held up at a wall, as in rivet.rifle, and how fast that changes.
     carry: Vector3
+    carry_speed: Vector3
+
+    -- How steps, bullets that hit or passed, and the switch still jar it, in degrees.
+    jar: Vector3
 
     -- How far on they are in their breath and in the slow drift of their arms, and how tired: 0 to 1.
     breath: number
@@ -19,12 +27,13 @@ pub struct Aim {
 
 -- Steps kept of everybody, and the bytes of one.
 let STEPS = 5 * RATE + 10
-let SIZE = 20
+let SIZE = 32
 
 -- What one is in each number.
 let TURN = 32767 / math.pi
 let SHARE = 8000
 let DEGREE = 200
+let SPEED = 300
 
 let rings: [int: buffer] = [:]
 
@@ -54,6 +63,13 @@ arena.after.push(|tick| {
         buffer.writei16(ring, at + 10, whole(short(hold.breath) * TURN))
         buffer.writef32(ring, at + 12, hold.drift)
         buffer.writef32(ring, at + 16, man.own().tired)
+        let jar = hold.jar.at
+        buffer.writei16(ring, at + 20, whole(jar.X * DEGREE))
+        buffer.writei16(ring, at + 22, whole(jar.Y * DEGREE))
+        buffer.writei16(ring, at + 24, whole(jar.Z * DEGREE))
+        buffer.writei16(ring, at + 26, whole(body.velocity.X * SPEED))
+        buffer.writei16(ring, at + 28, whole(body.velocity.Z * SPEED))
+        buffer.writei16(ring, at + 30, whole(body.stride % 1 * 32767))
     }
 
     if tick % (10 * RATE) == 0 {
@@ -84,7 +100,11 @@ pub fn aim_at(aims: buffer, till: int, tick: number) -> Aim {
     Aim(
         yaw: was.yaw + short(next.yaw - was.yaw) * share,
         pitch: math.lerp(was.pitch, next.pitch, share),
+        velocity: was.velocity.Lerp(next.velocity, share),
+        stride: (was.stride + (next.stride - was.stride) % 1 * share) % 1,
         carry: was.carry.Lerp(next.carry, share),
+        carry_speed: (next.carry - aim_of(aims, math.max(first - 1, 0)).carry) * (RATE / 2),
+        jar: was.jar.Lerp(next.jar, share),
         breath: was.breath + short(next.breath - was.breath) * share,
         drift: math.lerp(was.drift, next.drift, share),
         tired: math.lerp(was.tired, next.tired, share),
@@ -97,7 +117,11 @@ fn aim_of(aims: buffer, i: int) -> Aim {
     Aim(
         yaw: read(0) / TURN,
         pitch: read(1) / TURN,
+        velocity: Vector3(read(13), 0, read(14)) / SPEED,
+        stride: read(15) / 32767,
+        carry_speed: Vector3.zero,
         carry: Vector3(read(2) / SHARE, read(3) / SHARE, read(4) / DEGREE),
+        jar: Vector3(read(10), read(11), read(12)) / DEGREE,
         breath: read(5) / TURN,
         drift: buffer.readf32(aims, i * SIZE + 12),
         tired: buffer.readf32(aims, i * SIZE + 16),

@@ -1,7 +1,7 @@
 use rivet.act.{RATE}
 use rivet.bullet.{Round, fly, shot}
 use rivet.rifle.{Hold, Rifle, RifleHands, carried, eye_frame, gun_at, handle, shoulders_at}
-use rivet.spring.{eased}
+use rivet.spring.{Spring, eased}
 use rivet.walk.{WalkHands}
 use rivet.window.{fit, room}
 use rivet.witness.{ScenePiece, SceneView, scene_of, witness_of}
@@ -36,7 +36,7 @@ let AFTER = 2
 -- A death is this old, in seconds, before whoever leads sees it.
 pub let OLD = 30
 
--- So many deaths are kept, each 13 KB.
+-- So many deaths are kept, each 20 KB.
 let MOST = 500
 
 -- So many soldiers are in it: the two, and the nearest others.
@@ -917,12 +917,19 @@ client fn open_up(now: Showing) {
 -- Seconds the rifle takes to go down at the end.
 let LOWERS = 0.35
 
+-- A body that looks and walks exactly as was kept of it.
+client fn go_as(near: Near, aim: Aim) {
+    near.body.yaw = aim.yaw
+    near.body.pitch = aim.pitch
+    near.body.velocity = aim.velocity
+    near.body.stride = aim.stride
+}
+
 -- How somebody stood at a moment, looking exactly where they looked.
 client fn aimed_at(now: Showing, id: int, tick: number) -> (Near, Aim)? {
     let near = scene.thing(id, scene.eyes(id, tick))?.near ?? return nil
     let aim = aim_at(now.aims ?? return nil, now.death.tick, tick)
-    near.body.yaw = aim.yaw
-    near.body.pitch = aim.pitch
+    go_as(near, aim)
     (near, aim)
 }
 
@@ -980,7 +987,8 @@ client fn hold_of(now: Showing, id: int, tick: number) -> Hold? {
 
 -- What was kept of a hold, laid over what was worked out.
 client fn lay(hold: Hold, aim: Aim) {
-    hold.carry.at = aim.carry
+    hold.carry = Spring(at: aim.carry, speed: aim.carry_speed)
+    hold.jar.at = aim.jar
     hold.breath = aim.breath
     hold.drift = aim.drift
 }
@@ -997,8 +1005,7 @@ client fn look_through(now: Showing, id: int, body: Stance) {
     if let aims = now.aims {
         let aim = aim_at(aims, now.death.tick, tick)
         tired = aim.tired
-        near.body.yaw = aim.yaw
-        near.body.pitch = aim.pitch
+        go_as(near, aim)
     }
 
     if hold == nil {
