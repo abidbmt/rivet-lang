@@ -1,8 +1,8 @@
 use numbers.{numbers}
-use truck.{Run, the_road}
+use truck.{the_road}
 use valley.{Place}
 
--- What every screen knows of the evening: when it began, and which way the truck drives.
+-- What every screen knows of the evening: when it began.
 
 pub synced var began = Moment.now()
 
@@ -12,14 +12,6 @@ pub fn seconds() -> number {
 }
 
 pub let HOME = the_road.along(Place.Camp.at())
-
-pub synced var truck_run = Run(from: 0, to: 0, began: -1000)
-
-truck_run = Run(from: HOME, to: HOME, began: -1000)
-
-pub fn drives(run: Run) {
-    truck_run = run
-}
 
 -- What the clock on the wall says, `seconds` into the evening.
 pub client fn o_clock(seconds: number) -> string {

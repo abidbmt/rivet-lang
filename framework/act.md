@@ -351,7 +351,7 @@ A client asks for such a change through a `server remote` of the game's own, and
 
 [What others move, on your screen](../docs/guides/others-move.md) makes a small game of this: walk, drive, get in and out.
 
-Draw in `screen.drawn = |dt| { ... }`, which runs once a frame after the library has done its part. (In a `PreRender` handler of your own you may draw a frame late: Roblox may run it first.)
+Draw in `screen.drawn = |dt| { ... }`, which runs once a frame after the library has done its part. `dt` is always more than 0, so a speed is `way / dt`: Roblox gives frames in which no time passed too, and those are left out. (In a `PreRender` handler of your own you may draw a frame late: Roblox may run it first.)
 
 `screen.things()` holds every thing this player knows, `screen.own()` theirs. Set the pose from the state and its `age()`. Don't start an animation once and leave it: after going back the state may be another.
 

@@ -400,6 +400,36 @@ return function(S, heard)
 	local function hex(c): string
 		return string.format("#%02x%02x%02x", math.round(math.clamp(c.R, 0, 1) * 255), math.round(math.clamp(c.G, 0, 1) * 255), math.round(math.clamp(c.B, 0, 1) * 255))
 	end
+	-- Every moment at which one of the two sequences has a key.
+	local function key_times(color, clear): { number }
+		local times = {}
+		for _, sequence in { color, clear } do
+			for _, key in sequence.Keypoints do
+				if table.find(times, key.Time) == nil then
+					table.insert(times, key.Time)
+				end
+			end
+		end
+		table.sort(times)
+		return times
+	end
+	-- What a sequence gives at a moment, between the keys on either side.
+	local function at_time(sequence, time: number): any
+		local before, after = sequence.Keypoints[1], sequence.Keypoints[#sequence.Keypoints]
+		for _, key in sequence.Keypoints do
+			if key.Time <= time then
+				before = key
+			elseif key.Time < after.Time then
+				after = key
+			end
+		end
+		local part = if after.Time > before.Time then (time - before.Time) / (after.Time - before.Time) else 0
+		if type(before.Value) == "number" then
+			return before.Value + (after.Value - before.Value) * part
+		end
+		local a, b = before.Value, after.Value
+		return { R = a.R + (b.R - a.R) * part, G = a.G + (b.G - a.G) * part, B = a.B + (b.B - a.B) * part }
+	end
 	local function safe_text(text: string): string
 		return (string.gsub(text, "[&<>\"]", { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ["\""] = "&quot;" }))
 	end
@@ -476,10 +506,11 @@ return function(S, heard)
 					made += 1
 					local angle = math.rad(shade.Rotation)
 					local cx, cy = math.cos(angle) / 2, math.sin(angle) / 2
-					local stops = {}
-					for _, key in shade.Color.Keypoints do
-						local base = x.BackgroundColor3
-						table.insert(stops, `<stop offset="{n(key.Time)}" stop-color="{hex({ R = key.Value.R * base.R, G = key.Value.G * base.G, B = key.Value.B * base.B })}"/>`)
+					local base, stops = x.BackgroundColor3, {}
+					for _, time in key_times(shade.Color, shade.Transparency) do
+						local tint, clear = at_time(shade.Color, time), at_time(shade.Transparency, time)
+						local color = { R = tint.R * base.R, G = tint.G * base.G, B = tint.B * base.B }
+						table.insert(stops, `<stop offset="{n(time)}" stop-color="{hex(color)}" stop-opacity="{n(1 - clear)}"/>`)
 					end
 					table.insert(defs, `<linearGradient id="g{made}" x1="{n(0.5 - cx)}" y1="{n(0.5 - cy)}" x2="{n(0.5 + cx)}" y2="{n(0.5 + cy)}">{table.concat(stops)}</linearGradient>`)
 					fill = `url(#g{made})`

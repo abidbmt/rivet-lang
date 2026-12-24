@@ -207,7 +207,7 @@ fn loaded(path: &Path) -> Result<SourceFile, String> {
 /// The tests that take a quarter of a minute or more: each game's folder, the
 /// file, and the test's name. They run on main with RIVET_LONG=1, and in a
 /// pull request that changes their game, whose folder RIVET_LONG then names.
-const LONG: [(&str, &str, &str); 9] = [
+const LONG: [(&str, &str, &str); 12] = [
     (
         "crypt",
         "played.rivet",
@@ -217,6 +217,21 @@ const LONG: [(&str, &str, &str); 9] = [
         "evening",
         "cared.rivet",
         "a player who dies is somebody else minutes later, and knows nothing",
+    ),
+    (
+        "evening",
+        "cared.rivet",
+        "a squad far from the camp gets its recruit by truck",
+    ),
+    (
+        "evening",
+        "driven.rivet",
+        "a player drives it, gets off, and it stands where they left it",
+    ),
+    (
+        "evening",
+        "driven.rivet",
+        "a program drives it over the bridge, turns round and comes back",
     ),
     (
         "farm",
@@ -876,7 +891,7 @@ fn benches_report_their_timings() {
 
 /// `rivet story` at every level, for each case or example with a `story`:
 /// each screen shows on the stand-in server, the same at every level, and
-/// the report is the case's `x.story`.
+/// the report is the case's `x.story`. At `-O1` it is drawn too.
 #[test]
 fn stories_show_their_screens() {
     let (ran, failures) = on_all(&cases(), |path, failures| {
@@ -889,7 +904,8 @@ fn stories_show_their_screens() {
             let Ok(Some((module, names))) = rivet::compile_stories(&file, level) else {
                 break;
             };
-            let shown = rivet::standin::stories(&module, &names, &luau_binary(), false).unwrap();
+            let drawn = level == Level::O1;
+            let shown = rivet::standin::stories(&module, &names, &luau_binary(), drawn).unwrap();
             if path.starts_with(repo().join("examples")) && shown.iter().any(|s| !s.passed) {
                 failures.push(format!(
                     "{}: a story is wrong:\n{}",

@@ -1,4 +1,4 @@
-use rivet.act.{host, screen_of, Host, Screen, Press, Rules, Step, Thing, ThingKind}
+use rivet.act.{host, screen_of, Host, Screen, Press, RivetFrames, Rules, Step, Thing, ThingKind}
 use wire.{Wire, connect}
 
 -- Faults that `rivet.act` had, a short game for each. All were found by reading it or by the random games
@@ -1262,4 +1262,66 @@ test("a press from before her body was there does nothing, and one for her old b
 
     print("wrong: {wrong.join(", ")}")
     expect(wrong.len() == 0)
+}
+
+-- She walks a stud a step on a machine that draws at every `each`th, and `told` says how long Roblox tells such a
+-- frame. Frames that `told` says nothing of aren't drawn. Her largest step too far or too short, after the first
+-- five seconds.
+fn worst_step(ana: Player, each: int, told: fn(int) -> number?) -> number {
+    let r = rig(ana)
+    let _ = r.server.add(ana)
+    r.screen.hands.lean = 1
+    let frames = RivetFrames()
+    var before = 0.0
+    var worst = 0.0
+
+    for n in 1..1200 {
+        r.server.turn()
+        r.wire.deliver(r.wire.now + 1 / 60)
+
+        if n % each != 0 {
+            continue
+        }
+
+        r.screen.frame(frames.length(told(n) ?? continue, r.wire.now))
+        let x = r.screen.own()?.near.x ?? 0
+
+        if n > 300 {
+            worst = math.max(worst, math.abs(x - before - each))
+        }
+
+        before = x
+    }
+
+    worst
+}
+
+test("her clock goes by the time that passed, also when Roblox tells her frames too long or too short") {
+    let ana = await join("Ana")
+    var worst = 0.0
+
+    for each in [1, 2, 6] {
+        for wrong in [1.8, 1.2, 0.5, 0] {
+            let off = worst_step(ana, each, |n| if n > 300 and n < 900 { wrong * each / 60 } else { each / 60 })
+            print("{wrong} times as long, a frame every {each} steps: {off} steps off")
+            worst = math.max(worst, off)
+        }
+    }
+
+    -- With the frames as they were told she was put 28 steps back, again and again.
+    expect(worst < 8)
+
+    -- Her machine stands still for three seconds, and the next frame is told as a tenth of one.
+    let pause = worst_step(ana, 1, |n| if n > 300 and n < 480 { nil } else if n == 480 { 0.1 } else { 1 / 60 })
+    let true_pause = worst_step(ana, 1, |n| if n > 300 and n < 480 { nil } else if n == 480 { 3 } else { 1 / 60 })
+    print("after a pause that was told wrong {pause} steps off, and {true_pause} after one told right")
+    expect(pause == true_pause)
+
+    -- Told right, they stay as told, however unevenly the machine's clock is read.
+    let frames = RivetFrames()
+    let random = Random.new(1)
+
+    for n in 1..600 {
+        expect(frames.length(1 / 60, n / 60 + random.NextNumber(-0.02, 0.02)) == 1 / 60)
+    }
 }

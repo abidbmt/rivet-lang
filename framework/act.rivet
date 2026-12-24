@@ -84,6 +84,9 @@ let HARDLY = 0.02
 -- A blow comes so many steps later at the most, however far behind its player is.
 let LATEST = 30
 
+-- The lengths of the frames may be so many seconds off the machine's clock, all together.
+let SLACK = 0.1
+
 fn steps_of(seconds: number) -> int {
     math.floor(seconds * RATE + 0.5)
 }
@@ -92,6 +95,21 @@ fn steps_of(seconds: number) -> int {
 pub struct RivetClock {
     tick: int = 0
     part: number = 0
+}
+
+-- How long a frame took: as Roblox tells it, which is even, unless all it told is more than `SLACK` seconds off
+-- the machine's own clock. While a picture was taken it told 1.75 seconds for each that passed.
+pub struct RivetFrames {
+    last: number? = nil
+    wrong: number = 0
+
+    fn length(self, told: number, now: number) -> number {
+        self.wrong += now - (self.last ?? now - told) - told
+        self.last = now
+        let part = math.max(self.wrong - math.clamp(self.wrong, -SLACK, SLACK), -told)
+        self.wrong -= part
+        told + part
+    }
 }
 
 -- Since when something is so: a state, a buff. It counts steps, so it is the same on every side.
@@ -2227,8 +2245,10 @@ pub struct Host[N, O, K, H, E] {
             }
         }
 
-        on RunService.Heartbeat until life |dt| {
-            self.frame(dt)
+        let frames = RivetFrames()
+
+        on RunService.Heartbeat until life |told| {
+            self.frame(frames.length(told, os.clock()))
         }
     }
 }
@@ -2779,13 +2799,15 @@ pub struct Screen[N, O, K, H, E] {
             self.send = |text| wire.FireServer(text)
         }
 
-        on RunService.PreRender until life |dt| {
+        let frames = RivetFrames()
+
+        on RunService.PreRender until life |told| {
             if let camera = workspace.CurrentCamera {
                 let size = camera.ViewportSize
                 self.eyes = RivetEyes(at: camera.CFrame, view: camera.FieldOfView, high: size.Y, wide: size.X)
             }
 
-            self.frame(dt)
+            self.frame(frames.length(told, os.clock()))
         }
     }
 
@@ -3373,6 +3395,11 @@ pub struct Screen[N, O, K, H, E] {
     fn frame(self, dt: number) {
         if self.view == 0 {
             self.drop_presses()
+            return
+        }
+
+        -- Roblox gives frames of 0 seconds too. Nothing moves in one, and a speed worked out in it is no number.
+        if dt <= 0 {
             return
         }
 
