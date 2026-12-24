@@ -1297,7 +1297,7 @@ pub fn run(
         plan.keep(dir)?;
     }
     let (module, _) = plan.roblox.as_ref().ok_or("the game has nothing to play")?;
-    let client = crate::compile_sides(&played_file, level)
+    let client = crate::compile_test_sides(&played_file, level)
         .map_err(|d| crate::diag::render_all(&d, &played_file))?
         .client;
     let built = Built::new(module, client.as_ref(), luau, "")?;
@@ -2076,7 +2076,7 @@ fn fails_too(
     let Some(i) = names.iter().position(|n| n.starts_with("random play ")) else {
         return false;
     };
-    let Ok(sides) = crate::compile_sides(&new, level) else {
+    let Ok(sides) = crate::compile_test_sides(&new, level) else {
         return false;
     };
     let sides = crate::standin::Sides {

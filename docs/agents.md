@@ -18,7 +18,7 @@ A game is done when `rivet check` and `rivet test` both pass. A warning is not a
 | Command | Use it to |
 |---|---|
 | `rivet check <folder>` | find every mistake, as a build would |
-| `rivet test <folder>` | run the tests; `--coverage` lists the lines no test ran |
+| `rivet test <folder>` | run the tests; `--only "words"` those with the words in their name; `--coverage` lists the lines no test ran |
 | `rivet doc <folder>` | list what the game declares, with each doc comment |
 | `rivet doc <folder> <name>` | see one name whole: the game's (`Purse`, `pay`), Roblox's as Rivet types it (`Part`, `Part.Touched`, `Humanoid.MoveTo`, `math.floor`, `Enum.Material`) or Rivet's (`list.sort`) |
 | `rivet fmt <folder>` | lay the files out |

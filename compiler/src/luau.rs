@@ -85,6 +85,15 @@ const VECTOR_TWINS: &[(&str, &str)] = &[
     ("Dot", "dot"),
 ];
 
+/// Vector3's methods that a test off Roblox has besides (`Vector3` in
+/// `runtime::TESTS`), since a Luau vector has no methods of its own.
+const VECTORS_OFF_ROBLOX: &[&str] = &["Lerp", "Max", "Min"];
+
+/// Whether a method of a Vector3 runs off Roblox too.
+pub fn vector_off_roblox(method: &str) -> bool {
+    VECTOR_TWINS.iter().any(|(m, _)| *m == method) || VECTORS_OFF_ROBLOX.contains(&method)
+}
+
 /// Luau's reserved words, which no Luau local may be named.
 const LUAU_KEYWORDS: &[&str] = &[
     "and", "break", "continue", "do", "else", "elseif", "end", "false", "for", "function", "if",
@@ -9832,10 +9841,7 @@ impl Writer<'_> {
     /// method does, with the same result for every value tried on Roblox
     /// (bench/vector-twins), if it has one.
     fn vector_twin(&self, o: TExprId, method: &str) -> Option<&'static str> {
-        let Ty::Data(d, _) = self.p.types.get(self.p.expr(o).ty) else {
-            return None;
-        };
-        if crate::roblox::api().datatypes[*d as usize].name != "Vector3" {
+        if !self.p.types.is_vector3(self.p.expr(o).ty) {
             return None;
         }
         VECTOR_TWINS
@@ -11567,6 +11573,13 @@ impl Writer<'_> {
                 if let Some(twin) = self.vector_twin(*o, name) {
                     let all: Vec<String> = it.map(|v| v.text).collect();
                     return Val::atom(format!("vector.{twin}({})", all.join(", ")));
+                }
+                if self.testing
+                    && VECTORS_OFF_ROBLOX.contains(&name.as_str())
+                    && self.p.types.is_vector3(self.p.expr(*o).ty)
+                {
+                    let all: Vec<String> = it.map(|v| v.text).collect();
+                    return Val::atom(format!("Vector3.{name}({})", all.join(", ")));
                 }
                 if self.voices
                     && args.is_empty()

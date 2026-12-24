@@ -1,0 +1,46 @@
+-- A remote that only tests call stays out of the live game, and one the game
+-- calls stays, whatever calls it besides.
+
+var coins = 0
+var told = 0
+
+client remote fn show_coins(n: int) {
+    print(n)
+}
+
+server remote fn buy(player: Player) {
+    coins -= 1
+    show_coins(player, coins)
+}
+
+client {
+    buy()
+}
+
+-- Only the test's: the client is asked, and it answers.
+client remote fn ask_told() {
+    answer(7)
+}
+
+client fn answer(n: int) {
+    tell(n)
+}
+
+server remote fn tell(player: Player, n: int) {
+    told = n
+}
+
+client remote fn ask_all() {
+    print("all")
+}
+
+test("a client answers") {
+    let ana = await join("Ana")
+
+    ask_told(ana)
+    ask_all.all()
+    buy(ana)
+
+    await task.wait(0.5)
+    expect(told == 7)
+}

@@ -101,7 +101,12 @@ pub struct Sides {
 
 /// One Rivet file to the Luau of each side.
 pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
-    deep(|| roblox::with(file.api().as_deref(), || compile_sides_now(file, level)))
+    deep(|| roblox::with(file.api().as_deref(), || compile_sides_now(file, level, true)))
+}
+
+/// The same for the players who join a test: with the remotes only tests call.
+pub fn compile_test_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
+    deep(|| roblox::with(file.api().as_deref(), || compile_sides_now(file, level, false)))
 }
 
 /// Room for code nested deep: Rivet reads, checks and writes an expression
@@ -133,8 +138,15 @@ pub fn deep<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     })
 }
 
-fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
-    let (program, warnings) = checked(file)?;
+fn compile_sides_now(
+    file: &SourceFile,
+    level: Level,
+    live: bool,
+) -> Result<Sides, Vec<Diagnostic>> {
+    let (mut program, warnings) = checked(file)?;
+    if live {
+        tests::leave_out_remotes(&mut program);
+    }
     let program = optimize::optimize(program, level);
     // Where values live: one list per field, enum values in their struct's
     // fields. `-O0` keeps a table each, so the tests compare the two.
@@ -395,9 +407,20 @@ pub fn plan_tests(
     level: Level,
     coverage: bool,
 ) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
+    plan_tests_of(file, level, coverage, None)
+}
+
+/// `plan_tests`, of the tests and benches that `only` names: those with it in
+/// their name, or in the file it names (`tests::keep_only`).
+pub fn plan_tests_of(
+    file: &SourceFile,
+    level: Level,
+    coverage: bool,
+    only: Option<&str>,
+) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
     deep(|| {
         roblox::with(file.api().as_deref(), || {
-            plan_tests_now(file, level, coverage)
+            plan_tests_now(file, level, coverage, only)
         })
     })
 }
@@ -406,15 +429,18 @@ fn plan_tests_now(
     file: &SourceFile,
     level: Level,
     coverage: bool,
+    only: Option<&str>,
 ) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
-    let (program, warnings) = checked(file)?;
+    let (mut program, warnings) = checked(file)?;
+    if let Some(only) = only {
+        tests::keep_only(&mut program, file, only);
+    }
     let tested = |(i, f): (usize, &typed::Function)| {
         f.test.is_some() && !program.stories.contains(&(i as typed::FnId))
     };
     if !program.fns.iter().enumerate().any(tested) {
         return Ok(None);
     }
-    let mut program = program;
     tests::guard_lines(&mut program);
     let program = optimize::optimize(program, level);
     let storage = match level {
