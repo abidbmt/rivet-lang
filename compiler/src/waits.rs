@@ -57,6 +57,22 @@ pub fn check(p: &Program) -> Vec<Diagnostic> {
                 .help("wait in a `spawn { }`, which runs on after the save"),
             );
         }
+        if f.ruling.is_some() && waits.fns[i] {
+            let at = first_wait(p, &waits, &f.body).unwrap_or(f.span);
+            c.diags.push(
+                Diagnostic::new(
+                    at,
+                    format!(
+                        "`{}` is a `saved remote fn`, which can't wait: what it does to the save is kept whole, and nothing else may change it in between",
+                        f.name
+                    ),
+                )
+                .help(format!(
+                    "wait before it is called, or after, in `on {} |...| {{ }}`",
+                    f.name
+                )),
+            );
+        }
     }
     c.diags
 }
@@ -179,6 +195,8 @@ pub fn call_waits(p: &Program, waits: &Waits, e: TExprId) -> bool {
         TExprKind::SavedSave(..) => true,
         // `await Hoard.hold(user, until: body)` waits until it has loaded.
         TExprKind::SavedHold(..) => true,
+        // `await strike(user, why)` waits for the server that has the save.
+        TExprKind::SavedAsk(..) => true,
         // A test player's join waits for their saves to load, a leave for
         // them to be written.
         TExprKind::Play(Play::Join | Play::Leave, _) => true,

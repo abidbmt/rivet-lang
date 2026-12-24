@@ -345,6 +345,7 @@ pub fn does(p: &Program, e: TExprId) -> Does {
         | TExprKind::SavedTrade(..)
         | TExprKind::SavedSave(..)
         | TExprKind::SavedHold(..)
+        | TExprKind::SavedAsk(..)
         | TExprKind::PlayerReset(_)
         | TExprKind::PlayerLifeReset(..)
         | TExprKind::Dirty(..)
@@ -627,7 +628,10 @@ impl Analysis {
         // in `fns` already, and named here as entries too.
         // So does a `pub` function that Luau code in the place calls.
         let mut outside: Vec<FnId> = (0..p.fns.len() as FnId)
-            .filter(|&f| p.fns[f as usize].remote != Remote::No)
+            .filter(|&f| {
+                let f = &p.fns[f as usize];
+                f.remote != Remote::No || f.ruling.is_some()
+            })
             .collect();
         for x in &p.exports {
             let methods = x.methods.iter().flat_map(|(_, m)| m);
@@ -1324,7 +1328,10 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         // A trade changes two players' saves, and waits for them to be
         // written, as `save` does for one, and `hold` for one to load; other
         // code runs meanwhile.
-        TExprKind::SavedTrade(..) | TExprKind::SavedSave(..) | TExprKind::SavedHold(..) => {
+        TExprKind::SavedTrade(..)
+        | TExprKind::SavedSave(..)
+        | TExprKind::SavedHold(..)
+        | TExprKind::SavedAsk(..) => {
             d.all = true;
             d.yields = true;
         }

@@ -7,6 +7,7 @@
 --   * a save that answered `true` is in the store, and no later write or load holds less;
 --   * nobody whose save is there is ever given a new player's;
 --   * gems and things are neither copied nor lost, whatever a trade and what is done beside it come to;
+--   * what a server asks of a save, wherever that is, was done once if it hears an answer, and never if it hears none;
 --   * once all is well again, everyone connected has their save, and every `save` was answered;
 --   * a save that a server holds for a body, with its player gone, is taken by no other while that server can write;
 --   * what a server of the newer game saved is never undone by one of the older.
@@ -26,8 +27,10 @@ local function new_world(seed: number)
 		steps = 0, kinds = {}, ids = 0,
 		tally = {
 			writes = 0, yes = 0, no = 0, crashes = 0, closes = 0, trades = 0, kicks = 0, loads = 0, fails = 0,
-			holds = 0, refused = 0,
+			holds = 0, refused = 0, asks = 0, nobody = 0,
 		},
+		-- Who hears each topic of the MessagingService.
+		hears = {},
 	}
 	-- Luau alone has no `Random`: a small one, the same on every machine.
 	local state = seed * 2654435 % 2147483647 + 1
@@ -93,7 +96,7 @@ local function new_world(seed: number)
 			return
 		end
 		local ok, message = coroutine.resume(thread, ...)
-		if not ok then
+		if not ok and not string.find(tostring(message), "in the saved remote `slip`", 1, true) then
 			w.fault(`{if server then server.name else "the storm"} stopped: {message}`)
 		end
 	end
@@ -200,7 +203,7 @@ local function data_store(w, server, name: string)
 				if e and e.value == nil then
 					e = nil
 				end
-				local value, meta = edit(if e then copied(e.value) else nil, e)
+				local value, meta, users = edit(if e then copied(e.value) else nil, e)
 				if value == nil then
 					step("left alone")
 					task.wait(line.slow)
@@ -223,14 +226,20 @@ local function data_store(w, server, name: string)
 					continue
 				end
 				local was = if e then e.meta else {}
+				-- When the server that has it wrote it last: what is asked of the save is no sign of that.
+				local asked = type(sent) == "table" and sent.rivet_asks and sent.rivet_asks.since ~= nil
+				local since = if asked then e.since else w.now
 				if was.rivet_held and tags.rivet_lock ~= nil and tags.rivet_lock ~= was.rivet_lock then
-					local silent = w.now + 1.7e9 - e.UpdatedTime / 1000
+					local silent = w.now - e.since
 					if silent < 85 then
 						w.fault(`{server.name} takes {key}, which another holds and wrote {silent} s ago`)
 					end
 				end
+				if e ~= nil and #(users or {}) < #e.users then
+					w.fault(`{server.name} wrote {key} as nobody's`)
+				end
 				keys[key] = {
-					value = if value == GONE then nil else sent, meta = tags,
+					value = if value == GONE then nil else sent, meta = tags, since = since, users = users or {},
 					turn = max(turn, if e then e.turn else 0) + 1, UpdatedTime = floor((w.now + 1.7e9) * 1000),
 				}
 				w.tally.writes += 1
@@ -257,9 +266,12 @@ local function data_store(w, server, name: string)
 				GetMetadata = function()
 					return copied(e.meta)
 				end,
+				GetUserIds = function()
+					return copied(e.users)
+				end,
 			}
-			local value, _, meta = f(old, info)
-			return value, meta
+			local value, users, meta = f(old, info)
+			return value, meta, users
 		end)
 	end
 	function s:SetAsync(key: string, value)
@@ -291,6 +303,44 @@ local function event(w, server)
 		end
 	end
 	return e
+end
+
+-- Messages between servers: each comes to every server that hears its topic, itself too, or to none, or late.
+local function messaging(w, server)
+	local task = w.tasks(server)
+	local m = {}
+	function m:SubscribeAsync(topic: string, f)
+		task.wait(server.line.slow)
+		if server.line.away then
+			error("the messages are down", 0)
+		end
+		w.hears[topic] = w.hears[topic] or {}
+		table.insert(w.hears[topic], { server = server, f = f })
+	end
+	function m:PublishAsync(topic: string, data)
+		local line = server.line
+		line.fate = nil
+		w.steps += 1
+		table.insert(w.kinds, "asked")
+		if w.at_step then
+			w.at_step(w.steps, server, "asked")
+		end
+		local fate = line.fate
+		task.wait(line.slow)
+		if line.away or fate == "Refuse" or w.roll() < line.refuse then
+			error("the messages are down", 0)
+		end
+		if fate == "Silent" or w.roll() < line.silent then
+			return
+		end
+		local late = if fate == "Late" or w.roll() < line.late then 5 + 40 * w.roll() else 0
+		for _, h in w.hears[topic] or {} do
+			w.task.delay(late + 0.1 + w.roll() * 0.4, function()
+				w.resume(h.server, coroutine.create(h.f), { Data = copied(data), Sent = w.now + 1.7e9 })
+			end)
+		end
+	end
+	return m
 end
 
 local function new_server(w, studio: boolean?, refusal: string?, build: any, version: number?)
@@ -341,6 +391,7 @@ local function new_server(w, studio: boolean?, refusal: string?, build: any, ver
 				return `{server.name}-{w.ids}`
 			end,
 		},
+		MessagingService = messaging(w, server),
 		RunService = {
 			IsStudio = function()
 				return studio == true
@@ -369,11 +420,15 @@ local function new_server(w, studio: boolean?, refusal: string?, build: any, ver
 	}, { __index = os })
 	local date = {
 		now = function()
-			return { UnixTimestampMillis = floor((1.7e9 + w.now + skew) * 1000) }
+			local at = 1.7e9 + w.now + skew
+			return { UnixTimestampMillis = floor(at * 1000), UnixTimestamp = floor(at) }
 		end,
 	}
 	local function say(...)
 		local text = table.concat({ ... }, " ")
+		if w.asked[text] then
+			w.heard[text] = (w.heard[text] or 0) + 1
+		end
 		table.insert(server.said, text)
 		w.say(`{server.name}: {text}`)
 	end
@@ -529,6 +584,43 @@ local function new_server(w, studio: boolean?, refusal: string?, build: any, ver
 			end
 		end)
 	end
+	-- Asked of a save from here, wherever it is. An answer says that it was done, and none that it never will be.
+	function server.award(user: number)
+		if server.kind.asks == nil or server.dead then
+			return
+		end
+		w.ids += 1
+		local thing = `A{w.ids}`
+		w.asked[thing] = `P{user} by {server.name}`
+		w.waiting[thing] = server
+		task.spawn(function()
+			w.say(`{server.name} asks that P{user} gets {thing}`)
+			local bag = server.kind:ask(server.players[user] or user, "award", { name = thing, uses = 0 }, w.pick(0, 1))
+			w.waiting[thing] = nil
+			w.say(`{server.name} hears {bag} of {thing} for P{user}`)
+			if bag ~= nil then
+				w.tally.asks += 1
+				w.made[thing] = w.asked[thing]
+			else
+				w.tally.nobody += 1
+				w.never[thing] = w.asked[thing]
+			end
+		end)
+	end
+	function server.fine(user: number, name: string?)
+		if server.kind.asks == nil or server.dead then
+			return
+		end
+		local id = {}
+		w.waiting[id] = server
+		task.spawn(function()
+			local did = server.kind:ask(server.players[user] or user, name or "fine", if name then {} else 1)
+			w.waiting[id] = nil
+			if name and did then
+				w.fault(`{server.name} heard that a {name} was done`)
+			end
+		end)
+	end
 	-- More, without asking: the next write takes it.
 	function server.more(user: number)
 		local record = server.kind.saves[user]
@@ -631,6 +723,8 @@ local function storm_world(seed: number, users: number)
 	w.users = users
 	-- Each thing that a save which answered `true` held, by its name.
 	w.made = {}
+	-- Each thing asked for, by whom; those nobody was to give; and how often each server heard that one was given.
+	w.asked, w.never, w.heard = {}, {}, {}
 	w.wrote = function(name, key, value, server)
 		if name == "global/Purse" then
 			local user = tonumber(string.sub(key, 8))
@@ -725,6 +819,16 @@ local function storm_world(seed: number, users: number)
 				w.fault(`the thing {name}, saved for {by}, is gone`)
 			end
 		end
+		for name, by in w.never do
+			if seen[name] ~= nil or w.heard[name] then
+				w.fault(`the thing {name}, asked for {by}, was given though they heard it wasn't`)
+			end
+		end
+		for name, times in w.heard do
+			if times > 1 then
+				w.fault(`the game heard {times} times that {name} was given`)
+			end
+		end
 	end
 	-- All is well again: who is connected must have their save, whoever asked must hear, and no gem is gone.
 	function w.settle()
@@ -812,8 +916,8 @@ end
 
 -- Players who come, go, count and trade, on servers that crash and close, over a store that fails. In `updates` half the
 -- servers run the older game and half the newer, whose players gain what only it knows. In `bodies` a save is held for
--- a while after its player leaves, or for somebody who isn't there.
-local function storm(seed: number, mild: boolean, updates: boolean, bodies: boolean): any
+-- a while after its player leaves, or for somebody who isn't there, and in `asks` any server asks for things too.
+local function storm(seed: number, mild: boolean, updates: boolean, bodies: boolean, asks: boolean): any
 	local w = storm_world(seed, 4)
 	local born = {}
 	local function start(new: boolean)
@@ -890,6 +994,19 @@ local function storm(seed: number, mild: boolean, updates: boolean, bodies: bool
 				far.hold(user, 1 + w.roll() * 10, function()
 					far.count(user)
 				end)
+			end
+		end
+		if asks then
+			for _ = 1, 3 do
+				local s, each, what = servers[w.pick(1, #servers)], w.pick(1, w.users), w.roll()
+				if what < 0.25 then
+					s.award(each)
+				elseif what < 0.35 then
+					s.fine(each)
+				elseif what < 0.4 then
+					s.fine(each, "slip")
+				end
+				w.run(w.roll() * 0.3)
 			end
 		end
 		if server == nil then
@@ -1147,6 +1264,101 @@ function scenes.held_from_afar(w, one, two)
 	w.run(20)
 end
 
+-- One server has the save, and another asks for things.
+function scenes.asked_from_afar(w, one, two)
+	w.connect(1, one)
+	w.run(2)
+	one.count(1)
+	two.award(1)
+	w.run(3)
+	one.more(1)
+	two.fine(1)
+	two.fine(1, "slip")
+	w.run(1)
+	one.live(1)
+	w.run(4)
+	w.disconnect(1, 0)
+	w.run(30)
+end
+function scenes.asked_here(w, one, two)
+	w.connect(1, one)
+	w.run(2)
+	one.award(1)
+	one.fine(1, "slip")
+	one.count(1)
+	w.run(0.3)
+	one.award(1)
+	w.disconnect(1, 0)
+	w.connect(1, two)
+	w.run(12)
+	two.count(1)
+	w.run(30)
+end
+-- They are nowhere, and come in the middle of it.
+function scenes.asked_of_nobody(w, one, two)
+	w.connect(1, one)
+	w.run(2)
+	one.count(1)
+	w.disconnect(1, 0)
+	w.run(3)
+	two.award(1)
+	w.run(0.7)
+	w.connect(1, one)
+	w.run(12)
+	two.award(1)
+	w.run(40)
+end
+function scenes.asked_as_they_hop(w, one, two)
+	w.connect(1, one)
+	w.run(2)
+	two.award(1)
+	w.run(0.4)
+	w.disconnect(1, 0)
+	one.award(1)
+	w.connect(1, two)
+	w.run(0.3)
+	one.award(1)
+	w.run(45)
+end
+-- More than a save may be written at once, from both servers, beside what the game does itself.
+function scenes.asked_by_both(w, one, two)
+	w.connect(1, one)
+	w.run(2)
+	for _ = 1, 4 do
+		one.award(1)
+		two.award(1)
+		one.live(1)
+		w.run(0.2)
+		two.fine(1)
+	end
+	w.run(45)
+end
+function scenes.asked_and_traded(w, one, two)
+	w.connect(1, one)
+	w.connect(2, one)
+	w.run(2)
+	two.award(1)
+	one.give(1, 2)
+	w.run(0.4)
+	two.award(2)
+	one.give(1, 2)
+	w.run(0.4)
+	one.live(1)
+	w.disconnect(2, 0)
+	w.connect(2, two)
+	w.run(45)
+end
+function scenes.asked_as_it_closes(w, one, two)
+	w.connect(1, one)
+	w.run(2)
+	two.award(1)
+	w.run(0.5)
+	one.award(1)
+	w.run(0.1)
+	w.shut(one)
+	w.run(45)
+end
+
 local function play(scene: string, pull: string?, at: number?)
 	local w = storm_world(1, if string.find(scene, "traded") then 2 else 1)
 	local one, two = new_server(w), new_server(w)
@@ -1171,6 +1383,13 @@ local function play(scene: string, pull: string?, at: number?)
 	end
 	scenes[scene](w, one, two)
 	w.settle()
+	if not pull then
+		for thing, by in w.asked do
+			if w.heard[thing] ~= 1 or w.made[thing] == nil then
+				w.fault(`all was well, and {thing}, asked for {by}, wasn't given and heard`)
+			end
+		end
+	end
 	return w
 end
 
@@ -1181,10 +1400,10 @@ local function check(what: string, ok: boolean)
 	end
 end
 
-if MODE == "storms" or MODE == "mild" or MODE == "updates" or MODE == "bodies" then
+if MODE == "storms" or MODE == "mild" or MODE == "updates" or MODE == "bodies" or MODE == "asks" then
 	local sum = {}
 	for seed = FIRST, LAST do
-		local w = storm(seed, MODE == "mild", MODE == "updates", MODE == "bodies")
+		local w = storm(seed, MODE == "mild", MODE == "updates", MODE == "bodies" or MODE == "asks", MODE == "asks")
 		judge(w, `storm {seed}`)
 		add(sum, w.tally)
 	end
@@ -1491,6 +1710,149 @@ elseif MODE == "edges" then
 		w.run(120)
 		check("an outage takes no body from its server", two.kind.saves[1] == nil and one.kind.saves[1] ~= nil)
 		check("which writes again", w.stores["global/Purse"].player_1.value.count == 2)
+	end
+
+	-- Asked of a save on another server, when all is well.
+	do
+		local w = storm_world(1, 1)
+		local one, two = new_server(w), new_server(w)
+		w.connect(1, one)
+		w.run(2)
+		two.award(1)
+		w.run(3)
+		check("another server does it and answers within three seconds", w.tally.asks == 1 and #one.kind.saves[1].bag == 1)
+		check("whose game hears of it, and no other's", #one.said == 1 and w.heard[one.said[1]] == 1 and #two.said == 0)
+		two.fine(1, "slip")
+		w.run(2)
+		check(`one whose lines stop is told of: {two.said[1]}`,
+			two.said[1] == "`slip` wasn't done to Purse of user 1: its lines stopped on the server that has it, whose log says where")
+		check("and did nothing", one.kind.saves[1].gems == 10 + one.kind.saves[1].earned)
+		local before = w.tally.writes
+		for i = 1, 200 do
+			one.award(1)
+			if i % 10 == 0 then
+				two.award(1)
+			end
+		end
+		w.run(10)
+		check(`what is asked 220 times at once is done: {w.tally.asks}`, w.tally.asks == 221 and #one.kind.saves[1].bag == 221)
+		check(`in few writes of its server's: {w.tally.writes - before - 20}`, w.tally.writes - before - 20 <= 6)
+		w.settle()
+		judge(w, "asked when all is well")
+	end
+
+	-- Of nobody's: the one that asks takes the save and lets it go, and whoever comes meanwhile hardly waits.
+	do
+		local w = storm_world(1, 1)
+		local one, two = new_server(w), new_server(w)
+		two.award(1)
+		w.run(0.5)
+		w.connect(1, one)
+		w.run(6)
+		check("a save nobody has is changed too", w.tally.asks == 1)
+		check("and is there for its player", one.kind.saves[1] ~= nil and #one.kind.saves[1].bag == 1)
+		judge(w, "asked of nobody's")
+	end
+
+	-- The server that has it can't write for a while.
+	do
+		local w = storm_world(1, 1)
+		local one, two = new_server(w), new_server(w)
+		w.connect(1, one)
+		w.run(2)
+		one.line.away = true
+		two.award(1)
+		w.run(28)
+		check("it is waited for", w.tally.nobody == 0)
+		w.run(8)
+		check(`and then nobody did it: {two.said[1]}`, w.tally.nobody == 1
+			and two.said[1] == "`award` wasn't done to Purse of user 1: the server that has it didn't answer in 30 s")
+		one.line.away = false
+		w.run(80)
+		check("nor does later", one.kind.saves[1] ~= nil and #one.kind.saves[1].bag == 0)
+		judge(w, "asked of a server without the store")
+	end
+
+	-- The one that asked stops, and the other has the store back when nobody waits any more.
+	do
+		local w = storm_world(1, 1)
+		local one, two = new_server(w), new_server(w)
+		w.connect(1, one)
+		w.run(2)
+		one.line.away = true
+		two.award(1)
+		w.run(1)
+		w.fail(two)
+		w.run(200)
+		one.line.away = false
+		w.run(80)
+		check("what was asked long ago is not done", one.kind.saves[1] ~= nil and #one.kind.saves[1].bag == 0)
+		check("and is gone from the save", next(w.stores["global/Purse"].player_1.value.rivet_asks.open) == nil)
+	end
+
+	-- It was done here, and the server lost the save before it heard so.
+	do
+		local w = storm_world(1, 1)
+		local one, two = new_server(w), new_server(w)
+		w.connect(1, one)
+		w.run(2)
+		one.line.silent = 1
+		one.award(1)
+		w.run(0.6)
+		one.line.away = true
+		w.disconnect(1, 0)
+		w.connect(1, two)
+		w.run(60)
+		check("the other server has what was done", two.kind.saves[1] ~= nil and #two.kind.saves[1].bag == 1)
+		one.line.away, one.line.silent = false, 0
+		w.run(30)
+		check("and the one that did it hears so from the store", w.tally.asks == 1 and w.tally.nobody == 0)
+		judge(w, "done and lost")
+	end
+
+	-- A server that stopped keeps its players' saves for minutes, however often others ask.
+	do
+		local w = storm_world(1, 1)
+		local one, two = new_server(w), new_server(w)
+		w.connect(1, one)
+		w.run(2)
+		w.fail(one)
+		for _ = 1, 7 do
+			two.award(1)
+			w.run(35)
+		end
+		check(`until one of them does it: {w.tally.asks} did`, w.tally.asks >= 1)
+		w.settle()
+		judge(w, "asked of a server that stopped")
+	end
+
+	-- The server that has it runs the game as it was before it could be asked.
+	do
+		local w = storm_world(1, 1)
+		local one, two = new_server(w, nil, nil, older), new_server(w)
+		w.connect(1, one)
+		w.run(2)
+		two.award(1)
+		w.run(1)
+		check(`an older game can't be asked: {two.said[1]}`, w.tally.nobody == 1
+			and two.said[1] == "`award` wasn't done to Purse of user 1: the server that has it runs a version of the game that can't be asked")
+		w.disconnect(1, 0)
+		w.run(3)
+		two.award(1)
+		w.run(3)
+		check("but its saves can be, once it lets go", w.tally.asks == 1)
+	end
+
+	-- Studio without access to data stores.
+	do
+		local w = storm_world(1, 2)
+		local s = new_server(w, true, "403: Forbidden")
+		w.connect(1, s)
+		w.run(2)
+		s.award(1)
+		s.award(2)
+		w.run(4)
+		check("a playtest without a store asks itself", w.tally.asks == 2 and #s.kind.saves[1].bag == 1)
 	end
 	print(`edges: {bad} bad`)
 elseif MODE == "builds" then

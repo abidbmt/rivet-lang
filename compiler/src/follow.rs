@@ -1431,6 +1431,7 @@ fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
         | TExprKind::SavedTrade(..)
         | TExprKind::SavedSave(..)
         | TExprKind::SavedHold(..)
+        | TExprKind::SavedAsk(..)
         | TExprKind::AttrWait(..)
         | TExprKind::AsKidsWait(..)
         | TExprKind::ChildWait(..)
@@ -2148,6 +2149,7 @@ fn through(
         let last = i + 1 == func.params.len();
         screen_fn(f)
             && func.remote == Remote::No
+            && func.ruling.is_none()
             && !func.event
             && !func.tests()
             && !(func.many && last)

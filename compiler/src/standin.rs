@@ -152,6 +152,7 @@ const ALWAYS: &[&str] = &[
     "RunService",
     "DataStoreService",
     "HttpService",
+    "MessagingService",
     "ScriptContext",
     "Folder",
     "Model",
