@@ -78,7 +78,7 @@ fn match_of(
     tests: usize,
     with: impl Fn(&mut String, &mut String, &[Number]),
 ) {
-    let sides = rivet::compile_sides(file, Level::O1)
+    let sides = rivet::compile_test_sides(file, Level::O1)
         .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, file)));
     let mut client = sides.client.unwrap();
     client.text = client.text.replace(&sides.code, rivet::numbers::CODE);
@@ -163,7 +163,7 @@ fn the_plugin_takes_numbers_to_a_match_and_back() {
 #[test]
 fn each_number_says_when_it_shows() {
     let file = game();
-    let numbers = rivet::compile_sides(&file, Level::O1)
+    let numbers = rivet::compile_test_sides(&file, Level::O1)
         .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, &file)))
         .numbers;
     let when = |name: &str| {
@@ -199,7 +199,7 @@ fn each_number_says_when_it_shows() {
 fn only_the_table_tells_other_numbers_apart() {
     let mut file = game();
     let sides = |f: &rivet::source::SourceFile| {
-        rivet::compile_sides(f, Level::O1)
+        rivet::compile_test_sides(f, Level::O1)
             .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, f)))
     };
     let first = sides(&file);
@@ -252,7 +252,7 @@ print(\"{total}\")
     )])
     .unwrap_or_else(|_| panic!("the program doesn't load"));
     let steps = |file: &rivet::source::SourceFile| {
-        let text = rivet::compile_sides(file, Level::O1)
+        let text = rivet::compile_test_sides(file, Level::O1)
             .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, file)))
             .server
             .text;

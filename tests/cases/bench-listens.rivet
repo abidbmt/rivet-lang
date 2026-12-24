@@ -1,0 +1,57 @@
+-- A bench in a game that listens: no time passes and nobody comes while it
+-- runs, so the game's `on` blocks and timers don't keep it from being timed.
+-- A Vector3 is Luau's own, methods and all, so its math is timed too.
+struct Walker {
+    at: Vector3
+    way: Vector3
+}
+
+let walkers: [Walker] = []
+
+fn step(dt: number) {
+    for w in walkers {
+        w.at += w.way * dt
+        w.at = w.at.Max(Vector3(-50, 0, -50)).Min(Vector3.one * 50)
+
+        if w.at.Dot(w.way) > 40 {
+            w.way = w.way.Lerp(-w.way, 1)
+        }
+    }
+}
+
+on Players.entered |player, stay| {
+    walkers.push(Walker(at: Vector3.zero, way: Vector3.xAxis))
+    print(player.Name)
+}
+
+on RunService.Heartbeat |dt| {
+    step(dt)
+}
+
+every(5) {
+    walkers.clear()
+    print(workspace.Name)
+}
+
+bench("a step of 100 walkers") {
+    for i in 1..100 {
+        walkers.push(Walker(at: Vector3(i % 40, 0, 0), way: Vector3.xAxis.Cross(Vector3.yAxis)))
+    }
+
+    measure {
+        step(1 / 60)
+    }
+
+    expect(walkers.len() == 100)
+}
+
+test("a vector's math is Roblox's off Roblox too") {
+    let a = Vector3(1, -2, 3)
+    let b = Vector3(-4, 5, 0.5)
+    expect(a.Min(b) == Vector3(-4, -2, 0.5))
+    expect(a.Max(b) == Vector3(1, 5, 3))
+    expect(a.Lerp(b, 0.5) == Vector3(-1.5, 1.5, 1.75))
+    expect(a.Dot(b) == -12.5)
+    expect(a.Cross(Vector3.yAxis) == Vector3(-3, 0, 1))
+    expect(a.Abs() == Vector3(1, 2, 3))
+}
