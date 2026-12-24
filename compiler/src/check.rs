@@ -7438,7 +7438,7 @@ impl<'a> Checker<'a> {
             | TExprKind::PlayerReset(_)
             | TExprKind::PlayerLifeReset(..)
             | TExprKind::Play(
-                Play::Join | Play::Leave | Play::Call(_) | Play::Input(..) | Play::Crash,
+                Play::Join | Play::Leave | Play::Call(_) | Play::Input(..) | Play::Crash | Play::Outage,
                 _,
             )
             | TExprKind::Try(_)
@@ -7460,6 +7460,9 @@ impl<'a> Checker<'a> {
                 }
                 TExprKind::SavedTrade(..) => Some(
                     "a trade gives whether it was kept: `if not await ... { tell(player, \"...\") }`",
+                ),
+                TExprKind::SavedSave(..) => Some(
+                    "it gives whether the store has it: `if await ... { ... }`, or `let _ = await ...` when nothing waits for it",
                 ),
                 _ => None,
             };
@@ -10429,6 +10432,7 @@ impl<'a> Checker<'a> {
                 TExprKind::Service(_) | TExprKind::Global(_)
             ),
             TExprKind::SavedLoaded(_)
+            | TExprKind::SavedNotLoaded(_)
             | TExprKind::PlayerAdded(_)
             | TExprKind::PlayerLife(_)
             | TExprKind::TagSignal(..) => true,
@@ -12280,6 +12284,14 @@ impl<'a> Checker<'a> {
                         let ty = self.p.types.add(Ty::Signal(vec![player, me], false));
                         return self.p.add(TExprKind::SavedLoaded(sid), ty, span);
                     }
+                    if field.text == "not_loaded" {
+                        let player = self
+                            .p
+                            .types
+                            .add(Ty::Class(api.class("Player").unwrap() as u32));
+                        let ty = self.p.types.add(Ty::Signal(vec![player, STRING], false));
+                        return self.p.add(TExprKind::SavedNotLoaded(sid), ty, span);
+                    }
                     if field.text == "loaded" {
                         self.diags.push(
                             Diagnostic::new(
@@ -12310,7 +12322,7 @@ impl<'a> Checker<'a> {
                     }
                     self.error(
                         field.span,
-                        format!("a saved struct has `{n}.of(player)`, `{n}.added` and, on a client, `{n}.mine`"),
+                        format!("a saved struct has `{n}.of(player)`, `{n}.added`, `{n}.not_loaded` and, on a client, `{n}.mine`"),
                     );
                     return self.err_expr(span);
                 }
@@ -14018,15 +14030,23 @@ impl<'a> Checker<'a> {
                     if method.text == "trade" {
                         return self.saved_trade(sid, n, args, span);
                     }
-                    if method.text != "of" {
+                    let save = method.text == "save";
+                    if method.text != "of" && !save {
                         self.error(
                             method.span,
-                            format!("a saved struct has `{n}.of(player)`, `{n}.trade(a, b, |x, y| ...)`, `{n}.added` and, on a client, `{n}.mine`"),
+                            format!("a saved struct has `{n}.of(player)`, `{n}.save(player)`, `{n}.trade(a, b, |x, y| ...)`, `{n}.added`, `{n}.not_loaded` and, on a client, `{n}.mine`"),
                         );
                         return self.err_expr(span);
                     }
                     if args.len() != 1 || args[0].name.is_some() {
-                        self.error(span, format!("`{n}.of` takes one value, the player"));
+                        self.error(
+                            span,
+                            if save {
+                                format!("`{n}.save` takes the player whose save is written now: `await {n}.save(player)`")
+                            } else {
+                                format!("`{n}.of` takes one value, the player")
+                            },
+                        );
                         return self.err_expr(span);
                     }
                     let player = self
@@ -14036,6 +14056,9 @@ impl<'a> Checker<'a> {
                     let p = self.expr_to(args[0].value, player);
                     let me = self.p.types.add(Ty::Struct(sid, Vec::new()));
                     let ty = self.p.types.optional(me);
+                    if save {
+                        return self.p.add(TExprKind::SavedSave(sid, p), BOOL, span);
+                    }
                     return self.p.add(TExprKind::SavedOf(sid, p), ty, span);
                 }
                 Some(Binding::Struct(sid))
@@ -14098,6 +14121,11 @@ impl<'a> Checker<'a> {
                 if self.lookup(name).is_none() && self.in_test && name == "crash" =>
             {
                 return self.crash(args, span);
+            }
+            ExprKind::Name(name)
+                if self.lookup(name).is_none() && self.in_test && name == "outage" =>
+            {
+                return self.outage(args, span);
             }
             ExprKind::Name(name)
                 if self.lookup(name).is_none()
@@ -15739,6 +15767,31 @@ impl<'a> Checker<'a> {
             return self.err_expr(span);
         }
         self.p.add(TExprKind::Play(Play::Crash, values), UNIT, span)
+    }
+
+    /// `outage(seconds: 90)` in a test: the data stores fail every request
+    /// of a saved struct for that long.
+    fn outage(&mut self, args: &[Arg], span: Span) -> TExprId {
+        let usage =
+            "`outage` makes the data stores fail for so many seconds: `outage(seconds: 90)`";
+        let named = |a: &Arg| a.name.as_ref().is_some_and(|n| n.text == "seconds");
+        if args.len() != 1 || !named(&args[0]) {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            self.error(span, usage);
+            return self.err_expr(span);
+        }
+        let seconds = self.expr_to(args[0].value, NUMBER);
+        if !self.p.structs.iter().any(|s| s.saved) {
+            self.error(
+                span,
+                "`outage` fails a server's saves, and this game has no saved struct",
+            );
+            return self.err_expr(span);
+        }
+        self.p
+            .add(TExprKind::Play(Play::Outage, vec![seconds]), UNIT, span)
     }
 
     /// `Hoard.trade(a, b, |x, y| { ... })`: two players' saves changed
@@ -19459,7 +19512,9 @@ impl<'a> Checker<'a> {
                     }
                     TExprKind::SavedOf(sid, _)
                     | TExprKind::SavedTrade(sid, ..)
+                    | TExprKind::SavedSave(sid, _)
                     | TExprKind::SavedLoaded(sid)
+                    | TExprKind::SavedNotLoaded(sid)
                         if side != Side::Server =>
                     {
                         let name = &p.structs[*sid as usize].name;

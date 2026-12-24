@@ -3081,7 +3081,9 @@ fn uses_roblox(p: &Program) -> bool {
         | TExprKind::FireAll(..)
         | TExprKind::SavedOf(..)
         | TExprKind::SavedTrade(..)
+        | TExprKind::SavedSave(..)
         | TExprKind::SavedLoaded(_)
+        | TExprKind::SavedNotLoaded(_)
         | TExprKind::AsTag(..)
         | TExprKind::AsKids(..)
         | TExprKind::AsKidsSure(..)
@@ -11507,6 +11509,7 @@ impl Writer<'_> {
                         "rivet_play.crash({})",
                         args.first().cloned().unwrap_or_else(|| "0".into())
                     ),
+                    Play::Outage => format!("rivet_play.outage({})", args[0]),
                     // Each action the key is bound to gets what that
                     // player's client would send for it. One the server
                     // hears nothing of goes to that client by its name.
@@ -11624,6 +11627,14 @@ impl Writer<'_> {
             }
             TExprKind::SavedLoaded(sid) => {
                 Val::atom(format!("{}.loaded", self.struct_names[*sid as usize]))
+            }
+            TExprKind::SavedNotLoaded(sid) => {
+                Val::atom(format!("{}.not_loaded", self.struct_names[*sid as usize]))
+            }
+            TExprKind::SavedSave(sid, player) => {
+                let v = self.value(*player);
+                let name = &self.struct_names[*sid as usize];
+                Val::atom(format!("{name}:save({})", v.text))
             }
             TExprKind::SavedMine(sid) => {
                 Val::atom(format!("{}.record", self.struct_names[*sid as usize]))

@@ -1,0 +1,926 @@
+-- Saving, on servers that crash and over a store that fails. `compiler/tests/saving.rs` puts the Luau of `main.rivet`
+-- before this, as the function `program(game, Instance, task, os, DateTime, warn, print, Enum, expose)`, so that
+-- many servers, each with a copy of its own, share one store and one clock.
+--
+-- What must hold, whatever fails:
+--   * a save that answered `true` is in the store, and no later write or load holds less;
+--   * nobody whose save is there is ever given a new player's;
+--   * gems are neither copied nor lost by a trade;
+--   * once all is well again, everyone connected has their save, and every `save` was answered.
+local MODE, FIRST, LAST = ...
+MODE = MODE or "{{MODE}}"
+FIRST, LAST = tonumber(FIRST) or {{FIRST}}, tonumber(LAST) or {{LAST}}
+
+local FRAME = 0.05
+local floor, max, min = math.floor, math.max, math.min
+
+-- The world: one clock, one store, and the servers.
+local function new_world(seed: number)
+	math.randomseed(seed)
+	local w = {
+		now = 0, order = 0, heap = {},
+		stores = {}, servers = {}, at = {}, sure = {}, loaded = {}, waiting = {}, faults = {}, log = {},
+		steps = 0, kinds = {}, ids = 0,
+		tally = { writes = 0, yes = 0, no = 0, crashes = 0, closes = 0, trades = 0, kicks = 0, loads = 0, fails = 0 },
+	}
+	-- Luau alone has no `Random`: a small one, the same on every machine.
+	local state = seed * 2654435 % 2147483647 + 1
+	function w.roll(): number
+		state = state * 48271 % 2147483647
+		return state / 2147483647
+	end
+	function w.pick(a: number, b: number): number
+		return a + floor(w.roll() * (b - a + 1))
+	end
+	function w.say(text: string)
+		table.insert(w.log, string.format("%8.2f %s", w.now, text))
+	end
+	function w.fault(text: string)
+		table.insert(w.faults, string.format("%.2f s: %s", w.now, text))
+		w.say("FAULT " .. text)
+	end
+	local heap = w.heap
+	local function less(a, b)
+		return a.at < b.at or (a.at == b.at and a.order < b.order)
+	end
+	-- `thread` goes on at `at`, unless its server is gone by then.
+	function w.later(server, at: number, thread: thread, ...)
+		w.order += 1
+		local e = { at = at, order = w.order, server = server, thread = thread, values = table.pack(...) }
+		local i = #heap + 1
+		heap[i] = e
+		while i > 1 do
+			local p = i // 2
+			if less(heap[p], e) then
+				break
+			end
+			heap[i] = heap[p]
+			i = p
+		end
+		heap[i] = e
+	end
+	local function pop()
+		local top, last = heap[1], table.remove(heap)
+		local n = #heap
+		if n > 0 then
+			local i = 1
+			while true do
+				local c = 2 * i
+				if c > n then
+					break
+				end
+				if c < n and less(heap[c + 1], heap[c]) then
+					c += 1
+				end
+				if not less(heap[c], last) then
+					break
+				end
+				heap[i] = heap[c]
+				i = c
+			end
+			heap[i] = last
+		end
+		return top
+	end
+	function w.resume(server, thread: thread, ...)
+		if server ~= nil and server.dead or coroutine.status(thread) ~= "suspended" then
+			return
+		end
+		local ok, message = coroutine.resume(thread, ...)
+		if not ok then
+			w.fault(`{if server then server.name else "the storm"} stopped: {message}`)
+		end
+	end
+	function w.run(seconds: number)
+		local till = w.now + seconds
+		while heap[1] ~= nil and heap[1].at <= till do
+			local e = pop()
+			w.now = max(w.now, e.at)
+			w.resume(e.server, e.thread, table.unpack(e.values, 1, e.values.n))
+		end
+		w.now = till
+	end
+	function w.tasks(server)
+		local t = {}
+		local function thread_of(f)
+			return if type(f) == "thread" then f else coroutine.create(f)
+		end
+		function t.spawn(f, ...)
+			local thread = thread_of(f)
+			w.resume(server, thread, ...)
+			return thread
+		end
+		function t.defer(f, ...)
+			local thread = thread_of(f)
+			w.later(server, w.now, thread, ...)
+			return thread
+		end
+		function t.delay(seconds: number, f, ...)
+			local thread = thread_of(f)
+			w.later(server, w.now + max(seconds, FRAME), thread, ...)
+			return thread
+		end
+		function t.wait(seconds: number?)
+			local s = max(seconds or 0, FRAME)
+			w.later(server, w.now + s, coroutine.running(), s)
+			return coroutine.yield()
+		end
+		function t.cancel(thread)
+			pcall(coroutine.close, thread)
+		end
+		return t
+	end
+	w.task = w.tasks(nil)
+	return w
+end
+
+local function copied(v)
+	if type(v) ~= "table" then
+		return v
+	end
+	local out = {}
+	for k, x in v do
+		out[k] = copied(x)
+	end
+	return out
+end
+
+-- One data store, as a server's line reaches it. What a server has sent goes on without it: a request is the world's
+-- own thread, and the server's waits for the answer.
+local function data_store(w, server, name: string)
+	local keys = w.stores[name] or {}
+	w.stores[name] = keys
+	local task = w.task
+	local s = {}
+	local function step(what: string)
+		w.steps += 1
+		table.insert(w.kinds, what)
+		if w.at_step then
+			w.at_step(w.steps, server, what)
+		end
+	end
+	-- `edit` gives the new value and its metadata, or nil to leave the key. A write is dropped when another came
+	-- between its read and it, but a `blind` one, `SetAsync`'s, which reads nothing. A key taken out keeps its turn.
+	local GONE = {}
+	local function ask(key: string, edit, blind: boolean?)
+		local caller = coroutine.running()
+		local answered = false
+		local function answer(...)
+			if not answered then
+				answered = true
+				w.later(server, w.now, caller, ...)
+			end
+		end
+		task.spawn(function()
+			local line = server.line
+			line.fate = nil
+			step("asked")
+			local fate = line.fate
+			task.wait(line.slow * (1 + w.roll()))
+			if server.dead then
+				return
+			end
+			if line.away or fate == "Refuse" or w.roll() < line.refuse then
+				w.tally.fails += 1
+				answer(false, "502: the store refused")
+				return
+			end
+			while true do
+				local e = keys[key]
+				local turn = if e then e.turn else 0
+				if server.dead then
+					return
+				end
+				if e and e.value == nil then
+					e = nil
+				end
+				local value, meta = edit(if e then copied(e.value) else nil, e)
+				if value == nil then
+					step("left alone")
+					task.wait(line.slow)
+					answer(true, nil)
+					return
+				end
+				local sent, tags = copied(value), copied(meta or {})
+				if fate == "Late" or w.roll() < line.late then
+					w.tally.fails += 1
+					answer(false, "504: the store said nothing")
+					task.wait(5 + 40 * w.roll())
+				else
+					task.wait(line.slow * w.roll())
+				end
+				e = keys[key]
+				if not blind and (if e then e.turn else 0) ~= turn then
+					if answered or server.dead then
+						return
+					end
+					continue
+				end
+				keys[key] = {
+					value = if value == GONE then nil else sent, meta = tags,
+					turn = max(turn, if e then e.turn else 0) + 1, UpdatedTime = floor((w.now + 1.7e9) * 1000),
+				}
+				w.tally.writes += 1
+				w.wrote(name, key, sent, server)
+				step("written")
+				local quiet = fate == "Silent" or w.roll() < line.silent
+				task.wait(line.slow)
+				if quiet then
+					w.tally.fails += 1
+				end
+				answer(not quiet, if quiet then "504: the store said nothing" else nil)
+				return
+			end
+		end)
+		local ok, message = coroutine.yield()
+		if not ok then
+			error(message, 0)
+		end
+	end
+	function s:UpdateAsync(key: string, f)
+		ask(key, function(old, e)
+			local info = if e == nil then nil else {
+				UpdatedTime = e.UpdatedTime,
+				GetMetadata = function()
+					return copied(e.meta)
+				end,
+			}
+			local value, _, meta = f(old, info)
+			return value, meta
+		end)
+	end
+	function s:SetAsync(key: string, value)
+		ask(key, function()
+			return value, {}
+		end, true)
+	end
+	function s:RemoveAsync(key: string)
+		ask(key, function(old)
+			if old == nil then
+				return nil
+			end
+			return GONE, {}
+		end)
+	end
+	return s
+end
+
+local function event(w, server)
+	local handlers = {}
+	local e = {}
+	function e:Connect(f)
+		table.insert(handlers, f)
+		return { Disconnect = function() end }
+	end
+	function e.fire(...)
+		for _, f in handlers do
+			w.later(server, w.now, coroutine.create(f), ...)
+		end
+	end
+	return e
+end
+
+local function new_server(w, studio: boolean?, refusal: string?)
+	local server = { dead = false, closing = false, players = {}, said = {}, name = "" }
+	table.insert(w.servers, server)
+	server.name = `S{#w.servers}`
+	server.line = { slow = 0.1, refuse = 0, silent = 0, late = 0, away = false }
+	-- No two servers' clocks agree.
+	local skew, started = w.pick(-3, 3), w.now
+	local task = w.tasks(server)
+	local Players = {
+		PlayerAdded = event(w, server), PlayerRemoving = event(w, server),
+	}
+	function Players:GetPlayers()
+		local out = {}
+		for _, p in server.players do
+			table.insert(out, p)
+		end
+		return out
+	end
+	function Players:GetPlayerByUserId(id)
+		return server.players[id]
+	end
+	local closers = {}
+	local stores = {}
+	local services = {
+		Players = Players,
+		DataStoreService = {
+			GetDataStore = function(_, name: string, scope: string?)
+				local full = `{scope or "global"}/{name}`
+				if refusal then
+					local bad = function()
+						task.wait()
+						error(refusal, 0)
+					end
+					return { UpdateAsync = bad, SetAsync = bad, RemoveAsync = bad }
+				end
+				stores[full] = stores[full] or data_store(w, server, full)
+				return stores[full]
+			end,
+		},
+		HttpService = {
+			GenerateGUID = function()
+				w.ids += 1
+				return `{server.name}-{w.ids}`
+			end,
+		},
+		RunService = {
+			IsStudio = function()
+				return studio == true
+			end,
+			Heartbeat = event(w, server),
+		},
+	}
+	local game = {
+		PlaceId = 1,
+		ServerRestartScheduled = event(w, server),
+		GetService = function(_, name: string)
+			return services[name] or error(`the storm has no {name}`)
+		end,
+		BindToClose = function(_, f)
+			table.insert(closers, f)
+		end,
+	}
+	local clock = setmetatable({
+		clock = function()
+			return w.now - started
+		end,
+		time = function()
+			return floor(1.7e9 + w.now + skew)
+		end,
+	}, { __index = os })
+	local date = {
+		now = function()
+			return { UnixTimestampMillis = floor((1.7e9 + w.now + skew) * 1000) }
+		end,
+	}
+	local function say(...)
+		local text = table.concat({ ... }, " ")
+		table.insert(server.said, text)
+		w.say(`{server.name}: {text}`)
+	end
+	w.resume(server, coroutine.create(program), game, nil, task, clock, date, say, say, nil, function(kind)
+		server.kind = kind
+	end)
+	server.kind.loaded:Connect(function(player, record)
+		w.tally.loads += 1
+		w.loaded[player.UserId] = true
+		w.say(`{server.name}: {player.Name} has {record.count}, {record.gems} gems`)
+		if record.count < (w.sure[player.UserId] or 0) then
+			w.fault(`{player.Name} was given {record.count} on {server.name}, and {w.sure[player.UserId]} was saved`)
+		end
+	end)
+	function server.join(user: number)
+		if server.players[user] then
+			server.leave(user)
+		end
+		local p = { UserId = user, Name = `P{user}`, Parent = Players }
+		function p.Kick(_, why: string)
+			w.tally.kicks += 1
+			w.say(`{server.name} lets P{user} go: {why}`)
+			p.kicked = why
+			if w.at[user] == server then
+				w.at[user] = nil
+			end
+			server.leave(user)
+		end
+		server.players[user] = p
+		Players.PlayerAdded.fire(p)
+		return p
+	end
+	function server.leave(user: number)
+		local p = server.players[user]
+		if p == nil or server.dead then
+			return
+		end
+		server.players[user] = nil
+		Players.PlayerRemoving.fire(p)
+		task.defer(function()
+			p.Parent = nil
+		end)
+	end
+	function server.crash()
+		server.dead = true
+		w.tally.crashes += 1
+		w.say(`{server.name} crashes`)
+	end
+	-- Roblox closes a server: everyone is out, and 30 seconds are left.
+	function server.close()
+		if server.closing then
+			return
+		end
+		server.closing = true
+		w.tally.closes += 1
+		w.say(`{server.name} closes`)
+		local left = #closers
+		for _, f in closers do
+			task.spawn(function()
+				f()
+				left -= 1
+			end)
+		end
+		w.task.spawn(function()
+			local till = w.now + 30
+			while left > 0 and w.now < till do
+				w.task.wait(0.1)
+			end
+			if left > 0 then
+					end
+			server.dead = true
+			w.say(`{server.name} is gone`)
+		end)
+	end
+	-- One more for the player, and saved now. What `true` promises is held to from here on.
+	function server.count(user: number)
+		local p = server.players[user]
+		local record = if p then server.kind.saves[p] else nil
+		if record == nil then
+			return
+		end
+		record.count += 1
+		local mine = record.count
+		local id = {}
+		w.waiting[id] = server
+		task.spawn(function()
+			w.say(`{server.name} asks for P{user}: {mine}`)
+			local yes = server.kind:save(p)
+			w.waiting[id] = nil
+			w.say(`{server.name} hears {yes} for P{user}: {mine}`)
+			if yes then
+				w.tally.yes += 1
+				local e = w.stores["global/Purse"][`player_{user}`]
+				if e == nil or (e.value.count or 0) < mine then
+					w.fault(`{server.name} heard yes for {mine} of P{user}, and the store has {if e then e.value.count else "nothing"}`)
+				end
+				w.sure[user] = max(w.sure[user] or 0, mine)
+			else
+				w.tally.no += 1
+			end
+		end)
+	end
+	-- More, without asking: the next write takes it.
+	function server.more(user: number)
+		local p = server.players[user]
+		local record = if p then server.kind.saves[p] else nil
+		if record ~= nil then
+			record.count += 1
+		end
+	end
+	function server.give(a: number, b: number)
+		local pa, pb = server.players[a], server.players[b]
+		if pa == nil or pb == nil then
+			return
+		end
+		local id = {}
+		w.waiting[id] = server
+		task.spawn(function()
+			local kept = server.kind:trade(pa, pb, function(x, y)
+				if x.gems > 0 then
+					x.gems -= 1
+					y.gems += 1
+				end
+			end)
+			w.waiting[id] = nil
+			if kept then
+				w.tally.trades += 1
+			end
+			w.say(`{server.name}: P{a} gives P{b} a gem: {kept}`)
+		end)
+	end
+	return server
+end
+
+local function storm_world(seed: number, users: number)
+	local w = new_world(seed)
+	w.users = users
+	w.wrote = function(name, key, value, server)
+		if name == "global/Purse" then
+			local user = tonumber(string.sub(key, 8))
+			w.say(`store: {key} = {value.count}, {value.gems} gems, by {server.name}`)
+			if (value.count or 0) < (w.sure[user] or 0) then
+				w.fault(`{server.name} wrote {value.count} over {w.sure[user]} of P{user}`)
+			end
+		end
+	end
+	function w.connect(user: number, server)
+		if w.at[user] ~= nil or server.dead or server.closing then
+			return
+		end
+		w.at[user] = server
+		w.say(`P{user} joins {server.name}`)
+		server.join(user)
+	end
+	-- The server hears of a lost connection after `late` seconds.
+	function w.disconnect(user: number, late: number)
+		local server = w.at[user]
+		if server == nil then
+			return
+		end
+		w.at[user] = nil
+		w.say(`P{user} leaves {server.name}, heard after {late} s`)
+		local p = server.players[user]
+		w.task.delay(late, function()
+			if server.players[user] == p then
+				server.leave(user)
+			end
+		end)
+	end
+	function w.fail(server)
+		server.crash()
+		for user, at in w.at do
+			if at == server then
+				w.at[user] = nil
+			end
+		end
+	end
+	function w.shut(server)
+		for user, at in w.at do
+			if at == server then
+				w.at[user] = nil
+			end
+		end
+		server.close()
+	end
+	function w.gems(): number
+		local sum = 0
+		for user = 1, users do
+			local e = (w.stores["global/Purse"] or {})[`player_{user}`]
+			local gems = if e and e.value.gems then e.value.gems else 10
+			local trade = if e then e.value.rivet_trade else nil
+			if trade then
+				local t = (w.stores["global/RivetTrades"] or {})[trade.id]
+				if t and (t.value == "pending" or t.value == "undone") then
+					gems = trade.before.gems or gems
+				end
+			end
+			sum += gems
+		end
+		return sum
+	end
+	-- All is well again: who is connected must have their save, whoever asked must hear, and no gem is gone.
+	function w.settle()
+		w.say("CALM")
+		w.at_step = nil
+		w.stormy = w.steps
+		for _, s in w.servers do
+			s.line = { slow = 0.1, refuse = 0, silent = 0, late = 0, away = false }
+		end
+		w.run(100)
+		local up = nil
+		for _, s in w.servers do
+			if not s.dead and not s.closing then
+				up = s
+			end
+		end
+		up = up or new_server(w)
+		for user = 1, users do
+			w.connect(user, up)
+		end
+		w.run(60)
+		for user = 1, users do
+			local s = w.at[user]
+			if s == nil then
+				w.fault(`P{user} was let go though all is well`)
+			elseif s.kind.saves[s.players[user]] == nil then
+				w.fault(`P{user} is on {s.name} and has no save, though all is well`)
+			end
+		end
+		for _, s in w.waiting do
+			if not s.dead then
+				w.fault(`{s.name} asked for a write and never heard`)
+			end
+		end
+		for user = 1, users do
+			w.disconnect(user, 0)
+		end
+		w.run(60)
+		for user = 1, users do
+			local e = w.stores["global/Purse"][`player_{user}`]
+			if e == nil or e.meta.rivet_lock ~= nil then
+				w.fault(`P{user} left, and the save is {if e then "still held" else "nowhere"}`)
+			end
+		end
+		if w.gems() ~= 10 * users then
+			w.fault(`there are {w.gems()} gems, and there were {10 * users}`)
+		end
+	end
+	return w
+end
+
+local function add(sum, tally)
+	for k, v in tally do
+		sum[k] = (sum[k] or 0) + v
+	end
+end
+local function shown(sum)
+	local names = {}
+	for k in sum do
+		table.insert(names, k)
+	end
+	table.sort(names)
+	for i, k in names do
+		names[i] = `{k} {sum[k]}`
+	end
+	return table.concat(names, ", ")
+end
+local bad = 0
+local function judge(w, what: string)
+	if #w.faults > 0 then
+		bad += 1
+		if bad <= 3 then
+			print(`{what}: {w.faults[1]}`)
+			for i = max(1, #w.log - 60), #w.log do
+				if bad == 1 then
+					print("  " .. w.log[i])
+				end
+			end
+		end
+	end
+end
+
+-- Players who come, go, count and trade, on servers that crash and close, over a store that fails.
+local function storm(seed: number, mild: boolean): any
+	local w = storm_world(seed, 4)
+	local function up()
+		local out = {}
+		for _, s in w.servers do
+			if not s.dead and not s.closing then
+				table.insert(out, s)
+			end
+		end
+		while #out < 3 do
+			local s = new_server(w)
+			s.line = {
+				slow = w.roll() * 0.6, refuse = w.roll() * 0.3, silent = w.roll() * 0.2, late = w.roll() * 0.2, away = false,
+			}
+			table.insert(out, s)
+		end
+		return out
+	end
+	for _ = 1, 400 do
+		w.run(1)
+		local servers = up()
+		local user = w.pick(1, w.users)
+		local server = w.at[user]
+		local roll = w.pick(1, 100)
+		if server == nil then
+			w.connect(user, servers[w.pick(1, #servers)])
+		elseif roll <= 35 then
+			server.count(user)
+		elseif roll <= 45 then
+			server.more(user)
+		elseif roll <= 60 then
+			local other = w.pick(1, w.users)
+			if other ~= user and w.at[other] == server then
+				server.give(user, other)
+			end
+		elseif roll <= 80 then
+			w.disconnect(user, if w.roll() < 0.3 then w.roll() * 40 else 0)
+			if w.roll() < 0.7 then
+				w.connect(user, servers[w.pick(1, #servers)])
+			end
+		elseif roll <= 85 and not mild then
+			w.fail(server)
+		elseif roll <= 88 then
+			w.shut(server)
+		elseif roll <= 95 and not mild then
+			local line = server.line
+			line.away = true
+			w.say(`{server.name} loses the store`)
+			w.task.delay(w.roll() * (if w.roll() < 0.3 then 250 else 60), function()
+				line.away = false
+				w.say(`{server.name} has the store again`)
+			end)
+		end
+	end
+	w.settle()
+	return w
+end
+
+-- Short scenes, run once for each step the store takes in them and each way to pull the plug there.
+local scenes = {}
+function scenes.saved_and_left(w, one, two)
+	w.connect(1, one)
+	w.run(2)
+	one.count(1)
+	w.run(3)
+	one.count(1)
+	w.disconnect(1, 0)
+	w.run(5)
+	w.connect(1, two)
+	w.run(5)
+	two.count(1)
+	w.run(20)
+end
+function scenes.hopped_at_once(w, one, two)
+	w.connect(1, one)
+	w.run(2)
+	one.count(1)
+	w.disconnect(1, 0)
+	w.connect(1, two)
+	w.run(8)
+	two.count(1)
+	w.run(2)
+	w.disconnect(1, 0)
+	w.connect(1, one)
+	w.run(40)
+end
+function scenes.back_to_the_same(w, one)
+	w.connect(1, one)
+	w.run(2)
+	one.more(1)
+	one.count(1)
+	w.disconnect(1, 0)
+	w.connect(1, one)
+	w.run(12)
+	one.count(1)
+	w.run(30)
+end
+function scenes.a_line_cut(w, one, two)
+	w.connect(1, one)
+	w.run(2)
+	w.disconnect(1, 25)
+	w.connect(1, two)
+	w.run(6)
+	one.count(1)
+	w.run(30)
+	two.count(1)
+	one.count(1)
+	w.run(30)
+end
+function scenes.left_while_it_loads(w, one, two)
+	w.connect(1, one)
+	w.run(0.15)
+	w.disconnect(1, 0)
+	w.connect(1, two)
+	w.run(6)
+	two.count(1)
+	w.run(30)
+end
+function scenes.traded(w, one, two)
+	w.connect(1, one)
+	w.connect(2, one)
+	w.run(2)
+	one.count(1)
+	one.give(1, 2)
+	w.run(0.5)
+	one.count(1)
+	one.count(2)
+	w.disconnect(1, 0)
+	w.connect(1, two)
+	w.run(40)
+	two.count(1)
+	w.run(20)
+end
+function scenes.closed(w, one, two)
+	w.connect(1, one)
+	w.run(2)
+	one.count(1)
+	one.more(1)
+	w.shut(one)
+	w.connect(1, two)
+	w.run(45)
+	two.count(1)
+	w.run(10)
+end
+
+local function play(scene: string, pull: string?, at: number?)
+	local w = storm_world(1, if scene == "traded" then 2 else 1)
+	local one, two = new_server(w), new_server(w)
+	if pull then
+		w.at_step = function(step, server, what)
+			if step ~= at then
+				return
+			end
+			w.say(`{pull} as it is {what}`)
+			if pull == "Crash" then
+				w.fail(server)
+			elseif pull == "Away" then
+				local line = server.line
+				line.away = true
+				w.task.delay(70, function()
+					line.away = false
+				end)
+			else
+				server.line.fate = pull
+			end
+		end
+	end
+	scenes[scene](w, one, two)
+	w.settle()
+	return w
+end
+
+local function check(what: string, ok: boolean)
+	if not ok then
+		bad += 1
+		print(`FAIL  {what}`)
+	end
+end
+
+if MODE == "storms" or MODE == "mild" then
+	local sum = {}
+	for seed = FIRST, LAST do
+		local w = storm(seed, MODE == "mild")
+		judge(w, `storm {seed}`)
+		add(sum, w.tally)
+	end
+	print(`{LAST - FIRST + 1} {MODE}: {bad} bad; {shown(sum)}`)
+elseif MODE == "plug" then
+	local names = {}
+	for name in scenes do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	local tries, sum = 0, {}
+	for _, name in names do
+		local calm = play(name)
+		judge(calm, name)
+		local steps = calm.stormy
+		local kinds = calm.kinds
+		for step = 1, steps do
+			for _, pull in { "Crash", "Away", "Refuse", "Silent", "Late" } do
+				-- Only a crash or an outage can come between a request and its answer.
+				if (pull == "Crash" or pull == "Away" or kinds[step] == "asked") then
+					local w = play(name, pull, step)
+					judge(w, `{name}, {pull} at step {step}`)
+					add(sum, w.tally)
+					tries += 1
+				end
+			end
+		end
+	end
+	print(`plug pulled {tries} times: {bad} bad; {shown(sum)}`)
+elseif MODE == "edges" then
+	-- Studio without access to data stores: everything answers, and is gone with the playtest.
+	for _, refusal in { "403: Forbidden", "You must publish this place to the web to access DataStore." } do
+		local w = storm_world(1, 2)
+		local s = new_server(w, true, refusal)
+		w.connect(1, s)
+		w.connect(2, s)
+		w.run(2)
+		check(`{refusal}: both have a save`, s.kind.saves[s.players[1]] ~= nil and s.kind.saves[s.players[2]] ~= nil)
+		local yes, kept = nil, nil
+		w.task.spawn(function()
+			s.kind.saves[s.players[1]].count = 5
+			yes = s.kind:save(s.players[1])
+		end)
+		w.run(1)
+		w.task.spawn(function()
+			kept = s.kind:trade(s.players[1], s.players[2], function(a, b)
+				a.gems -= 1
+				b.gems += 1
+			end)
+		end)
+		w.run(3)
+		check(`{refusal}: a save is answered`, yes == true)
+		check(`{refusal}: a trade is kept`, kept == true)
+		w.disconnect(1, 0)
+		w.connect(1, s)
+		w.run(3)
+		check(`{refusal}: who joins again has what they had`, s.kind.saves[s.players[1]].count == 5)
+		check(`{refusal}: it is said once`, #s.said == 1)
+	end
+
+	-- A live server the store refuses for good gives nobody a new player's save.
+	do
+		local w = storm_world(1, 1)
+		local s = new_server(w, false, "403: Forbidden")
+		w.connect(1, s)
+		local p = s.players[1]
+		w.run(50)
+		check("no save is made up", s.kind.saves[p] == nil and p.kicked == nil)
+		w.run(20)
+		check("they are asked to join again", p.kicked ~= nil and w.at[1] == nil)
+	end
+
+	-- What no saved struct wrote is left as it is.
+	do
+		local w = storm_world(1, 1)
+		w.stores["global/Purse"] = { player_1 = { value = 500, meta = {}, turn = 1, UpdatedTime = 0 } }
+		local s = new_server(w)
+		w.connect(1, s)
+		w.run(70)
+		check("a number is no save", w.stores["global/Purse"].player_1.value == 500 and w.at[1] == nil)
+	end
+
+	-- A game that saves for every coin.
+	do
+		local w = storm_world(1, 1)
+		local s = new_server(w)
+		w.connect(1, s)
+		w.run(1)
+		local before = w.tally.writes
+		for _ = 1, 600 do
+			s.count(1)
+			w.run(0.1)
+		end
+		w.run(10)
+		check(`600 saves in a minute take {w.tally.writes - before} writes`, w.tally.writes - before <= 20)
+		check("each is answered", w.tally.yes == 600 and next(w.waiting) == nil)
+		judge(w, "every coin")
+	end
+	print(`edges: {bad} bad`)
+end
+print(if bad == 0 then "all passed" else "failed")

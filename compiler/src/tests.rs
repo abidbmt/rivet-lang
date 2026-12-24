@@ -381,7 +381,9 @@ impl Walk<'_> {
             }
             TExprKind::SavedOf(s, _)
             | TExprKind::SavedTrade(s, ..)
+            | TExprKind::SavedSave(s, _)
             | TExprKind::SavedLoaded(s)
+            | TExprKind::SavedNotLoaded(s)
             | TExprKind::SavedMine(s)
             | TExprKind::PlayerOf(s, _)
             | TExprKind::PlayerAdded(s)
@@ -433,6 +435,7 @@ impl Walk<'_> {
                         }
                         Play::Input(..) => "a player's input".into(),
                         Play::Crash => "`crash`".into(),
+                        Play::Outage => "`outage`".into(),
                     },
                     span,
                 );

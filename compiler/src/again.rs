@@ -831,7 +831,8 @@ impl Walk<'_> {
             }
             TExprKind::PlayerReset(s)
             | TExprKind::PlayerLifeReset(s, _)
-            | TExprKind::SavedTrade(s, ..) => self.changes(Outside::Struct(*s), span, frame),
+            | TExprKind::SavedTrade(s, ..)
+            | TExprKind::SavedSave(s, _) => self.changes(Outside::Struct(*s), span, frame),
 
             // The engine's things.
             TExprKind::Field(o, f) => {
@@ -928,6 +929,7 @@ impl Walk<'_> {
             | TExprKind::NewCase(..)
             | TExprKind::SavedOf(..)
             | TExprKind::SavedLoaded(_)
+            | TExprKind::SavedNotLoaded(_)
             | TExprKind::SavedMine(_)
             | TExprKind::PlayerOf(..)
             | TExprKind::PlayerAdded(_)
