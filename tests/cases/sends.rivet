@@ -36,7 +36,7 @@ server remote fn launch(player: Player, design: Design) {
 server remote fn mark(player: Player, marks: [Mark], tags: [string: int], first: Fitting?) {
     print("marks {marks.len()}")
 
-    if first == .Lantern {
+    if first is .Lantern {
         print("lantern first")
     }
 }

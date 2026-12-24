@@ -1,0 +1,80 @@
+enum Doing {
+    Walking
+    Down(ends: number)
+    Hitting(what: string, next: int)
+}
+
+enum Side { North, South }
+
+struct Tile {
+    x: int
+    y: int
+}
+
+struct Man {
+    doing: Doing
+    side: Side
+    mate: Man? = nil
+}
+
+fn may(n: int) -> Result[int, string]? {
+    return nil
+}
+
+let man = Man(doing: .Walking, side: .South)
+let n = 5
+
+if let Walking = man.doing {
+    print("a")
+}
+
+if let South = man.side {
+    print("b")
+}
+
+if let Down(_) = man.doing {
+    print("c")
+}
+
+if let Fallen(x) = man.doing {
+    print(x)
+}
+
+if let Down(a, b) = man.doing {
+    print(a)
+}
+
+if let Down(x) = n {
+    print(x)
+}
+
+if let Err(why) = may(3) {
+    print(why)
+}
+
+if let Hitting(next, what) = man.mate?.doing {
+    print(next)
+}
+
+if let Down = man.doing {
+    print("d")
+}
+
+if let doing = man.doing {
+    print("e")
+}
+
+while let Walking = man.doing {
+    print("f")
+}
+
+let gone = if let Down(ends) = man.doing { ends }
+let tile: Tile? = nil
+
+if let Tile(x, y) = tile {
+    print(x + y)
+}
+
+for Down(x) in [man.doing] {
+    print(x)
+}

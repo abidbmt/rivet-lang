@@ -31,7 +31,7 @@ client remote fn works(box: Box[fn()]) {
 
 client remote fn grows(chain: Chain[int], tree: Tree[int]) {
     print(chain.what)
-    print(tree == .Leaf)
+    print(tree is .Leaf)
 }
 
 client remote fn moves(boxes: [Box[Mote]]) {

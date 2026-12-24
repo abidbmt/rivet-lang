@@ -96,7 +96,7 @@ pub client fn draw(dt: number) {
     shoulders = body.feet(how.walking) + at - body.at
     shoulders_yaw = gaze.yaw
 
-    if man.near.doing != .Up {
+    if man.near.doing is not .Up {
         let at = match man.near.doing {
             Riding(seat) => (truck_now() * seat_at(seat)).Position
             Carried(by) => if let who = screen.at.thing(by) { stance_of(who).feet } else { shoulders }

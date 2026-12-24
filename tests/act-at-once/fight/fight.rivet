@@ -195,19 +195,19 @@ fn sweep(f: Fighter, at: Now, n: int, struck: [int]) {
             continue
         }
 
-        if foe.near.doing == .Dead or struck.contains(foe.id) {
+        if foe.near.doing is .Dead or struck.contains(foe.id) {
             continue
         }
 
         let seen = at.seen(foe).near
 
-        if seen.doing == .Dead or seen.doing == .Dodge and seen.since.age() < SAFE {
+        if seen.doing is .Dead or seen.doing is .Dodge and seen.since.age() < SAFE {
             continue
         }
 
         struck.push(foe.id)
 
-        if seen.doing == .Guard and seen.since.age() < PARRY {
+        if seen.doing is .Guard and seen.since.age() < PARRY {
             at.tell(.Clang(foe.id))
             f.near.doing = .Cut(n, struck, true)
 
@@ -218,7 +218,7 @@ fn sweep(f: Fighter, at: Now, n: int, struck: [int]) {
             return
         }
 
-        if seen.doing == .Guard {
+        if seen.doing is .Guard {
             at.tell(.Clang(foe.id))
 
             if at.server {
@@ -230,7 +230,7 @@ fn sweep(f: Fighter, at: Now, n: int, struck: [int]) {
             if at.server {
                 strike(foe, move.damage)
 
-                if foe.near.doing != .Dead {
+                if foe.near.doing is not .Dead {
                     go(foe, .Stagger(move.stagger))
                 }
             }
@@ -270,7 +270,7 @@ fn harm(f: Fighter, amount: number) {
 
     f.near.health = math.max(f.near.health - left, 0)
 
-    if f.near.health <= 0 and f.near.doing != .Dead {
+    if f.near.health <= 0 and f.near.doing is not .Dead {
         go(f, .Dead)
         f.near.slow = nil
         f.near.burn = nil
@@ -314,7 +314,7 @@ fn tend(f: Fighter) {
 }
 
 pub server fn chill(f: Fighter) {
-    if f.near.doing == .Dead {
+    if f.near.doing is .Dead {
         return
     }
 
@@ -322,7 +322,7 @@ pub server fn chill(f: Fighter) {
 }
 
 pub server fn ignite(f: Fighter) {
-    if f.near.doing == .Dead {
+    if f.near.doing is .Dead {
         return
     }
 
@@ -376,7 +376,7 @@ server fn cast(player: Player, id: int) -> (Fighter, Fighter)? {
         let from = place_of(by) ?? return nil
         let to = place_of(target) ?? return nil
 
-        if by.near.doing != .Dead and target.near.doing != .Dead and (from.Position - to.Position).Magnitude <= 30 {
+        if by.near.doing is not .Dead and target.near.doing is not .Dead and (from.Position - to.Position).Magnitude <= 30 {
             return (by, target)
         }
     }

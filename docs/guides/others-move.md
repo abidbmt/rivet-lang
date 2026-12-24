@@ -70,15 +70,15 @@ fn drive(car: Mover) {
 }
 
 fn step(mover: Mover, at: Now) {
-    if mover.near.what == .Vehicle {
+    if mover.near.what is .Vehicle {
         drive(mover)
         return
     }
 
-    let car = at.things().find(|other| other.near.what == .Vehicle and other.player == mover.player) ?? return
+    let car = at.things().find(|other| other.near.what is .Vehicle and other.player == mover.player) ?? return
     let near = mover.near
 
-    if near.what == .Person {
+    if near.what is .Person {
         walk(mover)
 
         if mover.hands.seat.take() and (car.near.at.Position - near.at.Position).Magnitude < REACH {
@@ -165,7 +165,7 @@ client fn body_of(mover: Mover) -> Part {
         return body
     }
 
-    let car = mover.near.what == .Vehicle
+    let car = mover.near.what is .Vehicle
 
     let body = Part(
         Size: if car { Vector3(6, 2, 11) } else { Vector3(2, 5, 1) },
@@ -231,8 +231,8 @@ client var ben_off = -1.0
 
 -- How far Ana's screen draws Ben from the seat of his car.
 client remote fn look() {
-    let ben = screen.things().find(|mover| mover.player != screen.me and mover.near.what != .Vehicle) ?? return
-    let car = screen.things().find(|mover| mover.player == ben.player and mover.near.what == .Vehicle) ?? return
+    let ben = screen.things().find(|mover| mover.player != screen.me and mover.near.what is not .Vehicle) ?? return
+    let car = screen.things().find(|mover| mover.player == ben.player and mover.near.what is .Vehicle) ?? return
     ben_off = ((screen.place(car)! * SEAT).Position - screen.place(ben)!.Position).Magnitude
     print("Ana sees Ben {if ben_off < 0.01 { "in his seat" } else { "beside it" }}")
 }

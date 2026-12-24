@@ -1,0 +1,28 @@
+struct Man {
+    name: string
+    x: number
+}
+
+let men = [Man(name: "a", x: 5)]
+print(men.count())
+print(men.first(1))
+print(men.any(|man| man.x))
+print(men.least(|man| man.x > 3))
+print(men.least(|man| man))
+print(men.least(|one, other| one.x))
+print(men.first().name)
+print(men.least(|man| man.x).name)
+print(men.every(|man| man.x > 1))
+print(men.max(|man| man.x))
+print(men.head())
+print(men.any("a"))
+
+fn near(men: [Man]) -> Man? {
+    men.least(|man| {
+        if man.x > 3 {
+            return "far"
+        }
+
+        return man.x
+    })
+}
