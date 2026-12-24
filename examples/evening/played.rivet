@@ -2,6 +2,8 @@ use evening.{Mine, choose, draw_mark, evening, heard_it, order, plan, tell_offic
 use north.{at_peace}
 use numbers.{METRE, numbers}
 use orders.{send}
+use over.{how_it_ended}
+use valley.{Place}
 
 -- The evening played by a script, for its tests.
 
@@ -91,4 +93,26 @@ test("a squad of programs marches along the line drawn for it, and takes cover w
 
     -- The others have heard nothing.
     expect(there(2)[1] == before[1])
+}
+
+test("an evening ends when the valley is ours, the camp is lost, or it is late") {
+    at_peace(evening, plan)
+    await task.wait(1)
+    expect(how_it_ended(evening) == nil)
+    let was = evening.owned.map(|owned| owned.side)
+
+    for owned in evening.owned {
+        owned.side = .South
+    }
+
+    expect(how_it_ended(evening) == "The valley is ours.")
+    evening.owned.find(|owned| owned.place == .Camp)!.side = .North
+    expect(how_it_ended(evening) == "The camp is lost.")
+
+    for (i, owned) in evening.owned.enumerate() {
+        owned.side = was[i]
+    }
+
+    numbers.evening.lasts = 0
+    expect(how_it_ended(evening) != nil)
 }
