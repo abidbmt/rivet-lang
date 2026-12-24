@@ -1374,13 +1374,39 @@ client {
 ```
 
 ```text
-main.rivet:7:11: error[player]: `Cutter.mine` can't hold `log`, a `Part?`: a client's copy holds what a save can
+main.rivet:7:11: error[player]: `Cutter.mine` can't hold `log`, a `Part?`: a client's copy holds what a save can, and players
   7 |     print(Cutter.mine.log == nil)
     |           ^^^^^^^^^^^^^^^
-   help: ints, numbers, strings, bools, moments, enums, Vector3, CFrame, Color3, and lists, sets, maps and structs of these; send the rest with a client remote
+   help: ints, numbers, strings, bools, moments, enums, Vector3, CFrame, Color3, players, and lists, sets, maps and structs of these; send the rest with a client remote
 ```
 
-The server sends a client the fields of its player struct that the client reads, as it sends a save. A field that holds an Instance stays on the server: send what the client needs of it, such as its name, in a field of its own or a client remote.
+The server sends a client the fields of its player struct that the client reads, as it sends a save, and a player as their user id, which the client finds again. A field that holds any other Instance stays on the server, since a client may not have it: send what the client needs of it, such as its name, in a field of its own or a client remote.
+
+A player may have left by the time the copy arrives, so the type says what is there then. `Player?` is `nil`, and a list, a set or a map is without them:
+
+```rivet,fails
+enum Trading {
+    Alone
+    With(who: Player)
+}
+
+player struct Trader {
+    trading: Trading = .Alone
+}
+
+client {
+    print(Trader.mine.trading is .Alone)
+}
+```
+
+```text
+main.rivet:11:11: error[player]: `Trader.mine` can't hold `trading`, a `Trading`: in it is a `Player`, who may have left
+  11 |     print(Trader.mine.trading is .Alone)
+     |           ^^^^^^^^^^^^^^^^^^^
+    help: a player may have left: hold a `Player?`, `nil` once they have, or hold them in a list, a set or a map, which they drop out of
+```
+
+`With(who: Player?)` is right, and the screen says what it shows of a trade with nobody.
 
 ### `until life` goes in a player struct
 
