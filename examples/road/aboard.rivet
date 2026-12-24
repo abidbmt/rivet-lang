@@ -1,6 +1,6 @@
 use arena.{me, screen}
 use crew.{eye_in, gun_at}
-use things.{Car, Man, Mover, Seat, car_of, man_of, same_seat}
+use things.{Car, Man, Mover, Seat, car_of, man_of}
 use numbers.{METRE}
 use vehicle.{Place, Vehicle}
 
@@ -31,7 +31,12 @@ pub struct Aboard {
 -- Who has a job in a vehicle.
 pub client fn worker(car: Car, place: int) -> Mover? {
     let seat = Seat(car: car.number, place: place)
-    screen.things().find(|other| same_seat(man_of(other.near)?.seat, seat))
+    screen.things().find(|other| man_of(other.near)?.seat == seat)
+}
+
+pub client fn gunner(found: Aboard) -> Man? {
+    let place = found.vehicle.place_for(.Gunner) ?? return nil
+    man_of(screen.near(worker(found.car, place) ?? return nil))
 }
 
 pub client fn aboard(mover: Mover) -> Aboard? {
@@ -40,18 +45,9 @@ pub client fn aboard(mover: Mover) -> Aboard? {
     let vehicle = car.model.table()
     let found = Aboard(mover: mover, car: car, vehicle: vehicle, at: at, turn: car.turn, lift: car.lift)
 
-    if vehicle.turret == nil {
-        return found
-    }
-
-    for (i, place) in vehicle.places.enumerate() {
-        if place.job == .Gunner {
-            if let gunner = worker(car, i) {
-                let man = man_of(screen.near(gunner)) ?? continue
-                found.turn = man.turn
-                found.lift = man.lift
-            }
-        }
+    if let man = gunner(found) {
+        found.turn = man.turn
+        found.lift = man.lift
     }
 
     found

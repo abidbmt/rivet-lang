@@ -76,13 +76,9 @@ pub struct Car {
 }
 
 -- `car` is the number of the thing that carries him.
-pub struct Seat {
+pub value struct Seat {
     car: int
     place: int
-}
-
-pub fn same_seat(a: Seat?, b: Seat?) -> bool {
-    a?.car == b?.car and a?.place == b?.place
 }
 
 pub struct Man {
@@ -203,6 +199,11 @@ pub fn man_of(near: Near) -> Man? {
         Man(man) => man
         Car(_) => nil
     }
+}
+
+-- The vehicle of a seat, on the server, in a step or on a screen.
+pub fn car_in(seat: Seat, at: Now) -> Car? {
+    car_of((at.thing(seat.car) ?? return nil).near)
 }
 
 pub fn kind_of(mover: Mover) -> ThingKind {

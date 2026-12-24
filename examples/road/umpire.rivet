@@ -5,7 +5,7 @@ use fleet.{Model}
 use ground.{ground}
 use hit.{FALLS, Machine, SORE, state}
 use picture.{Picture, picture_of, show_picture}
-use seats.{crew_of, fresh, numbered, park, sit}
+use seats.{crew_of, free, fresh, man_led_by, numbered, park, sit}
 use story.{able, story}
 use things.{Car, Mark, Mover, Side, car_of, man_of}
 
@@ -114,8 +114,7 @@ pub fn give_up(number: int) {
 
 @limit(per_second: 3)
 pub server remote fn give_it_up(player: Player) {
-    let who = arena.of(player).find(|mover| man_of(mover.near) != nil) ?? return
-    let number = (man_of(who.near)?.seat ?? return).car
+    let number = (man_led_by(player)?.seat ?? return).car
     let (mover, _) = numbered(number) ?? return
 
     -- With another player at the wheel, that is theirs to say.
@@ -172,8 +171,9 @@ fn begin_again(post: Post, mover: Mover) {
     -- Players first: the programs make room for them.
     for player_first in [true, false] {
         for (man, place) in back {
-            if (man.player != nil) == player_first {
-                sit(man, post.number, place)
+            -- Another took his place while he was out of it: any that is left.
+            if (man.player != nil) == player_first and not sit(man, post.number, place) {
+                sit(man, post.number, free(mover, post.model.table()) ?? continue)
             }
         }
     }

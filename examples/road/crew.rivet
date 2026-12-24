@@ -1,7 +1,7 @@
 use rivet.act.{RATE}
 use ground.{Valley}
 use numbers.{METRE, studs}
-use things.{Car, Fired, Hands, Man, Mover, Now, Seen, car_of, man_of}
+use things.{Car, Fired, Hands, Man, Mover, Now, Seat, Seen, car_in, car_of, man_of}
 use vehicle.{Place, Turret, Vehicle}
 
 -- One step of a man: he walks, stands on what carries him, or turns the turret by its cranks and fires.
@@ -29,7 +29,7 @@ pub fn crew(land: Valley, mover: Mover, man: Man, at: Now) {
     }
 
     if let seat = man.seat {
-        let car = car_of((at.thing(seat.car) ?? return).near) ?? return
+        let car = car_in(seat, at) ?? return
         let vehicle = car.model.table()
         let place = vehicle.places[seat.place]
 
@@ -79,19 +79,12 @@ fn crank(turret: Turret, man: Man, hands: Hands, able: number) {
 }
 
 -- How many steps it takes to load: longer without somebody to do it, and with a gun that was hit.
-fn loading(turret: Turret, man: Man, car: Car, at: Now) -> int {
-    let number = man.seat?.car ?? 0
+fn loading(turret: Turret, car: Car, at: Now) -> int {
+    let loader = car.model.table().place_for(.Commander)
 
-    let helped = at.things().find(|other| {
+    let helped = loader != nil and at.things().find(|other| {
         let its = man_of(other.near) ?? return false
-        let seat = its.seat ?? return false
-
-        if seat.car != number or its.out {
-            return false
-        }
-
-        let job = car.model.table().places[seat.place].job
-        job == .Commander
+        its.seat == Seat(car: car.number, place: loader!) and not its.out
     }) != nil
 
     math.round((if helped { turret.loads } else { turret.alone }) / math.max(car.able.shoot, 0.25) * RATE)
@@ -103,7 +96,7 @@ fn shoot(mover: Mover, man: Man, car: Car, turret: Turret, at: Now) {
 
     if mover.hands.swap.take() and turret.shells.len() > 1 {
         gun.shell = gun.shell % turret.shells.len() + 1
-        gun.wait = loading(turret, man, car, at)
+        gun.wait = loading(turret, car, at)
     }
 
     if car.able.shoot == 0 or gun.wait > 0 or not mover.hands.fire.take() {
@@ -116,7 +109,7 @@ fn shoot(mover: Mover, man: Man, car: Car, turret: Turret, at: Now) {
     let shell = turret.shells[gun.shell]
     let (from, way) = muzzle(car.model.table(), there.Rotation + there.Position / METRE, man.turn, man.lift)
     let velocity = way * shell.speed + car.speed
-    gun.wait = loading(turret, man, car, at)
+    gun.wait = loading(turret, car, at)
     at.tell(.Shot(seat.car, from, velocity.Unit, velocity.Magnitude, gun.shell))
 
     if at.server {
@@ -209,7 +202,7 @@ pub fn seen_by(at: Now) -> [Seen] {
 
     for thing in at.things() {
         let seat = man_of(thing.near)?.seat ?? continue
-        let car = car_of((at.thing(seat.car) ?? continue).near) ?? continue
+        let car = car_in(seat, at) ?? continue
 
         if car.model.table().places[seat.place].job == .Gunner {
             turns[seat.car] = man_of(at.near(thing))?.turn ?? 0

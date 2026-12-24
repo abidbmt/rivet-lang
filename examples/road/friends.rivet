@@ -1,7 +1,5 @@
-use arena.{arena}
 use pointing.{point_at}
-use seats.{crew_of, in_or_out, numbered, take_seat}
-use things.{Man, man_of}
+use seats.{crew_of, in_or_out, man_led_by, numbered, take_seat}
 
 -- Programs in the seats that no player has.
 
@@ -15,10 +13,6 @@ client remote fn try_door() {
 
 client remote fn try_point(at: Vector3) {
     point_at(at)
-}
-
-fn man(player: Player) -> Man {
-    man_of(arena.of(player).find(|mover| man_of(mover.near) != nil)!.near)!
 }
 
 -- Who sits in the three seats: a player's name, "program" or "nobody".
@@ -35,7 +29,7 @@ fn who(number: int) -> string {
 test("programs take the seats that are left, and make room for players") {
     let ana = await join("Ana")
     await task.wait(3.5)
-    let number = man(ana).seat!.car
+    let number = man_led_by(ana)!.seat!.car
     expect(who(number) == "Ana program program")
 
     -- To the gun: the program there takes the wheel.

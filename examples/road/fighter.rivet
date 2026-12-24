@@ -2,7 +2,7 @@ use rivet.act.{RATE}
 use chance.{bell}
 use crew.{muzzle}
 use ground.{ground}
-use pilot.{pilot, stuck_for}
+use pilot.{Driver, drive_to, stand}
 use pointing.{show_crew}
 use rays.{meets}
 use seats.{numbered, others, sits_in}
@@ -45,10 +45,7 @@ pub enum Plan {
 pub struct Fighter {
     number: int
 
-    -- Metres east: where he begins, the far end of his way, and which of them he drives to.
-    home: number
-    ahead: number
-    to: number = 0
+    driver: Driver
     plan: Plan = .Drives
 
     -- Whom he looks at, how far he has made them out, 0 to 1, and when he last saw them.
@@ -72,7 +69,6 @@ pub struct Fighter {
     shots: int = 0
     moves_to: number = 0
     waits: int = 0
-    stuck: int = 0
     beaten: int = 0
 
     -- Something lies between the gun and the middle of the car, so he aims at its top.
@@ -87,19 +83,9 @@ pub struct Fighter {
 
 let luck = Random()
 
-fn place_for(vehicle: Vehicle, job: Job) -> int {
-    for (i, place) in vehicle.places.enumerate() {
-        if place.job == job {
-            return i
-        }
-    }
-
-    0
-}
-
 -- The program that sits there, if one does and he can do anything.
 fn program(car: Mover, vehicle: Vehicle, job: Job) -> (Mover, Man)? {
-    let mover = sits_in(car, place_for(vehicle, job)) ?? return nil
+    let mover = sits_in(car, vehicle.place_for(job) ?? return nil) ?? return nil
     let man = man_of(mover.near) ?? return nil
     if mover.player == nil and not man.out { (mover, man) } else { nil }
 }
@@ -288,9 +274,8 @@ fn lay(fighter: Fighter, car: Car, gunner: Mover, man: Man, turret: Turret, tick
 }
 
 fn steer(fighter: Fighter, car: Car, hands: Hands, tick: int) {
-    let vehicle = car.model.table()
     let x = car.at.Position.X
-
+    let driver = fighter.driver
     let fights = fighter.sure == 1 and fighter.seen
 
     match fighter.plan {
@@ -299,23 +284,22 @@ fn steer(fighter: Fighter, car: Car, hands: Hands, tick: int) {
                 fighter.plan = .Fights
                 fighter.shots = 0
                 fighter.waits = tick + luck.NextInteger(18, 30) * RATE
-            } else if math.abs(fighter.to - x) < 8 {
-                fighter.to = if fighter.to == fighter.home { fighter.ahead } else { fighter.home }
+            } else if driver.arrives(car, 8) {
                 fighter.plan = .Watches
                 fighter.waits = tick + WATCHES * RATE
             }
 
-            pilot(ground, vehicle, car, hands, fighter.to, fastest: 9, others: others(car.number))
+            drive_to(driver, car, hands, driver.goal(), fastest: 9)
         }
         Watches => {
-            stand(hands)
+            stand(driver, hands)
 
             if fights or tick > fighter.waits {
                 fighter.plan = .Drives
             }
         }
         Fights => {
-            stand(hands)
+            stand(driver, hands)
 
             if fighter.sure == 0 {
                 fighter.plan = .Drives
@@ -327,7 +311,7 @@ fn steer(fighter: Fighter, car: Car, hands: Hands, tick: int) {
             }
         }
         Moves => {
-            pilot(ground, vehicle, car, hands, fighter.moves_to, fastest: 9, backs: math.abs(fighter.moves_to - x) < 60, others: others(car.number))
+            drive_to(driver, car, hands, fighter.moves_to, fastest: 9, backs: math.abs(fighter.moves_to - x) < 60)
 
             if math.abs(fighter.moves_to - x) < 5 or tick > fighter.waits {
                 fighter.plan = if fighter.sure == 1 { .Fights } else { .Watches }
@@ -336,14 +320,6 @@ fn steer(fighter: Fighter, car: Car, hands: Hands, tick: int) {
             }
         }
     }
-
-    fighter.stuck = stuck_for(fighter.stuck, car, hands)
-}
-
-fn stand(hands: Hands) {
-    hands.gas = 0
-    hands.steer = 0
-    hands.brake = true
 }
 
 -- One step of the programs in one car. A player's seats are left to them.
@@ -355,7 +331,7 @@ pub fn fight(fighter: Fighter, tick: int) {
         fighter.target = 0
         fighter.sure = 0
         fighter.plan = .Drives
-        fighter.to = fighter.ahead
+        fighter.driver.returns = false
         return
     }
 
@@ -388,7 +364,7 @@ pub fn fight(fighter: Fighter, tick: int) {
     }
 
     if fighter.stays or car.burning {
-        stand(mover.hands)
+        stand(fighter.driver, mover.hands)
     } else {
         steer(fighter, car, mover.hands, tick)
     }

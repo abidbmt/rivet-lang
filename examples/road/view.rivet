@@ -9,7 +9,7 @@ use rays.{meets}
 use rivet.effect.{shaken}
 use rivet.gaze.{Gaze}
 use seats.{in_or_out, take_seat}
-use things.{Hands, Man, Seat, car_of, man_of, same_seat}
+use things.{Hands, Man, Seat, car_of, man_of}
 use umpire.{give_it_up}
 use vehicle.{Place}
 
@@ -53,7 +53,7 @@ client fn heading_of(at: CFrame) -> number {
 
 -- In another seat, or out of one, he looks the way that seat does.
 client fn settle(man: Man) {
-    if same_seat(man.seat, sat) {
+    if man.seat == sat {
         return
     }
 
