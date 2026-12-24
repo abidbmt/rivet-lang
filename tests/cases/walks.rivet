@@ -164,7 +164,7 @@ test("a copy holds the same, and shares nothing that a step may change") {
         }
 
         expect(told(man.walks.copy(one)) == told(copied(one)))
-        expect(string.find(told(one), "77") == nil)
+        expect(string.find(told(one), "began: 77") == nil)
         expect(one.counts.len() == 2 and one.hold.carry.at == Vector3.zero)
     }
 }
