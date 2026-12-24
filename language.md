@@ -1433,7 +1433,7 @@ struct Plant {
 
 enum Weather {
     Clear
-    Rain(until: Moment)
+    Rain(ends: Moment)
 }
 
 @was(Plot)
